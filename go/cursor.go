@@ -5,6 +5,7 @@ package aontu
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -1213,6 +1214,18 @@ func FileRefusal(file, root string, readable bool) string {
 	return ""
 }
 
+// openName: an editor may spell an open file's path otherwise than the include that reads it.
+func openName(open map[string]string, file string) (string, bool) {
+	abs, _ := filepath.Abs(file)
+	for _, name := range slices.Sorted(maps.Keys(open)) {
+		at, _ := filepath.Abs(name)
+		if rel, err := filepath.Rel(at, abs); nil == err && "." == rel {
+			return name, true
+		}
+	}
+	return "", false
+}
+
 // firstWhy is the reason of the first candidate in order of file and
 // place.
 func firstWhy(cs []candidate) string {
@@ -1465,8 +1478,8 @@ func (a *Aontu) RenameAt(src string, pos CursorPosition, name string, opts Renam
 				}
 				text, readable := t.text(p.file)
 				why := FileRefusal(p.file, opts.Root, readable)
-				if open, ok := opts.Open[p.file]; "" == why && ok && open != text {
-					why = p.file + " is open with changes the rename has not read"
+				if open, ok := openName(opts.Open, p.file); "" == why && ok && opts.Open[open] != text {
+					why = open + " is open with changes the rename has not read"
 				}
 				if "" != why {
 					cs = append(cs, candidate{place{p.file, 0}, why})
