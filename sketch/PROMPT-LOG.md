@@ -2653,4 +2653,32 @@ Read the handover docs for the lean language spec in aontu; report on status
 
 ```text
 Merge and continue
+## 2026-11-27 21:45:16 UTC · Claude Code · session_01D35vdZaS5uN2Wb4n2156JH
+
+```text
+Carry on with track C without waiting for me: first P5's 45 unread rows of `subsume.tsv`, then P12.
+
+- **P5:** read the 45 rows with `ts/scripts/defterm.cjs` and hold each to its profile's contract.
+  - #1071 is closed by E's #1089, which says it took `list-witness` out of both contract tests' awaits lists. Check your differential no longer expects that row to fail.
+- **P12:** the shaping of a grammar's tree by its annotations, stated over a raw parse the host supplies.
+
+The `spec/README.md` gap bullets for #1042 and `list-witness` are stale. I'll fix them in my next PR, so leave them alone.
+
+Don't stop between items. Send me a one-line report at each merge.
+```
+
+## 2026-11-27 22:17:25 UTC · Claude Code · session_01D35vdZaS5uN2Wb4n2156JH
+
+```text
+Wrap up now: the maintainer is closing every session. Start nothing new.
+
+Within about 15 minutes:
+1. If a change of yours already passes its checks, merge it as usual. Otherwise commit your work in progress to your branch and push it, and leave any PR open. The commit message says what is done and what is left.
+2. Send me one message with:
+   - your branch, and its PR if any;
+   - what is done;
+   - what is left, in order;
+   - anything the next person needs to know.
+
+Then stop. This session will be archived after your report.
 ```
