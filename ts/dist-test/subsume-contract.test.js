@@ -42,6 +42,7 @@ const Path = __importStar(require("node:path"));
 const aontu_1 = require("../dist/aontu");
 const hcanon_1 = require("../dist/hcanon");
 const subsume_1 = require("../dist/subsume");
+const Rows = require('../../ts/scripts/subsume-rows.cjs');
 const SPEC = Path.join(__dirname, '..', '..', 'test', 'spec');
 const unesc = (t) => t.replace(/\\(.)/g, (_, c) => 'n' === c ? '\n' : 't' === c ? '\t' : c);
 function rows(file) {
@@ -63,6 +64,9 @@ const AWAITS = {};
         .filter((r) => 'subsume' === r[1])
         .map((r) => [r[0], r]));
     const contract = rows('def-subsume-rows.tsv');
+    (0, node_test_1.test)('the-cases-are-the-rows-read-now', () => {
+        Assert.strictEqual(Fs.readFileSync(Rows.OUT, 'utf8'), Rows.generated(), 'run node ts/scripts/subsume-rows.cjs, then make spec');
+    });
     (0, node_test_1.test)('every-contract-row-names-a-golden-row', () => {
         Assert.ok(50 < contract.length, `only ${contract.length} rows`);
         for (const c of contract) {
