@@ -2642,3 +2642,9 @@ Don't stop between items. Report to me at each merge.
 ```text
 Wrap up current work, closing a agents, and write up into a handover doc
 ```
+
+## 2026-11-28 17:04:15 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+```text
+Read the handover docs for the lean language spec in aontu; report on status
+```
