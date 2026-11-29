@@ -2653,6 +2653,8 @@ Read the handover docs for the lean language spec in aontu; report on status
 
 ```text
 Merge and continue
+```
+
 ## 2026-11-27 21:45:15 UTC · Claude Code · session_01D35vdc7ygzcgtWxtPLX3iR
 
 ```text
