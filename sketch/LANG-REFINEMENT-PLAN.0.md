@@ -484,6 +484,11 @@ nothing (`no_path`, ruling 65), a conflict in the data, and data that
 is a call naming nothing, `maybe(at(upper($.gone), a))`, which was
 absence and is now `no_path`, as `maybe(upper($.gone))` is.
 
+Ruling 58 confirms the reading built: a string is verbatim in `at`, so
+`at(xs, "-1")` names no position. `at-list-index-text-negative` held
+it, and `at-list-index-text-negative-maybe` adds it under `maybe` beside
+the integer, `at(xs, -1)`.
+
 ## C2: a key for each child of `pack`
 
 **Proposed:** `pack(d: map|list, template t: any, template k?: string) : map`

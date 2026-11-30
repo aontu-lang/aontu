@@ -35,7 +35,10 @@ at-map-negative-key	gen	m: {"-1": z, a: y}\nx: at($.m, -1)	{"m":{"-1":"z","a":"y
 at-list-index	gen	xs: [a, b, c]\nf: at($.xs, 0)\ns: at($.xs, 1)	{"f":"a","s":"b","xs":["a","b","c"]}
 at-list-index-text	gen	xs: [a, b, c]\nx: at($.xs, "2")	{"x":"c","xs":["a","b","c"]}
 at-list-index-text-leading-zero	errc	xs: [a, b, c]\nx: at($.xs, "01")	no_path
+# A string is verbatim: "-1" is that text and names no position; only
+# an integer counts from the end (ruling 58).
 at-list-index-text-negative	errc	xs: [a, b, c]\nx: at($.xs, "-1")	no_path
+at-list-index-text-negative-maybe	gen	xs: [a, b, c]\nx: maybe(at($.xs, "-1"))\ny: at($.xs, -1)	{"xs":["a","b","c"],"y":"c"}
 at-list-name	errc	xs: [a, b, c]\nx: at($.xs, a)	no_path
 at-literal-map	gen	x: at({a: 2, b: 3}, b)	{"x":3}
 at-literal-list	gen	x: at([1, 2], 1)	{"x":2}

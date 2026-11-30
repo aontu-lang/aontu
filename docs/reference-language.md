@@ -3784,7 +3784,8 @@ A key is a string or an integer. In a map, an integer names the key
 its digits write, so `at({"1": z}, 1)` is `"z"`. In a list, a string
 names the index its digits write in canonical decimal, as a path
 segment does, so `at(xs, "1")` and `$.xs.1` agree, and `"01"` names
-nothing. A key given by a reference, a sum, `key()` or another `at` is
+nothing. A string is verbatim, so `"-1"` names nothing too: only an
+integer counts from the end. A key given by a reference, a sum, `key()` or another `at` is
 read once it settles:
 
 ```aontu

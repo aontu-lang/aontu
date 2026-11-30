@@ -8,6 +8,12 @@ each change affects.
 
 ## Unreleased
 
+### A string position of `at` is verbatim
+
+Ruling 58, as built: in a list, `at(xs, "-1")` names no position, since
+a string is that text and only an integer counts from the end. A new
+row holds it under `maybe` beside the integer.
+
 ### A refused key of `at` stays an error under `maybe`
 
 Both ports (ruling 53, the definition's decision 98).
