@@ -42,6 +42,11 @@ does. `test/spec/range.tsv` holds both engines to 49 rows,
 `test/spec/comprehension.tsv` gains the `range` spelling beside k30 to
 k32, k35 and k36.
 
+The definition holds `range` too (`rangeOf`), without the budget,
+which it doesn't model: rows rg0 to rg83 of `test/spec/def-path.tsv`
+hold it and both engines to the list, the refusals and the calls
+around it.
+
 ### The refusal of a bad case range says `resolve`
 
 Both ports (#313, ruling 50). `upper(1, 2)` and `lower(1, 2)`, a range

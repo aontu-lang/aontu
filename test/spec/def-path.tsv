@@ -5242,6 +5242,94 @@ qs26	verdict	"p": {"%a": 1}, "q": {"%a": $.p."%a"}	{"q": {"%a": 1}}	{"verdict":"
 qs27	verdict	"p": {"%a": 1}, "x": at($.p, "%a")	{"x": 1}	{"verdict":"valid"}
 qs28	verdict	"p": {"%a": 1}, "x": at($.p, "%a")	{"x": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
 qs29	verdict	"p": {"%a": 1}, "x": at($.p, "%a")	{"x": 1}	{"verdict":"valid","opts":{"partial":true}}
+# range(n) follows in rows rg0 on: the integers from 0 up to, and not including,
+# n, an integer or a big integer of no sign, read through a reference and a call,
+# met and preferred, inside each, sum and at; and an error for a negative count
+# and any other term, under maybe too. The range budget is not modelled.
+rg0	verdict	"x": range(3)	{"x": [0, 1, 2]}	{"verdict":"valid"}
+rg1	verdict	"x": range(3)	{"x": [0, 1, 2]}	{"verdict":"valid","opts":{"noFill":true}}
+rg2	verdict	"x": range(3)	{"x": [0, 1, 2]}	{"verdict":"valid","opts":{"partial":true}}
+rg3	verdict	"x": range(3)	{"x": [1, 2, 3]}	{"verdict":"invalid"}
+rg4	verdict	"x": range(3)	{"x": [1, 2, 3]}	{"verdict":"invalid","opts":{"noFill":true}}
+rg5	verdict	"x": range(3)	{"x": [1, 2, 3]}	{"verdict":"invalid","opts":{"partial":true}}
+rg6	verdict	"x": range(1)	{"x": [0]}	{"verdict":"valid"}
+rg7	verdict	"x": range(1)	{"x": [0]}	{"verdict":"valid","opts":{"noFill":true}}
+rg8	verdict	"x": range(1)	{"x": [0]}	{"verdict":"valid","opts":{"partial":true}}
+rg9	verdict	"x": range(0)	{"x": []}	{"verdict":"valid"}
+rg10	verdict	"x": range(0)	{"x": []}	{"verdict":"valid","opts":{"noFill":true}}
+rg11	verdict	"x": range(0)	{"x": []}	{"verdict":"valid","opts":{"partial":true}}
+rg12	verdict	"x": range(0)	{"x": [0]}	{"verdict":"valid"}
+rg13	verdict	"x": range(0)	{"x": [0]}	{"verdict":"valid","opts":{"noFill":true}}
+rg14	verdict	"x": range(0)	{"x": [0]}	{"verdict":"valid","opts":{"partial":true}}
+rg15	verdict	"n": 3, "x": range($.n)	{"n": 3, "x": [0, 1, 2]}	{"verdict":"valid"}
+rg16	verdict	"n": 3, "x": range($.n)	{"n": 3, "x": [0, 1, 2]}	{"verdict":"valid","opts":{"noFill":true}}
+rg17	verdict	"n": 3, "x": range($.n)	{"n": 3, "x": [0, 1, 2]}	{"verdict":"valid","opts":{"partial":true}}
+rg18	verdict	"x": range(add(1, 2))	{"x": [0, 1, 2]}	{"verdict":"valid"}
+rg19	verdict	"x": range(add(1, 2))	{"x": [0, 1, 2]}	{"verdict":"valid","opts":{"noFill":true}}
+rg20	verdict	"x": range(add(1, 2))	{"x": [0, 1, 2]}	{"verdict":"valid","opts":{"partial":true}}
+rg21	verdict	"x": range(0d3)	{"x": [0, 1, 2]}	{"verdict":"valid"}
+rg22	verdict	"x": range(0d3)	{"x": [0, 1, 2]}	{"verdict":"valid","opts":{"noFill":true}}
+rg23	verdict	"x": range(0d3)	{"x": [0, 1, 2]}	{"verdict":"valid","opts":{"partial":true}}
+rg24	verdict	"x": range(-1)	{}	{"verdict":"error"}
+rg25	verdict	"x": range(-1)	{}	{"verdict":"error","opts":{"noFill":true}}
+rg26	verdict	"x": range(-1)	{}	{"verdict":"error","opts":{"partial":true}}
+rg27	verdict	"n": -3, "x": range($.n)	{}	{"verdict":"error"}
+rg28	verdict	"n": -3, "x": range($.n)	{}	{"verdict":"error","opts":{"noFill":true}}
+rg29	verdict	"n": -3, "x": range($.n)	{}	{"verdict":"error","opts":{"partial":true}}
+rg30	verdict	"x": range(-0d3)	{}	{"verdict":"error"}
+rg31	verdict	"x": range(-0d3)	{}	{"verdict":"error","opts":{"noFill":true}}
+rg32	verdict	"x": range(-0d3)	{}	{"verdict":"error","opts":{"partial":true}}
+rg33	verdict	"x": range(1.5)	{}	{"verdict":"error"}
+rg34	verdict	"x": range(1.5)	{}	{"verdict":"error","opts":{"noFill":true}}
+rg35	verdict	"x": range(1.5)	{}	{"verdict":"error","opts":{"partial":true}}
+rg36	verdict	"x": range("3")	{}	{"verdict":"error"}
+rg37	verdict	"x": range("3")	{}	{"verdict":"error","opts":{"noFill":true}}
+rg38	verdict	"x": range("3")	{}	{"verdict":"error","opts":{"partial":true}}
+rg39	verdict	"x": range(true)	{}	{"verdict":"error"}
+rg40	verdict	"x": range(true)	{}	{"verdict":"error","opts":{"noFill":true}}
+rg41	verdict	"x": range(true)	{}	{"verdict":"error","opts":{"partial":true}}
+rg42	verdict	"x": range(null)	{}	{"verdict":"error"}
+rg43	verdict	"x": range(null)	{}	{"verdict":"error","opts":{"noFill":true}}
+rg44	verdict	"x": range(null)	{}	{"verdict":"error","opts":{"partial":true}}
+rg45	verdict	"x": range(integer)	{}	{"verdict":"error"}
+rg46	verdict	"x": range(integer)	{}	{"verdict":"error","opts":{"noFill":true}}
+rg47	verdict	"x": range(integer)	{}	{"verdict":"error","opts":{"partial":true}}
+rg48	verdict	"x": range([1, 2])	{}	{"verdict":"error"}
+rg49	verdict	"x": range([1, 2])	{}	{"verdict":"error","opts":{"noFill":true}}
+rg50	verdict	"x": range([1, 2])	{}	{"verdict":"error","opts":{"partial":true}}
+rg51	verdict	"x": maybe(range(-1))	{}	{"verdict":"error"}
+rg52	verdict	"x": maybe(range(-1))	{}	{"verdict":"error","opts":{"noFill":true}}
+rg53	verdict	"x": maybe(range(-1))	{}	{"verdict":"error","opts":{"partial":true}}
+rg54	verdict	"x": (range(3)) & ([0, 1, 2])	{"x": [0, 1, 2]}	{"verdict":"valid"}
+rg55	verdict	"x": (range(3)) & ([0, 1, 2])	{"x": [0, 1, 2]}	{"verdict":"valid","opts":{"noFill":true}}
+rg56	verdict	"x": (range(3)) & ([0, 1, 2])	{"x": [0, 1, 2]}	{"verdict":"valid","opts":{"partial":true}}
+rg57	verdict	"x": (range(2)) & ([0, 5])	{}	{"verdict":"error"}
+rg58	verdict	"x": (range(2)) & ([0, 5])	{}	{"verdict":"error","opts":{"noFill":true}}
+rg59	verdict	"x": (range(2)) & ([0, 5])	{}	{"verdict":"error","opts":{"partial":true}}
+rg60	verdict	"x": *(range(2)) | ([9])	{"x": [0, 1]}	{"verdict":"valid"}
+rg61	verdict	"x": *(range(2)) | ([9])	{"x": [0, 1]}	{"verdict":"valid","opts":{"noFill":true}}
+rg62	verdict	"x": *(range(2)) | ([9])	{"x": [0, 1]}	{"verdict":"valid","opts":{"partial":true}}
+rg63	verdict	"x": *(range(2)) | ([9])	{"x": [9]}	{"verdict":"valid"}
+rg64	verdict	"x": *(range(2)) | ([9])	{"x": [9]}	{"verdict":"valid","opts":{"noFill":true}}
+rg65	verdict	"x": *(range(2)) | ([9])	{"x": [9]}	{"verdict":"valid","opts":{"partial":true}}
+rg66	verdict	"x": sum(range(5))	{"x": 10}	{"verdict":"valid"}
+rg67	verdict	"x": sum(range(5))	{"x": 10}	{"verdict":"valid","opts":{"noFill":true}}
+rg68	verdict	"x": sum(range(5))	{"x": 10}	{"verdict":"valid","opts":{"partial":true}}
+rg69	verdict	"x": sum(range(5))	{"x": 15}	{"verdict":"invalid"}
+rg70	verdict	"x": sum(range(5))	{"x": 15}	{"verdict":"invalid","opts":{"noFill":true}}
+rg71	verdict	"x": sum(range(5))	{"x": 15}	{"verdict":"invalid","opts":{"partial":true}}
+rg72	verdict	"out": each(range(2), {"i": _})	{"out": [{"i": 0}, {"i": 1}]}	{"verdict":"valid"}
+rg73	verdict	"out": each(range(2), {"i": _})	{"out": [{"i": 0}, {"i": 1}]}	{"verdict":"valid","opts":{"noFill":true}}
+rg74	verdict	"out": each(range(2), {"i": _})	{"out": [{"i": 0}, {"i": 1}]}	{"verdict":"valid","opts":{"partial":true}}
+rg75	verdict	"out": each(range(2), each(range(3), _))	{"out": [[0, 1, 2], [0, 1, 2]]}	{"verdict":"valid"}
+rg76	verdict	"out": each(range(2), each(range(3), _))	{"out": [[0, 1, 2], [0, 1, 2]]}	{"verdict":"valid","opts":{"noFill":true}}
+rg77	verdict	"out": each(range(2), each(range(3), _))	{"out": [[0, 1, 2], [0, 1, 2]]}	{"verdict":"valid","opts":{"partial":true}}
+rg78	verdict	"xs": ["a", "b", "c"], "out": each(range(3), at($.xs, _))	{"xs": ["a", "b", "c"], "out": ["a", "b", "c"]}	{"verdict":"valid"}
+rg79	verdict	"xs": ["a", "b", "c"], "out": each(range(3), at($.xs, _))	{"xs": ["a", "b", "c"], "out": ["a", "b", "c"]}	{"verdict":"valid","opts":{"noFill":true}}
+rg80	verdict	"xs": ["a", "b", "c"], "out": each(range(3), at($.xs, _))	{"xs": ["a", "b", "c"], "out": ["a", "b", "c"]}	{"verdict":"valid","opts":{"partial":true}}
+rg81	verdict	"xs": ["a", "b", "c"], "out": each(range(3), at($.xs, _))	{"xs": ["a", "b", "c"], "out": ["c", "b", "a"]}	{"verdict":"invalid"}
+rg82	verdict	"xs": ["a", "b", "c"], "out": each(range(3), at($.xs, _))	{"xs": ["a", "b", "c"], "out": ["c", "b", "a"]}	{"verdict":"invalid","opts":{"noFill":true}}
+rg83	verdict	"xs": ["a", "b", "c"], "out": each(range(3), at($.xs, _))	{"xs": ["a", "b", "c"], "out": ["c", "b", "a"]}	{"verdict":"invalid","opts":{"partial":true}}
 # A bare close() and a bare open() beside path references follow in rows
 # dirp0 on: a sealed place's copy sealed, close() beside a reference sealing
 # the terms read there, open() beside one lifting the target's seal, and

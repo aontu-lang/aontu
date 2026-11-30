@@ -906,7 +906,7 @@ def Fn.takes : Fn → ℕ → Bool
   | .split, n | .each, n | .emit, n | .apply, n | .encode, n | .decode, n => n == 2
   | .pack, n => 2 ≤ n && n ≤ 3
   | .neg, n | .sum, n | .least, n | .greatest, n | .super, n | .pref, n | .move, n
-  | .abnf, n | .maybe, n | .copy, n | .gen, n => n == 1
+  | .abnf, n | .maybe, n | .copy, n | .gen, n | .range, n => n == 1
   | .join, n | .esc, n | .usc, n | .parse, n => 1 ≤ n && n ≤ 2
   | .sort, n | .upper, n | .lower, n | .nom, n => 1 ≤ n && n ≤ 3
   | .translate, n => 2 ≤ n && n ≤ 3
@@ -1254,12 +1254,30 @@ def Made.term (ds : Decls) (f : Fn) (args : List Val) : Made → Val
   | .refused => .nil
   | .waits => .call f (args.map (normaliseD ds))
 
+/-- The integers from 0 up to, and not including, `n`. -/
+def rangeList (n : ℕ) : List Val :=
+  (List.range n).map fun (k : ℕ) =>
+    if h : IntegerLeaf (k : ℤ) then .lit (.num (.integer ⟨(k : ℤ), h⟩)) else .nothing
+
+/-- What `range` makes of its count (task C4): the list of the integers
+from 0 up to, and not including, the count, an integer or a big integer
+of no sign, and a refusal for any other term, a negative count among
+them. The budget both ports count the members against is no part of the
+definition. -/
+def rangeOf (ds : Decls) (n : Val) : Made :=
+  match (normaliseD ds n).operand with
+  | .lit (.num (.integer x)) => if 0 ≤ x.value then .made (.list (rangeList x.value.toNat) none false) else .refused
+  | .lit (.num (.biginteger x)) =>
+    if 0 ≤ x.value then .made (.list (rangeList x.value.toNat) none false) else .refused
+  | _ => .refused
+
 /-- The term a call `callTerm` leaves to the rest is: an `at` what
 `atOf` makes, and any other call the number `callValue` computes, where
 it computes one, and itself otherwise, which no reading makes. -/
 def restTerm (ds : Decls) (f : Fn) (args : List Val) : Val :=
   match f, args with
   | .at, d :: ks => (atOf ds d ks).term ds f args
+  | .range, [n] => (rangeOf ds n).term ds f args
   | _, _ =>
     match callValue ds f args with
     | some n => .lit (.num n)
@@ -4058,6 +4076,24 @@ theorem Decls.atSteps_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.Chec
     obtain ⟨x, hx, h⟩ := Option.bind_eq_some_iff.mp h
     exact Decls.atSteps_checkableA hd ks (normaliseD_checkableA hd (Val.atStep_checkableA hv hx)) h
 
+/-- The list `range` makes is a term the checker can read. -/
+theorem rangeOf_checkableA {ds : Decls} {n v : Val} (hv : rangeOf ds n = .made v) : v.CheckableA := by
+  have hl : ∀ m, (Val.list (rangeList m) none false).CheckableA := fun m =>
+    .list (fun w hw => by
+      obtain ⟨k, -, rfl⟩ := List.mem_map.mp hw
+      split
+      · exact .lit
+      · exact .nothing) (fun _ hs => by cases hs)
+  unfold rangeOf at hv
+  split at hv
+  · split at hv
+    · cases hv; exact hl _
+    · cases hv
+  · split at hv
+    · cases hv; exact hl _
+    · cases hv
+  · cases hv
+
 theorem atOf_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.CheckableA) {d : Val} {ks : List Val}
     {v : Val} (hd' : d.CheckableA) (h : atOf ds d ks = .made v) : v.CheckableA := by
   unfold atOf at h
@@ -4618,6 +4654,7 @@ theorem callTerm_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.Checkable
   · unfold restTerm
     split
     · exact Made.term_checkableA hd h fun v hv => atOf_checkableA hd (h _ List.mem_cons_self) hv
+    · exact Made.term_checkableA hd h fun v hv => rangeOf_checkableA hv
     · split
       · exact .lit
       · exact .call h

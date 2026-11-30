@@ -879,6 +879,17 @@ change:
 The definition is owed: `range` in `spec/` and the generated rows that
 hold both engines to it follow separately.
 
+The definition landed on 2026-11-30. `range` is `Fn.range`, computed as
+`rangeOf` in `spec/Aontu/Verdict.lean` (`restTerm` makes the call): the
+list of the integers from 0 up to, and not including, a count that is
+an integer or a big integer of no sign, and a refusal for a negative
+count or any other term, a float, a kind or a list among them. The
+definition models no trust budget, so `range` has none there, and
+`range_budget` has no row; the counts the rows use are small. The 28
+cases of `spec/Oracle/Range.lean` generate rows rg0 to rg83 of
+`test/spec/def-path.tsv`, and both engines answer every one as the
+definition does; no engine changed.
+
 ## C5: the member of an enclosing generator
 
 **Proposed:** `outer(up?: integer|biginteger) : any`
