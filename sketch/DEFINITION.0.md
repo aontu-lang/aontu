@@ -3714,6 +3714,14 @@ until the phase that encodes it lands.
    such a filter reads nothing and answers `[]`. **Ruled 2026-11-29 (the
    project's owner): an emit body's filter reads its member too.** Both
    ports and the definition move, and those rows with them.
+   **Not yet built in the definition** (2026-11-30). Both engines
+   answer rows eh6 to eh11 as they stand once `emit` splices a filter
+   that is a body element, so those rows don't move; a filter in a body
+   member, `body: [{lim: 2, f: filter($.l, ..lim)}]`, reads its member
+   in both, `f: [2]`. The definition leaves that filter undecided, so
+   `vet` takes any `f`: `Val.landedRels` places only a term the checker
+   can read, and it reads no `filter`. The nine cases that show it wait
+   with no row.
 101. **A quoted path segment that starts with `%`.** Raised 2026-11-28
    by rename's name check (LS7 of the plan): TypeScript refused
    `$.p."%a"` as `alias_in_path`, and Go read it as the member named
