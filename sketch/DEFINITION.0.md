@@ -3680,8 +3680,8 @@ until the phase that encodes it lands.
    2026-11-27 by the definition of `pack`'s key argument (C2 of the
    plan). With `m: {a: {n: hide(p), v: 1}}`, `pack($.m, _, at(_, n))`
    keys the child as `"p"` in both ports, and the definition, which
-   since decision 94's neighbour #1069 reads a generator's source as the
-   output has it, had dropped `n` before `at` could step to it. **Ruled
+   since #1069 reads a generator's source as the output has it, had
+   dropped `n` before `at` could step to it. **Ruled
    2026-11-28 (the project's owner): the ports' reading.** A generator
    hands each member to its template with the member's own marked
    fields kept, and drops only the marked members themselves, as ruling
