@@ -11,6 +11,7 @@ export type TrimOptions = {
     trust?: TrustOptions;
     textExt?: string[];
     readByExtension?: boolean;
+    base?: string;
 };
 export declare function candidates(v: any, path: string[], out: string[][]): void;
 export declare function deleteAt(root: any, path: string[]): boolean;

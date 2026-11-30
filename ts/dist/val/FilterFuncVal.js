@@ -15,7 +15,7 @@ const PlaceVal_1 = require("./PlaceVal");
 const members_1 = require("./members");
 const RecurseVal_1 = require("./RecurseVal");
 const ConjunctVal_1 = require("./ConjunctVal");
-const MAKERS = new Set(['pack', 'each', 'apply', 'match']);
+const MAKERS = new Set(['pack', 'each', 'apply', 'match', 'emit']);
 const making = (v) => true === v?.isFunc && !v.done && MAKERS.has(v.funcname());
 // A member a generator is still making is not yet where a path reads it; its input is.
 function unmade(ctx, path) {
@@ -23,7 +23,7 @@ function unmade(ctx, path) {
     for (let i = 0; i < path.length; i++) {
         const at = path.slice(0, i);
         const node = (0, RecurseVal_1.unmarked)((0, RecurseVal_1.walkTarget)(ctx.root, at));
-        if (!feeds.includes(at.join('\u0000')) &&
+        if (!feeds.includes(JSON.stringify(at)) &&
             (making(node) || (true === node?.isConjunct && node.peg.some(making)))) {
             return true;
         }

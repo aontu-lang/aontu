@@ -180,6 +180,18 @@ budget-trials-rest-cover-if-past-the-budget	errc	x:@"__FIXTURES__/trials-boundar
 budget-trials-rest-cover-keys-past-the-budget	errc	x:@"__FIXTURES__/trials-boundary-in.aontu", r: rest(nil, {keys: "a"}) & {a: 1}	trial_budget
 budget-trials-rest-t-past-the-budget	errc	x:@"__FIXTURES__/trials-boundary-in.aontu", r: rest(number) & {a: 1}	trial_budget
 
+# The range budget (rulings 10 and 11 of sketch/LANG-REFINEMENT-PLAN.0.md):
+# the members every range() of one evaluation makes are counted, once
+# for each place and count, against a default of 100000. A call that
+# makes them exactly fits; one more member is refused with range_budget
+# (class budget), never cut short. test/spec/range.tsv holds the rest.
+budget-range-boundary-in	gen	x: sum(range(100000))	{"x":4999950000}
+budget-range-boundary-out	errc	x: range(100001)	range_budget
+budget-range-boundary-out-names-the-budget	err	x: range(100001)	reached their budget of\n100000
+# Two places are counted apart however their keys are spelled: a key holding
+# a NUL is not the two keys it would join into.
+budget-range-keys-apart-with-a-nul	errc	"a\u0000b": range(50001)\na: {b: range(50001)}	range_budget
+
 # The parse-depth bound: an entry source nested past twice the depth
 # budget, 2000 at the default, is refused with max_depth before it is
 # parsed, because the parser's own path tracking grows with the square

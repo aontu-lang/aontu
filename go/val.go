@@ -570,10 +570,10 @@ func (n *NilVal) frame(src, file, attempt string, v, other Val,
 	b.WriteString(" Cannot ")
 	b.WriteString(attempt)
 	b.WriteString(" value: ")
-	b.WriteString(v.Canon())
+	b.WriteString(framed(v))
 	if other != nil {
 		b.WriteString(" with value: ")
-		b.WriteString(other.Canon())
+		b.WriteString(framed(other))
 	}
 	b.WriteString("\n")
 
@@ -618,7 +618,7 @@ func (n *NilVal) frame(src, file, attempt string, v, other Val,
 	b.WriteString(ansi("\x1b[34m") + "^ ")
 	b.WriteString(keyPrefix)
 	b.WriteString("value was: ")
-	b.WriteString(v.Canon())
+	b.WriteString(framed(v))
 	b.WriteString(ansi("\x1b[0m") + "\n")
 
 	excerpt(row + 1)
@@ -743,7 +743,7 @@ func (n *NilVal) Message() string {
 	}
 	if hint := hints[n.why]; hint != "" {
 		b.WriteString("\n")
-		b.WriteString(hint)
+		b.WriteString(strinject(hint, n.details))
 	}
 	n.msg = b.String()
 	return n.msg
@@ -834,3 +834,13 @@ type AontuError struct {
 }
 
 func (e *AontuError) Error() string { return e.Msg }
+
+// An error's frame shows a call's arguments as written, not as driven.
+func framed(v Val) string {
+	if f, ok := v.(*FuncVal); ok && nil != f.writtenArgs {
+		c := *f
+		c.peg = f.writtenArgs
+		return c.Canon()
+	}
+	return v.Canon()
+}

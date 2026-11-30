@@ -1502,22 +1502,29 @@ func keyRefusalOf(ktkn, _ *jsonic.Token, key string) (keyRefusal, bool) {
 	return keyRefusal{}, false
 }
 
-func refuseAliasSegment(terms []any, r *jsonic.Rule) *NilVal {
-	// Terms here are always Vals, and the shapes are exactly two that
-	// can carry a name: a RefVal (whose peg is the segment list) and a
-	// StringVal (whose peg is the segment). Anything else is a numeric
-	// or exact segment, which cannot be an alias name.
+// An alias refused inside a path rides through, where it was written.
+func refusedTerm(terms []any) *NilVal {
+	for _, t := range terms {
+		if nv, ok := t.(*NilVal); ok && "alias_in_path" == nv.why {
+			return nv
+		}
+	}
+	return nil
+}
+
+// A quoted segment is verbatim, so a dot refuses only an alias
+// reference; after the root, any segment spelled as a name is refused.
+func refuseAliasSegment(terms []any, r *jsonic.Rule, root bool) *NilVal {
 	bad := false
 	for _, t := range terms {
-		switch seg := t.(type) {
-		case *RefVal:
+		if seg, ok := t.(*RefVal); ok {
+			_, alias := seg.aliasKey()
+			bad = bad || alias
 			for _, p := range seg.peg {
-				if ps, ok := p.(string); ok && aliasRe.MatchString(ps) {
+				if ps, ok := p.(string); root && ok && aliasRe.MatchString(ps) {
 					bad = true
 				}
 			}
-		case *ScalarVal:
-			bad = bad || aliasRe.MatchString(seg.Canon())
 		}
 	}
 	if !bad {
@@ -2137,7 +2144,10 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 		if len(terms) < 1 {
 			return incompleteNil(r)
 		}
-		if nv := refuseAliasSegment(terms, r); nv != nil {
+		if nv := refusedTerm(terms); nil != nv {
+			return nv
+		}
+		if nv := refuseAliasSegment(terms, r, false); nv != nil {
 			siteAtOp(nv, ctx, terms[0], '.')
 			return nv
 		}
@@ -2152,7 +2162,10 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 		if len(terms) < 1 {
 			return incompleteNil(r)
 		}
-		if nv := refuseAliasSegment(terms, r); nv != nil {
+		if nv := refusedTerm(terms); nil != nv {
+			return nv
+		}
+		if nv := refuseAliasSegment(terms, r, false); nv != nil {
 			siteAtTerm(nv, terms[0])
 			return nv
 		}
@@ -2176,7 +2189,7 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 		// `$%foo` -- the sigil directly after the root -- reaches here
 		// as the alias reference rather than through a dot arm, and is
 		// refused for the same reason.
-		if nv := refuseAliasSegment(terms, r); nv != nil {
+		if nv := refuseAliasSegment(terms, r, true); nv != nil {
 			siteAtOp(nv, ctx, terms[0], '$')
 			return nv
 		}

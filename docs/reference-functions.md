@@ -1,6 +1,6 @@
 # Functions reference
 
-aontu has 76 built-in functions and no user-defined ones. The name set
+aontu has 77 built-in functions and no user-defined ones. The name set
 is closed: `test/spec/signature.tsv` declares one line per built-in, both
 implementations carry a copy of that file inlined at build time, and a
 name the engine does not hold is refused while the document is parsed.
@@ -142,6 +142,20 @@ $ echo $?
 1
 ```
 
+`range` answers the same code for a count below zero, which fits
+`integer` and names no list:
+
+<!-- test: run -->
+```sh
+$ echo 'x: range(-1)' | aontu
+[aontu/func_arg]: Cannot unify values at path $.x
+...
+  argument 1 (`n`) was `-1`.
+...
+$ echo $?
+1
+```
+
 The declared words are read as kinds, so a numeric leaf fits `number`:
 
 ```aontu
@@ -157,7 +171,7 @@ n: add(1.5, 2)
 A path does not fit `string`, because `path` is its own kind:
 `upper(path($.n))` is `func_arg`, as `upper(true)` is.
 
-Eighteen names have a gated slot. The declaration alone would gate 23:
+Nineteen names have a gated slot. The declaration alone would gate 24:
 `key` is exempt by name and answers `key_level` for a bad argument, and
 `min`, `max`, `above`, and `below` are constraint atoms that never reach
 the gate, so a bad argument to one of those is `invalid-arg`. One
@@ -262,8 +276,8 @@ the declaration line is the header of `test/spec/signature.tsv`.
 An unmarked slot is driven: it is unified against
 [top](unification.md) before the call resolves, and the call resolves
 only once every value slot has settled. At least one value slot appears
-in 65 of the 76 names, and 53 of those carry no other mode. Two names
-have no slots at all (`acyclic` and `empty`), so 55 of the 76 use no
+in 66 of the 77 names, and 54 of those carry no other mode. Two names
+have no slots at all (`acyclic` and `empty`), so 56 of the 77 use no
 mode but `value`, and 21 carry at least one slot in another mode.
 
 The five other modes, the slots that carry them, what the evaluator does
@@ -417,6 +431,7 @@ documentation page and fails on a difference of one space.
 | `pick(d: map\|list, projector k: string\|integer) : any` | `2` | `value`, `projector` | `any` |
 | `pref(v: any) : any` | `1` | `value` | `any` |
 | `project(spec?: string\|map, children?: list) : map` | `0..2` | `value` | `map` |
+| `range(n: integer\|biginteger) : list` | `1` | `value` | `list` |
 | `re(text p: string) : constraint` | `1` | `text` | `constraint` |
 | `relate(template t?: any) : constraint` | `0..1` | `template` | `constraint` |
 | `rem(a: number, b: number) : number` | `2` | `value` | `number` |
@@ -445,7 +460,7 @@ results, and `keyed`, which answers its schema or its default.
 
 ## Slices
 
-The same 76 names, cut by result word, by rest slot, and by optional
+The same 77 names, cut by result word, by rest slot, and by optional
 slot. Every count below is over the whole surface. The mode slice is
 [Argument modes](#argument-modes).
 
@@ -456,7 +471,7 @@ The eleven result words, and the names under each:
 | `annotation` | 1 | `gen` |
 | `any` | 17 | `apply`, `at`, `close`, `copy`, `deprecate`, `hide`, `ident`, `keyed`, `match`, `maybe`, `meta`, `move`, `open`, `pick`, `pref`, `super`, `type` |
 | `constraint` | 19 | `above`, `acyclic`, `below`, `contains`, `empty`, `format`, `inverse`, `len`, `max`, `min`, `mulof`, `must`, `neq`, `nof`, `re`, `relate`, `rest`, `unique`, `when` |
-| `list` | 4 | `each`, `emit`, `sort`, `split` |
+| `list` | 5 | `each`, `emit`, `range`, `sort`, `split` |
 | `map` | 11 | `content`, `copyfiles`, `file`, `folder`, `fragment`, `inject`, `line`, `listitems`, `pack`, `project`, `slot` |
 | `map\|list` | 1 | `filter` |
 | `map\|list\|constraint` | 1 | `parse` |
@@ -487,7 +502,10 @@ with `split`, which answers `list`:
 `split`](reference-language.md#text-esc-usc-rep-split). Two more are
 the encodings, `encode` and `decode`:
 [Encodings: `encode` and
-`decode`](reference-language.md#encodings-encode-and-decode). The one name
+`decode`](reference-language.md#encodings-encode-and-decode). `range`
+answers the list of the integers below its count:
+[A loop driven by a number:
+`range`](reference-language.md#a-loop-driven-by-a-number-range). The one name
 that answers `path` is `path` itself:
 [First-class paths: `path(p?)`](reference-language.md#first-class-paths-pathp).
 

@@ -98,7 +98,7 @@ function openWrap(ctx, v) {
 // A member under a call whose data is being driven is its input, not its output.
 function feeding(ctx, path) {
     const out = ctx.clone({});
-    out.feeds = [...(ctx.feeds ?? []), path.join('\u0000')];
+    out.feeds = [...(ctx.feeds ?? []), JSON.stringify(path)];
     return out;
 }
 // What a call that waits for its place reads as: any value, which a use reads again.
@@ -131,6 +131,7 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
         let alldone = true;
         const actx = feeding(ctx, this.path);
         actx.argsnap = true;
+        this.written ??= [...this.peg];
         for (let i = 0; i < count && i < this.peg.length; i++) {
             const arg = this.peg[i];
             if (!arg.done) {
@@ -310,6 +311,9 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
     get canon() {
         return '' +
             this.funcname() + '(' + (this.peg.map((p) => p.canon).join(',')) + ')';
+    }
+    get framed() {
+        return this.funcname() + '(' + (this.written ?? this.peg).map((p) => p.canon).join(',') + ')';
     }
     funcname() {
         return 'func';

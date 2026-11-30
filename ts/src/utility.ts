@@ -10,6 +10,7 @@ type IncludeOptions = {
   textExt?: string[]
   hostVars?: HostVars
   readByExtension?: boolean
+  base?: string
 }
 
 function includeOpts(options: IncludeOptions): Partial<AontuOptions> {
@@ -19,6 +20,7 @@ function includeOpts(options: IncludeOptions): Partial<AontuOptions> {
       ? {} : { textExt: options.textExt }),
     ...(null == options.hostVars ? {} : { hostVars: options.hostVars }),
     ...(true === options.readByExtension ? { readByExtension: true } : {}),
+    ...(null == options.base ? {} : { base: options.base }),
   }
 }
 

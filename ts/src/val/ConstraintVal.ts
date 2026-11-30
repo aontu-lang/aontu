@@ -1464,6 +1464,11 @@ class ConstraintVal extends FeatureVal {
   }
 
 
+  atomArgs(peg: any[]): any[] {
+    return atomArgs((this.pending as any).atom, peg)
+  }
+
+
   clone(ctx: AontuContext, spec?: ValSpec): Val {
     let out = (super.clone(ctx, {
       ...(spec || {}),

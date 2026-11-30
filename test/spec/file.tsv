@@ -248,4 +248,9 @@ load-operand-number-refused	errc	a:@3	include_operand
 load-operand-map-refused	errc	a:@{f:1}	include_operand
 load-operand-nothing-refused	errc	a:@	include_operand
 load-operand-empty-string-not-found	errc	a:@""	multisource_not_found
+# An include written as a key hands `@` the pair's map, which names no
+# path, and is not found as `@""` is.
+load-operand-written-as-a-key-not-found	errc	@"__FIXTURES__/foo.aontu" : 1	multisource_not_found
+load-operand-written-as-a-key-says-so	err	a: 1\n@"__FIXTURES__/foo.aontu" : 1	source not found: 
+load-operand-written-as-a-key-nested	errc	a: @"__FIXTURES__/foo.aontu" : 1	multisource_not_found
 load-operand-refusal-says-why	err	a:@3	@ takes the string right after it

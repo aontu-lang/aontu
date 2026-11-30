@@ -22,6 +22,7 @@ type TrustBudget = {
   passes?: number    // fixpoint passes (default 9)
   depth?: number     // structural recursion depth (default 1000)
   trials?: number    // admission trials (default 100000)
+  range?: number
 }
 
 type TrustOptions = {
@@ -33,7 +34,7 @@ type AontuOptions = {
   src?: string
   print?: number  // Print debug verbosity
   resolver?: Resolver
-  base?: string // Base path for resolver
+  base?: string // The folder an entry with no path resolves its includes from
   path?: string // Path of entry file
   debug?: boolean
   trace?: boolean

@@ -51,6 +51,7 @@ type CursorMembers = {
 };
 type CursorOptions = {
     trust?: TrustOptions;
+    base?: string;
 };
 type DocSymbol = {
     name: string;
@@ -114,7 +115,7 @@ type Entry = {
 declare function renameEntries(root: any): Entry[];
 declare function fileRefusal(file: string, root: string | undefined, readable: boolean): string | undefined;
 declare function parsedTexts(src: string, manifest: any[]): Map<string, string>;
-declare function readsBack(name: string): boolean;
+declare function readsBack(name: string, root: boolean): boolean;
 declare function renameAt(src: string, pos: Position, name: string, opts?: RenameOptions): CursorRename | undefined;
 type DocEdit = {
     range: Range;

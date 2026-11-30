@@ -171,6 +171,17 @@ func TestFullMessageParseIncludeTwin(t *testing.T) {
 	}
 }
 
+func TestFullMessageIncludeAsAKeyTwin(t *testing.T) {
+	_, err := New().Generate("a:1\n@\"./b.aontu\" : 1")
+	if err == nil {
+		t.Fatalf("expected error")
+	}
+	want := "[aontu/multisource_not_found]: source not found: \n\nThe source named here was not found. For a file include, check the\npath as written, which is resolved against the document that writes\nit; for an `aontu:` name the message lists the models the language\nsupplies, and a name outside that set is never looked for on disk.\n"
+	if got := err.Error(); got != want {
+		t.Fatalf("full message mismatch\n want: %q\n got:  %q", want, got)
+	}
+}
+
 func TestFullMessageBuiltinModelTwin(t *testing.T) {
 	_, err := New().Generate("@\"aontu:system\"\ns: $.aontu.System.Service & {kind: database}\n")
 	if err == nil {

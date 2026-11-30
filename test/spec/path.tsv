@@ -137,3 +137,13 @@ list-step-length-names-nothing	errc	q: [1, 2]\nx: $.q."length"	no_path
 list-step-method-names-nothing	errc	q: [1, 2]\nx: $.q."map"	no_path
 list-step-nested-length-names-nothing	errc	q: [[1, 2]]\nx: $.q.0."length"	no_path
 list-step-canonical-index-reads	gens	q: [1, 2]\nx: $.q."1"	{"q":[1,2],"x":2}
+
+# --- A quoted segment that starts with `%` ---------------------------
+# A reference reads `$.p."%a"` as the key `%a` (ruling 57, the rows in
+# alias.tsv). A path VALUE spells its address in the grammar relate()
+# reads, whose segments are bare, and `%a` there would be the alias, so
+# the capture, the string and the link refuse it alike.
+quoted-percent-segment-capture	errc	p: {"%a": 1}\nx: path($.p."%a")	path_address
+quoted-percent-segment-string	errc	p: {"%a": 1}\nx: path("$.p.\\"%a\\"")	path_address
+quoted-percent-segment-relate	errc	p: {"%a": {v: 1}}\nx: relate() & path($.p."%a")	path_address
+quoted-plain-segment-relate	gens	p: {"a-b": {v: 1}}\nx: relate() & path($.p."a-b")	{"p":{"a-b":{"v":1}},"x":"$.p.a-b"}

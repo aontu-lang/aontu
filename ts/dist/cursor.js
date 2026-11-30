@@ -26,6 +26,7 @@ const aontu_1 = require("./aontu");
 const query_1 = require("./query");
 const vet_1 = require("./vet");
 const keyorder_1 = require("./keyorder");
+const utility_1 = require("./utility");
 const exactjson_1 = require("./exactjson");
 const trim_1 = require("./trim");
 const KEY_DELIMS = ' \t\r\n{}[](),:;"\'';
@@ -257,7 +258,7 @@ function hitsOf(src, root) {
 // A text the parser throws on, where it should refuse, answers nothing,
 // as a refused one does.
 function parsed(src, opts) {
-    const aontu = new aontu_1.Aontu(null == opts?.trust ? {} : { trust: opts.trust });
+    const aontu = new aontu_1.Aontu((0, utility_1.includeOpts)(opts ?? {}));
     const ctx = aontu.ctx({ collect: true });
     try {
         const root = aontu.parse(src, undefined, ctx);
@@ -676,7 +677,7 @@ function referencesAt(src, pos, opts) {
 // Every site that writes a path, as `model why` reads them; nothing
 // where the document does not evaluate or names no such path.
 function sitesOf(src, path, opts) {
-    const report = (0, query_1.whyParts)(src, path, { trust: opts?.trust });
+    const report = (0, query_1.whyParts)(src, path, { trust: opts?.trust, base: opts?.base });
     if (!report.ok || null == report.record) {
         return undefined;
     }
@@ -786,18 +787,20 @@ function parsedTexts(src, manifest) {
 }
 // Whether a name written as a rename writes it, as a key or as a
 // segment of a reference, in each quoting, reads back as that name once
-// the document unifies.
-function readsBack(name) {
-    // A path names a spread's template `&`, and a segment `%` an alias.
-    return '&' !== name && !name.startsWith('%') && ['', '"', '\''].every((q) => {
+// the document unifies; at the root too, where the key is one.
+function readsBack(name, root) {
+    // A path names a spread's template `&`.
+    return '&' !== name && ['', '"', '\''].every((q) => {
         const key = writtenName(name, q, false);
         const seg = writtenName(name, q, true);
         const [a, b, c, d] = ['p', 'q', 'r', 's', 't'].filter((h) => h !== name);
         try {
             const out = new aontu_1.Aontu().generate(a + ': { ' + key + ': 1 }\n' + b + ': $.' + a + '.' + seg +
                 '\n' + c + ': { ' + key + ': 2, ' + d + ': .' + seg + ' }\n');
+            const top = root ? new aontu_1.Aontu().generate(key + ': 3\n' + a + ': $.' + seg + '\n') : undefined;
             return (0, exactjson_1.exactJSON)(out) ===
-                (0, exactjson_1.exactJSON)({ [a]: { [name]: 1 }, [b]: 1, [c]: { [name]: 2, [d]: 2 } });
+                (0, exactjson_1.exactJSON)({ [a]: { [name]: 1 }, [b]: 1, [c]: { [name]: 2, [d]: 2 } }) &&
+                (!root || (3 === top[name] && 3 === top[a] && 2 === Object.keys(top).length));
         }
         catch {
             return false;
@@ -893,7 +896,7 @@ function renameAt(src, pos, name, opts) {
         if (NEEDS_ESCAPE.test(name)) {
             return { refused: named + ' to ' + name + ': the name needs an escape' };
         }
-        if (!readsBack(name)) {
+        if (!readsBack(name, 1 === P.length)) {
             return { refused: named + ' to ' + name + ': a reference cannot spell the name' };
         }
     }
@@ -1130,7 +1133,7 @@ function actionsAt(src, range, opts) {
     if (undefined === doc || 0 > range.start.line || starts.length <= range.start.line) {
         return undefined;
     }
-    const report = (0, trim_1.trimCheck)(src, { trust: opts?.trust });
+    const report = (0, trim_1.trimCheck)(src, { trust: opts?.trust, base: opts?.base });
     const from = offsetAt(src, starts, range.start);
     const to = offsetAt(src, starts, starts.length <= range.end.line ?
         positionOf(starts, src.length) : range.end);
@@ -1176,7 +1179,8 @@ function actionsAt(src, range, opts) {
             return m;
         }, []);
         const edited = cuts.reduceRight((t, [s, e]) => t.slice(0, s) + t.slice(e), src);
-        if ((0, trim_1.evalCanon)(src, { trust: opts?.trust }) !== (0, trim_1.evalCanon)(edited, { trust: opts?.trust })) {
+        if ((0, trim_1.evalCanon)(src, { trust: opts?.trust, base: opts?.base }) !==
+            (0, trim_1.evalCanon)(edited, { trust: opts?.trust, base: opts?.base })) {
             continue;
         }
         out.push({

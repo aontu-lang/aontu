@@ -197,6 +197,15 @@ function world(store) {
         const a0 = new aontu_1.Aontu({ fs: Fs });
         Assert.deepEqual(a0.generate('x: @"' + (0, srcpath_1.srcPath)(w.main) + '"'), { x: { svc: { name: 'auth', port: 8080 } } });
     });
+    // The entry of an evaluator with a base and no path, as a language
+    // server's open document is, reads a module and a file from the base.
+    (0, node_test_1.test)('an-entry-with-a-base-reads-from-it', () => {
+        const w = world('vendor');
+        Fs.writeFileSync(Path.join(w.dir, 'b.aontu'), 'name: "auth"\n');
+        const src = Fs.readFileSync(w.main, 'utf8') + 'svc: @"./b.aontu"\n';
+        Assert.deepEqual(new aontu_1.Aontu({ base: w.dir }).generate(src), { svc: { name: 'auth', port: 8080 } });
+        Assert.throws(() => new aontu_1.Aontu().generate(src), (err) => String(err.message).includes('module not fetched:'));
+    });
     (0, node_test_1.test)('a-vendor-store-outside-the-root-is-denied', () => {
         const w = world('vendor');
         const sub = Path.join(w.dir, 'sub');

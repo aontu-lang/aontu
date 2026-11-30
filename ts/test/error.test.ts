@@ -286,6 +286,23 @@ describe('error', function() {
   })
 
 
+  // Mirrors TestFullMessageIncludeAsAKeyTwin in go/hints_test.go: the
+  // include names no path, so there is no site to frame.
+  it('full-message-include-as-a-key-twin', () => {
+    let err: any = undefined
+    try {
+      new Aontu().generate('a:1\n@"./b.aontu" : 1')
+    }
+    catch (e: any) {
+      err = e
+    }
+    if (undefined === err) {
+      throw new Error('expected error')
+    }
+    expect(err.message).equal("[aontu/multisource_not_found]: source not found: \n\nThe source named here was not found. For a file include, check the\npath as written, which is resolved against the document that writes\nit; for an `aontu:` name the message lists the models the language\nsupplies, and a name outside that set is never looked for on disk.\n")
+  })
+
+
   // Mirrors TestFullMessageBuiltinModelTwin in go/hints_test.go: a site in
   // a built-in model frames the model's text.
   it('full-message-builtin-model-twin', () => {

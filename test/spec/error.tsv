@@ -7,6 +7,11 @@ nested-conflict	err	a:b:1 a:b:2	Cannot unify value: 2 with value: 1
 top-no-gen	err	a:any	Cannot resolve value
 kind-no-gen	err	a:number	Cannot resolve value
 trailing-paren-err	err	(a|b)&a)	unexpected character(s): )
+# A refused argument's headline says resolve, as every other refusal of
+# an argument does: #313, by ruling 50.
+upper-range-headline-says-resolve	err	x: upper(1, 2)	Cannot resolve value at path $.x
+lower-range-headline-says-resolve	err	x: lower(1, 2)	Cannot resolve value at path $.x
+upper-range-refused-code	errc	x: upper(1, 2)	invalid-arg
 #
 # Error-code rows (mode errc): the FIRST failure's why-code must EQUAL
 # expect in BOTH engines. These pin the incomplete/conflict distinction
@@ -129,3 +134,12 @@ errm-local-ref-schema-meet-path	err	S: type({ direction:*in | out | inout })\np:
 # A conflict inside a SPREAD template names the INSTANCE, not the
 # template: `$.services.auth.port` is the field a repair loop edits.
 errm-spread-template-meet-path	err	services:&:{port:integer}\nservices:{auth:{port:"80"}}	at path $.services.auth.port
+# A call whose argument failed is framed with its arguments as written,
+# a fold's and a generator's driven ones too.
+errm-frame-fold-written	err	x: sum(at([1], 5))	value was: sum(at([1],5))
+errm-frame-fold-written-head	err	x: sum(at([1], 5))	Cannot sum value: sum(at([1],5))
+errm-frame-pick-written	err	x: pick(at([1], 5), a)	value was: pick(at([1],5),"a")
+errm-frame-sort-written	err	x: sort(at([1], 5))	value was: sort(at([1],5))
+errm-frame-generator-written	err	x: each(at([1], 5), _)	value was: each(at([1],5),_)
+errm-frame-pack-written	err	x: pack(at([1], 5), _)	value was: pack(at([1],5),_)
+errm-frame-at-written	err	m: {a: {b: 1}}\nx: at(at($.m, true), b)	value was: at($.m,true)

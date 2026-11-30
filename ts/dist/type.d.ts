@@ -12,6 +12,7 @@ type TrustBudget = {
     passes?: number;
     depth?: number;
     trials?: number;
+    range?: number;
 };
 type TrustOptions = {
     include?: TrustInclude;

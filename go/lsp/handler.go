@@ -5,6 +5,8 @@ package lsp
 import (
 	"encoding/json"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"unicode/utf8"
 
@@ -175,8 +177,8 @@ func (h *Handler) Handle(m Message) []Out {
 		if !ok {
 			return []Out{newResponse(m.ID, nil)}
 		}
-		return []Out{newResponse(m.ID, HoverTrust(
-			text, p.Position.Line, p.Position.Character, h.provenance, h.trust))}
+		return []Out{newResponse(m.ID, HoverTrust(text, p.Position.Line, p.Position.Character,
+			h.provenance, h.trust, baseOf(p.TextDocument.URI, h.trust)))}
 
 	case "textDocument/completion":
 		var p struct {
@@ -197,7 +199,8 @@ func (h *Handler) Handle(m Message) []Out {
 		text := h.docs[p.TextDocument.URI]
 		if nil != p.Position {
 			return []Out{newResponse(m.ID, CompletionsAt(text, p.Position.Line,
-				p.Position.Character, p.Context.TriggerCharacter, h.trust))}
+				p.Position.Character, p.Context.TriggerCharacter, h.trust,
+				baseOf(p.TextDocument.URI, h.trust)))}
 		}
 		if "." == p.Context.TriggerCharacter {
 			return []Out{newResponse(m.ID, []CompletionItem{})}
@@ -243,7 +246,8 @@ func (h *Handler) Handle(m Message) []Out {
 			return []Out{newResponse(m.ID, References(text, p.Position.Line, p.Position.Character,
 				p.TextDocument.URI, p.Context.IncludeDeclaration, h.trust))}
 		}
-		return []Out{newResponse(m.ID, Highlights(text, p.Position.Line, p.Position.Character, h.trust))}
+		return []Out{newResponse(m.ID, Highlights(text, p.Position.Line, p.Position.Character, h.trust,
+			baseOf(p.TextDocument.URI, h.trust)))}
 
 	case "textDocument/prepareRename", "textDocument/rename":
 		var p struct {
@@ -319,7 +323,7 @@ func (h *Handler) Handle(m Message) []Out {
 		if !ok {
 			return []Out{newResponse(m.ID, nil)}
 		}
-		return []Out{newResponse(m.ID, Symbols(text, h.trust))}
+		return []Out{newResponse(m.ID, Symbols(text, h.trust, baseOf(p.TextDocument.URI, h.trust)))}
 
 	case "textDocument/definition":
 		var p struct {
@@ -383,7 +387,7 @@ func (h *Handler) Handle(m Message) []Out {
 
 // publish computes and wraps diagnostics for an open document.
 func (h *Handler) publish(uri string) Out {
-	return publishDiagnosticsMsg(uri, DiagnosticsTrust(h.docs[uri], nil, h.trust))
+	return publishDiagnosticsMsg(uri, DiagnosticsTrust(h.docs[uri], nil, h.trust, baseOf(uri, h.trust)))
 }
 
 // provenanceFromInitialize reads the hover-provenance opt-in out of
@@ -498,6 +502,22 @@ func uriToPath(uri string) string {
 		path = path[1:]
 	}
 	return path
+}
+
+// baseOf is the folder an open document's relative includes resolve
+// from: none under a virtual file set, whose names are under no folder,
+// nor for a document whose folder is not there to read. Mirrors baseOf
+// in ts/src/lsp.ts.
+func baseOf(uri string, trust *aontu.TrustOptions) string {
+	path := uriToPath(uri)
+	if "" == path || (nil != trust && nil != trust.IncludeMem) {
+		return ""
+	}
+	dir := filepath.Dir(path)
+	if info, err := os.Stat(dir); nil != err || !info.IsDir() {
+		return ""
+	}
+	return dir
 }
 
 // pathToURI is the file URI of an absolute path, the inverse of

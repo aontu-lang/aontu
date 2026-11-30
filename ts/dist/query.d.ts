@@ -11,6 +11,7 @@ export type QueryOptions = {
     readByExtension?: boolean;
     hostVars?: HostVars;
     exactNumbers?: boolean;
+    base?: string;
 };
 export type QueryReport = {
     ok: boolean;

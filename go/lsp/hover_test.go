@@ -79,8 +79,8 @@ func TestHoverMiss(t *testing.T) {
 
 func TestCompletionsList(t *testing.T) {
 	c := Completions("")
-	if len(c) != 91 {
-		t.Fatalf("expected 91 completions, got %d", len(c))
+	if len(c) != 92 {
+		t.Fatalf("expected 92 completions, got %d", len(c))
 	}
 	byLabel := map[string]CompletionItem{}
 	for _, it := range c {
@@ -136,7 +136,7 @@ func TestBuiltinFuncNamesParity(t *testing.T) {
 	// The completion function list must match the engine's recognised
 	// functions exactly (guards against drift).
 	got := aontu.BuiltinFuncNames()
-	want := []string{"abnf", "above", "acyclic", "add", "apply", "at", "below", "close", "contains", "content", "copy", "copyfiles", "decode", "deprecate", "div", "each", "emit", "empty", "encode", "esc", "file", "filter", "folder", "format", "fragment", "gen", "greatest", "hide", "ident", "inject", "inverse", "join", "key", "keyed", "least", "len", "line", "listitems", "lower", "match", "max", "maybe", "meta", "min", "mod", "move", "mul", "mulof", "must", "neq", "nof", "nom", "open", "pack", "parse", "path", "pick", "pref", "project", "re", "relate", "rem", "rep", "rest", "slot", "sort", "split", "sub", "sum", "super", "translate", "type", "unique", "upper", "usc", "when"}
+	want := []string{"abnf", "above", "acyclic", "add", "apply", "at", "below", "close", "contains", "content", "copy", "copyfiles", "decode", "deprecate", "div", "each", "emit", "empty", "encode", "esc", "file", "filter", "folder", "format", "fragment", "gen", "greatest", "hide", "ident", "inject", "inverse", "join", "key", "keyed", "least", "len", "line", "listitems", "lower", "match", "max", "maybe", "meta", "min", "mod", "move", "mul", "mulof", "must", "neq", "nof", "nom", "open", "pack", "parse", "path", "pick", "pref", "project", "range", "re", "relate", "rem", "rep", "rest", "slot", "sort", "split", "sub", "sum", "super", "translate", "type", "unique", "upper", "usc", "when"}
 	if len(got) != len(want) {
 		t.Fatalf("BuiltinFuncNames = %v, want %v", got, want)
 	}
@@ -181,8 +181,8 @@ func TestHandlerCompletion(t *testing.T) {
 	if err := json.Unmarshal(outs[0].Result, &items); err != nil {
 		t.Fatal(err)
 	}
-	if len(items) != 91 {
-		t.Errorf("expected 91 completion items, got %d", len(items))
+	if len(items) != 92 {
+		t.Errorf("expected 92 completion items, got %d", len(items))
 	}
 }
 
@@ -346,23 +346,23 @@ func TestKeyAndPathAcrossAnInclude(t *testing.T) {
 	}
 
 	// The key that holds the include answers with what the file wrote.
-	if h := HoverTrust(src, 0, 1, false, trust); nil == h ||
+	if h := HoverTrust(src, 0, 1, false, trust, ""); nil == h ||
 		!strings.Contains(h.Contents.Value, `{"port":8080}`) {
 		t.Fatalf("key hover: %+v", h)
 	}
 
 	// The loaded 5 is at 1:4 of its own file, which is the `@` here.
 	far := `n: @"` + srcPath(dir) + `/far.aontu"` + "\n"
-	if h := HoverTrust(far, 0, 3, false, trust); nil != h {
+	if h := HoverTrust(far, 0, 3, false, trust, ""); nil != h {
 		t.Errorf("hover read another file's position here: %+v", h)
 	}
-	if h := HoverTrust(far, 0, 0, false, trust); nil == h ||
+	if h := HoverTrust(far, 0, 0, false, trust, ""); nil == h ||
 		!strings.Contains(h.Contents.Value, "\n5\n") {
 		t.Errorf("key hover: %+v", h)
 	}
 
 	// A conflict with a loaded value is placed at the operand written here.
-	ds := DiagnosticsTrust(`y: @"`+srcPath(dir)+`/two.aontu"`+"\ny: 3\n", nil, trust)
+	ds := DiagnosticsTrust(`y: @"`+srcPath(dir)+`/two.aontu"`+"\ny: 3\n", nil, trust, "")
 	if 1 != len(ds) || "scalar_value" != ds[0].Code || rangeOf(1, 3, 1, 4) != ds[0].Range {
 		t.Errorf("diagnostics: %+v", ds)
 	}
@@ -370,13 +370,13 @@ func TestKeyAndPathAcrossAnInclude(t *testing.T) {
 	// An error in what an include loads, with no operand here, is placed
 	// at the `@` that loaded it.
 	for file, code := range map[string]string{"ref": "no_path", "call": "unknown_function"} {
-		at := DiagnosticsTrust(`v: @"`+srcPath(dir)+`/`+file+`.aontu"`+"\n", nil, trust)
+		at := DiagnosticsTrust(`v: @"`+srcPath(dir)+`/`+file+`.aontu"`+"\n", nil, trust, "")
 		if 1 != len(at) || code != at[0].Code || rangeOf(0, 3, 0, 4) != at[0].Range {
 			t.Errorf("%s: %+v", file, at)
 		}
 	}
 	// Deeper in the file, it keeps the file's own row and column.
-	deep := DiagnosticsTrust(`v: @"`+srcPath(dir)+`/deep.aontu"`+"\n", nil, trust)
+	deep := DiagnosticsTrust(`v: @"`+srcPath(dir)+`/deep.aontu"`+"\n", nil, trust, "")
 	if 1 != len(deep) || "no_path" != deep[0].Code || rangeOf(0, 5, 0, 6) != deep[0].Range {
 		t.Errorf("deep: %+v", deep)
 	}

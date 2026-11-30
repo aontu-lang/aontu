@@ -122,6 +122,10 @@ func runFmt(argv []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			}
 		}
 		mark, ok := fmtMarker(file, string(src), declared, said)
+		if data := aontu.OperandFormat(file); !ok && "" != data {
+			io.WriteString(stderr, dataOperandMsg(file, data)+"\n")
+			return 2
+		}
 		if !ok {
 			io.WriteString(stderr, "aontu: "+file+
 				" is not aontu source (.aontu) and carries no "+

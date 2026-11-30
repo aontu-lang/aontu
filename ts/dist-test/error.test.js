@@ -229,6 +229,21 @@ const err_1 = require("../dist/err");
         }
         (0, expect_1.expect)(err.message).equal("[aontu/multisource_not_found]: source not found: ./nosuchfile.aontu\n\nThe source named here was not found. For a file include, check the\npath as written, which is resolved against the document that writes\nit; for an `aontu:` name the message lists the models the language\nsupplies, and a name outside that set is never looked for on disk.\n\n source not found: ./nosuchfile.aontu\n  \u001b[34m--> <no-file>:2:4\n\u001b[34m  1 | \u001b[0ma:1\n\u001b[34m  2 | \u001b[0mb: @\"./nosuchfile.aontu\"\n         \u001b[34m^ source not found: ./nosuchfile.aontu\u001b[0m\n\u001b[34m  3 | \u001b[0m\n\u001b[34m  4 | \u001b[0m\n");
     });
+    // Mirrors TestFullMessageIncludeAsAKeyTwin in go/hints_test.go: the
+    // include names no path, so there is no site to frame.
+    (0, node_test_1.it)('full-message-include-as-a-key-twin', () => {
+        let err = undefined;
+        try {
+            new aontu_1.Aontu().generate('a:1\n@"./b.aontu" : 1');
+        }
+        catch (e) {
+            err = e;
+        }
+        if (undefined === err) {
+            throw new Error('expected error');
+        }
+        (0, expect_1.expect)(err.message).equal("[aontu/multisource_not_found]: source not found: \n\nThe source named here was not found. For a file include, check the\npath as written, which is resolved against the document that writes\nit; for an `aontu:` name the message lists the models the language\nsupplies, and a name outside that set is never looked for on disk.\n");
+    });
     // Mirrors TestFullMessageBuiltinModelTwin in go/hints_test.go: a site in
     // a built-in model frames the model's text.
     (0, node_test_1.it)('full-message-builtin-model-twin', () => {

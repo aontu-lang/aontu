@@ -17,7 +17,7 @@ import { cmpCodePoint } from '../keyorder'
 import { top } from './top'
 import { ListVal } from './ListVal'
 import { StringVal } from './StringVal'
-import { FuncBaseVal, trialUnify, sameMembers } from './FuncBaseVal'
+import { FuncBaseVal, feeding, trialUnify, sameMembers } from './FuncBaseVal'
 import { repathInstance } from './Val'
 import type { EmitOrigin } from './Val'
 import { boundArgStart, fillPlace, rebuild } from './PlaceVal'
@@ -335,6 +335,16 @@ function stands(p: any): boolean {
 }
 
 
+// A spliced piece waits for no member, however wrapped; only a map's members do.
+function settleSpliced(ctx: AontuContext, v: any, at: string[]): Val {
+  if (true === v.isList) {
+    v.peg = v.peg.map((el: Val, i: number) => settleSpliced(ctx.descend(String(i)), el, at))
+    return v
+  }
+  return !v.done && true !== v.isMap ? unite(feeding(ctx, at), v, top(), 'emit') : v
+}
+
+
 function splice(v: Val, out: Val[]): void {
   if (true === (v as any)?.isList) {
     for (const el of (v as any).peg as Val[]) {
@@ -531,6 +541,7 @@ class EmitFuncVal extends FuncBaseVal {
         return
       }
 
+      piece = settleSpliced(elctx, piece, this.path)
       if (!piece.done) {
         piece = unite(elctx, piece, top(), 'emit')
       }

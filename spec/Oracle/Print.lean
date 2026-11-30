@@ -241,6 +241,7 @@ def Fn.name : Fn → String
   | .join => "join"
   | .pick => "pick"
   | .at => "at"
+  | .range => "range"
   | .sort => "sort"
   | .upper => "upper"
   | .lower => "lower"

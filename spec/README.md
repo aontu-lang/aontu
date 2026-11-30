@@ -97,19 +97,19 @@ not yet built, or, where neither owns it, on the issue that tracks it:
   by a name, a path, `open()` or `copy()`: it is the open list it is
   anywhere else here, where both ports read it as its own length, as
   they read a literal written there (#1112);
-- a marked field of a member that the key of `pack(d, t, k)` reads with
-  `at`, which both ports read, where the definition reads a generator's
-  source as the output has it (#1069), without the field; and a
-  relative path in the template or the key of a `pack` with a key,
-  which the reading of a template's relative paths (`Val.genTemplate`,
-  `ntArgs`) doesn't take yet;
-- an `at` under `maybe` other than as its whole argument, or as the data
-  of such an `at`: a side of a meet, an arm of a disjunction or the value
-  under a rider, where ruling 2 of C1 makes a step that names nothing
-  absence, as both ports read it, and the definition reads the conflict;
-  and an `at` whose data is an `at` with a key of another kind, under
-  `maybe`, which both ports read as absence and the definition as an
-  error;
+- a relative path in the key of a `pack` with a key, which the
+  definition reads where the call stands, so `pack($.xs, _, .n)` names
+  nothing, where both ports read it from the child's place, where the
+  key never settles (ruling 7 of C2);
+- a `filter` in a member an `emit` body makes, whose condition reads
+  that member in both ports (decision 111), and which the definition
+  leaves undecided, since `Val.landedRels` places only a term the
+  checker reads;
+- a quoted segment `$."%a"` at the root, which the definition reads as
+  the key `%a` and both ports refuse as `alias_in_path`;
+- two arms under `maybe` that each name nothing, `maybe($.m.b | $.m.c)`
+  or the same with `at`, which the definition reads as absence and both
+  ports as `empty`;
 - a path in the template of an `each` or a `pack`: the definition
   reads a `key()` in its target where the instance stands, where both
   ports read the target's, and a relative path there at the target,

@@ -28,7 +28,7 @@ import { holdsRef } from './ConjunctVal'
 type Member = { key: string, val: Val }
 
 
-const MAKERS = new Set(['pack', 'each', 'apply', 'match'])
+const MAKERS = new Set(['pack', 'each', 'apply', 'match', 'emit'])
 
 
 const making = (v: any): boolean =>
@@ -41,7 +41,7 @@ function unmade(ctx: AontuContext, path: string[]): boolean {
   for (let i = 0; i < path.length; i++) {
     const at = path.slice(0, i)
     const node: any = unmarked(walkTarget(ctx.root, at))
-    if (!feeds.includes(at.join('\u0000')) &&
+    if (!feeds.includes(JSON.stringify(at)) &&
       (making(node) || (true === node?.isConjunct && node.peg.some(making)))) {
       return true
     }

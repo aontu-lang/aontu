@@ -96,6 +96,20 @@ const lsp_server_1 = require("../dist/lsp-server");
         Assert.equal(d[0].severity, lsp_1.SEVERITY_ERROR);
         Assert.ok(Date.now() - started < 5000);
     });
+    // Twin: go/lsp/lsp_test.go TestDiagnosticsApplyTheTrustBudgets.
+    (0, node_test_1.test)('diagnostics-apply-the-trust-budgets', () => {
+        for (const [src, budget, want] of [
+            ["a1:$.a2 a2:$.a3 a3:$.a4 a4:1", { passes: 1 },
+                "[{\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":0,\"character\":1}},\"severity\":1,\"code\":\"budget_passes\",\"source\":\"aontu\",\"message\":\"Cannot resolve value: nil\\nThe evaluation budget of 1 fixpoint passes was spent before\\nthe model converged; still refining: $.a1 $.a2.\\nThis is the evaluator giving up, not a contradiction in the model:\\nraising the budget helps only a model that is still converging --\\na genuine cycle never converges at any budget.\"}]"],
+            ["a: nof(1, 1, 2, 3) & 2", { trials: 2 },
+                "[{\"range\":{\"start\":{\"line\":0,\"character\":21},\"end\":{\"line\":0,\"character\":22}},\"severity\":1,\"code\":\"trial_budget\",\"source\":\"aontu\",\"message\":\"Cannot unify value: 2 with value: nof(1,1,2,3)\\nThe admission trials of this evaluation reached their budget of\\n2. Each nof(), when() and contains() tries its trial schemas\\nagainst a settled value, once for each position, schema and value,\\nand a document that needs more trials is refused rather than\\nevaluated without bound. Restructure the trial schemas, or raise\\ntrust.budget.trials (docs/trust.md).\"}]"],
+            ["a:{b:{c:{d:{e:1}}}}", { depth: 3 },
+                "[{\"range\":{\"start\":{\"line\":0,\"character\":8},\"end\":{\"line\":0,\"character\":9}},\"severity\":1,\"code\":\"unify_cycle\",\"source\":\"aontu\",\"message\":\"Cannot unify value: {\\\"d\\\":{\\\"e\\\":1}} with value: any\\nCircular reference detected during unification.\"}]"],
+        ]) {
+            Assert.equal(JSON.stringify((0, lsp_1.computeDiagnostics)(src, { trust: { budget } })), want, src);
+            Assert.deepEqual((0, lsp_1.computeDiagnostics)(src), [], src);
+        }
+    });
     (0, node_test_1.test)('unknown-function-position', () => {
         const d = (0, lsp_1.computeDiagnostics)('x:foo(1)');
         Assert.equal(d.length, 1);
@@ -309,7 +323,7 @@ const lsp_server_1 = require("../dist/lsp-server");
 (0, node_test_1.describe)('lsp-completion', () => {
     (0, node_test_1.test)('completion-list', () => {
         const c = (0, lsp_1.computeCompletions)('');
-        Assert.equal(c.length, 91);
+        Assert.equal(c.length, 92);
         const byLabel = new Map(c.map(i => [i.label, i]));
         Assert.equal(byLabel.get('upper')?.kind, lsp_1.COMPLETION_FUNCTION);
         Assert.equal(byLabel.get('string')?.kind, lsp_1.COMPLETION_KEYWORD);
@@ -455,6 +469,10 @@ const lsp_server_1 = require("../dist/lsp-server");
         Assert.equal(help(99, 0), null);
         r = help(-1, -5);
         Assert.equal(r, null);
+        open('x: each(range(3), _)');
+        r = help(0, 14);
+        Assert.equal(r.signatures[0].label, 'range(n: integer|biginteger) : list');
+        Assert.equal(r.activeParameter, 0);
         // Nested calls close over: the ')' of an inner call is depth, not
         // the enclosing open.
         open('y: add(lower(2), 3)');
@@ -467,7 +485,7 @@ const lsp_server_1 = require("../dist/lsp-server");
     (0, node_test_1.test)('builtin-funcs-match-engine', () => {
         // Drift guard: every BUILTIN_FUNCS name must be recognised by the
         // parser, and a bogus name must not be.
-        Assert.equal(lsp_1.BUILTIN_FUNCS.length, 76);
+        Assert.equal(lsp_1.BUILTIN_FUNCS.length, 77);
         for (const name of lsp_1.BUILTIN_FUNCS) {
             const errs = (0, lsp_1.computeDiagnostics)('x:' + name + '(1)')
                 .filter(d => d.code === 'unknown_function');
@@ -532,7 +550,7 @@ const lsp_server_1 = require("../dist/lsp-server");
         });
         Assert.match(hov[0].result.contents.value, /8080/);
         const comp = h.handle({ id: 6, method: 'textDocument/completion', params: {} });
-        Assert.equal(comp[0].result.length, 91);
+        Assert.equal(comp[0].result.length, 92);
     });
     (0, node_test_1.test)('initialize-advertises-capabilities', () => {
         const h = new lsp_1.LspHandler();

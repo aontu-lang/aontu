@@ -91,6 +91,175 @@ alone to its parent type, so `(*1 | string) & integer` takes `2`, which
 ruling 89 and the definition refuse (#1107). And where several defaults
 of one value are left, `*1 & *1` or `*1 & (1 | string)`, both engines
 compute and the definition waits (#1108).
+### An error's frame shows a call's arguments as written
+
+Both ports. A fold or a generator whose argument failed was framed
+with its driven arguments in TypeScript, `sum(nil)` for
+`x: sum(at([1], 5))`, and a generator's in Go too, `each(nil,_)`. Both
+now show the arguments as written, `sum(at([1],5))`, as Go showed a
+fold's; `err` rows of `test/spec/error.tsv` hold the frame.
+
+### The definition reads `at` under `maybe`, a member's marked fields and `pack`'s template paths
+
+In the definition, decisions 108 to 112. An `at` whose step or data
+names nothing is absence under `maybe` anywhere at its top, a side of a
+meet, an arm or under a rider, as both engines read
+`maybe(at($.m, b) & 2)` (decision 108). A generator hands each member
+to its template with the member's own `hide()` and `type()` fields, so
+`pack($.m, _, at(_, n))` over `m: {a: {n: hide(p), v: 1}}` keys the
+child as `"p"`, as both engines do (decision 110). A relative path in
+the template of `pack(d, t, k)` reads where each child lands. A refused
+key under `maybe` (decision 109) and a quoted segment such as
+`$.p."%a"` (decision 112) needed no change in the definition. Rows am,
+mk, kp, rk and qs of `test/spec/def-path.tsv` hold the definition and
+both engines to these. A `filter` in an `emit` body's member
+(decision 111) is not yet read by the definition.
+
+### `range`: a loop driven by a number
+
+A new built-in, in both engines. `range(n)` is the list of the integers
+from `0` up to, and not including, `n`, so `each(range($.n), "node-" +
+_)` makes one member for each, and `range` with `at` reads a list by
+position: a slice, or each member against the one before it. `range(0)`
+is `[]`. A count below zero, and a count that is not an integer, are
+`func_arg`. The members every `range` of one evaluation makes are
+counted against a new budget, `trust.budget.range` (TypeScript) or
+`TrustBudget.Range` (Go), 100000 unless a host raises it; past it the
+call is refused as `range_budget`, a new code of class `budget`, and the
+list is never cut short. Two places are counted apart however their
+keys are spelled. Clause 2 of the trust contract gains the
+budget. Go's `vet` now reads a trust profile's budgets, as TypeScript's
+does. `test/spec/range.tsv` holds both engines to 49 rows,
+`test/spec/budget.tsv` pins the budget from both sides, and
+`test/spec/comprehension.tsv` gains the `range` spelling beside k30 to
+k32, k35 and k36.
+
+The definition holds `range` too (`rangeOf`), without the budget,
+which it doesn't model: rows rg0 to rg83 of `test/spec/def-path.tsv`
+hold it and both engines to the list, the refusals and the calls
+around it.
+
+### The refusal of a bad case range says `resolve`
+
+Both ports (#313, ruling 50). `upper(1, 2)` and `lower(1, 2)`, a range
+on a number, were headed "Cannot range values" in TypeScript and
+"Cannot resolve value" in Go. TypeScript now says what Go does, and
+names the argument alone, as Go does.
+
+### A bound whose argument holds `_` reads the member in a trial
+
+Both ports (ruling 56). `filter($.xs, {a: above(at(_, b))})` kept no
+member, and a `match` whose pattern was such a bound never resolved:
+the fill of the hole didn't reach the arguments a waiting bound reads.
+It now keeps the members whose `a` is above their `b`, as
+`above(sum(pick([_], b)))` does. A relative path in the pattern,
+`{a: above(.b)}`, still names nothing, as the reference says.
+
+### A list that `pick` or `sort` answers copies into a template
+
+Both ports (ruling 56). `b: pick([$.a], y)` with `a: {x: 1, y: .x}`,
+copied whole into a template, `each([1, 2], {v: $.b})`, was `no_path`:
+each member read its relative path `.x` again where the copy put it.
+A member a fold answers is now a value read, as a reference's copy is,
+so the copy generates as the path's list `[$.a.y]` does.
+
+### A `filter` in an `emit` body reads its member
+
+Both ports (ruling 55, the definition's decision 111). A `filter` inside
+a member an `emit` body makes now waits for that member, as one in a
+member of `pack`, `each`, `apply` or `match` has since #754, so
+`{lim: 2, f: filter($.l, ..lim)}` in a body reads the member's `lim`
+where it answered `[]`. A `filter` that is itself a body element lands
+in the list and splices as before, however it is wrapped: `copy(filter(…))`
+or a meet over the filter splices as the filter alone does.
+
+### A quoted path segment is verbatim, whatever it starts with
+
+Both ports (ruling 57, the definition's decision 112). `$.p."%a"` reads
+the key `%a`, at any depth and relatively, where TypeScript refused it
+as `alias_in_path` and both engines refused it below a further segment,
+`$.p.q."%a"` or `$.p."%a".b`. Only the bare `%a` is the alias, and an
+alias refused inside a longer path is now `alias_in_path` where it was
+`no_path`. `$."%a"` at the root stays refused in both, since that is how
+the engines spell the alias itself. Rename allows a new name starting
+with `%` below the root, written in quotes; `&` stays refused.
+
+### A string position of `at` is verbatim
+
+Ruling 58, as built: in a list, `at(xs, "-1")` names no position, since
+a string is that text and only an integer counts from the end. A new
+row holds it under `maybe` beside the integer.
+
+### A refused key of `at` stays an error under `maybe`
+
+Both ports (ruling 53, the definition's decision 109).
+`maybe(at(at($.m, true), b))` answered absence: the inner `func_arg`
+became a nil that the outer `at` reported as `no_path`, which `maybe`
+forgave. Now `at` hands on an error in its data that isn't a missing
+reference, so the answer is `func_arg` at any depth and under a meet.
+`maybe` forgives a step that names nothing, and missing data, and
+nothing else; `maybe(at($.m, $.gone))` stays `no_path`, and so does
+`maybe(at(upper($.gone), a))`, whose data is a call, as
+`maybe(upper($.gone))` is.
+
+### `model why` lists the value a call answers in Go, as in TypeScript
+
+Go (ruling 64). A path that reads a call's answer, through a
+reference, `w: $.x` with `x: upper("q")`, or through another call's
+argument, `w: lower($.x)`, listed in TypeScript the value the call
+answered, sited at the call, and in Go only the reference or the
+outer call. Go now stamps the answer of each call TypeScript stamps
+with the call's site and provenance, so `model why`, hover provenance
+and the cursor's sites list it in both. Rows of the `at` mode in
+`test/spec/cursor.tsv` and a twinned CLI test on `model why` hold both
+engines to it.
+
+### The language servers read a relative include from the document's folder
+
+Both servers (ruling 64). An include with a relative path in an open
+document was resolved against the server's working directory, so a
+client had to start the server where the documents' includes were
+relative to. Both servers now resolve it from the document's folder,
+which its `file://` URI names, as `aontu` does at the command line, in
+every feature that evaluates the document. The include root stays the
+workspace root, or the one the initialization options name. A
+document under a virtual file set, or whose folder is not on disk,
+resolves as before. The TypeScript engine gains the `base` option that
+does it, which Go's `NewWithBase` already was, and the functions of
+both libraries that take no `uri` take the folder as `base`.
+
+### Go's language server applies a trust profile's budgets
+
+Go (ruling 64). The diagnostics of Go's language server evaluated a
+document under the default budgets whatever the trust profile set, so
+a small `budget` of passes, depth or trials never tripped there. They
+now apply it, as TypeScript's do, and a diagnostic's message fills in
+the details of its hint, such as the budget spent, where Go printed
+the placeholders. Twinned tests in `ts/test/lsp.test.ts` and
+`go/lsp/lsp_test.go` hold both servers to the same diagnostics.
+
+### An include written as a key is refused, not thrown, in TypeScript
+
+TypeScript (ruling 64). An include written as a key, `@"./b.aontu" :
+1`, hands `@` the pair's map, and the TypeScript parser threw a
+`TypeError` on it, which the CLI printed as an unexpected error. It
+is now refused as Go refuses it, `multisource_not_found` with the
+message `source not found: ` and no frame, since the map names no
+path. Rows of `test/spec/file.tsv` and a twinned full-message test
+hold both engines to it, and the cursor rows that used this text as
+a parser throw now name it, with a row for a text the parser still
+throws on.
+
+### `fmt` and `--canon` refuse a data operand
+
+Both CLIs (ruling 70). `aontu fmt` and the bare command's `--canon`
+write aontu source, so each now refuses a `.yaml`, `.yml`, `.toml`,
+`.ini`, `.json5`, `.jsonc`, `.jsonic` or `.jsc` operand, which the
+operand loader reads as data, with exit 2 and one message naming the
+new code `operand_data`, class `parse`. Before, `aontu -c config.yaml`
+printed the data's canonical form and `fmt` refused the file without a
+code. The bare command still prints the value as JSON, and `fmt` still
+formats a generator whose marker lines carry its aontu.
 
 ### The definition reads a `key()` in a call's data argument where the target stands
 

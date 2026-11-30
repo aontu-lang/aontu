@@ -29,12 +29,10 @@ the `aontu` language (`.aontu` is the extension, and the only one;
 The standalone `aontu-lsp` binary that earlier configurations name
 still ships and runs the same server.
 
-The server reads an include with a relative path from its own working
-directory, not from the document's folder
-([limitations](../lsp.md#limitations-and-extension-points)), so start
-it where the documents' includes are relative to. A client sets the
-directory: `options: { cwd }` in the server options of VS Code's
-language client, and `cmd_cwd` in Neovim's `vim.lsp.start`.
+The server reads an include with a relative path from the open
+document's folder, as `aontu` does at the command line, so for a
+document on disk the directory a client starts the server in doesn't
+matter.
 
 Get the command any way the [CLI guide](run-cli-and-repl.md) lists:
 `npm install -g aontu`, a built binary, or `go install`. The two builds

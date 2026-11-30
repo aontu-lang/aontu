@@ -214,7 +214,7 @@ text keeps the document true:
 | a path no key writes, such as a list's element | nothing more |
 | a document outside the workspace root, or in a package | nothing more |
 | a new name that is empty, or needs an escape (a double quote, a backslash or a control character) | the name |
-| a new name a key or a reference written with it would not read back as, such as `.`, `&` or one starting with `%` | the name |
+| a new name a key or a reference written with it would not read back as, such as `.`, `&`, or one starting with `%` for a key at the root, where `$."%a"` spells the alias | the name |
 | a new name the map already takes, written, read or holding a value once unified | the place |
 
 Here is a type and an instance of it:
@@ -341,6 +341,13 @@ the only one; `.jsonic` is retired), and no configuration options.
 
 ## Library API
 
+A relative include resolves from the open document's folder, as it
+does from a file's folder at the command line. A function that takes a
+document's `uri` reads the folder from it. One that takes no `uri`
+takes the folder as `base`, which the server passes, and without it
+resolves from the working directory. Under a virtual file set, and for
+a document whose folder isn't on disk, the working directory stands.
+
 ### TypeScript library
 
 Import from the built package (`ts/dist/lsp`) or from source
@@ -364,8 +371,10 @@ Analyse one document of aontu source and return its diagnostics. A valid
 document (including a non-concrete schema) returns `[]`.
 
 - `src: string`: the document text.
-- `opts?: { vars?: Record<string, Val> }`: optional `$name` variable
-  bindings, the same map accepted by the engine's runner context.
+- `opts?: { vars?: Record<string, Val>, trust?, base? }`: optional
+  `$name` variable bindings, the same map accepted by the engine's
+  runner context, the include capability, and the folder a relative
+  include resolves from.
 
 `Diagnostic` is LSP-shaped:
 
@@ -393,14 +402,15 @@ computeDiagnostics('a:1\na:2')
 computeDiagnostics('a:string') // []  (valid schema)
 ```
 
-#### `computeHover(src, position, provenance?, trust?) => Hover | null`
+#### `computeHover(src, position, provenance?, trust?, base?) => Hover | null`
 
 Describe what is at a 0-based `{ line, character }` position: the
 alias name there, else what stands at the path a key or a reference
 there names, else the concrete value there. The answer is `null` where
 the position is on none of them. `provenance` appends the
-contributions record, and `trust` is the include capability the
-document is evaluated under.
+contributions record, `trust` is the include capability the document
+is evaluated under, and `base` the folder its relative includes
+resolve from.
 
 <!-- test: skip TypeScript API sample; results probed against ts/dist/lsp.js and pinned by ts/test/lsp.test.ts -->
 ```ts
@@ -420,7 +430,7 @@ with `kind` `COMPLETION_FIELD` (5), its value's canon as `detail`, and
 an `insertText` where the key needs quotes. Otherwise, and without a
 position, it is the general list: the built-in functions, scalar-kind
 keywords and literals, which do not depend on `src`, and the alias
-names `src` binds, which do. `opts` is `{ trust?, trigger? }`; a
+names `src` binds, which do. `opts` is `{ trust?, trigger?, base? }`; a
 `trigger` of `.` that begins no path answers `[]`. `CompletionItem` is
 `{ label, kind?, detail?, insertText? }`. The exported `BUILTIN_FUNCS`
 is the function-name list.
@@ -483,7 +493,7 @@ computeReferences(src, { line: 0, character: 9 }, 'file:///d.aontu', true)
 //    range: { start: { line: 1, character: 3 }, end: { line: 1, character: 14 } } }]
 ```
 
-#### `computeHighlights(src, position, trust?) => DocumentHighlight[] | null`
+#### `computeHighlights(src, position, trust?, base?) => DocumentHighlight[] | null`
 
 The places `computeReferences` answers that are in the document, each
 `{ range, kind }`: `kind` is `HIGHLIGHT_WRITE` (3) for a site that
@@ -524,7 +534,7 @@ are none, or where `only`, the client's list of kinds, holds neither
 `quickfix` nor `""`; and `null` where the document does not parse. It
 is built on `actionsAt` of `ts/src/cursor.ts`.
 
-#### `computeSymbols(src, trust?) => DocSymbol[] | null`
+#### `computeSymbols(src, trust?, base?) => DocSymbol[] | null`
 
 The outline of the keys `src` writes, each an LSP `DocumentSymbol`:
 `{ name, kind, range, selectionRange, children }`, where `kind` is an
@@ -610,7 +620,9 @@ import "github.com/aontu-lang/aontu/go/lsp"
 #### `func Diagnostics(src string) []Diagnostic`
 
 Analyse one document and return its diagnostics (empty for valid
-documents). `DiagnosticsVars(src, vars)` adds `$name` bindings.
+documents). `DiagnosticsVars(src, vars)` adds `$name` bindings, and
+`DiagnosticsTrust(src, vars, trust, base)` the include capability and
+the folder a relative include resolves from.
 
 <!-- test: skip struct shapes quoted from go/lsp/lsp.go; pinned by go/lsp/lsp_test.go -->
 ```go
@@ -637,7 +649,8 @@ lsp.Diagnostics("a:string") // len 0 (valid schema)
 
 Describe what is at a 0-based position, as `computeHover` answers it,
 or `nil`. `HoverResult` is `{ Contents MarkupContent; Range *Range }`.
-`HoverTrust` takes the include capability as well. On a key or a
+`HoverTrust` takes the include capability and the `base` folder as
+well. On a key or a
 reference it is built on the core `(*aontu.Aontu).DescribeAt`, and on
 a value on `(*aontu.Aontu).Spans(src) []aontu.ValueSpan`, which lists
 positioned non-container values.
@@ -651,7 +664,7 @@ names `src` binds, which do. `CompletionItem` is
 function names come from the engine via `aontu.BuiltinFuncNames()`, and
 the alias names via `aontu.AliasScope()`.
 
-#### `func CompletionsAt(src string, line, character int, trigger string, trust *aontu.TrustOptions) []CompletionItem`
+#### `func CompletionsAt(src string, line, character int, trigger string, trust *aontu.TrustOptions, base string) []CompletionItem`
 
 The completion at a 0-based position, as `computeCompletions` answers
 it with one. Built on the core `(*aontu.Aontu).MembersAt`.
@@ -681,7 +694,7 @@ written and read, as `computeReferences` answers it, or `nil`. Built on
 the core `(*aontu.Aontu).ReferencesAt`, whose `CursorRefs` is `{ Path
 []string; Writes, Reads []PathPlace }`.
 
-#### `func Highlights(src string, line, character int, trust *aontu.TrustOptions) []DocumentHighlight`
+#### `func Highlights(src string, line, character int, trust *aontu.TrustOptions, base string) []DocumentHighlight`
 
 The places `References` answers that are in the document, as
 `computeHighlights` answers them: `DocumentHighlight` is `{ Range
@@ -713,7 +726,7 @@ The quick fixes at a range, as `computeCodeActions` answers them:
 `(*aontu.Aontu).ActionsAt`, whose `CursorAction` is `{ Title string;
 Path []string; Edits []DocEdit }`.
 
-#### `func Symbols(src string, trust *aontu.TrustOptions) []aontu.DocSymbol`
+#### `func Symbols(src string, trust *aontu.TrustOptions, base string) []aontu.DocSymbol`
 
 The outline of the keys `src` writes, as `computeSymbols` answers it:
 `DocSymbol` is `{ Name string; Kind int; Range, SelectionRange
@@ -908,14 +921,10 @@ analysis layer (layer 1) and advertised in `initialize` (layer 2):
   request runs `trim --check`, which evaluates the document once for
   every entry it could remove, so a request on a large document takes
   that long.
-- **Includes are read from the folder the server runs in.** The server
-  evaluates the text of an open document, not its file, so an include
-  with a relative path is resolved against the server's working
-  directory, which the editor sets, and not against the document's
-  folder as `aontu` resolves it at the command line. An error raised
-  deeper inside an included file than the value it loads, with no
-  operand in the document, is placed at that file's row and column in
-  the document.
+- **An error deep in an included file is placed in the document.** An
+  error raised deeper inside an included file than the value it loads,
+  with no operand in the document, is placed at that file's row and
+  column in the document.
 - **The alias features read the document's text**, not its tree, so
   they answer while a document is half-written and would not parse. The
   cost is that they know only what the text says: a name arriving
