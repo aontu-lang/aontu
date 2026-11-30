@@ -857,6 +857,8 @@ const lsp_server_1 = require("../dist/lsp-server");
             const got = (0, cursor_1.renameAt)(src, { line: 1, character: 7 }, 'p', { root: dir, open: { [beside]: 'tls: 1\n', [spelled]: open } });
             Assert.ok(undefined !== got);
             Assert.strictEqual(got.refused, want, open);
+            const twice = (0, cursor_1.renameAt)(src, { line: 1, character: 7 }, 'p', { root: dir, open: { [dir + '/cursor_base.aontu']: text, [spelled]: open } });
+            Assert.strictEqual(twice.refused, want, open);
         }
     });
     (0, node_test_1.test)('the-server-layer-answers-as-the-library', () => {

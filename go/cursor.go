@@ -1214,12 +1214,12 @@ func FileRefusal(file, root string, readable bool) string {
 	return ""
 }
 
-// openName: an editor may spell an open file's path otherwise than the include that reads it.
-func openName(open map[string]string, file string) (string, bool) {
+// openOther: an editor may spell an open file's path otherwise than the include that reads it, and more than one way.
+func openOther(open map[string]string, file, text string) (string, bool) {
 	abs, _ := filepath.Abs(file)
 	for _, name := range slices.Sorted(maps.Keys(open)) {
 		at, _ := filepath.Abs(name)
-		if rel, err := filepath.Rel(at, abs); nil == err && "." == rel {
+		if rel, err := filepath.Rel(at, abs); nil == err && "." == rel && open[name] != text {
 			return name, true
 		}
 	}
@@ -1478,7 +1478,7 @@ func (a *Aontu) RenameAt(src string, pos CursorPosition, name string, opts Renam
 				}
 				text, readable := t.text(p.file)
 				why := FileRefusal(p.file, opts.Root, readable)
-				if open, ok := openName(opts.Open, p.file); "" == why && ok && opts.Open[open] != text {
+				if open, ok := openOther(opts.Open, p.file, text); "" == why && ok {
 					why = open + " is open with changes the rename has not read"
 				}
 				if "" != why {

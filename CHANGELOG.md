@@ -41,7 +41,8 @@ path, so where the client and the include spell one file differently
 the rename went ahead, with edits placed by the text on disk. Windows
 is such a case: an editor's `D:/m/base.aontu` is the include's
 `D:\m\base.aontu`. The two are now compared as paths, and the refusal
-names the file as the client spelled it.
+names the file as the client spelled it. A file open under more than
+one spelling is refused where any of them holds other text.
 
 ### A path nested in a relation's template reads where the template lands
 

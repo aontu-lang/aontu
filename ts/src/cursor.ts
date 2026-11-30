@@ -943,9 +943,10 @@ function fileRefusal(file: string, root: string | undefined, readable: boolean):
 }
 
 
-// An editor may spell an open file's path otherwise than the include that reads it.
-function openName(open: Record<string, string>, file: string): string | undefined {
-  return Object.keys(open).sort(cmpCodePoint).find((name) => '' === relative(resolve(name), resolve(file)))
+// An editor may spell an open file's path otherwise than the include that reads it, and more than one way.
+function openOther(open: Record<string, string>, file: string, text?: string): string | undefined {
+  return Object.keys(open).sort(cmpCodePoint).find((name) =>
+    '' === relative(resolve(name), resolve(file)) && open[name] !== text)
 }
 
 
@@ -1112,10 +1113,9 @@ function renameAt(
     firstWhy(ats.refused) ??
     firstWhy([...steps.map((e) => keyFile.get(e) as Place), ...reads, ...ats.edits]
       .filter((p) => '' !== p.file).flatMap((p) => {
-        const open = openName(opts?.open ?? {}, p.file)
+        const open = openOther(opts?.open ?? {}, p.file, text(p.file))
         const why = fileRefusal(p.file, opts?.root, undefined !== text(p.file)) ??
-          (undefined === open || opts?.open?.[open] === text(p.file) ? undefined :
-            open + ' is open with changes the rename has not read')
+          (undefined === open ? undefined : open + ' is open with changes the rename has not read')
         return undefined === why ? [] : [{ file: p.file, off: 0, why }]
       })) ??
     firstWhy([

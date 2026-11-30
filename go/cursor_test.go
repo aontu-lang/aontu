@@ -108,6 +108,11 @@ func TestCursorRenameKnowsAnOpenFileByAnotherSpellingOfItsPath(t *testing.T) {
 		if nil == got || want != got.Refused {
 			t.Errorf("%q: %+v", open, got)
 		}
+		twice := New().RenameAt(src, CursorPosition{1, 7}, "p",
+			RenameOptions{Root: dir, Open: map[string]string{dir + "/cursor_base.aontu": string(text), spelled: open}})
+		if nil == twice || want != twice.Refused {
+			t.Errorf("open twice, %q: %+v", open, twice)
+		}
 	}
 }
 

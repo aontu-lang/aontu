@@ -1027,6 +1027,9 @@ describe('lsp-cursor', () => {
         { root: dir, open: { [beside]: 'tls: 1\n', [spelled]: open } })
       Assert.ok(undefined !== got)
       Assert.strictEqual(got.refused, want, open)
+      const twice: any = renameAt(src, { line: 1, character: 7 }, 'p',
+        { root: dir, open: { [dir + '/cursor_base.aontu']: text, [spelled]: open } })
+      Assert.strictEqual(twice.refused, want, open)
     }
   })
 
