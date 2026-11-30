@@ -3380,7 +3380,7 @@ name's value with its marks cleared (`Decls.env`), so `l: $.m` copies a
 member `m` hides, as both engines do. Data a call reads leaves that
 member out instead, as the output does (`Val.dataTop`) and as both
 engines do, so with `m: {a: "keep", b: hide("SECRET")}`,
-`join($.m, "-")` is `"keep"`. Each member it keeps keeps its own marked
+`join($.m, "-")` is `"keep"`. Each member kept keeps its own marked
 fields, so with `m: {a: {n: hide("p"), v: 1}}`,
 `pack($.m, _, at(_, n))` keys the child as `"p"`, and the child, a copy
 of the member, still leaves `n` out:
