@@ -3664,6 +3664,90 @@ until the phase that encodes it lands.
    owner): no exemption.** A declaration keeps the check until rulings
    59 to 61 are built. **Built**: the definition and both ports answer
    `no_path`.
+97. **A bare `open()` met with `close()`.** Raised by #997: both ports
+   lift the seal for a bare `open()` in the argument of `copy`, `pref`
+   and `super` alike, where the definition lifts it for `copy` alone, as
+   in `v: pref(open() & close({x: 1})) & {y: 2}`. **Ruled 2026-11-30 (the project's owner):
+   `open()` and `close()` cannot unify.** A bare `open()` met with
+   `close(..)`, or with a bare `close()`, in the same meet is an error,
+   in the argument of any call and outside one, so
+   `open() & close({x: 1})` is an error, where all three answered
+   `valid`. `open()` still lifts a seal that reaches it another way:
+   `b: open() & $.a` over `a: close({x: 1})` stays valid. **Not yet
+   built**: both ports and the definition move, and the rows that hold
+   such a meet as `valid` change with them.
+98. **A bare `close()` and the value its place ends up with.** Raised by
+   #998: `a: close() & $.b` and `a: close() & copy($.b)` seal the value
+   the place ends up with in both ports, and a copy of the place with
+   it, where the definition's seal stops at a call and a path keeps the
+   unsealed term of the round that first reaches it. **Ruled 2026-11-30 (the project's owner):
+   it seals that value, whichever call made it.** **Not yet built**: the
+   definition moves, and each port where it still differs.
+99. **A preference under `+`.** Raised by #1026. **Ruled 2026-11-30 (the project's owner):
+   `&` distributes over `|`, and the standard rules read what is
+   left.** So `(*1 | string) & integer` is the lone `*1`, and `+` reads
+   its value, and a written `*1 | integer` is still a choice, so `+`
+   waits and `x: (*1 | integer) + 1` is incomplete. Both ports answer
+   so. **Not yet built**: the definition moves on both forms
+   (`Val.lonePref`).
+100. **How two `meta()` records merge.** Rule 052 of the migration, which
+   only the tools read and the definition left out with the syntax.
+   **Ruled 2026-11-30 (the project's owner): the definition states it.** **Not yet
+   built**: the merge of two records in the definition, with generated
+   rows.
+101. **A `match` pattern written as a path.** Raised by #1058 while
+   ruling 93 was built: Go reads it where its target stands and
+   TypeScript as a copy placed at the call. **Ruled 2026-11-30 (the project's owner): where
+   its target stands, as the scrutinee is read under ruling 93.**
+   **Not yet built**: TypeScript moves, and the definition's reading
+   and its rows.
+102. **`view`, `reaches` and `graph` where no arm is preferred.** Raised
+   by #1061 while ruling 94 was built: both ports leave such a
+   disjunction's links undecided for these verbs, where `relations` and
+   the definition read every arm (ruling 95). **Ruled 2026-11-30 (the project's owner): they
+   read every arm.** **Not yet built**: both ports move, and the rows
+   of `graph.tsv` and `view.tsv` that pin such links as undecided
+   change.
+103. **A list literal as a `match` or `filter` pattern.** Raised by
+   #1070: both ports read it as sealed to its own length, at any depth
+   of the pattern, where the definition reads it open. **Ruled 2026-11-30 (the project's owner):
+   sealed to its own length, as an arm of a disjunction is.**
+   **Not yet built**: the reader convention in `spec/Aontu/Syntax.lean`
+   and the oracle's cases.
+104. **A call or an operation over a relative path, at the top of a
+   place a path copies.** Raised on #1073 by `hide-computed-pack-copy`:
+   the ports read `"|" + .se`, `.n + 1` and `upper(.se)` at the target
+   and make a fold, `sum(.l)` or `join(.l, "-")`, again at the copy
+   (#944), where the definition makes each again at the copy. **Ruled 2026-11-30 (the project's owner):
+   each is read where the place stands, as a bare
+   relative path there is.** **Not yet built**: the definition moves,
+   and both ports for the folds.
+105. **`close()` and a spread's template.** Raised by #1103: the
+   definition seals every level `close()` holds, and both ports leave a
+   spread's template open. **Ruled 2026-11-30 (the project's owner): it seals the
+   template.** **Not yet built**: both ports move, and the row
+   `self-spread-residue-closed` of the subsume contract is no longer
+   awaited.
+106. **A path to a `key()` in a generator's template, and to a key a
+   generator made.** Raised by #1105, with the first row of #1072: both
+   ports read the target's text there, where a written member and a
+   spread's template read the key where the copy stands. **Ruled 2026-11-30 (the project's owner):
+   where the copy stands (ruling 26).** So
+   `each([1], {v: $.src.a.n})` over `src: {a: {n: key()}}` is
+   `[{"v": "0"}]`, and `e: $.d.a.k` over `d: pack($.n, {k: key()})` is
+   `""`, as the definition answers. A relative path in a map such a
+   template copies reads where the instance stands too, and is
+   `no_path` where it names nothing there, as both ports answer. **Not
+   yet built**: both ports move for the key, and the definition for the
+   relative path.
+107. **A path in a `match` result not taken.** Raised by #984 and the
+   probe of #1095, whose check is narrower than the definition's. **Ruled 2026-11-30 (the project's owner):
+   the definition's rule is the contract.** Every path in
+   a result not taken names something in the schema's final tree: a
+   sibling conjunct and the taken result count, and the untaken result's
+   own members and the data do not. **Not yet built**: both ports
+   record the references of a result not taken and check them once the
+   passes are done, in place of #1095's check.
 
 ## 8. Risks
 

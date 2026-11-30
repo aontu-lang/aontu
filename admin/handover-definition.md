@@ -31,8 +31,8 @@ state yet, with its issue, and is the place to start:
 | Phase | Left |
 |---|---|
 | P5, order and verdicts | of the 199 rows of `subsume.tsv` the subsume differential reads, 18 whose documents write a path, which the order doesn't read, and 44 where both engines commit and the order decides neither way (below); the proof that a verdict is independent of the order a document is written in, which the rows `od0` on and `mp0` on check by evaluation |
-| P7, the migration | rules 052, 054 and 062, which the definition states only as meaning or not at all; 052 waits on the ruling below |
-| P8, calls on values | #1026, a preference under a call, which waits on its ruling; the rest as its row in the plan lists it |
+| P7, the migration | rules 052, 054 and 062, which the definition states only as meaning or not at all; 052 is ruled into the definition (ruling 100) |
+| P8, calls on values | #1026, a preference under a call, ruled as both engines read it (ruling 99); the rest as its row in the plan lists it |
 | P9, generation | rows for a named table that names itself over a selection the data alone supplies, which the definition now answers and the oracle is too slow to generate (below); #1074; the `null-guard-generates` row of #1073 |
 | P10, names and documents | a `move` of a list's element (#668); the bundled vocabularies and the `aontu:` models as documents; #1072, what is left of the `key()` cluster, and #1105 (below) |
 | P11, links and relations | rows for a link in a generator's template whose data another link's template makes (below); the proof for a relation in a spread's template, which the reading answers too slowly |
@@ -161,7 +161,7 @@ when this note was written. What each track holds now:
   - **Left, in order:** #991, a lone default's parent arm lifting a
     template that is a path met with a kind, which ruling 40 settles;
     #812, TypeScript reading a `must()` in a spread's template at each
-    member, as Go and the definition do; #1061 once ruled.
+    member, as Go and the definition do; #1061, now ruled (ruling 102).
   - **Learned:** deferring a path that is a relation's whole template,
     rather than one below its root, breaks `def-path.tsv` row j159 and
     `refer.tsv`'s `type-through-a-reference`, since that path reads its
@@ -245,45 +245,25 @@ Beside these, #1093, from the lang refinement work, merged on
 2026-11-27. It adds `at` and a third argument to `pack` in both engines,
 and the definition of both is owed: they are gaps here now.
 
-## What waits on the maintainer
+## What the maintainer ruled on 2026-11-30
 
-Seven rulings were put on 2026-11-27, each with a recommendation; "all
-as recommended" settles them. The issue holds each question.
+Every question that waited was ruled on 2026-11-30, and each is in the
+plan's §7 as rulings 97 to 107. None is built yet. Two went otherwise
+than recommended, #997 and rule 052.
 
-| Question | Recommended |
-|---|---|
-| #997, a bare `open()` inside `pref()` or `super()` | it lifts the seal, as decision 46 says for all three calls; the definition moves |
-| #998, a bare `close()` and the value its place ends up with | it seals that value, whichever call made it; both sides move |
-| #1026, `*1 \| integer` under `+` | it means `*1`; the engines move for the written form, the definition for the form a meet leaves |
-| rule 052, how two `meta()` records merge | left out of the definition, as the syntax is; only the tools read it |
-| #1058, a `match` pattern written as a path | it reads its target where it stands, as Go does; TypeScript moves |
-| #1061, `view`, `reaches` and `graph` over a disjunction with no default | they read every arm; both engines move |
-| #1070, a list literal as a `match` or `filter` pattern | it matches only lists of its own length, as an arm does; the definition moves |
-
-One more, raised by session D on #1073 (`hide-computed-pack-copy`): at
-the top of a place a path copies, is a call or an operation over a
-relative path read where the place stands, as a bare relative path is,
-or made again at the copy, as the reference says? The engines split:
-they read `"|" + .se`, `.n + 1` and `upper(.se)` at the target, and
-make a fold (`sum(.l)`, `join(.l, "-")`) again at the copy (#944). The
-definition makes each again at the copy. The recommendation is to read
-each where the place stands, as a bare relative path is: the definition
-moves, and both engines move for the folds.
-
-Four more came from the session of 2026-11-30:
-
-- **#1103**: whether `close()` seals a spread's template. The
-  definition's reader seals every level. Both engines leave the template
-  open, which `open()` shows. Recommended: the engines move.
-- **#1095**: whether the engines move to the definition's rule for a
-  path in a `match` result not taken, by the design under track E above,
-  or the pull request's narrower check is the contract and the
-  definition moves. Recommended: the engines move, as #984 was settled.
-- **#1105**: which way a path in a generator's template reads a
-  `key()` and a relative path in its target. Recommended: where the
-  instance stands, as ruling 26 has a copy read, so the engines move
-  for the key and the definition for the relative path.
-- **#1104**: to be merged. It holds every change of that session.
+| Question | Ruled | Who moves |
+|---|---|---|
+| #997, a bare `open()` met with `close()` | they cannot unify: `open() & close(..)` in one meet is an error, in a call's argument or outside it; `open()` still lifts a seal that reaches it through a path, a copy or a name | both engines and the definition, with the rows that hold such a meet as `valid` |
+| #998, a bare `close()` and the value its place ends up with | it seals that value, whichever call made it | the definition, and each engine where it differs |
+| #1026, a preference under `+` | `&` distributes over `\|`: `(*1 \| string) & integer` is the lone `*1`, and a written `*1 \| integer` is a choice, so `+` waits | the definition, on both forms |
+| rule 052, how two `meta()` records merge | the definition states it | the definition, with generated rows |
+| #1058, a `match` pattern written as a path | it reads its target where the target stands | TypeScript, and the definition's rows |
+| #1061, `view`, `reaches` and `graph` where no arm is preferred | they read every arm | both engines, and the rows that pin the links as undecided |
+| #1070, a list literal as a `match` or `filter` pattern | sealed to its own length | the definition |
+| #1073, a call or an operation over a relative path at the top of a copied place | read where the place stands | the definition, and both engines for the folds |
+| #1103, `close()` and a spread's template | it seals the template | both engines |
+| #1105, a path to a `key()` in a generator's template or to a key a generator made | where the copy stands (ruling 26) | both engines for the key, the definition for a relative path in a copied map |
+| #1095 and #984, a path in a `match` result not taken | the definition's rule is the contract | both engines, by the design under track E above |
 
 Four questions were settled by existing decisions, without a ruling.
 The maintainer can overturn any of them:
