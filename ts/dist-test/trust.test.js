@@ -205,6 +205,10 @@ function firstCode(fn) {
             Assert.equal(firstCode(() => new aontu_1.Aontu().generate(src)), undefined, src);
         }
     });
+    // Mirrors TestTrustAFilterPastTheTrialBudgetStillSelects in go/trust_test.go.
+    (0, node_test_1.test)('a-filter-past-the-trial-budget-still-selects', () => {
+        Assert.deepEqual(new aontu_1.Aontu({ trust: { budget: { trials: 1 } } }).generate('a: filter([1, "x", 2], integer)'), { a: [1, 2] });
+    });
 });
 (0, node_test_1.describe)('trust-lsp', () => {
     const init = (params) => {

@@ -120,3 +120,8 @@ match-result-relative-path-climbs	gens	k: "m"\nhosts: match($.k, "m", {name: "x"
 match-default-relative-path	gens	k: "z"\nhosts: match($.k, "m", 1, {name: "x", url: .name})	{"hosts":{"name":"x","url":"x"},"k":"z"}
 match-result-relative-path-vet-admits	verdict	k: "m"\nhosts: match($.k, "m", {name: string, url: .name}, "n", null)	{"k":"m","hosts":{"name":"x","url":"x"}}	{"verdict":"valid"}
 match-result-relative-path-vet-refuses	verdict	k: "m"\nhosts: match($.k, "m", {name: string, url: .name}, "n", null)	{"k":"m","hosts":{"name":"x","url":"y"}}	{"verdict":"invalid"}
+#
+# AN OPTIONAL MEMBER THE SCRUTINEE FILLS is a member a pattern reads, and
+# one it leaves unfilled is none.
+match-optional-member-filled	gens	x: match({a?: 1}, {a: 1}, yes, no)	{"x":"yes"}
+match-optional-member-unfilled	gens	x: match({a?: integer}, {a: 1}, yes, no)	{"x":"no"}

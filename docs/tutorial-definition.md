@@ -3137,9 +3137,20 @@ def Decls.pathIn (ds : Decls) (roots : List Val) (p : List Seg) (bs : List Val :
 /-- The declarations a document's paths make: each path's name, declared
 as the term at the path in the first of the roots it names something
 in, or of the places `bs` for a path a body writes, with that term's
-own paths read as names too. A path to nothing declares nothing. -/
-def Decls.ofPaths (ds : Decls) (roots : List Val) (ps : List (List Seg)) (bs : List Val := []) : Decls :=
-  ps.filterMap fun p => (ds.pathIn roots p bs).map fun w => (pathName p, w.pathsToAliases)
+own paths read as names too. A path to nothing declares nothing. A path
+that the terms `us`, a body or one of these terms reads as data
+(`Val.dataRefs`) is declared under its name as data too (`dataName`),
+as the term with its keys read where the path lands
+(`Decls.dataBody`), where a copy reads them where the copy stands. -/
+def Decls.ofPaths (ds : Decls) (roots : List Val) (ps : List (List Seg)) (bs : List Val := [])
+    (us : List Val := []) : Decls :=
+  let plain : Decls := ps.filterMap fun p => (ds.pathIn roots p bs).map fun w => (pathName p, w.named)
+  let used : List String :=
+    (us.flatMap fun u => u.named.refs) ++ (ds.flatMap fun d => d.2.named.refs) ++ plain.flatMap fun d => d.2.refs
+  plain ++ ps.filterMap fun p =>
+    if used.contains (dataName p) then
+      (ds.pathIn roots p bs).map fun w => (dataName p, (ds.dataBody p w).named)
+    else none
 ```
 
 <!-- test: quote spec/Aontu/Paths.lean -->
@@ -3149,7 +3160,7 @@ declared as the term at it in the first root it names something in, or
 of the places `bs` for a path a body writes, and the bodies and the
 schema refer to the names. -/
 def Decls.withPathsFrom (ds : Decls) (S : Val) (roots : List Val) (bs : List Val := []) : Decls × Val :=
-  (ds.map (fun d => (d.1, d.2.pathsToAliases)) ++ ds.ofPaths roots (ds.docPaths S) bs, S.pathsToAliases)
+  (ds.map (fun d => (d.1, d.2.named)) ++ ds.ofPaths roots (ds.docPaths S) bs [S], S.named)
 ```
 
 <!-- test: quote spec/Aontu/Paths.lean -->
@@ -3357,8 +3368,12 @@ def Fn.readsData : Fn → Bool
 So with `src: {w: 1, a: {v: ..w}}` and `c: {w: 2, d: each($.src.a, _)}`,
 `c.d` is `[1]`, as both engines read it, where the copy `d: $.src.a` is
 `{v: 2}`. Rows dx0 to dx89 hold the definition and both engines to it.
-A `key()` in such a target still reads where the call stands here,
-where both engines read the target's key, which #1064 tracks.
+A `key()` in such a target reads there too. The definition reads a
+path at one of these positions as a second name of its own (`dataName`,
+by `Val.dataRefs`), and `Decls.ofPaths` declares that name as the term
+with its keys read where the path lands (`Decls.dataBody`). So with
+`src: {a: {n: key()}}`, `each($.src.a, _)` is `["a"]`, where the copy
+`c: $.src.a` is `{n: "c"}`. Rows dk0 on hold both engines to it.
 
 Such data reads as the output has it. A path to a name reads as the
 name's value with its marks cleared (`Decls.env`), so `l: $.m` copies a
@@ -8209,13 +8224,19 @@ def Val.members (ds : Decls) (lifted : Bool := false) : Val → Option (List Val
   | .map fs _ _ => some ((fs.mergeSort fun a b => decide (a.1 ≤ b.1)).filterMap fun m =>
       if (!lifted && m.2.2.marked) || m.2.2.isAbsent || (m.2.1 && (genD ds m.2.2).all Data.emptyBag) then none
       else some m.2.2)
+  | .meet a b =>
+    if a.kindOfBag b then b.members ds lifted else if b.kindOfBag a then a.members ds lifted else none
   | _ => none
 ```
 
-Each member has to be a number in its normal form, as each argument of
-`add` does, so `sum([*1 | number, 2])` is an error, though the default
-would give a number. A bag met with a size, `[1, 2] & len(2)`, isn't a
-bag in normal form, and the engines refuse it too.
+The last case reads a bag met with its own kind as the bag, so
+`sum(list & [1, 2])` is `3`. A list reaches a call in that form where a
+spread's template declares a field `list` and the data supplies the
+list. Each member has to be a number in its normal form, as each
+argument of `add` does, so `sum([*1 | number, 2])` is an error, though
+the default would give a number. A bag met with a size,
+`[1, 2] & len(2)`, isn't a bag in normal form, and the engines refuse it
+too.
 
 The calls have rows of their own, `test/spec/def-call.tsv`, and both
 engines answer them as the definition does. A call the
@@ -9420,8 +9441,13 @@ with the schema as it meets any two values:
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
 def Decls.readJ (ds : Decls) (S : Val) (j : Data) : Val :=
-  resolveD ds none (some []) (.meet (ds.readR S) j.term)
+  resolveD ds none (some []) (.meet (expandF ds j.term.size (ds.readR S)) j.term)
 ```
+
+The reading expands the schema's names once more before the meet, for
+as many turns as the data holds terms, so that a table that names
+itself, step 40's, can walk a tree the data supplies as deep as the
+data goes.
 
 The rows are hv0 on of `test/spec/def-call.tsv` and dp0 on of
 `test/spec/def-path.tsv`, and both engines answer every one as the
@@ -11271,13 +11297,13 @@ def Decls.armChosen (L1 : Decls) (r : Decls → Val → List Val) (doc : Val →
       ((doc a').1.pathIn roots p).toList.flatMap fun w => w.paths.filter placePath).eraseDups)
     (a'.paths.filter placePath).eraseDups
   if ((a'.forgive.paths.filter placePath).all fun p => ((doc a').1.pathIn roots p).isSome) &&
-      !(((doc a').1.ofPaths roots ps).any fun d => d.2.dead) then
+      !(((doc a').1.ofPaths roots ps [] [a']).any fun d => d.2.dead) then
     if parent then
-      ((expand ((doc a').1.ofPaths roots ps) a'.pathsToAliases).super.armed pre,
-        ((doc a').1.ofPaths roots ps).map fun d => ("$" ++ pre ++ d.1, d.2.super.armed pre))
+      ((expand ((doc a').1.ofPaths roots ps [] [a']) a'.named).super.armed pre,
+        ((doc a').1.ofPaths roots ps [] [a']).map fun d => ("$" ++ pre ++ d.1, d.2.super.armed pre))
     else
-      (a'.pathsToAliases.armed pre,
-        ((doc a').1.ofPaths roots ps).map fun d => ("$" ++ pre ++ d.1, d.2.armed pre))
+      (a'.named.armed pre,
+        ((doc a').1.ofPaths roots ps [] [a']).map fun d => ("$" ++ pre ++ d.1, d.2.armed pre))
   else (.nil, [])
 ```
 

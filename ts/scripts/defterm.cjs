@@ -282,6 +282,8 @@ function term(v, ctx = { seen: {} }) {
       return ts.slice(1).reduce((a, b) => `.meet (${a}) (${b})`, ts[0])
     }
     case 'DisjunctVal':
+      // A bar left dangling drops, and its one term stands alone.
+      if (1 === v.peg.length) return term(v.peg[0], ctx)
       return `.or ${list(arms(v).map((a) => {
         const [r, x] = rank(a)
         return `(${r}, ${armTerm(x, ctx)})`

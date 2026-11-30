@@ -375,6 +375,7 @@ alias-export-refused-in-two-includes	errc	@"__FIXTURES__/alias_export_refused.ao
 # An `export` publishes out of the DOCUMENT's scope, so it answers to
 # the rule a declaration does: it sits at the document root or nowhere.
 alias-export-nested-refused	errc	x: { export({ %u }) }	alias_not_toplevel
+alias-export-in-a-template-refused	errc	%u = 1\nx: { &: { export({ %u }) } }	alias_not_toplevel
 alias-export-nested-path	err	x: { export({ %u }) }	at path $.x.export
 # THE DESTRUCTURE IS ADDITIVE: it places the file's values exactly as a
 # plain include does, and ALSO binds the names it asks for.

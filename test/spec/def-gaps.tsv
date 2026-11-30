@@ -6,13 +6,18 @@
 # (#1075), in rows gr0 on; and data a call reads through a path, read as the
 # output has it, a marked member left out (#1069), in rows gh0 on; and an
 # optional member left out where what it writes is empty (#1075), in rows
-# go0 on.
+# go0 on; and a move of a member whose value a spread's template makes with
+# key(), made, so that the member is written once (#1065), in rows gm0 on.
 # Regenerate with `make spec`; never edit by hand.
 gr0	gens	hide({"a": 1})	null
 gr1	gens	type({"a": 1})	null
 gr2	gens	hide([1])	null
 gr3	gens	hide({})	null
 gr4	gens	(hide({"a": 1})) & ({"b": 2})	null
+gr5	gens	hide(1)	null
+gr6	gens	(type(1)) & (number)	null
+gr7	gens	hide("x")	null
+gr8	gens	hide(*{"a": 1} | ({"b": 2}))	null
 gh0	gens	"m": {"a": "keep", "b": hide("SECRET")}, "o": each($.m, (_) & (_))	{"m":{"a":"keep"},"o":["keep"]}
 gh1	gens	"m": {"a": "keep", "b": hide("SECRET")}, "f": filter($.m, string)	{"f":{"a":"keep"},"m":{"a":"keep"}}
 gh2	gens	"m": {"a": "keep", "b": hide("SECRET")}, "leak": join($.m, "-")	{"leak":"keep","m":{"a":"keep"}}
@@ -28,3 +33,7 @@ go2	gens	"m": {"a": [(null) & (gen({"empty": "omit"}))]}	{"m":{"a":[]}}
 go3	gens	"m": {"a"?: {"b": (null) & (gen({"empty": "omit"}))}}	{"m":{}}
 go4	gens	"m": {"a"?: [1, (null) & (gen({"empty": "omit"}))]}	{"m":{"a":[1]}}
 go5	gens	"m": {"a"?: {"b"?: []}}	{"m":{}}
+gm0	gens	"src": ({&: {"n": key(1)}}) & ({"a": {}}), "x": move($.src.a)	{"src":{},"x":{"n":"x"}}
+gm1	gens	"src": ({&: {"n": key(1)}}) & ({"a": {}, "b": {}}), "x": move($.src.a)	{"src":{"b":{"n":"b"}},"x":{"n":"x"}}
+gm2	gens	"src": ({&: {"n": key(0)}}) & ({"a": {}}), "x": move($.src.a)	{"src":{},"x":{"n":"n"}}
+gm3	gens	"x": (({&: {"k": key(1)}}) & ({"a": {}})) & ({"c": move($.x.a)})	{"x":{"c":{"k":"c"}}}

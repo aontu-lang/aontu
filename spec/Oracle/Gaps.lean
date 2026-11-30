@@ -9,13 +9,32 @@ open Case
 
 /-- Documents whose root is left out, which write `null` since nothing
 holds the root (#1075): a map, a list and an empty map under `hide()`
-or `type()`, and a hidden map met with another. -/
+or `type()`, a hidden map met with another, and a marked scalar, a
+type met with its kind and a hidden choice. -/
 def leftRootCases : List (Decls × Val) :=
   [([], hide (m [("a", int 1)])),
     ([], type (m [("a", int 1)])),
     ([], hide (lst [int 1])),
     ([], hide (m [])),
-    ([], .meet (hide (m [("a", int 1)])) (m [("b", int 2)]))]
+    ([], .meet (hide (m [("a", int 1)])) (m [("b", int 2)])),
+    ([], hide (int 1)),
+    ([], .meet (type (int 1)) .number),
+    ([], hide (str "x")),
+    ([], hide (.or [(1, m [("a", int 1)]), (0, m [("b", int 2)])]))]
+
+/-- A `move` of a member whose value a spread's template makes with
+`key(n)` (#1065): the move is made, so the member is written once, at
+its new place, with the key it has there, beside a member that stays,
+with `key(0)`, and moved within the map that holds it. -/
+def movedKeyCases : List (Decls × Val) :=
+  let src (n : ℤ) (ks : List String) : Val :=
+    .meet (tmpl (m [("n", .keyUp n)])) (m (ks.map fun k => (k, m [])))
+  let mv : Val := c .move [p ["src", "a"]]
+  [([], m [("src", src 1 ["a"]), ("x", mv)]),
+    ([], m [("src", src 1 ["a", "b"]), ("x", mv)]),
+    ([], m [("src", src 0 ["a"]), ("x", mv)]),
+    ([], m [("x", .meet (.meet (tmpl (m [("k", .keyUp 1)])) (m [("a", m [])]))
+      (m [("c", c .move [p ["x", "a"]])]))])]
 
 /-- Data a call reads through a path, as the output has it (#1069): a
 member or an element a mark of its own leaves out is no part of what
@@ -54,3 +73,4 @@ def gapRows : IO Unit := do
   writeRows "gr" leftRootCases
   writeRows "gh" hiddenDataCases
   writeRows "go" omittedCases
+  writeRows "gm" movedKeyCases
