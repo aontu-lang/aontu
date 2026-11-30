@@ -27,7 +27,8 @@ is `[]`. A count below zero, and a count that is not an integer, are
 counted against a new budget, `trust.budget.range` (TypeScript) or
 `TrustBudget.Range` (Go), 100000 unless a host raises it; past it the
 call is refused as `range_budget`, a new code of class `budget`, and the
-list is never cut short. Clause 2 of the trust contract gains the
+list is never cut short. Two places are counted apart however their
+keys are spelled. Clause 2 of the trust contract gains the
 budget. Go's `vet` now reads a trust profile's budgets, as TypeScript's
 does. `test/spec/range.tsv` holds both engines to 49 rows,
 `test/spec/budget.tsv` pins the budget from both sides, and
@@ -65,7 +66,8 @@ a member an `emit` body makes now waits for that member, as one in a
 member of `pack`, `each`, `apply` or `match` has since #754, so
 `{lim: 2, f: filter($.l, ..lim)}` in a body reads the member's `lim`
 where it answered `[]`. A `filter` that is itself a body element lands
-in the list and splices as before.
+in the list and splices as before, however it is wrapped: `copy(filter(…))`
+or a meet over the filter splices as the filter alone does.
 
 ### A quoted path segment is verbatim, whatever it starts with
 

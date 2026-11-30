@@ -251,13 +251,13 @@ function nodeAddr(sel, key, node) {
 function stands(p) {
     return true !== p.mark.type && true !== p.mark.hide && true !== p.isAbsent;
 }
-// A filter the piece splices lands in the list and in no member, so it doesn't wait for one.
+// A spliced piece waits for no member, however wrapped; only a map's members do.
 function settleSpliced(ctx, v, at) {
     if (true === v.isList) {
         v.peg = v.peg.map((el) => settleSpliced(ctx, el, at));
         return v;
     }
-    return true === v.isFilterFunc && !v.done ? (0, unify_1.unite)((0, FuncBaseVal_1.feeding)(ctx, at), v, (0, top_1.top)(), 'emit') : v;
+    return !v.done && true !== v.isMap ? (0, unify_1.unite)((0, FuncBaseVal_1.feeding)(ctx, at), v, (0, top_1.top)(), 'emit') : v;
 }
 function splice(v, out) {
     if (true === v?.isList) {

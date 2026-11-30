@@ -98,7 +98,7 @@ function openWrap(ctx, v) {
 // A member under a call whose data is being driven is its input, not its output.
 function feeding(ctx, path) {
     const out = ctx.clone({});
-    out.feeds = [...(ctx.feeds ?? []), path.join('\u0000')];
+    out.feeds = [...(ctx.feeds ?? []), JSON.stringify(path)];
     return out;
 }
 // What a call that waits for its place reads as: any value, which a use reads again.

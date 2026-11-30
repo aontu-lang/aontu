@@ -3,6 +3,7 @@
 package aontu
 
 import (
+	"fmt"
 	"slices"
 	"sort"
 	"strconv"
@@ -249,7 +250,7 @@ func making(v Val) bool {
 // A member a generator is still making is not yet where a path reads it; its input is.
 func unmade(ctx *Ctx, path []string) bool {
 	for i := range path {
-		if slices.Contains(ctx.feeds, strings.Join(path[:i], "\x00")) {
+		if slices.Contains(ctx.feeds, fmt.Sprintf("%q", path[:i])) {
 			continue
 		}
 		node := unmarked(walkPlace(ctx.root, path[:i]))
@@ -570,7 +571,7 @@ func stagedDriveAt(ctx *Ctx, f *FuncVal, base []string, idx []int) bool {
 	ready := true
 	saved, fed := ctx.argsnap, ctx.feeds
 	ctx.argsnap = true
-	ctx.feeds = append(cp(fed), strings.Join(base, "\x00"))
+	ctx.feeds = append(cp(fed), fmt.Sprintf("%q", base))
 	defer func() { ctx.argsnap, ctx.feeds = saved, fed }()
 	// Every index stagedArgIdx answers is derived from len(f.peg), and
 	// arity is checked at parse, so there is no bound to test here.
@@ -1113,7 +1114,7 @@ func emitInstantiate(ctx *Ctx, base []string, node Val, tmpl emitTemplate,
 	return out, nil
 }
 
-// A filter the piece splices lands in the list and in no member, so it doesn't wait for one.
+// A spliced piece waits for no member, however wrapped; only a map's members do.
 func settleSpliced(ctx *Ctx, v Val, base, slot []string) Val {
 	if l, ok := v.(*ListVal); ok {
 		for i, el := range l.peg {
@@ -1121,12 +1122,12 @@ func settleSpliced(ctx *Ctx, v Val, base, slot []string) Val {
 		}
 		return l
 	}
-	if f, ok := v.(*FuncVal); ok && "filter" == f.name && DONE != f.dc {
+	if _, isMap := v.(*MapVal); !isMap && DONE != v.Dc() {
 		fed := ctx.feeds
-		ctx.feeds = append(cp(fed), strings.Join(base, "\x00"))
+		ctx.feeds = append(cp(fed), fmt.Sprintf("%q", base))
 		defer func() { ctx.feeds = fed }()
 		ctx.slot = slot
-		return unite(ctx, f, top())
+		return unite(ctx, v, top())
 	}
 	return v
 }

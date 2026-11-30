@@ -136,7 +136,7 @@ function openWrap(ctx: AontuContext, v: any): Val {
 // A member under a call whose data is being driven is its input, not its output.
 function feeding(ctx: AontuContext, path: string[]): AontuContext {
   const out: any = ctx.clone({})
-  out.feeds = [...((ctx as any).feeds ?? []), path.join('\u0000')]
+  out.feeds = [...((ctx as any).feeds ?? []), JSON.stringify(path)]
   return out
 }
 

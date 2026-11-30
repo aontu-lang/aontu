@@ -5,7 +5,6 @@ package aontu
 import (
 	"fmt"
 	"math/big"
-	"strings"
 )
 
 // rangeFunc is range(n). Twin of ts/src/val/RangeFuncVal.ts.
@@ -35,7 +34,7 @@ func rangeFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 	}
 	// A call resolved again at its place is counted once.
 	made := ctx.trialsOf()
-	key := fmt.Sprintf("range %s %s", strings.Join(base, "\x00"), n.String())
+	key := fmt.Sprintf("range %q %s", base, n.String())
 	if !made.memo[key] {
 		if big.NewInt(int64(budget-made.ranged)).Cmp(n) < 0 {
 			return makeNilErrFull(ctx, "range_budget", f, nil, "", map[string]string{

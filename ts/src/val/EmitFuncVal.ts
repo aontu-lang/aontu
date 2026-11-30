@@ -335,13 +335,13 @@ function stands(p: any): boolean {
 }
 
 
-// A filter the piece splices lands in the list and in no member, so it doesn't wait for one.
+// A spliced piece waits for no member, however wrapped; only a map's members do.
 function settleSpliced(ctx: AontuContext, v: any, at: string[]): Val {
   if (true === v.isList) {
     v.peg = v.peg.map((el: Val) => settleSpliced(ctx, el, at))
     return v
   }
-  return true === v.isFilterFunc && !v.done ? unite(feeding(ctx, at), v, top(), 'emit') : v
+  return !v.done && true !== v.isMap ? unite(feeding(ctx, at), v, top(), 'emit') : v
 }
 
 

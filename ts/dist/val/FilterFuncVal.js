@@ -23,7 +23,7 @@ function unmade(ctx, path) {
     for (let i = 0; i < path.length; i++) {
         const at = path.slice(0, i);
         const node = (0, RecurseVal_1.unmarked)((0, RecurseVal_1.walkTarget)(ctx.root, at));
-        if (!feeds.includes(at.join('\u0000')) &&
+        if (!feeds.includes(JSON.stringify(at)) &&
             (making(node) || (true === node?.isConjunct && node.peg.some(making)))) {
             return true;
         }

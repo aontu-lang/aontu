@@ -97,6 +97,8 @@ filter-in-emit-member-climb-names-nothing	gen	l: [1, 2, 3]\nlim: 2\np: emit({a: 
 filter-in-emit-member-no-path	gen	l: [1, 2, 3]\np: emit({a: {lim: 2}}, {match: any, body: [{lim: 2, f: filter($.l, 2)}]})	{"l":[1,2,3],"p":[{"f":[2],"lim":2}]}
 filter-in-emit-piece-splices	gen	l: [1, 2, 3]\np: emit({a: {lim: 2}}, {match: {lim: number}, body: [filter($.l, above(.lim)), 9]})	{"l":[1,2,3],"p":[9]}
 filter-in-emit-piece-splices-reading	gen	x: emit([{a: [{n: 1, m: 1}, {n: 2, m: 3}]}], {match: any, body: [filter(.a, {n: integer, m: .n})]})	{"x":[]}
+filter-in-emit-piece-wrapped-splices	gen	l: [1, 2, 3]\nlim: 1\np: emit([0], {match: any, body: [copy(filter($.l, above($.lim)))]})	{"l":[1,2,3],"lim":1,"p":[2,3]}
+filter-in-emit-piece-met-splices	gen	l: [1, 2, 3]\nlim: 1\np: emit([0], {match: any, body: [filter($.l, above($.lim)) & [&: integer]]})	{"l":[1,2,3],"lim":1,"p":[2,3]}
 filter-in-emit-piece-in-a-list-splices	gen	l: [1, 2, 3]\np: emit({a: {lim: 2}}, {match: {lim: number}, body: [[filter($.l, ..lim)], 9]})	{"l":[1,2,3],"p":[9]}
 # A bound whose argument holds `_` reads the member it tries (ruling 56):
 # the fill reaches the arguments the bound waits on. A relative path in

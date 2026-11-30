@@ -55,7 +55,7 @@ class RangeFuncVal extends FuncBaseVal {
 
     // A call resolved again at its place is counted once.
     const made = ctx._trials
-    const key = 'range ' + ctx.path.join('\u0000') + ' ' + n
+    const key = 'range ' + JSON.stringify(ctx.path) + ' ' + n
     if (!made.memo.has(key)) {
       if (ctx.budget.range < made.range + Number(n)) {
         return this.place(makeNilErr(ctx, 'range_budget', this, undefined, undefined, {

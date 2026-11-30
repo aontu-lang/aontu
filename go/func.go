@@ -60,7 +60,7 @@ func openWrap(ctx *Ctx, base []string, v Val) Val {
 // with the call's provenance, so `model why` lists it where it is read.
 var placesResult = map[string]bool{
 	"abnf": true, "parse": true, "sum": true, "least": true, "greatest": true,
-	"pick": true, "sort": true, "join": true, "at": true, "close": true, "open": true,
+	"pick": true, "sort": true, "join": true, "at": true, "close": true, "open": true, "range": true,
 	"add": true, "sub": true, "mul": true, "div": true, "mod": true, "rem": true,
 	"upper": true, "lower": true, "nom": true,
 	"esc": true, "usc": true, "encode": true, "decode": true, "rep": true, "split": true,
