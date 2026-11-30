@@ -67,8 +67,10 @@ twice.
 So `sum(list & [1, 2])` is `3` in the definition, as in both engines.
 Rows kb0 on and sd0 on of `test/spec/def-path.tsv` hold both engines to
 it, and no other generated row changed. A recursion through a named
-table over a tree the data supplies has no row yet: the oracle takes
-minutes for one mode of the smallest such document.
+table over a tree the data supplies has no row: the oracle takes a
+minute for one mode of the smallest such document, and four for a tree
+of three levels. Run by hand, the issue's document answers `valid` for
+both trees in the three modes, as both engines do.
 
 ### The definition makes a `move` of a member a template keys
 
