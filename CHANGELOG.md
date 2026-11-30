@@ -8,6 +8,31 @@ each change affects.
 
 ## Unreleased
 
+### The subsume differential reads its rows as the bulk check does
+
+The differential now reads `test/spec/subsume.tsv` through
+`ts/scripts/defterm.cjs`, the converter the bulk check uses, and the
+Python reader is gone: 199 of the 201 rows are read, where 156 were.
+`test/spec/def-subsume-rows.tsv` holds the answers each profile's
+contract allows for 127 of them, where it held 90, and both engines'
+goldens are among them.
+
+- **A row has an answer only where the order reads it.** The order on
+  documents reads a document without its paths, so a row either of whose
+  documents writes a path, or is ill-formed once its paths are read, has
+  no answer. An instance tells two documents apart only where the
+  checker reads both.
+- **More rows are told apart.** A specific side that writes a kind
+  generates no document, which left the oracle no instance to try. It
+  now builds data along the side's structure, and 31 more rows are
+  refuted, each by an instance the checker confirms.
+- **One row waits on #1103.** `close()` leaves a spread's template
+  unsealed in both engines, where the definition's reader seals every
+  level, so `self-spread-residue-closed` reads otherwise.
+
+`ts/test/subsume-contract.test.ts` also fails where the committed cases
+are not the rows as they read now.
+
 ### A path nested in a relation's template reads where the template lands
 
 Both ports (#1007). An absolute path below the root of a `relate()`

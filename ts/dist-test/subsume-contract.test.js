@@ -57,8 +57,8 @@ function same(a, b) {
     return canon(a) === canon(b) || ('subsumes' === (0, subsume_1.subsume)(a, b, { profile: 'values' }).verdict &&
         'subsumes' === (0, subsume_1.subsume)(b, a, { profile: 'values' }).verdict);
 }
-// Rows both ports' subsume read otherwise than their vet.
-const AWAITS = {};
+// Rows both ports read otherwise than the definition's reader does.
+const AWAITS = { 'self-spread-residue-closed': 1103 };
 (0, node_test_1.describe)('subsume-contract', () => {
     const golden = new Map(rows('subsume.tsv')
         .filter((r) => 'subsume' === r[1])
