@@ -3659,6 +3659,49 @@ until the phase that encodes it lands.
    59 to 61 are built. **Built**: the definition and both ports answer
    `no_path`.
 
+97. **`at` under `maybe` beyond its whole argument.** Raised 2026-11-27
+   by the definition of `at` (C1 of the lang refinement plan). In
+   `maybe(at($.m, b) & 2)` and `maybe(at($.m, b) | 3)`, both ports read
+   a step that names nothing as absence, and the definition, which
+   reads only the direct form `maybe(at(…))` and nested data, gave an
+   error. **Ruled 2026-11-28 (the project's owner): the ports'
+   reading.** `maybe` reads its whole top, meet sides, arms and riders
+   included, and an `at` anywhere in it counts as a reference, as
+   ruling 2 of that plan says. The definition moves.
+98. **A refused key under `maybe`.** Raised 2026-11-27 by the same
+   definition. In `maybe(at(at($.m, true), b))` the inner key is of the
+   wrong kind: both ports answered absence, the inner `func_arg`
+   becoming a nil the outer `at` reports as `no_path`, and the
+   definition gave `func_arg`. **Ruled 2026-11-28 (the project's
+   owner): the definition's reading.** A refused key stays an error, as
+   a missing key reference stays `no_path`; `maybe` forgives a step that
+   names nothing and nothing else. Both ports move.
+99. **A hidden or typed field that a template reads with `at`.** Raised
+   2026-11-27 by the definition of `pack`'s key argument (C2 of the
+   plan). With `m: {a: {n: hide(p), v: 1}}`, `pack($.m, _, at(_, n))`
+   keys the child as `"p"` in both ports, and the definition, which
+   since decision 94's neighbour #1069 reads a generator's source as the
+   output has it, had dropped `n` before `at` could step to it. **Ruled
+   2026-11-28 (the project's owner): the ports' reading.** A generator
+   hands each member to its template with the member's own marked
+   fields kept, and drops only the marked members themselves, as ruling
+   3 of the plan needs; the same holds for the two-argument `pack` and
+   for `each`. The definition moves.
+100. **A `filter` in an `emit` body.** Raised 2026-11-27 by #754's fix,
+   which made a filter in a member that `pack`, `each`, `apply` or
+   `match` makes read that member, and left `emit` out because rows eh6
+   to eh11 of `test/spec/def-path.tsv` held today's reading, in which
+   such a filter reads nothing and answers `[]`. **Ruled 2026-11-29 (the
+   project's owner): an emit body's filter reads its member too.** Both
+   ports and the definition move, and those rows with them.
+101. **A quoted path segment that starts with `%`.** Raised 2026-11-28
+   by rename's name check (LS7 of the plan): TypeScript refused
+   `$.p."%a"` as `alias_in_path`, and Go read it as the member named
+   `%a`, refusing a `%` name only at the top level. **Ruled 2026-11-29
+   (the project's owner): a quoted segment is a verbatim string**,
+   whatever it starts with. TypeScript moves to Go's reading, with a
+   shared row, and the definition reads it the same way.
+
 ## 8. Risks
 
 | Risk | Mitigation |

@@ -2682,6 +2682,90 @@ Each was raised by an issue, and each ruling unblocks the issues named.
       [#658](https://github.com/aontu-lang/aontu/issues/658) and
       [#320](https://github.com/aontu-lang/aontu/issues/320).
 
+## The rulings after the third batch
+
+Put to the maintainer on 2026-11-28, from what the third batch of this
+plan settled in the building, and ruled between 2026-11-28 and
+2026-11-30 in five rounds of question dialogs. Each names its task;
+those the definition records name its decision.
+
+51. **A choice as a key of `at`**, `at($.m, *a | b)`. Ruled: refused as
+    `func_arg`; a key is a concrete string or integer. The other choice
+    read a choice with a default as its default. C1 as built.
+52. **`at` under `maybe` beyond its whole argument**,
+    `maybe(at($.m, b) & 2)` or `maybe(at($.m, b) | 3)`. Ruled: the
+    definition moves: `maybe` reads its whole top, meet sides, arms and
+    riders included, as ruling 2 counts `at` as a reference there, so a
+    step that names nothing is absence. Both engines already answer so.
+    The definition records it as its decision 97.
+53. **A refused key under `maybe`**, `maybe(at(at($.m, true), b))`.
+    Ruled: the engines move: a refused key stays the error `func_arg`,
+    as a missing key reference stays `no_path`; `maybe` forgives a step
+    that names nothing and nothing else. Both engines answered absence.
+    The definition records it as its decision 98.
+54. **A hidden or typed field that a template reads with `at`**,
+    `pack($.m, _, at(_, n))` with `m: {a: {n: hide(p), v: 1}}`. Ruled:
+    the definition moves: a generator hands each member to its template
+    with the member's own marked fields kept, and drops only the marked
+    members themselves, as both engines do and as ruling 3 needs; the
+    same holds for the two-argument `pack` and for `each`. The
+    definition records it as its decision 99.
+55. **A `filter` in an `emit` body.** Ruled: it reads its member, as a
+    filter in a member the other generators make does since #754; both
+    engines and the definition move, and rows eh6 to eh11 of
+    `test/spec/def-path.tsv` move with them. The definition records it
+    as its decision 100.
+56. **Two defects found on the way.** A bound whose argument holds `_`
+    reads nothing in a trial, so `above(at(_, b))` in a filter pattern
+    keeps nothing; and a list `pick` or `sort` answers is `no_path` when
+    copied whole into a template, where the path twin generates. Ruled:
+    fixed now in both engines, with rows, and no issue filed.
+57. **A quoted path segment that starts with `%`**, `$.p."%a"`. Ruled:
+    a quoted segment is a verbatim string, whatever it starts with, so
+    it names the key `%a`; TypeScript, which refused it as
+    `alias_in_path`, moves to Go's reading, with a shared row, and rename
+    then allows a new name starting with `%`, written in quotes. The
+    definition records it as its decision 101.
+58. **A string position in `at` over a list.** Ruled: strings are
+    verbatim: `"-1"` is that text, names no position and never counts
+    from the end; only an integer counts. C1 as built.
+59. **The member case of `aontu:num`.** Ruled: PascalCase, `Int8` to
+    `Uint128` and `Float32`, as `aontu:system` names its members. BT4 as
+    built.
+60. **A `.json` operand on the command line.** Ruled: it stays aontu
+    source until a JSON reader keeps exact numbers, and the reference
+    says so. Ruling E of the input and output note, as built.
+61. **Stray low bits in the format grammars.** Ruled: refused; the
+    grammars are canonical, as `decode` reads. BT2 as built.
+62. **A path a reference copies, under rename.** Ruled: refused wherever
+    the copy is written or read; propagating a rename through plain
+    references is a later feature if wanted. LS7 as built.
+63. **The kind under a hover.** Ruled: `null` and `path` stay. LS2 as
+    built.
+64. **The handover's four gaps.** Ruled: fixed now in both engines, with
+    rows or twin tests, and no issue filed: the TypeScript parser's
+    throw on an include written as a key, Go's diagnostics ignoring a
+    trust profile's budgets, the servers reading a relative include from
+    their working directory, and `model why` through a call's argument.
+65. **A missing key reference under `maybe`**, `maybe(at($.m, $.gone))`.
+    Ruled: stays `no_path`, as `maybe(upper($.gone))` does. C1 as built.
+66. **What comes next.** Ruled: C4, `range(n)`, now; C3 and C5 follow
+    when their `key()` issues clear.
+67. **Absence as a key of `pack`**, `pack($.xs, _, maybe(at(_, name)))`.
+    Ruled: refused as `pack_key`; a key settles to a string for every
+    member, so a document filters first and packs after. C2 as built.
+68. **`key(0)` in a keyed `pack`'s template.** Ruled: the key `k`
+    answered, since the template is read at the child's place. C2 as
+    built.
+69. **The narrow names of `aontu:num`.** Ruled: `Int8` to `Uint32` are
+    `integer` alone, so they refuse an exact-decimal value such as
+    `0d5`; the wide names admit `biginteger`. BT4 as built.
+70. **`fmt` on a data operand.** Ruled: `fmt` and `canon` refuse a
+    `.yaml`, `.yml`, `.toml`, `.ini`, `.json5`, `.jsonc`, `.jsonic` or
+    `.jsc` operand, with one message in both ports and a new code that
+    lands with its `errcodes.tsv` row. The other choice left `fmt`
+    rewriting such a file as aontu text.
+
 ## Where the plan meets the decision records
 
 On 2026-11-24 the owner asked that every decision record be confirmed
