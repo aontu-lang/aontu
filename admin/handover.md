@@ -14,8 +14,7 @@ and the merged pull requests stay current, and this note does not.
 The plan has 61 tasks. Part 5's six are deferred by ruling. Of the
 other 55, which count P0, the rulings on parts 2 to 7, 31 are done, 2
 are in progress and 22 have not started. No pull request from this
-work is open; the definition's side of the fourth batch, and the
-definition of `range`, follow in a fifth.
+work is open.
 
 | Part | Done | In progress | Not started |
 |---|---|---|---|
@@ -278,6 +277,7 @@ say, learned on this work:
 | #1093 | C1, C2, #658 with BT4 and BT5, #754, LS6, and the fold divergence found with C1 |
 | #1100 | C8, LS7, LS8, and the definitions of `at` and of `pack`'s key argument |
 | #1109 | C4, rulings 51 to 70 where they move the engines, findings 1 to 4 and 6 to 8 below, and `fmt`'s refusal of a data operand |
+| #1111 | the definition's decisions 108 to 112, the three-argument `pack`'s template paths, and the definition of `range` |
 
 Outside this repository, tabnas/expr#121 is the parser fix that IS3
 waits to release.
@@ -301,10 +301,15 @@ plan's progress note of its task, and is the maintainer's to change.
 - **`pack`'s key:** absence from `maybe` in `k` refuses the call rather
   than leaving the member out; `key(0)` in `t` reads the new key, not
   the member's; three arguments were `func_arity` and are now read.
-- **The definition:** rulings 52 to 55 and 57 are its decisions 108
-  to 112, renumbered after main's 97 to 107; their rows, a relative
-  path in a three-argument `pack`'s `t` or `k`, and `range` are in the
-  fifth pull request.
+- **The definition:** decision 111, a filter in an `emit` body's member,
+  is recorded and not read: the checker places no filter outside the
+  proven fragment, so `vet` takes any value of such a member, and nine
+  cases wait with no row. Both arms missing under `maybe` are absence in
+  the definition and `empty` in both engines; a relative path in a keyed
+  `pack`'s key names nothing in the definition and is `incomplete` in
+  both engines; `$."%a"` at the root is the key in the definition and
+  `alias_in_path` in both engines. The definition models no budget, so
+  `range` has none there. Each is recorded in `spec/README.md`.
 - **`aontu:num`:** PascalCase members; the names up to 32 bits are
   `integer` alone, so they refuse a `0d` value; `Float32` bounds the
   magnitude only; `name-a-reusable-constraint.md` keeps its hand-written
@@ -330,8 +335,9 @@ plan's progress note of its task, and is the maintainer's to change.
 
 ## Next
 
-By ruling 66, C3 and C5 follow when their `key()` issues clear. The
-definition's side of the fourth batch is in hand. CG3 and CG5 go
+By ruling 66, C3 and C5 follow when their `key()` issues clear. Of the
+definition, decision 111 and the three readings above are the work most
+worth a ruling first. CG3 and CG5 go
 once the maintainer supplies the scope and the access; BT3 once ST5
 exists; the pins, and the input and output tasks after them, once the
 parser is released. The 129 open issues each have their place in
