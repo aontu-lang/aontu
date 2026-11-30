@@ -2724,6 +2724,8 @@ Within about 15 minutes:
    - anything the next person needs to know, such as the definition's slowness on your cases, or a ruling you think a case needs.
 
 Then stop. This session will be archived after your report.
+```
+
 ## 2026-11-27 21:45:15 UTC · Claude Code · session_01D35vdYutapCZfN1UXpxggh
 
 ```text
