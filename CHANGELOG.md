@@ -8,6 +8,47 @@ each change affects.
 
 ## Unreleased
 
+### The definition reads a preference under a call as both engines do
+
+#1026, ruling 99: `&` distributes over `|`, and a call reads what is
+left. The definition recognised a lone preference by its shape,
+`*x | super(x)`, so it read a written `*1 | integer` as one and missed
+the preferred arm a meet leaves alone, each the other way round from
+both engines. `Val.lonePref` now reads a preference alone as its value:
+
+- a lone `*x`, by the mark the meet puts on the parent type it stands
+  for (`Val.isParent`), whatever a meet has narrowed that type to;
+- the one preferred arm a meet or a dead arm leaves of a choice.
+
+A preferred arm beside an alternative the document writes is a choice
+still, so `+` and `join` wait for the data, and a call on numbers
+refuses it.
+
+`vet` against `{}`, in the default mode:
+
+| Document | Before | Now, as both engines |
+|---|---|---|
+| `x: (*1 \| integer) + 1` | `valid`, `x` is `2` | `incomplete` |
+| `x: add(*1 \| integer, 1)` | `valid`, `x` is `2` | `error` |
+| `x: ((*1 \| string) & integer) + 1` | `incomplete` | `valid`, `x` is `2` |
+| `x: add((*1 \| string) & integer, 1)` | `error` | `valid`, `x` is `2` |
+| `p: *1 & min(0)`, `x: $.p + 1` | `incomplete` | `valid`, `x` is `2` |
+
+The third kind of row is one the issue didn't list: a lone preference
+whose parent type a meet narrowed, or whose default the data repeats
+(`p: *1`, `x: $.p + 1` against `{"p": 1}`), which the shape test also
+missed.
+
+Rows po0 on of `test/spec/def-path.tsv` hold both engines to it, 47
+documents in the three modes, and no other generated row changed.
+`Val.lonePref_checkableA` keeps the terms ones the checker reads.
+
+Two things the probes found stay open. Both engines widen the arm left
+alone to its parent type, so `(*1 | string) & integer` takes `2`, which
+ruling 89 and the definition refuse (#1107). And where several defaults
+of one value are left, `*1 & *1` or `*1 & (1 | string)`, both engines
+compute and the definition waits (#1108).
+
 ### The definition reads a `key()` in a call's data argument where the target stands
 
 #1064, the rest of ruling 93. A path that is a call's data argument

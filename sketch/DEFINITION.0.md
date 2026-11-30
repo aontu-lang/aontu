@@ -2845,7 +2845,7 @@ until the phase that encodes it lands.
    `Decls.memberNF` for a member of a bag one of them folds, and
    `Val.armRead` for the source of `each` and `pack`. Rows oa0 on of
    `test/spec/def-path.tsv`. A preferred arm left alone is not this
-   reading and waits on #1026.
+   reading: ruling 99 reads it.
 56. **An optional key an open map lacks.** Raised 2026-11-17 with
    #377: the order holds a general optional key that an open specific
    side lacks to the specific side's spread template, or to `any` with
@@ -3685,11 +3685,27 @@ until the phase that encodes it lands.
    definition moves, and each port where it still differs.
 99. **A preference under `+`.** Raised by #1026. **Ruled 2026-11-30 (the project's owner):
    `&` distributes over `|`, and the standard rules read what is
-   left.** So `(*1 | string) & integer` is the lone `*1`, and `+` reads
-   its value, and a written `*1 | integer` is still a choice, so `+`
-   waits and `x: (*1 | integer) + 1` is incomplete. Both ports answer
-   so. **Not yet built**: the definition moves on both forms
-   (`Val.lonePref`).
+   left.** So `(*1 | string) & integer` is left with its one preferred
+   arm, `*1`, and `+` reads its value, and a written `*1 | integer` is
+   still a choice, so `+` waits and `x: (*1 | integer) + 1` is
+   incomplete. Both ports answer so. **Built 2026-11-30** in the
+   definition. `Val.lonePref` reads a preference alone as its value: a
+   lone `*x` by the mark the meet puts on its parent type
+   (`Val.isParent`), whatever a meet has narrowed that type to, so
+   `*1 & min(0)` and a default the data repeats read as the default
+   too, which they didn't; and the one preferred arm a meet or a dead
+   arm leaves of a choice, its own value read through a choice the
+   meet settled (`Val.armLeft`). A written `*x | super(x)` no longer
+   reads as a lone preference, since its second arm carries no mark.
+   Every call that reads its operand so moves with `+`: `add`, the
+   folds, `sort` and `join`. Rows po0 to po140 of
+   `test/spec/def-path.tsv`, which both ports pass as they stand; no
+   other generated row changed. Two things the probes found stay open.
+   Both ports widen the arm left alone to its parent type, so
+   `(*1 | string) & integer` takes `2`, which ruling 89 and the
+   definition refuse (#1107). And where several defaults of one value
+   are left, `*1 & *1` or `*1 & (1 | string)`, both ports compute and
+   the definition waits (#1108).
 100. **How two `meta()` records merge.** Rule 052 of the migration, which
    only the tools read and the definition left out with the syntax.
    **Ruled 2026-11-30 (the project's owner): the definition states it.** **Not yet

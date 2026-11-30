@@ -90,10 +90,9 @@ None of these has a rule here, so the definition says nothing about
 it. Each waits on a later phase of the plan, on a ruling of its §7
 not yet built, or, where neither owns it, on the issue that tracks it:
 
-- a preference under a call: a written `*1 | integer` reads as the lone
-  `*1` it has the shape of, and `(*1 | string) & integer`, a preferred
-  arm the meet leaves alone, reads as a choice, each the other way
-  round in both ports (#1026);
+- several defaults of one value under a call: `*1 & *1`,
+  `*1 & (1 | string)` and `*1 | **1` are a choice here, so `+` waits,
+  where both ports compute (#1108);
 - a marked field of a member that the key of `pack(d, t, k)` reads with
   `at`, which both ports read, where the definition reads a generator's
   source as the output has it (#1069), without the field; and a

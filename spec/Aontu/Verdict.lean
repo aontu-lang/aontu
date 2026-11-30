@@ -218,9 +218,22 @@ def certainArm (ds : Decls) (s : Val) : List (Val × Val) → Option Val → Opt
     else if (leDecF .empty 64 (normaliseD ds s) (normaliseD ds p)).isSome then some r
     else none
 
-/-- A lone preference in normal form, `*x | super(x)`, read as `x`. -/
+/-- A choice of rank `0` the meet settled to one arm, read as that arm;
+any other term as it is. -/
+def Val.armLeft : Val → Val
+  | .or [(0, a)] => a
+  | v => v
+
+/-- A preference alone in normal form, read as its value `x` (ruling
+99): a lone `*x`, whose second arm is the parent type it stands for,
+which the meet marks (`Val.isParent`) and may have narrowed, and the one
+preferred arm a meet leaves of a choice, its other arms dead; `x` itself
+read through a choice the meet settled (`Val.armLeft`). A written
+`*x | super(x)` is still a choice, since the document writes its second
+arm. -/
 def Val.lonePref : Val → Val
-  | .or [(r, x), (0, s)] => if 0 < r && s.unparent.beq x.super then x else .or [(r, x), (0, s)]
+  | .or [(r, x), (0, s)] => if 0 < r && s.isParent then x.armLeft else .or [(r, x), (0, s)]
+  | .or [(r, x)] => if 0 < r then x.armLeft else .or [(r, x)]
   | v => v
 
 /-- A term with its riders and a lone `*` read through. -/
@@ -3414,13 +3427,26 @@ theorem selectArm_checkableA {ds : Decls} {x : Data} {d : Option Val} :
 /-- Making a term's selections keeps it a term the checker can read: a
 `match` on a literal is the arm it selects, and one on a key, which no
 value settles, stays. -/
+theorem Val.armLeft_checkableA {v : Val} (h : v.CheckableA) : v.armLeft.CheckableA := by
+  unfold Val.armLeft
+  split
+  · rename_i a
+    cases h with
+    | or ha => exact ha 0 a (by simp)
+  · exact h
+
 theorem Val.lonePref_checkableA {v : Val} (h : v.CheckableA) : v.lonePref.CheckableA := by
   unfold Val.lonePref
   split
   · rename_i r x s
     split
     · cases h with
-      | or ha => exact ha r x (by simp)
+      | or ha => exact Val.armLeft_checkableA (ha r x (by simp))
+    · exact h
+  · rename_i r x
+    split
+    · cases h with
+      | or ha => exact Val.armLeft_checkableA (ha r x (by simp))
     · exact h
   · exact h
 
