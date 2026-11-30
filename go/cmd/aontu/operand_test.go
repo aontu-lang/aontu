@@ -101,3 +101,22 @@ func TestADataOperandIsReadByItsExtension(t *testing.T) {
 		}
 	}
 }
+
+// Twin: ts/test/cli.test.ts model-why-lists-the-value-a-call-answers.
+func TestModelWhyListsTheValueACallAnswers(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "why.aontu"),
+		[]byte("a: \"q\"\nx: upper($.a)\nw: lower($.x)\nv: $.x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	for _, c := range []struct{ path, want string }{
+		{"w", "$.w = \"q\"\n  1. \"Q\"  why.aontu:2:4\n  2. lower($.x)  why.aontu:3:4\n"},
+		{"v", "$.v = \"Q\"\n  1. \"Q\"  why.aontu:2:4\n  2. $.x  why.aontu:4:4  (ref)\n"},
+	} {
+		var out bytes.Buffer
+		if code := run([]string{"model", "why", c.path, "why.aontu"}, strings.NewReader(""), &out, &out, false); 0 != code || c.want != out.String() {
+			t.Errorf("%s: code %d\n%q\nwant\n%q", c.path, code, out.String(), c.want)
+		}
+	}
+}

@@ -4092,6 +4092,29 @@ async function operandRun(args: string[]): Promise<{ text: string, code: number 
 
 describe('cli-operand', () => {
 
+  // Twin: go/cmd/aontu/operand_test.go TestModelWhyListsTheValueACallAnswers.
+  test('model-why-lists-the-value-a-call-answers', async () => {
+    const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-why-'))
+    Fs.writeFileSync(Path.join(dir, 'why.aontu'),
+      'a: "q"\nx: upper($.a)\nw: lower($.x)\nv: $.x\n')
+    const cwd = process.cwd()
+    process.chdir(dir)
+    try {
+      Assert.deepEqual(await operandRun(['model', 'why', 'w', 'why.aontu']), {
+        code: 0,
+        text: '$.w = "q"\n  1. "Q"  why.aontu:2:4\n  2. lower($.x)  why.aontu:3:4\n',
+      })
+      Assert.deepEqual(await operandRun(['model', 'why', 'v', 'why.aontu']), {
+        code: 0,
+        text: '$.v = "Q"\n  1. "Q"  why.aontu:2:4\n  2. $.x  why.aontu:4:4  (ref)\n',
+      })
+    }
+    finally {
+      process.chdir(cwd)
+      Fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   test('a-data-operand-is-read-by-its-extension', async () => {
     const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-operand-'))
     for (const [name, src] of Object.entries(OPERAND_FILES)) {

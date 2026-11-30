@@ -102,6 +102,8 @@ Each was found on the way to something else, and none is in an issue.
    under the same include root as before.
 4. **`aontu model why` through a call's argument**: TypeScript lists the
    value the argument read, and Go does not.
+   Fixed: Go stamps a call's answer with the call's site and
+   provenance as TypeScript does, so both list it.
 5. **The TypeScript parser overflows its stack** on a call whose first
    argument is an absolute path, the second a relative one, with a
    third after it, `pack($.xs, .q, "a")` or `match($.xs, .q, 1)`, and on

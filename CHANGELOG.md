@@ -8,6 +8,18 @@ each change affects.
 
 ## Unreleased
 
+### `model why` lists the value a call answers in Go, as in TypeScript
+
+Go (ruling 64). A path that reads a call's answer, through a
+reference, `w: $.x` with `x: upper("q")`, or through another call's
+argument, `w: lower($.x)`, listed in TypeScript the value the call
+answered, sited at the call, and in Go only the reference or the
+outer call. Go now stamps the answer of each call TypeScript stamps
+with the call's site and provenance, so `model why`, hover provenance
+and the cursor's sites list it in both. Rows of the `at` mode in
+`test/spec/cursor.tsv` and a twinned CLI test on `model why` hold both
+engines to it.
+
 ### The language servers read a relative include from the document's folder
 
 Both servers (ruling 64). An include with a relative path in an open
