@@ -8209,13 +8209,19 @@ def Val.members (ds : Decls) (lifted : Bool := false) : Val → Option (List Val
   | .map fs _ _ => some ((fs.mergeSort fun a b => decide (a.1 ≤ b.1)).filterMap fun m =>
       if (!lifted && m.2.2.marked) || m.2.2.isAbsent || (m.2.1 && (genD ds m.2.2).all Data.emptyBag) then none
       else some m.2.2)
+  | .meet a b =>
+    if a.kindOfBag b then b.members ds lifted else if b.kindOfBag a then a.members ds lifted else none
   | _ => none
 ```
 
-Each member has to be a number in its normal form, as each argument of
-`add` does, so `sum([*1 | number, 2])` is an error, though the default
-would give a number. A bag met with a size, `[1, 2] & len(2)`, isn't a
-bag in normal form, and the engines refuse it too.
+The last case reads a bag met with its own kind as the bag, so
+`sum(list & [1, 2])` is `3`. A list reaches a call in that form where a
+spread's template declares a field `list` and the data supplies the
+list. Each member has to be a number in its normal form, as each
+argument of `add` does, so `sum([*1 | number, 2])` is an error, though
+the default would give a number. A bag met with a size,
+`[1, 2] & len(2)`, isn't a bag in normal form, and the engines refuse it
+too.
 
 The calls have rows of their own, `test/spec/def-call.tsv`, and both
 engines answer them as the definition does. A call the
@@ -9420,8 +9426,13 @@ with the schema as it meets any two values:
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
 def Decls.readJ (ds : Decls) (S : Val) (j : Data) : Val :=
-  resolveD ds none (some []) (.meet (ds.readR S) j.term)
+  resolveD ds none (some []) (.meet (expandF ds j.term.size (ds.readR S)) j.term)
 ```
+
+The reading expands the schema's names once more before the meet, for
+as many turns as the data holds terms, so that a table that names
+itself, step 40's, can walk a tree the data supplies as deep as the
+data goes.
 
 The rows are hv0 on of `test/spec/def-call.tsv` and dp0 on of
 `test/spec/def-path.tsv`, and both engines answer every one as the

@@ -270,6 +270,14 @@ def Val.kindOfBag (k v : Val) : Bool :=
   | .listKind, some true | .mapKind, some false => true
   | _, _ => false
 
+/-- The bag a term is: the riders and links around it read through, and
+its own kind met with it, so that `list & [1]` is the list. -/
+def Val.bag : Val → Val
+  | .ride _ v _ => v.bag
+  | .link v _ => v.bag
+  | .meet a b => if a.kindOfBag b then b.bag else if b.kindOfBag a then a.bag else .meet a b
+  | v => v
+
 /-- The members a fold reads in a bag's normal form, the riders around
 it read through, and a bag met with its own kind, `list & [1]`, read as
 the bag: a list's elements in order, and a map's members in key
@@ -511,14 +519,15 @@ def atIndex? (xs : List Val) : String ⊕ ℤ → Option Val
   | .inr i =>
     if 0 ≤ i then xs[i.toNat]? else if 0 ≤ xs.length + i then xs[(xs.length + i).toNat]? else none
 
-/-- The member a key of `at` names in a term, its riders read through:
-in a map the member under the key a string is or an integer's digits
-write, and in a list the element at the position an integer is,
-counted from the end where it is negative, or a string spells in
-canonical decimal, among the elements that carry no mark of their own,
-as a list's copy holds them; none for any other step. -/
+/-- The member a key of `at` names in a term, its riders and its own
+kind met with it read through (`Val.bag`): in a map the member under the
+key a string is or an integer's digits write, and in a list the element
+at the position an integer is, counted from the end where it is
+negative, or a string spells in canonical decimal, among the elements
+that carry no mark of their own, as a list's copy holds them; none for
+any other step. -/
 def Val.atStep (v : Val) (k : String ⊕ ℤ) : Option Val :=
-  match v.unride with
+  match v.bag with
   | .map fs _ _ => (fs.find? fun f => f.1 = projKey k).map fun f => f.2.2
   | .list items _ _ => atIndex? (items.filter fun x => !x.marked) k
   | _ => none
@@ -3438,6 +3447,15 @@ theorem Val.checkableA_unride {v : Val} (h : v.CheckableA) : v.unride.CheckableA
   | case2 v t ih => cases h with | link h _ => exact ih h
   | case3 v h1 h2 => rw [Val.unride.eq_3 v h1 h2]; exact h
 
+theorem Val.checkableA_bag {v : Val} (h : v.CheckableA) : v.bag.CheckableA := by
+  induction v using Val.bag.induct with
+  | case1 k v r ih => cases h with | ride h => exact ih h
+  | case2 v t ih => cases h with | link h _ => exact ih h
+  | case3 a b hk ih => cases h with | meet ha hb => rw [Val.bag, if_pos hk]; exact ih hb
+  | case4 a b hk hk' ih => cases h with | meet ha hb => rw [Val.bag, if_neg hk, if_pos hk']; exact ih ha
+  | case5 a b hk hk' => rw [Val.bag, if_neg hk, if_neg hk']; exact h
+  | case6 v h1 h2 h3 => rw [Val.bag.eq_4 v h1 h2 h3]; exact h
+
 /-- What an `Option` `mapM` makes holds what each of its results holds. -/
 theorem mapM_some_forall {α β : Type} {f : α → Option β} {P : β → Prop} :
     ∀ {l : List α} {ys : List β}, (∀ x, x ∈ l → ∀ y, f x = some y → P y) →
@@ -4013,7 +4031,7 @@ theorem atIndex?_mem {xs : List Val} {k : String ⊕ ℤ} {w : Val} (h : atIndex
 
 theorem Val.atStep_checkableA {v w : Val} {k : String ⊕ ℤ} (h : v.CheckableA)
     (hs : v.atStep k = some w) : w.CheckableA := by
-  have hu := Val.checkableA_unride h
+  have hu := Val.checkableA_bag h
   unfold Val.atStep at hs
   split at hs
   · rename_i fs _ _ hm

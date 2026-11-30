@@ -1,83 +1,85 @@
 import Oracle.Base
 import Oracle.Custom
 
-/-! The oracle's cases of a recursion through a named table over a
-selection the data alone supplies, apart so that they build on their
-own. -/
+/-! The oracle's cases of a bag met with its own kind, which the calls
+that read a bag's members read as the bag, and of such a call in a
+spread's template over a sibling the data alone supplies (#1088), apart
+so that they build on their own. -/
 
 open Aontu
 open Case
 
-/-- A tree of one child under each node, `n` levels below the root, and
-the names a walk down it writes, the root's first. -/
-def chainTree : ℕ → Data
-  | 0 => dm [("name", js "n0"), ("kids", jl [])]
-  | n + 1 => dm [("name", js ("n" ++ toString (n + 1))), ("kids", jl [chainTree n])]
+/-- A fold, a generator or a step of `at` over a bag met with its own
+kind, `list & [1]` or `map & {a: 1}`, which reads the bag: the kind on
+either side, met twice, and reached through a path; and a list met with
+`map`, which is no bag, so the call is one the schema can't build. -/
+def kindBagCases : List (Decls × Val × Data) :=
+  let l (xs : List Val) : Val := .meet .listKind (lst xs)
+  let mk (fs : List (String × Val)) : Val := .meet .mapKind (m fs)
+  let doc (v : Val) : Decls × Val × Data := ([], m [("x", v)], dm [])
+  [doc (c .each [l [int 1], .hole]),
+    doc (c .each [mk [("a", int 1)], .hole]),
+    doc (c .pack [l [str "a"], int 1]),
+    doc (c .pack [mk [("a", int 1)], .hole]),
+    doc (c .sum [l [int 1, int 2]]),
+    doc (c .least [l [int 2, int 1]]),
+    doc (c .join [l [str "a", str "b"], str "-"]),
+    doc (c .pick [l [m [("k", int 1)]], str "k"]),
+    doc (c .sort [l [int 2, int 1]]),
+    doc (.filter (l [int 1, str "a"]) .integer),
+    doc (c .emit [l [m [("name", str "n")]],
+      mp [("match", mp [("name", .string)]), ("body", lst [nd ["name"]])]]),
+    doc (c .at [l [int 1, int 2], int 0]),
+    doc (c .at [mk [("a", int 1)], str "a"]),
+    doc (c .each [.meet (lst [int 1]) .listKind, .hole]),
+    doc (c .sum [.meet .listKind (l [int 1, int 2])]),
+    doc (c .each [.meet .mapKind (lst [int 1]), .hole]),
+    ([], m [("t", l [int 1]), ("x", c .each [p ["t"], .hole])], dm []),
+    ([], m [("t", mk [("a", int 1)]), ("x", c .pack [p ["t"], .hole])], dm []),
+    ([], m [("t", l [int 1, int 2]), ("x", c .at [p ["t"], int 1])], dm [])]
 
-def chainNames : ℕ → List Data
-  | 0 => [js "n0"]
-  | n + 1 => js ("n" ++ toString (n + 1)) :: chainNames n
+/-- A call in a spread's template over a sibling the data alone
+supplies (#1088), which reads the sibling as the data writes it at each
+member, so that the data's own output is held to what the call makes:
+`each`, `emit`, `pack`, `sum` and `at`, over one member and two, two
+nodes, an empty selection and no member, against an output the call
+doesn't make, and with no output written; and outside a spread, where
+the schema alone can't build the call. -/
+def spreadDataCases : List (Decls × Val × Data) :=
+  let rule : Val := mp [("match", mp [("name", .string)]), ("body", lst [nd ["name"]])]
+  let node (name : String) : Data := dm [("name", js name), ("kids", jl [])]
+  let one (fs : List (String × Val)) : Val := m [("items", tmpl (m fs))]
+  let eachS : Val := one [("tree", .listKind), ("out", c .each [rel 1 ["tree"], .hole])]
+  let emitS : Val := one [("tree", .listKind), ("out", c .emit [rel 1 ["tree"], rule])]
+  let sumS : Val := one [("ns", .listKind), ("total", c .sum [rel 1 ["ns"]])]
+  let mem (tree out : List Data) : Data := dm [("tree", jl tree), ("out", jl out)]
+  let items (ms : List (String × Data)) : Data := dm [("items", dm ms)]
+  [([], eachS, items [("x", mem [node "n0"] [node "n0"])]),
+    ([], eachS, items [("x", mem [node "n0"] [js "n0"])]),
+    ([], eachS, items [("x", dm [("tree", jl [node "n0"])])]),
+    ([], emitS, items [("x", mem [node "n0"] [js "n0"])]),
+    ([], emitS, items [("x", mem [node "n0"] [js "zz"])]),
+    ([], emitS, items [("x", mem [node "n0", node "n1"] [js "n0", js "n1"])]),
+    ([], emitS, items [("x", mem [node "n0"] [js "n0"]), ("y", mem [node "n1"] [js "n1"])]),
+    ([], emitS, items [("x", mem [node "n0"] [js "n1"]), ("y", mem [node "n1"] [js "n0"])]),
+    ([], emitS, items []),
+    ([], emitS, items [("x", mem [] [])]),
+    ([], m [("items", m [("x", m [("tree", .listKind), ("out", c .emit [rel 1 ["tree"], rule])])])],
+      items [("x", mem [node "n0"] [js "n0"])]),
+    ([], one [("names", .listKind), ("out", c .pack [rel 1 ["names"], int 1])],
+      items [("x", dm [("names", jl [js "a", js "b"]), ("out", dm [("a", j 1), ("b", j 1)])])]),
+    ([], sumS, items [("x", dm [("ns", jl [j 1, j 2]), ("total", j 3)])]),
+    ([], sumS, items [("x", dm [("ns", jl [j 1, j 2]), ("total", j 4)])]),
+    ([], one [("ns", .listKind), ("first", c .at [rel 1 ["ns"], int 0])],
+      items [("x", dm [("ns", jl [j 5, j 6]), ("first", j 5)])]),
+    ([], one [("ns", .listKind), ("first", c .at [rel 1 ["ns"], int 0])],
+      items [("x", dm [("ns", jl [j 5, j 6]), ("first", j 6)])])]
 
-/-- A named table that names itself, walking a tree each member of a
-spread supplies in the data, against the names the walk writes: down
-trees of one, three, and more levels than the document and its table
-hold terms, and against a walk that leaves a name out. -/
-def emitDataCases : List (Decls × Val × Data) :=
-  let nd (k : String) : Val := .path [.node, .key k]
-  let w : Decls := [("W", c .emit [.hole, mp [("match", mp [("name", .string)]),
-    ("body", lst [nd "name", c .emit [nd "kids", .alias "W"]])]])]
-  let S : Val := m [("items", tmpl (m [("tree", .listKind), ("out", c .emit [rel 1 ["tree"], .alias "W"])]))]
-  let doc (t : Data) (out : List Data) : Data := dm [("items", dm [("x", dm [("tree", jl [t]), ("out", jl out)])])]
-  [(w, S, doc (chainTree 0) (chainNames 0)),
-    (w, S, doc (chainTree 2) (chainNames 2)),
-    (w, S, doc (chainTree 5) (chainNames 5)),
-    (w, S, doc (chainTree 5) (chainNames 4))]
-
-/-- Variants, while the definition's answer is read. -/
-def emitDataProbe : List (Decls × Val × Data) :=
-  let nd (k : String) : Val := .path [.node, .key k]
-  let rule (b : List Val) : Val := mp [("match", mp [("name", .string)]), ("body", lst b)]
-  let w : Decls := [("W", c .emit [.hole, rule [nd "name", c .emit [nd "kids", .alias "W"]]])]
-  let t0 : Data := dm [("name", js "n0"), ("kids", jl [])]
-  let one (out : Val) : Val := m [("items", tmpl (m [("tree", .listKind), ("out", out)]))]
-  let doc (out : List Data) : Data := dm [("items", dm [("x", dm [("tree", jl [t0]), ("out", jl out)])])]
-  [([], one (c .each [rel 1 ["tree"], .hole]), doc [t0]),
-    ([], one (c .emit [rel 1 ["tree"], rule [nd "name"]]), doc [js "n0"]),
-    (w, m [("items", m [("x", m [("tree", lst [m [("name", str "n0"), ("kids", lst [])]]), ("out", c .emit [rel 1 ["tree"], .alias "W"])])])], doc [js "n0"]),
-    (w, m [("items", m [("x", m [("tree", .listKind), ("out", c .emit [rel 1 ["tree"], .alias "W"])])])], doc [js "n0"]),
-    ([], m [("items", m [("x", m [("tree", .listKind), ("out", c .emit [rel 1 ["tree"], rule [nd "name"]])])])], doc [js "n0"])]
-
-/-- Each step of `vetA` on one case, while the definition's answer is read. -/
-def emitDataTrace (c : Decls × Val × Data) : IO Unit := do
-  let (ds0, S0, j) := c
-  let L := ds0.loaded S0
-  let PS := L.1.preparedS L.2
-  let PD := L.1.preparedD L.2 j
-  let m : Mode := {}
-  IO.println s!"unread {ds0.unread S0} resolves {PS.1.resolvesB PS.2}"
-  let WS := PS.1.withPathsS PS.2
-  IO.println s!"vet withPathsS {verdictName (vet m WS.1 WS.2 j)}"
-  let WD := PD.1.withPaths PD.2 j
-  IO.println s!"vet withPaths {verdictName (vet m WD.1 WD.2 j)}"
-  IO.println s!"S' {PD.2.cell}"
-  IO.println s!"WD {WD.2.cell}"
-  IO.println s!"decls {WD.1.map fun d => (d.1, d.2.cell)}"
-  IO.println s!"declares {WD.1.declaresB WD.2} guarded {WD.1.guardedB} ill {WD.1.illFormedR WD.2}"
-  IO.println s!"ident {WD.1.identMisplaced WD.2} bodyIll {WD.1.bodyIll} miscounts {WD.2.miscounts} {WD.1.any (·.2.miscounts)} hole {WD.2.freeHole (fun n => WD.1.holeNames.contains n)} nf {((normaliseD WD.1 (WD.1.readR WD.2)).staged WD.1).illFormed}"
-  IO.println s!"readR {(WD.1.readR WD.2).cell}"
-  IO.println s!"read {(WD.1.read WD.2).cell}"
-  IO.println s!"filled {(WD.1.read WD.2).filled.cell}"
-  for d in WD.1 do
-    IO.println s!"decl {d.1} recursive {WD.1.recursiveB d.1} norm {(normaliseD WD.1 (.alias d.1)).cell} members {((normaliseD WD.1 (.alias d.1)).armRead.members WD.1).isSome}"
-    let e : Val := .call .each [.alias d.1, .hole]
-    IO.println s!"  each {(resolveD WD.1 none (some []) e).cell}"
-  let N := (normaliseD WD.1 (WD.1.readJ WD.2 j)).staged WD.1
-  IO.println s!"fails {N.fails} refused {refusedAt WD.1 N}"
-  IO.println s!"N {N.cell}"
-
-def eachTrace : IO Unit := do
-  let mm : Val := m [("name", str "n0")]
-  let mk : Val := m [("name", str "n0"), ("kids", lst [])]
-  for t in [lst [int 1], lst [mm], lst [mk], .meet .listKind (lst [int 1]), .meet .listKind (lst [mm]),
-      .meet .listKind (lst [mk]), .meet .listKind (lst [m [("kids", lst [])]])] do
-    IO.println s!"{t.cell} => {(resolveD [] none (some []) (.call .each [t, .hole])).cell} norm {(normaliseD [] t).cell} arm {(normaliseD [] t).armRead.cell} members {((normaliseD [] t).armRead.members []).isSome}"
+/-- The rows of both, in the three modes, with the one class `vetP` gives. -/
+def emitDataRows : IO Unit := do
+  IO.println "# A bag met with its own kind, `list & [1]` or `map & {a: 1}`, read as the bag"
+  IO.println "# by each call that reads a bag's members, in rows kb0 on; and such a call in a"
+  IO.println "# spread's template over a sibling the data alone supplies, read at each member"
+  IO.println "# as the data writes it (#1088), in rows sd0 on."
+  pathRows "kb" kindBagCases
+  pathRows "sd" spreadDataCases

@@ -8,6 +8,42 @@ each change affects.
 
 ## Unreleased
 
+### The definition reads a bag met with its own kind as the bag
+
+#1088. In the definition, a call that reads a bag's members made
+nothing of a bag met with its own kind, `list & [1]` or `map & {a: 1}`,
+where both engines read the bag. That is the term a call meets where a
+spread's template declares a field `list` and the data supplies the
+list, so the definition answered `invalid` for data both engines
+accept. `each`, `pack`, `emit`, `filter`, the folds, `join`, `pick`,
+`sort` and `at` now read the bag, with the kind on either side or met
+twice.
+
+| Schema | Data | Before | Now |
+|---|---|---|---|
+| `items: {&: {tree: list, out: each(.tree, _)}}` | a member whose `out` is its `tree` | `invalid` | `valid` |
+
+So `sum(list & [1, 2])` is `3` in the definition, as in both engines.
+Rows kb0 on and sd0 on of `test/spec/def-path.tsv` hold both engines to
+it, and no other generated row changed. A recursion through a named
+table over a tree the data supplies has no row yet: the oracle takes
+minutes for one mode of the smallest such document.
+
+### The definition makes a `move` of a member a template keys
+
+#1065. A member whose value a spread's template makes with `key()`
+stayed in its source when a `move` took it, where both engines take it
+out. The move waited in the reading that places no key, and so was
+never counted as made.
+
+| Document | Before | Now |
+|---|---|---|
+| `src: {&: {n: key()}}`, `src: {a: {}}`, `x: move($.src.a)` | `{"src":{"a":{"n":"a"}},"x":{"n":"x"}}` | `{"src":{},"x":{"n":"x"}}` |
+
+Rows gm0 on of `test/spec/def-gaps.tsv` hold both engines to it. Rows
+gr5 to gr8 hold a marked scalar, a type met with its kind and a hidden
+choice at the root, each written as `null`.
+
 ### The subsume differential reads its rows as the bulk check does
 
 The differential now reads `test/spec/subsume.tsv` through
