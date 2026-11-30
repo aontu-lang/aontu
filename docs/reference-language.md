@@ -3859,7 +3859,10 @@ at the top of its argument and no call: a key that is itself a
 reference naming nothing is still `no_path`, and so is
 `maybe(upper(at($.m, b)))`. A key that is neither a string nor an
 integer, such as `true`, `1.5`, a kind or a list, is `func_arg`, and a
-call with no key is `func_arity`.
+call with no key is `func_arity`. A refused key stays `func_arg` under
+`maybe` wherever it stands, so `maybe(at(at($.m, true), b))` is
+`func_arg` and not absence: the data of the outer `at` is an error,
+not a step that names nothing.
 
 ## Optional input: `maybe`
 

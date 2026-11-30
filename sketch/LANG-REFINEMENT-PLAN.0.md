@@ -474,6 +474,16 @@ absence; and `maybe(at(at($.m, true), b))`, whose inner key is of
 another kind, which both engines read as absence and the definition as
 an error. Neither has a row.
 
+Progress on 2026-11-30, ruling 53. A refused key under `maybe` is the
+error `func_arg` in both engines, as the definition reads it: `at`
+hands on an error in its data that isn't a missing reference
+(`AtFuncVal.ts`, `go/at.go`), where it reported `no_path` and `maybe`
+forgave it. The rows `at-maybe-refused-key-*` of `test/spec/at.tsv`
+hold it at each depth and under a meet, beside a key reference naming
+nothing (`no_path`, ruling 65), a conflict in the data, and data that
+is a call naming nothing, `maybe(at(upper($.gone), a))`, which was
+absence and is now `no_path`, as `maybe(upper($.gone))` is.
+
 ## C2: a key for each child of `pack`
 
 **Proposed:** `pack(d: map|list, template t: any, template k?: string) : map`

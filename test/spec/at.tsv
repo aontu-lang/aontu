@@ -112,6 +112,22 @@ at-maybe-list-element	gen	m: {a: 1}\nx: [1, maybe(at($.m, b)), 2]	{"m":{"a":1},"
 at-maybe-past-last	gen	xs: [a]\nx: [maybe(at($.xs, 1)), maybe(at($.xs, -2)), at($.xs, -1)]	{"x":["a"],"xs":["a"]}
 at-maybe-inside-call	errc	m: {a: 1}\nx: maybe(upper(at($.m, b)))	no_path
 at-absent-key-propagates	gen	m: {a: 1}\nx: at($.m, maybe($.gone))\ny: 1	{"m":{"a":1},"y":1}
+# A refused key stays the error under maybe, at any depth and under a
+# meet; maybe forgives a step that names nothing and missing data
+# (ruling 53, decision 98), and a key reference naming nothing stays
+# no_path (ruling 65).
+at-maybe-refused-key-inner	errc	m: {a: {b: 1}}\nx: maybe(at(at($.m, true), b))	func_arg
+at-maybe-refused-key-own	errc	m: {a: {b: 1}}\nx: maybe(at($.m, true))	func_arg
+at-maybe-refused-key-later	errc	m: {a: {b: 1}}\nx: maybe(at($.m, a, true))	func_arg
+at-maybe-refused-key-deeper	errc	m: {a: {b: 1}}\nx: maybe(at(at(at($.m, a), true), b))	func_arg
+at-maybe-refused-key-then-steps	errc	m: {a: {b: 1}}\nx: maybe(at(at($.m, true), b, c))	func_arg
+at-maybe-refused-key-in-map	errc	m: {a: {b: 1}}\nx: {y: maybe(at(at($.m, true), b))}	func_arg
+at-maybe-refused-key-met	errc	m: {a: {b: 1}}\nx: maybe(at(at($.m, true), b) & 2)	func_arg
+at-maybe-refused-key-met-outside	errc	m: {a: {b: 1}}\nx: maybe(at(at($.m, true), b)) & 2	func_arg
+at-maybe-key-reference-miss	errc	m: {a: {b: 1}}\nx: maybe(at($.m, $.gone))	no_path
+at-maybe-data-conflict	errc	m: {a: {b: 1}}\nx: maybe(at(at($.m, a) & 3, b))	map
+at-maybe-data-call-miss	errc	m: {a: {b: 1}}\nx: maybe(at(upper($.gone), a))	no_path
+at-maybe-missing-data-deeper	gen	m: {a: {b: 1}}\nx: maybe(at(at($.gone, a), b))\ny: 1	{"m":{"a":{"b":1}},"y":1}
 # A key is a string or an integer; any other is refused as the
 # signature declares, and a call needs one key at least.
 at-key-boolean	errc	m: {a: 1}\nx: at($.m, true)	func_arg

@@ -8,6 +8,18 @@ each change affects.
 
 ## Unreleased
 
+### A refused key of `at` stays an error under `maybe`
+
+Both ports (ruling 53, the definition's decision 98).
+`maybe(at(at($.m, true), b))` answered absence: the inner `func_arg`
+became a nil that the outer `at` reported as `no_path`, which `maybe`
+forgave. Now `at` hands on an error in its data that isn't a missing
+reference, so the answer is `func_arg` at any depth and under a meet.
+`maybe` forgives a step that names nothing, and missing data, and
+nothing else; `maybe(at($.m, $.gone))` stays `no_path`, and so does
+`maybe(at(upper($.gone), a))`, whose data is a call, as
+`maybe(upper($.gone))` is.
+
 ### A path nested in a relation's template reads where the template lands
 
 Both ports (#1007). An absolute path below the root of a `relate()`
