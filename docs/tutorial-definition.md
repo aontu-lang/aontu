@@ -3366,7 +3366,7 @@ member `m` hides, as both engines do. Data a call reads leaves that
 member out instead, as the output does (`Val.dataTop`) and as both
 engines do, so with `m: {a: "keep", b: hide("SECRET")}`,
 `join($.m, "-")` is `"keep"`. Each member it keeps keeps its own marked
-fields, by decision 110, so with `m: {a: {n: hide("p"), v: 1}}`,
+fields, so with `m: {a: {n: hide("p"), v: 1}}`,
 `pack($.m, _, at(_, n))` keys the child as `"p"`, and the child, a copy
 of the member, still leaves `n` out:
 
@@ -6983,7 +6983,7 @@ which reads as a reference there (ruling 2 of C1): absence where the
 `at`'s data is a reference that names nothing, or an `at` that names
 nothing so, or a step names nothing (`atMissD`), and one that holds
 such an `at` at a side of a meet, in an arm or under a rider is what
-`maybeAtOf` makes of it (decision 108); a call, a generator, a
+`maybeAtOf` makes of it; a call, a generator, a
 selection or a `filter` that takes absence is absence, as a list holds
 no position for an element that is absence, nor for one a mark of its
 own, `hide()` or `type()`, leaves out, each element after

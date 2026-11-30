@@ -2590,7 +2590,7 @@ which reads as a reference there (ruling 2 of C1): absence where the
 `at`'s data is a reference that names nothing, or an `at` that names
 nothing so, or a step names nothing (`atMissD`), and one that holds
 such an `at` at a side of a meet, in an arm or under a rider is what
-`maybeAtOf` makes of it (decision 108); a call, a generator, a
+`maybeAtOf` makes of it; a call, a generator, a
 selection or a `filter` that takes absence is absence, as a list holds
 no position for an element that is absence, nor for one a mark of its
 own, `hide()` or `type()`, leaves out, each element after
