@@ -241,13 +241,26 @@ def Val.number? (v : Val) : Option Number :=
   | .lit (.num n) => some n
   | _ => none
 
+/-- Whether a term is the kind `list`, `some true`, or the kind `map`,
+`some false`. -/
+def Val.bagWord? : Val → Option Bool
+  | .listKind => some true
+  | .mapKind => some false
+  | _ => none
+
 /-- Whether a term is a list, `some true`, or a map, `some false`, the
-riders and links around it read through. -/
+riders and links around it read through, and a bag met with its own
+kind read as the bag, so that `list & (list & [1])` is a list too. -/
 def Val.bagKind? : Val → Option Bool
   | .ride _ v _ => v.bagKind?
   | .link v _ => v.bagKind?
   | .list _ _ _ => some true
   | .map _ _ _ => some false
+  | .meet a b =>
+    match a.bagWord?, b.bagWord? with
+    | some k, _ => if b.bagKind? = some k then some k else none
+    | none, some k => if a.bagKind? = some k then some k else none
+    | none, none => none
   | _ => none
 
 /-- Whether `k` is the kind of the bag `v` is: `list` beside a list, `map`
