@@ -160,6 +160,9 @@ class FuncBaseVal extends FeatureVal {
   // A fold drives its own argument, and a copy still makes it again (ruling 26).
   folds = false
 
+  // An error's frame shows the arguments as written, not as driven.
+  written?: Val[]
+
   constructor(
     spec: ValSpec,
     ctx?: AontuContext
@@ -187,6 +190,7 @@ class FuncBaseVal extends FeatureVal {
 
     const actx: AontuContext = feeding(ctx, this.path)
     ; (actx as any).argsnap = true
+    this.written ??= [...this.peg]
 
     for (let i = 0; i < count && i < this.peg.length; i++) {
       const arg: Val = this.peg[i]
@@ -411,6 +415,11 @@ class FuncBaseVal extends FeatureVal {
   get canon() {
     return '' +
       this.funcname() + '(' + (this.peg.map((p: any) => p.canon).join(',')) + ')'
+  }
+
+
+  get framed(): string {
+    return this.funcname() + '(' + (this.written ?? this.peg).map((p: any) => p.canon).join(',') + ')'
   }
 
 
