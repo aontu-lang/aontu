@@ -2001,6 +2001,7 @@ def ntArgs (f : Fn) : List Val → List Val
   | [d, t] =>
     if f == .each || f == .pack then [d, t.neutral.relBlank]
     else if f == .emit then [d, t.neutral] else [d, t]
+  | [d, t, k] => if f == .pack then [d, t.neutral.relBlank, k] else [d, t, k]
   | args => args
 end
 
@@ -2040,6 +2041,7 @@ whose table holds a relative path, which only the template of a
 generator its bodies hold keeps as written (`plArgs`). -/
 def pmArgs (f : Fn) : List Val → Bool
   | [_, t] => (f == .each || f == .pack) && (t.holdsRel || t.perMembers) || f == .emit && t.holdsRel
+  | [_, t, _] => f == .pack && (t.holdsRel || t.perMembers)
   | _ => false
 end
 
@@ -2066,9 +2068,11 @@ def Val.spreadInst (root s : Val) (base p : List Seg) (t : Seg) : Option Val :=
   root.putW (p ++ [t]) ((s.atKey t.text).placed (base ++ p ++ [t])).neutral
 
 /-- A generator's template where it reads its member's place through a
-relative path, `each`'s or `pack`'s: the part that does (`Val.relPart`). -/
+relative path, `each`'s or `pack`'s, with a key or without: the part that
+does (`Val.relPart`). -/
 def Val.genTemplate : Val → Option Val
-  | .call .each [_, t] | .call .pack [_, t] => if t.holdsRel then some t.relPart else none
+  | .call .each [_, t] | .call .pack [_, t] | .call .pack [_, t, _] =>
+    if t.holdsRel then some t.relPart else none
   | _ => none
 
 /-- A generator's template part at the member `t` of its output at the
@@ -4181,6 +4185,14 @@ theorem ntArgs_checkableA {f : Fn} {args : List Val} (ha : ∀ a, a ∈ args →
         · exact ha _ (by simp)
         · exact iha t (by simp)
       · exact ha a hm
+  · rename_i d t k
+    split at hm
+    · simp only [List.mem_cons, List.mem_nil_iff, or_false] at hm
+      rcases hm with rfl | rfl | rfl
+      · exact ha _ (by simp)
+      · exact relBlank_checkableA (iha t (by simp))
+      · exact ha _ (by simp)
+    · exact ha a hm
   · exact ha a hm
 
 theorem neutral_checkableA {v : Val} (h : v.CheckableA) : v.neutral.CheckableA := by
@@ -4229,6 +4241,12 @@ theorem memberSpread_checkableA {v s : Val} (h : v.CheckableA) (hs : v.memberSpr
 theorem genTemplate_checkableA {v u : Val} (h : v.CheckableA) (hg : v.genTemplate = some u) : u.CheckableA := by
   unfold Val.genTemplate at hg
   split at hg
+  · split at hg
+    · injection hg with hg
+      subst hg
+      cases h with
+      | call ha => exact relPart_checkableA (ha _ (by simp))
+    · exact nomatch hg
   · split at hg
     · injection hg with hg
       subst hg

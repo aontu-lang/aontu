@@ -94,9 +94,10 @@ not yet built, or, where neither owns it, on the issue that tracks it:
   `*1` it has the shape of, and `(*1 | string) & integer`, a preferred
   arm the meet leaves alone, reads as a choice, each the other way
   round in both ports (#1026);
-- a relative path in the template or the key of a `pack` with a key,
-  which the reading of a template's relative paths (`Val.genTemplate`,
-  `ntArgs`) doesn't take yet;
+- a relative path in the key of a `pack` with a key, which the
+  definition reads where the call stands, so `pack($.xs, _, .n)` names
+  nothing, where both ports read it from the child's place, where the
+  key never settles (ruling 7 of C2);
 - an `at` whose data is an `at` with a key of another kind, under
   `maybe`, which both ports read as absence and the definition as an
   error, as decision 109 rules;

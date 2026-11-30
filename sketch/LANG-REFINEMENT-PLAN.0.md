@@ -683,6 +683,13 @@ The first is ruled (ruling 54) and built in the definition on
 2026-11-30: a call's data keeps each member's own marked fields
 (`Val.dataTop`), so `at(_, n)` keys the child as `p`, and rows mk0 to
 mk74 of `test/spec/def-path.tsv` hold both engines to it, unchanged.
+The second is built too: `Val.genTemplate`, `ntArgs` and `pmArgs` take
+the three-argument form, so a relative path in `t` reads where each
+child lands under the key `k` answered, rows kp0 to kp29. A relative
+path in `k` still differs: the definition reads it where the call
+stands, so `pack($.xs, _, .n)` is an error there, a path naming
+nothing, where both engines leave the key unsettled, `incomplete`
+under `vet`; it has no row.
 
 ## C3: a position as an integer
 
