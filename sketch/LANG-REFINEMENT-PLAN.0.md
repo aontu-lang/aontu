@@ -489,6 +489,30 @@ Ruling 58 confirms the reading built: a string is verbatim in `at`, so
 it, and `at-list-index-text-negative-maybe` adds it under `maybe` beside
 the integer, `at(xs, -1)`.
 
+Ruling 57, the definition's decision 101: a quoted path segment is a
+verbatim string whatever it starts with, in both engines. A dot now
+refuses only a term that is an alias reference, where TypeScript read
+the text of every segment and both engines read the text of a nested
+reference's segments, so `$.p."%a"`, `$.p.q."%a"`, `$.p."%a".b` and
+`.p."%a"` read the key `%a` in both (`dotRef` in `ts/src/lang.ts`,
+`refuseAliasSegment` in `go/lang.go`). An alias refused inside a path
+now rides out as `alias_in_path`, where it became a segment no key
+matches and read as `no_path` (`.p.%a`, `$."%a".b`). Settled in the
+building, and the maintainer's to change: `$."%a"` at the root stays
+`alias_in_path` in both, as Go refused it, since the root reference of
+one segment spelled as a name is how the engines read the alias; a key
+`%a` at the root is read relatively, `."%a"`. A path value with such a
+segment, `path($.p."%a")` or `path("$.p.\"%a\"")`, stays
+`path_address`, and a `reaches` endpoint `$.p."%a"` names no node, since
+the address grammar spells segments bare. Rename allows a new name
+starting with `%`, written in quotes, below the root, where the name
+check that writes a key and a reference and evaluates finds it reads
+back; at the root it stays refused, and `&` everywhere. The rows are
+`alias-quoted-segment-*` and three more refusals in
+`test/spec/alias.tsv`, `quoted-percent-segment-*` in
+`test/spec/path.tsv`, `endpoint-quoted-segment-is-a-refusal` in
+`test/spec/reach.tsv`, and four `rename` rows in `test/spec/cursor.tsv`.
+
 ## C2: a key for each child of `pack`
 
 **Proposed:** `pack(d: map|list, template t: any, template k?: string) : map`
@@ -1468,7 +1492,8 @@ literal, names the generated key and reads none. A new name is refused
 where a key or a reference written with it does not read back as it once
 the document unifies, `.` among them, and so are `&` and a name starting
 with `%`: TypeScript refuses `$.a."%x"` and Go reads it, a divergence of
-the engines not yet resolved. The rows are 99 now, and a probe of 140
+the engines not yet resolved. Ruling 57 resolved it: both read the key,
+and rename allows such a name below the root (C1's progress note). The rows are 99 now, and a probe of 140
 documents, 18,370 requests, found no difference.
 
 Progress on 2026-11-27, LS8. Code actions are built in both servers,

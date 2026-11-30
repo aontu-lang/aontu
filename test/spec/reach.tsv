@@ -35,6 +35,9 @@ shortest-path-is-the-one-reported	reaches	a: {to: [&: relate(), path($.b), path(
 an-address-reaches-the-node-it-names	reaches	a: {to: [&: relate(), path($.b.parts.one)]}\nb: {parts: {one: {n: 1}}}\n	{"ask":{"from":"$.a","to":"$.b.parts.one"},"path":["$.a","$.b.parts.one"],"verdict":"reaches"}
 an-address-does-not-reach-the-node-above-it	reaches	a: {to: [&: relate(), path($.b.parts.one)]}\nb: {parts: {one: {n: 1}}}\n	{"ask":{"from":"$.a","to":"$.b"},"verdict":"unreachable"}
 endpoint-that-names-nothing-is-a-refusal	reaches	a: {dependsOn: [&: relate(), path($.b)]}\nb: {dependsOn: [&: relate(), path($.c)]}\nc: {}\nd: {}\n	{"ask":{"from":"$.a","to":"$.zz"},"errors":[{"class":"reference","code":"refer_unresolved","note":"nodes with links: $.a, $.b, $.c","path":"$","severity":"error","sites":[]}],"verdict":"error"}
+# A quoted segment in an endpoint is not read: the address grammar
+# spells its segments bare, so `$.p."%a"` names no node (ruling 57).
+endpoint-quoted-segment-is-a-refusal	reaches	p: {"%a": {to: [&: relate(), path($.b)]}}\nb: {}\n	{"ask":{"from":"$.p.\\"%a\\"","to":"$.b"},"errors":[{"class":"reference","code":"refer_unresolved","note":"nodes with links: $.b, $.p.%a","path":"$","severity":"error","sites":[]}],"verdict":"error"}
 
 # A document that does not stand up is not a document with an
 # unreachable pair, and two links to the same place are one

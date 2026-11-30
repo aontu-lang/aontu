@@ -8,6 +8,17 @@ each change affects.
 
 ## Unreleased
 
+### A quoted path segment is verbatim, whatever it starts with
+
+Both ports (ruling 57, the definition's decision 101). `$.p."%a"` reads
+the key `%a`, at any depth and relatively, where TypeScript refused it
+as `alias_in_path` and both engines refused it below a further segment,
+`$.p.q."%a"` or `$.p."%a".b`. Only the bare `%a` is the alias, and an
+alias refused inside a longer path is now `alias_in_path` where it was
+`no_path`. `$."%a"` at the root stays refused in both, since that is how
+the engines spell the alias itself. Rename allows a new name starting
+with `%` below the root, written in quotes; `&` stays refused.
+
 ### A string position of `at` is verbatim
 
 Ruling 58, as built: in a list, `at(xs, "-1")` names no position, since

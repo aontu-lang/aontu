@@ -2435,7 +2435,13 @@ string where the path lands, and both engines refuse that body, which
 
 **An alias is not a path segment.** `$.%foo` is refused, at any depth:
 the alias namespace and the path namespace are disjoint, and an alias
-is reached by writing `%foo` and only that.
+is reached by writing `%foo` and only that. A quoted segment is a
+verbatim string whatever it starts with, so `$.p."%a"` and `.p."%a"`
+read the key `%a` that `p: {"%a": 1}` writes. The one exception is the
+first segment after the root: `$."%a"` is how the engine spells the
+alias itself, so it stays refused, and a relative path, `."%a"`, reads
+a key `%a` at the root. A path value, `path($.p."%a")`, is still
+`path_address`, since the address grammar spells its segments bare.
 
 **A declaration sits at the root of the document.** A nested
 `x: { %a = 1 }` is refused: `%a` resolves from the root, so a nested
