@@ -346,7 +346,7 @@ does from a file's folder at the command line. A function that takes a
 document's `uri` reads the folder from it. One that takes no `uri`
 takes the folder as `base`, which the server passes, and without it
 resolves from the working directory. Under a virtual file set, and for
-a document whose folder is not on disk, the working directory stands.
+a document whose folder isn't on disk, the working directory stands.
 
 ### TypeScript library
 

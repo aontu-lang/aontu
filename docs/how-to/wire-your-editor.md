@@ -31,7 +31,7 @@ still ships and runs the same server.
 
 The server reads an include with a relative path from the open
 document's folder, as `aontu` does at the command line, so for a
-document on disk the directory a client starts the server in does not
+document on disk the directory a client starts the server in doesn't
 matter.
 
 Get the command any way the [CLI guide](run-cli-and-repl.md) lists:
