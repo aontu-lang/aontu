@@ -661,9 +661,10 @@ def mergeKeys (acc : List (String × Val)) : List (String × Val) → List (Stri
   | m :: ms => mergeKeys (mergeKey acc m) ms
 
 /-- The members `pack` reads, each under the key its instance takes, in a
-bag's normal form, the riders around it read through: a map's members
-under their keys, in key order, skipped as `Val.members` skips them,
-and a list's elements, each under the string it is, riders read
+bag's normal form, the riders around it read through, and a bag met
+with its own kind read as the bag, as `Val.members` reads it: a map's
+members under their keys, in key order, skipped as `Val.members` skips
+them, and a list's elements, each under the string it is, riders read
 through; none where a list holds anything but a string, or the value is
 no bag. -/
 def Val.keyedMembers (ds : Decls) (lifted : Bool := false) : Val → Option (List (String × Val))
@@ -673,6 +674,8 @@ def Val.keyedMembers (ds : Decls) (lifted : Bool := false) : Val → Option (Lis
   | .map fs _ _ => some ((fs.mergeSort fun a b => decide (a.1 ≤ b.1)).filterMap fun m =>
       if (!lifted && m.2.2.marked) || m.2.2.isAbsent || (m.2.1 && (genD ds m.2.2).all Data.emptyBag) then none
       else some (m.1, m.2.2))
+  | .meet a b =>
+    if a.kindOfBag b then b.keyedMembers ds lifted else if b.kindOfBag a then a.keyedMembers ds lifted else none
   | _ => none
 
 /-- The members `pack` with a key reads, each with the step its own place
@@ -3790,6 +3793,13 @@ theorem Val.keyedMembers_checkableA {ds : Decls} :
     · cases hxm
     · obtain rfl := Option.some.inj hxm
       exact hf x.1 x.2.1 x.2.2 (List.mem_mergeSort.mp hx)
+  | _, .meet _ _, _, .meet ha hb, hm => by
+    simp only [Val.keyedMembers] at hm
+    split at hm
+    · exact Val.keyedMembers_checkableA hb hm
+    · split at hm
+      · exact Val.keyedMembers_checkableA ha hm
+      · cases hm
   | _, .integer, _, _, hm | _, .float, _, _, hm | _, .biginteger, _, _, hm
   | _, .bigdecimal, _, _, hm | _, .number, _, _, hm | _, .string, _, _, hm
   | _, .anyString, _, _, hm | _, .boolean, _, _, hm | _, .mapKind, _, _, hm
