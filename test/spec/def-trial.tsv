@@ -1086,9 +1086,9 @@ td47	verdict	"v": contains({"x": 1}, (len(1)) & ([1, 2]))	{"v": {"x": 1}}	{"verd
 td48	verdict	"v": match({"b"?: (1) & (2)}, {}, 3)	{"v": 1}	{"verdict":"error"}
 td49	verdict	"v": match({"b"?: (1) & (2)}, {}, 3)	{"v": 1}	{"verdict":"error","opts":{"noFill":true}}
 td50	verdict	"v": match({"b"?: (1) & (2)}, {}, 3)	{"v": 1}	{"verdict":"error","opts":{"partial":true}}
-td51	verdict	"v": match((len(1)) & ([1, 2]), [], 3, 4)	{"v": 1}	{"verdict":"error"}
-td52	verdict	"v": match((len(1)) & ([1, 2]), [], 3, 4)	{"v": 1}	{"verdict":"error","opts":{"noFill":true}}
-td53	verdict	"v": match((len(1)) & ([1, 2]), [], 3, 4)	{"v": 1}	{"verdict":"error","opts":{"partial":true}}
+td51	verdict	"v": match((len(1)) & ([1, 2]), close([]), 3, 4)	{"v": 1}	{"verdict":"error"}
+td52	verdict	"v": match((len(1)) & ([1, 2]), close([]), 3, 4)	{"v": 1}	{"verdict":"error","opts":{"noFill":true}}
+td53	verdict	"v": match((len(1)) & ([1, 2]), close([]), 3, 4)	{"v": 1}	{"verdict":"error","opts":{"partial":true}}
 td54	verdict	"v": filter({"a": 1, "b"?: (1) & (2)}, 1)	{"v": {"a": 1}}	{"verdict":"error"}
 td55	verdict	"v": filter({"a": 1, "b"?: (1) & (2)}, 1)	{"v": {"a": 1}}	{"verdict":"error","opts":{"noFill":true}}
 td56	verdict	"v": filter({"a": 1, "b"?: (1) & (2)}, 1)	{"v": {"a": 1}}	{"verdict":"error","opts":{"partial":true}}

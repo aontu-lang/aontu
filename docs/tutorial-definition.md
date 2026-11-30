@@ -4713,7 +4713,10 @@ rule, carries the reading into the terms: an arm of a disjunction, and
 the value of a `*` alone, which is a disjunction too, reads every list
 literal beneath it as its own length, a sealed list, and `*x` as an arm
 reads as the arm `x` of rank one. So `*1 | 2` is
-`or [(1, lit 1), (0, lit 2)]`, and `*[1]` is `pref 1 (list [lit 1] none true)`. -/
+`or [(1, lit 1), (0, lit 2)]`, and `*[1]` is `pref 1 (list [lit 1] none true)`.
+A pattern of `match` and the condition of `filter` read a list literal
+so too (ruling 103), since each asks which value it is, as an arm does:
+`match(v, [], a, b)` is `select v [(list [] none true, a)] (some b)`. -/
 ```
 
 A list is sealed by its third field, which `close()` sets too, and a

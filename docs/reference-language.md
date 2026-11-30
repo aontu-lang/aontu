@@ -1606,6 +1606,19 @@ waits at a sealed pattern, which data with one more key would fail. The
 `match` reads its scrutinee as the output reads it, so its arms never
 see a `type()` or `hide()` member the scrutinee carries.
 
+**A list literal in a pattern is its own length.** A pattern names one
+shape of value, as an arm of a disjunction does, so `[]` takes the
+empty list alone and `[integer]` a list of one:
+`match([1, 2], [], "hit", "miss")` is `"miss"`, and
+`filter([[1], [1, 2]], [integer])` is `[[1]]`. A spread makes the
+pattern any length, as `[&: integer]` is, and a map in a pattern stays
+open unless `close()` seals it. In the definition the reader carries
+this into the term, as it does for an arm, which is ruling 103:
+[`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean) states the
+convention, and rows `pl0` on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
+to it.
+
 Both wait for the model to settle before they answer, for the reason
 `pack` and `each` do: a bag that is still being merged into is the
 wrong bag to take a subset of, and a scrutinee that is still being

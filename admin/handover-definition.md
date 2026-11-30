@@ -11,15 +11,15 @@ and the merged pull requests stay current, and this note does not.
 
 ## Where it stands
 
-- **Shared rows generated from the definition:** 40,595 of the 52,283
-  rows in `test/spec/*.tsv` (77.6 %) are written by the oracle into the
+- **Shared rows generated from the definition:** 40,727 of the 52,415
+  rows in `test/spec/*.tsv` (77.7 %) are written by the oracle into the
   fourteen `test/spec/def-*.tsv` files, and both engines answer every
   one as the definition does. The ledger, `spec/ledger.tsv`, is empty.
   The share falls a little whenever engine work adds hand-written rows
   faster than the definition adds generated ones.
-- **The definition:** 25 modules in `spec/Aontu/`, 35,352 lines and
+- **The definition:** 25 modules in `spec/Aontu/`, 35,355 lines and
   1,190 theorems, none resting on `sorry`. The oracle is
-  `spec/Oracle.lean` and 33 modules in `spec/Oracle/`, 13,646 lines.
+  `spec/Oracle.lean` and 34 modules in `spec/Oracle/`, 13,759 lines.
 - **The phases:** P0, P1, P3, P4 and P6 are marked landed. P5 and P7
   to P12 are partial. P2's row carries no status word; what is left of
   it is the seal gap in the README's list.
@@ -248,8 +248,9 @@ and the definition of both is owed: they are gaps here now.
 ## What the maintainer ruled on 2026-11-30
 
 Every question that waited was ruled on 2026-11-30, and each is in the
-plan's §7 as rulings 97 to 107. Ruling 99 is built, and the others
-aren't yet. Two went otherwise than recommended, #997 and rule 052.
+plan's §7 as rulings 97 to 107. Rulings 99 and 103 are built, and the
+others aren't yet. Two went otherwise than recommended, #997 and rule
+052.
 
 | Question | Ruled | Who moves |
 |---|---|---|
@@ -259,7 +260,7 @@ aren't yet. Two went otherwise than recommended, #997 and rule 052.
 | rule 052, how two `meta()` records merge | the definition states it | the definition, with generated rows |
 | #1058, a `match` pattern written as a path | it reads its target where the target stands | TypeScript, and the definition's rows |
 | #1061, `view`, `reaches` and `graph` where no arm is preferred | they read every arm | both engines, and the rows that pin the links as undecided |
-| #1070, a list literal as a `match` or `filter` pattern | sealed to its own length | the definition |
+| #1070, a list literal as a `match` or `filter` pattern | sealed to its own length | the definition: built, as the reader's convention, with rows pl0 on of `def-path.tsv` |
 | #1073, a call or an operation over a relative path at the top of a copied place | read where the place stands | the definition, and both engines for the folds |
 | #1103, `close()` and a spread's template | it seals the template | both engines |
 | #1105, a path to a `key()` in a generator's template or to a key a generator made | where the copy stands (ruling 26) | both engines for the key, the definition for a relative path in a copied map |
@@ -291,6 +292,14 @@ does. #971 was the same collapse for `*1 | *1`, and #1080 fixed it.
 `*1 & *1`, `*1 & (1 | string)` or `*1 | **1`, both engines compute a
 call over them and the definition waits, and both wait on a written
 `*1 | 1`. The issue recommends reading by value, which moves all three.
+
+Building ruling 103 found a third. **#1112** wants a ruling: a list
+that reaches an arm of a disjunction or a `match` pattern by a name, a
+path, `open()` or `copy()` is its own length in both engines and open
+in the definition, and `filter` reads such a list open in all three.
+The issue recommends reading by value, as ruling 89 reads a default
+that reaches a disjunction, which moves the definition for arms and
+`match` and both engines for `filter`.
 
 One call went the other way. #1075's `gen-boolean-default-overridden`
 row looked like a gap in the definition, but it is a leak in both

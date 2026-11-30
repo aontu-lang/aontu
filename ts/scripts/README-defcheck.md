@@ -40,7 +40,8 @@ bindings both test runners make (`progVars` in `spec/Oracle/Gen.lean`).
 
 The converter follows the reader's conventions that `spec/Aontu/Syntax.lean`
 states: `*x` as an arm is the arm `x` of rank one, a list literal beneath
-an arm or a lone `*` is sealed, a written `nil` is `Val.void`, and
+an arm, a lone `*`, a pattern of `match` or the condition of `filter` is
+sealed, a written `nil` is `Val.void`, and
 `close(v)` seals every literal container in `v`. JSON data keeps each
 number's text and reads it as `vet` does (`NumText.read`).
 

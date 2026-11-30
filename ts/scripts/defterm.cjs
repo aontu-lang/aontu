@@ -195,8 +195,8 @@ function aliasName(key) {
   return m[1]
 }
 
-// Every list literal beneath an arm of a disjunction, or a lone `*`,
-// reads as its own length: a sealed list.
+// Every list literal beneath an arm of a disjunction, a lone `*`, or a
+// pattern of `match` or `filter`, reads as its own length: a sealed list.
 function armTerm(v, ctx) {
   return term(v, { ...ctx, armLists: true })
 }
@@ -366,6 +366,8 @@ function term(v, ctx = { seen: {} }) {
     }
     case 'NeqConstraintVal': {
       const xs = v.neqs || []
+      // An argument the parser has not read as a value, a path among them, is still in the peg.
+      if (0 === xs.length && 0 < args(v).length) return call('bnd .neq', args(v), ctx)
       const bs = xs.map(bound)
       if (bs.some((b) => null == b)) return `.call (.bnd .neq) ${list(xs.map((x) => term(x, ctx)))}`
       return `.neq ${list(bs)}`
@@ -404,7 +406,7 @@ function term(v, ctx = { seen: {} }) {
       const pairs = []
       let i = 1
       for (; i + 1 < xs.length; i += 2) {
-        pairs.push(`(${term(xs[i], ctx)}, ${term(xs[i + 1], ctx)})`)
+        pairs.push(`(${armTerm(xs[i], ctx)}, ${term(xs[i + 1], ctx)})`)
       }
       const d = i < xs.length ? `(some (${term(xs[i], ctx)}))` : 'none'
       return `.select (${term(xs[0], ctx)}) ${list(pairs)} ${d}`
@@ -414,7 +416,7 @@ function term(v, ctx = { seen: {} }) {
       return `.select (.keyUp 0) [(${term(xs[1], ctx)}, ${term(xs[2], ctx)})] ` +
         `(some (${xs[3] ? term(xs[3], ctx) : '.any'}))`
     }
-    case 'FilterFuncVal': return `.filter (${term(v.peg[0], ctx)}) (${term(v.peg[1], ctx)})`
+    case 'FilterFuncVal': return `.filter (${term(v.peg[0], ctx)}) (${armTerm(v.peg[1], ctx)})`
   }
   if (BOUNDS[n]) {
     const xs = args(v)

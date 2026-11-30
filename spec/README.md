@@ -93,6 +93,10 @@ not yet built, or, where neither owns it, on the issue that tracks it:
 - several defaults of one value under a call: `*1 & *1`,
   `*1 & (1 | string)` and `*1 | **1` are a choice here, so `+` waits,
   where both ports compute (#1108);
+- a list that reaches an arm of a disjunction or a pattern of `match`
+  by a name, a path, `open()` or `copy()`: it is the open list it is
+  anywhere else here, where both ports read it as its own length, as
+  they read a literal written there (#1112);
 - a marked field of a member that the key of `pack(d, t, k)` reads with
   `at`, which both ports read, where the definition reads a generator's
   source as the output has it (#1069), without the field; and a

@@ -976,7 +976,7 @@ def waitCases : List (Decls × Val × Data) :=
     ([], sv (sl [(.or [(0, int 1), (0, w)], str "yes")] no), dv (.str "yes")),
     ([], sv (sl [(m [("a", w)], str "yes")] no), dv (.str "no")),
     ([], sv (sl [(.list [] (some w) false, str "yes")] no), dv (.str "no")),
-    ([], sv (sl [(c .join [lst [str "a", .string]], str "yes")] no), dv (.str "no")),
+    ([], sv (sl [(c .join [.list [str "a", .string] none true], str "yes")] no), dv (.str "no")),
     ([], sv (sl [(m [("a", w), ("b", unmade)], str "yes")] no), dv (.str "no")),
     ([], sv (sl [(int 1, unmade)] no), dv (j 5)),
     ([], sv (.nof (int 0) [w]), dv (j 5)),

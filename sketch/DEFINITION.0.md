@@ -3728,8 +3728,25 @@ until the phase that encodes it lands.
    #1070: both ports read it as sealed to its own length, at any depth
    of the pattern, where the definition reads it open. **Ruled 2026-11-30 (the project's owner):
    sealed to its own length, as an arm of a disjunction is.**
-   **Not yet built**: the reader convention in `spec/Aontu/Syntax.lean`
-   and the oracle's cases.
+   **Built 2026-11-30** in the definition, with no new rule. The
+   convention in `spec/Aontu/Syntax.lean` now names a pattern of
+   `match` and the condition of `filter` beside an arm, and the
+   converter that reads the hand-written rows as terms follows it
+   (`armTerm` in `ts/scripts/defterm.cjs`), so the six rows of
+   `gen-filter.tsv` and `gen-match.tsv` that differed agree. The
+   oracle's printer gives no text to a pattern that holds a list left
+   open with no spread (`looseList`), since that text would read back
+   sealed, and two cases write such a list sealed for it, rows td51 to
+   td53 of `def-trial.tsv` and wt30 to wt32, their verdicts as they
+   were. Rows pl0 to pl131 of `test/spec/def-path.tsv`, which both
+   ports pass as they stand; no other generated row changed. The
+   converter also stops dropping a `neq` argument the parser hasn't
+   read as a value, so `filter-neq-relative-arg` agrees, and
+   `neq-path-ignores-a-string-spelling`, which agreed only for want of
+   its argument, differs as its neighbours do (#474). What the ruling doesn't reach stays
+   open as #1112: a list that reaches an arm or a `match` pattern by a
+   name, a path, `open()` or `copy()` is its own length in both ports
+   and open here, and `filter` reads such a list open in all three.
 104. **A call or an operation over a relative path, at the top of a
    place a path copies.** Raised on #1073 by `hide-computed-pack-copy`:
    the ports read `"|" + .se`, `.n + 1` and `upper(.se)` at the target
