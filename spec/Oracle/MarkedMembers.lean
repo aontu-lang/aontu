@@ -7,7 +7,7 @@ open Case
 
 /-- A generator hands each member to its template with the member's own
 marked fields kept, `hide()` and `type()`, and drops only the members a
-mark of their own leaves out (decision 99): `at` steps to such a field,
+mark of their own leaves out (decision 110): `at` steps to such a field,
 `_` copies it still marked, and a meet reaches it, through `pack` with a
 key and without, `each`, `apply`, `emit` and a `filter`'s source. Each
 document comes with the data the definition generates and with data it
@@ -69,7 +69,7 @@ theorem marked_member_verdict_exact : ∀ c ∈ markedMemberCases, ∀ (m : Mode
 /-- The rows of a member's marked fields, numbered from mk0, in `oracle paths`. -/
 def markedMemberRows : IO Unit := do
   IO.println "# A generator hands each member to its template with the member's own marked"
-  IO.println "# fields kept and drops only the marked members themselves (decision 99), in"
+  IO.println "# fields kept and drops only the marked members themselves (decision 110), in"
   IO.println "# rows mk0 on: at stepping to a hide() or type() field, _ copying it still"
   IO.println "# marked and a meet reaching it, through pack with a key and without, each,"
   IO.println "# apply, emit and a filter's source."

@@ -223,7 +223,7 @@ saying whether the term stands at the top of `maybe`'s argument: the
 argument itself, a side of a meet, an arm of a disjunction or the value
 under a rider, where a reference that names nothing makes absence
 rather than an error, and the data of an `at` that stands there, which
-reads as a reference does (ruling 2 of C1, decision 97). A `filter`'s
+reads as a reference does (ruling 2 of C1, decision 108). A `filter`'s
 condition reads as `any` too, every reference in it, since a condition
 that names nothing refuses the member it tries rather than making the
 document an error, as both ports read it. -/

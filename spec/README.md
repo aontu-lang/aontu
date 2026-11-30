@@ -99,7 +99,7 @@ not yet built, or, where neither owns it, on the issue that tracks it:
   `ntArgs`) doesn't take yet;
 - an `at` whose data is an `at` with a key of another kind, under
   `maybe`, which both ports read as absence and the definition as an
-  error, as decision 98 rules;
+  error, as decision 109 rules;
 - two arms under `maybe` that each name nothing, `maybe($.m.b | $.m.c)`
   or the same with `at`, which the definition reads as absence and both
   ports as `empty`;

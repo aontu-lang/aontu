@@ -1557,7 +1557,7 @@ def maybeOf (ds : Decls) (v : Val) : Val :=
   else v
 
 /-- What `maybe` makes of its argument read as `r`, where an `at` at its
-top names nothing (decision 97): absence where it is dead with each such
+top names nothing (decision 108): absence where it is dead with each such
 `at` and each reference that names nothing read as `nil`, as `lo` reads
 it, and live with each read as `any`, as `hi` does; otherwise `r` with
 each such reference read as `nil`. -/
@@ -2572,7 +2572,7 @@ which reads as a reference there (ruling 2 of C1): absence where the
 `at`'s data is a reference that names nothing, or an `at` that names
 nothing so, or a step names nothing (`atMissD`), and one that holds
 such an `at` at a side of a meet, in an arm or under a rider is what
-`maybeAtOf` makes of it (decision 97); a call, a generator, a
+`maybeAtOf` makes of it (decision 108); a call, a generator, a
 selection or a `filter` that takes absence is absence, as a list holds
 no position for an element that is absence, nor for one a mark of its
 own, `hide()` or `type()`, leaves out, each element after

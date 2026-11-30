@@ -4989,7 +4989,7 @@ pk104	verdict	"xs": [{"n": "a", "v": 1}], "out": pack($.xs, at(_, "v"), at(_, "n
 pk105	verdict	"m": {"a": 1, "b": 2}, "out": pack($.m, _, "k", 3)	{}	{"verdict":"error"}
 pk106	verdict	"m": {"a": 1, "b": 2}, "out": pack($.m, _, "k", 3)	{}	{"verdict":"error","opts":{"noFill":true}}
 pk107	verdict	"m": {"a": 1, "b": 2}, "out": pack($.m, _, "k", 3)	{}	{"verdict":"error","opts":{"partial":true}}
-# at under maybe beyond its whole argument (decision 97) follows in rows am0
+# at under maybe beyond its whole argument (decision 108) follows in rows am0
 # on: an at at a side of a meet, in an arm or under a rider whose step or data
 # names nothing is absence where that is all that is wrong, a conflict of a
 # member that is there stays, and so does a key that names nothing.
@@ -5066,7 +5066,7 @@ am69	verdict	"xs": [{"n": 1}, {}, {"n": 3}], "out": each($.xs, maybe((at(_, "n")
 am70	verdict	"xs": [{"n": 1}, {}, {"n": 3}], "out": each($.xs, maybe((at(_, "n")) & (integer)))	{"out": [1, 0, 3]}	{"verdict":"invalid","opts":{"noFill":true}}
 am71	verdict	"xs": [{"n": 1}, {}, {"n": 3}], "out": each($.xs, maybe((at(_, "n")) & (integer)))	{"out": [1, 0, 3]}	{"verdict":"invalid","opts":{"partial":true}}
 # A generator hands each member to its template with the member's own marked
-# fields kept and drops only the marked members themselves (decision 99), in
+# fields kept and drops only the marked members themselves (decision 110), in
 # rows mk0 on: at stepping to a hide() or type() field, _ copying it still
 # marked and a meet reaching it, through pack with a key and without, each,
 # apply, emit and a filter's source.

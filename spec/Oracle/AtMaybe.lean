@@ -6,7 +6,7 @@ open Aontu
 open Case
 
 /-- `maybe` reads its whole top, meet sides, arms and riders included,
-and an `at` anywhere there counts as a reference (decision 97): a step
+and an `at` anywhere there counts as a reference (decision 108): a step
 or data that names nothing is absence where that is all that is wrong,
 a conflict of a member that is there stays, and so does a key that names
 nothing. Each document comes with the data the definition generates and
@@ -57,7 +57,7 @@ theorem at_maybe_verdict_exact : ∀ c ∈ atMaybeCases, ∀ (m : Mode) (v : Ver
 /-- The rows of `at` under `maybe` beyond its whole argument, numbered
 from am0, in `oracle paths`. -/
 def atMaybeRows : IO Unit := do
-  IO.println "# at under maybe beyond its whole argument (decision 97) follows in rows am0"
+  IO.println "# at under maybe beyond its whole argument (decision 108) follows in rows am0"
   IO.println "# on: an at at a side of a meet, in an arm or under a rider whose step or data"
   IO.println "# names nothing is absence where that is all that is wrong, a conflict of a"
   IO.println "# member that is there stays, and so does a key that names nothing."

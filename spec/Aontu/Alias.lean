@@ -737,7 +737,7 @@ mutual
 absence leaves out made optional and `any`, each element a mark of its
 own leaves out dropped, and a mark around the whole cleared, through
 `|`, `*`, `&` and the riders, while each member keeps its own marked
-fields (decision 99). -/
+fields (decision 110). -/
 def Val.dataTop : Val → Val
   | .map fs spread closed => .map (dataTopFields fs) spread closed
   | .list items spread closed => .list (items.filter fun x => !x.marked) spread closed
@@ -758,7 +758,7 @@ end
 /-- A name's value as data a call reads: the meet of its bodies as the
 output has it, each member and element a mark of its own leaves out
 left out (#1069), and each member handed on with its own marked fields
-(`Val.dataTop`, decision 99). A reference elsewhere copies the marked
+(`Val.dataTop`, decision 110). A reference elsewhere copies the marked
 members too (`Decls.env`). -/
 def Decls.envData (ds : Decls) (n : String) : Option Val :=
   match ds.bodies n with
