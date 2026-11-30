@@ -43,8 +43,8 @@ func contractSame(t *testing.T, a, b string) bool {
 	return Subsume(a, b, opts).Verdict == "subsumes" && Subsume(b, a, opts).Verdict == "subsumes"
 }
 
-// contractAwaits holds rows both ports' subsume read otherwise than their vet.
-var contractAwaits = map[string]int{}
+// contractAwaits holds rows both ports read otherwise than the definition's reader does.
+var contractAwaits = map[string]int{"self-spread-residue-closed": 1103}
 
 func TestSubsumeContract(t *testing.T) {
 	golden := map[string][]string{}

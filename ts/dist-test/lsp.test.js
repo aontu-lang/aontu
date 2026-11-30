@@ -844,6 +844,23 @@ const lsp_server_1 = require("../dist/lsp-server");
             Assert.strictEqual(got.refused, want, open);
         }
     });
+    (0, node_test_1.test)('the-rename-knows-an-open-file-by-another-spelling-of-its-path', () => {
+        const dir = (0, srcpath_1.srcPath)(Path.resolve(__dirname, '..', '..', 'test', 'spec', 'files'));
+        const text = Fs.readFileSync(dir + '/cursor_base.aontu', 'utf8');
+        const src = `b: @"${dir}/cursor_base.aontu"\nx: $.b.port\n`;
+        const beside = dir + '/cursor_base.aontu.bak';
+        const spelled = dir + '/x/../cursor_base.aontu';
+        for (const [open, want] of [
+            [text, undefined],
+            ['tls: 1\n' + text, 'cannot rename b.port: ' + spelled + ' is open with changes the rename has not read'],
+        ]) {
+            const got = (0, cursor_1.renameAt)(src, { line: 1, character: 7 }, 'p', { root: dir, open: { [beside]: 'tls: 1\n', [spelled]: open } });
+            Assert.ok(undefined !== got);
+            Assert.strictEqual(got.refused, want, open);
+            const twice = (0, cursor_1.renameAt)(src, { line: 1, character: 7 }, 'p', { root: dir, open: { [dir + '/cursor_base.aontu']: text, [spelled]: open } });
+            Assert.strictEqual(twice.refused, want, open);
+        }
+    });
     (0, node_test_1.test)('the-server-layer-answers-as-the-library', () => {
         const src = 'a: { b: 1 }\nc: $.a.b\n';
         const at = (0, lsp_1.computePathAt)(src, { line: 1, character: 5 });

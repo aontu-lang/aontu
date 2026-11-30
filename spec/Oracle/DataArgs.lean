@@ -54,3 +54,44 @@ def dataArgCases : List (Decls × Val × Data) :=
     ([], nested, cd (.list [v 1])), ([], nested, cd (.list [v 2])),
     ([], deep, ced (.list [j 1])), ([], deep, ced (.list [j 2])),
     ([], at2 pa, cd (v 2)), ([], at2 pa, cd (v 1))]
+
+/-- Ruling 93 for a key (#1064): a path that is a call's data argument
+reads a `key()` its target holds where the target stands: the source of
+`each`, `pack` and `apply`, a `match`'s scrutinee, a map or the key
+itself, a path nested in the list `pick` reads, a key two steps up, a
+call in a call's source, a call deeper down, and a target a spread's
+template writes. A plain path reference stays a copy, and reads the key
+where the copy stands (ruling 26). Each document comes with the data
+both engines generate and with the data the copy would give. -/
+def dataKeyCases : List (Decls × Val × Data) :=
+  let src : Val := m [("a", m [("n", .keyUp 1)])]
+  let at2 (d : Val) : Val := m [("src", src), ("c", m [("d", d)])]
+  let cd (x : Data) : Data := .map [("c", .map [("d", x)])]
+  let n (s : String) : Data := .map [("n", .str s)]
+  let pa : Val := .path [.key "src", .key "a"]
+  let pn : Val := .path [.key "src", .key "a", .key "n"]
+  let each : Val := at2 (.call .each [pa, .hole])
+  let pack : Val := at2 (.call .pack [pa, .hole])
+  let apply : Val := at2 (.call .apply [pa, .hole])
+  let scrut : Val := at2 (.select pa [(m [("n", str "a")], str "one")] (some (str "other")))
+  let leaf : Val := at2 (.select pn [(str "a", str "one")] (some (str "other")))
+  let pick : Val := at2 (.call .pick [lst [pa], str "n"])
+  let two : Val :=
+    m [("src", m [("a", m [("m", m [("n", .keyUp 2)])])]),
+      ("c", m [("d", .call .each [.path [.key "src", .key "a", .key "m"], .hole])])]
+  let inner : Val := at2 (.call .each [.call .each [pa, .hole], .hole])
+  let deep : Val := m [("src", src), ("c", m [("e", m [("d", .call .each [pa, .hole])])])]
+  let ced (x : Data) : Data := .map [("c", .map [("e", .map [("d", x)])])]
+  let spread : Val :=
+    m [("src", .meet (tmpl (m [("n", .keyUp 1)])) (m [("a", m [])])), ("c", m [("d", .call .each [pa, .hole])])]
+  [([], each, cd (.list [.str "a"])), ([], each, cd (.list [.str "d"])),
+    ([], pack, cd (n "a")), ([], pack, cd (n "d")),
+    ([], apply, cd (n "a")), ([], apply, cd (n "d")),
+    ([], scrut, cd (.str "one")), ([], scrut, cd (.str "other")),
+    ([], leaf, cd (.str "one")), ([], leaf, cd (.str "other")),
+    ([], pick, cd (.list [.str "a"])), ([], pick, cd (.list [.str "0"])),
+    ([], two, cd (.list [.str "a"])), ([], two, cd (.list [.str ""])),
+    ([], inner, cd (.list [.str "a"])), ([], inner, cd (.list [.str "d"])),
+    ([], deep, ced (.list [.str "a"])), ([], deep, ced (.list [.str "d"])),
+    ([], spread, cd (.list [.str "a"])), ([], spread, cd (.list [.str "d"])),
+    ([], at2 pa, cd (n "d")), ([], at2 pa, cd (n "a"))]

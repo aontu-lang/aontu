@@ -1,6 +1,6 @@
 # Handover: the Lean definition
 
-Where the work on aontu's Lean definition stands on 2026-11-27, and what
+Where the work on aontu's Lean definition stands on 2026-11-30, and what
 whoever takes it on needs to know. The plan is
 [`sketch/DEFINITION.0.md`](../sketch/DEFINITION.0.md): its phases (§5),
 its decisions and rulings (§7) and its risks. This note is the state of
@@ -11,16 +11,15 @@ and the merged pull requests stay current, and this note does not.
 
 ## Where it stands
 
-- **Shared rows generated from the definition:** 39,842 of the 51,379
-  rows in `test/spec/*.tsv` (77.5 %) are written by the oracle into the
+- **Shared rows generated from the definition:** 40,454 of the 52,134
+  rows in `test/spec/*.tsv` (77.6 %) are written by the oracle into the
   fourteen `test/spec/def-*.tsv` files, and both engines answer every
   one as the definition does. The ledger, `spec/ledger.tsv`, is empty.
   The share falls a little whenever engine work adds hand-written rows
-  faster than the definition adds generated ones, as #1093 and #1098
-  did on the last day.
-- **The definition:** 25 modules in `spec/Aontu/`, 34,436 lines and
-  1,159 theorems, none resting on `sorry`. The oracle is
-  `spec/Oracle.lean` and 29 modules in `spec/Oracle/`, 12,907 lines.
+  faster than the definition adds generated ones.
+- **The definition:** 25 modules in `spec/Aontu/`, 35,326 lines and
+  1,189 theorems, none resting on `sorry`. The oracle is
+  `spec/Oracle.lean` and 32 modules in `spec/Oracle/`, 13,542 lines.
 - **The phases:** P0, P1, P3, P4 and P6 are marked landed. P5 and P7
   to P12 are partial. P2's row carries no status word; what is left of
   it is the seal gap in the README's list.
@@ -31,11 +30,11 @@ state yet, with its issue, and is the place to start:
 
 | Phase | Left |
 |---|---|
-| P5, order and verdicts | 45 rows of `subsume.tsv` the subsume differential can't read yet (session C's branch reads 199 of 201, below); the proof that a verdict is independent of the order a document is written in, which the rows `od0` on and `mp0` on check by evaluation |
-| P7, the migration | rules 052, 054 and 062, which the definition states only as meaning or not at all; 052 waits on the ruling below |
-| P8, calls on values | #1026, a preference under a call, which waits on its ruling; the rest as its row in the plan lists it |
-| P9, generation | a named table that names itself over a selection the data alone supplies, deeper than the document's turns (#1088 first, then session A's branch); #1074; the `null-guard-generates` row of #1073 |
-| P10, names and documents | a `move` of a list's element (#668); the bundled vocabularies and the `aontu:` models as documents |
+| P5, order and verdicts | of the 199 rows of `subsume.tsv` the subsume differential reads, 18 whose documents write a path, which the order doesn't read, and 44 where both engines commit and the order decides neither way (below); the proof that a verdict is independent of the order a document is written in, which the rows `od0` on and `mp0` on check by evaluation |
+| P7, the migration | rules 052, 054 and 062, which the definition states only as meaning or not at all; 052 is ruled into the definition (ruling 100) |
+| P8, calls on values | #1026, a preference under a call, ruled as both engines read it (ruling 99); the rest as its row in the plan lists it |
+| P9, generation | rows for a named table that names itself over a selection the data alone supplies, which the definition now answers and the oracle is too slow to generate (below); #1074; the `null-guard-generates` row of #1073 |
+| P10, names and documents | a `move` of a list's element (#668); the bundled vocabularies and the `aontu:` models as documents; #1072, what is left of the `key()` cluster, and #1105 (below) |
 | P11, links and relations | rows for a link in a generator's template whose data another link's template makes (below); the proof for a relation in a spread's template, which the reading answers too slowly |
 | P12, grammars | the shaping of a grammar's tree by its annotations, stated over a raw parse the host supplies |
 
@@ -57,65 +56,98 @@ y: {z: integer}
 ## In flight
 
 The five parallel sessions (tracks A to E) were closed on 2026-11-27.
-What each left:
+A session on 2026-11-30 finished the three unbuilt branches of C, A and
+D and the nightly's failures, in pull request #1104, which was open
+when this note was written. What each track holds now:
 
-- **C** (P5, then P12): branch `track-c-p5-rows`, no pull request, not
-  verified. `ts/scripts/subsume-rows.cjs` writes
-  `spec/Oracle/SubsumeRowCases.lean` through `defterm.cjs`, reading 199
-  of `subsume.tsv`'s 201 rows (two `at` rows left out), and the Python
-  reader is gone. Left: build, regenerate `def-subsume-rows.tsv`,
-  check every other generated file is unchanged, run both engines and
-  both contract tests, and file an issue for each row the engines
-  answer outside its profile's contract. P12 has not started: the
-  shaping lives in `@tabnas/abnf`'s compiled builders, and the oracle's
-  host parses only one-literal grammars, so its rows need a richer
-  host.
-- **A** (P9): branch `track-a-p9-rec`, no pull request. #1066, the
-  `custom` output option, merged earlier.
-  - **#1088's cause is general.** `Val.members` in
-    `spec/Aontu/Verdict.lean` reads no meet, so `each`, `pack`, `emit`
-    and the folds give `nil` for a bag met with its own kind:
-    `x: each(list & [1], _)` is `nil` in the definition, where both
-    engines write `{"x":[1]}`. The data's tree reaches a spread's
-    member as `list & [tree]`, so the generator's output was `nil` and
-    `vet` answered `invalid`.
-  - **On the branch, not yet compiled:** `Val.members` reads
-    `list & [..]` and `map & {..}` as the bag (`Val.bagKind?`,
-    `Val.kindOfBag`), with the new case in `Val.members_checkableA`.
-    Also `Decls.readJ` re-expanding the read schema for the data's
-    turns, which alone left every generated file unchanged, and
-    `spec/Oracle/EmitData.lean` with its cases (rows `ed`, argument
-    `emitdata`) and three probes in `spec/Oracle.lean`.
-  - **Left, in order:** build, and adjust the proof if the new case
-    needs it; regenerate every file and check each row the change moves,
-    since a fold or generator over `kind & bag` moves toward the
-    engines; rows for #1088's three cases, all three answers agreeing,
-    with `emitdata` added to `make spec` or the cases folded into an
-    existing file and the probes dropped; then the deep recursion rows,
-    P9's row in the plan, the README, the tutorial and the changelog;
-    then #1074 and #1073's `null-guard-generates`, not started.
-  - **Speed:** a recursive table is very slow in the definition. Five
-    probe documents in the three modes took 47 minutes, and a tree 80
-    levels deep didn't finish in 50. To pass the document's own turns a
-    tree must be about 46 levels deep for #1088's table, so a row there
-    is probably impractical: take a smaller table, or prove a theorem
-    over `Decls.readJ` instead. The non-recursive traces run in a
-    fraction of a second.
-- **E** (the engine side): two pull requests left open, both pushed
-  and neither fully checked.
-  - **#1095** (#984): `when` and `nof` report a stray path into their
-    place as `no_path`, and so does a `match` result not taken, with
-    rows in `vet.tsv`. `go test ./...` passes, and so do `def-path.tsv`
-    and `vet.tsv` in TypeScript. The whole TypeScript spec run stopped
-    reporting after 20 minutes and was killed, so it needs a clean run
-    with `AONTU_SPEC_SHARES=1`, and the documentation and unit tests,
-    before merging.
-  - **#1096** (#983, the first half), stacked on #1095: merge #1095
-    first, then point #1096 at `main`. Go's `vet.tsv` passes; nothing
-    else has run.
-  - **Left, in order:** verify and merge the two; #983's second half;
-    the absolute stray path in a `match` result not taken (on #984);
-    #1010, not started.
+- **C** (P5, then P12): finished for P5. `ts/scripts/subsume-rows.cjs`
+  writes `spec/Oracle/SubsumeRowCases.lean` through `defterm.cjs`,
+  reading 199 of `subsume.tsv`'s 201 rows, and
+  `test/spec/def-subsume-rows.tsv` holds 127 rows, where it held 90.
+  - **What the branch lacked.** As it stood it read rows the order
+    cannot judge, and its first regeneration held two unsound rows: a
+    stray path read as `does_not_subsume`, and a pattern the checker
+    cannot read taken as a refusal. `rowAnswer` in
+    `spec/Oracle/SubsumeRows.lean` now answers only where the order
+    reads both sides whole (`rowPlain`) and neither is ill-formed, and
+    an instance refutes only where the checker reads both sides
+    (`rowReads`), which is a theorem, `row_witness_exact`.
+    `rowSamples` builds data along a side's structure, since a side
+    that writes a kind generates no document to try.
+  - **Left:** of the 199 rows, 18 write a path, two are ill-formed,
+    and 52 get no answer. 44 of the 52 have a committed golden: 21 the
+    order doesn't show to hold, 12 the checker can't read, 11 with no
+    witness. The two `at` rows are left out, since `defterm.cjs` has no
+    term for `at`. One row is awaited: `self-spread-residue-closed`,
+    under #1103. P12 has not started: the shaping lives in
+    `@tabnas/abnf`'s compiled builders, and the oracle's host parses
+    only one-literal grammars, so its rows need a richer host.
+- **A** (P9): #1088 is fixed. #1066, the `custom` output option, merged
+  earlier.
+  - **What was built.** `Val.members` and `Val.keyedMembers` in
+    `spec/Aontu/Verdict.lean` read `list & [..]` and `map & {..}` as
+    the bag, the kind on either side or met twice (`Val.bagKind?`),
+    and `at` steps in it too (`Val.bag`). `Decls.readJ` expands the
+    read schema again for the data's turns. Rows kb0 on and sd0 on of
+    `test/spec/def-path.tsv` hold it, cases in
+    `spec/Oracle/EmitData.lean`.
+  - **The recursive document has no row.** The issue's named table
+    over a tree the data supplies answers `valid` in the three modes,
+    as both engines do, for a tree of one level and of three, and in
+    the one mode run for a tree of six. One mode takes the oracle a
+    minute for the first, four for the second and forty for the third,
+    so a row stays impractical: take a smaller table, or prove a
+    theorem over `Decls.readJ` instead.
+  - **Left, in order:** #1074 and #1073's `null-guard-generates`, not
+    started.
+- **E** (the engine side): two pull requests left open, #1095 (#984)
+  and #1096 (#983, the first half, stacked on #1095). Neither can
+  merge as it stands.
+  - **Both fail the happy path and conflict with `main`.**
+    `ts/test/covcheck.test.ts` wants the ignore count at
+    `ts/src/val/PrefVal.ts:412` to be 9, where the branch has 7. The
+    conflicts are in `CHANGELOG.md` and `ts/src/val/MatchFuncVal.ts`.
+  - **#1095 doesn't hold the definition's rule yet.** The definition
+    requires every path in a `match` result not taken to name
+    something in the schema's final tree. A sibling conjunct and the
+    taken result count. The untaken result's own members and the data
+    do not. The pull request checks only a path into the match's own
+    place, against the two results. Of 48 probe documents, run through
+    the definition and both engines at its head, 28 agree and 20 part:
+
+    | Document (`x:` unless written) | Definition | #1095, TypeScript | #1095, Go |
+    |---|---|---|---|
+    | `match(1, 2, {a: .d}, {a: 1}) & {d: 2}`, either order | no error | `error` | `error` |
+    | `match(1, 2, {a: $.x.d}, {a: 1}) & {d: 2}` | no error | `error` | `error` |
+    | `match(1, 2, {a: .d.e}, {a: 1}) & {d: {e: 1}}` | no error | `error` | `error` |
+    | `t: {d: 2}`, `x: match(1, 2, {a: .d}, {a: 1}) & $.t` | no error | `error` | `error` |
+    | `match(1, 2, {a: .d}, {a: 1}) & {d?: 2}` | no error | `error` | `error` |
+    | `match(1, 2, {a: .d}, {a: 1}) & {d: *1 \| 2}` | no error | `error` | `error` |
+    | `match(1, 2, {a: .d}, 3, {b: .e}, {a: 1}) & {d: 1, e: 2}` | no error | `error` | `error` |
+    | `match(1, 1, {a: 1}, {b: .d}) & {d: 2}` | no error | `error` | `error` |
+    | `match(1, 2, {a: .d, d: 5}, {a: 1})` | `error` | no error | no error |
+    | `match(1, 2, {a: $.zz}, {a: 1})`, and with `..zz` | `error` | no error | no error |
+    | `x: {y: match(1, 2, {a: ..d}, {a: 1})}` | `error` | no error | no error |
+    | `match(1, 2, {a: when(true, .d, 2), d: 1}, {a: 1})` | `error` | no error | no error |
+    | `match(1, 2, .d, 1)` | `error` | no error | no error |
+    | `y: 1`, `x: {a: match(1, 2, .b, 1)}` | `error` | no error | no error |
+    | `match(1, 2, {a: when(true, .d, 2)}, 3)`, and with `{a: 1}` last | `error` | no error | `error` |
+    | `match(1, 2, {a: nof(1, .d)}, 3)` | `error` | no error | `error` |
+    | `match(1, 2, {a: when(true, .d, 2)}, {a: 1}) & {d: 1}` | no error | no error | `error` |
+
+    So it refuses documents the definition accepts, accepts documents
+    the definition refuses, and the two engines part on a `when` or a
+    `nof` inside a result not taken.
+  - **A design that would hold the rule.** Record the placed
+    references of each result not taken while the run makes its
+    selections, and check them once the passes are done, against the
+    tree the schema alone ends with, as `ts/src/unify.ts` checks links
+    with `findAt`. A trial unification must not record. It is a
+    change to both engines' pass loops, not to `match` alone, and was
+    not started.
+  - **Left, in order:** rework #1095 so, or rule that the narrower
+    check is the contract; then #1096; #983's second half; #1010, not
+    started.
   - **Merged:** #1060, #1068, #1080, #1083, #1085, #1086, #1089 and
     #1091, for ruling 91 and #1018, #1032, #971, #963 to #965, #970,
     #1071 and #1078.
@@ -129,32 +161,68 @@ What each left:
   - **Left, in order:** #991, a lone default's parent arm lifting a
     template that is a path met with a kind, which ruling 40 settles;
     #812, TypeScript reading a `must()` in a spread's template at each
-    member, as Go and the definition do; #1061 once ruled.
+    member, as Go and the definition do; #1061, now ruled (ruling 102).
   - **Learned:** deferring a path that is a relation's whole template,
     rather than one below its root, breaks `def-path.tsv` row j159 and
     `refer.tsv`'s `type-through-a-reference`, since that path reads its
     own target.
-- **D** (the gaps the bulk check found): two branches pushed, neither
-  with a pull request. #1076 (the bulk check, `ts/scripts/defcheck.cjs`),
-  #1081, #1090 (closing #1069) and #1092 merged earlier.
-  - **`gap-1065-moves`**, work in progress, not built:
-    `Decls.movesMade` also counts the moves of the document read at its
-    positions. The cause of #1065: `Decls.withMoves` hides only the
-    sources of the moves `Decls.movesMade` finds in roots read with no
-    position, where a template's `key(1)` is never placed, so the
-    `move` waits, is never made, and hides nothing. The staged form
-    reads with positions, so the move is made later and its target
-    writes, but the source stays. #1075's `move` row is the same cause.
-  - **`gap-1065-moves`, what's next:** build it. Probe `x: {&: {k: key()}}`,
-    `x: a: {}`, `x: c: move($.x.a)`, which should write
-    `{"x":{"c":{"k":"c"}}}`. Then add rows to `spec/Oracle/Gaps.lean`
-    with four marked roots for `leftRootCases`: `hide(1)`,
-    `type(1) & number`, `hide("x")` and `hide(*{a: 1} | {b: 2})`.
-    Both engines and the definition write `null` for each.
+- **D** (the gaps the bulk check found): #1065 is fixed. #1076 (the
+  bulk check, `ts/scripts/defcheck.cjs`), #1081, #1090 (closing #1069)
+  and #1092 merged earlier.
+  - **What was built.** `Decls.movesMade` in `spec/Aontu/Paths.lean`
+    also counts the moves of the document read at its positions, so a
+    `move` beside a template's `key()` is made and its source hidden.
+    Rows gm0 to gm3 of `test/spec/def-gaps.tsv` are the issue's
+    documents, and gr5 to gr8 the four marked roots.
   - **`gap-1075-gen-super`**, parked: `Val.super` keeps a `gen` rider.
     It builds, with its proofs fixed, but hasn't been regenerated. It
     isn't the fix for #1075's boolean row, which is #1097.
-  - **Left, in order:** #1065; #1072, then #1064, the `key()` cluster;
+  - **#1064 is fixed too**, the rest of ruling 93. A path at a data
+    position (`Fn.readsData`, a `filter`'s source, a `match`'s
+    scrutinee) is read as a second name of its own (`dataName`, by
+    `Val.dataRefs`), declared as the term at the path with its keys
+    read where the path lands (`Decls.dataBody`, by `Val.keysIn` from
+    the path's own steps). Rows dk0 on of `test/spec/def-path.tsv`,
+    cases in `spec/Oracle/DataArgs.lean`.
+  - **#1072 is two questions more.** Its first row is #1105's question
+    from the other side. With `d: pack($.n, {k: key()})` over
+    `n: [a]`, `e: $.d.a.k` is `"a"` in both engines and `""` in the
+    definition, while `e: $.d.a` is `{"k": "e"}` in all three. So the
+    engines read a path to a key a generator made as the member's
+    text, and a path to the member that holds it where the copy
+    stands. Its other rows have their cause read, and no fix yet.
+    `Val.perMember` in `spec/Aontu/Paths.lean` takes a spread whose
+    template is itself an absolute path, or a bare name, as one that
+    doesn't read its member's place, since the path names the same
+    place for every member. So `Decls.membersRead` leaves it out, no
+    member reads the template where it stands, and a `key()` the
+    target or the body holds is never placed. `t: {n: key()}` with
+    `a: {&: $.t, b: {}}` is `incomplete`, and so is `%T = {n: key()}`
+    with `&: %T`, where both engines answer `valid`. `&: $.t & any`
+    reads as both engines do, since a meet that holds a path is read
+    at each member. For a bare name the meet doesn't help,
+    `&: %T & {m: 1}` is `incomplete` too, since the key is in the body
+    and not in the template's own term. The same documents written
+    `&: $.t & any` agree with both engines in every case tried: a
+    type, a hidden member, two members, none, and members the data
+    supplies. Widening `Val.perMember` itself was tried and moves
+    rows both engines hold, so it was taken back. Read at each member,
+    a bare name loses the relation kind its elements, since the kind
+    spreads its own name: 37 rows of `test/spec/def-path.tsv` move,
+    `v: relate()` over `{"v": [1]}` from `invalid` to `valid` among
+    them. And a bare path from the top is no longer read where no
+    member stands: rows sp162 to sp164 move, where `%T = {&: ..x}`
+    with `a: %T` must stay an `error`, since a use of the name places
+    the spread as a path to `x`, which names nothing. So the fix is
+    narrower: read a bare path, or a bare name, at each member only
+    where what the document writes at the path, or a body of the
+    name, holds a key, and keep such a path among those that must
+    name something, as `Val.bares` keeps a relative one.
+  - **#1105, found on the way.** A path in the template of an `each`
+    or a `pack` reads a `key()` in its target where the instance
+    stands in the definition and at the target in both engines, and a
+    relative path there the other way round.
+  - **Left, in order:** #1072;
     #1073's `atom-relation-member-is-a-link-target`. That last one:
     with `p: {}`, `r: relate() & {a: path($.p)}` and
     `q: relate() & path($.r.a)`, the checks pass but the staged form
@@ -162,34 +230,40 @@ What each left:
     in the link flow. Without `relate()` on `q`, or with it on `r.a`
     instead of `r`, it writes as both engines do.
 
+**The coverage gate.** The daily run's gate had failed since
+2026-11-22, with TypeScript short by 17 items and Go by 8 blocks
+(#939). #1104 closes each with a shared row, a twin unit test or the
+removal of code no source reaches, and one Go block carries a marker.
+Two rename tests that failed on Windows are fixed there too: an open
+file was looked up by the exact spelling of its path. A pass of the
+TypeScript suite under coverage takes about 25 of the job's 30
+minutes on the hosted runner, so a retry still runs out of time, and
+the limit is in `.github/workflows/daily.yml`, which needs the
+`workflow` scope to change.
+
 Beside these, #1093, from the lang refinement work, merged on
 2026-11-27. It adds `at` and a third argument to `pack` in both engines,
 and the definition of both is owed: they are gaps here now.
 
-## What waits on the maintainer
+## What the maintainer ruled on 2026-11-30
 
-Seven rulings were put on 2026-11-27, each with a recommendation; "all
-as recommended" settles them. The issue holds each question.
+Every question that waited was ruled on 2026-11-30, and each is in the
+plan's §7 as rulings 97 to 107. None is built yet. Two went otherwise
+than recommended, #997 and rule 052.
 
-| Question | Recommended |
-|---|---|
-| #997, a bare `open()` inside `pref()` or `super()` | it lifts the seal, as decision 46 says for all three calls; the definition moves |
-| #998, a bare `close()` and the value its place ends up with | it seals that value, whichever call made it; both sides move |
-| #1026, `*1 \| integer` under `+` | it means `*1`; the engines move for the written form, the definition for the form a meet leaves |
-| rule 052, how two `meta()` records merge | left out of the definition, as the syntax is; only the tools read it |
-| #1058, a `match` pattern written as a path | it reads its target where it stands, as Go does; TypeScript moves |
-| #1061, `view`, `reaches` and `graph` over a disjunction with no default | they read every arm; both engines move |
-| #1070, a list literal as a `match` or `filter` pattern | it matches only lists of its own length, as an arm does; the definition moves |
-
-One more, raised by session D on #1073 (`hide-computed-pack-copy`): at
-the top of a place a path copies, is a call or an operation over a
-relative path read where the place stands, as a bare relative path is,
-or made again at the copy, as the reference says? The engines split:
-they read `"|" + .se`, `.n + 1` and `upper(.se)` at the target, and
-make a fold (`sum(.l)`, `join(.l, "-")`) again at the copy (#944). The
-definition makes each again at the copy. The recommendation is to read
-each where the place stands, as a bare relative path is: the definition
-moves, and both engines move for the folds.
+| Question | Ruled | Who moves |
+|---|---|---|
+| #997, a bare `open()` met with `close()` | they cannot unify: `open() & close(..)` in one meet is an error, in a call's argument or outside it; `open()` still lifts a seal that reaches it through a path, a copy or a name | both engines and the definition, with the rows that hold such a meet as `valid` |
+| #998, a bare `close()` and the value its place ends up with | it seals that value, whichever call made it | the definition, and each engine where it differs |
+| #1026, a preference under `+` | `&` distributes over `\|`: `(*1 \| string) & integer` is the lone `*1`, and a written `*1 \| integer` is a choice, so `+` waits | the definition, on both forms |
+| rule 052, how two `meta()` records merge | the definition states it | the definition, with generated rows |
+| #1058, a `match` pattern written as a path | it reads its target where the target stands | TypeScript, and the definition's rows |
+| #1061, `view`, `reaches` and `graph` where no arm is preferred | they read every arm | both engines, and the rows that pin the links as undecided |
+| #1070, a list literal as a `match` or `filter` pattern | sealed to its own length | the definition |
+| #1073, a call or an operation over a relative path at the top of a copied place | read where the place stands | the definition, and both engines for the folds |
+| #1103, `close()` and a spread's template | it seals the template | both engines |
+| #1105, a path to a `key()` in a generator's template or to a key a generator made | where the copy stands (ruling 26) | both engines for the key, the definition for a relative path in a copied map |
+| #1095 and #984, a path in a `match` result not taken | the definition's rule is the contract | both engines, by the design under track E above |
 
 Four questions were settled by existing decisions, without a ruling.
 The maintainer can overturn any of them:
@@ -222,7 +296,9 @@ expected value changes with the fix: #1097.
 they do not say, learned on this work:
 
 - **Building.** `lake build` in `spec/`, with `$HOME/.elan/bin` on the
-  path. A change to `Syntax`, `Meet` or `Verdict` rebuilds almost
+  path. Where elan can't be installed, fetch the release
+  `.github/workflows/spec.yml` names, check it against the hash there,
+  and put its `bin` on the path. A change to `Syntax`, `Meet` or `Verdict` rebuilds almost
   everything, about 30 minutes. The heaviest chain of the oracle
   peaks near 12 GB, so run one build at a time.
 - **Regenerating.** Run the oracle once for each of the fifteen files it

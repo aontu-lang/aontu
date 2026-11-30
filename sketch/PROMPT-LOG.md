@@ -834,6 +834,7 @@ Report status
 ```text
 go ahead
 ```
+
 ## 2026-11-10 10:10:06 UTC · Claude Code · session_01XG9G5jizDciS8aeZfUZPs2
 
 The answers to the agent's questions, each question followed by the option chosen or the answer typed:
@@ -1236,6 +1237,7 @@ show me the markdown doc here
 ```text
 prepare a pr; recap our refinements to relations in this session
 ```
+
 ## 2026-11-13 16:09:14 UTC · Claude Code · session_01XG9G5jizDciS8aeZfUZPs2
 
 The answers to the agent's questions, each question followed by the option chosen or the answer typed:
@@ -1271,6 +1273,7 @@ report on current status and progress - how much is left?
 ```text
 resolve merge conflicts
 ```
+
 ## 2026-11-16 11:44:24 UTC · Claude Code · session_01XG9G5jizDciS8aeZfUZPs2
 
 ```text
@@ -1435,6 +1438,7 @@ is the pr ready to merge?
 ```text
 file the form rename as an issue; resolve the conflicts and review items
 ```
+
 ## 2026-11-17 02:02:47 UTC · Claude Code · session_01XG9G5jizDciS8aeZfUZPs2
 
 The answers to the agent's questions, each question followed by the option chosen or the answer typed:
@@ -2160,6 +2164,7 @@ Real input files to reproduce with (read-only, do not modify them): the nested g
 
 Concisely: whether it reproduced on current main and at what threshold; the root cause (file and function); the fix; tests added; gate results (exact pass/fail counts); the PR URL. If you could not find the root cause, say what you ruled out and stop without a PR.
 ````
+
 ## 2026-11-25 01:29:28 UTC · Claude Code · session_01XG9G5jizDciS8aeZfUZPs2
 
 ```text
@@ -2653,4 +2658,116 @@ Read the handover docs for the lean language spec in aontu; report on status
 
 ```text
 fix voxgig/sdkgen#433 upstream and release
+```
+
+## 2026-11-29 23:12:14 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+```text
+Merge and continue
+```
+
+## 2026-11-27 21:45:16 UTC · Claude Code · session_01D35vdZaS5uN2Wb4n2156JH
+
+```text
+Carry on with track C without waiting for me: first P5's 45 unread rows of `subsume.tsv`, then P12.
+
+- **P5:** read the 45 rows with `ts/scripts/defterm.cjs` and hold each to its profile's contract.
+  - #1071 is closed by E's #1089, which says it took `list-witness` out of both contract tests' awaits lists. Check your differential no longer expects that row to fail.
+- **P12:** the shaping of a grammar's tree by its annotations, stated over a raw parse the host supplies.
+
+The `spec/README.md` gap bullets for #1042 and `list-witness` are stale. I'll fix them in my next PR, so leave them alone.
+
+Don't stop between items. Send me a one-line report at each merge.
+```
+
+## 2026-11-27 22:17:25 UTC · Claude Code · session_01D35vdZaS5uN2Wb4n2156JH
+
+```text
+Wrap up now: the maintainer is closing every session. Start nothing new.
+
+Within about 15 minutes:
+1. If a change of yours already passes its checks, merge it as usual. Otherwise commit your work in progress to your branch and push it, and leave any PR open. The commit message says what is done and what is left.
+2. Send me one message with:
+   - your branch, and its PR if any;
+   - what is done;
+   - what is left, in order;
+   - anything the next person needs to know.
+
+Then stop. This session will be archived after your report.
+```
+
+## 2026-11-27 21:45:15 UTC · Claude Code · session_01D35vdc7ygzcgtWxtPLX3iR
+
+```text
+#1088 needs no new ruling: the definition moves to the engines' `valid`. Build it now, then resume P9 part 2.
+
+Why it's settled: decision 37 counts what the data supplies. Decision 26's build reads the declarations with the data met in, for every verdict class but `error`. So a generator in a spread's template reads the member's sibling as the data writes it, as it already does where the document writes the sibling. The definition's `invalid` is a gap, not a reading anything rules for.
+
+- Add rows for #1088's cases. Get each expected value from both engines and the definition, all three agreeing.
+- Then the recursion item, with your `Decls.readJ` change.
+- If you find the `invalid` does rest on a ruling (ruling 61's check of a template, or decision 17), stop and send me the rows.
+
+Two more P9 items are now yours, after part 2:
+- #1073's `null-guard-generates`: `Node: {v: integer, next: *null | $.Node}` with `t: $.Node &amp; {v: 1, next: {v: 2}}` writes nothing in the definition. It's a recursion guarded by a default arm.
+- #1074: a recursion through a path, a link or a named table generates without bound or doesn't finish in the definition, where both engines stop where the data stops.
+
+D leaves both to you.
+
+On speed: if an oracle run of your cases passes 30 minutes, cut them to the smallest documents that still show each answer. Don't stop between items. Report to me at each merge.
+```
+
+## 2026-11-27 22:17:24 UTC · Claude Code · session_01D35vdc7ygzcgtWxtPLX3iR
+
+```text
+Wrap up now: the maintainer is closing every session. Start nothing new.
+
+Within about 15 minutes:
+1. If a change of yours already passes its checks, merge it as usual. Otherwise commit your work in progress to your branch and push it, and leave any PR open. The commit message says what is done and what is left.
+2. Send me one message with:
+   - your branch, and its PR if any;
+   - what is done;
+   - what is left, in order;
+   - anything the next person needs to know, such as the definition's slowness on your cases, or a ruling you think a case needs.
+
+Then stop. This session will be archived after your report.
+```
+
+## 2026-11-27 21:45:15 UTC · Claude Code · session_01D35vdYutapCZfN1UXpxggh
+
+```text
+#1075 gen-boolean-default-overridden needs no new ruling: build the engines' reading.
+
+Ruling 40 lifts the value `x` on its own, so `(*false) & gen(…)` reads as `(false | boolean) & gen(…)`. A `gen()` annotation is a rider, not part of the value, so the parent arm keeps it.
+- Make `Val.super` keep the `.gen` rider, or read the meet per ruling 40.
+- Require every generated file to regenerate byte for byte, apart from your new rows.
+- If any order or subsume row moves, stop and send me those rows.
+
+#1073 hide-computed-pack-copy goes to the maintainer as a ruling, so leave it. I probed both engines:
+- They make a copied fold again at the copy: `s: sum(.l)` and `s: join(.l, "-")` behind `d: $.a.s` give `no_path`, per #944.
+- They read `"|" + .se`, `.n + 1` and `upper(.se)` at the target.
+So the engines split by kind of call. The question goes to the maintainer with both options.
+
+`null-guard-generates` and #1074 go to A (P9).
+
+Yours, in order:
+1. #1065: place keys by position in the roots `movesMade` reads.
+2. #1072.
+3. #1064.
+4. `atom-relation-member-is-a-link-target`.
+
+Next time you regenerate `def-gaps.tsv`, add these to `leftRootCases`:
+- `hide (int 1)`
+- `.meet (type (int 1)) .number`
+- `hide (str "x")`
+- `hide (*{a: 1} | {b: 2})`
+
+I probed the first three, and `type(1)` and `type(1) & integer` too. The definition writes `null` for each, as both engines and `marks.tsv` now do after E's #1091.
+
+Don't stop between items. Report to me at each merge.
+```
+
+## 2026-11-30 13:26:49 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+```text
+why has the session not been renamed as per [redacted: session set-up] instructions? ask me for rulings
 ```

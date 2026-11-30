@@ -8,6 +8,152 @@ each change affects.
 
 ## Unreleased
 
+### The definition reads a `key()` in a call's data argument where the target stands
+
+#1064, the rest of ruling 93. A path that is a call's data argument
+reads its target where the target stands. The definition read a
+relative path in the target so, and still read a `key()` there where
+the call stands, since it declares each path once and reads a key where
+the declaration is used. A path at such a position is now read as a
+second name of its own (`dataName`, by `Val.dataRefs`): in the first
+argument of a call that reads data (`Fn.readsData`), in a `filter`'s
+source and in a `match`'s scrutinee, at any depth there. That name is
+declared as the term at the path with its keys read where the path
+lands (`Decls.dataBody`, by `Val.keysIn` from the path's own steps). A
+plain path reference stays a copy, and reads the key where the copy
+stands (ruling 26).
+
+With `src: {a: {n: key()}}`:
+
+| Document | Before | Now, as both engines |
+|---|---|---|
+| `xs: each($.src.a, _)` | `["xs"]` | `["a"]` |
+| `y: apply($.src.a, _)` | `{"n": "y"}` | `{"n": "a"}` |
+| `x: match($.src.a.n, "a", "yes", "no")` | `"no"` | `"yes"` |
+| `x: pick([$.src.a], "n")` | `["0"]` | `["a"]` |
+
+Rows dk0 on of `test/spec/def-path.tsv` hold both engines to it, 22
+documents in the three modes, and no other generated row changed.
+`dataRefs_checkableA` and `keysIn_checkableA` keep the new terms ones
+the checker reads. A path in a generator's template is another
+question, which both engines and the definition answer differently
+(#1105).
+
+### The coverage gate's gaps close in both engines
+
+#939. ADR-103 holds both engines at 100% coverage, and the daily run's
+gate has failed each night since 2026-11-22: TypeScript was short by 17
+items and Go by 8 blocks. No behaviour changes.
+
+- **Shared rows** reach what no row did, each answered alike by both
+  engines:
+
+  | Row | What it reads |
+  |---|---|
+  | `cursor.tsv` `key-quoted-hash-before-value` | a quoted key that holds `#`, on the line above its value: the `#` starts no comment |
+  | `cursor.tsv` `rename-key-of-a-list-with-a-gap` | `a: [1,,2]`: the element left out is no second key under `a:`, so `a` is renamed |
+  | `incomplete.tsv` `disjunct-trailing-default` | `a:*1\|`: a bar left dangling leaves the default alone |
+  | `gen-filter.tsv` `filter-condition-optional-member-absent` | a member that lacks an optional member of the condition is kept |
+  | `gen-filter.tsv` `filter-condition-default-arm-unsettled` | a condition that is a choice with a default, over a member not yet settled |
+  | `gen-filter.tsv` `filter-list-pattern-length-inside-a-list`, `-inside-a-map` | a list pattern's length holds inside a list and inside a map |
+  | `gen-match.tsv` `match-optional-member-filled`, `-unfilled` | an optional member the scrutinee fills is a member, and an unfilled one is none |
+  | `alias.tsv` `alias-export-in-a-template-refused` | an `export` in a spread's template is refused, as a declaration there is |
+
+  Three `verdict` rows in `vet.tsv` hold the two readings of a filter's
+  condition against data, and the definition answers each as both
+  engines do. It doesn't yet for the two list-length rows, which read
+  as the existing rows of that rule do (#1070).
+- **Code that cannot run is gone.** In `ts/src/cursor.ts` a value
+  always has a site, a bag its alias keys and a site its text, so the
+  fallbacks for a missing one are removed, and with them the test for a
+  value that has a place and no text, which the parser never makes. In
+  `ts/src/lang.ts` an operator always carries its token and a term its
+  site, so an operator's result is sited without the fallbacks: four
+  million generated sources reached none of them. Go's `sealedMiss`
+  reads a map pattern against data that is no map as against an empty
+  one.
+- **Twin unit tests** hold a `filter` to its answer once the trial
+  budget is spent.
+- **One Go block carries a marker**: a list's pairing waits until each
+  element has decided, so the wait inside it has nothing left to wait
+  for.
+- `ts/scripts/defterm.cjs` reads a bar left dangling as its one term,
+  so the definition answers `a: *1 |` with data as both engines do.
+
+### The definition reads a bag met with its own kind as the bag
+
+#1088. In the definition, a call that reads a bag's members made
+nothing of a bag met with its own kind, `list & [1]` or `map & {a: 1}`,
+where both engines read the bag. That is the term a call meets where a
+spread's template declares a field `list` and the data supplies the
+list, so the definition answered `invalid` for data both engines
+accept. `each`, `pack`, `emit`, `filter`, the folds, `join`, `pick`,
+`sort` and `at` now read the bag, with the kind on either side or met
+twice.
+
+| Schema | Data | Before | Now |
+|---|---|---|---|
+| `items: {&: {tree: list, out: each(.tree, _)}}` | a member whose `out` is its `tree` | `invalid` | `valid` |
+
+So `sum(list & [1, 2])` is `3` in the definition, as in both engines.
+Rows kb0 on and sd0 on of `test/spec/def-path.tsv` hold both engines to
+it, and no other generated row changed. A recursion through a named
+table over a tree the data supplies has no row: the oracle takes a
+minute for one mode of the smallest such document, and four for a tree
+of three levels. Run by hand, the issue's document answers `valid` for
+both trees in the three modes, as both engines do.
+
+### The definition makes a `move` of a member a template keys
+
+#1065. A member whose value a spread's template makes with `key()`
+stayed in its source when a `move` took it, where both engines take it
+out. The move waited in the reading that places no key, and so was
+never counted as made.
+
+| Document | Before | Now |
+|---|---|---|
+| `src: {&: {n: key()}}`, `src: {a: {}}`, `x: move($.src.a)` | `{"src":{"a":{"n":"a"}},"x":{"n":"x"}}` | `{"src":{},"x":{"n":"x"}}` |
+
+Rows gm0 on of `test/spec/def-gaps.tsv` hold both engines to it. Rows
+gr5 to gr8 hold a marked scalar, a type met with its kind and a hidden
+choice at the root, each written as `null`.
+
+### The subsume differential reads its rows as the bulk check does
+
+The differential now reads `test/spec/subsume.tsv` through
+`ts/scripts/defterm.cjs`, the converter the bulk check uses, and the
+Python reader is gone: 199 of the 201 rows are read, where 156 were.
+`test/spec/def-subsume-rows.tsv` holds the answers each profile's
+contract allows for 127 of them, where it held 90, and both engines'
+goldens are among them.
+
+- **A row has an answer only where the order reads it.** The order on
+  documents reads a document without its paths, so a row either of whose
+  documents writes a path, or is ill-formed once its paths are read, has
+  no answer. An instance tells two documents apart only where the
+  checker reads both.
+- **More rows are told apart.** A specific side that writes a kind
+  generates no document, which left the oracle no instance to try. It
+  now builds data along the side's structure, and 31 more rows are
+  refuted, each by an instance the checker confirms.
+- **One row waits on #1103.** `close()` leaves a spread's template
+  unsealed in both engines, where the definition's reader seals every
+  level, so `self-spread-residue-closed` reads otherwise.
+
+`ts/test/subsume-contract.test.ts` also fails where the committed cases
+are not the rows as they read now.
+### Rename knows an open file by any spelling of its path
+
+In both engines and both language servers. A rename is refused where
+it would edit an included file the client has open with text the rename
+has not read. The open document was found by the exact spelling of its
+path, so where the client and the include spell one file differently
+the rename went ahead, with edits placed by the text on disk. Windows
+is such a case: an editor's `D:/m/base.aontu` is the include's
+`D:\m\base.aontu`. The two are now compared as paths, and the refusal
+names the file as the client spelled it. A file open under more than
+one spelling is refused where any of them holds other text.
+
 ### A path nested in a relation's template reads where the template lands
 
 Both ports (#1007). An absolute path below the root of a `relate()`
