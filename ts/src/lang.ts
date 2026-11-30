@@ -142,6 +142,7 @@ import { EachFuncVal } from './val/EachFuncVal'
 import { ApplyFuncVal } from './val/ApplyFuncVal'
 import { FilterFuncVal } from './val/FilterFuncVal'
 import { AtFuncVal } from './val/AtFuncVal'
+import { RangeFuncVal } from './val/RangeFuncVal'
 import { MatchFuncVal, KeyedFuncVal } from './val/MatchFuncVal'
 import { EmitFuncVal } from './val/EmitFuncVal'
 import {
@@ -337,15 +338,14 @@ let AontuJsonic: Plugin = function AontuLang(jsonic: Jsonic) {
     if (0 === terms.length) return incompleteNil(r, ctx)
     const at = op.prefix ? atOp(op) : atTerm(terms[0])
 
-    for (const t of terms) {
-      const segs: any[] =
-        Array.isArray(t.peg) ? t.peg :
-          ('string' === typeof t.peg ? [t.peg] : [])
-      for (const seg of segs) {
-        if ('string' === typeof seg && ALIAS_RE.test(seg)) {
-          return opsite(new NilVal({ why: 'alias_in_path' }), r, ctx, at)
-        }
-      }
+    const refused = terms.find((t: any) => 'alias_in_path' === t?.why)
+    if (undefined !== refused) {
+      return refused
+    }
+
+    // A quoted segment is verbatim; only an alias reference is refused.
+    if (terms.some((t: any) => t instanceof RefVal && undefined !== t.aliasKey)) {
+      return opsite(new NilVal({ why: 'alias_in_path' }), r, ctx, at)
     }
 
     return opsite(new RefVal({ peg: terms, prefix: op.prefix }), r, ctx, at)
@@ -911,6 +911,7 @@ help isolate the syntax error.`,
 
     pick: PickFuncVal,
     at: AtFuncVal,
+    range: RangeFuncVal,
     sort: SortFuncVal,
 
     join: JoinFuncVal,
@@ -2318,9 +2319,14 @@ function makeModelResolver(options: any) {
   ) {
 
     // The aontu val rule's ac has already wrapped every raw string node
-    // as a StringVal, and `@` takes only the string right after it, so
-    // spec is a StringVal here.
-    let path = spec?.peg
+    // as a StringVal, but an include written as a key, `@"b.aontu": 1`,
+    // hands over the pair's map, which names no path and so no site.
+    if ('string' !== typeof spec?.peg) {
+      const err: any = new Error('source not found: ')
+      err.code = 'multisource_not_found'
+      throw err
+    }
+    let path = spec.peg
 
     // An empty path, `@""`, names nothing: report it not found instead
     // of crashing in the underlying resolvers.
@@ -2331,6 +2337,11 @@ function makeModelResolver(options: any) {
     if ('none' === capability || emptyRoot) {
       deny(path)
     }
+
+    // The entry, which has no path of its own, resolves from the base.
+    const msmeta = (ctx as any)?.meta?.multisource
+    const ropts = null == msmeta?.path && null != options.base ?
+      { ...popts, path: options.base } : popts
 
     if ('string' === typeof path && path.startsWith(AONTU_SCHEME)) {
       const model = AONTU_SOURCES[path]
@@ -2367,8 +2378,7 @@ function makeModelResolver(options: any) {
       if (WITHDRAWN_EXT === ext) {
         refuseExtension(path, modref.path)
       }
-      const msmeta = (ctx as any)?.meta?.multisource
-      const from = dirOf(null != msmeta?.path ? msmeta.path : popts?.path)
+      const from = null != msmeta?.path ? dirOf(msmeta.path) : pathResolve(options.base ?? '.')
       const found = resolveModule(modref, from, modFs(ctx), {
         // The user cache lives outside any confinement root, so it is
         // consulted only when nothing confines this evaluation. A
@@ -2398,7 +2408,7 @@ function makeModelResolver(options: any) {
 
     search = search.concat(res.search)
 
-    res = fileResolver(path, popts, rule, ctx, jsonic)
+    res = fileResolver(path, ropts, rule, ctx, jsonic)
     res.path = path
     if (res.found) {
       // `res.full` asserted non-null: a FOUND file resolution always
@@ -2434,7 +2444,7 @@ function makeModelResolver(options: any) {
       return res
     }
 
-    res = pkgResolver(path, popts, rule, ctx, jsonic)
+    res = pkgResolver(path, ropts, rule, ctx, jsonic)
     res.path = path
     if (res.found) {
       gateExtension(path, res.full as string)

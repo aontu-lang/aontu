@@ -28,6 +28,14 @@ plan-past-last-line	at	base: { port: 8080, host: "h1" }\nweb: $.base & { name: "
 plan-negative-line	at	base: { port: 8080, host: "h1" }\nweb: $.base & { name: "web" }\ndb: { port: $.base.port, name: "db" }\nSvc: type({ port: integer, name: string, tier?: string })\napi: $.Svc & { port: 1, name: "api" }\n	-1:2	null
 chain-first	at	a: b: c: 1 | 2\n	0:0	{"on":"key","path":["a"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"sites":[{"canon":"{\\"b\\":{\\"c\\":1|2}}","file":"","range":{"end":{"character":4,"line":0},"start":{"character":3,"line":0}},"role":"literal"}]}
 chain-middle	at	a: b: c: 1 | 2\n	0:3	{"on":"key","path":["a","b"],"range":{"end":{"character":4,"line":0},"start":{"character":3,"line":0}},"sites":[{"canon":"{\\"c\\":1|2}","file":"","range":{"end":{"character":7,"line":0},"start":{"character":6,"line":0}},"role":"literal"}]}
+# A value a call answers is a site of the path that reads it, through
+# a reference or a call's argument, as `model why` lists it.
+at-call-argument-reads-a-call	at	a: "q"\nx: upper($.a)\nw: lower($.x)\n	2:0	{"on":"key","path":["w"],"range":{"end":{"character":1,"line":2},"start":{"character":0,"line":2}},"sites":[{"canon":"\\"Q\\"","file":"","range":{"end":{"character":8,"line":1},"start":{"character":3,"line":1}},"role":"literal"},{"canon":"lower($.x)","file":"","range":{"end":{"character":8,"line":2},"start":{"character":3,"line":2}},"role":"literal"}]}
+at-reference-reads-a-call	at	x: upper("q")\nw: $.x\n	1:0	{"on":"key","path":["w"],"range":{"end":{"character":1,"line":1},"start":{"character":0,"line":1}},"sites":[{"canon":"\\"Q\\"","file":"","range":{"end":{"character":8,"line":0},"start":{"character":3,"line":0}},"role":"literal"},{"canon":"$.x","file":"","range":{"end":{"character":4,"line":1},"start":{"character":3,"line":1}},"role":"ref"}]}
+at-reference-reads-a-list-call	at	s: "a b"\nx: split($.s, " ")\nw: $.x\n	2:0	{"on":"key","path":["w"],"range":{"end":{"character":1,"line":2},"start":{"character":0,"line":2}},"sites":[{"canon":"[\\"a\\",\\"b\\"]","file":"","range":{"end":{"character":8,"line":1},"start":{"character":3,"line":1}},"role":"literal"},{"canon":"$.x","file":"","range":{"end":{"character":4,"line":2},"start":{"character":3,"line":2}},"role":"ref"}]}
+at-call-argument-reads-a-port	at	db: { port: 5432 }\nx: add($.db.port, 1)\nw: add($.x, 1)\n	2:0	{"on":"key","path":["w"],"range":{"end":{"character":1,"line":2},"start":{"character":0,"line":2}},"sites":[{"canon":"5433","file":"","range":{"end":{"character":6,"line":1},"start":{"character":3,"line":1}},"role":"literal"},{"canon":"add($.x,1)","file":"","range":{"end":{"character":6,"line":2},"start":{"character":3,"line":2}},"role":"literal"}]}
+at-reference-reads-a-range-call	at	a: range(2)\nx: $.a\n	1:0	{"on":"key","path":["x"],"range":{"end":{"character":1,"line":1},"start":{"character":0,"line":1}},"sites":[{"canon":"[0,1]","file":"","range":{"end":{"character":8,"line":0},"start":{"character":3,"line":0}},"role":"literal"},{"canon":"$.a","file":"","range":{"end":{"character":4,"line":1},"start":{"character":3,"line":1}},"role":"ref"}]}
+at-reference-reads-a-nested-call	at	a: "q"\nx: lower(upper($.a))\nw: $.x\n	2:0	{"on":"key","path":["w"],"range":{"end":{"character":1,"line":2},"start":{"character":0,"line":2}},"sites":[{"canon":"\\"q\\"","file":"","range":{"end":{"character":8,"line":1},"start":{"character":3,"line":1}},"role":"literal"},{"canon":"$.x","file":"","range":{"end":{"character":4,"line":2},"start":{"character":3,"line":2}},"role":"ref"}]}
 chain-last	at	a: b: c: 1 | 2\n	0:6	{"on":"key","path":["a","b","c"],"range":{"end":{"character":7,"line":0},"start":{"character":6,"line":0}},"sites":[{"canon":"1|2","file":"","range":{"end":{"character":10,"line":0},"start":{"character":9,"line":0}},"role":"literal"}]}
 chain-second-arm	at	a: b: c: 1 | 2\n	0:13	{"on":"value","path":["a","b","c"],"range":{"end":{"character":14,"line":0},"start":{"character":13,"line":0}},"sites":[{"canon":"1|2","file":"","range":{"end":{"character":10,"line":0},"start":{"character":9,"line":0}},"role":"literal"}]}
 chain-bar	at	a: b: c: 1 | 2\n	0:11	null
@@ -324,7 +332,7 @@ members-relative-list-member	members	xs: [{ a: 1 }, .0.]\n	0:18	{"members":[{"ca
 # Nothing elsewhere: a value, quoted text, a comment, a list, a call's
 # arguments, a number, a variable, a malformed reference, a dot after a
 # group, a reference where a key goes, past the end, a document that does
-# not parse, and one the parser throws on.
+# not parse, and one that writes an include as a key.
 members-none-value	members	port: \n	0:6	null
 members-none-string	members	a: { b: 1 }\nx: "$.a."\n	1:8	null
 members-none-comment	members	a: { b: 1 }\nx: 1 # $.a.\n	1:11	null
@@ -339,10 +347,12 @@ members-none-after-a-group	members	a: { b: 1 }\nx: (1).\n	1:7	null
 members-none-quoted-then-a-name	members	"a": { b: 1 }\nx: $."a"b.\n	1:10	null
 members-none-reference-as-a-key	members	a: { b: 1, .: 2 }\n	0:12	null
 members-none-unparsed	members	a: { b: 1 }\nx: $.a.\ny: )\n	1:7	null
-members-none-parser-throws	members	a: @"__FIXTURES__/cursor_num.aontu"\nx: 1\n	1:1	null
+members-none-include-as-a-key	members	a: @"__FIXTURES__/cursor_num.aontu"\nx: 1\n	1:1	null
 members-none-past-the-end	members	a: 1\n	5:0	null
-# A document the parser throws on, rather than refusing, answers nothing.
-describe-parser-throws	describe	a: @"__FIXTURES__/cursor_num.aontu"\n: 1\n	0:0	null
+# A document that writes an include as a key answers nothing, nor does
+# one the parser throws on, rather than refusing.
+describe-include-as-a-key	describe	a: @"__FIXTURES__/cursor_num.aontu"\n: 1\n	0:0	null
+describe-parser-throws	describe	x: pack($.xs, .q, "a")\n	3:0	null
 # LS5: the outline of what a document WRITES, as both language servers
 # answer textDocument/documentSymbol. Columns: name<TAB>symbols<TAB>src<TAB>expect,
 # expect the tree of symbols, each its name, its LSP SymbolKind, the range
@@ -401,7 +411,7 @@ symbols-comment-in-a-call	symbols	c: min(1 # a ) here\n)\n	[{"children":[],"kind
 symbols-scalar	symbols	1\n	[]
 symbols-empty	symbols		[]
 symbols-unparsed	symbols	a: )\n	null
-symbols-parser-throws	symbols	a: @"__FIXTURES__/cursor_num.aontu"\n: 1\n	null
+symbols-include-as-a-key	symbols	a: @"__FIXTURES__/cursor_num.aontu"\n: 1\n	null
 # LS6: where the path a key or a reference under the cursor names is
 # written and where it is read, as both language servers answer
 # textDocument/references and textDocument/documentHighlight. Columns as
@@ -465,7 +475,7 @@ refs-none-value	refs	base: { port: 8080, host: "h1" }\nweb: $.base & { name: "we
 refs-none-blank	refs	base: { port: 8080, host: "h1" }\nweb: $.base & { name: "web" }\ndb: { port: $.base.port, name: "db" }\nSvc: type({ port: integer, name: string, tier?: string })\napi: $.Svc & { port: 1, name: "api" }\n	0:5	null
 refs-none-past-the-end	refs	base: { port: 8080, host: "h1" }\nweb: $.base & { name: "web" }\ndb: { port: $.base.port, name: "db" }\nSvc: type({ port: integer, name: string, tier?: string })\napi: $.Svc & { port: 1, name: "api" }\n	9:0	null
 refs-none-unparsed	refs	a: 1\nb: $.a\nc: )\n	0:0	null
-refs-none-parser-throws	refs	a: @"__FIXTURES__/cursor_num.aontu"\n: 1\n	0:0	null
+refs-none-include-as-a-key	refs	a: @"__FIXTURES__/cursor_num.aontu"\n: 1\n	0:0	null
 # LS7: what renaming the key or the segment under the cursor edits, as
 # both language servers answer textDocument/rename and
 # textDocument/prepareRename. Columns as for `at`, the position followed by
@@ -589,6 +599,13 @@ rename-bundled-holder	rename	t: @"aontu:lang/text"\nx: $.t.aontu.Lang.lang\n	0:0
 rename-to-a-dot	rename	a: 1\nx: $.a\n	0:0:.	{"refused":"cannot rename a to .: a reference cannot spell the name"}
 rename-to-an-alias-sigil	rename	a: 1\nx: $.a\n	0:0:%a	{"refused":"cannot rename a to %a: a reference cannot spell the name"}
 rename-to-a-spread	rename	a: 1\nx: $.a\n	0:0:&	{"refused":"cannot rename a to &: a reference cannot spell the name"}
+# A quoted segment is verbatim (ruling 57), so a key below the root
+# renames to `%a`, quoted, and a key named `%a` renames; at the root
+# `$."%a"` stays the alias's spelling, so the rename above is refused.
+rename-to-an-alias-sigil-nested	rename	p: { a: 1 }\nx: $.p.a\ny: { a: 2, b: .a }\n	0:5:%a	{"edits":[{"file":"","newText":"\\"%a\\"","range":{"end":{"character":6,"line":0},"start":{"character":5,"line":0}}},{"file":"","newText":"\\"%a\\"","range":{"end":{"character":8,"line":1},"start":{"character":7,"line":1}}}],"path":["p","a"],"placeholder":"a","range":{"end":{"character":6,"line":0},"start":{"character":5,"line":0}}}
+rename-to-a-spread-nested	rename	p: { a: 1 }\nx: $.p.a\n	0:5:&	{"refused":"cannot rename p.a to &: a reference cannot spell the name"}
+rename-from-an-alias-sigil	rename	p: { "%a": 1 }\nx: $.p."%a"\n	0:6:b	{"edits":[{"file":"","newText":"\\"b\\"","range":{"end":{"character":9,"line":0},"start":{"character":5,"line":0}}},{"file":"","newText":"\\"b\\"","range":{"end":{"character":11,"line":1},"start":{"character":7,"line":1}}}],"path":["p","%a"],"placeholder":"%a","range":{"end":{"character":9,"line":0},"start":{"character":5,"line":0}}}
+rename-from-an-alias-sigil-ref	rename	p: { "%a": 1 }\nx: $.p."%a"\n	1:7:b	{"edits":[{"file":"","newText":"\\"b\\"","range":{"end":{"character":9,"line":0},"start":{"character":5,"line":0}}},{"file":"","newText":"\\"b\\"","range":{"end":{"character":11,"line":1},"start":{"character":7,"line":1}}}],"path":["p","%a"],"placeholder":"%a","range":{"end":{"character":11,"line":1},"start":{"character":7,"line":1}}}
 rename-to-two-dots	rename	a: 1\nx: $.a\n	0:0:..	{"edits":[{"file":"","newText":"\\"..\\"","range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}}},{"file":"","newText":"\\"..\\"","range":{"end":{"character":6,"line":1},"start":{"character":5,"line":1}}}],"path":["a"],"placeholder":"a","range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}}}
 rename-to-a-dollar	rename	a: 1\nx: $.a\n	0:0:$a	{"edits":[{"file":"","newText":"\\"$a\\"","range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}}},{"file":"","newText":"\\"$a\\"","range":{"end":{"character":6,"line":1},"start":{"character":5,"line":1}}}],"path":["a"],"placeholder":"a","range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}}}
 rename-to-a-dotted-name	rename	a: 1\nx: $.a\n	0:0:a.b	{"edits":[{"file":"","newText":"\\"a.b\\"","range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}}},{"file":"","newText":"\\"a.b\\"","range":{"end":{"character":6,"line":1},"start":{"character":5,"line":1}}}],"path":["a"],"placeholder":"a","range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}}}

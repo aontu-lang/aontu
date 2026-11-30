@@ -198,8 +198,7 @@ func project(ctx *Ctx, f *FuncVal, base []string, data, key Val) Val {
 			return makeNilErrFull(ctx, "pick_key", f, nil, "pick",
 				map[string]string{"key": name})
 		}
-		peg = append(peg,
-			clonePath(got, cp(append(base, strconv.Itoa(len(peg))))))
+		peg = append(peg, foldMember(got, append(cp(base), strconv.Itoa(len(peg)))))
 	}
 
 	out := newList(peg)
@@ -328,11 +327,18 @@ func order(ctx *Ctx, f *FuncVal, base []string, data, key, dir Val) Val {
 
 	peg := []Val{}
 	for _, row := range rows {
-		peg = append(peg,
-			clonePath(row.val, cp(append(base, strconv.Itoa(len(peg))))))
+		peg = append(peg, foldMember(row.val, append(cp(base), strconv.Itoa(len(peg)))))
 	}
 
 	out := newList(peg)
 	out.path = cp(base)
+	return out
+}
+
+// A member a fold answers is a value read, as a reference's copy is: its
+// own relative reads stay where it was read.
+func foldMember(v Val, at []string) Val {
+	out := clonePath(v, at)
+	out.setRereads(nil)
 	return out
 }

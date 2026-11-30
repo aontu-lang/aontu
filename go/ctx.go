@@ -42,6 +42,7 @@ type Ctx struct {
 	budgetDepth  int
 	budgetAlias  int
 	budgetTrials int
+	budgetRange  int
 
 	trials *trialState
 
@@ -73,10 +74,23 @@ func (c *Ctx) holdArm(path []string, arm, peer Val, own bool, fn func() Val) Val
 	return fn()
 }
 
+// budgeted takes a trust profile's budgets; nil keeps the defaults.
+func (c *Ctx) budgeted(t *TrustOptions) *Ctx {
+	if nil != t {
+		c.budgetPasses = t.Budget.Passes
+		c.budgetDepth = t.Budget.Depth
+		c.budgetAlias = t.Budget.Alias
+		c.budgetTrials = t.Budget.Trials
+		c.budgetRange = t.Budget.Range
+	}
+	return c
+}
+
 // trialState is one evaluation's admission trials and their verdicts.
 type trialState struct {
-	n    int
-	memo map[string]bool
+	n      int
+	memo   map[string]bool
+	ranged int
 }
 
 // trialsOf makes the state on first use; a copy shares it only once it

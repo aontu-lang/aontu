@@ -22,6 +22,7 @@ function includeOpts(options) {
             ? {} : { textExt: options.textExt }),
         ...(null == options.hostVars ? {} : { hostVars: options.hostVars }),
         ...(true === options.readByExtension ? { readByExtension: true } : {}),
+        ...(null == options.base ? {} : { base: options.base }),
     };
 }
 const WALK_DEFAULT_MAXDEPTH = 9999;

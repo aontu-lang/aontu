@@ -11,6 +11,9 @@ func atFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 	}
 
 	node := args[0]
+	if n, ok := node.(*NilVal); ok && "reference" != codeClass(n.why) {
+		return n
+	}
 	for _, key := range args[1:] {
 		node = atStep(throughWrap(node), key.(*ScalarVal))
 		if nil == node {

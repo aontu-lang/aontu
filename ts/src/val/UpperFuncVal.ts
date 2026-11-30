@@ -55,7 +55,7 @@ class UpperFuncVal extends FuncBaseVal {
     if (ranged &&
       (Number.isNaN(start as number) || Number.isNaN(len as number) ||
         'string' !== typeof oldpeg)) {
-      return this.place(makeNilErr(ctx, 'invalid-arg', this, arg, 'range'))
+      return this.place(makeNilErr(ctx, 'invalid-arg', arg))
     }
     const peg = 'string' === typeof oldpeg ?
       caseRange(oldpeg, start ?? 0, len ?? -1, true) :

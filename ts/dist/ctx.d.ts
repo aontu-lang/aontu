@@ -67,10 +67,12 @@ declare class AontuContext {
         depth: number;
         alias: number;
         trials: number;
+        range: number;
     };
     _trials: {
         n: number;
         memo: Map<string, boolean>;
+        range: number;
     };
     manifest: {
         path: string;

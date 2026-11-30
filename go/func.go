@@ -56,6 +56,35 @@ func openWrap(ctx *Ctx, base []string, v Val) Val {
 	return f.resolve(ctx, base, append([]Val{openWrap(ctx, base, f.peg[0])}, f.peg[1:]...))
 }
 
+// placesResult names the calls whose answer TypeScript's `place` stamps
+// with the call's provenance, so `model why` lists it where it is read.
+var placesResult = map[string]bool{
+	"abnf": true, "parse": true, "sum": true, "least": true, "greatest": true,
+	"pick": true, "sort": true, "join": true, "at": true, "close": true, "open": true, "range": true,
+	"add": true, "sub": true, "mul": true, "div": true, "mod": true, "rem": true,
+	"upper": true, "lower": true, "nom": true,
+	"esc": true, "usc": true, "encode": true, "decode": true, "rep": true, "split": true,
+	"project": true, "folder": true, "file": true, "content": true, "line": true,
+	"fragment": true, "slot": true, "inject": true, "copyfiles": true, "listitems": true,
+}
+
+func placed(f *FuncVal, args []Val, out Val) Val {
+	_, absent := out.(*AbsentVal)
+	if (placesResult[f.name] && !slices.Contains(args, out)) || ("maybe" == f.name && absent) {
+		out.setPos(f.site.sp)
+		out.setPosu(f.site.spu)
+		out.setSrcurl(f.site.url)
+		out.setSrctext(f.srctext())
+		if f.written() {
+			out.setWritten()
+		}
+		if nil != f.innerOf() {
+			out.setInnerOf(f.innerOf())
+		}
+	}
+	return out
+}
+
 var funcSet = map[string]bool{
 	"upper": true, "lower": true, "copy": true, "key": true,
 	"pref": true, "super": true, "type": true, "hide": true,
@@ -103,8 +132,9 @@ var funcSet = map[string]bool{
 	// Projection, which is what lets the aggregates reach a bag of
 	// RECORDS. Not a clever each template -- each MEETS each child, and
 	// a meet cannot select.
-	"pick": true,
-	"at":   true,
+	"pick":  true,
+	"at":    true,
+	"range": true,
 	// Ordering, which generation cannot supply.
 	"sort": true,
 	// G9 phase 2: the fold to a STRING. sum folds with add; this folds
@@ -260,6 +290,8 @@ type FuncVal struct {
 	keyed    bool
 	unmarked Val
 	packed   *packRead
+	// writtenArgs keeps the arguments before a staged drive, for an error's frame.
+	writtenArgs []Val
 }
 
 // A gen call's custom expression is taken where the call is built: its hole is the call's.
@@ -517,7 +549,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 			result = sigRefuse(ctx, f, newpeg)
 		}
 		if nil == result {
-			result = f.resolve(ctx, base, newpeg)
+			result = placed(f, newpeg, f.resolve(ctx, base, newpeg))
 		}
 		if result == nil { //coverage:ignore no resolve arm returns nil
 			result = f
@@ -743,6 +775,8 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 		return project(ctx, f, base, args[0], args[1])
 	case "at":
 		return atFunc(ctx, f, base, args)
+	case "range":
+		return rangeFunc(ctx, f, base, args)
 	case "maybe":
 		if len(args) < 1 { //coverage:ignore arity {1,1} is refused at parse
 			return makeNilErr(ctx, "invalid-arg", f, nil)

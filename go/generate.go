@@ -3,6 +3,7 @@
 package aontu
 
 import (
+	"fmt"
 	"slices"
 	"sort"
 	"strconv"
@@ -239,7 +240,7 @@ func sameMembers(a, b Val, ctx *Ctx, admit bool) bool {
 	return sameKids(a, b, ctx, admit)
 }
 
-var makers = map[string]bool{"pack": true, "each": true, "apply": true, "match": true}
+var makers = map[string]bool{"pack": true, "each": true, "apply": true, "match": true, "emit": true}
 
 func making(v Val) bool {
 	f, ok := v.(*FuncVal)
@@ -249,7 +250,7 @@ func making(v Val) bool {
 // A member a generator is still making is not yet where a path reads it; its input is.
 func unmade(ctx *Ctx, path []string) bool {
 	for i := range path {
-		if slices.Contains(ctx.feeds, strings.Join(path[:i], "\x00")) {
+		if slices.Contains(ctx.feeds, fmt.Sprintf("%q", path[:i])) {
 			continue
 		}
 		node := unmarked(walkPlace(ctx.root, path[:i]))
@@ -570,7 +571,7 @@ func stagedDriveAt(ctx *Ctx, f *FuncVal, base []string, idx []int) bool {
 	ready := true
 	saved, fed := ctx.argsnap, ctx.feeds
 	ctx.argsnap = true
-	ctx.feeds = append(cp(fed), strings.Join(base, "\x00"))
+	ctx.feeds = append(cp(fed), fmt.Sprintf("%q", base))
 	defer func() { ctx.argsnap, ctx.feeds = saved, fed }()
 	// Every index stagedArgIdx answers is derived from len(f.peg), and
 	// arity is checked at parse, so there is no bound to test here.
@@ -579,6 +580,9 @@ func stagedDriveAt(ctx *Ctx, f *FuncVal, base []string, idx []int) bool {
 			ctx.slot = base
 			driven := unite(ctx, f.peg[i], top())
 			if driven != f.peg[i] {
+				if nil == f.writtenArgs {
+					f.writtenArgs = f.peg
+				}
 				peg := append([]Val{}, f.peg...)
 				peg[i] = driven
 				f.peg = peg
@@ -1091,6 +1095,7 @@ func emitInstantiate(ctx *Ctx, base []string, node Val, tmpl emitTemplate,
 			return out, nil
 		}
 
+		piece = settleSpliced(ctx, piece, base, islot)
 		if piece.Dc() != DONE {
 			ctx.slot = islot
 			piece = unite(ctx, piece, top())
@@ -1107,6 +1112,24 @@ func emitInstantiate(ctx *Ctx, base []string, node Val, tmpl emitTemplate,
 		}
 	}
 	return out, nil
+}
+
+// A spliced piece waits for no member, however wrapped; only a map's members do.
+func settleSpliced(ctx *Ctx, v Val, base, slot []string) Val {
+	if l, ok := v.(*ListVal); ok {
+		for i, el := range l.peg {
+			l.peg[i] = settleSpliced(ctx, el, base, append(cp(slot), itoa(i)))
+		}
+		return l
+	}
+	if _, isMap := v.(*MapVal); !isMap && DONE != v.Dc() {
+		fed := ctx.feeds
+		ctx.feeds = append(cp(fed), fmt.Sprintf("%q", base))
+		defer func() { ctx.feeds = fed }()
+		ctx.slot = slot
+		return unite(ctx, v, top())
+	}
+	return v
 }
 
 // A piece that carries a mark or reads as absence takes no position (rulings 18 and 24).

@@ -92,6 +92,12 @@ func TestSignatureHelp(t *testing.T) {
 		t.Fatal("negative clamps land at the document start")
 	}
 
+	r = SignatureHelp("x: each(range(3), _)", 0, 14)
+	if nil == r || "range(n: integer|biginteger) : list" != r.Signatures[0].Label ||
+		0 != r.ActiveParameter {
+		t.Fatalf("range help: %+v", r)
+	}
+
 	// Nested calls close over: the ')' of an inner call is depth, not
 	// the enclosing open.
 	r = SignatureHelp("y: add(lower(2), 3)", 0, 18)

@@ -3082,10 +3082,33 @@ const OPERAND_FILES = {
     'broken.toml': 'a = [1\n',
     'p.toml': 'port = 1\n',
     'q.aontu': 'port: 1\n',
+    'd.yml': 'a: 1\n',
+    'd.ini': 'a = 1\n',
+    'd.json5': '{a: 1}\n',
+    'd.jsonc': '{"a": 1}\n',
+    'd.jsonic': 'a: 1\n',
+    'd.jsc': 'a: 1\n',
+    'g.yaml': 'a:  1\n#- b:   2\n',
 };
 const OPERAND_CASES = [
-    [['-c', 'd.yaml'], 0, '{"name":"web","port":8080,"tags":["a","b"]}\n'],
-    [['-c', 'd.toml'], 0, '{"name":"web","port":8080,"tags":["a","b"]}\n'],
+    [['-c', 'd.yaml'], 2, 'aontu: d.yaml is yaml data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n'],
+    [['fmt', 'd.yaml'], 2, 'aontu: d.yaml is yaml data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n'],
+    [['-c', 'd.yml'], 2, 'aontu: d.yml is yaml data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n'],
+    [['fmt', 'd.yml'], 2, 'aontu: d.yml is yaml data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n'],
+    [['-c', 'd.toml'], 2, 'aontu: d.toml is toml data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n'],
+    [['fmt', 'd.toml'], 2, 'aontu: d.toml is toml data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n'],
+    [['-c', 'd.ini'], 2, 'aontu: d.ini is ini data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n'],
+    [['fmt', 'd.ini'], 2, 'aontu: d.ini is ini data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n'],
+    [['-c', 'd.json5'], 2, 'aontu: d.json5 is json5 data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n'],
+    [['fmt', 'd.json5'], 2, 'aontu: d.json5 is json5 data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n'],
+    [['-c', 'd.jsonc'], 2, 'aontu: d.jsonc is jsonc data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n'],
+    [['fmt', 'd.jsonc'], 2, 'aontu: d.jsonc is jsonc data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n'],
+    [['-c', 'd.jsonic'], 2, 'aontu: d.jsonic is jsonic data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n'],
+    [['fmt', 'd.jsonic'], 2, 'aontu: d.jsonic is jsonic data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n'],
+    [['-c', 'd.jsc'], 2, 'aontu: d.jsc is jsonic data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n'],
+    [['fmt', 'd.jsc'], 2, 'aontu: d.jsc is jsonic data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n'],
+    [['d.yaml'], 0, '{\n  "name": "web",\n  "port": 8080,\n  "tags": [\n    "a",\n    "b"\n  ]\n}\n'],
+    [['fmt', 'g.yaml'], 0, 'a:  1\n#- b: 2\n'],
     [['-c', 'd.json'], 0, '{"name":"web","port":8080,"tags":["a","b"]}\n'],
     [['-c', 'd.data'], 0, '{"name":"web","port":8080,"tags":["a","b"]}\n'],
     [['vet', 'schema.aontu', 'd.yaml', 'd.toml', 'd.json', 'd.data'], 0, 'verdict: valid\n'],
@@ -3138,6 +3161,27 @@ async function operandRun(args) {
     return { text, code };
 }
 (0, node_test_1.describe)('cli-operand', () => {
+    // Twin: go/cmd/aontu/operand_test.go TestModelWhyListsTheValueACallAnswers.
+    (0, node_test_1.test)('model-why-lists-the-value-a-call-answers', async () => {
+        const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-why-'));
+        Fs.writeFileSync(Path.join(dir, 'why.aontu'), 'a: "q"\nx: upper($.a)\nw: lower($.x)\nv: $.x\n');
+        const cwd = process.cwd();
+        process.chdir(dir);
+        try {
+            Assert.deepEqual(await operandRun(['model', 'why', 'w', 'why.aontu']), {
+                code: 0,
+                text: '$.w = "q"\n  1. "Q"  why.aontu:2:4\n  2. lower($.x)  why.aontu:3:4\n',
+            });
+            Assert.deepEqual(await operandRun(['model', 'why', 'v', 'why.aontu']), {
+                code: 0,
+                text: '$.v = "Q"\n  1. "Q"  why.aontu:2:4\n  2. $.x  why.aontu:4:4  (ref)\n',
+            });
+        }
+        finally {
+            process.chdir(cwd);
+            Fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
     (0, node_test_1.test)('a-data-operand-is-read-by-its-extension', async () => {
         const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-operand-'));
         for (const [name, src] of Object.entries(OPERAND_FILES)) {

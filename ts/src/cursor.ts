@@ -7,6 +7,7 @@ import { Aontu } from './aontu'
 import { whyParts } from './query'
 import { anchorParts, throughResidue } from './vet'
 import { cmpCodePoint } from './keyorder'
+import { includeOpts } from './utility'
 import { exactJSON } from './exactjson'
 import { candidates, evalCanon, trimCheck } from './trim'
 import type { TrustOptions } from './type'
@@ -46,7 +47,7 @@ type Member = { key: string, canon: string, optional: boolean }
 // members of the path a reference there has reached.
 type CursorMembers = { on: 'key' | 'path', path: string[], members: Member[] }
 
-type CursorOptions = { trust?: TrustOptions }
+type CursorOptions = { trust?: TrustOptions, base?: string }
 
 // One entry of a document's outline, as LSP's DocumentSymbol has it.
 type DocSymbol = {
@@ -316,7 +317,7 @@ function hitsOf(src: string, root: any): { keys: Hit[], values: Hit[] } {
 // A text the parser throws on, where it should refuse, answers nothing,
 // as a refused one does.
 function parsed(src: string, opts?: CursorOptions): Parsed | undefined {
-  const aontu = new Aontu(null == opts?.trust ? {} : { trust: opts.trust })
+  const aontu = new Aontu(includeOpts(opts ?? {}))
   const ctx = aontu.ctx({ collect: true })
   try {
     const root = aontu.parse(src, undefined, ctx)
@@ -796,7 +797,7 @@ function referencesAt(
 // where the document does not evaluate or names no such path.
 function sitesOf(
   src: string, path: string[], opts?: CursorOptions): PathSite[] | undefined {
-  const report = whyParts(src, path, { trust: opts?.trust } as any)
+  const report = whyParts(src, path, { trust: opts?.trust, base: opts?.base } as any)
   if (!report.ok || null == report.record) {
     return undefined
   }
@@ -960,18 +961,20 @@ function parsedTexts(src: string, manifest: any[]): Map<string, string> {
 
 // Whether a name written as a rename writes it, as a key or as a
 // segment of a reference, in each quoting, reads back as that name once
-// the document unifies.
-function readsBack(name: string): boolean {
-  // A path names a spread's template `&`, and a segment `%` an alias.
-  return '&' !== name && !name.startsWith('%') && ['', '"', '\''].every((q) => {
+// the document unifies; at the root too, where the key is one.
+function readsBack(name: string, root: boolean): boolean {
+  // A path names a spread's template `&`.
+  return '&' !== name && ['', '"', '\''].every((q) => {
     const key = writtenName(name, q, false)
     const seg = writtenName(name, q, true)
     const [a, b, c, d] = ['p', 'q', 'r', 's', 't'].filter((h) => h !== name)
     try {
       const out: any = new Aontu().generate(a + ': { ' + key + ': 1 }\n' + b + ': $.' + a + '.' + seg +
         '\n' + c + ': { ' + key + ': 2, ' + d + ': .' + seg + ' }\n')
+      const top: any = root ? new Aontu().generate(key + ': 3\n' + a + ': $.' + seg + '\n') : undefined
       return exactJSON(out) ===
-        exactJSON({ [a]: { [name]: 1 }, [b]: 1, [c]: { [name]: 2, [d]: 2 } })
+        exactJSON({ [a]: { [name]: 1 }, [b]: 1, [c]: { [name]: 2, [d]: 2 } }) &&
+        (!root || (3 === top[name] && 3 === top[a] && 2 === Object.keys(top).length))
     }
     catch {
       return false
@@ -1077,7 +1080,7 @@ function renameAt(
     if (NEEDS_ESCAPE.test(name)) {
       return { refused: named + ' to ' + name + ': the name needs an escape' }
     }
-    if (!readsBack(name)) {
+    if (!readsBack(name, 1 === P.length)) {
       return { refused: named + ' to ' + name + ': a reference cannot spell the name' }
     }
   }
@@ -1339,7 +1342,7 @@ function actionsAt(src: string, range: Range, opts?: CursorOptions): CursorActio
   if (undefined === doc || 0 > range.start.line || starts.length <= range.start.line) {
     return undefined
   }
-  const report = trimCheck(src, { trust: opts?.trust })
+  const report = trimCheck(src, { trust: opts?.trust, base: opts?.base })
   const from = offsetAt(src, starts, range.start)
   const to = offsetAt(src, starts, starts.length <= range.end.line ?
     positionOf(starts, src.length) : range.end)
@@ -1382,7 +1385,8 @@ function actionsAt(src: string, range: Range, opts?: CursorOptions): CursorActio
         return m
       }, [])
     const edited = cuts.reduceRight((t, [s, e]) => t.slice(0, s) + t.slice(e), src)
-    if (evalCanon(src, { trust: opts?.trust }) !== evalCanon(edited, { trust: opts?.trust })) {
+    if (evalCanon(src, { trust: opts?.trust, base: opts?.base }) !==
+      evalCanon(edited, { trust: opts?.trust, base: opts?.base })) {
       continue
     }
     out.push({

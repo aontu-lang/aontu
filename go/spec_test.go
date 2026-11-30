@@ -1234,6 +1234,15 @@ func specVetOpts(t *testing.T, raw any) *VetOptions {
 			opts.NoFill, _ = v.(bool)
 		case "exactNumbers":
 			opts.ExactNumbers, _ = v.(bool)
+		case "trust":
+			raw, _ := json.Marshal(v)
+			var trust struct {
+				Budget TrustBudget `json:"budget"`
+			}
+			if err := json.Unmarshal(raw, &trust); err != nil {
+				t.Fatalf("trust opt: %v", err)
+			}
+			opts.Trust = &TrustOptions{Budget: trust.Budget}
 		default:
 			t.Fatalf("unknown vet opt %q", k)
 		}

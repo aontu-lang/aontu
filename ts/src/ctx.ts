@@ -103,11 +103,11 @@ class AontuContext {
 
   budget: {
     passes: number, revisits: number, depth: number, alias: number,
-    trials: number
+    trials: number, range: number
   }
 
   // This evaluation's admission trials, and their verdicts by key.
-  _trials: { n: number, memo: Map<string, boolean> }
+  _trials: { n: number, memo: Map<string, boolean>, range: number }
 
   // The include manifest sink (G5, docs/trust.md): every include the
   // resolver reads is recorded here as { path, capability, src }, and
@@ -174,8 +174,9 @@ class AontuContext {
       depth: budget.depth ?? 1000,
       alias: budget.alias ?? 1000000,
       trials: budget.trials ?? 100000,
+      range: budget.range ?? 100000,
     }
-    this._trials = { n: 0, memo: new Map() }
+    this._trials = { n: 0, memo: new Map(), range: 0 }
   }
 
 

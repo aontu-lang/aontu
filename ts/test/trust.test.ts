@@ -239,6 +239,23 @@ describe('trust-budget', () => {
     }
   })
 
+  // Mirrors TestTrustRangeBudgetCountsEveryCall in go/trust_test.go.
+  test('range-budget-counts-every-call', () => {
+    for (const [src, range, code] of [
+      ['x: range(3)', 2, 'range_budget'],
+      ['x: range(3)', 3, undefined],
+      ['a: range(2)\nb: range(2)', 3, 'range_budget'],
+      ['x: each(range(2), range(2))', 6, undefined],
+      ['x: each(range(2), range(2))', 5, 'range_budget'],
+      ['x: range(100001)', 100001, undefined],
+    ] as [string, number, string | undefined][]) {
+      Assert.equal(
+        firstCode(() => new Aontu({ trust: { budget: { range } } }).generate(src)),
+        code, src + ' under ' + range)
+    }
+    Assert.equal(firstCode(() => new Aontu().generate('x: range(100001)')), 'range_budget')
+  })
+
   // Mirrors TestTrustAFilterPastTheTrialBudgetStillSelects in go/trust_test.go.
   test('a-filter-past-the-trial-budget-still-selects', () => {
     Assert.deepEqual(
@@ -338,6 +355,31 @@ describe('trust-lsp', () => {
     const w = world()
     const h = init({})
     Assert.deepEqual(diagsFor(h, `a:@"${srcPath(w.root)}/in.aontu"`), [])
+  })
+
+  // Twin: go/lsp/lsp_test.go TestTrustLspRelativeIncludeReadsFromTheDocument.
+  test('relative-include-reads-from-the-document', () => {
+    const w = world()
+    const uri = fileURI(Path.join(w.root, 'doc.aontu'))
+    const text = 'a: @"./in.aontu"\nb: $.a.f\n'
+    const open = (h: any, at: string, src: string): any[] => (h.handle({
+      jsonrpc: '2.0', method: 'textDocument/didOpen',
+      params: { textDocument: { uri: at, text: src } },
+    } as any)[0].params as any).diagnostics
+    const coded = (ds: any[], code: string) => ds.some((d: any) => code === d.code)
+
+    const rooted = init({ rootUri: fileURI(w.root) })
+    Assert.deepEqual(open(rooted, uri, text), [])
+    const hover = rooted.handle({
+      jsonrpc: '2.0', id: 2, method: 'textDocument/hover',
+      params: { textDocument: { uri }, position: { line: 1, character: 4 } },
+    } as any)[0].result
+    Assert.equal(hover.contents.value, '```aontu\n11\n```\n\n*integer*')
+    Assert.ok(coded(open(rooted, uri, 'a: @"../secret.aontu"\n'), 'include_denied'))
+
+    const wide = init({})
+    Assert.deepEqual(open(wide, uri, 'a: @"../secret.aontu"\n'), [])
+    Assert.ok(coded(open(wide, 'file:///nowhere/doc.aontu', text), 'multisource_not_found'))
   })
 
   test('workspace-root-confines-hover', () => {

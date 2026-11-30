@@ -1184,6 +1184,9 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         merged.emptyOk = true;
         return this.finish(merged, ctx, peer);
     }
+    atomArgs(peg) {
+        return atomArgs(this.pending.atom, peg);
+    }
     clone(ctx, spec) {
         let out = super.clone(ctx, {
             ...(spec || {}),

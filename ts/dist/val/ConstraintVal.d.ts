@@ -121,6 +121,7 @@ declare class ConstraintVal extends FeatureVal {
     private overBudget;
     private cloneState;
     allowEmpty(ctx: AontuContext, peer: Val): Val;
+    atomArgs(peg: any[]): any[];
     clone(ctx: AontuContext, spec?: ValSpec): Val;
     get canon(): string;
     same(peer: any): boolean;

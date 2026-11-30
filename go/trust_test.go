@@ -324,6 +324,29 @@ func TestTrustTrialBudgetRefusesEveryTrialAtom(t *testing.T) {
 	}
 }
 
+// Mirrors range-budget-counts-every-call in ts/test/trust.test.ts.
+func TestTrustRangeBudgetCountsEveryCall(t *testing.T) {
+	for _, c := range []struct {
+		src   string
+		limit int
+		code  string
+	}{
+		{"x: range(3)", 2, "range_budget"},
+		{"x: range(3)", 3, ""},
+		{"a: range(2)\nb: range(2)", 3, "range_budget"},
+		{"x: each(range(2), range(2))", 6, ""},
+		{"x: each(range(2), range(2))", 5, "range_budget"},
+		{"x: range(100001)", 100001, ""},
+	} {
+		if code := trustCode(t, &TrustOptions{Budget: TrustBudget{Range: c.limit}}, c.src); c.code != code {
+			t.Fatalf("%s under %d: code %q", c.src, c.limit, code)
+		}
+	}
+	if code := trustCode(t, nil, "x: range(100001)"); "range_budget" != code {
+		t.Fatalf("default budget: code %q", code)
+	}
+}
+
 // Mirrors a-filter-past-the-trial-budget-still-selects in ts/test/trust.test.ts.
 func TestTrustAFilterPastTheTrialBudgetStillSelects(t *testing.T) {
 	a := New()

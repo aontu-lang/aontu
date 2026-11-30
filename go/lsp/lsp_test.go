@@ -96,6 +96,30 @@ func TestDiagnosticsAliasBudget(t *testing.T) {
 	}
 }
 
+// Twin: ts/test/lsp.test.ts diagnostics-apply-the-trust-budgets.
+func TestDiagnosticsApplyTheTrustBudgets(t *testing.T) {
+	for _, c := range []struct {
+		src    string
+		budget aontu.TrustBudget
+		want   string
+	}{
+		{"a1:$.a2 a2:$.a3 a3:$.a4 a4:1", aontu.TrustBudget{Passes: 1},
+			"[{\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":0,\"character\":1}},\"severity\":1,\"code\":\"budget_passes\",\"source\":\"aontu\",\"message\":\"Cannot resolve value: nil\\nThe evaluation budget of 1 fixpoint passes was spent before\\nthe model converged; still refining: $.a1 $.a2.\\nThis is the evaluator giving up, not a contradiction in the model:\\nraising the budget helps only a model that is still converging --\\na genuine cycle never converges at any budget.\"}]"},
+		{"a: nof(1, 1, 2, 3) & 2", aontu.TrustBudget{Trials: 2},
+			"[{\"range\":{\"start\":{\"line\":0,\"character\":21},\"end\":{\"line\":0,\"character\":22}},\"severity\":1,\"code\":\"trial_budget\",\"source\":\"aontu\",\"message\":\"Cannot unify value: 2 with value: nof(1,1,2,3)\\nThe admission trials of this evaluation reached their budget of\\n2. Each nof(), when() and contains() tries its trial schemas\\nagainst a settled value, once for each position, schema and value,\\nand a document that needs more trials is refused rather than\\nevaluated without bound. Restructure the trial schemas, or raise\\ntrust.budget.trials (docs/trust.md).\"}]"},
+		{"a:{b:{c:{d:{e:1}}}}", aontu.TrustBudget{Depth: 3},
+			"[{\"range\":{\"start\":{\"line\":0,\"character\":8},\"end\":{\"line\":0,\"character\":9}},\"severity\":1,\"code\":\"unify_cycle\",\"source\":\"aontu\",\"message\":\"Cannot unify value: {\\\"d\\\":{\\\"e\\\":1}} with value: any\\nCircular reference detected during unification.\"}]"},
+	} {
+		got, _ := json.Marshal(DiagnosticsTrust(c.src, nil, &aontu.TrustOptions{Budget: c.budget}, ""))
+		if c.want != string(got) {
+			t.Errorf("%s:\n got %s\nwant %s", c.src, got, c.want)
+		}
+		if d := Diagnostics(c.src); 0 != len(d) {
+			t.Errorf("%s under the default budget: %+v", c.src, d)
+		}
+	}
+}
+
 // Twin: ts/test/lsp.test.ts completion-offers-the-names-in-scope.
 func TestCompletionOffersTheNamesInScope(t *testing.T) {
 	src := "%port = integer\n{ %uint8, %b: %remote } = @\"./types.aontu\"\n"
@@ -559,6 +583,49 @@ func TestTrustLspWorkspaceRootConfines(t *testing.T) {
 	}
 }
 
+// Twin: ts/test/trust.test.ts relative-include-reads-from-the-document.
+func TestTrustLspRelativeIncludeReadsFromTheDocument(t *testing.T) {
+	_, root := trustLspWorld(t)
+	uri := fileURI(filepath.Join(root, "doc.aontu"))
+	text := "a: @\"./in.aontu\"\nb: $.a.f\n"
+	open := func(h *Handler, at, src string) []Diagnostic {
+		raw, _ := json.Marshal(map[string]any{"textDocument": map[string]any{"uri": at, "text": src}})
+		var pub struct {
+			Diagnostics []Diagnostic `json:"diagnostics"`
+		}
+		outs := h.Handle(Message{JSONRPC: "2.0", Method: "textDocument/didOpen", Params: raw})
+		if err := json.Unmarshal(outs[0].Params, &pub); err != nil {
+			t.Fatal(err)
+		}
+		return pub.Diagnostics
+	}
+
+	rooted := trustInit(t, trustParams(t, map[string]any{"rootUri": fileURI(root)}))
+	if d := open(rooted, uri, text); 0 != len(d) {
+		t.Fatalf("relative include under the root: %+v", d)
+	}
+	raw, _ := json.Marshal(map[string]any{"textDocument": map[string]any{"uri": uri},
+		"position": map[string]any{"line": 1, "character": 4}})
+	outs := rooted.Handle(Message{JSONRPC: "2.0", ID: json.RawMessage("2"),
+		Method: "textDocument/hover", Params: raw})
+	var hover HoverResult
+	if err := json.Unmarshal(outs[0].Result, &hover); nil != err ||
+		"```aontu\n11\n```\n\n*integer*" != hover.Contents.Value {
+		t.Fatalf("hover: %s", outs[0].Result)
+	}
+	if !hasCode(open(rooted, uri, "a: @\"../secret.aontu\"\n"), "include_denied") {
+		t.Fatal("a relative escape from the root not denied")
+	}
+
+	wide := trustInit(t, "{}")
+	if d := open(wide, uri, "a: @\"../secret.aontu\"\n"); 0 != len(d) {
+		t.Fatalf("relative include with no root: %+v", d)
+	}
+	if !hasCode(open(wide, "file:///nowhere/doc.aontu", text), "multisource_not_found") {
+		t.Fatal("a document with no folder read an include")
+	}
+}
+
 func trustHovers(t *testing.T, h *Handler, text string) string {
 	t.Helper()
 	trustDiags(t, h, text)
@@ -863,7 +930,7 @@ func TestAConflictCopiedToAnotherPathIsReportedOnce(t *testing.T) {
 // Twin: ts/test/lsp.test.ts completion-offers-the-keys-and-members-at-the-cursor.
 func TestCompletionOffersTheKeysAndMembersAtTheCursor(t *testing.T) {
 	const s = "S: type({ port: integer, \"a b\": string, tier?: string })\n"
-	got := CompletionsAt(s+"api: $.S & { port: 1,  }\n", 1, 22, "", nil)
+	got := CompletionsAt(s+"api: $.S & { port: 1,  }\n", 1, 22, "", nil, "")
 	want := []CompletionItem{
 		{Label: "a b", Kind: CompletionField, Detail: "string", InsertText: `"a b"`},
 		{Label: "tier", Kind: CompletionField, Detail: "string (optional)"},
@@ -871,21 +938,21 @@ func TestCompletionOffersTheKeysAndMembersAtTheCursor(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("keys: %+v", got)
 	}
-	if got := CompletionsAt("xs: [10]\ny: $.xs.\n", 1, 8, ".", nil); !reflect.DeepEqual(got,
+	if got := CompletionsAt("xs: [10]\ny: $.xs.\n", 1, 8, ".", nil, ""); !reflect.DeepEqual(got,
 		[]CompletionItem{{Label: "0", Kind: CompletionField, Detail: "10"}}) {
 		t.Errorf("members: %+v", got)
 	}
 	// A path that holds nothing offers nothing, not the general list.
-	if got := CompletionsAt("y: $.zz.\n", 0, 8, "", nil); 0 != len(got) {
+	if got := CompletionsAt("y: $.zz.\n", 0, 8, "", nil, ""); 0 != len(got) {
 		t.Errorf("nothing: %+v", got)
 	}
 	// Where nothing is declared, the general list stands.
 	const plain = "a: { b: 1,  }\n"
-	if got := CompletionsAt(plain, 0, 11, "", nil); !reflect.DeepEqual(got, Completions(plain)) {
+	if got := CompletionsAt(plain, 0, 11, "", nil, ""); !reflect.DeepEqual(got, Completions(plain)) {
 		t.Errorf("general: %d items", len(got))
 	}
 	// A dot that begins no path offers nothing.
-	if got := CompletionsAt("x: 1.\n", 0, 5, ".", nil); nil == got || 0 != len(got) {
+	if got := CompletionsAt("x: 1.\n", 0, 5, ".", nil, ""); nil == got || 0 != len(got) {
 		t.Errorf("dot: %+v", got)
 	}
 }
@@ -893,7 +960,7 @@ func TestCompletionOffersTheKeysAndMembersAtTheCursor(t *testing.T) {
 func TestCompletionWritesAKeyAsItReadsWhereItGoes(t *testing.T) {
 	inserts := func(src string, line, character int) map[string]string {
 		out := map[string]string{}
-		for _, i := range CompletionsAt(src, line, character, "", nil) {
+		for _, i := range CompletionsAt(src, line, character, "", nil, "") {
 			out[i.Label] = i.InsertText
 		}
 		return out
@@ -951,7 +1018,7 @@ func TestCompletionThroughTheHandler(t *testing.T) {
 
 // Twin: ts/test/lsp.test.ts describe('lsp-symbols').
 func TestSymbolsOutlineWhatTheDocumentWrites(t *testing.T) {
-	got, _ := json.Marshal(Symbols("a: { b: 1 }\nl: [$.a]\n", nil))
+	got, _ := json.Marshal(Symbols("a: { b: 1 }\nl: [$.a]\n", nil, ""))
 	want := `[{"name":"a","kind":19,` +
 		`"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":11}},` +
 		`"selectionRange":{"start":{"line":0,"character":0},"end":{"line":0,"character":1}},` +
@@ -969,16 +1036,16 @@ func TestSymbolsOutlineWhatTheDocumentWrites(t *testing.T) {
 	if want != string(got) {
 		t.Errorf("symbols: %s", got)
 	}
-	if got := Symbols("1\n", nil); nil == got || 0 != len(got) {
+	if got := Symbols("1\n", nil, ""); nil == got || 0 != len(got) {
 		t.Errorf("no key: %+v", got)
 	}
-	if got := Symbols("a: )\n", nil); nil != got {
+	if got := Symbols("a: )\n", nil, ""); nil != got {
 		t.Errorf("unparsed: %+v", got)
 	}
 }
 
 func TestSymbolsOutlineALargeList(t *testing.T) {
-	got := Symbols("items: ["+strings.Repeat("0,", 130000)+"]\n", nil)
+	got := Symbols("items: ["+strings.Repeat("0,", 130000)+"]\n", nil, "")
 	if 1 != len(got) || "items" != got[0].Name || 18 != got[0].Kind ||
 		130000 != len(got[0].Children) || 260009 != got[0].Range.End.Character {
 		t.Fatalf("large list: %d symbols", len(got))
@@ -1052,17 +1119,17 @@ func TestReferencesListTheSitesAndTheReads(t *testing.T) {
 }
 
 func TestHighlightsTellAWriteFromARead(t *testing.T) {
-	if got := Highlights(refsSrc, 1, 20, nil); !reflect.DeepEqual(got, []DocumentHighlight{
+	if got := Highlights(refsSrc, 1, 20, nil, ""); !reflect.DeepEqual(got, []DocumentHighlight{
 		{Range: rangeOf(0, 14, 0, 18), Kind: HighlightWrite}, {Range: rangeOf(1, 12, 1, 23), Kind: HighlightRead},
 		{Range: rangeOf(2, 3, 2, 14), Kind: HighlightRead},
 	}) {
 		t.Errorf("highlights: %+v", got)
 	}
-	if got := Highlights("x: $.nope\n", 0, 5, nil); !reflect.DeepEqual(got,
+	if got := Highlights("x: $.nope\n", 0, 5, nil, ""); !reflect.DeepEqual(got,
 		[]DocumentHighlight{{Range: rangeOf(0, 3, 0, 9), Kind: HighlightRead}}) {
 		t.Errorf("unwritten: %+v", got)
 	}
-	if got := Highlights(refsSrc, 0, 15, nil); nil != got {
+	if got := Highlights(refsSrc, 0, 15, nil, ""); nil != got {
 		t.Errorf("value: %+v", got)
 	}
 }
@@ -1082,7 +1149,7 @@ func TestReferencesAcrossAnInclude(t *testing.T) {
 		t.Errorf("across: %+v", got)
 	}
 	// A highlight is in the open document alone.
-	if got := Highlights(src, 0, 1, trust); !reflect.DeepEqual(got,
+	if got := Highlights(src, 0, 1, trust, ""); !reflect.DeepEqual(got,
 		[]DocumentHighlight{{Range: rangeOf(0, 5, 0, 6), Kind: HighlightWrite}}) {
 		t.Errorf("highlights: %+v", got)
 	}
