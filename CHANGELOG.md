@@ -8,6 +8,37 @@ each change affects.
 
 ## Unreleased
 
+### The definition reads a `key()` in a call's data argument where the target stands
+
+#1064, the rest of ruling 93. A path that is a call's data argument
+reads its target where the target stands. The definition read a
+relative path in the target so, and still read a `key()` there where
+the call stands, since it declares each path once and reads a key where
+the declaration is used. A path at such a position is now read as a
+second name of its own (`dataName`, by `Val.dataRefs`): in the first
+argument of a call that reads data (`Fn.readsData`), in a `filter`'s
+source and in a `match`'s scrutinee, at any depth there. That name is
+declared as the term at the path with its keys read where the path
+lands (`Decls.dataBody`, by `Val.keysIn` from the path's own steps). A
+plain path reference stays a copy, and reads the key where the copy
+stands (ruling 26).
+
+With `src: {a: {n: key()}}`:
+
+| Document | Before | Now, as both engines |
+|---|---|---|
+| `xs: each($.src.a, _)` | `["xs"]` | `["a"]` |
+| `y: apply($.src.a, _)` | `{"n": "y"}` | `{"n": "a"}` |
+| `x: match($.src.a.n, "a", "yes", "no")` | `"no"` | `"yes"` |
+| `x: pick([$.src.a], "n")` | `["0"]` | `["a"]` |
+
+Rows dk0 on of `test/spec/def-path.tsv` hold both engines to it, 22
+documents in the three modes, and no other generated row changed.
+`dataRefs_checkableA` and `keysIn_checkableA` keep the new terms ones
+the checker reads. A path in a generator's template is another
+question, which both engines and the definition answer differently
+(#1105).
+
 ### The coverage gate's gaps close in both engines
 
 #939. ADR-103 holds both engines at 100% coverage, and the daily run's

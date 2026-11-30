@@ -3621,8 +3621,14 @@ until the phase that encodes it lands.
    `match`'s scrutinee out of the copies, so a relative path in the
    target reads where the target stands, and rows dx0 to dx89 of
    `test/spec/def-path.tsv` hold the definition and both ports to it. A
-   `key()` in the target still reads where the call stands (#1064), and
-   a `match` pattern that is such a path waits on #1058.
+   `key()` in the target read where the call stands until 2026-11-30
+   (#1064): a path at such a position is now read as a second name of
+   its own (`dataName`, by `Val.dataRefs`), declared as the term at the
+   path with its keys read where the path lands (`Decls.dataBody`, by
+   `Val.keysIn` from the path's own steps), with
+   `dataRefs_checkableA` and `keysIn_checkableA`; rows dk0 on, and no
+   other generated row changing. A `match` pattern that is such a path
+   waits on #1058, and a path in a generator's template on #1105.
 94. **The edges a default writes, in `view`, `reaches` and the library's
    `graph`.** Raised 2026-11-26 by #1029. With
    `a: {dependsOn: relate() & *[path($.b)]}`, generation writes the edge

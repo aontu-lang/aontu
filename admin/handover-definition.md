@@ -11,15 +11,15 @@ and the merged pull requests stay current, and this note does not.
 
 ## Where it stands
 
-- **Shared rows generated from the definition:** 40,388 of the 52,068
+- **Shared rows generated from the definition:** 40,454 of the 52,134
   rows in `test/spec/*.tsv` (77.6 %) are written by the oracle into the
   fourteen `test/spec/def-*.tsv` files, and both engines answer every
   one as the definition does. The ledger, `spec/ledger.tsv`, is empty.
   The share falls a little whenever engine work adds hand-written rows
   faster than the definition adds generated ones.
-- **The definition:** 25 modules in `spec/Aontu/`, 34,943 lines and
-  1,170 theorems, none resting on `sorry`. The oracle is
-  `spec/Oracle.lean` and 32 modules in `spec/Oracle/`, 13,495 lines.
+- **The definition:** 25 modules in `spec/Aontu/`, 35,326 lines and
+  1,189 theorems, none resting on `sorry`. The oracle is
+  `spec/Oracle.lean` and 32 modules in `spec/Oracle/`, 13,542 lines.
 - **The phases:** P0, P1, P3, P4 and P6 are marked landed. P5 and P7
   to P12 are partial. P2's row carries no status word; what is left of
   it is the seal gap in the README's list.
@@ -34,7 +34,7 @@ state yet, with its issue, and is the place to start:
 | P7, the migration | rules 052, 054 and 062, which the definition states only as meaning or not at all; 052 waits on the ruling below |
 | P8, calls on values | #1026, a preference under a call, which waits on its ruling; the rest as its row in the plan lists it |
 | P9, generation | rows for a named table that names itself over a selection the data alone supplies, which the definition now answers and the oracle is too slow to generate (below); #1074; the `null-guard-generates` row of #1073 |
-| P10, names and documents | a `move` of a list's element (#668); the bundled vocabularies and the `aontu:` models as documents; the `key()` cluster, #1072 and #1064 (below) |
+| P10, names and documents | a `move` of a list's element (#668); the bundled vocabularies and the `aontu:` models as documents; #1072, what is left of the `key()` cluster, and #1105 (below) |
 | P11, links and relations | rows for a link in a generator's template whose data another link's template makes (below); the proof for a relation in a spread's template, which the reading answers too slowly |
 | P12, grammars | the shaping of a grammar's tree by its annotations, stated over a raw parse the host supplies |
 
@@ -93,11 +93,11 @@ when this note was written. What each track holds now:
     `spec/Oracle/EmitData.lean`.
   - **The recursive document has no row.** The issue's named table
     over a tree the data supplies answers `valid` in the three modes,
-    as both engines do, for a tree of one level and of three. One mode
-    takes the oracle a minute for the first and four for the second,
-    and a tree of six levels had not answered in 40 minutes, so a row
-    stays impractical: take a smaller table, or prove a theorem over
-    `Decls.readJ` instead.
+    as both engines do, for a tree of one level and of three, and in
+    the one mode run for a tree of six. One mode takes the oracle a
+    minute for the first, four for the second and forty for the third,
+    so a row stays impractical: take a smaller table, or prove a
+    theorem over `Decls.readJ` instead.
   - **Left, in order:** #1074 and #1073's `null-guard-generates`, not
     started.
 - **E** (the engine side): two pull requests left open, #1095 (#984)
@@ -177,28 +177,28 @@ when this note was written. What each track holds now:
   - **`gap-1075-gen-super`**, parked: `Val.super` keeps a `gen` rider.
     It builds, with its proofs fixed, but hasn't been regenerated. It
     isn't the fix for #1075's boolean row, which is #1097.
-  - **The `key()` cluster, read and not started.** It is three causes,
-    not one.
-    #1064: each path is declared once (`Decls.ofPaths`), from roots
-    that keep their keys as written (`Decls.readU`), so that a copy
-    reads a key where the copy stands. A call's data argument wants
-    the key read at the target. `Val.keysIn` in
-    `spec/Aontu/Verdict.lean` already reads a body's keys at its
-    steps, for ruling 88. So: a second name for a path at a data
+  - **#1064 is fixed too**, the rest of ruling 93. A path at a data
     position (`Fn.readsData`, a `filter`'s source, a `match`'s
-    scrutinee, which `Val.atUses` tells apart), declared as the term
-    at the path with its keys read from the path's own steps, and a
-    pass that writes that name before `Val.pathsToAliases` reads the
-    rest. `Val.keysIn` has no theorem yet, and
-    `Decls.ofPaths_checkableA` needs one for the new bodies. A key
-    that climbs past the root must read `""` there, as `keyUpAt` has
-    it, where `keyUpIn` leaves it as written.
-    #1072's first row: a generator's output keeps its template's keys
-    as written in those roots, so a path into it reads the key at the
-    copy, where both engines read what the generator placed.
-    #1072's other rows: a spread whose template is a path to a map
-    that holds `key()` writes nothing. Its cause has not been read.
-  - **Left, in order:** #1064, then #1072;
+    scrutinee) is read as a second name of its own (`dataName`, by
+    `Val.dataRefs`), declared as the term at the path with its keys
+    read where the path lands (`Decls.dataBody`, by `Val.keysIn` from
+    the path's own steps). Rows dk0 on of `test/spec/def-path.tsv`,
+    cases in `spec/Oracle/DataArgs.lean`.
+  - **#1072 is two questions more.** Its first row is #1105's question
+    from the other side. With `d: pack($.n, {k: key()})` over
+    `n: [a]`, `e: $.d.a.k` is `"a"` in both engines and `""` in the
+    definition, while `e: $.d.a` is `{"k": "e"}` in all three. So the
+    engines read a path to a key a generator made as the member's
+    text, and a path to the member that holds it where the copy
+    stands. Its other rows: with `t: {n: key()}`, `a: {&: $.t, b: {}}`
+    is `incomplete` in the definition and `valid` in both engines, a
+    spread whose template is a path to a map that holds `key()`. Over
+    `t: {n: 1}` the same spread agrees. Its cause has not been read.
+  - **#1105, found on the way.** A path in the template of an `each`
+    or a `pack` reads a `key()` in its target where the instance
+    stands in the definition and at the target in both engines, and a
+    relative path there the other way round.
+  - **Left, in order:** #1072;
     #1073's `atom-relation-member-is-a-link-target`. That last one:
     with `p: {}`, `r: relate() & {a: path($.p)}` and
     `q: relate() & path($.r.a)`, the checks pass but the staged form
@@ -246,7 +246,7 @@ definition makes each again at the copy. The recommendation is to read
 each where the place stands, as a bare relative path is: the definition
 moves, and both engines move for the folds.
 
-Three more came from the session of 2026-11-30:
+Four more came from the session of 2026-11-30:
 
 - **#1103**: whether `close()` seals a spread's template. The
   definition's reader seals every level. Both engines leave the template
@@ -255,6 +255,10 @@ Three more came from the session of 2026-11-30:
   path in a `match` result not taken, by the design under track E above,
   or the pull request's narrower check is the contract and the
   definition moves. Recommended: the engines move, as #984 was settled.
+- **#1105**: which way a path in a generator's template reads a
+  `key()` and a relative path in its target. Recommended: where the
+  instance stands, as ruling 26 has a copy read, so the engines move
+  for the key and the definition for the relative path.
 - **#1104**: to be merged. It holds every change of that session.
 
 Four questions were settled by existing decisions, without a ruling.

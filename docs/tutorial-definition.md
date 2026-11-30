@@ -3137,9 +3137,20 @@ def Decls.pathIn (ds : Decls) (roots : List Val) (p : List Seg) (bs : List Val :
 /-- The declarations a document's paths make: each path's name, declared
 as the term at the path in the first of the roots it names something
 in, or of the places `bs` for a path a body writes, with that term's
-own paths read as names too. A path to nothing declares nothing. -/
-def Decls.ofPaths (ds : Decls) (roots : List Val) (ps : List (List Seg)) (bs : List Val := []) : Decls :=
-  ps.filterMap fun p => (ds.pathIn roots p bs).map fun w => (pathName p, w.pathsToAliases)
+own paths read as names too. A path to nothing declares nothing. A path
+that the terms `us`, a body or one of these terms reads as data
+(`Val.dataRefs`) is declared under its name as data too (`dataName`),
+as the term with its keys read where the path lands
+(`Decls.dataBody`), where a copy reads them where the copy stands. -/
+def Decls.ofPaths (ds : Decls) (roots : List Val) (ps : List (List Seg)) (bs : List Val := [])
+    (us : List Val := []) : Decls :=
+  let plain : Decls := ps.filterMap fun p => (ds.pathIn roots p bs).map fun w => (pathName p, w.named)
+  let used : List String :=
+    (us.flatMap fun u => u.named.refs) ++ (ds.flatMap fun d => d.2.named.refs) ++ plain.flatMap fun d => d.2.refs
+  plain ++ ps.filterMap fun p =>
+    if used.contains (dataName p) then
+      (ds.pathIn roots p bs).map fun w => (dataName p, (ds.dataBody p w).named)
+    else none
 ```
 
 <!-- test: quote spec/Aontu/Paths.lean -->
@@ -3149,7 +3160,7 @@ declared as the term at it in the first root it names something in, or
 of the places `bs` for a path a body writes, and the bodies and the
 schema refer to the names. -/
 def Decls.withPathsFrom (ds : Decls) (S : Val) (roots : List Val) (bs : List Val := []) : Decls × Val :=
-  (ds.map (fun d => (d.1, d.2.pathsToAliases)) ++ ds.ofPaths roots (ds.docPaths S) bs, S.pathsToAliases)
+  (ds.map (fun d => (d.1, d.2.named)) ++ ds.ofPaths roots (ds.docPaths S) bs [S], S.named)
 ```
 
 <!-- test: quote spec/Aontu/Paths.lean -->
@@ -3357,8 +3368,12 @@ def Fn.readsData : Fn → Bool
 So with `src: {w: 1, a: {v: ..w}}` and `c: {w: 2, d: each($.src.a, _)}`,
 `c.d` is `[1]`, as both engines read it, where the copy `d: $.src.a` is
 `{v: 2}`. Rows dx0 to dx89 hold the definition and both engines to it.
-A `key()` in such a target still reads where the call stands here,
-where both engines read the target's key, which #1064 tracks.
+A `key()` in such a target reads there too. The definition reads a
+path at one of these positions as a second name of its own (`dataName`,
+by `Val.dataRefs`), and `Decls.ofPaths` declares that name as the term
+with its keys read where the path lands (`Decls.dataBody`). So with
+`src: {a: {n: key()}}`, `each($.src.a, _)` is `["a"]`, where the copy
+`c: $.src.a` is `{n: "c"}`. Rows dk0 on hold both engines to it.
 
 Such data reads as the output has it. A path to a name reads as the
 name's value with its marks cleared (`Decls.env`), so `l: $.m` copies a
@@ -11282,13 +11297,13 @@ def Decls.armChosen (L1 : Decls) (r : Decls → Val → List Val) (doc : Val →
       ((doc a').1.pathIn roots p).toList.flatMap fun w => w.paths.filter placePath).eraseDups)
     (a'.paths.filter placePath).eraseDups
   if ((a'.forgive.paths.filter placePath).all fun p => ((doc a').1.pathIn roots p).isSome) &&
-      !(((doc a').1.ofPaths roots ps).any fun d => d.2.dead) then
+      !(((doc a').1.ofPaths roots ps [] [a']).any fun d => d.2.dead) then
     if parent then
-      ((expand ((doc a').1.ofPaths roots ps) a'.pathsToAliases).super.armed pre,
-        ((doc a').1.ofPaths roots ps).map fun d => ("$" ++ pre ++ d.1, d.2.super.armed pre))
+      ((expand ((doc a').1.ofPaths roots ps [] [a']) a'.named).super.armed pre,
+        ((doc a').1.ofPaths roots ps [] [a']).map fun d => ("$" ++ pre ++ d.1, d.2.super.armed pre))
     else
-      (a'.pathsToAliases.armed pre,
-        ((doc a').1.ofPaths roots ps).map fun d => ("$" ++ pre ++ d.1, d.2.armed pre))
+      (a'.named.armed pre,
+        ((doc a').1.ofPaths roots ps [] [a']).map fun d => ("$" ++ pre ++ d.1, d.2.armed pre))
   else (.nil, [])
 ```
 
