@@ -1228,3 +1228,9 @@ vet-recursive-name-in-an-empty-list-of-links-stays-residual-under-partial	verdic
 vet-recursive-name-in-an-empty-list-of-links-unfolds-at-a-map	verdict	%T = {m: {}, ns: relate(%T) & []}\nx: {} & %T	{}	{"verdict":"valid"}
 vet-recursive-name-in-an-empty-list-of-links-unfolds-at-a-map-with-no-fill	verdict	%T = {m: {}, ns: relate(%T) & []}\nx: {} & %T	{}	{"verdict":"incomplete","opts":{"noFill":true}}
 vet-recursive-name-in-an-empty-list-of-links-unfolds-at-a-map-under-partial	verdict	%T = {m: {}, ns: relate(%T) & []}\nx: {} & %T	{}	{"verdict":"valid","opts":{"partial":true}}
+# A filter keeps a member that lacks an optional member of its condition,
+# and drops one that holds it otherwise, so the data has two places to fill.
+vet-filter-condition-optional-member-absent	verdict	x: filter([{a: integer}, {a: integer, b: 3}, {a: integer, b: 2}], {a: integer, b?: 2})	{"x": [{"a": 1}, {"a": 2, "b": 2}]}	{"verdict":"valid"}
+vet-filter-condition-optional-member-absent-third	verdict	x: filter([{a: integer}, {a: integer, b: 3}, {a: integer, b: 2}], {a: integer, b?: 2})	{"x": [{"a": 1}, {"a": 2, "b": 3}, {"a": 3, "b": 2}]}	{"verdict":"invalid"}
+# A condition that is a choice with a default is read arm by arm.
+vet-filter-condition-default-arm-unsettled	verdict	x: filter([{a: integer}], {a: integer} | *{b: 1})	{"x": [{"a": 1}]}	{"verdict":"valid"}

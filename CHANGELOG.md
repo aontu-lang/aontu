@@ -8,6 +8,47 @@ each change affects.
 
 ## Unreleased
 
+### The coverage gate's gaps close in both engines
+
+#939. ADR-103 holds both engines at 100% coverage, and the daily run's
+gate has failed each night since 2026-11-22: TypeScript was short by 17
+items and Go by 8 blocks. No behaviour changes.
+
+- **Shared rows** reach what no row did, each answered alike by both
+  engines:
+
+  | Row | What it reads |
+  |---|---|
+  | `cursor.tsv` `key-quoted-hash-before-value` | a quoted key that holds `#`, on the line above its value: the `#` starts no comment |
+  | `cursor.tsv` `rename-key-of-a-list-with-a-gap` | `a: [1,,2]`: the element left out is no second key under `a:`, so `a` is renamed |
+  | `incomplete.tsv` `disjunct-trailing-default` | `a:*1\|`: a bar left dangling leaves the default alone |
+  | `gen-filter.tsv` `filter-condition-optional-member-absent` | a member that lacks an optional member of the condition is kept |
+  | `gen-filter.tsv` `filter-condition-default-arm-unsettled` | a condition that is a choice with a default, over a member not yet settled |
+  | `gen-filter.tsv` `filter-list-pattern-length-inside-a-list`, `-inside-a-map` | a list pattern's length holds inside a list and inside a map |
+  | `gen-match.tsv` `match-optional-member-filled`, `-unfilled` | an optional member the scrutinee fills is a member, and an unfilled one is none |
+  | `alias.tsv` `alias-export-in-a-template-refused` | an `export` in a spread's template is refused, as a declaration there is |
+
+  Three `verdict` rows in `vet.tsv` hold the two readings of a filter's
+  condition against data, and the definition answers each as both
+  engines do. It doesn't yet for the two list-length rows, which read
+  as the existing rows of that rule do (#1070).
+- **Code that cannot run is gone.** In `ts/src/cursor.ts` a value
+  always has a site, a bag its alias keys and a site its text, so the
+  fallbacks for a missing one are removed, and with them the test for a
+  value that has a place and no text, which the parser never makes. In
+  `ts/src/lang.ts` an operator always carries its token and a term its
+  site, so an operator's result is sited without the fallbacks: four
+  million generated sources reached none of them. Go's `sealedMiss`
+  reads a map pattern against data that is no map as against an empty
+  one.
+- **Twin unit tests** hold a `filter` to its answer once the trial
+  budget is spent.
+- **One Go block carries a marker**: a list's pairing waits until each
+  element has decided, so the wait inside it has nothing left to wait
+  for.
+- `ts/scripts/defterm.cjs` reads a bar left dangling as its one term,
+  so the definition answers `a: *1 |` with data as both engines do.
+
 ### The definition reads a bag met with its own kind as the bag
 
 #1088. In the definition, a call that reads a bag's members made

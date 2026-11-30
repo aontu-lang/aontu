@@ -300,7 +300,7 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 			} else {
 				ctx.slot = islot
 				uv = unite(ctx, pe, top())
-				if l.spread != nil && undecided(uv) {
+				if l.spread != nil && undecided(uv) { //coverage:ignore the pairing above waits until each element has decided
 					done = false
 				} else if l.spread != nil && !isAbsent(uv) {
 					sc := spreadCloneFor(spreadCj, islot, ctx)
