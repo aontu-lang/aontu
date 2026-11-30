@@ -2322,9 +2322,14 @@ function makeModelResolver(options: any) {
   ) {
 
     // The aontu val rule's ac has already wrapped every raw string node
-    // as a StringVal, and `@` takes only the string right after it, so
-    // spec is a StringVal here.
-    let path = spec?.peg
+    // as a StringVal, but an include written as a key, `@"b.aontu": 1`,
+    // hands over the pair's map, which names no path and so no site.
+    if ('string' !== typeof spec?.peg) {
+      const err: any = new Error('source not found: ')
+      err.code = 'multisource_not_found'
+      throw err
+    }
+    let path = spec.peg
 
     // An empty path, `@""`, names nothing: report it not found instead
     // of crashing in the underlying resolvers.

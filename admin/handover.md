@@ -87,6 +87,10 @@ Each was found on the way to something else, and none is in an issue.
 1. **The TypeScript parser throws on an include written as a key**,
    `@"./b.aontu" : 1`, where Go refuses it with
    `multisource_not_found`. The cursor module catches the throw.
+   Fixed: TypeScript refuses it as Go does, with the same code,
+   message and no site; the cursor's catch stays, since
+   `pack($.xs, .q, "a")` of item 5 still throws, and a cursor row
+   holds it.
 2. **Go's diagnostics ignore a trust profile's budgets.** `CheckVars` in
    `go/check.go` builds its own context and never reads the budgets that
    `DiagnosticsTrust` sets. TypeScript's diagnostics apply them.

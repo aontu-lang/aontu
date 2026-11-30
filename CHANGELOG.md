@@ -8,6 +8,18 @@ each change affects.
 
 ## Unreleased
 
+### An include written as a key is refused, not thrown, in TypeScript
+
+TypeScript (ruling 64). An include written as a key, `@"./b.aontu" :
+1`, hands `@` the pair's map, and the TypeScript parser threw a
+`TypeError` on it, which the CLI printed as an unexpected error. It
+is now refused as Go refuses it, `multisource_not_found` with the
+message `source not found: ` and no frame, since the map names no
+path. Rows of `test/spec/file.tsv` and a twinned full-message test
+hold both engines to it, and the cursor rows that used this text as
+a parser throw now name it, with a row for a text the parser still
+throws on.
+
 ### `fmt` and `--canon` refuse a data operand
 
 Both CLIs (ruling 70). `aontu fmt` and the bare command's `--canon`
