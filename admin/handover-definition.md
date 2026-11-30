@@ -205,13 +205,19 @@ when this note was written. What each track holds now:
     and not in the template's own term. The same documents written
     `&: $.t & any` agree with both engines in every case tried: a
     type, a hidden member, two members, none, and members the data
-    supplies. So the fix is a pass inside `Decls.membersRead`, before
-    its test: read a bare absolute path as the path met with `any`
-    where what the document writes there holds a key, and a bare name
-    as its bodies where one holds a key. `Val.perMember` can't be
-    widened to every name instead: the relation kind, declared in
-    every document, spreads its own name, so every document would be
-    read at each member.
+    supplies. Widening `Val.perMember` itself was tried and moves
+    rows both engines hold, so it was taken back. Read at each member,
+    a bare name loses the relation kind its elements, since the kind
+    spreads its own name: 37 rows of `test/spec/def-path.tsv` move,
+    `v: relate()` over `{"v": [1]}` from `invalid` to `valid` among
+    them. And a bare path from the top is no longer read where no
+    member stands: rows sp162 to sp164 move, where `%T = {&: ..x}`
+    with `a: %T` must stay an `error`, since a use of the name places
+    the spread as a path to `x`, which names nothing. So the fix is
+    narrower: read a bare path, or a bare name, at each member only
+    where what the document writes at the path, or a body of the
+    name, holds a key, and keep such a path among those that must
+    name something, as `Val.bares` keeps a relative one.
   - **#1105, found on the way.** A path in the template of an `each`
     or a `pack` reads a `key()` in its target where the instance
     stands in the definition and at the target in both engines, and a
