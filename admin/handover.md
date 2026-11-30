@@ -98,6 +98,8 @@ Each was found on the way to something else, and none is in an issue.
    diagnostic's hint fills in its details as TypeScript's does.
 3. **The language servers read an include with a relative path from
    their working directory**, not from the document's folder.
+   Fixed: both servers resolve it from the open document's folder,
+   under the same include root as before.
 4. **`aontu model why` through a call's argument**: TypeScript lists the
    value the argument read, and Go does not.
 5. **The TypeScript parser overflows its stack** on a call whose first

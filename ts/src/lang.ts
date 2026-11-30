@@ -2341,6 +2341,11 @@ function makeModelResolver(options: any) {
       deny(path)
     }
 
+    // The entry, which has no path of its own, resolves from the base.
+    const msmeta = (ctx as any)?.meta?.multisource
+    const ropts = null == msmeta?.path && null != options.base ?
+      { ...popts, path: options.base } : popts
+
     if ('string' === typeof path && path.startsWith(AONTU_SCHEME)) {
       const model = AONTU_SOURCES[path]
       if (null == model) {
@@ -2376,8 +2381,7 @@ function makeModelResolver(options: any) {
       if (WITHDRAWN_EXT === ext) {
         refuseExtension(path, modref.path)
       }
-      const msmeta = (ctx as any)?.meta?.multisource
-      const from = dirOf(null != msmeta?.path ? msmeta.path : popts?.path)
+      const from = null != msmeta?.path ? dirOf(msmeta.path) : pathResolve(options.base ?? '.')
       const found = resolveModule(modref, from, modFs(ctx), {
         // The user cache lives outside any confinement root, so it is
         // consulted only when nothing confines this evaluation. A
@@ -2407,7 +2411,7 @@ function makeModelResolver(options: any) {
 
     search = search.concat(res.search)
 
-    res = fileResolver(path, popts, rule, ctx, jsonic)
+    res = fileResolver(path, ropts, rule, ctx, jsonic)
     res.path = path
     if (res.found) {
       // `res.full` asserted non-null: a FOUND file resolution always
@@ -2443,7 +2447,7 @@ function makeModelResolver(options: any) {
       return res
     }
 
-    res = pkgResolver(path, popts, rule, ctx, jsonic)
+    res = pkgResolver(path, ropts, rule, ctx, jsonic)
     res.path = path
     if (res.found) {
       gateExtension(path, res.full as string)

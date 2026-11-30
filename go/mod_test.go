@@ -3,6 +3,7 @@
 package aontu
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -38,6 +39,24 @@ func modWorld(t *testing.T, store string) (dir, main, hash, cache string) {
 		"svc: @\"corp.example/schemas/service#"+hash+"\"\nsvc: name: \"auth\"\n")
 
 	return dir, main, hash, cache
+}
+
+// Twin: ts/test/mod.test.ts an-entry-with-a-base-reads-from-it.
+func TestAnEntryWithABaseReadsFromIt(t *testing.T) {
+	dir, main, _, _ := modWorld(t, "vendor")
+	write(t, filepath.Join(dir, "b.aontu"), "name: \"auth\"\n")
+	data, err := os.ReadFile(main)
+	if nil != err {
+		t.Fatal(err)
+	}
+	src := string(data) + "svc: @\"./b.aontu\"\n"
+	got, err := NewWithBase(dir).Generate(src)
+	if nil != err || "map[svc:map[name:auth port:8080]]" != fmt.Sprint(got) {
+		t.Fatalf("got %v, %v", got, err)
+	}
+	if _, err := New().Generate(src); nil == err || !strings.Contains(err.Error(), "module not fetched:") {
+		t.Fatalf("want module not fetched, got %v", err)
+	}
 }
 
 func write(t *testing.T, file, src string) {

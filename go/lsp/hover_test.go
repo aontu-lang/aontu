@@ -346,23 +346,23 @@ func TestKeyAndPathAcrossAnInclude(t *testing.T) {
 	}
 
 	// The key that holds the include answers with what the file wrote.
-	if h := HoverTrust(src, 0, 1, false, trust); nil == h ||
+	if h := HoverTrust(src, 0, 1, false, trust, ""); nil == h ||
 		!strings.Contains(h.Contents.Value, `{"port":8080}`) {
 		t.Fatalf("key hover: %+v", h)
 	}
 
 	// The loaded 5 is at 1:4 of its own file, which is the `@` here.
 	far := `n: @"` + srcPath(dir) + `/far.aontu"` + "\n"
-	if h := HoverTrust(far, 0, 3, false, trust); nil != h {
+	if h := HoverTrust(far, 0, 3, false, trust, ""); nil != h {
 		t.Errorf("hover read another file's position here: %+v", h)
 	}
-	if h := HoverTrust(far, 0, 0, false, trust); nil == h ||
+	if h := HoverTrust(far, 0, 0, false, trust, ""); nil == h ||
 		!strings.Contains(h.Contents.Value, "\n5\n") {
 		t.Errorf("key hover: %+v", h)
 	}
 
 	// A conflict with a loaded value is placed at the operand written here.
-	ds := DiagnosticsTrust(`y: @"`+srcPath(dir)+`/two.aontu"`+"\ny: 3\n", nil, trust)
+	ds := DiagnosticsTrust(`y: @"`+srcPath(dir)+`/two.aontu"`+"\ny: 3\n", nil, trust, "")
 	if 1 != len(ds) || "scalar_value" != ds[0].Code || rangeOf(1, 3, 1, 4) != ds[0].Range {
 		t.Errorf("diagnostics: %+v", ds)
 	}
@@ -370,13 +370,13 @@ func TestKeyAndPathAcrossAnInclude(t *testing.T) {
 	// An error in what an include loads, with no operand here, is placed
 	// at the `@` that loaded it.
 	for file, code := range map[string]string{"ref": "no_path", "call": "unknown_function"} {
-		at := DiagnosticsTrust(`v: @"`+srcPath(dir)+`/`+file+`.aontu"`+"\n", nil, trust)
+		at := DiagnosticsTrust(`v: @"`+srcPath(dir)+`/`+file+`.aontu"`+"\n", nil, trust, "")
 		if 1 != len(at) || code != at[0].Code || rangeOf(0, 3, 0, 4) != at[0].Range {
 			t.Errorf("%s: %+v", file, at)
 		}
 	}
 	// Deeper in the file, it keeps the file's own row and column.
-	deep := DiagnosticsTrust(`v: @"`+srcPath(dir)+`/deep.aontu"`+"\n", nil, trust)
+	deep := DiagnosticsTrust(`v: @"`+srcPath(dir)+`/deep.aontu"`+"\n", nil, trust, "")
 	if 1 != len(deep) || "no_path" != deep[0].Code || rangeOf(0, 5, 0, 6) != deep[0].Range {
 		t.Errorf("deep: %+v", deep)
 	}

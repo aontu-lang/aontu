@@ -36,6 +36,8 @@ export type QueryOptions = {
   hostVars?: HostVars
 
   exactNumbers?: boolean
+
+  base?: string
 }
 
 export type QueryReport = {

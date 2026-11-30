@@ -76,12 +76,11 @@ func Diagnostics(src string) []Diagnostic {
 
 // DiagnosticsVars is Diagnostics with $name variables resolved from vars.
 func DiagnosticsVars(src string, vars map[string]aontu.Val) []Diagnostic {
-	return DiagnosticsTrust(src, vars, nil)
+	return DiagnosticsTrust(src, vars, nil, "")
 }
 
-func DiagnosticsTrust(src string, vars map[string]aontu.Val, trust *aontu.TrustOptions) []Diagnostic {
-	a := aontu.New()
-	a.Trust = trust
+func DiagnosticsTrust(src string, vars map[string]aontu.Val, trust *aontu.TrustOptions, base string) []Diagnostic {
+	a := newAontu(trust, base)
 	probs := a.CheckVars(src, vars)
 	idx := newLineIndex(src)
 
@@ -155,12 +154,12 @@ type HoverResult struct {
 // returns nil when the position is not over a concrete value. Because it
 // reads the *unified* tree, a value shows its resolved canon and kind.
 func Hover(src string, line, character int, provenance bool) *HoverResult {
-	return HoverTrust(src, line, character, provenance, nil)
+	return HoverTrust(src, line, character, provenance, nil, "")
 }
 
 func HoverTrust(
 	src string, line, character int, provenance bool,
-	trust *aontu.TrustOptions,
+	trust *aontu.TrustOptions, base string,
 ) *HoverResult {
 	// A NAME IS NOT A VALUE: the tree holds what it resolves to, at the
 	// declaration's site, so a use has no span for the search below.
@@ -174,8 +173,7 @@ func HoverTrust(
 		}
 	}
 
-	a := aontu.New()
-	a.Trust = trust
+	a := newAontu(trust, base)
 
 	// On a key or a reference, what stands at the path it names.
 	if at := a.DescribeAt(src, aontu.CursorPosition{Line: line, Character: character}); nil != at {
@@ -184,7 +182,7 @@ func HoverTrust(
 		r := toRange(at.Range)
 		return &HoverResult{
 			Contents: MarkupContent{Kind: "markdown", Value: hoverMarkdown(s) +
-				provenanceOf(src, s, provenance, trust)},
+				provenanceOf(src, s, provenance, trust, base)},
 			Range: &r,
 		}
 	}
@@ -213,19 +211,19 @@ func HoverTrust(
 	s := spans[best]
 	return &HoverResult{
 		Contents: MarkupContent{Kind: "markdown", Value: hoverMarkdown(s) +
-			provenanceOf(src, s, provenance, trust)},
+			provenanceOf(src, s, provenance, trust, base)},
 		Range: &Range{Start: idx.position(s.Pos), End: idx.position(end(s))},
 	}
 }
 
 // provenanceOf is the gate: nothing at all unless the editor asked.
 func provenanceOf(
-	src string, s aontu.ValueSpan, on bool, trust *aontu.TrustOptions,
+	src string, s aontu.ValueSpan, on bool, trust *aontu.TrustOptions, base string,
 ) string {
 	if !on {
 		return ""
 	}
-	return provenanceMarkdown(src, s.Path, trust)
+	return provenanceMarkdown(src, s.Path, trust, base)
 }
 
 func hoverMarkdown(s aontu.ValueSpan) string {
@@ -240,7 +238,7 @@ func hoverMarkdown(s aontu.ValueSpan) string {
 }
 
 func provenanceMarkdown(
-	src string, path []string, trust *aontu.TrustOptions,
+	src string, path []string, trust *aontu.TrustOptions, base string,
 ) string {
 	if 0 == len(path) {
 		return ""
@@ -248,9 +246,7 @@ func provenanceMarkdown(
 	// A document with an error ELSEWHERE still hovers — the tree the
 	// hover walked is there — while Why refuses it, so the record may
 	// be absent for a value the cursor is sitting on.
-	a := aontu.New()
-	a.Trust = trust
-	report := a.Why(src, "$."+strings.Join(path, "."))
+	report := newAontu(trust, base).Why(src, "$."+strings.Join(path, "."))
 	if !report.OK || nil == report.Record {
 		return ""
 	}
@@ -296,10 +292,8 @@ func SitesOf(src string, path []string, trust *aontu.TrustOptions) []aontu.PathS
 }
 
 // Symbols is the outline of the keys a document writes.
-func Symbols(src string, trust *aontu.TrustOptions) []aontu.DocSymbol {
-	a := aontu.New()
-	a.Trust = trust
-	return a.SymbolsOf(src)
+func Symbols(src string, trust *aontu.TrustOptions, base string) []aontu.DocSymbol {
+	return newAontu(trust, base).SymbolsOf(src)
 }
 
 // RequestFailed is the JSON-RPC code LSP gives a request the server
@@ -341,9 +335,7 @@ func PrepareRename(
 	src string, line, character int, uri, root string, trust *aontu.TrustOptions, open map[string]string,
 ) (*PrepareRenameResult, string) {
 	r, refused := renamed(uri, root, func(root string) *aontu.CursorRename {
-		a := aontu.New()
-		a.Trust = trust
-		return a.RenameAt(src, aontu.CursorPosition{Line: line, Character: character}, "",
+		return newAontu(trust, baseOf(uri, trust)).RenameAt(src, aontu.CursorPosition{Line: line, Character: character}, "",
 			aontu.RenameOptions{Root: root, Prepare: true, Open: open})
 	})
 	if nil == r {
@@ -358,9 +350,7 @@ func Rename(
 	src string, line, character int, uri, newName, root string, trust *aontu.TrustOptions, open map[string]string,
 ) (*WorkspaceEdit, string) {
 	r, refused := renamed(uri, root, func(root string) *aontu.CursorRename {
-		a := aontu.New()
-		a.Trust = trust
-		return a.RenameAt(src, aontu.CursorPosition{Line: line, Character: character}, newName,
+		return newAontu(trust, baseOf(uri, trust)).RenameAt(src, aontu.CursorPosition{Line: line, Character: character}, newName,
 			aontu.RenameOptions{Root: root, Open: open})
 	})
 	if nil == r {
@@ -389,9 +379,7 @@ func CodeActions(src string, rng Range, uri string, only []any, trust *aontu.Tru
 	if nil != only && !slices.Contains(only, any("quickfix")) && !slices.Contains(only, any("")) {
 		return []CodeAction{}
 	}
-	a := aontu.New()
-	a.Trust = trust
-	acts := a.ActionsAt(src, aontu.CursorRange{
+	acts := newAontu(trust, baseOf(uri, trust)).ActionsAt(src, aontu.CursorRange{
 		Start: aontu.CursorPosition{Line: rng.Start.Line, Character: rng.Start.Character},
 		End:   aontu.CursorPosition{Line: rng.End.Line, Character: rng.End.Character},
 	})
@@ -426,9 +414,8 @@ type DocumentHighlight struct {
 func References(
 	src string, line, character int, uri string, includeDeclaration bool, trust *aontu.TrustOptions,
 ) []Location {
-	a := aontu.New()
-	a.Trust = trust
-	refs := a.ReferencesAt(src, aontu.CursorPosition{Line: line, Character: character})
+	refs := newAontu(trust, baseOf(uri, trust)).ReferencesAt(
+		src, aontu.CursorPosition{Line: line, Character: character})
 	if nil == refs {
 		return nil
 	}
@@ -449,10 +436,8 @@ func References(
 
 // Highlights is the same in the document alone, a site that writes the
 // path apart from a reference that reads it.
-func Highlights(src string, line, character int, trust *aontu.TrustOptions) []DocumentHighlight {
-	a := aontu.New()
-	a.Trust = trust
-	refs := a.ReferencesAt(src, aontu.CursorPosition{Line: line, Character: character})
+func Highlights(src string, line, character int, trust *aontu.TrustOptions, base string) []DocumentHighlight {
+	refs := newAontu(trust, base).ReferencesAt(src, aontu.CursorPosition{Line: line, Character: character})
 	if nil == refs {
 		return nil
 	}
@@ -554,10 +539,8 @@ func Definition(src string, line, character int, uri string) *Location {
 func PathDefinition(
 	src string, line, character int, uri string, trust *aontu.TrustOptions,
 ) []Location {
-	a := aontu.New()
-	a.Trust = trust
 	var out []Location
-	for _, p := range a.DefinitionAt(src, aontu.CursorPosition{Line: line, Character: character}) {
+	for _, p := range newAontu(trust, baseOf(uri, trust)).DefinitionAt(src, aontu.CursorPosition{Line: line, Character: character}) {
 		at := uri
 		if "" != p.File {
 			at = pathToURI(p.File)
@@ -565,6 +548,12 @@ func PathDefinition(
 		out = append(out, Location{URI: at, Range: toRange(p.Range)})
 	}
 	return out
+}
+
+func newAontu(trust *aontu.TrustOptions, base string) *aontu.Aontu {
+	a := aontu.NewWithBase(base)
+	a.Trust = trust
+	return a
 }
 
 func toRange(r aontu.CursorRange) Range {
@@ -612,11 +601,9 @@ func memberItem(m aontu.Member, on string) CompletionItem {
 // CompletionsAt is the members at a position where there are any, or the
 // path a dot began; else the built-ins and names, except after a dot.
 func CompletionsAt(
-	src string, line, character int, trigger string, trust *aontu.TrustOptions,
+	src string, line, character int, trigger string, trust *aontu.TrustOptions, base string,
 ) []CompletionItem {
-	a := aontu.New()
-	a.Trust = trust
-	at := a.MembersAt(src, aontu.CursorPosition{Line: line, Character: character})
+	at := newAontu(trust, base).MembersAt(src, aontu.CursorPosition{Line: line, Character: character})
 	if nil != at && ("path" == at.On || 0 < len(at.Members)) {
 		out := make([]CompletionItem, 0, len(at.Members))
 		for _, m := range at.Members {

@@ -8,6 +8,20 @@ each change affects.
 
 ## Unreleased
 
+### The language servers read a relative include from the document's folder
+
+Both servers (ruling 64). An include with a relative path in an open
+document was resolved against the server's working directory, so a
+client had to start the server where the documents' includes were
+relative to. Both servers now resolve it from the document's folder,
+which its `file://` URI names, as `aontu` does at the command line, in
+every feature that evaluates the document. The include root stays the
+workspace root, or the one the initialization options name. A
+document under a virtual file set, or whose folder is not on disk,
+resolves as before. The TypeScript engine gains the `base` option that
+does it, which Go's `NewWithBase` already was, and the functions of
+both libraries that take no `uri` take the folder as `base`.
+
 ### Go's language server applies a trust profile's budgets
 
 Go (ruling 64). The diagnostics of Go's language server evaluated a

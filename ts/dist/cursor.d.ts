@@ -51,6 +51,7 @@ type CursorMembers = {
 };
 type CursorOptions = {
     trust?: TrustOptions;
+    base?: string;
 };
 type DocSymbol = {
     name: string;
