@@ -513,6 +513,26 @@ back; at the root it stays refused, and `&` everywhere. The rows are
 `test/spec/path.tsv`, `endpoint-quoted-segment-is-a-refusal` in
 `test/spec/reach.tsv`, and four `rename` rows in `test/spec/cursor.tsv`.
 
+Ruling 56, its first defect: the condition over two fields answers as
+proposed. A bound whose argument holds `_` reads the member it tries,
+in a `filter` pattern and in a `match` pattern, in both engines. In
+TypeScript `rebuild` in `ts/src/val/PlaceVal.ts` gave the filled bound
+its new arguments but left the `pending` ones it reads; in Go
+`holeIn` and `fillPlace` in `go/place.go` didn't look inside a waiting
+bound at all, so the hole was never filled. So
+`pick(filter($.xs, {a: above(at(_, b))}), a)` is `[3]`,
+`above(sum(pick([_], b)))` reads the member too, and a `match` whose
+pattern is such a bound resolves. `at-condition-bound-reads-nothing`
+became `at-condition-bound-reads-the-member`, beside two more rows in
+`test/spec/at.tsv`, the `filter-bound-*` rows of
+`test/spec/gen-filter.tsv` and the `match-pattern-*-hole` rows of
+`test/spec/gen-match.tsv`. Two readings stay, each the maintainer's to
+change: `{a: above(.b)}` still keeps nothing, since a relative path in
+the pattern stays inside the member and names nothing, as the
+reference says and as routes-k4 pins, so k4's row is unchanged; and
+`above(pick([{b: 1}], b))` is `invalid-arg` on its own, a list being no
+bound's argument, so it keeps nothing in a pattern.
+
 ## C2: a key for each child of `pack`
 
 **Proposed:** `pack(d: map|list, template t: any, template k?: string) : map`
@@ -1016,6 +1036,13 @@ each is the maintainer's to change:
 - The page says that a bound reading the member in a `filter` pattern
   keeps nothing and isn't refused, with k4's route as the example, and
   writes the comparison with `match` and `sub`.
+
+Progress on 2026-11-30, ruling 56. With the bound that holds `_` fixed,
+the page writes the comparison of two fields directly,
+`filter($.xs, { a:above(at(_, b)) })` for k4 and `pick` of it for k5,
+from the rows `at-condition-bound-keeps-the-member` and
+`at-condition-bound-reads-the-member`, and keeps k4's route,
+`{ a:above(.b) }`, as the relative path that reads nothing.
 
 The longer constructions are shown as today's routes and shorten as
 the rest lands: k7, k8 and the outer half of k12, k13 and k17 with C5,

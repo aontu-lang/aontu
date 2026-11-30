@@ -8,6 +8,15 @@ each change affects.
 
 ## Unreleased
 
+### A bound whose argument holds `_` reads the member in a trial
+
+Both ports (ruling 56). `filter($.xs, {a: above(at(_, b))})` kept no
+member, and a `match` whose pattern was such a bound never resolved:
+the fill of the hole didn't reach the arguments a waiting bound reads.
+It now keeps the members whose `a` is above their `b`, as
+`above(sum(pick([_], b)))` does. A relative path in the pattern,
+`{a: above(.b)}`, still names nothing, as the reference says.
+
 ### A `filter` in an `emit` body reads its member
 
 Both ports (ruling 55, the definition's decision 100). A `filter` inside

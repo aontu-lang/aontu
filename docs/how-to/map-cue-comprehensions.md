@@ -399,10 +399,10 @@ any kind. For more information, see
 
 ## Compare two fields of one member
 
-A condition over two fields of one member is a `match` over a
-computed value. `sub` gives the difference of the two fields, the
-pattern `above(0)` tests it, and `maybe($.none)` leaves out a member
-the pattern doesn't admit:
+A condition over two fields of one member is a bound in the `filter`
+pattern whose argument reads the member with `at(_, …)`. In
+`{ a:above(at(_, b)) }`, `at(_, b)` is the `b` of the member the filter
+tries, and `above` tests the member's `a` against it:
 
 <!-- test: quote test/cue/k4.cue -->
 ```cue
@@ -412,15 +412,15 @@ out: [for x in xs if x.a > x.b {x}]
 
 ```aontu
 xs: [{ a:3 b:1 } { a:1 b:2 }]
-out: each($.xs, match(sub(at(_, a), at(_, b)), above(0), _, maybe($.none)))
+out: filter($.xs, { a:above(at(_, b)) })
 ```
 
 ```json
 {"out":[{"a":3,"b":1}],"xs":[{"a":3,"b":1},{"a":1,"b":2}]}
 ```
 
-To keep one field and not the whole member, put `at(_, a)` where `_`
-is:
+To keep one field and not the whole member, `pick` it from what the
+filter keeps:
 
 <!-- test: quote test/cue/k5.cue -->
 ```cue
@@ -430,17 +430,17 @@ out: [for x in xs if x.a > x.b {x.a}]
 
 ```aontu
 xs: [{ a:3 b:1 } { a:1 b:2 }]
-out: each($.xs, match(sub(at(_, a), at(_, b)), above(0), at(_, a), maybe($.none)))
+out: pick(filter($.xs, { a:above(at(_, b)) }), a)
 ```
 
 ```json
 {"out":[3],"xs":[{"a":3,"b":1},{"a":1,"b":2}]}
 ```
 
-Write this comparison with `match`, not with a bound in a `filter`
-pattern. A bound whose argument reads the member, as `above(.b)` and
-`above(at(_, b))` do, reads nothing while `filter` tries the member.
-Such a `filter` keeps no member, and it isn't refused:
+Read the other field with `at(_, b)`, not with a relative path. In the
+pattern, `.b` stays inside the member the filter tries, a place no
+written path names, so it reads nothing there. Such a `filter` keeps no
+member, and it isn't refused:
 
 ```aontu
 xs: [{ a:3 b:1 } { a:1 b:2 }]

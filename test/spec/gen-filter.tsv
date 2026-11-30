@@ -96,6 +96,19 @@ filter-in-emit-member-no-path	gen	l: [1, 2, 3]\np: emit({a: {lim: 2}}, {match: a
 filter-in-emit-piece-splices	gen	l: [1, 2, 3]\np: emit({a: {lim: 2}}, {match: {lim: number}, body: [filter($.l, above(.lim)), 9]})	{"l":[1,2,3],"p":[9]}
 filter-in-emit-piece-splices-reading	gen	x: emit([{a: [{n: 1, m: 1}, {n: 2, m: 3}]}], {match: any, body: [filter(.a, {n: integer, m: .n})]})	{"x":[]}
 filter-in-emit-piece-in-a-list-splices	gen	l: [1, 2, 3]\np: emit({a: {lim: 2}}, {match: {lim: number}, body: [[filter($.l, ..lim)], 9]})	{"l":[1,2,3],"p":[9]}
+# A bound whose argument holds `_` reads the member it tries (ruling 56):
+# the fill reaches the arguments the bound waits on. A relative path in
+# the pattern stays inside the member and names nothing, as routes-k4 of
+# comprehension.tsv pins; a list is no bound's argument.
+filter-bound-hole-at	gen	xs: [{a: 3, b: 1}, {a: 1, b: 2}]\nout: pick(filter($.xs, {a: above(at(_, b))}), a)	{"out":[3],"xs":[{"a":3,"b":1},{"a":1,"b":2}]}
+filter-bound-hole-fold	gen	xs: [{a: 3, b: 1}, {a: 1, b: 2}]\nout: filter($.xs, {a: above(sum(pick([_], b)))})	{"out":[{"a":3,"b":1}],"xs":[{"a":3,"b":1},{"a":1,"b":2}]}
+filter-bound-hole-meet	gen	xs: [{a: 3, b: 1}, {a: 1, b: 2}, {a: 2, b: 2}]\nout: filter($.xs, {a: min(at(_, b)) & max(add(at(_, b), 1))})	{"out":[{"a":2,"b":2}],"xs":[{"a":3,"b":1},{"a":1,"b":2},{"a":2,"b":2}]}
+filter-bound-hole-choice	gen	xs: [{a: 3, b: 1}, {a: 1, b: 2}, {a: 4, b: 2}]\nout: filter($.xs, {a: below(at(_, b)) | 3})	{"out":[{"a":3,"b":1},{"a":1,"b":2}],"xs":[{"a":3,"b":1},{"a":1,"b":2},{"a":4,"b":2}]}
+filter-bound-hole-neq	gen	xs: [{a: 3, b: 3}, {a: 1, b: 2}]\nout: filter($.xs, {a: neq(at(_, b))})	{"out":[{"a":1,"b":2}],"xs":[{"a":3,"b":3},{"a":1,"b":2}]}
+filter-bound-hole-whole-member	gen	xs: [3, 1, 2]\nys: [2, 2, 2]\nout: filter($.xs, above(at($.ys, 0)))	{"out":[3],"xs":[3,1,2],"ys":[2,2,2]}
+filter-bound-relative-names-nothing	gen	xs: [{a: 3, b: 1}, {a: 1, b: 2}]\nout: filter($.xs, {a: above(.b)})	{"out":[],"xs":[{"a":3,"b":1},{"a":1,"b":2}]}
+filter-bound-list-argument	gen	xs: [{a: 3, b: 1}, {a: 1, b: 2}]\nout: filter($.xs, {a: above(pick([{b: 1}], b))})	{"out":[],"xs":[{"a":3,"b":1},{"a":1,"b":2}]}
+bound-list-argument-refused	errc	x: above(pick([{b: 1}], b)) & 3	invalid-arg
 filter-in-pack-member-index	gen	folders: {a: {parent: "-"}, b: {parent: a}, c: {parent: a}, d: {parent: b}}\nsubs: pack($.folders, {id: key(), kids: filter($.folders, {parent: ...id})})	{"folders":{"a":{"parent":"-"},"b":{"parent":"a"},"c":{"parent":"a"},"d":{"parent":"b"}},"subs":{"a":{"id":"a","kids":{"b":{"parent":"a"},"c":{"parent":"a"}}},"b":{"id":"b","kids":{"d":{"parent":"b"}}},"c":{"id":"c","kids":{}},"d":{"id":"d","kids":{}}}}
 #
 # A filter in a call's data or a match's pattern is the call's input, not a

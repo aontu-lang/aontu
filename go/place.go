@@ -377,6 +377,10 @@ func holeIn(v Val, bags bool) bool {
 		}
 	case *PrefVal:
 		return holeIn(n.peg, bags)
+	case *ConstraintVal:
+		if nil != n.pending {
+			return slices.ContainsFunc(n.pending.args, func(a Val) bool { return holeIn(a, bags) })
+		}
 	case *MapVal:
 		for _, k := range n.keys {
 			if bags && holeIn(n.peg[k], bags) {
@@ -437,6 +441,11 @@ func fillPlace(v Val, fill Val) Val {
 		out := *n
 		out.peg = fillPlace(n.peg, fill)
 		out.dc = 0
+		return &out
+	case *ConstraintVal:
+		// A waiting bound reads its arguments from `pending`.
+		out := *n
+		out.pending = &constraintPending{atom: n.pending.atom, args: fillPlaceEach(n.pending.args, fill)}
 		return &out
 	case *MapVal:
 		out := *n
