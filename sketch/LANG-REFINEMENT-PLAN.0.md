@@ -445,6 +445,17 @@ copy moved the bag's `.x` to read from `c`. A waiting `at` now keeps the
 arguments it was written with, as Go's does; ten rows hold it. `pick`
 and the folds share the defect in TypeScript, `b: pick([$.a], y)` with
 `c: $.b` answering a residue where Go answers, and it is not filed.
+Ruling 56's second defect, fixed on 2026-11-30 in both engines: the
+list `pick` or `sort` answers, copied whole into a template,
+`out: each([1, 2], {v: $.b})` with `b: pick([$.a], y)`, was `no_path`
+where the path twin `b: [$.a.y]` generates. Each member kept the
+relative read it was answered from, `.x`, and the copy read it again
+where the member landed. A member a fold answers is now a value read,
+as a reference's copy is, its own relative reads left where it was read
+(`foldMember` in `ts/src/val/AggFuncVal.ts` and `go/agg.go`). The
+`-copied-list-into-each` rows of `test/spec/agg.tsv` and
+`test/spec/sort.tsv` now generate, beside the path twin and a climb out
+of the member, which names nothing in both, as in the twin.
 
 The rows are the 115 of `test/spec/at.tsv`, and the eight `-at` rows of
 `test/spec/comprehension.tsv`, one beside each of k4, k5, k18 to k21,

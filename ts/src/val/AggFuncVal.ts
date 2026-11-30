@@ -206,10 +206,19 @@ class PickFuncVal extends FuncBaseVal {
         return this.place(makeNilErr(ctx, 'pick_key', this, undefined, 'pick',
           { key: name }))
       }
-      peg.push(got.clone(ctx.descend(String(peg.length))))
+      peg.push(foldMember(ctx.descend(String(peg.length)), got))
     }
     return this.place(new ListVal({ peg }, ctx))
   }
+}
+
+
+// A member a fold answers is a value read, as a reference's copy is: its
+// own relative reads stay where it was read.
+function foldMember(ctx: AontuContext, v: Val): Val {
+  const out: any = v.clone(ctx)
+  out.reread = undefined
+  return out
 }
 
 
@@ -364,8 +373,7 @@ class SortFuncVal extends FuncBaseVal {
       return 0 === c ? a.idx - b.idx : dir * c
     })
 
-    const peg: Val[] = rows.map(
-      (r, i) => r.val.clone(ctx.descend(String(i))))
+    const peg: Val[] = rows.map((r, i) => foldMember(ctx.descend(String(i)), r.val))
 
     return this.place(new ListVal({ peg }, ctx))
   }

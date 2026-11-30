@@ -17,6 +17,14 @@ It now keeps the members whose `a` is above their `b`, as
 `above(sum(pick([_], b)))` does. A relative path in the pattern,
 `{a: above(.b)}`, still names nothing, as the reference says.
 
+### A list that `pick` or `sort` answers copies into a template
+
+Both ports (ruling 56). `b: pick([$.a], y)` with `a: {x: 1, y: .x}`,
+copied whole into a template, `each([1, 2], {v: $.b})`, was `no_path`:
+each member read its relative path `.x` again where the copy put it.
+A member a fold answers is now a value read, as a reference's copy is,
+so the copy generates as the path's list `[$.a.y]` does.
+
 ### A `filter` in an `emit` body reads its member
 
 Both ports (ruling 55, the definition's decision 100). A `filter` inside
