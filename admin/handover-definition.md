@@ -190,10 +190,12 @@ when this note was written. What each track holds now:
     definition, while `e: $.d.a` is `{"k": "e"}` in all three. So the
     engines read a path to a key a generator made as the member's
     text, and a path to the member that holds it where the copy
-    stands. Its other rows: with `t: {n: key()}`, `a: {&: $.t, b: {}}`
-    is `incomplete` in the definition and `valid` in both engines, a
-    spread whose template is a path to a map that holds `key()`. Over
-    `t: {n: 1}` the same spread agrees. Its cause has not been read.
+    stands. Its other rows narrow to a spread whose template is a bare
+    name: `%T = {n: key()}` with `a: {&: %T, b: {}}` is `incomplete` in
+    the definition and `valid` in both engines, and so is `&: $.t` over
+    `t: {n: key()}`. Met with anything, `&: %T & {m: 1}`, the spread
+    reads as both engines do, and so it does with `key(0)` in the body
+    or no key. Its cause has not been read.
   - **#1105, found on the way.** A path in the template of an `each`
     or a `pack` reads a `key()` in its target where the instance
     stands in the definition and at the target in both engines, and a
