@@ -239,7 +239,7 @@ func sameMembers(a, b Val, ctx *Ctx, admit bool) bool {
 	return sameKids(a, b, ctx, admit)
 }
 
-var makers = map[string]bool{"pack": true, "each": true, "apply": true, "match": true}
+var makers = map[string]bool{"pack": true, "each": true, "apply": true, "match": true, "emit": true}
 
 func making(v Val) bool {
 	f, ok := v.(*FuncVal)
@@ -1091,6 +1091,7 @@ func emitInstantiate(ctx *Ctx, base []string, node Val, tmpl emitTemplate,
 			return out, nil
 		}
 
+		piece = settleSpliced(ctx, piece, base, islot)
 		if piece.Dc() != DONE {
 			ctx.slot = islot
 			piece = unite(ctx, piece, top())
@@ -1107,6 +1108,24 @@ func emitInstantiate(ctx *Ctx, base []string, node Val, tmpl emitTemplate,
 		}
 	}
 	return out, nil
+}
+
+// A filter the piece splices lands in the list and in no member, so it doesn't wait for one.
+func settleSpliced(ctx *Ctx, v Val, base, slot []string) Val {
+	if l, ok := v.(*ListVal); ok {
+		for i, el := range l.peg {
+			l.peg[i] = settleSpliced(ctx, el, base, append(cp(slot), itoa(i)))
+		}
+		return l
+	}
+	if f, ok := v.(*FuncVal); ok && "filter" == f.name && DONE != f.dc {
+		fed := ctx.feeds
+		ctx.feeds = append(cp(fed), strings.Join(base, "\x00"))
+		defer func() { ctx.feeds = fed }()
+		ctx.slot = slot
+		return unite(ctx, f, top())
+	}
+	return v
 }
 
 // A piece that carries a mark or reads as absence takes no position (rulings 18 and 24).

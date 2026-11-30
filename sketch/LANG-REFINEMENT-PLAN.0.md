@@ -905,6 +905,23 @@ wait there moves rows eh7 and eh9 to eh11 of `test/spec/def-path.tsv`,
 which the definition answers, so that route waits on a ruling. #850
 and #868 still wait on the parser release.
 
+Progress on 2026-11-30, ruling 55, the definition's decision 100. A
+`filter` in an `emit` body reads its member in both engines: `emit` is
+among the generators a filter waits for (`MAKERS` in
+`ts/src/val/FilterFuncVal.ts`, `makers` in `go/generate.go`). The
+earlier attempt's rows moved for a splicing defect, not for the
+reading: a filter that is a body element, or in a list of one, waited
+too, and its answer landed as one element where it should splice, so
+`[filter(.a, …)]` answered `[[]]` for `[]`. Such a filter lands in no
+member, so `emit` now tries it before the piece splices, with its own
+place counted as fed (`settleSpliced` in `ts/src/val/EmitFuncVal.ts`
+and `go/generate.go`), and it reads as it did. With that, no row of
+`test/spec/def-path.tsv` changes in either engine: eh6 to eh11 answer
+as before, `x` being `[]` in both. The 11 rows `filter-in-emit-*` of
+`test/spec/gen-filter.tsv` hold the member read by `..lim`, by `$.`, by a
+bound and by a map condition, a climb that names nothing, a condition
+with no path, and the three splices.
+
 ## C7: pin today's routes
 
 The comparison's probes k1 to k38 are aontu documents that both

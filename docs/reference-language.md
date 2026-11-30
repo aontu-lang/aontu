@@ -1824,6 +1824,13 @@ pairs: emit($.nodes, { match:any body: [each(.items, { v:_ w:.v })] })
 {"nodes": [{"items": [1, 2]}], "pairs": [{"v": 1, "w": 1}, {"v": 2, "w": 2}]}
 ```
 
+A `filter` inside a member of the body waits for that member, as one in
+a member a `pack` or an `each` makes does, so in the body
+`[{lim: 2, f: filter($.l, ..lim)}]` the condition reads the member's
+`lim`. A `filter` written as an element of the body, or of a list in
+it, lands in the answer's list and in no member, so it reads what it
+reads alone, and its answer splices.
+
 The definition reads `emit` by `resolveD` and `emitPlan` in
 [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean), each body
 read for its node and each element where its piece lands

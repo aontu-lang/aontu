@@ -251,6 +251,14 @@ function nodeAddr(sel, key, node) {
 function stands(p) {
     return true !== p.mark.type && true !== p.mark.hide && true !== p.isAbsent;
 }
+// A filter the piece splices lands in the list and in no member, so it doesn't wait for one.
+function settleSpliced(ctx, v, at) {
+    if (true === v.isList) {
+        v.peg = v.peg.map((el) => settleSpliced(ctx, el, at));
+        return v;
+    }
+    return true === v.isFilterFunc && !v.done ? (0, unify_1.unite)((0, FuncBaseVal_1.feeding)(ctx, at), v, (0, top_1.top)(), 'emit') : v;
+}
 function splice(v, out) {
     if (true === v?.isList) {
         for (const el of v.peg) {
@@ -413,6 +421,7 @@ class EmitFuncVal extends FuncBaseVal_1.FuncBaseVal {
             if (undefined !== fail.ref) {
                 return;
             }
+            piece = settleSpliced(elctx, piece, this.path);
             if (!piece.done) {
                 piece = (0, unify_1.unite)(elctx, piece, (0, top_1.top)(), 'emit');
             }

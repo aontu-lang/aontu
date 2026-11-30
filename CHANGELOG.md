@@ -8,6 +8,15 @@ each change affects.
 
 ## Unreleased
 
+### A `filter` in an `emit` body reads its member
+
+Both ports (ruling 55, the definition's decision 100). A `filter` inside
+a member an `emit` body makes now waits for that member, as one in a
+member of `pack`, `each`, `apply` or `match` has since #754, so
+`{lim: 2, f: filter($.l, ..lim)}` in a body reads the member's `lim`
+where it answered `[]`. A `filter` that is itself a body element lands
+in the list and splices as before.
+
 ### A quoted path segment is verbatim, whatever it starts with
 
 Both ports (ruling 57, the definition's decision 101). `$.p."%a"` reads
