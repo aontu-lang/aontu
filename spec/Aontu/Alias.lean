@@ -726,14 +726,44 @@ def Fn.readsData : Fn → Bool
   | .each | .pack | .apply | .emit | .sum | .least | .greatest | .sort | .pick | .join | .at => true
   | _ => false
 
+/-- A map's members as data a call reads: each a mark of its own or
+absence leaves out made optional and `any`. -/
+def dataTopFields : List (String × Bool × Val) → List (String × Bool × Val)
+  | [] => []
+  | (k, o, v) :: fs => (if v.leftOut then (k, true, .any) else (k, o, v)) :: dataTopFields fs
+
+mutual
+/-- A term as data a call reads: each member a mark of its own or
+absence leaves out made optional and `any`, each element a mark of its
+own leaves out dropped, and a mark around the whole cleared, through
+`|`, `*`, `&` and the riders, while each member keeps its own marked
+fields (decision 99). -/
+def Val.dataTop : Val → Val
+  | .map fs spread closed => .map (dataTopFields fs) spread closed
+  | .list items spread closed => .list (items.filter fun x => !x.marked) spread closed
+  | .or arms => .or (dataTopArms arms)
+  | .pref r x => .pref r x.dataTop
+  | .meet a b => .meet a.dataTop b.dataTop
+  | .ride .type v _ => v.dataTop
+  | .ride .hide v _ => v.dataTop
+  | .ride k v r => .ride k v.dataTop r
+  | .link v t => .link v.dataTop t
+  | v => v
+
+def dataTopArms : List (ℕ × Val) → List (ℕ × Val)
+  | [] => []
+  | (r, a) :: as => (r, a.dataTop) :: dataTopArms as
+end
+
 /-- A name's value as data a call reads: the meet of its bodies as the
 output has it, each member and element a mark of its own leaves out
-left out (`Val.visible`), and the other marks cleared (#1069). A
-reference elsewhere copies the marked members too (`Decls.env`). -/
+left out (#1069), and each member handed on with its own marked fields
+(`Val.dataTop`, decision 99). A reference elsewhere copies the marked
+members too (`Decls.env`). -/
 def Decls.envData (ds : Decls) (n : String) : Option Val :=
   match ds.bodies n with
   | [] => none
-  | v :: vs => some (vs.foldl .meet v).unident.visible.unmark
+  | v :: vs => some (vs.foldl .meet v).unident.dataTop
 
 /-- A term as data a call reads: a name that is not recursive as its
 value read as data (`Decls.envData`), and any other term as written. -/
@@ -1481,6 +1511,15 @@ theorem Val.unguardedRefs_visible (v : Val) : v.visible.unguardedRefs = v.unguar
     | trivial
     | simp_all only [Val.visible, visibleArms, Val.unguardedRefs, unguardedArms]
 
+/-- Reading a term as data keeps the names it reaches. -/
+theorem Val.unguardedRefs_dataTop (v : Val) : v.dataTop.unguardedRefs = v.unguardedRefs := by
+  induction v using Val.dataTop.induct
+    (motive_2 := fun arms => unguardedArms (dataTopArms arms) = unguardedArms arms)
+  all_goals first
+    | trivial
+    | simp_all only [Val.dataTop, dataTopArms, Val.unguardedRefs, unguardedArms]
+    | (rw [Val.dataTop.eq_def]; split <;> simp_all [Val.unguardedRefs])
+
 /-- A name's value read as data reaches the names its value does. -/
 theorem Decls.envData_env {ds : Decls} {k : String} {b : Val} (h : ds.envData k = some b) :
     ∃ b', ds.env k = some b' ∧ b.unguardedRefs = b'.unguardedRefs := by
@@ -1491,7 +1530,7 @@ theorem Decls.envData_env {ds : Decls} {k : String} {b : Val} (h : ds.envData k 
   · rename_i v vs hb
     cases h
     rw [hb]
-    exact ⟨_, rfl, by rw [Val.unguardedRefs_unmark, Val.unguardedRefs_visible, Val.unguardedRefs_unmark]⟩
+    exact ⟨_, rfl, by rw [Val.unguardedRefs_dataTop, Val.unguardedRefs_unmark]⟩
 
 /-- A term read as data is itself, or a name's value read as data. -/
 theorem Decls.dataArg_cases (ds : Decls) (a : Val) :
@@ -2471,6 +2510,47 @@ theorem Val.CheckableA.dropMarks {v : Val} (h : v.CheckableA) : v.dropMarks.Chec
   | case7 v h1 h2 h3 h4 h5 h6 => rw [Val.dropMarks.eq_7 v h1 h2 h3 h4 h5 h6]; exact h
 
 /-- Clearing the marks keeps a body checkable. -/
+theorem mem_dataTopFields {k : String} {o : Bool} {w : Val} :
+    ∀ {fs : List (String × Bool × Val)}, (k, o, w) ∈ dataTopFields fs → w = .any ∨ ∃ o', (k, o', w) ∈ fs
+  | [], h => by simp [dataTopFields] at h
+  | (k', o', v') :: fs, h => by
+    simp only [dataTopFields, List.mem_cons] at h
+    rcases h with h | h
+    · split at h
+      · simp only [Prod.mk.injEq] at h
+        exact .inl h.2.2
+      · simp only [Prod.mk.injEq] at h
+        obtain ⟨rfl, -, rfl⟩ := h
+        exact .inr ⟨o', List.mem_cons_self⟩
+    · rcases mem_dataTopFields h with h | ⟨o'', h⟩
+      · exact .inl h
+      · exact .inr ⟨o'', List.mem_cons_of_mem _ h⟩
+
+theorem mem_dataTopArms {arms : List (ℕ × Val)} {r : ℕ} {b : Val} :
+    (r, b) ∈ dataTopArms arms ↔ ∃ a, (r, a) ∈ arms ∧ b = a.dataTop :=
+  mem_mapArms rfl fun _ _ _ => rfl
+
+/-- A term the checker can read reads as data it can read. -/
+theorem Val.CheckableA.dataTop {v : Val} (h : v.CheckableA) : v.dataTop.CheckableA := by
+  induction h with
+  | @map fs spread closed hf hs _ _ =>
+    refine .map (fun k o w hm => ?_) hs
+    rcases mem_dataTopFields hm with rfl | ⟨o', h'⟩
+    · exact .any
+    · exact hf k o' w h'
+  | @list items spread closed hi hs _ _ =>
+    exact .list (fun w hw => hi w (List.mem_filter.mp hw).1) hs
+  | @or arms _ ih =>
+    refine .or fun r b hm => ?_
+    obtain ⟨a, ha, rfl⟩ := mem_dataTopArms.mp hm
+    exact ih r a ha
+  | pref _ ih => exact .pref ih
+  | meet _ _ iha ihb => exact .meet iha ihb
+  | @ride k v r _ ih =>
+    cases k <;> simp only [Val.dataTop] <;> first | exact ih | exact .ride ih
+  | link _ ht ih _ => exact .link ih ht
+  | _ => simp only [Val.dataTop]; constructor <;> assumption
+
 theorem Val.CheckableA.unmark {v : Val} (h : v.CheckableA) : v.unmark.CheckableA := by
   induction h with
   | @map fs spread closed _ _ ihf ihs =>
@@ -2637,7 +2717,7 @@ theorem Decls.envData_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.2.Chec
         exact ih (.meet v w) (.meet hv (hws w (List.mem_cons_self)))
           (fun w' hw' => hws w' (List.mem_cons_of_mem _ hw'))
     exact (Val.checkableA_unident
-      (this vs v (hall v (List.mem_cons_self)) (fun w hw => hall w (List.mem_cons_of_mem _ hw)))).visible.unmark
+      (this vs v (hall v (List.mem_cons_self)) (fun w hw => hall w (List.mem_cons_of_mem _ hw)))).dataTop
 
 /-- The table an `emit` call the checker can read holds is a term it can
 read. -/

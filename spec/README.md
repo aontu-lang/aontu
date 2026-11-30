@@ -94,10 +94,7 @@ not yet built, or, where neither owns it, on the issue that tracks it:
   `*1` it has the shape of, and `(*1 | string) & integer`, a preferred
   arm the meet leaves alone, reads as a choice, each the other way
   round in both ports (#1026);
-- a marked field of a member that the key of `pack(d, t, k)` reads with
-  `at`, which both ports read, where the definition reads a generator's
-  source as the output has it (#1069), without the field; and a
-  relative path in the template or the key of a `pack` with a key,
+- a relative path in the template or the key of a `pack` with a key,
   which the reading of a template's relative paths (`Val.genTemplate`,
   `ntArgs`) doesn't take yet;
 - an `at` whose data is an `at` with a key of another kind, under

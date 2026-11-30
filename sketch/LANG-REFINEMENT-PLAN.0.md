@@ -609,6 +609,11 @@ in `t` or `k` of a call with three arguments, which the definition's
 reading of a template's relative paths (`Val.genTemplate`, `ntArgs`)
 doesn't yet take.
 
+The first is ruled (ruling 54) and built in the definition on
+2026-11-30: a call's data keeps each member's own marked fields
+(`Val.dataTop`), so `at(_, n)` keys the child as `p`, and rows mk0 to
+mk74 of `test/spec/def-path.tsv` hold both engines to it, unchanged.
+
 ## C3: a position as an integer
 
 **Proposed:** `index(up?: integer|biginteger) : integer`

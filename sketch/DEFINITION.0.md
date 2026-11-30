@@ -3694,7 +3694,14 @@ until the phase that encodes it lands.
    hands each member to its template with the member's own marked
    fields kept, and drops only the marked members themselves, as ruling
    3 of the plan needs; the same holds for the two-argument `pack` and
-   for `each`. The definition moves.
+   for `each`. The definition moves. **Built 2026-11-30**: data a call
+   reads (`Decls.envData` in `spec/Aontu/Alias.lean`) is read through
+   `Val.dataTop`, which leaves out a marked member and keeps each
+   member's own marked fields, marks and all, where `Val.visible` and
+   `Val.unmark` had cleared them at every depth; rows mk0 to mk74 of
+   `test/spec/def-path.tsv` hold the definition and both engines to
+   it, through `pack` with a key and without, `each`, `apply`, `emit`,
+   `pick` and a `filter`'s source, and no engine changed.
 100. **A `filter` in an `emit` body.** Raised 2026-11-27 by #754's fix,
    which made a filter in a member that `pack`, `each`, `apply` or
    `match` makes read that member, and left `emit` out because rows eh6

@@ -5065,6 +5065,86 @@ am68	verdict	"xs": [{"n": 1}, {}, {"n": 3}], "out": each($.xs, maybe((at(_, "n")
 am69	verdict	"xs": [{"n": 1}, {}, {"n": 3}], "out": each($.xs, maybe((at(_, "n")) & (integer)))	{"out": [1, 0, 3]}	{"verdict":"invalid"}
 am70	verdict	"xs": [{"n": 1}, {}, {"n": 3}], "out": each($.xs, maybe((at(_, "n")) & (integer)))	{"out": [1, 0, 3]}	{"verdict":"invalid","opts":{"noFill":true}}
 am71	verdict	"xs": [{"n": 1}, {}, {"n": 3}], "out": each($.xs, maybe((at(_, "n")) & (integer)))	{"out": [1, 0, 3]}	{"verdict":"invalid","opts":{"partial":true}}
+# A generator hands each member to its template with the member's own marked
+# fields kept and drops only the marked members themselves (decision 99), in
+# rows mk0 on: at stepping to a hide() or type() field, _ copying it still
+# marked and a meet reaching it, through pack with a key and without, each,
+# apply, emit and a filter's source.
+mk0	verdict	"m": {"a": {"n": hide("p"), "v": 1}}, "out": pack($.m, _, at(_, "n"))	{"out": {"p": {"v": 1}}}	{"verdict":"valid"}
+mk1	verdict	"m": {"a": {"n": hide("p"), "v": 1}}, "out": pack($.m, _, at(_, "n"))	{"out": {"p": {"v": 1}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+mk2	verdict	"m": {"a": {"n": hide("p"), "v": 1}}, "out": pack($.m, _, at(_, "n"))	{"out": {"p": {"v": 1}}}	{"verdict":"valid","opts":{"partial":true}}
+mk3	verdict	"m": {"a": {"n": hide("p"), "v": 1}}, "out": pack($.m, _, at(_, "n"))	{"out": {"a": {"v": 1}}}	{"verdict":"valid"}
+mk4	verdict	"m": {"a": {"n": hide("p"), "v": 1}}, "out": pack($.m, _, at(_, "n"))	{"out": {"a": {"v": 1}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+mk5	verdict	"m": {"a": {"n": hide("p"), "v": 1}}, "out": pack($.m, _, at(_, "n"))	{"out": {"a": {"v": 1}}}	{"verdict":"valid","opts":{"partial":true}}
+mk6	verdict	"m": {"a": {"n": type("p"), "v": 1}}, "out": pack($.m, _, at(_, "n"))	{"out": {"p": {"v": 1}}}	{"verdict":"valid"}
+mk7	verdict	"m": {"a": {"n": type("p"), "v": 1}}, "out": pack($.m, _, at(_, "n"))	{"out": {"p": {"v": 1}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+mk8	verdict	"m": {"a": {"n": type("p"), "v": 1}}, "out": pack($.m, _, at(_, "n"))	{"out": {"p": {"v": 1}}}	{"verdict":"valid","opts":{"partial":true}}
+mk9	verdict	"m": {"a": {"n": type("p"), "v": 1}}, "out": pack($.m, _, at(_, "n"))	{"out": {"a": {"v": 1}}}	{"verdict":"valid"}
+mk10	verdict	"m": {"a": {"n": type("p"), "v": 1}}, "out": pack($.m, _, at(_, "n"))	{"out": {"a": {"v": 1}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+mk11	verdict	"m": {"a": {"n": type("p"), "v": 1}}, "out": pack($.m, _, at(_, "n"))	{"out": {"a": {"v": 1}}}	{"verdict":"valid","opts":{"partial":true}}
+mk12	verdict	"m": {"a": {"n": hide("p"), "v": 1}}, "out": pack($.m, at(_, "v"), at(_, "n"))	{"out": {"p": 1}}	{"verdict":"valid"}
+mk13	verdict	"m": {"a": {"n": hide("p"), "v": 1}}, "out": pack($.m, at(_, "v"), at(_, "n"))	{"out": {"p": 1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+mk14	verdict	"m": {"a": {"n": hide("p"), "v": 1}}, "out": pack($.m, at(_, "v"), at(_, "n"))	{"out": {"p": 1}}	{"verdict":"valid","opts":{"partial":true}}
+mk15	verdict	"m": {"a": {"n": hide("p"), "v": 1}}, "out": pack($.m, at(_, "n"))	{"out": {"a": "p"}}	{"verdict":"valid"}
+mk16	verdict	"m": {"a": {"n": hide("p"), "v": 1}}, "out": pack($.m, at(_, "n"))	{"out": {"a": "p"}}	{"verdict":"incomplete","opts":{"noFill":true}}
+mk17	verdict	"m": {"a": {"n": hide("p"), "v": 1}}, "out": pack($.m, at(_, "n"))	{"out": {"a": "p"}}	{"verdict":"valid","opts":{"partial":true}}
+mk18	verdict	"m": {"a": {"n": hide("p"), "v": 1}}, "out": pack($.m, at(_, "n"))	{"out": {"a": "q"}}	{"verdict":"invalid"}
+mk19	verdict	"m": {"a": {"n": hide("p"), "v": 1}}, "out": pack($.m, at(_, "n"))	{"out": {"a": "q"}}	{"verdict":"invalid","opts":{"noFill":true}}
+mk20	verdict	"m": {"a": {"n": hide("p"), "v": 1}}, "out": pack($.m, at(_, "n"))	{"out": {"a": "q"}}	{"verdict":"invalid","opts":{"partial":true}}
+mk21	verdict	"m": {"a": {"n": type("p"), "v": 1}}, "out": pack($.m, at(_, "n"))	{"out": {"a": "p"}}	{"verdict":"valid"}
+mk22	verdict	"m": {"a": {"n": type("p"), "v": 1}}, "out": pack($.m, at(_, "n"))	{"out": {"a": "p"}}	{"verdict":"incomplete","opts":{"noFill":true}}
+mk23	verdict	"m": {"a": {"n": type("p"), "v": 1}}, "out": pack($.m, at(_, "n"))	{"out": {"a": "p"}}	{"verdict":"valid","opts":{"partial":true}}
+mk24	verdict	"m": {"a": {"n": hide("p"), "v": 1}}, "out": pack($.m, _)	{"out": {"a": {"v": 1}}}	{"verdict":"valid"}
+mk25	verdict	"m": {"a": {"n": hide("p"), "v": 1}}, "out": pack($.m, _)	{"out": {"a": {"v": 1}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+mk26	verdict	"m": {"a": {"n": hide("p"), "v": 1}}, "out": pack($.m, _)	{"out": {"a": {"v": 1}}}	{"verdict":"valid","opts":{"partial":true}}
+mk27	verdict	"m": {"a": {"n": hide("p"), "v": 1}}, "out": pack($.m, _)	{"out": {"a": {"n": "p", "v": 1}}}	{"verdict":"valid"}
+mk28	verdict	"m": {"a": {"n": hide("p"), "v": 1}}, "out": pack($.m, _)	{"out": {"a": {"n": "p", "v": 1}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+mk29	verdict	"m": {"a": {"n": hide("p"), "v": 1}}, "out": pack($.m, _)	{"out": {"a": {"n": "p", "v": 1}}}	{"verdict":"valid","opts":{"partial":true}}
+mk30	verdict	"xs": [{"n": hide(1), "v": 1}], "out": each($.xs, at(_, "n"))	{"out": [1]}	{"verdict":"valid"}
+mk31	verdict	"xs": [{"n": hide(1), "v": 1}], "out": each($.xs, at(_, "n"))	{"out": [1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+mk32	verdict	"xs": [{"n": hide(1), "v": 1}], "out": each($.xs, at(_, "n"))	{"out": [1]}	{"verdict":"valid","opts":{"partial":true}}
+mk33	verdict	"xs": [{"n": hide(1), "v": 1}], "out": each($.xs, at(_, "n"))	{"out": []}	{"verdict":"valid"}
+mk34	verdict	"xs": [{"n": hide(1), "v": 1}], "out": each($.xs, at(_, "n"))	{"out": []}	{"verdict":"incomplete","opts":{"noFill":true}}
+mk35	verdict	"xs": [{"n": hide(1), "v": 1}], "out": each($.xs, at(_, "n"))	{"out": []}	{"verdict":"valid","opts":{"partial":true}}
+mk36	verdict	"xs": [{"n": type(1), "v": 1}], "out": each($.xs, at(_, "n"))	{"out": [1]}	{"verdict":"valid"}
+mk37	verdict	"xs": [{"n": type(1), "v": 1}], "out": each($.xs, at(_, "n"))	{"out": [1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+mk38	verdict	"xs": [{"n": type(1), "v": 1}], "out": each($.xs, at(_, "n"))	{"out": [1]}	{"verdict":"valid","opts":{"partial":true}}
+mk39	verdict	"xs": [{"n": type({"q": 1}), "v": 1}], "out": each($.xs, at(_, "n"))	{"out": [{"q": 1}]}	{"verdict":"valid"}
+mk40	verdict	"xs": [{"n": type({"q": 1}), "v": 1}], "out": each($.xs, at(_, "n"))	{"out": [{"q": 1}]}	{"verdict":"incomplete","opts":{"noFill":true}}
+mk41	verdict	"xs": [{"n": type({"q": 1}), "v": 1}], "out": each($.xs, at(_, "n"))	{"out": [{"q": 1}]}	{"verdict":"valid","opts":{"partial":true}}
+mk42	verdict	"xs": [{"n": hide(1), "v": 1}], "out": each($.xs, _)	{"out": [{"v": 1}]}	{"verdict":"valid"}
+mk43	verdict	"xs": [{"n": hide(1), "v": 1}], "out": each($.xs, _)	{"out": [{"v": 1}]}	{"verdict":"incomplete","opts":{"noFill":true}}
+mk44	verdict	"xs": [{"n": hide(1), "v": 1}], "out": each($.xs, _)	{"out": [{"v": 1}]}	{"verdict":"valid","opts":{"partial":true}}
+mk45	verdict	"xs": [{"n": hide(1), "v": 1}], "out": each($.xs, (_) & ({"n": 1}))	{"out": [{"v": 1}]}	{"verdict":"valid"}
+mk46	verdict	"xs": [{"n": hide(1), "v": 1}], "out": each($.xs, (_) & ({"n": 1}))	{"out": [{"v": 1}]}	{"verdict":"incomplete","opts":{"noFill":true}}
+mk47	verdict	"xs": [{"n": hide(1), "v": 1}], "out": each($.xs, (_) & ({"n": 1}))	{"out": [{"v": 1}]}	{"verdict":"valid","opts":{"partial":true}}
+mk48	verdict	"xs": [{"n": hide(1), "v": 1}], "out": each($.xs, (_) & ({"n": 1}))	{"out": [{"n": 1, "v": 1}]}	{"verdict":"valid"}
+mk49	verdict	"xs": [{"n": hide(1), "v": 1}], "out": each($.xs, (_) & ({"n": 1}))	{"out": [{"n": 1, "v": 1}]}	{"verdict":"incomplete","opts":{"noFill":true}}
+mk50	verdict	"xs": [{"n": hide(1), "v": 1}], "out": each($.xs, (_) & ({"n": 1}))	{"out": [{"n": 1, "v": 1}]}	{"verdict":"valid","opts":{"partial":true}}
+mk51	verdict	"xs": [{"n": hide(1), "v": 1}], "out": each($.xs, (_) & ({"n": 2}))	{}	{"verdict":"error"}
+mk52	verdict	"xs": [{"n": hide(1), "v": 1}], "out": each($.xs, (_) & ({"n": 2}))	{}	{"verdict":"error","opts":{"noFill":true}}
+mk53	verdict	"xs": [{"n": hide(1), "v": 1}], "out": each($.xs, (_) & ({"n": 2}))	{}	{"verdict":"error","opts":{"partial":true}}
+mk54	verdict	"xs": [hide({"n": 1}), {"n": 2}], "out": each($.xs, at(_, "n"))	{"out": [2]}	{"verdict":"valid"}
+mk55	verdict	"xs": [hide({"n": 1}), {"n": 2}], "out": each($.xs, at(_, "n"))	{"out": [2]}	{"verdict":"incomplete","opts":{"noFill":true}}
+mk56	verdict	"xs": [hide({"n": 1}), {"n": 2}], "out": each($.xs, at(_, "n"))	{"out": [2]}	{"verdict":"valid","opts":{"partial":true}}
+mk57	verdict	"x": {"n": hide(1), "v": 1}, "out": apply($.x, at(_, "n"))	{"out": 1}	{"verdict":"valid"}
+mk58	verdict	"x": {"n": hide(1), "v": 1}, "out": apply($.x, at(_, "n"))	{"out": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+mk59	verdict	"x": {"n": hide(1), "v": 1}, "out": apply($.x, at(_, "n"))	{"out": 1}	{"verdict":"valid","opts":{"partial":true}}
+mk60	verdict	"x": {"n": hide(1), "v": 1}, "out": apply($.x, _)	{"out": {"v": 1}}	{"verdict":"valid"}
+mk61	verdict	"x": {"n": hide(1), "v": 1}, "out": apply($.x, _)	{"out": {"v": 1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+mk62	verdict	"x": {"n": hide(1), "v": 1}, "out": apply($.x, _)	{"out": {"v": 1}}	{"verdict":"valid","opts":{"partial":true}}
+mk63	verdict	"xs": [{"n": hide(1), "v": 1}], "out": emit($.xs, {"match": any, "body": [at(_, "n")]})	{"out": [1]}	{"verdict":"valid"}
+mk64	verdict	"xs": [{"n": hide(1), "v": 1}], "out": emit($.xs, {"match": any, "body": [at(_, "n")]})	{"out": [1]}	{"verdict":"incomplete","opts":{"noFill":true}}
+mk65	verdict	"xs": [{"n": hide(1), "v": 1}], "out": emit($.xs, {"match": any, "body": [at(_, "n")]})	{"out": [1]}	{"verdict":"valid","opts":{"partial":true}}
+mk66	verdict	"xs": [{"n": hide(1), "v": 1}, {"n": 2, "v": 2}], "out": pick($.xs, "n")	{"out": [2]}	{"verdict":"valid"}
+mk67	verdict	"xs": [{"n": hide(1), "v": 1}, {"n": 2, "v": 2}], "out": pick($.xs, "n")	{"out": [2]}	{"verdict":"incomplete","opts":{"noFill":true}}
+mk68	verdict	"xs": [{"n": hide(1), "v": 1}, {"n": 2, "v": 2}], "out": pick($.xs, "n")	{"out": [2]}	{"verdict":"valid","opts":{"partial":true}}
+mk69	verdict	"xs": [{"n": hide(1), "v": 1}, {"n": 2, "v": 2}], "out": filter($.xs, {"n": 2})	{"out": [{"n": 2, "v": 2}]}	{"verdict":"valid"}
+mk70	verdict	"xs": [{"n": hide(1), "v": 1}, {"n": 2, "v": 2}], "out": filter($.xs, {"n": 2})	{"out": [{"n": 2, "v": 2}]}	{"verdict":"incomplete","opts":{"noFill":true}}
+mk71	verdict	"xs": [{"n": hide(1), "v": 1}, {"n": 2, "v": 2}], "out": filter($.xs, {"n": 2})	{"out": [{"n": 2, "v": 2}]}	{"verdict":"valid","opts":{"partial":true}}
+mk72	verdict	"xs": [{"n": hide(1), "v": 1}, {"n": 2, "v": 2}], "out": filter($.xs, {"n": 1})	{"out": [{"v": 1}]}	{"verdict":"valid"}
+mk73	verdict	"xs": [{"n": hide(1), "v": 1}, {"n": 2, "v": 2}], "out": filter($.xs, {"n": 1})	{"out": [{"v": 1}]}	{"verdict":"incomplete","opts":{"noFill":true}}
+mk74	verdict	"xs": [{"n": hide(1), "v": 1}, {"n": 2, "v": 2}], "out": filter($.xs, {"n": 1})	{"out": [{"v": 1}]}	{"verdict":"valid","opts":{"partial":true}}
 # A bare close() and a bare open() beside path references follow in rows
 # dirp0 on: a sealed place's copy sealed, close() beside a reference sealing
 # the terms read there, open() beside one lifting the target's seal, and
