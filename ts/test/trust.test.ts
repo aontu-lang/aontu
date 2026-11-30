@@ -238,6 +238,23 @@ describe('trust-budget', () => {
       Assert.equal(firstCode(() => new Aontu().generate(src)), undefined, src)
     }
   })
+
+  // Mirrors TestTrustRangeBudgetCountsEveryCall in go/trust_test.go.
+  test('range-budget-counts-every-call', () => {
+    for (const [src, range, code] of [
+      ['x: range(3)', 2, 'range_budget'],
+      ['x: range(3)', 3, undefined],
+      ['a: range(2)\nb: range(2)', 3, 'range_budget'],
+      ['x: each(range(2), range(2))', 6, undefined],
+      ['x: each(range(2), range(2))', 5, 'range_budget'],
+      ['x: range(100001)', 100001, undefined],
+    ] as [string, number, string | undefined][]) {
+      Assert.equal(
+        firstCode(() => new Aontu({ trust: { budget: { range } } }).generate(src)),
+        code, src + ' under ' + range)
+    }
+    Assert.equal(firstCode(() => new Aontu().generate('x: range(100001)')), 'range_budget')
+  })
 })
 
 

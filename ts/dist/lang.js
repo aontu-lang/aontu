@@ -73,6 +73,7 @@ const EachFuncVal_1 = require("./val/EachFuncVal");
 const ApplyFuncVal_1 = require("./val/ApplyFuncVal");
 const FilterFuncVal_1 = require("./val/FilterFuncVal");
 const AtFuncVal_1 = require("./val/AtFuncVal");
+const RangeFuncVal_1 = require("./val/RangeFuncVal");
 const MatchFuncVal_1 = require("./val/MatchFuncVal");
 const EmitFuncVal_1 = require("./val/EmitFuncVal");
 const StrFuncVal_1 = require("./val/StrFuncVal");
@@ -676,6 +677,7 @@ help isolate the syntax error.`,
         maybe: MaybeFuncVal_1.MaybeFuncVal,
         pick: AggFuncVal_1.PickFuncVal,
         at: AtFuncVal_1.AtFuncVal,
+        range: RangeFuncVal_1.RangeFuncVal,
         sort: AggFuncVal_1.SortFuncVal,
         join: AggFuncVal_1.JoinFuncVal,
         emit: EmitFuncVal_1.EmitFuncVal,

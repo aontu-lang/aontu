@@ -383,8 +383,8 @@ func filledFindings(generated any, unified Val, dataSrc string,
 	ownA.ExactNumbers = options.ExactNumbers
 	parsed, _ := ownA.Parse(dataSrc)
 	stampURL(parsed, prov.dataURL)
-	ownCtx := &Ctx{root: parsed, vars: hostVals(options.HostVars), src: dataSrc,
-		collect: true}
+	ownCtx := (&Ctx{root: parsed, vars: hostVals(options.HostVars), src: dataSrc,
+		collect: true}).budgeted(options.Trust)
 	own := unifyRoot(parsed, ownCtx)
 	if 0 < len(ownCtx.err) {
 		out := []VetFinding{}
@@ -645,8 +645,8 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 			Findings:  []VetFinding{pointed(parseFinding(schemaURL, VetRoleSchema, perr), nil)},
 		}
 	}
-	schemaCtx := &Ctx{root: schemaParsed, vars: hostVals(options.HostVars),
-		src: schemaSrc, collect: true}
+	schemaCtx := (&Ctx{root: schemaParsed, vars: hostVals(options.HostVars),
+		src: schemaSrc, collect: true}).budgeted(options.Trust)
 	schemaVal := unifyRoot(schemaParsed, schemaCtx)
 	schemaCtx.root = schemaVal
 	held := nilWithin(schemaVal)
@@ -773,8 +773,8 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 			options.ReadByExtension)
 		coverA.ExactNumbers = options.ExactNumbers
 		if parsed, cerr := coverA.Parse(dataSrc); nil == cerr {
-			coverCtx := &Ctx{root: parsed, vars: hostVals(options.HostVars),
-				src: dataSrc, collect: true}
+			coverCtx := (&Ctx{root: parsed, vars: hostVals(options.HostVars),
+				src: dataSrc, collect: true}).budgeted(options.Trust)
 			settled := unifyRoot(parsed, coverCtx)
 			// A data document that does not stand alone is already
 			// reported by the meet below; here it falls back to what was
@@ -829,8 +829,8 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 
 	pair := newConjunct([]Val{meetAnchor, dataVal})
 	pair.path = anchorSegs(options.At)
-	ctx := &Ctx{root: pair, vars: hostVals(options.HostVars), src: dataSrc,
-		collect: true}
+	ctx := (&Ctx{root: pair, vars: hostVals(options.HostVars), src: dataSrc,
+		collect: true}).budgeted(options.Trust)
 	if "" != options.At {
 		ctx.fixroot = schemaVal
 	}

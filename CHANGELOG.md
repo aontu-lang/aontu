@@ -8,6 +8,31 @@ each change affects.
 
 ## Unreleased
 
+### `range`: a loop driven by a number
+
+A new built-in, in both engines. `range(n)` is the list of the integers
+from `0` up to, and not including, `n`, so `each(range($.n), "node-" +
+_)` makes one member for each, and `range` with `at` reads a list by
+position: a slice, or each member against the one before it. `range(0)`
+is `[]`. A count below zero, and a count that is not an integer, are
+`func_arg`. The members every `range` of one evaluation makes are
+counted against a new budget, `trust.budget.range` (TypeScript) or
+`TrustBudget.Range` (Go), 100000 unless a host raises it; past it the
+call is refused as `range_budget`, a new code of class `budget`, and the
+list is never cut short. Clause 2 of the trust contract gains the
+budget. Go's `vet` now reads a trust profile's budgets, as TypeScript's
+does. `test/spec/range.tsv` holds both engines to 49 rows,
+`test/spec/budget.tsv` pins the budget from both sides, and
+`test/spec/comprehension.tsv` gains the `range` spelling beside k30 to
+k32, k35 and k36.
+
+### The refusal of a bad case range says `resolve`
+
+Both ports (#313, ruling 50). `upper(1, 2)` and `lower(1, 2)`, a range
+on a number, were headed "Cannot range values" in TypeScript and
+"Cannot resolve value" in Go. TypeScript now says what Go does, and
+names the argument alone, as Go does.
+
 ### A path nested in a relation's template reads where the template lands
 
 Both ports (#1007). An absolute path below the root of a `relate()`

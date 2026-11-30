@@ -103,8 +103,9 @@ var funcSet = map[string]bool{
 	// Projection, which is what lets the aggregates reach a bag of
 	// RECORDS. Not a clever each template -- each MEETS each child, and
 	// a meet cannot select.
-	"pick": true,
-	"at":   true,
+	"pick":  true,
+	"at":    true,
+	"range": true,
 	// Ordering, which generation cannot supply.
 	"sort": true,
 	// G9 phase 2: the fold to a STRING. sum folds with add; this folds
@@ -743,6 +744,8 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 		return project(ctx, f, base, args[0], args[1])
 	case "at":
 		return atFunc(ctx, f, base, args)
+	case "range":
+		return rangeFunc(ctx, f, base, args)
 	case "maybe":
 		if len(args) < 1 { //coverage:ignore arity {1,1} is refused at parse
 			return makeNilErr(ctx, "invalid-arg", f, nil)

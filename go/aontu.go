@@ -17,6 +17,7 @@ type TrustBudget struct {
 	Depth  int // structural recursion depth (default 1000)
 	Alias  int // expanded alias nodes (default 1000000)
 	Trials int // admission trials (default 100000)
+	Range  int
 }
 
 type TrustOptions struct {
@@ -212,12 +213,7 @@ func (a *Aontu) unifyCtxReads(v Val, vars map[string]Val, src string,
 	}
 	ctx := &Ctx{root: v, vars: vars, src: src, file: a.File, reads: reads,
 		texts: texts}
-	if nil != a.Trust {
-		ctx.budgetPasses = a.Trust.Budget.Passes
-		ctx.budgetDepth = a.Trust.Budget.Depth
-		ctx.budgetAlias = a.Trust.Budget.Alias
-		ctx.budgetTrials = a.Trust.Budget.Trials
-	}
+	ctx.budgeted(a.Trust)
 	res := unifyRoot(v, ctx)
 	ctx.root = res
 	a.Graph = GraphOf(res)

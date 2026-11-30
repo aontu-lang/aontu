@@ -742,6 +742,54 @@ the last.
     machine that ran the probes. The other readings were a smaller
     default, or a count for each call.
 
+Progress on 2026-11-30. C4 is built in both engines. `range(n)` is
+`RangeFuncVal` in `ts/src/val/RangeFuncVal.ts` and `rangeFunc` in
+`go/range.go`, declared in `test/spec/signature.tsv` as
+`range(n: integer|biginteger) : list` and named in the four grammars,
+the copies the build makes and both language servers' rosters; the
+signature help reads the declaration. The budget is `range` in
+`trust.budget` (TypeScript) and `Range` in `TrustBudget` (Go), counted
+in the state the admission trials keep, and `range_budget` is
+registered, class `budget`, with one hint in both ports. Clause 2 of
+the trust contract, its code table and the trust tests of both ports
+gain it. Before it, #313: TypeScript's refusal of `upper(1, 2)` now
+reads "Cannot resolve value", with the argument alone in its frame, as
+Go's does, pinned by three rows of `test/spec/error.tsv`.
+
+The rows are `test/spec/range.tsv`, 49 of them, three `budget-range-*`
+rows of `test/spec/budget.tsv`, which hold the default from both sides
+as ruling 11 asks, and a `-range` row beside each of k30, k31, k32, k35
+and k36 in `test/spec/comprehension.tsv`. Every expectation is the
+answer both engines gave. The comprehension guide shows the `range`
+spelling beside the written-list routes of the loop and of the slice
+and the neighbour idioms, each fence a row's agreed form.
+
+Five things were settled in the building, each the maintainer's to
+change:
+
+- **A negative count is `func_arg`**, the signature gate's code, with
+  the gate's details, so the message names argument 1 and its value.
+  The section names no code for it, and `range_budget` is class
+  `budget`, which a negative count can't be: no budget admits it. The
+  other readings were `invalid-arg`, or a code of its own.
+- **The count is once for each place and count**: a call read again at
+  its place, in a later pass or a trial, is not counted again, as a
+  trial isn't. Two calls at one place with one count count once, so
+  `x: range(3) & range(3)` counts three.
+- **No start and no step.** The section proposes one argument, and a
+  list from `a` is `each(range(n), add(_, a))`.
+- **A raised budget is a shared row.** A `vet` row's options carry a
+  trust profile in both runners, and the differential between `vet`
+  and evaluation evaluates under the same profile. Go's `vet` read no
+  budget of a trust profile, where TypeScript's read them all; it now
+  reads them, which also applies `passes`, `depth`, `alias` and
+  `trials` there.
+- **A lossy literal as the count is `func_arg`**, since the gate sees a
+  nil argument; `upper` answers `invalid-arg` there. Both engines agree.
+
+The definition is owed: `range` in `spec/` and the generated rows that
+hold both engines to it follow separately.
+
 ## C5: the member of an enclosing generator
 
 **Proposed:** `outer(up?: integer|biginteger) : any`

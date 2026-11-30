@@ -49,8 +49,9 @@ class AontuContext {
             depth: budget.depth ?? 1000,
             alias: budget.alias ?? 1000000,
             trials: budget.trials ?? 100000,
+            range: budget.range ?? 100000,
         };
-        this._trials = { n: 0, memo: new Map() };
+        this._trials = { n: 0, memo: new Map(), range: 0 };
     }
     clone(cfg) {
         const ctx = Object.create(this);

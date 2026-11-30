@@ -22,6 +22,7 @@ type TrustBudget = {
   passes?: number    // fixpoint passes (default 9)
   depth?: number     // structural recursion depth (default 1000)
   trials?: number    // admission trials (default 100000)
+  range?: number
 }
 
 type TrustOptions = {

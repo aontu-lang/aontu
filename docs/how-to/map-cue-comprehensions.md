@@ -1,5 +1,5 @@
 ---
-description: Write each CUE comprehension in aontu, from a filtered list of new records to a map keyed by a field, with `each`, `pack`, `filter`, `emit`, `match`, `apply` and `at`.
+description: Write each CUE comprehension in aontu, from a filtered list of new records to a map keyed by a field, with `each`, `pack`, `filter`, `emit`, `match`, `apply`, `at` and `range`.
 group: coming-from
 order: 20
 ---
@@ -663,7 +663,8 @@ writes its keys in key order.
 
 The idioms in this section have a spelling in aontu today, but it
 takes helper fields or a bound written into the document. Each is
-shown as it's written today.
+shown as it's written today, and where `range` makes one shorter, the
+spelling with `range` follows it.
 
 ### Read the outer member in an inner loop
 
@@ -810,6 +811,19 @@ out: pick(filter($.s1, { n:min(1) & below(3) }), v)
 {"out":[2,3],"xs":[1,2,3,4]}
 ```
 
+`range` makes the positions themselves, so a slice reads the positions
+it names with `at`. `range(sub(3, 1))` is the two positions from 1 up
+to 3, and `add(_, 1)` moves each one to the slice's start:
+
+```aontu
+xs: [1 2 3 4]
+out: each(range(sub(3, 1)), at($.xs, add(_, 1)))
+```
+
+```json
+{"out":[2,3],"xs":[1,2,3,4]}
+```
+
 Each member set against the one before it takes five helper fields:
 
 <!-- test: quote test/cue/k36.cue -->
@@ -846,8 +860,22 @@ out: emit(sort(filter($.m3, { n:above(0) }), n), {
 {"out":[2,4],"xs":[3,5,9]}
 ```
 
-The written list holds 10 numbers, so these three constructions read a
-list of at most 10 members.
+With `range`, it takes none. The positions before the last are
+`range` of one less than the list's length, and each step reads the
+member at a position and at the one after it:
+
+```aontu
+xs: [3 5 9]
+out: each(range(sub(sum(each($.xs, 1)), 1)), sub(at($.xs, add(_, 1)), at($.xs, _)))
+```
+
+```json
+{"out":[2,4],"xs":[3,5,9]}
+```
+
+The written list holds 10 numbers, so the constructions that read it
+read a list of at most 10 members. The spellings with `range` have no
+such bound.
 
 ### Loop a number of times
 
@@ -869,8 +897,36 @@ n: 3
 out: each($.n, "node-" + key())
 ```
 
-A list of numbers written into the document stands in for the range,
-and a `filter` keeps the numbers below `n`:
+`range(n)` is the list of the integers from `0` up to, and not
+including, `n`, so an `each` over it makes one member for each:
+
+```aontu
+n: 3
+out: each(range($.n), "node-" + _)
+```
+
+```json
+{"n":3,"out":["node-0","node-1","node-2"]}
+```
+
+The count is the document's own, with no bound written beside it. With
+`n` at 12, the count is 12:
+
+```aontu
+n: 12
+out: sum(each(range($.n), 1))
+```
+
+```json
+{"n":12,"out":12}
+```
+
+One evaluation counts the members every `range` makes against a budget
+of 100000, and refuses a call past it as `range_budget`. It never cuts
+the list short.
+
+Without `range`, a list of numbers written into the document stands in
+for it, and a `filter` keeps the numbers below `n`:
 
 ```aontu
 n: 3
@@ -893,8 +949,7 @@ out: sum(each(filter([0 1 2 3 4 5 6 7 8 9], below($.n)), 1))
 {"n":12,"out":10}
 ```
 
-Write the list at least as long as the largest value `n` can take, and
-bound `n` with `max`, so that a larger value is refused.
+A written list bounds the count by its length, and `range` by the budget.
 
 Each built-in used here is listed in the
 [functions reference](../reference-functions.md), and generators in
