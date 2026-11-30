@@ -12,13 +12,14 @@ and the merged pull requests stay current, and this note does not.
 ## Where it stands
 
 The plan has 61 tasks. Part 5's six are deferred by ruling. Of the
-other 55, which count P0, the rulings on parts 2 to 7, 30 are done, 2
-are in progress and 23 have not started. No pull request from this
-work is open.
+other 55, which count P0, the rulings on parts 2 to 7, 31 are done, 2
+are in progress and 22 have not started. No pull request from this
+work is open; the definition's side of the fourth batch, and the
+definition of `range`, follow in a fifth.
 
 | Part | Done | In progress | Not started |
 |---|---|---|---|
-| 1, comprehensions | C0, C1, C2, C7, C8 | C6 | C3, C4, C5 |
+| 1, comprehensions | C0, C1, C2, C4, C7, C8 | C6 | C3, C5 |
 | 2, the guide for CUE users | CG1, CG2, CG4 | | CG3, CG5 |
 | 3, the language server | LS1 to LS9 | | |
 | 4, a short form for a key pattern | KP1, KP2 | | |
@@ -116,14 +117,24 @@ Each was found on the way to something else, and none is in an issue.
    TypeScript, `rebuild` in `ts/src/val/PlaceVal.ts` replaces `peg` but
    not the constraint's `pending.args`; the Go cause is not traced. It
    bears on C5.
+   Fixed: ruling 56; the fill of the hole reaches a waiting bound's
+   arguments in both engines, so `{a: above(at(_, b))}` keeps the
+   members whose `a` is above their `b`; `{a: above(.b)}` still names
+   nothing, as the reference says.
 7. **A list that `pick` or `sort` answers, copied whole into a
    template, is `no_path`** in both engines: `b: pick([$.a], y)` with
    `out: each([1, 2], {v: $.b})`, where the path twin `b: [$.a.y]`
    generates. The fold's list does not keep its members' relative reads.
+   Fixed: ruling 56; a member a fold answers is a value read, as a
+   reference's copy is, in both engines.
 8. **A filter in an `emit` body still reads nothing** and answers `[]`,
    the defect #754 fixed for the other generators; the definition's
    rows eh6 to eh11 of `test/spec/def-path.tsv` hold today's reading,
    so it is a question for a ruling before it is fixed.
+   Fixed: ruling 55, the definition's decision 111; a filter in a body
+   member reads the member in both engines. Rows eh6 to eh11 keep their
+   reading after all: each has the filter as a body element, which is
+   evaluated before the piece is spliced.
 9. **Go's poset comparison does not pass `--text-ext` to `subsume`**,
    where TypeScript does. Older than the operand work.
 10. **The hint for `unexpected` says the text is not valid aontu
@@ -266,6 +277,7 @@ say, learned on this work:
 | #1087 | CG4, BT2, LS5, and the data file operand read by its extension |
 | #1093 | C1, C2, #658 with BT4 and BT5, #754, LS6, and the fold divergence found with C1 |
 | #1100 | C8, LS7, LS8, and the definitions of `at` and of `pack`'s key argument |
+| #1109 | C4, rulings 51 to 70 where they move the engines, findings 1 to 4 and 6 to 8 below, and `fmt`'s refusal of a data operand |
 
 Outside this repository, tabnas/expr#121 is the parser fix that IS3
 waits to release.
@@ -275,20 +287,24 @@ waits to release.
 Each was settled conservatively in the building, is stated in the
 plan's progress note of its task, and is the maintainer's to change.
 
-- **`at`:** a choice key, `*a | b`, is refused as `func_arg` rather than
-  read as its default; the string `"-1"` names no position in a list,
-  as a path segment does not; `maybe(at($.m, $.gone))`, a missing key
-  reference, stays `no_path` as `maybe(upper($.gone))` does.
+- **`at`:** `maybe(at(upper($.gone), a))` is `no_path` in both engines,
+  a failing call not being missing data; `$."%a"` at the root stays
+  `alias_in_path` in both, since that is how the engines spell the
+  alias itself, and the address grammar of `path()` and `reaches` has
+  no quoting.
+- **`range`:** a negative count is `func_arg`; the budget counts once
+  for each place and count, so `x: range(3) & range(3)` counts three;
+  no start and no step; a lossy literal as the count is `func_arg`;
+  Go's `vet` now reads every budget of a trust profile.
+- **The error frame:** a staged call's frame renders its arguments as
+  written, in both engines, the generators' frames in Go included.
 - **`pack`'s key:** absence from `maybe` in `k` refuses the call rather
   than leaving the member out; `key(0)` in `t` reads the new key, not
   the member's; three arguments were `func_arity` and are now read.
-- **The definition:** `at` under `maybe` other than as its whole
-  argument, `maybe(at($.m, b) & 2)`, is absence in both engines and an
-  error in the definition; `maybe(at(at($.m, true), b))` is absence in
-  both engines and `func_arg` in the definition; a hidden or `type()`
-  field that `k` reads with `at` is keyed by both engines and refused by
-  the definition since #1069; a relative path in a three-argument
-  `pack`'s `t` or `k` has no rows.
+- **The definition:** rulings 52 to 55 and 57 are its decisions 108
+  to 112, renumbered after main's 97 to 107; their rows, a relative
+  path in a three-argument `pack`'s `t` or `k`, and `range` are in the
+  fifth pull request.
 - **`aontu:num`:** PascalCase members; the names up to 32 bits are
   `integer` alone, so they refuse a `0d` value; `Float32` bounds the
   magnitude only; `name-a-reusable-constraint.md` keeps its hand-written
@@ -298,22 +314,24 @@ plan's progress note of its task, and is the maintainer's to change.
   and export writes `x-aontu-format`.
 - **The data operand:** `.json` and `.jsonld` stay aontu source, since
   the strict JSON reader rounds a whole number no double holds and
-  ignores `--exact-numbers`; `fmt` on a data file is left as it was; a
-  value read from a data operand carries no positions.
+  ignores `--exact-numbers`; `fmt` and the bare command's `--canon`
+  refuse a data file as `operand_data` (ruling 70), where `model get -c`
+  still prints its canonical form and a generator whose marker lines
+  carry aontu is still formatted; a value read from a data operand
+  carries no positions.
 - **The language server:** references' writes are the `model why`
   sites; rename refuses a path a reference copies; a new name beyond
-  ASCII is quoted; code actions run `trim --check` per request.
+  ASCII is quoted; code actions run `trim --check` per request; the
+  include root stays the workspace root, and a document under a virtual
+  file set resolves a relative include from the working directory.
 - **The guides:** a seventh how-to group, for readers coming from
   another language; the comprehension guide describes the silent `[]`
   of finding 6 and advises `match`.
-- **#754:** whether a filter in an `emit` body reads its member, as the
-  other generators' now do.
 
 ## Next
 
-By the plan's order, C4, `range(n)`, is the next built-in that waits on
-nothing. The definition's four gaps above, and findings 6 and 7, are the
-engine and definition work most worth a ruling first. CG3 and CG5 go
+By ruling 66, C3 and C5 follow when their `key()` issues clear. The
+definition's side of the fourth batch is in hand. CG3 and CG5 go
 once the maintainer supplies the scope and the access; BT3 once ST5
 exists; the pins, and the input and output tasks after them, once the
 parser is released. The 129 open issues each have their place in

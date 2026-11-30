@@ -2857,7 +2857,9 @@ those the definition records name its decision.
     filter in a member the other generators make does since #754; both
     engines and the definition move, and rows eh6 to eh11 of
     `test/spec/def-path.tsv` move with them. The definition records it
-    as its decision 111.
+    as its decision 111. As built, the rows stay: each has the filter as
+    a body element, evaluated before the piece is spliced; only a filter
+    in a body member moved.
 56. **Two defects found on the way.** A bound whose argument holds `_`
     reads nothing in a trial, so `above(at(_, b))` in a filter pattern
     keeps nothing; and a list `pick` or `sort` answers is `no_path` when
