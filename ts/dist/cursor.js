@@ -26,6 +26,7 @@ const aontu_1 = require("./aontu");
 const query_1 = require("./query");
 const vet_1 = require("./vet");
 const keyorder_1 = require("./keyorder");
+const utility_1 = require("./utility");
 const exactjson_1 = require("./exactjson");
 const trim_1 = require("./trim");
 const KEY_DELIMS = ' \t\r\n{}[](),:;"\'';
@@ -261,7 +262,7 @@ function hitsOf(src, root) {
 // A text the parser throws on, where it should refuse, answers nothing,
 // as a refused one does.
 function parsed(src, opts) {
-    const aontu = new aontu_1.Aontu(null == opts?.trust ? {} : { trust: opts.trust });
+    const aontu = new aontu_1.Aontu((0, utility_1.includeOpts)(opts ?? {}));
     const ctx = aontu.ctx({ collect: true });
     try {
         const root = aontu.parse(src, undefined, ctx);
@@ -680,7 +681,7 @@ function referencesAt(src, pos, opts) {
 // Every site that writes a path, as `model why` reads them; nothing
 // where the document does not evaluate or names no such path.
 function sitesOf(src, path, opts) {
-    const report = (0, query_1.whyParts)(src, path, { trust: opts?.trust });
+    const report = (0, query_1.whyParts)(src, path, { trust: opts?.trust, base: opts?.base });
     if (!report.ok || null == report.record) {
         return undefined;
     }
@@ -1133,7 +1134,7 @@ function actionsAt(src, range, opts) {
     if (undefined === doc || 0 > range.start.line || starts.length <= range.start.line) {
         return undefined;
     }
-    const report = (0, trim_1.trimCheck)(src, { trust: opts?.trust });
+    const report = (0, trim_1.trimCheck)(src, { trust: opts?.trust, base: opts?.base });
     const from = offsetAt(src, starts, range.start);
     const to = offsetAt(src, starts, starts.length <= range.end.line ?
         positionOf(starts, src.length) : range.end);
@@ -1179,7 +1180,8 @@ function actionsAt(src, range, opts) {
             return m;
         }, []);
         const edited = cuts.reduceRight((t, [s, e]) => t.slice(0, s) + t.slice(e), src);
-        if ((0, trim_1.evalCanon)(src, { trust: opts?.trust }) !== (0, trim_1.evalCanon)(edited, { trust: opts?.trust })) {
+        if ((0, trim_1.evalCanon)(src, { trust: opts?.trust, base: opts?.base }) !==
+            (0, trim_1.evalCanon)(edited, { trust: opts?.trust, base: opts?.base })) {
             continue;
         }
         out.push({

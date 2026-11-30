@@ -34,7 +34,7 @@ type AontuOptions = {
   src?: string
   print?: number  // Print debug verbosity
   resolver?: Resolver
-  base?: string // Base path for resolver
+  base?: string // The folder an entry with no path resolves its includes from
   path?: string // Path of entry file
   debug?: boolean
   trace?: boolean

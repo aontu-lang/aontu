@@ -297,6 +297,28 @@ function firstCode(fn) {
         const h = init({});
         Assert.deepEqual(diagsFor(h, `a:@"${(0, srcpath_1.srcPath)(w.root)}/in.aontu"`), []);
     });
+    // Twin: go/lsp/lsp_test.go TestTrustLspRelativeIncludeReadsFromTheDocument.
+    (0, node_test_1.test)('relative-include-reads-from-the-document', () => {
+        const w = world();
+        const uri = fileURI(Path.join(w.root, 'doc.aontu'));
+        const text = 'a: @"./in.aontu"\nb: $.a.f\n';
+        const open = (h, at, src) => h.handle({
+            jsonrpc: '2.0', method: 'textDocument/didOpen',
+            params: { textDocument: { uri: at, text: src } },
+        })[0].params.diagnostics;
+        const coded = (ds, code) => ds.some((d) => code === d.code);
+        const rooted = init({ rootUri: fileURI(w.root) });
+        Assert.deepEqual(open(rooted, uri, text), []);
+        const hover = rooted.handle({
+            jsonrpc: '2.0', id: 2, method: 'textDocument/hover',
+            params: { textDocument: { uri }, position: { line: 1, character: 4 } },
+        })[0].result;
+        Assert.equal(hover.contents.value, '```aontu\n11\n```\n\n*integer*');
+        Assert.ok(coded(open(rooted, uri, 'a: @"../secret.aontu"\n'), 'include_denied'));
+        const wide = init({});
+        Assert.deepEqual(open(wide, uri, 'a: @"../secret.aontu"\n'), []);
+        Assert.ok(coded(open(wide, 'file:///nowhere/doc.aontu', text), 'multisource_not_found'));
+    });
     (0, node_test_1.test)('workspace-root-confines-hover', () => {
         const w = world();
         const hovers = (h, text) => {

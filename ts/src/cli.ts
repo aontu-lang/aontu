@@ -75,6 +75,7 @@ import type { QueryView } from './query'
 import type { WhyRecord } from './provenance'
 import { agentsMdSplice } from './agentsmd'
 import { format, unifiedDiff } from './format'
+import { operandFormat } from './lang'
 import { canonRiders, includeOpts } from './utility'
 import { HELPDOC, INITDOC } from './helpdoc'
 import type { HelpTopic } from './helpdoc'
@@ -1071,6 +1072,13 @@ function withdrawnMsg(file: string): string {
 }
 
 
+function dataOperandMsg(file: string, format: string): string {
+  return `aontu: ${file} is ${format} data, not aontu source: fmt and ` +
+    '--canon refuse it, and the bare command prints its value as JSON ' +
+    '[aontu/operand_data]'
+}
+
+
 function runFile(
   file: string, mode: Mode, format: EvalFormat, trust: TrustArg,
   exact: boolean): number {
@@ -1092,6 +1100,12 @@ function runFile(
     }
     process.stderr.write(`aontu: cannot read ${file}: ${err.message}\n`)
     return 1
+  }
+
+  const data = 'canon' === mode ? operandFormat(file) : undefined
+  if (undefined !== data) {
+    process.stderr.write(dataOperandMsg(file, data) + '\n')
+    return 2
   }
 
   const path = resolve(file)
@@ -5464,6 +5478,11 @@ function runFmt(argv: string[]): number | Promise<number> {
     }
     const mark = fmtMarker(file, src,
       marker ?? markerFromProfiles(declared, file))
+    const data = operandFormat(file)
+    if (false === mark && undefined !== data) {
+      process.stderr.write(dataOperandMsg(file, data) + '\n')
+      return 2
+    }
     if (false === mark) {
       process.stderr.write(
         `aontu: ${file} is not aontu source (.aontu) and carries no ` +

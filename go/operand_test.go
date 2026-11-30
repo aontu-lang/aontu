@@ -13,7 +13,7 @@ func TestOperandFormatFollowsTheIncludeTable(t *testing.T) {
 		"a.jsonc": "jsonc", "a.json5": "json5", "a.jsc": "jsonic",
 		"a.json": "", "a.jsonld": "", "a.aontu": "", "a.txt": "", "a.data": "", "": "",
 	} {
-		if got := operandFormat(path); want != got {
+		if got := OperandFormat(path); want != got {
 			t.Errorf("%q: %q, want %q", path, got, want)
 		}
 	}

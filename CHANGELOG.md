@@ -88,6 +88,65 @@ nothing else; `maybe(at($.m, $.gone))` stays `no_path`, and so does
 `maybe(at(upper($.gone), a))`, whose data is a call, as
 `maybe(upper($.gone))` is.
 
+### `model why` lists the value a call answers in Go, as in TypeScript
+
+Go (ruling 64). A path that reads a call's answer, through a
+reference, `w: $.x` with `x: upper("q")`, or through another call's
+argument, `w: lower($.x)`, listed in TypeScript the value the call
+answered, sited at the call, and in Go only the reference or the
+outer call. Go now stamps the answer of each call TypeScript stamps
+with the call's site and provenance, so `model why`, hover provenance
+and the cursor's sites list it in both. Rows of the `at` mode in
+`test/spec/cursor.tsv` and a twinned CLI test on `model why` hold both
+engines to it.
+
+### The language servers read a relative include from the document's folder
+
+Both servers (ruling 64). An include with a relative path in an open
+document was resolved against the server's working directory, so a
+client had to start the server where the documents' includes were
+relative to. Both servers now resolve it from the document's folder,
+which its `file://` URI names, as `aontu` does at the command line, in
+every feature that evaluates the document. The include root stays the
+workspace root, or the one the initialization options name. A
+document under a virtual file set, or whose folder is not on disk,
+resolves as before. The TypeScript engine gains the `base` option that
+does it, which Go's `NewWithBase` already was, and the functions of
+both libraries that take no `uri` take the folder as `base`.
+
+### Go's language server applies a trust profile's budgets
+
+Go (ruling 64). The diagnostics of Go's language server evaluated a
+document under the default budgets whatever the trust profile set, so
+a small `budget` of passes, depth or trials never tripped there. They
+now apply it, as TypeScript's do, and a diagnostic's message fills in
+the details of its hint, such as the budget spent, where Go printed
+the placeholders. Twinned tests in `ts/test/lsp.test.ts` and
+`go/lsp/lsp_test.go` hold both servers to the same diagnostics.
+
+### An include written as a key is refused, not thrown, in TypeScript
+
+TypeScript (ruling 64). An include written as a key, `@"./b.aontu" :
+1`, hands `@` the pair's map, and the TypeScript parser threw a
+`TypeError` on it, which the CLI printed as an unexpected error. It
+is now refused as Go refuses it, `multisource_not_found` with the
+message `source not found: ` and no frame, since the map names no
+path. Rows of `test/spec/file.tsv` and a twinned full-message test
+hold both engines to it, and the cursor rows that used this text as
+a parser throw now name it, with a row for a text the parser still
+throws on.
+
+### `fmt` and `--canon` refuse a data operand
+
+Both CLIs (ruling 70). `aontu fmt` and the bare command's `--canon`
+write aontu source, so each now refuses a `.yaml`, `.yml`, `.toml`,
+`.ini`, `.json5`, `.jsonc`, `.jsonic` or `.jsc` operand, which the
+operand loader reads as data, with exit 2 and one message naming the
+new code `operand_data`, class `parse`. Before, `aontu -c config.yaml`
+printed the data's canonical form and `fmt` refused the file without a
+code. The bare command still prints the value as JSON, and `fmt` still
+formats a generator whose marker lines carry its aontu.
+
 ### A path nested in a relation's template reads where the template lands
 
 Both ports (#1007). An absolute path below the root of a `relate()`

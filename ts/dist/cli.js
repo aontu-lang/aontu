@@ -67,6 +67,7 @@ const reach_1 = require("./reach");
 const view_1 = require("./view");
 const agentsmd_1 = require("./agentsmd");
 const format_1 = require("./format");
+const lang_1 = require("./lang");
 const utility_1 = require("./utility");
 const helpdoc_1 = require("./helpdoc");
 const hints_1 = require("./hints");
@@ -976,6 +977,11 @@ const OPERAND = { readByExtension: true };
 function withdrawnMsg(file) {
     return `aontu: ${file} carries the withdrawn .aon extension; the extension is .aontu`;
 }
+function dataOperandMsg(file, format) {
+    return `aontu: ${file} is ${format} data, not aontu source: fmt and ` +
+        '--canon refuse it, and the bare command prints its value as JSON ' +
+        '[aontu/operand_data]';
+}
 function runFile(file, mode, format, trust, exact) {
     let src;
     try {
@@ -993,6 +999,11 @@ function runFile(file, mode, format, trust, exact) {
         }
         process.stderr.write(`aontu: cannot read ${file}: ${err.message}\n`);
         return 1;
+    }
+    const data = 'canon' === mode ? (0, lang_1.operandFormat)(file) : undefined;
+    if (undefined !== data) {
+        process.stderr.write(dataOperandMsg(file, data) + '\n');
+        return 2;
     }
     const path = (0, node_path_1.resolve)(file);
     const aontu = new aontu_1.Aontu({
@@ -4746,6 +4757,11 @@ function runFmt(argv) {
             return 2;
         }
         const mark = fmtMarker(file, src, marker ?? (0, template_1.markerFromProfiles)(declared, file));
+        const data = (0, lang_1.operandFormat)(file);
+        if (false === mark && undefined !== data) {
+            process.stderr.write(dataOperandMsg(file, data) + '\n');
+            return 2;
+        }
         if (false === mark) {
             process.stderr.write(`aontu: ${file} is not aontu source (.aontu) and carries no ` +
                 `${(0, template_1.markerFor)(file)} marker line, so there is no aontu in it to ` +

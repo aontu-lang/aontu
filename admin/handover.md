@@ -87,13 +87,23 @@ Each was found on the way to something else, and none is in an issue.
 1. **The TypeScript parser throws on an include written as a key**,
    `@"./b.aontu" : 1`, where Go refuses it with
    `multisource_not_found`. The cursor module catches the throw.
+   Fixed: TypeScript refuses it as Go does, with the same code,
+   message and no site; the cursor's catch stays, since
+   `pack($.xs, .q, "a")` of item 5 still throws, and a cursor row
+   holds it.
 2. **Go's diagnostics ignore a trust profile's budgets.** `CheckVars` in
    `go/check.go` builds its own context and never reads the budgets that
    `DiagnosticsTrust` sets. TypeScript's diagnostics apply them.
+   Fixed: Go's diagnostics and deprecations take the budgets, and a
+   diagnostic's hint fills in its details as TypeScript's does.
 3. **The language servers read an include with a relative path from
    their working directory**, not from the document's folder.
+   Fixed: both servers resolve it from the open document's folder,
+   under the same include root as before.
 4. **`aontu model why` through a call's argument**: TypeScript lists the
    value the argument read, and Go does not.
+   Fixed: Go stamps a call's answer with the call's site and
+   provenance as TypeScript does, so both list it.
 5. **The TypeScript parser overflows its stack** on a call whose first
    argument is an absolute path, the second a relative one, with a
    third after it, `pack($.xs, .q, "a")` or `match($.xs, .q, 1)`, and on

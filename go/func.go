@@ -56,6 +56,35 @@ func openWrap(ctx *Ctx, base []string, v Val) Val {
 	return f.resolve(ctx, base, append([]Val{openWrap(ctx, base, f.peg[0])}, f.peg[1:]...))
 }
 
+// placesResult names the calls whose answer TypeScript's `place` stamps
+// with the call's provenance, so `model why` lists it where it is read.
+var placesResult = map[string]bool{
+	"abnf": true, "parse": true, "sum": true, "least": true, "greatest": true,
+	"pick": true, "sort": true, "join": true, "at": true, "close": true, "open": true,
+	"add": true, "sub": true, "mul": true, "div": true, "mod": true, "rem": true,
+	"upper": true, "lower": true, "nom": true,
+	"esc": true, "usc": true, "encode": true, "decode": true, "rep": true, "split": true,
+	"project": true, "folder": true, "file": true, "content": true, "line": true,
+	"fragment": true, "slot": true, "inject": true, "copyfiles": true, "listitems": true,
+}
+
+func placed(f *FuncVal, args []Val, out Val) Val {
+	_, absent := out.(*AbsentVal)
+	if (placesResult[f.name] && !slices.Contains(args, out)) || ("maybe" == f.name && absent) {
+		out.setPos(f.site.sp)
+		out.setPosu(f.site.spu)
+		out.setSrcurl(f.site.url)
+		out.setSrctext(f.srctext())
+		if f.written() {
+			out.setWritten()
+		}
+		if nil != f.innerOf() {
+			out.setInnerOf(f.innerOf())
+		}
+	}
+	return out
+}
+
 var funcSet = map[string]bool{
 	"upper": true, "lower": true, "copy": true, "key": true,
 	"pref": true, "super": true, "type": true, "hide": true,
@@ -518,7 +547,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 			result = sigRefuse(ctx, f, newpeg)
 		}
 		if nil == result {
-			result = f.resolve(ctx, base, newpeg)
+			result = placed(f, newpeg, f.resolve(ctx, base, newpeg))
 		}
 		if result == nil { //coverage:ignore no resolve arm returns nil
 			result = f

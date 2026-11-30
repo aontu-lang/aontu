@@ -359,6 +359,10 @@ evaluations it makes for a poset, a ladder and a set of views, and
 `trim` in the parse that finds its candidates. Go's data reader
 skipped the parsed-tree depth check that TypeScript applies, so a
 deep data operand under a small depth budget reached evaluation.
+Under ruling 70 of the lang refinement plan, `fmt` and the bare
+command's `--canon` refuse a data operand in both CLIs, as
+`operand_data`, exit 2, with one message, since each writes aontu
+source; a generator with marker lines is still formatted.
 
 Three of these change a decision on record, and each lands with the
 record it changes:

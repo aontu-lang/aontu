@@ -743,7 +743,7 @@ func (n *NilVal) Message() string {
 	}
 	if hint := hints[n.why]; hint != "" {
 		b.WriteString("\n")
-		b.WriteString(hint)
+		b.WriteString(strinject(hint, n.details))
 	}
 	n.msg = b.String()
 	return n.msg

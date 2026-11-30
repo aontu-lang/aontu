@@ -537,3 +537,8 @@ decode_malformed	errcode	parse	0.77.0
 # raises the budget admits the document, so the repair can be a larger
 # budget, as for trial_budget.
 range_budget	errcode	budget	0.77.0
+
+# A data operand under `fmt` or the bare command's `--canon`: both
+# write aontu source, and a file the operand loader reads as data
+# holds none. Class `parse`, the operand being unusable as source.
+operand_data	errcode	parse	0.77.0
