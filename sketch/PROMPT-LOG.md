@@ -2648,3 +2648,9 @@ Wrap up current work, closing a agents, and write up into a handover doc
 ```text
 Read the handover docs for the lean language spec in aontu; report on status
 ```
+
+## 2026-11-30 14:42:00 UTC · Claude Code · session_01U3n7wX81R76MSZS5owB2sc
+
+```text
+fix voxgig/sdkgen#433 upstream and release
+```
