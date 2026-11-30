@@ -47,7 +47,7 @@ func (a *Aontu) CheckVars(src string, vars map[string]Val) []Problem {
 		return []Problem{{Pos: -1, Len: 1, Why: code, Class: codeClass(code), Message: perr.Error()}}
 	}
 
-	ctx := &Ctx{root: v, vars: vars, src: src}
+	ctx := a.budgeted(&Ctx{root: v, vars: vars, src: src})
 	res := unifyRoot(v, ctx)
 	ctx.root = res
 
@@ -261,7 +261,7 @@ func (a *Aontu) DeprecationsVars(src string, vars map[string]Val) []Deprecation 
 	if perr != nil {
 		return nil
 	}
-	ctx := &Ctx{root: v, vars: vars, src: src}
+	ctx := a.budgeted(&Ctx{root: v, vars: vars, src: src})
 	res := unifyRoot(v, ctx)
 
 	out := []Deprecation{}

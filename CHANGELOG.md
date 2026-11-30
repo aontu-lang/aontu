@@ -8,6 +8,16 @@ each change affects.
 
 ## Unreleased
 
+### Go's language server applies a trust profile's budgets
+
+Go (ruling 64). The diagnostics of Go's language server evaluated a
+document under the default budgets whatever the trust profile set, so
+a small `budget` of passes, depth or trials never tripped there. They
+now apply it, as TypeScript's do, and a diagnostic's message fills in
+the details of its hint, such as the budget spent, where Go printed
+the placeholders. Twinned tests in `ts/test/lsp.test.ts` and
+`go/lsp/lsp_test.go` hold both servers to the same diagnostics.
+
 ### An include written as a key is refused, not thrown, in TypeScript
 
 TypeScript (ruling 64). An include written as a key, `@"./b.aontu" :

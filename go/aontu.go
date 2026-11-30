@@ -210,14 +210,8 @@ func (a *Aontu) unifyCtxReads(v Val, vars map[string]Val, src string,
 	if nil == vars {
 		vars, texts = hostValues(a.HostVars, texts)
 	}
-	ctx := &Ctx{root: v, vars: vars, src: src, file: a.File, reads: reads,
-		texts: texts}
-	if nil != a.Trust {
-		ctx.budgetPasses = a.Trust.Budget.Passes
-		ctx.budgetDepth = a.Trust.Budget.Depth
-		ctx.budgetAlias = a.Trust.Budget.Alias
-		ctx.budgetTrials = a.Trust.Budget.Trials
-	}
+	ctx := a.budgeted(&Ctx{root: v, vars: vars, src: src, file: a.File, reads: reads,
+		texts: texts})
 	res := unifyRoot(v, ctx)
 	ctx.root = res
 	a.Graph = GraphOf(res)
@@ -228,6 +222,17 @@ func (a *Aontu) unifyCtxReads(v Val, vars map[string]Val, src string,
 			Details: ctx.err[0].details}
 	}
 	return res, ctx, nil
+}
+
+// budgeted gives ctx the trust profile's evaluation budgets.
+func (a *Aontu) budgeted(ctx *Ctx) *Ctx {
+	if nil != a.Trust {
+		ctx.budgetPasses = a.Trust.Budget.Passes
+		ctx.budgetDepth = a.Trust.Budget.Depth
+		ctx.budgetAlias = a.Trust.Budget.Alias
+		ctx.budgetTrials = a.Trust.Budget.Trials
+	}
+	return ctx
 }
 
 func (a *Aontu) Generate(src string) (any, error) {

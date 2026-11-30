@@ -94,6 +94,8 @@ Each was found on the way to something else, and none is in an issue.
 2. **Go's diagnostics ignore a trust profile's budgets.** `CheckVars` in
    `go/check.go` builds its own context and never reads the budgets that
    `DiagnosticsTrust` sets. TypeScript's diagnostics apply them.
+   Fixed: Go's diagnostics and deprecations take the budgets, and a
+   diagnostic's hint fills in its details as TypeScript's does.
 3. **The language servers read an include with a relative path from
    their working directory**, not from the document's folder.
 4. **`aontu model why` through a call's argument**: TypeScript lists the
