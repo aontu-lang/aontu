@@ -834,6 +834,7 @@ Report status
 ```text
 go ahead
 ```
+
 ## 2026-11-10 10:10:06 UTC · Claude Code · session_01XG9G5jizDciS8aeZfUZPs2
 
 The answers to the agent's questions, each question followed by the option chosen or the answer typed:
@@ -1236,6 +1237,7 @@ show me the markdown doc here
 ```text
 prepare a pr; recap our refinements to relations in this session
 ```
+
 ## 2026-11-13 16:09:14 UTC · Claude Code · session_01XG9G5jizDciS8aeZfUZPs2
 
 The answers to the agent's questions, each question followed by the option chosen or the answer typed:
@@ -1271,6 +1273,7 @@ report on current status and progress - how much is left?
 ```text
 resolve merge conflicts
 ```
+
 ## 2026-11-16 11:44:24 UTC · Claude Code · session_01XG9G5jizDciS8aeZfUZPs2
 
 ```text
@@ -1435,6 +1438,7 @@ is the pr ready to merge?
 ```text
 file the form rename as an issue; resolve the conflicts and review items
 ```
+
 ## 2026-11-17 02:02:47 UTC · Claude Code · session_01XG9G5jizDciS8aeZfUZPs2
 
 The answers to the agent's questions, each question followed by the option chosen or the answer typed:
@@ -2160,6 +2164,7 @@ Real input files to reproduce with (read-only, do not modify them): the nested g
 
 Concisely: whether it reproduced on current main and at what threshold; the root cause (file and function); the fix; tests added; gate results (exact pass/fail counts); the PR URL. If you could not find the root cause, say what you ruled out and stop without a PR.
 ````
+
 ## 2026-11-25 01:29:28 UTC · Claude Code · session_01XG9G5jizDciS8aeZfUZPs2
 
 ```text
@@ -2670,6 +2675,21 @@ Don't stop between items. Send me a one-line report at each merge.
 ```
 
 ## 2026-11-27 22:17:25 UTC · Claude Code · session_01D35vdZaS5uN2Wb4n2156JH
+
+```text
+Wrap up now: the maintainer is closing every session. Start nothing new.
+
+Within about 15 minutes:
+1. If a change of yours already passes its checks, merge it as usual. Otherwise commit your work in progress to your branch and push it, and leave any PR open. The commit message says what is done and what is left.
+2. Send me one message with:
+   - your branch, and its PR if any;
+   - what is done;
+   - what is left, in order;
+   - anything the next person needs to know.
+
+Then stop. This session will be archived after your report.
+```
+
 ## 2026-11-27 21:45:15 UTC · Claude Code · session_01D35vdc7ygzcgtWxtPLX3iR
 
 ```text
@@ -2701,7 +2721,6 @@ Within about 15 minutes:
    - your branch, and its PR if any;
    - what is done;
    - what is left, in order;
-   - anything the next person needs to know.
    - anything the next person needs to know, such as the definition's slowness on your cases, or a ruling you think a case needs.
 
 Then stop. This session will be archived after your report.
