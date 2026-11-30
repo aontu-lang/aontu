@@ -261,6 +261,8 @@ type FuncVal struct {
 	keyed    bool
 	unmarked Val
 	packed   *packRead
+	// writtenArgs keeps the arguments before a staged drive, for an error's frame.
+	writtenArgs []Val
 }
 
 // A gen call's custom expression is taken where the call is built: its hole is the call's.

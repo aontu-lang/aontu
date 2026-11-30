@@ -579,6 +579,9 @@ func stagedDriveAt(ctx *Ctx, f *FuncVal, base []string, idx []int) bool {
 			ctx.slot = base
 			driven := unite(ctx, f.peg[i], top())
 			if driven != f.peg[i] {
+				if nil == f.writtenArgs {
+					f.writtenArgs = f.peg
+				}
 				peg := append([]Val{}, f.peg...)
 				peg[i] = driven
 				f.peg = peg

@@ -8,6 +8,14 @@ each change affects.
 
 ## Unreleased
 
+### An error's frame shows a call's arguments as written
+
+Both ports. A fold or a generator whose argument failed was framed
+with its driven arguments in TypeScript, `sum(nil)` for
+`x: sum(at([1], 5))`, and a generator's in Go too, `each(nil,_)`. Both
+now show the arguments as written, `sum(at([1],5))`, as Go showed a
+fold's; `err` rows of `test/spec/error.tsv` hold the frame.
+
 ### `range`: a loop driven by a number
 
 A new built-in, in both engines. `range(n)` is the list of the integers

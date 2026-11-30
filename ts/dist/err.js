@@ -42,6 +42,7 @@ function makeNilErr(ctx, why, av, bv, attempt, details) {
     const nilval = NilVal_1.NilVal.make(ctx, why, av, bv, attempt, details);
     return nilval;
 }
+const framed = (v) => v.framed ?? v.canon;
 function descErr(err, errctx) {
     if (err?.isNil) {
         if ((null == err.msg || '' === err.msg) && null != err.parse) {
@@ -76,12 +77,12 @@ function descErr(err, errctx) {
                 (null != v1 && errmsg({
                     color: { active: colorActive(), line: '\x1b[34m' },
                     txts: {
-                        msg: 'Cannot ' + attempt + ' value: ' + v1.canon +
-                            (null == v2 ? '' : ' with value: ' + v2.canon), // + ' #' + err.id,
+                        msg: 'Cannot ' + attempt + ' value: ' + framed(v1) +
+                            (null == v2 ? '' : ' with value: ' + framed(v2)), // + ' #' + err.id,
                         site: ''
                     },
                     smsg: (null == details?.key ? '' : 'key ' + details?.key + ' ') +
-                        'value was: ' + v1.canon,
+                        'value was: ' + framed(v1),
                     file: resolveFile(v1.site.url),
                     src: v1src,
                     row: v1.site.row,
@@ -90,12 +91,12 @@ function descErr(err, errctx) {
                 (null != v2 && errmsg({
                     color: { active: colorActive(), line: '\x1b[34m' },
                     txts: {
-                        msg: 'Cannot ' + attempt + ' value: ' + v2.canon +
-                            ' with value: ' + v1.canon, // + ' #' + err.id,
+                        msg: 'Cannot ' + attempt + ' value: ' + framed(v2) +
+                            ' with value: ' + framed(v1), // + ' #' + err.id,
                         site: ''
                     },
                     smsg: (null == details?.key ? '' : 'key ' + details?.key + ' ') +
-                        'value was: ' + v2.canon,
+                        'value was: ' + framed(v2),
                     file: resolveFile(v2.site.url),
                     src: v2src,
                     row: v2.site.row,

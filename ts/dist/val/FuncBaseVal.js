@@ -131,6 +131,7 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
         let alldone = true;
         const actx = feeding(ctx, this.path);
         actx.argsnap = true;
+        this.written ??= [...this.peg];
         for (let i = 0; i < count && i < this.peg.length; i++) {
             const arg = this.peg[i];
             if (!arg.done) {
@@ -310,6 +311,9 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
     get canon() {
         return '' +
             this.funcname() + '(' + (this.peg.map((p) => p.canon).join(',')) + ')';
+    }
+    get framed() {
+        return this.funcname() + '(' + (this.written ?? this.peg).map((p) => p.canon).join(',') + ')';
     }
     funcname() {
         return 'func';

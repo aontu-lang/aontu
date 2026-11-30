@@ -10,6 +10,7 @@ declare class FuncBaseVal extends FeatureVal {
     isGenable: boolean;
     staged: boolean;
     folds: boolean;
+    written?: Val[];
     constructor(spec: ValSpec, ctx?: AontuContext);
     validateArgs(args: Val[], min: number): void;
     make(ctx: AontuContext, _spec: ValSpec): Val;
@@ -20,6 +21,7 @@ declare class FuncBaseVal extends FeatureVal {
     residuate(peer: Val, ctx: AontuContext): Val;
     unify(peer: Val, ctx: AontuContext): Val;
     get canon(): string;
+    get framed(): string;
     funcname(): string;
     rides(): boolean;
     prepare(_ctx: AontuContext, args: Val[]): Val[] | null;
