@@ -3721,6 +3721,11 @@ until the phase that encodes it lands.
    (the project's owner): a quoted segment is a verbatim string**,
    whatever it starts with. TypeScript moves to Go's reading, with a
    shared row, and the definition reads it the same way.
+   **Built 2026-11-30**: the definition already read a segment
+   verbatim, and rows qs0 to qs29 of `test/spec/def-path.tsv` hold both
+   engines to it below the root. At the root `$."%a"` the definition
+   reads the key `%a`, where both engines keep `alias_in_path`, the
+   alias slot; that reading has no row.
 
 ## 8. Risks
 

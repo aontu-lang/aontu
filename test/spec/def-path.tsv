@@ -5209,6 +5209,39 @@ rk23	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at(at($.m, "c"), "b"))	{}	{"verdi
 rk24	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at(at($.m, "c"), "b"))	{"x": 2}	{"verdict":"valid"}
 rk25	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at(at($.m, "c"), "b"))	{"x": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
 rk26	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at(at($.m, "c"), "b"))	{"x": 2}	{"verdict":"valid","opts":{"partial":true}}
+# A quoted path segment is a verbatim string whatever it starts with (decision
+# 112), in rows qs0 on: $.p."%a" reads the member named %a, below a key, inside a
+# path, from a relative path, beside a member a, written and read back, and by at.
+qs0	verdict	"p": {"%a": 1}, "x": $.p."%a"	{"x": 1}	{"verdict":"valid"}
+qs1	verdict	"p": {"%a": 1}, "x": $.p."%a"	{"x": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+qs2	verdict	"p": {"%a": 1}, "x": $.p."%a"	{"x": 1}	{"verdict":"valid","opts":{"partial":true}}
+qs3	verdict	"p": {"%a": 1}, "x": $.p."%a"	{"x": 2}	{"verdict":"invalid"}
+qs4	verdict	"p": {"%a": 1}, "x": $.p."%a"	{"x": 2}	{"verdict":"invalid","opts":{"noFill":true}}
+qs5	verdict	"p": {"%a": 1}, "x": $.p."%a"	{"x": 2}	{"verdict":"invalid","opts":{"partial":true}}
+qs6	verdict	"p": {"%a": {"b": 2}}, "x": $.p."%a".b	{"x": 2}	{"verdict":"valid"}
+qs7	verdict	"p": {"%a": {"b": 2}}, "x": $.p."%a".b	{"x": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+qs8	verdict	"p": {"%a": {"b": 2}}, "x": $.p."%a".b	{"x": 2}	{"verdict":"valid","opts":{"partial":true}}
+qs9	verdict	"p": {"q": {"%a": 1}}, "x": $.p.q."%a"	{"x": 1}	{"verdict":"valid"}
+qs10	verdict	"p": {"q": {"%a": 1}}, "x": $.p.q."%a"	{"x": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+qs11	verdict	"p": {"q": {"%a": 1}}, "x": $.p.q."%a"	{"x": 1}	{"verdict":"valid","opts":{"partial":true}}
+qs12	verdict	"a": {"p": {"%a": 1}, "x": .p."%a"}	{"a": {"x": 1}}	{"verdict":"valid"}
+qs13	verdict	"a": {"p": {"%a": 1}, "x": .p."%a"}	{"a": {"x": 1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+qs14	verdict	"a": {"p": {"%a": 1}, "x": .p."%a"}	{"a": {"x": 1}}	{"verdict":"valid","opts":{"partial":true}}
+qs15	verdict	"a": {"p": {"%a": 1}, "x": .p."%a"}	{"a": {"x": 3}}	{"verdict":"invalid"}
+qs16	verdict	"a": {"p": {"%a": 1}, "x": .p."%a"}	{"a": {"x": 3}}	{"verdict":"invalid","opts":{"noFill":true}}
+qs17	verdict	"a": {"p": {"%a": 1}, "x": .p."%a"}	{"a": {"x": 3}}	{"verdict":"invalid","opts":{"partial":true}}
+qs18	verdict	"p": {"%a": 1, "a": 2}, "x": $.p."%a"	{"x": 1}	{"verdict":"valid"}
+qs19	verdict	"p": {"%a": 1, "a": 2}, "x": $.p."%a"	{"x": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+qs20	verdict	"p": {"%a": 1, "a": 2}, "x": $.p."%a"	{"x": 1}	{"verdict":"valid","opts":{"partial":true}}
+qs21	verdict	"p": {"%a": 1, "a": 2}, "x": $.p."%a"	{"x": 2}	{"verdict":"invalid"}
+qs22	verdict	"p": {"%a": 1, "a": 2}, "x": $.p."%a"	{"x": 2}	{"verdict":"invalid","opts":{"noFill":true}}
+qs23	verdict	"p": {"%a": 1, "a": 2}, "x": $.p."%a"	{"x": 2}	{"verdict":"invalid","opts":{"partial":true}}
+qs24	verdict	"p": {"%a": 1}, "q": {"%a": $.p."%a"}	{"q": {"%a": 1}}	{"verdict":"valid"}
+qs25	verdict	"p": {"%a": 1}, "q": {"%a": $.p."%a"}	{"q": {"%a": 1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+qs26	verdict	"p": {"%a": 1}, "q": {"%a": $.p."%a"}	{"q": {"%a": 1}}	{"verdict":"valid","opts":{"partial":true}}
+qs27	verdict	"p": {"%a": 1}, "x": at($.p, "%a")	{"x": 1}	{"verdict":"valid"}
+qs28	verdict	"p": {"%a": 1}, "x": at($.p, "%a")	{"x": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+qs29	verdict	"p": {"%a": 1}, "x": at($.p, "%a")	{"x": 1}	{"verdict":"valid","opts":{"partial":true}}
 # A bare close() and a bare open() beside path references follow in rows
 # dirp0 on: a sealed place's copy sealed, close() beside a reference sealing
 # the terms read there, open() beside one lifting the target's seal, and
