@@ -950,7 +950,7 @@ def Fn.takes : Fn → ℕ → Bool
   | .split, n | .each, n | .emit, n | .apply, n | .encode, n | .decode, n => n == 2
   | .pack, n => 2 ≤ n && n ≤ 3
   | .neg, n | .sum, n | .least, n | .greatest, n | .super, n | .pref, n | .move, n
-  | .abnf, n | .maybe, n | .copy, n | .gen, n => n == 1
+  | .abnf, n | .maybe, n | .copy, n | .gen, n | .range, n => n == 1
   | .join, n | .esc, n | .usc, n | .parse, n => 1 ≤ n && n ≤ 2
   | .sort, n | .upper, n | .lower, n | .nom, n => 1 ≤ n && n ≤ 3
   | .translate, n => 2 ≤ n && n ≤ 3
@@ -1298,12 +1298,30 @@ def Made.term (ds : Decls) (f : Fn) (args : List Val) : Made → Val
   | .refused => .nil
   | .waits => .call f (args.map (normaliseD ds))
 
+/-- The integers from 0 up to, and not including, `n`. -/
+def rangeList (n : ℕ) : List Val :=
+  (List.range n).map fun (k : ℕ) =>
+    if h : IntegerLeaf (k : ℤ) then .lit (.num (.integer ⟨(k : ℤ), h⟩)) else .nothing
+
+/-- What `range` makes of its count (task C4): the list of the integers
+from 0 up to, and not including, the count, an integer or a big integer
+of no sign, and a refusal for any other term, a negative count among
+them. The budget both ports count the members against is no part of the
+definition. -/
+def rangeOf (ds : Decls) (n : Val) : Made :=
+  match (normaliseD ds n).operand with
+  | .lit (.num (.integer x)) => if 0 ≤ x.value then .made (.list (rangeList x.value.toNat) none false) else .refused
+  | .lit (.num (.biginteger x)) =>
+    if 0 ≤ x.value then .made (.list (rangeList x.value.toNat) none false) else .refused
+  | _ => .refused
+
 /-- The term a call `callTerm` leaves to the rest is: an `at` what
 `atOf` makes, and any other call the number `callValue` computes, where
 it computes one, and itself otherwise, which no reading makes. -/
 def restTerm (ds : Decls) (f : Fn) (args : List Val) : Val :=
   match f, args with
   | .at, d :: ks => (atOf ds d ks).term ds f args
+  | .range, [n] => (rangeOf ds n).term ds f args
   | _, _ =>
     match callValue ds f args with
     | some n => .lit (.num n)
@@ -1599,6 +1617,16 @@ def maybeOf (ds : Decls) (v : Val) : Val :=
     if (normaliseD ds (fillTop ds .nil v)).dead && !(normaliseD ds (fillTop ds .any v)).dead then .absent
     else fillTop ds .nil v
   else v
+
+/-- What `maybe` makes of its argument read as `r`, where an `at` at its
+top names nothing (decision 108): absence where it is dead with each such
+`at` and each reference that names nothing read as `nil`, as `lo` reads
+it, and live with each read as `any`, as `hi` does; otherwise `r` with
+each such reference read as `nil`. -/
+def maybeAtOf (ds : Decls) (r lo hi : Val) : Val :=
+  if r.pathTop then .call .maybe [r]
+  else if (normaliseD ds (fillTop ds .nil lo)).dead && !(normaliseD ds (fillTop ds .any hi)).dead then .absent
+  else fillTop ds .nil r
 
 mutual
 /-- Whether a term waits on a reference that names nothing yet: a path
@@ -2604,7 +2632,9 @@ the table holds. A `maybe` is
 what `maybeOf` makes of its argument, but one whose argument is an `at`,
 which reads as a reference there (ruling 2 of C1): absence where the
 `at`'s data is a reference that names nothing, or an `at` that names
-nothing so, or a step names nothing (`atMissD`), and a call, a generator, a
+nothing so, or a step names nothing (`atMissD`), and one that holds
+such an `at` at a side of a meet, in an arm or under a rider is what
+`maybeAtOf` makes of it; a call, a generator, a
 selection or a `filter` that takes absence is absence, as a list holds
 no position for an element that is absence, nor for one a mark of its
 own, `hide()` or `type()`, leaves out, each element after
@@ -2741,7 +2771,12 @@ def resolveD (ds : Decls) (b : Option Val) (here : Option (List Step)) : Val →
       if (resolveD ds b here d).pathTop then .call .maybe [resolveD ds b here (.call .at (d :: ks))]
       else if atMissD ds b here (.call .at (d :: ks)) then .absent
       else maybeOf ds (resolveD ds b here (.call .at (d :: ks)))
-    | .maybe, [v] => maybeOf ds (resolveD ds b here v)
+    | .maybe, [v] =>
+      if atWaitTopD ds b here v then .call .maybe [resolveD ds b here v]
+      else if atMissTopD ds b here v then
+        maybeAtOf ds (resolveD ds b here v) (fillAtD ds b here .nil v (resolveD ds b here v))
+          (fillAtD ds b here .any v (resolveD ds b here v))
+      else maybeOf ds (resolveD ds b here v)
     | .maybe, args => .call .maybe (resolveItems ds b here args)
     | .emit, [s, t] =>
       if here.isNone && (resolveD ds b here s).holdsKey then .call .emit [resolveD ds b here s, t] else
@@ -2824,6 +2859,59 @@ def atMissD (ds : Decls) (b : Option Val) (here : Option (List Step)) : Val → 
       ds.atMisses (resolveD ds b here d) (resolveItems ds b here ks)
   | _ => false
   termination_by structural v => v
+
+/-- Whether an `at` at the top of `maybe`'s argument, through meets,
+arms and riders, names nothing so (`atMissD`). -/
+def atMissTopD (ds : Decls) (b : Option Val) (here : Option (List Step)) : Val → Bool
+  | .call .at (d :: ks) =>
+    atMissD ds b here d || (resolveD ds b here d).missingTop ds ||
+      ds.atMisses (resolveD ds b here d) (resolveItems ds b here ks)
+  | .meet a c => atMissTopD ds b here a || atMissTopD ds b here c
+  | .or arms => atMissTopArms ds b here arms
+  | .ride _ v _ => atMissTopD ds b here v
+  | .link v _ => atMissTopD ds b here v
+  | _ => false
+  termination_by structural v => v
+
+def atMissTopArms (ds : Decls) (b : Option Val) (here : Option (List Step)) : List (ℕ × Val) → Bool
+  | [] => false
+  | (_, a) :: arms => atMissTopD ds b here a || atMissTopArms ds b here arms
+  termination_by structural arms => arms
+
+/-- Whether an `at` at the top of `maybe`'s argument has data whose path
+is not read yet. -/
+def atWaitTopD (ds : Decls) (b : Option Val) (here : Option (List Step)) : Val → Bool
+  | .call .at (d :: _) => (resolveD ds b here d).pathTop
+  | .meet a c => atWaitTopD ds b here a || atWaitTopD ds b here c
+  | .or arms => atWaitTopArms ds b here arms
+  | .ride _ v _ => atWaitTopD ds b here v
+  | .link v _ => atWaitTopD ds b here v
+  | _ => false
+  termination_by structural v => v
+
+def atWaitTopArms (ds : Decls) (b : Option Val) (here : Option (List Step)) : List (ℕ × Val) → Bool
+  | [] => false
+  | (_, a) :: arms => atWaitTopD ds b here a || atWaitTopArms ds b here arms
+  termination_by structural arms => arms
+
+/-- The top of `maybe`'s argument `v`, read, `r` its reading, with each
+`at` there that names nothing so read as `w`. -/
+def fillAtD (ds : Decls) (b : Option Val) (here : Option (List Step)) (w : Val) : Val → Val → Val
+  | .call .at (d :: ks), r =>
+    if atMissD ds b here d || (resolveD ds b here d).missingTop ds ||
+      ds.atMisses (resolveD ds b here d) (resolveItems ds b here ks) then w else r
+  | .meet a c, _ => .meet (fillAtD ds b here w a (resolveD ds b here a)) (fillAtD ds b here w c (resolveD ds b here c))
+  | .or arms, _ => .or (fillAtArms ds b here w arms)
+  | .ride k v rr, _ => .ride k (fillAtD ds b here w v (resolveD ds b here v)) rr
+  | .link v lt, _ => .link (fillAtD ds b here w v (resolveD ds b here v)) lt
+  | _, r => r
+  termination_by structural v => v
+
+def fillAtArms (ds : Decls) (b : Option Val) (here : Option (List Step)) (w : Val) :
+    List (ℕ × Val) → List (ℕ × Val)
+  | [] => []
+  | (r, a) :: arms => (r, fillAtD ds b here w a (resolveD ds b here a)) :: fillAtArms ds b here w arms
+  termination_by structural arms => arms
 
 def resolveFields (ds : Decls) (b : Option Val) (here : Option (List Step)) :
     List (String × Bool × Val) → List (String × Bool × Val)
@@ -4058,6 +4146,24 @@ theorem Decls.atSteps_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.Chec
     obtain ⟨x, hx, h⟩ := Option.bind_eq_some_iff.mp h
     exact Decls.atSteps_checkableA hd ks (normaliseD_checkableA hd (Val.atStep_checkableA hv hx)) h
 
+/-- The list `range` makes is a term the checker can read. -/
+theorem rangeOf_checkableA {ds : Decls} {n v : Val} (hv : rangeOf ds n = .made v) : v.CheckableA := by
+  have hl : ∀ m, (Val.list (rangeList m) none false).CheckableA := fun m =>
+    .list (fun w hw => by
+      obtain ⟨k, -, rfl⟩ := List.mem_map.mp hw
+      split
+      · exact .lit
+      · exact .nothing) (fun _ hs => by cases hs)
+  unfold rangeOf at hv
+  split at hv
+  · split at hv
+    · cases hv; exact hl _
+    · cases hv
+  · split at hv
+    · cases hv; exact hl _
+    · cases hv
+  · cases hv
+
 theorem atOf_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.CheckableA) {d : Val} {ks : List Val}
     {v : Val} (hd' : d.CheckableA) (h : atOf ds d ks = .made v) : v.CheckableA := by
   unfold atOf at h
@@ -4618,6 +4724,7 @@ theorem callTerm_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.Checkable
   · unfold restTerm
     split
     · exact Made.term_checkableA hd h fun v hv => atOf_checkableA hd (h _ List.mem_cons_self) hv
+    · exact Made.term_checkableA hd h fun v hv => rangeOf_checkableA hv
     · split
       · exact .lit
       · exact .call h
@@ -4648,6 +4755,17 @@ theorem fillTop_checkableA {ds : Decls} {w : Val} (hw : w.CheckableA) {v : Val} 
   | _ => simp only [fillTop]; constructor <;> assumption
 
 /-- What `maybe` makes of a term the checker can read is one it can read. -/
+theorem maybeAtOf_checkableA {ds : Decls} {r lo hi : Val} (h : r.CheckableA) :
+    (maybeAtOf ds r lo hi).CheckableA := by
+  unfold maybeAtOf
+  split
+  · exact .call fun a ha => by
+      simp only [List.mem_singleton] at ha
+      exact ha ▸ h
+  · split
+    · exact .absent
+    · exact fillTop_checkableA .nil h
+
 theorem maybeOf_checkableA {ds : Decls} {v : Val} (h : v.CheckableA) : (maybeOf ds v).CheckableA := by
   unfold maybeOf
   split
@@ -4999,7 +5117,13 @@ theorem resolveD_emits_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.Che
       · exact .absent
       · exact maybeOf_checkableA (ih1 _ (by simp) hb)
     · rename_i v _
-      exact maybeOf_checkableA (ih1 v (by simp) hb)
+      split
+      · refine .call fun a ha => ?_
+        simp only [List.mem_singleton] at ha
+        rw [ha]; exact ih1 v (by simp) hb
+      split
+      · exact maybeAtOf_checkableA (ih1 v (by simp) hb)
+      · exact maybeOf_checkableA (ih1 v (by simp) hb)
     · refine .call fun a ha => ?_
       obtain ⟨a₀, ha₀, rfl⟩ := mem_resolveItems ha
       exact ih1 a₀ ha₀ hb

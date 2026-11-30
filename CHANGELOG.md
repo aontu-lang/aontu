@@ -16,6 +16,22 @@ with its driven arguments in TypeScript, `sum(nil)` for
 now show the arguments as written, `sum(at([1],5))`, as Go showed a
 fold's; `err` rows of `test/spec/error.tsv` hold the frame.
 
+### The definition reads `at` under `maybe`, a member's marked fields and `pack`'s template paths
+
+In the definition, decisions 108 to 112. An `at` whose step or data
+names nothing is absence under `maybe` anywhere at its top, a side of a
+meet, an arm or under a rider, as both engines read
+`maybe(at($.m, b) & 2)` (decision 108). A generator hands each member
+to its template with the member's own `hide()` and `type()` fields, so
+`pack($.m, _, at(_, n))` over `m: {a: {n: hide(p), v: 1}}` keys the
+child as `"p"`, as both engines do (decision 110). A relative path in
+the template of `pack(d, t, k)` reads where each child lands. A refused
+key under `maybe` (decision 109) and a quoted segment such as
+`$.p."%a"` (decision 112) needed no change in the definition. Rows am,
+mk, kp, rk and qs of `test/spec/def-path.tsv` hold the definition and
+both engines to these. A `filter` in an `emit` body's member
+(decision 111) is not yet read by the definition.
+
 ### `range`: a loop driven by a number
 
 A new built-in, in both engines. `range(n)` is the list of the integers
@@ -34,6 +50,11 @@ does. `test/spec/range.tsv` holds both engines to 49 rows,
 `test/spec/budget.tsv` pins the budget from both sides, and
 `test/spec/comprehension.tsv` gains the `range` spelling beside k30 to
 k32, k35 and k36.
+
+The definition holds `range` too (`rangeOf`), without the budget,
+which it doesn't model: rows rg0 to rg83 of `test/spec/def-path.tsv`
+hold it and both engines to the list, the refusals and the calls
+around it.
 
 ### The refusal of a bad case range says `resolve`
 

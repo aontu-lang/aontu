@@ -3757,7 +3757,15 @@ until the phase that encodes it lands.
    error. **Ruled 2026-11-28 (the project's owner): the ports'
    reading.** `maybe` reads its whole top, meet sides, arms and riders
    included, and an `at` anywhere in it counts as a reference, as
-   ruling 2 of that plan says. The definition moves.
+   ruling 2 of that plan says. The definition moves. **Built
+   2026-11-30**: `resolveD` reads an `at` at a side of a meet, in an arm
+   or under a rider through `atMissTopD`, `fillAtD` and `maybeAtOf` in
+   `spec/Aontu/Verdict.lean`, and `Val.forgiveAt` forgives the data of
+   any `at` there; rows am0 to am71 of `test/spec/def-path.tsv` hold
+   the definition and both engines to it, and no engine changed. Two
+   arms that each name nothing, `maybe(at($.m, b) | at($.m, c))`, are
+   absence in the definition and `empty` in both engines, as
+   `maybe($.m.b | $.m.c)` already was, and have no row.
 109. **A refused key under `maybe`.** Raised 2026-11-27 by the same
    definition. In `maybe(at(at($.m, true), b))` the inner key is of the
    wrong kind: both ports answered absence, the inner `func_arg`
@@ -3766,6 +3774,11 @@ until the phase that encodes it lands.
    owner): the definition's reading.** A refused key stays an error, as
    a missing key reference stays `no_path`; `maybe` forgives a step that
    names nothing and nothing else. Both ports move.
+   **Built 2026-11-30**: the definition already answered so; rows rk0
+   to rk26 of `test/spec/def-path.tsv` hold both engines to it, a key
+   of another kind at each depth and under a meet, and data that is a
+   call naming nothing, `maybe(at(upper($.gone), a))`, `no_path` in
+   both. Before the engines moved both answered absence.
 110. **A hidden or typed field that a template reads with `at`.** Raised
    2026-11-27 by the definition of `pack`'s key argument (C2 of the
    plan). With `m: {a: {n: hide(p), v: 1}}`, `pack($.m, _, at(_, n))`
@@ -3776,7 +3789,14 @@ until the phase that encodes it lands.
    hands each member to its template with the member's own marked
    fields kept, and drops only the marked members themselves, as ruling
    3 of the plan needs; the same holds for the two-argument `pack` and
-   for `each`. The definition moves.
+   for `each`. The definition moves. **Built 2026-11-30**: data a call
+   reads (`Decls.envData` in `spec/Aontu/Alias.lean`) is read through
+   `Val.dataTop`, which leaves out a marked member and keeps each
+   member's own marked fields, marks and all, where `Val.visible` and
+   `Val.unmark` had cleared them at every depth; rows mk0 to mk74 of
+   `test/spec/def-path.tsv` hold the definition and both engines to
+   it, through `pack` with a key and without, `each`, `apply`, `emit`,
+   `pick` and a `filter`'s source, and no engine changed.
 111. **A `filter` in an `emit` body.** Raised 2026-11-27 by #754's fix,
    which made a filter in a member that `pack`, `each`, `apply` or
    `match` makes read that member, and left `emit` out because rows eh6
@@ -3784,6 +3804,14 @@ until the phase that encodes it lands.
    such a filter reads nothing and answers `[]`. **Ruled 2026-11-29 (the
    project's owner): an emit body's filter reads its member too.** Both
    ports and the definition move, and those rows with them.
+   **Not yet built in the definition** (2026-11-30). Both engines
+   answer rows eh6 to eh11 as they stand once `emit` splices a filter
+   that is a body element, so those rows don't move; a filter in a body
+   member, `body: [{lim: 2, f: filter($.l, ..lim)}]`, reads its member
+   in both, `f: [2]`. The definition leaves that filter undecided, so
+   `vet` takes any `f`: `Val.landedRels` places only a term the checker
+   can read, and it reads no `filter`. The nine cases that show it wait
+   with no row.
 112. **A quoted path segment that starts with `%`.** Raised 2026-11-28
    by rename's name check (LS7 of the plan): TypeScript refused
    `$.p."%a"` as `alias_in_path`, and Go read it as the member named
@@ -3791,6 +3819,11 @@ until the phase that encodes it lands.
    (the project's owner): a quoted segment is a verbatim string**,
    whatever it starts with. TypeScript moves to Go's reading, with a
    shared row, and the definition reads it the same way.
+   **Built 2026-11-30**: the definition already read a segment
+   verbatim, and rows qs0 to qs29 of `test/spec/def-path.tsv` hold both
+   engines to it below the root. At the root `$."%a"` the definition
+   reads the key `%a`, where both engines keep `alias_in_path`, the
+   alias slot; that reading has no row.
 
 ## 8. Risks
 
