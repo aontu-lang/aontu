@@ -32,6 +32,16 @@ goldens are among them.
 
 `ts/test/subsume-contract.test.ts` also fails where the committed cases
 are not the rows as they read now.
+### Rename knows an open file by any spelling of its path
+
+In both engines and both language servers. A rename is refused where
+it would edit an included file the client has open with text the rename
+has not read. The open document was found by the exact spelling of its
+path, so where the client and the include spell one file differently
+the rename went ahead, with edits placed by the text on disk. Windows
+is such a case: an editor's `D:/m/base.aontu` is the include's
+`D:\m\base.aontu`. The two are now compared as paths, and the refusal
+names the file as the client spelled it.
 
 ### A path nested in a relation's template reads where the template lands
 

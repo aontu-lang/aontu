@@ -772,6 +772,10 @@ function fileRefusal(file, root, readable) {
     }
     return readable ? undefined : 'the text of ' + file + ' cannot be read';
 }
+// An editor may spell an open file's path otherwise than the include that reads it.
+function openName(open, file) {
+    return Object.keys(open).sort(keyorder_1.cmpCodePoint).find((name) => '' === (0, node_path_1.relative)((0, node_path_1.resolve)(name), (0, node_path_1.resolve)(file)));
+}
 // The text of each file as the parse read it, the document's under ''.
 // A bundled model and an include from memory are left out, as Go keeps
 // no text for them.
@@ -921,10 +925,10 @@ function renameAt(src, pos, name, opts) {
         firstWhy(ats.refused) ??
         firstWhy([...steps.map((e) => keyFile.get(e)), ...reads, ...ats.edits]
             .filter((p) => '' !== p.file).flatMap((p) => {
-            const open = opts?.open?.[p.file];
+            const open = openName(opts?.open ?? {}, p.file);
             const why = fileRefusal(p.file, opts?.root, undefined !== text(p.file)) ??
-                (undefined === open || open === text(p.file) ? undefined :
-                    p.file + ' is open with changes the rename has not read');
+                (undefined === open || opts?.open?.[open] === text(p.file) ? undefined :
+                    open + ' is open with changes the rename has not read');
             return undefined === why ? [] : [{ file: p.file, off: 0, why }];
         })) ??
         firstWhy([
