@@ -488,7 +488,9 @@ an error. Neither has a row.
 Both are ruled (rulings 52 and 53), and the first is built in the
 definition on 2026-11-30: `maybe` reads an `at` anywhere at its top
 (`atMissTopD`, `fillAtD`, `maybeAtOf`), and rows am0 to am71 of
-`test/spec/def-path.tsv` hold both engines to it, unchanged.
+`test/spec/def-path.tsv` hold both engines to it, unchanged. The
+second needed no change in the definition, and rows rk0 to rk26 hold
+both engines to it once they moved.
 
 Progress on 2026-11-30, ruling 53. A refused key under `maybe` is the
 error `func_arg` in both engines, as the definition reads it: `at`

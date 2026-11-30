@@ -3684,6 +3684,11 @@ until the phase that encodes it lands.
    owner): the definition's reading.** A refused key stays an error, as
    a missing key reference stays `no_path`; `maybe` forgives a step that
    names nothing and nothing else. Both ports move.
+   **Built 2026-11-30**: the definition already answered so; rows rk0
+   to rk26 of `test/spec/def-path.tsv` hold both engines to it, a key
+   of another kind at each depth and under a meet, and data that is a
+   call naming nothing, `maybe(at(upper($.gone), a))`, `no_path` in
+   both. Before the engines moved both answered absence.
 99. **A hidden or typed field that a template reads with `at`.** Raised
    2026-11-27 by the definition of `pack`'s key argument (C2 of the
    plan). With `m: {a: {n: hide(p), v: 1}}`, `pack($.m, _, at(_, n))`

@@ -5179,6 +5179,36 @@ kp26	verdict	"m": {"a": 1, "b": 2}, "out": pack($.m, {"k": key(0), "w": .k}, ("s
 kp27	verdict	"xs": [{"n": "a", "v": 1}], "out": pack($.xs, {"v": at(_, "v"), "w": .v}, "k")	{"out": {"k": {"v": 1, "w": 1}}}	{"verdict":"valid"}
 kp28	verdict	"xs": [{"n": "a", "v": 1}], "out": pack($.xs, {"v": at(_, "v"), "w": .v}, "k")	{"out": {"k": {"v": 1, "w": 1}}}	{"verdict":"incomplete","opts":{"noFill":true}}
 kp29	verdict	"xs": [{"n": "a", "v": 1}], "out": pack($.xs, {"v": at(_, "v"), "w": .v}, "k")	{"out": {"k": {"v": 1, "w": 1}}}	{"verdict":"valid","opts":{"partial":true}}
+# A refused key of at under maybe (decision 109) follows in rows rk0 on: a key
+# of another kind stays an error at any depth and under a meet, and so does data
+# that is a call naming nothing, beside a step that names nothing, absence.
+rk0	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at(at($.m, true), "b"))	{}	{"verdict":"error"}
+rk1	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at(at($.m, true), "b"))	{}	{"verdict":"error","opts":{"noFill":true}}
+rk2	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at(at($.m, true), "b"))	{}	{"verdict":"error","opts":{"partial":true}}
+rk3	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at(at($.m, true), "b"))	{"x": 2}	{"verdict":"error"}
+rk4	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at(at($.m, true), "b"))	{"x": 2}	{"verdict":"error","opts":{"noFill":true}}
+rk5	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at(at($.m, true), "b"))	{"x": 2}	{"verdict":"error","opts":{"partial":true}}
+rk6	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at($.m, true))	{}	{"verdict":"error"}
+rk7	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at($.m, true))	{}	{"verdict":"error","opts":{"noFill":true}}
+rk8	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at($.m, true))	{}	{"verdict":"error","opts":{"partial":true}}
+rk9	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at($.m, "a", true))	{}	{"verdict":"error"}
+rk10	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at($.m, "a", true))	{}	{"verdict":"error","opts":{"noFill":true}}
+rk11	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at($.m, "a", true))	{}	{"verdict":"error","opts":{"partial":true}}
+rk12	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at($.m, null))	{}	{"verdict":"error"}
+rk13	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at($.m, null))	{}	{"verdict":"error","opts":{"noFill":true}}
+rk14	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at($.m, null))	{}	{"verdict":"error","opts":{"partial":true}}
+rk15	verdict	"m": {"a": 1, "b": 2}, "x": maybe((at(at($.m, true), "b")) & (2))	{}	{"verdict":"error"}
+rk16	verdict	"m": {"a": 1, "b": 2}, "x": maybe((at(at($.m, true), "b")) & (2))	{}	{"verdict":"error","opts":{"noFill":true}}
+rk17	verdict	"m": {"a": 1, "b": 2}, "x": maybe((at(at($.m, true), "b")) & (2))	{}	{"verdict":"error","opts":{"partial":true}}
+rk18	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at(upper($.gone), "a"))	{}	{"verdict":"error"}
+rk19	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at(upper($.gone), "a"))	{}	{"verdict":"error","opts":{"noFill":true}}
+rk20	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at(upper($.gone), "a"))	{}	{"verdict":"error","opts":{"partial":true}}
+rk21	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at(at($.m, "c"), "b"))	{}	{"verdict":"valid"}
+rk22	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at(at($.m, "c"), "b"))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+rk23	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at(at($.m, "c"), "b"))	{}	{"verdict":"valid","opts":{"partial":true}}
+rk24	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at(at($.m, "c"), "b"))	{"x": 2}	{"verdict":"valid"}
+rk25	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at(at($.m, "c"), "b"))	{"x": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+rk26	verdict	"m": {"a": 1, "b": 2}, "x": maybe(at(at($.m, "c"), "b"))	{"x": 2}	{"verdict":"valid","opts":{"partial":true}}
 # A bare close() and a bare open() beside path references follow in rows
 # dirp0 on: a sealed place's copy sealed, close() beside a reference sealing
 # the terms read there, open() beside one lifting the target's seal, and
