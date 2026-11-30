@@ -190,12 +190,22 @@ when this note was written. What each track holds now:
     definition, while `e: $.d.a` is `{"k": "e"}` in all three. So the
     engines read a path to a key a generator made as the member's
     text, and a path to the member that holds it where the copy
-    stands. Its other rows narrow to a spread whose template is a bare
-    name: `%T = {n: key()}` with `a: {&: %T, b: {}}` is `incomplete` in
-    the definition and `valid` in both engines, and so is `&: $.t` over
-    `t: {n: key()}`. Met with anything, `&: %T & {m: 1}`, the spread
-    reads as both engines do, and so it does with `key(0)` in the body
-    or no key. Its cause has not been read.
+    stands. Its other rows have their cause read, and no fix yet.
+    `Val.perMember` in `spec/Aontu/Paths.lean` takes a spread whose
+    template is itself an absolute path, or a bare name, as one that
+    doesn't read its member's place, since the path names the same
+    place for every member. So `Decls.membersRead` leaves it out, no
+    member reads the template where it stands, and a `key()` the
+    target or the body holds is never placed. `t: {n: key()}` with
+    `a: {&: $.t, b: {}}` is `incomplete`, and so is `%T = {n: key()}`
+    with `&: %T`, where both engines answer `valid`. `&: $.t & any`
+    reads as both engines do, since a meet that holds a path is read
+    at each member. For a bare name the meet doesn't help,
+    `&: %T & {m: 1}` is `incomplete` too, since the key is in the body
+    and not in the template's own term. `perMember` can't know from
+    the term alone what a path or a name holds, so a fix is a pass
+    before the members are read, which reads such a spread as its
+    target's term or its name's bodies where one holds a key.
   - **#1105, found on the way.** A path in the template of an `each`
     or a `pack` reads a `key()` in its target where the instance
     stands in the definition and at the target in both engines, and a
