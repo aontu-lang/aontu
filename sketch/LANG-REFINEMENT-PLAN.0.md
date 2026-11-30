@@ -485,6 +485,13 @@ absence; and `maybe(at(at($.m, true), b))`, whose inner key is of
 another kind, which both engines read as absence and the definition as
 an error. Neither has a row.
 
+Both are ruled (rulings 52 and 53), and the first is built in the
+definition on 2026-11-30: `maybe` reads an `at` anywhere at its top
+(`atMissTopD`, `fillAtD`, `maybeAtOf`), and rows am0 to am71 of
+`test/spec/def-path.tsv` hold both engines to it, unchanged. The
+second needed no change in the definition, and rows rk0 to rk26 hold
+both engines to it once they moved.
+
 Progress on 2026-11-30, ruling 53. A refused key under `maybe` is the
 error `func_arg` in both engines, as the definition reads it: `at`
 hands on an error in its data that isn't a missing reference
@@ -674,6 +681,18 @@ in `t` or `k` of a call with three arguments, which the definition's
 reading of a template's relative paths (`Val.genTemplate`, `ntArgs`)
 doesn't yet take.
 
+The first is ruled (ruling 54) and built in the definition on
+2026-11-30: a call's data keeps each member's own marked fields
+(`Val.dataTop`), so `at(_, n)` keys the child as `p`, and rows mk0 to
+mk74 of `test/spec/def-path.tsv` hold both engines to it, unchanged.
+The second is built too: `Val.genTemplate`, `ntArgs` and `pmArgs` take
+the three-argument form, so a relative path in `t` reads where each
+child lands under the key `k` answered, rows kp0 to kp29. A relative
+path in `k` still differs: the definition reads it where the call
+stands, so `pack($.xs, _, .n)` is an error there, a path naming
+nothing, where both engines leave the key unsettled, `incomplete`
+under `vet`; it has no row.
+
 ## C3: a position as an integer
 
 **Proposed:** `index(up?: integer|biginteger) : integer`
@@ -859,6 +878,17 @@ change:
 
 The definition is owed: `range` in `spec/` and the generated rows that
 hold both engines to it follow separately.
+
+The definition landed on 2026-11-30. `range` is `Fn.range`, computed as
+`rangeOf` in `spec/Aontu/Verdict.lean` (`restTerm` makes the call): the
+list of the integers from 0 up to, and not including, a count that is
+an integer or a big integer of no sign, and a refusal for a negative
+count or any other term, a float, a kind or a list among them. The
+definition models no trust budget, so `range` has none there, and
+`range_budget` has no row; the counts the rows use are small. The 28
+cases of `spec/Oracle/Range.lean` generate rows rg0 to rg83 of
+`test/spec/def-path.tsv`, and both engines answer every one as the
+definition does; no engine changed.
 
 ## C5: the member of an enclosing generator
 
@@ -2859,7 +2889,8 @@ those the definition records name its decision.
     `test/spec/def-path.tsv` move with them. The definition records it
     as its decision 111. As built, the rows stay: each has the filter as
     a body element, evaluated before the piece is spliced; only a filter
-    in a body member moved.
+    in a body member moved. The definition has not moved yet: its checker
+    places no filter, so the member is left undecided there.
 56. **Two defects found on the way.** A bound whose argument holds `_`
     reads nothing in a trial, so `above(at(_, b))` in a filter pattern
     keeps nothing; and a list `pick` or `sort` answers is `no_path` when

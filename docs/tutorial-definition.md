@@ -3378,21 +3378,26 @@ with its keys read where the path lands (`Decls.dataBody`). So with
 Such data reads as the output has it. A path to a name reads as the
 name's value with its marks cleared (`Decls.env`), so `l: $.m` copies a
 member `m` hides, as both engines do. Data a call reads leaves that
-member out instead, as the output does (`Val.visible`) and as both
+member out instead, as the output does (`Val.dataTop`) and as both
 engines do, so with `m: {a: "keep", b: hide("SECRET")}`,
-`join($.m, "-")` is `"keep"`:
+`join($.m, "-")` is `"keep"`. Each member kept keeps its own marked
+fields, so with `m: {a: {n: hide("p"), v: 1}}`,
+`pack($.m, _, at(_, n))` keys the child as `"p"`, and the child, a copy
+of the member, still leaves `n` out:
 
 <!-- test: quote spec/Aontu/Alias.lean -->
 ```lean
 def Decls.envData (ds : Decls) (n : String) : Option Val :=
   match ds.bodies n with
   | [] => none
-  | v :: vs => some (vs.foldl .meet v).unident.visible.unmark
+  | v :: vs => some (vs.foldl .meet v).unident.dataTop
 ```
 
 Rows gh0 on of [`test/spec/def-gaps.tsv`](../test/spec/def-gaps.tsv)
 hold the definition and both engines to it, for `each`, `filter`,
-`join`, `pack`, `sum` and `pick`.
+`join`, `pack`, `sum` and `pick`, and rows mk0 on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) to the marked
+fields a member keeps.
 
 The placing itself, the schema's and each body's:
 
@@ -6991,7 +6996,9 @@ the table holds. A `maybe` is
 what `maybeOf` makes of its argument, but one whose argument is an `at`,
 which reads as a reference there (ruling 2 of C1): absence where the
 `at`'s data is a reference that names nothing, or an `at` that names
-nothing so, or a step names nothing (`atMissD`), and a call, a generator, a
+nothing so, or a step names nothing (`atMissD`), and one that holds
+such an `at` at a side of a meet, in an arm or under a rider is what
+`maybeAtOf` makes of it; a call, a generator, a
 selection or a `filter` that takes absence is absence, as a list holds
 no position for an element that is absence, nor for one a mark of its
 own, `hide()` or `type()`, leaves out, each element after

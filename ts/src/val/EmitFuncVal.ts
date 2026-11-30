@@ -338,7 +338,7 @@ function stands(p: any): boolean {
 // A spliced piece waits for no member, however wrapped; only a map's members do.
 function settleSpliced(ctx: AontuContext, v: any, at: string[]): Val {
   if (true === v.isList) {
-    v.peg = v.peg.map((el: Val) => settleSpliced(ctx, el, at))
+    v.peg = v.peg.map((el: Val, i: number) => settleSpliced(ctx.descend(String(i)), el, at))
     return v
   }
   return !v.done && true !== v.isMap ? unite(feeding(ctx, at), v, top(), 'emit') : v
