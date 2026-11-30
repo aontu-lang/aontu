@@ -107,6 +107,7 @@ Every evaluation halts within deterministic budgets counted in
 | `revisits` | same-pair re-unifications within a pass, apart from a repeat the pass answers without work | 999 (`ctx.budget.revisits`, `ts/src/ctx.ts`) |
 | `depth`    | structural recursion depth               | 1000 (`ctx.budget.depth`, `ts/src/ctx.ts`; `maxUniteDepth`, `go/unify.go`). Shared: both engines report `unify_cycle` past it, and `test/spec/budget.tsv` pins the boundary from both sides. Before parsing, an entry source whose brackets nest past twice this budget is refused with `max_depth` in both engines (`findDeepNesting`), because the parser's path tracking grows with the square of the depth; a bracket in a string or a comment does not count, and an included source is not scanned. A parsed tree deeper than the same bound, such as a chain of keys that nests with no bracket, is refused with `max_depth` too, before anything recurses into it. |
 | `trials`   | admission trials, once for each position, trial schema and value | 100000 (`ctx.budget.trials`, `ts/src/ctx.ts`; `trialBudget`, `go/admit.go`). A repeated trial reads its first verdict and is not counted again. Shared: both engines report `trial_budget` past it, and `test/spec/budget.tsv` pins the boundary from both sides. |
+| `range`    | members that `range()` makes, once for each place and count | 100000 (`ctx.budget.range`, `ts/src/ctx.ts`; `budgetRange`, `go/ctx.go`, defaulting to `trialBudget`, `go/admit.go`). A call read again at its place counts once. Shared: both engines report `range_budget` past it, and `test/spec/budget.tsv` pins the boundary from both sides. |
 
 (The shared 1000 sits above every real document and below both hosts'
 stack limits, so the budget, not the host, decides the verdict.)
@@ -130,6 +131,7 @@ the taxonomy rows: [test/spec/budget.tsv](../test/spec/budget.tsv)):
 | `recursion_unexpanded` | `incomplete` | a required recursive-schema position that no data ever expanded: refused at generation, at the instance | supply the data, or guard the field (`next?:` drops, a `*null` preference generates) |
 | `recursion_budget` | `budget` | a recursive schema expanded past the depth budget without meeting concrete data: two definitions feeding each other, or data deeper than the budget | restructure the definitions, or raise `trust.budget.depth` for genuinely deep data |
 | `trial_budget` | `budget` | the `nof`, `when` and `contains` atoms of one evaluation asked for more admission trials than the budget allows | restructure the trial schemas, or raise `trust.budget.trials` for a large instance |
+| `range_budget` | `budget` | the `range()` calls of one evaluation asked for more members than the budget allows, and the engine refuses the list rather than cut it short | make the counts smaller, or raise `trust.budget.range` |
 
 A *stable* residue (a stuck `1+true`, an unresolved kind) is none of
 these: it is ordinary incompleteness, silent at unify time and a
@@ -272,7 +274,8 @@ raised, not injected as a value, so a bare-member include
 (`@"./denied.aontu"` at the top of a file) cannot vanish in the merge.
 
 Budgets are part of the same profile: `trust.budget.passes`,
-`trust.budget.depth` and `trust.budget.trials` (TypeScript) /
+`trust.budget.depth`, `trust.budget.trials` and `trust.budget.range`
+(TypeScript) /
 `TrustOptions.Budget` (Go), integer counts of engine events defaulting
 to the spec constants of clause 2.
 The per-pair revisit bound is NOT profile surface: the Go dispatcher

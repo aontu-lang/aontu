@@ -44,17 +44,17 @@ and carries no counts.
 
 ## Classes
 
-There are seven classes, and the registry holds **206** codes across
+There are seven classes, and the registry holds **207** codes across
 them.
 
 | class | codes | what went wrong |
 |---|---|---|
-| `parse` | 61 | the text is not a document |
+| `parse` | 62 | the text is not a document |
 | `conflict` | 67 | two values cannot both hold |
 | `incomplete` | 12 | nothing contradicts, but the value is not concrete |
 | `reference` | 37 | a name or path resolves to nothing |
 | `compat` | 14 | a change breaks an earlier version |
-| `budget` | 9 | evaluation hit a deterministic limit |
+| `budget` | 10 | evaluation hit a deterministic limit |
 | `internal` | 6 | the engine reached a state it should not reach |
 
 A class states which repair applies rather than where in the engine the
@@ -107,7 +107,7 @@ engine raised takes the class from the same row, never one of its own.
 pins codes and classes rather than prose, so match on `code`, not on
 `message`.
 
-**Hint text.** All 206 codes have hint text. `aontu explain --list`
+**Hint text.** All 207 codes have hint text. `aontu explain --list`
 prints them one per line, with each code's class beside it; a code
 carrying no text would be marked `(no text)`, and none is. A finding
 carries that text under `hint` when it repeats a code the engine
@@ -223,6 +223,7 @@ twenty rows have no such section and carry no link.
 | `module_path` | 0.54.0 | A domain-shaped module import whose path cannot be a directory on every platform the toolchain runs on. ([Modules](reference-language.md#modules)) |
 | `negative` | 0.51.0 | Unary minus applied to a non-numeric operand. ([The four numeric leaves](reference-language.md#the-four-numeric-leaves)) |
 | `not_number` | 0.51.0 | A numeric literal that reads as a non-finite value. ([The four numeric leaves](reference-language.md#the-four-numeric-leaves)) |
+| `operand_data` | 0.77.0 | A data operand, a file the bare command reads as data by its extension, given to `fmt` or to `--canon`, which write aontu source. ([`aontu fmt`](reference-api.md#aontu-fmt)) |
 | `pack_data` | 0.53.0 | The first argument to `pack()` is not a bag. ([Generating children: `pack` and `each`](reference-language.md#generating-children-pack-and-each)) |
 | `pack_key` | 0.53.0 | A list packed by `pack()` holds an element that is not a string, or its third argument answers a key that is not one. ([Generating children: `pack` and `each`](reference-language.md#generating-children-pack-and-each)) |
 | `parse` | 0.51.0 | The outer wrapper for a source that could not be turned into a document; the inner error carries the code that explains it. |
@@ -408,6 +409,7 @@ twenty rows have no such section and carry no link.
 | `jsonschema_budget` | 0.77.0 | A JSON Schema import declares its schemas once for each dynamic scope they are read in, and the scopes need more than 1024 further declarations. ([`aontu jsonschema`](reference-api.md#aontu-jsonschema)) |
 | `max_depth` | 0.51.0 | Input nested deeper than the engine processes. ([Clause 2: termination](trust.md#clause-2-termination)) |
 | `module_depth` | 0.53.0 | Module verification nested past its depth, usually a vendor tree leading back to itself. ([Modules](reference-language.md#modules)) |
+| `range_budget` | 0.77.0 | The `range()` calls of one evaluation made more members than their budget allows; a call counts once for each place and count, and the list is never cut short. ([A loop driven by a number: `range`](reference-language.md#a-loop-driven-by-a-number-range)) |
 | `recursion_budget` | 0.53.0 | A recursive schema expanded past the depth budget without meeting concrete data. ([Recursive references (fixpoints)](reference-language.md#recursive-references-fixpoints)) |
 | `trial_budget` | 0.77.0 | The admission trials of one evaluation reached their budget; a trial counts once for each position, trial schema and value. ([Clause 2: termination](trust.md#clause-2-termination)) |
 | `unify_cycle` | 0.51.0 | A circular reference reached during unification. ([Clause 2: termination](trust.md#clause-2-termination)) |

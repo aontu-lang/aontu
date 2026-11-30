@@ -151,8 +151,11 @@ Then evaluate the YAML and vet it:
 
 <!-- test: run -->
 ```sh
-$ aontu -c config.yaml
-{"name":"web","port":8080}
+$ aontu config.yaml
+{
+  "name": "web",
+  "port": 8080
+}
 $ aontu vet schema.aontu config.yaml
 verdict: valid
 ```
@@ -165,8 +168,11 @@ double nearest it, and `--exact-numbers` doesn't reach it.
 
 The bare command, `vet`, `subsume`, `trim`, `relations`, `reaches`,
 `view`, `jsonschema`, `hash`, `model get`, `model why`, `allow` and
-`agentsmd` read their document operands so. The other verbs read
-their files as before. `fmt` formats aontu text. `template`, `trace`
+`agentsmd` read their document operands so. `fmt` and the bare
+command's `--canon` write aontu source, so each refuses a data operand
+with the code `operand_data`, exit 2. `fmt` still formats a generator
+whose marker lines carry its aontu. The other verbs read their files
+as before. `template`, `trace`
 and `render` read a template. `breaking` and `model set` read a
 document as aontu source. `model set` writes its overlay as aontu
 text, so a data overlay could not be written back. `jsonschema
@@ -2681,7 +2687,9 @@ aontu fmt < in.aontu > out.aontu
   which the packing budget would otherwise fold three strings into.
   `--marker` names the marker for a language the table does not know.
   A file with no marker line in it is another language's, a `.json`,
-  `.yaml` or `.toml` include, and is refused by name, exit 2.
+  `.yaml` or `.toml` include, and is refused by name, exit 2. A data
+  operand, one the bare command reads as data by its extension, is
+  refused as `operand_data`, since it holds no aontu text to format.
 - **It checks its own work.** Before a byte is returned the formatted
   text is parsed again and compared with the input, tree to tree; a
   disagreement is refused as the formatter's own defect

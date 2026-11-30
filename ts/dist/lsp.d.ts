@@ -46,6 +46,7 @@ declare function computeDiagnostics(src: string, opts?: {
     vars?: Record<string, Val>;
     trust?: any;
     textExt?: string[];
+    base?: string;
 }): Diagnostic[];
 type MarkupContent = {
     kind: 'markdown' | 'plaintext';
@@ -67,13 +68,13 @@ type TextEdit = {
 declare function computeFormatting(text: string): TextEdit[] | null;
 declare function computePathAt(text: string, pos: Position, trust?: any): CursorPath | null;
 declare function computeSitesOf(text: string, path: string[], trust?: any): PathSite[] | null;
-declare function computeSymbols(text: string, trust?: any): DocSymbol[] | null;
+declare function computeSymbols(text: string, trust?: any, base?: string): DocSymbol[] | null;
 type DocumentHighlight = {
     range: Range;
     kind: number;
 };
 declare function computeReferences(src: string, position: Position, uri: string, includeDeclaration: boolean, trust?: any): Location[] | null;
-declare function computeHighlights(src: string, position: Position, trust?: any): DocumentHighlight[] | null;
+declare function computeHighlights(src: string, position: Position, trust?: any, base?: string): DocumentHighlight[] | null;
 type WorkspaceEdit = {
     changes: Record<string, TextEdit[]>;
 };
@@ -95,7 +96,7 @@ type CodeAction = {
 declare function computeCodeActions(src: string, range: Range, uri: string, only?: unknown, trust?: any): CodeAction[] | null;
 declare function computeDefinition(src: string, position: Position, uri: string): Location | null;
 declare function computePathDefinition(src: string, position: Position, uri: string, trust?: any): Location[] | null;
-declare function computeHover(src: string, position: Position, provenance?: boolean, trust?: any): Hover | null;
+declare function computeHover(src: string, position: Position, provenance?: boolean, trust?: any, base?: string): Hover | null;
 type CompletionItem = {
     label: string;
     kind?: number;
@@ -110,6 +111,7 @@ declare const BUILTIN_FUNCS: string[];
 declare function computeCompletions(src: string, position?: Position, opts?: {
     trust?: any;
     trigger?: string;
+    base?: string;
 }): CompletionItem[];
 export declare function uriToPath(uri: unknown): string | undefined;
 export declare function pathToUri(path: string): string;

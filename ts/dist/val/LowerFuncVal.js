@@ -31,7 +31,7 @@ class LowerFuncVal extends FuncBaseVal_1.FuncBaseVal {
         if (ranged &&
             (Number.isNaN(start) || Number.isNaN(len) ||
                 'string' !== typeof oldpeg)) {
-            return this.place((0, err_1.makeNilErr)(ctx, 'invalid-arg', this, arg, 'range'));
+            return this.place((0, err_1.makeNilErr)(ctx, 'invalid-arg', arg));
         }
         const peg = 'string' === typeof oldpeg ?
             (0, caserange_1.caseRange)(oldpeg, start ?? 0, len ?? -1, false) :

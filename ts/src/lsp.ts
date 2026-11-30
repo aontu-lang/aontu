@@ -13,6 +13,7 @@ import { why } from './query'
 import { format } from './format'
 import { utf8Bytes } from './escape'
 import { dirname } from 'node:path'
+import { existsSync } from 'node:fs'
 
 import { cmpCodePoint } from './keyorder'
 import {
@@ -79,7 +80,7 @@ type OutMessage = {
 
 function computeDiagnostics(
   src: string,
-  opts?: { vars?: Record<string, Val>, trust?: any, textExt?: string[] }
+  opts?: { vars?: Record<string, Val>, trust?: any, textExt?: string[], base?: string }
 ): Diagnostic[] {
   const aontu = new Aontu(includeOpts(opts ?? {}))
 
@@ -323,14 +324,14 @@ type Hover = { contents: MarkupContent, range?: Range }
 
 
 function provenanceMarkdown(
-  src: string, path: string[], trust?: any): string {
+  src: string, path: string[], trust?: any, base?: string): string {
   if (0 === path.length) {
     return ''
   }
   // A document with an error ELSEWHERE still hovers — the tree the
   // hover walked is there — while `why` refuses it, so the record may
   // be absent for a value the cursor is sitting on.
-  const report = why(src, '$.' + path.join('.'), { trust } as any)
+  const report = why(src, '$.' + path.join('.'), { trust, base } as any)
   return contributionsMarkdown(report.record?.conjuncts ?? [])
 }
 
@@ -443,8 +444,8 @@ function computeSitesOf(text: string, path: string[], trust?: any): PathSite[] |
 
 // The outline of the keys the document writes, or nothing where it
 // doesn't parse.
-function computeSymbols(text: string, trust?: any): DocSymbol[] | null {
-  return symbolsOf(text, { trust }) ?? null
+function computeSymbols(text: string, trust?: any, base?: string): DocSymbol[] | null {
+  return symbolsOf(text, { trust, base }) ?? null
 }
 
 
@@ -456,7 +457,7 @@ type DocumentHighlight = { range: Range, kind: number }
 function computeReferences(
   src: string, position: Position, uri: string, includeDeclaration: boolean,
   trust?: any): Location[] | null {
-  const refs = referencesAt(src, position, { trust })
+  const refs = referencesAt(src, position, { trust, base: baseOf(uri, trust) })
   return undefined === refs ? null :
     [...(includeDeclaration ? refs.writes : []), ...refs.reads].map((p) => ({
       uri: '' === p.file ? uri : pathToUri(p.file),
@@ -468,8 +469,8 @@ function computeReferences(
 // The same, in the document alone, a site that writes the path apart
 // from a reference that reads it.
 function computeHighlights(
-  src: string, position: Position, trust?: any): DocumentHighlight[] | null {
-  const refs = referencesAt(src, position, { trust })
+  src: string, position: Position, trust?: any, base?: string): DocumentHighlight[] | null {
+  const refs = referencesAt(src, position, { trust, base })
   const here = (ps: PathPlace[], kind: number) =>
     ps.filter((p) => '' === p.file).map((p) => ({ range: p.range, kind }))
   return undefined === refs ? null :
@@ -503,7 +504,8 @@ function renamed<T>(
 function computePrepareRename(
   src: string, position: Position, uri: string, root?: string, trust?: any,
   open?: Record<string, string>): Renamed<{ range: Range, placeholder: string }> {
-  return renamed(uri, root, (top) => renameAt(src, position, '', { trust, root: top, prepare: true, open }),
+  return renamed(uri, root, (top) => renameAt(src, position, '',
+    { trust, base: baseOf(uri, trust), root: top, prepare: true, open }),
     (r) => ({ range: r.range, placeholder: r.placeholder }))
 }
 
@@ -513,7 +515,8 @@ function computePrepareRename(
 function computeRename(
   src: string, position: Position, uri: string, newName: string, root?: string,
   trust?: any, open?: Record<string, string>): Renamed<WorkspaceEdit> {
-  return renamed(uri, root, (top) => renameAt(src, position, newName, { trust, root: top, open }),
+  return renamed(uri, root, (top) => renameAt(src, position, newName,
+    { trust, base: baseOf(uri, trust), root: top, open }),
     (r) => {
       const changes: Record<string, TextEdit[]> = {}
       const byUri = r.edits.map((e: any) => ({ uri: '' === e.file ? uri : pathToUri(e.file), e }))
@@ -535,7 +538,7 @@ function computeCodeActions(
   src: string, range: Range, uri: string, only?: unknown, trust?: any): CodeAction[] | null {
   const kinds = Array.isArray(only) ? only : ['quickfix']
   const acts = kinds.some((k) => 'quickfix' === k || '' === k) ?
-    actionsAt(src, range, { trust }) : []
+    actionsAt(src, range, { trust, base: baseOf(uri, trust) }) : []
   return acts?.map((a) => ({
     title: a.title, kind: 'quickfix', edit: { changes: { [uri]: a.edits } },
   })) ?? null
@@ -565,7 +568,7 @@ function computeDefinition(
 // Every site that writes the path a key or a reference names.
 function computePathDefinition(
   src: string, position: Position, uri: string, trust?: any): Location[] | null {
-  const places = definitionAt(src, position, { trust })
+  const places = definitionAt(src, position, { trust, base: baseOf(uri, trust) })
   return places?.map((p) => ({
     uri: '' === p.file ? uri : pathToUri(p.file),
     range: p.range,
@@ -575,7 +578,7 @@ function computePathDefinition(
 
 function computeHover(
   src: string, position: Position, provenance?: boolean,
-  trust?: any): Hover | null {
+  trust?: any, base?: string): Hover | null {
   // A NAME IS NOT A VALUE: the tree holds what it resolves to, at the
   // declaration's site, so a use has no span for the walk below to
   // find. The unify below takes a parsed Val as well as text, and text
@@ -594,13 +597,13 @@ function computeHover(
 
   // On a key or a reference, what stands at the path it names.
   const at = 'string' === typeof src ?
-    describeAt(src, position, { trust }) : undefined
+    describeAt(src, position, { trust, base }) : undefined
   if (undefined !== at) {
     return {
       contents: {
         kind: 'markdown',
         value: hoverMarkdown(at) +
-          (true === provenance ? provenanceMarkdown(src, at.path, trust) : ''),
+          (true === provenance ? provenanceMarkdown(src, at.path, trust, base) : ''),
       },
       range: at.range,
     }
@@ -608,7 +611,7 @@ function computeHover(
 
   let root: any
   try {
-    root = new Aontu(null == trust ? {} : { trust }).unify(src, { collect: true })
+    root = new Aontu(includeOpts({ trust, base })).unify(src, { collect: true })
   }
   catch {
     return null
@@ -635,7 +638,7 @@ function computeHover(
       kind: 'markdown',
       value: hoverMarkdown(describeVal(best.val)) +
         (true === provenance
-          ? provenanceMarkdown(src, best.val.path, trust) : ''),
+          ? provenanceMarkdown(src, best.val.path, trust, base) : ''),
     },
     range: {
       start: { line: best.line, character: best.start },
@@ -719,7 +722,7 @@ const BUILTIN_FUNCS = [
   'match', 'max', 'maybe', 'meta', 'min', 'mod', 'move', 'mul', 'mulof', 'must', 'neq',
   'nof', 'nom', 'open',
   'pack', 'parse', 'path', 'pick',
-  'pref', 'project', 're', 'relate', 'rem', 'rep', 'rest', 'slot', 'sort',
+  'pref', 'project', 'range', 're', 'relate', 'rem', 'rep', 'rest', 'slot', 'sort',
   'split', 'sub', 'sum',
   'super', 'translate', 'type', 'unique', 'upper', 'usc', 'when',
 ]
@@ -759,10 +762,10 @@ function memberItem(m: Member, on: CursorMembers['on']): CompletionItem {
 // The members at the position where there are any, or the path a dot
 // began; else the built-ins and names, except after a dot.
 function computeCompletions(
-  src: string, position?: Position, opts?: { trust?: any, trigger?: string },
+  src: string, position?: Position, opts?: { trust?: any, trigger?: string, base?: string },
 ): CompletionItem[] {
   const at = undefined === position ? undefined :
-    membersAt(src, position, { trust: opts?.trust })
+    membersAt(src, position, { trust: opts?.trust, base: opts?.base })
   if (undefined !== at && ('path' === at.on || 0 < at.members.length)) {
     return at.members.map((m) => memberItem(m, at.on))
   }
@@ -821,6 +824,16 @@ function percentDecode(text: string): string {
   catch {
     return text
   }
+}
+
+
+// The folder an open document's relative includes resolve from: none
+// under a virtual file set, whose names are under no folder, nor for a
+// document whose folder is not there to read.
+function baseOf(uri: unknown, trust?: any): string | undefined {
+  const path = uriToPath(uri)
+  const dir = undefined === path || null != trust?.include?.mem ? undefined : dirname(path)
+  return undefined !== dir && existsSync(dir) ? dir : undefined
 }
 
 
@@ -938,7 +951,7 @@ class LspHandler {
         const pos = msg.params?.position
         const text = null != uri ? this.docs.get(uri) : undefined
         const hover = (null != text && null != pos)
-          ? computeHover(text, pos, this.provenance, this.trust) : null
+          ? computeHover(text, pos, this.provenance, this.trust, baseOf(uri, this.trust)) : null
         return [{ jsonrpc: '2.0', id: msg.id, result: hover }]
       }
 
@@ -950,6 +963,7 @@ class LspHandler {
           result: computeCompletions(text ?? '', msg.params?.position, {
             trust: this.trust,
             trigger: msg.params?.context?.triggerCharacter,
+            base: baseOf(uri, this.trust),
           }),
         }]
       }
@@ -968,7 +982,7 @@ class LspHandler {
         const text = null != uri ? this.docs.get(uri) : undefined
         return [{
           jsonrpc: '2.0', id: msg.id,
-          result: null == text ? null : computeSymbols(text, this.trust),
+          result: null == text ? null : computeSymbols(text, this.trust, baseOf(uri, this.trust)),
         }]
       }
 
@@ -983,7 +997,7 @@ class LspHandler {
             'textDocument/references' === msg.method ?
               computeReferences(text, pos, uri, true === msg.params?.context?.includeDeclaration,
                 this.trust) :
-              computeHighlights(text, pos, this.trust),
+              computeHighlights(text, pos, this.trust, baseOf(uri, this.trust)),
         }]
       }
 
@@ -1052,7 +1066,8 @@ class LspHandler {
 
   private publish(uri: string): OutMessage {
     return publishDiagnosticsMsg(uri,
-      computeDiagnostics(this.docs.get(uri) ?? '', { trust: this.trust }))
+      computeDiagnostics(this.docs.get(uri) ?? '',
+        { trust: this.trust, base: baseOf(uri, this.trust) }))
   }
 } /* node:coverage ignore next 51 */
 

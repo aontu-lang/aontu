@@ -27,6 +27,7 @@ const query_1 = require("./query");
 const format_1 = require("./format");
 const escape_1 = require("./escape");
 const node_path_1 = require("node:path");
+const node_fs_1 = require("node:fs");
 const keyorder_1 = require("./keyorder");
 const cursor_1 = require("./cursor");
 // LSP DiagnosticSeverity subset.
@@ -278,14 +279,14 @@ function publishDiagnosticsMsg(uri, diagnostics) {
         params: { uri, diagnostics },
     };
 }
-function provenanceMarkdown(src, path, trust) {
+function provenanceMarkdown(src, path, trust, base) {
     if (0 === path.length) {
         return '';
     }
     // A document with an error ELSEWHERE still hovers — the tree the
     // hover walked is there — while `why` refuses it, so the record may
     // be absent for a value the cursor is sitting on.
-    const report = (0, query_1.why)(src, '$.' + path.join('.'), { trust });
+    const report = (0, query_1.why)(src, '$.' + path.join('.'), { trust, base });
     return contributionsMarkdown(report.record?.conjuncts ?? []);
 }
 function contributionsMarkdown(conjuncts) {
@@ -371,13 +372,13 @@ function computeSitesOf(text, path, trust) {
 }
 // The outline of the keys the document writes, or nothing where it
 // doesn't parse.
-function computeSymbols(text, trust) {
-    return (0, cursor_1.symbolsOf)(text, { trust }) ?? null;
+function computeSymbols(text, trust, base) {
+    return (0, cursor_1.symbolsOf)(text, { trust, base }) ?? null;
 }
 // Every site that writes the path a key or a reference names, where the
 // client asks for them, and every reference that reads it.
 function computeReferences(src, position, uri, includeDeclaration, trust) {
-    const refs = (0, cursor_1.referencesAt)(src, position, { trust });
+    const refs = (0, cursor_1.referencesAt)(src, position, { trust, base: baseOf(uri, trust) });
     return undefined === refs ? null :
         [...(includeDeclaration ? refs.writes : []), ...refs.reads].map((p) => ({
             uri: '' === p.file ? uri : pathToUri(p.file),
@@ -386,8 +387,8 @@ function computeReferences(src, position, uri, includeDeclaration, trust) {
 }
 // The same, in the document alone, a site that writes the path apart
 // from a reference that reads it.
-function computeHighlights(src, position, trust) {
-    const refs = (0, cursor_1.referencesAt)(src, position, { trust });
+function computeHighlights(src, position, trust, base) {
+    const refs = (0, cursor_1.referencesAt)(src, position, { trust, base });
     const here = (ps, kind) => ps.filter((p) => '' === p.file).map((p) => ({ range: p.range, kind }));
     return undefined === refs ? null :
         [...here(refs.writes, HIGHLIGHT_WRITE), ...here(refs.reads, HIGHLIGHT_READ)];
@@ -407,12 +408,12 @@ function renamed(uri, root, ask, answer) {
 }
 // The range and the name a rename at the position would replace.
 function computePrepareRename(src, position, uri, root, trust, open) {
-    return renamed(uri, root, (top) => (0, cursor_1.renameAt)(src, position, '', { trust, root: top, prepare: true, open }), (r) => ({ range: r.range, placeholder: r.placeholder }));
+    return renamed(uri, root, (top) => (0, cursor_1.renameAt)(src, position, '', { trust, base: baseOf(uri, trust), root: top, prepare: true, open }), (r) => ({ range: r.range, placeholder: r.placeholder }));
 }
 // The edits of a rename, each in its own document, or why no edit of
 // text keeps the document true.
 function computeRename(src, position, uri, newName, root, trust, open) {
-    return renamed(uri, root, (top) => (0, cursor_1.renameAt)(src, position, newName, { trust, root: top, open }), (r) => {
+    return renamed(uri, root, (top) => (0, cursor_1.renameAt)(src, position, newName, { trust, base: baseOf(uri, trust), root: top, open }), (r) => {
         const changes = {};
         const byUri = r.edits.map((e) => ({ uri: '' === e.file ? uri : pathToUri(e.file), e }))
             .sort((a, b) => (0, keyorder_1.cmpCodePoint)(a.uri, b.uri));
@@ -427,7 +428,7 @@ function computeRename(src, position, uri, newName, root, trust, open) {
 function computeCodeActions(src, range, uri, only, trust) {
     const kinds = Array.isArray(only) ? only : ['quickfix'];
     const acts = kinds.some((k) => 'quickfix' === k || '' === k) ?
-        (0, cursor_1.actionsAt)(src, range, { trust }) : [];
+        (0, cursor_1.actionsAt)(src, range, { trust, base: baseOf(uri, trust) }) : [];
     return acts?.map((a) => ({
         title: a.title, kind: 'quickfix', edit: { changes: { [uri]: a.edits } },
     })) ?? null;
@@ -451,13 +452,13 @@ function computeDefinition(src, position, uri) {
 }
 // Every site that writes the path a key or a reference names.
 function computePathDefinition(src, position, uri, trust) {
-    const places = (0, cursor_1.definitionAt)(src, position, { trust });
+    const places = (0, cursor_1.definitionAt)(src, position, { trust, base: baseOf(uri, trust) });
     return places?.map((p) => ({
         uri: '' === p.file ? uri : pathToUri(p.file),
         range: p.range,
     })) ?? null;
 }
-function computeHover(src, position, provenance, trust) {
+function computeHover(src, position, provenance, trust, base) {
     // A NAME IS NOT A VALUE: the tree holds what it resolves to, at the
     // declaration's site, so a use has no span for the walk below to
     // find. The unify below takes a parsed Val as well as text, and text
@@ -475,20 +476,20 @@ function computeHover(src, position, provenance, trust) {
     }
     // On a key or a reference, what stands at the path it names.
     const at = 'string' === typeof src ?
-        (0, cursor_1.describeAt)(src, position, { trust }) : undefined;
+        (0, cursor_1.describeAt)(src, position, { trust, base }) : undefined;
     if (undefined !== at) {
         return {
             contents: {
                 kind: 'markdown',
                 value: hoverMarkdown(at) +
-                    (true === provenance ? provenanceMarkdown(src, at.path, trust) : ''),
+                    (true === provenance ? provenanceMarkdown(src, at.path, trust, base) : ''),
             },
             range: at.range,
         };
     }
     let root;
     try {
-        root = new aontu_1.Aontu(null == trust ? {} : { trust }).unify(src, { collect: true });
+        root = new aontu_1.Aontu((0, utility_1.includeOpts)({ trust, base })).unify(src, { collect: true });
     }
     catch {
         return null;
@@ -514,7 +515,7 @@ function computeHover(src, position, provenance, trust) {
             kind: 'markdown',
             value: hoverMarkdown((0, cursor_1.describeVal)(best.val)) +
                 (true === provenance
-                    ? provenanceMarkdown(src, best.val.path, trust) : ''),
+                    ? provenanceMarkdown(src, best.val.path, trust, base) : ''),
         },
         range: {
             start: { line: best.line, character: best.start },
@@ -590,7 +591,7 @@ const BUILTIN_FUNCS = [
     'match', 'max', 'maybe', 'meta', 'min', 'mod', 'move', 'mul', 'mulof', 'must', 'neq',
     'nof', 'nom', 'open',
     'pack', 'parse', 'path', 'pick',
-    'pref', 'project', 're', 'relate', 'rem', 'rep', 'rest', 'slot', 'sort',
+    'pref', 'project', 'range', 're', 'relate', 'rem', 'rep', 'rest', 'slot', 'sort',
     'split', 'sub', 'sum',
     'super', 'translate', 'type', 'unique', 'upper', 'usc', 'when',
 ];
@@ -624,7 +625,7 @@ function memberItem(m, on) {
 // began; else the built-ins and names, except after a dot.
 function computeCompletions(src, position, opts) {
     const at = undefined === position ? undefined :
-        (0, cursor_1.membersAt)(src, position, { trust: opts?.trust });
+        (0, cursor_1.membersAt)(src, position, { trust: opts?.trust, base: opts?.base });
     if (undefined !== at && ('path' === at.on || 0 < at.members.length)) {
         return at.members.map((m) => memberItem(m, at.on));
     }
@@ -677,6 +678,14 @@ function percentDecode(text) {
     catch {
         return text;
     }
+}
+// The folder an open document's relative includes resolve from: none
+// under a virtual file set, whose names are under no folder, nor for a
+// document whose folder is not there to read.
+function baseOf(uri, trust) {
+    const path = uriToPath(uri);
+    const dir = undefined === path || null != trust?.include?.mem ? undefined : (0, node_path_1.dirname)(path);
+    return undefined !== dir && (0, node_fs_1.existsSync)(dir) ? dir : undefined;
 }
 // The inverse of uriToPath, as pathToURI is in go/lsp/handler.go.
 function pathToUri(path) {
@@ -778,7 +787,7 @@ class LspHandler {
                 const pos = msg.params?.position;
                 const text = null != uri ? this.docs.get(uri) : undefined;
                 const hover = (null != text && null != pos)
-                    ? computeHover(text, pos, this.provenance, this.trust) : null;
+                    ? computeHover(text, pos, this.provenance, this.trust, baseOf(uri, this.trust)) : null;
                 return [{ jsonrpc: '2.0', id: msg.id, result: hover }];
             }
             case 'textDocument/completion': {
@@ -789,6 +798,7 @@ class LspHandler {
                         result: computeCompletions(text ?? '', msg.params?.position, {
                             trust: this.trust,
                             trigger: msg.params?.context?.triggerCharacter,
+                            base: baseOf(uri, this.trust),
                         }),
                     }];
             }
@@ -805,7 +815,7 @@ class LspHandler {
                 const text = null != uri ? this.docs.get(uri) : undefined;
                 return [{
                         jsonrpc: '2.0', id: msg.id,
-                        result: null == text ? null : computeSymbols(text, this.trust),
+                        result: null == text ? null : computeSymbols(text, this.trust, baseOf(uri, this.trust)),
                     }];
             }
             case 'textDocument/references':
@@ -818,7 +828,7 @@ class LspHandler {
                         result: null == text || null == pos ? null :
                             'textDocument/references' === msg.method ?
                                 computeReferences(text, pos, uri, true === msg.params?.context?.includeDeclaration, this.trust) :
-                                computeHighlights(text, pos, this.trust),
+                                computeHighlights(text, pos, this.trust, baseOf(uri, this.trust)),
                     }];
             }
             case 'textDocument/prepareRename':
@@ -879,7 +889,7 @@ class LspHandler {
         }
     }
     publish(uri) {
-        return publishDiagnosticsMsg(uri, computeDiagnostics(this.docs.get(uri) ?? '', { trust: this.trust }));
+        return publishDiagnosticsMsg(uri, computeDiagnostics(this.docs.get(uri) ?? '', { trust: this.trust, base: baseOf(uri, this.trust) }));
     }
 } /* node:coverage ignore next 51 */
 exports.LspHandler = LspHandler;

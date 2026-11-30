@@ -70,6 +70,10 @@ class AtFuncVal extends FuncBaseVal {
       return refused
     }
 
+    if (true === args[0].isNil && 'reference' !== (args[0] as any).class) {
+      return args[0]
+    }
+
     let node: any = args[0]
     for (const key of args.slice(1)) {
       node = step(throughWrap(node), key)

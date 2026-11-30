@@ -14,6 +14,7 @@ import (
 type vetEvalRow struct {
 	file, name, schema, data string
 	noFill, exact            bool
+	trust                    *TrustOptions
 }
 
 func loadVetEvalRows(t *testing.T) []vetEvalRow {
@@ -49,6 +50,9 @@ func loadVetEvalRows(t *testing.T) []vetEvalRow {
 					MaxErrors    *int   `json:"maxErrors"`
 					NoFill       bool   `json:"noFill"`
 					ExactNumbers bool   `json:"exactNumbers"`
+					Trust        *struct {
+						Budget TrustBudget `json:"budget"`
+					} `json:"trust"`
 				} `json:"opts"`
 			}
 			if err := json.Unmarshal(
@@ -68,8 +72,12 @@ func loadVetEvalRows(t *testing.T) []vetEvalRow {
 				strings.Contains(data, "__FIXTURES__") {
 				continue
 			}
-			rows = append(rows, vetEvalRow{file: e.Name(), name: parts[0],
-				schema: schema, data: data, noFill: o.NoFill, exact: o.ExactNumbers})
+			row := vetEvalRow{file: e.Name(), name: parts[0],
+				schema: schema, data: data, noFill: o.NoFill, exact: o.ExactNumbers}
+			if nil != o.Trust {
+				row.trust = &TrustOptions{Budget: o.Trust.Budget}
+			}
+			rows = append(rows, row)
 		}
 	}
 	return rows
@@ -172,7 +180,8 @@ func TestVetEqualsEval(t *testing.T) {
 	skipped := 0
 	for _, row := range rows {
 		report := Vet(row.schema, row.data, &VetOptions{SchemaURL: "schema",
-			DataURL: "data", NoFill: row.noFill, ExactNumbers: row.exact})
+			DataURL: "data", NoFill: row.noFill, ExactNumbers: row.exact,
+			Trust: row.trust})
 		vetAccepts := VetValid == report.Verdict
 
 		var evalOK bool
@@ -184,7 +193,9 @@ func TestVetEqualsEval(t *testing.T) {
 				skipped++
 				continue
 			}
-			out, err := New().Generate(one)
+			a := New()
+			a.Trust = row.trust
+			out, err := a.Generate(one)
 			evalOK = nil == err && nil != out
 		}
 

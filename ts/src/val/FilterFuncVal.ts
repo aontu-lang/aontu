@@ -28,7 +28,7 @@ import { holdsRef } from './ConjunctVal'
 type Member = { key: string, val: Val }
 
 
-const MAKERS = new Set(['pack', 'each', 'apply', 'match'])
+const MAKERS = new Set(['pack', 'each', 'apply', 'match', 'emit'])
 
 
 const making = (v: any): boolean =>

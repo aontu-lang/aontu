@@ -150,6 +150,11 @@ var hints = map[string]string{
 		"and a document that needs more trials is refused rather than\n" +
 		"evaluated without bound. Restructure the trial schemas, or raise\n" +
 		"trust.budget.trials (docs/trust.md).",
+	"range_budget": "The members range() made in this evaluation reached their budget of\n" +
+		"{budget}. Each call counts the members it makes, once for each place\n" +
+		"and count, and a document that needs more is refused rather than\n" +
+		"cut short. Make the counts smaller, or raise trust.budget.range\n" +
+		"(docs/trust.md).",
 	"recursion_budget":         "A recursive schema expanded past the evaluation depth budget\nwithout meeting concrete data. Expansion is driven by the data --\nfinite data always terminates -- so a chain this deep means two\ndefinitions feeding each other, or data deeper than the budget\n(docs/trust.md raises it deliberately).",
 	"list_length":              "A literal list alternative in a disjunction admits only a list of\nits own length -- a spread (&:) makes it variadic. Outside a\ndisjunction two statements of one list still merge elementwise.\n \nExamples:\n  x: [] | [&: integer]\n  x: [1, 2]      -> [1,2]  # The variadic arm;\n  x: []          -> []     # ... or exactly empty;\n  y: [a] | [b]\n  y: [a, extra]  -> nil    # ... a literal arm is its length.",
 	"relation_cycle":           "This relation declared acyclic(), and its edges form a cycle. The\nverdict lands at generation, where every edge is known; the error\npoints at an edge on the cycle and names the nodes it runs\nthrough, closing back on the first.\n \nExamples:\n  a: {dependsOn: relate() & acyclic() & [path($.b)]}\n  b: {dependsOn: relate() & [path($.a)]}  -> nil   # $.a -> $.b -> $.a;\n  b: {dependsOn: relate() & []}           -> {..}  # ... one edge fewer passes.",
@@ -478,6 +483,7 @@ var hints = map[string]string{
 
 	// The formatter's self-check (sketch/FMT.0.md).
 	"format_check": "The formatted text is not the same document, so nothing was written.\nThis is a formatter defect: please report it, with the source.",
+	"operand_data": "fmt and --canon write aontu source, and a data operand holds none.\nAn operand whose extension names a data format (.yaml, .yml, .toml,\n.ini, .json5, .jsonc, .jsonic or .jsc) is read as data, so there is\nno aontu text in it to format or print. The bare command prints its\nvalue as JSON, and a generator in such a language, which carries a\nmarker line, is formatted as one.",
 }
 
 var codeClasses = map[string]string{
@@ -582,6 +588,7 @@ var codeClasses = map[string]string{
 	// The formatter's self-check (sketch/FMT.0.md): a report-layer
 	// code, class internal -- the formatter, not the document, is wrong.
 	"format_check": "internal",
+	"operand_data": "parse",
 
 	// G4 phase 5 -- the relation graph checks. Class conflict: the model
 	// contradicts a property it declared for itself. Report-layer, so no
@@ -594,6 +601,7 @@ var codeClasses = map[string]string{
 	"recursion_unexpanded":     "incomplete",
 	"recursion_budget":         "budget",
 	"trial_budget":             "budget",
+	"range_budget":             "budget",
 
 	"patch_assignment":      "parse",
 	"patch_not_editable":    "reference",

@@ -303,6 +303,25 @@ alias-ordinary-path-unaffected	gens	%foo = 1\nb: {c: 2}\na: $.b.c\nz: %foo	{"a":
 # A NUMERIC segment reaches the guard too, and cannot be an alias
 # name -- the arm that says so needs a row or it reads as dead code.
 alias-numeric-path-segment	gens	%foo = 1\nb: [7,8]\na: $.b.1\nz: %foo	{"a":8,"b":[7,8],"z":1}
+# A QUOTED SEGMENT IS A VERBATIM STRING, whatever it starts with
+# (ruling 57, decision 101): `$.p."%a"` names the key `%a`, at any depth
+# and relatively, and only the bare `%a` is the alias. At the root an
+# absolute `$."%a"` stays refused, since the root reference of one
+# segment spelled as a name IS how the alias is read.
+alias-quoted-segment-is-a-key	gens	p: {"%a": 1}\nx: $.p."%a"	{"p":{"%a":1},"x":1}
+alias-quoted-segment-is-a-key-deeper	gens	p: {q: {"%a": 2}}\nx: $.p.q."%a" + 1	{"p":{"q":{"%a":2}},"x":3}
+alias-quoted-segment-is-a-key-then-steps	gens	p: {"%a": {b: 2}}\nx: $.p."%a".b	{"p":{"%a":{"b":2}},"x":2}
+alias-quoted-segment-is-a-key-twice	gens	p: {"%a": {"%b": 1}}\nx: $.p."%a"."%b"	{"p":{"%a":{"%b":1}},"x":1}
+alias-quoted-segment-relative	gens	p: {"%a": {c: 1}, b: ."%a".c}	{"p":{"%a":{"c":1},"b":1}}
+alias-quoted-segment-relative-root	gens	"%a": 1\ny: ."%a"	{"%a":1,"y":1}
+alias-quoted-segment-sibling-path	gens	p: {"%a": 1}\nx: .p."%a"	{"p":{"%a":1},"x":1}
+alias-quoted-segment-written-and-read	gens	p: "%a": 1\nx: $.p."%a"	{"p":{"%a":1},"x":1}
+alias-quoted-segment-beside-the-alias	gens	%a = 5\np: {"%a": 1}\nx: $.p."%a"\ny: %a	{"p":{"%a":1},"x":1,"y":5}
+alias-quoted-segment-at-root-refused	errc	"%a": 1\nx: $."%a"	alias_in_path
+alias-quoted-segment-at-root-then-steps-refused	errc	"%a": {b: 1}\nx: $."%a".b	alias_in_path
+alias-in-sibling-path-refused	errc	p: {"%a": 1}\nx: .p.%a	alias_in_path
+alias-in-path-refused-then-steps	errc	b: {c: 2}\na: .b.%foo.c	alias_in_path
+alias-quoted-and-bare-refused	errc	p: {"%a": {b: 1}}\nx: $.p."%a".%b	alias_in_path
 #
 # WHERE A DECLARATION LANDS IS WHAT DECIDES IT, not where it was
 # written. Both ports collect `%name` keys at the parse and refuse on

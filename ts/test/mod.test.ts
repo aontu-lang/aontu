@@ -246,6 +246,19 @@ describe('mod', () => {
   })
 
 
+  // The entry of an evaluator with a base and no path, as a language
+  // server's open document is, reads a module and a file from the base.
+  test('an-entry-with-a-base-reads-from-it', () => {
+    const w = world('vendor')
+    Fs.writeFileSync(Path.join(w.dir, 'b.aontu'), 'name: "auth"\n')
+    const src = Fs.readFileSync(w.main, 'utf8') + 'svc: @"./b.aontu"\n'
+    Assert.deepEqual(new Aontu({ base: w.dir }).generate(src),
+      { svc: { name: 'auth', port: 8080 } })
+    Assert.throws(() => new Aontu().generate(src),
+      (err: any) => String(err.message).includes('module not fetched:'))
+  })
+
+
   test('a-vendor-store-outside-the-root-is-denied', () => {
     const w = world('vendor')
     const sub = Path.join(w.dir, 'sub')
