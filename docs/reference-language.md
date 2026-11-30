@@ -1825,6 +1825,13 @@ pairs: emit($.nodes, { match:any body: [each(.items, { v:_ w:.v })] })
 {"nodes": [{"items": [1, 2]}], "pairs": [{"v": 1, "w": 1}, {"v": 2, "w": 2}]}
 ```
 
+A `filter` inside a member of the body waits for that member, as one in
+a member a `pack` or an `each` makes does, so in the body
+`[{lim: 2, f: filter($.l, ..lim)}]` the condition reads the member's
+`lim`. A `filter` written as an element of the body, or of a list in
+it, lands in the answer's list and in no member, so it reads what it
+reads alone, and its answer splices.
+
 The definition reads `emit` by `resolveD` and `emitPlan` in
 [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean), each body
 read for its node and each element where its piece lands
@@ -2436,7 +2443,13 @@ string where the path lands, and both engines refuse that body, which
 
 **An alias is not a path segment.** `$.%foo` is refused, at any depth:
 the alias namespace and the path namespace are disjoint, and an alias
-is reached by writing `%foo` and only that.
+is reached by writing `%foo` and only that. A quoted segment is a
+verbatim string whatever it starts with, so `$.p."%a"` and `.p."%a"`
+read the key `%a` that `p: {"%a": 1}` writes. The one exception is the
+first segment after the root: `$."%a"` is how the engine spells the
+alias itself, so it stays refused, and a relative path, `."%a"`, reads
+a key `%a` at the root. A path value, `path($.p."%a")`, is still
+`path_address`, since the address grammar spells its segments bare.
 
 **A declaration sits at the root of the document.** A nested
 `x: { %a = 1 }` is refused: `%a` resolves from the root, so a nested
@@ -3792,7 +3805,8 @@ A key is a string or an integer. In a map, an integer names the key
 its digits write, so `at({"1": z}, 1)` is `"z"`. In a list, a string
 names the index its digits write in canonical decimal, as a path
 segment does, so `at(xs, "1")` and `$.xs.1` agree, and `"01"` names
-nothing. A key given by a reference, a sum, `key()` or another `at` is
+nothing. A string is verbatim, so `"-1"` names nothing too: only an
+integer counts from the end. A key given by a reference, a sum, `key()` or another `at` is
 read once it settles:
 
 ```aontu
@@ -3867,7 +3881,10 @@ at the top of its argument and no call: a key that is itself a
 reference naming nothing is still `no_path`, and so is
 `maybe(upper(at($.m, b)))`. A key that is neither a string nor an
 integer, such as `true`, `1.5`, a kind or a list, is `func_arg`, and a
-call with no key is `func_arity`.
+call with no key is `func_arity`. A refused key stays `func_arg` under
+`maybe` wherever it stands, so `maybe(at(at($.m, true), b))` is
+`func_arg` and not absence: the data of the outer `at` is an error,
+not a step that names nothing.
 
 ## A loop driven by a number: `range`
 

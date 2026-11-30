@@ -139,12 +139,19 @@ class PickFuncVal extends FuncBaseVal_1.FuncBaseVal {
             if (null == got) {
                 return this.place((0, err_1.makeNilErr)(ctx, 'pick_key', this, undefined, 'pick', { key: name }));
             }
-            peg.push(got.clone(ctx.descend(String(peg.length))));
+            peg.push(foldMember(ctx.descend(String(peg.length)), got));
         }
         return this.place(new ListVal_1.ListVal({ peg }, ctx));
     }
 }
 exports.PickFuncVal = PickFuncVal;
+// A member a fold answers is a value read, as a reference's copy is: its
+// own relative reads stay where it was read.
+function foldMember(ctx, v) {
+    const out = v.clone(ctx);
+    out.reread = undefined;
+    return out;
+}
 // `pick`'s rule, plus: the empty string is the member itself, which is
 // how a keyless descending sort is spelled.
 function projectorName(key) {
@@ -249,7 +256,7 @@ class SortFuncVal extends FuncBaseVal_1.FuncBaseVal {
                 (0, numcmp_1.cmpNumeric)(a.key, b.key);
             return 0 === c ? a.idx - b.idx : dir * c;
         });
-        const peg = rows.map((r, i) => r.val.clone(ctx.descend(String(i))));
+        const peg = rows.map((r, i) => foldMember(ctx.descend(String(i)), r.val));
         return this.place(new ListVal_1.ListVal({ peg }, ctx));
     }
 }

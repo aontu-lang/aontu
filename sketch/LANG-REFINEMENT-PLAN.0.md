@@ -445,6 +445,17 @@ copy moved the bag's `.x` to read from `c`. A waiting `at` now keeps the
 arguments it was written with, as Go's does; ten rows hold it. `pick`
 and the folds share the defect in TypeScript, `b: pick([$.a], y)` with
 `c: $.b` answering a residue where Go answers, and it is not filed.
+Ruling 56's second defect, fixed on 2026-11-30 in both engines: the
+list `pick` or `sort` answers, copied whole into a template,
+`out: each([1, 2], {v: $.b})` with `b: pick([$.a], y)`, was `no_path`
+where the path twin `b: [$.a.y]` generates. Each member kept the
+relative read it was answered from, `.x`, and the copy read it again
+where the member landed. A member a fold answers is now a value read,
+as a reference's copy is, its own relative reads left where it was read
+(`foldMember` in `ts/src/val/AggFuncVal.ts` and `go/agg.go`). The
+`-copied-list-into-each` rows of `test/spec/agg.tsv` and
+`test/spec/sort.tsv` now generate, beside the path twin and a climb out
+of the member, which names nothing in both, as in the twin.
 
 The rows are the 115 of `test/spec/at.tsv`, and the eight `-at` rows of
 `test/spec/comprehension.tsv`, one beside each of k4, k5, k18 to k21,
@@ -473,6 +484,65 @@ under a rider, `maybe(at($.m, b) & 2)`, which both engines read as
 absence; and `maybe(at(at($.m, true), b))`, whose inner key is of
 another kind, which both engines read as absence and the definition as
 an error. Neither has a row.
+
+Progress on 2026-11-30, ruling 53. A refused key under `maybe` is the
+error `func_arg` in both engines, as the definition reads it: `at`
+hands on an error in its data that isn't a missing reference
+(`AtFuncVal.ts`, `go/at.go`), where it reported `no_path` and `maybe`
+forgave it. The rows `at-maybe-refused-key-*` of `test/spec/at.tsv`
+hold it at each depth and under a meet, beside a key reference naming
+nothing (`no_path`, ruling 65), a conflict in the data, and data that
+is a call naming nothing, `maybe(at(upper($.gone), a))`, which was
+absence and is now `no_path`, as `maybe(upper($.gone))` is.
+
+Ruling 58 confirms the reading built: a string is verbatim in `at`, so
+`at(xs, "-1")` names no position. `at-list-index-text-negative` held
+it, and `at-list-index-text-negative-maybe` adds it under `maybe` beside
+the integer, `at(xs, -1)`.
+
+Ruling 57, the definition's decision 101: a quoted path segment is a
+verbatim string whatever it starts with, in both engines. A dot now
+refuses only a term that is an alias reference, where TypeScript read
+the text of every segment and both engines read the text of a nested
+reference's segments, so `$.p."%a"`, `$.p.q."%a"`, `$.p."%a".b` and
+`.p."%a"` read the key `%a` in both (`dotRef` in `ts/src/lang.ts`,
+`refuseAliasSegment` in `go/lang.go`). An alias refused inside a path
+now rides out as `alias_in_path`, where it became a segment no key
+matches and read as `no_path` (`.p.%a`, `$."%a".b`). Settled in the
+building, and the maintainer's to change: `$."%a"` at the root stays
+`alias_in_path` in both, as Go refused it, since the root reference of
+one segment spelled as a name is how the engines read the alias; a key
+`%a` at the root is read relatively, `."%a"`. A path value with such a
+segment, `path($.p."%a")` or `path("$.p.\"%a\"")`, stays
+`path_address`, and a `reaches` endpoint `$.p."%a"` names no node, since
+the address grammar spells segments bare. Rename allows a new name
+starting with `%`, written in quotes, below the root, where the name
+check that writes a key and a reference and evaluates finds it reads
+back; at the root it stays refused, and `&` everywhere. The rows are
+`alias-quoted-segment-*` and three more refusals in
+`test/spec/alias.tsv`, `quoted-percent-segment-*` in
+`test/spec/path.tsv`, `endpoint-quoted-segment-is-a-refusal` in
+`test/spec/reach.tsv`, and four `rename` rows in `test/spec/cursor.tsv`.
+
+Ruling 56, its first defect: the condition over two fields answers as
+proposed. A bound whose argument holds `_` reads the member it tries,
+in a `filter` pattern and in a `match` pattern, in both engines. In
+TypeScript `rebuild` in `ts/src/val/PlaceVal.ts` gave the filled bound
+its new arguments but left the `pending` ones it reads; in Go
+`holeIn` and `fillPlace` in `go/place.go` didn't look inside a waiting
+bound at all, so the hole was never filled. So
+`pick(filter($.xs, {a: above(at(_, b))}), a)` is `[3]`,
+`above(sum(pick([_], b)))` reads the member too, and a `match` whose
+pattern is such a bound resolves. `at-condition-bound-reads-nothing`
+became `at-condition-bound-reads-the-member`, beside two more rows in
+`test/spec/at.tsv`, the `filter-bound-*` rows of
+`test/spec/gen-filter.tsv` and the `match-pattern-*-hole` rows of
+`test/spec/gen-match.tsv`. Two readings stay, each the maintainer's to
+change: `{a: above(.b)}` still keeps nothing, since a relative path in
+the pattern stays inside the member and names nothing, as the
+reference says and as routes-k4 pins, so k4's row is unchanged; and
+`above(pick([{b: 1}], b))` is `invalid-arg` on its own, a list being no
+bound's argument, so it keeps nothing in a pattern.
 
 ## C2: a key for each child of `pack`
 
@@ -914,6 +984,23 @@ wait there moves rows eh7 and eh9 to eh11 of `test/spec/def-path.tsv`,
 which the definition answers, so that route waits on a ruling. #850
 and #868 still wait on the parser release.
 
+Progress on 2026-11-30, ruling 55, the definition's decision 100. A
+`filter` in an `emit` body reads its member in both engines: `emit` is
+among the generators a filter waits for (`MAKERS` in
+`ts/src/val/FilterFuncVal.ts`, `makers` in `go/generate.go`). The
+earlier attempt's rows moved for a splicing defect, not for the
+reading: a filter that is a body element, or in a list of one, waited
+too, and its answer landed as one element where it should splice, so
+`[filter(.a, …)]` answered `[[]]` for `[]`. Such a filter lands in no
+member, so `emit` now tries it before the piece splices, with its own
+place counted as fed (`settleSpliced` in `ts/src/val/EmitFuncVal.ts`
+and `go/generate.go`), and it reads as it did. With that, no row of
+`test/spec/def-path.tsv` changes in either engine: eh6 to eh11 answer
+as before, `x` being `[]` in both. The 11 rows `filter-in-emit-*` of
+`test/spec/gen-filter.tsv` hold the member read by `..lim`, by `$.`, by a
+bound and by a map condition, a climb that names nothing, a condition
+with no path, and the three splices.
+
 ## C7: pin today's routes
 
 The comparison's probes k1 to k38 are aontu documents that both
@@ -1008,6 +1095,13 @@ each is the maintainer's to change:
 - The page says that a bound reading the member in a `filter` pattern
   keeps nothing and isn't refused, with k4's route as the example, and
   writes the comparison with `match` and `sub`.
+
+Progress on 2026-11-30, ruling 56. With the bound that holds `_` fixed,
+the page writes the comparison of two fields directly,
+`filter($.xs, { a:above(at(_, b)) })` for k4 and `pick` of it for k5,
+from the rows `at-condition-bound-keeps-the-member` and
+`at-condition-bound-reads-the-member`, and keeps k4's route,
+`{ a:above(.b) }`, as the relative path that reads nothing.
 
 The longer constructions are shown as today's routes and shorten as
 the rest lands: k7, k8 and the outer half of k12, k13 and k17 with C5,
@@ -1501,7 +1595,8 @@ literal, names the generated key and reads none. A new name is refused
 where a key or a reference written with it does not read back as it once
 the document unifies, `.` among them, and so are `&` and a name starting
 with `%`: TypeScript refuses `$.a."%x"` and Go reads it, a divergence of
-the engines not yet resolved. The rows are 99 now, and a probe of 140
+the engines not yet resolved. Ruling 57 resolved it: both read the key,
+and rename allows such a name below the root (C1's progress note). The rows are 99 now, and a probe of 140
 documents, 18,370 requests, found no difference.
 
 Progress on 2026-11-27, LS8. Code actions are built in both servers,

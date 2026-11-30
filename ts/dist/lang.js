@@ -206,14 +206,13 @@ let AontuJsonic = function AontuLang(jsonic) {
         if (0 === terms.length)
             return incompleteNil(r, ctx);
         const at = op.prefix ? atOp(op) : atTerm(terms[0]);
-        for (const t of terms) {
-            const segs = Array.isArray(t.peg) ? t.peg :
-                ('string' === typeof t.peg ? [t.peg] : []);
-            for (const seg of segs) {
-                if ('string' === typeof seg && aliasname_1.ALIAS_RE.test(seg)) {
-                    return opsite(new NilVal_1.NilVal({ why: 'alias_in_path' }), r, ctx, at);
-                }
-            }
+        const refused = terms.find((t) => 'alias_in_path' === t?.why);
+        if (undefined !== refused) {
+            return refused;
+        }
+        // A quoted segment is verbatim; only an alias reference is refused.
+        if (terms.some((t) => t instanceof RefVal_1.RefVal && undefined !== t.aliasKey)) {
+            return opsite(new NilVal_1.NilVal({ why: 'alias_in_path' }), r, ctx, at);
         }
         return opsite(new RefVal_1.RefVal({ peg: terms, prefix: op.prefix }), r, ctx, at);
     };

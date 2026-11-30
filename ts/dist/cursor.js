@@ -786,18 +786,20 @@ function parsedTexts(src, manifest) {
 }
 // Whether a name written as a rename writes it, as a key or as a
 // segment of a reference, in each quoting, reads back as that name once
-// the document unifies.
-function readsBack(name) {
-    // A path names a spread's template `&`, and a segment `%` an alias.
-    return '&' !== name && !name.startsWith('%') && ['', '"', '\''].every((q) => {
+// the document unifies; at the root too, where the key is one.
+function readsBack(name, root) {
+    // A path names a spread's template `&`.
+    return '&' !== name && ['', '"', '\''].every((q) => {
         const key = writtenName(name, q, false);
         const seg = writtenName(name, q, true);
         const [a, b, c, d] = ['p', 'q', 'r', 's', 't'].filter((h) => h !== name);
         try {
             const out = new aontu_1.Aontu().generate(a + ': { ' + key + ': 1 }\n' + b + ': $.' + a + '.' + seg +
                 '\n' + c + ': { ' + key + ': 2, ' + d + ': .' + seg + ' }\n');
+            const top = root ? new aontu_1.Aontu().generate(key + ': 3\n' + a + ': $.' + seg + '\n') : undefined;
             return (0, exactjson_1.exactJSON)(out) ===
-                (0, exactjson_1.exactJSON)({ [a]: { [name]: 1 }, [b]: 1, [c]: { [name]: 2, [d]: 2 } });
+                (0, exactjson_1.exactJSON)({ [a]: { [name]: 1 }, [b]: 1, [c]: { [name]: 2, [d]: 2 } }) &&
+                (!root || (3 === top[name] && 3 === top[a] && 2 === Object.keys(top).length));
         }
         catch {
             return false;
@@ -893,7 +895,7 @@ function renameAt(src, pos, name, opts) {
         if (NEEDS_ESCAPE.test(name)) {
             return { refused: named + ' to ' + name + ': the name needs an escape' };
         }
-        if (!readsBack(name)) {
+        if (!readsBack(name, 1 === P.length)) {
             return { refused: named + ' to ' + name + ': a reference cannot spell the name' };
         }
     }

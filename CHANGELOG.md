@@ -33,6 +33,61 @@ on a number, were headed "Cannot range values" in TypeScript and
 "Cannot resolve value" in Go. TypeScript now says what Go does, and
 names the argument alone, as Go does.
 
+### A bound whose argument holds `_` reads the member in a trial
+
+Both ports (ruling 56). `filter($.xs, {a: above(at(_, b))})` kept no
+member, and a `match` whose pattern was such a bound never resolved:
+the fill of the hole didn't reach the arguments a waiting bound reads.
+It now keeps the members whose `a` is above their `b`, as
+`above(sum(pick([_], b)))` does. A relative path in the pattern,
+`{a: above(.b)}`, still names nothing, as the reference says.
+
+### A list that `pick` or `sort` answers copies into a template
+
+Both ports (ruling 56). `b: pick([$.a], y)` with `a: {x: 1, y: .x}`,
+copied whole into a template, `each([1, 2], {v: $.b})`, was `no_path`:
+each member read its relative path `.x` again where the copy put it.
+A member a fold answers is now a value read, as a reference's copy is,
+so the copy generates as the path's list `[$.a.y]` does.
+
+### A `filter` in an `emit` body reads its member
+
+Both ports (ruling 55, the definition's decision 100). A `filter` inside
+a member an `emit` body makes now waits for that member, as one in a
+member of `pack`, `each`, `apply` or `match` has since #754, so
+`{lim: 2, f: filter($.l, ..lim)}` in a body reads the member's `lim`
+where it answered `[]`. A `filter` that is itself a body element lands
+in the list and splices as before.
+
+### A quoted path segment is verbatim, whatever it starts with
+
+Both ports (ruling 57, the definition's decision 101). `$.p."%a"` reads
+the key `%a`, at any depth and relatively, where TypeScript refused it
+as `alias_in_path` and both engines refused it below a further segment,
+`$.p.q."%a"` or `$.p."%a".b`. Only the bare `%a` is the alias, and an
+alias refused inside a longer path is now `alias_in_path` where it was
+`no_path`. `$."%a"` at the root stays refused in both, since that is how
+the engines spell the alias itself. Rename allows a new name starting
+with `%` below the root, written in quotes; `&` stays refused.
+
+### A string position of `at` is verbatim
+
+Ruling 58, as built: in a list, `at(xs, "-1")` names no position, since
+a string is that text and only an integer counts from the end. A new
+row holds it under `maybe` beside the integer.
+
+### A refused key of `at` stays an error under `maybe`
+
+Both ports (ruling 53, the definition's decision 98).
+`maybe(at(at($.m, true), b))` answered absence: the inner `func_arg`
+became a nil that the outer `at` reported as `no_path`, which `maybe`
+forgave. Now `at` hands on an error in its data that isn't a missing
+reference, so the answer is `func_arg` at any depth and under a meet.
+`maybe` forgives a step that names nothing, and missing data, and
+nothing else; `maybe(at($.m, $.gone))` stays `no_path`, and so does
+`maybe(at(upper($.gone), a))`, whose data is a call, as
+`maybe(upper($.gone))` is.
+
 ### A path nested in a relation's template reads where the template lands
 
 Both ports (#1007). An absolute path below the root of a `relate()`

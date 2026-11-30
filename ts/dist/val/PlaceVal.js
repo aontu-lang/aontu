@@ -311,6 +311,10 @@ function fillPlace(v, fill, ctx) {
 function rebuild(v, peg, ctx) {
     const out = v.clone(ctx);
     out.peg = peg;
+    // A waiting bound reads its arguments from `pending`, not its peg.
+    if (null != out.pending) {
+        out.pending = { atom: out.pending.atom, args: out.atomArgs(peg) };
+    }
     out.dc = 0;
     return out;
 } /* node:coverage ignore next 12 */

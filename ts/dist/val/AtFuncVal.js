@@ -41,6 +41,9 @@ class AtFuncVal extends FuncBaseVal_1.FuncBaseVal {
         if (undefined !== refused) {
             return refused;
         }
+        if (true === args[0].isNil && 'reference' !== args[0].class) {
+            return args[0];
+        }
         let node = args[0];
         for (const key of args.slice(1)) {
             node = step((0, RecurseVal_1.throughWrap)(node), key);
