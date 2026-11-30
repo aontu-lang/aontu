@@ -237,10 +237,7 @@ func sealedMiss(pattern Val, own any) bool {
 			}
 		}
 	case *MapVal:
-		j, ok := own.(map[string]any)
-		if !ok {
-			return false
-		}
+		j, _ := own.(map[string]any)
 		for k, e := range p.peg {
 			if c, in := j[k]; in && sealedMiss(e, c) {
 				return true

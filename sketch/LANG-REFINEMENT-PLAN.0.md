@@ -500,7 +500,7 @@ Ruling 58 confirms the reading built: a string is verbatim in `at`, so
 it, and `at-list-index-text-negative-maybe` adds it under `maybe` beside
 the integer, `at(xs, -1)`.
 
-Ruling 57, the definition's decision 101: a quoted path segment is a
+Ruling 57, the definition's decision 112: a quoted path segment is a
 verbatim string whatever it starts with, in both engines. A dot now
 refuses only a term that is an alias reference, where TypeScript read
 the text of every segment and both engines read the text of a nested
@@ -984,7 +984,7 @@ wait there moves rows eh7 and eh9 to eh11 of `test/spec/def-path.tsv`,
 which the definition answers, so that route waits on a ruling. #850
 and #868 still wait on the parser release.
 
-Progress on 2026-11-30, ruling 55, the definition's decision 100. A
+Progress on 2026-11-30, ruling 55, the definition's decision 111. A
 `filter` in an `emit` body reads its member in both engines: `emit` is
 among the generators a filter waits for (`MAKERS` in
 `ts/src/val/FilterFuncVal.ts`, `makers` in `go/generate.go`). The
@@ -2840,24 +2840,24 @@ those the definition records name its decision.
     definition moves: `maybe` reads its whole top, meet sides, arms and
     riders included, as ruling 2 counts `at` as a reference there, so a
     step that names nothing is absence. Both engines already answer so.
-    The definition records it as its decision 97.
+    The definition records it as its decision 108.
 53. **A refused key under `maybe`**, `maybe(at(at($.m, true), b))`.
     Ruled: the engines move: a refused key stays the error `func_arg`,
     as a missing key reference stays `no_path`; `maybe` forgives a step
     that names nothing and nothing else. Both engines answered absence.
-    The definition records it as its decision 98.
+    The definition records it as its decision 109.
 54. **A hidden or typed field that a template reads with `at`**,
     `pack($.m, _, at(_, n))` with `m: {a: {n: hide(p), v: 1}}`. Ruled:
     the definition moves: a generator hands each member to its template
     with the member's own marked fields kept, and drops only the marked
     members themselves, as both engines do and as ruling 3 needs; the
     same holds for the two-argument `pack` and for `each`. The
-    definition records it as its decision 99.
+    definition records it as its decision 110.
 55. **A `filter` in an `emit` body.** Ruled: it reads its member, as a
     filter in a member the other generators make does since #754; both
     engines and the definition move, and rows eh6 to eh11 of
     `test/spec/def-path.tsv` move with them. The definition records it
-    as its decision 100.
+    as its decision 111.
 56. **Two defects found on the way.** A bound whose argument holds `_`
     reads nothing in a trial, so `above(at(_, b))` in a filter pattern
     keeps nothing; and a list `pick` or `sort` answers is `no_path` when
@@ -2868,7 +2868,7 @@ those the definition records name its decision.
     it names the key `%a`; TypeScript, which refused it as
     `alias_in_path`, moves to Go's reading, with a shared row, and rename
     then allows a new name starting with `%`, written in quotes. The
-    definition records it as its decision 101.
+    definition records it as its decision 112.
 58. **A string position in `at` over a list.** Ruled: strings are
     verbatim: `"-1"` is that text, names no position and never counts
     from the end; only an integer counts. C1 as built.

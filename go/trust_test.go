@@ -3,6 +3,7 @@
 package aontu
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -343,6 +344,19 @@ func TestTrustRangeBudgetCountsEveryCall(t *testing.T) {
 	}
 	if code := trustCode(t, nil, "x: range(100001)"); "range_budget" != code {
 		t.Fatalf("default budget: code %q", code)
+	}
+}
+
+// Mirrors a-filter-past-the-trial-budget-still-selects in ts/test/trust.test.ts.
+func TestTrustAFilterPastTheTrialBudgetStillSelects(t *testing.T) {
+	a := New()
+	a.Trust = &TrustOptions{Budget: TrustBudget{Trials: 1}}
+	out, err := a.Generate(`a: filter([1, "x", 2], integer)`)
+	if nil != err {
+		t.Fatal(err)
+	}
+	if got, _ := json.Marshal(out); `{"a":[1,2]}` != string(got) {
+		t.Fatalf("got %s", got)
 	}
 }
 

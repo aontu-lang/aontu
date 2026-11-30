@@ -63,8 +63,7 @@ function positionOf(starts, off) {
     return { line: lo, character: off - starts[lo] };
 }
 function siteOffset(starts, v) {
-    const row = v.site?.row ?? -1;
-    const col = v.site?.col ?? -1;
+    const { row, col } = v.site;
     return 1 > row || 1 > col || starts.length < row ? -1 : starts[row - 1] + col - 1;
 }
 // Where quoted text that opens at k closes, or the end of the source.
@@ -138,7 +137,7 @@ function kids(v, path) {
         if (true === v.isMap) {
             keys.sort(keyorder_1.cmpCodePoint);
         }
-        const aliases = v.aliasKeys ?? [];
+        const aliases = v.aliasKeys;
         const out = keys.filter((k) => !aliases.includes(k))
             .map((k) => [v.peg[k], [...path, k]]);
         if (null != v.spread?.cj) {
@@ -199,14 +198,11 @@ function valueEnd(src, at, text) {
     }
     return at + text.length;
 }
-function siteText(v) {
-    return 'string' === typeof v.site?.src ? v.site.src : '';
-}
 function valueHit(src, v, at, path) {
     if (true === v.isConjunct || true === v.isDisjunct || true === v.isNil) {
         return undefined;
     }
-    const text = siteText(v);
+    const text = v.site.src;
     if ((true === v.isMap || true === v.isList) && '{' !== text && '[' !== text) {
         return undefined;
     }
@@ -221,7 +217,7 @@ function valueHit(src, v, at, path) {
             on: 'ref', path, start: at, end, reads: v.plainRefPath(),
         } : undefined;
     }
-    return '' === text ? undefined : { on: 'value', path, start: at, end: valueEnd(src, at, text) };
+    return { on: 'value', path, start: at, end: valueEnd(src, at, text) };
 }
 function hitsOf(src, root) {
     const starts = lineStarts(src);
@@ -548,7 +544,7 @@ function extentEnd(src, v, at, from) {
             p++;
         return Math.min(quoteEnd(src, p) + 1, src.length);
     }
-    const text = siteText(v);
+    const text = v.site.src;
     return '{[('.includes(text) && 1 === text.length ? balancedEnd(src, at, at + 1) :
         true === v.isRef ? refSpan(src, at)[0] : valueEnd(src, at, text);
 }
@@ -773,6 +769,10 @@ function fileRefusal(file, root, readable) {
     }
     return readable ? undefined : 'the text of ' + file + ' cannot be read';
 }
+// An editor may spell an open file's path otherwise than the include that reads it, and more than one way.
+function openOther(open, file, text) {
+    return Object.keys(open).sort(keyorder_1.cmpCodePoint).find((name) => '' === (0, node_path_1.relative)((0, node_path_1.resolve)(name), (0, node_path_1.resolve)(file)) && open[name] !== text);
+}
 // The text of each file as the parse read it, the document's under ''.
 // A bundled model and an include from memory are left out, as Go keeps
 // no text for them.
@@ -924,10 +924,9 @@ function renameAt(src, pos, name, opts) {
         firstWhy(ats.refused) ??
         firstWhy([...steps.map((e) => keyFile.get(e)), ...reads, ...ats.edits]
             .filter((p) => '' !== p.file).flatMap((p) => {
-            const open = opts?.open?.[p.file];
+            const open = openOther(opts?.open ?? {}, p.file, text(p.file));
             const why = fileRefusal(p.file, opts?.root, undefined !== text(p.file)) ??
-                (undefined === open || open === text(p.file) ? undefined :
-                    p.file + ' is open with changes the rename has not read');
+                (undefined === open ? undefined : open + ' is open with changes the rename has not read');
             return undefined === why ? [] : [{ file: p.file, off: 0, why }];
         })) ??
         firstWhy([

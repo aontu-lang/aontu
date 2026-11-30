@@ -304,7 +304,7 @@ alias-ordinary-path-unaffected	gens	%foo = 1\nb: {c: 2}\na: $.b.c\nz: %foo	{"a":
 # name -- the arm that says so needs a row or it reads as dead code.
 alias-numeric-path-segment	gens	%foo = 1\nb: [7,8]\na: $.b.1\nz: %foo	{"a":8,"b":[7,8],"z":1}
 # A QUOTED SEGMENT IS A VERBATIM STRING, whatever it starts with
-# (ruling 57, decision 101): `$.p."%a"` names the key `%a`, at any depth
+# (ruling 57, decision 112): `$.p."%a"` names the key `%a`, at any depth
 # and relatively, and only the bare `%a` is the alias. At the root an
 # absolute `$."%a"` stays refused, since the root reference of one
 # segment spelled as a name IS how the alias is read.
@@ -394,6 +394,7 @@ alias-export-refused-in-two-includes	errc	@"__FIXTURES__/alias_export_refused.ao
 # An `export` publishes out of the DOCUMENT's scope, so it answers to
 # the rule a declaration does: it sits at the document root or nowhere.
 alias-export-nested-refused	errc	x: { export({ %u }) }	alias_not_toplevel
+alias-export-in-a-template-refused	errc	%u = 1\nx: { &: { export({ %u }) } }	alias_not_toplevel
 alias-export-nested-path	err	x: { export({ %u }) }	at path $.x.export
 # THE DESTRUCTURE IS ADDITIVE: it places the file's values exactly as a
 # plain include does, and ALSO binds the names it asks for.

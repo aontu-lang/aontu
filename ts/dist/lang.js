@@ -735,14 +735,12 @@ help isolate the syntax error.`,
     };
     // AN OPERATOR'S RESULT STANDS WHERE IT IS WRITTEN: a prefix's at its own
     // token, an infix's at its first term, not at the rule's first token.
-    const opsite = (v, r, ctx, at) => {
-        addsite(v, r, ctx);
-        return undefined === at ? v : siteAt(v, at);
+    const opsite = (v, r, ctx, at) => siteAt(addsite(v, r, ctx), at);
+    const atOp = (op) => tokenSite(op.token);
+    const atTerm = (term) => {
+        const { row, col, src, len } = new site_1.Site(term);
+        return { row, col, src, len };
     };
-    const atOp = (op) => null == op.token ? undefined : tokenSite(op.token);
-    const atTerm = (term) => true === term?.isVal && 1 <= term.site.row ? {
-        row: term.site.row, col: term.site.col, src: term.site.src, len: term.site.len,
-    } : undefined;
     // The terms one written `&` chain holds, through its own steps and
     // no parenthesis.
     const chainTerms = (t) => true === t?.isConjunct && true === t.written ? t.peg.flatMap(chainTerms) : [t];
@@ -813,8 +811,7 @@ help isolate the syntax error.`,
             }
             if (terms[0] instanceof RefVal_1.RefVal) {
                 terms[0].absolute = true;
-                const at = atOp(op);
-                return undefined === at ? terms[0] : siteAt(terms[0], at);
+                return siteAt(terms[0], atOp(op));
             }
             // `$` takes a name or a path; anything else is refused where written.
             if (!('string' === typeof terms[0] || true === terms[0]?.isString)) {

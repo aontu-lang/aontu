@@ -92,6 +92,30 @@ func TestCursorAFileIsReadAsTheParseReadIt(t *testing.T) {
 	}
 }
 
+func TestCursorRenameKnowsAnOpenFileByAnotherSpellingOfItsPath(t *testing.T) {
+	dir, _ := filepath.Abs(filepath.Join("..", "test", "spec", "files"))
+	dir = filepath.ToSlash(dir)
+	text, _ := os.ReadFile(dir + "/cursor_base.aontu")
+	src := "b: @\"" + dir + "/cursor_base.aontu\"\nx: $.b.port\n"
+	beside := dir + "/cursor_base.aontu.bak"
+	spelled := dir + "/x/../cursor_base.aontu"
+	for open, want := range map[string]string{
+		string(text):              "",
+		"tls: 1\n" + string(text): "cannot rename b.port: " + spelled + " is open with changes the rename has not read",
+	} {
+		got := New().RenameAt(src, CursorPosition{1, 7}, "p",
+			RenameOptions{Root: dir, Open: map[string]string{beside: "tls: 1\n", spelled: open}})
+		if nil == got || want != got.Refused {
+			t.Errorf("%q: %+v", open, got)
+		}
+		twice := New().RenameAt(src, CursorPosition{1, 7}, "p",
+			RenameOptions{Root: dir, Open: map[string]string{dir + "/cursor_base.aontu": string(text), spelled: open}})
+		if nil == twice || want != twice.Refused {
+			t.Errorf("open twice, %q: %+v", open, twice)
+		}
+	}
+}
+
 func TestCursorRenameRefusesAFileOpenWithOtherText(t *testing.T) {
 	dir, _ := filepath.Abs(filepath.Join("..", "test", "spec", "files"))
 	file := filepath.ToSlash(filepath.Join(dir, "cursor_base.aontu"))

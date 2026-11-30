@@ -2064,9 +2064,7 @@ copy of the body or of what the document writes at the target, placed
 there, by `Decls.copies` in
 [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean). A call's data
 argument it leaves out of the copies (`Fn.readsData`), so a relative
-path in its target reads there. It still reads a `key()` there where the
-call stands, which
-[#1064](https://github.com/aontu-lang/aontu/issues/1064) tracks. It reads a body's
+path in its target reads there, and so does a `key()`. It reads a body's
 own place in the normal form of the name's bodies, round by round as it
 reads the schema's own tree, by `Decls.bodyRoots`, so a path there that
 reads through another path reads what both engines read. The place holds

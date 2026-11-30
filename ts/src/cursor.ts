@@ -107,8 +107,7 @@ function positionOf(starts: number[], off: number): Position {
 
 
 function siteOffset(starts: number[], v: any): number {
-  const row = v.site?.row ?? -1
-  const col = v.site?.col ?? -1
+  const { row, col } = v.site
   return 1 > row || 1 > col || starts.length < row ? -1 : starts[row - 1] + col - 1
 }
 
@@ -187,7 +186,7 @@ function kids(v: any, path: string[]): [any, string[]][] {
     if (true === v.isMap) {
       keys.sort(cmpCodePoint)
     }
-    const aliases: string[] = v.aliasKeys ?? []
+    const aliases: string[] = v.aliasKeys
     const out: [any, string[]][] = keys.filter((k) => !aliases.includes(k))
       .map((k) => [v.peg[k], [...path, k]])
     if (null != v.spread?.cj) {
@@ -254,16 +253,11 @@ function valueEnd(src: string, at: number, text: string): number {
 }
 
 
-function siteText(v: any): string {
-  return 'string' === typeof v.site?.src ? v.site.src : ''
-}
-
-
 function valueHit(src: string, v: any, at: number, path: string[]): Hit | undefined {
   if (true === v.isConjunct || true === v.isDisjunct || true === v.isNil) {
     return undefined
   }
-  const text = siteText(v)
+  const text: string = v.site.src
   if ((true === v.isMap || true === v.isList) && '{' !== text && '[' !== text) {
     return undefined
   }
@@ -278,7 +272,7 @@ function valueHit(src: string, v: any, at: number, path: string[]): Hit | undefi
       on: 'ref', path, start: at, end, reads: v.plainRefPath(),
     } : undefined
   }
-  return '' === text ? undefined : { on: 'value', path, start: at, end: valueEnd(src, at, text) }
+  return { on: 'value', path, start: at, end: valueEnd(src, at, text) }
 }
 
 
@@ -645,7 +639,7 @@ function extentEnd(src: string, v: any, at: number, from: number): number {
     while (' \t\r\n'.includes(src[p])) p++
     return Math.min(quoteEnd(src, p) + 1, src.length)
   }
-  const text = siteText(v)
+  const text: string = v.site.src
   return '{[('.includes(text) && 1 === text.length ? balancedEnd(src, at, at + 1) :
     true === v.isRef ? refSpan(src, at)[0] : valueEnd(src, at, text)
 }
@@ -944,6 +938,13 @@ function fileRefusal(file: string, root: string | undefined, readable: boolean):
 }
 
 
+// An editor may spell an open file's path otherwise than the include that reads it, and more than one way.
+function openOther(open: Record<string, string>, file: string, text?: string): string | undefined {
+  return Object.keys(open).sort(cmpCodePoint).find((name) =>
+    '' === relative(resolve(name), resolve(file)) && open[name] !== text)
+}
+
+
 // The text of each file as the parse read it, the document's under ''.
 // A bundled model and an include from memory are left out, as Go keeps
 // no text for them.
@@ -1109,10 +1110,9 @@ function renameAt(
     firstWhy(ats.refused) ??
     firstWhy([...steps.map((e) => keyFile.get(e) as Place), ...reads, ...ats.edits]
       .filter((p) => '' !== p.file).flatMap((p) => {
-        const open = opts?.open?.[p.file]
+        const open = openOther(opts?.open ?? {}, p.file, text(p.file))
         const why = fileRefusal(p.file, opts?.root, undefined !== text(p.file)) ??
-          (undefined === open || open === text(p.file) ? undefined :
-            p.file + ' is open with changes the rename has not read')
+          (undefined === open ? undefined : open + ' is open with changes the rename has not read')
         return undefined === why ? [] : [{ file: p.file, off: 0, why }]
       })) ??
     firstWhy([

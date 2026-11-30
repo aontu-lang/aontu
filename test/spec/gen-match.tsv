@@ -125,3 +125,9 @@ match-result-relative-path-vet-refuses	verdict	k: "m"\nhosts: match($.k, "m", {n
 match-pattern-bound-hole	gen	xs: [{a: 3, b: 1}, {a: 1, b: 2}]\nout: each($.xs, match(at(_, a), above(at(_, b)), big, small))	{"out":["big","small"],"xs":[{"a":3,"b":1},{"a":1,"b":2}]}
 match-pattern-map-bound-hole	gen	xs: [{a: 3, b: 1}, {a: 1, b: 2}]\nout: each($.xs, match(_, {a: above(at(_, b))}, at(_, a), maybe($.none)))	{"out":[3],"xs":[{"a":3,"b":1},{"a":1,"b":2}]}
 match-pattern-bound-fold-hole	gen	xs: [{a: 3, b: 1}, {a: 1, b: 2}]\nout: each($.xs, match(at(_, a), above(sum(pick([_], b))), big, small))	{"out":["big","small"],"xs":[{"a":3,"b":1},{"a":1,"b":2}]}
+
+#
+# AN OPTIONAL MEMBER THE SCRUTINEE FILLS is a member a pattern reads, and
+# one it leaves unfilled is none.
+match-optional-member-filled	gens	x: match({a?: 1}, {a: 1}, yes, no)	{"x":"yes"}
+match-optional-member-unfilled	gens	x: match({a?: integer}, {a: 1}, yes, no)	{"x":"no"}

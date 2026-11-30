@@ -255,6 +255,13 @@ describe('trust-budget', () => {
     }
     Assert.equal(firstCode(() => new Aontu().generate('x: range(100001)')), 'range_budget')
   })
+
+  // Mirrors TestTrustAFilterPastTheTrialBudgetStillSelects in go/trust_test.go.
+  test('a-filter-past-the-trial-budget-still-selects', () => {
+    Assert.deepEqual(
+      new Aontu({ trust: { budget: { trials: 1 } } }).generate('a: filter([1, "x", 2], integer)'),
+      { a: [1, 2] })
+  })
 })
 
 

@@ -40,6 +40,8 @@ filter-arity-three	errc	d:filter([1],integer,integer)\n	func_arity
 filter-list-empty-pattern-keeps-none	gens	x:filter([[1],[1,2]],[])	{"x":[]}
 filter-list-one-element-pattern	gens	x:filter([[1],[1,2]],[integer])	{"x":[[1]]}
 filter-list-top-keeps-both	gens	x:filter([[1],[1,2]],any)	{"x":[[1],[1,2]]}
+filter-list-pattern-length-inside-a-list	gens	x: filter([[[1, 2]], [[3]]], [[integer]])	{"x":[[[3]]]}
+filter-list-pattern-length-inside-a-map	gens	x: filter([{a: [1, 2]}, {a: [3]}], {a: [integer]})	{"x":[{"a":[3]}]}
 # A HOLE IN THE DATA ARGUMENT IS BOUND BY AN APPLY. `&` meets and never
 # fills a hole, so the data is handed to the generator explicitly:
 # `apply(v, T)` binds each hole T leaves free, here the data argument,
@@ -82,7 +84,7 @@ filter-in-each-member-place-is-the-candidate	gen	l: [1, 2, 3]\np: each(["x"], {l
 filter-in-nested-pack-member	gen	l: [1, 2, 3]\np: pack(["x"], {lim: 2, q: pack(["y"], {f: filter($.l, ....lim)})})	{"l":[1,2,3],"p":{"x":{"lim":2,"q":{"y":{"f":[2]}}}}}
 filter-in-match-result-reads-the-member	gen	l: [1, 2, 3]\nk: 1\np: match($.k, 1, {lim: 2, f: filter($.l, ..lim)})	{"k":1,"l":[1,2,3],"p":{"f":[2],"lim":2}}
 # An emit body's member is read as the other generators' is (ruling 55,
-# the definition's decision 100). A filter the piece splices, the body
+# the definition's decision 111). A filter the piece splices, the body
 # element itself or one in a list of it, lands in the list and in no
 # member, so it reads as before and its answer splices.
 filter-in-emit-member-reads-the-member	gen	l: [1, 2, 3]\np: emit({a: {lim: 2}}, {match: {lim: number}, body: [{lim: 2, f: filter($.l, ..lim)}]})	{"l":[1,2,3],"p":[{"f":[2],"lim":2}]}
@@ -120,3 +122,9 @@ filter-in-match-scrutinee-reads-the-root	gen	n: 1\nout: match({f: filter([1, 2],
 filter-in-data-of-a-made-generator	gen	n: 1\np: pack(["x"], {lim: 2, q: pack({a: {f: filter([1, 2], $.n)}}, _)})	{"n":1,"p":{"x":{"lim":2,"q":{"a":{"f":[1]}}}}}
 filter-in-data-of-a-made-generator-reads-the-member	gen	l: [1, 2, 3]\np: pack(["x"], {lim: 2, q: each([{f: filter($.l, ....lim)}], _)})	{"l":[1,2,3],"p":{"x":{"lim":2,"q":[{"f":[2]}]}}}
 filter-in-match-pattern-reads-the-root	gen	n: 1\nout: match([1], filter([1, 2], $.n), yes, no)	{"n":1,"out":"yes"}
+#
+# AN OPTIONAL MEMBER OF THE CONDITION THAT A MEMBER LACKS IS NONE: the
+# member is kept, as one that holds it and agrees is, and one that
+# holds it otherwise is dropped.
+filter-condition-optional-member-absent	canon	x: filter([{a: integer}, {a: integer, b: 3}, {a: integer, b: 2}], {a: integer, b?: 2})	{"x":[{"a":integer},{"a":integer,"b":2}]}
+filter-condition-default-arm-unsettled	canon	x: filter([{a: integer}], {a: integer} | *{b: 1})	{"x":[{"a":integer}]}

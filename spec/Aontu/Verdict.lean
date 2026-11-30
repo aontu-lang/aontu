@@ -241,8 +241,46 @@ def Val.number? (v : Val) : Option Number :=
   | .lit (.num n) => some n
   | _ => none
 
+/-- Whether a term is the kind `list`, `some true`, or the kind `map`,
+`some false`. -/
+def Val.bagWord? : Val → Option Bool
+  | .listKind => some true
+  | .mapKind => some false
+  | _ => none
+
+/-- Whether a term is a list, `some true`, or a map, `some false`, the
+riders and links around it read through, and a bag met with its own
+kind read as the bag, so that `list & (list & [1])` is a list too. -/
+def Val.bagKind? : Val → Option Bool
+  | .ride _ v _ => v.bagKind?
+  | .link v _ => v.bagKind?
+  | .list _ _ _ => some true
+  | .map _ _ _ => some false
+  | .meet a b =>
+    match a.bagWord?, b.bagWord? with
+    | some k, _ => if b.bagKind? = some k then some k else none
+    | none, some k => if a.bagKind? = some k then some k else none
+    | none, none => none
+  | _ => none
+
+/-- Whether `k` is the kind of the bag `v` is: `list` beside a list, `map`
+beside a map. -/
+def Val.kindOfBag (k v : Val) : Bool :=
+  match k, v.bagKind? with
+  | .listKind, some true | .mapKind, some false => true
+  | _, _ => false
+
+/-- The bag a term is: the riders and links around it read through, and
+its own kind met with it, so that `list & [1]` is the list. -/
+def Val.bag : Val → Val
+  | .ride _ v _ => v.bag
+  | .link v _ => v.bag
+  | .meet a b => if a.kindOfBag b then b.bag else if b.kindOfBag a then a.bag else .meet a b
+  | v => v
+
 /-- The members a fold reads in a bag's normal form, the riders around
-it read through: a list's elements in order, and a map's members in key
+it read through, and a bag met with its own kind, `list & [1]`, read as
+the bag: a list's elements in order, and a map's members in key
 order, but an optional one whose value generates nothing or an empty map
 or list, one that is absence, and a marked one, which is no part of the
 output, unless the bag carries a mark itself, which lifts its members'
@@ -254,6 +292,8 @@ def Val.members (ds : Decls) (lifted : Bool := false) : Val → Option (List Val
   | .map fs _ _ => some ((fs.mergeSort fun a b => decide (a.1 ≤ b.1)).filterMap fun m =>
       if (!lifted && m.2.2.marked) || m.2.2.isAbsent || (m.2.1 && (genD ds m.2.2).all Data.emptyBag) then none
       else some m.2.2)
+  | .meet a b =>
+    if a.kindOfBag b then b.members ds lifted else if b.kindOfBag a then a.members ds lifted else none
   | _ => none
 
 /-- What a call that can wait makes of its arguments: the term it is, a
@@ -479,14 +519,15 @@ def atIndex? (xs : List Val) : String ⊕ ℤ → Option Val
   | .inr i =>
     if 0 ≤ i then xs[i.toNat]? else if 0 ≤ xs.length + i then xs[(xs.length + i).toNat]? else none
 
-/-- The member a key of `at` names in a term, its riders read through:
-in a map the member under the key a string is or an integer's digits
-write, and in a list the element at the position an integer is,
-counted from the end where it is negative, or a string spells in
-canonical decimal, among the elements that carry no mark of their own,
-as a list's copy holds them; none for any other step. -/
+/-- The member a key of `at` names in a term, its riders and its own
+kind met with it read through (`Val.bag`): in a map the member under the
+key a string is or an integer's digits write, and in a list the element
+at the position an integer is, counted from the end where it is
+negative, or a string spells in canonical decimal, among the elements
+that carry no mark of their own, as a list's copy holds them; none for
+any other step. -/
 def Val.atStep (v : Val) (k : String ⊕ ℤ) : Option Val :=
-  match v.unride with
+  match v.bag with
   | .map fs _ _ => (fs.find? fun f => f.1 = projKey k).map fun f => f.2.2
   | .list items _ _ => atIndex? (items.filter fun x => !x.marked) k
   | _ => none
@@ -642,9 +683,10 @@ def mergeKeys (acc : List (String × Val)) : List (String × Val) → List (Stri
   | m :: ms => mergeKeys (mergeKey acc m) ms
 
 /-- The members `pack` reads, each under the key its instance takes, in a
-bag's normal form, the riders around it read through: a map's members
-under their keys, in key order, skipped as `Val.members` skips them,
-and a list's elements, each under the string it is, riders read
+bag's normal form, the riders around it read through, and a bag met
+with its own kind read as the bag, as `Val.members` reads it: a map's
+members under their keys, in key order, skipped as `Val.members` skips
+them, and a list's elements, each under the string it is, riders read
 through; none where a list holds anything but a string, or the value is
 no bag. -/
 def Val.keyedMembers (ds : Decls) (lifted : Bool := false) : Val → Option (List (String × Val))
@@ -654,6 +696,8 @@ def Val.keyedMembers (ds : Decls) (lifted : Bool := false) : Val → Option (Lis
   | .map fs _ _ => some ((fs.mergeSort fun a b => decide (a.1 ≤ b.1)).filterMap fun m =>
       if (!lifted && m.2.2.marked) || m.2.2.isAbsent || (m.2.1 && (genD ds m.2.2).all Data.emptyBag) then none
       else some (m.1, m.2.2))
+  | .meet a b =>
+    if a.kindOfBag b then b.keyedMembers ds lifted else if b.kindOfBag a then a.keyedMembers ds lifted else none
   | _ => none
 
 /-- The members `pack` with a key reads, each with the step its own place
@@ -3272,11 +3316,14 @@ def Decls.templatesClash (ds : Decls) (S : Val) : Bool :=
   ((normaliseD ds (ds.readU S)).staged ds).spreadsClash ||
     ds.any fun d => ((normaliseD ds (ds.readU d.2)).staged ds).spreadsClash
 
-/-- How a document reads against data: the schema as read, met with the
-data, the data last, and read again, so that a call whose arguments the
-data settles is made. -/
+/-- How a document reads against data: the schema as read, its
+recursive names expanded again for as many turns as the data holds
+terms, met with the data, the data last, and read again, so that a call
+whose arguments the data settles is made, and a rule set that names
+itself walks a selection the data alone supplies as deep as the data
+goes, past the turns the document's own expansion has. -/
 def Decls.readJ (ds : Decls) (S : Val) (j : Data) : Val :=
-  resolveD ds none (some []) (.meet (ds.readR S) j.term)
+  resolveD ds none (some []) (.meet (expandF ds j.term.size (ds.readR S)) j.term)
 
 theorem mem_resolveFields {ds : Decls} {b : Option Val} {here : Option (List Step)} :
     ∀ {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val},
@@ -3400,6 +3447,15 @@ theorem Val.checkableA_unride {v : Val} (h : v.CheckableA) : v.unride.CheckableA
   | case2 v t ih => cases h with | link h _ => exact ih h
   | case3 v h1 h2 => rw [Val.unride.eq_3 v h1 h2]; exact h
 
+theorem Val.checkableA_bag {v : Val} (h : v.CheckableA) : v.bag.CheckableA := by
+  induction v using Val.bag.induct with
+  | case1 k v r ih => cases h with | ride h => exact ih h
+  | case2 v t ih => cases h with | link h _ => exact ih h
+  | case3 a b hk ih => cases h with | meet ha hb => rw [Val.bag, if_pos hk]; exact ih hb
+  | case4 a b hk hk' ih => cases h with | meet ha hb => rw [Val.bag, if_neg hk, if_pos hk']; exact ih ha
+  | case5 a b hk hk' => rw [Val.bag, if_neg hk, if_neg hk']; exact h
+  | case6 v h1 h2 h3 => rw [Val.bag.eq_4 v h1 h2 h3]; exact h
+
 /-- What an `Option` `mapM` makes holds what each of its results holds. -/
 theorem mapM_some_forall {α β : Type} {f : α → Option β} {P : β → Prop} :
     ∀ {l : List α} {ys : List β}, (∀ x, x ∈ l → ∀ y, f x = some y → P y) →
@@ -3468,6 +3524,13 @@ theorem Val.members_checkableA {ds : Decls} :
     · cases hxm
     · obtain rfl := Option.some.inj hxm
       exact hf x.1 x.2.1 x.2.2 (List.mem_mergeSort.mp hx)
+  | _, .meet _ _, _, .meet ha hb, hm => by
+    simp only [Val.members] at hm
+    split at hm
+    · exact Val.members_checkableA hb hm
+    · split at hm
+      · exact Val.members_checkableA ha hm
+      · cases hm
   | _, .integer, _, _, hm | _, .float, _, _, hm | _, .biginteger, _, _, hm
   | _, .bigdecimal, _, _, hm | _, .number, _, _, hm | _, .string, _, _, hm
   | _, .anyString, _, _, hm | _, .boolean, _, _, hm | _, .mapKind, _, _, hm
@@ -3477,7 +3540,7 @@ theorem Val.members_checkableA {ds : Decls} :
   | _, .mulof _, _, _, hm | _, .len _, _, _, hm | _, .unique _, _, _, hm | _, .re _, _, _, hm
   | _, .format _, _, _, hm | _, .grammar _, _, _, hm | _, .any, _, _, hm | _, .nil, _, _, hm
   | _, .or _, _, _, hm
-  | _, .pref _ _, _, _, hm | _, .meet _ _, _, _, hm | _, .alias _, _, _, hm
+  | _, .pref _ _, _, _, hm | _, .alias _, _, _, hm
   | _, .path _, _, _, hm | _, .nof _ _, _, _, hm | _, .must _ _, _, _, hm
   | _, .when _ _ _, _, _, hm | _, .contains _ _, _, _, hm | _, .rest _ _, _, _, hm
   | _, .select _ _ _, _, _, hm | _, .filter _ _, _, _, hm | _, .key, _, _, hm
@@ -3761,6 +3824,13 @@ theorem Val.keyedMembers_checkableA {ds : Decls} :
     · cases hxm
     · obtain rfl := Option.some.inj hxm
       exact hf x.1 x.2.1 x.2.2 (List.mem_mergeSort.mp hx)
+  | _, .meet _ _, _, .meet ha hb, hm => by
+    simp only [Val.keyedMembers] at hm
+    split at hm
+    · exact Val.keyedMembers_checkableA hb hm
+    · split at hm
+      · exact Val.keyedMembers_checkableA ha hm
+      · cases hm
   | _, .integer, _, _, hm | _, .float, _, _, hm | _, .biginteger, _, _, hm
   | _, .bigdecimal, _, _, hm | _, .number, _, _, hm | _, .string, _, _, hm
   | _, .anyString, _, _, hm | _, .boolean, _, _, hm | _, .mapKind, _, _, hm
@@ -3770,7 +3840,7 @@ theorem Val.keyedMembers_checkableA {ds : Decls} :
   | _, .mulof _, _, _, hm | _, .len _, _, _, hm | _, .unique _, _, _, hm | _, .re _, _, _, hm
   | _, .format _, _, _, hm | _, .grammar _, _, _, hm | _, .any, _, _, hm | _, .nil, _, _, hm
   | _, .or _, _, _, hm
-  | _, .pref _ _, _, _, hm | _, .meet _ _, _, _, hm | _, .alias _, _, _, hm
+  | _, .pref _ _, _, _, hm | _, .alias _, _, _, hm
   | _, .path _, _, _, hm | _, .nof _ _, _, _, hm | _, .must _ _, _, _, hm
   | _, .when _ _ _, _, _, hm | _, .contains _ _, _, _, hm | _, .rest _ _, _, _, hm
   | _, .select _ _ _, _, _, hm | _, .filter _ _, _, _, hm | _, .key, _, _, hm
@@ -3961,7 +4031,7 @@ theorem atIndex?_mem {xs : List Val} {k : String ⊕ ℤ} {w : Val} (h : atIndex
 
 theorem Val.atStep_checkableA {v w : Val} {k : String ⊕ ℤ} (h : v.CheckableA)
     (hs : v.atStep k = some w) : w.CheckableA := by
-  have hu := Val.checkableA_unride h
+  have hu := Val.checkableA_bag h
   unfold Val.atStep at hs
   split at hs
   · rename_i fs _ _ hm
@@ -5038,7 +5108,7 @@ theorem readR_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈ ds → d.2.Ch
 wherever the document alone does. -/
 theorem readJ_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈ ds → d.2.CheckableA)
     (hS : (ds.readR S).CheckableA) (j : Data) : (ds.readJ S j).CheckableA :=
-  resolveD_checkableA hb (.meet hS (Data.term_checkableA j)) fun _ h => nomatch h
+  resolveD_checkableA hb (.meet (expandF_checkableA hb _ _ hS) (Data.term_checkableA j)) fun _ h => nomatch h
 
 /-- A document whose schema the checker can read reads, with its keys as
 written, as a term it can read too. -/
@@ -5539,59 +5609,62 @@ not. An element past one whose position only a reading shows
 (`Val.evident`) stands at an index no one knows yet, so its keys are
 read from the element down. The template of an `each` or a `pack`, an
 `emit`'s table, a `filter`'s condition and a link's template stand
-where their instances land, so their keys stay as written. -/
-def Val.keysIn (pos : List Step) : Val → Val
-  | .keyUp n => keyUpIn pos n
-  | .map fs spread closed => .map (keysInFields pos fs) (keysInSpread (pos ++ [.spread]) spread) closed
+where their instances land, so their keys stay as written. With `top`,
+`pos` starts at the document's top and the term stands there, so a key
+that climbs past the top reads as it does at a place (`keyUpAt`): the
+term at a path as a call reads it for data (ruling 93). -/
+def Val.keysIn (pos : List Step) (top : Bool := false) : Val → Val
+  | .keyUp n => if top then keyUpAt pos n else keyUpIn pos n
+  | .map fs spread closed => .map (keysInFields pos top fs) (keysInSpread (pos ++ [.spread]) top spread) closed
   | .list items spread closed =>
-    .list (keysInElems pos true 0 items) (keysInSpread (pos ++ [.spread]) spread) closed
-  | .meet a b => .meet (a.keysIn pos) (b.keysIn pos)
-  | .or arms => .or (keysInArms pos arms)
-  | .pref r x => .pref r (x.keysIn pos)
-  | .ride k v r => .ride k (v.keysIn pos) r
-  | .link v lt => .link (v.keysIn pos) lt
+    .list (keysInElems pos top true 0 items) (keysInSpread (pos ++ [.spread]) top spread) closed
+  | .meet a b => .meet (a.keysIn pos top) (b.keysIn pos top)
+  | .or arms => .or (keysInArms pos top arms)
+  | .pref r x => .pref r (x.keysIn pos top)
+  | .ride k v r => .ride k (v.keysIn pos top) r
+  | .link v lt => .link (v.keysIn pos top) lt
   | .call f args =>
     .call f (match f with
-      | .each | .pack | .emit | .apply => keysInHead pos args
-      | _ => keysInItems pos args)
-  | .len c => .len (c.keysIn pos)
-  | .must c m => .must (c.keysIn pos) m
-  | .nof n cs => .nof (n.keysIn pos) (keysInItems pos cs)
-  | .when c t e => .when (c.keysIn pos) (t.keysIn pos) (keysInSpread pos e)
-  | .contains c n => .contains (c.keysIn pos) (n.keysIn pos)
-  | .select s arms d => .select (s.keysIn pos) (keysInPairs pos arms) (keysInSpread pos d)
-  | .filter s c => .filter (s.keysIn pos) c
+      | .each | .pack | .emit | .apply => keysInHead pos top args
+      | _ => keysInItems pos top args)
+  | .len c => .len (c.keysIn pos top)
+  | .must c m => .must (c.keysIn pos top) m
+  | .nof n cs => .nof (n.keysIn pos top) (keysInItems pos top cs)
+  | .when c t e => .when (c.keysIn pos top) (t.keysIn pos top) (keysInSpread pos top e)
+  | .contains c n => .contains (c.keysIn pos top) (n.keysIn pos top)
+  | .select s arms d => .select (s.keysIn pos top) (keysInPairs pos top arms) (keysInSpread pos top d)
+  | .filter s c => .filter (s.keysIn pos top) c
   | v => v
 
-def keysInFields (pos : List Step) : List (String × Bool × Val) → List (String × Bool × Val)
+def keysInFields (pos : List Step) (top : Bool) : List (String × Bool × Val) → List (String × Bool × Val)
   | [] => []
-  | (k, o, v) :: fs => (k, o, v.keysIn (pos ++ [.seg (.key k)])) :: keysInFields pos fs
+  | (k, o, v) :: fs => (k, o, v.keysIn (pos ++ [.seg (.key k)]) top) :: keysInFields pos top fs
 
-def keysInElems (pos : List Step) : Bool → ℕ → List Val → List Val
+def keysInElems (pos : List Step) (top : Bool) : Bool → ℕ → List Val → List Val
   | _, _, [] => []
   | known, i, v :: vs =>
-    v.keysIn (if known then pos ++ [.seg (.idx i)] else []) ::
-      keysInElems pos (known && v.evident) (if v.isAbsent || v.marked then i else i + 1) vs
+    v.keysIn (if known then pos ++ [.seg (.idx i)] else []) (top && known) ::
+      keysInElems pos top (known && v.evident) (if v.isAbsent || v.marked then i else i + 1) vs
 
-def keysInItems (pos : List Step) : List Val → List Val
+def keysInItems (pos : List Step) (top : Bool) : List Val → List Val
   | [] => []
-  | v :: vs => v.keysIn pos :: keysInItems pos vs
+  | v :: vs => v.keysIn pos top :: keysInItems pos top vs
 
-def keysInHead (pos : List Step) : List Val → List Val
+def keysInHead (pos : List Step) (top : Bool) : List Val → List Val
   | [] => []
-  | v :: vs => v.keysIn pos :: vs
+  | v :: vs => v.keysIn pos top :: vs
 
-def keysInArms (pos : List Step) : List (ℕ × Val) → List (ℕ × Val)
+def keysInArms (pos : List Step) (top : Bool) : List (ℕ × Val) → List (ℕ × Val)
   | [] => []
-  | (r, a) :: arms => (r, a.keysIn pos) :: keysInArms pos arms
+  | (r, a) :: arms => (r, a.keysIn pos top) :: keysInArms pos top arms
 
-def keysInPairs (pos : List Step) : List (Val × Val) → List (Val × Val)
+def keysInPairs (pos : List Step) (top : Bool) : List (Val × Val) → List (Val × Val)
   | [] => []
-  | (p, r) :: ps => (p.keysIn pos, r.keysIn pos) :: keysInPairs pos ps
+  | (p, r) :: ps => (p.keysIn pos top, r.keysIn pos top) :: keysInPairs pos top ps
 
-def keysInSpread (pos : List Step) : Option Val → Option Val
+def keysInSpread (pos : List Step) (top : Bool) : Option Val → Option Val
   | none => none
-  | some s => some (s.keysIn pos)
+  | some s => some (s.keysIn pos top)
 end
 
 mutual

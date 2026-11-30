@@ -119,7 +119,7 @@ at-maybe-inside-call	errc	m: {a: 1}\nx: maybe(upper(at($.m, b)))	no_path
 at-absent-key-propagates	gen	m: {a: 1}\nx: at($.m, maybe($.gone))\ny: 1	{"m":{"a":1},"y":1}
 # A refused key stays the error under maybe, at any depth and under a
 # meet; maybe forgives a step that names nothing and missing data
-# (ruling 53, decision 98), and a key reference naming nothing stays
+# (ruling 53, decision 109), and a key reference naming nothing stays
 # no_path (ruling 65).
 at-maybe-refused-key-inner	errc	m: {a: {b: 1}}\nx: maybe(at(at($.m, true), b))	func_arg
 at-maybe-refused-key-own	errc	m: {a: {b: 1}}\nx: maybe(at($.m, true))	func_arg
