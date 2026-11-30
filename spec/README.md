@@ -100,13 +100,12 @@ not yet built, or, where neither owns it, on the issue that tracks it:
   relative path in the template or the key of a `pack` with a key,
   which the reading of a template's relative paths (`Val.genTemplate`,
   `ntArgs`) doesn't take yet;
-- an `at` under `maybe` other than as its whole argument, or as the data
-  of such an `at`: a side of a meet, an arm of a disjunction or the value
-  under a rider, where ruling 2 of C1 makes a step that names nothing
-  absence, as both ports read it, and the definition reads the conflict;
-  and an `at` whose data is an `at` with a key of another kind, under
+- an `at` whose data is an `at` with a key of another kind, under
   `maybe`, which both ports read as absence and the definition as an
-  error;
+  error, as decision 98 rules;
+- two arms under `maybe` that each name nothing, `maybe($.m.b | $.m.c)`
+  or the same with `at`, which the definition reads as absence and both
+  ports as `empty`;
 - a `key()` in the target of a path that is data a call reads, which
   the definition reads where the call stands, where both ports read it
   at the target, as ruling 93 has the target read where it stands; a

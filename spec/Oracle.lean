@@ -26,6 +26,7 @@ import Oracle.Waits
 import Oracle.FilterRanks
 import Oracle.At
 import Oracle.PackKey
+import Oracle.AtMaybe
 
 /-!
 # The oracle
@@ -44,6 +45,7 @@ open Case
 /-- The middle of the `paths` rows, a function of its own so that `main`'s
 compiled form stays shallow. -/
 def pathRowsMid : IO Unit := do
+  atMaybeRows
   IO.println "# A bare close() and a bare open() beside path references follow in rows"
   IO.println "# dirp0 on: a sealed place's copy sealed, close() beside a reference sealing"
   IO.println "# the terms read there, open() beside one lifting the target's seal, and"

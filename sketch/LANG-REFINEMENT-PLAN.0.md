@@ -474,6 +474,11 @@ absence; and `maybe(at(at($.m, true), b))`, whose inner key is of
 another kind, which both engines read as absence and the definition as
 an error. Neither has a row.
 
+Both are ruled (rulings 52 and 53), and the first is built in the
+definition on 2026-11-30: `maybe` reads an `at` anywhere at its top
+(`atMissTopD`, `fillAtD`, `maybeAtOf`), and rows am0 to am71 of
+`test/spec/def-path.tsv` hold both engines to it, unchanged.
+
 ## C2: a key for each child of `pack`
 
 **Proposed:** `pack(d: map|list, template t: any, template k?: string) : map`

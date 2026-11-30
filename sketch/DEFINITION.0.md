@@ -3667,7 +3667,15 @@ until the phase that encodes it lands.
    error. **Ruled 2026-11-28 (the project's owner): the ports'
    reading.** `maybe` reads its whole top, meet sides, arms and riders
    included, and an `at` anywhere in it counts as a reference, as
-   ruling 2 of that plan says. The definition moves.
+   ruling 2 of that plan says. The definition moves. **Built
+   2026-11-30**: `resolveD` reads an `at` at a side of a meet, in an arm
+   or under a rider through `atMissTopD`, `fillAtD` and `maybeAtOf` in
+   `spec/Aontu/Verdict.lean`, and `Val.forgiveAt` forgives the data of
+   any `at` there; rows am0 to am71 of `test/spec/def-path.tsv` hold
+   the definition and both engines to it, and no engine changed. Two
+   arms that each name nothing, `maybe(at($.m, b) | at($.m, c))`, are
+   absence in the definition and `empty` in both engines, as
+   `maybe($.m.b | $.m.c)` already was, and have no row.
 98. **A refused key under `maybe`.** Raised 2026-11-27 by the same
    definition. In `maybe(at(at($.m, true), b))` the inner key is of the
    wrong kind: both ports answered absence, the inner `func_arg`

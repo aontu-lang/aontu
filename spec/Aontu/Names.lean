@@ -222,8 +222,8 @@ mutual
 saying whether the term stands at the top of `maybe`'s argument: the
 argument itself, a side of a meet, an arm of a disjunction or the value
 under a rider, where a reference that names nothing makes absence
-rather than an error, and the data of an `at` that is the argument,
-which reads as a reference does (ruling 2 of C1). A `filter`'s
+rather than an error, and the data of an `at` that stands there, which
+reads as a reference does (ruling 2 of C1, decision 97). A `filter`'s
 condition reads as `any` too, every reference in it, since a condition
 that names nothing refuses the member it tries rather than making the
 document an error, as both ports read it. -/
@@ -232,6 +232,7 @@ def Val.forgiveAt (top : Bool) : Val → Val
   | .path p => if top then .any else .path p
   | .call .maybe [.call .at args] => .call .maybe [.call .at (forgiveData args)]
   | .call .maybe [v] => .call .maybe [v.forgiveAt true]
+  | .call .at args => .call .at (if top then forgiveData args else forgiveItems args)
   | .meet a b => .meet (a.forgiveAt top) (b.forgiveAt top)
   | .or arms => .or (forgiveArms top arms)
   | .ride k v r => .ride k (v.forgiveAt top) r
