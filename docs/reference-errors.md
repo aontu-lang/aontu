@@ -44,12 +44,12 @@ and carries no counts.
 
 ## Classes
 
-There are seven classes, and the registry holds **206** codes across
+There are seven classes, and the registry holds **207** codes across
 them.
 
 | class | codes | what went wrong |
 |---|---|---|
-| `parse` | 61 | the text is not a document |
+| `parse` | 62 | the text is not a document |
 | `conflict` | 67 | two values cannot both hold |
 | `incomplete` | 12 | nothing contradicts, but the value is not concrete |
 | `reference` | 37 | a name or path resolves to nothing |
@@ -107,7 +107,7 @@ engine raised takes the class from the same row, never one of its own.
 pins codes and classes rather than prose, so match on `code`, not on
 `message`.
 
-**Hint text.** All 206 codes have hint text. `aontu explain --list`
+**Hint text.** All 207 codes have hint text. `aontu explain --list`
 prints them one per line, with each code's class beside it; a code
 carrying no text would be marked `(no text)`, and none is. A finding
 carries that text under `hint` when it repeats a code the engine
@@ -223,6 +223,7 @@ twenty rows have no such section and carry no link.
 | `module_path` | 0.54.0 | A domain-shaped module import whose path cannot be a directory on every platform the toolchain runs on. ([Modules](reference-language.md#modules)) |
 | `negative` | 0.51.0 | Unary minus applied to a non-numeric operand. ([The four numeric leaves](reference-language.md#the-four-numeric-leaves)) |
 | `not_number` | 0.51.0 | A numeric literal that reads as a non-finite value. ([The four numeric leaves](reference-language.md#the-four-numeric-leaves)) |
+| `operand_data` | 0.77.0 | A data operand, one read by its extension as YAML, TOML, INI, JSONC, JSON5 or jsonic, given to `fmt` or to the bare command's `--canon`, both of which write aontu source. ([`aontu fmt`](reference-api.md#aontu-fmt)) |
 | `pack_data` | 0.53.0 | The first argument to `pack()` is not a bag. ([Generating children: `pack` and `each`](reference-language.md#generating-children-pack-and-each)) |
 | `pack_key` | 0.53.0 | A list packed by `pack()` holds an element that is not a string, or its third argument answers a key that is not one. ([Generating children: `pack` and `each`](reference-language.md#generating-children-pack-and-each)) |
 | `parse` | 0.51.0 | The outer wrapper for a source that could not be turned into a document; the inner error carries the code that explains it. |

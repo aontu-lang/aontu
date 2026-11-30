@@ -8,6 +8,17 @@ each change affects.
 
 ## Unreleased
 
+### `fmt` and `--canon` refuse a data operand
+
+Both CLIs (ruling 70). `aontu fmt` and the bare command's `--canon`
+write aontu source, so each now refuses a `.yaml`, `.yml`, `.toml`,
+`.ini`, `.json5`, `.jsonc`, `.jsonic` or `.jsc` operand, which the
+operand loader reads as data, with exit 2 and one message naming the
+new code `operand_data`, class `parse`. Before, `aontu -c config.yaml`
+printed the data's canonical form and `fmt` refused the file without a
+code. The bare command still prints the value as JSON, and `fmt` still
+formats a generator whose marker lines carry its aontu.
+
 ### A path nested in a relation's template reads where the template lands
 
 Both ports (#1007). An absolute path below the root of a `relate()`

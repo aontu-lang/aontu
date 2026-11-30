@@ -532,3 +532,7 @@ gen_custom	errcode	conflict	0.77.0
 # UTF-8: `decode` reads what `encode` writes, and a string holds characters.
 encode_name	errcode	parse	0.77.0
 decode_malformed	errcode	parse	0.77.0
+# A data operand under `fmt` or the bare command's `--canon`: both
+# write aontu source, and a file the operand loader reads as data
+# holds none. Class `parse`, the operand being unusable as source.
+operand_data	errcode	parse	0.77.0

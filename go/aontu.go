@@ -130,7 +130,7 @@ func (a *Aontu) parseEntry(src string) (Val, error) {
 	}
 	format := ""
 	if a.ReadByExtension {
-		format = operandFormat(a.entryPath())
+		format = OperandFormat(a.entryPath())
 	}
 	v, err := parseWithTrust(src, a.base, a.File, format, sink, a.ExactNumbers, depth)
 	a.IncludeDeps = manifestOf(*sink.deps)

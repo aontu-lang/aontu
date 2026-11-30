@@ -22,6 +22,13 @@ var operandFiles = map[string]string{
 	"broken.toml":  "a = [1\n",
 	"p.toml":       "port = 1\n",
 	"q.aontu":      "port: 1\n",
+	"d.yml":        "a: 1\n",
+	"d.ini":        "a = 1\n",
+	"d.json5":      "{a: 1}\n",
+	"d.jsonc":      "{\"a\": 1}\n",
+	"d.jsonic":     "a: 1\n",
+	"d.jsc":        "a: 1\n",
+	"g.yaml":       "a:  1\n#- b:   2\n",
 }
 
 var operandCases = []struct {
@@ -29,8 +36,24 @@ var operandCases = []struct {
 	code int
 	text string
 }{
-	{[]string{"-c", "d.yaml"}, 0, "{\"name\":\"web\",\"port\":8080,\"tags\":[\"a\",\"b\"]}\n"},
-	{[]string{"-c", "d.toml"}, 0, "{\"name\":\"web\",\"port\":8080,\"tags\":[\"a\",\"b\"]}\n"},
+	{[]string{"-c", "d.yaml"}, 2, "aontu: d.yaml is yaml data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n"},
+	{[]string{"fmt", "d.yaml"}, 2, "aontu: d.yaml is yaml data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n"},
+	{[]string{"-c", "d.yml"}, 2, "aontu: d.yml is yaml data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n"},
+	{[]string{"fmt", "d.yml"}, 2, "aontu: d.yml is yaml data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n"},
+	{[]string{"-c", "d.toml"}, 2, "aontu: d.toml is toml data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n"},
+	{[]string{"fmt", "d.toml"}, 2, "aontu: d.toml is toml data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n"},
+	{[]string{"-c", "d.ini"}, 2, "aontu: d.ini is ini data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n"},
+	{[]string{"fmt", "d.ini"}, 2, "aontu: d.ini is ini data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n"},
+	{[]string{"-c", "d.json5"}, 2, "aontu: d.json5 is json5 data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n"},
+	{[]string{"fmt", "d.json5"}, 2, "aontu: d.json5 is json5 data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n"},
+	{[]string{"-c", "d.jsonc"}, 2, "aontu: d.jsonc is jsonc data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n"},
+	{[]string{"fmt", "d.jsonc"}, 2, "aontu: d.jsonc is jsonc data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n"},
+	{[]string{"-c", "d.jsonic"}, 2, "aontu: d.jsonic is jsonic data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n"},
+	{[]string{"fmt", "d.jsonic"}, 2, "aontu: d.jsonic is jsonic data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n"},
+	{[]string{"-c", "d.jsc"}, 2, "aontu: d.jsc is jsonic data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n"},
+	{[]string{"fmt", "d.jsc"}, 2, "aontu: d.jsc is jsonic data, not aontu source: fmt and --canon refuse it, and the bare command prints its value as JSON [aontu/operand_data]\n"},
+	{[]string{"d.yaml"}, 0, "{\n  \"name\": \"web\",\n  \"port\": 8080,\n  \"tags\": [\n    \"a\",\n    \"b\"\n  ]\n}\n"},
+	{[]string{"fmt", "g.yaml"}, 0, "a:  1\n#- b: 2\n"},
 	{[]string{"-c", "d.json"}, 0, "{\"name\":\"web\",\"port\":8080,\"tags\":[\"a\",\"b\"]}\n"},
 	{[]string{"-c", "d.data"}, 0, "{\"name\":\"web\",\"port\":8080,\"tags\":[\"a\",\"b\"]}\n"},
 	{[]string{"vet", "schema.aontu", "d.yaml", "d.toml", "d.json", "d.data"}, 0, "verdict: valid\n"},

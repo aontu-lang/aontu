@@ -1372,6 +1372,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, tty bool) int
 			fmt.Fprintf(stderr, "aontu: cannot read %s: %v\n", file, err)
 			return 1
 		}
+		if data := aontu.OperandFormat(file); "canon" == mode && "" != data {
+			fmt.Fprintln(stderr, dataOperandMsg(file, data))
+			return 2
+		}
 		// Resolve relative @"file" loads against the entry file's dir.
 		a := aontuForFile(file)
 		abs, aerr := filepath.Abs(file)
@@ -1423,4 +1427,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, tty bool) int
 
 func withdrawnMsg(file string) string {
 	return "aontu: " + file + " carries the withdrawn .aon extension; the extension is .aontu"
+}
+
+func dataOperandMsg(file, format string) string {
+	return "aontu: " + file + " is " + format + " data, not aontu source: fmt and " +
+		"--canon refuse it, and the bare command prints its value as JSON " +
+		"[aontu/operand_data]"
 }

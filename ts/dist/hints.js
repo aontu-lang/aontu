@@ -235,6 +235,7 @@ const hints = {
     render_unit: 'The unit asked for is not in the instance. The report names the\npath; the units are listed by `--format json`.',
     view_profile_unknown: 'The figure kind does not render into the profile asked for: there is no\ntext form of a node-link drawing and no Mermaid form of a matrix. The\nnote lists the profiles the kind declares; the first is its default.',
     format_check: 'The formatted text is not the same document, so nothing was written.\nThis is a formatter defect: please report it, with the source.',
+    operand_data: 'fmt and --canon write aontu source, and a data operand holds none.\nAn operand whose extension names a data format (.yaml, .yml, .toml,\n.ini, .json5, .jsonc, .jsonic or .jsc) is read as data, so there is\nno aontu text in it to format or print. The bare command prints its\nvalue as JSON, and a generator in such a language, which carries a\nmarker line, is formatted as one.',
     decimal_syntax: 'This 0d literal is not a valid exact number.',
     view_style_profile: 'Each profile has ONE way to carry the meaning of a figure\'s marks:\nSGR escapes for text, CSS classes for svg. Asking for the other one is\na usage error rather than a silent no-op. `none` works everywhere.',
     view_style_unknown: 'The styles are none, ansi and css, plus `auto` at the command line,\nwhich the command resolves before the library runs: whether the\ndestination is a terminal is not something a library can see.',
@@ -838,6 +839,7 @@ const codeClasses = {
     // The formatter's self-check (sketch/FMT.0.md): a report-layer
     // code, class internal -- the formatter, not the document, is wrong.
     format_check: 'internal',
+    operand_data: 'parse',
     view_rows_exceeded: 'budget',
     view_line_break: 'parse',
     view_relation_ambiguous: 'reference',

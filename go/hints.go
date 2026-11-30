@@ -478,6 +478,7 @@ var hints = map[string]string{
 
 	// The formatter's self-check (sketch/FMT.0.md).
 	"format_check": "The formatted text is not the same document, so nothing was written.\nThis is a formatter defect: please report it, with the source.",
+	"operand_data": "fmt and --canon write aontu source, and a data operand holds none.\nAn operand whose extension names a data format (.yaml, .yml, .toml,\n.ini, .json5, .jsonc, .jsonic or .jsc) is read as data, so there is\nno aontu text in it to format or print. The bare command prints its\nvalue as JSON, and a generator in such a language, which carries a\nmarker line, is formatted as one.",
 }
 
 var codeClasses = map[string]string{
@@ -582,6 +583,7 @@ var codeClasses = map[string]string{
 	// The formatter's self-check (sketch/FMT.0.md): a report-layer
 	// code, class internal -- the formatter, not the document, is wrong.
 	"format_check": "internal",
+	"operand_data": "parse",
 
 	// G4 phase 5 -- the relation graph checks. Class conflict: the model
 	// contradicts a property it declared for itself. Report-layer, so no
