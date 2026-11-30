@@ -202,10 +202,16 @@ when this note was written. What each track holds now:
     reads as both engines do, since a meet that holds a path is read
     at each member. For a bare name the meet doesn't help,
     `&: %T & {m: 1}` is `incomplete` too, since the key is in the body
-    and not in the template's own term. `perMember` can't know from
-    the term alone what a path or a name holds, so a fix is a pass
-    before the members are read, which reads such a spread as its
-    target's term or its name's bodies where one holds a key.
+    and not in the template's own term. The same documents written
+    `&: $.t & any` agree with both engines in every case tried: a
+    type, a hidden member, two members, none, and members the data
+    supplies. So the fix is a pass inside `Decls.membersRead`, before
+    its test: read a bare absolute path as the path met with `any`
+    where what the document writes there holds a key, and a bare name
+    as its bodies where one holds a key. `Val.perMember` can't be
+    widened to every name instead: the relation kind, declared in
+    every document, spreads its own name, so every document would be
+    read at each member.
   - **#1105, found on the way.** A path in the template of an `each`
     or a `pack` reads a `key()` in its target where the instance
     stands in the definition and at the target in both engines, and a
