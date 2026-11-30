@@ -42,6 +42,7 @@ the [Explanation](explanation.md).
 - [Arithmetic: `add` `sub` `mul` `div` `mod` `rem`](#arithmetic-add-sub-mul-div-mod-rem)
 - [Projecting fields: `pick`](#projecting-fields-pick)
 - [The member at a key: `at`](#the-member-at-a-key-at)
+- [A loop driven by a number: `range`](#a-loop-driven-by-a-number-range)
 - [Optional input: `maybe`](#optional-input-maybe)
 - [Ordering: `sort`](#ordering-sort)
 - [Aggregating: `sum` `least` `greatest`](#aggregating-sum-least-greatest)
@@ -2972,10 +2973,11 @@ and `text` supplies literal text. An unmarked argument supplies a value.
 For collection operations, compare [pack and each](#generating-children-pack-and-each),
 [the `_ & …` idiom](#the-_---idiom-construction-and-bound), [filter and
 match](#selecting-filter-and-match), [pick](#projecting-fields-pick),
-[at](#the-member-at-a-key-at), and [emit](#transforming-emit).
+[at](#the-member-at-a-key-at), [range](#a-loop-driven-by-a-number-range),
+and [emit](#transforming-emit).
 `pack` and `each` construct collections; `filter` selects members;
-`pick` projects a field; `at` reads one member; `emit` applies a rule
-table and flattens its output.
+`pick` projects a field; `at` reads one member; `range` makes a list of
+positions; `emit` applies a rule table and flattens its output.
 
 ### `abnf(g: string) : string`
 
@@ -3373,6 +3375,12 @@ The root node of the [component tree](#generation); its `folder` is
 the output directory and is the one prop that is not required.
 
 Example: `project("./build", [folder("src")])`
+
+### `range(n: integer|biginteger) : list`
+
+The list of the integers from `0` up to, and not including, `n`, under the budget `trust.budget.range`. See [a loop driven by a number](#a-loop-driven-by-a-number-range).
+
+Example: `range(3)` → `[0, 1, 2]`
 
 ### `re(text p: string) : constraint`
 
@@ -3860,6 +3868,95 @@ reference naming nothing is still `no_path`, and so is
 `maybe(upper(at($.m, b)))`. A key that is neither a string nor an
 integer, such as `true`, `1.5`, a kind or a list, is `func_arg`, and a
 call with no key is `func_arity`.
+
+## A loop driven by a number: `range`
+
+`range(n)` is the list of the integers from `0` up to, and not
+including, `n`. `range(0)` is the empty list. `range` reads the count
+once it settles, so it can be a reference or a sum, and a generator
+reads the list as it reads any other. With `each`, a number drives a loop:
+
+```aontu
+n: 3
+nodes: each(range($.n), "node-" + _)
+none: range(0)
+```
+
+```json
+{"n":3,"nodes":["node-0","node-1","node-2"],"none":[]}
+```
+
+### Positions of a list
+
+The members of `range` are the positions of a list as long as the
+count, so `range` with [`at`](#the-member-at-a-key-at) reads a list by
+position. A slice reads the positions it names, and a step between
+neighbours reads each position and the one after it, up to one short of
+the list's length:
+
+```aontu
+xs: [3 5 9]
+steps: each(range(sub(sum(each($.xs, 1)), 1)), sub(at($.xs, add(_, 1)), at($.xs, _)))
+slice: each(range(2), at($.xs, add(_, 1)))
+```
+
+```json
+{"slice":[5,9],"steps":[2,4],"xs":[3,5,9]}
+```
+
+`filter` keeps the positions a condition admits, and an `each` inside
+another makes a grid. The `_` in the inner template is the inner
+member:
+
+```aontu
+evens: filter(range(10), mulof(2))
+grid: each(range(2), each(range(3), _))
+```
+
+```json
+{"evens":[0,2,4,6,8],"grid":[[0,1,2],[0,1,2]]}
+```
+
+### The budget
+
+One evaluation counts the members every `range` makes against the
+budget `trust.budget.range`, which is 100000 unless a host raises it
+through the [trust profile](trust.md). It counts a call once for each
+place that reads it, so a `range` in a template counts once for each
+member the template makes. The engine refuses a call that would take
+the count past the budget, as `range_budget`, class `budget`. It never
+cuts the list short:
+
+<!-- test: run -->
+```sh
+$ echo 'x: range(100001)' | aontu
+[aontu/range_budget]: Cannot resolve value at path $.x
+...
+$ echo $?
+1
+```
+
+### What `range` refuses
+
+A count below zero names no list, and `range` refuses it as
+`func_arg`, the code the signature gate answers for a count that isn't
+an integer, such as `1.5`, `"3"` or a kind. A call with no count, or with two, is
+`func_arity`. `range` takes no start and no step: a list from `a` is
+`each(range(n), add(_, a))`.
+
+<!-- test: run -->
+```sh
+$ echo 'x: range(-1)' | aontu
+[aontu/func_arg]: Cannot unify values at path $.x
+...
+$ echo $?
+1
+$ echo 'x: range(1.5)' | aontu
+[aontu/func_arg]: Cannot unify values at path $.x
+...
+$ echo $?
+1
+```
 
 ## Optional input: `maybe`
 

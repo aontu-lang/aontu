@@ -142,6 +142,7 @@ import { EachFuncVal } from './val/EachFuncVal'
 import { ApplyFuncVal } from './val/ApplyFuncVal'
 import { FilterFuncVal } from './val/FilterFuncVal'
 import { AtFuncVal } from './val/AtFuncVal'
+import { RangeFuncVal } from './val/RangeFuncVal'
 import { MatchFuncVal, KeyedFuncVal } from './val/MatchFuncVal'
 import { EmitFuncVal } from './val/EmitFuncVal'
 import {
@@ -911,6 +912,7 @@ help isolate the syntax error.`,
 
     pick: PickFuncVal,
     at: AtFuncVal,
+    range: RangeFuncVal,
     sort: SortFuncVal,
 
     join: JoinFuncVal,

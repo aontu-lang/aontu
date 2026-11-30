@@ -92,8 +92,8 @@ function loadVetRows() {
 // Does the one document stand up: does it evaluate to a concrete
 // value? `collect` so a failure is recorded rather than thrown, which
 // is the same mode vet's own passes use.
-function evalAccepts(src) {
-    const aontu = new aontu_1.Aontu();
+function evalAccepts(src, trust) {
+    const aontu = new aontu_1.Aontu(undefined === trust ? undefined : { trust });
     const ctx = aontu.ctx({ collect: true });
     let out;
     try {
@@ -222,7 +222,7 @@ function wrap(src) {
                     skipped++;
                     continue;
                 }
-                evalOk = evalAccepts(one);
+                evalOk = evalAccepts(one, row.opts.trust);
             }
             if (vetAccepts !== evalOk) {
                 disagree.push(`${row.file}:${row.name}` +

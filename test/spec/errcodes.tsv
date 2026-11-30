@@ -532,3 +532,8 @@ gen_custom	errcode	conflict	0.77.0
 # UTF-8: `decode` reads what `encode` writes, and a string holds characters.
 encode_name	errcode	parse	0.77.0
 decode_malformed	errcode	parse	0.77.0
+# THE RANGE BUDGET (`range`). Class `budget`: the members every range()
+# of one evaluation makes passed trust.budget.range, and a host that
+# raises the budget admits the document, so the repair can be a larger
+# budget, as for trial_budget.
+range_budget	errcode	budget	0.77.0

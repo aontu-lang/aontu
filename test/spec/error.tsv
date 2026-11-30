@@ -7,6 +7,11 @@ nested-conflict	err	a:b:1 a:b:2	Cannot unify value: 2 with value: 1
 top-no-gen	err	a:any	Cannot resolve value
 kind-no-gen	err	a:number	Cannot resolve value
 trailing-paren-err	err	(a|b)&a)	unexpected character(s): )
+# A refused argument's headline says resolve, as every other refusal of
+# an argument does: #313, by ruling 50.
+upper-range-headline-says-resolve	err	x: upper(1, 2)	Cannot resolve value at path $.x
+lower-range-headline-says-resolve	err	x: lower(1, 2)	Cannot resolve value at path $.x
+upper-range-refused-code	errc	x: upper(1, 2)	invalid-arg
 #
 # Error-code rows (mode errc): the FIRST failure's why-code must EQUAL
 # expect in BOTH engines. These pin the incomplete/conflict distinction

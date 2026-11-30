@@ -1,0 +1,63 @@
+# A LOOP DRIVEN BY A NUMBER: range(n) is the list of the integers from 0
+# up to, and not including, n (task C4 of sketch/LANG-REFINEMENT-PLAN.0.md,
+# rulings 10 and 11). A negative n, and an argument that is not an
+# integer, are refused as func_arg. The members every range() of one
+# evaluation makes are counted against trust.budget.range, 100000 unless
+# a host raises it, and past it the call is refused as range_budget, never
+# cut short; the boundary rows are in budget.tsv. Each expectation is
+# what both engines answer. Columns: name<TAB>mode<TAB>src<TAB>expect.
+range-three	gen	x: range(3)	{"x":[0,1,2]}
+range-one	gen	x: range(1)	{"x":[0]}
+range-zero-is-empty	gen	x: range(0)	{"x":[]}
+range-minus-zero-is-empty	gen	x: range(-0)	{"x":[]}
+range-a-reference	gen	n: 3\nx: range($.n)	{"n":3,"x":[0,1,2]}
+range-a-computed-count	gen	x: range(add(1, 2))	{"x":[0,1,2]}
+range-a-biginteger-count	gen	x: range(0d3)	{"x":[0,1,2]}
+range-a-member-by-path	gen	a: range(3)\nb: $.a.1	{"a":[0,1,2],"b":1}
+range-copied	gen	x: hide(range(2))\ny: $.x	{"y":[0,1]}
+range-meets-its-list	gen	x: range(3) & [0, 1, 2]	{"x":[0,1,2]}
+range-meets-a-spread	gen	x: range(2) & [&: integer]	{"x":[0,1]}
+range-meets-a-spread-it-breaks	errc	x: range(2) & [&: string]	no_scalar_unify
+range-meets-another-member	errc	x: range(2) & [0, 5]	scalar_value
+range-in-a-choice	gen	x: *range(2) | [9]	{"x":[0,1]}
+range-as-a-key	gen	range: 1	{"range":1}
+# The count must be an integer, zero or more, and written.
+range-negative	errc	x: range(-1)	func_arg
+range-negative-names-the-argument	err	x: range(-1)	argument 1 (`n`) was `-1`
+range-negative-reference	errc	n: -3\nx: range($.n)	func_arg
+range-negative-under-maybe	errc	x: maybe(range(-1))	func_arg
+range-negative-biginteger	errc	x: range(-0d3)	func_arg
+range-a-large-number	errc	x: range(18446744073709551616)	func_arg
+range-float	errc	x: range(1.5)	func_arg
+range-whole-float	errc	x: range(3.0)	func_arg
+range-string	errc	x: range("3")	func_arg
+range-boolean	errc	x: range(true)	func_arg
+range-null	errc	x: range(null)	func_arg
+range-a-kind	errc	x: range(integer)	func_arg
+range-a-list	errc	x: range([1, 2])	func_arg
+range-missing-reference	errc	x: range($.n)	no_path
+range-a-lossy-literal	errc	x: range(123456789012345678901234567890)	func_arg
+range-no-argument	errc	x: range()	func_arity
+range-two-arguments	errc	x: range(1, 2)	func_arity
+# Inside the generators.
+range-in-each	gen	n: 3\nnodes: each(range($.n), "node-" + _)	{"n":3,"nodes":["node-0","node-1","node-2"]}
+range-in-each-a-record	gen	out: each(range(2), {i: _, name: "n" + _})	{"out":[{"i":0,"name":"n0"},{"i":1,"name":"n1"}]}
+range-in-each-nested	gen	out: each(range(2), each(range(3), _))	{"out":[[0,1,2],[0,1,2]]}
+range-in-each-template	gen	out: each([a, b], range(2))	{"out":[[0,1],[0,1]]}
+range-in-filter	gen	out: filter(range(6), above(2))	{"out":[3,4,5]}
+range-in-filter-each	gen	out: each(filter(range(10), mulof(3)), mul(_, _))	{"out":[0,9,36,81]}
+range-in-pack-keyed	gen	out: pack(range(3), {v: _}, "k" + _)	{"out":{"k0":{"v":0},"k1":{"v":1},"k2":{"v":2}}}
+range-in-pack-unkeyed	errc	out: pack(range(3), {v: _})	pack_key
+range-in-sum	gen	x: sum(range(5))	{"x":10}
+range-positions-of-a-list	gen	xs: [a, b, c]\nout: each(range(sum(each($.xs, 1))), at($.xs, _))	{"out":["a","b","c"],"xs":["a","b","c"]}
+# The budget counts every call of one evaluation, once for each place
+# and count; a call in a template counts once for each member.
+range-budget-two-calls-fit	gen	a: sum(range(60000))\nb: sum(range(40000))	{"a":1799970000,"b":799980000}
+range-budget-two-calls-past	errc	a: range(60000)\nb: range(40001)	range_budget
+range-budget-in-a-template-fits	gen	out: each(range(2), sum(range(49999)))	{"out":[1249925001,1249925001]}
+range-budget-in-a-template-past	errc	out: each(range(3), sum(range(40000)))	range_budget
+range-budget-a-biginteger	errc	x: range(0d18446744073709551616)	range_budget
+# A host raises the budget through the trust options, and the raised
+# budget bounds as the default does.
+range-budget-raised	vet	x: sum(range(100001))	x: 5000050000	{"findings":[],"opts":{"trust":{"budget":{"range":100001}}},"truncated":false,"verdict":"valid"}
+range-budget-raised-still-bounded	vet	x: sum(range(100002))	x: 5000150001	{"findings":[{"class":"budget","code":"range_budget","path":"$.x","pointer":"/x","severity":"error","sites":[{"col":8,"file":"schema","len":5,"role":"schema","row":1,"src":"range","value":"range(100002)"}]}],"opts":{"trust":{"budget":{"range":100001}}},"truncated":false,"verdict":"error"}

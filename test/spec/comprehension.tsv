@@ -95,10 +95,16 @@ routes-k28	gen	a: [1, 2]\nb: [3]\nout: $.a + $.b	{"a":[1,2],"b":[3],"out":[1,2,3
 routes-k29	gen	m: {b: 1, a: 2}\nout: each(pack($.m, key(0)), _)	{"m":{"a":2,"b":1},"out":["a","b"]}
 # k30: a loop over a number itself
 routes-k30	errc	n: 3\nout: each($.n, "node-" + key())	each_data
+# the same, with range (C4)
+routes-k30-range	gen	n: 3\nout: each(range($.n), "node-" + _)	{"n":3,"out":["node-0","node-1","node-2"]}
 # k31: a loop driven by a number, under a written bound
 routes-k31	gen	n: 3\nout: each(filter([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], below($.n)), "node-" + _)	{"n":3,"out":["node-0","node-1","node-2"]}
+# the same, with range (C4)
+routes-k31-range	gen	n: 3\nout: each(range($.n), "node-" + _)	{"n":3,"out":["node-0","node-1","node-2"]}
 # k32: the same, with the number past the written bound
 routes-k32	gen	n: 12\nout: sum(each(filter([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], below($.n)), 1))	{"n":12,"out":10}
+# the same, with range (C4)
+routes-k32-range	gen	n: 12\nout: sum(each(range($.n), 1))	{"n":12,"out":12}
 # k33: the last member of twelve
 routes-k33	gen	xs: [a, b, c, d, e, f, g, h, i, j, k, l]\nst: hide(each($.xs, {i: key(), v: _}))\nlp: hide("" + sub(sum(each($.xs, 1)), 1))\nout: join(pick(filter($.st, {i: $.lp}), v))	{"out":"l","xs":["a","b","c","d","e","f","g","h","i","j","k","l"]}
 # the same, with at (C1)
@@ -107,8 +113,12 @@ routes-k33-at	gen	xs: [a, b, c, d, e, f, g, h, i, j, k, l]\nout: at($.xs, -1)	{"
 routes-k34	gen	xs: [c, a, b]\nnums: hide(each([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], {i: key(), n: _}))\ns1: hide(each($.xs, {v: _, n: sum(pick(filter($.nums, {i: key(3)}), n))}))\nout: pick(sort($.s1, n, desc), v)	{"out":["b","a","c"],"xs":["c","a","b"]}
 # k35: a slice
 routes-k35	gen	xs: [1, 2, 3, 4]\nnums: hide(each([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], {i: key(), n: _}))\ns1: hide(each($.xs, {v: _, n: sum(pick(filter($.nums, {i: key(3)}), n))}))\nout: pick(filter($.s1, {n: min(1) & below(3)}), v)	{"out":[2,3],"xs":[1,2,3,4]}
+# the same, with range (C4)
+routes-k35-range	gen	xs: [1, 2, 3, 4]\nout: each(range(sub(3, 1)), at($.xs, add(_, 1)))	{"out":[2,3],"xs":[1,2,3,4]}
 # k36: each member against the one before it
 routes-k36	gen	xs: [3, 5, 9]\nnums: hide(each([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], {i: key(), n: _}))\nst: hide(each($.xs, {i: key(), v: _}))\nm: hide(pack(pick($.st, i), {v: sum(pick(filter($.st, {i: key(3)}), v)), n: sum(pick(filter($.nums, {i: key(3)}), n))}))\nm2: hide(each($.m, _ & {p: "" + sub(.n, 1)}))\nm3: hide(pack(pick($.m2, p), {prev: sum(pick(filter($.st, {i: key(3)}), v)), v: sum(pick(filter($.m2, {p: key(3)}), v)), n: sum(pick(filter($.m2, {p: key(3)}), n))}))\nout: emit(sort(filter($.m3, {n: above(0)}), n), {match: any, body: [sub(.v, .prev)]})	{"out":[2,4],"xs":[3,5,9]}
+# the same, with range (C4)
+routes-k36-range	gen	xs: [3, 5, 9]\nout: each(range(sub(sum(each($.xs, 1)), 1)), sub(at($.xs, add(_, 1)), at($.xs, _)))	{"out":[2,4],"xs":[3,5,9]}
 # k37: a field of the member in an each template
 routes-k37	errc	xs: [{name: web}, {name: db}]\nout: each($.xs, {n: .name})	no_path
 # the same, with at (C1)

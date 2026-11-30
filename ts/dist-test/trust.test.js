@@ -205,6 +205,20 @@ function firstCode(fn) {
             Assert.equal(firstCode(() => new aontu_1.Aontu().generate(src)), undefined, src);
         }
     });
+    // Mirrors TestTrustRangeBudgetCountsEveryCall in go/trust_test.go.
+    (0, node_test_1.test)('range-budget-counts-every-call', () => {
+        for (const [src, range, code] of [
+            ['x: range(3)', 2, 'range_budget'],
+            ['x: range(3)', 3, undefined],
+            ['a: range(2)\nb: range(2)', 3, 'range_budget'],
+            ['x: each(range(2), range(2))', 6, undefined],
+            ['x: each(range(2), range(2))', 5, 'range_budget'],
+            ['x: range(100001)', 100001, undefined],
+        ]) {
+            Assert.equal(firstCode(() => new aontu_1.Aontu({ trust: { budget: { range } } }).generate(src)), code, src + ' under ' + range);
+        }
+        Assert.equal(firstCode(() => new aontu_1.Aontu().generate('x: range(100001)')), 'range_budget');
+    });
 });
 (0, node_test_1.describe)('trust-lsp', () => {
     const init = (params) => {

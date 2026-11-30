@@ -2013,6 +2013,30 @@ day: `resolveD` in `spec/Aontu/Verdict.lean` reads the third argument
 (`Val.segMembers`), and rows pk0 to pk107 of `test/spec/def-path.tsv`
 hold both engines to it.
 
+**BEYOND THE PHASES: a loop driven by a number, landed on 2026-11-30 as
+the call `range(n)`**, which adds no phase to the table either. Rulings
+10 and 11 of
+[the lang refinement plan](../LANG-REFINEMENT-PLAN.0.md#the-rulings)
+named it and its budget, and its task C4 built it: the
+`list.Range(0, n, 1)` a comprehension loops over, as a call G8's
+boundary allows. `RangeFuncVal` (`ts/src/val/RangeFuncVal.ts`) and
+`rangeFunc` (`go/range.go`) answer the list of the integers from `0` up
+to, and not including, `n`. A count below zero, or one the signature
+gate refuses, is `func_arg`. The members every call of one evaluation
+makes are counted, once for each place and count, in the state the
+admission trials keep, against `trust.budget.range`, 100000 unless a
+host raises it; past it the call is `range_budget`, class `budget`,
+registered in `test/spec/errcodes.tsv` with its hint identical in both
+ports, and the list is never cut short. Clause 2 of
+[the trust contract](../../docs/trust.md#clause-2-termination) gains
+the budget and the code. Go's `vet` now reads a trust profile's budgets,
+as TypeScript's did, so a raised budget holds in both. It is declared
+in `test/spec/signature.tsv` (76 -> 77 builtins), named in the four
+grammars and both LSP completion lists, and held by `test/spec/range.tsv`
+(49 rows), three `budget-range-*` rows of `test/spec/budget.tsv` and the
+`-range` rows of `test/spec/comprehension.tsv` beside k30 to k32, k35
+and k36. The definition is owed.
+
 **Departures and discoveries recorded by G8.1.**
 
 1. **The template is CLONED per destination, never shared.** A spread
