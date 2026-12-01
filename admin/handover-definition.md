@@ -1,6 +1,6 @@
 # Handover: the Lean definition
 
-Where the work on aontu's Lean definition stands on 2026-11-30, and what
+Where the work on aontu's Lean definition stands on 2026-12-01, and what
 whoever takes it on needs to know. The plan is
 [`sketch/DEFINITION.0.md`](../sketch/DEFINITION.0.md): its phases (§5),
 its decisions and rulings (§7) and its risks. This note is the state of
@@ -248,9 +248,9 @@ and the definition of both is owed: they are gaps here now.
 ## What the maintainer ruled on 2026-11-30
 
 Every question that waited was ruled on 2026-11-30, and each is in the
-plan's §7 as rulings 97 to 107. Rulings 99 and 103 are built, and the
-others aren't yet. Two went otherwise than recommended, #997 and rule
-052.
+plan's §7 as rulings 97 to 107. Rulings 99 and 103 are built and
+merged, and the others aren't built yet. Two went otherwise than
+recommended, #997 and rule 052.
 
 | Question | Ruled | Who moves |
 |---|---|---|
@@ -283,29 +283,23 @@ The maintainer can overturn any of them:
 - **A marked scalar root** writes `null`. The definition already did,
   and #1091 brought both engines to it.
 
-Building ruling 99 found two more questions. **#1107** is settled by
-ruling 89, and the engines move: both widen a preferred arm that a meet
-or a dead arm leaves alone to its parent type, so
-`(*1 | string) & integer` takes `2`, which neither side of the meet
-does. #971 was the same collapse for `*1 | *1`, and #1080 fixed it.
-**#1108** wants a ruling: where several defaults of one value are left,
-`*1 & *1`, `*1 & (1 | string)` or `*1 | **1`, both engines compute a
-call over them and the definition waits, and both wait on a written
-`*1 | 1`. The issue recommends reading by value, which moves all three.
-
-Building ruling 103 found a third. **#1112** wants a ruling: a list
-that reaches an arm of a disjunction or a `match` pattern by a name, a
-path, `open()` or `copy()` is its own length in both engines and open
-in the definition, and `filter` reads such a list open in all three.
-The issue recommends reading by value, as ruling 89 reads a default
-that reaches a disjunction, which moves the definition for arms and
-`match` and both engines for `filter`.
-
 One call went the other way. #1075's `gen-boolean-default-overridden`
 row looked like a gap in the definition, but it is a leak in both
 engines. They write the annotation of a preferred arm the data overrides
 onto the arm that survives, so the definition stays and the row's
 expected value changes with the fix: #1097.
+
+## What the maintainer ruled on 2026-12-01
+
+Building rulings 99 and 103 raised three questions. Each was ruled on
+2026-12-01 as its issue recommended, and each is in the plan's §7 as
+rulings 113 to 115. None is built yet.
+
+| Question | Ruled | Who moves |
+|---|---|---|
+| #1108, several defaults of one value under a call: `*1 & *1`, `*1 & (1 \| string)`, `*1 \| **1` | by value: where every arm holds one value, a call reads that value, whatever the ranks and whoever wrote the arms | the definition on those; the definition and both engines on `*1 \| 1`, `*1 \| *1` and `(*1 \| integer) & 1`, which compute |
+| #1112, a list that reaches an arm, a pattern or a condition by a name, a path, `open()` or `copy()` | its own length, however it got there, as ruling 89 reads a default | the definition for an arm and a `match` pattern, with a rule of its own; both engines for `filter` |
+| #1107, a preferred arm that a meet or a dead arm leaves alone: `(*1 \| string) & integer` takes `2` in both engines, which one side of the meet refuses | the engines move: the arm stands with no parent type, as #1080 made `*1 \| *1` | both engines |
 
 ## How the work is done here
 
