@@ -2777,3 +2777,9 @@ Don't stop between items. Report to me at each merge.
 ```text
 why has the session not been renamed as per [redacted: session set-up] instructions? ask me for rulings
 ```
+
+## 2026-12-01 23:51:29 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+Ask me for rulings
+```
