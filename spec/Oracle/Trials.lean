@@ -647,7 +647,7 @@ def deepEagerCases : List (Decls × Val × Data) :=
     ([], m [("v", .nof twins [x1])], dx),
     ([], m [("v", .contains x1 long)], dx),
     ([], m [("v", .select (opt c12) [(m [], int 3)] none)], dv),
-    ([], m [("v", .select long [(lst [], int 3)] (some (int 4)))], dv),
+    ([], m [("v", .select long [(.list [] none true, int 3)] (some (int 4)))], dv),
     ([], m [("v", .filter (mo [("a", false, int 1), ("b", true, c12)]) (int 1))],
       .map [("v", .map [("a", .integer 1)])]),
     ([], m [("v", .filter twins (int 1))], dx),

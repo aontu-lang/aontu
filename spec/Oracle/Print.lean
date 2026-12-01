@@ -140,6 +140,39 @@ def Rider.name : Rider → String
   | .inverse _ => "inverse"
   | .gen => "gen"
 
+/-! A pattern of `match` and the condition of `filter` read every list
+literal beneath them as its own length (the reader's convention in
+`spec/Aontu/Syntax.lean`), so a list left open there, with no spread to
+make it any length, has no spelling. -/
+mutual
+def looseList : Val → Bool
+  | .list items spread closed => (!closed && spread.isNone) || looseItems items || looseSpread spread
+  | .map fs spread _ => looseFields fs || looseSpread spread
+  | .or arms => looseArms arms
+  | .pref _ x => looseList x
+  | .meet a b => looseList a || looseList b
+  | .ride _ v _ => looseList v
+  | .link v _ => looseList v
+  | .call _ args => looseItems args
+  | _ => false
+
+def looseFields : List (String × Bool × Val) → Bool
+  | [] => false
+  | (_, _, v) :: fs => looseList v || looseFields fs
+
+def looseItems : List Val → Bool
+  | [] => false
+  | v :: vs => looseList v || looseItems vs
+
+def looseSpread : Option Val → Bool
+  | none => false
+  | some s => looseList s
+
+def looseArms : List (ℕ × Val) → Bool
+  | [] => false
+  | (_, a) :: arms => looseList a || looseArms arms
+end
+
 /-! `close()` seals every level, so a sealed container prints as
 `close(…)` only where no open container sits beneath it, and a reference
 or a path, which may stand for one, counts as open, but a term held open
@@ -317,8 +350,10 @@ def Val.src : Val → Option String
     let ns ← n.src
     pure (if ns = "min(1)" then s!"contains({cs})" else s!"contains({cs}, {ns})")
   | .rest t cs => do pure s!"rest({", ".intercalate ([← t.src] ++ (← coversSrc cs))})"
-  | .select s arms d => do pure s!"match({", ".intercalate ([← s.src] ++ (← pairsSrc arms) ++ (← elseSrc d))})"
-  | .filter s c => do pure s!"filter({← s.src}, {← c.src})"
+  | .select s arms d =>
+    if arms.any (fun p => looseList p.1) then none
+    else do pure s!"match({", ".intercalate ([← s.src] ++ (← pairsSrc arms) ++ (← elseSrc d))})"
+  | .filter s c => if looseList c then none else do pure s!"filter({← s.src}, {← c.src})"
   | .call .plus [a, b] => do pure s!"({← a.src}) + ({← b.src})"
   | .call .load [.lit (.str p)] => some ("@" ++ quote p)
   | .call .load (.lit (.str p) :: names) => do

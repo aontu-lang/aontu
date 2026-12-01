@@ -4718,7 +4718,10 @@ rule, carries the reading into the terms: an arm of a disjunction, and
 the value of a `*` alone, which is a disjunction too, reads every list
 literal beneath it as its own length, a sealed list, and `*x` as an arm
 reads as the arm `x` of rank one. So `*1 | 2` is
-`or [(1, lit 1), (0, lit 2)]`, and `*[1]` is `pref 1 (list [lit 1] none true)`. -/
+`or [(1, lit 1), (0, lit 2)]`, and `*[1]` is `pref 1 (list [lit 1] none true)`.
+A pattern of `match` and the condition of `filter` read a list literal
+so too (ruling 103), since each asks which value it is, as an arm does:
+`match(v, [], a, b)` is `select v [(list [] none true, a)] (some b)`. -/
 ```
 
 A list is sealed by its third field, which `close()` sets too, and a
@@ -8431,9 +8434,51 @@ def Decls.argArm (ds : Decls) (a : Val) : Val :=
 `(1 | 2) + 1` waits until the data picks one. A bag's members read the
 same way, and so does the source of `each` and `pack`. Rows from oa0 on
 of `test/spec/def-path.tsv` hold these, and both engines answer every
-one as the definition does. A preferred arm is another matter: what
-`(*1 | string) & integer` and a written `*1 | integer` are under `+`
-is #1026.
+one as the definition does.
+
+A preference alone reads as its value too, which is ruling 99. A lone
+`*x` is one, whatever a meet has narrowed its parent type to, and so is
+the one preferred arm a meet leaves of a choice. Write `alone.aontu`:
+
+<!-- test: scenario plus-preference -->
+<!-- test: file alone.aontu -->
+```aontu
+p: (*1|string) & integer
+x: .p + 1
+q: *2 & min(0)
+y: .q + 1
+```
+
+<!-- test: run -->
+```sh
+$ aontu alone.aontu
+{
+  "p": 1,
+  "q": 2,
+  "x": 2,
+  "y": 3
+}
+```
+
+`&` distributes over `|`, so the meet leaves `p` its preferred arm and
+kills the other, and `q` keeps its default beside a narrower parent
+type. `Val.lonePref` reads both:
+
+<!-- test: quote spec/Aontu/Verdict.lean -->
+```lean
+def Val.lonePref : Val → Val
+  | .or [(r, x), (0, s)] => if 0 < r && s.isParent then x.armLeft else .or [(r, x), (0, s)]
+  | .or [(r, x)] => if 0 < r then x.armLeft else .or [(r, x)]
+  | v => v
+```
+
+The meet marks the parent type a lone preference stands for, and
+`Val.isParent` reads the mark, so the first case takes a lone `*1` and
+leaves a written `*1 | integer` alone. The written one is a choice still,
+since the document names its second arm: `(*1 | integer) + 1` waits for
+the data, and a call on numbers refuses it. Rows from po0 on of
+`test/spec/def-path.tsv` hold these, and both engines answer every one
+as the definition does.
 
 An address under `+` is the text that spells it, so it joins as a
 string does. Write `join.aontu`:

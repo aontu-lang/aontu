@@ -90,10 +90,13 @@ None of these has a rule here, so the definition says nothing about
 it. Each waits on a later phase of the plan, on a ruling of its §7
 not yet built, or, where neither owns it, on the issue that tracks it:
 
-- a preference under a call: a written `*1 | integer` reads as the lone
-  `*1` it has the shape of, and `(*1 | string) & integer`, a preferred
-  arm the meet leaves alone, reads as a choice, each the other way
-  round in both ports (#1026);
+- several defaults of one value under a call: `*1 & *1`,
+  `*1 & (1 | string)` and `*1 | **1` are a choice here, so `+` waits,
+  where both ports compute (#1108);
+- a list that reaches an arm of a disjunction or a pattern of `match`
+  by a name, a path, `open()` or `copy()`: it is the open list it is
+  anywhere else here, where both ports read it as its own length, as
+  they read a literal written there (#1112);
 - a relative path in the key of a `pack` with a key, which the
   definition reads where the call stands, so `pack($.xs, _, .n)` names
   nothing, where both ports read it from the child's place, where the

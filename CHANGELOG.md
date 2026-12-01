@@ -8,6 +8,89 @@ each change affects.
 
 ## Unreleased
 
+### The definition reads a list literal in a pattern as its own length
+
+#1070, ruling 103. A list literal written in a pattern of `match`, or
+in the condition of `filter`, is sealed to its own length, as one
+written as an arm of a disjunction is: a pattern asks which value it
+is. Both engines read it so. The definition read the literal open, so
+`[]` took every list.
+
+It needed no new rule. The reader carries the reading into the term,
+and the convention in `spec/Aontu/Syntax.lean` now names a pattern and
+a condition beside an arm. The converter that reads the hand-written
+rows as the definition's terms follows it (`armTerm` in
+`ts/scripts/defterm.cjs`).
+
+| Document | Before | Now, as both engines |
+|---|---|---|
+| `x: match([1, 2], [], "hit", "miss")` | `"hit"` | `"miss"` |
+| `x: filter([[1], [1, 2]], [])` | `[[1], [1, 2]]` | `[]` |
+| `x: filter([[1], [1, 2]], [integer])` | `[[1], [1, 2]]` | `[[1]]` |
+| `x: filter([{a: [1, 2]}, {a: [3]}], {a: [integer]})` | both members | `[{"a": [3]}]` |
+
+Six rows of `gen-filter.tsv` and `gen-match.tsv` differed and agree
+now. Rows pl0 on of `test/spec/def-path.tsv` hold both engines to it,
+22 documents in the three modes, each against the data both engines
+generate and against the data an open list would give. The oracle's
+printer gives no text to a pattern that holds a list left open with no
+spread, since that text would read back sealed. Two cases write such a
+list sealed for it, so rows td51 to td53 of `def-trial.tsv` and wt30 to
+wt32 of `def-path.tsv` spell it `close([..])`, their verdicts as they
+were. No other generated row changed.
+
+The converter also stops dropping a `neq` argument the parser hasn't
+read as a value, a path among them. `filter(.l, neq(..lim))` in
+`gen-filter.tsv` now agrees. `neq-path-ignores-a-string-spelling` in
+`path.tsv` agreed only for want of its argument, and differs now as
+its two neighbours do: the definition has no `neq` whose end is a path
+value, in the area #474 tracks.
+
+What the ruling doesn't reach is filed as #1112 and wants a ruling. A
+list that reaches an arm or a `match` pattern by a name, a path,
+`open()` or `copy()` is its own length in both engines and open in the
+definition, and `filter` reads such a list open in all three.
+
+### The definition reads a preference under a call as both engines do
+
+#1026, ruling 99: `&` distributes over `|`, and a call reads what is
+left. The definition recognised a lone preference by its shape,
+`*x | super(x)`, so it read a written `*1 | integer` as one and missed
+the preferred arm a meet leaves alone, each the other way round from
+both engines. `Val.lonePref` now reads a preference alone as its value:
+
+- a lone `*x`, by the mark the meet puts on the parent type it stands
+  for (`Val.isParent`), whatever a meet has narrowed that type to;
+- the one preferred arm a meet or a dead arm leaves of a choice.
+
+A preferred arm beside an alternative the document writes is a choice
+still, so `+` and `join` wait for the data, and a call on numbers
+refuses it.
+
+`vet` against `{}`, in the default mode:
+
+| Document | Before | Now, as both engines |
+|---|---|---|
+| `x: (*1 \| integer) + 1` | `valid`, `x` is `2` | `incomplete` |
+| `x: add(*1 \| integer, 1)` | `valid`, `x` is `2` | `error` |
+| `x: ((*1 \| string) & integer) + 1` | `incomplete` | `valid`, `x` is `2` |
+| `x: add((*1 \| string) & integer, 1)` | `error` | `valid`, `x` is `2` |
+| `p: *1 & min(0)`, `x: $.p + 1` | `incomplete` | `valid`, `x` is `2` |
+
+The third kind of row is one the issue didn't list: a lone preference
+whose parent type a meet narrowed, or whose default the data repeats
+(`p: *1`, `x: $.p + 1` against `{"p": 1}`), which the shape test also
+missed.
+
+Rows po0 on of `test/spec/def-path.tsv` hold both engines to it, 47
+documents in the three modes, and no other generated row changed.
+`Val.lonePref_checkableA` keeps the terms ones the checker reads.
+
+Two things the probes found stay open. Both engines widen the arm left
+alone to its parent type, so `(*1 | string) & integer` takes `2`, which
+ruling 89 and the definition refuse (#1107). And where several defaults
+of one value are left, `*1 & *1` or `*1 & (1 | string)`, both engines
+compute and the definition waits (#1108).
 ### An error's frame shows a call's arguments as written
 
 Both ports. A fold or a generator whose argument failed was framed

@@ -1607,6 +1607,19 @@ waits at a sealed pattern, which data with one more key would fail. The
 `match` reads its scrutinee as the output reads it, so its arms never
 see a `type()` or `hide()` member the scrutinee carries.
 
+**A list literal in a pattern is its own length.** A pattern names one
+shape of value, as an arm of a disjunction does, so `[]` takes the
+empty list alone and `[integer]` a list of one:
+`match([1, 2], [], "hit", "miss")` is `"miss"`, and
+`filter([[1], [1, 2]], [integer])` is `[[1]]`. A spread makes the
+pattern any length, as `[&: integer]` is, and a map in a pattern stays
+open unless `close()` seals it. In the definition the reader carries
+this into the term, as it does for an arm, which is ruling 103:
+[`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean) states the
+convention, and rows `pl0` on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
+to it.
+
 Both wait for the model to settle before they answer, for the reason
 `pack` and `each` do: a bag that is still being merged into is the
 wrong bag to take a subset of, and a scrutinee that is still being
@@ -2968,7 +2981,7 @@ Unary `-` negates a numeric operand exactly. It binds tighter than
 `+`, `&` and `|` (`-1 & integer` is `(-1) & integer`) and, like `+`,
 never narrows the kind and never yields `-0`.
 
-The definition holds `+` as the call `plus`, which `callTerm` and `plusOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) make from the operands' normal forms. Each operand reads through its riders first, then through a lone preference, and a choice the meet or a dead arm settles to one arm reads as that arm, `Decls.argArm`, as it does for every call that reads a value. Two numbers add by `add`'s rules, `Number.binary` in [`spec/Aontu/Arith.lean`](../spec/Aontu/Arith.lean), and a sum no leaf holds is `nil`, an error. A string beside a scalar joins the two texts, a number written as `Number.text` writes it, and an address is the text that spells it, `Val.plusOperand`, so `path($.a) + "/n"` is `"$.a/n"`. Two lists concatenate, `plusOf_lists` and `plusOf_nil_list`, and a list beside a scalar is no sum, `plusOf_list_lit`. Any other pair of operands leaves the `+` waiting: it generates nothing and refuses nothing, so `vet` reads the document as incomplete, and a literal meets it as a pair, `Val.callAt` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean). A sum of an absence waits on `maybe`, which the definition lacks.
+The definition holds `+` as the call `plus`, which `callTerm` and `plusOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) make from the operands' normal forms. Each operand reads through its riders first, then through a preference alone, `Val.lonePref`: a lone `*x`, whatever a meet has narrowed its parent type to, and the one preferred arm a meet leaves of a choice, so `((*1 | string) & integer) + 1` is `2`. A preferred arm beside an alternative the document writes is a choice still, so `(*1 | integer) + 1` waits, as ruling 99 reads it. A choice the meet or a dead arm settles to one arm reads as that arm, `Decls.argArm`, as it does for every call that reads a value. Two numbers add by `add`'s rules, `Number.binary` in [`spec/Aontu/Arith.lean`](../spec/Aontu/Arith.lean), and a sum no leaf holds is `nil`, an error. A string beside a scalar joins the two texts, a number written as `Number.text` writes it, and an address is the text that spells it, `Val.plusOperand`, so `path($.a) + "/n"` is `"$.a/n"`. Two lists concatenate, `plusOf_lists` and `plusOf_nil_list`, and a list beside a scalar is no sum, `plusOf_list_lit`. Any other pair of operands leaves the `+` waiting: it generates nothing and refuses nothing, so `vet` reads the document as incomplete, and a literal meets it as a pair, `Val.callAt` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean). A sum of an absence waits on `maybe`, which the definition lacks.
 
 ## Functions
 
