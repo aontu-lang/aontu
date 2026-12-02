@@ -18,8 +18,7 @@ type Edge struct {
 }
 
 type Graph struct {
-	Edges    []Edge   `json:"edges"`
-	Disjunct []string `json:"disjunct,omitempty"`
+	Edges []Edge `json:"edges"`
 }
 
 // relDecl is what the graph atoms met at one key name declare (RelDecl in ts/src/graph.ts).
@@ -59,28 +58,25 @@ func pickedArms(arms []Val) []Val {
 	return []Val{best}
 }
 
-func graphWalk(root Val, written bool) ([]Edge, []string, map[string]*relDecl, map[string]Val) {
+func graphWalk(root Val) ([]Edge, map[string]*relDecl, map[string]Val) {
 	edges := []Edge{}
-	disjunct := []string{}
+	written := map[Edge]bool{}
 	decls := map[string]*relDecl{}
 	sites := map[string]Val{}
 	ancestors := map[Val]bool{}
 
-	// ONE WALK, with `undecided` saying which side of the disjunction it is on:
-	// a default and the arm generation picks are decided (ruling 94); below
-	// a disjunction with no preferred arm every link is undecided unless
-	// read as `written`, which takes every arm (ruling 95).
-	var visit func(node Val, path []string, hidden, undecided bool, under []string)
-	visit = func(node Val, path []string, hidden, undecided bool, under []string) {
+	// ONE WALK for every verb: a disjunction reads as its default (ruling 94),
+	// or as every arm where none is preferred (rulings 95 and 102).
+	var visit func(node Val, path []string, hidden bool, under []string)
+	visit = func(node Val, path []string, hidden bool, under []string) {
 		if nil == node || ancestors[node] {
 			return
 		}
 
 		hidden = hidden || node.markedHide()
 
-		// A graph atom declares where it is met, as a link is an edge:
-		// never below an unresolved disjunction.
-		if d := node.declRec(); nil != d && !undecided &&
+		// A graph atom declares where it is met, as a link is an edge.
+		if d := node.declRec(); nil != d &&
 			0 < len(path) && predicateNameOK(path[len(path)-1]) {
 			name := path[len(path)-1]
 			rd := decls[name]
@@ -94,22 +90,19 @@ func graphWalk(root Val, written bool) ([]Edge, []string, map[string]*relDecl, m
 			}
 		}
 
-		if link := node.linkAddr(); "" != link && undecided {
-			disjunct = append(disjunct, graphPath(path))
-		} else if "" != link {
+		if link := node.linkAddr(); "" != link {
 			from, key := cutEdge(path)
 			if !node.linkInfo().root && nil != under {
 				from, key = graphPath(under[:len(under)-1]), under[len(under)-1]
 			}
-			edges = append(edges, Edge{
-				From:   from,
-				Key:    key,
-				To:     link,
-				At:     graphPath(path),
-				Hidden: hidden,
-			})
-			if _, held := sites[graphPath(path)]; !held {
-				sites[graphPath(path)] = node
+			edge := Edge{From: from, Key: key, To: link, At: graphPath(path), Hidden: hidden}
+			// An edge that arms write alike at one position is one fact.
+			if !written[edge] {
+				written[edge] = true
+				edges = append(edges, edge)
+				if _, held := sites[edge.At]; !held {
+					sites[edge.At] = node
+				}
 			}
 		}
 
@@ -132,65 +125,53 @@ func graphWalk(root Val, written bool) ([]Edge, []string, map[string]*relDecl, m
 		case *ConjunctVal:
 			ancestors[node] = true
 			for _, t := range n.peg {
-				visit(t, path, hidden, undecided, under)
+				visit(t, path, hidden, under)
 			}
 			delete(ancestors, node)
 		case *DisjunctVal:
 			ancestors[node] = true
-			arms := pickedArms(n.peg)
-			open := !written && len(arms) == len(n.peg) && (0 == len(arms) || !isPref(arms[0]))
-			for _, arm := range arms {
-				visit(arm, path, hidden, undecided || open, under)
+			for _, arm := range pickedArms(n.peg) {
+				visit(arm, path, hidden, under)
 			}
 			delete(ancestors, node)
 		case *PrefVal:
 			ancestors[node] = true
-			visit(n.peg, path, hidden, undecided, under)
+			visit(n.peg, path, hidden, under)
 			delete(ancestors, node)
 		case *MapVal:
 			ancestors[node] = true
 			for _, k := range n.keys {
-				visit(n.peg[k], append(cp(path), k), hidden, undecided, under)
+				visit(n.peg[k], append(cp(path), k), hidden, under)
 			}
 			delete(ancestors, node)
 		case *ListVal:
 			ancestors[node] = true
 			for i, e := range n.peg {
-				visit(e, append(cp(path), itoa(i)), hidden, undecided, under)
+				visit(e, append(cp(path), itoa(i)), hidden, under)
 			}
 			delete(ancestors, node)
 		}
 	}
 
-	visit(root, nil, false, false, nil)
-	sort.Slice(edges, func(i, j int) bool { return edges[i].At < edges[j].At })
-	return edges, disjunct, decls, sites
+	visit(root, nil, false, nil)
+	// Stable, since arms can write at one position and TypeScript keeps their order.
+	sort.SliceStable(edges, func(i, j int) bool { return edges[i].At < edges[j].At })
+	return edges, decls, sites
 }
 
 // writtenOf reads what generation writes, a default's edges and atoms among them, with the value each edge is written at.
 func writtenOf(root Val) (Graph, map[string]*relDecl, map[string]Val) {
-	edges, _, decls, sites := graphWalk(root, true)
+	edges, decls, sites := graphWalk(root)
 	return Graph{Edges: edges}, decls, sites
 }
 
 func GraphOf(root Val) Graph {
-	edges, disjunct, _, _ := graphWalk(root, false)
-
-	if 0 < len(disjunct) {
-		sort.Strings(disjunct)
-		unique := []string{}
-		for i, p := range disjunct {
-			if 0 == i || disjunct[i-1] != p {
-				unique = append(unique, p)
-			}
-		}
-		return Graph{Edges: edges, Disjunct: unique}
-	}
+	edges, _, _ := graphWalk(root)
 	return Graph{Edges: edges}
 }
 
 // declsOf reads every graph atom the finished value holds, by the key it is met at.
 func declsOf(root Val) map[string]*relDecl {
-	_, _, decls, _ := graphWalk(root, false)
+	_, decls, _ := graphWalk(root)
 	return decls
 }

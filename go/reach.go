@@ -60,24 +60,34 @@ func parseNodePath(s string) ([]string, bool) {
 	return parts, true
 }
 
-func nodeAt(root Val, path []string) bool {
-	node := root
-	for _, seg := range path {
-		var next Val
-		switch n := node.(type) {
-		case *MapVal:
-			next = n.peg[seg]
-		case *ListVal:
-			if i, err := strconv.Atoi(seg); nil == err && 0 <= i && i < len(n.peg) {
-				next = n.peg[i]
+// nodeAt finds a node where the graph walk does: in the arms it reads of a
+// disjunction too, as an edge's ends are.
+func nodeAt(node Val, path []string) bool {
+	switch n := node.(type) {
+	case nil:
+		return false
+	case *DisjunctVal:
+		for _, arm := range pickedArms(n.peg) {
+			if nodeAt(arm, path) {
+				return true
 			}
 		}
-		if nil == next {
-			return false
-		}
-		node = next
+		return false
+	case *PrefVal:
+		return nodeAt(n.peg, path)
 	}
-	return nil != node
+	if 0 == len(path) {
+		return true
+	}
+	switch n := node.(type) {
+	case *MapVal:
+		return nodeAt(n.peg[path[0]], path[1:])
+	case *ListVal:
+		if i, err := strconv.Atoi(path[0]); nil == err && 0 <= i && i < len(n.peg) {
+			return nodeAt(n.peg[i], path[1:])
+		}
+	}
+	return false
 }
 
 // Reach answers whether `to` is reachable from `from` over the link

@@ -6,7 +6,8 @@ tree, matrix, graph (mermaid, dot, er), sets and layers kinds, the
 loss report, `--out`/`--check`/`--strict`/`--max-rows`, plus a `layer`
 kind (the architecture bands) and the two order views of
 VIEWS-ORDER.0.md. The view document (`--views`), `std/view`, the
-`layer` figure's `--edges`, the `edges_in_disjunct` count and
+`layer` figure's `--edges`, the `edges_in_disjunct` count (gone since
+ruling 102, 2026-12-02, which reads every arm) and
 `--style` ([Styling](#7-styling), which amends the colour boundary)
 and the `doc` kind ([8. The document tree](#8-the-document-tree))
 landed 2026-09-02, and SVG before them; the `lattice` kind
@@ -1867,7 +1868,10 @@ Baseline for the register, re-derived 2026-08-30 per
 
 *Status: BUILT with the verb; the `edges_in_disjunct` count landed
 2026-09-02 as `Graph.disjunct` (the positions, not a bare count) and
-the figures' loss row.*
+the figures' loss row. Both went on 2026-12-02 with ruling 102 of
+DEFINITION.0.md's §7 (#1061): a disjunction with no preferred arm is
+read in every arm, as the relation checks read it, so a link there is
+an edge and nothing is left to count.*
 
 The gate for everything else, and worth landing even if no figure is
 ever drawn. A residual CONJUNCTION is transparent to the graph walk:

@@ -17,7 +17,6 @@ export type Edge = {
 
 export type Graph = {
   edges: Edge[]
-  disjunct?: string[]
 }
 
 // What the graph atoms met at one key name declare of its relation.
@@ -49,26 +48,24 @@ const cut = (at: string[]): { from: string, key: string } => {
 
 
 // The arms generation writes: the preference of the lowest rank, or every arm, which it writes only alike.
-const picked = (arms: any[]): any[] => {
+export const picked = (arms: any[]): any[] => {
   const prefs = arms.filter((arm) => true === arm.isPref)
   return 0 === prefs.length ? arms :
     [prefs.reduce((best, p) => p.rank < best.rank ? p : best)]
 }
 
 
-function walk(root: Val, written: boolean) {
+function walk(root: Val) {
   const edges: Edge[] = []
-  const disjunct: string[] = []
+  const written = new Set<string>()
   const decls = new Map<string, RelDecl>()
   const sites = new Map<string, any>()
 
-  // ONE WALK, with `undecided` saying which side of the disjunction it is on:
-  // a default and the arm generation picks are decided (ruling 94); below
-  // a disjunction with no preferred arm every link is undecided unless
-  // read as `written`, which takes every arm (ruling 95).
+  // ONE WALK for every verb: a disjunction reads as its default (ruling 94),
+  // or as every arm where none is preferred (rulings 95 and 102).
   const visit = (
     node: any, path: string[], ancestors: Set<any>, hidden: boolean,
-    undecided: boolean, under: string[] | undefined
+    under: string[] | undefined
   ): void => {
     if (null == node || true !== node.isVal || ancestors.has(node)) {
       return
@@ -76,10 +73,9 @@ function walk(root: Val, written: boolean) {
 
     hidden = hidden || true === node.mark?.hide
 
-    // A graph atom declares where it is met, as a link is an edge: never
-    // below an unresolved disjunction.
+    // A graph atom declares where it is met, as a link is an edge.
     const name = path[path.length - 1] ?? ''
-    if (null != node.reldecl && !undecided && PREDICATE_NAME.test(name)) {
+    if (null != node.reldecl && PREDICATE_NAME.test(name)) {
       const d = decls.get(name) ?? { inverses: new Set<string>() }
       d.acyclic = d.acyclic || node.reldecl.acyclic
       node.reldecl.inverses.forEach((k: string) => d.inverses.add(k))
@@ -88,17 +84,17 @@ function walk(root: Val, written: boolean) {
 
     const link = node.link
     if (null != link) {
-      if (undecided) {
-        disjunct.push(formatPath(path))
+      const { from, key } = true === node.relroot || undefined === under
+        ? cut(path)
+        : { from: formatPath(under.slice(0, -1)), key: under[under.length - 1] }
+      const edge: Edge = { from, key, to: link, at: formatPath(path) }
+      if (hidden) {
+        edge.hidden = true
       }
-      else {
-        const { from, key } = true === node.relroot || undefined === under
-          ? cut(path)
-          : { from: formatPath(under.slice(0, -1)), key: under[under.length - 1] }
-        const edge: Edge = { from, key, to: link, at: formatPath(path) }
-        if (hidden) {
-          edge.hidden = true
-        }
+      // An edge that arms write alike at one position is one fact.
+      const id = JSON.stringify([edge.at, from, key, link, hidden])
+      if (!written.has(id)) {
+        written.add(id)
         edges.push(edge)
         sites.set(edge.at, sites.get(edge.at) ?? node)
       }
@@ -107,24 +103,22 @@ function walk(root: Val, written: boolean) {
     if (true === node.isConjunct && Array.isArray(node.peg)) {
       ancestors.add(node)
       for (const term of node.peg) {
-        visit(term, path, ancestors, hidden, undecided, under)
+        visit(term, path, ancestors, hidden, under)
       }
       ancestors.delete(node)
     }
 
     if (true === node.isDisjunct && Array.isArray(node.peg)) {
       ancestors.add(node)
-      const arms = picked(node.peg)
-      const open = !written && arms === node.peg
-      for (const arm of arms) {
-        visit(arm, path, ancestors, hidden, undecided || open, under)
+      for (const arm of picked(node.peg)) {
+        visit(arm, path, ancestors, hidden, under)
       }
       ancestors.delete(node)
     }
 
     if (true === node.isPref) {
       ancestors.add(node)
-      visit(node.peg, path, ancestors, hidden, undecided, under)
+      visit(node.peg, path, ancestors, hidden, under)
       ancestors.delete(node)
     }
 
@@ -136,32 +130,27 @@ function walk(root: Val, written: boolean) {
       }
       ancestors.add(node)
       for (const k of Object.keys(node.peg)) {
-        visit(node.peg[k], [...path, k], ancestors, hidden, undecided, under)
+        visit(node.peg[k], [...path, k], ancestors, hidden, under)
       }
       ancestors.delete(node)
     }
   }
 
-  visit(root, [], new Set(), false, false, undefined)
+  visit(root, [], new Set(), false, undefined)
   edges.sort((a, b) => cmpCodePoint(a.at, b.at))
-  return { edges, disjunct, decls, sites }
+  return { edges, decls, sites }
 }
 
 
 export function graphOf(root: Val): Graph {
-  const { edges, disjunct } = walk(root, false)
-
-  if (0 < disjunct.length) {
-    return { edges, disjunct: [...new Set(disjunct)].sort(cmpCodePoint) }
-  }
-  return { edges }
+  return { edges: walk(root).edges }
 }
 
 
 export function writtenOf(root: Val): {
   graph: Graph, decls: Map<string, RelDecl>, sites: Map<string, any>
 } {
-  const { edges, decls, sites } = walk(root, true)
+  const { edges, decls, sites } = walk(root)
   return { graph: { edges }, decls, sites }
 }
 
@@ -169,5 +158,5 @@ export function writtenOf(root: Val): {
 // The relation declarations: every graph atom the finished value holds,
 // read by the key it is met at, hidden or not.
 export function declsOf(root: Val): Map<string, RelDecl> {
-  return walk(root, false).decls
+  return walk(root).decls
 }

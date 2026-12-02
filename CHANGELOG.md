@@ -8,6 +8,58 @@ each change affects.
 
 ## Unreleased
 
+### `view`, `reaches` and `graph` read every arm where none is preferred
+
+#1061, ruling 102. Both ports. A link in an arm of a disjunction with
+no preferred arm is an edge now, for `aontu view`, `aontu reaches` and
+the library's `graph`, as it was for `aontu relations` and is in the
+definition. Both engines left such a link undecided: `graph` listed
+its position under `disjunct`, `view` reported it as the loss
+`edges_in_disjunct`, and `reaches` didn't cross it. A graph atom in
+such an arm declares for `view` too, as it did for `relations`.
+
+With `b: {}`:
+
+| Document | Asked | Both engines before | Now |
+|---|---|---|---|
+| `a: {x: [&: relate(), path($.b)] \| 1}` | `graph` | no edge, `disjunct: ["$.a.x.0"]` | one edge, `$.a` to `$.b` |
+| the same | `reaches '$.a' '$.b'` | `unreachable` | `reaches` |
+| the same | `view tree` | nothing drawn, loss `edges_in_disjunct` | `a` over `b`, no loss |
+| `a: {x: *[&: relate(), path($.b)] \| 1}` | `graph` | one edge | one edge |
+
+**The `disjunct` list of the library's graph and the `edges_in_disjunct`
+loss of `view` are gone**, since nothing is left undecided. In Go the
+field `Graph.Disjunct` is removed, and in TypeScript the optional
+`disjunct` of `Graph`. A caller that read either reads `edges`.
+
+One reading serves every verb now (`walk` in `ts/src/graph.ts`,
+`graphWalk` in `go/graph.go`): a disjunction as the arms generation
+picks, its default or every arm where none is preferred. That is what
+`Val.edges` and `Val.graphDecls` read in `spec/Aontu/Graph.lean`, so
+the definition doesn't move.
+
+**`reaches` takes a node inside an arm as an endpoint.** Its lookup
+went through maps and lists alone, so a node that an edge starts from
+inside a disjunction named no node: `reaches '$.a.x.n' '$.b'` was
+`refer_unresolved` over `a: {x: *{n: {d: relate() & [path($.b)]}} | 1}`,
+with that node in its own list of the nodes with links. The lookup
+reads the arms the walk reads now, a default's or every arm where none
+is preferred, and still refuses a node in the arm a default leaves.
+
+**An edge that two arms write at one position is one edge.** The walk
+listed it once for each arm, so `aontu relations` reported its finding
+twice. It reports it once now, and `view` counts one position, where
+it would have reported `edges_deduped` for a single one. An edge hidden
+in one arm and shown in another is still two entries.
+
+Seven rows of `test/spec/graph.tsv` and one of `test/spec/view.tsv`
+change, the ones that held such a link as undecided, and two of them
+take a new name, `edge-in-an-arm-where-none-is-preferred` and
+`links-in-two-arms-are-both-edges`. Nine rows of `graph.tsv`, two of
+`view.tsv`, nine of `test/spec/reach.tsv` and one of
+`test/spec/relation.tsv` are new. The 16 graph rows hold the edges the
+definition gives for each document.
+
 ### The definition states how two records meet
 
 Rule 052, ruling 100. The definition. Two `meta()` records that reach
