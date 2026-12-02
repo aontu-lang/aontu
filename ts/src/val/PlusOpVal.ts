@@ -25,6 +25,7 @@ import { Decimal, decimalOverBudget } from '../val/Decimal'
 import { integerDigits } from '../val/numkind'
 import { isIntegerStorable } from '../val/numkind'
 import { OpBaseVal } from './OpBaseVal'
+import { operandOf } from './operand'
 
 
 // The operand kinds `+` understands. Anything else (a kind, map, list,
@@ -43,14 +44,6 @@ const EXACT_RANK: Record<string, number> = {
 
 function isBig(k: OpKind): boolean {
   return 'biginteger' === k || 'bigdecimal' === k
-}
-
-
-function operand(v: any) {
-  while (v?.isPref) {
-    v = v.peg
-  }
-  return v
 }
 
 
@@ -80,7 +73,7 @@ function opkind(v: any): OpKind | undefined {
 
 
 function plusText(v: Val): string | undefined {
-  const o: any = operand(v)
+  const o: any = operandOf(v)
   const k = opkind(o)
   return undefined === k ? undefined : digits(o, k)
 }
@@ -107,8 +100,8 @@ class PlusOpVal extends OpBaseVal {
 
 
   operate(ctx: AontuContext, args: Val[]): Val | undefined {
-    const av: any = operand(args[0])
-    const bv: any = operand(args[1])
+    const av: any = operandOf(args[0])
+    const bv: any = operandOf(args[1])
 
     // ABSENCE PROPAGATES.
     if (true === av?.isAbsent) {
@@ -118,7 +111,6 @@ class PlusOpVal extends OpBaseVal {
       return bv
     }
 
-    // Lists concatenate.
     if (true === av?.isList && true === bv?.isList) {
       const peg: Val[] = [...av.peg, ...bv.peg].map(
         (v: Val, i: number) => v.clone(ctx.descend(String(i))))

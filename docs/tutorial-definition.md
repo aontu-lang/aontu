@@ -8437,9 +8437,12 @@ same way, and so does the source of `each` and `pack`. Rows from oa0 on
 of `test/spec/def-path.tsv` hold these, and both engines answer every
 one as the definition does.
 
-A preference alone reads as its value too, which is ruling 99. A lone
-`*x` is one, whatever a meet has narrowed its parent type to, and so is
-the one preferred arm a meet leaves of a choice. Write `alone.aontu`:
+A preference alone reads as its value too, which is ruling 99, and so
+does any term whose arms all hold one value, which is ruling 113. A lone
+`*x` is one, whatever a meet has narrowed its parent type to. So is the
+one preferred arm a meet leaves of a choice, and so are several defaults
+of one value. A meet can make those, and a document can write them.
+Write `alone.aontu`:
 
 <!-- test: scenario plus-preference -->
 <!-- test: file alone.aontu -->
@@ -8448,6 +8451,8 @@ p: (*1|string) & integer
 x: .p + 1
 q: *2 & min(0)
 y: .q + 1
+r: *3|3
+z: .r + 1
 ```
 
 <!-- test: run -->
@@ -8456,30 +8461,45 @@ $ aontu alone.aontu
 {
   "p": 1,
   "q": 2,
+  "r": 3,
   "x": 2,
-  "y": 3
+  "y": 3,
+  "z": 4
 }
 ```
 
 `&` distributes over `|`, so the meet leaves `p` its preferred arm and
-kills the other, and `q` keeps its default beside a narrower parent
-type. `Val.lonePref` reads both:
+kills the other, `q` keeps its default beside a narrower parent type,
+and both arms of `r` hold `3`. `Val.oneValue` reads all three:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
-def Val.lonePref : Val → Val
-  | .or [(r, x), (0, s)] => if 0 < r && s.isParent then x.armLeft else .or [(r, x), (0, s)]
-  | .or [(r, x)] => if 0 < r then x.armLeft else .or [(r, x)]
+def Val.oneValue : Val → Val
+  | .or arms =>
+    match armsValues arms with
+    | a :: others => if others.all (fun b => a.unwrap.beq b.unwrap) then a else .or arms
+    | [] => .or arms
   | v => v
 ```
 
-The meet marks the parent type a lone preference stands for, and
-`Val.isParent` reads the mark, so the first case takes a lone `*1` and
-leaves a written `*1 | integer` alone. The written one is a choice still,
-since the document names its second arm: `(*1 | integer) + 1` waits for
-the data, and a call on numbers refuses it. Rows from po0 on of
-`test/spec/def-path.tsv` hold these, and both engines answer every one
-as the definition does.
+`armsValues` lists the values the arms hold, through the layers a meet
+nests, whatever their ranks. It leaves out the parent type a lone
+preference stands for, which the meet marks and `Val.isParent` reads:
+
+<!-- test: quote spec/Aontu/Verdict.lean -->
+```lean
+def armsValues : List (ℕ × Val) → List Val
+  | [] => []
+  | (_, a) :: arms => (if a.isParent then [] else a.armValues) ++ armsValues arms
+```
+
+So a lone `*1` holds one value, and a written `*1 | integer` holds two.
+The written one is a choice still, since the document names its second
+arm: `(*1 | integer) + 1` waits for the data, and a call on numbers
+refuses it. Two defaults of two ranks met, `*1 & **1`, hold `1` twice
+beside the parent type of the two, so a call reads `1`. Rows from po0
+and from ov0 on of `test/spec/def-path.tsv` hold these, and both
+engines answer every one as the definition does.
 
 An address under `+` is the text that spells it, so it joins as a
 string does. Write `join.aontu`:

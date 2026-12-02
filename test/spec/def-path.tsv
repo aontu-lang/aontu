@@ -8168,7 +8168,7 @@ po47	verdict	"p": (*(1)) & (1), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"
 po48	verdict	"p": (1) & (*(1)), "x": ($.p) + (1)	{}	{"verdict":"valid"}
 po49	verdict	"p": (1) & (*(1)), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
 po50	verdict	"p": (1) & (*(1)), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
-po51	verdict	"p": (*(1) | (integer)) & (1), "x": ($.p) + (1)	{}	{"verdict":"incomplete"}
+po51	verdict	"p": (*(1) | (integer)) & (1), "x": ($.p) + (1)	{}	{"verdict":"valid"}
 po52	verdict	"p": (*(1) | (integer)) & (1), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
 po53	verdict	"p": (*(1) | (integer)) & (1), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
 po54	verdict	"p": *(1), "x": ($.p) + (1)	{"p": 1}	{"verdict":"valid"}
@@ -8183,7 +8183,7 @@ po62	verdict	"p": *(1), "x": ($.p) + (1)	{"p": 2, "x": 3}	{"verdict":"valid","op
 po63	verdict	"p": *(1), "x": ($.p) + (1)	{"x": 3}	{"verdict":"invalid"}
 po64	verdict	"p": *(1), "x": ($.p) + (1)	{"x": 3}	{"verdict":"invalid","opts":{"noFill":true}}
 po65	verdict	"p": *(1), "x": ($.p) + (1)	{"x": 3}	{"verdict":"invalid","opts":{"partial":true}}
-po66	verdict	"p": *(1) | (integer), "x": ($.p) + (1)	{"p": 1}	{"verdict":"incomplete"}
+po66	verdict	"p": *(1) | (integer), "x": ($.p) + (1)	{"p": 1}	{"verdict":"valid"}
 po67	verdict	"p": *(1) | (integer), "x": ($.p) + (1)	{"p": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
 po68	verdict	"p": *(1) | (integer), "x": ($.p) + (1)	{"p": 1}	{"verdict":"valid","opts":{"partial":true}}
 po69	verdict	"p": *(1) | (integer), "x": ($.p) + (1)	{"p": 2}	{"verdict":"valid"}
@@ -8545,3 +8545,219 @@ aa83	verdict	"p": (*(1) | (string)) & (1)	{"p": 1}	{"verdict":"valid","opts":{"p
 aa84	verdict	"p": (*(1) | (string)) & (1)	{"p": 2}	{"verdict":"invalid"}
 aa85	verdict	"p": (*(1) | (string)) & (1)	{"p": 2}	{"verdict":"invalid","opts":{"noFill":true}}
 aa86	verdict	"p": (*(1) | (string)) & (1)	{"p": 2}	{"verdict":"invalid","opts":{"partial":true}}
+# A term whose arms all hold one value is that value for a call (ruling 113,
+# #1108), in rows ov0 on, whatever the arms' ranks and whoever wrote them, the
+# parent type of a lone preference being no arm: several defaults of one value
+# a meet makes, arms a document writes, two ranks met, under `+`, `add`, the
+# folds, `sort` and `join`; arms that differ wait as they did; and two ranks
+# met reach an arm of a disjunction with no parent type, as ruling 89 has it.
+ov0	verdict	"p": (*(1)) & (*(1)), "x": ($.p) + (1)	{}	{"verdict":"valid"}
+ov1	verdict	"p": (*(1)) & (*(1)), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov2	verdict	"p": (*(1)) & (*(1)), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov3	verdict	"p": ((*(1)) & (*(1))) & (*(1)), "x": ($.p) + (1)	{}	{"verdict":"valid"}
+ov4	verdict	"p": ((*(1)) & (*(1))) & (*(1)), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov5	verdict	"p": ((*(1)) & (*(1))) & (*(1)), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov6	verdict	"p": (*(1)) & ((1) | (string)), "x": ($.p) + (1)	{}	{"verdict":"valid"}
+ov7	verdict	"p": (*(1)) & ((1) | (string)), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov8	verdict	"p": (*(1)) & ((1) | (string)), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov9	verdict	"p": ((1) | (string)) & (*(1)), "x": ($.p) + (1)	{}	{"verdict":"valid"}
+ov10	verdict	"p": ((1) | (string)) & (*(1)), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov11	verdict	"p": ((1) | (string)) & (*(1)), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov12	verdict	"p": (pref(1)) & ((1) | (string)), "x": ($.p) + (1)	{}	{"verdict":"valid"}
+ov13	verdict	"p": (pref(1)) & ((1) | (string)), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov14	verdict	"p": (pref(1)) & ((1) | (string)), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov15	verdict	"p": (*(1) | (string)) & (*(1)), "x": ($.p) + (1)	{}	{"verdict":"valid"}
+ov16	verdict	"p": (*(1) | (string)) & (*(1)), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov17	verdict	"p": (*(1) | (string)) & (*(1)), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov18	verdict	"p": (*(1)) & (*(1) | (string)), "x": ($.p) + (1)	{}	{"verdict":"valid"}
+ov19	verdict	"p": (*(1)) & (*(1) | (string)), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov20	verdict	"p": (*(1)) & (*(1) | (string)), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov21	verdict	"p": *(1) | **(1), "x": ($.p) + (1)	{}	{"verdict":"valid"}
+ov22	verdict	"p": *(1) | **(1), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov23	verdict	"p": *(1) | **(1), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov24	verdict	"p": **(1) | *(1), "x": ($.p) + (1)	{}	{"verdict":"valid"}
+ov25	verdict	"p": **(1) | *(1), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov26	verdict	"p": **(1) | *(1), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov27	verdict	"p": *(1) | (1), "x": ($.p) + (1)	{}	{"verdict":"valid"}
+ov28	verdict	"p": *(1) | (1), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov29	verdict	"p": *(1) | (1), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov30	verdict	"p": (1) | *(1), "x": ($.p) + (1)	{}	{"verdict":"valid"}
+ov31	verdict	"p": (1) | *(1), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov32	verdict	"p": (1) | *(1), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov33	verdict	"p": *(1) | *(1), "x": ($.p) + (1)	{}	{"verdict":"valid"}
+ov34	verdict	"p": *(1) | *(1), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov35	verdict	"p": *(1) | *(1), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov36	verdict	"p": *(1) | *(1) | (1), "x": ($.p) + (1)	{}	{"verdict":"valid"}
+ov37	verdict	"p": *(1) | *(1) | (1), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov38	verdict	"p": *(1) | *(1) | (1), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov39	verdict	"p": (*(1) | (integer)) & (1), "x": ($.p) + (1)	{}	{"verdict":"valid"}
+ov40	verdict	"p": (*(1) | (integer)) & (1), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov41	verdict	"p": (*(1) | (integer)) & (1), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov42	verdict	"p": (*(1) | (1) | (string)) & (integer), "x": ($.p) + (1)	{}	{"verdict":"valid"}
+ov43	verdict	"p": (*(1) | (1) | (string)) & (integer), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov44	verdict	"p": (*(1) | (1) | (string)) & (integer), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov45	verdict	"p": (*(1) | (1)) & (integer), "x": ($.p) + (1)	{}	{"verdict":"valid"}
+ov46	verdict	"p": (*(1) | (1)) & (integer), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov47	verdict	"p": (*(1) | (1)) & (integer), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov48	verdict	"p": (*(1) | (1)) & (*(1) | (1)), "x": ($.p) + (1)	{}	{"verdict":"valid"}
+ov49	verdict	"p": (*(1) | (1)) & (*(1) | (1)), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov50	verdict	"p": (*(1) | (1)) & (*(1) | (1)), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov51	verdict	"p": *(*(1) | (1)), "x": ($.p) + (1)	{}	{"verdict":"valid"}
+ov52	verdict	"p": *(*(1) | (1)), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov53	verdict	"p": *(*(1) | (1)), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov54	verdict	"p": pref(*(1) | (1)), "x": ($.p) + (1)	{}	{"verdict":"valid"}
+ov55	verdict	"p": pref(*(1) | (1)), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov56	verdict	"p": pref(*(1) | (1)), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov57	verdict	"p": (*(1)) & (**(1)), "x": ($.p) + (1)	{}	{"verdict":"valid"}
+ov58	verdict	"p": (*(1)) & (**(1)), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov59	verdict	"p": (*(1)) & (**(1)), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov60	verdict	"p": (**(1)) & (*(1)), "x": ($.p) + (1)	{}	{"verdict":"valid"}
+ov61	verdict	"p": (**(1)) & (*(1)), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov62	verdict	"p": (**(1)) & (*(1)), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov63	verdict	"p": ((*(1)) & (**(1))) & (***(1)), "x": ($.p) + (1)	{}	{"verdict":"valid"}
+ov64	verdict	"p": ((*(1)) & (**(1))) & (***(1)), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov65	verdict	"p": ((*(1)) & (**(1))) & (***(1)), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov66	verdict	"p": ((*(1)) & (**(1))) & (min(0)), "x": ($.p) + (1)	{}	{"verdict":"valid"}
+ov67	verdict	"p": ((*(1)) & (**(1))) & (min(0)), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov68	verdict	"p": ((*(1)) & (**(1))) & (min(0)), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov69	verdict	"x": (*(1) | (1)) + (1)	{}	{"verdict":"valid"}
+ov70	verdict	"x": (*(1) | (1)) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov71	verdict	"x": (*(1) | (1)) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov72	verdict	"x": ((*(1)) & (**(1))) + (1)	{}	{"verdict":"valid"}
+ov73	verdict	"x": ((*(1)) & (**(1))) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov74	verdict	"x": ((*(1)) & (**(1))) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov75	verdict	"x": ((*(1)) & (*(1))) + (1)	{}	{"verdict":"valid"}
+ov76	verdict	"x": ((*(1)) & (*(1))) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov77	verdict	"x": ((*(1)) & (*(1))) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov78	verdict	"p": *(1) | (1), "x": add($.p, 1)	{}	{"verdict":"valid"}
+ov79	verdict	"p": *(1) | (1), "x": add($.p, 1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov80	verdict	"p": *(1) | (1), "x": add($.p, 1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov81	verdict	"p": (*(1)) & (**(1)), "x": add($.p, 1)	{}	{"verdict":"valid"}
+ov82	verdict	"p": (*(1)) & (**(1)), "x": add($.p, 1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov83	verdict	"p": (*(1)) & (**(1)), "x": add($.p, 1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov84	verdict	"p": *(1) | (1), "x": sum([$.p, 2])	{}	{"verdict":"valid"}
+ov85	verdict	"p": *(1) | (1), "x": sum([$.p, 2])	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov86	verdict	"p": *(1) | (1), "x": sum([$.p, 2])	{}	{"verdict":"valid","opts":{"partial":true}}
+ov87	verdict	"p": (*(1)) & (**(1)), "x": sum([$.p, 2])	{}	{"verdict":"valid"}
+ov88	verdict	"p": (*(1)) & (**(1)), "x": sum([$.p, 2])	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov89	verdict	"p": (*(1)) & (**(1)), "x": sum([$.p, 2])	{}	{"verdict":"valid","opts":{"partial":true}}
+ov90	verdict	"p": *(1) | (1), "x": least([$.p, 2])	{}	{"verdict":"valid"}
+ov91	verdict	"p": *(1) | (1), "x": least([$.p, 2])	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov92	verdict	"p": *(1) | (1), "x": least([$.p, 2])	{}	{"verdict":"valid","opts":{"partial":true}}
+ov93	verdict	"p": *(1) | (1), "x": sort([$.p, 0])	{}	{"verdict":"valid"}
+ov94	verdict	"p": *(1) | (1), "x": sort([$.p, 0])	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov95	verdict	"p": *(1) | (1), "x": sort([$.p, 0])	{}	{"verdict":"valid","opts":{"partial":true}}
+ov96	verdict	"p": (*(1)) & (**(1)), "x": sort([$.p, 0])	{}	{"verdict":"valid"}
+ov97	verdict	"p": (*(1)) & (**(1)), "x": sort([$.p, 0])	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov98	verdict	"p": (*(1)) & (**(1)), "x": sort([$.p, 0])	{}	{"verdict":"valid","opts":{"partial":true}}
+ov99	verdict	"p": *("a") | ("a"), "x": ($.p) + ("b")	{}	{"verdict":"valid"}
+ov100	verdict	"p": *("a") | ("a"), "x": ($.p) + ("b")	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov101	verdict	"p": *("a") | ("a"), "x": ($.p) + ("b")	{}	{"verdict":"valid","opts":{"partial":true}}
+ov102	verdict	"p": (*("a")) & (**("a")), "x": ($.p) + ("b")	{}	{"verdict":"valid"}
+ov103	verdict	"p": (*("a")) & (**("a")), "x": ($.p) + ("b")	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov104	verdict	"p": (*("a")) & (**("a")), "x": ($.p) + ("b")	{}	{"verdict":"valid","opts":{"partial":true}}
+ov105	verdict	"p": *("a") | ("a"), "x": join([$.p, "b"], "-")	{}	{"verdict":"valid"}
+ov106	verdict	"p": *("a") | ("a"), "x": join([$.p, "b"], "-")	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov107	verdict	"p": *("a") | ("a"), "x": join([$.p, "b"], "-")	{}	{"verdict":"valid","opts":{"partial":true}}
+ov108	verdict	"p": (*("a")) & (**("a")), "x": join([$.p, "b"], "-")	{}	{"verdict":"valid"}
+ov109	verdict	"p": (*("a")) & (**("a")), "x": join([$.p, "b"], "-")	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov110	verdict	"p": (*("a")) & (**("a")), "x": join([$.p, "b"], "-")	{}	{"verdict":"valid","opts":{"partial":true}}
+ov111	verdict	"p": *("a") | ("a"), "x": join(["x", "y"], $.p)	{}	{"verdict":"valid"}
+ov112	verdict	"p": *("a") | ("a"), "x": join(["x", "y"], $.p)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov113	verdict	"p": *("a") | ("a"), "x": join(["x", "y"], $.p)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov114	verdict	"p": *("a") | ("a"), "x": upper($.p)	{}	{"verdict":"error"}
+ov115	verdict	"p": *("a") | ("a"), "x": upper($.p)	{}	{"verdict":"error","opts":{"noFill":true}}
+ov116	verdict	"p": *("a") | ("a"), "x": upper($.p)	{}	{"verdict":"error","opts":{"partial":true}}
+ov117	verdict	"p": *(close([1])) | (close([1])), "x": ($.p) + ([2])	{}	{"verdict":"valid"}
+ov118	verdict	"p": *(close([1])) | (close([1])), "x": ($.p) + ([2])	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov119	verdict	"p": *(close([1])) | (close([1])), "x": ($.p) + ([2])	{}	{"verdict":"valid","opts":{"partial":true}}
+ov120	verdict	"p": (**(2)) & (*(1)), "x": ($.p) + (1)	{}	{"verdict":"incomplete"}
+ov121	verdict	"p": (**(2)) & (*(1)), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov122	verdict	"p": (**(2)) & (*(1)), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov123	verdict	"p": *(1) | **(2), "x": ($.p) + (1)	{}	{"verdict":"incomplete"}
+ov124	verdict	"p": *(1) | **(2), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov125	verdict	"p": *(1) | **(2), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov126	verdict	"p": *(1) | (2), "x": ($.p) + (1)	{}	{"verdict":"incomplete"}
+ov127	verdict	"p": *(1) | (2), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov128	verdict	"p": *(1) | (2), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov129	verdict	"p": *(1) | (1.0), "x": ($.p) + (1)	{}	{"verdict":"incomplete"}
+ov130	verdict	"p": *(1) | (1.0), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov131	verdict	"p": *(1) | (1.0), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov132	verdict	"p": (*(1) | (2) | (string)) & (integer), "x": ($.p) + (1)	{}	{"verdict":"incomplete"}
+ov133	verdict	"p": (*(1) | (2) | (string)) & (integer), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov134	verdict	"p": (*(1) | (2) | (string)) & (integer), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov135	verdict	"p": ((*(1)) & (**(1))) & ((integer) | (string)), "x": ($.p) + (1)	{}	{"verdict":"incomplete"}
+ov136	verdict	"p": ((*(1)) & (**(1))) & ((integer) | (string)), "x": ($.p) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov137	verdict	"p": ((*(1)) & (**(1))) & ((integer) | (string)), "x": ($.p) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov138	verdict	"p": *("a") | ("b"), "x": ($.p) + ("b")	{}	{"verdict":"incomplete"}
+ov139	verdict	"p": *("a") | ("b"), "x": ($.p) + ("b")	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov140	verdict	"p": *("a") | ("b"), "x": ($.p) + ("b")	{}	{"verdict":"valid","opts":{"partial":true}}
+ov141	verdict	"p": (**(2)) & (*(1)), "x": add($.p, 1)	{}	{"verdict":"error"}
+ov142	verdict	"p": (**(2)) & (*(1)), "x": add($.p, 1)	{}	{"verdict":"error","opts":{"noFill":true}}
+ov143	verdict	"p": (**(2)) & (*(1)), "x": add($.p, 1)	{}	{"verdict":"error","opts":{"partial":true}}
+ov144	verdict	"p": *(1) | (1), "x": ($.p) + (1)	{"p": 1}	{"verdict":"valid"}
+ov145	verdict	"p": *(1) | (1), "x": ($.p) + (1)	{"p": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov146	verdict	"p": *(1) | (1), "x": ($.p) + (1)	{"p": 1}	{"verdict":"valid","opts":{"partial":true}}
+ov147	verdict	"p": *(1) | (1), "x": ($.p) + (1)	{"p": 2}	{"verdict":"invalid"}
+ov148	verdict	"p": *(1) | (1), "x": ($.p) + (1)	{"p": 2}	{"verdict":"invalid","opts":{"noFill":true}}
+ov149	verdict	"p": *(1) | (1), "x": ($.p) + (1)	{"p": 2}	{"verdict":"invalid","opts":{"partial":true}}
+ov150	verdict	"p": *(1) | (1), "x": ($.p) + (1)	{"p": 1, "x": 2}	{"verdict":"valid"}
+ov151	verdict	"p": *(1) | (1), "x": ($.p) + (1)	{"p": 1, "x": 2}	{"verdict":"valid","opts":{"noFill":true}}
+ov152	verdict	"p": *(1) | (1), "x": ($.p) + (1)	{"p": 1, "x": 2}	{"verdict":"valid","opts":{"partial":true}}
+ov153	verdict	"p": *(1) | (1), "x": ($.p) + (1)	{"x": 3}	{"verdict":"invalid"}
+ov154	verdict	"p": *(1) | (1), "x": ($.p) + (1)	{"x": 3}	{"verdict":"invalid","opts":{"noFill":true}}
+ov155	verdict	"p": *(1) | (1), "x": ($.p) + (1)	{"x": 3}	{"verdict":"invalid","opts":{"partial":true}}
+ov156	verdict	"p": (*(1)) & (**(1)), "x": ($.p) + (1)	{"p": 1}	{"verdict":"valid"}
+ov157	verdict	"p": (*(1)) & (**(1)), "x": ($.p) + (1)	{"p": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov158	verdict	"p": (*(1)) & (**(1)), "x": ($.p) + (1)	{"p": 1}	{"verdict":"valid","opts":{"partial":true}}
+ov159	verdict	"p": (*(1)) & (**(1)), "x": ($.p) + (1)	{"p": 2}	{"verdict":"valid"}
+ov160	verdict	"p": (*(1)) & (**(1)), "x": ($.p) + (1)	{"p": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov161	verdict	"p": (*(1)) & (**(1)), "x": ($.p) + (1)	{"p": 2}	{"verdict":"valid","opts":{"partial":true}}
+ov162	verdict	"p": (*(1)) & (**(1)), "x": ($.p) + (1)	{"p": 2, "x": 3}	{"verdict":"valid"}
+ov163	verdict	"p": (*(1)) & (**(1)), "x": ($.p) + (1)	{"p": 2, "x": 3}	{"verdict":"valid","opts":{"noFill":true}}
+ov164	verdict	"p": (*(1)) & (**(1)), "x": ($.p) + (1)	{"p": 2, "x": 3}	{"verdict":"valid","opts":{"partial":true}}
+ov165	verdict	"p": (*(1)) & (**(1)), "x": ($.p) + (1)	{"x": 3}	{"verdict":"invalid"}
+ov166	verdict	"p": (*(1)) & (**(1)), "x": ($.p) + (1)	{"x": 3}	{"verdict":"invalid","opts":{"noFill":true}}
+ov167	verdict	"p": (*(1)) & (**(1)), "x": ($.p) + (1)	{"x": 3}	{"verdict":"invalid","opts":{"partial":true}}
+ov168	verdict	"p": (*(1)) & ((1) | (string)), "x": ($.p) + (1)	{"p": 2}	{"verdict":"invalid"}
+ov169	verdict	"p": (*(1)) & ((1) | (string)), "x": ($.p) + (1)	{"p": 2}	{"verdict":"invalid","opts":{"noFill":true}}
+ov170	verdict	"p": (*(1)) & ((1) | (string)), "x": ($.p) + (1)	{"p": 2}	{"verdict":"invalid","opts":{"partial":true}}
+ov171	verdict	"p": (*(1)) & (**(1)), "q": ($.p) | (string)	{}	{"verdict":"valid"}
+ov172	verdict	"p": (*(1)) & (**(1)), "q": ($.p) | (string)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov173	verdict	"p": (*(1)) & (**(1)), "q": ($.p) | (string)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov174	verdict	"p": (*(1)) & (**(1)), "q": ($.p) | (string)	{"q": 1}	{"verdict":"valid"}
+ov175	verdict	"p": (*(1)) & (**(1)), "q": ($.p) | (string)	{"q": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov176	verdict	"p": (*(1)) & (**(1)), "q": ($.p) | (string)	{"q": 1}	{"verdict":"valid","opts":{"partial":true}}
+ov177	verdict	"p": (*(1)) & (**(1)), "q": ($.p) | (string)	{"q": 7}	{"verdict":"invalid"}
+ov178	verdict	"p": (*(1)) & (**(1)), "q": ($.p) | (string)	{"q": 7}	{"verdict":"invalid","opts":{"noFill":true}}
+ov179	verdict	"p": (*(1)) & (**(1)), "q": ($.p) | (string)	{"q": 7}	{"verdict":"invalid","opts":{"partial":true}}
+ov180	verdict	"p": (*(1)) & (**(1)), "q": ($.p) | (string)	{"q": "s"}	{"verdict":"valid"}
+ov181	verdict	"p": (*(1)) & (**(1)), "q": ($.p) | (string)	{"q": "s"}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov182	verdict	"p": (*(1)) & (**(1)), "q": ($.p) | (string)	{"q": "s"}	{"verdict":"valid","opts":{"partial":true}}
+ov183	verdict	"p": (*(1)) & (**(5)), "q": ($.p) | (string)	{"q": 5}	{"verdict":"valid"}
+ov184	verdict	"p": (*(1)) & (**(5)), "q": ($.p) | (string)	{"q": 5}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov185	verdict	"p": (*(1)) & (**(5)), "q": ($.p) | (string)	{"q": 5}	{"verdict":"valid","opts":{"partial":true}}
+ov186	verdict	"p": (*(1)) & (**(5)), "q": ($.p) | (string)	{"q": 7}	{"verdict":"invalid"}
+ov187	verdict	"p": (*(1)) & (**(5)), "q": ($.p) | (string)	{"q": 7}	{"verdict":"invalid","opts":{"noFill":true}}
+ov188	verdict	"p": (*(1)) & (**(5)), "q": ($.p) | (string)	{"q": 7}	{"verdict":"invalid","opts":{"partial":true}}
+ov189	verdict	"p": (*(1)) & (**(1)), "q": ($.p) & (7), "x": ($.q) + (1)	{}	{"verdict":"valid"}
+ov190	verdict	"p": (*(1)) & (**(1)), "q": ($.p) & (7), "x": ($.q) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov191	verdict	"p": (*(1)) & (**(1)), "q": ($.p) & (7), "x": ($.q) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov192	verdict	"p": (*(1)) & (**(1)), "q": ($.p) & (7), "x": ($.q) + (1)	{"q": 7}	{"verdict":"valid"}
+ov193	verdict	"p": (*(1)) & (**(1)), "q": ($.p) & (7), "x": ($.q) + (1)	{"q": 7}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov194	verdict	"p": (*(1)) & (**(1)), "q": ($.p) & (7), "x": ($.q) + (1)	{"q": 7}	{"verdict":"valid","opts":{"partial":true}}
+ov195	verdict	"p": (*(1)) & (**(1)), "q": ($.p) & (7), "x": ($.q) + (1)	{"x": 9}	{"verdict":"invalid"}
+ov196	verdict	"p": (*(1)) & (**(1)), "q": ($.p) & (7), "x": ($.q) + (1)	{"x": 9}	{"verdict":"invalid","opts":{"noFill":true}}
+ov197	verdict	"p": (*(1)) & (**(1)), "q": ($.p) & (7), "x": ($.q) + (1)	{"x": 9}	{"verdict":"invalid","opts":{"partial":true}}
+ov198	verdict	"p": (*(1)) & (**(1)), "q": ($.p) & (1), "x": ($.q) + (1)	{}	{"verdict":"valid"}
+ov199	verdict	"p": (*(1)) & (**(1)), "q": ($.p) & (1), "x": ($.q) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov200	verdict	"p": (*(1)) & (**(1)), "q": ($.p) & (1), "x": ($.q) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov201	verdict	"p": (*(1)) & (**(1)), "q": ($.p) & (min(5)), "x": ($.q) + (1)	{}	{"verdict":"incomplete"}
+ov202	verdict	"p": (*(1)) & (**(1)), "q": ($.p) & (min(5)), "x": ($.q) + (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov203	verdict	"p": (*(1)) & (**(1)), "q": ($.p) & (min(5)), "x": ($.q) + (1)	{}	{"verdict":"valid","opts":{"partial":true}}
+ov204	verdict	"p": (*(1)) & (**(1)), "q": ($.p) & (min(5)), "x": ($.q) + (1)	{"q": 6}	{"verdict":"valid"}
+ov205	verdict	"p": (*(1)) & (**(1)), "q": ($.p) & (min(5)), "x": ($.q) + (1)	{"q": 6}	{"verdict":"incomplete","opts":{"noFill":true}}
+ov206	verdict	"p": (*(1)) & (**(1)), "q": ($.p) & (min(5)), "x": ($.q) + (1)	{"q": 6}	{"verdict":"valid","opts":{"partial":true}}
+ov207	verdict	"p": (*(1)) & (**(1)), "q": ($.p) & (min(5)), "x": ($.q) + (1)	{"q": 1}	{"verdict":"invalid"}
+ov208	verdict	"p": (*(1)) & (**(1)), "q": ($.p) & (min(5)), "x": ($.q) + (1)	{"q": 1}	{"verdict":"invalid","opts":{"noFill":true}}
+ov209	verdict	"p": (*(1)) & (**(1)), "q": ($.p) & (min(5)), "x": ($.q) + (1)	{"q": 1}	{"verdict":"invalid","opts":{"partial":true}}

@@ -174,6 +174,9 @@ abstract class Val {
   reread?: Val[]
   unplaced?: boolean
 
+  // A lone preference's parent type, where a meet leaves it beside the defaults (Val.parentOf in spec/Aontu/Syntax.lean).
+  parentType?: boolean
+
   origin?: string
 
   emitted?: EmitOrigin
@@ -326,6 +329,9 @@ abstract class Val {
     }
     if (true === this.unplaced) {
       out.unplaced = true
+    }
+    if (true === this.parentType) {
+      out.parentType = true
     }
     if (null != this.emitted) {
       out.emitted = this.emitted

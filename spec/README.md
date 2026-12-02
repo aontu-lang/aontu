@@ -90,9 +90,16 @@ None of these has a rule here, so the definition says nothing about
 it. Each waits on a later phase of the plan, on a ruling of its §7
 not yet built, or, where neither owns it, on the issue that tracks it:
 
-- several defaults of one value under a call: `*1 & *1`,
-  `*1 & (1 | string)` and `*1 | **1` are a choice here, so `+` waits,
-  where both ports compute (#1108);
+- the mark of a parent type across a meet of three terms: read
+  through a path, `*1 & **5 & max(3)` loses it, so `+` waits there,
+  where both ports compute (#1116);
+- a written alternative met with a weaker lone default,
+  `(*1 | integer) & **1`: it reads as a parent type here, so a call
+  computes and an arm drops it, where both ports keep the arm the
+  document wrote (#1117);
+- `upper` and the other calls on text over a default a meet folds
+  away, `upper(*"a" & ("a" | integer))`, which is refused here, where
+  both ports compute (#1118);
 - a list that reaches an arm of a disjunction or a pattern of `match`
   by a name, a path, `open()` or `copy()`: it is the open list it is
   anywhere else here, where both ports read it as its own length, as

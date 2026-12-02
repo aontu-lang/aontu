@@ -150,6 +150,9 @@ class DisjunctVal extends JunctionVal {
           // non-top peer met a preference inside this disjunction.
           ; (gate = gate ?? []).push(vI)
         }
+        else if (true === v.parentType) {
+          oval[vI] = parentMarked(ctx, oval[vI], true)
+        }
 
         done = done && DONE === oval[vI].dc
       }
@@ -215,7 +218,7 @@ class DisjunctVal extends JunctionVal {
     let out: Val
 
     if (1 == oval.length) {
-      out = oval[0] instanceof PrefVal ? oval[0].armAlone(ctx) : oval[0]
+      out = oval[0] instanceof PrefVal ? oval[0].armAlone(ctx) : parentMarked(ctx, oval[0], false)
     }
     else if (0 == oval.length) {
       return makeNilErr(ctx, 'empty', this, peer)
@@ -402,8 +405,9 @@ class DisjunctVal extends JunctionVal {
 }
 
 
+// A default's parent type is no arm of the disjunction the default reaches (ruling 89).
 function flatArms(v: any): Val[] {
-  return true === v.isDisjunct ? v.peg : [v]
+  return true === v.isDisjunct ? v.peg.filter((m: Val) => true !== m.parentType) : [v]
 }
 
 
@@ -465,7 +469,7 @@ function dedupArms(ctx: AontuContext, oval: Val[], ranked: boolean): void {
 // the other meets each of its arms, so a weaker default stands under a
 // stronger one (rulings 41 and 42), and two that lead with one rank meet
 // as nodeTie does (decision 43). An arm's rank counts its stars.
-type Arm = [number, Val, Val[]]
+type Arm = [number, Val, Val[], boolean?]
 
 
 function meetRanked(ctx: AontuContext, a: Val, b: Val): Val {
@@ -480,9 +484,9 @@ function nodeOf(v: Val): boolean {
 
 
 // A preferred arm's preference layers carry its riders through the meet.
-function armOf(v: Val): Arm[] {
+function armOf(v: Val, par?: boolean): Arm[] {
   return v instanceof PrefVal ? [[v.rank + 1, prefInnerPeg(v), prefLayers(v)]] :
-    v instanceof DisjunctVal ? v.peg.flatMap(armOf) : [[0, v, []]]
+    v instanceof DisjunctVal ? v.peg.flatMap((m: Val) => armOf(m, m.parentType)) : [[0, v, [], par]]
 }
 
 
@@ -495,9 +499,9 @@ function prefLayers(v: Val): Val[] {
 }
 
 
-// A lone preference `*x` is `x | super(x)`.
-function armsOf(v: Val): Arm[] {
-  return v instanceof PrefVal ? [[v.rank + 1, prefInnerPeg(v), []], [0, v.superpeg, []]] : armOf(v)
+// A lone preference `*x` is `x | super(x)`, the second arm marked as its parent type.
+function armsOf(v: Val, par?: boolean): Arm[] {
+  return v instanceof PrefVal ? [[v.rank + 1, prefInnerPeg(v), []], [0, v.superpeg, [], true]] : armOf(v, par)
 }
 
 
@@ -507,10 +511,16 @@ function leadRank(v: Val): number | undefined {
 }
 
 
-function meetArms(ctx: AontuContext, a: Val, b: Val): Arm[] {
+// What an arm of rank 0 is: a lone preference's parent type, or an arm a document wrote.
+type Kind = 'par' | 'writ' | undefined
+
+
+// A parent type keeps its mark where it narrows, and gives way to an arm a document wrote (rideLeft in spec/Aontu/Meet.lean).
+function meetArms(ctx: AontuContext, a: Val, b: Val, ka?: Kind, kb?: Kind): Arm[] {
   if (!nodeOf(a) && !nodeOf(b)) {
     const met = trialUnify(ctx, a, b)
-    return undefined === met ? [] : armsOf(met)
+    return undefined === met ? [] :
+      armsOf(met, ('par' === ka || 'par' === kb) && 'writ' !== ka && 'writ' !== kb)
   }
   const ra = leadRank(a)
   const rb = leadRank(b)
@@ -518,13 +528,14 @@ function meetArms(ctx: AontuContext, a: Val, b: Val): Arm[] {
     return tieArms(ctx, ra, a, b)
   }
   return undefined !== ra && (undefined === rb || ra < rb) || undefined === rb && nodeOf(a) ?
-    spread(ctx, a, armsOf(a), (x) => meetArms(ctx, x, b)) :
-    spread(ctx, a, armsOf(b), (y) => meetArms(ctx, a, y))
+    spread(ctx, a, armsOf(a), (x, kx) => meetArms(ctx, x, b, kx, kb)) :
+    spread(ctx, a, armsOf(b), (y, ky) => meetArms(ctx, a, y, ka, ky))
 }
 
 
-function spread(ctx: AontuContext, home: Val, arms: Arm[], meet: (v: Val) => Arm[]): Arm[] {
-  return arms.flatMap(([r, v, s]) => ranked(ctx, home, r, meet(v), s))
+function spread(ctx: AontuContext, home: Val, arms: Arm[], meet: (v: Val, k: Kind) => Arm[]): Arm[] {
+  return arms.flatMap(([r, v, s, par]) =>
+    ranked(ctx, home, r, meet(v, 0 < r ? undefined : par ? 'par' : 'writ'), s))
 }
 
 
@@ -542,29 +553,43 @@ function tieArms(ctx: AontuContext, r: number, a: Val, b: Val): Arm[] {
   const k = live ? r + 1 : r
   const arms = [
     ...pairs.flatMap((m) => ranked(ctx, a, r, m[0], m[1])),
-    ...at(a).flatMap((p) => ranked(ctx, a, k, spread(ctx, a, off(b), (y) => meetArms(ctx, p[1], y)), p[2])),
-    ...at(b).flatMap((q) => ranked(ctx, a, k, spread(ctx, a, off(a), (x) => meetArms(ctx, x, q[1])), q[2])),
+    ...at(a).flatMap((p) => ranked(ctx, a, k, spread(ctx, a, off(b), (y, ky) => meetArms(ctx, p[1], y, undefined, ky)), p[2])),
+    ...at(b).flatMap((q) => ranked(ctx, a, k, spread(ctx, a, off(a), (x, kx) => meetArms(ctx, x, q[1], kx)), q[2])),
   ]
-  const rest = meetArms(ctx, armsVal(ctx, a, off(a)), armsVal(ctx, a, off(b)))
+  // Parent types on both sides meet in the parent type of the default the sides make (tieRest in spec/Aontu/Meet.lean).
+  const kind = (arms: Arm[]): Kind => arms.every((p) => true === p[3]) ? 'par' : 'writ'
+  const rest = meetArms(ctx, armsVal(ctx, a, off(a)), armsVal(ctx, a, off(b)), kind(off(a)), kind(off(b)))
   return [...(live ? ranked(ctx, a, r, arms, []) : arms), ...rest]
 }
 
 
+// A member's mark is set on a copy, so the value met stays as it was.
+function parentMarked(ctx: AontuContext, v: Val, par: boolean): Val {
+  if (par === (true === v.parentType)) {
+    return v
+  }
+  const out = v.clone(ctx, { path: v.path })
+  out.parentType = par ? true : undefined
+  return out
+}
+
+
 function armsVal(ctx: AontuContext, home: Val, arms: Arm[]): Val {
-  const pegs = arms.map(([r, v, s]) => {
+  const pegs = arms.map(([r, v, s, par]) => {
     for (let rI = 0; rI < r; rI++) {
       v = (rI === r - 1 ? s[0] ?? v : v).place(new PrefVal({ peg: v }, ctx))
     }
     for (const layer of s) {
       ride(v, layer, undefined)
     }
-    return v
+    return 0 === r ? parentMarked(ctx, v, true === par) : v
   })
   dedupArms(ctx, pegs, true)
   const kept = pegs.filter((v) => !v.isNil)
   if (1 === kept.length) {
     const one: any = prefInnerPeg(kept[0]).clone(ctx)
     ride(one, kept[0], undefined)
+    one.parentType = undefined
     return one
   }
   const out = home.place(new DisjunctVal({ peg: kept }, ctx))

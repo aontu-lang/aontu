@@ -15,6 +15,7 @@ const Decimal_1 = require("../val/Decimal");
 const numkind_1 = require("../val/numkind");
 const numkind_2 = require("../val/numkind");
 const OpBaseVal_1 = require("./OpBaseVal");
+const operand_1 = require("./operand");
 const EXACT_RANK = {
     integer: 1,
     biginteger: 2,
@@ -22,12 +23,6 @@ const EXACT_RANK = {
 };
 function isBig(k) {
     return 'biginteger' === k || 'bigdecimal' === k;
-}
-function operand(v) {
-    while (v?.isPref) {
-        v = v.peg;
-    }
-    return v;
 }
 // The operand's LEAF, not the JavaScript type of its peg: integer and
 // float share `number`, while the exact leaves are told apart from each
@@ -53,7 +48,7 @@ function opkind(v) {
                 undefined;
 }
 function plusText(v) {
-    const o = operand(v);
+    const o = (0, operand_1.operandOf)(v);
     const k = opkind(o);
     return undefined === k ? undefined : digits(o, k);
 }
@@ -69,8 +64,8 @@ class PlusOpVal extends OpBaseVal_1.OpBaseVal {
         return 'plus';
     }
     operate(ctx, args) {
-        const av = operand(args[0]);
-        const bv = operand(args[1]);
+        const av = (0, operand_1.operandOf)(args[0]);
+        const bv = (0, operand_1.operandOf)(args[1]);
         // ABSENCE PROPAGATES.
         if (true === av?.isAbsent) {
             return av;
@@ -78,7 +73,6 @@ class PlusOpVal extends OpBaseVal_1.OpBaseVal {
         if (true === bv?.isAbsent) {
             return bv;
         }
-        // Lists concatenate.
         if (true === av?.isList && true === bv?.isList) {
             const peg = [...av.peg, ...bv.peg].map((v, i) => v.clone(ctx.descend(String(i))));
             return new ListVal_1.ListVal({ peg }, ctx);

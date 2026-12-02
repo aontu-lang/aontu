@@ -12,6 +12,7 @@ const numcmp_1 = require("./numcmp");
 const keyorder_1 = require("../keyorder");
 const members_1 = require("./members");
 const PlusOpVal_1 = require("./PlusOpVal");
+const operand_1 = require("./operand");
 function bagChildren(data, ctx) {
     return (0, members_1.memberVals)(data, ctx);
 }
@@ -62,7 +63,7 @@ class AggFuncVal extends FuncBaseVal_1.FuncBaseVal {
         const want = 'least' === this.op ? -1 : 1;
         let best = undefined;
         for (const child of children) {
-            const c = unpref(child);
+            const c = (0, operand_1.operandOf)(child);
             if (!(c?.isVal && c.isScalar && 'string' !== typeof c.peg &&
                 'boolean' !== typeof c.peg && !c.isNull)) {
                 return this.place((0, err_1.makeNilErr)(ctx, 'invalid-arg', this, undefined, this.op));
@@ -80,15 +81,6 @@ class AggFuncVal extends FuncBaseVal_1.FuncBaseVal {
     }
 }
 exports.AggFuncVal = AggFuncVal;
-// A pref child contributes its preferred value, and therefore that
-// value's kind too -- the rule `+` and the arithmetic family apply to
-// operands, applied here to bag members.
-function unpref(v) {
-    while (v?.isPref) {
-        v = v.peg;
-    }
-    return v;
-}
 class PickFuncVal extends FuncBaseVal_1.FuncBaseVal {
     constructor(spec, ctx) {
         super(spec, ctx);
@@ -239,7 +231,7 @@ class SortFuncVal extends FuncBaseVal_1.FuncBaseVal {
             if (null == at) {
                 return this.place((0, err_1.makeNilErr)(ctx, 'sort_key', this, undefined, 'sort', { key: name }));
             }
-            const u = unpref(at);
+            const u = (0, operand_1.operandOf)(at);
             const found = sortDomain(u);
             if (undefined === found ||
                 (undefined !== domain && found !== domain)) {
@@ -262,7 +254,7 @@ class SortFuncVal extends FuncBaseVal_1.FuncBaseVal {
 }
 exports.SortFuncVal = SortFuncVal;
 function memberVerdict(v) {
-    const u = unpref(v);
+    const u = (0, operand_1.operandOf)(v);
     if (undefined !== (0, PlusOpVal_1.plusText)(u)) {
         return 'text';
     }
@@ -272,7 +264,7 @@ function memberVerdict(v) {
     return 'notyet';
 }
 function sepVerdict(v) {
-    const u = unpref(v);
+    const u = (0, operand_1.operandOf)(v);
     if (u?.isVal && u.isScalar) {
         return 'string' === typeof u.peg ? 'text' : 'never';
     }
@@ -328,11 +320,11 @@ class JoinFuncVal extends FuncBaseVal_1.FuncBaseVal {
         }
         let sep = '';
         if (1 < args.length) {
-            sep = unpref(args[1]).peg;
+            sep = (0, operand_1.operandOf)(args[1]).peg;
         }
         const parts = [];
         for (const child of children) {
-            const u = unpref(child);
+            const u = (0, operand_1.operandOf)(child);
             const text = (0, PlusOpVal_1.plusText)(u);
             if (undefined === text) {
                 return this.place((0, err_1.makeNilErr)(ctx, 'join_member', this, undefined, 'join', { member: String(u?.canon) }));
