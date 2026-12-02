@@ -3565,7 +3565,8 @@ def Decls.tmplCopy (ds : Decls) (S : Val) (rn : String → Bool) (rt : List Seg 
       | .name _ => none
       | .place p => dl p
     if copied && !(ds.useBodies S u).any (·.hasMark .type) then
-      meetAll ((ds.useBodies S u).map (fun b => b.inlined (ds.tmplCopy S rn rt dl k) true true pos) ++ data.toList)
+      (meetAll ((ds.useBodies S u).map (fun b => b.inlined (ds.tmplCopy S rn rt dl k) true true pos) ++
+        data.toList)).map fun v => v.unident.unmark
     else none
 ```
 
@@ -3576,7 +3577,9 @@ the path names nothing at the instance and the document is an `error`,
 as the plain copy `d: {x: $.src.a}` is. `Val.inlined` writes the copies
 out in the template of an `each`, of a `pack` and of a spread, and in a
 `filter`'s condition, and it leaves a use of a definition as written,
-since a definition's copy is an instance. Both engines read a `key()`
+since a definition's copy is an instance. The copy comes without the
+marks of what it copies, as any reference's does, so a hidden place
+shows in the instance. Both engines read a `key()`
 the same way: over `src: {a: {n: key()}}`, `each([1], {v: $.src.a.n})`
 gives `[{v: "0"}]`, the instance's key. Rows ti0 and tk0 on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold the

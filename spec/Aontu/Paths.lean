@@ -2684,9 +2684,10 @@ def meetAll : List Val → Option Val
 reads as a copy: a name of `rn`, or a path to one place (`fixedPath`)
 `rt` holds that the use doesn't stand inside. It's what the use copies
 (`Decls.useBodies`), each term with its own uses written out in turn,
-within `k` turns, met, and met with what `dl` reads at a place. A use
-of a definition stays as written, since its copy is an instance, sealed
-where the name is read. -/
+within `k` turns, met, and met with what `dl` reads at a place, without
+the identity a body declares and without its marks, as a reference
+copies a value (`Decls.env`). A use of a definition stays as written,
+since its copy is an instance, sealed where the name is read. -/
 def Decls.tmplCopy (ds : Decls) (S : Val) (rn : String → Bool) (rt : List Seg → Bool)
     (dl : List Seg → Option Val) : ℕ → List Seg → Use → Option Val
   | 0 => fun _ _ => none
@@ -2700,7 +2701,8 @@ def Decls.tmplCopy (ds : Decls) (S : Val) (rn : String → Bool) (rt : List Seg 
       | .name _ => none
       | .place p => dl p
     if copied && !(ds.useBodies S u).any (·.hasMark .type) then
-      meetAll ((ds.useBodies S u).map (fun b => b.inlined (ds.tmplCopy S rn rt dl k) true true pos) ++ data.toList)
+      (meetAll ((ds.useBodies S u).map (fun b => b.inlined (ds.tmplCopy S rn rt dl k) true true pos) ++
+        data.toList)).map fun v => v.unident.unmark
     else none
 
 /-- The copies of the bodies the uses `us` read: each body of the name,
@@ -4795,7 +4797,8 @@ theorem tmplCopy_checkableA {ds : Decls} {S : Val} {rn : String → Bool} {rt : 
   | k + 1, pos, u, w, h => by
     simp only [Decls.tmplCopy] at h
     rw [Option.ite_none_right_eq_some] at h
-    refine meetAll_checkableA (fun x hx => ?_) h.2
+    obtain ⟨m, hm, rfl⟩ := Option.map_eq_some_iff.mp h.2
+    refine (Val.checkableA_unident (meetAll_checkableA (fun x hx => ?_) hm)).unmark
     rcases List.mem_append.mp hx with hx | hx
     · obtain ⟨b₀, hb₀, rfl⟩ := List.mem_map.mp hx
       exact inlined_checkableA (tmplCopy_checkableA hdl hb hS k) (useBodies_checkableA hb hS u b₀ hb₀) _ _ _

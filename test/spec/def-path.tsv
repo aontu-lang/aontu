@@ -9545,6 +9545,18 @@ ti152	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": each([1], {"x
 ti153	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": each([1], {"x": $.src.a.v})}	{"c": {"d": [{"x": 2}]}}	{"verdict":"invalid"}
 ti154	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": each([1], {"x": $.src.a.v})}	{"c": {"d": [{"x": 2}]}}	{"verdict":"invalid","opts":{"noFill":true}}
 ti155	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": each([1], {"x": $.src.a.v})}	{"c": {"d": [{"x": 2}]}}	{"verdict":"invalid","opts":{"partial":true}}
+ti156	verdict	"w": 1, "src": hide({"v": ..w}), "xs": each([1], {"w": 5, "x": $.src})	{"xs": [{"x": {"v": 5}}]}	{"verdict":"valid"}
+ti157	verdict	"w": 1, "src": hide({"v": ..w}), "xs": each([1], {"w": 5, "x": $.src})	{"xs": [{"x": {"v": 5}}]}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti158	verdict	"w": 1, "src": hide({"v": ..w}), "xs": each([1], {"w": 5, "x": $.src})	{"xs": [{"x": {"v": 5}}]}	{"verdict":"valid","opts":{"partial":true}}
+ti159	verdict	"w": 1, "src": hide({"v": ..w}), "xs": each([1], {"w": 5, "x": $.src})	{"xs": [{"x": {"v": 1}}]}	{"verdict":"invalid"}
+ti160	verdict	"w": 1, "src": hide({"v": ..w}), "xs": each([1], {"w": 5, "x": $.src})	{"xs": [{"x": {"v": 1}}]}	{"verdict":"invalid","opts":{"noFill":true}}
+ti161	verdict	"w": 1, "src": hide({"v": ..w}), "xs": each([1], {"w": 5, "x": $.src})	{"xs": [{"x": {"v": 1}}]}	{"verdict":"invalid","opts":{"partial":true}}
+ti162	verdict	"src": {"w": 1, "a": {"v": hide(..w), "u": 2}}, "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": {"u": 2, "v": 5}}]}}	{"verdict":"valid"}
+ti163	verdict	"src": {"w": 1, "a": {"v": hide(..w), "u": 2}}, "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": {"u": 2, "v": 5}}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti164	verdict	"src": {"w": 1, "a": {"v": hide(..w), "u": 2}}, "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": {"u": 2, "v": 5}}]}}	{"verdict":"valid","opts":{"partial":true}}
+ti165	verdict	%T = hide({"w": *(1) | (integer), "q": {"v": ..w}})\n"c": {"d": each([1], {"x": (%T) & ({"w": 2})})}	{"c": {"d": [{"x": {"q": {"v": 2}}}]}}	{"verdict":"valid"}
+ti166	verdict	%T = hide({"w": *(1) | (integer), "q": {"v": ..w}})\n"c": {"d": each([1], {"x": (%T) & ({"w": 2})})}	{"c": {"d": [{"x": {"q": {"v": 2}}}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti167	verdict	%T = hide({"w": *(1) | (integer), "q": {"v": ..w}})\n"c": {"d": each([1], {"x": (%T) & ({"w": 2})})}	{"c": {"d": [{"x": {"q": {"v": 2}}}]}}	{"verdict":"valid","opts":{"partial":true}}
 tk0	verdict	"src": {"a": {"v": ...w}}, "w": 9, "c": {"w": 2, "d": filter([{"v": 2}, {"v": 1}], $.src.a)}	{"c": {"d": [{"v": 2}]}}	{"verdict":"valid"}
 tk1	verdict	"src": {"a": {"v": ...w}}, "w": 9, "c": {"w": 2, "d": filter([{"v": 2}, {"v": 1}], $.src.a)}	{"c": {"d": [{"v": 2}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
 tk2	verdict	"src": {"a": {"v": ...w}}, "w": 9, "c": {"w": 2, "d": filter([{"v": 2}, {"v": 1}], $.src.a)}	{"c": {"d": [{"v": 2}]}}	{"verdict":"valid","opts":{"partial":true}}

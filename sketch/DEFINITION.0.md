@@ -3919,9 +3919,12 @@ until the phase that encodes it lands.
    own place; the data a call reads, a `filter`'s source and a
    `match`'s scrutinee and pattern stay as written, as outside a
    template, and so does a use of a definition, whose copy is an
-   instance (#1137). `inlined_checkableA` and `tmplCopy_checkableA`
+   instance (#1137). What it writes out has its marks lifted and its
+   declared identity dropped, as a reference copies a value
+   (`Decls.env`): the review found a hidden place staying hidden in
+   the instance. `inlined_checkableA` and `tmplCopy_checkableA`
    keep the result terms the checker reads. Rows ti0 and tk0 on of
-   `test/spec/def-path.tsv`, 80 cases in the three modes, hold all
+   `test/spec/def-path.tsv`, 84 cases in the three modes, hold all
    three to it, each against the value the copy reads at the instance
    and the one the place holds; 42 of the key rows fail on the ports
    as they were. No generated row moved. Two hand-written rows did,
@@ -3932,7 +3935,7 @@ until the phase that encodes it lands.
    reads the key of its own place now, as a written member always did
    and as the definition always answered; the row names the member's
    key by `key(3)`, and the old spelling stays as
-   `filter-in-pack-member-path-to-its-key`. Of 207 probe documents the
+   `filter-in-pack-member-path-to-its-key`. Of 216 probe documents the
    three agree on all but those of four families, which #1137 holds: a
    path to a member a generator made, a definition used in a template,
    a path inside one instance to a sibling, and the two spread rows of

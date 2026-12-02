@@ -49,8 +49,10 @@ there read its target's value. No written position names an instance,
 so `Decls.placed` in `spec/Aontu/Paths.lean` writes out in each
 template what a use there copies (`Val.inlined`, `Decls.tmplCopy`):
 the terms the document writes at the place, or a name's bodies, as
-written, met with what the data writes there. Each instance then reads
-their relative paths where it stands, as it reads the template's own.
+written, met with what the data writes there, with their marks lifted
+as a reference lifts them, so a hidden place shows in the instance.
+Each instance then reads their relative paths where it stands, as it
+reads the template's own.
 That holds for the template of an `each`, of a `pack` and of a spread,
 and for a `filter`'s condition, where a copy that named nothing made
 the document an error and now refuses the member, as a path written
@@ -58,7 +60,7 @@ there does. `inlined_checkableA` and `tmplCopy_checkableA` keep the
 result terms the checker reads.
 
 Rows ti0 and tk0 on of `test/spec/def-path.tsv` hold all three to it,
-80 documents in the three modes, each against the value the copy reads
+84 documents in the three modes, each against the value the copy reads
 at the instance and the one the place holds; 42 of the rows fail on the
 engines as they were, and no other generated row moved. Two
 hand-written rows moved: `ref-reads-generated-key` of

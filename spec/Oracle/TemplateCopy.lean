@@ -28,7 +28,10 @@ and a template whose `w` the data supplies, with no data, with the
 value the copy reads and with the target's, for an `each` and for a
 spread. Last, what all three read alike already: the map written in
 the template, the plain copy with a `w` and with none, and a path to
-the relative path itself, the top of its place. -/
+the relative path itself, the top of its place. And a reference lifts
+a mark: a hidden place a template copies shows in each instance, a
+hidden member of the map it copies does too, and so does a use of a
+hidden name. -/
 def templateCopyCases : List (Decls × Val × Data) :=
   let a : Val := m [("v", rel 2 ["w"])]
   let src : Val := m [("w", int 1), ("a", a)]
@@ -109,7 +112,12 @@ def templateCopyCases : List (Decls × Val × Data) :=
     ([], doc (d (w5 sa)), dm [("c", dm [("d", xd v5)])]), ([], doc (d (w5 sa)), dm [("c", dm [("d", xd v1)])]),
     ([], doc (wd (bare sa)), dm []),
     ([], doc (wd (each (bare (p ["src", "a", "v"])))), at0 (xd (j 1))),
-    ([], doc (wd (each (bare (p ["src", "a", "v"])))), at0 (xd (j 2)))]
+    ([], doc (wd (each (bare (p ["src", "a", "v"])))), at0 (xd (j 2))),
+    ([], m [("w", int 1), ("src", hide a), ("xs", each (w5 (p ["src"])))], dm [("xs", jl [xd v5])]),
+    ([], m [("w", int 1), ("src", hide a), ("xs", each (w5 (p ["src"])))], dm [("xs", jl [xd v1])]),
+    ([], m [("src", m [("w", int 1), ("a", m [("v", hide (rel 2 ["w"])), ("u", int 2)])]), ("c", d (each (w5 sa)))],
+      at0 (xd (dm [("u", j 2), ("v", j 5)]))),
+    ([("T", hide T)], m [("c", d (each (bare (w2 (.alias "T")))))], at0 (xd (q (j 2))))]
 
 set_option maxRecDepth 8192 in
 theorem templateCopyCases_checkable : ∀ c ∈ templateCopyCases,
