@@ -2098,7 +2098,15 @@ whichever order the document writes the two, under `aontu` and
 again there: with `a: {x: "p", b: {v: upper(..x)}}` and
 `c: {x: "q", d: $.a.b}`, `c.d.v` is `"Q"`. A path reads through a place
 that's itself a relative path, so with `a: {c: 1, d: .c}`, `e: $.a.d`
-is 1. A copy stands at its reference's own place whatever the target's
+is 1. It reads a place that computes its value the same way: a path
+reads a call or an operation over a relative path, at the top of the
+place, where the place stands, in whichever order the document writes
+the two. With `n: 10`, `x: {n: 1, m: .n + 1}` and `y: $.x.m`, `y` is 2,
+and with `t: sum(.l)` in `x`, `$.x.t` is the sum of `x`'s own `l`. A
+meet, a hidden value, a use of a name and a generator at the top read
+so too. The copy reads again, where it stands, what the place holds
+beneath its top: a map's member, a list's element, and a default,
+`*(.n + 1)` or `pref(.n + 1)`. A copy stands at its reference's own place whatever the target's
 depth, and `key()` in it reads the copy's own key. A path into a
 generator's output reads the same way: with
 `x: pack(["a"], {n: key()})`, `y: $.x.a` is `{n: "y"}`.
@@ -2117,7 +2125,12 @@ The definition reads a use of a name, and a path reference's copy, where
 it stands, in the schema and in a body at its own place alike, from a
 copy of the body or of what the document writes at the target, placed
 there, by `Decls.copies` in
-[`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean). A call's data
+[`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean). It copies a place
+that reads its own place beneath its top (`Val.underTop`,
+`Decls.relTarget`), and reads the value of one that reads it at its top
+alone, where that place stands. Rows tp0 on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both
+engines to it. A call's data
 argument it leaves out of the copies (`Fn.readsData`), so a relative
 path in its target reads there, and so does a `key()`. It reads a body's
 own place in the normal form of the name's bodies, round by round as it

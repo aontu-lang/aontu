@@ -3463,8 +3463,9 @@ A path reference's copy holds what the document writes at its place,
 as `Decls.written` reads it: through meets, maps and lists, a name's
 bodies and each path reference on the way. A place is one a reference
 copies where the schema holds it through its members, not only through
-a template (`Decls.writes`), and one of those terms holds a relative
-path, a use of such a name, or a path reference to such a place:
+a template (`Decls.writes`), and one of those terms holds, beneath its
+top, a relative path, a use of such a name, or a path reference to
+such a place, or uses at its top a name whose bodies do:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
@@ -3473,9 +3474,51 @@ def Decls.relTarget (ds : Decls) (S : Val) (rs : List String) : ℕ → List Seg
   | k + 1, p =>
     match ds.written S p with
     | [] => false
-    | ws => ds.writes S p && ws.any fun w => w.holdsRel || w.refs.any rs.contains ||
-        w.paths.any fun q => !relPath q && ds.relTarget S rs k q
+    | ws => ds.writes S p && ws.any fun w =>
+        (w.underTop.any fun b => b.holdsRel || b.refs.any rs.contains ||
+          b.paths.any fun q => !relPath q && ds.relTarget S rs k q) ||
+        w.topRefs.any fun n => ds.deepName S rs k n
+
+/-- Whether a name's bodies read their own place beneath their top, as
+`Decls.relTarget` asks of a place, a name used at a body's top read the
+same way, within `k` turns. -/
+def Decls.deepName (ds : Decls) (S : Val) (rs : List String) : ℕ → String → Bool
+  | 0, _ => false
+  | k + 1, n =>
+    (ds.filter (·.1 == n)).any fun d =>
+      (d.2.underTop.any fun b => b.holdsRel || b.refs.any rs.contains ||
+        b.paths.any fun q => !relPath q && ds.relTarget S rs k q) ||
+      d.2.topRefs.any fun m => ds.deepName S rs k m
+end
 ```
+
+The top of a term is what a place computes its own value by: a call or
+an operation, alone or met with others, with its operands. `Val.tops`
+gives the terms that stand there, and what they hold beneath is what a
+copy reads again:
+
+<!-- test: quote spec/Aontu/Paths.lean -->
+```lean
+def Val.underTop (v : Val) : List Val :=
+  v.tops.flatMap fun
+    | .map fs spread _ => fs.map (·.2.2) ++ spread.toList
+    | .list items spread _ => items ++ spread.toList
+    | .or arms => arms.map (·.2)
+    | .pref _ x => [x]
+    | .call .pref args => args
+    | .call .super args => args
+    | _ => []
+```
+
+So with `n: 10`, `x: {n: 1, m: .n + 1}` and `y: $.x.m`, the place `x.m`
+reads its own place at its top alone, and it's no copy: `y` reads its
+value, 2, where `x.m` stands, as it reads a place that's itself a
+relative path. A fold reads so too, `t: sum(.l)`, and a generator over
+a sibling. `m: {k: ..n + 1}` holds its operation in a member, so
+`y: $.x.m` is a copy and `y.k` is 11, and a path copies a default,
+`m: *(.n + 1)`, as well. Both engines answer the same in whichever
+order the document writes the path and its target: each waits while
+the top of the target holds a call it has still to make.
 
 The names whose bodies read their own place come with the places, since
 each leads to the other: a name whose body writes a relative path, uses

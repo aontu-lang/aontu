@@ -188,6 +188,31 @@ const waitingWrap = (t: any): boolean => t !== throughWrap(t)
 const readsAsBag = (t: any): boolean => true === throughWrap(t)?.isMap || true === throughWrap(t)?.isList
 
 
+// A call or an operation still to be made, alone or as a term of a meet: what a place computes its value by.
+// A copy makes a default again, and a call that reads where it stands, `key()` and its kind, at any depth.
+function pendingCall(v: any): boolean {
+  if (true === v.isConjunct && Array.isArray(v.peg)) {
+    return v.peg.some((t: any) => pendingCall(t))
+  }
+  return (true === v.isFunc || true === v.isOp) && !v.done && true !== v.isPrefFunc && !placed(v)
+}
+
+
+function placed(v: any): boolean {
+  if (true !== v?.isVal || true === v.isRef) {
+    return false
+  }
+  if (true === v.isKeyFunc || true === v.isPathFunc || true === v.isMoveFunc ||
+    true === v.isSuperFunc || (true === v.isFunc && 'relate' === v.funcname())) {
+    return true
+  }
+  const peg: any = v.peg
+  const kids: any[] = true === peg?.isVal ? [peg] :
+    null != peg && 'object' === typeof peg ? Object.values(peg) : []
+  return kids.some((k: any) => placed(k)) || placed(v.spread?.cj)
+}
+
+
 function pendingMarkWrapper(v: any): boolean {
   if (true === v.isTypeFunc || true === v.isHideFunc) {
     return !v.done
@@ -332,6 +357,8 @@ class RefVal extends FeatureVal {
 
   // A relative path in a link's template, which reads where the template lands (ruling 50).
   lands: boolean = false
+  // A path that waits for a call still to be made at its target's top: a bag reports it as it reports the call.
+  waits: boolean = false
   template: boolean = false
   prefix: boolean = false
   copyFound: boolean = false
@@ -495,6 +522,7 @@ class RefVal extends FeatureVal {
 
   find(ctx: AontuContext, snap?: boolean) {
     let out: Val | undefined = undefined
+    this.waits = false
 
     // Check if self.path starts with peg (cycle detection).
     // Element-by-element comparison avoids string join+startsWith allocations.
@@ -759,6 +787,12 @@ class RefVal extends FeatureVal {
         // A hide() or type() still to settle is waited for, unless it reached back here above.
         else if (null != out && !snap && !this.mark._hide_found &&
           pendingMarkWrapper(out)) {
+          this.waits = true
+          out = undefined
+        }
+        // A path reads the value a place computes where the place stands (ruling 104), so it waits for it.
+        else if (null != out && !snap && undefined === this.aliasKey && pendingCall(out)) {
+          this.waits = true
           out = undefined
         }
         // Types and hidden values are cloned and made concrete

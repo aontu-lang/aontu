@@ -16,6 +16,7 @@ declare class RefVal extends FeatureVal {
     expansion: Val | undefined;
     rxc: number;
     lands: boolean;
+    waits: boolean;
     template: boolean;
     prefix: boolean;
     copyFound: boolean;

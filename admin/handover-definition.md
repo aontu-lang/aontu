@@ -11,15 +11,15 @@ and the merged pull requests stay current, and this note does not.
 
 ## Where it stands
 
-- **Shared rows generated from the definition:** 41,824 of the 53,714
+- **Shared rows generated from the definition:** 41,998 of the 53,888
   rows in `test/spec/*.tsv` (77.9 %) are written by the oracle into the
   fourteen `test/spec/def-*.tsv` files, and both engines answer every
   one as the definition does. The ledger, `spec/ledger.tsv`, is empty.
   The share falls a little whenever engine work adds hand-written rows
   faster than the definition adds generated ones.
-- **The definition:** 25 modules in `spec/Aontu/`, 36,462 lines and
+- **The definition:** 25 modules in `spec/Aontu/`, 36,544 lines and
   1,223 theorems, none resting on `sorry`. The oracle is
-  `spec/Oracle.lean` and 46 modules in `spec/Oracle/`, 14,793 lines.
+  `spec/Oracle.lean` and 47 modules in `spec/Oracle/`, 14,916 lines.
 - **The phases:** P0, P1, P3, P4 and P6 are marked landed. P5 and P7
   to P12 are partial. P2's row carries no status word; what is left of
   it is the seal gaps in the README's list, #1123, #1124 and #1128 among them.
@@ -249,8 +249,8 @@ and the definition of both is owed: they are gaps here now.
 ## What the maintainer ruled on 2026-11-30
 
 Every question that waited was ruled on 2026-11-30, and each is in the
-plan's §7 as rulings 97 to 107. Rulings 98 to 103 and 105 are
-built, each as far as its row says, and 97, 104, 106 and 107 aren't
+plan's §7 as rulings 97 to 107. Rulings 98 to 105 are
+built, each as far as its row says, and 97, 106 and 107 aren't
 built yet. Two went otherwise than recommended, #997 and rule 052.
 
 | Question | Ruled | Who moves |
@@ -262,7 +262,7 @@ built yet. Two went otherwise than recommended, #997 and rule 052.
 | #1058, a `match` pattern written as a path | it reads its target where the target stands | TypeScript and the definition: built, with rows pp0 on of `def-path.tsv` |
 | #1061, `view`, `reaches` and `graph` where no arm is preferred | they read every arm | both engines: built, one walk for every verb, with the rows of `graph.tsv`, `view.tsv`, `reach.tsv` and `relation.tsv` that hold it; #1132 and #1133 are two older differences found on the way |
 | #1070, a list literal as a `match` or `filter` pattern | sealed to its own length | the definition: built, as the reader's convention, with rows pl0 on of `def-path.tsv` |
-| #1073, a call or an operation over a relative path at the top of a copied place | read where the place stands | the definition, and both engines for the folds |
+| #1073, a call or an operation over a relative path at the top of a copied place | read where the place stands | the definition and both engines: built, with rows tp0 and tq0 on of `def-path.tsv`; a path waits for a call still to be made at the top of its target, so the order the document is written in no longer tells |
 | #1103, `close()` and a spread's template | it seals the template | both engines: built, for a template written as a map or a list, with rows ct0 on of `def-path.tsv`; #1124 asks about one that arrives by a name or a path |
 | #1105, a path to a `key()` in a generator's template or to a key a generator made | where the copy stands (ruling 26) | both engines for the key, the definition for a relative path in a copied map |
 | #1095 and #984, a path in a `match` result not taken | the definition's rule is the contract | both engines, by the design under track E above |

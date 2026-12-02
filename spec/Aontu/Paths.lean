@@ -371,6 +371,69 @@ end
 /-- Whether a term holds a relative path, at any depth. -/
 def Val.holdsRel (v : Val) : Bool := v.paths.any relPath
 
+mutual
+/-- The terms at a term's top: the term itself where it is a map, a
+list, a disjunction, a default, written with `*` or as a call, or a
+leaf, and where it is a meet, a rider, a link, a call, an atom or a
+selection, the tops of what it is made of. A call or an operation,
+alone or met with others, is what a place computes its own value by,
+and its operands stand at the top with it. -/
+def Val.tops : Val → List Val
+  | .meet a b => a.tops ++ b.tops
+  | .ride _ v _ => v.tops
+  | .link v _ => v.tops
+  | .call .pref args => [.call .pref args]
+  | .call .super args => [.call .super args]
+  | .call _ args => topsItems args
+  | .len c => c.tops
+  | .nof n cs => n.tops ++ topsItems cs
+  | .must c _ => c.tops
+  | .when c t e => c.tops ++ t.tops ++ topsSpread e
+  | .contains c n => c.tops ++ n.tops
+  | .rest t cs => t.tops ++ topsCovers cs
+  | .select s arms d => s.tops ++ topsPairs arms ++ topsSpread d
+  | .filter s c => s.tops ++ c.tops
+  | v => [v]
+
+def topsItems : List Val → List Val
+  | [] => []
+  | v :: vs => v.tops ++ topsItems vs
+
+def topsSpread : Option Val → List Val
+  | none => []
+  | some s => s.tops
+
+def topsPairs : List (Val × Val) → List Val
+  | [] => []
+  | (p, r) :: ps => p.tops ++ r.tops ++ topsPairs ps
+
+def topsCovers : List Cover → List Val
+  | [] => []
+  | (c, k, m) :: cs => topsSpread c ++ topsSpread k ++ topsSpread m ++ topsCovers cs
+end
+
+/-- The terms a term holds beneath its top (`Val.tops`): the members of
+a map it writes and the elements of a list, a spread's template, the
+arms of a disjunction and the value of a default. A path's copy of a
+place reads these again where the copy stands, and reads the top where
+the place stands (ruling 104 of the design note's §7), as it reads a
+place that is itself a relative path. -/
+def Val.underTop (v : Val) : List Val :=
+  v.tops.flatMap fun
+    | .map fs spread _ => fs.map (·.2.2) ++ spread.toList
+    | .list items spread _ => items ++ spread.toList
+    | .or arms => arms.map (·.2)
+    | .pref _ x => [x]
+    | .call .pref args => args
+    | .call .super args => args
+    | _ => []
+
+/-- The names a term uses at its top (`Val.tops`). -/
+def Val.topRefs (v : Val) : List String :=
+  v.tops.filterMap fun
+    | .alias n => some n
+    | _ => none
+
 /-- The written path a path standing at `pos` names: a relative one made
 absolute as `Val.placed` makes it, any other as written. -/
 def absPath (pos : List Seg) : List Seg → List Seg
@@ -2442,18 +2505,37 @@ def Decls.writes (ds : Decls) (S : Val) (p : List Seg) : Bool :=
 def Decls.writtenAt (ds : Decls) (S : Val) (p : List Seg) : List (List Seg) :=
   ds.landPlaces S (ds.landBudget S p) [(S, [], p)]
 
+mutual
 /-- Whether what the document writes at a place reads its own place, so
 that a copy of it reads again where the copy stands: the schema holds
-the place (`Decls.writes`), and one of its terms holds a relative path,
-a template's among them, a use of a name of `rs`, or a path reference to
-such a place, within `k` turns. -/
+the place (`Decls.writes`), and one of its terms holds, beneath its top
+(`Val.underTop`), a relative path, a template's among them, a use of a
+name of `rs`, or a path reference to such a place, or uses at its top a
+name whose bodies do (`Decls.deepName`), within `k` turns. A place
+whose terms read their own place at their top alone, a call or an
+operation over a relative path, is none: a path reads its value where
+it stands (ruling 104). -/
 def Decls.relTarget (ds : Decls) (S : Val) (rs : List String) : ℕ → List Seg → Bool
   | 0, _ => false
   | k + 1, p =>
     match ds.written S p with
     | [] => false
-    | ws => ds.writes S p && ws.any fun w => w.holdsRel || w.refs.any rs.contains ||
-        w.paths.any fun q => !relPath q && ds.relTarget S rs k q
+    | ws => ds.writes S p && ws.any fun w =>
+        (w.underTop.any fun b => b.holdsRel || b.refs.any rs.contains ||
+          b.paths.any fun q => !relPath q && ds.relTarget S rs k q) ||
+        w.topRefs.any fun n => ds.deepName S rs k n
+
+/-- Whether a name's bodies read their own place beneath their top, as
+`Decls.relTarget` asks of a place, a name used at a body's top read the
+same way, within `k` turns. -/
+def Decls.deepName (ds : Decls) (S : Val) (rs : List String) : ℕ → String → Bool
+  | 0, _ => false
+  | k + 1, n =>
+    (ds.filter (·.1 == n)).any fun d =>
+      (d.2.underTop.any fun b => b.holdsRel || b.refs.any rs.contains ||
+        b.paths.any fun q => !relPath q && ds.relTarget S rs k q) ||
+      d.2.topRefs.any fun m => ds.deepName S rs k m
+end
 
 /-- Whether the document writes a relative path at all, in the schema or
 in a body; a copy reads its own place only through one. -/
