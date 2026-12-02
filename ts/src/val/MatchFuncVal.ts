@@ -159,9 +159,8 @@ class MatchFuncVal extends FuncBaseVal {
 
   // The paths of the results not taken still have to name something once the document settles (ruling 107).
   private taking(ctx: AontuContext, args: Val[], taken: number): Val {
-    const untaken: Map<string, any[]> | undefined = (ctx as any).untaken
-    if (undefined !== untaken && true !== (ctx as any)._trialMode) {
-      const refs: any[] = []
+    const untaken: Map<string, any> | undefined = (ctx as any).untaken
+    if (undefined !== untaken) {
       const last = args.length - (this.hasDefault() ? 1 : 0)
       const results: number[] = this.hasDefault() ? [last] : []
       for (let ri = 2; ri < last; ri += 2) {
@@ -171,11 +170,11 @@ class MatchFuncVal extends FuncBaseVal {
         strictRefs(placed(args[ri], ctx), (ref: any, at: any[]) => {
           const to = ref.plainRefPath(at)
           if (undefined !== to) {
-            refs.push({ ref, to, at })
+            // One record to a path and its place, whichever match holds it.
+            untaken.set(at.join('\u0000') + '\u0000\u0000' + to.join('\u0000'), { ref, to, at })
           }
         })
       }
-      untaken.set(ctx.path.join('\u0000'), refs)
     }
     return placed(args[taken], ctx)
   }

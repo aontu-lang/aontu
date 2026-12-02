@@ -3957,24 +3957,44 @@ until the phase that encodes it lands.
    `ts/src/val/MatchFuncVal.ts`, `matchTaking` in `go/generate.go`),
    and once the passes are done each one that names nothing in the
    settled tree is `no_path` (`ts/src/unify.ts`, `go/unify.go`), as a
-   link's target is checked there. A trial's own run records none.
+   link's target is checked there, one record to a path and the
+   place it stands, so two matches met at one place are each held to
+   their own. A trial records none, whatever a call inside it does to
+   the trial's flag: a match made in a `filter`'s condition or in a
+   disjunction's sandbox is no part of the document.
    `strictRefs` in `ts/src/val/PrefVal.ts` and `go/pref.go` walks a
    term nothing evaluates for the paths that must name something, as
    `Decls.strictPaths` does: none at the top of `maybe()`, none in a
-   `filter`'s condition, and no relative one in the template of an
-   `each` or a `pack`, which each member reads. `when` and `nof`, alone
-   at their place, report a path into it that names nothing in their
-   argument once the document has settled, where they waited, the other
-   half of #984, taken from #1095 with the same walk. Rows up0 and uq0
-   on of `test/spec/def-path.tsv`, 62 cases in the three modes from
+   `filter`'s condition, none that is the data of an `at` at the top of
+   `maybe()`, and no relative one in the template of an `each` or a
+   `pack`, which each member reads. The review found the three points
+   the first commit missed here: the record was kept by place alone,
+   `maybe()` cleared the trial's flag, and `at`'s data wasn't let be. `when` and `nof`
+   report a path in their argument that leads below their own place
+   once the document has settled, where they waited: a check's
+   argument supplies no member, whatever it holds itself
+   (`strictStray`). That is the other half of #984, taken from #1095
+   with the same walk. Probes of the second commit found three more
+   points. Go set the record aside in a check's argument, where
+   TypeScript kept it and the definition holds a `match` there to its
+   results; a `maybe` in a check's argument lost its call once the
+   trial read it, so its path was reported; and an argument's own
+   members counted. A check's trial now carries a flag (`checkArg`,
+   set by `trialArg` in both ports), under which a `maybe` whose path
+   still waits stays a `maybe`. Rows up0 and uq0
+   on of `test/spec/def-path.tsv`, 100 cases in the three modes from
    `spec/Oracle/UntakenPaths.lean`, hold both ports to the definition,
-   which didn't change; 102 of the 186 fail on the ports as they
-   were. No other row moved, generated or hand-written. Of 87 probe
-   documents the three agree on all but two families: a `match` whose
+   which didn't change; 183 of the 300 fail on the ports as they
+   were. No other row moved, generated or hand-written. Of 196 probe
+   documents, 193 of which the definition reads, the three agree on
+   all but three families: a `match` whose
    scrutinee the data settles, where the definition reads any path into
    the place as naming nothing and the ports check the results in the
-   run with the data (#1142), and a disjunction inside a result, with a
-   `filter` inside a lone default (#1143). #1095 is superseded, and
+   run with the data (#1142), a disjunction inside a result, with a
+   `filter` inside a lone default (#1143), and what a check's argument
+   reads below its own place outside `when` and `nof`: in `contains`
+   and `rest`, in a lone default, in an arm or a spread's template,
+   and under `maybe` beside a value (#1146). #1095 is superseded, and
    #1096, stacked on it, still wants its own branch from `main`.
 
 108. **`at` under `maybe` beyond its whole argument.** Raised 2026-11-27

@@ -129,6 +129,11 @@ not yet built, or, where neither owns it, on the issue that tracks it:
   to its path where both ports let the arm fail, and a `filter` inside
   a lone default, whose condition both ports report where the
   definition lets it be (#1143);
+- a path in a check's argument that leads below the check's own place,
+  outside `when` and `nof`: in `contains` and `rest`, in a check inside
+  a lone default, in an arm or a spread's template, and under `maybe`
+  beside a value, each an `error` or `invalid` in the definition where
+  both ports wait (#1146);
 - a bare `open()` or a bare `close()` inside the argument of a call
   whose value doesn't hold it, as `copy`, `super` and `pref` hold
   theirs, or inside a trial, a selection's result or a link's template,

@@ -52,6 +52,9 @@ function strictRefs(v, found, at, top, tmpl) {
     else if (true === n.isMaybeFunc || true === n.isFilterFunc) {
         strictRefs(n.peg[0], found, undefined, true === n.isMaybeFunc, tmpl);
     }
+    else if (true === n.isAtFunc && true === top) {
+        n.peg.forEach((kid, i) => strictRefs(kid, found, undefined, 0 === i, tmpl));
+    }
     else if (true === n.isBag || true === n.isOp || true === n.isFunc) {
         const gen = true === n.isEachFunc || true === n.isPackFunc;
         Object.values(n.peg).forEach((kid, i) => strictRefs(kid, found, undefined, false, tmpl || (gen && 0 < i)));
@@ -68,12 +71,12 @@ function strayIn(v, path) {
         return under(path, to) && namesNothing(v, to.slice(path.length));
     });
 }
-// The first such path into the place `path` that names no member of the value there, with where it stands.
+// The first such path that leads below the place `path`, where a check's argument supplies nothing, with where it stands.
 function strictStray(v, path) {
     let stray = undefined;
     strictRefs(v, (ref, at) => {
         const to = [].concat(ref.plainRefPath(at));
-        stray = stray ?? (under(path, to) && namesNothing(v, to.slice(path.length)) ? [ref, at] : undefined);
+        stray = stray ?? (path.length < to.length && under(path, to) ? [ref, at] : undefined);
     });
     return stray;
 }

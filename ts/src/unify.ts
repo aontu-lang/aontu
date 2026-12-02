@@ -772,12 +772,11 @@ class Unify {
       rankSettled(uctx, res, new Set())
 
       // A path in a match result not taken names something in the settled tree (ruling 107).
-      const untaken: Map<string, any[]> = (uctx as any).untaken
-      for (const at of [...untaken.keys()].sort(cmpCodePoint)) {
-        for (const u of untaken.get(at) as any[]) {
-          if (namesNothing(res, u.to)) {
-            makeNilErr(uctx, 'no_path', u.ref).path = u.at
-          }
+      const untaken: Map<string, any> = (uctx as any).untaken
+      for (const k of [...untaken.keys()].sort(cmpCodePoint)) {
+        const u = untaken.get(k)
+        if (namesNothing(res, u.to)) {
+          makeNilErr(uctx, 'no_path', u.ref).path = u.at
         }
       }
 

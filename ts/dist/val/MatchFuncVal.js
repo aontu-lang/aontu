@@ -120,8 +120,7 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
     // The paths of the results not taken still have to name something once the document settles (ruling 107).
     taking(ctx, args, taken) {
         const untaken = ctx.untaken;
-        if (undefined !== untaken && true !== ctx._trialMode) {
-            const refs = [];
+        if (undefined !== untaken) {
             const last = args.length - (this.hasDefault() ? 1 : 0);
             const results = this.hasDefault() ? [last] : [];
             for (let ri = 2; ri < last; ri += 2) {
@@ -131,11 +130,11 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
                 (0, PrefVal_1.strictRefs)(placed(args[ri], ctx), (ref, at) => {
                     const to = ref.plainRefPath(at);
                     if (undefined !== to) {
-                        refs.push({ ref, to, at });
+                        // One record to a path and its place, whichever match holds it.
+                        untaken.set(at.join('\u0000') + '\u0000\u0000' + to.join('\u0000'), { ref, to, at });
                     }
                 });
             }
-            untaken.set(ctx.path.join('\u0000'), refs);
         }
         return placed(args[taken], ctx);
     }

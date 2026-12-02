@@ -687,7 +687,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             }
             return built.unify(peer, ctx);
         }
-        // Settled, a path into the check's own place that names nothing there is the schema's error.
+        // Settled, a path that leads below the check's own place is the schema's error: no argument supplies a member.
         if (true === ctx.settle && ('when' === pend.atom || 'nof' === pend.atom) && (null == peer || peer.isTop)) {
             for (const a of args) {
                 const stray = (0, PrefVal_1.strictStray)(a, this.path);
@@ -1386,6 +1386,7 @@ function trialArg(ctx, arg, path) {
     const at = arg.clone(ctx);
     (0, Val_1.repathInstance)(at, path);
     const tctx = ctx.clone({ err: [], collect: true });
+    tctx.checkArg = true;
     const next = (0, unify_1.withDepth)(tctx, at, (0, top_1.top)(), () => at.unify((0, top_1.top)(), tctx));
     const conflict = (e) => '|:trial-nil' === e.why || 'conflict' === (0, hints_1.codeClass)(e.why);
     if (0 === tctx.err.length || !tctx.err.every(conflict)) {

@@ -85,6 +85,9 @@ function trialUnify(ctx: AontuContext, a: Val, b: Val): Val | undefined {
 
   ctx.err = trialErr
   ctx._trialMode = true
+  const ownUntaken = Object.prototype.hasOwnProperty.call(ctx, 'untaken')
+  const savedUntaken = (ctx as any).untaken
+  ; (ctx as any).untaken = undefined
 
   let out: Val
   try {
@@ -102,6 +105,12 @@ function trialUnify(ctx: AontuContext, a: Val, b: Val): Val | undefined {
     }
     else {
       delete (ctx as any)._trialMode
+    }
+    if (ownUntaken) {
+      ; (ctx as any).untaken = savedUntaken
+    }
+    else {
+      delete (ctx as any).untaken
     }
   }
 

@@ -11,15 +11,15 @@ and the merged pull requests stay current, and this note does not.
 
 ## Where it stands
 
-- **Shared rows generated from the definition:** 42,454 of the 54,351
-  rows in `test/spec/*.tsv` (78.1 %) are written by the oracle into the
+- **Shared rows generated from the definition:** 42,568 of the 54,465
+  rows in `test/spec/*.tsv` (78.2 %) are written by the oracle into the
   fourteen `test/spec/def-*.tsv` files, and both engines answer every
   one as the definition does. The ledger, `spec/ledger.tsv`, is empty.
   The share falls a little whenever engine work adds hand-written rows
   faster than the definition adds generated ones.
 - **The definition:** 25 modules in `spec/Aontu/`, 36,903 lines and
   1,235 theorems, none resting on `sorry`. The oracle is
-  `spec/Oracle.lean` and 49 modules in `spec/Oracle/`, 15,271 lines.
+  `spec/Oracle.lean` and 49 modules in `spec/Oracle/`, 15,337 lines.
 - **The phases:** P0, P1, P3, P4 and P6 are marked landed. P5 and P7
   to P12 are partial. P2's row carries no status word; what is left of
   it is the seal gaps in the README's list, #1123, #1124 and #1128 among them.
@@ -268,7 +268,7 @@ built yet. Two went otherwise than recommended, #997 and rule 052.
 | #1073, a call or an operation over a relative path at the top of a copied place | read where the place stands | the definition and both engines: built, with rows tp0 and tq0 on of `def-path.tsv`; a path waits for a call still to be made at the top of its target, so the order the document is written in no longer tells |
 | #1103, `close()` and a spread's template | it seals the template | both engines: built, for a template written as a map or a list, with rows ct0 on of `def-path.tsv`; #1124 asks about one that arrives by a name or a path |
 | #1105, a path to a `key()` in a generator's template or to a key a generator made | where the copy stands (ruling 26) | both engines for the key, the definition for a relative path in a copied map: built, with rows ti0 and tk0 on of `def-path.tsv`; a template writes out what a use in it copies, so each instance reads the copy where it stands; four families are left, in #1137, and #1138 and #1141 are the engines' own |
-| #1095 and #984, a path in a `match` result not taken | the definition's rule is the contract | both engines: built, by the design under track E above, with rows up0 and uq0 on of `def-path.tsv`; a `match` records the paths of the results it doesn't take and they are checked once the passes are done, and `when` and `nof` report theirs; #1142 and #1143 hold what still differs |
+| #1095 and #984, a path in a `match` result not taken | the definition's rule is the contract | both engines: built, by the design under track E above, with rows up0 and uq0 on of `def-path.tsv`; a `match` records the paths of the results it doesn't take and they are checked once the passes are done, and `when` and `nof` report a path below their own place, where an argument supplies nothing; #1142, #1143 and #1146 hold what still differs |
 
 Four questions were settled by existing decisions, without a ruling.
 The maintainer can overturn any of them:

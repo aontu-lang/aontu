@@ -623,7 +623,7 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 	}
 	// A trial's own run records none: its paths aren't the document's.
 	if !ctx.trialRun {
-		ctx.untaken = map[string][]untakenRef{}
+		ctx.untaken = map[string]untakenRef{}
 	}
 	res := root
 	// The pass budget: the spec constant unless the trust profile set
@@ -718,7 +718,7 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 		ctx.err = ctx.err[:errBase]
 		ctx.snapmap = map[string]Val{}
 		if !ctx.trialRun {
-			ctx.untaken = map[string][]untakenRef{}
+			ctx.untaken = map[string]untakenRef{}
 		}
 		res = newConjunct([]Val{instanceClone(pristine, pristine.vpath()), flowDoc(res, flows, 0)})
 	}
@@ -726,16 +726,14 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 	rankSettled(ctx, res, map[Val]bool{})
 
 	// A path in a match result not taken names something in the settled tree (ruling 107).
-	places := make([]string, 0, len(ctx.untaken))
-	for at := range ctx.untaken {
-		places = append(places, at)
+	held := make([]string, 0, len(ctx.untaken))
+	for k := range ctx.untaken {
+		held = append(held, k)
 	}
-	sort.Strings(places)
-	for _, at := range places {
-		for _, u := range ctx.untaken[at] {
-			if namesNothing(res, u.to) {
-				makeNilErr(ctx, "no_path", u.ref, nil)
-			}
+	sort.Strings(held)
+	for _, k := range held {
+		if u := ctx.untaken[k]; namesNothing(res, u.to) {
+			makeNilErr(ctx, "no_path", u.ref, nil)
 		}
 	}
 

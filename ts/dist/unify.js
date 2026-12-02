@@ -660,11 +660,10 @@ class Unify {
             rankSettled(uctx, res, new Set());
             // A path in a match result not taken names something in the settled tree (ruling 107).
             const untaken = uctx.untaken;
-            for (const at of [...untaken.keys()].sort(keyorder_1.cmpCodePoint)) {
-                for (const u of untaken.get(at)) {
-                    if ((0, PrefVal_1.namesNothing)(res, u.to)) {
-                        (0, err_1.makeNilErr)(uctx, 'no_path', u.ref).path = u.at;
-                    }
+            for (const k of [...untaken.keys()].sort(keyorder_1.cmpCodePoint)) {
+                const u = untaken.get(k);
+                if ((0, PrefVal_1.namesNothing)(res, u.to)) {
+                    (0, err_1.makeNilErr)(uctx, 'no_path', u.ref).path = u.at;
                 }
             }
             // A link the output takes names something the document holds.

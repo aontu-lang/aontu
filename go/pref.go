@@ -223,6 +223,12 @@ func strictRefs(v Val, found func(*RefVal), top, tmpl bool) {
 			strictRefs(n.peg[0], found, "maybe" == n.name, tmpl)
 			return
 		}
+		if "at" == n.name && top {
+			for i, kid := range n.peg {
+				strictRefs(kid, found, 0 == i, tmpl)
+			}
+			return
+		}
 		gen := "each" == n.name || "pack" == n.name
 		for i, kid := range n.peg {
 			strictRefs(kid, found, false, tmpl || (gen && 0 < i))
@@ -236,13 +242,12 @@ func strictRefs(v Val, found func(*RefVal), top, tmpl bool) {
 	}
 }
 
-// The first such path into the place `path` that names no member of the value there.
+// The first such path that leads below the place `path`, where a check's argument supplies nothing.
 func strictStray(v Val, path []string) *RefVal {
 	var stray *RefVal
 	strictRefs(v, func(r *RefVal) {
 		to := r.plainRefPath()
-		if nil == stray && len(path) <= len(to) && slices.Equal(path, to[:len(path)]) &&
-			namesNothing(v, to[len(path):]) {
+		if nil == stray && len(path) < len(to) && slices.Equal(path, to[:len(path)]) {
 			stray = r
 		}
 	}, false, false)

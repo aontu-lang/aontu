@@ -32,8 +32,9 @@ type Ctx struct {
 	dropped   bool
 	probe     bool
 	snapmap   map[string]Val
-	untaken   map[string][]untakenRef
+	untaken   map[string]untakenRef
 	trialRun  bool
+	checkArg  bool
 	slot      []string
 
 	toward *towardData

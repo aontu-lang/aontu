@@ -1685,8 +1685,9 @@ supplying a member, and the result's own members and the data don't:
 not taken is `no_path` again. Three kinds of path read as they do
 anywhere: one at the top of `maybe()`, one in a `filter`'s condition,
 and a relative one in a generator's template, which each member reads.
-`when` and `nof` read their arguments the same way, so
-`x: when(true, {a: 1, b: .d}, 2)` is `no_path`. Rows `up0` on of
+`when` and `nof` read their arguments the same way, and an argument
+supplies no member: `x: when(true, {a: 1, b: .d}, 2)` is `no_path`, and
+so is `x: when(true, {a: .b, b: 1}, 2)`. Rows `up0` on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
 to it.
 

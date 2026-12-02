@@ -13,8 +13,8 @@ each change affects.
 #984, ruling 107. Both ports. Every path a document writes has to name
 something in the schema's own tree, wherever it's written, and the
 engines never read three places: a result a `match` doesn't take, and
-an argument of `when` or `nof` alone at its place. The definition
-always answered `error` there.
+an argument of `when` or `nof`. The definition always answered `error`
+there.
 
 | Document | Both engines before | Now, as the definition answers |
 |---|---|---|
@@ -26,6 +26,9 @@ always answered `error` there.
 | `x: match(1, 2, {a: .d}, {a: 1})` over the data `{"x": {"d": 2}}` | `valid` | `error` |
 | `x: when(true, {a: 1, b: .d}, 2)` | `incomplete` | `error` |
 | `x: nof(1, {a: 1, b: .d})` | `incomplete` | `error` |
+| `x: when(true, {a: .b, b: 1}, 2)`, the argument's own member | `incomplete` | `error` |
+| `x: when(true, {a: maybe(.zz)}, 2)`, forgiven | `incomplete` | `incomplete` |
+| `x: when(true, {a: match(1, 2, $.zz, 1)}, 2)` | `incomplete` | `error` |
 
 **A typo in a path inside a branch that isn't taken is now reported**,
 at the place the path stands, as `no_path`. A sibling conjunct and the
@@ -36,23 +39,29 @@ When a `match` selects, it records the paths of the results it doesn't
 take, placed where it stands (`taking` in `ts/src/val/MatchFuncVal.ts`,
 `matchTaking` in `go/generate.go`). Once the passes are done, each that
 names nothing in the settled tree is an error (`ts/src/unify.ts`,
-`go/unify.go`). A trial's own run records none. `when` and `nof` report
-such a path in their argument once the document has settled with
-nothing beside them. Three kinds of path are let be, as the definition
-lets them: one at the top of `maybe()`, one in a `filter`'s condition,
-and a relative one in the template of an `each` or a `pack`, which each
-member reads (`strictRefs` in `ts/src/val/PrefVal.ts` and `go/pref.go`).
+`go/unify.go`), each match held to its own results where two meet at
+one place. A trial records none, so a `match` in a `filter`'s condition
+counts for nothing, while one in a check's argument is part of the
+document and is held to its results. `when` and `nof` report a path in
+their argument that leads below their own place once the document has
+settled: a check's argument supplies no member, whatever it holds
+itself. Some paths are let be, as the definition lets them: one at the
+top of `maybe()`, in a check's argument too, the data of an `at` there,
+one in a `filter`'s condition, and a relative one in the template of an
+`each` or a `pack`, which each member reads (`strictRefs` in
+`ts/src/val/PrefVal.ts` and `go/pref.go`).
 
 Rows up0 and uq0 on of `test/spec/def-path.tsv` hold both engines to
-it, 62 documents in the three modes, and no other row moved. The
+it, 100 documents in the three modes, and no other row moved. The
 definition didn't change.
 
 Where the data settles the scrutinee, the results are checked in the
 run with the data, so a path nothing supplies is `invalid` there and
 not `error`, and the definition reads more as an error than it should
 beside such a `match` (#1142). A disjunction inside a result still lets
-its arm fail, as a member's does (#1143). #1095, the first attempt at
-this, is superseded.
+its arm fail, as a member's does (#1143). `contains` and `rest` don't
+make the check `when` and `nof` do, and neither does a check inside a
+lone default (#1146). #1095, the first attempt at this, is superseded.
 
 ### A copy in a template reads where its instance stands, and a path to a `key()` where the path stands
 

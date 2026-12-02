@@ -151,12 +151,15 @@ func packFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 func trialUnify(ctx *Ctx, a, b Val) Val {
 	saved := ctx.err
 	savedTrial := ctx.trial
+	savedUntaken := ctx.untaken
 	ctx.err = []*NilVal{}
 	ctx.trial = true
+	ctx.untaken = nil
 	out := unite(ctx, a, b)
 	failed := 0 < len(ctx.err) || (nil != out && out.Nil())
 	ctx.err = saved
 	ctx.trial = savedTrial
+	ctx.untaken = savedUntaken
 	if failed {
 		return nil
 	}
@@ -412,8 +415,7 @@ func outputOf(v Val, own any) Val {
 
 // The paths of the results not taken still have to name something once the document settles (ruling 107).
 func matchTaking(ctx *Ctx, args []Val, base []string, taken int) Val {
-	if nil != ctx.untaken && !ctx.trial {
-		refs := []untakenRef{}
+	if nil != ctx.untaken {
 		last := len(args)
 		results := []int{}
 		if matchHasDefault(args) {
@@ -427,12 +429,12 @@ func matchTaking(ctx *Ctx, args []Val, base []string, taken int) Val {
 			if ri != taken {
 				strictRefs(instanceClone(args[ri], base), func(r *RefVal) {
 					if to := r.plainRefPath(); nil != to {
-						refs = append(refs, untakenRef{r, to})
+						// One record to a path and its place, whichever match holds it.
+						ctx.untaken[strings.Join(r.path, "\x00")+"\x00\x00"+strings.Join(to, "\x00")] = untakenRef{r, to}
 					}
 				}, false, false)
 			}
 		}
-		ctx.untaken[strings.Join(base, "\x00")] = refs
 	}
 	return clonePath(args[taken], base)
 }

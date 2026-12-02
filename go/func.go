@@ -621,6 +621,11 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		out = cj
 	}
 
+	// In a check's argument a path that still waits keeps its maybe(), which the check reads.
+	if "maybe" == f.name && ctx.checkArg && DONE != out.Dc() && !out.Nil() {
+		return residuate(f, base, peer)
+	}
+
 	if out.Dc() != DONE {
 		out.setDc(f.dc + 1)
 	}
