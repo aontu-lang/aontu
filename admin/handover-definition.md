@@ -11,15 +11,15 @@ and the merged pull requests stay current, and this note does not.
 
 ## Where it stands
 
-- **Shared rows generated from the definition:** 41,093 of the 52,936
-  rows in `test/spec/*.tsv` (77.6 %) are written by the oracle into the
+- **Shared rows generated from the definition:** 41,180 of the 53,023
+  rows in `test/spec/*.tsv` (77.7 %) are written by the oracle into the
   fourteen `test/spec/def-*.tsv` files, and both engines answer every
   one as the definition does. The ledger, `spec/ledger.tsv`, is empty.
   The share falls a little whenever engine work adds hand-written rows
   faster than the definition adds generated ones.
 - **The definition:** 25 modules in `spec/Aontu/`, 35,597 lines and
   1,197 theorems, none resting on `sorry`. The oracle is
-  `spec/Oracle.lean` and 40 modules in `spec/Oracle/`, 14,158 lines.
+  `spec/Oracle.lean` and 41 modules in `spec/Oracle/`, 14,220 lines.
 - **The phases:** P0, P1, P3, P4 and P6 are marked landed. P5 and P7
   to P12 are partial. P2's row carries no status word; what is left of
   it is the seal gap in the README's list.
@@ -293,13 +293,13 @@ expected value changes with the fix: #1097.
 
 Building rulings 99 and 103 raised three questions. Each was ruled on
 2026-12-01 as its issue recommended, and each is in the plan's §7 as
-rulings 113 to 115. None is built yet.
+rulings 113 to 115. Ruling 115 is built, and the other two aren't yet.
 
 | Question | Ruled | Who moves |
 |---|---|---|
 | #1108, several defaults of one value under a call: `*1 & *1`, `*1 & (1 \| string)`, `*1 \| **1` | by value: where every arm holds one value, a call reads that value, whatever the ranks and whoever wrote the arms | the definition on those; the definition and both engines on `*1 \| 1`, `*1 \| *1` and `(*1 \| integer) & 1`, which compute |
 | #1112, a list that reaches an arm, a pattern or a condition by a name, a path, `open()` or `copy()` | its own length, however it got there, as ruling 89 reads a default | the definition for an arm and a `match` pattern, with a rule of its own; both engines for `filter` |
-| #1107, a preferred arm that a meet or a dead arm leaves alone: `(*1 \| string) & integer` takes `2` in both engines, which one side of the meet refuses | the engines move: the arm stands with no parent type, as #1080 made `*1 \| *1` | both engines |
+| #1107, a preferred arm that a meet or a dead arm leaves alone: `(*1 \| string) & integer` takes `2` in both engines, which one side of the meet refuses | the engines move: the arm stands with no parent type, as #1080 made `*1 \| *1` | both engines: built, with rows aa0 on of `def-path.tsv` |
 
 ## How the work is done here
 

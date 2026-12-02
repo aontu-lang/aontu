@@ -8,6 +8,37 @@ each change affects.
 
 ## Unreleased
 
+### A preferred arm left alone admits only its value
+
+#1107, ruling 115. Both ports. An arm `*x` of a disjunction is the arm
+`x` of rank one, with no parent type, so `*1 | string` refuses `2`.
+Where a meet or a dead arm left that arm as the disjunction's only one,
+both engines read what was left as a default alone, parent type and
+all, so the meet took a value one of its own sides refuses. The
+definition kept the arm as an arm, and both engines now do.
+
+`vet` against `{"p": 2}`:
+
+| Schema | Before | Now, as the definition |
+|---|---|---|
+| `p: (*1 \| string) & integer` | `valid` | `invalid` |
+| `p: (*1 \| string) & min(0)` | `valid` | `invalid` |
+| `p: *1 \| nil` | `valid` | `invalid` |
+| `p: *1 \| **1` | `valid` | `invalid` |
+| `p: (*{a: 1} \| string) & map` against `{"p": {"a": 2}}` | `valid` | `invalid` |
+
+A document that relied on the wider reading is refused now, and
+`aontu vet` says `empty`. A lone `*1` keeps its parent type, and a call
+still reads the arm as its value: `((*1 | string) & integer) + 1` is
+`2`.
+
+Each engine hands the surviving preference back with its own value as
+its parent type (`armAlone` in `ts/src/val/PrefVal.ts` and
+`go/pref.go`), keeping its rank and the records it carries. Rows aa0 on
+of `test/spec/def-path.tsv` hold both engines to it, 14 schemas
+against 29 data in the three modes. No other row changed, generated or
+hand-written.
+
 ### A `match` pattern written as a path reads its target where the target stands
 
 #1058, ruling 101. TypeScript and the definition. Ruling 93 reads a

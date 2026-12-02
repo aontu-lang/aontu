@@ -184,6 +184,19 @@ class PrefVal extends FeatureVal {
   }
 
 
+  // The one arm a disjunction is left with has no parent type (ruling 115).
+  armAlone(ctx: AontuContext): Val {
+    const own = prefInnerPeg(this)
+    if (own.same(this.superpeg)) {
+      return this
+    }
+    const out = this.clone(ctx) as PrefVal
+    out.narrowed = own.clone(ctx)
+    out.superpeg = out.narrowed
+    return out
+  }
+
+
   // Unchanged on both counts is the SAME preference, returned as
   // itself: minting a new one every pass would keep the fixpoint
   // moving for ever.
