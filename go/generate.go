@@ -286,6 +286,14 @@ func filterFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 			decided = false
 			arms = nil
 		}
+		// A list is its own length however it reaches the condition (ruling 114).
+		read := test
+		if 0 < len(arms) {
+			ctx.slot = slot
+			if r := trialUnify(ctx, clonePath(test, cp(slot)), top()); nil != r {
+				read = r
+			}
+		}
 		for _, arm := range arms {
 			arm = prefInnerPeg(arm)
 			own, gens := ownJSON(arm, ctx, slot)
@@ -298,7 +306,7 @@ func filterFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 				decided = false
 				break
 			}
-			all = all && admits && !sealedMiss(test, own)
+			all = all && admits && !sealedMiss(read, own)
 		}
 		// A default alone also stands for its parent type, which the condition must admit whole.
 		if pc, lone := child.(*PrefVal); lone && decided && all {

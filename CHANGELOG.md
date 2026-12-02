@@ -8,6 +8,52 @@ each change affects.
 
 ## Unreleased
 
+### A list is its own length however it reaches an arm, a pattern or a condition
+
+#1112, ruling 114. Both ports and the definition. A list literal
+written as an arm of a disjunction, in a pattern of `match` or in the
+condition of `filter` is its own length. A list that reached one of
+those places by a name, a path, `open()` or `copy()` read differently
+in the three: both engines held it to its own length in an arm and in
+a `match` pattern and read it open in a `filter` condition, and the
+definition read it open everywhere. It is its own length in all of
+them now, as ruling 89 reads a default that reaches a disjunction.
+
+With `%P = [integer]`:
+
+| Document | Both engines before | The definition before | Now, all three |
+|---|---|---|---|
+| `x: %P \| string` against `{"x": [1, 2]}` | `invalid` | `valid` | `invalid` |
+| `match([1, 2], %P, "hit", "miss")` | `"miss"` | `"hit"` | `"miss"` |
+| `filter([[1], [1, 2]], %P)` | `[[1], [1, 2]]` | `[[1], [1, 2]]` | `[[1]]` |
+| `filter([[1], [1, 2]], [integer] & list)` | `[[1], [1, 2]]` | `[[1]]` | `[[1]]` |
+
+A path, `open([integer])` and `copy([integer])` read as the name does,
+and so does a list in a member of a map or an element of a list that
+stands there. A list with a spread is any length still, and outside
+those places a name is the open list it was: `x: %P` takes `[1, 2]`.
+
+**A `filter` whose condition names a list keeps fewer members now.**
+Write the condition with a spread, `[integer, &: any]`, to take longer
+lists.
+
+Each engine reads a `filter` condition before it tests the length
+(`FilterFuncVal.resolve` in `ts/src/val/FilterFuncVal.ts` and
+`filterFunc` in `go/generate.go`), as `match` already read a pattern.
+In the definition `Decls.ownLengths` in `spec/Aontu/Verdict.lean`
+meets an arm, a pattern or a condition with the lengths its normal
+form holds, where it holds a list no reader sealed, and
+`Decls.ownLengths_checkableA` keeps the terms ones the checker reads.
+
+Rows ol0 on and om0 on of `test/spec/def-path.tsv` hold the three to
+it, 54 cases in the three modes. No other row changed, generated or
+hand-written.
+
+One finding is filed with no row: a list shorter than a list arm,
+`x: [integer, integer] | string` against `[1]`, is `invalid` in both
+engines and `incomplete` in the definition, whether the arm is written
+or named (#1121).
+
 ### A call reads arms that all hold one value as that value
 
 #1108, ruling 113. Both ports and the definition. Ruling 99 has a call

@@ -100,10 +100,9 @@ not yet built, or, where neither owns it, on the issue that tracks it:
 - `upper` and the other calls on text over a default a meet folds
   away, `upper(*"a" & ("a" | integer))`, which is refused here, where
   both ports compute (#1118);
-- a list that reaches an arm of a disjunction or a pattern of `match`
-  by a name, a path, `open()` or `copy()`: it is the open list it is
-  anywhere else here, where both ports read it as its own length, as
-  they read a literal written there (#1112);
+- a list shorter than a list arm, `x: [integer, integer] | string`
+  against `[1]`, which reads here as data still to complete, where both
+  ports refuse the arm (#1121);
 - a relative path in the key of a `pack` with a key, which the
   definition reads where the call stands, so `pack($.xs, _, .n)` names
   nothing, where both ports read it from the child's place, where the

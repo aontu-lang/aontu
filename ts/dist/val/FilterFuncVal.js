@@ -10,6 +10,7 @@ const FuncBaseVal_1 = require("./FuncBaseVal");
 const admission_1 = require("./admission");
 const subsume_1 = require("../subsume");
 const PrefVal_1 = require("./PrefVal");
+const top_1 = require("./top");
 const Val_1 = require("./Val");
 const PlaceVal_1 = require("./PlaceVal");
 const members_1 = require("./members");
@@ -62,7 +63,9 @@ class FilterFuncVal extends FuncBaseVal_1.FuncBaseVal {
             const owns = arms.map((arm) => (0, admission_1.ownJson)(arm, kctx));
             const declares = 0 < (test.aliasKeys ?? []).length;
             if (!declares && owns.every((own) => undefined !== own)) {
-                const verdicts = arms.map((arm, i) => !(0, admission_1.sealedMiss)(test, owns[i]) && (0, admission_1.admitsSettled)(kctx, test, arm, owns[i], kctx.path));
+                // A list is its own length however it reaches the condition (ruling 114).
+                const read = (0, FuncBaseVal_1.trialUnify)(kctx, test.clone(kctx), (0, top_1.top)()) ?? test;
+                const verdicts = arms.map((arm, i) => !(0, admission_1.sealedMiss)(read, owns[i]) && (0, admission_1.admitsSettled)(kctx, test, arm, owns[i], kctx.path));
                 // A default alone also stands for its parent type, which the condition must admit whole.
                 const parent = true === child.isPref && verdicts.every((v) => true === v) ?
                     (0, subsume_1.subsumeNode)({ profile: 'values', findings: [], generalUrl: '', specificUrl: '', pairs: (0, subsume_1.newPairs)() }, [], test, child.superpeg) : 'yes';

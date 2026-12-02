@@ -11,15 +11,15 @@ and the merged pull requests stay current, and this note does not.
 
 ## Where it stands
 
-- **Shared rows generated from the definition:** 41,390 of the 53,233
+- **Shared rows generated from the definition:** 41,552 of the 53,395
   rows in `test/spec/*.tsv` (77.8 %) are written by the oracle into the
   fourteen `test/spec/def-*.tsv` files, and both engines answer every
   one as the definition does. The ledger, `spec/ledger.tsv`, is empty.
   The share falls a little whenever engine work adds hand-written rows
   faster than the definition adds generated ones.
-- **The definition:** 25 modules in `spec/Aontu/`, 35,629 lines and
-  1,198 theorems, none resting on `sorry`. The oracle is
-  `spec/Oracle.lean` and 42 modules in `spec/Oracle/`, 14,357 lines.
+- **The definition:** 25 modules in `spec/Aontu/`, 35,773 lines and
+  1,202 theorems, none resting on `sorry`. The oracle is
+  `spec/Oracle.lean` and 43 modules in `spec/Oracle/`, 14,468 lines.
 - **The phases:** P0, P1, P3, P4 and P6 are marked landed. P5 and P7
   to P12 are partial. P2's row carries no status word; what is left of
   it is the seal gap in the README's list.
@@ -32,7 +32,7 @@ state yet, with its issue, and is the place to start:
 |---|---|
 | P5, order and verdicts | of the 199 rows of `subsume.tsv` the subsume differential reads, 18 whose documents write a path, which the order doesn't read, and 44 where both engines commit and the order decides neither way (below); the proof that a verdict is independent of the order a document is written in, which the rows `od0` on and `mp0` on check by evaluation |
 | P7, the migration | rules 052, 054 and 062, which the definition states only as meaning or not at all; 052 is ruled into the definition (ruling 100) |
-| P8, calls on values | #1116 and #1117, where the mark of a parent type is lost or misplaced by a meet; #1118, `upper` over a default a meet folds away, which wants a ruling; #1119, `range` over a default, where both engines move; the rest as its row in the plan lists it |
+| P8, calls on values | #1116 and #1117, where the mark of a parent type is lost or misplaced by a meet; #1118, `upper` over a default a meet folds away, which wants a ruling; #1119, `range` over a default, where both engines move; #1121, a list shorter than a list arm; the rest as its row in the plan lists it |
 | P9, generation | rows for a named table that names itself over a selection the data alone supplies, which the definition now answers and the oracle is too slow to generate (below); #1074; the `null-guard-generates` row of #1073 |
 | P10, names and documents | a `move` of a list's element (#668); the bundled vocabularies and the `aontu:` models as documents; #1072, what is left of the `key()` cluster, and #1105 (below) |
 | P11, links and relations | rows for a link in a generator's template whose data another link's template makes (below); the proof for a relation in a spread's template, which the reading answers too slowly |
@@ -293,13 +293,12 @@ expected value changes with the fix: #1097.
 
 Building rulings 99 and 103 raised three questions. Each was ruled on
 2026-12-01 as its issue recommended, and each is in the plan's §7 as
-rulings 113 to 115. Rulings 113 and 115 are built, and ruling 114
-isn't yet.
+rulings 113 to 115. All three are built.
 
 | Question | Ruled | Who moves |
 |---|---|---|
 | #1108, several defaults of one value under a call: `*1 & *1`, `*1 & (1 \| string)`, `*1 \| **1` | by value: where every arm holds one value, a call reads that value, whatever the ranks and whoever wrote the arms | the definition on those; the definition and both engines on `*1 \| 1`, `*1 \| *1` and `(*1 \| integer) & 1`, which compute: built, with rows ov0 on of `def-path.tsv` |
-| #1112, a list that reaches an arm, a pattern or a condition by a name, a path, `open()` or `copy()` | its own length, however it got there, as ruling 89 reads a default | the definition for an arm and a `match` pattern, with a rule of its own; both engines for `filter` |
+| #1112, a list that reaches an arm, a pattern or a condition by a name, a path, `open()` or `copy()` | its own length, however it got there, as ruling 89 reads a default | the definition for an arm and a `match` pattern, with a rule of its own; both engines for `filter`: built, with rows ol0 and om0 on of `def-path.tsv` |
 | #1107, a preferred arm that a meet or a dead arm leaves alone: `(*1 \| string) & integer` takes `2` in both engines, which one side of the meet refuses | the engines move: the arm stands with no parent type, as #1080 made `*1 \| *1` | both engines: built, with rows aa0 on of `def-path.tsv` |
 
 ## How the work is done here

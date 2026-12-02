@@ -163,6 +163,86 @@ theorem Val.loneArms_checkableA : ∀ {v : Val} {arms : List (ℕ × Val)}, v.Ch
   | .select _ _ _, _, _, he, _, _ | .filter _ _, _, _, he, _, _ | .key, _, _, he, _, _
   | .keyUp _, _, _, he, _, _ | .hole, _, _, he, _, _ | .call _ _, _, _, he, _, _ => nomatch he
 
+mutual
+/-- Whether a term holds a list whose length nothing fixes yet: a list
+that has no spread and is not sealed, or any term under `open()`, at
+its top, in a member or an element, on a side of a meet or under a
+rider. A list a document writes in an arm, a pattern or a condition is
+sealed where it is read, so such a list is one that arrived another
+way: the body of a name, a path's copy, or what `copy()` made. -/
+def Val.unfixed : Val → Bool
+  | .list items none c => !c || unfixedItems items
+  | .map fs _ _ => unfixedFields fs
+  | .ride .opened _ _ => true
+  | .ride _ v _ => v.unfixed
+  | .link v _ => v.unfixed
+  | .pref _ v => v.unfixed
+  | .meet a b => a.unfixed || b.unfixed
+  | _ => false
+  termination_by structural v => v
+
+def unfixedItems : List Val → Bool
+  | [] => false
+  | v :: vs => v.unfixed || unfixedItems vs
+  termination_by structural vs => vs
+
+def unfixedFields : List (String × Bool × Val) → Bool
+  | [] => false
+  | (_, _, v) :: fs => v.unfixed || unfixedFields fs
+  termination_by structural fs => fs
+end
+
+mutual
+/-- The lengths a term in normal form holds: each list that has no
+spread as a sealed list of as many elements, each read so in turn; a
+map as the open map of its members that hold a list, each optional;
+the riders and links around either read through; and `any` for a term
+that holds no list. A meet the normal form leaves holds the lengths
+of both its sides. -/
+def Val.lengths : Val → Val
+  | .list items none _ => .list (lengthsItems items) none true
+  | .map fs _ _ =>
+    match lengthsFields fs with
+    | [] => .any
+    | gs => .map gs none false
+  | .ride _ v _ => v.lengths
+  | .link v _ => v.lengths
+  | .meet a b =>
+    match a.lengths, b.lengths with
+    | .any, w => w
+    | w, .any => w
+    | w, u => .meet w u
+  | _ => .any
+  termination_by structural v => v
+
+def lengthsItems : List Val → List Val
+  | [] => []
+  | v :: vs => v.lengths :: lengthsItems vs
+  termination_by structural vs => vs
+
+def lengthsFields : List (String × Bool × Val) → List (String × Bool × Val)
+  | [] => []
+  | (k, _, v) :: fs =>
+    match v.lengths with
+    | .any => lengthsFields fs
+    | w => (k, true, w) :: lengthsFields fs
+  termination_by structural fs => fs
+end
+
+/-- A term with each list it reads as held to its own length (ruling
+114). An arm of a disjunction, a pattern of `match` and the condition
+of `filter` ask which value a list is, so a list that stands there is
+its own length however it got there: by a name, a path's copy, `open()`
+or `copy()`, as one written there is where the reader seals it. The
+term is met with the lengths its normal form holds (`Val.lengths`). A
+term that holds no such list (`Val.unfixed`) stands as written. -/
+def Decls.ownLengths (ds : Decls) (a : Val) : Val :=
+  if a.unfixed then
+    match (normaliseD ds a).lengths with
+    | .any => a
+    | w => .meet a w
+  else a
+
 /-- Whether an arm may read as a preference: any term but a leaf or a
 container, which stand as they are written. -/
 def Val.mayPrefer : Val → Bool
@@ -176,13 +256,77 @@ preference standing, is the arm of its rank with no parent type, as a
 written `*x` arm is: the disjunction admits what its arms say and no
 more. What it reads as is its normal form (`Val.loneArms`), and a rank
 the arm is written with adds to the preference's own, as stars count.
-Any other arm stands as written. -/
+Any other arm stands as written, a list it reads as held to its own
+length (`Decls.ownLengths`, ruling 114). -/
 def Decls.armStands (ds : Decls) (r : ℕ) (a : Val) : List (ℕ × Val) :=
   if a.mayPrefer then
     match (normaliseD ds a).loneArms with
     | some arms => arms.map fun p => (r + p.1, p.2)
-    | none => [(r, a)]
-  else [(r, a)]
+    | none => [(r, ds.ownLengths a)]
+  else [(r, ds.ownLengths a)]
+
+theorem mem_lengthsItems : ∀ {vs : List Val} {w : Val}, w ∈ lengthsItems vs → ∃ v, v ∈ vs ∧ w = v.lengths
+  | [], _, h => by simp only [lengthsItems, List.not_mem_nil] at h
+  | v :: vs, w, h => by
+    simp only [lengthsItems, List.mem_cons] at h
+    rcases h with h | h
+    · exact ⟨v, List.mem_cons_self, h⟩
+    · obtain ⟨u, hu, hw⟩ := mem_lengthsItems h
+      exact ⟨u, List.mem_cons_of_mem _ hu, hw⟩
+
+theorem mem_lengthsFields : ∀ {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val},
+    (k, o, w) ∈ lengthsFields fs → ∃ o' v, (k, o', v) ∈ fs ∧ w = v.lengths
+  | [], _, _, _, h => by simp only [lengthsFields, List.not_mem_nil] at h
+  | (k', o', v) :: fs, k, o, w, h => by
+    simp only [lengthsFields] at h
+    split at h
+    · obtain ⟨o'', u, hu, hw⟩ := mem_lengthsFields h
+      exact ⟨o'', u, List.mem_cons_of_mem _ hu, hw⟩
+    · rename_i s hs
+      rcases List.mem_cons.mp h with h | h
+      · simp only [Prod.mk.injEq] at h
+        obtain ⟨rfl, -, rfl⟩ := h
+        exact ⟨o', v, List.mem_cons_self, rfl⟩
+      · obtain ⟨o'', u, hu, hw⟩ := mem_lengthsFields h
+        exact ⟨o'', u, List.mem_cons_of_mem _ hu, hw⟩
+
+/-- The lengths a term the checker can read holds are a term it can read. -/
+theorem Val.lengths_checkableA {v : Val} (h : v.CheckableA) : v.lengths.CheckableA := by
+  induction h with
+  | @list items spread closed _ _ ihi _ =>
+    cases spread with
+    | none =>
+      simp only [Val.lengths]
+      refine .list (fun w hw => ?_) (fun s hs => nomatch hs)
+      obtain ⟨u, hu, rfl⟩ := mem_lengthsItems hw
+      exact ihi u hu
+    | some sp => simp only [Val.lengths]; exact .any
+  | @map fs spread closed _ _ ihf _ =>
+    simp only [Val.lengths]
+    split
+    · exact .any
+    · rename_i gs hgs
+      refine .map (fun k o w hw => ?_) (fun s hs => nomatch hs)
+      obtain ⟨o', u, hu, rfl⟩ := mem_lengthsFields hw
+      exact ihf k o' u hu
+  | ride _ ih => simp only [Val.lengths]; exact ih
+  | link _ _ ih _ => simp only [Val.lengths]; exact ih
+  | meet _ _ iha ihb =>
+    simp only [Val.lengths]
+    split
+    · exact ihb
+    · exact iha
+    · exact .meet iha ihb
+  | _ => simp only [Val.lengths]; exact .any
+
+theorem Decls.ownLengths_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.CheckableA) {a : Val}
+    (h : a.CheckableA) : (ds.ownLengths a).CheckableA := by
+  unfold Decls.ownLengths
+  split
+  · split
+    · exact h
+    · exact .meet h (Val.lengths_checkableA (normaliseD_checkableA hd h))
+  · exact h
 
 theorem Decls.armStands_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.CheckableA) {r : ℕ} {a : Val}
     (h : a.CheckableA) : ∀ p, p ∈ ds.armStands r a → p.2.CheckableA := by
@@ -193,8 +337,8 @@ theorem Decls.armStands_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.Ch
     · rename_i arms he
       obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
       exact Val.loneArms_checkableA (normaliseD_checkableA hd h) he q hq
-    · rw [List.mem_singleton.mp hp]; exact h
-  · rw [List.mem_singleton.mp hp]; exact h
+    · rw [List.mem_singleton.mp hp]; exact Decls.ownLengths_checkableA hd h
+  · rw [List.mem_singleton.mp hp]; exact Decls.ownLengths_checkableA hd h
 
 /-- The result the arms select for the value `x`: the first whose
 pattern admits it, the default where none does, and `nil`, which no
@@ -202,7 +346,7 @@ value satisfies, where there is no default: no match and no default is
 an error of the document, not an empty answer. -/
 def selectArm (ds : Decls) (x : Data) : List (Val × Val) → Option Val → Val
   | [], d => d.getD .nil
-  | (p, r) :: arms, d => if checkR ds p x then r else selectArm ds x arms d
+  | (p, r) :: arms, d => if checkR ds (ds.ownLengths p) x then r else selectArm ds x arms d
 
 /-- The arm no data could change, for a scrutinee `s` that generates no
 value (ruling 87). The arms are read in order: one that shares nothing
@@ -214,8 +358,8 @@ selection to the data, `none`. Past the last arm the default stands, or
 def certainArm (ds : Decls) (s : Val) : List (Val × Val) → Option Val → Option Val
   | [], d => some (d.getD .nil)
   | (p, r) :: arms, d =>
-    if (normaliseD ds (.meet s p)).dead then certainArm ds s arms d
-    else if (leDecF .empty 64 (normaliseD ds s) (normaliseD ds p)).isSome then some r
+    if (normaliseD ds (.meet s (ds.ownLengths p))).dead then certainArm ds s arms d
+    else if (leDecF .empty 64 (normaliseD ds s) (normaliseD ds (ds.ownLengths p))).isSome then some r
     else none
 
 /-- A term with its riders and a lone `*` read through. -/
@@ -1980,10 +2124,10 @@ that a meet stacking ranks on the preferred arm doesn't refuse it; and
 where the child is a disjunction with no preference among its arms,
 where the meet doesn't die, so that an arm the condition takes keeps it. -/
 def filterTakes (ds : Decls) (c v : Val) : Bool :=
-  !(normaliseD ds (meetD ds c v)).dead && ((normaliseD ds v).freeChoice ||
+  !(normaliseD ds (meetD ds (ds.ownLengths c) v)).dead && ((normaliseD ds v).freeChoice ||
     match (normaliseD ds (normaliseD ds v).unranked).unride.kindless with
-    | .or arms => arms.all fun a => filterTakesArm ds c a.2
-    | _ => filterTakesArm ds c v)
+    | .or arms => arms.all fun a => filterTakesArm ds (ds.ownLengths c) a.2
+    | _ => filterTakesArm ds (ds.ownLengths c) v)
 
 mutual
 /-- The references into the node a term holds as written, but those in
@@ -2739,11 +2883,11 @@ def resolveD (ds : Decls) (b : Option Val) (here : Option (List Step)) : Val →
     | _ =>
     match genD ds s' with
     | some (.map fs) => (keptFields (normaliseD ds s').unride (fs.filter fun m =>
-        checkR ds (ds.tried (stepped here (.seg (.key m.1)))
-          (resolveD ds (some m.2.term) (stepped here (.seg (.key m.1))) c)) m.2)).rideMoves s'.moves
+        checkR ds (ds.ownLengths (ds.tried (stepped here (.seg (.key m.1)))
+          (resolveD ds (some m.2.term) (stepped here (.seg (.key m.1))) c))) m.2)).rideMoves s'.moves
     | some (.list xs) => (keptElems (normaliseD ds s').unride (fun i x =>
-        checkR ds (ds.tried (stepped here (.seg (.idx i)))
-          (resolveD ds (some x.term) (stepped here (.seg (.idx i))) c)) x) xs).rideMoves s'.moves
+        checkR ds (ds.ownLengths (ds.tried (stepped here (.seg (.idx i)))
+          (resolveD ds (some x.term) (stepped here (.seg (.idx i))) c))) x) xs).rideMoves s'.moves
     | some _ => .nil
     | none => .filter s' (resolveD ds none none c)
   | .call f args =>
@@ -5301,12 +5445,12 @@ theorem readU_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈ ds → d.2.Ch
 
 /-- The first pattern the scrutinee's value satisfies selects its result. -/
 theorem selectArm_first {ds : Decls} {x : Data} {p r : Val} {arms : List (Val × Val)} {d : Option Val}
-    (h : checkR ds p x = true) : selectArm ds x ((p, r) :: arms) d = r := by
+    (h : checkR ds (ds.ownLengths p) x = true) : selectArm ds x ((p, r) :: arms) d = r := by
   simp [selectArm, h]
 
 /-- A pattern the value does not satisfy is passed over. -/
 theorem selectArm_next {ds : Decls} {x : Data} {p r : Val} {arms : List (Val × Val)} {d : Option Val}
-    (h : checkR ds p x = false) : selectArm ds x ((p, r) :: arms) d = selectArm ds x arms d := by
+    (h : checkR ds (ds.ownLengths p) x = false) : selectArm ds x ((p, r) :: arms) d = selectArm ds x arms d := by
   simp [selectArm, h]
 
 /-- The default answers where no pattern is satisfied, and where there is

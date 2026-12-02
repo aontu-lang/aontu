@@ -1620,6 +1620,25 @@ convention, and rows `pl0` on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
 to it.
 
+**A list is its own length however it reaches the pattern.** A name, a
+path, `open()` and `copy()` bring the list they stand for, and it reads
+there as one written there does. So does a list that reaches an arm of
+a disjunction or the condition of `filter`:
+
+```aontu
+%P = [integer]
+y: match([1 2], %P, "hit", "miss")
+z: filter([[1] [1 2]], %P)
+```
+
+`y` is `"miss"` and `z` is `[[1]]`, and an arm `%P | string` refuses
+`[1, 2]`. Outside those places the name is the open list it was, so
+`w: %P` takes `[1, 2]`.
+This is ruling 114. The definition holds such a term to the lengths its
+normal form has, `Decls.ownLengths` in
+[`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean), and rows `ol0`
+and `om0` on hold both engines to it.
+
 **A pattern written as a path reads its target where the target
 stands**, as the scrutinee does. A relative path and a `key()` in the
 target answer there, not at the `match`, so a pattern and a scrutinee

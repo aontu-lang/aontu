@@ -3909,9 +3909,23 @@ until the phase that encodes it lands.
    everywhere, since its reader seals only a literal written there.
    **Ruled 2026-12-01 (the project's owner): its own length, however it
    got there**, as ruling 89 reads a default that reaches a
-   disjunction. **Not yet built**: the definition moves for an arm and
-   a `match` pattern, with a rule of its own, since the reader can't
-   see what a name stands for, and both ports move for `filter`.
+   disjunction. **Built 2026-12-02** in the definition and both ports.
+   By the time an arm, a pattern or a condition is read, a name and a
+   path are their bodies and `copy()` is made, so a list that arrived
+   another way stands there as an open list, where one written there
+   is sealed by the reader. `Decls.ownLengths` in
+   `spec/Aontu/Verdict.lean` meets such a term with the lengths its
+   normal form holds (`Val.lengths`), through maps, lists, meets and
+   `open()`, and `Decls.armStands`, `selectArm`, `certainArm` and
+   `filterTakes` read through it. Each port reads a `filter` condition
+   before it tests the length (`FilterFuncVal.resolve` in
+   `ts/src/val/FilterFuncVal.ts` and `filterFunc` in `go/generate.go`),
+   as `match` already read a pattern. Rows ol0 to ol59 and om0 to om101
+   of `test/spec/def-path.tsv`; no other generated row changed, and no
+   hand-written row held the open reading. One finding has no row: a
+   list shorter than a list arm is refused by both ports and
+   incomplete in the definition, the arm written as a literal too
+   (#1121).
 115. **A preferred arm left alone.** Raised by #1107 while building
    ruling 99. Where a meet or a dead arm leaves a disjunction its one
    preferred arm, both ports read what is left as the preference alone,

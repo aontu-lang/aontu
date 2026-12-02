@@ -18,6 +18,7 @@ import { FuncBaseVal, trialUnify, sameMembers } from './FuncBaseVal'
 import { admitsSettled, ownJson, sealedMiss } from './admission'
 import { subsumeNode, newPairs } from '../subsume'
 import { prefInnerPeg } from './PrefVal'
+import { top } from './top'
 import { repathInstance } from './Val'
 import { fillPlace } from './PlaceVal'
 import { bagMembers } from './members'
@@ -97,8 +98,10 @@ class FilterFuncVal extends FuncBaseVal {
       const owns = arms.map((arm: Val) => ownJson(arm, kctx))
       const declares = 0 < ((test as any).aliasKeys ?? []).length
       if (!declares && owns.every((own: any) => undefined !== own)) {
+        // A list is its own length however it reaches the condition (ruling 114).
+        const read = trialUnify(kctx, test.clone(kctx), top()) ?? test
         const verdicts = arms.map((arm: Val, i: number) =>
-          !sealedMiss(test, owns[i]) && admitsSettled(kctx, test, arm, owns[i], kctx.path))
+          !sealedMiss(read, owns[i]) && admitsSettled(kctx, test, arm, owns[i], kctx.path))
         // A default alone also stands for its parent type, which the condition must admit whole.
         const parent = true === (child as any).isPref && verdicts.every((v) => true === v) ?
           subsumeNode({ profile: 'values', findings: [], generalUrl: '', specificUrl: '', pairs: newPairs() } as any,
