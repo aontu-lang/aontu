@@ -3730,10 +3730,13 @@ until the phase that encodes it lands.
    **Ruled 2026-11-30 (the project's owner): the definition states it.** **Built
    2026-12-02** in the definition. `Record.union` in
    `spec/Aontu/Annotation.lean` is the union of some records: each key
-   with every value any of them holds, each once by its canon text, the
+   with every value any of them holds, each once by its text, the
    keys and each key's values in the code-point order of their text,
    as `unionRecords` in `ts/src/rider.ts` and `unionRiders` in
-   `go/rider.go` make it. `Record.unionTexts` is the
+   `go/rider.go` make it. The text is the value's canon text, but for a
+   `deprecate` record, which holds its `msg`, `use` and `since` where
+   each is a string (`Record.deprecation`) and reads each as the string
+   it is (`Rider.recordText`), as both ports do. `Record.unionTexts` is the
    union as canon writes it, `Record.unionTexts_comm` and
    `Record.unionTexts_idem` prove it the same in either order and
    unchanged when the records arrive twice, and `Record.union_texts`
@@ -3742,11 +3745,13 @@ until the phase that encodes it lands.
    leaves as layers, and `Record.layers` writes a union as canon does,
    a record to each layer. `Data.canon?` states the canon text of a
    record's value for an integer, a string, a boolean, `null`, and a
-   list and a map of those. Rows rd0 to rd22 of `test/spec/def-gen.tsv`,
+   list and a map of those. Rows rd0 to rd34 of `test/spec/def-gen.tsv`,
    the first generated `canon` rows, hold both ports to it: `meta`
    records and `deprecate` records, in either order, twice over, in
-   three layers, through a path's copy, and values of several kinds
-   under one key. Neither port moves. Not stated yet: the canon text of
+   three layers, through a path's copy, values of several kinds
+   under one key, the two texts where they order two strings
+   differently, what a `deprecate` record drops, and values that are
+   no integer under their records. Neither port moves. Not stated yet: the canon text of
    a number that is no integer, and how a disjunction's arms pool their
    records where one arm drops as another's duplicate.
 101. **A `match` pattern written as a path.** Raised by #1058 while

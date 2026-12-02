@@ -5650,15 +5650,14 @@ meet never refuses, gives one answer in either order, and changes
 nothing when the same record arrives twice: `meta(number, {title:
 "b"}) & meta(1, {title: "a"})` has the canon
 `meta(1,{"title":"a"},{"title":"b"})`. `deprecate()` records meet the
-same way.
+same way, their values in the order of the strings themselves.
 
 The definition states the union as `Record.union` in
 [`spec/Aontu/Annotation.lean`](../spec/Aontu/Annotation.lean):
 `Record.unionTexts_comm` proves it the same in either order, and
 `Record.unionTexts_idem` that a record arriving twice changes nothing.
-This is rule 052, built under ruling 100, and rows rd0 on of
-[`test/spec/def-gen.tsv`](../test/spec/def-gen.tsv) hold both engines
-to the canon it gives.
+Rows rd0 on of [`test/spec/def-gen.tsv`](../test/spec/def-gen.tsv)
+hold both engines to the canon it gives.
 
 **A disjunction keeps each member's record.** A member that fails
 takes its record with it, and a member dropped as a duplicate of

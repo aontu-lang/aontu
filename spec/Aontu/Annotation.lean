@@ -385,9 +385,11 @@ one kind reach one value they meet as their union (rule 052, ruling
 100): each key holds every value either record holds, each once, the
 keys and each key's values in the code-point order of their text. The
 union never refuses, is the same in either order, and is unchanged when
-a record arrives twice. A value is told apart and ordered by its canon
-text, `text` here, and `Data.canon?` states that text for the values
-the definition can spell so far. -/
+a record arrives twice. A value is told apart and ordered by a text,
+`text` here, which the kind of rider gives (`Rider.recordText`): its
+canon text, which `Data.canon?` states for the values the definition
+can spell so far, but for a `deprecate` record, which holds strings
+alone (`Record.deprecation`) and reads each as the string it is. -/
 
 /-- A list with each element once, the first of each kept. -/
 def uniq {α : Type} [DecidableEq α] : List α → List α
@@ -578,11 +580,6 @@ def Val.riderRecords (k : Rider) : Val → List Record
   | .link v _ => v.riderRecords k
   | _ => []
 
-/-- The record a term carries under one kind of rider: the union of the
-records around its value. -/
-def Val.recordOf (text : Data → String) (k : Rider) (v : Val) : List (String × List Data) :=
-  Record.union text (v.riderRecords k)
-
 /-- One character of a string as JSON writes it. -/
 def jsonChar (c : Char) : String :=
   if c = '"' then "\\\"" else if c = '\\' then "\\\\" else if c = '\n' then "\\n"
@@ -632,5 +629,33 @@ end
 /-- The canon text of a record's value, empty where the definition
 states none yet. -/
 def Data.canonText (d : Data) : String := d.canon?.getD ""
+
+/-- What a `deprecate` record holds: its `msg`, `use` and `since`, each
+where it is a string. Whatever else is written there is dropped, as both
+ports drop it. -/
+def Record.deprecation (r : Record) : Record :=
+  r.filter fun e =>
+    (e.1 == "msg" || e.1 == "use" || e.1 == "since") &&
+      match e.2 with
+      | .str _ => true
+      | _ => false
+
+/-- The text a record's value is told apart and ordered by: a
+`deprecate` record's string itself, and any other value's canon text.
+The two orders differ where JSON escapes a character: the strings `"q`
+and `Z` stand in that order, and their canon texts in the other. -/
+def Rider.recordText : Rider → Data → String
+  | .deprecate, .str s => s
+  | _, d => d.canonText
+
+/-- The records of one kind of rider as they meet: a `deprecate` record
+as what it holds, any other as it is written. -/
+def Rider.records (k : Rider) (rs : List Record) : List Record :=
+  if k == .deprecate then rs.map Record.deprecation else rs
+
+/-- The record a term carries under one kind of rider: the union of the
+records around its value. -/
+def Val.recordOf (k : Rider) (v : Val) : List (String × List Data) :=
+  Record.union k.recordText (k.records (v.riderRecords k))
 
 end Aontu

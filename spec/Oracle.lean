@@ -240,9 +240,10 @@ def main (args : List String) : IO UInt32 := do
     IO.println "# ranks the meet stacks on a preferred arm (ruling 51, #963), in rows fr0 on."
     writeRows "fr" (filterRankDocs.map fun v => ([], v))
     IO.println "# Two records that reach one value meet as their union (rule 052, ruling 100),"
-    IO.println "# in rows rd0 on: `Record.unionTexts` (spec/Aontu/Annotation.lean), each key"
-    IO.println "# with every value either record holds, each once, the keys and the values in"
-    IO.println "# the code-point order of their text. Each row is a `canon` row, the canon"
+    IO.println "# in rows rd0 on: `Record.union` (spec/Aontu/Annotation.lean), each key with"
+    IO.println "# every value either record holds, each once, the keys and the values in the"
+    IO.println "# code-point order of their text, a `deprecate` record's the string itself and"
+    IO.println "# any other's its canon text. Each row is a `canon` row, the canon"
     IO.println "# both engines write for the document: `meta` outermost with a record to each"
     IO.println "# layer of the union, around a `deprecate` call to each layer of its own."
     recordRows "rd" recordCases
