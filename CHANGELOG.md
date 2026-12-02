@@ -8,6 +8,17 @@ each change affects.
 
 ## Unreleased
 
+### The @tabnas packages move to the set multisource 0.6.4 needs
+
+Both ports. `@tabnas/multisource` moves to 0.6.4, in `ts/package.json` and
+as `github.com/tabnas/multisource/go` v0.6.4 in `go/go.mod`, with the
+versions its Go module requires: parser 0.12.11, jsonic 0.7.8, path 0.3.13,
+json 0.5.16 and directive 0.5.13, pinned alike in both manifests. In
+TypeScript, multisource 0.6.4's file resolver keeps win32 path rules for a
+native path when a file system is injected, as `@voxgig/model` injects one
+(voxgig/sdkgen#433). The Go port reads files through its own resolver and
+does not take that path. No aontu code changes.
+
 ### A copy in a template reads where its instance stands, and a path to a `key()` where the path stands
 
 #1105, ruling 106. Both ports and the definition. An instance of a

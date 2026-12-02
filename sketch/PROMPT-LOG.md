@@ -2789,3 +2789,52 @@ why has the session not been renamed as per [redacted: session set-up] instructi
 ```text
 status?
 ```
+
+## 2026-12-02 18:20:25 UTC · Claude Code · session_01U3n7wX81R76MSZS5owB2sc
+
+```text
+You are moving aontu (aontu-lang/aontu) to @tabnas/multisource 0.6.4, so that its next release carries multisource's fix for voxgig/sdkgen#433, and preparing that release. The repository owner asked for this explicitly: "move aontu to multisource 0.6.4 and release it". Work in /home/user/aontu on branch `claude/vigilant-cannon-vi4wc5` (fast-forwarded to aontu main at 685dd8a1). You may commit and push to that branch and open the pull request against `main` with `gh api` (only REST works: `gh api -X POST repos/aontu-lang/aontu/pulls ...`; `gh pr` and other porcelain are refused). Do NOT merge, do NOT push to `main` or `release`, do NOT dispatch any workflow: I do those.
+
+## Read first
+aontu's own rules, which bind you: AGENTS.md (CLAUDE.md is a symlink), DEV-PROCESS.md (including the prompt log: "Every prompt is logged in sketch/PROMPT-LOG.md before the work starts", secrets redacted), ADR.md (ADR-102: the TS and Go implementations stay at full parity; ADR-103 coverage), docs/contributing/parity.md (why the @tabnas pins are exact), docs/contributing/testing.md, docs/release-and-tag.md (including "Releasing without gh"), and the comment and style gates. Local testing is meant to take minutes; `make test`, `make cov` and the use cases belong to CI.
+
+## The change
+- TS: `ts/package.json` pins `@tabnas/multisource` exactly at 0.5.8; move it to exactly 0.6.4 and refresh `ts/package-lock.json`.
+- Go: `go/go.mod` requires `github.com/tabnas/multisource/go v0.5.8`; move it to `v0.6.4` (the tag `go/v0.6.4` exists) and refresh `go.sum`.
+- Read what changed in multisource between 0.5.8 and 0.6.4 (a checkout is at /home/user/multisource; `git log`, its CHANGELOG) and adapt aontu's code in BOTH ports if any API moved. The fix sdkgen needs: multisource's file resolver keeps win32 path rules for a native path when an fs is injected (sdkgen's `ts/test/windowsinclude.test.ts`, now two `todo` tests, shows both cases; read it at /home/user/sdkgen/ts/test/windowsinclude.test.ts).
+- Keep ONE copy of each @tabnas package: check `npm ls @tabnas/parser @tabnas/jsonic @tabnas/multisource` in ts/ after the move. If multisource 0.6.4 needs a newer @tabnas/parser or @tabnas/jsonic than aontu pins (0.12.2 and 0.7.1), STOP and tell me what it needs before moving any other pin: the owner authorised moving multisource only.
+- Rebuild the committed `ts/dist` and `ts/dist-test` and any generated copies the build regenerates (`make build`), and update CHANGELOG.md in aontu's style.
+- Run `make quick` and the tests of what changed in both ports (TS and Go), and the parity checks the docs describe. Record results.
+
+## The pull request
+Push the branch and open the PR to `main` with a body describing the change and its tests (end it with the two lines below). Then STOP and report. I will dispatch the full `daily.yml` suites on the branch, merge, and release.
+
+PR body ending:
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01U3n7wX81R76MSZS5owB2sc
+
+## The release plan (write it down, do not execute)
+From docs/release-and-tag.md and the Makefile's `publish` target, work out exactly how to release this without the `gh` CLI (only `gh api` REST is available, plus git push to branches I authorise): the next npm version (npm's latest `aontu` is 0.76.3, yet `ts/package.json` on main says 0.76.0: explain which is right) and the next Go module version (find the latest `go/v*` tag), whether the bump goes in this PR or in a separate commit on main, how `release` is moved to `main`, which workflow to dispatch with which inputs, and what to check afterwards. Give me the commands.
+
+## Commits
+Follow aontu's commit conventions; end each message exactly with:
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01U3n7wX81R76MSZS5owB2sc
+
+No model identifiers anywhere else. Send me (SendMessage to "main") a one-line status every few minutes, and finish with: the multisource changes you found and any code you adapted, the lockfile/`npm ls` result, the tests you ran and their results, the PR number, and the release plan with commands.
+```
+
+## 2026-12-02 18:11:59 UTC · Claude Code · session_01U3n7wX81R76MSZS5owB2sc
+
+```text
+aontu: Move and release
+```
+
+## 2026-12-02 22:00:46 UTC · Claude Code · session_01U3n7wX81R76MSZS5owB2sc
+
+```text
+aontu: Merge only
+```
