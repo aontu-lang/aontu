@@ -1620,6 +1620,29 @@ convention, and rows `pl0` on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
 to it.
 
+**A pattern written as a path reads its target where the target
+stands**, as the scrutinee does. A relative path and a `key()` in the
+target answer there, not at the `match`, so a pattern and a scrutinee
+written as one path read one value and `match($.a, $.a, "same", "no")`
+is always `"same"`. A path nested in a pattern reads the same way. A
+result is still a copy placed where the `match` stands:
+
+```aontu
+src: { w:1 a:v:..w }
+c: { w:2 d:match({ v:1 }, $.src.a, "one", "other") e:match(1, 1, $.src.a) }
+```
+
+```json
+{"src": {"w": 1, "a": {"v": 1}}, "c": {"w": 2, "d": "one", "e": {"v": 2}}}
+```
+
+The definition reads a pattern as a data position wherever the
+scrutinee is one, `drPairs` in
+[`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean), which is ruling
+101, and rows `pp0` on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
+to it.
+
 Both wait for the model to settle before they answer, for the reason
 `pack` and `each` do: a bag that is still being merged into is the
 wrong bag to take a subset of, and a scrutinee that is still being
