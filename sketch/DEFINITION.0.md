@@ -3981,12 +3981,16 @@ until the phase that encodes it lands.
    trial read it, so its path was reported; and an argument's own
    members counted. A check's trial now carries a flag (`checkArg`,
    set by `trialArg` in both ports), under which a `maybe` whose path
-   still waits stays a `maybe`. Rows up0 and uq0
-   on of `test/spec/def-path.tsv`, 100 cases in the three modes from
+   still waits stays a `maybe`. The second review found one more: a
+   path under a rider beneath `maybe()`, as in `maybe(hide($.zz))`,
+   was reported, where `Val.forgiveAt` keeps the forgiveness through
+   a rider and drops it at a default, and the walk now does both.
+   Rows up0 and uq0
+   on of `test/spec/def-path.tsv`, 111 cases in the three modes from
    `spec/Oracle/UntakenPaths.lean`, hold both ports to the definition,
-   which didn't change; 183 of the 300 fail on the ports as they
-   were. No other row moved, generated or hand-written. Of 196 probe
-   documents, 193 of which the definition reads, the three agree on
+   which didn't change; 189 of the 333 fail on the ports as they
+   were. No other row moved, generated or hand-written. Of 226 probe
+   documents, 218 of which the definition reads, the three agree on
    all but three families: a `match` whose
    scrutinee the data settles, where the definition reads any path into
    the place as naming nothing and the ports check the results in the

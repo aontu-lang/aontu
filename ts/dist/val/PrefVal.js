@@ -19,6 +19,7 @@ const DisjunctVal_1 = require("./DisjunctVal");
 const ConjunctVal_1 = require("./ConjunctVal");
 const genrec_1 = require("../genrec");
 const RefVal_1 = require("./RefVal");
+const FuncBaseVal_2 = require("./FuncBaseVal");
 function prefInnerPeg(v) {
     let out = v;
     while (true === out?.isPref) {
@@ -36,23 +37,24 @@ function strayRef(v, which, at) {
         kids.reduce((found, kid) => found ??
             strayRef(kid, which, undefined === args ? undefined : n.path), undefined);
 }
-// The paths of a term nothing evaluates that still have to name something: none at the top of maybe(),
-// none in a filter's condition, and no relative one in a generator's template, which each member reads.
+// The paths of a term nothing evaluates that still have to name something: none at the top of maybe(), a rider's
+// value there but no default's, none in a filter's condition, and no relative one in a generator's template.
 function strictRefs(v, found, at, top, tmpl) {
     const n = prefInnerPeg(v);
     const args = n.pending?.args;
+    const held = true === top && n === v;
     if (true === n.isRef) {
-        if (true !== top && (true !== tmpl || true === n.absolute)) {
+        if (!held && (true !== tmpl || true === n.absolute)) {
             found(n, at ?? n.path);
         }
     }
     else if (true === n.isConjunct) {
-        n.peg.forEach((kid) => strictRefs(kid, found, undefined, top, tmpl));
+        n.peg.forEach((kid) => strictRefs(kid, found, undefined, held, tmpl));
     }
     else if (true === n.isMaybeFunc || true === n.isFilterFunc) {
         strictRefs(n.peg[0], found, undefined, true === n.isMaybeFunc, tmpl);
     }
-    else if (true === n.isAtFunc && true === top) {
+    else if (held && (true === n.isAtFunc || (true === n.isFunc && FuncBaseVal_2.WRAPPERS.has(n.funcname())))) {
         n.peg.forEach((kid, i) => strictRefs(kid, found, undefined, 0 === i, tmpl));
     }
     else if (true === n.isBag || true === n.isOp || true === n.isFunc) {

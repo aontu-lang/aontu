@@ -46,13 +46,15 @@ document and is held to its results. `when` and `nof` report a path in
 their argument that leads below their own place once the document has
 settled: a check's argument supplies no member, whatever it holds
 itself. Some paths are let be, as the definition lets them: one at the
-top of `maybe()`, in a check's argument too, the data of an `at` there,
-one in a `filter`'s condition, and a relative one in the template of an
-`each` or a `pack`, which each member reads (`strictRefs` in
-`ts/src/val/PrefVal.ts` and `go/pref.go`).
+top of `maybe()`, under a rider such as `hide` there and in a check's
+argument too, the data of an `at` there, one in a `filter`'s condition,
+and a relative one in the template of an `each` or a `pack`, which each
+member reads (`strictRefs` in `ts/src/val/PrefVal.ts` and
+`go/pref.go`). A default beneath `maybe()` isn't let be, as it isn't
+where it is read.
 
 Rows up0 and uq0 on of `test/spec/def-path.tsv` hold both engines to
-it, 100 documents in the three modes, and no other row moved. The
+it, 111 documents in the three modes, and no other row moved. The
 definition didn't change.
 
 Where the data settles the scrutinee, the results are checked in the

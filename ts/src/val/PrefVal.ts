@@ -30,6 +30,7 @@ import { meetRanked, unread } from './DisjunctVal'
 import { ConjunctVal } from './ConjunctVal'
 import { genHeld } from '../genrec'
 import { member } from './RefVal'
+import { WRAPPERS } from './FuncBaseVal'
 
 
 function prefInnerPeg(v: Val): Val {
@@ -53,23 +54,24 @@ function strayRef(v: Val, which: (ref: any, at: any[]) => boolean, at?: any[]): 
 }
 
 
-// The paths of a term nothing evaluates that still have to name something: none at the top of maybe(),
-// none in a filter's condition, and no relative one in a generator's template, which each member reads.
+// The paths of a term nothing evaluates that still have to name something: none at the top of maybe(), a rider's
+// value there but no default's, none in a filter's condition, and no relative one in a generator's template.
 function strictRefs(v: Val, found: (ref: any, at: any[]) => void, at?: any[], top?: boolean, tmpl?: boolean): void {
   const n: any = prefInnerPeg(v)
   const args: any[] | undefined = n.pending?.args
+  const held = true === top && n === v
   if (true === n.isRef) {
-    if (true !== top && (true !== tmpl || true === n.absolute)) {
+    if (!held && (true !== tmpl || true === n.absolute)) {
       found(n, at ?? n.path)
     }
   }
   else if (true === n.isConjunct) {
-    n.peg.forEach((kid: Val) => strictRefs(kid, found, undefined, top, tmpl))
+    n.peg.forEach((kid: Val) => strictRefs(kid, found, undefined, held, tmpl))
   }
   else if (true === n.isMaybeFunc || true === n.isFilterFunc) {
     strictRefs(n.peg[0], found, undefined, true === n.isMaybeFunc, tmpl)
   }
-  else if (true === n.isAtFunc && true === top) {
+  else if (held && (true === n.isAtFunc || (true === n.isFunc && WRAPPERS.has(n.funcname())))) {
     n.peg.forEach((kid: Val, i: number) => strictRefs(kid, found, undefined, 0 === i, tmpl))
   }
   else if (true === n.isBag || true === n.isOp || true === n.isFunc) {

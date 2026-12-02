@@ -194,10 +194,12 @@ func strayRef(v Val, which func(*RefVal) bool) *RefVal {
 	return nil
 }
 
-// The paths of a term nothing evaluates that still have to name something: none at the top of maybe(),
-// none in a filter's condition, and no relative one in a generator's template, which each member reads.
+// The paths of a term nothing evaluates that still have to name something: none at the top of maybe(), a rider's
+// value there but no default's, none in a filter's condition, and no relative one in a generator's template.
 func strictRefs(v Val, found func(*RefVal), top, tmpl bool) {
-	switch n := prefInnerPeg(v).(type) {
+	inner := prefInnerPeg(v)
+	top = top && inner == v
+	switch n := inner.(type) {
 	case *RefVal:
 		if !top && (!tmpl || n.absolute) {
 			found(n)
@@ -223,7 +225,7 @@ func strictRefs(v Val, found func(*RefVal), top, tmpl bool) {
 			strictRefs(n.peg[0], found, "maybe" == n.name, tmpl)
 			return
 		}
-		if "at" == n.name && top {
+		if top && ("at" == n.name || wrapperFuncs[n.name]) {
 			for i, kid := range n.peg {
 				strictRefs(kid, found, 0 == i, tmpl)
 			}

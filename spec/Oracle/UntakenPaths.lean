@@ -52,7 +52,10 @@ beneath it doesn't. Last, a `match` inside a check's argument, whose
 result not taken counts as it does anywhere: in `when`, `nof` and
 `contains`, alone and beside a value, in a condition, with a path that
 names something, and with one to the argument's own member, taken or
-not. -/
+not. And what `maybe` forgives through a rider: a path under `hide`,
+`type`, `open`, `meta` and `deprecate` at its top, under two of them,
+met with a value, and in a check's argument, while a path in a map a
+rider holds and one under a default still have to name something. -/
 def untakenPathCases : List (Decls × Val × Data) :=
   let d1 : Val := rel 1 ["d"]
   let a1 : Val := m [("a", int 1)]
@@ -162,7 +165,18 @@ def untakenPathCases : List (Decls × Val × Data) :=
     ([], x (.meet (.contains nozz (.min (.num one))) (lst [int 1])), dm []),
     ([], m [("q", int 1), ("x", .when tt (m [("a", no (p ["q"]) (int 1))]) two)], dm []),
     ([], x (.when tt (m [("a", no b1 (int 1)), ("b", int 1)]) two), dm []),
-    ([], x (.when tt (m [("a", yes b1 (int 1)), ("b", int 1)]) two), dm [])]
+    ([], x (.when tt (m [("a", yes b1 (int 1)), ("b", int 1)]) two), dm []),
+    ([], x (no (c .maybe [hide (p ["zz"])]) (int 1)), dm []),
+    ([], x (no (c .maybe [.ride .type (p ["zz"]) []]) (int 1)), dm []),
+    ([], x (no (c .maybe [.ride .opened (p ["zz"]) []]) (int 1)), dm []),
+    ([], x (no (c .maybe [.ride .metadata (p ["zz"]) []]) (int 1)), dm []),
+    ([], x (no (c .maybe [.ride .deprecate (p ["zz"]) []]) (int 1)), dm []),
+    ([], x (no (c .maybe [hide (.ride .type (p ["zz"]) [])]) (int 1)), dm []),
+    ([], x (no (c .maybe [.meet (hide (p ["zz"])) (int 1)]) (int 3)), dm []),
+    ([], x (.when tt (m [("a", c .maybe [hide zz])]) two), dm []),
+    ([], x (no (c .maybe [hide (m [("a", p ["zz"])])]) (int 1)), dm []),
+    ([], x (no (c .maybe [.pref 1 (p ["zz"])]) (int 1)), dm []),
+    ([], x (no (c .maybe [hide (c .at [p ["zz"], int 0])]) (int 1)), dm [])]
 
 set_option maxRecDepth 8192 in
 theorem untakenPathCases_checkable : ∀ c ∈ untakenPathCases,
