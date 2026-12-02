@@ -475,3 +475,45 @@ fr2	gens	"x": filter({"g": *(1)}, *(1) | (2))	{"x":{}}
 fr3	gens	"x": filter({"g": *(1)}, integer)	{"x":{"g":1}}
 fr4	gens	"x": filter({"a": *(1) | (2), "d": 3}, *(1) | (2))	{"x":{"a":1}}
 fr5	gens	"x": filter({"a": *(1) | (2), "b": (2) | *(1)}, (1) | (2))	{"x":{"a":1,"b":1}}
+# Two records that reach one value meet as their union (rule 052, ruling 100),
+# in rows rd0 on: `Record.union` (spec/Aontu/Annotation.lean), each key with
+# every value either record holds, each once, the keys and the values in the
+# code-point order of their text, a `deprecate` record's the string itself and
+# any other's its canon text. Each row is a `canon` row, the canon
+# both engines write for the document: `meta` outermost with a record to each
+# layer of the union, around a `deprecate` call to each layer of its own.
+rd0	canon	"a": (meta(number, {"title": "a"})) & (meta(1, {"description": "d"}))	{"a":meta(1,{"description":"d","title":"a"})}
+rd1	canon	"a": (meta(number, {"title": "b"})) & (meta(1, {"title": "a"}))	{"a":meta(1,{"title":"a"},{"title":"b"})}
+rd2	canon	"a": (meta(1, {"title": "a"})) & (meta(number, {"title": "b"}))	{"a":meta(1,{"title":"a"},{"title":"b"})}
+rd3	canon	"a": (meta(1, {"title": "a"})) & (meta(1, {"title": "a"}))	{"a":meta(1,{"title":"a"})}
+rd4	canon	"a": meta(meta(1, {"title": "a"}), {"description": "d"})	{"a":meta(1,{"description":"d","title":"a"})}
+rd5	canon	"a": ((meta(1, {"title": "c"})) & (meta(1, {"title": "a", "description": "x"}))) & (meta(1, {"title": "b"}))	{"a":meta(1,{"description":"x","title":"a"},{"title":"b"},{"title":"c"})}
+rd6	canon	"a": meta(1, {})	{"a":1}
+rd7	canon	"a": meta(deprecate(1, {"msg": "m"}), {"title": "t"})	{"a":meta(deprecate(1,{"msg":"m"}),{"title":"t"})}
+rd8	canon	"a": deprecate(meta(1, {"title": "t"}), {"msg": "m"})	{"a":meta(deprecate(1,{"msg":"m"}),{"title":"t"})}
+rd9	canon	"a": (deprecate(number, {})) & (1)	{"a":deprecate(1)}
+rd10	canon	"a": (deprecate(1, {"msg": "b"})) & (deprecate(number, {"msg": "a"}))	{"a":deprecate(deprecate(1,{"msg":"a"}),{"msg":"b"})}
+rd11	canon	"a": (deprecate(1, {"msg": "b", "since": "1"})) & (deprecate(number, {"msg": "a"}))	{"a":deprecate(deprecate(1,{"msg":"a","since":"1"}),{"msg":"b"})}
+rd12	canon	"a": (meta(number, {"title": "n"})) & (1)	{"a":meta(1,{"title":"n"})}
+rd13	canon	"a": (1) & (meta(number, {"title": "n"}))	{"a":meta(1,{"title":"n"})}
+rd14	canon	"a": (meta(integer, {"title": "i"})) & (meta(number, {"title": "n"}))	{"a":meta(integer,{"title":"i"},{"title":"n"})}
+rd15	canon	"p": meta(number, {"title": "n"}), "q": ($.p) & (9)	{"p":meta(number,{"title":"n"}),"q":meta(9,{"title":"n"})}
+rd16	canon	"p": meta(number, {"title": "n"}), "q": (meta($.p, {"title": "m"})) & (9)	{"p":meta(number,{"title":"n"}),"q":meta(9,{"title":"m"},{"title":"n"})}
+rd17	canon	"a": (meta(number, {"n": 2})) & (meta(1, {"n": 10, "ok": true}))	{"a":meta(1,{"n":10,"ok":true},{"n":2})}
+rd18	canon	"a": (meta(1, {"n": null})) & ((meta(1, {"n": false})) & (meta(1, {"n": 0})))	{"a":meta(1,{"n":0},{"n":false},{"n":null})}
+rd19	canon	"a": (meta(1, {"title": "b"})) & ((meta(1, {"title": "B"})) & (meta(1, {"title": "a b"})))	{"a":meta(1,{"title":"B"},{"title":"a b"},{"title":"b"})}
+rd20	canon	"a": (meta(1, {"t": "\\"q"})) & (meta(1, {"t": "p"}))	{"a":meta(1,{"t":"\\"q"},{"t":"p"})}
+rd21	canon	"a": (meta(1, {"n": [2, 1]})) & (meta(1, {"n": 3}))	{"a":meta(1,{"n":3},{"n":[2,1]})}
+rd22	canon	"a": (meta(1, {"n": {"b": 1, "a": 2}})) & (meta(1, {"n": "x"}))	{"a":meta(1,{"n":"x"},{"n":{"a":2,"b":1}})}
+rd23	canon	"a": (deprecate(1, {"msg": "\\"q"})) & (deprecate(number, {"msg": "Z"}))	{"a":deprecate(deprecate(1,{"msg":"\\"q"}),{"msg":"Z"})}
+rd24	canon	"a": (meta(1, {"t": "\\"q"})) & (meta(number, {"t": "Z"}))	{"a":meta(1,{"t":"Z"},{"t":"\\"q"})}
+rd25	canon	"a": (deprecate(1, {"msg": "\\u000a"})) & (deprecate(1, {"msg": "A"}))	{"a":deprecate(deprecate(1,{"msg":"\\n"}),{"msg":"A"})}
+rd26	canon	"a": (meta(1, {"t": "\\u000a"})) & (meta(1, {"t": "A"}))	{"a":meta(1,{"t":"A"},{"t":"\\n"})}
+rd27	canon	"a": deprecate(1, {"since": 2, "extra": "e"})	{"a":deprecate(1)}
+rd28	canon	"a": deprecate(1, {"use": "b", "msg": "m", "extra": "e", "since": "1"})	{"a":deprecate(1,{"msg":"m","since":"1","use":"b"})}
+rd29	canon	"a": (meta("s", {"title": "x"})) & (meta(string, {"title": "y"}))	{"a":meta("s",{"title":"x"},{"title":"y"})}
+rd30	canon	"a": meta("\\u000a", {"title": "x"})	{"a":meta("\\n",{"title":"x"})}
+rd31	canon	"a": meta(true, {"title": "x"})	{"a":meta(true,{"title":"x"})}
+rd32	canon	"a": meta(null, {"title": "x"})	{"a":meta(null,{"title":"x"})}
+rd33	canon	"a": meta(string, {"title": "x"})	{"a":meta(string,{"title":"x"})}
+rd34	canon	"a": meta(string & empty(), {"title": "x"})	{"a":meta(string&empty(),{"title":"x"})}
