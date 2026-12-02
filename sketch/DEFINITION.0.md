@@ -3772,9 +3772,21 @@ until the phase that encodes it lands.
    by #1061 while ruling 94 was built: both ports leave such a
    disjunction's links undecided for these verbs, where `relations` and
    the definition read every arm (ruling 95). **Ruled 2026-11-30 (the project's owner): they
-   read every arm.** **Not yet built**: both ports move, and the rows
-   of `graph.tsv` and `view.tsv` that pin such links as undecided
-   change.
+   read every arm.** **Built 2026-12-02** in both ports. The graph
+   walk, `walk` in `ts/src/graph.ts` and `graphWalk` in `go/graph.go`,
+   is one reading for every verb now: a disjunction as the arms
+   generation picks, its default or every arm where none is preferred,
+   which is what `Val.edges` and `Val.graphDecls` read. The list of
+   undecided positions, `disjunct` in the library's graph, and the
+   `edges_in_disjunct` loss of `view` have no source left and are
+   gone. An edge that two arms write at one position is one edge,
+   where the walk listed it once for each arm, so `relations` reports
+   its finding once and `view` counts one position. Seven rows of
+   `graph.tsv` and one of `view.tsv` change, and nine rows of
+   `graph.tsv`, two of `view.tsv`, three of `reach.tsv` and one of
+   `relation.tsv` are new: 22 probe documents and the 16 graph rows
+   agree in both ports and with the definition's edges. The definition
+   doesn't move.
 103. **A list literal as a `match` or `filter` pattern.** Raised by
    #1070: both ports read it as sealed to its own length, at any depth
    of the pattern, where the definition reads it open. **Ruled 2026-11-30 (the project's owner):

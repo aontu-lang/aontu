@@ -60,3 +60,10 @@ endpoint-through-a-scalar-is-a-refusal	reaches	a: {list: [{}, {}], dep: relate()
 # it (ruling 94, #1029).
 reaches-through-a-preferred-arm	reaches	a: {dependsOn: [&: relate(), path($.b)] | *[&: relate(), path($.c)]}\nb: {}\nc: {dependsOn: [&: relate(), path($.d)]}\nd: {}\n	{"ask":{"from":"$.a","to":"$.d"},"path":["$.a","$.c","$.d"],"verdict":"reaches"}
 unreachable-through-the-arm-not-taken	reaches	a: {dependsOn: [&: relate(), path($.b)] | *[&: relate(), path($.c)]}\nb: {}\nc: {dependsOn: [&: relate(), path($.d)]}\nd: {}\n	{"ask":{"from":"$.a","to":"$.b"},"verdict":"unreachable"}
+
+# Where no arm is preferred every arm is read (ruling 102, #1061), so
+# the closure crosses a link in any arm, and none in an arm the meet
+# refuses.
+reaches-through-an-arm-where-none-is-preferred	reaches	a: {dependsOn: [&: relate(), path($.b)] | 1}\nb: {dependsOn: [&: relate(), path($.c)]}\nc: {}\n	{"ask":{"from":"$.a","to":"$.c"},"path":["$.a","$.b","$.c"],"verdict":"reaches"}
+reaches-through-either-arm	reaches	a: {dependsOn: [&: relate(), path($.b)] | [&: relate(), path($.c)]}\nb: {}\nc: {dependsOn: [&: relate(), path($.d)]}\nd: {}\n	{"ask":{"from":"$.a","to":"$.d"},"path":["$.a","$.c","$.d"],"verdict":"reaches"}
+unreachable-through-an-arm-the-meet-refuses	reaches	a: {x: ({dependsOn: relate() & [path($.b)], k: 1} | {k: 2}) & {k: 2}}\nb: {}\n	{"ask":{"from":"$.a.x","to":"$.b"},"verdict":"unreachable"}

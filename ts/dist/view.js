@@ -119,12 +119,6 @@ function triplesOf(graph, at, loss) {
             detail: hidden.sort(keyorder_1.cmpCodePoint),
         });
     }
-    const undecided = (graph.disjunct ?? []).filter((p) => under(p, at));
-    if (0 < undecided.length) {
-        loss.push({
-            code: 'edges_in_disjunct', count: undecided.length, detail: undecided,
-        });
-    }
     const out = [...seen.values()].sort((a, b) => (0, keyorder_1.cmpCodePoint)(a.from, b.from) || (0, keyorder_1.cmpCodePoint)(a.key, b.key)
         || (0, keyorder_1.cmpCodePoint)(a.to, b.to));
     if (out.length < positions) {

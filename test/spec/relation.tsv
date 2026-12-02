@@ -152,6 +152,10 @@ default-alternative-declares	relation	x: *{n: acyclic()} | 1\na: {n: relate() & 
 untaken-alternative-declares-nothing	relation	x: *1 | {n: acyclic()}\na: {n: relate() & [path($.b)]}\nb: {n: relate() & [path($.a)]}	{"findings":[],"verdict":"pass"}
 undecided-alternative-is-not-generated	relation	x: {n: acyclic()} | 1\na: {n: relate() & [path($.b)]}\nb: {n: relate() & [path($.a)]}	{"errors":[{"class":"incomplete","code":"disjunct_no_gen","path":"$.x","severity":"error","sites":[{"col":4,"file":"","len":1,"role":"data","row":1,"src":"{","value":"{\\"n\\":acyclic()}|1"}]}],"findings":[],"verdict":"error"}
 
+# One edge that two arms write at one position is one edge, so it is
+# one finding (ruling 102, #1061).
+one-edge-two-arms-write-is-one-finding	relation	a: {x: {dependsOn: relate() & inverse(usedBy) & [path($.b)], k?: integer} | {dependsOn: relate() & inverse(usedBy) & [path($.b)], k?: string}}\nb: {}	{"findings":[{"at":"$.a.x.dependsOn.0","code":"relation_inverse_missing","detail":["$.a.x","$.b","usedBy"],"relation":"dependsOn"}],"verdict":"fail"}
+
 # --- relate(t): the target half of the old declaration -------------------
 #
 # `target:` in the retired Relation schema said what the far end must

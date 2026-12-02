@@ -11,7 +11,7 @@ and the merged pull requests stay current, and this note does not.
 
 ## Where it stands
 
-- **Shared rows generated from the definition:** 41,824 of the 53,693
+- **Shared rows generated from the definition:** 41,824 of the 53,708
   rows in `test/spec/*.tsv` (77.9 %) are written by the oracle into the
   fourteen `test/spec/def-*.tsv` files, and both engines answer every
   one as the definition does. The ledger, `spec/ledger.tsv`, is empty.
@@ -162,7 +162,7 @@ when this note was written. What each track holds now:
   - **Left, in order:** #991, a lone default's parent arm lifting a
     template that is a path met with a kind, which ruling 40 settles;
     #812, TypeScript reading a `must()` in a spread's template at each
-    member, as Go and the definition do; #1061, now ruled (ruling 102).
+    member, as Go and the definition do. #1061 is built (ruling 102).
   - **Learned:** deferring a path that is a relation's whole template,
     rather than one below its root, breaks `def-path.tsv` row j159 and
     `refer.tsv`'s `type-through-a-reference`, since that path reads its
@@ -249,8 +249,8 @@ and the definition of both is owed: they are gaps here now.
 ## What the maintainer ruled on 2026-11-30
 
 Every question that waited was ruled on 2026-11-30, and each is in the
-plan's §7 as rulings 97 to 107. Rulings 98 to 101, 103 and 105 are
-built, each as far as its row says, and 97, 102, 104, 106 and 107 aren't
+plan's §7 as rulings 97 to 107. Rulings 98 to 103 and 105 are
+built, each as far as its row says, and 97, 104, 106 and 107 aren't
 built yet. Two went otherwise than recommended, #997 and rule 052.
 
 | Question | Ruled | Who moves |
@@ -260,7 +260,7 @@ built yet. Two went otherwise than recommended, #997 and rule 052.
 | #1026, a preference under `+` | `&` distributes over `\|`: `(*1 \| string) & integer` is left with its one preferred arm, which `+` reads as its value, and a written `*1 \| integer` is a choice, so `+` waits | the definition, on both forms: built, with rows po0 on of `def-path.tsv` |
 | rule 052, how two `meta()` records merge | the definition states it | the definition: built, as `Record.union`, with rows rd0 on of `def-gen.tsv`, the first generated `canon` rows |
 | #1058, a `match` pattern written as a path | it reads its target where the target stands | TypeScript and the definition: built, with rows pp0 on of `def-path.tsv` |
-| #1061, `view`, `reaches` and `graph` where no arm is preferred | they read every arm | both engines, and the rows that pin the links as undecided |
+| #1061, `view`, `reaches` and `graph` where no arm is preferred | they read every arm | both engines: built, one walk for every verb, with the rows of `graph.tsv`, `view.tsv`, `reach.tsv` and `relation.tsv` that hold it |
 | #1070, a list literal as a `match` or `filter` pattern | sealed to its own length | the definition: built, as the reader's convention, with rows pl0 on of `def-path.tsv` |
 | #1073, a call or an operation over a relative path at the top of a copied place | read where the place stands | the definition, and both engines for the folds |
 | #1103, `close()` and a spread's template | it seals the template | both engines: built, for a template written as a map or a list, with rows ct0 on of `def-path.tsv`; #1124 asks about one that arrives by a name or a path |

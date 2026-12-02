@@ -8,7 +8,6 @@ export type Edge = {
 };
 export type Graph = {
     edges: Edge[];
-    disjunct?: string[];
 };
 export type RelDecl = {
     acyclic?: boolean;
