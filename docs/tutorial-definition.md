@@ -4206,14 +4206,38 @@ preference standing, is the arm of its rank with no parent type, as a
 written `*x` arm is: the disjunction admits what its arms say and no
 more. What it reads as is its normal form (`Val.loneArms`), and a rank
 the arm is written with adds to the preference's own, as stars count.
-Any other arm stands as written. -/
+Any other arm stands as written, a list it reads as held to its own
+length (`Decls.ownLengths`, ruling 114). -/
 def Decls.armStands (ds : Decls) (r : ℕ) (a : Val) : List (ℕ × Val) :=
   if a.mayPrefer then
     match (normaliseD ds a).loneArms with
     | some arms => arms.map fun p => (r + p.1, p.2)
-    | none => [(r, a)]
-  else [(r, a)]
+    | none => [(r, ds.ownLengths a)]
+  else [(r, ds.ownLengths a)]
 ```
+
+An arm that reads as a list keeps to its own length too, which is
+ruling 114. The reader seals a list literal written in an arm. A list
+that reaches the arm by a name, a path, `open()` or `copy()` isn't
+sealed, so `Decls.ownLengths` meets the arm with the lengths its
+normal form holds:
+
+<!-- test: quote spec/Aontu/Verdict.lean -->
+```lean
+def Decls.ownLengths (ds : Decls) (a : Val) : Val :=
+  if a.unfixed then
+    match (normaliseD ds a).lengths with
+    | .any => a
+    | w => .meet a w
+  else a
+```
+
+With `%P = [integer]`, `x: %P | string` refuses `[1, 2]`, as
+`x: [integer] | string` does, and `x: %P` alone still takes it. A
+pattern of `match` and the condition of `filter` read through
+`Decls.ownLengths` as well. Rows ol0 and om0 on of
+`test/spec/def-path.tsv` hold these, and both engines answer every one
+as the definition does.
 
 What a document writes stays. A path to `*1 | number` brings both
 arms, `*1 & (1 | 2 | 3)` is `*1 | 2 | 3`, and `super()` of a default is
@@ -6912,7 +6936,7 @@ value satisfies, where there is no default: no match and no default is
 an error of the document, not an empty answer. -/
 def selectArm (ds : Decls) (x : Data) : List (Val × Val) → Option Val → Val
   | [], d => d.getD .nil
-  | (p, r) :: arms, d => if checkR ds p x then r else selectArm ds x arms d
+  | (p, r) :: arms, d => if checkR ds (ds.ownLengths p) x then r else selectArm ds x arms d
 ```
 
 A scrutinee that generates nothing has no value to select by: a kind, a
@@ -6936,8 +6960,8 @@ selection to the data, `none`. Past the last arm the default stands, or
 def certainArm (ds : Decls) (s : Val) : List (Val × Val) → Option Val → Option Val
   | [], d => some (d.getD .nil)
   | (p, r) :: arms, d =>
-    if (normaliseD ds (.meet s p)).dead then certainArm ds s arms d
-    else if (leDecF .empty 64 (normaliseD ds s) (normaliseD ds p)).isSome then some r
+    if (normaliseD ds (.meet s (ds.ownLengths p))).dead then certainArm ds s arms d
+    else if (leDecF .empty 64 (normaliseD ds s) (normaliseD ds (ds.ownLengths p))).isSome then some r
     else none
 ```
 
@@ -7079,11 +7103,11 @@ def resolveD (ds : Decls) (b : Option Val) (here : Option (List Step)) : Val →
     | _ =>
     match genD ds s' with
     | some (.map fs) => (keptFields (normaliseD ds s').unride (fs.filter fun m =>
-        checkR ds (ds.tried (stepped here (.seg (.key m.1)))
-          (resolveD ds (some m.2.term) (stepped here (.seg (.key m.1))) c)) m.2)).rideMoves s'.moves
+        checkR ds (ds.ownLengths (ds.tried (stepped here (.seg (.key m.1)))
+          (resolveD ds (some m.2.term) (stepped here (.seg (.key m.1))) c))) m.2)).rideMoves s'.moves
     | some (.list xs) => (keptElems (normaliseD ds s').unride (fun i x =>
-        checkR ds (ds.tried (stepped here (.seg (.idx i)))
-          (resolveD ds (some x.term) (stepped here (.seg (.idx i))) c)) x) xs).rideMoves s'.moves
+        checkR ds (ds.ownLengths (ds.tried (stepped here (.seg (.idx i)))
+          (resolveD ds (some x.term) (stepped here (.seg (.idx i))) c))) x) xs).rideMoves s'.moves
     | some _ => .nil
     | none => .filter s' (resolveD ds none none c)
 ```
@@ -7128,10 +7152,10 @@ stacks a rank on the preferred arm and so is no longer alike the child:
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
 def filterTakes (ds : Decls) (c v : Val) : Bool :=
-  !(normaliseD ds (meetD ds c v)).dead && ((normaliseD ds v).freeChoice ||
+  !(normaliseD ds (meetD ds (ds.ownLengths c) v)).dead && ((normaliseD ds v).freeChoice ||
     match (normaliseD ds (normaliseD ds v).unranked).unride.kindless with
-    | .or arms => arms.all fun a => filterTakesArm ds c a.2
-    | _ => filterTakesArm ds c v)
+    | .or arms => arms.all fun a => filterTakesArm ds (ds.ownLengths c) a.2
+    | _ => filterTakesArm ds (ds.ownLengths c) v)
 ```
 
 So `filter({a: *1 | 2, b: 2 | *1, c: 1}, *1 | 2)` keeps all three
@@ -7312,7 +7336,7 @@ language says of the selection:
 ```lean
 /-- The first pattern the scrutinee's value satisfies selects its result. -/
 theorem selectArm_first {ds : Decls} {x : Data} {p r : Val} {arms : List (Val × Val)} {d : Option Val}
-    (h : checkR ds p x = true) : selectArm ds x ((p, r) :: arms) d = r := by
+    (h : checkR ds (ds.ownLengths p) x = true) : selectArm ds x ((p, r) :: arms) d = r := by
   simp [selectArm, h]
 ```
 
