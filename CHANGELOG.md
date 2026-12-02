@@ -37,8 +37,13 @@ condition's member.
 In each engine a path cleared the marks that have its target read again
 where the copy stands, the mark of a `key()` among them, so a key
 already made was kept and one still to make was made at the copy. A
-path now keeps the marks of the calls that read where they stand
-(`placed` in `ts/src/val/RefVal.ts`, `placedCall` in `go/ref.go`).
+path now keeps every mark of a place that holds a call reading where
+it stands (`readsPlaced` in `ts/src/val/RefVal.ts` and `go/ref.go`),
+so the copy makes the whole place again: a term the key was met with
+meets the copy's key too, and `src: {a: {n: key() & "a"}}` read by
+`each([1], {v: $.src.a.n})` is an error, as it is in a written member.
+A key inside an operation or a call reads so as well: over
+`n: "p-" + key()` the same template gives `[{v: "p-0"}]`.
 
 The definition left a generator's template out of its copies, so a path
 there read its target's value. No written position names an instance,
@@ -54,8 +59,8 @@ there does. `inlined_checkableA` and `tmplCopy_checkableA` keep the
 result terms the checker reads.
 
 Rows ti0 and tk0 on of `test/spec/def-path.tsv` hold all three to it,
-74 documents in the three modes, each against the value the copy reads
-at the instance and the one the place holds; 30 of the rows fail on the
+83 documents in the three modes, each against the value the copy reads
+at the instance and the one the place holds; 51 of the rows fail on the
 engines as they were, and no other generated row moved. Two
 hand-written rows moved: `ref-reads-generated-key` of
 `test/spec/gen-key.tsv`, the third document above, and
@@ -68,7 +73,9 @@ differently (#1137): a path to a member a generator made, a definition
 used in a template, a path inside one instance to a sibling, and a
 spread that is a bare path to a map that holds a `key()`. A default
 written with `*` over such a map in a template fails in both engines,
-whatever it copies (#1138).
+whatever it copies (#1138), and TypeScript alone keeps the target's key
+for an operation that holds `key()` where its path stands at the top
+level or in a template written before its target (#1141).
 
 ### A path reads a call or an operation at the top of a place where the place stands
 

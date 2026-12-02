@@ -172,6 +172,15 @@ function placed(v) {
         null != peg && 'object' === typeof peg ? Object.values(peg) : [];
     return kids.some((k) => placed(k)) || placed(v.spread?.cj);
 }
+// A term that holds such a call, in what it's made of or in what a part of it read.
+function readsPlaced(v) {
+    if (true !== v?.isVal || true === v.isRef) {
+        return false;
+    }
+    const peg = v.peg;
+    const kids = null != peg && 'object' === typeof peg && true !== peg.isVal ? Object.values(peg) : [];
+    return placed(v) || kids.concat((v.reread ?? []).filter((t) => t !== v)).some((k) => readsPlaced(k));
+}
 function pendingMarkWrapper(v) {
     if (true === v.isTypeFunc || true === v.isHideFunc) {
         return !v.done;
@@ -690,10 +699,9 @@ class RefVal extends FeatureVal_1.FeatureVal {
                         (0, Val_1.repathInstance)(out, out.path);
                     }
                     out = (0, IdentFuncVal_1.undeclared)(out);
-                    // A path reads through a place that is a relative path; a name's use, and `key()` and its kind, read it again (ruling 106).
-                    if (undefined === this.aliasKey) {
-                        const kept = (out.reread ?? []).filter((t) => placed(t));
-                        out.reread = 0 < kept.length ? kept : undefined;
+                    // A path reads through a place that is a relative path; a name's use, and a place that holds `key()` or its kind, read it again (ruling 106).
+                    if (undefined === this.aliasKey && !(out.reread ?? []).some((t) => readsPlaced(t))) {
+                        out.reread = undefined;
                     }
                     // A staged call's argument is a value read, with no place of its own.
                     if (true !== ctx.argsnap && holdsReread(out)) {

@@ -566,6 +566,29 @@ func placedCall(v Val) bool {
 	return pathFuncBy(v, placedCall, func(*RefVal) bool { return false })
 }
 
+// readsPlaced: whether a term holds such a call, in what it's made of or in what a part of it read.
+func readsPlaced(v Val) bool {
+	if _, ref := v.(*RefVal); ref || nil == v {
+		return false
+	}
+	if placedCall(v) {
+		return true
+	}
+	var kids []Val
+	switch n := v.(type) {
+	case *FuncVal:
+		kids = n.peg
+	case *PlusOpVal:
+		kids = n.peg
+	}
+	for _, t := range v.rereads() {
+		if t != v {
+			kids = append(kids, t)
+		}
+	}
+	return slices.ContainsFunc(kids, readsPlaced)
+}
+
 // pendingMarkWrapper: is this value an unresolved type()/hide() call —
 // or a conjunct still carrying one? A reference landing on one defers
 // rather than cloning it (see the guard in find). Mirrors
@@ -876,15 +899,9 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		setPaths(out, cp(rv.path))
 	}
 	out = undeclared(out)
-	// A path reads through a place that is a relative path; a name's use, and `key()` and its kind, read it again (ruling 106).
-	if _, named := rv.aliasKey(); !named {
-		var kept []Val
-		for _, t := range out.rereads() {
-			if placedCall(t) {
-				kept = append(kept, t)
-			}
-		}
-		out.setRereads(kept)
+	// A path reads through a place that is a relative path; a name's use, and a place that holds `key()` or its kind, read it again (ruling 106).
+	if _, named := rv.aliasKey(); !named && !slices.ContainsFunc(out.rereads(), readsPlaced) {
+		out.setRereads(nil)
 	}
 	// A staged call's argument is a value read, with no place of its own.
 	if !ctx.argsnap && holdsReread(out) {
