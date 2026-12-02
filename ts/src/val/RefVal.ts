@@ -217,17 +217,6 @@ function placed(v: any): boolean {
 }
 
 
-// A term that holds such a call, in what it's made of or in what a part of it read.
-function readsPlaced(v: any): boolean {
-  if (true !== v?.isVal || true === v.isRef) {
-    return false
-  }
-  const peg: any = v.peg
-  const kids: any[] = null != peg && 'object' === typeof peg && true !== peg.isVal ? Object.values(peg) : []
-  return placed(v) || kids.concat((v.reread ?? []).filter((t: any) => t !== v)).some((k: any) => readsPlaced(k))
-}
-
-
 function pendingMarkWrapper(v: any): boolean {
   if (true === v.isTypeFunc || true === v.isHideFunc) {
     return !v.done
@@ -838,7 +827,7 @@ class RefVal extends FeatureVal {
           }
           out = undeclared(out)
           // A path reads through a place that is a relative path; a name's use, and a place that holds `key()` or its kind, read it again (ruling 106).
-          if (undefined === this.aliasKey && !(out.reread ?? []).some((t: any) => readsPlaced(t))) {
+          if (undefined === this.aliasKey && !(out.reread ?? []).some((t: any) => placed(t))) {
             out.reread = undefined
           }
           // A staged call's argument is a value read, with no place of its own.

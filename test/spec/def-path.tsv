@@ -9623,18 +9623,9 @@ tk74	verdict	"src": {"a": {"n": (key(1)) & ("a")}}, "t": {"a": {"v": $.src.a.n}}
 tk75	verdict	"n": ["a"], "d": pack($.n, {"k": (key(1)) & ("a")}), "e": $.d.a.k	{}	{"verdict":"error"}
 tk76	verdict	"n": ["a"], "d": pack($.n, {"k": (key(1)) & ("a")}), "e": $.d.a.k	{}	{"verdict":"error","opts":{"noFill":true}}
 tk77	verdict	"n": ["a"], "d": pack($.n, {"k": (key(1)) & ("a")}), "e": $.d.a.k	{}	{"verdict":"error","opts":{"partial":true}}
-tk78	verdict	"src": {"a": {"n": ("p-") + (key(1))}}, "xs": each([1], {"v": $.src.a.n})	{"xs": [{"v": "p-0"}]}	{"verdict":"valid"}
-tk79	verdict	"src": {"a": {"n": ("p-") + (key(1))}}, "xs": each([1], {"v": $.src.a.n})	{"xs": [{"v": "p-0"}]}	{"verdict":"incomplete","opts":{"noFill":true}}
-tk80	verdict	"src": {"a": {"n": ("p-") + (key(1))}}, "xs": each([1], {"v": $.src.a.n})	{"xs": [{"v": "p-0"}]}	{"verdict":"valid","opts":{"partial":true}}
-tk81	verdict	"src": {"a": {"n": ("p-") + (key(1))}}, "xs": each([1], {"v": $.src.a.n})	{"xs": [{"v": "p-a"}]}	{"verdict":"invalid"}
-tk82	verdict	"src": {"a": {"n": ("p-") + (key(1))}}, "xs": each([1], {"v": $.src.a.n})	{"xs": [{"v": "p-a"}]}	{"verdict":"invalid","opts":{"noFill":true}}
-tk83	verdict	"src": {"a": {"n": ("p-") + (key(1))}}, "xs": each([1], {"v": $.src.a.n})	{"xs": [{"v": "p-a"}]}	{"verdict":"invalid","opts":{"partial":true}}
-tk84	verdict	"src": {"a": {"n": upper(key(1))}}, "xs": each(["k"], {"v": $.src.a.n})	{"xs": [{"v": "0"}]}	{"verdict":"valid"}
-tk85	verdict	"src": {"a": {"n": upper(key(1))}}, "xs": each(["k"], {"v": $.src.a.n})	{"xs": [{"v": "0"}]}	{"verdict":"incomplete","opts":{"noFill":true}}
-tk86	verdict	"src": {"a": {"n": upper(key(1))}}, "xs": each(["k"], {"v": $.src.a.n})	{"xs": [{"v": "0"}]}	{"verdict":"valid","opts":{"partial":true}}
-tk87	verdict	"n": ["a"], "d": pack($.n, {"k": ("p-") + (key(1))}), "e": $.d.a.k	{"e": "p-"}	{"verdict":"valid"}
-tk88	verdict	"n": ["a"], "d": pack($.n, {"k": ("p-") + (key(1))}), "e": $.d.a.k	{"e": "p-"}	{"verdict":"incomplete","opts":{"noFill":true}}
-tk89	verdict	"n": ["a"], "d": pack($.n, {"k": ("p-") + (key(1))}), "e": $.d.a.k	{"e": "p-"}	{"verdict":"valid","opts":{"partial":true}}
-tk90	verdict	"n": ["a"], "d": pack($.n, {"k": ("p-") + (key(1))}), "e": $.d.a.k	{"e": "p-a"}	{"verdict":"invalid"}
-tk91	verdict	"n": ["a"], "d": pack($.n, {"k": ("p-") + (key(1))}), "e": $.d.a.k	{"e": "p-a"}	{"verdict":"invalid","opts":{"noFill":true}}
-tk92	verdict	"n": ["a"], "d": pack($.n, {"k": ("p-") + (key(1))}), "e": $.d.a.k	{"e": "p-a"}	{"verdict":"invalid","opts":{"partial":true}}
+tk78	verdict	"src": {"a": {"n": (key(1)) & ("a")}}, "xs": pack(["k"], {"v": $.src.a.n})	{}	{"verdict":"error"}
+tk79	verdict	"src": {"a": {"n": (key(1)) & ("a")}}, "xs": pack(["k"], {"v": $.src.a.n})	{}	{"verdict":"error","opts":{"noFill":true}}
+tk80	verdict	"src": {"a": {"n": (key(1)) & ("a")}}, "xs": pack(["k"], {"v": $.src.a.n})	{}	{"verdict":"error","opts":{"partial":true}}
+tk81	verdict	"src": {"a": {"n": ("a") & (key(1))}}, "xs": each([1], {"v": $.src.a.n})	{}	{"verdict":"error"}
+tk82	verdict	"src": {"a": {"n": ("a") & (key(1))}}, "xs": each([1], {"v": $.src.a.n})	{}	{"verdict":"error","opts":{"noFill":true}}
+tk83	verdict	"src": {"a": {"n": ("a") & (key(1))}}, "xs": each([1], {"v": $.src.a.n})	{}	{"verdict":"error","opts":{"partial":true}}

@@ -133,9 +133,9 @@ member that holds it; and what reads alike already: a path in a
 template to the map that holds the key, in a spread's template and in
 a written member to the key, and a plain path to it. Last, a key met
 with a string, which the copy meets too, so the document is an error
-where the copy's key is another, in either order and through a key a
-generator made, and stands where the copy's key is the same; and a key
-inside an operation or a call, which the copy makes again. -/
+where the copy's key is another, in either order, written either way
+round, in a `pack` and through a key a generator made, and stands
+where the copy's key is the same. -/
 def templateCopyCallCases : List (Decls × Val × Data) :=
   let each (t : Val) : Val := c .each [lst [int 1], t]
   let two : Val := lst [m [("v", int 2)], m [("v", int 1)]]
@@ -180,13 +180,8 @@ def templateCopyCallCases : List (Decls × Val × Data) :=
     ([], m [("src", ks (.meet (.keyUp 1) (str "a"))), ("t", m [("a", m [("v", n)])])], dm [("t", dm [("a", v "a")])]),
     ([], m [("n", lst [str "a"]), ("d", c .pack [p ["n"], m [("k", .meet (.keyUp 1) (str "a"))]]),
       ("e", p ["d", "a", "k"])], dm []),
-    ([], m [("src", ks (c .plus [str "p-", .keyUp 1])), ("xs", each (m [("v", n)]))], xs (jl [v "p-0"])),
-    ([], m [("src", ks (c .plus [str "p-", .keyUp 1])), ("xs", each (m [("v", n)]))], xs (jl [v "p-a"])),
-    ([], m [("src", ks (c .upper [.keyUp 1])), ("xs", c .each [lst [str "k"], m [("v", n)]])], xs (jl [v "0"])),
-    ([], m [("n", lst [str "a"]), ("d", c .pack [p ["n"], m [("k", c .plus [str "p-", .keyUp 1])]]),
-      ("e", p ["d", "a", "k"])], dm [("e", js "p-")]),
-    ([], m [("n", lst [str "a"]), ("d", c .pack [p ["n"], m [("k", c .plus [str "p-", .keyUp 1])]]),
-      ("e", p ["d", "a", "k"])], dm [("e", js "p-a")])]
+    ([], m [("src", ks (.meet (.keyUp 1) (str "a"))), ("xs", c .pack [lst [str "k"], m [("v", n)]])], dm []),
+    ([], m [("src", ks (.meet (str "a") (.keyUp 1))), ("xs", each (m [("v", n)]))], dm [])]
 
 /-- The rows of a template's copies, with their header. -/
 def pathRowsTemplateCopy : IO Unit := do

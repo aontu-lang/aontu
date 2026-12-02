@@ -3896,14 +3896,15 @@ until the phase that encodes it lands.
    path was read: a path cleared the mark that has its target read
    again, the `key()`'s own among them, so the key was read again at
    the copy with the path written first and not otherwise. A path now
-   keeps every mark of a place that holds a call reading where it
-   stands, in what it's made of or in what a part of it read
-   (`readsPlaced` in `ts/src/val/RefVal.ts` and `go/ref.go`), so a
-   `key()` reads the key of the place its path stands in, in either
-   order, with the terms it was met with, `key() & "a"`, and inside an
-   operation or a call, `"p-" + key()`. The first commit kept the
-   call's own mark alone, and the review found that a literal met
-   with the key was then lost at the copy. The
+   keeps every mark of a place where one of them is a call reading
+   where it stands (`placed` in `ts/src/val/RefVal.ts`, `placedCall`
+   in `go/ref.go`), so a `key()` reads the key of the place its path
+   stands in, in either order, with the terms it was met with,
+   `key() & "a"`. The first commit kept the call's own mark alone, and
+   the review found that a literal met with the key was then lost at
+   the copy. A wider test, which also looked through what an operand
+   had read, was tried and taken back: it hid a copy of `hide(key())`
+   and made the keys of data a call had read again. The
    definition left a generator's template out of the copies
    (`Val.atUses`), so a path there read the target's value. No written
    position names an instance, so `Decls.placed` in
@@ -3920,9 +3921,9 @@ until the phase that encodes it lands.
    template, and so does a use of a definition, whose copy is an
    instance (#1137). `inlined_checkableA` and `tmplCopy_checkableA`
    keep the result terms the checker reads. Rows ti0 and tk0 on of
-   `test/spec/def-path.tsv`, 83 cases in the three modes, hold all
+   `test/spec/def-path.tsv`, 80 cases in the three modes, hold all
    three to it, each against the value the copy reads at the instance
-   and the one the place holds; 51 of the key rows fail on the ports
+   and the one the place holds; 42 of the key rows fail on the ports
    as they were. No generated row moved. Two hand-written rows did,
    both read three ways: `ref-reads-generated-key` of
    `test/spec/gen-key.tsv`, the first row of #1072, now `""`, and
@@ -3931,16 +3932,16 @@ until the phase that encodes it lands.
    reads the key of its own place now, as a written member always did
    and as the definition always answered; the row names the member's
    key by `key(3)`, and the old spelling stays as
-   `filter-in-pack-member-path-to-its-key`. Of 193 probe documents the
+   `filter-in-pack-member-path-to-its-key`. Of 207 probe documents the
    three agree on all but those of four families, which #1137 holds: a
    path to a member a generator made, a definition used in a template,
    a path inside one instance to a sibling, and the two spread rows of
    #1072. Four more are older than this ruling: a spread's template
    that reads a sibling it supplies (#691), a default written with `*`
    over such a map in a template (#1138), a relative path as the key
-   of a `pack` (ruling 7 of C2), and an operation that holds `key()`,
-   whose target's key TypeScript alone keeps at the top level and in a
-   template written before its target (#1141).
+   of a `pack` (ruling 7 of C2), and a `key()` inside an operation, a
+   call or `hide()`, whose target's key a path in a template still
+   keeps, with two orders where TypeScript and Go part (#1141).
 107. **A path in a `match` result not taken.** Raised by #984 and the
    probe of #1095, whose check is narrower than the definition's. **Ruled 2026-11-30 (the project's owner):
    the definition's rule is the contract.** Every path in
