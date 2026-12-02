@@ -13,6 +13,8 @@ const ctx_1 = require("./ctx");
 const type_1 = require("./type");
 const err_1 = require("./err");
 const RelateFuncVal_1 = require("./val/RelateFuncVal");
+const PrefVal_1 = require("./val/PrefVal");
+const keyorder_1 = require("./keyorder");
 const PathVal_1 = require("./val/PathVal");
 const ConjunctVal_1 = require("./val/ConjunctVal");
 const ListVal_1 = require("./val/ListVal");
@@ -601,6 +603,7 @@ class Unify {
                 // keyed by ref canon + source site, shared across a round's passes.
                 ;
                 uctx.snapmap = new Map();
+                uctx.untaken = new Map();
                 // NOTE: if true === res.done already, then this loop never needs to run.
                 const maxcc = uctx.budget.passes;
                 let prevCanon = undefined;
@@ -655,6 +658,15 @@ class Unify {
                 uctx = uctx.clone({ root: res });
             }
             rankSettled(uctx, res, new Set());
+            // A path in a match result not taken names something in the settled tree (ruling 107).
+            const untaken = uctx.untaken;
+            for (const at of [...untaken.keys()].sort(keyorder_1.cmpCodePoint)) {
+                for (const u of untaken.get(at)) {
+                    if ((0, PrefVal_1.namesNothing)(res, u.to)) {
+                        (0, err_1.makeNilErr)(uctx, 'no_path', u.ref).path = u.at;
+                    }
+                }
+            }
             // A link the output takes names something the document holds.
             for (const { link, at, put } of links) {
                 if (undefined === (0, RelateFuncVal_1.findAt)(res, link.linkto)) {

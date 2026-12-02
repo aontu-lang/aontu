@@ -1675,6 +1675,21 @@ first arm alone would answer. A waiting call in a result holds only the
 arm that takes it, and one in a spread's template inside a pattern
 holds nothing.
 
+**A path in a result not taken still has to name something.** A `match`
+evaluates only the result it takes, and every path the document writes
+has to name something all the same, so a typo in a branch that isn't
+taken is an error. A sibling term and the result taken count as
+supplying a member, and the result's own members and the data don't:
+`x: match(1, 2, {a: .d}, {a: 1})` is `no_path`, the same document with
+`& {d: 2}` beside the `match` stands, and `{a: .d, d: 5}` as the result
+not taken is `no_path` again. Three kinds of path read as they do
+anywhere: one at the top of `maybe()`, one in a `filter`'s condition,
+and a relative one in a generator's template, which each member reads.
+`when` and `nof` read their arguments the same way, so
+`x: when(true, {a: 1, b: .d}, 2)` is `no_path`. Rows `up0` on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
+to it.
+
 **A `match` binds no hole.** `match(_, …)` outside a generator's
 template is a hole nothing binds (see
 [The placeholder `_`](#the-placeholder-_)), so the document is an error

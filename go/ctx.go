@@ -6,6 +6,12 @@ import "strings"
 
 // Ctx carries unification state: the root Val (for path resolution,
 // once references are ported) and the collected error list.
+// A path a match result not taken holds, and the place it names (ruling 107).
+type untakenRef struct {
+	ref *RefVal
+	to  []string
+}
+
 type Ctx struct {
 	root Val
 	src  string
@@ -26,6 +32,8 @@ type Ctx struct {
 	dropped   bool
 	probe     bool
 	snapmap   map[string]Val
+	untaken   map[string][]untakenRef
+	trialRun  bool
 	slot      []string
 
 	toward *towardData

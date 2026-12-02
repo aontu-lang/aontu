@@ -4,6 +4,9 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.PrefVal = void 0;
 exports.prefInnerPeg = prefInnerPeg;
 exports.strayIn = strayIn;
+exports.strictRefs = strictRefs;
+exports.strictStray = strictStray;
+exports.namesNothing = namesNothing;
 const type_1 = require("../type");
 const unify_1 = require("../unify");
 const err_1 = require("../err");
@@ -33,6 +36,30 @@ function strayRef(v, which, at) {
         kids.reduce((found, kid) => found ??
             strayRef(kid, which, undefined === args ? undefined : n.path), undefined);
 }
+// The paths of a term nothing evaluates that still have to name something: none at the top of maybe(),
+// none in a filter's condition, and no relative one in a generator's template, which each member reads.
+function strictRefs(v, found, at, top, tmpl) {
+    const n = prefInnerPeg(v);
+    const args = n.pending?.args;
+    if (true === n.isRef) {
+        if (true !== top && (true !== tmpl || true === n.absolute)) {
+            found(n, at ?? n.path);
+        }
+    }
+    else if (true === n.isConjunct) {
+        n.peg.forEach((kid) => strictRefs(kid, found, undefined, top, tmpl));
+    }
+    else if (true === n.isMaybeFunc || true === n.isFilterFunc) {
+        strictRefs(n.peg[0], found, undefined, true === n.isMaybeFunc, tmpl);
+    }
+    else if (true === n.isBag || true === n.isOp || true === n.isFunc) {
+        const gen = true === n.isEachFunc || true === n.isPackFunc;
+        Object.values(n.peg).forEach((kid, i) => strictRefs(kid, found, undefined, false, tmpl || (gen && 0 < i)));
+    }
+    else {
+        (args ?? []).forEach((kid) => strictRefs(kid, found, n.path, false, tmpl));
+    }
+}
 // A list position is a number in one path and its digits in another.
 const under = (path, to) => path.every((p, i) => String(p) === String(to[i]));
 function strayIn(v, path) {
@@ -40,6 +67,15 @@ function strayIn(v, path) {
         const to = [].concat(ref.plainRefPath(at));
         return under(path, to) && namesNothing(v, to.slice(path.length));
     });
+}
+// The first such path into the place `path` that names no member of the value there, with where it stands.
+function strictStray(v, path) {
+    let stray = undefined;
+    strictRefs(v, (ref, at) => {
+        const to = [].concat(ref.plainRefPath(at));
+        stray = stray ?? (under(path, to) && namesNothing(v, to.slice(path.length)) ? [ref, at] : undefined);
+    });
+    return stray;
 }
 // A step to a member a settled value lacks, or into a nested default; one still waiting proves nothing.
 function namesNothing(v, parts) {
@@ -307,6 +343,6 @@ class PrefVal extends FeatureVal_1.FeatureVal {
         }
         return null == this.genrec ? val.gen(ctx) : (0, genrec_1.genHeld)(ctx, this);
     }
-} /* node:coverage ignore next 7 */
+} /* node:coverage ignore next 10 */
 exports.PrefVal = PrefVal;
 //# sourceMappingURL=PrefVal.js.map

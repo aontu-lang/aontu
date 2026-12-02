@@ -121,6 +121,14 @@ not yet built, or, where neither owns it, on the issue that tracks it:
   a definition used in a template, a path inside one instance to a
   sibling that reads its own place, and a spread that is a bare path or
   name to a map that holds a `key()` (#1137);
+- a `match` whose scrutinee the schema leaves open: the definition
+  reads any path into its place as naming nothing, an `error` whatever
+  the data is, where both ports read what a sibling and the result
+  taken supply (#1142);
+- a disjunction inside a `match` result, whose arm the definition holds
+  to its path where both ports let the arm fail, and a `filter` inside
+  a lone default, whose condition both ports report where the
+  definition lets it be (#1143);
 - a bare `open()` or a bare `close()` inside the argument of a call
   whose value doesn't hold it, as `copy`, `super` and `pref` hold
   theirs, or inside a trial, a selection's result or a link's template,

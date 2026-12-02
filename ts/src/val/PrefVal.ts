@@ -53,6 +53,33 @@ function strayRef(v: Val, which: (ref: any, at: any[]) => boolean, at?: any[]): 
 }
 
 
+// The paths of a term nothing evaluates that still have to name something: none at the top of maybe(),
+// none in a filter's condition, and no relative one in a generator's template, which each member reads.
+function strictRefs(v: Val, found: (ref: any, at: any[]) => void, at?: any[], top?: boolean, tmpl?: boolean): void {
+  const n: any = prefInnerPeg(v)
+  const args: any[] | undefined = n.pending?.args
+  if (true === n.isRef) {
+    if (true !== top && (true !== tmpl || true === n.absolute)) {
+      found(n, at ?? n.path)
+    }
+  }
+  else if (true === n.isConjunct) {
+    n.peg.forEach((kid: Val) => strictRefs(kid, found, undefined, top, tmpl))
+  }
+  else if (true === n.isMaybeFunc || true === n.isFilterFunc) {
+    strictRefs(n.peg[0], found, undefined, true === n.isMaybeFunc, tmpl)
+  }
+  else if (true === n.isBag || true === n.isOp || true === n.isFunc) {
+    const gen = true === n.isEachFunc || true === n.isPackFunc
+    Object.values(n.peg).forEach((kid: any, i: number) =>
+      strictRefs(kid, found, undefined, false, tmpl || (gen && 0 < i)))
+  }
+  else {
+    (args ?? []).forEach((kid: Val) => strictRefs(kid, found, n.path, false, tmpl))
+  }
+}
+
+
 // A list position is a number in one path and its digits in another.
 const under = (path: any[], to: any[]): boolean => path.every((p, i) => String(p) === String(to[i]))
 
@@ -62,6 +89,17 @@ function strayIn(v: Val, path: any[]): any {
     const to = ([] as any[]).concat(ref.plainRefPath(at))
     return under(path, to) && namesNothing(v, to.slice(path.length))
   })
+}
+
+
+// The first such path into the place `path` that names no member of the value there, with where it stands.
+function strictStray(v: Val, path: any[]): [any, any[]] | undefined {
+  let stray: [any, any[]] | undefined = undefined
+  strictRefs(v, (ref: any, at: any[]) => {
+    const to = ([] as any[]).concat(ref.plainRefPath(at))
+    stray = stray ?? (under(path, to) && namesNothing(v, to.slice(path.length)) ? [ref, at] : undefined)
+  })
+  return stray
 }
 
 
@@ -422,11 +460,14 @@ class PrefVal extends FeatureVal {
 
     return null == this.genrec ? val.gen(ctx) : genHeld(ctx, this)
   }
-} /* node:coverage ignore next 7 */
+} /* node:coverage ignore next 10 */
 
 
 export {
   PrefVal,
   prefInnerPeg,
   strayIn,
+  strictRefs,
+  strictStray,
+  namesNothing,
 }

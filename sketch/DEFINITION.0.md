@@ -3950,9 +3950,32 @@ until the phase that encodes it lands.
    the definition's rule is the contract.** Every path in
    a result not taken names something in the schema's final tree: a
    sibling conjunct and the taken result count, and the untaken result's
-   own members and the data do not. **Not yet built**: both ports
-   record the references of a result not taken and check them once the
-   passes are done, in place of #1095's check.
+   own members and the data do not. **Built 2026-12-02** in both ports.
+   A `match` evaluated only the result it took, so a path in another
+   was never read. When it selects, it now records the paths of the
+   results it doesn't take, placed where it stands (`taking` in
+   `ts/src/val/MatchFuncVal.ts`, `matchTaking` in `go/generate.go`),
+   and once the passes are done each one that names nothing in the
+   settled tree is `no_path` (`ts/src/unify.ts`, `go/unify.go`), as a
+   link's target is checked there. A trial's own run records none.
+   `strictRefs` in `ts/src/val/PrefVal.ts` and `go/pref.go` walks a
+   term nothing evaluates for the paths that must name something, as
+   `Decls.strictPaths` does: none at the top of `maybe()`, none in a
+   `filter`'s condition, and no relative one in the template of an
+   `each` or a `pack`, which each member reads. `when` and `nof`, alone
+   at their place, report a path into it that names nothing in their
+   argument once the document has settled, where they waited, the other
+   half of #984, taken from #1095 with the same walk. Rows up0 and uq0
+   on of `test/spec/def-path.tsv`, 62 cases in the three modes from
+   `spec/Oracle/UntakenPaths.lean`, hold both ports to the definition,
+   which didn't change; 102 of the 186 fail on the ports as they
+   were. No other row moved, generated or hand-written. Of 87 probe
+   documents the three agree on all but two families: a `match` whose
+   scrutinee the data settles, where the definition reads any path into
+   the place as naming nothing and the ports check the results in the
+   run with the data (#1142), and a disjunction inside a result, with a
+   `filter` inside a lone default (#1143). #1095 is superseded, and
+   #1096, stacked on it, still wants its own branch from `main`.
 
 108. **`at` under `maybe` beyond its whole argument.** Raised 2026-11-27
    by the definition of `at` (C1 of the lang refinement plan). In

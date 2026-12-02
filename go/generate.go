@@ -410,6 +410,33 @@ func outputOf(v Val, own any) Val {
 	return out
 }
 
+// The paths of the results not taken still have to name something once the document settles (ruling 107).
+func matchTaking(ctx *Ctx, args []Val, base []string, taken int) Val {
+	if nil != ctx.untaken && !ctx.trial {
+		refs := []untakenRef{}
+		last := len(args)
+		results := []int{}
+		if matchHasDefault(args) {
+			last--
+			results = append(results, last)
+		}
+		for ri := 2; ri < last; ri += 2 {
+			results = append(results, ri)
+		}
+		for _, ri := range results {
+			if ri != taken {
+				strictRefs(instanceClone(args[ri], base), func(r *RefVal) {
+					if to := r.plainRefPath(); nil != to {
+						refs = append(refs, untakenRef{r, to})
+					}
+				}, false, false)
+			}
+		}
+		ctx.untaken[strings.Join(base, "\x00")] = refs
+	}
+	return clonePath(args[taken], base)
+}
+
 func matchFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 	scrutinee := effectiveScrutinee(args[0])
 	last := len(args)
@@ -431,7 +458,7 @@ func matchFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 		if nil != output {
 			if admits, ok := admitsSettled(ctx, args[i], output, own, base); ok {
 				if admits && !sealedMiss(args[i], own) {
-					return clonePath(args[i+1], base)
+					return matchTaking(ctx, args, base, i+1)
 				}
 				continue
 			}
@@ -444,12 +471,12 @@ func matchFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 			// value rather than narrowing the scrutinee by the arm (see
 			// the TS MatchFuncVal header for why the design's `v & p & r`
 			// cannot be what a match is for).
-			return clonePath(args[i+1], base)
+			return matchTaking(ctx, args, base, i+1)
 		}
 	}
 
 	if matchHasDefault(args) {
-		return clonePath(args[len(args)-1], base)
+		return matchTaking(ctx, args, base, len(args)-1)
 	}
 
 	return makeNilErrFull(ctx, "match_none", f, nil, "resolve",

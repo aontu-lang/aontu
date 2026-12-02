@@ -8,6 +8,52 @@ each change affects.
 
 ## Unreleased
 
+### A path in a `match` result not taken, and under `when` and `nof`, has to name something
+
+#984, ruling 107. Both ports. Every path a document writes has to name
+something in the schema's own tree, wherever it's written, and the
+engines never read three places: a result a `match` doesn't take, and
+an argument of `when` or `nof` alone at its place. The definition
+always answered `error` there.
+
+| Document | Both engines before | Now, as the definition answers |
+|---|---|---|
+| `x: match(1, 2, {a: 1, b: .d}, 3)` | `valid` | `error`, `no_path` |
+| `x: match(1, 2, {a: $.zz}, {a: 1})` | `valid` | `error` |
+| `x: match(1, 2, {a: .d, d: 5}, {a: 1})`, the result's own member | `valid` | `error` |
+| `x: match(1, 2, {a: .d}, {a: 1}) & {d: 2}`, a sibling supplies it | `valid` | `valid` |
+| `x: match(1, 2, {a: .d}, {a: 1, d: 3})`, the result taken supplies it | `valid` | `valid` |
+| `x: match(1, 2, {a: .d}, {a: 1})` over the data `{"x": {"d": 2}}` | `valid` | `error` |
+| `x: when(true, {a: 1, b: .d}, 2)` | `incomplete` | `error` |
+| `x: nof(1, {a: 1, b: .d})` | `incomplete` | `error` |
+
+**A typo in a path inside a branch that isn't taken is now reported**,
+at the place the path stands, as `no_path`. A sibling conjunct and the
+result taken count as supplying a member, and the result's own members
+and the data don't, since the result isn't there.
+
+When a `match` selects, it records the paths of the results it doesn't
+take, placed where it stands (`taking` in `ts/src/val/MatchFuncVal.ts`,
+`matchTaking` in `go/generate.go`). Once the passes are done, each that
+names nothing in the settled tree is an error (`ts/src/unify.ts`,
+`go/unify.go`). A trial's own run records none. `when` and `nof` report
+such a path in their argument once the document has settled with
+nothing beside them. Three kinds of path are let be, as the definition
+lets them: one at the top of `maybe()`, one in a `filter`'s condition,
+and a relative one in the template of an `each` or a `pack`, which each
+member reads (`strictRefs` in `ts/src/val/PrefVal.ts` and `go/pref.go`).
+
+Rows up0 and uq0 on of `test/spec/def-path.tsv` hold both engines to
+it, 62 documents in the three modes, and no other row moved. The
+definition didn't change.
+
+Where the data settles the scrutinee, the results are checked in the
+run with the data, so a path nothing supplies is `invalid` there and
+not `error`, and the definition reads more as an error than it should
+beside such a `match` (#1142). A disjunction inside a result still lets
+its arm fail, as a member's does (#1143). #1095, the first attempt at
+this, is superseded.
+
 ### A copy in a template reads where its instance stands, and a path to a `key()` where the path stands
 
 #1105, ruling 106. Both ports and the definition. An instance of a

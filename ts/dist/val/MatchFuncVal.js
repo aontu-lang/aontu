@@ -117,6 +117,28 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
         }
         return true;
     }
+    // The paths of the results not taken still have to name something once the document settles (ruling 107).
+    taking(ctx, args, taken) {
+        const untaken = ctx.untaken;
+        if (undefined !== untaken && true !== ctx._trialMode) {
+            const refs = [];
+            const last = args.length - (this.hasDefault() ? 1 : 0);
+            const results = this.hasDefault() ? [last] : [];
+            for (let ri = 2; ri < last; ri += 2) {
+                results.push(ri);
+            }
+            for (const ri of results.filter((ri) => ri !== taken)) {
+                (0, PrefVal_1.strictRefs)(placed(args[ri], ctx), (ref, at) => {
+                    const to = ref.plainRefPath(at);
+                    if (undefined !== to) {
+                        refs.push({ ref, to, at });
+                    }
+                });
+            }
+            untaken.set(ctx.path.join('\u0000'), refs);
+        }
+        return placed(args[taken], ctx);
+    }
     resolve(ctx, args) {
         const scrutinee = effectiveScrutinee(args[0]);
         const dflt = this.hasDefault() ?
@@ -133,7 +155,7 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
                 !(0, admission_1.sealedMiss)(pattern, own) && (0, admission_1.admitsSettled)(ctx, pattern, output, own, this.path);
             if (undefined !== admits) {
                 if (admits) {
-                    return placed(args[i + 1], ctx);
+                    return this.taking(ctx, args, i + 1);
                 }
                 continue;
             }
@@ -142,11 +164,11 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
             // untouched for the next document that reads its canon.
             const met = (0, FuncBaseVal_1.trialUnify)(ctx, scrutinee.clone(ctx), pattern.clone(ctx));
             if (undefined !== met && ((0, FuncBaseVal_1.sameMembers)(scrutinee, met, ctx, true) || (open && below(args[0], pattern)))) {
-                return placed(args[i + 1], ctx);
+                return this.taking(ctx, args, i + 1);
             }
         }
         if (undefined !== dflt) {
-            return placed(dflt, ctx);
+            return this.taking(ctx, args, args.length - 1);
         }
         return (0, err_1.makeNilErr)(ctx, 'match_none', this, undefined, 'resolve', {
             value: scrutinee.canon,

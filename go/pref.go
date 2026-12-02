@@ -194,6 +194,61 @@ func strayRef(v Val, which func(*RefVal) bool) *RefVal {
 	return nil
 }
 
+// The paths of a term nothing evaluates that still have to name something: none at the top of maybe(),
+// none in a filter's condition, and no relative one in a generator's template, which each member reads.
+func strictRefs(v Val, found func(*RefVal), top, tmpl bool) {
+	switch n := prefInnerPeg(v).(type) {
+	case *RefVal:
+		if !top && (!tmpl || n.absolute) {
+			found(n)
+		}
+	case *ConjunctVal:
+		for _, kid := range n.peg {
+			strictRefs(kid, found, top, tmpl)
+		}
+	case *MapVal:
+		for _, k := range n.keys {
+			strictRefs(n.peg[k], found, false, tmpl)
+		}
+	case *ListVal:
+		for _, kid := range n.peg {
+			strictRefs(kid, found, false, tmpl)
+		}
+	case *PlusOpVal:
+		for _, kid := range n.peg {
+			strictRefs(kid, found, false, tmpl)
+		}
+	case *FuncVal:
+		if "maybe" == n.name || "filter" == n.name {
+			strictRefs(n.peg[0], found, "maybe" == n.name, tmpl)
+			return
+		}
+		gen := "each" == n.name || "pack" == n.name
+		for i, kid := range n.peg {
+			strictRefs(kid, found, false, tmpl || (gen && 0 < i))
+		}
+	case *ConstraintVal:
+		if nil != n.pending {
+			for _, kid := range n.pending.args {
+				strictRefs(kid, found, false, tmpl)
+			}
+		}
+	}
+}
+
+// The first such path into the place `path` that names no member of the value there.
+func strictStray(v Val, path []string) *RefVal {
+	var stray *RefVal
+	strictRefs(v, func(r *RefVal) {
+		to := r.plainRefPath()
+		if nil == stray && len(path) <= len(to) && slices.Equal(path, to[:len(path)]) &&
+			namesNothing(v, to[len(path):]) {
+			stray = r
+		}
+	}, false, false)
+	return stray
+}
+
 // A step to a member a settled value lacks, or into a nested default; one still waiting proves nothing.
 func namesNothing(v Val, parts []string) bool {
 	node := prefInnerPeg(v)
