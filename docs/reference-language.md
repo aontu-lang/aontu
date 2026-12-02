@@ -5652,6 +5652,14 @@ nothing when the same record arrives twice: `meta(number, {title:
 `meta(1,{"title":"a"},{"title":"b"})`. `deprecate()` records meet the
 same way.
 
+The definition states the union as `Record.union` in
+[`spec/Aontu/Annotation.lean`](../spec/Aontu/Annotation.lean):
+`Record.unionTexts_comm` proves it the same in either order, and
+`Record.unionTexts_idem` that a record arriving twice changes nothing.
+This is rule 052, built under ruling 100, and rows rd0 on of
+[`test/spec/def-gen.tsv`](../test/spec/def-gen.tsv) hold both engines
+to the canon it gives.
+
 **A disjunction keeps each member's record.** A member that fails
 takes its record with it, and a member dropped as a duplicate of
 another leaves its record on the one that stays, at every depth, so `1 |

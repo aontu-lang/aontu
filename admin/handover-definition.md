@@ -11,15 +11,15 @@ and the merged pull requests stay current, and this note does not.
 
 ## Where it stands
 
-- **Shared rows generated from the definition:** 41,789 of the 53,658
+- **Shared rows generated from the definition:** 41,812 of the 53,681
   rows in `test/spec/*.tsv` (77.9 %) are written by the oracle into the
   fourteen `test/spec/def-*.tsv` files, and both engines answer every
   one as the definition does. The ledger, `spec/ledger.tsv`, is empty.
   The share falls a little whenever engine work adds hand-written rows
   faster than the definition adds generated ones.
-- **The definition:** 25 modules in `spec/Aontu/`, 36,182 lines and
-  1,211 theorems, none resting on `sorry`. The oracle is
-  `spec/Oracle.lean` and 45 modules in `spec/Oracle/`, 14,651 lines.
+- **The definition:** 25 modules in `spec/Aontu/`, 36,437 lines and
+  1,224 theorems, none resting on `sorry`. The oracle is
+  `spec/Oracle.lean` and 46 modules in `spec/Oracle/`, 14,755 lines.
 - **The phases:** P0, P1, P3, P4 and P6 are marked landed. P5 and P7
   to P12 are partial. P2's row carries no status word; what is left of
   it is the seal gaps in the README's list, #1123, #1124 and #1128 among them.
@@ -31,7 +31,7 @@ state yet, with its issue, and is the place to start:
 | Phase | Left |
 |---|---|
 | P5, order and verdicts | of the 199 rows of `subsume.tsv` the subsume differential reads, 18 whose documents write a path, which the order doesn't read, and 44 where both engines commit and the order decides neither way (below); the proof that a verdict is independent of the order a document is written in, which the rows `od0` on and `mp0` on check by evaluation |
-| P7, the migration | rules 052, 054 and 062, which the definition states only as meaning or not at all; 052 is ruled into the definition (ruling 100) |
+| P7, the migration | rules 054 and 062, which the definition states only as meaning or not at all; 052 is stated now (ruling 100), but for the canon text of a number that is no integer and the records a disjunction's duplicate arms pool |
 | P8, calls on values | #1116 and #1117, where the mark of a parent type is lost or misplaced by a meet; #1118, `upper` over a default a meet folds away, which wants a ruling; #1119, `range` over a default, where both engines move; #1121, a list shorter than a list arm; the rest as its row in the plan lists it |
 | P9, generation | rows for a named table that names itself over a selection the data alone supplies, which the definition now answers and the oracle is too slow to generate (below); #1074; the `null-guard-generates` row of #1073 |
 | P10, names and documents | a `move` of a list's element (#668); the bundled vocabularies and the `aontu:` models as documents; #1072, what is left of the `key()` cluster, and #1105 (below) |
@@ -249,16 +249,16 @@ and the definition of both is owed: they are gaps here now.
 ## What the maintainer ruled on 2026-11-30
 
 Every question that waited was ruled on 2026-11-30, and each is in the
-plan's §7 as rulings 97 to 107. Rulings 99, 101 and 103 are built,
-and the others aren't built yet. Two went otherwise than recommended,
-#997 and rule 052.
+plan's §7 as rulings 97 to 107. Rulings 98 to 101, 103 and 105 are
+built, each as far as its row says, and 97, 102, 104, 106 and 107 aren't
+built yet. Two went otherwise than recommended, #997 and rule 052.
 
 | Question | Ruled | Who moves |
 |---|---|---|
 | #997, a bare `open()` met with `close()` | they cannot unify: `open() & close(..)` in one meet is an error, in a call's argument or outside it; `open()` still lifts a seal that reaches it through a path, a copy or a name | both engines and the definition, with the rows that hold such a meet as `valid` |
 | #998, a bare `close()` and the value its place ends up with | it seals that value, whichever call made it | the definition: built for a path's copy and for `copy`, `super` and `pref`, with rows sv0 on of `def-path.tsv`; what is left, in the engines and the definition, is #1128 |
 | #1026, a preference under `+` | `&` distributes over `\|`: `(*1 \| string) & integer` is left with its one preferred arm, which `+` reads as its value, and a written `*1 \| integer` is a choice, so `+` waits | the definition, on both forms: built, with rows po0 on of `def-path.tsv` |
-| rule 052, how two `meta()` records merge | the definition states it | the definition, with generated rows |
+| rule 052, how two `meta()` records merge | the definition states it | the definition: built, as `Record.union`, with rows rd0 on of `def-gen.tsv`, the first generated `canon` rows |
 | #1058, a `match` pattern written as a path | it reads its target where the target stands | TypeScript and the definition: built, with rows pp0 on of `def-path.tsv` |
 | #1061, `view`, `reaches` and `graph` where no arm is preferred | they read every arm | both engines, and the rows that pin the links as undecided |
 | #1070, a list literal as a `match` or `filter` pattern | sealed to its own length | the definition: built, as the reader's convention, with rows pl0 on of `def-path.tsv` |

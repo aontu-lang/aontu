@@ -8,6 +8,35 @@ each change affects.
 
 ## Unreleased
 
+### The definition states how two records meet
+
+Rule 052, ruling 100. The definition. Two `meta()` records that reach
+one value meet as their union, and so do two `deprecate()` records:
+each key holds every value either record holds, each once, the keys and
+each key's values in the code-point order of their canon text. Both
+engines have read them so, and only their hand-written rows said it.
+
+`Record.union` in `spec/Aontu/Annotation.lean` is that union, and
+`Record.unionTexts` the union as canon writes it.
+`Record.unionTexts_comm` proves it the same in either order,
+`Record.unionTexts_idem` that a record arriving twice changes nothing,
+and `Record.union_texts` that the values are the ones the texts spell.
+The meet leaves each rider's record as a layer on the value, which
+`Val.riderRecords` reads, and `Record.layers` writes a union back as
+canon does, the first record holding each key's first value: `meta`
+with a record to each layer, `deprecate` as a call to each.
+`Data.canon?` is the canon text of a record's value where the
+definition states it: an integer, a string as JSON writes it, a
+boolean, `null`, and a list and a map of those.
+
+Rows rd0 on of `test/spec/def-gen.tsv` hold both engines to it, 23
+documents, each with the canon both must write. They are the first
+`canon` rows the oracle generates. Neither engine moves.
+
+Two things are not stated yet: the canon text of a number that is no
+integer, and how the arms of a disjunction pool their records where one
+drops as another's duplicate.
+
 ### The definition seals the value a bare `close()` ends up with
 
 #998, ruling 98. The definition. A bare `close()` seals the value its
