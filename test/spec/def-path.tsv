@@ -9339,6 +9339,18 @@ tp146	verdict	"n": 10, "x": {"n": integer, "m": (.n) + (1)}, "y": [$.x.m]	{}	{"v
 tp147	verdict	"n": 10, "x": {"n": integer, "m": hide((.n) + (1))}, "y": $.x.m	{}	{"verdict":"incomplete"}
 tp148	verdict	"n": 10, "x": {"n": integer, "m": hide((.n) + (1))}, "y": $.x.m	{}	{"verdict":"incomplete","opts":{"noFill":true}}
 tp149	verdict	"n": 10, "x": {"n": integer, "m": hide((.n) + (1))}, "y": $.x.m	{}	{"verdict":"valid","opts":{"partial":true}}
+tp150	verdict	"a": 5, "x": {"a": 1, "t": sum([..a, 2])}, "y": $.x.t	{"y": 3}	{"verdict":"valid"}
+tp151	verdict	"a": 5, "x": {"a": 1, "t": sum([..a, 2])}, "y": $.x.t	{"y": 3}	{"verdict":"incomplete","opts":{"noFill":true}}
+tp152	verdict	"a": 5, "x": {"a": 1, "t": sum([..a, 2])}, "y": $.x.t	{"y": 3}	{"verdict":"valid","opts":{"partial":true}}
+tp153	verdict	"a": 5, "x": {"a": 1, "t": sum([..a, 2])}, "y": $.x.t	{"y": 7}	{"verdict":"invalid"}
+tp154	verdict	"a": 5, "x": {"a": 1, "t": sum([..a, 2])}, "y": $.x.t	{"y": 7}	{"verdict":"invalid","opts":{"noFill":true}}
+tp155	verdict	"a": 5, "x": {"a": 1, "t": sum([..a, 2])}, "y": $.x.t	{"y": 7}	{"verdict":"invalid","opts":{"partial":true}}
+tp156	verdict	"y": $.x.m, "n": 10, "x": {"n": 1, "m": copy(.n)}	{"y": 1}	{"verdict":"valid"}
+tp157	verdict	"y": $.x.m, "n": 10, "x": {"n": 1, "m": copy(.n)}	{"y": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+tp158	verdict	"y": $.x.m, "n": 10, "x": {"n": 1, "m": copy(.n)}	{"y": 1}	{"verdict":"valid","opts":{"partial":true}}
+tp159	verdict	"y": $.x.m, "n": 10, "x": {"n": 1, "m": copy(.n)}	{"y": 10}	{"verdict":"invalid"}
+tp160	verdict	"y": $.x.m, "n": 10, "x": {"n": 1, "m": copy(.n)}	{"y": 10}	{"verdict":"invalid","opts":{"noFill":true}}
+tp161	verdict	"y": $.x.m, "n": 10, "x": {"n": 1, "m": copy(.n)}	{"y": 10}	{"verdict":"invalid","opts":{"partial":true}}
 tq0	verdict	"l": [7, 8], "x": {"l": [1, 2], "m": each(.l, _)}, "y": $.x.m	{"y": [1, 2]}	{"verdict":"valid"}
 tq1	verdict	"l": [7, 8], "x": {"l": [1, 2], "m": each(.l, _)}, "y": $.x.m	{"y": [1, 2]}	{"verdict":"incomplete","opts":{"noFill":true}}
 tq2	verdict	"l": [7, 8], "x": {"l": [1, 2], "m": each(.l, _)}, "y": $.x.m	{"y": [1, 2]}	{"verdict":"valid","opts":{"partial":true}}
@@ -9363,3 +9375,9 @@ tq20	verdict	"n": 10, "x": {"n": 1, "m": match(.n, 1, "one", "other")}, "y": $.x
 tq21	verdict	"y": $.x.m, "n": 10, "x": {"n": 1, "m": match(.n, 1, "one", "other")}	{"y": "one"}	{"verdict":"valid"}
 tq22	verdict	"y": $.x.m, "n": 10, "x": {"n": 1, "m": match(.n, 1, "one", "other")}	{"y": "one"}	{"verdict":"incomplete","opts":{"noFill":true}}
 tq23	verdict	"y": $.x.m, "n": 10, "x": {"n": 1, "m": match(.n, 1, "one", "other")}	{"y": "one"}	{"verdict":"valid","opts":{"partial":true}}
+tq24	verdict	"x": {"m": join([*(key(1))], "-")}, "y": $.x.m	{"y": "y"}	{"verdict":"valid"}
+tq25	verdict	"x": {"m": join([*(key(1))], "-")}, "y": $.x.m	{"y": "y"}	{"verdict":"incomplete","opts":{"noFill":true}}
+tq26	verdict	"x": {"m": join([*(key(1))], "-")}, "y": $.x.m	{"y": "y"}	{"verdict":"valid","opts":{"partial":true}}
+tq27	verdict	"x": {"m": join([*(key(1))], "-")}, "y": $.x.m	{"y": "m"}	{"verdict":"invalid"}
+tq28	verdict	"x": {"m": join([*(key(1))], "-")}, "y": $.x.m	{"y": "m"}	{"verdict":"invalid","opts":{"noFill":true}}
+tq29	verdict	"x": {"m": join([*(key(1))], "-")}, "y": $.x.m	{"y": "m"}	{"verdict":"invalid","opts":{"partial":true}}

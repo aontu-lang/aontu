@@ -541,6 +541,10 @@ func pendingCall(v Val) bool {
 			}
 		}
 	case *FuncVal:
+		// A wrapper's value is its argument, as `copy`'s is: what a map holds there a copy reads again.
+		if (wrapperFuncs[n.name] || "copy" == n.name) && 0 < len(n.peg) {
+			return isRef(n.peg[0]) || pendingCall(n.peg[0])
+		}
 		return DONE != n.dc && "pref" != n.name && !placedCall(n)
 	case *PlusOpVal:
 		return DONE != n.dc && !placedCall(n)
@@ -551,8 +555,13 @@ func pendingCall(v Val) bool {
 // placedCall: whether a value holds, at any depth, a call that reads where it
 // stands; a path aside, which a copy reads again by its own rule.
 func placedCall(v Val) bool {
-	if f, ok := v.(*FuncVal); ok && "relate" == f.name {
-		return true
+	switch n := v.(type) {
+	case *FuncVal:
+		if "relate" == n.name {
+			return true
+		}
+	case *PrefVal:
+		return placedCall(n.peg)
 	}
 	return pathFuncBy(v, placedCall, func(*RefVal) bool { return false })
 }

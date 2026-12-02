@@ -35,7 +35,7 @@ import { StringVal } from './StringVal'
 import { IntegerVal } from './IntegerVal'
 import { NumberVal } from './NumberVal'
 import { ConjunctVal } from './ConjunctVal'
-import { trialUnify } from './FuncBaseVal'
+import { trialUnify, WRAPPERS } from './FuncBaseVal'
 import { VarVal } from './VarVal'
 import { FeatureVal } from './FeatureVal'
 import { repathInstance } from './Val'
@@ -193,6 +193,10 @@ const readsAsBag = (t: any): boolean => true === throughWrap(t)?.isMap || true =
 function pendingCall(v: any): boolean {
   if (true === v.isConjunct && Array.isArray(v.peg)) {
     return v.peg.some((t: any) => pendingCall(t))
+  }
+  // A wrapper's value is its argument, as `copy`'s is: what a map holds there a copy reads again.
+  if (true === v.isFunc && (WRAPPERS.has(v.funcname()) || true === v.isCopyFunc) && null != v.peg[0]) {
+    return true === v.peg[0].isRef || pendingCall(v.peg[0])
   }
   return (true === v.isFunc || true === v.isOp) && !v.done && true !== v.isPrefFunc && !placed(v)
 }
@@ -357,7 +361,6 @@ class RefVal extends FeatureVal {
 
   // A relative path in a link's template, which reads where the template lands (ruling 50).
   lands: boolean = false
-  // A path that waits for a call still to be made at its target's top: a bag reports it as it reports the call.
   waits: boolean = false
   template: boolean = false
   prefix: boolean = false

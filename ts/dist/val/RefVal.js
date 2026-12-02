@@ -153,6 +153,10 @@ function pendingCall(v) {
     if (true === v.isConjunct && Array.isArray(v.peg)) {
         return v.peg.some((t) => pendingCall(t));
     }
+    // A wrapper's value is its argument, as `copy`'s is: what a map holds there a copy reads again.
+    if (true === v.isFunc && (FuncBaseVal_1.WRAPPERS.has(v.funcname()) || true === v.isCopyFunc) && null != v.peg[0]) {
+        return true === v.peg[0].isRef || pendingCall(v.peg[0]);
+    }
     return (true === v.isFunc || true === v.isOp) && !v.done && true !== v.isPrefFunc && !placed(v);
 }
 function placed(v) {
@@ -287,7 +291,6 @@ class RefVal extends FeatureVal_1.FeatureVal {
         this.rxc = 0;
         // A relative path in a link's template, which reads where the template lands (ruling 50).
         this.lands = false;
-        // A path that waits for a call still to be made at its target's top: a bag reports it as it reports the call.
         this.waits = false;
         this.template = false;
         this.prefix = false;

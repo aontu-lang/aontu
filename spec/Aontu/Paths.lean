@@ -377,14 +377,17 @@ list, a disjunction, a default, written with `*` or as a call, or a
 leaf, and where it is a meet, a rider, a link, a call, an atom or a
 selection, the tops of what it is made of. A call or an operation,
 alone or met with others, is what a place computes its own value by,
-and its operands stand at the top with it. -/
+and its operands stand at the top with it. The data a call reads
+(`Fn.readsData`) is an operand whole, a list written there too, so it
+holds nothing beneath. -/
 def Val.tops : Val → List Val
   | .meet a b => a.tops ++ b.tops
   | .ride _ v _ => v.tops
   | .link v _ => v.tops
   | .call .pref args => [.call .pref args]
   | .call .super args => [.call .super args]
-  | .call _ args => topsItems args
+  | .call _ [] => []
+  | .call f (a :: rest) => (if f.readsData then [] else a.tops) ++ topsItems rest
   | .len c => c.tops
   | .nof n cs => n.tops ++ topsItems cs
   | .must c _ => c.tops

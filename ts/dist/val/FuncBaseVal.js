@@ -1,7 +1,7 @@
 "use strict";
 /* Copyright (c) 2021-2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.FuncBaseVal = void 0;
+exports.WRAPPERS = exports.FuncBaseVal = void 0;
 exports.trialUnify = trialUnify;
 exports.sameMembers = sameMembers;
 exports.feeding = feeding;
@@ -81,6 +81,7 @@ function trialUnify(ctx, a, b) {
     return 0 < trialErr.length || out.isNil ? undefined : out;
 }
 const WRAPPERS = new Set(['meta', 'deprecate', 'ident', 'type', 'hide', 'close', 'open']);
+exports.WRAPPERS = WRAPPERS;
 // A rider, a mark or a seal around a container holding a hole: no call.
 function wrapsBag(v) {
     const inner = true === v?.isFunc && WRAPPERS.has(v.funcname()) ? v.peg[0] : undefined;
@@ -333,6 +334,6 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
     deferResolve(_ctx, _args) {
         return false;
     }
-} /* node:coverage ignore next 8 */
+} /* node:coverage ignore next 9 */
 exports.FuncBaseVal = FuncBaseVal;
 //# sourceMappingURL=FuncBaseVal.js.map

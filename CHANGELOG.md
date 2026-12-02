@@ -48,7 +48,13 @@ top is read by what its bodies hold beneath theirs (`Decls.deepName`).
 In each engine a path waits for a call or an operation still to be made
 at the top of its target (`pendingCall` in `ts/src/val/RefVal.ts` and
 `go/ref.go`), a default and a call that reads where it stands, `key()`,
-`path()`, `move()`, `super()` and `relate()`, aside.
+`path()`, `move()`, `super()` and `relate()`, aside. A call that only
+wraps a value, `close`, `open`, `copy`, `hide`, `type`, `meta`,
+`deprecate` or `ident`, computes nothing of its own, so the path looks
+through it: a sealed map is copied, its members read again where the
+copy stands, and `copy(.n)` waits as `.n` does. The data a call reads,
+the bag of a fold or the source of a generator, is its operand whole,
+so `t: sum([..a, 2])` is read where `t` stands.
 
 Where the data has yet to supply an operand, the call can't be made
 and the path waits with it. `aontu vet` reports such a path as it
@@ -58,10 +64,13 @@ the definition reads it. A path that waited on a hidden value,
 the document as `invalid`.
 
 Rows tp0 and tq0 on of `test/spec/def-path.tsv` hold the three to it,
-58 cases in the three modes, each against the value the place holds
+64 cases in the three modes, each against the value the place holds
 and the one a copy would make, with the path written before its target
-too. No other row changed, generated or hand-written. 86 probe
-documents agree three ways.
+too, and four rows of `test/spec/ref.tsv` hold a wrapped map whose
+member can never be made. No other row changed, generated or
+hand-written. Of 135 probe documents the three agree on all but three,
+a place that holds a call at its top and reads its own place beneath as
+well, which is older than this change and filed as #1136.
 
 #1073 keeps its two other rows, a link to a member of a relation and a
 recursion guarded by a default.

@@ -245,6 +245,16 @@ copy-rereads-beside-a-named-kind	gen	%M = number\n%N = %M\na: {x: 2, b: {v: ..x 
 copy-rereads-beside-a-late-name	gen	a: {x: 2, b: {v: ..x & %N}}\nc: {x: 3, d: $.a.b}\n%N = %M\n%M = number	{"a":{"b":{"v":2},"x":2},"c":{"d":{"v":3},"x":3}}
 copy-rereads-a-call-in-a-name-written-first	gen	%T = {v: add(..x, 1)}\nx: 1\na: {x: 2, b: %T}	{"a":{"b":{"v":3},"x":2},"x":1}
 copy-rereads-a-call-in-a-name-written-last	gen	x: 1\na: {x: 2, b: %T}\n%T = {v: add(..x, 1)}	{"a":{"b":{"v":3},"x":2},"x":1}
+# A path reads the value a place computes at its top where the place
+# stands (ruling 104), which rows tp0 on of def-path.tsv hold. A call
+# that only wraps a value is looked through: a sealed map, a `copy` and
+# an annotated map are copied, and what the map holds is read again
+# where the copy stands, though its member can never be made at the
+# target.
+copy-rereads-a-sealed-map-whose-member-waits	gen	n: 10\nx: {n: type(integer), m?: close({k: ..n + 1})}\ny: $.x.m	{"n":10,"x":{},"y":{"k":11}}
+copy-rereads-a-sealed-map-ref-first	gen	y: $.x.m\nn: 10\nx: {n: type(integer), m?: close({k: ..n + 1})}	{"n":10,"x":{},"y":{"k":11}}
+copy-rereads-a-copied-map-whose-member-waits	gen	n: 10\nx: {n: type(integer), m?: copy({k: ..n + 1})}\ny: $.x.m	{"n":10,"x":{},"y":{"k":11}}
+copy-rereads-an-annotated-map-whose-member-waits	gen	n: 10\nx: {n: type(integer), m?: meta({k: ..n + 1}, {title: "t"})}\ny: $.x.m	{"n":10,"x":{},"y":{"k":11}}
 #
 # A FOLD OVER A RELATIVE PATH (#944). A copy makes sum, least, greatest,
 # sort, pick and join again where it stands, as it does any call over a

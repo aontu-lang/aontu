@@ -11,15 +11,15 @@ and the merged pull requests stay current, and this note does not.
 
 ## Where it stands
 
-- **Shared rows generated from the definition:** 41,998 of the 53,888
+- **Shared rows generated from the definition:** 42,016 of the 53,910
   rows in `test/spec/*.tsv` (77.9 %) are written by the oracle into the
   fourteen `test/spec/def-*.tsv` files, and both engines answer every
   one as the definition does. The ledger, `spec/ledger.tsv`, is empty.
   The share falls a little whenever engine work adds hand-written rows
   faster than the definition adds generated ones.
-- **The definition:** 25 modules in `spec/Aontu/`, 36,544 lines and
+- **The definition:** 25 modules in `spec/Aontu/`, 36,547 lines and
   1,223 theorems, none resting on `sorry`. The oracle is
-  `spec/Oracle.lean` and 47 modules in `spec/Oracle/`, 14,916 lines.
+  `spec/Oracle.lean` and 47 modules in `spec/Oracle/`, 14,928 lines.
 - **The phases:** P0, P1, P3, P4 and P6 are marked landed. P5 and P7
   to P12 are partial. P2's row carries no status word; what is left of
   it is the seal gaps in the README's list, #1123, #1124 and #1128 among them.

@@ -21,7 +21,10 @@ list; `copy` of the path; and a string built from a sibling. Then what
 a copy still reads again where it stands: a default at the top, a
 member of a map and an element of a list. And a place whose operand
 the data supplies: with no data the path waits as the call does, alone,
-in a list and under `hide`, and with the data it reads the value. -/
+in a list and under `hide`, and with the data it reads the value. Last,
+what stands at the top: a fold over a list written in place, whose
+elements are its operands, and `copy` of a relative path, written
+after its path. -/
 def placeTopCases : List (Decls × Val × Data) :=
   let n1 : Val := rel 1 ["n"]
   let plus (a b : Val) : Val := c .plus [a, b]
@@ -81,7 +84,13 @@ def placeTopCases : List (Decls × Val × Data) :=
       ("y", p ["x", "l"])], y (jl [js "A"])),
     ([], wait op (p ["x", "m"]), dm []), ([], wait op (p ["x", "m"]), n1y (j 2)),
     ([], wait op (p ["x", "m"]), n1y (j 11)),
-    ([], wait op (lst [p ["x", "m"]]), dm []), ([], wait (hide op) (p ["x", "m"]), dm [])]
+    ([], wait op (lst [p ["x", "m"]]), dm []), ([], wait (hide op) (p ["x", "m"]), dm []),
+    ([], m [("a", int 5), ("x", m [("a", int 1), ("t", c .sum [lst [rel 2 ["a"], int 2]])]),
+      ("y", p ["x", "t"])], y (j 3)),
+    ([], m [("a", int 5), ("x", m [("a", int 1), ("t", c .sum [lst [rel 2 ["a"], int 2]])]),
+      ("y", p ["x", "t"])], y (j 7)),
+    ([], m [("y", p ["x", "m"]), ("n", int 10), ("x", x (c .copy [n1]))], y (j 1)),
+    ([], m [("y", p ["x", "m"]), ("n", int 10), ("x", x (c .copy [n1]))], y (j 10))]
 
 set_option maxRecDepth 8192 in
 theorem placeTopCases_checkable : ∀ c ∈ placeTopCases,
@@ -94,7 +103,8 @@ theorem place_top_verdict_exact : ∀ c ∈ placeTopCases, ∀ (m : Mode) (v : V
 /-- The same for a place whose top is a generator or a selection over a
 relative path: `each`, `pack` and `filter` over a sibling, and a
 `match` whose scrutinee is one, each written after its target and
-before it. -/
+before it; and a `join` whose list holds a default of `key()`, which
+reads where it stands, so that a copy makes the call again. -/
 def placeTopCallCases : List (Decls × Val × Data) :=
   let l1 : Val := rel 1 ["l"]
   let seq (v : Val) : Val :=
@@ -110,4 +120,6 @@ def placeTopCallCases : List (Decls × Val × Data) :=
     ([], seq (.filter l1 (.min (.num (.integer ⟨2, by decide⟩)))), y (jl [j 7, j 8])),
     ([], sel (pick (rel 1 ["n"])), y (js "one")), ([], sel (pick (rel 1 ["n"])), y (js "other")),
     ([], m [("y", p ["x", "m"]), ("n", int 10), ("x", m [("n", int 1), ("m", pick (rel 1 ["n"]))])],
-      y (js "one"))]
+      y (js "one")),
+    ([], m [("x", m [("m", c .join [lst [.pref 1 (.keyUp 1)], str "-"])]), ("y", p ["x", "m"])], y (js "y")),
+    ([], m [("x", m [("m", c .join [lst [.pref 1 (.keyUp 1)], str "-"])]), ("y", p ["x", "m"])], y (js "m"))]

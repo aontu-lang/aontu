@@ -3842,14 +3842,19 @@ until the phase that encodes it lands.
    still to be made at the top of its target (`pendingCall` in
    `ts/src/val/RefVal.ts` and `go/ref.go`), a default and a call that
    reads where it stands, `key()`, `path()`, `move()`, `super()` and
-   `relate()`, aside. A path that waits so, or on a `hide()` or a
+   `relate()`, aside, and looks through a call that only wraps a
+   value, `close`, `open`, `copy` and the riders, to what it wraps. The
+   data a call reads (`Fn.readsData`) stands at the top whole, a list
+   written there too. A path that waits so, or on a `hide()` or a
    `type()` still to settle, is reported as the call it waits for is,
    incomplete, where the second was a reference error and so `invalid`
    (`waits` on the path, `bagGenable` in `ts/src/val/BagVal.ts`,
    `genable` in `go/mapval.go`). Rows tp0 and tq0 on of `test/spec/def-path.tsv`,
-   58 cases in the three modes, hold all three to it, each against the
-   value the place holds and the one a copy would make: 86 probe
-   documents, and 17 more with data, agree three ways. No other row moved, generated or
+   64 cases in the three modes, hold all three to it, each against the
+   value the place holds and the one a copy would make, with four rows of
+   `ref.tsv` for a wrapped map whose member can never be made. Of 135
+   probe documents the three agree on all but three, a place that holds
+   a call at its top and reads its own place beneath as well (#1136). No other row moved, generated or
    hand-written. #1073 keeps its two other rows,
    `atom-relation-member-is-a-link-target` and `null-guard-generates`.
 105. **`close()` and a spread's template.** Raised by #1103: the
