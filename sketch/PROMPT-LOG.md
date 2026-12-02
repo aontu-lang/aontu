@@ -2783,3 +2783,9 @@ why has the session not been renamed as per [redacted: session set-up] instructi
 ```text
 why has the session not been renamed as per [redacted: session set-up] instructions? ask me for rulings
 ```
+
+## 2026-12-02 17:39:38 UTC · Claude Code · session_01U3n7wTuupT8S9CjEkAbrpe
+
+```text
+fix the links
+```
