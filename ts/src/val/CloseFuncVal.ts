@@ -47,7 +47,7 @@ class CloseFuncVal extends FuncBaseVal {
       return this.place(new SealVal({ closed: true } as any, ctx))
     }
 
-    sealBag(argval, true)
+    sealBag(argval, true, false, ctx)
 
     return argval
   }

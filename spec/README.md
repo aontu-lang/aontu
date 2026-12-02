@@ -132,6 +132,13 @@ not yet built, or, where neither owns it, on the issue that tracks it:
   under `open()`: P2 keeps the seal the template writes on every member
   it reaches, where both ports lift it on a member the map declares and
   keep it on one the data adds;
+- a member a sealed map or list declares beside a spread, which the
+  reader seals as it is written, before the template reaches it, so
+  that one with fewer keys than the template is an error, where both
+  ports give it the template's keys and seal it then (#1123);
+- a level that arrives by a name, a path, a meet or a call under
+  `close(v)`, which the reader leaves open, where both ports seal a
+  member that arrives so and leave a template as written (#1124);
 - a selection inside a recursive name's body whose scrutinee or source
   the body leaves open, `v: match(.kind, ...)` beside `kind: string`,
   which the definition reads with the data at each use the data

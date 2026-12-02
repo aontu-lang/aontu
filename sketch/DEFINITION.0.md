@@ -3767,9 +3767,27 @@ until the phase that encodes it lands.
 105. **`close()` and a spread's template.** Raised by #1103: the
    definition seals every level `close()` holds, and both ports leave a
    spread's template open. **Ruled 2026-11-30 (the project's owner): it seals the
-   template.** **Not yet built**: both ports move, and the row
-   `self-spread-residue-closed` of the subsume contract is no longer
-   awaited.
+   template.** **Built 2026-12-02** in both ports. The definition's
+   reader seals the literal maps and lists `close()` holds, so each
+   port seals a template written as one: `sealTree` in
+   `ts/src/val/SealVal.ts` and in `go/seal.go` holds it as a sealed
+   copy, a template of its own to the members that met the open one,
+   and the sealed bag meets it again, so a member the value declares
+   meets the seal as one the data adds does. `open()` around the value
+   leaves the template's seal, as `Val.unseal` does, and `open()`
+   around the template holds it open. The parent type of a bag keeps a
+   template written as `close(t)`, sealed, where both ports read it as
+   `any` (`superTemplate`). A template that is a name, a path, a meet
+   or a call is left as written, as the reader leaves it, where a
+   member that arrives so is sealed by both ports: #1124 asks for a
+   ruling. Rows ct0 to ct146 of `test/spec/def-path.tsv`, with
+   `close-seals-a-list-template` on of `test/spec/seal.tsv` and
+   `vet-close-seals-a-template` on of `test/spec/vet.tsv` for the
+   spelling with no inner `close`, which the oracle's printer never
+   writes; the row `self-spread-residue-closed` of the subsume contract
+   is no longer awaited, and no other row changed. One finding has no
+   row: the definition seals a member the sealed value declares before
+   its template reaches it (#1123).
 106. **A path to a `key()` in a generator's template, and to a key a
    generator made.** Raised by #1105, with the first row of #1072: both
    ports read the target's text there, where a written member and a

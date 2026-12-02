@@ -1052,7 +1052,7 @@ func superOf(path []string, v Val) Val {
 		out.closed = tv.closed
 		out.optional = append([]string{}, tv.optional...)
 		if tv.spread != nil {
-			out.spread = superOf(append(cp(path), "&"), tv.spread)
+			out.spread = superTemplate(append(cp(path), "&"), tv.spread)
 		}
 		for _, k := range tv.keys {
 			out.set(k, superOf(append(cp(path), k), tv.peg[k]))
@@ -1069,7 +1069,7 @@ func superOf(path []string, v Val) Val {
 		out.site.sp, out.site.spu, out.site.url = tv.site.sp, tv.site.spu, tv.site.url
 		out.closed = tv.closed
 		if tv.spread != nil {
-			out.spread = superOf(append(cp(path), "&"), tv.spread)
+			out.spread = superTemplate(append(cp(path), "&"), tv.spread)
 		}
 		return out
 
@@ -1134,6 +1134,14 @@ func superOf(path []string, v Val) Val {
 		return liftAt(path, v, sup)
 	}
 	return liftAt(path, v, top())
+}
+
+// A template written as `close(t)` lifts as `t` does, sealed still (ruling 105).
+func superTemplate(path []string, t Val) Val {
+	if f, ok := t.(*FuncVal); ok && "close" == f.name && 1 == len(f.peg) {
+		return liftAt(path, t, newFunc("close", []Val{superOf(path, f.peg[0])}))
+	}
+	return superOf(path, t)
 }
 
 // A leaf super makes stands where the value it lifts did, as a container does.
@@ -1286,7 +1294,7 @@ func setClosed(ctx *Ctx, f *FuncVal, args []Val, closed bool) Val {
 		s.path = f.path
 		return s
 	}
-	sealBag(args[0], closed, false)
+	sealBag(args[0], closed, false, closed)
 	return args[0]
 }
 

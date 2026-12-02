@@ -71,16 +71,28 @@ function sealCjo(closed: boolean): number {
 
 // Closing is recursive, except into a subtree an explicit `open()`
 // holds; opening is recursive and marks each bag so a later close stops.
-function sealTree(v: any, closed: boolean, dir: boolean = false): void {
+// Given a context, a literal template is sealed too: a copy, new to the members that met it open, which its bag meets again (ruling 105).
+function sealTree(v: any, closed: boolean, dir: boolean = false, ctx?: AontuContext): boolean {
   if ((true !== v?.isMap && true !== v?.isList) || (closed && true === v.opened)) {
-    return
+    return false
   }
   v.closed = closed
   v.opened = !closed
   v.dirSealed = closed && dir
-  for (const key of Object.keys(v.peg)) {
-    sealTree(v.peg[key], closed, dir)
+  const cj: any = v.spread.cj
+  let again = undefined !== ctx && (true === cj?.isMap || true === cj?.isList) && true !== cj.closed
+  if (again) {
+    v.spread.cj = cj.clone(ctx, { path: cj.path })
+    v.spread.cj._sid = undefined
+    sealTree(v.spread.cj, true, false, ctx)
   }
+  for (const key of Object.keys(v.peg)) {
+    again = sealTree(v.peg[key], closed, dir, ctx) || again
+  }
+  if (again) {
+    v.dc = 0
+  }
+  return again
 }
 
 
@@ -109,10 +121,10 @@ function fixSeals(v: any): void {
 
 
 // An explicit seal: the bag it names obeys whatever it said before.
-function sealBag(v: any, closed: boolean, dir: boolean = false): void {
+function sealBag(v: any, closed: boolean, dir: boolean = false, ctx?: AontuContext): void {
   if (true === v?.isMap || true === v?.isList) {
     v.opened = false
-    sealTree(v, closed, dir)
+    sealTree(v, closed, dir, ctx)
   }
 }
 

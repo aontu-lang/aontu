@@ -11,7 +11,7 @@ and the merged pull requests stay current, and this note does not.
 
 ## Where it stands
 
-- **Shared rows generated from the definition:** 41,552 of the 53,395
+- **Shared rows generated from the definition:** 41,699 of the 53,568
   rows in `test/spec/*.tsv` (77.8 %) are written by the oracle into the
   fourteen `test/spec/def-*.tsv` files, and both engines answer every
   one as the definition does. The ledger, `spec/ledger.tsv`, is empty.
@@ -19,10 +19,10 @@ and the merged pull requests stay current, and this note does not.
   faster than the definition adds generated ones.
 - **The definition:** 25 modules in `spec/Aontu/`, 35,773 lines and
   1,202 theorems, none resting on `sorry`. The oracle is
-  `spec/Oracle.lean` and 43 modules in `spec/Oracle/`, 14,468 lines.
+  `spec/Oracle.lean` and 44 modules in `spec/Oracle/`, 14,566 lines.
 - **The phases:** P0, P1, P3, P4 and P6 are marked landed. P5 and P7
   to P12 are partial. P2's row carries no status word; what is left of
-  it is the seal gap in the README's list.
+  it is the seal gaps in the README's list, #1123 and #1124 among them.
 
 What each partial phase still lacks, from its row in the plan and the
 README's list of gaps. That list names each case the definition doesn't
@@ -78,8 +78,9 @@ when this note was written. What each track holds now:
     and 52 get no answer. 44 of the 52 have a committed golden: 21 the
     order doesn't show to hold, 12 the checker can't read, 11 with no
     witness. The two `at` rows are left out, since `defterm.cjs` has no
-    term for `at`. One row is awaited: `self-spread-residue-closed`,
-    under #1103. P12 has not started: the shaping lives in
+    term for `at`. No row is awaited: `self-spread-residue-closed`
+    read otherwise in both engines until ruling 105 was built (#1103).
+    P12 has not started: the shaping lives in
     `@tabnas/abnf`'s compiled builders, and the oracle's host parses
     only one-literal grammars, so its rows need a richer host.
 - **A** (P9): #1088 is fixed. #1066, the `custom` output option, merged
@@ -262,7 +263,7 @@ and the others aren't built yet. Two went otherwise than recommended,
 | #1061, `view`, `reaches` and `graph` where no arm is preferred | they read every arm | both engines, and the rows that pin the links as undecided |
 | #1070, a list literal as a `match` or `filter` pattern | sealed to its own length | the definition: built, as the reader's convention, with rows pl0 on of `def-path.tsv` |
 | #1073, a call or an operation over a relative path at the top of a copied place | read where the place stands | the definition, and both engines for the folds |
-| #1103, `close()` and a spread's template | it seals the template | both engines |
+| #1103, `close()` and a spread's template | it seals the template | both engines: built, for a template written as a map or a list, with rows ct0 on of `def-path.tsv`; #1124 asks about one that arrives by a name or a path |
 | #1105, a path to a `key()` in a generator's template or to a key a generator made | where the copy stands (ruling 26) | both engines for the key, the definition for a relative path in a copied map |
 | #1095 and #984, a path in a `match` result not taken | the definition's rule is the contract | both engines, by the design under track E above |
 

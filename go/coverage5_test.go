@@ -129,7 +129,7 @@ func TestSealHelpersApiOnlyArms(t *testing.T) {
 	if isOpened(one) || nil != pathOf(one) {
 		t.Fatalf("a scalar is neither opened nor addressed")
 	}
-	sealBag(one, true, false)
+	sealBag(one, true, false, false)
 	if out := sealChild(one, false); out != one {
 		t.Fatalf("a done scalar child is itself: got %T", out)
 	}
