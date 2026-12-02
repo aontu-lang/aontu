@@ -123,6 +123,17 @@ class PrefVal extends FeatureVal_1.FeatureVal {
         const stray = strayIn(v, this.path);
         return undefined === stray ? undefined : (0, err_1.makeNilErr)(ctx, 'no_path', stray);
     }
+    // The one arm a disjunction is left with has no parent type (ruling 115).
+    armAlone(ctx) {
+        const own = prefInnerPeg(this);
+        if (own.same(this.superpeg)) {
+            return this;
+        }
+        const out = this.clone(ctx);
+        out.narrowed = own.clone(ctx);
+        out.superpeg = out.narrowed;
+        return out;
+    }
     // Unchanged on both counts is the SAME preference, returned as
     // itself: minting a new one every pass would keep the fixpoint
     // moving for ever.

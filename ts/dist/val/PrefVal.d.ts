@@ -19,6 +19,7 @@ declare class PrefVal extends FeatureVal {
     private parentArm;
     private waitsForPath;
     private stray;
+    armAlone(ctx: AontuContext): Val;
     private stand;
     private meetPref;
     unify(peer: Val, ctx: AontuContext): Val;

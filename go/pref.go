@@ -233,6 +233,18 @@ func (p *PrefVal) overMet(ctx *Ctx, pp *PrefVal, met Val) Val {
 	return mp
 }
 
+// The one arm a disjunction is left with has no parent type (ruling 115).
+func (p *PrefVal) armAlone() Val {
+	own := prefInnerPeg(p)
+	if valSame(own, p.superpeg) {
+		return p
+	}
+	out := clonePath(p, cp(p.path)).(*PrefVal)
+	out.narrowed = clonePath(own, cp(p.path))
+	out.superpeg = out.narrowed
+	return out
+}
+
 // Unchanged on both counts is the SAME preference, returned as itself:
 // minting a new one every pass would keep the fixpoint moving for ever.
 func (p *PrefVal) stand(met, gate Val) Val {

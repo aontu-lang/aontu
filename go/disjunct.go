@@ -159,6 +159,9 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 
 	switch len(res) {
 	case 1:
+		if p, ok := res[0].(*PrefVal); ok {
+			res[0] = p.armAlone()
+		}
 		if annotated {
 			ride(res[0], nil, peer)
 		}

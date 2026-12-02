@@ -159,7 +159,7 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
         oval = oval.filter(v => !v.isNil);
         let out;
         if (1 == oval.length) {
-            out = oval[0];
+            out = oval[0] instanceof PrefVal_1.PrefVal ? oval[0].armAlone(ctx) : oval[0];
         }
         else if (0 == oval.length) {
             return (0, err_1.makeNilErr)(ctx, 'empty', this, peer);

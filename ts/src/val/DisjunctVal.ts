@@ -215,7 +215,7 @@ class DisjunctVal extends JunctionVal {
     let out: Val
 
     if (1 == oval.length) {
-      out = oval[0]
+      out = oval[0] instanceof PrefVal ? oval[0].armAlone(ctx) : oval[0]
     }
     else if (0 == oval.length) {
       return makeNilErr(ctx, 'empty', this, peer)

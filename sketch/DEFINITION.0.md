@@ -3900,7 +3900,14 @@ until the phase that encodes it lands.
    rank with no parent type, as ruling 89 reads an arm, and refuses the
    `2`. **Ruled 2026-12-01 (the project's owner): the ports move**, as
    they did for `*1 | *1` (#971). A call still reads the arm as its
-   value (ruling 99). **Not yet built**: both ports.
+   value (ruling 99). **Built 2026-12-02** in both ports. Where a
+   disjunction's meet leaves one member and that member is a
+   preference, each port hands it back with its own value as its
+   parent type (`armAlone`), keeping its rank, its riders and its
+   records, so data outside the arm is refused and a call still reads
+   the default. The definition already answered so. Rows aa0 to aa86
+   of `test/spec/def-path.tsv`; no other generated row changed, and no
+   hand-written row held the wider reading.
 
 ## 8. Risks
 
