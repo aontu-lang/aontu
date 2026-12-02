@@ -8,6 +8,36 @@ each change affects.
 
 ## Unreleased
 
+### A `match` pattern written as a path reads its target where the target stands
+
+#1058, ruling 101. TypeScript and the definition. Ruling 93 reads a
+`match`'s scrutinee where its target stands. A pattern written as a
+path read differently in the two engines: Go read it where its target
+stands, and TypeScript as a copy placed at the `match`, so a `key()` or
+a relative path in the target answered at the `match`'s own place. The
+definition read it as TypeScript did.
+
+Both now read a pattern as Go does, so a pattern and a scrutinee
+written as one path read one value. TypeScript drives a pattern as it
+drives the scrutinee (`MatchFuncVal.unify`). In the definition a
+pattern is a data position wherever the scrutinee is one, at any depth
+of the pattern (`drPairs`, `auPairs` and `usPairs` in
+`spec/Aontu/Paths.lean`). A result is still a copy placed where the
+`match` stands.
+
+With `src: {w: 1, a: {v: ..w}}` beside `c: {w: 2, d: …}`:
+
+| `d` | TypeScript and the definition before | Now, as Go |
+|---|---|---|
+| `match({v: 1}, $.src.a, "one", "other")` | `"other"` | `"one"` |
+| `match($.src.a, $.src.a, "same", "other")` | `"other"` | `"same"` |
+| `match({m: {v: 1}}, {m: $.src.a}, "one", "other")` | an error in TypeScript, no output in the definition | `"one"` |
+
+Rows pp0 on of `test/spec/def-path.tsv` hold both engines to it, eight
+documents in the three modes, each against the data both engines
+generate and against the data the copy would give, with six rows of
+`test/spec/gen-match.tsv`. No other generated row changed.
+
 ### The definition reads a list literal in a pattern as its own length
 
 #1070, ruling 103. A list literal written in a pattern of `match`, or

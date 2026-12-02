@@ -95,3 +95,40 @@ def dataKeyCases : List (Decls × Val × Data) :=
     ([], deep, ced (.list [.str "a"])), ([], deep, ced (.list [.str "d"])),
     ([], spread, cd (.list [.str "a"])), ([], spread, cd (.list [.str "d"])),
     ([], at2 pa, cd (n "d")), ([], at2 pa, cd (n "a"))]
+
+/-- Ruling 101: a `match` pattern that is a path reads its target where
+the target stands, as the scrutinee does, so a pattern and a scrutinee
+written as one path read one value. A relative path in the target and a
+`key()` there, the map and the key itself; the path as scrutinee and
+pattern both; a second pattern taken where the first misses; a path
+nested in a pattern; and a pattern whose target reads nothing from its
+place, which answers alike either way. A `match`'s result stays a copy
+placed where it stands (ruling 26). Each document comes with the data
+both engines generate and with the data the copy would give. -/
+def patternPathCases : List (Decls × Val × Data) :=
+  let src : Val := m [("w", int 1), ("a", m [("v", rel 2 ["w"])]), ("b", m [("v", int 5)])]
+  let at2 (d : Val) : Val := m [("src", src), ("c", m [("w", int 2), ("d", d)])]
+  let cd (x : Data) : Data := .map [("c", .map [("d", x)])]
+  let pa : Val := .path [.key "src", .key "a"]
+  let pb : Val := .path [.key "src", .key "b"]
+  let one : Val := m [("v", int 1)]
+  let other : Option Val := some (str "other")
+  let pat : Val := at2 (.select one [(pa, str "one")] other)
+  let miss : Val := at2 (.select (m [("v", int 2)]) [(pa, str "two")] other)
+  let both : Val := at2 (.select pa [(pa, str "same")] other)
+  let second : Val := at2 (.select one [(pb, str "b"), (pa, str "a")] other)
+  let nested : Val := at2 (.select (m [("m", one)]) [(m [("m", pa)], str "one")] other)
+  let plain : Val := at2 (.select (m [("v", int 5)]) [(pb, str "b")] other)
+  let ksrc : Val := m [("a", m [("n", .keyUp 1)])]
+  let kat (d : Val) : Val := m [("src", ksrc), ("c", m [("d", d)])]
+  let kmap : Val := kat (.select (m [("n", str "a")]) [(pa, str "yes")] (some (str "no")))
+  let kleaf : Val :=
+    kat (.select (str "a") [(.path [.key "src", .key "a", .key "n"], str "yes")] (some (str "no")))
+  [([], pat, cd (.str "one")), ([], pat, cd (.str "other")),
+    ([], miss, cd (.str "other")), ([], miss, cd (.str "two")),
+    ([], both, cd (.str "same")), ([], both, cd (.str "other")),
+    ([], second, cd (.str "a")), ([], second, cd (.str "other")),
+    ([], nested, cd (.str "one")), ([], nested, cd (.str "other")),
+    ([], plain, cd (.str "b")), ([], plain, cd (.str "other")),
+    ([], kmap, cd (.str "yes")), ([], kmap, cd (.str "no")),
+    ([], kleaf, cd (.str "yes")), ([], kleaf, cd (.str "no"))]

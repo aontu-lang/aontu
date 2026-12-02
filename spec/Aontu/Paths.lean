@@ -188,9 +188,9 @@ mutual
 /-- The term with each path a call reads as data read as a reference to
 the path's name as data (`dataName`): a path in the first argument of a
 call that reads it as data (`Fn.readsData`), in a `filter`'s source or
-in a `match`'s scrutinee, at any depth there, `d` whether the term
-stands in one. Ruling 93 reads such a path's target where the target
-stands, its keys among what it reads there. A path
+in a `match`'s scrutinee or pattern, at any depth there, `d` whether
+the term stands in one. Rulings 93 and 101 read such a path's target
+where the target stands, its keys among what it reads there. A path
 `Val.pathsToAliases` keeps as written stays, and so does the path a
 `move` reads, which names its source. -/
 def Val.dataRefs (d : Bool) : Val → Val
@@ -220,7 +220,7 @@ def drCall (d : Bool) : Fn → List Val → List Val
 
 def drPairs (d : Bool) : List (Val × Val) → List (Val × Val)
   | [] => []
-  | (p, r) :: ps => (p.dataRefs d, r.dataRefs d) :: drPairs d ps
+  | (p, r) :: ps => (p.dataRefs true, r.dataRefs d) :: drPairs d ps
 
 def drCovers (d : Bool) : List Cover → List Cover
   | [] => []
@@ -441,8 +441,8 @@ reference to a place `rt` holds, one whose terms read their own place
 `Val.placed` places a relative path: not in a generator's template or a
 spread, which are read at each member, not the path a `move` reads,
 which names its source, not in the data a call reads (`Fn.readsData`),
-a `filter`'s source or a `match`'s scrutinee, read where their targets
-stand, and not a reference that stands inside its own place, a
+a `filter`'s source or a `match`'s scrutinee or pattern, read where
+their targets stand, and not a reference that stands inside its own place, a
 recursion, which reads as it's written. -/
 def Val.atUses (rs : List Seg → String → Bool) (rt : List Seg → Bool) (dl : List Seg → Option Val) (pos : List Seg) :
     Val → Val
@@ -472,7 +472,7 @@ def Val.atUses (rs : List Seg → String → Bool) (rt : List Seg → Bool) (dl 
 
 def auPairs (rs : List Seg → String → Bool) (rt : List Seg → Bool) (dl : List Seg → Option Val) (pos : List Seg) : List (Val × Val) → List (Val × Val)
   | [] => []
-  | (p, r) :: ps => (p.atUses rs rt dl pos, r.atUses rs rt dl pos) :: auPairs rs rt dl pos ps
+  | (p, r) :: ps => (p.atUses rs (fun _ => false) dl pos, r.atUses rs rt dl pos) :: auPairs rs rt dl pos ps
 
 def auCovers (rs : List Seg → String → Bool) (rt : List Seg → Bool) (dl : List Seg → Option Val) (pos : List Seg) : List Cover → List Cover
   | [] => []
@@ -532,7 +532,7 @@ def Val.usesAt (rs : List Seg → String → Bool) (rt : List Seg → Bool) (pos
 
 def usPairs (rs : List Seg → String → Bool) (rt : List Seg → Bool) (pos : List Seg) : List (Val × Val) → List (Use × List Seg)
   | [] => []
-  | (p, r) :: ps => p.usesAt rs rt pos ++ r.usesAt rs rt pos ++ usPairs rs rt pos ps
+  | (p, r) :: ps => p.usesAt rs (fun _ => false) pos ++ r.usesAt rs rt pos ++ usPairs rs rt pos ps
 
 def usCovers (rs : List Seg → String → Bool) (rt : List Seg → Bool) (pos : List Seg) : List Cover → List (Use × List Seg)
   | [] => []
@@ -3533,13 +3533,31 @@ theorem pathsToAliases_checkableA {v : Val} (h : v.CheckableA) : v.pathsToAliase
 
 /-! ## Paths read as data keep a term checkable -/
 
+/-- A pair is in a list of pairs mapped by one function on the patterns
+and another on the results exactly where it is the image of a pair of
+the list. -/
+theorem mem_mapPairs2 {f h : Val → Val} {g : List (Val × Val) → List (Val × Val)} (h0 : g [] = [])
+    (h1 : ∀ p r ps, g ((p, r) :: ps) = (f p, h r) :: g ps) {p r : Val} :
+    ∀ {ps : List (Val × Val)}, (p, r) ∈ g ps ↔ ∃ p₀ r₀, (p₀, r₀) ∈ ps ∧ p = f p₀ ∧ r = h r₀
+  | [] => by rw [h0]; exact ⟨nofun, fun ⟨_, _, hm, _⟩ => nomatch hm⟩
+  | (p', r') :: ps => by
+    rw [h1, List.mem_cons, mem_mapPairs2 h0 h1]
+    constructor
+    · rintro (hm | ⟨p₀, r₀, hm, rfl, rfl⟩)
+      · cases hm; exact ⟨p', r', List.mem_cons_self, rfl, rfl⟩
+      · exact ⟨p₀, r₀, List.mem_cons_of_mem _ hm, rfl, rfl⟩
+    · rintro ⟨p₀, r₀, hm, rfl, rfl⟩
+      rcases List.mem_cons.mp hm with hm | hm
+      · cases hm; exact .inl rfl
+      · exact .inr ⟨p₀, r₀, hm, rfl, rfl⟩
+
 theorem mem_drFields {d : Bool} {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val} :
     (k, o, w) ∈ drFields d fs ↔ ∃ v, (k, o, v) ∈ fs ∧ w = v.dataRefs d :=
   mem_mapFields rfl fun _ _ _ _ => rfl
 
 theorem mem_drPairs {d : Bool} {ps : List (Val × Val)} {p r : Val} :
-    (p, r) ∈ drPairs d ps ↔ ∃ p₀ r₀, (p₀, r₀) ∈ ps ∧ p = p₀.dataRefs d ∧ r = r₀.dataRefs d :=
-  mem_mapPairs rfl fun _ _ _ => rfl
+    (p, r) ∈ drPairs d ps ↔ ∃ p₀ r₀, (p₀, r₀) ∈ ps ∧ p = p₀.dataRefs true ∧ r = r₀.dataRefs d :=
+  mem_mapPairs2 rfl fun _ _ _ => rfl
 
 theorem mem_drItems {d : Bool} {items : List Val} {w : Val} :
     w ∈ drItems d items ↔ ∃ v, v ∈ items ∧ w = v.dataRefs d :=
@@ -3645,7 +3663,7 @@ theorem dataRefs_checkableA {v : Val} (h : v.CheckableA) : ∀ d, (v.dataRefs d)
     intro d
     refine .selectKey (fun p r hm => ?_) (fun p r hm => ?_) (fun e' he => ?_)
     · obtain ⟨p₀, r₀, hm₀, rfl, -⟩ := mem_drPairs.mp hm
-      exact ihp p₀ r₀ hm₀ d
+      exact ihp p₀ r₀ hm₀ true
     · obtain ⟨p₀, r₀, hm₀, -, rfl⟩ := mem_drPairs.mp hm
       exact ihr p₀ r₀ hm₀ d
     · obtain ⟨e₀, he₀, rfl⟩ := drSpread_eq.mp he
@@ -3654,7 +3672,7 @@ theorem dataRefs_checkableA {v : Val} (h : v.CheckableA) : ∀ d, (v.dataRefs d)
     intro d
     refine .selectLit (fun p r hm => ?_) (fun p r hm => ?_) (fun e' he => ?_)
     · obtain ⟨p₀, r₀, hm₀, rfl, -⟩ := mem_drPairs.mp hm
-      exact ihp p₀ r₀ hm₀ d
+      exact ihp p₀ r₀ hm₀ true
     · obtain ⟨p₀, r₀, hm₀, -, rfl⟩ := mem_drPairs.mp hm
       exact ihr p₀ r₀ hm₀ d
     · obtain ⟨e₀, he₀, rfl⟩ := drSpread_eq.mp he
@@ -4267,8 +4285,9 @@ theorem mem_auArgs {rs : List Seg → String → Bool} {rt rt₀ : List Seg → 
         exact ⟨u, List.mem_cons_of_mem _ hu, hw⟩
 
 theorem mem_auPairs {rs : List Seg → String → Bool} {rt : List Seg → Bool} {dl : List Seg → Option Val} {pos : List Seg} {ps : List (Val × Val)} {p r : Val} :
-    (p, r) ∈ auPairs rs rt dl pos ps ↔ ∃ p₀ r₀, (p₀, r₀) ∈ ps ∧ p = p₀.atUses rs rt dl pos ∧ r = r₀.atUses rs rt dl pos :=
-  mem_mapPairs rfl fun _ _ _ => rfl
+    (p, r) ∈ auPairs rs rt dl pos ps ↔
+      ∃ p₀ r₀, (p₀, r₀) ∈ ps ∧ p = p₀.atUses rs (fun _ => false) dl pos ∧ r = r₀.atUses rs rt dl pos :=
+  mem_mapPairs2 rfl fun _ _ _ => rfl
 
 theorem auSpread_eq {rs : List Seg → String → Bool} {rt : List Seg → Bool} {dl : List Seg → Option Val} {pos : List Seg} {spread : Option Val} {t : Val} :
     auSpread rs rt dl pos spread = some t ↔ ∃ s, spread = some s ∧ t = s.atUses rs rt dl pos :=
@@ -4369,7 +4388,7 @@ theorem atUses_checkableA {rs : List Seg → String → Bool} {dl : List Seg →
     intro rt pos
     refine .selectKey (fun p r hm => ?_) (fun p r hm => ?_) (fun e he => ?_)
     · obtain ⟨p₀, r₀, hm₀, rfl, -⟩ := mem_auPairs.mp hm
-      exact ihp p₀ r₀ hm₀ rt pos
+      exact ihp p₀ r₀ hm₀ (fun _ => false) pos
     · obtain ⟨p₀, r₀, hm₀, -, rfl⟩ := mem_auPairs.mp hm
       exact ihr p₀ r₀ hm₀ rt pos
     · obtain ⟨e₀, he₀, rfl⟩ := auSpread_eq.mp he
@@ -4378,7 +4397,7 @@ theorem atUses_checkableA {rs : List Seg → String → Bool} {dl : List Seg →
     intro rt pos
     refine .selectLit (fun p r hm => ?_) (fun p r hm => ?_) (fun e he => ?_)
     · obtain ⟨p₀, r₀, hm₀, rfl, -⟩ := mem_auPairs.mp hm
-      exact ihp p₀ r₀ hm₀ rt pos
+      exact ihp p₀ r₀ hm₀ (fun _ => false) pos
     · obtain ⟨p₀, r₀, hm₀, -, rfl⟩ := mem_auPairs.mp hm
       exact ihr p₀ r₀ hm₀ rt pos
     · obtain ⟨e₀, he₀, rfl⟩ := auSpread_eq.mp he

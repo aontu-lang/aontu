@@ -3628,7 +3628,8 @@ until the phase that encodes it lands.
    `Val.keysIn` from the path's own steps), with
    `dataRefs_checkableA` and `keysIn_checkableA`; rows dk0 on, and no
    other generated row changing. A `match` pattern that is such a path
-   waits on #1058, and a path in a generator's template on #1105.
+   reads so too (ruling 101), and a path in a generator's template
+   waits on #1105.
 94. **The edges a default writes, in `view`, `reaches` and the library's
    `graph`.** Raised 2026-11-26 by #1029. With
    `a: {dependsOn: relate() & *[path($.b)]}`, generation writes the edge
@@ -3715,8 +3716,16 @@ until the phase that encodes it lands.
    ruling 93 was built: Go reads it where its target stands and
    TypeScript as a copy placed at the call. **Ruled 2026-11-30 (the project's owner): where
    its target stands, as the scrutinee is read under ruling 93.**
-   **Not yet built**: TypeScript moves, and the definition's reading
-   and its rows.
+   **Built 2026-12-02** in TypeScript and the definition. TypeScript
+   drove a pattern as any term and now drives it as it drives the
+   scrutinee, reading a path there where its target stands
+   (`MatchFuncVal.unify`), as Go's staged arguments always have. The
+   definition read a pattern as a copy too: a pattern is now a data
+   position wherever the scrutinee is one, at any depth of the pattern
+   (`drPairs`, `auPairs` and `usPairs` in `spec/Aontu/Paths.lean`). A
+   result stays a copy placed where the `match` stands (ruling 26).
+   Rows pp0 to pp47 of `test/spec/def-path.tsv` and six rows of
+   `test/spec/gen-match.tsv`; no other generated row changed.
 102. **`view`, `reaches` and `graph` where no arm is preferred.** Raised
    by #1061 while ruling 94 was built: both ports leave such a
    disjunction's links undecided for these verbs, where `relations` and

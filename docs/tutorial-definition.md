@@ -3355,8 +3355,9 @@ recursive name reads as a copy only where something reaches it
 (`Decls.reachesAt`), as the next paragraphs show. Data a call reads is
 no copy, by ruling 93: a generator's, a fold's or a `filter`'s source,
 the list `sort`, `pick` and `join` read, and a `match`'s scrutinee read
-their target where it stands, so `Val.atUses` and `Val.usesAt` leave
-them out of the copies, for the calls `Fn.readsData` names:
+their target where it stands, and ruling 101 reads a `match`'s pattern
+so too. `Val.atUses` and `Val.usesAt` leave them out of the copies,
+for the calls `Fn.readsData` names:
 
 <!-- test: quote spec/Aontu/Alias.lean -->
 ```lean

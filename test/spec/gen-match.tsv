@@ -131,3 +131,12 @@ match-pattern-bound-fold-hole	gen	xs: [{a: 3, b: 1}, {a: 1, b: 2}]\nout: each($.
 # one it leaves unfilled is none.
 match-optional-member-filled	gens	x: match({a?: 1}, {a: 1}, yes, no)	{"x":"yes"}
 match-optional-member-unfilled	gens	x: match({a?: integer}, {a: 1}, yes, no)	{"x":"no"}
+# A pattern that is a path reads its target where the target stands, as
+# the scrutinee does (ruling 101): a `key()` and a relative path in the
+# target answer there, not at the `match`.
+match-pattern-path-reads-a-key-at-its-target	gens	src: {&: {n: key()}}\nsrc: {a: {}}\nx: match({n: "a"}, $.src.a, "yes", "no")	{"src":{"a":{"n":"a"}},"x":"yes"}
+match-pattern-path-to-a-key-reads-it-at-its-target	gens	src: {&: {n: key()}}\nsrc: {a: {}}\nx: match("a", $.src.a.n, "yes", "no")	{"src":{"a":{"n":"a"}},"x":"yes"}
+match-pattern-path-reads-a-relative-path-at-its-target	gens	src: {w: 1, a: {v: ..w}}\nc: {w: 2, d: match({v: 1}, $.src.a, "one", "other")}	{"c":{"d":"one","w":2},"src":{"a":{"v":1},"w":1}}
+match-pattern-and-scrutinee-of-one-path-match	gens	src: {w: 1, a: {v: ..w}}\nc: {w: 2, d: match($.src.a, $.src.a, "same", "other")}	{"c":{"d":"same","w":2},"src":{"a":{"v":1},"w":1}}
+match-pattern-path-nested-in-a-pattern	gens	src: {w: 1, a: {v: ..w}}\nc: {w: 2, d: match({m: {v: 1}}, {m: $.src.a}, "one", "other")}	{"c":{"d":"one","w":2},"src":{"a":{"v":1},"w":1}}
+match-result-path-stays-a-copy	gens	src: {w: 1, a: {v: ..w}}\nc: {w: 2, d: match(1, 1, $.src.a, "no")}	{"c":{"d":{"v":2},"w":2},"src":{"a":{"v":1},"w":1}}

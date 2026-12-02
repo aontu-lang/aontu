@@ -125,7 +125,10 @@ class MatchFuncVal extends FuncBaseVal {
     for (let i = 1; i < last; i += 2) {
       const arg: Val = this.peg[i]
       if (!arg.done) {
-        this.peg[i] = arg.unify(top(), feeding(readsPlace(arg, this.path) ? held : ctx, this.path))
+        // A pattern that is a path reads its target where the target stands, as the scrutinee does.
+        const pctx: any = feeding(readsPlace(arg, this.path) ? held : ctx, this.path)
+        pctx.argsnap = true
+        this.peg[i] = arg.unify(top(), pctx)
       }
       ready = ready && true === this.peg[i].done
     }
