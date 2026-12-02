@@ -826,9 +826,10 @@ class RefVal extends FeatureVal {
             repathInstance(out, out.path)
           }
           out = undeclared(out)
-          // A path reads through a place that is itself a relative path; a name's use reads it again.
+          // A path reads through a place that is a relative path; a name's use, and `key()` and its kind, read it again (ruling 106).
           if (undefined === this.aliasKey) {
-            out.reread = undefined
+            const kept = (out.reread ?? []).filter((t: any) => placed(t))
+            out.reread = 0 < kept.length ? kept : undefined
           }
           // A staged call's argument is a value read, with no place of its own.
           if (true !== (ctx as any).argsnap && holdsReread(out)) {

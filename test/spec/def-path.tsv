@@ -9381,3 +9381,233 @@ tq26	verdict	"x": {"m": join([*(key(1))], "-")}, "y": $.x.m	{"y": "y"}	{"verdict
 tq27	verdict	"x": {"m": join([*(key(1))], "-")}, "y": $.x.m	{"y": "m"}	{"verdict":"invalid"}
 tq28	verdict	"x": {"m": join([*(key(1))], "-")}, "y": $.x.m	{"y": "m"}	{"verdict":"invalid","opts":{"noFill":true}}
 tq29	verdict	"x": {"m": join([*(key(1))], "-")}, "y": $.x.m	{"y": "m"}	{"verdict":"invalid","opts":{"partial":true}}
+# A use a template holds reads as a copy standing at each instance (ruling 106,
+# #1105), in rows ti0 on: a path in the template of an `each`, a `pack` or a
+# spread to a map that reads its own place, and a use of a name whose body
+# does, each against the value the copy reads at the instance and the one the
+# place holds; with no place to read there the document is an error, as the
+# plain copy is. Rows tk0 on are the same for a `filter`'s condition and a
+# `match` in a template, and for `key()`: a path in a template to a key, and
+# one outside to a key a generator made, read the key where the copy stands.
+ti0	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": {"v": 5}}]}}	{"verdict":"valid"}
+ti1	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": {"v": 5}}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti2	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": {"v": 5}}]}}	{"verdict":"valid","opts":{"partial":true}}
+ti3	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": {"v": 1}}]}}	{"verdict":"invalid"}
+ti4	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": {"v": 1}}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+ti5	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": {"v": 1}}]}}	{"verdict":"invalid","opts":{"partial":true}}
+ti6	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": pack(["k"], {"w": 5, "x": $.src.a})}	{"c": {"d": {"k": {"x": {"v": 5}}}}}	{"verdict":"valid"}
+ti7	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": pack(["k"], {"w": 5, "x": $.src.a})}	{"c": {"d": {"k": {"x": {"v": 5}}}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti8	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": pack(["k"], {"w": 5, "x": $.src.a})}	{"c": {"d": {"k": {"x": {"v": 5}}}}}	{"verdict":"valid","opts":{"partial":true}}
+ti9	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": pack(["k"], {"w": 5, "x": $.src.a})}	{"c": {"d": {"k": {"x": {"v": 1}}}}}	{"verdict":"invalid"}
+ti10	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": pack(["k"], {"w": 5, "x": $.src.a})}	{"c": {"d": {"k": {"x": {"v": 1}}}}}	{"verdict":"invalid","opts":{"noFill":true}}
+ti11	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": pack(["k"], {"w": 5, "x": $.src.a})}	{"c": {"d": {"k": {"x": {"v": 1}}}}}	{"verdict":"invalid","opts":{"partial":true}}
+ti12	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": each([1], {"x": $.src.a})}	{}	{"verdict":"error"}
+ti13	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": each([1], {"x": $.src.a})}	{}	{"verdict":"error","opts":{"noFill":true}}
+ti14	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": each([1], {"x": $.src.a})}	{}	{"verdict":"error","opts":{"partial":true}}
+ti15	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": pack(["k"], {"x": $.src.a})}	{}	{"verdict":"error"}
+ti16	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": pack(["k"], {"x": $.src.a})}	{}	{"verdict":"error","opts":{"noFill":true}}
+ti17	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": pack(["k"], {"x": $.src.a})}	{}	{"verdict":"error","opts":{"partial":true}}
+ti18	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": each([1], $.src.a)}	{}	{"verdict":"error"}
+ti19	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": each([1], $.src.a)}	{}	{"verdict":"error","opts":{"noFill":true}}
+ti20	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": each([1], $.src.a)}	{}	{"verdict":"error","opts":{"partial":true}}
+ti21	verdict	"c": {"d": each([1], {"w": 5, "x": $.src.a})}, "src": {"w": 1, "a": {"v": ..w}}	{"c": {"d": [{"x": {"v": 5}}]}}	{"verdict":"valid"}
+ti22	verdict	"c": {"d": each([1], {"w": 5, "x": $.src.a})}, "src": {"w": 1, "a": {"v": ..w}}	{"c": {"d": [{"x": {"v": 5}}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti23	verdict	"c": {"d": each([1], {"w": 5, "x": $.src.a})}, "src": {"w": 1, "a": {"v": ..w}}	{"c": {"d": [{"x": {"v": 5}}]}}	{"verdict":"valid","opts":{"partial":true}}
+ti24	verdict	"c": {"d": each([1], {"w": 5, "x": $.src.a})}, "src": {"w": 1, "a": {"v": ..w}}	{"c": {"d": [{"x": {"v": 1}}]}}	{"verdict":"invalid"}
+ti25	verdict	"c": {"d": each([1], {"w": 5, "x": $.src.a})}, "src": {"w": 1, "a": {"v": ..w}}	{"c": {"d": [{"x": {"v": 1}}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+ti26	verdict	"c": {"d": each([1], {"w": 5, "x": $.src.a})}, "src": {"w": 1, "a": {"v": ..w}}	{"c": {"d": [{"x": {"v": 1}}]}}	{"verdict":"invalid","opts":{"partial":true}}
+ti27	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": {"m": {"w": 5}, &: {"x": $.src.a}}}	{"c": {"d": {"m": {"x": {"v": 5}}}}}	{"verdict":"valid"}
+ti28	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": {"m": {"w": 5}, &: {"x": $.src.a}}}	{"c": {"d": {"m": {"x": {"v": 5}}}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti29	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": {"m": {"w": 5}, &: {"x": $.src.a}}}	{"c": {"d": {"m": {"x": {"v": 5}}}}}	{"verdict":"valid","opts":{"partial":true}}
+ti30	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": {"m": {"w": 5}, &: {"x": $.src.a}}}	{"c": {"d": {"m": {"x": {"v": 1}}}}}	{"verdict":"invalid"}
+ti31	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": {"m": {"w": 5}, &: {"x": $.src.a}}}	{"c": {"d": {"m": {"x": {"v": 1}}}}}	{"verdict":"invalid","opts":{"noFill":true}}
+ti32	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": {"m": {"w": 5}, &: {"x": $.src.a}}}	{"c": {"d": {"m": {"x": {"v": 1}}}}}	{"verdict":"invalid","opts":{"partial":true}}
+ti33	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": {"m": {}, &: {"x": $.src.a}}}	{}	{"verdict":"error"}
+ti34	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": {"m": {}, &: {"x": $.src.a}}}	{}	{"verdict":"error","opts":{"noFill":true}}
+ti35	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": {"m": {}, &: {"x": $.src.a}}}	{}	{"verdict":"error","opts":{"partial":true}}
+ti36	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": {"m": {}, &: $.src.a}}	{}	{"verdict":"error"}
+ti37	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": {"m": {}, &: $.src.a}}	{}	{"verdict":"error","opts":{"noFill":true}}
+ti38	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": {"m": {}, &: $.src.a}}	{}	{"verdict":"error","opts":{"partial":true}}
+ti39	verdict	"src": {"w": 1, "a": {"v": ..w}}, "mid": {"w": 3, "b": $.src.a}, "c": {"d": each([1], {"w": 5, "x": $.mid.b})}	{"c": {"d": [{"x": {"v": 5}}]}}	{"verdict":"valid"}
+ti40	verdict	"src": {"w": 1, "a": {"v": ..w}}, "mid": {"w": 3, "b": $.src.a}, "c": {"d": each([1], {"w": 5, "x": $.mid.b})}	{"c": {"d": [{"x": {"v": 5}}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti41	verdict	"src": {"w": 1, "a": {"v": ..w}}, "mid": {"w": 3, "b": $.src.a}, "c": {"d": each([1], {"w": 5, "x": $.mid.b})}	{"c": {"d": [{"x": {"v": 5}}]}}	{"verdict":"valid","opts":{"partial":true}}
+ti42	verdict	"src": {"w": 1, "a": {"v": ..w}}, "mid": {"w": 3, "b": $.src.a}, "c": {"d": each([1], {"w": 5, "x": $.mid.b})}	{"c": {"d": [{"x": {"v": 3}}]}}	{"verdict":"invalid"}
+ti43	verdict	"src": {"w": 1, "a": {"v": ..w}}, "mid": {"w": 3, "b": $.src.a}, "c": {"d": each([1], {"w": 5, "x": $.mid.b})}	{"c": {"d": [{"x": {"v": 3}}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+ti44	verdict	"src": {"w": 1, "a": {"v": ..w}}, "mid": {"w": 3, "b": $.src.a}, "c": {"d": each([1], {"w": 5, "x": $.mid.b})}	{"c": {"d": [{"x": {"v": 3}}]}}	{"verdict":"invalid","opts":{"partial":true}}
+ti45	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "y": each([2], {"w": 6, "x": $.src.a})})}	{"c": {"d": [{"y": [{"x": {"v": 6}}]}]}}	{"verdict":"valid"}
+ti46	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "y": each([2], {"w": 6, "x": $.src.a})})}	{"c": {"d": [{"y": [{"x": {"v": 6}}]}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti47	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "y": each([2], {"w": 6, "x": $.src.a})})}	{"c": {"d": [{"y": [{"x": {"v": 6}}]}]}}	{"verdict":"valid","opts":{"partial":true}}
+ti48	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "y": each([2], {"w": 6, "x": $.src.a})})}	{"c": {"d": [{"y": [{"x": {"v": 5}}]}]}}	{"verdict":"invalid"}
+ti49	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "y": each([2], {"w": 6, "x": $.src.a})})}	{"c": {"d": [{"y": [{"x": {"v": 5}}]}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+ti50	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "y": each([2], {"w": 6, "x": $.src.a})})}	{"c": {"d": [{"y": [{"x": {"v": 5}}]}]}}	{"verdict":"invalid","opts":{"partial":true}}
+ti51	verdict	"src": {"w": 1, "a": {"b": {"v": ...w}}}, "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": {"b": {"v": 5}}}]}}	{"verdict":"valid"}
+ti52	verdict	"src": {"w": 1, "a": {"b": {"v": ...w}}}, "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": {"b": {"v": 5}}}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti53	verdict	"src": {"w": 1, "a": {"b": {"v": ...w}}}, "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": {"b": {"v": 5}}}]}}	{"verdict":"valid","opts":{"partial":true}}
+ti54	verdict	"src": {"w": 1, "a": {"b": {"v": ...w}}}, "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": {"b": {"v": 1}}}]}}	{"verdict":"invalid"}
+ti55	verdict	"src": {"w": 1, "a": {"b": {"v": ...w}}}, "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": {"b": {"v": 1}}}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+ti56	verdict	"src": {"w": 1, "a": {"b": {"v": ...w}}}, "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": {"b": {"v": 1}}}]}}	{"verdict":"invalid","opts":{"partial":true}}
+ti57	verdict	"src": {"w": 1, "a": [..w]}, "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": [5]}]}}	{"verdict":"valid"}
+ti58	verdict	"src": {"w": 1, "a": [..w]}, "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": [5]}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti59	verdict	"src": {"w": 1, "a": [..w]}, "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": [5]}]}}	{"verdict":"valid","opts":{"partial":true}}
+ti60	verdict	"src": {"w": 1, "a": [..w]}, "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": [1]}]}}	{"verdict":"invalid"}
+ti61	verdict	"src": {"w": 1, "a": [..w]}, "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": [1]}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+ti62	verdict	"src": {"w": 1, "a": [..w]}, "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": [1]}]}}	{"verdict":"invalid","opts":{"partial":true}}
+ti63	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "x": ($.src.a) & ({"u": 9})})}	{"c": {"d": [{"x": {"u": 9, "v": 5}}]}}	{"verdict":"valid"}
+ti64	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "x": ($.src.a) & ({"u": 9})})}	{"c": {"d": [{"x": {"u": 9, "v": 5}}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti65	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "x": ($.src.a) & ({"u": 9})})}	{"c": {"d": [{"x": {"u": 9, "v": 5}}]}}	{"verdict":"valid","opts":{"partial":true}}
+ti66	verdict	"src": ({"w": 1, "a": {"v": ..w}}) & ({"a": {"u": 3}}), "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": {"u": 3, "v": 5}}]}}	{"verdict":"valid"}
+ti67	verdict	"src": ({"w": 1, "a": {"v": ..w}}) & ({"a": {"u": 3}}), "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": {"u": 3, "v": 5}}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti68	verdict	"src": ({"w": 1, "a": {"v": ..w}}) & ({"a": {"u": 3}}), "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": {"u": 3, "v": 5}}]}}	{"verdict":"valid","opts":{"partial":true}}
+ti69	verdict	%T = {"w": *(1) | (integer), "q": {"v": ..w}}\n"c": {"d": each([1], {"x": (%T) & ({"w": 2})})}	{"c": {"d": [{"x": {"q": {"v": 2}}}]}}	{"verdict":"valid"}
+ti70	verdict	%T = {"w": *(1) | (integer), "q": {"v": ..w}}\n"c": {"d": each([1], {"x": (%T) & ({"w": 2})})}	{"c": {"d": [{"x": {"q": {"v": 2}}}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti71	verdict	%T = {"w": *(1) | (integer), "q": {"v": ..w}}\n"c": {"d": each([1], {"x": (%T) & ({"w": 2})})}	{"c": {"d": [{"x": {"q": {"v": 2}}}]}}	{"verdict":"valid","opts":{"partial":true}}
+ti72	verdict	%T = {"w": *(1) | (integer), "q": {"v": ..w}}\n"c": {"d": each([1], {"x": (%T) & ({"w": 2})})}	{"c": {"d": [{"x": {"q": {"v": 1}}}]}}	{"verdict":"invalid"}
+ti73	verdict	%T = {"w": *(1) | (integer), "q": {"v": ..w}}\n"c": {"d": each([1], {"x": (%T) & ({"w": 2})})}	{"c": {"d": [{"x": {"q": {"v": 1}}}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+ti74	verdict	%T = {"w": *(1) | (integer), "q": {"v": ..w}}\n"c": {"d": each([1], {"x": (%T) & ({"w": 2})})}	{"c": {"d": [{"x": {"q": {"v": 1}}}]}}	{"verdict":"invalid","opts":{"partial":true}}
+ti75	verdict	%T = {"w": *(1) | (integer)}\n%T = {"q": {"v": ..w}}\n"c": {"d": each([1], {"x": (%T) & ({"w": 2})})}	{"c": {"d": [{"x": {"q": {"v": 2}}}]}}	{"verdict":"valid"}
+ti76	verdict	%T = {"w": *(1) | (integer)}\n%T = {"q": {"v": ..w}}\n"c": {"d": each([1], {"x": (%T) & ({"w": 2})})}	{"c": {"d": [{"x": {"q": {"v": 2}}}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti77	verdict	%T = {"w": *(1) | (integer)}\n%T = {"q": {"v": ..w}}\n"c": {"d": each([1], {"x": (%T) & ({"w": 2})})}	{"c": {"d": [{"x": {"q": {"v": 2}}}]}}	{"verdict":"valid","opts":{"partial":true}}
+ti78	verdict	%T = {"w": *(1) | (integer), "q": {"v": ..w}}\n"src": {"a": %T}, "c": {"d": each([1], {"x": ($.src.a) & ({"w": 2})})}	{"c": {"d": [{"x": {"q": {"v": 2}}}]}}	{"verdict":"valid"}
+ti79	verdict	%T = {"w": *(1) | (integer), "q": {"v": ..w}}\n"src": {"a": %T}, "c": {"d": each([1], {"x": ($.src.a) & ({"w": 2})})}	{"c": {"d": [{"x": {"q": {"v": 2}}}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti80	verdict	%T = {"w": *(1) | (integer), "q": {"v": ..w}}\n"src": {"a": %T}, "c": {"d": each([1], {"x": ($.src.a) & ({"w": 2})})}	{"c": {"d": [{"x": {"q": {"v": 2}}}]}}	{"verdict":"valid","opts":{"partial":true}}
+ti81	verdict	%T = {"w": *(1) | (integer), "q": {"v": ..w}}\n"src": {"a": %T}, "c": {"d": each([1], {"x": ($.src.a) & ({"w": 2})})}	{"c": {"d": [{"x": {"q": {"v": 1}}}]}}	{"verdict":"invalid"}
+ti82	verdict	%T = {"w": *(1) | (integer), "q": {"v": ..w}}\n"src": {"a": %T}, "c": {"d": each([1], {"x": ($.src.a) & ({"w": 2})})}	{"c": {"d": [{"x": {"q": {"v": 1}}}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+ti83	verdict	%T = {"w": *(1) | (integer), "q": {"v": ..w}}\n"src": {"a": %T}, "c": {"d": each([1], {"x": ($.src.a) & ({"w": 2})})}	{"c": {"d": [{"x": {"q": {"v": 1}}}]}}	{"verdict":"invalid","opts":{"partial":true}}
+ti84	verdict	"c": {"w": 2, "a": {"v": ..w}, "d": each([1], {"w": 5, "x": ...a})}	{"c": {"d": [{"x": {"v": 5}}]}}	{"verdict":"valid"}
+ti85	verdict	"c": {"w": 2, "a": {"v": ..w}, "d": each([1], {"w": 5, "x": ...a})}	{"c": {"d": [{"x": {"v": 5}}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti86	verdict	"c": {"w": 2, "a": {"v": ..w}, "d": each([1], {"w": 5, "x": ...a})}	{"c": {"d": [{"x": {"v": 5}}]}}	{"verdict":"valid","opts":{"partial":true}}
+ti87	verdict	"c": {"w": 2, "a": {"v": ..w}, "d": each([1], {"w": 5, "x": ...a})}	{"c": {"d": [{"x": {"v": 2}}]}}	{"verdict":"invalid"}
+ti88	verdict	"c": {"w": 2, "a": {"v": ..w}, "d": each([1], {"w": 5, "x": ...a})}	{"c": {"d": [{"x": {"v": 2}}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+ti89	verdict	"c": {"w": 2, "a": {"v": ..w}, "d": each([1], {"w": 5, "x": ...a})}	{"c": {"d": [{"x": {"v": 2}}]}}	{"verdict":"invalid","opts":{"partial":true}}
+ti90	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "x": each($.src.a, _)})}	{"c": {"d": [{"x": [1]}]}}	{"verdict":"valid"}
+ti91	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "x": each($.src.a, _)})}	{"c": {"d": [{"x": [1]}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti92	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "x": each($.src.a, _)})}	{"c": {"d": [{"x": [1]}]}}	{"verdict":"valid","opts":{"partial":true}}
+ti93	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "x": each($.src.a, _)})}	{"c": {"d": [{"x": [5]}]}}	{"verdict":"invalid"}
+ti94	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "x": each($.src.a, _)})}	{"c": {"d": [{"x": [5]}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+ti95	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "x": each($.src.a, _)})}	{"c": {"d": [{"x": [5]}]}}	{"verdict":"invalid","opts":{"partial":true}}
+ti96	verdict	"src": {"w": 1, "l": each([1], {"v": ...w})}, "c": {"w": 5, "d": each([1], {"w": 6, "x": $.src.l})}	{"c": {"d": [{"x": [{"v": 6}]}]}}	{"verdict":"valid"}
+ti97	verdict	"src": {"w": 1, "l": each([1], {"v": ...w})}, "c": {"w": 5, "d": each([1], {"w": 6, "x": $.src.l})}	{"c": {"d": [{"x": [{"v": 6}]}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti98	verdict	"src": {"w": 1, "l": each([1], {"v": ...w})}, "c": {"w": 5, "d": each([1], {"w": 6, "x": $.src.l})}	{"c": {"d": [{"x": [{"v": 6}]}]}}	{"verdict":"valid","opts":{"partial":true}}
+ti99	verdict	"src": {"w": 1, "l": each([1], {"v": ...w})}, "c": {"w": 5, "d": each([1], {"w": 6, "x": $.src.l})}	{"c": {"d": [{"x": [{"v": 1}]}]}}	{"verdict":"invalid"}
+ti100	verdict	"src": {"w": 1, "l": each([1], {"v": ...w})}, "c": {"w": 5, "d": each([1], {"w": 6, "x": $.src.l})}	{"c": {"d": [{"x": [{"v": 1}]}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+ti101	verdict	"src": {"w": 1, "l": each([1], {"v": ...w})}, "c": {"w": 5, "d": each([1], {"w": 6, "x": $.src.l})}	{"c": {"d": [{"x": [{"v": 1}]}]}}	{"verdict":"invalid","opts":{"partial":true}}
+ti102	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"m": {"w": 5}, &: {"x": $.src.a}})}	{"c": {"d": [{"m": {"x": {"v": 5}}}]}}	{"verdict":"valid"}
+ti103	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"m": {"w": 5}, &: {"x": $.src.a}})}	{"c": {"d": [{"m": {"x": {"v": 5}}}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti104	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"m": {"w": 5}, &: {"x": $.src.a}})}	{"c": {"d": [{"m": {"x": {"v": 5}}}]}}	{"verdict":"valid","opts":{"partial":true}}
+ti105	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"m": {"w": 5}, &: {"x": $.src.a}})}	{"c": {"d": [{"m": {"x": {"v": 1}}}]}}	{"verdict":"invalid"}
+ti106	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"m": {"w": 5}, &: {"x": $.src.a}})}	{"c": {"d": [{"m": {"x": {"v": 1}}}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+ti107	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"m": {"w": 5}, &: {"x": $.src.a}})}	{"c": {"d": [{"m": {"x": {"v": 1}}}]}}	{"verdict":"invalid","opts":{"partial":true}}
+ti108	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": {"m": {}, &: {"y": each([1], {"w": 5, "x": $.src.a})}}}	{"c": {"d": {"m": {"y": [{"x": {"v": 5}}]}}}}	{"verdict":"valid"}
+ti109	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": {"m": {}, &: {"y": each([1], {"w": 5, "x": $.src.a})}}}	{"c": {"d": {"m": {"y": [{"x": {"v": 5}}]}}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti110	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": {"m": {}, &: {"y": each([1], {"w": 5, "x": $.src.a})}}}	{"c": {"d": {"m": {"y": [{"x": {"v": 5}}]}}}}	{"verdict":"valid","opts":{"partial":true}}
+ti111	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": {"m": {}, &: {"y": each([1], {"w": 5, "x": $.src.a})}}}	{"c": {"d": {"m": {"y": [{"x": {"v": 1}}]}}}}	{"verdict":"invalid"}
+ti112	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": {"m": {}, &: {"y": each([1], {"w": 5, "x": $.src.a})}}}	{"c": {"d": {"m": {"y": [{"x": {"v": 1}}]}}}}	{"verdict":"invalid","opts":{"noFill":true}}
+ti113	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": {"m": {}, &: {"y": each([1], {"w": 5, "x": $.src.a})}}}	{"c": {"d": {"m": {"y": [{"x": {"v": 1}}]}}}}	{"verdict":"invalid","opts":{"partial":true}}
+ti114	verdict	"src": hide({"w": 1, "a": {"v": ..w}}), "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": {"v": 5}}]}}	{"verdict":"valid"}
+ti115	verdict	"src": hide({"w": 1, "a": {"v": ..w}}), "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": {"v": 5}}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti116	verdict	"src": hide({"w": 1, "a": {"v": ..w}}), "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": {"v": 5}}]}}	{"verdict":"valid","opts":{"partial":true}}
+ti117	verdict	"src": hide({"w": 1, "a": {"v": ..w}}), "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": {"v": 1}}]}}	{"verdict":"invalid"}
+ti118	verdict	"src": hide({"w": 1, "a": {"v": ..w}}), "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": {"v": 1}}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+ti119	verdict	"src": hide({"w": 1, "a": {"v": ..w}}), "c": {"d": each([1], {"w": 5, "x": $.src.a})}	{"c": {"d": [{"x": {"v": 1}}]}}	{"verdict":"invalid","opts":{"partial":true}}
+ti120	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "x"?: $.src.a})}	{"c": {"d": [{"x": {"v": 5}}]}}	{"verdict":"valid"}
+ti121	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "x"?: $.src.a})}	{"c": {"d": [{"x": {"v": 5}}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti122	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "x"?: $.src.a})}	{"c": {"d": [{"x": {"v": 5}}]}}	{"verdict":"valid","opts":{"partial":true}}
+ti123	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": integer, "x": $.src.a})}	{}	{"verdict":"incomplete"}
+ti124	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": integer, "x": $.src.a})}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti125	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": integer, "x": $.src.a})}	{}	{"verdict":"valid","opts":{"partial":true}}
+ti126	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": integer, "x": $.src.a})}	{"c": {"d": [{"w": 7, "x": {"v": 7}}]}}	{"verdict":"valid"}
+ti127	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": integer, "x": $.src.a})}	{"c": {"d": [{"w": 7, "x": {"v": 7}}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti128	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": integer, "x": $.src.a})}	{"c": {"d": [{"w": 7, "x": {"v": 7}}]}}	{"verdict":"valid","opts":{"partial":true}}
+ti129	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": integer, "x": $.src.a})}	{"c": {"d": [{"w": 7, "x": {"v": 1}}]}}	{"verdict":"invalid"}
+ti130	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": integer, "x": $.src.a})}	{"c": {"d": [{"w": 7, "x": {"v": 1}}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+ti131	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": integer, "x": $.src.a})}	{"c": {"d": [{"w": 7, "x": {"v": 1}}]}}	{"verdict":"invalid","opts":{"partial":true}}
+ti132	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": {&: {"w": integer, "x": $.src.a}}}	{"c": {"d": {"m": {"w": 7, "x": {"v": 7}}}}}	{"verdict":"valid"}
+ti133	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": {&: {"w": integer, "x": $.src.a}}}	{"c": {"d": {"m": {"w": 7, "x": {"v": 7}}}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti134	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": {&: {"w": integer, "x": $.src.a}}}	{"c": {"d": {"m": {"w": 7, "x": {"v": 7}}}}}	{"verdict":"valid","opts":{"partial":true}}
+ti135	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": {&: {"w": integer, "x": $.src.a}}}	{"c": {"d": {"m": {"w": 7, "x": {"v": 1}}}}}	{"verdict":"invalid"}
+ti136	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": {&: {"w": integer, "x": $.src.a}}}	{"c": {"d": {"m": {"w": 7, "x": {"v": 1}}}}}	{"verdict":"invalid","opts":{"noFill":true}}
+ti137	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": {&: {"w": integer, "x": $.src.a}}}	{"c": {"d": {"m": {"w": 7, "x": {"v": 1}}}}}	{"verdict":"invalid","opts":{"partial":true}}
+ti138	verdict	"c": {"d": each([1], {"w": 5, "x": {"v": ..w}})}	{"c": {"d": [{"x": {"v": 5}}]}}	{"verdict":"valid"}
+ti139	verdict	"c": {"d": each([1], {"w": 5, "x": {"v": ..w}})}	{"c": {"d": [{"x": {"v": 5}}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti140	verdict	"c": {"d": each([1], {"w": 5, "x": {"v": ..w}})}	{"c": {"d": [{"x": {"v": 5}}]}}	{"verdict":"valid","opts":{"partial":true}}
+ti141	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": {"w": 5, "x": $.src.a}}	{"c": {"d": {"x": {"v": 5}}}}	{"verdict":"valid"}
+ti142	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": {"w": 5, "x": $.src.a}}	{"c": {"d": {"x": {"v": 5}}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti143	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": {"w": 5, "x": $.src.a}}	{"c": {"d": {"x": {"v": 5}}}}	{"verdict":"valid","opts":{"partial":true}}
+ti144	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": {"w": 5, "x": $.src.a}}	{"c": {"d": {"x": {"v": 1}}}}	{"verdict":"invalid"}
+ti145	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": {"w": 5, "x": $.src.a}}	{"c": {"d": {"x": {"v": 1}}}}	{"verdict":"invalid","opts":{"noFill":true}}
+ti146	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": {"w": 5, "x": $.src.a}}	{"c": {"d": {"x": {"v": 1}}}}	{"verdict":"invalid","opts":{"partial":true}}
+ti147	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": {"x": $.src.a}}	{}	{"verdict":"error"}
+ti148	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": {"x": $.src.a}}	{}	{"verdict":"error","opts":{"noFill":true}}
+ti149	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": {"x": $.src.a}}	{}	{"verdict":"error","opts":{"partial":true}}
+ti150	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": each([1], {"x": $.src.a.v})}	{"c": {"d": [{"x": 1}]}}	{"verdict":"valid"}
+ti151	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": each([1], {"x": $.src.a.v})}	{"c": {"d": [{"x": 1}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ti152	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": each([1], {"x": $.src.a.v})}	{"c": {"d": [{"x": 1}]}}	{"verdict":"valid","opts":{"partial":true}}
+ti153	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": each([1], {"x": $.src.a.v})}	{"c": {"d": [{"x": 2}]}}	{"verdict":"invalid"}
+ti154	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": each([1], {"x": $.src.a.v})}	{"c": {"d": [{"x": 2}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+ti155	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": each([1], {"x": $.src.a.v})}	{"c": {"d": [{"x": 2}]}}	{"verdict":"invalid","opts":{"partial":true}}
+tk0	verdict	"src": {"a": {"v": ...w}}, "w": 9, "c": {"w": 2, "d": filter([{"v": 2}, {"v": 1}], $.src.a)}	{"c": {"d": [{"v": 2}]}}	{"verdict":"valid"}
+tk1	verdict	"src": {"a": {"v": ...w}}, "w": 9, "c": {"w": 2, "d": filter([{"v": 2}, {"v": 1}], $.src.a)}	{"c": {"d": [{"v": 2}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+tk2	verdict	"src": {"a": {"v": ...w}}, "w": 9, "c": {"w": 2, "d": filter([{"v": 2}, {"v": 1}], $.src.a)}	{"c": {"d": [{"v": 2}]}}	{"verdict":"valid","opts":{"partial":true}}
+tk3	verdict	"src": {"a": {"v": ...w}}, "w": 9, "c": {"w": 2, "d": filter([{"v": 2}, {"v": 1}], $.src.a)}	{"c": {"d": [{"v": 1}]}}	{"verdict":"invalid"}
+tk4	verdict	"src": {"a": {"v": ...w}}, "w": 9, "c": {"w": 2, "d": filter([{"v": 2}, {"v": 1}], $.src.a)}	{"c": {"d": [{"v": 1}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+tk5	verdict	"src": {"a": {"v": ...w}}, "w": 9, "c": {"w": 2, "d": filter([{"v": 2}, {"v": 1}], $.src.a)}	{"c": {"d": [{"v": 1}]}}	{"verdict":"invalid","opts":{"partial":true}}
+tk6	verdict	"src": {"a": {"v": ...w}}, "w": 9, "c": {"d": each([1], {"w": 2, "y": filter([{"v": 2}, {"v": 1}], $.src.a)})}	{"c": {"d": [{"y": [{"v": 2}]}]}}	{"verdict":"valid"}
+tk7	verdict	"src": {"a": {"v": ...w}}, "w": 9, "c": {"d": each([1], {"w": 2, "y": filter([{"v": 2}, {"v": 1}], $.src.a)})}	{"c": {"d": [{"y": [{"v": 2}]}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+tk8	verdict	"src": {"a": {"v": ...w}}, "w": 9, "c": {"d": each([1], {"w": 2, "y": filter([{"v": 2}, {"v": 1}], $.src.a)})}	{"c": {"d": [{"y": [{"v": 2}]}]}}	{"verdict":"valid","opts":{"partial":true}}
+tk9	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": filter([{"v": 2}, {"v": 1}], $.src.a)}	{"c": {"d": []}}	{"verdict":"valid"}
+tk10	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": filter([{"v": 2}, {"v": 1}], $.src.a)}	{"c": {"d": []}}	{"verdict":"incomplete","opts":{"noFill":true}}
+tk11	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"w": 2, "d": filter([{"v": 2}, {"v": 1}], $.src.a)}	{"c": {"d": []}}	{"verdict":"valid","opts":{"partial":true}}
+tk12	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "x": match(1, 1, $.src.a)})}	{"c": {"d": [{"x": {"v": 5}}]}}	{"verdict":"valid"}
+tk13	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "x": match(1, 1, $.src.a)})}	{"c": {"d": [{"x": {"v": 5}}]}}	{"verdict":"incomplete","opts":{"noFill":true}}
+tk14	verdict	"src": {"w": 1, "a": {"v": ..w}}, "c": {"d": each([1], {"w": 5, "x": match(1, 1, $.src.a)})}	{"c": {"d": [{"x": {"v": 5}}]}}	{"verdict":"valid","opts":{"partial":true}}
+tk15	verdict	"src": {"a": {"n": key(1)}}, "xs": each([1], {"v": $.src.a.n})	{"xs": [{"v": "0"}]}	{"verdict":"valid"}
+tk16	verdict	"src": {"a": {"n": key(1)}}, "xs": each([1], {"v": $.src.a.n})	{"xs": [{"v": "0"}]}	{"verdict":"incomplete","opts":{"noFill":true}}
+tk17	verdict	"src": {"a": {"n": key(1)}}, "xs": each([1], {"v": $.src.a.n})	{"xs": [{"v": "0"}]}	{"verdict":"valid","opts":{"partial":true}}
+tk18	verdict	"src": {"a": {"n": key(1)}}, "xs": each([1], {"v": $.src.a.n})	{"xs": [{"v": "a"}]}	{"verdict":"invalid"}
+tk19	verdict	"src": {"a": {"n": key(1)}}, "xs": each([1], {"v": $.src.a.n})	{"xs": [{"v": "a"}]}	{"verdict":"invalid","opts":{"noFill":true}}
+tk20	verdict	"src": {"a": {"n": key(1)}}, "xs": each([1], {"v": $.src.a.n})	{"xs": [{"v": "a"}]}	{"verdict":"invalid","opts":{"partial":true}}
+tk21	verdict	"xs": each([1], {"v": $.src.a.n}), "src": {"a": {"n": key(1)}}	{"xs": [{"v": "0"}]}	{"verdict":"valid"}
+tk22	verdict	"xs": each([1], {"v": $.src.a.n}), "src": {"a": {"n": key(1)}}	{"xs": [{"v": "0"}]}	{"verdict":"incomplete","opts":{"noFill":true}}
+tk23	verdict	"xs": each([1], {"v": $.src.a.n}), "src": {"a": {"n": key(1)}}	{"xs": [{"v": "0"}]}	{"verdict":"valid","opts":{"partial":true}}
+tk24	verdict	"xs": each([1], {"v": $.src.a.n}), "src": {"a": {"n": key(1)}}	{"xs": [{"v": "a"}]}	{"verdict":"invalid"}
+tk25	verdict	"xs": each([1], {"v": $.src.a.n}), "src": {"a": {"n": key(1)}}	{"xs": [{"v": "a"}]}	{"verdict":"invalid","opts":{"noFill":true}}
+tk26	verdict	"xs": each([1], {"v": $.src.a.n}), "src": {"a": {"n": key(1)}}	{"xs": [{"v": "a"}]}	{"verdict":"invalid","opts":{"partial":true}}
+tk27	verdict	"src": {"a": {"n": key(1)}}, "xs": pack(["k"], {"v": $.src.a.n})	{"xs": {"k": {"v": "k"}}}	{"verdict":"valid"}
+tk28	verdict	"src": {"a": {"n": key(1)}}, "xs": pack(["k"], {"v": $.src.a.n})	{"xs": {"k": {"v": "k"}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+tk29	verdict	"src": {"a": {"n": key(1)}}, "xs": pack(["k"], {"v": $.src.a.n})	{"xs": {"k": {"v": "k"}}}	{"verdict":"valid","opts":{"partial":true}}
+tk30	verdict	"src": {"a": {"n": key(1)}}, "xs": pack(["k"], {"v": $.src.a.n})	{"xs": {"k": {"v": "a"}}}	{"verdict":"invalid"}
+tk31	verdict	"src": {"a": {"n": key(1)}}, "xs": pack(["k"], {"v": $.src.a.n})	{"xs": {"k": {"v": "a"}}}	{"verdict":"invalid","opts":{"noFill":true}}
+tk32	verdict	"src": {"a": {"n": key(1)}}, "xs": pack(["k"], {"v": $.src.a.n})	{"xs": {"k": {"v": "a"}}}	{"verdict":"invalid","opts":{"partial":true}}
+tk33	verdict	"src": {"a": {"n": key(2)}}, "xs": each([1], {"v": $.src.a.n})	{"xs": [{"v": "xs"}]}	{"verdict":"valid"}
+tk34	verdict	"src": {"a": {"n": key(2)}}, "xs": each([1], {"v": $.src.a.n})	{"xs": [{"v": "xs"}]}	{"verdict":"incomplete","opts":{"noFill":true}}
+tk35	verdict	"src": {"a": {"n": key(2)}}, "xs": each([1], {"v": $.src.a.n})	{"xs": [{"v": "xs"}]}	{"verdict":"valid","opts":{"partial":true}}
+tk36	verdict	"src": {"a": {"n": key(2)}}, "xs": each([1], {"v": $.src.a.n})	{"xs": [{"v": "src"}]}	{"verdict":"invalid"}
+tk37	verdict	"src": {"a": {"n": key(2)}}, "xs": each([1], {"v": $.src.a.n})	{"xs": [{"v": "src"}]}	{"verdict":"invalid","opts":{"noFill":true}}
+tk38	verdict	"src": {"a": {"n": key(2)}}, "xs": each([1], {"v": $.src.a.n})	{"xs": [{"v": "src"}]}	{"verdict":"invalid","opts":{"partial":true}}
+tk39	verdict	"n": ["a"], "d": pack($.n, {"k": key(1)}), "e": $.d.a.k	{"e": ""}	{"verdict":"valid"}
+tk40	verdict	"n": ["a"], "d": pack($.n, {"k": key(1)}), "e": $.d.a.k	{"e": ""}	{"verdict":"incomplete","opts":{"noFill":true}}
+tk41	verdict	"n": ["a"], "d": pack($.n, {"k": key(1)}), "e": $.d.a.k	{"e": ""}	{"verdict":"valid","opts":{"partial":true}}
+tk42	verdict	"n": ["a"], "d": pack($.n, {"k": key(1)}), "e": $.d.a.k	{"e": "a"}	{"verdict":"invalid"}
+tk43	verdict	"n": ["a"], "d": pack($.n, {"k": key(1)}), "e": $.d.a.k	{"e": "a"}	{"verdict":"invalid","opts":{"noFill":true}}
+tk44	verdict	"n": ["a"], "d": pack($.n, {"k": key(1)}), "e": $.d.a.k	{"e": "a"}	{"verdict":"invalid","opts":{"partial":true}}
+tk45	verdict	"e": $.d.a.k, "n": ["a"], "d": pack($.n, {"k": key(1)})	{"e": ""}	{"verdict":"valid"}
+tk46	verdict	"e": $.d.a.k, "n": ["a"], "d": pack($.n, {"k": key(1)})	{"e": ""}	{"verdict":"incomplete","opts":{"noFill":true}}
+tk47	verdict	"e": $.d.a.k, "n": ["a"], "d": pack($.n, {"k": key(1)})	{"e": ""}	{"verdict":"valid","opts":{"partial":true}}
+tk48	verdict	"e": $.d.a.k, "n": ["a"], "d": pack($.n, {"k": key(1)})	{"e": "a"}	{"verdict":"invalid"}
+tk49	verdict	"e": $.d.a.k, "n": ["a"], "d": pack($.n, {"k": key(1)})	{"e": "a"}	{"verdict":"invalid","opts":{"noFill":true}}
+tk50	verdict	"e": $.d.a.k, "n": ["a"], "d": pack($.n, {"k": key(1)})	{"e": "a"}	{"verdict":"invalid","opts":{"partial":true}}
+tk51	verdict	"n": ["a"], "d": pack($.n, {"k": key(1)}), "e": $.d.a	{"e": {"k": "e"}}	{"verdict":"valid"}
+tk52	verdict	"n": ["a"], "d": pack($.n, {"k": key(1)}), "e": $.d.a	{"e": {"k": "e"}}	{"verdict":"incomplete","opts":{"noFill":true}}
+tk53	verdict	"n": ["a"], "d": pack($.n, {"k": key(1)}), "e": $.d.a	{"e": {"k": "e"}}	{"verdict":"valid","opts":{"partial":true}}
+tk54	verdict	"src": {"a": {"n": key(1)}}, "xs": each([1], {"v": $.src.a})	{"xs": [{"v": {"n": "v"}}]}	{"verdict":"valid"}
+tk55	verdict	"src": {"a": {"n": key(1)}}, "xs": each([1], {"v": $.src.a})	{"xs": [{"v": {"n": "v"}}]}	{"verdict":"incomplete","opts":{"noFill":true}}
+tk56	verdict	"src": {"a": {"n": key(1)}}, "xs": each([1], {"v": $.src.a})	{"xs": [{"v": {"n": "v"}}]}	{"verdict":"valid","opts":{"partial":true}}
+tk57	verdict	"src": {"a": {"n": key(1)}}, "t": {"m": {}, &: {"v": $.src.a.n}}	{"t": {"m": {"v": "m"}}}	{"verdict":"valid"}
+tk58	verdict	"src": {"a": {"n": key(1)}}, "t": {"m": {}, &: {"v": $.src.a.n}}	{"t": {"m": {"v": "m"}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+tk59	verdict	"src": {"a": {"n": key(1)}}, "t": {"m": {}, &: {"v": $.src.a.n}}	{"t": {"m": {"v": "m"}}}	{"verdict":"valid","opts":{"partial":true}}
+tk60	verdict	"src": {"a": {"n": key(1)}}, "t": {"m": {"v": $.src.a.n}}	{"t": {"m": {"v": "m"}}}	{"verdict":"valid"}
+tk61	verdict	"src": {"a": {"n": key(1)}}, "t": {"m": {"v": $.src.a.n}}	{"t": {"m": {"v": "m"}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+tk62	verdict	"src": {"a": {"n": key(1)}}, "t": {"m": {"v": $.src.a.n}}	{"t": {"m": {"v": "m"}}}	{"verdict":"valid","opts":{"partial":true}}
+tk63	verdict	"src": {"a": {"n": key(1)}}, "x": $.src.a.n	{"x": ""}	{"verdict":"valid"}
+tk64	verdict	"src": {"a": {"n": key(1)}}, "x": $.src.a.n	{"x": ""}	{"verdict":"incomplete","opts":{"noFill":true}}
+tk65	verdict	"src": {"a": {"n": key(1)}}, "x": $.src.a.n	{"x": ""}	{"verdict":"valid","opts":{"partial":true}}

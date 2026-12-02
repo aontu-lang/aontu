@@ -3446,11 +3446,14 @@ def Decls.placed (ds : Decls) (S : Val) (oj : Option Data := none) : Decls × Va
   let cp : List Seg → String → Bool := fun p n => rn.contains n && (!ds.recursiveB n || ds.reachesAt S oj p)
   let dl : List Seg → Option Val := fun p => oj.bind fun j => dataLit j (ds.writtenAt S p)
   let own (n : String) : List Seg := [.own n]
-  (ds.map (fun d => (d.1, (d.2.atUses cp rt dl (own d.1)).placed (own d.1))) ++
-      ds.copies S cp rt dl (ds.length + S.size + ds.bodiesSize + (oj.map fun j => j.term.size).getD 0 + 1)
-        (S.usesAt cp rt [] ++ ds.flatMap fun d => d.2.usesAt cp rt (own d.1)) ++
+  let sub := ds.tmplCopy S (fun n => rn.contains n && !ds.recursiveB n) rt dl (ds.length + S.size + ds.bodiesSize + 1)
+  let T := if ds.writesRel S then S.inlined sub false false [] else S
+  let dt : Decls := if ds.writesRel S then ds.map (fun d => (d.1, d.2.inlined sub false false (own d.1))) else ds
+  (dt.map (fun d => (d.1, (d.2.atUses cp rt dl (own d.1)).placed (own d.1))) ++
+      dt.copies T cp rt dl (ds.length + S.size + ds.bodiesSize + (oj.map fun j => j.term.size).getD 0 + 1)
+        (T.usesAt cp rt [] ++ dt.flatMap fun d => d.2.usesAt cp rt (own d.1)) ++
       (S.bares []).map fun p => (bareName, .path p),
-    (S.atUses cp rt dl []).placedT [])
+    (T.atUses cp rt dl []).placedT [])
 ```
 
 So with `%T = {v: ..x}`, `x: 1` and `a: {x: 2, b: %T}`, `a.b.v` reads
@@ -3540,6 +3543,44 @@ something. A use inside a body reads where it stands at the body's own
 place as well. With `%T = {u: %U}` and `%U = {w: ..x}`, the use at
 `$.%T.u` reads `$.%T.x`, which `%T` doesn't hold, so the document is an
 `error`, as both engines read it in either order.
+
+A template stands at no written position: each instance stands at a
+member the template doesn't name. So a use a template holds can't read
+a copy placed ahead of time. The template holds what the use copies
+instead, as written, and each instance reads its relative paths where
+it stands, as it reads the template's own:
+
+<!-- test: quote spec/Aontu/Paths.lean -->
+```lean
+def Decls.tmplCopy (ds : Decls) (S : Val) (rn : String → Bool) (rt : List Seg → Bool)
+    (dl : List Seg → Option Val) : ℕ → List Seg → Use → Option Val
+  | 0 => fun _ _ => none
+  | k + 1 => fun pos u =>
+    let copied : Bool :=
+      match u with
+      | .name n => rn n
+      | .place p => fixedPath p && rt p && !p.isPrefixOf pos
+    let data : Option Val :=
+      match u with
+      | .name _ => none
+      | .place p => dl p
+    if copied && !(ds.useBodies S u).any (·.hasMark .type) then
+      meetAll ((ds.useBodies S u).map (fun b => b.inlined (ds.tmplCopy S rn rt dl k) true true pos) ++ data.toList)
+    else none
+```
+
+So with `src: {w: 1, a: {v: ..w}}`, the template of
+`d: each([1], {w: 5, x: $.src.a})` reads as `{w: 5, x: {v: ..w}}`, and
+each instance's `x.v` reads its own `w`, 5. With no `w` in the template
+the path names nothing at the instance and the document is an `error`,
+as the plain copy `d: {x: $.src.a}` is. `Val.inlined` writes the copies
+out in the template of an `each`, of a `pack` and of a spread, and in a
+`filter`'s condition, and it leaves a use of a definition as written,
+since a definition's copy is an instance. Both engines read a `key()`
+the same way: over `src: {a: {n: key()}}`, `each([1], {v: $.src.a.n})`
+gives `[{v: "0"}]`, the instance's key. Rows ti0 and tk0 on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold the
+definition and both engines to it.
 
 A use of such a name that isn't recursive reads as a copy wherever it
 stands (`Decls.copyNames`). A recursive name's copies would never end,
