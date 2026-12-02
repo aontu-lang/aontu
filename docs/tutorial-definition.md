@@ -2540,18 +2540,53 @@ so `close()` wins there, and stops at a term held open beneath it:
 it read already (`w`): held open, every seal in it lifted, where a bare
 `open()` stands among the terms, and met with the place's seal
 (`closeSeal`) where a bare `close()` does, read from the terms as held
-open there. -/
+open there. A bare `close()` seals the value its place ends up with
+(ruling 98), so where a path no round has read yet stands at the place's
+own level the seal waits whole, the directive left on the term, and
+where one stands beneath it the directive is left beside the seal the
+terms take so far: a copy a path takes of the place carries it, and
+`Val.settle` applies it where the copy stands. -/
 def Val.atPlace (all : List Val) (w : Val) : Val :=
   let lift := all.any (Val.directs .lifts)
   let w' := if lift then Val.ride .opened w.unseal [] else w
   if all.any (Val.directs .seals) then
-    .meet w' (closeSeal (if lift then all.map fun t => .ride .opened t [] else all))
+    if !lift && all.any Val.unreadHere then .meet w' (.ride .seals .any [])
+    else if !lift && all.any Val.holdsUnread then
+      .meet (.meet w' (closeSeal (if lift then all.map fun t => .ride .opened t [] else all)))
+        (.ride .seals .any [])
+    else .meet w' (closeSeal (if lift then all.map fun t => .ride .opened t [] else all))
   else w'
 ```
 
 The places beneath a place come first, so `open() & {x: close() & {y:
 1}}` admits a member under `x` that `y` doesn't name: the `close()` at
 `x` seals it, and the outer `open()` lifts that seal again.
+
+A bare `close()` seals the value its place ends up with, which is
+ruling 98. Beside a `copy`, `super` or `pref` call the seal reads the
+call as its argument, so `close() & copy({x: 1})` refuses a second key.
+Beside a path it has no keys to take until a round has read the path,
+so `Val.atPlace` leaves the directive on the term, and a path that
+copies the place carries it. `Val.settle` applies it where the
+expansion reads that copy's name, as a seal on the value and no
+directive. So
+`c: $.a` over `a: close() & $.b` holds the keys `b` holds, and
+`c: open() & $.a` lifts that seal as it lifts any other:
+
+<!-- test: quote spec/Aontu/Alias.lean -->
+```lean
+def Val.settle : Val → Val
+  | .ride k v r =>
+    if k == .seals && !v.bare then .meet v.settle (closeSeal [v.settle]) else .ride k v.settle r
+  | .meet a b => .meet a.settle b.settle
+  | .link v t => .link v.settle t
+  | .map fs s c => .map (settleFields fs) (settleSpread s) c
+  | .list items s c => .list (settleItems items) (settleSpread s) c
+  | .or arms => .or (settleArms arms)
+  | .pref r x => .pref r x.settle
+  | .call f args => if f.landsArg then .call f (settleItems args) else .call f args
+  | v => v
+```
 
 An arm of a disjunction is a place of its own, which a directive outside
 it would never reach, so a place that holds a choice and a directive, at
@@ -2860,8 +2895,9 @@ residual.
 ```lean
 /-- The expansion of a term, within `k` turns: a reference to a name
 that is not recursive is replaced by the meet of its bodies, expanded in
-turn and sealed where the name is a definition; a reference to a
-recursive name, or to no name, stays. A rider's body reads as the rider
+turn, each seal that waited for a path applied where the body now
+stands (`Val.settle`, ruling 98), and sealed where the name is a
+definition; a reference to a recursive name, or to no name, stays. A rider's body reads as the rider
 has it read (`Rider.reads`), so `open(v)` reads `v`, expanded, with
 every seal lifted, the seal of a definition's instance among them. An
 `emit`'s table that is an `emit` call, written in place or named, reads

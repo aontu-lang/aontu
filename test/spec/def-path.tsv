@@ -9085,3 +9085,100 @@ ct143	verdict	"v": close([&: open({"a": integer})])	{"v": [{"a": 1, "b": 2}]}	{"
 ct144	verdict	"v": close({"m": open([&: {"a": integer}])})	{"v": {"m": [{"a": 1, "b": 2}]}}	{"verdict":"valid"}
 ct145	verdict	"v": close({"m": open([&: {"a": integer}])})	{"v": {"m": [{"a": 1, "b": 2}]}}	{"verdict":"valid","opts":{"noFill":true}}
 ct146	verdict	"v": close({"m": open([&: {"a": integer}])})	{"v": {"m": [{"a": 1, "b": 2}]}}	{"verdict":"valid","opts":{"partial":true}}
+# A bare `close()` seals the value its place ends up with (ruling 98, #998), in
+# rows sv0 on: a path's copy of a place sealed beside a path, written first,
+# through a second path, at a member and a level beneath, and under a bare
+# `open()`, which lifts the seal the copy carries; a bare `close()` beside
+# `copy`, `super` and `pref`, with one beneath the place it seals, in a
+# definition's body, in two maps met and beside another map; and a `copy` of a
+# sealed value, of a list, and beside a bare `open()`.
+sv0	verdict	"b": {"x": 1}, "a": (close()) & ($.b), "c": $.a	{"c": {"x": 1, "y": 2}}	{"verdict":"invalid"}
+sv1	verdict	"b": {"x": 1}, "a": (close()) & ($.b), "c": $.a	{"c": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+sv2	verdict	"b": {"x": 1}, "a": (close()) & ($.b), "c": $.a	{"c": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+sv3	verdict	"b": {"x": 1}, "a": (close()) & ($.b), "c": $.a	{"c": {"x": 1}}	{"verdict":"valid"}
+sv4	verdict	"b": {"x": 1}, "a": (close()) & ($.b), "c": $.a	{"c": {"x": 1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+sv5	verdict	"b": {"x": 1}, "a": (close()) & ($.b), "c": $.a	{"c": {"x": 1}}	{"verdict":"valid","opts":{"partial":true}}
+sv6	verdict	"b": {"x": 1}, "a": (close()) & ($.b), "c": ($.a) & ({"y": 2})	{}	{"verdict":"error"}
+sv7	verdict	"b": {"x": 1}, "a": (close()) & ($.b), "c": ($.a) & ({"y": 2})	{}	{"verdict":"error","opts":{"noFill":true}}
+sv8	verdict	"b": {"x": 1}, "a": (close()) & ($.b), "c": ($.a) & ({"y": 2})	{}	{"verdict":"error","opts":{"partial":true}}
+sv9	verdict	"c": $.a, "a": (close()) & ($.b), "b": {"x": 1}	{"c": {"x": 1, "y": 2}}	{"verdict":"invalid"}
+sv10	verdict	"c": $.a, "a": (close()) & ($.b), "b": {"x": 1}	{"c": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+sv11	verdict	"c": $.a, "a": (close()) & ($.b), "b": {"x": 1}	{"c": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+sv12	verdict	"b": {"x": 1}, "a": (close()) & ($.b), "c": $.a, "d": $.c	{"d": {"x": 1, "y": 2}}	{"verdict":"invalid"}
+sv13	verdict	"b": {"x": 1}, "a": (close()) & ($.b), "c": $.a, "d": $.c	{"d": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+sv14	verdict	"b": {"x": 1}, "a": (close()) & ($.b), "c": $.a, "d": $.c	{"d": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+sv15	verdict	"b": {"x": 1}, "a": {"m": (close()) & ($.b)}, "c": $.a.m	{"c": {"x": 1, "y": 2}}	{"verdict":"invalid"}
+sv16	verdict	"b": {"x": 1}, "a": {"m": (close()) & ($.b)}, "c": $.a.m	{"c": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+sv17	verdict	"b": {"x": 1}, "a": {"m": (close()) & ($.b)}, "c": $.a.m	{"c": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+sv18	verdict	"b": {"x": 1}, "a": {"m": (close()) & ($.b)}, "c": $.a	{"c": {"m": {"x": 1, "y": 2}}}	{"verdict":"invalid"}
+sv19	verdict	"b": {"x": 1}, "a": {"m": (close()) & ($.b)}, "c": $.a	{"c": {"m": {"x": 1, "y": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+sv20	verdict	"b": {"x": 1}, "a": {"m": (close()) & ($.b)}, "c": $.a	{"c": {"m": {"x": 1, "y": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
+sv21	verdict	"b": {"x": {"p": 1}}, "a": (close()) & ($.b), "c": $.a	{"c": {"x": {"p": 1, "q": 2}}}	{"verdict":"invalid"}
+sv22	verdict	"b": {"x": {"p": 1}}, "a": (close()) & ($.b), "c": $.a	{"c": {"x": {"p": 1, "q": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+sv23	verdict	"b": {"x": {"p": 1}}, "a": (close()) & ($.b), "c": $.a	{"c": {"x": {"p": 1, "q": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
+sv24	verdict	"b": {"x": 1}, "a": (close()) & ($.b), "c": (open()) & ($.a)	{"c": {"x": 1, "y": 2}}	{"verdict":"valid"}
+sv25	verdict	"b": {"x": 1}, "a": (close()) & ($.b), "c": (open()) & ($.a)	{"c": {"x": 1, "y": 2}}	{"verdict":"incomplete","opts":{"noFill":true}}
+sv26	verdict	"b": {"x": 1}, "a": (close()) & ($.b), "c": (open()) & ($.a)	{"c": {"x": 1, "y": 2}}	{"verdict":"valid","opts":{"partial":true}}
+sv27	verdict	"b": {"x": 1}, "a": (close()) & (copy($.b)), "c": $.a	{"c": {"x": 1, "y": 2}}	{"verdict":"invalid"}
+sv28	verdict	"b": {"x": 1}, "a": (close()) & (copy($.b)), "c": $.a	{"c": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+sv29	verdict	"b": {"x": 1}, "a": (close()) & (copy($.b)), "c": $.a	{"c": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+sv30	verdict	"b": {"x": 1}, "a": (close()) & (copy($.b))	{"a": {"x": 1, "y": 2}}	{"verdict":"invalid"}
+sv31	verdict	"b": {"x": 1}, "a": (close()) & (copy($.b))	{"a": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+sv32	verdict	"b": {"x": 1}, "a": (close()) & (copy($.b))	{"a": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+sv33	verdict	"b": {"x": 1}, "a": (close()) & (copy($.b))	{"a": {"x": 1}}	{"verdict":"valid"}
+sv34	verdict	"b": {"x": 1}, "a": (close()) & (copy($.b))	{"a": {"x": 1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+sv35	verdict	"b": {"x": 1}, "a": (close()) & (copy($.b))	{"a": {"x": 1}}	{"verdict":"valid","opts":{"partial":true}}
+sv36	verdict	"a": (close()) & (copy({"x": 1}))	{"a": {"x": 1, "y": 2}}	{"verdict":"invalid"}
+sv37	verdict	"a": (close()) & (copy({"x": 1}))	{"a": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+sv38	verdict	"a": (close()) & (copy({"x": 1}))	{"a": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+sv39	verdict	"a": (close()) & (super({"x": 1}))	{"a": {"x": 2, "y": 2}}	{"verdict":"invalid"}
+sv40	verdict	"a": (close()) & (super({"x": 1}))	{"a": {"x": 2, "y": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+sv41	verdict	"a": (close()) & (super({"x": 1}))	{"a": {"x": 2, "y": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+sv42	verdict	"a": (close()) & (pref({"x": 1}))	{"a": {"x": 1, "y": 2}}	{"verdict":"invalid"}
+sv43	verdict	"a": (close()) & (pref({"x": 1}))	{"a": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+sv44	verdict	"a": (close()) & (pref({"x": 1}))	{"a": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+sv45	verdict	"b": {"x": 1}, "a": {"m": (close()) & (copy($.b))}	{"a": {"m": {"x": 1, "y": 2}}}	{"verdict":"invalid"}
+sv46	verdict	"b": {"x": 1}, "a": {"m": (close()) & (copy($.b))}	{"a": {"m": {"x": 1, "y": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+sv47	verdict	"b": {"x": 1}, "a": {"m": (close()) & (copy($.b))}	{"a": {"m": {"x": 1, "y": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
+sv48	verdict	"a": (close()) & ({"m": copy({"x": 1})})	{"a": {"m": {"x": 1, "y": 2}}}	{"verdict":"invalid"}
+sv49	verdict	"a": (close()) & ({"m": copy({"x": 1})})	{"a": {"m": {"x": 1, "y": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+sv50	verdict	"a": (close()) & ({"m": copy({"x": 1})})	{"a": {"m": {"x": 1, "y": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
+sv51	verdict	"a": (close()) & ({"m": super({"x": 1})})	{"a": {"m": {"x": 2, "y": 2}}}	{"verdict":"invalid"}
+sv52	verdict	"a": (close()) & ({"m": super({"x": 1})})	{"a": {"m": {"x": 2, "y": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+sv53	verdict	"a": (close()) & ({"m": super({"x": 1})})	{"a": {"m": {"x": 2, "y": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
+sv54	verdict	"a": (close()) & ([copy({"x": 1})])	{"a": [{"x": 1, "y": 2}]}	{"verdict":"invalid"}
+sv55	verdict	"a": (close()) & ([copy({"x": 1})])	{"a": [{"x": 1, "y": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+sv56	verdict	"a": (close()) & ([copy({"x": 1})])	{"a": [{"x": 1, "y": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
+sv57	verdict	%T = type({"m": copy({"x": 1})})\n"v": %T	{"v": {"m": {"x": 1, "y": 2}}}	{"verdict":"invalid"}
+sv58	verdict	%T = type({"m": copy({"x": 1})})\n"v": %T	{"v": {"m": {"x": 1, "y": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+sv59	verdict	%T = type({"m": copy({"x": 1})})\n"v": %T	{"v": {"m": {"x": 1, "y": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
+sv60	verdict	%T = type(copy({"x": 1}))\n"v": %T	{"v": {"x": 1, "y": 2}}	{"verdict":"invalid"}
+sv61	verdict	%T = type(copy({"x": 1}))\n"v": %T	{"v": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+sv62	verdict	%T = type(copy({"x": 1}))\n"v": %T	{"v": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+sv63	verdict	%T = type({"m": super({"x": 1})})\n"v": %T	{"v": {"m": {"x": 2, "y": 2}}}	{"verdict":"invalid"}
+sv64	verdict	%T = type({"m": super({"x": 1})})\n"v": %T	{"v": {"m": {"x": 2, "y": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+sv65	verdict	%T = type({"m": super({"x": 1})})\n"v": %T	{"v": {"m": {"x": 2, "y": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
+sv66	verdict	"v": ({"x": close()}) & ({"x": copy({"y": 1})})	{"v": {"x": {"y": 1, "z": 2}}}	{"verdict":"invalid"}
+sv67	verdict	"v": ({"x": close()}) & ({"x": copy({"y": 1})})	{"v": {"x": {"y": 1, "z": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+sv68	verdict	"v": ({"x": close()}) & ({"x": copy({"y": 1})})	{"v": {"x": {"y": 1, "z": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
+sv69	verdict	"a": (close()) & (copy(copy({"x": 1})))	{"a": {"x": 1, "y": 2}}	{"verdict":"invalid"}
+sv70	verdict	"a": (close()) & (copy(copy({"x": 1})))	{"a": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+sv71	verdict	"a": (close()) & (copy(copy({"x": 1})))	{"a": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+sv72	verdict	"a": ((close()) & (copy({"x": 1}))) & ({"y": 2})	{"a": {"x": 1, "y": 2, "z": 3}}	{"verdict":"invalid"}
+sv73	verdict	"a": ((close()) & (copy({"x": 1}))) & ({"y": 2})	{"a": {"x": 1, "y": 2, "z": 3}}	{"verdict":"invalid","opts":{"noFill":true}}
+sv74	verdict	"a": ((close()) & (copy({"x": 1}))) & ({"y": 2})	{"a": {"x": 1, "y": 2, "z": 3}}	{"verdict":"invalid","opts":{"partial":true}}
+sv75	verdict	"a": ((close()) & (copy({"x": 1}))) & ({"y": 2})	{"a": {"x": 1, "y": 2}}	{"verdict":"valid"}
+sv76	verdict	"a": ((close()) & (copy({"x": 1}))) & ({"y": 2})	{"a": {"x": 1, "y": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+sv77	verdict	"a": ((close()) & (copy({"x": 1}))) & ({"y": 2})	{"a": {"x": 1, "y": 2}}	{"verdict":"valid","opts":{"partial":true}}
+sv78	verdict	"a": (close()) & (copy(close({"x": close({"p": 1})})))	{"a": {"x": {"p": 1, "q": 2}}}	{"verdict":"invalid"}
+sv79	verdict	"a": (close()) & (copy(close({"x": close({"p": 1})})))	{"a": {"x": {"p": 1, "q": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+sv80	verdict	"a": (close()) & (copy(close({"x": close({"p": 1})})))	{"a": {"x": {"p": 1, "q": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
+sv81	verdict	"a": (close()) & (copy({"x": {"p": 1}}))	{"a": {"x": {"p": 1, "q": 2}}}	{"verdict":"invalid"}
+sv82	verdict	"a": (close()) & (copy({"x": {"p": 1}}))	{"a": {"x": {"p": 1, "q": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+sv83	verdict	"a": (close()) & (copy({"x": {"p": 1}}))	{"a": {"x": {"p": 1, "q": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
+sv84	verdict	"a": (close()) & (copy([1, 2]))	{"a": [1, 2, 3]}	{"verdict":"invalid"}
+sv85	verdict	"a": (close()) & (copy([1, 2]))	{"a": [1, 2, 3]}	{"verdict":"invalid","opts":{"noFill":true}}
+sv86	verdict	"a": (close()) & (copy([1, 2]))	{"a": [1, 2, 3]}	{"verdict":"invalid","opts":{"partial":true}}
+sv87	verdict	"a": (open()) & (copy(close({"x": 1})))	{"a": {"x": 1, "y": 2}}	{"verdict":"valid"}
+sv88	verdict	"a": (open()) & (copy(close({"x": 1})))	{"a": {"x": 1, "y": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+sv89	verdict	"a": (open()) & (copy(close({"x": 1})))	{"a": {"x": 1, "y": 2}}	{"verdict":"valid","opts":{"partial":true}}

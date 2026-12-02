@@ -6540,6 +6540,17 @@ the place. With `b: {x: 1}`, `a: close() & $.b` seals `a` with the keys
 `b` holds, and `vet` refuses data that adds another key to `a`. A bare
 `open()` beside a path lifts a seal the copy carries.
 
+A bare `close()` seals the value its place ends up with, whichever call
+made it. Beside a `copy`, `super` or `pref` call it takes the keys the
+call's argument declares, so `a: close() & copy($.b)` seals `a` as
+`a: close() & $.b` does. A path that copies a place sealed either way
+copies it sealed: with `c: $.a`, `vet` refuses data that adds a key to
+`c`, and `c: open() & $.a` lifts the seal. This is ruling 98, and rows
+sv0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold
+both engines and the definition to it. Both engines still leave a
+member open that arrives by a path beneath the sealed place, and a
+`match` beside the directive, which #1128 tracks.
+
 **A type is closed for its instances.** A copy of a `type()`-marked
 value taken by reference is an instance, and adds nothing at any depth,
 while the type's own statements still extend it. See [Marks: `type` and
@@ -6581,6 +6592,15 @@ still stops at a choice. A directive inside the argument of `copy`,
 reads the argument's shape, its maps and lists with their keys, so
 `copy(close() & {x: 1})` stays sealed although `copy` lifts every seal
 its argument writes.
+
+A seal reads a `copy`, `super` or `pref` call beside it as the call's
+argument (`Val.argOf`), and so does the seal on a definition's instance.
+Where a path no round has read yet stands at a place a bare `close()`
+seals, `Val.atPlace` leaves the directive on the term, since the keys
+aren't known yet. A path that copies the place carries it, and
+`Val.settle` applies it where the copy stands, as a seal on the value
+and no directive, so a bare `open()` beside the copy lifts it as it
+lifts any seal.
 
 ## Source loading `@"…"`
 

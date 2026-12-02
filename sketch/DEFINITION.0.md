@@ -3682,8 +3682,26 @@ until the phase that encodes it lands.
    the place ends up with in both ports, and a copy of the place with
    it, where the definition's seal stops at a call and a path keeps the
    unsealed term of the round that first reaches it. **Ruled 2026-11-30 (the project's owner):
-   it seals that value, whichever call made it.** **Not yet built**: the
-   definition moves, and each port where it still differs.
+   it seals that value, whichever call made it.** **Built 2026-12-02**
+   in the definition, for the two cases #998 raised. A seal reads a
+   call whose value holds its argument, `copy`, `super` or `pref`, as
+   that argument (`Val.argOf` in `spec/Aontu/Alias.lean`, read by
+   `restrictF`), a choice inside it as `any`, so a bare `close()`
+   beside such a call, and the seal on a definition's instance, take
+   the keys the call's value declares at every level. Where a path no
+   round has read yet stands at a place a bare `close()` seals,
+   `Val.atPlace` leaves the directive on the term: the first round's
+   term is what a path to the place copies, and it held no seal. Where
+   that copy's name is expanded, `Val.settle` applies the directive as
+   a seal on the value, so the copy is sealed with the keys its paths
+   hold by then and writes no directive where it lands, and a bare
+   `open()` beside it lifts the seal as any other. Rows sv0 to sv89 of
+   `test/spec/def-path.tsv`; no other generated row changed. Neither
+   port moves here. What is left of the ruling is #1128: both ports
+   leave a member open that arrives by a path beneath the sealed place,
+   and a `match` beside the directive; the definition leaves a call
+   whose value is a choice unsealed, and a `copy` of a value held open;
+   and all three leave a generator beside the directive open.
 99. **A preference under `+`.** Raised by #1026. **Ruled 2026-11-30 (the project's owner):
    `&` distributes over `|`, and the standard rules read what is
    left.** So `(*1 | string) & integer` is left with its one preferred

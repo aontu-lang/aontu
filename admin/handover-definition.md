@@ -11,18 +11,18 @@ and the merged pull requests stay current, and this note does not.
 
 ## Where it stands
 
-- **Shared rows generated from the definition:** 41,699 of the 53,568
-  rows in `test/spec/*.tsv` (77.8 %) are written by the oracle into the
+- **Shared rows generated from the definition:** 41,789 of the 53,658
+  rows in `test/spec/*.tsv` (77.9 %) are written by the oracle into the
   fourteen `test/spec/def-*.tsv` files, and both engines answer every
   one as the definition does. The ledger, `spec/ledger.tsv`, is empty.
   The share falls a little whenever engine work adds hand-written rows
   faster than the definition adds generated ones.
-- **The definition:** 25 modules in `spec/Aontu/`, 35,773 lines and
-  1,202 theorems, none resting on `sorry`. The oracle is
-  `spec/Oracle.lean` and 44 modules in `spec/Oracle/`, 14,566 lines.
+- **The definition:** 25 modules in `spec/Aontu/`, 36,182 lines and
+  1,211 theorems, none resting on `sorry`. The oracle is
+  `spec/Oracle.lean` and 45 modules in `spec/Oracle/`, 14,651 lines.
 - **The phases:** P0, P1, P3, P4 and P6 are marked landed. P5 and P7
   to P12 are partial. P2's row carries no status word; what is left of
-  it is the seal gaps in the README's list, #1123 and #1124 among them.
+  it is the seal gaps in the README's list, #1123, #1124 and #1128 among them.
 
 What each partial phase still lacks, from its row in the plan and the
 README's list of gaps. That list names each case the definition doesn't
@@ -256,7 +256,7 @@ and the others aren't built yet. Two went otherwise than recommended,
 | Question | Ruled | Who moves |
 |---|---|---|
 | #997, a bare `open()` met with `close()` | they cannot unify: `open() & close(..)` in one meet is an error, in a call's argument or outside it; `open()` still lifts a seal that reaches it through a path, a copy or a name | both engines and the definition, with the rows that hold such a meet as `valid` |
-| #998, a bare `close()` and the value its place ends up with | it seals that value, whichever call made it | the definition, and each engine where it differs |
+| #998, a bare `close()` and the value its place ends up with | it seals that value, whichever call made it | the definition: built for a path's copy and for `copy`, `super` and `pref`, with rows sv0 on of `def-path.tsv`; what is left, in the engines and the definition, is #1128 |
 | #1026, a preference under `+` | `&` distributes over `\|`: `(*1 \| string) & integer` is left with its one preferred arm, which `+` reads as its value, and a written `*1 \| integer` is a choice, so `+` waits | the definition, on both forms: built, with rows po0 on of `def-path.tsv` |
 | rule 052, how two `meta()` records merge | the definition states it | the definition, with generated rows |
 | #1058, a `match` pattern written as a path | it reads its target where the target stands | TypeScript and the definition: built, with rows pp0 on of `def-path.tsv` |

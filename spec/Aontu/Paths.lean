@@ -102,19 +102,6 @@ def pathName (p : List Seg) : String :=
     | .own n => "%" ++ toString n.length ++ ":" ++ n
     | .lands n => "<" ++ toString n)
 
-/-- Whether a path starts at a link's target (`Seg.lands`): a relative
-path in a link's template, placed where the template lands (ruling 50),
-which names a place only once its link's target is read. -/
-def landsPath : List Seg → Bool
-  | .lands _ :: _ => true
-  | _ => false
-
-/-- Whether a path is relative: its first step climbs from where it's
-written. -/
-def relPath : List Seg → Bool
-  | .up _ :: _ => true
-  | _ => false
-
 mutual
 /-- The term with each path replaced by a reference to the path's name,
 but a reference into an `emit`'s node (`Seg.node`), which names no
