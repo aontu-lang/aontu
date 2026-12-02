@@ -876,8 +876,8 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		setPaths(out, cp(rv.path))
 	}
 	out = undeclared(out)
-	// A path reads through a place that is itself a relative path; a name's use reads it again.
-	if _, named := rv.aliasKey(); !named {
+	// A path reads through a place that is a relative path; a name's use, and a place that holds `key()` or its kind, read it again (ruling 106).
+	if _, named := rv.aliasKey(); !named && !slices.ContainsFunc(out.rereads(), placedCall) {
 		out.setRereads(nil)
 	}
 	// A staged call's argument is a value read, with no place of its own.

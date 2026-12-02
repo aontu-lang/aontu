@@ -3629,7 +3629,7 @@ until the phase that encodes it lands.
    `dataRefs_checkableA` and `keysIn_checkableA`; rows dk0 on, and no
    other generated row changing. A `match` pattern that is such a path
    reads so too (ruling 101), and a path in a generator's template
-   waits on #1105.
+   reads as a copy at each instance (ruling 106).
 94. **The edges a default writes, in `view`, `reaches` and the library's
    `graph`.** Raised 2026-11-26 by #1029. With
    `a: {dependsOn: relate() & *[path($.b)]}`, generation writes the edge
@@ -3890,9 +3890,61 @@ until the phase that encodes it lands.
    `[{"v": "0"}]`, and `e: $.d.a.k` over `d: pack($.n, {k: key()})` is
    `""`, as the definition answers. A relative path in a map such a
    template copies reads where the instance stands too, and is
-   `no_path` where it names nothing there, as both ports answer. **Not
-   yet built**: both ports move for the key, and the definition for the
-   relative path.
+   `no_path` where it names nothing there, as both ports answer.
+   **Built 2026-12-02** in both ports and the definition. The ports
+   read the target's key only where the target was made before the
+   path was read: a path cleared the mark that has its target read
+   again, the `key()`'s own among them, so the key was read again at
+   the copy with the path written first and not otherwise. A path now
+   keeps every mark of a place where one of them is a call reading
+   where it stands (`placed` in `ts/src/val/RefVal.ts`, `placedCall`
+   in `go/ref.go`), so a `key()` reads the key of the place its path
+   stands in, in either order, with the terms it was met with,
+   `key() & "a"`. The first commit kept the call's own mark alone, and
+   the review found that a literal met with the key was then lost at
+   the copy. A wider test, which also looked through what an operand
+   had read, was tried and taken back: it hid a copy of `hide(key())`
+   and made the keys of data a call had read again. The
+   definition left a generator's template out of the copies
+   (`Val.atUses`), so a path there read the target's value. No written
+   position names an instance, so `Decls.placed` in
+   `spec/Aontu/Paths.lean` now writes out in each template what a use
+   there copies (`Val.inlined`, `Decls.tmplCopy`): what the document
+   writes at the place a path names, or a name's bodies, as written,
+   met with what the data writes there, each instance reading its
+   relative paths where it stands. It does so in the template of an
+   `each`, of a `pack` and of a spread and in a `filter`'s condition,
+   for a path to one place (`fixedPath`), a relative one that climbs
+   out of the template among them, and for a name whose body reads its
+   own place; the data a call reads, a `filter`'s source and a
+   `match`'s scrutinee and pattern stay as written, as outside a
+   template, and so does a use of a definition, whose copy is an
+   instance (#1137). What it writes out has its marks lifted and its
+   declared identity dropped, as a reference copies a value
+   (`Decls.env`): the review found a hidden place staying hidden in
+   the instance. `inlined_checkableA` and `tmplCopy_checkableA`
+   keep the result terms the checker reads. Rows ti0 and tk0 on of
+   `test/spec/def-path.tsv`, 84 cases in the three modes, hold all
+   three to it, each against the value the copy reads at the instance
+   and the one the place holds; 42 of the key rows fail on the ports
+   as they were. No generated row moved. Two hand-written rows did,
+   both read three ways: `ref-reads-generated-key` of
+   `test/spec/gen-key.tsv`, the first row of #1072, now `""`, and
+   `filter-in-pack-member-index` of `test/spec/gen-filter.tsv`, whose
+   condition read the member's `id: key()` by the path `...id` and so
+   reads the key of its own place now, as a written member always did
+   and as the definition always answered; the row names the member's
+   key by `key(3)`, and the old spelling stays as
+   `filter-in-pack-member-path-to-its-key`. Of 216 probe documents the
+   three agree on all but those of four families, which #1137 holds: a
+   path to a member a generator made, a definition used in a template,
+   a path inside one instance to a sibling, and the two spread rows of
+   #1072. Four more are older than this ruling: a spread's template
+   that reads a sibling it supplies (#691), a default written with `*`
+   over such a map in a template (#1138), a relative path as the key
+   of a `pack` (ruling 7 of C2), and a `key()` inside an operation, a
+   call or `hide()`, whose target's key a path in a template still
+   keeps, with two orders where TypeScript and Go part (#1141).
 107. **A path in a `match` result not taken.** Raised by #984 and the
    probe of #1095, whose check is narrower than the definition's. **Ruled 2026-11-30 (the project's owner):
    the definition's rule is the contract.** Every path in

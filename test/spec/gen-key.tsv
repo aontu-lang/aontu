@@ -18,7 +18,12 @@ key-in-nested-funcs	gens	n:[a,b]\nd:pack($.n,{k:lower(upper(key()))})\n	{"d":{"a
 key-in-nested-generation	gens	n:[x,y]\nd:pack($.n,{m:pack([p],{k:key(),up:key(1)})})\n	{"d":{"x":{"m":{"p":{"k":"p","up":"p"}}},"y":{"m":{"p":{"k":"p","up":"p"}}}},"n":["x","y"]}
 each-key-template-conflict	errc	n:[a,b]\no:each($.n,_ & {k:key()})\n	scalar_kind
 key-at-generated-path-canon	canon	n:[a,b]\nd:pack($.n,{k:key()})\n	{"d":{"a":{"k":"a"},"b":{"k":"b"}},"n":["a","b"]}
-ref-reads-generated-key	gens	n:[a]\nd:pack($.n,{k:key()})\ne:$.d.a.k\n	{"d":{"a":{"k":"a"}},"e":"a","n":["a"]}
+# A path to a key a generator made reads the key where the path stands (ruling
+# 106): `e` stands at the top, whose key is the empty string, and written first
+# it reads the same.
+ref-reads-generated-key	gens	n:[a]\nd:pack($.n,{k:key()})\ne:$.d.a.k\n	{"d":{"a":{"k":"a"}},"e":"","n":["a"]}
+ref-written-first-reads-generated-key	gens	e:$.d.a.k\nn:[a]\nd:pack($.n,{k:key()})\n	{"d":{"a":{"k":"a"}},"e":"","n":["a"]}
+ref-in-a-template-reads-the-instance-key	gens	src:{a:{n:key()}}\nxs:each([1],{v:$.src.a.n})\n	{"src":{"a":{"n":"a"}},"xs":[{"v":"0"}]}
 # A TEMPLATE IS APPLIED ONCE, however deep the reference that reaches
 # it. `a: b: c: d: e: $.a.b.f` pointing at a bag with `&: {n: key()}`
 # used to REFUSE in TypeScript at four levels and answer in Go, while

@@ -8,6 +8,76 @@ each change affects.
 
 ## Unreleased
 
+### A copy in a template reads where its instance stands, and a path to a `key()` where the path stands
+
+#1105, ruling 106. Both ports and the definition. An instance of a
+template is where its paths stand, so a path a template holds makes a
+copy at each instance, as a path a member holds makes one there
+(ruling 26). The three read it two ways before, and the engines'
+answer for a `key()` turned on the order the document was written in.
+
+| Document | Both engines before | The definition before | Now, in all three |
+|---|---|---|---|
+| `src: {a: {n: key()}}`, `xs: each([1], {v: $.src.a.n})` | `[{v: "a"}]` | `[{v: "0"}]` | `[{v: "0"}]` |
+| the same with `xs` written first | `[{v: "0"}]` | `[{v: "0"}]` | `[{v: "0"}]` |
+| `n: [a]`, `d: pack($.n, {k: key()})`, `e: $.d.a.k` | `"a"` | `""` | `""` |
+| `src: {w: 1, a: {v: ..w}}`, `c: {d: each([1], {w: 5, x: $.src.a})}` | `x: {v: 5}` | `x: {v: 1}` | `x: {v: 5}` |
+| `src: {w: 1, a: {v: ..w}}`, `c: {w: 2, d: each([1], {x: $.src.a})}` | `no_path` | `x: {v: 1}` | an error |
+| `src: {w: 1, a: {v: ..w}}`, `c: {d: {&: {x: $.src.a}, m: {w: 5}}}` | `x: {v: 5}` | `x: {v: 1}` | `x: {v: 5}` |
+
+**A path to a `key()` now reads the key of the place the path stands
+in, in either order**, in a template as in a written member, which
+always read so. A template that named its own `id: key()` by a path
+read the member's key only by that order, and reads its own place's
+key now: in `pack($.folders, {id: key(), kids: filter($.folders,
+{parent: ...id})})` the condition keeps nothing. Name the key from
+where it's needed instead, `{parent: key(3)}`, three levels up from the
+condition's member.
+
+In each engine a path cleared the marks that have its target read again
+where the copy stands, the mark of a `key()` among them, so a key
+already made was kept and one still to make was made at the copy. A
+path now keeps every mark of a place where one of them is a call
+reading where it stands (`placed` in `ts/src/val/RefVal.ts`,
+`placedCall` in `go/ref.go`), so the copy makes the whole place again:
+a term the key was met with meets the copy's key too, and
+`src: {a: {n: key() & "a"}}` read by `each([1], {v: $.src.a.n})` is an
+error, as it is in a written member.
+
+The definition left a generator's template out of its copies, so a path
+there read its target's value. No written position names an instance,
+so `Decls.placed` in `spec/Aontu/Paths.lean` writes out in each
+template what a use there copies (`Val.inlined`, `Decls.tmplCopy`):
+the terms the document writes at the place, or a name's bodies, as
+written, met with what the data writes there, with their marks lifted
+as a reference lifts them, so a hidden place shows in the instance.
+Each instance then reads their relative paths where it stands, as it
+reads the template's own.
+That holds for the template of an `each`, of a `pack` and of a spread,
+and for a `filter`'s condition, where a copy that named nothing made
+the document an error and now refuses the member, as a path written
+there does. `inlined_checkableA` and `tmplCopy_checkableA` keep the
+result terms the checker reads.
+
+Rows ti0 and tk0 on of `test/spec/def-path.tsv` hold all three to it,
+84 documents in the three modes, each against the value the copy reads
+at the instance and the one the place holds; 42 of the rows fail on the
+engines as they were, and no other generated row moved. Two
+hand-written rows moved: `ref-reads-generated-key` of
+`test/spec/gen-key.tsv`, the third document above, and
+`filter-in-pack-member-index` of `test/spec/gen-filter.tsv`, which
+names the key by `key(3)` now, its old spelling kept as
+`filter-in-pack-member-path-to-its-key`.
+
+Four families are left, where a copy in or into a template still reads
+differently (#1137): a path to a member a generator made, a definition
+used in a template, a path inside one instance to a sibling, and a
+spread that is a bare path to a map that holds a `key()`. A default
+written with `*` over such a map in a template fails in both engines,
+whatever it copies (#1138). A `key()` inside an operation, a call or
+`hide()` still reads as the target's key through a path in a template,
+and TypeScript and Go part on two orders of it (#1141).
+
 ### A path reads a call or an operation at the top of a place where the place stands
 
 #1073, ruling 104. The definition and both ports. A place that computes

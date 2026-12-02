@@ -690,8 +690,8 @@ class RefVal extends FeatureVal_1.FeatureVal {
                         (0, Val_1.repathInstance)(out, out.path);
                     }
                     out = (0, IdentFuncVal_1.undeclared)(out);
-                    // A path reads through a place that is itself a relative path; a name's use reads it again.
-                    if (undefined === this.aliasKey) {
+                    // A path reads through a place that is a relative path; a name's use, and a place that holds `key()` or its kind, read it again (ruling 106).
+                    if (undefined === this.aliasKey && !(out.reread ?? []).some((t) => placed(t))) {
                         out.reread = undefined;
                     }
                     // A staged call's argument is a value read, with no place of its own.

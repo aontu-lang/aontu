@@ -2109,7 +2109,9 @@ beneath its top: a map's member, a list's element, and a default,
 `*(.n + 1)` or `pref(.n + 1)`. A copy stands at its reference's own place whatever the target's
 depth, and `key()` in it reads the copy's own key. A path into a
 generator's output reads the same way: with
-`x: pack(["a"], {n: key()})`, `y: $.x.a` is `{n: "y"}`.
+`x: pack(["a"], {n: key()})`, `y: $.x.a` is `{n: "y"}`. A path to the
+key itself reads the key of the place the path stands in, so
+`e: $.x.a.n` is `""`, in whichever order the document writes the two.
 
 A path a call reads as data is no copy: it reads its target where the
 target stands, and the call places nothing. That holds for the source of
@@ -2163,11 +2165,28 @@ at the body's own place, and at each member a link's template makes
 among them. A generator's template reads its relative paths at each member of
 the generator's output in the same way: in `each($.names, {name: _,
 url: "https://" + .name})` each instance's `url` reads that instance's
-own `name`. A `filter`'s condition stands where the member it tries
+own `name`. An instance of a template is where its paths stand, so a
+path in a template to a place that reads its own place makes a copy at
+each instance, and so does a use of a name whose body reads its own
+place. With `src: {w: 1, a: {v: ..w}}`,
+`d: each([1], {w: 5, x: $.src.a})` gives `[{w: 5, x: {v: 5}}]`, each
+instance reading its own `w`, and a template that holds no `w` makes
+the document an error, as the plain copy `d: {x: $.src.a}` does where
+nothing beside it holds one. The template of a `pack` and of a spread
+reads the same way, and a path in a template to a `key()` reads the
+instance's key: over `src: {a: {n: key()}}`,
+`each([1], {v: $.src.a.n})` gives `[{v: "0"}]`. The definition writes
+out in each template what such a use copies, by `Val.inlined` and
+`Decls.tmplCopy` in [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean),
+so each instance reads it where it stands, and rows ti0 and tk0 on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
+to it. A `filter`'s condition stands where the member it tries
 lands, a step no written path names, so a relative path that climbs out
 of the member names the same place for every member: in `a: {lim: 2,
 l: [1, 2, 3], f: filter(.l, ..lim)}` the condition reads `a`'s `lim`,
 and `f` is `[2]`. A path that stays inside the member names nothing.
+A condition that copies a place reads as the place's terms written
+there, so a relative path in the copy reads the same two ways.
 Both engines try the condition on each member, so a condition that
 names nothing, a path, an alias or a variable, refuses each member
 rather than making the document an error. The definition places a
