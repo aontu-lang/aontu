@@ -52,7 +52,7 @@ func (s *SealVal) Unify(peer Val, ctx *Ctx) Val {
 	// against one peer, and a seal set in place would leak across them.
 	case *MapVal, *ListVal:
 		c := clonePath(p, cp(pathOf(p)))
-		sealBag(c, s.closed, true)
+		sealBag(c, s.closed, true, false)
 		return c
 	}
 	return peer
@@ -80,22 +80,57 @@ func isOpened(v Val) bool {
 
 // Closing is recursive, except into a subtree an explicit `open()`
 // holds; opening is recursive and marks each bag so a later close stops.
-func sealTree(v Val, closed, dir bool) {
+// With tmpl, a template written as a literal is a level it seals too, and
+// its bag meets it again, with the members it holds (ruling 105).
+func sealTree(v Val, closed, dir, tmpl bool) bool {
 	if closed && isOpened(v) {
-		return
+		return false
 	}
+	again := false
 	switch b := v.(type) {
 	case *MapVal:
 		b.closed, b.opened, b.dirSealed = closed, !closed, closed && dir
+		if tmpl {
+			b.spread, again = sealedTemplate(b.spread)
+		}
 		for _, k := range b.keys {
-			sealTree(b.peg[k], closed, dir)
+			again = sealTree(b.peg[k], closed, dir, tmpl) || again
+		}
+		if again {
+			b.dc = 0
 		}
 	case *ListVal:
 		b.closed, b.opened, b.dirSealed = closed, !closed, closed && dir
+		if tmpl {
+			b.spread, again = sealedTemplate(b.spread)
+		}
 		for _, e := range b.peg {
-			sealTree(e, closed, dir)
+			again = sealTree(e, closed, dir, tmpl) || again
+		}
+		if again {
+			b.dc = 0
 		}
 	}
+	return again
+}
+
+// A sealed copy of a template written as a literal, a new template to the members that met it.
+func sealedTemplate(t Val) (Val, bool) {
+	switch b := t.(type) {
+	case *MapVal:
+		if b.closed {
+			return t, false
+		}
+	case *ListVal:
+		if b.closed {
+			return t, false
+		}
+	default:
+		return t, false
+	}
+	c := clonePath(t, cp(pathOf(t)))
+	sealTree(c, true, false, true)
+	return c, true
 }
 
 // A plain copy: no seal, held nowhere.
@@ -131,14 +166,14 @@ func fixSeals(v Val) {
 }
 
 // An explicit seal: the bag it names obeys whatever it said before.
-func sealBag(v Val, closed, dir bool) {
+func sealBag(v Val, closed, dir, tmpl bool) {
 	switch b := v.(type) {
 	case *MapVal:
 		b.opened = false
 	case *ListVal:
 		b.opened = false
 	}
-	sealTree(v, closed, dir)
+	sealTree(v, closed, dir, tmpl)
 }
 
 // A child of a closed bag closes as a copy (a reference answers a shared value).
@@ -149,14 +184,14 @@ func sealChild(child Val, dir bool) Val {
 			return child
 		}
 		out := clonePath(b, cp(b.path))
-		sealTree(out, true, dir)
+		sealTree(out, true, dir, false)
 		return out
 	case *ListVal:
 		if b.closed || b.opened {
 			return child
 		}
 		out := clonePath(b, cp(b.path))
-		sealTree(out, true, dir)
+		sealTree(out, true, dir, false)
 		return out
 	}
 	return child

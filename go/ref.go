@@ -481,7 +481,7 @@ func liftCopy(out Val, typed bool) Val {
 	out = unwrapConstraintKind(out)
 	out = dropPendingMarkWrappers(out)
 	if typed {
-		sealTree(out, true, false)
+		sealTree(out, true, false, false)
 	}
 	return out
 }

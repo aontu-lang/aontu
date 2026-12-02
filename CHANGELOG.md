@@ -8,6 +8,57 @@ each change affects.
 
 ## Unreleased
 
+### `close()` seals a spread's template
+
+#1103, ruling 105. Both ports. `close(v)` seals every map and list
+beneath `v`, and the definition's reader takes a spread's template as
+one of those levels. Both engines stopped at it, so a member a template
+reached could hold keys the template never declared, and
+`close({&: {port: integer}})` and `close({&: close({port: integer})})`
+were two documents. A template written as a map or a list is sealed
+with the rest now, and the two are one document, with one hash.
+
+| Document | Data | Both engines before | Now, and the definition |
+|---|---|---|---|
+| `v: close([&: {a: integer}])` | `{"v": [{"a": 1, "b": 2}]}` | `valid` | `invalid` |
+| `v: open(close({&: {a: integer}}))` | `{"v": {"k": {"a": 1, "b": 2}}}` | `valid` | `invalid` |
+| `v: close({&: {a: integer}, k: {b: 2}})` | `{}` | `incomplete` | `error` |
+| `v: *close([&: {a: integer}])` | `{"v": [{"a": 1, "b": 2}]}` | `valid` | `invalid` |
+| `v: close([&: open({a: integer})])` | `{"v": [{"a": 1, "b": 2}]}` | `valid` | `valid` |
+
+**A sealed list or map with a template written in place refuses a key
+the template lacks now**, in a member the data adds and in one the
+value declares. Write the template under `open()`, as the last row
+does, to keep its members open. `open()` around the whole value lifts
+the value's seal and leaves the template's, as it left a seal the
+template wrote itself.
+
+A template that is a name, a path, a meet or a call is left as it is
+written, as the definition's reader leaves it. A member that arrives
+one of those ways is sealed in both engines, so the two positions part
+there, and #1124 asks which way it should go.
+
+Each engine holds the sealed template as a sealed copy of the literal
+(`sealTree` in `ts/src/val/SealVal.ts` and in `go/seal.go`), and the
+sealed bag meets it again, so the members it already holds meet the
+seal too. The parent type of a map or a list keeps a template written
+as `close(t)` now, sealed, where both engines read it as `any`
+(`superTemplate` in `ts/src/val/SuperFuncVal.ts` and in `go/func.go`):
+`v: *[&: close({a: integer})]` took `[{"a": "s"}]`, and refuses it now,
+as the definition does.
+
+Rows ct0 on of `test/spec/def-path.tsv` hold the three to it, 49 cases
+in the three modes, with `close-seals-a-list-template` on of
+`test/spec/seal.tsv` and `vet-close-seals-a-template` on of
+`test/spec/vet.tsv` for the spelling with no inner `close`. The row
+`self-spread-residue-closed` of the subsume contract is no longer
+awaited. No other row changed, generated or hand-written.
+
+One finding is filed with no row: the definition seals a member the
+sealed value declares before the template reaches it, so
+`close({&: {a: integer}, k: {}})` is an error there and `k: {a:
+integer}` in both engines (#1123).
+
 ### A list is its own length however it reaches an arm, a pattern or a condition
 
 #1112, ruling 114. Both ports and the definition. A list literal

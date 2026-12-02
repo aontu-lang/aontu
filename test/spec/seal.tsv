@@ -32,6 +32,32 @@ closed-spread-refuses-an-undeclared-key	errc	a: close({x: 1, &: integer})\na: {y
 closed-spread-judges-a-declared-key	errc	a: close({x: integer, &: min(1)})\na: {x: 0}	constraint
 closed-list-spread-admits-elements	gens	a: close([&: integer])\na: [1, 2]	{"a":[1,2]}
 closed-list-spread-judges-elements	errc	a: close([&: integer])\na: ["s"]	no_scalar_unify
+# A SPREAD'S TEMPLATE IS A LEVEL THE SEAL REACHES (ruling 105, #1103).
+# `close(v)` seals a template written as a map or a list with every
+# other level, so each member holds the keys the template declares, as
+# `&: close(t)` writes it, and a member the sealed value declares meets
+# the sealed template too. `open()` around the value lifts the value's
+# seal and leaves the template's; `open()` around the template holds it
+# open. A copy and a parent type keep the template's seal.
+close-seals-a-list-template	errc	a: close([&: {x: number}])\na: [{x: 1, y: 2}]	closed
+close-seals-a-list-template-narrows	gens	a: close([&: {x: number}])\na: [{x: 1}]	{"a":[{"x":1}]}
+close-seals-a-template-beneath	errc	a: close({m: [&: {x: number}]})\na: {m: [{x: 1, y: 2}]}	closed
+close-seals-a-template-in-a-template	errc	a: close([&: [&: {x: number}]])\na: [[{x: 1, y: 2}]]	closed
+close-seals-a-list-that-is-a-template	errc	a: close([&: [number]])\na: [[1, 2]]	closed
+close-holds-a-declared-member-to-its-template	errc	a: close({&: {x: number}, k: {y: 2}})	closed
+close-holds-a-declared-element-to-its-template	errc	a: close([&: {x: number}, {x: 1, y: 2}])	closed
+close-narrows-a-declared-member-by-its-template	gens	a: close({&: {x: number}, k: {x: 1}})	{"a":{"k":{"x":1}}}
+open-leaves-a-sealed-template	errc	a: open(close({&: {x: number}}))\na: {k: {x: 1, y: 2}}	closed
+open-leaves-a-sealed-template-narrows	gens	a: open(close({&: {x: number}}))\na: {k: {x: 1}}	{"a":{"k":{"x":1}}}
+open-inside-close-holds-a-template	gens	a: close([&: open({x: number})])\na: [{x: 1, y: 2}]	{"a":[{"x":1,"y":2}]}
+close-seals-a-template-a-copy-keeps	errc	a: close([&: {x: number}])\nb: $.a\nb: [{x: 1, y: 2}]	closed
+close-seals-a-template-its-parent-type-keeps	errc	a: super(close([&: {x: 1}]))\na: [{x: 2, y: 3}]	closed
+written-seal-on-a-template-its-parent-type-keeps	errc	a: super([&: close({x: 1})])\na: [{x: 2, y: 3}]	closed
+parent-type-keeps-a-sealed-template's-shape	errc	a: super([&: close({x: 1})])\na: [{x: "s"}]	no_scalar_unify
+written-seal-on-a-map-template-its-parent-type-keeps	errc	a: super({&: close({x: 1}), k: {x: 1}})\na: {k: {x: 2, y: 3}}	closed
+close-of-a-sealed-map-template-is-itself	errc	a: close(close({&: {x: number}, k: {x: 1}}))\na: {k: {x: 1, y: 2}}	closed
+close-of-a-sealed-list-template-is-itself	errc	a: close(close([&: [number]]))\na: [[1, 2]]	closed
+close-of-a-sealed-template-narrows	gens	a: close(close([&: {x: number}]))\na: [{x: 1}]	{"a":[{"x":1}]}
 # A SEALED LIST'S LENGTH (#346). A list sealed with no spread fixes its
 # length. Met with a spread, each position takes the spread and the meet
 # keeps none, so no later term adds an element; met with a longer list,

@@ -44,7 +44,7 @@ func contractSame(t *testing.T, a, b string) bool {
 }
 
 // contractAwaits holds rows both ports read otherwise than the definition's reader does.
-var contractAwaits = map[string]int{"self-spread-residue-closed": 1103}
+var contractAwaits = map[string]int{}
 
 func TestSubsumeContract(t *testing.T) {
 	golden := map[string][]string{}

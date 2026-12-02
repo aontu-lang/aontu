@@ -6469,6 +6469,42 @@ every other key. A closed **list** with a spread admits elements, since
 the spread declares every element: `close([&: integer])` is a list of
 integers of any length, while `close([1,2])` has exactly two.
 
+A spread's template is a level the seal reaches too. `close()` seals a
+template written as a map or a list with the rest, so each member holds
+the keys the template declares and no other, and
+`close({ &: { x:number } })` is `close({ &: close({ x:number }) })`. A
+member the closed value declares meets the sealed template as one a
+later term adds does, so one that writes a key the template lacks is an
+error. `open()` around the template holds it open, as it holds a
+member, and `open()` around the whole value lifts the value's seal and
+leaves the template's:
+
+```aontu
+a: close([&: { x:number }]) & [x:1]
+b: open(close({ &: { x:number } })) & { k:x:1 }
+c: close([&: open({ x:number })]) & [{ x:1 y:2 }]
+```
+
+```json
+{"a":[{"x":1}],"b":{"k":{"x":1}},"c":[{"x":1,"y":2}]}
+```
+
+```
+close([&: {x:number}]) & [{x:1, y:2}]             → error: closed
+open(close({&: {x:number}})) & {k: {x:1, y:2}}    → error: closed
+close({&: {x:number}, k: {y:2}})                  → error: closed
+```
+
+`close()` leaves any other template as the document writes it: one
+that's a name or a path, and one a meet or a call makes. It seals a
+member that arrives one of those ways, which #1124 tracks. The
+definition's reader seals every literal map and list `close()` holds, a
+template among them, and rows ct0 on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) and
+`close-seals-a-list-template` on of
+[`test/spec/seal.tsv`](../test/spec/seal.tsv) hold both engines to it.
+This is ruling 105.
+
 On a list, closing fixes the LENGTH: the elements it has can still be
 narrowed (`close([1,number]) & [1,2]` is `[1,2]`), but no element can be
 added past the end. A list is open by default, so `[1,2] & [1,2,3]` is
