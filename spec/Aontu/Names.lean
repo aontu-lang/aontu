@@ -895,6 +895,19 @@ theorem Decls.alias_self_admits_nothing {root : Data} {n : String} {j : Data} :
 
 /-! ## The paths a term writes -/
 
+/-- Whether a path starts at a link's target (`Seg.lands`): a relative
+path in a link's template, placed where the template lands (ruling 50),
+which names a place only once its link's target is read. -/
+def landsPath : List Seg → Bool
+  | .lands _ :: _ => true
+  | _ => false
+
+/-- Whether a path is relative: its first step climbs from where it's
+written. -/
+def relPath : List Seg → Bool
+  | .up _ :: _ => true
+  | _ => false
+
 mutual
 /-- The paths a term writes. -/
 def Val.paths : Val → List (List Seg)

@@ -8,6 +8,43 @@ each change affects.
 
 ## Unreleased
 
+### The definition seals the value a bare `close()` ends up with
+
+#998, ruling 98. The definition. A bare `close()` seals the value its
+place ends up with, whichever call made it, and a path that copies the
+place copies it sealed. Both engines already read the two cases #998
+raised so, and the definition parted from them: its seal stopped at a
+call, and a path took the term of the first round to reach its target,
+which held no seal yet.
+
+With `b: {x: 1}`:
+
+| Document | Data | Both engines | The definition before | The definition now |
+|---|---|---|---|---|
+| `a: close() & $.b`, `c: $.a` | `{"c": {"x": 1, "y": 2}}` | `invalid` | `valid` | `invalid` |
+| `a: close() & copy($.b)` | `{"a": {"x": 1, "y": 2}}` | `invalid` | `valid` | `invalid` |
+| `a: close() & copy({x: 1}) & {y: 2}` | `{"a": {"x": 1, "y": 2}}` | `valid` | `error` | `valid` |
+| `%T = type({m: copy({x: 1})})`, `v: %T` | `{"v": {"m": {"x": 1, "y": 2}}}` | `invalid` | `valid` | `invalid` |
+| `a: close() & $.b`, `c: open() & $.a` | `{"c": {"x": 1, "y": 2}}` | `valid` | `valid` | `valid` |
+
+A seal reads a `copy`, `super` or `pref` call as the call's argument
+(`Val.argOf` in `spec/Aontu/Alias.lean`), so it takes the keys the
+call's value declares, at every level and for a definition's instance
+too. Where a path no round has read yet stands at a place a bare
+`close()` seals, `Val.atPlace` leaves the directive on the term, and
+`Val.settle` applies it where a path's copy of the place is read, as a
+seal on the value, so a bare `open()` beside the copy still lifts it.
+
+Rows sv0 on of `test/spec/def-path.tsv` hold the three to it, 30 cases
+in the three modes, proved exact for the definition. No other generated
+row changed, and neither engine moves.
+
+What is left of the ruling is filed as #1128. Both engines leave a
+member open that arrives by a path beneath the sealed place, and a
+`match` beside the directive. The definition leaves a call whose value
+is a choice unsealed. All three leave a generator beside the directive
+open.
+
 ### `close()` seals a spread's template
 
 #1103, ruling 105. Both ports. `close(v)` seals every map and list
