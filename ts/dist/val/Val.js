@@ -145,6 +145,9 @@ class Val {
         if (true === this.unplaced) {
             out.unplaced = true;
         }
+        if (true === this.parentType) {
+            out.parentType = true;
+        }
         if (null != this.emitted) {
             out.emitted = this.emitted;
         }

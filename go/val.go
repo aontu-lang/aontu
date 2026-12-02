@@ -89,6 +89,8 @@ type Val interface {
 	rereads() []Val
 	isUnplaced() bool
 	setUnplaced(bool)
+	isParentType() bool
+	setParentType(bool)
 	setRereads(terms []Val)
 	deprecRec() map[string][]string
 	setDeprecRec(rec map[string][]string)
@@ -177,6 +179,8 @@ type base struct {
 	reread []Val
 	// unplaced: a key in a declaration's body, or a call over one, that waits for the use that places it.
 	unplaced bool
+	// parentType: a lone preference's parent type, where a meet leaves it beside the defaults (Val.parentOf in spec/Aontu/Syntax.lean).
+	parentType bool
 }
 
 func (b *base) setVpath(p []string) { b.path = p }
@@ -298,6 +302,8 @@ func (b *base) rereads() []Val          { return b.reread }
 func (b *base) setRereads(terms []Val)  { b.reread = terms }
 func (b *base) isUnplaced() bool        { return b.unplaced }
 func (b *base) setUnplaced(w bool)      { b.unplaced = w }
+func (b *base) isParentType() bool      { return b.parentType }
+func (b *base) setParentType(w bool)    { b.parentType = w }
 func (b *base) setMarkType(v bool)      { b.mtype = v }
 func (b *base) setMarkHide(v bool)      { b.mhide = v }
 

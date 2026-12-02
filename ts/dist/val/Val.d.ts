@@ -92,6 +92,7 @@ declare abstract class Val {
     copied?: string;
     reread?: Val[];
     unplaced?: boolean;
+    parentType?: boolean;
     origin?: string;
     emitted?: EmitOrigin;
     graph?: any;

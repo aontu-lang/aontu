@@ -115,6 +115,9 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		if failed {
 			oval[i] = nil
 		} else {
+			if m.isParentType() {
+				r = parentMarked(r, true)
+			}
 			oval[i] = r
 			if r.Dc() != DONE {
 				done = false
@@ -162,6 +165,7 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		if p, ok := res[0].(*PrefVal); ok {
 			res[0] = p.armAlone()
 		}
+		res[0] = parentMarked(res[0], false)
 		if annotated {
 			ride(res[0], nil, peer)
 		}
@@ -255,9 +259,10 @@ func (d *DisjunctVal) readArms(peer Val, ctx *Ctx) bool {
 	return !slices.ContainsFunc(arms, pends)
 }
 
+// A default's parent type is no arm of the disjunction the default reaches (ruling 89).
 func flatArms(v Val) []Val {
 	if dj, ok := v.(*DisjunctVal); ok {
-		return dj.peg
+		return slices.DeleteFunc(slices.Clone(dj.peg), Val.isParentType)
 	}
 	return []Val{v}
 }
@@ -667,10 +672,31 @@ type rankedArm struct {
 	rank int
 	val  Val
 	src  []Val
+	// par: an arm of rank 0 that is a lone preference's parent type.
+	par bool
+}
+
+// armKind is what an arm of rank 0 is: a lone preference's parent type, or an arm a document wrote.
+type armKind int
+
+const (
+	armValue armKind = iota
+	armParent
+	armWritten
+)
+
+func (a rankedArm) kind() armKind {
+	if 0 < a.rank {
+		return armValue
+	}
+	if a.par {
+		return armParent
+	}
+	return armWritten
 }
 
 func meetRanked(ctx *Ctx, a, b Val) Val {
-	arms := meetArms(ctx, a, b)
+	arms := meetArms(ctx, a, b, armValue, armValue)
 	if 0 == len(arms) {
 		return makeNilErr(ctx, "empty", a, b)
 	}
@@ -686,18 +712,18 @@ func nodeOf(v Val) bool {
 }
 
 // A preferred arm's preference layers carry its riders through the meet.
-func armOf(v Val) []rankedArm {
+func armOf(v Val, par bool) []rankedArm {
 	switch n := v.(type) {
 	case *PrefVal:
-		return []rankedArm{{n.rank + 1, prefInnerPeg(n), prefLayers(n)}}
+		return []rankedArm{{n.rank + 1, prefInnerPeg(n), prefLayers(n), false}}
 	case *DisjunctVal:
 		out := []rankedArm{}
 		for _, m := range n.peg {
-			out = append(out, armOf(m)...)
+			out = append(out, armOf(m, m.isParentType())...)
 		}
 		return out
 	}
-	return []rankedArm{{0, v, nil}}
+	return []rankedArm{{0, v, nil, par}}
 }
 
 func prefLayers(v Val) []Val {
@@ -708,17 +734,17 @@ func prefLayers(v Val) []Val {
 	return out
 }
 
-// A lone preference `*x` is `x | super(x)`.
-func armsOf(v Val) []rankedArm {
+// A lone preference `*x` is `x | super(x)`, the second arm marked as its parent type.
+func armsOf(v Val, par bool) []rankedArm {
 	if p, ok := v.(*PrefVal); ok {
-		return []rankedArm{{p.rank + 1, prefInnerPeg(p), nil}, {0, p.superpeg, nil}}
+		return []rankedArm{{p.rank + 1, prefInnerPeg(p), nil, false}, {0, p.superpeg, nil, true}}
 	}
-	return armOf(v)
+	return armOf(v, par)
 }
 
 func leadRank(v Val) int {
 	lead := 0
-	for _, a := range armsOf(v) {
+	for _, a := range armsOf(v, false) {
 		if 0 < a.rank && (0 == lead || a.rank < lead) {
 			lead = a.rank
 		}
@@ -726,28 +752,29 @@ func leadRank(v Val) int {
 	return lead
 }
 
-func meetArms(ctx *Ctx, a, b Val) []rankedArm {
+// A parent type keeps its mark where it narrows, and gives way to an arm a document wrote (rideLeft in spec/Aontu/Meet.lean).
+func meetArms(ctx *Ctx, a, b Val, ka, kb armKind) []rankedArm {
 	if !nodeOf(a) && !nodeOf(b) {
 		met := trialUnify(ctx, a, b)
 		if nil == met {
 			return nil
 		}
-		return armsOf(met)
+		return armsOf(met, (armParent == ka || armParent == kb) && armWritten != ka && armWritten != kb)
 	}
 	ra, rb := leadRank(a), leadRank(b)
 	if 0 < ra && ra == rb {
 		return tieArms(ctx, ra, a, b)
 	}
 	if 0 < ra && (0 == rb || ra < rb) || 0 == rb && nodeOf(a) {
-		return spreadArms(a, armsOf(a), func(x Val) []rankedArm { return meetArms(ctx, x, b) })
+		return spreadArms(a, armsOf(a, false), func(x rankedArm) []rankedArm { return meetArms(ctx, x.val, b, x.kind(), kb) })
 	}
-	return spreadArms(a, armsOf(b), func(y Val) []rankedArm { return meetArms(ctx, a, y) })
+	return spreadArms(a, armsOf(b, false), func(y rankedArm) []rankedArm { return meetArms(ctx, a, y.val, ka, y.kind()) })
 }
 
-func spreadArms(home Val, arms []rankedArm, meet func(Val) []rankedArm) []rankedArm {
+func spreadArms(home Val, arms []rankedArm, meet func(rankedArm) []rankedArm) []rankedArm {
 	out := []rankedArm{}
 	for _, a := range arms {
-		out = append(out, rankArms(home, a.rank, meet(a.val), a.src)...)
+		out = append(out, rankArms(home, a.rank, meet(a), a.src)...)
 	}
 	return out
 }
@@ -759,13 +786,13 @@ func rankArms(home Val, r int, arms []rankedArm, src []Val) []rankedArm {
 	if 0 == r {
 		return arms
 	}
-	return []rankedArm{{r, armsVal(home, arms), src}}
+	return []rankedArm{{r, armsVal(home, arms), src, false}}
 }
 
 func tieArms(ctx *Ctx, r int, a, b Val) []rankedArm {
 	at := func(v Val, want bool) []rankedArm {
 		out := []rankedArm{}
-		for _, p := range armsOf(v) {
+		for _, p := range armsOf(v, false) {
 			if want == (p.rank == r) {
 				out = append(out, p)
 			}
@@ -777,7 +804,7 @@ func tieArms(ctx *Ctx, r int, a, b Val) []rankedArm {
 	live := false
 	for _, p := range at(a, true) {
 		for _, q := range at(b, true) {
-			m := meetArms(ctx, p.val, q.val)
+			m := meetArms(ctx, p.val, q.val, armValue, armValue)
 			live = live || 0 < len(m)
 			pairs = append(pairs, m)
 			srcs = append(srcs, append(append([]Val{}, p.src...), q.src...))
@@ -793,17 +820,34 @@ func tieArms(ctx *Ctx, r int, a, b Val) []rankedArm {
 	}
 	for _, p := range at(a, true) {
 		arms = append(arms, rankArms(a, k, spreadArms(a, at(b, false),
-			func(y Val) []rankedArm { return meetArms(ctx, p.val, y) }), p.src)...)
+			func(y rankedArm) []rankedArm { return meetArms(ctx, p.val, y.val, armValue, y.kind()) }), p.src)...)
 	}
 	for _, q := range at(b, true) {
 		arms = append(arms, rankArms(a, k, spreadArms(a, at(a, false),
-			func(x Val) []rankedArm { return meetArms(ctx, x, q.val) }), q.src)...)
+			func(x rankedArm) []rankedArm { return meetArms(ctx, x.val, q.val, x.kind(), armValue) }), q.src)...)
 	}
-	rest := meetArms(ctx, armsVal(a, at(a, false)), armsVal(a, at(b, false)))
+	// Parent types on both sides meet in the parent type of the default the sides make (tieRest in spec/Aontu/Meet.lean).
+	kind := func(arms []rankedArm) armKind {
+		if slices.ContainsFunc(arms, func(p rankedArm) bool { return !p.par }) {
+			return armWritten
+		}
+		return armParent
+	}
+	rest := meetArms(ctx, armsVal(a, at(a, false)), armsVal(a, at(b, false)), kind(at(a, false)), kind(at(b, false)))
 	if live {
 		arms = rankArms(a, r, arms, nil)
 	}
 	return append(arms, rest...)
+}
+
+// A member's mark is set on a copy, so the value met stays as it was.
+func parentMarked(v Val, par bool) Val {
+	if par == v.isParentType() {
+		return v
+	}
+	out := clonePath(v, cp(v.vpath()))
+	out.setParentType(par)
+	return out
 }
 
 func armsVal(home Val, arms []rankedArm) Val {
@@ -824,11 +868,15 @@ func armsVal(home Val, arms []rankedArm) Val {
 		for _, layer := range a.src {
 			ride(v, layer, nil)
 		}
+		if 0 == a.rank {
+			v = parentMarked(v, a.par)
+		}
 		pegs[i] = v
 	}
 	if pegs = dedup(pegs, true); 1 == len(pegs) {
 		one := clonePath(prefInnerPeg(pegs[0]), nil)
 		ride(one, pegs[0], nil)
+		one.setParentType(false)
 		return one
 	}
 	out := newDisjunct(pegs)

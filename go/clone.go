@@ -164,6 +164,7 @@ func clonePathRec(v Val, path []string, deep bool) Val {
 	}
 	out.setRereads(v.rereads())
 	out.setUnplaced(v.isUnplaced())
+	out.setParentType(v.isParentType())
 	return out
 }
 

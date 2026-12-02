@@ -8,6 +8,65 @@ each change affects.
 
 ## Unreleased
 
+### A call reads arms that all hold one value as that value
+
+#1108, ruling 113. Both ports and the definition. Ruling 99 has a call
+read a preference alone as its value. A term can also hold several arms
+that are all one value, and the three parted on those. Both engines
+computed where their meet happened to leave one member, as in
+`*1 & *1` and `*1 & (1 | string)`, and waited on a written `*1 | 1`.
+The definition waited on all of them. Now a term whose arms all hold
+one value is that value for a call, whatever the arms' ranks and
+whoever wrote them, and the parent type a lone preference stands for is
+no arm.
+
+`x: (…) + 1`, generated:
+
+| Operand | Both engines before | The definition before | Now, all three |
+|---|---|---|---|
+| `*1 & *1`, `*1 & (1 \| string)`, `(*1 \| string) & *1`, `*1 \| **1` | `2` | waits | `2` |
+| `*1 \| 1`, `1 \| *1`, `*1 \| *1` | waits | waits | `2` |
+| `(*1 \| integer) & 1`, `(*1 \| 1 \| string) & integer` | waits | waits | `2` |
+| `*1 & **1`, `**1 & *1` | waits | waits | `2` |
+| `*1 \| integer`, `*1 \| 2`, `**2 & *1` | waits | waits | waits |
+
+The calls on numbers, the folds, `sort` and `join` read the same way.
+Those refuse a choice, so `add(*1 | 1, 1)` was an error and is `2`.
+`upper` and the other calls on text still refuse a default. Data that
+narrows a choice to one value settles it for a call too: with
+`p: *1 | integer` and `x: $.p + 1`, `vet` against `{"p": 1}` was
+`incomplete` and is `valid`.
+
+Each engine reads an operand in one place, `operandOf` in
+`ts/src/val/operand.ts` and `unpref` in `go/op.go`. To tell the parent
+type of `*1 & **1` from the alternative a written `*1 | integer`
+holds, the ranked meet marks the parent type it leaves beside the
+defaults (`parentType`, set in `armsVal` in
+`ts/src/val/DisjunctVal.ts` and `go/disjunct.go`), as the definition's
+meet marks it. The mark also settles what such a term is as an arm.
+Ruling 89 reads a lone default that reaches a disjunction as an arm
+with no parent type, and two lone defaults met are the same: over
+`p: *1 & **1`, `q: $.p | string` took `{"q": 7}` in both engines and
+refuses it now, as the definition did.
+
+In the definition `Val.oneValue` in `spec/Aontu/Verdict.lean` takes
+the place of `Val.lonePref`: it reads the values a normal form's arms
+hold, through the layers a meet nests (`Val.armValues`), and
+`Val.oneValue_checkableA` keeps the terms ones the checker reads.
+
+Rows ov0 on of `test/spec/def-path.tsv` hold the three to it, 70
+cases in the three modes. Rows po51 and po66 held the old waiting on
+`(*1 | integer) & 1` and moved with the ruling. No other row changed,
+generated or hand-written.
+
+Four findings are filed with no row. The definition loses the mark of
+a parent type by the order a three-way meet is taken in (#1116), and
+marks a written alternative met with a weaker lone default (#1117).
+`upper` over a default a meet folds away computes in both engines,
+where the definition refuses, and needs a ruling (#1118). `range`
+refuses a default as its count in both engines, where the definition
+reads it (#1119).
+
 ### A preferred arm left alone admits only its value
 
 #1107, ruling 115. Both ports. An arm `*x` of a disjunction is the arm

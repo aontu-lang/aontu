@@ -9,6 +9,7 @@ const BigIntegerVal_1 = require("./BigIntegerVal");
 const BigDecimalVal_1 = require("./BigDecimalVal");
 const Decimal_1 = require("./Decimal");
 const numkind_1 = require("./numkind");
+const operand_1 = require("./operand");
 // The three that divide, and therefore the three that can be handed a
 // zero divisor and cannot answer over the decimal leaf.
 function divides(op) {
@@ -21,14 +22,6 @@ const EXACT_RANK = {
 };
 function isBig(k) {
     return 'biginteger' === k || 'bigdecimal' === k;
-}
-// A pref operand contributes its preferred value, and therefore that
-// value's kind too -- the same rule `+` applies.
-function unpref(v) {
-    while (v?.isPref) {
-        v = v.peg;
-    }
-    return v;
 }
 function arithKind(v) {
     if (true !== v?.isScalar) {
@@ -53,8 +46,8 @@ function asDecimal(v, k) {
 }
 function arith(ctx, op, node, a, b, attempt) {
     const name = attempt ?? op;
-    const av = unpref(a);
-    const bv = unpref(b);
+    const av = (0, operand_1.operandOf)(a);
+    const bv = (0, operand_1.operandOf)(b);
     const ak = arithKind(av);
     const bk = arithKind(bv);
     if (undefined === ak || undefined === bk) {

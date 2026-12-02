@@ -218,24 +218,6 @@ def certainArm (ds : Decls) (s : Val) : List (Val × Val) → Option Val → Opt
     else if (leDecF .empty 64 (normaliseD ds s) (normaliseD ds p)).isSome then some r
     else none
 
-/-- A choice of rank `0` the meet settled to one arm, read as that arm;
-any other term as it is. -/
-def Val.armLeft : Val → Val
-  | .or [(0, a)] => a
-  | v => v
-
-/-- A preference alone in normal form, read as its value `x` (ruling
-99): a lone `*x`, whose second arm is the parent type it stands for,
-which the meet marks (`Val.isParent`) and may have narrowed, and the one
-preferred arm a meet leaves of a choice, its other arms dead; `x` itself
-read through a choice the meet settled (`Val.armLeft`). A written
-`*x | super(x)` is still a choice, since the document writes its second
-arm. -/
-def Val.lonePref : Val → Val
-  | .or [(r, x), (0, s)] => if 0 < r && s.isParent then x.armLeft else .or [(r, x), (0, s)]
-  | .or [(r, x)] => if 0 < r then x.armLeft else .or [(r, x)]
-  | v => v
-
 /-- A term with its riders and a lone `*` read through. -/
 def Val.unwrap : Val → Val
   | .ride _ v _ => v.unwrap
@@ -243,10 +225,43 @@ def Val.unwrap : Val → Val
   | .pref _ x => x.unwrap
   | v => v
 
+mutual
+/-- The values a term in normal form holds, as a call reads them: each
+arm of a disjunction read so in turn, through the layers a meet nests,
+the parent type a lone preference stands for, which the meet marks
+(`Val.isParent`) and may have narrowed, left out; any other term
+itself. -/
+def Val.armValues : Val → List Val
+  | .or arms => armsValues arms
+  | v => [v]
+  termination_by structural v => v
+
+/-- The values a disjunction's arms hold (`Val.armValues`). -/
+def armsValues : List (ℕ × Val) → List Val
+  | [] => []
+  | (_, a) :: arms => (if a.isParent then [] else a.armValues) ++ armsValues arms
+  termination_by structural arms => arms
+end
+
+/-- A term in normal form whose arms all hold one value, read as that
+value (rulings 99 and 113), whatever the arms' ranks and whoever wrote
+them: a lone `*x`, whose second arm is the parent type it stands for;
+the one preferred arm a meet leaves of a choice; and several defaults
+of one value, `*1 & *1`, `*1 | **1` and a written `*1 | 1`. Two values
+are one where they are written alike under their riders (`Val.beq`). A
+written `*x | super(x)` is still a choice, since the document writes
+its second arm, and so is any term whose arms differ. -/
+def Val.oneValue : Val → Val
+  | .or arms =>
+    match armsValues arms with
+    | a :: others => if others.all (fun b => a.unwrap.beq b.unwrap) then a else .or arms
+    | [] => .or arms
+  | v => v
+
 /-- A term as a call reads its argument: its riders and a lone
-preference read through, the preference's normal form too, and the
-riders inside it. -/
-def Val.operand (v : Val) : Val := v.unwrap.lonePref.unwrap
+preference read through, a normal form whose arms all hold one value
+read as that value (`Val.oneValue`), and the riders inside it. -/
+def Val.operand (v : Val) : Val := v.unwrap.oneValue.unwrap
 
 /-- The number a term is, read as a call reads its argument. -/
 def Val.number? (v : Val) : Option Number :=
@@ -3515,26 +3530,43 @@ theorem selectArm_checkableA {ds : Decls} {x : Data} {d : Option Val} :
 /-- Making a term's selections keeps it a term the checker can read: a
 `match` on a literal is the arm it selects, and one on a key, which no
 value settles, stays. -/
-theorem Val.armLeft_checkableA {v : Val} (h : v.CheckableA) : v.armLeft.CheckableA := by
-  unfold Val.armLeft
-  split
-  · rename_i a
-    cases h with
-    | or ha => exact ha 0 a (by simp)
-  · exact h
+theorem mem_armsValues : ∀ {arms : List (ℕ × Val)} {x : Val},
+    x ∈ armsValues arms → ∃ r a, (r, a) ∈ arms ∧ x ∈ a.armValues
+  | [], _, h => by simp only [armsValues, List.not_mem_nil] at h
+  | (r, a) :: arms, x, h => by
+    simp only [armsValues, List.mem_append] at h
+    rcases h with h | h
+    · split at h
+      · exact absurd h List.not_mem_nil
+      · exact ⟨r, a, List.mem_cons_self, h⟩
+    · obtain ⟨r', b, hb, hx⟩ := mem_armsValues h
+      exact ⟨r', b, List.mem_cons_of_mem _ hb, hx⟩
 
-theorem Val.lonePref_checkableA {v : Val} (h : v.CheckableA) : v.lonePref.CheckableA := by
-  unfold Val.lonePref
+theorem Val.armValues_checkableA {v : Val} (h : v.CheckableA) :
+    v.CheckableA → ∀ x, x ∈ v.armValues → x.CheckableA := by
+  induction h with
+  | @or arms ha iha =>
+    intro _ x hx
+    obtain ⟨r, a, hm, hxa⟩ := mem_armsValues (by simpa only [Val.armValues] using hx)
+    exact iha r a hm (ha r a hm) x hxa
+  | _ =>
+    intro h0 x hx
+    simp only [Val.armValues, List.mem_singleton] at hx
+    rw [hx]; exact h0
+
+theorem Val.oneValue_checkableA {v : Val} (h : v.CheckableA) : v.oneValue.CheckableA := by
+  unfold Val.oneValue
   split
-  · rename_i r x s
+  · rename_i arms
     split
-    · cases h with
-      | or ha => exact Val.armLeft_checkableA (ha r x (by simp))
-    · exact h
-  · rename_i r x
-    split
-    · cases h with
-      | or ha => exact Val.armLeft_checkableA (ha r x (by simp))
+    · rename_i a others heq
+      split
+      · cases h with
+        | or ha =>
+          obtain ⟨r, x, hm, hx⟩ :=
+            mem_armsValues (show a ∈ armsValues arms by rw [heq]; exact List.mem_cons_self)
+          exact Val.armValues_checkableA (ha r x hm) (ha r x hm) a hx
+      · exact h
     · exact h
   · exact h
 
@@ -3553,7 +3585,7 @@ theorem Val.unwrap_checkableA : ∀ {v : Val}, v.CheckableA → v.unwrap.Checkab
   | .filter _ _, h | .key, h | .keyUp _, h | .call _ _, h | .hole, h => h
 
 theorem Val.operand_checkableA {v : Val} (h : v.CheckableA) : v.operand.CheckableA :=
-  Val.unwrap_checkableA (Val.lonePref_checkableA (Val.unwrap_checkableA h))
+  Val.unwrap_checkableA (Val.oneValue_checkableA (Val.unwrap_checkableA h))
 
 theorem Val.checkableA_unride {v : Val} (h : v.CheckableA) : v.unride.CheckableA := by
   induction v using Val.unride.induct with

@@ -12,6 +12,7 @@ import { BigIntegerVal } from './BigIntegerVal'
 import { BigDecimalVal } from './BigDecimalVal'
 import { Decimal, decimalOverBudget } from './Decimal'
 import { isIntegerStorable } from './numkind'
+import { operandOf } from './operand'
 
 
 type ArithOp = 'add' | 'sub' | 'mul' | 'div' | 'mod' | 'rem'
@@ -36,16 +37,6 @@ const EXACT_RANK: Record<string, number> = {
 
 function isBig(k: ArithKind): boolean {
   return 'biginteger' === k || 'bigdecimal' === k
-}
-
-
-// A pref operand contributes its preferred value, and therefore that
-// value's kind too -- the same rule `+` applies.
-function unpref(v: any): any {
-  while (v?.isPref) {
-    v = v.peg
-  }
-  return v
 }
 
 
@@ -85,8 +76,8 @@ function arith(
   attempt?: string
 ): Val {
   const name = attempt ?? op
-  const av: any = unpref(a)
-  const bv: any = unpref(b)
+  const av: any = operandOf(a)
+  const bv: any = operandOf(b)
   const ak = arithKind(av)
   const bk = arithKind(bv)
 

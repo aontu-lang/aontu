@@ -3875,10 +3875,30 @@ until the phase that encodes it lands.
    every arm holds one value, a call reads that value, whatever the
    ranks and whoever wrote the arms; the parent type a lone preference
    stands for is no arm. `(*1 | integer) + 1` still waits, as ruling 99
-   has it, since those arms differ. **Not yet built**: the definition
-   moves on `*1 & *1` and the like, and the definition and both ports
-   move on `*1 | 1`, `1 | *1`, `*1 | *1`, `(*1 | integer) & 1` and
-   `(*1 | 1 | string) & integer`, which compute.
+   has it, since those arms differ. **Built 2026-12-02** in the
+   definition and both ports. `Val.oneValue` in
+   `spec/Aontu/Verdict.lean` reads a normal form whose arms all hold
+   one value as that value, through the layers a meet nests
+   (`Val.armValues`), with the parent type the meet marks left out, and
+   `Val.operand` reads every operand through it, in place of
+   `Val.lonePref`. Each port reads an operand so in one place,
+   `operandOf` in `ts/src/val/operand.ts` and `unpref` in `go/op.go`,
+   for `+`, the calls on numbers, the folds, `sort` and `join`. Two
+   ranks of one value met, `*1 & **1`, read as `1` too, and a written
+   `*1 | integer` still waits: to tell the two apart, each port's
+   ranked meet marks the parent type it leaves beside the defaults
+   (`parentType`), as the definition's meet does. A marked member is no
+   arm of a disjunction the term reaches, as ruling 89 reads a lone
+   default: over `p: *1 & **1`, `q: $.p | string` took `7` in both
+   ports and refuses it now, as the definition did. Rows ov0 to ov209
+   of `test/spec/def-path.tsv`; rows po51 and po66, which held the
+   waiting on `(*1 | integer) & 1`, moved with the ruling, and no other
+   generated row changed. Four findings have no row: the definition
+   loses the mark by the order of a three-way meet (#1116), it marks a
+   written alternative met with a weaker lone default (#1117), `upper`
+   over a default a meet folds away needs a ruling (#1118), and both
+   ports refuse a default as the count of `range`, which the
+   definition reads (#1119).
 114. **A list that reaches an arm, a pattern or a condition another
    way.** Raised by #1112 while building ruling 103. A list literal
    written as an arm of a disjunction, in a pattern of `match` or in
