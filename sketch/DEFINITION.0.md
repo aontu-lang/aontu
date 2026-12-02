@@ -3823,8 +3823,40 @@ until the phase that encodes it lands.
    and make a fold, `sum(.l)` or `join(.l, "-")`, again at the copy
    (#944), where the definition makes each again at the copy. **Ruled 2026-11-30 (the project's owner):
    each is read where the place stands, as a bare
-   relative path there is.** **Not yet built**: the definition moves,
-   and both ports for the folds.
+   relative path there is.** **Built 2026-12-02** in the definition and
+   both ports. The definition asked whether a place's terms hold a
+   relative path at any depth, and copied the place where they did.
+   `Decls.relTarget` in `spec/Aontu/Paths.lean` asks now what the terms
+   hold beneath their top (`Val.underTop`): the members of a map, the
+   elements of a list, a spread's template, the arms of a disjunction
+   and the value of a default, `*x` or `pref(x)`. A place that reads
+   its own place at its top alone, in a call, an operation, a meet, a
+   rider or a generator's source, is no copy, and a path reads its
+   value where it stands. A name used at the top is read by what its
+   bodies hold beneath theirs (`Decls.deepName`), so `%T = {v: ..x}`
+   still copies and `%T = .n + 1` doesn't. The ports read such a place
+   at the target only where the target was made before the path was
+   read: with the path written first each copied the call unmade and
+   made it again at the copy, or failed to, and a fold was made again
+   in either order (#944). A path now waits for a call or an operation
+   still to be made at the top of its target (`pendingCall` in
+   `ts/src/val/RefVal.ts` and `go/ref.go`), a default and a call that
+   reads where it stands, `key()`, `path()`, `move()`, `super()` and
+   `relate()`, aside, and looks through a call that only wraps a
+   value, `close`, `open`, `copy` and the riders, to what it wraps. The
+   data a call reads (`Fn.readsData`) stands at the top whole, a list
+   written there too. A path that waits so, or on a `hide()` or a
+   `type()` still to settle, is reported as the call it waits for is,
+   incomplete, where the second was a reference error and so `invalid`
+   (`waits` on the path, `bagGenable` in `ts/src/val/BagVal.ts`,
+   `genable` in `go/mapval.go`). Rows tp0 and tq0 on of `test/spec/def-path.tsv`,
+   64 cases in the three modes, hold all three to it, each against the
+   value the place holds and the one a copy would make, with four rows of
+   `ref.tsv` for a wrapped map whose member can never be made. Of 135
+   probe documents the three agree on all but three, a place that holds
+   a call at its top and reads its own place beneath as well (#1136). No other row moved, generated or
+   hand-written. #1073 keeps its two other rows,
+   `atom-relation-member-is-a-link-target` and `null-guard-generates`.
 105. **`close()` and a spread's template.** Raised by #1103: the
    definition seals every level `close()` holds, and both ports leave a
    spread's template open. **Ruled 2026-11-30 (the project's owner): it seals the

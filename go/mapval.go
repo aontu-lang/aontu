@@ -475,8 +475,10 @@ func literalNilMeets(n *NilVal, v Val) bool {
 }
 
 func genable(v Val) bool {
-	switch v.(type) {
-	case *ScalarVal, *MapVal, *ListVal, *PrefVal, *RefVal,
+	switch n := v.(type) {
+	case *RefVal:
+		return !n.waits
+	case *ScalarVal, *MapVal, *ListVal, *PrefVal,
 		*DisjunctVal, *NilVal, *AbsentVal, *GraphAtomVal:
 		return true
 	}

@@ -453,7 +453,7 @@ class FuncBaseVal extends FeatureVal {
   }
 
 
-} /* node:coverage ignore next 8 */
+} /* node:coverage ignore next 9 */
 
 
 export {
@@ -461,4 +461,5 @@ export {
   sameMembers,
   feeding,
   FuncBaseVal,
+  WRAPPERS,
 }

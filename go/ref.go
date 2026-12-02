@@ -30,6 +30,8 @@ type RefVal struct {
 	template bool
 	// lands: a relative path in a link's template, which reads where the template lands (ruling 50).
 	lands bool
+	// waits: a path that waits for a call still to be made at its target's top, which a bag reports as it reports the call.
+	waits bool
 }
 
 // walkOutcome says how a reference walk ended: it landed on a value,
@@ -526,6 +528,44 @@ func markedChild(v Val, part string) Val {
 	return nil
 }
 
+// pendingCall: a call or an operation still to be made, alone or as a term
+// of a meet, which a place computes its own value by. A default is copied
+// as it is written, and `key()` and its kind read where they stand, so a
+// copy makes those again. Mirrors pendingCall in ts/src/val/RefVal.ts.
+func pendingCall(v Val) bool {
+	switch n := v.(type) {
+	case *ConjunctVal:
+		for _, t := range n.peg {
+			if pendingCall(t) {
+				return true
+			}
+		}
+	case *FuncVal:
+		// A wrapper's value is its argument, as `copy`'s is: what a map holds there a copy reads again.
+		if (wrapperFuncs[n.name] || "copy" == n.name) && 0 < len(n.peg) {
+			return isRef(n.peg[0]) || pendingCall(n.peg[0])
+		}
+		return DONE != n.dc && "pref" != n.name && !placedCall(n)
+	case *PlusOpVal:
+		return DONE != n.dc && !placedCall(n)
+	}
+	return false
+}
+
+// placedCall: whether a value holds, at any depth, a call that reads where it
+// stands; a path aside, which a copy reads again by its own rule.
+func placedCall(v Val) bool {
+	switch n := v.(type) {
+	case *FuncVal:
+		if "relate" == n.name {
+			return true
+		}
+	case *PrefVal:
+		return placedCall(n.peg)
+	}
+	return pathFuncBy(v, placedCall, func(*RefVal) bool { return false })
+}
+
 // pendingMarkWrapper: is this value an unresolved type()/hide() call —
 // or a conjunct still carrying one? A reference landing on one defers
 // rather than cloning it (see the guard in find). Mirrors
@@ -766,6 +806,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		}
 	}
 
+	rv.waits = false
 	// A hide() or type() still to settle is waited for, unless it reaches back here: that never settles.
 	pending := !snap && !rv.hideFound && pendingMarkWrapper(node)
 	if !snap && ctx.argsnap && (pending || node.Dc() != DONE) {
@@ -794,6 +835,12 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		}
 	}
 	if pending {
+		rv.waits = true
+		return nil
+	}
+	// A path reads the value a place computes where the place stands (ruling 104), so it waits for it.
+	if _, named := rv.aliasKey(); !snap && !named && pendingCall(node) {
+		rv.waits = true
 		return nil
 	}
 
