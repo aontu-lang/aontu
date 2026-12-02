@@ -3857,6 +3857,41 @@ until the phase that encodes it lands.
    engines to it below the root. At the root `$."%a"` the definition
    reads the key `%a`, where both engines keep `alias_in_path`, the
    alias slot; that reading has no row.
+113. **Several defaults of one value under a call.** Raised by #1108
+   while building ruling 99. A term can hold several arms that are all
+   one value: `*1 & *1`, `*1 & (1 | string)`, `*1 | **1`. Both ports
+   compute a call over those, by how many members their meet leaves,
+   and wait on a written `*1 | 1`. The definition waits on all of
+   them. **Ruled 2026-12-01 (the project's owner): by value.** Where
+   every arm holds one value, a call reads that value, whatever the
+   ranks and whoever wrote the arms; the parent type a lone preference
+   stands for is no arm. `(*1 | integer) + 1` still waits, as ruling 99
+   has it, since those arms differ. **Not yet built**: the definition
+   moves on `*1 & *1` and the like, and the definition and both ports
+   move on `*1 | 1`, `1 | *1`, `*1 | *1`, `(*1 | integer) & 1` and
+   `(*1 | 1 | string) & integer`, which compute.
+114. **A list that reaches an arm, a pattern or a condition another
+   way.** Raised by #1112 while building ruling 103. A list literal
+   written as an arm of a disjunction, in a pattern of `match` or in
+   the condition of `filter` is its own length. A list that arrives by
+   a name, a path, `open()` or `copy()` is its own length in both ports
+   in an arm and in a `match` pattern, and open in a `filter`
+   condition, as a meet there is. The definition reads it open
+   everywhere, since its reader seals only a literal written there.
+   **Ruled 2026-12-01 (the project's owner): its own length, however it
+   got there**, as ruling 89 reads a default that reaches a
+   disjunction. **Not yet built**: the definition moves for an arm and
+   a `match` pattern, with a rule of its own, since the reader can't
+   see what a name stands for, and both ports move for `filter`.
+115. **A preferred arm left alone.** Raised by #1107 while building
+   ruling 99. Where a meet or a dead arm leaves a disjunction its one
+   preferred arm, both ports read what is left as the preference alone,
+   with its parent type, so `(*1 | string) & integer` takes `2`, which
+   one side of the meet refuses. The definition keeps the arm at its
+   rank with no parent type, as ruling 89 reads an arm, and refuses the
+   `2`. **Ruled 2026-12-01 (the project's owner): the ports move**, as
+   they did for `*1 | *1` (#971). A call still reads the arm as its
+   value (ruling 99). **Not yet built**: both ports.
 
 ## 8. Risks
 
