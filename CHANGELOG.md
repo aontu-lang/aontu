@@ -38,6 +38,14 @@ picks, its default or every arm where none is preferred. That is what
 `Val.edges` and `Val.graphDecls` read in `spec/Aontu/Graph.lean`, so
 the definition doesn't move.
 
+**`reaches` takes a node inside an arm as an endpoint.** Its lookup
+went through maps and lists alone, so a node that an edge starts from
+inside a disjunction named no node: `reaches '$.a.x.n' '$.b'` was
+`refer_unresolved` over `a: {x: *{n: {d: relate() & [path($.b)]}} | 1}`,
+with that node in its own list of the nodes with links. The lookup
+reads the arms the walk reads now, a default's or every arm where none
+is preferred, and still refuses a node in the arm a default leaves.
+
 **An edge that two arms write at one position is one edge.** The walk
 listed it once for each arm, so `aontu relations` reported its finding
 twice. It reports it once now, and `view` counts one position, where
@@ -48,7 +56,7 @@ Seven rows of `test/spec/graph.tsv` and one of `test/spec/view.tsv`
 change, the ones that held such a link as undecided, and two of them
 take a new name, `edge-in-an-arm-where-none-is-preferred` and
 `links-in-two-arms-are-both-edges`. Nine rows of `graph.tsv`, two of
-`view.tsv`, three of `test/spec/reach.tsv` and one of
+`view.tsv`, nine of `test/spec/reach.tsv` and one of
 `test/spec/relation.tsv` are new. The 16 graph rows hold the edges the
 definition gives for each document.
 

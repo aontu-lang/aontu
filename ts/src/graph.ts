@@ -48,7 +48,7 @@ const cut = (at: string[]): { from: string, key: string } => {
 
 
 // The arms generation writes: the preference of the lowest rank, or every arm, which it writes only alike.
-const picked = (arms: any[]): any[] => {
+export const picked = (arms: any[]): any[] => {
   const prefs = arms.filter((arm) => true === arm.isPref)
   return 0 === prefs.length ? arms :
     [prefs.reduce((best, p) => p.rank < best.rank ? p : best)]

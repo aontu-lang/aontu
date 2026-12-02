@@ -1,6 +1,7 @@
 "use strict";
 /* Copyright (c) 2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.picked = void 0;
 exports.graphOf = graphOf;
 exports.writtenOf = writtenOf;
 exports.declsOf = declsOf;
@@ -23,6 +24,7 @@ const picked = (arms) => {
     return 0 === prefs.length ? arms :
         [prefs.reduce((best, p) => p.rank < best.rank ? p : best)];
 };
+exports.picked = picked;
 function walk(root) {
     const edges = [];
     const written = new Set();
@@ -69,7 +71,7 @@ function walk(root) {
         }
         if (true === node.isDisjunct && Array.isArray(node.peg)) {
             ancestors.add(node);
-            for (const arm of picked(node.peg)) {
+            for (const arm of (0, exports.picked)(node.peg)) {
                 visit(arm, path, ancestors, hidden, under);
             }
             ancestors.delete(node);

@@ -13,6 +13,7 @@ export type RelDecl = {
     acyclic?: boolean;
     inverses: Set<string>;
 };
+export declare const picked: (arms: any[]) => any[];
 export declare function graphOf(root: Val): Graph;
 export declare function writtenOf(root: Val): {
     graph: Graph;

@@ -3781,12 +3781,19 @@ until the phase that encodes it lands.
    `edges_in_disjunct` loss of `view` have no source left and are
    gone. An edge that two arms write at one position is one edge,
    where the walk listed it once for each arm, so `relations` reports
-   its finding once and `view` counts one position. Seven rows of
-   `graph.tsv` and one of `view.tsv` change, and nine rows of
-   `graph.tsv`, two of `view.tsv`, three of `reach.tsv` and one of
-   `relation.tsv` are new: 22 probe documents and the 16 graph rows
+   its finding once and `view` counts one position. `reaches` takes a
+   node inside an arm the walk reads as an endpoint (`nodeAt` in
+   `ts/src/reach.ts` and `go/reach.go`), where its lookup went through
+   maps and lists alone and refused a node its own edges start from.
+   Seven rows of `graph.tsv` and one of `view.tsv` change, and nine
+   rows of `graph.tsv`, two of `view.tsv`, nine of `reach.tsv` and one
+   of `relation.tsv` are new: 22 probe documents and the 16 graph rows
    agree in both ports and with the definition's edges. The definition
-   doesn't move.
+   doesn't move. Two differences found on the way are older than the
+   ruling and stay: a link beside `unique()` or `len()`, which the
+   meet leaves as written, is an edge in both ports and none in
+   `Val.edges` (#1132), and the ports part on an endpoint that names a
+   list's element oddly, `length` or `00` (#1133).
 103. **A list literal as a `match` or `filter` pattern.** Raised by
    #1070: both ports read it as sealed to its own length, at any depth
    of the pattern, where the definition reads it open. **Ruled 2026-11-30 (the project's owner):

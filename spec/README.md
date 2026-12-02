@@ -143,6 +143,9 @@ not yet built, or, where neither owns it, on the issue that tracks it:
 - a level that arrives by a name, a path, a meet or a call under
   `close(v)`, which the reader leaves open, where both ports seal a
   member that arrives so and leave a template as written (#1124);
+- a link beside `unique()` or `len()`, which the meet leaves as
+  written: `Val.edges` reads no edge from it in the form `outputG`
+  judges, where both ports write one (#1132);
 - a selection inside a recursive name's body whose scrutinee or source
   the body leaves open, `v: match(.kind, ...)` beside `kind: string`,
   which the definition reads with the data at each use the data

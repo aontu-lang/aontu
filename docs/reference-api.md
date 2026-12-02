@@ -1101,7 +1101,9 @@ $ echo $?
   `refer_unresolved` with the linked nodes listed: answering `no`
   would report a typo as a fact about the model. An endpoint that
   exists but has no edges is a perfectly good question with the answer
-  `unreachable`.
+  `unreachable`. A node inside a disjunction is one where the verb
+  reads its edges: in a default, or in any arm where the disjunction
+  prefers none, and not in the arm a default leaves.
 - Like acyclicity, this is a verb and **not a lattice constraint**:
   reachability is global and non-monotone, so a citizen asserting
   *non*-reachability could be true and then false as one more edge
