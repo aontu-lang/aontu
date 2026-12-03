@@ -3841,6 +3841,13 @@ until the phase that encodes it lands.
    project's owner): the engines' reading, `empty`.** The definition
    moves: absence only where every reading is dead, and a choice whose
    arms all name nothing is the empty choice. Rows follow with the move.
+   **Built 2026-12-03**: `fillTop` and `fillAtD` in
+   `spec/Aontu/Verdict.lean` read a choice whose arms all name nothing
+   (`missingAllArms`, `missAtAllArms`) as the empty choice in every
+   reading, so `maybe` finds it dead whatever its references read as;
+   rows me0 to me29 of `test/spec/def-path.tsv` hold the definition and
+   both engines to it, through references, `at` and both, beside a meet
+   and met with a value, and no engine changed.
 114. **A relative path in a keyed `pack`'s key.** Raised 2026-11-30 by
    the same work: `pack($.xs, _, .n)` names nothing in the definition,
    which reads the key where the call stands, and is `incomplete` in

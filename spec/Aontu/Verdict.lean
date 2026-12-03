@@ -1590,13 +1590,20 @@ def missingTopArms (ds : Decls) : List (ℕ × Val) → Bool
   termination_by structural arms => arms
 end
 
+/-- Whether every arm of a choice holds a reference at its top that
+names nothing. -/
+def missingAllArms (ds : Decls) : List (ℕ × Val) → Bool
+  | [] => true
+  | (_, a) :: arms => a.missingTop ds && missingAllArms ds arms
+
 mutual
 /-- The top of `maybe`'s argument with each reference that names
-nothing read as `w`. -/
+nothing read as `w`, but a choice whose arms all name nothing, which is
+the empty choice whatever they read as (decision 113). -/
 def fillTop (ds : Decls) (w : Val) : Val → Val
   | .alias n => if (ds.bodies n).isEmpty then w else .alias n
   | .meet a b => .meet (fillTop ds w a) (fillTop ds w b)
-  | .or arms => .or (fillTopArms ds w arms)
+  | .or arms => if missingAllArms ds arms then .nil else .or (fillTopArms ds w arms)
   | .ride k v r => .ride k (fillTop ds w v) r
   | .link v lt => .link (fillTop ds w v) lt
   | v => v
@@ -2661,7 +2668,7 @@ the member it tries lands, under its key or at the index it takes among
 those kept. A term read with no position keeps its keys as written, and
 a selection whose arms hold a key, a call or a generator whose arguments
 hold one, and a `filter` whose condition does, or holds a relative path
-an `emit`'s table keeps (`Val.holdsUp`, decision 111), stay as written
+an `emit`'s table keeps (`Val.holdsUp`), stay as written
 too, so that a path copies them to be read where it lands, but a
 `relate`, whose value no argument decides. A size over a term
 outside `len`'s domain (`Val.unsized`) is the atom that admits nothing,
@@ -2900,17 +2907,24 @@ def atWaitTopArms (ds : Decls) (b : Option Val) (here : Option (List Step)) : Li
   termination_by structural arms => arms
 
 /-- The top of `maybe`'s argument `v`, read, `r` its reading, with each
-`at` there that names nothing so read as `w`. -/
+`at` there that names nothing so read as `w`, but a choice whose arms
+all name nothing, which is the empty choice (decision 113). -/
 def fillAtD (ds : Decls) (b : Option Val) (here : Option (List Step)) (w : Val) : Val → Val → Val
   | .call .at (d :: ks), r =>
     if atMissD ds b here d || (resolveD ds b here d).missingTop ds ||
       ds.atMisses (resolveD ds b here d) (resolveItems ds b here ks) then w else r
   | .meet a c, _ => .meet (fillAtD ds b here w a (resolveD ds b here a)) (fillAtD ds b here w c (resolveD ds b here c))
-  | .or arms, _ => .or (fillAtArms ds b here w arms)
+  | .or arms, _ => if missAtAllArms ds b here arms then .nil else .or (fillAtArms ds b here w arms)
   | .ride k v rr, _ => .ride k (fillAtD ds b here w v (resolveD ds b here v)) rr
   | .link v lt, _ => .link (fillAtD ds b here w v (resolveD ds b here v)) lt
   | _, r => r
   termination_by structural v => v
+
+def missAtAllArms (ds : Decls) (b : Option Val) (here : Option (List Step)) : List (ℕ × Val) → Bool
+  | [] => true
+  | (_, a) :: arms =>
+    (atMissTopD ds b here a || (resolveD ds b here a).missingTop ds) && missAtAllArms ds b here arms
+  termination_by structural arms => arms
 
 def fillAtArms (ds : Decls) (b : Option Val) (here : Option (List Step)) (w : Val) :
     List (ℕ × Val) → List (ℕ × Val)
@@ -4752,6 +4766,8 @@ theorem fillTop_checkableA {ds : Decls} {w : Val} (hw : w.CheckableA) {v : Val} 
   | meet _ _ iha ihb => simp only [fillTop]; exact .meet iha ihb
   | or _ ih =>
     simp only [fillTop]
+    split
+    · exact .nil
     refine .or fun r x hx => ?_
     obtain ⟨a, ha, rfl⟩ := mem_fillTopArms hx
     exact ih r a ha

@@ -100,9 +100,6 @@ not yet built, or, where neither owns it, on the issue that tracks it:
   key never settles (ruling 7 of C2);
 - a quoted segment `$."%a"` at the root, which the definition reads as
   the key `%a` and both ports refuse as `alias_in_path`;
-- two arms under `maybe` that each name nothing, `maybe($.m.b | $.m.c)`
-  or the same with `at`, which the definition reads as absence and both
-  ports as `empty`;
 - a path in the template of an `each` or a `pack`: the definition
   reads a `key()` in its target where the instance stands, where both
   ports read the target's, and a relative path there at the target,

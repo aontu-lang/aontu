@@ -5360,6 +5360,39 @@ ef23	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "
 ef24	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "f": filter($.l, ..gone)}]})	{"x": [{"lim": 2, "f": [1, 2, 3]}]}	{"verdict":"valid"}
 ef25	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "f": filter($.l, ..gone)}]})	{"x": [{"lim": 2, "f": [1, 2, 3]}]}	{"verdict":"incomplete","opts":{"noFill":true}}
 ef26	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "f": filter($.l, ..gone)}]})	{"x": [{"lim": 2, "f": [1, 2, 3]}]}	{"verdict":"valid","opts":{"partial":true}}
+# A choice under maybe whose arms all name nothing is the empty choice, not
+# absence (decision 113), in rows me0 on: two references, two at calls, one of
+# each, beside a meet and met with a value; an arm that is there keeps it.
+me0	verdict	"m": {"a": 1, "b": 2}, "x": maybe(($.m.c) | ($.m.d))	{}	{"verdict":"error"}
+me1	verdict	"m": {"a": 1, "b": 2}, "x": maybe(($.m.c) | ($.m.d))	{}	{"verdict":"error","opts":{"noFill":true}}
+me2	verdict	"m": {"a": 1, "b": 2}, "x": maybe(($.m.c) | ($.m.d))	{}	{"verdict":"error","opts":{"partial":true}}
+me3	verdict	"m": {"a": 1, "b": 2}, "x": maybe(($.m.c) | ($.m.d))	{"x": 1}	{"verdict":"error"}
+me4	verdict	"m": {"a": 1, "b": 2}, "x": maybe(($.m.c) | ($.m.d))	{"x": 1}	{"verdict":"error","opts":{"noFill":true}}
+me5	verdict	"m": {"a": 1, "b": 2}, "x": maybe(($.m.c) | ($.m.d))	{"x": 1}	{"verdict":"error","opts":{"partial":true}}
+me6	verdict	"m": {"a": 1, "b": 2}, "x": maybe((at($.m, "c")) | (at($.m, "d")))	{}	{"verdict":"error"}
+me7	verdict	"m": {"a": 1, "b": 2}, "x": maybe((at($.m, "c")) | (at($.m, "d")))	{}	{"verdict":"error","opts":{"noFill":true}}
+me8	verdict	"m": {"a": 1, "b": 2}, "x": maybe((at($.m, "c")) | (at($.m, "d")))	{}	{"verdict":"error","opts":{"partial":true}}
+me9	verdict	"m": {"a": 1, "b": 2}, "x": maybe((at($.m, "c")) | (at($.m, "d")))	{"x": 1}	{"verdict":"error"}
+me10	verdict	"m": {"a": 1, "b": 2}, "x": maybe((at($.m, "c")) | (at($.m, "d")))	{"x": 1}	{"verdict":"error","opts":{"noFill":true}}
+me11	verdict	"m": {"a": 1, "b": 2}, "x": maybe((at($.m, "c")) | (at($.m, "d")))	{"x": 1}	{"verdict":"error","opts":{"partial":true}}
+me12	verdict	"m": {"a": 1, "b": 2}, "x": maybe((at($.m, "c")) | ($.m.d))	{}	{"verdict":"error"}
+me13	verdict	"m": {"a": 1, "b": 2}, "x": maybe((at($.m, "c")) | ($.m.d))	{}	{"verdict":"error","opts":{"noFill":true}}
+me14	verdict	"m": {"a": 1, "b": 2}, "x": maybe((at($.m, "c")) | ($.m.d))	{}	{"verdict":"error","opts":{"partial":true}}
+me15	verdict	"m": {"a": 1, "b": 2}, "x": maybe((($.m.c) & (2)) | ($.m.d))	{}	{"verdict":"error"}
+me16	verdict	"m": {"a": 1, "b": 2}, "x": maybe((($.m.c) & (2)) | ($.m.d))	{}	{"verdict":"error","opts":{"noFill":true}}
+me17	verdict	"m": {"a": 1, "b": 2}, "x": maybe((($.m.c) & (2)) | ($.m.d))	{}	{"verdict":"error","opts":{"partial":true}}
+me18	verdict	"m": {"a": 1, "b": 2}, "x": maybe((($.m.c) | ($.m.d)) & (2))	{"x": 2}	{"verdict":"error"}
+me19	verdict	"m": {"a": 1, "b": 2}, "x": maybe((($.m.c) | ($.m.d)) & (2))	{"x": 2}	{"verdict":"error","opts":{"noFill":true}}
+me20	verdict	"m": {"a": 1, "b": 2}, "x": maybe((($.m.c) | ($.m.d)) & (2))	{"x": 2}	{"verdict":"error","opts":{"partial":true}}
+me21	verdict	"m": {"a": 1, "b": 2}, "x": maybe(($.m.c) | ($.m.d) | (3))	{"x": 3}	{"verdict":"valid"}
+me22	verdict	"m": {"a": 1, "b": 2}, "x": maybe(($.m.c) | ($.m.d) | (3))	{"x": 3}	{"verdict":"incomplete","opts":{"noFill":true}}
+me23	verdict	"m": {"a": 1, "b": 2}, "x": maybe(($.m.c) | ($.m.d) | (3))	{"x": 3}	{"verdict":"valid","opts":{"partial":true}}
+me24	verdict	"m": {"a": 1, "b": 2}, "x": maybe(($.m.c) | ($.m.a))	{"x": 1}	{"verdict":"valid"}
+me25	verdict	"m": {"a": 1, "b": 2}, "x": maybe(($.m.c) | ($.m.a))	{"x": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+me26	verdict	"m": {"a": 1, "b": 2}, "x": maybe(($.m.c) | ($.m.a))	{"x": 1}	{"verdict":"valid","opts":{"partial":true}}
+me27	verdict	"m": {"a": 1, "b": 2}, "x": maybe((at($.m, "c")) | (at($.m, "a")))	{"x": 1}	{"verdict":"valid"}
+me28	verdict	"m": {"a": 1, "b": 2}, "x": maybe((at($.m, "c")) | (at($.m, "a")))	{"x": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+me29	verdict	"m": {"a": 1, "b": 2}, "x": maybe((at($.m, "c")) | (at($.m, "a")))	{"x": 1}	{"verdict":"valid","opts":{"partial":true}}
 # A bare close() and a bare open() beside path references follow in rows
 # dirp0 on: a sealed place's copy sealed, close() beside a reference sealing
 # the terms read there, open() beside one lifting the target's seal, and

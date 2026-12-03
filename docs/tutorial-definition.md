@@ -7021,7 +7021,7 @@ the member it tries lands, under its key or at the index it takes among
 those kept. A term read with no position keeps its keys as written, and
 a selection whose arms hold a key, a call or a generator whose arguments
 hold one, and a `filter` whose condition does, or holds a relative path
-an `emit`'s table keeps (`Val.holdsUp`, decision 111), stay as written
+an `emit`'s table keeps (`Val.holdsUp`), stay as written
 too, so that a path copies them to be read where it lands, but a
 `relate`, whose value no argument decides. A size over a term
 outside `len`'s domain (`Val.unsized`) is the atom that admits nothing,

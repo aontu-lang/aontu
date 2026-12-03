@@ -31,12 +31,15 @@ key under `maybe` (decision 109) and a quoted segment such as
 mk, kp, rk and qs of `test/spec/def-path.tsv` hold the definition and
 both engines to these.
 
-### The definition reads a `filter` in an `emit` body's member
+### The definition reads a `filter` in an `emit` body's member and an empty choice under `maybe`
 
-In the definition, decision 111. A `filter` in a member of an `emit`
-body reads that member, as both engines read it, so
-`body: [{lim: 2, f: filter($.l, ..lim)}]` gives `f: [2]`. Rows ef of
-`test/spec/def-path.tsv` hold the definition and both engines to it.
+In the definition, decisions 111 and 113. A `filter` in a member of an
+`emit` body reads that member, as both engines read it, so
+`body: [{lim: 2, f: filter($.l, ..lim)}]` gives `f: [2]`. A choice under
+`maybe` whose arms all name nothing, `maybe($.m.b | $.m.c)` or the same
+with `at`, is the empty choice, not absence, as both engines read it.
+Rows ef and me of `test/spec/def-path.tsv` hold the definition and both
+engines to these.
 
 ### `range`: a loop driven by a number
 
