@@ -4106,7 +4106,19 @@ until the phase that encodes it lands.
    `Val.landedRels` places it where it lands when the `emit` is outside
    the fragment the proofs cover; rows ef0 to ef26 of
    `test/spec/def-path.tsv` hold the definition and both engines to the
-   nine cases, and rows eh6 to eh11 don't move.
+   nine cases, and rows eh6 to eh11 don't move. **Built 2026-12-03 for a named
+   table** (rulings 87 and 88): a table written as a map that holds such
+   a filter stays as written in a body and in a use's copy
+   (`Val.placedBody`, `Val.placedTBody`), is read as `any` in its own
+   term and where its output lands (`Val.relTable`, `Val.perMembers`),
+   as an `emit(_, t)` table already was; a table holding such a filter
+   stays as written as a whole, so a node path, a filter element and a
+   filter in another element beside it read where the output lands. Rows
+   nf0 to nf71 of `test/spec/def-path.tsv` hold both engines to both
+   kinds of named table and to the mixed tables, in place and named; two
+   cases wait with no row: a map table whose hole a filter's condition
+   climbs to, where both engines take any data, and a node path in a
+   map table, which both engines refuse as `no_path` wherever it stands.
 112. **A quoted path segment that starts with `%`.** Raised 2026-11-28
    by rename's name check (LS7 of the plan): TypeScript refused
    `$.p."%a"` as `alias_in_path`, and Go read it as the member named
@@ -4254,7 +4266,13 @@ until the phase that encodes it lands.
    so a `key(n)` there reads where that line stands, and pins neither
    reading. **Ruled 2026-12-03 (the project's owner): the emit's place.**
    The definition moves, with rows for `key(0)` to `key(2)`, alone and
-   inside `each`.
+   inside `each`. **Built 2026-12-03**: `Val.keysAt` reads each
+   replacement's value where the replace map stands before
+   `Val.replacedElem` writes it into a line, `key(0)` as the
+   replacement's own key and `key(n)` `n` levels above the map, and
+   `index(n)` at the same levels, so `index(0)` is an error; rows rq0
+   to rq62 of `test/spec/def-path.tsv` hold both engines to `key(0)` to
+   `key(2)` and to `index`, alone and inside `each`.
 
 ## 8. Risks
 

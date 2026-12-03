@@ -8,6 +8,44 @@ each change affects.
 
 ## Unreleased
 
+### The definition holds `index`, `outer`, a `key()` in a `replace` value and a named table's filter
+
+Rulings 90 and 91. The definition. `index(up)`, a call of `Fn.index` in
+`spec/Aontu/Arith.lean`, reads where it stands as `key(up)` does
+(`indexAt` and `indexIn` in `spec/Aontu/Syntax.lean`): a position's
+index as an integer, and `nil` for a map's key, a level past the top,
+and one not written as an integer of no sign, a reference among them
+(`Val.badIndex`). Rows ix0 to ix149 of `test/spec/def-path.tsv` hold
+both engines to it, in a list, a generator's template, an emit body, a
+`filter` condition, `apply`, a declaration's body and a spread's
+template; both answer every one as the definition does. `outer(n)`, a
+call of `Fn.outer`, reads the member a generator binds inside the
+members of the generators around it (`Val.bindIn`), `_` the nearest and
+`outer(n)` the one `n` levels out, each construct that binds `_` a
+level; a count past them, in a spread's template or a name's body, one
+not written as an integer of no sign, and a named table whose body holds
+such an `outer`, where it is used, are the schema's error
+(`Val.outerFree`). Rows ou0 to ou113 hold both engines to it, and both
+answer every one as the definition does.
+
+A `key(n)` in an `emit` template's `replace` value now reads where the
+replace map stands, at the emit's place (decision 119), as both engines
+read it since #1154: `Val.keysAt` reads `key(0)` as the replacement's
+own key and `key(n)` `n` levels above the map before the value is
+written into its line, and `index(n)` at the same levels, so
+`index(0)` is the schema's error. The definition read such a `key(n)`
+where the line stands, and pinned neither reading. Rows rq0 to rq62
+hold both engines to it, alone and inside `each`.
+
+A `filter` in a member of an `emit` body reads that member where the
+table is named too (decision 111, rulings 87 and 88): a named table
+written as a map, `%T = {match: any, body: [{lim: 2, f: filter($.l,
+..lim)}]}`, read nothing in the definition and took any `f`; it now
+stays as written and reads where the output lands, as an `emit(_, t)`
+table did. Rows nf0 to nf71 hold both engines to both kinds of named
+table and to tables that hold such a filter beside a node path or
+another filter.
+
 ### `outer`: the member of an enclosing generator
 
 A new built-in, in both engines (rulings 12 and 13). Inside a
@@ -25,8 +63,8 @@ past the generators the table holds. A count not written as an integer
 of no sign, as in `outer(a)`, `outer(-1)` or `outer(outer())`, is
 `func_arg` where it's written, before any generator fills the call. `test/spec/outer.tsv`
 holds both engines to 49 rows, and `test/spec/comprehension.tsv` gains
-the `outer` spelling beside k7, k8 and k12. The definition doesn't hold
-`outer` yet.
+the `outer` spelling beside k7, k8 and k12. The definition holds it
+too, below.
 
 ### `index(up?)`: a position as an integer
 

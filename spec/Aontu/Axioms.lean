@@ -119,7 +119,7 @@ judges every theorem.
 #guard_msgs in
 #print axioms Aontu.resolveD_filter_checkableA
 
-/-- info: 'Aontu.expandF_term' depends on axioms: [propext] -/
+/-- info: 'Aontu.expandF_term' depends on axioms: [propext, Quot.sound] -/
 #guard_msgs in
 #print axioms Aontu.expandF_term
 

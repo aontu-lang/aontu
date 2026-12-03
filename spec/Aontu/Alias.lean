@@ -565,19 +565,58 @@ def Val.replacedLit (ps : List (String × Val)) : Val → Val
   | .lit (.str s) => replacedLine ps s
   | v => v
 
+/-- `index(n)` in a replacement's value (decision 119), read where the
+value is written into a line `d` levels below the body's element:
+`index(0)` names the replacement's own key, which is no position, so
+`nil`, and `index(n)` the level `n + d` above the line. -/
+def indexAtKey (d : ℕ) (f : Fn) (args : List Val) : Val :=
+  match f with
+  | .index =>
+    match levelOf args with
+    | some 0 => .nil
+    | some n => .call f [indexLit (n + d)]
+    | none => .call f args
+  | _ => .call f args
+
+mutual
+/-- A replacement's value read where the `replace` map stands, at the
+emit's place (decision 119), as written into a line `d` levels below the
+body's element: `key(0)` the replacement's own key `k`, `key(n)` the
+level `n` above the map, `n + d` above the line, and `index(n)` as
+`indexAtKey` reads it, through a call's arguments, a meet, a preference
+and a rider. -/
+def Val.keysAt (k : String) (d : ℕ) : Val → Val
+  | .keyUp n => if n = 0 then .lit (.str k) else if n < 0 then .keyUp n else .keyUp (n + d)
+  | .call f args => indexAtKey d f (keysAtItems k d args)
+  | .meet a b => .meet (a.keysAt k d) (b.keysAt k d)
+  | .pref r x => .pref r (x.keysAt k d)
+  | .ride t v r => .ride t (v.keysAt k d) r
+  | v => v
+
+def keysAtItems (k : String) (d : ℕ) : List Val → List Val
+  | [] => []
+  | v :: vs => v.keysAt k d :: keysAtItems k d vs
+end
+
+/-- The replacements `ps` read as written into a line `d` levels below
+the body's element (`Val.keysAt`). -/
+def keysAtPs (d : ℕ) (ps : List (String × Val)) : List (String × Val) :=
+  ps.map fun p => (p.1, p.2.keysAt p.1 d)
+
 /-- A body's element with its literal lines rewritten (`bodySpots`): an
 element written as a string, and in one written as a map, the strings
-its `n` list holds and its `text`, each declared once. -/
+its `n` list holds and its `text`, each declared once; each replacement
+read where the `replace` map stands (`keysAtPs`). -/
 def Val.replacedElem (ps : List (String × Val)) : Val → Val
-  | .lit (.str s) => replacedLine ps s
+  | .lit (.str s) => replacedLine (keysAtPs 0 ps) s
   | .map fs sp cl =>
     .map (fs.map fun f =>
       if f.1 == "n" && (fs.filter (·.1 == "n")).length == 1 then
         (f.1, f.2.1, match f.2.2 with
-          | .list xs xsp xcl => .list (xs.map (Val.replacedLit ps)) xsp xcl
+          | .list xs xsp xcl => .list (xs.map (Val.replacedLit (keysAtPs 2 ps))) xsp xcl
           | v => v)
       else if f.1 == "text" && (fs.filter (·.1 == "text")).length == 1 then
-        (f.1, f.2.1, f.2.2.replacedLit ps)
+        (f.1, f.2.1, f.2.2.replacedLit (keysAtPs 1 ps))
       else f) sp cl
   | v => v
 
@@ -711,13 +750,64 @@ theorem Val.replacedLit_checkableA {ps : List (String × Val)} (hp : ∀ p, p �
   · exact replacedLine_checkableA hp _
   · exact h
 
+theorem mem_keysAtItems {k : String} {d : ℕ} : ∀ {vs : List Val} {w : Val},
+    w ∈ keysAtItems k d vs → ∃ v, v ∈ vs ∧ w = v.keysAt k d
+  | [], _, h => by simp [keysAtItems] at h
+  | v :: vs, w, h => by
+    simp only [keysAtItems, List.mem_cons] at h
+    rcases h with rfl | h
+    · exact ⟨v, List.mem_cons_self, rfl⟩
+    · obtain ⟨u, hu, rfl⟩ := mem_keysAtItems h
+      exact ⟨u, List.mem_cons_of_mem _ hu, rfl⟩
+
+theorem indexAtKey_checkableA {d : ℕ} {f : Fn} {args : List Val} (h : ∀ a, a ∈ args → a.CheckableA) :
+    (indexAtKey d f args).CheckableA := by
+  unfold indexAtKey
+  split
+  · split
+    · exact .nil
+    · exact .call fun a ha => by
+        rw [List.mem_singleton.mp ha]
+        unfold indexLit
+        split
+        · exact .lit
+        · exact .nothing
+    · exact .call h
+  · exact .call h
+
+/-- A replacement's value read where the `replace` map stands is one the
+checker can read where the value is. -/
+theorem Val.keysAt_checkableA {k : String} {d : ℕ} {v : Val} (h : v.CheckableA) :
+    (v.keysAt k d).CheckableA := by
+  induction h with
+  | keyUp =>
+    unfold Val.keysAt
+    split
+    · exact .lit
+    · split <;> exact .keyUp
+  | @call f args _ ih =>
+    unfold Val.keysAt
+    exact indexAtKey_checkableA fun a ha => by
+      obtain ⟨u, hu, rfl⟩ := mem_keysAtItems ha
+      exact ih u hu
+  | meet _ _ iha ihb => unfold Val.keysAt; exact .meet iha ihb
+  | pref _ ih => unfold Val.keysAt; exact .pref ih
+  | ride _ ih => unfold Val.keysAt; exact .ride ih
+  | _ => unfold Val.keysAt; constructor <;> assumption
+
+theorem keysAtPs_checkableA {d : ℕ} {ps : List (String × Val)} (hp : ∀ p, p ∈ ps → p.2.CheckableA) :
+    ∀ p, p ∈ keysAtPs d ps → p.2.CheckableA := by
+  intro p hm
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hm
+  exact Val.keysAt_checkableA (hp q hq)
+
 /-- A body's element with its literal lines rewritten is one the checker
 can read. -/
 theorem Val.replacedElem_checkableA {ps : List (String × Val)} (hp : ∀ p, p ∈ ps → p.2.CheckableA)
     {v : Val} (h : v.CheckableA) : (v.replacedElem ps).CheckableA := by
   unfold Val.replacedElem
   split
-  · exact replacedLine_checkableA hp _
+  · exact replacedLine_checkableA (keysAtPs_checkableA hp) _
   · rename_i fs sp cl
     cases h with
     | map hf hs =>
@@ -734,12 +824,12 @@ theorem Val.replacedElem_checkableA {ps : List (String × Val)} (hp : ∀ p, p �
           | list hi hsp =>
             refine .list (fun x hx' => ?_) hsp
             obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx'
-            exact Val.replacedLit_checkableA hp (hi y hy)
+            exact Val.replacedLit_checkableA (keysAtPs_checkableA hp) (hi y hy)
         · exact hfw
       · split at he
         · simp only [Prod.mk.injEq] at he
           obtain ⟨-, -, rfl⟩ := he
-          exact Val.replacedLit_checkableA hp hfw
+          exact Val.replacedLit_checkableA (keysAtPs_checkableA hp) hfw
         · subst he
           exact hfw
   · exact h

@@ -74,7 +74,7 @@ def Fn.all : List Fn :=
     .move, .copy, .relate, .path, .abnf, .parse, .load,
     .cmp .project, .cmp .folder, .cmp .file, .cmp .content, .cmp .line, .cmp .fragment, .cmp .slot,
     .cmp .inject, .cmp .copyfiles, .cmp .listitems,
-    .each, .pack, .emit, .apply, .maybe,
+    .each, .pack, .emit, .apply, .index, .outer, .maybe,
     .bnd .min, .bnd .max, .bnd .above, .bnd .below, .bnd .neq, .bnd .mulof,
     .acyclic, .inverse, .gen]
 
