@@ -819,6 +819,7 @@ out: pack(
 
 ```json
 {"out":{"core":["a","c"],"web":["b"]},"xs":[{"name":"a","team":"core"},{"name":"b","team":"web"},{"name":"c","team":"core"}]}
+```
 
 ### Number each member
 
