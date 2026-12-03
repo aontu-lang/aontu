@@ -269,6 +269,8 @@ class RefVal extends FeatureVal_1.FeatureVal {
         this.template = false;
         this.prefix = false;
         this.copyFound = false;
+        // `$."%a"`: the root segment was written quoted, so it is a key and not an alias.
+        this.quoted = false;
         this.peg = [];
         // The field initialiser (absolute = false) has just run, so only
         // the spec can carry absoluteness in (RefVal.clone re-passes it).
@@ -766,6 +768,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
         out.rxc = this.rxc;
         out.copyFound = this.copyFound;
         out.lands = this.lands;
+        out.quoted = this.quoted;
         return out;
     }
     // THE KEY THIS REFERENCE RESOLVES AGAINST, or undefined for a path
@@ -774,7 +777,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
     // one segment that is a name -- carrying the url of the file the
     // reference was WRITTEN in (ALIAS-FILE-SCOPE.0.md).
     get aliasKey() {
-        return this.absolute && 1 === this.peg.length &&
+        return this.absolute && !this.quoted && 1 === this.peg.length &&
             'string' === typeof this.peg[0] &&
             aliasname_1.ALIAS_NAME_RE.test((0, aliasname_1.aliasBareName)(this.peg[0])) ?
             this.peg[0] : undefined;

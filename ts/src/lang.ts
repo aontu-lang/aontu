@@ -1074,13 +1074,12 @@ help isolate the syntax error.`,
       // `$%foo` -- the sigil directly after the root -- reaches here
       // as the alias reference rather than through the dot rule, and
       // is refused for the same reason.
-      if (terms[0] instanceof RefVal &&
-        terms[0].peg.some((seg: any) =>
-          'string' === typeof seg && ALIAS_RE.test(seg))) {
+      if (terms[0] instanceof RefVal && undefined !== terms[0].aliasKey) {
         return opsite(new NilVal({ why: 'alias_in_path' }), r, ctx, atOp(op))
       }
       if (terms[0] instanceof RefVal) {
         terms[0].absolute = true
+        terms[0].quoted = undefined !== terms[0].aliasKey
         return siteAt(terms[0], atOp(op))
       }
       // `$` takes a name or a path; anything else is refused where written.

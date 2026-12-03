@@ -19,6 +19,7 @@ declare class RefVal extends FeatureVal {
     template: boolean;
     prefix: boolean;
     copyFound: boolean;
+    quoted: boolean;
     constructor(spec: {
         peg: any[];
         absolute?: boolean;

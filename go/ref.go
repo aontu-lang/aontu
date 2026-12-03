@@ -30,6 +30,8 @@ type RefVal struct {
 	template bool
 	// lands: a relative path in a link's template, which reads where the template lands (ruling 50).
 	lands bool
+	// quoted: `$."%a"`, whose root segment was written quoted, is a key and not an alias.
+	quoted bool
 }
 
 // walkOutcome says how a reference walk ended: it landed on a value,
@@ -1065,7 +1067,7 @@ func refSpelling(v Val) string {
 // THE KEY THIS REFERENCE RESOLVES AGAINST: one segment that is a name,
 // carrying the url of the file it was written in.
 func (rv *RefVal) aliasKey() (string, bool) {
-	if rv.absolute && 1 == len(rv.peg) {
+	if rv.absolute && !rv.quoted && 1 == len(rv.peg) {
 		if s, ok := rv.peg[0].(string); ok {
 			if n := aliasBareName(s); aliasRe.FindString(n) == n {
 				return s, true
