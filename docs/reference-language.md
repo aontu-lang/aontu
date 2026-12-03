@@ -1805,9 +1805,11 @@ at(outer(), team)}), name), at(_, team))` the condition's `outer()` is
 the member the `pack` is making a group for. An `outer(n)` is bound
 where `_` would be bound `n` generators further out, so outside that
 many it is `hole_unbound`, as an unbound `_` is: `outer()` in a
-template with no generator around it, in a spread's template, or in a
-name's body. The count is read as written, an integer of no sign, and
-any other count, as in `outer(a)` or `outer(-1)`, is `func_arg`.
+template with no generator around it, in a spread's template, in a
+name's body, or in a named `emit` table past the generators the table
+holds, wherever the table is used. The count is read as written, an
+integer of no sign, before any generator fills the call, and any other
+count, as in `outer(a)`, `outer(-1)` or `outer(outer())`, is `func_arg`.
 
 For a `pack` over a list of names, `_` and `key()` are the same
 thing: the name is the key. Over a map they differ: `key()` is the key,

@@ -1025,7 +1025,7 @@ code's hint names `outer()` in both ports. The name is declared in
 `test/spec/signature.tsv`, named in the four grammars, the extension's
 TextMate copy and both language servers' rosters, with signature help
 tested in both. Rows, each the answer both engines gave:
-`test/spec/outer.tsv` (36), with each construct as the level `outer()`
+`test/spec/outer.tsv` (49), with each construct as the level `outer()`
 reaches and as the level beside it, `up` of 0, 1, the default, 2 and a
 big integer, the refusals, and the grouping above; and
 `routes-k7-outer`, `routes-k8-outer` and `routes-k12-outer` in
@@ -1039,8 +1039,8 @@ Choices settled in the building:
 - The count is read as written. Only an integer or big integer of no
   sign written in the call names a level; any other count, `outer(a)`,
   `outer(1.5)`, `outer(-1)` and a computed `outer(1+1)` alike, is never
-  filled, and the call refuses it as `func_arg` where it is evaluated.
-  The other reading would evaluate the count first, which the fill,
+  filled, and it is refused as `func_arg` where it is written, before
+  any fill. The other reading would evaluate the count first, which the fill,
   made before the template is evaluated, cannot do.
 - A count past the generators around it is `hole_unbound`, not a new
   code, and the existing hint gains `outer()`; `outer(0)` is `_` in
@@ -1055,6 +1055,21 @@ Choices settled in the building:
 - An `outer` in a generator's data argument counts from the generator
   that binds `_` there, as a hole in a data argument is the outer
   generator's.
+
+Review fixes, the same day. A named `emit` table is exempt from the
+check of a name whose body holds a hole, so an `outer()` in it that
+counts past the table's own generators reached evaluation unfilled: Go
+panicked indexing its missing count, in the language server's
+diagnostics too, and TypeScript answered `internal`. Such a table is now
+refused where it is used, as `hole_unbound` (`strayOuter` beside
+`looseIn`), and an `outer` call that resolves anyway, as in a `gen`
+record's `custom`, answers `hole_unbound` for a written count or none
+and `func_arg` otherwise, never a panic; a Go test holds the
+diagnostics of such a document. And the fill read the count as the
+enclosing fills had left it, so `each([0], each([7], outer(outer())))`
+answered `[[7]]`: a count not written as one is now refused as
+`func_arg` by the parse-time check, where it is written, and no fill
+reaches into an `outer` call's argument. outer.tsv gains thirteen rows.
 
 ## C6: the defects on these routes
 

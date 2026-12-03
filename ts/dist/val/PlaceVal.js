@@ -3,6 +3,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PlaceVal = void 0;
 exports.boundArgStart = boundArgStart;
+exports.countRefused = countRefused;
+exports.writtenCount = writtenCount;
 exports.hasPlace = hasPlace;
 exports.rebuild = rebuild;
 exports.unboundHole = unboundHole;
@@ -11,6 +13,7 @@ exports.waitsOnHole = waitsOnHole;
 exports.fillPlace = fillPlace;
 const Val_1 = require("./Val");
 const err_1 = require("../err");
+const sig_1 = require("../sig");
 const keyorder_1 = require("../keyorder");
 class PlaceVal extends Val_1.Val {
     constructor(spec, ctx) {
@@ -54,8 +57,33 @@ function outerUp(v) {
     if (undefined === up) {
         return 1;
     }
-    return (true === up.isInteger || true === up.isBigInteger) && 0 <= up.peg ?
-        Number(up.peg) : undefined;
+    return writtenCount(up) ? Number(up.peg) : undefined;
+}
+function writtenCount(up) {
+    return (true === up.isInteger || true === up.isBigInteger) && 0 <= up.peg;
+}
+// An `outer` count that is not written as one is refused as written.
+function countRefused(ctx, call, up, attempt) {
+    const sig = sig_1.funcSig.outer;
+    return (0, err_1.makeNilErr)(ctx, 'func_arg', call, up, attempt, {
+        func: sig.name,
+        sig: (0, sig_1.renderSig)(sig),
+        arg: sig.args[0].name,
+        argn: '1',
+        got: up.canon,
+    });
+}
+// Whether a named table holds an `outer` that counts past the generators
+// in it: no generator around the emit that uses it fills one.
+function strayOuter(v, level) {
+    if (true === v?.isOuterFunc) {
+        const up = outerUp(v);
+        return undefined === up || level <= up;
+    }
+    const call = true === v?.isVal ? callOf(v) : undefined;
+    const from = undefined === call ? Infinity : boundFrom(call.name);
+    return true === v?.isVal &&
+        partsOf(v).some((c, i) => strayOuter(c, from <= i ? level + 1 : level));
 }
 // A hole nothing binds where it is written (ruling 34): one outside the
 // template of a generator, an apply or a filter's condition, one in a
@@ -65,21 +93,30 @@ function unboundHole(ctx, root) {
     const decls = new Map();
     declsIn(root, decls, new Set());
     const holed = new Set();
+    const tables = new Set();
+    for (const [key, body] of decls) {
+        if (strayOuter(body, true === body.isFunc && 'emit' === body.funcname() ? 0 : 1)) {
+            tables.add(key);
+        }
+    }
     let grew = true;
     while (grew) {
         grew = false;
         for (const [key, body] of decls) {
-            if (!holed.has(key) && undefined !== looseIn(body, holed, 0, [])) {
+            if (!holed.has(key) && undefined !== looseIn(body, holed, tables, 0, [])) {
                 holed.add(key);
                 grew = true;
             }
         }
     }
-    const found = looseIn(root, holed, 0, []);
+    const found = looseIn(root, holed, tables, 0, []);
     if (undefined === found) {
         return undefined;
     }
-    const nil = (0, err_1.makeNilErr)(ctx, 'hole_unbound', found[0], undefined, 'parse');
+    const at = found[0];
+    const nil = true === at.isOuterFunc && undefined === outerUp(at) ?
+        countRefused(ctx, at, at.peg[0], 'parse') :
+        (0, err_1.makeNilErr)(ctx, 'hole_unbound', at, undefined, 'parse');
     nil.path = found[1];
     return nil;
 }
@@ -202,10 +239,10 @@ function declsIn(v, decls, seen) {
 // The path steps through members only: a list or a map inside a call's
 // arguments is no member, and the engines shape those differently.
 // `level` counts the templates `v` stands in.
-function looseIn(v, holed, level, path, calls = false) {
+function looseIn(v, holed, tables, level, path, calls = false) {
     const up = true === v?.isPlace ? 0 : outerUp(v);
-    if (undefined !== up) {
-        return up < level ? undefined : [v, path];
+    if (undefined !== up || true === v?.isOuterFunc) {
+        return undefined !== up && up < level ? undefined : [v, path];
     }
     if (true === v?.isRef) {
         return holed.has(v.aliasKey) ? [v, path] : undefined;
@@ -219,9 +256,12 @@ function looseIn(v, holed, level, path, calls = false) {
         for (let i = 0; i < call.args.length; i++) {
             const arg = call.args[i];
             if ('emit' === call.name && 1 === i && undefined !== arg?.aliasKey) {
+                if (tables.has(arg.aliasKey)) {
+                    return [arg, path];
+                }
                 continue;
             }
-            const found = looseIn(arg, holed, from <= i ? level + 1 : level, path, true);
+            const found = looseIn(arg, holed, tables, from <= i ? level + 1 : level, path, true);
             if (undefined !== found) {
                 return found;
             }
@@ -232,7 +272,7 @@ function looseIn(v, holed, level, path, calls = false) {
     if (Array.isArray(peg) || true === peg?.isVal) {
         const items = [peg].flat();
         for (let i = 0; i < items.length; i++) {
-            const found = looseIn(items[i], holed, level, true === v.isList && !calls ? [...path, '' + i] : path, calls || true === v.isOp || true === v.isConstraint);
+            const found = looseIn(items[i], holed, tables, level, true === v.isList && !calls ? [...path, '' + i] : path, calls || true === v.isOp || true === v.isConstraint);
             if (undefined !== found) {
                 return found;
             }
@@ -241,14 +281,14 @@ function looseIn(v, holed, level, path, calls = false) {
     else if (null != peg && 'object' === typeof peg) {
         for (const k of Object.keys(peg)) {
             if (!(v.aliasKeys ?? []).includes(k)) {
-                const found = looseIn(peg[k], holed, level, calls ? path : [...path, k], calls);
+                const found = looseIn(peg[k], holed, tables, level, calls ? path : [...path, k], calls);
                 if (undefined !== found) {
                     return found;
                 }
             }
         }
     }
-    return looseIn(v.spread?.cj, holed, 0, path, calls);
+    return looseIn(v.spread?.cj, holed, tables, 0, path, calls);
 }
 // A call's name and arguments: a refused one's are as written.
 function callOf(v) {
@@ -289,6 +329,10 @@ function fillPlace(v, fill, ctx) {
 function fillAt(v, fill, ctx, level) {
     if (level === (true === v.isPlace ? 0 : outerUp(v))) {
         return fill.clone(ctx, { path: [...v.path] });
+    }
+    // A count is read as written, so no fill reaches into one.
+    if (true === v.isOuterFunc) {
+        return v;
     }
     const peg = v.peg;
     const bound = boundArgStart(v);
@@ -336,5 +380,5 @@ function rebuild(v, peg, ctx) {
     }
     out.dc = 0;
     return out;
-} /* node:coverage ignore next 12 */
+} /* node:coverage ignore next 14 */
 //# sourceMappingURL=PlaceVal.js.map

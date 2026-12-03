@@ -20,9 +20,11 @@ with no climb, as in `each($.as, each($.bs, outer() + "-" + _))`, and a
 grouping counts no levels, as in `pack($.xs, pick(filter($.xs, {team:
 at(outer(), team)}), name), at(_, team))`. An `outer(n)` outside that
 many generators is `hole_unbound`, as an unbound `_` is, and the code's
-hint names `outer()`; a count not written as an integer of no sign, as
-in `outer(a)` or `outer(-1)`, is `func_arg`. `test/spec/outer.tsv`
-holds both engines to 36 rows, and `test/spec/comprehension.tsv` gains
+hint names `outer()`; so is a named `emit` table whose `outer()` counts
+past the generators the table holds. A count not written as an integer
+of no sign, as in `outer(a)`, `outer(-1)` or `outer(outer())`, is
+`func_arg` where it's written, before any generator fills the call. `test/spec/outer.tsv`
+holds both engines to 49 rows, and `test/spec/comprehension.tsv` gains
 the `outer` spelling beside k7, k8 and k12. The definition doesn't hold
 `outer` yet.
 
