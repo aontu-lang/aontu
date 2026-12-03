@@ -5,6 +5,7 @@ package aontu
 import (
 	"maps"
 	"math/big"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -258,6 +259,22 @@ func (rv *RefVal) superior() Val { return top() }
 // never match, which turns a silent path-shortening bug into a visible
 // miss. Mirrors UNSPELLABLE_SEGMENT in ts/src/val/RefVal.ts.
 const unspellableSegment = "\u0000unspellable"
+
+// A longer numeral lexes as a number that does not read back as its key.
+var bareSegmentRe = regexp.MustCompile(`^(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]{1,15})$`)
+
+func printedSegment(seg string) string {
+	switch seg {
+	case unspellableSegment:
+		return seg
+	case "_", "true", "false", "null", "nil":
+		return jsonString(seg)
+	}
+	if bareSegmentRe.MatchString(seg) {
+		return seg
+	}
+	return jsonString(seg)
+}
 
 // append builds the path parts, mirroring RefVal.append.
 func (rv *RefVal) append(part any) {
@@ -1177,8 +1194,8 @@ func (rv *RefVal) spelt(printed bool) string {
 		case string:
 			if pp == "." {
 				parts[i] = ""
-			} else if printed && aliasNameRe.MatchString(pp) {
-				parts[i] = `"` + pp + `"`
+			} else if printed {
+				parts[i] = printedSegment(pp)
 			} else {
 				parts[i] = pp
 			}

@@ -148,9 +148,17 @@ Each was found on the way to something else, and none is in an issue.
 12. **A reference's printed form quotes only an alias-shaped segment.**
     `$."a b"` prints as `$.a b` and `$."a.b"` as `$.a.b`, which do not
     read back; both ports, older than the quoting of `%` names.
+    Fixed: ruling 94; both ports quote any segment a bare name cannot
+    spell, in canon, error frames, `model why` and the language
+    servers' sites, so `$."a b"` prints as written and reads back.
 13. **The error path of a refused `key("x")` in an emit's `replace`
     value differs**: `$.a.o.0.replace.K` in TypeScript, `$.a.o.K` in Go,
     after #786's fix; no row pins it.
+    Fixed: ruling 89; both ports report the refusal at the replacement's
+    place, `$.a.o.K`, as the clone at the place of the emit in
+    `replacements` of `ts/src/val/EmitFuncVal.ts` already did, and rows
+    `emit-replace-key-refused-path` and `-in-each` of
+    `test/spec/gen-emit.tsv` pin the whole message in both.
 
 ## The language server, for what follows
 
