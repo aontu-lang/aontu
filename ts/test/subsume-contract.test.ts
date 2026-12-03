@@ -47,8 +47,9 @@ describe('subsume-contract', () => {
   const contract = rows('def-subsume-rows.tsv')
 
   test('the-cases-are-the-rows-read-now', () => {
-    Assert.strictEqual(Fs.readFileSync(Rows.OUT, 'utf8'), Rows.generated(),
-      'run node ts/scripts/subsume-rows.cjs, then make spec')
+    // A Windows checkout hands the file back with CRLF.
+    Assert.strictEqual(Fs.readFileSync(Rows.OUT, 'utf8').replace(/\r\n/g, '\n'),
+      Rows.generated(), 'run node ts/scripts/subsume-rows.cjs, then make spec')
   })
 
   test('every-contract-row-names-a-golden-row', () => {
