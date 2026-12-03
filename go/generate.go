@@ -428,9 +428,14 @@ func matchTaking(ctx *Ctx, args []Val, base []string, taken int) Val {
 		for _, ri := range results {
 			if ri != taken {
 				strictRefs(instanceClone(args[ri], base), func(r *RefVal) {
-					if to := r.plainRefPath(); nil != to {
+					to, key := r.plainRefPath(), "\x00"
+					if nil != to {
+						key = strings.Join(to, "\x00")
+					}
+					// A path of written steps that has no place climbs off the top, and names nothing.
+					if nil != to || r.written() {
 						// One record to a path and its place, whichever match holds it.
-						ctx.untaken[strings.Join(r.path, "\x00")+"\x00\x00"+strings.Join(to, "\x00")] = untakenRef{r, to}
+						ctx.untaken[strings.Join(r.path, "\x00")+"\x00\x00"+key] = untakenRef{r, to}
 					}
 				}, false, false)
 			}

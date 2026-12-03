@@ -3998,20 +3998,41 @@ until the phase that encodes it lands.
    check's arguments where the check stands (`strictRefs`). A sweep of
    every built-in call in a result not taken found no other call that
    takes a spelling.
-   Rows up0 and uq0
-   on of `test/spec/def-path.tsv`, 139 cases in the three modes from
+   The fourth review found three. A relative path in a link's template
+   was reported, where the definition places the template at the
+   link's target (`plArgs`) and keeps the path for it: the walk lets a
+   relative path in the template of `relate` be, as it does a
+   generator's, and an absolute one still has to name something. A
+   path that climbs off the top was dropped with the paths that have
+   no place yet, and is recorded and reported now, since it names
+   nothing; one with a variable step is still left unread (#1149).
+   And TypeScript read a position the settled list doesn't hold as
+   naming something, where Go and the definition read it as they read
+   a map's member (`namesNothing`). A generator of such documents then
+   ran 900 of them through both ports and the definition: the ports
+   print the same text on every one, and the definition reads 19
+   otherwise, each a generator's template in a result not taken
+   (#1147).
+   Rows up0, uq0 and ur0
+   on of `test/spec/def-path.tsv`, 181 cases in the three modes from
    `spec/Oracle/UntakenPaths.lean`, hold both ports to the definition,
-   which didn't change; 219 of the 417 fail on the ports as they
-   were. No other row moved, generated or hand-written. Of 494 probe
-   documents, 374 of which the definition reads, the three agree on
-   all but three families: a `match` whose
+   which didn't change; 297 of the 543 fail on the ports as they
+   were. Row i35 of `test/spec/def-gen.tsv` holds a variable step in a
+   result not taken that names something. No other row moved,
+   generated or hand-written. Of 677 probe documents, 553 of which the
+   definition reads, and the 900 generated, the three agree on
+   all but six families: a `match` whose
    scrutinee the data settles, where the definition reads any path into
    the place as naming nothing and the ports check the results in the
    run with the data (#1142), a disjunction inside a result, with a
-   `filter` inside a lone default (#1143), and what a check's argument
+   `filter` inside a lone default (#1143), what a check's argument
    reads below its own place outside `when` and `nof`: in `contains`
    and `rest`, in a lone default, in an arm or a spread's template,
-   and under `maybe` beside a value (#1146). #1095 is superseded, and
+   and under `maybe` beside a value (#1146), a generator's template in
+   a result not taken, which the definition reads at the members the
+   result taken holds (#1147), a link written alone, whose template's
+   paths the ports read where it stands (#1148), and a path with a
+   variable step (#1149). #1095 is superseded, and
    #1096, stacked on it, still wants its own branch from `main`.
 
 108. **`at` under `maybe` beyond its whole argument.** Raised 2026-11-27

@@ -240,6 +240,80 @@ def untakenPathCallCases : List (Decls × Val × Data) :=
     ([], m [("x", .filter (lst [int 1]) stray)], dm []),
     ([], m [("x", .filter (lst [int 1]) (c .maybe [stray]))], dm [])]
 
+/-- What lands elsewhere, and what has no place. A link's template lands
+at its target, so a relative path in one is kept for the target where
+nothing evaluates the link: to a member the template holds, to an
+absent one and one that climbs, deeper, in a member, met with a spelt
+path, under `maybe` and as the whole template, and in an argument of
+`when` and `nof`, while an absolute path in the template, as the whole
+of it and met with the link still has to name something. A path that
+climbs off the top names nothing: alone, in a member, a list, a meet
+and a check's argument, under a rider and beneath `maybe`, as a
+generator's data, in the default not taken, at two places and where
+the root holds the name, while `maybe` forgives it at its top and
+`path()` takes its spelling. And a list's positions: a path through an
+element the result taken doesn't hold, in a list, two lists and a
+member, beside a scalar and a map taken, a sibling of an element by
+index and by key, and a path to an element by its index, which names
+something only where the list holds it. -/
+def untakenPlaceCases : List (Decls × Val × Data) :=
+  let no (r dflt : Val) : Val := .select (int 1) [(int 2, r)] (some dflt)
+  let x (v : Val) : Val := m [("x", v)]
+  let tt : Val := .lit (.bool true)
+  let two : Option Val := some (int 2)
+  let lk (t : Val) : Val := c .relate [t]
+  let b1 : Val := rel 1 ["b"]
+  let zz : Val := rel 1 ["zz"]
+  let own : Val := m [("a", b1), ("b", int 1)]
+  let off (n : ℕ) : Val := rel n ["zz"]
+  let ab : Val := m [("a", b1)]
+  [([], x (no (lk own) (int 1)), dm []), ([], x (no (lk (m [("a", zz)])) (int 1)), dm []),
+    ([], x (no (lk (m [("a", off 2)])) (int 1)), dm []),
+    ([], x (no (lk (m [("a", m [("b", off 3)])])) (int 1)), dm []),
+    ([], x (no (m [("r", lk own)]) (int 1)), dm []),
+    ([], m [("x", no (.meet (lk own) (.addr ⟨0, ["t"]⟩)) (int 1)), ("t", m [])], dm []),
+    ([], x (no (lk (m [("a", c .maybe [p ["zz"]])])) (int 1)), dm []),
+    ([], x (no (lk zz) (int 1)), dm []),
+    ([], x (.when tt (m [("r", lk (m [("a", zz)]))]) two), dm []),
+    ([], x (.nof (int 1) [m [("r", lk (m [("a", zz)]))]]), dm []),
+    ([], x (no (lk (m [("a", p ["zz"])])) (int 1)), dm []),
+    ([], x (no (lk (p ["zz"])) (int 1)), dm []),
+    ([], x (no (m [("r", .meet (lk ab) (p ["zz"]))]) (int 1)), dm []),
+    ([], x (no (off 3) (int 1)), dm []), ([], x (no (m [("a", off 4)]) (int 1)), dm []),
+    ([], x (no (lst [off 4]) (int 1)), dm []),
+    ([], x (no (m [("a", .meet (off 3) .integer)]) (int 1)), dm []),
+    ([], x (no (m [("q", .when tt (m [("a", off 5)]) two)]) (int 1)), dm []),
+    ([], x (no (hide (off 3)) (int 1)), dm []),
+    ([], x (no (c .maybe [m [("a", off 4)]]) (int 1)), dm []),
+    ([], x (no (c .each [off 3, m [("v", int 1)]]) (int 1)), dm []),
+    ([], x (.select (int 1) [(int 1, int 5)] (some (off 3))), dm []),
+    ([], m [("x", no (off 3) (int 1)), ("y", no (off 3) (int 1))], dm []),
+    ([], m [("x", m [("y", no (off 3) (int 1))]), ("zz", int 1)], dm []),
+    ([], x (no (c .maybe [off 3]) (int 1)), dm []),
+    ([], x (no (.addr ⟨3, ["zz"]⟩) (int 1)), dm []),
+    ([], x (no (lst [ab]) (lst [])), dm []), ([], x (no (lst [ab]) (lst [m []])), dm []),
+    ([], x (no (lst [ab]) (lst [m [("b", int 1)]])), dm []),
+    ([], x (no (lst [b1]) (int 1)), dm []), ([], x (no (lst [b1]) (lst [int 1])), dm []),
+    ([], x (no (lst [int 1, ab]) (lst [int 1])), dm []),
+    ([], x (no (lst [lst [ab]]) (lst [lst []])), dm []),
+    ([], x (no (m [("l", lst [ab])]) (m [("l", lst [])])), dm []),
+    ([], x (no (lst [ab]) (m [])), dm []),
+    ([], x (no (lst [int 1, rel 1 ["0"]]) (lst [int 1])), dm []),
+    ([], x (no (lst [m [("a", rel 2 ["1"])]]) (lst [int 1, int 2])), dm []),
+    ([], x (no (lst [m [("a", rel 2 ["1"])]]) (lst [int 1])), dm []),
+    ([], x (no (m [("a", rel 1 ["0"])]) (m [("b", int 1)])), dm []),
+    ([], x (no (m [("a", p ["x", "0"])]) (lst [])), dm []),
+    ([], m [("x", no (m [("a", p ["y", "0"])]) (int 1)), ("y", lst [int 5])], dm []),
+    ([], m [("x", no (m [("a", p ["y", "1"])]) (int 1)), ("y", lst [int 5])], dm [])]
+
+set_option maxRecDepth 8192 in
+theorem untakenPlaceCases_checkable : ∀ c ∈ untakenPlaceCases,
+    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
+
+theorem untaken_place_verdict_exact : ∀ c ∈ untakenPlaceCases, ∀ (m : Mode) (v : Verdict),
+    vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=
+  fun c hc _ v => vetP_iff (untakenPlaceCases_checkable c hc).1 (untakenPlaceCases_checkable c hc).2 v
+
 /-- The rows of the paths nothing evaluates, with their header. -/
 def pathRowsUntaken : IO Unit := do
   IO.println "# A path in a term nothing evaluates still has to name something (ruling 107,"
@@ -252,5 +326,9 @@ def pathRowsUntaken : IO Unit := do
   IO.println "# not taken has its argument where the check stands, and `path()` takes the"
   IO.println "# spelling of a path and reads nothing there."
   IO.println "# Rows uq0 on hold a `filter`, whose condition names nothing without an error."
+  IO.println "# Rows ur0 on hold what lands elsewhere and what has no place: a link's"
+  IO.println "# template, kept for its target, a path that climbs off the top, which names"
+  IO.println "# nothing, and a list's positions."
   pathRows "up" untakenPathCases
   pathRows "uq" untakenPathCallCases
+  pathRows "ur" untakenPlaceCases

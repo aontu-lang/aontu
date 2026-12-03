@@ -662,7 +662,7 @@ class Unify {
             const untaken = uctx.untaken;
             for (const k of [...untaken.keys()].sort(keyorder_1.cmpCodePoint)) {
                 const u = untaken.get(k);
-                if ((0, PrefVal_1.namesNothing)(res, u.to)) {
+                if (undefined === u.to || (0, PrefVal_1.namesNothing)(res, u.to)) {
                     (0, err_1.makeNilErr)(uctx, 'no_path', u.ref).path = u.at;
                 }
             }

@@ -1682,9 +1682,11 @@ taken is an error. A sibling term and the result taken count as
 supplying a member, and the result's own members and the data don't:
 `x: match(1, 2, {a: .d}, {a: 1})` is `no_path`, the same document with
 `& {d: 2}` beside the `match` stands, and `{a: .d, d: 5}` as the result
-not taken is `no_path` again. Three kinds of path read as they do
+not taken is `no_path` again. Four kinds of path read as they do
 anywhere: one at the top of `maybe()`, one in a `filter`'s condition,
-and a relative one in a generator's template, which each member reads.
+a relative one in a generator's template, which each member reads, and
+a relative one in the template of `relate`, which the link's target
+reads.
 `path(p)` captures the spelling of `p` and reads nothing there, so
 `x: match(1, 2, path($.zz), 1)` stands.
 `when` and `nof` read their arguments the same way, and an argument

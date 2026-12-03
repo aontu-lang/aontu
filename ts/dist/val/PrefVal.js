@@ -38,7 +38,7 @@ function strayRef(v, which, at) {
             strayRef(kid, which, undefined === args ? undefined : n.path), undefined);
 }
 // The paths of a term nothing evaluates that still have to name something: none at the top of maybe(), a rider's
-// value there but no default's, none in a filter's condition, and no relative one in a generator's template.
+// value there but no default's, none in a filter's condition, and no relative one in a generator's or a link's template.
 function strictRefs(v, found, base, top, tmpl) {
     const n = prefInnerPeg(v);
     const held = true === top && n === v;
@@ -61,7 +61,7 @@ function strictRefs(v, found, base, top, tmpl) {
         const gen = true === n.isEachFunc || true === n.isPackFunc;
         // path() takes the spelling of a path handed to it, and reads nothing there.
         const read = (kid) => true !== n.isPathFunc || true !== kid.isRef;
-        Object.values(n.peg).filter(read).forEach((kid, i) => strictRefs(kid, found, base, false, tmpl || (gen && 0 < i)));
+        Object.values(n.peg).filter(read).forEach((kid, i) => strictRefs(kid, found, base, false, tmpl || (gen && 0 < i) || true === n.isRelateFunc));
     }
     else {
         // A check's arguments stand where the check does, whatever position its list of them gave each.
@@ -94,7 +94,7 @@ function namesNothing(v, parts) {
         }
         const kid = (0, RefVal_1.member)(node, part);
         if (undefined === kid) {
-            return 'string' === typeof part;
+            return true;
         }
         node = kid;
     }

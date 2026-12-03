@@ -129,9 +129,10 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
             for (const ri of results.filter((ri) => ri !== taken)) {
                 (0, PrefVal_1.strictRefs)(placed(args[ri], ctx), (ref, at) => {
                     const to = ref.plainRefPath(at);
-                    if (undefined !== to) {
+                    // A path of written steps that has no place climbs off the top, and names nothing.
+                    if (undefined !== to || ref.peg.every((p) => 'string' === typeof p)) {
                         // One record to a path and its place, whichever match holds it.
-                        untaken.set(at.join('\u0000') + '\u0000\u0000' + to.join('\u0000'), { ref, to, at });
+                        untaken.set(at.join('\u0000') + '\u0000\u0000' + (to ?? ['\u0000']).join('\u0000'), { ref, to, at });
                     }
                 });
             }

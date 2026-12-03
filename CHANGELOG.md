@@ -31,6 +31,9 @@ there.
 | `x: when(true, {a: match(1, 2, $.zz, 1)}, 2)` | `incomplete` | `error` |
 | `x: match(1, 2, path($.zz), 1)`, a spelling, which reads nothing | `valid` | `valid` |
 | `x: match(1, 2, {q: when(true, {a: ..d}, 2)}, {}) & {d: 1}`, a check's argument stands where the check does | `valid` | `valid` |
+| `x: match(1, 2, relate({a: .b, b: 1}), 1)`, a link's template, read at its target | `valid` | `valid` |
+| `x: match(1, 2, ...zz, 1)`, a path that climbs off the top | `valid` | `error` |
+| `x: match(1, 2, [{a: .b}], [])`, an element the result taken doesn't hold | `valid` | `error` |
 
 **A typo in a path inside a branch that isn't taken is now reported**,
 at the place the path stands, as `no_path`. A sibling conjunct and the
@@ -58,11 +61,18 @@ where it is read. The spelling `path()` takes is no path to read, so
 `path()` computes from still has to name something. A check in a result
 not taken has its argument where the check stands, as one that is read
 has, so a path in a map, a list or an operation there climbs from the
-check's place.
+check's place. A link's template lands at its target, so a relative
+path in the template of `relate` is let be as a generator's is, while
+an absolute one still has to name something. A path that climbs off the
+top has no place and names nothing. A list's positions count as a map's
+members do: a path through an element the settled list doesn't hold
+names nothing.
 
-Rows up0 and uq0 on of `test/spec/def-path.tsv` hold both engines to
-it, 139 documents in the three modes, and no other row moved. The
-definition didn't change.
+Rows up0, uq0 and ur0 on of `test/spec/def-path.tsv` hold both engines
+to it, 181 documents in the three modes, and no other row moved. Row
+i35 of `test/spec/def-gen.tsv` holds a variable step in a result not
+taken, which stands where it names something. The definition didn't
+change.
 
 Where the data settles the scrutinee, the results are checked in the
 run with the data, so a path nothing supplies is `invalid` there and
@@ -70,7 +80,12 @@ not `error`, and the definition reads more as an error than it should
 beside such a `match` (#1142). A disjunction inside a result still lets
 its arm fail, as a member's does (#1143). `contains` and `rest` don't
 make the check `when` and `nof` do, and neither does a check inside a
-lone default (#1146). #1095, the first attempt at this, is superseded.
+lone default (#1146). The definition reads a generator's template in a
+result not taken at the members the result taken holds, where both
+engines read none (#1147). A link written alone still reads its
+template's paths where it stands (#1148). A path with a variable step
+in a result not taken isn't checked yet (#1149). #1095, the first
+attempt at this, is superseded.
 
 ### The @tabnas packages move to the set multisource 0.6.4 needs
 

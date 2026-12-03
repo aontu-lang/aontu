@@ -775,7 +775,7 @@ class Unify {
       const untaken: Map<string, any> = (uctx as any).untaken
       for (const k of [...untaken.keys()].sort(cmpCodePoint)) {
         const u = untaken.get(k)
-        if (namesNothing(res, u.to)) {
+        if (undefined === u.to || namesNothing(res, u.to)) {
           makeNilErr(uctx, 'no_path', u.ref).path = u.at
         }
       }

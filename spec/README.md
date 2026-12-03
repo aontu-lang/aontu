@@ -134,6 +134,17 @@ not yet built, or, where neither owns it, on the issue that tracks it:
   a lone default, in an arm or a spread's template, and under `maybe`
   beside a value, each an `error` or `invalid` in the definition where
   both ports wait (#1146);
+- a generator's template in a `match` result not taken, which the
+  definition reads at each member the result taken holds, and as
+  written under an operation, a check or a link's template, where both
+  ports read none of its relative paths (#1147);
+- a link written alone, `relate({a: ..zz})` or `relate({a: $.zz})`,
+  whose template's paths both ports read where the link stands and the
+  definition at its target, the absolute one wherever it stands
+  (#1148);
+- a path with a variable step in a `match` result not taken, which the
+  definition binds and holds to naming something and both ports leave
+  unread (#1149);
 - a bare `open()` or a bare `close()` inside the argument of a call
   whose value doesn't hold it, as `copy`, `super` and `pref` hold
   theirs, or inside a trial, a selection's result or a link's template,

@@ -732,7 +732,7 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 	}
 	sort.Strings(held)
 	for _, k := range held {
-		if u := ctx.untaken[k]; namesNothing(res, u.to) {
+		if u := ctx.untaken[k]; nil == u.to || namesNothing(res, u.to) {
 			makeNilErr(ctx, "no_path", u.ref, nil)
 		}
 	}

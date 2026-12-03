@@ -195,7 +195,7 @@ func strayRef(v Val, which func(*RefVal) bool) *RefVal {
 }
 
 // The paths of a term nothing evaluates that still have to name something: none at the top of maybe(), a rider's
-// value there but no default's, none in a filter's condition, and no relative one in a generator's template.
+// value there but no default's, none in a filter's condition, and no relative one in a generator's or a link's template.
 func strictRefs(v Val, found func(*RefVal), top, tmpl bool) {
 	inner := prefInnerPeg(v)
 	top = top && inner == v
@@ -237,7 +237,7 @@ func strictRefs(v Val, found func(*RefVal), top, tmpl bool) {
 			if _, spelt := kid.(*RefVal); spelt && "path" == n.name {
 				continue
 			}
-			strictRefs(kid, found, false, tmpl || (gen && 0 < i))
+			strictRefs(kid, found, false, tmpl || (gen && 0 < i) || "relate" == n.name)
 		}
 	case *ConstraintVal:
 		if nil != n.pending {

@@ -954,6 +954,16 @@ func (rv *RefVal) chaseRefCycle(ctx *Ctx, ancestors map[string]bool) bool {
 	return false
 }
 
+// Whether every step of the path is written out, none a variable.
+func (rv *RefVal) written() bool {
+	for _, p := range rv.peg {
+		if _, ok := p.(string); !ok {
+			return false
+		}
+	}
+	return true
+}
+
 func (rv *RefVal) plainRefPath() []string {
 	parts := make([]string, 0, len(rv.peg))
 	for _, p := range rv.peg {
