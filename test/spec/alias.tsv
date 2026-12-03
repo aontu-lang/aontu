@@ -328,6 +328,14 @@ alias-quoted-segment-at-root-beside-the-alias	gens	%a = 5\n"%a": 1\nx: $."%a"\ny
 alias-quoted-segment-at-root-not-the-alias	errc	%a = 5\nx: $."%a"	no_path
 alias-bare-segment-at-root-beside-a-key-refused	errc	"%a": 1\nx: $.%a	alias_in_path
 alias-quoted-then-bare-at-root-refused	errc	"%a": {b: 1}\nx: $."%a".%b	alias_in_path
+# The printed form quotes a segment spelled as an alias name, so it
+# reads back as the same key, at the root and below it.
+alias-quoted-segment-canon-root	canon	"%a": {b: number}\nt: {&: $."%a"}	{"%a":{"b":number},"t":{&:$."%a"}}
+alias-quoted-segment-canon-nested	canon	p: {"%a": {b: number}}\nt: {&: $.p."%a"}	{"p":{"%a":{"b":number}},"t":{&:$.p."%a"}}
+alias-quoted-segment-canon-round-trip	canon	{"%a":{"b":1},"t":{&:$."%a","k":{}}}	{"%a":{"b":1},"t":{&:$."%a","k":{"b":1}}}
+alias-quoted-segment-canon-round-trip-nested	canon	{"p":{"%a":{"b":2}},"t":{&:$.p."%a","k":{}}}	{"p":{"%a":{"b":2}},"t":{&:$.p."%a","k":{"b":2}}}
+alias-quoted-segment-frame	err	"%b": 1\nx: $."%a"	value was: $."%a"
+alias-quoted-segment-frame-nested	err	p: {}\nx: $.p."%a"	value was: $.p."%a"
 alias-in-sibling-path-refused	errc	p: {"%a": 1}\nx: .p.%a	alias_in_path
 alias-in-path-refused-then-steps	errc	b: {c: 2}\na: .b.%foo.c	alias_in_path
 alias-quoted-and-bare-refused	errc	p: {"%a": {b: 1}}\nx: $.p."%a".%b	alias_in_path

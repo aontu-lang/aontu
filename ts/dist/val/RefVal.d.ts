@@ -35,6 +35,7 @@ declare class RefVal extends FeatureVal {
     get aliasKey(): string | undefined;
     get aliasName(): string | undefined;
     get spelling(): string;
+    private spelt;
     get canon(): string;
     gen(ctx: AontuContext): undefined;
     inspection(): string;
