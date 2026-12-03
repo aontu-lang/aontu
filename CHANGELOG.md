@@ -8,6 +8,28 @@ each change affects.
 
 ## Unreleased
 
+### Go holds the arm where defaults of two ranks both stand
+
+#983, in Go. Where lone defaults of two ranks meet at one place, a path
+in one reads what the other supplies, as TypeScript and the definition
+read it: `x: (**{a: 1, b: .d}) & (*{d: 2})` generates
+`{"x": {"a": 1, "b": 2, "d": 2}}`, where Go failed with
+`mapval_spread_required` and `vet` answered `incomplete`. Go's ranked
+meet copied an arm left alone to a place with no path, so a relative
+path in it climbed from the wrong place. It now copies the arm where
+it stands, as TypeScript does. Rows tr0 to tr32 of
+`test/spec/def-path.tsv` hold the definition and both engines to it:
+two ranks in either order, three ranks, a path in each default, a path
+from a member's own map, the meet one level down, in a list and as an
+arm of a disjunction, and two defaults of one rank beside one of
+another. Four `gens` rows of `test/spec/defaults.tsv` hold what
+generation writes. TypeScript doesn't move. What is left of #983 is
+older and the same in both engines. Such a meet beside data that
+repeats a default, or beside a third plain term, is `incomplete` where
+the definition says `valid`. A default's map that the path copies is
+`invalid`. And a path between two ranks that names nothing is `invalid`
+where the definition says `error`.
+
 ### `outer`: the member of an enclosing generator
 
 A new built-in, in both engines (rulings 12 and 13). Inside a

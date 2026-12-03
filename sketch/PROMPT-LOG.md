@@ -2943,3 +2943,46 @@ Address this before completing your current task.
 ```text
 Two review findings on your C5 work, both to fix in /home/user/wt/c5 after `git merge --no-edit claude/happy-sagan-unfzdd` (head 24d77171). 1. (P1) A named table whose body holds `outer()`: `%T = emit(_, {match: any, body: [outer()]})` with `x: emit([1], %T)` reaches the outer function with no arguments, because the named-table exemption in `looseIn` bypasses the unbound-hole check; Go panics (lsp.Diagnostics too) and TypeScript answers `internal`. Make both ports answer `hole_unbound`, handle an unresolved default-count call safely, add a Go test that the diagnostics of such a document do not panic, plus rows. 2. (P2) The fill reads the current argument, so `x: each([0], each([7], outer(outer())))` answers `{"x":[[7]]}` in both ports; a count is read only as written and a computed one is `func_arg`: preserve or validate it before substitutions, in both ports, with a row. Verify each claim by running both engines first; every new expected value from both engines agreeing; make comments, make quick, the touched suites, focused coverage; commit on wt/c5 with the two trailers; do not push; log progress to c5.log; report.
 ```
+
+## 2026-12-03 12:31:08 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+The answers to the agent's questions, each question followed by the option chosen or the answer typed:
+
+```text
+Ruling 97 (#997): you ruled that a bare open() met with close() in one meet is an error. When that meet is written inside one arm of a choice, as in `v: (open() & close({x: 1})) | string`, what happens? All three accept it today.
+→ The arm drops out (Recommended)
+Ruling 97 needs a new error code for a bare open() met with close(). A code can never be renamed once released. Which name?
+→ seal_clash (Recommended)
+Ruling 97, 'only a direct meet'. Two shapes are valid today, with open() lifting the seal. A, two maps' members at one key: `v: {x: open()} & {x: close({y: 1})}`. B, a template's open() over a member's close(): `v: {m: close({y: 1}), &: open()}`. Does either count as a direct meet, and so become an error?
+→ Neither (Recommended)
+Housekeeping that needs your word, since none of it is a ruling's pull request. I recommend all three. Which should I do?
+→ Merge #1152,Close #1095,Redo #1096 on main
+```
+
+## 2026-12-03 18:15:27 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+The answers to the agent's questions, each question followed by the option chosen or the answer typed:
+
+```text
+#1124: close() seals a spread's template that is written out (ruling 105). Should it also seal a template that arrives by a name or a path, as it already seals a member that arrives so? Example: `%T = {a: integer}` with `v: close([&: %T])` against `{"v": [{"a": 1, "b": 2}]}` is valid in both engines today, and invalid with the template written out.
+→ Sealed however it arrives (Recommended)
+#1118: `upper` refuses a default: `x: upper($.p)` over `p: *"a"` is an error in all three. Over `p: *"a" & ("a" | integer)`, where the meet folds the default away, both engines compute "A" and the definition refuses. Which reading should the calls on text have?
+→ By value (Recommended)
+#1128: ruling 98 says a bare close() seals the value its place ends up with. Does that include what a generator makes there? `a: close() & each([1], {x: 1})` against `{"a": [{"x": 1, "y": 2}]}` is valid in all three today, while `a: close(each([1], {x: 1}))` refuses the extra key in both engines.
+→ It seals them (Recommended)
+#1134: `aontu view --label title` cannot read a field of a node that sits inside a choice. For `x: *{title: "Worker", ...} | 1` it labels the node `x` and reports `unresolved_field`. What should a field read through a choice?
+→ What generation writes (Recommended)
+```
+
+## 2026-12-03 18:17:48 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+The answers to the agent's questions, each question followed by the option chosen or the answer typed:
+
+```text
+#1147: a generator's template inside a match result that is NOT taken, as in `x: match(1, 2, each([1], {v: .b}), [{}])`. Both engines read none of the template's relative paths, so this is valid. The definition reads them at each member the result taken holds, so it is an error there, because `{}` has no `b`. Which side moves?
+→ The definition moves (Recommended)
+#1142: where the schema leaves a match's scrutinee to the data (`k: integer`), the definition calls every path into that match's place an error whatever the data, even `y: $.x.d` beside `x: match($.k, 2, {a: 1}, {a: 1}) & {d: 1}`, which both engines accept. And a path nothing supplies, `x: match($.k, 2, {a: $.zz}, {a: 1})`, is `invalid` in both engines once the data gives `k`, and `error` in the definition. What is the rule?
+→ Both sides move (Recommended)
+#1143: a choice inside a match result. Written at a member, `x: {a: .d | "z"}`, an arm whose path names nothing drops out in all three, giving `{"a": "z"}`. Inside a match result, `x: match(1, 1, {a: .d | "z"}, 3)`, both engines still let the arm drop out, and the definition makes the document an error, whether the result is taken or not. Which side moves?
+→ The definition moves (Recommended)
+```

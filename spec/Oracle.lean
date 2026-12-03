@@ -554,6 +554,11 @@ def main (args : List String) : IO UInt32 := do
     IO.println "# type would admit; beside the arm with its alternative alive and a lone"
     IO.println "# default, which keeps its parent type."
     pathRows "aa" armAloneCases
+    IO.println "# An arm the ranked meet leaves alone stands at its own place (#983), in rows"
+    IO.println "# tr0 on, so a path in a default reads what a default of another rank"
+    IO.println "# supplies: two ranks in either order, three ranks, a path in each, the meet"
+    IO.println "# one level down, in a list and as an arm of a disjunction."
+    pathRows "tr" rankedPathCases
     IO.println "# A term whose arms all hold one value is that value for a call (ruling 113,"
     IO.println "# #1108), in rows ov0 on, whatever the arms' ranks and whoever wrote them, the"
     IO.println "# parent type of a lone preference being no arm: several defaults of one value"

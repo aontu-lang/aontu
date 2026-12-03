@@ -8669,6 +8669,43 @@ aa83	verdict	"p": (*(1) | (string)) & (1)	{"p": 1}	{"verdict":"valid","opts":{"p
 aa84	verdict	"p": (*(1) | (string)) & (1)	{"p": 2}	{"verdict":"invalid"}
 aa85	verdict	"p": (*(1) | (string)) & (1)	{"p": 2}	{"verdict":"invalid","opts":{"noFill":true}}
 aa86	verdict	"p": (*(1) | (string)) & (1)	{"p": 2}	{"verdict":"invalid","opts":{"partial":true}}
+# An arm the ranked meet leaves alone stands at its own place (#983), in rows
+# tr0 on, so a path in a default reads what a default of another rank
+# supplies: two ranks in either order, three ranks, a path in each, the meet
+# one level down, in a list and as an arm of a disjunction.
+tr0	verdict	"x": (**{"a": 1, "b": .d}) & (*{"d": 2})	{}	{"verdict":"valid"}
+tr1	verdict	"x": (**{"a": 1, "b": .d}) & (*{"d": 2})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tr2	verdict	"x": (**{"a": 1, "b": .d}) & (*{"d": 2})	{}	{"verdict":"valid","opts":{"partial":true}}
+tr3	verdict	"x": (*{"a": 1, "b": .d}) & (**{"d": 2})	{}	{"verdict":"valid"}
+tr4	verdict	"x": (*{"a": 1, "b": .d}) & (**{"d": 2})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tr5	verdict	"x": (*{"a": 1, "b": .d}) & (**{"d": 2})	{}	{"verdict":"valid","opts":{"partial":true}}
+tr6	verdict	"x": (*{"d": 2}) & (**{"a": 1, "b": .d})	{}	{"verdict":"valid"}
+tr7	verdict	"x": (*{"d": 2}) & (**{"a": 1, "b": .d})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tr8	verdict	"x": (*{"d": 2}) & (**{"a": 1, "b": .d})	{}	{"verdict":"valid","opts":{"partial":true}}
+tr9	verdict	"x": (**{"d": 2}) & (*{"a": 1, "b": .d})	{}	{"verdict":"valid"}
+tr10	verdict	"x": (**{"d": 2}) & (*{"a": 1, "b": .d})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tr11	verdict	"x": (**{"d": 2}) & (*{"a": 1, "b": .d})	{}	{"verdict":"valid","opts":{"partial":true}}
+tr12	verdict	"x": ((***{"a": 1, "b": .d}) & (**{"d": 2})) & (*{"e": 3})	{}	{"verdict":"valid"}
+tr13	verdict	"x": ((***{"a": 1, "b": .d}) & (**{"d": 2})) & (*{"e": 3})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tr14	verdict	"x": ((***{"a": 1, "b": .d}) & (**{"d": 2})) & (*{"e": 3})	{}	{"verdict":"valid","opts":{"partial":true}}
+tr15	verdict	"x": (**{"a": .d}) & (*{"d": .e, "e": 3})	{}	{"verdict":"valid"}
+tr16	verdict	"x": (**{"a": .d}) & (*{"d": .e, "e": 3})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tr17	verdict	"x": (**{"a": .d}) & (*{"d": .e, "e": 3})	{}	{"verdict":"valid","opts":{"partial":true}}
+tr18	verdict	"x": (**{"a": {"b": ..d}}) & (*{"d": 2})	{}	{"verdict":"valid"}
+tr19	verdict	"x": (**{"a": {"b": ..d}}) & (*{"d": 2})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tr20	verdict	"x": (**{"a": {"b": ..d}}) & (*{"d": 2})	{}	{"verdict":"valid","opts":{"partial":true}}
+tr21	verdict	"y": {"x": (**{"a": 1, "b": .d}) & (*{"d": 2})}	{}	{"verdict":"valid"}
+tr22	verdict	"y": {"x": (**{"a": 1, "b": .d}) & (*{"d": 2})}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tr23	verdict	"y": {"x": (**{"a": 1, "b": .d}) & (*{"d": 2})}	{}	{"verdict":"valid","opts":{"partial":true}}
+tr24	verdict	"x": [(**{"a": 1, "b": .d}) & (*{"d": 2})]	{}	{"verdict":"valid"}
+tr25	verdict	"x": [(**{"a": 1, "b": .d}) & (*{"d": 2})]	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tr26	verdict	"x": [(**{"a": 1, "b": .d}) & (*{"d": 2})]	{}	{"verdict":"valid","opts":{"partial":true}}
+tr27	verdict	"x": ((**{"a": 1, "b": .d}) & (*{"d": 2})) | (string)	{}	{"verdict":"valid"}
+tr28	verdict	"x": ((**{"a": 1, "b": .d}) & (*{"d": 2})) | (string)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tr29	verdict	"x": ((**{"a": 1, "b": .d}) & (*{"d": 2})) | (string)	{}	{"verdict":"valid","opts":{"partial":true}}
+tr30	verdict	"x": ((**{"a": 1, "b": .d}) & (*{"d": 2})) & (*{"f": 4})	{}	{"verdict":"valid"}
+tr31	verdict	"x": ((**{"a": 1, "b": .d}) & (*{"d": 2})) & (*{"f": 4})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tr32	verdict	"x": ((**{"a": 1, "b": .d}) & (*{"d": 2})) & (*{"f": 4})	{}	{"verdict":"valid","opts":{"partial":true}}
 # A term whose arms all hold one value is that value for a call (ruling 113,
 # #1108), in rows ov0 on, whatever the arms' ranks and whoever wrote them, the
 # parent type of a lone preference being no arm: several defaults of one value
