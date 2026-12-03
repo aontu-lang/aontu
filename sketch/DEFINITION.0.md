@@ -4220,11 +4220,13 @@ until the phase that encodes it lands.
    lands (`plKey`, `plKeyRest` in `spec/Aontu/Paths.lean`), so `..n`
    reads where the call stands, as both engines read it, and a key whose
    relative path reads the child's own place (`Val.readsOwn`) stays as
-   written, is no path that must name something (`Decls.strictPaths`),
-   and makes the call the term that waits (`resolveD`); rows kw0 to kw20
-   of `test/spec/def-path.tsv` hold the definition and both engines to
-   it, `incomplete` in the default mode and without the fill, and no
-   engine changed.
+   written, is no path that must name something (`Val.keyRels`,
+   `Decls.strictPaths`), and makes the call the term that waits where
+   the data has a member (`resolveD`); rows kw0 to kw29 of
+   `test/spec/def-path.tsv` hold the definition and both engines to it,
+   `incomplete` in the default mode and without the fill, and `valid`
+   over an empty list or map, whose key is never read; no engine
+   changed.
 118. **`$."%a"` at the root.** Raised 2026-11-30 under decision 112: the
    definition reads the key `%a`, and both engines refuse
    `alias_in_path`, the alias slot. **Ruled 2026-12-02 (the project's
