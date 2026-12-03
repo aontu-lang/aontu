@@ -2540,18 +2540,53 @@ so `close()` wins there, and stops at a term held open beneath it:
 it read already (`w`): held open, every seal in it lifted, where a bare
 `open()` stands among the terms, and met with the place's seal
 (`closeSeal`) where a bare `close()` does, read from the terms as held
-open there. -/
+open there. A bare `close()` seals the value its place ends up with
+(ruling 98), so where a path no round has read yet stands at the place's
+own level the seal waits whole, the directive left on the term, and
+where one stands beneath it the directive is left beside the seal the
+terms take so far: a copy a path takes of the place carries it, and
+`Val.settle` applies it where the copy stands. -/
 def Val.atPlace (all : List Val) (w : Val) : Val :=
   let lift := all.any (Val.directs .lifts)
   let w' := if lift then Val.ride .opened w.unseal [] else w
   if all.any (Val.directs .seals) then
-    .meet w' (closeSeal (if lift then all.map fun t => .ride .opened t [] else all))
+    if !lift && all.any Val.unreadHere then .meet w' (.ride .seals .any [])
+    else if !lift && all.any Val.holdsUnread then
+      .meet (.meet w' (closeSeal (if lift then all.map fun t => .ride .opened t [] else all)))
+        (.ride .seals .any [])
+    else .meet w' (closeSeal (if lift then all.map fun t => .ride .opened t [] else all))
   else w'
 ```
 
 The places beneath a place come first, so `open() & {x: close() & {y:
 1}}` admits a member under `x` that `y` doesn't name: the `close()` at
 `x` seals it, and the outer `open()` lifts that seal again.
+
+A bare `close()` seals the value its place ends up with, which is
+ruling 98. Beside a `copy`, `super` or `pref` call the seal reads the
+call as its argument, so `close() & copy({x: 1})` refuses a second key.
+Beside a path it has no keys to take until a round has read the path,
+so `Val.atPlace` leaves the directive on the term, and a path that
+copies the place carries it. `Val.settle` applies it where the
+expansion reads that copy's name, as a seal on the value and no
+directive. So
+`c: $.a` over `a: close() & $.b` holds the keys `b` holds, and
+`c: open() & $.a` lifts that seal as it lifts any other:
+
+<!-- test: quote spec/Aontu/Alias.lean -->
+```lean
+def Val.settle : Val → Val
+  | .ride k v r =>
+    if k == .seals && !v.bare then .meet v.settle (closeSeal [v.settle]) else .ride k v.settle r
+  | .meet a b => .meet a.settle b.settle
+  | .link v t => .link v.settle t
+  | .map fs s c => .map (settleFields fs) (settleSpread s) c
+  | .list items s c => .list (settleItems items) (settleSpread s) c
+  | .or arms => .or (settleArms arms)
+  | .pref r x => .pref r x.settle
+  | .call f args => if f.landsArg then .call f (settleItems args) else .call f args
+  | v => v
+```
 
 An arm of a disjunction is a place of its own, which a directive outside
 it would never reach, so a place that holds a choice and a directive, at
@@ -2860,8 +2895,9 @@ residual.
 ```lean
 /-- The expansion of a term, within `k` turns: a reference to a name
 that is not recursive is replaced by the meet of its bodies, expanded in
-turn and sealed where the name is a definition; a reference to a
-recursive name, or to no name, stays. A rider's body reads as the rider
+turn, each seal that waited for a path applied where the body now
+stands (`Val.settle`, ruling 98), and sealed where the name is a
+definition; a reference to a recursive name, or to no name, stays. A rider's body reads as the rider
 has it read (`Rider.reads`), so `open(v)` reads `v`, expanded, with
 every seal lifted, the seal of a definition's instance among them. An
 `emit`'s table that is an `emit` call, written in place or named, reads
@@ -3355,8 +3391,9 @@ recursive name reads as a copy only where something reaches it
 (`Decls.reachesAt`), as the next paragraphs show. Data a call reads is
 no copy, by ruling 93: a generator's, a fold's or a `filter`'s source,
 the list `sort`, `pick` and `join` read, and a `match`'s scrutinee read
-their target where it stands, so `Val.atUses` and `Val.usesAt` leave
-them out of the copies, for the calls `Fn.readsData` names:
+their target where it stands, and ruling 101 reads a `match`'s pattern
+so too. `Val.atUses` and `Val.usesAt` leave them out of the copies,
+for the calls `Fn.readsData` names:
 
 <!-- test: quote spec/Aontu/Alias.lean -->
 ```lean
@@ -3409,11 +3446,14 @@ def Decls.placed (ds : Decls) (S : Val) (oj : Option Data := none) : Decls × Va
   let cp : List Seg → String → Bool := fun p n => rn.contains n && (!ds.recursiveB n || ds.reachesAt S oj p)
   let dl : List Seg → Option Val := fun p => oj.bind fun j => dataLit j (ds.writtenAt S p)
   let own (n : String) : List Seg := [.own n]
-  (ds.map (fun d => (d.1, (d.2.atUses cp rt dl (own d.1)).placed (own d.1))) ++
-      ds.copies S cp rt dl (ds.length + S.size + ds.bodiesSize + (oj.map fun j => j.term.size).getD 0 + 1)
-        (S.usesAt cp rt [] ++ ds.flatMap fun d => d.2.usesAt cp rt (own d.1)) ++
+  let sub := ds.tmplCopy S (fun n => rn.contains n && !ds.recursiveB n) rt dl (ds.length + S.size + ds.bodiesSize + 1)
+  let T := if ds.writesRel S then S.inlined sub false false [] else S
+  let dt : Decls := if ds.writesRel S then ds.map (fun d => (d.1, d.2.inlined sub false false (own d.1))) else ds
+  (dt.map (fun d => (d.1, (d.2.atUses cp rt dl (own d.1)).placed (own d.1))) ++
+      dt.copies T cp rt dl (ds.length + S.size + ds.bodiesSize + (oj.map fun j => j.term.size).getD 0 + 1)
+        (T.usesAt cp rt [] ++ dt.flatMap fun d => d.2.usesAt cp rt (own d.1)) ++
       (S.bares []).map fun p => (bareName, .path p),
-    (S.atUses cp rt dl []).placedT [])
+    (T.atUses cp rt dl []).placedT [])
 ```
 
 So with `%T = {v: ..x}`, `x: 1` and `a: {x: 2, b: %T}`, `a.b.v` reads
@@ -3426,8 +3466,9 @@ A path reference's copy holds what the document writes at its place,
 as `Decls.written` reads it: through meets, maps and lists, a name's
 bodies and each path reference on the way. A place is one a reference
 copies where the schema holds it through its members, not only through
-a template (`Decls.writes`), and one of those terms holds a relative
-path, a use of such a name, or a path reference to such a place:
+a template (`Decls.writes`), and one of those terms holds, beneath its
+top, a relative path, a use of such a name, or a path reference to
+such a place, or uses at its top a name whose bodies do:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
@@ -3436,9 +3477,51 @@ def Decls.relTarget (ds : Decls) (S : Val) (rs : List String) : ℕ → List Seg
   | k + 1, p =>
     match ds.written S p with
     | [] => false
-    | ws => ds.writes S p && ws.any fun w => w.holdsRel || w.refs.any rs.contains ||
-        w.paths.any fun q => !relPath q && ds.relTarget S rs k q
+    | ws => ds.writes S p && ws.any fun w =>
+        (w.underTop.any fun b => b.holdsRel || b.refs.any rs.contains ||
+          b.paths.any fun q => !relPath q && ds.relTarget S rs k q) ||
+        w.topRefs.any fun n => ds.deepName S rs k n
+
+/-- Whether a name's bodies read their own place beneath their top, as
+`Decls.relTarget` asks of a place, a name used at a body's top read the
+same way, within `k` turns. -/
+def Decls.deepName (ds : Decls) (S : Val) (rs : List String) : ℕ → String → Bool
+  | 0, _ => false
+  | k + 1, n =>
+    (ds.filter (·.1 == n)).any fun d =>
+      (d.2.underTop.any fun b => b.holdsRel || b.refs.any rs.contains ||
+        b.paths.any fun q => !relPath q && ds.relTarget S rs k q) ||
+      d.2.topRefs.any fun m => ds.deepName S rs k m
+end
 ```
+
+The top of a term is what a place computes its own value by: a call or
+an operation, alone or met with others, with its operands. `Val.tops`
+gives the terms that stand there, and what they hold beneath is what a
+copy reads again:
+
+<!-- test: quote spec/Aontu/Paths.lean -->
+```lean
+def Val.underTop (v : Val) : List Val :=
+  v.tops.flatMap fun
+    | .map fs spread _ => fs.map (·.2.2) ++ spread.toList
+    | .list items spread _ => items ++ spread.toList
+    | .or arms => arms.map (·.2)
+    | .pref _ x => [x]
+    | .call .pref args => args
+    | .call .super args => args
+    | _ => []
+```
+
+So with `n: 10`, `x: {n: 1, m: .n + 1}` and `y: $.x.m`, the place `x.m`
+reads its own place at its top alone, and it's no copy: `y` reads its
+value, 2, where `x.m` stands, as it reads a place that's itself a
+relative path. A fold reads so too, `t: sum(.l)`, and a generator over
+a sibling. `m: {k: ..n + 1}` holds its operation in a member, so
+`y: $.x.m` is a copy and `y.k` is 11, and a path copies a default,
+`m: *(.n + 1)`, as well. Both engines answer the same in whichever
+order the document writes the path and its target: each waits while
+the top of the target holds a call it has still to make.
 
 The names whose bodies read their own place come with the places, since
 each leads to the other: a name whose body writes a relative path, uses
@@ -3460,6 +3543,47 @@ something. A use inside a body reads where it stands at the body's own
 place as well. With `%T = {u: %U}` and `%U = {w: ..x}`, the use at
 `$.%T.u` reads `$.%T.x`, which `%T` doesn't hold, so the document is an
 `error`, as both engines read it in either order.
+
+A template stands at no written position: each instance stands at a
+member the template doesn't name. So a use a template holds can't read
+a copy placed ahead of time. The template holds what the use copies
+instead, as written, and each instance reads its relative paths where
+it stands, as it reads the template's own:
+
+<!-- test: quote spec/Aontu/Paths.lean -->
+```lean
+def Decls.tmplCopy (ds : Decls) (S : Val) (rn : String → Bool) (rt : List Seg → Bool)
+    (dl : List Seg → Option Val) : ℕ → List Seg → Use → Option Val
+  | 0 => fun _ _ => none
+  | k + 1 => fun pos u =>
+    let copied : Bool :=
+      match u with
+      | .name n => rn n
+      | .place p => fixedPath p && rt p && !p.isPrefixOf pos
+    let data : Option Val :=
+      match u with
+      | .name _ => none
+      | .place p => dl p
+    if copied && !(ds.useBodies S u).any (·.hasMark .type) then
+      (meetAll ((ds.useBodies S u).map (fun b => b.inlined (ds.tmplCopy S rn rt dl k) true true pos) ++
+        data.toList)).map fun v => v.unident.unmark
+    else none
+```
+
+So with `src: {w: 1, a: {v: ..w}}`, the template of
+`d: each([1], {w: 5, x: $.src.a})` reads as `{w: 5, x: {v: ..w}}`, and
+each instance's `x.v` reads its own `w`, 5. With no `w` in the template
+the path names nothing at the instance and the document is an `error`,
+as the plain copy `d: {x: $.src.a}` is. `Val.inlined` writes the copies
+out in the template of an `each`, of a `pack` and of a spread, and in a
+`filter`'s condition, and it leaves a use of a definition as written,
+since a definition's copy is an instance. The copy comes without the
+marks of what it copies, as any reference's does, so a hidden place
+shows in the instance. Both engines read a `key()`
+the same way: over `src: {a: {n: key()}}`, `each([1], {v: $.src.a.n})`
+gives `[{v: "0"}]`, the instance's key. Rows ti0 and tk0 on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold the
+definition and both engines to it.
 
 A use of such a name that isn't recursive reads as a copy wherever it
 stands (`Decls.copyNames`). A recursive name's copies would never end,
@@ -4205,14 +4329,38 @@ preference standing, is the arm of its rank with no parent type, as a
 written `*x` arm is: the disjunction admits what its arms say and no
 more. What it reads as is its normal form (`Val.loneArms`), and a rank
 the arm is written with adds to the preference's own, as stars count.
-Any other arm stands as written. -/
+Any other arm stands as written, a list it reads as held to its own
+length (`Decls.ownLengths`, ruling 114). -/
 def Decls.armStands (ds : Decls) (r : ℕ) (a : Val) : List (ℕ × Val) :=
   if a.mayPrefer then
     match (normaliseD ds a).loneArms with
     | some arms => arms.map fun p => (r + p.1, p.2)
-    | none => [(r, a)]
-  else [(r, a)]
+    | none => [(r, ds.ownLengths a)]
+  else [(r, ds.ownLengths a)]
 ```
+
+An arm that reads as a list keeps to its own length too, which is
+ruling 114. The reader seals a list literal written in an arm. A list
+that reaches the arm by a name, a path, `open()` or `copy()` isn't
+sealed, so `Decls.ownLengths` meets the arm with the lengths its
+normal form holds:
+
+<!-- test: quote spec/Aontu/Verdict.lean -->
+```lean
+def Decls.ownLengths (ds : Decls) (a : Val) : Val :=
+  if a.unfixed then
+    match (normaliseD ds a).lengths with
+    | .any => a
+    | w => .meet a w
+  else a
+```
+
+With `%P = [integer]`, `x: %P | string` refuses `[1, 2]`, as
+`x: [integer] | string` does, and `x: %P` alone still takes it. A
+pattern of `match` and the condition of `filter` read through
+`Decls.ownLengths` as well. Rows ol0 and om0 on of
+`test/spec/def-path.tsv` hold these, and both engines answer every one
+as the definition does.
 
 What a document writes stays. A path to `*1 | number` brings both
 arms, `*1 & (1 | 2 | 3)` is `*1 | 2 | 3`, and `super()` of a default is
@@ -4718,7 +4866,10 @@ rule, carries the reading into the terms: an arm of a disjunction, and
 the value of a `*` alone, which is a disjunction too, reads every list
 literal beneath it as its own length, a sealed list, and `*x` as an arm
 reads as the arm `x` of rank one. So `*1 | 2` is
-`or [(1, lit 1), (0, lit 2)]`, and `*[1]` is `pref 1 (list [lit 1] none true)`. -/
+`or [(1, lit 1), (0, lit 2)]`, and `*[1]` is `pref 1 (list [lit 1] none true)`.
+A pattern of `match` and the condition of `filter` read a list literal
+so too (ruling 103), since each asks which value it is, as an arm does:
+`match(v, [], a, b)` is `select v [(list [] none true, a)] (some b)`. -/
 ```
 
 A list is sealed by its third field, which `close()` sets too, and a
@@ -6908,7 +7059,7 @@ value satisfies, where there is no default: no match and no default is
 an error of the document, not an empty answer. -/
 def selectArm (ds : Decls) (x : Data) : List (Val × Val) → Option Val → Val
   | [], d => d.getD .nil
-  | (p, r) :: arms, d => if checkR ds p x then r else selectArm ds x arms d
+  | (p, r) :: arms, d => if checkR ds (ds.ownLengths p) x then r else selectArm ds x arms d
 ```
 
 A scrutinee that generates nothing has no value to select by: a kind, a
@@ -6932,8 +7083,8 @@ selection to the data, `none`. Past the last arm the default stands, or
 def certainArm (ds : Decls) (s : Val) : List (Val × Val) → Option Val → Option Val
   | [], d => some (d.getD .nil)
   | (p, r) :: arms, d =>
-    if (normaliseD ds (.meet s p)).dead then certainArm ds s arms d
-    else if (leDecF .empty 64 (normaliseD ds s) (normaliseD ds p)).isSome then some r
+    if (normaliseD ds (.meet s (ds.ownLengths p))).dead then certainArm ds s arms d
+    else if (leDecF .empty 64 (normaliseD ds s) (normaliseD ds (ds.ownLengths p))).isSome then some r
     else none
 ```
 
@@ -7078,11 +7229,11 @@ def resolveD (ds : Decls) (b : Option Val) (here : Option (List Step)) : Val →
     | _ =>
     match genD ds s' with
     | some (.map fs) => (keptFields (normaliseD ds s').unride (fs.filter fun m =>
-        checkR ds (ds.tried (stepped here (.seg (.key m.1)))
-          (resolveD ds (some m.2.term) (stepped here (.seg (.key m.1))) c)) m.2)).rideMoves s'.moves
+        checkR ds (ds.ownLengths (ds.tried (stepped here (.seg (.key m.1)))
+          (resolveD ds (some m.2.term) (stepped here (.seg (.key m.1))) c))) m.2)).rideMoves s'.moves
     | some (.list xs) => (keptElems (normaliseD ds s').unride (fun i x =>
-        checkR ds (ds.tried (stepped here (.seg (.idx i)))
-          (resolveD ds (some x.term) (stepped here (.seg (.idx i))) c)) x) xs).rideMoves s'.moves
+        checkR ds (ds.ownLengths (ds.tried (stepped here (.seg (.idx i)))
+          (resolveD ds (some x.term) (stepped here (.seg (.idx i))) c))) x) xs).rideMoves s'.moves
     | some _ => .nil
     | none => .filter s' (resolveD ds none none c)
 ```
@@ -7127,10 +7278,10 @@ stacks a rank on the preferred arm and so is no longer alike the child:
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
 def filterTakes (ds : Decls) (c v : Val) : Bool :=
-  !(normaliseD ds (meetD ds c v)).dead && ((normaliseD ds v).freeChoice ||
+  !(normaliseD ds (meetD ds (ds.ownLengths c) v)).dead && ((normaliseD ds v).freeChoice ||
     match (normaliseD ds (normaliseD ds v).unranked).unride.kindless with
-    | .or arms => arms.all fun a => filterTakesArm ds c a.2
-    | _ => filterTakesArm ds c v)
+    | .or arms => arms.all fun a => filterTakesArm ds (ds.ownLengths c) a.2
+    | _ => filterTakesArm ds (ds.ownLengths c) v)
 ```
 
 So `filter({a: *1 | 2, b: 2 | *1, c: 1}, *1 | 2)` keeps all three
@@ -7311,7 +7462,7 @@ language says of the selection:
 ```lean
 /-- The first pattern the scrutinee's value satisfies selects its result. -/
 theorem selectArm_first {ds : Decls} {x : Data} {p r : Val} {arms : List (Val × Val)} {d : Option Val}
-    (h : checkR ds p x = true) : selectArm ds x ((p, r) :: arms) d = r := by
+    (h : checkR ds (ds.ownLengths p) x = true) : selectArm ds x ((p, r) :: arms) d = r := by
   simp [selectArm, h]
 ```
 
@@ -8434,9 +8585,71 @@ def Decls.argArm (ds : Decls) (a : Val) : Val :=
 `(1 | 2) + 1` waits until the data picks one. A bag's members read the
 same way, and so does the source of `each` and `pack`. Rows from oa0 on
 of `test/spec/def-path.tsv` hold these, and both engines answer every
-one as the definition does. A preferred arm is another matter: what
-`(*1 | string) & integer` and a written `*1 | integer` are under `+`
-is #1026.
+one as the definition does.
+
+A preference alone reads as its value too, which is ruling 99, and so
+does any term whose arms all hold one value, which is ruling 113. A lone
+`*x` is one, whatever a meet has narrowed its parent type to. So is the
+one preferred arm a meet leaves of a choice, and so are several defaults
+of one value. A meet can make those, and a document can write them.
+Write `alone.aontu`:
+
+<!-- test: scenario plus-preference -->
+<!-- test: file alone.aontu -->
+```aontu
+p: (*1|string) & integer
+x: .p + 1
+q: *2 & min(0)
+y: .q + 1
+r: *3|3
+z: .r + 1
+```
+
+<!-- test: run -->
+```sh
+$ aontu alone.aontu
+{
+  "p": 1,
+  "q": 2,
+  "r": 3,
+  "x": 2,
+  "y": 3,
+  "z": 4
+}
+```
+
+`&` distributes over `|`, so the meet leaves `p` its preferred arm and
+kills the other, `q` keeps its default beside a narrower parent type,
+and both arms of `r` hold `3`. `Val.oneValue` reads all three:
+
+<!-- test: quote spec/Aontu/Verdict.lean -->
+```lean
+def Val.oneValue : Val → Val
+  | .or arms =>
+    match armsValues arms with
+    | a :: others => if others.all (fun b => a.unwrap.beq b.unwrap) then a else .or arms
+    | [] => .or arms
+  | v => v
+```
+
+`armsValues` lists the values the arms hold, through the layers a meet
+nests, whatever their ranks. It leaves out the parent type a lone
+preference stands for, which the meet marks and `Val.isParent` reads:
+
+<!-- test: quote spec/Aontu/Verdict.lean -->
+```lean
+def armsValues : List (ℕ × Val) → List Val
+  | [] => []
+  | (_, a) :: arms => (if a.isParent then [] else a.armValues) ++ armsValues arms
+```
+
+So a lone `*1` holds one value, and a written `*1 | integer` holds two.
+The written one is a choice still, since the document names its second
+arm: `(*1 | integer) + 1` waits for the data, and a call on numbers
+refuses it. Two defaults of two ranks met, `*1 & **1`, hold `1` twice
+beside the parent type of the two, so a call reads `1`. Rows from po0
+and from ov0 on of `test/spec/def-path.tsv` hold these, and both
+engines answer every one as the definition does.
 
 An address under `+` is the text that spells it, so it joins as a
 string does. Write `join.aontu`:

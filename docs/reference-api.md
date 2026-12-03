@@ -1007,8 +1007,9 @@ $ echo $?
   from the finished model. It reads the model as generation writes it,
   so a default's edges count and an arm generation doesn't take brings
   none, as [`reaches`](#aontu-reaches) and [`view`](#aontu-view) read
-  it. Where the disjunction prefers no arm, the verb reads every arm,
-  and `reaches` and `view` read none. There is no reserved `relations:` key: a document
+  it. Where the disjunction prefers no arm, each of the three reads
+  every arm, and an edge that two arms write at one position is one
+  edge. There is no reserved `relations:` key: a document
   that writes one has written ordinary data.
 - **These are not lattice constraints, deliberately.** Both properties
   are global and non-monotone (one more edge makes an acyclic graph
@@ -1100,7 +1101,9 @@ $ echo $?
   `refer_unresolved` with the linked nodes listed: answering `no`
   would report a typo as a fact about the model. An endpoint that
   exists but has no edges is a perfectly good question with the answer
-  `unreachable`.
+  `unreachable`. A node inside a disjunction is one where the verb
+  reads its edges: in a default, or in any arm where the disjunction
+  prefers none, and not in the arm a default leaves.
 - Like acyclicity, this is a verb and **not a lattice constraint**:
   reachability is global and non-monotone, so a citizen asserting
   *non*-reachability could be true and then false as one more edge
@@ -1374,11 +1377,7 @@ the name over it and for each message that spans it.
   could not draw or drew differently from the model, one line per
   code with a count: `hidden_contribution` (an edge inside a `hide()`
   subtree, not drawn, because a committed figure discloses what it
-  draws), `edges_in_disjunct` (a link under a disjunction with no
-  preferred arm, which is not a fact, so the figure reports it rather
-  than picking an arm; the figure draws a default's links, as
-  generation writes them, and neither draws nor reports the arms it
-  doesn't take), `unresolved_field` (a node without a value for
+  draws), `unresolved_field` (a node without a value for
   `--group-by` or `--label`), `lattice_unplaced` (a value at no single
   point of the lattice, named rather than drawn), `cycle_block`,
   `cols_elided`, `column_unplaced` (an ER column whose value is at no
@@ -1392,7 +1391,9 @@ the name over it and for each message that spans it.
   order), `edges_outside` (an edge leaving an `--of` selection, not
   drawn because the selection was asked for), `edges_internal` (an edge
   inside one group of the surface map) and `treemap_empty` (a tile that
-  weighs nothing, and so has no area).
+  weighs nothing, and so has no area). A figure draws the links
+  generation writes: a default's, and every arm's where a disjunction
+  prefers none. It neither draws nor reports the arms a default leaves.
 - **`--style <s>`** says how a figure carries the MEANING of its
   marks. Every mark has a reason the extractor established (a direct
   cell, a closure cell, an unmirrored edge, an upward edge, a repeated
@@ -4003,6 +4004,10 @@ a node's address is its path. One entry per checked
   an edge set whose far ends were spellings could not be traversed: the
   link's own *value* is still what the author wrote.
 - **`at`** is where the link is written.
+
+A disjunction reads as the arms generation writes: its default, or
+every arm where it prefers none. An edge that two arms write at one
+position is one entry.
 
 It is **deterministic**: edges are sorted by construction, and both
 runners re-derive the graph on a fresh engine and require the same

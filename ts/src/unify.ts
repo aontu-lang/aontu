@@ -9,6 +9,8 @@ import { DONE } from './type'
 
 import { makeNilErr } from './err'
 import { findAt } from './val/RelateFuncVal'
+import { namesNothing } from './val/PrefVal'
+import { cmpCodePoint } from './keyorder'
 import { addressPath, linkAt, parseAddress } from './val/PathVal'
 import type { Address } from './val/PathVal'
 
@@ -704,6 +706,7 @@ class Unify {
         // Ref-spread snapshot store (see snapshotRefSpread in MapVal):
         // keyed by ref canon + source site, shared across a round's passes.
         ; (uctx as any).snapmap = new Map()
+        ; (uctx as any).untaken = new Map()
 
         // NOTE: if true === res.done already, then this loop never needs to run.
         const maxcc = uctx.budget.passes
@@ -767,6 +770,15 @@ class Unify {
       }
 
       rankSettled(uctx, res, new Set())
+
+      // A path in a match result not taken names something in the settled tree (ruling 107).
+      const untaken: Map<string, any> = (uctx as any).untaken
+      for (const k of [...untaken.keys()].sort(cmpCodePoint)) {
+        const u = untaken.get(k)
+        if (undefined === u.to || namesNothing(res, u.to)) {
+          makeNilErr(uctx, 'no_path', u.ref).path = u.at
+        }
+      }
 
       // A link the output takes names something the document holds.
       for (const { link, at, put } of links) {

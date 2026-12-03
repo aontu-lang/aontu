@@ -4,6 +4,9 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.PrefVal = void 0;
 exports.prefInnerPeg = prefInnerPeg;
 exports.strayIn = strayIn;
+exports.strictRefs = strictRefs;
+exports.strictStray = strictStray;
+exports.namesNothing = namesNothing;
 const type_1 = require("../type");
 const unify_1 = require("../unify");
 const err_1 = require("../err");
@@ -16,6 +19,7 @@ const DisjunctVal_1 = require("./DisjunctVal");
 const ConjunctVal_1 = require("./ConjunctVal");
 const genrec_1 = require("../genrec");
 const RefVal_1 = require("./RefVal");
+const FuncBaseVal_2 = require("./FuncBaseVal");
 function prefInnerPeg(v) {
     let out = v;
     while (true === out?.isPref) {
@@ -33,6 +37,37 @@ function strayRef(v, which, at) {
         kids.reduce((found, kid) => found ??
             strayRef(kid, which, undefined === args ? undefined : n.path), undefined);
 }
+// The paths of a term nothing evaluates that still have to name something: none at the top of maybe(), a rider's
+// value there but no default's, none in a filter's condition, and no relative one in a generator's or a link's template.
+function strictRefs(v, found, base, top, tmpl) {
+    const n = prefInnerPeg(v);
+    const held = true === top && n === v;
+    const at = () => undefined === base ? n.path : base[1].concat(n.path.slice(base[0]));
+    if (true === n.isRef) {
+        if (!held && (true !== tmpl || true === n.absolute)) {
+            found(n, at());
+        }
+    }
+    else if (true === n.isConjunct) {
+        n.peg.forEach((kid) => strictRefs(kid, found, base, held, tmpl));
+    }
+    else if (true === n.isMaybeFunc || true === n.isFilterFunc) {
+        strictRefs(n.peg[0], found, base, true === n.isMaybeFunc, tmpl);
+    }
+    else if (held && (true === n.isAtFunc || (true === n.isFunc && FuncBaseVal_2.WRAPPERS.has(n.funcname())))) {
+        n.peg.forEach((kid, i) => strictRefs(kid, found, base, 0 === i, tmpl));
+    }
+    else if (true === n.isBag || true === n.isOp || true === n.isFunc) {
+        const gen = true === n.isEachFunc || true === n.isPackFunc;
+        // path() takes the spelling of a path handed to it, and reads nothing there.
+        const read = (kid) => true !== n.isPathFunc || true !== kid.isRef;
+        Object.values(n.peg).filter(read).forEach((kid, i) => strictRefs(kid, found, base, false, tmpl || (gen && 0 < i) || true === n.isRelateFunc));
+    }
+    else {
+        // A check's arguments stand where the check does, whatever position its list of them gave each.
+        (n.pending?.args ?? []).forEach((kid) => strictRefs(kid, found, [kid.path.length, at()], false, tmpl));
+    }
+}
 // A list position is a number in one path and its digits in another.
 const under = (path, to) => path.every((p, i) => String(p) === String(to[i]));
 function strayIn(v, path) {
@@ -40,6 +75,15 @@ function strayIn(v, path) {
         const to = [].concat(ref.plainRefPath(at));
         return under(path, to) && namesNothing(v, to.slice(path.length));
     });
+}
+// The first such path that leads below the place `path`, where a check's argument supplies nothing, with where it stands.
+function strictStray(v, path) {
+    let stray = undefined;
+    strictRefs(v, (ref, at) => {
+        const to = [].concat(ref.plainRefPath(at));
+        stray = stray ?? (path.length < to.length && under(path, to) ? [ref, at] : undefined);
+    });
+    return stray;
 }
 // A step to a member a settled value lacks, or into a nested default; one still waiting proves nothing.
 function namesNothing(v, parts) {
@@ -50,7 +94,7 @@ function namesNothing(v, parts) {
         }
         const kid = (0, RefVal_1.member)(node, part);
         if (undefined === kid) {
-            return 'string' === typeof part;
+            return true;
         }
         node = kid;
     }
@@ -122,6 +166,17 @@ class PrefVal extends FeatureVal_1.FeatureVal {
     stray(ctx, v) {
         const stray = strayIn(v, this.path);
         return undefined === stray ? undefined : (0, err_1.makeNilErr)(ctx, 'no_path', stray);
+    }
+    // The one arm a disjunction is left with has no parent type (ruling 115).
+    armAlone(ctx) {
+        const own = prefInnerPeg(this);
+        if (own.same(this.superpeg)) {
+            return this;
+        }
+        const out = this.clone(ctx);
+        out.narrowed = own.clone(ctx);
+        out.superpeg = out.narrowed;
+        return out;
     }
     // Unchanged on both counts is the SAME preference, returned as
     // itself: minting a new one every pass would keep the fixpoint
@@ -296,6 +351,6 @@ class PrefVal extends FeatureVal_1.FeatureVal {
         }
         return null == this.genrec ? val.gen(ctx) : (0, genrec_1.genHeld)(ctx, this);
     }
-} /* node:coverage ignore next 7 */
+} /* node:coverage ignore next 10 */
 exports.PrefVal = PrefVal;
 //# sourceMappingURL=PrefVal.js.map

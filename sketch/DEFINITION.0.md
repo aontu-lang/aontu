@@ -466,7 +466,7 @@ documents only.
 | **P4**: trial schemas (L) | **LANDED 2026-10-19**: refusal beside admission as the two answers of one relation, `Judge`, with the checker's `false` proved refusal (`checkWith_judge`, `checkR_judge`), **landed 2026-10-19**; `nof` and `must` inside values, with ADR-055 and ADR-049's `not` as theorems, as the eighth generated fragment, `test/spec/def-trial.tsv`, **landed 2026-10-19**; refusal at generation, decision 8 of §7, **landed 2026-10-19**; `when` inside values, with ADR-050 as theorems (`judge_when_iff`, `when_nil_refuses`), **landed 2026-10-19**; `contains` inside values, with ADR-051 as theorems (`judge_contains_empty`, `contains_refuses_scalar`), **landed 2026-10-19**; `rest` inside values, with ADR-058 as theorems (`rest_admits_scalar`, `rest_nil_closes`), **landed 2026-10-19**; `match` and `filter` as selections made once a document is read (`resolveD`, `Decls.readR`), with the language's rules as theorems (`selectArm_first`, `selectArm_next`, `selectArm_default`, `resolveD_filter_list`, `resolveD_filter_scalar`), **landed 2026-10-19** | the go/no-go of §7 is settled; the `constraint-*.tsv` rows are covered |
 | **P5**: order and verdicts (M) | **PARTIAL**: the verdict classes, the `vet` modes as parameters and ADR-007 (`output_admits`) landed with P2; on 2026-10-19 one contract per `subsume` profile (§1), `ProfileCorrect` in `Aontu/Subsume.lean`, `defaults` asking, at every position where the specific side declares a default, the same default of the general side (`DefaultsLe`, with `defaults_sees_the_default`, narrowed by decision 11 on 2026-10-20 to a declared default, `DefaultsLe.of_lit`) and `gen` the marks, as a predicate until decision 10 was built on 2026-10-21 and as `MarksAgree` since, and the table's rows for the ends, the kinds, the literals, the bounds under their kinds, disjunction, preference and the meet as theorems, among them `re_not_le_string`, where the table overstates `string`; the same day `leDecF`, the order decided with its proof where the scalars and the connectives decide it, `not_le_of_witness`, and the ninth fragment, `test/spec/def-subsume.tsv`; then the rows for maps and lists, `map_le`, `list_le` and `not_le_map_required`, on `judge_root`, that no rule reads the root, with `leDecF` deciding two maps and two lists; then the constraint algebra's own table, intervals, membership, `neq` and `len` (`min_le_min_iff` and the rest); then a spread on the general side, `map_le_spread` and `list_le_spread`, which hold every member of the specific side to the spread, a seal or the specific side's own spread covering the rest, and `mulof` under `mulof` (`mulof_le_mulof`, on `Number.multipleOf_trans`), with `leDecF` deciding them and the printer spelling a sealed map: 3,265 rows over 58 values pairwise (the general list's seal asking nothing beside a spread, a review finding on the first cut), both ports answering as the contract allows but for nineteen rows in the ledger, five under #346 (two of them an open list with the spread of a sealed one, which the ports put outside it), five under #377 and nine under #384, a false negative the rows found, which retired on 2026-10-20 with ruling 12 built; then the order on documents, `LeD`, each side read under its own declarations as `vet` reads it, with `SubsumeCorrectD` its contract, a recursion and its unrolling below each other (`alias_le_unroll`, `unroll_le_alias`, the reference's row for recursive positions), `leDecD` deciding two readings that read no name and `not_leD_of_witness` refuting by `checkR`, and the tenth fragment, `test/spec/def-subsume-docs.tsv`, 310 rows over 20 documents, two names recursive through each other and a recursion with a sealed base among them, both ports answering as the contract allows but for nine rows under #377, four of them through a recursion; a recursion through a list against `any` at its position, which both ports put below the recursion, is #387, which the oracle cannot write while its printer declines a sealed list holding a reference; then, on 2026-10-21, the `defaults` and `gen` profiles decided position by position, `defaultsAt` and `marksAt` at one position and `defaultsBelow` and `marksBelow` walking every position both normal forms have, with `defaultsLe_of_walk`, `genLe_of_walk` and the refutations at one position (`not_defaultsLe_of_refutes`, `not_genLe_of_refutes`), and the rows f0 on and w0 on of the ninth fragment, 288 pairs under `defaults` and 234 under `gen`, both ports answering as the contracts allow but for one row under #424, a default at a list position, which the ports do not compare; The first fragment's rows expect `error` from 2026-11-16 where `check` admits a value that `vet` reads as ill-formed (`rowDoc_error_exact`, by `vet_error_iff`), so that the 32 rows the ledger held under decision 4, an optional key whose declarations share no value, leave it, both ports answering `error` as the definition does. A written `nil` held the same day, by ruling 54: `Val.void`, `nil` inside the rider `void`, which `Val.illFormed` passes, which the meet keeps against the `nil` a conflict makes and against an atom over an argument outside its domain, with any riders and links around it (`meetStep`, `nothingOr`, `Val.isVoid`), a gap a review found on #797, whose parent is itself (`Val.super`), and which the order puts below every term as `nil` (`ride_nil_le`), so that an optional member that holds it is absent, a required one can't be met, `invalid`, and only a conflict is an `error`; the oracle writes every `nil` so, and the first fragment's rows no longer set a value that writes `nil` apart; rows nl0 on in `test/spec/def-path.tsv`, both ports answering as the definition does but where they refuse a written `nil` met with a value in another map, `literal_nil`, or read one met with a value in a trial's argument as a conflict, twelve rows the ledger held until both ports moved the same day (#796); on 2026-11-17, by ruling 56, both ports compared a general optional key that an open specific side lacks against the specific side's spread template or `any`, as the order asks, so the fourteen rows under #377 left the ledger, its bound 385; on 2026-11-26 two recursions compared through their names: `leCo` in `Aontu/Profiles.lean` assumes a pair of names while it compares their bodies and answers a pair met again below a key or an element by that assumption, `leCo_sound` proves it against `LeD` by induction on a value's weight, and `leCoD` carries the proof, so the fragment's other 90 pairs and 256 pairs of 16 recursions under other names, unrolled, wider, narrower and through a spread have rows (uw0 and ur0 on), both ports answering as the contract allows, with `undecided` where a recursion runs through a spread under two names; on 2026-11-27 a lone default whose own value fails, `*(1 & 2)`, a conflict where it stands as both ports read it (#1042): the meet reads it as its parent type under the mark `failed` (`Val.failedOf`), so `admits_meet` holds as it was, and `Val.illFormed` reads the mark, rows fd0 on of `test/spec/def-verdict.tsv` (`failed_verdict_exact`); the same day #1017 in both ports, a spread's template that is a name compared as the definition it names; and the subsume differential: `tools/subsume_rows.py` reads 156 of the 201 rows of `test/spec/subsume.tsv` as terms, `lake exe oracle subsumerows` writes the answers each row's profile allows for the 97 the definition decides (`test/spec/def-subsume-rows.tsv`), both ports answering as the contract allows, and `ts/test/subsume-contract.test.ts` and `go/subsume_contract_test.go` fail where a golden is not one of them or a document reads otherwise, which found #1071; on 2026-11-30 the rows read through `ts/scripts/defterm.cjs`, the bulk check's converter, which reads 199 of the 201, the two with an `at` option left out, and the Python reader gone (`ts/scripts/subsume-rows.cjs`, whose output `ts/test/subsume-contract.test.ts` holds to the rows as they read now): `rowAnswer` answers a row only where the order reads both documents whole, neither writing a path nor left a call, a `key(n)` or a link by its reading (`rowPlain`), and neither ill-formed as `vetP` reads it; an instance refutes only where the checker reads both sides (`row_witness_exact`, on `not_leD_of_witness`); and the instances tried include data built along the specific side's structure where it generates no document (`rowSamples`), so 127 rows have an answer, where 90 had, both ports answering as the contract allows, `self-spread-residue-closed` awaited under #1103, a `close()` over a spread's template; open: the order on a document with paths, which `LeD` reads as `Decls.readR` does, 18 rows; 44 rows where both ports commit and the order decides neither way, 21 it doesn't show to hold, 12 where the checker doesn't read a side and 11 no instance tried tells apart; and the order-independence proof, which the maintainer deferred | every `subsume` row of `test/spec/subsume.tsv` agrees with its profile's contract where decidable; a verdict class disagreement fails the differential |
 | **P6**: the power to represent JSON Schema (M) | **LANDED 2026-10-21**: every value the importer writes for a keyword it carries is a form of the definition, defined on its own terms; the definition names no JSON Schema keyword (decision 2 of §2, ruled 2026-10-17, which retired this phase's first plan: `valid` for the 2020-12 keywords, the import's modes as contracts, and the export's round trip, all of which put JSON Schema in the definition). On 2026-10-19 the check, `ts/test/jsonschema-forms.test.ts` and `go/jsonschema_forms_test.go`: the importer's output for every schema of the suite in its five dialects, of Ajv's extras and of the SchemaStore subset, with and without defaults, 3,504 imports, strings removed, uses 21 calls and 9 words, each a row of `spec/forms.tsv`, the spelling of every form of `Aontu/Syntax.lean` as the oracle's printer writes it, or of `spec/forms-outside.tsv`, the six the definition lacked, each on its decision: `key(0)` under `match`, for `patternProperties` and `propertyNames` (decision 13 of §7), the riders `meta`, `deprecate` and `ident` (14), and the words `map` and `list` (15), which entered the definition as kinds on 2026-10-20 and left the file, leaving four, and the riders after them, as the one form `ride` the same day, leaving `key(0)` alone, which entered as the term `key` on 2026-10-21 and left the file empty, bounded at zero; a row of the outside file the importer stops writing fails the check | the importer's output over the suite's schemas uses only forms the definition holds, which is the outside file empty |
-| **P7**: the migration (M, ongoing) | **PARTIAL**: the language ADRs moved as §4 says; the reference cites the rules; the language-change record settled. On 2026-10-19 thirteen ADRs carry the status line of §4, each naming the module and the theorems that hold its rule: ADR-004, 007, 011, 045, 046, 048, 049, 050, 051, 053, 055 and 058, and ADR-034 in part (`nil`; `maybe` is no term of the definition). ADR-037 moved in part on 2026-10-21 with `+` (P8), `plusOf_lists`, `plusOf_nil_list` and `plusOf_list_lit`, its sum of an absence waiting on `maybe` (P10). Waiting on their construct: 052 (decision 14 of §7), 054 and 062 (the trial and the residual strategies, which the definition states only as meaning: a count is what the `nof` rules say and a residual what the fixpoint says, and a theorem that the strategy computes them is the ports' to offer), and 067, moved in part the same day with `LeD` and the unrolling theorems, two recursions of one shape under different names staying undecided. The same day `docs/reference-language.md` came to cite the rule each of its sections explains, 32 citations naming the module and the theorems, and the three open decisions where a construct waits on one; the language-change record of §4 is settled by decision 4 and needs no step | no ADR after P7 defines a rule the definition holds |
+| **P7**: the migration (M, ongoing) | **PARTIAL**: the language ADRs moved as §4 says; the reference cites the rules; the language-change record settled. On 2026-10-19 thirteen ADRs carry the status line of §4, each naming the module and the theorems that hold its rule: ADR-004, 007, 011, 045, 046, 048, 049, 050, 051, 053, 055 and 058, and ADR-034 in part (`nil`; `maybe` is no term of the definition). ADR-037 moved in part on 2026-10-21 with `+` (P8), `plusOf_lists`, `plusOf_nil_list` and `plusOf_list_lit`, its sum of an absence waiting on `maybe` (P10). 052 moved on 2026-12-02 with `Record.union`, `Record.unionTexts_comm` and `Record.unionTexts_idem` (ruling 100 of §7), the canon text of a number that is no integer and the records a disjunction's duplicate arms pool still to state. Waiting on their construct: 054 and 062 (the trial and the residual strategies, which the definition states only as meaning: a count is what the `nof` rules say and a residual what the fixpoint says, and a theorem that the strategy computes them is the ports' to offer), and 067, moved in part the same day with `LeD` and the unrolling theorems, two recursions of one shape under different names staying undecided. The same day `docs/reference-language.md` came to cite the rule each of its sections explains, 32 citations naming the module and the theorems, and the three open decisions where a construct waits on one; the language-change record of §4 is settled by decision 4 and needs no step | no ADR after P7 defines a rule the definition holds |
 | **P8**: calls on values (M) | **PARTIAL**: arithmetic built on 2026-10-21, the form `call` with the seven functions `add`, `sub`, `mul`, `div`, `mod`, `rem` and unary `-`, computed by `Number.arith` in `Aontu/Arith.lean` by the tower's rules (exact between integers, the nearest double where a float stands, a big decimal never divided, a zero divisor computing nothing) and made by `resolveD` once every argument reads as a number, a call no reading makes being ill-formed; the eleventh fragment, `test/spec/def-call.tsv`, both ports answering as the definition does but for nine rows under #426. The folds `sum`, `least` and `greatest` the same day, over the members of one bag the output would hold (`Val.members` in `Aontu/Verdict.lean`, a map's in key order, but a marked member and an optional one whose value generates nothing), each a number in its normal form, a lone preference read as its value (`Val.number?`): `sum` adds them from the left from the integer zero, each step an `add`, and `least` and `greatest` answer the first member no other is below or above, by exact value (`Number.least_mem`, `Number.least_lowest` and their twins); rows x129 on, both ports answering as the definition does but for three rows under #426; an optional member whose value generates an empty container is no member, by decision 19, built the same day, rows x1935 on. `+` the same day, the call `plus`, made by `callTerm` and `plusOf` from its operands' normal forms, each read through its riders and a lone preference: two numbers by `add`'s rules, a sum no leaf holds `nil`; a string beside a scalar the two texts, a number written as `Number.text` writes it, a float as JavaScript writes a number; two lists concatenated (ADR-037); two booleans either; and anything else waiting, a kind, `null`, a map, a list beside a scalar or a boolean beside a number, which generates nothing and refuses nothing, so the document is `incomplete`, a literal meeting it as a pair (`Val.callAt`); rows x300 on, both ports answering every one as the definition does. `join` the same day, `joinOf`, the members' texts as `+` writes them joined by the separator: where the bag is one and its separator or a member is not settled it waits, and otherwise a separator that is no string, a value that is no bag and a member with no text are errors; rows x507 on, both ports answering as the definition does but for three rows under #426, a `join` with three arguments. `pick` and `sort` the same day, `pickOf` and `sortOf`, over the members the folds read, neither waiting: a projector is a string or an integer, read through its riders, naming a key in a map member, an integer by its digits, and an index in a list member, a string by its digits after one optional sign (`Val.project?`), `""` naming no key in `pick` and the member itself in `sort`; `sort` orders by exact value or by code point, a bag whose keys mix the two or hold anything else having no order, equal keys keeping their order in both directions under a stable merge sort (`sortLe`), and the direction `asc` or `desc`, read through its riders; rows x597 on, both ports answering as the definition does but for nine rows under #426, a wrong number of arguments, a projector or a direction through a rider, a mark or a name reading as its value in both ports once TS drove them (#435), rows x1995 and z30 on, and a string naming an index by its digits alone, and `""` naming no key in `pick`, in both ports once TS read it so (#437), rows x2025 on. `upper` and `lower` the same day, `caseOf`: on a string, the run of code points a start and a length select (`caseSpan`, a negative start ending the run that far from the end, a negative length the whole string, both ends clamping) converted whole by the host's case conversion, `Host.upper` and `Host.lower` in `Aontu/Admits.lean`, which the definition leaves to the engines as it leaves patterns, Unicode's default case conversion at each engine's table version (DIVERGENCE.md); on a number with no range, the ceiling or the floor in its own leaf (`Number.round`); a range argument an integer, or a big integer that 64 bits hold; the oracle runs the host as `oracleHost` through `implemented_by`, converting ASCII letters alone, so the logical default stays free of axioms, and `asciiCase` refuses a row that converts another; rows x816 on, both ports answering as the definition does but for six rows under #426, and no row holding a big integer index between 2 ^ 53 and 2 ^ 63, which TS refuses (#439). `translate` the same day, `translateOf`: each set's ranges expanded left to right (`expandSet`, a `-` with nothing on one side standing for itself, a descending range an error), each code point the set names written as the `to` character at the position of its last naming, `to`'s last where `to` is shorter and nothing where `to` is empty or not given (`translateChar`), a range counting every code point it crosses, the surrogates too, and a surrogate written as U+FFFD (`scalar`); rows x966 on, both ports answering as the definition does but for six rows under #426, and a surrogate written from `to` as U+FFFD in both ports once TS wrote it so (#442), rows x2055 on. `esc` and `usc` the same day, `escOf` over the seven conventions of a new module, `Aontu/Text.lean`, each a function on a string's code points and a partial inverse that refuses text no text escapes to (a C escape the convention does not define or a lone surrogate, a lone quote where SQL doubles it, an `&` that opens no entity, percent-encoded bytes that are no strict UTF-8, a backslash before anything but a metacharacter), an unknown variant an error; rows x1068 on, both ports answering as the definition does but for six rows under #426. The oracle doubles each backslash in a row's cells (`Val.cell`, `Data.cell`), which the runners expand. `super` written as a call the same day, `Val.super` of the argument as `resolveD` leaves it, before the normal form, so that a preference reads as its default at any depth, as both ports read it; rows x1221 on, both ports answering as the definition does but for six rows under #426. `pref` written as a call on 2026-10-22, `Val.prefer` of the argument read before its normal form, as `super` reads it, so that a preference stays one, as both ports walk it: each scalar literal and each address a preference of rank one, each preference and each preferred arm a rank weaker, a leaf or a preference under a rider preferred whole, rider and all, a map's and a list's members, a meet's sides and the value under any other rider read so too, a kind and a bound left as they are, and a path not read yet or a call that waits read as `pref` of itself, which waits, standing where its argument does (`Val.illFormed`); rows pf0 on in `test/spec/def-path.tsv`, both ports answering as the definition does, and no row holding `pref` of plain literals in a disjunction, `pref(1 | 2)`, which is `*1 | *2`, a clash, and which both ports answer `invalid` where `*1 | *2` written so is an `error` (#482). `copy` written as a call on 2026-10-23, by decision 27: its argument's normal form, so that a name or a path has expanded into its value, a type's seal among it, with its marks cleared (`Val.unmark`) and every map and list in it unsealed (`Val.unseal`), a literal's as a reference's; rows cp0 on in `test/spec/def-path.tsv`, both ports answering every one as the definition does once each dropped the marks and seals a literal argument writes (#445). `split` the same day, `splitOf`: a string separator cuts at each occurrence from the left, the empty fields kept, `""` between every two code points (`splitText`); a pattern separator cuts at the pattern's matches; rows x1332 on, both ports answering as the definition does but for six rows under #426. `rep` the same day, `repOf`, and with it the host no longer cuts at a pattern: `Host.portable` says which patterns lie in the subset the two calls hand the host's regex engine, a subset the reference states on a pattern's syntax, and `Host.find` where such a pattern's leftmost match at or after a code point falls, with what its groups captured; what the calls make of the matches is the definition's, in `Aontu/Text.lean`, read as Go's regexp reads them: a scan from the left that resumes where the last match stopped, one code point on after an empty match, skipping an empty match that starts where the last one stopped (`scanMatches`), the fields Go's `Split` cuts (`cutFields`, and `Host.cut`, which cuts the empty text into one empty field at a pattern other than `""`), and a replacement's `$1` to `$9`, `$&` and `$$`, any other `$` refused (`expandSub`); neither call waits, so a call handed a pattern, which the checker cannot read as a term, still reads to one it can (`resolveD_expandF_split`, `resolveD_expandF_rep`); the oracle's host reads fixed patterns alone, text with unnested groups that every engine reads alike (`fixedPieces`, `fixedFind`), and `hostReads` refuses a row that hands the host any other pattern but four outside the subset; rows x1404 on for `rep` and v0 on for `split` at a pattern, both ports answering as the definition does but for six rows under #426, and no row splitting the empty text at a pattern, where TS answers no field and Go one (#447); a replacement is read against the pattern's groups before the text is scanned, by decision 20, built the same day, rows x1959 on. `nom` the same day, `nomOf`, over a name's words in `Aontu/Text.lean`, all of it ASCII case and none of it the host's: the runs between `_`, `-` and spaces, cut again where an ASCII capital follows a small letter or a digit, where a digit meets a non-digit, and before the last capital of a run that a small letter follows (`nameWords`, `wordStarts`), `.` and `/` read as `_` first; the nine spellings (`NameStyle.write`), an acronym written as it is given wherever a word is capitalised (`capitalise`), never the first word of `camel`; one spelling where a style is named, and otherwise the sealed map of all nine; rows x1521 on, both ports answering as the definition does but for six rows under #426, and no row writing the style as `""`, which Go reads as no style and TS refuses (#451). The ten component functions the same day, `Fn.cmp` over `Cmp` in `Aontu/Arith.lean`, `cmpOf` building each node as the sealed map of its component's name (`Cmp.node`), its props and its children, from the table both ports keep: the prop a string spec fills (`Cmp.text?`), written wherever it is required, all but `project`'s, and `""` only where it is a span of text, `content`'s and `line`'s; `listitems`'s `item` a list (`Cmp.bag?`); the props each admits (`Cmp.props`, `cmpPropsOk`); and the components each holds (`Cmp.kids`), its children read with each nested list spliced into its place and a bare string a line where it holds lines (`cmpKids`, `lineNode`), a node being any map whose `cmp` names a component (`Val.cmp?`); rows x1677 on, both ports answering as the definition does but for nine rows under #426, and no row closing a node, whose props and children both ports hold open against a `close()` from above, which waits on `open()` (P2). A bound written over terms on 2026-10-23, `bndOf` in `Aontu/Verdict.lean`, the call `Fn.bnd` making `min`, `max`, `above`, `below`, `neq` or `mulof` itself once each argument's normal form is a number or a string (`Val.boundEnd?`): an argument that names no end, a boolean, `null` or a container, refuses the bound (`Val.noEnd`), as a `neq` over both numbers and strings does, an error but in a `filter`'s condition, where it refuses each member, and an argument that never settles leaves the call waiting, so an error too; rows bd0 on in `test/spec/def-path.tsv`, `len` over a path among them, which needs no call since `len` takes a term, and bg0 on for a bound over a relative path in a generator's template or a `filter`'s condition, read where its instance lands, both ports answering every one as the definition does once #507 landed, and no row holding `mulof` over a path to zero or a negative number, or `len` over a path to anything but a count, which both ports read as an error where the literal admits nothing (#509). One rule carries the calls: a call denotes the value its function computes from its arguments' values, a function on `Data` stated beside the call, the leaf of a number by the tower's rules, and an argument outside the function's domain, a kind among them (`sub(integer, 1)`), is the verdict the reference gives it. `super`, which answers a term (`super(integer)` is `number`), and `split` over a pattern, which reads its separator as a term, have rules of their own. `copy` clears the marks, so it rests on ruling 10 of §7; the others rest on P1's numbers and P2's `Output` Both ports' `vet` read a call the schema can't build as an error wherever it stands from 2026-11-02 (#426), so every row under #426 above passes and leaves the ledger. A trial over a call that waits built on 2026-11-25 (#432): a `match` whose pattern, a `nof` whose count or branch, a `must` whose condition or a `when` whose argument holds a `+`, a `join` or a `pref` the reading left as written, anywhere but in a spread's template or under `*` (`Val.stalls`), reads as the term that waits, a `+` that takes neither operand (`Val.waiting`, `waitOr`, `selectRead`), a selection whichever arm its value would take, as both ports stage each argument before they try it; a selection whose patterns hold no call is made, a call in the result it takes read where the selection stood, and one whose pattern doesn't stand stays as written, an error; rows x498 and x499 of `test/spec/def-call.tsv` leave the ledger, whose bound falls to 37, and rows wt0 on of `test/spec/def-path.tsv` hold both ports to it, no other generated row changing. `contains`, `rest`, `len`, a branch under `*` and a spread's template over such a call read otherwise in both ports and in the definition (#977). | a generated fragment, `def-call.tsv`, every call over the fragment's data, both ports answering as the definition does; the reference's function entries cite their rules |
 | **P9**: holes, templates and generation (L) | **PARTIAL**: the hole and `each` built on 2026-10-21: `Val.hole`, the placeholder `_`, which where no generator fills it admits every value, refuses none and generates nothing (`Judge.hole`); `resolveD` reading a term for `b`, the member a generator's template is read for, each hole reading as it, a spread read for none and a `filter`'s condition for each member it tries; and `each(d, t)`, the open list of `t` read for each member of `d`, in the order `Val.members` reads them, `nil` where `d` is no bag, a nested `each` binding its own hole while its data is read for the outer member; rows x1809 on in `test/spec/def-call.tsv`, both ports answering as the definition does but for six rows under #426, and until decision 21 was built no row holding a hole outside a template. `pack` built the same day: `pack(d, t)`, the open map of `t` read for each member `Val.keyedMembers` reads, under the member's key, a map's keys in key order with a member a fold skips left out, and a list's strings, each its own key, a key the list repeats making one member, its instances met; `nil` where a list holds anything but a string or the data is no bag; rows x2064 on, both ports answering as the definition does. `key(n)` at any position built on 2026-10-22: `Val.keyUp`, `key(n)` as written, read by `keyUpAt` at the position `resolveD` carries, a map's member one key below the map and a list's element one index below, `""` above the top; a template at the position its instance lands at, and a `filter`'s condition where the member it tries lands, under its key or at the index it takes among those kept; at a spread's own position `key(0)` the term ruling 13 reads and `key(1)` the container's key; the roots paths read placing nothing (`Decls.readU`), keeping as written each selection, call, generator and `filter` that computes with an unplaced key (`Val.holdsKey`), and a literal meeting an unplaced key as a pair (`Val.callAt`), so that a key a path reaches reads where the path lands, as both ports re-read it; rows x2121 on and r0 on, both ports answering as the definition does, and no row holding a key deeper in a spread, a path shallower than its target (#463), a preference on a key (#465), a path to a call whose list argument holds a key, which changes the call's own value in both ports (#468), a path to a `filter` whose condition holds a key, which leaves in the path's declaration a body the checker can't read, so that a literal meeting a term under it stays undecided, or a path into a generator's output, decision 22. `emit` built on 2026-10-23: `Fn.emit`, a selection and a rule table, `resolveD` checking the table and then reading it once for each node of the selection in the order `Val.members` reads them, its `match`es for no node and its bodies for the node, `emitPieces` taking the body of the first template whose `match` takes the node as both ports dispatch, the meet narrowing nothing of the node (`emitTakes`, `Val.alike`), a hole in the `match` matching nothing where it stands and the value it meets in a meet or an arm (`Val.matchRead`), a template's `match` fields met, a table of one template written as the template, and splicing each list in the body at any depth (`emitSpliceF`), so that a nested `emit` adds its pieces where it stands; a relative reference in a body, `.pin`, a field of the node rather than a place, at any depth of the body and at a position of a list, written with the step `Seg.node`, which `resolveD` reads for the node (`nodeRef`, `Val.fieldAt`) and which placing a document, its paths read as names and the paths that must name something all leave as written (`placePath`); the call left unmade, an error, for a selection other than a bag, a template without its `match` or its `body`, a body other than a list, a node no template takes and a reference the node doesn't answer, as both ports refuse each; rows et0 on in `test/spec/def-call.tsv` and em0 on in `test/spec/def-path.tsv`, both ports answering as the definition does. A `key(n)` in a body read where its piece lands built on 2026-11-14, by ruling 52: `emitTableD`, `emitPickD`, `emitTmplD`, `emitFieldsD`, `emitBodyD` and `emitElemsD`, reading each element of a body the table writes at the index its piece takes in the output, every earlier node's pieces and each earlier element's spliced pieces counted, a list in the body at its own elements' indexes and a nested `emit` at its own output's, an element that reads as absence or carries a mark of its own making no piece and taking no position; `emitPlan` choosing the template and reading one a call makes at no position, as before; `resolveD_emits_checkableA`, the induction that carries the pieces a term makes as a table or a body beside what it resolves to; rows ek0 on, both ports answering as the definition does, Go moved to TypeScript's reading the same day, the six rows ek72 to ek77, a marked piece, from 2026-11-24 (#539). A table written as an `emit` call built the same day: `expandF` reading an `emit`'s table that is itself an `emit` call, written in place or named, as the table it holds, at any depth (`Fn.tableArgs`, `innerTable`), so that `%w = emit(_, t)` serves each `emit` that takes it, its hole bound by the table's place alone; rows ew0 on and en0 on, both ports answering as the definition does, the six rows en15 to en20, a name for a template whose `key(0)` both read at the declaration's own place (#528), from 2026-11-24, when TypeScript's reading of a bare `key(n)` in a named table's body at the body's index (#783) went too. A named table that names itself built the same day: `expandF` reading an `emit`'s table that names a recursive name as that name's bodies, a level for each turn the expansion has left (`Decls.tableUnfold`), so the turns bound how deep a rule set walks and one that walks into itself without descending leaves its last level's `emit` unmade, an error; rows er0 on, both ports answering as the definition does. A template's `replace` map and `esc` convention built the same day: `Val.replaced`, which `Fn.tableArgs` applies to each template of an `emit`'s table before any reading, each key of the map in each literal line of the body (`bodySpots`), an element written as a string or a string a map element's `n` list or `text` holds, replaced by the key's value read for the node as its text, `"" + v`, escaped by `esc` in the convention the template's `esc` member names, C and JSON where it names none, or unchanged, `translate("" + v, "")`, where it names `none` (`escWrite`), so that the reading refuses a value with no text at its node; the line a `+` of its own text and the values, cut once from the left at the longest key (`scanKeys`, `replacedLine`), so that the scan never reads a value again and a piece a nested `emit` splices keeps its own table's replacements; and the template refused, `.nil`, before any node, where a key lies inside another, is empty or stands in no literal line, `replace` is no map, or `esc` is no string or names no convention (`replaceKeysOk`); rows ep0 on and eq0 on, both ports answering as the definition does, and none holding a `key(n)` in a replacement's value, which the definition reads where the line stands, where both ports read `key(0)` as the replacement's own key and read `key(1)` apart, which #786 tracks. A bag met with its own kind read as the bag built on 2026-11-30 (#1088): `Val.members` and `Val.keyedMembers` read `list & [..]` and `map & {..}` as the bag, the kind on either side or met twice (`Val.bagKind?`, `Val.kindOfBag`), and `at` steps in it too (`Val.bag`), with their cases in `Val.members_checkableA`, `Val.keyedMembers_checkableA` and `Val.checkableA_bag`, so that a fold, a generator or a step in a spread's template over a sibling the data alone supplies reads the sibling as the data writes it, where each made `nil` of it and `vet` answered `invalid`; and `Decls.readJ` expands the schema's recursive names again for as many turns as the data holds terms; rows kb0 on and sd0 on of `test/spec/def-path.tsv`, both ports answering as the definition does, and no other generated row changing. Not yet in a row: a recursion through a named table over a tree the data alone supplies, which rests on that expansion of `Decls.readJ` and is too slow to generate, one mode of the smallest such document taking a minute of the oracle, four for a tree of three levels, and seven with its tree written in the document; run by hand the same day, the issue's document answers `valid` in the three modes for a tree of one level and of three, as both ports do. The `_ & …` idiom held the same day: a template that meets its own hole read as each member met with the rest of the template, as `resolveD` reads any hole in a template as the member, so that it keeps the member and bounds it; rows ib0 on in `test/spec/def-path.tsv`, a map, a kind, a preference the member overrides, a list and a call on either side of the meet, in `each` over a list and a map and in `pack`, nested, with a relative path in the template, over an empty source, and a member the bound refuses, an error, both ports answering as the definition does. A generator an `emit`'s body holds built on 2026-11-16: `each`, `pack`, `apply` and `filter` over a field of the node, as any element of a body reads one, and the relative paths a generator's template keeps, which reading paths as names leaves as written (`Val.pathsToAliases`), each read where its instance lands in the output, after the body's lists splice: the `emit`'s table read neutral, its generators' templates holding their relative paths as `any` (`ntArgs`), and each term the output holds that keeps one placed where it landed and met there (`Val.landedRels`, through `Decls.instancesAt`), so that a path that climbs out of the instance reads the output around it and one that climbs further reads the document; rows eg0 on and eh0 on in `test/spec/def-path.tsv`, both ports answering as the definition does. The same through a named table built the same day: `Decls.emitsRel` reading a named table's bodies, `%T = emit(_, t)`, through its name, and the declaration reading each such path as `any` (`Val.relTable`), so that an `emit` that takes the table by its name lands its instances as one that writes the table does; rows ng0 on in `test/spec/def-path.tsv`, both ports answering as the definition does. Beside a `key(n)` in the template too, the same day (#801): `resolveD` making an `emit` where no place is yet unless its selection holds a `key(n)`, a `key(n)` in its table left as written in each piece, to read where the piece lands or where a path to it lands, so that the roots hold the output and a relative path beside such a key reads where its instance lands; rows kr0 on in `test/spec/def-path.tsv`, `key(0)` and `key(1)`, `each` and `pack`, a written and a named table, two nodes and a path from outside into the output, both ports answering as the definition does. A spread whose template reads its member's place inside a generator's template held the same day: `Val.genInst` places the part of the template that reads (`Val.relPart`) at each member of the output, and the spread inside it reads at each of its own members there, those the data adds among them, as one anywhere else does (inside an alias's body built on 2026-11-10, #694, and in a selection's result the same day); rows sg0 on in `test/spec/def-path.tsv`, a member's own sibling, `key(1)`, a path that climbs out to the instance, a list's spread and `pack` with `key(3)`, both ports answering as the definition does. Relative paths at a written position built on 2026-10-22: `Seg.up n`, the climb a relative path starts with, a step up for each dot; `Val.placed` making each absolute where it stands, a map's member one key down and a list's element one index down, a climb past the top staying as written and resolving nowhere; `Decls.placed` placing the schema from the top and each body at its name's own place, `%` and the name as a key at the top, as both ports place a body; `VetP` and `OutputP` placing a document before reading it, over `VetA` and `OutputA`; rows j0 on in `test/spec/def-path.tsv`, both ports answering as the definition does. A spread read at each member built the same day: a template that holds a path or a `key(n)` (`Val.perMember`) read at each member a tree holds wherever the spread lands, through meets, riders, members, spreads and path references as a link lands (`Val.instancesAt`), tried on the member's key, placed at the member and met at its path (`Val.spreadInst`), the spread left to admit any member (`Val.neutral`); the tree read from the schema with each such template blanked (`Val.opened`), so that it holds the members templates write; the schema's own tree for the error class and the one the data reads in for the others (`Decls.preparedS`, `Decls.preparedD`, `VetA` over two schemas), as both ports try a template only on the members there are; a spread that's a relative path read at each member too, so that a path reference's copy reads it where the copy stands, and where the schema writes it, declared under a name no term refers to (`Val.bares`), so that one naming nothing there is an error; the tree read with the links read first (`Decls.linked`), so that a member a link's template makes reads the template, and keeping what an absolute path in a template names (`Val.blank`); rows sp0 on, both ports answering as the definition does, with #500 and #501 filed for three shapes the ports read otherwise. A generator's template read at each member built on 2026-10-23: a relative path in `each`'s or `pack`'s template read at each member of the output, the generator's own instance reading each term that holds one as `any` (`Val.relBlank`, through `Val.neutral`) and the part that holds one (`Val.relPart`) met at each member, placed there (`Val.genTemplate`, `Val.genInst`), wherever the generator lands, a spread or a generator inside the template read at its own members in turn; rows gt0 on, both ports answering as the definition does. A template in a selection's result read where the selection stands built on 2026-11-10: `Decls.armsRead` reading each result at the members the tree holds there, the tree read with its selections made, a body at its own place reading its selections there and a copy where the document uses it (`Decls.usePlaces`, `Decls.copyArms`); rows st0 on, both ports answering as the definition does, and none holding a generator's template there, which TypeScript reads a step deeper (#698). A path in a disjunction's arm read where the disjunction holds the arm built the same day: `Decls.armChosen` reading each arm in the document with the arm in the disjunction's place (`Val.orNodes`, `Val.replaceAt`), each name it uses read as its bodies, its templates at the members it holds there, and its paths as names of its own declared from that document's roots (`Val.armed`), an arm whose path names nothing there dropped, as both ports drop it, and one whose path names a term the data kills dropped too, since the data kills the arm, a lone preference `*x` read as `x | super(x)`, `x` so and its parent arm the parent type of what `x` reads as on its own (ruling 40, `Decls.nodeChosen`), a literal meeting a map or a list in `nil` whatever the container holds (`litMeetD`), so that `x: (%T | null) & %T` with `%T = {a: 1, b: .a}` leaves its one arm before the path the copy beside it holds is read, a name whose body is such a disjunction read as its body where it's used (`Val.unfoldAt`) and each body's arms read at its own place in the one-member document it reads there (`ownDoc`, `Decls.readArms`); rows dj0 on, both ports answering as the definition does but on twelve rows, where they leave the path waiting while two arms are live and in a preferred arm for good (#700), which the ledger takes. A disjunction or a lone preference inside an arm read before the arm that holds it built the same day: `Val.orNodes` listing each node an arm or a preferred value holds before the node that holds it, `Decls.armsChosen` reading each node as the term holds it when its turn comes (`nodeIn`, `Val.termAt`), in the document with each arm its address passes through in place (`Val.chooseAt`), and putting its reading into the term with each name the reading declares read as its term (`expand`), so that an outer arm's document holds no name it doesn't declare; `Val.armed` renaming only the names paths are read as (`pathNamed`), not an inner arm's own names nor a variable; and a lone preference's parent arm lifting its value as the nodes inside it read before any data (`prefValue`, `underPref`); rows dj105 on and lp72 on, both ports answering as the definition does but on twenty-six rows, twenty under #700 and six under #704, which the ledger takes. A disjunction met with another at one place, or with a lone preference, read as one built the same day: `Val.meetOrs` reading a meet whose conjuncts (`Val.splitOrs`) hold a disjunction and another disjunction or a lone preference, an arm of one of which reads its place, as the disjunction the meet makes, each arm of one met with each arm of the other, ranked as the meet ranks them (`orMeet`), and each met with the other conjuncts, as `meetStep` meets a term with a disjunction arm by arm, and `Val.distributed` reading every such meet in the schema and in each body, the inner ones first, before any arm is read, so that a path in one disjunction's arm reads a member the other's arm supplies; rows dj135 on, both ports answering as the definition does but on ten rows, where both disjunctions' arms hold paths and the ports leave them waiting (#700), which the ledger takes, and none holding a preference among the arms, which the meet makes two defaults of one rank, where both ports answer `pref_rank_clash`. Two lone preferences or more met at one place with no disjunction beside them read as one so too built on 2026-11-16, by ruling 53: `Val.meetOrs` counting each lone preference among the nodes, its value at its rank and its parent arm kept as the preference one rank weaker (`Val.prefArms`), and `Val.chooseAt` reading a lone preference met beside a node at the node's own place as its value (`Val.meetsOnly`, `Val.prefsOpened`), so that where every preference takes its parent arm each reads its paths where the others hold their values; rows lq0 on in `test/spec/def-path.tsv`, both ports answering as the definition does but on twenty-three rows, twenty under #700, where they leave the path waiting, a path to nothing among them, and three under #704, where they lift it to `any` in the parent arms, which the ledger takes. A `filter`'s condition read where the member it tries lands built on 2026-10-23: `Val.placed` placing the condition one step below the filter, at a step no written path names (`.up 0`), so that a relative path that climbs out of the member names the same place for every member and one that stays inside it names nothing; `Val.forgive` exempting the condition from the references that must name something, so that one naming nothing refuses each member, as both ports answer; `vetP_iff_reads`, the verdict wherever the checker can read the two documents it hands `vet` (`Decls.readsPB`), as it can a document whose `filter` reads its source; rows fc0 on, both ports answering as the definition does. A hole its call's peer fills built on 2026-10-24, by decision 21: `Val.filled` in `Aontu/Verdict.lean`, which `Decls.readR` and `Decls.readU` read before `resolveD`, reading the meets beneath a meet first and then a meet with one side waiting on a hole (`Val.fillable`) and the other not as the waiting side with the hole bound to the other (`Val.bindHole`), a side waiting on a hole when it's the hole or a call over one through its arguments or a rider, a generator through its data alone, and a container on no hole of its members, in every form but a generator's template, an `emit`'s table and a `filter`'s condition; rows hv0 on in `test/spec/def-call.tsv`, both ports answering as the definition does, and no row holding a meet in a `match`'s scrutinee or pattern, a size or a trial, where neither port filled one in a scrutinee, a pattern, `len` or `must`, nor Go one in `contains`, `rest`, `when` or `nof` (#549), until both ports settled such a meet on 2026-11-01, rows hv411 on. Two maps or two lists met are met member by member the same day (`Val.fillMeet`), rows hv78 on, and read through meets and riders (`Val.memberAt`, `Val.elemAt`), rows hv111 on, a key's declarations in one map met in order and a list's elements paired among those that stand (`joinFields`, `standingAt`), rows hv129 on, a spread whose template waits on a hole met with each member it meets, once (`spreadFields`, `spreadWith`), rows hv168 on, both ports answering as the definition does, but neither reading through a rider, a mark or a seal around a container (#552), and Go filling a hole inside a call's list argument (#553). A spread's template that holds its hole inside a container, `{&: {n: upper(_)}}`, fills each member it meets once, member by member, built the same day (`Val.holdsFill`, `heldOnto`, `heldFields`, `Val.tmplAt`), rows hv228 on, both ports answering as the definition does, and from 2026-11-01 for a later meet that reaches the member again too, which both ports had filled again (#556), rows hv384 on. A call that meets more than one peer reads as the document groups its meets, where both ports read the conjunction as it's written (#512). A hole no peer in the document fills is the data's, by decision 29, built the same day (`Decls.readJ`), rows dv0 on, both ports answering as the definition does. A meet of two sides that both wait is `nil` wherever the fill meets it, however the document groups it, built on 2026-10-26 (#559), rows dg0 on, both ports answering as the definition does. A spread's template that waits on a hole at its own position, a meet or a disjunction among them, is met with each member side by side, each hole taking the member and each other side met with it as two terms at one position, by decision 31, built on 2026-10-27 (`Val.instAt`, `Val.instWith`, `peerFill`), rows dt0 on, both ports answering as the definition does. A hole on the right of a meet takes its peer in both ports from 2026-11-01 (#565), and a group of two sides that both wait is refused before either port flattens it, rows hv300 on, dv195 on, dg72 on and dt240 on, both ports answering as the definition does. Both ports read a rider, a mark or a seal around a container through the same day (#552), rows hv330 on and dt246 on, and neither fills a hole a call's container argument holds from the same day (#553), rows hv366 on, nor takes the peer of `+` into a hole its operand list holds, which `+` joins as written, from the same day (#570), rows hv450 on, and the definition joins such a `+` in its fill from the same day (#576), rows hv468 on, but where its right list holds a `key(n)` (#578). Both ports fail a call made from its arguments' values over a container that holds a hole once its arguments settle, as the definition reads it, from 2026-11-02 (#581), rows dh0 on, and the definition reads a hole a path names as the data's, and a `join`'s separator while its list holds a hole, from 2026-11-03 (#585, #587), rows dp0 on. Both ports read `super`, `pref`, `move`, `refer`, `rel` and the bounds through a container that holds a hole, and fail a call over a written hole beside a path to one, from the same day (#584, #589), rows dr0 on and dp33 on, and `super` over a list or a map that holds a call waiting on its own hole, which reads as any, from 2026-11-04 (#595), rows dr57 on, though `pref` over one still waits (#604); `rel` against a list answers as the definition does once its relation kind is declared, rows rl84 on, which #594 measured without. Both ports settle a group that fills its own hole before they flatten it from the same day (#568), rows dg126 on. TypeScript's calls over a container take a peer into their hole the same day too (#511), rows dv201 on and hv381 on. `Output` says what each generates. Rests on P8, whose calls sit inside templates, on P3's paths, on P4's `match` and `filter`, and on ruling 13 | a generated fragment per form, both ports agreeing; the ADRs that rule generation carry §4's status line |
 | **P10**: names and documents (M) | **PARTIAL**: variables built on 2026-10-22: `$name` a name the calling program declares where a document declares an alias, `Val.var n` the alias `"$n"`, which no document can write, and `Decls.withVars` the program's bindings beside the document's declarations, each any value the program builds, a kind as well as data, so that a variable no program binds is a name declared nowhere, an error; rows i0 on in `test/spec/def-gen.tsv` under the bindings both runners make, both ports answering as the definition does. A variable as a path's step the same day: `Seg.var n`, bound to the text of the scalar the program binds (`Decls.bindSeg`), a string as itself, a number as `Number.text` writes it and a boolean as its word, any other binding naming no step, as in both ports; every written step read as text by the container it meets (`Val.atW`), a map by the key the text spells and a list by the index it spells in canonical decimal (`Seg.stepIn`), so `$.q.0` reads a map's key `"0"`; and `OutputP`, what a document with paths generates, the output of its reading from the schema alone; rows i22 on and p180 on, both ports answering as the definition does. `maybe` the same day: `maybeOf`, absence where a reference at the top of the argument, the argument itself, a side of a meet, an arm of a disjunction or the value under a rider, names nothing and that is all that is wrong with it, the argument read with each such reference as `nil` and as `any`, so that `maybe($.gone & 1)` is absence and `maybe(1 & 2)` the conflict; such a reference needn't name anything (`Val.forgive`, which `Declares` and `Decls.Resolves` read); and `Val.absent`, absence, which admits every value (`Judge.absent`), generates nothing, is the unit of the meet but met with `any` stays absence (`absentOr`), is left out of a map's output at a required key as at an optional one (`Val.leftOut`), holds no position in a list, and is what a call, a generator, a selection or a `filter` makes of it; rows mb0 on in `test/spec/def-path.tsv`, both ports answering as the definition does, and none holding another case #479 lists. A list's absent element before another, decision 24, built on 2026-10-24: rows la0 on, both ports moving to the definition's reading. Source loading built on 2026-10-22: `@"p"`, the call `load`, read in place before anything else reads the document (`Decls.loaded`), each source a term the document declares under `@` and its name, so that no text is read, aontu's own term, `Data.term` of data, or a string for text; a load's name read from the directory of the source it's written in (`loadPath`), a `.` dropped and a `..` taking back a step (`normSteps`), `.aontu` supplied where the name has no extension and none for an extension the table refuses or for a module, a bare name whose first step holds a dot (`moduleRef`); a source's own loads read in from there, a source the chain already holds stopping it (`Decls.loadIn`); a source with no term, a refused extension, a module and a cycle left as a load the reading can't make, which makes the document an `error` wherever it stands, an arm a selection leaves out among them (`Decls.loadsLeft`); `VetP` and `OutputP` reading the loaded document as `VetL` and `OutputL`; rows lf0 on in `test/spec/def-path.tsv`, over the files of `test/spec/files`, both ports answering as the definition does. A source's own declarations built on 2026-10-23: `Decls.ofSource`, the declarations a source adds to the document that loads it, its term and each name it declares, every name it declares or uses read as its own (`Val.scoped`, `scopedName`, `%`, the source's name, `%` and the name, which no document can write), so that a source reads its own names and none of the document's, the document none of the source's, and two sources that declare one name hold two, as both ports scope a name to the file that declares it; a variable stays the calling program's; a name a source declares reads its loads from the source's directory, a load of the source itself a cycle, and a source the document never reads adds no names (`scopeOf`, `Decls.sourcesRead`); rows ls0 on in `test/spec/def-path.tsv`, both ports answering as the definition does, and no row holding a declaring source loaded under a key, which both ports refuse and the definition reads as at the root; a document that loads a source at the root and declares a name the source declares too keeps its own, rows from ls30 on. `export` and the destructure built on 2026-10-23: `Decls.ofSource` declares each name a source exports under a name of the source's own (`exportName`, `!`, the source's name, `%` and the name), naming its declaration, a name it exports and doesn't declare, one that arrived through a load among them, published as `nil`, which no destructure can take; a destructure, `{ %b: %a } = @"p"` or `{ % } = @"p"`, the load with the names it takes written after its path, loading the source where it stands and binding each name it takes in the document's scope (`Val.takes`, `Decls.takeNames`, `Decls.takeBinds`), wherever the destructure stands but in a list's element, where the ports differ (#518), so that a name taken meets a declaration of the same name; a name a destructure asks for that its source doesn't publish an `error`, used or not (`Decls.takesLeft`); rows lx0 on in `test/spec/def-path.tsv`, both ports answering as the definition does. A destructure a body or a source writes built on 2026-11-16: `Decls.takeSites`, the schema, each body, a body a source declares in that source, and the term of each source the document reads (`Decls.readSources`), `Decls.takeBindsIn` binding each name a site's destructures take in the scope of the source that writes it, and `Decls.takesLeft` reading every site, so that a body's destructure binds its names whether or not anything uses the body, and one that asks for a name its source doesn't publish makes the document an error even where nothing uses the body, as every declaration is read; rows lb0 on in `test/spec/def-path.tsv`, a source's own destructure from lb24 on, both ports' `vet` answering as the definition does, their evaluation accepting the unused body's ask (#805). Module imports built on 2026-11-17, by ruling 47: a load whose name is bare and whose first step holds a dot, or `alias:` and a name (`moduleRef`), names the source the calling program supplies for the import as written, a pin with it, and a `/`, so that the module's own loads read from the module's path (`loadPath`); a module the tools can't resolve is one the program supplies no source for, an error; rows lm0 on in `test/spec/def-path.tsv` over the projects of `test/spec/files`, `moddefs` among them, both ports answering as the definition does. A destructure over a term that isn't a load is a load call whose source isn't a string, which the reading never makes, so no verdict stands it (`Val.illFormed`), and rows from ds0 on of `test/spec/def-alias.tsv`, built on 2026-11-21, hold both ports to it, as they refuse it with `import_not_exported`: a map, a number, a name, a name taken under another and two names. The shorthand `{ %a %b }` is its reader's, the map that binds each name under its own key, and rows from sh0 on of `test/spec/def-alias.tsv`, built on 2026-11-21, hold both ports to reading it so: names apart by spaces or by commas, one alone, and a set under a key. `move` built on 2026-10-22: `move(p)` the call `pref` makes of the value the path reads (`Val.prefer`), and the source hidden where the document is read, `VetP` and `OutputP` meeting the placed schema with `hide(any)` at each path a `move` reads that names something (`Decls.withMoves`, `hideAt`, `Decls.prepared`), a path to nothing hiding nothing and staying an error, so that the document generates the value once, at its new place, and the data needn't supply the source, which still refuses data that disagrees; a path into a list hides nothing yet, where both ports drop the element from the list, as a marked element holds no position (decision 18), and a `move` of a value written in place hides nothing and reads as `pref`; a `move` in a body hides its source, used or not, `movedSrc` reads a rider around the path through, and `Val.stepsW` reads the path's steps in the root by the containers they meet, variables bound; rows mv0 on in `test/spec/def-path.tsv` and i34 in `test/spec/def-gen.tsv`, both ports answering as the definition does, but for data that sets the copy of a path under a rider, which splits them and #486 tracks. Which moves the reading makes is read too (`Decls.movesMade`): a `move` in an arm no selection takes, or in a template no member instantiates, hides nothing, as both ports keep its source, rows mv51 to mv59 and mv72 to mv80 of `test/spec/def-path.tsv`. The moves of the document read at its positions count among them from 2026-11-30 (#1065): a `move` of a member whose value a spread's template makes with `key()` waited in the roots read with no position, where the key is never placed, so it was never made and its source stayed; rows gm0 on of `test/spec/def-gaps.tsv`, with a marked scalar, a type met with its kind and a hidden choice at the root in rows gr5 to gr8, each written `null`, both ports answering as the definition does. Rests on P3 | rows over sets of documents, a runner mode that takes several sources, both ports agreeing |
@@ -2845,7 +2845,7 @@ until the phase that encodes it lands.
    `Decls.memberNF` for a member of a bag one of them folds, and
    `Val.armRead` for the source of `each` and `pack`. Rows oa0 on of
    `test/spec/def-path.tsv`. A preferred arm left alone is not this
-   reading and waits on #1026.
+   reading: ruling 99 reads it.
 56. **An optional key an open map lacks.** Raised 2026-11-17 with
    #377: the order holds a general optional key that an open specific
    side lacks to the specific side's spread template, or to `any` with
@@ -3628,7 +3628,8 @@ until the phase that encodes it lands.
    `Val.keysIn` from the path's own steps), with
    `dataRefs_checkableA` and `keysIn_checkableA`; rows dk0 on, and no
    other generated row changing. A `match` pattern that is such a path
-   waits on #1058, and a path in a generator's template on #1105.
+   reads so too (ruling 101), and a path in a generator's template
+   reads as a copy at each instance (ruling 106).
 94. **The edges a default writes, in `view`, `reaches` and the library's
    `graph`.** Raised 2026-11-26 by #1029. With
    `a: {dependsOn: relate() & *[path($.b)]}`, generation writes the edge
@@ -3681,53 +3682,205 @@ until the phase that encodes it lands.
    the place ends up with in both ports, and a copy of the place with
    it, where the definition's seal stops at a call and a path keeps the
    unsealed term of the round that first reaches it. **Ruled 2026-11-30 (the project's owner):
-   it seals that value, whichever call made it.** **Not yet built**: the
-   definition moves, and each port where it still differs.
+   it seals that value, whichever call made it.** **Built 2026-12-02**
+   in the definition, for the two cases #998 raised. A seal reads a
+   call whose value holds its argument, `copy`, `super` or `pref`, as
+   that argument (`Val.argOf` in `spec/Aontu/Alias.lean`, read by
+   `restrictF`), a choice inside it as `any`, so a bare `close()`
+   beside such a call, and the seal on a definition's instance, take
+   the keys the call's value declares at every level. Where a path no
+   round has read yet stands at a place a bare `close()` seals,
+   `Val.atPlace` leaves the directive on the term: the first round's
+   term is what a path to the place copies, and it held no seal. Where
+   that copy's name is expanded, `Val.settle` applies the directive as
+   a seal on the value, so the copy is sealed with the keys its paths
+   hold by then and writes no directive where it lands, and a bare
+   `open()` beside it lifts the seal as any other. Rows sv0 to sv89 of
+   `test/spec/def-path.tsv`; no other generated row changed. Neither
+   port moves here. What is left of the ruling is #1128: both ports
+   leave a member open that arrives by a path beneath the sealed place,
+   and a `match` beside the directive; the definition leaves a call
+   whose value is a choice unsealed, and a `copy` of a value held open;
+   and all three leave a generator beside the directive open.
 99. **A preference under `+`.** Raised by #1026. **Ruled 2026-11-30 (the project's owner):
    `&` distributes over `|`, and the standard rules read what is
-   left.** So `(*1 | string) & integer` is the lone `*1`, and `+` reads
-   its value, and a written `*1 | integer` is still a choice, so `+`
-   waits and `x: (*1 | integer) + 1` is incomplete. Both ports answer
-   so. **Not yet built**: the definition moves on both forms
-   (`Val.lonePref`).
+   left.** So `(*1 | string) & integer` is left with its one preferred
+   arm, `*1`, and `+` reads its value, and a written `*1 | integer` is
+   still a choice, so `+` waits and `x: (*1 | integer) + 1` is
+   incomplete. Both ports answer so. **Built 2026-11-30** in the
+   definition. `Val.lonePref` reads a preference alone as its value: a
+   lone `*x` by the mark the meet puts on its parent type
+   (`Val.isParent`), whatever a meet has narrowed that type to, so
+   `*1 & min(0)` and a default the data repeats read as the default
+   too, which they didn't; and the one preferred arm a meet or a dead
+   arm leaves of a choice, its own value read through a choice the
+   meet settled (`Val.armLeft`). A written `*x | super(x)` no longer
+   reads as a lone preference, since its second arm carries no mark.
+   Every call that reads its operand so moves with `+`: `add`, the
+   folds, `sort` and `join`. Rows po0 to po140 of
+   `test/spec/def-path.tsv`, which both ports pass as they stand; no
+   other generated row changed. Two things the probes found stay open.
+   Both ports widen the arm left alone to its parent type, so
+   `(*1 | string) & integer` takes `2`, which ruling 89 and the
+   definition refuse (#1107). And where several defaults of one value
+   are left, `*1 & *1` or `*1 & (1 | string)`, both ports compute and
+   the definition waits (#1108).
 100. **How two `meta()` records merge.** Rule 052 of the migration, which
    only the tools read and the definition left out with the syntax.
-   **Ruled 2026-11-30 (the project's owner): the definition states it.** **Not yet
-   built**: the merge of two records in the definition, with generated
-   rows.
+   **Ruled 2026-11-30 (the project's owner): the definition states it.** **Built
+   2026-12-02** in the definition. `Record.union` in
+   `spec/Aontu/Annotation.lean` is the union of some records: each key
+   with every value any of them holds, each once by its text, the
+   keys and each key's values in the code-point order of their text,
+   as `unionRecords` in `ts/src/rider.ts` and `unionRiders` in
+   `go/rider.go` make it. The text is the value's canon text, but for a
+   `deprecate` record, which holds its `msg`, `use` and `since` where
+   each is a string (`Record.deprecation`) and reads each as the string
+   it is (`Rider.recordText`), as both ports do. `Record.unionTexts` is the
+   union as canon writes it, `Record.unionTexts_comm` and
+   `Record.unionTexts_idem` prove it the same in either order and
+   unchanged when the records arrive twice, and `Record.union_texts`
+   ties the values to the texts. `Val.riderRecords` reads the records
+   a normal form carries under one kind of rider, which the meet
+   leaves as layers, and `Record.layers` writes a union as canon does,
+   a record to each layer. `Data.canon?` states the canon text of a
+   record's value for an integer, a string, a boolean, `null`, and a
+   list and a map of those. Rows rd0 to rd34 of `test/spec/def-gen.tsv`,
+   the first generated `canon` rows, hold both ports to it: `meta`
+   records and `deprecate` records, in either order, twice over, in
+   three layers, through a path's copy, values of several kinds
+   under one key, the two texts where they order two strings
+   differently, what a `deprecate` record drops, and values that are
+   no integer under their records. Neither port moves. Not stated yet: the canon text of
+   a number that is no integer, and how a disjunction's arms pool their
+   records where one arm drops as another's duplicate.
 101. **A `match` pattern written as a path.** Raised by #1058 while
    ruling 93 was built: Go reads it where its target stands and
    TypeScript as a copy placed at the call. **Ruled 2026-11-30 (the project's owner): where
    its target stands, as the scrutinee is read under ruling 93.**
-   **Not yet built**: TypeScript moves, and the definition's reading
-   and its rows.
+   **Built 2026-12-02** in TypeScript and the definition. TypeScript
+   drove a pattern as any term and now drives it as it drives the
+   scrutinee, reading a path there where its target stands
+   (`MatchFuncVal.unify`), as Go's staged arguments always have. The
+   definition read a pattern as a copy too: a pattern is now a data
+   position wherever the scrutinee is one, at any depth of the pattern
+   (`drPairs`, `auPairs` and `usPairs` in `spec/Aontu/Paths.lean`). A
+   result stays a copy placed where the `match` stands (ruling 26).
+   Rows pp0 to pp47 of `test/spec/def-path.tsv` and six rows of
+   `test/spec/gen-match.tsv`; no other generated row changed.
 102. **`view`, `reaches` and `graph` where no arm is preferred.** Raised
    by #1061 while ruling 94 was built: both ports leave such a
    disjunction's links undecided for these verbs, where `relations` and
    the definition read every arm (ruling 95). **Ruled 2026-11-30 (the project's owner): they
-   read every arm.** **Not yet built**: both ports move, and the rows
-   of `graph.tsv` and `view.tsv` that pin such links as undecided
-   change.
+   read every arm.** **Built 2026-12-02** in both ports. The graph
+   walk, `walk` in `ts/src/graph.ts` and `graphWalk` in `go/graph.go`,
+   is one reading for every verb now: a disjunction as the arms
+   generation picks, its default or every arm where none is preferred,
+   which is what `Val.edges` and `Val.graphDecls` read. The list of
+   undecided positions, `disjunct` in the library's graph, and the
+   `edges_in_disjunct` loss of `view` have no source left and are
+   gone. An edge that two arms write at one position is one edge,
+   where the walk listed it once for each arm, so `relations` reports
+   its finding once and `view` counts one position. `reaches` takes a
+   node inside an arm the walk reads as an endpoint (`nodeAt` in
+   `ts/src/reach.ts` and `go/reach.go`), where its lookup went through
+   maps and lists alone and refused a node its own edges start from.
+   Seven rows of `graph.tsv` and one of `view.tsv` change, and nine
+   rows of `graph.tsv`, two of `view.tsv`, nine of `reach.tsv` and one
+   of `relation.tsv` are new: 22 probe documents and the 16 graph rows
+   agree in both ports and with the definition's edges. The definition
+   doesn't move. Two differences found on the way are older than the
+   ruling and stay: a link beside `unique()` or `len()`, which the
+   meet leaves as written, is an edge in both ports and none in
+   `Val.edges` (#1132), and the ports part on an endpoint that names a
+   list's element oddly, `length` or `00` (#1133).
 103. **A list literal as a `match` or `filter` pattern.** Raised by
    #1070: both ports read it as sealed to its own length, at any depth
    of the pattern, where the definition reads it open. **Ruled 2026-11-30 (the project's owner):
    sealed to its own length, as an arm of a disjunction is.**
-   **Not yet built**: the reader convention in `spec/Aontu/Syntax.lean`
-   and the oracle's cases.
+   **Built 2026-11-30** in the definition, with no new rule. The
+   convention in `spec/Aontu/Syntax.lean` now names a pattern of
+   `match` and the condition of `filter` beside an arm, and the
+   converter that reads the hand-written rows as terms follows it
+   (`armTerm` in `ts/scripts/defterm.cjs`), so the six rows of
+   `gen-filter.tsv` and `gen-match.tsv` that differed agree. The
+   oracle's printer gives no text to a pattern that holds a list left
+   open with no spread (`looseList`), since that text would read back
+   sealed, and two cases write such a list sealed for it, rows td51 to
+   td53 of `def-trial.tsv` and wt30 to wt32, their verdicts as they
+   were. Rows pl0 to pl131 of `test/spec/def-path.tsv`, which both
+   ports pass as they stand; no other generated row changed. The
+   converter also stops dropping a `neq` argument the parser hasn't
+   read as a value, so `filter-neq-relative-arg` agrees, and
+   `neq-path-ignores-a-string-spelling`, which agreed only for want of
+   its argument, differs as its neighbours do (#474). What the ruling doesn't reach stays
+   open as #1112: a list that reaches an arm or a `match` pattern by a
+   name, a path, `open()` or `copy()` is its own length in both ports
+   and open here, and `filter` reads such a list open in all three.
 104. **A call or an operation over a relative path, at the top of a
    place a path copies.** Raised on #1073 by `hide-computed-pack-copy`:
    the ports read `"|" + .se`, `.n + 1` and `upper(.se)` at the target
    and make a fold, `sum(.l)` or `join(.l, "-")`, again at the copy
    (#944), where the definition makes each again at the copy. **Ruled 2026-11-30 (the project's owner):
    each is read where the place stands, as a bare
-   relative path there is.** **Not yet built**: the definition moves,
-   and both ports for the folds.
+   relative path there is.** **Built 2026-12-02** in the definition and
+   both ports. The definition asked whether a place's terms hold a
+   relative path at any depth, and copied the place where they did.
+   `Decls.relTarget` in `spec/Aontu/Paths.lean` asks now what the terms
+   hold beneath their top (`Val.underTop`): the members of a map, the
+   elements of a list, a spread's template, the arms of a disjunction
+   and the value of a default, `*x` or `pref(x)`. A place that reads
+   its own place at its top alone, in a call, an operation, a meet, a
+   rider or a generator's source, is no copy, and a path reads its
+   value where it stands. A name used at the top is read by what its
+   bodies hold beneath theirs (`Decls.deepName`), so `%T = {v: ..x}`
+   still copies and `%T = .n + 1` doesn't. The ports read such a place
+   at the target only where the target was made before the path was
+   read: with the path written first each copied the call unmade and
+   made it again at the copy, or failed to, and a fold was made again
+   in either order (#944). A path now waits for a call or an operation
+   still to be made at the top of its target (`pendingCall` in
+   `ts/src/val/RefVal.ts` and `go/ref.go`), a default and a call that
+   reads where it stands, `key()`, `path()`, `move()`, `super()` and
+   `relate()`, aside, and looks through a call that only wraps a
+   value, `close`, `open`, `copy` and the riders, to what it wraps. The
+   data a call reads (`Fn.readsData`) stands at the top whole, a list
+   written there too. A path that waits so, or on a `hide()` or a
+   `type()` still to settle, is reported as the call it waits for is,
+   incomplete, where the second was a reference error and so `invalid`
+   (`waits` on the path, `bagGenable` in `ts/src/val/BagVal.ts`,
+   `genable` in `go/mapval.go`). Rows tp0 and tq0 on of `test/spec/def-path.tsv`,
+   64 cases in the three modes, hold all three to it, each against the
+   value the place holds and the one a copy would make, with four rows of
+   `ref.tsv` for a wrapped map whose member can never be made. Of 135
+   probe documents the three agree on all but three, a place that holds
+   a call at its top and reads its own place beneath as well (#1136). No other row moved, generated or
+   hand-written. #1073 keeps its two other rows,
+   `atom-relation-member-is-a-link-target` and `null-guard-generates`.
 105. **`close()` and a spread's template.** Raised by #1103: the
    definition seals every level `close()` holds, and both ports leave a
    spread's template open. **Ruled 2026-11-30 (the project's owner): it seals the
-   template.** **Not yet built**: both ports move, and the row
-   `self-spread-residue-closed` of the subsume contract is no longer
-   awaited.
+   template.** **Built 2026-12-02** in both ports. The definition's
+   reader seals the literal maps and lists `close()` holds, so each
+   port seals a template written as one: `sealTree` in
+   `ts/src/val/SealVal.ts` and in `go/seal.go` holds it as a sealed
+   copy, a template of its own to the members that met the open one,
+   and the sealed bag meets it again, so a member the value declares
+   meets the seal as one the data adds does. `open()` around the value
+   leaves the template's seal, as `Val.unseal` does, and `open()`
+   around the template holds it open. The parent type of a bag keeps a
+   template written as `close(t)`, sealed, where both ports read it as
+   `any` (`superTemplate`). A template that is a name, a path, a meet
+   or a call is left as written, as the reader leaves it, where a
+   member that arrives so is sealed by both ports: #1124 asks for a
+   ruling. Rows ct0 to ct146 of `test/spec/def-path.tsv`, with
+   `close-seals-a-list-template` on of `test/spec/seal.tsv` and
+   `vet-close-seals-a-template` on of `test/spec/vet.tsv` for the
+   spelling with no inner `close`, which the oracle's printer never
+   writes; the row `self-spread-residue-closed` of the subsume contract
+   is no longer awaited, and no other row changed. One finding has no
+   row: the definition seals a member the sealed value declares before
+   its template reaches it (#1123).
 106. **A path to a `key()` in a generator's template, and to a key a
    generator made.** Raised by #1105, with the first row of #1072: both
    ports read the target's text there, where a written member and a
@@ -3737,17 +3890,150 @@ until the phase that encodes it lands.
    `[{"v": "0"}]`, and `e: $.d.a.k` over `d: pack($.n, {k: key()})` is
    `""`, as the definition answers. A relative path in a map such a
    template copies reads where the instance stands too, and is
-   `no_path` where it names nothing there, as both ports answer. **Not
-   yet built**: both ports move for the key, and the definition for the
-   relative path.
+   `no_path` where it names nothing there, as both ports answer.
+   **Built 2026-12-02** in both ports and the definition. The ports
+   read the target's key only where the target was made before the
+   path was read: a path cleared the mark that has its target read
+   again, the `key()`'s own among them, so the key was read again at
+   the copy with the path written first and not otherwise. A path now
+   keeps every mark of a place where one of them is a call reading
+   where it stands (`placed` in `ts/src/val/RefVal.ts`, `placedCall`
+   in `go/ref.go`), so a `key()` reads the key of the place its path
+   stands in, in either order, with the terms it was met with,
+   `key() & "a"`. The first commit kept the call's own mark alone, and
+   the review found that a literal met with the key was then lost at
+   the copy. A wider test, which also looked through what an operand
+   had read, was tried and taken back: it hid a copy of `hide(key())`
+   and made the keys of data a call had read again. The
+   definition left a generator's template out of the copies
+   (`Val.atUses`), so a path there read the target's value. No written
+   position names an instance, so `Decls.placed` in
+   `spec/Aontu/Paths.lean` now writes out in each template what a use
+   there copies (`Val.inlined`, `Decls.tmplCopy`): what the document
+   writes at the place a path names, or a name's bodies, as written,
+   met with what the data writes there, each instance reading its
+   relative paths where it stands. It does so in the template of an
+   `each`, of a `pack` and of a spread and in a `filter`'s condition,
+   for a path to one place (`fixedPath`), a relative one that climbs
+   out of the template among them, and for a name whose body reads its
+   own place; the data a call reads, a `filter`'s source and a
+   `match`'s scrutinee and pattern stay as written, as outside a
+   template, and so does a use of a definition, whose copy is an
+   instance (#1137). What it writes out has its marks lifted and its
+   declared identity dropped, as a reference copies a value
+   (`Decls.env`): the review found a hidden place staying hidden in
+   the instance. `inlined_checkableA` and `tmplCopy_checkableA`
+   keep the result terms the checker reads. Rows ti0 and tk0 on of
+   `test/spec/def-path.tsv`, 84 cases in the three modes, hold all
+   three to it, each against the value the copy reads at the instance
+   and the one the place holds; 42 of the key rows fail on the ports
+   as they were. No generated row moved. Two hand-written rows did,
+   both read three ways: `ref-reads-generated-key` of
+   `test/spec/gen-key.tsv`, the first row of #1072, now `""`, and
+   `filter-in-pack-member-index` of `test/spec/gen-filter.tsv`, whose
+   condition read the member's `id: key()` by the path `...id` and so
+   reads the key of its own place now, as a written member always did
+   and as the definition always answered; the row names the member's
+   key by `key(3)`, and the old spelling stays as
+   `filter-in-pack-member-path-to-its-key`. Of 216 probe documents the
+   three agree on all but those of four families, which #1137 holds: a
+   path to a member a generator made, a definition used in a template,
+   a path inside one instance to a sibling, and the two spread rows of
+   #1072. Four more are older than this ruling: a spread's template
+   that reads a sibling it supplies (#691), a default written with `*`
+   over such a map in a template (#1138), a relative path as the key
+   of a `pack` (ruling 7 of C2), and a `key()` inside an operation, a
+   call or `hide()`, whose target's key a path in a template still
+   keeps, with two orders where TypeScript and Go part (#1141).
 107. **A path in a `match` result not taken.** Raised by #984 and the
    probe of #1095, whose check is narrower than the definition's. **Ruled 2026-11-30 (the project's owner):
    the definition's rule is the contract.** Every path in
    a result not taken names something in the schema's final tree: a
    sibling conjunct and the taken result count, and the untaken result's
-   own members and the data do not. **Not yet built**: both ports
-   record the references of a result not taken and check them once the
-   passes are done, in place of #1095's check.
+   own members and the data do not. **Built 2026-12-02** in both ports.
+   A `match` evaluated only the result it took, so a path in another
+   was never read. When it selects, it now records the paths of the
+   results it doesn't take, placed where it stands (`taking` in
+   `ts/src/val/MatchFuncVal.ts`, `matchTaking` in `go/generate.go`),
+   and once the passes are done each one that names nothing in the
+   settled tree is `no_path` (`ts/src/unify.ts`, `go/unify.go`), as a
+   link's target is checked there, one record to a path and the
+   place it stands, so two matches met at one place are each held to
+   their own. A trial records none, whatever a call inside it does to
+   the trial's flag: a match made in a `filter`'s condition or in a
+   disjunction's sandbox is no part of the document.
+   `strictRefs` in `ts/src/val/PrefVal.ts` and `go/pref.go` walks a
+   term nothing evaluates for the paths that must name something, as
+   `Decls.strictPaths` does: none at the top of `maybe()`, none in a
+   `filter`'s condition, none that is the data of an `at` at the top of
+   `maybe()`, and no relative one in the template of an `each` or a
+   `pack`, which each member reads. The review found the three points
+   the first commit missed here: the record was kept by place alone,
+   `maybe()` cleared the trial's flag, and `at`'s data wasn't let be. `when` and `nof`
+   report a path in their argument that leads below their own place
+   once the document has settled, where they waited: a check's
+   argument supplies no member, whatever it holds itself
+   (`strictStray`). That is the other half of #984, taken from #1095
+   with the same walk. Probes of the second commit found three more
+   points. Go set the record aside in a check's argument, where
+   TypeScript kept it and the definition holds a `match` there to its
+   results; a `maybe` in a check's argument lost its call once the
+   trial read it, so its path was reported; and an argument's own
+   members counted. A check's trial now carries a flag (`checkArg`,
+   set by `trialArg` in both ports), under which a `maybe` whose path
+   still waits stays a `maybe`. The second review found one more: a
+   path under a rider beneath `maybe()`, as in `maybe(hide($.zz))`,
+   was reported, where `Val.forgiveAt` keeps the forgiveness through
+   a rider and drops it at a default, and the walk now does both.
+   The third review found two. The spelling `path()` takes was read as
+   a path that has to name something, where the definition holds it as
+   an address (`Val.addr`) and reads nothing there: the walk lets a
+   path handed straight to `path()` be, in both ports, and still reads
+   an argument `path()` computes from. And TypeScript and Go parted on
+   a check in a result not taken whose argument is a map, a list, a
+   meet or an operation: TypeScript's instance of the result puts a
+   check's arguments at their positions in its list of them, so a path
+   in one climbed from a level too deep, where Go and the definition
+   read it from the check's place. The TypeScript walk now reads a
+   check's arguments where the check stands (`strictRefs`). A sweep of
+   every built-in call in a result not taken found no other call that
+   takes a spelling.
+   The fourth review found three. A relative path in a link's template
+   was reported, where the definition places the template at the
+   link's target (`plArgs`) and keeps the path for it: the walk lets a
+   relative path in the template of `relate` be, as it does a
+   generator's, and an absolute one still has to name something. A
+   path that climbs off the top was dropped with the paths that have
+   no place yet, and is recorded and reported now, since it names
+   nothing; one with a variable step is still left unread (#1149).
+   And TypeScript read a position the settled list doesn't hold as
+   naming something, where Go and the definition read it as they read
+   a map's member (`namesNothing`). A generator of such documents then
+   ran 900 of them through both ports and the definition: the ports
+   print the same text on every one, and the definition reads 19
+   otherwise, each a generator's template in a result not taken
+   (#1147).
+   Rows up0, uq0 and ur0
+   on of `test/spec/def-path.tsv`, 181 cases in the three modes from
+   `spec/Oracle/UntakenPaths.lean`, hold both ports to the definition,
+   which didn't change; 297 of the 543 fail on the ports as they
+   were. Row i35 of `test/spec/def-gen.tsv` holds a variable step in a
+   result not taken that names something. No other row moved,
+   generated or hand-written. Of 677 probe documents, 553 of which the
+   definition reads, and the 900 generated, the three agree on
+   all but six families: a `match` whose
+   scrutinee the data settles, where the definition reads any path into
+   the place as naming nothing and the ports check the results in the
+   run with the data (#1142), a disjunction inside a result, with a
+   `filter` inside a lone default (#1143), what a check's argument
+   reads below its own place outside `when` and `nof`: in `contains`
+   and `rest`, in a lone default, in an arm or a spread's template,
+   and under `maybe` beside a value (#1146), a generator's template in
+   a result not taken, which the definition reads at the members the
+   result taken holds (#1147), a link written alone, whose template's
+   paths the ports read where it stands (#1148), and a path with a
+   variable step (#1149). #1095 is superseded, and
+   #1096, stacked on it, still wants its own branch from `main`.
 
 108. **`at` under `maybe` beyond its whole argument.** Raised 2026-11-27
    by the definition of `at` (C1 of the lang refinement plan). In
@@ -3833,6 +4119,82 @@ until the phase that encodes it lands.
    engines to it below the root. At the root `$."%a"` the definition
    reads the key `%a`, where both engines keep `alias_in_path`, the
    alias slot; that reading has no row.
+113. **Several defaults of one value under a call.** Raised by #1108
+   while building ruling 99. A term can hold several arms that are all
+   one value: `*1 & *1`, `*1 & (1 | string)`, `*1 | **1`. Both ports
+   compute a call over those, by how many members their meet leaves,
+   and wait on a written `*1 | 1`. The definition waits on all of
+   them. **Ruled 2026-12-01 (the project's owner): by value.** Where
+   every arm holds one value, a call reads that value, whatever the
+   ranks and whoever wrote the arms; the parent type a lone preference
+   stands for is no arm. `(*1 | integer) + 1` still waits, as ruling 99
+   has it, since those arms differ. **Built 2026-12-02** in the
+   definition and both ports. `Val.oneValue` in
+   `spec/Aontu/Verdict.lean` reads a normal form whose arms all hold
+   one value as that value, through the layers a meet nests
+   (`Val.armValues`), with the parent type the meet marks left out, and
+   `Val.operand` reads every operand through it, in place of
+   `Val.lonePref`. Each port reads an operand so in one place,
+   `operandOf` in `ts/src/val/operand.ts` and `unpref` in `go/op.go`,
+   for `+`, the calls on numbers, the folds, `sort` and `join`. Two
+   ranks of one value met, `*1 & **1`, read as `1` too, and a written
+   `*1 | integer` still waits: to tell the two apart, each port's
+   ranked meet marks the parent type it leaves beside the defaults
+   (`parentType`), as the definition's meet does. A marked member is no
+   arm of a disjunction the term reaches, as ruling 89 reads a lone
+   default: over `p: *1 & **1`, `q: $.p | string` took `7` in both
+   ports and refuses it now, as the definition did. Rows ov0 to ov209
+   of `test/spec/def-path.tsv`; rows po51 and po66, which held the
+   waiting on `(*1 | integer) & 1`, moved with the ruling, and no other
+   generated row changed. Four findings have no row: the definition
+   loses the mark by the order of a three-way meet (#1116), it marks a
+   written alternative met with a weaker lone default (#1117), `upper`
+   over a default a meet folds away needs a ruling (#1118), and both
+   ports refuse a default as the count of `range`, which the
+   definition reads (#1119).
+114. **A list that reaches an arm, a pattern or a condition another
+   way.** Raised by #1112 while building ruling 103. A list literal
+   written as an arm of a disjunction, in a pattern of `match` or in
+   the condition of `filter` is its own length. A list that arrives by
+   a name, a path, `open()` or `copy()` is its own length in both ports
+   in an arm and in a `match` pattern, and open in a `filter`
+   condition, as a meet there is. The definition reads it open
+   everywhere, since its reader seals only a literal written there.
+   **Ruled 2026-12-01 (the project's owner): its own length, however it
+   got there**, as ruling 89 reads a default that reaches a
+   disjunction. **Built 2026-12-02** in the definition and both ports.
+   By the time an arm, a pattern or a condition is read, a name and a
+   path are their bodies and `copy()` is made, so a list that arrived
+   another way stands there as an open list, where one written there
+   is sealed by the reader. `Decls.ownLengths` in
+   `spec/Aontu/Verdict.lean` meets such a term with the lengths its
+   normal form holds (`Val.lengths`), through maps, lists, meets and
+   `open()`, and `Decls.armStands`, `selectArm`, `certainArm` and
+   `filterTakes` read through it. Each port reads a `filter` condition
+   before it tests the length (`FilterFuncVal.resolve` in
+   `ts/src/val/FilterFuncVal.ts` and `filterFunc` in `go/generate.go`),
+   as `match` already read a pattern. Rows ol0 to ol59 and om0 to om101
+   of `test/spec/def-path.tsv`; no other generated row changed, and no
+   hand-written row held the open reading. One finding has no row: a
+   list shorter than a list arm is refused by both ports and
+   incomplete in the definition, the arm written as a literal too
+   (#1121).
+115. **A preferred arm left alone.** Raised by #1107 while building
+   ruling 99. Where a meet or a dead arm leaves a disjunction its one
+   preferred arm, both ports read what is left as the preference alone,
+   with its parent type, so `(*1 | string) & integer` takes `2`, which
+   one side of the meet refuses. The definition keeps the arm at its
+   rank with no parent type, as ruling 89 reads an arm, and refuses the
+   `2`. **Ruled 2026-12-01 (the project's owner): the ports move**, as
+   they did for `*1 | *1` (#971). A call still reads the arm as its
+   value (ruling 99). **Built 2026-12-02** in both ports. Where a
+   disjunction's meet leaves one member and that member is a
+   preference, each port hands it back with its own value as its
+   parent type (`armAlone`), keeping its rank, its riders and its
+   records, so data outside the arm is refused and a call still reads
+   the default. The definition already answered so. Rows aa0 to aa86
+   of `test/spec/def-path.tsv`; no other generated row changed, and no
+   hand-written row held the wider reading.
 
 113. **Both arms missing under `maybe`.** Raised 2026-11-30 by the
    definition's agent while building decision 108: `maybe($.m.b | $.m.c)`,

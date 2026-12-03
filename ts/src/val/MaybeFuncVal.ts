@@ -25,8 +25,7 @@ class MaybeFuncVal extends FuncBaseVal {
 
   forgives = true
 
-  // A reference that has not resolved YET is not a reference to
-  // nothing.
+  // A reference that has not resolved YET is not a reference to nothing.
   staged = true
 
   constructor(
@@ -42,8 +41,7 @@ class MaybeFuncVal extends FuncBaseVal {
   }
 
 
-  // Null so the base drives nothing: it would drive on the CALLER's
-  // context, where NilVal.make records the miss before resolve runs.
+  // Null so the base drives nothing: on the CALLER's context NilVal.make records the miss before resolve runs.
   prepare(_ctx: AontuContext, _args: Val[]) {
     return null
   }
@@ -54,20 +52,20 @@ class MaybeFuncVal extends FuncBaseVal {
       return this.residuate(peer, ctx)
     }
 
-    return super.unify(peer, ctx)
+    const out = super.unify(peer, ctx)
+    // In a check's argument a path that still waits keeps its maybe(), which the check reads.
+    return true === (ctx as any).checkArg && !out.done && !out.isNil ? this.residuate(peer, ctx) : out
   }
 
 
   resolve(ctx: AontuContext, args: Val[]) {
-    // Cloned rather than swapped and restored, which is the
-    // own-property hazard trialUnify documents at length.
+    // Cloned rather than swapped and restored, the own-property hazard trialUnify documents at length.
     const sink: Val[] = []
     const actx = ctx.clone({ err: sink, collect: true })
     ;(actx as any)._trialMode = false
     const out = unite(actx, args[0], top(), 'maybe')
 
-    // ONLY a missing referent. A conflict inside the argument stays
-    // the document's error, and so does a path deeper in it that names nothing.
+    // ONLY a missing referent: a conflict inside the argument, or a deeper path that names nothing, stays an error.
     const at = args[0].path
     const inside = at.length < out.path.length && at.every((p, i) => p === out.path[i])
     if (out.isNil && 'reference' === (out as any).class && !inside) {

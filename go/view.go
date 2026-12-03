@@ -270,20 +270,6 @@ func viewTriples(graph Graph, at string, loss *[]ViewLoss) []viewTriple {
 		sort.Strings(hidden)
 		*loss = append(*loss, ViewLoss{Code: "hidden_contribution", Count: len(hidden), Detail: hidden})
 	}
-	// A link under an UNRESOLVED DISJUNCTION is not an edge,
-	// and the figure says so rather than dropping it in silence: the
-	// document has not decided, and a drawing that quietly picked an arm
-	// would be inventing the decision.
-	undecided := []string{}
-	for _, p := range graph.Disjunct {
-		if viewUnder(p, at) {
-			undecided = append(undecided, p)
-		}
-	}
-	if 0 < len(undecided) {
-		*loss = append(*loss, ViewLoss{Code: "edges_in_disjunct",
-			Count: len(undecided), Detail: undecided})
-	}
 	out := []viewTriple{}
 	for _, t := range seen {
 		out = append(out, t)

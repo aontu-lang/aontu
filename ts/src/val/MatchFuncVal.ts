@@ -12,7 +12,7 @@ import {
 
 import { makeNilErr } from '../err'
 import { top } from './top'
-import { prefInnerPeg } from './PrefVal'
+import { prefInnerPeg, strictRefs } from './PrefVal'
 import { FuncBaseVal, feeding, trialUnify, sameMembers } from './FuncBaseVal'
 import { repathInstance } from './Val'
 import { readsPlace } from './ConstraintVal'
@@ -125,7 +125,10 @@ class MatchFuncVal extends FuncBaseVal {
     for (let i = 1; i < last; i += 2) {
       const arg: Val = this.peg[i]
       if (!arg.done) {
-        this.peg[i] = arg.unify(top(), feeding(readsPlace(arg, this.path) ? held : ctx, this.path))
+        // A pattern that is a path reads its target where the target stands, as the scrutinee does.
+        const pctx: any = feeding(readsPlace(arg, this.path) ? held : ctx, this.path)
+        pctx.argsnap = true
+        this.peg[i] = arg.unify(top(), pctx)
       }
       ready = ready && true === this.peg[i].done
     }
@@ -154,6 +157,30 @@ class MatchFuncVal extends FuncBaseVal {
   }
 
 
+  // The paths of the results not taken still have to name something once the document settles (ruling 107).
+  private taking(ctx: AontuContext, args: Val[], taken: number): Val {
+    const untaken: Map<string, any> | undefined = (ctx as any).untaken
+    if (undefined !== untaken) {
+      const last = args.length - (this.hasDefault() ? 1 : 0)
+      const results: number[] = this.hasDefault() ? [last] : []
+      for (let ri = 2; ri < last; ri += 2) {
+        results.push(ri)
+      }
+      for (const ri of results.filter((ri) => ri !== taken)) {
+        strictRefs(placed(args[ri], ctx), (ref: any, at: any[]) => {
+          const to = ref.plainRefPath(at)
+          // A path of written steps that has no place climbs off the top, and names nothing.
+          if (undefined !== to || ref.peg.every((p: any) => 'string' === typeof p)) {
+            // One record to a path and its place, whichever match holds it.
+            untaken.set(at.join('\u0000') + '\u0000\u0000' + (to ?? ['\u0000']).join('\u0000'), { ref, to, at })
+          }
+        })
+      }
+    }
+    return placed(args[taken], ctx)
+  }
+
+
   resolve(ctx: AontuContext, args: Val[]) {
     const scrutinee: Val = effectiveScrutinee(args[0])
     const dflt: Val | undefined = this.hasDefault() ?
@@ -173,7 +200,7 @@ class MatchFuncVal extends FuncBaseVal {
         !sealedMiss(pattern, own) && admitsSettled(ctx, pattern, output, own, this.path)
       if (undefined !== admits) {
         if (admits) {
-          return placed(args[i + 1], ctx)
+          return this.taking(ctx, args, i + 1)
         }
         continue
       }
@@ -183,12 +210,12 @@ class MatchFuncVal extends FuncBaseVal {
       // untouched for the next document that reads its canon.
       const met = trialUnify(ctx, scrutinee.clone(ctx), pattern.clone(ctx))
       if (undefined !== met && (sameMembers(scrutinee, met, ctx, true) || (open && below(args[0], pattern)))) {
-        return placed(args[i + 1], ctx)
+        return this.taking(ctx, args, i + 1)
       }
     }
 
     if (undefined !== dflt) {
-      return placed(dflt, ctx)
+      return this.taking(ctx, args, args.length - 1)
     }
 
     return makeNilErr(ctx, 'match_none', this, undefined, 'resolve', {

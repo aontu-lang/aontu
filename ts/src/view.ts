@@ -380,12 +380,6 @@ function triplesOf(
       detail: hidden.sort(cmpCodePoint),
     })
   }
-  const undecided = (graph.disjunct ?? []).filter((p) => under(p, at))
-  if (0 < undecided.length) {
-    loss.push({
-      code: 'edges_in_disjunct', count: undecided.length, detail: undecided,
-    })
-  }
   const out = [...seen.values()].sort((a, b) =>
     cmpCodePoint(a.from, b.from) || cmpCodePoint(a.key, b.key)
     || cmpCodePoint(a.to, b.to))

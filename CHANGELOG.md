@@ -21,6 +21,658 @@ error's frame, `model why` and the language servers' sites, now quotes a
 segment spelled as an alias name, `$."%a"` and `$.p."%a"`, where it
 printed `$.%a`, so the printed form reads back as the same key.
 
+
+### A path in a `match` result not taken, and under `when` and `nof`, has to name something
+
+#984, ruling 107. Both ports. Every path a document writes has to name
+something in the schema's own tree, wherever it's written, and the
+engines never read three places: a result a `match` doesn't take, and
+an argument of `when` or `nof`. The definition always answered `error`
+there.
+
+| Document | Both engines before | Now, as the definition answers |
+|---|---|---|
+| `x: match(1, 2, {a: 1, b: .d}, 3)` | `valid` | `error`, `no_path` |
+| `x: match(1, 2, {a: $.zz}, {a: 1})` | `valid` | `error` |
+| `x: match(1, 2, {a: .d, d: 5}, {a: 1})`, the result's own member | `valid` | `error` |
+| `x: match(1, 2, {a: .d}, {a: 1}) & {d: 2}`, a sibling supplies it | `valid` | `valid` |
+| `x: match(1, 2, {a: .d}, {a: 1, d: 3})`, the result taken supplies it | `valid` | `valid` |
+| `x: match(1, 2, {a: .d}, {a: 1})` over the data `{"x": {"d": 2}}` | `valid` | `error` |
+| `x: when(true, {a: 1, b: .d}, 2)` | `incomplete` | `error` |
+| `x: nof(1, {a: 1, b: .d})` | `incomplete` | `error` |
+| `x: when(true, {a: .b, b: 1}, 2)`, the argument's own member | `incomplete` | `error` |
+| `x: when(true, {a: maybe(.zz)}, 2)`, forgiven | `incomplete` | `incomplete` |
+| `x: when(true, {a: match(1, 2, $.zz, 1)}, 2)` | `incomplete` | `error` |
+| `x: match(1, 2, path($.zz), 1)`, a spelling, which reads nothing | `valid` | `valid` |
+| `x: match(1, 2, {q: when(true, {a: ..d}, 2)}, {}) & {d: 1}`, a check's argument stands where the check does | `valid` | `valid` |
+| `x: match(1, 2, relate({a: .b, b: 1}), 1)`, a link's template, read at its target | `valid` | `valid` |
+| `x: match(1, 2, ...zz, 1)`, a path that climbs off the top | `valid` | `error` |
+| `x: match(1, 2, [{a: .b}], [])`, an element the result taken doesn't hold | `valid` | `error` |
+
+**A typo in a path inside a branch that isn't taken is now reported**,
+at the place the path stands, as `no_path`. A sibling conjunct and the
+result taken count as supplying a member, and the result's own members
+and the data don't, since the result isn't there.
+
+When a `match` selects, it records the paths of the results it doesn't
+take, placed where it stands (`taking` in `ts/src/val/MatchFuncVal.ts`,
+`matchTaking` in `go/generate.go`). Once the passes are done, each that
+names nothing in the settled tree is an error (`ts/src/unify.ts`,
+`go/unify.go`), each match held to its own results where two meet at
+one place. A trial records none, so a `match` in a `filter`'s condition
+counts for nothing, while one in a check's argument is part of the
+document and is held to its results. `when` and `nof` report a path in
+their argument that leads below their own place once the document has
+settled: a check's argument supplies no member, whatever it holds
+itself. Some paths are let be, as the definition lets them: one at the
+top of `maybe()`, under a rider such as `hide` there and in a check's
+argument too, the data of an `at` there, one in a `filter`'s condition,
+and a relative one in the template of an `each` or a `pack`, which each
+member reads (`strictRefs` in `ts/src/val/PrefVal.ts` and
+`go/pref.go`). A default beneath `maybe()` isn't let be, as it isn't
+where it is read. The spelling `path()` takes is no path to read, so
+`path($.zz)` stands wherever it's written, while a path in an argument
+`path()` computes from still has to name something. A check in a result
+not taken has its argument where the check stands, as one that is read
+has, so a path in a map, a list or an operation there climbs from the
+check's place. A link's template lands at its target, so a relative
+path in the template of `relate` is let be as a generator's is, while
+an absolute one still has to name something. A path that climbs off the
+top has no place and names nothing. A list's positions count as a map's
+members do: a path through an element the settled list doesn't hold
+names nothing.
+
+Rows up0, uq0 and ur0 on of `test/spec/def-path.tsv` hold both engines
+to it, 181 documents in the three modes, and no other row moved. Row
+i35 of `test/spec/def-gen.tsv` holds a variable step in a result not
+taken, which stands where it names something. The definition didn't
+change.
+
+Where the data settles the scrutinee, the results are checked in the
+run with the data, so a path nothing supplies is `invalid` there and
+not `error`, and the definition reads more as an error than it should
+beside such a `match` (#1142). A disjunction inside a result still lets
+its arm fail, as a member's does (#1143). `contains` and `rest` don't
+make the check `when` and `nof` do, and neither does a check inside a
+lone default (#1146). The definition reads a generator's template in a
+result not taken at the members the result taken holds, where both
+engines read none (#1147). A link written alone still reads its
+template's paths where it stands (#1148). A path with a variable step
+in a result not taken isn't checked yet (#1149). #1095, the first
+attempt at this, is superseded.
+
+### The @tabnas packages move to the set multisource 0.6.4 needs
+
+Both ports. `@tabnas/multisource` moves to 0.6.4, in `ts/package.json` and
+as `github.com/tabnas/multisource/go` v0.6.4 in `go/go.mod`, with the
+versions its Go module requires: parser 0.12.11, jsonic 0.7.8, path 0.3.13,
+json 0.5.16 and directive 0.5.13, pinned alike in both manifests. In
+TypeScript, multisource 0.6.4's file resolver keeps win32 path rules for a
+native path when a file system is injected, as `@voxgig/model` injects one
+(voxgig/sdkgen#433). The Go port reads files through its own resolver and
+does not take that path. No aontu code changes.
+
+### A copy in a template reads where its instance stands, and a path to a `key()` where the path stands
+
+#1105, ruling 106. Both ports and the definition. An instance of a
+template is where its paths stand, so a path a template holds makes a
+copy at each instance, as a path a member holds makes one there
+(ruling 26). The three read it two ways before, and the engines'
+answer for a `key()` turned on the order the document was written in.
+
+| Document | Both engines before | The definition before | Now, in all three |
+|---|---|---|---|
+| `src: {a: {n: key()}}`, `xs: each([1], {v: $.src.a.n})` | `[{v: "a"}]` | `[{v: "0"}]` | `[{v: "0"}]` |
+| the same with `xs` written first | `[{v: "0"}]` | `[{v: "0"}]` | `[{v: "0"}]` |
+| `n: [a]`, `d: pack($.n, {k: key()})`, `e: $.d.a.k` | `"a"` | `""` | `""` |
+| `src: {w: 1, a: {v: ..w}}`, `c: {d: each([1], {w: 5, x: $.src.a})}` | `x: {v: 5}` | `x: {v: 1}` | `x: {v: 5}` |
+| `src: {w: 1, a: {v: ..w}}`, `c: {w: 2, d: each([1], {x: $.src.a})}` | `no_path` | `x: {v: 1}` | an error |
+| `src: {w: 1, a: {v: ..w}}`, `c: {d: {&: {x: $.src.a}, m: {w: 5}}}` | `x: {v: 5}` | `x: {v: 1}` | `x: {v: 5}` |
+
+**A path to a `key()` now reads the key of the place the path stands
+in, in either order**, in a template as in a written member, which
+always read so. A template that named its own `id: key()` by a path
+read the member's key only by that order, and reads its own place's
+key now: in `pack($.folders, {id: key(), kids: filter($.folders,
+{parent: ...id})})` the condition keeps nothing. Name the key from
+where it's needed instead, `{parent: key(3)}`, three levels up from the
+condition's member.
+
+In each engine a path cleared the marks that have its target read again
+where the copy stands, the mark of a `key()` among them, so a key
+already made was kept and one still to make was made at the copy. A
+path now keeps every mark of a place where one of them is a call
+reading where it stands (`placed` in `ts/src/val/RefVal.ts`,
+`placedCall` in `go/ref.go`), so the copy makes the whole place again:
+a term the key was met with meets the copy's key too, and
+`src: {a: {n: key() & "a"}}` read by `each([1], {v: $.src.a.n})` is an
+error, as it is in a written member.
+
+The definition left a generator's template out of its copies, so a path
+there read its target's value. No written position names an instance,
+so `Decls.placed` in `spec/Aontu/Paths.lean` writes out in each
+template what a use there copies (`Val.inlined`, `Decls.tmplCopy`):
+the terms the document writes at the place, or a name's bodies, as
+written, met with what the data writes there, with their marks lifted
+as a reference lifts them, so a hidden place shows in the instance.
+Each instance then reads their relative paths where it stands, as it
+reads the template's own.
+That holds for the template of an `each`, of a `pack` and of a spread,
+and for a `filter`'s condition, where a copy that named nothing made
+the document an error and now refuses the member, as a path written
+there does. `inlined_checkableA` and `tmplCopy_checkableA` keep the
+result terms the checker reads.
+
+Rows ti0 and tk0 on of `test/spec/def-path.tsv` hold all three to it,
+84 documents in the three modes, each against the value the copy reads
+at the instance and the one the place holds; 42 of the rows fail on the
+engines as they were, and no other generated row moved. Two
+hand-written rows moved: `ref-reads-generated-key` of
+`test/spec/gen-key.tsv`, the third document above, and
+`filter-in-pack-member-index` of `test/spec/gen-filter.tsv`, which
+names the key by `key(3)` now, its old spelling kept as
+`filter-in-pack-member-path-to-its-key`.
+
+Four families are left, where a copy in or into a template still reads
+differently (#1137): a path to a member a generator made, a definition
+used in a template, a path inside one instance to a sibling, and a
+spread that is a bare path to a map that holds a `key()`. A default
+written with `*` over such a map in a template fails in both engines,
+whatever it copies (#1138). A `key()` inside an operation, a call or
+`hide()` still reads as the target's key through a path in a template,
+and TypeScript and Go part on two orders of it (#1141).
+
+### A path reads a call or an operation at the top of a place where the place stands
+
+#1073, ruling 104. The definition and both ports. A place that computes
+its own value, by a call or an operation over a relative path, is read
+where it stands by a path that names it, as a place that is itself a
+relative path always was. With `n: 10`, `x: {n: 1, m: .n + 1}` and
+`y: $.x.m`, `y` is 2, the value at `x.m`, and never 11, the sum made
+again beside the root's `n`.
+
+The three read it three ways before. The definition made each such call
+again at the copy. Both engines read it at the target where the target
+was made before the path was read, and otherwise copied the call unmade
+and made it again at the copy, so the answer turned on the order the
+document was written in. And both made a fold again in either order.
+
+| Document, with `n: 10` or `l: [9, 4]` at the root | `y` in both engines before | `y` in the definition before | `y` now, in all three |
+|---|---|---|---|
+| `x: {n: 1, m: .n + 1}`, `y: $.x.m` | 2 | 11 | 2 |
+| `y: $.x.m`, `x: {n: 1, m: .n + 1}` | 11 in Go, an error in TypeScript | 11 | 2 |
+| `x: {l: [3, 1], t: sum(.l)}`, `y: $.x.t` | 13 | 13 | 4 |
+| `x: {n: 1, m: *(.n + 1)}`, `y: $.x.m` | 11 | 11 | 11 |
+| `x: {n: 1, m: {k: ..n + 1}}`, `y: $.x.m` | `{k: 11}` | `{k: 11}` | `{k: 11}` |
+
+**A path to a place that computes its value now reads that value, in
+either order**, for an operation, a call, `sum`, `least`, `greatest`,
+`sort`, `pick` and `join`, a meet, a hidden value, a use of a name, and
+`each`, `pack`, `filter` and `match` over a relative path. What the
+place holds beneath its top is still read again where the copy stands:
+a member of a map, an element of a list, and a default, `*x` or
+`pref(x)`, as the last two rows show. To have a fold made again beside
+the copy, write it in a member, `x: {t: {v: sum(..l)}}`, and name the
+map.
+
+In the definition `Decls.relTarget` in `spec/Aontu/Paths.lean` asks
+what a place's terms hold beneath their top (`Val.underTop`) where it
+asked whether they held a relative path at all, and a name used at the
+top is read by what its bodies hold beneath theirs (`Decls.deepName`).
+In each engine a path waits for a call or an operation still to be made
+at the top of its target (`pendingCall` in `ts/src/val/RefVal.ts` and
+`go/ref.go`), a default and a call that reads where it stands, `key()`,
+`path()`, `move()`, `super()` and `relate()`, aside. A call that only
+wraps a value, `close`, `open`, `copy`, `hide`, `type`, `meta`,
+`deprecate` or `ident`, computes nothing of its own, so the path looks
+through it: a sealed map is copied, its members read again where the
+copy stands, and `copy(.n)` waits as `.n` does. The data a call reads,
+the bag of a fold or the source of a generator, is its operand whole,
+so `t: sum([..a, 2])` is read where `t` stands.
+
+Where the data has yet to supply an operand, the call can't be made
+and the path waits with it. `aontu vet` reports such a path as it
+reports the call, `mapval_no_gen`, so the document is `incomplete`, as
+the definition reads it. A path that waited on a hidden value,
+`m: hide(.n + 1)`, was reported as a reference that names nothing, and
+the document as `invalid`.
+
+Rows tp0 and tq0 on of `test/spec/def-path.tsv` hold the three to it,
+64 cases in the three modes, each against the value the place holds
+and the one a copy would make, with the path written before its target
+too, and four rows of `test/spec/ref.tsv` hold a wrapped map whose
+member can never be made. No other row changed, generated or
+hand-written. Of 135 probe documents the three agree on all but three,
+a place that holds a call at its top and reads its own place beneath as
+well, which is older than this change and filed as #1136.
+
+#1073 keeps its two other rows, a link to a member of a relation and a
+recursion guarded by a default.
+
+### `view`, `reaches` and `graph` read every arm where none is preferred
+
+#1061, ruling 102. Both ports. A link in an arm of a disjunction with
+no preferred arm is an edge now, for `aontu view`, `aontu reaches` and
+the library's `graph`, as it was for `aontu relations` and is in the
+definition. Both engines left such a link undecided: `graph` listed
+its position under `disjunct`, `view` reported it as the loss
+`edges_in_disjunct`, and `reaches` didn't cross it. A graph atom in
+such an arm declares for `view` too, as it did for `relations`.
+
+With `b: {}`:
+
+| Document | Asked | Both engines before | Now |
+|---|---|---|---|
+| `a: {x: [&: relate(), path($.b)] \| 1}` | `graph` | no edge, `disjunct: ["$.a.x.0"]` | one edge, `$.a` to `$.b` |
+| the same | `reaches '$.a' '$.b'` | `unreachable` | `reaches` |
+| the same | `view tree` | nothing drawn, loss `edges_in_disjunct` | `a` over `b`, no loss |
+| `a: {x: *[&: relate(), path($.b)] \| 1}` | `graph` | one edge | one edge |
+
+**The `disjunct` list of the library's graph and the `edges_in_disjunct`
+loss of `view` are gone**, since nothing is left undecided. In Go the
+field `Graph.Disjunct` is removed, and in TypeScript the optional
+`disjunct` of `Graph`. A caller that read either reads `edges`.
+
+One reading serves every verb now (`walk` in `ts/src/graph.ts`,
+`graphWalk` in `go/graph.go`): a disjunction as the arms generation
+picks, its default or every arm where none is preferred. That is what
+`Val.edges` and `Val.graphDecls` read in `spec/Aontu/Graph.lean`, so
+the definition doesn't move.
+
+**`reaches` takes a node inside an arm as an endpoint.** Its lookup
+went through maps and lists alone, so a node that an edge starts from
+inside a disjunction named no node: `reaches '$.a.x.n' '$.b'` was
+`refer_unresolved` over `a: {x: *{n: {d: relate() & [path($.b)]}} | 1}`,
+with that node in its own list of the nodes with links. The lookup
+reads the arms the walk reads now, a default's or every arm where none
+is preferred, and still refuses a node in the arm a default leaves.
+
+**An edge that two arms write at one position is one edge.** The walk
+listed it once for each arm, so `aontu relations` reported its finding
+twice. It reports it once now, and `view` counts one position, where
+it would have reported `edges_deduped` for a single one. An edge hidden
+in one arm and shown in another is still two entries.
+
+Seven rows of `test/spec/graph.tsv` and one of `test/spec/view.tsv`
+change, the ones that held such a link as undecided, and two of them
+take a new name, `edge-in-an-arm-where-none-is-preferred` and
+`links-in-two-arms-are-both-edges`. Nine rows of `graph.tsv`, two of
+`view.tsv`, nine of `test/spec/reach.tsv` and one of
+`test/spec/relation.tsv` are new. The 16 graph rows hold the edges the
+definition gives for each document.
+
+### The definition states how two records meet
+
+Rule 052, ruling 100. The definition. Two `meta()` records that reach
+one value meet as their union, and so do two `deprecate()` records:
+each key holds every value either record holds, each once, the keys and
+each key's values in code-point order. A `meta()` record's values are
+told apart and ordered by their canon text. A `deprecate()` record
+holds its `msg`, `use` and `since` where each is a string, and orders
+them as the strings they are: `"q` comes before `Z` there, and after it
+in a `meta()` record, whose canon text escapes the quote. Both engines
+have read them so, and only their hand-written rows said it.
+
+`Record.union` in `spec/Aontu/Annotation.lean` is that union, and
+`Record.unionTexts` the union as canon writes it.
+`Record.unionTexts_comm` proves it the same in either order,
+`Record.unionTexts_idem` that a record arriving twice changes nothing,
+and `Record.union_texts` that the values are the ones the texts spell.
+The meet leaves each rider's record as a layer on the value, which
+`Val.riderRecords` reads, and `Record.layers` writes a union back as
+canon does, the first record holding each key's first value: `meta`
+with a record to each layer, `deprecate` as a call to each.
+`Data.canon?` is the canon text of a record's value where the
+definition states it: an integer, a string as JSON writes it, a
+boolean, `null`, and a list and a map of those. `Rider.recordText` is
+the text each kind of record meets by, and `Record.deprecation` what a
+`deprecate()` record holds.
+
+Rows rd0 on of `test/spec/def-gen.tsv` hold both engines to it, 35
+documents, each with the canon both must write. They are the first
+`canon` rows the oracle generates. Neither engine moves.
+
+Two things are not stated yet: the canon text of a number that is no
+integer, and how the arms of a disjunction pool their records where one
+drops as another's duplicate.
+
+### The definition seals the value a bare `close()` ends up with
+
+#998, ruling 98. The definition. A bare `close()` seals the value its
+place ends up with, whichever call made it, and a path that copies the
+place copies it sealed. Both engines already read the two cases #998
+raised so, and the definition parted from them: its seal stopped at a
+call, and a path took the term of the first round to reach its target,
+which held no seal yet.
+
+With `b: {x: 1}`:
+
+| Document | Data | Both engines | The definition before | The definition now |
+|---|---|---|---|---|
+| `a: close() & $.b`, `c: $.a` | `{"c": {"x": 1, "y": 2}}` | `invalid` | `valid` | `invalid` |
+| `a: close() & copy($.b)` | `{"a": {"x": 1, "y": 2}}` | `invalid` | `valid` | `invalid` |
+| `a: close() & copy({x: 1}) & {y: 2}` | `{"a": {"x": 1, "y": 2}}` | `valid` | `error` | `valid` |
+| `%T = type({m: copy({x: 1})})`, `v: %T` | `{"v": {"m": {"x": 1, "y": 2}}}` | `invalid` | `valid` | `invalid` |
+| `a: close() & $.b`, `c: open() & $.a` | `{"c": {"x": 1, "y": 2}}` | `valid` | `valid` | `valid` |
+
+A seal reads a `copy`, `super` or `pref` call as the call's argument
+(`Val.argOf` in `spec/Aontu/Alias.lean`), so it takes the keys the
+call's value declares, at every level and for a definition's instance
+too. Where a path no round has read yet stands at a place a bare
+`close()` seals, `Val.atPlace` leaves the directive on the term, and
+`Val.settle` applies it where a path's copy of the place is read, as a
+seal on the value, so a bare `open()` beside the copy still lifts it.
+
+Rows sv0 on of `test/spec/def-path.tsv` hold the three to it, 30 cases
+in the three modes, proved exact for the definition. No other generated
+row changed, and neither engine moves.
+
+What is left of the ruling is filed as #1128. Both engines leave a
+member open that arrives by a path beneath the sealed place, and a
+`match` beside the directive. The definition leaves a call whose value
+is a choice unsealed. All three leave a generator beside the directive
+open.
+
+### `close()` seals a spread's template
+
+#1103, ruling 105. Both ports. `close(v)` seals every map and list
+beneath `v`, and the definition's reader takes a spread's template as
+one of those levels. Both engines stopped at it, so a member a template
+reached could hold keys the template never declared, and
+`close({&: {port: integer}})` and `close({&: close({port: integer})})`
+were two documents. A template written as a map or a list is sealed
+with the rest now, and the two are one document, with one hash.
+
+| Document | Data | Both engines before | Now, and the definition |
+|---|---|---|---|
+| `v: close([&: {a: integer}])` | `{"v": [{"a": 1, "b": 2}]}` | `valid` | `invalid` |
+| `v: open(close({&: {a: integer}}))` | `{"v": {"k": {"a": 1, "b": 2}}}` | `valid` | `invalid` |
+| `v: close({&: {a: integer}, k: {b: 2}})` | `{}` | `incomplete` | `error` |
+| `v: *close([&: {a: integer}])` | `{"v": [{"a": 1, "b": 2}]}` | `valid` | `invalid` |
+| `v: close([&: open({a: integer})])` | `{"v": [{"a": 1, "b": 2}]}` | `valid` | `valid` |
+
+**A sealed list or map with a template written in place refuses a key
+the template lacks now**, in a member the data adds and in one the
+value declares. Write the template under `open()`, as the last row
+does, to keep its members open. `open()` around the whole value lifts
+the value's seal and leaves the template's, as it left a seal the
+template wrote itself.
+
+A template that is a name, a path, a meet or a call is left as it is
+written, as the definition's reader leaves it. A member that arrives
+one of those ways is sealed in both engines, so the two positions part
+there, and #1124 asks which way it should go.
+
+Each engine holds the sealed template as a sealed copy of the literal
+(`sealTree` in `ts/src/val/SealVal.ts` and in `go/seal.go`), and the
+sealed bag meets it again, so the members it already holds meet the
+seal too. The parent type of a map or a list keeps a template written
+as `close(t)` now, sealed, where both engines read it as `any`
+(`superTemplate` in `ts/src/val/SuperFuncVal.ts` and in `go/func.go`):
+`v: *[&: close({a: integer})]` took `[{"a": "s"}]`, and refuses it now,
+as the definition does.
+
+Rows ct0 on of `test/spec/def-path.tsv` hold the three to it, 49 cases
+in the three modes, with `close-seals-a-list-template` on of
+`test/spec/seal.tsv` and `vet-close-seals-a-template` on of
+`test/spec/vet.tsv` for the spelling with no inner `close`. The row
+`self-spread-residue-closed` of the subsume contract is no longer
+awaited. No other row changed, generated or hand-written.
+
+One finding is filed with no row: the definition seals a member the
+sealed value declares before the template reaches it, so
+`close({&: {a: integer}, k: {}})` is an error there and `k: {a:
+integer}` in both engines (#1123).
+
+### A list is its own length however it reaches an arm, a pattern or a condition
+
+#1112, ruling 114. Both ports and the definition. A list literal
+written as an arm of a disjunction, in a pattern of `match` or in the
+condition of `filter` is its own length. A list that reached one of
+those places by a name, a path, `open()` or `copy()` read differently
+in the three: both engines held it to its own length in an arm and in
+a `match` pattern and read it open in a `filter` condition, and the
+definition read it open everywhere. It is its own length in all of
+them now, as ruling 89 reads a default that reaches a disjunction.
+
+With `%P = [integer]`:
+
+| Document | Both engines before | The definition before | Now, all three |
+|---|---|---|---|
+| `x: %P \| string` against `{"x": [1, 2]}` | `invalid` | `valid` | `invalid` |
+| `match([1, 2], %P, "hit", "miss")` | `"miss"` | `"hit"` | `"miss"` |
+| `filter([[1], [1, 2]], %P)` | `[[1], [1, 2]]` | `[[1], [1, 2]]` | `[[1]]` |
+| `filter([[1], [1, 2]], [integer] & list)` | `[[1], [1, 2]]` | `[[1]]` | `[[1]]` |
+
+A path, `open([integer])` and `copy([integer])` read as the name does,
+and so does a list in a member of a map or an element of a list that
+stands there. A list with a spread is any length still, and outside
+those places a name is the open list it was: `x: %P` takes `[1, 2]`.
+
+**A `filter` whose condition names a list keeps fewer members now.**
+Write the condition with a spread, `[integer, &: any]`, to take longer
+lists.
+
+Each engine reads a `filter` condition before it tests the length
+(`FilterFuncVal.resolve` in `ts/src/val/FilterFuncVal.ts` and
+`filterFunc` in `go/generate.go`), as `match` already read a pattern.
+In the definition `Decls.ownLengths` in `spec/Aontu/Verdict.lean`
+meets an arm, a pattern or a condition with the lengths its normal
+form holds, where it holds a list no reader sealed, and
+`Decls.ownLengths_checkableA` keeps the terms ones the checker reads.
+
+Rows ol0 on and om0 on of `test/spec/def-path.tsv` hold the three to
+it, 54 cases in the three modes. No other row changed, generated or
+hand-written.
+
+One finding is filed with no row: a list shorter than a list arm,
+`x: [integer, integer] | string` against `[1]`, is `invalid` in both
+engines and `incomplete` in the definition, whether the arm is written
+or named (#1121).
+
+### A call reads arms that all hold one value as that value
+
+#1108, ruling 113. Both ports and the definition. Ruling 99 has a call
+read a preference alone as its value. A term can also hold several arms
+that are all one value, and the three parted on those. Both engines
+computed where their meet happened to leave one member, as in
+`*1 & *1` and `*1 & (1 | string)`, and waited on a written `*1 | 1`.
+The definition waited on all of them. Now a term whose arms all hold
+one value is that value for a call, whatever the arms' ranks and
+whoever wrote them, and the parent type a lone preference stands for is
+no arm.
+
+`x: (…) + 1`, generated:
+
+| Operand | Both engines before | The definition before | Now, all three |
+|---|---|---|---|
+| `*1 & *1`, `*1 & (1 \| string)`, `(*1 \| string) & *1`, `*1 \| **1` | `2` | waits | `2` |
+| `*1 \| 1`, `1 \| *1`, `*1 \| *1` | waits | waits | `2` |
+| `(*1 \| integer) & 1`, `(*1 \| 1 \| string) & integer` | waits | waits | `2` |
+| `*1 & **1`, `**1 & *1` | waits | waits | `2` |
+| `*1 \| integer`, `*1 \| 2`, `**2 & *1` | waits | waits | waits |
+
+The calls on numbers, the folds, `sort` and `join` read the same way.
+Those refuse a choice, so `add(*1 | 1, 1)` was an error and is `2`.
+`upper` and the other calls on text still refuse a default. Data that
+narrows a choice to one value settles it for a call too: with
+`p: *1 | integer` and `x: $.p + 1`, `vet` against `{"p": 1}` was
+`incomplete` and is `valid`.
+
+Each engine reads an operand in one place, `operandOf` in
+`ts/src/val/operand.ts` and `unpref` in `go/op.go`. To tell the parent
+type of `*1 & **1` from the alternative a written `*1 | integer`
+holds, the ranked meet marks the parent type it leaves beside the
+defaults (`parentType`, set in `armsVal` in
+`ts/src/val/DisjunctVal.ts` and `go/disjunct.go`), as the definition's
+meet marks it. The mark also settles what such a term is as an arm.
+Ruling 89 reads a lone default that reaches a disjunction as an arm
+with no parent type, and two lone defaults met are the same: over
+`p: *1 & **1`, `q: $.p | string` took `{"q": 7}` in both engines and
+refuses it now, as the definition did.
+
+In the definition `Val.oneValue` in `spec/Aontu/Verdict.lean` takes
+the place of `Val.lonePref`: it reads the values a normal form's arms
+hold, through the layers a meet nests (`Val.armValues`), and
+`Val.oneValue_checkableA` keeps the terms ones the checker reads.
+
+Rows ov0 on of `test/spec/def-path.tsv` hold the three to it, 70
+cases in the three modes. Rows po51 and po66 held the old waiting on
+`(*1 | integer) & 1` and moved with the ruling. No other row changed,
+generated or hand-written.
+
+Four findings are filed with no row. The definition loses the mark of
+a parent type by the order a three-way meet is taken in (#1116), and
+marks a written alternative met with a weaker lone default (#1117).
+`upper` over a default a meet folds away computes in both engines,
+where the definition refuses, and needs a ruling (#1118). `range`
+refuses a default as its count in both engines, where the definition
+reads it (#1119).
+
+### A preferred arm left alone admits only its value
+
+#1107, ruling 115. Both ports. An arm `*x` of a disjunction is the arm
+`x` of rank one, with no parent type, so `*1 | string` refuses `2`.
+Where a meet or a dead arm left that arm as the disjunction's only one,
+both engines read what was left as a default alone, parent type and
+all, so the meet took a value one of its own sides refuses. The
+definition kept the arm as an arm, and both engines now do.
+
+`vet` against `{"p": 2}`:
+
+| Schema | Before | Now, as the definition |
+|---|---|---|
+| `p: (*1 \| string) & integer` | `valid` | `invalid` |
+| `p: (*1 \| string) & min(0)` | `valid` | `invalid` |
+| `p: *1 \| nil` | `valid` | `invalid` |
+| `p: *1 \| **1` | `valid` | `invalid` |
+| `p: (*{a: 1} \| string) & map` against `{"p": {"a": 2}}` | `valid` | `invalid` |
+
+A document that relied on the wider reading is refused now, and
+`aontu vet` says `empty`. A lone `*1` keeps its parent type, and a call
+still reads the arm as its value: `((*1 | string) & integer) + 1` is
+`2`.
+
+Each engine hands the surviving preference back with its own value as
+its parent type (`armAlone` in `ts/src/val/PrefVal.ts` and
+`go/pref.go`), keeping its rank and the records it carries. Rows aa0 on
+of `test/spec/def-path.tsv` hold both engines to it, 14 schemas
+against 29 data in the three modes. No other row changed, generated or
+hand-written.
+
+### A `match` pattern written as a path reads its target where the target stands
+
+#1058, ruling 101. TypeScript and the definition. Ruling 93 reads a
+`match`'s scrutinee where its target stands. A pattern written as a
+path read differently in the two engines: Go read it where its target
+stands, and TypeScript as a copy placed at the `match`, so a `key()` or
+a relative path in the target answered at the `match`'s own place. The
+definition read it as TypeScript did.
+
+Both now read a pattern as Go does, so a pattern and a scrutinee
+written as one path read one value. TypeScript drives a pattern as it
+drives the scrutinee (`MatchFuncVal.unify`). In the definition a
+pattern is a data position wherever the scrutinee is one, at any depth
+of the pattern (`drPairs`, `auPairs` and `usPairs` in
+`spec/Aontu/Paths.lean`). A result is still a copy placed where the
+`match` stands.
+
+With `src: {w: 1, a: {v: ..w}}` beside `c: {w: 2, d: …}`:
+
+| `d` | TypeScript and the definition before | Now, as Go |
+|---|---|---|
+| `match({v: 1}, $.src.a, "one", "other")` | `"other"` | `"one"` |
+| `match($.src.a, $.src.a, "same", "other")` | `"other"` | `"same"` |
+| `match({m: {v: 1}}, {m: $.src.a}, "one", "other")` | an error in TypeScript, no output in the definition | `"one"` |
+
+Rows pp0 on of `test/spec/def-path.tsv` hold both engines to it, eight
+documents in the three modes, each against the data both engines
+generate and against the data the copy would give, with six rows of
+`test/spec/gen-match.tsv`. No other generated row changed.
+
+### The definition reads a list literal in a pattern as its own length
+
+#1070, ruling 103. A list literal written in a pattern of `match`, or
+in the condition of `filter`, is sealed to its own length, as one
+written as an arm of a disjunction is: a pattern asks which value it
+is. Both engines read it so. The definition read the literal open, so
+`[]` took every list.
+
+It needed no new rule. The reader carries the reading into the term,
+and the convention in `spec/Aontu/Syntax.lean` now names a pattern and
+a condition beside an arm. The converter that reads the hand-written
+rows as the definition's terms follows it (`armTerm` in
+`ts/scripts/defterm.cjs`).
+
+| Document | Before | Now, as both engines |
+|---|---|---|
+| `x: match([1, 2], [], "hit", "miss")` | `"hit"` | `"miss"` |
+| `x: filter([[1], [1, 2]], [])` | `[[1], [1, 2]]` | `[]` |
+| `x: filter([[1], [1, 2]], [integer])` | `[[1], [1, 2]]` | `[[1]]` |
+| `x: filter([{a: [1, 2]}, {a: [3]}], {a: [integer]})` | both members | `[{"a": [3]}]` |
+
+Six rows of `gen-filter.tsv` and `gen-match.tsv` differed and agree
+now. Rows pl0 on of `test/spec/def-path.tsv` hold both engines to it,
+22 documents in the three modes, each against the data both engines
+generate and against the data an open list would give. The oracle's
+printer gives no text to a pattern that holds a list left open with no
+spread, since that text would read back sealed. Two cases write such a
+list sealed for it, so rows td51 to td53 of `def-trial.tsv` and wt30 to
+wt32 of `def-path.tsv` spell it `close([..])`, their verdicts as they
+were. No other generated row changed.
+
+The converter also stops dropping a `neq` argument the parser hasn't
+read as a value, a path among them. `filter(.l, neq(..lim))` in
+`gen-filter.tsv` now agrees. `neq-path-ignores-a-string-spelling` in
+`path.tsv` agreed only for want of its argument, and differs now as
+its two neighbours do: the definition has no `neq` whose end is a path
+value, in the area #474 tracks.
+
+What the ruling doesn't reach is filed as #1112 and wants a ruling. A
+list that reaches an arm or a `match` pattern by a name, a path,
+`open()` or `copy()` is its own length in both engines and open in the
+definition, and `filter` reads such a list open in all three.
+
+### The definition reads a preference under a call as both engines do
+
+#1026, ruling 99: `&` distributes over `|`, and a call reads what is
+left. The definition recognised a lone preference by its shape,
+`*x | super(x)`, so it read a written `*1 | integer` as one and missed
+the preferred arm a meet leaves alone, each the other way round from
+both engines. `Val.lonePref` now reads a preference alone as its value:
+
+- a lone `*x`, by the mark the meet puts on the parent type it stands
+  for (`Val.isParent`), whatever a meet has narrowed that type to;
+- the one preferred arm a meet or a dead arm leaves of a choice.
+
+A preferred arm beside an alternative the document writes is a choice
+still, so `+` and `join` wait for the data, and a call on numbers
+refuses it.
+
+`vet` against `{}`, in the default mode:
+
+| Document | Before | Now, as both engines |
+|---|---|---|
+| `x: (*1 \| integer) + 1` | `valid`, `x` is `2` | `incomplete` |
+| `x: add(*1 \| integer, 1)` | `valid`, `x` is `2` | `error` |
+| `x: ((*1 \| string) & integer) + 1` | `incomplete` | `valid`, `x` is `2` |
+| `x: add((*1 \| string) & integer, 1)` | `error` | `valid`, `x` is `2` |
+| `p: *1 & min(0)`, `x: $.p + 1` | `incomplete` | `valid`, `x` is `2` |
+
+The third kind of row is one the issue didn't list: a lone preference
+whose parent type a meet narrowed, or whose default the data repeats
+(`p: *1`, `x: $.p + 1` against `{"p": 1}`), which the shape test also
+missed.
+
+Rows po0 on of `test/spec/def-path.tsv` hold both engines to it, 47
+documents in the three modes, and no other generated row changed.
+`Val.lonePref_checkableA` keeps the terms ones the checker reads.
+
+Two things the probes found stay open. Both engines widen the arm left
+alone to its parent type, so `(*1 | string) & integer` takes `2`, which
+ruling 89 and the definition refuse (#1107). And where several defaults
+of one value are left, `*1 & *1` or `*1 & (1 | string)`, both engines
+compute and the definition waits (#1108).
 ### An error's frame shows a call's arguments as written
 
 Both ports. A fold or a generator whose argument failed was framed

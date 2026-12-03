@@ -32,6 +32,8 @@ type RefVal struct {
 	lands bool
 	// quoted: `$."%a"`, whose root segment was written quoted, is a key and not an alias.
 	quoted bool
+	// waits: a path that waits for a call still to be made at its target's top, which a bag reports as it reports the call.
+	waits bool
 }
 
 // walkOutcome says how a reference walk ended: it landed on a value,
@@ -483,7 +485,7 @@ func liftCopy(out Val, typed bool) Val {
 	out = unwrapConstraintKind(out)
 	out = dropPendingMarkWrappers(out)
 	if typed {
-		sealTree(out, true, false)
+		sealTree(out, true, false, false)
 	}
 	return out
 }
@@ -526,6 +528,44 @@ func markedChild(v Val, part string) Val {
 		return n.peg[idx]
 	}
 	return nil
+}
+
+// pendingCall: a call or an operation still to be made, alone or as a term
+// of a meet, which a place computes its own value by. A default is copied
+// as it is written, and `key()` and its kind read where they stand, so a
+// copy makes those again. Mirrors pendingCall in ts/src/val/RefVal.ts.
+func pendingCall(v Val) bool {
+	switch n := v.(type) {
+	case *ConjunctVal:
+		for _, t := range n.peg {
+			if pendingCall(t) {
+				return true
+			}
+		}
+	case *FuncVal:
+		// A wrapper's value is its argument, as `copy`'s is: what a map holds there a copy reads again.
+		if (wrapperFuncs[n.name] || "copy" == n.name) && 0 < len(n.peg) {
+			return isRef(n.peg[0]) || pendingCall(n.peg[0])
+		}
+		return DONE != n.dc && "pref" != n.name && !placedCall(n)
+	case *PlusOpVal:
+		return DONE != n.dc && !placedCall(n)
+	}
+	return false
+}
+
+// placedCall: whether a value holds, at any depth, a call that reads where it
+// stands; a path aside, which a copy reads again by its own rule.
+func placedCall(v Val) bool {
+	switch n := v.(type) {
+	case *FuncVal:
+		if "relate" == n.name {
+			return true
+		}
+	case *PrefVal:
+		return placedCall(n.peg)
+	}
+	return pathFuncBy(v, placedCall, func(*RefVal) bool { return false })
 }
 
 // pendingMarkWrapper: is this value an unresolved type()/hide() call —
@@ -768,6 +808,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		}
 	}
 
+	rv.waits = false
 	// A hide() or type() still to settle is waited for, unless it reaches back here: that never settles.
 	pending := !snap && !rv.hideFound && pendingMarkWrapper(node)
 	if !snap && ctx.argsnap && (pending || node.Dc() != DONE) {
@@ -796,6 +837,12 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		}
 	}
 	if pending {
+		rv.waits = true
+		return nil
+	}
+	// A path reads the value a place computes where the place stands (ruling 104), so it waits for it.
+	if _, named := rv.aliasKey(); !snap && !named && pendingCall(node) {
+		rv.waits = true
 		return nil
 	}
 
@@ -831,8 +878,8 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		setPaths(out, cp(rv.path))
 	}
 	out = undeclared(out)
-	// A path reads through a place that is itself a relative path; a name's use reads it again.
-	if _, named := rv.aliasKey(); !named {
+	// A path reads through a place that is a relative path; a name's use, and a place that holds `key()` or its kind, read it again (ruling 106).
+	if _, named := rv.aliasKey(); !named && !slices.ContainsFunc(out.rereads(), placedCall) {
 		out.setRereads(nil)
 	}
 	// A staged call's argument is a value read, with no place of its own.
@@ -907,6 +954,16 @@ func (rv *RefVal) chaseRefCycle(ctx *Ctx, ancestors map[string]bool) bool {
 		}
 	}
 	return false
+}
+
+// Whether every step of the path is written out, none a variable.
+func (rv *RefVal) written() bool {
+	for _, p := range rv.peg {
+		if _, ok := p.(string); !ok {
+			return false
+		}
+	}
+	return true
 }
 
 func (rv *RefVal) plainRefPath() []string {

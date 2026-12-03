@@ -37,7 +37,7 @@ function same(a: string, b: string): boolean {
 
 
 // Rows both ports read otherwise than the definition's reader does.
-const AWAITS: Record<string, number> = { 'self-spread-residue-closed': 1103 }
+const AWAITS: Record<string, number> = {}
 
 
 describe('subsume-contract', () => {

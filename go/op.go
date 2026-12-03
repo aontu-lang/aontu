@@ -247,16 +247,26 @@ func scalarDecimal(sv *ScalarVal) *Decimal {
 	return newDecimal(scalarBigInt(sv), 0)
 }
 
-// unpref unwraps pref() layers: a pref operand contributes its preferred
-// value (`pref(1)+2`).
+// unpref reads an operand as a call does: a preference as its value, and
+// arms that all hold one value as that value (rulings 99 and 113).
 func unpref(v Val) Val {
-	for {
-		pv, ok := v.(*PrefVal)
-		if !ok {
+	v = prefInnerPeg(v)
+	d, ok := v.(*DisjunctVal)
+	if !ok {
+		return v
+	}
+	one := v
+	for _, m := range d.peg {
+		if m.isParentType() {
+			continue
+		}
+		u := unpref(m)
+		if one != v && !valSame(one, u) {
 			return v
 		}
-		v = pv.peg
+		one = u
 	}
+	return one
 }
 
 // isIntegerScalar reports whether an (already unpref'd) operand is a

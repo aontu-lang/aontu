@@ -66,6 +66,11 @@ function unprobe(v) {
     }
     return v;
 }
+// A template written as `close(t)` lifts as `t` does, sealed still (ruling 105).
+function superTemplate(ctx, cj) {
+    return true === cj.isCloseFunc && 1 === cj.peg.length ?
+        cj.place(cj.make(ctx, { peg: [superOf(ctx, cj.peg[0])] })) : superOf(ctx, cj);
+}
 // superOf answers the immediate parent type of a RESOLVED value (the
 // caller drives arguments before resolve fires, so pending forms --
 // held conjuncts, unresolved references, holes -- never arrive).
@@ -83,7 +88,7 @@ function superOf(ctx, v) {
         out.optionalKeys = [...v.optionalKeys];
         out.closed = v.closed;
         if (null != v.spread?.cj) {
-            out.spread.cj = superOf(ctx, v.spread.cj);
+            out.spread.cj = superTemplate(ctx, v.spread.cj);
         }
         return v.place(out);
     }
@@ -92,7 +97,7 @@ function superOf(ctx, v) {
         const out = new ListVal_1.ListVal({ peg }, ctx);
         out.closed = v.closed;
         if (null != v.spread?.cj) {
-            out.spread.cj = superOf(ctx, v.spread.cj);
+            out.spread.cj = superTemplate(ctx, v.spread.cj);
         }
         return v.place(out);
     }

@@ -378,4 +378,284 @@ def Val.record? (v : Val) : Option Record :=
   | some (.str s) => some [("form", .str s)]
   | _ => none
 
+/-! ## How the records on one value meet
+
+A rider's record rides the value it annotates, and where two records of
+one kind reach one value they meet as their union (rule 052, ruling
+100): each key holds every value either record holds, each once, the
+keys and each key's values in the code-point order of their text. The
+union never refuses, is the same in either order, and is unchanged when
+a record arrives twice. A value is told apart and ordered by a text,
+`text` here, which the kind of rider gives (`Rider.recordText`): its
+canon text, which `Data.canon?` states for the values the definition
+can spell so far, but for a `deprecate` record, which holds strings
+alone (`Record.deprecation`) and reads each as the string it is. -/
+
+/-- A list with each element once, the first of each kept. -/
+def uniq {α : Type} [DecidableEq α] : List α → List α
+  | [] => []
+  | a :: l => a :: (uniq l).filter fun b => b ≠ a
+
+theorem mem_uniq {α : Type} [DecidableEq α] {a : α} : ∀ {l : List α}, a ∈ uniq l ↔ a ∈ l
+  | [] => by simp [uniq]
+  | b :: l => by
+    simp only [uniq, List.mem_cons, List.mem_filter, decide_eq_true_eq]
+    constructor
+    · rintro (h | ⟨h, _⟩)
+      · exact .inl h
+      · exact .inr (mem_uniq.mp h)
+    · rintro (h | h)
+      · exact .inl h
+      · by_cases hab : a = b
+        · exact .inl hab
+        · exact .inr ⟨mem_uniq.mpr h, hab⟩
+
+theorem nodup_uniq {α : Type} [DecidableEq α] : ∀ (l : List α), (uniq l).Nodup
+  | [] => by simp [uniq]
+  | b :: l => by
+    simp only [uniq, List.nodup_cons, List.mem_filter, decide_eq_true_eq]
+    exact ⟨fun h => h.2 rfl, List.Nodup.sublist List.filter_sublist (nodup_uniq l)⟩
+
+/-- The order on strings is antisymmetric, total and transitive, by the
+order on their characters (`lt_total_chars`). -/
+theorem strLe_antisymm {a b : String} (hab : a ≤ b) (hba : b ≤ a) : a = b :=
+  match lt_total_chars a.data b.data with
+  | .inl h => absurd h hba
+  | .inr (.inl h) => match a, b, h with | ⟨_⟩, ⟨_⟩, rfl => rfl
+  | .inr (.inr h) => absurd h hab
+
+theorem strLe_total (a b : String) : a ≤ b ∨ b ≤ a :=
+  match lt_total_chars a.data b.data with
+  | .inl h => .inl (String.le_of_lt h)
+  | .inr (.inl h) => .inl (match a, b, h with | ⟨_⟩, ⟨_⟩, rfl => String.lt_irrefl _)
+  | .inr (.inr h) => .inr (String.le_of_lt h)
+
+theorem strLe_trans {a b c : String} (hab : a ≤ b) (hbc : b ≤ c) : a ≤ c :=
+  fun h => String.none_between hab hbc h
+
+/-- Two lists of strings in order, each string once, that hold the same
+strings are one list. -/
+theorem sorted_nodup_ext : ∀ {l₁ l₂ : List String}, l₁.Pairwise (fun a b => a ≤ b) →
+    l₂.Pairwise (fun a b => a ≤ b) → l₁.Nodup → l₂.Nodup → (∀ a, a ∈ l₁ ↔ a ∈ l₂) → l₁ = l₂
+  | [], [], _, _, _, _, _ => rfl
+  | [], b :: _, _, _, _, _, h => nomatch (h b).mpr List.mem_cons_self
+  | a :: _, [], _, _, _, _, h => nomatch (h a).mp List.mem_cons_self
+  | a :: t₁, b :: t₂, s₁, s₂, n₁, n₂, h => by
+    have s₁' := List.pairwise_cons.mp s₁
+    have s₂' := List.pairwise_cons.mp s₂
+    have n₁' := List.nodup_cons.mp n₁
+    have n₂' := List.nodup_cons.mp n₂
+    have hab : a = b := by
+      rcases List.mem_cons.mp ((h a).mp List.mem_cons_self) with e | ha
+      · exact e
+      · rcases List.mem_cons.mp ((h b).mpr List.mem_cons_self) with e | hb
+        · exact e.symm
+        · exact strLe_antisymm (s₁'.1 b hb) (s₂'.1 a ha)
+    subst hab
+    have ht : ∀ x, x ∈ t₁ ↔ x ∈ t₂ := fun x => by
+      constructor
+      · intro hx
+        rcases List.mem_cons.mp ((h x).mp (List.mem_cons_of_mem _ hx)) with e | hx'
+        · exact absurd (e ▸ hx) n₁'.1
+        · exact hx'
+      · intro hx
+        rcases List.mem_cons.mp ((h x).mpr (List.mem_cons_of_mem _ hx)) with e | hx'
+        · exact absurd (e ▸ hx) n₂'.1
+        · exact hx'
+    rw [sorted_nodup_ext s₁'.2 s₂'.2 n₁'.2 n₂'.2 ht]
+
+/-- Some strings, each once, in code-point order. -/
+def sortedSet (l : List String) : List String := (uniq l).mergeSort fun a b => decide (a ≤ b)
+
+theorem mem_sortedSet {a : String} {l : List String} : a ∈ sortedSet l ↔ a ∈ l := by
+  unfold sortedSet
+  rw [List.mem_mergeSort]
+  exact mem_uniq
+
+/-- The set in order depends on the strings alone, whatever order they
+come in and however often. -/
+theorem sortedSet_ext {l₁ l₂ : List String} (h : ∀ a, a ∈ l₁ ↔ a ∈ l₂) : sortedSet l₁ = sortedSet l₂ := by
+  have hle : ∀ a b c : String, decide (a ≤ b) = true → decide (b ≤ c) = true → decide (a ≤ c) = true :=
+    fun a b c hab hbc => decide_eq_true (strLe_trans (of_decide_eq_true hab) (of_decide_eq_true hbc))
+  have htot : ∀ a b : String, (decide (a ≤ b) || decide (b ≤ a)) = true := fun a b => by
+    rcases strLe_total a b with h | h
+    · rw [decide_eq_true h, Bool.true_or]
+    · rw [decide_eq_true h, Bool.or_true]
+  have hs : ∀ l : List String, (sortedSet l).Pairwise (fun a b => a ≤ b) := fun l =>
+    (List.sorted_mergeSort hle htot _).imp of_decide_eq_true
+  have hn : ∀ l : List String, (sortedSet l).Nodup := fun l =>
+    (List.mergeSort_perm _ _).nodup_iff.mpr (nodup_uniq l)
+  exact sorted_nodup_ext (hs l₁) (hs l₂) (hn l₁) (hn l₂) fun a => by
+    rw [mem_sortedSet, mem_sortedSet]; exact h a
+
+/-- The keys some records hold, each once, in code-point order. -/
+def Record.keysOf (rs : List Record) : List String := sortedSet (rs.flatMap fun r => r.map (·.1))
+
+/-- The values some records hold under a key, as written. -/
+def Record.valuesUnder (k : String) (rs : List Record) : List Data :=
+  rs.flatMap fun r => (r.filter fun e => e.1 == k).map (·.2)
+
+/-- The texts of the values some records hold under a key, each once, in
+code-point order. -/
+def Record.textsAt (text : Data → String) (k : String) (rs : List Record) : List String :=
+  sortedSet ((Record.valuesUnder k rs).map text)
+
+/-- The union of some records as a reader finds it written: each key
+with the text of every value any of them holds under it, each once, the
+keys and the texts in code-point order. -/
+def Record.unionTexts (text : Data → String) (rs : List Record) : List (String × List String) :=
+  (Record.keysOf rs).map fun k => (k, Record.textsAt text k rs)
+
+/-- The union of some records: each key with every value any of them
+holds under it, each once by its text, in the order of that text. -/
+def Record.union (text : Data → String) (rs : List Record) : List (String × List Data) :=
+  (Record.keysOf rs).map fun k =>
+    (k, (Record.textsAt text k rs).filterMap fun t => (Record.valuesUnder k rs).find? fun d => text d == t)
+
+/-- The records a union is written as: the first holds each key's first
+value, the second each key's second, so that reading them back unions to
+the same. -/
+def Record.layers {α : Type} (u : List (String × List α)) : List (List (String × α)) :=
+  (List.range ((u.map fun p => p.2.length).foldl max 0)).map fun i =>
+    u.filterMap fun p => p.2[i]?.map fun v => (p.1, v)
+
+theorem Record.keysOf_comm (rs ss : List Record) : Record.keysOf (rs ++ ss) = Record.keysOf (ss ++ rs) :=
+  sortedSet_ext fun a => by
+    simp only [List.flatMap_append, List.mem_append]; exact Or.comm
+
+theorem Record.textsAt_comm (text : Data → String) (k : String) (rs ss : List Record) :
+    Record.textsAt text k (rs ++ ss) = Record.textsAt text k (ss ++ rs) :=
+  sortedSet_ext fun a => by
+    simp only [Record.valuesUnder, List.flatMap_append, List.map_append, List.mem_append]; exact Or.comm
+
+/-- The union is the same in either order. -/
+theorem Record.unionTexts_comm (text : Data → String) (rs ss : List Record) :
+    Record.unionTexts text (rs ++ ss) = Record.unionTexts text (ss ++ rs) := by
+  unfold Record.unionTexts
+  rw [Record.keysOf_comm]
+  exact List.map_congr_left fun k _ => by rw [Record.textsAt_comm]
+
+/-- The union is unchanged when the records arrive twice. -/
+theorem Record.unionTexts_idem (text : Data → String) (rs : List Record) :
+    Record.unionTexts text (rs ++ rs) = Record.unionTexts text rs := by
+  have hk : Record.keysOf (rs ++ rs) = Record.keysOf rs := sortedSet_ext fun a => by
+    simp only [List.flatMap_append, List.mem_append, or_self]
+  have ht : ∀ k, Record.textsAt text k (rs ++ rs) = Record.textsAt text k rs := fun k =>
+    sortedSet_ext fun a => by
+      simp only [Record.valuesUnder, List.flatMap_append, List.map_append, List.mem_append, or_self]
+  unfold Record.unionTexts
+  rw [hk]
+  exact List.map_congr_left fun k _ => by rw [ht]
+
+/-- The union holds, under each key, a value for each text and no
+other: its values read as the union's texts. -/
+theorem Record.union_texts (text : Data → String) (rs : List Record) :
+    (Record.union text rs).map (fun p => (p.1, p.2.map text)) = Record.unionTexts text rs := by
+  unfold Record.union Record.unionTexts
+  rw [List.map_map]
+  refine List.map_congr_left fun k _ => ?_
+  have key : ∀ (ts : List String), (∀ t ∈ ts, t ∈ (Record.valuesUnder k rs).map text) →
+      (ts.filterMap fun t => (Record.valuesUnder k rs).find? fun d => text d == t).map text = ts := by
+    intro ts
+    induction ts with
+    | nil => intro _; rfl
+    | cons t ts ih =>
+      intro h
+      obtain ⟨d, hd, hdt⟩ := List.mem_map.mp (h t List.mem_cons_self)
+      have hsome : ((Record.valuesUnder k rs).find? fun d => text d == t).isSome = true :=
+        List.find?_isSome.mpr ⟨d, hd, beq_iff_eq.mpr hdt⟩
+      match hf : (Record.valuesUnder k rs).find? fun d => text d == t with
+      | none => rw [hf] at hsome; exact nomatch hsome
+      | some d' =>
+        have hp : (text d' == t) = true := List.find?_some (p := fun d => text d == t) hf
+        have ht' : text d' = t := beq_iff_eq.mp hp
+        simp only [List.filterMap_cons, hf, List.map_cons, ht']
+        rw [ih fun u hu => h u (List.mem_cons_of_mem _ hu)]
+  exact congrArg (Prod.mk k) (key (Record.textsAt text k rs) fun t ht => mem_sortedSet.mp ht)
+
+/-- The records a term carries under one kind of rider, outermost first:
+through the riders and links around its value. -/
+def Val.riderRecords (k : Rider) : Val → List Record
+  | .ride k' v r => if k' == k then r :: v.riderRecords k else v.riderRecords k
+  | .link v _ => v.riderRecords k
+  | _ => []
+
+/-- One character of a string as JSON writes it. -/
+def jsonChar (c : Char) : String :=
+  if c = '"' then "\\\"" else if c = '\\' then "\\\\" else if c = '\n' then "\\n"
+  else if c = '\r' then "\\r" else if c = '\t' then "\\t" else if c.toNat = 8 then "\\b"
+  else if c.toNat = 12 then "\\f"
+  else if c.toNat < 32 then
+    let ds := Nat.toDigits 16 c.toNat
+    "\\u" ++ String.mk (List.replicate (4 - ds.length) '0' ++ ds)
+  else c.toString
+
+/-- A string as JSON writes it. -/
+def jsonText (s : String) : String := "\"" ++ String.join (s.toList.map jsonChar) ++ "\""
+
+mutual
+/-- The canon text of a record's value, where the definition states it:
+an integer's digits, a string as JSON writes it, `true`, `false` and
+`null`, a list of such, and a map of such with its members in the
+code-point order of their keys. A number of another leaf and an address
+have no text here yet. -/
+def Data.canon? : Data → Option String
+  | .num (.integer x) => some (toString x.value)
+  | .num _ => none
+  | .str s => some (jsonText s)
+  | .bool b => some (if b then "true" else "false")
+  | .null => some "null"
+  | .list xs => (canonItems? xs).map fun ts => "[" ++ ",".intercalate ts ++ "]"
+  | .map fs =>
+    (canonMembers? fs).map fun ms =>
+      "{" ++ ",".intercalate ((ms.mergeSort fun a b => decide (a.1 ≤ b.1)).map fun m => jsonText m.1 ++ ":" ++ m.2) ++ "}"
+  | .addr _ => none
+
+def canonItems? : List Data → Option (List String)
+  | [] => some []
+  | x :: xs =>
+    match x.canon?, canonItems? xs with
+    | some t, some ts => some (t :: ts)
+    | _, _ => none
+
+def canonMembers? : List (String × Data) → Option (List (String × String))
+  | [] => some []
+  | (k, x) :: fs =>
+    match x.canon?, canonMembers? fs with
+    | some t, some ms => some ((k, t) :: ms)
+    | _, _ => none
+end
+
+/-- The canon text of a record's value, empty where the definition
+states none yet. -/
+def Data.canonText (d : Data) : String := d.canon?.getD ""
+
+/-- What a `deprecate` record holds: its `msg`, `use` and `since`, each
+where it is a string. Whatever else is written there is dropped, as both
+ports drop it. -/
+def Record.deprecation (r : Record) : Record :=
+  r.filter fun e =>
+    (e.1 == "msg" || e.1 == "use" || e.1 == "since") &&
+      match e.2 with
+      | .str _ => true
+      | _ => false
+
+/-- The text a record's value is told apart and ordered by: a
+`deprecate` record's string itself, and any other value's canon text.
+The two orders differ where JSON escapes a character: the strings `"q`
+and `Z` stand in that order, and their canon texts in the other. -/
+def Rider.recordText : Rider → Data → String
+  | .deprecate, .str s => s
+  | _, d => d.canonText
+
+/-- The records of one kind of rider as they meet: a `deprecate` record
+as what it holds, any other as it is written. -/
+def Rider.records (k : Rider) (rs : List Record) : List Record :=
+  if k == .deprecate then rs.map Record.deprecation else rs
+
+/-- The record a term carries under one kind of rider: the union of the
+records around its value. -/
+def Val.recordOf (k : Rider) (v : Val) : List (String × List Data) :=
+  Record.union k.recordText (k.records (v.riderRecords k))
+
 end Aontu

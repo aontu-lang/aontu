@@ -30,6 +30,7 @@ import { meetRanked, unread } from './DisjunctVal'
 import { ConjunctVal } from './ConjunctVal'
 import { genHeld } from '../genrec'
 import { member } from './RefVal'
+import { WRAPPERS } from './FuncBaseVal'
 
 
 function prefInnerPeg(v: Val): Val {
@@ -53,6 +54,41 @@ function strayRef(v: Val, which: (ref: any, at: any[]) => boolean, at?: any[]): 
 }
 
 
+// The paths of a term nothing evaluates that still have to name something: none at the top of maybe(), a rider's
+// value there but no default's, none in a filter's condition, and no relative one in a generator's or a link's template.
+function strictRefs(v: Val, found: (ref: any, at: any[]) => void, base?: [number, any[]], top?: boolean,
+  tmpl?: boolean): void {
+  const n: any = prefInnerPeg(v)
+  const held = true === top && n === v
+  const at = (): any[] => undefined === base ? n.path : base[1].concat(n.path.slice(base[0]))
+  if (true === n.isRef) {
+    if (!held && (true !== tmpl || true === n.absolute)) {
+      found(n, at())
+    }
+  }
+  else if (true === n.isConjunct) {
+    n.peg.forEach((kid: Val) => strictRefs(kid, found, base, held, tmpl))
+  }
+  else if (true === n.isMaybeFunc || true === n.isFilterFunc) {
+    strictRefs(n.peg[0], found, base, true === n.isMaybeFunc, tmpl)
+  }
+  else if (held && (true === n.isAtFunc || (true === n.isFunc && WRAPPERS.has(n.funcname())))) {
+    n.peg.forEach((kid: Val, i: number) => strictRefs(kid, found, base, 0 === i, tmpl))
+  }
+  else if (true === n.isBag || true === n.isOp || true === n.isFunc) {
+    const gen = true === n.isEachFunc || true === n.isPackFunc
+    // path() takes the spelling of a path handed to it, and reads nothing there.
+    const read = (kid: any): boolean => true !== n.isPathFunc || true !== kid.isRef
+    Object.values(n.peg).filter(read).forEach((kid: any, i: number) =>
+      strictRefs(kid, found, base, false, tmpl || (gen && 0 < i) || true === n.isRelateFunc))
+  }
+  else {
+    // A check's arguments stand where the check does, whatever position its list of them gave each.
+    (n.pending?.args ?? []).forEach((kid: Val) => strictRefs(kid, found, [kid.path.length, at()], false, tmpl))
+  }
+}
+
+
 // A list position is a number in one path and its digits in another.
 const under = (path: any[], to: any[]): boolean => path.every((p, i) => String(p) === String(to[i]))
 
@@ -65,6 +101,17 @@ function strayIn(v: Val, path: any[]): any {
 }
 
 
+// The first such path that leads below the place `path`, where a check's argument supplies nothing, with where it stands.
+function strictStray(v: Val, path: any[]): [any, any[]] | undefined {
+  let stray: [any, any[]] | undefined = undefined
+  strictRefs(v, (ref: any, at: any[]) => {
+    const to = ([] as any[]).concat(ref.plainRefPath(at))
+    stray = stray ?? (path.length < to.length && under(path, to) ? [ref, at] : undefined)
+  })
+  return stray
+}
+
+
 // A step to a member a settled value lacks, or into a nested default; one still waiting proves nothing.
 function namesNothing(v: Val, parts: any[]): boolean {
   let node: any = prefInnerPeg(v)
@@ -74,7 +121,7 @@ function namesNothing(v: Val, parts: any[]): boolean {
     }
     const kid = member(node, part)
     if (undefined === kid) {
-      return 'string' === typeof part
+      return true
     }
     node = kid
   }
@@ -181,6 +228,19 @@ class PrefVal extends FeatureVal {
   private stray(ctx: AontuContext, v: Val): Val | undefined {
     const stray = strayIn(v, this.path)
     return undefined === stray ? undefined : makeNilErr(ctx, 'no_path', stray)
+  }
+
+
+  // The one arm a disjunction is left with has no parent type (ruling 115).
+  armAlone(ctx: AontuContext): Val {
+    const own = prefInnerPeg(this)
+    if (own.same(this.superpeg)) {
+      return this
+    }
+    const out = this.clone(ctx) as PrefVal
+    out.narrowed = own.clone(ctx)
+    out.superpeg = out.narrowed
+    return out
   }
 
 
@@ -409,11 +469,14 @@ class PrefVal extends FeatureVal {
 
     return null == this.genrec ? val.gen(ctx) : genHeld(ctx, this)
   }
-} /* node:coverage ignore next 7 */
+} /* node:coverage ignore next 10 */
 
 
 export {
   PrefVal,
   prefInnerPeg,
   strayIn,
+  strictRefs,
+  strictStray,
+  namesNothing,
 }

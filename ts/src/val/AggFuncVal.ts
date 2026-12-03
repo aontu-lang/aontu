@@ -20,6 +20,7 @@ import { cmpNumeric } from './numcmp'
 import { cmpCodePoint } from '../keyorder'
 import { memberVals } from './members'
 import { plusText } from './PlusOpVal'
+import { operandOf } from './operand'
 
 
 type AggOp = 'sum' | 'least' | 'greatest'
@@ -102,7 +103,7 @@ class AggFuncVal extends FuncBaseVal {
     const want = 'least' === this.op ? -1 : 1
     let best: any = undefined
     for (const child of children) {
-      const c: any = unpref(child)
+      const c: any = operandOf(child)
       if (!(c?.isVal && c.isScalar && 'string' !== typeof c.peg &&
         'boolean' !== typeof c.peg && !c.isNull)) {
         return this.place(makeNilErr(ctx, 'invalid-arg', this, undefined,
@@ -119,17 +120,6 @@ class AggFuncVal extends FuncBaseVal {
     // least of a bag of bigdecimals is a bigdecimal.
     return this.place(best.clone(ctx))
   }
-}
-
-
-// A pref child contributes its preferred value, and therefore that
-// value's kind too -- the rule `+` and the arithmetic family apply to
-// operands, applied here to bag members.
-function unpref(v: any): any {
-  while (v?.isPref) {
-    v = v.peg
-  }
-  return v
 }
 
 
@@ -351,7 +341,7 @@ class SortFuncVal extends FuncBaseVal {
           { key: name }))
       }
 
-      const u = unpref(at)
+      const u = operandOf(at)
       const found = sortDomain(u)
 
       if (undefined === found ||
@@ -384,7 +374,7 @@ type MemberVerdict = 'text' | 'never' | 'notyet'
 
 
 function memberVerdict(v: any): MemberVerdict {
-  const u = unpref(v)
+  const u = operandOf(v)
   if (undefined !== plusText(u)) {
     return 'text'
   }
@@ -396,7 +386,7 @@ function memberVerdict(v: any): MemberVerdict {
 
 
 function sepVerdict(v: any): MemberVerdict {
-  const u = unpref(v)
+  const u = operandOf(v)
   if (u?.isVal && u.isScalar) {
     return 'string' === typeof u.peg ? 'text' : 'never'
   }
@@ -475,12 +465,12 @@ class JoinFuncVal extends FuncBaseVal {
 
     let sep = ''
     if (1 < args.length) {
-      sep = unpref(args[1]).peg
+      sep = operandOf(args[1]).peg
     }
 
     const parts: string[] = []
     for (const child of children) {
-      const u: any = unpref(child)
+      const u: any = operandOf(child)
       const text = plusText(u)
       if (undefined === text) {
         return this.place(makeNilErr(ctx, 'join_member', this, undefined,

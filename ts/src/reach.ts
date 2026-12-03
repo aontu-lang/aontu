@@ -6,7 +6,7 @@ import { Aontu } from './aontu'
 import { failureFinding } from './vet'
 import type { VetFinding } from './vet'
 import type { TrustOptions } from './type'
-import { graphOf } from './graph'
+import { graphOf, picked } from './graph'
 import { cmpCodePoint } from './keyorder'
 
 
@@ -48,18 +48,21 @@ export function parseNodePath(s: string): string[] | undefined {
 }
 
 
-function nodeAt(root: any, path: string[]): boolean {
-  let node: any = root
-  for (const seg of path) {
-    if (true !== node?.isMap && true !== node?.isList) {
-      return false
-    }
-    node = node.peg[seg]
-    if (null == node) {
-      return false
-    }
+function nodeAt(node: any, path: string[]): boolean {
+  if (null == node) {
+    return false
   }
-  return null != node
+  if (true === node.isDisjunct) {
+    return picked(node.peg).some((arm: any) => nodeAt(arm, path))
+  }
+  if (true === node.isPref) {
+    return nodeAt(node.peg, path)
+  }
+  if (0 === path.length) {
+    return true
+  }
+  return (true === node.isMap || true === node.isList) &&
+    nodeAt(node.peg[path[0]], path.slice(1))
 }
 
 

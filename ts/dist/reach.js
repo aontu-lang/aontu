@@ -18,18 +18,21 @@ function parseNodePath(s) {
     const parts = s.slice(2).split('.');
     return parts.every((p) => /^[A-Za-z0-9_-]+$/.test(p)) ? parts : undefined;
 }
-function nodeAt(root, path) {
-    let node = root;
-    for (const seg of path) {
-        if (true !== node?.isMap && true !== node?.isList) {
-            return false;
-        }
-        node = node.peg[seg];
-        if (null == node) {
-            return false;
-        }
+function nodeAt(node, path) {
+    if (null == node) {
+        return false;
     }
-    return null != node;
+    if (true === node.isDisjunct) {
+        return (0, graph_1.picked)(node.peg).some((arm) => nodeAt(arm, path));
+    }
+    if (true === node.isPref) {
+        return nodeAt(node.peg, path);
+    }
+    if (0 === path.length) {
+        return true;
+    }
+    return (true === node.isMap || true === node.isList) &&
+        nodeAt(node.peg[path[0]], path.slice(1));
 }
 function endpointFinding(name, known) {
     return {

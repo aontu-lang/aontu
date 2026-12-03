@@ -102,19 +102,6 @@ def pathName (p : List Seg) : String :=
     | .own n => "%" ++ toString n.length ++ ":" ++ n
     | .lands n => "<" ++ toString n)
 
-/-- Whether a path starts at a link's target (`Seg.lands`): a relative
-path in a link's template, placed where the template lands (ruling 50),
-which names a place only once its link's target is read. -/
-def landsPath : List Seg → Bool
-  | .lands _ :: _ => true
-  | _ => false
-
-/-- Whether a path is relative: its first step climbs from where it's
-written. -/
-def relPath : List Seg → Bool
-  | .up _ :: _ => true
-  | _ => false
-
 mutual
 /-- The term with each path replaced by a reference to the path's name,
 but a reference into an `emit`'s node (`Seg.node`), which names no
@@ -188,9 +175,9 @@ mutual
 /-- The term with each path a call reads as data read as a reference to
 the path's name as data (`dataName`): a path in the first argument of a
 call that reads it as data (`Fn.readsData`), in a `filter`'s source or
-in a `match`'s scrutinee, at any depth there, `d` whether the term
-stands in one. Ruling 93 reads such a path's target where the target
-stands, its keys among what it reads there. A path
+in a `match`'s scrutinee or pattern, at any depth there, `d` whether
+the term stands in one. Rulings 93 and 101 read such a path's target
+where the target stands, its keys among what it reads there. A path
 `Val.pathsToAliases` keeps as written stays, and so does the path a
 `move` reads, which names its source. -/
 def Val.dataRefs (d : Bool) : Val → Val
@@ -220,7 +207,7 @@ def drCall (d : Bool) : Fn → List Val → List Val
 
 def drPairs (d : Bool) : List (Val × Val) → List (Val × Val)
   | [] => []
-  | (p, r) :: ps => (p.dataRefs d, r.dataRefs d) :: drPairs d ps
+  | (p, r) :: ps => (p.dataRefs true, r.dataRefs d) :: drPairs d ps
 
 def drCovers (d : Bool) : List Cover → List Cover
   | [] => []
@@ -418,6 +405,72 @@ end
 /-- Whether a term holds a relative path, at any depth. -/
 def Val.holdsRel (v : Val) : Bool := v.paths.any relPath
 
+mutual
+/-- The terms at a term's top: the term itself where it is a map, a
+list, a disjunction, a default, written with `*` or as a call, or a
+leaf, and where it is a meet, a rider, a link, a call, an atom or a
+selection, the tops of what it is made of. A call or an operation,
+alone or met with others, is what a place computes its own value by,
+and its operands stand at the top with it. The data a call reads
+(`Fn.readsData`) is an operand whole, a list written there too, so it
+holds nothing beneath. -/
+def Val.tops : Val → List Val
+  | .meet a b => a.tops ++ b.tops
+  | .ride _ v _ => v.tops
+  | .link v _ => v.tops
+  | .call .pref args => [.call .pref args]
+  | .call .super args => [.call .super args]
+  | .call _ [] => []
+  | .call f (a :: rest) => (if f.readsData then [] else a.tops) ++ topsItems rest
+  | .len c => c.tops
+  | .nof n cs => n.tops ++ topsItems cs
+  | .must c _ => c.tops
+  | .when c t e => c.tops ++ t.tops ++ topsSpread e
+  | .contains c n => c.tops ++ n.tops
+  | .rest t cs => t.tops ++ topsCovers cs
+  | .select s arms d => s.tops ++ topsPairs arms ++ topsSpread d
+  | .filter s c => s.tops ++ c.tops
+  | v => [v]
+
+def topsItems : List Val → List Val
+  | [] => []
+  | v :: vs => v.tops ++ topsItems vs
+
+def topsSpread : Option Val → List Val
+  | none => []
+  | some s => s.tops
+
+def topsPairs : List (Val × Val) → List Val
+  | [] => []
+  | (p, r) :: ps => p.tops ++ r.tops ++ topsPairs ps
+
+def topsCovers : List Cover → List Val
+  | [] => []
+  | (c, k, m) :: cs => topsSpread c ++ topsSpread k ++ topsSpread m ++ topsCovers cs
+end
+
+/-- The terms a term holds beneath its top (`Val.tops`): the members of
+a map it writes and the elements of a list, a spread's template, the
+arms of a disjunction and the value of a default. A path's copy of a
+place reads these again where the copy stands, and reads the top where
+the place stands (ruling 104 of the design note's §7), as it reads a
+place that is itself a relative path. -/
+def Val.underTop (v : Val) : List Val :=
+  v.tops.flatMap fun
+    | .map fs spread _ => fs.map (·.2.2) ++ spread.toList
+    | .list items spread _ => items ++ spread.toList
+    | .or arms => arms.map (·.2)
+    | .pref _ x => [x]
+    | .call .pref args => args
+    | .call .super args => args
+    | _ => []
+
+/-- The names a term uses at its top (`Val.tops`). -/
+def Val.topRefs (v : Val) : List String :=
+  v.tops.filterMap fun
+    | .alias n => some n
+    | _ => none
+
 /-- The written path a path standing at `pos` names: a relative one made
 absolute as `Val.placed` makes it, any other as written. -/
 def absPath (pos : List Seg) : List Seg → List Seg
@@ -475,8 +528,8 @@ reference to a place `rt` holds, one whose terms read their own place
 `Val.placed` places a relative path: not in a generator's template or a
 spread, which are read at each member, not the path a `move` reads,
 which names its source, not in the data a call reads (`Fn.readsData`),
-a `filter`'s source or a `match`'s scrutinee, read where their targets
-stand, and not a reference that stands inside its own place, a
+a `filter`'s source or a `match`'s scrutinee or pattern, read where
+their targets stand, and not a reference that stands inside its own place, a
 recursion, which reads as it's written. -/
 def Val.atUses (rs : List Seg → String → Bool) (rt : List Seg → Bool) (dl : List Seg → Option Val) (pos : List Seg) :
     Val → Val
@@ -506,7 +559,7 @@ def Val.atUses (rs : List Seg → String → Bool) (rt : List Seg → Bool) (dl 
 
 def auPairs (rs : List Seg → String → Bool) (rt : List Seg → Bool) (dl : List Seg → Option Val) (pos : List Seg) : List (Val × Val) → List (Val × Val)
   | [] => []
-  | (p, r) :: ps => (p.atUses rs rt dl pos, r.atUses rs rt dl pos) :: auPairs rs rt dl pos ps
+  | (p, r) :: ps => (p.atUses rs (fun _ => false) dl pos, r.atUses rs rt dl pos) :: auPairs rs rt dl pos ps
 
 def auCovers (rs : List Seg → String → Bool) (rt : List Seg → Bool) (dl : List Seg → Option Val) (pos : List Seg) : List Cover → List Cover
   | [] => []
@@ -566,7 +619,7 @@ def Val.usesAt (rs : List Seg → String → Bool) (rt : List Seg → Bool) (pos
 
 def usPairs (rs : List Seg → String → Bool) (rt : List Seg → Bool) (pos : List Seg) : List (Val × Val) → List (Use × List Seg)
   | [] => []
-  | (p, r) :: ps => p.usesAt rs rt pos ++ r.usesAt rs rt pos ++ usPairs rs rt pos ps
+  | (p, r) :: ps => p.usesAt rs (fun _ => false) pos ++ r.usesAt rs rt pos ++ usPairs rs rt pos ps
 
 def usCovers (rs : List Seg → String → Bool) (rt : List Seg → Bool) (pos : List Seg) : List Cover → List (Use × List Seg)
   | [] => []
@@ -2492,18 +2545,37 @@ def Decls.writes (ds : Decls) (S : Val) (p : List Seg) : Bool :=
 def Decls.writtenAt (ds : Decls) (S : Val) (p : List Seg) : List (List Seg) :=
   ds.landPlaces S (ds.landBudget S p) [(S, [], p)]
 
+mutual
 /-- Whether what the document writes at a place reads its own place, so
 that a copy of it reads again where the copy stands: the schema holds
-the place (`Decls.writes`), and one of its terms holds a relative path,
-a template's among them, a use of a name of `rs`, or a path reference to
-such a place, within `k` turns. -/
+the place (`Decls.writes`), and one of its terms holds, beneath its top
+(`Val.underTop`), a relative path, a template's among them, a use of a
+name of `rs`, or a path reference to such a place, or uses at its top a
+name whose bodies do (`Decls.deepName`), within `k` turns. A place
+whose terms read their own place at their top alone, a call or an
+operation over a relative path, is none: a path reads its value where
+it stands (ruling 104). -/
 def Decls.relTarget (ds : Decls) (S : Val) (rs : List String) : ℕ → List Seg → Bool
   | 0, _ => false
   | k + 1, p =>
     match ds.written S p with
     | [] => false
-    | ws => ds.writes S p && ws.any fun w => w.holdsRel || w.refs.any rs.contains ||
-        w.paths.any fun q => !relPath q && ds.relTarget S rs k q
+    | ws => ds.writes S p && ws.any fun w =>
+        (w.underTop.any fun b => b.holdsRel || b.refs.any rs.contains ||
+          b.paths.any fun q => !relPath q && ds.relTarget S rs k q) ||
+        w.topRefs.any fun n => ds.deepName S rs k n
+
+/-- Whether a name's bodies read their own place beneath their top, as
+`Decls.relTarget` asks of a place, a name used at a body's top read the
+same way, within `k` turns. -/
+def Decls.deepName (ds : Decls) (S : Val) (rs : List String) : ℕ → String → Bool
+  | 0, _ => false
+  | k + 1, n =>
+    (ds.filter (·.1 == n)).any fun d =>
+      (d.2.underTop.any fun b => b.holdsRel || b.refs.any rs.contains ||
+        b.paths.any fun q => !relPath q && ds.relTarget S rs k q) ||
+      d.2.topRefs.any fun m => ds.deepName S rs k m
+end
 
 /-- Whether the document writes a relative path at all, in the schema or
 in a body; a copy reads its own place only through one. -/
@@ -2551,6 +2623,125 @@ def Decls.useBodies (ds : Decls) (S : Val) : Use → List Val
   | .name n => (ds.filter (·.1 == n)).map (·.2)
   | .place p => ds.written S p
 
+/-! ## A template writes out what it copies
+
+Ruling 106 of the design note's §7: an instance of a template is where
+its paths stand, so a use a template holds reads as a copy standing at
+each instance (ruling 26). No written position names an instance, so the
+template holds what the use copies, as written, and each instance reads
+its relative paths where it stands, as it reads the template's own. -/
+
+/-- Whether a path names one place wherever it's read from: it holds no
+relative step, a template's member (`.up 0`) among them. -/
+def fixedPath (p : List Seg) : Bool :=
+  p.all fun
+    | .up _ => false
+    | _ => true
+
+mutual
+/-- The term standing at `pos` with the uses `sub` reads as copies
+written out in each template it holds: a spread's, an `each`'s or a
+`pack`'s, and a `filter`'s condition, each standing at a member, a step
+no written path names (`.up 0`). In a template, a name where `tn` holds
+and a path where `tp` holds read as what `sub` gives at the place they
+stand: not the path a `move` reads, the data a call reads, a `filter`'s
+source or a `match`'s scrutinee or pattern, read where their targets
+stand (`Val.atUses`). -/
+def Val.inlined (sub : List Seg → Use → Option Val) (tn tp : Bool) (pos : List Seg) : Val → Val
+  | .alias n => if tn then (sub pos (.name n)).getD (.alias n) else .alias n
+  | .path q => if tp then (sub pos (.place (absPath pos q))).getD (.path q) else .path q
+  | .len c => .len (c.inlined sub tn tp pos)
+  | .map fs spread closed =>
+    .map (inlFields sub tn tp pos fs) (inlSpread sub true true (pos ++ [.up 0]) spread) closed
+  | .list items spread closed =>
+    .list (inlElems sub tn tp pos 0 items) (inlSpread sub true true (pos ++ [.up 0]) spread) closed
+  | .or arms => .or (inlArms sub tn tp pos arms)
+  | .pref r x => .pref r (x.inlined sub tn tp pos)
+  | .meet a b => .meet (a.inlined sub tn tp pos) (b.inlined sub tn tp pos)
+  | .nof n cs => .nof (n.inlined sub tn tp pos) (inlItems sub tn tp pos cs)
+  | .must c m => .must (c.inlined sub tn tp pos) m
+  | .when c t e => .when (c.inlined sub tn tp pos) (t.inlined sub tn tp pos) (inlSpread sub tn tp pos e)
+  | .contains c n => .contains (c.inlined sub tn tp pos) (n.inlined sub tn tp pos)
+  | .rest t cs => .rest (t.inlined sub tn tp pos) (inlCovers sub tn tp pos cs)
+  | .select s arms d =>
+    .select (s.inlined sub tn false pos) (inlPairs sub tn tp pos arms) (inlSpread sub tn tp pos d)
+  | .filter s c => .filter (s.inlined sub tn false pos) (c.inlined sub true true (pos ++ [.up 0]))
+  | .call f args =>
+    .call f (inlArgs sub tn (tp && f != .move) (tp && f != .move && !f.readsData) pos f args)
+  | .ride k v r => .ride k (v.inlined sub tn tp pos) r
+  | .link v lt => .link (v.inlined sub tn tp pos) lt
+  | v => v
+
+def inlPairs (sub : List Seg → Use → Option Val) (tn tp : Bool) (pos : List Seg) :
+    List (Val × Val) → List (Val × Val)
+  | [] => []
+  | (p, r) :: ps => (p.inlined sub tn false pos, r.inlined sub tn tp pos) :: inlPairs sub tn tp pos ps
+
+def inlCovers (sub : List Seg → Use → Option Val) (tn tp : Bool) (pos : List Seg) : List Cover → List Cover
+  | [] => []
+  | (c, k, m) :: cs =>
+    (inlSpread sub tn tp pos c, inlSpread sub tn tp pos k, inlSpread sub tn tp pos m) :: inlCovers sub tn tp pos cs
+
+def inlFields (sub : List Seg → Use → Option Val) (tn tp : Bool) (pos : List Seg) :
+    List (String × Bool × Val) → List (String × Bool × Val)
+  | [] => []
+  | (k, o, v) :: fs => (k, o, v.inlined sub tn tp (pos ++ [.key k])) :: inlFields sub tn tp pos fs
+
+def inlElems (sub : List Seg → Use → Option Val) (tn tp : Bool) (pos : List Seg) : ℕ → List Val → List Val
+  | _, [] => []
+  | i, v :: vs => v.inlined sub tn tp (pos ++ [.idx i]) :: inlElems sub tn tp pos (i + 1) vs
+
+def inlItems (sub : List Seg → Use → Option Val) (tn tp : Bool) (pos : List Seg) : List Val → List Val
+  | [] => []
+  | v :: vs => v.inlined sub tn tp pos :: inlItems sub tn tp pos vs
+
+/-- A call's arguments, the first read with the paths `tp₀` allows, and
+a generator's template in a template of its own, standing at a member. -/
+def inlArgs (sub : List Seg → Use → Option Val) (tn tp tp₀ : Bool) (pos : List Seg) (f : Fn) :
+    List Val → List Val
+  | [] => []
+  | v :: vs => v.inlined sub tn tp₀ pos ::
+      (if f = .each ∨ f = .pack then inlItems sub true true (pos ++ [.up 0]) vs else inlArgs sub tn tp tp pos f vs)
+
+def inlSpread (sub : List Seg → Use → Option Val) (tn tp : Bool) (pos : List Seg) : Option Val → Option Val
+  | none => none
+  | some s => some (s.inlined sub tn tp pos)
+
+def inlArms (sub : List Seg → Use → Option Val) (tn tp : Bool) (pos : List Seg) : List (ℕ × Val) → List (ℕ × Val)
+  | [] => []
+  | (r, a) :: as => (r, a.inlined sub tn tp pos) :: inlArms sub tn tp pos as
+end
+
+/-- The terms of a list met, none for an empty one. -/
+def meetAll : List Val → Option Val
+  | [] => none
+  | v :: vs => some (vs.foldl .meet v)
+
+/-- What a use standing at `pos` in a template writes out, where it
+reads as a copy: a name of `rn`, or a path to one place (`fixedPath`)
+`rt` holds that the use doesn't stand inside. It's what the use copies
+(`Decls.useBodies`), each term with its own uses written out in turn,
+within `k` turns, met, and met with what `dl` reads at a place, without
+the identity a body declares and without its marks, as a reference
+copies a value (`Decls.env`). A use of a definition stays as written,
+since its copy is an instance, sealed where the name is read. -/
+def Decls.tmplCopy (ds : Decls) (S : Val) (rn : String → Bool) (rt : List Seg → Bool)
+    (dl : List Seg → Option Val) : ℕ → List Seg → Use → Option Val
+  | 0 => fun _ _ => none
+  | k + 1 => fun pos u =>
+    let copied : Bool :=
+      match u with
+      | .name n => rn n
+      | .place p => fixedPath p && rt p && !p.isPrefixOf pos
+    let data : Option Val :=
+      match u with
+      | .name _ => none
+      | .place p => dl p
+    if copied && !(ds.useBodies S u).any (·.hasMark .type) then
+      (meetAll ((ds.useBodies S u).map (fun b => b.inlined (ds.tmplCopy S rn rt dl k) true true pos) ++
+        data.toList)).map fun v => v.unident.unmark
+    else none
+
 /-- The copies of the bodies the uses `us` read: each body of the name,
 or each term the document writes at the place, its own uses read as
 copies in turn, met with what `dl` reads at a place one names, and its
@@ -2582,7 +2773,10 @@ use stands, a recursive name's where the data or the document reaches
 the use (`Decls.reachesAt`), and each path reference to a place whose terms read their
 own place (`Decls.copyTargets`) as the copy of what the document writes
 there, each met with what the data `oj` writes at the place it names
-where it's given (`Decls.copies`, ruling 26). Each place a spread
+where it's given (`Decls.copies`, ruling 26). A use in a template is
+written out first (`Val.inlined`, `Decls.tmplCopy`, ruling 106), in a
+document that writes a relative path, so that each instance reads the
+copy where it stands. Each place a spread
 that is a relative path names where the schema writes it (`Val.bares`)
 is declared too, under a name no term refers to (`bareName`), since
 both ports read such a spread there as well as at each member, so that
@@ -2593,11 +2787,14 @@ def Decls.placed (ds : Decls) (S : Val) (oj : Option Data := none) : Decls × Va
   let cp : List Seg → String → Bool := fun p n => rn.contains n && (!ds.recursiveB n || ds.reachesAt S oj p)
   let dl : List Seg → Option Val := fun p => oj.bind fun j => dataLit j (ds.writtenAt S p)
   let own (n : String) : List Seg := [.own n]
-  (ds.map (fun d => (d.1, (d.2.atUses cp rt dl (own d.1)).placed (own d.1))) ++
-      ds.copies S cp rt dl (ds.length + S.size + ds.bodiesSize + (oj.map fun j => j.term.size).getD 0 + 1)
-        (S.usesAt cp rt [] ++ ds.flatMap fun d => d.2.usesAt cp rt (own d.1)) ++
+  let sub := ds.tmplCopy S (fun n => rn.contains n && !ds.recursiveB n) rt dl (ds.length + S.size + ds.bodiesSize + 1)
+  let T := if ds.writesRel S then S.inlined sub false false [] else S
+  let dt : Decls := if ds.writesRel S then ds.map (fun d => (d.1, d.2.inlined sub false false (own d.1))) else ds
+  (dt.map (fun d => (d.1, (d.2.atUses cp rt dl (own d.1)).placed (own d.1))) ++
+      dt.copies T cp rt dl (ds.length + S.size + ds.bodiesSize + (oj.map fun j => j.term.size).getD 0 + 1)
+        (T.usesAt cp rt [] ++ dt.flatMap fun d => d.2.usesAt cp rt (own d.1)) ++
       (S.bares []).map fun p => (bareName, .path p),
-    (S.atUses cp rt dl []).placedT [])
+    (T.atUses cp rt dl []).placedT [])
 
 /-- A document's declarations with the relation kind declared under its
 name, which a `relate` reads as (`relKind`). -/
@@ -3570,13 +3767,31 @@ theorem pathsToAliases_checkableA {v : Val} (h : v.CheckableA) : v.pathsToAliase
 
 /-! ## Paths read as data keep a term checkable -/
 
+/-- A pair is in a list of pairs mapped by one function on the patterns
+and another on the results exactly where it is the image of a pair of
+the list. -/
+theorem mem_mapPairs2 {f h : Val → Val} {g : List (Val × Val) → List (Val × Val)} (h0 : g [] = [])
+    (h1 : ∀ p r ps, g ((p, r) :: ps) = (f p, h r) :: g ps) {p r : Val} :
+    ∀ {ps : List (Val × Val)}, (p, r) ∈ g ps ↔ ∃ p₀ r₀, (p₀, r₀) ∈ ps ∧ p = f p₀ ∧ r = h r₀
+  | [] => by rw [h0]; exact ⟨nofun, fun ⟨_, _, hm, _⟩ => nomatch hm⟩
+  | (p', r') :: ps => by
+    rw [h1, List.mem_cons, mem_mapPairs2 h0 h1]
+    constructor
+    · rintro (hm | ⟨p₀, r₀, hm, rfl, rfl⟩)
+      · cases hm; exact ⟨p', r', List.mem_cons_self, rfl, rfl⟩
+      · exact ⟨p₀, r₀, List.mem_cons_of_mem _ hm, rfl, rfl⟩
+    · rintro ⟨p₀, r₀, hm, rfl, rfl⟩
+      rcases List.mem_cons.mp hm with hm | hm
+      · cases hm; exact .inl rfl
+      · exact .inr ⟨p₀, r₀, hm, rfl, rfl⟩
+
 theorem mem_drFields {d : Bool} {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val} :
     (k, o, w) ∈ drFields d fs ↔ ∃ v, (k, o, v) ∈ fs ∧ w = v.dataRefs d :=
   mem_mapFields rfl fun _ _ _ _ => rfl
 
 theorem mem_drPairs {d : Bool} {ps : List (Val × Val)} {p r : Val} :
-    (p, r) ∈ drPairs d ps ↔ ∃ p₀ r₀, (p₀, r₀) ∈ ps ∧ p = p₀.dataRefs d ∧ r = r₀.dataRefs d :=
-  mem_mapPairs rfl fun _ _ _ => rfl
+    (p, r) ∈ drPairs d ps ↔ ∃ p₀ r₀, (p₀, r₀) ∈ ps ∧ p = p₀.dataRefs true ∧ r = r₀.dataRefs d :=
+  mem_mapPairs2 rfl fun _ _ _ => rfl
 
 theorem mem_drItems {d : Bool} {items : List Val} {w : Val} :
     w ∈ drItems d items ↔ ∃ v, v ∈ items ∧ w = v.dataRefs d :=
@@ -3682,7 +3897,7 @@ theorem dataRefs_checkableA {v : Val} (h : v.CheckableA) : ∀ d, (v.dataRefs d)
     intro d
     refine .selectKey (fun p r hm => ?_) (fun p r hm => ?_) (fun e' he => ?_)
     · obtain ⟨p₀, r₀, hm₀, rfl, -⟩ := mem_drPairs.mp hm
-      exact ihp p₀ r₀ hm₀ d
+      exact ihp p₀ r₀ hm₀ true
     · obtain ⟨p₀, r₀, hm₀, -, rfl⟩ := mem_drPairs.mp hm
       exact ihr p₀ r₀ hm₀ d
     · obtain ⟨e₀, he₀, rfl⟩ := drSpread_eq.mp he
@@ -3691,7 +3906,7 @@ theorem dataRefs_checkableA {v : Val} (h : v.CheckableA) : ∀ d, (v.dataRefs d)
     intro d
     refine .selectLit (fun p r hm => ?_) (fun p r hm => ?_) (fun e' he => ?_)
     · obtain ⟨p₀, r₀, hm₀, rfl, -⟩ := mem_drPairs.mp hm
-      exact ihp p₀ r₀ hm₀ d
+      exact ihp p₀ r₀ hm₀ true
     · obtain ⟨p₀, r₀, hm₀, -, rfl⟩ := mem_drPairs.mp hm
       exact ihr p₀ r₀ hm₀ d
     · obtain ⟨e₀, he₀, rfl⟩ := drSpread_eq.mp he
@@ -4328,8 +4543,9 @@ theorem mem_auArgs {rs : List Seg → String → Bool} {rt rt₀ : List Seg → 
         exact ⟨u, List.mem_cons_of_mem _ hu, hw⟩
 
 theorem mem_auPairs {rs : List Seg → String → Bool} {rt : List Seg → Bool} {dl : List Seg → Option Val} {pos : List Seg} {ps : List (Val × Val)} {p r : Val} :
-    (p, r) ∈ auPairs rs rt dl pos ps ↔ ∃ p₀ r₀, (p₀, r₀) ∈ ps ∧ p = p₀.atUses rs rt dl pos ∧ r = r₀.atUses rs rt dl pos :=
-  mem_mapPairs rfl fun _ _ _ => rfl
+    (p, r) ∈ auPairs rs rt dl pos ps ↔
+      ∃ p₀ r₀, (p₀, r₀) ∈ ps ∧ p = p₀.atUses rs (fun _ => false) dl pos ∧ r = r₀.atUses rs rt dl pos :=
+  mem_mapPairs2 rfl fun _ _ _ => rfl
 
 theorem auSpread_eq {rs : List Seg → String → Bool} {rt : List Seg → Bool} {dl : List Seg → Option Val} {pos : List Seg} {spread : Option Val} {t : Val} :
     auSpread rs rt dl pos spread = some t ↔ ∃ s, spread = some s ∧ t = s.atUses rs rt dl pos :=
@@ -4430,7 +4646,7 @@ theorem atUses_checkableA {rs : List Seg → String → Bool} {dl : List Seg →
     intro rt pos
     refine .selectKey (fun p r hm => ?_) (fun p r hm => ?_) (fun e he => ?_)
     · obtain ⟨p₀, r₀, hm₀, rfl, -⟩ := mem_auPairs.mp hm
-      exact ihp p₀ r₀ hm₀ rt pos
+      exact ihp p₀ r₀ hm₀ (fun _ => false) pos
     · obtain ⟨p₀, r₀, hm₀, -, rfl⟩ := mem_auPairs.mp hm
       exact ihr p₀ r₀ hm₀ rt pos
     · obtain ⟨e₀, he₀, rfl⟩ := auSpread_eq.mp he
@@ -4439,12 +4655,234 @@ theorem atUses_checkableA {rs : List Seg → String → Bool} {dl : List Seg →
     intro rt pos
     refine .selectLit (fun p r hm => ?_) (fun p r hm => ?_) (fun e he => ?_)
     · obtain ⟨p₀, r₀, hm₀, rfl, -⟩ := mem_auPairs.mp hm
-      exact ihp p₀ r₀ hm₀ rt pos
+      exact ihp p₀ r₀ hm₀ (fun _ => false) pos
     · obtain ⟨p₀, r₀, hm₀, -, rfl⟩ := mem_auPairs.mp hm
       exact ihr p₀ r₀ hm₀ rt pos
     · obtain ⟨e₀, he₀, rfl⟩ := auSpread_eq.mp he
       exact ihd e₀ he₀ rt pos
   | _ => intro rt pos; simp only [Val.atUses]; constructor
+
+theorem mem_inlFields {sub : List Seg → Use → Option Val} {tn tp : Bool} {pos : List Seg}
+    {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val} :
+    (k, o, w) ∈ inlFields sub tn tp pos fs → ∃ v, (k, o, v) ∈ fs ∧ w = v.inlined sub tn tp (pos ++ [.key k]) := by
+  induction fs with
+  | nil => simp [inlFields]
+  | cons f fs ih =>
+    obtain ⟨k', o', v'⟩ := f
+    simp only [inlFields, List.mem_cons, Prod.mk.injEq]
+    rintro (⟨rfl, rfl, rfl⟩ | hm)
+    · exact ⟨v', Or.inl ⟨rfl, rfl, rfl⟩, rfl⟩
+    · obtain ⟨v, hv, rfl⟩ := ih hm
+      exact ⟨v, Or.inr hv, rfl⟩
+
+theorem mem_inlElems {sub : List Seg → Use → Option Val} {tn tp : Bool} {pos : List Seg} :
+    ∀ {i : ℕ} {items : List Val} {w : Val},
+    w ∈ inlElems sub tn tp pos i items → ∃ v, v ∈ items ∧ ∃ j, w = v.inlined sub tn tp (pos ++ [.idx j])
+  | _, [], _, h => by simp [inlElems] at h
+  | i, v :: vs, w, h => by
+    simp only [inlElems, List.mem_cons] at h
+    rcases h with rfl | h
+    · exact ⟨v, List.mem_cons_self, i, rfl⟩
+    · obtain ⟨u, hu, j, rfl⟩ := mem_inlElems h
+      exact ⟨u, List.mem_cons_of_mem _ hu, j, rfl⟩
+
+theorem mem_inlItems {sub : List Seg → Use → Option Val} {tn tp : Bool} {pos : List Seg} {items : List Val}
+    {w : Val} : w ∈ inlItems sub tn tp pos items ↔ ∃ v, v ∈ items ∧ w = v.inlined sub tn tp pos :=
+  mem_mapItems rfl fun _ _ => rfl
+
+theorem mem_inlArgs {sub : List Seg → Use → Option Val} {tn : Bool} {pos : List Seg} {f : Fn} :
+    ∀ {tp tp₀ : Bool} {args : List Val} {w : Val},
+    w ∈ inlArgs sub tn tp tp₀ pos f args → ∃ v, v ∈ args ∧ ∃ a b q, w = v.inlined sub a b q
+  | _, _, [], _, h => by simp [inlArgs] at h
+  | tp, tp₀, v :: vs, w, h => by
+    simp only [inlArgs, List.mem_cons] at h
+    rcases h with rfl | h
+    · exact ⟨v, List.mem_cons_self, tn, tp₀, pos, rfl⟩
+    · split at h
+      · obtain ⟨u, hu, rfl⟩ := mem_inlItems.mp h
+        exact ⟨u, List.mem_cons_of_mem _ hu, true, true, _, rfl⟩
+      · obtain ⟨u, hu, hw⟩ := mem_inlArgs h
+        exact ⟨u, List.mem_cons_of_mem _ hu, hw⟩
+
+theorem mem_inlPairs {sub : List Seg → Use → Option Val} {tn tp : Bool} {pos : List Seg}
+    {ps : List (Val × Val)} {p r : Val} :
+    (p, r) ∈ inlPairs sub tn tp pos ps ↔
+      ∃ p₀ r₀, (p₀, r₀) ∈ ps ∧ p = p₀.inlined sub tn false pos ∧ r = r₀.inlined sub tn tp pos :=
+  mem_mapPairs2 rfl fun _ _ _ => rfl
+
+theorem inlSpread_eq {sub : List Seg → Use → Option Val} {tn tp : Bool} {pos : List Seg}
+    {spread : Option Val} {t : Val} :
+    inlSpread sub tn tp pos spread = some t ↔ ∃ s, spread = some s ∧ t = s.inlined sub tn tp pos :=
+  mapSpread_eq rfl fun _ => rfl
+
+theorem mem_inlCovers {sub : List Seg → Use → Option Val} {tn tp : Bool} {pos : List Seg} {cs : List Cover}
+    {c' : Cover} :
+    c' ∈ inlCovers sub tn tp pos cs ↔
+      ∃ c, c ∈ cs ∧ c' = (inlSpread sub tn tp pos c.1, inlSpread sub tn tp pos c.2.1, inlSpread sub tn tp pos c.2.2) := by
+  induction cs with
+  | nil => simp [inlCovers]
+  | cons c cs ih =>
+    obtain ⟨a, k, m⟩ := c
+    simp only [inlCovers, List.mem_cons, ih]
+    constructor
+    · rintro (rfl | ⟨d, hd, rfl⟩)
+      · exact ⟨(a, k, m), .inl rfl, rfl⟩
+      · exact ⟨d, .inr hd, rfl⟩
+    · rintro ⟨d, rfl | hd, rfl⟩
+      · exact .inl rfl
+      · exact .inr ⟨d, hd, rfl⟩
+
+theorem mem_inlArms {sub : List Seg → Use → Option Val} {tn tp : Bool} {pos : List Seg} {arms : List (ℕ × Val)}
+    {r : ℕ} {b : Val} :
+    (r, b) ∈ inlArms sub tn tp pos arms ↔ ∃ a, (r, a) ∈ arms ∧ b = a.inlined sub tn tp pos :=
+  mem_mapArms rfl fun _ _ _ => rfl
+
+/-- A term the checker can read, its templates' uses written out as
+terms it can read, is one it can read. -/
+theorem inlined_checkableA {sub : List Seg → Use → Option Val}
+    (hsub : ∀ pos u w, sub pos u = some w → w.CheckableA) {v : Val} (h : v.CheckableA) :
+    ∀ tn tp pos, (v.inlined sub tn tp pos).CheckableA := by
+  induction h with
+  | len _ ih => intro tn tp pos; exact .len (ih tn tp pos)
+  | @map fs spread closed _ _ ihf ihs =>
+    intro tn tp pos
+    refine .map ?_ ?_
+    · intro k o w hm
+      obtain ⟨v, hv, rfl⟩ := mem_inlFields hm
+      exact ihf k o v hv tn tp _
+    · intro s hs
+      obtain ⟨s₀, hs₀, rfl⟩ := inlSpread_eq.mp hs
+      exact ihs s₀ hs₀ true true _
+  | @list items spread closed _ _ ihi ihs =>
+    intro tn tp pos
+    refine .list ?_ ?_
+    · intro w hm
+      obtain ⟨v, hv, j, rfl⟩ := mem_inlElems hm
+      exact ihi v hv tn tp _
+    · intro s hs
+      obtain ⟨s₀, hs₀, rfl⟩ := inlSpread_eq.mp hs
+      exact ihs s₀ hs₀ true true _
+  | @or arms _ ih =>
+    intro tn tp pos
+    refine .or fun r b hm => ?_
+    obtain ⟨a, ha, rfl⟩ := mem_inlArms.mp hm
+    exact ih r a ha tn tp pos
+  | pref _ ih => intro tn tp pos; exact .pref (ih tn tp pos)
+  | ride _ ih => intro tn tp pos; exact .ride (ih tn tp pos)
+  | link _ ht ih _ => intro tn tp pos; exact .link (ih tn tp pos) ht
+  | meet _ _ iha ihb => intro tn tp pos; exact .meet (iha tn tp pos) (ihb tn tp pos)
+  | @alias n =>
+    intro tn tp pos
+    simp only [Val.inlined]
+    split
+    · cases hw : sub pos (.name n) with
+      | none => exact .alias
+      | some w => exact hsub _ _ w hw
+    · exact .alias
+  | @path q =>
+    intro tn tp pos
+    simp only [Val.inlined]
+    split
+    · cases hw : sub pos (.place (absPath pos q)) with
+      | none => exact .path
+      | some w => exact hsub _ _ w hw
+    · exact .path
+  | @nof n cs _ _ ihn ihcs =>
+    intro tn tp pos
+    refine .nof (ihn tn tp pos) fun w hm => ?_
+    obtain ⟨c, hc, rfl⟩ := mem_inlItems.mp hm
+    exact ihcs c hc tn tp pos
+  | @call f args _ ih =>
+    intro tn tp pos
+    refine .call fun w hm => ?_
+    obtain ⟨a, ha, t₁, t₂, q, rfl⟩ := mem_inlArgs hm
+    exact ih a ha t₁ t₂ q
+  | must _ ih => intro tn tp pos; exact .must (ih tn tp pos)
+  | @when c t e _ _ _ ihc iht ihe =>
+    intro tn tp pos
+    refine .when (ihc tn tp pos) (iht tn tp pos) fun e' he => ?_
+    obtain ⟨s, hs, rfl⟩ := inlSpread_eq.mp he
+    exact ihe s hs tn tp pos
+  | contains _ _ ihc ihn => intro tn tp pos; exact .contains (ihc tn tp pos) (ihn tn tp pos)
+  | @rest t cs _ _ _ _ iht ih1 ih2 ih3 =>
+    intro tn tp pos
+    refine .rest (iht tn tp pos) ?_ ?_ ?_
+    · intro c' hc' v hv
+      obtain ⟨c, hc, rfl⟩ := mem_inlCovers.mp hc'
+      obtain ⟨s, hs, rfl⟩ := inlSpread_eq.mp hv
+      exact ih1 c hc s hs tn tp pos
+    · intro c' hc' v hv
+      obtain ⟨c, hc, rfl⟩ := mem_inlCovers.mp hc'
+      obtain ⟨s, hs, rfl⟩ := inlSpread_eq.mp hv
+      exact ih2 c hc s hs tn tp pos
+    · intro c' hc' v hv
+      obtain ⟨c, hc, rfl⟩ := mem_inlCovers.mp hc'
+      obtain ⟨s, hs, rfl⟩ := inlSpread_eq.mp hv
+      exact ih3 c hc s hs tn tp pos
+  | @selectKey arms d _ _ _ ihp ihr ihd =>
+    intro tn tp pos
+    refine .selectKey (fun p r hm => ?_) (fun p r hm => ?_) (fun e he => ?_)
+    · obtain ⟨p₀, r₀, hm₀, rfl, -⟩ := mem_inlPairs.mp hm
+      exact ihp p₀ r₀ hm₀ tn false pos
+    · obtain ⟨p₀, r₀, hm₀, -, rfl⟩ := mem_inlPairs.mp hm
+      exact ihr p₀ r₀ hm₀ tn tp pos
+    · obtain ⟨e₀, he₀, rfl⟩ := inlSpread_eq.mp he
+      exact ihd e₀ he₀ tn tp pos
+  | @selectLit sc arms d _ _ _ ihp ihr ihd =>
+    intro tn tp pos
+    refine .selectLit (fun p r hm => ?_) (fun p r hm => ?_) (fun e he => ?_)
+    · obtain ⟨p₀, r₀, hm₀, rfl, -⟩ := mem_inlPairs.mp hm
+      exact ihp p₀ r₀ hm₀ tn false pos
+    · obtain ⟨p₀, r₀, hm₀, -, rfl⟩ := mem_inlPairs.mp hm
+      exact ihr p₀ r₀ hm₀ tn tp pos
+    · obtain ⟨e₀, he₀, rfl⟩ := inlSpread_eq.mp he
+      exact ihd e₀ he₀ tn tp pos
+  | _ => intro tn tp pos; simp only [Val.inlined]; constructor
+
+/-- Terms the checker can read, met, are one it can read. -/
+theorem meetAll_checkableA {l : List Val} {w : Val} (hl : ∀ x, x ∈ l → x.CheckableA)
+    (h : meetAll l = some w) : w.CheckableA := by
+  cases l with
+  | nil => exact nomatch h
+  | cons b bs =>
+    simp only [meetAll, Option.some.injEq] at h
+    subst h
+    exact foldl_meet_checkableA bs (hl b List.mem_cons_self) fun x hx => hl x (List.mem_cons_of_mem _ hx)
+
+/-- What a use in a template writes out is a term the checker can read. -/
+theorem tmplCopy_checkableA {ds : Decls} {S : Val} {rn : String → Bool} {rt : List Seg → Bool}
+    {dl : List Seg → Option Val} (hdl : ∀ p w, dl p = some w → w.CheckableA)
+    (hb : ∀ d, d ∈ ds → d.2.CheckableA) (hS : S.CheckableA) :
+    ∀ k pos u w, ds.tmplCopy S rn rt dl k pos u = some w → w.CheckableA
+  | 0, _, _, _, h => by simp [Decls.tmplCopy] at h
+  | k + 1, pos, u, w, h => by
+    simp only [Decls.tmplCopy] at h
+    rw [Option.ite_none_right_eq_some] at h
+    obtain ⟨m, hm, rfl⟩ := Option.map_eq_some_iff.mp h.2
+    refine (Val.checkableA_unident (meetAll_checkableA (fun x hx => ?_) hm)).unmark
+    rcases List.mem_append.mp hx with hx | hx
+    · obtain ⟨b₀, hb₀, rfl⟩ := List.mem_map.mp hx
+      exact inlined_checkableA (tmplCopy_checkableA hdl hb hS k) (useBodies_checkableA hb hS u b₀ hb₀) _ _ _
+    · cases u with
+      | name _ => simp at hx
+      | place p =>
+        simp only [Option.mem_toList] at hx
+        exact hdl p x hx
+
+/-- A document's bodies with their templates' uses written out are terms
+the checker can read, and so is the schema. -/
+theorem inlinedDoc_checkableA {ds : Decls} {S : Val} {sub : List Seg → Use → Option Val} {c : Bool}
+    (hsub : ∀ pos u w, sub pos u = some w → w.CheckableA) (hb : ∀ d, d ∈ ds → d.2.CheckableA)
+    (hS : S.CheckableA) :
+    (∀ d, d ∈ (if c then ds.map (fun d => (d.1, d.2.inlined sub false false [.own d.1])) else ds) →
+        d.2.CheckableA) ∧
+      (if c then S.inlined sub false false [] else S).CheckableA := by
+  cases c
+  · exact ⟨hb, hS⟩
+  · refine ⟨fun d hd => ?_, inlined_checkableA hsub hS _ _ _⟩
+    simp only [if_true, List.mem_map] at hd
+    obtain ⟨d', hd', rfl⟩ := hd
+    exact inlined_checkableA hsub (hb d' hd') _ _ _
 
 theorem copies_checkableA {ds : Decls} {S : Val} {rs : List Seg → String → Bool} {rt : List Seg → Bool}
     {dl : List Seg → Option Val} (hdl : ∀ p w, dl p = some w → w.CheckableA)
@@ -4473,17 +4911,26 @@ theorem Decls.placed_bodies_checkableA {ds : Decls} {S : Val} {oj : Option Data}
     (hb : ∀ d, d ∈ ds → d.2.CheckableA) (hS : S.CheckableA) :
     ∀ d, d ∈ (ds.placed S oj).1 → d.2.CheckableA := by
   intro d hd
+  have hI := inlinedDoc_checkableA (c := ds.writesRel S)
+    (tmplCopy_checkableA (rn := fun n => (ds.relNames S).contains n && !ds.recursiveB n)
+      (rt := ds.copyTargets S (ds.copyNames S)) (dataAt_checkableA (ds := ds) (S := S) (oj := oj)) hb hS
+      (ds.length + S.size + ds.bodiesSize + 1)) hb hS
   simp only [Decls.placed, List.mem_append, List.mem_map] at hd
   rcases hd with (⟨d', hd', rfl⟩ | hd) | ⟨p, -, rfl⟩
-  · exact placed_checkableA (atUses_checkableA dataAt_checkableA (hb d' hd') _ _) _
-  · exact copies_checkableA dataAt_checkableA hb hS _ _ d hd
+  · exact placed_checkableA (atUses_checkableA dataAt_checkableA (hI.1 d' hd') _ _) _
+  · exact copies_checkableA dataAt_checkableA hI.1 hI.2 _ _ d hd
   · exact .path
 
 /-- The schema with its uses read as copies, the data met into each copy
 of a place it writes at, is a term the checker can read. -/
-theorem Decls.placed_checkableA {ds : Decls} {S : Val} {oj : Option Data} (hS : S.CheckableA) :
+theorem Decls.placed_checkableA {ds : Decls} {S : Val} {oj : Option Data}
+    (hb : ∀ d, d ∈ ds → d.2.CheckableA) (hS : S.CheckableA) :
     (ds.placed S oj).2.CheckableA :=
-  placedT_checkableA (atUses_checkableA dataAt_checkableA hS _ []) []
+  placedT_checkableA (atUses_checkableA dataAt_checkableA
+    (inlinedDoc_checkableA (c := ds.writesRel S)
+      (tmplCopy_checkableA (rn := fun n => (ds.relNames S).contains n && !ds.recursiveB n)
+        (rt := ds.copyTargets S (ds.copyNames S)) (dataAt_checkableA (ds := ds) (S := S) (oj := oj)) hb hS
+        (ds.length + S.size + ds.bodiesSize + 1)) hb hS).2 _ []) []
 
 /-! ## Reading a spread at each member keeps a term checkable -/
 
@@ -6221,7 +6668,7 @@ theorem Decls.prepared_readable {ds : Decls} {S : Val} {rl r : Decls → Val →
     Decls.placed_bodies_checkableA (Decls.withRel_checkableA hb) hS
   have hL2 : (ds.linked S rl oj).2.CheckableA :=
     withRefers_checkableA hrl (Decls.placed_bodies_checkableA (Decls.withRel_checkableA hb) hS)
-      (withMoves_checkableA (Decls.placed_checkableA hS))
+      (withMoves_checkableA (Decls.placed_checkableA (Decls.withRel_checkableA hb) hS))
   have hT : ∀ f : String → Bool,
       ((ds.linked S rl oj).2.unfoldAt f fun n => expandF (ds.linked S rl oj).1 1 (.alias n)).CheckableA :=
     fun _ => unfoldAt_checkableA (fun n _ => expandF_checkableA hL 1 (.alias n) .alias) hL2

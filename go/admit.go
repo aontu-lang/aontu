@@ -141,6 +141,7 @@ func trialCtx(ctx *Ctx) *Ctx {
 		ctx.trialsOf()
 		t := *ctx
 		t.err = nil
+		t.untaken = nil
 		trial = &t
 	}
 	trial.collect = true
@@ -328,7 +329,7 @@ func generatedOf(v Val, src string) (any, bool) {
 // holds: nothing failed, and no nil sits in it for generation to skip.
 func settledMeet(trial, value Val) (Val, bool) {
 	pair := newConjunct([]Val{instanceClone(trial, nil), instanceClone(value, nil)})
-	ctx := &Ctx{root: pair, collect: true}
+	ctx := &Ctx{root: pair, collect: true, trialRun: true}
 	met := unifyRoot(pair, ctx)
 	var nils []*NilVal
 	collectNils(met, &nils, map[Val]bool{})
@@ -343,7 +344,7 @@ func Admits(trial, value Val) bool {
 		return false
 	}
 	own := instanceClone(value, nil)
-	ownCtx := &Ctx{root: own, collect: true}
+	ownCtx := &Ctx{root: own, collect: true, trialRun: true}
 	settled := unifyRoot(own, ownCtx)
 	mine, ok := generatedOf(settled, "")
 	if !ok || 0 < len(ownCtx.err) {

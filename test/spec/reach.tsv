@@ -60,3 +60,20 @@ endpoint-through-a-scalar-is-a-refusal	reaches	a: {list: [{}, {}], dep: relate()
 # it (ruling 94, #1029).
 reaches-through-a-preferred-arm	reaches	a: {dependsOn: [&: relate(), path($.b)] | *[&: relate(), path($.c)]}\nb: {}\nc: {dependsOn: [&: relate(), path($.d)]}\nd: {}\n	{"ask":{"from":"$.a","to":"$.d"},"path":["$.a","$.c","$.d"],"verdict":"reaches"}
 unreachable-through-the-arm-not-taken	reaches	a: {dependsOn: [&: relate(), path($.b)] | *[&: relate(), path($.c)]}\nb: {}\nc: {dependsOn: [&: relate(), path($.d)]}\nd: {}\n	{"ask":{"from":"$.a","to":"$.b"},"verdict":"unreachable"}
+
+# Where no arm is preferred every arm is read (ruling 102, #1061), so
+# the closure crosses a link in any arm, and none in an arm the meet
+# refuses.
+reaches-through-an-arm-where-none-is-preferred	reaches	a: {dependsOn: [&: relate(), path($.b)] | 1}\nb: {dependsOn: [&: relate(), path($.c)]}\nc: {}\n	{"ask":{"from":"$.a","to":"$.c"},"path":["$.a","$.b","$.c"],"verdict":"reaches"}
+reaches-through-either-arm	reaches	a: {dependsOn: [&: relate(), path($.b)] | [&: relate(), path($.c)]}\nb: {}\nc: {dependsOn: [&: relate(), path($.d)]}\nd: {}\n	{"ask":{"from":"$.a","to":"$.d"},"path":["$.a","$.c","$.d"],"verdict":"reaches"}
+unreachable-through-an-arm-the-meet-refuses	reaches	a: {x: ({dependsOn: relate() & [path($.b)], k: 1} | {k: 2}) & {k: 2}}\nb: {}\n	{"ask":{"from":"$.a.x","to":"$.b"},"verdict":"unreachable"}
+
+# An endpoint is a node where the walk finds one, in the arms it reads
+# of a disjunction too: a default's, or every arm where none is
+# preferred, and not the arm a default leaves.
+endpoint-inside-an-arm-where-none-is-preferred	reaches	a: {x: {n: {d: relate() & [path($.b)]}} | 1}\nb: {}\n	{"ask":{"from":"$.a.x.n","to":"$.b"},"path":["$.a.x.n","$.b"],"verdict":"reaches"}
+endpoint-inside-a-default	reaches	a: {x: *{n: {d: relate() & [path($.b)]}} | 1}\nb: {}\n	{"ask":{"from":"$.a.x.n","to":"$.b"},"path":["$.a.x.n","$.b"],"verdict":"reaches"}
+endpoint-inside-the-arm-a-default-leaves-is-a-refusal	reaches	a: {x: *1 | {n: {d: relate() & [path($.b)]}}}\nb: {}\n	{"ask":{"from":"$.a.x.n","to":"$.b"},"errors":[{"class":"reference","code":"refer_unresolved","path":"$","severity":"error","sites":[]}],"verdict":"error"}
+endpoint-past-a-list-in-an-arm-is-a-refusal	reaches	a: {x: [{d: relate() & path($.b)}] | 1}\nb: {}\n	{"ask":{"from":"$.a.x.9","to":"$.b"},"errors":[{"class":"reference","code":"refer_unresolved","note":"nodes with links: $.a.x.0, $.b","path":"$","severity":"error","sites":[]}],"verdict":"error"}
+endpoint-at-a-list-element-in-an-arm	reaches	a: {x: [{d: relate() & path($.b)}] | 1}\nb: {}\n	{"ask":{"from":"$.a.x.0","to":"$.b"},"path":["$.a.x.0","$.b"],"verdict":"reaches"}
+endpoint-that-is-the-disjunction	reaches	a: {x: {n: {d: relate() & [path($.b)]}} | 1}\nb: {}\n	{"ask":{"from":"$.a.x","to":"$.b"},"verdict":"unreachable"}
