@@ -53,8 +53,10 @@ In the definition, decisions 111, 113 and 114. A `filter` in a member of an
 with `at`, is the empty choice, not absence, as both engines read it.
 A relative path in a keyed `pack`'s key reads from the child's place,
 so `pack($.xs, _, .n)` waits, `incomplete`, and `..n` reads beside the
-call, as both engines read them. Rows ef, me and kw of
-`test/spec/def-path.tsv` hold the definition and both engines to these.
+call, as both engines read them. A quoted segment at the root,
+`$."%a"`, needed no change in the definition (decision 115). Rows ef,
+me, kw and qr of `test/spec/def-path.tsv` hold the definition and both
+engines to these.
 
 ### `range`: a loop driven by a number
 

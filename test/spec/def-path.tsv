@@ -5417,6 +5417,33 @@ kw17	verdict	"xs": [{"n": "a"}], "o": {"n": "z", "out": pack($.xs, _, ..n)}	{"xs
 kw18	verdict	"xs": [{"n": "a"}], "o": {"n": "z", "out": pack($.xs, _, ..n)}	{"xs": [{"n": "a"}], "o": {"n": "z", "out": {"a": {"n": "a"}}}}	{"verdict":"valid"}
 kw19	verdict	"xs": [{"n": "a"}], "o": {"n": "z", "out": pack($.xs, _, ..n)}	{"xs": [{"n": "a"}], "o": {"n": "z", "out": {"a": {"n": "a"}}}}	{"verdict":"incomplete","opts":{"noFill":true}}
 kw20	verdict	"xs": [{"n": "a"}], "o": {"n": "z", "out": pack($.xs, _, ..n)}	{"xs": [{"n": "a"}], "o": {"n": "z", "out": {"a": {"n": "a"}}}}	{"verdict":"valid","opts":{"partial":true}}
+# A quoted segment is verbatim at the root too (decision 115), in rows qr0 on:
+# $."%a" reads the key %a, at the end of a path and inside one, beside a declared
+# %a, which only the bare %a names, and names nothing where no such key is.
+qr0	verdict	"%a": 1, "x": $."%a"	{"%a": 1, "x": 1}	{"verdict":"valid"}
+qr1	verdict	"%a": 1, "x": $."%a"	{"%a": 1, "x": 1}	{"verdict":"valid","opts":{"noFill":true}}
+qr2	verdict	"%a": 1, "x": $."%a"	{"%a": 1, "x": 1}	{"verdict":"valid","opts":{"partial":true}}
+qr3	verdict	"%a": 1, "x": $."%a"	{"%a": 1, "x": 2}	{"verdict":"invalid"}
+qr4	verdict	"%a": 1, "x": $."%a"	{"%a": 1, "x": 2}	{"verdict":"invalid","opts":{"noFill":true}}
+qr5	verdict	"%a": 1, "x": $."%a"	{"%a": 1, "x": 2}	{"verdict":"invalid","opts":{"partial":true}}
+qr6	verdict	"%a": {"b": 2}, "x": $."%a".b	{"%a": {"b": 2}, "x": 2}	{"verdict":"valid"}
+qr7	verdict	"%a": {"b": 2}, "x": $."%a".b	{"%a": {"b": 2}, "x": 2}	{"verdict":"valid","opts":{"noFill":true}}
+qr8	verdict	"%a": {"b": 2}, "x": $."%a".b	{"%a": {"b": 2}, "x": 2}	{"verdict":"valid","opts":{"partial":true}}
+qr9	verdict	"%a": {"b": 2}, "x": $."%a".b	{"%a": {"b": 2}, "x": 3}	{"verdict":"invalid"}
+qr10	verdict	"%a": {"b": 2}, "x": $."%a".b	{"%a": {"b": 2}, "x": 3}	{"verdict":"invalid","opts":{"noFill":true}}
+qr11	verdict	"%a": {"b": 2}, "x": $."%a".b	{"%a": {"b": 2}, "x": 3}	{"verdict":"invalid","opts":{"partial":true}}
+qr12	verdict	%a = 5\n"%a": 1, "x": $."%a"	{"%a": 1, "x": 1}	{"verdict":"valid"}
+qr13	verdict	%a = 5\n"%a": 1, "x": $."%a"	{"%a": 1, "x": 1}	{"verdict":"valid","opts":{"noFill":true}}
+qr14	verdict	%a = 5\n"%a": 1, "x": $."%a"	{"%a": 1, "x": 1}	{"verdict":"valid","opts":{"partial":true}}
+qr15	verdict	%a = 5\n"%a": 1, "x": $."%a"	{"%a": 1, "x": 5}	{"verdict":"invalid"}
+qr16	verdict	%a = 5\n"%a": 1, "x": $."%a"	{"%a": 1, "x": 5}	{"verdict":"invalid","opts":{"noFill":true}}
+qr17	verdict	%a = 5\n"%a": 1, "x": $."%a"	{"%a": 1, "x": 5}	{"verdict":"invalid","opts":{"partial":true}}
+qr18	verdict	%a = 5\n"%a": 1, "x": %a	{"%a": 1, "x": 5}	{"verdict":"valid"}
+qr19	verdict	%a = 5\n"%a": 1, "x": %a	{"%a": 1, "x": 5}	{"verdict":"valid","opts":{"noFill":true}}
+qr20	verdict	%a = 5\n"%a": 1, "x": %a	{"%a": 1, "x": 5}	{"verdict":"valid","opts":{"partial":true}}
+qr21	verdict	%a = 5\n"x": $."%a"	{"x": 5}	{"verdict":"error"}
+qr22	verdict	%a = 5\n"x": $."%a"	{"x": 5}	{"verdict":"error","opts":{"noFill":true}}
+qr23	verdict	%a = 5\n"x": $."%a"	{"x": 5}	{"verdict":"error","opts":{"partial":true}}
 # A bare close() and a bare open() beside path references follow in rows
 # dirp0 on: a sealed place's copy sealed, close() beside a reference sealing
 # the terms read there, open() beside one lifting the target's seal, and

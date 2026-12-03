@@ -94,8 +94,6 @@ not yet built, or, where neither owns it, on the issue that tracks it:
   `*1` it has the shape of, and `(*1 | string) & integer`, a preferred
   arm the meet leaves alone, reads as a choice, each the other way
   round in both ports (#1026);
-- a quoted segment `$."%a"` at the root, which the definition reads as
-  the key `%a` and both ports refuse as `alias_in_path`;
 - a path in the template of an `each` or a `pack`: the definition
   reads a `key()` in its target where the instance stands, where both
   ports read the target's, and a relative path there at the target,

@@ -3872,7 +3872,11 @@ until the phase that encodes it lands.
    agree. **Built 2026-12-03**: both engines read `$."%a"` as the key,
    `no_path` beside the alias alone, and `$.%a` stays `alias_in_path`;
    rows `alias-quoted-segment-at-root*` of `test/spec/alias.tsv` hold
-   them.
+   them. **Built 2026-12-03** in the definition, which needed no change:
+   rows qr0 to qr23 of `test/spec/def-path.tsv` hold it and both
+   engines to the key `%a` read at the root, beside a declared `%a`,
+   which only the bare `%a` names, and to nothing named where no such
+   key is.
 
 ## 8. Risks
 
