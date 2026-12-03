@@ -284,6 +284,12 @@ def plBare (pos : List Seg) : Option Val → Option Val
   | some (.path (.up n :: p)) => some (.path (bareTo pos n p))
   | s => s
 
+/-- Whether a term holds a relative path that climbs no further than
+the place it stands at's parent, `.n`, which in a `pack`'s key reads
+the child's own place. -/
+def Val.readsOwn (v : Val) : Bool :=
+  v.paths.any fun | .up n :: _ => n ≤ 1 | _ => false
+
 /-- Whether an `emit`'s table holds, in a member of an element of its
 body, a `filter` whose condition holds a relative path (decision 111);
 a filter that is an element itself is spliced before it's read. -/
@@ -354,13 +360,28 @@ def plItems (pos : List Seg) : List Val → List Val
 
 /-- A call's arguments placed, but a generator's template and an
 `emit`'s table that holds a filter in a body's member
-(`Val.memberFilters`), which stay as written, and a link's template, placed
-where it lands, at its link's target (`Seg.lands`), wherever the link
-stands (ruling 50). -/
+(`Val.memberFilters`), which stay as written, a `pack`'s key, placed as
+`plKey` places it, and a link's template, placed where it lands, at its
+link's target (`Seg.lands`), wherever the link stands (ruling 50). -/
 def plArgs (pos : List Seg) (f : Fn) : List Val → List Val
   | [] => []
   | v :: vs => v.placed (if f = .relate then [.lands 0] else pos) ::
-      (if f = .each ∨ f = .pack ∨ f = .emit ∧ vs.any Val.memberFilters then vs else plArgs pos f vs)
+      (if f = .pack then plKey pos vs
+      else if f = .each ∨ f = .emit ∧ vs.any Val.memberFilters then vs else plArgs pos f vs)
+
+/-- A `pack`'s template as written and its key placed by `plKeyRest`. -/
+def plKey (pos : List Seg) : List Val → List Val
+  | [] => []
+  | t :: ks => t :: plKeyRest pos ks
+
+/-- A `pack`'s key placed where each child lands, one step below the
+call, a step no written path names (`.up 0`), so that a path climbing
+out of the child reads where the call stands; but a key whose relative
+path reads the child's own place (`Val.readsOwn`) stays as written,
+since it reads the output the key makes, and waits (decision 114). -/
+def plKeyRest (pos : List Seg) : List Val → List Val
+  | [] => []
+  | k :: ks => (if k.readsOwn then k else k.placed (pos ++ [.up 0])) :: ks
 
 def plSpread (pos : List Seg) : Option Val → Option Val
   | none => none
@@ -1166,10 +1187,11 @@ def Decls.docPaths (ds : Decls) (S : Val) : List (List Seg) :=
 
 /-- The paths a document writes that must name something: every path
 that names a place but one `maybe` or a `filter`'s condition forgives
-(`Val.forgive`). -/
+(`Val.forgive`), and a relative path that reads the place it stands at,
+which only a `pack`'s key that waits on its own output keeps (`plKeyRest`). -/
 def Decls.strictPaths (ds : Decls) (S : Val) : List (List Seg) :=
   (((ds.read S).forgive.paths ++ ds.foldl (fun acc (d : String × Val) => acc ++ d.2.forgive.paths) []).filter
-    placePath).eraseDups
+    fun p => placePath p && !(Val.path p).readsOwn).eraseDups
 
 /-- The document with its paths read as names from roots: each path is
 declared as the term at it in the first root it names something in, or
@@ -3853,6 +3875,27 @@ theorem mem_plItems {pos : List Seg} {items : List Val} {w : Val} :
     w ∈ plItems pos items ↔ ∃ v, v ∈ items ∧ w = v.placed pos :=
   mem_mapItems rfl fun _ _ => rfl
 
+theorem mem_plKeyRest {pos : List Seg} : ∀ {vs : List Val} {w : Val},
+    w ∈ plKeyRest pos vs → ∃ v, v ∈ vs ∧ ((∃ q, w = v.placed q) ∨ w = v)
+  | [], _, h => by simp [plKeyRest] at h
+  | k :: ks, w, h => by
+    simp only [plKeyRest, List.mem_cons] at h
+    rcases h with h | h
+    · split at h
+      · exact ⟨k, List.mem_cons_self, .inr h⟩
+      · exact ⟨k, List.mem_cons_self, .inl ⟨_, h⟩⟩
+    · exact ⟨w, List.mem_cons_of_mem _ h, .inr rfl⟩
+
+theorem mem_plKey {pos : List Seg} : ∀ {vs : List Val} {w : Val},
+    w ∈ plKey pos vs → ∃ v, v ∈ vs ∧ ((∃ q, w = v.placed q) ∨ w = v)
+  | [], _, h => by simp [plKey] at h
+  | t :: ks, w, h => by
+    simp only [plKey, List.mem_cons] at h
+    rcases h with rfl | h
+    · exact ⟨_, List.mem_cons_self, .inr rfl⟩
+    · obtain ⟨u, hu, hw⟩ := mem_plKeyRest h
+      exact ⟨u, List.mem_cons_of_mem _ hu, hw⟩
+
 theorem mem_plArgs {pos : List Seg} {f : Fn} : ∀ {args : List Val} {w : Val},
     w ∈ plArgs pos f args → ∃ v, v ∈ args ∧ ((∃ q, w = v.placed q) ∨ w = v)
   | [], _, h => by simp [plArgs] at h
@@ -3861,9 +3904,12 @@ theorem mem_plArgs {pos : List Seg} {f : Fn} : ∀ {args : List Val} {w : Val},
     rcases h with rfl | h
     · exact ⟨v, List.mem_cons_self, .inl ⟨_, rfl⟩⟩
     · split at h
-      · exact ⟨w, List.mem_cons_of_mem _ h, .inr rfl⟩
-      · obtain ⟨u, hu, hw⟩ := mem_plArgs h
+      · obtain ⟨u, hu, hw⟩ := mem_plKey h
         exact ⟨u, List.mem_cons_of_mem _ hu, hw⟩
+      · split at h
+        · exact ⟨w, List.mem_cons_of_mem _ h, .inr rfl⟩
+        · obtain ⟨u, hu, hw⟩ := mem_plArgs h
+          exact ⟨u, List.mem_cons_of_mem _ hu, hw⟩
 
 theorem mem_plPairs {pos : List Seg} {ps : List (Val × Val)} {p r : Val} :
     (p, r) ∈ plPairs pos ps ↔ ∃ p₀ r₀, (p₀, r₀) ∈ ps ∧ p = p₀.placed pos ∧ r = r₀.placed pos :=

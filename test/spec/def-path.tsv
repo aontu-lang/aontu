@@ -5393,6 +5393,30 @@ me26	verdict	"m": {"a": 1, "b": 2}, "x": maybe(($.m.c) | ($.m.a))	{"x": 1}	{"ver
 me27	verdict	"m": {"a": 1, "b": 2}, "x": maybe((at($.m, "c")) | (at($.m, "a")))	{"x": 1}	{"verdict":"valid"}
 me28	verdict	"m": {"a": 1, "b": 2}, "x": maybe((at($.m, "c")) | (at($.m, "a")))	{"x": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
 me29	verdict	"m": {"a": 1, "b": 2}, "x": maybe((at($.m, "c")) | (at($.m, "a")))	{"x": 1}	{"verdict":"valid","opts":{"partial":true}}
+# A relative path that reads a child's own place in the key of pack(d, t, k)
+# waits (decision 114), in rows kw0 on: alone, under a call, beside at(_, n) and
+# in a disjunction; one that climbs to where the call stands reads there.
+kw0	verdict	"xs": [{"n": "a"}], "out": pack($.xs, _, .n)	{"xs": [{"n": "a"}]}	{"verdict":"incomplete"}
+kw1	verdict	"xs": [{"n": "a"}], "out": pack($.xs, _, .n)	{"xs": [{"n": "a"}]}	{"verdict":"incomplete","opts":{"noFill":true}}
+kw2	verdict	"xs": [{"n": "a"}], "out": pack($.xs, _, .n)	{"xs": [{"n": "a"}]}	{"verdict":"valid","opts":{"partial":true}}
+kw3	verdict	"xs": [{"n": "a"}], "out": pack($.xs, _, .n)	{"xs": [{"n": "a"}], "out": {"a": {"n": "a"}}}	{"verdict":"incomplete"}
+kw4	verdict	"xs": [{"n": "a"}], "out": pack($.xs, _, .n)	{"xs": [{"n": "a"}], "out": {"a": {"n": "a"}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+kw5	verdict	"xs": [{"n": "a"}], "out": pack($.xs, _, .n)	{"xs": [{"n": "a"}], "out": {"a": {"n": "a"}}}	{"verdict":"valid","opts":{"partial":true}}
+kw6	verdict	"xs": [{"n": "a"}], "out": pack($.xs, _, ("k-") + (.n))	{"xs": [{"n": "a"}], "out": {"k-a": {"n": "a"}}}	{"verdict":"incomplete"}
+kw7	verdict	"xs": [{"n": "a"}], "out": pack($.xs, _, ("k-") + (.n))	{"xs": [{"n": "a"}], "out": {"k-a": {"n": "a"}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+kw8	verdict	"xs": [{"n": "a"}], "out": pack($.xs, _, ("k-") + (.n))	{"xs": [{"n": "a"}], "out": {"k-a": {"n": "a"}}}	{"verdict":"valid","opts":{"partial":true}}
+kw9	verdict	"xs": [{"n": "a"}], "out": pack($.xs, _, (at(_, "n")) & (.n))	{"xs": [{"n": "a"}], "out": {"a": {"n": "a"}}}	{"verdict":"incomplete"}
+kw10	verdict	"xs": [{"n": "a"}], "out": pack($.xs, _, (at(_, "n")) & (.n))	{"xs": [{"n": "a"}], "out": {"a": {"n": "a"}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+kw11	verdict	"xs": [{"n": "a"}], "out": pack($.xs, _, (at(_, "n")) & (.n))	{"xs": [{"n": "a"}], "out": {"a": {"n": "a"}}}	{"verdict":"valid","opts":{"partial":true}}
+kw12	verdict	"xs": [{"n": "a"}], "out": pack($.xs, _, (.n) | ("a"))	{"xs": [{"n": "a"}], "out": {"a": {"n": "a"}}}	{"verdict":"incomplete"}
+kw13	verdict	"xs": [{"n": "a"}], "out": pack($.xs, _, (.n) | ("a"))	{"xs": [{"n": "a"}], "out": {"a": {"n": "a"}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+kw14	verdict	"xs": [{"n": "a"}], "out": pack($.xs, _, (.n) | ("a"))	{"xs": [{"n": "a"}], "out": {"a": {"n": "a"}}}	{"verdict":"valid","opts":{"partial":true}}
+kw15	verdict	"xs": [{"n": "a"}], "o": {"n": "z", "out": pack($.xs, _, ..n)}	{"xs": [{"n": "a"}], "o": {"n": "z", "out": {"z": {"n": "a"}}}}	{"verdict":"valid"}
+kw16	verdict	"xs": [{"n": "a"}], "o": {"n": "z", "out": pack($.xs, _, ..n)}	{"xs": [{"n": "a"}], "o": {"n": "z", "out": {"z": {"n": "a"}}}}	{"verdict":"valid","opts":{"noFill":true}}
+kw17	verdict	"xs": [{"n": "a"}], "o": {"n": "z", "out": pack($.xs, _, ..n)}	{"xs": [{"n": "a"}], "o": {"n": "z", "out": {"z": {"n": "a"}}}}	{"verdict":"valid","opts":{"partial":true}}
+kw18	verdict	"xs": [{"n": "a"}], "o": {"n": "z", "out": pack($.xs, _, ..n)}	{"xs": [{"n": "a"}], "o": {"n": "z", "out": {"a": {"n": "a"}}}}	{"verdict":"valid"}
+kw19	verdict	"xs": [{"n": "a"}], "o": {"n": "z", "out": pack($.xs, _, ..n)}	{"xs": [{"n": "a"}], "o": {"n": "z", "out": {"a": {"n": "a"}}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+kw20	verdict	"xs": [{"n": "a"}], "o": {"n": "z", "out": pack($.xs, _, ..n)}	{"xs": [{"n": "a"}], "o": {"n": "z", "out": {"a": {"n": "a"}}}}	{"verdict":"valid","opts":{"partial":true}}
 # A bare close() and a bare open() beside path references follow in rows
 # dirp0 on: a sealed place's copy sealed, close() beside a reference sealing
 # the terms read there, open() beside one lifting the target's seal, and

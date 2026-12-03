@@ -6983,7 +6983,9 @@ data is no bag or a list holds anything but a string. A `pack` with a key,
 read as at the place the instance would take under the member's own key
 or index (`Val.segMembers`), the template read under that string, the
 instances of a repeated string met, waits while any member's key waits,
-and is `nil` where a key is no string (task C2, rulings 5 to 8). An `emit` is the
+and for good where the key reads the output it makes through a relative
+path, which only such a key keeps, and is `nil` where a key is no
+string (task C2, rulings 5 to 8). An `emit` is the
 list of the pieces its table makes of each member of its selection, in
 the order `Val.members` reads them, its `match`es read for no member and
 its bodies for the member, each hole and each reference into the node

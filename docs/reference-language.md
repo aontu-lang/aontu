@@ -1360,7 +1360,10 @@ a relative path in it doesn't name a field of the member. It reads from
 the place the member's child would take under its own key, as one in
 the template does, so `pack($.xs, _, .n)` reads the output being made,
 which waits on the call and never settles. An absolute path reads the
-document as anywhere.
+document as anywhere. The definition places the key where each child
+lands (`plKey` in [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean)),
+and rows kw0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv)
+hold both engines to it.
 
 ### `each`, the order-preserving map
 

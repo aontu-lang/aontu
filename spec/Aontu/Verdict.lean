@@ -2630,7 +2630,9 @@ data is no bag or a list holds anything but a string. A `pack` with a key,
 read as at the place the instance would take under the member's own key
 or index (`Val.segMembers`), the template read under that string, the
 instances of a repeated string met, waits while any member's key waits,
-and is `nil` where a key is no string (task C2, rulings 5 to 8). An `emit` is the
+and for good where the key reads the output it makes through a relative
+path, which only such a key keeps, and is `nil` where a key is no
+string (task C2, rulings 5 to 8). An `emit` is the
 list of the pieces its table makes of each member of its selection, in
 the order `Val.members` reads them, its `match`es read for no member and
 its bodies for the member, each hole and each reference into the node
@@ -2758,6 +2760,7 @@ def resolveD (ds : Decls) (b : Option Val) (here : Option (List Step)) : Val →
     | .pack, [d, t, k] =>
       if here.isNone && ((resolveD ds b here d).holdsKey || k.holdsKey) then
         .call .pack [resolveD ds b here d, t, k] else
+      if k.holdsUp then Val.waiting else
       match (normaliseD ds (resolveD ds b here d)).armRead.segMembers ds with
       | some ms =>
         if (ms.map fun m => resolveD ds (some m.2) (stepped here (.seg m.1)) k).any (·.pending ds) then
@@ -5089,6 +5092,8 @@ theorem resolveD_emits_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.Che
         · rw [h]; exact hargs k (by simp)
       split
       · exact hcall
+      split
+      · exact Val.waiting_checkableA
       split
       · rename_i ms hms
         have hn := normaliseD_checkableA hd (ih1 d (by simp) (here := here) hb)

@@ -3854,6 +3854,15 @@ until the phase that encodes it lands.
    both engines, where ruling 7 of C2 has the key settle for every
    member. **Ruled 2026-12-02 (the project's owner): the engines'
    reading.** The definition moves to wait on such a key. Rows follow.
+   **Built 2026-12-03**: a keyed `pack`'s key is placed where each child
+   lands (`plKey`, `plKeyRest` in `spec/Aontu/Paths.lean`), so `..n`
+   reads where the call stands, as both engines read it, and a key whose
+   relative path reads the child's own place (`Val.readsOwn`) stays as
+   written, is no path that must name something (`Decls.strictPaths`),
+   and makes the call the term that waits (`resolveD`); rows kw0 to kw20
+   of `test/spec/def-path.tsv` hold the definition and both engines to
+   it, `incomplete` in the default mode and without the fill, and no
+   engine changed.
 115. **`$."%a"` at the root.** Raised 2026-11-30 under decision 112: the
    definition reads the key `%a`, and both engines refuse
    `alias_in_path`, the alias slot. **Ruled 2026-12-02 (the project's
