@@ -2058,7 +2058,7 @@ it, its members' structure kept, and what an absolute path names too,
 since that's the same at every member, but none of the places the
 template reads from its member's. -/
 def Val.blank : Val → Val
-  | .path (.up _ :: _) | .keyUp _ => .any
+  | .path (.up _ :: _) | .keyUp _ | .call .index _ => .any
   | .len c => .len c.blank
   | .map fs spread closed => .map (blFields fs) (blSpread spread) closed
   | .list items spread closed => .list (blItems items) (blSpread spread) closed
@@ -4065,15 +4065,19 @@ theorem keysIn_checkableA {v : Val} (h : v.CheckableA) : ∀ pos top, (v.keysIn 
     exact ihcs c hc _ _
   | @call f args ha ih =>
     intro pos top
-    simp only [Val.keysIn]
-    refine .call fun w hw => ?_
-    split at hw
+    cases f
+    all_goals simp only [Val.keysIn]
     all_goals first
-      | (rcases mem_keysInHead hw with h | ⟨a, ha', rfl⟩
-         · exact ha w h
-         · exact ih a ha' _ _)
-      | (obtain ⟨a, ha', rfl⟩ := mem_keysInItems hw
-         exact ih a ha' _ _)
+      | (split
+         · exact indexAt_checkableA _ ha
+         · exact indexIn_checkableA _ ha)
+      | (refine .call fun w hw => ?_
+         first
+           | (rcases mem_keysInHead hw with h | ⟨a, ha', rfl⟩
+              · exact ha w h
+              · exact ih a ha' _ _)
+           | (obtain ⟨a, ha', rfl⟩ := mem_keysInItems hw
+              exact ih a ha' _ _))
   | must _ ih => exact fun pos top => .must (ih pos top)
   | @when c t e _ _ _ ihc iht ihe =>
     intro pos top

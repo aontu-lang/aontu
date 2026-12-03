@@ -1128,7 +1128,7 @@ def Fn.takes : Fn → ℕ → Bool
   | .translate, n => 2 ≤ n && n ≤ 3
   | .at, n => 2 ≤ n
   | .rep, n => n == 3
-  | .relate, n | .path, n => n ≤ 1
+  | .relate, n | .path, n | .index, n | .outer, n => n ≤ 1
   | .cmp c, n => c.takes n
   | .load, n | .bnd .neq, n => 1 ≤ n
   | .bnd _, n | .inverse, n => n == 1
@@ -1524,51 +1524,126 @@ the record its argument spells out (`genOf`); a bound
 written over terms the bound `bndOf` makes of them; and any other call
 the term `restTerm` makes. -/
 def callTerm (ds : Decls) (f : Fn) (args : List Val) : Val :=
-  match f, args with
-  | .plus, [a, b] => (plusOf (normaliseD ds a.operand) (normaliseD ds b.operand)).term ds f args
-  | .join, [b] => (joinOf ds b none).term ds f args
-  | .join, [b, s] => (joinOf ds b (some s)).term ds f args
-  | .pick, [b, k] => (pickOf ds b k).term ds f args
-  | .sort, [b] => (sortOf ds b none none).term ds f args
-  | .sort, [b, p] => (sortOf ds b (some p) none).term ds f args
-  | .sort, [b, p, d] => (sortOf ds b (some p) (some d)).term ds f args
-  | .upper, [s] => (caseOf ds true s none none).term ds f args
-  | .upper, [s, a] => (caseOf ds true s (some a) none).term ds f args
-  | .upper, [s, a, n] => (caseOf ds true s (some a) (some n)).term ds f args
-  | .lower, [s] => (caseOf ds false s none none).term ds f args
-  | .lower, [s, a] => (caseOf ds false s (some a) none).term ds f args
-  | .lower, [s, a, n] => (caseOf ds false s (some a) (some n)).term ds f args
-  | .translate, [s, fr] => (translateOf ds s fr none).term ds f args
-  | .translate, [s, fr, t] => (translateOf ds s fr (some t)).term ds f args
-  | .esc, [s] => (escOf ds true s none).term ds f args
-  | .esc, [s, v] => (escOf ds true s (some v)).term ds f args
-  | .usc, [s] => (escOf ds false s none).term ds f args
-  | .usc, [s, v] => (escOf ds false s (some v)).term ds f args
-  | .encode, [s, n] => (encodeOf ds true s n).term ds f args
-  | .decode, [s, n] => (encodeOf ds false s n).term ds f args
-  | .super, [x] => x.super
-  | .pref, [x] => x.prefer
-  | .move, [x] => x.prefer
-  | .copy, [x] => (normaliseD ds x).unmark.unseal
-  | .relate, [] => .link (.alias relName) .any
-  | .relate, [t] => .link (.alias relName) t
-  | .acyclic, [] => .ride .acyclic .absent []
-  | .inverse, [k] => inverseOf k
-  | .gen, [a] => (genOf ds a).term ds f args
-  | .split, [s, sep] => (splitOf ds s sep).term ds f args
-  | .rep, [s, p, r] => (repOf ds s p r).term ds f args
-  | .nom, [n] => (nomOf ds n none none).term ds f args
-  | .nom, [n, a] => (nomOf ds n (some a) none).term ds f args
-  | .nom, [n, a, b] => (nomOf ds n (some a) (some b)).term ds f args
-  | .path, [s] => (pathOf ds s).term ds f args
-  | .abnf, [g] => (abnfOf ds g).term ds f args
-  | .parse, [g] => (parseOf ds g none).term ds f args
-  | .parse, [g, v] => (parseOf ds g (some v)).term ds f args
-  | .cmp c, args =>
+  match f with
+  | .plus =>
+    match args with
+    | [a, b] => (plusOf (normaliseD ds a.operand) (normaliseD ds b.operand)).term ds f args
+    | _ => restTerm ds f args
+  | .join =>
+    match args with
+    | [b] => (joinOf ds b none).term ds f args
+    | [b, s] => (joinOf ds b (some s)).term ds f args
+    | _ => restTerm ds f args
+  | .pick =>
+    match args with
+    | [b, k] => (pickOf ds b k).term ds f args
+    | _ => restTerm ds f args
+  | .sort =>
+    match args with
+    | [b] => (sortOf ds b none none).term ds f args
+    | [b, p] => (sortOf ds b (some p) none).term ds f args
+    | [b, p, d] => (sortOf ds b (some p) (some d)).term ds f args
+    | _ => restTerm ds f args
+  | .upper =>
+    match args with
+    | [s] => (caseOf ds true s none none).term ds f args
+    | [s, a] => (caseOf ds true s (some a) none).term ds f args
+    | [s, a, n] => (caseOf ds true s (some a) (some n)).term ds f args
+    | _ => restTerm ds f args
+  | .lower =>
+    match args with
+    | [s] => (caseOf ds false s none none).term ds f args
+    | [s, a] => (caseOf ds false s (some a) none).term ds f args
+    | [s, a, n] => (caseOf ds false s (some a) (some n)).term ds f args
+    | _ => restTerm ds f args
+  | .translate =>
+    match args with
+    | [s, fr] => (translateOf ds s fr none).term ds f args
+    | [s, fr, t] => (translateOf ds s fr (some t)).term ds f args
+    | _ => restTerm ds f args
+  | .esc =>
+    match args with
+    | [s] => (escOf ds true s none).term ds f args
+    | [s, v] => (escOf ds true s (some v)).term ds f args
+    | _ => restTerm ds f args
+  | .usc =>
+    match args with
+    | [s] => (escOf ds false s none).term ds f args
+    | [s, v] => (escOf ds false s (some v)).term ds f args
+    | _ => restTerm ds f args
+  | .encode =>
+    match args with
+    | [s, n] => (encodeOf ds true s n).term ds f args
+    | _ => restTerm ds f args
+  | .decode =>
+    match args with
+    | [s, n] => (encodeOf ds false s n).term ds f args
+    | _ => restTerm ds f args
+  | .super =>
+    match args with
+    | [x] => x.super
+    | _ => restTerm ds f args
+  | .pref =>
+    match args with
+    | [x] => x.prefer
+    | _ => restTerm ds f args
+  | .move =>
+    match args with
+    | [x] => x.prefer
+    | _ => restTerm ds f args
+  | .copy =>
+    match args with
+    | [x] => (normaliseD ds x).unmark.unseal
+    | _ => restTerm ds f args
+  | .relate =>
+    match args with
+    | [] => .link (.alias relName) .any
+    | [t] => .link (.alias relName) t
+    | _ => restTerm ds f args
+  | .acyclic =>
+    match args with
+    | [] => .ride .acyclic .absent []
+    | _ => restTerm ds f args
+  | .inverse =>
+    match args with
+    | [k] => inverseOf k
+    | _ => restTerm ds f args
+  | .gen =>
+    match args with
+    | [a] => (genOf ds a).term ds f args
+    | _ => restTerm ds f args
+  | .split =>
+    match args with
+    | [s, sep] => (splitOf ds s sep).term ds f args
+    | _ => restTerm ds f args
+  | .rep =>
+    match args with
+    | [s, p, r] => (repOf ds s p r).term ds f args
+    | _ => restTerm ds f args
+  | .nom =>
+    match args with
+    | [n] => (nomOf ds n none none).term ds f args
+    | [n, a] => (nomOf ds n (some a) none).term ds f args
+    | [n, a, b] => (nomOf ds n (some a) (some b)).term ds f args
+    | _ => restTerm ds f args
+  | .path =>
+    match args with
+    | [s] => (pathOf ds s).term ds f args
+    | _ => restTerm ds f args
+  | .abnf =>
+    match args with
+    | [g] => (abnfOf ds g).term ds f args
+    | _ => restTerm ds f args
+  | .parse =>
+    match args with
+    | [g] => (parseOf ds g none).term ds f args
+    | [g, v] => (parseOf ds g (some v)).term ds f args
+    | _ => restTerm ds f args
+  | .cmp c =>
     if c.takes args.length then (cmpOf ds c args.head? (args.drop 1).head?).term ds f args
     else .call f args
-  | .bnd b, args => (bndOf ds b args).term ds f args
-  | _, _ => restTerm ds f args
+  | .bnd b => (bndOf ds b args).term ds f args
+  | _ => restTerm ds f args
 
 mutual
 /-- Whether a term holds a node `p` picks out, at any depth: `p` tried at
@@ -1630,7 +1705,7 @@ def Val.holdsUp (v : Val) : Bool := v.paths.any fun | .up _ :: _ => true | _ => 
 
 /-- Whether a term is a `key(n)`. -/
 def Val.isKeyUp : Val → Bool
-  | .keyUp _ => true
+  | .keyUp _ | .call .index _ => true
   | _ => false
 
 /-- Whether a term holds a `key(n)` no reading has placed, at any depth,
@@ -1646,7 +1721,7 @@ def keyPairs : List (Val × Val) → Bool := holdsPairs Val.isKeyUp
 /-- Whether a term is `key()`, a `key(n)` or the hole `_`: a term whose
 value is the member it lands on. -/
 def Val.isUnbound : Val → Bool
-  | .key | .keyUp _ | .hole => true
+  | .key | .keyUp _ | .hole | .call .index _ | .call .outer _ => true
   | _ => false
 
 /-- Whether a term holds one at any depth, so that nothing can be said
@@ -1665,7 +1740,7 @@ reads as waiting, but in the template of an `each` or a `pack`, which
 reads its template for each member, so that the member binds both, or
 in an `emit`'s table, read for each node. -/
 def Val.waits (w : String → Bool) : Val → Bool
-  | .hole | .keyUp _ => true
+  | .hole | .keyUp _ | .call .index _ | .call .outer _ => true
   | .alias n => w n
   | .call .each args | .call .pack args | .call .emit args | .call .apply args => waitsHead w args
   | .call _ args => waitsItems w args
@@ -2774,6 +2849,30 @@ def selectRead (ds : Decls) (here : Option (List Step)) (x : Data) (s : Val)
     else Val.waiting.rideMoves s.moves
   else (selectArm ds x arms d).rideMoves s.moves
 
+/-- A call that's no generator, `maybe`, `index` or `outer`, its
+arguments `rs` resolved, as `resolveD` reads it. -/
+def callRest (ds : Decls) (here : Option (List Step)) (f : Fn) (rs : List Val) : Val :=
+  if here.isNone && keyItems rs && f != .relate then .call f rs
+  else if rs.any (fun a => (normaliseD ds a).isAbsent) then .absent
+  else if rs.any (·.pending ds) then .call f rs
+  else if rs.any ds.argClashes then .nil
+  else if f.holdsArg then callTerm ds f (ds.argArms f rs)
+  else (callTerm ds f (ds.argArms f rs)).rideMoves (rs.flatMap Val.moves)
+
+/-- `index` read where it stands, at a position or with none, as written. -/
+def indexHere (here : Option (List Step)) (f : Fn) (args : List Val) : Val :=
+  match here with
+  | some pos => indexAt pos args
+  | none => .call f args
+
+/-- `outer` read inside the generators `b` carries (`Val.bindIn`): the
+member as many levels out as the count it names, the call as written
+where there are fewer, and `nil` for a count not written as one. -/
+def outerOf (b : Option Val) (f : Fn) (args : List Val) : Val :=
+  match levelOf args with
+  | some n => (Val.outers b)[n]?.getD (.call f args)
+  | none => .nil
+
 mutual
 /-- A term with its selections made, `b` the member a generator's
 template is read for, which each hole in the template stands for, and
@@ -2888,109 +2987,23 @@ def resolveD (ds : Decls) (b : Option Val) (here : Option (List Step)) : Val →
     match (normaliseD ds s').unride with
     | .map fs _ _ => (Val.map ((filterFields ds fs).filterMap fun m =>
         if filterTakes ds (ds.tried (stepped here (.seg (.key m.1)))
-            (resolveD ds (some m.2) (stepped here (.seg (.key m.1))) c)) m.2
+            (resolveD ds (some (Val.bindIn b m.2)) (stepped here (.seg (.key m.1))) c)) m.2
         then some (m.1, false, m.2) else none) none false).rideMoves s'.moves
     | .list items _ _ => (Val.list (keptTerms (fun i v =>
         filterTakes ds (ds.tried (stepped here (.seg (.idx i)))
-          (resolveD ds (some v) (stepped here (.seg (.idx i))) c)) v) 0 (filterItems items))
+          (resolveD ds (some (Val.bindIn b v)) (stepped here (.seg (.idx i))) c)) v) 0 (filterItems items))
         none false).rideMoves s'.moves
     | _ =>
     match genD ds s' with
     | some (.map fs) => (keptFields (normaliseD ds s').unride (fs.filter fun m =>
         checkR ds (ds.ownLengths (ds.tried (stepped here (.seg (.key m.1)))
-          (resolveD ds (some m.2.term) (stepped here (.seg (.key m.1))) c))) m.2)).rideMoves s'.moves
+          (resolveD ds (some (Val.bindIn b m.2.term)) (stepped here (.seg (.key m.1))) c))) m.2)).rideMoves s'.moves
     | some (.list xs) => (keptElems (normaliseD ds s').unride (fun i x =>
         checkR ds (ds.ownLengths (ds.tried (stepped here (.seg (.idx i)))
-          (resolveD ds (some x.term) (stepped here (.seg (.idx i))) c))) x) xs).rideMoves s'.moves
+          (resolveD ds (some (Val.bindIn b x.term)) (stepped here (.seg (.idx i))) c))) x) xs).rideMoves s'.moves
     | some _ => .nil
     | none => .filter s' (resolveD ds none none c)
-  | .call f args =>
-    match f, args with
-    | .each, [d, t] =>
-      if here.isNone && (resolveD ds b here d).holdsKey then .call .each [resolveD ds b here d, t] else
-      match (normaliseD ds (resolveD ds b here d)).armRead.members ds with
-      | some ms =>
-        if (ms.zipIdx.map fun m => resolveD ds (some m.1) (stepped here (.seg (.idx m.2))) t).any
-            (fun e => (normaliseD ds e).marked && ds.markClashes none e) then .nil else
-        (Val.list ((ms.zipIdx.map fun m => resolveD ds (some m.1) (stepped here (.seg (.idx m.2))) t).filter
-          fun e => !(normaliseD ds e).isAbsent && !(normaliseD ds e).marked) none false).rideMoves
-          (resolveD ds b here d).moves
-      | none =>
-        if (normaliseD ds (resolveD ds b here d)).isAbsent then .absent
-        else if (resolveD ds b here d).pending ds then .call .each [resolveD ds b here d, t]
-        else .nil
-    | .pack, [d, t] =>
-      if here.isNone && (resolveD ds b here d).holdsKey then .call .pack [resolveD ds b here d, t] else
-      match (normaliseD ds (resolveD ds b here d)).armRead.keyedMembers ds with
-      | some ms =>
-        (Val.map ((mergeKeys [] (ms.map fun m => (m.1, resolveD ds (some m.2) (stepped here (.seg (.key m.1))) t))).map
-          fun m => (m.1, false, m.2)) none false).rideMoves (resolveD ds b here d).moves
-      | none =>
-        if (normaliseD ds (resolveD ds b here d)).isAbsent then .absent
-        else if (resolveD ds b here d).pending ds then .call .pack [resolveD ds b here d, t]
-        else .nil
-    | .pack, [d, t, k] =>
-      if here.isNone && ((resolveD ds b here d).holdsKey || k.holdsKey) then
-        .call .pack [resolveD ds b here d, t, k] else
-      match (normaliseD ds (resolveD ds b here d)).armRead.segMembers ds with
-      | some ms =>
-        if k.holdsUp && !ms.isEmpty then Val.waiting else
-        if (ms.map fun m => resolveD ds (some m.2) (stepped here (.seg m.1)) k).any (·.pending ds) then
-          .call .pack [resolveD ds b here d, t, k]
-        else
-        match (ms.map fun m => resolveD ds (some m.2) (stepped here (.seg m.1)) k).mapM
-            fun x => (normaliseD ds x).string? with
-        | some ss =>
-          (Val.map ((mergeKeys [] ((ms.zip ss).map fun m =>
-            (m.2, resolveD ds (some m.1.2) (stepped here (.seg (.key m.2))) t))).map
-              fun m => (m.1, false, m.2)) none false).rideMoves (resolveD ds b here d).moves
-        | none => .nil
-      | none =>
-        if (normaliseD ds (resolveD ds b here d)).isAbsent then .absent
-        else if (resolveD ds b here d).pending ds then .call .pack [resolveD ds b here d, t, k]
-        else .nil
-    | .apply, [v, f] =>
-      if here.isNone && (resolveD ds b here v).holdsKey then .call .apply [resolveD ds b here v, f] else
-      if (normaliseD ds (resolveD ds b here v)).isAbsent then .absent
-      else if (resolveD ds b here v).pending ds then .call .apply [resolveD ds b here v, f]
-      else resolveD ds (some (normaliseD ds (resolveD ds b here v))) here f
-    | .maybe, [.call .at (d :: ks)] =>
-      if (resolveD ds b here d).pathTop then .call .maybe [resolveD ds b here (.call .at (d :: ks))]
-      else if atMissD ds b here (.call .at (d :: ks)) then .absent
-      else maybeOf ds (resolveD ds b here (.call .at (d :: ks)))
-    | .maybe, [v] =>
-      if atWaitTopD ds b here v then .call .maybe [resolveD ds b here v]
-      else if atMissTopD ds b here v then
-        maybeAtOf ds (resolveD ds b here v) (fillAtD ds b here .nil v (resolveD ds b here v))
-          (fillAtD ds b here .any v (resolveD ds b here v))
-      else maybeOf ds (resolveD ds b here v)
-    | .maybe, args => .call .maybe (resolveItems ds b here args)
-    | .emit, [s, t] =>
-      if here.isNone && (resolveD ds b here s).holdsKey then .call .emit [resolveD ds b here s, t] else
-      if (emitTable t).any (fun r => !emitRawOk r) ||
-        (emitTable (resolveD ds none none t)).any (fun r => !emitRuleOk r) then
-        .call .emit [resolveD ds b here s, t] else
-      match (normaliseD ds (resolveD ds b here s)).members ds with
-      | some ms =>
-        match ms.foldl (fun (acc : Option (List Val)) m => acc.bind fun ps =>
-            match emitPlan ds m t (resolveD ds none none t) (resolveD ds (some m) none t) with
-            | some (.inl k) => (emitTableD ds m here ps.length k t).map (ps ++ ·)
-            | some (.inr qs) => some (ps ++ qs)
-            | none => none) (some []) with
-        | some ps => (Val.list ps none false).rideMoves (resolveD ds b here s).moves
-        | none => .call .emit [resolveD ds b here s, t]
-      | none =>
-        if (normaliseD ds (resolveD ds b here s)).isAbsent then .absent
-        else .call .emit [resolveD ds b here s, t]
-    | f, args =>
-      if here.isNone && keyItems (resolveItems ds b here args) && f != .relate then
-        .call f (resolveItems ds b here args)
-      else if (resolveItems ds b here args).any (fun a => (normaliseD ds a).isAbsent) then .absent
-      else if (resolveItems ds b here args).any (·.pending ds) then .call f (resolveItems ds b here args)
-      else if (resolveItems ds b here args).any ds.argClashes then .nil
-      else if f.holdsArg then callTerm ds f (ds.argArms f (resolveItems ds b here args))
-      else (callTerm ds f (ds.argArms f (resolveItems ds b here args))).rideMoves
-        ((resolveItems ds b here args).flatMap Val.moves)
+  | .call f args => resolveCall ds b here f args (fun _ => resolveItems ds b here args)
   | .len c =>
     if ds.clashes (resolveD ds b here c) then .nil
     else waitOr here [resolveD ds b here c]
@@ -3031,10 +3044,112 @@ def resolveD (ds : Decls) (b : Option Val) (here : Option (List Step)) : Val →
     match here with
     | some pos => keyUpAt pos n
     | none => .keyUp n
-  | .hole => b.getD .hole
-  | .path p => nodeRef b p
+  | .hole => (b.map Val.bound).getD .hole
+  | .path p => nodeRef (b.map Val.bound) p
   | v => v
   termination_by structural v => v
+
+/-- A call as `resolveD` reads it, `rs` its arguments resolved, read only
+where they're needed: a
+generator, `maybe`, `index` and `outer` as each reads, and any other
+call as `callRest` makes it. -/
+def resolveCall (ds : Decls) (b : Option Val) (here : Option (List Step)) (f : Fn) (args : List Val)
+    (rs : Unit → List Val) : Val :=
+  match f with
+  | .each =>
+    match args with
+    | [d, t] =>
+      if here.isNone && (resolveD ds b here d).holdsKey then .call .each [resolveD ds b here d, t] else
+      match (normaliseD ds (resolveD ds b here d)).armRead.members ds with
+      | some ms =>
+        if (ms.zipIdx.map fun m => resolveD ds (some (Val.bindIn b m.1)) (stepped here (.seg (.idx m.2))) t).any
+            (fun e => (normaliseD ds e).marked && ds.markClashes none e) then .nil else
+        (Val.list ((ms.zipIdx.map fun m => resolveD ds (some (Val.bindIn b m.1)) (stepped here (.seg (.idx m.2))) t).filter
+          fun e => !(normaliseD ds e).isAbsent && !(normaliseD ds e).marked) none false).rideMoves
+          (resolveD ds b here d).moves
+      | none =>
+        if (normaliseD ds (resolveD ds b here d)).isAbsent then .absent
+        else if (resolveD ds b here d).pending ds then .call .each [resolveD ds b here d, t]
+        else .nil
+    | _ => callRest ds here f (rs ())
+  | .pack =>
+    match args with
+    | [d, t] =>
+      if here.isNone && (resolveD ds b here d).holdsKey then .call .pack [resolveD ds b here d, t] else
+      match (normaliseD ds (resolveD ds b here d)).armRead.keyedMembers ds with
+      | some ms =>
+        (Val.map ((mergeKeys [] (ms.map fun m => (m.1, resolveD ds (some (Val.bindIn b m.2)) (stepped here (.seg (.key m.1))) t))).map
+          fun m => (m.1, false, m.2)) none false).rideMoves (resolveD ds b here d).moves
+      | none =>
+        if (normaliseD ds (resolveD ds b here d)).isAbsent then .absent
+        else if (resolveD ds b here d).pending ds then .call .pack [resolveD ds b here d, t]
+        else .nil
+    | [d, t, k] =>
+      if here.isNone && ((resolveD ds b here d).holdsKey || k.holdsKey) then
+        .call .pack [resolveD ds b here d, t, k] else
+      match (normaliseD ds (resolveD ds b here d)).armRead.segMembers ds with
+      | some ms =>
+        if k.holdsUp && !ms.isEmpty then Val.waiting else
+        if (ms.map fun m => resolveD ds (some (Val.bindIn b m.2)) (stepped here (.seg m.1)) k).any (·.pending ds) then
+          .call .pack [resolveD ds b here d, t, k]
+        else
+        match (ms.map fun m => resolveD ds (some (Val.bindIn b m.2)) (stepped here (.seg m.1)) k).mapM
+            fun x => (normaliseD ds x).string? with
+        | some ss =>
+          (Val.map ((mergeKeys [] ((ms.zip ss).map fun m =>
+            (m.2, resolveD ds (some (Val.bindIn b m.1.2)) (stepped here (.seg (.key m.2))) t))).map
+              fun m => (m.1, false, m.2)) none false).rideMoves (resolveD ds b here d).moves
+        | none => .nil
+      | none =>
+        if (normaliseD ds (resolveD ds b here d)).isAbsent then .absent
+        else if (resolveD ds b here d).pending ds then .call .pack [resolveD ds b here d, t, k]
+        else .nil
+    | _ => callRest ds here f (rs ())
+  | .apply =>
+    match args with
+    | [v, f] =>
+      if here.isNone && (resolveD ds b here v).holdsKey then .call .apply [resolveD ds b here v, f] else
+      if (normaliseD ds (resolveD ds b here v)).isAbsent then .absent
+      else if (resolveD ds b here v).pending ds then .call .apply [resolveD ds b here v, f]
+      else resolveD ds (some (Val.bindIn b (normaliseD ds (resolveD ds b here v)))) here f
+    | _ => callRest ds here f (rs ())
+  | .maybe =>
+    match args with
+    | [.call .at (d :: ks)] =>
+      if (resolveD ds b here d).pathTop then .call .maybe [resolveD ds b here (.call .at (d :: ks))]
+      else if atMissD ds b here (.call .at (d :: ks)) then .absent
+      else maybeOf ds (resolveD ds b here (.call .at (d :: ks)))
+    | [v] =>
+      if atWaitTopD ds b here v then .call .maybe [resolveD ds b here v]
+      else if atMissTopD ds b here v then
+        maybeAtOf ds (resolveD ds b here v) (fillAtD ds b here .nil v (resolveD ds b here v))
+          (fillAtD ds b here .any v (resolveD ds b here v))
+      else maybeOf ds (resolveD ds b here v)
+    | _ => .call .maybe (rs ())
+  | .emit =>
+    match args with
+    | [s, t] =>
+      if here.isNone && (resolveD ds b here s).holdsKey then .call .emit [resolveD ds b here s, t] else
+      if (emitTable t).any (fun r => !emitRawOk r) ||
+        (emitTable (resolveD ds none none t)).any (fun r => !emitRuleOk r) then
+        .call .emit [resolveD ds b here s, t] else
+      match (normaliseD ds (resolveD ds b here s)).members ds with
+      | some ms =>
+        match ms.foldl (fun (acc : Option (List Val)) m => acc.bind fun ps =>
+            match emitPlan ds m t (resolveD ds none none t) (resolveD ds (some (Val.bindIn b m)) none t) with
+            | some (.inl k) => (emitTableD ds (Val.bindIn b m) here ps.length k t).map (ps ++ ·)
+            | some (.inr qs) => some (ps ++ qs)
+            | none => none) (some []) with
+        | some ps => (Val.list ps none false).rideMoves (resolveD ds b here s).moves
+        | none => .call .emit [resolveD ds b here s, t]
+      | none =>
+        if (normaliseD ds (resolveD ds b here s)).isAbsent then .absent
+        else .call .emit [resolveD ds b here s, t]
+    | _ => callRest ds here f (rs ())
+  | .index => indexHere here f args
+  | .outer => outerOf b f args
+  | _ => callRest ds here f (rs ())
+  termination_by structural args
 
 /-- Whether an `at` names nothing that `maybe` reads as a reference
 that names nothing: its data, resolved, is a reference that names
@@ -3906,6 +4021,73 @@ theorem Val.fieldAt_checkableA : ∀ (p : List Seg) {v w : Val}, v.CheckableA �
   | .lands _ :: _, _, _, _, h => by simp [Val.fieldAt] at h
 
 /-- A path read for a node the checker can read is a term it can read. -/
+theorem Val.outers_checkableA {b : Option Val} (hb : ∀ m, b = some m → m.CheckableA) :
+    ∀ v, v ∈ Val.outers b → v.CheckableA := by
+  intro v hv
+  unfold Val.outers at hv
+  split at hv
+  · rename_i ms
+    cases hb _ rfl with
+    | call h => exact h v hv
+  · rename_i w _
+    rw [List.mem_singleton.mp hv]; exact hb w rfl
+  · cases hv
+
+theorem Val.bindIn_checkableA {b : Option Val} (hb : ∀ m, b = some m → m.CheckableA) {m : Val}
+    (hm : m.CheckableA) : (Val.bindIn b m).CheckableA :=
+  .call fun a ha => (List.mem_cons.mp ha).elim (fun h => h ▸ hm) (Val.outers_checkableA hb a)
+
+theorem Val.bound_checkableA {m : Val} (hm : m.CheckableA) : m.bound.CheckableA := by
+  unfold Val.bound
+  split
+  · cases hm with
+    | call h => exact h _ List.mem_cons_self
+  · exact hm
+
+theorem Val.mapBound_checkableA {b : Option Val} (hb : ∀ m, b = some m → m.CheckableA) :
+    ∀ m, b.map Val.bound = some m → m.CheckableA := by
+  intro m hm
+  obtain ⟨w, hw, rfl⟩ := Option.map_eq_some_iff.mp hm
+  exact Val.bound_checkableA (hb w hw)
+
+theorem indexLit_checkableA (i : ℕ) : (indexLit i).CheckableA := by
+  unfold indexLit; split
+  · exact .lit
+  · exact .nothing
+
+theorem indexAt_checkableA (pos : List Step) {args : List Val} (h : ∀ a, a ∈ args → a.CheckableA) :
+    (indexAt pos args).CheckableA := by
+  unfold indexAt
+  split
+  · exact .nil
+  · split
+    · exact indexLit_checkableA _
+    · exact .call h
+    · exact .nil
+
+theorem indexIn_checkableA (pos : List Step) {args : List Val} (h : ∀ a, a ∈ args → a.CheckableA) :
+    (indexIn pos args).CheckableA := by
+  unfold indexIn
+  split
+  · exact .nil
+  · split <;> first | exact indexLit_checkableA _ | exact .call h | exact .nil
+theorem indexHere_checkableA {here : Option (List Step)} {f : Fn} {args : List Val}
+    (h : ∀ a, a ∈ args → a.CheckableA) : (indexHere here f args).CheckableA := by
+  unfold indexHere
+  split
+  · exact indexAt_checkableA _ h
+  · exact .call h
+
+theorem outerOf_checkableA {b : Option Val} (hb : ∀ m, b = some m → m.CheckableA) {f : Fn}
+    {args : List Val} (h : ∀ a, a ∈ args → a.CheckableA) : (outerOf b f args).CheckableA := by
+  unfold outerOf
+  split
+  · rename_i n _
+    cases ho : (Val.outers b)[n]? with
+    | none => exact .call h
+    | some w => exact Val.outers_checkableA hb w (List.mem_of_getElem? ho)
+  · exact .nil
+
 theorem nodeRef_checkableA {b : Option Val} (hb : ∀ m, b = some m → m.CheckableA) :
     ∀ p, (nodeRef b p).CheckableA
   | .node :: p => by
@@ -4717,7 +4899,7 @@ theorem resolveD_expandF_split {ds : Decls} {bd : Option Val} {pos : List Step} 
     have hb := hp 0 b (by simp)
     simp only [expandF] at ha hb
     simp only [expandF, resolveD, resolveItems, Option.isNone_some, Bool.false_and, Bool.false_eq_true,
-      ite_false, List.any_cons, List.any_nil, ha, hb, Bool.or_false, Fn.holdsArg]
+      ite_false, List.any_cons, List.any_nil, ha, hb, Bool.or_false, Fn.holdsArg, callRest, resolveCall]
     split
     · exact .absent
     split
@@ -4727,7 +4909,7 @@ theorem resolveD_expandF_split {ds : Decls} {bd : Option Val} {pos : List Step} 
     have ha := hp k a (by simp)
     have hb := hp k b (by simp)
     simp only [expandF, List.map, Decls.dataArgs_of_not _ (show Fn.split.readsData = false by decide), Decls.tableUnfold_of_ne _ (show Fn.split ≠ Fn.emit by decide), Fn.tableArgs_of_ne _ (show Fn.split ≠ Fn.emit by decide), resolveD, resolveItems, Option.isNone_some, Bool.false_and,
-      Bool.false_eq_true, ite_false, List.any_cons, List.any_nil, ha, hb, Bool.or_false, Fn.holdsArg]
+      Bool.false_eq_true, ite_false, List.any_cons, List.any_nil, ha, hb, Bool.or_false, Fn.holdsArg, callRest, resolveCall]
     split
     · exact .absent
     split
@@ -4747,7 +4929,7 @@ theorem resolveD_expandF_rep {ds : Decls} {bd : Option Val} {pos : List Step} {a
     have hc := hp 0 c (by simp)
     simp only [expandF] at ha hb hc
     simp only [expandF, resolveD, resolveItems, Option.isNone_some, Bool.false_and, Bool.false_eq_true,
-      ite_false, List.any_cons, List.any_nil, ha, hb, hc, Bool.or_false, Fn.holdsArg]
+      ite_false, List.any_cons, List.any_nil, ha, hb, hc, Bool.or_false, Fn.holdsArg, callRest, resolveCall]
     split
     · exact .absent
     split
@@ -4758,7 +4940,7 @@ theorem resolveD_expandF_rep {ds : Decls} {bd : Option Val} {pos : List Step} {a
     have hb := hp k b (by simp)
     have hc := hp k c (by simp)
     simp only [expandF, List.map, Decls.dataArgs_of_not _ (show Fn.rep.readsData = false by decide), Decls.tableUnfold_of_ne _ (show Fn.rep ≠ Fn.emit by decide), Fn.tableArgs_of_ne _ (show Fn.rep ≠ Fn.emit by decide), resolveD, resolveItems, Option.isNone_some, Bool.false_and,
-      Bool.false_eq_true, ite_false, List.any_cons, List.any_nil, ha, hb, hc, Bool.or_false, Fn.holdsArg]
+      Bool.false_eq_true, ite_false, List.any_cons, List.any_nil, ha, hb, hc, Bool.or_false, Fn.holdsArg, callRest, resolveCall]
     split
     · exact .absent
     split
@@ -4893,65 +5075,51 @@ theorem genOf_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.CheckableA) 
       exact Val.annotation_checkableA _
     · cases h
 
+theorem restTerm_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.CheckableA) {f : Fn}
+    {args : List Val} (h : ∀ a, a ∈ args → a.CheckableA) : (restTerm ds f args).CheckableA := by
+  unfold restTerm
+  split
+  · exact Made.term_checkableA hd h fun v hv => atOf_checkableA hd (h _ List.mem_cons_self) hv
+  · exact Made.term_checkableA hd h fun v hv => rangeOf_checkableA hv
+  · split
+    · exact .lit
+    · exact .call h
+
 theorem callTerm_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.CheckableA) {f : Fn}
     {args : List Val} (h : ∀ a, a ∈ args → a.CheckableA) : (callTerm ds f args).CheckableA := by
   unfold callTerm
-  split
-  · rename_i a b
-    have ha' := normaliseD_checkableA (ds := ds) hd (Val.operand_checkableA (h a (by simp)))
-    have hb' := normaliseD_checkableA (ds := ds) hd (Val.operand_checkableA (h b (by simp)))
-    exact Made.term_checkableA hd h fun v hv => plusOf_checkableA ha' hb' hv
-  · exact Made.term_checkableA hd h fun v hv => joinOf_checkableA hv
-  · exact Made.term_checkableA hd h fun v hv => joinOf_checkableA hv
-  · exact Made.term_checkableA hd h fun v hv => pickOf_checkableA hd (h _ (by simp)) hv
-  · exact Made.term_checkableA hd h fun v hv => sortOf_checkableA hd (h _ (by simp)) hv
-  · exact Made.term_checkableA hd h fun v hv => sortOf_checkableA hd (h _ (by simp)) hv
-  · exact Made.term_checkableA hd h fun v hv => sortOf_checkableA hd (h _ (by simp)) hv
-  · exact Made.term_checkableA hd h fun v hv => caseOf_checkableA hv
-  · exact Made.term_checkableA hd h fun v hv => caseOf_checkableA hv
-  · exact Made.term_checkableA hd h fun v hv => caseOf_checkableA hv
-  · exact Made.term_checkableA hd h fun v hv => caseOf_checkableA hv
-  · exact Made.term_checkableA hd h fun v hv => caseOf_checkableA hv
-  · exact Made.term_checkableA hd h fun v hv => caseOf_checkableA hv
-  · exact Made.term_checkableA hd h fun v hv => translateOf_checkableA hv
-  · exact Made.term_checkableA hd h fun v hv => translateOf_checkableA hv
-  · exact Made.term_checkableA hd h fun v hv => escOf_checkableA hv
-  · exact Made.term_checkableA hd h fun v hv => escOf_checkableA hv
-  · exact Made.term_checkableA hd h fun v hv => escOf_checkableA hv
-  · exact Made.term_checkableA hd h fun v hv => escOf_checkableA hv
-  · exact Made.term_checkableA hd h fun v hv => encodeOf_checkableA hv
-  · exact Made.term_checkableA hd h fun v hv => encodeOf_checkableA hv
-  · exact (h _ (by simp)).super
-  · exact prefer_checkableA (h _ (by simp))
-  · exact prefer_checkableA (h _ (by simp))
-  · exact (normaliseD_checkableA (ds := ds) hd (h _ (by simp))).unmark.unseal
-  · exact .link .alias .any
-  · exact .link .alias (h _ (by simp))
-  · exact .ride .absent
-  · exact inverseOf_checkableA _
-  · exact Made.term_checkableA hd h fun v hv => genOf_checkableA hd (h _ (by simp)) hv
-  · exact Made.term_checkableA hd h fun v hv => splitOf_checkableA hv
-  · exact Made.term_checkableA hd h fun v hv => repOf_checkableA hv
-  · exact Made.term_checkableA hd h fun v hv => nomOf_checkableA hv
-  · exact Made.term_checkableA hd h fun v hv => nomOf_checkableA hv
-  · exact Made.term_checkableA hd h fun v hv => nomOf_checkableA hv
-  · exact Made.term_checkableA hd h fun v hv => pathOf_checkableA hv
-  · exact Made.term_checkableA hd h fun v hv => abnfOf_checkableA hv
-  · exact Made.term_checkableA hd h fun v hv => parseOf_checkableA hv
-  · exact Made.term_checkableA hd h fun v hv => parseOf_checkableA hv
-  · split
-    · exact Made.term_checkableA hd h fun v hv => cmpOf_checkableA hd
+  split <;> (try split) <;> first
+    | exact restTerm_checkableA hd h
+    | (rename_i a b
+       have ha' := normaliseD_checkableA (ds := ds) hd (Val.operand_checkableA (h a (by simp)))
+       have hb' := normaliseD_checkableA (ds := ds) hd (Val.operand_checkableA (h b (by simp)))
+       exact Made.term_checkableA hd h fun v hv => plusOf_checkableA ha' hb' hv)
+    | exact Made.term_checkableA hd h fun v hv => joinOf_checkableA hv
+    | exact Made.term_checkableA hd h fun v hv => pickOf_checkableA hd (h _ (by simp)) hv
+    | exact Made.term_checkableA hd h fun v hv => sortOf_checkableA hd (h _ (by simp)) hv
+    | exact Made.term_checkableA hd h fun v hv => caseOf_checkableA hv
+    | exact Made.term_checkableA hd h fun v hv => translateOf_checkableA hv
+    | exact Made.term_checkableA hd h fun v hv => escOf_checkableA hv
+    | exact Made.term_checkableA hd h fun v hv => encodeOf_checkableA hv
+    | exact (h _ (by simp)).super
+    | exact prefer_checkableA (h _ (by simp))
+    | exact (normaliseD_checkableA (ds := ds) hd (h _ (by simp))).unmark.unseal
+    | exact .link .alias .any
+    | exact .link .alias (h _ (by simp))
+    | exact .ride .absent
+    | exact inverseOf_checkableA _
+    | exact Made.term_checkableA hd h fun v hv => genOf_checkableA hd (h _ (by simp)) hv
+    | exact Made.term_checkableA hd h fun v hv => splitOf_checkableA hv
+    | exact Made.term_checkableA hd h fun v hv => repOf_checkableA hv
+    | exact Made.term_checkableA hd h fun v hv => nomOf_checkableA hv
+    | exact Made.term_checkableA hd h fun v hv => pathOf_checkableA hv
+    | exact Made.term_checkableA hd h fun v hv => abnfOf_checkableA hv
+    | exact Made.term_checkableA hd h fun v hv => parseOf_checkableA hv
+    | exact Made.term_checkableA hd h fun v hv => cmpOf_checkableA hd
         (fun s hs => h s (List.mem_of_mem_head? hs))
         (fun k hk => h k (List.mem_of_mem_drop (List.mem_of_mem_head? hk))) hv
-    · exact .call h
-  · exact Made.term_checkableA hd h fun v hv => bndOf_checkableA hv
-  · unfold restTerm
-    split
-    · exact Made.term_checkableA hd h fun v hv => atOf_checkableA hd (h _ List.mem_cons_self) hv
-    · exact Made.term_checkableA hd h fun v hv => rangeOf_checkableA hv
-    · split
-      · exact .lit
-      · exact .call h
+    | exact Made.term_checkableA hd h fun v hv => bndOf_checkableA hv
+    | exact .call h
 
 theorem mem_fillTopArms {ds : Decls} {w : Val} :
     ∀ {arms : List (ℕ × Val)} {r : ℕ} {x : Val},
@@ -5039,6 +5207,23 @@ theorem selectRead_checkableA {ds : Decls} {here : Option (List Step)} {x : Data
       · exact .selectLit hp hr hd
       · exact rideMoves_checkableA Val.waiting_checkableA
     · exact rideMoves_checkableA (selectArm_checkableA hr hd)
+
+theorem callRest_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.CheckableA)
+    {here : Option (List Step)} {f : Fn} {rs : List Val} (h : ∀ a, a ∈ rs → a.CheckableA) :
+    (callRest ds here f rs).CheckableA := by
+  unfold callRest
+  have hct : (callTerm ds f (ds.argArms f rs)).CheckableA := callTerm_checkableA hd (Decls.argArms_checkableA hd h)
+  split
+  · exact .call h
+  split
+  · exact .absent
+  split
+  · exact .call h
+  split
+  · exact .nil
+  split
+  · exact hct
+  · exact rideMoves_checkableA hct
 
 /-- A term the checker can read reads, for whatever node and wherever it
 stands, as a term it can read, and the pieces it makes read in an
@@ -5225,213 +5410,210 @@ theorem resolveD_emits_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.Che
   | @call f args hargs ih =>
     refine ⟨fun {b here} hb => ?_, emitsA_of_none (fun _ _ _ _ => by simp [emitTableD]) (fun _ _ _ => by simp [emitBodyD])⟩
     have ih1 : ∀ a, a ∈ args → ResolvesA ds a := fun a ha => @And.left _ _ (ih a ha)
-    rw [resolveD.eq_def]
-    dsimp only
+    rw [resolveD.eq_3]
+    unfold resolveCall
+    have hrest : ∀ g, (callRest ds here g (resolveItems ds b here args)).CheckableA := fun g =>
+      callRest_checkableA hd fun a ha => by
+        obtain ⟨a₀, ha₀, rfl⟩ := mem_resolveItems ha
+        exact ih1 a₀ ha₀ hb
     split
-    · rename_i d t
-      split
-      · refine .call fun a ha => ?_
-        simp only [List.mem_cons, List.mem_nil_iff, or_false] at ha
-        rcases ha with h | h
-        · rw [h]; exact ih1 d (by simp) hb
-        · rw [h]; exact hargs t (by simp)
-      split
-      · rename_i ms hms
-        split
-        · exact .nil
-        refine rideMoves_checkableA (.list (fun w hw => ?_) (fun _ hs => by cases hs))
-        obtain ⟨m, hm, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hw).1
-        have hn := normaliseD_checkableA hd (ih1 d (by simp) (here := here) hb)
-        have hmc : m.1.CheckableA := Val.members_checkableA (Val.armRead_checkableA hn) hms _ (List.fst_mem_of_mem_zipIdx hm)
-        exact ih1 t (by simp) (b := some m.1) fun m' hm' => by
-          obtain rfl := Option.some.inj hm'
-          exact hmc
-      · split
-        · exact .absent
+    · split
+      · rename_i d t
         split
         · refine .call fun a ha => ?_
           simp only [List.mem_cons, List.mem_nil_iff, or_false] at ha
           rcases ha with h | h
           · rw [h]; exact ih1 d (by simp) hb
           · rw [h]; exact hargs t (by simp)
-        · exact .nil
-    · rename_i d t
-      split
-      · refine .call fun a ha => ?_
-        simp only [List.mem_cons, List.mem_nil_iff, or_false] at ha
-        rcases ha with h | h
-        · rw [h]; exact ih1 d (by simp) hb
-        · rw [h]; exact hargs t (by simp)
-      split
-      · rename_i ms hms
-        refine rideMoves_checkableA (.map (fun k o w hw => ?_) (fun _ hs => by cases hs))
-        obtain ⟨m, hm, hmw⟩ := List.mem_map.mp hw
-        simp only [Prod.mk.injEq] at hmw
-        obtain ⟨-, -, rfl⟩ := hmw
-        have hn := normaliseD_checkableA hd (ih1 d (by simp) (here := here) hb)
-        refine mergeKeys_checkableA (fun _ h => absurd h List.not_mem_nil) (fun p hp => ?_) m hm
-        obtain ⟨m', hm', rfl⟩ := List.mem_map.mp hp
-        have hmc : m'.2.CheckableA := Val.keyedMembers_checkableA (Val.armRead_checkableA hn) hms m' hm'
-        exact ih1 t (by simp) (b := some m'.2) fun m'' hm'' => by
-          obtain rfl := Option.some.inj hm''
-          exact hmc
-      · split
-        · exact .absent
+        split
+        · rename_i ms hms
+          split
+          · exact .nil
+          refine rideMoves_checkableA (.list (fun w hw => ?_) (fun _ hs => by cases hs))
+          obtain ⟨m, hm, rfl⟩ := List.mem_map.mp (List.mem_filter.mp hw).1
+          have hn := normaliseD_checkableA hd (ih1 d (by simp) (here := here) hb)
+          have hmc : m.1.CheckableA := Val.members_checkableA (Val.armRead_checkableA hn) hms _ (List.fst_mem_of_mem_zipIdx hm)
+          exact ih1 t (by simp) (b := some (Val.bindIn b m.1)) fun m' hm' => by
+            obtain rfl := Option.some.inj hm'
+            exact Val.bindIn_checkableA hb hmc
+        · split
+          · exact .absent
+          split
+          · refine .call fun a ha => ?_
+            simp only [List.mem_cons, List.mem_nil_iff, or_false] at ha
+            rcases ha with h | h
+            · rw [h]; exact ih1 d (by simp) hb
+            · rw [h]; exact hargs t (by simp)
+          · exact .nil
+      · exact hrest _
+    · split
+      · rename_i d t
         split
         · refine .call fun a ha => ?_
           simp only [List.mem_cons, List.mem_nil_iff, or_false] at ha
           rcases ha with h | h
           · rw [h]; exact ih1 d (by simp) hb
           · rw [h]; exact hargs t (by simp)
-        · exact .nil
-    · rename_i d t k
-      have hcall : (Val.call .pack [resolveD ds b here d, t, k]).CheckableA := by
-        refine .call fun a ha => ?_
-        simp only [List.mem_cons, List.mem_nil_iff, or_false] at ha
-        rcases ha with h | h | h
-        · rw [h]; exact ih1 d (by simp) hb
-        · rw [h]; exact hargs t (by simp)
-        · rw [h]; exact hargs k (by simp)
-      split
-      · exact hcall
-      split
-      · rename_i ms hms
-        have hn := normaliseD_checkableA hd (ih1 d (by simp) (here := here) hb)
         split
-        · exact Val.waiting_checkableA
-        split
-        · exact hcall
-        split
-        · rename_i ss hss
-          refine rideMoves_checkableA (.map (fun k' o w hw => ?_) (fun _ hs => by cases hs))
+        · rename_i ms hms
+          refine rideMoves_checkableA (.map (fun k o w hw => ?_) (fun _ hs => by cases hs))
           obtain ⟨m, hm, hmw⟩ := List.mem_map.mp hw
           simp only [Prod.mk.injEq] at hmw
           obtain ⟨-, -, rfl⟩ := hmw
+          have hn := normaliseD_checkableA hd (ih1 d (by simp) (here := here) hb)
           refine mergeKeys_checkableA (fun _ h => absurd h List.not_mem_nil) (fun p hp => ?_) m hm
           obtain ⟨m', hm', rfl⟩ := List.mem_map.mp hp
-          have hmc : m'.1.2.CheckableA :=
-            Val.segMembers_checkableA (Val.armRead_checkableA hn) hms m'.1 (List.of_mem_zip hm').1
-          exact ih1 t (by simp) (b := some m'.1.2) fun m'' hm'' => by
+          have hmc : m'.2.CheckableA := Val.keyedMembers_checkableA (Val.armRead_checkableA hn) hms m' hm'
+          exact ih1 t (by simp) (b := some (Val.bindIn b m'.2)) fun m'' hm'' => by
             obtain rfl := Option.some.inj hm''
-            exact hmc
-        · exact .nil
-      · split
+            exact Val.bindIn_checkableA hb hmc
+        · split
+          · exact .absent
+          split
+          · refine .call fun a ha => ?_
+            simp only [List.mem_cons, List.mem_nil_iff, or_false] at ha
+            rcases ha with h | h
+            · rw [h]; exact ih1 d (by simp) hb
+            · rw [h]; exact hargs t (by simp)
+          · exact .nil
+      · rename_i d t k
+        have hcall : (Val.call .pack [resolveD ds b here d, t, k]).CheckableA := by
+          refine .call fun a ha => ?_
+          simp only [List.mem_cons, List.mem_nil_iff, or_false] at ha
+          rcases ha with h | h | h
+          · rw [h]; exact ih1 d (by simp) hb
+          · rw [h]; exact hargs t (by simp)
+          · rw [h]; exact hargs k (by simp)
+        split
+        · exact hcall
+        split
+        · rename_i ms hms
+          have hn := normaliseD_checkableA hd (ih1 d (by simp) (here := here) hb)
+          split
+          · exact Val.waiting_checkableA
+          split
+          · exact hcall
+          split
+          · rename_i ss hss
+            refine rideMoves_checkableA (.map (fun k' o w hw => ?_) (fun _ hs => by cases hs))
+            obtain ⟨m, hm, hmw⟩ := List.mem_map.mp hw
+            simp only [Prod.mk.injEq] at hmw
+            obtain ⟨-, -, rfl⟩ := hmw
+            refine mergeKeys_checkableA (fun _ h => absurd h List.not_mem_nil) (fun p hp => ?_) m hm
+            obtain ⟨m', hm', rfl⟩ := List.mem_map.mp hp
+            have hmc : m'.1.2.CheckableA :=
+              Val.segMembers_checkableA (Val.armRead_checkableA hn) hms m'.1 (List.of_mem_zip hm').1
+            exact ih1 t (by simp) (b := some (Val.bindIn b m'.1.2)) fun m'' hm'' => by
+              obtain rfl := Option.some.inj hm''
+              exact Val.bindIn_checkableA hb hmc
+          · exact .nil
+        · split
+          · exact .absent
+          split
+          · exact hcall
+          · exact .nil
+      · exact hrest _
+    · split
+      · rename_i v t
+        have hcall : (Val.call .apply [resolveD ds b here v, t]).CheckableA := by
+          refine .call fun a ha => ?_
+          simp only [List.mem_cons, List.mem_nil_iff, or_false] at ha
+          rcases ha with h | h
+          · rw [h]; exact ih1 v (by simp) hb
+          · rw [h]; exact hargs t (by simp)
+        split
+        · exact hcall
+        split
         · exact .absent
         split
         · exact hcall
-        · exact .nil
-    · rename_i v t
-      have hcall : (Val.call .apply [resolveD ds b here v, t]).CheckableA := by
-        refine .call fun a ha => ?_
-        simp only [List.mem_cons, List.mem_nil_iff, or_false] at ha
-        rcases ha with h | h
-        · rw [h]; exact ih1 v (by simp) hb
-        · rw [h]; exact hargs t (by simp)
-      split
-      · exact hcall
-      split
-      · exact .absent
-      split
-      · exact hcall
-      · have hn := normaliseD_checkableA hd (ih1 v (by simp) (here := here) hb)
-        exact ih1 t (by simp) (b := some _) (here := here) fun m' hm' => by
-          obtain rfl := Option.some.inj hm'
-          exact hn
-    · split
-      · refine .call fun a ha => ?_
-        simp only [List.mem_cons, List.mem_nil_iff, or_false] at ha
-        rw [ha]; exact ih1 _ (by simp) hb
-      split
-      · exact .absent
-      · exact maybeOf_checkableA (ih1 _ (by simp) hb)
-    · rename_i v _
-      split
-      · refine .call fun a ha => ?_
-        simp only [List.mem_singleton] at ha
-        rw [ha]; exact ih1 v (by simp) hb
-      split
-      · exact maybeAtOf_checkableA (ih1 v (by simp) hb)
-      · exact maybeOf_checkableA (ih1 v (by simp) hb)
-    · refine .call fun a ha => ?_
-      obtain ⟨a₀, ha₀, rfl⟩ := mem_resolveItems ha
-      exact ih1 a₀ ha₀ hb
-    · rename_i s t
-      have hcall : (Val.call .emit [resolveD ds b here s, t]).CheckableA := by
-        refine .call fun a ha => ?_
-        simp only [List.mem_cons, List.mem_nil_iff, or_false] at ha
-        rcases ha with h | h
-        · rw [h]; exact ih1 s (by simp) hb
-        · rw [h]; exact hargs t (by simp)
-      split
-      · exact hcall
-      split
-      · exact hcall
-      split
-      · rename_i ms hms
-        have hn := normaliseD_checkableA hd (ih1 s (by simp) (here := here) hb)
-        have hE := (ih t (by simp)).2
-        have hTM : ∀ m, m.CheckableA → (resolveD ds (some m) none t).CheckableA := fun m hmc =>
-          ih1 t (by simp) (b := some m) (here := none) fun m' hm' => by
+        · have hn := normaliseD_checkableA hd (ih1 v (by simp) (here := here) hb)
+          exact ih1 t (by simp) (b := some _) (here := here) fun m' hm' => by
             obtain rfl := Option.some.inj hm'
-            exact hmc
-        split
-        · rename_i ps hps
-          refine rideMoves_checkableA (.list (fun w hw => ?_) (fun _ hs => by cases hs))
-          refine foldl_keeps (Q := fun o : Option (List Val) => ∀ ps, o = some ps → ∀ w, w ∈ ps → w.CheckableA)
-            ?_ ?_ ps hps w hw
-          · intro ps' h' w' hw'
-            obtain rfl := Option.some.inj h'
-            exact absurd hw' List.not_mem_nil
-          · intro m hm o ho ps' hps'
-            have hmc : m.CheckableA := Val.members_checkableA hn hms m hm
-            cases o with
-            | none => exact absurd hps' (by simp)
-            | some pre =>
-              have hpre := ho pre rfl
-              dsimp only [Option.bind] at hps'
-              split at hps'
-              · rename_i k hk
-                obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.mp hps'
-                intro w' hw'
-                rcases List.mem_append.mp hw' with hw' | hw'
-                · exact hpre w' hw'
-                · exact hE m here pre.length k x hmc (.inl hx) w' hw'
-              · rename_i qs hq
-                obtain rfl := Option.some.inj hps'
-                intro w' hw'
-                rcases List.mem_append.mp hw' with hw' | hw'
-                · exact hpre w' hw'
-                · exact emitPlan_checkableA hd (hTM m hmc) hq w' hw'
-              · exact absurd hps' (by simp)
-        · exact hcall
-      · split
-        · exact .absent
-        · exact hcall
+            exact Val.bindIn_checkableA hb hn
+      · exact hrest _
     · split
+      · split
+        · refine .call fun a ha => ?_
+          simp only [List.mem_cons, List.mem_nil_iff, or_false] at ha
+          rw [ha]; exact ih1 _ (by simp) hb
+        split
+        · exact .absent
+        · exact maybeOf_checkableA (ih1 _ (by simp) hb)
+      · rename_i v _
+        split
+        · refine .call fun a ha => ?_
+          simp only [List.mem_singleton] at ha
+          rw [ha]; exact ih1 v (by simp) hb
+        split
+        · exact maybeAtOf_checkableA (ih1 v (by simp) hb)
+        · exact maybeOf_checkableA (ih1 v (by simp) hb)
       · refine .call fun a ha => ?_
         obtain ⟨a₀, ha₀, rfl⟩ := mem_resolveItems ha
         exact ih1 a₀ ha₀ hb
-      split
-      · exact .absent
-      split
-      · refine .call fun a ha => ?_
-        obtain ⟨a₀, ha₀, rfl⟩ := mem_resolveItems ha
-        exact ih1 a₀ ha₀ hb
-      have hct : (callTerm ds f (ds.argArms f (resolveItems ds b here args))).CheckableA := by
-        refine callTerm_checkableA hd (Decls.argArms_checkableA hd fun a ha => ?_)
-        obtain ⟨a₀, ha₀, rfl⟩ := mem_resolveItems ha
-        exact ih1 a₀ ha₀ hb
-      split
-      · exact .nil
-      split
-      · exact hct
-      · exact rideMoves_checkableA hct
+    · split
+      · rename_i s t
+        have hcall : (Val.call .emit [resolveD ds b here s, t]).CheckableA := by
+          refine .call fun a ha => ?_
+          simp only [List.mem_cons, List.mem_nil_iff, or_false] at ha
+          rcases ha with h | h
+          · rw [h]; exact ih1 s (by simp) hb
+          · rw [h]; exact hargs t (by simp)
+        split
+        · exact hcall
+        split
+        · exact hcall
+        split
+        · rename_i ms hms
+          have hn := normaliseD_checkableA hd (ih1 s (by simp) (here := here) hb)
+          have hE := (ih t (by simp)).2
+          have hTM : ∀ m, m.CheckableA → (resolveD ds (some (Val.bindIn b m)) none t).CheckableA := fun m hmc =>
+            ih1 t (by simp) (b := some (Val.bindIn b m)) (here := none) fun m' hm' => by
+              obtain rfl := Option.some.inj hm'
+              exact Val.bindIn_checkableA hb hmc
+          split
+          · rename_i ps hps
+            refine rideMoves_checkableA (.list (fun w hw => ?_) (fun _ hs => by cases hs))
+            refine foldl_keeps (Q := fun o : Option (List Val) => ∀ ps, o = some ps → ∀ w, w ∈ ps → w.CheckableA)
+              ?_ ?_ ps hps w hw
+            · intro ps' h' w' hw'
+              obtain rfl := Option.some.inj h'
+              exact absurd hw' List.not_mem_nil
+            · intro m hm o ho ps' hps'
+              have hmc : m.CheckableA := Val.members_checkableA hn hms m hm
+              cases o with
+              | none => exact absurd hps' (by simp)
+              | some pre =>
+                have hpre := ho pre rfl
+                dsimp only [Option.bind] at hps'
+                split at hps'
+                · rename_i k hk
+                  obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.mp hps'
+                  intro w' hw'
+                  rcases List.mem_append.mp hw' with hw' | hw'
+                  · exact hpre w' hw'
+                  · exact hE (Val.bindIn b m) here pre.length k x (Val.bindIn_checkableA hb hmc) (.inl hx) w' hw'
+                · rename_i qs hq
+                  obtain rfl := Option.some.inj hps'
+                  intro w' hw'
+                  rcases List.mem_append.mp hw' with hw' | hw'
+                  · exact hpre w' hw'
+                  · exact emitPlan_checkableA hd (hTM m hmc) hq w' hw'
+                · exact absurd hps' (by simp)
+          · exact hcall
+        · split
+          · exact .absent
+          · exact hcall
+      · exact hrest _
+    · exact indexHere_checkableA hargs
+    · exact outerOf_checkableA hb hargs
+    · exact hrest _
   | hole =>
     refine ⟨fun {b here} hb => ?_, emitsA_of_none (fun _ _ _ _ => by simp [emitTableD]) (fun _ _ _ => by simp [emitBodyD])⟩
     simp only [resolveD]
     cases b with
     | none => exact .hole
-    | some m => exact hb m rfl
+    | some m => exact Val.bound_checkableA (hb m rfl)
   | keyUp =>
     refine ⟨fun {b here} hb => ?_, emitsA_of_none (fun _ _ _ _ => by simp [emitTableD]) (fun _ _ _ => by simp [emitBodyD])⟩
     simp only [resolveD]
@@ -5440,7 +5622,7 @@ theorem resolveD_emits_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.Che
     | some pos => exact keyUpAt_checkableA pos _
   | @path p =>
     refine ⟨fun {b here} hb => ?_, emitsA_of_none (fun _ _ _ _ => by simp [emitTableD]) (fun _ _ _ => by simp [emitBodyD])⟩
-    simp only [resolveD]; exact nodeRef_checkableA hb p
+    simp only [resolveD]; exact nodeRef_checkableA (Val.mapBound_checkableA hb) p
   | _ =>
     refine ⟨fun {b here} hb => ?_, emitsA_of_none (fun _ _ _ _ => by simp [emitTableD]) (fun _ _ _ => by simp [emitBodyD])⟩
     simp only [resolveD]; constructor
@@ -5496,9 +5678,9 @@ theorem resolveD_filter_list {ds : Decls} {b : Option Val} {pos : List Step} {s 
     resolveD ds b (some pos) (.filter s c) =
       (Val.list (keptTerms (fun i v =>
         filterTakes ds (ds.tried (stepped (some pos) (.seg (.idx i)))
-          (resolveD ds (some v) (stepped (some pos) (.seg (.idx i))) c)) v) 0 (filterItems items))
+          (resolveD ds (some (Val.bindIn b v)) (stepped (some pos) (.seg (.idx i))) c)) v) 0 (filterItems items))
         none false).rideMoves (resolveD ds b (some pos) s).moves := by
-  rw [resolveD.eq_def]
+  rw [resolveD.eq_2]
   simp only [Option.isNone_some, Bool.false_and, Bool.false_eq_true, ite_false, hc, hw, hl]
 
 /-- A `filter` read at a position over a scalar, which has no members, is
@@ -5509,7 +5691,7 @@ theorem resolveD_filter_scalar {ds : Decls} {b : Option Val} {pos : List Step} {
     resolveD ds b (some pos) (.filter s c) = .nil := by
   have hw : ds.filterWaits (resolveD ds b (some pos) s) = false := by
     simp [Decls.filterWaits, h]
-  rw [resolveD.eq_def]
+  rw [resolveD.eq_2]
   simp only [Option.isNone_some, Bool.false_and, Bool.false_eq_true, ite_false, hw, hn, h]
   split
   · rfl
@@ -5654,6 +5836,7 @@ those bind, where only what `Val.tmplFree` finds counts, and in an
 (ruling 34). -/
 def Val.freeHole (h : String → Bool) : Val → Bool
   | .hole => true
+  | .call .outer args => levelOf args == some 0
   | .alias n => h n
   | .call .each (d :: ts) | .call .pack (d :: ts) | .call .apply (d :: ts) => d.freeHole h || tmplItems h ts
   | .call .emit [d, .alias _] => d.freeHole h
@@ -5749,6 +5932,66 @@ def tmplPairs (h : String → Bool) : List (Val × Val) → Bool
 def tmplCovers (h : String → Bool) : List Cover → Bool
   | [] => false
   | (c, k, m) :: cs => tmplOpt h c || tmplOpt h k || tmplOpt h m || tmplCovers h cs
+end
+
+mutual
+/-- Whether a term holds an `outer(n)` that names no generator (ruling
+91), `d` the generators around it that bind `_`: a count not written as
+one (`levelOf`), or one that reaches past them, which in a name's body
+(`body`) is past the body's own, `outer(0)` there being `_`; or a name
+`o` holds as one whose body holds such an `outer`. Each template of a
+generator, of an `apply` and of a `filter` is a level, an `emit`'s table
+among them, and the count starts again in a spread's template, which
+binds none. -/
+def Val.outerFree (o : String → Bool) (body : Bool) (d : ℕ) : Val → Bool
+  | .call .outer args =>
+    match levelOf args with
+    | some k => d ≤ k && (!body || 0 < k)
+    | none => true
+  | .alias n => o n
+  | .call .each (x :: ts) | .call .pack (x :: ts) | .call .apply (x :: ts) | .call .emit (x :: ts) =>
+    x.outerFree o body d || outerItems o body (d + 1) ts
+  | .call _ args => outerItems o body d args
+  | .filter s c => s.outerFree o body d || c.outerFree o body (d + 1)
+  | .map fs spread _ => outerFields o body d fs || outerOpt o false 0 spread
+  | .list items spread _ => outerItems o body d items || outerOpt o false 0 spread
+  | .meet a b => a.outerFree o body d || b.outerFree o body d
+  | .or arms => outerArms o body d arms
+  | .pref _ x => x.outerFree o body d
+  | .ride _ v _ => v.outerFree o body d
+  | .link v t => v.outerFree o body d || t.outerFree o body d
+  | .len c => c.outerFree o body d
+  | .nof n cs => n.outerFree o body d || outerItems o body d cs
+  | .must c _ => c.outerFree o body d
+  | .when c t e => c.outerFree o body d || t.outerFree o body d || outerOpt o body d e
+  | .contains c n => c.outerFree o body d || n.outerFree o body d
+  | .rest t cs => t.outerFree o body d || outerCovers o body d cs
+  | .select s arms e => s.outerFree o body d || outerPairs o body d arms || outerOpt o body d e
+  | _ => false
+
+def outerItems (o : String → Bool) (body : Bool) (d : ℕ) : List Val → Bool
+  | [] => false
+  | v :: vs => v.outerFree o body d || outerItems o body d vs
+
+def outerFields (o : String → Bool) (body : Bool) (d : ℕ) : List (String × Bool × Val) → Bool
+  | [] => false
+  | (_, _, v) :: fs => v.outerFree o body d || outerFields o body d fs
+
+def outerOpt (o : String → Bool) (body : Bool) (d : ℕ) : Option Val → Bool
+  | none => false
+  | some s => s.outerFree o body d
+
+def outerArms (o : String → Bool) (body : Bool) (d : ℕ) : List (ℕ × Val) → Bool
+  | [] => false
+  | (_, a) :: arms => a.outerFree o body d || outerArms o body d arms
+
+def outerPairs (o : String → Bool) (body : Bool) (d : ℕ) : List (Val × Val) → Bool
+  | [] => false
+  | (p, r) :: ps => p.outerFree o body d || r.outerFree o body d || outerPairs o body d ps
+
+def outerCovers (o : String → Bool) (body : Bool) (d : ℕ) : List Cover → Bool
+  | [] => false
+  | (c, k, m) :: cs => outerOpt o body d c || outerOpt o body d k || outerOpt o body d m || outerCovers o body d cs
 end
 
 theorem mem_stagedFields {ds : Decls} {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val}
@@ -5967,6 +6210,7 @@ that climbs past the top reads as it does at a place (`keyUpAt`): the
 term at a path as a call reads it for data (ruling 93). -/
 def Val.keysIn (pos : List Step) (top : Bool := false) : Val → Val
   | .keyUp n => if top then keyUpAt pos n else keyUpIn pos n
+  | .call .index args => if top then indexAt pos args else indexIn pos args
   | .map fs spread closed => .map (keysInFields pos top fs) (keysInSpread (pos ++ [.spread]) top spread) closed
   | .list items spread closed =>
     .list (keysInElems pos top true 0 items) (keysInSpread (pos ++ [.spread]) top spread) closed
@@ -6034,6 +6278,7 @@ stand by `ill`: any of a call's but the template of an `each` or a
 def Val.unplaced (w : String → Bool) (ill : Val → Bool) : Val → Val
   | .hole => .any
   | .keyUp _ => .anyString
+  | .call .index args => if levelOf args = none then .nil else .integer
   | .map fs spread closed => .map (unplacedFields w ill fs) spread closed
   | .list items spread closed => .list (unplacedItems w ill items) spread closed
   | .meet a b => .meet (a.unplaced w ill) (b.unplaced w ill)
@@ -6121,22 +6366,38 @@ def Decls.holeNames (ds : Decls) : List String :=
   (List.range ds.length).foldl
     (fun hs _ => (ds.filter fun d => d.2.freeHole fun n => hs.contains n).map (·.1)) []
 
+/-- The names whose bodies hold an `outer(n)` that names no generator
+(`Val.outerFree`), read to a fixed point as `Decls.holeNames` reads
+them. -/
+def Decls.outerNames (ds : Decls) : List String :=
+  (List.range ds.length).foldl
+    (fun os _ => (ds.filter fun d => d.2.outerFree (fun n => os.contains n) true 0).map (·.1)) []
+
 /-- Whether a term writes a call with a count of arguments its function
 doesn't take (`Fn.takes`), at any depth, a spread's template among them. -/
 def Val.miscounts : Val → Bool := Val.holds fun | .call f args => !f.takes args.length | _ => false
 
+/-- Whether a term writes an `index` whose level isn't written as an
+integer of no sign (`levelOf`), at any depth, a reference among them,
+which both ports refuse as they read the document (ruling 90). -/
+def Val.badIndex : Val → Bool := Val.holds fun | .call .index args => levelOf args == none | _ => false
+
 /-- Whether a document does not stand: an `ident()` out of its place, a
 declaration's body that does not stand, a call written with a count of
-arguments its function doesn't take, in the schema or a body and
+arguments its function doesn't take or an `index` whose level isn't
+written as one (`Val.badIndex`), in the schema or a body and
 wherever it stands, an unreached template among them, as both ports
 refuse one as they read the document (decision 77 of the design note's
 §7), a hole that nothing binds where
 it is written, in the schema as written or in the body of a name it
-reads, in a trial, an arm or a spread's template alike (ruling 34), or
+reads, in a trial, an arm or a spread's template alike (ruling 34), an
+`outer(n)` that names no generator (`Val.outerFree`, ruling 91), or
 the schema with a normal form that does not stand. -/
 def Decls.illFormedR (ds : Decls) (S : Val) : Bool :=
   ds.identMisplaced S || ds.bodyIll || S.miscounts || ds.any (·.2.miscounts) ||
+    S.badIndex || ds.any (·.2.badIndex) ||
     S.freeHole (fun n => ds.holeNames.contains n) ||
+    S.outerFree (fun n => ds.outerNames.contains n) false 0 ||
     ((normaliseD ds (ds.readR S)).staged ds).illFormed
 
 /-! ## The value a document gives with its trials unread
@@ -6514,7 +6775,7 @@ theorem resolveD_filter_checkableA {ds : Decls} {b : Option Val} {pos : List Ste
   obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp h
   have hw : ds.filterWaits (resolveD ds b (some pos) s) = false := by
     simp [Decls.filterWaits, hx]
-  rw [resolveD.eq_def]
+  rw [resolveD.eq_2]
   simp only [Option.isNone_some, Bool.false_and, Bool.false_eq_true, ite_false, hw]
   split
   · exact .nil

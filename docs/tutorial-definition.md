@@ -5646,15 +5646,18 @@ Read the four in order. `error` is a document that refers to a name it
 doesn't declare, one whose names break the alias-cycle rule, one with
 an `ident()` out of the place step 8 gives it, one with a hole that
 nothing binds (step 27), one that writes a call with a count of
-arguments its function doesn't take, or a schema or a declaration's
-body whose normal form doesn't stand. The clauses that aren't about
-names are one check:
+arguments its function doesn't take, one with an `index` whose level
+isn't written as an integer or an `outer` that names no generator, or a
+schema or a declaration's body whose normal form doesn't stand. The
+clauses that aren't about names are one check:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
 def Decls.illFormedR (ds : Decls) (S : Val) : Bool :=
   ds.identMisplaced S || ds.bodyIll || S.miscounts || ds.any (·.2.miscounts) ||
+    S.badIndex || ds.any (·.2.badIndex) ||
     S.freeHole (fun n => ds.holeNames.contains n) ||
+    S.outerFree (fun n => ds.outerNames.contains n) false 0 ||
     ((normaliseD ds (ds.readR S)).staged ds).illFormed
 ```
 
@@ -7220,20 +7223,20 @@ def resolveD (ds : Decls) (b : Option Val) (here : Option (List Step)) : Val →
     match (normaliseD ds s').unride with
     | .map fs _ _ => (Val.map ((filterFields ds fs).filterMap fun m =>
         if filterTakes ds (ds.tried (stepped here (.seg (.key m.1)))
-            (resolveD ds (some m.2) (stepped here (.seg (.key m.1))) c)) m.2
+            (resolveD ds (some (Val.bindIn b m.2)) (stepped here (.seg (.key m.1))) c)) m.2
         then some (m.1, false, m.2) else none) none false).rideMoves s'.moves
     | .list items _ _ => (Val.list (keptTerms (fun i v =>
         filterTakes ds (ds.tried (stepped here (.seg (.idx i)))
-          (resolveD ds (some v) (stepped here (.seg (.idx i))) c)) v) 0 (filterItems items))
+          (resolveD ds (some (Val.bindIn b v)) (stepped here (.seg (.idx i))) c)) v) 0 (filterItems items))
         none false).rideMoves s'.moves
     | _ =>
     match genD ds s' with
     | some (.map fs) => (keptFields (normaliseD ds s').unride (fs.filter fun m =>
         checkR ds (ds.ownLengths (ds.tried (stepped here (.seg (.key m.1)))
-          (resolveD ds (some m.2.term) (stepped here (.seg (.key m.1))) c))) m.2)).rideMoves s'.moves
+          (resolveD ds (some (Val.bindIn b m.2.term)) (stepped here (.seg (.key m.1))) c))) m.2)).rideMoves s'.moves
     | some (.list xs) => (keptElems (normaliseD ds s').unride (fun i x =>
         checkR ds (ds.ownLengths (ds.tried (stepped here (.seg (.idx i)))
-          (resolveD ds (some x.term) (stepped here (.seg (.idx i))) c))) x) xs).rideMoves s'.moves
+          (resolveD ds (some (Val.bindIn b x.term)) (stepped here (.seg (.idx i))) c))) x) xs).rideMoves s'.moves
     | some _ => .nil
     | none => .filter s' (resolveD ds none none c)
 ```
@@ -7433,15 +7436,13 @@ there for its flow to read:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
-    | f, args =>
-      if here.isNone && keyItems (resolveItems ds b here args) && f != .relate then
-        .call f (resolveItems ds b here args)
-      else if (resolveItems ds b here args).any (fun a => (normaliseD ds a).isAbsent) then .absent
-      else if (resolveItems ds b here args).any (·.pending ds) then .call f (resolveItems ds b here args)
-      else if (resolveItems ds b here args).any ds.argClashes then .nil
-      else if f.holdsArg then callTerm ds f (ds.argArms f (resolveItems ds b here args))
-      else (callTerm ds f (ds.argArms f (resolveItems ds b here args))).rideMoves
-        ((resolveItems ds b here args).flatMap Val.moves)
+def callRest (ds : Decls) (here : Option (List Step)) (f : Fn) (rs : List Val) : Val :=
+  if here.isNone && keyItems rs && f != .relate then .call f rs
+  else if rs.any (fun a => (normaliseD ds a).isAbsent) then .absent
+  else if rs.any (·.pending ds) then .call f rs
+  else if rs.any ds.argClashes then .nil
+  else if f.holdsArg then callTerm ds f (ds.argArms f rs)
+  else (callTerm ds f (ds.argArms f rs)).rideMoves (rs.flatMap Val.moves)
 ```
 
 A call whose argument holds an output annotation and a conflict is
@@ -7488,9 +7489,9 @@ theorem resolveD_filter_list {ds : Decls} {b : Option Val} {pos : List Step} {s 
     resolveD ds b (some pos) (.filter s c) =
       (Val.list (keptTerms (fun i v =>
         filterTakes ds (ds.tried (stepped (some pos) (.seg (.idx i)))
-          (resolveD ds (some v) (stepped (some pos) (.seg (.idx i))) c)) v) 0 (filterItems items))
+          (resolveD ds (some (Val.bindIn b v)) (stepped (some pos) (.seg (.idx i))) c)) v) 0 (filterItems items))
         none false).rideMoves (resolveD ds b (some pos) s).moves := by
-  rw [resolveD.eq_def]
+  rw [resolveD.eq_2]
   simp only [Option.isNone_some, Bool.false_and, Bool.false_eq_true, ite_false, hc, hw, hl]
 ```
 
@@ -9388,7 +9389,9 @@ a reference copies with, and opens every map and list in it:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
-  | .copy, [x] => (normaliseD ds x).unmark.unseal
+  | .copy =>
+    match args with
+    | [x] => (normaliseD ds x).unmark.unseal
 ```
 
 The rows are cp0 on, in `test/spec/def-path.tsv`, and both engines
@@ -9515,23 +9518,29 @@ $ aontu each.aontu
 ```
 
 `resolveD` reads every term for a member, `b`, which a hole reads as,
-and an `each` reads its template once for each member of its data:
+and reads a call by `resolveCall`, where an `each` reads its template
+once for each member of its data, the member bound inside the members
+of the generators around it (`Val.bindIn`), so that `outer(n)` reads
+the one `n` levels out:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
-    | .each, [d, t] =>
+  | .each =>
+    match args with
+    | [d, t] =>
       if here.isNone && (resolveD ds b here d).holdsKey then .call .each [resolveD ds b here d, t] else
       match (normaliseD ds (resolveD ds b here d)).armRead.members ds with
       | some ms =>
-        if (ms.zipIdx.map fun m => resolveD ds (some m.1) (stepped here (.seg (.idx m.2))) t).any
+        if (ms.zipIdx.map fun m => resolveD ds (some (Val.bindIn b m.1)) (stepped here (.seg (.idx m.2))) t).any
             (fun e => (normaliseD ds e).marked && ds.markClashes none e) then .nil else
-        (Val.list ((ms.zipIdx.map fun m => resolveD ds (some m.1) (stepped here (.seg (.idx m.2))) t).filter
+        (Val.list ((ms.zipIdx.map fun m => resolveD ds (some (Val.bindIn b m.1)) (stepped here (.seg (.idx m.2))) t).filter
           fun e => !(normaliseD ds e).isAbsent && !(normaliseD ds e).marked) none false).rideMoves
           (resolveD ds b here d).moves
       | none =>
         if (normaliseD ds (resolveD ds b here d)).isAbsent then .absent
         else if (resolveD ds b here d).pending ds then .call .each [resolveD ds b here d, t]
         else .nil
+    | _ => callRest ds here f (rs ())
 ```
 
 So the template replaces the member, unless the template names the
@@ -9550,11 +9559,14 @@ own hole, as inside a template:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
-    | .apply, [v, f] =>
+  | .apply =>
+    match args with
+    | [v, f] =>
       if here.isNone && (resolveD ds b here v).holdsKey then .call .apply [resolveD ds b here v, f] else
       if (normaliseD ds (resolveD ds b here v)).isAbsent then .absent
       else if (resolveD ds b here v).pending ds then .call .apply [resolveD ds b here v, f]
-      else resolveD ds (some (normaliseD ds (resolveD ds b here v))) here f
+      else resolveD ds (some (Val.bindIn b (normaliseD ds (resolveD ds b here v)))) here f
+    | _ => callRest ds here f (rs ())
 ```
 
 Rows ap0 on of `test/spec/def-call.tsv` hold it, and both engines
@@ -9622,6 +9634,7 @@ those bind:
 ```lean
 def Val.freeHole (h : String → Bool) : Val → Bool
   | .hole => true
+  | .call .outer args => levelOf args == some 0
   | .alias n => h n
   | .call .each (d :: ts) | .call .pack (d :: ts) | .call .apply (d :: ts) => d.freeHole h || tmplItems h ts
   | .call .emit [d, .alias _] => d.freeHole h
@@ -9650,7 +9663,9 @@ and the schema doesn't stand where the document holds either:
 ```lean
 def Decls.illFormedR (ds : Decls) (S : Val) : Bool :=
   ds.identMisplaced S || ds.bodyIll || S.miscounts || ds.any (·.2.miscounts) ||
+    S.badIndex || ds.any (·.2.badIndex) ||
     S.freeHole (fun n => ds.holeNames.contains n) ||
+    S.outerFree (fun n => ds.outerNames.contains n) false 0 ||
     ((normaliseD ds (ds.readR S)).staged ds).illFormed
 ```
 
@@ -9745,16 +9760,18 @@ $ aontu pack.aontu
 }
 ```
 
-`resolveD` reads a `pack` as it reads an `each`, its template once for
+`resolveCall` reads a `pack` as it reads an `each`, its template once for
 each member, but into an open map:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
-    | .pack, [d, t] =>
+  | .pack =>
+    match args with
+    | [d, t] =>
       if here.isNone && (resolveD ds b here d).holdsKey then .call .pack [resolveD ds b here d, t] else
       match (normaliseD ds (resolveD ds b here d)).armRead.keyedMembers ds with
       | some ms =>
-        (Val.map ((mergeKeys [] (ms.map fun m => (m.1, resolveD ds (some m.2) (stepped here (.seg (.key m.1))) t))).map
+        (Val.map ((mergeKeys [] (ms.map fun m => (m.1, resolveD ds (some (Val.bindIn b m.2)) (stepped here (.seg (.key m.1))) t))).map
           fun m => (m.1, false, m.2)) none false).rideMoves (resolveD ds b here d).moves
       | none =>
         if (normaliseD ds (resolveD ds b here d)).isAbsent then .absent
@@ -11233,8 +11250,13 @@ the atom:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
-  | .acyclic, [] => .ride .acyclic .absent []
-  | .inverse, [k] => inverseOf k
+  | .acyclic =>
+    match args with
+    | [] => .ride .acyclic .absent []
+    | _ => restTerm ds f args
+  | .inverse =>
+    match args with
+    | [k] => inverseOf k
 ```
 
 Absence is the unit of the meet, as step 33 showed, so the atom rides
@@ -12193,7 +12215,7 @@ $ aontu emit.aontu
 }
 ```
 
-`resolveD` checks the table first, each template a map with its `match`
+`resolveCall` checks the table first, each template a map with its `match`
 and a list for its `body` (`emitRuleOk`), the body written as a list
 rather than a path or a call that makes one (`emitRawOk`), so that a bad
 table is an error even over an empty selection. It then reads the table once for
@@ -12203,7 +12225,9 @@ node, each node's pieces after the pieces of the nodes before it:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
-    | .emit, [s, t] =>
+  | .emit =>
+    match args with
+    | [s, t] =>
       if here.isNone && (resolveD ds b here s).holdsKey then .call .emit [resolveD ds b here s, t] else
       if (emitTable t).any (fun r => !emitRawOk r) ||
         (emitTable (resolveD ds none none t)).any (fun r => !emitRuleOk r) then
@@ -12211,8 +12235,8 @@ node, each node's pieces after the pieces of the nodes before it:
       match (normaliseD ds (resolveD ds b here s)).members ds with
       | some ms =>
         match ms.foldl (fun (acc : Option (List Val)) m => acc.bind fun ps =>
-            match emitPlan ds m t (resolveD ds none none t) (resolveD ds (some m) none t) with
-            | some (.inl k) => (emitTableD ds m here ps.length k t).map (ps ++ ·)
+            match emitPlan ds m t (resolveD ds none none t) (resolveD ds (some (Val.bindIn b m)) none t) with
+            | some (.inl k) => (emitTableD ds (Val.bindIn b m) here ps.length k t).map (ps ++ ·)
             | some (.inr qs) => some (ps ++ qs)
             | none => none) (some []) with
         | some ps => (Val.list ps none false).rideMoves (resolveD ds b here s).moves

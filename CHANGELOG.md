@@ -8,6 +8,18 @@ each change affects.
 
 ## Unreleased
 
+### The definition holds `index`
+
+Ruling 90. The definition. `index(up)`, a call of `Fn.index` in
+`spec/Aontu/Arith.lean`, reads where it stands as `key(up)` does
+(`indexAt` and `indexIn` in `spec/Aontu/Syntax.lean`): a position's
+index as an integer, and `nil` for a map's key, a level past the top,
+and one not written as an integer of no sign, a reference among them
+(`Val.badIndex`). Rows ix0 to ix149 of `test/spec/def-path.tsv` hold
+both engines to it, in a list, a generator's template, an emit body, a
+`filter` condition, `apply`, a declaration's body and a spread's
+template; both answer every one as the definition does.
+
 ### `outer`: the member of an enclosing generator
 
 A new built-in, in both engines (rulings 12 and 13). Inside a
