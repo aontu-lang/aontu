@@ -2,7 +2,7 @@ import type { Val, ValSpec } from '../type';
 import { AontuContext } from '../ctx';
 import { FeatureVal } from './FeatureVal';
 declare function prefInnerPeg(v: Val): Val;
-declare function strictRefs(v: Val, found: (ref: any, at: any[]) => void, at?: any[], top?: boolean, tmpl?: boolean): void;
+declare function strictRefs(v: Val, found: (ref: any, at: any[]) => void, base?: [number, any[]], top?: boolean, tmpl?: boolean): void;
 declare function strayIn(v: Val, path: any[]): any;
 declare function strictStray(v: Val, path: any[]): [any, any[]] | undefined;
 declare function namesNothing(v: Val, parts: any[]): boolean;

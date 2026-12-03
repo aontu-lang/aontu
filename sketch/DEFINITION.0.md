@@ -3985,12 +3985,25 @@ until the phase that encodes it lands.
    path under a rider beneath `maybe()`, as in `maybe(hide($.zz))`,
    was reported, where `Val.forgiveAt` keeps the forgiveness through
    a rider and drops it at a default, and the walk now does both.
+   The third review found two. The spelling `path()` takes was read as
+   a path that has to name something, where the definition holds it as
+   an address (`Val.addr`) and reads nothing there: the walk lets a
+   path handed straight to `path()` be, in both ports, and still reads
+   an argument `path()` computes from. And TypeScript and Go parted on
+   a check in a result not taken whose argument is a map, a list, a
+   meet or an operation: TypeScript's instance of the result puts a
+   check's arguments at their positions in its list of them, so a path
+   in one climbed from a level too deep, where Go and the definition
+   read it from the check's place. The TypeScript walk now reads a
+   check's arguments where the check stands (`strictRefs`). A sweep of
+   every built-in call in a result not taken found no other call that
+   takes a spelling.
    Rows up0 and uq0
-   on of `test/spec/def-path.tsv`, 111 cases in the three modes from
+   on of `test/spec/def-path.tsv`, 139 cases in the three modes from
    `spec/Oracle/UntakenPaths.lean`, hold both ports to the definition,
-   which didn't change; 189 of the 333 fail on the ports as they
-   were. No other row moved, generated or hand-written. Of 226 probe
-   documents, 218 of which the definition reads, the three agree on
+   which didn't change; 219 of the 417 fail on the ports as they
+   were. No other row moved, generated or hand-written. Of 494 probe
+   documents, 374 of which the definition reads, the three agree on
    all but three families: a `match` whose
    scrutinee the data settles, where the definition reads any path into
    the place as naming nothing and the ports check the results in the

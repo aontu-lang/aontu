@@ -29,6 +29,8 @@ there.
 | `x: when(true, {a: .b, b: 1}, 2)`, the argument's own member | `incomplete` | `error` |
 | `x: when(true, {a: maybe(.zz)}, 2)`, forgiven | `incomplete` | `incomplete` |
 | `x: when(true, {a: match(1, 2, $.zz, 1)}, 2)` | `incomplete` | `error` |
+| `x: match(1, 2, path($.zz), 1)`, a spelling, which reads nothing | `valid` | `valid` |
+| `x: match(1, 2, {q: when(true, {a: ..d}, 2)}, {}) & {d: 1}`, a check's argument stands where the check does | `valid` | `valid` |
 
 **A typo in a path inside a branch that isn't taken is now reported**,
 at the place the path stands, as `no_path`. A sibling conjunct and the
@@ -51,10 +53,15 @@ argument too, the data of an `at` there, one in a `filter`'s condition,
 and a relative one in the template of an `each` or a `pack`, which each
 member reads (`strictRefs` in `ts/src/val/PrefVal.ts` and
 `go/pref.go`). A default beneath `maybe()` isn't let be, as it isn't
-where it is read.
+where it is read. The spelling `path()` takes is no path to read, so
+`path($.zz)` stands wherever it's written, while a path in an argument
+`path()` computes from still has to name something. A check in a result
+not taken has its argument where the check stands, as one that is read
+has, so a path in a map, a list or an operation there climbs from the
+check's place.
 
 Rows up0 and uq0 on of `test/spec/def-path.tsv` hold both engines to
-it, 111 documents in the three modes, and no other row moved. The
+it, 139 documents in the three modes, and no other row moved. The
 definition didn't change.
 
 Where the data settles the scrutinee, the results are checked in the

@@ -233,6 +233,10 @@ func strictRefs(v Val, found func(*RefVal), top, tmpl bool) {
 		}
 		gen := "each" == n.name || "pack" == n.name
 		for i, kid := range n.peg {
+			// path() takes the spelling of a path handed to it, and reads nothing there.
+			if _, spelt := kid.(*RefVal); spelt && "path" == n.name {
+				continue
+			}
 			strictRefs(kid, found, false, tmpl || (gen && 0 < i))
 		}
 	case *ConstraintVal:

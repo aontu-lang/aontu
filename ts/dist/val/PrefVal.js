@@ -39,30 +39,33 @@ function strayRef(v, which, at) {
 }
 // The paths of a term nothing evaluates that still have to name something: none at the top of maybe(), a rider's
 // value there but no default's, none in a filter's condition, and no relative one in a generator's template.
-function strictRefs(v, found, at, top, tmpl) {
+function strictRefs(v, found, base, top, tmpl) {
     const n = prefInnerPeg(v);
-    const args = n.pending?.args;
     const held = true === top && n === v;
+    const at = () => undefined === base ? n.path : base[1].concat(n.path.slice(base[0]));
     if (true === n.isRef) {
         if (!held && (true !== tmpl || true === n.absolute)) {
-            found(n, at ?? n.path);
+            found(n, at());
         }
     }
     else if (true === n.isConjunct) {
-        n.peg.forEach((kid) => strictRefs(kid, found, undefined, held, tmpl));
+        n.peg.forEach((kid) => strictRefs(kid, found, base, held, tmpl));
     }
     else if (true === n.isMaybeFunc || true === n.isFilterFunc) {
-        strictRefs(n.peg[0], found, undefined, true === n.isMaybeFunc, tmpl);
+        strictRefs(n.peg[0], found, base, true === n.isMaybeFunc, tmpl);
     }
     else if (held && (true === n.isAtFunc || (true === n.isFunc && FuncBaseVal_2.WRAPPERS.has(n.funcname())))) {
-        n.peg.forEach((kid, i) => strictRefs(kid, found, undefined, 0 === i, tmpl));
+        n.peg.forEach((kid, i) => strictRefs(kid, found, base, 0 === i, tmpl));
     }
     else if (true === n.isBag || true === n.isOp || true === n.isFunc) {
         const gen = true === n.isEachFunc || true === n.isPackFunc;
-        Object.values(n.peg).forEach((kid, i) => strictRefs(kid, found, undefined, false, tmpl || (gen && 0 < i)));
+        // path() takes the spelling of a path handed to it, and reads nothing there.
+        const read = (kid) => true !== n.isPathFunc || true !== kid.isRef;
+        Object.values(n.peg).filter(read).forEach((kid, i) => strictRefs(kid, found, base, false, tmpl || (gen && 0 < i)));
     }
     else {
-        (args ?? []).forEach((kid) => strictRefs(kid, found, n.path, false, tmpl));
+        // A check's arguments stand where the check does, whatever position its list of them gave each.
+        (n.pending?.args ?? []).forEach((kid) => strictRefs(kid, found, [kid.path.length, at()], false, tmpl));
     }
 }
 // A list position is a number in one path and its digits in another.

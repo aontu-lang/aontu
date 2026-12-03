@@ -55,7 +55,17 @@ names something, and with one to the argument's own member, taken or
 not. And what `maybe` forgives through a rider: a path under `hide`,
 `type`, `open`, `meta` and `deprecate` at its top, under two of them,
 met with a value, and in a check's argument, while a path in a map a
-rider holds and one under a default still have to name something. -/
+rider holds and one under a default still have to name something. Then
+a check in a result not taken, whose argument stands where the check
+does: a path in a map, a list, a meet or an operation that is the
+argument of `when` or `nof`, in a branch, the alternative or the
+condition, a level down and in a check inside it, which climbs to what
+a sibling of the result supplies or reads what the result taken holds,
+and the same to no place. Last, `path()`, which takes the spelling of a
+path and reads nothing there: absolute and relative, in a member, under
+`maybe` and in a check's argument, in a result not taken and in an
+argument of `when`, while a path in an argument it computes from still
+has to name something. -/
 def untakenPathCases : List (Decls × Val × Data) :=
   let d1 : Val := rel 1 ["d"]
   let a1 : Val := m [("a", int 1)]
@@ -77,6 +87,11 @@ def untakenPathCases : List (Decls × Val × Data) :=
   let ab1 : Val := m [("a", int 1), ("b", int 1)]
   let nozz : Val := no (p ["zz"]) (int 1)
   let two : Option Val := some (int 2)
+  let q (v : Val) : Val := m [("q", .when tt v two)]
+  let sd : Val := m [("d", int 1)]
+  let dd : Val := rel 2 ["d"]
+  let add : Val := m [("a", dd)]
+  let spelt (n : ℕ) : Val := .addr ⟨n, ["zz"]⟩
   [([], x (.meet (no ad a1) d2), dm []), ([], x (.meet d2 (no ad a1)), dm []),
     ([], x (.meet (no (m [("a", p ["x", "d"])]) a1) d2), dm []),
     ([], x (.meet (no (m [("a", rel 1 ["d", "e"])]) a1) (m [("d", m [("e", int 1)])])), dm []),
@@ -176,7 +191,32 @@ def untakenPathCases : List (Decls × Val × Data) :=
     ([], x (.when tt (m [("a", c .maybe [hide zz])]) two), dm []),
     ([], x (no (c .maybe [hide (m [("a", p ["zz"])])]) (int 1)), dm []),
     ([], x (no (c .maybe [.pref 1 (p ["zz"])]) (int 1)), dm []),
-    ([], x (no (c .maybe [hide (c .at [p ["zz"], int 0])]) (int 1)), dm [])]
+    ([], x (no (c .maybe [hide (c .at [p ["zz"], int 0])]) (int 1)), dm []),
+    ([], x (.meet (no (q add) (m [])) sd), dm []), ([], x (no (q add) (m [])), dm []),
+    ([], x (no (q ad) (m [("q", a1)])), dm []), ([], x (no (q ad) (int 1)), dm []),
+    ([], x (no (q ad) (m [("q", sd)])), dm []),
+    ([], x (.meet (no (m [("q", .nof (int 1) [add])]) (m [])) sd), dm []),
+    ([], x (no (m [("q", .nof (int 1) [ad])]) (m [("q", a1)])), dm []),
+    ([], x (.meet (no (m [("q", .nof (int 1) [a1, add])]) (m [])) sd), dm []),
+    ([], x (no (q (m [("a", p ["zz"])])) (int 1)), dm []),
+    ([], x (no (.when tt ad two) a1), dm []),
+    ([], x (.meet (no (q (lst [dd])) (m [])) sd), dm []),
+    ([], x (.meet (no (q (lst [d1])) (m [("q", m [])])) sd), dm []),
+    ([], x (.meet (no (q (m [("a", m [("b", rel 3 ["d"])])])) (m [])) sd), dm []),
+    ([], x (.meet (no (m [("q", .when tt (int 1) (some add))]) (m [])) sd), dm []),
+    ([], x (.meet (no (m [("q", .when add (int 1) two)]) (m [])) sd), dm []),
+    ([], x (no (q own) (m [("q", a1)])), dm []),
+    ([], x (.meet (no (q (.meet d1 .integer)) (m [])) sd), dm []),
+    ([], x (.meet (no (q (.meet dd .integer)) (m [])) sd), dm []),
+    ([], x (.meet (no (q (c .plus [d1, int 1])) (m [])) sd), dm []),
+    ([], x (.meet (no (q (m [("a", .when tt (m [("b", rel 3 ["d"])]) (some (int 1)))])) (m [])) sd), dm []),
+    ([], x (no (spelt 0) (int 1)), dm []), ([], x (no (spelt 1) (int 1)), dm []),
+    ([], x (no (m [("a", spelt 0)]) (int 1)), dm []),
+    ([], x (no (c .path [str "$.zz"]) (int 1)), dm []),
+    ([], x (no (c .path [c .plus [str "$.", p ["zz"]]]) (int 1)), dm []),
+    ([], x (no (c .maybe [spelt 0]) (int 1)), dm []),
+    ([], x (no (q (m [("a", spelt 1)])) (int 1)), dm []),
+    ([], x (.when tt (m [("a", spelt 1)]) two), dm [])]
 
 set_option maxRecDepth 8192 in
 theorem untakenPathCases_checkable : ∀ c ∈ untakenPathCases,
@@ -208,7 +248,9 @@ def pathRowsUntaken : IO Unit := do
   IO.println "# and an argument of `when` or `nof`, which supplies no member to a path below"
   IO.println "# its own place. `maybe` forgives a path at its top, in a check's argument too,"
   IO.println "# and a template keeps its relative paths for its members. A `match` inside a"
-  IO.println "# check's argument is held to its results as one anywhere."
+  IO.println "# check's argument is held to its results as one anywhere. A check in a result"
+  IO.println "# not taken has its argument where the check stands, and `path()` takes the"
+  IO.println "# spelling of a path and reads nothing there."
   IO.println "# Rows uq0 on hold a `filter`, whose condition names nothing without an error."
   pathRows "up" untakenPathCases
   pathRows "uq" untakenPathCallCases
