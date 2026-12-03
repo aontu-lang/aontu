@@ -8,6 +8,16 @@ each change affects.
 
 ## Unreleased
 
+### A quoted root segment reads the key
+
+Both ports (ruling 74, the definition's decision 115). `$."%a"` reads
+the key `%a` at the root, as `$.p."%a"` already did below it, where
+both engines refused it as `alias_in_path`; `$."%a".b` reads on from
+it. It never reads the alias of that name, so with only `%a = 5`
+declared it is `no_path`. Only the bare `%a` names the alias, and
+`$.%a` stays refused. Rename allows a new name starting with `%` at the
+root too, written in quotes.
+
 ### An error's frame shows a call's arguments as written
 
 Both ports. A fold or a generator whose argument failed was framed

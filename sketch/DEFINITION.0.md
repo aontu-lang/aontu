@@ -3846,7 +3846,10 @@ until the phase that encodes it lands.
    owner): the key `%a` is read.** Both engines move: a quoted segment
    is verbatim at the root too, so only the bare `%a` names the alias;
    the definition already reads so, and the row lands when the engines
-   agree.
+   agree. **Built 2026-12-03**: both engines read `$."%a"` as the key,
+   `no_path` beside the alias alone, and `$.%a` stays `alias_in_path`;
+   rows `alias-quoted-segment-at-root*` of `test/spec/alias.tsv` hold
+   them.
 
 ## 8. Risks
 

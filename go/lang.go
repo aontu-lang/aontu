@@ -1512,19 +1512,13 @@ func refusedTerm(terms []any) *NilVal {
 	return nil
 }
 
-// A quoted segment is verbatim, so a dot refuses only an alias
-// reference; after the root, any segment spelled as a name is refused.
-func refuseAliasSegment(terms []any, r *jsonic.Rule, root bool) *NilVal {
+// A quoted segment is verbatim, so only an alias reference is refused.
+func refuseAliasSegment(terms []any, r *jsonic.Rule) *NilVal {
 	bad := false
 	for _, t := range terms {
 		if seg, ok := t.(*RefVal); ok {
 			_, alias := seg.aliasKey()
 			bad = bad || alias
-			for _, p := range seg.peg {
-				if ps, ok := p.(string); root && ok && aliasRe.MatchString(ps) {
-					bad = true
-				}
-			}
 		}
 	}
 	if !bad {
@@ -2147,7 +2141,7 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 		if nv := refusedTerm(terms); nil != nv {
 			return nv
 		}
-		if nv := refuseAliasSegment(terms, r, false); nv != nil {
+		if nv := refuseAliasSegment(terms, r); nv != nil {
 			siteAtOp(nv, ctx, terms[0], '.')
 			return nv
 		}
@@ -2165,7 +2159,7 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 		if nv := refusedTerm(terms); nil != nv {
 			return nv
 		}
-		if nv := refuseAliasSegment(terms, r, false); nv != nil {
+		if nv := refuseAliasSegment(terms, r); nv != nil {
 			siteAtTerm(nv, terms[0])
 			return nv
 		}
@@ -2189,7 +2183,7 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 		// `$%foo` -- the sigil directly after the root -- reaches here
 		// as the alias reference rather than through a dot arm, and is
 		// refused for the same reason.
-		if nv := refuseAliasSegment(terms, r, true); nv != nil {
+		if nv := refuseAliasSegment(terms, r); nv != nil {
 			siteAtOp(nv, ctx, terms[0], '$')
 			return nv
 		}
@@ -2197,6 +2191,7 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 		// wrapped as a StringVal so canon renders as $"name").
 		if r0, ok := terms[0].(*RefVal); ok {
 			r0.absolute = true
+			_, r0.quoted = r0.aliasKey()
 			siteAtOp(r0, ctx, r0, '$')
 			return r0
 		}

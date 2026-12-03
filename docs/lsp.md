@@ -214,7 +214,7 @@ text keeps the document true:
 | a path no key writes, such as a list's element | nothing more |
 | a document outside the workspace root, or in a package | nothing more |
 | a new name that is empty, or needs an escape (a double quote, a backslash or a control character) | the name |
-| a new name a key or a reference written with it would not read back as, such as `.`, `&`, or one starting with `%` for a key at the root, where `$."%a"` spells the alias | the name |
+| a new name a key or a reference written with it would not read back as, such as `.` or `&` | the name |
 | a new name the map already takes, written, read or holding a value once unified | the place |
 
 Here is a type and an instance of it:
