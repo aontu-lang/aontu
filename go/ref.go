@@ -1096,10 +1096,15 @@ func (rv *RefVal) Canon() string {
 	if nil != rv.expansion {
 		return rv.expansion.Canon()
 	}
-	return rv.spelling()
+	return rv.spelt(true)
 }
 
 func (rv *RefVal) spelling() string {
+	return rv.spelt(false)
+}
+
+// A segment spelled as an alias name is printed quoted, so it reads back as the key.
+func (rv *RefVal) spelt(printed bool) string {
 	if name, ok := rv.aliasName(); ok {
 		return name
 	}
@@ -1116,6 +1121,8 @@ func (rv *RefVal) spelling() string {
 		case string:
 			if pp == "." {
 				parts[i] = ""
+			} else if printed && aliasNameRe.MatchString(pp) {
+				parts[i] = `"` + pp + `"`
 			} else {
 				parts[i] = pp
 			}

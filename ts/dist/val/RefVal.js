@@ -792,6 +792,10 @@ class RefVal extends FeatureVal_1.FeatureVal {
     // same-path test in unify), which `canon` below is not once an
     // expansion is attached.
     get spelling() {
+        return this.spelt(false);
+    }
+    // A segment spelled as an alias name is printed quoted, so it reads back as the key.
+    spelt(printed) {
         const name = this.aliasName;
         if (undefined !== name) {
             return name;
@@ -799,14 +803,15 @@ class RefVal extends FeatureVal_1.FeatureVal {
         return (this.absolute ? '$' : '') +
             (0 < this.peg.length ? '.' : '') +
             this.peg.map((p) => '.' === p ? '' :
-                (p.isVal ? p.canon : '' + p))
+                (p.isVal ? p.canon :
+                    printed && aliasname_1.ALIAS_NAME_RE.test(p) ? '"' + p + '"' : '' + p))
                 .join('.');
     }
     get canon() {
         if (undefined !== this.expansion) {
             return this.expansion.canon;
         }
-        return this.spelling;
+        return this.spelt(true);
     }
     gen(ctx) {
         // Unresolved ref cannot be generated, so always an error.
