@@ -12,13 +12,13 @@ and the merged pull requests stay current, and this note does not.
 ## Where it stands
 
 The plan has 61 tasks. Part 5's six are deferred by ruling. Of the
-other 55, which count P0, the rulings on parts 2 to 7, 31 are done, 2
-are in progress and 22 have not started. No pull request from this
+other 55, which count P0, the rulings on parts 2 to 7, 33 are done, 2
+are in progress and 20 have not started. No pull request from this
 work is open.
 
 | Part | Done | In progress | Not started |
 |---|---|---|---|
-| 1, comprehensions | C0, C1, C2, C4, C7, C8 | C6 | C3, C5 |
+| 1, comprehensions | C0, C1, C2, C3, C4, C5, C7, C8 | C6 | |
 | 2, the guide for CUE users | CG1, CG2, CG4 | | CG3, CG5 |
 | 3, the language server | LS1 to LS9 | | |
 | 4, a short form for a key pattern | KP1, KP2 | | |
@@ -145,6 +145,12 @@ Each was found on the way to something else, and none is in an issue.
     three encodings named beside; and the recognizer's step limit caps
     `format(base64)` at about 210,000 characters, `base64url` at about
     170,000 and `hex` at about 500,000, refused as `parse_failed`.
+12. **A reference's printed form quotes only an alias-shaped segment.**
+    `$."a b"` prints as `$.a b` and `$."a.b"` as `$.a.b`, which do not
+    read back; both ports, older than the quoting of `%` names.
+13. **The error path of a refused `key("x")` in an emit's `replace`
+    value differs**: `$.a.o.0.replace.K` in TypeScript, `$.a.o.K` in Go,
+    after #786's fix; no row pins it.
 
 ## The language server, for what follows
 
@@ -277,6 +283,8 @@ say, learned on this work:
 | #1093 | C1, C2, #658 with BT4 and BT5, #754, LS6, and the fold divergence found with C1 |
 | #1100 | C8, LS7, LS8, and the definitions of `at` and of `pack`'s key argument |
 | #1109 | C4, rulings 51 to 70 where they move the engines, findings 1 to 4 and 6 to 8 below, and `fmt`'s refusal of a data operand |
+| #1153 | rulings 71 to 85 where they move something: a quoted root segment reads the key, and the definition's decisions 111 and 116 to 118 |
+| #1154 | C3 and C5 in both engines, with #786 fixed first |
 | #1111 | the definition's decisions 108 to 112, the three-argument `pack`'s template paths, and the definition of `range` |
 
 Outside this repository, tabnas/expr#121 is the parser fix that IS3
@@ -301,12 +309,30 @@ plan's progress note of its task, and is the maintainer's to change.
 - **`pack`'s key:** absence from `maybe` in `k` refuses the call rather
   than leaving the member out; `key(0)` in `t` reads the new key, not
   the member's; three arguments were `func_arity` and are now read.
-- **The definition:** ruled 2026-12-02 (rulings 71 to 85 of the plan,
-  decisions 116 to 118): the follow-up for decision 111, both arms
-  missing under `maybe` as `empty`, a keyed `pack`'s relative key path
-  waiting, and `$."%a"` at the root reading the key in both engines are
-  being built. The definition models no budget, so `range` has none
-  there.
+- **The definition:** rulings 71 to 85 are built (#1153). Left with it:
+  a member filter inside a named table is not covered by
+  `Val.memberFilters` and not probed; a table holding a member filter
+  stays as written as a whole, so its other relative paths read where
+  the output lands, with no row on that mix; placing a keyed `pack`'s
+  key at the child's place moved `..n` there, which all three now read
+  alike; `range` has no budget there. The definition owes `index`,
+  `outer` and the reading of a `key()` in an emit's `replace` value.
+- **`index`:** a level is a position when its key is a plain number and
+  the value there is not a map, so `pack(["0", "1"], {i: index()}, _)`
+  answers 0 and 1 while the map is still made, with no row; a level past
+  the top is refused where `key` answers `""`; an `up` given by a
+  reference is `key_level`; in a `filter` condition `index` reads the
+  position in the result, as `key()` does; a new code,
+  `index_not_position`, for a map level.
+- **`outer`:** the count is read only as written; a count past the
+  generators is `hole_unbound`; `pack`'s key and `emit`'s table count as
+  levels; the count restarts in a spread's template and a name's body;
+  in a generator's data argument it counts from the generator that binds
+  `_` there.
+- **Printing:** a reference quotes an alias-shaped segment, so
+  `$."%a"` reads back; other segments a bare name cannot spell,
+  `$."a b"`, still print bare, and an error headline's key path prints
+  a key bare.
 - **`aontu:num`:** PascalCase members; the names up to 32 bits are
   `integer` alone, so they refuse a `0d` value; `Float32` bounds the
   magnitude only; `name-a-reusable-constraint.md` keeps its hand-written
@@ -332,8 +358,10 @@ plan's progress note of its task, and is the maintainer's to change.
 
 ## Next
 
-By ruling 85, the rulings of 2026-12-02 are built first, in one batch;
-then C3 and C5, if their `key()` issues are clear. CG3 and CG5 go
+By ruling 85 the rulings of 2026-12-02 are built, then C3 and C5, with
+#786 fixed first. The definition owes `index`, `outer` and the reading
+of a `key()` in an emit's `replace` value; findings 12 and 13 below are
+the engine work left. CG3 and CG5 go
 once the maintainer supplies the scope and the access; BT3 once ST5
 exists; the pins, and the input and output tasks after them, once the
 parser is released. The 129 open issues each have their place in
