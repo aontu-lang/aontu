@@ -515,8 +515,9 @@ theorem var_output_exact : ∀ t ∈ varCases, ∀ (root j : Data),
 
 /-- Variables as a path's steps, each read as its value's text: a map
 read by key and a list by the index the text spells, a variable as the
-first step, two variables in one path, and a `move` that hides the
-member a variable names. -/
+first step, two variables in one path, a `move` that hides the
+member a variable names, and a variable in a path of a `match` result
+not taken. -/
 def varPathCases : List Val :=
   let keyed (k n : String) : Val := mp [("q", mp [(k, int 3)]), ("x", .path [.key "v", .key "q", .var n])]
   [keyed "11" "foo", keyed "hello" "bar", keyed "true" "flag", keyed "false" "off",
@@ -526,7 +527,9 @@ def varPathCases : List Val :=
     mp [("q", lst [int 5, int 6, int 7, int 8, int 9, int 10]), ("x", .path [.key "v", .key "q", .var "bigi"])],
     mp [("q", mp [("c", int 5)]), ("a", mp [("b", .path [.key "v", .var "PARENT", .key "c"])])],
     mp [("q", mp [("hello", mp [("q", int 4)])]), ("x", .path [.key "v", .key "q", .var "bar", .var "PARENT"])],
-    mp [("q", mp [("hello", int 1)]), ("x", .call .move [.path [.key "v", .key "q", .var "bar"]])]]
+    mp [("q", mp [("hello", int 1)]), ("x", .call .move [.path [.key "v", .key "q", .var "bar"]])],
+    mp [("q", mp [("c", int 5)]),
+      ("x", .select (int 1) [(int 2, .path [.key "v", .var "PARENT", .key "c"])] (some (int 1)))]]
 
 /-- A variable case read as the definition reads a document with paths:
 placed, then its paths read as names from the schema alone. -/

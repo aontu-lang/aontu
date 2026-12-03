@@ -968,6 +968,15 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 		return built.Unify(peer, ctx)
 	}
 
+	// Settled, a path that leads below the check's own place is the schema's error: no argument supplies a member.
+	if ctx.settle && ("when" == c.pending.atom || "nof" == c.pending.atom) && (nil == peer || isTop(peer)) {
+		for _, a := range args {
+			if stray := strictStray(a, c.path); nil != stray {
+				return makeNilErr(ctx, "no_path", stray, nil)
+			}
+		}
+	}
+
 	c.notdone()
 
 	// Where nothing moved the atom is still this one, so a meet beside
@@ -2074,6 +2083,7 @@ func trialArg(ctx *Ctx, arg Val) Val {
 		return arg
 	}
 	tctx := trialCtx(ctx)
+	tctx.untaken, tctx.checkArg = ctx.untaken, true
 	next := arg.Unify(top(), tctx)
 	conflicts := 0 < len(tctx.err)
 	for _, e := range tctx.err {

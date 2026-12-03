@@ -194,6 +194,72 @@ func strayRef(v Val, which func(*RefVal) bool) *RefVal {
 	return nil
 }
 
+// The paths of a term nothing evaluates that still have to name something: none at the top of maybe(), a rider's
+// value there but no default's, none in a filter's condition, and no relative one in a generator's or a link's template.
+func strictRefs(v Val, found func(*RefVal), top, tmpl bool) {
+	inner := prefInnerPeg(v)
+	top = top && inner == v
+	switch n := inner.(type) {
+	case *RefVal:
+		if !top && (!tmpl || n.absolute) {
+			found(n)
+		}
+	case *ConjunctVal:
+		for _, kid := range n.peg {
+			strictRefs(kid, found, top, tmpl)
+		}
+	case *MapVal:
+		for _, k := range n.keys {
+			strictRefs(n.peg[k], found, false, tmpl)
+		}
+	case *ListVal:
+		for _, kid := range n.peg {
+			strictRefs(kid, found, false, tmpl)
+		}
+	case *PlusOpVal:
+		for _, kid := range n.peg {
+			strictRefs(kid, found, false, tmpl)
+		}
+	case *FuncVal:
+		if "maybe" == n.name || "filter" == n.name {
+			strictRefs(n.peg[0], found, "maybe" == n.name, tmpl)
+			return
+		}
+		if top && ("at" == n.name || wrapperFuncs[n.name]) {
+			for i, kid := range n.peg {
+				strictRefs(kid, found, 0 == i, tmpl)
+			}
+			return
+		}
+		gen := "each" == n.name || "pack" == n.name
+		for i, kid := range n.peg {
+			// path() takes the spelling of a path handed to it, and reads nothing there.
+			if _, spelt := kid.(*RefVal); spelt && "path" == n.name {
+				continue
+			}
+			strictRefs(kid, found, false, tmpl || (gen && 0 < i) || "relate" == n.name)
+		}
+	case *ConstraintVal:
+		if nil != n.pending {
+			for _, kid := range n.pending.args {
+				strictRefs(kid, found, false, tmpl)
+			}
+		}
+	}
+}
+
+// The first such path that leads below the place `path`, where a check's argument supplies nothing.
+func strictStray(v Val, path []string) *RefVal {
+	var stray *RefVal
+	strictRefs(v, func(r *RefVal) {
+		to := r.plainRefPath()
+		if nil == stray && len(path) < len(to) && slices.Equal(path, to[:len(path)]) {
+			stray = r
+		}
+	}, false, false)
+	return stray
+}
+
 // A step to a member a settled value lacks, or into a nested default; one still waiting proves nothing.
 func namesNothing(v Val, parts []string) bool {
 	node := prefInnerPeg(v)

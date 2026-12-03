@@ -171,6 +171,7 @@ function admitsSettled(ctx, trial, value, own, path) {
 }
 function trialVerdict(ctx, trial, value, own) {
     const tctx = ctx.clone({ err: [], collect: true });
+    tctx.untaken = undefined;
     const met = trialMeet(tctx, trial, value);
     if (true === met.isNil || 0 < tctx.err.length) {
         return false;

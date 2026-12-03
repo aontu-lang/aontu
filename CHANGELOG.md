@@ -8,6 +8,85 @@ each change affects.
 
 ## Unreleased
 
+### A path in a `match` result not taken, and under `when` and `nof`, has to name something
+
+#984, ruling 107. Both ports. Every path a document writes has to name
+something in the schema's own tree, wherever it's written, and the
+engines never read three places: a result a `match` doesn't take, and
+an argument of `when` or `nof`. The definition always answered `error`
+there.
+
+| Document | Both engines before | Now, as the definition answers |
+|---|---|---|
+| `x: match(1, 2, {a: 1, b: .d}, 3)` | `valid` | `error`, `no_path` |
+| `x: match(1, 2, {a: $.zz}, {a: 1})` | `valid` | `error` |
+| `x: match(1, 2, {a: .d, d: 5}, {a: 1})`, the result's own member | `valid` | `error` |
+| `x: match(1, 2, {a: .d}, {a: 1}) & {d: 2}`, a sibling supplies it | `valid` | `valid` |
+| `x: match(1, 2, {a: .d}, {a: 1, d: 3})`, the result taken supplies it | `valid` | `valid` |
+| `x: match(1, 2, {a: .d}, {a: 1})` over the data `{"x": {"d": 2}}` | `valid` | `error` |
+| `x: when(true, {a: 1, b: .d}, 2)` | `incomplete` | `error` |
+| `x: nof(1, {a: 1, b: .d})` | `incomplete` | `error` |
+| `x: when(true, {a: .b, b: 1}, 2)`, the argument's own member | `incomplete` | `error` |
+| `x: when(true, {a: maybe(.zz)}, 2)`, forgiven | `incomplete` | `incomplete` |
+| `x: when(true, {a: match(1, 2, $.zz, 1)}, 2)` | `incomplete` | `error` |
+| `x: match(1, 2, path($.zz), 1)`, a spelling, which reads nothing | `valid` | `valid` |
+| `x: match(1, 2, {q: when(true, {a: ..d}, 2)}, {}) & {d: 1}`, a check's argument stands where the check does | `valid` | `valid` |
+| `x: match(1, 2, relate({a: .b, b: 1}), 1)`, a link's template, read at its target | `valid` | `valid` |
+| `x: match(1, 2, ...zz, 1)`, a path that climbs off the top | `valid` | `error` |
+| `x: match(1, 2, [{a: .b}], [])`, an element the result taken doesn't hold | `valid` | `error` |
+
+**A typo in a path inside a branch that isn't taken is now reported**,
+at the place the path stands, as `no_path`. A sibling conjunct and the
+result taken count as supplying a member, and the result's own members
+and the data don't, since the result isn't there.
+
+When a `match` selects, it records the paths of the results it doesn't
+take, placed where it stands (`taking` in `ts/src/val/MatchFuncVal.ts`,
+`matchTaking` in `go/generate.go`). Once the passes are done, each that
+names nothing in the settled tree is an error (`ts/src/unify.ts`,
+`go/unify.go`), each match held to its own results where two meet at
+one place. A trial records none, so a `match` in a `filter`'s condition
+counts for nothing, while one in a check's argument is part of the
+document and is held to its results. `when` and `nof` report a path in
+their argument that leads below their own place once the document has
+settled: a check's argument supplies no member, whatever it holds
+itself. Some paths are let be, as the definition lets them: one at the
+top of `maybe()`, under a rider such as `hide` there and in a check's
+argument too, the data of an `at` there, one in a `filter`'s condition,
+and a relative one in the template of an `each` or a `pack`, which each
+member reads (`strictRefs` in `ts/src/val/PrefVal.ts` and
+`go/pref.go`). A default beneath `maybe()` isn't let be, as it isn't
+where it is read. The spelling `path()` takes is no path to read, so
+`path($.zz)` stands wherever it's written, while a path in an argument
+`path()` computes from still has to name something. A check in a result
+not taken has its argument where the check stands, as one that is read
+has, so a path in a map, a list or an operation there climbs from the
+check's place. A link's template lands at its target, so a relative
+path in the template of `relate` is let be as a generator's is, while
+an absolute one still has to name something. A path that climbs off the
+top has no place and names nothing. A list's positions count as a map's
+members do: a path through an element the settled list doesn't hold
+names nothing.
+
+Rows up0, uq0 and ur0 on of `test/spec/def-path.tsv` hold both engines
+to it, 181 documents in the three modes, and no other row moved. Row
+i35 of `test/spec/def-gen.tsv` holds a variable step in a result not
+taken, which stands where it names something. The definition didn't
+change.
+
+Where the data settles the scrutinee, the results are checked in the
+run with the data, so a path nothing supplies is `invalid` there and
+not `error`, and the definition reads more as an error than it should
+beside such a `match` (#1142). A disjunction inside a result still lets
+its arm fail, as a member's does (#1143). `contains` and `rest` don't
+make the check `when` and `nof` do, and neither does a check inside a
+lone default (#1146). The definition reads a generator's template in a
+result not taken at the members the result taken holds, where both
+engines read none (#1147). A link written alone still reads its
+template's paths where it stands (#1148). A path with a variable step
+in a result not taken isn't checked yet (#1149). #1095, the first
+attempt at this, is superseded.
+
 ### The @tabnas packages move to the set multisource 0.6.4 needs
 
 Both ports. `@tabnas/multisource` moves to 0.6.4, in `ts/package.json` and

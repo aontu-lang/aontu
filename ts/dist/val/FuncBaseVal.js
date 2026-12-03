@@ -60,6 +60,9 @@ function trialUnify(ctx, a, b) {
     const trialErr = [];
     ctx.err = trialErr;
     ctx._trialMode = true;
+    const ownUntaken = Object.prototype.hasOwnProperty.call(ctx, 'untaken');
+    const savedUntaken = ctx.untaken;
+    ctx.untaken = undefined;
     let out;
     try {
         out = (0, unify_1.unite)(ctx, a, b, 'trial');
@@ -76,6 +79,13 @@ function trialUnify(ctx, a, b) {
         }
         else {
             delete ctx._trialMode;
+        }
+        if (ownUntaken) {
+            ;
+            ctx.untaken = savedUntaken;
+        }
+        else {
+            delete ctx.untaken;
         }
     }
     return 0 < trialErr.length || out.isNil ? undefined : out;

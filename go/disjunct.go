@@ -102,9 +102,11 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		// error slice for the duration of the trial.
 		saved := ctx.err
 		savedTrial := ctx.trial
+		savedUntaken := ctx.untaken
 		trial := []*NilVal{}
 		ctx.err = trial
 		ctx.trial = true
+		ctx.untaken = nil
 		ctx.slot = slot
 		r := ctx.holdArm(d.path, prefInnerPeg(m), member, false, func() Val { return unite(ctx, m, member) })
 		// An arm's path into its own place that names nothing fails the arm, once all has settled.
@@ -112,6 +114,7 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 			(ctx.settle && nil != strayIn(r, d.path))
 		ctx.err = saved
 		ctx.trial = savedTrial
+		ctx.untaken = savedUntaken
 		if failed {
 			oval[i] = nil
 		} else {
@@ -241,13 +244,14 @@ func (d *DisjunctVal) readArms(peer Val, ctx *Ctx) bool {
 			arms = append(arms, m)
 			continue
 		}
-		saved, savedTrial := ctx.err, ctx.trial
+		saved, savedTrial, savedUntaken := ctx.err, ctx.trial, ctx.untaken
 		ctx.err = []*NilVal{}
 		ctx.trial = true
+		ctx.untaken = nil
 		ctx.slot = slot
 		r := ctx.holdArm(d.path, prefInnerPeg(m), peer, false, func() Val { return unite(ctx, m, top()) })
 		failed := len(ctx.err) > 0 || r.Nil()
-		ctx.err, ctx.trial = saved, savedTrial
+		ctx.err, ctx.trial, ctx.untaken = saved, savedTrial, savedUntaken
 		if failed {
 			continue
 		}

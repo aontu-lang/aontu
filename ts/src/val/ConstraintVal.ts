@@ -27,6 +27,7 @@ import { empty, repathInstance } from './Val'
 import { cmpCodePoint } from '../keyorder'
 
 import { ConjunctVal } from './ConjunctVal'
+import { strictStray } from './PrefVal'
 import { sizingResidue } from './BagVal'
 import { NilVal } from './NilVal'
 import { admitsSettled, ownJson } from './admission'
@@ -905,6 +906,18 @@ class ConstraintVal extends FeatureVal {
       return built.unify(peer, ctx)
     }
 
+    // Settled, a path that leads below the check's own place is the schema's error: no argument supplies a member.
+    if (true === ctx.settle && ('when' === pend.atom || 'nof' === pend.atom) && (null == peer || peer.isTop)) {
+      for (const a of args) {
+        const stray = strictStray(a, this.path)
+        if (undefined !== stray) {
+          const nil = makeNilErr(ctx, 'no_path', stray[0])
+          nil.path = stray[1]
+          return nil
+        }
+      }
+    }
+
     this.notdone()
 
     // A fresh pending atom carrying the partially-resolved arguments, so
@@ -1701,6 +1714,7 @@ function trialArg(ctx: AontuContext, arg: any, path: string[]): any {
   const at = arg.clone(ctx)
   repathInstance(at, path)
   const tctx = ctx.clone({ err: [], collect: true })
+  ;(tctx as any).checkArg = true
   const next = withDepth(tctx, at, top(), () => at.unify(top(), tctx))
   const conflict = (e: any) =>
     '|:trial-nil' === e.why || 'conflict' === codeClass(e.why)

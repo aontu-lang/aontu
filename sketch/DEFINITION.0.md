@@ -3950,9 +3950,90 @@ until the phase that encodes it lands.
    the definition's rule is the contract.** Every path in
    a result not taken names something in the schema's final tree: a
    sibling conjunct and the taken result count, and the untaken result's
-   own members and the data do not. **Not yet built**: both ports
-   record the references of a result not taken and check them once the
-   passes are done, in place of #1095's check.
+   own members and the data do not. **Built 2026-12-02** in both ports.
+   A `match` evaluated only the result it took, so a path in another
+   was never read. When it selects, it now records the paths of the
+   results it doesn't take, placed where it stands (`taking` in
+   `ts/src/val/MatchFuncVal.ts`, `matchTaking` in `go/generate.go`),
+   and once the passes are done each one that names nothing in the
+   settled tree is `no_path` (`ts/src/unify.ts`, `go/unify.go`), as a
+   link's target is checked there, one record to a path and the
+   place it stands, so two matches met at one place are each held to
+   their own. A trial records none, whatever a call inside it does to
+   the trial's flag: a match made in a `filter`'s condition or in a
+   disjunction's sandbox is no part of the document.
+   `strictRefs` in `ts/src/val/PrefVal.ts` and `go/pref.go` walks a
+   term nothing evaluates for the paths that must name something, as
+   `Decls.strictPaths` does: none at the top of `maybe()`, none in a
+   `filter`'s condition, none that is the data of an `at` at the top of
+   `maybe()`, and no relative one in the template of an `each` or a
+   `pack`, which each member reads. The review found the three points
+   the first commit missed here: the record was kept by place alone,
+   `maybe()` cleared the trial's flag, and `at`'s data wasn't let be. `when` and `nof`
+   report a path in their argument that leads below their own place
+   once the document has settled, where they waited: a check's
+   argument supplies no member, whatever it holds itself
+   (`strictStray`). That is the other half of #984, taken from #1095
+   with the same walk. Probes of the second commit found three more
+   points. Go set the record aside in a check's argument, where
+   TypeScript kept it and the definition holds a `match` there to its
+   results; a `maybe` in a check's argument lost its call once the
+   trial read it, so its path was reported; and an argument's own
+   members counted. A check's trial now carries a flag (`checkArg`,
+   set by `trialArg` in both ports), under which a `maybe` whose path
+   still waits stays a `maybe`. The second review found one more: a
+   path under a rider beneath `maybe()`, as in `maybe(hide($.zz))`,
+   was reported, where `Val.forgiveAt` keeps the forgiveness through
+   a rider and drops it at a default, and the walk now does both.
+   The third review found two. The spelling `path()` takes was read as
+   a path that has to name something, where the definition holds it as
+   an address (`Val.addr`) and reads nothing there: the walk lets a
+   path handed straight to `path()` be, in both ports, and still reads
+   an argument `path()` computes from. And TypeScript and Go parted on
+   a check in a result not taken whose argument is a map, a list, a
+   meet or an operation: TypeScript's instance of the result puts a
+   check's arguments at their positions in its list of them, so a path
+   in one climbed from a level too deep, where Go and the definition
+   read it from the check's place. The TypeScript walk now reads a
+   check's arguments where the check stands (`strictRefs`). A sweep of
+   every built-in call in a result not taken found no other call that
+   takes a spelling.
+   The fourth review found three. A relative path in a link's template
+   was reported, where the definition places the template at the
+   link's target (`plArgs`) and keeps the path for it: the walk lets a
+   relative path in the template of `relate` be, as it does a
+   generator's, and an absolute one still has to name something. A
+   path that climbs off the top was dropped with the paths that have
+   no place yet, and is recorded and reported now, since it names
+   nothing; one with a variable step is still left unread (#1149).
+   And TypeScript read a position the settled list doesn't hold as
+   naming something, where Go and the definition read it as they read
+   a map's member (`namesNothing`). A generator of such documents then
+   ran 900 of them through both ports and the definition: the ports
+   print the same text on every one, and the definition reads 19
+   otherwise, each a generator's template in a result not taken
+   (#1147).
+   Rows up0, uq0 and ur0
+   on of `test/spec/def-path.tsv`, 181 cases in the three modes from
+   `spec/Oracle/UntakenPaths.lean`, hold both ports to the definition,
+   which didn't change; 297 of the 543 fail on the ports as they
+   were. Row i35 of `test/spec/def-gen.tsv` holds a variable step in a
+   result not taken that names something. No other row moved,
+   generated or hand-written. Of 677 probe documents, 553 of which the
+   definition reads, and the 900 generated, the three agree on
+   all but six families: a `match` whose
+   scrutinee the data settles, where the definition reads any path into
+   the place as naming nothing and the ports check the results in the
+   run with the data (#1142), a disjunction inside a result, with a
+   `filter` inside a lone default (#1143), what a check's argument
+   reads below its own place outside `when` and `nof`: in `contains`
+   and `rest`, in a lone default, in an arm or a spread's template,
+   and under `maybe` beside a value (#1146), a generator's template in
+   a result not taken, which the definition reads at the members the
+   result taken holds (#1147), a link written alone, whose template's
+   paths the ports read where it stands (#1148), and a path with a
+   variable step (#1149). #1095 is superseded, and
+   #1096, stacked on it, still wants its own branch from `main`.
 
 108. **`at` under `maybe` beyond its whole argument.** Raised 2026-11-27
    by the definition of `at` (C1 of the lang refinement plan). In

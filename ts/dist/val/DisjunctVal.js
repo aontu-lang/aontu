@@ -84,6 +84,9 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
         const ownErr = Object.prototype.hasOwnProperty.call(ctx, 'err');
         const ownTrialMode = Object.prototype.hasOwnProperty.call(ctx, '_trialMode');
         ctx._trialMode = true;
+        const ownUntaken = Object.prototype.hasOwnProperty.call(ctx, 'untaken');
+        const savedUntaken = ctx.untaken;
+        ctx.untaken = undefined;
         let gate = undefined;
         let waits = false;
         try {
@@ -134,6 +137,13 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
             }
             else {
                 delete ctx._trialMode;
+            }
+            if (ownUntaken) {
+                ;
+                ctx.untaken = savedUntaken;
+            }
+            else {
+                delete ctx.untaken;
             }
             if (ownErr) {
                 ctx.err = savedErr;
@@ -189,6 +199,7 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
             const rctx = ctx.holdArm(this.path, (0, PrefVal_1.prefInnerPeg)(v), peer);
             rctx.err = [];
             rctx._trialMode = true;
+            rctx.untaken = undefined;
             const read = (0, unify_1.unite)(rctx, v, (0, top_1.top)(), 'dj-read');
             if (0 === rctx.err.length && !read.isNil) {
                 arms.push(...flatArms(read));
