@@ -6,7 +6,7 @@ open Aontu
 open Case
 
 /-- A relative path that reads a child's own place in the key of
-`pack(d, t, k)` waits, since the key never settles (decision 114): alone,
+`pack(d, t, k)` waits, since the key never settles (decision 117): alone,
 under a call, beside `at(_, n)` and in a disjunction; one that climbs to
 where the call stands reads there. Each document comes with data the
 definition answers. -/
@@ -31,6 +31,6 @@ def packKeyWaitCases : List (Decls × Val × Data) :=
 from kw0, in `oracle paths`. -/
 def packKeyWaitRows : IO Unit := do
   IO.println "# A relative path that reads a child's own place in the key of pack(d, t, k)"
-  IO.println "# waits (decision 114), in rows kw0 on: alone, under a call, beside at(_, n) and"
+  IO.println "# waits (decision 117), in rows kw0 on: alone, under a call, beside at(_, n) and"
   IO.println "# in a disjunction; one that climbs to where the call stands reads there."
   pathRows "kw" packKeyWaitCases

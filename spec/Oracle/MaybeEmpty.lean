@@ -6,7 +6,7 @@ open Aontu
 open Case
 
 /-- A disjunction under `maybe` whose arms all name nothing is the empty
-choice, not absence (decision 113): two references, two `at`s, one of
+choice, not absence (decision 116): two references, two `at`s, one of
 each, an arm that names nothing beside a meet, and the choice met with a
 value; an arm that names something, or a third that is there, keeps the
 choice. Each document comes with data the definition refuses or takes. -/
@@ -35,6 +35,6 @@ def maybeEmptyCases : List (Decls × Val × Data) :=
 numbered from me0, in `oracle paths`. -/
 def maybeEmptyRows : IO Unit := do
   IO.println "# A choice under maybe whose arms all name nothing is the empty choice, not"
-  IO.println "# absence (decision 113), in rows me0 on: two references, two at calls, one of"
+  IO.println "# absence (decision 116), in rows me0 on: two references, two at calls, one of"
   IO.println "# each, beside a meet and met with a value; an arm that is there keeps it."
   pathRows "me" maybeEmptyCases

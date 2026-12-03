@@ -2960,15 +2960,15 @@ its task; those the definition records name its decision.
     same with `at`. Ruled: the engines' reading, `empty`: a disjunction
     with no arm left is empty, and the definition moves, its rule
     becoming absence only where every reading is dead. The definition
-    records it as its decision 113.
+    records it as its decision 116.
 73. **A relative path in a keyed `pack`'s key**, `pack($.xs, _, .n)`.
     Ruled: the engines' reading, the key waits (`incomplete`), as
     ruling 7 has a key settle for every member; the definition moves to
-    wait on such a key. The definition records it as its decision 114.
+    wait on such a key. The definition records it as its decision 117.
 74. **`$."%a"` at the root.** Ruled: the key `%a` is read, as the
     definition reads it; both engines move, a quoted segment being
     verbatim at the root too, so only the bare `%a` names the alias,
-    with rows. The definition records it as its decision 115.
+    with rows. The definition records it as its decision 118.
 75. **An address with a quoted segment**, `path($.p."%a")` and a
     `reaches` endpoint. Ruled: stays refused; the address grammar has no
     quoting, and a key that needs quoting is read by reference.

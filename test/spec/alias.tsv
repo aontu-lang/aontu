@@ -315,7 +315,7 @@ alias-quoted-segment-relative-root	gens	"%a": 1\ny: ."%a"	{"%a":1,"y":1}
 alias-quoted-segment-sibling-path	gens	p: {"%a": 1}\nx: .p."%a"	{"p":{"%a":1},"x":1}
 alias-quoted-segment-written-and-read	gens	p: "%a": 1\nx: $.p."%a"	{"p":{"%a":1},"x":1}
 alias-quoted-segment-beside-the-alias	gens	%a = 5\np: {"%a": 1}\nx: $.p."%a"\ny: %a	{"p":{"%a":1},"x":1,"y":5}
-# At the root too (ruling 74, decision 115): `$."%a"` reads the key
+# At the root too (ruling 74, decision 118): `$."%a"` reads the key
 # `%a`, never the alias of that name, and only the bare `$.%a` is
 # refused, a key `%a` written or not.
 alias-quoted-segment-at-root	gens	"%a": 1\nx: $."%a"	{"%a":1,"x":1}

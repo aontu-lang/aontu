@@ -5,7 +5,7 @@ import Oracle.Base
 open Aontu
 open Case
 
-/-- A quoted path segment is verbatim at the root too (decision 115):
+/-- A quoted path segment is verbatim at the root too (decision 118):
 `$."%a"` reads the key `%a`, at the end of a path and inside one, beside
 a declared `%a`, which only the bare `%a` names, and names nothing where
 the root holds no such key, though `%a` is declared. Each document comes
@@ -31,7 +31,7 @@ theorem root_quoted_verdict_exact : ∀ c ∈ rootQuotedCases, ∀ (m : Mode) (v
 /-- The rows of a quoted segment that starts with `%` at the root,
 numbered from qr0, in `oracle paths`. -/
 def rootQuotedRows : IO Unit := do
-  IO.println "# A quoted segment is verbatim at the root too (decision 115), in rows qr0 on:"
+  IO.println "# A quoted segment is verbatim at the root too (decision 118), in rows qr0 on:"
   IO.println "# $.\"%a\" reads the key %a, at the end of a path and inside one, beside a declared"
   IO.println "# %a, which only the bare %a names, and names nothing where no such key is."
   pathRows "qr" rootQuotedCases

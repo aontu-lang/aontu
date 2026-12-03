@@ -1771,7 +1771,7 @@ def missingAllArms (ds : Decls) : List (ℕ × Val) → Bool
 mutual
 /-- The top of `maybe`'s argument with each reference that names
 nothing read as `w`, but a choice whose arms all name nothing, which is
-the empty choice whatever they read as (decision 113). -/
+the empty choice whatever they read as (decision 116). -/
 def fillTop (ds : Decls) (w : Val) : Val → Val
   | .alias n => if (ds.bodies n).isEmpty then w else .alias n
   | .meet a b => .meet (fillTop ds w a) (fillTop ds w b)
@@ -3083,7 +3083,7 @@ def atWaitTopArms (ds : Decls) (b : Option Val) (here : Option (List Step)) : Li
 
 /-- The top of `maybe`'s argument `v`, read, `r` its reading, with each
 `at` there that names nothing so read as `w`, but a choice whose arms
-all name nothing, which is the empty choice (decision 113). -/
+all name nothing, which is the empty choice (decision 116). -/
 def fillAtD (ds : Decls) (b : Option Val) (here : Option (List Step)) (w : Val) : Val → Val → Val
   | .call .at (d :: ks), r =>
     if atMissD ds b here d || (resolveD ds b here d).missingTop ds ||

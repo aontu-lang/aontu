@@ -4196,7 +4196,7 @@ until the phase that encodes it lands.
    of `test/spec/def-path.tsv`; no other generated row changed, and no
    hand-written row held the wider reading.
 
-113. **Both arms missing under `maybe`.** Raised 2026-11-30 by the
+116. **Both arms missing under `maybe`.** Raised 2026-11-30 by the
    definition's agent while building decision 108: `maybe($.m.b | $.m.c)`,
    and the same with `at`, is absence in the definition and `empty` in
    both engines, a disjunction with no arm left. **Ruled 2026-12-02 (the
@@ -4210,7 +4210,7 @@ until the phase that encodes it lands.
    rows me0 to me29 of `test/spec/def-path.tsv` hold the definition and
    both engines to it, through references, `at` and both, beside a meet
    and met with a value, and no engine changed.
-114. **A relative path in a keyed `pack`'s key.** Raised 2026-11-30 by
+117. **A relative path in a keyed `pack`'s key.** Raised 2026-11-30 by
    the same work: `pack($.xs, _, .n)` names nothing in the definition,
    which reads the key where the call stands, and is `incomplete` in
    both engines, where ruling 7 of C2 has the key settle for every
@@ -4225,7 +4225,7 @@ until the phase that encodes it lands.
    of `test/spec/def-path.tsv` hold the definition and both engines to
    it, `incomplete` in the default mode and without the fill, and no
    engine changed.
-115. **`$."%a"` at the root.** Raised 2026-11-30 under decision 112: the
+118. **`$."%a"` at the root.** Raised 2026-11-30 under decision 112: the
    definition reads the key `%a`, and both engines refuse
    `alias_in_path`, the alias slot. **Ruled 2026-12-02 (the project's
    owner): the key `%a` is read.** Both engines move: a quoted segment

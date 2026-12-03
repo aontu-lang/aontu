@@ -302,7 +302,7 @@ plan's progress note of its task, and is the maintainer's to change.
   than leaving the member out; `key(0)` in `t` reads the new key, not
   the member's; three arguments were `func_arity` and are now read.
 - **The definition:** ruled 2026-12-02 (rulings 71 to 85 of the plan,
-  decisions 113 to 115): the follow-up for decision 111, both arms
+  decisions 116 to 118): the follow-up for decision 111, both arms
   missing under `maybe` as `empty`, a keyed `pack`'s relative key path
   waiting, and `$."%a"` at the root reading the key in both engines are
   being built. The definition models no budget, so `range` has none

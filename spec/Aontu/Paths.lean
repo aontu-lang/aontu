@@ -365,7 +365,7 @@ def plKey (pos : List Seg) : List Val → List Val
 call, a step no written path names (`.up 0`), so that a path climbing
 out of the child reads where the call stands; but a key whose relative
 path reads the child's own place (`Val.readsOwn`) stays as written,
-since it reads the output the key makes, and waits (decision 114). -/
+since it reads the output the key makes, and waits (decision 117). -/
 def plKeyRest (pos : List Seg) : List Val → List Val
   | [] => []
   | k :: ks => (if k.readsOwn then k else k.placed (pos ++ [.up 0])) :: ks
