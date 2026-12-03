@@ -148,6 +148,9 @@ Each was found on the way to something else, and none is in an issue.
 12. **A reference's printed form quotes only an alias-shaped segment.**
     `$."a b"` prints as `$.a b` and `$."a.b"` as `$.a.b`, which do not
     read back; both ports, older than the quoting of `%` names.
+    Fixed: ruling 94; both ports quote any segment a bare name cannot
+    spell, in canon, error frames, `model why` and the language
+    servers' sites, so `$."a b"` prints as written and reads back.
 13. **The error path of a refused `key("x")` in an emit's `replace`
     value differs**: `$.a.o.0.replace.K` in TypeScript, `$.a.o.K` in Go,
     after #786's fix; no row pins it.

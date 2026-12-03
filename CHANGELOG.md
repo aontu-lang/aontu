@@ -71,9 +71,15 @@ it. It never reads the alias of that name, so with only `%a = 5`
 declared it is `no_path`. Only the bare `%a` names the alias, and
 `$.%a` stays refused. Rename allows a new name starting with `%` at the
 root too, written in quotes. A reference's printed form, in canon, an
-error's frame, `model why` and the language servers' sites, now quotes a
-segment spelled as an alias name, `$. The four grammars admit a quoted segment, so the printed form parses under them."%a"` and `$.p."%a"`, where it
-printed `$.%a`, so the printed form reads back as the same key.
+error's frame, `model why` and the language servers' sites, now quotes
+any segment a bare name cannot spell (ruling 94): `$."%a"`,
+`$.p."%a"`, `$."a b"`, `$."a.b"`, `$.""`, `$.p."true"` and
+`$.p."a-b"`, where it printed `$.%a`, `$.a b` or `$.a.b`, so the
+printed form reads back as the same key. A bare segment is a name of
+ASCII letters, digits and `_` that does not start with a digit, other
+than `true`, `false`, `null`, `nil` and `_`, or a numeral of at most
+15 digits; a list index stays bare. The four grammars admit a quoted
+segment, so the printed form parses under them.
 
 
 ### A path in a `match` result not taken, and under `when` and `nof`, has to name something
