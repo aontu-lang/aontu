@@ -30,6 +30,8 @@ type RefVal struct {
 	template bool
 	// lands: a relative path in a link's template, which reads where the template lands (ruling 50).
 	lands bool
+	// quoted: `$."%a"` written quoted is a key, not an alias, and prints quoted so it reads back.
+	quoted bool
 	// waits: a path that waits for a call still to be made at its target's top, which a bag reports as it reports the call.
 	waits bool
 }
@@ -1122,7 +1124,7 @@ func refSpelling(v Val) string {
 // THE KEY THIS REFERENCE RESOLVES AGAINST: one segment that is a name,
 // carrying the url of the file it was written in.
 func (rv *RefVal) aliasKey() (string, bool) {
-	if rv.absolute && 1 == len(rv.peg) {
+	if rv.absolute && !rv.quoted && 1 == len(rv.peg) {
 		if s, ok := rv.peg[0].(string); ok {
 			if n := aliasBareName(s); aliasRe.FindString(n) == n {
 				return s, true
@@ -1151,10 +1153,14 @@ func (rv *RefVal) Canon() string {
 	if nil != rv.expansion {
 		return rv.expansion.Canon()
 	}
-	return rv.spelling()
+	return rv.spelt(true)
 }
 
 func (rv *RefVal) spelling() string {
+	return rv.spelt(false)
+}
+
+func (rv *RefVal) spelt(printed bool) string {
 	if name, ok := rv.aliasName(); ok {
 		return name
 	}
@@ -1171,6 +1177,8 @@ func (rv *RefVal) spelling() string {
 		case string:
 			if pp == "." {
 				parts[i] = ""
+			} else if printed && aliasNameRe.MatchString(pp) {
+				parts[i] = `"` + pp + `"`
 			} else {
 				parts[i] = pp
 			}

@@ -271,6 +271,23 @@ def plBare (pos : List Seg) : Option Val → Option Val
   | some (.path (.up n :: p)) => some (.path (bareTo pos n p))
   | s => s
 
+/-- Whether a term holds a relative path that climbs no further than
+the place it stands at's parent, `.n`, which in a `pack`'s key reads
+the child's own place. -/
+def Val.readsOwn (v : Val) : Bool :=
+  v.paths.any fun | .up n :: _ => n ≤ 1 | _ => false
+
+/-- Whether an `emit`'s table holds, in a member of an element of its
+body, a `filter` whose condition holds a relative path (decision 111);
+a filter that is an element itself is spliced before it's read. -/
+def Val.memberFilters : Val → Bool
+  | .map fs _ _ => fs.any fun f => f.1 == "body" && match f.2.2 with
+    | .list items _ _ => items.any fun e => match e with
+      | .filter _ _ => false
+      | e => e.holds fun | .filter _ c => c.paths.any relPath | _ => false
+    | _ => false
+  | _ => false
+
 mutual
 /-- The term standing at `pos`, each relative path it writes made
 absolute where it stands, its dots climbing as many steps: a map's
@@ -328,13 +345,30 @@ def plItems (pos : List Seg) : List Val → List Val
   | [] => []
   | v :: vs => v.placed pos :: plItems pos vs
 
-/-- A call's arguments placed, but a generator's template, which stays
-as written, and a link's template, placed where it lands, at its link's
-target (`Seg.lands`), wherever the link stands (ruling 50). -/
+/-- A call's arguments placed, but a generator's template and an
+`emit`'s table that holds a filter in a body's member
+(`Val.memberFilters`), which stay as written, a `pack`'s key, placed as
+`plKey` places it, and a link's template, placed where it lands, at its
+link's target (`Seg.lands`), wherever the link stands (ruling 50). -/
 def plArgs (pos : List Seg) (f : Fn) : List Val → List Val
   | [] => []
   | v :: vs => v.placed (if f = .relate then [.lands 0] else pos) ::
-      (if f = .each ∨ f = .pack then vs else plArgs pos f vs)
+      (if f = .pack then plKey pos vs
+      else if f = .each ∨ f = .emit ∧ vs.any Val.memberFilters then vs else plArgs pos f vs)
+
+/-- A `pack`'s template as written and its key placed by `plKeyRest`. -/
+def plKey (pos : List Seg) : List Val → List Val
+  | [] => []
+  | t :: ks => t :: plKeyRest pos ks
+
+/-- A `pack`'s key placed where each child lands, one step below the
+call, a step no written path names (`.up 0`), so that a path climbing
+out of the child reads where the call stands; but a key whose relative
+path reads the child's own place (`Val.readsOwn`) stays as written,
+since it reads the output the key makes, and waits (decision 117). -/
+def plKeyRest (pos : List Seg) : List Val → List Val
+  | [] => []
+  | k :: ks => (if k.readsOwn then k else k.placed (pos ++ [.up 0])) :: ks
 
 def plSpread (pos : List Seg) : Option Val → Option Val
   | none => none
@@ -1204,12 +1238,62 @@ each that names a place (`placePath`). -/
 def Decls.docPaths (ds : Decls) (S : Val) : List (List Seg) :=
   (((ds.read S).paths ++ ds.paths).filter placePath).eraseDups
 
+mutual
+/-- The relative paths the key of a keyed `pack` keeps as written, at
+any depth: those that read the child's own place (`plKeyRest`). -/
+def Val.keyRels : Val → List (List Seg)
+  | .call .pack [d, t, k] => d.keyRels ++ t.keyRels ++ k.paths.filter relPath ++ k.keyRels
+  | .len c => c.keyRels
+  | .map fs spread _ => krFields fs ++ krSpread spread
+  | .list items spread _ => krItems items ++ krSpread spread
+  | .or arms => krArms arms
+  | .pref _ x => x.keyRels
+  | .meet a b => a.keyRels ++ b.keyRels
+  | .nof n cs => n.keyRels ++ krItems cs
+  | .must c _ => c.keyRels
+  | .when c t e => c.keyRels ++ t.keyRels ++ krSpread e
+  | .contains c n => c.keyRels ++ n.keyRels
+  | .rest t cs => t.keyRels ++ krCovers cs
+  | .select s arms d => s.keyRels ++ krPairs arms ++ krSpread d
+  | .filter s c => s.keyRels ++ c.keyRels
+  | .call _ args => krItems args
+  | .ride _ v _ => v.keyRels
+  | .link v t => v.keyRels ++ t.keyRels
+  | _ => []
+
+def krPairs : List (Val × Val) → List (List Seg)
+  | [] => []
+  | (p, r) :: ps => p.keyRels ++ r.keyRels ++ krPairs ps
+
+def krCovers : List Cover → List (List Seg)
+  | [] => []
+  | (c, k, m) :: cs => krSpread c ++ krSpread k ++ krSpread m ++ krCovers cs
+
+def krFields : List (String × Bool × Val) → List (List Seg)
+  | [] => []
+  | (_, _, v) :: fs => v.keyRels ++ krFields fs
+
+def krItems : List Val → List (List Seg)
+  | [] => []
+  | v :: vs => v.keyRels ++ krItems vs
+
+def krSpread : Option Val → List (List Seg)
+  | none => []
+  | some s => s.keyRels
+
+def krArms : List (ℕ × Val) → List (List Seg)
+  | [] => []
+  | (_, a) :: as => a.keyRels ++ krArms as
+end
+
 /-- The paths a document writes that must name something: every path
 that names a place but one `maybe` or a `filter`'s condition forgives
-(`Val.forgive`). -/
+(`Val.forgive`), and one a keyed `pack`'s key keeps as written, which
+waits on the output the key makes (`Val.keyRels`). -/
 def Decls.strictPaths (ds : Decls) (S : Val) : List (List Seg) :=
+  let kept := (ds.read S).keyRels ++ ds.foldl (fun acc (d : String × Val) => acc ++ d.2.keyRels) []
   (((ds.read S).forgive.paths ++ ds.foldl (fun acc (d : String × Val) => acc ++ d.2.forgive.paths) []).filter
-    placePath).eraseDups
+    fun p => placePath p && !kept.contains p).eraseDups
 
 /-- The document with its paths read as names from roots: each path is
 declared as the term at it in the first root it names something in, or
@@ -2255,12 +2339,14 @@ template of a generator its bodies hold left a relative path: at each
 position of its output whose term holds one (`Val.relLeaf`), the term,
 placed where it landed, below `base`, and met at its path in `root`
 (`Val.putW`), as both ports read such a path where its instance lands,
-after any list the body splices. -/
-def Val.landedRels (root : Val) (base p : List Seg) : List Val :=
+after any list the body splices. A term the checker can't read, a
+`filter` among them (decision 111), is placed only where `wide` holds,
+outside the fragment the proofs cover. -/
+def Val.landedRels (root : Val) (wide : Bool) (base p : List Seg) : List Val :=
   ((root.at p).getD .any).positions.filterMap fun q =>
     match root.at (p ++ q) with
     | some u =>
-      if u.relLeaf && ((u.placed (base ++ p ++ q)).neutral).checkableAB then
+      if u.relLeaf && (wide || ((u.placed (base ++ p ++ q)).neutral).checkableAB) then
         root.putW (p ++ q) (u.placed (base ++ p ++ q)).neutral
       else none
     | none => none
@@ -2280,7 +2366,7 @@ def Decls.instancesAt (ds : Decls) (P root : Val) (base p : List Seg) : List Val
     fun w =>
       (w.memberSpread.toList.flatMap fun s => (root.membersAt p).filterMap (root.spreadInst s base p)) ++
         (w.genTemplate.toList.flatMap fun u => (root.membersAt p).filterMap (root.genInst u base p)) ++
-        if ds.emitsRel w then root.landedRels base p else []
+        if ds.emitsRel w then root.landedRels (!(w.checkableAB && ds.all (·.2.checkableAB))) base p else []
 
 /-- The term `P`, standing at `base`, with each template that reads its
 member's place, a spread's or the part of a generator's that does
@@ -4053,6 +4139,27 @@ theorem mem_plItems {pos : List Seg} {items : List Val} {w : Val} :
     w ∈ plItems pos items ↔ ∃ v, v ∈ items ∧ w = v.placed pos :=
   mem_mapItems rfl fun _ _ => rfl
 
+theorem mem_plKeyRest {pos : List Seg} : ∀ {vs : List Val} {w : Val},
+    w ∈ plKeyRest pos vs → ∃ v, v ∈ vs ∧ ((∃ q, w = v.placed q) ∨ w = v)
+  | [], _, h => by simp [plKeyRest] at h
+  | k :: ks, w, h => by
+    simp only [plKeyRest, List.mem_cons] at h
+    rcases h with h | h
+    · split at h
+      · exact ⟨k, List.mem_cons_self, .inr h⟩
+      · exact ⟨k, List.mem_cons_self, .inl ⟨_, h⟩⟩
+    · exact ⟨w, List.mem_cons_of_mem _ h, .inr rfl⟩
+
+theorem mem_plKey {pos : List Seg} : ∀ {vs : List Val} {w : Val},
+    w ∈ plKey pos vs → ∃ v, v ∈ vs ∧ ((∃ q, w = v.placed q) ∨ w = v)
+  | [], _, h => by simp [plKey] at h
+  | t :: ks, w, h => by
+    simp only [plKey, List.mem_cons] at h
+    rcases h with rfl | h
+    · exact ⟨_, List.mem_cons_self, .inr rfl⟩
+    · obtain ⟨u, hu, hw⟩ := mem_plKeyRest h
+      exact ⟨u, List.mem_cons_of_mem _ hu, hw⟩
+
 theorem mem_plArgs {pos : List Seg} {f : Fn} : ∀ {args : List Val} {w : Val},
     w ∈ plArgs pos f args → ∃ v, v ∈ args ∧ ((∃ q, w = v.placed q) ∨ w = v)
   | [], _, h => by simp [plArgs] at h
@@ -4061,9 +4168,12 @@ theorem mem_plArgs {pos : List Seg} {f : Fn} : ∀ {args : List Val} {w : Val},
     rcases h with rfl | h
     · exact ⟨v, List.mem_cons_self, .inl ⟨_, rfl⟩⟩
     · split at h
-      · exact ⟨w, List.mem_cons_of_mem _ h, .inr rfl⟩
-      · obtain ⟨u, hu, hw⟩ := mem_plArgs h
+      · obtain ⟨u, hu, hw⟩ := mem_plKey h
         exact ⟨u, List.mem_cons_of_mem _ hu, hw⟩
+      · split at h
+        · exact ⟨w, List.mem_cons_of_mem _ h, .inr rfl⟩
+        · obtain ⟨u, hu, hw⟩ := mem_plArgs h
+          exact ⟨u, List.mem_cons_of_mem _ hu, hw⟩
 
 theorem mem_plPairs {pos : List Seg} {ps : List (Val × Val)} {p r : Val} :
     (p, r) ∈ plPairs pos ps ↔ ∃ p₀ r₀, (p₀, r₀) ∈ ps ∧ p = p₀.placed pos ∧ r = r₀.placed pos :=
@@ -5106,14 +5216,16 @@ theorem landingD_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈ ds → d.2
       · exact hi j (List.mem_cons_of_mem _ hj)
 
 theorem landedRels_checkableA {root : Val} {base p : List Seg} :
-    ∀ u, u ∈ root.landedRels base p → u.CheckableA := by
+    ∀ u, u ∈ root.landedRels false base p → u.CheckableA := by
   intro u hu
   simp only [Val.landedRels, List.mem_filterMap] at hu
   obtain ⟨q, -, hq⟩ := hu
   split at hq
   · split at hq
     · rename_i h
-      exact putW_checkableA ((Val.checkableAB_iff _).mp ((Bool.and_eq_true _ _).mp h).2) _ hq
+      have h' := ((Bool.and_eq_true _ _).mp h).2
+      simp only [Bool.false_or] at h'
+      exact putW_checkableA ((Val.checkableAB_iff _).mp h') _ hq
     · exact absurd hq (by simp)
   · exact absurd hq (by simp)
 
@@ -5132,7 +5244,11 @@ theorem instancesAt_checkableA {ds : Decls} {P root : Val} (hb : ∀ d, d ∈ ds
   · exact putW_checkableA (neutral_checkableA (placed_checkableA
       (genTemplate_checkableA hw' (Option.mem_toList.mp hg)) _)) _ ht
   · split at hl
-    · exact landedRels_checkableA u hl
+    · have hw : (w.checkableAB && ds.all (·.2.checkableAB)) = true := by
+        simp only [Bool.and_eq_true, List.all_eq_true]
+        exact ⟨(Val.checkableAB_iff _).mpr hw', fun d hd => (Val.checkableAB_iff _).mpr (hb d hd)⟩
+      rw [hw] at hl
+      exact landedRels_checkableA u hl
     · exact absurd hl (by simp)
 
 theorem membersRead_checkableA {ds : Decls} {P : Val} (hb : ∀ d, d ∈ ds → d.2.CheckableA)

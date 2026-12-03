@@ -70,7 +70,7 @@ suite rather than sitting in the file.
 | `func` | a built-in name applied to arguments |
 | `name` | the closed set of built-in names |
 | `ref` | a path reference, absolute from `$` or relative from `.` |
-| `segment` | one path segment: letters, digits and `_` |
+| `segment` | one path segment: letters, digits and `_`, or a quoted string for a key those cannot spell |
 | `place` | the placeholder, `_`, bare |
 | `kind` | a kind name |
 | `scalar` | a string, an exact number, a number, `true`, `false` or `null` |

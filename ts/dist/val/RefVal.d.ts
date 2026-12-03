@@ -20,6 +20,7 @@ declare class RefVal extends FeatureVal {
     template: boolean;
     prefix: boolean;
     copyFound: boolean;
+    quoted: boolean;
     constructor(spec: {
         peg: any[];
         absolute?: boolean;
@@ -35,6 +36,7 @@ declare class RefVal extends FeatureVal {
     get aliasKey(): string | undefined;
     get aliasName(): string | undefined;
     get spelling(): string;
+    private spelt;
     get canon(): string;
     gen(ctx: AontuContext): undefined;
     inspection(): string;

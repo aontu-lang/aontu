@@ -80,7 +80,7 @@ ref: "$" ("." segment)+
    | ("." segment)+
 
 // No `-`: not a bare-text character (test/spec/op-chars.tsv).
-segment: /[a-zA-Z0-9_]+/
+segment: /[a-zA-Z0-9_]+/ | string
 
 // placeholder
 place: "_"

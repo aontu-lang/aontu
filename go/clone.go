@@ -329,7 +329,7 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		// destination, and each clone's residual must start where the
 		// level it came from left off (BUGS.md §57).
 		out := &RefVal{absolute: n.absolute, prefix: n.prefix, hideFound: n.hideFound, copyFound: n.copyFound,
-			expansion: n.expansion, rxc: n.rxc}
+			expansion: n.expansion, rxc: n.rxc, quoted: n.quoted}
 		out.dc = n.dc
 		out.site.sp = n.site.sp
 		out.path = overlayPath(path, n.path)

@@ -2778,6 +2778,47 @@ Don't stop between items. Report to me at each merge.
 why has the session not been renamed as per [redacted: session set-up] instructions? ask me for rulings
 ```
 
+## 2026-12-01 23:51:29 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+Ask me for rulings
+```
+
+## 2026-12-03 09:35:00 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+You are moving the Lean definition of aontu for four rulings. Work only in the git worktree /home/user/wt/def3 (branch wt/def3, a worktree of /home/user/aontu; ts/node_modules is a symlink that works; spec/.lake holds a warm build cache copied from a tree that built clean, so the first `lake build` should be short). Read /home/user/wt/def3/CLAUDE.md, DEV-PROCESS.md, spec/README.md and docs/contributing/testing.md first; they bind you. The Lean toolchain is on PATH via `export PATH=$HOME/.elan/bin:$PATH` (leanprover/lean4:v4.24.1). Never mention any tracking system in files, commits or your report.
+
+THE MACHINE: 4 CPUs, 16 GB. Run ONE `lake build` at a time and nothing else heavy beside it: the module Oracle.PathsSources was killed for lack of memory twice when a test suite ran alongside. Another agent builds the engines in /home/user/wt/eng3 and runs light suites; that is fine.
+
+THE RULINGS (sketch/LANG-REFINEMENT-PLAN.0.md, section "The rulings after the fourth and fifth batches", rulings 71 to 74; sketch/DEFINITION.0.md §7 decisions 111 and 113 to 115), in this order:
+1. Ruling 71, decision 111: a `filter` in an `emit` body's member reads that member, as both engines do (`body: [{lim: 2, f: filter($.l, ..lim)}]` gives `f: [2]`). The definition records it and does not read it: `Val.landedRels` places only a term the checker can read, and the checker reads no `filter`, so `vet` takes any value of such a member. The ruling: a focused follow-up now. Extend `landedRels` (and what it needs) to place a filter outside the fragment the proofs cover, so the definition reads such a filter; the proofs stay without `sorry`. The nine cases that show it (a sibling, a bound over it, a sibling a hole fills from each node, a climb naming nothing, and more) were saved by the previous definition agent at /tmp/claude-0/-home-user/db3633b8-c10b-5a44-bcbd-1a4da32165d1/scratchpad/EmitBodyFilter.lean; read them, make them an oracle module generating rows, and confirm both engines answer every row as the definition does. Rows eh6 to eh11 of test/spec/def-path.tsv do not move (ruling 78: a filter that is itself a body element splices before it is read).
+2. Ruling 72, decision 113: both arms missing under `maybe`, `maybe($.m.b | $.m.c)` and the same with `at`, read `empty` in both engines; the definition read absence. The definition moves: absence only where every reading is dead, and a choice whose arms all name nothing is the empty choice. Rows.
+3. Ruling 73, decision 114: a relative path in a keyed `pack`'s key, `pack($.xs, _, .n)`, is `incomplete` in both engines (the key never settles, ruling 7 of C2); the definition read it where the call stands and named nothing. The definition moves to wait on such a key. Rows, in whatever mode the generated rows use for a value both engines leave incomplete (look at how existing generated rows express `incomplete` verdicts; if none can, say so and record the case in spec/README.md instead of forcing a row).
+4. Ruling 74, decision 115: `$."%a"` at the root reads the key `%a`. The definition already reads so; both engines are being moved in /home/user/wt/eng3 by another agent and today still refuse `alias_in_path`. Write the oracle cases last; do NOT make them generate rows until I message you that the engines' change has landed on the branch and tell you to merge it. If I have not messaged you by the time items 1 to 3 are committed, commit items 1 to 3, write the 115 cases in a module that is NOT yet called from the oracle's main (so nothing is generated), commit that too, and report.
+
+HOW: follow the pattern of the modules the last agent added (spec/Oracle/AtMaybe.lean, MarkedMembers.lean, PackKeyPaths.lean, Range.lean, each called from `pathRowsMid` in spec/Oracle.lean because the oracle's `main` is at the compiler's nesting limit). Regenerate with `make spec` from the worktree root (it runs `lake build` and every `lake exe oracle ...` and ends with a drift check); every generated row must be answered by both engines: `cd ts && npx tsc --build --force src test && AONTU_SPEC_SHARES=1 node --test --test-name-pattern='def-' dist-test/spec.test.js` and `cd go && go test -run 'TestSpec/def-' -count=1 .`. A disagreement between the definition and an engine is a question for me, never baselined from one side; a disagreement between the two engines likewise. Decision records: append a short "**Built 2026-12-03**: ..." sentence to decisions 111, 113, 114 (and 115 when done) in sketch/DEFINITION.0.md; do not renumber or edit anything else there, and do not edit sketch/LANG-REFINEMENT-PLAN.0.md. spec/README.md: remove from its gap list the entries these rulings close, leaving the ones still open. docs/tutorial-definition.md quotes Lean sources and a docs test checks the quotes: if you change a quoted definition, bring the quote along (the test tells you which). CHANGELOG.md: one entry under "## Unreleased" for the definition's moves. Gates before each commit: `lake build` clean with no `sorry`, `make spec` with no drift, both engines' def rows, `make comments`, and once at the end `make quick`. Commit per item on wt/def3, each message ending in these two lines exactly:
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01U5hnDjnrHskPU9Y6yz8gF3
+Do not push. Do not touch /home/user/aontu or other worktrees.
+
+PROGRESS: append one line to /tmp/claude-0/-home-user/db3633b8-c10b-5a44-bcbd-1a4da32165d1/scratchpad/progress/def3.log at least every 30 seconds while anything runs, with the item and a percentage ("DEF3 item1 lake build 40%"); "DEF3 <item> COMMITTED <sha>" at each commit; "DEF3 DONE 100%" at the end; "DEF3 QUESTION: ..." for anything that needs my ruling, then continue with the next item.
+
+REPORT at the end: per item what moved in the definition (files, definitions, theorems), the rows generated and that both engines answer them, the gates run, any disagreement found, and your recommendation on each open question.
+```
+
+## 2026-12-03 10:00:00 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+The engines' change for decision 115 has landed on the branch: `$."%a"` at the root now reads the key `%a` in both engines, only the bare `%a` names the alias, and `%a = 5` with `x: $."%a"` is `no_path` (a quoted segment never falls back to the alias). When you reach item 4, first run `git merge --no-edit claude/happy-sagan-unfzdd` in your worktree (head dc645250; it touches ts/src/val/RefVal.ts, ts/src/lang.ts, go/ref.go, go/clone.go, go/lang.go, test/spec/alias.tsv and cursor.tsv, docs, and ts/dist, so rebuild ts with the forced build before running the engines' rows), then make the 115 cases generate rows and check both engines answer them as the definition does. Carry on with items 1 to 3 as you are; no reply needed.
+```
+
+## 2026-12-03 10:20:00 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+One more engines' commit landed on the branch, so the head to merge before item 4 is now 4333aaca: a reference's printed form quotes a segment spelled as an alias name (`$."%a"` prints as `$."%a"`, in canon, error frames and sites), with rows. If you already merged dc645250, merge again; `git merge --no-edit claude/happy-sagan-unfzdd` brings it. Rebuild ts with the forced build before the engines' rows. No reply needed.
+```
+
 ## 2026-12-01 23:49:07 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
 
 ```text
@@ -2843,6 +2884,12 @@ aontu: Merge only
 
 ```text
 status?
+```
+
+## 2026-12-03 15:00:00 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+One review finding on your item 3 (decision 117, formerly 114; the branch renumbered this batch's decisions 116 to 118 after main recorded its own 113 to 115, including the oracle headers and your Lean comments, so merge the branch first: `git merge --no-edit claude/happy-sagan-unfzdd` in /home/user/wt/def3, head b9c63985, then rebuild ts with the forced build). The finding, on spec/Aontu/Verdict.lean around line 2935: `resolveD` makes a keyed `pack` whose key holds a relative path the waiting term unconditionally, before the input is inspected, so for an empty input the definition reports incomplete where the engines are valid: `n: "k"` with `out: pack([], _, .n)` against data `out: {}` is `valid` in both engines (the key is never evaluated), and the same for an empty map input. Verify the claim first by running both engines on those two documents (vet with the data) and the definition's current reading, then fix: wait only after resolving the input and finding members whose keys need evaluating; an empty list or map, and I'd expect an input that is itself still waiting, keep their present readings. Extend the proofs, add rows to spec/Oracle/PackKeyWaits.lean for the empty list and the empty map (and a one-member input beside them), regenerate (`make spec`, alone: nothing heavy of mine runs now), check both engines answer every row, run `make comments` and `make quick`, commit on wt/def3 with the trailers, log progress to def3.log, and report with the rows' agreed answers. Do not push.
 ```
 
 ## 2026-12-03 09:28:38 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF

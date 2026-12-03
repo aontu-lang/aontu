@@ -7134,7 +7134,9 @@ data is no bag or a list holds anything but a string. A `pack` with a key,
 read as at the place the instance would take under the member's own key
 or index (`Val.segMembers`), the template read under that string, the
 instances of a repeated string met, waits while any member's key waits,
-and is `nil` where a key is no string (task C2, rulings 5 to 8). An `emit` is the
+and for good where the data has a member and the key reads the output
+it makes through a relative path, which only such a key keeps, and is
+`nil` where a key is no string (task C2, rulings 5 to 8). An `emit` is the
 list of the pieces its table makes of each member of its selection, in
 the order `Val.members` reads them, its `match`es read for no member and
 its bodies for the member, each hole and each reference into the node
@@ -7171,9 +7173,10 @@ member's index or key below the call, and a `filter`'s condition where
 the member it tries lands, under its key or at the index it takes among
 those kept. A term read with no position keeps its keys as written, and
 a selection whose arms hold a key, a call or a generator whose arguments
-hold one, and a `filter` whose condition does stay as written too, so
-that a path copies them to be read where it lands, but a `relate`,
-whose value no argument decides. A size over a term
+hold one, and a `filter` whose condition does, or holds a relative path
+an `emit`'s table keeps (`Val.holdsUp`), stay as written
+too, so that a path copies them to be read where it lands, but a
+`relate`, whose value no argument decides. A size over a term
 outside `len`'s domain (`Val.unsized`) is the atom that admits nothing,
 as a bound over one is (`bndOf`), so that both refuse at the meet. A
 trial both ports build as they read it is `nil` where an argument they
@@ -7209,7 +7212,7 @@ def resolveD (ds : Decls) (b : Option Val) (here : Option (List Step)) : Val →
   | .filter s c =>
     let s' := resolveD ds b here s
     if ds.clashes s' then .nil else
-    if here.isNone && c.holdsKey then .filter s' c else
+    if here.isNone && (c.holdsKey || c.holdsUp) then .filter s' c else
     if ds.filterWaits s' then
       if (normaliseD ds s').isAbsent then .absent else if (normaliseD ds s').dead then .nil
       else .filter s' (resolveD ds none none c)
@@ -11795,18 +11798,22 @@ there:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
-def Val.landedRels (root : Val) (base p : List Seg) : List Val :=
+def Val.landedRels (root : Val) (wide : Bool) (base p : List Seg) : List Val :=
   ((root.at p).getD .any).positions.filterMap fun q =>
     match root.at (p ++ q) with
     | some u =>
-      if u.relLeaf && ((u.placed (base ++ p ++ q)).neutral).checkableAB then
+      if u.relLeaf && (wide || ((u.placed (base ++ p ++ q)).neutral).checkableAB) then
         root.putW (p ++ q) (u.placed (base ++ p ++ q)).neutral
       else none
     | none => none
 ```
 
 The tree keeps such a path as written until then, since reading paths
-as names leaves a relative one alone (`Val.pathsToAliases`).
+as names leaves a relative one alone (`Val.pathsToAliases`). A `filter`
+in a member of the body, `{lim: 2, f: filter($.l, ..lim)}`, lands the
+same way: the table that holds one stays as written, the reading keeps
+the filter whose condition holds a relative path, and `wide` places it
+though the checker can't read it, since the `emit` holds it already.
 
 A named table, `%T = emit(_, t)`, keeps its generators in the body its
 name declares, so the definition reads that body through the name

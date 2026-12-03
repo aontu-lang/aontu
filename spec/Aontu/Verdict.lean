@@ -1624,6 +1624,10 @@ a call, a selection or a `filter`. -/
 def Val.unmade : Val → Bool :=
   Val.holds fun | .call _ _ | .select _ _ _ | .filter _ _ => true | _ => false
 
+/-- Whether a term holds a relative path, which only a template a reading
+keeps as written still holds, read where the template lands. -/
+def Val.holdsUp (v : Val) : Bool := v.paths.any fun | .up _ :: _ => true | _ => false
+
 /-- Whether a term is a `key(n)`. -/
 def Val.isKeyUp : Val → Bool
   | .keyUp _ => true
@@ -1758,13 +1762,20 @@ def missingTopArms (ds : Decls) : List (ℕ × Val) → Bool
   termination_by structural arms => arms
 end
 
+/-- Whether every arm of a choice holds a reference at its top that
+names nothing. -/
+def missingAllArms (ds : Decls) : List (ℕ × Val) → Bool
+  | [] => true
+  | (_, a) :: arms => a.missingTop ds && missingAllArms ds arms
+
 mutual
 /-- The top of `maybe`'s argument with each reference that names
-nothing read as `w`. -/
+nothing read as `w`, but a choice whose arms all name nothing, which is
+the empty choice whatever they read as (decision 116). -/
 def fillTop (ds : Decls) (w : Val) : Val → Val
   | .alias n => if (ds.bodies n).isEmpty then w else .alias n
   | .meet a b => .meet (fillTop ds w a) (fillTop ds w b)
-  | .or arms => .or (fillTopArms ds w arms)
+  | .or arms => if missingAllArms ds arms then .nil else .or (fillTopArms ds w arms)
   | .ride k v r => .ride k (fillTop ds w v) r
   | .link v lt => .link (fillTop ds w v) lt
   | v => v
@@ -2791,7 +2802,9 @@ data is no bag or a list holds anything but a string. A `pack` with a key,
 read as at the place the instance would take under the member's own key
 or index (`Val.segMembers`), the template read under that string, the
 instances of a repeated string met, waits while any member's key waits,
-and is `nil` where a key is no string (task C2, rulings 5 to 8). An `emit` is the
+and for good where the data has a member and the key reads the output
+it makes through a relative path, which only such a key keeps, and is
+`nil` where a key is no string (task C2, rulings 5 to 8). An `emit` is the
 list of the pieces its table makes of each member of its selection, in
 the order `Val.members` reads them, its `match`es read for no member and
 its bodies for the member, each hole and each reference into the node
@@ -2828,9 +2841,10 @@ member's index or key below the call, and a `filter`'s condition where
 the member it tries lands, under its key or at the index it takes among
 those kept. A term read with no position keeps its keys as written, and
 a selection whose arms hold a key, a call or a generator whose arguments
-hold one, and a `filter` whose condition does stay as written too, so
-that a path copies them to be read where it lands, but a `relate`,
-whose value no argument decides. A size over a term
+hold one, and a `filter` whose condition does, or holds a relative path
+an `emit`'s table keeps (`Val.holdsUp`), stay as written
+too, so that a path copies them to be read where it lands, but a
+`relate`, whose value no argument decides. A size over a term
 outside `len`'s domain (`Val.unsized`) is the atom that admits nothing,
 as a bound over one is (`bndOf`), so that both refuse at the meet. A
 trial both ports build as they read it is `nil` where an argument they
@@ -2866,7 +2880,7 @@ def resolveD (ds : Decls) (b : Option Val) (here : Option (List Step)) : Val →
   | .filter s c =>
     let s' := resolveD ds b here s
     if ds.clashes s' then .nil else
-    if here.isNone && c.holdsKey then .filter s' c else
+    if here.isNone && (c.holdsKey || c.holdsUp) then .filter s' c else
     if ds.filterWaits s' then
       if (normaliseD ds s').isAbsent then .absent else if (normaliseD ds s').dead then .nil
       else .filter s' (resolveD ds none none c)
@@ -2920,6 +2934,7 @@ def resolveD (ds : Decls) (b : Option Val) (here : Option (List Step)) : Val →
         .call .pack [resolveD ds b here d, t, k] else
       match (normaliseD ds (resolveD ds b here d)).armRead.segMembers ds with
       | some ms =>
+        if k.holdsUp && !ms.isEmpty then Val.waiting else
         if (ms.map fun m => resolveD ds (some m.2) (stepped here (.seg m.1)) k).any (·.pending ds) then
           .call .pack [resolveD ds b here d, t, k]
         else
@@ -3067,17 +3082,24 @@ def atWaitTopArms (ds : Decls) (b : Option Val) (here : Option (List Step)) : Li
   termination_by structural arms => arms
 
 /-- The top of `maybe`'s argument `v`, read, `r` its reading, with each
-`at` there that names nothing so read as `w`. -/
+`at` there that names nothing so read as `w`, but a choice whose arms
+all name nothing, which is the empty choice (decision 116). -/
 def fillAtD (ds : Decls) (b : Option Val) (here : Option (List Step)) (w : Val) : Val → Val → Val
   | .call .at (d :: ks), r =>
     if atMissD ds b here d || (resolveD ds b here d).missingTop ds ||
       ds.atMisses (resolveD ds b here d) (resolveItems ds b here ks) then w else r
   | .meet a c, _ => .meet (fillAtD ds b here w a (resolveD ds b here a)) (fillAtD ds b here w c (resolveD ds b here c))
-  | .or arms, _ => .or (fillAtArms ds b here w arms)
+  | .or arms, _ => if missAtAllArms ds b here arms then .nil else .or (fillAtArms ds b here w arms)
   | .ride k v rr, _ => .ride k (fillAtD ds b here w v (resolveD ds b here v)) rr
   | .link v lt, _ => .link (fillAtD ds b here w v (resolveD ds b here v)) lt
   | _, r => r
   termination_by structural v => v
+
+def missAtAllArms (ds : Decls) (b : Option Val) (here : Option (List Step)) : List (ℕ × Val) → Bool
+  | [] => true
+  | (_, a) :: arms =>
+    (atMissTopD ds b here a || (resolveD ds b here a).missingTop ds) && missAtAllArms ds b here arms
+  termination_by structural arms => arms
 
 def fillAtArms (ds : Decls) (b : Option Val) (here : Option (List Step)) (w : Val) :
     List (ℕ × Val) → List (ℕ × Val)
@@ -4949,6 +4971,8 @@ theorem fillTop_checkableA {ds : Decls} {w : Val} (hw : w.CheckableA) {v : Val} 
   | meet _ _ iha ihb => simp only [fillTop]; exact .meet iha ihb
   | or _ ih =>
     simp only [fillTop]
+    split
+    · exact .nil
     refine .or fun r x hx => ?_
     obtain ⟨a, ha, rfl⟩ := mem_fillTopArms hx
     exact ih r a ha
@@ -5273,6 +5297,8 @@ theorem resolveD_emits_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.Che
       split
       · rename_i ms hms
         have hn := normaliseD_checkableA hd (ih1 d (by simp) (here := here) hb)
+        split
+        · exact Val.waiting_checkableA
         split
         · exact hcall
         split

@@ -8,6 +8,20 @@ each change affects.
 
 ## Unreleased
 
+### A quoted root segment reads the key
+
+Both ports (ruling 74, the definition's decision 118). `$."%a"` reads
+the key `%a` at the root, as `$.p."%a"` already did below it, where
+both engines refused it as `alias_in_path`; `$."%a".b` reads on from
+it. It never reads the alias of that name, so with only `%a = 5`
+declared it is `no_path`. Only the bare `%a` names the alias, and
+`$.%a` stays refused. Rename allows a new name starting with `%` at the
+root too, written in quotes. A reference's printed form, in canon, an
+error's frame, `model why` and the language servers' sites, now quotes a
+segment spelled as an alias name, `$. The four grammars admit a quoted segment, so the printed form parses under them."%a"` and `$.p."%a"`, where it
+printed `$.%a`, so the printed form reads back as the same key.
+
+
 ### A path in a `match` result not taken, and under `when` and `nof`, has to name something
 
 #984, ruling 107. Both ports. Every path a document writes has to name
@@ -680,8 +694,21 @@ the template of `pack(d, t, k)` reads where each child lands. A refused
 key under `maybe` (decision 109) and a quoted segment such as
 `$.p."%a"` (decision 112) needed no change in the definition. Rows am,
 mk, kp, rk and qs of `test/spec/def-path.tsv` hold the definition and
-both engines to these. A `filter` in an `emit` body's member
-(decision 111) is not yet read by the definition.
+both engines to these.
+
+### The definition reads a `filter` in an `emit` body's member, an empty choice under `maybe` and a `pack` key that reads its own output
+
+In the definition, decisions 111, 116 and 117. A `filter` in a member of an
+`emit` body reads that member, as both engines read it, so
+`body: [{lim: 2, f: filter($.l, ..lim)}]` gives `f: [2]`. A choice under
+`maybe` whose arms all name nothing, `maybe($.m.b | $.m.c)` or the same
+with `at`, is the empty choice, not absence, as both engines read it.
+A relative path in a keyed `pack`'s key reads from the child's place,
+so `pack($.xs, _, .n)` waits, `incomplete`, and `..n` reads beside the
+call, as both engines read them. A quoted segment at the root,
+`$."%a"`, needed no change in the definition (decision 118). Rows ef,
+me, kw and qr of `test/spec/def-path.tsv` hold the definition and both
+engines to these.
 
 ### `range`: a loop driven by a number
 
