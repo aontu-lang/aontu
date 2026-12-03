@@ -96,7 +96,7 @@ ref ::= "$" ( "." segment )+ | ( "." segment )+
 
 # No `-`: it is not a bare-text character (test/spec/op-chars.tsv pins
 # `a:6-2` as a parse error), so admitting it over-approximated.
-segment ::= ( [a-zA-Z0-9_] )+
+segment ::= ( [a-zA-Z0-9_] )+ | string
 
 # The placeholder: a hole a call is filled through. BARE
 # only -- `"_"` is an ordinary string, and a longer bare word
