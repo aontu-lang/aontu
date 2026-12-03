@@ -3811,7 +3811,9 @@ until the phase that encodes it lands.
    in both, `f: [2]`. The definition leaves that filter undecided, so
    `vet` takes any `f`: `Val.landedRels` places only a term the checker
    can read, and it reads no `filter`. The nine cases that show it wait
-   with no row.
+   with no row. **Ruled 2026-12-02 (the project's owner): a focused
+   follow-up now**: `Val.landedRels` places a filter outside the fragment
+   the proofs cover, and the nine cases become generated rows.
 112. **A quoted path segment that starts with `%`.** Raised 2026-11-28
    by rename's name check (LS7 of the plan): TypeScript refused
    `$.p."%a"` as `alias_in_path`, and Go read it as the member named
@@ -3824,6 +3826,27 @@ until the phase that encodes it lands.
    engines to it below the root. At the root `$."%a"` the definition
    reads the key `%a`, where both engines keep `alias_in_path`, the
    alias slot; that reading has no row.
+
+113. **Both arms missing under `maybe`.** Raised 2026-11-30 by the
+   definition's agent while building decision 108: `maybe($.m.b | $.m.c)`,
+   and the same with `at`, is absence in the definition and `empty` in
+   both engines, a disjunction with no arm left. **Ruled 2026-12-02 (the
+   project's owner): the engines' reading, `empty`.** The definition
+   moves: absence only where every reading is dead, and a choice whose
+   arms all name nothing is the empty choice. Rows follow with the move.
+114. **A relative path in a keyed `pack`'s key.** Raised 2026-11-30 by
+   the same work: `pack($.xs, _, .n)` names nothing in the definition,
+   which reads the key where the call stands, and is `incomplete` in
+   both engines, where ruling 7 of C2 has the key settle for every
+   member. **Ruled 2026-12-02 (the project's owner): the engines'
+   reading.** The definition moves to wait on such a key. Rows follow.
+115. **`$."%a"` at the root.** Raised 2026-11-30 under decision 112: the
+   definition reads the key `%a`, and both engines refuse
+   `alias_in_path`, the alias slot. **Ruled 2026-12-02 (the project's
+   owner): the key `%a` is read.** Both engines move: a quoted segment
+   is verbatim at the root too, so only the bare `%a` names the alias;
+   the definition already reads so, and the row lands when the engines
+   agree.
 
 ## 8. Risks
 

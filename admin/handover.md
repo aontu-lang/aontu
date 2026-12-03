@@ -301,15 +301,12 @@ plan's progress note of its task, and is the maintainer's to change.
 - **`pack`'s key:** absence from `maybe` in `k` refuses the call rather
   than leaving the member out; `key(0)` in `t` reads the new key, not
   the member's; three arguments were `func_arity` and are now read.
-- **The definition:** decision 111, a filter in an `emit` body's member,
-  is recorded and not read: the checker places no filter outside the
-  proven fragment, so `vet` takes any value of such a member, and nine
-  cases wait with no row. Both arms missing under `maybe` are absence in
-  the definition and `empty` in both engines; a relative path in a keyed
-  `pack`'s key names nothing in the definition and is `incomplete` in
-  both engines; `$."%a"` at the root is the key in the definition and
-  `alias_in_path` in both engines. The definition models no budget, so
-  `range` has none there. Each is recorded in `spec/README.md`.
+- **The definition:** ruled 2026-12-02 (rulings 71 to 85 of the plan,
+  decisions 113 to 115): the follow-up for decision 111, both arms
+  missing under `maybe` as `empty`, a keyed `pack`'s relative key path
+  waiting, and `$."%a"` at the root reading the key in both engines are
+  being built. The definition models no budget, so `range` has none
+  there.
 - **`aontu:num`:** PascalCase members; the names up to 32 bits are
   `integer` alone, so they refuse a `0d` value; `Float32` bounds the
   magnitude only; `name-a-reusable-constraint.md` keeps its hand-written
@@ -335,9 +332,8 @@ plan's progress note of its task, and is the maintainer's to change.
 
 ## Next
 
-By ruling 66, C3 and C5 follow when their `key()` issues clear. Of the
-definition, decision 111 and the three readings above are the work most
-worth a ruling first. CG3 and CG5 go
+By ruling 85, the rulings of 2026-12-02 are built first, in one batch;
+then C3 and C5, if their `key()` issues are clear. CG3 and CG5 go
 once the maintainer supplies the scope and the access; BT3 once ST5
 exists; the pins, and the input and output tasks after them, once the
 parser is released. The 129 open issues each have their place in

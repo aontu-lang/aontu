@@ -2942,6 +2942,65 @@ those the definition records name its decision.
     lands with its `errcodes.tsv` row. The other choice left `fmt`
     rewriting such a file as aontu text.
 
+## The rulings after the fourth and fifth batches
+
+Put to the maintainer on 2026-12-01, from what the fourth and fifth
+batches settled in the building and what the definition's agent found,
+and ruled on 2026-12-02 in four rounds of question dialogs. Each names
+its task; those the definition records name its decision.
+
+71. **Decision 111 in the definition.** The definition records a
+    `filter` in an `emit` body's member reading that member, and its
+    checker places no filter, so `vet` takes any value of such a member.
+    Ruled: a focused follow-up now: `Val.landedRels` places a filter
+    outside the fragment the proofs cover, and the nine saved cases
+    become generated rows. The other readings left the gap recorded, or
+    reversed ruling 55.
+72. **Both arms missing under `maybe`**, `maybe($.m.b | $.m.c)` and the
+    same with `at`. Ruled: the engines' reading, `empty`: a disjunction
+    with no arm left is empty, and the definition moves, its rule
+    becoming absence only where every reading is dead. The definition
+    records it as its decision 113.
+73. **A relative path in a keyed `pack`'s key**, `pack($.xs, _, .n)`.
+    Ruled: the engines' reading, the key waits (`incomplete`), as
+    ruling 7 has a key settle for every member; the definition moves to
+    wait on such a key. The definition records it as its decision 114.
+74. **`$."%a"` at the root.** Ruled: the key `%a` is read, as the
+    definition reads it; both engines move, a quoted segment being
+    verbatim at the root too, so only the bare `%a` names the alias,
+    with rows. The definition records it as its decision 115.
+75. **An address with a quoted segment**, `path($.p."%a")` and a
+    `reaches` endpoint. Ruled: stays refused; the address grammar has no
+    quoting, and a key that needs quoting is read by reference.
+76. **A relative path in a `filter` pattern**, `{a: above(.b)}`. Ruled:
+    stays as the reference says, naming nothing; `at(_, b)` reads the
+    member. C6 and C8 as built.
+77. **`maybe(at(upper($.gone), a))`.** Ruled: stays `no_path`; `maybe`
+    forgives a step that names nothing and missing data, and nothing
+    else. C1 as built under decision 109.
+78. **Rows eh6 to eh11.** Ruled: confirmed as built: a spliced piece
+    waits for no member, however wrapped; only a map's members wait. The
+    rows and the note under ruling 55 stand.
+79. **`model get -c` on a data operand.** Ruled: stays as built, printing
+    the canonical form; only `fmt` and the bare `--canon` refuse
+    (ruling 70).
+80. **`fmt` on a generator in a `.yaml` or `.toml` file.** Ruled: stays
+    formatted; a file whose marker lines carry aontu is source to `fmt`.
+81. **The language servers' include root.** Ruled: both bounds stay: the
+    root is the workspace's or the initialization option's, and a
+    document with no folder on disk resolves a relative include from the
+    working directory.
+82. **The error frame of a staged call.** Ruled: the written form
+    everywhere, Go's generators included.
+83. **`range`'s five choices.** Ruled: accepted as built: a negative
+    count and a lossy literal are `func_arg`, the budget counts once for
+    each place and count, no start and no step, and a raised budget is a
+    `vet` row's profile.
+84. **`range` in the definition.** Ruled: no budget there;
+    `test/spec/budget.tsv` holds the boundary from both sides.
+85. **What comes next.** Ruled: these rulings first, in one batch; then
+    C3 and C5 if their `key()` issues are clear.
+
 ## Where the plan meets the decision records
 
 On 2026-11-24 the owner asked that every decision record be confirmed
