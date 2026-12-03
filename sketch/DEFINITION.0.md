@@ -4254,7 +4254,13 @@ until the phase that encodes it lands.
    so a `key(n)` there reads where that line stands, and pins neither
    reading. **Ruled 2026-12-03 (the project's owner): the emit's place.**
    The definition moves, with rows for `key(0)` to `key(2)`, alone and
-   inside `each`.
+   inside `each`. **Built 2026-12-03**: `Val.keysAt` reads each
+   replacement's value where the replace map stands before
+   `Val.replacedElem` writes it into a line, `key(0)` as the
+   replacement's own key and `key(n)` `n` levels above the map, and
+   `index(n)` at the same levels, so `index(0)` is an error; rows rq0
+   to rq62 of `test/spec/def-path.tsv` hold both engines to `key(0)` to
+   `key(2)` and to `index`, alone and inside `each`.
 
 ## 8. Risks
 

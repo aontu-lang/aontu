@@ -8,7 +8,7 @@ each change affects.
 
 ## Unreleased
 
-### The definition holds `index` and `outer`
+### The definition holds `index`, `outer` and a `key()` in a `replace` value
 
 Rulings 90 and 91. The definition. `index(up)`, a call of `Fn.index` in
 `spec/Aontu/Arith.lean`, reads where it stands as `key(up)` does
@@ -27,6 +27,15 @@ not written as an integer of no sign, and a named table whose body holds
 such an `outer`, where it is used, are the schema's error
 (`Val.outerFree`). Rows ou0 to ou113 hold both engines to it, and both
 answer every one as the definition does.
+
+A `key(n)` in an `emit` template's `replace` value now reads where the
+replace map stands, at the emit's place (decision 119), as both engines
+read it since #1154: `Val.keysAt` reads `key(0)` as the replacement's
+own key and `key(n)` `n` levels above the map before the value is
+written into its line, and `index(n)` at the same levels, so
+`index(0)` is the schema's error. The definition read such a `key(n)`
+where the line stands, and pinned neither reading. Rows rq0 to rq62
+hold both engines to it, alone and inside `each`.
 
 ### `outer`: the member of an enclosing generator
 

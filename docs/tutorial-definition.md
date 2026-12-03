@@ -12478,9 +12478,13 @@ empty or stands in no literal line, where `replace` is no map, and
 where `esc` names no convention. Rows
 ep0 on hold templates written in place, and eq0 on named ones, a walk
 among them, and both engines answer every one as the definition does.
-A `key(n)` in a replacement's value reads where its line stands, where
-both engines read `key(0)` as the replacement's own key and read
-`key(1)` apart, which #786 tracks, and no row holds one.
+A `key(n)` in a replacement's value reads where the `replace` map
+stands, at the emit's place, before the line is written
+(`Val.keysAt`): `key(0)` is the replacement's own key, `key(1)` the
+emit's own key or position and `key(2)` the key above it, inside
+another generator too. An `index(n)` there reads the same levels, so
+`index(0)`, a map's key, is an error. Rows rq0 on hold both, and both
+engines answer every one as the definition does.
 
 The definition doesn't yet read a reference into the node inside an
 `each`, a `pack` or a `filter`'s condition in a body. It leaves a body whose spread holds a
