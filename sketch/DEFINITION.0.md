@@ -3674,9 +3674,20 @@ until the phase that encodes it lands.
    in the argument of any call and outside one, so
    `open() & close({x: 1})` is an error, where all three answered
    `valid`. `open()` still lifts a seal that reaches it another way:
-   `b: open() & $.a` over `a: close({x: 1})` stays valid. **Not yet
-   built**: both ports and the definition move, and the rows that hold
-   such a meet as `valid` change with them.
+   `b: open() & $.a` over `a: close({x: 1})` stays valid. **Ruled
+   further 2026-12-03 (the project's owner)**, on three choices the
+   building needs. The meet is a conflict where it stands, as `1 & 2`
+   is: an error at a place of its own, and in an arm of a choice it
+   fails that arm alone, so `v: (open() & close({x: 1})) | string` is
+   left with `string`. Its code is `seal_clash`, class `conflict`. And
+   only the operands of one written `&` chain clash, parentheses
+   included, as in `open() & ({x: 1} & close())`. Two maps' members at
+   one key, `v: {x: open()} & {x: close({y: 1})}`, and a template's
+   `open()` over a member's `close()`,
+   `v: {m: close({y: 1}), &: open()}`, stay valid, and so does a
+   name's body met with a map, `%T & {x: open()}`. **Not yet built**:
+   both ports and the definition move, and the rows that hold such a
+   meet as `valid` change with them.
 98. **A bare `close()` and the value its place ends up with.** Raised by
    #998: `a: close() & $.b` and `a: close() & copy($.b)` seal the value
    the place ends up with in both ports, and a copy of the place with
@@ -4241,6 +4252,91 @@ until the phase that encodes it lands.
    engines to the key `%a` read at the root, beside a declared `%a`,
    which only the bare `%a` names, and to nothing named where no such
    key is.
+119. **A spread's template that arrives by a name or a path, under
+   `close()`.** Raised by #1124 while building ruling 105. `close()`
+   seals a spread's template written as a map or a list, and both
+   ports leave one open that arrives another way, by a name, a path, a
+   meet of two maps or a call such as `copy`: with
+   `%T = {a: integer}`, `v: close([&: %T])` takes
+   `{"v": [{"a": 1, "b": 2}]}`, where a member that arrives so,
+   `v: close({k: %T})`, is sealed. The definition has no reading for
+   either position, since its reader seals literal containers only.
+   **Ruled 2026-12-03 (the project's owner): sealed however it
+   arrives**, as a member is. `close({items: [&: %Item]})` holds each
+   element to the keys `%Item` declares, and `open(%Item)` as the
+   template keeps them open. **Not yet built**: both ports and the
+   definition move, and it changes what documents in use admit.
+120. **A call on text over a default a meet folds away.** Raised by
+   #1118 while building ruling 113. `upper` refuses a default:
+   `x: upper($.p)` over `p: *"a"` is an error in all three, and so it
+   is over a written `*"a" | "a"` and over `*"a" & *"a"`. Where a meet
+   folds the default away, `p: *"a" & ("a" | integer)`, both ports
+   compute `"A"` and the definition still refuses. **Ruled 2026-12-03
+   (the project's owner): by value**, ruling 113 carried to the calls
+   on text. `upper`, `lower` and the other calls on text read a term
+   whose arms all hold one value as that value, a lone default among
+   them, so each of those computes. **Not yet built**: both ports and
+   the definition move, and rows po135 to po140 and ov114 to ov116 of
+   `test/spec/def-path.tsv`, which hold the refusal, move with them.
+121. **A generator beside a bare `close()`.** Raised by #1128, what is
+   left of ruling 98. `a: close() & each([1], {x: 1})` takes
+   `{"a": [{"x": 1, "y": 2}]}` in all three, and so does a `pack`
+   beside the directive, where `close(each([1], {x: 1}))`, the
+   generator as the argument, refuses the extra key in both ports.
+   **Ruled 2026-12-03 (the project's owner): it seals them.** The
+   value the place ends up with is the generated one, so a bare
+   `close()` seals what a generator makes at its place, as ruling 98's
+   words have it. **Not yet built**: both ports and the definition
+   move. The four other items of #1128 follow ruling 98 as it stands.
+122. **A field of a node inside a disjunction, in `view`.** Raised by
+   #1134, from the review of ruling 102's pull request. `aontu view`
+   draws an edge whose end is a node inside a disjunction (rulings 94
+   and 102), and reads no field of such a node: for
+   `x: *{title: "Worker", d: relate() & path($.b)} | 1`,
+   `--label title` labels the node `x` and reports the loss
+   `unresolved_field`, in both ports. **Ruled 2026-12-03 (the
+   project's owner): a field reads what generation writes.** Through
+   a default it reads the default's value. Where no arm is preferred
+   it reads the value every arm holds, and stays `unresolved_field`
+   where the arms differ. It holds for every option that names a
+   field. **Not yet built**: both ports move.
+123. **A generator's template in a `match` result not taken.** Raised
+   by #1147 while building ruling 107. Such a generator makes no
+   member, so both ports read none of the relative paths its template
+   writes. The definition reads every result of a selection at the
+   members the tree holds where the selection stands, so the template
+   is read at each member the result taken holds:
+   `x: match(1, 2, each([1], {v: .b}), [{}])` is `valid` in both ports
+   and an `error` in the definition, since `{}` has no `b`. **Ruled
+   2026-12-03 (the project's owner): the definition moves.** A
+   template nothing instantiates is left unread. **Not yet built** in
+   the definition; neither port moves.
+124. **A path into a place whose `match` the schema leaves to the
+   data.** Raised by #1142 while building ruling 107. Where the schema
+   leaves a `match`'s scrutinee open, as `k: integer` does, the
+   definition reads every path into the match's place as naming
+   nothing, so the document is the schema's `error` whatever the data
+   is, `y: $.x.d` beside `x: match($.k, 2, {a: 1}, {a: 1}) & {d: 1}`
+   among them, which both ports accept. And a path nothing supplies,
+   `x: match($.k, 2, {a: $.zz}, {a: 1})`, is `invalid` in both ports
+   once the data gives `k`, where the definition says `error`.
+   **Ruled 2026-12-03 (the project's owner): both sides move.** The
+   definition reads a place that holds an undecided `match` as holding
+   what its sibling terms and the match's results supply. A path
+   nothing supplies whatever the data is stays the schema's `error`,
+   as ruling 107 has it for a `match` the schema settles, and both
+   ports move to say so. **Not yet built.**
+125. **A disjunction inside a `match` result.** Raised by #1143 while
+   building ruling 107. Written at a member, `x: {a: .d | "z"}`, an
+   arm whose path names nothing drops out in all three, and the member
+   is `"z"`. Inside a result of a `match`,
+   `x: match(1, 1, {a: .d | "z"}, 3)`, both ports still let the arm
+   drop out, and the definition makes the document an `error`, the
+   result taken or not. **Ruled 2026-12-03 (the project's owner): the
+   definition moves.** A result's choices read as a member's do: an
+   arm whose path names nothing drops out. **Not yet built** in the
+   definition; neither port moves. #1143's second half, a `filter`
+   inside a lone default, is no part of this ruling.
 
 ## 8. Risks
 

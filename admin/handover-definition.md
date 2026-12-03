@@ -1,6 +1,6 @@
 # Handover: the Lean definition
 
-Where the work on aontu's Lean definition stands on 2026-12-01, and what
+Where the work on aontu's Lean definition stands on 2026-12-03, and what
 whoever takes it on needs to know. The plan is
 [`sketch/DEFINITION.0.md`](../sketch/DEFINITION.0.md): its phases (§5),
 its decisions and rulings (§7) and its risks. This note is the state of
@@ -11,15 +11,15 @@ and the merged pull requests stay current, and this note does not.
 
 ## Where it stands
 
-- **Shared rows generated from the definition:** 42,812 of the 54,709
-  rows in `test/spec/*.tsv` (78.3 %) are written by the oracle into the
+- **Shared rows generated from the definition:** 42,956 of the 54,999
+  rows in `test/spec/*.tsv` (78.1 %) are written by the oracle into the
   fourteen `test/spec/def-*.tsv` files, and both engines answer every
   one as the definition does. The ledger, `spec/ledger.tsv`, is empty.
   The share falls a little whenever engine work adds hand-written rows
   faster than the definition adds generated ones.
-- **The definition:** 25 modules in `spec/Aontu/`, 36,903 lines and
-  1,235 theorems, none resting on `sorry`. The oracle is
-  `spec/Oracle.lean` and 49 modules in `spec/Oracle/`, 15,474 lines.
+- **The definition:** 25 modules in `spec/Aontu/`, 37,045 lines and
+  1,237 theorems, none resting on `sorry`. The oracle is
+  `spec/Oracle.lean` and 53 modules in `spec/Oracle/`, 15,676 lines.
 - **The phases:** P0, P1, P3, P4 and P6 are marked landed. P5 and P7
   to P12 are partial. P2's row carries no status word; what is left of
   it is the seal gaps in the README's list, #1123, #1124 and #1128 among them.
@@ -32,7 +32,7 @@ state yet, with its issue, and is the place to start:
 |---|---|
 | P5, order and verdicts | of the 199 rows of `subsume.tsv` the subsume differential reads, 18 whose documents write a path, which the order doesn't read, and 44 where both engines commit and the order decides neither way (below); the proof that a verdict is independent of the order a document is written in, which the rows `od0` on and `mp0` on check by evaluation |
 | P7, the migration | rules 054 and 062, which the definition states only as meaning or not at all; 052 is stated now (ruling 100), but for the canon text of a number that is no integer and the records a disjunction's duplicate arms pool |
-| P8, calls on values | #1116 and #1117, where the mark of a parent type is lost or misplaced by a meet; #1118, `upper` over a default a meet folds away, which wants a ruling; #1119, `range` over a default, where both engines move; #1121, a list shorter than a list arm; the rest as its row in the plan lists it |
+| P8, calls on values | #1116 and #1117, where the mark of a parent type is lost or misplaced by a meet; #1118, `upper` over a default a meet folds away, ruled by value (ruling 120) and not built yet; #1119, `range` over a default, where both engines move; #1121, a list shorter than a list arm; the rest as its row in the plan lists it |
 | P9, generation | rows for a named table that names itself over a selection the data alone supplies, which the definition now answers and the oracle is too slow to generate (below); #1074; the `null-guard-generates` row of #1073 |
 | P10, names and documents | a `move` of a list's element (#668); the bundled vocabularies and the `aontu:` models as documents; #1137, what is left of the `key()` cluster and of a copy in a template (below) |
 | P11, links and relations | rows for a link in a generator's template whose data another link's template makes (below); the proof for a relation in a spread's template, which the reading answers too slowly |
@@ -101,12 +101,13 @@ when this note was written. What each track holds now:
     theorem over `Decls.readJ` instead.
   - **Left, in order:** #1074 and #1073's `null-guard-generates`, not
     started.
-- **E** (the engine side): two pull requests left open, #1095 (#984)
-  and #1096 (#983, the first half, stacked on #1095). Neither can
-  merge as it stands. **#984 is built since, as ruling 107, in a pull
-  request of its own from `main`**, by the design below, so #1095 is
-  superseded and what follows is the record of why. #1096 still wants
-  a branch of its own from `main`.
+- **E** (the engine side): two pull requests were left open, #1095
+  (#984) and #1096 (#983, the first half, stacked on #1095). Neither
+  could merge as it stood. **Both are rebuilt from `main` since.**
+  #984 is ruling 107, by the design below, and #1095 was closed on
+  2026-12-03 as superseded; what follows is the record of why. #1096's
+  Go fix is rebuilt too, with rows tr0 on of `def-path.tsv`, so #1096
+  is superseded as well.
   - **Both fail the happy path and conflict with `main`.**
     `ts/test/covcheck.test.ts` wants the ignore count at
     `ts/src/val/PrefVal.ts:412` to be 9, where the branch has 7. The
@@ -149,9 +150,9 @@ when this note was written. What each track holds now:
     with `findAt`. A trial unification must not record. It is a
     change to both engines' pass loops, not to `match` alone, and was
     not started.
-  - **Left, in order:** rework #1095 so, or rule that the narrower
-    check is the contract; then #1096; #983's second half; #1010, not
-    started.
+  - **Left, in order:** #983's second half, and the older shapes its
+    issue lists, where both engines part from the definition once the
+    data meets such a meet; #1010, not started.
   - **Merged:** #1060, #1068, #1080, #1083, #1085, #1086, #1089 and
     #1091, for ruling 91 and #1018, #1032, #971, #963 to #965, #970,
     #1071 and #1078.
@@ -280,7 +281,8 @@ The maintainer can overturn any of them:
   53, 61 and 96). Across ranks, the stray path a lone default's own
   value holds is the schema's error, as at one rank, while an arm the
   schema writes as a disjunction still just fails (#982); the comment
-  on #983 says so.
+  on #983 says so. Go's arm is built since, with rows tr0 on of
+  `def-path.tsv`.
 - **#1088**: the definition moves to the engines' `valid`. A generator
   in a spread's template reads the member's sibling as the data writes
   it (decisions 26 and 37).
@@ -304,6 +306,25 @@ rulings 113 to 115. All three are built.
 | #1108, several defaults of one value under a call: `*1 & *1`, `*1 & (1 \| string)`, `*1 \| **1` | by value: where every arm holds one value, a call reads that value, whatever the ranks and whoever wrote the arms | the definition on those; the definition and both engines on `*1 \| 1`, `*1 \| *1` and `(*1 \| integer) & 1`, which compute: built, with rows ov0 on of `def-path.tsv` |
 | #1112, a list that reaches an arm, a pattern or a condition by a name, a path, `open()` or `copy()` | its own length, however it got there, as ruling 89 reads a default | the definition for an arm and a `match` pattern, with a rule of its own; both engines for `filter`: built, with rows ol0 and om0 on of `def-path.tsv` |
 | #1107, a preferred arm that a meet or a dead arm leaves alone: `(*1 \| string) & integer` takes `2` in both engines, which one side of the meet refuses | the engines move: the arm stands with no parent type, as #1080 made `*1 \| *1` | both engines: built, with rows aa0 on of `def-path.tsv` |
+
+## What the maintainer ruled on 2026-12-03
+
+Building the rulings above left seven questions, and ruling 97 needed
+three choices before it could be built. Each was ruled on 2026-12-03
+as recommended, and each is in the plan's §7: ruling 97's choices
+under 97, and the rest as rulings 119 to 125. None is built yet.
+
+| Question | Ruled | Who moves |
+|---|---|---|
+| #997, ruling 97 in an arm of a choice: `v: (open() & close({x: 1})) \| string` | a conflict where it stands, as `1 & 2` is, so the arm drops out; the code is `seal_clash`, class `conflict` | both engines and the definition |
+| #997, what a direct meet is | only the operands of one written `&` chain, parentheses included; two maps' members at one key, and a template's `open()` over a member's `close()`, stay valid | both engines and the definition |
+| #1124, a spread's template that arrives by a name or a path under `close()` | sealed however it arrives, as a member is; `open(%T)` keeps one open | both engines and the definition |
+| #1118, `upper` over a default a meet folds away | by value, ruling 113 carried to the calls on text | both engines and the definition, with rows po135 to po140 and ov114 to ov116 of `def-path.tsv` |
+| #1128, its third item: a generator beside a bare `close()` | it seals what the generator makes | both engines and the definition |
+| #1134, a field of a node inside a disjunction, in `view` | what generation writes: a default's value, or the value every arm holds | both engines, for every option that names a field |
+| #1147, a generator's template in a `match` result not taken | a template nothing instantiates is left unread | the definition |
+| #1142, a path into a place whose `match` the schema leaves to the data | the place holds what its siblings and the match's results supply; a path nothing supplies whatever the data is stays the schema's `error` | the definition for the first, both engines for the second |
+| #1143, a disjunction inside a `match` result | read as a member's: an arm whose path names nothing drops out | the definition |
 
 ## How the work is done here
 
