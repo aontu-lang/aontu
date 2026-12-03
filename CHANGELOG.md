@@ -8,6 +8,17 @@ each change affects.
 
 ## Unreleased
 
+### A `key()` in an `emit` template's `replace` value climbs as TypeScript's does
+
+#786. Go only. A `key(n)` in a `replace` value read the replacement's
+own key twice in Go, so it climbed one level less than in TypeScript:
+`a: { o: emit([{}], {match: {}, replace: {K: key(1)}, body: ["K"]}) }`
+gave `["K"]` in Go and `["o"]` in TypeScript. Go now reads it as
+TypeScript does, as a map member's `key(n)` reads anywhere else, with
+the replace map standing at the emit's place: `key(0)` is `K`,
+`key(1)` is `o` and `key(2)` is `a`, in rows `emit-replace-key-0` to
+`emit-replace-key-2` of `test/spec/gen-emit.tsv`.
+
 ### A quoted root segment reads the key
 
 Both ports (ruling 74, the definition's decision 118). `$."%a"` reads
