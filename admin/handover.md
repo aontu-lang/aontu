@@ -154,6 +154,11 @@ Each was found on the way to something else, and none is in an issue.
 13. **The error path of a refused `key("x")` in an emit's `replace`
     value differs**: `$.a.o.0.replace.K` in TypeScript, `$.a.o.K` in Go,
     after #786's fix; no row pins it.
+    Fixed: ruling 89; both ports report the refusal at the replacement's
+    place, `$.a.o.K`, as the clone at the place of the emit in
+    `replacements` of `ts/src/val/EmitFuncVal.ts` already did, and rows
+    `emit-replace-key-refused-path` and `-in-each` of
+    `test/spec/gen-emit.tsv` pin the whole message in both.
 
 ## The language server, for what follows
 

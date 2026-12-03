@@ -60,7 +60,11 @@ another generator reads the same way, and here TypeScript moves: inside
 an `each` it read the template's own `replace` key as a level, so
 `key(1)` was `"replace"` and `key(2)` the `each`'s position; now
 `key(1)` is the emit's position and `key(2)` the enclosing key, in both
-ports (rows `emit-replace-key-in-each-0` to `-2`).
+ports (rows `emit-replace-key-in-each-0` to `-2`). A refused `key("x")`
+in a `replace` value is reported at the replacement's place under the
+emit, `$.a.o.K`, in both ports, where TypeScript reported the written
+template's `$.a.o.0.replace.K` (ruling 89; rows
+`emit-replace-key-refused-path` and `-in-each`).
 
 ### A quoted root segment reads the key
 

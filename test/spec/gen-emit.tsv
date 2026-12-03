@@ -167,6 +167,10 @@ emit-replace-key-in-each-0	gens	x:each([1,2],emit([{}],{match:any,replace:{K:key
 emit-replace-key-in-each-1	gens	x:each([1,2],emit([{}],{match:any,replace:{K:key(1)},body:["K"]}))\n	{"x":[["0"],["1"]]}
 emit-replace-key-in-each-2	gens	x:each([1,2],emit([{}],{match:any,replace:{K:key(2)},body:["K"]}))\n	{"x":[["x"],["x"]]}
 emit-replace-index-in-each-1	gens	x:each([1,2],emit([{}],{match:any,replace:{K:index(1)},body:["K"]}))\n	{"x":[["0"],["1"]]}
+# A refused key() in a replace value is pathed at the replacement's
+# place under the emit, never at the written template's `replace` key.
+emit-replace-key-refused-path	err	a:{o:emit([{}],{match:{},replace:{K:key("x")},body:["K"]})}\n	[aontu/key_level]: Cannot resolve value at path $.a.o.K
+emit-replace-key-refused-path-in-each	err	x:each([1],emit([{}],{match:any,replace:{K:key("x")},body:["K"]}))\n	[aontu/key_level]: Cannot resolve value at path $.x.0.K
 # ESCAPING IS ON. The C/JSON escape with no `esc`, a named convention
 # otherwise, and `none` for a value that is not going into a literal.
 emit-replace-esc-default	gens	s:[{pin:'it"s'}]\no:emit($.s,{match:{pin:string},replace:{PIN:.pin},body:['x("PIN")']})\n	{"o":["x(\\"it\\\\\\"s\\")"],"s":[{"pin":"it\\"s"}]}
