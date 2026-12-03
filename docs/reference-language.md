@@ -42,6 +42,7 @@ the [Explanation](explanation.md).
 - [Arithmetic: `add` `sub` `mul` `div` `mod` `rem`](#arithmetic-add-sub-mul-div-mod-rem)
 - [Projecting fields: `pick`](#projecting-fields-pick)
 - [The member at a key: `at`](#the-member-at-a-key-at)
+- [A position as an integer: `index`](#a-position-as-an-integer-index)
 - [A loop driven by a number: `range`](#a-loop-driven-by-a-number-range)
 - [Optional input: `maybe`](#optional-input-maybe)
 - [Ordering: `sort`](#ordering-sort)
@@ -3098,11 +3099,12 @@ and `text` supplies literal text. An unmarked argument supplies a value.
 For collection operations, compare [pack and each](#generating-children-pack-and-each),
 [the `_ & …` idiom](#the-_---idiom-construction-and-bound), [filter and
 match](#selecting-filter-and-match), [pick](#projecting-fields-pick),
-[at](#the-member-at-a-key-at), [range](#a-loop-driven-by-a-number-range),
-and [emit](#transforming-emit).
+[at](#the-member-at-a-key-at), [index](#a-position-as-an-integer-index),
+[range](#a-loop-driven-by-a-number-range), and [emit](#transforming-emit).
 `pack` and `each` construct collections; `filter` selects members;
-`pick` projects a field; `at` reads one member; `range` makes a list of
-positions; `emit` applies a rule table and flattens its output.
+`pick` projects a field; `at` reads one member; `index` reads a member's
+position; `range` makes a list of positions; `emit` applies a rule table
+and flattens its output.
 
 ### `abnf(g: string) : string`
 
@@ -3300,6 +3302,12 @@ Declare an alias's value `v` with the identity `r`: the identifier, anchor, dyna
 
 Example: `%item = ident(integer, {id: "https://example.com/item.json"})`
 
+### `index(up?: integer|biginteger) : integer`
+
+What `key(up)` answers, as an integer, where the level it names is a position in a list. `up` counts as `key`'s does. `index` refuses a map's key, or a level past the top of the path, as `index_not_position`. See [a position as an integer](#a-position-as-an-integer-index).
+
+Example: at `a:[x [y z]]`, for `z`: `index(0)`→`1`, `index()`→`1`, `index(2)`→error
+
 ### `inject(spec: string|map, children?: list) : map`
 
 An injection node of the [component tree](#generation): a body written
@@ -3324,6 +3332,8 @@ Example: `join([a, b], ", ")` → `"a, b"`
 The ancestor key `n` levels up (`0` = own key, default `1` = parent). `n` must be an **integer** (`integer` or `biginteger`); anything else is an error. A level beyond the top of the path yields `""`.
 
 Example: at `a:b:c`: `key()`→`"b"`, `key(0)`→`"c"`, `key(2)`→`"a"`, `key(2.0)`→error
+
+A position in a list is a key written in digits, so `key(0)` is `"1"` for `y` in `[x y]`, and [`index`](#a-position-as-an-integer-index) reads it as an integer.
 
 The definition reads `key(n)` by `keyUpAt` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean), at the position `resolveD` carries.
 
@@ -3997,6 +4007,87 @@ call with no key is `func_arity`. A refused key stays `func_arg` under
 `maybe` wherever it stands, so `maybe(at(at($.m, true), b))` is
 `func_arg` and not absence: the data of the outer `at` is an error,
 not a step that names nothing.
+
+## A position as an integer: `index`
+
+`index(up)` answers what `key(up)` answers, as an integer, where the
+level it names is a position in a list. `up` counts as `key`'s does:
+`0` is the value's own level, and the default `1` is the level of the
+member that holds it. In a generator's template it reads the position
+the child lands at, so each member of an `each` over a list has its
+number:
+
+```aontu
+hosts: [a b c]
+nodes: each($.hosts, { host:_ port:add(8000, index()) })
+```
+
+```json
+{"hosts":["a","b","c"],"nodes":[{"host":"a","port":8000},{"host":"b","port":8001},{"host":"c","port":8002}]}
+```
+
+Each level up is the position one list further out, and in a template
+inside another, the outer member's position is one level higher:
+
+```aontu
+x: [a [b c [index(0) index(1) index(2)]]]
+grid: each([[p q] [r]], each(_, { i:index(2) j:index() }))
+```
+
+```json
+{"grid":[[{"i":0,"j":0},{"i":0,"j":1}],[{"i":1,"j":0}]],"x":["a",["b","c",[0,2,1]]]}
+```
+
+With [`at`](#the-member-at-a-key-at), which counts from the end with a
+negative integer, `index` reverses a list:
+
+```aontu
+xs: [p q r]
+back: each($.xs, at($.xs, sub(-1, index(0))))
+```
+
+```json
+{"back":["r","q","p"],"xs":["p","q","r"]}
+```
+
+`index` reads the position a value stands at, so in a `filter`
+condition it's the position the member would take in the result, as
+`key()` there is: a member counts only the members kept before it.
+
+```aontu
+kept: filter([5 1 1 7], above(index(0)))
+```
+
+```json
+{"kept":[5,7]}
+```
+
+A copy reads its level where it stands, as a `key()` does, and a body
+written under an [alias](#aliases-) waits for the place a use gives it.
+
+### What `index` refuses
+
+`index` refuses a map's key as `index_not_position`, class
+`conflict`, and a key written in digits, `{"0": index(0)}`, and a level
+past the top of the path, which `key` answers as `""`. The level of a
+member in a `pack` is the key of the map `pack` makes, so `index` refuses
+`index()` there too. An `up` that isn't an integer, such as `1.5`, `"a"`
+or `true`, is `func_arg`, and one given by a reference is `key_level`,
+as for `key`.
+
+<!-- test: run -->
+```sh
+$ echo 'x: { a:index(0) }' | aontu
+[aontu/index_not_position]: Cannot resolve value at path $.x.a
+...
+$ echo $?
+1
+$ echo 'x: [index(1.5)]' | aontu
+[aontu/func_arg]: Cannot unify values at path $.x.0
+...
+$ echo $?
+1
+```
 
 ## A loop driven by a number: `range`
 

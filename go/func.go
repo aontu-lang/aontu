@@ -86,7 +86,7 @@ func placed(f *FuncVal, args []Val, out Val) Val {
 }
 
 var funcSet = map[string]bool{
-	"upper": true, "lower": true, "copy": true, "key": true,
+	"upper": true, "lower": true, "copy": true, "key": true, "index": true,
 	"pref": true, "super": true, "type": true, "hide": true,
 	"move": true, "path": true, "close": true, "open": true,
 	"maybe": true,
@@ -146,7 +146,7 @@ var funcSet = map[string]bool{
 }
 
 var stagedFuncs = map[string]bool{
-	"key": true, "pack": true, "each": true, "apply": true, "filter": true,
+	"key": true, "index": true, "pack": true, "each": true, "apply": true, "filter": true,
 	"match": true,
 	"emit":  true,
 	"sum":   true, "least": true, "greatest": true, "pick": true,
@@ -730,6 +730,8 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 		return out
 	case "key":
 		return keyFunc(ctx, f, base)
+	case "index":
+		return indexFunc(ctx, f, base)
 	case "pack":
 		return packFunc(ctx, f, base, args)
 	case "each":
@@ -1303,13 +1305,13 @@ func setClosed(ctx *Ctx, f *FuncVal, args []Val, closed bool) Val {
 	return args[0]
 }
 
-func keyFunc(ctx *Ctx, f *FuncVal, base []string) Val {
-
+// keyLevel is the path a level is read in and its place there, or the refusal of a bad level.
+func keyLevel(ctx *Ctx, f *FuncVal, base []string) ([]string, int, bool, Val) {
 	move := 1
 	if len(f.peg) > 0 {
 		sv, ok := f.peg[0].(*ScalarVal)
 		if !ok {
-			return makeNilErr(ctx, "key_level", f, nil)
+			return nil, 0, false, makeNilErr(ctx, "key_level", f, nil)
 		}
 		switch sv.kind {
 		case KindInteger:
@@ -1326,7 +1328,7 @@ func keyFunc(ctx *Ctx, f *FuncVal, base []string) Val {
 				move = -1
 			}
 		default:
-			return makeNilErr(ctx, "key_level", f, nil)
+			return nil, 0, false, makeNilErr(ctx, "key_level", f, nil)
 		}
 	}
 	here := f.path
@@ -1334,9 +1336,19 @@ func keyFunc(ctx *Ctx, f *FuncVal, base []string) Val {
 		here = base
 	}
 	idx := len(here) - (1 + move)
-	var out Val
 	// A key that climbs out of a declaration's body waits for the use that places it.
-	if root, ok := ctx.root.(*MapVal); ok && idx <= 0 && 0 < len(here) && root.isAliasKey(here[0]) {
+	root, ok := ctx.root.(*MapVal)
+	waits := ok && idx <= 0 && 0 < len(here) && root.isAliasKey(here[0])
+	return here, idx, waits, nil
+}
+
+func keyFunc(ctx *Ctx, f *FuncVal, base []string) Val {
+	here, idx, waits, bad := keyLevel(ctx, f, base)
+	if nil != bad {
+		return bad
+	}
+	var out Val
+	if waits {
 		k := newScalarKind(KindString)
 		k.emptyOk = true
 		k.unplaced = true

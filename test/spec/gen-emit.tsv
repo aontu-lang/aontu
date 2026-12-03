@@ -156,6 +156,12 @@ emit-replace-named-table	gens	%t=emit(_,{match:{p:string},replace:{P:.p},body:["
 emit-replace-key-0	gens	a:{o:emit([{}],{match:{},replace:{K:key(0)},body:["K"]})}\n	{"a":{"o":["K"]}}
 emit-replace-key-1	gens	a:{o:emit([{}],{match:{},replace:{K:key(1)},body:["K"]})}\n	{"a":{"o":["o"]}}
 emit-replace-key-2	gens	a:{o:emit([{}],{match:{},replace:{K:key(2)},body:["K"]})}\n	{"a":{"o":["a"]}}
+# index() reads the same levels, refused where the level is a map's key.
+emit-replace-index-0	errc	a:{o:emit([{}],{match:{},replace:{K:index(0)},body:["K"]})}\n	index_not_position
+emit-replace-index-1	errc	a:{o:emit([{}],{match:{},replace:{K:index(1)},body:["K"]})}\n	index_not_position
+emit-replace-index-2	errc	a:{o:emit([{}],{match:{},replace:{K:index(2)},body:["K"]})}\n	index_not_position
+emit-replace-key-in-a-list-1	gens	a:[emit([{}],{match:{},replace:{K:key(1)},body:["K"]})]\n	{"a":[["0"]]}
+emit-replace-index-in-a-list-1	gens	a:[emit([{}],{match:{},replace:{K:index(1)},body:["K"]})]\n	{"a":[["0"]]}
 # ESCAPING IS ON. The C/JSON escape with no `esc`, a named convention
 # otherwise, and `none` for a value that is not going into a literal.
 emit-replace-esc-default	gens	s:[{pin:'it"s'}]\no:emit($.s,{match:{pin:string},replace:{PIN:.pin},body:['x("PIN")']})\n	{"o":["x(\\"it\\\\\\"s\\")"],"s":[{"pin":"it\\"s"}]}

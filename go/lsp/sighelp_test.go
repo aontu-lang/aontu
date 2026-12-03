@@ -98,6 +98,12 @@ func TestSignatureHelp(t *testing.T) {
 		t.Fatalf("range help: %+v", r)
 	}
 
+	r = SignatureHelp("x: [index(0)]", 0, 10)
+	if nil == r || "index(up?: integer|biginteger) : integer" != r.Signatures[0].Label ||
+		0 != r.ActiveParameter {
+		t.Fatalf("index help: %+v", r)
+	}
+
 	// Nested calls close over: the ')' of an inner call is depth, not
 	// the enclosing open.
 	r = SignatureHelp("y: add(lower(2), 3)", 0, 18)

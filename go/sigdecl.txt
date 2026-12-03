@@ -40,6 +40,7 @@ format(text g: string) : constraint
 len(n: number|constraint) : constraint
 empty() : constraint
 key(up?: integer|biginteger) : string
+index(up?: integer|biginteger) : integer
 unique(projector k?: string) : constraint
 neq(...vals: number|string) : constraint
 mulof(n: number) : constraint

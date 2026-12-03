@@ -542,3 +542,7 @@ range_budget	errcode	budget	0.77.0
 # write aontu source, and a file the operand loader reads as data
 # holds none. Class `parse`, the operand being unusable as source.
 operand_data	errcode	parse	0.77.0
+# A POSITION THAT IS A KEY (`index`). Class `conflict`, as `key_level`:
+# the level index() names is a map's key, or past the top of the path,
+# where index() answers only a list element's position.
+index_not_position	errcode	conflict	0.77.0

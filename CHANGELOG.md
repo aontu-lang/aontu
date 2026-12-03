@@ -8,6 +8,24 @@ each change affects.
 
 ## Unreleased
 
+### `index(up?)`: a position as an integer
+
+Both ports (ruling 9). `index(up)` answers what `key(up)` answers, as
+an integer, where the level it names is a position in a list, and `up`
+counts as `key`'s does: `0` is the value's own level and the default is
+`1`. In an `each` over a list it is each member's number, so
+`each($.hosts, {host: _, port: add(8000, index())})` numbers the hosts
+from 8000 with no written list of numbers, and with `at`,
+`each($.xs, at($.xs, sub(-1, index(0))))` reverses a list. A level
+that is a map's key, a key written in digits included, and a level
+past the top of the path, are refused as the new code
+`index_not_position`, class `conflict`; an `up` that is not an integer
+is `func_arg`. In a `filter` condition it reads the position the member
+would take in the result, as `key()` there does. Rows: `test/spec/index.tsv`,
+the `emit-replace-index-*` rows of `test/spec/gen-emit.tsv`, and
+`routes-k34-index` and `routes-c3-hosts-index` of
+`test/spec/comprehension.tsv`.
+
 ### A `key()` in an `emit` template's `replace` value climbs as TypeScript's does
 
 #786. Go only. A `key(n)` in a `replace` value read the replacement's

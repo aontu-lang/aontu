@@ -41,6 +41,7 @@ import { PrefVal } from '../dist/val/PrefVal'
 import { ScalarKindVal } from '../dist/val/ScalarKindVal'
 import { FuncBaseVal } from '../dist/val/FuncBaseVal'
 import { KeyFuncVal } from '../dist/val/KeyFuncVal'
+import { IndexFuncVal } from '../dist/val/IndexFuncVal'
 import { CopyFuncVal } from '../dist/val/CopyFuncVal'
 import { LowerFuncVal } from '../dist/val/LowerFuncVal'
 import { MoveFuncVal } from '../dist/val/MoveFuncVal'
@@ -581,6 +582,7 @@ describe('coverage2-vals', () => {
     Assert.throws(() => kf.validateArgs([top(), top()] as any, 1), AontuError)
     Assert.equal(kf.gen(ctx), undefined)
     Assert.ok(kf.make(ctx, { peg: [] }) instanceof KeyFuncVal)
+    Assert.ok(new IndexFuncVal({ peg: [] }).make(ctx, { peg: [] }) instanceof IndexFuncVal)
 
     const fb = new FuncBaseVal({ peg: [] })
     Assert.equal(fb.funcname(), 'func')
