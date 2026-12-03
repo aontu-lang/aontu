@@ -2959,3 +2959,9 @@ For items 1-13: a heading, then 3-8 bullet facts. EVERY bullet ends with a sourc
 Please wrap up now and send your final report with what you already have — no further deep source reading is needed.
 The other four research passes are in and the report is being written; your findings on schema evolution and lenses are the last input. In at most two or three more tool rounds, return: (1) Confluent/Avro compatibility modes and Avro aliases/resolution, (2) protobuf evolution rules, (3) CUE subsumption and any CUE compatibility tooling, (4) oasdiff's check model (direction request/response, severity levels, deprecation/sunset rules), (5) GraphQL deprecation regime, (6) Cambria and lens theory (laws, limits, information loss), (7) PRISM/InVerDa or similar bidirectional schema evolution, (8) the rename vs remove+add ambiguity and how each system resolves it. For each: the claim, a short verbatim quote where you have one, and the source URL. Mark anything unverified as unverified. Keep it under about 1500 words.
 ```
+
+## 2026-12-03 18:57:19 UTC · Claude Code · session_0167vhgSqvqk2tf3kmT7sGYQ
+
+```text
+create a pull request
+```
