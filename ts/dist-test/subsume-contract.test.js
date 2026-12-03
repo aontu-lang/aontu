@@ -65,7 +65,8 @@ const AWAITS = {};
         .map((r) => [r[0], r]));
     const contract = rows('def-subsume-rows.tsv');
     (0, node_test_1.test)('the-cases-are-the-rows-read-now', () => {
-        Assert.strictEqual(Fs.readFileSync(Rows.OUT, 'utf8'), Rows.generated(), 'run node ts/scripts/subsume-rows.cjs, then make spec');
+        // A Windows checkout hands the file back with CRLF.
+        Assert.strictEqual(Fs.readFileSync(Rows.OUT, 'utf8').replace(/\r\n/g, '\n'), Rows.generated(), 'run node ts/scripts/subsume-rows.cjs, then make spec');
     });
     (0, node_test_1.test)('every-contract-row-names-a-golden-row', () => {
         Assert.ok(50 < contract.length, `only ${contract.length} rows`);
