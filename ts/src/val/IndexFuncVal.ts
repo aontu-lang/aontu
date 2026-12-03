@@ -12,7 +12,6 @@ import {
 
 import { IntegerVal } from '../val/IntegerVal'
 import { Integer, ScalarKindVal } from '../val/ScalarKindVal'
-import { unmarked, walkTarget } from '../val/RecurseVal'
 
 import { KeyFuncVal } from './KeyFuncVal'
 import { makeNilErr } from '../err'
@@ -43,7 +42,7 @@ class IndexFuncVal extends KeyFuncVal {
       out = new ScalarKindVal({ peg: Integer } as any)
     }
     else if (POSITION.test(here[at] ?? '') &&
-      !keyedBy(walkTarget(ctx.root, here.slice(0, at)))) {
+      !keyedBy(ctx, here.slice(0, at))) {
       out = new IntegerVal({ peg: Number(here[at]) })
     }
     else {
@@ -58,9 +57,9 @@ class IndexFuncVal extends KeyFuncVal {
 }
 
 
-// A key spelled as a numeral is a map's key where the tree holds a map there.
-function keyedBy(v: any): boolean {
-  return true === unmarked(v)?.isMap
+// A key spelled as a numeral is a position only where a list was seen to hold it.
+function keyedBy(ctx: AontuContext, at: string[]): boolean {
+  return false !== ctx.keyedAt(at)
 }
 
 

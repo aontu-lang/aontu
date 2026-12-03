@@ -91,6 +91,8 @@ class AontuContext {
   _pathidx: number | undefined
   _pathmap: Map<string, number>
   _pathTrie: Map<number, Map<string, { idx: number, path: string[] }>>
+  // Whether the container at a place is a map, as it unifies or a generator makes it.
+  _keyed: Map<string, boolean>
   _pathidxNext: { n: number }
 
   _depth: { n: number }
@@ -155,6 +157,7 @@ class AontuContext {
 
     this._pathmap = new Map()
     this._pathTrie = new Map()
+    this._keyed = new Map()
     this._pathidxNext = { n: 1 }  // 0 reserved for the root path
     this._depth = { n: 0 }
     this._pathidx = 0
@@ -211,6 +214,16 @@ class AontuContext {
       [arm, true === peer?.isTop ? undefined : peer, true === own])
     return ctx
   }
+
+  holds(keyed: boolean): void {
+    this._keyed.set(this.pathstr, keyed)
+  }
+
+
+  keyedAt(path: string[]): boolean | undefined {
+    return this._keyed.get(path.map(p => p.replaceAll('.', '\\.')).join('.'))
+  }
+
 
   descend(key: string): AontuContext {
     let childCache: Map<string, AontuContext> | undefined

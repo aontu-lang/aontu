@@ -52,6 +52,7 @@ declare class AontuContext {
         idx: number;
         path: string[];
     }>>;
+    _keyed: Map<string, boolean>;
     _pathidxNext: {
         n: number;
     };
@@ -94,6 +95,8 @@ declare class AontuContext {
         explain?: any[] | boolean | null;
     }): AontuContext;
     holdArm(path: string[], arm: Val, peer?: Val, own?: boolean): AontuContext;
+    holds(keyed: boolean): void;
+    keyedAt(path: string[]): boolean | undefined;
     descend(key: string): AontuContext;
     addopts(opts?: AontuOptions): void;
     adderr(err: NilVal): void;

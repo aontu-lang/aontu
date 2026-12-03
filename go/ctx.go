@@ -59,6 +59,9 @@ type Ctx struct {
 
 	reads map[string]bool
 
+	// Whether the container at a place is a map, as it unifies or a generator makes it.
+	keyed map[string]bool
+
 	// The arm a disjunction holds at a path, with the peer it meets
 	// (Decls.armChosen in spec/Aontu/Paths.lean).
 	armAt map[string]heldArm
@@ -167,4 +170,11 @@ func (c *Ctx) errmsg() string {
 		parts = append(parts, e.FullMessage(c.src, c.file, c.texts))
 	}
 	return strings.Join(parts, "\n------\n")
+}
+
+func (c *Ctx) holds(at []string, keyed bool) {
+	if nil == c.keyed {
+		c.keyed = map[string]bool{}
+	}
+	c.keyed[strings.Join(at, "\x00")] = keyed
 }

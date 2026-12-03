@@ -2926,3 +2926,15 @@ PROGRESS: append one line to /tmp/claude-0/-home-user/db3633b8-c10b-5a44-bcbd-1a
 
 REPORT at the end: what moved in each port, the rows and their agreed answers, the gates and results, the choices settled in the building (as questions with your recommendation), and anything you could not do.
 ```
+
+## 2026-12-03 15:17:07 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+````text
+Two review findings on your C3 work, both to fix in /home/user/wt/c3 after `git merge --no-edit claude/happy-sagan-unfzdd` (head 24d77171: it holds C5's `outer` beside your `index`, the merged rosters and counts, and repairs; rebuild ts with the forced build first). Verify each claim by running both engines before fixing; every new expected value from both engines agreeing; rows in both runners; `make comments`, `make quick`, the touched suites in both ports, focused coverage; commit on wt/c3 with the two trailers (Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com> and the Claude-Session line, exactly as in your rewritten commits 67955039 and 63d56149); do not push; log progress to c3.log; report.
+
+1. ts/src/val/IndexFuncVal.ts (and Go's indexFunc): when the parent is still being generated, `walkTarget(ctx.root, ...)` cannot see the instantiated map, so a missing parent is taken as evidence of a list position: `x: each([1], {"0": index(0)})` answers `{"x":[{"0":0}]}` where the literal map is refused `index_not_position`; the same under `apply`, `pack` and `emit`, in both ports. Determine the instantiated parent's kind before accepting a numeric segment, rather than accepting every parent not discoverable as a map. This is the gap you reported as settled; the reviewer wants it closed, so close it: a generated map with numeric keys refuses `index` as a literal one does. Rows for each generator in test/spec/index.tsv.
+
+2. go/generate.go emitReplacements (your #786 fix): when an `emit` is instantiated inside another generator, resetting the replacement map to `base` drops a path level TypeScript keeps: `x: each([1,2], emit([{}], {match: any, replace: {K: key(2)}, body: ["K"]}))` is `{"x":[["x"],["x"]]}` in Go now and `{"x":[["0"],["1"]]}` in TypeScript, which Go also gave before the fix. Preserve the levels when reparenting a generated emit's replacements, and add the nested case to the shared rows in test/spec/gen-emit.tsv (key(0), key(1), key(2) inside each), both engines agreeing. Check that the #786 rows still hold.
+
+Address this before completing your current task.
+````

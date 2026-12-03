@@ -46,14 +46,19 @@ the `emit-replace-index-*` rows of `test/spec/gen-emit.tsv`, and
 
 ### A `key()` in an `emit` template's `replace` value climbs as TypeScript's does
 
-#786. Go only. A `key(n)` in a `replace` value read the replacement's
+#786. Both ports. A `key(n)` in a `replace` value read the replacement's
 own key twice in Go, so it climbed one level less than in TypeScript:
 `a: { o: emit([{}], {match: {}, replace: {K: key(1)}, body: ["K"]}) }`
 gave `["K"]` in Go and `["o"]` in TypeScript. Go now reads it as
 TypeScript does, as a map member's `key(n)` reads anywhere else, with
 the replace map standing at the emit's place: `key(0)` is `K`,
 `key(1)` is `o` and `key(2)` is `a`, in rows `emit-replace-key-0` to
-`emit-replace-key-2` of `test/spec/gen-emit.tsv`.
+`emit-replace-key-2` of `test/spec/gen-emit.tsv`. An `emit` inside
+another generator reads the same way, and here TypeScript moves: inside
+an `each` it read the template's own `replace` key as a level, so
+`key(1)` was `"replace"` and `key(2)` the `each`'s position; now
+`key(1)` is the emit's position and `key(2)` the enclosing key, in both
+ports (rows `emit-replace-key-in-each-0` to `-2`).
 
 ### A quoted root segment reads the key
 

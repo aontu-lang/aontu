@@ -4101,8 +4101,8 @@ written under an [alias](#aliases-) waits for the place a use gives it.
 ### What `index` refuses
 
 `index` refuses a map's key as `index_not_position`, class
-`conflict`, and a key written in digits, `{"0": index(0)}`, and a level
-past the top of the path, which `key` answers as `""`. The level of a
+`conflict`, and a key written in digits, `{"0": index(0)}`, in a map
+written or one a generator makes, and a level past the top of the path, which `key` answers as `""`. The level of a
 member in a `pack` is the key of the map `pack` makes, so `index` refuses
 `index()` there too. An `up` that isn't an integer, such as `1.5`, `"a"`
 or `true`, is `func_arg`, and one given by a reference is `key_level`,

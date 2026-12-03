@@ -158,6 +158,7 @@ class PackFuncVal extends FuncBaseVal {
     // Arity is checked at parse (funcArity), so the template is here.
     const tmpl: Val = args[1]
     const peg: Record<string, Val> = keyTable()
+    ctx.holds(true)
 
     for (const { key, val } of members) {
       const keyctx = ctx.descend(key)
