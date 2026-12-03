@@ -2126,8 +2126,6 @@ Merge; confirm you are following all adrs in particular canon forms match builti
 
 ````text
 You are fixing a bug in the aontu language (repo `aontu-lang/aontu`, local checkout `~/Projects/aontu-lang/aontu`, on `main`, clean, about 980 commits behind `origin/main`). The user ([redacted: name], who owns these repos) has explicitly asked for real bugs in the Voxgig toolchain to be fixed locally and submitted as pull requests. Read `AGENTS.md` and `CONTRIBUTING.md` in that repo first and follow them (TS is under `ts/`, a Go port under `go/`; `ts/dist` and `ts/dist-test` are committed and must be rebuilt; there is a comment gate and a prose gate).
-```
-
 
 ## The bug
 
@@ -2166,8 +2164,6 @@ Real input files to reproduce with (read-only, do not modify them): the nested g
 
 Concisely: whether it reproduced on current main and at what threshold; the root cause (file and function); the fix; tests added; gate results (exact pass/fail counts); the PR URL. If you could not find the root cause, say what you ruled out and stop without a PR.
 ````
-```
-
 
 ## 2026-11-25 01:29:28 UTC · Claude Code · session_01XG9G5jizDciS8aeZfUZPs2
 
@@ -2403,8 +2399,6 @@ Two pieces of aontu's Lean definition are left in phase P9 (holes, templates and
 2. **A recursion through a named table over a selection the data alone supplies, deeper than the document's own turns reach.** See the P9 row of the plan in `sketch/DEFINITION.0.md` (§5, the phase table, "Not yet built") and the emit rows in `spec/Oracle/CallsTemplates.lean`.
 
 Update `spec/README.md` (remove each gap you close), the P9 row of the plan when its status changes, `docs/tutorial-definition.md` (the step on output annotations, 14, and the generation steps) and `CHANGELOG.md`.
-```
-
 
 ## How to work (all tracks)
 
@@ -2422,8 +2416,6 @@ You are one of several sessions working in parallel to complete aontu's Lean def
 
 **Reporting.** A transient task prints a status line at least every 30 seconds. When a pull request merges, and when you finish or are blocked, send a short message to the coordinating session, `session_01XG9G5jizDciS8aeZfUZPs2`, with the `send_message` tool: what merged (PR number), what's left, and anything that needs a ruling. Work only in aontu-lang/aontu.
 ```
-```
-
 
 ## 2026-11-27 16:33:34 UTC · Claude Code · session_01D35vdYvVnyiDrmNuGsebud
 
@@ -2438,8 +2430,6 @@ Finish phase P11 of aontu's Lean definition: links and relations. Its row in the
 4. **#1007**: a path nested in a relation's template, to a subtype of the type that declares the relation, generates or is `unify_cycle` by the order written, in both engines. Find the order-independent answer, which the definition gives or should, and bring both engines to it.
 
 The cases for links are in `spec/Oracle/PathsLinks.lean` and the graph's in the modules that print the `g`-tagged path rows. Update `spec/README.md`, the P11 row of the plan when its status changes, `docs/tutorial-definition.md` and `CHANGELOG.md` as you go.
-```
-
 
 ## How to work (all tracks)
 
@@ -2457,8 +2447,6 @@ You are one of several sessions working in parallel to complete aontu's Lean def
 
 **Reporting.** A transient task prints a status line at least every 30 seconds. When a pull request merges, and when you finish or are blocked, send a short message to the coordinating session, `session_01XG9G5jizDciS8aeZfUZPs2`, with the `send_message` tool: what merged (PR number), what's left, and anything that needs a ruling. Work only in aontu-lang/aontu.
 ```
-```
-
 
 ## 2026-11-27 16:33:58 UTC · Claude Code · session_01D35vdZaS5uN2Wb4n2156JH
 
@@ -2470,8 +2458,6 @@ You are one of several sessions working in parallel to complete aontu's Lean def
 3. **P12, grammars.** The definition reads `abnf` and `parse` over a host that parses; what's left is the shaping of the parse tree by a grammar's annotations, stated over a raw parse the host supplies, with rows for the shaping on which both engines agree. See P12's row in the plan, and find where `parseOf` lives in `spec/Aontu/`.
 
 Update `spec/README.md`, the P5 and P12 rows of the plan when their status changes, `docs/tutorial-definition.md` and `CHANGELOG.md` as you go.
-```
-
 
 ## How to work (all tracks)
 
@@ -2489,8 +2475,6 @@ You are one of several sessions working in parallel to complete aontu's Lean def
 
 **Reporting.** A transient task prints a status line at least every 30 seconds. When a pull request merges, and when you finish or are blocked, send a short message to the coordinating session, `session_01XG9G5jizDciS8aeZfUZPs2`, with the `send_message` tool: what merged (PR number), what's left, and anything that needs a ruling. Work only in aontu-lang/aontu.
 ```
-```
-
 
 ## 2026-11-27 16:34:00 UTC · Claude Code · session_01D35vdYutapCZfN1UXpxggh
 
@@ -2504,8 +2488,6 @@ You are one of several sessions working in parallel to complete aontu's Lean def
 3. **The worklist.** Report agreement per file. For each disagreement, check both engines on the document: where both engines and the definition agree on something other than the row, the row is wrong; where the definition differs from both engines, it's a gap in the definition. Post the gaps as GitHub issues, grouped by cause rather than one per row, and send the coordinating session the totals and the issue numbers. Rows the definition agrees with can later move into generated files, but don't move them in this track.
 
 The script and runner are tools, so put them under `ts/scripts/` or `admin/scripts/` with a short README, and keep `make quick` passing. Don't change the definition in this track; its gaps go to the issues.
-```
-
 
 ## How to work (all tracks)
 
@@ -2523,8 +2505,6 @@ You are one of several sessions working in parallel to complete aontu's Lean def
 
 **Reporting.** A transient task prints a status line at least every 30 seconds. When a pull request merges, and when you finish or are blocked, send a short message to the coordinating session, `session_01XG9G5jizDciS8aeZfUZPs2`, with the `send_message` tool: what merged (PR number), what's left, and anything that needs a ruling. Work only in aontu-lang/aontu.
 ```
-```
-
 
 ## 2026-11-27 16:34:00 UTC · Claude Code · session_01D35vda7T8sj3fZqKjdnBnz
 
@@ -2540,8 +2520,6 @@ The maintainer ruled six questions on 27 November; read them as decisions 91 to 
 Four more questions wait on the maintainer: #997, #998's broader question, #1026 and old rule 052. The coordinating session will send you each ruling as it's given; build it the same way, after recording it in §7 as decision 97 on.
 
 Update `spec/README.md` (remove each gap you close), the plan's phase rows when a status changes, `docs/tutorial-definition.md`, `docs/reference-language.md` where a rule's statement changes, and `CHANGELOG.md` (a ruling that changes what a document means is a breaking change there).
-```
-
 
 ## How to work (all tracks)
 
@@ -2559,8 +2537,6 @@ You are one of several sessions working in parallel to complete aontu's Lean def
 
 **Reporting.** A transient task prints a status line at least every 30 seconds. When a pull request merges, and when you finish or are blocked, send a short message to the coordinating session, `session_01XG9G5jizDciS8aeZfUZPs2`, with the `send_message` tool: what merged (PR number), what's left, and anything that needs a ruling. Work only in aontu-lang/aontu.
 ```
-```
-
 
 ## 2026-11-27 16:44:02 UTC · Claude Code · session_01D35vda7T8sj3fZqKjdnBnz
 
@@ -2859,8 +2835,6 @@ status?
 
 ```text
 You are moving aontu (aontu-lang/aontu) to @tabnas/multisource 0.6.4, so that its next release carries multisource's fix for voxgig/sdkgen#433, and preparing that release. The repository owner asked for this explicitly: "move aontu to multisource 0.6.4 and release it". Work in /home/user/aontu on branch `claude/vigilant-cannon-vi4wc5` (fast-forwarded to aontu main at 685dd8a1). You may commit and push to that branch and open the pull request against `main` with `gh api` (only REST works: `gh api -X POST repos/aontu-lang/aontu/pulls ...`; `gh pr` and other porcelain are refused). Do NOT merge, do NOT push to `main` or `release`, do NOT dispatch any workflow: I do those.
-```
-
 
 ## Read first
 aontu's own rules, which bind you: AGENTS.md (CLAUDE.md is a symlink), DEV-PROCESS.md (including the prompt log: "Every prompt is logged in sketch/PROMPT-LOG.md before the work starts", secrets redacted), ADR.md (ADR-102: the TS and Go implementations stay at full parity; ADR-103 coverage), docs/contributing/parity.md (why the @tabnas pins are exact), docs/contributing/testing.md, docs/release-and-tag.md (including "Releasing without gh"), and the comment and style gates. Local testing is meant to take minutes; `make test`, `make cov` and the use cases belong to CI.
@@ -2893,8 +2867,6 @@ Claude-Session: https://claude.ai/code/session_01U3n7wX81R76MSZS5owB2sc
 
 No model identifiers anywhere else. Send me (SendMessage to "main") a one-line status every few minutes, and finish with: the multisource changes you found and any code you adapted, the lockfile/`npm ls` result, the tests you ran and their results, the PR number, and the release plan with commands.
 ```
-```
-
 
 ## 2026-12-02 18:11:59 UTC · Claude Code · session_01U3n7wX81R76MSZS5owB2sc
 
