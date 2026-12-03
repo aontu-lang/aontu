@@ -2890,6 +2890,8 @@ status?
 
 ```text
 One review finding on your item 3 (decision 117, formerly 114; the branch renumbered this batch's decisions 116 to 118 after main recorded its own 113 to 115, including the oracle headers and your Lean comments, so merge the branch first: `git merge --no-edit claude/happy-sagan-unfzdd` in /home/user/wt/def3, head b9c63985, then rebuild ts with the forced build). The finding, on spec/Aontu/Verdict.lean around line 2935: `resolveD` makes a keyed `pack` whose key holds a relative path the waiting term unconditionally, before the input is inspected, so for an empty input the definition reports incomplete where the engines are valid: `n: "k"` with `out: pack([], _, .n)` against data `out: {}` is `valid` in both engines (the key is never evaluated), and the same for an empty map input. Verify the claim first by running both engines on those two documents (vet with the data) and the definition's current reading, then fix: wait only after resolving the input and finding members whose keys need evaluating; an empty list or map, and I'd expect an input that is itself still waiting, keep their present readings. Extend the proofs, add rows to spec/Oracle/PackKeyWaits.lean for the empty list and the empty map (and a one-member input beside them), regenerate (`make spec`, alone: nothing heavy of mine runs now), check both engines answer every row, run `make comments` and `make quick`, commit on wt/def3 with the trailers, log progress to def3.log, and report with the rows' agreed answers. Do not push.
+```
+
 ## 2026-12-03 09:28:38 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
 
 ```text
