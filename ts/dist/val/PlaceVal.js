@@ -44,6 +44,19 @@ function boundArgStart(v) {
 function boundFrom(name) {
     return BINDING.has(name) ? 1 : Infinity;
 }
+// The generator an `outer` call names, counted out from the nearest (`_`
+// is 0); undefined for a count that is not written as one.
+function outerUp(v) {
+    if (true !== v?.isOuterFunc) {
+        return undefined;
+    }
+    const up = v.peg[0];
+    if (undefined === up) {
+        return 1;
+    }
+    return (true === up.isInteger || true === up.isBigInteger) && 0 <= up.peg ?
+        Number(up.peg) : undefined;
+}
 // A hole nothing binds where it is written (ruling 34): one outside the
 // template of a generator, an apply or a filter's condition, one in a
 // spread's template, and a name whose body holds one, though not as an
@@ -56,13 +69,13 @@ function unboundHole(ctx, root) {
     while (grew) {
         grew = false;
         for (const [key, body] of decls) {
-            if (!holed.has(key) && undefined !== looseIn(body, holed, false, [])) {
+            if (!holed.has(key) && undefined !== looseIn(body, holed, 0, [])) {
                 holed.add(key);
                 grew = true;
             }
         }
     }
-    const found = looseIn(root, holed, false, []);
+    const found = looseIn(root, holed, 0, []);
     if (undefined === found) {
         return undefined;
     }
@@ -188,9 +201,11 @@ function declsIn(v, decls, seen) {
 }
 // The path steps through members only: a list or a map inside a call's
 // arguments is no member, and the engines shape those differently.
-function looseIn(v, holed, tmpl, path, calls = false) {
-    if (true === v?.isPlace) {
-        return tmpl ? undefined : [v, path];
+// `level` counts the templates `v` stands in.
+function looseIn(v, holed, level, path, calls = false) {
+    const up = true === v?.isPlace ? 0 : outerUp(v);
+    if (undefined !== up) {
+        return up < level ? undefined : [v, path];
     }
     if (true === v?.isRef) {
         return holed.has(v.aliasKey) ? [v, path] : undefined;
@@ -206,7 +221,7 @@ function looseIn(v, holed, tmpl, path, calls = false) {
             if ('emit' === call.name && 1 === i && undefined !== arg?.aliasKey) {
                 continue;
             }
-            const found = looseIn(arg, holed, tmpl || from <= i, path, true);
+            const found = looseIn(arg, holed, from <= i ? level + 1 : level, path, true);
             if (undefined !== found) {
                 return found;
             }
@@ -217,7 +232,7 @@ function looseIn(v, holed, tmpl, path, calls = false) {
     if (Array.isArray(peg) || true === peg?.isVal) {
         const items = [peg].flat();
         for (let i = 0; i < items.length; i++) {
-            const found = looseIn(items[i], holed, tmpl, true === v.isList && !calls ? [...path, '' + i] : path, calls || true === v.isOp || true === v.isConstraint);
+            const found = looseIn(items[i], holed, level, true === v.isList && !calls ? [...path, '' + i] : path, calls || true === v.isOp || true === v.isConstraint);
             if (undefined !== found) {
                 return found;
             }
@@ -226,14 +241,14 @@ function looseIn(v, holed, tmpl, path, calls = false) {
     else if (null != peg && 'object' === typeof peg) {
         for (const k of Object.keys(peg)) {
             if (!(v.aliasKeys ?? []).includes(k)) {
-                const found = looseIn(peg[k], holed, tmpl, calls ? path : [...path, k], calls);
+                const found = looseIn(peg[k], holed, level, calls ? path : [...path, k], calls);
                 if (undefined !== found) {
                     return found;
                 }
             }
         }
     }
-    return looseIn(v.spread?.cj, holed, false, path, calls);
+    return looseIn(v.spread?.cj, holed, 0, path, calls);
 }
 // A call's name and arguments: a refused one's are as written.
 function callOf(v) {
@@ -266,9 +281,13 @@ function waitsOnHole(v) {
     return holeIn(v, false);
 }
 // Each hole an instance's template holds, bound to the value it is made
-// from: not one in a nested generator's template, which is that one's.
+// from, and each `outer` a nested generator's template holds that counts
+// out to this one: a hole there is that generator's own.
 function fillPlace(v, fill, ctx) {
-    if (true === v.isPlace) {
+    return fillAt(v, fill, ctx, 0);
+}
+function fillAt(v, fill, ctx, level) {
+    if (level === (true === v.isPlace ? 0 : outerUp(v))) {
         return fill.clone(ctx, { path: [...v.path] });
     }
     const peg = v.peg;
@@ -276,17 +295,17 @@ function fillPlace(v, fill, ctx) {
     if (Array.isArray(peg)) {
         let changed = false;
         const out = peg.map((c, cI) => {
-            if (true !== c?.isVal || bound <= cI) {
+            if (true !== c?.isVal) {
                 return c;
             }
-            const f = fillPlace(c, fill, ctx);
+            const f = fillAt(c, fill, ctx, bound <= cI ? level + 1 : level);
             changed = changed || f !== c;
             return f;
         });
         return changed ? rebuild(v, out, ctx) : v;
     }
     if (true === peg?.isVal) {
-        const f = fillPlace(peg, fill, ctx);
+        const f = fillAt(peg, fill, ctx, level);
         return f === peg ? v : rebuild(v, f, ctx);
     }
     if (null != peg && 'object' === typeof peg) {
@@ -295,9 +314,9 @@ function fillPlace(v, fill, ctx) {
         for (const k of Object.keys(peg)) {
             const c = peg[k];
             // No isVal guard: a slot holding something that is not a Val
-            // answers itself, because fillPlace's own first tests -- is it a
+            // answers itself, because fillAt's own first tests -- is it a
             // hole, has it a peg -- are all false for one.
-            const f = fillPlace(c, fill, ctx);
+            const f = fillAt(c, fill, ctx, level);
             changed = changed || f !== c;
             out[k] = f;
         }

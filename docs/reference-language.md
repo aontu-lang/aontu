@@ -1781,6 +1781,33 @@ list, and by nothing else: `["a"] & pack(_, {x: 1})` is
 wrapper's peers: an overlay statement merges with the generated
 children, never with the template.
 
+The member of an enclosing generator is `outer()`. Inside a nested
+template, `_` is the member the nearest generator is working on,
+`outer()` the member of the generator one level further out, and
+`outer(n)` the one `n` levels out, so `outer(0)` is `_` itself. Each
+construct that binds `_` is a level: `each`, `pack` (its template and
+its key), an `emit` body, a `filter` condition and `apply`. An inner
+loop reads the outer member with no climb:
+
+```aontu
+as: [a b]
+bs: [x y]
+pairs: each($.as, each($.bs, outer() + "-" + _))
+```
+
+```json
+{"as":["a","b"],"bs":["x","y"],"pairs":[["a-x","a-y"],["b-x","b-y"]]}
+```
+
+A grouping counts no levels: in `pack($.xs, pick(filter($.xs, {team:
+at(outer(), team)}), name), at(_, team))` the condition's `outer()` is
+the member the `pack` is making a group for. An `outer(n)` is bound
+where `_` would be bound `n` generators further out, so outside that
+many it is `hole_unbound`, as an unbound `_` is: `outer()` in a
+template with no generator around it, in a spread's template, or in a
+name's body. The count is read as written, an integer of no sign, and
+any other count, as in `outer(a)` or `outer(-1)`, is `func_arg`.
+
 For a `pack` over a list of names, `_` and `key()` are the same
 thing: the name is the key. Over a map they differ: `key()` is the key,
 `_` is the value. In a `filter` condition, `_` is the child being
@@ -3463,6 +3490,12 @@ whatever map or list it meets: `open() & close({x:1}) & {y:2}` admits
 `y`.
 
 Example: `open(close({x:1})) & {y:2}`→`{x:1,y:2}`
+
+### `outer(up?: integer|biginteger) : any`
+
+Inside a nested generator's template, the member of the generator `up` levels further out than the one `_` is bound by, one when `up` is left out; `outer(0)` is `_`. `up` is a count written as an integer of no sign; anything else is `func_arg`, and a count past the generators around the call is `hole_unbound`. See [the placeholder `_`](#the-placeholder-_).
+
+Example: `each([a], each([x], outer() + _))` → `[["ax"]]`
 
 ### `pack(d: map|list, template t: any, template k?: string) : map`
 

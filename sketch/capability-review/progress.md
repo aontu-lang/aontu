@@ -2037,6 +2037,26 @@ grammars and both LSP completion lists, and held by `test/spec/range.tsv`
 `-range` rows of `test/spec/comprehension.tsv` beside k30 to k32, k35
 and k36. The definition is owed.
 
+**BEYOND THE PHASES: the member of an enclosing generator, landed on
+2026-12-03 as the call `outer(up?)`**, which adds no phase to the table
+either. Rulings 12 and 13 of
+[the lang refinement plan](../LANG-REFINEMENT-PLAN.0.md#the-rulings)
+answered G8's open question with it, and its task C5 built it: the
+outer loop variable of a nested comprehension. `fillPlace`
+(`ts/src/val/PlaceVal.ts`, `go/place.go`) now walks a nested
+generator's template one level further in, filling `_` at its own level
+and an `outer(n)` written n levels in, so each level is filled by the
+generator whose member it names; `looseIn` counts the same levels, so an
+`outer(n)` outside n + 1 binding constructs is `hole_unbound`, as an
+unbound `_` is. A count not written as an integer of no sign is left to
+the call, which refuses it as `func_arg` (`OuterFuncVal`,
+`ts/src/val/OuterFuncVal.ts`; `outerFunc`, `go/place.go`). It is
+declared in `test/spec/signature.tsv` (77 -> 78 builtins), named in the
+four grammars and both LSP completion lists, and held by
+`test/spec/outer.tsv` (36 rows) and the `-outer` rows of
+`test/spec/comprehension.tsv` beside k7, k8 and k12. The definition is
+owed.
+
 **Departures and discoveries recorded by G8.1.**
 
 1. **The template is CLONED per destination, never shared.** A spread

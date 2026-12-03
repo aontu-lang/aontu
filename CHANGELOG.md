@@ -8,6 +8,24 @@ each change affects.
 
 ## Unreleased
 
+### `outer`: the member of an enclosing generator
+
+A new built-in, in both engines (rulings 12 and 13). Inside a
+generator's template, `_` is the member the nearest generator is working
+on; `outer()` is the member of the generator one level further out,
+`outer(2)` the one beyond it, and `outer(0)` is `_` itself. Each
+construct that binds `_` is a level: `each`, `pack`, an `emit` body, a
+`filter` condition and `apply`. An inner loop reads the outer member
+with no climb, as in `each($.as, each($.bs, outer() + "-" + _))`, and a
+grouping counts no levels, as in `pack($.xs, pick(filter($.xs, {team:
+at(outer(), team)}), name), at(_, team))`. An `outer(n)` outside that
+many generators is `hole_unbound`, as an unbound `_` is, and the code's
+hint names `outer()`; a count not written as an integer of no sign, as
+in `outer(a)` or `outer(-1)`, is `func_arg`. `test/spec/outer.tsv`
+holds both engines to 36 rows, and `test/spec/comprehension.tsv` gains
+the `outer` spelling beside k7, k8 and k12. The definition doesn't hold
+`outer` yet.
+
 ### A quoted root segment reads the key
 
 Both ports (ruling 74, the definition's decision 118). `$."%a"` reads

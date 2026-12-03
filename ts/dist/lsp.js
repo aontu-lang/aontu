@@ -589,7 +589,7 @@ const BUILTIN_FUNCS = [
     'hide', 'ident', 'inject', 'inverse', 'join', 'key', 'keyed', 'least', 'len', 'line',
     'listitems', 'lower',
     'match', 'max', 'maybe', 'meta', 'min', 'mod', 'move', 'mul', 'mulof', 'must', 'neq',
-    'nof', 'nom', 'open',
+    'nof', 'nom', 'open', 'outer',
     'pack', 'parse', 'path', 'pick',
     'pref', 'project', 'range', 're', 'relate', 'rem', 'rep', 'rest', 'slot', 'sort',
     'split', 'sub', 'sum',
