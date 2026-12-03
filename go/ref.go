@@ -30,7 +30,7 @@ type RefVal struct {
 	template bool
 	// lands: a relative path in a link's template, which reads where the template lands (ruling 50).
 	lands bool
-	// quoted: `$."%a"`, whose root segment was written quoted, is a key and not an alias.
+	// quoted: `$."%a"` written quoted is a key, not an alias, and prints quoted so it reads back.
 	quoted bool
 	// waits: a path that waits for a call still to be made at its target's top, which a bag reports as it reports the call.
 	waits bool
@@ -1160,7 +1160,6 @@ func (rv *RefVal) spelling() string {
 	return rv.spelt(false)
 }
 
-// A segment spelled as an alias name is printed quoted, so it reads back as the key.
 func (rv *RefVal) spelt(printed bool) string {
 	if name, ok := rv.aliasName(); ok {
 		return name

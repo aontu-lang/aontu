@@ -366,7 +366,7 @@ class RefVal extends FeatureVal {
   prefix: boolean = false
   copyFound: boolean = false
 
-  // `$."%a"`: the root segment was written quoted, so it is a key and not an alias.
+  // `$."%a"` written quoted is a key, not an alias, and prints quoted so it reads back.
   quoted: boolean = false
 
   constructor(
@@ -987,7 +987,6 @@ class RefVal extends FeatureVal {
   }
 
 
-  // A segment spelled as an alias name is printed quoted, so it reads back as the key.
   private spelt(printed: boolean): string {
     const name = this.aliasName
     if (undefined !== name) {

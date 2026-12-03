@@ -295,7 +295,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
         this.template = false;
         this.prefix = false;
         this.copyFound = false;
-        // `$."%a"`: the root segment was written quoted, so it is a key and not an alias.
+        // `$."%a"` written quoted is a key, not an alias, and prints quoted so it reads back.
         this.quoted = false;
         this.peg = [];
         // The field initialiser (absolute = false) has just run, so only
@@ -827,7 +827,6 @@ class RefVal extends FeatureVal_1.FeatureVal {
     get spelling() {
         return this.spelt(false);
     }
-    // A segment spelled as an alias name is printed quoted, so it reads back as the key.
     spelt(printed) {
         const name = this.aliasName;
         if (undefined !== name) {
