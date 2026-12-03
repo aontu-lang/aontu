@@ -379,6 +379,12 @@ def plArms (pos : List Seg) : List (ℕ × Val) → List (ℕ × Val)
   | (r, a) :: as => (r, a.placed pos) :: plArms pos as
 end
 
+/-- A declaration's body placed at its name's own place (`Val.placed`),
+but an `emit` table that holds a filter in a body's member
+(`Val.memberFilters`), which stays as written, as it does where an
+`emit` names it in place (decision 111, ruling 87). -/
+def Val.placedBody (pos : List Seg) (v : Val) : Val := if v.memberFilters then v else v.placed pos
+
 mutual
 /-- The schema's term at `pos`, placed as `Val.placed` places it, but a
 spread that is a relative path on a map or a list reached through maps
@@ -401,6 +407,11 @@ def ptdElems (pos : List Seg) : ℕ → List Val → List Val
   | _, [] => []
   | i, v :: vs => v.placedT (pos ++ [.idx i]) :: ptdElems pos (i + 1) vs
 end
+
+/-- A copy of a declaration's body placed where its use stands
+(`Val.placedT`), but an `emit` table that holds a filter in a body's
+member, which stays as written (`Val.placedBody`). -/
+def Val.placedTBody (pos : List Seg) (v : Val) : Val := if v.memberFilters then v else v.placedT pos
 
 /-- Whether a term holds a relative path, at any depth. -/
 def Val.holdsRel (v : Val) : Bool := v.paths.any relPath
@@ -2237,9 +2248,12 @@ end
 mutual
 /-- Whether a term holds a spread whose template reads its member's
 place, where `Val.neutral` reads one, or in a result a selection there
-can take (`Decls.armsRead`). -/
+can take (`Decls.armsRead`), or is a table written as a map that holds a
+filter in a body's member (`Val.memberFilters`), which an `emit` reads
+where its output lands (ruling 87). -/
 def Val.perMembers : Val → Bool
-  | .map fs spread _ => pmFields fs || (spread.map Val.perMember).getD false
+  | .map fs spread c =>
+    (Val.map fs spread c).memberFilters || pmFields fs || (spread.map Val.perMember).getD false
   | .list items spread _ => pmItems items || (spread.map Val.perMember).getD false
   | .meet a b => a.perMembers || b.perMembers
   | .ride _ v _ => v.perMembers
@@ -2320,12 +2334,14 @@ def Decls.emitsRel (ds : Decls) : Val → Bool
   | _ => false
 
 /-- Whether a term is a named table, `emit(_, t)`, whose table holds a
-relative path: only an `emit` takes it, as its table, so each generator
-its bodies hold reads its relative paths where each instance lands
-(`Val.landedRels`), its own template reading them as `any`. -/
+relative path, or a table written as a map that holds a filter in a
+body's member (`Val.memberFilters`, ruling 87): only an `emit` takes it,
+as its table, so each generator and filter its bodies hold reads its
+relative paths where each instance lands (`Val.landedRels`), its own
+template reading them as `any`. -/
 def Val.relTable : Val → Bool
   | .call .emit [.hole, t] => t.holdsRel
-  | _ => false
+  | t => t.memberFilters
 
 /-- Whether a term is one a tree's positions stop at, its riders read
 through, no map and no list, and holds a relative path. -/
@@ -2804,7 +2820,7 @@ def Decls.copies (ds : Decls) (S : Val) (rs : List Seg → String → Bool) (rt 
   | 0, us => us.eraseDups.map fun u => (useName u.1.key u.2, u.1.plain)
   | k + 1, us =>
     (us.eraseDups.flatMap fun u =>
-        (ds.useBodies S u.1).map fun b => (useName u.1.key u.2, (b.atUses rs rt dl u.2).placedT u.2)) ++
+        (ds.useBodies S u.1).map fun b => (useName u.1.key u.2, (b.atUses rs rt dl u.2).placedTBody u.2)) ++
       ds.copies S rs rt dl k (us.eraseDups.flatMap fun u => (ds.useBodies S u.1).flatMap fun b => b.usesAt rs rt u.2)
 
 /-- What the data `j` writes at the places `rs` name, met; none where it
@@ -2839,7 +2855,7 @@ def Decls.placed (ds : Decls) (S : Val) (oj : Option Data := none) : Decls × Va
   let sub := ds.tmplCopy S (fun n => rn.contains n && !ds.recursiveB n) rt dl (ds.length + S.size + ds.bodiesSize + 1)
   let T := if ds.writesRel S then S.inlined sub false false [] else S
   let dt : Decls := if ds.writesRel S then ds.map (fun d => (d.1, d.2.inlined sub false false (own d.1))) else ds
-  (dt.map (fun d => (d.1, (d.2.atUses cp rt dl (own d.1)).placed (own d.1))) ++
+  (dt.map (fun d => (d.1, (d.2.atUses cp rt dl (own d.1)).placedBody (own d.1))) ++
       dt.copies T cp rt dl (ds.length + S.size + ds.bodiesSize + (oj.map fun j => j.term.size).getD 0 + 1)
         (T.usesAt cp rt [] ++ dt.flatMap fun d => d.2.usesAt cp rt (own d.1)) ++
       (S.bares []).map fun p => (bareName, .path p),
@@ -4948,7 +4964,10 @@ theorem copies_checkableA {ds : Decls} {S : Val} {rs : List Seg → String → B
   | k + 1, us, d, h => by
     simp only [Decls.copies, List.mem_append, List.mem_flatMap, List.mem_map] at h
     rcases h with ⟨u, -, b, hbu, rfl⟩ | h
-    · exact placedT_checkableA (atUses_checkableA hdl (useBodies_checkableA hb hS u.1 b hbu) _ _) _
+    · unfold Val.placedTBody
+      split
+      · exact atUses_checkableA hdl (useBodies_checkableA hb hS u.1 b hbu) _ _
+      · exact placedT_checkableA (atUses_checkableA hdl (useBodies_checkableA hb hS u.1 b hbu) _ _) _
     · exact copies_checkableA hdl hb hS k _ d h
 
 /-- What the data writes at the places a copy names is a term the
@@ -4970,7 +4989,10 @@ theorem Decls.placed_bodies_checkableA {ds : Decls} {S : Val} {oj : Option Data}
       (ds.length + S.size + ds.bodiesSize + 1)) hb hS
   simp only [Decls.placed, List.mem_append, List.mem_map] at hd
   rcases hd with (⟨d', hd', rfl⟩ | hd) | ⟨p, -, rfl⟩
-  · exact placed_checkableA (atUses_checkableA dataAt_checkableA (hI.1 d' hd') _ _) _
+  · unfold Val.placedBody
+    split
+    · exact atUses_checkableA dataAt_checkableA (hI.1 d' hd') _ _
+    · exact placed_checkableA (atUses_checkableA dataAt_checkableA (hI.1 d' hd') _ _) _
   · exact copies_checkableA dataAt_checkableA hI.1 hI.2 _ _ d hd
   · exact .path
 

@@ -8,7 +8,7 @@ each change affects.
 
 ## Unreleased
 
-### The definition holds `index`, `outer` and a `key()` in a `replace` value
+### The definition holds `index`, `outer`, a `key()` in a `replace` value and a named table's filter
 
 Rulings 90 and 91. The definition. `index(up)`, a call of `Fn.index` in
 `spec/Aontu/Arith.lean`, reads where it stands as `key(up)` does
@@ -36,6 +36,15 @@ written into its line, and `index(n)` at the same levels, so
 `index(0)` is the schema's error. The definition read such a `key(n)`
 where the line stands, and pinned neither reading. Rows rq0 to rq62
 hold both engines to it, alone and inside `each`.
+
+A `filter` in a member of an `emit` body reads that member where the
+table is named too (decision 111, rulings 87 and 88): a named table
+written as a map, `%T = {match: any, body: [{lim: 2, f: filter($.l,
+..lim)}]}`, read nothing in the definition and took any `f`; it now
+stays as written and reads where the output lands, as an `emit(_, t)`
+table did. Rows nf0 to nf71 hold both engines to both kinds of named
+table and to tables that hold such a filter beside a node path or
+another filter.
 
 ### `outer`: the member of an enclosing generator
 
