@@ -5395,7 +5395,8 @@ me28	verdict	"m": {"a": 1, "b": 2}, "x": maybe((at($.m, "c")) | (at($.m, "a")))	
 me29	verdict	"m": {"a": 1, "b": 2}, "x": maybe((at($.m, "c")) | (at($.m, "a")))	{"x": 1}	{"verdict":"valid","opts":{"partial":true}}
 # A relative path that reads a child's own place in the key of pack(d, t, k)
 # waits (decision 117), in rows kw0 on: alone, under a call, beside at(_, n) and
-# in a disjunction; one that climbs to where the call stands reads there.
+# in a disjunction, over a member but not over an empty list or map; one that
+# climbs to where the call stands reads there.
 kw0	verdict	"xs": [{"n": "a"}], "out": pack($.xs, _, .n)	{"xs": [{"n": "a"}]}	{"verdict":"incomplete"}
 kw1	verdict	"xs": [{"n": "a"}], "out": pack($.xs, _, .n)	{"xs": [{"n": "a"}]}	{"verdict":"incomplete","opts":{"noFill":true}}
 kw2	verdict	"xs": [{"n": "a"}], "out": pack($.xs, _, .n)	{"xs": [{"n": "a"}]}	{"verdict":"valid","opts":{"partial":true}}
@@ -5417,6 +5418,15 @@ kw17	verdict	"xs": [{"n": "a"}], "o": {"n": "z", "out": pack($.xs, _, ..n)}	{"xs
 kw18	verdict	"xs": [{"n": "a"}], "o": {"n": "z", "out": pack($.xs, _, ..n)}	{"xs": [{"n": "a"}], "o": {"n": "z", "out": {"a": {"n": "a"}}}}	{"verdict":"valid"}
 kw19	verdict	"xs": [{"n": "a"}], "o": {"n": "z", "out": pack($.xs, _, ..n)}	{"xs": [{"n": "a"}], "o": {"n": "z", "out": {"a": {"n": "a"}}}}	{"verdict":"incomplete","opts":{"noFill":true}}
 kw20	verdict	"xs": [{"n": "a"}], "o": {"n": "z", "out": pack($.xs, _, ..n)}	{"xs": [{"n": "a"}], "o": {"n": "z", "out": {"a": {"n": "a"}}}}	{"verdict":"valid","opts":{"partial":true}}
+kw21	verdict	"n": "k", "out": pack([], _, .n)	{"n": "k", "out": {}}	{"verdict":"valid"}
+kw22	verdict	"n": "k", "out": pack([], _, .n)	{"n": "k", "out": {}}	{"verdict":"valid","opts":{"noFill":true}}
+kw23	verdict	"n": "k", "out": pack([], _, .n)	{"n": "k", "out": {}}	{"verdict":"valid","opts":{"partial":true}}
+kw24	verdict	"n": "k", "out": pack({}, _, .n)	{"n": "k", "out": {}}	{"verdict":"valid"}
+kw25	verdict	"n": "k", "out": pack({}, _, .n)	{"n": "k", "out": {}}	{"verdict":"valid","opts":{"noFill":true}}
+kw26	verdict	"n": "k", "out": pack({}, _, .n)	{"n": "k", "out": {}}	{"verdict":"valid","opts":{"partial":true}}
+kw27	verdict	"n": "k", "out": pack([{"n": "a"}], _, .n)	{"n": "k", "out": {"a": {"n": "a"}}}	{"verdict":"incomplete"}
+kw28	verdict	"n": "k", "out": pack([{"n": "a"}], _, .n)	{"n": "k", "out": {"a": {"n": "a"}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+kw29	verdict	"n": "k", "out": pack([{"n": "a"}], _, .n)	{"n": "k", "out": {"a": {"n": "a"}}}	{"verdict":"valid","opts":{"partial":true}}
 # A quoted segment is verbatim at the root too (decision 118), in rows qr0 on:
 # $."%a" reads the key %a, at the end of a path and inside one, beside a declared
 # %a, which only the bare %a names, and names nothing where no such key is.

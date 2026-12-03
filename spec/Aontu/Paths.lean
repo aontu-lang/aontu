@@ -1238,13 +1238,62 @@ each that names a place (`placePath`). -/
 def Decls.docPaths (ds : Decls) (S : Val) : List (List Seg) :=
   (((ds.read S).paths ++ ds.paths).filter placePath).eraseDups
 
+mutual
+/-- The relative paths the key of a keyed `pack` keeps as written, at
+any depth: those that read the child's own place (`plKeyRest`). -/
+def Val.keyRels : Val → List (List Seg)
+  | .call .pack [d, t, k] => d.keyRels ++ t.keyRels ++ k.paths.filter relPath ++ k.keyRels
+  | .len c => c.keyRels
+  | .map fs spread _ => krFields fs ++ krSpread spread
+  | .list items spread _ => krItems items ++ krSpread spread
+  | .or arms => krArms arms
+  | .pref _ x => x.keyRels
+  | .meet a b => a.keyRels ++ b.keyRels
+  | .nof n cs => n.keyRels ++ krItems cs
+  | .must c _ => c.keyRels
+  | .when c t e => c.keyRels ++ t.keyRels ++ krSpread e
+  | .contains c n => c.keyRels ++ n.keyRels
+  | .rest t cs => t.keyRels ++ krCovers cs
+  | .select s arms d => s.keyRels ++ krPairs arms ++ krSpread d
+  | .filter s c => s.keyRels ++ c.keyRels
+  | .call _ args => krItems args
+  | .ride _ v _ => v.keyRels
+  | .link v t => v.keyRels ++ t.keyRels
+  | _ => []
+
+def krPairs : List (Val × Val) → List (List Seg)
+  | [] => []
+  | (p, r) :: ps => p.keyRels ++ r.keyRels ++ krPairs ps
+
+def krCovers : List Cover → List (List Seg)
+  | [] => []
+  | (c, k, m) :: cs => krSpread c ++ krSpread k ++ krSpread m ++ krCovers cs
+
+def krFields : List (String × Bool × Val) → List (List Seg)
+  | [] => []
+  | (_, _, v) :: fs => v.keyRels ++ krFields fs
+
+def krItems : List Val → List (List Seg)
+  | [] => []
+  | v :: vs => v.keyRels ++ krItems vs
+
+def krSpread : Option Val → List (List Seg)
+  | none => []
+  | some s => s.keyRels
+
+def krArms : List (ℕ × Val) → List (List Seg)
+  | [] => []
+  | (_, a) :: as => a.keyRels ++ krArms as
+end
+
 /-- The paths a document writes that must name something: every path
 that names a place but one `maybe` or a `filter`'s condition forgives
-(`Val.forgive`), and a relative path that reads the place it stands at,
-which only a `pack`'s key that waits on its own output keeps (`plKeyRest`). -/
+(`Val.forgive`), and one a keyed `pack`'s key keeps as written, which
+waits on the output the key makes (`Val.keyRels`). -/
 def Decls.strictPaths (ds : Decls) (S : Val) : List (List Seg) :=
+  let kept := (ds.read S).keyRels ++ ds.foldl (fun acc (d : String × Val) => acc ++ d.2.keyRels) []
   (((ds.read S).forgive.paths ++ ds.foldl (fun acc (d : String × Val) => acc ++ d.2.forgive.paths) []).filter
-    fun p => placePath p && !(Val.path p).readsOwn).eraseDups
+    fun p => placePath p && !kept.contains p).eraseDups
 
 /-- The document with its paths read as names from roots: each path is
 declared as the term at it in the first root it names something in, or
