@@ -2817,6 +2817,8 @@ The engines' change for decision 115 has landed on the branch: `$."%a"` at the r
 
 ```text
 One more engines' commit landed on the branch, so the head to merge before item 4 is now 4333aaca: a reference's printed form quotes a segment spelled as an alias name (`$."%a"` prints as `$."%a"`, in canon, error frames and sites), with rows. If you already merged dc645250, merge again; `git merge --no-edit claude/happy-sagan-unfzdd` brings it. Rebuild ts with the forced build before the engines' rows. No reply needed.
+```
+
 ## 2026-12-01 23:49:07 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
 
 ```text
