@@ -336,6 +336,9 @@ class RefVal extends FeatureVal {
   prefix: boolean = false
   copyFound: boolean = false
 
+  // `$."%a"`: the root segment was written quoted, so it is a key and not an alias.
+  quoted: boolean = false
+
   constructor(
     spec: {
       peg: any[],
@@ -913,6 +916,7 @@ class RefVal extends FeatureVal {
     out.rxc = this.rxc
     out.copyFound = this.copyFound
     out.lands = this.lands
+    out.quoted = this.quoted
     return out
   }
 
@@ -923,7 +927,7 @@ class RefVal extends FeatureVal {
   // one segment that is a name -- carrying the url of the file the
   // reference was WRITTEN in (ALIAS-FILE-SCOPE.0.md).
   get aliasKey(): string | undefined {
-    return this.absolute && 1 === this.peg.length &&
+    return this.absolute && !this.quoted && 1 === this.peg.length &&
       'string' === typeof this.peg[0] &&
       ALIAS_NAME_RE.test(aliasBareName(this.peg[0])) ?
       this.peg[0] : undefined
@@ -942,6 +946,12 @@ class RefVal extends FeatureVal {
   // same-path test in unify), which `canon` below is not once an
   // expansion is attached.
   get spelling(): string {
+    return this.spelt(false)
+  }
+
+
+  // A segment spelled as an alias name is printed quoted, so it reads back as the key.
+  private spelt(printed: boolean): string {
     const name = this.aliasName
     if (undefined !== name) {
       return name
@@ -949,7 +959,8 @@ class RefVal extends FeatureVal {
     return (this.absolute ? '$' : '') +
       (0 < this.peg.length ? '.' : '') +
       this.peg.map((p: any) => '.' === p ? '' :
-        (p.isVal ? p.canon : '' + p))
+        (p.isVal ? p.canon :
+          printed && ALIAS_NAME_RE.test(p) ? '"' + p + '"' : '' + p))
         .join('.')
   }
 
@@ -958,7 +969,7 @@ class RefVal extends FeatureVal {
     if (undefined !== this.expansion) {
       return this.expansion.canon
     }
-    return this.spelling
+    return this.spelt(true)
   }
 
 

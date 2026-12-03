@@ -269,6 +269,8 @@ class RefVal extends FeatureVal_1.FeatureVal {
         this.template = false;
         this.prefix = false;
         this.copyFound = false;
+        // `$."%a"`: the root segment was written quoted, so it is a key and not an alias.
+        this.quoted = false;
         this.peg = [];
         // The field initialiser (absolute = false) has just run, so only
         // the spec can carry absoluteness in (RefVal.clone re-passes it).
@@ -766,6 +768,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
         out.rxc = this.rxc;
         out.copyFound = this.copyFound;
         out.lands = this.lands;
+        out.quoted = this.quoted;
         return out;
     }
     // THE KEY THIS REFERENCE RESOLVES AGAINST, or undefined for a path
@@ -774,7 +777,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
     // one segment that is a name -- carrying the url of the file the
     // reference was WRITTEN in (ALIAS-FILE-SCOPE.0.md).
     get aliasKey() {
-        return this.absolute && 1 === this.peg.length &&
+        return this.absolute && !this.quoted && 1 === this.peg.length &&
             'string' === typeof this.peg[0] &&
             aliasname_1.ALIAS_NAME_RE.test((0, aliasname_1.aliasBareName)(this.peg[0])) ?
             this.peg[0] : undefined;
@@ -789,6 +792,10 @@ class RefVal extends FeatureVal_1.FeatureVal {
     // same-path test in unify), which `canon` below is not once an
     // expansion is attached.
     get spelling() {
+        return this.spelt(false);
+    }
+    // A segment spelled as an alias name is printed quoted, so it reads back as the key.
+    spelt(printed) {
         const name = this.aliasName;
         if (undefined !== name) {
             return name;
@@ -796,14 +803,15 @@ class RefVal extends FeatureVal_1.FeatureVal {
         return (this.absolute ? '$' : '') +
             (0 < this.peg.length ? '.' : '') +
             this.peg.map((p) => '.' === p ? '' :
-                (p.isVal ? p.canon : '' + p))
+                (p.isVal ? p.canon :
+                    printed && aliasname_1.ALIAS_NAME_RE.test(p) ? '"' + p + '"' : '' + p))
                 .join('.');
     }
     get canon() {
         if (undefined !== this.expansion) {
             return this.expansion.canon;
         }
-        return this.spelling;
+        return this.spelt(true);
     }
     gen(ctx) {
         // Unresolved ref cannot be generated, so always an error.
