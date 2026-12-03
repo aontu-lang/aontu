@@ -5609,6 +5609,125 @@ ix146	verdict	"x": filter({"0": {"a": 1}}, {"a": index(1)})	{"x": {}}	{"verdict"
 ix147	verdict	"x": filter([{"a": 0}], {"a": index(1)})	{"x": [{"a": 0}]}	{"verdict":"valid"}
 ix148	verdict	"x": filter([{"a": 0}], {"a": index(1)})	{"x": [{"a": 0}]}	{"verdict":"valid","opts":{"noFill":true}}
 ix149	verdict	"x": filter([{"a": 0}], {"a": index(1)})	{"x": [{"a": 0}]}	{"verdict":"valid","opts":{"partial":true}}
+# outer(n) follows in rows ou0 on (ruling 91): the member of the generator n
+# levels out from the one that binds `_`, each, pack, an emit body, a filter's
+# condition and apply each a level; a count past the generators, in a spread's
+# template or a name's body, and one not written as an integer of no sign are
+# the schema's error, as is a named table whose body holds one, where it is used.
+ou0	verdict	"as": ["a", "b"], "bs": ["x", "y"], "out": each($.as, each($.bs, ((outer()) + ("-")) + (_)))	{"as": ["a", "b"], "bs": ["x", "y"], "out": [["a-x", "a-y"], ["b-x", "b-y"]]}	{"verdict":"valid"}
+ou1	verdict	"as": ["a", "b"], "bs": ["x", "y"], "out": each($.as, each($.bs, ((outer()) + ("-")) + (_)))	{"as": ["a", "b"], "bs": ["x", "y"], "out": [["a-x", "a-y"], ["b-x", "b-y"]]}	{"verdict":"valid","opts":{"noFill":true}}
+ou2	verdict	"as": ["a", "b"], "bs": ["x", "y"], "out": each($.as, each($.bs, ((outer()) + ("-")) + (_)))	{"as": ["a", "b"], "bs": ["x", "y"], "out": [["a-x", "a-y"], ["b-x", "b-y"]]}	{"verdict":"valid","opts":{"partial":true}}
+ou3	verdict	"as": ["a", "b"], "bs": ["x", "y"], "out": each($.as, each($.bs, ((outer()) + ("-")) + (_)))	{"as": ["a", "b"], "bs": ["x", "y"], "out": [["x-a", "y-a"], ["x-b", "y-b"]]}	{"verdict":"invalid"}
+ou4	verdict	"as": ["a", "b"], "bs": ["x", "y"], "out": each($.as, each($.bs, ((outer()) + ("-")) + (_)))	{"as": ["a", "b"], "bs": ["x", "y"], "out": [["x-a", "y-a"], ["x-b", "y-b"]]}	{"verdict":"invalid","opts":{"noFill":true}}
+ou5	verdict	"as": ["a", "b"], "bs": ["x", "y"], "out": each($.as, each($.bs, ((outer()) + ("-")) + (_)))	{"as": ["a", "b"], "bs": ["x", "y"], "out": [["x-a", "y-a"], ["x-b", "y-b"]]}	{"verdict":"invalid","opts":{"partial":true}}
+ou6	verdict	"xs": [{"p": "a-", "m": {"k": "1"}}, {"p": "b-", "m": {"k": "2"}}], "out": each($.xs, pack(at(_, "m"), (at(outer(), "p")) + (_)))	{"xs": [{"p": "a-", "m": {"k": "1"}}, {"p": "b-", "m": {"k": "2"}}], "out": [{"k": "a-1"}, {"k": "b-2"}]}	{"verdict":"valid"}
+ou7	verdict	"xs": [{"p": "a-", "m": {"k": "1"}}, {"p": "b-", "m": {"k": "2"}}], "out": each($.xs, pack(at(_, "m"), (at(outer(), "p")) + (_)))	{"xs": [{"p": "a-", "m": {"k": "1"}}, {"p": "b-", "m": {"k": "2"}}], "out": [{"k": "a-1"}, {"k": "b-2"}]}	{"verdict":"valid","opts":{"noFill":true}}
+ou8	verdict	"xs": [{"p": "a-", "m": {"k": "1"}}, {"p": "b-", "m": {"k": "2"}}], "out": each($.xs, pack(at(_, "m"), (at(outer(), "p")) + (_)))	{"xs": [{"p": "a-", "m": {"k": "1"}}, {"p": "b-", "m": {"k": "2"}}], "out": [{"k": "a-1"}, {"k": "b-2"}]}	{"verdict":"valid","opts":{"partial":true}}
+ou9	verdict	"m": {"a": {"n": 1, "xs": ["x", "y"]}, "b": {"n": 2, "xs": ["z"]}}, "out": pack($.m, each(at(_, "xs"), [at(outer(), "n"), _]))	{"m": {"a": {"n": 1, "xs": ["x", "y"]}, "b": {"n": 2, "xs": ["z"]}}, "out": {"a": [[1, "x"], [1, "y"]], "b": [[2, "z"]]}}	{"verdict":"valid"}
+ou10	verdict	"m": {"a": {"n": 1, "xs": ["x", "y"]}, "b": {"n": 2, "xs": ["z"]}}, "out": pack($.m, each(at(_, "xs"), [at(outer(), "n"), _]))	{"m": {"a": {"n": 1, "xs": ["x", "y"]}, "b": {"n": 2, "xs": ["z"]}}, "out": {"a": [[1, "x"], [1, "y"]], "b": [[2, "z"]]}}	{"verdict":"valid","opts":{"noFill":true}}
+ou11	verdict	"m": {"a": {"n": 1, "xs": ["x", "y"]}, "b": {"n": 2, "xs": ["z"]}}, "out": pack($.m, each(at(_, "xs"), [at(outer(), "n"), _]))	{"m": {"a": {"n": 1, "xs": ["x", "y"]}, "b": {"n": 2, "xs": ["z"]}}, "out": {"a": [[1, "x"], [1, "y"]], "b": [[2, "z"]]}}	{"verdict":"valid","opts":{"partial":true}}
+ou12	verdict	"m": {"a": [1, 2], "b": [3]}, "out": pack($.m, each(_, [key(1), outer()]))	{"m": {"a": [1, 2], "b": [3]}, "out": {"a": [["0", [1, 2]], ["1", [1, 2]]], "b": [["0", [3]]]}}	{"verdict":"valid"}
+ou13	verdict	"m": {"a": [1, 2], "b": [3]}, "out": pack($.m, each(_, [key(1), outer()]))	{"m": {"a": [1, 2], "b": [3]}, "out": {"a": [["0", [1, 2]], ["1", [1, 2]]], "b": [["0", [3]]]}}	{"verdict":"valid","opts":{"noFill":true}}
+ou14	verdict	"m": {"a": [1, 2], "b": [3]}, "out": pack($.m, each(_, [key(1), outer()]))	{"m": {"a": [1, 2], "b": [3]}, "out": {"a": [["0", [1, 2]], ["1", [1, 2]]], "b": [["0", [3]]]}}	{"verdict":"valid","opts":{"partial":true}}
+ou15	verdict	"svcs": [{"name": "web", "ports": [80, 443]}, {"name": "db", "ports": [5432]}], "out": emit($.svcs, {"match": any, "body": [each(at(_, "ports"), ((at(outer(), "name")) + (":")) + (_))]})	{"svcs": [{"name": "web", "ports": [80, 443]}, {"name": "db", "ports": [5432]}], "out": ["web:80", "web:443", "db:5432"]}	{"verdict":"valid"}
+ou16	verdict	"svcs": [{"name": "web", "ports": [80, 443]}, {"name": "db", "ports": [5432]}], "out": emit($.svcs, {"match": any, "body": [each(at(_, "ports"), ((at(outer(), "name")) + (":")) + (_))]})	{"svcs": [{"name": "web", "ports": [80, 443]}, {"name": "db", "ports": [5432]}], "out": ["web:80", "web:443", "db:5432"]}	{"verdict":"valid","opts":{"noFill":true}}
+ou17	verdict	"svcs": [{"name": "web", "ports": [80, 443]}, {"name": "db", "ports": [5432]}], "out": emit($.svcs, {"match": any, "body": [each(at(_, "ports"), ((at(outer(), "name")) + (":")) + (_))]})	{"svcs": [{"name": "web", "ports": [80, 443]}, {"name": "db", "ports": [5432]}], "out": ["web:80", "web:443", "db:5432"]}	{"verdict":"valid","opts":{"partial":true}}
+ou18	verdict	"as": [{"k": 1, "ks": [1]}, {"k": 2, "ks": [3]}], "out": filter($.as, {"ks": each(at(_, "ks"), at(outer(), "k"))})	{"as": [{"k": 1, "ks": [1]}, {"k": 2, "ks": [3]}], "out": [{"k": 1, "ks": [1]}]}	{"verdict":"valid"}
+ou19	verdict	"as": [{"k": 1, "ks": [1]}, {"k": 2, "ks": [3]}], "out": filter($.as, {"ks": each(at(_, "ks"), at(outer(), "k"))})	{"as": [{"k": 1, "ks": [1]}, {"k": 2, "ks": [3]}], "out": [{"k": 1, "ks": [1]}]}	{"verdict":"valid","opts":{"noFill":true}}
+ou20	verdict	"as": [{"k": 1, "ks": [1]}, {"k": 2, "ks": [3]}], "out": filter($.as, {"ks": each(at(_, "ks"), at(outer(), "k"))})	{"as": [{"k": 1, "ks": [1]}, {"k": 2, "ks": [3]}], "out": [{"k": 1, "ks": [1]}]}	{"verdict":"valid","opts":{"partial":true}}
+ou21	verdict	"out": apply({"n": 2, "xs": [1, 3]}, each(at(_, "xs"), add(at(outer(), "n"), _)))	{"out": [3, 5]}	{"verdict":"valid"}
+ou22	verdict	"out": apply({"n": 2, "xs": [1, 3]}, each(at(_, "xs"), add(at(outer(), "n"), _)))	{"out": [3, 5]}	{"verdict":"valid","opts":{"noFill":true}}
+ou23	verdict	"out": apply({"n": 2, "xs": [1, 3]}, each(at(_, "xs"), add(at(outer(), "n"), _)))	{"out": [3, 5]}	{"verdict":"valid","opts":{"partial":true}}
+ou24	verdict	"as": ["a", "b"], "bs": ["x", "y"], "out": each($.as, emit($.bs, {"match": any, "body": [(outer()) + (_)]}))	{"as": ["a", "b"], "bs": ["x", "y"], "out": [["ax", "ay"], ["bx", "by"]]}	{"verdict":"valid"}
+ou25	verdict	"as": ["a", "b"], "bs": ["x", "y"], "out": each($.as, emit($.bs, {"match": any, "body": [(outer()) + (_)]}))	{"as": ["a", "b"], "bs": ["x", "y"], "out": [["ax", "ay"], ["bx", "by"]]}	{"verdict":"valid","opts":{"noFill":true}}
+ou26	verdict	"as": ["a", "b"], "bs": ["x", "y"], "out": each($.as, emit($.bs, {"match": any, "body": [(outer()) + (_)]}))	{"as": ["a", "b"], "bs": ["x", "y"], "out": [["ax", "ay"], ["bx", "by"]]}	{"verdict":"valid","opts":{"partial":true}}
+ou27	verdict	"as": [{"k": 1}, {"k": 2}], "bs": [{"k": 1, "v": "x"}, {"k": 2, "v": "y"}, {"k": 1, "v": "z"}], "out": each($.as, pick(filter($.bs, {"k": at(outer(), "k")}), "v"))	{"as": [{"k": 1}, {"k": 2}], "bs": [{"k": 1, "v": "x"}, {"k": 2, "v": "y"}, {"k": 1, "v": "z"}], "out": [["x", "z"], ["y"]]}	{"verdict":"valid"}
+ou28	verdict	"as": [{"k": 1}, {"k": 2}], "bs": [{"k": 1, "v": "x"}, {"k": 2, "v": "y"}, {"k": 1, "v": "z"}], "out": each($.as, pick(filter($.bs, {"k": at(outer(), "k")}), "v"))	{"as": [{"k": 1}, {"k": 2}], "bs": [{"k": 1, "v": "x"}, {"k": 2, "v": "y"}, {"k": 1, "v": "z"}], "out": [["x", "z"], ["y"]]}	{"verdict":"valid","opts":{"noFill":true}}
+ou29	verdict	"as": [{"k": 1}, {"k": 2}], "bs": [{"k": 1, "v": "x"}, {"k": 2, "v": "y"}, {"k": 1, "v": "z"}], "out": each($.as, pick(filter($.bs, {"k": at(outer(), "k")}), "v"))	{"as": [{"k": 1}, {"k": 2}], "bs": [{"k": 1, "v": "x"}, {"k": 2, "v": "y"}, {"k": 1, "v": "z"}], "out": [["x", "z"], ["y"]]}	{"verdict":"valid","opts":{"partial":true}}
+ou30	verdict	"xs": [1, 2], "out": each($.xs, apply(10, add(outer(), _)))	{"xs": [1, 2], "out": [11, 12]}	{"verdict":"valid"}
+ou31	verdict	"xs": [1, 2], "out": each($.xs, apply(10, add(outer(), _)))	{"xs": [1, 2], "out": [11, 12]}	{"verdict":"valid","opts":{"noFill":true}}
+ou32	verdict	"xs": [1, 2], "out": each($.xs, apply(10, add(outer(), _)))	{"xs": [1, 2], "out": [11, 12]}	{"verdict":"valid","opts":{"partial":true}}
+ou33	verdict	"xs": [1, 2], "out": each($.xs, apply(10, add(outer(), _)))	{"xs": [1, 2], "out": [20, 20]}	{"verdict":"invalid"}
+ou34	verdict	"xs": [1, 2], "out": each($.xs, apply(10, add(outer(), _)))	{"xs": [1, 2], "out": [20, 20]}	{"verdict":"invalid","opts":{"noFill":true}}
+ou35	verdict	"xs": [1, 2], "out": each($.xs, apply(10, add(outer(), _)))	{"xs": [1, 2], "out": [20, 20]}	{"verdict":"invalid","opts":{"partial":true}}
+ou36	verdict	"gs": [{"p": "a-", "xs": ["x", "y"]}, {"p": "b-", "xs": ["z"]}], "out": each($.gs, pack(at(_, "xs"), _, (at(outer(), "p")) + (_)))	{"gs": [{"p": "a-", "xs": ["x", "y"]}, {"p": "b-", "xs": ["z"]}], "out": [{"a-x": "x", "a-y": "y"}, {"b-z": "z"}]}	{"verdict":"valid"}
+ou37	verdict	"gs": [{"p": "a-", "xs": ["x", "y"]}, {"p": "b-", "xs": ["z"]}], "out": each($.gs, pack(at(_, "xs"), _, (at(outer(), "p")) + (_)))	{"gs": [{"p": "a-", "xs": ["x", "y"]}, {"p": "b-", "xs": ["z"]}], "out": [{"a-x": "x", "a-y": "y"}, {"b-z": "z"}]}	{"verdict":"valid","opts":{"noFill":true}}
+ou38	verdict	"gs": [{"p": "a-", "xs": ["x", "y"]}, {"p": "b-", "xs": ["z"]}], "out": each($.gs, pack(at(_, "xs"), _, (at(outer(), "p")) + (_)))	{"gs": [{"p": "a-", "xs": ["x", "y"]}, {"p": "b-", "xs": ["z"]}], "out": [{"a-x": "x", "a-y": "y"}, {"b-z": "z"}]}	{"verdict":"valid","opts":{"partial":true}}
+ou39	verdict	"xs": [1, 2], "out": each($.xs, add(outer(0), 1))	{"xs": [1, 2], "out": [2, 3]}	{"verdict":"valid"}
+ou40	verdict	"xs": [1, 2], "out": each($.xs, add(outer(0), 1))	{"xs": [1, 2], "out": [2, 3]}	{"verdict":"valid","opts":{"noFill":true}}
+ou41	verdict	"xs": [1, 2], "out": each($.xs, add(outer(0), 1))	{"xs": [1, 2], "out": [2, 3]}	{"verdict":"valid","opts":{"partial":true}}
+ou42	verdict	"as": ["a", "b"], "bs": ["x"], "out": each($.as, each($.bs, (outer(1)) + (_)))	{"as": ["a", "b"], "bs": ["x"], "out": [["ax"], ["bx"]]}	{"verdict":"valid"}
+ou43	verdict	"as": ["a", "b"], "bs": ["x"], "out": each($.as, each($.bs, (outer(1)) + (_)))	{"as": ["a", "b"], "bs": ["x"], "out": [["ax"], ["bx"]]}	{"verdict":"valid","opts":{"noFill":true}}
+ou44	verdict	"as": ["a", "b"], "bs": ["x"], "out": each($.as, each($.bs, (outer(1)) + (_)))	{"as": ["a", "b"], "bs": ["x"], "out": [["ax"], ["bx"]]}	{"verdict":"valid","opts":{"partial":true}}
+ou45	verdict	"as": ["a"], "bs": ["b", "c"], "cs": ["x"], "out": each($.as, each($.bs, each($.cs, ((outer(2)) + (outer())) + (_))))	{"as": ["a"], "bs": ["b", "c"], "cs": ["x"], "out": [[["abx"], ["acx"]]]}	{"verdict":"valid"}
+ou46	verdict	"as": ["a"], "bs": ["b", "c"], "cs": ["x"], "out": each($.as, each($.bs, each($.cs, ((outer(2)) + (outer())) + (_))))	{"as": ["a"], "bs": ["b", "c"], "cs": ["x"], "out": [[["abx"], ["acx"]]]}	{"verdict":"valid","opts":{"noFill":true}}
+ou47	verdict	"as": ["a"], "bs": ["b", "c"], "cs": ["x"], "out": each($.as, each($.bs, each($.cs, ((outer(2)) + (outer())) + (_))))	{"as": ["a"], "bs": ["b", "c"], "cs": ["x"], "out": [[["abx"], ["acx"]]]}	{"verdict":"valid","opts":{"partial":true}}
+ou48	verdict	"as": ["a"], "bs": ["x"], "out": each($.as, each($.bs, (outer(0d1)) + (_)))	{"as": ["a"], "bs": ["x"], "out": [["ax"]]}	{"verdict":"valid"}
+ou49	verdict	"as": ["a"], "bs": ["x"], "out": each($.as, each($.bs, (outer(0d1)) + (_)))	{"as": ["a"], "bs": ["x"], "out": [["ax"]]}	{"verdict":"valid","opts":{"noFill":true}}
+ou50	verdict	"as": ["a"], "bs": ["x"], "out": each($.as, each($.bs, (outer(0d1)) + (_)))	{"as": ["a"], "bs": ["x"], "out": [["ax"]]}	{"verdict":"valid","opts":{"partial":true}}
+ou51	verdict	"xs": [], "out": each($.xs, each([1], outer()))	{"xs": [], "out": []}	{"verdict":"valid"}
+ou52	verdict	"xs": [], "out": each($.xs, each([1], outer()))	{"xs": [], "out": []}	{"verdict":"valid","opts":{"noFill":true}}
+ou53	verdict	"xs": [], "out": each($.xs, each([1], outer()))	{"xs": [], "out": []}	{"verdict":"valid","opts":{"partial":true}}
+ou54	verdict	%T = emit(_, {"match": any, "body": [outer(0)]})\n"x": emit([1, 2], %T)	{"x": [1, 2]}	{"verdict":"valid"}
+ou55	verdict	%T = emit(_, {"match": any, "body": [outer(0)]})\n"x": emit([1, 2], %T)	{"x": [1, 2]}	{"verdict":"valid","opts":{"noFill":true}}
+ou56	verdict	%T = emit(_, {"match": any, "body": [outer(0)]})\n"x": emit([1, 2], %T)	{"x": [1, 2]}	{"verdict":"valid","opts":{"partial":true}}
+ou57	verdict	%T = emit(_, {"match": any, "body": [each(["a", "b"], (outer()) + (_))]})\n"x": emit(["x", "y"], %T)	{"x": ["xa", "xb", "ya", "yb"]}	{"verdict":"valid"}
+ou58	verdict	%T = emit(_, {"match": any, "body": [each(["a", "b"], (outer()) + (_))]})\n"x": emit(["x", "y"], %T)	{"x": ["xa", "xb", "ya", "yb"]}	{"verdict":"valid","opts":{"noFill":true}}
+ou59	verdict	%T = emit(_, {"match": any, "body": [each(["a", "b"], (outer()) + (_))]})\n"x": emit(["x", "y"], %T)	{"x": ["xa", "xb", "ya", "yb"]}	{"verdict":"valid","opts":{"partial":true}}
+ou60	verdict	%T = emit(_, {"match": any, "body": [outer()]})\n"x": 1	{"x": 1}	{"verdict":"valid"}
+ou61	verdict	%T = emit(_, {"match": any, "body": [outer()]})\n"x": 1	{"x": 1}	{"verdict":"valid","opts":{"noFill":true}}
+ou62	verdict	%T = emit(_, {"match": any, "body": [outer()]})\n"x": 1	{"x": 1}	{"verdict":"valid","opts":{"partial":true}}
+ou63	verdict	"x": outer()	{}	{"verdict":"error"}
+ou64	verdict	"x": outer()	{}	{"verdict":"error","opts":{"noFill":true}}
+ou65	verdict	"x": outer()	{}	{"verdict":"error","opts":{"partial":true}}
+ou66	verdict	"x": outer(0)	{}	{"verdict":"error"}
+ou67	verdict	"x": outer(0)	{}	{"verdict":"error","opts":{"noFill":true}}
+ou68	verdict	"x": outer(0)	{}	{"verdict":"error","opts":{"partial":true}}
+ou69	verdict	"x": each([1], outer())	{}	{"verdict":"error"}
+ou70	verdict	"x": each([1], outer())	{}	{"verdict":"error","opts":{"noFill":true}}
+ou71	verdict	"x": each([1], outer())	{}	{"verdict":"error","opts":{"partial":true}}
+ou72	verdict	"x": each([1], each([2], outer(2)))	{}	{"verdict":"error"}
+ou73	verdict	"x": each([1], each([2], outer(2)))	{}	{"verdict":"error","opts":{"noFill":true}}
+ou74	verdict	"x": each([1], each([2], outer(2)))	{}	{"verdict":"error","opts":{"partial":true}}
+ou75	verdict	"x": each([1], each([2], {&: {"v": outer()}}))	{}	{"verdict":"error"}
+ou76	verdict	"x": each([1], each([2], {&: {"v": outer()}}))	{}	{"verdict":"error","opts":{"noFill":true}}
+ou77	verdict	"x": each([1], each([2], {&: {"v": outer()}}))	{}	{"verdict":"error","opts":{"partial":true}}
+ou78	verdict	%t = add(outer(), 1)\n"x": each([1], each([2], %t))	{}	{"verdict":"error"}
+ou79	verdict	%t = add(outer(), 1)\n"x": each([1], each([2], %t))	{}	{"verdict":"error","opts":{"noFill":true}}
+ou80	verdict	%t = add(outer(), 1)\n"x": each([1], each([2], %t))	{}	{"verdict":"error","opts":{"partial":true}}
+ou81	verdict	%T = emit(_, {"match": any, "body": [outer()]})\n"x": emit([1], %T)	{}	{"verdict":"error"}
+ou82	verdict	%T = emit(_, {"match": any, "body": [outer()]})\n"x": emit([1], %T)	{}	{"verdict":"error","opts":{"noFill":true}}
+ou83	verdict	%T = emit(_, {"match": any, "body": [outer()]})\n"x": emit([1], %T)	{}	{"verdict":"error","opts":{"partial":true}}
+ou84	verdict	%T = {"match": any, "body": [outer()]}\n"x": emit([1], %T)	{}	{"verdict":"error"}
+ou85	verdict	%T = {"match": any, "body": [outer()]}\n"x": emit([1], %T)	{}	{"verdict":"error","opts":{"noFill":true}}
+ou86	verdict	%T = {"match": any, "body": [outer()]}\n"x": emit([1], %T)	{}	{"verdict":"error","opts":{"partial":true}}
+ou87	verdict	%T = emit(_, {"match": any, "body": [outer()]})\n"x": each([5], emit([1], %T))	{}	{"verdict":"error"}
+ou88	verdict	%T = emit(_, {"match": any, "body": [outer()]})\n"x": each([5], emit([1], %T))	{}	{"verdict":"error","opts":{"noFill":true}}
+ou89	verdict	%T = emit(_, {"match": any, "body": [outer()]})\n"x": each([5], emit([1], %T))	{}	{"verdict":"error","opts":{"partial":true}}
+ou90	verdict	"x": each([1], each([2], outer("a")))	{}	{"verdict":"error"}
+ou91	verdict	"x": each([1], each([2], outer("a")))	{}	{"verdict":"error","opts":{"noFill":true}}
+ou92	verdict	"x": each([1], each([2], outer("a")))	{}	{"verdict":"error","opts":{"partial":true}}
+ou93	verdict	"x": each([1], each([2], outer(1.5)))	{}	{"verdict":"error"}
+ou94	verdict	"x": each([1], each([2], outer(1.5)))	{}	{"verdict":"error","opts":{"noFill":true}}
+ou95	verdict	"x": each([1], each([2], outer(1.5)))	{}	{"verdict":"error","opts":{"partial":true}}
+ou96	verdict	"x": each([1], each([2], outer(-1)))	{}	{"verdict":"error"}
+ou97	verdict	"x": each([1], each([2], outer(-1)))	{}	{"verdict":"error","opts":{"noFill":true}}
+ou98	verdict	"x": each([1], each([2], outer(-1)))	{}	{"verdict":"error","opts":{"partial":true}}
+ou99	verdict	"x": each([1], each([2], outer(-0d1)))	{}	{"verdict":"error"}
+ou100	verdict	"x": each([1], each([2], outer(-0d1)))	{}	{"verdict":"error","opts":{"noFill":true}}
+ou101	verdict	"x": each([1], each([2], outer(-0d1)))	{}	{"verdict":"error","opts":{"partial":true}}
+ou102	verdict	"x": each([1], each([2], outer(add(1, 1))))	{}	{"verdict":"error"}
+ou103	verdict	"x": each([1], each([2], outer(add(1, 1))))	{}	{"verdict":"error","opts":{"noFill":true}}
+ou104	verdict	"x": each([1], each([2], outer(add(1, 1))))	{}	{"verdict":"error","opts":{"partial":true}}
+ou105	verdict	"x": each([0], each([7], outer(outer())))	{}	{"verdict":"error"}
+ou106	verdict	"x": each([0], each([7], outer(outer())))	{}	{"verdict":"error","opts":{"noFill":true}}
+ou107	verdict	"x": each([0], each([7], outer(outer())))	{}	{"verdict":"error","opts":{"partial":true}}
+ou108	verdict	"x": each([0], each([7], outer(_)))	{}	{"verdict":"error"}
+ou109	verdict	"x": each([0], each([7], outer(_)))	{}	{"verdict":"error","opts":{"noFill":true}}
+ou110	verdict	"x": each([0], each([7], outer(_)))	{}	{"verdict":"error","opts":{"partial":true}}
+ou111	verdict	"x": each([1], each([2], outer(1, 2)))	{}	{"verdict":"error"}
+ou112	verdict	"x": each([1], each([2], outer(1, 2)))	{}	{"verdict":"error","opts":{"noFill":true}}
+ou113	verdict	"x": each([1], each([2], outer(1, 2)))	{}	{"verdict":"error","opts":{"partial":true}}
 # A bare close() and a bare open() beside path references follow in rows
 # dirp0 on: a sealed place's copy sealed, close() beside a reference sealing
 # the terms read there, open() beside one lifting the target's seal, and
