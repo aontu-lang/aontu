@@ -44,13 +44,13 @@ and carries no counts.
 
 ## Classes
 
-There are seven classes, and the registry holds **209** codes across
+There are seven classes, and the registry holds **210** codes across
 them.
 
 | class | codes | what went wrong |
 |---|---|---|
 | `parse` | 62 | the text is not a document |
-| `conflict` | 68 | two values cannot both hold |
+| `conflict` | 69 | two values cannot both hold |
 | `incomplete` | 12 | nothing contradicts, but the value is not concrete |
 | `reference` | 37 | a name or path resolves to nothing |
 | `compat` | 14 | a change breaks an earlier version |
@@ -107,7 +107,7 @@ engine raised takes the class from the same row, never one of its own.
 pins codes and classes rather than prose, so match on `code`, not on
 `message`.
 
-**Hint text.** All 209 codes have hint text. `aontu explain --list`
+**Hint text.** All 210 codes have hint text. `aontu explain --list`
 prints them one per line, with each code's class beside it; a code
 carrying no text would be marked `(no text)`, and none is. A finding
 carries that text under `hint` when it repeats a code the engine
@@ -317,6 +317,7 @@ twenty rows have no such section and carry no link.
 | `scalar-type` | 0.51.0 | Two scalar kinds where neither contains the other. ([Unification rules](reference-language.md#unification-rules)) |
 | `scalar_kind` | 0.51.0 | Two literal scalars of different kinds. ([Unification rules](reference-language.md#unification-rules)) |
 | `scalar_value` | 0.51.0 | Two literal scalars of the same kind that are not equal. ([Unification rules](reference-language.md#unification-rules)) |
+| `seal_clash` | 0.77.0 | A bare `open()` and a `close` written in one meet, one lifting the seal the other sets. ([Closed values: `close` / `open`](reference-language.md#closed-values-close--open)) |
 | `sort_domain` | 0.63.0 | A bag with no order to be put in. ([Ordering: `sort`](reference-language.md#ordering-sort)) |
 | `sort_key` | 0.63.0 | A child of the bag has no key to order by. ([Ordering: `sort`](reference-language.md#ordering-sort)) |
 | `string_empty` | 0.77.0 | `string` met `""`, which only `string & empty()` admits. ([The empty string: `empty()`](reference-language.md#the-empty-string-empty)) |

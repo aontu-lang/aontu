@@ -3685,9 +3685,43 @@ until the phase that encodes it lands.
    one key, `v: {x: open()} & {x: close({y: 1})}`, and a template's
    `open()` over a member's `close()`,
    `v: {m: close({y: 1}), &: open()}`, stay valid, and so does a
-   name's body met with a map, `%T & {x: open()}`. **Not yet built**:
-   both ports and the definition move, and the rows that hold such a
-   meet as `valid` change with them.
+   name's body met with a map, `%T & {x: open()}`. **Built 2026-12-03**
+   in both ports and the definition. The rule reads what one meet
+   writes, so the definition states it as the reader's, as it does the
+   reading of `|` and `*`: `Val.readSeals` in `spec/Aontu/Clash.lean` is
+   the term the reader carries, each meet that writes a bare `open()`
+   beside a `close` among its operands (`Val.operands`,
+   `Val.sealClash`) read as `nil`, and the oracle judges each case as
+   read (`readCase` in `spec/Oracle/Base.lean`). It can't be a rule of
+   the expansion: a name declared twice meets its bodies with a meet no
+   one wrote, and so do two statements at one key. Each port's parser
+   marks the `&` chain as it reads it, a parenthesised chain read
+   through, and the meet answers the conflict `seal_clash` where it
+   would unify. The reader that writes a document as terms
+   (`ts/scripts/defterm.cjs`) carries the parser's mark, since a
+   repeated key adds its terms to the first statement's chain only
+   after the parse. A term an include loads is its own file's, so the
+   meet that includes it writes neither call, and `open()` lifts a seal
+   an included file brings as it did. Rows `sx0` to `sx104` of
+   `test/spec/def-alias.tsv` and `sxp0` to `sxp23` of
+   `test/spec/def-path.tsv` hold all three to 43 cases, and 24
+   generated rows that wrote such a meet moved with it (`dir30` to
+   `dir35`, `dir42` to `dir47`, `dir96` to `dir98`, `dirp27` to
+   `dirp29`, `db18` to `db23`). Two spellings the ports and the
+   definition read apart before, `(open() & {y: 2}) & close({x: 1})`
+   and `open() & close({x: 1}) & close({y: 2})`, agree as the clash. The
+   definition can't tell a list an arm reads as its own length from
+   `close([..])`, which is the same term, so a reader of text decides
+   the clash of the text. What is left of #997's question is a seal
+   that reaches the `open()` another way through `pref` or `super`,
+   #1156: `v: open() & pref(close({x: 1})) & {y: 2}` and
+   `pref(open() & %T)` over a sealed `%T` are valid in both ports and an
+   error in the definition, whose `Val.unseal` stops at a call, where
+   decision 44 lifts every seal at the place; both ports keep the seal a
+   path brings into `pref` beside the `open()`. The probes also found
+   #1157, older than the ruling: a copy of a place that separate
+   statements give a bare `close()` and a bare `open()` is sealed in
+   both ports and open in the definition.
 98. **A bare `close()` and the value its place ends up with.** Raised by
    #998: `a: close() & $.b` and `a: close() & copy($.b)` seal the value
    the place ends up with in both ports, and a copy of the place with

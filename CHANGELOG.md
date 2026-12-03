@@ -8,6 +8,56 @@ each change affects.
 
 ## Unreleased
 
+### A bare `open()` beside `close` in one meet is a conflict: `seal_clash`
+
+**Breaking.** Ruling 97 (#997), in the definition and both engines. A
+bare `open()` lifts every seal at its place and a `close` sets one, so a
+meet that writes both says nothing either could mean. Which one won
+depended on how the meet was written, and the engines and the definition
+read two of the spellings differently. Such a meet is now a conflict
+where it stands, as `1 & 2` is: an error at a place of its own, under
+the new code `seal_clash` of class `conflict`, and in a disjunction only
+the arm that holds it fails.
+
+| Document | Before | Now |
+|---|---|---|
+| `a: open() & close({x: 1})` | `{"a": {"x": 1}}`, left open | `seal_clash` |
+| `a: close() & open() & {}` | `{"a": {}}`, sealed | `seal_clash` |
+| `a: open() & ({x: 1} & close())` | `{"a": {"x": 1}}`, sealed | `seal_clash` |
+| `a: (open() & {y: 2}) & close({x: 1})` | `closed` in both engines, valid in the definition | `seal_clash` |
+| `a: open() & close({x: 1}) & close({y: 2})` | `closed` in both engines, valid in the definition | `seal_clash` |
+| `v: (open() & close({x: 1})) \| string` against `{"v": {"x": 1, "y": 2}}` | `valid` | `invalid` |
+
+Only the operands of one written meet clash, a meet in parentheses among
+them read through, and a `close()` with no argument clashes as
+`close(v)` does. A seal that arrives another way is still lifted or
+still wins, as before. `open()` lifts a seal a name, a path or an
+included file brings, as in `%T & open()` and `open() & $.t`: a term an
+include loads is its own file's, and the meet that includes it writes
+neither call. `close()` wins over an `open()`
+that another statement writes at the same key. A member that two maps
+declare, one with each, stays open, as does a member a spread's `open()`
+reaches. `open(v)` with an argument is a value and clashes with nothing.
+A document that wrote `open() & close(v)` for an open copy of `v` writes
+`v`, and one that wrote `close() & open()` for a seal writes `close()`.
+
+The rule reads what one meet writes, so the definition states it as the
+reader's, in a new module `spec/Aontu/Clash.lean`: `Val.operands`,
+`Val.sealClash` and `Val.readSeals`, the term the reader carries, with
+theorems that neither the order of a meet's sides nor its grouping
+changes the clash. Each engine marks the meet as its parser reads it,
+and the reader that writes a document as the definition's terms carries
+that mark, so all three decide the clash from the text. Rows `sx0` to
+`sx104` of `test/spec/def-alias.tsv` and `sxp0` to `sxp23` of
+`test/spec/def-path.tsv` hold the definition and both engines to 43
+cases under each mode: the clash at a member, at the root, in an arm, in
+a template, in the argument of `copy`, `pref`, `super`, `hide`, `type`
+and `len`, in a list, in a `match` result and in a name's body, and the
+shapes that stay valid. Twenty-four generated rows that wrote such a
+meet move with it, and hand-written rows of `test/spec/seal.tsv`,
+`test/spec/types.tsv` and `test/spec/vet.tsv` hold the code and what
+generation writes.
+
 ### Go holds the arm where defaults of two ranks both stand
 
 #983, in Go. Where lone defaults of two ranks meet at one place, a path

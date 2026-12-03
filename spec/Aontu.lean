@@ -1,6 +1,7 @@
 import Aontu.Data
 import Aontu.Text
 import Aontu.Syntax
+import Aontu.Clash
 import Aontu.Admits
 import Aontu.Names
 import Aontu.Alias

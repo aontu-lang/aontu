@@ -278,6 +278,9 @@ function term(v, ctx = { seen: {} }) {
     case 'MapVal': return mapTerm(v, ctx, false)
     case 'ListVal': return listTerm(v, ctx, false)
     case 'ConjunctVal': {
+      // A meet that writes a bare open() beside a close() reads as the conflict (ruling 97),
+      // marked as it is parsed: a repeated key adds its terms to the meet afterwards.
+      if (undefined !== v.clash) return '.nil'
       const ts = v.peg.map((x) => term(x, ctx))
       return ts.slice(1).reduce((a, b) => `.meet (${a}) (${b})`, ts[0])
     }

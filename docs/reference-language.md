@@ -3498,8 +3498,9 @@ The definition computes `nom` as `nomOf` in [`spec/Aontu/Verdict.lean`](../spec/
 
 Reverse a `close`, at every depth beneath it, and hold the subtree
 open against a later `close` from above. With no argument, unseal
-whatever map or list it meets: `open() & close({x:1}) & {y:2}` admits
-`y`.
+whatever map or list it meets: with `t: close({x:1})`,
+`open() & $.t & {y:2}` admits `y`. A bare `open()` written in one meet
+with a `close` is the error `seal_clash`.
 
 Example: `open(close({x:1})) & {y:2}`→`{x:1,y:2}`
 
@@ -6715,11 +6716,12 @@ list they meet, and leave any other value as it is:
 ```aontu
 a: close() & {}
 b: close() & { x:1 } & { y:2 }
-c: open() & close({ x:1 }) & { y:2 }
+t: close({ x:1 })
+c: open() & $.t & { y:2 }
 ```
 
 ```json
-{"a":{},"b":{"x":1,"y":2},"c":{"x":1,"y":2}}
+{"a":{},"b":{"x":1,"y":2},"c":{"x":1,"y":2},"t":{"x":1}}
 ```
 
 `close()` folds last in a conjunct, so it closes the whole meet (`b`),
@@ -6729,6 +6731,26 @@ closed value reached later, through a reference or a separate map
 merge, is closed exactly as `close({...})` is, and a child that
 resolves later inside a closed value (a reference, a pending call) is
 closed when it does. Unmet, `close()` does not generate.
+
+A bare `open()` and a `close` written in one meet contradict each
+other, since one lifts the seal the other sets. Such a meet is a
+conflict where it stands, the error `seal_clash`, as `1 & 2` is one:
+
+```aontu
+a: open() & close({ x:1 })
+```
+
+At a place of its own the meet is an error, and in a disjunction only
+the arm that holds it fails, so `(open() & close({x:1})) | string`
+admits a string and nothing else. A `close()` with no argument clashes
+the same way. Only the operands of one written meet clash, a meet in
+parentheses among them, so `open() & ({x:1} & close())` is the same
+error. A seal that arrives another way is still lifted: one a name or a
+path brings (`open() & $.t`), as an included file does, one at a member
+that two maps declare (`{x: open()} & {x: close({y:1})}`), and one a
+spread's template reaches (`{m: close({y:1}), &: open()}`). Rows sx0 on of
+[`test/spec/def-alias.tsv`](../test/spec/def-alias.tsv) hold both
+engines and the definition to it.
 
 A path beside a bare `close()` supplies its copy as one of the terms at
 the place. With `b: {x: 1}`, `a: close() & $.b` seals `a` with the keys
@@ -6772,7 +6794,11 @@ seal in it lifted, and then `close()` meets the place with the seal an
 instance takes (`closeSeal`), read through every term held open at its
 own level, so `close()` wins there and stops at a term held open beneath
 it. The places beneath a place come first, so an `open()` lifts the seal
-a `close()` beneath it makes, as `open(v)` does. A spread's template
+a `close()` beneath it makes, as `open(v)` does. A meet that writes a
+bare `open()` beside a `close` never reaches that reading: it is `nil`
+as the reader carries it, which `Val.readSeals` in
+[`spec/Aontu/Clash.lean`](../spec/Aontu/Clash.lean) states, with the
+operands it reads as `Val.operands`. A spread's template
 reaches every member, so a member's place holds the template beside the
 member's own terms, and the templates at a place stand together for the
 members no term declares. A disjunction's arm is a place of its own. A

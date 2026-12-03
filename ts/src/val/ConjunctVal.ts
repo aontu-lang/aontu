@@ -44,8 +44,11 @@ class ConjunctVal extends JunctionVal {
   isGenable = true
   cjo = 40000
   waits = false
-  // One step of an `&` chain as the parser read it, no parenthesis around it yet.
+  // Made by `&`: `written` while no parenthesis is around it yet, `infix` whatever is.
   written = false
+  infix = false
+  // The bare open() and the close() one chain writes: a conflict where it stands.
+  clash?: Val[]
   own = false
 
   constructor(
@@ -77,6 +80,11 @@ class ConjunctVal extends JunctionVal {
 
     const te = ctx.explain && explainOpen(ctx, ctx.explain, 'Conjunct', this, peer)
 
+    if (undefined !== this.clash) {
+      const nil = makeNilErr(ctx, 'seal_clash', this.clash[0], this.clash[1])
+      explainClose(te, nil)
+      return nil
+    }
 
     const carried: Val[] = []
     this.peg = norm(this.peg, carried, true === peer.isTop)
@@ -230,6 +238,7 @@ class ConjunctVal extends JunctionVal {
   clone(ctx: AontuContext, spec?: ValSpec): Val {
     let out = (super.clone(ctx, spec) as ConjunctVal)
     out.own = this.own
+    out.clash = this.clash
     return out
   }
 
@@ -322,7 +331,7 @@ function landed(t: any, lift: boolean): Val[] {
 
 // The terms a meet holds at its place, written as a chain or not.
 function placeTerms(t: any): Val[] {
-  return true === t.isConjunct ? t.peg.flatMap(placeTerms) : landed(t, true)
+  return true === t.isConjunct && undefined === t.clash ? t.peg.flatMap(placeTerms) : landed(t, true)
 }
 
 
@@ -333,7 +342,7 @@ function norm(terms: Val[], carried: Val[], lift: boolean): Val[] {
 
   let expand: Val[] = []
   for (const t of terms) {
-    if (t.isConjunct && true !== (t as any).own) {
+    if (t.isConjunct && true !== (t as any).own && undefined === (t as any).clash) {
       if (rides(t)) {
         carried.push(t)
       }

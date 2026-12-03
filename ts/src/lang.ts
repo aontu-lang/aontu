@@ -1006,6 +1006,18 @@ help isolate the syntax error.`,
   const chainTerms = (t: any): any[] =>
     true === t?.isConjunct && true === t.written ? t.peg.flatMap(chainTerms) : [t]
 
+  // The operands one `&` chain writes, a parenthesised chain read through; an include's are its file's.
+  const operands = (ctx: JsonicContext) => (t: any): any[] =>
+    true === t?.isVal && writtenElsewhere(t, ctx) ? [] :
+      true === t?.isConjunct && true === t.infix ? t.peg.flatMap(operands(ctx)) : [t]
+
+  const sealClash = (peg: any[], ctx: JsonicContext): any[] | undefined => {
+    const ops = peg.flatMap(operands(ctx))
+    const lifts = ops.find((t) => true === t?.isOpenFunc && 0 === t.peg.length)
+    const seals = ops.find((t) => true === t?.isCloseFunc)
+    return undefined === lifts || undefined === seals ? undefined : [lifts, seals]
+  }
+
   const plainString = (t: any): boolean =>
     true === t?.isScalarKind && String === t.peg && true !== t.emptyOk
 
@@ -1038,6 +1050,8 @@ help isolate the syntax error.`,
       }
       const out = new ConjunctVal({ peg })
       out.written = true
+      out.infix = true
+      out.clash = sealClash(peg, ctx)
       return opsite(out, r, ctx, atTerm(peg[0]))
     },
 
