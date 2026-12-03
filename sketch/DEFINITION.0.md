@@ -4242,6 +4242,20 @@ until the phase that encodes it lands.
    which only the bare `%a` names, and to nothing named where no such
    key is.
 
+119. **A `key()` in an emit's `replace` value.** Raised 2026-11-30 by
+   #786: Go read the replacement's own key twice, so `key(n)` climbed one
+   level short of TypeScript, and inside another generator TypeScript
+   counted the template's own key as a level. Both engines were brought
+   to one reading on 2026-12-03 (#1154): the replace map stands at the
+   emit's place, nested or not, so `key(0)` is the replacement's own key,
+   `key(1)` the emit's own key or position and `key(2)` the enclosing
+   key. The definition writes each replacement into the literal line
+   before the body is read (`Val.replaced` in `spec/Aontu/Alias.lean`),
+   so a `key(n)` there reads where that line stands, and pins neither
+   reading. **Ruled 2026-12-03 (the project's owner): the emit's place.**
+   The definition moves, with rows for `key(0)` to `key(2)`, alone and
+   inside `each`.
+
 ## 8. Risks
 
 | Risk | Mitigation |
