@@ -552,6 +552,7 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 	if peer == nil {
 		peer = top()
 	}
+	ctx.holds(m.path, true)
 	if nv := m.aliasDeclarationsAreRooted(ctx); nv != nil {
 		return nv
 	}

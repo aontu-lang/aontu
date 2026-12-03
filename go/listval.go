@@ -120,6 +120,7 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 	if peer == nil {
 		peer = top()
 	}
+	ctx.holds(l.path, false)
 	if nv := templateDeclares(l.spread, l.path); nv != nil {
 		return nv
 	}

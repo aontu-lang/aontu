@@ -65,3 +65,14 @@ index-a-declaration-of-a-call	gen	%T = add(1, index(0))\nx: [a, %T]	{"x":["a",2]
 index-copied-element	gen	xs: [a, index(0)]\ny: $.xs	{"xs":["a",1],"y":["a",1]}
 index-copied-into-a-map	errc	xs: [a, {i: index()}]\ny: {b: $.xs.1}	index_not_position
 index-spread	gen	x: [&: {i: index()}] & [{}, {}]	{"x":[{"i":0},{"i":1}]}
+# A map a generator makes is a map, as a written one is: a key written in
+# digits in it is refused, and a filter's trial that refuses keeps nothing.
+index-a-numeral-key-in-each	errc	x: each([1], {"0": index(0)})	index_not_position
+index-a-numeral-key-in-a-nested-each	errc	x: each([1], each([2], {"0": index(0)}))	index_not_position
+index-a-numeral-key-in-apply	errc	x: [apply(1, {"0": index(0)})]	index_not_position
+index-a-numeral-key-in-pack	errc	x: pack([a], {"0": index(0)})	index_not_position
+index-a-numeral-key-pack-makes	errc	y: pack(["0", "1"], {i: index()}, _)	index_not_position
+index-a-numeral-key-in-emit	errc	x: emit([1], {match: any, body: [{"0": index(0)}]})	index_not_position
+index-a-numeral-key-filter-keeps-none	gen	x: filter({"0": {a: 1}}, {a: index(1)})	{"x":{}}
+index-a-position-filter-keeps	gen	x: filter([{a: 0}], {a: index(1)})	{"x":[{"a":0}]}
+index-a-list-in-each-under-a-numeral-key	gen	x: each([1], {"0": [index(0)]})	{"x":[{"0":[0]}]}

@@ -4,7 +4,6 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.IndexFuncVal = void 0;
 const IntegerVal_1 = require("../val/IntegerVal");
 const ScalarKindVal_1 = require("../val/ScalarKindVal");
-const RecurseVal_1 = require("../val/RecurseVal");
 const KeyFuncVal_1 = require("./KeyFuncVal");
 const err_1 = require("../err");
 const POSITION = /^(0|[1-9][0-9]*)$/;
@@ -26,7 +25,7 @@ class IndexFuncVal extends KeyFuncVal_1.KeyFuncVal {
             out = new ScalarKindVal_1.ScalarKindVal({ peg: ScalarKindVal_1.Integer });
         }
         else if (POSITION.test(here[at] ?? '') &&
-            !keyedBy((0, RecurseVal_1.walkTarget)(ctx.root, here.slice(0, at)))) {
+            !keyedBy(ctx, here.slice(0, at))) {
             out = new IntegerVal_1.IntegerVal({ peg: Number(here[at]) });
         }
         else {
@@ -39,8 +38,8 @@ class IndexFuncVal extends KeyFuncVal_1.KeyFuncVal {
     }
 }
 exports.IndexFuncVal = IndexFuncVal;
-// A key spelled as a numeral is a map's key where the tree holds a map there.
-function keyedBy(v) {
-    return true === (0, RecurseVal_1.unmarked)(v)?.isMap;
+// A key spelled as a numeral is a position only where a list was seen to hold it.
+function keyedBy(ctx, at) {
+    return false !== ctx.keyedAt(at);
 }
 //# sourceMappingURL=IndexFuncVal.js.map

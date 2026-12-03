@@ -773,11 +773,17 @@ Before it, #786: Go placed a `replace` map's instance at the emit's
 place by overlaying each member's written path, so a member's `key(n)`
 read the replacement's own key twice. Go now places it as it places a
 body piece, and rows `emit-replace-key-0` to `emit-replace-key-2` of
-`test/spec/gen-emit.tsv` hold both engines to `K`, `o` and `a`. The
-definition writes each replacement into the literal line before the
-body is read, so its reading of a `key()` there is still to be checked.
+`test/spec/gen-emit.tsv` hold both engines to `K`, `o` and `a`. An
+`emit` inside another generator reads the same way: TypeScript had read
+the template's own `replace` as a level there, so inside an `each`
+`key(1)` was `"replace"` and `key(2)` the `each`'s position, and it now
+places the replace map at the emit's place too, so `key(1)` is the
+emit's position and `key(2)` the enclosing key, rows
+`emit-replace-key-in-each-0` to `-2`. The definition writes each
+replacement into the literal line before the body is read, so its
+reading of a `key()` there is still to be checked.
 
-The rows are `test/spec/index.tsv`, 52 of them; `emit-replace-index-0`
+The rows are `test/spec/index.tsv`, 61 of them; `emit-replace-index-0`
 to `emit-replace-index-2`, `emit-replace-key-in-a-list-1` and
 `emit-replace-index-in-a-list-1` of `test/spec/gen-emit.tsv`; and
 `routes-k34-index`, beside k34, with `routes-c3-hosts` and
@@ -793,14 +799,16 @@ change:
 - **The refusal is a new code**, `index_not_position`, class
   `conflict`, as `key_level` is. No code meant a level that is a key:
   `key_level` is an argument that is not a level.
-- **A level is a position when its key is a numeral and the tree holds
-  no map there.** Paths carry keys as text in both engines, so the key
-  is read as a path segment names an index, in canonical decimal, and
-  the value the tree holds where the level's container stands, through
-  a seal or a mark, must not be a map.
-  A map a generator makes with numeral keys, `pack(["0", "1"], {i:
-  index()}, _)`, is not yet a map in the tree when its template is
-  read, so there `index()` answers `0` and `1`.
+- **A level is a position when its key is a numeral and a list holds
+  it.** Paths carry keys as text in both engines, so the key is read as
+  a path segment names an index, in canonical decimal, and the
+  container at that level must have been seen to be a list. Each map
+  and list records its kind at its place as it unifies, and `pack`,
+  `each`, `emit` and `filter` record the kind of what they make before
+  they read a template, so a map a generator makes, with numeral keys,
+  `pack(["0", "1"], {i: index()}, _)` or an `each` template
+  `{"0": index(0)}`, refuses `index` as a written one does (review,
+  rows `index-a-numeral-key-*`). A container never seen is not a list.
 - **A level past the top of the path is refused** with the same code,
   where `key` answers `""`, since there is no position to answer.
 - **An `up` given by a reference is `key_level`**, as for `key`, whose

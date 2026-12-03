@@ -162,6 +162,11 @@ emit-replace-index-1	errc	a:{o:emit([{}],{match:{},replace:{K:index(1)},body:["K
 emit-replace-index-2	errc	a:{o:emit([{}],{match:{},replace:{K:index(2)},body:["K"]})}\n	index_not_position
 emit-replace-key-in-a-list-1	gens	a:[emit([{}],{match:{},replace:{K:key(1)},body:["K"]})]\n	{"a":[["0"]]}
 emit-replace-index-in-a-list-1	gens	a:[emit([{}],{match:{},replace:{K:index(1)},body:["K"]})]\n	{"a":[["0"]]}
+# Inside another generator, the replace map stands at the emit's place too.
+emit-replace-key-in-each-0	gens	x:each([1,2],emit([{}],{match:any,replace:{K:key(0)},body:["K"]}))\n	{"x":[["K"],["K"]]}
+emit-replace-key-in-each-1	gens	x:each([1,2],emit([{}],{match:any,replace:{K:key(1)},body:["K"]}))\n	{"x":[["0"],["1"]]}
+emit-replace-key-in-each-2	gens	x:each([1,2],emit([{}],{match:any,replace:{K:key(2)},body:["K"]}))\n	{"x":[["x"],["x"]]}
+emit-replace-index-in-each-1	gens	x:each([1,2],emit([{}],{match:any,replace:{K:index(1)},body:["K"]}))\n	{"x":[["0"],["1"]]}
 # ESCAPING IS ON. The C/JSON escape with no `esc`, a named convention
 # otherwise, and `none` for a value that is not going into a literal.
 emit-replace-esc-default	gens	s:[{pin:'it"s'}]\no:emit($.s,{match:{pin:string},replace:{PIN:.pin},body:['x("PIN")']})\n	{"o":["x(\\"it\\\\\\"s\\")"],"s":[{"pin":"it\\"s"}]}

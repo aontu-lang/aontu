@@ -106,6 +106,7 @@ class MapVal extends BagVal_1.BagVal {
         return nv;
     }
     unify(peer, ctx) {
+        ctx.holds(true);
         const arooted = this.aliasDeclarationsAreRooted(ctx) ?? (0, BagVal_1.templateDeclares)(this);
         if (undefined !== arooted) {
             return arooted;

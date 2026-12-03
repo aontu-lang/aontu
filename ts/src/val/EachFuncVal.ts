@@ -63,6 +63,7 @@ class EachFuncVal extends FuncBaseVal {
     // Arity is checked at parse (funcArity), so the template is here.
     const tmpl: Val = args[1]
     const peg: Val[] = []
+    ctx.holds(false)
 
     for (let i = 0; i < vals.length; i++) {
       const elctx = ctx.descend(String(i))
