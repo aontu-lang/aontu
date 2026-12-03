@@ -1852,7 +1852,10 @@ on and from eq0 on hold both engines to it. A generator in a body reads the
 relative paths its template keeps where each instance lands in the
 answer (`Val.landedRels` in
 [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean)), and rows from eg0
-on and from eh0 on of `def-path.tsv` hold both engines to it.
+on and from eh0 on of `def-path.tsv` hold both engines to it. A `filter`
+in a member of a body reads that member, so
+`body: [{lim: 2, f: filter($.l, ..lim)}]` gives `f: [2]`, and rows from
+ef0 on hold both engines to it.
 
 ### A named table
 

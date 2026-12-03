@@ -5330,6 +5330,36 @@ rg80	verdict	"xs": ["a", "b", "c"], "out": each(range(3), at($.xs, _))	{"xs": ["
 rg81	verdict	"xs": ["a", "b", "c"], "out": each(range(3), at($.xs, _))	{"xs": ["a", "b", "c"], "out": ["c", "b", "a"]}	{"verdict":"invalid"}
 rg82	verdict	"xs": ["a", "b", "c"], "out": each(range(3), at($.xs, _))	{"xs": ["a", "b", "c"], "out": ["c", "b", "a"]}	{"verdict":"invalid","opts":{"noFill":true}}
 rg83	verdict	"xs": ["a", "b", "c"], "out": each(range(3), at($.xs, _))	{"xs": ["a", "b", "c"], "out": ["c", "b", "a"]}	{"verdict":"invalid","opts":{"partial":true}}
+# A filter in a member an emit body makes reads that member (decision 111), in
+# rows ef0 on: a condition climbing to a sibling, a bound over it, a sibling a
+# hole fills from each node, and a climb that names nothing.
+ef0	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "f": filter($.l, ..lim)}]})	{"x": [{"lim": 2, "f": [2]}]}	{"verdict":"valid"}
+ef1	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "f": filter($.l, ..lim)}]})	{"x": [{"lim": 2, "f": [2]}]}	{"verdict":"incomplete","opts":{"noFill":true}}
+ef2	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "f": filter($.l, ..lim)}]})	{"x": [{"lim": 2, "f": [2]}]}	{"verdict":"valid","opts":{"partial":true}}
+ef3	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "f": filter($.l, ..lim)}]})	{"x": [{"lim": 2, "f": [1, 2, 3]}]}	{"verdict":"invalid"}
+ef4	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "f": filter($.l, ..lim)}]})	{"x": [{"lim": 2, "f": [1, 2, 3]}]}	{"verdict":"invalid","opts":{"noFill":true}}
+ef5	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "f": filter($.l, ..lim)}]})	{"x": [{"lim": 2, "f": [1, 2, 3]}]}	{"verdict":"invalid","opts":{"partial":true}}
+ef6	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "f": filter($.l, ..lim)}]})	{"x": [{"lim": 2, "f": []}]}	{"verdict":"valid"}
+ef7	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "f": filter($.l, ..lim)}]})	{"x": [{"lim": 2, "f": []}]}	{"verdict":"incomplete","opts":{"noFill":true}}
+ef8	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "f": filter($.l, ..lim)}]})	{"x": [{"lim": 2, "f": []}]}	{"verdict":"valid","opts":{"partial":true}}
+ef9	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "f": filter($.l, min(..lim))}]})	{"x": [{"lim": 2, "f": [2, 3]}]}	{"verdict":"valid"}
+ef10	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "f": filter($.l, min(..lim))}]})	{"x": [{"lim": 2, "f": [2, 3]}]}	{"verdict":"incomplete","opts":{"noFill":true}}
+ef11	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "f": filter($.l, min(..lim))}]})	{"x": [{"lim": 2, "f": [2, 3]}]}	{"verdict":"valid","opts":{"partial":true}}
+ef12	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "f": filter($.l, min(..lim))}]})	{"x": [{"lim": 2, "f": [1, 2, 3]}]}	{"verdict":"invalid"}
+ef13	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "f": filter($.l, min(..lim))}]})	{"x": [{"lim": 2, "f": [1, 2, 3]}]}	{"verdict":"invalid","opts":{"noFill":true}}
+ef14	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "f": filter($.l, min(..lim))}]})	{"x": [{"lim": 2, "f": [1, 2, 3]}]}	{"verdict":"invalid","opts":{"partial":true}}
+ef15	verdict	"l": [1, 2, 3], "x": emit([2, 3], {"match": any, "body": [{"lim": _, "f": filter($.l, min(..lim))}]})	{"x": [{"lim": 2, "f": [2, 3]}, {"lim": 3, "f": [3]}]}	{"verdict":"valid"}
+ef16	verdict	"l": [1, 2, 3], "x": emit([2, 3], {"match": any, "body": [{"lim": _, "f": filter($.l, min(..lim))}]})	{"x": [{"lim": 2, "f": [2, 3]}, {"lim": 3, "f": [3]}]}	{"verdict":"incomplete","opts":{"noFill":true}}
+ef17	verdict	"l": [1, 2, 3], "x": emit([2, 3], {"match": any, "body": [{"lim": _, "f": filter($.l, min(..lim))}]})	{"x": [{"lim": 2, "f": [2, 3]}, {"lim": 3, "f": [3]}]}	{"verdict":"valid","opts":{"partial":true}}
+ef18	verdict	"l": [1, 2, 3], "x": emit([2, 3], {"match": any, "body": [{"lim": _, "f": filter($.l, min(..lim))}]})	{"x": [{"lim": 2, "f": [2, 3]}, {"lim": 3, "f": [2, 3]}]}	{"verdict":"invalid"}
+ef19	verdict	"l": [1, 2, 3], "x": emit([2, 3], {"match": any, "body": [{"lim": _, "f": filter($.l, min(..lim))}]})	{"x": [{"lim": 2, "f": [2, 3]}, {"lim": 3, "f": [2, 3]}]}	{"verdict":"invalid","opts":{"noFill":true}}
+ef20	verdict	"l": [1, 2, 3], "x": emit([2, 3], {"match": any, "body": [{"lim": _, "f": filter($.l, min(..lim))}]})	{"x": [{"lim": 2, "f": [2, 3]}, {"lim": 3, "f": [2, 3]}]}	{"verdict":"invalid","opts":{"partial":true}}
+ef21	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "f": filter($.l, ..gone)}]})	{"x": [{"lim": 2, "f": []}]}	{"verdict":"valid"}
+ef22	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "f": filter($.l, ..gone)}]})	{"x": [{"lim": 2, "f": []}]}	{"verdict":"incomplete","opts":{"noFill":true}}
+ef23	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "f": filter($.l, ..gone)}]})	{"x": [{"lim": 2, "f": []}]}	{"verdict":"valid","opts":{"partial":true}}
+ef24	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "f": filter($.l, ..gone)}]})	{"x": [{"lim": 2, "f": [1, 2, 3]}]}	{"verdict":"valid"}
+ef25	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "f": filter($.l, ..gone)}]})	{"x": [{"lim": 2, "f": [1, 2, 3]}]}	{"verdict":"incomplete","opts":{"noFill":true}}
+ef26	verdict	"l": [1, 2, 3], "x": emit([5], {"match": any, "body": [{"lim": 2, "f": filter($.l, ..gone)}]})	{"x": [{"lim": 2, "f": [1, 2, 3]}]}	{"verdict":"valid","opts":{"partial":true}}
 # A bare close() and a bare open() beside path references follow in rows
 # dirp0 on: a sealed place's copy sealed, close() beside a reference sealing
 # the terms read there, open() beside one lifting the target's seal, and

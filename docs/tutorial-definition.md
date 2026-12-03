@@ -7020,9 +7020,10 @@ member's index or key below the call, and a `filter`'s condition where
 the member it tries lands, under its key or at the index it takes among
 those kept. A term read with no position keeps its keys as written, and
 a selection whose arms hold a key, a call or a generator whose arguments
-hold one, and a `filter` whose condition does stay as written too, so
-that a path copies them to be read where it lands, but a `relate`,
-whose value no argument decides. A size over a term
+hold one, and a `filter` whose condition does, or holds a relative path
+an `emit`'s table keeps (`Val.holdsUp`, decision 111), stay as written
+too, so that a path copies them to be read where it lands, but a
+`relate`, whose value no argument decides. A size over a term
 outside `len`'s domain (`Val.unsized`) is the atom that admits nothing,
 as a bound over one is (`bndOf`), so that both refuse at the meet. A
 trial both ports build as they read it is `nil` where an argument they
@@ -7058,7 +7059,7 @@ def resolveD (ds : Decls) (b : Option Val) (here : Option (List Step)) : Val →
   | .filter s c =>
     let s' := resolveD ds b here s
     if ds.clashes s' then .nil else
-    if here.isNone && c.holdsKey then .filter s' c else
+    if here.isNone && (c.holdsKey || c.holdsUp) then .filter s' c else
     if ds.filterWaits s' then
       if (normaliseD ds s').isAbsent then .absent else if (normaliseD ds s').dead then .nil
       else .filter s' (resolveD ds none none c)
@@ -11582,18 +11583,22 @@ there:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
-def Val.landedRels (root : Val) (base p : List Seg) : List Val :=
+def Val.landedRels (root : Val) (wide : Bool) (base p : List Seg) : List Val :=
   ((root.at p).getD .any).positions.filterMap fun q =>
     match root.at (p ++ q) with
     | some u =>
-      if u.relLeaf && ((u.placed (base ++ p ++ q)).neutral).checkableAB then
+      if u.relLeaf && (wide || ((u.placed (base ++ p ++ q)).neutral).checkableAB) then
         root.putW (p ++ q) (u.placed (base ++ p ++ q)).neutral
       else none
     | none => none
 ```
 
 The tree keeps such a path as written until then, since reading paths
-as names leaves a relative one alone (`Val.pathsToAliases`).
+as names leaves a relative one alone (`Val.pathsToAliases`). A `filter`
+in a member of the body, `{lim: 2, f: filter($.l, ..lim)}`, lands the
+same way: the table that holds one stays as written, the reading keeps
+the filter whose condition holds a relative path, and `wide` places it
+though the checker can't read it, since the `emit` holds it already.
 
 A named table, `%T = emit(_, t)`, keeps its generators in the body its
 name declares, so the definition reads that body through the name

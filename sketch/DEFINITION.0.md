@@ -3814,6 +3814,13 @@ until the phase that encodes it lands.
    with no row. **Ruled 2026-12-02 (the project's owner): a focused
    follow-up now**: `Val.landedRels` places a filter outside the fragment
    the proofs cover, and the nine cases become generated rows.
+   **Built 2026-12-03**: an `emit` table that holds such a filter stays
+   as written (`plArgs`, `Val.memberFilters`), the reading keeps a
+   filter whose condition holds a relative path (`Val.holdsUp`), and
+   `Val.landedRels` places it where it lands when the `emit` is outside
+   the fragment the proofs cover; rows ef0 to ef26 of
+   `test/spec/def-path.tsv` hold the definition and both engines to the
+   nine cases, and rows eh6 to eh11 don't move.
 112. **A quoted path segment that starts with `%`.** Raised 2026-11-28
    by rename's name check (LS7 of the plan): TypeScript refused
    `$.p."%a"` as `alias_in_path`, and Go read it as the member named

@@ -284,6 +284,17 @@ def plBare (pos : List Seg) : Option Val → Option Val
   | some (.path (.up n :: p)) => some (.path (bareTo pos n p))
   | s => s
 
+/-- Whether an `emit`'s table holds, in a member of an element of its
+body, a `filter` whose condition holds a relative path (decision 111);
+a filter that is an element itself is spliced before it's read. -/
+def Val.memberFilters : Val → Bool
+  | .map fs _ _ => fs.any fun f => f.1 == "body" && match f.2.2 with
+    | .list items _ _ => items.any fun e => match e with
+      | .filter _ _ => false
+      | e => e.holds fun | .filter _ c => c.paths.any relPath | _ => false
+    | _ => false
+  | _ => false
+
 mutual
 /-- The term standing at `pos`, each relative path it writes made
 absolute where it stands, its dots climbing as many steps: a map's
@@ -341,13 +352,15 @@ def plItems (pos : List Seg) : List Val → List Val
   | [] => []
   | v :: vs => v.placed pos :: plItems pos vs
 
-/-- A call's arguments placed, but a generator's template, which stays
-as written, and a link's template, placed where it lands, at its link's
-target (`Seg.lands`), wherever the link stands (ruling 50). -/
+/-- A call's arguments placed, but a generator's template and an
+`emit`'s table that holds a filter in a body's member
+(`Val.memberFilters`), which stay as written, and a link's template, placed
+where it lands, at its link's target (`Seg.lands`), wherever the link
+stands (ruling 50). -/
 def plArgs (pos : List Seg) (f : Fn) : List Val → List Val
   | [] => []
   | v :: vs => v.placed (if f = .relate then [.lands 0] else pos) ::
-      (if f = .each ∨ f = .pack then vs else plArgs pos f vs)
+      (if f = .each ∨ f = .pack ∨ f = .emit ∧ vs.any Val.memberFilters then vs else plArgs pos f vs)
 
 def plSpread (pos : List Seg) : Option Val → Option Val
   | none => none
@@ -2202,12 +2215,14 @@ template of a generator its bodies hold left a relative path: at each
 position of its output whose term holds one (`Val.relLeaf`), the term,
 placed where it landed, below `base`, and met at its path in `root`
 (`Val.putW`), as both ports read such a path where its instance lands,
-after any list the body splices. -/
-def Val.landedRels (root : Val) (base p : List Seg) : List Val :=
+after any list the body splices. A term the checker can't read, a
+`filter` among them (decision 111), is placed only where `wide` holds,
+outside the fragment the proofs cover. -/
+def Val.landedRels (root : Val) (wide : Bool) (base p : List Seg) : List Val :=
   ((root.at p).getD .any).positions.filterMap fun q =>
     match root.at (p ++ q) with
     | some u =>
-      if u.relLeaf && ((u.placed (base ++ p ++ q)).neutral).checkableAB then
+      if u.relLeaf && (wide || ((u.placed (base ++ p ++ q)).neutral).checkableAB) then
         root.putW (p ++ q) (u.placed (base ++ p ++ q)).neutral
       else none
     | none => none
@@ -2227,7 +2242,7 @@ def Decls.instancesAt (ds : Decls) (P root : Val) (base p : List Seg) : List Val
     fun w =>
       (w.memberSpread.toList.flatMap fun s => (root.membersAt p).filterMap (root.spreadInst s base p)) ++
         (w.genTemplate.toList.flatMap fun u => (root.membersAt p).filterMap (root.genInst u base p)) ++
-        if ds.emitsRel w then root.landedRels base p else []
+        if ds.emitsRel w then root.landedRels (!(w.checkableAB && ds.all (·.2.checkableAB))) base p else []
 
 /-- The term `P`, standing at `base`, with each template that reads its
 member's place, a spread's or the part of a generator's that does
@@ -4659,14 +4674,16 @@ theorem landingD_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈ ds → d.2
       · exact hi j (List.mem_cons_of_mem _ hj)
 
 theorem landedRels_checkableA {root : Val} {base p : List Seg} :
-    ∀ u, u ∈ root.landedRels base p → u.CheckableA := by
+    ∀ u, u ∈ root.landedRels false base p → u.CheckableA := by
   intro u hu
   simp only [Val.landedRels, List.mem_filterMap] at hu
   obtain ⟨q, -, hq⟩ := hu
   split at hq
   · split at hq
     · rename_i h
-      exact putW_checkableA ((Val.checkableAB_iff _).mp ((Bool.and_eq_true _ _).mp h).2) _ hq
+      have h' := ((Bool.and_eq_true _ _).mp h).2
+      simp only [Bool.false_or] at h'
+      exact putW_checkableA ((Val.checkableAB_iff _).mp h') _ hq
     · exact absurd hq (by simp)
   · exact absurd hq (by simp)
 
@@ -4685,7 +4702,11 @@ theorem instancesAt_checkableA {ds : Decls} {P root : Val} (hb : ∀ d, d ∈ ds
   · exact putW_checkableA (neutral_checkableA (placed_checkableA
       (genTemplate_checkableA hw' (Option.mem_toList.mp hg)) _)) _ ht
   · split at hl
-    · exact landedRels_checkableA u hl
+    · have hw : (w.checkableAB && ds.all (·.2.checkableAB)) = true := by
+        simp only [Bool.and_eq_true, List.all_eq_true]
+        exact ⟨(Val.checkableAB_iff _).mpr hw', fun d hd => (Val.checkableAB_iff _).mpr (hb d hd)⟩
+      rw [hw] at hl
+      exact landedRels_checkableA u hl
     · exact absurd hl (by simp)
 
 theorem membersRead_checkableA {ds : Decls} {P : Val} (hb : ∀ d, d ∈ ds → d.2.CheckableA)

@@ -29,8 +29,14 @@ the template of `pack(d, t, k)` reads where each child lands. A refused
 key under `maybe` (decision 109) and a quoted segment such as
 `$.p."%a"` (decision 112) needed no change in the definition. Rows am,
 mk, kp, rk and qs of `test/spec/def-path.tsv` hold the definition and
-both engines to these. A `filter` in an `emit` body's member
-(decision 111) is not yet read by the definition.
+both engines to these.
+
+### The definition reads a `filter` in an `emit` body's member
+
+In the definition, decision 111. A `filter` in a member of an `emit`
+body reads that member, as both engines read it, so
+`body: [{lim: 2, f: filter($.l, ..lim)}]` gives `f: [2]`. Rows ef of
+`test/spec/def-path.tsv` hold the definition and both engines to it.
 
 ### `range`: a loop driven by a number
 
