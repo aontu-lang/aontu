@@ -1378,7 +1378,8 @@ function armOut(ctx: Ctx, path: string[], r: any): any {
 // as its arms and default; undefined for any other spread.
 function keyArms(v: any): { arms: any[][], def: any, name: string } | undefined {
   const key = v.peg?.[0]
-  if (true !== v.isMatchFunc || true !== key?.isKeyFunc || 0 !== keyLevel(key)) {
+  if (true !== v.isMatchFunc || true !== key?.isKeyFunc || 'key' !== key.funcname() ||
+    0 !== keyLevel(key)) {
     return undefined
   }
   const def = 0 === v.peg.length % 2 ? v.peg[v.peg.length - 1] : undefined

@@ -40,6 +40,7 @@ format(text g: string) : constraint
 len(n: number|constraint) : constraint
 empty() : constraint
 key(up?: integer|biginteger) : string
+index(up?: integer|biginteger) : integer
 unique(projector k?: string) : constraint
 neq(...vals: number|string) : constraint
 mulof(n: number) : constraint
@@ -59,6 +60,7 @@ pack(d: map|list, template t: any, template k?: string) : map
 each(d: map|list, template t: any) : list
 apply(v: any, template f: any) : any
 filter(d: map|list, trial c: any) : map|list
+outer(up?: integer|biginteger) : any
 match(s: any, ...pr: (trial any, any), dflt?: any) : any
 keyed(trial p: any, t: any, e?: any) : any
 add(a: number, b: number) : number

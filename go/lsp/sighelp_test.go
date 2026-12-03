@@ -98,6 +98,12 @@ func TestSignatureHelp(t *testing.T) {
 		t.Fatalf("range help: %+v", r)
 	}
 
+	r = SignatureHelp("x: [index(0)]", 0, 10)
+	if nil == r || "index(up?: integer|biginteger) : integer" != r.Signatures[0].Label ||
+		0 != r.ActiveParameter {
+		t.Fatalf("index help: %+v", r)
+	}
+
 	// Nested calls close over: the ')' of an inner call is depth, not
 	// the enclosing open.
 	r = SignatureHelp("y: add(lower(2), 3)", 0, 18)
@@ -108,6 +114,12 @@ func TestSignatureHelp(t *testing.T) {
 
 	if nil != SignatureHelp("a: add(1, 2)\nb: 3", 1, 4) {
 		t.Fatal("earlier line's paren should not enclose")
+	}
+
+	r = SignatureHelp("x: each($.a, each($.b, outer(1)))", 0, 29)
+	if nil == r || "outer(up?: integer|biginteger) : any" != r.Signatures[0].Label ||
+		0 != r.ActiveParameter {
+		t.Fatalf("outer help: %+v", r)
 	}
 }
 

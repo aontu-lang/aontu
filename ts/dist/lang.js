@@ -55,6 +55,7 @@ const UpperFuncVal_1 = require("./val/UpperFuncVal");
 const LowerFuncVal_1 = require("./val/LowerFuncVal");
 const CopyFuncVal_1 = require("./val/CopyFuncVal");
 const KeyFuncVal_1 = require("./val/KeyFuncVal");
+const IndexFuncVal_1 = require("./val/IndexFuncVal");
 const TypeFuncVal_1 = require("./val/TypeFuncVal");
 const HideFuncVal_1 = require("./val/HideFuncVal");
 const AbnfFuncVal_1 = require("./val/AbnfFuncVal");
@@ -74,6 +75,7 @@ const ApplyFuncVal_1 = require("./val/ApplyFuncVal");
 const FilterFuncVal_1 = require("./val/FilterFuncVal");
 const AtFuncVal_1 = require("./val/AtFuncVal");
 const RangeFuncVal_1 = require("./val/RangeFuncVal");
+const OuterFuncVal_1 = require("./val/OuterFuncVal");
 const MatchFuncVal_1 = require("./val/MatchFuncVal");
 const EmitFuncVal_1 = require("./val/EmitFuncVal");
 const StrFuncVal_1 = require("./val/StrFuncVal");
@@ -618,6 +620,7 @@ help isolate the syntax error.`,
         lower: LowerFuncVal_1.LowerFuncVal,
         copy: CopyFuncVal_1.CopyFuncVal,
         key: KeyFuncVal_1.KeyFuncVal,
+        index: IndexFuncVal_1.IndexFuncVal,
         type: TypeFuncVal_1.TypeFuncVal,
         hide: HideFuncVal_1.HideFuncVal,
         move: MoveFuncVal_1.MoveFuncVal,
@@ -677,6 +680,7 @@ help isolate the syntax error.`,
         pick: AggFuncVal_1.PickFuncVal,
         at: AtFuncVal_1.AtFuncVal,
         range: RangeFuncVal_1.RangeFuncVal,
+        outer: OuterFuncVal_1.OuterFuncVal,
         sort: AggFuncVal_1.SortFuncVal,
         join: AggFuncVal_1.JoinFuncVal,
         emit: EmitFuncVal_1.EmitFuncVal,

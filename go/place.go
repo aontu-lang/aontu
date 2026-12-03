@@ -3,6 +3,7 @@
 package aontu
 
 import (
+	"math/big"
 	"slices"
 	"strings"
 )
@@ -53,6 +54,110 @@ func boundFrom(name string) int {
 	return int(^uint(0) >> 1) // max int
 }
 
+// outerCall is an `outer` call of the arity its declaration admits.
+func outerCall(v Val) (*FuncVal, bool) {
+	f, ok := v.(*FuncVal)
+	return f, ok && "outer" == f.name && len(f.peg) <= 1
+}
+
+func isOuterCall(v Val) bool {
+	_, ok := outerCall(v)
+	return ok
+}
+
+// outerUp is the generator an `outer` call names, counted out from the
+// nearest (`_` is 0); false for a count that is not written as one.
+func outerUp(v Val) (int, bool) {
+	f, ok := outerCall(v)
+	if !ok {
+		return 0, false
+	}
+	if 0 == len(f.peg) {
+		return 1, true
+	}
+	if !writtenCount(f.peg[0]) {
+		return 0, false
+	}
+	switch n := f.peg[0].(*ScalarVal).peg.(type) {
+	case int64:
+		return int(n), true
+	case *big.Int:
+		if n.IsInt64() {
+			return int(n.Int64()), true
+		}
+	}
+	return maxLevel, true
+}
+
+func writtenCount(up Val) bool {
+	sv, ok := up.(*ScalarVal)
+	if !ok {
+		return false
+	}
+	switch n := sv.peg.(type) {
+	case int64:
+		return KindInteger == sv.kind && 0 <= n
+	case *big.Int:
+		return 0 <= n.Sign()
+	}
+	return false
+}
+
+// maxLevel stands for a count past any nesting a document can write.
+const maxLevel = int(^uint(0) >> 1)
+
+// holeAt is the generator a hole or an `outer` call names, as outerUp.
+func holeAt(v Val) (int, bool) {
+	if _, ok := v.(*PlaceVal); ok {
+		return 0, true
+	}
+	return outerUp(v)
+}
+
+// countRefused refuses an `outer` count that is not written as one.
+func countRefused(ctx *Ctx, f *FuncVal, up Val, attempt string) *NilVal {
+	sig := funcSig["outer"]
+	return makeNilErrFull(ctx, "func_arg", f, up, attempt, map[string]string{
+		"func": sig.Name,
+		"sig":  renderSig(sig),
+		"arg":  sig.Args[0].Name,
+		"argn": "1",
+		"got":  up.Canon(),
+	})
+}
+
+// outerFunc is an `outer` call that resolves: with a written count, or
+// none, one no generator filled. Twin of ts/src/val/OuterFuncVal.ts.
+func outerFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
+	if 0 == len(args) || writtenCount(args[0]) {
+		return makeNilErrFull(ctx, "hole_unbound", f, nil, "parse", nil)
+	}
+	return countRefused(ctx, f, args[0], "")
+}
+
+// strayOuter is whether a named table holds an `outer` that counts past
+// the generators in it: no generator around the emit that uses it fills one.
+func strayOuter(v Val, level int) bool {
+	if _, ok := outerCall(v); ok {
+		up, written := outerUp(v)
+		return !written || level <= up
+	}
+	from := maxLevel
+	if f, ok := v.(*FuncVal); ok {
+		from = boundFrom(f.name)
+	}
+	for i, c := range partsOf(v) {
+		inner := level
+		if from <= i {
+			inner++
+		}
+		if strayOuter(c, inner) {
+			return true
+		}
+	}
+	return false
+}
+
 // unboundHole finds a hole nothing binds where it is written (ruling
 // 34): one outside the template of a generator, an apply or a filter's
 // condition, one in a spread's template, and a name whose body holds
@@ -62,23 +167,36 @@ func unboundHole(ctx *Ctx, root Val) *NilVal {
 	decls := map[string]Val{}
 	declsIn(root, decls, map[Val]bool{})
 	holed := map[string]bool{}
+	tables := map[string]bool{}
+	for key, body := range decls {
+		level := 1
+		if f, ok := body.(*FuncVal); ok && "emit" == f.name {
+			level = 0
+		}
+		tables[key] = strayOuter(body, level)
+	}
 	for grew := true; grew; {
 		grew = false
 		for key, body := range decls {
 			if holed[key] {
 				continue
 			}
-			if hole, _ := looseIn(body, holed, false, nil, false); nil != hole {
+			if hole, _ := looseIn(body, holed, tables, 0, nil, false); nil != hole {
 				holed[key] = true
 				grew = true
 			}
 		}
 	}
-	hole, path := looseIn(root, holed, false, nil, false)
+	hole, path := looseIn(root, holed, tables, 0, nil, false)
 	if nil == hole {
 		return nil
 	}
-	n := makeNilErrFull(ctx, "hole_unbound", hole, nil, "parse", nil)
+	var n *NilVal
+	if _, written := outerUp(hole); !written && isOuterCall(hole) {
+		n = countRefused(ctx, hole.(*FuncVal), hole.(*FuncVal).peg[0], "parse")
+	} else {
+		n = makeNilErrFull(ctx, "hole_unbound", hole, nil, "parse", nil)
+	}
 	n.path = path
 	return n
 }
@@ -269,19 +387,22 @@ func partsOf(v Val) []Val {
 
 // The path steps through members only: a list or a map inside a call's
 // arguments is no member, and the engines shape those differently.
-func looseIn(v Val, holed map[string]bool, tmpl bool, path []string, calls bool) (Val, []string) {
+// `level` counts the templates `v` stands in.
+func looseIn(v Val, holed map[string]bool, tables map[string]bool, level int, path []string, calls bool) (Val, []string) {
 	step := func(k string) []string {
 		if calls {
 			return path
 		}
 		return append(path[:len(path):len(path)], k)
 	}
-	switch n := v.(type) {
-	case *PlaceVal:
-		if tmpl {
+	_, isOuter := outerCall(v)
+	if up, ok := holeAt(v); ok || isOuter {
+		if ok && up < level {
 			return nil, nil
 		}
-		return n, path
+		return v, path
+	}
+	switch n := v.(type) {
 	case *RefVal:
 		if key, named := n.aliasKey(); named && holed[key] {
 			return n, path
@@ -291,16 +412,23 @@ func looseIn(v Val, holed map[string]bool, tmpl bool, path []string, calls bool)
 		from := boundFrom(n.name)
 		for i, a := range n.peg {
 			if "emit" == n.name && 1 == i && namedRef(a) {
+				if key, _ := a.(*RefVal).aliasKey(); tables[key] {
+					return a, path
+				}
 				continue
 			}
-			if hole, at := looseIn(a, holed, tmpl || from <= i, path, true); nil != hole {
+			inner := level
+			if from <= i {
+				inner++
+			}
+			if hole, at := looseIn(a, holed, tables, inner, path, true); nil != hole {
 				return hole, at
 			}
 		}
 		return nil, nil
 	case *NilVal:
 		if nil != n.refusedCall {
-			return looseIn(n.refusedCall, holed, tmpl, path, calls)
+			return looseIn(n.refusedCall, holed, tables, level, path, calls)
 		}
 		return nil, nil
 	case *MapVal:
@@ -308,23 +436,23 @@ func looseIn(v Val, holed map[string]bool, tmpl bool, path []string, calls bool)
 			if slices.Contains(n.aliasKeys, k) {
 				continue
 			}
-			if hole, at := looseIn(n.peg[k], holed, tmpl, step(k), calls); nil != hole {
+			if hole, at := looseIn(n.peg[k], holed, tables, level, step(k), calls); nil != hole {
 				return hole, at
 			}
 		}
-		return looseIn(n.spread, holed, false, path, calls)
+		return looseIn(n.spread, holed, tables, 0, path, calls)
 	case *ListVal:
 		for i, e := range n.peg {
-			if hole, at := looseIn(e, holed, tmpl, step(itoa(i)), calls); nil != hole {
+			if hole, at := looseIn(e, holed, tables, level, step(itoa(i)), calls); nil != hole {
 				return hole, at
 			}
 		}
-		return looseIn(n.spread, holed, false, path, calls)
+		return looseIn(n.spread, holed, tables, 0, path, calls)
 	case *ConstraintVal, *PlusOpVal:
 		calls = true
 	}
 	for _, c := range partsOf(v) {
-		if hole, at := looseIn(c, holed, tmpl, path, calls); nil != hole {
+		if hole, at := looseIn(c, holed, tables, level, path, calls); nil != hole {
 			return hole, at
 		}
 	}
@@ -398,91 +526,136 @@ func holeIn(v Val, bags bool) bool {
 }
 
 // fillPlace binds each hole an instance's template holds to the value it
-// is made from: not one in a nested generator's template, which is that
-// generator's own.
+// is made from, and each `outer` a nested generator's template holds that
+// counts out to this one: a hole there is that generator's own.
 func fillPlace(v Val, fill Val) Val {
-	if p, ok := v.(*PlaceVal); ok {
+	return fillAt(v, fill, 0)
+}
+
+func fillAt(v Val, fill Val, level int) Val {
+	if up, ok := holeAt(v); ok && level == up {
 		// A FILL IS A POSITION: the hole knows where it sits in the
 		// instance, the datum arriving in it does not. Mirrors
 		// fillPlace in ts/src/val/PlaceVal.ts.
-		out := clonePath(fill, cp(p.path))
-		out.setvpath(cp(p.path))
+		out := clonePath(fill, cp(v.vpath()))
+		out.setvpath(cp(v.vpath()))
 		return out
 	}
-	if !holeIn(v, true) {
+	if !fillsAt(v, level) {
 		return v
 	}
 
 	switch n := v.(type) {
 	case *FuncVal:
 		out := *n
-		// A generator's binding arguments are left untouched
-		// (boundArgStart): those holes are the inner generator's to
-		// fill with its OWN source children when it fires.
-		out.peg = fillPlaceArgs(n.peg, fill, boundArgStart(n))
+		out.peg = fillAtArgs(n.peg, fill, level, boundArgStart(n))
 		out.dc = 0
 		return &out
 	case *PlusOpVal:
 		out := *n
-		out.peg = fillPlaceEach(n.peg, fill)
+		out.peg = fillAtEach(n.peg, fill, level)
 		out.dc = 0
 		return &out
 	case *ConjunctVal:
 		out := *n
-		out.peg = fillPlaceEach(n.peg, fill)
+		out.peg = fillAtEach(n.peg, fill, level)
 		out.dc = 0
 		return &out
 	case *DisjunctVal:
 		out := *n
-		out.peg = fillPlaceEach(n.peg, fill)
+		out.peg = fillAtEach(n.peg, fill, level)
 		out.dc = 0
 		return &out
 	case *PrefVal:
 		out := *n
-		out.peg = fillPlace(n.peg, fill)
+		out.peg = fillAt(n.peg, fill, level)
 		out.dc = 0
 		return &out
 	case *ConstraintVal:
 		// A waiting bound reads its arguments from `pending`.
 		out := *n
-		out.pending = &constraintPending{atom: n.pending.atom, args: fillPlaceEach(n.pending.args, fill)}
+		out.pending = &constraintPending{atom: n.pending.atom, args: fillAtEach(n.pending.args, fill, level)}
 		return &out
 	case *MapVal:
 		out := *n
 		out.keys = cp(n.keys)
 		out.peg = map[string]Val{}
 		for _, k := range n.keys {
-			out.peg[k] = fillPlace(n.peg[k], fill)
+			out.peg[k] = fillAt(n.peg[k], fill, level)
 		}
 		out.dc = 0
 		return &out
 	case *ListVal:
 		out := *n
-		out.peg = fillPlaceEach(n.peg, fill)
+		out.peg = fillAtEach(n.peg, fill, level)
 		out.dc = 0
 		return &out
 	}
 
-	// UNREACHABLE: holeIn answered true, which it does only for the
+	// UNREACHABLE: fillsAt answered true, which it does only for the
 	// kinds this switch covers; the return is here because Go needs one.
-	return v //coverage:ignore holeIn true implies a case above
+	return v //coverage:ignore fillsAt true implies a case above
 }
 
-func fillPlaceEach(vals []Val, fill Val) []Val {
-	return fillPlaceArgs(vals, fill, len(vals))
+// fillsAt is whether fillAt has a hole to fill in v: holeIn with bags,
+// reaching into a generator's template one level further out.
+func fillsAt(v Val, level int) bool {
+	if up, ok := holeAt(v); ok && level == up {
+		return true
+	}
+	// A count is read as written, so no fill reaches into one.
+	if _, ok := outerCall(v); ok {
+		return false
+	}
+	in := func(a Val) bool { return fillsAt(a, level) }
+	switch n := v.(type) {
+	case *FuncVal:
+		bound := boundArgStart(n)
+		for i, a := range n.peg {
+			inner := level
+			if bound <= i {
+				inner++
+			}
+			if fillsAt(a, inner) {
+				return true
+			}
+		}
+	case *PlusOpVal:
+		return slices.ContainsFunc(n.peg, in)
+	case *ConjunctVal:
+		return slices.ContainsFunc(n.peg, in)
+	case *DisjunctVal:
+		return slices.ContainsFunc(n.peg, in)
+	case *PrefVal:
+		return fillsAt(n.peg, level)
+	case *ConstraintVal:
+		return nil != n.pending && slices.ContainsFunc(n.pending.args, in)
+	case *MapVal:
+		for _, k := range n.keys {
+			if fillsAt(n.peg[k], level) {
+				return true
+			}
+		}
+	case *ListVal:
+		return slices.ContainsFunc(n.peg, in)
+	}
+	return false
 }
 
-// fillPlaceArgs fills holes in the first `bound` values and carries the
-// rest through unchanged — the generator-template boundary of the
-// FuncVal arm above.
-func fillPlaceArgs(vals []Val, fill Val, bound int) []Val {
+func fillAtEach(vals []Val, fill Val, level int) []Val {
+	return fillAtArgs(vals, fill, level, len(vals))
+}
+
+// fillAtArgs fills the first `bound` values at `level` and the rest, a
+// generator's templates, one level further in.
+func fillAtArgs(vals []Val, fill Val, level int, bound int) []Val {
 	out := make([]Val, 0, len(vals))
 	for i, v := range vals {
 		if bound <= i {
-			out = append(out, v)
+			out = append(out, fillAt(v, fill, level+1))
 			continue
 		}
-		out = append(out, fillPlace(v, fill))
+		out = append(out, fillAt(v, fill, level))
 	}
 	return out
 }

@@ -124,6 +124,7 @@ import { UpperFuncVal } from './val/UpperFuncVal'
 import { LowerFuncVal } from './val/LowerFuncVal'
 import { CopyFuncVal } from './val/CopyFuncVal'
 import { KeyFuncVal } from './val/KeyFuncVal'
+import { IndexFuncVal } from './val/IndexFuncVal'
 import { TypeFuncVal } from './val/TypeFuncVal'
 import { HideFuncVal } from './val/HideFuncVal'
 import { AbnfFuncVal, ParseFuncVal } from './val/AbnfFuncVal'
@@ -143,6 +144,7 @@ import { ApplyFuncVal } from './val/ApplyFuncVal'
 import { FilterFuncVal } from './val/FilterFuncVal'
 import { AtFuncVal } from './val/AtFuncVal'
 import { RangeFuncVal } from './val/RangeFuncVal'
+import { OuterFuncVal } from './val/OuterFuncVal'
 import { MatchFuncVal, KeyedFuncVal } from './val/MatchFuncVal'
 import { EmitFuncVal } from './val/EmitFuncVal'
 import {
@@ -837,6 +839,7 @@ help isolate the syntax error.`,
     lower: LowerFuncVal,
     copy: CopyFuncVal,
     key: KeyFuncVal,
+    index: IndexFuncVal,
     type: TypeFuncVal,
     hide: HideFuncVal,
     move: MoveFuncVal,
@@ -912,6 +915,7 @@ help isolate the syntax error.`,
     pick: PickFuncVal,
     at: AtFuncVal,
     range: RangeFuncVal,
+    outer: OuterFuncVal,
     sort: SortFuncVal,
 
     join: JoinFuncVal,

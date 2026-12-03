@@ -755,6 +755,73 @@ back: each($.xs, at($.xs, sub(-1, index(0))))
    to a number, which raises which numeric leaf a text names, or
    leaving positions as text.
 
+Progress on 2026-12-03. C3 is built in both engines. `index(up?)` is
+`IndexFuncVal` in `ts/src/val/IndexFuncVal.ts`, a `KeyFuncVal` that
+reads its level by the `level` both now share, and `indexFunc` in
+`go/index.go`, beside `keyFunc` and the `keyLevel` both now share in
+`go/func.go`. It is declared in `test/spec/signature.tsv` as
+`index(up?: integer|biginteger) : integer` and named in the four
+grammars, the extension's copy of the TextMate one and both language
+servers' rosters, with signature help tested in both. Everywhere a
+`key()` is read as reading its place (the staged calls, the
+path-dependent and template checks, the clone that leaves a settled
+`key()` where it is), `index()` is read the same way. A refusal is the
+new code `index_not_position`, class `conflict`, with one hint in both
+ports.
+
+Before it, #786: Go placed a `replace` map's instance at the emit's
+place by overlaying each member's written path, so a member's `key(n)`
+read the replacement's own key twice. Go now places it as it places a
+body piece, and rows `emit-replace-key-0` to `emit-replace-key-2` of
+`test/spec/gen-emit.tsv` hold both engines to `K`, `o` and `a`. An
+`emit` inside another generator reads the same way: TypeScript had read
+the template's own `replace` as a level there, so inside an `each`
+`key(1)` was `"replace"` and `key(2)` the `each`'s position, and it now
+places the replace map at the emit's place too, so `key(1)` is the
+emit's position and `key(2)` the enclosing key, rows
+`emit-replace-key-in-each-0` to `-2`. The definition writes each
+replacement into the literal line before the body is read, so its
+reading of a `key()` there is still to be checked.
+
+The rows are `test/spec/index.tsv`, 61 of them; `emit-replace-index-0`
+to `emit-replace-index-2`, `emit-replace-key-in-a-list-1` and
+`emit-replace-index-in-a-list-1` of `test/spec/gen-emit.tsv`; and
+`routes-k34-index`, beside k34, with `routes-c3-hosts` and
+`routes-c3-hosts-index`, the example above, in
+`test/spec/comprehension.tsv`. Every expectation is the answer both
+engines gave. The comprehension guide shows the `index` spelling beside
+the written-list routes of numbering each member and of the reversal,
+each fence a row's agreed form.
+
+Six things were settled in the building, each the maintainer's to
+change:
+
+- **The refusal is a new code**, `index_not_position`, class
+  `conflict`, as `key_level` is. No code meant a level that is a key:
+  `key_level` is an argument that is not a level.
+- **A level is a position when its key is a numeral and a list holds
+  it.** Paths carry keys as text in both engines, so the key is read as
+  a path segment names an index, in canonical decimal, and the
+  container at that level must have been seen to be a list. Each map
+  and list records its kind at its place as it unifies, and `pack`,
+  `each`, `emit` and `filter` record the kind of what they make before
+  they read a template, so a map a generator makes, with numeral keys,
+  `pack(["0", "1"], {i: index()}, _)` or an `each` template
+  `{"0": index(0)}`, refuses `index` as a written one does (review,
+  rows `index-a-numeral-key-*`). A container never seen is not a list.
+- **A level past the top of the path is refused** with the same code,
+  where `key` answers `""`, since there is no position to answer.
+- **An `up` given by a reference is `key_level`**, as for `key`, whose
+  level is read off the written argument; its hint names `key()`. A
+  written `up` that is not an integer is `func_arg` from the signature
+  gate, which `key` is exempt from and `index` is not.
+- **In a `filter` condition `index()` reads the position the member
+  would take in the result**, as `key()` there does, since the
+  condition is tried where the member would land:
+  `filter([0, 0, 2], index(0))` is `[0]`.
+- **A declaration's body that climbs out of it waits as an `integer`**,
+  where `key`'s waits as a `string`, and is read where a use places it.
+
 ## C4: a loop driven by a number
 
 **Proposed:** `range(n: integer|biginteger) : list`
@@ -948,6 +1015,69 @@ byteam: pack($.xs, pick(filter($.xs, { team: at(outer(), team) }), name), at(_, 
 13. **What counts as a level.** Ruled 2026-11-21: each construct that
     binds `_`: `each`, `pack`, an `emit` body, a `filter` condition and
     `apply`. The other reading counted only `each`, `pack` and `emit`.
+
+Progress on 2026-12-03. `outer(up?)` is built in both engines, as
+`OuterFuncVal` (`ts/src/val/OuterFuncVal.ts`) and `outerFunc`
+(`go/place.go`). A level is a template argument of `each`, `pack`,
+`emit`, `filter` or `apply`, the arguments from the second on that
+`boundArgStart` already names, so no construct needed new code. The
+fill (`fillPlace` in `ts/src/val/PlaceVal.ts` and `go/place.go`) now
+walks a nested generator's template one level further in instead of
+stopping at it: `_` is filled at level 0 and `outer(n)` at level n, so
+when a generator makes an instance, each `outer` that counts out to it
+takes its member, and the inner generator finds its own `_` still
+waiting. The static check (`looseIn`) counts the same levels, so an
+`outer(n)` outside n + 1 binding constructs is `hole_unbound`, reported
+at its member as an unbound `_` is, with the call in the frame; the
+code's hint names `outer()` in both ports. The name is declared in
+`test/spec/signature.tsv`, named in the four grammars, the extension's
+TextMate copy and both language servers' rosters, with signature help
+tested in both. Rows, each the answer both engines gave:
+`test/spec/outer.tsv` (49), with each construct as the level `outer()`
+reaches and as the level beside it, `up` of 0, 1, the default, 2 and a
+big integer, the refusals, and the grouping above; and
+`routes-k7-outer`, `routes-k8-outer` and `routes-k12-outer` in
+`test/spec/comprehension.tsv`. The language, functions and errors
+references, the comprehension guide (k7, k8 and k12 gain the direct
+spelling), the register and the changelog record it. The definition is
+owed.
+
+Choices settled in the building:
+
+- The count is read as written. Only an integer or big integer of no
+  sign written in the call names a level; any other count, `outer(a)`,
+  `outer(1.5)`, `outer(-1)` and a computed `outer(1+1)` alike, is never
+  filled, and it is refused as `func_arg` where it is written, before
+  any fill. The other reading would evaluate the count first, which the fill,
+  made before the template is evaluated, cannot do.
+- A count past the generators around it is `hole_unbound`, not a new
+  code, and the existing hint gains `outer()`; `outer(0)` is `_` in
+  every respect, refusals included. A call of the wrong arity is
+  `func_arity` wherever it stands, and never a hole.
+- `pack`'s key is a level as its template is, and an `emit`'s whole
+  table is one, as both already are for `_`.
+- The count restarts in a spread's template and in a name's body, as
+  `_`'s binding does: `outer()` in either is `hole_unbound`, and a name
+  whose body holds an `outer` that counts past the body's own
+  generators is refused where it is used.
+- An `outer` in a generator's data argument counts from the generator
+  that binds `_` there, as a hole in a data argument is the outer
+  generator's.
+
+Review fixes, the same day. A named `emit` table is exempt from the
+check of a name whose body holds a hole, so an `outer()` in it that
+counts past the table's own generators reached evaluation unfilled: Go
+panicked indexing its missing count, in the language server's
+diagnostics too, and TypeScript answered `internal`. Such a table is now
+refused where it is used, as `hole_unbound` (`strayOuter` beside
+`looseIn`), and an `outer` call that resolves anyway, as in a `gen`
+record's `custom`, answers `hole_unbound` for a written count or none
+and `func_arg` otherwise, never a panic; a Go test holds the
+diagnostics of such a document. And the fill read the count as the
+enclosing fills had left it, so `each([0], each([7], outer(outer())))`
+answered `[[7]]`: a count not written as one is now refused as
+`func_arg` by the parse-time check, where it is written, and no fill
+reaches into an `outer` call's argument. outer.tsv gains thirteen rows.
 
 ## C6: the defects on these routes
 

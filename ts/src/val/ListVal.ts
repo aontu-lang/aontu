@@ -113,6 +113,7 @@ class ListVal extends BagVal {
   // NOTE: order of keys is not preserved!
   // not possible in any case - consider {a,b} unify {b,a}
   unify(peer: Val, ctx: AontuContext): Val {
+    ctx.holds(false)
     const declared = templateDeclares(this)
     if (undefined !== declared) {
       return declared

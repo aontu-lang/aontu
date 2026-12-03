@@ -122,6 +122,7 @@ func packFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 		return read.refused
 	}
 
+	ctx.holds(base, true)
 	tmpl := args[1]
 	out := newMap()
 	for _, m := range read.members {
@@ -334,6 +335,7 @@ func filterFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 	// selected into the result.
 	switch data.(type) {
 	case *MapVal:
+		ctx.holds(base, true)
 		out := newMap()
 		for _, m := range bagMembers(data, ctx) {
 			kslot := append(cp(base), m.key)
@@ -345,6 +347,7 @@ func filterFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 		out.setvpath(cp(base))
 		return out
 	case *ListVal:
+		ctx.holds(base, false)
 		elems := []Val{}
 		for _, m := range bagMembers(data, ctx) {
 			islot := append(cp(base), itoa(len(elems)))
@@ -1004,6 +1007,7 @@ func emitFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 		return makeNilErr(ctx, "emit_data", f, nil)
 	}
 	nodes := bagMembers(sel, ctx)
+	ctx.holds(base, false)
 
 	var table Val
 	if 1 < len(args) {
@@ -1194,7 +1198,9 @@ func emitReplacements(ctx *Ctx, base []string, node Val, tmpl emitTemplate,
 	if nil == tmpl.replace {
 		return nil, nil
 	}
-	inst := fillPlace(bindNode(instanceClone(tmpl.replace, base), node, fail), node)
+	inst := instanceClone(tmpl.replace, base)
+	setPaths(inst, base)
+	inst = fillPlace(bindNode(inst, node, fail), node)
 	if inst.Dc() != DONE {
 		ctx.slot = base
 		inst = unite(ctx, inst, top())
@@ -1283,6 +1289,7 @@ func eachFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 	if !ok {
 		return makeNilErr(ctx, "each_data", f, nil)
 	}
+	ctx.holds(base, false)
 
 	var tmpl Val = top()
 	if 1 < len(args) {

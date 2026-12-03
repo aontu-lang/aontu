@@ -1,6 +1,6 @@
 # Functions reference
 
-aontu has 77 built-in functions and no user-defined ones. The name set
+aontu has 79 built-in functions and no user-defined ones. The name set
 is closed: `test/spec/signature.tsv` declares one line per built-in, both
 implementations carry a copy of that file inlined at build time, and a
 name the engine does not hold is refused while the document is parsed.
@@ -171,7 +171,7 @@ n: add(1.5, 2)
 A path does not fit `string`, because `path` is its own kind:
 `upper(path($.n))` is `func_arg`, as `upper(true)` is.
 
-Nineteen names have a gated slot. The declaration alone would gate 24:
+Twenty names have a gated slot. The declaration alone would gate 25:
 `key` is exempt by name and answers `key_level` for a bad argument, and
 `min`, `max`, `above`, and `below` are constraint atoms that never reach
 the gate, so a bad argument to one of those is `invalid-arg`. One
@@ -276,8 +276,8 @@ the declaration line is the header of `test/spec/signature.tsv`.
 An unmarked slot is driven: it is unified against
 [top](unification.md) before the call resolves, and the call resolves
 only once every value slot has settled. At least one value slot appears
-in 66 of the 77 names, and 54 of those carry no other mode. Two names
-have no slots at all (`acyclic` and `empty`), so 56 of the 77 use no
+in 68 of the 79 names, and 56 of those carry no other mode. Two names
+have no slots at all (`acyclic` and `empty`), so 58 of the 79 use no
 mode but `value`, and 21 carry at least one slot in another mode.
 
 The five other modes, the slots that carry them, what the evaluator does
@@ -401,6 +401,7 @@ documentation page and fails on a difference of one space.
 | `greatest(d: map\|list) : number` | `1` | `value` | `number` |
 | `hide(v: any) : any` | `1` | `value` | `any` |
 | `ident(v: any, r: map) : any` | `2` | `value` | `any` |
+| `index(up?: integer\|biginteger) : integer` | `0..1` | `value` | `integer` |
 | `inject(spec: string\|map, children?: list) : map` | `1..2` | `value` | `map` |
 | `inverse(projector k: string) : constraint` | `1` | `projector` | `constraint` |
 | `join(d: map\|list, sep?: string) : string` | `1..2` | `value` | `string` |
@@ -425,6 +426,7 @@ documentation page and fails on a difference of one space.
 | `nof(n: number\|constraint, ...c: (trial any)) : constraint` | `2..n` | `value`, `trial` | `constraint` |
 | `nom(name: string, style?: string\|list, acronyms?: list) : string\|map` | `1..3` | `value` | `string\|map` |
 | `open(m?: any) : any` | `0..1` | `value` | `any` |
+| `outer(up?: integer\|biginteger) : any` | `0..1` | `value` | `any` |
 | `pack(d: map\|list, template t: any, template k?: string) : map` | `2..3` | `value`, `template` | `map` |
 | `parse(g: string, v?: string) : map\|list\|constraint` | `1..2` | `value` | `map\|list\|constraint` |
 | `path(capture p?: path) : path` | `0..1` | `capture` | `path` |
@@ -456,21 +458,23 @@ cannot name the result: twelve wrappers that answer whatever they were
 given, plus `pick`, which answers a projection out of every child, `at`,
 which answers the member its keys name, `apply`, which answers what its
 template makes of a value, `match`, which answers one of its pattern
-results, and `keyed`, which answers its schema or its default.
+results, `outer`, which answers the member of an enclosing generator,
+and `keyed`, which answers its schema or its default.
 
 ## Slices
 
-The same 77 names, cut by result word, by rest slot, and by optional
+The same 79 names, cut by result word, by rest slot, and by optional
 slot. Every count below is over the whole surface. The mode slice is
 [Argument modes](#argument-modes).
 
-The eleven result words, and the names under each:
+The twelve result words, and the names under each:
 
 | result | count | names |
 |---|---|---|
 | `annotation` | 1 | `gen` |
-| `any` | 17 | `apply`, `at`, `close`, `copy`, `deprecate`, `hide`, `ident`, `keyed`, `match`, `maybe`, `meta`, `move`, `open`, `pick`, `pref`, `super`, `type` |
+| `any` | 18 | `apply`, `at`, `close`, `copy`, `deprecate`, `hide`, `ident`, `keyed`, `match`, `maybe`, `meta`, `move`, `open`, `outer`, `pick`, `pref`, `super`, `type` |
 | `constraint` | 19 | `above`, `acyclic`, `below`, `contains`, `empty`, `format`, `inverse`, `len`, `max`, `min`, `mulof`, `must`, `neq`, `nof`, `re`, `relate`, `rest`, `unique`, `when` |
+| `integer` | 1 | `index` |
 | `list` | 5 | `each`, `emit`, `range`, `sort`, `split` |
 | `map` | 11 | `content`, `copyfiles`, `file`, `folder`, `fragment`, `inject`, `line`, `listitems`, `pack`, `project`, `slot` |
 | `map\|list` | 1 | `filter` |
@@ -502,7 +506,10 @@ with `split`, which answers `list`:
 `split`](reference-language.md#text-esc-usc-rep-split). Two more are
 the encodings, `encode` and `decode`:
 [Encodings: `encode` and
-`decode`](reference-language.md#encodings-encode-and-decode). `range`
+`decode`](reference-language.md#encodings-encode-and-decode). `index`
+answers a list element's position:
+[A position as an integer:
+`index`](reference-language.md#a-position-as-an-integer-index). `range`
 answers the list of the integers below its count:
 [A loop driven by a number:
 `range`](reference-language.md#a-loop-driven-by-a-number-range). The one name
@@ -527,7 +534,7 @@ specified at [Selecting: `filter` and
 [Band B: `rest`](reference-language.md#band-b-rest), and `meta` at
 [Annotations: `meta`](reference-language.md#annotations-meta).
 
-Twenty-nine names have at least one optional slot. `must` is the one
+Thirty names have at least one optional slot. `must` is the one
 name that carries two non-value modes, its check `trial` and its message
 `text`. `match` is the one name whose rest group pairs a `trial` member
 with a `value` one.

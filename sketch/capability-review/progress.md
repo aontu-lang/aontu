@@ -2037,6 +2037,49 @@ grammars and both LSP completion lists, and held by `test/spec/range.tsv`
 `-range` rows of `test/spec/comprehension.tsv` beside k30 to k32, k35
 and k36. The definition is owed.
 
+**BEYOND THE PHASES: the member of an enclosing generator, landed on
+2026-12-03 as the call `outer(up?)`**, which adds no phase to the table
+either. Rulings 12 and 13 of
+[the lang refinement plan](../LANG-REFINEMENT-PLAN.0.md#the-rulings)
+answered G8's open question with it, and its task C5 built it: the
+outer loop variable of a nested comprehension. `fillPlace`
+(`ts/src/val/PlaceVal.ts`, `go/place.go`) now walks a nested
+generator's template one level further in, filling `_` at its own level
+and an `outer(n)` written n levels in, so each level is filled by the
+generator whose member it names; `looseIn` counts the same levels, so an
+`outer(n)` outside n + 1 binding constructs is `hole_unbound`, as an
+unbound `_` is, as is a named `emit` table whose `outer()` counts past
+the table's own generators. A count not written as an integer of no
+sign is refused as `func_arg` where it is written, before any fill, and
+a call that resolves unfilled is refused, never a panic (`OuterFuncVal`,
+`ts/src/val/OuterFuncVal.ts`; `outerFunc`, `go/place.go`). It is
+declared in `test/spec/signature.tsv` (77 -> 78 builtins), named in the
+four grammars and both LSP completion lists, and held by
+`test/spec/outer.tsv` (49 rows) and the `-outer` rows of
+`test/spec/comprehension.tsv` beside k7, k8 and k12. The definition is
+owed.
+
+**BEYOND THE PHASES: a position as an integer, landed on 2026-12-03 as
+the call `index(up?)`**, which adds no phase to the table either.
+Ruling 9 of
+[the lang refinement plan](../LANG-REFINEMENT-PLAN.0.md#the-rulings)
+named it, and its task C3 built it: the `i` of a comprehension's
+`for i, x in xs`, read as G8's keying allows, since it keys nothing.
+`IndexFuncVal` (`ts/src/val/IndexFuncVal.ts`, a `KeyFuncVal` reading
+the level as `key` does) and `indexFunc` (`go/index.go`, beside
+`keyFunc` and the `keyLevel` both now share) answer what `key(up)`
+answers, as an integer, where that level is a list's position. A level
+that is a map's key, a key written in digits of a map written or
+generated included, and a level past the top of the path, are
+`index_not_position`, class `conflict`, registered in
+`test/spec/errcodes.tsv` with its hint identical in both ports; an `up`
+the signature gate refuses is `func_arg`. It is declared in
+`test/spec/signature.tsv` (77 -> 78 builtins), named in the four
+grammars and both LSP completion lists, and held by
+`test/spec/index.tsv` (61 rows), five rows of `test/spec/gen-emit.tsv`
+and `routes-k34-index`, `routes-c3-hosts` and `routes-c3-hosts-index`
+of `test/spec/comprehension.tsv`. The definition is owed.
+
 **Departures and discoveries recorded by G8.1.**
 
 1. **The template is CLONED per destination, never shared.** A spread

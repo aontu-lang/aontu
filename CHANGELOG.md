@@ -8,6 +8,60 @@ each change affects.
 
 ## Unreleased
 
+### `outer`: the member of an enclosing generator
+
+A new built-in, in both engines (rulings 12 and 13). Inside a
+generator's template, `_` is the member the nearest generator is working
+on; `outer()` is the member of the generator one level further out,
+`outer(2)` the one beyond it, and `outer(0)` is `_` itself. Each
+construct that binds `_` is a level: `each`, `pack`, an `emit` body, a
+`filter` condition and `apply`. An inner loop reads the outer member
+with no climb, as in `each($.as, each($.bs, outer() + "-" + _))`, and a
+grouping counts no levels, as in `pack($.xs, pick(filter($.xs, {team:
+at(outer(), team)}), name), at(_, team))`. An `outer(n)` outside that
+many generators is `hole_unbound`, as an unbound `_` is, and the code's
+hint names `outer()`; so is a named `emit` table whose `outer()` counts
+past the generators the table holds. A count not written as an integer
+of no sign, as in `outer(a)`, `outer(-1)` or `outer(outer())`, is
+`func_arg` where it's written, before any generator fills the call. `test/spec/outer.tsv`
+holds both engines to 49 rows, and `test/spec/comprehension.tsv` gains
+the `outer` spelling beside k7, k8 and k12. The definition doesn't hold
+`outer` yet.
+
+### `index(up?)`: a position as an integer
+
+Both ports (ruling 9). `index(up)` answers what `key(up)` answers, as
+an integer, where the level it names is a position in a list, and `up`
+counts as `key`'s does: `0` is the value's own level and the default is
+`1`. In an `each` over a list it is each member's number, so
+`each($.hosts, {host: _, port: add(8000, index())})` numbers the hosts
+from 8000 with no written list of numbers, and with `at`,
+`each($.xs, at($.xs, sub(-1, index(0))))` reverses a list. A level
+that is a map's key, a key written in digits included, and a level
+past the top of the path, are refused as the new code
+`index_not_position`, class `conflict`; an `up` that is not an integer
+is `func_arg`. In a `filter` condition it reads the position the member
+would take in the result, as `key()` there does. Rows: `test/spec/index.tsv`,
+the `emit-replace-index-*` rows of `test/spec/gen-emit.tsv`, and
+`routes-k34-index` and `routes-c3-hosts-index` of
+`test/spec/comprehension.tsv`.
+
+### A `key()` in an `emit` template's `replace` value climbs as TypeScript's does
+
+#786. Both ports. A `key(n)` in a `replace` value read the replacement's
+own key twice in Go, so it climbed one level less than in TypeScript:
+`a: { o: emit([{}], {match: {}, replace: {K: key(1)}, body: ["K"]}) }`
+gave `["K"]` in Go and `["o"]` in TypeScript. Go now reads it as
+TypeScript does, as a map member's `key(n)` reads anywhere else, with
+the replace map standing at the emit's place: `key(0)` is `K`,
+`key(1)` is `o` and `key(2)` is `a`, in rows `emit-replace-key-0` to
+`emit-replace-key-2` of `test/spec/gen-emit.tsv`. An `emit` inside
+another generator reads the same way, and here TypeScript moves: inside
+an `each` it read the template's own `replace` key as a level, so
+`key(1)` was `"replace"` and `key(2)` the `each`'s position; now
+`key(1)` is the emit's position and `key(2)` the enclosing key, in both
+ports (rows `emit-replace-key-in-each-0` to `-2`).
+
 ### A quoted root segment reads the key
 
 Both ports (ruling 74, the definition's decision 118). `$."%a"` reads

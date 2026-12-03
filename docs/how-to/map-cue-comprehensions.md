@@ -1,5 +1,7 @@
 ---
-description: Write each CUE comprehension in aontu, from a filtered list of new records to a map keyed by a field, with `each`, `pack`, `filter`, `emit`, `match`, `apply`, `at` and `range`.
+description: Write each CUE comprehension in aontu, from a filtered list of new records to a map keyed by a field, with `each`, `pack`, `filter`, `emit`, `match`, `apply`, `at`, `range` and `outer`.
+
+description: Write each CUE comprehension in aontu, from a filtered list of new records to a map keyed by a field, with `each`, `pack`, `filter`, `emit`, `match`, `apply`, `at`, `index` and `range`.
 group: coming-from
 order: 20
 ---
@@ -33,6 +35,7 @@ template reads the member in four ways:
 - `at(_, name)` is the member's field `name`.
 - `key(0)` at the top of the template, and `key()` inside a map in it,
   is the member's key in a map or its position in a list, as text.
+  `index(0)` and `index()` are the position in a list as an integer.
 - In an `emit` body, a relative path such as `.name` is the member's
   field `name`.
 
@@ -663,8 +666,10 @@ writes its keys in key order.
 
 The idioms in this section have a spelling in aontu today, but it
 takes helper fields or a bound written into the document. Each is
-shown as it's written today, and where `range` makes one shorter, the
-spelling with `range` follows it.
+shown as it's written today, and where `range` or `outer` makes one
+
+shown as it's written today, and where `index` or `range` makes one
+shorter, the spelling with it follows.
 
 ### Read the outer member in an inner loop
 
@@ -691,6 +696,24 @@ out: emit($.tmp, { match:any body: [.pairs] })
 {"out":["web:80","web:443","db:5432"],"svcs":[{"name":"web","ports":[80,443]},{"name":"db","ports":[5432]}]}
 ```
 
+With `outer()`, the inner template reads the outer member itself. `_`
+is the port, the inner member, and `outer()` the member of the
+generator one level out, here the service the `emit` body is made from,
+so no helper field is kept and no level is climbed:
+
+```aontu
+svcs: [{ name:web ports: [80 443] } { name:db ports: [5432] }]
+
+out: emit($.svcs, {
+  match: any
+  body: [each(.ports, at(outer(), name) + ":" + _)]
+})
+```
+
+```json
+{"out":["web:80","web:443","db:5432"],"svcs":[{"name":"web","ports":[80,443]},{"name":"db","ports":[5432]}]}
+```
+
 Every pair from two lists is the same construction:
 
 <!-- test: quote test/cue/k8.cue -->
@@ -705,6 +728,18 @@ as: [a b]
 bs: [x y]
 tmp: hide(each($.as, { a:_ row:each($.bs, ..a + "-" + _) }))
 out: emit($.tmp, { match:any body: [.row] })
+```
+
+```json
+{"as":["a","b"],"bs":["x","y"],"out":["a-x","a-y","b-x","b-y"]}
+```
+
+With `outer()`, each pair reads the member of both lists directly:
+
+```aontu
+as: [a b]
+bs: [x y]
+out: emit($.as, { match:any body: [each($.bs, outer() + "-" + _)] })
 ```
 
 ```json
@@ -768,11 +803,60 @@ out: pack(pick($.xs, team), pick(filter($.xs, { team:key(3) }), name))
 {"out":{"core":[],"web":[]},"xs":[{"name":"a","team":"core"},{"name":"b","team":"web"},{"name":"c","team":"core"}]}
 ```
 
+With `outer()`, nothing is counted. The condition reads the member the
+`pack` is making a group for, and `pack`'s third argument keys the
+group by its field:
+
+```aontu
+xs: [{ name:a team:core } { name:b team:web } { name:c team:core }]
+
+out: pack(
+  $.xs,
+  pick(filter($.xs, { team:at(outer(), team) }), name),
+  at(_, team)
+)
+```
+
+```json
+{"out":{"core":["a","c"],"web":["b"]},"xs":[{"name":"a","team":"core"},{"name":"b","team":"web"},{"name":"c","team":"core"}]}
+```
+
+### Number each member
+
+`key()` reads a position as text, so arithmetic on a position takes a
+list of numbers written into the document, read at each position by
+`key(3)`:
+
+```aontu
+hosts: [a b c]
+nums: hide(each([0 1 2 3 4 5 6 7 8 9], { i:key() n:_ }))
+
+nodes: each($.hosts, {
+  host: _
+  port: add(8000, sum(pick(filter($.nums, { i:key(3) }), n)))
+})
+```
+
+```json
+{"hosts":["a","b","c"],"nodes":[{"host":"a","port":8000},{"host":"b","port":8001},{"host":"c","port":8002}]}
+```
+
+`index()` reads the same position as an integer, which arithmetic takes
+as it stands:
+
+```aontu
+hosts: [a b c]
+nodes: each($.hosts, { host:_ port:add(8000, index()) })
+```
+
+```json
+{"hosts":["a","b","c"],"nodes":[{"host":"a","port":8000},{"host":"b","port":8001},{"host":"c","port":8002}]}
+```
+
 ### Reverse, slice, or compare with the member before
 
-A position is text, so arithmetic on a position takes a list of
-numbers written into the document, read at each position by `key(3)`.
-A list reversed is sorted by that number, in descending order:
+With the written list of numbers, a list reversed is sorted by each
+member's number, in descending order:
 
 <!-- test: quote test/cue/k34.cue -->
 ```cue
@@ -786,6 +870,19 @@ xs: [c a b]
 nums: hide(each([0 1 2 3 4 5 6 7 8 9], { i:key() n:_ }))
 s1: hide(each($.xs, { v:_ n:sum(pick(filter($.nums, { i:key(3) }), n)) }))
 out: pick(sort($.s1, n, desc), v)
+```
+
+```json
+{"out":["b","a","c"],"xs":["c","a","b"]}
+```
+
+With `index`, each member reads the member as far from the end as it
+is from the start. `at` counts from the end with a negative position,
+so `sub(-1, index(0))` is `-1` for the first member:
+
+```aontu
+xs: [c a b]
+out: each($.xs, at($.xs, sub(-1, index(0))))
 ```
 
 ```json
@@ -874,8 +971,8 @@ out: each(range(sub(sum(each($.xs, 1)), 1)), sub(at($.xs, add(_, 1)), at($.xs, _
 ```
 
 The written list holds 10 numbers, so the constructions that read it
-read a list of at most 10 members. The spellings with `range` have no
-such bound.
+read a list of at most 10 members. The spellings with `index` and
+`range` have no such bound.
 
 ### Loop a number of times
 

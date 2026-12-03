@@ -44,13 +44,13 @@ and carries no counts.
 
 ## Classes
 
-There are seven classes, and the registry holds **208** codes across
+There are seven classes, and the registry holds **209** codes across
 them.
 
 | class | codes | what went wrong |
 |---|---|---|
 | `parse` | 62 | the text is not a document |
-| `conflict` | 67 | two values cannot both hold |
+| `conflict` | 68 | two values cannot both hold |
 | `incomplete` | 12 | nothing contradicts, but the value is not concrete |
 | `reference` | 37 | a name or path resolves to nothing |
 | `compat` | 14 | a change breaks an earlier version |
@@ -107,7 +107,7 @@ engine raised takes the class from the same row, never one of its own.
 pins codes and classes rather than prose, so match on `code`, not on
 `message`.
 
-**Hint text.** All 208 codes have hint text. `aontu explain --list`
+**Hint text.** All 209 codes have hint text. `aontu explain --list`
 prints them one per line, with each code's class beside it; a code
 carrying no text would be marked `(no text)`, and none is. A finding
 carries that text under `hint` when it repeats a code the engine
@@ -207,7 +207,7 @@ twenty rows have no such section and carry no link.
 | `form_data` | 0.58.0 | The first argument to the list generator `form` is not a bag; `form` was renamed `each`, which answers `each_data`. |
 | `format_grammar` | 0.77.0 | A grammar given to `format()` is ABNF that cannot be run as written: one character of lookahead does not decide it, a rule reaches itself before reading a character, or a rule holds a prose value. ([Formats: `format`](reference-language.md#formats-format)) |
 | `func_arity` | 0.53.0 | A call whose argument count is not the built-in's arity. ([Errors](reference-language.md#errors)) |
-| `hole_unbound` | 0.77.0 | A hole `_` that nothing binds: outside the template of a generator, an `apply` or a filter's condition, in a spread's template, or in a name used anywhere but as the table of an `emit`. ([The placeholder `_`](reference-language.md#the-placeholder-_)) |
+| `hole_unbound` | 0.77.0 | A hole `_` that nothing binds: outside the template of a generator, an `apply` or a filter's condition, in a spread's template, or in a name used anywhere but as the table of an `emit`; or an `outer(n)` written inside fewer than n + 1 of them. ([The placeholder `_`](reference-language.md#the-placeholder-_)) |
 | `ident_place` | 0.77.0 | `ident()` was written anywhere but as an alias declaration's value. ([Identity: `ident`](reference-language.md#identity-ident)) |
 | `include_denied` | 0.53.0 | An `@"..."` include refused by the active trust profile. ([Clause 1: hermeticity](trust.md#clause-1-hermeticity)) |
 | `include_extension` | 0.54.0 | An `@"..."` include naming a file whose extension the include table does not know. ([Source loading `@"…"`](reference-language.md#source-loading-)) |
@@ -279,6 +279,7 @@ twenty rows have no such section and carry no link.
 | `gen_custom` | 0.77.0 | A `custom` expression of a `gen()` record that gives no output for the value it is given. ([A custom expression](reference-language.md#a-custom-expression)) |
 | `gen_key_clash` | 0.77.0 | Two keys of a map that its `keys` option would write as one key. ([Map keys](reference-language.md#map-keys)) |
 | `gen_option` | 0.77.0 | A `gen()` record that the standard options of its value's type refuse. ([Output options: `gen`](reference-language.md#output-options-gen)) |
+| `index_not_position` | 0.77.0 | The level `index()` names is a map's key, or past the top of the path, where `index()` answers only a list element's position. ([A position as an integer: `index`](reference-language.md#a-position-as-an-integer-index)) |
 | `inexact_divide` | 0.53.0 | An exact decimal operand given to `div`, `mod`, or `rem`; exact decimal division is not closed, so it is refused rather than rounded, while a `0d` biginteger divides. ([Arithmetic: `add` `sub` `mul` `div` `mod` `rem`](reference-language.md#arithmetic-add-sub-mul-div-mod-rem)) |
 | `inexact_integer_sum` | 0.51.0 | An `integer` result outside the integral, int64, exactly representable range. ([Arithmetic: `add` `sub` `mul` `div` `mod` `rem`](reference-language.md#arithmetic-add-sub-mul-div-mod-rem)) |
 | `invalid-arg` | 0.51.0 | An argument does not match the expected type or format. |

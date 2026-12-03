@@ -33,6 +33,7 @@ class AontuContext {
         this.deps = cfg.deps ?? {};
         this._pathmap = new Map();
         this._pathTrie = new Map();
+        this._keyed = new Map();
         this._pathidxNext = { n: 1 }; // 0 reserved for the root path
         this._depth = { n: 0 };
         this._pathidx = 0;
@@ -72,6 +73,12 @@ class AontuContext {
         ctx._armAt = new Map(this._armAt);
         ctx._armAt.set(path.join('\u0000'), [arm, true === peer?.isTop ? undefined : peer, true === own]);
         return ctx;
+    }
+    holds(keyed) {
+        this._keyed.set(this.pathstr, keyed);
+    }
+    keyedAt(path) {
+        return this._keyed.get(path.map(p => p.replaceAll('.', '\\.')).join('.'));
     }
     descend(key) {
         let childCache;
