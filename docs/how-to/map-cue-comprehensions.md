@@ -1,5 +1,5 @@
 ---
-description: Write each CUE comprehension in aontu, from a filtered list of new records to a map keyed by a field, with `each`, `pack`, `filter`, `emit`, `match`, `apply`, `at` and `range`.
+description: Write each CUE comprehension in aontu, from a filtered list of new records to a map keyed by a field, with `each`, `pack`, `filter`, `emit`, `match`, `apply`, `at`, `range` and `outer`.
 group: coming-from
 order: 20
 ---
@@ -663,8 +663,8 @@ writes its keys in key order.
 
 The idioms in this section have a spelling in aontu today, but it
 takes helper fields or a bound written into the document. Each is
-shown as it's written today, and where `range` makes one shorter, the
-spelling with `range` follows it.
+shown as it's written today, and where `range` or `outer` makes one
+shorter, the spelling with it follows.
 
 ### Read the outer member in an inner loop
 
@@ -691,6 +691,24 @@ out: emit($.tmp, { match:any body: [.pairs] })
 {"out":["web:80","web:443","db:5432"],"svcs":[{"name":"web","ports":[80,443]},{"name":"db","ports":[5432]}]}
 ```
 
+With `outer()`, the inner template reads the outer member itself. `_`
+is the port, the inner member, and `outer()` the member of the
+generator one level out, here the service the `emit` body is made from,
+so no helper field is kept and no level is climbed:
+
+```aontu
+svcs: [{ name:web ports: [80 443] } { name:db ports: [5432] }]
+
+out: emit($.svcs, {
+  match: any
+  body: [each(.ports, at(outer(), name) + ":" + _)]
+})
+```
+
+```json
+{"out":["web:80","web:443","db:5432"],"svcs":[{"name":"web","ports":[80,443]},{"name":"db","ports":[5432]}]}
+```
+
 Every pair from two lists is the same construction:
 
 <!-- test: quote test/cue/k8.cue -->
@@ -705,6 +723,18 @@ as: [a b]
 bs: [x y]
 tmp: hide(each($.as, { a:_ row:each($.bs, ..a + "-" + _) }))
 out: emit($.tmp, { match:any body: [.row] })
+```
+
+```json
+{"as":["a","b"],"bs":["x","y"],"out":["a-x","a-y","b-x","b-y"]}
+```
+
+With `outer()`, each pair reads the member of both lists directly:
+
+```aontu
+as: [a b]
+bs: [x y]
+out: emit($.as, { match:any body: [each($.bs, outer() + "-" + _)] })
 ```
 
 ```json
@@ -766,6 +796,24 @@ out: pack(pick($.xs, team), pick(filter($.xs, { team:key(3) }), name))
 
 ```json
 {"out":{"core":[],"web":[]},"xs":[{"name":"a","team":"core"},{"name":"b","team":"web"},{"name":"c","team":"core"}]}
+```
+
+With `outer()`, nothing is counted. The condition reads the member the
+`pack` is making a group for, and `pack`'s third argument keys the
+group by its field:
+
+```aontu
+xs: [{ name:a team:core } { name:b team:web } { name:c team:core }]
+
+out: pack(
+  $.xs,
+  pick(filter($.xs, { team:at(outer(), team) }), name),
+  at(_, team)
+)
+```
+
+```json
+{"out":{"core":["a","c"],"web":["b"]},"xs":[{"name":"a","team":"core"},{"name":"b","team":"web"},{"name":"c","team":"core"}]}
 ```
 
 ### Reverse, slice, or compare with the member before

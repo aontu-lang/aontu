@@ -2897,3 +2897,11 @@ One review finding on your item 3 (decision 117, formerly 114; the branch renumb
 ```text
 status?
 ```
+
+## 2026-12-03 14:08:00 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+You are building task C5 of the lang refinement plan in the aontu repository, in both of its engines. Work only in the git worktree /home/user/wt/c5 (branch wt/c5, a worktree of /home/user/aontu; ts/node_modules is a symlink that works). Read /home/user/wt/c5/CLAUDE.md and DEV-PROCESS.md first; they bind you.
+
+THE TASK: section "## C5: the member of an enclosing generator" of sketch/LANG-REFINEMENT-PLAN.0.md, ruled 2026-11-21 (rulings 12 and 13): `outer(up?: integer|biginteger) : any`. Inside a generator's template, `_` is the member the nearest generator is working on; `outer()` is the member of the generator one level further out, and `outer(2)` the one beyond it; outside a nested generator it is refused, as an unbound `_` is. What counts as a level: `each`, `pack`, an `emit` body, a `filter` condition and `apply`. Build it in TypeScript and Go down to error text; declare it in test/spec/signature.tsv with the grammars, rosters, signature help and hints; rows in a new test/spec/outer.tsv and `-outer` rows beside k7 and k8 in test/spec/comprehension.tsv, every expected value agreed by both engines; docs in docs/reference-language.md, docs/how-to/map-cue-comprehensions.md, CHANGELOG.md, and a "Progress on 2026-12-03" note in the C5 section of the plan. Do not touch spec/ or test/spec/def-*.tsv. Coverage stays at 100% in both ports. Gates: forced tsc build, make build-ts, make comments, make quick, the touched rows in both runners, the cuecorpus, docs, grammar, lsp and cli tests, Go's lsp and cmd tests, Vale on touched docs, focused coverage. Commit on wt/c5 with the given trailers; do not push; keep additions to shared rosters to single lines; log progress; report what moved, the rows, the gates, the choices settled, and anything not done.
+```

@@ -949,6 +949,54 @@ byteam: pack($.xs, pick(filter($.xs, { team: at(outer(), team) }), name), at(_, 
     binds `_`: `each`, `pack`, an `emit` body, a `filter` condition and
     `apply`. The other reading counted only `each`, `pack` and `emit`.
 
+Progress on 2026-12-03. `outer(up?)` is built in both engines, as
+`OuterFuncVal` (`ts/src/val/OuterFuncVal.ts`) and `outerFunc`
+(`go/place.go`). A level is a template argument of `each`, `pack`,
+`emit`, `filter` or `apply`, the arguments from the second on that
+`boundArgStart` already names, so no construct needed new code. The
+fill (`fillPlace` in `ts/src/val/PlaceVal.ts` and `go/place.go`) now
+walks a nested generator's template one level further in instead of
+stopping at it: `_` is filled at level 0 and `outer(n)` at level n, so
+when a generator makes an instance, each `outer` that counts out to it
+takes its member, and the inner generator finds its own `_` still
+waiting. The static check (`looseIn`) counts the same levels, so an
+`outer(n)` outside n + 1 binding constructs is `hole_unbound`, reported
+at its member as an unbound `_` is, with the call in the frame; the
+code's hint names `outer()` in both ports. The name is declared in
+`test/spec/signature.tsv`, named in the four grammars, the extension's
+TextMate copy and both language servers' rosters, with signature help
+tested in both. Rows, each the answer both engines gave:
+`test/spec/outer.tsv` (36), with each construct as the level `outer()`
+reaches and as the level beside it, `up` of 0, 1, the default, 2 and a
+big integer, the refusals, and the grouping above; and
+`routes-k7-outer`, `routes-k8-outer` and `routes-k12-outer` in
+`test/spec/comprehension.tsv`. The language, functions and errors
+references, the comprehension guide (k7, k8 and k12 gain the direct
+spelling), the register and the changelog record it. The definition is
+owed.
+
+Choices settled in the building:
+
+- The count is read as written. Only an integer or big integer of no
+  sign written in the call names a level; any other count, `outer(a)`,
+  `outer(1.5)`, `outer(-1)` and a computed `outer(1+1)` alike, is never
+  filled, and the call refuses it as `func_arg` where it is evaluated.
+  The other reading would evaluate the count first, which the fill,
+  made before the template is evaluated, cannot do.
+- A count past the generators around it is `hole_unbound`, not a new
+  code, and the existing hint gains `outer()`; `outer(0)` is `_` in
+  every respect, refusals included. A call of the wrong arity is
+  `func_arity` wherever it stands, and never a hole.
+- `pack`'s key is a level as its template is, and an `emit`'s whole
+  table is one, as both already are for `_`.
+- The count restarts in a spread's template and in a name's body, as
+  `_`'s binding does: `outer()` in either is `hole_unbound`, and a name
+  whose body holds an `outer` that counts past the body's own
+  generators is refused where it is used.
+- An `outer` in a generator's data argument counts from the generator
+  that binds `_` there, as a hole in a data argument is the outer
+  generator's.
+
 ## C6: the defects on these routes
 
 Five open issues sit on the routes above. They are defects, so they

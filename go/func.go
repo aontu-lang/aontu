@@ -109,6 +109,7 @@ var funcSet = map[string]bool{
 	"each":      true,
 	"apply":     true,
 	"filter":    true,
+	"outer":     true,
 	"match":     true,
 	"keyed":     true,
 	"emit":      true,
@@ -741,6 +742,8 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 		return applyFunc(base, args)
 	case "filter":
 		return filterFunc(ctx, f, base, args)
+	case "outer":
+		return outerFunc(ctx, f, args)
 	case "match":
 		return matchFunc(ctx, f, base, args)
 	case "emit":

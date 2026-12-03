@@ -109,6 +109,12 @@ func TestSignatureHelp(t *testing.T) {
 	if nil != SignatureHelp("a: add(1, 2)\nb: 3", 1, 4) {
 		t.Fatal("earlier line's paren should not enclose")
 	}
+
+	r = SignatureHelp("x: each($.a, each($.b, outer(1)))", 0, 29)
+	if nil == r || "outer(up?: integer|biginteger) : any" != r.Signatures[0].Label ||
+		0 != r.ActiveParameter {
+		t.Fatalf("outer help: %+v", r)
+	}
 }
 
 func TestSignatureHelpDispatch(t *testing.T) {

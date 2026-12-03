@@ -29,8 +29,12 @@ routes-k5-at	gen	xs: [{a: 3, b: 1}, {a: 1, b: 2}]\nout: each($.xs, match(sub(at(
 routes-k6	gen	svcs: [{name: web, ports: [80, 443]}, {name: db, ports: [5432]}]\nout: emit($.svcs, {match: any, body: [.ports]})	{"out":[80,443,5432],"svcs":[{"name":"web","ports":[80,443]},{"name":"db","ports":[5432]}]}
 # k7: an inner loop that reads the outer member
 routes-k7	gen	svcs: [{name: web, ports: [80, 443]}, {name: db, ports: [5432]}]\ntmp: hide(each($.svcs, _ & {pairs: each(.ports, ..name + ":" + _)}))\nout: emit($.tmp, {match: any, body: [.pairs]})	{"out":["web:80","web:443","db:5432"],"svcs":[{"name":"web","ports":[80,443]},{"name":"db","ports":[5432]}]}
+# the same, with at and outer (C1, C5)
+routes-k7-outer	gen	svcs: [{name: web, ports: [80, 443]}, {name: db, ports: [5432]}]\nout: emit($.svcs, {match: any, body: [each(.ports, at(outer(), name) + ":" + _)]})	{"out":["web:80","web:443","db:5432"],"svcs":[{"name":"web","ports":[80,443]},{"name":"db","ports":[5432]}]}
 # k8: every pair from two lists
 routes-k8	gen	as: [a, b]\nbs: [x, y]\ntmp: hide(each($.as, {a: _, row: each($.bs, ..a + "-" + _)}))\nout: emit($.tmp, {match: any, body: [.row]})	{"as":["a","b"],"bs":["x","y"],"out":["a-x","a-y","b-x","b-y"]}
+# the same, with outer (C5)
+routes-k8-outer	gen	as: [a, b]\nbs: [x, y]\nout: emit($.as, {match: any, body: [each($.bs, outer() + "-" + _)]})	{"as":["a","b"],"bs":["x","y"],"out":["a-x","a-y","b-x","b-y"]}
 # k9: the members named in another list
 routes-k9	gen	allowed: [web, cache]\nxs: [{name: web}, {name: db}, {name: cache}]\ntmp: hide(pack($.allowed, filter($.xs, {name: key(2)})))\nout: pick(emit($.tmp, {match: any, body: [_]}), name)	{"allowed":["web","cache"],"out":["cache","web"],"xs":[{"name":"web"},{"name":"db"},{"name":"cache"}]}
 # the same, with at and pack's key (C1, C2)
@@ -45,6 +49,8 @@ routes-k11	gen	xs: [{name: web, port: 80}, {name: db, port: 5432}]\nout: pack(pi
 routes-k11-pack	gen	xs: [{name: web, port: 80}, {name: db, port: 5432}]\nout: pack($.xs, _, at(_, name))	{"out":{"db":{"name":"db","port":5432},"web":{"name":"web","port":80}},"xs":[{"name":"web","port":80},{"name":"db","port":5432}]}
 # k12: group by a field
 routes-k12	gen	xs: [{name: a, team: core}, {name: b, team: web}, {name: c, team: core}]\nout: pack(pick($.xs, team), pick(filter($.xs, {team: key(2)}), name))	{"out":{"core":["a","c"],"web":["b"]},"xs":[{"name":"a","team":"core"},{"name":"b","team":"web"},{"name":"c","team":"core"}]}
+# the same, with at and outer (C1, C5)
+routes-k12-outer	gen	xs: [{name: a, team: core}, {name: b, team: web}, {name: c, team: core}]\nout: pack($.xs, pick(filter($.xs, {team: at(outer(), team)}), name), at(_, team))	{"out":{"core":["a","c"],"web":["b"]},"xs":[{"name":"a","team":"core"},{"name":"b","team":"web"},{"name":"c","team":"core"}]}
 # k13: the same, with the key level miscounted
 routes-k13	gen	xs: [{name: a, team: core}, {name: b, team: web}, {name: c, team: core}]\nout: pack(pick($.xs, team), pick(filter($.xs, {team: key(3)}), name))	{"out":{"core":[],"web":[]},"xs":[{"name":"a","team":"core"},{"name":"b","team":"web"},{"name":"c","team":"core"}]}
 # k14: invert a map

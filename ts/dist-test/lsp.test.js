@@ -323,7 +323,7 @@ const lsp_server_1 = require("../dist/lsp-server");
 (0, node_test_1.describe)('lsp-completion', () => {
     (0, node_test_1.test)('completion-list', () => {
         const c = (0, lsp_1.computeCompletions)('');
-        Assert.equal(c.length, 92);
+        Assert.equal(c.length, 93);
         const byLabel = new Map(c.map(i => [i.label, i]));
         Assert.equal(byLabel.get('upper')?.kind, lsp_1.COMPLETION_FUNCTION);
         Assert.equal(byLabel.get('string')?.kind, lsp_1.COMPLETION_KEYWORD);
@@ -481,11 +481,15 @@ const lsp_server_1 = require("../dist/lsp-server");
         Assert.equal(r.activeParameter, 1);
         open('a: add(1, 2)\nb: 3');
         Assert.equal(help(1, 4), null);
+        open('x: each($.a, each($.b, outer(1)))');
+        r = help(0, 29);
+        Assert.equal(r.signatures[0].label, 'outer(up?: integer|biginteger) : any');
+        Assert.equal(r.activeParameter, 0);
     });
     (0, node_test_1.test)('builtin-funcs-match-engine', () => {
         // Drift guard: every BUILTIN_FUNCS name must be recognised by the
         // parser, and a bogus name must not be.
-        Assert.equal(lsp_1.BUILTIN_FUNCS.length, 77);
+        Assert.equal(lsp_1.BUILTIN_FUNCS.length, 78);
         for (const name of lsp_1.BUILTIN_FUNCS) {
             const errs = (0, lsp_1.computeDiagnostics)('x:' + name + '(1)')
                 .filter(d => d.code === 'unknown_function');
@@ -550,7 +554,7 @@ const lsp_server_1 = require("../dist/lsp-server");
         });
         Assert.match(hov[0].result.contents.value, /8080/);
         const comp = h.handle({ id: 6, method: 'textDocument/completion', params: {} });
-        Assert.equal(comp[0].result.length, 92);
+        Assert.equal(comp[0].result.length, 93);
     });
     (0, node_test_1.test)('initialize-advertises-capabilities', () => {
         const h = new lsp_1.LspHandler();
