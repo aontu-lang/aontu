@@ -124,6 +124,7 @@ import { UpperFuncVal } from './val/UpperFuncVal'
 import { LowerFuncVal } from './val/LowerFuncVal'
 import { CopyFuncVal } from './val/CopyFuncVal'
 import { KeyFuncVal } from './val/KeyFuncVal'
+import { IndexFuncVal } from './val/IndexFuncVal'
 import { TypeFuncVal } from './val/TypeFuncVal'
 import { HideFuncVal } from './val/HideFuncVal'
 import { AbnfFuncVal, ParseFuncVal } from './val/AbnfFuncVal'
@@ -838,6 +839,7 @@ help isolate the syntax error.`,
     lower: LowerFuncVal,
     copy: CopyFuncVal,
     key: KeyFuncVal,
+    index: IndexFuncVal,
     type: TypeFuncVal,
     hide: HideFuncVal,
     move: MoveFuncVal,

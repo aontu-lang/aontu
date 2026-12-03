@@ -117,6 +117,12 @@ routes-k33	gen	xs: [a, b, c, d, e, f, g, h, i, j, k, l]\nst: hide(each($.xs, {i:
 routes-k33-at	gen	xs: [a, b, c, d, e, f, g, h, i, j, k, l]\nout: at($.xs, -1)	{"out":"l","xs":["a","b","c","d","e","f","g","h","i","j","k","l"]}
 # k34: a list reversed
 routes-k34	gen	xs: [c, a, b]\nnums: hide(each([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], {i: key(), n: _}))\ns1: hide(each($.xs, {v: _, n: sum(pick(filter($.nums, {i: key(3)}), n))}))\nout: pick(sort($.s1, n, desc), v)	{"out":["b","a","c"],"xs":["c","a","b"]}
+# the same, with index (C3)
+routes-k34-index	gen	xs: [c, a, b]\nout: each($.xs, at($.xs, sub(-1, index(0))))	{"out":["b","a","c"],"xs":["c","a","b"]}
+# a number from each position, the example of C3: today through a
+# written list of numbers, and with index
+routes-c3-hosts	gen	hosts: [a, b, c]\nnums: hide(each([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], {i: key(), n: _}))\nnodes: each($.hosts, {host: _, port: add(8000, sum(pick(filter($.nums, {i: key(3)}), n)))})	{"hosts":["a","b","c"],"nodes":[{"host":"a","port":8000},{"host":"b","port":8001},{"host":"c","port":8002}]}
+routes-c3-hosts-index	gen	hosts: [a, b, c]\nnodes: each($.hosts, {host: _, port: add(8000, index())})	{"hosts":["a","b","c"],"nodes":[{"host":"a","port":8000},{"host":"b","port":8001},{"host":"c","port":8002}]}
 # k35: a slice
 routes-k35	gen	xs: [1, 2, 3, 4]\nnums: hide(each([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], {i: key(), n: _}))\ns1: hide(each($.xs, {v: _, n: sum(pick(filter($.nums, {i: key(3)}), n))}))\nout: pick(filter($.s1, {n: min(1) & below(3)}), v)	{"out":[2,3],"xs":[1,2,3,4]}
 # the same, with range (C4)

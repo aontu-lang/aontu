@@ -41,9 +41,8 @@ class KeyFuncVal extends FuncBaseVal {
   staged = true
 
 
-  resolve(ctx: AontuContext, _args: Val[]) {
-    let out: Val = this
-
+  // The path the level is read in and its place there, or the refusal of a bad level.
+  level(ctx: AontuContext): { here: string[], at: number, waits: boolean } | Val {
     const argval: any = this.peg?.[0]
     let move = 1
 
@@ -75,7 +74,17 @@ class KeyFuncVal extends FuncBaseVal {
 
     // A key that climbs out of a declaration's body waits for the use that places it.
     const waits = at <= 0 && true === (ctx.root as any)?.aliasKeys?.includes(here[0])
-    out = waits ? new ScalarKindVal({ peg: String, emptyOk: true } as any) :
+    return { here, at, waits }
+  }
+
+
+  resolve(ctx: AontuContext, _args: Val[]) {
+    const level = this.level(ctx)
+    if (true === (level as any).isVal) {
+      return level as Val
+    }
+    const { here, at, waits } = level as { here: string[], at: number, waits: boolean }
+    const out: Val = waits ? new ScalarKindVal({ peg: String, emptyOk: true } as any) :
       new StringVal({ peg: here[at] ?? '' })
     // A copy reads its key again where it stands (ruling 22).
     ; (out as any).reread = [this]

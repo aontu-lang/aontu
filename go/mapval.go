@@ -217,7 +217,7 @@ func pathFuncBy(v Val, rec func(Val) bool, ref func(*RefVal) bool) bool {
 		return ref(n)
 	case *FuncVal:
 		switch n.name {
-		case "key", "path", "move", "super":
+		case "key", "index", "path", "move", "super":
 			return true
 		}
 		for _, a := range n.peg {

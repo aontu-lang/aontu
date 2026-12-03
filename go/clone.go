@@ -93,7 +93,7 @@ func clonePlace(dest, orig []string) []string {
 }
 
 func repathArg(v Val, base []string, settle bool) {
-	if fv, ok := v.(*FuncVal); ok && fv.name == "key" && settle {
+	if fv, ok := v.(*FuncVal); ok && ("key" == fv.name || "index" == fv.name) && settle {
 		return
 	}
 	v.setvpath(overlayPath(base, v.vpath()))

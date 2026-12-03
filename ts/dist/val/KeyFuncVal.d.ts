@@ -7,7 +7,12 @@ declare class KeyFuncVal extends FuncBaseVal {
     make(_ctx: AontuContext, spec: ValSpec): Val;
     funcname(): string;
     staged: boolean;
-    resolve(ctx: AontuContext, _args: Val[]): import("./NilVal").NilVal | Val;
+    level(ctx: AontuContext): {
+        here: string[];
+        at: number;
+        waits: boolean;
+    } | Val;
+    resolve(ctx: AontuContext, _args: Val[]): Val;
     gen(_ctx: AontuContext): any;
 }
 export { KeyFuncVal, };

@@ -55,6 +55,7 @@ const UpperFuncVal_1 = require("./val/UpperFuncVal");
 const LowerFuncVal_1 = require("./val/LowerFuncVal");
 const CopyFuncVal_1 = require("./val/CopyFuncVal");
 const KeyFuncVal_1 = require("./val/KeyFuncVal");
+const IndexFuncVal_1 = require("./val/IndexFuncVal");
 const TypeFuncVal_1 = require("./val/TypeFuncVal");
 const HideFuncVal_1 = require("./val/HideFuncVal");
 const AbnfFuncVal_1 = require("./val/AbnfFuncVal");
@@ -619,6 +620,7 @@ help isolate the syntax error.`,
         lower: LowerFuncVal_1.LowerFuncVal,
         copy: CopyFuncVal_1.CopyFuncVal,
         key: KeyFuncVal_1.KeyFuncVal,
+        index: IndexFuncVal_1.IndexFuncVal,
         type: TypeFuncVal_1.TypeFuncVal,
         hide: HideFuncVal_1.HideFuncVal,
         move: MoveFuncVal_1.MoveFuncVal,

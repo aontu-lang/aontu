@@ -1194,7 +1194,9 @@ func emitReplacements(ctx *Ctx, base []string, node Val, tmpl emitTemplate,
 	if nil == tmpl.replace {
 		return nil, nil
 	}
-	inst := fillPlace(bindNode(instanceClone(tmpl.replace, base), node, fail), node)
+	inst := instanceClone(tmpl.replace, base)
+	setPaths(inst, base)
+	inst = fillPlace(bindNode(inst, node, fail), node)
 	if inst.Dc() != DONE {
 		ctx.slot = base
 		inst = unite(ctx, inst, top())

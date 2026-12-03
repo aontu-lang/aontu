@@ -755,6 +755,65 @@ back: each($.xs, at($.xs, sub(-1, index(0))))
    to a number, which raises which numeric leaf a text names, or
    leaving positions as text.
 
+Progress on 2026-12-03. C3 is built in both engines. `index(up?)` is
+`IndexFuncVal` in `ts/src/val/IndexFuncVal.ts`, a `KeyFuncVal` that
+reads its level by the `level` both now share, and `indexFunc` in
+`go/index.go`, beside `keyFunc` and the `keyLevel` both now share in
+`go/func.go`. It is declared in `test/spec/signature.tsv` as
+`index(up?: integer|biginteger) : integer` and named in the four
+grammars, the extension's copy of the TextMate one and both language
+servers' rosters, with signature help tested in both. Everywhere a
+`key()` is read as reading its place (the staged calls, the
+path-dependent and template checks, the clone that leaves a settled
+`key()` where it is), `index()` is read the same way. A refusal is the
+new code `index_not_position`, class `conflict`, with one hint in both
+ports.
+
+Before it, #786: Go placed a `replace` map's instance at the emit's
+place by overlaying each member's written path, so a member's `key(n)`
+read the replacement's own key twice. Go now places it as it places a
+body piece, and rows `emit-replace-key-0` to `emit-replace-key-2` of
+`test/spec/gen-emit.tsv` hold both engines to `K`, `o` and `a`. The
+definition writes each replacement into the literal line before the
+body is read, so its reading of a `key()` there is still to be checked.
+
+The rows are `test/spec/index.tsv`, 52 of them; `emit-replace-index-0`
+to `emit-replace-index-2`, `emit-replace-key-in-a-list-1` and
+`emit-replace-index-in-a-list-1` of `test/spec/gen-emit.tsv`; and
+`routes-k34-index`, beside k34, with `routes-c3-hosts` and
+`routes-c3-hosts-index`, the example above, in
+`test/spec/comprehension.tsv`. Every expectation is the answer both
+engines gave. The comprehension guide shows the `index` spelling beside
+the written-list routes of numbering each member and of the reversal,
+each fence a row's agreed form.
+
+Six things were settled in the building, each the maintainer's to
+change:
+
+- **The refusal is a new code**, `index_not_position`, class
+  `conflict`, as `key_level` is. No code meant a level that is a key:
+  `key_level` is an argument that is not a level.
+- **A level is a position when its key is a numeral and the tree holds
+  no map there.** Paths carry keys as text in both engines, so the key
+  is read as a path segment names an index, in canonical decimal, and
+  the value the tree holds where the level's container stands, through
+  a seal or a mark, must not be a map.
+  A map a generator makes with numeral keys, `pack(["0", "1"], {i:
+  index()}, _)`, is not yet a map in the tree when its template is
+  read, so there `index()` answers `0` and `1`.
+- **A level past the top of the path is refused** with the same code,
+  where `key` answers `""`, since there is no position to answer.
+- **An `up` given by a reference is `key_level`**, as for `key`, whose
+  level is read off the written argument; its hint names `key()`. A
+  written `up` that is not an integer is `func_arg` from the signature
+  gate, which `key` is exempt from and `index` is not.
+- **In a `filter` condition `index()` reads the position the member
+  would take in the result**, as `key()` there does, since the
+  condition is tried where the member would land:
+  `filter([0, 0, 2], index(0))` is `[0]`.
+- **A declaration's body that climbs out of it waits as an `integer`**,
+  where `key`'s waits as a `string`, and is read where a use places it.
+
 ## C4: a loop driven by a number
 
 **Proposed:** `range(n: integer|biginteger) : list`

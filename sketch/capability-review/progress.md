@@ -2057,6 +2057,27 @@ four grammars and both LSP completion lists, and held by
 `test/spec/comprehension.tsv` beside k7, k8 and k12. The definition is
 owed.
 
+**BEYOND THE PHASES: a position as an integer, landed on 2026-12-03 as
+the call `index(up?)`**, which adds no phase to the table either.
+Ruling 9 of
+[the lang refinement plan](../LANG-REFINEMENT-PLAN.0.md#the-rulings)
+named it, and its task C3 built it: the `i` of a comprehension's
+`for i, x in xs`, read as G8's keying allows, since it keys nothing.
+`IndexFuncVal` (`ts/src/val/IndexFuncVal.ts`, a `KeyFuncVal` reading
+the level as `key` does) and `indexFunc` (`go/index.go`, beside
+`keyFunc` and the `keyLevel` both now share) answer what `key(up)`
+answers, as an integer, where that level is a list's position. A level
+that is a map's key, a key written in digits whose holder in the tree
+is a map included, and a level past the top of the path, are
+`index_not_position`, class `conflict`, registered in
+`test/spec/errcodes.tsv` with its hint identical in both ports; an `up`
+the signature gate refuses is `func_arg`. It is declared in
+`test/spec/signature.tsv` (77 -> 78 builtins), named in the four
+grammars and both LSP completion lists, and held by
+`test/spec/index.tsv` (52 rows), five rows of `test/spec/gen-emit.tsv`
+and `routes-k34-index`, `routes-c3-hosts` and `routes-c3-hosts-index`
+of `test/spec/comprehension.tsv`. The definition is owed.
+
 **Departures and discoveries recorded by G8.1.**
 
 1. **The template is CLONED per destination, never shared.** A spread
