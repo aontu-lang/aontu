@@ -2073,6 +2073,8 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 		}
 		c := newConjunct(vals)
 		c.chained = true
+		c.infix = true
+		c.clash = sealClash(vals)
 		if len(vals) > 0 {
 			// Site AND span from the first term, which is the rule the
 			// canonical port states: a conjunct takes its site from its
@@ -2274,6 +2276,41 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 		return incompleteNil(r)
 	}
 	return newNil("unknown_op")
+}
+
+// operands lists the operands one `&` chain writes, a parenthesised chain read through; an
+// include's are its file's.
+func operands(vals []Val) []Val {
+	out := make([]Val, 0, len(vals))
+	for _, v := range vals {
+		if _, _, loaded := v.load(); loaded {
+			continue
+		}
+		if c, ok := v.(*ConjunctVal); ok && c.infix {
+			out = append(out, operands(c.peg)...)
+		} else {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// sealClash is the bare open() and the close() one chain writes, where one lifts the seal the
+// other sets.
+func sealClash(vals []Val) []Val {
+	ops := operands(vals)
+	lifts := slices.IndexFunc(ops, func(t Val) bool {
+		f, ok := t.(*FuncVal)
+		return ok && "open" == f.name && 0 == len(f.peg)
+	})
+	seals := slices.IndexFunc(ops, func(t Val) bool {
+		f, ok := t.(*FuncVal)
+		return ok && "close" == f.name
+	})
+	if lifts < 0 || seals < 0 {
+		return nil
+	}
+	return []Val{ops[lifts], ops[seals]}
 }
 
 // chainTerms lists the terms one written `&` chain holds, through its

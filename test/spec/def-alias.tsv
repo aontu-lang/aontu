@@ -29,6 +29,10 @@
 # are read first; a disjunction's arm and a spread's template are places of
 # their own, and a directive beside one disjunction or lone preference
 # reaches each of its arms, read with the terms beside it.
+# A bare open() beside a close in one written meet follows in rows sx0 on
+# (ruling 97): a conflict where it stands, as 1 & 2 is, so an error at a
+# place of its own and an arm that drops out, with what stays valid, as only
+# the operands of one written meet clash, a parenthesis read through.
 # The shorthand { %a %b } follows in rows sh0 on (P10): a set of names stands
 # for the map that binds each one under its own key, its names apart by
 # spaces or by commas, alone or under a key.
@@ -800,24 +804,24 @@ dir26	verdict	v: close()	v: {"x": 1}	{"verdict":"valid","opts":{"partial":true}}
 dir27	verdict	v: close()	v: 1	{"verdict":"valid"}
 dir28	verdict	v: close()	v: 1	{"verdict":"valid","opts":{"noFill":true}}
 dir29	verdict	v: close()	v: 1	{"verdict":"valid","opts":{"partial":true}}
-dir30	verdict	v: (open()) & (close({"x": 1}))	v: {"x": 1, "y": 2}	{"verdict":"valid"}
-dir31	verdict	v: (open()) & (close({"x": 1}))	v: {"x": 1, "y": 2}	{"verdict":"valid","opts":{"noFill":true}}
-dir32	verdict	v: (open()) & (close({"x": 1}))	v: {"x": 1, "y": 2}	{"verdict":"valid","opts":{"partial":true}}
-dir33	verdict	v: (open()) & (close([1]))	v: [1, 2]	{"verdict":"valid"}
-dir34	verdict	v: (open()) & (close([1]))	v: [1, 2]	{"verdict":"valid","opts":{"noFill":true}}
-dir35	verdict	v: (open()) & (close([1]))	v: [1, 2]	{"verdict":"valid","opts":{"partial":true}}
+dir30	verdict	v: (open()) & (close({"x": 1}))	v: {"x": 1, "y": 2}	{"verdict":"error"}
+dir31	verdict	v: (open()) & (close({"x": 1}))	v: {"x": 1, "y": 2}	{"verdict":"error","opts":{"noFill":true}}
+dir32	verdict	v: (open()) & (close({"x": 1}))	v: {"x": 1, "y": 2}	{"verdict":"error","opts":{"partial":true}}
+dir33	verdict	v: (open()) & (close([1]))	v: [1, 2]	{"verdict":"error"}
+dir34	verdict	v: (open()) & (close([1]))	v: [1, 2]	{"verdict":"error","opts":{"noFill":true}}
+dir35	verdict	v: (open()) & (close([1]))	v: [1, 2]	{"verdict":"error","opts":{"partial":true}}
 dir36	verdict	v: (open()) & ({"x": close({"y": 1})})	v: {"x": {"y": 1, "z": 2}}	{"verdict":"valid"}
 dir37	verdict	v: (open()) & ({"x": close({"y": 1})})	v: {"x": {"y": 1, "z": 2}}	{"verdict":"valid","opts":{"noFill":true}}
 dir38	verdict	v: (open()) & ({"x": close({"y": 1})})	v: {"x": {"y": 1, "z": 2}}	{"verdict":"valid","opts":{"partial":true}}
 dir39	verdict	v: ({"x": open()}) & ({"x": close({"y": 1})})	v: {"x": {"y": 1, "z": 2}}	{"verdict":"valid"}
 dir40	verdict	v: ({"x": open()}) & ({"x": close({"y": 1})})	v: {"x": {"y": 1, "z": 2}}	{"verdict":"valid","opts":{"noFill":true}}
 dir41	verdict	v: ({"x": open()}) & ({"x": close({"y": 1})})	v: {"x": {"y": 1, "z": 2}}	{"verdict":"valid","opts":{"partial":true}}
-dir42	verdict	v: (open()) & ((close()) & ({"x": 1}))	v: {"x": 1, "y": 2}	{"verdict":"invalid"}
-dir43	verdict	v: (open()) & ((close()) & ({"x": 1}))	v: {"x": 1, "y": 2}	{"verdict":"invalid","opts":{"noFill":true}}
-dir44	verdict	v: (open()) & ((close()) & ({"x": 1}))	v: {"x": 1, "y": 2}	{"verdict":"invalid","opts":{"partial":true}}
-dir45	verdict	v: (open()) & ((close()) & ({"x": {"y": 1}}))	v: {"x": {"y": 1, "z": 2}}	{"verdict":"valid"}
-dir46	verdict	v: (open()) & ((close()) & ({"x": {"y": 1}}))	v: {"x": {"y": 1, "z": 2}}	{"verdict":"valid","opts":{"noFill":true}}
-dir47	verdict	v: (open()) & ((close()) & ({"x": {"y": 1}}))	v: {"x": {"y": 1, "z": 2}}	{"verdict":"valid","opts":{"partial":true}}
+dir42	verdict	v: (open()) & ((close()) & ({"x": 1}))	v: {"x": 1, "y": 2}	{"verdict":"error"}
+dir43	verdict	v: (open()) & ((close()) & ({"x": 1}))	v: {"x": 1, "y": 2}	{"verdict":"error","opts":{"noFill":true}}
+dir44	verdict	v: (open()) & ((close()) & ({"x": 1}))	v: {"x": 1, "y": 2}	{"verdict":"error","opts":{"partial":true}}
+dir45	verdict	v: (open()) & ((close()) & ({"x": {"y": 1}}))	v: {"x": {"y": 1, "z": 2}}	{"verdict":"error"}
+dir46	verdict	v: (open()) & ((close()) & ({"x": {"y": 1}}))	v: {"x": {"y": 1, "z": 2}}	{"verdict":"error","opts":{"noFill":true}}
+dir47	verdict	v: (open()) & ((close()) & ({"x": {"y": 1}}))	v: {"x": {"y": 1, "z": 2}}	{"verdict":"error","opts":{"partial":true}}
 dir48	verdict	v: (close()) & ({"x": open()})	v: {"x": {"y": 1}}	{"verdict":"valid"}
 dir49	verdict	v: (close()) & ({"x": open()})	v: {"x": {"y": 1}}	{"verdict":"valid","opts":{"noFill":true}}
 dir50	verdict	v: (close()) & ({"x": open()})	v: {"x": {"y": 1}}	{"verdict":"valid","opts":{"partial":true}}
@@ -866,9 +870,9 @@ dir92	verdict	v: {&: {"x": (close()) & ({"y": 1})}}	v: {"m": {"x": {"y": 1, "z":
 dir93	verdict	v: {&: (close()) & ({"x": 1})}	v: {"m": {"x": 1, "y": 2}}	{"verdict":"invalid"}
 dir94	verdict	v: {&: (close()) & ({"x": 1})}	v: {"m": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
 dir95	verdict	v: {&: (close()) & ({"x": 1})}	v: {"m": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"partial":true}}
-dir96	verdict	v: {&: (open()) & (close({"x": 1}))}	v: {"m": {"x": 1, "y": 2}}	{"verdict":"valid"}
-dir97	verdict	v: {&: (open()) & (close({"x": 1}))}	v: {"m": {"x": 1, "y": 2}}	{"verdict":"valid","opts":{"noFill":true}}
-dir98	verdict	v: {&: (open()) & (close({"x": 1}))}	v: {"m": {"x": 1, "y": 2}}	{"verdict":"valid","opts":{"partial":true}}
+dir96	verdict	v: {&: (open()) & (close({"x": 1}))}	v: {"m": {"x": 1, "y": 2}}	{"verdict":"invalid"}
+dir97	verdict	v: {&: (open()) & (close({"x": 1}))}	v: {"m": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+dir98	verdict	v: {&: (open()) & (close({"x": 1}))}	v: {"m": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"partial":true}}
 dir99	verdict	v: [&: (close()) & ({"x": 1})]	v: [{"x": 1, "y": 2}]	{"verdict":"invalid"}
 dir100	verdict	v: [&: (close()) & ({"x": 1})]	v: [{"x": 1, "y": 2}]	{"verdict":"invalid","opts":{"noFill":true}}
 dir101	verdict	v: [&: (close()) & ({"x": 1})]	v: [{"x": 1, "y": 2}]	{"verdict":"invalid","opts":{"partial":true}}
@@ -986,6 +990,111 @@ dir212	verdict	v: [{"y": 1}, &: (close()) & ({"x": 1})]	v: [{"x": 1, "y": 1}]	{"
 dir213	verdict	v: [{"y": 1}, &: (close()) & ({"x": 1})]	v: [{"x": 1, "y": 1}, {"x": 1, "y": 1}]	{"verdict":"invalid"}
 dir214	verdict	v: [{"y": 1}, &: (close()) & ({"x": 1})]	v: [{"x": 1, "y": 1}, {"x": 1, "y": 1}]	{"verdict":"invalid","opts":{"noFill":true}}
 dir215	verdict	v: [{"y": 1}, &: (close()) & ({"x": 1})]	v: [{"x": 1, "y": 1}, {"x": 1, "y": 1}]	{"verdict":"invalid","opts":{"partial":true}}
+sx0	verdict	v: (open()) & (close({"x": 1}))	v: {"x": 1, "y": 2}	{"verdict":"error"}
+sx1	verdict	v: (open()) & (close({"x": 1}))	v: {"x": 1, "y": 2}	{"verdict":"error","opts":{"noFill":true}}
+sx2	verdict	v: (open()) & (close({"x": 1}))	v: {"x": 1, "y": 2}	{"verdict":"error","opts":{"partial":true}}
+sx3	verdict	v: (open()) & (close({"x": 1}))	v: {"x": 1}	{"verdict":"error"}
+sx4	verdict	v: (open()) & (close({"x": 1}))	v: {"x": 1}	{"verdict":"error","opts":{"noFill":true}}
+sx5	verdict	v: (open()) & (close({"x": 1}))	v: {"x": 1}	{"verdict":"error","opts":{"partial":true}}
+sx6	verdict	v: (close({"x": 1})) & (open())	v: {"x": 1, "y": 2}	{"verdict":"error"}
+sx7	verdict	v: (close({"x": 1})) & (open())	v: {"x": 1, "y": 2}	{"verdict":"error","opts":{"noFill":true}}
+sx8	verdict	v: (close({"x": 1})) & (open())	v: {"x": 1, "y": 2}	{"verdict":"error","opts":{"partial":true}}
+sx9	verdict	v: (open()) & ((close()) & ({"x": 1}))	v: {"x": 1, "y": 2}	{"verdict":"error"}
+sx10	verdict	v: (open()) & ((close()) & ({"x": 1}))	v: {"x": 1, "y": 2}	{"verdict":"error","opts":{"noFill":true}}
+sx11	verdict	v: (open()) & ((close()) & ({"x": 1}))	v: {"x": 1, "y": 2}	{"verdict":"error","opts":{"partial":true}}
+sx12	verdict	v: (({"x": 1}) & (close())) & (open())	v: {"x": 1}	{"verdict":"error"}
+sx13	verdict	v: (({"x": 1}) & (close())) & (open())	v: {"x": 1}	{"verdict":"error","opts":{"noFill":true}}
+sx14	verdict	v: (({"x": 1}) & (close())) & (open())	v: {"x": 1}	{"verdict":"error","opts":{"partial":true}}
+sx15	verdict	v: ((open()) & ({"y": 2})) & (close({"x": 1}))	v: {"x": 1, "y": 2}	{"verdict":"error"}
+sx16	verdict	v: ((open()) & ({"y": 2})) & (close({"x": 1}))	v: {"x": 1, "y": 2}	{"verdict":"error","opts":{"noFill":true}}
+sx17	verdict	v: ((open()) & ({"y": 2})) & (close({"x": 1}))	v: {"x": 1, "y": 2}	{"verdict":"error","opts":{"partial":true}}
+sx18	verdict	v: (open()) & ((close({"x": 1})) & (close({"y": 2})))	v: {"x": 1, "y": 2}	{"verdict":"error"}
+sx19	verdict	v: (open()) & ((close({"x": 1})) & (close({"y": 2})))	v: {"x": 1, "y": 2}	{"verdict":"error","opts":{"noFill":true}}
+sx20	verdict	v: (open()) & ((close({"x": 1})) & (close({"y": 2})))	v: {"x": 1, "y": 2}	{"verdict":"error","opts":{"partial":true}}
+sx21	verdict	v: (open()) & (close())	v: {"x": 1}	{"verdict":"error"}
+sx22	verdict	v: (open()) & (close())	v: {"x": 1}	{"verdict":"error","opts":{"noFill":true}}
+sx23	verdict	v: (open()) & (close())	v: {"x": 1}	{"verdict":"error","opts":{"partial":true}}
+sx24	verdict	v: (open()) & (close([1]))	v: [1, 2]	{"verdict":"error"}
+sx25	verdict	v: (open()) & (close([1]))	v: [1, 2]	{"verdict":"error","opts":{"noFill":true}}
+sx26	verdict	v: (open()) & (close([1]))	v: [1, 2]	{"verdict":"error","opts":{"partial":true}}
+sx27	verdict	v: ((open()) & (close({"x": 1}))) | (string)	v: "a"	{"verdict":"valid"}
+sx28	verdict	v: ((open()) & (close({"x": 1}))) | (string)	v: "a"	{"verdict":"valid","opts":{"noFill":true}}
+sx29	verdict	v: ((open()) & (close({"x": 1}))) | (string)	v: "a"	{"verdict":"valid","opts":{"partial":true}}
+sx30	verdict	v: ((open()) & (close({"x": 1}))) | (string)	v: {"x": 1, "y": 2}	{"verdict":"invalid"}
+sx31	verdict	v: ((open()) & (close({"x": 1}))) | (string)	v: {"x": 1, "y": 2}	{"verdict":"invalid","opts":{"noFill":true}}
+sx32	verdict	v: ((open()) & (close({"x": 1}))) | (string)	v: {"x": 1, "y": 2}	{"verdict":"invalid","opts":{"partial":true}}
+sx33	verdict	v: *((open()) & (close({"x": 1}))) | (string)	v: "a"	{"verdict":"valid"}
+sx34	verdict	v: *((open()) & (close({"x": 1}))) | (string)	v: "a"	{"verdict":"valid","opts":{"noFill":true}}
+sx35	verdict	v: *((open()) & (close({"x": 1}))) | (string)	v: "a"	{"verdict":"valid","opts":{"partial":true}}
+sx36	verdict	v: ({"a": (open()) & (close({"x": 1}))}) | (string)	v: "a"	{"verdict":"valid"}
+sx37	verdict	v: ({"a": (open()) & (close({"x": 1}))}) | (string)	v: "a"	{"verdict":"valid","opts":{"noFill":true}}
+sx38	verdict	v: ({"a": (open()) & (close({"x": 1}))}) | (string)	v: "a"	{"verdict":"valid","opts":{"partial":true}}
+sx39	verdict	v: {&: (open()) & (close({"x": 1}))}	v: {}	{"verdict":"valid"}
+sx40	verdict	v: {&: (open()) & (close({"x": 1}))}	v: {}	{"verdict":"valid","opts":{"noFill":true}}
+sx41	verdict	v: {&: (open()) & (close({"x": 1}))}	v: {}	{"verdict":"valid","opts":{"partial":true}}
+sx42	verdict	v: {&: (open()) & (close({"x": 1}))}	v: {"m": {"x": 1, "y": 2}}	{"verdict":"invalid"}
+sx43	verdict	v: {&: (open()) & (close({"x": 1}))}	v: {"m": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+sx44	verdict	v: {&: (open()) & (close({"x": 1}))}	v: {"m": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+sx45	verdict	v: copy((open()) & (close({"x": 1})))	v: {"x": 1, "y": 2}	{"verdict":"error"}
+sx46	verdict	v: copy((open()) & (close({"x": 1})))	v: {"x": 1, "y": 2}	{"verdict":"error","opts":{"noFill":true}}
+sx47	verdict	v: copy((open()) & (close({"x": 1})))	v: {"x": 1, "y": 2}	{"verdict":"error","opts":{"partial":true}}
+sx48	verdict	v: pref((open()) & (close({"x": 1})))	v: {"x": 1}	{"verdict":"error"}
+sx49	verdict	v: pref((open()) & (close({"x": 1})))	v: {"x": 1}	{"verdict":"error","opts":{"noFill":true}}
+sx50	verdict	v: pref((open()) & (close({"x": 1})))	v: {"x": 1}	{"verdict":"error","opts":{"partial":true}}
+sx51	verdict	v: super((open()) & (close({"x": 1})))	v: {"x": 1}	{"verdict":"error"}
+sx52	verdict	v: super((open()) & (close({"x": 1})))	v: {"x": 1}	{"verdict":"error","opts":{"noFill":true}}
+sx53	verdict	v: super((open()) & (close({"x": 1})))	v: {"x": 1}	{"verdict":"error","opts":{"partial":true}}
+sx54	verdict	v: hide((open()) & (close({"x": 1})))	v: {"x": 1}	{"verdict":"error"}
+sx55	verdict	v: hide((open()) & (close({"x": 1})))	v: {"x": 1}	{"verdict":"error","opts":{"noFill":true}}
+sx56	verdict	v: hide((open()) & (close({"x": 1})))	v: {"x": 1}	{"verdict":"error","opts":{"partial":true}}
+sx57	verdict	v: type((open()) & (close({"x": 1})))	v: {"x": 1}	{"verdict":"error"}
+sx58	verdict	v: type((open()) & (close({"x": 1})))	v: {"x": 1}	{"verdict":"error","opts":{"noFill":true}}
+sx59	verdict	v: type((open()) & (close({"x": 1})))	v: {"x": 1}	{"verdict":"error","opts":{"partial":true}}
+sx60	verdict	v: [(open()) & (close({"x": 1}))]	v: [{"x": 1}]	{"verdict":"error"}
+sx61	verdict	v: [(open()) & (close({"x": 1}))]	v: [{"x": 1}]	{"verdict":"error","opts":{"noFill":true}}
+sx62	verdict	v: [(open()) & (close({"x": 1}))]	v: [{"x": 1}]	{"verdict":"error","opts":{"partial":true}}
+sx63	verdict	v: match(1, 2, (open()) & (close({"x": 1})), 5)	v: 5	{"verdict":"valid"}
+sx64	verdict	v: match(1, 2, (open()) & (close({"x": 1})), 5)	v: 5	{"verdict":"valid","opts":{"noFill":true}}
+sx65	verdict	v: match(1, 2, (open()) & (close({"x": 1})), 5)	v: 5	{"verdict":"valid","opts":{"partial":true}}
+sx66	verdict	v: match(1, 1, (open()) & (close({"x": 1})), 5)	v: 5	{"verdict":"error"}
+sx67	verdict	v: match(1, 1, (open()) & (close({"x": 1})), 5)	v: 5	{"verdict":"error","opts":{"noFill":true}}
+sx68	verdict	v: match(1, 1, (open()) & (close({"x": 1})), 5)	v: 5	{"verdict":"error","opts":{"partial":true}}
+sx69	verdict	%T = (open()) & (close({"x": 1}))\nv: 1	v: 1	{"verdict":"error"}
+sx70	verdict	%T = (open()) & (close({"x": 1}))\nv: 1	v: 1	{"verdict":"error","opts":{"noFill":true}}
+sx71	verdict	%T = (open()) & (close({"x": 1}))\nv: 1	v: 1	{"verdict":"error","opts":{"partial":true}}
+sx72	verdict	%T = (open()) & (close({"x": 1}))\nv: %T	v: {"x": 1}	{"verdict":"error"}
+sx73	verdict	%T = (open()) & (close({"x": 1}))\nv: %T	v: {"x": 1}	{"verdict":"error","opts":{"noFill":true}}
+sx74	verdict	%T = (open()) & (close({"x": 1}))\nv: %T	v: {"x": 1}	{"verdict":"error","opts":{"partial":true}}
+sx75	verdict	v: ({"x": open()}) & ({"x": close({"y": 1})})	v: {"x": {"y": 1, "z": 2}}	{"verdict":"valid"}
+sx76	verdict	v: ({"x": open()}) & ({"x": close({"y": 1})})	v: {"x": {"y": 1, "z": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+sx77	verdict	v: ({"x": open()}) & ({"x": close({"y": 1})})	v: {"x": {"y": 1, "z": 2}}	{"verdict":"valid","opts":{"partial":true}}
+sx78	verdict	v: {"m": close({"y": 1}), &: open()}	v: {"m": {"y": 1, "z": 1}}	{"verdict":"valid"}
+sx79	verdict	v: {"m": close({"y": 1}), &: open()}	v: {"m": {"y": 1, "z": 1}}	{"verdict":"valid","opts":{"noFill":true}}
+sx80	verdict	v: {"m": close({"y": 1}), &: open()}	v: {"m": {"y": 1, "z": 1}}	{"verdict":"valid","opts":{"partial":true}}
+sx81	verdict	%T = close({"x": 1})\nv: (open()) & (%T)	v: {"x": 1, "y": 2}	{"verdict":"valid"}
+sx82	verdict	%T = close({"x": 1})\nv: (open()) & (%T)	v: {"x": 1, "y": 2}	{"verdict":"valid","opts":{"noFill":true}}
+sx83	verdict	%T = close({"x": 1})\nv: (open()) & (%T)	v: {"x": 1, "y": 2}	{"verdict":"valid","opts":{"partial":true}}
+sx84	verdict	%T = {"x": close({"y": 1})}\nv: (%T) & ({"x": open()})	v: {"x": {"y": 1, "z": 2}}	{"verdict":"valid"}
+sx85	verdict	%T = {"x": close({"y": 1})}\nv: (%T) & ({"x": open()})	v: {"x": {"y": 1, "z": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+sx86	verdict	%T = {"x": close({"y": 1})}\nv: (%T) & ({"x": open()})	v: {"x": {"y": 1, "z": 2}}	{"verdict":"valid","opts":{"partial":true}}
+sx87	verdict	%T = open()\n%T = close({"x": 1})\nv: %T	v: {"x": 1, "y": 2}	{"verdict":"valid"}
+sx88	verdict	%T = open()\n%T = close({"x": 1})\nv: %T	v: {"x": 1, "y": 2}	{"verdict":"valid","opts":{"noFill":true}}
+sx89	verdict	%T = open()\n%T = close({"x": 1})\nv: %T	v: {"x": 1, "y": 2}	{"verdict":"valid","opts":{"partial":true}}
+sx90	verdict	v: (open()) & (copy(close({"x": 1})))	v: {"x": 1, "y": 2}	{"verdict":"valid"}
+sx91	verdict	v: (open()) & (copy(close({"x": 1})))	v: {"x": 1, "y": 2}	{"verdict":"valid","opts":{"noFill":true}}
+sx92	verdict	v: (open()) & (copy(close({"x": 1})))	v: {"x": 1, "y": 2}	{"verdict":"valid","opts":{"partial":true}}
+sx93	verdict	v: (open()) & ((close({"x": 1})) | ({"y": 2}))	v: {"x": 1, "z": 3}	{"verdict":"incomplete"}
+sx94	verdict	v: (open()) & ((close({"x": 1})) | ({"y": 2}))	v: {"x": 1, "z": 3}	{"verdict":"incomplete","opts":{"noFill":true}}
+sx95	verdict	v: (open()) & ((close({"x": 1})) | ({"y": 2}))	v: {"x": 1, "z": 3}	{"verdict":"valid","opts":{"partial":true}}
+sx96	verdict	v: (open()) & (*(close({"x": 1})))	v: {"x": 1, "z": 3}	{"verdict":"valid"}
+sx97	verdict	v: (open()) & (*(close({"x": 1})))	v: {"x": 1, "z": 3}	{"verdict":"valid","opts":{"noFill":true}}
+sx98	verdict	v: (open()) & (*(close({"x": 1})))	v: {"x": 1, "z": 3}	{"verdict":"valid","opts":{"partial":true}}
+sx99	verdict	v: (open({"x": 1})) & (close())	v: {"x": 1, "y": 2}	{"verdict":"invalid"}
+sx100	verdict	v: (open({"x": 1})) & (close())	v: {"x": 1, "y": 2}	{"verdict":"invalid","opts":{"noFill":true}}
+sx101	verdict	v: (open({"x": 1})) & (close())	v: {"x": 1, "y": 2}	{"verdict":"invalid","opts":{"partial":true}}
+sx102	verdict	v: (open({"x": 1})) & (close({"x": 1}))	v: {"x": 1, "y": 2}	{"verdict":"invalid"}
+sx103	verdict	v: (open({"x": 1})) & (close({"x": 1}))	v: {"x": 1, "y": 2}	{"verdict":"invalid","opts":{"noFill":true}}
+sx104	verdict	v: (open({"x": 1})) & (close({"x": 1}))	v: {"x": 1, "y": 2}	{"verdict":"invalid","opts":{"partial":true}}
 sh0	verdict	%a = 1\n%b = "x"\nv: { %a %b }	v: {"a": 1, "b": "x"}	{"verdict":"valid"}
 sh1	verdict	%a = 1\n%b = "x"\nv: { %a %b }	v: {"a": 1, "b": "x"}	{"verdict":"valid","opts":{"noFill":true}}
 sh2	verdict	%a = 1\n%b = "x"\nv: { %a %b }	v: {"a": 1, "b": "x"}	{"verdict":"valid","opts":{"partial":true}}

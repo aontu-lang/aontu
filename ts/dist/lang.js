@@ -748,6 +748,15 @@ help isolate the syntax error.`,
     // The terms one written `&` chain holds, through its own steps and
     // no parenthesis.
     const chainTerms = (t) => true === t?.isConjunct && true === t.written ? t.peg.flatMap(chainTerms) : [t];
+    // The operands one `&` chain writes, a parenthesised chain read through; an include's are its file's.
+    const operands = (ctx) => (t) => true === t?.isVal && writtenElsewhere(t, ctx) ? [] :
+        true === t?.isConjunct && true === t.infix ? t.peg.flatMap(operands(ctx)) : [t];
+    const sealClash = (peg, ctx) => {
+        const ops = peg.flatMap(operands(ctx));
+        const lifts = ops.find((t) => true === t?.isOpenFunc && 0 === t.peg.length);
+        const seals = ops.find((t) => true === t?.isCloseFunc);
+        return undefined === lifts || undefined === seals ? undefined : [lifts, seals];
+    };
     const plainString = (t) => true === t?.isScalarKind && String === t.peg && true !== t.emptyOk;
     // `string & empty()` is a kind of its own, not a meet (decision 3): a
     // chain that writes both reads them as it, where the first `string` stood.
@@ -776,6 +785,8 @@ help isolate the syntax error.`,
             }
             const out = new ConjunctVal_1.ConjunctVal({ peg });
             out.written = true;
+            out.infix = true;
+            out.clash = sealClash(peg, ctx);
             return opsite(out, r, ctx, atTerm(peg[0]));
         },
         'disjunct-infix': (r, ctx, _op, terms) => {

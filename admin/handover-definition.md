@@ -11,18 +11,19 @@ and the merged pull requests stay current, and this note does not.
 
 ## Where it stands
 
-- **Shared rows generated from the definition:** 42,956 of the 54,999
+- **Shared rows generated from the definition:** 43,085 of the 55,156
   rows in `test/spec/*.tsv` (78.1 %) are written by the oracle into the
   fourteen `test/spec/def-*.tsv` files, and both engines answer every
   one as the definition does. The ledger, `spec/ledger.tsv`, is empty.
   The share falls a little whenever engine work adds hand-written rows
   faster than the definition adds generated ones.
-- **The definition:** 25 modules in `spec/Aontu/`, 37,045 lines and
-  1,237 theorems, none resting on `sorry`. The oracle is
-  `spec/Oracle.lean` and 53 modules in `spec/Oracle/`, 15,676 lines.
+- **The definition:** 26 modules in `spec/Aontu/`, 37,191 lines and
+  1,243 theorems, none resting on `sorry`. The oracle is
+  `spec/Oracle.lean` and 53 modules in `spec/Oracle/`, 15,797 lines.
 - **The phases:** P0, P1, P3, P4 and P6 are marked landed. P5 and P7
   to P12 are partial. P2's row carries no status word; what is left of
-  it is the seal gaps in the README's list, #1123, #1124 and #1128 among them.
+  it is the seal gaps in the README's list, #1123, #1124, #1128, #1156
+  and #1157 among them.
 
 What each partial phase still lacks, from its row in the plan and the
 README's list of gaps. That list names each case the definition doesn't
@@ -253,13 +254,13 @@ and the definition of both is owed: they are gaps here now.
 ## What the maintainer ruled on 2026-11-30
 
 Every question that waited was ruled on 2026-11-30, and each is in the
-plan's §7 as rulings 97 to 107. Rulings 98 to 107 are
-built, each as far as its row says, and 97 isn't
-built yet. Two went otherwise than recommended, #997 and rule 052.
+plan's §7 as rulings 97 to 107. Each is built as far as its row
+says, ruling 97 last, once the three choices of 2026-12-03 below were
+made. Two went otherwise than recommended, #997 and rule 052.
 
 | Question | Ruled | Who moves |
 |---|---|---|
-| #997, a bare `open()` met with `close()` | they cannot unify: `open() & close(..)` in one meet is an error, in a call's argument or outside it; `open()` still lifts a seal that reaches it through a path, a copy or a name | both engines and the definition, with the rows that hold such a meet as `valid` |
+| #997, a bare `open()` met with `close()` | they cannot unify: `open() & close(..)` in one meet is an error, in a call's argument or outside it; `open()` still lifts a seal that reaches it through a path, a copy or a name | both engines and the definition: built, with rows sx0 on of `def-alias.tsv` and sxp0 on of `def-path.tsv`; the 24 generated rows that wrote such a meet moved with it. Left: a seal that reaches the `open()` through `pref` or `super`, #1156, and a copy of a place that separate statements give both directives, #1157 |
 | #998, a bare `close()` and the value its place ends up with | it seals that value, whichever call made it | the definition: built for a path's copy and for `copy`, `super` and `pref`, with rows sv0 on of `def-path.tsv`; what is left, in the engines and the definition, is #1128 |
 | #1026, a preference under `+` | `&` distributes over `\|`: `(*1 \| string) & integer` is left with its one preferred arm, which `+` reads as its value, and a written `*1 \| integer` is a choice, so `+` waits | the definition, on both forms: built, with rows po0 on of `def-path.tsv` |
 | rule 052, how two `meta()` records merge | the definition states it | the definition: built, as `Record.union`, with rows rd0 on of `def-gen.tsv`, the first generated `canon` rows |
@@ -312,12 +313,13 @@ rulings 113 to 115. All three are built.
 Building the rulings above left seven questions, and ruling 97 needed
 three choices before it could be built. Each was ruled on 2026-12-03
 as recommended, and each is in the plan's §7: ruling 97's choices
-under 97, and the rest as rulings 119 to 125. None is built yet.
+under 97, and the rest as rulings 119 to 125. Ruling 97 is built, and
+rulings 119 to 125 aren't yet.
 
 | Question | Ruled | Who moves |
 |---|---|---|
-| #997, ruling 97 in an arm of a choice: `v: (open() & close({x: 1})) \| string` | a conflict where it stands, as `1 & 2` is, so the arm drops out; the code is `seal_clash`, class `conflict` | both engines and the definition |
-| #997, what a direct meet is | only the operands of one written `&` chain, parentheses included; two maps' members at one key, and a template's `open()` over a member's `close()`, stay valid | both engines and the definition |
+| #997, ruling 97 in an arm of a choice: `v: (open() & close({x: 1})) \| string` | a conflict where it stands, as `1 & 2` is, so the arm drops out; the code is `seal_clash`, class `conflict` | both engines and the definition: built |
+| #997, what a direct meet is | only the operands of one written `&` chain, parentheses included; two maps' members at one key, and a template's `open()` over a member's `close()`, stay valid | both engines and the definition: built, the definition as the reader's rule, `Val.readSeals` in `spec/Aontu/Clash.lean` |
 | #1124, a spread's template that arrives by a name or a path under `close()` | sealed however it arrives, as a member is; `open(%T)` keeps one open | both engines and the definition |
 | #1118, `upper` over a default a meet folds away | by value, ruling 113 carried to the calls on text | both engines and the definition, with rows po135 to po140 and ov114 to ov116 of `def-path.tsv` |
 | #1128, its third item: a generator beside a bare `close()` | it seals what the generator makes | both engines and the definition |

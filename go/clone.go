@@ -294,6 +294,7 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		out := newConjunct(nil)
 		out.dc = n.dc
 		out.own = n.own
+		out.clash = n.clash
 		out.path = overlayPath(path, n.path)
 		copyMarks(out, n)
 		for _, t := range n.peg {

@@ -548,3 +548,7 @@ operand_data	errcode	parse	0.77.0
 # the level index() names is a map's key, or past the top of the path,
 # where index() answers only a list element's position.
 index_not_position	errcode	conflict	0.77.0
+# A SEAL LIFTED AND SET IN ONE MEET (`open()`, `close`). Class `conflict`,
+# as `scalar_value`: a bare open() beside a close in one written meet is
+# a conflict where it stands, one lifting the seal the other sets.
+seal_clash	errcode	conflict	0.77.0

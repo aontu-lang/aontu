@@ -517,10 +517,17 @@ vet-an-absent-optional-key-skips-a-match-nil-arm	vet	{ foo?:any &: match(key(0),
 # A hole in a spread's template is one nothing binds, named at the
 # template's own member.
 vet-spread-unfilled-member-path	vet	v:{&:{n:upper(_)}}	v:{a:{}}	{"findings":[{"class":"parse","code":"hole_unbound","path":"$.v.n","pointer":"/v/n","severity":"error","sites":[{"col":15,"file":"schema","len":1,"role":"schema","row":1,"src":"_","value":"_"}]}],"truncated":false,"verdict":"error"}
-# A bare directive at the root of a schema written as one meet seals or
-# lifts the schema's own terms before the data meets them, as a key's do.
+# A bare directive at the root of a schema written as one meet seals the
+# schema's own terms before the data meets them, as a key's does. A bare
+# open() beside a close there is the conflict it is at a key (ruling 97).
 vet-root-bare-close-seals-the-schema	verdict	close() & {x: 1}	{"x": 1, "y": 2}	{"verdict":"invalid"}
-vet-root-bare-open-lifts-the-seal	verdict	open() & close({x: 1})	{"x": 1, "y": 2}	{"verdict":"valid"}
+vet-root-bare-open-beside-close-clashes	verdict	open() & close({x: 1})	{"x": 1, "y": 2}	{"verdict":"error"}
+vet-bare-close-beats-open-across-statements	verdict	t: close() & {x: 1}\nt: open()	{"t": {"x": 1, "y": 2}}	{"verdict":"invalid"}
+vet-bare-open-lifts-a-seal-a-path-brings	verdict	t: close({x: 1})\nv: open() & $.t	{"v": {"x": 1, "y": 2}}	{"verdict":"valid"}
+vet-bare-open-lifts-a-seal-a-name-brings	verdict	%T = close({x: 1})\nv: %T & open()	{"v": {"x": 1, "y": 2}}	{"verdict":"valid"}
+vet-a-name-declared-twice-is-no-clash	verdict	%T = open()\n%T = close({x: 1})\nv: %T	{"v": {"x": 1, "y": 2}}	{"verdict":"valid"}
+vet-a-clashing-arm-drops-out	verdict	v: (open() & close({x: 1})) | string	{"v": "a"}	{"verdict":"valid"}
+vet-a-clashing-arm-leaves-the-others	verdict	v: (open() & close({x: 1})) | string	{"v": {"x": 1}}	{"verdict":"invalid"}
 vet-root-close-of-a-value-is-no-directive	verdict	close({x: 1}) & {x: 1}	{"x": 1, "y": 2}	{"verdict":"invalid"}
 vet-root-bare-close-beside-two-terms	verdict	close() & {x: 1} & {y?: 2}	{"x": 1, "y": 2, "z": 3}	{"verdict":"invalid"}
 vet-root-bare-close-admits-what-its-terms-name	verdict	close() & {x: 1} & {y?: 2}	{"x": 1, "y": 2}	{"verdict":"valid"}
@@ -552,8 +559,11 @@ vet-call-bare-close-beside-two-terms-in-copy	verdict	v: copy(close() & {x: 1} & 
 vet-call-bare-close-in-copy-at-the-root	verdict	copy(close() & {x: 1}) & {y: 2}	{"x": 1, "y": 2, "z": 3}	{"verdict":"invalid"}
 vet-call-bare-close-in-copy-in-a-template	verdict	v: {&: copy(close() & {x: 1})}	{"v": {"m": {"x": 1, "y": 2}}}	{"verdict":"invalid"}
 vet-call-bare-close-beside-a-path-stays-in-the-call	verdict	v: {&: pref(close() & {x: $.s})}, s: 1	{"v": {"m": {"x": 1, "rogue": 2}}, "s": 1}	{"verdict":"invalid"}
-vet-call-bare-open-in-copy-in-a-template	verdict	v: {&: copy(open() & close({x: 1})) & {y: 2}}	{"v": {"m": {"x": 1, "y": 2}}}	{"verdict":"valid"}
-vet-template-bare-open-holds-each-term-open	verdict	v: {&: open() & close({x: 1}) & {y: 2}}	{"v": {"m": {"x": 1, "y": 2, "z": 3}}}	{"verdict":"valid"}
+vet-call-bare-open-in-copy-in-a-template	verdict	%T = close({x: 1})\nv: {&: copy(open() & %T) & {y: 2}}	{"v": {"m": {"x": 1, "y": 2}}}	{"verdict":"valid"}
+vet-call-bare-open-beside-close-in-copy-clashes	verdict	v: {&: copy(open() & close({x: 1})) & {y: 2}}	{"v": {"m": {"x": 1, "y": 2}}}	{"verdict":"invalid"}
+vet-template-bare-open-holds-each-term-open	verdict	%T = close({x: 1})\nv: {&: open() & %T & {y: 2}}	{"v": {"m": {"x": 1, "y": 2, "z": 3}}}	{"verdict":"valid"}
+vet-template-bare-open-beside-close-clashes	verdict	v: {&: open() & close({x: 1}) & {y: 2}}	{"v": {"m": {"x": 1, "y": 2, "z": 3}}}	{"verdict":"invalid"}
+vet-template-clash-unreached-stands	verdict	v: {&: open() & close({x: 1})}	{"v": {}}	{"verdict":"valid"}
 # A member a term holds open stays open whichever term comes first, and
 # close() still seals its own level.
 vet-held-open-element-stays-open-in-either-order	verdict	v: close() & ([{y: 1}] & [open({y: 1})])	{"v": [{"y": 1, "z": 2}]}	{"verdict":"valid"}

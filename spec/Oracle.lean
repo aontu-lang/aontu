@@ -86,6 +86,10 @@ def pathRowsMid : IO Unit := do
   IO.println "# in a template, under a default and in an arm, and a path inside the terms"
   IO.println "# a directive seals, at the root, in a template and in copy's argument."
   pathRows "db" directiveBesideCases
+  IO.println "# A bare open() beside a close in one written meet follows in rows sxp0 on"
+  IO.println "# (ruling 97), at the document's root and beside a path: a conflict where it"
+  IO.println "# stands, and a seal a path brings still lifted by the open() beside it."
+  pathRows "sxp" sealClashPathCases
   IO.println "# A link's template read where it lands, at the link's target (ruling 50),"
   IO.println "# follows in rows ll0 on."
   pathRows "ll" linkLandCases
@@ -343,6 +347,10 @@ def main (args : List String) : IO UInt32 := do
     IO.println "# are read first; a disjunction's arm and a spread's template are places of"
     IO.println "# their own, and a directive beside one disjunction or lone preference"
     IO.println "# reaches each of its arms, read with the terms beside it."
+    IO.println "# A bare open() beside a close in one written meet follows in rows sx0 on"
+    IO.println "# (ruling 97): a conflict where it stands, as 1 & 2 is, so an error at a"
+    IO.println "# place of its own and an arm that drops out, with what stays valid, as only"
+    IO.println "# the operands of one written meet clash, a parenthesis read through."
     IO.println "# The shorthand { %a %b } follows in rows sh0 on (P10): a set of names stands"
     IO.println "# for the map that binds each one under its own key, its names apart by"
     IO.println "# spaces or by commas, alone or under a key."
@@ -355,6 +363,7 @@ def main (args : List String) : IO UInt32 := do
     aliasRows "o" sealCases
     aliasRows "op" openCases
     aliasRows "dir" directiveCases
+    aliasRows "sx" sealClashCases
     shortRows "sh"
     aliasRows "ds" destrCases
     return 0
