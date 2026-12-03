@@ -336,6 +336,15 @@ func TestDiagnosticsUnknownFunctionPosition(t *testing.T) {
 	}
 }
 
+// A named table's `outer()` that nothing fills is a diagnostic, not a panic.
+func TestDiagnosticsNamedTableOuter(t *testing.T) {
+	d := Diagnostics("%T = emit(_, {match: any, body: [outer()]})\nx: emit([1], %T)")
+	if len(d) != 1 || d[0].Code != "hole_unbound" {
+		t.Fatalf("expected hole_unbound, got %+v", d)
+	}
+	Diagnostics("x: \"a\" & gen({custom: outer()})")
+}
+
 func TestDiagnosticsMultiByteColumn(t *testing.T) {
 	d := Diagnostics("a:\"é\"\nb:1 b:2")
 	if len(d) != 1 {

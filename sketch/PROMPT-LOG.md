@@ -2938,3 +2938,8 @@ Two review findings on your C3 work, both to fix in /home/user/wt/c3 after `git 
 
 Address this before completing your current task.
 ````
+## 2026-12-03 16:00:00 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+Two review findings on your C5 work, both to fix in /home/user/wt/c5 after `git merge --no-edit claude/happy-sagan-unfzdd` (head 24d77171). 1. (P1) A named table whose body holds `outer()`: `%T = emit(_, {match: any, body: [outer()]})` with `x: emit([1], %T)` reaches the outer function with no arguments, because the named-table exemption in `looseIn` bypasses the unbound-hole check; Go panics (lsp.Diagnostics too) and TypeScript answers `internal`. Make both ports answer `hole_unbound`, handle an unresolved default-count call safely, add a Go test that the diagnostics of such a document do not panic, plus rows. 2. (P2) The fill reads the current argument, so `x: each([0], each([7], outer(outer())))` answers `{"x":[[7]]}` in both ports; a count is read only as written and a computed one is `func_arg`: preserve or validate it before substitutions, in both ports, with a row. Verify each claim by running both engines first; every new expected value from both engines agreeing; make comments, make quick, the touched suites, focused coverage; commit on wt/c5 with the two trailers; do not push; log progress to c5.log; report.
+```

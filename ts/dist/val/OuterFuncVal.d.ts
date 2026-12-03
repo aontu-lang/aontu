@@ -5,6 +5,6 @@ declare class OuterFuncVal extends FuncBaseVal {
     isOuterFunc: boolean;
     constructor(spec: ValSpec, ctx?: AontuContext);
     funcname(): string;
-    resolve(ctx: AontuContext, args: Val[]): import("./NilVal").NilVal;
+    resolve(ctx: AontuContext, args: Val[]): import("./NilVal").NilVal | Val;
 }
 export { OuterFuncVal, };

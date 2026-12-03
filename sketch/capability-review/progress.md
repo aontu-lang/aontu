@@ -2048,12 +2048,14 @@ generator's template one level further in, filling `_` at its own level
 and an `outer(n)` written n levels in, so each level is filled by the
 generator whose member it names; `looseIn` counts the same levels, so an
 `outer(n)` outside n + 1 binding constructs is `hole_unbound`, as an
-unbound `_` is. A count not written as an integer of no sign is left to
-the call, which refuses it as `func_arg` (`OuterFuncVal`,
+unbound `_` is, as is a named `emit` table whose `outer()` counts past
+the table's own generators. A count not written as an integer of no
+sign is refused as `func_arg` where it is written, before any fill, and
+a call that resolves unfilled is refused, never a panic (`OuterFuncVal`,
 `ts/src/val/OuterFuncVal.ts`; `outerFunc`, `go/place.go`). It is
 declared in `test/spec/signature.tsv` (77 -> 78 builtins), named in the
 four grammars and both LSP completion lists, and held by
-`test/spec/outer.tsv` (36 rows) and the `-outer` rows of
+`test/spec/outer.tsv` (49 rows) and the `-outer` rows of
 `test/spec/comprehension.tsv` beside k7, k8 and k12. The definition is
 owed.
 

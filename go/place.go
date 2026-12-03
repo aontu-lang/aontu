@@ -54,28 +54,53 @@ func boundFrom(name string) int {
 	return int(^uint(0) >> 1) // max int
 }
 
+// outerCall is an `outer` call of the arity its declaration admits.
+func outerCall(v Val) (*FuncVal, bool) {
+	f, ok := v.(*FuncVal)
+	return f, ok && "outer" == f.name && len(f.peg) <= 1
+}
+
+func isOuterCall(v Val) bool {
+	_, ok := outerCall(v)
+	return ok
+}
+
 // outerUp is the generator an `outer` call names, counted out from the
 // nearest (`_` is 0); false for a count that is not written as one.
 func outerUp(v Val) (int, bool) {
-	f, ok := v.(*FuncVal)
-	if !ok || "outer" != f.name || 1 < len(f.peg) {
+	f, ok := outerCall(v)
+	if !ok {
 		return 0, false
 	}
 	if 0 == len(f.peg) {
 		return 1, true
 	}
-	if sv, ok := f.peg[0].(*ScalarVal); ok {
-		switch n := sv.peg.(type) {
-		case int64:
-			return int(n), KindInteger == sv.kind && 0 <= n
-		case *big.Int:
-			if n.IsInt64() {
-				return int(n.Int64()), 0 <= n.Sign()
-			}
-			return maxLevel, 0 <= n.Sign()
+	if !writtenCount(f.peg[0]) {
+		return 0, false
+	}
+	switch n := f.peg[0].(*ScalarVal).peg.(type) {
+	case int64:
+		return int(n), true
+	case *big.Int:
+		if n.IsInt64() {
+			return int(n.Int64()), true
 		}
 	}
-	return 0, false
+	return maxLevel, true
+}
+
+func writtenCount(up Val) bool {
+	sv, ok := up.(*ScalarVal)
+	if !ok {
+		return false
+	}
+	switch n := sv.peg.(type) {
+	case int64:
+		return KindInteger == sv.kind && 0 <= n
+	case *big.Int:
+		return 0 <= n.Sign()
+	}
+	return false
 }
 
 // maxLevel stands for a count past any nesting a document can write.
@@ -89,18 +114,48 @@ func holeAt(v Val) (int, bool) {
 	return outerUp(v)
 }
 
-// outerFunc refuses the count of an `outer` call that resolves: a
-// written count is filled where it stands (fillPlace). Twin of
-// ts/src/val/OuterFuncVal.ts.
-func outerFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
+// countRefused refuses an `outer` count that is not written as one.
+func countRefused(ctx *Ctx, f *FuncVal, up Val, attempt string) *NilVal {
 	sig := funcSig["outer"]
-	return makeNilErrFull(ctx, "func_arg", f, args[0], "", map[string]string{
+	return makeNilErrFull(ctx, "func_arg", f, up, attempt, map[string]string{
 		"func": sig.Name,
 		"sig":  renderSig(sig),
 		"arg":  sig.Args[0].Name,
 		"argn": "1",
-		"got":  args[0].Canon(),
+		"got":  up.Canon(),
 	})
+}
+
+// outerFunc is an `outer` call that resolves: with a written count, or
+// none, one no generator filled. Twin of ts/src/val/OuterFuncVal.ts.
+func outerFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
+	if 0 == len(args) || writtenCount(args[0]) {
+		return makeNilErrFull(ctx, "hole_unbound", f, nil, "parse", nil)
+	}
+	return countRefused(ctx, f, args[0], "")
+}
+
+// strayOuter is whether a named table holds an `outer` that counts past
+// the generators in it: no generator around the emit that uses it fills one.
+func strayOuter(v Val, level int) bool {
+	if _, ok := outerCall(v); ok {
+		up, written := outerUp(v)
+		return !written || level <= up
+	}
+	from := maxLevel
+	if f, ok := v.(*FuncVal); ok {
+		from = boundFrom(f.name)
+	}
+	for i, c := range partsOf(v) {
+		inner := level
+		if from <= i {
+			inner++
+		}
+		if strayOuter(c, inner) {
+			return true
+		}
+	}
+	return false
 }
 
 // unboundHole finds a hole nothing binds where it is written (ruling
@@ -112,23 +167,36 @@ func unboundHole(ctx *Ctx, root Val) *NilVal {
 	decls := map[string]Val{}
 	declsIn(root, decls, map[Val]bool{})
 	holed := map[string]bool{}
+	tables := map[string]bool{}
+	for key, body := range decls {
+		level := 1
+		if f, ok := body.(*FuncVal); ok && "emit" == f.name {
+			level = 0
+		}
+		tables[key] = strayOuter(body, level)
+	}
 	for grew := true; grew; {
 		grew = false
 		for key, body := range decls {
 			if holed[key] {
 				continue
 			}
-			if hole, _ := looseIn(body, holed, 0, nil, false); nil != hole {
+			if hole, _ := looseIn(body, holed, tables, 0, nil, false); nil != hole {
 				holed[key] = true
 				grew = true
 			}
 		}
 	}
-	hole, path := looseIn(root, holed, 0, nil, false)
+	hole, path := looseIn(root, holed, tables, 0, nil, false)
 	if nil == hole {
 		return nil
 	}
-	n := makeNilErrFull(ctx, "hole_unbound", hole, nil, "parse", nil)
+	var n *NilVal
+	if _, written := outerUp(hole); !written && isOuterCall(hole) {
+		n = countRefused(ctx, hole.(*FuncVal), hole.(*FuncVal).peg[0], "parse")
+	} else {
+		n = makeNilErrFull(ctx, "hole_unbound", hole, nil, "parse", nil)
+	}
 	n.path = path
 	return n
 }
@@ -320,15 +388,16 @@ func partsOf(v Val) []Val {
 // The path steps through members only: a list or a map inside a call's
 // arguments is no member, and the engines shape those differently.
 // `level` counts the templates `v` stands in.
-func looseIn(v Val, holed map[string]bool, level int, path []string, calls bool) (Val, []string) {
+func looseIn(v Val, holed map[string]bool, tables map[string]bool, level int, path []string, calls bool) (Val, []string) {
 	step := func(k string) []string {
 		if calls {
 			return path
 		}
 		return append(path[:len(path):len(path)], k)
 	}
-	if up, ok := holeAt(v); ok {
-		if up < level {
+	_, isOuter := outerCall(v)
+	if up, ok := holeAt(v); ok || isOuter {
+		if ok && up < level {
 			return nil, nil
 		}
 		return v, path
@@ -343,20 +412,23 @@ func looseIn(v Val, holed map[string]bool, level int, path []string, calls bool)
 		from := boundFrom(n.name)
 		for i, a := range n.peg {
 			if "emit" == n.name && 1 == i && namedRef(a) {
+				if key, _ := a.(*RefVal).aliasKey(); tables[key] {
+					return a, path
+				}
 				continue
 			}
 			inner := level
 			if from <= i {
 				inner++
 			}
-			if hole, at := looseIn(a, holed, inner, path, true); nil != hole {
+			if hole, at := looseIn(a, holed, tables, inner, path, true); nil != hole {
 				return hole, at
 			}
 		}
 		return nil, nil
 	case *NilVal:
 		if nil != n.refusedCall {
-			return looseIn(n.refusedCall, holed, level, path, calls)
+			return looseIn(n.refusedCall, holed, tables, level, path, calls)
 		}
 		return nil, nil
 	case *MapVal:
@@ -364,23 +436,23 @@ func looseIn(v Val, holed map[string]bool, level int, path []string, calls bool)
 			if slices.Contains(n.aliasKeys, k) {
 				continue
 			}
-			if hole, at := looseIn(n.peg[k], holed, level, step(k), calls); nil != hole {
+			if hole, at := looseIn(n.peg[k], holed, tables, level, step(k), calls); nil != hole {
 				return hole, at
 			}
 		}
-		return looseIn(n.spread, holed, 0, path, calls)
+		return looseIn(n.spread, holed, tables, 0, path, calls)
 	case *ListVal:
 		for i, e := range n.peg {
-			if hole, at := looseIn(e, holed, level, step(itoa(i)), calls); nil != hole {
+			if hole, at := looseIn(e, holed, tables, level, step(itoa(i)), calls); nil != hole {
 				return hole, at
 			}
 		}
-		return looseIn(n.spread, holed, 0, path, calls)
+		return looseIn(n.spread, holed, tables, 0, path, calls)
 	case *ConstraintVal, *PlusOpVal:
 		calls = true
 	}
 	for _, c := range partsOf(v) {
-		if hole, at := looseIn(c, holed, level, path, calls); nil != hole {
+		if hole, at := looseIn(c, holed, tables, level, path, calls); nil != hole {
 			return hole, at
 		}
 	}
@@ -530,6 +602,10 @@ func fillAt(v Val, fill Val, level int) Val {
 func fillsAt(v Val, level int) bool {
 	if up, ok := holeAt(v); ok && level == up {
 		return true
+	}
+	// A count is read as written, so no fill reaches into one.
+	if _, ok := outerCall(v); ok {
+		return false
 	}
 	in := func(a Val) bool { return fillsAt(a, level) }
 	switch n := v.(type) {

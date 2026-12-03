@@ -12,6 +12,7 @@ import {
 
 import { Val as ValBase } from './Val'
 import { makeNilErr } from '../err'
+import { funcSig, renderSig } from '../sig'
 import { cmpCodePoint } from '../keyorder'
 
 
@@ -77,8 +78,39 @@ function outerUp(v: any): number | undefined {
   if (undefined === up) {
     return 1
   }
-  return (true === up.isInteger || true === up.isBigInteger) && 0 <= up.peg ?
-    Number(up.peg) : undefined
+  return writtenCount(up) ? Number(up.peg) : undefined
+}
+
+
+function writtenCount(up: any): boolean {
+  return (true === up.isInteger || true === up.isBigInteger) && 0 <= up.peg
+}
+
+
+// An `outer` count that is not written as one is refused as written.
+function countRefused(ctx: AontuContext, call: Val, up: Val, attempt?: string): Val {
+  const sig = funcSig.outer
+  return makeNilErr(ctx, 'func_arg', call, up, attempt, {
+    func: sig.name,
+    sig: renderSig(sig),
+    arg: sig.args[0].name,
+    argn: '1',
+    got: up.canon,
+  })
+}
+
+
+// Whether a named table holds an `outer` that counts past the generators
+// in it: no generator around the emit that uses it fills one.
+function strayOuter(v: any, level: number): boolean {
+  if (true === v?.isOuterFunc) {
+    const up = outerUp(v)
+    return undefined === up || level <= up
+  }
+  const call = true === v?.isVal ? callOf(v) : undefined
+  const from = undefined === call ? Infinity : boundFrom(call.name)
+  return true === v?.isVal &&
+    partsOf(v).some((c: any, i: number) => strayOuter(c, from <= i ? level + 1 : level))
 }
 
 
@@ -90,21 +122,30 @@ function unboundHole(ctx: AontuContext, root: Val): Val | undefined {
   const decls = new Map<string, Val>()
   declsIn(root, decls, new Set())
   const holed = new Set<string>()
+  const tables = new Set<string>()
+  for (const [key, body] of decls) {
+    if (strayOuter(body, true === (body as any).isFunc && 'emit' === (body as any).funcname() ? 0 : 1)) {
+      tables.add(key)
+    }
+  }
   let grew = true
   while (grew) {
     grew = false
     for (const [key, body] of decls) {
-      if (!holed.has(key) && undefined !== looseIn(body, holed, 0, [])) {
+      if (!holed.has(key) && undefined !== looseIn(body, holed, tables, 0, [])) {
         holed.add(key)
         grew = true
       }
     }
   }
-  const found = looseIn(root, holed, 0, [])
+  const found = looseIn(root, holed, tables, 0, [])
   if (undefined === found) {
     return undefined
   }
-  const nil: any = makeNilErr(ctx, 'hole_unbound', found[0], undefined, 'parse')
+  const at: any = found[0]
+  const nil: any = true === at.isOuterFunc && undefined === outerUp(at) ?
+    countRefused(ctx, at, at.peg[0], 'parse') :
+    makeNilErr(ctx, 'hole_unbound', at, undefined, 'parse')
   nil.path = found[1]
   return nil
 }
@@ -242,11 +283,11 @@ function declsIn(v: any, decls: Map<string, Val>, seen: Set<Val>): void {
 // The path steps through members only: a list or a map inside a call's
 // arguments is no member, and the engines shape those differently.
 // `level` counts the templates `v` stands in.
-function looseIn(v: any, holed: Set<string>, level: number,
+function looseIn(v: any, holed: Set<string>, tables: Set<string>, level: number,
   path: string[], calls = false): [Val, string[]] | undefined {
   const up = true === v?.isPlace ? 0 : outerUp(v)
-  if (undefined !== up) {
-    return up < level ? undefined : [v, path]
+  if (undefined !== up || true === v?.isOuterFunc) {
+    return undefined !== up && up < level ? undefined : [v, path]
   }
   if (true === v?.isRef) {
     return holed.has(v.aliasKey) ? [v, path] : undefined
@@ -260,9 +301,12 @@ function looseIn(v: any, holed: Set<string>, level: number,
     for (let i = 0; i < call.args.length; i++) {
       const arg: any = call.args[i]
       if ('emit' === call.name && 1 === i && undefined !== arg?.aliasKey) {
+        if (tables.has(arg.aliasKey)) {
+          return [arg, path]
+        }
         continue
       }
-      const found = looseIn(arg, holed, from <= i ? level + 1 : level, path, true)
+      const found = looseIn(arg, holed, tables, from <= i ? level + 1 : level, path, true)
       if (undefined !== found) {
         return found
       }
@@ -273,7 +317,7 @@ function looseIn(v: any, holed: Set<string>, level: number,
   if (Array.isArray(peg) || true === peg?.isVal) {
     const items = [peg].flat()
     for (let i = 0; i < items.length; i++) {
-      const found = looseIn(items[i], holed, level,
+      const found = looseIn(items[i], holed, tables, level,
         true === v.isList && !calls ? [...path, '' + i] : path,
         calls || true === v.isOp || true === v.isConstraint)
       if (undefined !== found) {
@@ -284,14 +328,14 @@ function looseIn(v: any, holed: Set<string>, level: number,
   else if (null != peg && 'object' === typeof peg) {
     for (const k of Object.keys(peg)) {
       if (!(v.aliasKeys ?? []).includes(k)) {
-        const found = looseIn(peg[k], holed, level, calls ? path : [...path, k], calls)
+        const found = looseIn(peg[k], holed, tables, level, calls ? path : [...path, k], calls)
         if (undefined !== found) {
           return found
         }
       }
     }
   }
-  return looseIn(v.spread?.cj, holed, 0, path, calls)
+  return looseIn(v.spread?.cj, holed, tables, 0, path, calls)
 }
 
 
@@ -347,6 +391,10 @@ function fillAt(v: Val, fill: Val, ctx: AontuContext, level: number): Val {
   if (level === (true === (v as any).isPlace ? 0 : outerUp(v))) {
     return fill.clone(ctx, { path: [...(v as any).path] })
   }
+  // A count is read as written, so no fill reaches into one.
+  if (true === (v as any).isOuterFunc) {
+    return v
+  }
 
   const peg: any = (v as any).peg
   const bound = boundArgStart(v)
@@ -400,11 +448,13 @@ function rebuild(v: Val, peg: any, ctx: AontuContext): Val {
   }
   out.dc = 0
   return out
-} /* node:coverage ignore next 12 */
+} /* node:coverage ignore next 14 */
 
 
 export {
   boundArgStart,
+  countRefused,
+  writtenCount,
   hasPlace,
   rebuild,
   unboundHole,

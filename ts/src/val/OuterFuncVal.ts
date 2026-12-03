@@ -11,8 +11,8 @@ import {
 } from '../ctx'
 
 import { makeNilErr } from '../err'
-import { funcSig, renderSig } from '../sig'
 import { FuncBaseVal } from './FuncBaseVal'
+import { countRefused, writtenCount } from './PlaceVal'
 
 
 class OuterFuncVal extends FuncBaseVal {
@@ -31,17 +31,11 @@ class OuterFuncVal extends FuncBaseVal {
   }
 
 
-  // A written count is filled where it stands (fillPlace), so a call
-  // that resolves has a count that is not one.
+  // A written count, or none, that resolves is one no generator filled.
   resolve(ctx: AontuContext, args: Val[]) {
-    const sig = funcSig.outer
-    return makeNilErr(ctx, 'func_arg', this, args[0], undefined, {
-      func: sig.name,
-      sig: renderSig(sig),
-      arg: sig.args[0].name,
-      argn: '1',
-      got: args[0].canon,
-    })
+    return undefined === args[0] || writtenCount(args[0]) ?
+      makeNilErr(ctx, 'hole_unbound', this, undefined, 'parse') :
+      countRefused(ctx, this, args[0])
   }
 } /* node:coverage ignore next 5 */
 

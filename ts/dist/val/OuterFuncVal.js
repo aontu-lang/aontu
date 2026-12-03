@@ -3,8 +3,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.OuterFuncVal = void 0;
 const err_1 = require("../err");
-const sig_1 = require("../sig");
 const FuncBaseVal_1 = require("./FuncBaseVal");
+const PlaceVal_1 = require("./PlaceVal");
 class OuterFuncVal extends FuncBaseVal_1.FuncBaseVal {
     constructor(spec, ctx) {
         super(spec, ctx);
@@ -13,17 +13,11 @@ class OuterFuncVal extends FuncBaseVal_1.FuncBaseVal {
     funcname() {
         return 'outer';
     }
-    // A written count is filled where it stands (fillPlace), so a call
-    // that resolves has a count that is not one.
+    // A written count, or none, that resolves is one no generator filled.
     resolve(ctx, args) {
-        const sig = sig_1.funcSig.outer;
-        return (0, err_1.makeNilErr)(ctx, 'func_arg', this, args[0], undefined, {
-            func: sig.name,
-            sig: (0, sig_1.renderSig)(sig),
-            arg: sig.args[0].name,
-            argn: '1',
-            got: args[0].canon,
-        });
+        return undefined === args[0] || (0, PlaceVal_1.writtenCount)(args[0]) ?
+            (0, err_1.makeNilErr)(ctx, 'hole_unbound', this, undefined, 'parse') :
+            (0, PlaceVal_1.countRefused)(ctx, this, args[0]);
     }
 } /* node:coverage ignore next 5 */
 exports.OuterFuncVal = OuterFuncVal;

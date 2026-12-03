@@ -926,3 +926,18 @@ func TestSpansCarryAnnotations(t *testing.T) {
 	}
 	t.Fatal("no span for the annotated value")
 }
+
+// An `outer` call that resolves was filled by no generator: one an engine
+// path cannot reach, kept safe for a host's own tree.
+func TestOuterFuncUnfilled(t *testing.T) {
+	ctx := &Ctx{root: newMap()}
+	for _, c := range []struct {
+		args []Val
+		why  string
+	}{{nil, "hole_unbound"}, {[]Val{newInteger(1)}, "hole_unbound"}, {[]Val{newInteger(-1)}, "func_arg"}} {
+		out := outerFunc(ctx, newFunc("outer", c.args), c.args)
+		if n, ok := out.(*NilVal); !ok || c.why != n.why {
+			t.Fatalf("outer%v: %v", c.args, out)
+		}
+	}
+}
