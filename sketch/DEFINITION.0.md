@@ -3814,6 +3814,13 @@ until the phase that encodes it lands.
    with no row. **Ruled 2026-12-02 (the project's owner): a focused
    follow-up now**: `Val.landedRels` places a filter outside the fragment
    the proofs cover, and the nine cases become generated rows.
+   **Built 2026-12-03**: an `emit` table that holds such a filter stays
+   as written (`plArgs`, `Val.memberFilters`), the reading keeps a
+   filter whose condition holds a relative path (`Val.holdsUp`), and
+   `Val.landedRels` places it where it lands when the `emit` is outside
+   the fragment the proofs cover; rows ef0 to ef26 of
+   `test/spec/def-path.tsv` hold the definition and both engines to the
+   nine cases, and rows eh6 to eh11 don't move.
 112. **A quoted path segment that starts with `%`.** Raised 2026-11-28
    by rename's name check (LS7 of the plan): TypeScript refused
    `$.p."%a"` as `alias_in_path`, and Go read it as the member named
@@ -3834,12 +3841,28 @@ until the phase that encodes it lands.
    project's owner): the engines' reading, `empty`.** The definition
    moves: absence only where every reading is dead, and a choice whose
    arms all name nothing is the empty choice. Rows follow with the move.
+   **Built 2026-12-03**: `fillTop` and `fillAtD` in
+   `spec/Aontu/Verdict.lean` read a choice whose arms all name nothing
+   (`missingAllArms`, `missAtAllArms`) as the empty choice in every
+   reading, so `maybe` finds it dead whatever its references read as;
+   rows me0 to me29 of `test/spec/def-path.tsv` hold the definition and
+   both engines to it, through references, `at` and both, beside a meet
+   and met with a value, and no engine changed.
 114. **A relative path in a keyed `pack`'s key.** Raised 2026-11-30 by
    the same work: `pack($.xs, _, .n)` names nothing in the definition,
    which reads the key where the call stands, and is `incomplete` in
    both engines, where ruling 7 of C2 has the key settle for every
    member. **Ruled 2026-12-02 (the project's owner): the engines'
    reading.** The definition moves to wait on such a key. Rows follow.
+   **Built 2026-12-03**: a keyed `pack`'s key is placed where each child
+   lands (`plKey`, `plKeyRest` in `spec/Aontu/Paths.lean`), so `..n`
+   reads where the call stands, as both engines read it, and a key whose
+   relative path reads the child's own place (`Val.readsOwn`) stays as
+   written, is no path that must name something (`Decls.strictPaths`),
+   and makes the call the term that waits (`resolveD`); rows kw0 to kw20
+   of `test/spec/def-path.tsv` hold the definition and both engines to
+   it, `incomplete` in the default mode and without the fill, and no
+   engine changed.
 115. **`$."%a"` at the root.** Raised 2026-11-30 under decision 112: the
    definition reads the key `%a`, and both engines refuse
    `alias_in_path`, the alias slot. **Ruled 2026-12-02 (the project's
@@ -3849,7 +3872,11 @@ until the phase that encodes it lands.
    agree. **Built 2026-12-03**: both engines read `$."%a"` as the key,
    `no_path` beside the alias alone, and `$.%a` stays `alias_in_path`;
    rows `alias-quoted-segment-at-root*` of `test/spec/alias.tsv` hold
-   them.
+   them. **Built 2026-12-03** in the definition, which needed no change:
+   rows qr0 to qr23 of `test/spec/def-path.tsv` hold it and both
+   engines to the key `%a` read at the root, beside a declared `%a`,
+   which only the bare `%a` names, and to nothing named where no such
+   key is.
 
 ## 8. Risks
 

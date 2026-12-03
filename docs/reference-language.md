@@ -1360,7 +1360,10 @@ a relative path in it doesn't name a field of the member. It reads from
 the place the member's child would take under its own key, as one in
 the template does, so `pack($.xs, _, .n)` reads the output being made,
 which waits on the call and never settles. An absolute path reads the
-document as anywhere.
+document as anywhere. The definition places the key where each child
+lands (`plKey` in [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean)),
+and rows kw0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv)
+hold both engines to it.
 
 ### `each`, the order-preserving map
 
@@ -1852,7 +1855,10 @@ on and from eq0 on hold both engines to it. A generator in a body reads the
 relative paths its template keeps where each instance lands in the
 answer (`Val.landedRels` in
 [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean)), and rows from eg0
-on and from eh0 on of `def-path.tsv` hold both engines to it.
+on and from eh0 on of `def-path.tsv` hold both engines to it. A `filter`
+in a member of a body reads that member, so
+`body: [{lim: 2, f: filter($.l, ..lim)}]` gives `f: [2]`, and rows from
+ef0 on hold both engines to it.
 
 ### A named table
 
@@ -4093,7 +4099,11 @@ The definition reads `maybe` in `maybeOf`, in
 [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean): absence where
 a reference at the top of the argument names nothing, and nothing else
 is wrong with the argument. The top is the argument itself, a side of a
-meet, an arm of a disjunction, or the value under a rider.
+meet, an arm of a disjunction, or the value under a rider. A disjunction
+whose arms all name nothing is the empty choice, not absence, so
+`maybe($.m.b | $.m.c)` is `empty` where `m` holds neither, and rows me0
+on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both
+engines to it.
 `Judge.absent` in [`spec/Aontu/Admits.lean`](../spec/Aontu/Admits.lean)
 admits every value, and `Val.leftOut` in
 [`spec/Aontu/Output.lean`](../spec/Aontu/Output.lean) leaves an absent

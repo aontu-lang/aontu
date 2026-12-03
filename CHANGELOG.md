@@ -42,8 +42,21 @@ the template of `pack(d, t, k)` reads where each child lands. A refused
 key under `maybe` (decision 109) and a quoted segment such as
 `$.p."%a"` (decision 112) needed no change in the definition. Rows am,
 mk, kp, rk and qs of `test/spec/def-path.tsv` hold the definition and
-both engines to these. A `filter` in an `emit` body's member
-(decision 111) is not yet read by the definition.
+both engines to these.
+
+### The definition reads a `filter` in an `emit` body's member, an empty choice under `maybe` and a `pack` key that reads its own output
+
+In the definition, decisions 111, 113 and 114. A `filter` in a member of an
+`emit` body reads that member, as both engines read it, so
+`body: [{lim: 2, f: filter($.l, ..lim)}]` gives `f: [2]`. A choice under
+`maybe` whose arms all name nothing, `maybe($.m.b | $.m.c)` or the same
+with `at`, is the empty choice, not absence, as both engines read it.
+A relative path in a keyed `pack`'s key reads from the child's place,
+so `pack($.xs, _, .n)` waits, `incomplete`, and `..n` reads beside the
+call, as both engines read them. A quoted segment at the root,
+`$."%a"`, needed no change in the definition (decision 115). Rows ef,
+me, kw and qr of `test/spec/def-path.tsv` hold the definition and both
+engines to these.
 
 ### `range`: a loop driven by a number
 
