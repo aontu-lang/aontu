@@ -44,9 +44,11 @@ A choice whose arms differ is refused as it was, the fourth row, as a
 call on numbers refuses one, where `+` and `join` wait for the choice
 to be made. A default of the wrong kind is refused by the call, since
 the signature has nothing to check in a default: `upper(*true)` is
-`invalid-arg`, where `upper(true)` is `func_arg`.
+`invalid-arg`, where `upper(true)` is `func_arg`. The kind decides
+there, not the digits: `upper("foo", *1.0)` is refused as
+`upper("foo", 1.0)` is, where `*1` and `*0d1` are an index.
 
-Two faults came out with it. **`join(["a", "b"], *1)` was `"a1b"` in
+Three faults came out with it. **`join(["a", "b"], *1)` was `"a1b"` in
 both engines and is `invalid-arg` now**, as the definition had it: a
 separator read by value is a string or nothing. The engines parted on
 a default of a container there: `join(["a", "b"], *["-"])` was
@@ -58,6 +60,13 @@ out: `t: *min(1) & constraint`, `v: $.t & 5` was an `empty` error in
 Go, where TypeScript's `canon` writes `v` as `*5`, and under
 `t: *(constraint & min(1))` Go's `canon` wrote `v` as `5`. Go writes
 `*5` for both now (`unwrapConstraintKind` in `go/containerkind.go`).
+And **TypeScript read a path value as text** wherever the signature
+leaves an argument open: `rep("abc", "b", path("a.b"))` was `"a.a.bc"`
+in TypeScript and `invalid-arg` in Go, and TypeScript took a path as
+the pattern of `rep`, as the separator of `split` reached through
+`$.p`, and among the acronyms of `nom`. A path is its own kind, so
+TypeScript refuses it there now, as Go and the definition do, and a
+default path is refused as the path is.
 
 Each port reads the text of an argument in one place, `textOf` in
 `ts/src/val/operand.ts` and `callText` in `go/strfunc.go`, over the
@@ -66,26 +75,30 @@ Each port reads the text of an argument in one place, `textOf` in
 `Val.operand`, and a range, a separator, an acronym list and a grammar
 read through `Val.operand` too.
 
-Rows tv0 on of `test/spec/def-path.tsv` hold the three to it, 96 cases
+Rows tv0 on of `test/spec/def-path.tsv` hold the three to it, 107 cases
 in the three modes, proved exact for the definition. Rows po138 to
 po140 and ov114 to ov116 of that file held the refusal of a lone
 default and moved, and so did 27 rows of `test/spec/def-call.tsv`, nine
 cases that write the default in the call. Rows po135 to po137 hold a
 written `*"a" | string`, a choice still, and stay. Hand-written rows
-hold the codes and what generation writes: 47 new ones in
+hold the codes and what generation writes: 70 new ones in
 `test/spec/func.tsv`, `str.tsv`, `encode.tsv`, `cmp.tsv`, `abnf.tsv`,
 `gen-join.tsv` and `types.tsv`, and `case-range-pref-index` of
 `func.tsv`, which held `upper("foo", *1)` as an error and holds `"fOO"`.
 
-Five findings are filed with no row. The arguments neither ruling
+Six findings are filed with no row. The arguments neither ruling
 names still part on a default as `upper` did: a bound, `sort`'s key and
 direction, a `pack` key, a component's spec and `len` (#1173, for a
-ruling). `parse(g)` alone waits for a grammar that is a choice or a
-kind in both engines, where the definition refuses it (#1174). A
+ruling). `parse(g)` alone waits for a grammar that is a choice, a kind
+or no string at all in both engines, where the definition refuses it
+(#1174). A
 pattern met with a kind or a constraint as `split`'s separator, and an
 acronym list met with `list`, are read by both engines and refused by
 the definition (#1175). Both engines compile a grammar whose rule has
-no elements or ends in a `/`, which the definition refuses (#1176). And
+no elements or ends in a `/`, which the definition refuses (#1176).
+TypeScript reads a path as a member of `join` as `+` reads one, where
+Go and the definition wait, and the definition waits for a path as the
+separator, which both engines refuse (#1178). And
 TypeScript's parser overflows on a call whose first argument and a
 later one before the last are both written with `*`, as it does with
 `-`: `rep(*"abc", *"b", "x")` is `"axc"` in Go (#326, whose entry in

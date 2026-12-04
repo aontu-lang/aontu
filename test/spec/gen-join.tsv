@@ -85,6 +85,7 @@ join-pref-sep	gens	o:join([a,b],pref("-"))\n	{"o":"a-b"}
 join-pref-sep-not-text	errc	o:join([a,b],pref(1))\n	invalid-arg
 join-default-sep-list	errc	o:join([a,b],*["-"])\n	invalid-arg
 join-default-sep-map	errc	o:join([a,b],*{x:1})\n	invalid-arg
+join-default-sep-path	errc	o:join([a,b],*path("a.b"))\n	invalid-arg
 
 # ---- staging ----
 # THE STAGING RULE (G8 phase 0): a fold over a bag still being merged

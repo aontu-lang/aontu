@@ -95,6 +95,7 @@ decode-source-default	gens	o: decode(*"aGk=", base64)	{"o":"hi"}
 decode-name-one-value	gens	o: decode("aGk=", *base64 | base64)	{"o":"hi"}
 encode-name-default-unknown	errc	o: encode("hi", *base32)	encode_name
 encode-source-default-not-a-string	errc	o: encode(*1, hex)	invalid-arg
+encode-source-default-path	errc	o: encode(*path("a.b"), base64)	invalid-arg
 encode-arity-one	errc	o: encode("a")	func_arity
 encode-arity-three	errc	o: encode("a", hex, 1)	func_arity
 decode-arity-none	errc	o: decode()	func_arity

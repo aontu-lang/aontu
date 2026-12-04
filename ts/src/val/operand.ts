@@ -16,10 +16,10 @@ function operandOf(v: any): any {
 }
 
 
-// The string a call on text reads, by value as any operand is. A path is a string too.
+// The string a call on text reads, by value as any operand is. A path is its own kind, and no text.
 function textOf(v: any): string | undefined {
   const s: any = operandOf(v)
-  return true === s?.isScalar && 'string' === typeof s.peg ? s.peg : undefined
+  return true === s?.isString ? s.peg : undefined
 } /* node:coverage ignore next 6 */
 
 

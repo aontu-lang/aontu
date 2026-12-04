@@ -3772,6 +3772,8 @@ so: the text, a range, a variant, a name, a pattern, a replacement, a
 separator, a style, and an acronym list. A choice whose arms differ is
 no one value. A call on text refuses `*"foo" | string`, as a call on
 numbers does, where `+` and `join` wait for data to make the choice.
+A default of another kind fails as that kind does: a float is no
+index, and a path is no text.
 Rows tv0 on of `test/spec/def-path.tsv` hold each argument of each call
 on text.
 

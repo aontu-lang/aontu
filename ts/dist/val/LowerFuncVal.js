@@ -25,7 +25,7 @@ class LowerFuncVal extends FuncBaseVal_1.FuncBaseVal {
         // TypeError that the unifier could only report as an opaque
         // internal error.
         const arg = (0, operand_1.operandOf)(args?.[0]);
-        const oldpeg = arg?.peg;
+        const oldpeg = true === arg?.isPath ? undefined : arg?.peg;
         const start = (0, caserange_1.rangeArg)((0, operand_1.operandOf)(args?.[1]));
         const len = (0, caserange_1.rangeArg)((0, operand_1.operandOf)(args?.[2]));
         const ranged = undefined !== start || undefined !== len;

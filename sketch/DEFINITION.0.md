@@ -4368,29 +4368,36 @@ until the phase that encodes it lands.
    argument of `upper`, `lower`, `esc`, `usc`, `encode`, `decode`,
    `rep`, `split`, `translate`, `nom`, `abnf` and `parse` reads so,
    `parse(g)` alone among them. A choice whose arms differ is refused
-   as it was, where `+` and `join` wait. Rows tv0 to tv287 of
-   `test/spec/def-path.tsv` hold the three to 96 cases under each
-   mode, with 47 hand-written rows of `test/spec/func.tsv`, `str.tsv`,
+   as it was, where `+` and `join` wait. The kind decides, not the
+   digits: a default float is no index, and a path is no text. Rows
+   tv0 to tv320 of `test/spec/def-path.tsv` hold the three to 107
+   cases under each mode, with 70 hand-written rows of `test/spec/func.tsv`, `str.tsv`,
    `encode.tsv`, `cmp.tsv`, `abnf.tsv`, `gen-join.tsv` and `types.tsv`.
    Of the rows named above, po138 to po140 and ov114 to ov116 moved;
    po135 to po137 hold a written `*"a" | string`, a choice still, and
    stay. Twenty-seven rows of `test/spec/def-call.tsv`, nine cases that
    write the default in the call, moved too, and so did
-   `case-range-pref-index` of `func.tsv`. Two faults came out with it:
+   `case-range-pref-index` of `func.tsv`. Three faults came out with it:
    `join(["a", "b"], *1)` was `"a1b"` in both ports and is
    `invalid-arg`, as a default of a list or a map is, on which the
-   ports parted, and Go's copy of a path kept the `constraint` type
-   inside a default (`unwrapConstraintKind` in `go/containerkind.go`).
+   ports parted, Go's copy of a path kept the `constraint` type
+   inside a default (`unwrapConstraintKind` in `go/containerkind.go`),
+   and TypeScript read a path value as text where the signature leaves
+   an argument open, the pattern and the replacement of `rep`, the
+   separator of `split` and the acronyms of `nom`.
    The probes also found: the arguments neither ruling names, a bound,
    `sort`'s key and direction, a `pack` key, a component's spec and
    `len`, which still part on a default as `upper` did (#1173, for a
    ruling); `parse(g)` alone, which waits for a grammar that is a
-   choice or a kind in both ports where the definition refuses it
-   (#1174); a pattern met with a kind or a constraint as `split`'s
+   choice, a kind or no string in both ports where the definition
+   refuses it (#1174); a pattern met with a kind or a constraint as `split`'s
    separator and an acronym list met with `list`, which both ports
    read and the definition refuses (#1175); a grammar whose rule has
    no elements or ends in a `/`, which both ports compile and the
-   definition refuses (#1176); and TypeScript's parser, which
+   definition refuses (#1176); a path under `join`, a member
+   TypeScript reads as `+` does where Go and the definition wait, and
+   a separator the definition waits for where both ports refuse it
+   (#1178); and TypeScript's parser, which
    overflows on a call whose first argument and a later one before the
    last are written with `*`, as with `-` (#326).
 121. **A generator beside a bare `close()`.** Raised by #1128, what is

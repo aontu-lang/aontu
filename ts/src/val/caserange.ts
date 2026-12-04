@@ -5,8 +5,7 @@ const INDEX_MIN = -(2n ** 63n)
 const INDEX_MAX = 2n ** 63n - 1n
 
 
-// The half-open code-point span [lo, hi) a (start, len) selects over a
-// string of `n` code points.
+// The half-open code-point span [lo, hi) a (start, len) selects over a string of `n` code points.
 export function caseSpan(n: number, start: number, len: number): [number, number] {
   const span = len < 0 ? n : len
 
@@ -20,8 +19,7 @@ export function caseSpan(n: number, start: number, len: number): [number, number
 }
 
 
-// `text` with the selected run cased. Outside the run the source is
-// returned verbatim, code point for code point.
+// `text` with the selected run cased, and the rest verbatim, code point for code point.
 export function caseRange(
   text: string, start: number, len: number, up: boolean
 ): string {
@@ -42,13 +40,11 @@ export function rangeArg(v: any): number | undefined {
     return undefined
   }
   const p = (true === v?.isScalar) ? v.peg : undefined
-  if ('number' === typeof p && Number.isInteger(p)) {
+  // The kind decides, not the digits: the float `1.0` is no index.
+  if (true === v.isInteger) {
     return p
   }
-  // A biginteger is an index where it fits the integer leaf's magnitude,
-  // so the integer and the biginteger of one value are one index. A value
-  // too large for a number to hold exactly loses that exactness here, but
-  // both ends clamp, so it indexes as it would exactly.
+  // A biginteger that fits the integer leaf is the same index. Past what a number holds exactly, both ends clamp.
   if ('bigint' === typeof p && INDEX_MIN <= p && p <= INDEX_MAX) {
     return Number(p)
   }

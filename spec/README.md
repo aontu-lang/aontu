@@ -102,8 +102,11 @@ not yet built, or, where neither owns it, on the issue that tracks it:
   bound, `sort`'s key and direction, a `pack` key and a component's
   spec are refused here over `*2 & (2 | string)`, where both ports
   compute (#1173);
-- `parse(g)` alone over a grammar that is a choice or a kind, an
-  `error` here, where both ports wait for the field (#1174);
+- `parse(g)` alone over a grammar that is a choice, a kind or no
+  string, an `error` here, where both ports wait (#1174);
+- a path value under `join`: a member waits here and in Go, where
+  TypeScript reads it as `+` does, and a path as the separator waits
+  here, where both ports refuse it (#1178);
 - a pattern met with a kind or with itself as `split`'s separator, and
   an acronym list met with `list`, `nom("user id", ["ID"] & list)`:
   refused here, where both ports read them (#1175);

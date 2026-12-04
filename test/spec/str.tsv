@@ -224,6 +224,16 @@ split-sep-default	gens	o: split("a,b", *",")\n	{"o":["a","b"]}
 split-sep-default-pattern	gens	o: split("a1b", *re("[0-9]"))\n	{"o":["a","b"]}
 split-sep-default-number	errc	o: split("a,b", *1)\n	split_sep
 split-sep-choice	errc	o: split("a,b", *"," | string)\n	split_sep
+# A PATH IS ITS OWN KIND, AND NO TEXT. A default path is refused as the
+# path is, and a path is no pattern, no replacement and no separator.
+esc-source-default-path	errc	o: esc(*path("a.b"))\n	invalid-arg
+usc-source-default-path	errc	o: usc(*path("a.b"))\n	invalid-arg
+rep-source-default-path	errc	o: rep(*path("a.b"), "a", "x")\n	invalid-arg
+rep-pattern-path	errc	o: rep("a.b", path("a.b"), "x")\n	invalid-arg
+rep-sub-path	errc	o: rep("abc", "b", path("a.b"))\n	invalid-arg
+split-source-default-path	errc	o: split(*path("a.b"), ".")\n	invalid-arg
+split-sep-path	errc	p: path("a.b")\no: split("a.b", $.p)\n	split_sep
+split-sep-default-path	errc	o: split("a.b", *path("a.b"))\n	split_sep
 # THE CHAIN THE DESIGN NAMES: a generator derives names as much as it
 # interpolates them, and these are the steps that get from a pin to the
 # words a derived name is built out of.

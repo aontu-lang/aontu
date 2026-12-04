@@ -9664,6 +9664,39 @@ tv284	verdict	"p": *("ab") | ("ab"), "x": upper($.p)	{"p": "zz"}	{"verdict":"inv
 tv285	verdict	"p": *("ab") | (string), "x": upper($.p)	{"p": "zz"}	{"verdict":"error"}
 tv286	verdict	"p": *("ab") | (string), "x": upper($.p)	{"p": "zz"}	{"verdict":"error","opts":{"noFill":true}}
 tv287	verdict	"p": *("ab") | (string), "x": upper($.p)	{"p": "zz"}	{"verdict":"error","opts":{"partial":true}}
+tv288	verdict	"p": *(1.0), "x": upper("abc", $.p)	{}	{"verdict":"error"}
+tv289	verdict	"p": *(1.0), "x": upper("abc", $.p)	{}	{"verdict":"error","opts":{"noFill":true}}
+tv290	verdict	"p": *(1.0), "x": upper("abc", $.p)	{}	{"verdict":"error","opts":{"partial":true}}
+tv291	verdict	"p": *(1.0), "x": upper("abc", 0, $.p)	{}	{"verdict":"error"}
+tv292	verdict	"p": *(1.0), "x": upper("abc", 0, $.p)	{}	{"verdict":"error","opts":{"noFill":true}}
+tv293	verdict	"p": *(1.0), "x": upper("abc", 0, $.p)	{}	{"verdict":"error","opts":{"partial":true}}
+tv294	verdict	"p": *(1.0), "x": lower("ABC", $.p)	{}	{"verdict":"error"}
+tv295	verdict	"p": *(1.0), "x": lower("ABC", $.p)	{}	{"verdict":"error","opts":{"noFill":true}}
+tv296	verdict	"p": *(1.0), "x": lower("ABC", $.p)	{}	{"verdict":"error","opts":{"partial":true}}
+tv297	verdict	"p": *(1.0), "x": lower("ABC", 0, $.p)	{}	{"verdict":"error"}
+tv298	verdict	"p": *(1.0), "x": lower("ABC", 0, $.p)	{}	{"verdict":"error","opts":{"noFill":true}}
+tv299	verdict	"p": *(1.0), "x": lower("ABC", 0, $.p)	{}	{"verdict":"error","opts":{"partial":true}}
+tv300	verdict	"p": *(path($.a.b)), "x": upper($.p)	{}	{"verdict":"error"}
+tv301	verdict	"p": *(path($.a.b)), "x": upper($.p)	{}	{"verdict":"error","opts":{"noFill":true}}
+tv302	verdict	"p": *(path($.a.b)), "x": upper($.p)	{}	{"verdict":"error","opts":{"partial":true}}
+tv303	verdict	"p": *(path($.a.b)), "x": esc($.p)	{}	{"verdict":"error"}
+tv304	verdict	"p": *(path($.a.b)), "x": esc($.p)	{}	{"verdict":"error","opts":{"noFill":true}}
+tv305	verdict	"p": *(path($.a.b)), "x": esc($.p)	{}	{"verdict":"error","opts":{"partial":true}}
+tv306	verdict	"p": *(path($.a.b)), "x": parse("a = \\"b\\"", $.p)	{}	{"verdict":"error"}
+tv307	verdict	"p": *(path($.a.b)), "x": parse("a = \\"b\\"", $.p)	{}	{"verdict":"error","opts":{"noFill":true}}
+tv308	verdict	"p": *(path($.a.b)), "x": parse("a = \\"b\\"", $.p)	{}	{"verdict":"error","opts":{"partial":true}}
+tv309	verdict	"p": path($.a.b), "x": rep("abc", $.p, "x")	{}	{"verdict":"error"}
+tv310	verdict	"p": path($.a.b), "x": rep("abc", $.p, "x")	{}	{"verdict":"error","opts":{"noFill":true}}
+tv311	verdict	"p": path($.a.b), "x": rep("abc", $.p, "x")	{}	{"verdict":"error","opts":{"partial":true}}
+tv312	verdict	"p": path($.a.b), "x": rep("abc", "b", $.p)	{}	{"verdict":"error"}
+tv313	verdict	"p": path($.a.b), "x": rep("abc", "b", $.p)	{}	{"verdict":"error","opts":{"noFill":true}}
+tv314	verdict	"p": path($.a.b), "x": rep("abc", "b", $.p)	{}	{"verdict":"error","opts":{"partial":true}}
+tv315	verdict	"p": path($.a.b), "x": split("a.b", $.p)	{}	{"verdict":"error"}
+tv316	verdict	"p": path($.a.b), "x": split("a.b", $.p)	{}	{"verdict":"error","opts":{"noFill":true}}
+tv317	verdict	"p": path($.a.b), "x": split("a.b", $.p)	{}	{"verdict":"error","opts":{"partial":true}}
+tv318	verdict	"p": path($.a.b), "x": nom("user id", "camel", [$.p])	{}	{"verdict":"error"}
+tv319	verdict	"p": path($.a.b), "x": nom("user id", "camel", [$.p])	{}	{"verdict":"error","opts":{"noFill":true}}
+tv320	verdict	"p": path($.a.b), "x": nom("user id", "camel", [$.p])	{}	{"verdict":"error","opts":{"partial":true}}
 # A list that reaches an arm of a disjunction, a pattern of `match` or the
 # condition of `filter` by a name, a path, `open()` or `copy()` is its own
 # length there (ruling 114, #1112), as one written there is. Rows ol0 on: an

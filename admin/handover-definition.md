@@ -11,7 +11,7 @@ and the merged pull requests stay current, and this note does not.
 
 ## Where it stands
 
-- **Shared rows generated from the definition:** 44,025 of the 56,299
+- **Shared rows generated from the definition:** 44,058 of the 56,355
   rows in `test/spec/*.tsv` (78.2 %) are written by the oracle into the
   fourteen `test/spec/def-*.tsv` files, and both engines answer every
   one as the definition does. The ledger, `spec/ledger.tsv`, is empty.
@@ -19,7 +19,7 @@ and the merged pull requests stay current, and this note does not.
   faster than the definition adds generated ones.
 - **The definition:** 26 modules in `spec/Aontu/`, 37,700 lines and
   1,260 theorems, none resting on `sorry`. The oracle is
-  `spec/Oracle.lean` and 59 modules in `spec/Oracle/`, 16,508 lines.
+  `spec/Oracle.lean` and 59 modules in `spec/Oracle/`, 16,525 lines.
 - **The phases:** P0, P1, P3, P4 and P6 are marked landed. P5 and P7
   to P12 are partial. P2's row carries no status word; what is left of
   it is the seal gaps in the README's list, #1123, #1128, #1156 and
@@ -33,7 +33,7 @@ state yet, with its issue, and is the place to start:
 |---|---|
 | P5, order and verdicts | of the 199 rows of `subsume.tsv` the subsume differential reads, 18 whose documents write a path, which the order doesn't read, and 44 where both engines commit and the order decides neither way (below); the proof that a verdict is independent of the order a document is written in, which the rows `od0` on and `mp0` on check by evaluation |
 | P7, the migration | rules 054 and 062, which the definition states only as meaning or not at all; 052 is stated now (ruling 100), but for the canon text of a number that is no integer and the records a disjunction's duplicate arms pool |
-| P8, calls on values | #1116 and #1117, where the mark of a parent type is lost or misplaced by a meet; #1119, `range` over a default, where both engines move; #1173, the arguments no ruling names yet, a bound, `sort`'s key and direction, a `pack` key, a component's spec and `len`, which still part on a default (for a ruling); #1174, `parse(g)` alone over a grammar that is a choice or a kind; #1175, a pattern or an acronym list met with a kind; #1176, a grammar whose rule has no elements; #1121, a list shorter than a list arm; the rest as its row in the plan lists it |
+| P8, calls on values | #1116 and #1117, where the mark of a parent type is lost or misplaced by a meet; #1119, `range` over a default, where both engines move; #1173, the arguments no ruling names yet, a bound, `sort`'s key and direction, a `pack` key, a component's spec and `len`, which still part on a default (for a ruling); #1174, `parse(g)` alone over a grammar that is a choice, a kind or no string; #1175, a pattern or an acronym list met with a kind; #1176, a grammar whose rule has no elements; #1178, a path under `join`; #1121, a list shorter than a list arm; the rest as its row in the plan lists it |
 | P9, generation | rows for a named table that names itself over a selection the data alone supplies, which the definition now answers and the oracle is too slow to generate (below); #1074; the `null-guard-generates` row of #1073 |
 | P10, names and documents | a `move` of a list's element (#668); the bundled vocabularies and the `aontu:` models as documents; #1137, what is left of the `key()` cluster and of a copy in a template (below) |
 | P11, links and relations | rows for a link in a generator's template whose data another link's template makes (below); the proof for a relation in a spread's template, which the reading answers too slowly |

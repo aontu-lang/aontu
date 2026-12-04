@@ -326,6 +326,15 @@ case-pref-not-text	errc	a:upper(*true)	invalid-arg
 # to check, and a biginteger past int64 is not a position in any string.
 case-range-choice-index	errc	a:upper("foo",*1|integer)	invalid-arg
 case-range-pref-bad-index	errc	a:upper("foo",*"x")	invalid-arg
+# THE KIND DECIDES, NOT THE DIGITS. A default float is refused as the
+# float is, through a path too, where a biginteger default that fits is
+# an index. A path is its own kind, and no text to case.
+case-range-pref-float-index	errc	a:upper("foo",*1.0)	invalid-arg
+case-range-pref-float-length	errc	a:lower("FOO",0,*1.0)	invalid-arg
+case-range-ref-pref-float	errc	p:*1.0 a:upper("foo",$.p)	invalid-arg
+case-range-pref-bigint-index	gen	a:upper("foo",*0d1)	{"a":"fOO"}
+case-pref-path-text	errc	a:upper(*path("a.b"))	invalid-arg
+case-range-pref-path-text	errc	a:lower(*path("a.b"),0,1)	invalid-arg
 case-range-huge-index	errc	a:upper("foo",0d99999999999999999999,1)	invalid-arg
 case-range-bigint-index-past-the-largest	errc	a:upper("foo",0d9223372036854775808)	invalid-arg
 case-range-bigint-index-below-the-smallest	errc	a:upper("foo",-0d9223372036854775809)	invalid-arg

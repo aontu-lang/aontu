@@ -48,7 +48,7 @@ class UpperFuncVal extends FuncBaseVal {
     // TypeError that the unifier could only report as an opaque
     // internal error.
     const arg = operandOf(args?.[0])
-    const oldpeg = arg?.peg
+    const oldpeg = true === arg?.isPath ? undefined : arg?.peg
 
     const start = rangeArg(operandOf(args?.[1]))
     const len = rangeArg(operandOf(args?.[2]))

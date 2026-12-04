@@ -94,6 +94,11 @@ parse-reads-a-default-grammar	gens	G: *abnf("v = 1*d\\nd = %x30-39\\n")\na: pars
 parse-reads-a-default-text	gens	a: parse("v = %x78\\n", *"x")	{"a":{"kids":[],"rule":"v","src":"x"}}
 parse-constraint-reads-a-default-grammar	gens	G: *abnf("v = 1*d\\nd = %x30-39\\n")\na: "12" & parse($.G)	{"G":"v = 1*d\\nd = %x30-39\\n","a":"12"}
 abnf-reads-a-default-source	gens	a: abnf(*"v = %x78\\n")	{"a":"v = %x78\\n"}
+# A path is its own kind, and no text: a default path is no grammar and
+# no text to parse.
+parse-default-path-grammar	errc	a: parse(*path("a.b"), "b")	parse_arg
+parse-default-path-text	errc	a: parse("v = %x78\\n", *path("x"))	parse_arg
+abnf-default-path-source	errc	a: abnf(*path("a.b"))	abnf_grammar
 # THE DEFAULT SITS BESIDE IT, which is the whole reason for the form:
 # `*"" | parse(G)` is either the default or a string the grammar takes.
 parse-constraint-defaults	gens	G: abnf("v = 1*d\\nd = %x30-39\\n")\na: *"" | parse($.G)	{"G":"v = 1*d\\nd = %x30-39\\n","a":""}
