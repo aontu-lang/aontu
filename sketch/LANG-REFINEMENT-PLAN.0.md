@@ -3422,6 +3422,46 @@ and ruled the same day in two rounds of question dialogs.
 105. **The language servers' site range of a reference**, the `$`
     character alone. Ruled: kept, as pinned.
 
+## The rulings after part 8
+
+Put to the maintainer on 2026-12-04, from the questions part 8's build
+and the definition's probes left (the handover's questions 85 to 110
+and its findings 16 to 20), and ruled the same day in one question
+dialog. Each ruling names the handover question it answers.
+
+106. **Root lists that include a declaring file** (question 105).
+    `[@"./one.aontu"]` was `alias_not_toplevel` in both engines with
+    different frames, and a file with a destructure head in a root list
+    `no_path` in TypeScript and `alias_not_toplevel` in Go. Ruled:
+    settled now, with #518: both engines refuse `alias_not_toplevel`,
+    framed at the entry document's list, with rows.
+107. **A `$` path in a declaration body of a file used as a spread's
+    template** (question 106). The engines refused it `no_path` at the
+    declaration, the stopgap of question 103, where the definition
+    reads each member's own landing (decision 131). Ruled: per-member
+    reading; the engines move, with rows.
+108. **An unused declaration body whose `$` path names nothing**
+    (question 107). The engines refuse it `no_path`, in a landed file
+    and in the entry document alike; the definition did not read a body
+    nothing uses. Ruled: follow the engines; the definition checks each
+    body once at its landing.
+109. **Where a name a destructure takes below its file's top reads `$`**
+    (question 108). Ruled: the taking file's root, as decision 131 has
+    it; confirmed.
+110. **Canon prints a filed reference as `$`** (question 100), so a
+    template residue in canon such as `relate({kind: $.kind})` reads
+    back as the entry document's root. Ruled: keep `$`.
+111. **What the definition cannot yet express** (questions 109 and
+    110): the splice host `s: { %A = 5, @"./f.aontu" }`, a `$..a`
+    address, and the global address forms `path($$.a)` and
+    `path("$.a")`. Ruled: a later phase.
+112. **The choices settled in the building of part 8** (questions 85 to
+    89, 94, 97 to 99, 103 and 104). Ruled: confirmed as built, question
+    103 as the stopgap ruling 107 replaces.
+113. **The findings of part 8** (findings 16, 17 and 19, and the absent
+    `why` row for a filed path, questions 92 and 101). Ruled: fixed in
+    the next engine change.
+
 ## Where the plan meets the decision records
 
 On 2026-11-24 the owner asked that every decision record be confirmed
