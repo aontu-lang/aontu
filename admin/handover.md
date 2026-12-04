@@ -425,7 +425,9 @@ plan's progress note of its task, and is the maintainer's to change.
   `file_root_path`, over the schema and the data, not in `fmt --lint`
   nor in the language servers; canon prints a filed reference as `$`,
   so a template residue in canon reads back as the entry document's
-  root; and no `model why` row names a filed path.
+  root; and `model why` rows name a filed path since ruling 113, both
+  runners writing the fixtures directory as `__FIXTURES__`, in rows
+  `why-filed-*` of `test/spec/why.tsv`.
 - **The definition's reading of part 8:** decision 131 reads a load whole
   wherever it lands and a name whose bodies read `$` as its bodies at
   each use; decision 132 makes a captured `$` address global where the

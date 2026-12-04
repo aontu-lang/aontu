@@ -8,6 +8,17 @@ each change affects.
 
 ## Unreleased
 
+### `model why` rows can name a fixture
+
+Ruling 113, both test runners. A `why` row's golden could not name an
+included fixture, since a conjunct's `file` is the machine's absolute
+path. Both runners now write the fixtures directory as `__FIXTURES__`
+in the report before comparing, as `vet` rows already did, so a golden
+reads `__FIXTURES__/rootnames/one.aontu`. Rows `why-filed-*` of
+`test/spec/why.tsv` read a `$` path in a file under a key, a captured
+address, a spread's template member and a file's own name through
+`model why`, each answer agreed by both engines.
+
 ### An included file's frame shows the file's lines through the API
 
 Ruling 113, TypeScript. An error at a site an included file owns was

@@ -897,6 +897,8 @@ function runRow(row: Omit<Row, 'file'> & { file?: string }): void {
   else if ('why' === row.mode) {
     const golden = JSON.parse(row.expect)
     const report = why(row.src, row.data as string)
+    report.record?.conjuncts.forEach((c: any) =>
+      c.site.file = c.site.file.replaceAll('\\', '/').replace(FIXTURES_DIR, '__FIXTURES__'))
 
     Assert.strictEqual(
       report.record?.value, golden.value, `why value mismatch: ${row.name}`)
