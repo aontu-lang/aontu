@@ -5729,7 +5729,7 @@ ou111	verdict	"x": each([1], each([2], outer(1, 2)))	{}	{"verdict":"error"}
 ou112	verdict	"x": each([1], each([2], outer(1, 2)))	{}	{"verdict":"error","opts":{"noFill":true}}
 ou113	verdict	"x": each([1], each([2], outer(1, 2)))	{}	{"verdict":"error","opts":{"partial":true}}
 # A key(n) in an emit template's replace value reads where the replace map
-# stands, at the emit's place (decision 119), in rows rq0 on: key(0) the
+# stands, at the emit's place (decision 127), in rows rq0 on: key(0) the
 # replacement's own key, key(1) the emit's key or position and key(2) the key
 # above, alone and inside each; and index(n) at the same levels, a map's key
 # the schema's error and the emit's position in a list its index.

@@ -33,9 +33,10 @@ work is open.
 The three in progress:
 
 - **RP1**, `$` as the root of its file and `$$` as the global root. Both
-  engines and the reference are built, with `test/spec/root-paths.tsv`;
-  the definition's side is being built beside them, and RP2 to RP5
-  follow by ruling 103.
+  engines and the reference are built, with `test/spec/root-paths.tsv`,
+  and the definition reads it too (`Seg.global`, `Val.rootAt`, decision
+  126, rows rp0 on of `test/spec/def-path.tsv`); it closes with the
+  ninth pull request, and RP2 to RP5 follow by ruling 103.
 - **C6**, the five defects on the comprehension routes. #870, #871 and
   #754 are fixed. #850, and the half of #868 still open, are the parser
   defect that IS3 fixes, and close with it.
@@ -314,7 +315,7 @@ say, learned on this work:
 | #1109 | C4, rulings 51 to 70 where they move the engines, findings 1 to 4 and 6 to 8 below, and `fmt`'s refusal of a data operand |
 | #1153 | rulings 71 to 85 where they move something: a quoted root segment reads the key, and the definition's decisions 111 and 116 to 118 |
 | #1154 | C3 and C5 in both engines, with #786 fixed first |
-| #1160 | the definition of `index`, `outer` and the replace value's `key()` (decision 119), decision 111's named table, and two engine rulings: quoting any unspellable segment and the replace value's error path |
+| #1160 | the definition of `index`, `outer` and the replace value's `key()` (decision 127), decision 111's named table, and two engine rulings: quoting any unspellable segment and the replace value's error path |
 | #1111 | the definition's decisions 108 to 112, the three-argument `pack`'s template paths, and the definition of `range` |
 
 Outside this repository, tabnas/expr#121 is the parser fix that IS3

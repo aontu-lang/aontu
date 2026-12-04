@@ -6,7 +6,7 @@ open Aontu
 open Case
 
 /-- A `key(n)` in a template's `replace` value reads where the replace
-map stands, at the emit's place, nested or not (decision 119): `key(0)`
+map stands, at the emit's place, nested or not (decision 127): `key(0)`
 is the replacement's own key, `key(1)` the emit's own key or position
 and `key(2)` the key above it; alone and inside `each`. An `index(n)`
 there reads the same levels, so `index(0)`, a map's key, and the map
@@ -47,7 +47,7 @@ def replaceKeyCases : List (Decls × Val × Data) :=
 from rq0, in `oracle paths`. -/
 def replaceKeyRows : IO Unit := do
   IO.println "# A key(n) in an emit template's replace value reads where the replace map"
-  IO.println "# stands, at the emit's place (decision 119), in rows rq0 on: key(0) the"
+  IO.println "# stands, at the emit's place (decision 127), in rows rq0 on: key(0) the"
   IO.println "# replacement's own key, key(1) the emit's key or position and key(2) the key"
   IO.println "# above, alone and inside each; and index(n) at the same levels, a map's key"
   IO.println "# the schema's error and the emit's position in a list its index."

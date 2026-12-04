@@ -3237,7 +3237,7 @@ day in three rounds of question dialogs.
     generator.** Ruled: the emit's place, confirmed: `key(0)` is the
     replacement's own key, `key(1)` the emit's position and `key(2)` the
     enclosing key; both ports read so since #1154, and the definition
-    follows. The definition records it as its decision 119.
+    follows. The definition records it as its decision 127.
 
 ## The rulings after the eighth batch
 

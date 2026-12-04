@@ -223,7 +223,7 @@ such an `outer`, where it is used, are the schema's error
 answer every one as the definition does.
 
 A `key(n)` in an `emit` template's `replace` value now reads where the
-replace map stands, at the emit's place (decision 119), as both engines
+replace map stands, at the emit's place (decision 127), as both engines
 read it since #1154: `Val.keysAt` reads `key(0)` as the replacement's
 own key and `key(n)` `n` levels above the map before the value is
 written into its line, and `index(n)` at the same levels, so

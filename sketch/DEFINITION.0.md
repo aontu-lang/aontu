@@ -4445,7 +4445,7 @@ until the phase that encodes it lands.
    too. **Built** in the definition, with rows rp0 to rp137 of
    `test/spec/def-path.tsv`.
 
-119. **A `key()` in an emit's `replace` value.** Raised 2026-11-30 by
+127. **A `key()` in an emit's `replace` value.** Raised 2026-11-30 by
    #786: Go read the replacement's own key twice, so `key(n)` climbed one
    level short of TypeScript, and inside another generator TypeScript
    counted the template's own key as a level. Both engines were brought

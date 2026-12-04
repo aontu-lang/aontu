@@ -3035,7 +3035,10 @@ writes starts with once it's placed there (`Decls.placed`), so that no
 path the schema writes, `$."%T".x` among them, is a path a body writes,
 or the place `n` steps above the target of the link whose template holds
 the path, which a relative path in a link's template starts with once
-it's placed there, read where the template lands (ruling 50). -/
+it's placed there, read where the template lands (ruling 50), or the
+global root, the root of the entry document, `$$`, which only a path's
+first step is, and which the document's sources read where `$` reads
+the root of the source it's written in (`Val.rootAt`). -/
 inductive Seg where
   | key (k : String)
   | idx (i : ℕ)
@@ -3043,10 +3046,15 @@ inductive Seg where
   | up (n : ℕ)
   | node
   | own (n : String)
+  | lands (n : ℕ)
+  | global
 ```
 
 Step 30 comes to the variable, the end of this step to the climb and to
-a name's own place, and step 40 to the step into a node.
+a name's own place, and step 40 to the step into a node; the list ends
+with the place a link's template lands (ruling 50) and the global root,
+`$$`, which a source reads where its own `$` reads the root of the
+source.
 A path in a document reads as what the
 document holds at that position, the data unified in: `x: $.y` with
 `y: integer & 1` makes `x` the value `1`. `spec/Aontu/Paths.lean` reads
@@ -3401,7 +3409,7 @@ Any other spread and a template keep theirs as written, since each
 stands at a position the written document doesn't name. -/
 def Val.placed (pos : List Seg) : Val → Val
   | .path (.up n :: p) =>
-    match climb pos n p with
+    match climb pos n (unmarkSteps p) with
     | some q => .path q
     | none => .path (.up n :: p)
   | .len c => .len (c.placed pos)
@@ -11944,28 +11952,30 @@ def loadPath (src p : String) : Option String :=
 
 Before anything else reads the document, each load reads in its
 source's term, whose own loads read in from there, `seen` holding the
-chain of sources the load stands in and `top` whether the term stands
-at a root:
+chain of sources the load stands in, `top` whether the term stands at a
+root, and `glob` whether that root is the entry document's, where `$`
+and `$$` are one:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
-def Decls.loadIn (ds : Decls) : ℕ → List String → String → Bool → Val → Val
-  | 0, _, _, _, v => v
-  | n + 1, seen, src, top, v =>
-    v.mapLoadsTop (ds.readLoad (fun q t => ds.loadIn n (q :: seen) q t) seen src top)
-      (ds.readLoad (fun q t => ds.loadIn n (q :: seen) q t) seen src false)
+def Decls.loadIn (ds : Decls) : ℕ → List String → String → Bool → Bool → Val → Val
+  | 0, _, _, _, _, v => v
+  | n + 1, seen, src, top, glob, v =>
+    v.mapLoadsTop (ds.readLoad (fun q t => ds.loadIn n (q :: seen) q t glob) glob seen src top)
+      (ds.readLoad (fun q t => ds.loadIn n (q :: seen) q t false) false seen src false)
 ```
 
-`Decls.readLoad` reads one load:
+`Decls.readLoad` reads one load, the source's term read from its own
+root where it lands (`Val.landedAt`):
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
-def Decls.readLoad (ds : Decls) (rd : String → Bool → Val → Val) (seen : List String) (src : String)
-    (atTop : Bool) (p : String) (plain : Bool) : Option Val :=
+def Decls.readLoad (ds : Decls) (rd : String → Bool → Val → Val) (glob : Bool) (seen : List String)
+    (src : String) (atTop : Bool) (p : String) (plain : Bool) : Option Val :=
   (loadPath src p).bind fun q =>
     if q ∈ seen then none
     else if plain && !atTop && ds.brings (ds.sourceCount + 1) [q] q then some .nil
-    else (ds.source? q).map (rd q (atTop || !plain))
+    else (ds.source? q).map fun t => rd q (atTop || !plain) (t.landedAt glob)
 ```
 
 A source the document declares no term for, one whose extension no

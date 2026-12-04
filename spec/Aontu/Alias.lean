@@ -600,7 +600,7 @@ def Val.replacedLit (ps : List (String × Val)) : Val → Val
   | .lit (.str s) => replacedLine ps s
   | v => v
 
-/-- `index(n)` in a replacement's value (decision 119), read where the
+/-- `index(n)` in a replacement's value (decision 127), read where the
 value is written into a line `d` levels below the body's element:
 `index(0)` names the replacement's own key, which is no position, so
 `nil`, and `index(n)` the level `n + d` above the line. -/
@@ -615,7 +615,7 @@ def indexAtKey (d : ℕ) (f : Fn) (args : List Val) : Val :=
 
 mutual
 /-- A replacement's value read where the `replace` map stands, at the
-emit's place (decision 119), as written into a line `d` levels below the
+emit's place (decision 127), as written into a line `d` levels below the
 body's element: `key(0)` the replacement's own key `k`, `key(n)` the
 level `n` above the map, `n + d` above the line, and `index(n)` as
 `indexAtKey` reads it, through a call's arguments, a meet, a preference
