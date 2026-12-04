@@ -12,7 +12,7 @@ and the merged pull requests stay current, and this note does not.
 ## Where it stands
 
 The plan has 61 tasks. Part 5's six are deferred by ruling. Of the
-other 55, which count P0, the rulings on parts 2 to 7, 33 are done, 3
+other 55, which count P0, the rulings on parts 2 to 7, 34 are done, 2
 are in progress and 19 have not started. No pull request from this
 work is open.
 
@@ -25,18 +25,13 @@ work is open.
 | 5, OpenAPI | deferred by ruling | | |
 | 6, host values on the command line | HV1 to HV4 | | |
 | 7, binary types | BT1, BT2, BT4, BT5 | | BT3 |
-| 8, root path references | | RP1 | RP2 to RP5 |
+| 8, root path references | RP1 | | RP2 to RP5 |
 | 9, language versions | | | LV1 to LV5 |
 | 10, more scalar types | | | ST1 to ST7 |
 | 11, the open issues | IS1, IS2 | IS3 | |
 
-The three in progress:
+The two in progress:
 
-- **RP1**, `$` as the root of its file and `$$` as the global root. Both
-  engines and the reference are built, with `test/spec/root-paths.tsv`,
-  and the definition reads it too (`Seg.global`, `Val.rootAt`, decision
-  126, rows rp0 on of `test/spec/def-path.tsv`); it closes with the
-  ninth pull request, and RP2 to RP5 follow by ruling 103.
 - **C6**, the five defects on the comprehension routes. #870, #871 and
   #754 are fixed. #850, and the half of #868 still open, are the parser
   defect that IS3 fixes, and close with it.
@@ -316,6 +311,7 @@ say, learned on this work:
 | #1153 | rulings 71 to 85 where they move something: a quoted root segment reads the key, and the definition's decisions 111 and 116 to 118 |
 | #1154 | C3 and C5 in both engines, with #786 fixed first |
 | #1160 | the definition of `index`, `outer` and the replace value's `key()` (decision 127), decision 111's named table, and two engine rulings: quoting any unspellable segment and the replace value's error path |
+| #1179 | findings 14 and 15 fixed (a map-written named emit table), RP1 in both engines and the definition (decision 126), and the review's three fixes: a copy between members of one spread, a landing key equal to the file's first segment, an include in a generator's template |
 | #1111 | the definition's decisions 108 to 112, the three-argument `pack`'s template paths, and the definition of `range` |
 
 Outside this repository, tabnas/expr#121 is the parser fix that IS3
@@ -409,9 +405,9 @@ plan's progress note of its task, and is the maintainer's to change.
 
 ## Next
 
-By rulings 101 to 103, findings 14 and 15 are fixed and RP1 is built
-in both engines, with the definition's side beside it; RP2 and RP3 go
-in parallel after it, and RP4 and RP5 with RP3. CG3 and CG5 go once the
+By rulings 101 to 103, findings 14 and 15 are fixed and RP1 is merged
+(#1179), the definition's side with it; RP2 and RP3 went in parallel
+after it, and RP4 and RP5 with RP3. CG3 and CG5 go once the
 maintainer supplies the scope and the access; BT3 once ST5 exists; the
 pins, and the input and output tasks after them, once the parser is
 released. The 129 open issues each have their place in
