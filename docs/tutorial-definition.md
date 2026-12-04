@@ -11952,30 +11952,27 @@ def loadPath (src p : String) : Option String :=
 
 Before anything else reads the document, each load reads in its
 source's term, whose own loads read in from there, `seen` holding the
-chain of sources the load stands in, `top` whether the term stands at a
-root, and `glob` whether that root is the entry document's, where `$`
-and `$$` are one:
+chain of sources the load stands in, and `glob` whether the term's root
+is the entry document's, where `$` and `$$` are one:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
-def Decls.loadIn (ds : Decls) : ℕ → List String → String → Bool → Bool → Val → Val
-  | 0, _, _, _, _, v => v
-  | n + 1, seen, src, top, glob, v =>
-    v.mapLoadsTop (ds.readLoad (fun q t => ds.loadIn n (q :: seen) q t glob) glob seen src top)
-      (ds.readLoad (fun q t => ds.loadIn n (q :: seen) q t false) false seen src false)
+def Decls.loadIn (ds : Decls) : ℕ → List String → String → Bool → Val → Val
+  | 0, _, _, _, v => v
+  | n + 1, seen, src, glob, v =>
+    v.mapLoadsTop (fun p _ => ds.readLoad (fun q => ds.loadIn n (q :: seen) q glob) glob seen src p)
+      (fun p _ => ds.readLoad (fun q => ds.loadIn n (q :: seen) q false) false seen src p)
 ```
 
-`Decls.readLoad` reads one load, the source's term read from its own
-root where it lands (`Val.landedAt`):
+`Decls.readLoad` reads one load, the source's term read whole from its
+own root where it lands (`Decls.landedAt`):
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
-def Decls.readLoad (ds : Decls) (rd : String → Bool → Val → Val) (glob : Bool) (seen : List String)
-    (src : String) (atTop : Bool) (p : String) (plain : Bool) : Option Val :=
+def Decls.readLoad (ds : Decls) (rd : String → Val → Val) (glob : Bool) (seen : List String)
+    (src : String) (p : String) : Option Val :=
   (loadPath src p).bind fun q =>
-    if q ∈ seen then none
-    else if plain && !atTop && ds.brings (ds.sourceCount + 1) [q] q then some .nil
-    else (ds.source? q).map fun t => rd q (atTop || !plain) (t.landedAt glob)
+    if q ∈ seen then none else (ds.source? q).map fun t => rd q (ds.landedAt glob t)
 ```
 
 A source the document declares no term for, one whose extension no
@@ -12052,22 +12049,15 @@ too holds two names, as two sources do: its own stays its own and never
 meets the source's. Rows from ls0 on hold these readings, and both
 engines answer every one as the definition does.
 
-A declaration stands only at the root of a document, and a load reads
-its source in place. So the definition reads a source that declares a
-name as loading at the root and nowhere below it: under a key its
-declaration would land where none may stand. That's the middle line of
-`Decls.readLoad`: a plain load below the root of a source that brings a
-declaration (`Decls.brings`) reads as `nil`, a conflict where it
-stands. In a disjunction the arm that holds the load fails alone, and
-with no second arm the conflict is the schema's and the document is an
-`error`. A source that loads such a source at its own top brings the
-declaration with it. A destructure takes the names where it stands, so
+A load reads its source in place, and the definition reads a source
+that declares a name whole wherever it lands: its declarations and
+destructures are read in its own scope under a key, in a list or in an
+arm, as at the root. A name whose body reads `$` reads the root of the
+landing its use stands in, so each use reads the body there
+(`Decls.landedAt`, `Decls.rootNamesIn`), and one source at two keys
+holds two readings. A destructure takes the names where it stands, so
 it loads anywhere, as the next passage shows, and so does a source that
-declares nothing.
-
-Both engines now read such a source whole where it lands instead, its
-names its own wherever it's placed. Write a source that declares a
-name, `unit.aontu`:
+declares nothing. Write a source that declares a name, `unit.aontu`:
 
 <!-- test: scenario load-below-root -->
 <!-- test: file unit.aontu -->
@@ -12094,10 +12084,9 @@ $ aontu nested.aontu
 }
 ```
 
-The definition reads the same document as an `error`. Rows from lu0 on
-hold the definition's reading, and the engines don't agree with it on a
-load below the root until the definition reads a source whole where it
-lands too.
+The definition reads the same document so. Rows from lu0 and wf0 on
+hold this reading, and both engines answer every one as the definition
+does.
 
 The last argument of `Decls.ofSource` holds the names a source
 publishes, `export({ %a })`. The definition declares each under a third

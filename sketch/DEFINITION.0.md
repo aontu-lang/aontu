@@ -4485,9 +4485,15 @@ until the phase that encodes it lands.
    where its source lands only when the destructure stands at that
    file's top. A recursive name, and one whose body loads a source,
    keep `$` as the entry document's root. **Built** in the definition,
-   with rows wf0 on of `test/spec/def-path.tsv` once the engines'
-   RP2 lands; the unused body and the destructure below a file's top
-   wait on the engines' probe.
+   with rows wf0 on of `test/spec/def-path.tsv`, which both engines
+   answer, and rows lu0 on moved with it. Two readings differ from the
+   engines' RP2 and their rows are left out until a ruling: the engines
+   refuse a body reading `$` in a file that is a spread's template
+   (`no_path` at the declaration, row `rn-body-template`), where the
+   definition reads each member's own landing; and the engines refuse a
+   body nothing uses whose `$` path names nothing, as they do in the
+   entry document, where the definition doesn't read it.
+
 
 ## 8. Risks
 
