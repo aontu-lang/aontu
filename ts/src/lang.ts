@@ -82,6 +82,7 @@ import {
 import {
   Site
 } from './site'
+import type { LoadSite } from './site'
 
 import {
   top
@@ -2205,9 +2206,47 @@ function fileDepths(root: Val): void {
 }
 
 // A `$` path in a file included below the top reads from where the file landed.
-function rootPaths(root: Val): void {
+function rootPaths(root: Val): Val {
+  const listed = listedNames(root)
+  if (undefined !== listed) {
+    return listed
+  }
   landNames(root)
   eachRef(root, [], placeRootPath)
+  return root
+}
+
+// Where an include loaded v: a file that opens with a destructure arrives as a conjunct whose terms carry it.
+function loadOf(v: any): LoadSite | undefined {
+  if (undefined !== v.site.load || true !== v.isConjunct) {
+    return v.site.load
+  }
+  return v.peg.map(loadOf).find((l: any) => undefined !== l)
+}
+
+// A root list has no root to land a file's names at, so a file that declares one is refused at its element.
+function listedNames(root: any): Val | undefined {
+  if (true !== root?.isList) {
+    return undefined
+  }
+  for (const [i, el] of Object.entries(root.peg) as [string, any][]) {
+    let named: { name: string, at: string[] } | undefined
+    eachPlaced(el, [i], (v: any, at: string[]) => {
+      if (undefined === named && FILE_ROOTS.has(v)) {
+        const keys: string[] = LANDED_KEYS.get(v) ?? v.aliasKeys
+        named = 0 < keys.length ? { name: aliasBareName(keys[0]), at } : undefined
+      }
+    })
+    if (undefined !== named) {
+      const nv: any = new NilVal({ why: 'alias_not_toplevel' })
+      const load = loadOf(el)
+      nv.site = undefined === load ? el.site :
+        new Site({ row: load.row, col: load.col, url: load.url })
+      nv.path = [...named.at, named.name]
+      return nv
+    }
+  }
+  return undefined
 }
 
 function placeRootPath(v: RefVal, at: string[]): void {
@@ -2900,7 +2939,7 @@ class Lang {
       if (null != val && true !== (val as any).isVal) {
         val = rawToVal(val)
       }
-      rootPaths(val)
+      val = rootPaths(val)
     }
     catch (e: any) {
       const refused = 'include_denied' === e?.code ||

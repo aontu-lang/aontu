@@ -436,10 +436,10 @@ plan's progress note of its task, and is the maintainer's to change.
   the splice, `s: { %A = 5, @"./f.aontu" }`, is refused
   `alias_not_toplevel` in both engines, as the review of the tenth pull
   request asked, and two files spliced into one map both land their
-  names; and the root lists stay as they were, `[@"./one.aontu"]`
-  refused `alias_not_toplevel` in both engines with different frames,
-  and a file with a head in a root list `no_path` in TypeScript and
-  `alias_not_toplevel` in Go, to be settled with #518.
+  names; and a root list, having no root for a file's names, refuses
+  a file that declares one or takes one by a head, `[@"./one.aontu"]`
+  and `[@"./c.aontu"]`, `alias_not_toplevel` in both engines at the
+  entry document's list element (ruling 106).
 - **The emit table:** a declaration body written as a map or a list
   that an `emit` takes by name is left as written and read as the
   `emit(_, t)` form's is, while a body that is a meet or a reference is

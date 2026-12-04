@@ -111,7 +111,22 @@ rn-export-key	gen	a: @"__FIXTURES__/rootnames/lib.aontu"	{"a":{"k":0}}
 rn-mount	gen	a: @"__FIXTURES__/rootnames/mount.aontu"	{"a":{"s":{"k":0},"x":5}}
 rn-prefix	gen	w: @"__FIXTURES__/rootnames/prefix.aontu"	{"w":{"x":1,"y":1}}
 rn-same-key	gen	a: @"__FIXTURES__/rootnames/one.aontu"\na: @"__FIXTURES__/rootnames/one.aontu"	{"a":{"v":1}}
+# A root list has no root for a file's names to land at: a file that
+# declares one, or takes one by a destructure head, is refused at the
+# entry document's list element. A nameless file, and a list under a key,
+# keep working.
 rn-root-list	errc	[@"__FIXTURES__/rootnames/one.aontu"]	alias_not_toplevel
+rn-root-list-message	err	[@"__FIXTURES__/rootnames/one.aontu"]	[aontu/alias_not_toplevel]: Cannot resolve value at path $.0.%A\n\nAn alias declaration written as a KEY sits at the root of the\ndocument. A nested `x: { %a = 1 }` is refused because `%a` resolves\nfrom the root: the declaration would be erased from the output,\nbeing a declaration, and still unreachable by any reference, not\nbeing at the root. An included file is whole where it lands: its\nown declarations are read in it wherever it is placed.\nTo name a shape where it is used, write the declaration as a VALUE\nprefix instead: `x: %a = 1` is accepted at any depth, leaves the\nvalue alone, and declares `%a` for the document. Aliases need a map-root document; wrap a root list in a field.\n\n Cannot resolve value: nil\n
+rn-root-list-frame	err	[@"__FIXTURES__/rootnames/one.aontu"]	--> <no-file>:1:2
+rn-root-list-head	errc	[@"__FIXTURES__/rootnames/c.aontu"]	alias_not_toplevel
+rn-root-list-head-message	err	[@"__FIXTURES__/rootnames/c.aontu"]	[aontu/alias_not_toplevel]: Cannot resolve value at path $.0.%A\n\nAn alias declaration written as a KEY sits at the root of the\ndocument. A nested `x: { %a = 1 }` is refused because `%a` resolves\nfrom the root: the declaration would be erased from the output,\nbeing a declaration, and still unreachable by any reference, not\nbeing at the root. An included file is whole where it lands: its\nown declarations are read in it wherever it is placed.\nTo name a shape where it is used, write the declaration as a VALUE\nprefix instead: `x: %a = 1` is accepted at any depth, leaves the\nvalue alone, and declares `%a` for the document. Aliases need a map-root document; wrap a root list in a field.\n\n Cannot resolve value: nil\n
+rn-root-list-head-frame	err	[@"__FIXTURES__/rootnames/c.aontu"]	--> <no-file>:1:2
+rn-root-list-element	err	[1, {a: @"__FIXTURES__/rootnames/one.aontu"}]	Cannot resolve value at path $.1.a.%A\n
+rn-root-list-element-frame	err	[1, {a: @"__FIXTURES__/rootnames/one.aontu"}]	--> <no-file>:1:5
+rn-root-list-splice	err	[{k: 1, @"__FIXTURES__/rootnames/splicing.aontu"}]	Cannot resolve value at path $.0.%F\n
+rn-root-list-splice-frame	err	[{k: 1, @"__FIXTURES__/rootnames/splicing.aontu"}]	--> <no-file>:1:2
+rn-root-list-plain	gen	[@"__FIXTURES__/rootnames/plain.aontu"]	[{"k":0}]
+rn-root-list-nested	gen	w: [@"__FIXTURES__/rootnames/one.aontu", @"__FIXTURES__/rootnames/c.aontu"]	{"w":[{"v":1},{"k":0,"x":5}]}
 rn-wrapped	gen	a: @"__FIXTURES__/rootnames/wrapped.aontu"	{"a":{"v":1}}
 rn-entry-head	gen	{ %A } = @"__FIXTURES__/rootnames/lib.aontu"\na: @"__FIXTURES__/rootnames/c.aontu"\nz: %A\nz: 3	{"a":{"k":0,"x":5},"k":0,"z":3}
 

@@ -637,7 +637,8 @@ func elemSpread(r *jsonic.Rule, ctx *jsonic.Context) {
 func scopeAliasKeys(m map[string]any) {
 	decls, _ := m[aliasDeclsKey].([]aliasDecl)
 	ord, _ := m[orderKey].([]string)
-	ak, _ := m[aliasKeysKey].([]string)
+	spliced, _ := m[aliasKeysKey].([]string)
+	ak := []string{}
 	aside, _ := m[aliasValsKey].(map[string]any)
 	for _, d := range decls {
 		if v, set := aside[d.name]; set {
@@ -657,7 +658,8 @@ func scopeAliasKeys(m map[string]any) {
 	}
 	if 0 < len(decls) {
 		m[orderKey] = ord
-		m[aliasKeysKey] = ak
+		// A map's own names come before those a splice brought in, as the canonical port orders them.
+		m[aliasKeysKey] = appendNew(ak, spliced...)
 	}
 
 }
@@ -2872,8 +2874,7 @@ func parseWithTrust(src, base, file, format string, trust *trustSink, exact bool
 		return newMap(), &AontuError{Msg: n.FullMessage(src, file, nil), Code: "max_depth"}
 	}
 	setPaths(root, []string{})
-	rootPaths(root)
-	return root, nil
+	return rootPaths(root), nil
 }
 
 // parseData reads an entry document by a data format's reader.

@@ -8,6 +8,23 @@ each change affects.
 
 ## Unreleased
 
+### A root list that includes a file with names is refused at its element
+
+Ruling 106, in both ports, settled with #518. A root list has no root
+for an included file's names to land at. `[@"./one.aontu"]`, with `one.aontu` holding
+`%A = 1` and `v: %A`, was `alias_not_toplevel` in both engines, framed
+in the file by TypeScript and at the entry document's first character
+by Go. A file that takes a name by a destructure head,
+`[@"./c.aontu"]`, was `no_path` in TypeScript and `alias_not_toplevel`
+in Go. Both engines now refuse both `alias_not_toplevel` at
+`$.0.%A`, framed at the list element that includes the file, and a
+file under a map in the list, `[1, {a: @"./one.aontu"}]`, at `$.1.a.%A`
+framed at that map. A file with no names in a root list, and any file in
+a list under a key, evaluates as before. Go now orders a map's own
+names before those a splice brings in, as TypeScript does, so a refusal
+that names the first of them names the same one in both. Rows
+`rn-root-list*` of `test/spec/root-paths.tsv` hold both engines to it.
+
 ### A bare `close()` seals what a call makes at its place
 
 #1128, ruling 121. Both ports and the definition. Ruling 98 has a bare
