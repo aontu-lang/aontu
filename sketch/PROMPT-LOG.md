@@ -2967,6 +2967,8 @@ Do not push. Do not touch /home/user/aontu or other worktrees.
 PROGRESS: append one line to /tmp/claude-0/-home-user/db3633b8-c10b-5a44-bcbd-1a4da32165d1/scratchpad/progress/eng4.log at least every 30 seconds while anything runs, with a percentage ("ENG4 printing rows 60%"); "ENG4 COMMITTED <sha>" at each commit; "ENG4 DONE 100%" at the end; "ENG4 QUESTION: ..." for anything needing a ruling, then continue.
 
 REPORT at the end: what moved in each port, the exact quoting rule, the rows with their agreed answers, the gates and results, choices settled in the building (as questions with your recommendation), and anything you could not do.
+```
+
 ## 2026-12-03 12:31:08 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
 
 The answers to the agent's questions, each question followed by the option chosen or the answer typed:
