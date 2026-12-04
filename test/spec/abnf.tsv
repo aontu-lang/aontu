@@ -88,6 +88,12 @@ abnf-refuses-an-undefined-rule	errc	a: abnf("v = missing\\n")	abnf_grammar
 parse-constraint-admits-its-peer	gens	G: abnf("v = 1*d\\nd = %x30-39\\n")\na: "12" & parse($.G)	{"G":"v = 1*d\\nd = %x30-39\\n","a":"12"}
 parse-constraint-is-order-independent	gens	G: abnf("v = 1*d\\nd = %x30-39\\n")\na: parse($.G) & "12"	{"G":"v = 1*d\\nd = %x30-39\\n","a":"12"}
 parse-constraint-is-idempotent	gens	G: abnf("v = 1*d\\nd = %x30-39\\n")\na: parse($.G) & parse($.G) & "12"	{"G":"v = 1*d\\nd = %x30-39\\n","a":"12"}
+# A default of a grammar is the grammar, read by value as `+` reads an
+# operand: to `parse` with a text, to `parse` alone, and the text too.
+parse-reads-a-default-grammar	gens	G: *abnf("v = 1*d\\nd = %x30-39\\n")\na: parse($.G, "7")	{"G":"v = 1*d\\nd = %x30-39\\n","a":{"kids":[{"kids":[],"rule":"d","src":"7"}],"rule":"v","src":"7"}}
+parse-reads-a-default-text	gens	a: parse("v = %x78\\n", *"x")	{"a":{"kids":[],"rule":"v","src":"x"}}
+parse-constraint-reads-a-default-grammar	gens	G: *abnf("v = 1*d\\nd = %x30-39\\n")\na: "12" & parse($.G)	{"G":"v = 1*d\\nd = %x30-39\\n","a":"12"}
+abnf-reads-a-default-source	gens	a: abnf(*"v = %x78\\n")	{"a":"v = %x78\\n"}
 # THE DEFAULT SITS BESIDE IT, which is the whole reason for the form:
 # `*"" | parse(G)` is either the default or a string the grammar takes.
 parse-constraint-defaults	gens	G: abnf("v = 1*d\\nd = %x30-39\\n")\na: *"" | parse($.G)	{"G":"v = 1*d\\nd = %x30-39\\n","a":""}

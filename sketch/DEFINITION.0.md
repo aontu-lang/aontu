@@ -4359,9 +4359,40 @@ until the phase that encodes it lands.
    (the project's owner): by value**, ruling 113 carried to the calls
    on text. `upper`, `lower` and the other calls on text read a term
    whose arms all hold one value as that value, a lone default among
-   them, so each of those computes. **Not yet built**: both ports and
-   the definition move, and rows po135 to po140 and ov114 to ov116 of
-   `test/spec/def-path.tsv`, which hold the refusal, move with them.
+   them, so each of those computes. **Built 2026-12-04** in the
+   definition and both ports. `Val.text?` in `spec/Aontu/Verdict.lean`
+   is the string a term is under `Val.operand`, and a range, a
+   separator, an acronym list and a grammar read through `Val.operand`
+   too; each port reads the text of an argument in one place, `textOf`
+   in `ts/src/val/operand.ts` and `callText` in `go/strfunc.go`. Every
+   argument of `upper`, `lower`, `esc`, `usc`, `encode`, `decode`,
+   `rep`, `split`, `translate`, `nom`, `abnf` and `parse` reads so,
+   `parse(g)` alone among them. A choice whose arms differ is refused
+   as it was, where `+` and `join` wait. Rows tv0 to tv287 of
+   `test/spec/def-path.tsv` hold the three to 96 cases under each
+   mode, with 47 hand-written rows of `test/spec/func.tsv`, `str.tsv`,
+   `encode.tsv`, `cmp.tsv`, `abnf.tsv`, `gen-join.tsv` and `types.tsv`.
+   Of the rows named above, po138 to po140 and ov114 to ov116 moved;
+   po135 to po137 hold a written `*"a" | string`, a choice still, and
+   stay. Twenty-seven rows of `test/spec/def-call.tsv`, nine cases that
+   write the default in the call, moved too, and so did
+   `case-range-pref-index` of `func.tsv`. Two faults came out with it:
+   `join(["a", "b"], *1)` was `"a1b"` in both ports and is
+   `invalid-arg`, as a default of a list or a map is, on which the
+   ports parted, and Go's copy of a path kept the `constraint` type
+   inside a default (`unwrapConstraintKind` in `go/containerkind.go`).
+   The probes also found: the arguments neither ruling names, a bound,
+   `sort`'s key and direction, a `pack` key, a component's spec and
+   `len`, which still part on a default as `upper` did (#1173, for a
+   ruling); `parse(g)` alone, which waits for a grammar that is a
+   choice or a kind in both ports where the definition refuses it
+   (#1174); a pattern met with a kind or a constraint as `split`'s
+   separator and an acronym list met with `list`, which both ports
+   read and the definition refuses (#1175); a grammar whose rule has
+   no elements or ends in a `/`, which both ports compile and the
+   definition refuses (#1176); and TypeScript's parser, which
+   overflows on a call whose first argument and a later one before the
+   last are written with `*`, as with `-` (#326).
 121. **A generator beside a bare `close()`.** Raised by #1128, what is
    left of ruling 98. `a: close() & each([1], {x: 1})` takes
    `{"a": [{"x": 1, "y": 2}]}` in all three, and so does a `pack`

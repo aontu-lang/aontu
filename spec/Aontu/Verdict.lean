@@ -807,10 +807,11 @@ def caseRun (conv : String → String) (s : String) (start len : ℤ) : String :
   else String.mk (s.toList.take lo) ++ conv (String.mk ((s.toList.drop lo).take (hi - lo)))
     ++ String.mk (s.toList.drop hi)
 
-/-- An index in normal form, its riders read through: an integer, or a
-big integer that 64 bits hold, as an integer's value does. -/
+/-- An index in normal form, read as a call reads its argument
+(`Val.operand`): an integer, or a big integer that 64 bits hold, as an
+integer's value does. -/
 def Val.index? (v : Val) : Option ℤ :=
-  match v.unride with
+  match v.operand with
   | .lit (.num (.integer i)) => some i.value
   | .lit (.num (.biginteger i)) =>
     if -2 ^ 63 ≤ i.value ∧ i.value < 2 ^ 63 then some i.value else none
@@ -823,12 +824,12 @@ def rangeArg? (ds : Decls) (dflt : ℤ) : Option Val → Option ℤ
   | some a => (normaliseD ds a).index?
 
 /-- What `upper` (`up`) or `lower` makes of its argument and its range,
-the argument's riders read through: a string, the run the range selects
-converted by the host's case conversion; a number, where no range is
-given, rounded up or down in its own leaf; and a refusal for anything
-else, a range that is no index among them. -/
+the argument read as a call reads one (`Val.operand`): a string, the run
+the range selects converted by the host's case conversion; a number,
+where no range is given, rounded up or down in its own leaf; and a
+refusal for anything else, a range that is no index among them. -/
 def caseOf (ds : Decls) (up : Bool) (s : Val) (start len : Option Val) : Made :=
-  match (normaliseD ds s).unride, rangeArg? ds 0 start, rangeArg? ds (-1) len with
+  match (normaliseD ds s).operand, rangeArg? ds 0 start, rangeArg? ds (-1) len with
   | .lit (.str t), some a, some n =>
     .made (.lit (.str (caseRun (if up then host.upper else host.lower) t a n)))
   | .lit (.num x), _, _ =>
@@ -839,6 +840,15 @@ def caseOf (ds : Decls) (up : Bool) (s : Val) (start len : Option Val) : Made :=
 /-- A string in normal form, its riders read through. -/
 def Val.string? (v : Val) : Option String :=
   match v.unride with
+  | .lit (.str s) => some s
+  | _ => none
+
+/-- The string a call on text reads in a term in normal form: the term
+read as a call reads its argument (`Val.operand`), so that a default of
+a string, and arms that all hold one string, are that string (ruling
+120). -/
+def Val.text? (v : Val) : Option String :=
+  match v.operand with
   | .lit (.str s) => some s
   | _ => none
 
@@ -908,38 +918,38 @@ def translateChar (fr to : List ℕ) (c : Char) : List Char :=
     | some last => [scalar (to.getD i last)]
 
 /-- What `translate` makes of its source, its `from` set and its `to`
-set, each a string in normal form, its riders read through, `to` empty
+set, each a string in normal form, read as `Val.text?` reads one, `to` empty
 where it is not given: the source with each code point written as
 `translateChar` writes it; a refusal where an argument is no string or
 a set's range descends. -/
 def translateOf (ds : Decls) (s fr : Val) (to : Option Val) : Made :=
-  match (normaliseD ds s).string?, ((normaliseD ds fr).string?).bind (fun t => expandSet t.toList),
-      (to.map fun t => ((normaliseD ds t).string?).bind (fun t => expandSet t.toList)).getD (some []) with
+  match (normaliseD ds s).text?, ((normaliseD ds fr).text?).bind (fun t => expandSet t.toList),
+      (to.map fun t => ((normaliseD ds t).text?).bind (fun t => expandSet t.toList)).getD (some []) with
   | some src, some f, some t => .made (.lit (.str (String.mk (src.toList.flatMap (translateChar f t)))))
   | _, _, _ => .refused
 
 /-- What `esc` (`enc`) or `usc` makes of its text and its variant, each a
-string in normal form, its riders read through, the variant C and JSON
+string in normal form, read as `Val.text?` reads one, the variant C and JSON
 in double quotes where none is given: the text written in the
 convention, or read back out of it (`Aontu/Text.lean`); a refusal where
 an argument is no string, the variant names no convention, or `usc`'s
 text has no original. -/
 def escOf (ds : Decls) (enc : Bool) (s : Val) (v : Option Val) : Made :=
-  match (normaliseD ds s).string?,
-      (v.map fun v => ((normaliseD ds v).string?).bind Escape.ofName?).getD (some .dq) with
+  match (normaliseD ds s).text?,
+      (v.map fun v => ((normaliseD ds v).text?).bind Escape.ofName?).getD (some .dq) with
   | some t, some e =>
     if enc then .made (.lit (.str (String.mk (e.esc t.toList))))
     else ((e.usc t.toList).map fun cs => .made (.lit (.str (String.mk cs)))).getD .refused
   | _, _ => .refused
 
 /-- What `encode` (`enc`) or `decode` makes of its text and its name, each
-a string in normal form, its riders read through: the text written in
+a string in normal form, read as `Val.text?` reads one: the text written in
 the encoding, from its UTF-8 bytes, or read back out of it
 (`Aontu/Text.lean`); a refusal where an argument is no string, the name
 is no encoding, or `decode`'s text is none the encoding writes, or
 spells bytes that are no string. -/
 def encodeOf (ds : Decls) (enc : Bool) (s n : Val) : Made :=
-  match (normaliseD ds s).string?, ((normaliseD ds n).string?).bind Encoding.ofName? with
+  match (normaliseD ds s).text?, ((normaliseD ds n).text?).bind Encoding.ofName? with
   | some t, some e =>
     if enc then .made (.lit (.str (String.mk (e.encode t.toList))))
     else ((e.decode t.toList).map fun cs => .made (.lit (.str (String.mk cs)))).getD .refused
@@ -964,12 +974,12 @@ def Host.cut (h : Host) (p t : String) : List String :=
   if p ≠ "" ∧ t = "" then [""] else (cutFields t.toList 0 0 (h.matches p t)).map String.mk
 
 /-- What `split` makes of its text and its separator, each in normal
-form, its riders read through: the list of the fields a string cuts the
+form, read as a call reads its argument: the list of the fields a string cuts the
 text into, literally, or a pattern in the subset cuts it into at its
 matches; a refusal where the text is no string, the separator neither
 a string nor a pattern, or the pattern outside the subset. -/
 def splitOf (ds : Decls) (s sep : Val) : Made :=
-  match (normaliseD ds s).string?, (normaliseD ds sep).unride with
+  match (normaliseD ds s).text?, (normaliseD ds sep).operand with
   | some t, .lit (.str p) => .made (.list ((splitText t p).map fun f => .lit (.str f)) none false)
   | some t, .re p =>
     if host.portable p then .made (.list ((host.cut p t).map fun f => .lit (.str f)) none false)
@@ -977,14 +987,14 @@ def splitOf (ds : Decls) (s sep : Val) : Made :=
   | _, _ => .refused
 
 /-- What `rep` makes of its text, its pattern and its replacement, each
-a string in normal form, its riders read through: the text with each
+a string in normal form, read as `Val.text?` reads one: the text with each
 match of a pattern in the subset replaced by what the replacement
 writes for it; a refusal where an argument is no string, the pattern
 lies outside the subset, or the replacement names something the
 pattern's groups lack, read before the text is scanned, so that a text
 with no match is refused alike. -/
 def repOf (ds : Decls) (s p r : Val) : Made :=
-  match (normaliseD ds s).string?, (normaliseD ds p).string?, (normaliseD ds r).string? with
+  match (normaliseD ds s).text?, (normaliseD ds p).text?, (normaliseD ds r).text? with
   | some t, some q, some u =>
     if host.portable q && subReads (host.groups q) u.toList then
       ((replaceMatches t.toList u.toList 0 (host.matches q t)).map fun cs =>
@@ -992,12 +1002,12 @@ def repOf (ds : Decls) (s p r : Val) : Made :=
     else .refused
   | _, _, _ => .refused
 
-/-- The acronyms a list names, each a string in normal form, its riders
-read through, and none of them `""`; none where the value is no list
-or a member no such string. -/
+/-- The acronyms a list names, the list and each member read as a call
+reads its argument, each a string and none of them `""`; none where the
+value is no list or a member no such string. -/
 def acronymsOf? (ds : Decls) (v : Val) : Option (List (List Char)) :=
-  match (normaliseD ds v).unride with
-  | .list items _ _ => items.mapM fun i => i.string?.bind fun s => if s = "" then none else some s.toList
+  match (normaliseD ds v).operand with
+  | .list items _ _ => items.mapM fun i => i.text?.bind fun s => if s = "" then none else some s.toList
   | _ => none
 
 /-- What `nom` reads after the name: a style, an acronym list, or a
@@ -1008,11 +1018,11 @@ def nomArgs? (ds : Decls) : Option Val → Option Val → Option (Option NameSty
   | none, none => some (none, [])
   | none, some _ => none
   | some a, b =>
-    match (normaliseD ds a).unride, b with
+    match (normaliseD ds a).operand, b with
     | .list _ _ _, none => (acronymsOf? ds a).map fun acr => (none, acr)
     | .list _ _ _, some _ => none
-    | _, none => ((normaliseD ds a).string?.bind NameStyle.ofName?).map fun st => (some st, [])
-    | _, some b => ((normaliseD ds a).string?.bind NameStyle.ofName?).bind fun st =>
+    | _, none => ((normaliseD ds a).text?.bind NameStyle.ofName?).map fun st => (some st, [])
+    | _, some b => ((normaliseD ds a).text?.bind NameStyle.ofName?).bind fun st =>
         (acronymsOf? ds b).map fun acr => (some st, acr)
 
 /-- The member of `nom`'s map for one spelling: its name, and the name
@@ -1026,7 +1036,7 @@ map of every spelling; a refusal where the name is no string with a
 word in it, a style names no spelling, or an acronym list is no list of
 strings. -/
 def nomOf (ds : Decls) (n : Val) (a b : Option Val) : Made :=
-  match (normaliseD ds n).string?, nomArgs? ds a b with
+  match (normaliseD ds n).text?, nomArgs? ds a b with
   | some nm, some (some st, acr) =>
     match nomName acr st nm.toList with
     | some cs => .made (.lit (.str (String.mk cs)))
@@ -1265,12 +1275,12 @@ def pathOf (ds : Decls) (s : Val) : Made :=
   | .lit _ | .map _ _ _ | .list _ _ _ => .refused
   | _ => .waits
 
-/-- What `abnf` makes of a string: the string itself, a grammar's
-source, where the host's compiler compiles it, and refused where it
-doesn't, as for any other scalar and a container; waiting for anything
-else. -/
+/-- What `abnf` makes of a string, read as a call reads its argument:
+the string itself, a grammar's source, where the host's compiler
+compiles it, and refused where it doesn't, as for any other scalar and
+a container; waiting for anything else. -/
 def abnfOf (ds : Decls) (g : Val) : Made :=
-  match (normaliseD ds g).unride with
+  match (normaliseD ds g).operand with
   | .lit (.str t) => if host.compiles t then .made (.lit (.str t)) else .refused
   | .lit _ | .map _ _ _ | .list _ _ _ => .refused
   | _ => .waits
@@ -1281,9 +1291,9 @@ with a string, the tree the host's parser builds, as data, and refused
 where the string is empty or the grammar doesn't read it. A scalar that
 isn't a string and a container are refused, and anything else waits. -/
 def parseOf (ds : Decls) (g : Val) (v : Option Val) : Made :=
-  match (normaliseD ds g).unride with
+  match (normaliseD ds g).operand with
   | .lit (.str t) =>
-    match v.map fun v => (normaliseD ds v).unride with
+    match v.map fun v => (normaliseD ds v).operand with
     | none => .made (.grammar t)
     | some (.lit (.str s)) =>
       if s = "" then .refused else
@@ -5085,6 +5095,7 @@ theorem restTerm_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.Checkable
     · exact .lit
     · exact .call h
 
+attribute [local irreducible] caseOf translateOf escOf encodeOf splitOf repOf nomOf abnfOf parseOf in
 theorem callTerm_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.CheckableA) {f : Fn}
     {args : List Val} (h : ∀ a, a ∈ args → a.CheckableA) : (callTerm ds f args).CheckableA := by
   unfold callTerm

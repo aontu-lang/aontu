@@ -19,6 +19,11 @@ func funcText(v Val) (string, bool) {
 	return s, ok
 }
 
+// callText is the string a call on text reads, by value as any operand is.
+func callText(v Val) (string, bool) {
+	return funcText(unpref(v))
+}
+
 // funcVariant is the variant an optional argument names: "" for the
 // absent argument (the C/JSON convention), or !ok when it is not a
 // variant name.
@@ -27,7 +32,7 @@ func funcVariant(args []Val, at int) (string, bool) {
 	if nil == v {
 		return "", true
 	}
-	s, ok := funcText(v)
+	s, ok := callText(v)
 	if !ok || !isEscVariant(s) {
 		return "", false
 	}
@@ -126,7 +131,7 @@ func expandSub(sub string, src string, m []int) string {
 }
 
 func escFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
-	src, ok := funcText(argAt(args, 0))
+	src, ok := callText(argAt(args, 0))
 	if !ok {
 		return makeNilErr(ctx, "invalid-arg", f, nil)
 	}
@@ -138,7 +143,7 @@ func escFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
 }
 
 func uscFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
-	src, ok := funcText(argAt(args, 0))
+	src, ok := callText(argAt(args, 0))
 	if !ok {
 		return makeNilErr(ctx, "invalid-arg", f, nil)
 	}
@@ -154,8 +159,8 @@ func uscFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
 }
 
 func encodeFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
-	src, okS := funcText(argAt(args, 0))
-	name, okN := funcText(argAt(args, 1))
+	src, okS := callText(argAt(args, 0))
+	name, okN := callText(argAt(args, 1))
 	if !okS || !okN {
 		return makeNilErr(ctx, "invalid-arg", f, nil)
 	}
@@ -166,8 +171,8 @@ func encodeFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
 }
 
 func decodeFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
-	src, okS := funcText(argAt(args, 0))
-	name, okN := funcText(argAt(args, 1))
+	src, okS := callText(argAt(args, 0))
+	name, okN := callText(argAt(args, 1))
 	if !okS || !okN {
 		return makeNilErr(ctx, "invalid-arg", f, nil)
 	}
@@ -182,9 +187,9 @@ func decodeFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
 }
 
 func repFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
-	src, okS := funcText(argAt(args, 0))
-	pat, okP := funcText(argAt(args, 1))
-	sub, okU := funcText(argAt(args, 2))
+	src, okS := callText(argAt(args, 0))
+	pat, okP := callText(argAt(args, 1))
+	sub, okU := callText(argAt(args, 2))
 	if !okS || !okP || !okU {
 		return makeNilErr(ctx, "invalid-arg", f, nil)
 	}
@@ -211,7 +216,7 @@ func repFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
 }
 
 func splitFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
-	src, ok := funcText(argAt(args, 0))
+	src, ok := callText(argAt(args, 0))
 	if !ok {
 		return makeNilErr(ctx, "invalid-arg", f, nil)
 	}
@@ -220,7 +225,7 @@ func splitFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 	// asymmetry with rep is deliberate: splitting is usually on a
 	// literal, replacing is usually by pattern, and it removes the trap
 	// where split(v, ".") silently cuts between every character.
-	sep := argAt(args, 1)
+	sep := unpref(argAt(args, 1))
 	var fields []string
 
 	if lit, isText := funcText(sep); isText {

@@ -145,7 +145,11 @@ func joinBag(ctx *Ctx, f *FuncVal, base []string, data, sep Val) Val {
 
 	sepText := ""
 	if nil != sep {
-		sepText, _ = joinTextOf(sep)
+		text, ok := callText(sep)
+		if !ok {
+			return makeNilErrFull(ctx, "invalid-arg", f, nil, "join", nil)
+		}
+		sepText = text
 	}
 
 	parts := []string{}

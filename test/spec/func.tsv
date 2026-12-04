@@ -300,6 +300,7 @@ case-range-astral	gen	a:upper("a😀b",2,1)	{"a":"a😀B"}
 # one.
 case-range-on-number	errc	a:upper(1.1,0,1)	invalid-arg
 case-range-on-number-lower	errc	a:lower(1.1,0,1)	invalid-arg
+case-range-on-pref-number	errc	a:upper(*1.1,0,1)	invalid-arg
 case-range-bad-index	errc	a:upper("foo",true)	func_arg
 # A BIGINTEGER INDEX IS AN INDEX, declared as `key`'s level already is:
 # a position in a string is small by construction, or it clamps.
@@ -309,10 +310,22 @@ case-range-bigint-index-at-the-largest	gen	a:upper("foo",0d9223372036854775807)	
 case-range-bigint-index-at-the-smallest	gen	a:upper("foo",-0d9223372036854775808)	{"a":"foo"}
 case-range-bigint-length-at-the-largest	gen	a:upper("foo",0d1,0d9223372036854775807)	{"a":"fOO"}
 case-range-bigint-length-past-a-safe-number	gen	a:lower("FOO",0d1,0d9007199254740993)	{"a":"Foo"}
-# EVERY WAY AN ARGUMENT CAN FAIL TO BE AN INDEX. A preference reaches
-# the call with nothing for the signature gate to check, and a
-# biginteger past int64 is not a position in any string.
-case-range-pref-index	errc	a:upper("foo",*1)	invalid-arg
+# A DEFAULT IS ITS VALUE TO upper AND lower, as an operand of `+` is,
+# and so is a term whose arms all hold one value: the text and each end
+# of a range read by value.
+case-pref-text	gen	a:upper(*"foo")	{"a":"FOO"}
+case-one-value-text	gen	a:lower(*"FOO"|"FOO")	{"a":"foo"}
+case-range-pref-index	gen	a:upper("foo",*1)	{"a":"fOO"}
+case-range-pref-length	gen	a:lower("FOO",0,*1)	{"a":"fOO"}
+# A choice whose arms differ is no one value, and a default of another
+# kind is refused as its value is.
+case-pref-choice-text	errc	a:upper(*"foo"|string)	invalid-arg
+case-pref-not-text	errc	a:upper(*true)	invalid-arg
+# EVERY WAY AN ARGUMENT CAN FAIL TO BE AN INDEX. A choice, or a default
+# of another kind, reaches the call with nothing for the signature gate
+# to check, and a biginteger past int64 is not a position in any string.
+case-range-choice-index	errc	a:upper("foo",*1|integer)	invalid-arg
+case-range-pref-bad-index	errc	a:upper("foo",*"x")	invalid-arg
 case-range-huge-index	errc	a:upper("foo",0d99999999999999999999,1)	invalid-arg
 case-range-bigint-index-past-the-largest	errc	a:upper("foo",0d9223372036854775808)	invalid-arg
 case-range-bigint-index-below-the-smallest	errc	a:upper("foo",-0d9223372036854775809)	invalid-arg

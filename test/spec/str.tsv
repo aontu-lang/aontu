@@ -204,6 +204,26 @@ split-sep-number	errc	o: split("a,b", 1)\n	split_sep
 split-sep-list	errc	o: split("a", [1])\n	split_sep
 split-source-not-a-string	errc	o: split(1, ",")\n	func_arg
 split-source-preference	errc	o: split(*1|integer, ",")\n	invalid-arg
+# A DEFAULT IS ITS VALUE TO EVERY ARGUMENT, and so is a term whose arms
+# all hold one value: these calls read an argument by value, as `+`
+# reads an operand. A choice whose arms differ is refused, as the
+# `*1|integer` rows above are, and a default of the wrong kind is
+# refused as its value is.
+esc-source-default	gens	o: esc(*"a<b", xml)\n	{"o":"a&lt;b"}
+esc-variant-default	gens	o: esc("a<b", *xml)\n	{"o":"a&lt;b"}
+esc-source-one-value	gens	o: esc(*"a<b" | "a<b", xml)\n	{"o":"a&lt;b"}
+esc-source-default-not-a-string	errc	o: esc(*1)\n	invalid-arg
+esc-variant-default-unknown	errc	o: esc("a", *pascal)\n	esc_variant
+usc-source-default	gens	o: usc(*"a&lt;b", xml)\n	{"o":"a<b"}
+usc-source-default-malformed	errc	o: usc(*"a&b", xml)\n	usc_malformed
+rep-source-default	gens	o: rep(*"abc", "b", "x")\n	{"o":"axc"}
+rep-pattern-and-sub-default	gens	o: rep("abc", *"b", *"x")\n	{"o":"axc"}
+rep-pattern-default-not-a-string	errc	o: rep("abc", *1, "x")\n	invalid-arg
+split-source-default	gens	o: split(*"a,b", ",")\n	{"o":["a","b"]}
+split-sep-default	gens	o: split("a,b", *",")\n	{"o":["a","b"]}
+split-sep-default-pattern	gens	o: split("a1b", *re("[0-9]"))\n	{"o":["a","b"]}
+split-sep-default-number	errc	o: split("a,b", *1)\n	split_sep
+split-sep-choice	errc	o: split("a,b", *"," | string)\n	split_sep
 # THE CHAIN THE DESIGN NAMES: a generator derives names as much as it
 # interpolates them, and these are the steps that get from a pin to the
 # words a derived name is built out of.

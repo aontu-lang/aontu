@@ -17,8 +17,9 @@ each does for any choice. Two preferred arms of one rank left are a
 clash, and two of different ranks a choice. Under `+` through a path and
 in place, on either side; under `add`, a fold and `sort`; over strings
 under `+`, `join`, as a member and as the separator, and `upper`, which
-refuses a default whatever it is beside; and against data that takes the
-default, overrides it and refuses the sum. -/
+reads the one arm a meet leaves and refuses a choice as a call on
+numbers does; and against data that takes the default, overrides it and
+refuses the sum. -/
 def prefOperandCases : List (Decls × Val × Data) :=
   let pl (a b : Val) : Val := .call .plus [a, b]
   let px : Val := p ["p"]

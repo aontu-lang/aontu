@@ -34,12 +34,12 @@ func translateFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
 		return makeNilErrFull(ctx, "invalid-arg", f, nil, "arity", nil)
 	}
 
-	src, ok := stringPeg(args[0])
+	src, ok := callText(args[0])
 	if !ok {
 		return makeNilErrFull(ctx, "invalid-arg", f, args[0], "src", nil)
 	}
 
-	fromText, ok := stringPeg(args[1])
+	fromText, ok := callText(args[1])
 	if !ok {
 		return makeNilErrFull(ctx, "invalid-arg", f, args[1], "from", nil)
 	}
@@ -50,7 +50,7 @@ func translateFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
 
 	to := []rune{}
 	if 3 == len(args) {
-		toText, ok := stringPeg(args[2])
+		toText, ok := callText(args[2])
 		if !ok {
 			return makeNilErrFull(ctx, "invalid-arg", f, args[2], "to", nil)
 		}

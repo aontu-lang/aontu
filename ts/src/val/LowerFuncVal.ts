@@ -16,6 +16,7 @@ import { makeNilErr } from '../err'
 import { makeScalarLike } from '../val/valutil'
 import { Decimal } from '../val/Decimal'
 import { caseRange, rangeArg } from './caserange'
+import { operandOf } from './operand'
 
 
 import { FuncBaseVal } from './FuncBaseVal'
@@ -46,16 +47,16 @@ class LowerFuncVal extends FuncBaseVal {
     // value, as the Go port does — reading .peg off nothing threw a
     // TypeError that the unifier could only report as an opaque
     // internal error.
-    const arg = args?.[0]
+    const arg = operandOf(args?.[0])
     const oldpeg = arg?.peg
 
-    const start = rangeArg(args?.[1])
-    const len = rangeArg(args?.[2])
+    const start = rangeArg(operandOf(args?.[1]))
+    const len = rangeArg(operandOf(args?.[2]))
     const ranged = undefined !== start || undefined !== len
     if (ranged &&
       (Number.isNaN(start as number) || Number.isNaN(len as number) ||
         'string' !== typeof oldpeg)) {
-      return this.place(makeNilErr(ctx, 'invalid-arg', arg))
+      return this.place(makeNilErr(ctx, 'invalid-arg', args?.[0]))
     }
     const peg = 'string' === typeof oldpeg ?
       caseRange(oldpeg, start ?? 0, len ?? -1, false) :

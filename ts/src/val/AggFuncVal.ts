@@ -20,7 +20,7 @@ import { cmpNumeric } from './numcmp'
 import { cmpCodePoint } from '../keyorder'
 import { memberVals } from './members'
 import { plusText } from './PlusOpVal'
-import { operandOf } from './operand'
+import { operandOf, textOf } from './operand'
 
 
 type AggOp = 'sum' | 'least' | 'greatest'
@@ -465,7 +465,11 @@ class JoinFuncVal extends FuncBaseVal {
 
     let sep = ''
     if (1 < args.length) {
-      sep = operandOf(args[1]).peg
+      const text = textOf(args[1])
+      if (undefined === text) {
+        return this.place(makeNilErr(ctx, 'invalid-arg', this, undefined, 'join'))
+      }
+      sep = text
     }
 
     const parts: string[] = []

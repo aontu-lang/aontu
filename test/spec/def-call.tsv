@@ -930,9 +930,9 @@ x869	verdict	v: upper("foo", 9007199254740992)	v: "foo"	{"verdict":"valid","opts
 x870	verdict	v: upper("foo", 1.0)	v: "fOO"	{"verdict":"error"}
 x871	verdict	v: upper("foo", 1.0)	v: "fOO"	{"verdict":"error","opts":{"noFill":true}}
 x872	verdict	v: upper("foo", 1.0)	v: "fOO"	{"verdict":"error","opts":{"partial":true}}
-x873	verdict	v: upper("foo", *(1))	v: "fOO"	{"verdict":"error"}
-x874	verdict	v: upper("foo", *(1))	v: "fOO"	{"verdict":"error","opts":{"noFill":true}}
-x875	verdict	v: upper("foo", *(1))	v: "fOO"	{"verdict":"error","opts":{"partial":true}}
+x873	verdict	v: upper("foo", *(1))	v: "fOO"	{"verdict":"valid"}
+x874	verdict	v: upper("foo", *(1))	v: "fOO"	{"verdict":"valid","opts":{"noFill":true}}
+x875	verdict	v: upper("foo", *(1))	v: "fOO"	{"verdict":"valid","opts":{"partial":true}}
 x876	verdict	v: upper("foo", integer)	v: "foo"	{"verdict":"error"}
 x877	verdict	v: upper("foo", integer)	v: "foo"	{"verdict":"error","opts":{"noFill":true}}
 x878	verdict	v: upper("foo", integer)	v: "foo"	{"verdict":"error","opts":{"partial":true}}
@@ -942,9 +942,9 @@ x881	verdict	v: upper("foo", meta(1, {}))	v: "fOO"	{"verdict":"valid","opts":{"p
 x882	verdict	v: upper(meta("a", {}))	v: "A"	{"verdict":"valid"}
 x883	verdict	v: upper(meta("a", {}))	v: "A"	{"verdict":"valid","opts":{"noFill":true}}
 x884	verdict	v: upper(meta("a", {}))	v: "A"	{"verdict":"valid","opts":{"partial":true}}
-x885	verdict	v: upper(*("a"))	v: "A"	{"verdict":"error"}
-x886	verdict	v: upper(*("a"))	v: "A"	{"verdict":"error","opts":{"noFill":true}}
-x887	verdict	v: upper(*("a"))	v: "A"	{"verdict":"error","opts":{"partial":true}}
+x885	verdict	v: upper(*("a"))	v: "A"	{"verdict":"valid"}
+x886	verdict	v: upper(*("a"))	v: "A"	{"verdict":"valid","opts":{"noFill":true}}
+x887	verdict	v: upper(*("a"))	v: "A"	{"verdict":"valid","opts":{"partial":true}}
 x888	verdict	v: upper(("a") | ("b"))	v: "A"	{"verdict":"error"}
 x889	verdict	v: upper(("a") | ("b"))	v: "A"	{"verdict":"error","opts":{"noFill":true}}
 x890	verdict	v: upper(("a") | ("b"))	v: "A"	{"verdict":"error","opts":{"partial":true}}
@@ -1104,9 +1104,9 @@ x1043	verdict	v: translate(string, "a")	v: "a"	{"verdict":"error","opts":{"parti
 x1044	verdict	v: translate(meta("abc", {}), "a", "x")	v: "xbc"	{"verdict":"valid"}
 x1045	verdict	v: translate(meta("abc", {}), "a", "x")	v: "xbc"	{"verdict":"valid","opts":{"noFill":true}}
 x1046	verdict	v: translate(meta("abc", {}), "a", "x")	v: "xbc"	{"verdict":"valid","opts":{"partial":true}}
-x1047	verdict	v: translate(*("abc"), "a", "x")	v: "xbc"	{"verdict":"error"}
-x1048	verdict	v: translate(*("abc"), "a", "x")	v: "xbc"	{"verdict":"error","opts":{"noFill":true}}
-x1049	verdict	v: translate(*("abc"), "a", "x")	v: "xbc"	{"verdict":"error","opts":{"partial":true}}
+x1047	verdict	v: translate(*("abc"), "a", "x")	v: "xbc"	{"verdict":"valid"}
+x1048	verdict	v: translate(*("abc"), "a", "x")	v: "xbc"	{"verdict":"valid","opts":{"noFill":true}}
+x1049	verdict	v: translate(*("abc"), "a", "x")	v: "xbc"	{"verdict":"valid","opts":{"partial":true}}
 x1050	verdict	v: translate("abc", "a", meta("x", {}))	v: "xbc"	{"verdict":"valid"}
 x1051	verdict	v: translate("abc", "a", meta("x", {}))	v: "xbc"	{"verdict":"valid","opts":{"noFill":true}}
 x1052	verdict	v: translate("abc", "a", meta("x", {}))	v: "xbc"	{"verdict":"valid","opts":{"partial":true}}
@@ -1257,9 +1257,9 @@ x1196	verdict	v: esc(string)	v: "a"	{"verdict":"error","opts":{"partial":true}}
 x1197	verdict	v: esc(meta("a", {}))	v: "a"	{"verdict":"valid"}
 x1198	verdict	v: esc(meta("a", {}))	v: "a"	{"verdict":"valid","opts":{"noFill":true}}
 x1199	verdict	v: esc(meta("a", {}))	v: "a"	{"verdict":"valid","opts":{"partial":true}}
-x1200	verdict	v: esc(*("a"))	v: "a"	{"verdict":"error"}
-x1201	verdict	v: esc(*("a"))	v: "a"	{"verdict":"error","opts":{"noFill":true}}
-x1202	verdict	v: esc(*("a"))	v: "a"	{"verdict":"error","opts":{"partial":true}}
+x1200	verdict	v: esc(*("a"))	v: "a"	{"verdict":"valid"}
+x1201	verdict	v: esc(*("a"))	v: "a"	{"verdict":"valid","opts":{"noFill":true}}
+x1202	verdict	v: esc(*("a"))	v: "a"	{"verdict":"valid","opts":{"partial":true}}
 x1203	verdict	v: esc("a'", meta("sq", {}))	v: "a\\\\'"	{"verdict":"valid"}
 x1204	verdict	v: esc("a'", meta("sq", {}))	v: "a\\\\'"	{"verdict":"valid","opts":{"noFill":true}}
 x1205	verdict	v: esc("a'", meta("sq", {}))	v: "a\\\\'"	{"verdict":"valid","opts":{"partial":true}}
@@ -1443,12 +1443,12 @@ x1382	verdict	v: split(meta("a,b", {}), ",")	v: ["a", "b"]	{"verdict":"valid","o
 x1383	verdict	v: split("a,b", meta(",", {}))	v: ["a", "b"]	{"verdict":"valid"}
 x1384	verdict	v: split("a,b", meta(",", {}))	v: ["a", "b"]	{"verdict":"valid","opts":{"noFill":true}}
 x1385	verdict	v: split("a,b", meta(",", {}))	v: ["a", "b"]	{"verdict":"valid","opts":{"partial":true}}
-x1386	verdict	v: split(*("a,b"), ",")	v: ["a", "b"]	{"verdict":"error"}
-x1387	verdict	v: split(*("a,b"), ",")	v: ["a", "b"]	{"verdict":"error","opts":{"noFill":true}}
-x1388	verdict	v: split(*("a,b"), ",")	v: ["a", "b"]	{"verdict":"error","opts":{"partial":true}}
-x1389	verdict	v: split("a,b", *(","))	v: ["a", "b"]	{"verdict":"error"}
-x1390	verdict	v: split("a,b", *(","))	v: ["a", "b"]	{"verdict":"error","opts":{"noFill":true}}
-x1391	verdict	v: split("a,b", *(","))	v: ["a", "b"]	{"verdict":"error","opts":{"partial":true}}
+x1386	verdict	v: split(*("a,b"), ",")	v: ["a", "b"]	{"verdict":"valid"}
+x1387	verdict	v: split(*("a,b"), ",")	v: ["a", "b"]	{"verdict":"valid","opts":{"noFill":true}}
+x1388	verdict	v: split(*("a,b"), ",")	v: ["a", "b"]	{"verdict":"valid","opts":{"partial":true}}
+x1389	verdict	v: split("a,b", *(","))	v: ["a", "b"]	{"verdict":"valid"}
+x1390	verdict	v: split("a,b", *(","))	v: ["a", "b"]	{"verdict":"valid","opts":{"noFill":true}}
+x1391	verdict	v: split("a,b", *(","))	v: ["a", "b"]	{"verdict":"valid","opts":{"partial":true}}
 x1392	verdict	v: split("a")	v: ["a"]	{"verdict":"error"}
 x1393	verdict	v: split("a")	v: ["a"]	{"verdict":"error","opts":{"noFill":true}}
 x1394	verdict	v: split("a")	v: ["a"]	{"verdict":"error","opts":{"partial":true}}
@@ -1560,9 +1560,9 @@ x1499	verdict	v: rep("a1", meta("1", {}), "_")	v: "a_"	{"verdict":"valid","opts"
 x1500	verdict	v: rep("a1", "1", meta("_", {}))	v: "a_"	{"verdict":"valid"}
 x1501	verdict	v: rep("a1", "1", meta("_", {}))	v: "a_"	{"verdict":"valid","opts":{"noFill":true}}
 x1502	verdict	v: rep("a1", "1", meta("_", {}))	v: "a_"	{"verdict":"valid","opts":{"partial":true}}
-x1503	verdict	v: rep(*("a1"), "1", "_")	v: "a_"	{"verdict":"error"}
-x1504	verdict	v: rep(*("a1"), "1", "_")	v: "a_"	{"verdict":"error","opts":{"noFill":true}}
-x1505	verdict	v: rep(*("a1"), "1", "_")	v: "a_"	{"verdict":"error","opts":{"partial":true}}
+x1503	verdict	v: rep(*("a1"), "1", "_")	v: "a_"	{"verdict":"valid"}
+x1504	verdict	v: rep(*("a1"), "1", "_")	v: "a_"	{"verdict":"valid","opts":{"noFill":true}}
+x1505	verdict	v: rep(*("a1"), "1", "_")	v: "a_"	{"verdict":"valid","opts":{"partial":true}}
 x1506	verdict	v: rep("a", "a")	v: "a"	{"verdict":"error"}
 x1507	verdict	v: rep("a", "a")	v: "a"	{"verdict":"error","opts":{"noFill":true}}
 x1508	verdict	v: rep("a", "a")	v: "a"	{"verdict":"error","opts":{"partial":true}}
@@ -1707,9 +1707,9 @@ x1646	verdict	v: nom("a", "pascal", [1])	v: "A"	{"verdict":"error","opts":{"part
 x1647	verdict	v: nom(string)	v: "a"	{"verdict":"error"}
 x1648	verdict	v: nom(string)	v: "a"	{"verdict":"error","opts":{"noFill":true}}
 x1649	verdict	v: nom(string)	v: "a"	{"verdict":"error","opts":{"partial":true}}
-x1650	verdict	v: nom(*("user_id"), "pascal")	v: "UserId"	{"verdict":"error"}
-x1651	verdict	v: nom(*("user_id"), "pascal")	v: "UserId"	{"verdict":"error","opts":{"noFill":true}}
-x1652	verdict	v: nom(*("user_id"), "pascal")	v: "UserId"	{"verdict":"error","opts":{"partial":true}}
+x1650	verdict	v: nom(*("user_id"), "pascal")	v: "UserId"	{"verdict":"valid"}
+x1651	verdict	v: nom(*("user_id"), "pascal")	v: "UserId"	{"verdict":"valid","opts":{"noFill":true}}
+x1652	verdict	v: nom(*("user_id"), "pascal")	v: "UserId"	{"verdict":"valid","opts":{"partial":true}}
 x1653	verdict	v: nom(meta("user_id", {}), "pascal")	v: "UserId"	{"verdict":"valid"}
 x1654	verdict	v: nom(meta("user_id", {}), "pascal")	v: "UserId"	{"verdict":"valid","opts":{"noFill":true}}
 x1655	verdict	v: nom(meta("user_id", {}), "pascal")	v: "UserId"	{"verdict":"valid","opts":{"partial":true}}
@@ -4873,9 +4873,9 @@ ec92	verdict	v: encode(meta("k", {}), "hex")	v: "6b"	{"verdict":"valid","opts":{
 ec93	verdict	v: encode("k", meta("hex", {}))	v: "6b"	{"verdict":"valid"}
 ec94	verdict	v: encode("k", meta("hex", {}))	v: "6b"	{"verdict":"valid","opts":{"noFill":true}}
 ec95	verdict	v: encode("k", meta("hex", {}))	v: "6b"	{"verdict":"valid","opts":{"partial":true}}
-ec96	verdict	v: encode(*("k"), "hex")	v: "6b"	{"verdict":"error"}
-ec97	verdict	v: encode(*("k"), "hex")	v: "6b"	{"verdict":"error","opts":{"noFill":true}}
-ec98	verdict	v: encode(*("k"), "hex")	v: "6b"	{"verdict":"error","opts":{"partial":true}}
+ec96	verdict	v: encode(*("k"), "hex")	v: "6b"	{"verdict":"valid"}
+ec97	verdict	v: encode(*("k"), "hex")	v: "6b"	{"verdict":"valid","opts":{"noFill":true}}
+ec98	verdict	v: encode(*("k"), "hex")	v: "6b"	{"verdict":"valid","opts":{"partial":true}}
 ec99	verdict	v: decode("aGVsbG8=", "base64")	v: "hello"	{"verdict":"valid"}
 ec100	verdict	v: decode("aGVsbG8=", "base64")	v: "hello"	{"verdict":"valid","opts":{"noFill":true}}
 ec101	verdict	v: decode("aGVsbG8=", "base64")	v: "hello"	{"verdict":"valid","opts":{"partial":true}}

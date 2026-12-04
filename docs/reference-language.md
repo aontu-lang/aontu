@@ -3744,7 +3744,7 @@ x:upper(0d1.1) & biginteger → error   (rounding does not change the leaf)
 A bigdecimal result is still a bigdecimal, so it keeps the one decimal
 place its leaf always renders, even when the value is whole.
 
-The definition computes `upper` and `lower` as `caseOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean). A number with no range rounds up or down in its own leaf, exactly, by `Number.round` in [`spec/Aontu/Arith.lean`](../spec/Aontu/Arith.lean). A string converts the run of code points `caseSpan` selects as a whole and keeps the rest as it stands. The case conversion itself belongs to `Host` in [`spec/Aontu/Admits.lean`](../spec/Aontu/Admits.lean), which the definition leaves to the engines as it leaves patterns and formats. Both engines apply Unicode's default case conversion, and the version of their tables can differ. A range argument reads through its riders as an `integer`, or as a `biginteger` that 64 bits hold. The TypeScript engine refuses a `biginteger` index from 2^53 on, which [#439](https://github.com/aontu-lang/aontu/issues/439) tracks.
+The definition computes `upper` and `lower` as `caseOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean). A number with no range rounds up or down in its own leaf, exactly, by `Number.round` in [`spec/Aontu/Arith.lean`](../spec/Aontu/Arith.lean). A string converts the run of code points `caseSpan` selects as a whole and keeps the rest as it stands. The case conversion itself belongs to `Host` in [`spec/Aontu/Admits.lean`](../spec/Aontu/Admits.lean), which the definition leaves to the engines as it leaves patterns and formats. Both engines apply Unicode's default case conversion, and the version of their tables can differ. Each argument reads through its riders first, then by value, as an operand of `+` does, `Val.operand`: a default is its value, and so is any term whose arms all hold one value. A range argument is an `integer`, or a `biginteger` that 64 bits hold. The TypeScript engine refuses a `biginteger` index from 2^53 on, which [#439](https://github.com/aontu-lang/aontu/issues/439) tracks.
 
 ### Composing calls
 
@@ -3763,6 +3763,17 @@ f: *upper(foo)
 ```json
 {"a":"ABCdef","b":3,"c":"foo","d":"FOO","e":["a","b"],"f":"FOO"}
 ```
+
+A call reads a default as its value. Over `c: *"foo"`, `upper($.c)` is
+`"FOO"`. The same holds over any term whose arms all hold one value,
+such as `*"foo" | "foo"` or `*"foo" & **"foo"`, whether a document
+writes it or a meet leaves it. Every argument of a call on text reads
+so: the text, a range, a variant, a name, a pattern, a replacement, a
+separator, a style, and an acronym list. A choice whose arms differ is
+no one value. A call on text refuses `*"foo" | string`, as a call on
+numbers does, where `+` and `join` wait for data to make the choice.
+Rows tv0 on of `test/spec/def-path.tsv` hold each argument of each call
+on text.
 
 ## Arithmetic: `add` `sub` `mul` `div` `mod` `rem`
 

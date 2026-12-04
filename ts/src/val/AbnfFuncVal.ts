@@ -13,6 +13,7 @@ import { ListVal } from './ListVal'
 import { ConjunctVal } from './ConjunctVal'
 import { makeNilErr } from '../err'
 import { compileGrammar, parseWith } from '../grammar'
+import { operandOf } from './operand'
 
 
 class AbnfFuncVal extends FuncBaseVal {
@@ -31,7 +32,7 @@ class AbnfFuncVal extends FuncBaseVal {
   }
 
   resolve(ctx: AontuContext, args: Val[]): Val {
-    const a: any = args[0]
+    const a: any = operandOf(args[0])
 
     // Not an arity check: the arity and signature gates run first, so
     // what reaches here is a nil argument, which both pass over.
@@ -98,7 +99,7 @@ class ParseFuncVal extends FuncBaseVal {
 
     this.driveStagedArgs(ctx, 1)
 
-    const g: any = this.peg[0]
+    const g: any = operandOf(this.peg[0])
     if ('string' !== typeof g?.peg) {
       return this.residuate(peer, ctx)
     }
@@ -153,8 +154,8 @@ class ParseFuncVal extends FuncBaseVal {
 
 
   resolve(ctx: AontuContext, args: Val[]): Val {
-    const g: any = args[0]
-    const v: any = args[1]
+    const g: any = operandOf(args[0])
+    const v: any = operandOf(args[1])
 
     // Not an arity check: see the abnf twin above.
     if ('string' !== typeof g?.peg || 'string' !== typeof v?.peg) {
