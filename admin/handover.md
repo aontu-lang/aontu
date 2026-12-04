@@ -198,6 +198,10 @@ Each was found on the way to something else, and none is in an issue.
    another node, which the review of the tenth pull request found.
 19. **The `web/` playground bundle carries the old `alias_not_toplevel`
    hint**, a generated snapshot RP2 left as it was.
+   Fixed: ruling 113; the bundle and the page are rebuilt from the
+   current `ts/dist` by `node build.mjs` in `web/build`, and the smoke
+   run's sandbox gains `structuredClone`, which the engine now calls and
+   every browser has, so `node smoke.mjs` passes all its checks.
 20. **The definition's build of `spec/Oracle/PathsSources.lean` peaks near
    13 GB of memory**, so one Lean build runs at a time, with nothing
    heavy beside it.

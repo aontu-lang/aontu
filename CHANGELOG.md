@@ -8,6 +8,14 @@ each change affects.
 
 ## Unreleased
 
+### The web playground carries the current engine
+
+Ruling 113. `web/aontu-bundle.js` and `web/playground.html` are rebuilt
+from the current TypeScript build, so the playground's hints, the
+`alias_not_toplevel` hint among them, are the engine's. The smoke run
+gives its sandbox `structuredClone`, as a browser does, since the
+engine now calls it.
+
 ### `model why` rows can name a fixture
 
 Ruling 113, both test runners. A `why` row's golden could not name an
