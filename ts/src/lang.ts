@@ -2183,6 +2183,11 @@ function rootPaths(root: Val): void {
     if (undefined !== depth && depth < at.length) {
       v.absolute = false
       v.froot = at.slice(0, at.length - depth)
+      v.fdepth = depth
+      // `landing` reads a template's path, which keeps its `&`, as standing short of the member.
+      if (v.froot.includes('&')) {
+        v.path = [...at]
+      }
     }
     FILE_DEPTH.delete(v)
   })
@@ -2203,8 +2208,26 @@ function eachRef(v: any, at: string[], fn: (ref: RefVal, at: string[]) => void):
     }
   }
   else if (true === v?.isVal) {
+    // First: a reference is placed at its first visit, so a template's `&` wins over the plain walk.
+    for (const tmpl of generated(v)) {
+      eachRef(tmpl, [...at, '&'], fn)
+    }
     walkVals(v, (kid: any) => kid === v || (eachRef(kid, at, fn), false), new Set())
   }
+}
+
+
+// The templates a generator instantiates at each member it makes: each and pack's template, emit's body pieces.
+function generated(v: any): Val[] {
+  if (true === v.isEachFunc || true === v.isPackFunc) {
+    return v.peg.slice(1, 2)
+  }
+  if (true !== v.isEmitFunc) {
+    return []
+  }
+  const table: any = v.peg[1]
+  const maps: any[] = true === table.isList ? table.peg : [table]
+  return maps.flatMap((m: any) => true === m.isMap && true === m.peg.body?.isList ? m.peg.body.peg : [])
 }
 
 

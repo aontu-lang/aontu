@@ -705,10 +705,11 @@ func (rv *RefVal) heldSelf(ctx *Ctx) bool {
 }
 
 func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
-	if rv.isPrefixPath() && !rv.heldSelf(ctx) {
+	pegged := rv.pegged()
+	if isPrefixPath(pegged, rv.path) && !rv.heldSelf(ctx) {
 		degenerate := 0 == len(rv.path)
-		target := make([]string, 0, len(rv.peg))
-		for _, p := range rv.peg {
+		target := make([]string, 0, len(pegged))
+		for _, p := range pegged {
 			seg, ok := p.(string)
 			if !ok || "" == seg {
 				degenerate = true
@@ -1005,12 +1006,24 @@ func (rv *RefVal) plainRefPath() []string {
 	return reduced
 }
 
+// The written segments, after the root of the file a filed path is written in.
+func (rv *RefVal) pegged() []any {
+	if !rv.filed {
+		return rv.peg
+	}
+	out := []any{}
+	for _, seg := range rv.scope(rv.path) {
+		out = append(out, seg)
+	}
+	return append(out, rv.peg...)
+}
+
 // isPrefixPath reports whether the reference path is a prefix of this
 // node's own path (a self/ancestor cycle).
-func (rv *RefVal) isPrefixPath() bool {
-	if len(rv.peg) > 0 && 0 == len(rv.path) {
+func isPrefixPath(peg []any, path []string) bool {
+	if len(peg) > 0 && 0 == len(path) {
 		allEmpty := true
-		for _, p := range rv.peg {
+		for _, p := range peg {
 			if s, ok := p.(string); !ok || s != "" {
 				allEmpty = false
 				break
@@ -1020,12 +1033,12 @@ func (rv *RefVal) isPrefixPath() bool {
 			return true
 		}
 	}
-	if len(rv.peg) == 0 || len(rv.peg) > len(rv.path) {
+	if len(peg) == 0 || len(peg) > len(path) {
 		return false
 	}
-	for i, p := range rv.peg {
+	for i, p := range peg {
 		s, ok := p.(string)
-		if !ok || s != rv.path[i] {
+		if !ok || s != path[i] {
 			return false
 		}
 	}
@@ -1119,14 +1132,15 @@ func (rv *RefVal) scope(place []string) []string {
 	return cp(place[:max(0, len(place)-1)])
 }
 
-// A copy moved off the member a template's include landed at keeps naming that member.
-func landing(froot []string, from, to []string) []string {
-	if nil == froot {
+// A copy moved off the member a template's include landed at keeps naming that member; only a path at the instance's depth stands on one.
+func landing(rv *RefVal, to []string) []string {
+	if nil == rv.froot {
 		return nil
 	}
-	out := cp(froot)
-	for i, seg := range froot {
-		if "&" == seg && i < len(from) && "&" != from[i] && (i > len(to) || !slices.Equal(from[:i], to[:i])) {
+	from := rv.path
+	out := cp(rv.froot)
+	for i, seg := range rv.froot {
+		if "&" == seg && len(from) == len(rv.froot)+rv.fileDepth && "&" != from[i] && (len(from) < len(to) || !slices.Equal(from[:i+1], to[:i+1])) {
 			out[i] = from[i]
 		}
 	}

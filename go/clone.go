@@ -14,7 +14,7 @@ func itoa(i int) string { return strconv.Itoa(i) }
 // detection.
 func setPaths(v Val, path []string) {
 	if rv, ok := v.(*RefVal); ok {
-		rv.froot = landing(rv.froot, rv.path, path)
+		rv.froot = landing(rv, path)
 	}
 	v.setvpath(path)
 	switch n := v.(type) {
@@ -337,7 +337,7 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		out.dc = n.dc
 		out.site.sp = n.site.sp
 		out.path = overlayPath(path, n.path)
-		out.froot = landing(n.froot, n.path, out.path)
+		out.froot = landing(n, out.path)
 		copyMarks(out, n)
 		out.peg = append([]any{}, n.peg...)
 		return out

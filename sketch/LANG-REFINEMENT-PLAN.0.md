@@ -2609,6 +2609,19 @@ Choices settled in the building:
 - **`def-path.tsv` rows lf51 to lf53** (`refs.aontu` under `r`) are now
   `valid` in both engines; the definition's side moves them.
 
+Three fixes followed review, in both engines. `landing` compares
+through the member segment, so a copy from one member of a spread to
+another keeps the first member's reading, and it reads a path as an
+instance's only at the instance's depth (`fdepth` in TypeScript,
+`fileDepth` in Go), which keeps nested templates apart. `find` checks
+for recursion against the file-scoped target, so a file under a key
+equal to its first `$` segment is no longer `recursion_unexpanded`. The
+depth walk (`eachRef`, `generated`) gives an `each` or `pack` template
+and an `emit` body's piece the member marker `&`, at every level of
+nesting; `filter` and `apply` need none, since a filter's included
+condition and its written twin answer alike and `apply` instantiates at
+the call's own place.
+
 RP2 will need the declarations and destructure heads of a file read in
 the file: an alias body hoisted to the root is stamped with its depth
 in the file, so its `$` paths need the file's landing too. RP3 will

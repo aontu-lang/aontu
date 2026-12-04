@@ -309,6 +309,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
         this.global = false;
         // A `$` path from a file included below the top: where the file landed, `&` where a template's member stands.
         this.froot = undefined;
+        this.fdepth = 0;
         this.peg = [];
         // The field initialiser (absolute = false) has just run, so only
         // the spec can carry absoluteness in (RefVal.clone re-passes it).
@@ -432,11 +433,12 @@ class RefVal extends FeatureVal_1.FeatureVal {
         // Check if self.path starts with peg (cycle detection).
         // Element-by-element comparison avoids string join+startsWith allocations.
         // A path a held value answers reads that value, not the place around it.
-        let isprefixpath = this.peg.length <= this.path.length &&
+        const pegged = undefined === this.froot ? this.peg : [...this.scope(), ...this.peg];
+        let isprefixpath = pegged.length <= this.path.length &&
             !(this.absolute && 0 < heldFrom(ctx, this.peg, 0));
         if (isprefixpath) {
-            for (let i = 0; i < this.peg.length; i++) {
-                if (this.peg[i] !== this.path[i]) {
+            for (let i = 0; i < pegged.length; i++) {
+                if (pegged[i] !== this.path[i]) {
                     isprefixpath = false;
                     break;
                 }
@@ -458,12 +460,12 @@ class RefVal extends FeatureVal_1.FeatureVal {
         if (isprefixpath) {
             let degenerate = 0 === this.path.length;
             let target = [];
-            for (let i = 0; i < this.peg.length && !degenerate; i++) {
-                if ('string' !== typeof this.peg[i] || '' === this.peg[i]) {
+            for (let i = 0; i < pegged.length && !degenerate; i++) {
+                if ('string' !== typeof pegged[i] || '' === pegged[i]) {
                     degenerate = true;
                     break;
                 }
-                target.push(this.peg[i]);
+                target.push(pegged[i]);
             }
             if (degenerate) {
                 out = (0, err_1.makeNilErr)(ctx, 'path_cycle', this);
@@ -820,7 +822,8 @@ class RefVal extends FeatureVal_1.FeatureVal {
         out.lands = this.lands;
         out.quoted = this.quoted;
         out.global = this.global;
-        out.froot = (0, Val_1.landing)(this.froot, this.path, out.path);
+        out.fdepth = this.fdepth;
+        out.froot = (0, Val_1.landing)(this, out.path);
         return out;
     }
     // THE KEY THIS REFERENCE RESOLVES AGAINST, or undefined for a path

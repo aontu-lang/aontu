@@ -553,11 +553,13 @@ Object.assign(Val.prototype, {
 })
 
 
-// A copy moved off the member a template's include landed at keeps naming that member.
-function landing(froot: string[] | undefined, from: any[], to: any[]): string[] | undefined {
-  return froot?.map((seg: string, i: number) =>
-    '&' === seg && i < from.length && '&' !== from[i] &&
-      from.slice(0, i).join('\u0000') !== to.slice(0, i).join('\u0000') ? String(from[i]) : seg)
+// A copy moved off the member a template's include landed at keeps naming that member; only a path at the instance's depth stands on one.
+function landing(ref: any, to: any[]): string[] | undefined {
+  const from: any[] = ref.path
+  return ref.froot?.map((seg: string, i: number) =>
+    '&' === seg && from.length === ref.froot.length + ref.fdepth && '&' !== from[i] &&
+      (from.length < to.length || from.slice(0, i + 1).join('\u0000') !== to.slice(0, i + 1).join('\u0000')) ?
+      String(from[i]) : seg)
 }
 
 
@@ -566,7 +568,7 @@ function repathInstance(v: any, path: string[]): void {
     return
   }
   if (true === v.isRef) {
-    v.froot = landing(v.froot, v.path, path)
+    v.froot = landing(v, path)
   }
   v.path = path
 

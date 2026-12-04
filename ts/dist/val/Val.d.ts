@@ -122,7 +122,7 @@ declare abstract class Val {
     inspect(d?: number): string;
     inspection(_d?: number): string;
 }
-declare function landing(froot: string[] | undefined, from: any[], to: any[]): string[] | undefined;
+declare function landing(ref: any, to: any[]): string[] | undefined;
 declare function repathInstance(v: any, path: string[]): void;
 declare function spreadId(cj: any): number;
 declare function empty(o: any): boolean;
