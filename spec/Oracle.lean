@@ -42,6 +42,7 @@ import Oracle.OwnLength
 import Oracle.SealedTemplate
 import Oracle.SealedValue
 import Oracle.SealedArrives
+import Oracle.SealedMade
 import Oracle.Records
 import Oracle.PlaceTop
 import Oracle.TemplateCopy
@@ -214,6 +215,22 @@ def pathRowsSealed : IO Unit := do
   IO.println "# where it stands, with `open()` over the place lifting a member's seal and"
   IO.println "# leaving the template's."
   pathRows "sw" sealedArrivesCases
+  IO.println "# A bare `close()` seals what a generator makes at its place (ruling 121,"
+  IO.println "# #1128), in rows sb0 on, as it seals a value written there: `each`, `pack`,"
+  IO.println "# `apply` and `maybe` beside the directive, on either side, against a key"
+  IO.println "# more, an element more and the value made; a literal or a validator beside"
+  IO.println "# the call; a bare `open()` at the place and `open(v)` around the call, which"
+  IO.println "# lift the seal from the members and leave the length; the directive and the"
+  IO.println "# call as a spread's template; a source the data gives; a path's copy of the"
+  IO.println "# place; a bare `close()` in the template a call writes; the directive beside"
+  IO.println "# `pref` and `super` over a path; and the directive last, after a literal, a"
+  IO.println "# call and a kind. Rows se0 on hold the same beside `filter` and beside a"
+  IO.println "# `match`, whose scrutinee the document or the data gives, and one that"
+  IO.println "# reads its own place: through a default the data overrides, a level down,"
+  IO.println "# a map the data gives in part, and a pattern that is a path; and, from"
+  IO.println "# se111 on, two of those selections with no directive."
+  pathRows "sb" sealedMadeCases
+  pathRows "se" sealedMadeSelectCases
 
 
 set_option maxRecDepth 2048 in

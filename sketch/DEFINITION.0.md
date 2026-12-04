@@ -4334,8 +4334,8 @@ until the phase that encodes it lands.
    changes what documents in use admit and the hash of such a
    document. The probes also found: two
    templates at one bag that share no value, which both ports refuse
-   with no member and the definition admits empty (#1164, for a
-   ruling); the hash form, which doesn't read back as itself
+   with no member and the definition admits empty (#1164, ruling
+   129); the hash form, which doesn't read back as itself
    for a member held open under `close()` or a sealed template with a
    level beneath (#1163); a list's template that names no declaration,
    which `hash` pins and `subsume` compares (#1165); `closed` naming
@@ -4347,7 +4347,7 @@ until the phase that encodes it lands.
    recursive name whose use of itself sits eight levels down, which
    both ports take for a plain one and seal (#1170); a path to a
    key the data can give, which the export writes as that key's
-   declared schema, sealed or not, with no loss (#1171, for a ruling);
+   declared schema, sealed or not, with no loss (#1171, ruling 130);
    and two checks that differ only by a seal, `contains` and `when`
    among them, which both ports read as one (#1172).
 120. **A call on text over a default a meet folds away.** Raised by
@@ -4408,8 +4408,55 @@ until the phase that encodes it lands.
    **Ruled 2026-12-03 (the project's owner): it seals them.** The
    value the place ends up with is the generated one, so a bare
    `close()` seals what a generator makes at its place, as ruling 98's
-   words have it. **Not yet built**: both ports and the definition
-   move. The four other items of #1128 follow ruling 98 as it stands.
+   words have it. **Built 2026-12-04** in the definition and both
+   engines: a bare `close()` waits for what `each`, `pack`, `apply`,
+   `maybe`, `filter`, `sort`, `pick`, `emit`, `match` and a `meta`
+   around one make at its place, and seals it with the other terms
+   there, on either side of the call or in a statement of its own.
+   Both engines hold `at` to it too, which the definition's reader
+   doesn't take. `open()` at the place and `open(v)` around the call
+   or its template lift the seal from the members and leave the
+   length. The definition keeps the directives on a term that still
+   holds a call to make (`Val.makesHere`, over `Val.isMaker`, in
+   `spec/Aontu/Alias.lean`): `restrictF` restricts nothing at such a
+   level, `Val.atPlace` and `Val.directedSpread` leave the directives
+   beside the term, `Val.settle` writes the directive beside the value
+   a call made, and `Decls.readR` and `Decls.readU`
+   (`spec/Aontu/Verdict.lean`) read the directives again once the
+   calls are made. Each engine holds a seal that meets a term that is
+   no map or list yet until the place has one (`pending` in the
+   conjunct's fold), and seals the map or list already folded when the
+   directive comes last. A `match` that reads its own place reads the
+   data and a literal beside it there (`holdBeside`), and reads a
+   scrutinee that took a default again until the place settles
+   (`defaulted`). The engines alone moved for a `match` beside the
+   directive (#1128's second item), for `pref` and `super` over a
+   path, and for a path met with a validator or a kind, where the
+   definition sealed already; the definition alone moved where the
+   directive and the call are a spread's template. Five faults came
+   out with it: a literal beside a generator at a sealed place, which
+   refused its own value in both ports and was an error in the
+   definition; a `match` reading its own place with the directive last
+   or beside a second selection, which refused its own value; a
+   `match` over a default the data overrides, which took the default's
+   arm, sealed or not; a `match` over a map the data gives in part,
+   which read the data's part alone; and `contains` beside the call,
+   which refused an element more as `constraint` and now as `closed`.
+   Rows sb0 to sb215 and se0 to se137 of `test/spec/def-path.tsv` hold
+   the three to 118 cases under each mode, with 99 hand-written rows
+   of `test/spec/vet.tsv` for the spellings the oracle doesn't print.
+   It changes what documents in use admit. The probes also found: a
+   generator beneath a sealed place, which all three leave open
+   (#1182, ruling 128); a `match` that reads its own place inside
+   `close(v)`, beside `len` or through a path's copy, which the
+   definition and the ports read apart, and whose arm the definition
+   doesn't write out (#1183); a default that is a generator call,
+   which neither port resolves (#1184); a `pack` that reads its own
+   place, an error in the definition and unresolved in both ports
+   (#1185); and a map or a list under `pref` beside another arm, which
+   TypeScript alone leaves unresolved for data both arms take (#1186).
+   #1128's first, fourth and fifth items follow ruling 98 as it
+   stands.
 122. **A field of a node inside a disjunction, in `view`.** Raised by
    #1134, from the review of ruling 102's pull request. `aontu view`
    draws an edge whose end is a node inside a disjunction (rulings 94
@@ -4502,6 +4549,40 @@ until the phase that encodes it lands.
    `index(n)` at the same levels, so `index(0)` is an error; rows rq0
    to rq62 of `test/spec/def-path.tsv` hold both engines to `key(0)` to
    `key(2)` and to `index`, alone and inside `each`.
+
+128. **A generator beneath a sealed place.** Raised while building
+   ruling 121. A bare `close()` seals a literal at any depth beneath
+   its place, and `close(v)` seals what a generator makes a level down
+   in its argument, where the bare form leaves it open in all three:
+   `a: close() & {m: each([1], {x: 1})}` takes
+   `{"a": {"m": [{"x": 1, "y": 2}]}}` (#1182). **Ruled 2026-12-04
+   (the project's owner): it seals them.** A bare `close()` seals its
+   place at every depth, whatever made the value there. **Not yet
+   built**: the definition and both ports move. A `match` and a path
+   beneath a sealed place, which the definition seals and both ports
+   leave open (#1182, #1128's first item), are the ports' to move
+   under the same words.
+
+129. **Two templates at one bag that share no value.** Raised by #1164
+   while building ruling 119. `a: [&: integer] & [&: string]` is an
+   error in both ports whatever the data is, since the templates meet
+   where the bags do. The definition judges each member against the
+   templates' meet, so it admits the bag with no member and calls data
+   that brings one invalid. The same holds for
+   `{&: integer} & {&: string}` and for the two templates in separate
+   statements. **Ruled 2026-12-04 (the project's owner): the schema is
+   an error wherever it stands**, as both ports read it. **Not yet
+   built**: the definition moves.
+
+130. **The JSON Schema export of a path to a key the data can give.**
+   Raised by #1171 while building ruling 119. For `t: {x: number}`,
+   `a: $.t`, the export writes `a` as the schema `t` declares, with
+   verdict `ok` and no loss, though the model reads the value the data
+   gives at `t`: `{"a": {"x": 1}, "t": {"x": 2}}` is invalid in the
+   model and valid against the exported schema. **Ruled 2026-12-04
+   (the project's owner): the export reports a loss** wherever a
+   path's target is a key the data can give. **Not yet built**: both
+   ports move.
 
 ## 8. Risks
 
