@@ -476,7 +476,10 @@ writes starts with once it's placed there (`Decls.placed`), so that no
 path the schema writes, `$."%T".x` among them, is a path a body writes,
 or the place `n` steps above the target of the link whose template holds
 the path, which a relative path in a link's template starts with once
-it's placed there, read where the template lands (ruling 50). -/
+it's placed there, read where the template lands (ruling 50), or the
+global root, the root of the entry document, `$$`, which only a path's
+first step is, and which the document's sources read where `$` reads
+the root of the source it's written in (`Val.rootAt`). -/
 inductive Seg where
   | key (k : String)
   | idx (i : ℕ)
@@ -485,6 +488,7 @@ inductive Seg where
   | node
   | own (n : String)
   | lands (n : ℕ)
+  | global
   deriving DecidableEq
 
 /-- The part of a value a path names. -/
@@ -501,6 +505,7 @@ def Data.at (j : Data) : List Seg → Option Data
   | .node :: _ => none
   | .own _ :: _ => none
   | .lands _ :: _ => none
+  | .global :: _ => none
 
 /-! ## Values, told apart -/
 

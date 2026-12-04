@@ -4019,6 +4019,7 @@ theorem Val.fieldAt_checkableA : ∀ (p : List Seg) {v w : Val}, v.CheckableA �
   | .node :: _, _, _, _, h => by simp [Val.fieldAt] at h
   | .own _ :: _, _, _, _, h => by simp [Val.fieldAt] at h
   | .lands _ :: _, _, _, _, h => by simp [Val.fieldAt] at h
+  | .global :: _, _, _, _, h => by simp [Val.fieldAt] at h
 
 /-- A path read for a node the checker can read is a term it can read. -/
 theorem Val.outers_checkableA {b : Option Val} (hb : ∀ m, b = some m → m.CheckableA) :
@@ -4105,6 +4106,7 @@ theorem nodeRef_checkableA {b : Option Val} (hb : ∀ m, b = some m → m.Checka
   | .up _ :: _ => by exact .path
   | .own _ :: _ => by exact .path
   | .lands _ :: _ => by exact .path
+  | .global :: _ => by exact .path
 
 /-- A template the checker can read has a body it can read. -/
 theorem emitRule_checkableA {t : Val} {r : Val × Val} (ht : t.CheckableA) (h : emitRule t = some r) :
