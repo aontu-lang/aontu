@@ -59,6 +59,7 @@ def Rider.quote : Rider → Data
   | .opened => .str "opened"
   | .lifts => .str "lifts"
   | .seals => .str "seals"
+  | .sealed own => .list [.str "sealed", .bool own]
   | .move n => .list [.str "move", .str n]
   | .void => .str "void"
   | .parent => .str "parent"
@@ -222,6 +223,7 @@ def Val.rider? : Val → Option Rider
   | .lit (.str "failed") => some .failed
   | .lit (.str "acyclic") => some .acyclic
   | .lit (.str "gen") => some .gen
+  | .list [.lit (.str "sealed"), .lit (.bool own)] none false => some (.sealed own)
   | .list [.lit (.str "move"), .lit (.str n)] none false => some (.move n)
   | .list [.lit (.str "inverse"), .lit (.str k)] none false => some (.inverse k)
   | _ => none

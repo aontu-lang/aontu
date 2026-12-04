@@ -265,17 +265,20 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
                     out = resolved.done && peer.isTop ? resolved :
                         (0, unify_1.unite)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'PEG') }) : ctx, resolved, peer, 'func-' + this.funcname() + '/' + this.id);
                     (0, utility_1.propagateMarks)(this, out);
-                    // A rider's value is its argument, written where it is.
-                    if (!this.rides() || out.site.row < 0) {
-                        out.site.row = this.site.row;
-                        out.site.col = this.site.col;
-                        out.site.url = this.site.url;
-                        out.site.len = this.site.len;
-                        out.site.src = this.site.src;
+                    // A conflict with a template that arrives keeps its own place (ruling 119).
+                    if (!(out.isNil && true === this.arrives)) {
+                        // A rider's value is its argument, written where it is.
+                        if (!this.rides() || out.site.row < 0) {
+                            out.site.row = this.site.row;
+                            out.site.col = this.site.col;
+                            out.site.url = this.site.url;
+                            out.site.len = this.site.len;
+                            out.site.src = this.site.src;
+                        }
+                        // A meet with the root's declaring map lands at the root.
+                        out.path = true === peer.isMap && 0 < peer.aliasKeys.length ?
+                            peer.path : this.path;
                     }
-                    // A meet with the root's declaring map lands at the root.
-                    out.path = true === peer.isMap && 0 < peer.aliasKeys.length ?
-                        peer.path : this.path;
                     if (null !== pegprep || this.folds) {
                         out = (0, unify_1.rereadCall)(ctx, out, newpeg, peer, () => {
                             const again = this.make(ctx, { peg: newpeg, mark: { type: newtype, hide: newhide } });

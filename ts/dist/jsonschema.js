@@ -1052,6 +1052,11 @@ function skipMarked(ctx, path, bag, child) {
 function spreadTerms(v) {
     return true === v.isConjunct ? v.peg.flatMap(spreadTerms) : [v];
 }
+// A bag's template as it exports: the seal on one that arrives has no keyword here (ruling 119).
+function templateOf(v) {
+    const cj = v.spread?.cj;
+    return true === cj?.arrives ? cj.peg[0] : cj;
+}
 // The functions whose meaning does not depend on where they sit.
 const ISOLABLE_FUNCS = [
     'above', 'below', 'close', 'contains', 'deprecate', 'empty', 'format', 'len',
@@ -1302,7 +1307,7 @@ function fromMap(ctx, path, v) {
             required.push(key);
         }
     }
-    const spr = v.spread?.cj;
+    const spr = templateOf(v);
     const shaped = null == spr ? undefined : spreadKeywords(ctx, path, Object.keys(props), spr);
     if (null != spr && undefined === shaped) {
         spread = armOut(ctx, [...path, '&'], spr);
@@ -1329,7 +1334,7 @@ function fromList(ctx, path, v) {
     // A template's marked element, no element, is still the call that marks it.
     const els = v.peg.filter((el, i) => true !== el.isHideFunc && true !== el.isTypeFunc &&
         !skipMarked(ctx, [...path, String(i)], v, el));
-    const spr = v.spread?.cj;
+    const spr = templateOf(v);
     const out = { type: 'array' };
     if (0 < els.length) {
         out.prefixItems = els.map((el) => fromVal(ctx, [...path, String(v.peg.indexOf(el))], el));

@@ -4310,8 +4310,31 @@ until the phase that encodes it lands.
    **Ruled 2026-12-03 (the project's owner): sealed however it
    arrives**, as a member is. `close({items: [&: %Item]})` holds each
    element to the keys `%Item` declares, and `open(%Item)` as the
-   template keeps them open. **Not yet built**: both ports and the
-   definition move, and it changes what documents in use admit.
+   template keeps them open. **Built 2026-12-04** in the definition and
+   both engines: a template that is a name, a path, a variable, a meet
+   or a call is sealed where the value is read, as a member is, and one
+   that is a choice or a preference in no position. The definition
+   holds the seal as the rider `sealed`, which `Rider.reads` meets with
+   `Val.arrived` (`spec/Aontu/Alias.lean`); each engine puts a `close`
+   marked as arriving around the template. The hash form writes that
+   seal, so a template of one level by name and the same one written
+   in place share a hash, and `subsume` compares it as the sealed value
+   it is. Rows
+   sw0 to sw212 of `test/spec/def-path.tsv` hold the three to 71 cases
+   under each mode, with hand-written rows of `test/spec/seal.tsv`,
+   `var.tsv`, `hcanon.tsv`, `subsume.tsv` and `jsonschema.tsv`. It
+   changes what documents in use admit and the hash of such a
+   document. The probes also found, each older than the ruling: two
+   templates at one bag that share no value, which both ports refuse
+   with no member and the definition admits empty (#1164, for a
+   ruling); the JSON Schema export, which loses the seal on a list's
+   template (#1162); the hash form, which doesn't read back as itself
+   for a member held open under `close()` or a sealed template with a
+   level beneath (#1163); a list's template that names no declaration,
+   which `hash` pins and `subsume` compares (#1165); `closed` naming
+   the element where the template is a `close()` call (#1166); and
+   TypeScript's `trim --check`, which throws on a document that
+   declares a name (#1161).
 120. **A call on text over a default a meet folds away.** Raised by
    #1118 while building ruling 113. `upper` refuses a default:
    `x: upper($.p)` over `p: *"a"` is an error in all three, and so it

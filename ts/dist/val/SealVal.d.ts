@@ -10,11 +10,12 @@ declare class SealVal extends FeatureVal {
     get canon(): "close()" | "open()";
     same(peer: any): boolean;
 }
+type Later = (cj: Val) => Val | undefined;
 declare function sealCjo(closed: boolean): number;
-declare function sealTree(v: any, closed: boolean, dir?: boolean, ctx?: AontuContext): boolean;
+declare function sealTree(v: any, closed: boolean, dir?: boolean, ctx?: AontuContext, later?: Later): boolean;
 declare function unsealTree(v: any): void;
 declare function fixSeals(v: any): void;
-declare function sealBag(v: any, closed: boolean, dir?: boolean, ctx?: AontuContext): void;
-declare function sealChild(ctx: AontuContext, child: any, dir?: boolean): Val;
+declare function sealBag(v: any, closed: boolean, dir?: boolean, ctx?: AontuContext, later?: Later): void;
+declare function sealChild(ctx: AontuContext, child: any, dir?: boolean, later?: Later): Val;
 declare const takes: (bag: any, peer: any) => boolean;
 export { SealVal, sealCjo, sealTree, sealBag, sealChild, takes, fixSeals, unsealTree, };

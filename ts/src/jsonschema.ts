@@ -1311,6 +1311,13 @@ function spreadTerms(v: any): any[] {
 }
 
 
+// A bag's template as it exports: the seal on one that arrives has no keyword here (ruling 119).
+function templateOf(v: any): any {
+  const cj: any = v.spread?.cj
+  return true === cj?.arrives ? cj.peg[0] : cj
+}
+
+
 // The functions whose meaning does not depend on where they sit.
 const ISOLABLE_FUNCS = [
   'above', 'below', 'close', 'contains', 'deprecate', 'empty', 'format', 'len',
@@ -1593,7 +1600,7 @@ function fromMap(ctx: Ctx, path: string[], v: any): any {
     }
   }
 
-  const spr: any = v.spread?.cj
+  const spr: any = templateOf(v)
   const shaped = null == spr ? undefined : spreadKeywords(ctx, path, Object.keys(props), spr)
   if (null != spr && undefined === shaped) {
     spread = armOut(ctx, [...path, '&'], spr)
@@ -1626,7 +1633,7 @@ function fromList(ctx: Ctx, path: string[], v: any): any {
   const els: any[] = v.peg.filter((el: any, i: number) =>
     true !== el.isHideFunc && true !== el.isTypeFunc &&
     !skipMarked(ctx, [...path, String(i)], v, el))
-  const spr: any = v.spread?.cj
+  const spr: any = templateOf(v)
 
   const out: any = { type: 'array' }
   if (0 < els.length) {

@@ -2118,6 +2118,15 @@ func schemaIsolable(v Val, level int64) bool {
 	return DONE == v.Dc()
 }
 
+// schemaTemplate is a bag's template as it exports: the seal on one that arrives has no keyword here
+// (ruling 119).
+func schemaTemplate(t Val) Val {
+	if f, ok := t.(*FuncVal); ok && f.arrives {
+		return f.peg[0]
+	}
+	return t
+}
+
 // schemaArmOut: a spread holds its templates unevaluated. One that can be
 // read alone is read as the value it is, riders and all; one that cannot
 // keeps its residue, which reports itself.
@@ -2431,15 +2440,16 @@ func schemaFromMap(sc *schemaCtx, path []string, v *MapVal) map[string]any {
 
 	var spread any
 	var shaped map[string]any
-	if nil != v.spread {
+	spr := schemaTemplate(v.spread)
+	if nil != spr {
 		declared := make([]string, 0, len(props))
 		for k := range props {
 			declared = append(declared, k)
 		}
-		shaped = schemaSpreadKeywords(sc, path, declared, v.spread)
+		shaped = schemaSpreadKeywords(sc, path, declared, spr)
 	}
-	if nil != v.spread && nil == shaped {
-		spread = schemaArmOut(sc, append(append([]string{}, path...), "&"), v.spread)
+	if nil != spr && nil == shaped {
+		spread = schemaArmOut(sc, append(append([]string{}, path...), "&"), spr)
 	}
 
 	switch {
@@ -2478,8 +2488,9 @@ func schemaFromList(sc *schemaCtx, path []string, v *ListVal) map[string]any {
 
 	// An open list admits anything after its positions, as the meet does.
 	var shaped []any
-	if nil != v.spread {
-		shaped = schemaListKeywords(sc, path, v.spread)
+	spr := schemaTemplate(v.spread)
+	if nil != spr {
+		shaped = schemaListKeywords(sc, path, spr)
 	}
 	switch {
 	case nil != shaped && 0 == len(idx) && 1 == len(shaped):
@@ -2489,8 +2500,8 @@ func schemaFromList(sc *schemaCtx, path []string, v *ListVal) map[string]any {
 	case 0 < len(shaped):
 		out["allOf"] = shaped
 	case nil != shaped:
-	case nil != v.spread:
-		out["items"] = schemaArmOut(sc, append(append([]string{}, path...), "&"), v.spread)
+	case nil != spr:
+		out["items"] = schemaArmOut(sc, append(append([]string{}, path...), "&"), spr)
 	case v.closed:
 		out["items"] = false
 	}

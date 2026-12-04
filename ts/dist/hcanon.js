@@ -7,6 +7,7 @@ const node_crypto_1 = require("node:crypto");
 const keyorder_1 = require("./keyorder");
 const rider_1 = require("./rider");
 const PathVal_1 = require("./val/PathVal");
+const CloseFuncVal_1 = require("./val/CloseFuncVal");
 function render(v, inh) {
     if (true !== v?.isVal) {
         return String(v);
@@ -52,6 +53,11 @@ function render(v, inh) {
     }
     else if (true === v.isRef && undefined !== v.expansion) {
         s = render(v.expansion, inner);
+    }
+    // A template sealed as it arrives: the seal is written where a map or a list may arrive (ruling 119).
+    else if (true === v.arrives) {
+        s = render(v.peg[0], inner);
+        s = (0, CloseFuncVal_1.mayBag)(v.peg[0]) ? 'close(' + s + ')' : s;
     }
     // A relation's member template has no text of its own, since its
     // container writes the `relate()`. Identity compares values apart from

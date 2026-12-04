@@ -9790,6 +9790,228 @@ sv86	verdict	"a": (close()) & (copy([1, 2]))	{"a": [1, 2, 3]}	{"verdict":"invali
 sv87	verdict	"a": (open()) & (copy(close({"x": 1})))	{"a": {"x": 1, "y": 2}}	{"verdict":"valid"}
 sv88	verdict	"a": (open()) & (copy(close({"x": 1})))	{"a": {"x": 1, "y": 2}}	{"verdict":"valid","opts":{"noFill":true}}
 sv89	verdict	"a": (open()) & (copy(close({"x": 1})))	{"a": {"x": 1, "y": 2}}	{"verdict":"valid","opts":{"partial":true}}
+# `close()` seals what arrives as it seals what is written (ruling 119, #1124),
+# in rows sw0 on: a sealed list whose template is a name, a path, a meet, a
+# call, or holds a template of its own, against an element with a key more and
+# one that fits; a template held open, where it is written or in the name's
+# body, and one that is a choice, which stay open; a member that arrives, in a
+# map and in a list; `close(v)` over a name, a path and a meet, which seals its
+# own level whatever holds it open; and a path's copy of a sealed place, sealed
+# where it stands, with `open()` over the place lifting a member's seal and
+# leaving the template's.
+sw0	verdict	%T = {"a": integer}\n"v": close([&: %T])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid"}
+sw1	verdict	%T = {"a": integer}\n"v": close([&: %T])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+sw2	verdict	%T = {"a": integer}\n"v": close([&: %T])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
+sw3	verdict	%T = {"a": integer}\n"v": close([&: %T])	{"v": [{"a": 1}]}	{"verdict":"valid"}
+sw4	verdict	%T = {"a": integer}\n"v": close([&: %T])	{"v": [{"a": 1}]}	{"verdict":"valid","opts":{"noFill":true}}
+sw5	verdict	%T = {"a": integer}\n"v": close([&: %T])	{"v": [{"a": 1}]}	{"verdict":"valid","opts":{"partial":true}}
+sw6	verdict	%T = {"a": integer}\n"v": close([&: %T])	{"v": []}	{"verdict":"valid"}
+sw7	verdict	%T = {"a": integer}\n"v": close([&: %T])	{"v": []}	{"verdict":"valid","opts":{"noFill":true}}
+sw8	verdict	%T = {"a": integer}\n"v": close([&: %T])	{"v": []}	{"verdict":"valid","opts":{"partial":true}}
+sw9	verdict	"t": hide({"a": integer}), "v": close([&: $.t])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid"}
+sw10	verdict	"t": hide({"a": integer}), "v": close([&: $.t])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+sw11	verdict	"t": hide({"a": integer}), "v": close([&: $.t])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
+sw12	verdict	"t": hide({"a": integer}), "v": close([&: $.t])	{"v": [{"a": 1}]}	{"verdict":"valid"}
+sw13	verdict	"t": hide({"a": integer}), "v": close([&: $.t])	{"v": [{"a": 1}]}	{"verdict":"valid","opts":{"noFill":true}}
+sw14	verdict	"t": hide({"a": integer}), "v": close([&: $.t])	{"v": [{"a": 1}]}	{"verdict":"valid","opts":{"partial":true}}
+sw15	verdict	%A = {"a": integer}\n%B = {"b": integer}\n"v": close([&: (%A) & (%B)])	{"v": [{"a": 1, "b": 2, "c": 3}]}	{"verdict":"invalid"}
+sw16	verdict	%A = {"a": integer}\n%B = {"b": integer}\n"v": close([&: (%A) & (%B)])	{"v": [{"a": 1, "b": 2, "c": 3}]}	{"verdict":"invalid","opts":{"noFill":true}}
+sw17	verdict	%A = {"a": integer}\n%B = {"b": integer}\n"v": close([&: (%A) & (%B)])	{"v": [{"a": 1, "b": 2, "c": 3}]}	{"verdict":"invalid","opts":{"partial":true}}
+sw18	verdict	%A = {"a": integer}\n%B = {"b": integer}\n"v": close([&: (%A) & (%B)])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid"}
+sw19	verdict	%A = {"a": integer}\n%B = {"b": integer}\n"v": close([&: (%A) & (%B)])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid","opts":{"noFill":true}}
+sw20	verdict	%A = {"a": integer}\n%B = {"b": integer}\n"v": close([&: (%A) & (%B)])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid","opts":{"partial":true}}
+sw21	verdict	%T = {"a": integer}\n"v": close([&: (%T) & ({"b": integer})])	{"v": [{"a": 1, "b": 2, "c": 3}]}	{"verdict":"invalid"}
+sw22	verdict	%T = {"a": integer}\n"v": close([&: (%T) & ({"b": integer})])	{"v": [{"a": 1, "b": 2, "c": 3}]}	{"verdict":"invalid","opts":{"noFill":true}}
+sw23	verdict	%T = {"a": integer}\n"v": close([&: (%T) & ({"b": integer})])	{"v": [{"a": 1, "b": 2, "c": 3}]}	{"verdict":"invalid","opts":{"partial":true}}
+sw24	verdict	%T = {"a": integer}\n"v": close([&: (%T) & ({"b": integer})])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid"}
+sw25	verdict	%T = {"a": integer}\n"v": close([&: (%T) & ({"b": integer})])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid","opts":{"noFill":true}}
+sw26	verdict	%T = {"a": integer}\n"v": close([&: (%T) & ({"b": integer})])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid","opts":{"partial":true}}
+sw27	verdict	"v": close([&: copy({"a": integer})])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid"}
+sw28	verdict	"v": close([&: copy({"a": integer})])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+sw29	verdict	"v": close([&: copy({"a": integer})])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
+sw30	verdict	"v": close([&: copy({"a": integer})])	{"v": [{"a": 1}]}	{"verdict":"valid"}
+sw31	verdict	"v": close([&: copy({"a": integer})])	{"v": [{"a": 1}]}	{"verdict":"valid","opts":{"noFill":true}}
+sw32	verdict	"v": close([&: copy({"a": integer})])	{"v": [{"a": 1}]}	{"verdict":"valid","opts":{"partial":true}}
+sw33	verdict	%U = {"a": integer}\n%T = %U\n"v": close([&: %T])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid"}
+sw34	verdict	%U = {"a": integer}\n%T = %U\n"v": close([&: %T])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+sw35	verdict	%U = {"a": integer}\n%T = %U\n"v": close([&: %T])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
+sw36	verdict	%E = {"a": integer}\n%T = [&: %E]\n"v": close(%T)	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid"}
+sw37	verdict	%E = {"a": integer}\n%T = [&: %E]\n"v": close(%T)	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+sw38	verdict	%E = {"a": integer}\n%T = [&: %E]\n"v": close(%T)	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
+sw39	verdict	%E = {"a": integer}\n%T = [&: %E]\n"v": close(%T)	{"v": [{"a": 1}]}	{"verdict":"valid"}
+sw40	verdict	%E = {"a": integer}\n%T = [&: %E]\n"v": close(%T)	{"v": [{"a": 1}]}	{"verdict":"valid","opts":{"noFill":true}}
+sw41	verdict	%E = {"a": integer}\n%T = [&: %E]\n"v": close(%T)	{"v": [{"a": 1}]}	{"verdict":"valid","opts":{"partial":true}}
+sw42	verdict	%T = {"a": integer}\n"v": close([&: close([&: %T])])	{"v": [[{"a": 1, "b": 2}]]}	{"verdict":"invalid"}
+sw43	verdict	%T = {"a": integer}\n"v": close([&: close([&: %T])])	{"v": [[{"a": 1, "b": 2}]]}	{"verdict":"invalid","opts":{"noFill":true}}
+sw44	verdict	%T = {"a": integer}\n"v": close([&: close([&: %T])])	{"v": [[{"a": 1, "b": 2}]]}	{"verdict":"invalid","opts":{"partial":true}}
+sw45	verdict	%T = {"a": integer}\n"v": close([&: close([&: %T])])	{"v": [[{"a": 1}]]}	{"verdict":"valid"}
+sw46	verdict	%T = {"a": integer}\n"v": close([&: close([&: %T])])	{"v": [[{"a": 1}]]}	{"verdict":"valid","opts":{"noFill":true}}
+sw47	verdict	%T = {"a": integer}\n"v": close([&: close([&: %T])])	{"v": [[{"a": 1}]]}	{"verdict":"valid","opts":{"partial":true}}
+sw48	verdict	%T = {"a": integer}\n"v": close([&: close({"x": %T})])	{"v": [{"x": {"a": 1, "b": 2}}]}	{"verdict":"invalid"}
+sw49	verdict	%T = {"a": integer}\n"v": close([&: close({"x": %T})])	{"v": [{"x": {"a": 1, "b": 2}}]}	{"verdict":"invalid","opts":{"noFill":true}}
+sw50	verdict	%T = {"a": integer}\n"v": close([&: close({"x": %T})])	{"v": [{"x": {"a": 1, "b": 2}}]}	{"verdict":"invalid","opts":{"partial":true}}
+sw51	verdict	%T = {"a": integer}\n"v": close([&: close({"x": %T})])	{"v": [{"x": {"a": 1}}]}	{"verdict":"valid"}
+sw52	verdict	%T = {"a": integer}\n"v": close([&: close({"x": %T})])	{"v": [{"x": {"a": 1}}]}	{"verdict":"valid","opts":{"noFill":true}}
+sw53	verdict	%T = {"a": integer}\n"v": close([&: close({"x": %T})])	{"v": [{"x": {"a": 1}}]}	{"verdict":"valid","opts":{"partial":true}}
+sw54	verdict	%T = {"a": {"b": integer}}\n"v": close([&: %T])	{"v": [{"a": {"b": 1, "c": 2}}]}	{"verdict":"invalid"}
+sw55	verdict	%T = {"a": {"b": integer}}\n"v": close([&: %T])	{"v": [{"a": {"b": 1, "c": 2}}]}	{"verdict":"invalid","opts":{"noFill":true}}
+sw56	verdict	%T = {"a": {"b": integer}}\n"v": close([&: %T])	{"v": [{"a": {"b": 1, "c": 2}}]}	{"verdict":"invalid","opts":{"partial":true}}
+sw57	verdict	%T = {"a": {"b": integer}}\n"v": close([&: %T])	{"v": [{"a": {"b": 1}, "z": 2}]}	{"verdict":"invalid"}
+sw58	verdict	%T = {"a": {"b": integer}}\n"v": close([&: %T])	{"v": [{"a": {"b": 1}, "z": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+sw59	verdict	%T = {"a": {"b": integer}}\n"v": close([&: %T])	{"v": [{"a": {"b": 1}, "z": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
+sw60	verdict	%N = integer\n"v": close([&: %N])	{"v": [1, 2]}	{"verdict":"valid"}
+sw61	verdict	%N = integer\n"v": close([&: %N])	{"v": [1, 2]}	{"verdict":"valid","opts":{"noFill":true}}
+sw62	verdict	%N = integer\n"v": close([&: %N])	{"v": [1, 2]}	{"verdict":"valid","opts":{"partial":true}}
+sw63	verdict	%N = integer\n"v": close([&: %N])	{"v": [1, "x"]}	{"verdict":"invalid"}
+sw64	verdict	%N = integer\n"v": close([&: %N])	{"v": [1, "x"]}	{"verdict":"invalid","opts":{"noFill":true}}
+sw65	verdict	%N = integer\n"v": close([&: %N])	{"v": [1, "x"]}	{"verdict":"invalid","opts":{"partial":true}}
+sw66	verdict	%R = [integer, integer]\n"v": close([&: %R])	{"v": [[1, 2, 3]]}	{"verdict":"invalid"}
+sw67	verdict	%R = [integer, integer]\n"v": close([&: %R])	{"v": [[1, 2, 3]]}	{"verdict":"invalid","opts":{"noFill":true}}
+sw68	verdict	%R = [integer, integer]\n"v": close([&: %R])	{"v": [[1, 2, 3]]}	{"verdict":"invalid","opts":{"partial":true}}
+sw69	verdict	%R = [integer, integer]\n"v": close([&: %R])	{"v": [[1, 2]]}	{"verdict":"valid"}
+sw70	verdict	%R = [integer, integer]\n"v": close([&: %R])	{"v": [[1, 2]]}	{"verdict":"valid","opts":{"noFill":true}}
+sw71	verdict	%R = [integer, integer]\n"v": close([&: %R])	{"v": [[1, 2]]}	{"verdict":"valid","opts":{"partial":true}}
+sw72	verdict	%T = {"a": integer}\n"v": close([&: open(%T)])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid"}
+sw73	verdict	%T = {"a": integer}\n"v": close([&: open(%T)])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid","opts":{"noFill":true}}
+sw74	verdict	%T = {"a": integer}\n"v": close([&: open(%T)])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid","opts":{"partial":true}}
+sw75	verdict	%T = {"a": integer}\n%U = open(%T)\n"v": close([&: %U])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid"}
+sw76	verdict	%T = {"a": integer}\n%U = open(%T)\n"v": close([&: %U])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid","opts":{"noFill":true}}
+sw77	verdict	%T = {"a": integer}\n%U = open(%T)\n"v": close([&: %U])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid","opts":{"partial":true}}
+sw78	verdict	%T = {"a": open({"b": integer})}\n"v": close([&: %T])	{"v": [{"a": {"b": 1, "c": 2}}]}	{"verdict":"valid"}
+sw79	verdict	%T = {"a": open({"b": integer})}\n"v": close([&: %T])	{"v": [{"a": {"b": 1, "c": 2}}]}	{"verdict":"valid","opts":{"noFill":true}}
+sw80	verdict	%T = {"a": open({"b": integer})}\n"v": close([&: %T])	{"v": [{"a": {"b": 1, "c": 2}}]}	{"verdict":"valid","opts":{"partial":true}}
+sw81	verdict	%T = {"a": open({"b": integer})}\n"v": close([&: %T])	{"v": [{"a": {"b": 1}, "z": 2}]}	{"verdict":"invalid"}
+sw82	verdict	%T = {"a": open({"b": integer})}\n"v": close([&: %T])	{"v": [{"a": {"b": 1}, "z": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+sw83	verdict	%T = {"a": open({"b": integer})}\n"v": close([&: %T])	{"v": [{"a": {"b": 1}, "z": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
+sw84	verdict	%T = {"a": integer}\n"v": close([&: (%T) | (string)])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid"}
+sw85	verdict	%T = {"a": integer}\n"v": close([&: (%T) | (string)])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid","opts":{"noFill":true}}
+sw86	verdict	%T = {"a": integer}\n"v": close([&: (%T) | (string)])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid","opts":{"partial":true}}
+sw87	verdict	%T = {"a": integer}\n"v": close({"m": close({"a": 1}), &: %T})	{"v": {"m": {"a": 1, "b": 2}}}	{"verdict":"invalid"}
+sw88	verdict	%T = {"a": integer}\n"v": close({"m": close({"a": 1}), &: %T})	{"v": {"m": {"a": 1, "b": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+sw89	verdict	%T = {"a": integer}\n"v": close({"m": close({"a": 1}), &: %T})	{"v": {"m": {"a": 1, "b": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
+sw90	verdict	%T = {"a": integer}\n"v": close({"m": close({"a": 1}), &: %T})	{"v": {"m": {"a": 1}}}	{"verdict":"valid"}
+sw91	verdict	%T = {"a": integer}\n"v": close({"m": close({"a": 1}), &: %T})	{"v": {"m": {"a": 1}}}	{"verdict":"valid","opts":{"noFill":true}}
+sw92	verdict	%T = {"a": integer}\n"v": close({"m": close({"a": 1}), &: %T})	{"v": {"m": {"a": 1}}}	{"verdict":"valid","opts":{"partial":true}}
+sw93	verdict	%T = {"a": integer}\n"v": close([close({"a": 1}), &: %T])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid"}
+sw94	verdict	%T = {"a": integer}\n"v": close([close({"a": 1}), &: %T])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+sw95	verdict	%T = {"a": integer}\n"v": close([close({"a": 1}), &: %T])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
+sw96	verdict	%T = {"a": integer}\n"v": close([close({"a": 1}), &: %T])	{}	{"verdict":"valid"}
+sw97	verdict	%T = {"a": integer}\n"v": close([close({"a": 1}), &: %T])	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+sw98	verdict	%T = {"a": integer}\n"v": close([close({"a": 1}), &: %T])	{}	{"verdict":"valid","opts":{"partial":true}}
+sw99	verdict	%T = {"a": integer}\n"v": close([close({"a": 1, "b": 2}), &: %T])	{}	{"verdict":"error"}
+sw100	verdict	%T = {"a": integer}\n"v": close([close({"a": 1, "b": 2}), &: %T])	{}	{"verdict":"error","opts":{"noFill":true}}
+sw101	verdict	%T = {"a": integer}\n"v": close([close({"a": 1, "b": 2}), &: %T])	{}	{"verdict":"error","opts":{"partial":true}}
+sw102	verdict	%T = {"a": integer}\n"v": close({"k": %T})	{"v": {"k": {"a": 1, "b": 2}}}	{"verdict":"invalid"}
+sw103	verdict	%T = {"a": integer}\n"v": close({"k": %T})	{"v": {"k": {"a": 1, "b": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+sw104	verdict	%T = {"a": integer}\n"v": close({"k": %T})	{"v": {"k": {"a": 1, "b": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
+sw105	verdict	%T = {"a": integer}\n"v": close({"k": %T})	{"v": {"k": {"a": 1}}}	{"verdict":"valid"}
+sw106	verdict	%T = {"a": integer}\n"v": close({"k": %T})	{"v": {"k": {"a": 1}}}	{"verdict":"valid","opts":{"noFill":true}}
+sw107	verdict	%T = {"a": integer}\n"v": close({"k": %T})	{"v": {"k": {"a": 1}}}	{"verdict":"valid","opts":{"partial":true}}
+sw108	verdict	"t": hide({"a": integer}), "v": close({"k": $.t})	{"v": {"k": {"a": 1, "b": 2}}}	{"verdict":"invalid"}
+sw109	verdict	"t": hide({"a": integer}), "v": close({"k": $.t})	{"v": {"k": {"a": 1, "b": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+sw110	verdict	"t": hide({"a": integer}), "v": close({"k": $.t})	{"v": {"k": {"a": 1, "b": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
+sw111	verdict	%T = {"a": integer}\n"v": close({"k": open(%T)})	{"v": {"k": {"a": 1, "b": 2}}}	{"verdict":"valid"}
+sw112	verdict	%T = {"a": integer}\n"v": close({"k": open(%T)})	{"v": {"k": {"a": 1, "b": 2}}}	{"verdict":"valid","opts":{"noFill":true}}
+sw113	verdict	%T = {"a": integer}\n"v": close({"k": open(%T)})	{"v": {"k": {"a": 1, "b": 2}}}	{"verdict":"valid","opts":{"partial":true}}
+sw114	verdict	%T = {"a": integer}\n"v": close([%T])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid"}
+sw115	verdict	%T = {"a": integer}\n"v": close([%T])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+sw116	verdict	%T = {"a": integer}\n"v": close([%T])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
+sw117	verdict	%T = {"a": integer}\n"v": close([%T])	{"v": [{"a": 1}]}	{"verdict":"valid"}
+sw118	verdict	%T = {"a": integer}\n"v": close([%T])	{"v": [{"a": 1}]}	{"verdict":"valid","opts":{"noFill":true}}
+sw119	verdict	%T = {"a": integer}\n"v": close([%T])	{"v": [{"a": 1}]}	{"verdict":"valid","opts":{"partial":true}}
+sw120	verdict	%T = {"items": [&: {"a": integer}]}\n"v": close({"k": %T})	{"v": {"k": {"items": [{"a": 1, "b": 2}]}}}	{"verdict":"invalid"}
+sw121	verdict	%T = {"items": [&: {"a": integer}]}\n"v": close({"k": %T})	{"v": {"k": {"items": [{"a": 1, "b": 2}]}}}	{"verdict":"invalid","opts":{"noFill":true}}
+sw122	verdict	%T = {"items": [&: {"a": integer}]}\n"v": close({"k": %T})	{"v": {"k": {"items": [{"a": 1, "b": 2}]}}}	{"verdict":"invalid","opts":{"partial":true}}
+sw123	verdict	%E = {"a": integer}\n%T = {"items": [&: %E]}\n"v": close({"k": %T})	{"v": {"k": {"items": [{"a": 1, "b": 2}]}}}	{"verdict":"invalid"}
+sw124	verdict	%E = {"a": integer}\n%T = {"items": [&: %E]}\n"v": close({"k": %T})	{"v": {"k": {"items": [{"a": 1, "b": 2}]}}}	{"verdict":"invalid","opts":{"noFill":true}}
+sw125	verdict	%E = {"a": integer}\n%T = {"items": [&: %E]}\n"v": close({"k": %T})	{"v": {"k": {"items": [{"a": 1, "b": 2}]}}}	{"verdict":"invalid","opts":{"partial":true}}
+sw126	verdict	%E = {"a": integer}\n%T = {"items": [&: %E]}\n"v": close({"k": %T})	{"v": {"k": {"items": [{"a": 1}]}}}	{"verdict":"valid"}
+sw127	verdict	%E = {"a": integer}\n%T = {"items": [&: %E]}\n"v": close({"k": %T})	{"v": {"k": {"items": [{"a": 1}]}}}	{"verdict":"valid","opts":{"noFill":true}}
+sw128	verdict	%E = {"a": integer}\n%T = {"items": [&: %E]}\n"v": close({"k": %T})	{"v": {"k": {"items": [{"a": 1}]}}}	{"verdict":"valid","opts":{"partial":true}}
+sw129	verdict	%T = {"a": integer}\n"v": close(%T)	{"v": {"a": 1, "b": 2}}	{"verdict":"invalid"}
+sw130	verdict	%T = {"a": integer}\n"v": close(%T)	{"v": {"a": 1, "b": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+sw131	verdict	%T = {"a": integer}\n"v": close(%T)	{"v": {"a": 1, "b": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+sw132	verdict	%T = {"a": integer}\n"v": close(%T)	{"v": {"a": 1}}	{"verdict":"valid"}
+sw133	verdict	%T = {"a": integer}\n"v": close(%T)	{"v": {"a": 1}}	{"verdict":"valid","opts":{"noFill":true}}
+sw134	verdict	%T = {"a": integer}\n"v": close(%T)	{"v": {"a": 1}}	{"verdict":"valid","opts":{"partial":true}}
+sw135	verdict	"t": hide({"a": integer}), "v": close($.t)	{"v": {"a": 1, "b": 2}}	{"verdict":"invalid"}
+sw136	verdict	"t": hide({"a": integer}), "v": close($.t)	{"v": {"a": 1, "b": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+sw137	verdict	"t": hide({"a": integer}), "v": close($.t)	{"v": {"a": 1, "b": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+sw138	verdict	"t": hide({"a": integer}), "v": close($.t)	{"v": {"a": 1}}	{"verdict":"valid"}
+sw139	verdict	"t": hide({"a": integer}), "v": close($.t)	{"v": {"a": 1}}	{"verdict":"valid","opts":{"noFill":true}}
+sw140	verdict	"t": hide({"a": integer}), "v": close($.t)	{"v": {"a": 1}}	{"verdict":"valid","opts":{"partial":true}}
+sw141	verdict	%A = {"a": integer}\n%B = {"b": integer}\n"v": close((%A) & (%B))	{"v": {"a": 1, "b": 2, "c": 3}}	{"verdict":"invalid"}
+sw142	verdict	%A = {"a": integer}\n%B = {"b": integer}\n"v": close((%A) & (%B))	{"v": {"a": 1, "b": 2, "c": 3}}	{"verdict":"invalid","opts":{"noFill":true}}
+sw143	verdict	%A = {"a": integer}\n%B = {"b": integer}\n"v": close((%A) & (%B))	{"v": {"a": 1, "b": 2, "c": 3}}	{"verdict":"invalid","opts":{"partial":true}}
+sw144	verdict	%A = {"a": integer}\n%B = {"b": integer}\n"v": close((%A) & (%B))	{"v": {"a": 1, "b": 2}}	{"verdict":"valid"}
+sw145	verdict	%A = {"a": integer}\n%B = {"b": integer}\n"v": close((%A) & (%B))	{"v": {"a": 1, "b": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+sw146	verdict	%A = {"a": integer}\n%B = {"b": integer}\n"v": close((%A) & (%B))	{"v": {"a": 1, "b": 2}}	{"verdict":"valid","opts":{"partial":true}}
+sw147	verdict	%T = {"a": integer}\n"v": close(open(%T))	{"v": {"a": 1, "b": 2}}	{"verdict":"invalid"}
+sw148	verdict	%T = {"a": integer}\n"v": close(open(%T))	{"v": {"a": 1, "b": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+sw149	verdict	%T = {"a": integer}\n"v": close(open(%T))	{"v": {"a": 1, "b": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+sw150	verdict	%T = {"a": integer}\n"v": close(open(%T))	{"v": {"a": 1}}	{"verdict":"valid"}
+sw151	verdict	%T = {"a": integer}\n"v": close(open(%T))	{"v": {"a": 1}}	{"verdict":"valid","opts":{"noFill":true}}
+sw152	verdict	%T = {"a": integer}\n"v": close(open(%T))	{"v": {"a": 1}}	{"verdict":"valid","opts":{"partial":true}}
+sw153	verdict	%T = {"a": {"b": integer}}\n"v": close(open(%T))	{"v": {"a": {"b": 1, "c": 2}}}	{"verdict":"valid"}
+sw154	verdict	%T = {"a": {"b": integer}}\n"v": close(open(%T))	{"v": {"a": {"b": 1, "c": 2}}}	{"verdict":"valid","opts":{"noFill":true}}
+sw155	verdict	%T = {"a": {"b": integer}}\n"v": close(open(%T))	{"v": {"a": {"b": 1, "c": 2}}}	{"verdict":"valid","opts":{"partial":true}}
+sw156	verdict	%T = {"a": {"b": integer}}\n"v": close(open(%T))	{"v": {"a": {"b": 1}, "z": 2}}	{"verdict":"invalid"}
+sw157	verdict	%T = {"a": {"b": integer}}\n"v": close(open(%T))	{"v": {"a": {"b": 1}, "z": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+sw158	verdict	%T = {"a": {"b": integer}}\n"v": close(open(%T))	{"v": {"a": {"b": 1}, "z": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+sw159	verdict	%T = {"a": {"b": integer}}\n"v": close(%T)	{"v": {"a": {"b": 1, "c": 2}}}	{"verdict":"invalid"}
+sw160	verdict	%T = {"a": {"b": integer}}\n"v": close(%T)	{"v": {"a": {"b": 1, "c": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+sw161	verdict	%T = {"a": {"b": integer}}\n"v": close(%T)	{"v": {"a": {"b": 1, "c": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
+sw162	verdict	%T = ({"a": integer}) | (string)\n"v": close(%T)	{"v": {"a": 1, "b": 2}}	{"verdict":"valid"}
+sw163	verdict	%T = ({"a": integer}) | (string)\n"v": close(%T)	{"v": {"a": 1, "b": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+sw164	verdict	%T = ({"a": integer}) | (string)\n"v": close(%T)	{"v": {"a": 1, "b": 2}}	{"verdict":"valid","opts":{"partial":true}}
+sw165	verdict	%N = integer\n"v": close(%N)	{"v": 1}	{"verdict":"valid"}
+sw166	verdict	%N = integer\n"v": close(%N)	{"v": 1}	{"verdict":"valid","opts":{"noFill":true}}
+sw167	verdict	%N = integer\n"v": close(%N)	{"v": 1}	{"verdict":"valid","opts":{"partial":true}}
+sw168	verdict	%R = [integer, integer]\n"v": close(%R)	{"v": [1, 2, 3]}	{"verdict":"invalid"}
+sw169	verdict	%R = [integer, integer]\n"v": close(%R)	{"v": [1, 2, 3]}	{"verdict":"invalid","opts":{"noFill":true}}
+sw170	verdict	%R = [integer, integer]\n"v": close(%R)	{"v": [1, 2, 3]}	{"verdict":"invalid","opts":{"partial":true}}
+sw171	verdict	%R = [integer, integer]\n"v": close(%R)	{"v": [1, 2]}	{"verdict":"valid"}
+sw172	verdict	%R = [integer, integer]\n"v": close(%R)	{"v": [1, 2]}	{"verdict":"valid","opts":{"noFill":true}}
+sw173	verdict	%R = [integer, integer]\n"v": close(%R)	{"v": [1, 2]}	{"verdict":"valid","opts":{"partial":true}}
+sw174	verdict	%T = {"a": integer}\n"v": open(close(%T))	{"v": {"a": 1, "b": 2}}	{"verdict":"valid"}
+sw175	verdict	%T = {"a": integer}\n"v": open(close(%T))	{"v": {"a": 1, "b": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+sw176	verdict	%T = {"a": integer}\n"v": open(close(%T))	{"v": {"a": 1, "b": 2}}	{"verdict":"valid","opts":{"partial":true}}
+sw177	verdict	%T = {"a": integer}\n"v": (open()) & (close(%T))	{"v": {"a": 1}}	{"verdict":"error"}
+sw178	verdict	%T = {"a": integer}\n"v": (open()) & (close(%T))	{"v": {"a": 1}}	{"verdict":"error","opts":{"noFill":true}}
+sw179	verdict	%T = {"a": integer}\n"v": (open()) & (close(%T))	{"v": {"a": 1}}	{"verdict":"error","opts":{"partial":true}}
+sw180	verdict	"e": hide({"a": integer}), "v": hide(close([&: $.e])), "c": $.v	{"c": [{"a": 1, "b": 2}]}	{"verdict":"invalid"}
+sw181	verdict	"e": hide({"a": integer}), "v": hide(close([&: $.e])), "c": $.v	{"c": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+sw182	verdict	"e": hide({"a": integer}), "v": hide(close([&: $.e])), "c": $.v	{"c": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
+sw183	verdict	"e": hide({"a": integer}), "v": hide(close([&: $.e])), "c": $.v	{"c": [{"a": 1}]}	{"verdict":"valid"}
+sw184	verdict	"e": hide({"a": integer}), "v": hide(close([&: $.e])), "c": $.v	{"c": [{"a": 1}]}	{"verdict":"valid","opts":{"noFill":true}}
+sw185	verdict	"e": hide({"a": integer}), "v": hide(close([&: $.e])), "c": $.v	{"c": [{"a": 1}]}	{"verdict":"valid","opts":{"partial":true}}
+sw186	verdict	"e": hide({"a": integer}), "v": hide(close({"k": $.e})), "c": $.v.k	{"c": {"a": 1, "b": 2}}	{"verdict":"invalid"}
+sw187	verdict	"e": hide({"a": integer}), "v": hide(close({"k": $.e})), "c": $.v.k	{"c": {"a": 1, "b": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+sw188	verdict	"e": hide({"a": integer}), "v": hide(close({"k": $.e})), "c": $.v.k	{"c": {"a": 1, "b": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+sw189	verdict	"e": hide({"a": integer}), "v": hide(close({"k": $.e})), "c": $.v.k	{"c": {"a": 1}}	{"verdict":"valid"}
+sw190	verdict	"e": hide({"a": integer}), "v": hide(close({"k": $.e})), "c": $.v.k	{"c": {"a": 1}}	{"verdict":"valid","opts":{"noFill":true}}
+sw191	verdict	"e": hide({"a": integer}), "v": hide(close({"k": $.e})), "c": $.v.k	{"c": {"a": 1}}	{"verdict":"valid","opts":{"partial":true}}
+sw192	verdict	"e": hide({"a": integer}), "v": hide(close($.e)), "c": $.v	{"c": {"a": 1, "b": 2}}	{"verdict":"invalid"}
+sw193	verdict	"e": hide({"a": integer}), "v": hide(close($.e)), "c": $.v	{"c": {"a": 1, "b": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+sw194	verdict	"e": hide({"a": integer}), "v": hide(close($.e)), "c": $.v	{"c": {"a": 1, "b": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+sw195	verdict	"e": hide({"a": integer}), "v": hide(close($.e)), "c": $.v	{"c": {"a": 1}}	{"verdict":"valid"}
+sw196	verdict	"e": hide({"a": integer}), "v": hide(close($.e)), "c": $.v	{"c": {"a": 1}}	{"verdict":"valid","opts":{"noFill":true}}
+sw197	verdict	"e": hide({"a": integer}), "v": hide(close($.e)), "c": $.v	{"c": {"a": 1}}	{"verdict":"valid","opts":{"partial":true}}
+sw198	verdict	%T = {"a": integer}\n"v": open(close([&: %T]))	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid"}
+sw199	verdict	%T = {"a": integer}\n"v": open(close([&: %T]))	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+sw200	verdict	%T = {"a": integer}\n"v": open(close([&: %T]))	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
+sw201	verdict	%T = {"a": integer}\n"v": open(close({"k": %T}))	{"v": {"k": {"a": 1, "b": 2}}}	{"verdict":"valid"}
+sw202	verdict	%T = {"a": integer}\n"v": open(close({"k": %T}))	{"v": {"k": {"a": 1, "b": 2}}}	{"verdict":"valid","opts":{"noFill":true}}
+sw203	verdict	%T = {"a": integer}\n"v": open(close({"k": %T}))	{"v": {"k": {"a": 1, "b": 2}}}	{"verdict":"valid","opts":{"partial":true}}
+sw204	verdict	%T = {"a": integer}\n"v": hide(open(close({"k": %T}))), "c": $.v.k	{"c": {"a": 1, "b": 2}}	{"verdict":"valid"}
+sw205	verdict	%T = {"a": integer}\n"v": hide(open(close({"k": %T}))), "c": $.v.k	{"c": {"a": 1, "b": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+sw206	verdict	%T = {"a": integer}\n"v": hide(open(close({"k": %T}))), "c": $.v.k	{"c": {"a": 1, "b": 2}}	{"verdict":"valid","opts":{"partial":true}}
+sw207	verdict	%T = {"a": integer}\n"v": hide(close({"k": %T})), "c": open($.v)	{"c": {"k": {"a": 1, "b": 2}}}	{"verdict":"valid"}
+sw208	verdict	%T = {"a": integer}\n"v": hide(close({"k": %T})), "c": open($.v)	{"c": {"k": {"a": 1, "b": 2}}}	{"verdict":"valid","opts":{"noFill":true}}
+sw209	verdict	%T = {"a": integer}\n"v": hide(close({"k": %T})), "c": open($.v)	{"c": {"k": {"a": 1, "b": 2}}}	{"verdict":"valid","opts":{"partial":true}}
+sw210	verdict	%T = {"a": integer}\n"v": hide(close([&: %T])), "c": open($.v)	{"c": [{"a": 1, "b": 2}]}	{"verdict":"invalid"}
+sw211	verdict	%T = {"a": integer}\n"v": hide(close([&: %T])), "c": open($.v)	{"c": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+sw212	verdict	%T = {"a": integer}\n"v": hide(close([&: %T])), "c": open($.v)	{"c": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
 # A path reads a call or an operation at the top of the place it names where
 # the place stands (ruling 104, #1073), in rows tp0 on: an operation, a call,
 # a meet, a hidden value, a name and a fold over a relative path, each against

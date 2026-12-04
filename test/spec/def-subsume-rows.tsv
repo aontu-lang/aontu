@@ -118,6 +118,7 @@ def-sealed-list-with-a-spread-covers-the-open-list	subsumption	{"a": close([inte
 def-open-list-with-a-spread-covers-the-sealed-one	subsumption	{"a": [integer, &: integer]}	{"a": close([integer, &: integer])}	{"verdict":["subsumes","undecided"],"opts":{"profile":"defaults"}}
 def-sealed-list-with-a-spread-covers-a-sealed-list	subsumption	{"a": close([integer, &: integer])}	{"a": close([integer])}	{"verdict":["subsumes","undecided"],"opts":{"profile":"defaults"}}
 def-sealed-map-with-a-spread-still-bounds-its-keys	subsumption	{"a": close({"x": integer, &: integer})}	{"a": {"x": integer, &: integer}}	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"defaults"}}
+def-sealed-map-template-by-name-is-the-written-seal-by-value	subsumption	{"svc": close({"k": close({"x": 1}), &: close({"x": integer})})}	%T = {"x": integer}\n"svc": close({"k": close({"x": 1}), &: %T})	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
 def-list-default-added-at-a-position	subsumption	{"a": [number]}	{"a": [*(1) | (number)]}	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"defaults"}}
 def-list-default-changed-at-a-position	subsumption	{"a": [*(2) | (number)]}	{"a": [*(1) | (number)]}	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"defaults"}}
 def-list-default-kept-at-a-position	subsumption	{"a": [*(1) | (number)]}	{"a": [*(1) | (number)]}	{"verdict":["subsumes","undecided"],"opts":{"profile":"defaults"}}

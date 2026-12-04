@@ -41,10 +41,11 @@ def Val.bareOpen : Val → Bool
   | .ride .lifts .any [] => true
   | _ => false
 
-/-- Whether a term is written with `close`: a bare `close()`, or the map
-or list a `close` seals. -/
+/-- Whether a term is written with `close`: a bare `close()`, the map
+or list a `close` seals, or the term one is written around. -/
 def Val.closeWritten : Val → Bool
   | .ride .seals .any [] => true
+  | .ride (.sealed true) _ [] => true
   | .map _ _ true => true
   | .list _ _ true => true
   | _ => false

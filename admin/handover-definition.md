@@ -11,19 +11,19 @@ and the merged pull requests stay current, and this note does not.
 
 ## Where it stands
 
-- **Shared rows generated from the definition:** 43,085 of the 55,156
-  rows in `test/spec/*.tsv` (78.1 %) are written by the oracle into the
+- **Shared rows generated from the definition:** 43,698 of the 55,835
+  rows in `test/spec/*.tsv` (78.3 %) are written by the oracle into the
   fourteen `test/spec/def-*.tsv` files, and both engines answer every
   one as the definition does. The ledger, `spec/ledger.tsv`, is empty.
   The share falls a little whenever engine work adds hand-written rows
   faster than the definition adds generated ones.
-- **The definition:** 26 modules in `spec/Aontu/`, 37,191 lines and
-  1,243 theorems, none resting on `sorry`. The oracle is
-  `spec/Oracle.lean` and 53 modules in `spec/Oracle/`, 15,797 lines.
+- **The definition:** 26 modules in `spec/Aontu/`, 37,689 lines and
+  1,260 theorems, none resting on `sorry`. The oracle is
+  `spec/Oracle.lean` and 58 modules in `spec/Oracle/`, 16,334 lines.
 - **The phases:** P0, P1, P3, P4 and P6 are marked landed. P5 and P7
   to P12 are partial. P2's row carries no status word; what is left of
-  it is the seal gaps in the README's list, #1123, #1124, #1128, #1156
-  and #1157 among them.
+  it is the seal gaps in the README's list, #1123, #1128, #1156 and
+  #1157 among them.
 
 What each partial phase still lacks, from its row in the plan and the
 README's list of gaps. That list names each case the definition doesn't
@@ -268,7 +268,7 @@ made. Two went otherwise than recommended, #997 and rule 052.
 | #1061, `view`, `reaches` and `graph` where no arm is preferred | they read every arm | both engines: built, one walk for every verb, with the rows of `graph.tsv`, `view.tsv`, `reach.tsv` and `relation.tsv` that hold it; #1132 and #1133 are two older differences found on the way |
 | #1070, a list literal as a `match` or `filter` pattern | sealed to its own length | the definition: built, as the reader's convention, with rows pl0 on of `def-path.tsv` |
 | #1073, a call or an operation over a relative path at the top of a copied place | read where the place stands | the definition and both engines: built, with rows tp0 and tq0 on of `def-path.tsv`; a path waits for a call still to be made at the top of its target, so the order the document is written in no longer tells |
-| #1103, `close()` and a spread's template | it seals the template | both engines: built, for a template written as a map or a list, with rows ct0 on of `def-path.tsv`; #1124 asks about one that arrives by a name or a path |
+| #1103, `close()` and a spread's template | it seals the template | both engines: built, for a template written as a map or a list, with rows ct0 on of `def-path.tsv`; ruling 119 seals one that arrives by a name or a path too |
 | #1105, a path to a `key()` in a generator's template or to a key a generator made | where the copy stands (ruling 26) | both engines for the key, the definition for a relative path in a copied map: built, with rows ti0 and tk0 on of `def-path.tsv`; a template writes out what a use in it copies, so each instance reads the copy where it stands; four families are left, in #1137, and #1138 and #1141 are the engines' own |
 | #1095 and #984, a path in a `match` result not taken | the definition's rule is the contract | both engines: built, by the design under track E above, with rows up0, uq0 and ur0 on of `def-path.tsv`; a `match` records the paths of the results it doesn't take and they are checked once the passes are done, and `when` and `nof` report a path below their own place, where an argument supplies nothing; #1142, #1143 and #1146 to #1149 hold what still differs |
 
@@ -313,14 +313,14 @@ rulings 113 to 115. All three are built.
 Building the rulings above left seven questions, and ruling 97 needed
 three choices before it could be built. Each was ruled on 2026-12-03
 as recommended, and each is in the plan's §7: ruling 97's choices
-under 97, and the rest as rulings 119 to 125. Ruling 97 is built, and
-rulings 119 to 125 aren't yet.
+under 97, and the rest as rulings 119 to 125. Rulings 97 and 119 are
+built, and rulings 120 to 125 aren't yet.
 
 | Question | Ruled | Who moves |
 |---|---|---|
 | #997, ruling 97 in an arm of a choice: `v: (open() & close({x: 1})) \| string` | a conflict where it stands, as `1 & 2` is, so the arm drops out; the code is `seal_clash`, class `conflict` | both engines and the definition: built |
 | #997, what a direct meet is | only the operands of one written `&` chain, parentheses included; two maps' members at one key, and a template's `open()` over a member's `close()`, stay valid | both engines and the definition: built, the definition as the reader's rule, `Val.readSeals` in `spec/Aontu/Clash.lean` |
-| #1124, a spread's template that arrives by a name or a path under `close()` | sealed however it arrives, as a member is; `open(%T)` keeps one open | both engines and the definition |
+| #1124, a spread's template that arrives by a name or a path under `close()` | sealed however it arrives, as a member is; `open(%T)` keeps one open | both engines and the definition: built, the definition as the rider `sealed`, which `Rider.reads` meets with `Val.arrived`, with rows sw0 on of `def-path.tsv`; the hash form writes the seal, and `subsume` compares it |
 | #1118, `upper` over a default a meet folds away | by value, ruling 113 carried to the calls on text | both engines and the definition, with rows po135 to po140 and ov114 to ov116 of `def-path.tsv` |
 | #1128, its third item: a generator beside a bare `close()` | it seals what the generator makes | both engines and the definition |
 | #1134, a field of a node inside a disjunction, in `view` | what generation writes: a default's value, or the value every arm holds | both engines, for every option that names a field |

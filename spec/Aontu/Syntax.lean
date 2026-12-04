@@ -40,7 +40,11 @@ definition carries and reads nothing of (decision 14 of the design
 note's §7). A bare `open()` and a bare `close()` are written as riders
 over `any` too, the directives the reading applies on their place
 (`Val.directed`, decision 44), each reading as `any` wherever nothing
-applies it. -/
+applies it. A seal on a term that is no literal map or list is a rider
+as well, since what it seals is known only once the term is read
+(`Val.arrived`, ruling 119): the reader writes `sealed true` for the
+`close(v)` a document spells, and `sealed false` around each member,
+element and template of a sealed map or list that is such a term. -/
 inductive Rider where
   | metadata                                -- `meta(v, r)`, an annotation; Lean keeps `meta`
   | deprecate                               -- `deprecate(v, r)`, the record `{}` where none is written
@@ -50,6 +54,7 @@ inductive Rider where
   | opened                                  -- `open(v)`, every seal in `v` lifted and held open; Lean keeps `open`
   | lifts                                   -- a bare `open()`, every term at its place held open
   | seals                                   -- a bare `close()`, its place sealed once its terms have met
+  | sealed (own : Bool)                     -- a seal on a term that arrives: `close(v)` where `own`, else what a sealed container holds
   | move (n : String)                       -- the value `move` makes of the path named `n` (`pathName`)
   | void                                    -- around `nil`, the `nil` a document writes, which forbids (`Val.void`)
   | parent                                  -- around `super(x)` in the `x | super(x)` a lone `*x` is (`Val.parentOf`)
@@ -447,8 +452,8 @@ theorem Val.keyed_super : ∀ v : Val, v.super.keyed = false
   | .ride .opened v _ => by simp only [Val.super, Val.keyed]; exact Val.keyed_super v
   | .ride .void v _ => by simp only [Val.super, Val.keyed]; exact Val.keyed_super v
   | .ride .metadata v _ | .ride .deprecate v _ | .ride .ident v _ | .ride .type v _ | .ride .hide v _
-  | .ride .lifts v _ | .ride .seals v _ | .ride .parent v _ | .ride .failed v _ | .ride .acyclic v _
-  | .ride (.inverse _) v _ | .ride .gen v _ => by
+  | .ride .lifts v _ | .ride .seals v _ | .ride (.sealed _) v _ | .ride .parent v _ | .ride .failed v _
+  | .ride .acyclic v _ | .ride (.inverse _) v _ | .ride .gen v _ => by
     simp only [Val.super]; exact Val.keyed_super v
   | .link v _ => by simp only [Val.super]; exact Val.keyed_super v
   | .pref _ x => by simp only [Val.super]; exact Val.keyed_super x

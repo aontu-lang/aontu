@@ -255,32 +255,52 @@ def isSelect : Val → Bool
   | .select _ _ _ => true
   | _ => false
 
+/-- The templates of the spreads of the lists among some terms, each of
+which reaches every element. -/
+def listSpreads (vs : List Val) : List Val :=
+  vs.flatMap fun v => match v with
+    | .list _ (some t) _ => [t]
+    | _ => []
+
+/-- Whether a round reads a path as a name: every path but a reference
+into an `emit`'s node, a path that starts at a link's target and a
+relative path, each read where it lands. -/
+def namedPath (p : List Seg) : Bool := !(p.head? == some .node || landsPath p || relPath p)
+
+/-- Whether a term is a path no round has read yet (`namedPath`). -/
+def Val.isUnread : Val → Bool
+  | .path p => namedPath p
+  | _ => false
+
 /-- What the seal adds to some conjuncts, within `f` levels: for a
 selection among them, the selection of the restrictions of its results,
 each met with the other conjuncts; and nothing at a level where a
 conjunct is held open or is a choice, a disjunction or a lone preference
 (`Val.isNode`): the seal stops at one, and a directive beside one reaches
-each of its arms (`Val.folds`). -/
-def restrictF : ℕ → List Val → Val
+each of its arms (`Val.folds`). The seal on a value that arrives sealed
+(`t`, ruling 119) holds a list's template too, by the keys the templates
+among the conjuncts declare, and waits at a level where a path no round
+has read yet stands, whose keys it can't know. -/
+def restrictF (t : Bool) : ℕ → List Val → Val
   | 0, _ => .any
   | f + 1, vs =>
     let cs := vs.flatMap fun v => v.argOf.sealConjuncts
     match cs.filter isSelect with
     | .select s arms d :: more =>
       let others := cs.filter (fun c => !isSelect c) ++ more
-      .select s (arms.map fun a => (a.1, restrictF f (a.2 :: others)))
-        (d.map fun x => restrictF f (x :: others))
+      .select s (arms.map fun a => (a.1, restrictF t f (a.2 :: others)))
+        (d.map fun x => restrictF t f (x :: others))
     | _ =>
-      if cs.any Val.heldOpen || cs.any Val.isNode then .any
+      if cs.any Val.heldOpen || cs.any Val.isNode || (t && cs.any Val.isUnread) then .any
       else if cs.any isMapLit then
-        .map ((declaredKeys cs).map fun k => (k, true, restrictF f (valuesAt k cs))) none true
+        .map ((declaredKeys cs).map fun k => (k, true, restrictF t f (valuesAt k cs))) none true
       else if cs.any isListLit then
-        .list ((List.range (listsLength cs)).map fun i => restrictF f (itemsAt i cs))
-          (if cs.any hasListSpread then some .any else none) true
+        .list ((List.range (listsLength cs)).map fun i => restrictF t f (itemsAt i cs))
+          (if cs.any hasListSpread then some (if t then restrictF t f (listSpreads cs) else .any) else none) true
       else .any
 
 /-- The restriction a seal puts on a term. -/
-def Val.restrict (v : Val) : Val := restrictF (v.size + 1) [v]
+def Val.restrict (v : Val) : Val := restrictF false (v.size + 1) [v]
 
 theorem Val.sealConjuncts_checkableA {v : Val} (h : v.CheckableA) :
     ∀ c ∈ v.sealConjuncts, c.CheckableA := by
@@ -382,8 +402,8 @@ theorem mem_restrictOthers {cs more : List Val} {s : Val} {arms : List (Val × V
     exact (List.mem_filter.mp this).1
 
 /-- The restriction reaches no name the conjuncts do not. -/
-theorem restrictF_unguardedRefs : ∀ (f : ℕ) (vs : List Val) {n : String},
-    n ∈ (restrictF f vs).unguardedRefs → ∃ v ∈ vs, n ∈ v.unguardedRefs
+theorem restrictF_unguardedRefs {t : Bool} : ∀ (f : ℕ) (vs : List Val) {n : String},
+    n ∈ (restrictF t f vs).unguardedRefs → ∃ v ∈ vs, n ∈ v.unguardedRefs
   | 0, _, _, h => by simp [restrictF, Val.unguardedRefs] at h
   | f + 1, vs, n, h => by
     have hcs : ∀ c ∈ vs.flatMap (fun v => v.argOf.sealConjuncts), ∀ m, m ∈ c.unguardedRefs →
@@ -421,8 +441,20 @@ theorem restrictF_unguardedRefs : ∀ (f : ℕ) (vs : List Val) {n : String},
         · simp [Val.unguardedRefs] at h
         · split at h <;> simp [Val.unguardedRefs] at h
 
-theorem restrictF_checkableA : ∀ (f : ℕ) (vs : List Val), (∀ v ∈ vs, v.CheckableA) →
-    (restrictF f vs).CheckableA
+theorem listSpreads_checkableA {cs : List Val} (h : ∀ c ∈ cs, c.CheckableA) :
+    ∀ t ∈ listSpreads cs, t.CheckableA := by
+  intro t ht
+  obtain ⟨c, hc, ht⟩ := List.mem_flatMap.mp ht
+  have hc' := h c hc
+  split at ht
+  · rw [List.mem_singleton] at ht
+    subst ht
+    cases hc' with
+    | list _ hs => exact hs _ rfl
+  · exact nomatch ht
+
+theorem restrictF_checkableA {t : Bool} : ∀ (f : ℕ) (vs : List Val), (∀ v ∈ vs, v.CheckableA) →
+    (restrictF t f vs).CheckableA
   | 0, _, _ => .any
   | f + 1, vs, hvs => by
     have hcs : ∀ c ∈ vs.flatMap (fun v => v.argOf.sealConjuncts), c.CheckableA := fun c hc => by
@@ -475,7 +507,10 @@ theorem restrictF_checkableA : ∀ (f : ℕ) (vs : List Val), (∀ v ∈ vs, v.C
             · obtain ⟨i, -, rfl⟩ := List.mem_map.mp hm
               exact restrictF_checkableA f _ (itemsAt_checkableA hcs)
             · split at hs
-              · cases hs; exact .any
+              · cases hs
+                split
+                · exact restrictF_checkableA f _ (listSpreads_checkableA hcs)
+                · exact .any
               · exact nomatch hs
           · exact .any
 
@@ -1081,7 +1116,7 @@ def Val.closeConjuncts : Val → List Val
 `vs`: the restriction of the terms, as an instance's seal is, read at
 its own level through every term held open. -/
 def closeSeal (vs : List Val) : Val :=
-  restrictF (vs.foldl (fun n v => n + v.size) 0 + 1) (vs.flatMap Val.closeConjuncts)
+  restrictF false (vs.foldl (fun n v => n + v.size) 0 + 1) (vs.flatMap Val.closeConjuncts)
 
 /-- Whether a term is `any`, as the term under a bare directive is. -/
 def Val.bare : Val → Bool
@@ -1130,6 +1165,27 @@ def settleArms : List (ℕ × Val) → List (ℕ × Val)
   | (r, a) :: as => (r, a.settle) :: settleArms as
 termination_by structural as => as
 end
+
+/-- The seal a value takes where it arrives sealed (ruling 119): the
+restriction of its terms as they stand once its names are read, a list's
+template held too (`restrictF`), so that `close` seals what a name, a
+path, a meet or a call brings as it seals a literal. What a sealed
+container holds stays as it is where it is held open, as a member is; a
+`close(v)` written over the value itself (`own`) seals its own level
+whatever holds it open, as a bare `close()` seals its place
+(`Val.closeConjuncts`). -/
+def Val.arrived (own : Bool) (v : Val) : Val :=
+  restrictF true (v.size + 1) (if own then v.closeConjuncts else [v])
+
+/-- The term a rider's body reads as: under `open()`, with every seal
+lifted (`Val.unseal`); sealed as it arrives, met with the seal it takes
+there (`Val.arrived`); under any other rider, as written. The rider
+stays on the value, so a path's copy of it is sealed again where the
+copy stands, with the keys its own paths, read by then, declare. -/
+def Rider.reads : Rider → Val → Val
+  | .opened, v => v.unseal
+  | .sealed own, v => .meet v (v.arrived own)
+  | _, v => v
 
 /-- The expansion of a term, within `k` turns: a reference to a name
 that is not recursive is replaced by the meet of its bodies, expanded in
@@ -1327,11 +1383,6 @@ def Val.placeTerms : Val → List Val
   | .link v _ => v.placeTerms
   | v => [v]
 
-/-- Whether a round reads a path as a name: every path but a reference
-into an `emit`'s node, a path that starts at a link's target and a
-relative path, each read where it lands. -/
-def namedPath (p : List Seg) : Bool := !(p.head? == some .node || landsPath p || relPath p)
-
 mutual
 /-- Whether a term standing at a place holds, at the place's own level,
 a path no round has read yet: through meets, riders, links and the calls
@@ -1485,13 +1536,6 @@ which reaches every member, a declared one too. -/
 def mapSpreads (vs : List Val) : List Val :=
   vs.flatMap fun v => match v with
     | .map _ (some t) _ => [t]
-    | _ => []
-
-/-- The templates of the spreads of the lists among some terms, each of
-which reaches every element. -/
-def listSpreads (vs : List Val) : List Val :=
-  vs.flatMap fun v => match v with
-    | .list _ (some t) _ => [t]
     | _ => []
 
 /-- The terms at a member, under the terms `cs` at its parent: what each
@@ -1954,6 +1998,25 @@ theorem closeSeal_unguardedRefs {vs : List Val} {n : String} (h : n ∈ (closeSe
   obtain ⟨v, hv, hc⟩ := List.mem_flatMap.mp hc
   exact ⟨v, hv, Val.closeConjuncts_unguardedRefs hc hn⟩
 
+/-- The seal a value takes where it arrives reaches no name the value
+does not. -/
+theorem Val.arrived_unguardedRefs {own : Bool} {v : Val} {n : String}
+    (h : n ∈ (v.arrived own).unguardedRefs) : n ∈ v.unguardedRefs := by
+  obtain ⟨c, hc, hn⟩ := restrictF_unguardedRefs _ _ h
+  split at hc
+  · exact Val.closeConjuncts_unguardedRefs hc hn
+  · exact List.mem_singleton.mp hc ▸ hn
+
+/-- A rider's body as it reads reaches no name the body does not. -/
+theorem Rider.unguardedRefs_reads (k : Rider) (v : Val) {n : String}
+    (h : n ∈ (k.reads v).unguardedRefs) : n ∈ v.unguardedRefs := by
+  cases k with
+  | opened => rwa [Rider.reads, Val.unguardedRefs_unseal] at h
+  | sealed own =>
+    simp only [Rider.reads, Val.unguardedRefs, List.mem_append] at h
+    exact h.elim id Val.arrived_unguardedRefs
+  | _ => exact h
+
 mutual
 theorem Val.settle_unguardedRefs : ∀ (v : Val) {n : String}, n ∈ v.settle.unguardedRefs → n ∈ v.unguardedRefs
   | .ride k v r, n, h => by
@@ -2062,8 +2125,8 @@ theorem unguardedRefs_expandF {ds : Decls} : ∀ (f : ℕ) (b : Val) {n : String
       simp only [expandF, Val.unguardedRefs] at h ⊢
       exact unguardedRefs_expandF f x h
     | ride t v r =>
-      simp only [expandF, Val.unguardedRefs, Rider.unguardedRefs_reads] at h ⊢
-      exact unguardedRefs_expandF f v h
+      simp only [expandF, Val.unguardedRefs] at h ⊢
+      exact unguardedRefs_expandF f v (Rider.unguardedRefs_reads _ _ h)
     | link v t =>
       simp only [expandF, Val.unguardedRefs, List.mem_append] at h ⊢
       rcases h with h | h
@@ -3056,7 +3119,7 @@ theorem Val.CheckableA.unseal {v : Val} (h : v.CheckableA) : v.unseal.CheckableA
     exact iha r a hm
   | pref _ ih => simp only [Val.unseal]; exact .pref ih
   | meet _ _ iha ihb => simp only [Val.unseal]; exact .meet iha ihb
-  | ride _ ih => simp only [Val.unseal]; exact .ride ih
+  | @ride k _ _ _ ih => cases k <;> simp only [Val.unseal] <;> first | exact ih | exact .ride ih
   | link _ ht ih _ => simp only [Val.unseal]; exact .link ih ht
   | call hargs _ => simp only [Val.unseal]; exact .call hargs
   | len h _ => simp only [Val.unseal]; exact .len h
@@ -3068,12 +3131,6 @@ theorem Val.CheckableA.unseal {v : Val} (h : v.CheckableA) : v.unseal.CheckableA
   | selectKey hp hr hd _ _ _ => simp only [Val.unseal]; exact .selectKey hp hr hd
   | selectLit hp hr hd _ _ _ => simp only [Val.unseal]; exact .selectLit hp hr hd
   | _ => simp only [Val.unseal]; constructor
-
-theorem Val.CheckableA.reads {k : Rider} {v : Val} (h : v.CheckableA) : (k.reads v).CheckableA := by
-  unfold Rider.reads
-  split
-  · exact h.unseal
-  · exact h
 
 theorem Decls.env_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.2.CheckableA) {k : String} {b : Val}
     (h : ds.env k = some b) : b.CheckableA := by
@@ -3188,6 +3245,18 @@ theorem closeSeal_checkableA {vs : List Val} (h : ∀ v ∈ vs, v.CheckableA) : 
   restrictF_checkableA _ _ fun c hc => by
     obtain ⟨v, hv, hc⟩ := List.mem_flatMap.mp hc
     exact Val.closeConjuncts_checkableA (h v hv) c hc
+
+theorem Val.arrived_checkableA {own : Bool} {v : Val} (h : v.CheckableA) : (v.arrived own).CheckableA :=
+  restrictF_checkableA _ _ fun c hc => by
+    split at hc
+    · exact Val.closeConjuncts_checkableA h c hc
+    · exact List.mem_singleton.mp hc ▸ h
+
+theorem Val.CheckableA.reads {k : Rider} {v : Val} (h : v.CheckableA) : (k.reads v).CheckableA := by
+  cases k with
+  | opened => exact h.unseal
+  | sealed own => exact .meet h (Val.arrived_checkableA h)
+  | _ => exact h
 
 theorem Val.CheckableA.settle : ∀ {v : Val}, v.CheckableA → v.settle.CheckableA := by
   intro v h
@@ -3774,18 +3843,6 @@ theorem mapSpreads_checkableA {cs : List Val} (h : ∀ c ∈ cs, c.CheckableA) :
     subst ht
     cases hc' with
     | map _ hs => exact hs _ rfl
-  · exact nomatch ht
-
-theorem listSpreads_checkableA {cs : List Val} (h : ∀ c ∈ cs, c.CheckableA) :
-    ∀ t ∈ listSpreads cs, t.CheckableA := by
-  intro t ht
-  obtain ⟨c, hc, ht⟩ := List.mem_flatMap.mp ht
-  have hc' := h c hc
-  split at ht
-  · rw [List.mem_singleton] at ht
-    subst ht
-    cases hc' with
-    | list _ hs => exact hs _ rfl
   · exact nomatch ht
 
 theorem memberTerms_checkableA {k : String} {cs : List Val} (h : ∀ c ∈ cs, c.CheckableA) :
@@ -4516,6 +4573,7 @@ theorem Val.unparent_checkableA : ∀ {v : Val}, v.CheckableA → v.unparent.Che
     cases h with | ride hv => exact Val.unparent_checkableA hv
   | .ride .metadata _ _, h | .ride .deprecate _ _, h | .ride .ident _ _, h | .ride .type _ _, h
   | .ride .hide _ _, h | .ride .opened _ _, h | .ride .lifts _ _, h | .ride .seals _ _, h
+  | .ride (.sealed _) _ _, h
   | .ride (.move _) _ _, h | .ride .void _ _, h | .ride .acyclic _ _, h | .ride (.inverse _) _ _, h | .ride .failed _ _, h
   | .ride .gen _ _, h => h
   | .integer, h | .float, h | .biginteger, h | .bigdecimal, h | .number, h | .string, h | .anyString, h

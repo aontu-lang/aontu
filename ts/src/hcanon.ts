@@ -8,6 +8,7 @@ import type { Val } from './val/Val'
 import { cmpCodePoint } from './keyorder'
 import { riderText } from './rider'
 import { relateText } from './val/PathVal'
+import { mayBag } from './val/CloseFuncVal'
 
 
 type HMarks = {
@@ -65,6 +66,11 @@ function render(v: any, inh: HMarks): string {
   }
   else if (true === v.isRef && undefined !== v.expansion) {
     s = render(v.expansion, inner)
+  }
+  // A template sealed as it arrives: the seal is written where a map or a list may arrive (ruling 119).
+  else if (true === v.arrives) {
+    s = render(v.peg[0], inner)
+    s = mayBag(v.peg[0]) ? 'close(' + s + ')' : s
   }
   // A relation's member template has no text of its own, since its
   // container writes the `relate()`. Identity compares values apart from

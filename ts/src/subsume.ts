@@ -3,6 +3,7 @@ import { includeOpts } from './utility'
 
 
 import type { HostVars, TrustOptions } from './type'
+import type { AontuContext } from './ctx'
 import { sharedEngine } from './engine'
 import { anchorAt } from './vet'
 import { hcanon } from './hcanon'
@@ -24,6 +25,7 @@ import { BooleanVal } from './val/BooleanVal'
 import { NullVal } from './val/NullVal'
 import { prefInnerPeg } from './val/PrefVal'
 import { walkTarget } from './val/RecurseVal'
+import { arrived } from './val/CloseFuncVal'
 
 
 export type SubsumeVerdict =
@@ -72,9 +74,11 @@ type SubState = {
   findings: VetFinding[]
   generalUrl: string
   specificUrl: string
-  // The documents each side's recursions unfold against.
+  // The documents each side's recursions unfold against, and the contexts that read them.
   groot?: any
   sroot?: any
+  gctx?: AontuContext
+  sctx?: AontuContext
   pairs: Pairs
   // The recursion a side's definition is unfolded in place of: its marks
   // are the side's, as an expansion clears the definition's own.
@@ -692,9 +696,20 @@ function identical(g: any, s: any): boolean {
 }
 
 
-function named(root: any, v: any): any {
+type Side = { root: any, ctx: AontuContext }
+
+const sideOf = (state: SubState, general: boolean): Side => general ?
+  { root: state.groot, ctx: state.gctx as AontuContext } :
+  { root: state.sroot, ctx: state.sctx as AontuContext }
+
+
+// A template sealed as it arrives is what it names, sealed as a member is (ruling 119).
+function named(side: Side, v: any): any {
+  if (true === v?.arrives) {
+    return arrived(side.ctx, named(side, v.peg[0]))
+  }
   return true === v?.isRef && undefined !== v.aliasKey ?
-    (walkTarget(root, [v.aliasKey]) ?? v) : v
+    (walkTarget(side.root, [v.aliasKey]) ?? v) : v
 }
 
 
@@ -819,7 +834,7 @@ function subsumeBag(
       // An open specific side admits a value at the key, its template's
       // or any, which the general side's optional key must admit.
       if (optional && true !== s.closed) {
-        const st = named(state.sroot, s.spread?.cj)
+        const st = named(sideOf(state, false), s.spread?.cj)
         worse(placeBound(state.sroot, s.spread?.cj) ?
           unsettledSpread(state, [...path, k], gChild, s.spread.cj) :
           subsumeNode(state, [...path, k], gChild, st ?? topLike()))
@@ -866,8 +881,8 @@ function subsumeBag(
 
   const gw = g.spread?.cj
   const sw = s.spread?.cj
-  const gcj = named(state.groot, gw)
-  const scj = named(state.sroot, sw)
+  const gcj = named(sideOf(state, true), gw)
+  const scj = named(sideOf(state, false), sw)
   if (null != gcj || null != scj) {
     const sameTemplate = null != gw && null != sw && hcanon(gw, true) === hcanon(sw, true)
     if (!sameTemplate &&
@@ -992,7 +1007,7 @@ export function subsume(
     pairs: newPairs(),
   }
 
-  const load = (src: string, path?: string): any => {
+  const load = (src: string, general: boolean, path?: string): any => {
     const aontu = sharedEngine(includeOpts(options))
     const ctx = aontu.ctx({ collect: true })
     const v: any = aontu.unify(
@@ -1000,11 +1015,12 @@ export function subsume(
     if (0 < ctx.err.length || true === v?.isNil) {
       return undefined
     }
+    state[general ? 'gctx' : 'sctx'] = ctx
     return v
   }
 
-  let g = load(generalSrc, options.generalPath)
-  let s = load(specificSrc, options.specificPath)
+  let g = load(generalSrc, true, options.generalPath)
+  let s = load(specificSrc, false, options.specificPath)
   if (null == g || null == s) {
     return { verdict: 'error', findings: [] }
   }

@@ -858,7 +858,11 @@ func subIdentical(g, s Val) bool {
 	return h == hcanonIdentity(s) && !strings.Contains(h, "$.") && !strings.Contains(h, "%")
 }
 
+// A template sealed as it arrives is what it names, sealed as a member is (ruling 119).
 func subNamed(root, v Val) Val {
+	if f, ok := v.(*FuncVal); ok && f.arrives {
+		return sealChild(subNamed(root, f.peg[0]), false, true)
+	}
 	if r, ok := v.(*RefVal); ok {
 		if k, ok := r.aliasKey(); ok {
 			if d := walkTarget(root, []string{k}); nil != d {

@@ -8,6 +8,90 @@ each change affects.
 
 ## Unreleased
 
+### `close()` seals a spread's template however it arrives
+
+**Breaking.** Ruling 119 (#1124), in the definition and both engines.
+`close(v)` seals every map and list beneath `v`, a spread's template
+among them since ruling 105. That reached a template written in place
+and stopped at one that is a name, a path, a variable, a meet or a
+call, so `close([&: {x: number}])` and `close([&: %T])` under
+`%T = {x: number}` were two documents, although a member that arrives
+one of those ways was sealed already. A template that arrives is sealed
+now as a member is, where the value is read: each member it reaches
+holds the keys the template declares by then.
+
+With `%T = {x: number}`, `%A = {x: number}` and `%B = {y: number}`:
+
+| Document | Before | Now |
+|---|---|---|
+| `a: close([&: %T]) & [{x: 1, y: 2}]` | `{"a": [{"x": 1, "y": 2}]}` | `closed` |
+| `t: hide({x: number})`, `a: close([&: $.t]) & [{x: 1, y: 2}]` | `{"a": [{"x": 1, "y": 2}]}` | `closed` |
+| `a: close([&: %A & %B]) & [{x: 1, y: 2, z: 3}]` | `{"a": [{"x": 1, "y": 2, "z": 3}]}` | `closed` |
+| `a: close([&: copy({x: number})]) & [{x: 1, y: 2}]` | `{"a": [{"x": 1, "y": 2}]}` | `closed` |
+| `%L = {items: [&: %T]}`, `a: close(%L) & {items: [{x: 1, y: 2}]}` | `{"a": {"items": [{"x": 1, "y": 2}]}}` | `closed` |
+| `a: close({k: open({x: 1}), &: %T}) & {k: {y: 2}}` | `{"a": {"k": {"x": 1, "y": 2}}}` | `closed` |
+| `a: close([&: open(%T)]) & [{x: 1, y: 2}]` | `{"a": [{"x": 1, "y": 2}]}` | the same |
+| `a: close([&: %T \| string]) & [{x: 1, y: 2}]` | `{"a": [{"x": 1, "y": 2}]}` | the same |
+
+**A sealed list or map that takes its template by a name refuses a key
+the name's body lacks now.** Write the template under `open()`, as the
+seventh row does, or write `open()` in the name's own body, to keep its
+members open. A template that is a choice or a preference is sealed in
+no position, as a member that is one is not, and a scalar has nothing
+to seal. `open()` around the whole value lifts the seal of a member that
+arrives and leaves the template's, as it leaves a template written in
+place. A template in a template is sealed in turn, and so is the
+template of a name that `close` names itself, as in the fifth row.
+
+Three verbs read the seal with it. The hash form writes `close()`
+around a template that may bring a map or a list, so a template of one
+level by name and the same one written in place share a hash: with
+`%T = {x: integer}`, `v: close([&: %T])` hashed as
+`{"v":close([&:{"x":integer}])}` and hashes now as
+`{"v":close([&:close({"x":integer})])}`, as `v: close([&: {x: integer}])`
+does. Where the template has a level beneath, the two still hash apart:
+the form writes `close()` at each level of the one written in place and
+at the top of the one that arrives, as it did for a template that is a
+`close()` call (#1163). **A document's hash changes where
+a sealed map or list takes, by a name, a path, a variable, a meet or a
+call, a template that may bring a map or a list.** `subsume` compares
+such a template as the sealed value it is: one by name and the one
+written in place cover each other, where the written one didn't cover
+the named one, and a sealed container whose template is open is no
+longer covered by one whose template arrives, which is
+`compat_narrowed` at the template. The JSON Schema export reads through
+the seal and writes what it wrote.
+
+The definition holds the seal as a rider, `sealed` in
+`spec/Aontu/Syntax.lean`, since what it seals is known only once the
+term is read. The reader writes it for a `close(v)` over a term that is
+no literal map or list, and around each member, element and template of
+a sealed literal that is such a term. `Rider.reads` in
+`spec/Aontu/Alias.lean` meets the term with the seal it takes there,
+`Val.arrived`, which is the restriction of its terms once its names are
+read, a list's template held too. Each engine puts a `close` marked as
+arriving around such a template, which seals what the template turns
+out to hold as a member is sealed: `sealTree` and `later` in
+`ts/src/val/SealVal.ts` and `ts/src/val/CloseFuncVal.ts`, and
+`sealedTemplate` in `go/seal.go`. `mayBag` in both says where a map or a
+list may arrive.
+
+Rows `sw0` to `sw212` of `test/spec/def-path.tsv` hold the definition
+and both engines to 71 cases under each mode, proved exact for the
+definition. Hand-written rows hold the rest: 30 of
+`test/spec/seal.tsv` from `close-seals-a-template-by-name` on, with the
+code and what generation writes, four of `test/spec/var.tsv` for a
+variable, thirteen of `test/spec/hcanon.tsv` for the hash form, eight
+of `test/spec/subsume.tsv`, and two of `test/spec/jsonschema.tsv`. The
+definition decides one of the subsume rows, a sealed map whose template
+is written against the same one by name under the `values` profile, and
+`def-sealed-map-template-by-name-is-the-written-seal-by-value` of
+`test/spec/def-subsume-rows.tsv` holds both engines to its answer. It
+is the first such row whose document declares a name, so the oracle
+writes that document's map without its braces now, as the path rows
+do, since neither CLI reads a braced map after a declaration. No other
+generated row changed.
+
 ### The definition holds `index`, `outer`, a `key()` in a `replace` value and a named table's filter
 
 Rulings 90 and 91. The definition. `index(up)`, a call of `Fn.index` in
@@ -45,6 +129,7 @@ stays as written and reads where the output lands, as an `emit(_, t)`
 table did. Rows nf0 to nf71 hold both engines to both kinds of named
 table and to tables that hold such a filter beside a node path or
 another filter.
+
 
 ### A bare `open()` beside `close` in one meet is a conflict: `seal_clash`
 
