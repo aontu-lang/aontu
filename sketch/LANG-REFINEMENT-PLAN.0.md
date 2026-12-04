@@ -3462,6 +3462,30 @@ dialog. Each ruling names the handover question it answers.
     `why` row for a filed path, questions 92 and 101). Ruled: fixed in
     the next engine change.
 
+Progress on 2026-12-04. Rulings 106 to 108 and 113 are built in both
+engines and the definition. Ruling 107 in the reference value
+(`memberShort`, `find` and `scope` of `ts/src/val/RefVal.ts` and
+`go/ref.go`): a `$` path of a template's file that stands at no member
+waits, and the copy a name's use takes reads again at the member; rows
+`rn-body-template*` of `test/spec/root-paths.tsv`. Ruling 106 in
+`listedNames` (`ts/src/lang.ts`, `go/source.go`), which refuses a root
+list before the names land; rows `rn-root-list*`. Ruling 113: the list
+element parses alike (`headBelowTop` in both ports, the spread
+alternative without the pair-key depth; rows in `test/spec/alias.tsv`
+and `test/spec/spread-list.tsv`), the included file's frame shows the
+file's lines through the API (`includedTexts` in `ts/src/aontu.ts`;
+rows `ff-*`), both runners write the fixtures directory as
+`__FIXTURES__` in a `why` report (rows `why-filed-*`), and the
+playground bundle is rebuilt. Ruling 108 in the definition
+(`Decls.landingChecks` in `spec/Aontu/Paths.lean`, decision 133; rows
+wf66 to wf86), and the rows of ruling 107 (wf87 to wf116), which both
+engines answer. The choices settled in the building are listed in the
+handover under "The rulings after part 8, as built", each a question
+for the maintainer; one is open: an unused body whose `$` names nothing
+in a file used only as a spread's template is no error in both engines
+and the definition today, where the definition's builder recommends
+reading it at each member as ruling 107 reads a used body.
+
 ## Where the plan meets the decision records
 
 On 2026-11-24 the owner asked that every decision record be confirmed

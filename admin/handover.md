@@ -205,6 +205,12 @@ Each was found on the way to something else, and none is in an issue.
 20. **The definition's build of `spec/Oracle/PathsSources.lean` peaks near
    13 GB of memory**, so one Lean build runs at a time, with nothing
    heavy beside it.
+21. **`model why` prints the conjunct of a captured address doubled**,
+   `path(path($.a))` for `q: path($.a)`, in both engines and in the
+   entry document as in a file: the conjunct's canon wraps the address
+   value, which already prints as `path($.a)`, in the call again. Older
+   than part 8; row `why-filed-capture` of `test/spec/why.tsv` pins
+   today's printing and moves with the fix.
 
 ## The language server, for what follows
 
@@ -419,8 +425,8 @@ plan's progress note of its task, and is the maintainer's to change.
   included below the top names the file's root where the file landed,
   and a copy out of the landed file keeps that anchor, only a template
   member being a fresh insertion; a file that is only `$.x` under a key
-  is an unresolved reference where it was `no_path`; no `why` row
-  names a fixture, since the runner does not normalize fixture paths.
+  is an unresolved reference where it was `no_path`; a `why` row names
+  a fixture since ruling 113.
 - **The global address:** a relative capture in an included file,
   `path(.a)`, keeps its spelling; a literal text address, `path("$.a")`,
   is the capture it spells and generates the global address, while a
@@ -438,12 +444,12 @@ plan's progress note of its task, and is the maintainer's to change.
   file lands. The three readings that differed from the engines' are
   ruled. A `$` body in a file used as a spread's template is read at
   each member, the definition's reading, and the engines move to it
-  (ruling 107), with rows wf87 to wf116 of `test/spec/def-path.tsv`
-  that they answer once that work lands.
-  An unused body whose `$` names nothing is an error, as the engines
-  have it, and the definition moves: it reads each body once where its
-  file lands (ruling 108, decision 133), with rows wf66 to wf86. A name a destructure
-  takes reads the root of the file that takes it (ruling 109), as
+  (ruling 107), with rows wf87 to wf116 of `test/spec/def-path.tsv`,
+  which both engines answer. An unused body whose `$` names nothing is
+  an error, as the engines have it, and the definition moves: it reads
+  each body once where its file lands (ruling 108, decision 133), with
+  rows wf66 to wf86. A name a destructure takes reads the root of the
+  file that takes it (ruling 109), as
   decision 131 chose. Canon keeps printing a filed reference as `$`
   (ruling 110). The splice host `s: { %A = 5, @"./f.aontu" }`, a `$..a`
   address and the global address forms `path($$.a)` and `path("$.a")`,
@@ -454,8 +460,9 @@ plan's progress note of its task, and is the maintainer's to change.
   bodies; one declaration at the root serves every member of a spread's
   template, and a `$` path in such a body is read at each member, the
   member being the file's root, by ruling 107 in both engines (the
-  declaration, at no member, waits and is not refused); a map that splices a file is the file's landing and only the
-  file's names land there, so a declaration the includer writes beside
+  declaration, at no member, waits and is not refused); a map that
+  splices a file is the file's landing and only the file's names land
+  there, so a declaration the includer writes beside
   the splice, `s: { %A = 5, @"./f.aontu" }`, is refused
   `alias_not_toplevel` in both engines, as the review of the tenth pull
   request asked, and two files spliced into one map both land their
@@ -463,6 +470,25 @@ plan's progress note of its task, and is the maintainer's to change.
   a file that declares one or takes one by a head, `[@"./one.aontu"]`
   and `[@"./c.aontu"]`, `alias_not_toplevel` in both engines at the
   entry document's list element (ruling 106).
+- **The rulings after part 8, as built:** a template member that lacks
+  the key a body reads is `no_path` at the member's own field, framed
+  at the `$` path in the file; the hoisted declaration, which stands at
+  no member, waits and is never reported, a template with no members
+  answering `{}`; that a path stands at no member is read from its
+  place's first segment being a hoisted `%` name, a structural signal
+  rather than a mark; a destructure as a list element is refused at
+  `$.a.0.%uint8`, the first name it takes, framed at the head, where
+  TypeScript once said `$.a.0.{%uint8}.%uint8`; a file under a map in
+  a root list is refused at that map's element, `$.1.a.%A`; Go's order
+  of a map's names, its own after a splice's, was a structural
+  divergence ruling 106 surfaced, and is fixed rather than recorded; an
+  unused body whose `$` names nothing in a file used only as a spread's
+  template is read at no landing, so it is no error in both engines
+  and in the definition (`t: {&: @"./u.aontu"}` with `u.aontu` holding
+  `%U = $.zz` and `k: 1` evaluates whatever the members hold), where
+  the definition's builder recommends reading it at each member as
+  ruling 107 reads a used body; and `model why` prints the conjunct of
+  a captured address as `path(path($.a))` in both engines (finding 21).
 - **The emit table:** a declaration body written as a map or a list
   that an `emit` takes by name is left as written and read as the
   `emit(_, t)` form's is, while a body that is a meet or a reference is
@@ -473,7 +499,10 @@ plan's progress note of its task, and is the maintainer's to change.
 ## Next
 
 By rulings 101 to 103, findings 14 and 15 are fixed and part 8 is
-merged whole (#1179, #1188), the definition's side with it. CG3 and CG5 go once the
+merged whole (#1179, #1188), the definition's side with it; by rulings
+106 to 113, the questions part 8 left are settled and built in both
+engines and the definition, findings 16, 17 and 19 and #518 with them.
+CG3 and CG5 go once the
 maintainer supplies the scope and the access; BT3 once ST5 exists; the
 pins, and the input and output tasks after them, once the parser is
 released. The 129 open issues each have their place in
