@@ -3184,6 +3184,42 @@ day in three rounds of question dialogs.
     enclosing key; both ports read so since #1154, and the definition
     follows. The definition records it as its decision 119.
 
+## The rulings after the eighth batch
+
+Put to the maintainer on 2026-12-04, from what the definition's probes
+found while completing it and from the questions the eighth batch left,
+and ruled the same day in two rounds of question dialogs.
+
+98. **A named emit table written as a map and a filter that climbs to
+    its hole** (the handover's finding 14): `%T = {match: any, body:
+    [{lim: _, f: filter($.l, min(..lim))}]}` with `emit([2, 3], %T)`
+    took any `f` in both engines, where the `emit(_, t)` form and the
+    definition bind the hole per node. Ruled: both engines bind the hole
+    as the `emit(_, t)` form does; the definition's reading stands and
+    gains rows.
+99. **A node path in a named emit table written as a map** (finding
+    15): `%T = {match: any, body: [.k]}` with `emit([{k: 1}], %T)` was
+    `no_path` in both engines, where the `emit(_, t)` form and the
+    definition read the node. Ruled: both engines read the node, with
+    rows.
+100. **A bare segment**: the parser reads `$.a-b`, `$.é` and `$.1a`
+    bare, the grammars' `segment` rule admits only letters, digits and
+    `_`, and the printer quotes them since ruling 94. Ruled: kept as it
+    is, a lenient parser and a canonical printer; nothing moves.
+101. **What comes next.** Ruled: findings 14 and 15, then part 8, the
+    root path references.
+102. **When RP1 starts.** It was to wait on the issue plan's copies
+    workstream, which `main` has since built in large part. Ruled: now,
+    on today's `main`; where that workstream's remaining issues bite,
+    they are recorded with the task.
+103. **Part 8's order.** Ruled: RP1 in both engines with its definition
+    first; RP2 and RP3 in parallel after it; RP4 and RP5 with RP3.
+104. **Two printing edges of ruling 94.** Ruled: kept: a digit-led
+    segment that is not all digits, `1a` or `1e3`, prints quoted, and
+    the internal unspellable marker stays unquoted.
+105. **The language servers' site range of a reference**, the `$`
+    character alone. Ruled: kept, as pinned.
+
 ## Where the plan meets the decision records
 
 On 2026-11-24 the owner asked that every decision record be confirmed

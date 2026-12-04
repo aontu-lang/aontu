@@ -165,11 +165,15 @@ Each was found on the way to something else, and none is in an issue.
     both engines, even `f: [1]`, where the `emit(_, t)` form and the
     definition bind the hole per node and refuse it. Found by the
     definition's probes for ruling 87; no row.
+    Ruled 2026-12-04 (ruling 98): both engines bind the hole as the
+    `emit(_, t)` form does; being fixed.
 15. **A node path in a named emit table written as a map is `no_path`**
     in both engines, `%T = {match: any, body: [.k]}` with
     `emit([{k: 1}], %T)`, where the `emit(_, t)` form and the definition
     read the node. Found with 14; no row. Whether such a table's node
     paths read the node is the ruling to ask for.
+    Ruled 2026-12-04 (ruling 99): both engines read the node, as the
+    `emit(_, t)` form does; being fixed.
 
 ## The language server, for what follows
 
@@ -380,11 +384,12 @@ plan's progress note of its task, and is the maintainer's to change.
 
 ## Next
 
-The plan's parts 1 to 4, 6 and 7 are built as far as their rulings
-reach, and the definition is complete for this session's built-ins.
-Findings 14 and 15 wait on a ruling; CG3 and CG5 go once the maintainer
-supplies the scope and the access; BT3 once ST5 exists; the pins, and
-the input and output tasks after them, once the parser is released. CG3 and CG5 go
+By rulings 101 to 103, findings 14 and 15 are fixed first, then part 8
+starts with RP1 in both engines and the definition, RP2 and RP3 in
+parallel after it, and RP4 and RP5 with RP3. CG3 and CG5 go once the
+maintainer supplies the scope and the access; BT3 once ST5 exists; the
+pins, and the input and output tasks after them, once the parser is
+released. CG3 and CG5 go
 once the maintainer supplies the scope and the access; BT3 once ST5
 exists; the pins, and the input and output tasks after them, once the
 parser is released. The 129 open issues each have their place in
