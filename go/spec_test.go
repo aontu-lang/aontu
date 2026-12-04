@@ -527,6 +527,9 @@ func TestSpec(t *testing.T) {
 					if nil != wr.Record {
 						value = wr.Record.Value
 						conjuncts = wr.Record.Conjuncts
+						for i := range conjuncts {
+							conjuncts[i].Site.File = strings.Replace(filepath.ToSlash(conjuncts[i].Site.File), fixturesDir, "__FIXTURES__", 1)
+						}
 					}
 					if value != golden.Value {
 						t.Fatalf("why value mismatch\n src:  %q\n path: %q\n want: %q\n got:  %q",

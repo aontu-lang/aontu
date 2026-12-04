@@ -2632,7 +2632,9 @@ shorthand for `name: %name = value`. The field keeps the value at its
 written position, and the alias belongs to the file. This form works
 at the root, inside nested maps, and in list elements. Alias declarations
 require a map-root document; a root list with declarations is refused
-with `alias_not_toplevel`. Wrap that list in a field. Quoting the key,
+with `alias_not_toplevel`, and so is a root list that includes a file
+declaring a name or taking one by a destructure head, at the element
+that includes it. Wrap that list in a field. Quoting the key,
 `"%name": value`, creates an ordinary key with the sigil in its name,
 beside a declaration of that name too: `%T = {x?: integer}` and
 `"%T": 5` in one file keep both, since a declaration is not a key.
@@ -3009,6 +3011,11 @@ verdict lets stand (`Val.illFormed` in
 [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean)), and rows from
 ds0 on of [`test/spec/def-alias.tsv`](../test/spec/def-alias.tsv) hold
 both engines to it.
+
+**A destructure can't stand as a list element.** Written as one,
+`a: [{ %uint8 } = @"./types.aontu"]`, it stands below the root, and
+both engines refuse it with `alias_not_toplevel` at its head. Put it
+under a key instead.
 
 **A destructure may also sit under a key.** The values land where the
 head stands and the names it binds are the file's, so a file can be

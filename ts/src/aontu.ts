@@ -141,6 +141,7 @@ class Aontu {
         errs.push(out)
       }
       out.deps = manifestOf(ac.manifest)
+      ac.texts = includedTexts(ac)
       ac.root = out
     }
 
@@ -386,6 +387,11 @@ function findConflictMarker(src: string): {
   return miss
 }
 
+
+function includedTexts(ac: AontuContext): Record<string, string> {
+  const read = ac.manifest.map((m) => [m.path, m.src])
+  return Object.assign(Object.create(null), Object.fromEntries(read), ac.texts)
+}
 
 // Sort and deduplicate the raw manifest sink into the deterministic
 // include closure: by path then capability, code-point order, one entry

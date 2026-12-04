@@ -544,6 +544,13 @@ help isolate the syntax error.`,
 				U: map[string]any{"aontu_optional_elem": true},
 				G: "aontu-optional-elem",
 			},
+			// No pair-key depth, as in the canonical port: an include as the value is then the element's, not unwound.
+			&jsonic.AltSpec{
+				S: [][]jsonic.Tin{optkey, {cl}}, P: "val",
+				U: map[string]any{"pair": true, "done": true, "list": true},
+				A: func(r *jsonic.Rule, _ *jsonic.Context) { r.U["key"] = keyOf(r.O0) },
+				G: "aontu-plain-pair-elem",
+			},
 		)
 		rs.AddAC(elemSpread)
 	})
@@ -595,6 +602,10 @@ func elemSpread(r *jsonic.Rule, ctx *jsonic.Context) {
 		if list, ok := r.Node.([]any); ok && 0 < len(list) {
 			if m, ok := list[len(list)-1].(map[string]any); ok {
 				key, _ := r.U["key"].(string)
+				if binds, ok := importBindsOf(r.O0); ok {
+					list[len(list)-1] = headBelowTop(binds[0].local, r.O0)
+					return
+				}
 				// An element is a value position, so the prefix form applies.
 				if _, refused := keyRefusalOf(r.O0, r.O1, key); !refused &&
 					isAliasDecl(r.O0, r.O1, key) {
@@ -631,13 +642,22 @@ func elemSpread(r *jsonic.Rule, ctx *jsonic.Context) {
 	list[len(list)-1] = &listSpread{val: sv}
 }
 
+// A destructure head as a list element stands below the root, refused there under the first name it takes.
+func headBelowTop(name string, head *jsonic.Token) map[string]any {
+	en := newNil("alias_not_toplevel")
+	en.site.sp = head.SI
+	en.setSrctext(head.Src)
+	return map[string]any{name: en, orderKey: []string{name}, posKey: head.SI, srcKey: head.Src}
+}
+
 // A NAME BELONGS TO THE FILE THAT DECLARED IT. Renamed here and not at
 // the key, so an elided value is still reported by the name the source
 // spells; the order entry moves with it, as key order is resolution.
 func scopeAliasKeys(m map[string]any) {
 	decls, _ := m[aliasDeclsKey].([]aliasDecl)
 	ord, _ := m[orderKey].([]string)
-	ak, _ := m[aliasKeysKey].([]string)
+	spliced, _ := m[aliasKeysKey].([]string)
+	ak := []string{}
 	aside, _ := m[aliasValsKey].(map[string]any)
 	for _, d := range decls {
 		if v, set := aside[d.name]; set {
@@ -657,7 +677,8 @@ func scopeAliasKeys(m map[string]any) {
 	}
 	if 0 < len(decls) {
 		m[orderKey] = ord
-		m[aliasKeysKey] = ak
+		// A map's own names come before those a splice brought in, as the canonical port orders them.
+		m[aliasKeysKey] = appendNew(ak, spliced...)
 	}
 
 }
@@ -2872,8 +2893,7 @@ func parseWithTrust(src, base, file, format string, trust *trustSink, exact bool
 		return newMap(), &AontuError{Msg: n.FullMessage(src, file, nil), Code: "max_depth"}
 	}
 	setPaths(root, []string{})
-	rootPaths(root)
-	return root, nil
+	return rootPaths(root), nil
 }
 
 // parseData reads an entry document by a data format's reader.

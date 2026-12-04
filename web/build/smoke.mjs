@@ -13,7 +13,7 @@ const require = createRequire(import.meta.url)
 // scope, no Node builtins, `window` = the global object.
 
 const bundleSrc = readFileSync(join(repo, 'web', 'aontu-bundle.js'), 'utf8')
-const sandbox = { TextEncoder, TextDecoder, console }
+const sandbox = { TextEncoder, TextDecoder, console, structuredClone }
 sandbox.window = sandbox
 const ctx = vm.createContext(sandbox)
 vm.runInContext(bundleSrc, ctx, { filename: 'aontu-bundle.js' })

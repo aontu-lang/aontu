@@ -179,14 +179,29 @@ Each was found on the way to something else, and none is in an issue.
 16. **TypeScript parses `s: [&: @"file"]` as a syntax error**, a spread
    template that is an include, in a list, where Go accepts it;
    `DIVERGENCE.md` does not record it.
+   Fixed: ruling 113; both ports parse it, and each element reads the
+   file as a template member; Go parses an include as a list pair's
+   value, so a destructure as a list element is refused
+   `alias_not_toplevel` at its head in both (#518), in rows
+   `spread-list-include*` and `alias-import-list-element*`.
 17. **TypeScript's error frame for an included file's site prints the
    entry document's lines**, a pre-existing misframe.
+   Fixed: ruling 113; it held only where the caller gave no file
+   reader, as the shared runner and the API do, and not in the CLI.
+   TypeScript now frames with the text the parse read, as Go does, and
+   rows from `ff-conflict` of `test/spec/root-paths.tsv` pin the path,
+   the position and the file's line for each site an included file can
+   own.
 18. **A key a file lands under that the address grammar cannot spell
    refuses the file's `$` captures as `path_address`**, in both engines,
    since the grammar has no quoting: joined, `"a.b"` would have named
    another node, which the review of the tenth pull request found.
 19. **The `web/` playground bundle carries the old `alias_not_toplevel`
    hint**, a generated snapshot RP2 left as it was.
+   Fixed: ruling 113; the bundle and the page are rebuilt from the
+   current `ts/dist` by `node build.mjs` in `web/build`, and the smoke
+   run's sandbox gains `structuredClone`, which the engine now calls and
+   every browser has, so `node smoke.mjs` passes all its checks.
 20. **The definition's build of `spec/Oracle/PathsSources.lean` peaks near
    13 GB of memory**, so one Lean build runs at a time, with nothing
    heavy beside it.
@@ -414,7 +429,9 @@ plan's progress note of its task, and is the maintainer's to change.
   `file_root_path`, over the schema and the data, not in `fmt --lint`
   nor in the language servers; canon prints a filed reference as `$`,
   so a template residue in canon reads back as the entry document's
-  root; and no `model why` row names a filed path.
+  root; and `model why` rows name a filed path since ruling 113, both
+  runners writing the fixtures directory as `__FIXTURES__`, in rows
+  `why-filed-*` of `test/spec/why.tsv`.
 - **The definition's reading of part 8:** decision 131 reads a load whole
   wherever it lands and a name whose bodies read `$` as its bodies at
   each use; decision 132 makes a captured `$` address global where the
@@ -436,10 +453,10 @@ plan's progress note of its task, and is the maintainer's to change.
   the splice, `s: { %A = 5, @"./f.aontu" }`, is refused
   `alias_not_toplevel` in both engines, as the review of the tenth pull
   request asked, and two files spliced into one map both land their
-  names; and the root lists stay as they were, `[@"./one.aontu"]`
-  refused `alias_not_toplevel` in both engines with different frames,
-  and a file with a head in a root list `no_path` in TypeScript and
-  `alias_not_toplevel` in Go, to be settled with #518.
+  names; and a root list, having no root for a file's names, refuses
+  a file that declares one or takes one by a head, `[@"./one.aontu"]`
+  and `[@"./c.aontu"]`, `alias_not_toplevel` in both engines at the
+  entry document's list element (ruling 106).
 - **The emit table:** a declaration body written as a map or a list
   that an `emit` takes by name is left as written and read as the
   `emit(_, t)` form's is, while a body that is a meet or a reference is

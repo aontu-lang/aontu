@@ -82,6 +82,7 @@ import {
 import {
   Site
 } from './site'
+import type { LoadSite } from './site'
 
 import {
   top
@@ -1743,6 +1744,18 @@ help isolate the syntax error.`,
   }
 
 
+  // A destructure head as a list element stands below the root, refused there under the first name it takes.
+  const headBelowTop =
+    (name: string, head: any, rule: Rule, ctx: JsonicContext): Val => {
+      const at = [...(rule.k?.path ?? []), '' + rule.node.length]
+      const nv: any = siteAt(
+        addsite(new NilVal({ why: 'alias_not_toplevel' }), rule, ctx), tokenSite(head))
+      nv.path = [...at, name]
+      const mv: any = addsite(new MapVal({ peg: { [name]: nv } }), rule, ctx)
+      mv.path = at
+      return mv
+    }
+
   const asSlots = (r: Rule): Record<string, any> => r.node as any
 
   const snapshotPairSlot = (r: Rule, key: string) => {
@@ -1899,7 +1912,6 @@ help isolate the syntax error.`,
         {
           s: [CJ, CL],
           p: 'val',
-          n: { pk: 1, dmap: 1 },
           u: { spread: true, done: true, list: true },
           g: 'spread'
         },
@@ -1970,6 +1982,11 @@ help isolate the syntax error.`,
             rule.prev.o0 : rule.o0
           let v: any = rule.child.node
           const kr = keyRefusalOf(ktkn, rule.o1)
+          const heads: AliasBind[] | undefined = ktkn?.use?.aontu_import
+          if (undefined !== heads) {
+            rule.node.push(headBelowTop(heads[0].local, ktkn, rule, ctx))
+            return undefined
+          }
           if (null == v) {
             v = addsite(new NilVal({ why: 'elided_value' }), rule, ctx)
             v.path = [...(rule.k?.path ?? []),
@@ -2205,9 +2222,47 @@ function fileDepths(root: Val): void {
 }
 
 // A `$` path in a file included below the top reads from where the file landed.
-function rootPaths(root: Val): void {
+function rootPaths(root: Val): Val {
+  const listed = listedNames(root)
+  if (undefined !== listed) {
+    return listed
+  }
   landNames(root)
   eachRef(root, [], placeRootPath)
+  return root
+}
+
+// Where an include loaded v: a file that opens with a destructure arrives as a conjunct whose terms carry it.
+function loadOf(v: any): LoadSite | undefined {
+  if (undefined !== v.site.load || true !== v.isConjunct) {
+    return v.site.load
+  }
+  return v.peg.map(loadOf).find((l: any) => undefined !== l)
+}
+
+// A root list has no root to land a file's names at, so a file that declares one is refused at its element.
+function listedNames(root: any): Val | undefined {
+  if (true !== root?.isList) {
+    return undefined
+  }
+  for (const [i, el] of Object.entries(root.peg) as [string, any][]) {
+    let named: { name: string, at: string[] } | undefined
+    eachPlaced(el, [i], (v: any, at: string[]) => {
+      if (undefined === named && FILE_ROOTS.has(v)) {
+        const keys: string[] = LANDED_KEYS.get(v) ?? v.aliasKeys
+        named = 0 < keys.length ? { name: aliasBareName(keys[0]), at } : undefined
+      }
+    })
+    if (undefined !== named) {
+      const nv: any = new NilVal({ why: 'alias_not_toplevel' })
+      const load = loadOf(el)
+      nv.site = undefined === load ? el.site :
+        new Site({ row: load.row, col: load.col, url: load.url })
+      nv.path = [...named.at, named.name]
+      return nv
+    }
+  }
+  return undefined
 }
 
 function placeRootPath(v: RefVal, at: string[]): void {
@@ -2900,7 +2955,7 @@ class Lang {
       if (null != val && true !== (val as any).isVal) {
         val = rawToVal(val)
       }
-      rootPaths(val)
+      val = rootPaths(val)
     }
     catch (e: any) {
       const refused = 'include_denied' === e?.code ||
