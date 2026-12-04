@@ -12,8 +12,8 @@ and the merged pull requests stay current, and this note does not.
 ## Where it stands
 
 The plan has 61 tasks. Part 5's six are deferred by ruling. Of the
-other 55, which count P0, the rulings on parts 2 to 7, 34 are done, 2
-are in progress and 19 have not started. No pull request from this
+other 55, which count P0, the rulings on parts 2 to 7, 38 are done, 2
+are in progress and 15 have not started. No pull request from this
 work is open.
 
 | Part | Done | In progress | Not started |
@@ -25,7 +25,7 @@ work is open.
 | 5, OpenAPI | deferred by ruling | | |
 | 6, host values on the command line | HV1 to HV4 | | |
 | 7, binary types | BT1, BT2, BT4, BT5 | | BT3 |
-| 8, root path references | RP1 | | RP2 to RP5 |
+| 8, root path references | RP1 to RP5 | | |
 | 9, language versions | | | LV1 to LV5 |
 | 10, more scalar types | | | ST1 to ST7 |
 | 11, the open issues | IS1, IS2 | IS3 | |
@@ -53,7 +53,7 @@ file operand read by its extension is done; the pins, the output flag,
   C5 wait on work outside this plan, so C4 is the next built-in that
   can start; it settles first the diagnostic that already uses the word
   `range` in one engine (ruling 50's note on #313).
-- **Another task of the plan:** BT3 on ST5. RP2 to RP5 on RP1. LV1 on
+- **Another task of the plan:** BT3 on ST5. LV1 on
   RP1, and the rest of part 9 on LV1. ST1 on LV1, since by ruling the
   bare word is the kind, so the types need a file's version. The rest
   of part 10 on ST1.
@@ -176,6 +176,19 @@ Each was found on the way to something else, and none is in an issue.
     form does, in rows `emit-map-table-node-path*`, `-nested*` and
     `-recursive*` of `test/spec/gen-emit.tsv`; a name nothing takes as
     a table still reads at its own place.
+16. **TypeScript parses `s: [&: @"file"]` as a syntax error**, a spread
+   template that is an include, in a list, where Go accepts it;
+   `DIVERGENCE.md` does not record it.
+17. **TypeScript's error frame for an included file's site prints the
+   entry document's lines**, a pre-existing misframe.
+18. **An address segment outside `[A-Za-z0-9_-]` in the key a file lands
+   under makes a capture `path_address`**, since the address grammar has
+   no quoting.
+19. **The `web/` playground bundle carries the old `alias_not_toplevel`
+   hint**, a generated snapshot RP2 left as it was.
+20. **The definition's build of `spec/Oracle/PathsSources.lean` peaks near
+   13 GB of memory**, so one Lean build runs at a time, with nothing
+   heavy beside it.
 
 ## The language server, for what follows
 
@@ -312,6 +325,7 @@ say, learned on this work:
 | #1154 | C3 and C5 in both engines, with #786 fixed first |
 | #1160 | the definition of `index`, `outer` and the replace value's `key()` (decision 127), decision 111's named table, and two engine rulings: quoting any unspellable segment and the replace value's error path |
 | #1179 | findings 14 and 15 fixed (a map-written named emit table), RP1 in both engines and the definition (decision 126), and the review's three fixes: a copy between members of one spread, a landing key equal to the file's first segment, an include in a generator's template |
+| #1188 | RP2 to RP5 in both engines and the definition: a file is whole where it lands (#842), a captured path from an included file generates its global address, the `vet` lint `file_root_path`, the docs |
 | #1111 | the definition's decisions 108 to 112, the three-argument `pack`'s template paths, and the definition of `range` |
 
 Outside this repository, tabnas/expr#121 is the parser fix that IS3
@@ -389,13 +403,40 @@ plan's progress note of its task, and is the maintainer's to change.
   included below the top names the file's root where the file landed,
   and a copy out of the landed file keeps that anchor, only a template
   member being a fresh insertion; a file that is only `$.x` under a key
-  is an unresolved reference where it was `no_path`; a captured path
-  keeps its `$.a` spelling until RP3 settles the address form; a copy
-  taken at a template's stage wants a probe row in RP3, since Go
-  assigns template-stage paths differently; no `why` row names a
-  fixture, since the runner does not normalize fixture paths; and the
-  stale comment in use case 11's `service.aontu` waits on a lockfile
-  refresh in RP4.
+  is an unresolved reference where it was `no_path`; no `why` row
+  names a fixture, since the runner does not normalize fixture paths.
+- **The global address:** a relative capture in an included file,
+  `path(.a)`, keeps its spelling; a literal text address, `path("$.a")`,
+  is the capture it spells and generates the global address, while a
+  computed string reads from the global root, carrying no file; the
+  lint of ruling 34 lives in `vet` as the `compat` warning
+  `file_root_path`, over the schema and the data, not in `fmt --lint`
+  nor in the language servers; canon prints a filed reference as `$`,
+  so a template residue in canon reads back as the entry document's
+  root; and no `model why` row names a filed path.
+- **The definition's reading of part 8:** decision 128 reads a load whole
+  wherever it lands and a name whose bodies read `$` as its bodies at
+  each use; decision 129 makes a captured `$` address global where the
+  file lands. Three readings differ from the engines' and have no rows:
+  a `$` body in a file used as a spread's template, which the engines
+  refuse `no_path` and the definition reads at each member; an unused
+  body whose `$` names nothing, which the engines refuse and the
+  definition does not read; and a destructure below its file's top,
+  whose taken name reads the taking file's root. The splice host, a
+  `$..a` address and the global address forms `path($$.a)` and
+  `path("$.a")` the definition cannot yet express.
+- **A file whole where it lands:** names are a landing's, not only a
+  file's, so one file at two keys gives two sets of names and two
+  bodies; one declaration at the root serves every member of a spread's
+  template, and a `$` path in such a body, having no one landing, is
+  refused `no_path` at the declaration until bodies are read at each
+  use; a map that splices a file is the file's landing, so a
+  declaration the includer writes beside the splice,
+  `s: { %A = 5, @"./f.aontu" }`, is accepted in both engines, which
+  wants a ruling; and the root lists stay as they were, `[@"./one.aontu"]`
+  refused `alias_not_toplevel` in both engines with different frames,
+  and a file with a head in a root list `no_path` in TypeScript and
+  `alias_not_toplevel` in Go, to be settled with #518.
 - **The emit table:** a declaration body written as a map or a list
   that an `emit` takes by name is left as written and read as the
   `emit(_, t)` form's is, while a body that is a meet or a reference is
@@ -405,9 +446,8 @@ plan's progress note of its task, and is the maintainer's to change.
 
 ## Next
 
-By rulings 101 to 103, findings 14 and 15 are fixed and RP1 is merged
-(#1179), the definition's side with it; RP2 and RP3 went in parallel
-after it, and RP4 and RP5 with RP3. CG3 and CG5 go once the
+By rulings 101 to 103, findings 14 and 15 are fixed and part 8 is
+merged whole (#1179, #1188), the definition's side with it. CG3 and CG5 go once the
 maintainer supplies the scope and the access; BT3 once ST5 exists; the
 pins, and the input and output tasks after them, once the parser is
 released. The 129 open issues each have their place in
