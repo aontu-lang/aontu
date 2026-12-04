@@ -2749,8 +2749,21 @@ names land, from each file a map splices.
 
 A `$` path in a declaration's body reads the root of its file where the
 file landed, so a file included at two keys holds two bodies. In a
-spread's template the body has no one landing, and both engines refuse
-such a path with `no_path` at the declaration.
+spread's template the body is read at each member, as a `$` path in the
+file's own text is: the member is the file's root there. With
+`body.aontu` holding `%B = $.k` and `v: %B`:
+
+```aontu
+t: { &: @"./body.aontu" }
+t: { m: { k: 1 }, n: { k: 2 } }
+```
+
+```json
+{ "t": { "m": { "k": 1, "v": 1 }, "n": { "k": 2, "v": 2 } } }
+```
+
+A member that lacks `k` is refused with `no_path` at that member's
+`v`, framed at the `$.k` in `body.aontu`.
 
 **A declaration may also prefix a value**, and written that way it is
 accepted wherever it sits. `%name = ` in front of any value, to the
