@@ -2752,16 +2752,40 @@ names land, from each file a map splices.
 A `$` path in a declaration's body reads the root of its file where the
 file landed, so a file included at two keys holds two bodies. In a
 spread's template the body is read at each member, as a `$` path in the
-file's own text is: the member is the file's root there. With
-`body.aontu` holding `%B = $.k` and `v: %B`:
+file's own text is: the member is the file's root there. Write a
+declaration whose body reads `$.k` in `body.aontu`:
 
+<!-- test: scenario template-body -->
+<!-- test: file body.aontu -->
+```aontu
+%B = $.k
+v: %B
+```
+
+and include it as a spread's template in `main.aontu`, with two members:
+
+<!-- test: file main.aontu -->
+<!-- fmt: keep the template and its members as separate statements -->
 ```aontu
 t: { &: @"./body.aontu" }
 t: { m: { k: 1 }, n: { k: 2 } }
 ```
 
-```json
-{ "t": { "m": { "k": 1, "v": 1 }, "n": { "k": 2, "v": 2 } } }
+<!-- test: run -->
+```sh
+$ aontu main.aontu
+{
+  "t": {
+    "m": {
+      "k": 1,
+      "v": 1
+    },
+    "n": {
+      "k": 2,
+      "v": 2
+    }
+  }
+}
 ```
 
 A member that lacks `k` is refused with `no_path` at that member's
