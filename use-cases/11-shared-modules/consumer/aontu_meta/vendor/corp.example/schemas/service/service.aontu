@@ -1,8 +1,7 @@
 # corp.example platform team: the service deployment contract, v1.4.2.
-# Deliberately self-contained: no cross-key references, because a module
-# imported at a nested key cannot resolve its own $.-refs (see README,
-# "Module-internal references").  close() so consumers cannot invent
-# fields the platform does not operate.
+# Deliberately self-contained: no cross-key references, so each field
+# states its own constraint.  close() so consumers cannot invent fields
+# the platform does not operate.
 spec: close({
   name: string & re("^[a-z][a-z0-9-]{2,39}$")
   owner: string & re("^[a-z0-9.-]+@corp[.]example$")

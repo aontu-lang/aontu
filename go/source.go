@@ -521,6 +521,24 @@ func aonProcessor(
 		return
 	}
 	stampResolved(res.Val, res.Full)
+	eachRawVal(res.Val, func(v Val) {
+		walkVals(v, func(c Val) bool {
+			f, isCall := c.(*FuncVal)
+			if isCall && "path" == f.name && 0 < len(f.peg) {
+				if sv, isText := f.peg[0].(*ScalarVal); isText && KindString == sv.kind {
+					if addr, ok := parseAddress(sv.peg.(string)); ok && addr.Absolute {
+						rv := newRef(nil, false)
+						rv.absolute, rv.site = true, sv.site
+						for _, p := range addr.Parts {
+							rv.append(p)
+						}
+						f.peg[0] = rv
+					}
+				}
+			}
+			return true
+		}, map[Val]bool{})
+	})
 	eachRawRef(res.Val, []string{}, func(rv *RefVal, at []string) {
 		if _, alias := rv.aliasKey(); rv.absolute && !rv.global && !rv.filed && !alias {
 			rv.filed, rv.fileDepth = true, len(at)
@@ -568,6 +586,19 @@ func eachRef(v Val, at []string, fn func(*RefVal, []string)) {
 			eachRef(c, at, fn)
 			return false
 		}, map[Val]bool{})
+	}
+}
+
+func eachRawVal(node any, fn func(Val)) {
+	switch n := node.(type) {
+	case Val:
+		fn(n)
+	case map[string]any:
+		for k, c := range n {
+			if !strings.HasPrefix(k, reservedKeyPrefix) {
+				eachRawVal(c, fn)
+			}
+		}
 	}
 }
 

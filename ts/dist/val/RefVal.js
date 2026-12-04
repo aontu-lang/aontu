@@ -241,11 +241,11 @@ function member(v, part) {
     }
     return v.peg[part];
 }
-// A link's template reads where it lands, at the link's target, an absolute path below its root and a
+// A link's template reads where it lands, at the link's target, a rooted path below its root and a
 // relative one inside it (ruling 50); one that climbs past the template reads where the link is written.
 function landPaths(tmpl, base) {
     (0, walk_1.walkVals)(tmpl, (t) => {
-        if (true === t.isRef && t.absolute) {
+        if (true === t.isRef && (t.absolute || undefined !== t.froot)) {
             t.lands = t.lands || t !== tmpl;
         }
         else if (true === t.isRef) {

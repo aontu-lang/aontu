@@ -180,11 +180,14 @@ global root, the entry document's root, wherever it's written; in the
 entry document `$` and `$$` are one. Every file changes at once (ruling
 34): there is no older reading to select, so a file included under a key
 whose `$` paths meant the entry document's root now reads its own, and
-spells those paths `$$` to keep the old reading. A file included at the
-top reads as before, the bundled models among them. A copy of a value
-out of the landed file keeps reading where the file landed, a climb past
-the file's root (`$..a`) is refused as `no_path`, a captured path keeps
-its spelling, and `$$` prints as written. Both language servers read a
+spells those paths `$$` to keep the old reading. `aontu vet` names each
+such path, a `$` path of a file that the run includes below the top, at
+severity `warning` with the new `compat` code `file_root_path`, in both
+ports, so a file written for the old reading can be found. A file
+included at the top reads as before, the bundled models among them. A
+copy of a value out of the landed file keeps reading where the file
+landed, a climb past the file's root (`$..a`) is refused as `no_path`,
+and `$$` prints as written. Both language servers read a
 file's `$` paths and `$$` paths the same way. `test/spec/root-paths.tsv`
 holds both engines to it.
 
@@ -201,6 +204,27 @@ file and out of a template's member, a module's hidden defaults, and a
 file's `$` in an `each` template. Rows lf51 to lf53, a file whose `$`
 path reads its own member, included under a key, move from `error` to
 `valid`, and to `incomplete` without the fill.
+
+### An address from an included file names its node in the output
+
+Ruling 35, issue #884, in both ports. A path that `path` captures with
+`$` in an included file, and a relation's address written there,
+generate the place the file landed joined to the written segments, so
+every address in the output names its node there:
+`q: relate() & path($.a)` in a file included under `v` generates
+`"$.v.a"`, where it kept the spelling `$.a` and was refused
+`rel_unresolved`. A relation map of paths, `acyclic()`, `inverse(k)`, a
+path in a relation's template and a captured path in a `pack` template
+read so too, and in a spread's template each member's address names
+that member, a copy out of a member keeping it. A `$$` path is the
+global address already, and a relative path keeps its spelling, which
+names its node from where it stands. A string literal is the capture it
+spells there too: `path("$.a")` in such a file generates `"$.v.a"`.
+Use case 01's scaffolded candidate, which an onboarding proposal
+includes under `candidate`, now spells its dependency `$$.catalog...`.
+`test/spec/root-addresses.tsv` holds both engines to it, and row
+`rp-capture` of `test/spec/root-paths.tsv` moves from `"$.a"` to
+`"$.v.a"`.
 
 ### The definition holds `index`, `outer`, a `key()` in a `replace` value and a named table's filter
 
