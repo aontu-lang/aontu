@@ -16,7 +16,11 @@ document can't; a body reading `$$`; a name a file takes from another
 whose body reads `$`; and a body nothing uses whose `$` path names
 nothing where its file lands, under a key and at the top, and in the
 entry document, read once at its landing (`Decls.landingChecks`), beside
-the same body where the landing holds the key it names. Each document
+the same body where the landing holds the key it names; and a file whose
+body reads `$` as a spread's template, read at each member: two members,
+a member whose key comes after the spread, a nested template, a member
+that lacks the key, and the file both under a key and as a template in
+one document. Each document
 comes with the data the definition generates and with data it
 refuses. -/
 def wholeFileCases : List (Decls × Val × Data) :=
@@ -31,6 +35,7 @@ def wholeFileCases : List (Decls × Val × Data) :=
   let Ex := fx "whole_ex.aontu"
   let Tk := fx "whole_take.aontu"
   let U := fx "whole_unused.aontu"
+  let T := fx "whole_tpl.aontu"
   let F : Decls :=
     Decls.ofSource Lib [("A", .integer)] (m [("k", int 0)]) ["A"] ++
     Decls.ofSource C [] (.meet (take "./whole_lib.aontu" ["A", "A"]) (m [("x", .meet (.alias "A") (int 5))])) ++
@@ -42,8 +47,15 @@ def wholeFileCases : List (Decls × Val × Data) :=
     Decls.ofSource G [("G", .path [.global, .key "top"])] (m [("x", .alias "G")]) ++
     Decls.ofSource Ex [("E", p ["k"])] (m [("k", int 3)]) ["E"] ++
     Decls.ofSource Tk [] (.meet (take "./whole_ex.aontu" ["E", "E"]) (m [("x", .alias "E")])) ++
-    Decls.ofSource U [("U", p ["zz"])] (m [("k", int 1)])
+    Decls.ofSource U [("U", p ["zz"])] (m [("k", int 1)]) ++
+    Decls.ofSource T [("B", p ["k"])] (m [("x", .alias "B")])
   let c5 : Data := dm [("k", j 0), ("x", j 5)]
+  let tpl : Val := .meet (ms [] (ld T)) (m [("m", m [("k", int 2)]), ("n", m [("k", int 3)])])
+  let late : Val := .meet (m [("k", int 9), ("s", ms [] (ld T))]) (m [("s", m [("m", m [("k", int 4)])])])
+  let nest : Val := m [("k", int 9), ("s", .meet (ms [] (ms [] (ld T))) (m [("a", m [("m", m [("k", int 2)])])]))]
+  let bare : Val := m [("k", int 9), ("s", .meet (ms [] (ld T)) (m [("m", m [])]))]
+  let both : Val := m [("k", int 9), ("v", .meet (m [("k", int 5)]) (ld T)),
+    ("s", .meet (ms [] (ld T)) (m [("m", m [("k", int 2)])]))]
   let dd : Data := dm [("k", j 1), ("x", j 1), ("y", dm [("z", j 1)])]
   [(F, m [("a", ld C)], dm [("a", c5)]),
     (F, m [("a", ld C)], dm [("a", dm [("x", j 6)])]),
@@ -74,7 +86,18 @@ def wholeFileCases : List (Decls × Val × Data) :=
     (("U", p ["zz"]) :: F, m [("k", int 1)], dm [("k", j 1)]),
     (("U", p ["zz"]) :: F, m [("k", int 1)], dm [("k", j 2)]),
     (F, m [("v", .meet (ld U) (m [("zz", int 3)]))], dm [("v", dm [("k", j 1), ("zz", j 3)])]),
-    (F, m [("v", .meet (ld U) (m [("zz", int 3)]))], dm [("v", dm [("zz", j 4)])])]
+    (F, m [("v", .meet (ld U) (m [("zz", int 3)]))], dm [("v", dm [("zz", j 4)])]),
+    (F, m [("k", int 9), ("s", tpl)],
+      dm [("k", j 9), ("s", dm [("m", dm [("k", j 2), ("x", j 2)]), ("n", dm [("k", j 3), ("x", j 3)])])]),
+    (F, m [("k", int 9), ("s", tpl)], dm [("s", dm [("n", dm [("x", j 2)])])]),
+    (F, late, dm [("k", j 9), ("s", dm [("m", dm [("k", j 4), ("x", j 4)])])]),
+    (F, late, dm [("s", dm [("m", dm [("x", j 9)])])]),
+    (F, nest, dm [("k", j 9), ("s", dm [("a", dm [("m", dm [("k", j 2), ("x", j 2)])])])]),
+    (F, nest, dm [("s", dm [("a", dm [("m", dm [("x", j 9)])])])]),
+    (F, bare, dm [("k", j 9), ("s", dm [("m", dm [])])]),
+    (F, bare, dm [("s", dm [("m", dm [("k", j 5), ("x", j 5)])])]),
+    (F, both, dm [("k", j 9), ("s", dm [("m", dm [("k", j 2), ("x", j 2)])]), ("v", dm [("k", j 5), ("x", j 5)])]),
+    (F, both, dm [("s", dm [("m", dm [("x", j 5)])])])]
 
 /-- The rows of a file read whole where it lands, numbered from wf0, in
 `oracle paths`. -/
@@ -85,5 +108,8 @@ def wholeFileRows : IO Unit := do
   IO.println "# names that reach neither way; a body reading $$; a name taken from a file"
   IO.println "# whose body reads $; and a body nothing uses whose $ path names nothing where"
   IO.println "# its file lands, or in the entry document, an error since it is read once at"
-  IO.println "# its landing (decision 133), beside one whose landing holds the key."
+  IO.println "# its landing (decision 133), beside one whose landing holds the key; and a"
+  IO.println "# file whose body reads $ as a spread's template, read at each member: two"
+  IO.println "# members, a key after the spread, a nested template, a member lacking the key"
+  IO.println "# and one file both under a key and a template."
   pathRows "wf" wholeFileCases
