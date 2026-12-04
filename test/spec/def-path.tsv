@@ -6082,7 +6082,7 @@ rp137	verdict	"v": @"__FIXTURES__/rootpath_list.aontu"	{"v": {"l": [1, {"x": 2}]
 # names that reach neither way; a body reading $$; a name taken from a file
 # whose body reads $; and a body nothing uses whose $ path names nothing where
 # its file lands, or in the entry document, an error since it is read once at
-# its landing (decision 133), beside one whose landing holds the key; and a
+# its landing (decision 135), beside one whose landing holds the key; and a
 # file whose body reads $ as a spread's template, read at each member: two
 # members, a key after the spread, a nested template, a member lacking the key
 # and one file both under a key and a template.

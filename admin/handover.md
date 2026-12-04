@@ -447,7 +447,7 @@ plan's progress note of its task, and is the maintainer's to change.
   (ruling 107), with rows wf87 to wf116 of `test/spec/def-path.tsv`,
   which both engines answer. An unused body whose `$` names nothing is
   an error, as the engines have it, and the definition moves: it reads
-  each body once where its file lands (ruling 108, decision 133), with
+  each body once where its file lands (ruling 108, decision 135), with
   rows wf66 to wf86. A name a destructure takes reads the root of the
   file that takes it (ruling 109), as
   decision 131 chose. Canon keeps printing a filed reference as `$`

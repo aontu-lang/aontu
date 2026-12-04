@@ -4,10 +4,10 @@
 import { basename, dirname, isAbsolute, relative, resolve } from 'node:path'
 
 import { Aontu } from './aontu'
-import { failureFinding, engineFinding, anchorAt, throughResidue } from './vet'
+import { failureFinding, engineFinding, anchorAt, anchorParts, throughResidue } from './vet'
 import type { VetFinding } from './vet'
 import type { HostVars, TrustOptions } from './type'
-import { declsOf, graphOf } from './graph'
+import { declsOf, graphOf, picked } from './graph'
 import type { Graph, RelDecl } from './graph'
 import { cmpCodePoint } from './keyorder'
 import { genPlain } from './val/genwrite'
@@ -1583,12 +1583,37 @@ type Ghosts = Map<string, string>
 type Unresolved = string[]
 
 
+// Each reading of a path, as generation writes it: one through a default, one for each arm where none is preferred.
+function readings(node: any, parts: string[]): any[] {
+  node = throughResidue(node)
+  if (true === node.isPref) {
+    return readings(node.peg, parts)
+  }
+  if (true === node.isDisjunct) {
+    return picked(node.peg).flatMap((arm: any) => readings(arm, parts))
+  }
+  if (0 === parts.length) {
+    return [node]
+  }
+  const next = anchorParts(node, parts.slice(0, 1))
+  return undefined === next ? [undefined] : readings(next, parts.slice(1))
+}
+
+
+// The value every reading of a path holds, and none where they differ.
+function fieldAt(root: any, at: string): any {
+  const got = readings(root, pathParts(at))
+  return got.every((v) => undefined !== v && v.canon === got[0].canon)
+    ? got[0] : undefined
+}
+
+
 // A node's field, as label text: the value of a scalar leaf at
 // `path.field`, taken as its canon for anything but a string. A value
 // the document leaves open is `unresolved_field` rather than an error.
 function fieldOf(root: any, path: string, field: string): string | undefined {
-  const v: any = anchorAt(root, path + '.' + field)
-  if (null == v || true !== v.isVal) {
+  const v: any = fieldAt(root, path + '.' + field)
+  if (undefined === v) {
     return undefined
   }
   if ('string' === typeof v.peg) {
@@ -1775,13 +1800,13 @@ function erColumns(
   root: any, node: GNode, field: string, unplaced: string[]
 ): string[] | undefined {
   const at = node.path + '.' + field
-  const holder: any = anchorAt(root, at)
-  if (null == holder || true !== throughDoc(holder).isMap) {
+  const holder: any = fieldAt(root, at)
+  if (true !== holder?.isMap) {
     return undefined
   }
   const esc = (s: string): string => escape(s, MERMAID_ESC)
   return docKids(holder).map((key) => {
-    const v: any = throughDoc(throughDoc(holder).peg[key])
+    const v: any = throughDoc(holder.peg[key])
     const canon: string = v.canon
     const head = (/^[a-z]+/.exec(canon) ?? [''])[0]
     const fk = 'string' === typeof v.link
@@ -3525,8 +3550,7 @@ function treemapTop(
     if (undefined === o.size) {
       return leafWeight(v)
     }
-    const field: any = anchorAt(root, path + '.' + o.size)
-    const n = null == field ? undefined : throughDoc(field).peg
+    const n = fieldAt(root, path + '.' + o.size)?.peg
     if (!Number.isSafeInteger(n) || 0 > (n as number)) {
       unresolved.push(path + '.' + o.size)
       return 0
@@ -3534,8 +3558,8 @@ function treemapTop(
     return n
   }
   // With --size, a node holding the field is a tile weighed by it.
-  const holds = (path: string): boolean =>
-    undefined !== o.size && null != anchorAt(root, path + '.' + o.size)
+  const holds = (path: string): boolean => undefined !== o.size &&
+    readings(root, pathParts(path + '.' + o.size)).some((v) => undefined !== v)
   const kept = (path: string): boolean =>
     undefined === o.only || o.only.includes(path)
   const tile = (path: string, v: any, depth: number, first: boolean): Tile => {

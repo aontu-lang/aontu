@@ -3477,7 +3477,7 @@ file's lines through the API (`includedTexts` in `ts/src/aontu.ts`;
 rows `ff-*`), both runners write the fixtures directory as
 `__FIXTURES__` in a `why` report (rows `why-filed-*`), and the
 playground bundle is rebuilt. Ruling 108 in the definition
-(`Decls.landingChecks` in `spec/Aontu/Paths.lean`, decision 133; rows
+(`Decls.landingChecks` in `spec/Aontu/Paths.lean`, decision 135; rows
 wf66 to wf86), and the rows of ruling 107 (wf87 to wf116), which both
 engines answer. The choices settled in the building are listed in the
 handover under "The rulings after part 8, as built", each a question

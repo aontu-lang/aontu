@@ -314,7 +314,7 @@ Building the rulings above left seven questions, and ruling 97 needed
 three choices before it could be built. Each was ruled on 2026-12-03
 as recommended, and each is in the plan's §7: ruling 97's choices
 under 97, and the rest as rulings 119 to 125. Rulings 97 and 119 to
-121 are built, and rulings 122 to 125 aren't yet.
+122 are built, and rulings 123 to 125 aren't yet.
 
 | Question | Ruled | Who moves |
 |---|---|---|
@@ -323,22 +323,24 @@ under 97, and the rest as rulings 119 to 125. Rulings 97 and 119 to
 | #1124, a spread's template that arrives by a name or a path under `close()` | sealed however it arrives, as a member is; `open(%T)` keeps one open | both engines and the definition: built, the definition as the rider `sealed`, which `Rider.reads` meets with `Val.arrived`, with rows sw0 on of `def-path.tsv`; the hash form writes the seal, `subsume` compares it, and the JSON Schema export writes it or reports it lost; #1169 is the definition's gap for a key-reading template in a name's body |
 | #1118, `upper` over a default a meet folds away | by value, ruling 113 carried to the calls on text | both engines and the definition: built, every argument of every call on text read through `Val.text?` and `Val.operand`, with rows tv0 on of `def-path.tsv`; rows po138 to po140 and ov114 to ov116 moved, and po135 to po137, a written choice, stay |
 | #1128, its third item: a generator beside a bare `close()` | it seals what the generator makes | both engines and the definition: built, the definition by leaving the directives on a term that still holds a call to make (`Val.makesHere` in `spec/Aontu/Alias.lean`) and reading them again once the calls are made, each engine by holding the seal until its place has a map or a list, with rows sb0 and se0 on of `def-path.tsv` and the `vet-directive` rows of `vet.tsv`; a `match` beside the directive, #1128's second item, came with it in both engines; a generator beneath the sealed place is ruling 128 below, and #1183, #1184 and #1185 are three older differences found on the way |
-| #1134, a field of a node inside a disjunction, in `view` | what generation writes: a default's value, or the value every arm holds | both engines, for every option that names a field |
+| #1134, a field of a node inside a disjunction, in `view` | what generation writes: a default's value, or the value every arm holds | both engines, for every option that names a field: built, as one reading over the arms the graph walk picks (`fieldAt` in `ts/src/view.ts`, `viewFieldAt` in `go/view.go`), with the rows from `graph-label-in-a-default` on of `view.tsv`; an anchor (`--at`, `--steps`) inside a disjunction still names nothing, which #1191 asks about |
 | #1147, a generator's template in a `match` result not taken | a template nothing instantiates is left unread | the definition |
 | #1142, a path into a place whose `match` the schema leaves to the data | the place holds what its siblings and the match's results supply; a path nothing supplies whatever the data is stays the schema's `error` | the definition for the first, both engines for the second |
 | #1143, a disjunction inside a `match` result | read as a member's: an arm whose path names nothing drops out | the definition |
 
 ## What the maintainer ruled on 2026-12-04
 
-Building rulings 119 and 121 left three questions, ruled on
-2026-12-04 and in the plan's §7 as rulings 128 to 130. The second went
-otherwise than recommended. None is built yet.
+Building rulings 119 to 121 left five questions, ruled on 2026-12-04
+and in the plan's §7 as rulings 128 to 130, 133 and 134. The second
+went otherwise than recommended. None is built yet.
 
 | Question | Ruled | Who moves |
 |---|---|---|
 | #1182, a generator beneath a place a bare `close()` seals: `a: close() & {m: each([1], {x: 1})}` | it seals them: a bare `close()` seals its place at every depth, whatever made the value there | both engines and the definition; a `match` and a path beneath a sealed place, #1128's first item, are both engines' to move under the same words |
 | #1164, two templates at one bag that share no value: `a: [&: integer] & [&: string]` | the schema is an error wherever it stands, as both engines read it | the definition |
 | #1171, the JSON Schema export of a path to a key the data can give | the export reports a loss | both engines |
+| #1173, the arguments rulings 113 and 120 don't name: a bound, `sort`'s key and direction, a `pack` key, a component's file name and `len` | by value: each reads a term whose arms all hold one value as that value, a lone default among them | both engines and the definition |
+| #1185, a generator whose source is a member of its own place: `a: {t: {k: {}}} & pack($.a.t, {x: 1})` | the schema's error, as a source that is the whole place is | both engines, which report `path_cycle` |
 
 ## How the work is done here
 

@@ -941,10 +941,47 @@ type graphNode struct {
 	ghost           bool
 }
 
+// viewReadings is each reading of a path, as generation writes it: one through a default, one for each arm where none is preferred.
+func viewReadings(node Val, parts []string) []Val {
+	switch n := throughResidue(node).(type) {
+	case *PrefVal:
+		return viewReadings(n.peg, parts)
+	case *DisjunctVal:
+		out := []Val{}
+		for _, arm := range pickedArms(n.peg) {
+			out = append(out, viewReadings(arm, parts)...)
+		}
+		return out
+	default:
+		if 0 == len(parts) {
+			return []Val{n}
+		}
+		next := anchorParts(n, parts[:1])
+		if nil == next {
+			return []Val{nil}
+		}
+		return viewReadings(next, parts[1:])
+	}
+}
+
+// viewFieldAt is the value every reading of a path holds, and none where they differ.
+func viewFieldAt(root Val, at string) Val {
+	var first Val
+	for i, v := range viewReadings(root, queryPathParts(at)) {
+		if 0 == i {
+			first = v
+		}
+		if nil == v || v.Canon() != first.Canon() {
+			return nil
+		}
+	}
+	return first
+}
+
 // viewFieldOf is a node's field, as label text: the value of a scalar
 // leaf at `path.field`, taken as its canon for anything but a string.
 func viewFieldOf(root Val, path, field string) (string, bool) {
-	v := anchorAt(root, path+"."+field)
+	v := viewFieldAt(root, path+"."+field)
 	sv, ok := v.(*ScalarVal)
 	if !ok {
 		return "", false

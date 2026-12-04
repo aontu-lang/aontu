@@ -1418,7 +1418,7 @@ def checkName (n : String) (pos : List Seg) : String := "?" ++ n ++ "@" ++ pathN
 the tree (`Val.loadsAt`), as a body the entry document declares is read
 at its root: its `$` that landing's root, declared under a name nothing
 uses (`checkName`), so that a path naming nothing there is an `error`
-whether or not anything uses the name (decision 133). `n` deep, `seen`
+whether or not anything uses the name (decision 135). `n` deep, `seen`
 the sources being read into, the term written in `src` standing at
 `pos`. -/
 def Decls.landingChecks (ds : Decls) : ℕ → List String → String → List Seg → Val → Decls

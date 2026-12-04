@@ -10,7 +10,7 @@ each change affects.
 
 ### A `$` path in a template file's declaration is read at each member
 
-Ruling 107, in both ports. A `$` path in a declaration's body, in a
+Ruling 107 of the language refinement plan, in both ports. A `$` path in a declaration's body, in a
 file used as a spread's template, is read at each member, the member
 being the file's root, as a `$` path in the file's own text already
 was. With `body.aontu` holding `%B = $.k` and `v: %B`, the document
@@ -27,7 +27,7 @@ both under a key and as a template read the same way. Rows
 
 ### The web playground carries the current engine
 
-Ruling 113. `web/aontu-bundle.js` and `web/playground.html` are rebuilt
+Ruling 113 of the plan. `web/aontu-bundle.js` and `web/playground.html` are rebuilt
 from the current TypeScript build, so the playground's hints, the
 `alias_not_toplevel` hint among them, are the engine's. The smoke run
 gives its sandbox `structuredClone`, as a browser does, since the
@@ -35,7 +35,7 @@ engine now calls it.
 
 ### `model why` rows can name a fixture
 
-Ruling 113, both test runners. A `why` row's golden could not name an
+Ruling 113 of the plan, both test runners. A `why` row's golden could not name an
 included fixture, since a conjunct's `file` is the machine's absolute
 path. Both runners now write the fixtures directory as `__FIXTURES__`
 in the report before comparing, as `vet` rows already did, so a golden
@@ -46,7 +46,7 @@ address, a spread's template member and a file's own name through
 
 ### An included file's frame shows the file's lines through the API
 
-Ruling 113, TypeScript. An error at a site an included file owns was
+Ruling 113 of the plan, TypeScript. An error at a site an included file owns was
 framed at the right file, row and column, but when the caller gave no
 file reader, as `new Aontu().generate(src)` gives none, the lines under
 the frame were the entry document's. The CLI gives a reader, so it was
@@ -58,7 +58,7 @@ a declaration's body. Rows from `ff-conflict` on of
 
 ### A list element parses alike in both ports: a destructure, an include, a spread's include
 
-Ruling 113, in both ports. Closes #518. Two list-element forms parsed
+Ruling 113 of the language refinement plan, in both ports. Closes #518. Two list-element forms parsed
 in one port only. A pair in list position whose value is an include,
 `a: [x: @"./f.aontu"]`, and so a destructure written as a list element,
 `a: [{ %uint8 } = @"./types.aontu"]`, were `unexpected` in Go. A list
@@ -76,7 +76,7 @@ engines to it.
 
 ### A root list that includes a file with names is refused at its element
 
-Ruling 106, in both ports, settled with #518. A root list has no root
+Ruling 106 of the language refinement plan, in both ports, settled with #518. A root list has no root
 for an included file's names to land at. `[@"./one.aontu"]`, with `one.aontu` holding
 `%A = 1` and `v: %A`, was `alias_not_toplevel` in both engines, framed
 in the file by TypeScript and at the entry document's first character
@@ -90,6 +90,58 @@ a list under a key, evaluates as before. Go now orders a map's own
 names before those a splice brings in, as TypeScript does, so a refusal
 that names the first of them names the same one in both. Rows
 `rn-root-list*` of `test/spec/root-paths.tsv` hold both engines to it.
+### `view` reads a node's field through a choice
+
+#1134, ruling 122. Both ports. `aontu view` draws an edge whose end is
+a node inside a disjunction, and it read no field of such a node.
+`--label`, `--group-by` and the other options that name a field looked
+the field up through maps and lists alone, so the figure fell back to
+the node's key and reported the loss `unresolved_field`. A field reads
+what generation writes now. Through a default it reads the default's
+value, whether the default is the node, stands above it or is the
+field itself. Where no arm is preferred it reads the value every arm
+holds, and it stays `unresolved_field` where the arms differ or one
+lacks the field.
+
+`aontu view graph --label title`, with `b: {title: "DB"}`:
+
+| Document | Both engines before | Now |
+|---|---|---|
+| `a: {x: *{title: "Worker", d: relate() & path($.b)} \| 1}` | label `x`, loss `unresolved_field` | label `Worker`, no loss |
+| `a: {x: {title: *"Worker" \| string, d: relate() & path($.b)}}` | label `x`, loss `unresolved_field` | label `Worker`, no loss |
+| `a: {x: {title: "Worker", d: relate() & path($.b), k?: integer} \| {title: "Worker", d: relate() & path($.b), k?: string}}` | label `x`, loss `unresolved_field` | label `Worker`, no loss |
+| the same with `title: "Other"` in the second arm | label `x`, loss `unresolved_field` | the same |
+
+**A figure that reported `unresolved_field` for such a field draws the
+field now.** Its verdict moves from `lossy` to `rendered`, `--strict`
+no longer exits `1` on it, and a committed figure that `--check` gates
+differs until someone writes it again.
+
+It holds for every option that names a field of a node, in every kind
+of figure: `--label`, `--group-by`, `--count-by`, `--split-by`,
+`--columns` and `--size`. A sequence and a set panel read generated
+values already. Two values are alike when their canons are, so the
+integer `1` and the number `1.0` differ, as generation has them
+differ. `--columns` reads the map of columns so and types each column
+by the constraint its value writes, as before. An option that names a
+path, `--at` among them, names no field and still walks maps and lists
+alone, which #1191 asks about.
+
+A lone default, `title: *"Worker"`, reads as its value for every
+option. `--columns` and `--size` read it so already, and a label, a
+group and a part didn't. `--size` over a node that is a lone default
+map, `a: *{n: 3, t: "q"}`, weighed the node's members one by one and
+reported each as unresolved. It weighs the node by its field now.
+
+One reading serves every option (`readings` and `fieldAt` in
+`ts/src/view.ts`, `viewReadings` and `viewFieldAt` in `go/view.go`),
+over the arms the graph walk picks. The definition doesn't state
+`view`, so it doesn't move.
+
+Fifty-three rows of `test/spec/view.tsv` are new, from
+`graph-label-in-a-default` on: 24 for the reading itself on a graph's
+labels, and 29 for the other options and kinds of figure. No row
+changes. Filed on the way and left open: #1191.
 
 ### A bare `close()` seals what a call makes at its place
 

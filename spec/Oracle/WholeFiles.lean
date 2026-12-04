@@ -108,7 +108,7 @@ def wholeFileRows : IO Unit := do
   IO.println "# names that reach neither way; a body reading $$; a name taken from a file"
   IO.println "# whose body reads $; and a body nothing uses whose $ path names nothing where"
   IO.println "# its file lands, or in the entry document, an error since it is read once at"
-  IO.println "# its landing (decision 133), beside one whose landing holds the key; and a"
+  IO.println "# its landing (decision 135), beside one whose landing holds the key; and a"
   IO.println "# file whose body reads $ as a spread's template, read at each member: two"
   IO.println "# members, a key after the spread, a nested template, a member lacking the key"
   IO.println "# and one file both under a key and a template."
