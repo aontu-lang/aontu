@@ -5874,6 +5874,64 @@ nf68	verdict	%T = emit(_, {"match": any, "body": [{"lim": 2, "f": filter($.l, ..
 nf69	verdict	%T = emit(_, {"match": any, "body": [{"lim": 2, "f": filter($.l, ..lim)}, {"h": filter($.l, 3)}]})\n"l": [1, 2, 3], "x": emit([1], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [2]}, {"h": [2]}]}	{"verdict":"invalid"}
 nf70	verdict	%T = emit(_, {"match": any, "body": [{"lim": 2, "f": filter($.l, ..lim)}, {"h": filter($.l, 3)}]})\n"l": [1, 2, 3], "x": emit([1], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [2]}, {"h": [2]}]}	{"verdict":"invalid","opts":{"noFill":true}}
 nf71	verdict	%T = emit(_, {"match": any, "body": [{"lim": 2, "f": filter($.l, ..lim)}, {"h": filter($.l, 3)}]})\n"l": [1, 2, 3], "x": emit([1], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [2]}, {"h": [2]}]}	{"verdict":"invalid","opts":{"partial":true}}
+# A named emit table written as a map reads as the emit(_, t) form does
+# (rulings 98 and 99), in rows nm0 on: a hole bound per node that a filter's
+# bound climbs to, and a node path alone, over two nodes, beside a filter
+# element and as the member a filter climbs to, each with its emit(_, t) twin.
+nm0	verdict	%T = {"match": any, "body": [{"lim": _, "f": filter($.l, min(..lim))}]}\n"l": [1, 2, 3], "x": emit([2, 3], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [2, 3]}, {"lim": 3, "f": [3]}]}	{"verdict":"valid"}
+nm1	verdict	%T = {"match": any, "body": [{"lim": _, "f": filter($.l, min(..lim))}]}\n"l": [1, 2, 3], "x": emit([2, 3], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [2, 3]}, {"lim": 3, "f": [3]}]}	{"verdict":"valid","opts":{"noFill":true}}
+nm2	verdict	%T = {"match": any, "body": [{"lim": _, "f": filter($.l, min(..lim))}]}\n"l": [1, 2, 3], "x": emit([2, 3], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [2, 3]}, {"lim": 3, "f": [3]}]}	{"verdict":"valid","opts":{"partial":true}}
+nm3	verdict	%T = {"match": any, "body": [{"lim": _, "f": filter($.l, min(..lim))}]}\n"l": [1, 2, 3], "x": emit([2, 3], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [2, 3]}, {"lim": 3, "f": [2, 3]}]}	{"verdict":"invalid"}
+nm4	verdict	%T = {"match": any, "body": [{"lim": _, "f": filter($.l, min(..lim))}]}\n"l": [1, 2, 3], "x": emit([2, 3], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [2, 3]}, {"lim": 3, "f": [2, 3]}]}	{"verdict":"invalid","opts":{"noFill":true}}
+nm5	verdict	%T = {"match": any, "body": [{"lim": _, "f": filter($.l, min(..lim))}]}\n"l": [1, 2, 3], "x": emit([2, 3], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [2, 3]}, {"lim": 3, "f": [2, 3]}]}	{"verdict":"invalid","opts":{"partial":true}}
+nm6	verdict	%T = {"match": any, "body": [{"lim": _, "f": filter($.l, min(..lim))}]}\n"l": [1, 2, 3], "x": emit([2, 3], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [1]}, {"lim": 3, "f": [1]}]}	{"verdict":"invalid"}
+nm7	verdict	%T = {"match": any, "body": [{"lim": _, "f": filter($.l, min(..lim))}]}\n"l": [1, 2, 3], "x": emit([2, 3], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [1]}, {"lim": 3, "f": [1]}]}	{"verdict":"invalid","opts":{"noFill":true}}
+nm8	verdict	%T = {"match": any, "body": [{"lim": _, "f": filter($.l, min(..lim))}]}\n"l": [1, 2, 3], "x": emit([2, 3], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [1]}, {"lim": 3, "f": [1]}]}	{"verdict":"invalid","opts":{"partial":true}}
+nm9	verdict	%T = emit(_, {"match": any, "body": [{"lim": _, "f": filter($.l, min(..lim))}]})\n"l": [1, 2, 3], "x": emit([2, 3], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [1]}, {"lim": 3, "f": [1]}]}	{"verdict":"invalid"}
+nm10	verdict	%T = emit(_, {"match": any, "body": [{"lim": _, "f": filter($.l, min(..lim))}]})\n"l": [1, 2, 3], "x": emit([2, 3], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [1]}, {"lim": 3, "f": [1]}]}	{"verdict":"invalid","opts":{"noFill":true}}
+nm11	verdict	%T = emit(_, {"match": any, "body": [{"lim": _, "f": filter($.l, min(..lim))}]})\n"l": [1, 2, 3], "x": emit([2, 3], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [1]}, {"lim": 3, "f": [1]}]}	{"verdict":"invalid","opts":{"partial":true}}
+nm12	verdict	%T = {"match": any, "body": [.k]}\n"x": emit([{"k": 1}], %T)	{"x": [1]}	{"verdict":"valid"}
+nm13	verdict	%T = {"match": any, "body": [.k]}\n"x": emit([{"k": 1}], %T)	{"x": [1]}	{"verdict":"valid","opts":{"noFill":true}}
+nm14	verdict	%T = {"match": any, "body": [.k]}\n"x": emit([{"k": 1}], %T)	{"x": [1]}	{"verdict":"valid","opts":{"partial":true}}
+nm15	verdict	%T = {"match": any, "body": [.k]}\n"x": emit([{"k": 1}], %T)	{"x": [2]}	{"verdict":"invalid"}
+nm16	verdict	%T = {"match": any, "body": [.k]}\n"x": emit([{"k": 1}], %T)	{"x": [2]}	{"verdict":"invalid","opts":{"noFill":true}}
+nm17	verdict	%T = {"match": any, "body": [.k]}\n"x": emit([{"k": 1}], %T)	{"x": [2]}	{"verdict":"invalid","opts":{"partial":true}}
+nm18	verdict	%T = emit(_, {"match": any, "body": [.k]})\n"x": emit([{"k": 1}], %T)	{"x": [1]}	{"verdict":"valid"}
+nm19	verdict	%T = emit(_, {"match": any, "body": [.k]})\n"x": emit([{"k": 1}], %T)	{"x": [1]}	{"verdict":"valid","opts":{"noFill":true}}
+nm20	verdict	%T = emit(_, {"match": any, "body": [.k]})\n"x": emit([{"k": 1}], %T)	{"x": [1]}	{"verdict":"valid","opts":{"partial":true}}
+nm21	verdict	%T = emit(_, {"match": any, "body": [.k]})\n"x": emit([{"k": 1}], %T)	{"x": [2]}	{"verdict":"invalid"}
+nm22	verdict	%T = emit(_, {"match": any, "body": [.k]})\n"x": emit([{"k": 1}], %T)	{"x": [2]}	{"verdict":"invalid","opts":{"noFill":true}}
+nm23	verdict	%T = emit(_, {"match": any, "body": [.k]})\n"x": emit([{"k": 1}], %T)	{"x": [2]}	{"verdict":"invalid","opts":{"partial":true}}
+nm24	verdict	%T = {"match": any, "body": [.k]}\n"x": emit([{"k": 1}, {"k": 3}], %T)	{"x": [1, 3]}	{"verdict":"valid"}
+nm25	verdict	%T = {"match": any, "body": [.k]}\n"x": emit([{"k": 1}, {"k": 3}], %T)	{"x": [1, 3]}	{"verdict":"valid","opts":{"noFill":true}}
+nm26	verdict	%T = {"match": any, "body": [.k]}\n"x": emit([{"k": 1}, {"k": 3}], %T)	{"x": [1, 3]}	{"verdict":"valid","opts":{"partial":true}}
+nm27	verdict	%T = {"match": any, "body": [.k]}\n"x": emit([{"k": 1}, {"k": 3}], %T)	{"x": [1, 1]}	{"verdict":"invalid"}
+nm28	verdict	%T = {"match": any, "body": [.k]}\n"x": emit([{"k": 1}, {"k": 3}], %T)	{"x": [1, 1]}	{"verdict":"invalid","opts":{"noFill":true}}
+nm29	verdict	%T = {"match": any, "body": [.k]}\n"x": emit([{"k": 1}, {"k": 3}], %T)	{"x": [1, 1]}	{"verdict":"invalid","opts":{"partial":true}}
+nm30	verdict	%T = emit(_, {"match": any, "body": [.k]})\n"x": emit([{"k": 1}, {"k": 3}], %T)	{"x": [1, 3]}	{"verdict":"valid"}
+nm31	verdict	%T = emit(_, {"match": any, "body": [.k]})\n"x": emit([{"k": 1}, {"k": 3}], %T)	{"x": [1, 3]}	{"verdict":"valid","opts":{"noFill":true}}
+nm32	verdict	%T = emit(_, {"match": any, "body": [.k]})\n"x": emit([{"k": 1}, {"k": 3}], %T)	{"x": [1, 3]}	{"verdict":"valid","opts":{"partial":true}}
+nm33	verdict	%T = emit(_, {"match": any, "body": [.k]})\n"x": emit([{"k": 1}, {"k": 3}], %T)	{"x": [1, 1]}	{"verdict":"invalid"}
+nm34	verdict	%T = emit(_, {"match": any, "body": [.k]})\n"x": emit([{"k": 1}, {"k": 3}], %T)	{"x": [1, 1]}	{"verdict":"invalid","opts":{"noFill":true}}
+nm35	verdict	%T = emit(_, {"match": any, "body": [.k]})\n"x": emit([{"k": 1}, {"k": 3}], %T)	{"x": [1, 1]}	{"verdict":"invalid","opts":{"partial":true}}
+nm36	verdict	%T = {"match": any, "body": [{"lim": 2, "f": filter($.l, ..lim)}, .k]}\n"l": [1, 2, 3], "x": emit([{"k": 1}], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [2]}, 1]}	{"verdict":"valid"}
+nm37	verdict	%T = {"match": any, "body": [{"lim": 2, "f": filter($.l, ..lim)}, .k]}\n"l": [1, 2, 3], "x": emit([{"k": 1}], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [2]}, 1]}	{"verdict":"valid","opts":{"noFill":true}}
+nm38	verdict	%T = {"match": any, "body": [{"lim": 2, "f": filter($.l, ..lim)}, .k]}\n"l": [1, 2, 3], "x": emit([{"k": 1}], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [2]}, 1]}	{"verdict":"valid","opts":{"partial":true}}
+nm39	verdict	%T = {"match": any, "body": [{"lim": 2, "f": filter($.l, ..lim)}, .k]}\n"l": [1, 2, 3], "x": emit([{"k": 1}], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [2]}, 2]}	{"verdict":"invalid"}
+nm40	verdict	%T = {"match": any, "body": [{"lim": 2, "f": filter($.l, ..lim)}, .k]}\n"l": [1, 2, 3], "x": emit([{"k": 1}], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [2]}, 2]}	{"verdict":"invalid","opts":{"noFill":true}}
+nm41	verdict	%T = {"match": any, "body": [{"lim": 2, "f": filter($.l, ..lim)}, .k]}\n"l": [1, 2, 3], "x": emit([{"k": 1}], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [2]}, 2]}	{"verdict":"invalid","opts":{"partial":true}}
+nm42	verdict	%T = emit(_, {"match": any, "body": [{"lim": 2, "f": filter($.l, ..lim)}, .k]})\n"l": [1, 2, 3], "x": emit([{"k": 1}], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [2]}, 1]}	{"verdict":"valid"}
+nm43	verdict	%T = emit(_, {"match": any, "body": [{"lim": 2, "f": filter($.l, ..lim)}, .k]})\n"l": [1, 2, 3], "x": emit([{"k": 1}], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [2]}, 1]}	{"verdict":"valid","opts":{"noFill":true}}
+nm44	verdict	%T = emit(_, {"match": any, "body": [{"lim": 2, "f": filter($.l, ..lim)}, .k]})\n"l": [1, 2, 3], "x": emit([{"k": 1}], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [2]}, 1]}	{"verdict":"valid","opts":{"partial":true}}
+nm45	verdict	%T = emit(_, {"match": any, "body": [{"lim": 2, "f": filter($.l, ..lim)}, .k]})\n"l": [1, 2, 3], "x": emit([{"k": 1}], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [2]}, 2]}	{"verdict":"invalid"}
+nm46	verdict	%T = emit(_, {"match": any, "body": [{"lim": 2, "f": filter($.l, ..lim)}, .k]})\n"l": [1, 2, 3], "x": emit([{"k": 1}], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [2]}, 2]}	{"verdict":"invalid","opts":{"noFill":true}}
+nm47	verdict	%T = emit(_, {"match": any, "body": [{"lim": 2, "f": filter($.l, ..lim)}, .k]})\n"l": [1, 2, 3], "x": emit([{"k": 1}], %T)	{"l": [1, 2, 3], "x": [{"lim": 2, "f": [2]}, 2]}	{"verdict":"invalid","opts":{"partial":true}}
+nm48	verdict	%T = {"match": any, "body": [{"lim": .k, "f": filter($.l, ..lim)}]}\n"l": [1, 2, 3], "x": emit([{"k": 1}, {"k": 3}], %T)	{"l": [1, 2, 3], "x": [{"lim": 1, "f": [1]}, {"lim": 3, "f": [3]}]}	{"verdict":"valid"}
+nm49	verdict	%T = {"match": any, "body": [{"lim": .k, "f": filter($.l, ..lim)}]}\n"l": [1, 2, 3], "x": emit([{"k": 1}, {"k": 3}], %T)	{"l": [1, 2, 3], "x": [{"lim": 1, "f": [1]}, {"lim": 3, "f": [3]}]}	{"verdict":"valid","opts":{"noFill":true}}
+nm50	verdict	%T = {"match": any, "body": [{"lim": .k, "f": filter($.l, ..lim)}]}\n"l": [1, 2, 3], "x": emit([{"k": 1}, {"k": 3}], %T)	{"l": [1, 2, 3], "x": [{"lim": 1, "f": [1]}, {"lim": 3, "f": [3]}]}	{"verdict":"valid","opts":{"partial":true}}
+nm51	verdict	%T = {"match": any, "body": [{"lim": .k, "f": filter($.l, ..lim)}]}\n"l": [1, 2, 3], "x": emit([{"k": 1}, {"k": 3}], %T)	{"l": [1, 2, 3], "x": [{"lim": 1, "f": [1]}, {"lim": 3, "f": [1]}]}	{"verdict":"invalid"}
+nm52	verdict	%T = {"match": any, "body": [{"lim": .k, "f": filter($.l, ..lim)}]}\n"l": [1, 2, 3], "x": emit([{"k": 1}, {"k": 3}], %T)	{"l": [1, 2, 3], "x": [{"lim": 1, "f": [1]}, {"lim": 3, "f": [1]}]}	{"verdict":"invalid","opts":{"noFill":true}}
+nm53	verdict	%T = {"match": any, "body": [{"lim": .k, "f": filter($.l, ..lim)}]}\n"l": [1, 2, 3], "x": emit([{"k": 1}, {"k": 3}], %T)	{"l": [1, 2, 3], "x": [{"lim": 1, "f": [1]}, {"lim": 3, "f": [1]}]}	{"verdict":"invalid","opts":{"partial":true}}
 # A bare close() and a bare open() beside path references follow in rows
 # dirp0 on: a sealed place's copy sealed, close() beside a reference sealing
 # the terms read there, open() beside one lifting the target's seal, and

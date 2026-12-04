@@ -25,7 +25,10 @@ written, as they leave the body of `emit(_, t)`: the first gives
 as a table still reads at its own place. Rows `emit-map-table-*` of
 `test/spec/gen-emit.tsv` pin each case beside its `emit(_, t)` twin: in
 `vet` with right and wrong data, with a node path beside a filter,
-inside a generator's template, and nested and recursive.
+inside a generator's template, and nested and recursive. The
+definition read both so already; rows nm0 to nm53 of
+`test/spec/def-path.tsv` hold both engines to it, each map table beside
+its `emit(_, t)` twin, and both answer every one as the definition does.
 
 ### The definition holds `index`, `outer`, a `key()` in a `replace` value and a named table's filter
 
