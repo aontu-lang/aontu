@@ -336,6 +336,25 @@ alias-quoted-segment-canon-round-trip	canon	{"%a":{"b":1},"t":{&:$."%a","k":{}}}
 alias-quoted-segment-canon-round-trip-nested	canon	{"p":{"%a":{"b":2}},"t":{&:$.p."%a","k":{}}}	{"p":{"%a":{"b":2}},"t":{&:$.p."%a","k":{"b":2}}}
 alias-quoted-segment-frame	err	"%b": 1\nx: $."%a"	value was: $."%a"
 alias-quoted-segment-frame-nested	err	p: {}\nx: $.p."%a"	value was: $.p."%a"
+# Any segment a bare name cannot spell prints quoted, so the printed
+# form reads back as the same key: a space, a dot, a quote, the empty
+# key, a word the parser reads as a literal, a numeral it reads as a
+# number, a dash. A list index stays bare.
+quoted-segment-canon-space	canon	"a b": {b: number}\nt: {&: $."a b"}	{"a b":{"b":number},"t":{&:$."a b"}}
+quoted-segment-canon-space-round-trip	canon	{"a b":{"b":1},"t":{&:$."a b","k":{}}}	{"a b":{"b":1},"t":{&:$."a b","k":{"b":1}}}
+quoted-segment-canon-dot	canon	"a.b": {b: number}\nt: {&: $."a.b"}	{"a.b":{"b":number},"t":{&:$."a.b"}}
+quoted-segment-canon-dot-round-trip	canon	{"a.b":{"b":1},"t":{&:$."a.b","k":{}}}	{"a.b":{"b":1},"t":{&:$."a.b","k":{"b":1}}}
+quoted-segment-canon-quote	canon	"a\\"b": {b: number}\nt: {&: $."a\\"b"}	{"a\\"b":{"b":number},"t":{&:$."a\\"b"}}
+quoted-segment-canon-quote-round-trip	canon	{"a\\"b":{"b":1},"t":{&:$."a\\"b","k":{}}}	{"a\\"b":{"b":1},"t":{&:$."a\\"b","k":{"b":1}}}
+quoted-segment-canon-empty	canon	"": {b: number}\nt: {&: $.""}	{"":{"b":number},"t":{&:$.""}}
+quoted-segment-canon-empty-round-trip	canon	{"":{"b":1},"t":{&:$."","k":{}}}	{"":{"b":1},"t":{&:$."","k":{"b":1}}}
+quoted-segment-canon-nested	canon	p: {"a b": {"c.d": {b: number}}}\nt: {&: $.p."a b"."c.d"}	{"p":{"a b":{"c.d":{"b":number}}},"t":{&:$.p."a b"."c.d"}}
+quoted-segment-canon-nested-round-trip	canon	{"p":{"a b":{"c.d":{"b":2}}},"t":{&:$.p."a b"."c.d","k":{}}}	{"p":{"a b":{"c.d":{"b":2}}},"t":{&:$.p."a b"."c.d","k":{"b":2}}}
+quoted-segment-canon-word-numeral-dash	canon	p: {"true": {b: number}, "1e3": {b: number}, "a-b": {b: number}}\nt: {&: $.p."true"}\nu: {&: $.p."1e3"}\nv: {&: $.p."a-b"}	{"p":{"1e3":{"b":number},"a-b":{"b":number},"true":{"b":number}},"t":{&:$.p."true"},"u":{&:$.p."1e3"},"v":{&:$.p."a-b"}}
+quoted-segment-canon-word-numeral-dash-round-trip	canon	{"p":{"true":{"b":1},"1e3":{"b":2},"a-b":{"b":3}},"t":{&:$.p."true","k":{}},"u":{&:$.p."1e3","k":{}},"v":{&:$.p."a-b","k":{}}}	{"p":{"1e3":{"b":2},"a-b":{"b":3},"true":{"b":1}},"t":{&:$.p."true","k":{"b":1}},"u":{&:$.p."1e3","k":{"b":2}},"v":{&:$.p."a-b","k":{"b":3}}}
+quoted-segment-canon-index-bare	canon	p: [{b: number}]\nt: {&: $.p.0}	{"p":[{"b":number}],"t":{&:$.p.0}}
+quoted-segment-frame-cannot	err	p: {}\nx: $.p."a b"	Cannot resolve value: $.p."a b"
+quoted-segment-frame-value-was	err	p: {}\nx: $.p."a.b"	value was: $.p."a.b"
 alias-in-sibling-path-refused	errc	p: {"%a": 1}\nx: .p.%a	alias_in_path
 alias-in-path-refused-then-steps	errc	b: {c: 2}\na: .b.%foo.c	alias_in_path
 alias-quoted-and-bare-refused	errc	p: {"%a": {b: 1}}\nx: $.p."%a".%b	alias_in_path

@@ -2944,6 +2944,31 @@ Address this before completing your current task.
 Two review findings on your C5 work, both to fix in /home/user/wt/c5 after `git merge --no-edit claude/happy-sagan-unfzdd` (head 24d77171). 1. (P1) A named table whose body holds `outer()`: `%T = emit(_, {match: any, body: [outer()]})` with `x: emit([1], %T)` reaches the outer function with no arguments, because the named-table exemption in `looseIn` bypasses the unbound-hole check; Go panics (lsp.Diagnostics too) and TypeScript answers `internal`. Make both ports answer `hole_unbound`, handle an unresolved default-count call safely, add a Go test that the diagnostics of such a document do not panic, plus rows. 2. (P2) The fill reads the current argument, so `x: each([0], each([7], outer(outer())))` answers `{"x":[[7]]}` in both ports; a count is read only as written and a computed one is `func_arg`: preserve or validate it before substitutions, in both ports, with a row. Verify each claim by running both engines first; every new expected value from both engines agreeing; make comments, make quick, the touched suites, focused coverage; commit on wt/c5 with the two trailers; do not push; log progress to c5.log; report.
 ```
 
+## 2026-12-03 18:15:51 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+Ask me for rulings; complete the lean definition; you may pr and merge
+```
+
+## 2026-12-03 18:40:47 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+You are building two rulings in the aontu repository, in both of its engines. Work only in the git worktree /home/user/wt/eng4 (branch wt/eng4, a worktree of /home/user/aontu; ts/node_modules is a symlink that works). Read /home/user/wt/eng4/CLAUDE.md and DEV-PROCESS.md first; they bind you. Never mention any tracking system in files, commits or your report. Another agent builds the Lean definition in /home/user/wt/def4 and runs `lake build` there; keep to one heavy suite at a time (4 CPUs, 16 GB).
+
+RULING 94, printing: a reference's printed form quotes a segment spelled as an alias name since 2026-12-03 (`spelt(printed)` in ts/src/val/RefVal.ts and go/ref.go), but a segment a bare name cannot spell still prints bare in both ports: `$."a b"` prints as `$.a b` and `$."a.b"` as `$.a.b`, which do not read back. Ruled: both ports quote any segment a bare name cannot spell, in canon, error frames ("Cannot … value:" and "value was:"), `model why` and the language servers' site canon, so the printed form parses back to the same reference; the reference's identity (`spelling`) stays unquoted as before. A bare name is what the grammars' `segment` rule admits (letters, digits and `_`; see grammar/aontu.abnf) and does not start with a digit where that would read as a number; decide the exact rule from the parser (what `$.x` accepts unquoted) and say it in your report. Rows: canon rows for `$."a b"`, `$."a.b"`, a segment with a quote inside, an empty segment if the parser admits one, each with a round trip that takes the printed form as its source; an `err` row whose frame shows a quoted segment; a cursor `at` row whose site canon shows one. EVERY EXPECTED VALUE IS OBTAINED BY RUNNING BOTH ENGINES AND REQUIRING THEM TO AGREE. Update the sentence in CHANGELOG.md's entry "A quoted root segment reads the key" that says the printed form quotes an alias-shaped segment: now any segment a bare name cannot spell. In admin/handover.md, item 12 of "Found and not filed" gets a "Fixed:" sentence (look at how items 1 to 4 and 6 to 8 carry theirs).
+
+RULING 89, the error path of a refused `key("x")` in an emit's `replace` value: TypeScript reports `$.a.o.0.replace.K` (the written template's path) and Go `$.a.o.K` (the replacement's place under the emit) for `a: { o: emit([{}], {match: {}, replace: {K: key("x")}, body: ["K"]}) }`. Ruled: both report the replacement's place, `$.a.o.K`; TypeScript moves. Find where TypeScript sites the replace value's error (ts/src/val/EmitFuncVal.ts `replacements`, which since #1154 clones the replace instance at the emit's place) and make the refusal's path the replacement's place; add an `err` or `errc` row in test/spec/gen-emit.tsv whose message or path shows it, both engines agreeing on the whole text. Item 13 of the handover's "Found and not filed" gets its "Fixed:" sentence, and CHANGELOG.md's #786 entry a sentence.
+
+GATES: `cd ts && npx tsc --build --force src test`, `make build-ts`, `make comments`, `make quick`, the touched rows in both runners (`cd ts && AONTU_SPEC_SHARES=1 node --test --test-name-pattern='alias|cursor|gen-emit|error' dist-test/spec.test.js`; `cd go && go test -run 'TestSpec/(alias|cursor|gen-emit|error)' -count=1 .`), the TypeScript lsp, cli and error tests, Go's ./lsp and ./cmd/... tests, the grammar test (`node --test dist-test/grammar.test.js`: every canon output must parse under the published grammars, whose `segment` rule admits a quoted string), the prose gate on touched docs with the pinned Vale (`PATH=/home/user/tools/vale314:$PATH vale --minAlertLevel=error <files>`), and the focused coverage of what you changed (ADR-103: 100% in both ports). Commit on wt/eng4, one commit per ruling, each message ending in these two lines exactly:
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01U5hnDjnrHskPU9Y6yz8gF3
+Do not push. Do not touch /home/user/aontu or other worktrees.
+
+PROGRESS: append one line to /tmp/claude-0/-home-user/db3633b8-c10b-5a44-bcbd-1a4da32165d1/scratchpad/progress/eng4.log at least every 30 seconds while anything runs, with a percentage ("ENG4 printing rows 60%"); "ENG4 COMMITTED <sha>" at each commit; "ENG4 DONE 100%" at the end; "ENG4 QUESTION: ..." for anything needing a ruling, then continue.
+
+REPORT at the end: what moved in each port, the exact quoting rule, the rows with their agreed answers, the gates and results, choices settled in the building (as questions with your recommendation), and anything you could not do.
+```
+
 ## 2026-12-03 12:31:08 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
 
 The answers to the agent's questions, each question followed by the option chosen or the answer typed:

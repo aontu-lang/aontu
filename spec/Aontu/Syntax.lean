@@ -540,6 +540,61 @@ def keyUpIn (pos : List Step) (n : ℤ) : Val :=
   | some .spread => if n = 0 then .key else .keyUp n
   | none => .keyUp n
 
+/-- The level `index` or `outer` names, as written: an integer or a big
+integer of no sign, and 1 where none is written; none for any other
+argument, a reference or a call among them, read before any reading. -/
+def levelOf : List Val → Option ℕ
+  | [] => some 1
+  | [.lit (.num (.integer x))] => if 0 ≤ x.value then some x.value.toNat else none
+  | [.lit (.num (.biginteger x))] => if 0 ≤ x.value then some x.value.toNat else none
+  | _ => none
+
+/-- A position as the integer `index` answers. -/
+def indexLit (i : ℕ) : Val :=
+  if h : IntegerLeaf (i : ℤ) then .lit (.num (.integer ⟨i, h⟩)) else .nothing
+
+/-- `index(up)` read at the position `pos`, as `keyUpAt` reads `key(up)`
+(ruling 90): the index of the step `up` levels up where that step is a
+position in a list, `nil` where it is a map's key, where there is none
+and where the level isn't written as one, and `index(up)` still beneath
+a spread's member. -/
+def indexAt (pos : List Step) (args : List Val) : Val :=
+  match levelOf args with
+  | none => .nil
+  | some n =>
+    match pos.reverse[n]? with
+    | some (.seg (.idx i)) => indexLit i
+    | some .spread => .call .index args
+    | _ => .nil
+
+/-- `index(up)` read in a declaration's body, as `keyUpIn` reads
+`key(up)`: as `indexAt` reads it where the step is inside the body, and
+as written where it reaches the body's top or above. -/
+def indexIn (pos : List Step) (args : List Val) : Val :=
+  match levelOf args with
+  | none => .nil
+  | some n =>
+    match pos.reverse[n]? with
+    | some (.seg (.idx i)) => indexLit i
+    | some .spread | none => .call .index args
+    | _ => .nil
+
+/-- The members the generators around a template work on, nearest
+first, as a reading carries them in the member it binds (`Val.bindIn`). -/
+def Val.outers : Option Val → List Val
+  | some (.call .outer ms) => ms
+  | some v => [v]
+  | none => []
+
+/-- The member `m` bound inside the generators `b` carries, so that `_`
+reads `m` and `outer(n)` the member `n` levels out (ruling 91). -/
+def Val.bindIn (b : Option Val) (m : Val) : Val := .call .outer (m :: Val.outers b)
+
+/-- The member a binding holds, nearest first. -/
+def Val.bound : Val → Val
+  | .call .outer (m :: _) => m
+  | v => v
+
 /-- A position one step down, where there is one. -/
 def stepped (here : Option (List Step)) (s : Step) : Option (List Step) := here.map (· ++ [s])
 

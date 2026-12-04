@@ -148,9 +148,28 @@ Each was found on the way to something else, and none is in an issue.
 12. **A reference's printed form quotes only an alias-shaped segment.**
     `$."a b"` prints as `$.a b` and `$."a.b"` as `$.a.b`, which do not
     read back; both ports, older than the quoting of `%` names.
+    Fixed: ruling 94; both ports quote any segment a bare name cannot
+    spell, in canon, error frames, `model why` and the language
+    servers' sites, so `$."a b"` prints as written and reads back.
 13. **The error path of a refused `key("x")` in an emit's `replace`
     value differs**: `$.a.o.0.replace.K` in TypeScript, `$.a.o.K` in Go,
     after #786's fix; no row pins it.
+    Fixed: ruling 89; both ports report the refusal at the replacement's
+    place, `$.a.o.K`, as the clone at the place of the emit in
+    `replacements` of `ts/src/val/EmitFuncVal.ts` already did, and rows
+    `emit-replace-key-refused-path` and `-in-each` of
+    `test/spec/gen-emit.tsv` pin the whole message in both.
+14. **A named emit table written as a map does not bind `_` for a filter**
+    whose condition climbs to it: `%T = {match: any, body: [{lim: _, f:
+    filter($.l, min(..lim))}]}` with `emit([2, 3], %T)` takes any `f` in
+    both engines, even `f: [1]`, where the `emit(_, t)` form and the
+    definition bind the hole per node and refuse it. Found by the
+    definition's probes for ruling 87; no row.
+15. **A node path in a named emit table written as a map is `no_path`**
+    in both engines, `%T = {match: any, body: [.k]}` with
+    `emit([{k: 1}], %T)`, where the `emit(_, t)` form and the definition
+    read the node. Found with 14; no row. Whether such a table's node
+    paths read the node is the ruling to ask for.
 
 ## The language server, for what follows
 
@@ -285,6 +304,7 @@ say, learned on this work:
 | #1109 | C4, rulings 51 to 70 where they move the engines, findings 1 to 4 and 6 to 8 below, and `fmt`'s refusal of a data operand |
 | #1153 | rulings 71 to 85 where they move something: a quoted root segment reads the key, and the definition's decisions 111 and 116 to 118 |
 | #1154 | C3 and C5 in both engines, with #786 fixed first |
+| #1160 | the definition of `index`, `outer` and the replace value's `key()` (decision 119), decision 111's named table, and two engine rulings: quoting any unspellable segment and the replace value's error path |
 | #1111 | the definition's decisions 108 to 112, the three-argument `pack`'s template paths, and the definition of `range` |
 
 Outside this repository, tabnas/expr#121 is the parser fix that IS3
@@ -309,14 +329,14 @@ plan's progress note of its task, and is the maintainer's to change.
 - **`pack`'s key:** absence from `maybe` in `k` refuses the call rather
   than leaving the member out; `key(0)` in `t` reads the new key, not
   the member's; three arguments were `func_arity` and are now read.
-- **The definition:** rulings 71 to 85 are built (#1153). Left with it:
-  a member filter inside a named table is not covered by
-  `Val.memberFilters` and not probed; a table holding a member filter
-  stays as written as a whole, so its other relative paths read where
-  the output lands, with no row on that mix; placing a keyed `pack`'s
-  key at the child's place moved `..n` there, which all three now read
-  alike; `range` has no budget there. The definition owes `index`,
-  `outer` and the reading of a `key()` in an emit's `replace` value.
+- **The definition:** complete for this session's built-ins (#1160, by
+  ruling 86): `index`, `outer`, the replace value's `key()` and decision
+  111's named table, every generated row answered by both engines. Two
+  `Fn` constructors pushed Lean's fixed heartbeat limit, so `callTerm`
+  and `resolveD` now match the function first (`resolveCall`,
+  `callRest`), with no `sorry`. The twenty gaps other sessions recorded
+  in `spec/README.md` stay recorded. Findings 14 and 15 below are the
+  engine work it found.
 - **`index`:** a level is a position when its key is a plain number and
   the value there is not a map, so `pack(["0", "1"], {i: index()}, _)`
   answers 0 and 1 while the map is still made, with no row; a level past
@@ -329,10 +349,12 @@ plan's progress note of its task, and is the maintainer's to change.
   levels; the count restarts in a spread's template and a name's body;
   in a generator's data argument it counts from the generator that binds
   `_` there.
-- **Printing:** a reference quotes an alias-shaped segment, so
-  `$."%a"` reads back; other segments a bare name cannot spell,
-  `$."a b"`, still print bare, and an error headline's key path prints
-  a key bare.
+- **Printing:** a reference prints bare only a segment of letters,
+  digits and `_` not starting with a digit, or a numeral of up to 15
+  digits, that is not `_`, `true`, `false`, `null` or `nil`; every other
+  segment prints as a JSON string (ruling 94), so a written `$.a-b` or
+  `$.1a` prints quoted; an error headline's key path stays bare (ruling
+  95).
 - **`aontu:num`:** PascalCase members; the names up to 32 bits are
   `integer` alone, so they refuse a `0d` value; `Float32` bounds the
   magnitude only; `name-a-reusable-constraint.md` keeps its hand-written
@@ -358,10 +380,11 @@ plan's progress note of its task, and is the maintainer's to change.
 
 ## Next
 
-By ruling 85 the rulings of 2026-12-02 are built, then C3 and C5, with
-#786 fixed first. The definition owes `index`, `outer` and the reading
-of a `key()` in an emit's `replace` value; findings 12 and 13 below are
-the engine work left. CG3 and CG5 go
+The plan's parts 1 to 4, 6 and 7 are built as far as their rulings
+reach, and the definition is complete for this session's built-ins.
+Findings 14 and 15 wait on a ruling; CG3 and CG5 go once the maintainer
+supplies the scope and the access; BT3 once ST5 exists; the pins, and
+the input and output tasks after them, once the parser is released. CG3 and CG5 go
 once the maintainer supplies the scope and the access; BT3 once ST5
 exists; the pins, and the input and output tasks after them, once the
 parser is released. The 129 open issues each have their place in

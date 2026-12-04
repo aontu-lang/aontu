@@ -32,6 +32,14 @@ const BigDecimalVal_1 = require("./BigDecimalVal");
 // class it has no rule for. A key cannot contain a NUL, so this can never
 // match, which turns a silent path-shortening bug into a visible miss.
 const UNSPELLABLE_SEGMENT = '\u0000unspellable';
+// A longer numeral lexes as a number that does not read back as its key.
+const BARE_SEGMENT_RE = /^(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]{1,15})$/;
+const LITERAL_WORDS = ['_', 'true', 'false', 'null', 'nil'];
+function printedSegment(seg) {
+    return UNSPELLABLE_SEGMENT === seg ||
+        (BARE_SEGMENT_RE.test(seg) && !LITERAL_WORDS.includes(seg)) ?
+        seg : JSON.stringify(seg);
+}
 // A copy takes `x` from a pending NESTED `hide(x)`/`type(x)`; a root
 // wrapper is left for the caller, which defers on it. So is an `each`'s
 // template, whose mark leaves every instance out of the list it makes.
@@ -836,7 +844,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
             (0 < this.peg.length ? '.' : '') +
             this.peg.map((p) => '.' === p ? '' :
                 (p.isVal ? p.canon :
-                    printed && aliasname_1.ALIAS_NAME_RE.test(p) ? '"' + p + '"' : '' + p))
+                    printed ? printedSegment(p) : '' + p))
                 .join('.');
     }
     get canon() {

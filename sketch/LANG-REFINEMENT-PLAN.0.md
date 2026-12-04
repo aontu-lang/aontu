@@ -3131,6 +3131,59 @@ its task; those the definition records name its decision.
 85. **What comes next.** Ruled: these rulings first, in one batch; then
     C3 and C5 if their `key()` issues are clear.
 
+## The rulings after the sixth and seventh batches
+
+Put to the maintainer on 2026-12-03, from what the sixth and seventh
+batches and their reviews settled in the building, and ruled the same
+day in three rounds of question dialogs.
+
+86. **What completing the definition covers.** Ruled: this session's
+    owed items: `index`, `outer`, a `key()` in an emit's `replace`
+    value, and decision 111's named table, each with generated rows both
+    engines answer. The twenty gaps other sessions recorded in
+    `spec/README.md` stay recorded.
+87. **Decision 111's named table.** A member filter inside a named
+    table, `%T = emit(_, t)`, was not covered by `Val.memberFilters`.
+    Ruled: covered now, both engines probed, with rows.
+88. **A table holding a member filter**, which stays as written as a
+    whole, so its other relative paths read where the output lands.
+    Ruled: accepted and recorded, with rows pinning the mixed table in
+    both engines and the definition; the exact fix waits for a case that
+    shows a difference.
+89. **The error path of a refused `key("x")` in a `replace` value**,
+    `$.a.o.0.replace.K` in TypeScript and `$.a.o.K` in Go after #786.
+    Ruled: Go's, the replacement's place under the emit; TypeScript
+    moves, with a row.
+90. **`index`'s five choices.** Ruled: accepted as built: a level past
+    the top is refused, an `up` given by a reference is `key_level`, in
+    a `filter` condition `index` reads the position in the result, an
+    alias body that climbs out waits as an `integer`, and a map level
+    has its own code, `index_not_position`. C3 as built.
+91. **`outer`'s five choices.** Ruled: accepted as built: the count is
+    read only as written, a count past the generators is `hole_unbound`,
+    `pack`'s key and `emit`'s table count as levels, the count restarts
+    in a spread's template and a name's body, and an `outer` in a
+    generator's data argument counts from the generator that binds `_`
+    there. C5 as built.
+92. **An `outer()` in a `gen` record's `custom` expression.** Ruled:
+    stays `gen_custom` at writing; the expression is text until then.
+93. **A named table with a bad `outer` count.** Ruled: stays
+    `hole_unbound` at the table's use, as a name whose body holds a hole
+    is refused where it is used.
+94. **Printing a segment a bare name cannot spell**, `$."a b"` printed
+    as `$.a b`. Ruled: fixed now, in both ports: any such segment is
+    quoted in canon, frames and sites, with round-trip rows.
+95. **A key path in an error headline or a finding.** Ruled: stays bare;
+    a key path is an address, not a reference.
+96. **`..n` in a keyed `pack`'s key**, which decision 117's placing
+    moved to the sibling of the call. Ruled: kept; rows kw15 to kw20
+    stand.
+97. **A `key(n)` in an emit's `replace` value inside another
+    generator.** Ruled: the emit's place, confirmed: `key(0)` is the
+    replacement's own key, `key(1)` the emit's position and `key(2)` the
+    enclosing key; both ports read so since #1154, and the definition
+    follows. The definition records it as its decision 119.
+
 ## Where the plan meets the decision records
 
 On 2026-11-24 the owner asked that every decision record be confirmed
