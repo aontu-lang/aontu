@@ -2688,6 +2688,68 @@ relation's address in a source to generate the landing joined to the
 segments, a template's member in place of its marker, and a literal
 text address read as the capture it spells.
 
+Progress on 2026-12-04, RP2. A file is whole where it lands, in both
+engines and the reference; the definition's side is the companion task.
+The include processor marks the map an included file declares its names
+in (`FILE_ROOTS` in `ts/src/lang.ts`, `fileRoot` on `MapVal` and
+`markFileRoot` in `go/source.go`), and a map that splices a file at its
+own top is marked with it. At the end of the whole parse, before
+`rootPaths` places the `$` paths, `landNames` (both ports) takes each
+marked map that landed below the top, deepest first: each name it
+declares, its own and those its heads and value prefixes brought up, is
+renamed for the landing (the file's scoped key, then the landing path),
+every alias reference below the landing that names it takes the new
+key, and the declaration moves to the document root, where the alias
+machinery already reads it. The `$` paths in a moved body are placed at
+the file's landing first, so one file at two keys holds two bodies. An
+`export` of a landed file is spent at the parse and dropped there. Go's
+`import_not_exported` refusal now carries the file of the head, which
+it lost under a key. Rows: `test/spec/root-paths.tsv` from `rn-842` on,
+28 rows, every answer the two engines agree on: #842's three files
+verbatim (`test/spec/files/rootnames/`), the head's file under a key,
+nested, twice, in a list, spliced into a map, a head under a key in a
+landed file, a value prefix, a wrapped root, a template with two
+members and a conflict in one, one name in two files, the entry's name
+and a file's name not reaching each other, a missing export, a `$` path
+in a body at two landings and in a template, a root list, a frame, and
+a `refs` row. `alias.tsv`'s include-under-key rows now answer the
+file's value. The `alias_not_toplevel` hint drops its sentence on
+includes, in both ports.
+
+Choices settled in the building:
+
+- **Names are a landing's, not only a file's.** The same file at two
+  keys declares two sets of names, so a `$` path in a body reads each
+  landing. Recommended: keep.
+- **A template's landing has one set of names for all its members.** The
+  declaration sits at the root once; each member reads it. A `$` path in
+  such a body has no one landing and is refused with `no_path` at the
+  declaration (row `rn-body-template`), where the plan's "each member
+  reads its own instance" would read it per member. Recommended: keep
+  the refusal until bodies are read at each use, which the copies
+  workstream builds.
+- **A map that splices a file is that file's landing.** `s: {
+  @"./f.aontu" }` reads `f.aontu`'s names in `s`; a declaration the
+  including file writes beside the splice in the same map is read there
+  too, where a nested declaration alone is still `alias_not_toplevel`.
+  Recommended: rule whether such a declaration is refused; both engines
+  accept it today.
+- **No leak either way, before or after.** The entry document's `%A`
+  does not reach a file's `%A`, nor the reverse; both engines kept
+  that already, by the file-scoped key.
+- **A root list keeps the old answers.** With no root map there is no
+  home for the names: `[@"./one.aontu"]` is `alias_not_toplevel` in
+  both, and `[@"./c.aontu"]` (a head) is still `no_path` in TypeScript
+  and `alias_not_toplevel` in Go, with Go framing the entry and
+  TypeScript the file, as before. Recommended: a follow-up with #518.
+- **`def-path.tsv` rows lu0 to lu15, lu24 to lu32 and lu42 to lu50**
+  now answer `valid` or `incomplete` in both engines where the
+  definition reads `error` (lu15: `incomplete` where it reads `valid`),
+  since `Decls.readLoad` still reads a load below the root of a source
+  that declares a name as a conflict. The definition's side of RP2
+  moves `Decls.readLoad` to read such a load whole, with the source's
+  names under the landing, and these rows with it.
+
 ## Part 9: language versions
 
 [#881](https://github.com/aontu-lang/aontu/issues/881) asks that each

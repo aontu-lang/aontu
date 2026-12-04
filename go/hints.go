@@ -335,9 +335,8 @@ var hints = map[string]string{
 		"document. A nested `x: { %a = 1 }` is refused because `%a` resolves\n" +
 		"from the root: the declaration would be erased from the output,\n" +
 		"being a declaration, and still unreachable by any reference, not\n" +
-		"being at the root. Where the declaration LANDS decides this, not\n" +
-		"where it was written, so an include spliced at the root may declare\n" +
-		"one and an include taken as a value may not.\n" +
+		"being at the root. An included file is whole where it lands: its\n" +
+		"own declarations are read in it wherever it is placed.\n" +
 		"To name a shape where it is used, write the declaration as a VALUE\n" +
 		"prefix instead: `x: %a = 1` is accepted at any depth, leaves the\n" +
 		"value alone, and declares `%a` for the document. Aliases need a map-root document; wrap a root list in a field.",

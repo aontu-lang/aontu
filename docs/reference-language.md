@@ -2727,16 +2727,22 @@ meta({ %port = integer & min(1) listen:%port & 8080 }, { title:"server" })
 { "listen": 8080 }
 ```
 
-Where the declaration *lands* is what decides this, not where it was
-written, which is what makes the two include shapes differ:
+**A file is whole where it lands.** An included file's declarations
+are at the root of its own text, and they're read in that file wherever
+the file lands:
 
-- `a: @"./f.aontu"` is **refused** if `f.aontu` declares an alias. The
-  declaration is at the root of its own file but not of the document,
-  and left writable a `%b` in the *including* file is what `f.aontu`'s own
-  `%b` would reach.
-- `@"./f.aontu"` spliced at the root is **accepted**. There is one root map,
-  so there is no second scope for a name to leak out of, and the
-  declaration is a declaration of that one document.
+- `@"./f.aontu"` spliced at the root declares its names in the one
+  document.
+- `a: @"./f.aontu"` declares them for the file where it landed, at `a`.
+  A `%b` that `f.aontu` writes reads `f.aontu`'s own `%b`, and a `%b`
+  in the including file is another name. The same holds under a nested
+  key, as a list's element and in a spread's template, where each
+  member reads the file's names.
+
+A `$` path in a declaration's body reads the root of its file where the
+file landed, so a file included at two keys holds two bodies. In a
+spread's template the body has no one landing, and both engines refuse
+such a path with `no_path` at the declaration.
 
 **A declaration may also prefix a value**, and written that way it is
 accepted wherever it sits. `%name = ` in front of any value, to the
@@ -2984,7 +2990,7 @@ ds0 on of [`test/spec/def-alias.tsv`](../test/spec/def-alias.tsv) hold
 both engines to it.
 
 **A destructure may also sit under a key.** The values land where the
-head stands and the names it binds are the document's, so a file can be
+head stands and the names it binds are the file's, so a file can be
 mounted at a path and still be taken from. Both forms read the same
 `types.aontu`:
 
@@ -3035,15 +3041,22 @@ $ aontu -c mount.aontu
 the document whether or not anything uses `%B`, and lands the file's
 values wherever the body lands.
 
-The other file's own declarations come up to the document root with its
-values. Without that a file that uses the name it publishes could not be
-mounted at all, since an alias resolves from the root and its
-declaration would have landed under the key.
+The other file's own declarations come up to the taking file's root
+with its values, so a file that uses the name it publishes can be
+mounted under a key.
+
+**A file that holds a head may itself land under a key.** With
+`lib.aontu` declaring and exporting `%A = integer` beside `k: 0`, and
+`c.aontu` writing `{ %A } = @"./lib.aontu"`, `x: %A` and `x: 5`, the
+document `a: @"./c.aontu"` is `{"a": {"k": 0, "x": 5}}`: the head binds
+`%A` in `c.aontu` where that file landed, as it does at the top. Both
+engines refuse a head that asks for a name its file doesn't export with
+`import_not_exported`, framed at the head in the file that writes it.
 
 **A wrapped root still publishes.** `open(...)` and `copy(...)` hold the
 document as their one argument, so such a file publishes what its map
 declares. One limit: the wrapper's argument may not use the name the file
-publishes, because the declaration rises to the taking document's root,
+publishes, because the declaration rises to the taking file's root,
 out of the argument's reach. That include fails with `conjunct`.
 
 `export` does not rename: a file publishes what it has, and the taking
@@ -7242,15 +7255,18 @@ section describes. A source the document declares no term for, a module the
 tools can't resolve among them, an extension the table refuses, and a
 source the chain of loads already holds, a cycle, each leave the load
 unmade, which makes the document an `error` wherever the load stands,
-even in an arm a selection leaves out. A source that declares a name
-loads only at the root, since a declaration stands nowhere else: a
-plain load of one below the root reads as a conflict where it stands
-(`Decls.readLoad`), which both engines report as `alias_not_toplevel`,
-and in a disjunction it fails its arm alone. A destructure takes the
-names where it stands, so it loads anywhere. Rows from lf0 on of
+even in an arm a selection leaves out. The definition reads a source
+that declares a name as loading only at the root, since a declaration
+stands nowhere else: a plain load of one below the root reads as a
+conflict where it stands (`Decls.readLoad`), and in a disjunction it
+fails its arm alone. A destructure takes the names where it stands, so
+it loads anywhere. Rows from lf0 on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
-to these, rows from lu0 on to the root rule, and rows from lm0 on to
-module imports. The definition doesn't
+to these, rows from lu0 on hold the definition's root rule, and rows
+from lm0 on hold both engines to module imports. The engines read a
+source that declares a name whole where it lands, as
+[Aliases](#aliases-) says, so on a load below the root they don't yet
+agree with the rows from lu0 on. The definition doesn't
 yet read an extension `--text-ext` adds to those read as text.
 
 ### Modules
