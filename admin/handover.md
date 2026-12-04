@@ -501,7 +501,8 @@ plan's progress note of its task, and is the maintainer's to change.
 By rulings 101 to 103, findings 14 and 15 are fixed and part 8 is
 merged whole (#1179, #1188), the definition's side with it; by rulings
 106 to 113, the questions part 8 left are settled and built in both
-engines and the definition, findings 16, 17 and 19 and #518 with them.
+engines and the definition (#1193), findings 16, 17 and 19 and #518
+with them.
 CG3 and CG5 go once the
 maintainer supplies the scope and the access; BT3 once ST5 exists; the
 pins, and the input and output tasks after them, once the parser is
