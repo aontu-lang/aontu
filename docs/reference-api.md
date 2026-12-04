@@ -1585,6 +1585,20 @@ the name over it and for each message that spans it.
   the figure's; each part is held to `--max-rows`. On stdout each part
   follows a comment naming it; `--out` must hold `{part}`, which each
   part's name replaces (made safe for a filename).
+- **A field behind a choice** reads what generation writes there, for
+  every option that names a field of a node (`--label`, `--group-by`,
+  `--count-by`, `--split-by`, `--columns`, `--size`). Through a default
+  it reads the default's value, whether the default is the node, holds
+  the node or is the field itself: over `x: *{title: "Worker"} | 1`,
+  `--label title` labels `x` as `Worker`. Where the choice prefers no
+  arm it reads the value every arm holds, and where the arms differ or
+  one lacks the field it is `unresolved_field`. Two values are alike when
+  their canons are, so `1` and `1.0` differ. `--columns` reads the map
+  of columns so, and types each column by the constraint its value
+  writes. An option that names a path (`--at`, `--steps`, `--sets`)
+  walks maps and lists alone. The rows from `graph-label-in-a-default`
+  on of [`test/spec/view.tsv`](../test/spec/view.tsv) hold both engines
+  to it.
 - Exit codes: `0` rendered or lossy, `1` a `--check` mismatch or lossy
   under `--strict`, `2` usage (an unknown kind or profile, a missing
   required option, `--max-rows` exceeded), `4` error (a document that

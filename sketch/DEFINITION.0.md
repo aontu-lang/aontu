@@ -4468,7 +4468,16 @@ until the phase that encodes it lands.
    a default it reads the default's value. Where no arm is preferred
    it reads the value every arm holds, and stays `unresolved_field`
    where the arms differ. It holds for every option that names a
-   field. **Not yet built**: both ports move.
+   field. **Built 2026-12-04**, in both ports: one reading
+   (`readings` and `fieldAt` in `ts/src/view.ts`, `viewReadings` and
+   `viewFieldAt` in `go/view.go`) over the arms the graph walk picks,
+   for `--label`, `--group-by`, `--count-by`, `--split-by`,
+   `--columns` and `--size`. Two values are alike when their canons
+   are. A lone default reads as its value too, which a label, a group
+   and a part didn't read. Fifty-three rows of `test/spec/view.tsv`
+   hold it, from `graph-label-in-a-default` on. An option that names
+   a path (`--at`, `--steps`, `--sets`) is no field and still walks
+   maps and lists alone: #1191 asks whether an anchor reads so too.
 123. **A generator's template in a `match` result not taken.** Raised
    by #1147 while building ruling 107. Such a generator makes no
    member, so both ports read none of the relative paths its template
@@ -4583,6 +4592,29 @@ until the phase that encodes it lands.
    (the project's owner): the export reports a loss** wherever a
    path's target is a key the data can give. **Not yet built**: both
    ports move.
+
+131. **The arguments rulings 113 and 120 don't name.** Raised by #1173
+   while building ruling 120. A bound (`min($.p)`, `max($.p)`),
+   `sort`'s key and direction, a `pack` key, a component's file name
+   and `len` read a default as the meet leaves it. A lone default
+   (`p: *2`) is refused in all three, and where a meet folds the
+   default away (`p: *2 & (2 | string)`) both ports compute and the
+   definition refuses. `len` parts the other way: the definition takes
+   a lone default that both ports refuse. **Ruled 2026-12-04 (the
+   project's owner): by value**, as rulings 113 and 120 read every
+   other argument. Each of these arguments reads a term whose arms all
+   hold one value as that value, a lone default among them. **Not yet
+   built**: the definition and both ports move.
+
+132. **A generator whose source is a member of its own place.** Raised
+   by #1185 while building ruling 121.
+   `a: {t: {k: {}}} & pack($.a.t, {x: 1})` is an error in the
+   definition and unresolved in both ports (`mapval_no_gen`), where a
+   source that is the call's whole place,
+   `a: {k: {}} & pack($.a, {x: 1})`, is `path_cycle` in all three.
+   **Ruled 2026-12-04 (the project's owner): the schema's error.** A
+   generator whose source lies beneath its own place is a cycle, and
+   both ports report `path_cycle`. **Not yet built**: both ports move.
 
 ## 8. Risks
 
