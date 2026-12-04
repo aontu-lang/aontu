@@ -267,6 +267,31 @@ definition read both so already; rows nm0 to nm53 of
 `test/spec/def-path.tsv` hold both engines to it, each map table beside
 its `emit(_, t)` twin, and both answer every one as the definition does.
 
+### A file is whole where it lands
+
+**Breaking.** Ruling 36, in both ports. Closes #842. An included file's
+declarations and destructure heads are read in the file wherever it
+lands: under a key, under a nested key, as a list's element and in a
+spread's template, where each member reads the file's names. With
+`lib.aontu` holding `%A = integer`, `export({ %A })` and `k: 0`,
+`c.aontu` holding `{ %A } = @"./lib.aontu"`, `x: %A` and `x: 5`, the
+document `a: @"./c.aontu"` was `no_path` in TypeScript and
+`alias_not_toplevel` in Go, and is `{"a": {"k": 0, "x": 5}}` in both
+now. **A load under a key of a file that declares a name, refused as
+`alias_not_toplevel` before, now evaluates.** A file's names stay its
+own: one name in two files is two names, and neither the including
+file's name nor the included file's reaches the other. A `$` path in a
+declaration's body reads the root of its file where the file landed, so
+one file at two keys holds two bodies; in a spread's template such a
+path is refused with `no_path` at the declaration. A head under a key
+whose file doesn't export the name is `import_not_exported`, framed at
+the head in the file that writes it, where Go framed it at the include.
+The `alias_not_toplevel` hint says so. Rows from `rn-842` on of
+`test/spec/root-paths.tsv` hold both engines to it. The definition
+still reads such a load below the root as a conflict, so rows lu0 to
+lu15, lu24 to lu32 and lu42 to lu50 of `test/spec/def-path.tsv` answer
+otherwise until its side of the change lands.
+
 ### `$` is the root of its file, and `$$` the global root
 
 Rulings 34 to 36, issue #884, in both ports. A `$` path in an included

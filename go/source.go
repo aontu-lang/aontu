@@ -540,6 +540,7 @@ func aonProcessor(
 			return true
 		}, map[Val]bool{})
 	})
+	markFileRoot(res.Val)
 	eachRawRef(res.Val, []string{}, func(rv *RefVal, at []string) {
 		if _, alias := rv.aliasKey(); rv.absolute && !rv.global && !rv.filed && !alias {
 			rv.filed, rv.fileDepth = true, len(at)
@@ -549,52 +550,141 @@ func aonProcessor(
 
 // A `$` path in a file included below the top reads from where the file landed.
 func rootPaths(root Val) {
-	eachRef(root, []string{}, func(rv *RefVal, at []string) {
-		if rv.filed && rv.absolute {
-			rv.filed = rv.fileDepth < len(at)
-			rv.absolute = !rv.filed
-			if rv.filed {
-				rv.froot = cp(at[:len(at)-rv.fileDepth])
-				// `landing` reads a template's path, which keeps its `&`, as standing short of the member.
-				if slices.Contains(rv.froot, "&") {
-					rv.path = cp(at)
-				}
+	landNames(root)
+	eachRef(root, []string{}, placeRootPath)
+}
+
+func placeRootPath(rv *RefVal, at []string) {
+	if rv.filed && rv.absolute {
+		rv.filed = rv.fileDepth < len(at)
+		rv.absolute = !rv.filed
+		if rv.filed {
+			rv.froot = cp(at[:len(at)-rv.fileDepth])
+			// `landing` reads a template's path, which keeps its `&`, as standing short of the member.
+			if slices.Contains(rv.froot, "&") {
+				rv.path = cp(at)
 			}
 		}
+	}
+}
+
+const landedSep = "\x00"
+
+func declaringMaps(v Val) []*MapVal {
+	switch n := v.(type) {
+	case *MapVal:
+		return []*MapVal{n}
+	case *ConjunctVal:
+		out := []*MapVal{}
+		for _, t := range n.peg {
+			out = append(out, declaringMaps(t)...)
+		}
+		return out
+	case *FuncVal:
+		if 1 == len(n.peg) {
+			return declaringMaps(n.peg[0])
+		}
+	}
+	return nil
+}
+
+// A file's names are its landing's: renamed for it and declared at the document root.
+func landNames(root Val) {
+	homes := declaringMaps(root)
+	type landedMap struct {
+		m  *MapVal
+		at []string
+	}
+	landed := []landedMap{}
+	eachPlaced(root, []string{}, func(v Val, at []string) {
+		if m, ok := v.(*MapVal); ok && m.fileRoot && 0 < len(at) {
+			landed = append(landed, landedMap{m, at})
+		}
 	})
+	if 0 == len(homes) {
+		return
+	}
+	home := homes[0]
+	sort.SliceStable(landed, func(i, j int) bool { return len(landed[i].at) > len(landed[j].at) })
+	for _, l := range landed {
+		l.m.exportKeys = nil
+		names := map[string]string{}
+		for _, k := range l.m.aliasKeys {
+			names[k] = k + landedSep + strings.Join(l.at, landedSep)
+		}
+		eachRef(root, []string{}, func(rv *RefVal, place []string) {
+			k, _ := rv.aliasKey()
+			if to, ok := names[k]; ok && len(l.at) <= len(place) && slices.Equal(l.at, place[:len(l.at)]) {
+				rv.peg = []any{to}
+			}
+		})
+		for _, k := range l.m.aliasKeys {
+			to, body := names[k], l.m.peg[k]
+			l.m.remove(k)
+			eachRef(body, append(cp(l.at), k), placeRootPath)
+			setPaths(body, []string{to})
+			if prev, seen := home.peg[to]; seen {
+				home.set(to, mergeVals(prev, body))
+			} else {
+				home.set(to, body)
+				home.aliasKeys = append(home.aliasKeys, to)
+			}
+		}
+		l.m.aliasKeys = nil
+	}
 }
 
 // Each reference in a parsed tree, with its place as an instance's path spells it, a template's `&` included.
 func eachRef(v Val, at []string, fn func(*RefVal, []string)) {
+	eachPlaced(v, at, func(c Val, place []string) {
+		if rv, ok := c.(*RefVal); ok {
+			fn(rv, place)
+		}
+	})
+}
+
+func eachPlaced(v Val, at []string, fn func(Val, []string)) {
+	fn(v, at)
 	switch n := v.(type) {
 	case *RefVal:
-		fn(n, at)
 	case *MapVal:
 		if nil != n.spread {
-			eachRef(n.spread, append(cp(at), "&"), fn)
+			eachPlaced(n.spread, append(cp(at), "&"), fn)
 		}
 		for _, k := range n.keys {
-			eachRef(n.peg[k], append(cp(at), k), fn)
+			eachPlaced(n.peg[k], append(cp(at), k), fn)
 		}
 	case *ListVal:
 		if nil != n.spread {
-			eachRef(n.spread, append(cp(at), "&"), fn)
+			eachPlaced(n.spread, append(cp(at), "&"), fn)
 		}
 		for i, e := range n.peg {
-			eachRef(e, append(cp(at), itoa(i)), fn)
+			eachPlaced(e, append(cp(at), itoa(i)), fn)
 		}
 	default:
 		// First: a reference is placed at its first visit, so a template's `&` wins over the plain walk.
 		for _, tmpl := range generated(v) {
-			eachRef(tmpl, append(cp(at), "&"), fn)
+			eachPlaced(tmpl, append(cp(at), "&"), fn)
 		}
 		walkVals(v, func(c Val) bool {
 			if c == v {
 				return true
 			}
-			eachRef(c, at, fn)
+			eachPlaced(c, at, fn)
 			return false
 		}, map[Val]bool{})
+	}
+}
+
+// The maps an included file declares its names in, until the whole parse places them.
+func markFileRoot(node any) {
+	switch n := node.(type) {
+	case map[string]any:
+		n[fileRootKey] = true
+	case Val:
+		for _, m := range declaringMaps(n) {
+			m.fileRoot = true
+		}
 	}
 }
 
