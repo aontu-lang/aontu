@@ -3086,3 +3086,26 @@ update esbuild too; pr and merge
 ```text
 Ask me
 ```
+
+## 2026-12-04 19:24:00 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+Question 106, a `$` path in a declaration body of a file used as a spread's template, which the engines refuse `no_path` and the definition reads at each member
+→ Per-member reading (Recommended)
+Question 107, an unused declaration body whose `$` path names nothing, which the engines refuse and the definition does not read
+→ Follow the engines: refuse (Recommended)
+Question 108, where the body of a name taken by a destructure head below its file's top reads `$`
+→ The taking file's root (Recommended)
+Question 105, root lists that include a file, refused alias_not_toplevel with different frames and a file with a head no_path in TypeScript
+→ Settle now (Recommended)
+Questions 85 to 89, 94, 97 to 99, 103 and 104, each built as recommended
+→ Confirm all as built (Recommended)
+Question 100, canon prints a filed reference as `$`
+→ Keep `$` (Recommended)
+Questions 109 and 110, the splice host, a `$..a` address and the global address forms the definition cannot yet express
+→ A later phase (Recommended)
+Findings F16, F17, F19 and the absent `why` row for a filed path (92, 101)
+→ Fix them in the next engine PR (Recommended)
+```
