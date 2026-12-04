@@ -100,6 +100,13 @@ defaults-arm-idiom	gens	x:*{a:1}|{a:number}	{"x":{"a":1}}
 defaults-two-ranks-one-value	canon	a:*1 | **1	{"a":*1}
 defaults-two-ranks-one-value-reversed	canon	a:**1 | *1	{"a":*1}
 
+# --- defaults of two ranks met at one place: the arm where both stand
+# keeps its place, so a path in one reads what the other supplies (#983)
+defaults-two-ranks-path-reads-the-other	gens	x: (**{a: 1, b: .d}) & (*{d: 2})	{"x":{"a":1,"b":2,"d":2}}
+defaults-two-ranks-path-reads-the-other-reversed	gens	x: (*{a: 1, b: .d}) & (**{d: 2})	{"x":{"a":1,"b":2,"d":2}}
+defaults-three-ranks-path-reads-another	gens	x: (***{a: 1, b: .d}) & (**{d: 2}) & (*{e: 3})	{"x":{"a":1,"b":2,"d":2,"e":3}}
+defaults-two-ranks-a-path-in-each	gens	x: (**{a: .d}) & (*{d: .e, e: 3})	{"x":{"a":3,"d":3,"e":3}}
+
 # --- the narrowed override space is DURABLE: it survives the gate
 # being recomputed (a rank>=2 default is re-driven every pass) and it
 # survives a reference copy. Without either, a pinned default widened

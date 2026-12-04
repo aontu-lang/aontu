@@ -5905,9 +5905,9 @@ dirp23	verdict	"v": copy((close()) & ({"x": 1}))	{"v": {"x": 1}}	{"verdict":"val
 dirp24	verdict	"v": copy({"x": (close()) & ({"y": 1})})	{"v": {"x": {"y": 1, "z": 2}}}	{"verdict":"invalid"}
 dirp25	verdict	"v": copy({"x": (close()) & ({"y": 1})})	{"v": {"x": {"y": 1, "z": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
 dirp26	verdict	"v": copy({"x": (close()) & ({"y": 1})})	{"v": {"x": {"y": 1, "z": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
-dirp27	verdict	"v": copy((open()) & (close({"x": 1})))	{"v": {"x": 1, "y": 2}}	{"verdict":"valid"}
-dirp28	verdict	"v": copy((open()) & (close({"x": 1})))	{"v": {"x": 1, "y": 2}}	{"verdict":"valid","opts":{"noFill":true}}
-dirp29	verdict	"v": copy((open()) & (close({"x": 1})))	{"v": {"x": 1, "y": 2}}	{"verdict":"valid","opts":{"partial":true}}
+dirp27	verdict	"v": copy((open()) & (close({"x": 1})))	{"v": {"x": 1, "y": 2}}	{"verdict":"error"}
+dirp28	verdict	"v": copy((open()) & (close({"x": 1})))	{"v": {"x": 1, "y": 2}}	{"verdict":"error","opts":{"noFill":true}}
+dirp29	verdict	"v": copy((open()) & (close({"x": 1})))	{"v": {"x": 1, "y": 2}}	{"verdict":"error","opts":{"partial":true}}
 dirp30	verdict	"v": (copy((close()) & ({"x": 1}))) & ({"y": 2})	{"v": {"x": 1, "y": 2}}	{"verdict":"valid"}
 dirp31	verdict	"v": (copy((close()) & ({"x": 1}))) & ({"y": 2})	{"v": {"x": 1, "y": 2}}	{"verdict":"valid","opts":{"noFill":true}}
 dirp32	verdict	"v": (copy((close()) & ({"x": 1}))) & ({"y": 2})	{"v": {"x": 1, "y": 2}}	{"verdict":"valid","opts":{"partial":true}}
@@ -5948,12 +5948,12 @@ db14	verdict	"b": {"x": 1}, "a": ((close()) & ($.b)) & ({"y": 2})	{"a": {"x": 1,
 db15	verdict	"b": {"x": 1}, "a": ((close()) & ($.b)) & ({"y": 2})	{"a": {"x": 1, "y": 2, "z": 3}, "b": {"x": 1}}	{"verdict":"invalid"}
 db16	verdict	"b": {"x": 1}, "a": ((close()) & ($.b)) & ({"y": 2})	{"a": {"x": 1, "y": 2, "z": 3}, "b": {"x": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
 db17	verdict	"b": {"x": 1}, "a": ((close()) & ($.b)) & ({"y": 2})	{"a": {"x": 1, "y": 2, "z": 3}, "b": {"x": 1}}	{"verdict":"invalid","opts":{"partial":true}}
-db18	verdict	"b": close({"x": 1}), "a": ((open()) & (close())) & ($.b)	{"a": {"x": 1, "y": 2}, "b": {"x": 1}}	{"verdict":"invalid"}
-db19	verdict	"b": close({"x": 1}), "a": ((open()) & (close())) & ($.b)	{"a": {"x": 1, "y": 2}, "b": {"x": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
-db20	verdict	"b": close({"x": 1}), "a": ((open()) & (close())) & ($.b)	{"a": {"x": 1, "y": 2}, "b": {"x": 1}}	{"verdict":"invalid","opts":{"partial":true}}
-db21	verdict	"b": close({"x": 1}), "a": ((open()) & (close())) & ($.b)	{"a": {"x": 1}, "b": {"x": 1}}	{"verdict":"valid"}
-db22	verdict	"b": close({"x": 1}), "a": ((open()) & (close())) & ($.b)	{"a": {"x": 1}, "b": {"x": 1}}	{"verdict":"valid","opts":{"noFill":true}}
-db23	verdict	"b": close({"x": 1}), "a": ((open()) & (close())) & ($.b)	{"a": {"x": 1}, "b": {"x": 1}}	{"verdict":"valid","opts":{"partial":true}}
+db18	verdict	"b": close({"x": 1}), "a": ((open()) & (close())) & ($.b)	{"a": {"x": 1, "y": 2}, "b": {"x": 1}}	{"verdict":"error"}
+db19	verdict	"b": close({"x": 1}), "a": ((open()) & (close())) & ($.b)	{"a": {"x": 1, "y": 2}, "b": {"x": 1}}	{"verdict":"error","opts":{"noFill":true}}
+db20	verdict	"b": close({"x": 1}), "a": ((open()) & (close())) & ($.b)	{"a": {"x": 1, "y": 2}, "b": {"x": 1}}	{"verdict":"error","opts":{"partial":true}}
+db21	verdict	"b": close({"x": 1}), "a": ((open()) & (close())) & ($.b)	{"a": {"x": 1}, "b": {"x": 1}}	{"verdict":"error"}
+db22	verdict	"b": close({"x": 1}), "a": ((open()) & (close())) & ($.b)	{"a": {"x": 1}, "b": {"x": 1}}	{"verdict":"error","opts":{"noFill":true}}
+db23	verdict	"b": close({"x": 1}), "a": ((open()) & (close())) & ($.b)	{"a": {"x": 1}, "b": {"x": 1}}	{"verdict":"error","opts":{"partial":true}}
 db24	verdict	"b": {"x": {"y": 1}}, "a": (close()) & ($.b)	{"a": {"x": {"y": 1, "z": 2}}}	{"verdict":"invalid"}
 db25	verdict	"b": {"x": {"y": 1}}, "a": (close()) & ($.b)	{"a": {"x": {"y": 1, "z": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
 db26	verdict	"b": {"x": {"y": 1}}, "a": (close()) & ($.b)	{"a": {"x": {"y": 1, "z": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
@@ -6113,6 +6113,33 @@ db179	verdict	"a": (close()) & ($.d)	{"d": {"x": 1}, "a": {"x": 1}}	{"verdict":"
 db180	verdict	"a": (close()) & ($.nope)	{"a": {"x": 1}}	{"verdict":"error"}
 db181	verdict	"a": (close()) & ($.nope)	{"a": {"x": 1}}	{"verdict":"error","opts":{"noFill":true}}
 db182	verdict	"a": (close()) & ($.nope)	{"a": {"x": 1}}	{"verdict":"error","opts":{"partial":true}}
+# A bare open() beside a close in one written meet follows in rows sxp0 on
+# (ruling 97), at the document's root and beside a path: a conflict where it
+# stands, and a seal a path brings still lifted by the open() beside it.
+sxp0	verdict	(open()) & (close({"x": 1}))	{"x": 1, "y": 2}	{"verdict":"error"}
+sxp1	verdict	(open()) & (close({"x": 1}))	{"x": 1, "y": 2}	{"verdict":"error","opts":{"noFill":true}}
+sxp2	verdict	(open()) & (close({"x": 1}))	{"x": 1, "y": 2}	{"verdict":"error","opts":{"partial":true}}
+sxp3	verdict	(open()) & (close({"x": 1}))	{"x": 1}	{"verdict":"error"}
+sxp4	verdict	(open()) & (close({"x": 1}))	{"x": 1}	{"verdict":"error","opts":{"noFill":true}}
+sxp5	verdict	(open()) & (close({"x": 1}))	{"x": 1}	{"verdict":"error","opts":{"partial":true}}
+sxp6	verdict	(open()) & ((close()) & ({"x": 1}))	{"x": 1, "y": 2}	{"verdict":"error"}
+sxp7	verdict	(open()) & ((close()) & ({"x": 1}))	{"x": 1, "y": 2}	{"verdict":"error","opts":{"noFill":true}}
+sxp8	verdict	(open()) & ((close()) & ({"x": 1}))	{"x": 1, "y": 2}	{"verdict":"error","opts":{"partial":true}}
+sxp9	verdict	"b": {"x": 1}, "a": ((open()) & (close({"y": 2}))) & ($.b)	{"a": {"x": 1, "y": 2}}	{"verdict":"error"}
+sxp10	verdict	"b": {"x": 1}, "a": ((open()) & (close({"y": 2}))) & ($.b)	{"a": {"x": 1, "y": 2}}	{"verdict":"error","opts":{"noFill":true}}
+sxp11	verdict	"b": {"x": 1}, "a": ((open()) & (close({"y": 2}))) & ($.b)	{"a": {"x": 1, "y": 2}}	{"verdict":"error","opts":{"partial":true}}
+sxp12	verdict	"b": {"x": 1}, "a": (open()) & ((close()) & ($.b))	{"a": {"x": 1}}	{"verdict":"error"}
+sxp13	verdict	"b": {"x": 1}, "a": (open()) & ((close()) & ($.b))	{"a": {"x": 1}}	{"verdict":"error","opts":{"noFill":true}}
+sxp14	verdict	"b": {"x": 1}, "a": (open()) & ((close()) & ($.b))	{"a": {"x": 1}}	{"verdict":"error","opts":{"partial":true}}
+sxp15	verdict	"v": (open()) & (close({"x": 1})), "w": $.v.x	{}	{"verdict":"error"}
+sxp16	verdict	"v": (open()) & (close({"x": 1})), "w": $.v.x	{}	{"verdict":"error","opts":{"noFill":true}}
+sxp17	verdict	"v": (open()) & (close({"x": 1})), "w": $.v.x	{}	{"verdict":"error","opts":{"partial":true}}
+sxp18	verdict	"b": close({"x": 1}), "a": (open()) & ($.b)	{"a": {"x": 1, "y": 2}}	{"verdict":"valid"}
+sxp19	verdict	"b": close({"x": 1}), "a": (open()) & ($.b)	{"a": {"x": 1, "y": 2}}	{"verdict":"incomplete","opts":{"noFill":true}}
+sxp20	verdict	"b": close({"x": 1}), "a": (open()) & ($.b)	{"a": {"x": 1, "y": 2}}	{"verdict":"valid","opts":{"partial":true}}
+sxp21	verdict	"b": (close()) & ({"x": 1}), "a": ($.b) & (open())	{"a": {"x": 1, "y": 2}}	{"verdict":"valid"}
+sxp22	verdict	"b": (close()) & ({"x": 1}), "a": ($.b) & (open())	{"a": {"x": 1, "y": 2}}	{"verdict":"incomplete","opts":{"noFill":true}}
+sxp23	verdict	"b": (close()) & ({"x": 1}), "a": ($.b) & (open())	{"a": {"x": 1, "y": 2}}	{"verdict":"valid","opts":{"partial":true}}
 # A link's template read where it lands, at the link's target (ruling 50),
 # follows in rows ll0 on.
 ll0	verdict	"x": {"m": {"k": 2}, "n": (relate({"v": .k})) & (path(.m))}	{}	{"verdict":"valid"}
@@ -9089,6 +9116,43 @@ aa83	verdict	"p": (*(1) | (string)) & (1)	{"p": 1}	{"verdict":"valid","opts":{"p
 aa84	verdict	"p": (*(1) | (string)) & (1)	{"p": 2}	{"verdict":"invalid"}
 aa85	verdict	"p": (*(1) | (string)) & (1)	{"p": 2}	{"verdict":"invalid","opts":{"noFill":true}}
 aa86	verdict	"p": (*(1) | (string)) & (1)	{"p": 2}	{"verdict":"invalid","opts":{"partial":true}}
+# An arm the ranked meet leaves alone stands at its own place (#983), in rows
+# tr0 on, so a path in a default reads what a default of another rank
+# supplies: two ranks in either order, three ranks, a path in each, the meet
+# one level down, in a list and as an arm of a disjunction.
+tr0	verdict	"x": (**{"a": 1, "b": .d}) & (*{"d": 2})	{}	{"verdict":"valid"}
+tr1	verdict	"x": (**{"a": 1, "b": .d}) & (*{"d": 2})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tr2	verdict	"x": (**{"a": 1, "b": .d}) & (*{"d": 2})	{}	{"verdict":"valid","opts":{"partial":true}}
+tr3	verdict	"x": (*{"a": 1, "b": .d}) & (**{"d": 2})	{}	{"verdict":"valid"}
+tr4	verdict	"x": (*{"a": 1, "b": .d}) & (**{"d": 2})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tr5	verdict	"x": (*{"a": 1, "b": .d}) & (**{"d": 2})	{}	{"verdict":"valid","opts":{"partial":true}}
+tr6	verdict	"x": (*{"d": 2}) & (**{"a": 1, "b": .d})	{}	{"verdict":"valid"}
+tr7	verdict	"x": (*{"d": 2}) & (**{"a": 1, "b": .d})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tr8	verdict	"x": (*{"d": 2}) & (**{"a": 1, "b": .d})	{}	{"verdict":"valid","opts":{"partial":true}}
+tr9	verdict	"x": (**{"d": 2}) & (*{"a": 1, "b": .d})	{}	{"verdict":"valid"}
+tr10	verdict	"x": (**{"d": 2}) & (*{"a": 1, "b": .d})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tr11	verdict	"x": (**{"d": 2}) & (*{"a": 1, "b": .d})	{}	{"verdict":"valid","opts":{"partial":true}}
+tr12	verdict	"x": ((***{"a": 1, "b": .d}) & (**{"d": 2})) & (*{"e": 3})	{}	{"verdict":"valid"}
+tr13	verdict	"x": ((***{"a": 1, "b": .d}) & (**{"d": 2})) & (*{"e": 3})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tr14	verdict	"x": ((***{"a": 1, "b": .d}) & (**{"d": 2})) & (*{"e": 3})	{}	{"verdict":"valid","opts":{"partial":true}}
+tr15	verdict	"x": (**{"a": .d}) & (*{"d": .e, "e": 3})	{}	{"verdict":"valid"}
+tr16	verdict	"x": (**{"a": .d}) & (*{"d": .e, "e": 3})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tr17	verdict	"x": (**{"a": .d}) & (*{"d": .e, "e": 3})	{}	{"verdict":"valid","opts":{"partial":true}}
+tr18	verdict	"x": (**{"a": {"b": ..d}}) & (*{"d": 2})	{}	{"verdict":"valid"}
+tr19	verdict	"x": (**{"a": {"b": ..d}}) & (*{"d": 2})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tr20	verdict	"x": (**{"a": {"b": ..d}}) & (*{"d": 2})	{}	{"verdict":"valid","opts":{"partial":true}}
+tr21	verdict	"y": {"x": (**{"a": 1, "b": .d}) & (*{"d": 2})}	{}	{"verdict":"valid"}
+tr22	verdict	"y": {"x": (**{"a": 1, "b": .d}) & (*{"d": 2})}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tr23	verdict	"y": {"x": (**{"a": 1, "b": .d}) & (*{"d": 2})}	{}	{"verdict":"valid","opts":{"partial":true}}
+tr24	verdict	"x": [(**{"a": 1, "b": .d}) & (*{"d": 2})]	{}	{"verdict":"valid"}
+tr25	verdict	"x": [(**{"a": 1, "b": .d}) & (*{"d": 2})]	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tr26	verdict	"x": [(**{"a": 1, "b": .d}) & (*{"d": 2})]	{}	{"verdict":"valid","opts":{"partial":true}}
+tr27	verdict	"x": ((**{"a": 1, "b": .d}) & (*{"d": 2})) | (string)	{}	{"verdict":"valid"}
+tr28	verdict	"x": ((**{"a": 1, "b": .d}) & (*{"d": 2})) | (string)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tr29	verdict	"x": ((**{"a": 1, "b": .d}) & (*{"d": 2})) | (string)	{}	{"verdict":"valid","opts":{"partial":true}}
+tr30	verdict	"x": ((**{"a": 1, "b": .d}) & (*{"d": 2})) & (*{"f": 4})	{}	{"verdict":"valid"}
+tr31	verdict	"x": ((**{"a": 1, "b": .d}) & (*{"d": 2})) & (*{"f": 4})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tr32	verdict	"x": ((**{"a": 1, "b": .d}) & (*{"d": 2})) & (*{"f": 4})	{}	{"verdict":"valid","opts":{"partial":true}}
 # A term whose arms all hold one value is that value for a call (ruling 113,
 # #1108), in rows ov0 on, whatever the arms' ranks and whoever wrote them, the
 # parent type of a lone preference being no arm: several defaults of one value

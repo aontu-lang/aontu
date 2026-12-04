@@ -15,6 +15,7 @@ import Aontu.Written
 import Aontu.Annotation
 import Aontu.Writing
 import Aontu.Graph
+import Aontu.Clash
 
 /-!
 # The axioms

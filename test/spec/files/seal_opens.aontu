@@ -1,0 +1,3 @@
+# A document that is a bare open(), for a row that meets it with a close:
+# the open() is this file's, so the meet that includes it writes none.
+open()

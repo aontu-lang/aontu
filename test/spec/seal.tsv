@@ -16,7 +16,16 @@ open-inside-close-holds	gens	a: close({x: open({y: 1})})\na: {x: {z: 2}}	{"a":{"
 open-inside-close-holds-below	gens	a: close({x: open({y: {}})})\na: {x: {y: {q: 1}}}	{"a":{"x":{"y":{"q":1}}}}
 close-then-open-reopens-all	gens	a: open(close({x: {y: 1}}))\na: {x: {z: 2}, w: 3}	{"a":{"w":3,"x":{"y":1,"z":2}}}
 bare-close-reaches-nested	gens	a: close() & {x: {y: 1}}\na: {x: {z: 2}}	{"a":{"x":{"y":1,"z":2}}}
-bare-open-reaches-nested	gens	a: open() & close({x: {y: 1}})\na: {x: {z: 2}}	{"a":{"x":{"y":1,"z":2}}}
+bare-open-reaches-nested	gens	t: close({x: {y: 1}})\na: open() & $.t\na: {x: {z: 2}}	{"a":{"x":{"y":1,"z":2}},"t":{"x":{"y":1}}}
+bare-open-beside-close-clashes	errc	a: open() & close({x: {y: 1}})\na: {x: {z: 2}}	seal_clash
+bare-open-beside-close-clashes-in-a-later-statement	errc	a: {y: 2}\na: open() & close({x: 1})	seal_clash
+bare-open-beside-close-clashes-through-a-parenthesis	errc	a: open() & ({x: 1} & close())	seal_clash
+bare-open-beside-close-clashes-in-a-call	errc	a: copy(open() & close({x: 1})) & {y: 2}	seal_clash
+bare-open-and-close-at-one-member-of-two-maps	gens	v: {x: open()} & {x: close({y: 1})} & {x: {z: 2}}	{"v":{"x":{"y":1,"z":2}}}
+bare-open-in-a-template-over-a-closed-member	gens	v: {m: close({y: 1}), &: open()}\nv: {m: {z: 2}}	{"v":{"m":{"y":1,"z":2}}}
+bare-open-lifts-a-seal-an-include-brings	gens	v: open() & @"__FIXTURES__/seal_closed.aontu" & {y: 2}	{"v":{"x":1,"y":2}}
+bare-open-an-include-brings-lifts-a-written-seal	gens	v: @"__FIXTURES__/seal_opens.aontu" & close({x: 1}) & {y: 2}	{"v":{"x":1,"y":2}}
+bare-open-beside-close-clashes-beside-an-include	errc	v: open() & (@"__FIXTURES__/seal_closed.aontu" & close({z: 3}))	seal_clash
 bare-close-takes-every-map-at-its-place	gens	v: {x: close()} & {x: {y: 1}} & {x: {z: 2}}	{"v":{"x":{"y":1,"z":2}}}
 bare-close-takes-every-statement-at-its-place	gens	v: {x: close()}\nv: {x: {y: 1}}\nv: {x: {z: 2}}	{"v":{"x":{"y":1,"z":2}}}
 bare-close-in-a-template-takes-a-declared-member	gens	v: {m: {y: 1}, &: close() & {x: 1}}	{"v":{"m":{"x":1,"y":1}}}

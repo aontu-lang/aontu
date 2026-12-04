@@ -1,4 +1,5 @@
 import Aontu.Check
+import Aontu.Clash
 import Aontu.Output
 import Aontu.Verdict
 import Aontu.Paths
@@ -571,6 +572,13 @@ write them. -/
 def aliasDoc (c : Decls × Val × Data) : Val × Data :=
   (.map [("v", false, c.2.1)] none false, .map [("v", c.2.2)])
 
+/-- A case as the reader reads the text it prints as: each body and the
+schema with every meet that writes a bare `open()` beside a `close`
+read as `nil` (`Val.readSeals`, ruling 97). The rows print the case and
+judge this reading of it. -/
+def readCase (c : Decls × Val × Data) : Decls × Val × Data :=
+  (c.1.map fun d => (d.1, d.2.readSeals), c.2.1.readSeals, c.2.2)
+
 set_option maxRecDepth 4096 in
 /-- Every case's bodies and schema hold no path, no pattern and no
 format, so `vet` is `Vet` on it, by `vet_iff`. -/
@@ -591,8 +599,9 @@ def aliasRows (tag : String) (cases : List (Decls × Val × Data) := aliasCases)
     let some ssrc := c.2.1.cell | throw (IO.userError "a schema of the fragment has no text")
     let some dsrc := c.2.2.cell | throw (IO.userError "a document of the fragment has no text")
     let src := "\\n".intercalate (lines ++ ["v: " ++ ssrc])
-    let (S, D) := aliasDoc c
-    i ← verdictLines tag i src ("v: " ++ dsrc) fun m => vet m c.1 S D
+    let r := readCase c
+    let (S, D) := aliasDoc r
+    i ← verdictLines tag i src ("v: " ++ dsrc) fun m => vet m r.1 S D
 
 /-! ## The seventh fragment: paths -/
 
@@ -725,7 +734,8 @@ def pathRows (tag : String) (cases : List (Decls × Val × Data) := pathCases) (
         | throw (IO.userError "a schema of the fragment has no text")
       body := [match s, rest.length with | .map _ _ _, 1 => (ssrc.drop 1).dropRight 1 | _, _ => ssrc]
     let src := "\\n".intercalate (if declsLast then body ++ lines else lines ++ body)
-    i ← verdictLines tag i src dsrc fun m => verdict m c.1 c.2.1 c.2.2
+    let r := readCase c
+    i ← verdictLines tag i src dsrc fun m => verdict m r.1 r.2.1 r.2.2
 
 /-- The instances that may tell a pair apart. -/
 def subInstances : List Data := instances ++ choiceInstances

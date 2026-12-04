@@ -129,6 +129,10 @@ A pattern of `match` and the condition of `filter` read a list literal
 so too (ruling 103), since each asks which value it is, as an arm does:
 `match(v, [], a, b)` is `select v [(list [] none true, a)] (some b)`. -/
 
+/-! The reader carries one reading more: a meet that writes a bare
+`open()` beside a `close` is `nil` (ruling 97, `Val.readSeals` of
+`Aontu.Clash`). -/
+
 /-- `nil` as a document writes it: the `nil` a meet makes of a conflict,
 inside the rider `void`, so that it admits nothing and meets every term
 as itself, as `nil` does, but stands, where a conflict makes the

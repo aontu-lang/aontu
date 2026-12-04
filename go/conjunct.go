@@ -18,7 +18,11 @@ type ConjunctVal struct {
 	unmarked Val
 	// chained: one step of an `&` chain as the parser read it, no parenthesis around it yet.
 	chained bool
-	own     bool
+	// infix: made by `&`, whatever parenthesis is around it.
+	infix bool
+	// clash: the bare open() and the close() one chain writes: a conflict where it stands.
+	clash []Val
+	own   bool
 }
 
 func newConjunct(terms []Val) *ConjunctVal {
@@ -141,6 +145,9 @@ func (c *ConjunctVal) Gen(ctx *Ctx) (any, error) {
 func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 	if peer == nil {
 		peer = top()
+	}
+	if nil != c.clash {
+		return makeNilErr(ctx, "seal_clash", c.clash[0], c.clash[1])
 	}
 	// The conjunct's members are driven at the conjunct's own location
 	// (TS folds with the same undescended ctx).
@@ -356,7 +363,7 @@ func landed(t Val, lift bool) []Val {
 // The terms a meet holds at its place, written as a chain or not.
 func placeTerms(v Val) []Val {
 	cj, ok := v.(*ConjunctVal)
-	if !ok {
+	if !ok || nil != cj.clash {
 		return landed(v, true)
 	}
 	var terms []Val
@@ -371,7 +378,7 @@ func placeTerms(v Val) []Val {
 func norm(terms []Val, carried *[]Val, lift bool) []Val {
 	var expand []Val
 	for _, t := range terms {
-		if cj, ok := t.(*ConjunctVal); ok && !cj.own {
+		if cj, ok := t.(*ConjunctVal); ok && !cj.own && nil == cj.clash {
 			if rides(cj) {
 				*carried = append(*carried, cj)
 			}

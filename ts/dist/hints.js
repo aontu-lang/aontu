@@ -543,6 +543,7 @@ const hints = {
     'ref': 'Reference resolution failed. Unable to resolve the reference to a value.',
     // Closure and state errors
     'closed': 'Cannot add to closed structure. The map or list is closed and does not accept new keys/elements.',
+    'seal_clash': 'A bare open() meets close() in one meet: one lifts the seal the other sets. Keep the one that is meant. A seal that a name or a path brings is still lifted by open(), as in `%T & open()`.',
     'required_listelem': 'Required list element is missing. A non-optional list element has no value.',
     // Junction errors (disjunction/conjection)
     'empty': 'Empty disjunction. The disjunction has no valid alternatives.',
@@ -965,6 +966,7 @@ const codeClasses = {
     string_empty: 'conflict',
     empty_domain: 'conflict',
     closed: 'conflict',
+    seal_clash: 'conflict',
     literal_nil: 'conflict',
     nil_gen: 'conflict',
     unite: 'conflict',

@@ -94,6 +94,10 @@ def pathRowsMid : IO Unit := do
   IO.println "# in a template, under a default and in an arm, and a path inside the terms"
   IO.println "# a directive seals, at the root, in a template and in copy's argument."
   pathRows "db" directiveBesideCases
+  IO.println "# A bare open() beside a close in one written meet follows in rows sxp0 on"
+  IO.println "# (ruling 97), at the document's root and beside a path: a conflict where it"
+  IO.println "# stands, and a seal a path brings still lifted by the open() beside it."
+  pathRows "sxp" sealClashPathCases
   IO.println "# A link's template read where it lands, at the link's target (ruling 50),"
   IO.println "# follows in rows ll0 on."
   pathRows "ll" linkLandCases
@@ -351,6 +355,10 @@ def main (args : List String) : IO UInt32 := do
     IO.println "# are read first; a disjunction's arm and a spread's template are places of"
     IO.println "# their own, and a directive beside one disjunction or lone preference"
     IO.println "# reaches each of its arms, read with the terms beside it."
+    IO.println "# A bare open() beside a close in one written meet follows in rows sx0 on"
+    IO.println "# (ruling 97): a conflict where it stands, as 1 & 2 is, so an error at a"
+    IO.println "# place of its own and an arm that drops out, with what stays valid, as only"
+    IO.println "# the operands of one written meet clash, a parenthesis read through."
     IO.println "# The shorthand { %a %b } follows in rows sh0 on (P10): a set of names stands"
     IO.println "# for the map that binds each one under its own key, its names apart by"
     IO.println "# spaces or by commas, alone or under a key."
@@ -363,6 +371,7 @@ def main (args : List String) : IO UInt32 := do
     aliasRows "o" sealCases
     aliasRows "op" openCases
     aliasRows "dir" directiveCases
+    aliasRows "sx" sealClashCases
     shortRows "sh"
     aliasRows "ds" destrCases
     return 0
@@ -562,6 +571,11 @@ def main (args : List String) : IO UInt32 := do
     IO.println "# type would admit; beside the arm with its alternative alive and a lone"
     IO.println "# default, which keeps its parent type."
     pathRows "aa" armAloneCases
+    IO.println "# An arm the ranked meet leaves alone stands at its own place (#983), in rows"
+    IO.println "# tr0 on, so a path in a default reads what a default of another rank"
+    IO.println "# supplies: two ranks in either order, three ranks, a path in each, the meet"
+    IO.println "# one level down, in a list and as an arm of a disjunction."
+    pathRows "tr" rankedPathCases
     IO.println "# A term whose arms all hold one value is that value for a call (ruling 113,"
     IO.println "# #1108), in rows ov0 on, whatever the arms' ranks and whoever wrote them, the"
     IO.println "# parent type of a lone preference being no arm: several defaults of one value"

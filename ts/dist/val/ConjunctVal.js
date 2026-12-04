@@ -24,8 +24,9 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
         this.isGenable = true;
         this.cjo = 40000;
         this.waits = false;
-        // One step of an `&` chain as the parser read it, no parenthesis around it yet.
+        // Made by `&`: `written` while no parenthesis is around it yet, `infix` whatever is.
         this.written = false;
+        this.infix = false;
         this.own = false;
         this.mark.type = !!spec.mark?.type;
         this.mark.hide = !!spec.mark?.hide;
@@ -46,6 +47,11 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
     unify(peer, ctx) {
         peer = peer ?? (0, top_1.top)();
         const te = ctx.explain && (0, utility_1.explainOpen)(ctx, ctx.explain, 'Conjunct', this, peer);
+        if (undefined !== this.clash) {
+            const nil = (0, err_1.makeNilErr)(ctx, 'seal_clash', this.clash[0], this.clash[1]);
+            (0, utility_1.explainClose)(te, nil);
+            return nil;
+        }
         const carried = [];
         this.peg = norm(this.peg, carried, true === peer.isTop);
         if (true === peer.isData && this.peg.some(sealish)) {
@@ -162,6 +168,7 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
     clone(ctx, spec) {
         let out = super.clone(ctx, spec);
         out.own = this.own;
+        out.clash = this.clash;
         return out;
     }
     getJunctionSymbol() {
@@ -231,7 +238,7 @@ function landed(t, lift) {
 }
 // The terms a meet holds at its place, written as a chain or not.
 function placeTerms(t) {
-    return true === t.isConjunct ? t.peg.flatMap(placeTerms) : landed(t, true);
+    return true === t.isConjunct && undefined === t.clash ? t.peg.flatMap(placeTerms) : landed(t, true);
 }
 // Normalize Conjunct:
 // - flatten child conjuncts
@@ -239,7 +246,7 @@ function placeTerms(t) {
 function norm(terms, carried, lift) {
     let expand = [];
     for (const t of terms) {
-        if (t.isConjunct && true !== t.own) {
+        if (t.isConjunct && true !== t.own && undefined === t.clash) {
             if ((0, rider_1.rides)(t)) {
                 carried.push(t);
             }

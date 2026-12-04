@@ -51,3 +51,34 @@ theorem armAloneCases_checkable : ∀ c ∈ armAloneCases,
 theorem arm_alone_verdict_exact : ∀ c ∈ armAloneCases, ∀ (m : Mode) (v : Verdict),
     vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=
   fun c hc _ v => vetP_iff (armAloneCases_checkable c hc).1 (armAloneCases_checkable c hc).2 v
+
+/-- #983: an arm the ranked meet leaves alone stands at its own place, so
+a path in a default reads what a default of another rank supplies. Two
+ranks in either order and written either way round; three ranks; a path
+in each; a path from a member's own map; the meet one level down, in a
+list and as an arm of a disjunction; and two defaults of one rank beside
+one of another. -/
+def rankedPathCases : List (Decls × Val × Data) :=
+  let x (v : Val) : Val := m [("x", v)]
+  let ab : Val := m [("a", int 1), ("b", rel 1 ["d"])]
+  let d2 : Val := m [("d", int 2)]
+  let hi : Val := .meet (.pref 2 ab) (.pref 1 d2)
+  [([], x hi, dm []),
+    ([], x (.meet (.pref 1 ab) (.pref 2 d2)), dm []),
+    ([], x (.meet (.pref 1 d2) (.pref 2 ab)), dm []),
+    ([], x (.meet (.pref 2 d2) (.pref 1 ab)), dm []),
+    ([], x (.meet (.meet (.pref 3 ab) (.pref 2 d2)) (.pref 1 (m [("e", int 3)]))), dm []),
+    ([], x (.meet (.pref 2 (m [("a", rel 1 ["d"])])) (.pref 1 (m [("d", rel 1 ["e"]), ("e", int 3)]))), dm []),
+    ([], x (.meet (.pref 2 (m [("a", m [("b", rel 2 ["d"])])])) (.pref 1 d2)), dm []),
+    ([], m [("y", x hi)], dm []),
+    ([], x (lst [hi]), dm []),
+    ([], x (.or [(0, hi), (0, .string)]), dm []),
+    ([], x (.meet hi (.pref 1 (m [("f", int 4)]))), dm [])]
+
+set_option maxRecDepth 8192 in
+theorem rankedPathCases_checkable : ∀ c ∈ rankedPathCases,
+    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
+
+theorem ranked_path_verdict_exact : ∀ c ∈ rankedPathCases, ∀ (m : Mode) (v : Verdict),
+    vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=
+  fun c hc _ v => vetP_iff (rankedPathCases_checkable c hc).1 (rankedPathCases_checkable c hc).2 v

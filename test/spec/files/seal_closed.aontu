@@ -1,0 +1,3 @@
+# A sealed document, for a row that meets it with a bare open(): the seal
+# is this file's, so the meet that includes it writes none.
+close({ x: 1 })

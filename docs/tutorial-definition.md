@@ -2562,6 +2562,29 @@ The places beneath a place come first, so `open() & {x: close() & {y:
 1}}` admits a member under `x` that `y` doesn't name: the `close()` at
 `x` seals it, and the outer `open()` lifts that seal again.
 
+A bare `open()` and a `close` written in one meet contradict each
+other, since one lifts the seal the other sets. The definition holds
+terms and no text, so the rule is the reader's, as the reading of `|`
+and `*` is, and the reader carries such a meet into the terms as `nil`,
+the conflict `1 & 2` makes. At a place of its own the meet is an error,
+the code `seal_clash`, and in a disjunction only the arm that holds it
+fails:
+
+<!-- test: quote spec/Aontu/Clash.lean -->
+```lean
+def Val.sealClash (v : Val) : Bool :=
+  v.operands.any Val.bareOpen && v.operands.any Val.closeWritten
+```
+
+The operands are the terms one written meet joins, a meet in
+parentheses among them read through, so `open() & ({x: 1} & close())`
+clashes as `open() & close({x: 1})` does. A seal that arrives another
+way is still lifted, or still wins: `a: close() & {x: 1}` beside
+`a: open()` in another statement is one key written twice, which no one
+meet writes, so `close()` wins there, and `open() & $.t` lifts the seal
+a path brings. Rows `sx0` on of `test/spec/def-alias.tsv` and
+`sxp0` on of `test/spec/def-path.tsv` hold both engines to each.
+
 A bare `close()` seals the value its place ends up with, which is
 ruling 98. Beside a `copy`, `super` or `pref` call the seal reads the
 call as its argument, so `close() & copy({x: 1})` refuses a second key.
