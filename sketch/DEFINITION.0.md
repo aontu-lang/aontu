@@ -4465,6 +4465,30 @@ until the phase that encodes it lands.
    to rq62 of `test/spec/def-path.tsv` hold both engines to `key(0)` to
    `key(2)` and to `index`, alone and inside `each`.
 
+128. **Where a file's names read `$` once the file is whole.** Raised
+   while building RP2 in the definition. Ruling 36 reads a file's
+   declarations and destructures in the file wherever it lands, and
+   decision 126 left a body the file declares reading `$` as the entry
+   document's root. The plan doesn't say where such a body reads `$`
+   when the file lands at two places, in a template's members, or when
+   the name is used outside the file. The definition reads a name a
+   source declares or publishes whose bodies, through the names they
+   use, write a `$` path or a captured `$` address, load nothing and
+   don't reach the name again, as its bodies at each use
+   (`Decls.readsRootAt`, `Decls.rootNamesIn` in
+   `spec/Aontu/Paths.lean`), so that each use reads the root of the
+   landing it stands in, a template's member its own, as a `$` path the
+   file's term writes does. Such a name is declared nowhere else, so a
+   body nothing uses isn't read, and its `$` path that names nothing is
+   no error. A name a destructure takes reads the root of the file that
+   takes it, the entry document's for the entry document, which is
+   where its source lands only when the destructure stands at that
+   file's top. A recursive name, and one whose body loads a source,
+   keep `$` as the entry document's root. **Built** in the definition,
+   with rows wf0 on of `test/spec/def-path.tsv` once the engines'
+   RP2 lands; the unused body and the destructure below a file's top
+   wait on the engines' probe.
+
 ## 8. Risks
 
 | Risk | Mitigation |

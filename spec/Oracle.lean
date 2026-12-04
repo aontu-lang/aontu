@@ -54,6 +54,7 @@ import Oracle.Outer
 import Oracle.ReplaceKey
 import Oracle.NamedTableFilter
 import Oracle.NamedTableMap
+import Oracle.WholeFiles
 import Oracle.RootPaths
 
 /-!
