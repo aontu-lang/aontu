@@ -40,6 +40,7 @@ import Oracle.OneValue
 import Oracle.OwnLength
 import Oracle.SealedTemplate
 import Oracle.SealedValue
+import Oracle.SealedArrives
 import Oracle.Records
 import Oracle.PlaceTop
 import Oracle.TemplateCopy
@@ -178,6 +179,36 @@ def pathRowsMid : IO Unit := do
   IO.println "# ring of three, a list's elements, and a relation to a subtype of the type"
   IO.println "# that declares it, by name and by path."
   pathRows "mp" mutualPathCases
+
+/-- The seal rows of the `paths` fragment, a function of their own as
+`pathRowsMid` is. -/
+def pathRowsSealed : IO Unit := do
+  IO.println "# `close()` seals a spread's template with every other level it holds (ruling"
+  IO.println "# 105, #1103), in rows ct0 on: a sealed list or map whose template is a map, a"
+  IO.println "# list, or holds a template of its own, against a member with a key more and"
+  IO.println "# one that fits; a member the sealed bag declares, which meets the sealed"
+  IO.println "# template too; the seal through a path, a name, an arm, a default, `super`,"
+  IO.println "# `copy` and a bare `open()` beside a path; and a template or a member held by"
+  IO.println "# `open()`, which stays open."
+  pathRows "ct" sealedTemplateCases
+  IO.println "# A bare `close()` seals the value its place ends up with (ruling 98, #998), in"
+  IO.println "# rows sv0 on: a path's copy of a place sealed beside a path, written first,"
+  IO.println "# through a second path, at a member and a level beneath, and under a bare"
+  IO.println "# `open()`, which lifts the seal the copy carries; a bare `close()` beside"
+  IO.println "# `copy`, `super` and `pref`, with one beneath the place it seals, in a"
+  IO.println "# definition's body, in two maps met and beside another map; and a `copy` of a"
+  IO.println "# sealed value, of a list, and beside a bare `open()`."
+  pathRows "sv" sealedValueCases
+  IO.println "# `close()` seals what arrives as it seals what is written (ruling 119, #1124),"
+  IO.println "# in rows sw0 on: a sealed list whose template is a name, a path, a meet, a"
+  IO.println "# call, or holds a template of its own, against an element with a key more and"
+  IO.println "# one that fits; a template held open, where it is written or in the name's"
+  IO.println "# body, and one that is a choice, which stay open; a member that arrives, in a"
+  IO.println "# map and in a list; `close(v)` over a name, a path and a meet, which seals its"
+  IO.println "# own level whatever holds it open; and a path's copy of a sealed place, sealed"
+  IO.println "# where it stands, with `open()` over the place lifting a member's seal and"
+  IO.println "# leaving the template's."
+  pathRows "sw" sealedArrivesCases
 
 
 set_option maxRecDepth 2048 in
@@ -593,22 +624,7 @@ def main (args : List String) : IO UInt32 := do
     IO.println "# data an open list would give."
     pathRows "ol" ownLengthArmCases
     pathRows "om" ownLengthPatternCases
-    IO.println "# `close()` seals a spread's template with every other level it holds (ruling"
-    IO.println "# 105, #1103), in rows ct0 on: a sealed list or map whose template is a map, a"
-    IO.println "# list, or holds a template of its own, against a member with a key more and"
-    IO.println "# one that fits; a member the sealed bag declares, which meets the sealed"
-    IO.println "# template too; the seal through a path, a name, an arm, a default, `super`,"
-    IO.println "# `copy` and a bare `open()` beside a path; and a template or a member held by"
-    IO.println "# `open()`, which stays open."
-    pathRows "ct" sealedTemplateCases
-    IO.println "# A bare `close()` seals the value its place ends up with (ruling 98, #998), in"
-    IO.println "# rows sv0 on: a path's copy of a place sealed beside a path, written first,"
-    IO.println "# through a second path, at a member and a level beneath, and under a bare"
-    IO.println "# `open()`, which lifts the seal the copy carries; a bare `close()` beside"
-    IO.println "# `copy`, `super` and `pref`, with one beneath the place it seals, in a"
-    IO.println "# definition's body, in two maps met and beside another map; and a `copy` of a"
-    IO.println "# sealed value, of a list, and beside a bare `open()`."
-    pathRows "sv" sealedValueCases
+    pathRowsSealed
     IO.println "# A path reads a call or an operation at the top of the place it names where"
     IO.println "# the place stands (ruling 104, #1073), in rows tp0 on: an operation, a call,"
     IO.println "# a meet, a hidden value, a name and a fold over a relative path, each against"

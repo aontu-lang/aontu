@@ -357,17 +357,20 @@ class FuncBaseVal extends FeatureVal {
               resolved, peer, 'func-' + this.funcname() + '/' + this.id)
           propagateMarks(this, out)
 
-          // A rider's value is its argument, written where it is.
-          if (!this.rides() || out.site.row < 0) {
-            out.site.row = this.site.row
-            out.site.col = this.site.col
-            out.site.url = this.site.url
-            out.site.len = this.site.len
-            out.site.src = this.site.src
+          // A conflict with a template that arrives keeps its own place (ruling 119).
+          if (!(out.isNil && true === (this as any).arrives)) {
+            // A rider's value is its argument, written where it is.
+            if (!this.rides() || out.site.row < 0) {
+              out.site.row = this.site.row
+              out.site.col = this.site.col
+              out.site.url = this.site.url
+              out.site.len = this.site.len
+              out.site.src = this.site.src
+            }
+            // A meet with the root's declaring map lands at the root.
+            out.path = true === peer.isMap && 0 < (peer as any).aliasKeys.length ?
+              peer.path : this.path
           }
-          // A meet with the root's declaring map lands at the root.
-          out.path = true === peer.isMap && 0 < (peer as any).aliasKeys.length ?
-            peer.path : this.path
 
           if (null !== pegprep || this.folds) {
             out = rereadCall(ctx, out, newpeg, peer, () => {

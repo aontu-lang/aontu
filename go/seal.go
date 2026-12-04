@@ -2,6 +2,8 @@
 
 package aontu
 
+import "slices"
+
 // SealVal is `close()` or `open()` with no argument. `close()` folds
 // LAST in a conjunct, so it closes the whole meet rather than the first
 // term it finds; `open()` folds first, so it lifts a seal before anything is added.
@@ -80,8 +82,9 @@ func isOpened(v Val) bool {
 
 // Closing is recursive, except into a subtree an explicit `open()`
 // holds; opening is recursive and marks each bag so a later close stops.
-// With tmpl, a template written as a literal is a level it seals too, and
-// its bag meets it again, with the members it holds (ruling 105).
+// With tmpl, a template is a level it seals too, and its bag meets it
+// again, with the members it holds: a literal as a copy (ruling 105), and
+// one that arrives where it is read (ruling 119).
 func sealTree(v Val, closed, dir, tmpl bool) bool {
 	if closed && isOpened(v) {
 		return false
@@ -114,7 +117,8 @@ func sealTree(v Val, closed, dir, tmpl bool) bool {
 	return again
 }
 
-// A sealed copy of a template written as a literal, a new template to the members that met it.
+// A sealed template, new to the members that met the open one: a literal as a sealed copy, and one that
+// may arrive as a map or a list under a close that seals it as a member is sealed.
 func sealedTemplate(t Val) (Val, bool) {
 	switch b := t.(type) {
 	case *MapVal:
@@ -126,11 +130,49 @@ func sealedTemplate(t Val) (Val, bool) {
 			return t, false
 		}
 	default:
-		return t, false
+		if !mayBag(t) {
+			return t, false
+		}
+		f := newFunc("close", []Val{t})
+		f.arrives = true
+		f.path = cp(t.vpath())
+		f.site.sp, f.site.spu, f.site.url, f.site.src = t.pos(), t.posu(), t.srcurl(), t.srctext()
+		return f, true
 	}
 	c := clonePath(t, cp(pathOf(t)))
 	sealTree(c, true, false, true)
 	return c, true
+}
+
+// mayBag reports whether a seal has a map or a list to take where a term arrives: a name by what it
+// names, a path, a variable, a meet of such terms, beside `map` or `list` too, and a call but for the
+// calls that say themselves whether it is sealed. One sealed or held open already stays as it is, a
+// choice and a preference are sealed in no position, and a scalar has nothing to seal.
+func mayBag(t Val) bool {
+	switch b := t.(type) {
+	case *MapVal:
+		return !b.closed && !b.opened
+	case *ListVal:
+		return !b.closed && !b.opened
+	case *RefVal:
+		return nil == b.expansion || mayBag(b.expansion)
+	case *ConjunctVal:
+		return slices.ContainsFunc(b.peg, mayBag) && !slices.ContainsFunc(b.peg, noBag)
+	case *VarVal:
+		return true
+	case *FuncVal:
+		return "close" != b.name && "open" != b.name
+	}
+	return false
+}
+
+// noBag reports whether a term of a meet rules a map or a list out of it.
+func noBag(t Val) bool {
+	switch t.(type) {
+	case *MapKindVal, *ListKindVal:
+		return false
+	}
+	return !mayBag(t)
 }
 
 // A plain copy: no seal, held nowhere.
@@ -177,21 +219,21 @@ func sealBag(v Val, closed, dir, tmpl bool) {
 }
 
 // A child of a closed bag closes as a copy (a reference answers a shared value).
-func sealChild(child Val, dir bool) Val {
+func sealChild(child Val, dir, tmpl bool) Val {
 	switch b := child.(type) {
 	case *MapVal:
 		if b.closed || b.opened {
 			return child
 		}
 		out := clonePath(b, cp(b.path))
-		sealTree(out, true, dir, false)
+		sealTree(out, true, dir, tmpl)
 		return out
 	case *ListVal:
 		if b.closed || b.opened {
 			return child
 		}
 		out := clonePath(b, cp(b.path))
-		sealTree(out, true, dir, false)
+		sealTree(out, true, dir, tmpl)
 		return out
 	}
 	return child

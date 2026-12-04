@@ -288,7 +288,10 @@ type FuncVal struct {
 	// declared marks ident() as the whole value of an alias declaration.
 	declared bool
 	// keyed marks the match on key(0) that carries out a keyed() call.
-	keyed    bool
+	keyed bool
+	// arrives marks the close a sealed bag puts around a template that
+	// arrives: it seals what arrives as a member is sealed (ruling 119).
+	arrives  bool
 	unmarked Val
 	packed   *packRead
 	// writtenArgs keeps the arguments before a staged drive, for an error's frame.
@@ -329,6 +332,10 @@ func (f *FuncVal) callName() string {
 // A keyed() call is written under its own name, not as the match that
 // carries it out, its default left out where it is `any`.
 func (f *FuncVal) Canon() string {
+	// The seal on a template that arrives is its bag's to write, as canon writes a literal's.
+	if f.arrives {
+		return f.peg[0].Canon()
+	}
 	peg := f.peg
 	if f.keyed {
 		peg = peg[1:]
@@ -577,23 +584,27 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 		if out != Val(f) {
 			propagateMarks(f, out)
-			// A meet with the root's declaring map lands at the root.
-			home := f.path
-			if pm, ok := peer.(*MapVal); ok && 0 < len(pm.aliasKeys) {
-				home = pm.path
-			}
-			out.setvpath(cp(home))
-			// A rider's value is its argument, written where it is.
-			if !ridesCall(f.name) || out.pos() < 0 {
-				out.setPos(f.site.sp)
-				out.setPosu(f.site.spu)
-				out.setSrcurl(f.site.url)
-				out.setSrctext(f.srctext())
+			// A conflict with a template that arrives keeps its own place (ruling 119).
+			if !(f.arrives && out.Nil()) {
+				// A meet with the root's declaring map lands at the root.
+				home := f.path
+				if pm, ok := peer.(*MapVal); ok && 0 < len(pm.aliasKeys) {
+					home = pm.path
+				}
+				out.setvpath(cp(home))
+				// A rider's value is its argument, written where it is.
+				if !ridesCall(f.name) || out.pos() < 0 {
+					out.setPos(f.site.sp)
+					out.setPosu(f.site.spu)
+					out.setSrcurl(f.site.url)
+					out.setSrctext(f.srctext())
+				}
 			}
 			if driven {
 				out = rereadCall(out, newpeg, peer, func() Val {
 					nf := newFunc(f.name, newpeg)
 					nf.declared, nf.keyed, nf.mtype, nf.mhide = f.declared, f.keyed, newtype, newhide
+					nf.arrives = f.arrives
 					nf.path, nf.site = cp(f.path), f.site
 					return nf
 				}, wrapperFuncs[f.name])
@@ -602,7 +613,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 	} else if isTop(peer) {
 		f.notdone()
 		nf := newFunc(f.name, newpeg)
-		nf.declared, nf.keyed = f.declared, f.keyed
+		nf.declared, nf.keyed, nf.arrives = f.declared, f.keyed, f.arrives
 		nf.path = cp(f.path)
 		nf.dc = f.dc
 		nf.site.sp, nf.site.spu, nf.site.url = f.site.sp, f.site.spu, f.site.url
@@ -1149,7 +1160,9 @@ func superOf(path []string, v Val) Val {
 // A template written as `close(t)` lifts as `t` does, sealed still (ruling 105).
 func superTemplate(path []string, t Val) Val {
 	if f, ok := t.(*FuncVal); ok && "close" == f.name && 1 == len(f.peg) {
-		return liftAt(path, t, newFunc("close", []Val{superOf(path, f.peg[0])}))
+		lifted := newFunc("close", []Val{superOf(path, f.peg[0])})
+		lifted.arrives = f.arrives
+		return liftAt(path, t, lifted)
 	}
 	return superOf(path, t)
 }
@@ -1303,6 +1316,9 @@ func setClosed(ctx *Ctx, f *FuncVal, args []Val, closed bool) Val {
 		s.site.src = f.site.src
 		s.path = f.path
 		return s
+	}
+	if f.arrives {
+		return sealChild(args[0], false, true)
 	}
 	sealBag(args[0], closed, false, closed)
 	return args[0]

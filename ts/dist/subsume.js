@@ -23,6 +23,7 @@ const BooleanVal_1 = require("./val/BooleanVal");
 const NullVal_1 = require("./val/NullVal");
 const PrefVal_1 = require("./val/PrefVal");
 const RecurseVal_1 = require("./val/RecurseVal");
+const CloseFuncVal_1 = require("./val/CloseFuncVal");
 const DEFAULT_GENERAL_URL = 'general';
 const DEFAULT_SPECIFIC_URL = 'specific';
 function newPairs() {
@@ -514,9 +515,29 @@ function identical(g, s) {
     const h = (0, hcanon_1.hcanon)(g, true);
     return h === (0, hcanon_1.hcanon)(s, true) && !/\$\.|%/.test(h);
 }
-function named(root, v) {
+const sideOf = (state, general) => general ?
+    { root: state.groot, ctx: state.gctx, sealed: state.sealed } :
+    { root: state.sroot, ctx: state.sctx, sealed: state.sealed };
+// A template sealed as it arrives is what it names, sealed as a member is (ruling 119), and a
+// recursive name is left open as the engine leaves it. One that names no definition stays the seal
+// over its term, which is compared as written.
+function named(side, v) {
+    if (true === v?.arrives) {
+        const inner = v.peg[0];
+        const def = named(side, inner);
+        if (def === inner) {
+            return (0, CloseFuncVal_1.mayBag)(inner) ? v : inner;
+        }
+        if ((0, RecurseVal_1.containsRecurseOf)(def, inner.peg, 0, side.root, new Set(), inner.template)) {
+            return def;
+        }
+        if (!side.sealed.has(def)) {
+            side.sealed.set(def, (0, CloseFuncVal_1.arrived)(side.ctx, def));
+        }
+        return side.sealed.get(def);
+    }
     return true === v?.isRef && undefined !== v.aliasKey ?
-        ((0, RecurseVal_1.walkTarget)(root, [v.aliasKey]) ?? v) : v;
+        ((0, RecurseVal_1.walkTarget)(side.root, [v.aliasKey]) ?? v) : v;
 }
 // A name in a template is followed to its definition as written.
 function placeBound(root, v, seen = new Set()) {
@@ -623,7 +644,7 @@ function subsumeBag(state, path, g, s, gKeys, sKeys, child) {
             // An open specific side admits a value at the key, its template's
             // or any, which the general side's optional key must admit.
             if (optional && true !== s.closed) {
-                const st = named(state.sroot, s.spread?.cj);
+                const st = named(sideOf(state, false), s.spread?.cj);
                 worse(placeBound(state.sroot, s.spread?.cj) ?
                     unsettledSpread(state, [...path, k], gChild, s.spread.cj) :
                     subsumeNode(state, [...path, k], gChild, st ?? topLike()));
@@ -663,8 +684,8 @@ function subsumeBag(state, path, g, s, gKeys, sKeys, child) {
     }
     const gw = g.spread?.cj;
     const sw = s.spread?.cj;
-    const gcj = named(state.groot, gw);
-    const scj = named(state.sroot, sw);
+    const gcj = named(sideOf(state, true), gw);
+    const scj = named(sideOf(state, false), sw);
     if (null != gcj || null != scj) {
         const sameTemplate = null != gw && null != sw && (0, hcanon_1.hcanon)(gw, true) === (0, hcanon_1.hcanon)(sw, true);
         if (!sameTemplate &&
@@ -762,18 +783,20 @@ function subsume(generalSrc, specificSrc, opts) {
         generalUrl: options.generalUrl ?? DEFAULT_GENERAL_URL,
         specificUrl: options.specificUrl ?? DEFAULT_SPECIFIC_URL,
         pairs: newPairs(),
+        sealed: new Map(),
     };
-    const load = (src, path) => {
+    const load = (src, general, path) => {
         const aontu = (0, engine_1.sharedEngine)((0, utility_1.includeOpts)(options));
         const ctx = aontu.ctx({ collect: true });
         const v = aontu.unify(src, null == path ? undefined : { path }, ctx);
         if (0 < ctx.err.length || true === v?.isNil) {
             return undefined;
         }
+        state[general ? 'gctx' : 'sctx'] = ctx;
         return v;
     };
-    let g = load(generalSrc, options.generalPath);
-    let s = load(specificSrc, options.specificPath);
+    let g = load(generalSrc, true, options.generalPath);
+    let s = load(specificSrc, false, options.specificPath);
     if (null == g || null == s) {
         return { verdict: 'error', findings: [] };
     }

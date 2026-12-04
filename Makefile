@@ -94,9 +94,10 @@ cov-ts:
 # Unit-test statement coverage, plus GOCOVERDIR integration runs of the
 # two command binaries so their literal main() functions are counted —
 # go test cannot execute a main() that os.Exits. The two profiles are
-# unioned by scripts/covmerge.
+# unioned by scripts/covmerge. Beside covrun, the root package outruns
+# go test's ten-minute default, so the run has thirty.
 cov-go:
-	cd go && go test -cover -coverprofile=coverage-unit.out $$(go list ./... | grep -v /scripts/)
+	cd go && go test -timeout 30m -cover -coverprofile=coverage-unit.out $$(go list ./... | grep -v /scripts/)
 	cd go && rm -rf covdata && mkdir -p covdata bin \
 		&& go build -cover -o bin/aontu-cov ./cmd/aontu \
 		&& go build -cover -o bin/aontu-lsp-cov ./cmd/aontu-lsp

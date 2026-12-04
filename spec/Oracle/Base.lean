@@ -875,36 +875,49 @@ theorem readR_call_checkableA {t : Val}
   exact this _
 
 /-- A term the patterns' cases hand a call: a literal, a pattern, a kind
-or a rider around one, holding no reference, call or selection. -/
+or a rider around one that reads it as written, holding no reference,
+call or selection. -/
 def Aontu.Val.inertB : Val → Bool
   | .lit _ | .re _ | .integer => true
+  | .ride (.sealed _) _ _ => false
   | .ride _ v _ => v.inertB
   | _ => false
+
+/-- An inert rider's value is inert. -/
+theorem inert_ride {k : Rider} {v : Val} {r : Record} (h : (Val.ride k v r).inertB = true) :
+    v.inertB = true := by
+  cases k <;> first | exact h | exact nomatch h
 
 /-- Lifting the seals leaves an inert term as it is. -/
 theorem unseal_inert : ∀ {x : Val}, x.inertB = true → x.unseal = x
   | .lit _, _ => rfl
   | .re _, _ => rfl
   | .integer, _ => rfl
-  | .ride _ v _, h => by simp only [Val.unseal]; rw [unseal_inert (x := v) h]
+  | .ride k v _, h => by
+    cases k with
+    | sealed _ => exact nomatch h
+    | _ => simp only [Val.unseal]; rw [unseal_inert (x := v) (inert_ride h)]
 
-theorem reads_inert {k : Rider} {x : Val} (h : x.inertB = true) : k.reads x = x := by
-  unfold Rider.reads
-  split
-  · exact unseal_inert h
-  · rfl
+/-- An inert rider reads an inert value as it is. -/
+theorem reads_inert {k : Rider} {v : Val} {r : Record} {x : Val} (hk : (Val.ride k v r).inertB = true)
+    (h : x.inertB = true) : k.reads x = x := by
+  cases k with
+  | opened => exact unseal_inert h
+  | sealed own => exact nomatch hk
+  | _ => rfl
 
 theorem inert_expandF {ds : Decls} : ∀ {x : Val}, x.inertB = true → ∀ j, (expandF ds j x).inertB = true
   | .lit _, _, j => by cases j <;> rfl
   | .re _, _, j => by cases j <;> rfl
   | .integer, _, j => by cases j <;> rfl
-  | .ride _ v _, h, j => by
+  | .ride k v r, h, j => by
     cases j with
     | zero => exact h
     | succ j =>
-      simp only [expandF, Val.inertB]
-      rw [reads_inert (inert_expandF (x := v) h j)]
-      exact inert_expandF (x := v) h j
+      have hv := inert_expandF (ds := ds) (x := v) (inert_ride h) j
+      simp only [expandF]
+      rw [reads_inert h hv]
+      cases k <;> first | exact hv | exact nomatch h
 
 /-- A term that holds no reference waits on none, whatever reads it. -/
 theorem inert_pending {ds : Decls} {bd : Option Val} {here : Option (List Step)} :
@@ -916,11 +929,11 @@ theorem inert_pending {ds : Decls} {bd : Option Val} {here : Option (List Step)}
     cases j with
     | zero =>
       simp only [expandF, resolveD, Val.pending]
-      exact inert_pending (x := v) h 0
+      exact inert_pending (x := v) (inert_ride h) 0
     | succ j =>
       simp only [expandF, resolveD, Val.pending]
-      rw [reads_inert (inert_expandF (ds := ds) (x := v) h j)]
-      exact inert_pending (x := v) h j
+      rw [reads_inert h (inert_expandF (ds := ds) (x := v) (inert_ride h) j)]
+      exact inert_pending (x := v) (inert_ride h) j
 
 /-- An inert term holds no meet, so the fill leaves it as it is, expanded
 or not. -/
@@ -928,7 +941,7 @@ theorem inert_filled : ∀ {x : Val}, x.inertB = true → x.filled = x
   | .lit _, _ => rfl
   | .re _, _ => rfl
   | .integer, _ => rfl
-  | .ride _ v _, h => by simp only [Val.filled]; rw [inert_filled (x := v) h]
+  | .ride _ v _, h => by simp only [Val.filled]; rw [inert_filled (x := v) (inert_ride h)]
 
 theorem filledItems_inert : ∀ {xs : List Val}, (∀ x ∈ xs, x.inertB = true) → filledItems xs = xs
   | [], _ => rfl

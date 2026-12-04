@@ -119,12 +119,16 @@ def rowAnswer (pr : Profile) (g s : Decls × Val) : Option String :=
   else if fails then some "[\"does_not_subsume\",\"undecided\"]"
   else none
 
-/-- A document's text: its declarations, one to a line, and its term;
-none where the printer spells no text for one of them. -/
+/-- A document's text: its declarations, one to a line, and its term, a
+map's braces dropped after a declaration, since neither CLI reads a
+braced map there; none where the printer spells no text for one of them. -/
 def rowSrc (c : Decls × Val) : Option String := do
   let lines ← c.1.mapM fun d => d.2.cell.map ("%" ++ d.1 ++ " = " ++ ·)
   let tsrc ← c.2.cell
-  pure ("\\n".intercalate (lines ++ [tsrc]))
+  let body := match c.2, lines with
+    | .map _ _ _, _ :: _ => (tsrc.drop 1).dropRight 1
+    | _, _ => tsrc
+  pure ("\\n".intercalate (lines ++ [body]))
 
 /-- The rows: each `subsume.tsv` row the definition decides and the
 printer spells, under its own name with `def-` in front, its documents
