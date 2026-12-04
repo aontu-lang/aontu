@@ -1,0 +1,3 @@
+%A = integer
+x: %A
+x: "s"

@@ -12053,11 +12053,20 @@ meets the source's. Rows from ls0 on hold these readings, and both
 engines answer every one as the definition does.
 
 A declaration stands only at the root of a document, and a load reads
-its source in place. So a source that declares a name loads at the root and
-nowhere below it: under a key its declaration would land where none may
-stand. That's the middle line of `Decls.readLoad`: a plain load below
-the root of a source that brings a declaration (`Decls.brings`) reads
-as `nil`, a conflict where it stands. Write a source that declares a
+its source in place. So the definition reads a source that declares a
+name as loading at the root and nowhere below it: under a key its
+declaration would land where none may stand. That's the middle line of
+`Decls.readLoad`: a plain load below the root of a source that brings a
+declaration (`Decls.brings`) reads as `nil`, a conflict where it
+stands. In a disjunction the arm that holds the load fails alone, and
+with no second arm the conflict is the schema's and the document is an
+`error`. A source that loads such a source at its own top brings the
+declaration with it. A destructure takes the names where it stands, so
+it loads anywhere, as the next passage shows, and so does a source that
+declares nothing.
+
+Both engines now read such a source whole where it lands instead, its
+names its own wherever it's placed. Write a source that declares a
 name, `unit.aontu`:
 
 <!-- test: scenario load-below-root -->
@@ -12068,29 +12077,27 @@ name, `unit.aontu`:
 listen: %port
 ```
 
-and `nested.aontu`, which loads it in one arm of a disjunction:
+and `nested.aontu`, which loads it under a key:
 
 <!-- test: file nested.aontu -->
 ```aontu
-server: @"./unit.aontu"|"none"
+server: @"./unit.aontu"
 ```
 
 <!-- test: run -->
 ```sh
 $ aontu nested.aontu
 {
-  "server": "none"
+  "server": {
+    "listen": 8080
+  }
 }
 ```
 
-The arm that holds the load fails alone, and the other one stands.
-With no second arm, `server: @"./unit.aontu"`, the conflict is the
-schema's and the document is an `error`, which both engines report as
-`alias_not_toplevel`. A source that loads such a source at its own top
-brings the declaration with it. A destructure takes the names where it
-stands, so it loads anywhere, as the next passage shows, and so does a
-source that declares nothing. Rows from lu0 on hold these readings, and
-both engines answer every one as the definition does.
+The definition reads the same document as an `error`. Rows from lu0 on
+hold the definition's reading, and the engines don't agree with it on a
+load below the root until the definition reads a source whole where it
+lands too.
 
 The last argument of `Decls.ofSource` holds the names a source
 publishes, `export({ %a })`. The definition declares each under a third

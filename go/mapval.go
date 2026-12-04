@@ -28,6 +28,9 @@ type MapVal struct {
 	// THE NAMES THIS FILE PUBLISHES, read at parse time by a destructure,
 	// so they do not travel through unify the way aliasKeys does.
 	exportKeys []string
+
+	// fileRoot: an included file's root, whose names landNames places.
+	fileRoot bool
 }
 
 // An `export` answers to the root rule a declaration does.

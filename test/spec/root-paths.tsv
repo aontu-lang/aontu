@@ -63,3 +63,53 @@ rp-capture	gen	a: 9\nv: @"__FIXTURES__/root_capture.aontu"	{"a":9,"v":{"a":1,"q"
 # document's `a` has none from the file.
 rp-refs-file-member	refs	a: 9\nv: @"__FIXTURES__/root_part.aontu"\nz: $.v.a\n	2:6	{"path":["v","a"],"reads":[{"file":"","range":{"end":{"character":8,"line":2},"start":{"character":3,"line":2}}},{"file":"__FIXTURES__/root_part.aontu","range":{"end":{"character":6,"line":1},"start":{"character":3,"line":1}}},{"file":"__FIXTURES__/root_part.aontu","range":{"end":{"character":5,"line":2},"start":{"character":3,"line":2}}}],"writes":[{"file":"__FIXTURES__/root_part.aontu","range":{"end":{"character":4,"line":0},"start":{"character":3,"line":0}}}]}
 rp-refs-entry-key	refs	a: 9\nv: @"__FIXTURES__/root_part.aontu"\nz: $.v.a\n	0:0	{"path":["a"],"reads":[],"writes":[{"file":"","range":{"end":{"character":4,"line":0},"start":{"character":3,"line":0}}}]}
+
+# A file is whole where it lands (RP2, ruling 36, issue #842): its
+# declarations and destructure heads are read in the file wherever it is
+# included. rootnames/ holds the three files of #842 verbatim: lib.aontu
+# declares and exports `%A`, c.aontu takes it by a head and uses it, and
+# m5.aontu includes c.aontu under `a`.
+rn-842	gen	@"__FIXTURES__/rootnames/m5.aontu"	{"a":{"k":0,"x":5}}
+rn-842-key	gen	a: @"__FIXTURES__/rootnames/c.aontu"	{"a":{"k":0,"x":5}}
+rn-842-top	gen	@"__FIXTURES__/rootnames/c.aontu"	{"k":0,"x":5}
+rn-nested	gen	n: {b: @"__FIXTURES__/rootnames/c.aontu"}	{"n":{"b":{"k":0,"x":5}}}
+rn-two-keys	gen	a: @"__FIXTURES__/rootnames/c.aontu"\nb: @"__FIXTURES__/rootnames/c.aontu"	{"a":{"k":0,"x":5},"b":{"k":0,"x":5}}
+rn-list	gen	w: [@"__FIXTURES__/rootnames/c.aontu"]	{"w":[{"k":0,"x":5}]}
+rn-splice	gen	s: {@"__FIXTURES__/rootnames/one.aontu"}	{"s":{"v":1}}
+rn-export-key	gen	a: @"__FIXTURES__/rootnames/lib.aontu"	{"a":{"k":0}}
+rn-mount	gen	a: @"__FIXTURES__/rootnames/mount.aontu"	{"a":{"s":{"k":0},"x":5}}
+rn-prefix	gen	w: @"__FIXTURES__/rootnames/prefix.aontu"	{"w":{"x":1,"y":1}}
+rn-same-key	gen	a: @"__FIXTURES__/rootnames/one.aontu"\na: @"__FIXTURES__/rootnames/one.aontu"	{"a":{"v":1}}
+rn-root-list	errc	[@"__FIXTURES__/rootnames/one.aontu"]	alias_not_toplevel
+rn-wrapped	gen	a: @"__FIXTURES__/rootnames/wrapped.aontu"	{"a":{"v":1}}
+rn-entry-head	gen	{ %A } = @"__FIXTURES__/rootnames/lib.aontu"\na: @"__FIXTURES__/rootnames/c.aontu"\nz: %A\nz: 3	{"a":{"k":0,"x":5},"k":0,"z":3}
+
+# In a spread's template each member reads the file's names.
+rn-template	gen	t: {&: @"__FIXTURES__/rootnames/each.aontu"}\nt: {m: {x: 1}, n: {x: 2}}	{"t":{"m":{"k":0,"x":1},"n":{"k":0,"x":2}}}
+rn-template-conflict	errc	t: {&: @"__FIXTURES__/rootnames/each.aontu"}\nt: {m: {x: 1}, n: {x: "s"}}	no_scalar_unify
+rn-template-conflict-path	err	t: {&: @"__FIXTURES__/rootnames/each.aontu"}\nt: {m: {x: 1}, n: {x: "s"}}	Cannot unify values at path $.t.n.x
+
+# A name is its file's: one name in two files is two names, and neither
+# the entry document's name nor the file's reaches the other.
+rn-two-files	gen	%A = 3\np: @"__FIXTURES__/rootnames/one.aontu"\nq: @"__FIXTURES__/rootnames/two.aontu"\nr: %A	{"p":{"v":1},"q":{"v":2},"r":3}
+rn-two-files-top	gen	%A = 3\n@"__FIXTURES__/rootnames/one.aontu"	{"v":1}
+rn-entry-name	errc	%Z = 1\na: @"__FIXTURES__/rootnames/undeclared.aontu"	no_path
+rn-entry-name-frame	err	%Z = 1\na: @"__FIXTURES__/rootnames/undeclared.aontu"	undeclared.aontu:3:4
+rn-file-name	errc	a: @"__FIXTURES__/rootnames/one.aontu"\nb: %A	no_path
+
+# A head whose file does not export the name is refused in the file.
+rn-head-missing	errc	a: @"__FIXTURES__/rootnames/head.aontu"	import_not_exported
+rn-head-missing-frame	err	a: @"__FIXTURES__/rootnames/head.aontu"	head.aontu:1:1
+
+# A `$` path in a declaration's body reads the file's root where it
+# landed, so one file at two keys holds two bodies. In a template the
+# body has no one landing, and is refused at the declaration.
+rn-body-landings	gen	a: @"__FIXTURES__/rootnames/body.aontu"\na: k: 1\nb: @"__FIXTURES__/rootnames/body.aontu"\nb: k: 2	{"a":{"k":1,"v":1},"b":{"k":2,"v":2}}
+rn-body-template	errc	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {k: 1}}	no_path
+
+# A conflict through a file's name is framed in the file.
+rn-clash	err	a: @"__FIXTURES__/rootnames/clash.aontu"	clash.aontu:3:4
+
+# The language servers read a name in a landed file: the writes of `a.x`
+# hold the file's own `x` and the declaration its name reads.
+rn-refs-name	refs	a: @"__FIXTURES__/rootnames/c.aontu"\nz: $.a.x\n	1:6	{"path":["a","x"],"reads":[{"file":"","range":{"end":{"character":8,"line":1},"start":{"character":3,"line":1}}}],"writes":[{"file":"__FIXTURES__/c.aontu","range":{"end":{"character":5,"line":1},"start":{"character":3,"line":1}}},{"file":"__FIXTURES__/c.aontu","range":{"end":{"character":4,"line":2},"start":{"character":3,"line":2}}},{"file":"__FIXTURES__/lib.aontu","range":{"end":{"character":12,"line":0},"start":{"character":5,"line":0}}}]}
