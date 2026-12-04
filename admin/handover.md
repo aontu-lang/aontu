@@ -179,6 +179,11 @@ Each was found on the way to something else, and none is in an issue.
 16. **TypeScript parses `s: [&: @"file"]` as a syntax error**, a spread
    template that is an include, in a list, where Go accepts it;
    `DIVERGENCE.md` does not record it.
+   Fixed: ruling 113; both ports parse it, and each element reads the
+   file as a template member; Go parses an include as a list pair's
+   value, so a destructure as a list element is refused
+   `alias_not_toplevel` at its head in both (#518), in rows
+   `spread-list-include*` and `alias-import-list-element*`.
 17. **TypeScript's error frame for an included file's site prints the
    entry document's lines**, a pre-existing misframe.
 18. **A key a file lands under that the address grammar cannot spell

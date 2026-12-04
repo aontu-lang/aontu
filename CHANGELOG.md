@@ -8,6 +8,24 @@ each change affects.
 
 ## Unreleased
 
+### A list element parses alike in both ports: a destructure, an include, a spread's include
+
+Ruling 113, in both ports. Closes #518. Two list-element forms parsed
+in one port only. A pair in list position whose value is an include,
+`a: [x: @"./f.aontu"]`, and so a destructure written as a list element,
+`a: [{ %uint8 } = @"./types.aontu"]`, were `unexpected` in Go. A list
+spread whose template is an include, `s: [&: @"./f.aontu"]`, was
+`unexpected` in TypeScript. Both ports now parse all three. The pair
+takes the file as its value, and each element of the spread reads the
+file as a template member, its names with it. A destructure as a list
+element stands below the root: TypeScript read its head as a plain key,
+`{ %uint8 }`, and both ports now refuse it `alias_not_toplevel` at
+`$.a.0.%uint8`, under the first name it takes, framed at the head. Rows
+`alias-import-list-element*` and `alias-import-root-list-element` of
+`test/spec/alias.tsv` and `spread-list-include*` and
+`spread-list-pair-include*` of `test/spec/spread-list.tsv` hold both
+engines to it.
+
 ### A root list that includes a file with names is refused at its element
 
 Ruling 106, in both ports, settled with #518. A root list has no root

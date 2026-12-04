@@ -58,3 +58,15 @@ spread-list-pair-after-spread-path	err	a:[&:integer,x:1,"bad"]	at path $.a.0
 # The accepting side, so a future change cannot buy the refusal by
 # dropping the pair from the array instead of from the element count.
 spread-list-pair-refused-by-spread	errc	a:[x:1,&:integer,10,20]	map
+# A list spread's template may be an include, and each element reads the
+# file as a template member, its names with it. Every expected value
+# here was obtained by running both engines.
+spread-list-include	gen	s: [&: @"__FIXTURES__/rootnames/plain.aontu"]\ns: [{a: 1}, {}]	{"s":[{"a":1,"k":0},{"k":0}]}
+spread-list-include-empty	gen	s: [&: @"__FIXTURES__/rootnames/plain.aontu"]	{"s":[]}
+spread-list-include-names	gen	s: [&: @"__FIXTURES__/rootnames/each.aontu"]\ns: [{x: 1}, {x: 2}]	{"s":[{"k":0,"x":1},{"k":0,"x":2}]}
+spread-list-include-declares	gen	s: [&: @"__FIXTURES__/rootnames/one.aontu"]\ns: [{}, {}]	{"s":[{"v":1},{"v":1}]}
+spread-list-include-conflict	err	s: [&: @"__FIXTURES__/rootnames/each.aontu"]\ns: [{x: 1}, {x: "s"}]	Cannot unify values at path $.s.1.x\n
+spread-list-include-conflict-frame	err	s: [&: @"__FIXTURES__/rootnames/each.aontu"]\ns: [{x: 1}, {x: "s"}]	each.aontu:2:4
+# A pair in list position may take an include as its value.
+spread-list-pair-include	gen	a: [x: @"__FIXTURES__/rootnames/plain.aontu"]	{"a":[{"x":{"k":0}}]}
+spread-list-pair-include-chain	gen	a: [x: y: @"__FIXTURES__/rootnames/plain.aontu"]	{"a":[{"x":{"y":{"k":0}}}]}

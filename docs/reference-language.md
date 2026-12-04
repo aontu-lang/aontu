@@ -2999,6 +2999,11 @@ verdict lets stand (`Val.illFormed` in
 ds0 on of [`test/spec/def-alias.tsv`](../test/spec/def-alias.tsv) hold
 both engines to it.
 
+**A destructure is not a list element.** Written as one,
+`a: [{ %uint8 } = @"./types.aontu"]`, it stands below the root, and
+both engines refuse it with `alias_not_toplevel` at its head. Put it
+under a key instead.
+
 **A destructure may also sit under a key.** The values land where the
 head stands and the names it binds are the file's, so a file can be
 mounted at a path and still be taken from. Both forms read the same

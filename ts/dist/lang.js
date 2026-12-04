@@ -1389,6 +1389,15 @@ help isolate the syntax error.`,
             : key_token.src; // Was number, use original text
         r.u.key = key;
     };
+    // A destructure head as a list element stands below the root, refused there under the first name it takes.
+    const headBelowTop = (name, head, rule, ctx) => {
+        const at = [...(rule.k?.path ?? []), '' + rule.node.length];
+        const nv = siteAt(addsite(new NilVal_1.NilVal({ why: 'alias_not_toplevel' }), rule, ctx), tokenSite(head));
+        nv.path = [...at, name];
+        const mv = addsite(new MapVal_1.MapVal({ peg: { [name]: nv } }), rule, ctx);
+        mv.path = at;
+        return mv;
+    };
     const asSlots = (r) => r.node;
     const snapshotPairSlot = (r, key) => {
         const node = asSlots(r);
@@ -1524,7 +1533,6 @@ help isolate the syntax error.`,
             {
                 s: [CJ, CL],
                 p: 'val',
-                n: { pk: 1, dmap: 1 },
                 u: { spread: true, done: true, list: true },
                 g: 'spread'
             },
@@ -1585,6 +1593,11 @@ help isolate the syntax error.`,
                     rule.prev.o0 : rule.o0;
                 let v = rule.child.node;
                 const kr = keyRefusalOf(ktkn, rule.o1);
+                const heads = ktkn?.use?.aontu_import;
+                if (undefined !== heads) {
+                    rule.node.push(headBelowTop(heads[0].local, ktkn, rule, ctx));
+                    return undefined;
+                }
                 if (null == v) {
                     v = addsite(new NilVal_1.NilVal({ why: 'elided_value' }), rule, ctx);
                     v.path = [...(rule.k?.path ?? []),
