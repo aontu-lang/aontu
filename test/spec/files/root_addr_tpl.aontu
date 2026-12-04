@@ -1,0 +1,5 @@
+kind: string
+items: {x: {}}
+t: relate({kind: $.kind}) & path($.items.x)
+u: relate($.shape) & path($.items.x)
+shape: {size: 1}

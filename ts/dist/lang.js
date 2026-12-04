@@ -4,6 +4,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.Site = exports.Lang = void 0;
 exports.includeFormat = includeFormat;
 exports.operandFormat = operandFormat;
+exports.filedPaths = filedPaths;
 const node_fs_1 = require("node:fs");
 const node_path_1 = require("node:path");
 const jsonic_1 = require("@tabnas/jsonic");
@@ -1750,6 +1751,15 @@ function declareIdent(v) {
 // How far below its file's root each `$` path of an included file stands, until the whole parse places it.
 const FILE_DEPTH = new WeakMap();
 function fileDepths(root) {
+    (0, walk_1.walkVals)(root, (v) => {
+        const text = true === v.isPathFunc ? v.peg[0] : undefined;
+        const addr = true === text?.isScalar && 'string' === typeof text.peg ? (0, PathVal_1.parseAddress)(text.peg) : undefined;
+        if (addr?.absolute) {
+            v.peg[0] = new RefVal_1.RefVal({ peg: addr.parts, absolute: true });
+            v.peg[0].site = text.site;
+        }
+        return true;
+    }, new Set());
     eachRef(root, [], (v, at) => {
         if (v.absolute && !v.global && undefined === v.aliasKey && !FILE_DEPTH.has(v)) {
             FILE_DEPTH.set(v, at.length);
@@ -1771,6 +1781,16 @@ function rootPaths(root) {
         }
         FILE_DEPTH.delete(v);
     });
+}
+// Each `$` path of an included file that reads from where the file landed below the top, with its place.
+function filedPaths(root) {
+    const out = [];
+    eachRef(root, [], (ref, at) => {
+        if (undefined !== ref.froot) {
+            out.push({ ref, at });
+        }
+    });
+    return out;
 }
 // Each reference in a parsed tree, with its place as an instance's path spells it, a template's `&` included.
 // An explicit stack, so a document's depth is not the native stack's, which the budget corpora outgrow cold.

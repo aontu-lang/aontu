@@ -190,6 +190,24 @@ func vetPath(path []string) string {
 	return subPathText(segs)
 }
 
+type filedPath struct {
+	ref   *RefVal
+	at    []string
+	froot []string
+	canon string
+}
+
+// The lint of ruling 34: each `$` path of a file included below the top, which reads from where the file landed.
+func filedPaths(root Val) []filedPath {
+	out := []filedPath{}
+	eachRef(root, []string{}, func(rv *RefVal, at []string) {
+		if rv.filed {
+			out = append(out, filedPath{ref: rv, at: at, froot: cp(rv.froot), canon: rv.Canon()})
+		}
+	})
+	return out
+}
+
 func pointed(f VetFinding, path []string) VetFinding {
 	segs := make([]string, len(path))
 	for i, p := range path {
@@ -647,6 +665,7 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 	}
 	schemaCtx := (&Ctx{root: schemaParsed, vars: hostVals(options.HostVars),
 		src: schemaSrc, collect: true}).budgeted(options.Trust)
+	filed := filedPaths(schemaParsed)
 	schemaVal := unifyRoot(schemaParsed, schemaCtx)
 	schemaCtx.root = schemaVal
 	held := nilWithin(schemaVal)
@@ -744,6 +763,7 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 			Findings:  []VetFinding{pointed(parseFinding(dataURL, VetRoleData, derr), nil)},
 		}
 	}
+	filed = append(filed, filedPaths(dataVal)...)
 	stampURL(schemaVal, schemaURL)
 	dataURLs := stampURL(dataVal, dataURL)
 	walkVals(dataVal, func(v Val) bool {
@@ -875,6 +895,18 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 			filledFindings(generated, unified, dataSrc, options, prov, sources)...)
 	}
 	findings = append(findings, lintFindings...)
+	for _, f := range filed {
+		site := siteOf(f.ref, prov, sources)
+		site.Value = f.canon
+		findings = append(findings, pointed(VetFinding{
+			Code:     "file_root_path",
+			Class:    "compat",
+			Severity: "warning",
+			Path:     vetPath(f.at),
+			Message:  f.canon + " reads from " + vetPath(f.froot) + ", where its file is included; $$ reads the global root",
+			Sites:    []VetSite{*site},
+		}, f.at))
+	}
 
 	for _, d := range collectDeprecatedVals(unified) {
 		msg := deprecationMessage(d.v.deprecRec())

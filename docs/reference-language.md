@@ -2091,6 +2091,11 @@ place.
 | `.a.b`    | path relative to the current map                     | `z:x:{a:62} z:y:.x.a` → `y:62` |
 | `$.a.1`   | list index: a segment is numeric **only** as a plain decimal integer | `a:[10,20,30] b:$.a.1` → `b:20` |
 
+A file that the document includes has a root of its own, where the
+file landed. [The root of a file](#the-root-of-a-file--and-) says what
+`$` and `$$` name there, and what address a path captured there
+generates.
+
 **Numeric segments are plain decimal integers, and nothing else is.**
 `$.a.1` indexes a list and reaches the key `1`. Every other numeric
 spelling (hex, `0d`, `_` separators, an exponent) addresses the key
@@ -2187,10 +2192,50 @@ $ aontu main.aontu
   a template's member keeps reading that member.
 - **A climb past the file's root names nothing.** Both engines refuse
   `$..a` in an included file as `no_path`, sited where it's written.
-- **A captured path keeps its spelling.** `path($.a)` written in an
-  included file captures `$.a`.
+- **An address names its node in the output.** A `$` path that
+  `path` captures in an included file, or a relation's address written
+  there, generates the place the file landed joined to the written
+  segments, so every address in the output names its node there.
+
+Write `link.aontu`:
+
+<!-- test: scenario root-addresses -->
+<!-- test: file link.aontu -->
+```aontu
+a: {}
+q: relate() & path($.a)
+```
+
+and include it under a key in `main.aontu`:
+
+<!-- test: file main.aontu -->
+```aontu
+v: @"./link.aontu"
+```
+
+<!-- test: run -->
+```sh
+$ aontu main.aontu
+{
+  "v": {
+    "a": {},
+    "q": "$.v.a"
+  }
+}
+```
+
+`q` names `$.v.a`, the node the file's `a` is in the output. In
+`s: {&: @"./link.aontu"}` each member's `q` names that member's `a`.
+A `$$` path is the global address already. A relative path names its
+node from where it stands, so it keeps its spelling. A string literal
+is the capture it spells there too: `path("$.a")` generates `$.v.a`.
 
 Every file reads `$` this way: there is no older reading to select.
+`aontu vet` names each `$` path of a file that the run includes below
+the top, at severity `warning`, with the code
+[`file_root_path`](reference-errors.md#class-compat), so a file written
+for the old reading can be found and its paths moved to `$$` where the
+entry document's root is meant.
 
 A relative path names a place relative to where it's written. Its
 first dot names the map or list that holds it, and each further dot
@@ -4931,6 +4976,9 @@ word.
 `path(p)` **captures** the path expression `p` as a value: the
 spelling, never the resolution. A plain reference resolves; a capture
 is the address itself, as data.
+In a file included below the top, a `$` spelling is captured as the
+address of its node in the output (see
+[The root of a file](#the-root-of-a-file--and-)).
 
 ```aontu
 a: b: 1
@@ -6941,7 +6989,8 @@ lifts any seal.
 
 `@"path"` loads and parses another source file, then unifies the result
 in place, so external files merge like any other value.
-A `$` path in the loaded file reads from where the file lands, as
+A `$` path in the loaded file reads from where the file lands, and an
+address the file captures names its node in the output, as
 [The root of a file](#the-root-of-a-file--and-) describes.
 
 **`@` takes the string right after it, and nothing else.** What follows

@@ -76,11 +76,21 @@ rp-template-copy-sibling-inner	gen	s: {&: @"__FIXTURES__/root_member.aontu"}\ns:
 rp-module	gen	lib: hide(@"__FIXTURES__/root_module.aontu")\nsvc: $.lib.spec & {name: "checkout"}	{"svc":{"name":"checkout","port":8080}}
 rp-module-beside	gen	defaults: {port: 1}\nlib: hide(@"__FIXTURES__/root_module.aontu")\nsvc: $.lib.spec & {name: "checkout"}	{"defaults":{"port":1},"svc":{"name":"checkout","port":8080}}
 
-# A captured path keeps the spelling the file writes.
-rp-capture	gen	a: 9\nv: @"__FIXTURES__/root_capture.aontu"	{"a":9,"v":{"a":1,"q":"$.a"}}
+# A captured path generates the address of its node in the output.
+rp-capture	gen	a: 9\nv: @"__FIXTURES__/root_capture.aontu"	{"a":9,"v":{"a":1,"q":"$.v.a"}}
 
 # The language servers read a file's `$` path where the file landed: the
 # reads of `v.a` hold the file's `$.a` and `.a`, and the entry
 # document's `a` has none from the file.
 rp-refs-file-member	refs	a: 9\nv: @"__FIXTURES__/root_part.aontu"\nz: $.v.a\n	2:6	{"path":["v","a"],"reads":[{"file":"","range":{"end":{"character":8,"line":2},"start":{"character":3,"line":2}}},{"file":"__FIXTURES__/root_part.aontu","range":{"end":{"character":6,"line":1},"start":{"character":3,"line":1}}},{"file":"__FIXTURES__/root_part.aontu","range":{"end":{"character":5,"line":2},"start":{"character":3,"line":2}}}],"writes":[{"file":"__FIXTURES__/root_part.aontu","range":{"end":{"character":4,"line":0},"start":{"character":3,"line":0}}}]}
 rp-refs-entry-key	refs	a: 9\nv: @"__FIXTURES__/root_part.aontu"\nz: $.v.a\n	0:0	{"path":["a"],"reads":[],"writes":[{"file":"","range":{"end":{"character":4,"line":0},"start":{"character":3,"line":0}}}]}
+
+# The lint of ruling 34: vet names each `$` path of a file the run
+# includes below the top, at severity warning, code file_root_path. A
+# file at the top, and a `$$` path, are not named. Columns:
+# name<TAB>vet<TAB>schema<TAB>data<TAB>report.
+rp-lint-key	vet	v: @"__FIXTURES__/root_part.aontu"	{}	{"findings":[{"class":"compat","code":"file_root_path","path":"$.v.b","pointer":"/v/b","severity":"warning","sites":[{"col":4,"file":"__FIXTURES__/root_part.aontu","len":1,"role":"schema","row":2,"src":"$","value":"$.a"}]}],"truncated":false,"verdict":"valid"}
+rp-lint-top	vet	@"__FIXTURES__/root_part.aontu"	{}	{"findings":[],"truncated":false,"verdict":"valid"}
+rp-lint-global	vet	a: 9\nv: @"__FIXTURES__/root_global.aontu"	{}	{"findings":[{"class":"compat","code":"file_root_path","path":"$.v.b","pointer":"/v/b","severity":"warning","sites":[{"col":4,"file":"__FIXTURES__/root_global.aontu","len":1,"role":"schema","row":2,"src":"$","value":"$.a"}]}],"truncated":false,"verdict":"valid"}
+rp-lint-nested	vet	top: 1\nw: @"__FIXTURES__/root_outer.aontu"	{}	{"findings":[{"class":"compat","code":"file_root_path","path":"$.w.in.q","pointer":"/w/in/q","severity":"warning","sites":[{"col":4,"file":"__FIXTURES__/root_inner.aontu","len":1,"role":"schema","row":1,"src":"$","value":"$.p"}]},{"class":"compat","code":"file_root_path","path":"$.w.r","pointer":"/w/r","severity":"warning","sites":[{"col":4,"file":"__FIXTURES__/root_outer.aontu","len":1,"role":"schema","row":3,"src":"$","value":"$.in.q"}]},{"class":"compat","code":"file_root_path","path":"$.w.s","pointer":"/w/s","severity":"warning","sites":[{"col":4,"file":"__FIXTURES__/root_outer.aontu","len":1,"role":"schema","row":4,"src":"$","value":"$.k"}]}],"truncated":false,"verdict":"valid"}
+rp-lint-template	vet	s: {&: @"__FIXTURES__/root_member.aontu"}	s: {m: {k: 1}}	{"findings":[{"class":"compat","code":"file_root_path","path":"$.s.&.x.a","pointer":"/s/&/x/a","severity":"warning","sites":[{"col":8,"file":"__FIXTURES__/root_member.aontu","len":1,"role":"schema","row":1,"src":"$","value":"$.k"}]},{"class":"compat","code":"file_root_path","path":"$.s.&.b","pointer":"/s/&/b","severity":"warning","sites":[{"col":4,"file":"__FIXTURES__/root_member.aontu","len":1,"role":"schema","row":2,"src":"$","value":"$.k"}]}],"truncated":false,"verdict":"valid"}

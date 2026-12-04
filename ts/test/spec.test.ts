@@ -474,8 +474,12 @@ function runRow(row: Omit<Row, 'file'> & { file?: string }): void {
     const opts = golden.opts
     delete golden.opts
 
+    const report = vet(row.src, row.data as string, opts)
+    for (const f of report.findings) {
+      f.sites.forEach((s: any) => s.file = s.file.replaceAll('\\', '/').replace(FIXTURES_DIR, '__FIXTURES__'))
+    }
     Assert.strictEqual(
-      vetGolden(vet(row.src, row.data as string, opts)),
+      vetGolden(report),
       exactJSON(golden),
       `vet report mismatch: ${row.name}`)
   }

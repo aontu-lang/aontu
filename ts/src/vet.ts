@@ -29,6 +29,7 @@ import { genPlain } from './val/genwrite'
 import { relationErrors } from './relation'
 import { cmpCodePoint } from './keyorder'
 import { pointerOf } from './sourcemap'
+import { filedPaths } from './lang'
 
 
 export type VetVerdict = 'valid' | 'invalid' | 'incomplete' | 'error'
@@ -189,6 +190,20 @@ function atPath(at: string): string[] {
 
 function pointed(f: VetFinding, path: any[]): VetFinding {
   return { ...f, pointer: pointerOf(path.map((p: any) => aliasPathSegment(String(p)))) }
+}
+
+
+// The lint of ruling 34: each `$` path of a file included below the top, which reads from where the file landed.
+function filedFindings(docs: any[], prov: Prov): VetFinding[] {
+  return docs.flatMap((doc: any) => filedPaths(doc).map(({ ref, at }) => pointed({
+    code: 'file_root_path',
+    class: codeClass('file_root_path'),
+    severity: 'warning',
+    path: pathText(at),
+    message: ref.canon + ' reads from ' + pathText(ref.froot) +
+      ', where its file is included; $$ reads the global root',
+    sites: [siteOf(ref, prov) as VetSite],
+  }, at)))
 }
 
 
@@ -763,6 +778,8 @@ export function vet(
     schemaUrl, schemaPath: options.schemaPath,
     dataUrl, dataPath: options.dataPath,
   }
+  const rootLint = filedFindings(
+    [aontu.parse(schemaSrc, schemaOpts, aontu.ctx({ collect: true })), dataVal], prov)
 
   let coverage: VetCoverage | undefined
   if (true === options.coverage) {
@@ -907,7 +924,7 @@ export function vet(
     }
   }
 
-  findings.push(...lintFindings)
+  findings.push(...lintFindings, ...rootLint)
   for (const { val, path } of collectDeprecations(unified)) {
     const v: any = val
     // The same file/role projection sitesOf makes: the url as stamped

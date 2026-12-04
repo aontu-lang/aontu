@@ -1,0 +1,49 @@
+# An address in the output is global: part 8 of the language refinement
+# plan, task RP3, issue #884, ruling 35. A captured path or a relation's
+# address written with `$` in an included file generates the address of
+# its node in the output: the place the file landed joined to the written
+# segments. A `$$` path is the global address already, a relative one
+# names its node from where it stands, and a template's member names the
+# member. Every expected value here was obtained by running both engines.
+# Columns: name<TAB>mode<TAB>src<TAB>expect
+
+# root_addr.aontu holds `a: {}` and `q: relate() & path($.a)`.
+ra-top	gen	@"__FIXTURES__/root_addr.aontu"	{"a":{},"q":"$.a"}
+ra-key	gen	v: @"__FIXTURES__/root_addr.aontu"	{"v":{"a":{},"q":"$.v.a"}}
+ra-key-beside	gen	a: {}\nv: @"__FIXTURES__/root_addr.aontu"	{"a":{},"v":{"a":{},"q":"$.v.a"}}
+ra-nested	gen	w: {v: @"__FIXTURES__/root_addr.aontu"}	{"w":{"v":{"a":{},"q":"$.w.v.a"}}}
+ra-key-canon	canon	v: @"__FIXTURES__/root_addr.aontu"	{"v":{"a":{},"q":relate()&path($.v.a)}}
+ra-missing	errc	v: @"__FIXTURES__/root_addr_missing.aontu"	rel_unresolved
+ra-missing-spelt	err	v: @"__FIXTURES__/root_addr_missing.aontu"	at path $.v.q
+
+# Each form of a captured path, under a key beside an entry `a`.
+ra-forms	gen	a: 2\nv: @"__FIXTURES__/root_addr_forms.aontu"	{"a":2,"v":{"a":1,"g":"$.a","p":"$.v.a","r":".a","s":"$.v.a","x":{"y":"..a"}}}
+ra-forms-top	gen	@"__FIXTURES__/root_addr_forms.aontu"	{"a":1,"g":"$.a","p":"$.a","r":".a","s":"$.a","x":{"y":"..a"}}
+
+# An include in a spread's template: each member's address names the
+# member, and a copy out of a member keeps naming it, as a copy the file
+# takes at the template's stage does. root_addr_copy.aontu copies `b`
+# by `$.b` and `.b`.
+ra-template	gen	s: {&: @"__FIXTURES__/root_addr.aontu"}\ns: {m: {}, n: {}}	{"s":{"m":{"a":{},"q":"$.s.m.a"},"n":{"a":{},"q":"$.s.n.a"}}}
+ra-template-copy	gen	s: {&: @"__FIXTURES__/root_addr.aontu"}\ns: {m: {}, n: {}}\nw: $.s.n	{"s":{"m":{"a":{},"q":"$.s.m.a"},"n":{"a":{},"q":"$.s.n.a"}},"w":{"a":{},"q":"$.s.n.a"}}
+ra-template-nested	gen	s: {&: {&: @"__FIXTURES__/root_addr.aontu"}}\ns: {x: {m: {}}, y: {n: {}}}	{"s":{"x":{"m":{"a":{},"q":"$.s.x.m.a"}},"y":{"n":{"a":{},"q":"$.s.y.n.a"}}}}
+ra-template-copy-inside	gen	s: {&: @"__FIXTURES__/root_addr_copy.aontu"}\ns: {m: {}, n: {}}	{"s":{"m":{"a":{},"b":{"q":"$.s.m.a"},"c":{"q":"$.s.m.a"},"d":{"q":"$.s.m.a"}},"n":{"a":{},"b":{"q":"$.s.n.a"},"c":{"q":"$.s.n.a"},"d":{"q":"$.s.n.a"}}}}
+ra-template-copy-template	gen	s: {&: @"__FIXTURES__/root_addr.aontu"}\ns: {m: {}, n: {}}\nz: {&: $.s.m}\nz: {u: {}}	{"s":{"m":{"a":{},"q":"$.s.m.a"},"n":{"a":{},"q":"$.s.n.a"}},"z":{"u":{"a":{},"q":"$.s.m.a"}}}
+
+# A relation map of paths, a relative path beside it, and its edges.
+ra-map	gen	v: @"__FIXTURES__/root_addr_map.aontu"	{"v":{"auth":{},"db":{},"svc":{"login":"..auth","uses":{"login":"..auth","store":"$.v.db"}}}}
+ra-map-graph	graph	v: @"__FIXTURES__/root_addr_map.aontu"	{"edges":[{"from":"$.v.svc","key":"login","to":"$.v.auth","at":"$.v.svc.login"},{"from":"$.v.svc","key":"uses","to":"$.v.auth","at":"$.v.svc.uses.login"},{"from":"$.v.svc","key":"uses","to":"$.v.db","at":"$.v.svc.uses.store"}]}
+
+# acyclic() and inverse() across an included file.
+ra-graph	gen	v: @"__FIXTURES__/root_addr_graph.aontu"	{"v":{"n":{"a":{"back":"$.v.n.b"},"b":{"next":"$.v.n.a"}}}}
+ra-graph-key	gens	v: @"__FIXTURES__/root_addr_graph.aontu"\nv: n: b: next: gen("key")	{"v":{"n":{"a":{"back":"$.v.n.b"},"b":{"next":"a"}}}}
+ra-graph-edges	graph	v: @"__FIXTURES__/root_addr_graph.aontu"	{"edges":[{"from":"$.v.n.a","key":"back","to":"$.v.n.b","at":"$.v.n.a.back"},{"from":"$.v.n.b","key":"next","to":"$.v.n.a","at":"$.v.n.b.next"}]}
+ra-graph-reaches	reaches	v: @"__FIXTURES__/root_addr_graph.aontu"	{"ask":{"from":"$.v.n.b","to":"$.v.n.a"},"path":["$.v.n.b","$.v.n.a"],"verdict":"reaches"}
+
+# A `$$` address is global already.
+ra-global	gen	top: {}\nv: @"__FIXTURES__/root_addr_global.aontu"	{"top":{},"v":{"a":{},"q":"$.top","r":"$.v.a"}}
+
+# A captured path in a pack's template, and in a relation's template.
+ra-pack	gen	v: @"__FIXTURES__/root_addr_pack.aontu"	{"v":{"links":{"x":"$.v.xs.x","y":"$.v.xs.x"},"xs":{"x":{},"y":{}}}}
+ra-relate-template	gen	v: @"__FIXTURES__/root_addr_tpl.aontu"\nv: kind: "box"	{"v":{"items":{"x":{"kind":"box","size":1}},"kind":"box","shape":{"size":1},"t":"$.v.items.x","u":"$.v.items.x"}}
+ra-relate-template-members	gen	s: {&: @"__FIXTURES__/root_addr_tpl.aontu"}\ns: {m: {kind: "box"}, n: {kind: "tin"}}	{"s":{"m":{"items":{"x":{"kind":"box","size":1}},"kind":"box","shape":{"size":1},"t":"$.s.m.items.x","u":"$.s.m.items.x"},"n":{"items":{"x":{"kind":"tin","size":1}},"kind":"tin","shape":{"size":1},"t":"$.s.n.items.x","u":"$.s.n.items.x"}}}
