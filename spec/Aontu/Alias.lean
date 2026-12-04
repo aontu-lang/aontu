@@ -272,11 +272,22 @@ def Val.isUnread : Val → Bool
   | .path p => namedPath p
   | _ => false
 
+/-- Whether a term is a call still to be made, a `filter` among them,
+but a call whose value holds its argument, which a seal reads through
+(`Val.argOf`). A seal can't know the keys the value will declare, so it
+stops at one, and a bare `close()` at its place waits for it
+(`Val.makesHere`, ruling 121). -/
+def Val.isMaker : Val → Bool
+  | .call f _ => !f.landsArg
+  | .filter _ _ => true
+  | _ => false
+
 /-- What the seal adds to some conjuncts, within `f` levels: for a
 selection among them, the selection of the restrictions of its results,
 each met with the other conjuncts; and nothing at a level where a
-conjunct is held open or is a choice, a disjunction or a lone preference
-(`Val.isNode`): the seal stops at one, and a directive beside one reaches
+conjunct is held open, is a choice, a disjunction or a lone preference
+(`Val.isNode`), or is a call still to be made (`Val.isMaker`): the seal
+stops at one, and a directive beside a choice reaches
 each of its arms (`Val.folds`). The seal on a value that arrives sealed
 (`t`, ruling 119) holds a list's template too, by the keys the templates
 among the conjuncts declare, and waits at a level where a path no round
@@ -291,7 +302,7 @@ def restrictF (t : Bool) : ℕ → List Val → Val
       .select s (arms.map fun a => (a.1, restrictF t f (a.2 :: others)))
         (d.map fun x => restrictF t f (x :: others))
     | _ =>
-      if cs.any Val.heldOpen || cs.any Val.isNode || (t && cs.any Val.isUnread) then .any
+      if cs.any Val.heldOpen || cs.any Val.isNode || cs.any Val.isMaker || (t && cs.any Val.isUnread) then .any
       else if cs.any isMapLit then
         .map ((declaredKeys cs).map fun k => (k, true, restrictF t f (valuesAt k cs))) none true
       else if cs.any isListLit then
@@ -1124,17 +1135,54 @@ def Val.bare : Val → Bool
   | _ => false
 
 mutual
+/-- Whether a term standing at a place holds, at the place's own level,
+a call still to be made (`Val.isMaker`): through meets, riders, links,
+the calls whose value holds their argument, and a selection's results.
+A bare `close()` seals what the call makes at its place (ruling 121),
+whose keys it can't know yet, so it waits for it, as it waits for a
+path (`Val.unreadHere`). -/
+def Val.makesHere : Val → Bool
+  | .call f args => if f.landsArg then makesHereArgs args else true
+  | .filter _ _ => true
+  | .select _ arms d => makesHerePairs arms || makesHereSpread d
+  | .meet a b => a.makesHere || b.makesHere
+  | .ride _ v _ => v.makesHere
+  | .link v _ => v.makesHere
+  | _ => false
+termination_by structural v => v
+
+def makesHereArgs : List Val → Bool
+  | [x] => x.makesHere
+  | _ => false
+termination_by structural xs => xs
+
+def makesHerePairs : List (Val × Val) → Bool
+  | [] => false
+  | (_, r) :: ps => r.makesHere || makesHerePairs ps
+termination_by structural ps => ps
+
+def makesHereSpread : Option Val → Bool
+  | none => false
+  | some x => x.makesHere
+termination_by structural d => d
+end
+
+mutual
 /-- A term with each seal that waited for a path applied where the term
 stands (ruling 98): a bare `close()` left over a value (`Val.atPlace`),
 which a path's copy of the place carries, read as that value met with
 the seal its terms take (`closeSeal`), so that the copy is sealed with
 the keys its paths, read by then, declare, and writes no directive where
-it lands. Through meets, riders and links, members, elements, spreads,
-arms, a preference's value, and the arguments of the calls whose value
-holds its argument. -/
+it lands. Over a value that still holds a call to be made at its own
+level (`Val.makesHere`, ruling 121) the directive is written beside the
+value again, and waits where the copy stands. Through meets, riders and
+links, members, elements, spreads, arms, a preference's value, and the
+arguments of the calls whose value holds its argument. -/
 def Val.settle : Val → Val
   | .ride k v r =>
-    if k == .seals && !v.bare then .meet v.settle (closeSeal [v.settle]) else .ride k v.settle r
+    if k == .seals && !v.bare then
+      if v.settle.makesHere then .meet v.settle (.ride .seals .any []) else .meet v.settle (closeSeal [v.settle])
+    else .ride k v.settle r
   | .meet a b => .meet a.settle b.settle
   | .link v t => .link v.settle t
   | .map fs s c => .map (settleFields fs) (settleSpread s) c
@@ -1415,12 +1463,18 @@ open there. A bare `close()` seals the value its place ends up with
 own level the seal waits whole, the directive left on the term, and
 where one stands beneath it the directive is left beside the seal the
 terms take so far: a copy a path takes of the place carries it, and
-`Val.settle` applies it where the copy stands. -/
+`Val.settle` applies it where the copy stands. It seals what a call
+makes at its place too (ruling 121), so where a call still to be made
+stands at the place's own level (`Val.makesHere`) the place's directives
+are left on the term, a bare `open()` among them, and are read again
+once the call is made (`Val.directed`, read again by `Decls.readR`). -/
 def Val.atPlace (all : List Val) (w : Val) : Val :=
   let lift := all.any (Val.directs .lifts)
   let w' := if lift then Val.ride .opened w.unseal [] else w
   if all.any (Val.directs .seals) then
-    if !lift && all.any Val.unreadHere then .meet w' (.ride .seals .any [])
+    if all.any Val.makesHere then
+      .meet (if lift then .meet w (.ride .lifts .any []) else w) (.ride .seals .any [])
+    else if !lift && all.any Val.unreadHere then .meet w' (.ride .seals .any [])
     else if !lift && all.any Val.holdsUnread then
       .meet (.meet w' (closeSeal (if lift then all.map fun t => .ride .opened t [] else all)))
         (.ride .seals .any [])
@@ -1560,14 +1614,18 @@ def exceptKeys (ks : List String) (x : Val) : Val :=
 /-- A spread's template `t` written at the place the templates `all`
 share, its places beneath read already (`w`): as `Val.directedAt` reads
 a term, the seal, or the disjunction a place that folds reads as, for
-the members of no key in `ks` alone (`exceptKeys`). -/
+the members of no key in `ks` alone (`exceptKeys`), the directives left
+on the template where a call still to be made stands at its own level
+(`Val.makesHere`), as `Val.atPlace` leaves them. -/
 def Val.directedSpread (rd : Val → Val) (ks : List String) (all : List Val) (t w : Val) : Val :=
   if Val.folds all then (if Val.leads all t then exceptKeys ks (foldPlace rd all) else .any)
   else
     let lift := all.any (Val.directs .lifts)
     let w' := if lift then Val.ride .opened w.unseal [] else w
     if all.any (Val.directs .seals) then
-      .meet w' (exceptKeys ks (closeSeal (if lift then all.map fun t => .ride .opened t [] else all)))
+      if all.any Val.makesHere then
+        .meet (if lift then .meet w (.ride .lifts .any []) else w) (.ride .seals .any [])
+      else .meet w' (exceptKeys ks (closeSeal (if lift then all.map fun t => .ride .opened t [] else all)))
     else w'
 
 mutual
@@ -2023,12 +2081,15 @@ theorem Val.settle_unguardedRefs : ∀ (v : Val) {n : String}, n ∈ v.settle.un
     simp only [Val.settle] at h
     simp only [Val.unguardedRefs]
     split at h
-    · simp only [Val.unguardedRefs, List.mem_append] at h
-      rcases h with h | h
-      · exact Val.settle_unguardedRefs v h
-      · obtain ⟨t, ht, hn⟩ := closeSeal_unguardedRefs h
-        rw [List.mem_singleton.mp ht] at hn
-        exact Val.settle_unguardedRefs v hn
+    · split at h
+      · simp only [Val.unguardedRefs, List.mem_append, List.not_mem_nil, or_false] at h
+        exact Val.settle_unguardedRefs v h
+      · simp only [Val.unguardedRefs, List.mem_append] at h
+        rcases h with h | h
+        · exact Val.settle_unguardedRefs v h
+        · obtain ⟨t, ht, hn⟩ := closeSeal_unguardedRefs h
+          rw [List.mem_singleton.mp ht] at hn
+          exact Val.settle_unguardedRefs v hn
     · simp only [Val.unguardedRefs] at h
       exact Val.settle_unguardedRefs v h
   | .meet a b, n, h => by
@@ -2331,17 +2392,24 @@ theorem Val.atPlace_unguardedRefs {all : List Val} {w : Val} {n : String}
   · rw [if_pos hs] at h
     split at h
     · rcases List.mem_append.mp h with h | h
-      · exact .inl (hw h)
+      · split at h
+        · simp only [Val.unguardedRefs, List.mem_append, List.not_mem_nil, or_false] at h
+          exact .inl h
+        · exact .inl h
       · simp [Val.unguardedRefs] at h
     · split at h
       · rcases List.mem_append.mp h with h | h
+        · exact .inl (hw h)
+        · simp [Val.unguardedRefs] at h
+      · split at h
+        · rcases List.mem_append.mp h with h | h
+          · rcases List.mem_append.mp h with h | h
+            · exact .inl (hw h)
+            · exact .inr (hc h)
+          · simp [Val.unguardedRefs] at h
         · rcases List.mem_append.mp h with h | h
           · exact .inl (hw h)
           · exact .inr (hc h)
-        · simp [Val.unguardedRefs] at h
-      · rcases List.mem_append.mp h with h | h
-        · exact .inl (hw h)
-        · exact .inr (hc h)
   · rw [if_neg hs] at h
     exact .inl (hw h)
 
@@ -3323,7 +3391,9 @@ theorem Val.CheckableA.settle : ∀ {v : Val}, v.CheckableA → v.settle.Checkab
   | ride _ ih =>
     simp only [Val.settle]
     split
-    · exact .meet ih (closeSeal_checkableA fun t ht => by rw [List.mem_singleton.mp ht]; exact ih)
+    · split
+      · exact .meet ih (.ride .any)
+      · exact .meet ih (closeSeal_checkableA fun t ht => by rw [List.mem_singleton.mp ht]; exact ih)
     · exact .ride ih
   | link _ ht ih _ => simp only [Val.settle]; exact .link ih ht
   | @call f args ha iha =>
@@ -3558,10 +3628,15 @@ theorem Val.atPlace_checkableA {all : List Val} {w : Val} (hall : ∀ t ∈ all,
   by_cases hs : all.any (Val.directs .seals) = true
   · rw [if_pos hs]
     split
-    · exact .meet hw' (.ride .any)
+    · refine .meet ?_ (.ride .any)
+      split
+      · exact .meet hw (.ride .any)
+      · exact hw
     · split
-      · exact .meet (.meet hw' hseal) (.ride .any)
-      · exact .meet hw' hseal
+      · exact .meet hw' (.ride .any)
+      · split
+        · exact .meet (.meet hw' hseal) (.ride .any)
+        · exact .meet hw' hseal
   · rw [if_neg hs]; exact hw'
 
 theorem flattenArm_checkableA {p : ℕ × Val} (hp : p.2.CheckableA) :
@@ -3897,7 +3972,13 @@ theorem Val.directedSpread_checkableA {rd : Val → Val} (hrd : ∀ x, x.Checkab
     · exact .any
   · dsimp only
     by_cases hs : all.any (Val.directs .seals) = true
-    · rw [if_pos hs]; exact .meet hw' (exceptKeys_checkableA hseal)
+    · rw [if_pos hs]
+      split
+      · refine .meet ?_ (.ride .any)
+        split
+        · exact .meet hw (.ride .any)
+        · exact hw
+      · exact .meet hw' (exceptKeys_checkableA hseal)
     · rw [if_neg hs]; exact hw'
 
 section

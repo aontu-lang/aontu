@@ -6940,8 +6940,32 @@ copies it sealed: with `c: $.a`, `vet` refuses data that adds a key to
 `c`, and `c: open() & $.a` lifts the seal. This is ruling 98, and rows
 sv0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold
 both engines and the definition to it. Both engines still leave a
-member open that arrives by a path beneath the sealed place, and a
-`match` beside the directive, which #1128 tracks.
+member open that arrives by a path beneath the sealed place, which
+#1128 tracks.
+
+A bare `close()` seals what a call makes at the place the same way.
+Beside `each`, `pack`, `apply`, `maybe`, `filter`, `sort`, `pick`, `at`,
+`emit` or `match`, it waits for what the call makes and seals it with
+the other terms at the place:
+
+```aontu
+a: close() & each([1], { x:1 })
+```
+
+`vet` admits `{"a": [{"x": 1}]}` here and refuses a key more in the
+element and an element more. The directive can stand on either side of
+the call or in a statement of its own. A literal beside the call adds
+its keys before the seal sets, so `a: close() & each([1], {x: 1}) &
+[{z: 3}]` admits `[{"x": 1, "z": 3}]`. The directive seals a `match`
+that reads its own place with the arm it takes: `a: close() & {kind:
+string} & match($.a.kind, "p", {p: 1}, {q: 2})` admits `{"kind": "p",
+"p": 1}` and refuses the other arm's key. A bare `open()` at the place, or
+`open(v)` around the call or its template, lifts the seal from the
+members and leaves the length. Rows sb0 and se0 on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
+and the definition to it. A call a level beneath the sealed place,
+`a: close() & {m: each([1], {x: 1})}`, is still left open, which
+#1182 tracks.
 
 **A type is closed for its instances.** A copy of a `type()`-marked
 value taken by reference is an instance, and adds nothing at any depth,

@@ -105,6 +105,8 @@ class AontuContext {
 
   _armAt?: Map<string, [Val, Val | undefined, boolean]>
 
+  _besideAt?: Map<string, [Val | undefined, Val | undefined]>
+
   budget: {
     passes: number, revisits: number, depth: number, alias: number,
     trials: number, range: number
@@ -214,6 +216,15 @@ class AontuContext {
     ctx._armAt = new Map(this._armAt)
     ctx._armAt.set(path.join('\u0000'),
       [arm, true === peer?.isTop ? undefined : peer, true === own])
+    return ctx
+  }
+
+  // What a selection reads beside itself at its place: the data its terms are held apart from, and a literal among them.
+  holdBeside(path: string[], data?: Val, lit?: Val): AontuContext {
+    const ctx = Object.create(this)
+    const key = path.join('\u0000')
+    const was = this._besideAt?.get(key)
+    ctx._besideAt = new Map(this._besideAt).set(key, [data ?? was?.[0], lit])
     return ctx
   }
 

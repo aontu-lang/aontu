@@ -3680,12 +3680,15 @@ theorem termElems_filled : ∀ xs : List Data, Data.wfAll xs = true → filledIt
 end
 
 /-- How a document reads: its term expanded and filled, with its
-selections made and each key placed, the document standing at the top. -/
-def Decls.readR (ds : Decls) (S : Val) : Val := resolveD ds none (some []) (ds.read S).filled
+selections made and each key placed, the document standing at the top,
+and the directives on its places read again (`Val.directed`), so that a
+bare `close()` seals what a call makes at its place (ruling 121), and
+one a call's template writes seals where the template lands. -/
+def Decls.readR (ds : Decls) (S : Val) : Val := (resolveD ds none (some []) (ds.read S).filled).directed
 
 /-- How a document reads with its keys as written: the root its paths
 read, so that a key a path reaches reads where the path lands. -/
-def Decls.readU (ds : Decls) (S : Val) : Val := resolveD ds none none (ds.read S).filled
+def Decls.readU (ds : Decls) (S : Val) : Val := (resolveD ds none none (ds.read S).filled).directed
 
 mutual
 /-- Whether a term in normal form holds a spread whose template has a
@@ -5649,7 +5652,8 @@ theorem resolveD_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.Checkable
 theorem readR_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈ ds → d.2.CheckableA) (hS : S.CheckableA) :
     (ds.readR S).CheckableA := by
   unfold Decls.readR
-  exact resolveD_checkableA hb (filled_checkableA (expand_checkableA hb hS)) fun _ h => nomatch h
+  exact Val.directed_checkableA
+    (resolveD_checkableA hb (filled_checkableA (expand_checkableA hb hS)) fun _ h => nomatch h)
 
 /-- A document read against data reads to a term the checker can read
 wherever the document alone does. -/
@@ -5662,7 +5666,8 @@ written, as a term it can read too. -/
 theorem readU_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈ ds → d.2.CheckableA) (hS : S.CheckableA) :
     (ds.readU S).CheckableA := by
   unfold Decls.readU
-  exact resolveD_checkableA hb (filled_checkableA (expand_checkableA hb hS)) fun _ h => nomatch h
+  exact Val.directed_checkableA
+    (resolveD_checkableA hb (filled_checkableA (expand_checkableA hb hS)) fun _ h => nomatch h)
 
 /-- The first pattern the scrutinee's value satisfies selects its result. -/
 theorem selectArm_first {ds : Decls} {x : Data} {p r : Val} {arms : List (Val × Val)} {d : Option Val}

@@ -2,7 +2,10 @@
 
 package aontu
 
-import "strings"
+import (
+	"maps"
+	"strings"
+)
 
 // Ctx carries unification state: the root Val (for path resolution,
 // once references are ported) and the collected error list.
@@ -67,7 +70,13 @@ type Ctx struct {
 	// The arm a disjunction holds at a path, with the peer it meets
 	// (Decls.armChosen in spec/Aontu/Paths.lean).
 	armAt map[string]heldArm
+
+	// What a selection reads beside itself at its place.
+	besideAt map[string]besideTerms
 }
+
+// The data a place's own terms are held apart from, and a literal among them.
+type besideTerms struct{ data, lit Val }
 
 type heldArm struct {
 	arm, peer Val
@@ -85,6 +94,21 @@ func (c *Ctx) holdArm(path []string, arm, peer Val, own bool, fn func() Val) Val
 	}
 	c.armAt[strings.Join(path, "\x00")] = heldArm{arm, peer, own}
 	defer func() { c.armAt = saved }()
+	return fn()
+}
+
+func (c *Ctx) holdBeside(path []string, data, lit Val, fn func() Val) Val {
+	saved := c.besideAt
+	key := strings.Join(path, "\x00")
+	if nil == data {
+		data = saved[key].data
+	}
+	c.besideAt = maps.Clone(saved)
+	if nil == c.besideAt {
+		c.besideAt = map[string]besideTerms{}
+	}
+	c.besideAt[key] = besideTerms{data, lit}
+	defer func() { c.besideAt = saved }()
 	return fn()
 }
 

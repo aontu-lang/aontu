@@ -539,11 +539,15 @@ func stagedDrive(ctx *Ctx, f *FuncVal, base []string) bool {
 // or no data could change the arm it takes (ruling 87).
 func matchDrive(ctx *Ctx, f *FuncVal, base []string, peer Val) bool {
 	idx := stagedArgIdx(f)
+	beside := ctx.besideAt[strings.Join(f.path, "\x00")]
+	if nil == peer || isTop(peer) {
+		peer = beside.data
+	}
 	drive := func(at []int, own bool) (ok bool) {
 		if !own || nil == peer || isTop(peer) {
 			return stagedDriveAt(ctx, f, base, at)
 		}
-		ctx.holdArm(f.path, peer, nil, true, func() Val { ok = stagedDriveAt(ctx, f, base, at); return nil })
+		ctx.holdArm(f.path, peer, beside.lit, true, func() Val { ok = stagedDriveAt(ctx, f, base, at); return nil })
 		return ok
 	}
 	var scrut Val
@@ -551,7 +555,7 @@ func matchDrive(ctx *Ctx, f *FuncVal, base []string, peer Val) bool {
 		scrut = cloneAt(f.peg[0], f.peg[0].vpath(), true)
 	}
 	ready := drive(idx[:1], true)
-	open := ready && !generates(f.peg[0])
+	open := ready && (!generates(f.peg[0]) || (!ctx.settle && defaulted(f.peg[0])))
 	for _, i := range idx[1:] {
 		ready = drive([]int{i}, readsPlace(f.peg[i], f.path)) && ready
 	}
@@ -610,6 +614,25 @@ func generates(v Val) bool {
 		return true
 	}
 	return v.Nil() || isAbsent(v)
+}
+
+// defaulted: a default the data could still replace, so the scrutinee is read again until the document settles.
+func defaulted(v Val) bool {
+	s := effectiveScrutinee(v)
+	if s != v {
+		return true
+	}
+	switch t := s.(type) {
+	case *MapVal:
+		for _, k := range t.keys {
+			if defaulted(t.peg[k]) {
+				return true
+			}
+		}
+	case *ListVal:
+		return slices.ContainsFunc(t.peg, defaulted)
+	}
+	return false
 }
 
 func stagedDriveAt(ctx *Ctx, f *FuncVal, base []string, idx []int) bool {

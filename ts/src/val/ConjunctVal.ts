@@ -13,7 +13,7 @@ import {
 import { AontuContext } from '../ctx'
 
 import { makeNilErr } from '../err'
-import { rideOn, unite } from '../unify'
+import { drives, rideOn, unite } from '../unify'
 import { rides } from '../rider'
 
 import {
@@ -108,12 +108,17 @@ class ConjunctVal extends JunctionVal {
       newhide = this.peg[vI].mark.hide || newhide
     }
 
+    const data = this.peg.find((t: any) => true === t.isData)
+    const lit = this.peg.some(selects) ? this.peg.find((t: any) => isBag(t) && true !== t.isData) : undefined
+    const beside = undefined === data && undefined === lit ? ctx : ctx.holdBeside(this.path, data, lit)
+
     for (let vI = 0; vI < this.peg.length; vI++) {
       this.peg[vI].mark.type = newtype
       this.peg[vI].mark.hide = newhide
 
+      const octx = true === (this.peg[vI] as any).own || selects(this.peg[vI]) ? beside : ctx
       upeer[vI] = (this.peg[vI].done && peer.isTop) ? this.peg[vI] :
-        unite(te ? ctx.clone({ explain: ec(te, 'OWN') }) : ctx, this.peg[vI], peer, 'cj-own')
+        unite(te ? octx.clone({ explain: ec(te, 'OWN') }) : octx, this.peg[vI], peer, 'cj-own')
 
       upeer[vI].mark.type = newtype = newtype || upeer[vI].mark.type
       upeer[vI].mark.hide = newhide = newhide || upeer[vI].mark.hide
@@ -155,6 +160,23 @@ class ConjunctVal extends JunctionVal {
       }
 
       else if (t1.isRef && !(t0.isRef)) {
+        outvals.push(t0)
+        t0 = t1
+      }
+
+      // A close() a term that is no bag would drop seals the bag met before it, or waits for one to come.
+      else if (closes(t1) && !bagOrDrives(t0)) {
+        const bagI = outvals.map(isBag).lastIndexOf(true)
+        if (0 <= bagI) {
+          outvals[bagI] = unite(ctx, outvals[bagI], t1, 'cj-seal')
+        }
+        else if (outvals.some(pending)) {
+          outvals.push(t0)
+          t0 = t1
+        }
+      }
+
+      else if (closes(t0) && !bagOrDrives(t1) && outvals.some(pending)) {
         outvals.push(t0)
         t0 = t1
       }
@@ -224,7 +246,7 @@ class ConjunctVal extends JunctionVal {
 
   // A directive's seal covers the place's own terms, not the data's (decision 44): they meet first.
   apart(peer: Val, ctx: AontuContext): Val | undefined {
-    if (this.peg.some((t: Val) => t.isRef)) {
+    if (this.peg.some(pending)) {
       this.own = true
       const out = this.place(new ConjunctVal({ peg: [this, peer] }, ctx))
       out.dc = this.dc + 1
@@ -285,6 +307,18 @@ function sameTerms(cj: any, t0: Val, t1: Val): boolean {
 
 const bareDirective = (t: any): boolean =>
   (true === t.isCloseFunc || true === t.isOpenFunc) && 0 === t.peg.length
+
+const isBag = (t: any): boolean => true === t.isMap || true === t.isList
+
+const closes = (t: any): boolean => true === t.isSeal && t.closed
+
+const selects = (t: any): boolean => true === t.isMatchFunc && true !== t.done
+
+const bagOrDrives = (t: any): boolean => isBag(t) || true === t.isSeal || true === t.isTop || drives(t)
+
+// A path or a call whose value is still to come, which a seal at its place waits for (ruling 121).
+const pending = (t: any): boolean =>
+  true === t.isRef || (true === t.isFunc && !bareDirective(t) && DONE !== t.dc)
 
 // A bare directive still to fold, or a bag one sealed.
 const sealish = (t: any): boolean =>

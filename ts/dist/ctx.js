@@ -74,6 +74,14 @@ class AontuContext {
         ctx._armAt.set(path.join('\u0000'), [arm, true === peer?.isTop ? undefined : peer, true === own]);
         return ctx;
     }
+    // What a selection reads beside itself at its place: the data its terms are held apart from, and a literal among them.
+    holdBeside(path, data, lit) {
+        const ctx = Object.create(this);
+        const key = path.join('\u0000');
+        const was = this._besideAt?.get(key);
+        ctx._besideAt = new Map(this._besideAt).set(key, [data ?? was?.[0], lit]);
+        return ctx;
+    }
     holds(keyed) {
         this._keyed.set(this.pathstr, keyed);
     }

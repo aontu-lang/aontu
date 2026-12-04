@@ -11,15 +11,15 @@ and the merged pull requests stay current, and this note does not.
 
 ## Where it stands
 
-- **Shared rows generated from the definition:** 44,058 of the 56,355
+- **Shared rows generated from the definition:** 44,604 of the 57,068
   rows in `test/spec/*.tsv` (78.2 %) are written by the oracle into the
   fourteen `test/spec/def-*.tsv` files, and both engines answer every
   one as the definition does. The ledger, `spec/ledger.tsv`, is empty.
   The share falls a little whenever engine work adds hand-written rows
   faster than the definition adds generated ones.
-- **The definition:** 26 modules in `spec/Aontu/`, 37,700 lines and
-  1,260 theorems, none resting on `sorry`. The oracle is
-  `spec/Oracle.lean` and 59 modules in `spec/Oracle/`, 16,525 lines.
+- **The definition:** 26 modules in `spec/Aontu/`, 38,231 lines and
+  1,276 theorems, none resting on `sorry`. The oracle is
+  `spec/Oracle.lean` and 62 modules in `spec/Oracle/`, 16,928 lines.
 - **The phases:** P0, P1, P3, P4 and P6 are marked landed. P5 and P7
   to P12 are partial. P2's row carries no status word; what is left of
   it is the seal gaps in the README's list, #1123, #1128, #1156 and
@@ -313,8 +313,8 @@ rulings 113 to 115. All three are built.
 Building the rulings above left seven questions, and ruling 97 needed
 three choices before it could be built. Each was ruled on 2026-12-03
 as recommended, and each is in the plan's §7: ruling 97's choices
-under 97, and the rest as rulings 119 to 125. Rulings 97 and 119 are
-built, and rulings 120 to 125 aren't yet.
+under 97, and the rest as rulings 119 to 125. Rulings 97 and 119 to
+121 are built, and rulings 122 to 125 aren't yet.
 
 | Question | Ruled | Who moves |
 |---|---|---|
@@ -322,11 +322,23 @@ built, and rulings 120 to 125 aren't yet.
 | #997, what a direct meet is | only the operands of one written `&` chain, parentheses included; two maps' members at one key, and a template's `open()` over a member's `close()`, stay valid | both engines and the definition: built, the definition as the reader's rule, `Val.readSeals` in `spec/Aontu/Clash.lean` |
 | #1124, a spread's template that arrives by a name or a path under `close()` | sealed however it arrives, as a member is; `open(%T)` keeps one open | both engines and the definition: built, the definition as the rider `sealed`, which `Rider.reads` meets with `Val.arrived`, with rows sw0 on of `def-path.tsv`; the hash form writes the seal, `subsume` compares it, and the JSON Schema export writes it or reports it lost; #1169 is the definition's gap for a key-reading template in a name's body |
 | #1118, `upper` over a default a meet folds away | by value, ruling 113 carried to the calls on text | both engines and the definition: built, every argument of every call on text read through `Val.text?` and `Val.operand`, with rows tv0 on of `def-path.tsv`; rows po138 to po140 and ov114 to ov116 moved, and po135 to po137, a written choice, stay |
-| #1128, its third item: a generator beside a bare `close()` | it seals what the generator makes | both engines and the definition |
+| #1128, its third item: a generator beside a bare `close()` | it seals what the generator makes | both engines and the definition: built, the definition by leaving the directives on a term that still holds a call to make (`Val.makesHere` in `spec/Aontu/Alias.lean`) and reading them again once the calls are made, each engine by holding the seal until its place has a map or a list, with rows sb0 and se0 on of `def-path.tsv` and the `vet-directive` rows of `vet.tsv`; a `match` beside the directive, #1128's second item, came with it in both engines; a generator beneath the sealed place is ruling 128 below, and #1183, #1184 and #1185 are three older differences found on the way |
 | #1134, a field of a node inside a disjunction, in `view` | what generation writes: a default's value, or the value every arm holds | both engines, for every option that names a field |
 | #1147, a generator's template in a `match` result not taken | a template nothing instantiates is left unread | the definition |
 | #1142, a path into a place whose `match` the schema leaves to the data | the place holds what its siblings and the match's results supply; a path nothing supplies whatever the data is stays the schema's `error` | the definition for the first, both engines for the second |
 | #1143, a disjunction inside a `match` result | read as a member's: an arm whose path names nothing drops out | the definition |
+
+## What the maintainer ruled on 2026-12-04
+
+Building rulings 119 and 121 left three questions, ruled on
+2026-12-04 and in the plan's §7 as rulings 128 to 130. The second went
+otherwise than recommended. None is built yet.
+
+| Question | Ruled | Who moves |
+|---|---|---|
+| #1182, a generator beneath a place a bare `close()` seals: `a: close() & {m: each([1], {x: 1})}` | it seals them: a bare `close()` seals its place at every depth, whatever made the value there | both engines and the definition; a `match` and a path beneath a sealed place, #1128's first item, are both engines' to move under the same words |
+| #1164, two templates at one bag that share no value: `a: [&: integer] & [&: string]` | the schema is an error wherever it stands, as both engines read it | the definition |
+| #1171, the JSON Schema export of a path to a key the data can give | the export reports a loss | both engines |
 
 ## How the work is done here
 

@@ -2553,12 +2553,18 @@ open there. A bare `close()` seals the value its place ends up with
 own level the seal waits whole, the directive left on the term, and
 where one stands beneath it the directive is left beside the seal the
 terms take so far: a copy a path takes of the place carries it, and
-`Val.settle` applies it where the copy stands. -/
+`Val.settle` applies it where the copy stands. It seals what a call
+makes at its place too (ruling 121), so where a call still to be made
+stands at the place's own level (`Val.makesHere`) the place's directives
+are left on the term, a bare `open()` among them, and are read again
+once the call is made (`Val.directed`, read again by `Decls.readR`). -/
 def Val.atPlace (all : List Val) (w : Val) : Val :=
   let lift := all.any (Val.directs .lifts)
   let w' := if lift then Val.ride .opened w.unseal [] else w
   if all.any (Val.directs .seals) then
-    if !lift && all.any Val.unreadHere then .meet w' (.ride .seals .any [])
+    if all.any Val.makesHere then
+      .meet (if lift then .meet w (.ride .lifts .any []) else w) (.ride .seals .any [])
+    else if !lift && all.any Val.unreadHere then .meet w' (.ride .seals .any [])
     else if !lift && all.any Val.holdsUnread then
       .meet (.meet w' (closeSeal (if lift then all.map fun t => .ride .opened t [] else all)))
         (.ride .seals .any [])
@@ -2608,7 +2614,9 @@ directive. So
 ```lean
 def Val.settle : Val → Val
   | .ride k v r =>
-    if k == .seals && !v.bare then .meet v.settle (closeSeal [v.settle]) else .ride k v.settle r
+    if k == .seals && !v.bare then
+      if v.settle.makesHere then .meet v.settle (.ride .seals .any []) else .meet v.settle (closeSeal [v.settle])
+    else .ride k v.settle r
   | .meet a b => .meet a.settle b.settle
   | .link v t => .link v.settle t
   | .map fs s c => .map (settleFields fs) (settleSpread s) c
@@ -2618,6 +2626,17 @@ def Val.settle : Val → Val
   | .call f args => if f.landsArg then .call f (settleItems args) else .call f args
   | v => v
 ```
+
+The definition reads a call that makes the value at its place the same
+way. Beside `each`, `pack`, `filter` or a `match`, a bare `close()` has
+no value to seal until the reading makes the call. So where such a call
+stands at the place's own level, which is `Val.makesHere`,
+`Val.atPlace` leaves the place's directives on the term, and
+`Val.settle` writes the directive beside a copy that still holds the
+call. Step 16's `Decls.readR` reads the directives again after it makes
+the document's calls, so `a: close() & each([1], {x: 1})` refuses a
+second key in the element and a second element. Rows `sb0` and `se0` on
+of `test/spec/def-path.tsv` hold both engines to it.
 
 An arm of a disjunction is a place of its own, which a directive outside
 it would never reach, so a place that holds a choice and a directive, at
@@ -7497,8 +7516,11 @@ reading of a choice settled to one arm, for a call that reads values.
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
 /-- How a document reads: its term expanded and filled, with its
-selections made and each key placed, the document standing at the top. -/
-def Decls.readR (ds : Decls) (S : Val) : Val := resolveD ds none (some []) (ds.read S).filled
+selections made and each key placed, the document standing at the top,
+and the directives on its places read again (`Val.directed`), so that a
+bare `close()` seals what a call makes at its place (ruling 121), and
+one a call's template writes seals where the template lands. -/
+def Decls.readR (ds : Decls) (S : Val) : Val := (resolveD ds none (some []) (ds.read S).filled).directed
 ```
 
 Step 14's `Vet` reads the schema so, and three theorems say what the
@@ -9981,12 +10003,15 @@ and the verdict reads the document with each key placed:
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
 /-- How a document reads: its term expanded and filled, with its
-selections made and each key placed, the document standing at the top. -/
-def Decls.readR (ds : Decls) (S : Val) : Val := resolveD ds none (some []) (ds.read S).filled
+selections made and each key placed, the document standing at the top,
+and the directives on its places read again (`Val.directed`), so that a
+bare `close()` seals what a call makes at its place (ruling 121), and
+one a call's template writes seals where the template lands. -/
+def Decls.readR (ds : Decls) (S : Val) : Val := (resolveD ds none (some []) (ds.read S).filled).directed
 
 /-- How a document reads with its keys as written: the root its paths
 read, so that a key a path reaches reads where the path lands. -/
-def Decls.readU (ds : Decls) (S : Val) : Val := resolveD ds none none (ds.read S).filled
+def Decls.readU (ds : Decls) (S : Val) : Val := (resolveD ds none none (ds.read S).filled).directed
 ```
 
 A literal meets an unplaced key as a pair, as it meets a call the

@@ -414,9 +414,9 @@ plan's progress note of its task, and is the maintainer's to change.
   nor in the language servers; canon prints a filed reference as `$`,
   so a template residue in canon reads back as the entry document's
   root; and no `model why` row names a filed path.
-- **The definition's reading of part 8:** decision 128 reads a load whole
+- **The definition's reading of part 8:** decision 131 reads a load whole
   wherever it lands and a name whose bodies read `$` as its bodies at
-  each use; decision 129 makes a captured `$` address global where the
+  each use; decision 132 makes a captured `$` address global where the
   file lands. Three readings differ from the engines' and have no rows:
   a `$` body in a file used as a spread's template, which the engines
   refuse `no_path` and the definition reads at each member; an unused
