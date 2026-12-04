@@ -8,6 +8,571 @@ each change affects.
 
 ## Unreleased
 
+### A bare `close()` seals what a call makes at its place
+
+#1128, ruling 121. Both ports and the definition. Ruling 98 has a bare
+`close()` seal the value its place ends up with, whichever call made
+it. That held for a value written beside the directive and for a path's
+copy, and not for what a generator makes: `a: close() & each([1], {x:
+1})` took a key more and an element more in all three, where
+`close(each([1], {x: 1}))`, the generator as the argument, refused
+both. Now the directive waits for what the call makes and seals it with
+the other terms at the place.
+
+`a: close() & each([1], {x: 1})`, under `vet`:
+
+| Data | All three before | Now, all three |
+|---|---|---|
+| `{"a": [{"x": 1}]}` | valid | valid |
+| `{"a": [{"x": 1, "y": 2}]}` | valid | invalid, `closed` |
+| `{"a": [{"x": 1}, {"x": 1}]}` | valid | invalid, `closed` |
+
+**A document that was valid for a key or an element more beside one of
+these calls is refused now.** The calls are `each`, `pack`, `apply`,
+`maybe`, `filter`, `sort`, `pick`, `at`, `emit` and `match`, and
+`meta` around one of them. The directive seals on either side of the
+call, in a statement of its own, over a source the data gives, and
+through a path that copies the place. As a spread's template both
+engines sealed the made value already, and the definition does now. A
+validator beside the call changes nothing: `a: close() & each([1], {x:
+1}) & len(max(3))` is sealed too. A bare `open()` at the place, and
+`open(v)` around the call or its template, lift the seal from the
+members and leave the length, as they do for a value written there.
+
+Four places moved in the engines alone, where the definition already
+had the answer. Each was valid, or `incomplete` without the fill, and
+is `closed` now:
+
+| Schema | Data both engines admitted |
+|---|---|
+| `k: 1`, `a: close() & match($.k, 1, {x: 1}, {y: 2})` | `{"a": {"x": 1, "z": 3}}` |
+| `b: {x: 1}`, `a: close() & pref($.b)`, and `super($.b)` | `{"a": {"x": 1, "y": 2}}` |
+| `b: hide([{x: 1}])`, `a: close() & $.b & len(max(3))`, and `& list` | `{"a": [{"x": 1, "y": 2}]}` |
+| `a: close() & {kind: string} & match($.a.kind, "p", {p: 1}, {q: 2})` | `{"a": {"kind": "p", "p": 1, "z": 3}}` |
+
+Five faults came out with it. **A literal beside a generator at a
+sealed place was refused its own value**: `a: close() & each([1], {x:
+1}) & [{z: 3}]` answered `closed` for `{"a": [{"x": 1, "z": 3}]}` in
+both engines, and the definition called the document an error. All
+three admit it now and refuse a key more, and `pack` beside a map
+reads the same. **A `match` that reads its own place was sealed before
+it chose** when the directive came last or two selections shared the
+place: `a: match($.a.kind, "p", {p: 1}, {q: 2}) & {kind: string} &
+close()` refused `{"a": {"kind": "p", "p": 1}}` in both engines, and
+admits it now.
+
+**A `match` over a default the data overrides took the default's
+arm**, with the directive or without it. Over `a: {kind: *"p" |
+string} & match($.a.kind, "p", {p: 1}, {q: 2})`, the data `{"a":
+{"kind": "q", "q": 3}}` was valid in both engines and is invalid now,
+since the second arm writes `q: 2`, and `{"a": {"kind": "q", "q": 2}}`
+was `incomplete` without the fill and is valid. **A `match` over a map
+the data gives in part read the data's part alone**: over `a: {kind:
+{t: string, u: 1}} & match($.a.kind, {t: "p", u: 1}, {p: 1}, {q: 2})`,
+the data `{"a": {"kind": {"t": "p"}, "p": 2}}` was valid in both
+engines and is invalid now, since the first arm writes `p: 1`. And
+`a: close() & each([1], {x: 1}) & contains({x: 1}, 1)` refused an
+element more as `constraint`, where the seal refuses it first now, as
+`closed`.
+
+Rows sb0 and se0 on of `def-path.tsv` hold all three to it, 354 rows
+from 118 cases, and 99 rows of `vet.tsv` hold both engines to the
+spellings the definition's rows don't write: the directive in a
+statement of its own, and beside `at`, `sort`, `pick`, `emit` and
+`meta`. Still open, each with its issue: a generator beneath a sealed
+place, `a: close() & {m: each([1], {x: 1})}`, which all three leave
+open and the maintainer has since ruled sealed (#1182); a `match`
+reading its own place inside `close(v)`, beside a validator, or
+through a path's copy, where the definition and the engines part
+(#1183); a default that is a generator call, which neither engine
+resolves (#1184); a `pack` reading its own place (#1185); and
+#1128's other items, a member that arrives by a path beneath the
+sealed place, a call whose value is a choice, and `copy(open(v))`.
+
+### A call on text reads arms that all hold one value as that value
+
+#1118, ruling 120. Both ports and the definition. Ruling 113 has `+`,
+the calls on numbers, the folds, `sort` and `join` read a term whose
+arms all hold one value as that value. The calls on text still refused
+a default: `x: upper($.p)` over `p: *"a"` was an error in all three,
+and where a meet folds the default away, `p: *"a" & ("a" | integer)`,
+both engines computed `"A"` and the definition refused. Now each reads
+an argument as `+` reads an operand, so a default is its value, and so
+is any term whose arms all hold one value.
+
+`x: upper($.p)`, generated:
+
+| `p` | Both engines before | The definition before | Now, all three |
+|---|---|---|---|
+| `*"a"`, `pref("a")`, `*"a" \| "a"`, `*"a" \| **"a"` | error | error | `"A"` |
+| `*"a" & *"a"`, `*"a" & **"a"`, `*"a" & string` | error | error | `"A"` |
+| `*"a" & ("a" \| integer)`, `(*"a" \| integer) & *"a"` | `"A"` | error | `"A"` |
+| `*"a" \| string`, `*"a" \| "zz"`, `"a" \| "zz"`, `*"a" & **"zz"` | error | error | error |
+
+**A document that was an error for a default under one of these calls
+generates now.** Every argument reads so: the text and both ends of the
+range of `upper` and `lower`; the text and the variant of `esc` and
+`usc`; the text and the name of `encode` and `decode`; the text, the
+pattern and the replacement of `rep`; the text and the separator of
+`split`, a `re()` pattern among them; the source and both sets of
+`translate`; the name, the style, the acronym list and each member of
+it for `nom`; the source of `abnf`; and the grammar and the text of
+`parse`. `parse(g)` alone, the constraint, reads its grammar the same
+way: over `p: *"a = \"b\""`, `x: parse($.p) & "b"` waited in both
+engines, was an error in the definition, and is `"b"`.
+
+A choice whose arms differ is refused as it was, the fourth row, as a
+call on numbers refuses one, where `+` and `join` wait for the choice
+to be made. A default of the wrong kind is refused by the call, since
+the signature has nothing to check in a default: `upper(*true)` is
+`invalid-arg`, where `upper(true)` is `func_arg`. The kind decides
+there, not the digits: `upper("foo", *1.0)` is refused as
+`upper("foo", 1.0)` is, where `*1` and `*0d1` are an index.
+
+Three faults came out with it. **`join(["a", "b"], *1)` was `"a1b"` in
+both engines and is `invalid-arg` now**, as the definition had it: a
+separator read by value is a string or nothing. The engines parted on
+a default of a container there: `join(["a", "b"], *["-"])` was
+`"a[object Object]b"` in TypeScript and `"ab"` in Go, and over
+`*{x: 1}` TypeScript answered `internal` where Go wrote `"ab"`. Both
+are `invalid-arg` in both now. And Go's copy of a path
+kept the `constraint` type inside a default, where TypeScript lifts it
+out: `t: *min(1) & constraint`, `v: $.t & 5` was an `empty` error in
+Go, where TypeScript's `canon` writes `v` as `*5`, and under
+`t: *(constraint & min(1))` Go's `canon` wrote `v` as `5`. Go writes
+`*5` for both now (`unwrapConstraintKind` in `go/containerkind.go`).
+And **TypeScript read a path value as text** wherever the signature
+leaves an argument open: `rep("abc", "b", path("a.b"))` was `"a.a.bc"`
+in TypeScript and `invalid-arg` in Go, and TypeScript took a path as
+the pattern of `rep`, as the separator of `split` reached through
+`$.p`, and among the acronyms of `nom`. A path is its own kind, so
+TypeScript refuses it there now, as Go and the definition do, and a
+default path is refused as the path is.
+
+Each port reads the text of an argument in one place, `textOf` in
+`ts/src/val/operand.ts` and `callText` in `go/strfunc.go`, over the
+`operandOf` and `unpref` ruling 113 gave them. In the definition
+`Val.text?` in `spec/Aontu/Verdict.lean` is the string a term is under
+`Val.operand`, and a range, a separator, an acronym list and a grammar
+read through `Val.operand` too.
+
+Rows tv0 on of `test/spec/def-path.tsv` hold the three to it, 107 cases
+in the three modes, proved exact for the definition. Rows po138 to
+po140 and ov114 to ov116 of that file held the refusal of a lone
+default and moved, and so did 27 rows of `test/spec/def-call.tsv`, nine
+cases that write the default in the call. Rows po135 to po137 hold a
+written `*"a" | string`, a choice still, and stay. Hand-written rows
+hold the codes and what generation writes: 70 new ones in
+`test/spec/func.tsv`, `str.tsv`, `encode.tsv`, `cmp.tsv`, `abnf.tsv`,
+`gen-join.tsv` and `types.tsv`, and `case-range-pref-index` of
+`func.tsv`, which held `upper("foo", *1)` as an error and holds `"fOO"`.
+
+Six findings are filed with no row. The arguments neither ruling
+names still part on a default as `upper` did: a bound, `sort`'s key and
+direction, a `pack` key, a component's spec and `len` (#1173, for a
+ruling). `parse(g)` alone waits for a grammar that is a choice, a kind
+or no string at all in both engines, where the definition refuses it
+(#1174). A
+pattern met with a kind or a constraint as `split`'s separator, and an
+acronym list met with `list`, are read by both engines and refused by
+the definition (#1175). Both engines compile a grammar whose rule has
+no elements or ends in a `/`, which the definition refuses (#1176).
+TypeScript reads a path as a member of `join` as `+` reads one, where
+Go and the definition wait, and the definition waits for a path as the
+separator, which both engines refuse (#1178). And
+TypeScript's parser overflows on a call whose first argument and a
+later one before the last are both written with `*`, as it does with
+`-`: `rep(*"abc", *"b", "x")` is `"axc"` in Go (#326, whose entry in
+`test/spec/divergent.tsv` now names the default mark).
+
+### `close()` seals a spread's template however it arrives
+
+**Breaking.** Ruling 119 (#1124), in the definition and both engines.
+`close(v)` seals every map and list beneath `v`, a spread's template
+among them since ruling 105. That reached a template written in place
+and stopped at one that is a name, a path, a variable, a meet or a
+call, so `close([&: {x: number}])` and `close([&: %T])` under
+`%T = {x: number}` were two documents, although a member that arrives
+one of those ways was sealed already. A template that arrives is sealed
+now as a member is, where the value is read: each member it reaches
+holds the keys the template declares by then.
+
+With `%T = {x: number}`, `%A = {x: number}` and `%B = {y: number}`:
+
+| Document | Before | Now |
+|---|---|---|
+| `a: close([&: %T]) & [{x: 1, y: 2}]` | `{"a": [{"x": 1, "y": 2}]}` | `closed` |
+| `t: hide({x: number})`, `a: close([&: $.t]) & [{x: 1, y: 2}]` | `{"a": [{"x": 1, "y": 2}]}` | `closed` |
+| `a: close([&: %A & %B]) & [{x: 1, y: 2, z: 3}]` | `{"a": [{"x": 1, "y": 2, "z": 3}]}` | `closed` |
+| `a: close([&: copy({x: number})]) & [{x: 1, y: 2}]` | `{"a": [{"x": 1, "y": 2}]}` | `closed` |
+| `%L = {items: [&: %T]}`, `a: close(%L) & {items: [{x: 1, y: 2}]}` | `{"a": {"items": [{"x": 1, "y": 2}]}}` | `closed` |
+| `a: close({k: open({x: 1}), &: %T}) & {k: {y: 2}}` | `{"a": {"k": {"x": 1, "y": 2}}}` | `closed` |
+| `a: close([&: open(%T)]) & [{x: 1, y: 2}]` | `{"a": [{"x": 1, "y": 2}]}` | the same |
+| `a: close([&: %T \| string]) & [{x: 1, y: 2}]` | `{"a": [{"x": 1, "y": 2}]}` | the same |
+
+**A sealed list or map that takes its template by a name refuses a key
+the name's body lacks now.** Write the template under `open()`, as the
+seventh row does, or write `open()` in the name's own body, to keep its
+members open. A template that is a choice or a preference is sealed in
+no position, as a member that is one is not, and a scalar has nothing
+to seal. `open()` around the whole value lifts the seal of a member that
+arrives and leaves the template's, as it leaves a template written in
+place. A template in a template is sealed in turn, and so is the
+template of a name that `close` names itself, as in the fifth row.
+
+Three verbs read the seal with it. The hash form writes `close()`
+around a template that may bring a map or a list, so a template of one
+level by name and the same one written in place share a hash: with
+`%T = {x: integer}`, `v: close([&: %T])` hashed as
+`{"v":close([&:{"x":integer}])}` and hashes now as
+`{"v":close([&:close({"x":integer})])}`, as `v: close([&: {x: integer}])`
+does. Where the template has a level beneath, the two still hash apart:
+the form writes `close()` at each level of the one written in place and
+at the top of the one that arrives, as it did for a template that is a
+`close()` call (#1163). **A document's hash changes where
+a sealed map or list takes, by a name, a path, a variable, a meet or a
+call, a template that may bring a map or a list.** `subsume` compares
+such a template as the sealed value it is: one by name and the one
+written in place cover each other, where the written one didn't cover
+the named one, and a sealed container whose template is open is no
+longer covered by one whose template arrives, which is
+`compat_narrowed` at the template. A sealed template that is a meet
+names no one definition, so it is compared with itself alone: against
+the same meet unsealed the answer is `undecided` (`sub_unresolved`),
+unless every term is a scalar, which a seal leaves as it was. A sealed
+template that names a recursive definition is compared as the open one,
+since a seal leaves a recursive name open.
+
+The JSON Schema export writes the seal of a list's template, which it
+left out for one written in place too (#1162): `a: close([&: {x: number}])`
+exports its `items` with `additionalProperties: false`. A template by a
+name or a path is its definition's `$ref` beside the keywords the seal
+adds, and a recursive name is its `$ref` alone, since a seal leaves it
+open. Where no keyword says the seal, the export says so: a template
+that is a meet of names, several templates where one makes a map or a
+list, and a name met again inside its own seal are each a `close` entry
+in `lossy`, and the verdict is `lossy`. A map's template is written the
+same way where `open()` holds the map itself open, since a sealed map
+writes `additionalProperties: false` and no template:
+`a: open(close({&: %T}))` exports `additionalProperties` as the `$ref`
+beside the seal, and a template chosen by the member's key carries it
+in `patternProperties` and `properties`. The export left that seal out
+for a template written in place, `a: open(close({&: {x: number}}))`,
+before this change.
+
+**A sealed template and the open one are two templates.** Both engines
+told two templates at one map or list apart by the text `canon` writes,
+which carries no seal, so the one written first stood for both. A
+template's seals are read with its text now: the meet of the two is the
+sealed one and a choice between them keeps both arms, whichever is
+written first, as the definition has it. A template written in place
+answered by that order before this change:
+
+| Document | Before | Now |
+|---|---|---|
+| `a: [&: {x: number}] & open(close([&: {x: number}]))`, `a: [{x: 1, y: 2}]` | `{"a": [{"x": 1, "y": 2}]}` | `closed` |
+| `a: open(close([&: {x: number}])) \| [&: {x: number}]`, `a: [{x: 1, y: 2}]` | `closed` | `{"a": [{"x": 1, "y": 2}]}` |
+| `a: [&: [&: {x: number}]] & open(close([&: [&: {x: number}]]))`, `a: [[{x: 1, y: 2}]]` | `{"a": [[{"x": 1, "y": 2}]]}` | `closed` |
+
+Each row's other order was right already. **The hash of such a document
+changes too**: `v: [&: {x: integer}] & open(close([&: {x: integer}]))`
+hashed as `{"v":[&:{"x":integer}]}` and hashes now as
+`{"v":[&:close({"x":integer})]}`, as the sealed template alone does, and
+the choice hashes with both its arms. A seal a level beneath counts the
+same way: in a template's own template, on a list it holds, and in an
+arm or a default of a template that a meet has read.
+
+The definition holds the seal as a rider, `sealed` in
+`spec/Aontu/Syntax.lean`, since what it seals is known only once the
+term is read. The reader writes it for a `close(v)` over a term that is
+no literal map or list, and around each member, element and template of
+a sealed literal that is such a term. `Rider.reads` in
+`spec/Aontu/Alias.lean` meets the term with the seal it takes there,
+`Val.arrived`, which is the restriction of its terms once its names are
+read, a list's template held too. Each engine puts a `close` marked as
+arriving around such a template, which seals what the template turns
+out to hold as a member is sealed: `sealTree` and `later` in
+`ts/src/val/SealVal.ts` and `ts/src/val/CloseFuncVal.ts`, and
+`sealedTemplate` in `go/seal.go`. `mayBag` in both says where a map or a
+list may arrive.
+
+Rows `sw0` to `sw251` of `test/spec/def-path.tsv` hold the definition
+and both engines to 84 cases under each mode, proved exact for the
+definition, the last thirteen a sealed template beside the open one in
+each order. Hand-written rows hold the rest: 60 of
+`test/spec/seal.tsv` from `close-seals-a-template-by-name` on, with the
+code and what generation writes, four of `test/spec/var.tsv` for a
+variable, 23 of `test/spec/hcanon.tsv` for the hash form,
+21 of `test/spec/subsume.tsv`, and 39 of
+`test/spec/jsonschema.tsv`. The
+definition decides one of the subsume rows, a sealed map whose template
+is written against the same one by name under the `values` profile, and
+`def-sealed-map-template-by-name-is-the-written-seal-by-value` of
+`test/spec/def-subsume-rows.tsv` holds both engines to its answer. It
+is the first such row whose document declares a name, so the oracle
+writes that document's map without its braces now, as the path rows
+do, since neither CLI reads a braced map after a declaration. No other
+generated row changed.
+
+Four gaps this work met are filed, not closed. The definition leaves
+open a list's template that reads its key inside a name's body, where
+the name arrives under `close()` and both engines seal it (#1169). Both
+engines take a recursive name for a plain one, and seal it, where its
+use of itself sits eight levels down (#1170). The export writes a
+path to a key the data can give as that key's declared schema, sealed
+or not, and lists no loss (#1171). And two checks that differ only by a
+seal are read as one where no template is involved, so
+`contains(close({x: 1})) & contains({x: 1})` answers by the order
+written (#1172).
+
+
+### A named `emit` table written as a map reads as `emit(_, t)` does
+
+Rulings 98 and 99. Both ports. A name an `emit` takes as its table,
+written as a template or a list of them rather than as `emit(_, t)`,
+was read at its own place first. A relative path in a body was
+`no_path` there, so `%T = {match: any, body: [.k]}` with
+`x: emit([{k: 1}], %T)` was an error wherever the emit stood. A hole in
+a body was read there too, so with
+`%T = {match: any, body: [{lim: _, f: filter($.l, min(..lim))}]}`,
+`l: [1, 2, 3]` and `x: emit([2, 3], %T)` each `f` came out `[]` and
+`vet` took any `f`, even `[1]`. Both engines now leave such a body as
+written, as they leave the body of `emit(_, t)`: the first gives
+`[1]`, and in the second the hole binds at each node, so `f` is
+`[2, 3]` and then `[3]`, and `vet` refuses `[1]`. A name nothing takes
+as a table still reads at its own place. Rows `emit-map-table-*` of
+`test/spec/gen-emit.tsv` pin each case beside its `emit(_, t)` twin: in
+`vet` with right and wrong data, with a node path beside a filter,
+inside a generator's template, and nested and recursive. The
+definition read both so already; rows nm0 to nm53 of
+`test/spec/def-path.tsv` hold both engines to it, each map table beside
+its `emit(_, t)` twin, and both answer every one as the definition does.
+
+### `$` is the root of its file, and `$$` the global root
+
+Rulings 34 to 36, issue #884, in both ports. A `$` path in an included
+file now reads from where the file landed: the key it's included under,
+or each member of a spread whose template is the include. `$$` names the
+global root, the entry document's root, wherever it's written; in the
+entry document `$` and `$$` are one. Every file changes at once (ruling
+34): there is no older reading to select, so a file included under a key
+whose `$` paths meant the entry document's root now reads its own, and
+spells those paths `$$` to keep the old reading. A file included at the
+top reads as before, the bundled models among them. A copy of a value
+out of the landed file keeps reading where the file landed, a climb past
+the file's root (`$..a`) is refused as `no_path`, a captured path keeps
+its spelling, and `$$` prints as written. Both language servers read a
+file's `$` paths and `$$` paths the same way. A copy from one member of
+a spread to another keeps the first member's reading. A file included
+under a key equal to the first segment of one of its own `$` paths is no
+longer taken for a recursion. An include in an `each` or `pack`
+template, in an `emit` body's piece, in a field of any of them, or in a
+template nested in another, reads at each member the generator makes.
+`test/spec/root-paths.tsv` holds both engines to it.
+
+
+The definition reads it so too. A source's `$` path is the relative
+path that climbs to the source's root, marked as one (`Val.rootAt` and
+`Seg.global` in `spec/`), anchored where it stands outside a template so
+that a copy keeps the landing (`Val.anchored`), and read at each member
+inside one; `$$` names the entry document's root. Rows rp0 to rp137 of
+`test/spec/def-path.tsv` hold both engines to it: a file at the root,
+under a key, in a list and in a spread's template, `$$` in a file and in
+the entry document, a file that loads another, copies out of a landed
+file and out of a template's member, a module's hidden defaults, and a
+file's `$` in an `each` template. Rows lf51 to lf53, a file whose `$`
+path reads its own member, included under a key, move from `error` to
+`valid`, and to `incomplete` without the fill.
+
+### The definition holds `index`, `outer`, a `key()` in a `replace` value and a named table's filter
+
+Rulings 90 and 91. The definition. `index(up)`, a call of `Fn.index` in
+`spec/Aontu/Arith.lean`, reads where it stands as `key(up)` does
+(`indexAt` and `indexIn` in `spec/Aontu/Syntax.lean`): a position's
+index as an integer, and `nil` for a map's key, a level past the top,
+and one not written as an integer of no sign, a reference among them
+(`Val.badIndex`). Rows ix0 to ix149 of `test/spec/def-path.tsv` hold
+both engines to it, in a list, a generator's template, an emit body, a
+`filter` condition, `apply`, a declaration's body and a spread's
+template; both answer every one as the definition does. `outer(n)`, a
+call of `Fn.outer`, reads the member a generator binds inside the
+members of the generators around it (`Val.bindIn`), `_` the nearest and
+`outer(n)` the one `n` levels out, each construct that binds `_` a
+level; a count past them, in a spread's template or a name's body, one
+not written as an integer of no sign, and a named table whose body holds
+such an `outer`, where it is used, are the schema's error
+(`Val.outerFree`). Rows ou0 to ou113 hold both engines to it, and both
+answer every one as the definition does.
+
+A `key(n)` in an `emit` template's `replace` value now reads where the
+replace map stands, at the emit's place (decision 127), as both engines
+read it since #1154: `Val.keysAt` reads `key(0)` as the replacement's
+own key and `key(n)` `n` levels above the map before the value is
+written into its line, and `index(n)` at the same levels, so
+`index(0)` is the schema's error. The definition read such a `key(n)`
+where the line stands, and pinned neither reading. Rows rq0 to rq62
+hold both engines to it, alone and inside `each`.
+
+A `filter` in a member of an `emit` body reads that member where the
+table is named too (decision 111, rulings 87 and 88): a named table
+written as a map, `%T = {match: any, body: [{lim: 2, f: filter($.l,
+..lim)}]}`, read nothing in the definition and took any `f`; it now
+stays as written and reads where the output lands, as an `emit(_, t)`
+table did. Rows nf0 to nf71 hold both engines to both kinds of named
+table and to tables that hold such a filter beside a node path or
+another filter.
+
+
+### A bare `open()` beside `close` in one meet is a conflict: `seal_clash`
+
+**Breaking.** Ruling 97 (#997), in the definition and both engines. A
+bare `open()` lifts every seal at its place and a `close` sets one, so a
+meet that writes both says nothing either could mean. Which one won
+depended on how the meet was written, and the engines and the definition
+read two of the spellings differently. Such a meet is now a conflict
+where it stands, as `1 & 2` is: an error at a place of its own, under
+the new code `seal_clash` of class `conflict`, and in a disjunction only
+the arm that holds it fails.
+
+| Document | Before | Now |
+|---|---|---|
+| `a: open() & close({x: 1})` | `{"a": {"x": 1}}`, left open | `seal_clash` |
+| `a: close() & open() & {}` | `{"a": {}}`, sealed | `seal_clash` |
+| `a: open() & ({x: 1} & close())` | `{"a": {"x": 1}}`, sealed | `seal_clash` |
+| `a: (open() & {y: 2}) & close({x: 1})` | `closed` in both engines, valid in the definition | `seal_clash` |
+| `a: open() & close({x: 1}) & close({y: 2})` | `closed` in both engines, valid in the definition | `seal_clash` |
+| `v: (open() & close({x: 1})) \| string` against `{"v": {"x": 1, "y": 2}}` | `valid` | `invalid` |
+
+Only the operands of one written meet clash, a meet in parentheses among
+them read through, and a `close()` with no argument clashes as
+`close(v)` does. A seal that arrives another way is still lifted or
+still wins, as before. `open()` lifts a seal a name, a path or an
+included file brings, as in `%T & open()` and `open() & $.t`: a term an
+include loads is its own file's, and the meet that includes it writes
+neither call. `close()` wins over an `open()`
+that another statement writes at the same key. A member that two maps
+declare, one with each, stays open, as does a member a spread's `open()`
+reaches. `open(v)` with an argument is a value and clashes with nothing.
+A document that wrote `open() & close(v)` for an open copy of `v` writes
+`v`, and one that wrote `close() & open()` for a seal writes `close()`.
+
+The rule reads what one meet writes, so the definition states it as the
+reader's, in a new module `spec/Aontu/Clash.lean`: `Val.operands`,
+`Val.sealClash` and `Val.readSeals`, the term the reader carries, with
+theorems that neither the order of a meet's sides nor its grouping
+changes the clash. Each engine marks the meet as its parser reads it,
+and the reader that writes a document as the definition's terms carries
+that mark, so all three decide the clash from the text. Rows `sx0` to
+`sx104` of `test/spec/def-alias.tsv` and `sxp0` to `sxp23` of
+`test/spec/def-path.tsv` hold the definition and both engines to 43
+cases under each mode: the clash at a member, at the root, in an arm, in
+a template, in the argument of `copy`, `pref`, `super`, `hide`, `type`
+and `len`, in a list, in a `match` result and in a name's body, and the
+shapes that stay valid. Twenty-four generated rows that wrote such a
+meet move with it, and hand-written rows of `test/spec/seal.tsv`,
+`test/spec/types.tsv` and `test/spec/vet.tsv` hold the code and what
+generation writes.
+
+### Go holds the arm where defaults of two ranks both stand
+
+#983, in Go. Where lone defaults of two ranks meet at one place, a path
+in one reads what the other supplies, as TypeScript and the definition
+read it: `x: (**{a: 1, b: .d}) & (*{d: 2})` generates
+`{"x": {"a": 1, "b": 2, "d": 2}}`, where Go failed with
+`mapval_spread_required` and `vet` answered `incomplete`. Go's ranked
+meet copied an arm left alone to a place with no path, so a relative
+path in it climbed from the wrong place. It now copies the arm where
+it stands, as TypeScript does. Rows tr0 to tr32 of
+`test/spec/def-path.tsv` hold the definition and both engines to it:
+two ranks in either order, three ranks, a path in each default, a path
+from a member's own map, the meet one level down, in a list and as an
+arm of a disjunction, and two defaults of one rank beside one of
+another. Four `gens` rows of `test/spec/defaults.tsv` hold what
+generation writes. TypeScript doesn't move. What is left of #983 is
+older and the same in both engines. Such a meet beside data that
+repeats a default, or beside a third plain term, is `incomplete` where
+the definition says `valid`. A default's map that the path copies is
+`invalid`. And a path between two ranks that names nothing is `invalid`
+where the definition says `error`.
+
+### `outer`: the member of an enclosing generator
+
+A new built-in, in both engines (rulings 12 and 13). Inside a
+generator's template, `_` is the member the nearest generator is working
+on; `outer()` is the member of the generator one level further out,
+`outer(2)` the one beyond it, and `outer(0)` is `_` itself. Each
+construct that binds `_` is a level: `each`, `pack`, an `emit` body, a
+`filter` condition and `apply`. An inner loop reads the outer member
+with no climb, as in `each($.as, each($.bs, outer() + "-" + _))`, and a
+grouping counts no levels, as in `pack($.xs, pick(filter($.xs, {team:
+at(outer(), team)}), name), at(_, team))`. An `outer(n)` outside that
+many generators is `hole_unbound`, as an unbound `_` is, and the code's
+hint names `outer()`; so is a named `emit` table whose `outer()` counts
+past the generators the table holds. A count not written as an integer
+of no sign, as in `outer(a)`, `outer(-1)` or `outer(outer())`, is
+`func_arg` where it's written, before any generator fills the call. `test/spec/outer.tsv`
+holds both engines to 49 rows, and `test/spec/comprehension.tsv` gains
+the `outer` spelling beside k7, k8 and k12. The definition holds it
+too, below.
+
+### `index(up?)`: a position as an integer
+
+Both ports (ruling 9). `index(up)` answers what `key(up)` answers, as
+an integer, where the level it names is a position in a list, and `up`
+counts as `key`'s does: `0` is the value's own level and the default is
+`1`. In an `each` over a list it is each member's number, so
+`each($.hosts, {host: _, port: add(8000, index())})` numbers the hosts
+from 8000 with no written list of numbers, and with `at`,
+`each($.xs, at($.xs, sub(-1, index(0))))` reverses a list. A level
+that is a map's key, a key written in digits included, and a level
+past the top of the path, are refused as the new code
+`index_not_position`, class `conflict`; an `up` that is not an integer
+is `func_arg`. In a `filter` condition it reads the position the member
+would take in the result, as `key()` there does. Rows: `test/spec/index.tsv`,
+the `emit-replace-index-*` rows of `test/spec/gen-emit.tsv`, and
+`routes-k34-index` and `routes-c3-hosts-index` of
+`test/spec/comprehension.tsv`.
+
+### A `key()` in an `emit` template's `replace` value climbs as TypeScript's does
+
+#786. Both ports. A `key(n)` in a `replace` value read the replacement's
+own key twice in Go, so it climbed one level less than in TypeScript:
+`a: { o: emit([{}], {match: {}, replace: {K: key(1)}, body: ["K"]}) }`
+gave `["K"]` in Go and `["o"]` in TypeScript. Go now reads it as
+TypeScript does, as a map member's `key(n)` reads anywhere else, with
+the replace map standing at the emit's place: `key(0)` is `K`,
+`key(1)` is `o` and `key(2)` is `a`, in rows `emit-replace-key-0` to
+`emit-replace-key-2` of `test/spec/gen-emit.tsv`. An `emit` inside
+another generator reads the same way, and here TypeScript moves: inside
+an `each` it read the template's own `replace` key as a level, so
+`key(1)` was `"replace"` and `key(2)` the `each`'s position; now
+`key(1)` is the emit's position and `key(2)` the enclosing key, in both
+ports (rows `emit-replace-key-in-each-0` to `-2`). A refused `key("x")`
+in a `replace` value is reported at the replacement's place under the
+emit, `$.a.o.K`, in both ports, where TypeScript reported the written
+template's `$.a.o.0.replace.K` (ruling 89; rows
+`emit-replace-key-refused-path` and `-in-each`).
+
+### A quoted root segment reads the key
+
+Both ports (ruling 74, the definition's decision 118). `$."%a"` reads
+the key `%a` at the root, as `$.p."%a"` already did below it, where
+both engines refused it as `alias_in_path`; `$."%a".b` reads on from
+it. It never reads the alias of that name, so with only `%a = 5`
+declared it is `no_path`. Only the bare `%a` names the alias, and
+`$.%a` stays refused. Rename allows a new name starting with `%` at the
+root too, written in quotes. A reference's printed form, in canon, an
+error's frame, `model why` and the language servers' sites, now quotes
+any segment a bare name cannot spell (ruling 94): `$."%a"`,
+`$.p."%a"`, `$."a b"`, `$."a.b"`, `$.""`, `$.p."true"` and
+`$.p."a-b"`, where it printed `$.%a`, `$.a b` or `$.a.b`, so the
+printed form reads back as the same key. A bare segment is a name of
+ASCII letters, digits and `_` that does not start with a digit, other
+than `true`, `false`, `null`, `nil` and `_`, or a numeral of at most
+15 digits; a list index stays bare. The four grammars admit a quoted
+segment, so the printed form parses under them.
+
+
 ### A path in a `match` result not taken, and under `when` and `nof`, has to name something
 
 #984, ruling 107. Both ports. Every path a document writes has to name
@@ -680,8 +1245,21 @@ the template of `pack(d, t, k)` reads where each child lands. A refused
 key under `maybe` (decision 109) and a quoted segment such as
 `$.p."%a"` (decision 112) needed no change in the definition. Rows am,
 mk, kp, rk and qs of `test/spec/def-path.tsv` hold the definition and
-both engines to these. A `filter` in an `emit` body's member
-(decision 111) is not yet read by the definition.
+both engines to these.
+
+### The definition reads a `filter` in an `emit` body's member, an empty choice under `maybe` and a `pack` key that reads its own output
+
+In the definition, decisions 111, 116 and 117. A `filter` in a member of an
+`emit` body reads that member, as both engines read it, so
+`body: [{lim: 2, f: filter($.l, ..lim)}]` gives `f: [2]`. A choice under
+`maybe` whose arms all name nothing, `maybe($.m.b | $.m.c)` or the same
+with `at`, is the empty choice, not absence, as both engines read it.
+A relative path in a keyed `pack`'s key reads from the child's place,
+so `pack($.xs, _, .n)` waits, `incomplete`, and `..n` reads beside the
+call, as both engines read them. A quoted segment at the root,
+`$."%a"`, needed no change in the definition (decision 118). Rows ef,
+me, kw and qr of `test/spec/def-path.tsv` hold the definition and both
+engines to these.
 
 ### `range`: a loop driven by a number
 

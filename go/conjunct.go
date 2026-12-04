@@ -18,7 +18,11 @@ type ConjunctVal struct {
 	unmarked Val
 	// chained: one step of an `&` chain as the parser read it, no parenthesis around it yet.
 	chained bool
-	own     bool
+	// infix: made by `&`, whatever parenthesis is around it.
+	infix bool
+	// clash: the bare open() and the close() one chain writes: a conflict where it stands.
+	clash []Val
+	own   bool
 }
 
 func newConjunct(terms []Val) *ConjunctVal {
@@ -48,7 +52,8 @@ func spelled(peg []Val, text func(Val) string) ([]Val, []string) {
 	return terms, parts
 }
 
-// templateKey is a template's canon and the pending links canon leaves out.
+// templateKey is a template's canon, the pending links canon leaves out, and its seals, which canon
+// leaves out too.
 func templateKey(cj Val) string {
 	key := cj.Canon()
 	links := []Val{cj}
@@ -63,7 +68,45 @@ func templateKey(cj Val) string {
 			}
 		}
 	}
-	return key
+	return key + sealsOf(cj, "")
+}
+
+// sealsOf is each seal a value holds, by its place: a sealed bag, and a seal that arrives.
+func sealsOf(v Val, at string) string {
+	out := ""
+	kids := func(peg []Val) {
+		for i, t := range peg {
+			out += sealsOf(t, at+"\x02"+itoa(i))
+		}
+	}
+	switch n := v.(type) {
+	case *MapVal:
+		if n.closed {
+			out += "\x01" + at
+		}
+		for _, k := range sortedKeys(n.peg) {
+			out += sealsOf(n.peg[k], at+"\x02"+k)
+		}
+		out += sealsOf(n.spread, at+"\x02&")
+	case *ListVal:
+		if n.closed {
+			out += "\x01" + at
+		}
+		kids(n.peg)
+		out += sealsOf(n.spread, at+"\x02&")
+	case *FuncVal:
+		if n.arrives {
+			out += "\x01" + at
+		}
+		kids(n.peg)
+	case *ConjunctVal:
+		kids(n.peg)
+	case *DisjunctVal:
+		kids(n.peg)
+	case *PrefVal:
+		out += sealsOf(n.peg, at+"\x02")
+	}
+	return out
 }
 
 // spreadText is a bag's template as canon writes it, where it has a text.
@@ -142,6 +185,9 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 	if peer == nil {
 		peer = top()
 	}
+	if nil != c.clash {
+		return makeNilErr(ctx, "seal_clash", c.clash[0], c.clash[1])
+	}
 	// The conjunct's members are driven at the conjunct's own location
 	// (TS folds with the same undescended ctx).
 	slot := ctx.slot
@@ -155,10 +201,24 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 	}
 
+	var data, lit Val
+	if i := slices.IndexFunc(terms, dataBag); 0 <= i {
+		data = terms[i]
+	}
+	if slices.ContainsFunc(terms, selects) {
+		if i := slices.IndexFunc(terms, func(t Val) bool { return isBag(t) && !dataBag(t) }); 0 <= i {
+			lit = terms[i]
+		}
+	}
 	upeer := make([]Val, len(terms))
 	for i, t := range terms {
 		if t.Dc() == DONE && isTop(peer) {
 			upeer[i] = t
+		} else if (nil != data || nil != lit) && (ownTerms(t) || selects(t)) {
+			upeer[i] = ctx.holdBeside(c.path, data, lit, func() Val {
+				ctx.slot = slot
+				return unite(ctx, t, peer)
+			})
 		} else {
 			ctx.slot = slot
 			upeer[i] = unite(ctx, t, peer)
@@ -183,6 +243,22 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 		if t1 == nil {
 			outvals = append(outvals, t0)
+			continue
+		}
+		// A close() a term that is no bag would drop seals the bag met before it, or waits for one to come.
+		if closes(t1) && !bagOrDrives(t0) {
+			if bagI := lastBag(outvals); 0 <= bagI {
+				ctx.slot = slot
+				outvals[bagI] = unite(ctx, outvals[bagI], t1)
+			} else if slices.ContainsFunc(outvals, pending) {
+				outvals = append(outvals, t0)
+				t0 = t1
+			}
+			continue
+		}
+		if closes(t0) && !bagOrDrives(t1) && slices.ContainsFunc(outvals, pending) {
+			outvals = append(outvals, t0)
+			t0 = t1
 			continue
 		}
 		ctx.slot = slot
@@ -258,7 +334,7 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 
 // A directive's seal covers the place's own terms, not the data's (decision 44): they meet first.
 func (c *ConjunctVal) apart(terms []Val, peer Val, ctx *Ctx) Val {
-	if slices.ContainsFunc(terms, func(t Val) bool { _, isRef := t.(*RefVal); return isRef }) {
+	if slices.ContainsFunc(terms, pending) {
 		c.own = true
 		out := newConjunct([]Val{c, peer})
 		out.path = cp(c.path)
@@ -313,6 +389,40 @@ func bareDirective(t Val) bool {
 	return isF && ("close" == f.name || "open" == f.name) && 0 == len(f.peg)
 }
 
+func ownTerms(t Val) bool {
+	cj, isCj := t.(*ConjunctVal)
+	return isCj && cj.own
+}
+
+func selects(t Val) bool {
+	f, isFunc := t.(*FuncVal)
+	return isFunc && "match" == f.name && DONE != f.Dc()
+}
+
+func closes(t Val) bool {
+	s, isSeal := t.(*SealVal)
+	return isSeal && s.closed
+}
+
+func bagOrDrives(t Val) bool {
+	_, isSeal := t.(*SealVal)
+	return isBag(t) || isSeal || isTop(t) || drives(t)
+}
+
+func lastBag(vs []Val) int {
+	for i := len(vs) - 1; 0 <= i; i-- {
+		if isBag(vs[i]) {
+			return i
+		}
+	}
+	return -1
+}
+
+// A path or a call whose value is still to come, which a seal at its place waits for (ruling 121).
+func pending(t Val) bool {
+	return isRef(t) || (isFunc(t) && !bareDirective(t) && t.Dc() != DONE)
+}
+
 func holdsRef(v Val) bool {
 	found := false
 	walkVals(v, func(t Val) bool {
@@ -356,7 +466,7 @@ func landed(t Val, lift bool) []Val {
 // The terms a meet holds at its place, written as a chain or not.
 func placeTerms(v Val) []Val {
 	cj, ok := v.(*ConjunctVal)
-	if !ok {
+	if !ok || nil != cj.clash {
 		return landed(v, true)
 	}
 	var terms []Val
@@ -371,7 +481,7 @@ func placeTerms(v Val) []Val {
 func norm(terms []Val, carried *[]Val, lift bool) []Val {
 	var expand []Val
 	for _, t := range terms {
-		if cj, ok := t.(*ConjunctVal); ok && !cj.own {
+		if cj, ok := t.(*ConjunctVal); ok && !cj.own && nil == cj.clash {
 			if rides(cj) {
 				*carried = append(*carried, cj)
 			}

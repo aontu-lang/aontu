@@ -102,6 +102,7 @@ def segSrc : Seg → Option String
   | .node => some ""
   | .own _ => none
   | .lands _ => none
+  | .global => some "$"
 
 mutual
 def Data.src : Data → Option String
@@ -132,6 +133,7 @@ def Rider.name : Rider → String
   | .opened => "open"
   | .lifts => "open"
   | .seals => "close"
+  | .sealed _ => "close"
   | .move _ => "move"
   | .void => "nil"
   | .parent => "parent"
@@ -176,13 +178,14 @@ end
 /-! `close()` seals every level, so a sealed container prints as
 `close(…)` only where no open container sits beneath it, and a reference
 or a path, which may stand for one, counts as open, but a term held open
-by `open()` does not, since the seal stops at it; a term the spelling
-cannot carry has no text. -/
+by `open()` does not, since the seal stops at it, nor one sealed as it
+arrives, which `close` reaches (ruling 119), nor a choice, whose arms no
+seal reaches; a term the spelling cannot carry has no text. -/
 mutual
 def openBelow : Val → Bool
   | .map fs spread closed => !closed || openFields fs || openSpread spread
   | .list items spread closed => !closed || openItems items || openSpread spread
-  | .or arms => openArms arms
+  | .or _ => false
   | .pref _ x => openBelow x
   | .meet a b => openBelow a || openBelow b
   | .len c => openBelow c
@@ -194,6 +197,7 @@ def openBelow : Val → Bool
   | .select s arms d => openBelow s || openPairs arms || openSpread d
   | .filter s c => openBelow s || openBelow c
   | .ride .opened _ _ => false
+  | .ride (.sealed _) _ _ => false
   | .ride _ v _ => openBelow v
   | .link v _ => openBelow v
   | .call _ args => openItems args
@@ -211,10 +215,6 @@ def openItems : List Val → Bool
 def openSpread : Option Val → Bool
   | none => false
   | some s => openBelow s
-
-def openArms : List (ℕ × Val) → Bool
-  | [] => false
-  | (_, a) :: arms => openBelow a || openArms arms
 
 def openPairs : List (Val × Val) → Bool
   | [] => false
@@ -242,6 +242,8 @@ def Fn.name : Fn → String
   | .pick => "pick"
   | .at => "at"
   | .range => "range"
+  | .index => "index"
+  | .outer => "outer"
   | .sort => "sort"
   | .upper => "upper"
   | .lower => "lower"
@@ -320,15 +322,15 @@ def Val.src : Val → Option String
   | .nil => some "nil"
   | .absent | .nothing => none
   | .map fs spread closed => do
-    let entries ← fieldsSrc fs
-    let rest ← spreadSrc spread
+    let entries ← fieldsSrc closed fs
+    let rest ← spreadSrc closed spread
     let body := "{" ++ ", ".intercalate (entries ++ rest) ++ "}"
     if closed then
       if openFields fs || openSpread spread then none else pure s!"close({body})"
     else pure body
   | .list items spread closed => do
-    let entries ← itemsSrc items
-    let rest ← spreadSrc spread
+    let entries ← heldItemsSrc closed items
+    let rest ← spreadSrc closed spread
     let body := "[" ++ ", ".intercalate (entries ++ rest) ++ "]"
     if closed then
       if openItems items || openSpread spread then none else pure s!"close({body})"
@@ -365,26 +367,42 @@ def Val.src : Val → Option String
   | .ride .type v [] => do pure s!"type({← v.src})"
   | .ride .hide v [] => do pure s!"hide({← v.src})"
   | .ride .opened v [] => do pure s!"open({← v.src})"
+  | .ride (.sealed true) v [] => do pure s!"close({← v.src})"
   | .ride .lifts .any [] => some "open()"
   | .ride .seals .any [] => some "close()"
   | .ride .acyclic .absent [] => some "acyclic()"
   | .ride (.inverse k) .absent [] => some s!"inverse({quote k})"
   | .ride .void .nil [] => some "nil"
   | .ride .type _ _ | .ride .hide _ _ | .ride .opened _ _ | .ride .lifts _ _ | .ride .seals _ _
+  | .ride (.sealed _) _ _
   | .ride (.move _) _ _ | .ride .void _ _ | .ride .acyclic _ _ | .ride (.inverse _) _ _ | .ride .failed _ _ => none
   | .ride .gen v r => do pure s!"({← v.src}) & gen({← (Data.map r).src})"
   | .ride k v r => do pure s!"{k.name}({← v.src}, {← (Data.map r).src})"
   | .link v t => do pure s!"(relate({← t.src})) & ({← v.src})"
 
-def fieldsSrc : List (String × Bool × Val) → Option (List String)
+/-- A container's members as it writes them: one sealed as it arrives
+is written bare in a sealed container, whose `close` seals it there, and
+has no text in an open one. -/
+def fieldsSrc (closed : Bool) : List (String × Bool × Val) → Option (List String)
   | [] => some []
+  | (k, o, .ride (.sealed false) v []) :: fs => do
+    let t ← if closed then v.src else none
+    let rest ← fieldsSrc closed fs
+    pure ((quote k ++ (if o then "?" else "") ++ ": " ++ t) :: rest)
   | (k, o, v) :: fs => do
     let t ← v.src
-    let rest ← fieldsSrc fs
+    let rest ← fieldsSrc closed fs
     pure ((quote k ++ (if o then "?" else "") ++ ": " ++ t) :: rest)
 
-def spreadSrc : Option Val → Option (List String)
+def heldItemsSrc (closed : Bool) : List Val → Option (List String)
+  | [] => some []
+  | .ride (.sealed false) v [] :: vs => do
+    pure ((← if closed then v.src else none) :: (← heldItemsSrc closed vs))
+  | v :: vs => do pure ((← v.src) :: (← heldItemsSrc closed vs))
+
+def spreadSrc (closed : Bool) : Option Val → Option (List String)
   | none => some []
+  | some (.ride (.sealed false) v []) => do pure ["&: " ++ (← if closed then v.src else none)]
   | some s => do pure ["&: " ++ (← s.src)]
 
 def elseSrc : Option Val → Option (List String)

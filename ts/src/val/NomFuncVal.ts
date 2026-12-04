@@ -17,6 +17,7 @@ import { styleName } from '../casing'
 import { MapVal } from './MapVal'
 import { StringVal } from './StringVal'
 import { FuncBaseVal } from './FuncBaseVal'
+import { operandOf, textOf } from './operand'
 
 
 const NOM_STYLES = [
@@ -31,19 +32,10 @@ const NOM_STYLES = [
   'upper',   // USER_ID
 ]
 
-// The text a value carries, when it is a concrete string. A path is a
-// string too (ScalarKindVal's Path sits under String), so a spelled
-// address may be renamed like any other text.
-function textOf(v: Val | undefined): string | undefined {
-  const s: any = v
-  return (true === s?.isScalar && 'string' === typeof s.peg) ? s.peg : undefined
-}
-
-
 // An acronym set: a list of concrete strings, or undefined when the
 // value is not one.
 function acronymsOf(v: Val | undefined): string[] | undefined {
-  const l: any = v
+  const l: any = operandOf(v)
   if (true !== l?.isList) {
     return undefined
   }
@@ -86,21 +78,21 @@ class NomFuncVal extends FuncBaseVal {
     let acronyms: string[] = []
 
     if (2 <= args.length) {
-      const second: any = args[1]
+      const second: any = operandOf(args[1])
       if (true === second?.isList) {
         if (3 === args.length) {
           return makeNilErr(ctx, 'invalid-arg', this, args[2], 'arity')
         }
         const acr = acronymsOf(second)
         if (undefined === acr) {
-          return makeNilErr(ctx, 'invalid-arg', this, second, 'acronyms')
+          return makeNilErr(ctx, 'invalid-arg', this, args[1], 'acronyms')
         }
         acronyms = acr
       }
       else {
         style = textOf(second)
         if (undefined === style) {
-          return makeNilErr(ctx, 'invalid-arg', this, second, 'style')
+          return makeNilErr(ctx, 'invalid-arg', this, args[1], 'style')
         }
         if (3 === args.length) {
           const acr = acronymsOf(args[2])

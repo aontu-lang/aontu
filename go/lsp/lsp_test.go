@@ -336,6 +336,15 @@ func TestDiagnosticsUnknownFunctionPosition(t *testing.T) {
 	}
 }
 
+// A named table's `outer()` that nothing fills is a diagnostic, not a panic.
+func TestDiagnosticsNamedTableOuter(t *testing.T) {
+	d := Diagnostics("%T = emit(_, {match: any, body: [outer()]})\nx: emit([1], %T)")
+	if len(d) != 1 || d[0].Code != "hole_unbound" {
+		t.Fatalf("expected hole_unbound, got %+v", d)
+	}
+	Diagnostics("x: \"a\" & gen({custom: outer()})")
+}
+
 func TestDiagnosticsMultiByteColumn(t *testing.T) {
 	d := Diagnostics("a:\"é\"\nb:1 b:2")
 	if len(d) != 1 {
@@ -1136,7 +1145,7 @@ func TestHighlightsTellAWriteFromARead(t *testing.T) {
 
 func TestReferencesAcrossAnInclude(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "base.aontu"), []byte("port: 8080\nr: ( $.top )\ns: $.\"top\"\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "base.aontu"), []byte("port: 8080\nr: ( $$.top )\ns: $$.\"top\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	trust := &aontu.TrustOptions{IncludeRoot: dir}
@@ -1145,7 +1154,7 @@ func TestReferencesAcrossAnInclude(t *testing.T) {
 	// A reference there is ranged by its span as written there.
 	if 3 != len(got) || !reflect.DeepEqual(got[0], Location{URI: "file:///r.aontu", Range: rangeOf(0, 5, 0, 6)}) ||
 		!strings.HasPrefix(got[1].URI, "file:///") || !strings.HasSuffix(got[1].URI, "/base.aontu") ||
-		!reflect.DeepEqual(got[1].Range, rangeOf(1, 5, 1, 10)) || !reflect.DeepEqual(got[2].Range, rangeOf(2, 3, 2, 10)) {
+		!reflect.DeepEqual(got[1].Range, rangeOf(1, 5, 1, 11)) || !reflect.DeepEqual(got[2].Range, rangeOf(2, 3, 2, 11)) {
 		t.Errorf("across: %+v", got)
 	}
 	// A highlight is in the open document alone.
@@ -1236,7 +1245,7 @@ func TestRenameKeepsToTheWorkspaceRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, text := range map[string]string{
-		filepath.Join(root, "base.aontu"): "port: 8080\nr: $.top.k\n",
+		filepath.Join(root, "base.aontu"): "port: 8080\nr: $$.top.k\n",
 		filepath.Join(dir, "away.aontu"):  "port: 1\n",
 	} {
 		if err := os.WriteFile(name, []byte(text), 0o644); err != nil {
@@ -1250,7 +1259,7 @@ func TestRenameKeepsToTheWorkspaceRoot(t *testing.T) {
 	got, refused := Rename(src, 0, 7, doc, "j", "", trust, nil)
 	if want := (&WorkspaceEdit{Changes: map[string][]TextEdit{
 		doc:   {{Range: rangeOf(0, 7, 0, 8), NewText: "j"}},
-		there: {{Range: rangeOf(1, 9, 1, 10), NewText: "j"}},
+		there: {{Range: rangeOf(1, 10, 1, 11), NewText: "j"}},
 	}}); "" != refused || !reflect.DeepEqual(got, want) {
 		t.Errorf("under the root: %+v %q", got, refused)
 	}

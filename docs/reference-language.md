@@ -34,6 +34,7 @@ the [Explanation](explanation.md).
 - [The placeholder `_`](#the-placeholder-_)
 - [Transforming: `emit`](#transforming-emit)
 - [References and paths](#references-and-paths)
+  - [The root of a file: `$` and `$$`](#the-root-of-a-file--and-)
   - [Recursive references (fixpoints)](#recursive-references-fixpoints)
 - [Variables `$name`](#variables-name)
 - [Aliases `%`](#aliases-)
@@ -42,6 +43,7 @@ the [Explanation](explanation.md).
 - [Arithmetic: `add` `sub` `mul` `div` `mod` `rem`](#arithmetic-add-sub-mul-div-mod-rem)
 - [Projecting fields: `pick`](#projecting-fields-pick)
 - [The member at a key: `at`](#the-member-at-a-key-at)
+- [A position as an integer: `index`](#a-position-as-an-integer-index)
 - [A loop driven by a number: `range`](#a-loop-driven-by-a-number-range)
 - [Optional input: `maybe`](#optional-input-maybe)
 - [Ordering: `sort`](#ordering-sort)
@@ -1360,7 +1362,10 @@ a relative path in it doesn't name a field of the member. It reads from
 the place the member's child would take under its own key, as one in
 the template does, so `pack($.xs, _, .n)` reads the output being made,
 which waits on the call and never settles. An absolute path reads the
-document as anywhere.
+document as anywhere. The definition places the key where each child
+lands (`plKey` in [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean)),
+and rows kw0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv)
+hold both engines to it.
 
 ### `each`, the order-preserving map
 
@@ -1741,7 +1746,8 @@ hole is one nothing binds wherever it's used, even as an `apply`'s
 template, so `%F = upper(_)` with `x: apply("a", %F)` is an error,
 and the template is written where it's applied. The one use that
 binds is a named `emit` table, as in `emit($.l, %t)` with
-`%t = emit(_, …)` (see [A named table](#a-named-table)). A name
+`%t = emit(_, …)` or with a template written as a map (see
+[A named table](#a-named-table)). A name
 nothing uses holds its hole harmlessly.
 
 The definition reads the same rule (`Val.freeHole` and
@@ -1777,6 +1783,35 @@ list, and by nothing else: `["a"] & pack(_, {x: 1})` is
 (`close(pack(d, _ & t))`) does not expose the template's hole to the
 wrapper's peers: an overlay statement merges with the generated
 children, never with the template.
+
+The member of an enclosing generator is `outer()`. Inside a nested
+template, `_` is the member the nearest generator is working on,
+`outer()` the member of the generator one level further out, and
+`outer(n)` the one `n` levels out, so `outer(0)` is `_` itself. Each
+construct that binds `_` is a level: `each`, `pack` (its template and
+its key), an `emit` body, a `filter` condition and `apply`. An inner
+loop reads the outer member with no climb:
+
+```aontu
+as: [a b]
+bs: [x y]
+pairs: each($.as, each($.bs, outer() + "-" + _))
+```
+
+```json
+{"as":["a","b"],"bs":["x","y"],"pairs":[["a-x","a-y"],["b-x","b-y"]]}
+```
+
+A grouping counts no levels: in `pack($.xs, pick(filter($.xs, {team:
+at(outer(), team)}), name), at(_, team))` the condition's `outer()` is
+the member the `pack` is making a group for. An `outer(n)` is bound
+where `_` would be bound `n` generators further out, so outside that
+many it is `hole_unbound`, as an unbound `_` is: `outer()` in a
+template with no generator around it, in a spread's template, in a
+name's body, or in a named `emit` table past the generators the table
+holds, wherever the table is used. The count is read as written, an
+integer of no sign, before any generator fills the call, and any other
+count, as in `outer(a)`, `outer(-1)` or `outer(outer())`, is `func_arg`.
 
 For a `pack` over a list of names, `_` and `key()` are the same
 thing: the name is the key. Over a map they differ: `key()` is the key,
@@ -1927,7 +1962,10 @@ on and from eq0 on hold both engines to it. A generator in a body reads the
 relative paths its template keeps where each instance lands in the
 answer (`Val.landedRels` in
 [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean)), and rows from eg0
-on and from eh0 on of `def-path.tsv` hold both engines to it.
+on and from eh0 on of `def-path.tsv` hold both engines to it. A `filter`
+in a member of a body reads that member, so
+`body: [{lim: 2, f: filter($.l, ..lim)}]` gives `f: [2]`, and rows from
+ef0 on hold both engines to it.
 
 ### A named table
 
@@ -1961,6 +1999,12 @@ A name may hold a template, or a list of them, as it holds any value:
 with `%rule = { match:number body: [key(0)] }`, `emit([1 2], %rule)` is
 `["0", "1"]`. A `key(n)` in such a body reads where its piece lands, as
 in a table written in place.
+
+A name an `emit` takes as its table reads as the `emit(_, t)` form
+does, however its body is written. Its body isn't read at its own
+place, so a hole in it binds at each node and a relative path reads the
+node. With `%rule = {match: any, body: [.k]}`,
+`emit([{k: 1}], %rule)` is `[1]`.
 
 ### Recursion, and what bounds it
 
@@ -2042,7 +2086,8 @@ place.
 
 | Syntax    | Meaning                                              | Example |
 |-----------|------------------------------------------------------|---------|
-| `$.a.b`   | absolute path from the document root                 | `a:1 b:$.a` → `b:1` |
+| `$.a.b`   | path from the root of the file it's written in       | `a:1 b:$.a` → `b:1` |
+| `$$.a.b`  | path from the global root, the entry document's root | `a:1 b:$$.a` → `b:1` |
 | `.a.b`    | path relative to the current map                     | `z:x:{a:62} z:y:.x.a` → `y:62` |
 | `$.a.1`   | list index: a segment is numeric **only** as a plain decimal integer | `a:[10,20,30] b:$.a.1` → `b:20` |
 
@@ -2089,6 +2134,64 @@ w: b: $.q.a & { y:2 z:3 }
 An unresolvable path is an error: `a:$.nope` →
 `Cannot resolve value: $.nope`.
 
+### The root of a file: `$` and `$$`
+
+`$` names the root of the file that holds the path, and `$$` names
+the global root, the root of the entry document. In the entry document
+the two are one. In a file an include places below the top, `$` is where
+the file landed: the key it's included under, or each member of a
+spread whose template is the include.
+
+Write `part.aontu`:
+
+<!-- test: scenario root-paths -->
+<!-- test: file part.aontu -->
+```aontu
+a: 1
+b: $.a
+c: $$.a
+```
+
+and include it under a key in `main.aontu`:
+
+<!-- test: file main.aontu -->
+```aontu
+a: 9
+v: @"./part.aontu"
+```
+
+<!-- test: run -->
+```sh
+$ aontu main.aontu
+{
+  "a": 9,
+  "v": {
+    "a": 1,
+    "b": 1,
+    "c": 9
+  }
+}
+```
+
+`v.b` reads the file's own `a`, and `v.c` reads the entry document's.
+
+- **A file at the top reads as the entry document does.** `@"./part.aontu"`
+  alone lands at the root, so its `$` and `$$` both name the root.
+- **Each file's `$` is its own.** A file that includes another under a
+  key gives the other file's `$` that key.
+- **A template's members are each a landing.** In
+  `s: {&: @"./part.aontu"}` the path `$.a` reads each member's own `a`.
+- **A copy isn't a landing.** A value copied out of the file, as
+  `x: $.v.b` copies it, keeps reading where the file landed, as a `$$`
+  path keeps reading the global root wherever it's copied. A copy out of
+  a template's member keeps reading that member.
+- **A climb past the file's root names nothing.** Both engines refuse
+  `$..a` in an included file as `no_path`, sited where it's written.
+- **A captured path keeps its spelling.** `path($.a)` written in an
+  included file captures `$.a`.
+
+Every file reads `$` this way: there is no older reading to select.
+
 A relative path names a place relative to where it's written. Its
 first dot names the map or list that holds it, and each further dot
 climbs a step, so `z:x:1 z:y:w:..x` gives `w:1`, `a:[1, .0]` gives
@@ -2098,7 +2201,9 @@ a key at the top, whether or not anything uses it, where the body's own
 members stand: in `%T = {x: 1, y: .x}` the path `.x` names the body's
 own `x`, in `%T = {y: .x}` it names `$.%T.x`, a member the body
 doesn't hold, so the document is an error, and `..x` there names the
-document's own `x`.
+document's own `x`. A body an `emit` takes as its table is the
+exception: it reads only at the nodes it's given (see
+[A named table](#a-named-table)).
 
 A copy is a destination: a use of the alias, and a path reference's
 copy, reads each relative path the body or the target writes again where
@@ -2550,11 +2655,11 @@ string where the path lands, and both engines refuse that body, which
 the alias namespace and the path namespace are disjoint, and an alias
 is reached by writing `%foo` and only that. A quoted segment is a
 verbatim string whatever it starts with, so `$.p."%a"` and `.p."%a"`
-read the key `%a` that `p: {"%a": 1}` writes. The one exception is the
-first segment after the root: `$."%a"` is how the engine spells the
-alias itself, so it stays refused, and a relative path, `."%a"`, reads
-a key `%a` at the root. A path value, `path($.p."%a")`, is still
-`path_address`, since the address grammar spells its segments bare.
+read the key `%a` that `p: {"%a": 1}` writes, and at the root `$."%a"`
+and `."%a"` read the key `%a` that `"%a": 1` writes. A quoted segment
+never reads an alias: beside `%a = 5` alone, `$."%a"` is `no_path`. A
+path value, `path($.p."%a")`, is still `path_address`, since the
+address grammar spells its segments bare.
 
 **A declaration sits at the root of the document.** A nested
 `x: { %a = 1 }` is refused: `%a` resolves from the root, so a nested
@@ -3092,11 +3197,12 @@ and `text` supplies literal text. An unmarked argument supplies a value.
 For collection operations, compare [pack and each](#generating-children-pack-and-each),
 [the `_ & …` idiom](#the-_---idiom-construction-and-bound), [filter and
 match](#selecting-filter-and-match), [pick](#projecting-fields-pick),
-[at](#the-member-at-a-key-at), [range](#a-loop-driven-by-a-number-range),
-and [emit](#transforming-emit).
+[at](#the-member-at-a-key-at), [index](#a-position-as-an-integer-index),
+[range](#a-loop-driven-by-a-number-range), and [emit](#transforming-emit).
 `pack` and `each` construct collections; `filter` selects members;
-`pick` projects a field; `at` reads one member; `range` makes a list of
-positions; `emit` applies a rule table and flattens its output.
+`pick` projects a field; `at` reads one member; `index` reads a member's
+position; `range` makes a list of positions; `emit` applies a rule table
+and flattens its output.
 
 ### `abnf(g: string) : string`
 
@@ -3294,6 +3400,12 @@ Declare an alias's value `v` with the identity `r`: the identifier, anchor, dyna
 
 Example: `%item = ident(integer, {id: "https://example.com/item.json"})`
 
+### `index(up?: integer|biginteger) : integer`
+
+What `key(up)` answers, as an integer, where the level it names is a position in a list. `up` counts as `key`'s does. `index` refuses a map's key, or a level past the top of the path, as `index_not_position`. See [a position as an integer](#a-position-as-an-integer-index).
+
+Example: at `a:[x [y z]]`, for `z`: `index(0)`→`1`, `index()`→`1`, `index(2)`→error
+
 ### `inject(spec: string|map, children?: list) : map`
 
 An injection node of the [component tree](#generation): a body written
@@ -3318,6 +3430,8 @@ Example: `join([a, b], ", ")` → `"a, b"`
 The ancestor key `n` levels up (`0` = own key, default `1` = parent). `n` must be an **integer** (`integer` or `biginteger`); anything else is an error. A level beyond the top of the path yields `""`.
 
 Example: at `a:b:c`: `key()`→`"b"`, `key(0)`→`"c"`, `key(2)`→`"a"`, `key(2.0)`→error
+
+A position in a list is a key written in digits, so `key(0)` is `"1"` for `y` in `[x y]`, and [`index`](#a-position-as-an-integer-index) reads it as an integer.
 
 The definition reads `key(n)` by `keyUpAt` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean), at the position `resolveD` carries.
 
@@ -3453,10 +3567,17 @@ The definition computes `nom` as `nomOf` in [`spec/Aontu/Verdict.lean`](../spec/
 
 Reverse a `close`, at every depth beneath it, and hold the subtree
 open against a later `close` from above. With no argument, unseal
-whatever map or list it meets: `open() & close({x:1}) & {y:2}` admits
-`y`.
+whatever map or list it meets: with `t: close({x:1})`,
+`open() & $.t & {y:2}` admits `y`. A bare `open()` written in one meet
+with a `close` is the error `seal_clash`.
 
 Example: `open(close({x:1})) & {y:2}`→`{x:1,y:2}`
+
+### `outer(up?: integer|biginteger) : any`
+
+Inside a nested generator's template, the member of the generator `up` levels further out than the one `_` is bound by, one when `up` is left out; `outer(0)` is `_`. `up` is a count written as an integer of no sign; anything else is `func_arg`, and a count past the generators around the call is `hole_unbound`. See [the placeholder `_`](#the-placeholder-_).
+
+Example: `each([a], each([x], outer() + _))` → `[["ax"]]`
 
 ### `pack(d: map|list, template t: any, template k?: string) : map`
 
@@ -3692,7 +3813,7 @@ x:upper(0d1.1) & biginteger → error   (rounding does not change the leaf)
 A bigdecimal result is still a bigdecimal, so it keeps the one decimal
 place its leaf always renders, even when the value is whole.
 
-The definition computes `upper` and `lower` as `caseOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean). A number with no range rounds up or down in its own leaf, exactly, by `Number.round` in [`spec/Aontu/Arith.lean`](../spec/Aontu/Arith.lean). A string converts the run of code points `caseSpan` selects as a whole and keeps the rest as it stands. The case conversion itself belongs to `Host` in [`spec/Aontu/Admits.lean`](../spec/Aontu/Admits.lean), which the definition leaves to the engines as it leaves patterns and formats. Both engines apply Unicode's default case conversion, and the version of their tables can differ. A range argument reads through its riders as an `integer`, or as a `biginteger` that 64 bits hold. The TypeScript engine refuses a `biginteger` index from 2^53 on, which [#439](https://github.com/aontu-lang/aontu/issues/439) tracks.
+The definition computes `upper` and `lower` as `caseOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean). A number with no range rounds up or down in its own leaf, exactly, by `Number.round` in [`spec/Aontu/Arith.lean`](../spec/Aontu/Arith.lean). A string converts the run of code points `caseSpan` selects as a whole and keeps the rest as it stands. The case conversion itself belongs to `Host` in [`spec/Aontu/Admits.lean`](../spec/Aontu/Admits.lean), which the definition leaves to the engines as it leaves patterns and formats. Both engines apply Unicode's default case conversion, and the version of their tables can differ. Each argument reads through its riders first, then by value, as an operand of `+` does, `Val.operand`: a default is its value, and so is any term whose arms all hold one value. A range argument is an `integer`, or a `biginteger` that 64 bits hold. The TypeScript engine refuses a `biginteger` index from 2^53 on, which [#439](https://github.com/aontu-lang/aontu/issues/439) tracks.
 
 ### Composing calls
 
@@ -3711,6 +3832,19 @@ f: *upper(foo)
 ```json
 {"a":"ABCdef","b":3,"c":"foo","d":"FOO","e":["a","b"],"f":"FOO"}
 ```
+
+A call reads a default as its value. Over `c: *"foo"`, `upper($.c)` is
+`"FOO"`. The same holds over any term whose arms all hold one value,
+such as `*"foo" | "foo"` or `*"foo" & **"foo"`, whether a document
+writes it or a meet leaves it. Every argument of a call on text reads
+so: the text, a range, a variant, a name, a pattern, a replacement, a
+separator, a style, and an acronym list. A choice whose arms differ is
+no one value. A call on text refuses `*"foo" | string`, as a call on
+numbers does, where `+` and `join` wait for data to make the choice.
+A default of another kind fails as that kind does: a float is no
+index, and a path is no text.
+Rows tv0 on of `test/spec/def-path.tsv` hold each argument of each call
+on text.
 
 ## Arithmetic: `add` `sub` `mul` `div` `mod` `rem`
 
@@ -3992,6 +4126,87 @@ call with no key is `func_arity`. A refused key stays `func_arg` under
 `func_arg` and not absence: the data of the outer `at` is an error,
 not a step that names nothing.
 
+## A position as an integer: `index`
+
+`index(up)` answers what `key(up)` answers, as an integer, where the
+level it names is a position in a list. `up` counts as `key`'s does:
+`0` is the value's own level, and the default `1` is the level of the
+member that holds it. In a generator's template it reads the position
+the child lands at, so each member of an `each` over a list has its
+number:
+
+```aontu
+hosts: [a b c]
+nodes: each($.hosts, { host:_ port:add(8000, index()) })
+```
+
+```json
+{"hosts":["a","b","c"],"nodes":[{"host":"a","port":8000},{"host":"b","port":8001},{"host":"c","port":8002}]}
+```
+
+Each level up is the position one list further out, and in a template
+inside another, the outer member's position is one level higher:
+
+```aontu
+x: [a [b c [index(0) index(1) index(2)]]]
+grid: each([[p q] [r]], each(_, { i:index(2) j:index() }))
+```
+
+```json
+{"grid":[[{"i":0,"j":0},{"i":0,"j":1}],[{"i":1,"j":0}]],"x":["a",["b","c",[0,2,1]]]}
+```
+
+With [`at`](#the-member-at-a-key-at), which counts from the end with a
+negative integer, `index` reverses a list:
+
+```aontu
+xs: [p q r]
+back: each($.xs, at($.xs, sub(-1, index(0))))
+```
+
+```json
+{"back":["r","q","p"],"xs":["p","q","r"]}
+```
+
+`index` reads the position a value stands at, so in a `filter`
+condition it's the position the member would take in the result, as
+`key()` there is: a member counts only the members kept before it.
+
+```aontu
+kept: filter([5 1 1 7], above(index(0)))
+```
+
+```json
+{"kept":[5,7]}
+```
+
+A copy reads its level where it stands, as a `key()` does, and a body
+written under an [alias](#aliases-) waits for the place a use gives it.
+
+### What `index` refuses
+
+`index` refuses a map's key as `index_not_position`, class
+`conflict`, and a key written in digits, `{"0": index(0)}`, in a map
+written or one a generator makes, and a level past the top of the path, which `key` answers as `""`. The level of a
+member in a `pack` is the key of the map `pack` makes, so `index` refuses
+`index()` there too. An `up` that isn't an integer, such as `1.5`, `"a"`
+or `true`, is `func_arg`, and one given by a reference is `key_level`,
+as for `key`.
+
+<!-- test: run -->
+```sh
+$ echo 'x: { a:index(0) }' | aontu
+[aontu/index_not_position]: Cannot resolve value at path $.x.a
+...
+$ echo $?
+1
+$ echo 'x: [index(1.5)]' | aontu
+[aontu/func_arg]: Cannot unify values at path $.x.0
+...
+$ echo $?
+1
+```
+
 ## A loop driven by a number: `range`
 
 `range(n)` is the list of the integers from `0` up to, and not
@@ -4201,7 +4416,11 @@ The definition reads `maybe` in `maybeOf`, in
 [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean): absence where
 a reference at the top of the argument names nothing, and nothing else
 is wrong with the argument. The top is the argument itself, a side of a
-meet, an arm of a disjunction, or the value under a rider.
+meet, an arm of a disjunction, or the value under a rider. A disjunction
+whose arms all name nothing is the empty choice, not absence, so
+`maybe($.m.b | $.m.c)` is `empty` where `m` holds neither, and rows me0
+on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both
+engines to it.
 `Judge.absent` in [`spec/Aontu/Admits.lean`](../spec/Aontu/Admits.lean)
 admits every value, and `Val.leftOut` in
 [`spec/Aontu/Output.lean`](../spec/Aontu/Output.lean) leaves an absent
@@ -6554,15 +6773,47 @@ open(close({&: {x:number}})) & {k: {x:1, y:2}}    → error: closed
 close({&: {x:number}, k: {y:2}})                  → error: closed
 ```
 
-`close()` leaves any other template as the document writes it: one
-that's a name or a path, and one a meet or a call makes. It seals a
-member that arrives one of those ways, which #1124 tracks. The
-definition's reader seals every literal map and list `close()` holds, a
-template among them, and rows ct0 on of
-[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) and
+`close()` seals a template that arrives as it seals one written there.
+One that's a name, a path or a variable, and one a meet or a call makes,
+takes the seal where evaluation reads the value, with the keys it
+declares by then, as a member that arrives one of those ways does.
+`open()` holds such a template open, around the template or in the name's
+own body, and a template that's a choice or a preference takes no seal
+in any position, as a member that's one takes none:
+
+```aontu
+%Item = x: number
+a: close([&: %Item]) & [x:1]
+b: close([&: open(%Item)]) & [{ x:1 y:2 }]
+c: close([&: %Item|string]) & [{ x:1 y:2 }]
+```
+
+```json
+{"a":[{"x":1}],"b":[{"x":1,"y":2}],"c":[{"x":1,"y":2}]}
+```
+
+With `%Item = {x:number}` declared:
+
+```
+close([&: %Item]) & [{x:1, y:2}]                    → error: closed
+close({items: [&: %Item]}) & {items: [{x:1, y:2}]}  → error: closed
+```
+
+`close(v)` written over such a term seals its own level whatever holds
+it open, and stops beneath where `open()` holds: with
+`%Deep = {x: {y:number}}`, `close(open(%Deep))` refuses a key beside `x`
+and admits one beside `y`. A path's copy of a sealed value takes the
+seal where the copy stands, its templates with it.
+
+The definition's reader seals every literal map and list `close()`
+holds, a template among them, and marks the seal on a term that arrives
+(`sealed`, a rider of
+[`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean)), which
+`Val.arrived` in [`spec/Aontu/Alias.lean`](../spec/Aontu/Alias.lean)
+applies once the expansion reads the term. Rows ct0 on and sw0 on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv), and
 `close-seals-a-list-template` on of
-[`test/spec/seal.tsv`](../test/spec/seal.tsv) hold both engines to it.
-This is ruling 105.
+[`test/spec/seal.tsv`](../test/spec/seal.tsv), hold both engines to it.
 
 On a list, closing fixes the LENGTH: the elements it has can still be
 narrowed (`close([1,number]) & [1,2]` is `[1,2]`), but no element can be
@@ -6579,11 +6830,12 @@ list they meet, and leave any other value as it is:
 ```aontu
 a: close() & {}
 b: close() & { x:1 } & { y:2 }
-c: open() & close({ x:1 }) & { y:2 }
+t: close({ x:1 })
+c: open() & $.t & { y:2 }
 ```
 
 ```json
-{"a":{},"b":{"x":1,"y":2},"c":{"x":1,"y":2}}
+{"a":{},"b":{"x":1,"y":2},"c":{"x":1,"y":2},"t":{"x":1}}
 ```
 
 `close()` folds last in a conjunct, so it closes the whole meet (`b`),
@@ -6593,6 +6845,26 @@ closed value reached later, through a reference or a separate map
 merge, is closed exactly as `close({...})` is, and a child that
 resolves later inside a closed value (a reference, a pending call) is
 closed when it does. Unmet, `close()` does not generate.
+
+A bare `open()` and a `close` written in one meet contradict each
+other, since one lifts the seal the other sets. Such a meet is a
+conflict where it stands, the error `seal_clash`, as `1 & 2` is one:
+
+```aontu
+a: open() & close({ x:1 })
+```
+
+At a place of its own the meet is an error, and in a disjunction only
+the arm that holds it fails, so `(open() & close({x:1})) | string`
+admits a string and nothing else. A `close()` with no argument clashes
+the same way. Only the operands of one written meet clash, a meet in
+parentheses among them, so `open() & ({x:1} & close())` is the same
+error. A seal that arrives another way is still lifted: one a name or a
+path brings (`open() & $.t`), as an included file does, one at a member
+that two maps declare (`{x: open()} & {x: close({y:1})}`), and one a
+spread's template reaches (`{m: close({y:1}), &: open()}`). Rows sx0 on of
+[`test/spec/def-alias.tsv`](../test/spec/def-alias.tsv) hold both
+engines and the definition to it.
 
 A path beside a bare `close()` supplies its copy as one of the terms at
 the place. With `b: {x: 1}`, `a: close() & $.b` seals `a` with the keys
@@ -6607,8 +6879,32 @@ copies it sealed: with `c: $.a`, `vet` refuses data that adds a key to
 `c`, and `c: open() & $.a` lifts the seal. This is ruling 98, and rows
 sv0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold
 both engines and the definition to it. Both engines still leave a
-member open that arrives by a path beneath the sealed place, and a
-`match` beside the directive, which #1128 tracks.
+member open that arrives by a path beneath the sealed place, which
+#1128 tracks.
+
+A bare `close()` seals what a call makes at the place the same way.
+Beside `each`, `pack`, `apply`, `maybe`, `filter`, `sort`, `pick`, `at`,
+`emit` or `match`, it waits for what the call makes and seals it with
+the other terms at the place:
+
+```aontu
+a: close() & each([1], { x:1 })
+```
+
+`vet` admits `{"a": [{"x": 1}]}` here and refuses a key more in the
+element and an element more. The directive can stand on either side of
+the call or in a statement of its own. A literal beside the call adds
+its keys before the seal sets, so `a: close() & each([1], {x: 1}) &
+[{z: 3}]` admits `[{"x": 1, "z": 3}]`. The directive seals a `match`
+that reads its own place with the arm it takes: `a: close() & {kind:
+string} & match($.a.kind, "p", {p: 1}, {q: 2})` admits `{"kind": "p",
+"p": 1}` and refuses the other arm's key. A bare `open()` at the place, or
+`open(v)` around the call or its template, lifts the seal from the
+members and leaves the length. Rows sb0 and se0 on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
+and the definition to it. A call a level beneath the sealed place,
+`a: close() & {m: each([1], {x: 1})}`, is still left open, which
+#1182 tracks.
 
 **A type is closed for its instances.** A copy of a `type()`-marked
 value taken by reference is an instance, and adds nothing at any depth,
@@ -6636,7 +6932,11 @@ seal in it lifted, and then `close()` meets the place with the seal an
 instance takes (`closeSeal`), read through every term held open at its
 own level, so `close()` wins there and stops at a term held open beneath
 it. The places beneath a place come first, so an `open()` lifts the seal
-a `close()` beneath it makes, as `open(v)` does. A spread's template
+a `close()` beneath it makes, as `open(v)` does. A meet that writes a
+bare `open()` beside a `close` never reaches that reading: it is `nil`
+as the reader carries it, which `Val.readSeals` in
+[`spec/Aontu/Clash.lean`](../spec/Aontu/Clash.lean) states, with the
+operands it reads as `Val.operands`. A spread's template
 reaches every member, so a member's place holds the template beside the
 member's own terms, and the templates at a place stand together for the
 members no term declares. A disjunction's arm is a place of its own. A
@@ -6665,6 +6965,8 @@ lifts any seal.
 
 `@"path"` loads and parses another source file, then unifies the result
 in place, so external files merge like any other value.
+A `$` path in the loaded file reads from where the file lands, as
+[The root of a file](#the-root-of-a-file--and-) describes.
 
 **`@` takes the string right after it, and nothing else.** What follows
 the string meets or joins the loaded value as it would any other value,

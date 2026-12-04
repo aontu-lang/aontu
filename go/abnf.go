@@ -7,7 +7,7 @@ import "sort"
 // The grammar pair. Twin of ts/src/val/AbnfFuncVal.ts.
 
 func grammarSource(ctx *Ctx, f *FuncVal, g Val) Val {
-	src, ok := stringPeg(g)
+	src, ok := callText(g)
 	if !ok {
 		return makeNilErrFull(ctx, "abnf_grammar", f, nil, "abnf", nil)
 	}
@@ -21,8 +21,8 @@ func grammarSource(ctx *Ctx, f *FuncVal, g Val) Val {
 }
 
 func applyGrammar(ctx *Ctx, f *FuncVal, g, v Val) Val {
-	gsrc, gok := stringPeg(g)
-	text, vok := stringPeg(v)
+	gsrc, gok := callText(g)
+	text, vok := callText(v)
 	if !gok || !vok {
 		return makeNilErrFull(ctx, "parse_arg", f, nil, "parse", nil)
 	}
@@ -57,7 +57,7 @@ func constrainParse(ctx *Ctx, f *FuncVal, base []string, peer Val) Val {
 		f.peg[0] = unite(ctx, arg, top())
 	}
 
-	gsrc, gok := stringPeg(f.peg[0])
+	gsrc, gok := callText(f.peg[0])
 	if !gok {
 		return residuate(f, base, peer)
 	}

@@ -4,6 +4,7 @@ import { Lang } from './lang';
 declare const withDepth: (ctx: AontuContext, a: any, b: any, run: () => any) => any;
 declare function ride(out: any, a: any, b: any): void;
 declare function rideOn(ctx: AontuContext, out: any, a: any, b: any): any;
+declare function drives(v: any): boolean;
 declare const rereadTerms: (t: any) => Val[];
 declare function holds(v: any, mark: (v: any) => boolean): boolean;
 declare const unplaced: (v: any) => boolean;
@@ -28,4 +29,4 @@ declare class Unify {
     constructor(root: Val | string, lang?: Lang, ctx?: AontuContext | any, src?: any);
 }
 declare const meetTemplate: (ctx: AontuContext, member: Val, tmpl: Val, whence: string) => Val;
-export { Unify, rereadCall, rereadTerms, holds, unplaced, holdsLink, linksOf, rootLinks, unite, meetTemplate, withDepth, ride, rideOn, };
+export { Unify, rereadCall, rereadTerms, holds, drives, unplaced, holdsLink, linksOf, rootLinks, unite, meetTemplate, withDepth, ride, rideOn, };

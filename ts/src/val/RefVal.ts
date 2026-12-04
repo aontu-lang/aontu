@@ -38,7 +38,7 @@ import { ConjunctVal } from './ConjunctVal'
 import { trialUnify, WRAPPERS } from './FuncBaseVal'
 import { VarVal } from './VarVal'
 import { FeatureVal } from './FeatureVal'
-import { repathInstance } from './Val'
+import { landing, repathInstance } from './Val'
 import { walkVals } from '../walk'
 import { integerDigits } from './numkind'
 import { BigIntegerVal } from './BigIntegerVal'
@@ -49,6 +49,16 @@ import { BigDecimalVal } from './BigDecimalVal'
 // class it has no rule for. A key cannot contain a NUL, so this can never
 // match, which turns a silent path-shortening bug into a visible miss.
 const UNSPELLABLE_SEGMENT = '\u0000unspellable'
+
+// A longer numeral lexes as a number that does not read back as its key.
+const BARE_SEGMENT_RE = /^(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]{1,15})$/
+const LITERAL_WORDS = ['_', 'true', 'false', 'null', 'nil']
+
+function printedSegment(seg: string): string {
+  return UNSPELLABLE_SEGMENT === seg ||
+    (BARE_SEGMENT_RE.test(seg) && !LITERAL_WORDS.includes(seg)) ?
+    seg : JSON.stringify(seg)
+}
 
 
 // A copy takes `x` from a pending NESTED `hide(x)`/`type(x)`; a root
@@ -366,6 +376,16 @@ class RefVal extends FeatureVal {
   prefix: boolean = false
   copyFound: boolean = false
 
+  // `$."%a"` written quoted is a key, not an alias, and prints quoted so it reads back.
+  quoted: boolean = false
+
+  // `$$`: the global root, wherever the path is written.
+  global: boolean = false
+
+  // A `$` path from a file included below the top: where the file landed, `&` where a template's member stands.
+  froot: string[] | undefined = undefined
+  fdepth: number = 0
+
   constructor(
     spec: {
       peg: any[],
@@ -426,6 +446,7 @@ class RefVal extends FeatureVal {
     else if (part instanceof RefVal) {
       if (part.absolute) {
         this.absolute = true
+        this.global = this.global || part.global
       }
 
       if (this.prefix) {
@@ -485,7 +506,8 @@ class RefVal extends FeatureVal {
 
         // same path
         else if (this.spelling ===
-          (true === (peer as any).isRef ? (peer as any).spelling : peer.canon)) {
+          (true === (peer as any).isRef ? (peer as any).spelling : peer.canon) &&
+          String(this.froot) === String((peer as any).froot)) {
           out = this
         }
 
@@ -530,11 +552,12 @@ class RefVal extends FeatureVal {
     // Check if self.path starts with peg (cycle detection).
     // Element-by-element comparison avoids string join+startsWith allocations.
     // A path a held value answers reads that value, not the place around it.
-    let isprefixpath = this.peg.length <= this.path.length &&
+    const pegged: any[] = undefined === this.froot ? this.peg : [...this.scope(), ...this.peg]
+    let isprefixpath = pegged.length <= this.path.length &&
       !(this.absolute && 0 < heldFrom(ctx, this.peg as string[], 0))
     if (isprefixpath) {
-      for (let i = 0; i < this.peg.length; i++) {
-        if (this.peg[i] !== this.path[i]) {
+      for (let i = 0; i < pegged.length; i++) {
+        if (pegged[i] !== this.path[i]) {
           isprefixpath = false
           break
         }
@@ -555,12 +578,12 @@ class RefVal extends FeatureVal {
     if (isprefixpath) {
       let degenerate = 0 === this.path.length
       let target: string[] = []
-      for (let i = 0; i < this.peg.length && !degenerate; i++) {
-        if ('string' !== typeof this.peg[i] || '' === this.peg[i]) {
+      for (let i = 0; i < pegged.length && !degenerate; i++) {
+        if ('string' !== typeof pegged[i] || '' === pegged[i]) {
           degenerate = true
           break
         }
-        target.push(this.peg[i] as string)
+        target.push(pegged[i] as string)
       }
       if (degenerate) {
         out = makeNilErr(ctx, 'path_cycle', this)
@@ -601,21 +624,16 @@ class RefVal extends FeatureVal {
         }
       }
 
-      if (this.absolute) {
-        refpath = parts
-      }
-      else {
-        // A relative reference reads from the SIBLING scope: drop this
-        // node's own key and append the written segments.
-        refpath = this.path.slice(0, -1).concat(parts)
-      }
+      const scope = this.scope()
+      refpath = scope.concat(parts)
 
-      // A PARENT STEP OFF THE TOP names nothing, and underflows.
+      // A PARENT STEP OFF THE TOP names nothing, and underflows; so does one out of a file's root.
+      const floor = undefined === this.froot ? 0 : scope.length
       let offtop = false
       const reduced: string[] = []
       for (const part of refpath) {
         if ('.' === part) {
-          if (0 === reduced.length) {
+          if (floor >= reduced.length) {
             offtop = true
             break
           }
@@ -913,13 +931,14 @@ class RefVal extends FeatureVal {
       }
       parts.push(p)
     }
-    const refpath = this.absolute ? parts :
-      (at ?? this.path).slice(0, -1).concat(parts)
+    const scope = this.scope(at)
+    const floor = undefined === this.froot ? 0 : scope.length
+    const refpath = scope.concat(parts)
     const reduced: string[] = []
     for (const p of refpath) {
       if ('.' === p) {
         // A parent step off the top of the path proves nothing.
-        if (0 === reduced.length) {
+        if (floor >= reduced.length) {
           return undefined
         }
         reduced.length = reduced.length - 1
@@ -929,6 +948,15 @@ class RefVal extends FeatureVal {
       }
     }
     return reduced
+  }
+
+
+  // Where the written segments start: the root, the sibling scope, or the root of the file the path is written in.
+  scope(at?: string[]): string[] {
+    const place = at ?? this.path
+    return undefined !== this.froot ?
+      this.froot.map((seg: string, i: number) => '&' === seg && i < place.length ? String(place[i]) : seg) :
+      this.absolute ? [] : place.slice(0, Math.max(0, place.length - 1))
   }
 
 
@@ -950,6 +978,10 @@ class RefVal extends FeatureVal {
     out.rxc = this.rxc
     out.copyFound = this.copyFound
     out.lands = this.lands
+    out.quoted = this.quoted
+    out.global = this.global
+    out.fdepth = this.fdepth
+    out.froot = landing(this, out.path)
     return out
   }
 
@@ -960,7 +992,7 @@ class RefVal extends FeatureVal {
   // one segment that is a name -- carrying the url of the file the
   // reference was WRITTEN in (ALIAS-FILE-SCOPE.0.md).
   get aliasKey(): string | undefined {
-    return this.absolute && 1 === this.peg.length &&
+    return this.absolute && !this.quoted && 1 === this.peg.length &&
       'string' === typeof this.peg[0] &&
       ALIAS_NAME_RE.test(aliasBareName(this.peg[0])) ?
       this.peg[0] : undefined
@@ -979,14 +1011,20 @@ class RefVal extends FeatureVal {
   // same-path test in unify), which `canon` below is not once an
   // expansion is attached.
   get spelling(): string {
+    return this.spelt(false)
+  }
+
+
+  private spelt(printed: boolean): string {
     const name = this.aliasName
     if (undefined !== name) {
       return name
     }
-    return (this.absolute ? '$' : '') +
+    return (this.global ? '$$' : this.absolute || undefined !== this.froot ? '$' : '') +
       (0 < this.peg.length ? '.' : '') +
       this.peg.map((p: any) => '.' === p ? '' :
-        (p.isVal ? p.canon : '' + p))
+        (p.isVal ? p.canon :
+          printed ? printedSegment(p) : '' + p))
         .join('.')
   }
 
@@ -995,7 +1033,7 @@ class RefVal extends FeatureVal {
     if (undefined !== this.expansion) {
       return this.expansion.canon
     }
-    return this.spelling
+    return this.spelt(true)
   }
 
 

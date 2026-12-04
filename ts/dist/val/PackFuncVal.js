@@ -117,6 +117,7 @@ class PackFuncVal extends FuncBaseVal_1.FuncBaseVal {
         // Arity is checked at parse (funcArity), so the template is here.
         const tmpl = args[1];
         const peg = (0, BagVal_1.keyTable)();
+        ctx.holds(true);
         for (const { key, val } of members) {
             const keyctx = ctx.descend(key);
             const inst = tmpl.clone(keyctx, { dup: true });

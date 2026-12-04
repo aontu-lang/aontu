@@ -14,6 +14,7 @@ import { makeNilErr } from '../err'
 
 import { StringVal } from './StringVal'
 import { FuncBaseVal } from './FuncBaseVal'
+import { textOf } from './operand'
 
 
 // A set with its ranges expanded, or undefined when a range descends.
@@ -50,13 +51,6 @@ function expandSet(set: string): string[] | undefined {
 function isSurrogate(c: string): boolean {
   const u = c.charCodeAt(0)
   return 1 === c.length && 0xD800 <= u && u <= 0xDFFF
-}
-
-
-// The text a value carries, when it is a concrete string.
-function textOf(v: Val | undefined): string | undefined {
-  const s: any = v
-  return (true === s?.isScalar && 'string' === typeof s.peg) ? s.peg : undefined
 }
 
 

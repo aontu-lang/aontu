@@ -283,7 +283,7 @@ const hints = {
     rep_sub: 'The substitution given to rep() names something the pattern has\nnot got. `$1` to `$9` are the numbered groups, `$&` is the whole match\nand `$$` is a literal `$`; a `$` naming anything else, or a group\nnumber the pattern does not have, is refused rather than expanded to\nnothing — a generator that writes a file with a hole in it and says\nnothing is the failure this refusal exists to close.\n \nExamples:\n  rep(s, "(a)", "[$1]")  -> ...   # A group the pattern has;\n  rep(s, "a", "$$")      -> ...   # ... a literal dollar;\n  rep(s, "a", "$1")      -> nil   # ... but not a group it has not.',
     split_sep: 'The separator given to split() is neither a string nor a pattern.\nA plain string is a LITERAL and an `re(…)` argument is a pattern — the\nasymmetry with rep() is deliberate, since splitting is usually on a\nliteral, and it removes the trap where `split(v, ".")` silently cuts\nbetween every character.\n \nExamples:\n  split("a,b", ",")        -> [..]  # A literal separator;\n  split("a1b", re("[0-9]")) -> [..]  # ... or a pattern;\n  split("a,b", 1)          -> nil   # ... but not a number.',
     place_pair: "Reserved error code for two holes that met when a meet filled a hole. A meet fills no hole now: a hole nothing binds is hole_unbound.",
-    hole_unbound: 'A hole `_` that nothing binds.\n`_` stands for the value a generator (each, pack, emit, filter) or\napply hands its template, so it is bound only inside one; anywhere else,\nand in a name whose body holds one, it is an error, since `&` meets and\nnever fills a hole. Write the value, `any`, or apply the template.\n \nExamples:\n  apply("a", upper(_))     -> "A"\n  each([1, 2], _ + 1)      -> [2, 3]\n  upper(_) & "a"           -> nil  # Nothing binds the hole.',
+    hole_unbound: 'A hole `_` that nothing binds, or an `outer()` that counts past the\ngenerators around it. `_` stands for the value a generator (each,\npack, emit, filter) or apply hands its template, so it is bound only\ninside one, and `outer(n)` for the value of the one n levels further\nout; anywhere else, and in a name whose body holds one, it is an\nerror, since `&` meets and never fills a hole. Write the value,\n`any`, or apply the template.\n \nExamples:\n  apply("a", upper(_))              -> "A"\n  each([1, 2], _ + 1)               -> [2, 3]\n  each([1], each([2], outer() + _)) -> [[3]]\n  upper(_) & "a"                    -> nil  # Nothing binds the hole.',
     place_container: "Reserved error code for a hole a call's list or map held, which no meet filled. A meet fills no hole now: a hole nothing binds is hole_unbound.",
     module_path: 'A module import is domain-shaped, but its path cannot be a\ndirectory on every platform the toolchain runs on -- so it is refused\nbefore anything is built from it. An element may not be empty, may not\nbegin or end with `.` (which is what forbids `..`), and may not be a\nreserved device name. These are Go\'s module-path rules, for Go\'s\nreason: a package path becomes a real directory.\n \nExamples:\n  @"corp.example/s"        -> {..} # An ordinary path is fine;\n  @"corp.example/../s"     -> nil  # ... `..` would escape the store;\n  @"corp.example/nul"      -> nil  # ... and Windows has no such file.',
     module_missing: 'A module import names a package that is not in this project. A\nmodule is resolved from LOCAL stores only -- `aontu_meta/vendor/` beside the\nproject\'s pkg.aontu, then the user cache -- because evaluation never\ntouches the network. Fetching is a separate step, and the message\nnames it.\n \nExamples:\n  @"corp.example/s"        -> nil  # Not fetched: run aontu sync;\n  @"./local.aontu"         -> {..} # ... a local path is not a module;\n  @"corp.example/s#aon1-…" -> {..} # ... and a pin does not fetch it either.',
@@ -533,6 +533,7 @@ const hints = {
     'arg': 'Missing required argument. A function requires an argument but none was provided.',
     'invalid-arg': 'Invalid argument provided. The argument does not match the expected type or format.',
     'key_level': 'The argument to key() is a LEVEL: how many steps up the path to look, where 0 is the key of the value itself and the default 1 is its parent. It must therefore be an integer -- `key(2)`, or `key(0d2)` for the exact leaf. A float, a decimal, a string, a boolean, a map or a list is not a level. A level beyond the top of the path is not an error; it yields the empty string.',
+    'index_not_position': 'index() answers the position of a list element as an integer, and the level it names here is not one: it is a map\'s key, or a level past the top of the path. Its argument is the LEVEL key() takes, where 0 is the value itself and the default 1 is its parent. key() reads a map\'s key, as text.',
     'no_first_arg': 'Missing first argument. The function requires a first argument but none was provided.',
     // Variable errors
     'unknown_var': 'Unknown variable reference. The variable has not been defined.',
@@ -542,6 +543,7 @@ const hints = {
     'ref': 'Reference resolution failed. Unable to resolve the reference to a value.',
     // Closure and state errors
     'closed': 'Cannot add to closed structure. The map or list is closed and does not accept new keys/elements.',
+    'seal_clash': 'A bare open() meets close() in one meet: one lifts the seal the other sets. Keep the one that is meant. A seal that a name or a path brings is still lifted by open(), as in `%T & open()`.',
     'required_listelem': 'Required list element is missing. A non-optional list element has no value.',
     // Junction errors (disjunction/conjection)
     'empty': 'Empty disjunction. The disjunction has no valid alternatives.',
@@ -964,6 +966,7 @@ const codeClasses = {
     string_empty: 'conflict',
     empty_domain: 'conflict',
     closed: 'conflict',
+    seal_clash: 'conflict',
     literal_nil: 'conflict',
     nil_gen: 'conflict',
     unite: 'conflict',
@@ -994,6 +997,7 @@ const codeClasses = {
     func_arg: 'conflict',
     no_first_arg: 'conflict',
     key_level: 'conflict',
+    index_not_position: 'conflict',
     func: 'conflict',
     'func:': 'conflict',
     op: 'conflict',

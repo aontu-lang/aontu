@@ -1099,10 +1099,12 @@ def directivePathCases : List (Decls × Val × Data) :=
       .map [("v", .map [("x", j 1), ("z", j 2)])]),
     ([], m [("v", cp (.meet bclose x1)), ("w", cp x1)], .map [("v", dx), ("w", dxy)])]
 
-theorem directivePathCases_checkable : ∀ c ∈ directivePathCases,
+/-- The cases as read: a meet among them that writes a bare `open()`
+beside a `close` is a conflict (`readCase`, ruling 97). -/
+theorem directivePathCases_checkable : ∀ c ∈ directivePathCases.map readCase,
     (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
 
-theorem directive_path_verdict_exact : ∀ c ∈ directivePathCases, ∀ (m : Mode) (v : Verdict),
+theorem directive_path_verdict_exact : ∀ c ∈ directivePathCases.map readCase, ∀ (m : Mode) (v : Verdict),
     vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=
   fun c hc _ v => vetP_iff (directivePathCases_checkable c hc).1 (directivePathCases_checkable c hc).2 v
 
@@ -1211,12 +1213,41 @@ def directiveBesideCases : List (Decls × Val × Data) :=
     ([], m [("a", .meet bclose (p ["d"]))], .map [("d", dx), ("a", dx)]),
     ([], m [("a", .meet bclose (p ["nope"]))], .map [("a", dx)])]
 
-theorem directiveBesideCases_checkable : ∀ c ∈ directiveBesideCases,
+/-- The cases as read, as `directivePathCases_checkable` has them. -/
+theorem directiveBesideCases_checkable : ∀ c ∈ directiveBesideCases.map readCase,
     (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
 
-theorem directive_beside_verdict_exact : ∀ c ∈ directiveBesideCases, ∀ (m : Mode) (v : Verdict),
+theorem directive_beside_verdict_exact : ∀ c ∈ directiveBesideCases.map readCase, ∀ (m : Mode) (v : Verdict),
     vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=
   fun c hc _ v => vetP_iff (directiveBesideCases_checkable c hc).1 (directiveBesideCases_checkable c hc).2 v
+
+/-- The cases of ruling 97 of the design note's §7 beside paths and at
+the document's root: a bare `open()` beside a `close` in one written
+meet at the root, with a bare `close()` and through a parenthesis, in a
+meet that holds a path too, and at a place a path reads; and a seal a
+path brings, which the `open()` beside the path still lifts. -/
+def sealClashPathCases : List (Decls × Val × Data) :=
+  let bopen : Val := .ride .lifts .any []
+  let bclose : Val := .ride .seals .any []
+  let x1 : Val := m [("x", int 1)]
+  let cx : Val := cl [("x", int 1)]
+  let dx : Data := .map [("x", j 1)]
+  let dxy : Data := .map [("x", j 1), ("y", j 2)]
+  [([], .meet bopen cx, dxy),
+    ([], .meet bopen cx, dx),
+    ([], .meet bopen (.meet bclose x1), dxy),
+    ([], m [("b", x1), ("a", .meet (.meet bopen (cl [("y", int 2)])) (p ["b"]))], .map [("a", dxy)]),
+    ([], m [("b", x1), ("a", .meet bopen (.meet bclose (p ["b"])))], .map [("a", dx)]),
+    ([], m [("v", .meet bopen cx), ("w", p ["v", "x"])], .map []),
+    ([], m [("b", cx), ("a", .meet bopen (p ["b"]))], .map [("a", dxy)]),
+    ([], m [("b", .meet bclose x1), ("a", .meet (p ["b"]) bopen)], .map [("a", dxy)])]
+
+theorem sealClashPathCases_checkable : ∀ c ∈ sealClashPathCases.map readCase,
+    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
+
+theorem seal_clash_path_verdict_exact : ∀ c ∈ sealClashPathCases.map readCase, ∀ (m : Mode) (v : Verdict),
+    vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=
+  fun c hc _ v => vetP_iff (sealClashPathCases_checkable c hc).1 (sealClashPathCases_checkable c hc).2 v
 
 /-- A string is never a path, in the two shapes no row held: the `path`
 kind met with a string, which doesn't promote the string, and a

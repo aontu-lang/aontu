@@ -164,6 +164,8 @@ func unwrapConstraintKind(v Val) Val {
 		if nil != n.held {
 			return n.held
 		}
+	case *PrefVal:
+		n.peg = unwrapConstraintKind(n.peg)
 	case *MapVal:
 		for _, key := range n.keys {
 			n.peg[key] = unwrapConstraintKind(n.peg[key])

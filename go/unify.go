@@ -149,7 +149,7 @@ func landsRead(v Val, any bool) bool {
 	case *PlaceVal:
 		return true
 	case *FuncVal:
-		return "key" == n.name || slices.ContainsFunc(n.peg, in)
+		return "key" == n.name || "index" == n.name || slices.ContainsFunc(n.peg, in)
 	case *MapVal:
 		for _, k := range n.keys {
 			if in(n.peg[k]) {
@@ -618,6 +618,7 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 	if call := unknownCall(ctx, root); nil != call {
 		return call
 	}
+	ctx.tableNames = tableNames(root)
 	if nil == ctx.snapmap {
 		ctx.snapmap = map[string]Val{}
 	}

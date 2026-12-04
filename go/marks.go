@@ -41,7 +41,7 @@ func unmarkedTemplate(t Val) Val {
 	if isFunc && (fv.name == "hide" || fv.name == "type") && len(fv.peg) > 0 {
 		return unmarkedTemplate(fv.peg[0])
 	}
-	if isFunc && (riderFuncs[fv.name] || fv.name == "ident") && len(fv.peg) > 0 {
+	if isFunc && (riderFuncs[fv.name] || fv.name == "ident" || fv.arrives) && len(fv.peg) > 0 {
 		if fv.unmarked != nil {
 			return fv.unmarked
 		}

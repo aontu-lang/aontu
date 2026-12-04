@@ -130,10 +130,8 @@ func cycleTarget(ref *RefVal, placed bool) ([]string, bool) {
 		}
 		parts = append(parts, s)
 	}
-	if !ref.absolute {
-		parts = append(append([]string{}, ref.path[:max(len(ref.path)-1, 0)]...), parts...)
-	}
-	return reduceDots(parts)
+	scope := ref.scope(ref.path)
+	return reduceDots(append(scope, parts...), ref.floor(scope))
 }
 
 func cycleTermsAt(roots []*MapVal, path []string) []Val {

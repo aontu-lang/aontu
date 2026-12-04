@@ -147,6 +147,7 @@ class MapVal extends BagVal {
   }
 
   unify(peer: Val, ctx: AontuContext): Val {
+    ctx.holds(true)
     const arooted = this.aliasDeclarationsAreRooted(ctx) ?? templateDeclares(this)
     if (undefined !== arooted) {
       return arooted
@@ -243,7 +244,7 @@ class MapVal extends BagVal {
         let oval: Val
         // A DECLARATION IS NOT A CHILD: no template reaches it.
         if (this.aliasKeys.includes(key)) {
-          oval = child.done ? child :
+          oval = child.done || true === ctx._tableNames?.has(key) ? child :
             unite(te ? keyctx.clone({ explain: ec(te, 'KEY:' + key) }) : keyctx,
               child, TOP, 'map-own')
         }

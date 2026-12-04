@@ -50,6 +50,7 @@ def Val.at : Val → List Seg → Option Val
   | _, .up _ :: _ => none
   | _, .node :: _ => none
   | _, .lands _ :: _ => none
+  | _, .global :: _ => none
 termination_by structural _ p => p
 
 /-- The step a written step takes in the container it meets, the riders
@@ -100,7 +101,8 @@ def pathName (p : List Seg) : String :=
     | .up n => "^" ++ toString n
     | .node => "_"
     | .own n => "%" ++ toString n.length ++ ":" ++ n
-    | .lands n => "<" ++ toString n)
+    | .lands n => "<" ++ toString n
+    | .global => "!")
 
 mutual
 /-- The term with each path replaced by a reference to the path's name,
@@ -237,6 +239,13 @@ def Val.named (v : Val) : Val := (v.dataRefs false).pathsToAliases
 
 /-! ## Relative paths -/
 
+/-- A relative path's steps after its climb, without the mark a source's
+`$` path carries (`Val.rootAt`): once placed, it names a place as any
+relative path does. -/
+def unmarkSteps : List Seg → List Seg
+  | .global :: p => p
+  | p => p
+
 /-- The place a spread that is the relative path of `n` dots and `p`
 names from the members of a map or list at `pos`: one step below it,
 the same place for every member, since the path's first dot leaves the
@@ -268,8 +277,25 @@ def climb (pos : List Seg) (n : ℕ) (p : List Seg) : Option (List Seg) :=
 (`bareTo`). Any other spread stays as written, to be read at each member
 (`Decls.membersRead`). -/
 def plBare (pos : List Seg) : Option Val → Option Val
-  | some (.path (.up n :: p)) => some (.path (bareTo pos n p))
+  | some (.path (.up n :: p)) => some (.path (bareTo pos n (unmarkSteps p)))
   | s => s
+
+/-- Whether a term holds a relative path that climbs no further than
+the place it stands at's parent, `.n`, which in a `pack`'s key reads
+the child's own place. -/
+def Val.readsOwn (v : Val) : Bool :=
+  v.paths.any fun | .up n :: _ => n ≤ 1 | _ => false
+
+/-- Whether an `emit`'s table holds, in a member of an element of its
+body, a `filter` whose condition holds a relative path (decision 111);
+a filter that is an element itself is spliced before it's read. -/
+def Val.memberFilters : Val → Bool
+  | .map fs _ _ => fs.any fun f => f.1 == "body" && match f.2.2 with
+    | .list items _ _ => items.any fun e => match e with
+      | .filter _ _ => false
+      | e => e.holds fun | .filter _ c => c.paths.any relPath | _ => false
+    | _ => false
+  | _ => false
 
 mutual
 /-- The term standing at `pos`, each relative path it writes made
@@ -287,7 +313,7 @@ Any other spread and a template keep theirs as written, since each
 stands at a position the written document doesn't name. -/
 def Val.placed (pos : List Seg) : Val → Val
   | .path (.up n :: p) =>
-    match climb pos n p with
+    match climb pos n (unmarkSteps p) with
     | some q => .path q
     | none => .path (.up n :: p)
   | .len c => .len (c.placed pos)
@@ -328,13 +354,30 @@ def plItems (pos : List Seg) : List Val → List Val
   | [] => []
   | v :: vs => v.placed pos :: plItems pos vs
 
-/-- A call's arguments placed, but a generator's template, which stays
-as written, and a link's template, placed where it lands, at its link's
-target (`Seg.lands`), wherever the link stands (ruling 50). -/
+/-- A call's arguments placed, but a generator's template and an
+`emit`'s table that holds a filter in a body's member
+(`Val.memberFilters`), which stay as written, a `pack`'s key, placed as
+`plKey` places it, and a link's template, placed where it lands, at its
+link's target (`Seg.lands`), wherever the link stands (ruling 50). -/
 def plArgs (pos : List Seg) (f : Fn) : List Val → List Val
   | [] => []
   | v :: vs => v.placed (if f = .relate then [.lands 0] else pos) ::
-      (if f = .each ∨ f = .pack then vs else plArgs pos f vs)
+      (if f = .pack then plKey pos vs
+      else if f = .each ∨ f = .emit ∧ vs.any Val.memberFilters then vs else plArgs pos f vs)
+
+/-- A `pack`'s template as written and its key placed by `plKeyRest`. -/
+def plKey (pos : List Seg) : List Val → List Val
+  | [] => []
+  | t :: ks => t :: plKeyRest pos ks
+
+/-- A `pack`'s key placed where each child lands, one step below the
+call, a step no written path names (`.up 0`), so that a path climbing
+out of the child reads where the call stands; but a key whose relative
+path reads the child's own place (`Val.readsOwn`) stays as written,
+since it reads the output the key makes, and waits (decision 117). -/
+def plKeyRest (pos : List Seg) : List Val → List Val
+  | [] => []
+  | k :: ks => (if k.readsOwn then k else k.placed (pos ++ [.up 0])) :: ks
 
 def plSpread (pos : List Seg) : Option Val → Option Val
   | none => none
@@ -344,6 +387,12 @@ def plArms (pos : List Seg) : List (ℕ × Val) → List (ℕ × Val)
   | [] => []
   | (r, a) :: as => (r, a.placed pos) :: plArms pos as
 end
+
+/-- A declaration's body placed at its name's own place (`Val.placed`),
+but an `emit` table that holds a filter in a body's member
+(`Val.memberFilters`), which stays as written, as it does where an
+`emit` names it in place (decision 111, ruling 87). -/
+def Val.placedBody (pos : List Seg) (v : Val) : Val := if v.memberFilters then v else v.placed pos
 
 mutual
 /-- The schema's term at `pos`, placed as `Val.placed` places it, but a
@@ -367,6 +416,11 @@ def ptdElems (pos : List Seg) : ℕ → List Val → List Val
   | _, [] => []
   | i, v :: vs => v.placedT (pos ++ [.idx i]) :: ptdElems pos (i + 1) vs
 end
+
+/-- A copy of a declaration's body placed where its use stands
+(`Val.placedT`), but an `emit` table that holds a filter in a body's
+member, which stays as written (`Val.placedBody`). -/
+def Val.placedTBody (pos : List Seg) (v : Val) : Val := if v.memberFilters then v else v.placedT pos
 
 /-- Whether a term holds a relative path, at any depth. -/
 def Val.holdsRel (v : Val) : Bool := v.paths.any relPath
@@ -620,7 +674,7 @@ end
 /-- The place a spread that is a relative path names where its map or
 list at `pos` is written (`bareTo`); none for any other spread. -/
 def bareAt (pos : List Seg) : Option Val → List (List Seg)
-  | some (.path (.up n :: p)) => [bareTo pos n p]
+  | some (.path (.up n :: p)) => [bareTo pos n (unmarkSteps p)]
   | _ => []
 
 mutual
@@ -966,6 +1020,150 @@ def Decls.brings (ds : Decls) : ℕ → List String → String → Bool
             | none => false
             | some q' => !seen.contains q' && ds.brings n (q' :: seen) q'
 
+/-- Whether a path is written from a root, `$` and its steps: its first
+step is a key, a position or a variable, or it has none. -/
+def fromRoot : List Seg → Bool
+  | [] | .key _ :: _ | .idx _ :: _ | .var _ :: _ => true
+  | _ => false
+
+mutual
+/-- A term with its roots read: in the entry document (`none`), a path
+from `$$` is the path from `$`, since the two are one there; in a source
+read in below the entry document's root, `d` steps below the source's
+own root (`some d`), a path from `$$` is the path from the entry
+document's root, and a path from `$` names the source's own root where
+it lands, as the relative path that climbs the `d` steps, marked by a
+`Seg.global` after the climb, so that `Val.anchored` tells it from a
+relative path the source writes: a map's
+member, a list's element and a spread's template one step below their
+container, a `filter`'s condition one below the filter, and an `each`'s
+or a `pack`'s template and key one below the call, where each instance
+lands, as `Val.placed` and each instance count a relative path's steps,
+and so read at each use, at each member where the source stands in a
+spread's template. -/
+def Val.rootAt (d : Option ℕ) : Val → Val
+  | .path (.global :: p) => .path p
+  | .path p =>
+    match d with
+    | some n => if fromRoot p then .path (.up n :: .global :: p) else .path p
+    | none => .path p
+  | .len c => .len (c.rootAt d)
+  | .map fs spread closed => .map (raFields (d.map (· + 1)) fs) (raSpread (d.map (· + 1)) spread) closed
+  | .list items spread closed => .list (raItems (d.map (· + 1)) items) (raSpread (d.map (· + 1)) spread) closed
+  | .or arms => .or (raArms d arms)
+  | .pref r x => .pref r (x.rootAt d)
+  | .meet a b => .meet (a.rootAt d) (b.rootAt d)
+  | .nof n cs => .nof (n.rootAt d) (raItems d cs)
+  | .must c m => .must (c.rootAt d) m
+  | .when c t e => .when (c.rootAt d) (t.rootAt d) (raSpread d e)
+  | .contains c n => .contains (c.rootAt d) (n.rootAt d)
+  | .rest t cs => .rest (t.rootAt d) (raCovers d cs)
+  | .select s arms e => .select (s.rootAt d) (raPairs d arms) (raSpread d e)
+  | .filter s c => .filter (s.rootAt d) (c.rootAt (d.map (· + 1)))
+  | .call f args => .call f (raArgs d f args)
+  | .ride k v r => .ride k (v.rootAt d) r
+  | .link v lt => .link (v.rootAt d) lt
+  | v => v
+
+def raPairs (d : Option ℕ) : List (Val × Val) → List (Val × Val)
+  | [] => []
+  | (p, r) :: ps => (p.rootAt d, r.rootAt d) :: raPairs d ps
+
+def raCovers (d : Option ℕ) : List Cover → List Cover
+  | [] => []
+  | (c, ky, m) :: cs => (raSpread d c, raSpread d ky, raSpread d m) :: raCovers d cs
+
+def raFields (d : Option ℕ) : List (String × Bool × Val) → List (String × Bool × Val)
+  | [] => []
+  | (ky, o, v) :: fs => (ky, o, v.rootAt d) :: raFields d fs
+
+def raItems (d : Option ℕ) : List Val → List Val
+  | [] => []
+  | v :: vs => v.rootAt d :: raItems d vs
+
+/-- A call's arguments with their roots read: an `each`'s or a `pack`'s
+template and key one step below the call, where each instance lands. -/
+def raArgs (d : Option ℕ) (f : Fn) : List Val → List Val
+  | [] => []
+  | v :: vs => v.rootAt d :: raItems (if f = .each ∨ f = .pack then d.map (· + 1) else d) vs
+
+def raSpread (d : Option ℕ) : Option Val → Option Val
+  | none => none
+  | some s => some (s.rootAt d)
+
+def raArms (d : Option ℕ) : List (ℕ × Val) → List (ℕ × Val)
+  | [] => []
+  | (r, a) :: as => (r, a.rootAt d) :: raArms d as
+end
+
+mutual
+/-- The term standing at `pos` with each path a source's `$` reads
+(`Val.rootAt`) anchored where the source landed: made absolute where it
+stands, as `Val.placed` places a relative path, so that a copy of a
+value out of the landed source keeps reading there. A template, a
+spread's and a generator's, a link's and a call's that `Val.placed`
+leaves as written, keeps its paths relative: each member it lands at is
+a landing of its own. -/
+def Val.anchored (pos : List Seg) : Val → Val
+  | .path (.up n :: .global :: p) =>
+    match climb pos n p with
+    | some q => .path q
+    | none => .path (.up n :: .global :: p)
+  | .len c => .len (c.anchored pos)
+  | .map fs spread closed => .map (anFields pos fs) spread closed
+  | .list items spread closed => .list (anElems pos 0 items) spread closed
+  | .or arms => .or (anArms pos arms)
+  | .pref r x => .pref r (x.anchored pos)
+  | .meet a b => .meet (a.anchored pos) (b.anchored pos)
+  | .nof n cs => .nof (n.anchored pos) (anItems pos cs)
+  | .must c m => .must (c.anchored pos) m
+  | .when c t e => .when (c.anchored pos) (t.anchored pos) (anSpread pos e)
+  | .contains c n => .contains (c.anchored pos) (n.anchored pos)
+  | .rest t cs => .rest (t.anchored pos) cs
+  | .select s arms d => .select (s.anchored pos) (anPairs pos arms) (anSpread pos d)
+  | .filter s c => .filter (s.anchored pos) (c.anchored (pos ++ [.up 0]))
+  | .call f args => .call f (if f = .relate then args else anArgs pos f args)
+  | .ride k v r => .ride k (v.anchored pos) r
+  | .link v lt => .link (v.anchored pos) lt
+  | v => v
+
+def anPairs (pos : List Seg) : List (Val × Val) → List (Val × Val)
+  | [] => []
+  | (p, r) :: ps => (p.anchored pos, r.anchored pos) :: anPairs pos ps
+
+def anFields (pos : List Seg) : List (String × Bool × Val) → List (String × Bool × Val)
+  | [] => []
+  | (k, o, v) :: fs => (k, o, v.anchored (pos ++ [.key k])) :: anFields pos fs
+
+def anElems (pos : List Seg) : ℕ → List Val → List Val
+  | _, [] => []
+  | i, v :: vs => v.anchored (pos ++ [.idx i]) :: anElems pos (i + 1) vs
+
+def anItems (pos : List Seg) : List Val → List Val
+  | [] => []
+  | v :: vs => v.anchored pos :: anItems pos vs
+
+/-- A call's arguments anchored: the first, and every other but a
+generator's template and key and an `emit`'s table, which stay as
+written. -/
+def anArgs (pos : List Seg) (f : Fn) : List Val → List Val
+  | [] => []
+  | v :: vs => v.anchored pos :: (if f = .each ∨ f = .pack ∨ f = .emit then vs else anItems pos vs)
+
+def anSpread (pos : List Seg) : Option Val → Option Val
+  | none => none
+  | some s => some (s.anchored pos)
+
+def anArms (pos : List Seg) : List (ℕ × Val) → List (ℕ × Val)
+  | [] => []
+  | (r, a) :: as => (r, a.anchored pos) :: anArms pos as
+end
+
+/-- How a source's term is read where it lands: at the entry document's
+root (`glob`), where its root is that root, with its `$$` read as `$`,
+and anywhere else from its own root (`Val.rootAt`). -/
+def Val.landedAt (glob : Bool) (t : Val) : Val := t.rootAt (if glob then none else some 0)
+
 /-- What a load written `p` in the source named `src` reads as, `rd`
 reading a source's term in: the term the document declares for the
 source it names (`loadPath`, `Decls.source?`), read in by `rd`, told
@@ -977,26 +1175,29 @@ key, and fails its arm alone in a disjunction. A source read in at the
 root keeps its declarations at the root, and a destructure takes them
 where it stands, so the term of either stands at a root. None, a load
 the reading can't make, for a source the document declares no term
-for, one no source may be loaded with, and one `seen` holds, a cycle. -/
-def Decls.readLoad (ds : Decls) (rd : String → Bool → Val → Val) (seen : List String) (src : String)
-    (atTop : Bool) (p : String) (plain : Bool) : Option Val :=
+for, one no source may be loaded with, and one `seen` holds, a cycle.
+The term is read from its own root where it lands, `glob` whether that
+is the entry document's root (`Val.landedAt`). -/
+def Decls.readLoad (ds : Decls) (rd : String → Bool → Val → Val) (glob : Bool) (seen : List String)
+    (src : String) (atTop : Bool) (p : String) (plain : Bool) : Option Val :=
   (loadPath src p).bind fun q =>
     if q ∈ seen then none
     else if plain && !atTop && ds.brings (ds.sourceCount + 1) [q] q then some .nil
-    else (ds.source? q).map (rd q (atTop || !plain))
+    else (ds.source? q).map fun t => rd q (atTop || !plain) (t.landedAt glob)
 
 /-- A term written in the source named `src` with the sources it loads
 read in, `n` deep, `seen` the sources it's being read into, `top`
-whether the term stands at a root: each `@"p"` read as
+whether the term stands at a root, `glob` whether its top is the entry
+document's root: each `@"p"` read as
 `Decls.readLoad` reads it, that term's own sources read in from there.
 A load the reading can't make stays as written, which makes the
 document an `error`. Each step of a chain reads a source not yet seen,
 so a depth past the number of sources reads every chain to its end. -/
-def Decls.loadIn (ds : Decls) : ℕ → List String → String → Bool → Val → Val
-  | 0, _, _, _, v => v
-  | n + 1, seen, src, top, v =>
-    v.mapLoadsTop (ds.readLoad (fun q t => ds.loadIn n (q :: seen) q t) seen src top)
-      (ds.readLoad (fun q t => ds.loadIn n (q :: seen) q t) seen src false)
+def Decls.loadIn (ds : Decls) : ℕ → List String → String → Bool → Bool → Val → Val
+  | 0, _, _, _, _, v => v
+  | n + 1, seen, src, top, glob, v =>
+    v.mapLoadsTop (ds.readLoad (fun q t => ds.loadIn n (q :: seen) q t glob) glob seen src top)
+      (ds.readLoad (fun q t => ds.loadIn n (q :: seen) q t false) false seen src false)
 
 mutual
 /-- The arguments of each load a term writes, at any depth. -/
@@ -1096,13 +1297,17 @@ at the root and a body below it, each body a
 source declares from that source, a load of the source itself a cycle,
 and the sources no longer declared, so that a source nothing loads is
 no part of the document, nor are the names it declares
-(`Decls.sourcesRead`). -/
+(`Decls.sourcesRead`). A body's term and the schema read `$$` as `$`
+(`Val.rootAt`), and a source each body or the schema loads below the
+root reads `$` from its own root where it lands, anchored there in the
+schema (`Val.anchored`). -/
 def Decls.loaded (ds : Decls) (S : Val) : Decls × Val :=
   let read := ds.readSources S
   ((ds.filter fun d => !sourceName d.1 && (scopeOf d.1).all read.contains).map (fun d =>
-      (d.1, ds.loadIn (ds.sourceCount + 1) (scopeOf d.1).toList ((scopeOf d.1).getD "") false d.2))
+      (d.1, ds.loadIn (ds.sourceCount + 1) (scopeOf d.1).toList ((scopeOf d.1).getD "") false false
+        (d.2.rootAt none)))
       ++ ds.takeBinds S,
-    ds.loadIn (ds.sourceCount + 1) [] "" true S)
+    (ds.loadIn (ds.sourceCount + 1) [] "" true true (S.rootAt none)).anchored [])
 
 /-- Whether a term holds a load, at any depth: once the sources are read
 in, one the reading couldn't make. -/
@@ -1204,12 +1409,62 @@ each that names a place (`placePath`). -/
 def Decls.docPaths (ds : Decls) (S : Val) : List (List Seg) :=
   (((ds.read S).paths ++ ds.paths).filter placePath).eraseDups
 
+mutual
+/-- The relative paths the key of a keyed `pack` keeps as written, at
+any depth: those that read the child's own place (`plKeyRest`). -/
+def Val.keyRels : Val → List (List Seg)
+  | .call .pack [d, t, k] => d.keyRels ++ t.keyRels ++ k.paths.filter relPath ++ k.keyRels
+  | .len c => c.keyRels
+  | .map fs spread _ => krFields fs ++ krSpread spread
+  | .list items spread _ => krItems items ++ krSpread spread
+  | .or arms => krArms arms
+  | .pref _ x => x.keyRels
+  | .meet a b => a.keyRels ++ b.keyRels
+  | .nof n cs => n.keyRels ++ krItems cs
+  | .must c _ => c.keyRels
+  | .when c t e => c.keyRels ++ t.keyRels ++ krSpread e
+  | .contains c n => c.keyRels ++ n.keyRels
+  | .rest t cs => t.keyRels ++ krCovers cs
+  | .select s arms d => s.keyRels ++ krPairs arms ++ krSpread d
+  | .filter s c => s.keyRels ++ c.keyRels
+  | .call _ args => krItems args
+  | .ride _ v _ => v.keyRels
+  | .link v t => v.keyRels ++ t.keyRels
+  | _ => []
+
+def krPairs : List (Val × Val) → List (List Seg)
+  | [] => []
+  | (p, r) :: ps => p.keyRels ++ r.keyRels ++ krPairs ps
+
+def krCovers : List Cover → List (List Seg)
+  | [] => []
+  | (c, k, m) :: cs => krSpread c ++ krSpread k ++ krSpread m ++ krCovers cs
+
+def krFields : List (String × Bool × Val) → List (List Seg)
+  | [] => []
+  | (_, _, v) :: fs => v.keyRels ++ krFields fs
+
+def krItems : List Val → List (List Seg)
+  | [] => []
+  | v :: vs => v.keyRels ++ krItems vs
+
+def krSpread : Option Val → List (List Seg)
+  | none => []
+  | some s => s.keyRels
+
+def krArms : List (ℕ × Val) → List (List Seg)
+  | [] => []
+  | (_, a) :: as => a.keyRels ++ krArms as
+end
+
 /-- The paths a document writes that must name something: every path
 that names a place but one `maybe` or a `filter`'s condition forgives
-(`Val.forgive`). -/
+(`Val.forgive`), and one a keyed `pack`'s key keeps as written, which
+waits on the output the key makes (`Val.keyRels`). -/
 def Decls.strictPaths (ds : Decls) (S : Val) : List (List Seg) :=
+  let kept := (ds.read S).keyRels ++ ds.foldl (fun acc (d : String × Val) => acc ++ d.2.keyRels) []
   (((ds.read S).forgive.paths ++ ds.foldl (fun acc (d : String × Val) => acc ++ d.2.forgive.paths) []).filter
-    placePath).eraseDups
+    fun p => placePath p && !kept.contains p).eraseDups
 
 /-- The document with its paths read as names from roots: each path is
 declared as the term at it in the first root it names something in, or
@@ -1974,7 +2229,7 @@ it, its members' structure kept, and what an absolute path names too,
 since that's the same at every member, but none of the places the
 template reads from its member's. -/
 def Val.blank : Val → Val
-  | .path (.up _ :: _) | .keyUp _ => .any
+  | .path (.up _ :: _) | .keyUp _ | .call .index _ => .any
   | .len c => .len c.blank
   | .map fs spread closed => .map (blFields fs) (blSpread spread) closed
   | .list items spread closed => .list (blItems items) (blSpread spread) closed
@@ -2153,9 +2408,12 @@ end
 mutual
 /-- Whether a term holds a spread whose template reads its member's
 place, where `Val.neutral` reads one, or in a result a selection there
-can take (`Decls.armsRead`). -/
+can take (`Decls.armsRead`), or is a table written as a map that holds a
+filter in a body's member (`Val.memberFilters`), which an `emit` reads
+where its output lands (ruling 87). -/
 def Val.perMembers : Val → Bool
-  | .map fs spread _ => pmFields fs || (spread.map Val.perMember).getD false
+  | .map fs spread c =>
+    (Val.map fs spread c).memberFilters || pmFields fs || (spread.map Val.perMember).getD false
   | .list items spread _ => pmItems items || (spread.map Val.perMember).getD false
   | .meet a b => a.perMembers || b.perMembers
   | .ride _ v _ => v.perMembers
@@ -2236,12 +2494,14 @@ def Decls.emitsRel (ds : Decls) : Val → Bool
   | _ => false
 
 /-- Whether a term is a named table, `emit(_, t)`, whose table holds a
-relative path: only an `emit` takes it, as its table, so each generator
-its bodies hold reads its relative paths where each instance lands
-(`Val.landedRels`), its own template reading them as `any`. -/
+relative path, or a table written as a map that holds a filter in a
+body's member (`Val.memberFilters`, ruling 87): only an `emit` takes it,
+as its table, so each generator and filter its bodies hold reads its
+relative paths where each instance lands (`Val.landedRels`), its own
+template reading them as `any`. -/
 def Val.relTable : Val → Bool
   | .call .emit [.hole, t] => t.holdsRel
-  | _ => false
+  | t => t.memberFilters
 
 /-- Whether a term is one a tree's positions stop at, its riders read
 through, no map and no list, and holds a relative path. -/
@@ -2255,12 +2515,14 @@ template of a generator its bodies hold left a relative path: at each
 position of its output whose term holds one (`Val.relLeaf`), the term,
 placed where it landed, below `base`, and met at its path in `root`
 (`Val.putW`), as both ports read such a path where its instance lands,
-after any list the body splices. -/
-def Val.landedRels (root : Val) (base p : List Seg) : List Val :=
+after any list the body splices. A term the checker can't read, a
+`filter` among them (decision 111), is placed only where `wide` holds,
+outside the fragment the proofs cover. -/
+def Val.landedRels (root : Val) (wide : Bool) (base p : List Seg) : List Val :=
   ((root.at p).getD .any).positions.filterMap fun q =>
     match root.at (p ++ q) with
     | some u =>
-      if u.relLeaf && ((u.placed (base ++ p ++ q)).neutral).checkableAB then
+      if u.relLeaf && (wide || ((u.placed (base ++ p ++ q)).neutral).checkableAB) then
         root.putW (p ++ q) (u.placed (base ++ p ++ q)).neutral
       else none
     | none => none
@@ -2280,7 +2542,7 @@ def Decls.instancesAt (ds : Decls) (P root : Val) (base p : List Seg) : List Val
     fun w =>
       (w.memberSpread.toList.flatMap fun s => (root.membersAt p).filterMap (root.spreadInst s base p)) ++
         (w.genTemplate.toList.flatMap fun u => (root.membersAt p).filterMap (root.genInst u base p)) ++
-        if ds.emitsRel w then root.landedRels base p else []
+        if ds.emitsRel w then root.landedRels (!(w.checkableAB && ds.all (·.2.checkableAB))) base p else []
 
 /-- The term `P`, standing at `base`, with each template that reads its
 member's place, a spread's or the part of a generator's that does
@@ -2718,7 +2980,7 @@ def Decls.copies (ds : Decls) (S : Val) (rs : List Seg → String → Bool) (rt 
   | 0, us => us.eraseDups.map fun u => (useName u.1.key u.2, u.1.plain)
   | k + 1, us =>
     (us.eraseDups.flatMap fun u =>
-        (ds.useBodies S u.1).map fun b => (useName u.1.key u.2, (b.atUses rs rt dl u.2).placedT u.2)) ++
+        (ds.useBodies S u.1).map fun b => (useName u.1.key u.2, (b.atUses rs rt dl u.2).placedTBody u.2)) ++
       ds.copies S rs rt dl k (us.eraseDups.flatMap fun u => (ds.useBodies S u.1).flatMap fun b => b.usesAt rs rt u.2)
 
 /-- What the data `j` writes at the places `rs` name, met; none where it
@@ -2753,7 +3015,7 @@ def Decls.placed (ds : Decls) (S : Val) (oj : Option Data := none) : Decls × Va
   let sub := ds.tmplCopy S (fun n => rn.contains n && !ds.recursiveB n) rt dl (ds.length + S.size + ds.bodiesSize + 1)
   let T := if ds.writesRel S then S.inlined sub false false [] else S
   let dt : Decls := if ds.writesRel S then ds.map (fun d => (d.1, d.2.inlined sub false false (own d.1))) else ds
-  (dt.map (fun d => (d.1, (d.2.atUses cp rt dl (own d.1)).placed (own d.1))) ++
+  (dt.map (fun d => (d.1, (d.2.atUses cp rt dl (own d.1)).placedBody (own d.1))) ++
       dt.copies T cp rt dl (ds.length + S.size + ds.bodiesSize + (oj.map fun j => j.term.size).getD 0 + 1)
         (T.usesAt cp rt [] ++ dt.flatMap fun d => d.2.usesAt cp rt (own d.1)) ++
       (S.bares []).map fun p => (bareName, .path p),
@@ -3298,7 +3560,7 @@ theorem hideAt_checkableA : ∀ p, (hideAt p).CheckableA
       rcases List.mem_append.mp hv with h | h
       · rw [List.eq_of_mem_replicate h]; exact .any
       · rw [List.mem_singleton.mp h]; exact hideAt_checkableA p) (fun _ h => nomatch h)
-  | .var _ :: _ | .up _ :: _ | .node :: _ | .own _ :: _ | .lands _ :: _ => .any
+  | .var _ :: _ | .up _ :: _ | .node :: _ | .own _ :: _ | .lands _ :: _ | .global :: _ => .any
 
 theorem foldl_hide_checkableA : ∀ (ps : List (List Seg)) {S : Val}, S.CheckableA →
     (ps.foldl (fun acc p => Val.meet acc (hideAt p)) S).CheckableA
@@ -3979,15 +4241,19 @@ theorem keysIn_checkableA {v : Val} (h : v.CheckableA) : ∀ pos top, (v.keysIn 
     exact ihcs c hc _ _
   | @call f args ha ih =>
     intro pos top
-    simp only [Val.keysIn]
-    refine .call fun w hw => ?_
-    split at hw
+    cases f
+    all_goals simp only [Val.keysIn]
     all_goals first
-      | (rcases mem_keysInHead hw with h | ⟨a, ha', rfl⟩
-         · exact ha w h
-         · exact ih a ha' _ _)
-      | (obtain ⟨a, ha', rfl⟩ := mem_keysInItems hw
-         exact ih a ha' _ _)
+      | (split
+         · exact indexAt_checkableA _ ha
+         · exact indexIn_checkableA _ ha)
+      | (refine .call fun w hw => ?_
+         first
+           | (rcases mem_keysInHead hw with h | ⟨a, ha', rfl⟩
+              · exact ha w h
+              · exact ih a ha' _ _)
+           | (obtain ⟨a, ha', rfl⟩ := mem_keysInItems hw
+              exact ih a ha' _ _))
   | must _ ih => exact fun pos top => .must (ih pos top)
   | @when c t e _ _ _ ihc iht ihe =>
     intro pos top
@@ -4053,6 +4319,27 @@ theorem mem_plItems {pos : List Seg} {items : List Val} {w : Val} :
     w ∈ plItems pos items ↔ ∃ v, v ∈ items ∧ w = v.placed pos :=
   mem_mapItems rfl fun _ _ => rfl
 
+theorem mem_plKeyRest {pos : List Seg} : ∀ {vs : List Val} {w : Val},
+    w ∈ plKeyRest pos vs → ∃ v, v ∈ vs ∧ ((∃ q, w = v.placed q) ∨ w = v)
+  | [], _, h => by simp [plKeyRest] at h
+  | k :: ks, w, h => by
+    simp only [plKeyRest, List.mem_cons] at h
+    rcases h with h | h
+    · split at h
+      · exact ⟨k, List.mem_cons_self, .inr h⟩
+      · exact ⟨k, List.mem_cons_self, .inl ⟨_, h⟩⟩
+    · exact ⟨w, List.mem_cons_of_mem _ h, .inr rfl⟩
+
+theorem mem_plKey {pos : List Seg} : ∀ {vs : List Val} {w : Val},
+    w ∈ plKey pos vs → ∃ v, v ∈ vs ∧ ((∃ q, w = v.placed q) ∨ w = v)
+  | [], _, h => by simp [plKey] at h
+  | t :: ks, w, h => by
+    simp only [plKey, List.mem_cons] at h
+    rcases h with rfl | h
+    · exact ⟨_, List.mem_cons_self, .inr rfl⟩
+    · obtain ⟨u, hu, hw⟩ := mem_plKeyRest h
+      exact ⟨u, List.mem_cons_of_mem _ hu, hw⟩
+
 theorem mem_plArgs {pos : List Seg} {f : Fn} : ∀ {args : List Val} {w : Val},
     w ∈ plArgs pos f args → ∃ v, v ∈ args ∧ ((∃ q, w = v.placed q) ∨ w = v)
   | [], _, h => by simp [plArgs] at h
@@ -4061,9 +4348,12 @@ theorem mem_plArgs {pos : List Seg} {f : Fn} : ∀ {args : List Val} {w : Val},
     rcases h with rfl | h
     · exact ⟨v, List.mem_cons_self, .inl ⟨_, rfl⟩⟩
     · split at h
-      · exact ⟨w, List.mem_cons_of_mem _ h, .inr rfl⟩
-      · obtain ⟨u, hu, hw⟩ := mem_plArgs h
+      · obtain ⟨u, hu, hw⟩ := mem_plKey h
         exact ⟨u, List.mem_cons_of_mem _ hu, hw⟩
+      · split at h
+        · exact ⟨w, List.mem_cons_of_mem _ h, .inr rfl⟩
+        · obtain ⟨u, hu, hw⟩ := mem_plArgs h
+          exact ⟨u, List.mem_cons_of_mem _ hu, hw⟩
 
 theorem mem_plPairs {pos : List Seg} {ps : List (Val × Val)} {p r : Val} :
     (p, r) ∈ plPairs pos ps ↔ ∃ p₀ r₀, (p₀, r₀) ∈ ps ∧ p = p₀.placed pos ∧ r = r₀.placed pos :=
@@ -4141,6 +4431,7 @@ theorem placed_checkableA {v : Val} (h : v.CheckableA) : ∀ pos, (v.placed pos)
     | .node :: _ => exact .path
     | .own _ :: _ => exact .path
     | .lands _ :: _ => exact .path
+    | .global :: _ => exact .path
   | @nof n cs _ _ ihn ihcs =>
     intro pos
     refine .nof (ihn pos) fun w hm => ?_
@@ -4332,10 +4623,282 @@ theorem mapLoadsTop_checkableA {kt k : String → Bool → Option Val}
          · exact mapLoads_checkableA hkt h0
          · exact mapLoads_checkableA hk h0)
 
+theorem mem_raFields {d : Option ℕ} {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val} :
+    (k, o, w) ∈ raFields d fs ↔ ∃ v, (k, o, v) ∈ fs ∧ w = v.rootAt d :=
+  mem_mapFields rfl fun _ _ _ _ => rfl
+
+theorem mem_raPairs {d : Option ℕ} {ps : List (Val × Val)} {p r : Val} :
+    (p, r) ∈ raPairs d ps ↔ ∃ p₀ r₀, (p₀, r₀) ∈ ps ∧ p = p₀.rootAt d ∧ r = r₀.rootAt d :=
+  mem_mapPairs rfl fun _ _ _ => rfl
+
+theorem mem_raItems {d : Option ℕ} {items : List Val} {w : Val} :
+    w ∈ raItems d items ↔ ∃ v, v ∈ items ∧ w = v.rootAt d :=
+  mem_mapItems rfl fun _ _ => rfl
+
+theorem raSpread_eq {d : Option ℕ} {spread : Option Val} {t : Val} :
+    raSpread d spread = some t ↔ ∃ s, spread = some s ∧ t = s.rootAt d :=
+  mapSpread_eq rfl fun _ => rfl
+
+theorem mem_raArms {d : Option ℕ} {arms : List (ℕ × Val)} {r : ℕ} {b : Val} :
+    (r, b) ∈ raArms d arms ↔ ∃ a, (r, a) ∈ arms ∧ b = a.rootAt d :=
+  mem_mapArms rfl fun _ _ _ => rfl
+
+theorem mem_raCovers {d : Option ℕ} {cs : List Cover} {c' : Cover} :
+    c' ∈ raCovers d cs ↔ ∃ c, c ∈ cs ∧ c' = (raSpread d c.1, raSpread d c.2.1, raSpread d c.2.2) := by
+  induction cs with
+  | nil => simp [raCovers]
+  | cons c cs ih =>
+    obtain ⟨a, k, m⟩ := c
+    simp only [raCovers, List.mem_cons, ih]
+    constructor
+    · rintro (rfl | ⟨e, he, rfl⟩)
+      · exact ⟨(a, k, m), .inl rfl, rfl⟩
+      · exact ⟨e, .inr he, rfl⟩
+    · rintro ⟨e, rfl | he, rfl⟩
+      · exact .inl rfl
+      · exact .inr ⟨e, he, rfl⟩
+
+theorem mem_raArgs {d : Option ℕ} {f : Fn} {args : List Val} {w : Val} :
+    w ∈ raArgs d f args → ∃ v, v ∈ args ∧ ∃ e, w = v.rootAt e := by
+  cases args with
+  | nil => simp [raArgs]
+  | cons v vs =>
+    simp only [raArgs, List.mem_cons]
+    rintro (rfl | h)
+    · exact ⟨v, .inl rfl, d, rfl⟩
+    · obtain ⟨u, hu, rfl⟩ := mem_raItems.mp h
+      exact ⟨u, .inr hu, _, rfl⟩
+
+/-- A term the checker can read, its roots read, is one it can read. -/
+theorem rootAt_checkableA {v : Val} (h : v.CheckableA) : ∀ d, (v.rootAt d).CheckableA := by
+  induction h with
+  | len _ ih => intro d; exact .len (ih d)
+  | @map fs spread closed _ hs ihf ihs =>
+    intro d
+    refine .map ?_ ?_
+    · intro k o w hm
+      obtain ⟨v, hv, rfl⟩ := mem_raFields.mp hm
+      exact ihf k o v hv _
+    · intro t ht
+      obtain ⟨s, hs', rfl⟩ := raSpread_eq.mp ht
+      exact ihs s hs' _
+  | @list items spread closed _ hs ihi ihs =>
+    intro d
+    refine .list ?_ ?_
+    · intro w hm
+      obtain ⟨v, hv, rfl⟩ := mem_raItems.mp hm
+      exact ihi v hv _
+    · intro t ht
+      obtain ⟨s, hs', rfl⟩ := raSpread_eq.mp ht
+      exact ihs s hs' _
+  | @or arms _ ih =>
+    intro d
+    refine .or fun r b hm => ?_
+    obtain ⟨a, ha, rfl⟩ := mem_raArms.mp hm
+    exact ih r a ha d
+  | pref _ ih => intro d; exact .pref (ih d)
+  | ride _ ih => intro d; exact .ride (ih d)
+  | link _ ht ih _ => intro d; exact .link (ih d) ht
+  | meet _ _ iha ihb => intro d; exact .meet (iha d) (ihb d)
+  | @path p =>
+    intro d
+    match p, d with
+    | .global :: _, _ => exact .path
+    | [], none | .key _ :: _, none | .idx _ :: _, none | .var _ :: _, none | .up _ :: _, none
+      | .node :: _, none | .own _ :: _, none | .lands _ :: _, none => exact .path
+    | [], some _ | .key _ :: _, some _ | .idx _ :: _, some _ | .var _ :: _, some _ | .up _ :: _, some _
+      | .node :: _, some _ | .own _ :: _, some _ | .lands _ :: _, some _ =>
+      simp only [Val.rootAt]; split <;> exact .path
+  | @nof n cs _ _ ihn ihcs =>
+    intro d
+    refine .nof (ihn d) fun w hm => ?_
+    obtain ⟨c, hc, rfl⟩ := mem_raItems.mp hm
+    exact ihcs c hc d
+  | @call f args hargs ih =>
+    intro d
+    refine .call fun w hm => ?_
+    obtain ⟨a, ha, e, rfl⟩ := mem_raArgs hm
+    exact ih a ha e
+  | must _ ih => intro d; exact .must (ih d)
+  | @when c t e _ _ _ ihc iht ihe =>
+    intro d
+    refine .when (ihc d) (iht d) fun e' he => ?_
+    obtain ⟨s, hs, rfl⟩ := raSpread_eq.mp he
+    exact ihe s hs d
+  | contains _ _ ihc ihn => intro d; exact .contains (ihc d) (ihn d)
+  | @rest t cs _ _ _ _ iht ih1 ih2 ih3 =>
+    intro d
+    refine .rest (iht d) ?_ ?_ ?_
+    · intro c' hc' v hv
+      obtain ⟨c, hc, rfl⟩ := mem_raCovers.mp hc'
+      obtain ⟨s, hs, rfl⟩ := raSpread_eq.mp hv
+      exact ih1 c hc s hs d
+    · intro c' hc' v hv
+      obtain ⟨c, hc, rfl⟩ := mem_raCovers.mp hc'
+      obtain ⟨s, hs, rfl⟩ := raSpread_eq.mp hv
+      exact ih2 c hc s hs d
+    · intro c' hc' v hv
+      obtain ⟨c, hc, rfl⟩ := mem_raCovers.mp hc'
+      obtain ⟨s, hs, rfl⟩ := raSpread_eq.mp hv
+      exact ih3 c hc s hs d
+  | @selectKey arms e _ _ _ ihp ihr ihd =>
+    intro d
+    refine .selectKey (fun p r hm => ?_) (fun p r hm => ?_) (fun e' he => ?_)
+    · obtain ⟨p₀, r₀, hm₀, rfl, -⟩ := mem_raPairs.mp hm
+      exact ihp p₀ r₀ hm₀ d
+    · obtain ⟨p₀, r₀, hm₀, -, rfl⟩ := mem_raPairs.mp hm
+      exact ihr p₀ r₀ hm₀ d
+    · obtain ⟨e₀, he₀, rfl⟩ := raSpread_eq.mp he
+      exact ihd e₀ he₀ d
+  | @selectLit sc arms e _ _ _ ihp ihr ihd =>
+    intro d
+    refine .selectLit (fun p r hm => ?_) (fun p r hm => ?_) (fun e' he => ?_)
+    · obtain ⟨p₀, r₀, hm₀, rfl, -⟩ := mem_raPairs.mp hm
+      exact ihp p₀ r₀ hm₀ d
+    · obtain ⟨p₀, r₀, hm₀, -, rfl⟩ := mem_raPairs.mp hm
+      exact ihr p₀ r₀ hm₀ d
+    · obtain ⟨e₀, he₀, rfl⟩ := raSpread_eq.mp he
+      exact ihd e₀ he₀ d
+  | _ => intro d; simp only [Val.rootAt]; constructor
+
+theorem mem_anFields {pos : List Seg} {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val} :
+    (k, o, w) ∈ anFields pos fs ↔ ∃ v, (k, o, v) ∈ fs ∧ w = v.anchored (pos ++ [.key k]) := by
+  induction fs with
+  | nil => simp [anFields]
+  | cons f fs ih =>
+    obtain ⟨k', o', v'⟩ := f
+    simp only [anFields, List.mem_cons, Prod.mk.injEq, ih]
+    constructor
+    · rintro (⟨rfl, rfl, rfl⟩ | ⟨v, hm, rfl⟩)
+      · exact ⟨v', Or.inl ⟨rfl, rfl, rfl⟩, rfl⟩
+      · exact ⟨v, Or.inr hm, rfl⟩
+    · rintro ⟨v, ⟨rfl, rfl, rfl⟩ | hm, rfl⟩
+      · exact Or.inl ⟨rfl, rfl, rfl⟩
+      · exact Or.inr ⟨v, hm, rfl⟩
+
+theorem mem_anElems {pos : List Seg} : ∀ {i : ℕ} {items : List Val} {w : Val},
+    w ∈ anElems pos i items → ∃ v, v ∈ items ∧ ∃ j, w = v.anchored (pos ++ [.idx j])
+  | _, [], _, h => by simp [anElems] at h
+  | i, v :: vs, w, h => by
+    simp only [anElems, List.mem_cons] at h
+    rcases h with rfl | h
+    · exact ⟨v, List.mem_cons_self, i, rfl⟩
+    · obtain ⟨u, hu, j, rfl⟩ := mem_anElems h
+      exact ⟨u, List.mem_cons_of_mem _ hu, j, rfl⟩
+
+theorem mem_anItems {pos : List Seg} {items : List Val} {w : Val} :
+    w ∈ anItems pos items ↔ ∃ v, v ∈ items ∧ w = v.anchored pos :=
+  mem_mapItems rfl fun _ _ => rfl
+
+theorem mem_anPairs {pos : List Seg} {ps : List (Val × Val)} {p r : Val} :
+    (p, r) ∈ anPairs pos ps ↔ ∃ p₀ r₀, (p₀, r₀) ∈ ps ∧ p = p₀.anchored pos ∧ r = r₀.anchored pos :=
+  mem_mapPairs rfl fun _ _ _ => rfl
+
+theorem anSpread_eq {pos : List Seg} {spread : Option Val} {t : Val} :
+    anSpread pos spread = some t ↔ ∃ s, spread = some s ∧ t = s.anchored pos :=
+  mapSpread_eq rfl fun _ => rfl
+
+theorem mem_anArms {pos : List Seg} {arms : List (ℕ × Val)} {r : ℕ} {b : Val} :
+    (r, b) ∈ anArms pos arms ↔ ∃ a, (r, a) ∈ arms ∧ b = a.anchored pos :=
+  mem_mapArms rfl fun _ _ _ => rfl
+
+theorem mem_anArgs {pos : List Seg} {f : Fn} {args : List Val} {w : Val} :
+    w ∈ anArgs pos f args → ∃ v, v ∈ args ∧ (w = v.anchored pos ∨ w = v) := by
+  cases args with
+  | nil => simp [anArgs]
+  | cons v vs =>
+    simp only [anArgs, List.mem_cons]
+    rintro (rfl | h)
+    · exact ⟨v, .inl rfl, .inl rfl⟩
+    · split at h
+      · exact ⟨w, .inr h, .inr rfl⟩
+      · obtain ⟨u, hu, rfl⟩ := mem_anItems.mp h
+        exact ⟨u, .inr hu, .inl rfl⟩
+
+/-- A term the checker can read, its source's roots anchored, is one it
+can read. -/
+theorem anchored_checkableA {v : Val} (h : v.CheckableA) : ∀ pos, (v.anchored pos).CheckableA := by
+  induction h with
+  | len _ ih => intro pos; exact .len (ih pos)
+  | @map fs spread closed _ hs ihf _ =>
+    intro pos
+    refine .map ?_ hs
+    intro k o w hm
+    obtain ⟨v, hv, rfl⟩ := mem_anFields.mp hm
+    exact ihf k o v hv _
+  | @list items spread closed _ hs ihi _ =>
+    intro pos
+    refine .list ?_ hs
+    intro w hm
+    obtain ⟨v, hv, j, rfl⟩ := mem_anElems hm
+    exact ihi v hv _
+  | @or arms _ ih =>
+    intro pos
+    refine .or fun r b hm => ?_
+    obtain ⟨a, ha, rfl⟩ := mem_anArms.mp hm
+    exact ih r a ha pos
+  | pref _ ih => intro pos; exact .pref (ih pos)
+  | ride _ ih => intro pos; exact .ride (ih pos)
+  | link _ ht ih _ => intro pos; exact .link (ih pos) ht
+  | meet _ _ iha ihb => intro pos; exact .meet (iha pos) (ihb pos)
+  | @path p =>
+    intro pos
+    match p with
+    | .up n :: .global :: q =>
+      simp only [Val.anchored]
+      split <;> exact .path
+    | [] | .key _ :: _ | .idx _ :: _ | .var _ :: _ | .node :: _ | .own _ :: _ | .lands _ :: _
+      | .global :: _ | [.up _] | .up _ :: .key _ :: _ | .up _ :: .idx _ :: _ | .up _ :: .var _ :: _
+      | .up _ :: .up _ :: _ | .up _ :: .node :: _ | .up _ :: .own _ :: _ | .up _ :: .lands _ :: _ =>
+      exact .path
+  | @nof n cs _ _ ihn ihcs =>
+    intro pos
+    refine .nof (ihn pos) fun w hm => ?_
+    obtain ⟨c, hc, rfl⟩ := mem_anItems.mp hm
+    exact ihcs c hc pos
+  | @call f args hargs ih =>
+    intro pos
+    simp only [Val.anchored]
+    split
+    · exact .call hargs
+    · refine .call fun w hm => ?_
+      obtain ⟨a, ha, hw | hw⟩ := mem_anArgs hm
+      · rw [hw]; exact ih a ha pos
+      · rw [hw]; exact hargs a ha
+  | must _ ih => intro pos; exact .must (ih pos)
+  | @when c t e _ _ _ ihc iht ihe =>
+    intro pos
+    refine .when (ihc pos) (iht pos) fun e' he => ?_
+    obtain ⟨s, hs, rfl⟩ := anSpread_eq.mp he
+    exact ihe s hs pos
+  | contains _ _ ihc ihn => intro pos; exact .contains (ihc pos) (ihn pos)
+  | @rest t cs _ h1 h2 h3 iht _ _ _ =>
+    intro pos
+    exact .rest (iht pos) h1 h2 h3
+  | @selectKey arms d _ _ _ ihp ihr ihd =>
+    intro pos
+    refine .selectKey (fun p r hm => ?_) (fun p r hm => ?_) (fun e he => ?_)
+    · obtain ⟨p₀, r₀, hm₀, rfl, -⟩ := mem_anPairs.mp hm
+      exact ihp p₀ r₀ hm₀ pos
+    · obtain ⟨p₀, r₀, hm₀, -, rfl⟩ := mem_anPairs.mp hm
+      exact ihr p₀ r₀ hm₀ pos
+    · obtain ⟨e₀, he₀, rfl⟩ := anSpread_eq.mp he
+      exact ihd e₀ he₀ pos
+  | @selectLit sc arms d _ _ _ ihp ihr ihd =>
+    intro pos
+    refine .selectLit (fun p r hm => ?_) (fun p r hm => ?_) (fun e he => ?_)
+    · obtain ⟨p₀, r₀, hm₀, rfl, -⟩ := mem_anPairs.mp hm
+      exact ihp p₀ r₀ hm₀ pos
+    · obtain ⟨p₀, r₀, hm₀, -, rfl⟩ := mem_anPairs.mp hm
+      exact ihr p₀ r₀ hm₀ pos
+    · obtain ⟨e₀, he₀, rfl⟩ := anSpread_eq.mp he
+      exact ihd e₀ he₀ pos
+  | _ => intro pos; simp only [Val.anchored]; constructor
+
 theorem Decls.readLoad_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.2.CheckableA)
     {rd : String → Bool → Val → Val} (hrd : ∀ q t {v : Val}, v.CheckableA → (rd q t v).CheckableA)
-    {seen : List String} {src : String} {atTop : Bool} {p : String} {plain : Bool} {w : Val}
-    (hw : ds.readLoad rd seen src atTop p plain = some w) : w.CheckableA := by
+    {glob : Bool} {seen : List String} {src : String} {atTop : Bool} {p : String} {plain : Bool} {w : Val}
+    (hw : ds.readLoad rd glob seen src atTop p plain = some w) : w.CheckableA := by
   simp only [Decls.readLoad, Option.bind_eq_some_iff] at hw
   obtain ⟨q, -, hq⟩ := hw
   split at hq
@@ -4344,19 +4907,19 @@ theorem Decls.readLoad_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.2.Che
     · cases hq
       exact .nil
     · obtain ⟨t, ht, rfl⟩ := Option.map_eq_some_iff.mp hq
-      exact hrd q _ (Decls.source?_checkableA hb ht)
+      exact hrd q _ (rootAt_checkableA (Decls.source?_checkableA hb ht) _)
 
 theorem Decls.loadIn_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.2.CheckableA) :
-    ∀ (n : ℕ) (seen : List String) (src : String) (top : Bool) {v : Val},
-      v.CheckableA → (ds.loadIn n seen src top v).CheckableA
-  | 0, _, _, _, _, h => h
-  | n + 1, seen, src, top, v, h => by
+    ∀ (n : ℕ) (seen : List String) (src : String) (top glob : Bool) {v : Val},
+      v.CheckableA → (ds.loadIn n seen src top glob v).CheckableA
+  | 0, _, _, _, _, _, h => h
+  | n + 1, seen, src, top, glob, v, h => by
     simp only [Decls.loadIn]
     exact mapLoadsTop_checkableA
       (fun _ _ _ hw => Decls.readLoad_checkableA hb
-        (fun q t _ hv => Decls.loadIn_checkableA hb n (q :: seen) q t hv) hw)
+        (fun q t _ hv => Decls.loadIn_checkableA hb n (q :: seen) q t glob hv) hw)
       (fun _ _ _ hw => Decls.readLoad_checkableA hb
-        (fun q t _ hv => Decls.loadIn_checkableA hb n (q :: seen) q t hv) hw) h
+        (fun q t _ hv => Decls.loadIn_checkableA hb n (q :: seen) q t false hv) hw) h
 
 theorem Decls.takeBindsIn_alias {ds : Decls} {src : String} {v : Val} {d : String × Val}
     (h : d ∈ ds.takeBindsIn src v) : ∃ n, d.2 = .alias n := by
@@ -4379,14 +4942,14 @@ theorem Decls.loaded_bodies_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈
   intro d hd
   simp only [Decls.loaded, List.mem_append, List.mem_map, List.mem_filter] at hd
   rcases hd with ⟨d', ⟨hd', -⟩, rfl⟩ | hd
-  · exact Decls.loadIn_checkableA hb _ _ _ _ (hb d' hd')
+  · exact Decls.loadIn_checkableA hb _ _ _ _ _ (rootAt_checkableA (hb d' hd') _)
   · obtain ⟨n, hn⟩ := Decls.takeBinds_alias hd
     rw [hn]
     exact .alias
 
 theorem Decls.loaded_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈ ds → d.2.CheckableA)
     (hS : S.CheckableA) : (ds.loaded S).2.CheckableA :=
-  Decls.loadIn_checkableA hb _ _ _ _ hS
+  anchored_checkableA (Decls.loadIn_checkableA hb _ _ _ _ _ (rootAt_checkableA hS _)) _
 
 theorem mem_ptdFields {pos : List Seg} {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val} :
     (k, o, w) ∈ ptdFields pos fs → ∃ v, (k, o, v) ∈ fs ∧ w = v.placedT (pos ++ [.key k]) := by
@@ -4834,7 +5397,10 @@ theorem copies_checkableA {ds : Decls} {S : Val} {rs : List Seg → String → B
   | k + 1, us, d, h => by
     simp only [Decls.copies, List.mem_append, List.mem_flatMap, List.mem_map] at h
     rcases h with ⟨u, -, b, hbu, rfl⟩ | h
-    · exact placedT_checkableA (atUses_checkableA hdl (useBodies_checkableA hb hS u.1 b hbu) _ _) _
+    · unfold Val.placedTBody
+      split
+      · exact atUses_checkableA hdl (useBodies_checkableA hb hS u.1 b hbu) _ _
+      · exact placedT_checkableA (atUses_checkableA hdl (useBodies_checkableA hb hS u.1 b hbu) _ _) _
     · exact copies_checkableA hdl hb hS k _ d h
 
 /-- What the data writes at the places a copy names is a term the
@@ -4856,7 +5422,10 @@ theorem Decls.placed_bodies_checkableA {ds : Decls} {S : Val} {oj : Option Data}
       (ds.length + S.size + ds.bodiesSize + 1)) hb hS
   simp only [Decls.placed, List.mem_append, List.mem_map] at hd
   rcases hd with (⟨d', hd', rfl⟩ | hd) | ⟨p, -, rfl⟩
-  · exact placed_checkableA (atUses_checkableA dataAt_checkableA (hI.1 d' hd') _ _) _
+  · unfold Val.placedBody
+    split
+    · exact atUses_checkableA dataAt_checkableA (hI.1 d' hd') _ _
+    · exact placed_checkableA (atUses_checkableA dataAt_checkableA (hI.1 d' hd') _ _) _
   · exact copies_checkableA dataAt_checkableA hI.1 hI.2 _ _ d hd
   · exact .path
 
@@ -5106,14 +5675,16 @@ theorem landingD_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈ ds → d.2
       · exact hi j (List.mem_cons_of_mem _ hj)
 
 theorem landedRels_checkableA {root : Val} {base p : List Seg} :
-    ∀ u, u ∈ root.landedRels base p → u.CheckableA := by
+    ∀ u, u ∈ root.landedRels false base p → u.CheckableA := by
   intro u hu
   simp only [Val.landedRels, List.mem_filterMap] at hu
   obtain ⟨q, -, hq⟩ := hu
   split at hq
   · split at hq
     · rename_i h
-      exact putW_checkableA ((Val.checkableAB_iff _).mp ((Bool.and_eq_true _ _).mp h).2) _ hq
+      have h' := ((Bool.and_eq_true _ _).mp h).2
+      simp only [Bool.false_or] at h'
+      exact putW_checkableA ((Val.checkableAB_iff _).mp h') _ hq
     · exact absurd hq (by simp)
   · exact absurd hq (by simp)
 
@@ -5132,7 +5703,11 @@ theorem instancesAt_checkableA {ds : Decls} {P root : Val} (hb : ∀ d, d ∈ ds
   · exact putW_checkableA (neutral_checkableA (placed_checkableA
       (genTemplate_checkableA hw' (Option.mem_toList.mp hg)) _)) _ ht
   · split at hl
-    · exact landedRels_checkableA u hl
+    · have hw : (w.checkableAB && ds.all (·.2.checkableAB)) = true := by
+        simp only [Bool.and_eq_true, List.all_eq_true]
+        exact ⟨(Val.checkableAB_iff _).mpr hw', fun d hd => (Val.checkableAB_iff _).mpr (hb d hd)⟩
+      rw [hw] at hl
+      exact landedRels_checkableA u hl
     · exact absurd hl (by simp)
 
 theorem membersRead_checkableA {ds : Decls} {P : Val} (hb : ∀ d, d ∈ ds → d.2.CheckableA)
@@ -5270,6 +5845,7 @@ theorem at_checkableA : ∀ (p : List Seg) {v w : Val}, v.CheckableA → v.at p 
   | .up _ :: _, _, _, _, h => by simp [Val.at] at h
   | .node :: _, _, _, _, h => by simp [Val.at] at h
   | .lands _ :: _, _, _, _, h => by simp [Val.at] at h
+  | .global :: _, _, _, _, h => by simp [Val.at] at h
   | .own _ :: p, v, w, hv, h => by
     have hu := Val.checkableA_unride hv
     simp only [Val.at] at h
@@ -5415,7 +5991,7 @@ theorem Val.atTarget_checkableA (L T : List Seg) : ∀ {v : Val}, v.CheckableA �
       split
       · exact .path
       · exact .nil
-    | [] | .key _ :: _ | .idx _ :: _ | .var _ :: _ | .up _ :: _ | .node :: _ | .own _ :: _ =>
+    | [] | .key _ :: _ | .idx _ :: _ | .var _ :: _ | .up _ :: _ | .node :: _ | .own _ :: _ | .global :: _ =>
       simp only [Val.atTarget]; exact .path
   | .len _, .len h => .len (Val.atTarget_checkableA L T h)
   | .map _ _ _, .map hf hs => .map (atFields_checkableA L T hf) (atSpread_checkableA L T hs)

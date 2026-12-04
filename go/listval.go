@@ -120,6 +120,7 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 	if peer == nil {
 		peer = top()
 	}
+	ctx.holds(l.path, false)
 	if nv := templateDeclares(l.spread, l.path); nv != nil {
 		return nv
 	}
@@ -288,7 +289,7 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 			if i < len(out.peg) {
 				ctx.slot = islot
 				if l.closed {
-					out.peg[i] = sealChild(out.peg[i], l.dirSealed)
+					out.peg[i] = sealChild(out.peg[i], l.dirSealed, false)
 				}
 				uv = unite(ctx, out.peg[i], pe)
 				// The spread meets an element once, and meeting a marked one
@@ -335,7 +336,7 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 	if out.closed {
 		for i := range out.peg {
 			ctx.slot = append(cp(dbase), itoa(i))
-			out.peg[i] = sealChild(out.peg[i], out.dirSealed)
+			out.peg[i] = sealChild(out.peg[i], out.dirSealed, false)
 		}
 	}
 

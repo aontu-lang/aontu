@@ -7,6 +7,7 @@ const casing_1 = require("../casing");
 const MapVal_1 = require("./MapVal");
 const StringVal_1 = require("./StringVal");
 const FuncBaseVal_1 = require("./FuncBaseVal");
+const operand_1 = require("./operand");
 const NOM_STYLES = [
     'camel', // userId
     'dot',
@@ -19,23 +20,16 @@ const NOM_STYLES = [
     'upper', // USER_ID
 ];
 exports.NOM_STYLES = NOM_STYLES;
-// The text a value carries, when it is a concrete string. A path is a
-// string too (ScalarKindVal's Path sits under String), so a spelled
-// address may be renamed like any other text.
-function textOf(v) {
-    const s = v;
-    return (true === s?.isScalar && 'string' === typeof s.peg) ? s.peg : undefined;
-}
 // An acronym set: a list of concrete strings, or undefined when the
 // value is not one.
 function acronymsOf(v) {
-    const l = v;
+    const l = (0, operand_1.operandOf)(v);
     if (true !== l?.isList) {
         return undefined;
     }
     const out = [];
     for (const el of l.peg) {
-        const t = textOf(el);
+        const t = (0, operand_1.textOf)(el);
         if (undefined === t || '' === t) {
             return undefined;
         }
@@ -56,28 +50,28 @@ class NomFuncVal extends FuncBaseVal_1.FuncBaseVal {
     }
     resolve(ctx, args) {
         // Arity is checked at parse (funcArity); see the translate twin.
-        const name = textOf(args[0]);
+        const name = (0, operand_1.textOf)(args[0]);
         if (undefined === name || '' === name) {
             return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this, args[0], 'name');
         }
         let style;
         let acronyms = [];
         if (2 <= args.length) {
-            const second = args[1];
+            const second = (0, operand_1.operandOf)(args[1]);
             if (true === second?.isList) {
                 if (3 === args.length) {
                     return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this, args[2], 'arity');
                 }
                 const acr = acronymsOf(second);
                 if (undefined === acr) {
-                    return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this, second, 'acronyms');
+                    return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this, args[1], 'acronyms');
                 }
                 acronyms = acr;
             }
             else {
-                style = textOf(second);
+                style = (0, operand_1.textOf)(second);
                 if (undefined === style) {
-                    return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this, second, 'style');
+                    return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this, args[1], 'style');
                 }
                 if (3 === args.length) {
                     const acr = acronymsOf(args[2]);

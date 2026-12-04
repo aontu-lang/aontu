@@ -156,7 +156,10 @@ function kids(v, path) {
 // span is kept, an empty one standing for a step up.
 function refText(src, at) {
     let p = at;
-    let out = '$' === src[p] ? (p++, '$') : '';
+    let out = '';
+    while ('$' === src[p] && out.length < 2) {
+        out += src[p++];
+    }
     const segs = [];
     while ('.' === src[p]) {
         p++;

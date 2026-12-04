@@ -245,7 +245,7 @@ type Fail = { ref?: string, code?: string, details?: Record<string, string> }
 // substitutions is never needlessly rebuilt -- the identity test
 // `fillPlace` already relies on.
 function bindNode(v: any, node: Val, ctx: AontuContext, fail: Fail): Val {
-  if (true === v?.isRef && true !== v.absolute) {
+  if (true === v?.isRef && true !== v.absolute && undefined === v.froot) {
     const found = nodeField(v, node)
     if (undefined === found) {
       fail.ref = undefined === fail.ref ? v.canon : fail.ref
@@ -403,6 +403,7 @@ class EmitFuncVal extends FuncBaseVal {
     if (undefined === nodes) {
       return makeNilErr(ctx, 'emit_data', this)
     }
+    ctx.holds(false)
 
     // A name's table is read as written, as one written in place is.
     let table: any = args?.[1]
@@ -498,7 +499,8 @@ class EmitFuncVal extends FuncBaseVal {
     if (undefined === tmpl.replace) {
       return undefined
     }
-    let inst: any = tmpl.replace.clone(ctx, { dup: true })
+    let inst: any = tmpl.replace.clone(ctx, { dup: true, path: [...ctx.path] })
+    repathInstance(inst, inst.path)
     inst = fillPlace(bindNode(inst, node, ctx, fail), node, ctx)
     if (!inst.done) {
       inst = unite(ctx, inst, top(), 'emit')

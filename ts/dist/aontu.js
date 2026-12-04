@@ -189,6 +189,7 @@ class Aontu {
                 errs = [over];
             }
             else {
+                ac._tableNames = (0, PlaceVal_1.tableNames)(pval);
                 let uni = new unify_1.Unify(pval, this.lang, ac, src);
                 errs = uni.err;
                 // Never nullish: Unify.res starts as the root Val, unite() returns a

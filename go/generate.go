@@ -122,6 +122,7 @@ func packFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 		return read.refused
 	}
 
+	ctx.holds(base, true)
 	tmpl := args[1]
 	out := newMap()
 	for _, m := range read.members {
@@ -334,6 +335,7 @@ func filterFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 	// selected into the result.
 	switch data.(type) {
 	case *MapVal:
+		ctx.holds(base, true)
 		out := newMap()
 		for _, m := range bagMembers(data, ctx) {
 			kslot := append(cp(base), m.key)
@@ -345,6 +347,7 @@ func filterFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 		out.setvpath(cp(base))
 		return out
 	case *ListVal:
+		ctx.holds(base, false)
 		elems := []Val{}
 		for _, m := range bagMembers(data, ctx) {
 			islot := append(cp(base), itoa(len(elems)))
@@ -536,11 +539,15 @@ func stagedDrive(ctx *Ctx, f *FuncVal, base []string) bool {
 // or no data could change the arm it takes (ruling 87).
 func matchDrive(ctx *Ctx, f *FuncVal, base []string, peer Val) bool {
 	idx := stagedArgIdx(f)
+	beside := ctx.besideAt[strings.Join(f.path, "\x00")]
+	if nil == peer || isTop(peer) {
+		peer = beside.data
+	}
 	drive := func(at []int, own bool) (ok bool) {
 		if !own || nil == peer || isTop(peer) {
 			return stagedDriveAt(ctx, f, base, at)
 		}
-		ctx.holdArm(f.path, peer, nil, true, func() Val { ok = stagedDriveAt(ctx, f, base, at); return nil })
+		ctx.holdArm(f.path, peer, beside.lit, true, func() Val { ok = stagedDriveAt(ctx, f, base, at); return nil })
 		return ok
 	}
 	var scrut Val
@@ -548,7 +555,7 @@ func matchDrive(ctx *Ctx, f *FuncVal, base []string, peer Val) bool {
 		scrut = cloneAt(f.peg[0], f.peg[0].vpath(), true)
 	}
 	ready := drive(idx[:1], true)
-	open := ready && !generates(f.peg[0])
+	open := ready && (!generates(f.peg[0]) || (!ctx.settle && defaulted(f.peg[0])))
 	for _, i := range idx[1:] {
 		ready = drive([]int{i}, readsPlace(f.peg[i], f.path)) && ready
 	}
@@ -607,6 +614,25 @@ func generates(v Val) bool {
 		return true
 	}
 	return v.Nil() || isAbsent(v)
+}
+
+// defaulted: a default the data could still replace, so the scrutinee is read again until the document settles.
+func defaulted(v Val) bool {
+	s := effectiveScrutinee(v)
+	if s != v {
+		return true
+	}
+	switch t := s.(type) {
+	case *MapVal:
+		for _, k := range t.keys {
+			if defaulted(t.peg[k]) {
+				return true
+			}
+		}
+	case *ListVal:
+		return slices.ContainsFunc(t.peg, defaulted)
+	}
+	return false
 }
 
 func stagedDriveAt(ctx *Ctx, f *FuncVal, base []string, idx []int) bool {
@@ -845,7 +871,7 @@ func nodeField(rv *RefVal, node Val) Val {
 func hasNodeRef(v Val) bool {
 	switch n := v.(type) {
 	case *RefVal:
-		return !n.absolute
+		return !n.absolute && !n.filed
 	case *FuncVal:
 		bound := boundArgStart(n)
 		for i, a := range n.peg {
@@ -893,7 +919,7 @@ func hasNodeRef(v Val) bool {
 }
 
 func bindNode(v Val, node Val, fail *string) Val {
-	if rv, ok := v.(*RefVal); ok && !rv.absolute {
+	if rv, ok := v.(*RefVal); ok && !rv.absolute && !rv.filed {
 		found := nodeField(rv, node)
 		if nil == found {
 			if "" == *fail {
@@ -1004,6 +1030,7 @@ func emitFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 		return makeNilErr(ctx, "emit_data", f, nil)
 	}
 	nodes := bagMembers(sel, ctx)
+	ctx.holds(base, false)
 
 	var table Val
 	if 1 < len(args) {
@@ -1194,7 +1221,9 @@ func emitReplacements(ctx *Ctx, base []string, node Val, tmpl emitTemplate,
 	if nil == tmpl.replace {
 		return nil, nil
 	}
-	inst := fillPlace(bindNode(instanceClone(tmpl.replace, base), node, fail), node)
+	inst := instanceClone(tmpl.replace, base)
+	setPaths(inst, base)
+	inst = fillPlace(bindNode(inst, node, fail), node)
 	if inst.Dc() != DONE {
 		ctx.slot = base
 		inst = unite(ctx, inst, top())
@@ -1283,6 +1312,7 @@ func eachFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 	if !ok {
 		return makeNilErr(ctx, "each_data", f, nil)
 	}
+	ctx.holds(base, false)
 
 	var tmpl Val = top()
 	if 1 < len(args) {

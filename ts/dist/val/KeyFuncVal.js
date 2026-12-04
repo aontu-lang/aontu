@@ -18,8 +18,8 @@ class KeyFuncVal extends FuncBaseVal_1.FuncBaseVal {
     funcname() {
         return 'key';
     }
-    resolve(ctx, _args) {
-        let out = this;
+    // The path the level is read in and its place there, or the refusal of a bad level.
+    level(ctx) {
         const argval = this.peg?.[0];
         let move = 1;
         if (null != argval) {
@@ -47,7 +47,15 @@ class KeyFuncVal extends FuncBaseVal_1.FuncBaseVal {
         const at = here.length - (1 + move);
         // A key that climbs out of a declaration's body waits for the use that places it.
         const waits = at <= 0 && true === ctx.root?.aliasKeys?.includes(here[0]);
-        out = waits ? new ScalarKindVal_1.ScalarKindVal({ peg: String, emptyOk: true }) :
+        return { here, at, waits };
+    }
+    resolve(ctx, _args) {
+        const level = this.level(ctx);
+        if (true === level.isVal) {
+            return level;
+        }
+        const { here, at, waits } = level;
+        const out = waits ? new ScalarKindVal_1.ScalarKindVal({ peg: String, emptyOk: true }) :
             new StringVal_1.StringVal({ peg: here[at] ?? '' });
         out.reread = [this];
         out.unplaced = waits;

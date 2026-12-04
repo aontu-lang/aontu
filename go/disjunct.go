@@ -584,7 +584,7 @@ func spreadSame(a, b Val) bool {
 	if (nil == a) != (nil == b) {
 		return false
 	}
-	return nil == a || a.Canon() == b.Canon()
+	return nil == a || templateKey(a) == templateKey(b)
 }
 
 // valSame reports structural equality used for disjunct dedup.
@@ -878,7 +878,8 @@ func armsVal(home Val, arms []rankedArm) Val {
 		pegs[i] = v
 	}
 	if pegs = dedup(pegs, true); 1 == len(pegs) {
-		one := clonePath(prefInnerPeg(pegs[0]), nil)
+		inner := prefInnerPeg(pegs[0])
+		one := clonePath(inner, inner.vpath())
 		ride(one, pegs[0], nil)
 		one.setParentType(false)
 		return one

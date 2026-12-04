@@ -217,7 +217,7 @@ func pathFuncBy(v Val, rec func(Val) bool, ref func(*RefVal) bool) bool {
 		return ref(n)
 	case *FuncVal:
 		switch n.name {
-		case "key", "path", "move", "super":
+		case "key", "index", "path", "move", "super":
 			return true
 		}
 		for _, a := range n.peg {
@@ -552,6 +552,7 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 	if peer == nil {
 		peer = top()
 	}
+	ctx.holds(m.path, true)
 	if nv := m.aliasDeclarationsAreRooted(ctx); nv != nil {
 		return nv
 	}
@@ -676,7 +677,7 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 		if m.isAliasKey(k) {
 			// A DECLARATION IS NOT A CHILD: no template reaches it.
 			cv = child
-			if DONE != child.Dc() {
+			if DONE != child.Dc() && !ctx.tableNames[k] {
 				ctx.slot = kslot
 				cv = unite(ctx, child, top())
 			}
@@ -742,7 +743,7 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 			if ex, ok := out.peg[pk]; ok {
 				ctx.slot = pkslot
 				if m.closed {
-					ex = sealChild(ex, m.dirSealed)
+					ex = sealChild(ex, m.dirSealed, false)
 				}
 				if nv, isNil := ex.(*NilVal); isNil && literalNilMeets(nv, pc) {
 					uv = makeNilErr(nil, "literal_nil", ex, pc)
@@ -821,7 +822,7 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 	if out.closed {
 		for _, k := range out.keys {
 			ctx.slot = append(cp(dbase), k)
-			out.peg[k] = sealChild(out.peg[k], out.dirSealed)
+			out.peg[k] = sealChild(out.peg[k], out.dirSealed, false)
 		}
 	}
 

@@ -1512,19 +1512,13 @@ func refusedTerm(terms []any) *NilVal {
 	return nil
 }
 
-// A quoted segment is verbatim, so a dot refuses only an alias
-// reference; after the root, any segment spelled as a name is refused.
-func refuseAliasSegment(terms []any, r *jsonic.Rule, root bool) *NilVal {
+// A quoted segment is verbatim, so only an alias reference is refused.
+func refuseAliasSegment(terms []any, r *jsonic.Rule) *NilVal {
 	bad := false
 	for _, t := range terms {
 		if seg, ok := t.(*RefVal); ok {
 			_, alias := seg.aliasKey()
 			bad = bad || alias
-			for _, p := range seg.peg {
-				if ps, ok := p.(string); root && ok && aliasRe.MatchString(ps) {
-					bad = true
-				}
-			}
 		}
 	}
 	if !bad {
@@ -2079,6 +2073,8 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 		}
 		c := newConjunct(vals)
 		c.chained = true
+		c.infix = true
+		c.clash = sealClash(vals)
 		if len(vals) > 0 {
 			// Site AND span from the first term, which is the rule the
 			// canonical port states: a conjunct takes its site from its
@@ -2147,7 +2143,7 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 		if nv := refusedTerm(terms); nil != nv {
 			return nv
 		}
-		if nv := refuseAliasSegment(terms, r, false); nv != nil {
+		if nv := refuseAliasSegment(terms, r); nv != nil {
 			siteAtOp(nv, ctx, terms[0], '.')
 			return nv
 		}
@@ -2165,7 +2161,7 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 		if nv := refusedTerm(terms); nil != nv {
 			return nv
 		}
-		if nv := refuseAliasSegment(terms, r, false); nv != nil {
+		if nv := refuseAliasSegment(terms, r); nv != nil {
 			siteAtTerm(nv, terms[0])
 			return nv
 		}
@@ -2189,14 +2185,16 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 		// `$%foo` -- the sigil directly after the root -- reaches here
 		// as the alias reference rather than through a dot arm, and is
 		// refused for the same reason.
-		if nv := refuseAliasSegment(terms, r, true); nv != nil {
+		if nv := refuseAliasSegment(terms, r); nv != nil {
 			siteAtOp(nv, ctx, terms[0], '$')
 			return nv
 		}
 		// $.a.b -> absolute reference; $name -> variable (the name is
 		// wrapped as a StringVal so canon renders as $"name").
 		if r0, ok := terms[0].(*RefVal); ok {
+			r0.global = r0.absolute
 			r0.absolute = true
+			_, r0.quoted = r0.aliasKey()
 			siteAtOp(r0, ctx, r0, '$')
 			return r0
 		}
@@ -2279,6 +2277,41 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 		return incompleteNil(r)
 	}
 	return newNil("unknown_op")
+}
+
+// operands lists the operands one `&` chain writes, a parenthesised chain read through; an
+// include's are its file's.
+func operands(vals []Val) []Val {
+	out := make([]Val, 0, len(vals))
+	for _, v := range vals {
+		if _, _, loaded := v.load(); loaded {
+			continue
+		}
+		if c, ok := v.(*ConjunctVal); ok && c.infix {
+			out = append(out, operands(c.peg)...)
+		} else {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// sealClash is the bare open() and the close() one chain writes, where one lifts the seal the
+// other sets.
+func sealClash(vals []Val) []Val {
+	ops := operands(vals)
+	lifts := slices.IndexFunc(ops, func(t Val) bool {
+		f, ok := t.(*FuncVal)
+		return ok && "open" == f.name && 0 == len(f.peg)
+	})
+	seals := slices.IndexFunc(ops, func(t Val) bool {
+		f, ok := t.(*FuncVal)
+		return ok && "close" == f.name
+	})
+	if lifts < 0 || seals < 0 {
+		return nil
+	}
+	return []Val{ops[lifts], ops[seals]}
 }
 
 // chainTerms lists the terms one written `&` chain holds, through its
@@ -2825,6 +2858,7 @@ func parseWithTrust(src, base, file, format string, trust *trustSink, exact bool
 		return newMap(), &AontuError{Msg: n.FullMessage(src, file, nil), Code: "max_depth"}
 	}
 	setPaths(root, []string{})
+	rootPaths(root)
 	return root, nil
 }
 

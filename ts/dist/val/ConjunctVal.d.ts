@@ -7,6 +7,8 @@ declare class ConjunctVal extends JunctionVal {
     cjo: number;
     waits: boolean;
     written: boolean;
+    infix: boolean;
+    clash?: Val[];
     own: boolean;
     constructor(spec: ValSpec, ctx?: AontuContext);
     append(peer: Val): ConjunctVal;

@@ -61,6 +61,10 @@ go/aontumodel/** text eol=lf
 test/vectors/json-schema-spec/** -text
 go/metaschemas/** text eol=lf
 
+# A generated file (ts/scripts/subsume-rows.cjs writes LF), compared
+# with what the generator writes by ts/test/subsume-contract.test.ts.
+spec/Oracle/SubsumeRowCases.lean text eol=lf
+
 # The same rule, for the same reason, over every other file the suite
 # READS AS DATA rather than compiles: the documentation is executed
 # (ts/test/docs.test.ts extracts fenced examples and runs them), and the

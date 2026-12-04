@@ -1,4 +1,5 @@
 import type { HostVars, TrustOptions } from './type';
+import type { AontuContext } from './ctx';
 import type { VetFinding, VetSite } from './vet';
 export type SubsumeVerdict = 'subsumes' | 'does_not_subsume' | 'undecided' | 'error';
 export type SubsumeProfile = 'values' | 'defaults' | 'gen';
@@ -26,7 +27,10 @@ type SubState = {
     specificUrl: string;
     groot?: any;
     sroot?: any;
+    gctx?: AontuContext;
+    sctx?: AontuContext;
     pairs: Pairs;
+    sealed: Map<any, any>;
     gRec?: any;
     sRec?: any;
 };

@@ -40,7 +40,11 @@ definition carries and reads nothing of (decision 14 of the design
 note's §7). A bare `open()` and a bare `close()` are written as riders
 over `any` too, the directives the reading applies on their place
 (`Val.directed`, decision 44), each reading as `any` wherever nothing
-applies it. -/
+applies it. A seal on a term that is no literal map or list is a rider
+as well, since what it seals is known only once the term is read
+(`Val.arrived`, ruling 119): the reader writes `sealed true` for the
+`close(v)` a document spells, and `sealed false` around each member,
+element and template of a sealed map or list that is such a term. -/
 inductive Rider where
   | metadata                                -- `meta(v, r)`, an annotation; Lean keeps `meta`
   | deprecate                               -- `deprecate(v, r)`, the record `{}` where none is written
@@ -50,6 +54,7 @@ inductive Rider where
   | opened                                  -- `open(v)`, every seal in `v` lifted and held open; Lean keeps `open`
   | lifts                                   -- a bare `open()`, every term at its place held open
   | seals                                   -- a bare `close()`, its place sealed once its terms have met
+  | sealed (own : Bool)                     -- a seal on a term that arrives: `close(v)` where `own`, else what a sealed container holds
   | move (n : String)                       -- the value `move` makes of the path named `n` (`pathName`)
   | void                                    -- around `nil`, the `nil` a document writes, which forbids (`Val.void`)
   | parent                                  -- around `super(x)` in the `x | super(x)` a lone `*x` is (`Val.parentOf`)
@@ -128,6 +133,10 @@ reads as the arm `x` of rank one. So `*1 | 2` is
 A pattern of `match` and the condition of `filter` read a list literal
 so too (ruling 103), since each asks which value it is, as an arm does:
 `match(v, [], a, b)` is `select v [(list [] none true, a)] (some b)`. -/
+
+/-! The reader carries one reading more: a meet that writes a bare
+`open()` beside a `close` is `nil` (ruling 97, `Val.readSeals` of
+`Aontu.Clash`). -/
 
 /-- `nil` as a document writes it: the `nil` a meet makes of a conflict,
 inside the rider `void`, so that it admits nothing and meets every term
@@ -443,8 +452,8 @@ theorem Val.keyed_super : ∀ v : Val, v.super.keyed = false
   | .ride .opened v _ => by simp only [Val.super, Val.keyed]; exact Val.keyed_super v
   | .ride .void v _ => by simp only [Val.super, Val.keyed]; exact Val.keyed_super v
   | .ride .metadata v _ | .ride .deprecate v _ | .ride .ident v _ | .ride .type v _ | .ride .hide v _
-  | .ride .lifts v _ | .ride .seals v _ | .ride .parent v _ | .ride .failed v _ | .ride .acyclic v _
-  | .ride (.inverse _) v _ | .ride .gen v _ => by
+  | .ride .lifts v _ | .ride .seals v _ | .ride (.sealed _) v _ | .ride .parent v _ | .ride .failed v _
+  | .ride .acyclic v _ | .ride (.inverse _) v _ | .ride .gen v _ => by
     simp only [Val.super]; exact Val.keyed_super v
   | .link v _ => by simp only [Val.super]; exact Val.keyed_super v
   | .pref _ x => by simp only [Val.super]; exact Val.keyed_super x
@@ -505,6 +514,7 @@ def Seg.text : Seg → String
   | .node => ""
   | .own n => "%" ++ n
   | .lands n => "^" ++ toString n
+  | .global => "$"
 
 /-- `key(n)` read at the position `pos`, outermost step first: the text of
 the step `n` levels up, `""` where there is none, and, where that step is
@@ -535,6 +545,61 @@ def keyUpIn (pos : List Step) (n : ℤ) : Val :=
   | some (.seg s) => .lit (.str s.text)
   | some .spread => if n = 0 then .key else .keyUp n
   | none => .keyUp n
+
+/-- The level `index` or `outer` names, as written: an integer or a big
+integer of no sign, and 1 where none is written; none for any other
+argument, a reference or a call among them, read before any reading. -/
+def levelOf : List Val → Option ℕ
+  | [] => some 1
+  | [.lit (.num (.integer x))] => if 0 ≤ x.value then some x.value.toNat else none
+  | [.lit (.num (.biginteger x))] => if 0 ≤ x.value then some x.value.toNat else none
+  | _ => none
+
+/-- A position as the integer `index` answers. -/
+def indexLit (i : ℕ) : Val :=
+  if h : IntegerLeaf (i : ℤ) then .lit (.num (.integer ⟨i, h⟩)) else .nothing
+
+/-- `index(up)` read at the position `pos`, as `keyUpAt` reads `key(up)`
+(ruling 90): the index of the step `up` levels up where that step is a
+position in a list, `nil` where it is a map's key, where there is none
+and where the level isn't written as one, and `index(up)` still beneath
+a spread's member. -/
+def indexAt (pos : List Step) (args : List Val) : Val :=
+  match levelOf args with
+  | none => .nil
+  | some n =>
+    match pos.reverse[n]? with
+    | some (.seg (.idx i)) => indexLit i
+    | some .spread => .call .index args
+    | _ => .nil
+
+/-- `index(up)` read in a declaration's body, as `keyUpIn` reads
+`key(up)`: as `indexAt` reads it where the step is inside the body, and
+as written where it reaches the body's top or above. -/
+def indexIn (pos : List Step) (args : List Val) : Val :=
+  match levelOf args with
+  | none => .nil
+  | some n =>
+    match pos.reverse[n]? with
+    | some (.seg (.idx i)) => indexLit i
+    | some .spread | none => .call .index args
+    | _ => .nil
+
+/-- The members the generators around a template work on, nearest
+first, as a reading carries them in the member it binds (`Val.bindIn`). -/
+def Val.outers : Option Val → List Val
+  | some (.call .outer ms) => ms
+  | some v => [v]
+  | none => []
+
+/-- The member `m` bound inside the generators `b` carries, so that `_`
+reads `m` and `outer(n)` the member `n` levels out (ruling 91). -/
+def Val.bindIn (b : Option Val) (m : Val) : Val := .call .outer (m :: Val.outers b)
+
+/-- The member a binding holds, nearest first. -/
+def Val.bound : Val → Val
+  | .call .outer (m :: _) => m
+  | v => v
 
 /-- A position one step down, where there is one. -/
 def stepped (here : Option (List Step)) (s : Step) : Option (List Step) := here.map (· ++ [s])

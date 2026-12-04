@@ -315,13 +315,84 @@ def directiveCases : List (Decls × Val × Data) :=
     ([], sl [mp [("y", int 1)]] (.meet bclose (mp [("x", int 1)])),
       .list [.map [("x", j 1), ("y", j 1)], .map [("x", j 1), ("y", j 1)]])]
 
-theorem directiveCases_checkable : ∀ c ∈ directiveCases,
+/-- The cases as read: a meet among them that writes a bare `open()`
+beside a `close` is a conflict (`readCase`, ruling 97). -/
+theorem directiveCases_checkable : ∀ c ∈ directiveCases.map readCase,
     (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ (aliasDoc c).1.CheckableA := by decide
 
-theorem directive_verdict_exact : ∀ c ∈ directiveCases, ∀ (m : Mode) (v : Verdict),
+theorem directive_verdict_exact : ∀ c ∈ directiveCases.map readCase, ∀ (m : Mode) (v : Verdict),
     vet m c.1 (aliasDoc c).1 (aliasDoc c).2 = v ↔ Vet m c.1 (aliasDoc c).1 (aliasDoc c).2 v :=
   fun c hc _ v => vet_iff (directiveCases_checkable c hc).1
     (readR_checkableA (directiveCases_checkable c hc).1 (directiveCases_checkable c hc).2) v
+
+/-- The cases of ruling 97 of the design note's §7: a bare `open()`
+beside a `close` in one written meet, a conflict where it stands, at a
+member, in either order, with a bare `close()`, through a parenthesis,
+on a list and with nothing else beside them; in an arm, which drops
+out, a default's among them, and beneath an arm's member; in a spread's
+template, read only against a member; in the argument of `copy`, `pref`
+and `super`, under a mark, as a list's element, as a result a match
+reads and one it doesn't, and in a name's body, used or not. And what
+stays valid, since only the operands of one written meet clash: two
+maps' members at one key, a template's `open()` over a member's `close`,
+a seal a name brings, a name's body met with a map, a name declared
+twice, a call's argument, a choice and a default beside the `open()`,
+and `open(v)` beside a `close`. -/
+def sealClashCases : List (Decls × Val × Data) :=
+  let bopen : Val := .ride .lifts .any []
+  let bclose : Val := .ride .seals .any []
+  let op (v : Val) : Val := .ride .opened v []
+  let mp (fs : List (String × Val)) : Val := .map (fs.map fun f => (f.1, false, f.2)) none false
+  let T : Val := .alias "T"
+  let x1 : Val := mp [("x", int 1)]
+  let cx : Val := cl [("x", int 1)]
+  let clash : Val := .meet bopen cx
+  let dx : Data := .map [("x", j 1)]
+  let dxy : Data := .map [("x", j 1), ("y", j 2)]
+  let dyz : Data := .map [("x", .map [("y", j 1), ("z", j 2)])]
+  [([], clash, dxy),
+    ([], clash, dx),
+    ([], .meet cx bopen, dxy),
+    ([], .meet bopen (.meet bclose x1), dxy),
+    ([], .meet (.meet x1 bclose) bopen, dx),
+    ([], .meet (.meet bopen (mp [("y", int 2)])) cx, dxy),
+    ([], .meet bopen (.meet cx (cl [("y", int 2)])), dxy),
+    ([], .meet bopen bclose, dx),
+    ([], .meet bopen (.list [int 1] none true), .list [j 1, j 2]),
+    ([], .or [(0, clash), (0, .string)], .str "a"),
+    ([], .or [(0, clash), (0, .string)], dxy),
+    ([], .or [(1, clash), (0, .string)], .str "a"),
+    ([], .or [(0, mp [("a", clash)]), (0, .string)], .str "a"),
+    ([], .map [] (some clash) false, .map []),
+    ([], .map [] (some clash) false, .map [("m", dxy)]),
+    ([], .call .copy [clash], dxy),
+    ([], .call .pref [clash], dx),
+    ([], .call .super [clash], dx),
+    ([], .ride .hide clash [], dx),
+    ([], type clash, dx),
+    ([], .list [clash] none false, .list [dx]),
+    ([], .select (int 1) [(int 2, clash)] (some (int 5)), j 5),
+    ([], .select (int 1) [(int 1, clash)] (some (int 5)), j 5),
+    ([("T", clash)], int 1, j 1),
+    ([("T", clash)], T, dx),
+    ([], .meet (mp [("x", bopen)]) (mp [("x", cl [("y", int 1)])]), dyz),
+    ([], .map [("m", false, cl [("y", int 1)])] (some bopen) false, .map [("m", .map [("y", j 1), ("z", j 1)])]),
+    ([("T", cx)], .meet bopen T, dxy),
+    ([("T", mp [("x", cl [("y", int 1)])])], .meet T (mp [("x", bopen)]), dyz),
+    ([("T", bopen), ("T", cx)], T, dxy),
+    ([], .meet bopen (.call .copy [cx]), dxy),
+    ([], .meet bopen (.or [(0, cx), (0, mp [("y", int 2)])]), .map [("x", j 1), ("z", j 3)]),
+    ([], .meet bopen (.pref 1 cx), .map [("x", j 1), ("z", j 3)]),
+    ([], .meet (op x1) bclose, dxy),
+    ([], .meet (op x1) cx, dxy)]
+
+theorem sealClashCases_checkable : ∀ c ∈ sealClashCases.map readCase,
+    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ (aliasDoc c).1.CheckableA := by decide
+
+theorem seal_clash_verdict_exact : ∀ c ∈ sealClashCases.map readCase, ∀ (m : Mode) (v : Verdict),
+    vet m c.1 (aliasDoc c).1 (aliasDoc c).2 = v ↔ Vet m c.1 (aliasDoc c).1 (aliasDoc c).2 v :=
+  fun c hc _ v => vet_iff (sealClashCases_checkable c hc).1
+    (readR_checkableA (sealClashCases_checkable c hc).1 (sealClashCases_checkable c hc).2) v
 
 theorem markAliasCases_checkable : ∀ c ∈ markAliasCases,
     (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ (aliasDoc c).1.CheckableA := by decide

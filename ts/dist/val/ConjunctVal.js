@@ -24,8 +24,9 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
         this.isGenable = true;
         this.cjo = 40000;
         this.waits = false;
-        // One step of an `&` chain as the parser read it, no parenthesis around it yet.
+        // Made by `&`: `written` while no parenthesis is around it yet, `infix` whatever is.
         this.written = false;
+        this.infix = false;
         this.own = false;
         this.mark.type = !!spec.mark?.type;
         this.mark.hide = !!spec.mark?.hide;
@@ -46,6 +47,11 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
     unify(peer, ctx) {
         peer = peer ?? (0, top_1.top)();
         const te = ctx.explain && (0, utility_1.explainOpen)(ctx, ctx.explain, 'Conjunct', this, peer);
+        if (undefined !== this.clash) {
+            const nil = (0, err_1.makeNilErr)(ctx, 'seal_clash', this.clash[0], this.clash[1]);
+            (0, utility_1.explainClose)(te, nil);
+            return nil;
+        }
         const carried = [];
         this.peg = norm(this.peg, carried, true === peer.isTop);
         if (true === peer.isData && this.peg.some(sealish)) {
@@ -62,11 +68,15 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
             newtype = this.peg[vI].mark.type || newtype;
             newhide = this.peg[vI].mark.hide || newhide;
         }
+        const data = this.peg.find((t) => true === t.isData);
+        const lit = this.peg.some(selects) ? this.peg.find((t) => isBag(t) && true !== t.isData) : undefined;
+        const beside = undefined === data && undefined === lit ? ctx : ctx.holdBeside(this.path, data, lit);
         for (let vI = 0; vI < this.peg.length; vI++) {
             this.peg[vI].mark.type = newtype;
             this.peg[vI].mark.hide = newhide;
+            const octx = true === this.peg[vI].own || selects(this.peg[vI]) ? beside : ctx;
             upeer[vI] = (this.peg[vI].done && peer.isTop) ? this.peg[vI] :
-                (0, unify_1.unite)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'OWN') }) : ctx, this.peg[vI], peer, 'cj-own');
+                (0, unify_1.unite)(te ? octx.clone({ explain: (0, utility_1.ec)(te, 'OWN') }) : octx, this.peg[vI], peer, 'cj-own');
             upeer[vI].mark.type = newtype = newtype || upeer[vI].mark.type;
             upeer[vI].mark.hide = newhide = newhide || upeer[vI].mark.hide;
             if (upeer[vI].isNil) {
@@ -95,6 +105,21 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
                 t0 = t1;
             }
             else if (t1.isRef && !(t0.isRef)) {
+                outvals.push(t0);
+                t0 = t1;
+            }
+            // A close() a term that is no bag would drop seals the bag met before it, or waits for one to come.
+            else if (closes(t1) && !bagOrDrives(t0)) {
+                const bagI = outvals.map(isBag).lastIndexOf(true);
+                if (0 <= bagI) {
+                    outvals[bagI] = (0, unify_1.unite)(ctx, outvals[bagI], t1, 'cj-seal');
+                }
+                else if (outvals.some(pending)) {
+                    outvals.push(t0);
+                    t0 = t1;
+                }
+            }
+            else if (closes(t0) && !bagOrDrives(t1) && outvals.some(pending)) {
                 outvals.push(t0);
                 t0 = t1;
             }
@@ -150,7 +175,7 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
     }
     // A directive's seal covers the place's own terms, not the data's (decision 44): they meet first.
     apart(peer, ctx) {
-        if (this.peg.some((t) => t.isRef)) {
+        if (this.peg.some(pending)) {
             this.own = true;
             const out = this.place(new ConjunctVal({ peg: [this, peer] }, ctx));
             out.dc = this.dc + 1;
@@ -162,6 +187,7 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
     clone(ctx, spec) {
         let out = super.clone(ctx, spec);
         out.own = this.own;
+        out.clash = this.clash;
         return out;
     }
     getJunctionSymbol() {
@@ -192,6 +218,12 @@ function sameTerms(cj, t0, t1) {
 }
 const bareDirective = (t) => (true === t.isCloseFunc || true === t.isOpenFunc) && 0 === t.peg.length;
 exports.bareDirective = bareDirective;
+const isBag = (t) => true === t.isMap || true === t.isList;
+const closes = (t) => true === t.isSeal && t.closed;
+const selects = (t) => true === t.isMatchFunc && true !== t.done;
+const bagOrDrives = (t) => isBag(t) || true === t.isSeal || true === t.isTop || (0, unify_1.drives)(t);
+// A path or a call whose value is still to come, which a seal at its place waits for (ruling 121).
+const pending = (t) => true === t.isRef || (true === t.isFunc && !bareDirective(t) && type_1.DONE !== t.dc);
 // A bare directive still to fold, or a bag one sealed.
 const sealish = (t) => true === t.isSeal || bareDirective(t) || true === t.dirSealed;
 function holdsRef(v) {
@@ -231,7 +263,7 @@ function landed(t, lift) {
 }
 // The terms a meet holds at its place, written as a chain or not.
 function placeTerms(t) {
-    return true === t.isConjunct ? t.peg.flatMap(placeTerms) : landed(t, true);
+    return true === t.isConjunct && undefined === t.clash ? t.peg.flatMap(placeTerms) : landed(t, true);
 }
 // Normalize Conjunct:
 // - flatten child conjuncts
@@ -239,7 +271,7 @@ function placeTerms(t) {
 function norm(terms, carried, lift) {
     let expand = [];
     for (const t of terms) {
-        if (t.isConjunct && true !== t.own) {
+        if (t.isConjunct && true !== t.own && undefined === t.clash) {
             if ((0, rider_1.rides)(t)) {
                 carried.push(t);
             }
@@ -281,7 +313,8 @@ function unmarkedTemplate(cj, ctx) {
     if ((true === t.isHideFunc || true === t.isTypeFunc) && 0 < t.peg.length) {
         return unmarkedTemplate(t.peg[0], ctx);
     }
-    const rider = true === t.isMetaFunc || true === t.isDeprecateFunc || true === t.isIdentFunc;
+    const rider = true === t.isMetaFunc || true === t.isDeprecateFunc || true === t.isIdentFunc ||
+        true === t.arrives;
     if (!rider && true !== t.isConjunct) {
         return cj;
     }

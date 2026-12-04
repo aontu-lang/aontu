@@ -393,7 +393,7 @@ describe('lsp-completion', () => {
 
   test('completion-list', () => {
     const c = computeCompletions('')
-    Assert.equal(c.length, 92)
+    Assert.equal(c.length, 94)
     const byLabel = new Map(c.map(i => [i.label, i]))
     Assert.equal(byLabel.get('upper')?.kind, COMPLETION_FUNCTION)
     Assert.equal(byLabel.get('string')?.kind, COMPLETION_KEYWORD)
@@ -573,6 +573,11 @@ describe('lsp-completion', () => {
     Assert.equal(r.signatures[0].label, 'range(n: integer|biginteger) : list')
     Assert.equal(r.activeParameter, 0)
 
+    open('x: [index(0)]')
+    r = help(0, 10)
+    Assert.equal(r.signatures[0].label, 'index(up?: integer|biginteger) : integer')
+    Assert.equal(r.activeParameter, 0)
+
     // Nested calls close over: the ')' of an inner call is depth, not
     // the enclosing open.
     open('y: add(lower(2), 3)')
@@ -582,12 +587,17 @@ describe('lsp-completion', () => {
 
     open('a: add(1, 2)\nb: 3')
     Assert.equal(help(1, 4), null)
+
+    open('x: each($.a, each($.b, outer(1)))')
+    r = help(0, 29)
+    Assert.equal(r.signatures[0].label, 'outer(up?: integer|biginteger) : any')
+    Assert.equal(r.activeParameter, 0)
   })
 
   test('builtin-funcs-match-engine', () => {
     // Drift guard: every BUILTIN_FUNCS name must be recognised by the
     // parser, and a bogus name must not be.
-    Assert.equal(BUILTIN_FUNCS.length, 77)
+    Assert.equal(BUILTIN_FUNCS.length, 79)
     for (const name of BUILTIN_FUNCS) {
       const errs = computeDiagnostics('x:' + name + '(1)')
         .filter(d => d.code === 'unknown_function')
@@ -662,7 +672,7 @@ describe('lsp-handler', () => {
     Assert.match(hov[0].result.contents.value, /8080/)
 
     const comp = h.handle({ id: 6, method: 'textDocument/completion', params: {} })
-    Assert.equal(comp[0].result.length, 92)
+    Assert.equal(comp[0].result.length, 94)
   })
 
 
@@ -1106,7 +1116,7 @@ describe('lsp-key-and-path', () => {
       Fs.writeFileSync(Path.join(dir, 'base.aontu'), 'port: 8080\n')
       Fs.writeFileSync(Path.join(dir, 'far.aontu'), '   5\n')
       Fs.writeFileSync(Path.join(dir, 'two.aontu'), '2\n')
-      Fs.writeFileSync(Path.join(dir, 'ref.aontu'), '\n\n\n$.missing\n')
+      Fs.writeFileSync(Path.join(dir, 'ref.aontu'), '\n\n\n$$.missing\n')
       Fs.writeFileSync(Path.join(dir, 'call.aontu'), '\n\nfoo(1)\n')
       Fs.writeFileSync(Path.join(dir, 'deep.aontu'), '  a: $.nope\n')
       const trust = { include: { root: dir } }
@@ -1292,7 +1302,7 @@ describe('lsp-references', () => {
   test('references-across-an-include', () => {
     const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-lsp-'))
     try {
-      Fs.writeFileSync(Path.join(dir, 'base.aontu'), 'port: 8080\nr: ( $.top )\ns: $."top"\n')
+      Fs.writeFileSync(Path.join(dir, 'base.aontu'), 'port: 8080\nr: ( $$.top )\ns: $$."top"\n')
       const trust = { include: { root: dir } }
       const src = `top: 1\nbase: @"${srcPath(dir)}/base.aontu"\n`
       const [own, there, quoted, ...more] =
@@ -1301,7 +1311,7 @@ describe('lsp-references', () => {
       Assert.deepStrictEqual(own, { uri: U, range: range(0, 5, 0, 6) })
       Assert.ok(there.uri.startsWith('file:///') && there.uri.endsWith('/base.aontu'), there.uri)
       // A reference there is ranged by its span as written there.
-      Assert.deepStrictEqual([there.range, quoted.range], [range(1, 5, 1, 10), range(2, 3, 2, 10)])
+      Assert.deepStrictEqual([there.range, quoted.range], [range(1, 5, 1, 11), range(2, 3, 2, 11)])
       // A highlight is in the open document alone.
       Assert.deepStrictEqual(computeHighlights(src, { line: 0, character: 1 }, trust),
         [{ range: range(0, 5, 0, 6), kind: HIGHLIGHT_WRITE }])
@@ -1370,7 +1380,7 @@ describe('lsp-rename', () => {
     try {
       const root = Path.join(dir, 'root')
       Fs.mkdirSync(root)
-      Fs.writeFileSync(Path.join(root, 'base.aontu'), 'port: 8080\nr: $.top.k\n')
+      Fs.writeFileSync(Path.join(root, 'base.aontu'), 'port: 8080\nr: $$.top.k\n')
       Fs.writeFileSync(Path.join(dir, 'away.aontu'), 'port: 1\n')
       const doc = pathToUri(srcPath(Path.join(root, 'doc.aontu')))
       const there = pathToUri(srcPath(Path.join(root, 'base.aontu')))
@@ -1380,7 +1390,7 @@ describe('lsp-rename', () => {
         result: {
           changes: {
             [doc]: [{ range: range(0, 7, 0, 8), newText: 'j' }],
-            [there]: [{ range: range(1, 9, 1, 10), newText: 'j' }],
+            [there]: [{ range: range(1, 10, 1, 11), newText: 'j' }],
           },
         },
       })

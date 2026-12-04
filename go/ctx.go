@@ -2,7 +2,10 @@
 
 package aontu
 
-import "strings"
+import (
+	"maps"
+	"strings"
+)
 
 // Ctx carries unification state: the root Val (for path resolution,
 // once references are ported) and the collected error list.
@@ -39,6 +42,8 @@ type Ctx struct {
 
 	toward *towardData
 
+	tableNames map[string]bool
+
 	// Generation: its container's place, whether it only reads, whether a null was written.
 	at        []string
 	plain     bool
@@ -59,10 +64,19 @@ type Ctx struct {
 
 	reads map[string]bool
 
+	// Whether the container at a place is a map, as it unifies or a generator makes it.
+	keyed map[string]bool
+
 	// The arm a disjunction holds at a path, with the peer it meets
 	// (Decls.armChosen in spec/Aontu/Paths.lean).
 	armAt map[string]heldArm
+
+	// What a selection reads beside itself at its place.
+	besideAt map[string]besideTerms
 }
+
+// The data a place's own terms are held apart from, and a literal among them.
+type besideTerms struct{ data, lit Val }
 
 type heldArm struct {
 	arm, peer Val
@@ -80,6 +94,21 @@ func (c *Ctx) holdArm(path []string, arm, peer Val, own bool, fn func() Val) Val
 	}
 	c.armAt[strings.Join(path, "\x00")] = heldArm{arm, peer, own}
 	defer func() { c.armAt = saved }()
+	return fn()
+}
+
+func (c *Ctx) holdBeside(path []string, data, lit Val, fn func() Val) Val {
+	saved := c.besideAt
+	key := strings.Join(path, "\x00")
+	if nil == data {
+		data = saved[key].data
+	}
+	c.besideAt = maps.Clone(saved)
+	if nil == c.besideAt {
+		c.besideAt = map[string]besideTerms{}
+	}
+	c.besideAt[key] = besideTerms{data, lit}
+	defer func() { c.besideAt = saved }()
 	return fn()
 }
 
@@ -167,4 +196,11 @@ func (c *Ctx) errmsg() string {
 		parts = append(parts, e.FullMessage(c.src, c.file, c.texts))
 	}
 	return strings.Join(parts, "\n------\n")
+}
+
+func (c *Ctx) holds(at []string, keyed bool) {
+	if nil == c.keyed {
+		c.keyed = map[string]bool{}
+	}
+	c.keyed[strings.Join(at, "\x00")] = keyed
 }

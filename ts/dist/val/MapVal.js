@@ -106,6 +106,7 @@ class MapVal extends BagVal_1.BagVal {
         return nv;
     }
     unify(peer, ctx) {
+        ctx.holds(true);
         const arooted = this.aliasDeclarationsAreRooted(ctx) ?? (0, BagVal_1.templateDeclares)(this);
         if (undefined !== arooted) {
             return arooted;
@@ -176,7 +177,7 @@ class MapVal extends BagVal_1.BagVal {
                 let oval;
                 // A DECLARATION IS NOT A CHILD: no template reaches it.
                 if (this.aliasKeys.includes(key)) {
-                    oval = child.done ? child :
+                    oval = child.done || true === ctx._tableNames?.has(key) ? child :
                         (0, unify_1.unite)(te ? keyctx.clone({ explain: (0, utility_1.ec)(te, 'KEY:' + key) }) : keyctx, child, TOP, 'map-own');
                 }
                 // No `undefined !== child` here: propagateMarks above already

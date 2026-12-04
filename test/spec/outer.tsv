@@ -1,0 +1,71 @@
+# THE MEMBER OF AN ENCLOSING GENERATOR: inside a generator's template `_`
+# is the member the nearest generator is working on, outer() the member
+# of the generator one level further out, and outer(n) the one n levels
+# out, outer(0) being `_` itself (task C5 of
+# sketch/LANG-REFINEMENT-PLAN.0.md, rulings 12 and 13). Each construct
+# that binds `_` is a level: each, pack (its template and its key), an
+# emit body, a filter condition and apply. An outer(n) with fewer than n
+# levels around the one that binds `_` is refused as hole_unbound, as an
+# unbound `_` is, and so is a named emit table whose outer() counts past
+# the generators the table holds, wherever it is used. A count not written
+# as an integer of no sign is refused as func_arg where it is written,
+# before any fill could rewrite it. Each expectation is what both engines
+# answer.
+# Columns: name<TAB>mode<TAB>src<TAB>expect.
+# Each construct as the level outer() reaches.
+outer-each-in-each	gen	as: [a, b]\nbs: [x, y]\nout: each($.as, each($.bs, outer() + "-" + _))	{"as":["a","b"],"bs":["x","y"],"out":[["a-x","a-y"],["b-x","b-y"]]}
+outer-pack-in-each	gen	xs: [{p: "a-", m: {k: 1}}, {p: "b-", m: {k: 2}}]\nout: each($.xs, pack(at(_, m), at(outer(), p) + _))	{"out":[{"k":"a-1"},{"k":"b-2"}],"xs":[{"m":{"k":1},"p":"a-"},{"m":{"k":2},"p":"b-"}]}
+outer-each-in-pack	gen	m: {a: {n: 1, xs: [x, y]}, b: {n: 2, xs: [z]}}\nout: pack($.m, each(at(_, xs), [at(outer(), n), _]))	{"m":{"a":{"n":1,"xs":["x","y"]},"b":{"n":2,"xs":["z"]}},"out":{"a":[[1,"x"],[1,"y"]],"b":[[2,"z"]]}}
+outer-each-in-pack-with-key	gen	m: {a: [1, 2], b: [3]}\nout: pack($.m, each(_, [key(), outer()]))	{"m":{"a":[1,2],"b":[3]},"out":{"a":[["0",[1,2]],["1",[1,2]]],"b":[["0",[3]]]}}
+outer-in-emit-body	gen	svcs: [{name: web, ports: [80, 443]}, {name: db, ports: [5432]}]\nout: emit($.svcs, {match: any, body: [each(.ports, at(outer(), name) + ":" + _)]})	{"out":["web:80","web:443","db:5432"],"svcs":[{"name":"web","ports":[80,443]},{"name":"db","ports":[5432]}]}
+outer-filter-as-level	gen	as: [{k: 1, ks: [1]}, {k: 2, ks: [3]}]\nout: filter($.as, {ks: each(at(_, ks), at(outer(), k))})	{"as":[{"k":1,"ks":[1]},{"k":2,"ks":[3]}],"out":[{"k":1,"ks":[1]}]}
+outer-apply-as-level	gen	out: apply({n: 2, xs: [1, 3]}, each(at(_, xs), add(at(outer(), n), _)))	{"out":[3,5]}
+# Each construct as the level that binds `_` beside outer().
+outer-emit-body	gen	as: [a, b]\nbs: [x, y]\nout: each($.as, emit($.bs, {match: any, body: [outer() + _]}))	{"as":["a","b"],"bs":["x","y"],"out":[["ax","ay"],["bx","by"]]}
+outer-filter-cond	gen	as: [{k: 1}, {k: 2}]\nbs: [{k: 1, v: x}, {k: 2, v: y}, {k: 1, v: z}]\nout: each($.as, pick(filter($.bs, {k: at(outer(), k)}), v))	{"as":[{"k":1},{"k":2}],"bs":[{"k":1,"v":"x"},{"k":2,"v":"y"},{"k":1,"v":"z"}],"out":[["x","z"],["y"]]}
+outer-filter-cond-literal	gen	as: [{k: 1}]\nout: each($.as, filter([{k: 1}, {k: 2}], {k: at(outer(), k)}))	{"as":[{"k":1}],"out":[[{"k":1}]]}
+outer-apply	gen	xs: [1, 2]\nout: each($.xs, apply(10, add(outer(), _)))	{"out":[11,12],"xs":[1,2]}
+outer-in-apply	gen	out: apply({k: 10}, each([1, 2], add(at(outer(), k), _)))	{"out":[11,12]}
+outer-pack-key	gen	gs: [{p: "a-", xs: [x, y]}, {p: "b-", xs: [z]}]\nout: each($.gs, pack(at(_, xs), _, at(outer(), p) + _))	{"gs":[{"p":"a-","xs":["x","y"]},{"p":"b-","xs":["z"]}],"out":[{"a-x":"x","a-y":"y"},{"b-z":"z"}]}
+outer-in-match	gen	as: [1, 2]\nbs: [1, 2, 3]\nout: each($.as, each($.bs, match(_, outer(), same, maybe($.none))))	{"as":[1,2],"bs":[1,2,3],"out":[["same"],["same"]]}
+# The count: 0 is `_`, 1 the default, 2 two levels out.
+outer-zero-is-hole	gen	xs: [1, 2]\nout: each($.xs, add(outer(0), 1))\nsame: each($.xs, add(_, 1))	{"out":[2,3],"same":[2,3],"xs":[1,2]}
+outer-default-is-one	gen	as: [a, b]\nbs: [x]\none: each($.as, each($.bs, outer(1) + _))\ndflt: each($.as, each($.bs, outer() + _))	{"as":["a","b"],"bs":["x"],"dflt":[["ax"],["bx"]],"one":[["ax"],["bx"]]}
+outer-two	gen	as: [a]\nbs: [b, c]\ncs: [x]\nout: each($.as, each($.bs, each($.cs, outer(2) + outer() + _)))	{"as":["a"],"bs":["b","c"],"cs":["x"],"out":[[["abx"],["acx"]]]}
+outer-two-through-filter	gen	as: [{k: 1}]\nbs: [p, q]\ncs: [{k: 1, v: x}, {k: 2, v: y}]\nout: each($.as, each($.bs, pick(filter($.cs, {k: at(outer(2), k)}), v)))	{"as":[{"k":1}],"bs":["p","q"],"cs":[{"k":1,"v":"x"},{"k":2,"v":"y"}],"out":[[["x"],["x"]]]}
+outer-biginteger	gen	as: [a]\nbs: [x]\nout: each($.as, each($.bs, outer(0d1) + _))	{"as":["a"],"bs":["x"],"out":[["ax"]]}
+outer-empty-outer	gen	xs: []\nout: each($.xs, each([1], outer()))	{"out":[],"xs":[]}
+outer-named-table-zero	gen	%T = emit(_, {match: any, body: [outer(0)]})\nx: emit([1, 2], %T)	{"x":[1,2]}
+outer-named-table-inner	gen	%T = emit(_, {match: any, body: [each([a, b], outer() + _)]})\nx: emit([x, y], %T)	{"x":["xa","xb","ya","yb"]}
+outer-named-table-unused	gen	%T = emit(_, {match: any, body: [outer()]})\nx: 1	{"x":1}
+# The grouping the plan writes, with no level counted.
+outer-byteam	gen	xs: [{name: a, team: core}, {name: b, team: web}, {name: c, team: core}]\nbyteam: pack($.xs, pick(filter($.xs, { team: at(outer(), team) }), name), at(_, team))	{"byteam":{"core":["a","c"],"web":["b"]},"xs":[{"name":"a","team":"core"},{"name":"b","team":"web"},{"name":"c","team":"core"}]}
+# Outside a generator that far out, refused as an unbound `_` is.
+outer-top-refused	errc	x: outer()	hole_unbound
+outer-zero-top-refused	errc	x: outer(0)	hole_unbound
+outer-one-level-refused	errc	x: each([1], outer())	hole_unbound
+outer-two-of-two-refused	errc	x: each([1], each([2], outer(2)))	hole_unbound
+outer-big-refused	errc	x: each([1], each([2], outer(0d18446744073709551616)))	hole_unbound
+outer-in-spread-refused	errc	x: each([1], each([2], {&: {v: outer()}}))	hole_unbound
+outer-name-body-refused	errc	%t = add(outer(), 1)\nx: each([1], each([2], %t))	hole_unbound
+outer-named-table-refused	errc	%T = emit(_, {match: any, body: [outer()]})\nx: emit([1], %T)	hole_unbound
+outer-named-table-map-refused	errc	%T = {match: any, body: [outer()]}\nx: emit([1], %T)	hole_unbound
+outer-named-table-in-each-refused	errc	%T = emit(_, {match: any, body: [outer()]})\nx: each([5], emit([1], %T))	hole_unbound
+outer-named-table-count-refused	errc	%T = emit(_, {match: any, body: [each([2], outer(a))]})\nx: emit([1], %T)	hole_unbound
+# A count not written as an integer of no sign.
+outer-string-up	errc	x: each([1], each([2], outer(a)))	func_arg
+outer-float-up	errc	x: each([1], each([2], outer(1.5)))	func_arg
+outer-negative-up	errc	x: each([1], each([2], outer(-1)))	func_arg
+outer-negative-big-up	errc	x: each([1], each([2], outer(-0d1)))	func_arg
+outer-computed-up	errc	x: each([1], each([2], outer(add(1, 1))))	func_arg
+outer-computed-by-outer	errc	x: each([0], each([7], outer(outer())))	func_arg
+outer-computed-by-hole	errc	x: each([0], each([7], outer(_)))	func_arg
+outer-string-up-top	errc	x: outer(a)	func_arg
+outer-arity	errc	x: each([1], each([2], outer(1, 2)))	func_arity
+outer-arity-top	errc	x: outer(1, 2)	func_arity
+# The custom of a gen record binds `_` and no level, so an outer() there
+# is no output.
+outer-gen-custom	errc	x: "a" & gen({custom: outer()})	gen_custom
+outer-gen-custom-count	errc	x: "a" & gen({custom: outer(a)})	gen_custom
+outer-gen-custom-written	errc	x: "a" & gen({custom: outer(1)})	gen_custom
+outer-gen-custom-negative	errc	x: "a" & gen({custom: outer(-1)})	gen_custom

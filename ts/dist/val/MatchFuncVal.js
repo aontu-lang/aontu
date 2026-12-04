@@ -32,6 +32,11 @@ function generates(v) {
         ((true === s?.isMap || true === s?.isList) &&
             Object.entries(s.peg).every(([k, c]) => unseen(k, c) || generates(c)));
 }
+// A default the data could still replace: the scrutinee is read again until the document settles.
+function defaulted(v) {
+    const s = effectiveScrutinee(v);
+    return s !== v || ((true === s?.isMap || true === s?.isList) && Object.values(s.peg).some(defaulted));
+}
 function below(scrutinee, pattern) {
     const state = { profile: 'values', findings: [], generalUrl: '', specificUrl: '', pairs: (0, subsume_1.newPairs)() };
     return 'yes' === (0, subsume_1.subsumeNode)(state, [], pattern, scrutinee);
@@ -83,10 +88,12 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
         // the match's own place reads the peer held there; a scrutinee waits,
         // read again, until it generates a value or no data could change the
         // arm it takes (ruling 87).
-        const held = peer.isTop ? ctx : ctx.holdArm(this.path, peer, undefined, true);
+        const beside = ctx._besideAt?.get(this.path.join('\u0000'));
+        const at = peer.isTop ? beside?.[0] : peer;
+        const held = undefined === at ? ctx : ctx.holdArm(this.path, at, beside?.[1], true);
         const scrut = this.peg[0].done ? undefined : this.peg[0].clone(ctx, { dup: true });
         let ready = this.driveStagedArgs(held, 1);
-        const open = ready && !generates(this.peg[0]);
+        const open = ready && (!generates(this.peg[0]) || (!ctx.settle && defaulted(this.peg[0])));
         const last = this.peg.length - (this.hasDefault() ? 1 : 0);
         for (let i = 1; i < last; i += 2) {
             const arg = this.peg[i];

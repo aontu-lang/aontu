@@ -81,6 +81,24 @@ nom-name-past-the-gate	errc	y: {a: *}\nx: nom($.y.a)	invalid-arg
 nom-style-past-the-gate	errc	y: {a: *}\nx: nom("a", $.y.a)	invalid-arg
 nom-empty-style-names-none	errc	x: nom("a_b", "")	invalid-arg
 nom-empty-style-with-acronyms-names-none	errc	x: nom("a_b", "", ["ID"])	invalid-arg
+# A default is its value to every argument of translate and nom, the
+# acronym list and its members among them, read by value as `+` reads an
+# operand.
+translate-src-default	gens	x: translate(*"abc", "ab", "xy")	{"x":"xyc"}
+translate-sets-default	gens	x: translate("abc", *"ab", *"xy")	{"x":"xyc"}
+translate-from-default-kind	errc	x: translate("abc", *1, "x")	invalid-arg
+nom-name-default	gens	x: nom(*"user_id", pascal)	{"x":"UserId"}
+nom-style-default	gens	x: nom("user_id", *pascal)	{"x":"UserId"}
+nom-acronyms-default	gens	x: nom("user_id", pascal, *["ID"])	{"x":"UserID"}
+nom-acronym-member-default	gens	x: nom("user_id", pascal, [*"ID"])	{"x":"UserID"}
+nom-style-default-unknown	errc	x: nom("a", *pascel)	invalid-arg
+nom-name-choice	errc	x: nom(*"user_id" | string, pascal)	invalid-arg
+# A path is its own kind, and no text: a default path is refused as the
+# path is, and so is a path among the acronyms.
+translate-src-default-path	errc	x: translate(*path("a.b"), "ab", "xy")	invalid-arg
+translate-from-default-path	errc	x: translate("abc", *path("ab"), "xy")	invalid-arg
+nom-name-default-path	errc	x: nom(*path("a.b"), pascal)	invalid-arg
+nom-acronym-member-path	errc	x: nom("user_id", pascal, [path("ID")])	invalid-arg
 cmp-spec-past-the-gate	errc	y: {a: *}\nx: folder($.y.a)	invalid-arg
 cmp-children-past-the-gate	errc	y: {a: *}\nx: folder("s", $.y.a)	incomplete_expression
 translate-src-past-the-gate	errc	y: {a: *}\nx: translate($.y.a, "a", "b")	invalid-arg

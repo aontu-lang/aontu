@@ -48,6 +48,7 @@ def Seg.quote : Seg → Data
   | .node => .list [.str "node"]
   | .own n => .list [.str "own", .str n]
   | .lands n => .list [.str "lands", quoteNat n]
+  | .global => .list [.str "global"]
 
 /-- A rider by its name, and the name a rider's part takes. -/
 def Rider.quote : Rider → Data
@@ -59,6 +60,7 @@ def Rider.quote : Rider → Data
   | .opened => .str "opened"
   | .lifts => .str "lifts"
   | .seals => .str "seals"
+  | .sealed own => .list [.str "sealed", .bool own]
   | .move n => .list [.str "move", .str n]
   | .void => .str "void"
   | .parent => .str "parent"
@@ -74,7 +76,7 @@ def Fn.all : List Fn :=
     .move, .copy, .relate, .path, .abnf, .parse, .load,
     .cmp .project, .cmp .folder, .cmp .file, .cmp .content, .cmp .line, .cmp .fragment, .cmp .slot,
     .cmp .inject, .cmp .copyfiles, .cmp .listitems,
-    .each, .pack, .emit, .apply, .maybe,
+    .each, .pack, .emit, .apply, .index, .outer, .maybe,
     .bnd .min, .bnd .max, .bnd .above, .bnd .below, .bnd .neq, .bnd .mulof,
     .acyclic, .inverse, .gen]
 
@@ -222,6 +224,7 @@ def Val.rider? : Val → Option Rider
   | .lit (.str "failed") => some .failed
   | .lit (.str "acyclic") => some .acyclic
   | .lit (.str "gen") => some .gen
+  | .list [.lit (.str "sealed"), .lit (.bool own)] none false => some (.sealed own)
   | .list [.lit (.str "move"), .lit (.str n)] none false => some (.move n)
   | .list [.lit (.str "inverse"), .lit (.str k)] none false => some (.inverse k)
   | _ => none
@@ -238,6 +241,7 @@ def Val.seg? (v : Val) : Option Seg :=
   | some [.lit (.str "node")] => some .node
   | some [.lit (.str "own"), n] => n.str?.map .own
   | some [.lit (.str "lands"), n] => n.nat?.map .lands
+  | some [.lit (.str "global")] => some .global
   | _ => none
 
 /-- A map's declaration from its key and its parts. -/

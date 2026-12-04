@@ -118,6 +118,7 @@ class FilterFuncVal extends FuncBaseVal {
     // emit (./members.ts, BUGS.md §79) -- so a hidden child is never
     // selected into the result.
     if (true === data?.isMap) {
+      ctx.holds(true)
       const peg: Record<string, Val> = keyTable()
       for (const { key, val } of bagMembers(data, ctx) as Member[]) {
         const kctx = ctx.descend(key)
@@ -129,6 +130,7 @@ class FilterFuncVal extends FuncBaseVal {
     }
 
     if (true === data?.isList) {
+      ctx.holds(false)
       const peg: Val[] = []
       for (const { val: el } of bagMembers(data, ctx) as Member[]) {
         const ectx = ctx.descend(String(peg.length))

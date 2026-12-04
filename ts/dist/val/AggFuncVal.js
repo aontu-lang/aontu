@@ -320,7 +320,11 @@ class JoinFuncVal extends FuncBaseVal_1.FuncBaseVal {
         }
         let sep = '';
         if (1 < args.length) {
-            sep = (0, operand_1.operandOf)(args[1]).peg;
+            const text = (0, operand_1.textOf)(args[1]);
+            if (undefined === text) {
+                return this.place((0, err_1.makeNilErr)(ctx, 'invalid-arg', this, undefined, 'join'));
+            }
+            sep = text;
         }
         const parts = [];
         for (const child of children) {

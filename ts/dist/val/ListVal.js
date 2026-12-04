@@ -69,6 +69,7 @@ class ListVal extends BagVal_1.BagVal {
     // NOTE: order of keys is not preserved!
     // not possible in any case - consider {a,b} unify {b,a}
     unify(peer, ctx) {
+        ctx.holds(false);
         const declared = (0, BagVal_1.templateDeclares)(this);
         if (undefined !== declared) {
             return declared;

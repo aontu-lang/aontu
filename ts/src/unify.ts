@@ -806,7 +806,7 @@ class Unify {
 
 
 const meetTemplate = (ctx: AontuContext, member: Val, tmpl: Val, whence: string): Val =>
-  unite(ctx, member, tmpl, whence) /* node:coverage ignore next 17 */
+  unite(ctx, member, tmpl, whence) /* node:coverage ignore next 18 */
 
 
 export {
@@ -814,6 +814,7 @@ export {
   rereadCall,
   rereadTerms,
   holds,
+  drives,
   unplaced,
   holdsLink,
   linksOf,

@@ -40,6 +40,7 @@ const ListVal_1 = require("./val/ListVal");
 const MapVal_1 = require("./val/MapVal");
 const BagVal_1 = require("./val/BagVal");
 const Val_1 = require("./val/Val");
+const walk_1 = require("./walk");
 const ctx_1 = require("./ctx");
 const err_1 = require("./err");
 const NilVal_1 = require("./val/NilVal");
@@ -55,6 +56,7 @@ const UpperFuncVal_1 = require("./val/UpperFuncVal");
 const LowerFuncVal_1 = require("./val/LowerFuncVal");
 const CopyFuncVal_1 = require("./val/CopyFuncVal");
 const KeyFuncVal_1 = require("./val/KeyFuncVal");
+const IndexFuncVal_1 = require("./val/IndexFuncVal");
 const TypeFuncVal_1 = require("./val/TypeFuncVal");
 const HideFuncVal_1 = require("./val/HideFuncVal");
 const AbnfFuncVal_1 = require("./val/AbnfFuncVal");
@@ -74,6 +76,7 @@ const ApplyFuncVal_1 = require("./val/ApplyFuncVal");
 const FilterFuncVal_1 = require("./val/FilterFuncVal");
 const AtFuncVal_1 = require("./val/AtFuncVal");
 const RangeFuncVal_1 = require("./val/RangeFuncVal");
+const OuterFuncVal_1 = require("./val/OuterFuncVal");
 const MatchFuncVal_1 = require("./val/MatchFuncVal");
 const EmitFuncVal_1 = require("./val/EmitFuncVal");
 const StrFuncVal_1 = require("./val/StrFuncVal");
@@ -618,6 +621,7 @@ help isolate the syntax error.`,
         lower: LowerFuncVal_1.LowerFuncVal,
         copy: CopyFuncVal_1.CopyFuncVal,
         key: KeyFuncVal_1.KeyFuncVal,
+        index: IndexFuncVal_1.IndexFuncVal,
         type: TypeFuncVal_1.TypeFuncVal,
         hide: HideFuncVal_1.HideFuncVal,
         move: MoveFuncVal_1.MoveFuncVal,
@@ -677,6 +681,7 @@ help isolate the syntax error.`,
         pick: AggFuncVal_1.PickFuncVal,
         at: AtFuncVal_1.AtFuncVal,
         range: RangeFuncVal_1.RangeFuncVal,
+        outer: OuterFuncVal_1.OuterFuncVal,
         sort: AggFuncVal_1.SortFuncVal,
         join: AggFuncVal_1.JoinFuncVal,
         emit: EmitFuncVal_1.EmitFuncVal,
@@ -744,6 +749,15 @@ help isolate the syntax error.`,
     // The terms one written `&` chain holds, through its own steps and
     // no parenthesis.
     const chainTerms = (t) => true === t?.isConjunct && true === t.written ? t.peg.flatMap(chainTerms) : [t];
+    // The operands one `&` chain writes, a parenthesised chain read through; an include's are its file's.
+    const operands = (ctx) => (t) => true === t?.isVal && writtenElsewhere(t, ctx) ? [] :
+        true === t?.isConjunct && true === t.infix ? t.peg.flatMap(operands(ctx)) : [t];
+    const sealClash = (peg, ctx) => {
+        const ops = peg.flatMap(operands(ctx));
+        const lifts = ops.find((t) => true === t?.isOpenFunc && 0 === t.peg.length);
+        const seals = ops.find((t) => true === t?.isCloseFunc);
+        return undefined === lifts || undefined === seals ? undefined : [lifts, seals];
+    };
     const plainString = (t) => true === t?.isScalarKind && String === t.peg && true !== t.emptyOk;
     // `string & empty()` is a kind of its own, not a meet (decision 3): a
     // chain that writes both reads them as it, where the first `string` stood.
@@ -772,6 +786,8 @@ help isolate the syntax error.`,
             }
             const out = new ConjunctVal_1.ConjunctVal({ peg });
             out.written = true;
+            out.infix = true;
+            out.clash = sealClash(peg, ctx);
             return opsite(out, r, ctx, atTerm(peg[0]));
         },
         'disjunct-infix': (r, ctx, _op, terms) => {
@@ -805,12 +821,13 @@ help isolate the syntax error.`,
             // `$%foo` -- the sigil directly after the root -- reaches here
             // as the alias reference rather than through the dot rule, and
             // is refused for the same reason.
-            if (terms[0] instanceof RefVal_1.RefVal &&
-                terms[0].peg.some((seg) => 'string' === typeof seg && aliasname_1.ALIAS_RE.test(seg))) {
+            if (terms[0] instanceof RefVal_1.RefVal && undefined !== terms[0].aliasKey) {
                 return opsite(new NilVal_1.NilVal({ why: 'alias_in_path' }), r, ctx, atOp(op));
             }
             if (terms[0] instanceof RefVal_1.RefVal) {
+                terms[0].global = terms[0].absolute;
                 terms[0].absolute = true;
+                terms[0].quoted = undefined !== terms[0].aliasKey;
                 return siteAt(terms[0], atOp(op));
             }
             // `$` takes a name or a path; anything else is refused where written.
@@ -1730,6 +1747,75 @@ function declareIdent(v) {
         v.peg.forEach(declareIdent);
     }
 }
+// How far below its file's root each `$` path of an included file stands, until the whole parse places it.
+const FILE_DEPTH = new WeakMap();
+function fileDepths(root) {
+    eachRef(root, [], (v, at) => {
+        if (v.absolute && !v.global && undefined === v.aliasKey && !FILE_DEPTH.has(v)) {
+            FILE_DEPTH.set(v, at.length);
+        }
+    });
+}
+// A `$` path in a file included below the top reads from where the file landed.
+function rootPaths(root) {
+    eachRef(root, [], (v, at) => {
+        const depth = FILE_DEPTH.get(v);
+        if (undefined !== depth && depth < at.length) {
+            v.absolute = false;
+            v.froot = at.slice(0, at.length - depth);
+            v.fdepth = depth;
+            // `landing` reads a template's path, which keeps its `&`, as standing short of the member.
+            if (v.froot.includes('&')) {
+                v.path = [...at];
+            }
+        }
+        FILE_DEPTH.delete(v);
+    });
+}
+// Each reference in a parsed tree, with its place as an instance's path spells it, a template's `&` included.
+// An explicit stack, so a document's depth is not the native stack's, which the budget corpora outgrow cold.
+function eachRef(root, start, fn) {
+    const stack = [[root, start]];
+    while (0 < stack.length) {
+        const [v, at] = stack.pop();
+        if (v instanceof RefVal_1.RefVal) {
+            fn(v, at);
+            continue;
+        }
+        const kids = [];
+        if (true === v?.isMap || true === v?.isList) {
+            if (null != v.spread?.cj) {
+                kids.push([v.spread.cj, [...at, '&']]);
+            }
+            for (const k of Object.keys(v.peg)) {
+                kids.push([v.peg[k], [...at, k]]);
+            }
+        }
+        else if (true === v?.isVal) {
+            // First: a reference is placed at its first visit, so a template's `&` wins over the plain walk.
+            for (const tmpl of generated(v)) {
+                kids.push([tmpl, [...at, '&']]);
+            }
+            (0, walk_1.walkVals)(v, (kid) => kid === v || (kids.push([kid, at]), false), new Set());
+        }
+        // Pushed last, visited first: the stack keeps the walk's order.
+        for (let i = kids.length - 1; 0 <= i; i--) {
+            stack.push(kids[i]);
+        }
+    }
+}
+// The templates a generator instantiates at each member it makes: each and pack's template, emit's body pieces.
+function generated(v) {
+    if (true === v.isEachFunc || true === v.isPackFunc) {
+        return v.peg.slice(1, 2);
+    }
+    if (true !== v.isEmitFunc) {
+        return [];
+    }
+    const table = v.peg[1];
+    const maps = true === table.isList ? table.peg : [table];
+    return maps.flatMap((m) => true === m.isMap && true === m.peg.body?.isList ? m.peg.body.peg : []);
+}
 function includeProcessors(textExt) {
     const map = {
         // multisource's fallback for an extension no entry names, so it is
@@ -1743,7 +1829,9 @@ function includeProcessors(textExt) {
     // its frame shows the file whatever reader the resolver used.
     const source = (res, ...rest) => {
         try {
-            return parse(res, ...rest);
+            const out = parse(res, ...rest);
+            fileDepths(res.val);
+            return out;
         }
         catch (e) {
             e.includedSrc ??= res.src;
@@ -2196,6 +2284,7 @@ class Lang {
             if (null != val && true !== val.isVal) {
                 val = rawToVal(val);
             }
+            rootPaths(val);
         }
         catch (e) {
             const refused = 'include_denied' === e?.code ||

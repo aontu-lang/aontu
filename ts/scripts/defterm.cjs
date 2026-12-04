@@ -201,11 +201,41 @@ function armTerm(v, ctx) {
   return term(v, { ...ctx, armLists: true })
 }
 
+// `close(v)` of a literal seals it as written; of any other term, where the term stands (ruling 119).
+// A bare `open()` the argument writes holds the rest of it open inside the call, as `open(v)` does.
 function seal(v, ctx) {
   const n = v.constructor.name
   if ('MapVal' === n) return mapTerm(v, ctx, true)
   if ('ListVal' === n) return listTerm(v, ctx, true)
-  unsupported('close() of a term that is no literal container')
+  if ('ConjunctVal' === n && undefined === v.clash && v.peg.some(bareOpen)) {
+    const ts = v.peg.filter((x) => !bareOpen(x)).map((x) => term(x, ctx))
+    if (0 === ts.length) unsupported('close() of a bare open()')
+    return `.ride (.sealed true) (.ride .opened (${meet(ts)}) []) []`
+  }
+  return `.ride (.sealed true) (${term(v, ctx)}) []`
+}
+
+function meet(ts) {
+  return ts.slice(1).reduce((a, b) => `.meet (${a}) (${b})`, ts[0])
+}
+
+function bareOpen(v) {
+  return 'OpenFuncVal' === v.constructor.name && 0 === args(v).length
+}
+
+// Whether a map or a list may arrive by a term a sealed container holds, which the seal then holds
+// too: a name, a path, a variable, a call, and a meet of such terms and literals. A choice, a default,
+// a term held open and one that seals itself are as they are written.
+const WRITTEN = new Set(['OpenFuncVal', 'CloseFuncVal', 'KeyFuncVal', 'AcyclicFuncVal', 'InverseFuncVal'])
+
+function arrives(v) {
+  const n = v.constructor.name
+  if ('RefVal' === n || 'VarVal' === n) return true
+  if ('ConjunctVal' === n) {
+    return undefined === v.clash && !v.peg.some(bareOpen) &&
+      v.peg.some((x) => 'MapVal' === x.constructor.name || 'ListVal' === x.constructor.name || arrives(x))
+  }
+  return true === v.isFunc && !WRITTEN.has(n)
 }
 
 function mapTerm(v, ctx, closed) {
@@ -229,11 +259,11 @@ function listTerm(v, ctx, closed) {
   return `.list ${list(items)} ${spread} ${closed || true === v.closed || true === ctx.armLists}`
 }
 
-// `close()` seals every level, down through the literal containers.
+// `close()` seals every level, down through the literal containers, and what arrives at one (ruling 119).
 function sealed(v, ctx) {
   const n = v.constructor.name
   if ('MapVal' === n || 'ListVal' === n) return seal(v, ctx)
-  return term(v, ctx)
+  return arrives(v) ? `.ride (.sealed false) (${term(v, ctx)}) []` : term(v, ctx)
 }
 
 function rank(v) {
@@ -278,8 +308,10 @@ function term(v, ctx = { seen: {} }) {
     case 'MapVal': return mapTerm(v, ctx, false)
     case 'ListVal': return listTerm(v, ctx, false)
     case 'ConjunctVal': {
-      const ts = v.peg.map((x) => term(x, ctx))
-      return ts.slice(1).reduce((a, b) => `.meet (${a}) (${b})`, ts[0])
+      // A meet that writes a bare open() beside a close() reads as the conflict (ruling 97),
+      // marked as it is parsed: a repeated key adds its terms to the meet afterwards.
+      if (undefined !== v.clash) return '.nil'
+      return meet(v.peg.map((x) => term(x, ctx)))
     }
     case 'DisjunctVal':
       // A bar left dangling drops, and its one term stands alone.
