@@ -5,6 +5,7 @@ package aontu
 import (
 	"math"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -232,11 +233,8 @@ var viewCanonHead = regexp.MustCompile(`^[a-z]+`)
 // else `any` and the column is counted as unplaced.
 func viewErColumns(root Val, node *graphNode, field string, unplaced *[]string) ([]string, bool) {
 	at := node.path + "." + field
-	holder := anchorAt(root, at)
-	if nil == holder {
-		return nil, false
-	}
-	if _, isMap := throughDoc(holder).(*MapVal); !isMap {
+	holder := viewFieldAt(root, at)
+	if _, isMap := holder.(*MapVal); !isMap {
 		return nil, false
 	}
 	esc := func(s string) string { return viewEscape(s, mermaidEsc) }
@@ -1279,7 +1277,7 @@ func viewTreemapTop(root Val, o viewTreemapOpts, loss *[]ViewLoss) (*viewTile, *
 		if "" == o.size {
 			return viewLeafWeight(v)
 		}
-		field := anchorAt(root, path+"."+o.size)
+		field := viewFieldAt(root, path+"."+o.size)
 		if nil != field {
 			if n, ok := viewWhole(field); ok {
 				return n
@@ -1290,7 +1288,9 @@ func viewTreemapTop(root Val, o viewTreemapOpts, loss *[]ViewLoss) (*viewTile, *
 	}
 	// With --size, a node holding the field is a tile weighed by it.
 	holds := func(path string) bool {
-		return "" != o.size && nil != anchorAt(root, path+"."+o.size)
+		return "" != o.size && slices.ContainsFunc(
+			viewReadings(root, queryPathParts(path+"."+o.size)),
+			func(v Val) bool { return nil != v })
 	}
 	kept := func(path string) bool {
 		return nil == o.only || contains(o.only, path)

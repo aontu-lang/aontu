@@ -8,6 +8,59 @@ each change affects.
 
 ## Unreleased
 
+### `view` reads a node's field through a choice
+
+#1134, ruling 122. Both ports. `aontu view` draws an edge whose end is
+a node inside a disjunction, and it read no field of such a node.
+`--label`, `--group-by` and the other options that name a field looked
+the field up through maps and lists alone, so the figure fell back to
+the node's key and reported the loss `unresolved_field`. A field reads
+what generation writes now. Through a default it reads the default's
+value, whether the default is the node, stands above it or is the
+field itself. Where no arm is preferred it reads the value every arm
+holds, and it stays `unresolved_field` where the arms differ or one
+lacks the field.
+
+`aontu view graph --label title`, with `b: {title: "DB"}`:
+
+| Document | Both engines before | Now |
+|---|---|---|
+| `a: {x: *{title: "Worker", d: relate() & path($.b)} \| 1}` | label `x`, loss `unresolved_field` | label `Worker`, no loss |
+| `a: {x: {title: *"Worker" \| string, d: relate() & path($.b)}}` | label `x`, loss `unresolved_field` | label `Worker`, no loss |
+| `a: {x: {title: "Worker", d: relate() & path($.b), k?: integer} \| {title: "Worker", d: relate() & path($.b), k?: string}}` | label `x`, loss `unresolved_field` | label `Worker`, no loss |
+| the same with `title: "Other"` in the second arm | label `x`, loss `unresolved_field` | the same |
+
+**A figure that reported `unresolved_field` for such a field draws the
+field now.** Its verdict moves from `lossy` to `rendered`, `--strict`
+no longer exits `1` on it, and a committed figure that `--check` gates
+differs until someone writes it again.
+
+It holds for every option that names a field of a node, in every kind
+of figure: `--label`, `--group-by`, `--count-by`, `--split-by`,
+`--columns` and `--size`. A sequence and a set panel read generated
+values already. Two values are alike when their canons are, so the
+integer `1` and the number `1.0` differ, as generation has them
+differ. `--columns` reads the map of columns so and types each column
+by the constraint its value writes, as before. An option that names a
+path, `--at` among them, names no field and still walks maps and lists
+alone, which #1191 asks about.
+
+A lone default, `title: *"Worker"`, reads as its value for every
+option. `--columns` and `--size` read it so already, and a label, a
+group and a part didn't. `--size` over a node that is a lone default
+map, `a: *{n: 3, t: "q"}`, weighed the node's members one by one and
+reported each as unresolved. It weighs the node by its field now.
+
+One reading serves every option (`readings` and `fieldAt` in
+`ts/src/view.ts`, `viewReadings` and `viewFieldAt` in `go/view.go`),
+over the arms the graph walk picks. The definition doesn't state
+`view`, so it doesn't move.
+
+Fifty-three rows of `test/spec/view.tsv` are new, from
+`graph-label-in-a-default` on: 24 for the reading itself on a graph's
+labels, and 29 for the other options and kinds of figure. No row
+changes. Filed on the way and left open: #1191.
+
 ### A bare `close()` seals what a call makes at its place
 
 #1128, ruling 121. Both ports and the definition. Ruling 98 has a bare
