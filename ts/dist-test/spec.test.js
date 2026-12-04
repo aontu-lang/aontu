@@ -697,6 +697,7 @@ function runRow(row) {
     else if ('why' === row.mode) {
         const golden = JSON.parse(row.expect);
         const report = (0, aontu_1.why)(row.src, row.data);
+        report.record?.conjuncts.forEach((c) => c.site.file = c.site.file.replaceAll('\\', '/').replace(FIXTURES_DIR, '__FIXTURES__'));
         Assert.strictEqual(report.record?.value, golden.value, `why value mismatch: ${row.name}`);
         Assert.strictEqual((0, aontu_1.exactJSON)(report.record?.conjuncts ?? null), (0, aontu_1.exactJSON)(golden.conjuncts ?? null), `why conjuncts mismatch: ${row.name}`);
         Assert.strictEqual(report.findings[0]?.code, golden.code, `why code mismatch: ${row.name}`);

@@ -179,17 +179,38 @@ Each was found on the way to something else, and none is in an issue.
 16. **TypeScript parses `s: [&: @"file"]` as a syntax error**, a spread
    template that is an include, in a list, where Go accepts it;
    `DIVERGENCE.md` does not record it.
+   Fixed: ruling 113; both ports parse it, and each element reads the
+   file as a template member; Go parses an include as a list pair's
+   value, so a destructure as a list element is refused
+   `alias_not_toplevel` at its head in both (#518), in rows
+   `spread-list-include*` and `alias-import-list-element*`.
 17. **TypeScript's error frame for an included file's site prints the
    entry document's lines**, a pre-existing misframe.
+   Fixed: ruling 113; it held only where the caller gave no file
+   reader, as the shared runner and the API do, and not in the CLI.
+   TypeScript now frames with the text the parse read, as Go does, and
+   rows from `ff-conflict` of `test/spec/root-paths.tsv` pin the path,
+   the position and the file's line for each site an included file can
+   own.
 18. **A key a file lands under that the address grammar cannot spell
    refuses the file's `$` captures as `path_address`**, in both engines,
    since the grammar has no quoting: joined, `"a.b"` would have named
    another node, which the review of the tenth pull request found.
 19. **The `web/` playground bundle carries the old `alias_not_toplevel`
    hint**, a generated snapshot RP2 left as it was.
+   Fixed: ruling 113; the bundle and the page are rebuilt from the
+   current `ts/dist` by `node build.mjs` in `web/build`, and the smoke
+   run's sandbox gains `structuredClone`, which the engine now calls and
+   every browser has, so `node smoke.mjs` passes all its checks.
 20. **The definition's build of `spec/Oracle/PathsSources.lean` peaks near
    13 GB of memory**, so one Lean build runs at a time, with nothing
    heavy beside it.
+21. **`model why` prints the conjunct of a captured address doubled**,
+   `path(path($.a))` for `q: path($.a)`, in both engines and in the
+   entry document as in a file: the conjunct's canon wraps the address
+   value, which already prints as `path($.a)`, in the call again. Older
+   than part 8; row `why-filed-capture` of `test/spec/why.tsv` pins
+   today's printing and moves with the fix.
 
 ## The language server, for what follows
 
@@ -404,8 +425,8 @@ plan's progress note of its task, and is the maintainer's to change.
   included below the top names the file's root where the file landed,
   and a copy out of the landed file keeps that anchor, only a template
   member being a fresh insertion; a file that is only `$.x` under a key
-  is an unresolved reference where it was `no_path`; no `why` row
-  names a fixture, since the runner does not normalize fixture paths.
+  is an unresolved reference where it was `no_path`; a `why` row names
+  a fixture since ruling 113.
 - **The global address:** a relative capture in an included file,
   `path(.a)`, keeps its spelling; a literal text address, `path("$.a")`,
   is the capture it spells and generates the global address, while a
@@ -414,32 +435,63 @@ plan's progress note of its task, and is the maintainer's to change.
   `file_root_path`, over the schema and the data, not in `fmt --lint`
   nor in the language servers; canon prints a filed reference as `$`,
   so a template residue in canon reads back as the entry document's
-  root; and no `model why` row names a filed path.
+  root; and `model why` rows name a filed path since ruling 113, both
+  runners writing the fixtures directory as `__FIXTURES__`, in rows
+  `why-filed-*` of `test/spec/why.tsv`.
 - **The definition's reading of part 8:** decision 131 reads a load whole
   wherever it lands and a name whose bodies read `$` as its bodies at
   each use; decision 132 makes a captured `$` address global where the
-  file lands. Three readings differ from the engines' and have no rows:
-  a `$` body in a file used as a spread's template, which the engines
-  refuse `no_path` and the definition reads at each member; an unused
-  body whose `$` names nothing, which the engines refuse and the
-  definition does not read; and a destructure below its file's top,
-  whose taken name reads the taking file's root. The splice host, a
-  `$..a` address and the global address forms `path($$.a)` and
-  `path("$.a")` the definition cannot yet express.
+  file lands. The three readings that differed from the engines' are
+  ruled. A `$` body in a file used as a spread's template is read at
+  each member, the definition's reading, and the engines move to it
+  (ruling 107), with rows wf87 to wf116 of `test/spec/def-path.tsv`,
+  which both engines answer. An unused body whose `$` names nothing is
+  an error, as the engines have it, and the definition moves: it reads
+  each body once where its file lands (ruling 108, decision 135), with
+  rows wf66 to wf86. A name a destructure takes reads the root of the
+  file that takes it (ruling 109), as
+  decision 131 chose. Canon keeps printing a filed reference as `$`
+  (ruling 110). The splice host `s: { %A = 5, @"./f.aontu" }`, a `$..a`
+  address and the global address forms `path($$.a)` and `path("$.a")`,
+  for which the definition's address gains a global flag, wait for a
+  later phase (ruling 111).
 - **A file whole where it lands:** names are a landing's, not only a
   file's, so one file at two keys gives two sets of names and two
   bodies; one declaration at the root serves every member of a spread's
-  template, and a `$` path in such a body, having no one landing, is
-  refused `no_path` at the declaration until bodies are read at each
-  use; a map that splices a file is the file's landing and only the
-  file's names land there, so a declaration the includer writes beside
+  template, and a `$` path in such a body is read at each member, the
+  member being the file's root, by ruling 107 in both engines (the
+  declaration, at no member, waits and is not refused); a map that
+  splices a file is the file's landing and only the file's names land
+  there, so a declaration the includer writes beside
   the splice, `s: { %A = 5, @"./f.aontu" }`, is refused
   `alias_not_toplevel` in both engines, as the review of the tenth pull
   request asked, and two files spliced into one map both land their
-  names; and the root lists stay as they were, `[@"./one.aontu"]`
-  refused `alias_not_toplevel` in both engines with different frames,
-  and a file with a head in a root list `no_path` in TypeScript and
-  `alias_not_toplevel` in Go, to be settled with #518.
+  names; and a root list, having no root for a file's names, refuses
+  a file that declares one or takes one by a head, `[@"./one.aontu"]`
+  and `[@"./c.aontu"]`, `alias_not_toplevel` in both engines at the
+  entry document's list element (ruling 106).
+- **The rulings after part 8, as built:** a template member that lacks
+  the key a body reads is `no_path` at the member's own field, framed
+  at the `$` path in the file; the hoisted declaration, which stands at
+  no member, waits and is never reported, a template with no members
+  answering `{}`; that a path stands at no member is read from its
+  place's first segment being a name a landing hoisted, spelled with
+  the landed separator, a structural signal rather than a mark, a `%`
+  prefix or an `&` segment, so a quoted `"%t"` key and a literal `"&"`
+  key stay keys; a destructure as a list element is refused at
+  `$.a.0.%uint8`, the first name it takes, framed at the head, where
+  TypeScript once said `$.a.0.{%uint8}.%uint8`, and the wildcard head
+  at `$.a.0.%`, its own spelling, where TypeScript threw; a file under a map in
+  a root list is refused at that map's element, `$.1.a.%A`; Go's order
+  of a map's names, its own after a splice's, was a structural
+  divergence ruling 106 surfaced, and is fixed rather than recorded; an
+  unused body whose `$` names nothing in a file used only as a spread's
+  template is read at no landing, so it is no error in both engines
+  and in the definition (`t: {&: @"./u.aontu"}` with `u.aontu` holding
+  `%U = $.zz` and `k: 1` evaluates whatever the members hold), where
+  the definition's builder recommends reading it at each member as
+  ruling 107 reads a used body; and `model why` prints the conjunct of
+  a captured address as `path(path($.a))` in both engines (finding 21).
 - **The emit table:** a declaration body written as a map or a list
   that an `emit` takes by name is left as written and read as the
   `emit(_, t)` form's is, while a body that is a meet or a reference is
@@ -450,7 +502,11 @@ plan's progress note of its task, and is the maintainer's to change.
 ## Next
 
 By rulings 101 to 103, findings 14 and 15 are fixed and part 8 is
-merged whole (#1179, #1188), the definition's side with it. CG3 and CG5 go once the
+merged whole (#1179, #1188), the definition's side with it; by rulings
+106 to 113, the questions part 8 left are settled and built in both
+engines and the definition (#1193), findings 16, 17 and 19 and #518
+with them.
+CG3 and CG5 go once the
 maintainer supplies the scope and the access; BT3 once ST5 exists; the
 pins, and the input and output tasks after them, once the parser is
 released. The 129 open issues each have their place in

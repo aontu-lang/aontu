@@ -1,9 +1,10 @@
 "use strict";
 /* Copyright (c) 2026 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.RESERVED_KEY_PREFIX = exports.EXPORT_DECL_NAME = exports.ALIAS_SHORTHAND_RE = exports.ALIAS_SET = exports.ALIAS_NAME_RE = exports.ALIAS_RE = exports.ALIAS_NAME = void 0;
+exports.RESERVED_KEY_PREFIX = exports.LANDED = exports.EXPORT_DECL_NAME = exports.ALIAS_SHORTHAND_RE = exports.ALIAS_SET = exports.ALIAS_NAME_RE = exports.ALIAS_RE = exports.ALIAS_NAME = void 0;
 exports.exportHoldKey = exportHoldKey;
 exports.isExportHoldKey = isExportHoldKey;
+exports.landedName = landedName;
 exports.aliasScopedKey = aliasScopedKey;
 exports.aliasBareName = aliasBareName;
 exports.aliasPathSegment = aliasPathSegment;
@@ -32,6 +33,11 @@ const ALIAS_SCOPE = '@';
 // THE ENGINE'S KEY NAMESPACE, refused to a source key.
 const RESERVED_KEY_PREFIX = '\u0000aontu_';
 exports.RESERVED_KEY_PREFIX = RESERVED_KEY_PREFIX;
+const LANDED = '\u0000';
+exports.LANDED = LANDED;
+function landedName(place) {
+    return 0 < place.length && String(place[0]).includes(LANDED);
+}
 // `export(...)` is read as a pair, its value under a key that changes
 // with each declaration, so a field of that name is the document's.
 const EXPORT_DECL_NAME = 'export';
@@ -61,5 +67,5 @@ function aliasSetItems(text) {
         return undefined;
     }
     return Array.from(text.matchAll(ALIAS_ITEMS_RE), (m) => ({ local: m[1], remote: m[2] ?? m[1] }));
-} /* node:coverage ignore next 22 */
+} /* node:coverage ignore next 24 */
 //# sourceMappingURL=aliasname.js.map

@@ -152,6 +152,7 @@ class Aontu {
                 errs.push(out);
             }
             out.deps = manifestOf(ac.manifest);
+            ac.texts = includedTexts(ac);
             ac.root = out;
         }
         handleErrors(errs, out, ac);
@@ -350,6 +351,10 @@ function findConflictMarker(src) {
         row++;
     }
     return miss;
+}
+function includedTexts(ac) {
+    const read = ac.manifest.map((m) => [m.path, m.src]);
+    return Object.assign(Object.create(null), Object.fromEntries(read), ac.texts);
 }
 // Sort and deduplicate the raw manifest sink into the deterministic
 // include closure: by path then capability, code-point order, one entry

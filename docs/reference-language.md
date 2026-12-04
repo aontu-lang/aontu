@@ -2632,7 +2632,9 @@ shorthand for `name: %name = value`. The field keeps the value at its
 written position, and the alias belongs to the file. This form works
 at the root, inside nested maps, and in list elements. Alias declarations
 require a map-root document; a root list with declarations is refused
-with `alias_not_toplevel`. Wrap that list in a field. Quoting the key,
+with `alias_not_toplevel`, and so is a root list that includes a file
+declaring a name or taking one by a destructure head, at the element
+that includes it. Wrap that list in a field. Quoting the key,
 `"%name": value`, creates an ordinary key with the sigil in its name,
 beside a declaration of that name too: `%T = {x?: integer}` and
 `"%T": 5` in one file keep both, since a declaration is not a key.
@@ -2749,8 +2751,45 @@ names land, from each file a map splices.
 
 A `$` path in a declaration's body reads the root of its file where the
 file landed, so a file included at two keys holds two bodies. In a
-spread's template the body has no one landing, and both engines refuse
-such a path with `no_path` at the declaration.
+spread's template the body is read at each member, as a `$` path in the
+file's own text is: the member is the file's root there. Write a
+declaration whose body reads `$.k` in `body.aontu`:
+
+<!-- test: scenario template-body -->
+<!-- test: file body.aontu -->
+```aontu
+%B = $.k
+v: %B
+```
+
+and include it as a spread's template in `main.aontu`, with two members:
+
+<!-- test: file main.aontu -->
+<!-- fmt: keep the template and its members as separate statements -->
+```aontu
+t: { &: @"./body.aontu" }
+t: { m: { k: 1 }, n: { k: 2 } }
+```
+
+<!-- test: run -->
+```sh
+$ aontu main.aontu
+{
+  "t": {
+    "m": {
+      "k": 1,
+      "v": 1
+    },
+    "n": {
+      "k": 2,
+      "v": 2
+    }
+  }
+}
+```
+
+A member that lacks `k` is refused with `no_path` at that member's
+`v`, framed at the `$.k` in `body.aontu`.
 
 **A declaration may also prefix a value**, and written that way it is
 accepted wherever it sits. `%name = ` in front of any value, to the
@@ -2996,6 +3035,11 @@ verdict lets stand (`Val.illFormed` in
 [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean)), and rows from
 ds0 on of [`test/spec/def-alias.tsv`](../test/spec/def-alias.tsv) hold
 both engines to it.
+
+**A destructure can't stand as a list element.** Written as one,
+`a: [{ %uint8 } = @"./types.aontu"]`, it stands below the root, and
+both engines refuse it with `alias_not_toplevel` at its head. Put it
+under a key instead.
 
 **A destructure may also sit under a key.** The values land where the
 head stands and the names it binds are the file's, so a file can be
@@ -7304,8 +7348,10 @@ even in an arm a selection leaves out. The definition reads a source
 that declares a name whole wherever it lands (`Decls.readLoad`), as
 [Aliases](#aliases-) says: its names are its own under a key, in a list
 or in an arm as at the root, and a name whose body reads `$` reads the
-root of the landing each use stands in (`Decls.landedAt`). A
-destructure takes the names where it stands, so it loads anywhere. Rows
+root of the landing each use stands in (`Decls.landedAt`). Such a body
+is also read once where its source lands, so a path in it that names
+nothing there is an error even when nothing uses the name
+(`Decls.landingChecks`). A destructure takes the names where it stands, so it loads anywhere. Rows
 from lf0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv)
 hold both engines to these, rows from lu0 and wf0 on to a load below
 the root, and rows from lm0 on to module imports. The definition doesn't

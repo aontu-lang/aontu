@@ -549,9 +549,62 @@ func aonProcessor(
 }
 
 // A `$` path in a file included below the top reads from where the file landed.
-func rootPaths(root Val) {
+func rootPaths(root Val) Val {
+	if listed := listedNames(root); nil != listed {
+		return listed
+	}
 	landNames(root)
 	eachRef(root, []string{}, placeRootPath)
+	return root
+}
+
+// Where an include loaded v: a file that opens with a destructure arrives as a conjunct whose terms carry it.
+func loadOf(v Val) (int, string, bool) {
+	if sp, url, loaded := v.load(); loaded {
+		return sp, url, true
+	}
+	if c, ok := v.(*ConjunctVal); ok {
+		for _, t := range c.peg {
+			if sp, url, loaded := loadOf(t); loaded {
+				return sp, url, true
+			}
+		}
+	}
+	return -1, "", false
+}
+
+// A root list has no root to land a file's names at, so a file that declares one is refused at its element.
+func listedNames(root Val) Val {
+	list, ok := root.(*ListVal)
+	if !ok {
+		return nil
+	}
+	for i, el := range list.peg {
+		name, at := "", []string(nil)
+		eachPlaced(el, []string{itoa(i)}, func(v Val, place []string) {
+			m, ok := v.(*MapVal)
+			if "" != name || !ok || !m.fileRoot {
+				return
+			}
+			keys := m.aliasKeys
+			if nil != m.landedKeys {
+				keys = m.landedKeys
+			}
+			if 0 < len(keys) {
+				name, at = aliasBareName(keys[0]), place
+			}
+		})
+		if "" != name {
+			nv := newNil("alias_not_toplevel")
+			nv.site.sp, nv.site.url = el.pos(), el.srcurl()
+			if sp, url, loaded := loadOf(el); loaded {
+				nv.site.sp, nv.site.url = sp, url
+			}
+			nv.path = append(at, name)
+			return nv
+		}
+	}
+	return nil
 }
 
 func placeRootPath(rv *RefVal, at []string) {
@@ -569,6 +622,11 @@ func placeRootPath(rv *RefVal, at []string) {
 }
 
 const landedSep = "\x00"
+
+// A landed file's names are renamed k + landedSep + at: a key that holds it was hoisted.
+func landedName(place []string) bool {
+	return 0 < len(place) && strings.Contains(place[0], landedSep)
+}
 
 func declaringMaps(v Val) []*MapVal {
 	switch n := v.(type) {

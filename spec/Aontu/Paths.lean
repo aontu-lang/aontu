@@ -1378,6 +1378,63 @@ not anything uses the body, as every declaration is read: a wildcard,
 def Decls.takesLeft (ds : Decls) (S : Val) : Bool :=
   (ds.takeSites S (ds.readSources S)).any fun s => ds.takesLeftIn s.1 s.2
 
+mutual
+/-- The loads a term standing at `pos` writes where what they read lands
+at a place of the tree (`Val.anchored`), each with that place: under a
+map's member, a list's element, a meet's side, a disjunction's arm, a
+preference or a rider. A load in a template lands at each member, and
+one in a call's argument where the call puts it, so neither is listed. -/
+def Val.loadsAt (pos : List Seg) : Val → List (List Seg × List Val)
+  | .call .load args => [(pos, args)]
+  | .map fs _ _ => laFields pos fs
+  | .list items _ _ => laElems pos 0 items
+  | .or arms => laArms pos arms
+  | .pref _ x => x.loadsAt pos
+  | .meet a b => a.loadsAt pos ++ b.loadsAt pos
+  | .ride _ v _ => v.loadsAt pos
+  | .link v _ => v.loadsAt pos
+  | _ => []
+
+def laFields (pos : List Seg) : List (String × Bool × Val) → List (List Seg × List Val)
+  | [] => []
+  | (k, _, v) :: fs => v.loadsAt (pos ++ [.key k]) ++ laFields pos fs
+
+def laElems (pos : List Seg) : ℕ → List Val → List (List Seg × List Val)
+  | _, [] => []
+  | i, v :: vs => v.loadsAt (pos ++ [.idx i]) ++ laElems pos (i + 1) vs
+
+def laArms (pos : List Seg) : List (ℕ × Val) → List (List Seg × List Val)
+  | [] => []
+  | (_, a) :: as => a.loadsAt pos ++ laArms pos as
+end
+
+/-- The name a body read at a landing is declared under: `?`, the name,
+`@` and the landing's name (`pathName`), which no document can write and
+nothing uses. -/
+def checkName (n : String) (pos : List Seg) : String := "?" ++ n ++ "@" ++ pathName pos
+
+/-- Each body of a name a source declares that reads its source's root
+(`Decls.readsRootAt`), read once where the source lands at a place of
+the tree (`Val.loadsAt`), as a body the entry document declares is read
+at its root: its `$` that landing's root, declared under a name nothing
+uses (`checkName`), so that a path naming nothing there is an `error`
+whether or not anything uses the name (decision 135). `n` deep, `seen`
+the sources being read into, the term written in `src` standing at
+`pos`. -/
+def Decls.landingChecks (ds : Decls) : ℕ → List String → String → List Seg → Val → Decls
+  | 0, _, _, _, _ => []
+  | n + 1, seen, src, pos, v => (v.loadsAt pos).flatMap fun l =>
+    match (loadArg? l.2).bind (loadPath src) with
+    | none => []
+    | some q =>
+      if q ∈ seen then []
+      else match ds.source? q with
+        | none => []
+        | some t =>
+          ((ds.filter fun d => d.1.startsWith (scopedName q "") && ds.readsRootAt d.1).map fun d =>
+            (checkName d.1 l.1, ((ds.rootNamesIn (ds.length + 1) d.2).rootAt (some 0)).anchored l.1)) ++
+            ds.landingChecks n (q :: seen) q l.1 t
+
 /-- A document with the sources it loads read in where it loads them, as
 both ports read a source in place: as deep as it declares sources, so
 that a chain of loads reads to its end and a cycle never does. Its
@@ -1389,14 +1446,16 @@ no part of the document, nor are the names it declares
 (`Decls.sourcesRead`). A body's term and the schema read `$$` as `$`
 (`Val.rootAt`), and a source each body or the schema loads below the
 root reads `$` from its own root where it lands, anchored there in the
-schema (`Val.anchored`). -/
+schema (`Val.anchored`). Each body that reads its source's root is
+read once more where the source lands (`Decls.landingChecks`). -/
 def Decls.loaded (ds : Decls) (S : Val) : Decls × Val :=
   let read := ds.readSources S
   let dl := ds ++ ds.takeBinds S
   let own (v : Val) : Val := (dl.rootNamesIn (dl.length + 1) v).rootAt none
   ((ds.filter fun d => !sourceName d.1 && (scopeOf d.1).all read.contains && !dl.readsRootAt d.1).map (fun d =>
       (d.1, dl.loadIn (ds.sourceCount + 1) (scopeOf d.1).toList ((scopeOf d.1).getD "") false (own d.2)))
-      ++ ((ds.takeBinds S).filter fun d => !dl.readsRootAt d.1).map (fun d => (d.1, own d.2)),
+      ++ ((ds.takeBinds S).filter fun d => !dl.readsRootAt d.1).map (fun d => (d.1, own d.2))
+      ++ dl.landingChecks (ds.sourceCount + 1) [] "" [] S,
     (dl.loadIn (ds.sourceCount + 1) [] "" true (own S)).anchored [])
 
 /-- Whether a term holds a load, at any depth: once the sources are read
@@ -5189,15 +5248,35 @@ theorem Decls.withTakes_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈ ds 
     rw [hn]
     exact .alias
 
+theorem Decls.landingChecks_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.2.CheckableA) :
+    ∀ (n : ℕ) (seen : List String) (src : String) (pos : List Seg) (v : Val) (d : String × Val),
+      d ∈ ds.landingChecks n seen src pos v → d.2.CheckableA
+  | 0, _, _, _, _, _, hd => nomatch hd
+  | n + 1, seen, src, pos, v, d, hd => by
+    simp only [Decls.landingChecks, List.mem_flatMap] at hd
+    obtain ⟨l, -, hl⟩ := hd
+    split at hl
+    · exact nomatch hl
+    · split at hl
+      · exact nomatch hl
+      · split at hl
+        · exact nomatch hl
+        · rcases List.mem_append.mp hl with hl | hl
+          · simp only [List.mem_map, List.mem_filter] at hl
+            obtain ⟨d', ⟨hd', -⟩, rfl⟩ := hl
+            exact anchored_checkableA (rootAt_checkableA (Decls.rootNamesIn_checkableA hb _ (hb d' hd')) _) _
+          · exact Decls.landingChecks_checkableA hb n _ _ _ _ d hl
+
 theorem Decls.loaded_bodies_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈ ds → d.2.CheckableA) :
     ∀ d, d ∈ (ds.loaded S).1 → d.2.CheckableA := by
   intro d hd
   have hl := Decls.withTakes_checkableA (S := S) hb
   simp only [Decls.loaded, List.mem_append, List.mem_map, List.mem_filter] at hd
-  rcases hd with ⟨d', ⟨hd', -⟩, rfl⟩ | ⟨d', ⟨hd', -⟩, rfl⟩
+  rcases hd with (⟨d', ⟨hd', -⟩, rfl⟩ | ⟨d', ⟨hd', -⟩, rfl⟩) | hd
   · exact Decls.loadIn_checkableA hl _ _ _ _
       (rootAt_checkableA (Decls.rootNamesIn_checkableA hl _ (hb d' hd')) _)
   · exact rootAt_checkableA (Decls.rootNamesIn_checkableA hl _ (hl d' (List.mem_append_right _ hd'))) _
+  · exact Decls.landingChecks_checkableA hl _ _ _ _ _ d hd
 
 theorem Decls.loaded_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈ ds → d.2.CheckableA)
     (hS : S.CheckableA) : (ds.loaded S).2.CheckableA :=

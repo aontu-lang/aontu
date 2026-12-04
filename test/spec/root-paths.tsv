@@ -111,7 +111,22 @@ rn-export-key	gen	a: @"__FIXTURES__/rootnames/lib.aontu"	{"a":{"k":0}}
 rn-mount	gen	a: @"__FIXTURES__/rootnames/mount.aontu"	{"a":{"s":{"k":0},"x":5}}
 rn-prefix	gen	w: @"__FIXTURES__/rootnames/prefix.aontu"	{"w":{"x":1,"y":1}}
 rn-same-key	gen	a: @"__FIXTURES__/rootnames/one.aontu"\na: @"__FIXTURES__/rootnames/one.aontu"	{"a":{"v":1}}
+# A root list has no root for a file's names to land at: a file that
+# declares one, or takes one by a destructure head, is refused at the
+# entry document's list element. A nameless file, and a list under a key,
+# keep working.
 rn-root-list	errc	[@"__FIXTURES__/rootnames/one.aontu"]	alias_not_toplevel
+rn-root-list-message	err	[@"__FIXTURES__/rootnames/one.aontu"]	[aontu/alias_not_toplevel]: Cannot resolve value at path $.0.%A\n\nAn alias declaration written as a KEY sits at the root of the\ndocument. A nested `x: { %a = 1 }` is refused because `%a` resolves\nfrom the root: the declaration would be erased from the output,\nbeing a declaration, and still unreachable by any reference, not\nbeing at the root. An included file is whole where it lands: its\nown declarations are read in it wherever it is placed.\nTo name a shape where it is used, write the declaration as a VALUE\nprefix instead: `x: %a = 1` is accepted at any depth, leaves the\nvalue alone, and declares `%a` for the document. Aliases need a map-root document; wrap a root list in a field.\n\n Cannot resolve value: nil\n
+rn-root-list-frame	err	[@"__FIXTURES__/rootnames/one.aontu"]	--> <no-file>:1:2
+rn-root-list-head	errc	[@"__FIXTURES__/rootnames/c.aontu"]	alias_not_toplevel
+rn-root-list-head-message	err	[@"__FIXTURES__/rootnames/c.aontu"]	[aontu/alias_not_toplevel]: Cannot resolve value at path $.0.%A\n\nAn alias declaration written as a KEY sits at the root of the\ndocument. A nested `x: { %a = 1 }` is refused because `%a` resolves\nfrom the root: the declaration would be erased from the output,\nbeing a declaration, and still unreachable by any reference, not\nbeing at the root. An included file is whole where it lands: its\nown declarations are read in it wherever it is placed.\nTo name a shape where it is used, write the declaration as a VALUE\nprefix instead: `x: %a = 1` is accepted at any depth, leaves the\nvalue alone, and declares `%a` for the document. Aliases need a map-root document; wrap a root list in a field.\n\n Cannot resolve value: nil\n
+rn-root-list-head-frame	err	[@"__FIXTURES__/rootnames/c.aontu"]	--> <no-file>:1:2
+rn-root-list-element	err	[1, {a: @"__FIXTURES__/rootnames/one.aontu"}]	Cannot resolve value at path $.1.a.%A\n
+rn-root-list-element-frame	err	[1, {a: @"__FIXTURES__/rootnames/one.aontu"}]	--> <no-file>:1:5
+rn-root-list-splice	err	[{k: 1, @"__FIXTURES__/rootnames/splicing.aontu"}]	Cannot resolve value at path $.0.%F\n
+rn-root-list-splice-frame	err	[{k: 1, @"__FIXTURES__/rootnames/splicing.aontu"}]	--> <no-file>:1:2
+rn-root-list-plain	gen	[@"__FIXTURES__/rootnames/plain.aontu"]	[{"k":0}]
+rn-root-list-nested	gen	w: [@"__FIXTURES__/rootnames/one.aontu", @"__FIXTURES__/rootnames/c.aontu"]	{"w":[{"v":1},{"k":0,"x":5}]}
 rn-wrapped	gen	a: @"__FIXTURES__/rootnames/wrapped.aontu"	{"a":{"v":1}}
 rn-entry-head	gen	{ %A } = @"__FIXTURES__/rootnames/lib.aontu"\na: @"__FIXTURES__/rootnames/c.aontu"\nz: %A\nz: 3	{"a":{"k":0,"x":5},"k":0,"z":3}
 
@@ -151,10 +166,33 @@ rn-head-missing	errc	a: @"__FIXTURES__/rootnames/head.aontu"	import_not_exported
 rn-head-missing-frame	err	a: @"__FIXTURES__/rootnames/head.aontu"	head.aontu:1:1
 
 # A `$` path in a declaration's body reads the file's root where it
-# landed, so one file at two keys holds two bodies. In a template the
-# body has no one landing, and is refused at the declaration.
+# landed, so one file at two keys holds two bodies. In a spread's
+# template the body is read at each member, the member being the file's
+# root, as a `$` path in the file's own term is (ruling 107).
 rn-body-landings	gen	a: @"__FIXTURES__/rootnames/body.aontu"\na: k: 1\nb: @"__FIXTURES__/rootnames/body.aontu"\nb: k: 2	{"a":{"k":1,"v":1},"b":{"k":2,"v":2}}
-rn-body-template	errc	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {k: 1}}	no_path
+rn-body-template	gen	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {k: 1}}	{"t":{"m":{"k":1,"v":1}}}
+rn-body-template-two	gen	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {k: 1}, n: {k: 2}}	{"t":{"m":{"k":1,"v":1},"n":{"k":2,"v":2}}}
+rn-body-template-later	gen	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {}}\nt: m: k: 3	{"t":{"m":{"k":3,"v":3}}}
+rn-body-template-nested	gen	a: @"__FIXTURES__/rootnames/nest.aontu"\na: t: {m: {k: 1}, n: {k: 2}}	{"a":{"t":{"m":{"k":1,"v":1},"n":{"k":2,"v":2}}}}
+rn-body-template-keyed	gen	a: @"__FIXTURES__/rootnames/body.aontu"\na: k: 5\nt: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {k: 1}}	{"a":{"k":5,"v":5},"t":{"m":{"k":1,"v":1}}}
+rn-body-template-member-path	gen	z: 7\nt: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {k: $.z}}	{"t":{"m":{"k":7,"v":7}},"z":7}
+rn-body-template-member-relative	gen	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {k: .j, j: 4}}	{"t":{"m":{"j":4,"k":4,"v":4}}}
+rn-body-template-chain	gen	t: {&: @"__FIXTURES__/rootnames/chain.aontu"}\nt: {m: {k: 1}, n: {k: 2}}	{"t":{"m":{"k":1,"v":{"w":1}},"n":{"k":2,"v":{"w":2}}}}
+rn-body-template-unused	gen	t: {&: @"__FIXTURES__/rootnames/body.aontu"}	{"t":{}}
+rn-body-template-missing	errc	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {}}	no_path
+rn-body-template-missing-path	err	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {}}	Cannot resolve value at path $.t.m.v
+rn-body-template-missing-frame	err	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {}}	body.aontu:1:6
+rn-body-template-conflict	errc	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {k: 1, v: 2}}	scalar_value
+rn-body-template-refs	refs	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {k: 1}}\nz: $.t.m.v\n	2:6	{"path":["t","m","v"],"reads":[{"file":"","range":{"end":{"character":10,"line":2},"start":{"character":3,"line":2}}}],"writes":[{"file":"","range":{"end":{"character":12,"line":1},"start":{"character":11,"line":1}}},{"file":"__FIXTURES__/body.aontu","range":{"end":{"character":6,"line":0},"start":{"character":5,"line":0}}},{"file":"__FIXTURES__/body.aontu","range":{"end":{"character":5,"line":1},"start":{"character":3,"line":1}}}]}
+
+# A literal `"&"` key is no template marker and a quoted `"%t"` key is no
+# hoisted name: a file read at either, or as a template under either,
+# resolves where it lands.
+rn-body-literal-amp	gen	"&": @"__FIXTURES__/root_member.aontu"\n"&": {k: 1}	{"&":{"b":1,"k":1,"x":{"a":1}}}
+rn-body-literal-amp-name	gen	"&": @"__FIXTURES__/rootnames/body.aontu"\n"&": {k: 1}	{"&":{"k":1,"v":1}}
+rn-body-literal-amp-template	gen	"&": {&: @"__FIXTURES__/rootnames/body.aontu"}\n"&": {m: {k: 1}}	{"&":{"m":{"k":1,"v":1}}}
+rn-body-quoted-key	gen	"%t": {&: @"__FIXTURES__/root_member.aontu"}\n"%t": {m: {k: 1}}	{"%t":{"m":{"b":1,"k":1,"x":{"a":1}}}}
+rn-body-quoted-key-name	gen	"%t": {&: @"__FIXTURES__/rootnames/body.aontu"}\n"%t": {m: {k: 1}, n: {k: 2}}	{"%t":{"m":{"k":1,"v":1},"n":{"k":2,"v":2}}}
 
 # A conflict through a file's name is framed in the file.
 rn-clash	err	a: @"__FIXTURES__/rootnames/clash.aontu"	clash.aontu:3:4
@@ -162,3 +200,34 @@ rn-clash	err	a: @"__FIXTURES__/rootnames/clash.aontu"	clash.aontu:3:4
 # The language servers read a name in a landed file: the writes of `a.x`
 # hold the file's own `x` and the declaration its name reads.
 rn-refs-name	refs	a: @"__FIXTURES__/rootnames/c.aontu"\nz: $.a.x\n	1:6	{"path":["a","x"],"reads":[{"file":"","range":{"end":{"character":8,"line":1},"start":{"character":3,"line":1}}}],"writes":[{"file":"__FIXTURES__/c.aontu","range":{"end":{"character":5,"line":1},"start":{"character":3,"line":1}}},{"file":"__FIXTURES__/c.aontu","range":{"end":{"character":4,"line":2},"start":{"character":3,"line":2}}},{"file":"__FIXTURES__/lib.aontu","range":{"end":{"character":12,"line":0},"start":{"character":5,"line":0}}}]}
+
+# A site an included file owns is framed in the file, with the file's own
+# lines, whether or not the caller gave a reader: each row pins the path,
+# the frame's position and the line the frame shows, which the entry
+# document does not hold.
+ff-conflict	err	a: @"__FIXTURES__/fileframes/clash.aontu"\na: x: 2	Cannot unify values at path $.a.x\n
+ff-conflict-frame	err	a: @"__FIXTURES__/fileframes/clash.aontu"\na: x: 2	clash.aontu:2:4
+ff-conflict-line	err	a: @"__FIXTURES__/fileframes/clash.aontu"\na: x: 2	x: 1\n
+ff-conflict-entry-frame	err	a: @"__FIXTURES__/fileframes/clash.aontu"\na: x: 2	--> <no-file>:2:7
+ff-no-path	err	q: 1\na: @"__FIXTURES__/fileframes/nopath.aontu"	Cannot resolve value at path $.a.y\n
+ff-no-path-frame	err	q: 1\na: @"__FIXTURES__/fileframes/nopath.aontu"	nopath.aontu:2:4
+ff-no-path-line	err	q: 1\na: @"__FIXTURES__/fileframes/nopath.aontu"	y: $.nope\n
+ff-no-path-top-line	err	@"__FIXTURES__/fileframes/nopath.aontu"	y: $.nope\n
+ff-func-arg	errc	a: @"__FIXTURES__/fileframes/funcarg.aontu"	func_arg
+ff-func-arg-frame	err	a: @"__FIXTURES__/fileframes/funcarg.aontu"	funcarg.aontu:2:14
+ff-func-arg-line	err	a: @"__FIXTURES__/fileframes/funcarg.aontu"	z: 1.5 & gen(2)\n
+ff-capture	errc	"a.b": @"__FIXTURES__/fileframes/capture.aontu"	path_address
+ff-capture-frame	err	"a.b": @"__FIXTURES__/fileframes/capture.aontu"	capture.aontu:2:9
+ff-capture-line	err	"a.b": @"__FIXTURES__/fileframes/capture.aontu"	p: path($.k)\n
+ff-two-deep	err	a: @"__FIXTURES__/fileframes/outer.aontu"	Cannot unify values at path $.a.n.x\n
+ff-two-deep-frame	err	a: @"__FIXTURES__/fileframes/outer.aontu"	inner.aontu:3:4
+ff-two-deep-line	err	a: @"__FIXTURES__/fileframes/outer.aontu"	x: 2\n
+ff-member	err	t: {&: @"__FIXTURES__/fileframes/member.aontu"}\nt: {m: {}}	Cannot unify values at path $.t.m.x\n
+ff-member-frame	err	t: {&: @"__FIXTURES__/fileframes/member.aontu"}\nt: {m: {}}	member.aontu:3:4
+ff-member-line	err	t: {&: @"__FIXTURES__/fileframes/member.aontu"}\nt: {m: {}}	x: integer\n
+ff-list-member-line	err	s: [&: @"__FIXTURES__/fileframes/member.aontu"]\ns: [{}]	x: integer\n
+ff-splice	err	s: {@"__FIXTURES__/fileframes/clash.aontu"}\ns: x: 2	Cannot unify values at path $.s.x\n
+ff-splice-line	err	s: {@"__FIXTURES__/fileframes/clash.aontu"}\ns: x: 2	x: 1\n
+ff-declaration	err	a: @"__FIXTURES__/fileframes/decl.aontu"	Cannot unify values at path $.a.v.x\n
+ff-declaration-frame	err	a: @"__FIXTURES__/fileframes/decl.aontu"	decl.aontu:3:7
+ff-declaration-line	err	a: @"__FIXTURES__/fileframes/decl.aontu"	%D = {x: 1}\n

@@ -1389,6 +1389,16 @@ help isolate the syntax error.`,
             : key_token.src; // Was number, use original text
         r.u.key = key;
     };
+    // A destructure head as a list element stands below the root, refused there under the first name it
+    // takes; the wildcard, which takes them all, under its own spelling.
+    const headBelowTop = (name, head, rule, ctx) => {
+        const at = [...(rule.k?.path ?? []), '' + rule.node.length];
+        const nv = siteAt(addsite(new NilVal_1.NilVal({ why: 'alias_not_toplevel' }), rule, ctx), tokenSite(head));
+        nv.path = [...at, name];
+        const mv = addsite(new MapVal_1.MapVal({ peg: { [name]: nv } }), rule, ctx);
+        mv.path = at;
+        return mv;
+    };
     const asSlots = (r) => r.node;
     const snapshotPairSlot = (r, key) => {
         const node = asSlots(r);
@@ -1524,7 +1534,6 @@ help isolate the syntax error.`,
             {
                 s: [CJ, CL],
                 p: 'val',
-                n: { pk: 1, dmap: 1 },
                 u: { spread: true, done: true, list: true },
                 g: 'spread'
             },
@@ -1585,6 +1594,11 @@ help isolate the syntax error.`,
                     rule.prev.o0 : rule.o0;
                 let v = rule.child.node;
                 const kr = keyRefusalOf(ktkn, rule.o1);
+                const heads = ktkn?.use?.aontu_import;
+                if (undefined !== heads) {
+                    rule.node.push(headBelowTop(heads[0]?.local ?? '%', ktkn, rule, ctx));
+                    return undefined;
+                }
                 if (null == v) {
                     v = addsite(new NilVal_1.NilVal({ why: 'elided_value' }), rule, ctx);
                     v.path = [...(rule.k?.path ?? []),
@@ -1787,8 +1801,44 @@ function fileDepths(root) {
 }
 // A `$` path in a file included below the top reads from where the file landed.
 function rootPaths(root) {
+    const listed = listedNames(root);
+    if (undefined !== listed) {
+        return listed;
+    }
     landNames(root);
     eachRef(root, [], placeRootPath);
+    return root;
+}
+// Where an include loaded v: a file that opens with a destructure arrives as a conjunct whose terms carry it.
+function loadOf(v) {
+    if (undefined !== v.site.load || true !== v.isConjunct) {
+        return v.site.load;
+    }
+    return v.peg.map(loadOf).find((l) => undefined !== l);
+}
+// A root list has no root to land a file's names at, so a file that declares one is refused at its element.
+function listedNames(root) {
+    if (true !== root?.isList) {
+        return undefined;
+    }
+    for (const [i, el] of Object.entries(root.peg)) {
+        let named;
+        eachPlaced(el, [i], (v, at) => {
+            if (undefined === named && FILE_ROOTS.has(v)) {
+                const keys = LANDED_KEYS.get(v) ?? v.aliasKeys;
+                named = 0 < keys.length ? { name: (0, aliasname_1.aliasBareName)(keys[0]), at } : undefined;
+            }
+        });
+        if (undefined !== named) {
+            const nv = new NilVal_1.NilVal({ why: 'alias_not_toplevel' });
+            const load = loadOf(el);
+            nv.site = undefined === load ? el.site :
+                new site_1.Site({ row: load.row, col: load.col, url: load.url });
+            nv.path = [...named.at, named.name];
+            return nv;
+        }
+    }
+    return undefined;
 }
 function placeRootPath(v, at) {
     const depth = FILE_DEPTH.get(v);
@@ -1817,7 +1867,6 @@ function filedPaths(root) {
 const FILE_ROOTS = new WeakSet();
 // The names a splice brought into a map from a file; unset where the map is a file's own root.
 const LANDED_KEYS = new WeakMap();
-const LANDED = '\u0000';
 function declaringMaps(v) {
     return true === v?.isMap ? [v] :
         true === v?.isConjunct ? v.peg.flatMap(declaringMaps) :
@@ -1840,7 +1889,7 @@ function landNames(root) {
         if (0 === keys.length) {
             continue;
         }
-        const names = new Map(keys.map((k) => [k, k + LANDED + at.join(LANDED)]));
+        const names = new Map(keys.map((k) => [k, k + aliasname_1.LANDED + at.join(aliasname_1.LANDED)]));
         eachRef(root, [], (v, place) => {
             const to = names.get(v.aliasKey);
             if (undefined !== to && at.every((seg, i) => seg === place[i])) {
@@ -2381,7 +2430,7 @@ class Lang {
             if (null != val && true !== val.isVal) {
                 val = rawToVal(val);
             }
-            rootPaths(val);
+            val = rootPaths(val);
         }
         catch (e) {
             const refused = 'include_denied' === e?.code ||

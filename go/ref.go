@@ -704,7 +704,16 @@ func (rv *RefVal) heldSelf(ctx *Ctx) bool {
 	return rv.absolute && len(parts) == len(rv.peg) && 0 < heldFrom(ctx.armAt, parts)
 }
 
+// A path of a template's file read at no member: it reads where a name's use stands.
+func memberShort(v Val) bool {
+	rv, ok := v.(*RefVal)
+	return ok && rv.filed && slices.Contains(rv.froot, "&") && landedName(rv.path)
+}
+
 func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
+	if memberShort(rv) {
+		return nil
+	}
 	pegged := rv.pegged()
 	if isPrefixPath(pegged, rv.path) && !rv.heldSelf(ctx) {
 		degenerate := 0 == len(rv.path)
@@ -885,6 +894,9 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	// The copy stands at the reference's own place, whatever the target's depth,
 	// on arguments of its own: setting their paths would move the target's.
 	moved := len(rv.path) != len(node.vpath()) && !slices.Contains(node.vpath(), "&")
+	if r, ok := out.(*RefVal); ok && memberShort(node) {
+		r.again = true
+	}
 	if staged && moved {
 		ownArgs(out)
 	}
@@ -1118,9 +1130,10 @@ func eachPart(root Val, visit func(Val)) {
 // Where the written segments start: the root, the sibling scope, or the root of the file the path is written in.
 func (rv *RefVal) scope(place []string) []string {
 	if rv.filed {
+		member := !landedName(place)
 		out := cp(rv.froot)
 		for i, seg := range out {
-			if "&" == seg && i < len(place) {
+			if "&" == seg && i < len(place) && member {
 				out[i] = place[i]
 			}
 		}

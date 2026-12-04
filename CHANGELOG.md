@@ -8,6 +8,96 @@ each change affects.
 
 ## Unreleased
 
+### A `$` path in a template file's declaration is read at each member
+
+Ruling 107 of the language refinement plan, in both ports. A `$` path in a declaration's body, in a
+file used as a spread's template, is read at each member, the member
+being the file's root, as a `$` path in the file's own text already
+was. With `body.aontu` holding `%B = $.k` and `v: %B`, the document
+`t: {&: @"./body.aontu"}`, `t: {m: {k: 1}, n: {k: 2}}` was refused
+`no_path` at the declaration in both engines, and is
+`{"t": {"m": {"k": 1, "v": 1}, "n": {"k": 2, "v": 2}}}` in both now.
+**A document refused this way before now evaluates.** The declaration
+itself, which stands at no member, is no longer refused; a member that
+lacks `k` is `no_path` at its own `v`, framed at the `$.k` in the file.
+A body that reads another such name, a nested template and one file
+both under a key and as a template read the same way. That a body
+stands at no member is read from its place, a name a landing hoisted,
+not from a `%` prefix or an `&` segment, so a quoted `"%t"` key and a
+literal `"&"` key stay keys: a file read at either, or as a template
+under either, resolves where it lands. Rows `rn-body-template` to
+`rn-body-template-refs`, `rn-body-literal-amp*` and
+`rn-body-quoted-key*` of `test/spec/root-paths.tsv` hold both engines
+to it.
+
+### The web playground carries the current engine
+
+Ruling 113 of the plan. `web/aontu-bundle.js` and `web/playground.html` are rebuilt
+from the current TypeScript build, so the playground's hints, the
+`alias_not_toplevel` hint among them, are the engine's. The smoke run
+gives its sandbox `structuredClone`, as a browser does, since the
+engine now calls it.
+
+### `model why` rows can name a fixture
+
+Ruling 113 of the plan, both test runners. A `why` row's golden could not name an
+included fixture, since a conjunct's `file` is the machine's absolute
+path. Both runners now write the fixtures directory as `__FIXTURES__`
+in the report before comparing, as `vet` rows already did, so a golden
+reads `__FIXTURES__/rootnames/one.aontu`. Rows `why-filed-*` of
+`test/spec/why.tsv` read a `$` path in a file under a key, a captured
+address, a spread's template member and a file's own name through
+`model why`, each answer agreed by both engines.
+
+### An included file's frame shows the file's lines through the API
+
+Ruling 113 of the plan, TypeScript. An error at a site an included file owns was
+framed at the right file, row and column, but when the caller gave no
+file reader, as `new Aontu().generate(src)` gives none, the lines under
+the frame were the entry document's. The CLI gives a reader, so it was
+unaffected; Go was right. The frame now shows the lines the parse read,
+for a conflict, a `no_path`, a `func_arg` in a call, a `path_address`
+capture, a file two includes deep, a template member, a spliced file and
+a declaration's body. Rows from `ff-conflict` on of
+`test/spec/root-paths.tsv` hold both engines to it.
+
+### A list element parses alike in both ports: a destructure, an include, a spread's include
+
+Ruling 113 of the language refinement plan, in both ports. Closes #518. Two list-element forms parsed
+in one port only. A pair in list position whose value is an include,
+`a: [x: @"./f.aontu"]`, and so a destructure written as a list element,
+`a: [{ %uint8 } = @"./types.aontu"]`, were `unexpected` in Go. A list
+spread whose template is an include, `s: [&: @"./f.aontu"]`, was
+`unexpected` in TypeScript. Both ports now parse all three. The pair
+takes the file as its value, and each element of the spread reads the
+file as a template member, its names with it. A destructure as a list
+element stands below the root: TypeScript read its head as a plain key,
+`{ %uint8 }`, and both ports now refuse it `alias_not_toplevel` at
+`$.a.0.%uint8`, under the first name it takes, framed at the head; the
+wildcard head, `a: [{ % } = @"./types.aontu"]`, which takes every name,
+at `$.a.0.%`, under its own spelling, where TypeScript threw and Go
+answered `internal`. Rows `alias-import-list-element*` and
+`alias-import-root-list-element*` of
+`test/spec/alias.tsv` and `spread-list-include*` and
+`spread-list-pair-include*` of `test/spec/spread-list.tsv` hold both
+engines to it.
+
+### A root list that includes a file with names is refused at its element
+
+Ruling 106 of the language refinement plan, in both ports, settled with #518. A root list has no root
+for an included file's names to land at. `[@"./one.aontu"]`, with `one.aontu` holding
+`%A = 1` and `v: %A`, was `alias_not_toplevel` in both engines, framed
+in the file by TypeScript and at the entry document's first character
+by Go. A file that takes a name by a destructure head,
+`[@"./c.aontu"]`, was `no_path` in TypeScript and `alias_not_toplevel`
+in Go. Both engines now refuse both `alias_not_toplevel` at
+`$.0.%A`, framed at the list element that includes the file, and a
+file under a map in the list, `[1, {a: @"./one.aontu"}]`, at `$.1.a.%A`
+framed at that map. A file with no names in a root list, and any file in
+a list under a key, evaluates as before. Go now orders a map's own
+names before those a splice brings in, as TypeScript does, so a refusal
+that names the first of them names the same one in both. Rows
+`rn-root-list*` of `test/spec/root-paths.tsv` hold both engines to it.
 ### `view` reads a node's field through a choice
 
 #1134, ruling 122. Both ports. `aontu view` draws an edge whose end is
@@ -416,8 +506,8 @@ now. **A load under a key of a file that declares a name, refused as
 own: one name in two files is two names, and neither the including
 file's name nor the included file's reaches the other. A `$` path in a
 declaration's body reads the root of its file where the file landed, so
-one file at two keys holds two bodies; in a spread's template such a
-path is refused with `no_path` at the declaration. A head under a key
+one file at two keys holds two bodies; in a spread's template the body
+is read at each member (ruling 107, its own entry above). A head under a key
 whose file doesn't export the name is `import_not_exported`, framed at
 the head in the file that writes it, where Go framed it at the include.
 A name the including file declares beside a splice,

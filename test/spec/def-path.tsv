@@ -6079,8 +6079,13 @@ rp137	verdict	"v": @"__FIXTURES__/rootpath_list.aontu"	{"v": {"l": [1, {"x": 2}]
 # A file is whole where it lands (ruling 36), in rows wf0 on: a file that takes
 # a name with a destructure and uses it; a file whose bodies read $, under a key,
 # two keys down, at the top and copied out; two files that declare one name;
-# names that reach neither way; a body reading $$; and a name taken from a
-# file whose body reads $.
+# names that reach neither way; a body reading $$; a name taken from a file
+# whose body reads $; and a body nothing uses whose $ path names nothing where
+# its file lands, or in the entry document, an error since it is read once at
+# its landing (decision 135), beside one whose landing holds the key; and a
+# file whose body reads $ as a spread's template, read at each member: two
+# members, a key after the spread, a nested template, a member lacking the key
+# and one file both under a key and a template.
 wf0	verdict	"a": @"__FIXTURES__/whole_c.aontu"	{"a": {"k": 0, "x": 5}}	{"verdict":"valid"}
 wf1	verdict	"a": @"__FIXTURES__/whole_c.aontu"	{"a": {"k": 0, "x": 5}}	{"verdict":"valid","opts":{"noFill":true}}
 wf2	verdict	"a": @"__FIXTURES__/whole_c.aontu"	{"a": {"k": 0, "x": 5}}	{"verdict":"valid","opts":{"partial":true}}
@@ -6147,6 +6152,57 @@ wf62	verdict	"k": 9, "t": @"__FIXTURES__/whole_take.aontu"	{"k": 9, "t": {"k": 3
 wf63	verdict	"k": 9, "t": @"__FIXTURES__/whole_take.aontu"	{"t": {"x": 9}}	{"verdict":"invalid"}
 wf64	verdict	"k": 9, "t": @"__FIXTURES__/whole_take.aontu"	{"t": {"x": 9}}	{"verdict":"invalid","opts":{"noFill":true}}
 wf65	verdict	"k": 9, "t": @"__FIXTURES__/whole_take.aontu"	{"t": {"x": 9}}	{"verdict":"invalid","opts":{"partial":true}}
+wf66	verdict	"v": @"__FIXTURES__/whole_unused.aontu"	{"v": {"k": 1}}	{"verdict":"error"}
+wf67	verdict	"v": @"__FIXTURES__/whole_unused.aontu"	{"v": {"k": 1}}	{"verdict":"error","opts":{"noFill":true}}
+wf68	verdict	"v": @"__FIXTURES__/whole_unused.aontu"	{"v": {"k": 1}}	{"verdict":"error","opts":{"partial":true}}
+wf69	verdict	"v": @"__FIXTURES__/whole_unused.aontu"	{"v": {"k": 2}}	{"verdict":"error"}
+wf70	verdict	"v": @"__FIXTURES__/whole_unused.aontu"	{"v": {"k": 2}}	{"verdict":"error","opts":{"noFill":true}}
+wf71	verdict	"v": @"__FIXTURES__/whole_unused.aontu"	{"v": {"k": 2}}	{"verdict":"error","opts":{"partial":true}}
+wf72	verdict	@"__FIXTURES__/whole_unused.aontu"	{"k": 1}	{"verdict":"error"}
+wf73	verdict	@"__FIXTURES__/whole_unused.aontu"	{"k": 1}	{"verdict":"error","opts":{"noFill":true}}
+wf74	verdict	@"__FIXTURES__/whole_unused.aontu"	{"k": 1}	{"verdict":"error","opts":{"partial":true}}
+wf75	verdict	%U = $.zz\n"k": 1	{"k": 1}	{"verdict":"error"}
+wf76	verdict	%U = $.zz\n"k": 1	{"k": 1}	{"verdict":"error","opts":{"noFill":true}}
+wf77	verdict	%U = $.zz\n"k": 1	{"k": 1}	{"verdict":"error","opts":{"partial":true}}
+wf78	verdict	%U = $.zz\n"k": 1	{"k": 2}	{"verdict":"error"}
+wf79	verdict	%U = $.zz\n"k": 1	{"k": 2}	{"verdict":"error","opts":{"noFill":true}}
+wf80	verdict	%U = $.zz\n"k": 1	{"k": 2}	{"verdict":"error","opts":{"partial":true}}
+wf81	verdict	"v": (@"__FIXTURES__/whole_unused.aontu") & ({"zz": 3})	{"v": {"k": 1, "zz": 3}}	{"verdict":"valid"}
+wf82	verdict	"v": (@"__FIXTURES__/whole_unused.aontu") & ({"zz": 3})	{"v": {"k": 1, "zz": 3}}	{"verdict":"valid","opts":{"noFill":true}}
+wf83	verdict	"v": (@"__FIXTURES__/whole_unused.aontu") & ({"zz": 3})	{"v": {"k": 1, "zz": 3}}	{"verdict":"valid","opts":{"partial":true}}
+wf84	verdict	"v": (@"__FIXTURES__/whole_unused.aontu") & ({"zz": 3})	{"v": {"zz": 4}}	{"verdict":"invalid"}
+wf85	verdict	"v": (@"__FIXTURES__/whole_unused.aontu") & ({"zz": 3})	{"v": {"zz": 4}}	{"verdict":"invalid","opts":{"noFill":true}}
+wf86	verdict	"v": (@"__FIXTURES__/whole_unused.aontu") & ({"zz": 3})	{"v": {"zz": 4}}	{"verdict":"invalid","opts":{"partial":true}}
+wf87	verdict	"k": 9, "s": ({&: @"__FIXTURES__/whole_tpl.aontu"}) & ({"m": {"k": 2}, "n": {"k": 3}})	{"k": 9, "s": {"m": {"k": 2, "x": 2}, "n": {"k": 3, "x": 3}}}	{"verdict":"valid"}
+wf88	verdict	"k": 9, "s": ({&: @"__FIXTURES__/whole_tpl.aontu"}) & ({"m": {"k": 2}, "n": {"k": 3}})	{"k": 9, "s": {"m": {"k": 2, "x": 2}, "n": {"k": 3, "x": 3}}}	{"verdict":"valid","opts":{"noFill":true}}
+wf89	verdict	"k": 9, "s": ({&: @"__FIXTURES__/whole_tpl.aontu"}) & ({"m": {"k": 2}, "n": {"k": 3}})	{"k": 9, "s": {"m": {"k": 2, "x": 2}, "n": {"k": 3, "x": 3}}}	{"verdict":"valid","opts":{"partial":true}}
+wf90	verdict	"k": 9, "s": ({&: @"__FIXTURES__/whole_tpl.aontu"}) & ({"m": {"k": 2}, "n": {"k": 3}})	{"s": {"n": {"x": 2}}}	{"verdict":"invalid"}
+wf91	verdict	"k": 9, "s": ({&: @"__FIXTURES__/whole_tpl.aontu"}) & ({"m": {"k": 2}, "n": {"k": 3}})	{"s": {"n": {"x": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+wf92	verdict	"k": 9, "s": ({&: @"__FIXTURES__/whole_tpl.aontu"}) & ({"m": {"k": 2}, "n": {"k": 3}})	{"s": {"n": {"x": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
+wf93	verdict	({"k": 9, "s": {&: @"__FIXTURES__/whole_tpl.aontu"}}) & ({"s": {"m": {"k": 4}}})	{"k": 9, "s": {"m": {"k": 4, "x": 4}}}	{"verdict":"valid"}
+wf94	verdict	({"k": 9, "s": {&: @"__FIXTURES__/whole_tpl.aontu"}}) & ({"s": {"m": {"k": 4}}})	{"k": 9, "s": {"m": {"k": 4, "x": 4}}}	{"verdict":"valid","opts":{"noFill":true}}
+wf95	verdict	({"k": 9, "s": {&: @"__FIXTURES__/whole_tpl.aontu"}}) & ({"s": {"m": {"k": 4}}})	{"k": 9, "s": {"m": {"k": 4, "x": 4}}}	{"verdict":"valid","opts":{"partial":true}}
+wf96	verdict	({"k": 9, "s": {&: @"__FIXTURES__/whole_tpl.aontu"}}) & ({"s": {"m": {"k": 4}}})	{"s": {"m": {"x": 9}}}	{"verdict":"invalid"}
+wf97	verdict	({"k": 9, "s": {&: @"__FIXTURES__/whole_tpl.aontu"}}) & ({"s": {"m": {"k": 4}}})	{"s": {"m": {"x": 9}}}	{"verdict":"invalid","opts":{"noFill":true}}
+wf98	verdict	({"k": 9, "s": {&: @"__FIXTURES__/whole_tpl.aontu"}}) & ({"s": {"m": {"k": 4}}})	{"s": {"m": {"x": 9}}}	{"verdict":"invalid","opts":{"partial":true}}
+wf99	verdict	"k": 9, "s": ({&: {&: @"__FIXTURES__/whole_tpl.aontu"}}) & ({"a": {"m": {"k": 2}}})	{"k": 9, "s": {"a": {"m": {"k": 2, "x": 2}}}}	{"verdict":"valid"}
+wf100	verdict	"k": 9, "s": ({&: {&: @"__FIXTURES__/whole_tpl.aontu"}}) & ({"a": {"m": {"k": 2}}})	{"k": 9, "s": {"a": {"m": {"k": 2, "x": 2}}}}	{"verdict":"valid","opts":{"noFill":true}}
+wf101	verdict	"k": 9, "s": ({&: {&: @"__FIXTURES__/whole_tpl.aontu"}}) & ({"a": {"m": {"k": 2}}})	{"k": 9, "s": {"a": {"m": {"k": 2, "x": 2}}}}	{"verdict":"valid","opts":{"partial":true}}
+wf102	verdict	"k": 9, "s": ({&: {&: @"__FIXTURES__/whole_tpl.aontu"}}) & ({"a": {"m": {"k": 2}}})	{"s": {"a": {"m": {"x": 9}}}}	{"verdict":"invalid"}
+wf103	verdict	"k": 9, "s": ({&: {&: @"__FIXTURES__/whole_tpl.aontu"}}) & ({"a": {"m": {"k": 2}}})	{"s": {"a": {"m": {"x": 9}}}}	{"verdict":"invalid","opts":{"noFill":true}}
+wf104	verdict	"k": 9, "s": ({&: {&: @"__FIXTURES__/whole_tpl.aontu"}}) & ({"a": {"m": {"k": 2}}})	{"s": {"a": {"m": {"x": 9}}}}	{"verdict":"invalid","opts":{"partial":true}}
+wf105	verdict	"k": 9, "s": ({&: @"__FIXTURES__/whole_tpl.aontu"}) & ({"m": {}})	{"k": 9, "s": {"m": {}}}	{"verdict":"error"}
+wf106	verdict	"k": 9, "s": ({&: @"__FIXTURES__/whole_tpl.aontu"}) & ({"m": {}})	{"k": 9, "s": {"m": {}}}	{"verdict":"error","opts":{"noFill":true}}
+wf107	verdict	"k": 9, "s": ({&: @"__FIXTURES__/whole_tpl.aontu"}) & ({"m": {}})	{"k": 9, "s": {"m": {}}}	{"verdict":"error","opts":{"partial":true}}
+wf108	verdict	"k": 9, "s": ({&: @"__FIXTURES__/whole_tpl.aontu"}) & ({"m": {}})	{"s": {"m": {"k": 5, "x": 5}}}	{"verdict":"error"}
+wf109	verdict	"k": 9, "s": ({&: @"__FIXTURES__/whole_tpl.aontu"}) & ({"m": {}})	{"s": {"m": {"k": 5, "x": 5}}}	{"verdict":"error","opts":{"noFill":true}}
+wf110	verdict	"k": 9, "s": ({&: @"__FIXTURES__/whole_tpl.aontu"}) & ({"m": {}})	{"s": {"m": {"k": 5, "x": 5}}}	{"verdict":"error","opts":{"partial":true}}
+wf111	verdict	"k": 9, "v": ({"k": 5}) & (@"__FIXTURES__/whole_tpl.aontu"), "s": ({&: @"__FIXTURES__/whole_tpl.aontu"}) & ({"m": {"k": 2}})	{"k": 9, "s": {"m": {"k": 2, "x": 2}}, "v": {"k": 5, "x": 5}}	{"verdict":"valid"}
+wf112	verdict	"k": 9, "v": ({"k": 5}) & (@"__FIXTURES__/whole_tpl.aontu"), "s": ({&: @"__FIXTURES__/whole_tpl.aontu"}) & ({"m": {"k": 2}})	{"k": 9, "s": {"m": {"k": 2, "x": 2}}, "v": {"k": 5, "x": 5}}	{"verdict":"valid","opts":{"noFill":true}}
+wf113	verdict	"k": 9, "v": ({"k": 5}) & (@"__FIXTURES__/whole_tpl.aontu"), "s": ({&: @"__FIXTURES__/whole_tpl.aontu"}) & ({"m": {"k": 2}})	{"k": 9, "s": {"m": {"k": 2, "x": 2}}, "v": {"k": 5, "x": 5}}	{"verdict":"valid","opts":{"partial":true}}
+wf114	verdict	"k": 9, "v": ({"k": 5}) & (@"__FIXTURES__/whole_tpl.aontu"), "s": ({&: @"__FIXTURES__/whole_tpl.aontu"}) & ({"m": {"k": 2}})	{"s": {"m": {"x": 5}}}	{"verdict":"invalid"}
+wf115	verdict	"k": 9, "v": ({"k": 5}) & (@"__FIXTURES__/whole_tpl.aontu"), "s": ({&: @"__FIXTURES__/whole_tpl.aontu"}) & ({"m": {"k": 2}})	{"s": {"m": {"x": 5}}}	{"verdict":"invalid","opts":{"noFill":true}}
+wf116	verdict	"k": 9, "v": ({"k": 5}) & (@"__FIXTURES__/whole_tpl.aontu"), "s": ({&: @"__FIXTURES__/whole_tpl.aontu"}) & ({"m": {"k": 2}})	{"s": {"m": {"x": 5}}}	{"verdict":"invalid","opts":{"partial":true}}
 # A captured $ path in an included file generates the global address of its
 # node (ruling 35), and a relative one keeps its spelling, in rows ad0 on: at
 # the top, under a key, two keys down, copied out, in an each template, as a
