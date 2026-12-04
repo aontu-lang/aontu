@@ -201,10 +201,24 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 	}
 
+	var data, lit Val
+	if i := slices.IndexFunc(terms, dataBag); 0 <= i {
+		data = terms[i]
+	}
+	if slices.ContainsFunc(terms, selects) {
+		if i := slices.IndexFunc(terms, func(t Val) bool { return isBag(t) && !dataBag(t) }); 0 <= i {
+			lit = terms[i]
+		}
+	}
 	upeer := make([]Val, len(terms))
 	for i, t := range terms {
 		if t.Dc() == DONE && isTop(peer) {
 			upeer[i] = t
+		} else if (nil != data || nil != lit) && (ownTerms(t) || selects(t)) {
+			upeer[i] = ctx.holdBeside(c.path, data, lit, func() Val {
+				ctx.slot = slot
+				return unite(ctx, t, peer)
+			})
 		} else {
 			ctx.slot = slot
 			upeer[i] = unite(ctx, t, peer)
@@ -229,6 +243,22 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 		if t1 == nil {
 			outvals = append(outvals, t0)
+			continue
+		}
+		// A close() a term that is no bag would drop seals the bag met before it, or waits for one to come.
+		if closes(t1) && !bagOrDrives(t0) {
+			if bagI := lastBag(outvals); 0 <= bagI {
+				ctx.slot = slot
+				outvals[bagI] = unite(ctx, outvals[bagI], t1)
+			} else if slices.ContainsFunc(outvals, pending) {
+				outvals = append(outvals, t0)
+				t0 = t1
+			}
+			continue
+		}
+		if closes(t0) && !bagOrDrives(t1) && slices.ContainsFunc(outvals, pending) {
+			outvals = append(outvals, t0)
+			t0 = t1
 			continue
 		}
 		ctx.slot = slot
@@ -304,7 +334,7 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 
 // A directive's seal covers the place's own terms, not the data's (decision 44): they meet first.
 func (c *ConjunctVal) apart(terms []Val, peer Val, ctx *Ctx) Val {
-	if slices.ContainsFunc(terms, func(t Val) bool { _, isRef := t.(*RefVal); return isRef }) {
+	if slices.ContainsFunc(terms, pending) {
 		c.own = true
 		out := newConjunct([]Val{c, peer})
 		out.path = cp(c.path)
@@ -357,6 +387,40 @@ func sameTerms(cj *ConjunctVal, t0, t1 Val) bool {
 func bareDirective(t Val) bool {
 	f, isF := t.(*FuncVal)
 	return isF && ("close" == f.name || "open" == f.name) && 0 == len(f.peg)
+}
+
+func ownTerms(t Val) bool {
+	cj, isCj := t.(*ConjunctVal)
+	return isCj && cj.own
+}
+
+func selects(t Val) bool {
+	f, isFunc := t.(*FuncVal)
+	return isFunc && "match" == f.name && DONE != f.Dc()
+}
+
+func closes(t Val) bool {
+	s, isSeal := t.(*SealVal)
+	return isSeal && s.closed
+}
+
+func bagOrDrives(t Val) bool {
+	_, isSeal := t.(*SealVal)
+	return isBag(t) || isSeal || isTop(t) || drives(t)
+}
+
+func lastBag(vs []Val) int {
+	for i := len(vs) - 1; 0 <= i; i-- {
+		if isBag(vs[i]) {
+			return i
+		}
+	}
+	return -1
+}
+
+// A path or a call whose value is still to come, which a seal at its place waits for (ruling 121).
+func pending(t Val) bool {
+	return isRef(t) || (isFunc(t) && !bareDirective(t) && t.Dc() != DONE)
 }
 
 func holdsRef(v Val) bool {

@@ -869,7 +869,8 @@ theorem readR_call_checkableA {t : Val}
     | succ k =>
       simp only [expandF, List.map, Option.map, Val.filled, filledFields, tmplSpread, hf k, joinFields_single]
       exact hm _ (h k)
-  show (resolveD [] none (some []) (expand [] _).filled).CheckableA
+  show (resolveD [] none (some []) (expand [] _).filled).directed.CheckableA
+  refine Val.directed_checkableA ?_
   unfold expand
   rw [hd]
   exact this _

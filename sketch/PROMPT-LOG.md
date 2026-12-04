@@ -3047,3 +3047,24 @@ Merge and continue
 ```text
 are the patches on the main branches?
 ```
+
+## 2026-12-04 15:49:18 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+```text
+Merge and continue
+```
+
+## 2026-12-04 15:57:30 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+The answers to the agent's questions, each question followed by the option chosen or the answer typed:
+
+```text
+"Merge and continue": nothing of mine is open to merge right now. Ruling 121 (a bare close() seals what a generator makes) is built and tested and its pull request comes next; #1177 (ruling 120) merged at 12:10 UTC. Four open pull requests are not mine: #1139 'Point the sketch links at system's new folders' (yours) and three dependabot bumps (#1151 rack, #1127 websocket-driver, #1125 websocket-extensions). Should I merge any of those as well?
+→ Just keep going (Recommended)
+A generator beneath a place a bare close() seals: `a: close() & {m: each([1], {x: 1})}` admits `{"a": {"m": [{"x": 1, "y": 2}]}}` in the definition and both engines today, where a literal there, `a: close() & {m: [{x: 1}]}`, and the argument form, `close({m: each([1], {x: 1})})`, both refuse the extra key `y`. Ruling 121 seals what a generator makes at the directive's own place. Should the seal reach a generator beneath that place too?
+→ It seals them (Recommended)
+#1164, two templates at one bag that share no value: `a: [&: integer] & [&: string]`. Both engines call the schema an error whatever the data is. The definition admits it with no members (`{"a": []}` is valid) and calls data that brings a member invalid (`{"a": [1]}`). The same holds for `{&: integer} & {&: string}` and for the two templates written in separate statements. Which reading is the rule?
+→ The definition moves
+#1171, the JSON Schema export of a path whose target is a key the data can give: for `t: {x: number}`, `a: $.t`, the export writes `a` as the schema `t` declares, with verdict `ok` and no loss listed. But the model reads the value the data gives at `t`, so `{"a": {"x": 1}, "t": {"x": 2}}` is invalid in the model and valid against the exported schema. What should the export do?
+→ Report a loss (Recommended)
+```
