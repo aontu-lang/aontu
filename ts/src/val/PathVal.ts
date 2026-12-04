@@ -26,6 +26,10 @@ import { ScalarKindVal, Path } from './ScalarKindVal'
 
 const ADDR_SEGMENT = /^[A-Za-z0-9_-]+$/
 
+export function isAddressSegment(seg: string): boolean {
+  return ADDR_SEGMENT.test(seg)
+}
+
 export type Address = {
   // Anchored at the document root (`$.a.b`) rather than at the link's
   // own position (`.a.b`).

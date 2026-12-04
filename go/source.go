@@ -608,8 +608,16 @@ func landNames(root Val) {
 	sort.SliceStable(landed, func(i, j int) bool { return len(landed[i].at) > len(landed[j].at) })
 	for _, l := range landed {
 		l.m.exportKeys = nil
+		keys := l.m.aliasKeys
+		if nil != l.m.landedKeys {
+			keys = l.m.landedKeys
+		}
+		l.m.landedKeys = nil
+		if 0 == len(keys) {
+			continue
+		}
 		names := map[string]string{}
-		for _, k := range l.m.aliasKeys {
+		for _, k := range keys {
 			names[k] = k + landedSep + strings.Join(l.at, landedSep)
 		}
 		eachRef(root, []string{}, func(rv *RefVal, place []string) {
@@ -618,7 +626,7 @@ func landNames(root Val) {
 				rv.peg = []any{to}
 			}
 		})
-		for _, k := range l.m.aliasKeys {
+		for _, k := range keys {
 			to, body := names[k], l.m.peg[k]
 			l.m.remove(k)
 			eachRef(body, append(cp(l.at), k), placeRootPath)
@@ -630,7 +638,7 @@ func landNames(root Val) {
 				home.aliasKeys = append(home.aliasKeys, to)
 			}
 		}
-		l.m.aliasKeys = nil
+		l.m.aliasKeys = slices.DeleteFunc(l.m.aliasKeys, func(k string) bool { _, landed := names[k]; return landed })
 	}
 }
 
@@ -681,9 +689,11 @@ func markFileRoot(node any) {
 	switch n := node.(type) {
 	case map[string]any:
 		n[fileRootKey] = true
+		ak, _ := n[aliasKeysKey].([]string)
+		n[landedKeysKey] = cp(ak)
 	case Val:
 		for _, m := range declaringMaps(n) {
-			m.fileRoot = true
+			m.fileRoot, m.landedKeys = true, nil
 		}
 	}
 }

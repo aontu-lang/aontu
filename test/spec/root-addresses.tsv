@@ -47,3 +47,14 @@ ra-global	gen	top: {}\nv: @"__FIXTURES__/root_addr_global.aontu"	{"top":{},"v":{
 ra-pack	gen	v: @"__FIXTURES__/root_addr_pack.aontu"	{"v":{"links":{"x":"$.v.xs.x","y":"$.v.xs.x"},"xs":{"x":{},"y":{}}}}
 ra-relate-template	gen	v: @"__FIXTURES__/root_addr_tpl.aontu"\nv: kind: "box"	{"v":{"items":{"x":{"kind":"box","size":1}},"kind":"box","shape":{"size":1},"t":"$.v.items.x","u":"$.v.items.x"}}
 ra-relate-template-members	gen	s: {&: @"__FIXTURES__/root_addr_tpl.aontu"}\ns: {m: {kind: "box"}, n: {kind: "tin"}}	{"s":{"m":{"items":{"x":{"kind":"box","size":1}},"kind":"box","shape":{"size":1},"t":"$.s.m.items.x","u":"$.s.m.items.x"},"n":{"items":{"x":{"kind":"tin","size":1}},"kind":"tin","shape":{"size":1},"t":"$.s.n.items.x","u":"$.s.n.items.x"}}}
+
+# A landing key the address grammar cannot spell refuses the capture:
+# joined, `"a.b"` would name `$.a.b.a`, another node. A quoted segment
+# in the capture itself is refused the same way.
+ra-landing-key-dot	errc	a: b: a: {}\n"a.b": @"__FIXTURES__/root_addr.aontu"	path_address
+ra-landing-key-dot-path	err	a: b: a: {}\n"a.b": @"__FIXTURES__/root_addr.aontu"	at path $.a.b.q
+ra-landing-key-space	errc	"a b": @"__FIXTURES__/root_addr.aontu"	path_address
+ra-landing-key-plain	gen	a_b: @"__FIXTURES__/root_addr.aontu"	{"a_b":{"a":{},"q":"$.a_b.a"}}
+ra-landing-key-index	gen	"1": @"__FIXTURES__/root_addr.aontu"	{"1":{"a":{},"q":"$.1.a"}}
+ra-quoted-segment	errc	a: {b: {}}\nq: relate() & path($."a.b")	path_address
+ra-quoted-segment-relative	errc	a: {b: {}}\nq: relate() & path(."a.b")	path_address

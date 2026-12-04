@@ -52,6 +52,9 @@ const importDeclsKey = reservedKeyPrefix + "importdecls"
 const importMergeKey = reservedKeyPrefix + "importmerge"
 const fileRootKey = reservedKeyPrefix + "fileroot"
 
+// landedKeysKey holds the names a splice brought into a map from a file.
+const landedKeysKey = reservedKeyPrefix + "landedkeys"
+
 // The name bound here, and the one the other file publishes.
 type aliasBind struct {
 	local  string
@@ -332,6 +335,10 @@ help isolate the syntax error.`,
 				case []string:
 					vl, _ := val.([]string)
 					return appendNew(pl, vl...)
+				case bool:
+					// A mark set again by a later include stays a mark.
+					vb, _ := val.(bool)
+					return pl || vb
 				case []Val:
 					vl, _ := val.([]Val)
 					return slices.Concat(pl, vl)
@@ -742,7 +749,7 @@ func liftImported(ctx *jsonic.Context, iv Val) (published, declared []string) {
 		addAliasHoist(ctx, k, mv.peg[k])
 		mv.remove(k)
 	}
-	mv.aliasKeys, mv.exportKeys = nil, nil
+	mv.aliasKeys, mv.exportKeys, mv.landedKeys = nil, nil, nil
 	return published, declared
 }
 
@@ -2557,6 +2564,7 @@ func asValDepth(node any, depth int) Val {
 			mv.exportKeys = ek
 		}
 		mv.fileRoot = true == n[fileRootKey]
+		mv.landedKeys, _ = n[landedKeysKey].([]string)
 		if p, ok := n[posKey].(int); ok {
 			mv.site.sp = p
 		}

@@ -2,6 +2,7 @@
 /* Copyright (c) 2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PathKindVal = exports.PathVal = void 0;
+exports.isAddressSegment = isAddressSegment;
 exports.parseAddress = parseAddress;
 exports.addressPath = addressPath;
 exports.textAddress = textAddress;
@@ -18,6 +19,9 @@ const ScalarVal_1 = require("./ScalarVal");
 const genwrite_1 = require("./genwrite");
 const ScalarKindVal_1 = require("./ScalarKindVal");
 const ADDR_SEGMENT = /^[A-Za-z0-9_-]+$/;
+function isAddressSegment(seg) {
+    return ADDR_SEGMENT.test(seg);
+}
 function parseAddress(s) {
     if ('$' === s) {
         // The whole document is not a relation's target: an address must

@@ -367,6 +367,10 @@ one file at two keys holds two bodies; in a spread's template such a
 path is refused with `no_path` at the declaration. A head under a key
 whose file doesn't export the name is `import_not_exported`, framed at
 the head in the file that writes it, where Go framed it at the include.
+A name the including file declares beside a splice,
+`s: {%A = 5, @"./f.aontu"}`, is the including file's and stands below
+its root, so it is refused `alias_not_toplevel` as it was; only the
+file's names land, from each file a map splices.
 The `alias_not_toplevel` hint says so. Rows from `rn-842` on of
 `test/spec/root-paths.tsv` hold both engines to it. The definition
 still reads such a load below the root as a conflict, so rows lu0 to
@@ -426,7 +430,10 @@ read so too, and in a spread's template each member's address names
 that member, a copy out of a member keeping it. A `$$` path is the
 global address already, and a relative path keeps its spelling, which
 names its node from where it stands. A string literal is the capture it
-spells there too: `path("$.a")` in such a file generates `"$.v.a"`.
+spells there too: `path("$.a")` in such a file generates `"$.v.a"`. A
+landing key the address grammar cannot spell, `"a.b"`, refuses the
+capture with `path_address`, where the joined address would name another
+node; the hint says so.
 Use case 01's scaffolded candidate, which an onboarding proposal
 includes under `candidate`, now spells its dependency `$$.catalog...`.
 `test/spec/root-addresses.tsv` holds both engines to it, and row

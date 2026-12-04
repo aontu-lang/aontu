@@ -128,6 +128,24 @@ rn-entry-name	errc	%Z = 1\na: @"__FIXTURES__/rootnames/undeclared.aontu"	no_path
 rn-entry-name-frame	err	%Z = 1\na: @"__FIXTURES__/rootnames/undeclared.aontu"	undeclared.aontu:3:4
 rn-file-name	errc	a: @"__FIXTURES__/rootnames/one.aontu"\nb: %A	no_path
 
+# A name the including file declares beside a splice is the including
+# file's, below its own root: refused as a nested declaration is. Only the
+# file's names land, from each file a map splices; splicing.aontu declares
+# `%F` and splices pair.aontu, so both names are its own wherever it lands.
+rn-splice-host-declares	errc	s: {%A = 5, v: %A, @"__FIXTURES__/rootnames/pair.aontu"}	alias_not_toplevel
+rn-splice-host-declares-path	err	s: {%A = 5, v: %A, @"__FIXTURES__/rootnames/pair.aontu"}	Cannot resolve value at path $.s.%A
+rn-splice-host-nameless-file	errc	s: {%A = 5, v: %A, @"__FIXTURES__/rootnames/plain.aontu"}	alias_not_toplevel
+rn-splice-host-plain	gen	s: {k: 9, @"__FIXTURES__/rootnames/pair.aontu"}	{"s":{"k":9,"w":2}}
+rn-splice-two-files	gen	s: {@"__FIXTURES__/rootnames/one.aontu", @"__FIXTURES__/rootnames/pair.aontu"}	{"s":{"v":1,"w":2}}
+rn-splice-two-files-declares	errc	s: {%C = 7, c: %C, @"__FIXTURES__/rootnames/one.aontu", @"__FIXTURES__/rootnames/pair.aontu"}	alias_not_toplevel
+rn-splice-template-declares	errc	t: {&: {%A = 1, v: %A, @"__FIXTURES__/rootnames/pair.aontu"}}\nt: {m: {}}	alias_not_toplevel
+rn-splicing-key	gen	s: @"__FIXTURES__/rootnames/splicing.aontu"	{"s":{"f":3,"w":2}}
+rn-splicing-splice	gen	s: {@"__FIXTURES__/rootnames/splicing.aontu"}	{"s":{"f":3,"w":2}}
+
+# A file is placed with no recursion on the host's stack: nested past the
+# depth budget, it is refused max_depth in both ports.
+rp-deep-include	errc	x: @"__FIXTURES__/root_past_depth.aontu"	max_depth
+
 # A head whose file does not export the name is refused in the file.
 rn-head-missing	errc	a: @"__FIXTURES__/rootnames/head.aontu"	import_not_exported
 rn-head-missing-frame	err	a: @"__FIXTURES__/rootnames/head.aontu"	head.aontu:1:1

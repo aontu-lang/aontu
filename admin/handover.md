@@ -181,9 +181,10 @@ Each was found on the way to something else, and none is in an issue.
    `DIVERGENCE.md` does not record it.
 17. **TypeScript's error frame for an included file's site prints the
    entry document's lines**, a pre-existing misframe.
-18. **An address segment outside `[A-Za-z0-9_-]` in the key a file lands
-   under makes a capture `path_address`**, since the address grammar has
-   no quoting.
+18. **A key a file lands under that the address grammar cannot spell
+   refuses the file's `$` captures as `path_address`**, in both engines,
+   since the grammar has no quoting: joined, `"a.b"` would have named
+   another node, which the review of the tenth pull request found.
 19. **The `web/` playground bundle carries the old `alias_not_toplevel`
    hint**, a generated snapshot RP2 left as it was.
 20. **The definition's build of `spec/Oracle/PathsSources.lean` peaks near
@@ -430,10 +431,12 @@ plan's progress note of its task, and is the maintainer's to change.
   bodies; one declaration at the root serves every member of a spread's
   template, and a `$` path in such a body, having no one landing, is
   refused `no_path` at the declaration until bodies are read at each
-  use; a map that splices a file is the file's landing, so a
-  declaration the includer writes beside the splice,
-  `s: { %A = 5, @"./f.aontu" }`, is accepted in both engines, which
-  wants a ruling; and the root lists stay as they were, `[@"./one.aontu"]`
+  use; a map that splices a file is the file's landing and only the
+  file's names land there, so a declaration the includer writes beside
+  the splice, `s: { %A = 5, @"./f.aontu" }`, is refused
+  `alias_not_toplevel` in both engines, as the review of the tenth pull
+  request asked, and two files spliced into one map both land their
+  names; and the root lists stay as they were, `[@"./one.aontu"]`
   refused `alias_not_toplevel` in both engines with different frames,
   and a file with a head in a root list `no_path` in TypeScript and
   `alias_not_toplevel` in Go, to be settled with #518.

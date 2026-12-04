@@ -244,6 +244,7 @@ let SCOPE_SEQ = 0
 const MERGE_KEY = RESERVED_KEY_PREFIX + 'merge'
 const ALIAS_MARK_KEY = RESERVED_KEY_PREFIX + 'alias'
 const FILE_ROOT_MARK = RESERVED_KEY_PREFIX + 'fileroot'
+const LANDED_KEYS_MARK = RESERVED_KEY_PREFIX + 'landedkeys'
 const OPTIONAL_MARK_KEY = RESERVED_KEY_PREFIX + 'optional'
 // Keys a merged statement declared REQUIRED, so required wins.
 const REQUIRED_MARK_KEY = RESERVED_KEY_PREFIX + 'required'
@@ -825,7 +826,11 @@ help isolate the syntax error.`,
             for (const k of lm.optionalKeys) { prev[OPTIONAL_MARK_KEY].push(k) }
             prev[ALIAS_MARK_KEY] = (prev[ALIAS_MARK_KEY] || [])
             for (const k of lm.aliasKeys) { prev[ALIAS_MARK_KEY].push(k) }
-            prev[FILE_ROOT_MARK] ||= FILE_ROOTS.has(lm)
+            if (FILE_ROOTS.has(lm)) {
+              // The file's names land in the host; a name the host declares itself stays its own.
+              prev[FILE_ROOT_MARK] = true
+              prev[LANDED_KEYS_MARK] = [...(prev[LANDED_KEYS_MARK] ?? []), ...lm.aliasKeys]
+            }
             return prev
           }
           prev[MERGE_KEY] = (prev[MERGE_KEY] || [])
@@ -1452,7 +1457,9 @@ help isolate the syntax error.`,
 
         let mo = r.node
         const landsFile = true === mo[FILE_ROOT_MARK]
+        const landedKeys: string[] = mo[LANDED_KEYS_MARK] ?? []
         delete mo[FILE_ROOT_MARK]
+        delete mo[LANDED_KEYS_MARK]
 
         // A REFUSED KEY TAKES NO KEY and is not OPTIONAL: its name is a
         // mark's, and the elision below would put it back.
@@ -1671,7 +1678,12 @@ help isolate the syntax error.`,
           r.node.exportKeys = exportKeys
         }
         if (landsFile) {
-          declaringMaps(r.node).forEach((m: any) => FILE_ROOTS.add(m))
+          for (const m of declaringMaps(r.node)) {
+            if (!FILE_ROOTS.has(m)) {
+              FILE_ROOTS.add(m)
+              LANDED_KEYS.set(m, landedKeys)
+            }
+          }
         }
 
         return undefined
@@ -2176,15 +2188,15 @@ function declareIdent(v: any): void {
 const FILE_DEPTH = new WeakMap<RefVal, number>()
 
 function fileDepths(root: Val): void {
-  walkVals(root, (v: any) => {
-    const text = true === v.isPathFunc ? v.peg[0] : undefined
+  // Off the native stack: this runs before the depth budget is checked.
+  eachPlaced(root, [], (v: any) => {
+    const text = true === v?.isPathFunc ? v.peg[0] : undefined
     const addr = true === text?.isScalar && 'string' === typeof text.peg ? parseAddress(text.peg) : undefined
     if (addr?.absolute) {
       v.peg[0] = new RefVal({ peg: addr.parts, absolute: true })
       v.peg[0].site = text.site
     }
-    return true
-  }, new Set())
+  })
   eachRef(root, [], (v: RefVal, at: string[]) => {
     if (v.absolute && !v.global && undefined === v.aliasKey && !FILE_DEPTH.has(v)) {
       FILE_DEPTH.set(v, at.length)
@@ -2227,6 +2239,8 @@ function filedPaths(root: Val): { ref: RefVal, at: string[] }[] {
 
 // The maps an included file declares its names in, until the whole parse places them.
 const FILE_ROOTS = new WeakSet<object>()
+// The names a splice brought into a map from a file; unset where the map is a file's own root.
+const LANDED_KEYS = new WeakMap<object, string[]>()
 const LANDED = '\u0000'
 
 function declaringMaps(v: any): any[] {
@@ -2247,8 +2261,13 @@ function landNames(root: Val): void {
   landed.sort((a, b) => b[1].length - a[1].length)
   for (const [m, at] of undefined === home ? [] : landed) {
     m.exportKeys = []
+    const keys: string[] = LANDED_KEYS.get(m) ?? m.aliasKeys
+    LANDED_KEYS.delete(m)
+    if (0 === keys.length) {
+      continue
+    }
     const names = new Map<string, string>(
-      m.aliasKeys.map((k: string) => [k, k + LANDED + at.join(LANDED)]))
+      keys.map((k: string) => [k, k + LANDED + at.join(LANDED)]))
     eachRef(root, [], (v: RefVal, place: string[]) => {
       const to = names.get(v.aliasKey as string)
       if (undefined !== to && at.every((seg: string, i: number) => seg === place[i])) {
@@ -2266,7 +2285,7 @@ function landNames(root: Val): void {
         home.aliasKeys.push(to)
       }
     }
-    m.aliasKeys = []
+    m.aliasKeys = m.aliasKeys.filter((k: string) => !names.has(k))
   }
 }
 
@@ -2339,7 +2358,10 @@ function includeProcessors(textExt?: string[]): { [kind: string]: any } {
     try {
       const out = (parse as any)(res, ...rest)
       fileDepths(res.val)
-      declaringMaps(res.val).forEach((m: any) => FILE_ROOTS.add(m))
+      for (const m of declaringMaps(res.val)) {
+        FILE_ROOTS.add(m)
+        LANDED_KEYS.delete(m)
+      }
       return out
     }
     catch (e: any) {

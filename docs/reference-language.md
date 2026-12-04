@@ -2196,6 +2196,9 @@ $ aontu main.aontu
   `path` captures in an included file, or a relation's address written
   there, generates the place the file landed joined to the written
   segments, so every address in the output names its node there.
+- **A landing the grammar can't spell refuses the capture.** Under a
+  key such as `"a.b"` the joined address would name another node, so
+  both engines refuse the capture as `path_address`.
 
 Write `link.aontu`:
 
@@ -2738,6 +2741,11 @@ the file lands:
   in the including file is another name. The same holds under a nested
   key, as a list's element and in a spread's template, where each
   member reads the file's names.
+
+A name the including file declares beside a splice,
+`s: { %A = 5, @"./f.aontu" }`, is the including file's and stands below
+its root: it is refused as any nested declaration is. Only the file's
+names land, from each file a map splices.
 
 A `$` path in a declaration's body reads the root of its file where the
 file landed, so a file included at two keys holds two bodies. In a
