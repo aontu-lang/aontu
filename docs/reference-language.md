@@ -34,6 +34,7 @@ the [Explanation](explanation.md).
 - [The placeholder `_`](#the-placeholder-_)
 - [Transforming: `emit`](#transforming-emit)
 - [References and paths](#references-and-paths)
+  - [The root of a file: `$` and `$$`](#the-root-of-a-file--and-)
   - [Recursive references (fixpoints)](#recursive-references-fixpoints)
 - [Variables `$name`](#variables-name)
 - [Aliases `%`](#aliases-)
@@ -2078,7 +2079,8 @@ place.
 
 | Syntax    | Meaning                                              | Example |
 |-----------|------------------------------------------------------|---------|
-| `$.a.b`   | absolute path from the document root                 | `a:1 b:$.a` → `b:1` |
+| `$.a.b`   | path from the root of the file it's written in       | `a:1 b:$.a` → `b:1` |
+| `$$.a.b`  | path from the global root, the entry document's root | `a:1 b:$$.a` → `b:1` |
 | `.a.b`    | path relative to the current map                     | `z:x:{a:62} z:y:.x.a` → `y:62` |
 | `$.a.1`   | list index: a segment is numeric **only** as a plain decimal integer | `a:[10,20,30] b:$.a.1` → `b:20` |
 
@@ -2124,6 +2126,64 @@ w: b: $.q.a & { y:2 z:3 }
 
 An unresolvable path is an error: `a:$.nope` →
 `Cannot resolve value: $.nope`.
+
+### The root of a file: `$` and `$$`
+
+`$` names the root of the file that holds the path, and `$$` names
+the global root, the root of the entry document. In the entry document
+the two are one. In a file an include places below the top, `$` is where
+the file landed: the key it's included under, or each member of a
+spread whose template is the include.
+
+Write `part.aontu`:
+
+<!-- test: scenario root-paths -->
+<!-- test: file part.aontu -->
+```aontu
+a: 1
+b: $.a
+c: $$.a
+```
+
+and include it under a key in `main.aontu`:
+
+<!-- test: file main.aontu -->
+```aontu
+a: 9
+v: @"./part.aontu"
+```
+
+<!-- test: run -->
+```sh
+$ aontu main.aontu
+{
+  "a": 9,
+  "v": {
+    "a": 1,
+    "b": 1,
+    "c": 9
+  }
+}
+```
+
+`v.b` reads the file's own `a`, and `v.c` reads the entry document's.
+
+- **A file at the top reads as the entry document does.** `@"./part.aontu"`
+  alone lands at the root, so its `$` and `$$` both name the root.
+- **Each file's `$` is its own.** A file that includes another under a
+  key gives the other file's `$` that key.
+- **A template's members are each a landing.** In
+  `s: {&: @"./part.aontu"}` the path `$.a` reads each member's own `a`.
+- **A copy isn't a landing.** A value copied out of the file, as
+  `x: $.v.b` copies it, keeps reading where the file landed, as a `$$`
+  path keeps reading the global root wherever it's copied. A copy out of
+  a template's member keeps reading that member.
+- **A climb past the file's root names nothing.** Both engines refuse
+  `$..a` in an included file as `no_path`, sited where it's written.
+- **A captured path keeps its spelling.** `path($.a)` written in an
+  included file captures `$.a`.
+
+Every file reads `$` this way: there is no older reading to select.
 
 A relative path names a place relative to where it's written. Its
 first dot names the map or list that holds it, and each further dot
@@ -6827,6 +6887,8 @@ lifts any seal.
 
 `@"path"` loads and parses another source file, then unifies the result
 in place, so external files merge like any other value.
+A `$` path in the loaded file reads from where the file lands, as
+[The root of a file](#the-root-of-a-file--and-) describes.
 
 **`@` takes the string right after it, and nothing else.** What follows
 the string meets or joins the loaded value as it would any other value,

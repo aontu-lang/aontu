@@ -925,7 +925,7 @@ const lsp_server_1 = require("../dist/lsp-server");
             Fs.writeFileSync(Path.join(dir, 'base.aontu'), 'port: 8080\n');
             Fs.writeFileSync(Path.join(dir, 'far.aontu'), '   5\n');
             Fs.writeFileSync(Path.join(dir, 'two.aontu'), '2\n');
-            Fs.writeFileSync(Path.join(dir, 'ref.aontu'), '\n\n\n$.missing\n');
+            Fs.writeFileSync(Path.join(dir, 'ref.aontu'), '\n\n\n$$.missing\n');
             Fs.writeFileSync(Path.join(dir, 'call.aontu'), '\n\nfoo(1)\n');
             Fs.writeFileSync(Path.join(dir, 'deep.aontu'), '  a: $.nope\n');
             const trust = { include: { root: dir } };
@@ -1074,7 +1074,7 @@ const lsp_server_1 = require("../dist/lsp-server");
     (0, node_test_1.test)('references-across-an-include', () => {
         const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-lsp-'));
         try {
-            Fs.writeFileSync(Path.join(dir, 'base.aontu'), 'port: 8080\nr: ( $.top )\ns: $."top"\n');
+            Fs.writeFileSync(Path.join(dir, 'base.aontu'), 'port: 8080\nr: ( $$.top )\ns: $$."top"\n');
             const trust = { include: { root: dir } };
             const src = `top: 1\nbase: @"${(0, srcpath_1.srcPath)(dir)}/base.aontu"\n`;
             const [own, there, quoted, ...more] = (0, lsp_1.computeReferences)(src, { line: 0, character: 1 }, U, true, trust) ?? [];
@@ -1082,7 +1082,7 @@ const lsp_server_1 = require("../dist/lsp-server");
             Assert.deepStrictEqual(own, { uri: U, range: range(0, 5, 0, 6) });
             Assert.ok(there.uri.startsWith('file:///') && there.uri.endsWith('/base.aontu'), there.uri);
             // A reference there is ranged by its span as written there.
-            Assert.deepStrictEqual([there.range, quoted.range], [range(1, 5, 1, 10), range(2, 3, 2, 10)]);
+            Assert.deepStrictEqual([there.range, quoted.range], [range(1, 5, 1, 11), range(2, 3, 2, 11)]);
             // A highlight is in the open document alone.
             Assert.deepStrictEqual((0, lsp_1.computeHighlights)(src, { line: 0, character: 1 }, trust), [{ range: range(0, 5, 0, 6), kind: lsp_1.HIGHLIGHT_WRITE }]);
         }
@@ -1139,7 +1139,7 @@ const lsp_server_1 = require("../dist/lsp-server");
         try {
             const root = Path.join(dir, 'root');
             Fs.mkdirSync(root);
-            Fs.writeFileSync(Path.join(root, 'base.aontu'), 'port: 8080\nr: $.top.k\n');
+            Fs.writeFileSync(Path.join(root, 'base.aontu'), 'port: 8080\nr: $$.top.k\n');
             Fs.writeFileSync(Path.join(dir, 'away.aontu'), 'port: 1\n');
             const doc = (0, lsp_1.pathToUri)((0, srcpath_1.srcPath)(Path.join(root, 'doc.aontu')));
             const there = (0, lsp_1.pathToUri)((0, srcpath_1.srcPath)(Path.join(root, 'base.aontu')));
@@ -1149,7 +1149,7 @@ const lsp_server_1 = require("../dist/lsp-server");
                 result: {
                     changes: {
                         [doc]: [{ range: range(0, 7, 0, 8), newText: 'j' }],
-                        [there]: [{ range: range(1, 9, 1, 10), newText: 'j' }],
+                        [there]: [{ range: range(1, 10, 1, 11), newText: 'j' }],
                     },
                 },
             });

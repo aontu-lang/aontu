@@ -305,6 +305,10 @@ class RefVal extends FeatureVal_1.FeatureVal {
         this.copyFound = false;
         // `$."%a"` written quoted is a key, not an alias, and prints quoted so it reads back.
         this.quoted = false;
+        // `$$`: the global root, wherever the path is written.
+        this.global = false;
+        // A `$` path from a file included below the top: where the file landed, `&` where a template's member stands.
+        this.froot = undefined;
         this.peg = [];
         // The field initialiser (absolute = false) has just run, so only
         // the spec can carry absoluteness in (RefVal.clone re-passes it).
@@ -342,6 +346,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
         else if (part instanceof RefVal) {
             if (part.absolute) {
                 this.absolute = true;
+                this.global = this.global || part.global;
             }
             if (this.prefix) {
                 if (part.prefix) {
@@ -388,7 +393,8 @@ class RefVal extends FeatureVal_1.FeatureVal {
                 }
                 // same path
                 else if (this.spelling ===
-                    (true === peer.isRef ? peer.spelling : peer.canon)) {
+                    (true === peer.isRef ? peer.spelling : peer.canon) &&
+                    String(this.froot) === String(peer.froot)) {
                     out = this;
                 }
                 else {
@@ -495,20 +501,15 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     parts.push(part);
                 }
             }
-            if (this.absolute) {
-                refpath = parts;
-            }
-            else {
-                // A relative reference reads from the SIBLING scope: drop this
-                // node's own key and append the written segments.
-                refpath = this.path.slice(0, -1).concat(parts);
-            }
-            // A PARENT STEP OFF THE TOP names nothing, and underflows.
+            const scope = this.scope();
+            refpath = scope.concat(parts);
+            // A PARENT STEP OFF THE TOP names nothing, and underflows; so does one out of a file's root.
+            const floor = undefined === this.froot ? 0 : scope.length;
             let offtop = false;
             const reduced = [];
             for (const part of refpath) {
                 if ('.' === part) {
-                    if (0 === reduced.length) {
+                    if (floor >= reduced.length) {
                         offtop = true;
                         break;
                     }
@@ -776,13 +777,14 @@ class RefVal extends FeatureVal_1.FeatureVal {
             }
             parts.push(p);
         }
-        const refpath = this.absolute ? parts :
-            (at ?? this.path).slice(0, -1).concat(parts);
+        const scope = this.scope(at);
+        const floor = undefined === this.froot ? 0 : scope.length;
+        const refpath = scope.concat(parts);
         const reduced = [];
         for (const p of refpath) {
             if ('.' === p) {
                 // A parent step off the top of the path proves nothing.
-                if (0 === reduced.length) {
+                if (floor >= reduced.length) {
                     return undefined;
                 }
                 reduced.length = reduced.length - 1;
@@ -792,6 +794,13 @@ class RefVal extends FeatureVal_1.FeatureVal {
             }
         }
         return reduced;
+    }
+    // Where the written segments start: the root, the sibling scope, or the root of the file the path is written in.
+    scope(at) {
+        const place = at ?? this.path;
+        return undefined !== this.froot ?
+            this.froot.map((seg, i) => '&' === seg && i < place.length ? String(place[i]) : seg) :
+            this.absolute ? [] : place.slice(0, Math.max(0, place.length - 1));
     }
     same(peer) {
         return null == peer ? false : this.peg === peer.peg;
@@ -810,6 +819,8 @@ class RefVal extends FeatureVal_1.FeatureVal {
         out.copyFound = this.copyFound;
         out.lands = this.lands;
         out.quoted = this.quoted;
+        out.global = this.global;
+        out.froot = (0, Val_1.landing)(this.froot, this.path, out.path);
         return out;
     }
     // THE KEY THIS REFERENCE RESOLVES AGAINST, or undefined for a path
@@ -840,7 +851,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
         if (undefined !== name) {
             return name;
         }
-        return (this.absolute ? '$' : '') +
+        return (this.global ? '$$' : this.absolute || undefined !== this.froot ? '$' : '') +
             (0 < this.peg.length ? '.' : '') +
             this.peg.map((p) => '.' === p ? '' :
                 (p.isVal ? p.canon :

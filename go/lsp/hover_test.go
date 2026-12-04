@@ -329,7 +329,7 @@ func TestKeyAndPathAcrossAnInclude(t *testing.T) {
 	dir := t.TempDir()
 	for name, text := range map[string]string{
 		"base.aontu": "port: 8080\n", "far.aontu": "   5\n", "two.aontu": "2\n",
-		"ref.aontu": "\n\n\n$.missing\n", "call.aontu": "\n\nfoo(1)\n",
+		"ref.aontu": "\n\n\n$$.missing\n", "call.aontu": "\n\nfoo(1)\n",
 		"deep.aontu": "  a: $.nope\n",
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); nil != err {

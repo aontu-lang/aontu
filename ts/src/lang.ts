@@ -108,6 +108,7 @@ import { ListVal } from './val/ListVal'
 import { MapVal } from './val/MapVal'
 import { keyTable } from './val/BagVal'
 import { repathInstance } from './val/Val'
+import { walkVals } from './walk'
 import { AontuContext } from './ctx'
 import { descErr } from './err'
 import { NilVal } from './val/NilVal'
@@ -1096,6 +1097,7 @@ help isolate the syntax error.`,
         return opsite(new NilVal({ why: 'alias_in_path' }), r, ctx, atOp(op))
       }
       if (terms[0] instanceof RefVal) {
+        terms[0].global = terms[0].absolute
         terms[0].absolute = true
         terms[0].quoted = undefined !== terms[0].aliasKey
         return siteAt(terms[0], atOp(op))
@@ -2163,6 +2165,49 @@ function declareIdent(v: any): void {
 }
 
 
+// How far below its file's root each `$` path of an included file stands, until the whole parse places it.
+const FILE_DEPTH = new WeakMap<RefVal, number>()
+
+function fileDepths(root: Val): void {
+  eachRef(root, [], (v: RefVal, at: string[]) => {
+    if (v.absolute && !v.global && undefined === v.aliasKey && !FILE_DEPTH.has(v)) {
+      FILE_DEPTH.set(v, at.length)
+    }
+  })
+}
+
+// A `$` path in a file included below the top reads from where the file landed.
+function rootPaths(root: Val): void {
+  eachRef(root, [], (v: RefVal, at: string[]) => {
+    const depth = FILE_DEPTH.get(v)
+    if (undefined !== depth && depth < at.length) {
+      v.absolute = false
+      v.froot = at.slice(0, at.length - depth)
+    }
+    FILE_DEPTH.delete(v)
+  })
+}
+
+
+// Each reference in a parsed tree, with its place as an instance's path spells it, a template's `&` included.
+function eachRef(v: any, at: string[], fn: (ref: RefVal, at: string[]) => void): void {
+  if (v instanceof RefVal) {
+    fn(v, at)
+  }
+  else if (true === v?.isMap || true === v?.isList) {
+    if (null != v.spread?.cj) {
+      eachRef(v.spread.cj, [...at, '&'], fn)
+    }
+    for (const k of Object.keys(v.peg)) {
+      eachRef(v.peg[k], [...at, k], fn)
+    }
+  }
+  else if (true === v?.isVal) {
+    walkVals(v, (kid: any) => kid === v || (eachRef(kid, at, fn), false), new Set())
+  }
+}
+
+
 function includeProcessors(textExt?: string[]): { [kind: string]: any } {
   const map: { [kind: string]: any } = {
     // multisource's fallback for an extension no entry names, so it is
@@ -2176,7 +2221,9 @@ function includeProcessors(textExt?: string[]): { [kind: string]: any } {
   // its frame shows the file whatever reader the resolver used.
   const source = (res: any, ...rest: any[]) => {
     try {
-      return (parse as any)(res, ...rest)
+      const out = (parse as any)(res, ...rest)
+      fileDepths(res.val)
+      return out
     }
     catch (e: any) {
       e.includedSrc ??= res.src
@@ -2714,6 +2761,7 @@ class Lang {
       if (null != val && true !== (val as any).isVal) {
         val = rawToVal(val)
       }
+      rootPaths(val)
     }
     catch (e: any) {
       const refused = 'include_denied' === e?.code ||

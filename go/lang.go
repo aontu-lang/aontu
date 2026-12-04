@@ -2192,6 +2192,7 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 		// $.a.b -> absolute reference; $name -> variable (the name is
 		// wrapped as a StringVal so canon renders as $"name").
 		if r0, ok := terms[0].(*RefVal); ok {
+			r0.global = r0.absolute
 			r0.absolute = true
 			_, r0.quoted = r0.aliasKey()
 			siteAtOp(r0, ctx, r0, '$')
@@ -2857,6 +2858,7 @@ func parseWithTrust(src, base, file, format string, trust *trustSink, exact bool
 		return newMap(), &AontuError{Msg: n.FullMessage(src, file, nil), Code: "max_depth"}
 	}
 	setPaths(root, []string{})
+	rootPaths(root)
 	return root, nil
 }
 

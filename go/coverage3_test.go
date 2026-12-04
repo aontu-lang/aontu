@@ -57,7 +57,7 @@ func TestCheckPlacesAnIncludedConflictAtTheDocumentsOperand(t *testing.T) {
 	}
 
 	// With no operand here, an error is placed at the `@` that loaded it.
-	if err := os.WriteFile(filepath.Join(dir, "ref.aontu"), []byte("\n\n\n$.missing\n"), 0o644); nil != err {
+	if err := os.WriteFile(filepath.Join(dir, "ref.aontu"), []byte("\n\n\n$$.missing\n"), 0o644); nil != err {
 		t.Fatal(err)
 	}
 	src = `v: @"` + filepath.ToSlash(dir) + `/ref.aontu"` + "\n"

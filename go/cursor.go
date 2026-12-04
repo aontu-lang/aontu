@@ -295,8 +295,8 @@ type refText struct {
 func readRef(src string, at int) refText {
 	p := at
 	out := ""
-	if p < len(src) && '$' == src[p] {
-		out = "$"
+	for p < len(src) && '$' == src[p] && len(out) < 2 {
+		out += "$"
 		p++
 	}
 	segs := [][2]int{}

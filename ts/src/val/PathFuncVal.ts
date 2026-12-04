@@ -40,10 +40,11 @@ function captureSpelling(rv: any): string | undefined {
       parts.push(p)
     }
   }
-  if (0 === parts.length || (rv.absolute && 0 < up)) {
+  const rooted = rv.absolute || undefined !== rv.froot
+  if (0 === parts.length || (rooted && 0 < up)) {
     return undefined
   }
-  return rv.absolute ?
+  return rooted ?
     '$.' + parts.join('.') :
     '.'.repeat(up + 1) + parts.join('.')
 }
