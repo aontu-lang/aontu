@@ -1239,10 +1239,10 @@ func rangeArg(args []Val, i int) (n int, present bool, ok bool) {
 		return 0, false, true
 	}
 	// ONE REFUSAL for every way an argument can fail to be an index: not
-	// a scalar at all (a preference reaches here, the signature gate
+	// a scalar at all (a choice reaches here, the signature gate
 	// having nothing to check), a scalar of another kind, or a
 	// biginteger too large to be a position in a string.
-	if sv, isScalar := args[i].(*ScalarVal); isScalar {
+	if sv, isScalar := unpref(args[i]).(*ScalarVal); isScalar {
 		switch sv.kind {
 		case KindInteger:
 			return int(sv.peg.(int64)), true, true
@@ -1259,7 +1259,7 @@ func upperLower(ctx *Ctx, args []Val, up bool) Val {
 	if len(args) == 0 {
 		return makeNilErr(ctx, "arg", nil, nil)
 	}
-	sv, ok := args[0].(*ScalarVal)
+	sv, ok := unpref(args[0]).(*ScalarVal)
 	if !ok {
 		return makeNilErr(ctx, "invalid-arg", args[0], nil)
 	}

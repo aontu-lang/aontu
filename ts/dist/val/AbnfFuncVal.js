@@ -11,6 +11,7 @@ const ListVal_1 = require("./ListVal");
 const ConjunctVal_1 = require("./ConjunctVal");
 const err_1 = require("../err");
 const grammar_1 = require("../grammar");
+const operand_1 = require("./operand");
 class AbnfFuncVal extends FuncBaseVal_1.FuncBaseVal {
     constructor(spec, ctx) {
         super(spec, ctx);
@@ -23,17 +24,17 @@ class AbnfFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return 'abnf';
     }
     resolve(ctx, args) {
-        const a = args[0];
+        const a = (0, operand_1.textOf)(args[0]);
         // Not an arity check: the arity and signature gates run first, so
         // what reaches here is a nil argument, which both pass over.
-        if ('string' !== typeof a?.peg) {
+        if (undefined === a) {
             return this.place((0, err_1.makeNilErr)(ctx, 'abnf_grammar', this, undefined, 'abnf'));
         }
-        const [, why] = (0, grammar_1.compileGrammar)(a.peg);
+        const [, why] = (0, grammar_1.compileGrammar)(a);
         if (undefined !== why) {
             return this.place((0, err_1.makeNilErr)(ctx, 'abnf_grammar', this, undefined, 'abnf', { reason: why }));
         }
-        return this.place(new StringVal_1.StringVal({ peg: a.peg }, ctx));
+        return this.place(new StringVal_1.StringVal({ peg: a }, ctx));
     }
 }
 exports.AbnfFuncVal = AbnfFuncVal;
@@ -72,8 +73,8 @@ class ParseFuncVal extends FuncBaseVal_1.FuncBaseVal {
             return super.unify(peer, ctx);
         }
         this.driveStagedArgs(ctx, 1);
-        const g = this.peg[0];
-        if ('string' !== typeof g?.peg) {
+        const g = (0, operand_1.textOf)(this.peg[0]);
+        if (undefined === g) {
             return this.residuate(peer, ctx);
         }
         // A settled constraint is stable, as a residual constraint atom is.
@@ -83,7 +84,7 @@ class ParseFuncVal extends FuncBaseVal_1.FuncBaseVal {
         if (true !== p?.isString || 'string' !== typeof p?.peg) {
             return this.hold(peer, ctx);
         }
-        const [grammar, why] = (0, grammar_1.compileGrammar)(g.peg);
+        const [grammar, why] = (0, grammar_1.compileGrammar)(g);
         if (undefined !== why) {
             return (0, err_1.makeNilErr)(ctx, 'abnf_grammar', this, peer, 'parse', { reason: why });
         }
@@ -114,21 +115,21 @@ class ParseFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return new ConjunctVal_1.ConjunctVal({ peg: [this, peer] }, ctx);
     }
     resolve(ctx, args) {
-        const g = args[0];
-        const v = args[1];
+        const g = (0, operand_1.textOf)(args[0]);
+        const v = (0, operand_1.textOf)(args[1]);
         // Not an arity check: see the abnf twin above.
-        if ('string' !== typeof g?.peg || 'string' !== typeof v?.peg) {
+        if (undefined === g || undefined === v) {
             return this.place((0, err_1.makeNilErr)(ctx, 'parse_arg', this, undefined, 'parse'));
         }
-        const [grammar, why] = (0, grammar_1.compileGrammar)(g.peg);
+        const [grammar, why] = (0, grammar_1.compileGrammar)(g);
         if (undefined !== why) {
             return this.place((0, err_1.makeNilErr)(ctx, 'abnf_grammar', this, undefined, 'parse', { reason: why }));
         }
         // The host answers an empty tree for empty input.
-        if ('' === v.peg) {
+        if ('' === v) {
             return this.place((0, err_1.makeNilErr)(ctx, 'parse_failed', this, undefined, 'parse', { reason: 'the empty string parses under no grammar' }));
         }
-        const [node, err] = (0, grammar_1.parseWith)(grammar, v.peg, ctx);
+        const [node, err] = (0, grammar_1.parseWith)(grammar, v, ctx);
         if (undefined !== err) {
             return this.place((0, err_1.makeNilErr)(ctx, 'parse_failed', this, undefined, 'parse', { reason: err }));
         }

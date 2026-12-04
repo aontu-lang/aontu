@@ -8683,6 +8683,12 @@ beside the parent type of the two, so a call reads `1`. Rows from po0
 and from ov0 on of `test/spec/def-path.tsv` hold these, and both
 engines answer every one as the definition does.
 
+The calls on text read an argument the same way. `Val.text?` is the
+string a term is under `Val.operand`, so `upper($.p)` over `p: *"a"` is
+`"A"`. Over a written `*"a" | string` it's an error, as for a call on
+numbers: both refuse a choice, where `+` waits for one. Rows from tv0
+on of the same file hold each argument of each such call.
+
 An address under `+` is the text that spells it, so it joins as a
 string does. Write `join.aontu`:
 
@@ -10298,12 +10304,12 @@ none where it fails. The two calls read them:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
-/-- What `abnf` makes of a string: the string itself, a grammar's
-source, where the host's compiler compiles it, and refused where it
-doesn't, as for any other scalar and a container; waiting for anything
-else. -/
+/-- What `abnf` makes of a string, read as a call reads its argument:
+the string itself, a grammar's source, where the host's compiler
+compiles it, and refused where it doesn't, as for any other scalar and
+a container; waiting for anything else. -/
 def abnfOf (ds : Decls) (g : Val) : Made :=
-  match (normaliseD ds g).unride with
+  match (normaliseD ds g).operand with
   | .lit (.str t) => if host.compiles t then .made (.lit (.str t)) else .refused
   | .lit _ | .map _ _ _ | .list _ _ _ => .refused
   | _ => .waits
@@ -10314,9 +10320,9 @@ with a string, the tree the host's parser builds, as data, and refused
 where the string is empty or the grammar doesn't read it. A scalar that
 isn't a string and a container are refused, and anything else waits. -/
 def parseOf (ds : Decls) (g : Val) (v : Option Val) : Made :=
-  match (normaliseD ds g).unride with
+  match (normaliseD ds g).operand with
   | .lit (.str t) =>
-    match v.map fun v => (normaliseD ds v).unride with
+    match v.map fun v => (normaliseD ds v).operand with
     | none => .made (.grammar t)
     | some (.lit (.str s)) =>
       if s = "" then .refused else

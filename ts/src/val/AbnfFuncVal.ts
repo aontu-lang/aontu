@@ -13,6 +13,7 @@ import { ListVal } from './ListVal'
 import { ConjunctVal } from './ConjunctVal'
 import { makeNilErr } from '../err'
 import { compileGrammar, parseWith } from '../grammar'
+import { textOf } from './operand'
 
 
 class AbnfFuncVal extends FuncBaseVal {
@@ -31,22 +32,22 @@ class AbnfFuncVal extends FuncBaseVal {
   }
 
   resolve(ctx: AontuContext, args: Val[]): Val {
-    const a: any = args[0]
+    const a = textOf(args[0])
 
     // Not an arity check: the arity and signature gates run first, so
     // what reaches here is a nil argument, which both pass over.
-    if ('string' !== typeof a?.peg) {
+    if (undefined === a) {
       return this.place(makeNilErr(ctx, 'abnf_grammar', this, undefined,
         'abnf'))
     }
 
-    const [, why] = compileGrammar(a.peg)
+    const [, why] = compileGrammar(a)
     if (undefined !== why) {
       return this.place(makeNilErr(ctx, 'abnf_grammar', this, undefined,
         'abnf', { reason: why }))
     }
 
-    return this.place(new StringVal({ peg: a.peg }, ctx))
+    return this.place(new StringVal({ peg: a }, ctx))
   }
 }
 
@@ -98,8 +99,8 @@ class ParseFuncVal extends FuncBaseVal {
 
     this.driveStagedArgs(ctx, 1)
 
-    const g: any = this.peg[0]
-    if ('string' !== typeof g?.peg) {
+    const g = textOf(this.peg[0])
+    if (undefined === g) {
       return this.residuate(peer, ctx)
     }
 
@@ -112,7 +113,7 @@ class ParseFuncVal extends FuncBaseVal {
       return this.hold(peer, ctx)
     }
 
-    const [grammar, why] = compileGrammar(g.peg)
+    const [grammar, why] = compileGrammar(g)
     if (undefined !== why) {
       return makeNilErr(ctx, 'abnf_grammar', this, peer, 'parse',
         { reason: why })
@@ -153,27 +154,27 @@ class ParseFuncVal extends FuncBaseVal {
 
 
   resolve(ctx: AontuContext, args: Val[]): Val {
-    const g: any = args[0]
-    const v: any = args[1]
+    const g = textOf(args[0])
+    const v = textOf(args[1])
 
     // Not an arity check: see the abnf twin above.
-    if ('string' !== typeof g?.peg || 'string' !== typeof v?.peg) {
+    if (undefined === g || undefined === v) {
       return this.place(makeNilErr(ctx, 'parse_arg', this, undefined, 'parse'))
     }
 
-    const [grammar, why] = compileGrammar(g.peg)
+    const [grammar, why] = compileGrammar(g)
     if (undefined !== why) {
       return this.place(makeNilErr(ctx, 'abnf_grammar', this, undefined,
         'parse', { reason: why }))
     }
 
     // The host answers an empty tree for empty input.
-    if ('' === v.peg) {
+    if ('' === v) {
       return this.place(makeNilErr(ctx, 'parse_failed', this, undefined,
         'parse', { reason: 'the empty string parses under no grammar' }))
     }
 
-    const [node, err] = parseWith(grammar, v.peg, ctx)
+    const [node, err] = parseWith(grammar, v, ctx)
     if (undefined !== err) {
       return this.place(makeNilErr(ctx, 'parse_failed', this, undefined,
         'parse', { reason: err }))

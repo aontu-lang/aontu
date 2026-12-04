@@ -629,14 +629,15 @@ def hostReadsPattern (q : String) : Bool := (fixedPieces q).isSome || outsideSub
 
 /-- Whether every pattern a term hands the host's regex engine is one
 the oracle's host reads as every engine does: `rep`'s, which must be a
-literal for the oracle to see it, and `split`'s at `re(p)`. -/
+literal or a default of one for the oracle to see it, and `split`'s at
+`re(p)`. -/
 def hostReads (v : Val) : Bool :=
   v.subterms.all fun
-    | .call .rep (_ :: q :: _) => match q.unride with
+    | .call .rep (_ :: q :: _) => match q.unwrap with
       | .lit (.str q) => hostReadsPattern q
-      | .lit _ | .re _ | .pref _ _ | .string | .number | .integer => true
+      | .lit _ | .re _ | .string | .number | .integer => true
       | _ => false
-    | .call .split [_, sep] => match sep.unride with
+    | .call .split [_, sep] => match sep.unwrap with
       | .re q => hostReadsPattern q
       | _ => true
     | _ => true

@@ -11,15 +11,15 @@ and the merged pull requests stay current, and this note does not.
 
 ## Where it stands
 
-- **Shared rows generated from the definition:** 43,737 of the 55,972
-  rows in `test/spec/*.tsv` (78.1 %) are written by the oracle into the
+- **Shared rows generated from the definition:** 44,058 of the 56,355
+  rows in `test/spec/*.tsv` (78.2 %) are written by the oracle into the
   fourteen `test/spec/def-*.tsv` files, and both engines answer every
   one as the definition does. The ledger, `spec/ledger.tsv`, is empty.
   The share falls a little whenever engine work adds hand-written rows
   faster than the definition adds generated ones.
-- **The definition:** 26 modules in `spec/Aontu/`, 37,689 lines and
+- **The definition:** 26 modules in `spec/Aontu/`, 37,700 lines and
   1,260 theorems, none resting on `sorry`. The oracle is
-  `spec/Oracle.lean` and 58 modules in `spec/Oracle/`, 16,388 lines.
+  `spec/Oracle.lean` and 59 modules in `spec/Oracle/`, 16,525 lines.
 - **The phases:** P0, P1, P3, P4 and P6 are marked landed. P5 and P7
   to P12 are partial. P2's row carries no status word; what is left of
   it is the seal gaps in the README's list, #1123, #1128, #1156 and
@@ -33,7 +33,7 @@ state yet, with its issue, and is the place to start:
 |---|---|
 | P5, order and verdicts | of the 199 rows of `subsume.tsv` the subsume differential reads, 18 whose documents write a path, which the order doesn't read, and 44 where both engines commit and the order decides neither way (below); the proof that a verdict is independent of the order a document is written in, which the rows `od0` on and `mp0` on check by evaluation |
 | P7, the migration | rules 054 and 062, which the definition states only as meaning or not at all; 052 is stated now (ruling 100), but for the canon text of a number that is no integer and the records a disjunction's duplicate arms pool |
-| P8, calls on values | #1116 and #1117, where the mark of a parent type is lost or misplaced by a meet; #1118, `upper` over a default a meet folds away, ruled by value (ruling 120) and not built yet; #1119, `range` over a default, where both engines move; #1121, a list shorter than a list arm; the rest as its row in the plan lists it |
+| P8, calls on values | #1116 and #1117, where the mark of a parent type is lost or misplaced by a meet; #1119, `range` over a default, where both engines move; #1173, the arguments no ruling names yet, a bound, `sort`'s key and direction, a `pack` key, a component's spec and `len`, which still part on a default (for a ruling); #1174, `parse(g)` alone over a grammar that is a choice, a kind or no string; #1175, a pattern or an acronym list met with a kind; #1176, a grammar whose rule has no elements; #1178, a path under `join`; #1121, a list shorter than a list arm; the rest as its row in the plan lists it |
 | P9, generation | rows for a named table that names itself over a selection the data alone supplies, which the definition now answers and the oracle is too slow to generate (below); #1074; the `null-guard-generates` row of #1073 |
 | P10, names and documents | a `move` of a list's element (#668); the bundled vocabularies and the `aontu:` models as documents; #1137, what is left of the `key()` cluster and of a copy in a template (below) |
 | P11, links and relations | rows for a link in a generator's template whose data another link's template makes (below); the proof for a relation in a spread's template, which the reading answers too slowly |
@@ -321,7 +321,7 @@ built, and rulings 120 to 125 aren't yet.
 | #997, ruling 97 in an arm of a choice: `v: (open() & close({x: 1})) \| string` | a conflict where it stands, as `1 & 2` is, so the arm drops out; the code is `seal_clash`, class `conflict` | both engines and the definition: built |
 | #997, what a direct meet is | only the operands of one written `&` chain, parentheses included; two maps' members at one key, and a template's `open()` over a member's `close()`, stay valid | both engines and the definition: built, the definition as the reader's rule, `Val.readSeals` in `spec/Aontu/Clash.lean` |
 | #1124, a spread's template that arrives by a name or a path under `close()` | sealed however it arrives, as a member is; `open(%T)` keeps one open | both engines and the definition: built, the definition as the rider `sealed`, which `Rider.reads` meets with `Val.arrived`, with rows sw0 on of `def-path.tsv`; the hash form writes the seal, `subsume` compares it, and the JSON Schema export writes it or reports it lost; #1169 is the definition's gap for a key-reading template in a name's body |
-| #1118, `upper` over a default a meet folds away | by value, ruling 113 carried to the calls on text | both engines and the definition, with rows po135 to po140 and ov114 to ov116 of `def-path.tsv` |
+| #1118, `upper` over a default a meet folds away | by value, ruling 113 carried to the calls on text | both engines and the definition: built, every argument of every call on text read through `Val.text?` and `Val.operand`, with rows tv0 on of `def-path.tsv`; rows po138 to po140 and ov114 to ov116 moved, and po135 to po137, a written choice, stay |
 | #1128, its third item: a generator beside a bare `close()` | it seals what the generator makes | both engines and the definition |
 | #1134, a field of a node inside a disjunction, in `view` | what generation writes: a default's value, or the value every arm holds | both engines, for every option that names a field |
 | #1147, a generator's template in a `match` result not taken | a template nothing instantiates is left unread | the definition |

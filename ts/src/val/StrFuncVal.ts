@@ -17,15 +17,7 @@ import { StringVal } from './StringVal'
 import { ListVal } from './ListVal'
 import { FuncBaseVal } from './FuncBaseVal'
 import { normaliseRe } from './ConstraintVal'
-
-
-// The string a value carries, or undefined when it is not a string.
-// Mirrors `stringLeaf` in ConstraintVal: a path is a string too, so a
-// spelled address may be escaped and split like any other text.
-function textOf(v: Val | undefined): string | undefined {
-  const s: any = v
-  return true === s?.isScalar && 'string' === typeof s.peg ? s.peg : undefined
-}
+import { operandOf, textOf } from './operand'
 
 
 // The variant an optional second argument names: '' for the absent
@@ -314,7 +306,7 @@ class SplitFuncVal extends FuncBaseVal {
     // asymmetry with `rep` is deliberate: splitting is usually on a
     // literal, replacing is usually by pattern, and it removes the trap
     // where `split(v, ".")` silently cuts between every character.
-    const sep: any = args?.[1]
+    const sep: any = operandOf(args?.[1])
     const lit = textOf(sep)
 
     let fields: string[]

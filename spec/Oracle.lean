@@ -37,6 +37,7 @@ import Oracle.PrefOperand
 import Oracle.PatternLists
 import Oracle.ArmAlone
 import Oracle.OneValue
+import Oracle.TextValue
 import Oracle.OwnLength
 import Oracle.SealedTemplate
 import Oracle.SealedValue
@@ -614,6 +615,14 @@ def main (args : List String) : IO UInt32 := do
     IO.println "# folds, `sort` and `join`; arms that differ wait as they did; and two ranks"
     IO.println "# met reach an arm of a disjunction with no parent type, as ruling 89 has it."
     pathRows "ov" oneValueCases
+    IO.println "# A call on text reads such a term as that value too (ruling 120, #1118), in"
+    IO.println "# rows tv0 on: each argument of `upper`, `lower`, `esc`, `usc`, `encode`,"
+    IO.println "# `decode`, `rep`, `split`, `translate`, `nom`, `abnf` and `parse` over a lone"
+    IO.println "# default and over a default written beside its own value; `upper` over each"
+    IO.println "# way a term holds one value; a choice whose arms differ and a default of the"
+    IO.println "# wrong kind, each refused as it was; and data that takes the default,"
+    IO.println "# overrides it and refuses what the call makes."
+    pathRows "tv" textValueCases
     IO.println "# A list that reaches an arm of a disjunction, a pattern of `match` or the"
     IO.println "# condition of `filter` by a name, a path, `open()` or `copy()` is its own"
     IO.println "# length there (ruling 114, #1112), as one written there is. Rows ol0 on: an"

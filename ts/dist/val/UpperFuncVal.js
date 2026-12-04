@@ -6,6 +6,7 @@ const err_1 = require("../err");
 const valutil_1 = require("../val/valutil");
 const Decimal_1 = require("../val/Decimal");
 const caserange_1 = require("./caserange");
+const operand_1 = require("./operand");
 const FuncBaseVal_1 = require("./FuncBaseVal");
 class UpperFuncVal extends FuncBaseVal_1.FuncBaseVal {
     constructor(spec, ctx) {
@@ -23,15 +24,15 @@ class UpperFuncVal extends FuncBaseVal_1.FuncBaseVal {
         // value, as the Go port does — reading .peg off nothing threw a
         // TypeError that the unifier could only report as an opaque
         // internal error.
-        const arg = args?.[0];
-        const oldpeg = arg?.peg;
-        const start = (0, caserange_1.rangeArg)(args?.[1]);
-        const len = (0, caserange_1.rangeArg)(args?.[2]);
+        const arg = (0, operand_1.operandOf)(args?.[0]);
+        const oldpeg = true === arg?.isPath ? undefined : arg?.peg;
+        const start = (0, caserange_1.rangeArg)((0, operand_1.operandOf)(args?.[1]));
+        const len = (0, caserange_1.rangeArg)((0, operand_1.operandOf)(args?.[2]));
         const ranged = undefined !== start || undefined !== len;
         if (ranged &&
             (Number.isNaN(start) || Number.isNaN(len) ||
                 'string' !== typeof oldpeg)) {
-            return this.place((0, err_1.makeNilErr)(ctx, 'invalid-arg', arg));
+            return this.place((0, err_1.makeNilErr)(ctx, 'invalid-arg', args?.[0]));
         }
         const peg = 'string' === typeof oldpeg ?
             (0, caserange_1.caseRange)(oldpeg, start ?? 0, len ?? -1, true) :

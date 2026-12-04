@@ -84,13 +84,13 @@ func nomStyleName(name, style string, acronyms []string) (string, bool) {
 // nomAcronyms reads an acronym set: a list of concrete strings, or
 // false when the value is not one.
 func nomAcronyms(v Val) ([]string, bool) {
-	l, ok := v.(*ListVal)
+	l, ok := unpref(v).(*ListVal)
 	if !ok {
 		return nil, false
 	}
 	out := []string{}
 	for _, el := range l.peg {
-		t, ok := stringPeg(el)
+		t, ok := callText(el)
 		if !ok || "" == t {
 			return nil, false
 		}
@@ -104,7 +104,7 @@ func nomFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
 		return makeNilErrFull(ctx, "invalid-arg", f, nil, "arity", nil)
 	}
 
-	name, ok := stringPeg(args[0])
+	name, ok := callText(args[0])
 	if !ok || "" == name {
 		return makeNilErrFull(ctx, "invalid-arg", f, args[0], "name", nil)
 	}
@@ -113,7 +113,7 @@ func nomFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
 	acronyms := []string{}
 
 	if 2 <= len(args) {
-		if _, isList := args[1].(*ListVal); isList {
+		if _, isList := unpref(args[1]).(*ListVal); isList {
 			if 3 == len(args) {
 				return makeNilErrFull(ctx, "invalid-arg", f, args[2], "arity", nil)
 			}
@@ -123,7 +123,7 @@ func nomFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
 			}
 			acronyms = acr
 		} else {
-			style, ok = stringPeg(args[1])
+			style, ok = callText(args[1])
 			styled = true
 			if !ok {
 				return makeNilErrFull(ctx, "invalid-arg", f, args[1], "style", nil)
