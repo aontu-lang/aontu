@@ -429,9 +429,9 @@ plan's progress note of its task, and is the maintainer's to change.
 - **A file whole where it lands:** names are a landing's, not only a
   file's, so one file at two keys gives two sets of names and two
   bodies; one declaration at the root serves every member of a spread's
-  template, and a `$` path in such a body, having no one landing, is
-  refused `no_path` at the declaration until bodies are read at each
-  use; a map that splices a file is the file's landing and only the
+  template, and a `$` path in such a body is read at each member, the
+  member being the file's root, by ruling 107 in both engines (the
+  declaration, at no member, waits and is not refused); a map that splices a file is the file's landing and only the
   file's names land there, so a declaration the includer writes beside
   the splice, `s: { %A = 5, @"./f.aontu" }`, is refused
   `alias_not_toplevel` in both engines, as the review of the tenth pull

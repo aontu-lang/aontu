@@ -8,6 +8,23 @@ each change affects.
 
 ## Unreleased
 
+### A `$` path in a template file's declaration is read at each member
+
+Ruling 107, in both ports. A `$` path in a declaration's body, in a
+file used as a spread's template, is read at each member, the member
+being the file's root, as a `$` path in the file's own text already
+was. With `body.aontu` holding `%B = $.k` and `v: %B`, the document
+`t: {&: @"./body.aontu"}`, `t: {m: {k: 1}, n: {k: 2}}` was refused
+`no_path` at the declaration in both engines, and is
+`{"t": {"m": {"k": 1, "v": 1}, "n": {"k": 2, "v": 2}}}` in both now.
+**A document refused this way before now evaluates.** The declaration
+itself, which stands at no member, is no longer refused; a member that
+lacks `k` is `no_path` at its own `v`, framed at the `$.k` in the file.
+A body that reads another such name, a nested template and one file
+both under a key and as a template read the same way. Rows
+`rn-body-template` to `rn-body-template-refs` of
+`test/spec/root-paths.tsv` hold both engines to it.
+
 ### A bare `close()` seals what a call makes at its place
 
 #1128, ruling 121. Both ports and the definition. Ruling 98 has a bare
@@ -363,8 +380,8 @@ now. **A load under a key of a file that declares a name, refused as
 own: one name in two files is two names, and neither the including
 file's name nor the included file's reaches the other. A `$` path in a
 declaration's body reads the root of its file where the file landed, so
-one file at two keys holds two bodies; in a spread's template such a
-path is refused with `no_path` at the declaration. A head under a key
+one file at two keys holds two bodies; in a spread's template the body
+is read at each member (ruling 107, its own entry above). A head under a key
 whose file doesn't export the name is `import_not_exported`, framed at
 the head in the file that writes it, where Go framed it at the include.
 A name the including file declares beside a splice,

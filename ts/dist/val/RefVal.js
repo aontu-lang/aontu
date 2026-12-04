@@ -241,6 +241,10 @@ function member(v, part) {
     }
     return v.peg[part];
 }
+// A path of a template's file read at no member: it reads where a name's use stands.
+function memberShort(v) {
+    return v instanceof RefVal && undefined !== v.froot && v.scope().includes('&');
+}
 // A link's template reads where it lands, at the link's target, a rooted path below its root and a
 // relative one inside it (ruling 50); one that climbs past the template reads where the link is written.
 function landPaths(tmpl, base) {
@@ -430,6 +434,9 @@ class RefVal extends FeatureVal_1.FeatureVal {
     find(ctx, snap) {
         let out = undefined;
         this.waits = false;
+        if (memberShort(this)) {
+            return undefined;
+        }
         // Check if self.path starts with peg (cycle detection).
         // Element-by-element comparison avoids string join+startsWith allocations.
         // A path a held value answers reads that value, not the place around it.
@@ -697,7 +704,11 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     const staged = out.holdsStaged;
                     // The copy stands at the reference's own place, on arguments of its own: the walk writes into each.
                     const moved = ctx.path.length !== out.path.length && !out.path.includes('&');
+                    const short = memberShort(out);
                     out = out.clone(ctx, moved ? { dup: !staged, path: [...ctx.path] } : { dup: !staged });
+                    if (short) {
+                        out.again = true;
+                    }
                     if (moved) {
                         out = staged ? ownArgs(ctx, out) : out;
                         (0, Val_1.repathInstance)(out, out.path);
@@ -800,8 +811,9 @@ class RefVal extends FeatureVal_1.FeatureVal {
     // Where the written segments start: the root, the sibling scope, or the root of the file the path is written in.
     scope(at) {
         const place = at ?? this.path;
+        const member = !String(place[0]).startsWith('%');
         return undefined !== this.froot ?
-            this.froot.map((seg, i) => '&' === seg && i < place.length ? String(place[i]) : seg) :
+            this.froot.map((seg, i) => '&' === seg && i < place.length && member ? String(place[i]) : seg) :
             this.absolute ? [] : place.slice(0, Math.max(0, place.length - 1));
     }
     same(peer) {

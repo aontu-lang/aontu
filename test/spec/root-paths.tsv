@@ -151,10 +151,24 @@ rn-head-missing	errc	a: @"__FIXTURES__/rootnames/head.aontu"	import_not_exported
 rn-head-missing-frame	err	a: @"__FIXTURES__/rootnames/head.aontu"	head.aontu:1:1
 
 # A `$` path in a declaration's body reads the file's root where it
-# landed, so one file at two keys holds two bodies. In a template the
-# body has no one landing, and is refused at the declaration.
+# landed, so one file at two keys holds two bodies. In a spread's
+# template the body is read at each member, the member being the file's
+# root, as a `$` path in the file's own term is (ruling 107).
 rn-body-landings	gen	a: @"__FIXTURES__/rootnames/body.aontu"\na: k: 1\nb: @"__FIXTURES__/rootnames/body.aontu"\nb: k: 2	{"a":{"k":1,"v":1},"b":{"k":2,"v":2}}
-rn-body-template	errc	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {k: 1}}	no_path
+rn-body-template	gen	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {k: 1}}	{"t":{"m":{"k":1,"v":1}}}
+rn-body-template-two	gen	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {k: 1}, n: {k: 2}}	{"t":{"m":{"k":1,"v":1},"n":{"k":2,"v":2}}}
+rn-body-template-later	gen	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {}}\nt: m: k: 3	{"t":{"m":{"k":3,"v":3}}}
+rn-body-template-nested	gen	a: @"__FIXTURES__/rootnames/nest.aontu"\na: t: {m: {k: 1}, n: {k: 2}}	{"a":{"t":{"m":{"k":1,"v":1},"n":{"k":2,"v":2}}}}
+rn-body-template-keyed	gen	a: @"__FIXTURES__/rootnames/body.aontu"\na: k: 5\nt: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {k: 1}}	{"a":{"k":5,"v":5},"t":{"m":{"k":1,"v":1}}}
+rn-body-template-member-path	gen	z: 7\nt: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {k: $.z}}	{"t":{"m":{"k":7,"v":7}},"z":7}
+rn-body-template-member-relative	gen	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {k: .j, j: 4}}	{"t":{"m":{"j":4,"k":4,"v":4}}}
+rn-body-template-chain	gen	t: {&: @"__FIXTURES__/rootnames/chain.aontu"}\nt: {m: {k: 1}, n: {k: 2}}	{"t":{"m":{"k":1,"v":{"w":1}},"n":{"k":2,"v":{"w":2}}}}
+rn-body-template-unused	gen	t: {&: @"__FIXTURES__/rootnames/body.aontu"}	{"t":{}}
+rn-body-template-missing	errc	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {}}	no_path
+rn-body-template-missing-path	err	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {}}	Cannot resolve value at path $.t.m.v
+rn-body-template-missing-frame	err	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {}}	body.aontu:1:6
+rn-body-template-conflict	errc	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {k: 1, v: 2}}	scalar_value
+rn-body-template-refs	refs	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {k: 1}}\nz: $.t.m.v\n	2:6	{"path":["t","m","v"],"reads":[{"file":"","range":{"end":{"character":10,"line":2},"start":{"character":3,"line":2}}}],"writes":[{"file":"","range":{"end":{"character":12,"line":1},"start":{"character":11,"line":1}}},{"file":"__FIXTURES__/body.aontu","range":{"end":{"character":6,"line":0},"start":{"character":5,"line":0}}},{"file":"__FIXTURES__/body.aontu","range":{"end":{"character":5,"line":1},"start":{"character":3,"line":1}}}]}
 
 # A conflict through a file's name is framed in the file.
 rn-clash	err	a: @"__FIXTURES__/rootnames/clash.aontu"	clash.aontu:3:4
