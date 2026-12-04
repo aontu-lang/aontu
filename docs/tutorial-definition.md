@@ -12068,8 +12068,8 @@ engines answer every one as the definition does.
 
 A load reads its source in place, and the definition reads a source
 that declares a name whole wherever it lands: its declarations and
-destructures are read in its own scope under a key, in a list or in an
-arm, as at the root. A name whose body reads `$` reads the root of the
+destructure heads are read in its own scope under a key, in a list or
+in an arm, as at the root. A name whose body reads `$` reads the root of the
 landing its use stands in, so each use reads the body there
 (`Decls.landedAt`, `Decls.rootNamesIn`), and one source at two keys
 holds two readings. A destructure takes the names where it stands, so
