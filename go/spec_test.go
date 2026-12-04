@@ -103,7 +103,8 @@ func TestSpec(t *testing.T) {
 			t.Run(file+":"+name, func(t *testing.T) {
 				a := New()
 				if "include-trust.tsv" == file || "file.tsv" == file ||
-					"mod.tsv" == file || "alias.tsv" == file || "fmt.tsv" == file {
+					"mod.tsv" == file || "alias.tsv" == file || "fmt.tsv" == file ||
+					"root-paths.tsv" == file {
 					a.Trust = &TrustOptions{IncludeRoot: fixturesDir}
 				}
 				vars := specVars()

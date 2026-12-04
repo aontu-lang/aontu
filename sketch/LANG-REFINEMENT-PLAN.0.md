@@ -2562,6 +2562,61 @@ reads `$` as the file's root and ruling 34 breaks no file twice.
     heads are read in it. The other choice refused such a file with
     one code in both ports.
 
+Progress on 2026-12-04. RP1 is built in both engines and the
+reference; the definition's side is the companion task. A `$` path in
+a file included below the top reads from where the file landed. The
+include processor (`fileDepths` in `ts/src/lang.ts`, the `eachRawRef`
+pass in `aonProcessor`, `go/source.go`) stamps each `$` path of the
+loaded file with its depth below the file's root, counted as an
+instance's path counts it, a template's `&` included; the end of the
+whole parse (`rootPaths`, both ports) turns the depth into the landing
+place, `froot` on `RefVal`, and leaves a path whose file landed at the
+top absolute, so a top include and the bundled models read as before.
+A filed path is not absolute: `RefVal.scope` reads it from `froot`,
+and a parent step that would leave `froot` is `no_path`, sited where
+the file wrote it. `$$` is `global` on `RefVal`, set where the `$` rule
+meets a path already absolute, carried by `append`, and printed `$$`;
+both language servers read `$$` in a reference's text. A captured path
+keeps its spelling, and an `emit` body does not bind a filed path to
+the node. Rows: `test/spec/root-paths.tsv`, 30 rows, every answer the
+two engines agree on: the plan's table with the new answers (`v.b` is
+1 beside `a: 9`), `$$` in the entry document and in a file, nested
+includes, a template include whose two members read two landings, a
+climb past the file's root, copies out of the file and out of a
+template's member, the module shape of use case 11, a captured path,
+and two `refs` rows. The cursor fixtures `cursor_refs.aontu` and
+`cursor_refs_written.aontu` now write `$$`, which kept the rows'
+meaning, and their ranges moved by one. Use case 11's gap 5 closes:
+the module's own `$.defaults.port` reads under a nested import, and its
+check now asserts it.
+
+Choices settled in the building:
+
+- **A copy is not a landing** (the coordinator's ruling, 2026-12-04). A
+  `$` in an included file names the file's root where it landed; a copy
+  of a value out of the file keeps that reading, as a `$$` path keeps
+  the global root, and only a template's member is a fresh landing. The
+  plan's "read at each use, as a relative path in a template is" means
+  each instantiation of the template, not each copy. `froot` holds `&`
+  where the include stands in a template, read from the instance's own
+  path, and a clone or re-path that moves a path off its member fixes
+  the member there (`landing`, both ports).
+- **A file at the top keeps the absolute reading**, so a copy of a value
+  from such a file reads the root as before.
+- **A `$` path at the file's own root place**, a file that is only
+  `$.x`, reads the member of the value it defines, and is `ref` where
+  it was `no_path`.
+- **`def-path.tsv` rows lf51 to lf53** (`refs.aontu` under `r`) are now
+  `valid` in both engines; the definition's side moves them.
+
+RP2 will need the declarations and destructure heads of a file read in
+the file: an alias body hoisted to the root is stamped with its depth
+in the file, so its `$` paths need the file's landing too. RP3 will
+need a captured path and a relation's address from a filed path to
+generate `froot` joined to the segments, where `captureSpelling` now
+keeps `$.a`, and `landPaths` to count a filed path's climbs from
+`froot`.
+
 ## Part 9: language versions
 
 [#881](https://github.com/aontu-lang/aontu/issues/881) asks that each

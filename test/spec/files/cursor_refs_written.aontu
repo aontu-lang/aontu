@@ -1,9 +1,9 @@
-r: ($.top)
-s: $."top"
+r: ($$.top)
+s: $$."top"
 t: ( ( .q ) )
-q: $.top
-u: $.'top'.k
-v: $."top"."k"
+q: $$.top
+u: $$.'top'.k
+v: $$."top"."k"
 w: (
-  $.top
+  $$.top
 )

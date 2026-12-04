@@ -291,6 +291,7 @@ const TRUST_FILES = {
     // hash comparison is skipped for them rather than made through a
     // resolver that reads the working directory.
     'fmt.tsv': true,
+    'root-paths.tsv': true,
 };
 function rowOpts(row) {
     return null != row.file && true === TRUST_FILES[row.file]

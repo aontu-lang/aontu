@@ -355,8 +355,8 @@ and `--canon`) are byte-identical.
     ```
 52. Module-internal references: `probes/nested-ref/`
     (`spec: { port: $.defaults.port }`) hashes standalone, and imported
-    at a nested consumer key it is refused with `[aontu/no_path]`,
-    because `$` is the root of the importing document.
+    at a nested consumer key it evaluates, because `$` is the root of the
+    file it is written in, read where that file landed.
 
 **Version bookkeeping.**
 

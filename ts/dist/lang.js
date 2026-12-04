@@ -40,6 +40,7 @@ const ListVal_1 = require("./val/ListVal");
 const MapVal_1 = require("./val/MapVal");
 const BagVal_1 = require("./val/BagVal");
 const Val_1 = require("./val/Val");
+const walk_1 = require("./walk");
 const ctx_1 = require("./ctx");
 const err_1 = require("./err");
 const NilVal_1 = require("./val/NilVal");
@@ -824,6 +825,7 @@ help isolate the syntax error.`,
                 return opsite(new NilVal_1.NilVal({ why: 'alias_in_path' }), r, ctx, atOp(op));
             }
             if (terms[0] instanceof RefVal_1.RefVal) {
+                terms[0].global = terms[0].absolute;
                 terms[0].absolute = true;
                 terms[0].quoted = undefined !== terms[0].aliasKey;
                 return siteAt(terms[0], atOp(op));
@@ -1745,6 +1747,43 @@ function declareIdent(v) {
         v.peg.forEach(declareIdent);
     }
 }
+// How far below its file's root each `$` path of an included file stands, until the whole parse places it.
+const FILE_DEPTH = new WeakMap();
+function fileDepths(root) {
+    eachRef(root, [], (v, at) => {
+        if (v.absolute && !v.global && undefined === v.aliasKey && !FILE_DEPTH.has(v)) {
+            FILE_DEPTH.set(v, at.length);
+        }
+    });
+}
+// A `$` path in a file included below the top reads from where the file landed.
+function rootPaths(root) {
+    eachRef(root, [], (v, at) => {
+        const depth = FILE_DEPTH.get(v);
+        if (undefined !== depth && depth < at.length) {
+            v.absolute = false;
+            v.froot = at.slice(0, at.length - depth);
+        }
+        FILE_DEPTH.delete(v);
+    });
+}
+// Each reference in a parsed tree, with its place as an instance's path spells it, a template's `&` included.
+function eachRef(v, at, fn) {
+    if (v instanceof RefVal_1.RefVal) {
+        fn(v, at);
+    }
+    else if (true === v?.isMap || true === v?.isList) {
+        if (null != v.spread?.cj) {
+            eachRef(v.spread.cj, [...at, '&'], fn);
+        }
+        for (const k of Object.keys(v.peg)) {
+            eachRef(v.peg[k], [...at, k], fn);
+        }
+    }
+    else if (true === v?.isVal) {
+        (0, walk_1.walkVals)(v, (kid) => kid === v || (eachRef(kid, at, fn), false), new Set());
+    }
+}
 function includeProcessors(textExt) {
     const map = {
         // multisource's fallback for an extension no entry names, so it is
@@ -1758,7 +1797,9 @@ function includeProcessors(textExt) {
     // its frame shows the file whatever reader the resolver used.
     const source = (res, ...rest) => {
         try {
-            return parse(res, ...rest);
+            const out = parse(res, ...rest);
+            fileDepths(res.val);
+            return out;
         }
         catch (e) {
             e.includedSrc ??= res.src;
@@ -2211,6 +2252,7 @@ class Lang {
             if (null != val && true !== val.isVal) {
                 val = rawToVal(val);
             }
+            rootPaths(val);
         }
         catch (e) {
             const refused = 'include_denied' === e?.code ||

@@ -173,7 +173,7 @@ function unpref(v) {
 // substitutions is never needlessly rebuilt -- the identity test
 // `fillPlace` already relies on.
 function bindNode(v, node, ctx, fail) {
-    if (true === v?.isRef && true !== v.absolute) {
+    if (true === v?.isRef && true !== v.absolute && undefined === v.froot) {
         const found = nodeField(v, node);
         if (undefined === found) {
             fail.ref = undefined === fail.ref ? v.canon : fail.ref;

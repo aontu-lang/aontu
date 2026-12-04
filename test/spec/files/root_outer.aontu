@@ -1,0 +1,4 @@
+k: 5
+in: @"./root_inner.aontu"
+r: $.in.q
+s: $.k

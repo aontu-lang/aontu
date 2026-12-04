@@ -97,26 +97,9 @@ function rootMaps(v: any): any[] {
 }
 
 
-// The place a reference names, or none where it can't say statically:
-// a variable step, or a relative path whose place depends on where a
-// call or a template stands.
+// The place a reference names, or none where a call or a template's place decides it.
 function target(ref: any, placed: boolean): string[] | undefined {
-  if (true !== ref.absolute && !placed) {
-    return undefined
-  }
-  if (!ref.peg.every((p: any) => 'string' === typeof p)) {
-    return undefined
-  }
-  const out: string[] = []
-  for (const p of true === ref.absolute ? ref.peg : [...ref.path.slice(0, -1), ...ref.peg]) {
-    if ('.' !== p) {
-      out.push(p)
-    }
-    else if (undefined === out.pop()) {
-      return undefined
-    }
-  }
-  return out
+  return true !== ref.absolute && !placed ? undefined : ref.plainRefPath()
 }
 
 

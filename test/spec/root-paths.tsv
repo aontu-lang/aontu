@@ -1,0 +1,65 @@
+# `$` is the root of the file it is written in, and `$$` the global root:
+# part 8 of the language refinement plan, task RP1, issue #884, rulings 34
+# to 36. In an included file a `$` path reads from where the file landed:
+# the key it lands under, and each member where the include stands in a
+# spread's template. In the entry document `$` and `$$` are one.
+# Every expected value here was obtained by running both engines.
+# Columns: name<TAB>mode<TAB>src<TAB>expect
+
+# The table of the plan with the new answers. root_part.aontu holds
+# `a: 1`, `b: $.a` and `c: .a`: `$.a` reads the file's own `a` wherever
+# the file lands, and the entry document's `$.a` beside it reads its own.
+rp-top	gen	@"__FIXTURES__/root_part.aontu"	{"a":1,"b":1,"c":1}
+rp-key	gen	v: @"__FIXTURES__/root_part.aontu"	{"v":{"a":1,"b":1,"c":1}}
+rp-key-beside	gen	a: 9\nv: @"__FIXTURES__/root_part.aontu"	{"a":9,"v":{"a":1,"b":1,"c":1}}
+rp-key-entry-path	gen	a: 9\nv: @"__FIXTURES__/root_part.aontu"\nv: e: $.a	{"a":9,"v":{"a":1,"b":1,"c":1,"e":9}}
+
+# In the entry document `$` and `$$` are one.
+rp-entry-same	gen	a: 1\nb: $.a\nc: $$.a	{"a":1,"b":1,"c":1}
+rp-entry-global-member	gen	a: {b: 1}\nc: $$.a.b	{"a":{"b":1},"c":1}
+rp-entry-global-spelt	err	x: $$.q	value was: $$.q
+
+# `$$` in an included file is the entry document's root, refused where
+# nothing there answers; a file at the top reads both at the one root.
+rp-global	gen	a: 9\nv: @"__FIXTURES__/root_global.aontu"	{"a":9,"v":{"a":1,"b":1,"d":9}}
+rp-global-missing	errc	v: @"__FIXTURES__/root_global.aontu"	no_path
+rp-global-top	gen	@"__FIXTURES__/root_global.aontu"	{"a":1,"b":1,"d":1}
+
+# Each file's `$` is its own root: root_outer.aontu includes
+# root_inner.aontu under `in`, and its `$$.top` reads the entry document.
+rp-nested	gen	top: 1\nw: @"__FIXTURES__/root_outer.aontu"	{"top":1,"w":{"in":{"p":7,"q":7,"t":1},"k":5,"r":7,"s":5}}
+rp-nested-top	gen	top: 1\n@"__FIXTURES__/root_outer.aontu"	{"in":{"p":7,"q":7,"t":1},"k":5,"r":7,"s":5,"top":1}
+
+# An include in a spread's template lands at each member, so two members
+# read two landings; a template the file writes reads the file's root.
+rp-template	gen	a: 0\ns: {&: @"__FIXTURES__/root_tpl.aontu"}\ns: {m: {a: 2}, n: {a: 3}}	{"a":0,"s":{"m":{"a":2,"b":2,"c":2},"n":{"a":3,"b":3,"c":3}}}
+rp-template-landings	gen	s: {&: @"__FIXTURES__/root_member.aontu"}\ns: {m: {k: 1}, n: {k: 2}}	{"s":{"m":{"b":1,"k":1,"x":{"a":1}},"n":{"b":2,"k":2,"x":{"a":2}}}}
+rp-template-in-file	gen	a: 0\nv: @"__FIXTURES__/root_tplin.aontu"	{"a":0,"v":{"a":1,"s":{"m":{"b":1}}}}
+rp-list	gen	w: [@"__FIXTURES__/root_part.aontu"]	{"w":[{"a":1,"b":1,"c":1}]}
+rp-braces	gen	a: 5\nv: {x: 1 @"__FIXTURES__/root_part.aontu"}	{"a":5,"v":{"a":1,"b":1,"c":1,"x":1}}
+
+# A `$` path that climbs past the file's root names nothing in the file.
+rp-climb	errc	a: 2\nv: @"__FIXTURES__/root_climb.aontu"	no_path
+rp-climb-top	errc	@"__FIXTURES__/root_climb.aontu"	no_path
+rp-climb-place	err	a: 2\nv: @"__FIXTURES__/root_climb.aontu"	Cannot resolve value at path $.v.d
+
+# A copy of a value out of the landed file is no new landing: its `$`
+# paths keep reading where the file landed, and a copy out of a template's
+# member keeps reading that member. root_module.aontu is a module's shape,
+# a schema whose `$` path reads the module's own hidden defaults.
+rp-copy-whole	gen	v: @"__FIXTURES__/root_deep.aontu"\nw: $.v	{"v":{"a":1,"x":{"y":{"z":1}}},"w":{"a":1,"x":{"y":{"z":1}}}}
+rp-copy-member	gen	v: @"__FIXTURES__/root_deep.aontu"\nw: q: $.v.x	{"v":{"a":1,"x":{"y":{"z":1}}},"w":{"q":{"y":{"z":1}}}}
+rp-copy-member-root	gen	v: @"__FIXTURES__/root_deep.aontu"\nw: {a: 2, q: $.v.x}	{"v":{"a":1,"x":{"y":{"z":1}}},"w":{"a":2,"q":{"y":{"z":1}}}}
+rp-template-copy	gen	s: {&: @"__FIXTURES__/root_member.aontu"}\ns: {m: {k: 1}, n: {k: 2}}\nw: $.s.m	{"s":{"m":{"b":1,"k":1,"x":{"a":1}},"n":{"b":2,"k":2,"x":{"a":2}}},"w":{"b":1,"k":1,"x":{"a":1}}}
+rp-template-copy-deep	gen	s: {&: @"__FIXTURES__/root_member.aontu"}\ns: {m: {k: 1}, n: {k: 2}}\nw: {q: $.s.n.x}	{"s":{"m":{"b":1,"k":1,"x":{"a":1}},"n":{"b":2,"k":2,"x":{"a":2}}},"w":{"q":{"a":2}}}
+rp-module	gen	lib: hide(@"__FIXTURES__/root_module.aontu")\nsvc: $.lib.spec & {name: "checkout"}	{"svc":{"name":"checkout","port":8080}}
+rp-module-beside	gen	defaults: {port: 1}\nlib: hide(@"__FIXTURES__/root_module.aontu")\nsvc: $.lib.spec & {name: "checkout"}	{"defaults":{"port":1},"svc":{"name":"checkout","port":8080}}
+
+# A captured path keeps the spelling the file writes.
+rp-capture	gen	a: 9\nv: @"__FIXTURES__/root_capture.aontu"	{"a":9,"v":{"a":1,"q":"$.a"}}
+
+# The language servers read a file's `$` path where the file landed: the
+# reads of `v.a` hold the file's `$.a` and `.a`, and the entry
+# document's `a` has none from the file.
+rp-refs-file-member	refs	a: 9\nv: @"__FIXTURES__/root_part.aontu"\nz: $.v.a\n	2:6	{"path":["v","a"],"reads":[{"file":"","range":{"end":{"character":8,"line":2},"start":{"character":3,"line":2}}},{"file":"__FIXTURES__/root_part.aontu","range":{"end":{"character":6,"line":1},"start":{"character":3,"line":1}}},{"file":"__FIXTURES__/root_part.aontu","range":{"end":{"character":5,"line":2},"start":{"character":3,"line":2}}}],"writes":[{"file":"__FIXTURES__/root_part.aontu","range":{"end":{"character":4,"line":0},"start":{"character":3,"line":0}}}]}
+rp-refs-entry-key	refs	a: 9\nv: @"__FIXTURES__/root_part.aontu"\nz: $.v.a\n	0:0	{"path":["a"],"reads":[],"writes":[{"file":"","range":{"end":{"character":4,"line":0},"start":{"character":3,"line":0}}}]}

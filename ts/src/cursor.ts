@@ -209,7 +209,10 @@ type RefText = { end: number, spelt: string, segs: [number, number][] }
 // span is kept, an empty one standing for a step up.
 function refText(src: string, at: number): RefText {
   let p = at
-  let out = '$' === src[p] ? (p++, '$') : ''
+  let out = ''
+  while ('$' === src[p] && out.length < 2) {
+    out += src[p++]
+  }
   const segs: [number, number][] = []
   while ('.' === src[p]) {
     p++
