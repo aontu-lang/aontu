@@ -186,6 +186,12 @@ Each was found on the way to something else, and none is in an issue.
    `spread-list-include*` and `alias-import-list-element*`.
 17. **TypeScript's error frame for an included file's site prints the
    entry document's lines**, a pre-existing misframe.
+   Fixed: ruling 113; it held only where the caller gave no file
+   reader, as the shared runner and the API do, and not in the CLI.
+   TypeScript now frames with the text the parse read, as Go does, and
+   rows from `ff-conflict` of `test/spec/root-paths.tsv` pin the path,
+   the position and the file's line for each site an included file can
+   own.
 18. **A key a file lands under that the address grammar cannot spell
    refuses the file's `$` captures as `path_address`**, in both engines,
    since the grammar has no quoting: joined, `"a.b"` would have named

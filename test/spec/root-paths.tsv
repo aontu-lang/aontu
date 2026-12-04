@@ -177,3 +177,34 @@ rn-clash	err	a: @"__FIXTURES__/rootnames/clash.aontu"	clash.aontu:3:4
 # The language servers read a name in a landed file: the writes of `a.x`
 # hold the file's own `x` and the declaration its name reads.
 rn-refs-name	refs	a: @"__FIXTURES__/rootnames/c.aontu"\nz: $.a.x\n	1:6	{"path":["a","x"],"reads":[{"file":"","range":{"end":{"character":8,"line":1},"start":{"character":3,"line":1}}}],"writes":[{"file":"__FIXTURES__/c.aontu","range":{"end":{"character":5,"line":1},"start":{"character":3,"line":1}}},{"file":"__FIXTURES__/c.aontu","range":{"end":{"character":4,"line":2},"start":{"character":3,"line":2}}},{"file":"__FIXTURES__/lib.aontu","range":{"end":{"character":12,"line":0},"start":{"character":5,"line":0}}}]}
+
+# A site an included file owns is framed in the file, with the file's own
+# lines, whether or not the caller gave a reader: each row pins the path,
+# the frame's position and the line the frame shows, which the entry
+# document does not hold.
+ff-conflict	err	a: @"__FIXTURES__/fileframes/clash.aontu"\na: x: 2	Cannot unify values at path $.a.x\n
+ff-conflict-frame	err	a: @"__FIXTURES__/fileframes/clash.aontu"\na: x: 2	clash.aontu:2:4
+ff-conflict-line	err	a: @"__FIXTURES__/fileframes/clash.aontu"\na: x: 2	x: 1\n
+ff-conflict-entry-frame	err	a: @"__FIXTURES__/fileframes/clash.aontu"\na: x: 2	--> <no-file>:2:7
+ff-no-path	err	q: 1\na: @"__FIXTURES__/fileframes/nopath.aontu"	Cannot resolve value at path $.a.y\n
+ff-no-path-frame	err	q: 1\na: @"__FIXTURES__/fileframes/nopath.aontu"	nopath.aontu:2:4
+ff-no-path-line	err	q: 1\na: @"__FIXTURES__/fileframes/nopath.aontu"	y: $.nope\n
+ff-no-path-top-line	err	@"__FIXTURES__/fileframes/nopath.aontu"	y: $.nope\n
+ff-func-arg	errc	a: @"__FIXTURES__/fileframes/funcarg.aontu"	func_arg
+ff-func-arg-frame	err	a: @"__FIXTURES__/fileframes/funcarg.aontu"	funcarg.aontu:2:14
+ff-func-arg-line	err	a: @"__FIXTURES__/fileframes/funcarg.aontu"	z: 1.5 & gen(2)\n
+ff-capture	errc	"a.b": @"__FIXTURES__/fileframes/capture.aontu"	path_address
+ff-capture-frame	err	"a.b": @"__FIXTURES__/fileframes/capture.aontu"	capture.aontu:2:9
+ff-capture-line	err	"a.b": @"__FIXTURES__/fileframes/capture.aontu"	p: path($.k)\n
+ff-two-deep	err	a: @"__FIXTURES__/fileframes/outer.aontu"	Cannot unify values at path $.a.n.x\n
+ff-two-deep-frame	err	a: @"__FIXTURES__/fileframes/outer.aontu"	inner.aontu:3:4
+ff-two-deep-line	err	a: @"__FIXTURES__/fileframes/outer.aontu"	x: 2\n
+ff-member	err	t: {&: @"__FIXTURES__/fileframes/member.aontu"}\nt: {m: {}}	Cannot unify values at path $.t.m.x\n
+ff-member-frame	err	t: {&: @"__FIXTURES__/fileframes/member.aontu"}\nt: {m: {}}	member.aontu:3:4
+ff-member-line	err	t: {&: @"__FIXTURES__/fileframes/member.aontu"}\nt: {m: {}}	x: integer\n
+ff-list-member-line	err	s: [&: @"__FIXTURES__/fileframes/member.aontu"]\ns: [{}]	x: integer\n
+ff-splice	err	s: {@"__FIXTURES__/fileframes/clash.aontu"}\ns: x: 2	Cannot unify values at path $.s.x\n
+ff-splice-line	err	s: {@"__FIXTURES__/fileframes/clash.aontu"}\ns: x: 2	x: 1\n
+ff-declaration	err	a: @"__FIXTURES__/fileframes/decl.aontu"	Cannot unify values at path $.a.v.x\n
+ff-declaration-frame	err	a: @"__FIXTURES__/fileframes/decl.aontu"	decl.aontu:3:7
+ff-declaration-line	err	a: @"__FIXTURES__/fileframes/decl.aontu"	%D = {x: 1}\n

@@ -8,6 +8,18 @@ each change affects.
 
 ## Unreleased
 
+### An included file's frame shows the file's lines through the API
+
+Ruling 113, TypeScript. An error at a site an included file owns was
+framed at the right file, row and column, but when the caller gave no
+file reader, as `new Aontu().generate(src)` gives none, the lines under
+the frame were the entry document's. The CLI gives a reader, so it was
+unaffected; Go was right. The frame now shows the lines the parse read,
+for a conflict, a `no_path`, a `func_arg` in a call, a `path_address`
+capture, a file two includes deep, a template member, a spliced file and
+a declaration's body. Rows from `ff-conflict` on of
+`test/spec/root-paths.tsv` hold both engines to it.
+
 ### A list element parses alike in both ports: a destructure, an include, a spread's include
 
 Ruling 113, in both ports. Closes #518. Two list-element forms parsed
