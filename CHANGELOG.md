@@ -59,8 +59,20 @@ such a template as the sealed value it is: one by name and the one
 written in place cover each other, where the written one didn't cover
 the named one, and a sealed container whose template is open is no
 longer covered by one whose template arrives, which is
-`compat_narrowed` at the template. The JSON Schema export reads through
-the seal and writes what it wrote.
+`compat_narrowed` at the template. A sealed template that is a meet
+names no one definition, so it is compared with itself alone: against
+the same meet unsealed the answer is `undecided` (`sub_unresolved`),
+unless every term is a scalar, which a seal leaves as it was.
+
+The JSON Schema export writes the seal of a list's template, which it
+left out for one written in place too (#1162): `a: close([&: {x: number}])`
+exports its `items` with `additionalProperties: false`. A template by a
+name or a path is its definition's `$ref` beside the keywords the seal
+adds, and a recursive name is its `$ref` alone, since a seal leaves it
+open. Where no keyword says the seal, the export says so: a template
+that is a meet of names, several templates where one makes a map or a
+list, and a name met again inside its own seal are each a `close` entry
+in `lossy`, and the verdict is `lossy`.
 
 The definition holds the seal as a rider, `sealed` in
 `spec/Aontu/Syntax.lean`, since what it seals is known only once the
@@ -81,8 +93,9 @@ and both engines to 71 cases under each mode, proved exact for the
 definition. Hand-written rows hold the rest: 30 of
 `test/spec/seal.tsv` from `close-seals-a-template-by-name` on, with the
 code and what generation writes, four of `test/spec/var.tsv` for a
-variable, thirteen of `test/spec/hcanon.tsv` for the hash form, eight
-of `test/spec/subsume.tsv`, and two of `test/spec/jsonschema.tsv`. The
+variable, thirteen of `test/spec/hcanon.tsv` for the hash form,
+thirteen of `test/spec/subsume.tsv`, and 28 of
+`test/spec/jsonschema.tsv`. The
 definition decides one of the subsume rows, a sealed map whose template
 is written against the same one by name under the `values` profile, and
 `def-sealed-map-template-by-name-is-the-written-seal-by-value` of
@@ -91,6 +104,14 @@ is the first such row whose document declares a name, so the oracle
 writes that document's map without its braces now, as the path rows
 do, since neither CLI reads a braced map after a declaration. No other
 generated row changed.
+
+Three gaps this work met are filed, not closed. The definition leaves
+open a list's template that reads its key inside a name's body, where
+the name arrives under `close()` and both engines seal it (#1169). Both
+engines take a recursive name for a plain one, and seal it, where its
+use of itself sits eight levels down (#1170). And the export writes a
+path to a key the data can give as that key's declared schema, sealed
+or not, and lists no loss (#1171).
 
 ### The definition holds `index`, `outer`, a `key()` in a `replace` value and a named table's filter
 

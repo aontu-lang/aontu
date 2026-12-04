@@ -162,6 +162,12 @@ not yet built, or, where neither owns it, on the issue that tracks it:
   reader seals as it is written, before the template reaches it, so
   that one with fewer keys than the template is an error, where both
   ports give it the template's keys and seal it then (#1123);
+- a list's template that reads its member's key, by `key(0)` or a
+  `match` over it, inside a name's body, where the name arrives under
+  `close()`: the copies of the template that stand at the members
+  carry no seal here, so a member takes a key the template doesn't
+  declare, where both ports seal it, as the definition does for the
+  same body written in place (#1169);
 - two templates at one bag that share no value,
   `[&: integer] & [&: string]`: the bag with no member is `valid` here
   and generates empty, where both ports refuse the schema with

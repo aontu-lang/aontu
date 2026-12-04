@@ -11,8 +11,8 @@ and the merged pull requests stay current, and this note does not.
 
 ## Where it stands
 
-- **Shared rows generated from the definition:** 43,698 of the 55,835
-  rows in `test/spec/*.tsv` (78.3 %) are written by the oracle into the
+- **Shared rows generated from the definition:** 43,698 of the 55,866
+  rows in `test/spec/*.tsv` (78.2 %) are written by the oracle into the
   fourteen `test/spec/def-*.tsv` files, and both engines answer every
   one as the definition does. The ledger, `spec/ledger.tsv`, is empty.
   The share falls a little whenever engine work adds hand-written rows
@@ -320,7 +320,7 @@ built, and rulings 120 to 125 aren't yet.
 |---|---|---|
 | #997, ruling 97 in an arm of a choice: `v: (open() & close({x: 1})) \| string` | a conflict where it stands, as `1 & 2` is, so the arm drops out; the code is `seal_clash`, class `conflict` | both engines and the definition: built |
 | #997, what a direct meet is | only the operands of one written `&` chain, parentheses included; two maps' members at one key, and a template's `open()` over a member's `close()`, stay valid | both engines and the definition: built, the definition as the reader's rule, `Val.readSeals` in `spec/Aontu/Clash.lean` |
-| #1124, a spread's template that arrives by a name or a path under `close()` | sealed however it arrives, as a member is; `open(%T)` keeps one open | both engines and the definition: built, the definition as the rider `sealed`, which `Rider.reads` meets with `Val.arrived`, with rows sw0 on of `def-path.tsv`; the hash form writes the seal, and `subsume` compares it |
+| #1124, a spread's template that arrives by a name or a path under `close()` | sealed however it arrives, as a member is; `open(%T)` keeps one open | both engines and the definition: built, the definition as the rider `sealed`, which `Rider.reads` meets with `Val.arrived`, with rows sw0 on of `def-path.tsv`; the hash form writes the seal, `subsume` compares it, and the JSON Schema export writes it or reports it lost; #1169 is the definition's gap for a key-reading template in a name's body |
 | #1118, `upper` over a default a meet folds away | by value, ruling 113 carried to the calls on text | both engines and the definition, with rows po135 to po140 and ov114 to ov116 of `def-path.tsv` |
 | #1128, its third item: a generator beside a bare `close()` | it seals what the generator makes | both engines and the definition |
 | #1134, a field of a node inside a disjunction, in `view` | what generation writes: a default's value, or the value every arm holds | both engines, for every option that names a field |

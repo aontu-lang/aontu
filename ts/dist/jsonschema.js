@@ -19,6 +19,7 @@ const walk_1 = require("./walk");
 const top_1 = require("./val/top");
 const RecurseVal_1 = require("./val/RecurseVal");
 const vet_1 = require("./vet");
+const CloseFuncVal_1 = require("./val/CloseFuncVal");
 const vet_2 = require("./vet");
 const formatgrammar_1 = require("./formatgrammar");
 const DRAFT = 'https://json-schema.org/draft/2020-12/schema';
@@ -850,10 +851,8 @@ function fromValInner(ctx, path, v) {
         return false;
     }
     // A held reference, in a template or at a recursion, names its definition.
-    const target = true === v.isRecurse ? v.target : true === v.isRef && true === v.absolute ?
-        v.peg : undefined;
-    const ref = undefined !== target && target.every((t) => 'string' === typeof t) ?
-        refTo(ctx, target) : undefined;
+    const target = heldTarget(v);
+    const ref = undefined === target ? undefined : refTo(ctx, target);
     if (undefined !== ref) {
         return ref;
     }
@@ -1052,10 +1051,57 @@ function skipMarked(ctx, path, bag, child) {
 function spreadTerms(v) {
     return true === v.isConjunct ? v.peg.flatMap(spreadTerms) : [v];
 }
-// A bag's template as it exports: the seal on one that arrives has no keyword here (ruling 119).
+// A bag's template as it exports, read through the seal on one that arrives (ruling 119).
 function templateOf(v) {
     const cj = v.spread?.cj;
     return true === cj?.arrives ? cj.peg[0] : cj;
+}
+// Whether its bag sealed a template, written there or arriving (rulings 105 and 119).
+function templateSealed(v) {
+    const cj = v.spread?.cj;
+    return true === cj?.arrives || true === cj?.closed;
+}
+const SEAL_LOST = 'close() seals what this template makes where it is read, and JSON Schema seals only ' +
+    'a schema that declares its own properties; the schema admits keys the template does not declare';
+// The definition a held reference or a recursion names, where its path is written out.
+function heldTarget(v) {
+    const target = true === v.isRecurse ? v.target : true === v.isRef && true === v.absolute ?
+        v.peg : undefined;
+    return undefined !== target && target.every((t) => 'string' === typeof t) ? target : undefined;
+}
+// A sealed template that is no literal to read alone. A name or a path is its definition's $ref beside
+// what the seal adds, and a recursive one its $ref alone, which a seal leaves open. A term that names
+// no bag keeps its schema with the seal reported, as does a definition met again inside its own seal.
+function sealedOut(ctx, path, r) {
+    const refs = ctx.refs;
+    const target = true === r.isRef ? heldTarget(r) : undefined;
+    const def = undefined === target ? undefined : defOf(ctx, target);
+    const bag = undefined === def ? r : def.value;
+    if (true !== bag.isMap && true !== bag.isList) {
+        const out = fromVal(ctx, path, r);
+        if ((0, CloseFuncVal_1.mayBag)(bag) && 0 < Object.keys(Object(out)).length) {
+            lose(ctx, path, 'close', SEAL_LOST);
+        }
+        return out;
+    }
+    if (undefined === def) {
+        return fromVal(ctx, path, (0, CloseFuncVal_1.arrived)(refs.actx, bag));
+    }
+    const sealed = (0, RecurseVal_1.containsRecurseOf)(bag, def.target, 0, refs.root, new Set(), r.template) ? bag :
+        (0, CloseFuncVal_1.arrived)(refs.actx, bag);
+    if (sealed === bag || refs.sealing.has(def)) {
+        if (sealed !== bag) {
+            lose(ctx, path, 'close', SEAL_LOST);
+        }
+        return fromVal(ctx, path, r);
+    }
+    refs.sealing.add(def);
+    const own = plainOf(ctx, path, sealed);
+    const out = own.text === plainOf(ctx, def.path, def.value).text ? refTo(ctx, def.target) :
+        beside(ctx, [def], true === ctx.scratch ? own.schema :
+            withRiders(fromValInner(ctx, path, sealed), sealed));
+    refs.sealing.delete(def);
+    return out;
 }
 // The functions whose meaning does not depend on where they sit.
 const ISOLABLE_FUNCS = [
@@ -1103,14 +1149,14 @@ function isolable(v, level) {
 }
 // A held template that can be read alone is read as the value it is, riders
 // and all; one that cannot keeps its residue, which reports itself.
-function armOut(ctx, path, r) {
+function armOut(ctx, path, r, sealed = false) {
     if (true === r.done || !isolable(r, 0)) {
-        return fromVal(ctx, path, r);
+        return sealed ? sealedOut(ctx, path, r) : fromVal(ctx, path, r);
     }
     const a0 = scratch();
     const actx = a0.ctx({ collect: true });
     const met = a0.unify((0, utility_1.canonRiders)(r), undefined, actx);
-    return 0 < actx.err.length ? false : fromVal(ctx, path, met);
+    return 0 < actx.err.length ? false : fromVal(ctx, path, sealed ? (0, CloseFuncVal_1.arrived)(actx, met) : met);
 }
 // A spread guarded by its key, match(key(0), test, result, ..., default),
 // as its arms and default; undefined for any other spread.
@@ -1140,9 +1186,9 @@ function armTest(ctx, path, test) {
         { re: s.pattern } : {};
 }
 // What a key the arms leave unmatched may hold: nothing without a default.
-function restOut(ctx, path, def) {
+function restOut(ctx, path, def, sealed = false) {
     return undefined === def || true === def.isNil ? false :
-        true === def.isTop ? undefined : armOut(ctx, path, def);
+        true === def.isTop ? undefined : armOut(ctx, path, def, sealed);
 }
 // A key test as propertyNames, its `type: string` dropped: every key is one.
 function asNames(s) {
@@ -1262,13 +1308,22 @@ function spreadKeywords(ctx, path, declared, spr) {
 }
 // A list's spreads, each guarded by the index with its arms "0" to "n-1"
 // in order, as prefixItems and items; undefined when no term is one.
-function listKeywords(ctx, path, spr) {
+// A seal over several terms seals their meet, which no one term's schema says.
+function listKeywords(ctx, path, spr, sealed) {
     const terms = spreadTerms(spr);
     const guarded = terms.map(keyArms);
     if (guarded.every((g) => undefined === g)) {
         return undefined;
     }
     const at = [...path, '&'];
+    const each = sealed && 1 === terms.length;
+    if (sealed && !each && terms.some((t, i) => {
+        const g = guarded[i];
+        return undefined === g ? (0, CloseFuncVal_1.mayBag)(t) :
+            g.arms.some(([, r]) => (0, CloseFuncVal_1.mayBag)(r)) || (undefined !== g.def && (0, CloseFuncVal_1.mayBag)(g.def));
+    })) {
+        lose(ctx, at, 'close', SEAL_LOST);
+    }
     return terms.flatMap((t, i) => {
         const g = guarded[i];
         if (undefined === g) {
@@ -1280,8 +1335,8 @@ function listKeywords(ctx, path, spr) {
                 'spread is DROPPED');
             return [];
         }
-        const out = { prefixItems: g.arms.map(([, r]) => armOut(ctx, at, r)) };
-        const items = restOut(ctx, at, g.def);
+        const out = { prefixItems: g.arms.map(([, r]) => armOut(ctx, at, r, each)) };
+        const items = restOut(ctx, at, g.def, each);
         return [undefined === items ? out : { ...out, items }];
     });
 }
@@ -1335,19 +1390,20 @@ function fromList(ctx, path, v) {
     const els = v.peg.filter((el, i) => true !== el.isHideFunc && true !== el.isTypeFunc &&
         !skipMarked(ctx, [...path, String(i)], v, el));
     const spr = templateOf(v);
+    const sealed = templateSealed(v);
     const out = { type: 'array' };
     if (0 < els.length) {
         out.prefixItems = els.map((el) => fromVal(ctx, [...path, String(v.peg.indexOf(el))], el));
         out.minItems = els.length;
     }
     // An open list admits anything after its positions, as the meet does.
-    const shaped = null == spr ? undefined : listKeywords(ctx, path, spr);
+    const shaped = null == spr ? undefined : listKeywords(ctx, path, spr, sealed);
     if (undefined !== shaped) {
         Object.assign(out, 0 === els.length && 1 === shaped.length ? shaped[0] :
             0 === shaped.length ? {} : { allOf: shaped });
     }
     else if (null != spr) {
-        out.items = armOut(ctx, [...path, '&'], spr);
+        out.items = armOut(ctx, [...path, '&'], spr, sealed);
     }
     else if (true === v.closed) {
         out.items = false;
@@ -1393,7 +1449,9 @@ function jsonSchema(src, options) {
     }
     const ctx = {
         lossy: [],
-        refs: { root, defs: new Map(), names: new Set(), plain: new Map(), inside: [] },
+        refs: {
+            root, actx, defs: new Map(), names: new Set(), plain: new Map(), inside: [], sealing: new Set(),
+        },
     };
     const body = fromVal(ctx, anchor, node);
     // A root admitting nothing cannot carry `$schema` as `false`; `not: {}` can.

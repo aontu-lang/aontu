@@ -25,7 +25,7 @@ import { BooleanVal } from './val/BooleanVal'
 import { NullVal } from './val/NullVal'
 import { prefInnerPeg } from './val/PrefVal'
 import { walkTarget } from './val/RecurseVal'
-import { arrived } from './val/CloseFuncVal'
+import { arrived, mayBag } from './val/CloseFuncVal'
 
 
 export type SubsumeVerdict =
@@ -703,10 +703,13 @@ const sideOf = (state: SubState, general: boolean): Side => general ?
   { root: state.sroot, ctx: state.sctx as AontuContext }
 
 
-// A template sealed as it arrives is what it names, sealed as a member is (ruling 119).
+// A template sealed as it arrives is what it names, sealed as a member is (ruling 119). One that names
+// no definition stays the seal over its term, which is compared as written.
 function named(side: Side, v: any): any {
   if (true === v?.arrives) {
-    return arrived(side.ctx, named(side, v.peg[0]))
+    const inner = v.peg[0]
+    const def = named(side, inner)
+    return def !== inner ? arrived(side.ctx, def) : mayBag(inner) ? v : inner
   }
   return true === v?.isRef && undefined !== v.aliasKey ?
     (walkTarget(side.root, [v.aliasKey]) ?? v) : v

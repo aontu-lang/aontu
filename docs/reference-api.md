@@ -1854,7 +1854,13 @@ is written once, beside the fold of the members.
 **And `close()` is `additionalProperties: false`**: the one thing the
 two languages say identically, and the reason the export is worth
 having at all: the closedness an agent's output must respect crosses
-without loss.
+without loss. A sealed list seals its template too, so the `items` it
+writes carry `additionalProperties: false` at each level the seal
+reaches: `a: close([&: {x: number}])` admits no key but `x` in a
+member. A template by a name or a path is its definition's `$ref`
+beside the keywords the seal adds, as a use the meet narrowed is. A
+recursive name is its `$ref` alone, because a seal leaves a recursive
+name open.
 
 **What does not cross is REPORTED, never dropped in silence.** A
 converter that silently lost a constraint would hand its caller a schema
@@ -1890,6 +1896,7 @@ The losses, and why each is one:
 | `match(key(0), …)` with an arm testing a key other than by name or pattern | JSON Schema chooses a member's schema by its name or a pattern, so the spread is dropped |
 | `match(key(0), …)` with arms whose keys can overlap | every matching keyword applies, where `match` takes the first arm, so the spread is dropped |
 | a list's `match(key(0), …)` whose arms are not its positions in order | JSON Schema places a member by its position from the first, so the spread is dropped |
+| `close()` over a list's template written as a meet of names, over several templates where one makes a map or a list, and over a name met again inside its own seal | the seal covers what the template makes at each member, and JSON Schema seals only a schema that declares its own properties, so the schema admits keys the template doesn't declare |
 | residue: a reference by a relative path or into a list, a waiting call, a nil the engine minted, a template that reaches its own key or a path outside itself | not a property constraint at all; guessing one would be inventing a promise |
 
 A rider's record is not on the list. A `meta()` or `ident()`

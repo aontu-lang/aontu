@@ -518,10 +518,13 @@ function identical(g, s) {
 const sideOf = (state, general) => general ?
     { root: state.groot, ctx: state.gctx } :
     { root: state.sroot, ctx: state.sctx };
-// A template sealed as it arrives is what it names, sealed as a member is (ruling 119).
+// A template sealed as it arrives is what it names, sealed as a member is (ruling 119). One that names
+// no definition stays the seal over its term, which is compared as written.
 function named(side, v) {
     if (true === v?.arrives) {
-        return (0, CloseFuncVal_1.arrived)(side.ctx, named(side, v.peg[0]));
+        const inner = v.peg[0];
+        const def = named(side, inner);
+        return def !== inner ? (0, CloseFuncVal_1.arrived)(side.ctx, def) : (0, CloseFuncVal_1.mayBag)(inner) ? v : inner;
     }
     return true === v?.isRef && undefined !== v.aliasKey ?
         ((0, RecurseVal_1.walkTarget)(side.root, [v.aliasKey]) ?? v) : v;

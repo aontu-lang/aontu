@@ -4319,22 +4319,29 @@ until the phase that encodes it lands.
    marked as arriving around the template. The hash form writes that
    seal, so a template of one level by name and the same one written
    in place share a hash, and `subsume` compares it as the sealed value
-   it is. Rows
+   it is, a sealed meet with itself alone. The JSON Schema export
+   writes the seal of a list's template, written in place or arriving,
+   and reports it lost where no keyword says it (#1162). Rows
    sw0 to sw212 of `test/spec/def-path.tsv` hold the three to 71 cases
    under each mode, with hand-written rows of `test/spec/seal.tsv`,
    `var.tsv`, `hcanon.tsv`, `subsume.tsv` and `jsonschema.tsv`. It
    changes what documents in use admit and the hash of such a
-   document. The probes also found, each older than the ruling: two
+   document. The probes also found: two
    templates at one bag that share no value, which both ports refuse
    with no member and the definition admits empty (#1164, for a
-   ruling); the JSON Schema export, which loses the seal on a list's
-   template (#1162); the hash form, which doesn't read back as itself
+   ruling); the hash form, which doesn't read back as itself
    for a member held open under `close()` or a sealed template with a
    level beneath (#1163); a list's template that names no declaration,
    which `hash` pins and `subsume` compares (#1165); `closed` naming
-   the element where the template is a `close()` call (#1166); and
+   the element where the template is a `close()` call (#1166);
    TypeScript's `trim --check`, which throws on a document that
-   declares a name (#1161).
+   declares a name (#1161); a list's template that reads its key
+   inside a name's body, which the definition leaves open where the
+   name arrives under `close()` and both ports seal (#1169); a
+   recursive name whose use of itself sits eight levels down, which
+   both ports take for a plain one and seal (#1170); and a path to a
+   key the data can give, which the export writes as that key's
+   declared schema, sealed or not, with no loss (#1171, for a ruling).
 120. **A call on text over a default a meet folds away.** Raised by
    #1118 while building ruling 113. `upper` refuses a default:
    `x: upper($.p)` over `p: *"a"` is an error in all three, and so it
