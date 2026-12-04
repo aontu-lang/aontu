@@ -185,6 +185,15 @@ rn-body-template-missing-frame	err	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\
 rn-body-template-conflict	errc	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {k: 1, v: 2}}	scalar_value
 rn-body-template-refs	refs	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {k: 1}}\nz: $.t.m.v\n	2:6	{"path":["t","m","v"],"reads":[{"file":"","range":{"end":{"character":10,"line":2},"start":{"character":3,"line":2}}}],"writes":[{"file":"","range":{"end":{"character":12,"line":1},"start":{"character":11,"line":1}}},{"file":"__FIXTURES__/body.aontu","range":{"end":{"character":6,"line":0},"start":{"character":5,"line":0}}},{"file":"__FIXTURES__/body.aontu","range":{"end":{"character":5,"line":1},"start":{"character":3,"line":1}}}]}
 
+# A literal `"&"` key is no template marker and a quoted `"%t"` key is no
+# hoisted name: a file read at either, or as a template under either,
+# resolves where it lands.
+rn-body-literal-amp	gen	"&": @"__FIXTURES__/root_member.aontu"\n"&": {k: 1}	{"&":{"b":1,"k":1,"x":{"a":1}}}
+rn-body-literal-amp-name	gen	"&": @"__FIXTURES__/rootnames/body.aontu"\n"&": {k: 1}	{"&":{"k":1,"v":1}}
+rn-body-literal-amp-template	gen	"&": {&: @"__FIXTURES__/rootnames/body.aontu"}\n"&": {m: {k: 1}}	{"&":{"m":{"k":1,"v":1}}}
+rn-body-quoted-key	gen	"%t": {&: @"__FIXTURES__/root_member.aontu"}\n"%t": {m: {k: 1}}	{"%t":{"m":{"b":1,"k":1,"x":{"a":1}}}}
+rn-body-quoted-key-name	gen	"%t": {&: @"__FIXTURES__/rootnames/body.aontu"}\n"%t": {m: {k: 1}, n: {k: 2}}	{"%t":{"m":{"k":1,"v":1},"n":{"k":2,"v":2}}}
+
 # A conflict through a file's name is framed in the file.
 rn-clash	err	a: @"__FIXTURES__/rootnames/clash.aontu"	clash.aontu:3:4
 

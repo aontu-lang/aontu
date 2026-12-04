@@ -11,6 +11,7 @@ exports.member = member;
 exports.pendingMarkWrapper = pendingMarkWrapper;
 const utility_1 = require("../utility");
 const type_1 = require("../type");
+const aliasname_1 = require("../aliasname");
 const err_1 = require("../err");
 const RecurseVal_1 = require("./RecurseVal");
 const SealVal_1 = require("./SealVal");
@@ -241,9 +242,9 @@ function member(v, part) {
     }
     return v.peg[part];
 }
-// A path of a template's file read at no member: it reads where a name's use stands.
+// A path of a template's file in a name a landing hoisted: it reads where the name's use stands.
 function memberShort(v) {
-    return v instanceof RefVal && undefined !== v.froot && v.scope().includes('&');
+    return v instanceof RefVal && undefined !== v.froot && v.froot.includes('&') && (0, aliasname_1.landedName)(v.path);
 }
 // A link's template reads where it lands, at the link's target, a rooted path below its root and a
 // relative one inside it (ruling 50); one that climbs past the template reads where the link is written.
@@ -286,7 +287,7 @@ function landedAt(ctx, tmpl, to) {
     }, new Set());
     return out;
 }
-const aliasname_1 = require("../aliasname");
+const aliasname_2 = require("../aliasname");
 const rider_1 = require("../rider");
 const IdentFuncVal_1 = require("./IdentFuncVal");
 class RefVal extends FeatureVal_1.FeatureVal {
@@ -811,7 +812,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
     // Where the written segments start: the root, the sibling scope, or the root of the file the path is written in.
     scope(at) {
         const place = at ?? this.path;
-        const member = !String(place[0]).startsWith('%');
+        const member = !(0, aliasname_1.landedName)(place);
         return undefined !== this.froot ?
             this.froot.map((seg, i) => '&' === seg && i < place.length && member ? String(place[i]) : seg) :
             this.absolute ? [] : place.slice(0, Math.max(0, place.length - 1));
@@ -846,13 +847,13 @@ class RefVal extends FeatureVal_1.FeatureVal {
     get aliasKey() {
         return this.absolute && !this.quoted && 1 === this.peg.length &&
             'string' === typeof this.peg[0] &&
-            aliasname_1.ALIAS_NAME_RE.test((0, aliasname_1.aliasBareName)(this.peg[0])) ?
+            aliasname_2.ALIAS_NAME_RE.test((0, aliasname_2.aliasBareName)(this.peg[0])) ?
             this.peg[0] : undefined;
     }
     // What the source spells: the key without its scope.
     get aliasName() {
         const key = this.aliasKey;
-        return undefined === key ? undefined : (0, aliasname_1.aliasBareName)(key);
+        return undefined === key ? undefined : (0, aliasname_2.aliasBareName)(key);
     }
     // THE REFERENCE'S OWN SPELLING: the alias name, or the path. This is
     // the reference's identity (the snapshot key of a ref spread, the

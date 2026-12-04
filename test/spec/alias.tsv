@@ -451,6 +451,13 @@ alias-import-list-element-frame	err	a: [{ %uint8 } = @"__FIXTURES__/alias_export
 alias-import-list-element-unexported	err	a: [{ %secret } = @"__FIXTURES__/alias_exports.aontu"]	Cannot resolve value at path $.a.0.%secret\n
 alias-import-list-element-index	err	a: [1, { %uint8 } = @"__FIXTURES__/alias_exports.aontu", 2]	Cannot resolve value at path $.a.1.%uint8\n
 alias-import-root-list-element	err	[{ %uint8 } = @"__FIXTURES__/alias_exports.aontu"]	Cannot resolve value at path $.0.%uint8\n
+
+# The wildcard head takes every name, so it is refused under its own spelling.
+alias-import-list-element-wild	errc	a: [{ % } = @"__FIXTURES__/alias_exports.aontu"]	alias_not_toplevel
+alias-import-list-element-wild-path	err	a: [{ % } = @"__FIXTURES__/alias_exports.aontu"]	Cannot resolve value at path $.a.0.%\n
+alias-import-list-element-wild-frame	err	a: [{ % } = @"__FIXTURES__/alias_exports.aontu"]	--> <no-file>:1:5
+alias-import-list-element-wild-index	err	a: [1, { % } = @"__FIXTURES__/alias_exports.aontu", 2]	Cannot resolve value at path $.a.1.%\n
+alias-import-root-list-element-wild	err	[{ % } = @"__FIXTURES__/alias_exports.aontu"]	Cannot resolve value at path $.0.%\n
 # RENAMING IS BOTH SIDES SPELLED: `%local: %remote` binds the name the
 # other file publishes under the name this file wants, which is the
 # only answer to two files publishing one name.

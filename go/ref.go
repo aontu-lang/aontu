@@ -707,7 +707,7 @@ func (rv *RefVal) heldSelf(ctx *Ctx) bool {
 // A path of a template's file read at no member: it reads where a name's use stands.
 func memberShort(v Val) bool {
 	rv, ok := v.(*RefVal)
-	return ok && rv.filed && slices.Contains(rv.scope(rv.path), "&")
+	return ok && rv.filed && slices.Contains(rv.froot, "&") && landedName(rv.path)
 }
 
 func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
@@ -1130,7 +1130,7 @@ func eachPart(root Val, visit func(Val)) {
 // Where the written segments start: the root, the sibling scope, or the root of the file the path is written in.
 func (rv *RefVal) scope(place []string) []string {
 	if rv.filed {
-		member := 0 < len(place) && !strings.HasPrefix(place[0], "%")
+		member := !landedName(place)
 		out := cp(rv.froot)
 		for i, seg := range out {
 			if "&" == seg && i < len(place) && member {

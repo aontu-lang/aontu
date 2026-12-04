@@ -28,6 +28,12 @@ const ALIAS_SCOPE = '@'
 // THE ENGINE'S KEY NAMESPACE, refused to a source key.
 const RESERVED_KEY_PREFIX = '\u0000aontu_'
 
+const LANDED = '\u0000'
+
+function landedName(place: string[]): boolean {
+  return 0 < place.length && String(place[0]).includes(LANDED)
+}
+
 // `export(...)` is read as a pair, its value under a key that changes
 // with each declaration, so a field of that name is the document's.
 const EXPORT_DECL_NAME = 'export'
@@ -70,7 +76,7 @@ function aliasSetItems(text: string): AliasBind[] | undefined {
   }
   return Array.from(text.matchAll(ALIAS_ITEMS_RE),
     (m) => ({ local: m[1], remote: m[2] ?? m[1] }))
-} /* node:coverage ignore next 22 */
+} /* node:coverage ignore next 24 */
 
 
 export {
@@ -80,9 +86,11 @@ export {
   ALIAS_SET,
   ALIAS_SHORTHAND_RE,
   EXPORT_DECL_NAME,
+  LANDED,
   RESERVED_KEY_PREFIX,
   exportHoldKey,
   isExportHoldKey,
+  landedName,
   aliasScopedKey,
   aliasBareName,
   aliasPathSegment,

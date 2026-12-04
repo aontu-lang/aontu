@@ -475,10 +475,13 @@ plan's progress note of its task, and is the maintainer's to change.
   at the `$` path in the file; the hoisted declaration, which stands at
   no member, waits and is never reported, a template with no members
   answering `{}`; that a path stands at no member is read from its
-  place's first segment being a hoisted `%` name, a structural signal
-  rather than a mark; a destructure as a list element is refused at
+  place's first segment being a name a landing hoisted, spelled with
+  the landed separator, a structural signal rather than a mark, a `%`
+  prefix or an `&` segment, so a quoted `"%t"` key and a literal `"&"`
+  key stay keys; a destructure as a list element is refused at
   `$.a.0.%uint8`, the first name it takes, framed at the head, where
-  TypeScript once said `$.a.0.{%uint8}.%uint8`; a file under a map in
+  TypeScript once said `$.a.0.{%uint8}.%uint8`, and the wildcard head
+  at `$.a.0.%`, its own spelling, where TypeScript threw; a file under a map in
   a root list is refused at that map's element, `$.1.a.%A`; Go's order
   of a map's names, its own after a splice's, was a structural
   divergence ruling 106 surfaced, and is fixed rather than recorded; an

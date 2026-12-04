@@ -228,6 +228,7 @@ import {
   ALIAS_SET,
   ALIAS_SHORTHAND_RE,
   EXPORT_DECL_NAME,
+  LANDED,
   RESERVED_KEY_PREFIX,
   exportHoldKey,
   aliasBareName,
@@ -1744,7 +1745,8 @@ help isolate the syntax error.`,
   }
 
 
-  // A destructure head as a list element stands below the root, refused there under the first name it takes.
+  // A destructure head as a list element stands below the root, refused there under the first name it
+  // takes; the wildcard, which takes them all, under its own spelling.
   const headBelowTop =
     (name: string, head: any, rule: Rule, ctx: JsonicContext): Val => {
       const at = [...(rule.k?.path ?? []), '' + rule.node.length]
@@ -1984,7 +1986,7 @@ help isolate the syntax error.`,
           const kr = keyRefusalOf(ktkn, rule.o1)
           const heads: AliasBind[] | undefined = ktkn?.use?.aontu_import
           if (undefined !== heads) {
-            rule.node.push(headBelowTop(heads[0].local, ktkn, rule, ctx))
+            rule.node.push(headBelowTop(heads[0]?.local ?? '%', ktkn, rule, ctx))
             return undefined
           }
           if (null == v) {
@@ -2296,7 +2298,6 @@ function filedPaths(root: Val): { ref: RefVal, at: string[] }[] {
 const FILE_ROOTS = new WeakSet<object>()
 // The names a splice brought into a map from a file; unset where the map is a file's own root.
 const LANDED_KEYS = new WeakMap<object, string[]>()
-const LANDED = '\u0000'
 
 function declaringMaps(v: any): any[] {
   return true === v?.isMap ? [v] :

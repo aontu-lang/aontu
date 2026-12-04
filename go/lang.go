@@ -603,7 +603,11 @@ func elemSpread(r *jsonic.Rule, ctx *jsonic.Context) {
 			if m, ok := list[len(list)-1].(map[string]any); ok {
 				key, _ := r.U["key"].(string)
 				if binds, ok := importBindsOf(r.O0); ok {
-					list[len(list)-1] = headBelowTop(binds[0].local, r.O0)
+					name := "%"
+					if 0 < len(binds) {
+						name = binds[0].local
+					}
+					list[len(list)-1] = headBelowTop(name, r.O0)
 					return
 				}
 				// An element is a value position, so the prefix form applies.
@@ -642,7 +646,8 @@ func elemSpread(r *jsonic.Rule, ctx *jsonic.Context) {
 	list[len(list)-1] = &listSpread{val: sv}
 }
 
-// A destructure head as a list element stands below the root, refused there under the first name it takes.
+// A destructure head as a list element stands below the root, refused there under the first name it
+// takes; the wildcard, which takes them all, under its own spelling.
 func headBelowTop(name string, head *jsonic.Token) map[string]any {
 	en := newNil("alias_not_toplevel")
 	en.site.sp = head.SI

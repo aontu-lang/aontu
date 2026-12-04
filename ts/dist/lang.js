@@ -1389,7 +1389,8 @@ help isolate the syntax error.`,
             : key_token.src; // Was number, use original text
         r.u.key = key;
     };
-    // A destructure head as a list element stands below the root, refused there under the first name it takes.
+    // A destructure head as a list element stands below the root, refused there under the first name it
+    // takes; the wildcard, which takes them all, under its own spelling.
     const headBelowTop = (name, head, rule, ctx) => {
         const at = [...(rule.k?.path ?? []), '' + rule.node.length];
         const nv = siteAt(addsite(new NilVal_1.NilVal({ why: 'alias_not_toplevel' }), rule, ctx), tokenSite(head));
@@ -1595,7 +1596,7 @@ help isolate the syntax error.`,
                 const kr = keyRefusalOf(ktkn, rule.o1);
                 const heads = ktkn?.use?.aontu_import;
                 if (undefined !== heads) {
-                    rule.node.push(headBelowTop(heads[0].local, ktkn, rule, ctx));
+                    rule.node.push(headBelowTop(heads[0]?.local ?? '%', ktkn, rule, ctx));
                     return undefined;
                 }
                 if (null == v) {
@@ -1866,7 +1867,6 @@ function filedPaths(root) {
 const FILE_ROOTS = new WeakSet();
 // The names a splice brought into a map from a file; unset where the map is a file's own root.
 const LANDED_KEYS = new WeakMap();
-const LANDED = '\u0000';
 function declaringMaps(v) {
     return true === v?.isMap ? [v] :
         true === v?.isConjunct ? v.peg.flatMap(declaringMaps) :
@@ -1889,7 +1889,7 @@ function landNames(root) {
         if (0 === keys.length) {
             continue;
         }
-        const names = new Map(keys.map((k) => [k, k + LANDED + at.join(LANDED)]));
+        const names = new Map(keys.map((k) => [k, k + aliasname_1.LANDED + at.join(aliasname_1.LANDED)]));
         eachRef(root, [], (v, place) => {
             const to = names.get(v.aliasKey);
             if (undefined !== to && at.every((seg, i) => seg === place[i])) {

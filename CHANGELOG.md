@@ -21,9 +21,14 @@ was. With `body.aontu` holding `%B = $.k` and `v: %B`, the document
 itself, which stands at no member, is no longer refused; a member that
 lacks `k` is `no_path` at its own `v`, framed at the `$.k` in the file.
 A body that reads another such name, a nested template and one file
-both under a key and as a template read the same way. Rows
-`rn-body-template` to `rn-body-template-refs` of
-`test/spec/root-paths.tsv` hold both engines to it.
+both under a key and as a template read the same way. That a body
+stands at no member is read from its place, a name a landing hoisted,
+not from a `%` prefix or an `&` segment, so a quoted `"%t"` key and a
+literal `"&"` key stay keys: a file read at either, or as a template
+under either, resolves where it lands. Rows `rn-body-template` to
+`rn-body-template-refs`, `rn-body-literal-amp*` and
+`rn-body-quoted-key*` of `test/spec/root-paths.tsv` hold both engines
+to it.
 
 ### The web playground carries the current engine
 
@@ -68,8 +73,11 @@ takes the file as its value, and each element of the spread reads the
 file as a template member, its names with it. A destructure as a list
 element stands below the root: TypeScript read its head as a plain key,
 `{ %uint8 }`, and both ports now refuse it `alias_not_toplevel` at
-`$.a.0.%uint8`, under the first name it takes, framed at the head. Rows
-`alias-import-list-element*` and `alias-import-root-list-element` of
+`$.a.0.%uint8`, under the first name it takes, framed at the head; the
+wildcard head, `a: [{ % } = @"./types.aontu"]`, which takes every name,
+at `$.a.0.%`, under its own spelling, where TypeScript threw and Go
+answered `internal`. Rows `alias-import-list-element*` and
+`alias-import-root-list-element*` of
 `test/spec/alias.tsv` and `spread-list-include*` and
 `spread-list-pair-include*` of `test/spec/spread-list.tsv` hold both
 engines to it.

@@ -623,6 +623,11 @@ func placeRootPath(rv *RefVal, at []string) {
 
 const landedSep = "\x00"
 
+// A landed file's names are renamed k + landedSep + at: a key that holds it was hoisted.
+func landedName(place []string) bool {
+	return 0 < len(place) && strings.Contains(place[0], landedSep)
+}
+
 func declaringMaps(v Val) []*MapVal {
 	switch n := v.(type) {
 	case *MapVal:

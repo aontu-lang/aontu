@@ -3120,6 +3120,8 @@ Questions 109 and 110, the splice host, a `$..a` address and the global address 
 → A later phase (Recommended)
 Findings F16, F17, F19 and the absent `why` row for a filed path (92, 101)
 → Fix them in the next engine PR (Recommended)
+```
+
 ## 2026-12-04 18:34:43 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
 
 ```text

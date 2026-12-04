@@ -19,6 +19,7 @@ import {
 } from '../type'
 
 import { AontuContext } from '../ctx'
+import { landedName } from '../aliasname'
 
 import { makeNilErr } from '../err'
 import { RecurseVal, containsRecurseOf, declaration, throughRider, throughWrap } from './RecurseVal'
@@ -303,9 +304,9 @@ function member(v: any, part: any): any {
 }
 
 
-// A path of a template's file read at no member: it reads where a name's use stands.
+// A path of a template's file in a name a landing hoisted: it reads where the name's use stands.
 function memberShort(v: any): boolean {
-  return v instanceof RefVal && undefined !== v.froot && v.scope().includes('&')
+  return v instanceof RefVal && undefined !== v.froot && v.froot.includes('&') && landedName(v.path)
 }
 
 
@@ -967,7 +968,7 @@ class RefVal extends FeatureVal {
   // Where the written segments start: the root, the sibling scope, or the root of the file the path is written in.
   scope(at?: string[]): string[] {
     const place = at ?? this.path
-    const member = !String(place[0]).startsWith('%')
+    const member = !landedName(place)
     return undefined !== this.froot ?
       this.froot.map((seg: string, i: number) => '&' === seg && i < place.length && member ? String(place[i]) : seg) :
       this.absolute ? [] : place.slice(0, Math.max(0, place.length - 1))
