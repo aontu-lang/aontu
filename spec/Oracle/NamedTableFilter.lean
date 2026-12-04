@@ -9,13 +9,11 @@ open Case
 table is named, as where it's written in place (decision 111, ruling 87):
 a table that is an `emit(_, t)` call and one that is a map, a condition
 that climbs to a sibling, a bound over a sibling a hole fills from each
-node, in an `emit(_, t)` table only, since both engines take any data
-where a map table's hole fills it, and a climb that names nothing. A table that holds such a filter
+node, and a climb that names nothing, a named map table's hole and node
+path among `namedTableMapCases`. A table that holds such a filter
 stays as written as a whole (ruling 88), so a node path beside it, a
 `filter` that is a body element, and one in another element read where
-the output lands, written in place and named, a node path only in an
-`emit(_, t)` table, since both engines refuse one in a named map table
-as `no_path` wherever it stands. Each document comes with
+the output lands, written in place and named. Each document comes with
 the data the definition generates and with data it refuses. The checker
 reads no `filter`, so they carry no theorem. -/
 def namedTableFilterCases : List (Decls × Val × Data) :=
