@@ -290,7 +290,7 @@ const hints: Record<string, string> = {
   // released engine raised keeps its meaning.
   refer_address: 'The refer() function was renamed relate(), so this code is retired and\nnothing raises it. relate() refuses a value that is not a tree address\nas rel_address, and a document that still calls refer() is refused as\nunknown_function.',
 
-  path_address: 'This is not a tree address, so it cannot be a path value. An address\nis `$.a.b` from the document root, or `.b` from the sibling scope with\none more leading dot per parent step -- the grammar path() captures.\nString text with no anchor converts as RELATIVE, and a string\nconverts ONLY through the call\'s own argument.\n \nExamples:\n  d: path("$.services.auth") -> path($.services.auth) # A converted string;\n  d: path("auth")           -> path(.auth)  # ... anchorless text is relative;\n  d: path("a..b")           -> nil   # ... but this spells nothing;\n  d: path("$")              -> nil   # ... and the root is not addressable.',
+  path_address: 'This is not a tree address, so it cannot be a path value. An address\nis `$.a.b` from the document root, or `.b` from the sibling scope with\none more leading dot per parent step -- the grammar path() captures.\nString text with no anchor converts as RELATIVE, and a string\nconverts ONLY through the call\'s own argument.\nIn an included file a `$` capture spells the file\'s landing too, so a\nlanding key the grammar cannot spell, `"a.b": @"f.aontu"`, refuses the\ncapture: joined, the address would name another node.\n \nExamples:\n  d: path("$.services.auth") -> path($.services.auth) # A converted string;\n  d: path("auth")           -> path(.auth)  # ... anchorless text is relative;\n  d: path("a..b")           -> nil   # ... but this spells nothing;\n  d: path("$")              -> nil   # ... and the root is not addressable.',
 
   rel_unresolved: 'A relate() address names no node in this evaluation. Within one\nevaluation the document-set is fixed, so a link to nothing is an error\nrather than something to resolve later: check the spelling, or add the\nnode it was meant to reach. A relative address that climbs off the top\nof the tree lands here too.\n \nExamples:\n  p: {}\n  q: relate() & path($.p)       -> {..}  # $.p is a node;\n  q: relate() & path($.nosuch)  -> nil   # ... $.nosuch is not.',
   refer_unresolved: 'A name that has to be a node of this document names none: an endpoint\ngiven to `aontu reaches`, or the root given to a tree view. Check the\nspelling against the nodes the note lists. A link whose address names\nno node answers rel_unresolved.',
@@ -844,9 +844,8 @@ const hints: Record<string, string> = {
     'document. A nested `x: { %a = 1 }` is refused because `%a` resolves\n' +
     'from the root: the declaration would be erased from the output,\n' +
     'being a declaration, and still unreachable by any reference, not\n' +
-    'being at the root. Where the declaration LANDS decides this, not\n' +
-    'where it was written, so an include spliced at the root may declare\n' +
-    'one and an include taken as a value may not.\n' +
+    'being at the root. An included file is whole where it lands: its\n' +
+    'own declarations are read in it wherever it is placed.\n' +
     'To name a shape where it is used, write the declaration as a VALUE\n' +
     'prefix instead: `x: %a = 1` is accepted at any depth, leaves the\n' +
     'value alone, and declares `%a` for the document. Aliases need a map-root document; wrap a root list in a field.',
@@ -975,6 +974,14 @@ const hints: Record<string, string> = {
     'version it was deprecated in. Nothing refuses: a deprecation is a\n' +
     'warning and never changes a verdict.',
 
+  'file_root_path':
+    'A `$` path in a file that the run includes below the top. `$` is the\n' +
+    'root of the file it is written in, so the path reads from the place the\n' +
+    'file landed, where before it read the entry document\'s root. Nothing is\n' +
+    'refused: this names each such path once, so a file written for the old\n' +
+    'reading can be checked. Write `$$` where the entry document\'s root is\n' +
+    'meant.',
+
   'pref_not_instance':
     'The preferred value is not repeated among the remaining\n' +
     'alternatives of its disjunction. Nothing is refused and the\n' +
@@ -1057,6 +1064,7 @@ const codeClasses: Record<string, string> = {
   sub_no_witness: 'compat',
   deprecated: 'compat',
   pref_not_instance: 'compat',
+  file_root_path: 'compat',
 
   // G7 phase 5 -- the overlay patch verb: an assignment that is not
   // <path>=<value>. Class `parse`, because what is malformed IS

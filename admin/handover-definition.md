@@ -331,8 +331,8 @@ under 97, and the rest as rulings 119 to 125. Rulings 97 and 119 to
 ## What the maintainer ruled on 2026-12-04
 
 Building rulings 119 to 121 left five questions, ruled on 2026-12-04
-and in the plan's §7 as rulings 128 to 132. The second went otherwise
-than recommended. None is built yet.
+and in the plan's §7 as rulings 128 to 130, 133 and 134. The second
+went otherwise than recommended. None is built yet.
 
 | Question | Ruled | Who moves |
 |---|---|---|

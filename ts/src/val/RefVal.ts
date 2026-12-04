@@ -303,11 +303,11 @@ function member(v: any, part: any): any {
 }
 
 
-// A link's template reads where it lands, at the link's target, an absolute path below its root and a
+// A link's template reads where it lands, at the link's target, a rooted path below its root and a
 // relative one inside it (ruling 50); one that climbs past the template reads where the link is written.
 function landPaths(tmpl: Val, base: string[]): void {
   walkVals(tmpl, (t: any) => {
-    if (true === t.isRef && t.absolute) {
+    if (true === t.isRef && (t.absolute || undefined !== t.froot)) {
       t.lands = t.lands || t !== tmpl
     }
     else if (true === t.isRef) {

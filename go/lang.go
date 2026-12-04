@@ -50,6 +50,10 @@ type publishedKeys []string
 
 const importDeclsKey = reservedKeyPrefix + "importdecls"
 const importMergeKey = reservedKeyPrefix + "importmerge"
+const fileRootKey = reservedKeyPrefix + "fileroot"
+
+// landedKeysKey holds the names a splice brought into a map from a file.
+const landedKeysKey = reservedKeyPrefix + "landedkeys"
 
 // The name bound here, and the one the other file publishes.
 type aliasBind struct {
@@ -79,6 +83,7 @@ type importDecl struct {
 	key   string
 	binds []aliasBind
 	url   string
+	file  string
 	sp    int
 	src   string
 }
@@ -330,6 +335,10 @@ help isolate the syntax error.`,
 				case []string:
 					vl, _ := val.([]string)
 					return appendNew(pl, vl...)
+				case bool:
+					// A mark set again by a later include stays a mark.
+					vb, _ := val.(bool)
+					return pl || vb
 				case []Val:
 					vl, _ := val.([]Val)
 					return slices.Concat(pl, vl)
@@ -740,7 +749,7 @@ func liftImported(ctx *jsonic.Context, iv Val) (published, declared []string) {
 		addAliasHoist(ctx, k, mv.peg[k])
 		mv.remove(k)
 	}
-	mv.aliasKeys, mv.exportKeys = nil, nil
+	mv.aliasKeys, mv.exportKeys, mv.landedKeys = nil, nil, nil
 	return published, declared
 }
 
@@ -774,6 +783,9 @@ func notExported(im importDecl, name string) *NilVal {
 	nv := newNil("import_not_exported")
 	nv.site.sp = im.sp
 	nv.setSrctext(im.src)
+	if "" != im.file {
+		nv.setSrcurl(im.file)
+	}
 	nv.details = map[string]string{"name": name}
 	return nv
 }
@@ -1399,7 +1411,7 @@ func trackOrder(r *jsonic.Rule, ctx *jsonic.Context) {
 	} else if binds, ok := importBindsOf(r.O0); ok {
 		ims, _ := m[importDeclsKey].([]importDecl)
 		m[importDeclsKey] = append(ims, importDecl{
-			key: key, binds: binds, url: srcURL(ctx),
+			key: key, binds: binds, url: srcURL(ctx), file: nestedURL(ctx),
 			sp: r.O0.SI, src: r.O0.Src})
 	} else if r.U["optional"] != true &&
 		(r.Child == nil || r.Child.Name != "multisource") {
@@ -2551,6 +2563,8 @@ func asValDepth(node any, depth int) Val {
 		if ek, ok := n[exportKeysKey].(publishedKeys); ok {
 			mv.exportKeys = ek
 		}
+		mv.fileRoot = true == n[fileRootKey]
+		mv.landedKeys, _ = n[landedKeysKey].([]string)
 		if p, ok := n[posKey].(int); ok {
 			mv.site.sp = p
 		}

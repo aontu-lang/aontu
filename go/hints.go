@@ -162,7 +162,7 @@ var hints = map[string]string{
 	"inverse_name":             "The argument to inverse() is not a relation name. The mirroring\npredicate is a D-1 name -- a letter or `_`, then letters, digits,\n`_` or `-` -- spelled bare or quoted.\n \nExamples:\n  inverse(dependedOnBy)  -> inverse  # A name;\n  inverse(\"dep-on\")     -> inverse  # ... quoted when hyphenated;\n  inverse(1)             -> nil      # ... a number is not a name.",
 	"rel_address":              "A relate() field holds tree addresses: one path value, a list of path\nvalues, or a map whose leaves are path values. A bare string is never\nan address — `path(\"...\")` is the one conversion — and this value can\nnever be one.\n \nExamples:\n  dependsOn: relate() & [path($.ledger)]  -> {..}  # A list of addresses;\n  hostedOn: relate() & path($.bastion)    -> {..}  # ... or one;\n  dependsOn: relate() & [\"$.ledger\"]      -> nil   # ... a string is not a path;\n  dependsOn: relate() & [7]               -> nil   # ... and neither is 7.",
 	"rel_unresolved":           "A relate() address names no node in this evaluation. Within one\nevaluation the document-set is fixed, so a link to nothing is an error\nrather than something to resolve later: check the spelling, or add the\nnode it was meant to reach. A relative address that climbs off the top\nof the tree lands here too.\n \nExamples:\n  p: {}\n  q: relate() & path($.p)       -> {..}  # $.p is a node;\n  q: relate() & path($.nosuch)  -> nil   # ... $.nosuch is not.",
-	"path_address":             "This is not a tree address, so it cannot be a path value. An address\nis `$.a.b` from the document root, or `.b` from the sibling scope with\none more leading dot per parent step -- the grammar path() captures.\nString text with no anchor converts as RELATIVE, and a string\nconverts ONLY through the call's own argument.\n \nExamples:\n  d: path(\"$.services.auth\") -> path($.services.auth) # A converted string;\n  d: path(\"auth\")           -> path(.auth)  # ... anchorless text is relative;\n  d: path(\"a..b\")           -> nil   # ... but this spells nothing;\n  d: path(\"$\")              -> nil   # ... and the root is not addressable.",
+	"path_address":             "This is not a tree address, so it cannot be a path value. An address\nis `$.a.b` from the document root, or `.b` from the sibling scope with\none more leading dot per parent step -- the grammar path() captures.\nString text with no anchor converts as RELATIVE, and a string\nconverts ONLY through the call's own argument.\nIn an included file a `$` capture spells the file's landing too, so a\nlanding key the grammar cannot spell, `\"a.b\": @\"f.aontu\"`, refuses the\ncapture: joined, the address would name another node.\n \nExamples:\n  d: path(\"$.services.auth\") -> path($.services.auth) # A converted string;\n  d: path(\"auth\")           -> path(.auth)  # ... anchorless text is relative;\n  d: path(\"a..b\")           -> nil   # ... but this spells nothing;\n  d: path(\"$\")              -> nil   # ... and the root is not addressable.",
 	// RETIRED with the function refer(), whose links relate() makes.
 	// Registered still, errcodes.tsv being append-only, so a code a
 	// released engine raised keeps its meaning.
@@ -335,9 +335,8 @@ var hints = map[string]string{
 		"document. A nested `x: { %a = 1 }` is refused because `%a` resolves\n" +
 		"from the root: the declaration would be erased from the output,\n" +
 		"being a declaration, and still unreachable by any reference, not\n" +
-		"being at the root. Where the declaration LANDS decides this, not\n" +
-		"where it was written, so an include spliced at the root may declare\n" +
-		"one and an include taken as a value may not.\n" +
+		"being at the root. An included file is whole where it lands: its\n" +
+		"own declarations are read in it wherever it is placed.\n" +
 		"To name a shape where it is used, write the declaration as a VALUE\n" +
 		"prefix instead: `x: %a = 1` is accepted at any depth, leaves the\n" +
 		"value alone, and declares `%a` for the document. Aliases need a map-root document; wrap a root list in a field.",
@@ -415,6 +414,12 @@ var hints = map[string]string{
 		"message, and where they supplied them, what to use instead and the\n" +
 		"version it was deprecated in. Nothing refuses: a deprecation is a\n" +
 		"warning and never changes a verdict.",
+	"file_root_path": "A `$` path in a file that the run includes below the top. `$` is the\n" +
+		"root of the file it is written in, so the path reads from the place the\n" +
+		"file landed, where before it read the entry document's root. Nothing is\n" +
+		"refused: this names each such path once, so a file written for the old\n" +
+		"reading can be checked. Write `$$` where the entry document's root is\n" +
+		"meant.",
 	"pref_not_instance": "The preferred value is not repeated among the remaining\n" +
 		"alternatives of its disjunction. Nothing is refused and the\n" +
 		"preference still holds -- the default stays admitted, and\n" +
@@ -513,6 +518,7 @@ var codeClasses = map[string]string{
 	"sub_no_witness":            "compat",
 	"deprecated":                "compat",
 	"pref_not_instance":         "compat",
+	"file_root_path":            "compat",
 	"pack_data":                 "parse",
 	"pack_key":                  "parse",
 	"each_data":                 "parse",

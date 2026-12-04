@@ -1,0 +1,2 @@
+a: {}
+mp: relate() & {x: path($.a)}

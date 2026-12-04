@@ -1,8 +1,8 @@
-# A file that declares a `%` ALIAS at its own any level, loaded by
-# alias.tsv's two include rows. Whether the declaration is allowed is
-# decided where the loaded map LANDS, not here: spliced at the root it
-# is a declaration of the one document, and placed under a key it is a
-# declaration that is not at the root, which is refused.
+# A file that declares a `%` ALIAS at its own top level, loaded by
+# alias.tsv's two include rows. Spliced at the root it is a declaration
+# of the one document; placed under a key it is still this file's own,
+# read where the file lands. The declaration is the same text in both,
+# and so is the answer: `q` is 7.
 %b = integer & min(1)
 q: %b
 q: 7

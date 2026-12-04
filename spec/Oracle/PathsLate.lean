@@ -272,11 +272,10 @@ theorem graph_judge_verdict_exact : ∀ c ∈ graphJudgeCases, ∀ (m : Mode) (v
     vetG m c.1 c.2.1 c.2.2 = v ↔ VetG m c.1 c.2.1 c.2.2 v :=
   fun c hc _ v => vetG_iff (graphJudgeCases_checkable c hc).1 (graphJudgeCases_checkable c hc).2 v
 
-/-- A source that declares a name, loaded below the root, where no
-declaration may stand: under a key, required and optional, in a list,
-under two keys, and met with a map under a key, each an error; in an
-arm of a disjunction, which fails alone, beside data the other arm
-admits and data it refuses; a source that loads one at its own top,
+/-- A source that declares a name, loaded below the root, read whole
+where it lands (ruling 36): under a key, required and optional, in a
+list, under two keys, and met with a map under a key; in an arm of a
+disjunction, beside data the other arm admits and data it refuses; a source that loads one at its own top,
 at the root and under a key; a source that loads one under a key of its
 own, at the root; a source that declares nothing, under a key; a
 destructure under a key, which takes the source's names where it
@@ -362,10 +361,8 @@ def pathRowsLate : IO Unit := do
   IO.println "# default's edges are edges, where an arm generation doesn't take brings none."
   pathRows "gj" graphJudgeCases (verdict := vetG)
   IO.println "# A source that declares a name, loaded below the root, in rows lu0 on. A"
-  IO.println "# declaration stands only at the root, so a plain load of such a source"
-  IO.println "# under a key, in a list or in a declaration's body is a conflict where it"
-  IO.println "# stands: the schema's error, or the end of its arm alone in a disjunction."
-  IO.println "# A source it's loaded through at that source's own top brings it too. A"
-  IO.println "# destructure takes the names where it stands, so it loads anywhere, as does"
-  IO.println "# a source that declares nothing."
+  IO.println "# file is whole where it lands (ruling 36), so its names are read in it under"
+  IO.println "# a key, in a list, in an arm of a disjunction or in a declaration's body, as"
+  IO.println "# at the root, and so are those of a source it loads. A destructure takes the"
+  IO.println "# names where it stands, and a source that declares nothing loads anywhere."
   pathRows "lu" belowRootCases

@@ -2,7 +2,10 @@
 
 package aontu
 
-import "strconv"
+import (
+	"slices"
+	"strconv"
+)
 
 func cp(p []string) []string { return append([]string{}, p...) }
 
@@ -336,7 +339,12 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 			expansion: n.expansion, rxc: n.rxc, quoted: n.quoted, global: n.global, filed: n.filed, fileDepth: n.fileDepth}
 		out.dc = n.dc
 		out.site.sp = n.site.sp
-		out.path = overlayPath(path, n.path)
+		// A `&`-spelt path (rootPaths) overlaid on an instance's drops the marker the instance has no segment for.
+		base := n.path
+		if i := slices.Index(base, "&"); 0 <= i && i < len(path) && "&" != path[i] {
+			base = append(cp(base[:i]), base[i+1:]...)
+		}
+		out.path = overlayPath(path, base)
 		out.froot = landing(n, out.path)
 		copyMarks(out, n)
 		out.peg = append([]any{}, n.peg...)

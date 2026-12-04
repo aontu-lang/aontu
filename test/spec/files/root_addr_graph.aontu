@@ -1,0 +1,4 @@
+n: {
+  a: {back: relate() & path($.n.b)}
+  b: {next: relate() & acyclic() & inverse(back) & path($.n.a)}
+}

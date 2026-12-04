@@ -76,11 +76,89 @@ rp-template-copy-sibling-inner	gen	s: {&: @"__FIXTURES__/root_member.aontu"}\ns:
 rp-module	gen	lib: hide(@"__FIXTURES__/root_module.aontu")\nsvc: $.lib.spec & {name: "checkout"}	{"svc":{"name":"checkout","port":8080}}
 rp-module-beside	gen	defaults: {port: 1}\nlib: hide(@"__FIXTURES__/root_module.aontu")\nsvc: $.lib.spec & {name: "checkout"}	{"defaults":{"port":1},"svc":{"name":"checkout","port":8080}}
 
-# A captured path keeps the spelling the file writes.
-rp-capture	gen	a: 9\nv: @"__FIXTURES__/root_capture.aontu"	{"a":9,"v":{"a":1,"q":"$.a"}}
+# A captured path generates the address of its node in the output.
+rp-capture	gen	a: 9\nv: @"__FIXTURES__/root_capture.aontu"	{"a":9,"v":{"a":1,"q":"$.v.a"}}
 
 # The language servers read a file's `$` path where the file landed: the
 # reads of `v.a` hold the file's `$.a` and `.a`, and the entry
 # document's `a` has none from the file.
 rp-refs-file-member	refs	a: 9\nv: @"__FIXTURES__/root_part.aontu"\nz: $.v.a\n	2:6	{"path":["v","a"],"reads":[{"file":"","range":{"end":{"character":8,"line":2},"start":{"character":3,"line":2}}},{"file":"__FIXTURES__/root_part.aontu","range":{"end":{"character":6,"line":1},"start":{"character":3,"line":1}}},{"file":"__FIXTURES__/root_part.aontu","range":{"end":{"character":5,"line":2},"start":{"character":3,"line":2}}}],"writes":[{"file":"__FIXTURES__/root_part.aontu","range":{"end":{"character":4,"line":0},"start":{"character":3,"line":0}}}]}
 rp-refs-entry-key	refs	a: 9\nv: @"__FIXTURES__/root_part.aontu"\nz: $.v.a\n	0:0	{"path":["a"],"reads":[],"writes":[{"file":"","range":{"end":{"character":4,"line":0},"start":{"character":3,"line":0}}}]}
+
+# The lint of ruling 34: vet names each `$` path of a file the run
+# includes below the top, at severity warning, code file_root_path. A
+# file at the top, and a `$$` path, are not named. Columns:
+# name<TAB>vet<TAB>schema<TAB>data<TAB>report.
+rp-lint-key	vet	v: @"__FIXTURES__/root_part.aontu"	{}	{"findings":[{"class":"compat","code":"file_root_path","path":"$.v.b","pointer":"/v/b","severity":"warning","sites":[{"col":4,"file":"__FIXTURES__/root_part.aontu","len":1,"role":"schema","row":2,"src":"$","value":"$.a"}]}],"truncated":false,"verdict":"valid"}
+rp-lint-top	vet	@"__FIXTURES__/root_part.aontu"	{}	{"findings":[],"truncated":false,"verdict":"valid"}
+rp-lint-global	vet	a: 9\nv: @"__FIXTURES__/root_global.aontu"	{}	{"findings":[{"class":"compat","code":"file_root_path","path":"$.v.b","pointer":"/v/b","severity":"warning","sites":[{"col":4,"file":"__FIXTURES__/root_global.aontu","len":1,"role":"schema","row":2,"src":"$","value":"$.a"}]}],"truncated":false,"verdict":"valid"}
+rp-lint-nested	vet	top: 1\nw: @"__FIXTURES__/root_outer.aontu"	{}	{"findings":[{"class":"compat","code":"file_root_path","path":"$.w.in.q","pointer":"/w/in/q","severity":"warning","sites":[{"col":4,"file":"__FIXTURES__/root_inner.aontu","len":1,"role":"schema","row":1,"src":"$","value":"$.p"}]},{"class":"compat","code":"file_root_path","path":"$.w.r","pointer":"/w/r","severity":"warning","sites":[{"col":4,"file":"__FIXTURES__/root_outer.aontu","len":1,"role":"schema","row":3,"src":"$","value":"$.in.q"}]},{"class":"compat","code":"file_root_path","path":"$.w.s","pointer":"/w/s","severity":"warning","sites":[{"col":4,"file":"__FIXTURES__/root_outer.aontu","len":1,"role":"schema","row":4,"src":"$","value":"$.k"}]}],"truncated":false,"verdict":"valid"}
+rp-lint-template	vet	s: {&: @"__FIXTURES__/root_member.aontu"}	s: {m: {k: 1}}	{"findings":[{"class":"compat","code":"file_root_path","path":"$.s.&.x.a","pointer":"/s/&/x/a","severity":"warning","sites":[{"col":8,"file":"__FIXTURES__/root_member.aontu","len":1,"role":"schema","row":1,"src":"$","value":"$.k"}]},{"class":"compat","code":"file_root_path","path":"$.s.&.b","pointer":"/s/&/b","severity":"warning","sites":[{"col":4,"file":"__FIXTURES__/root_member.aontu","len":1,"role":"schema","row":2,"src":"$","value":"$.k"}]}],"truncated":false,"verdict":"valid"}
+
+# A file is whole where it lands (RP2, ruling 36, issue #842): its
+# declarations and destructure heads are read in the file wherever it is
+# included. rootnames/ holds the three files of #842 verbatim: lib.aontu
+# declares and exports `%A`, c.aontu takes it by a head and uses it, and
+# m5.aontu includes c.aontu under `a`.
+rn-842	gen	@"__FIXTURES__/rootnames/m5.aontu"	{"a":{"k":0,"x":5}}
+rn-842-key	gen	a: @"__FIXTURES__/rootnames/c.aontu"	{"a":{"k":0,"x":5}}
+rn-842-top	gen	@"__FIXTURES__/rootnames/c.aontu"	{"k":0,"x":5}
+rn-nested	gen	n: {b: @"__FIXTURES__/rootnames/c.aontu"}	{"n":{"b":{"k":0,"x":5}}}
+rn-two-keys	gen	a: @"__FIXTURES__/rootnames/c.aontu"\nb: @"__FIXTURES__/rootnames/c.aontu"	{"a":{"k":0,"x":5},"b":{"k":0,"x":5}}
+rn-list	gen	w: [@"__FIXTURES__/rootnames/c.aontu"]	{"w":[{"k":0,"x":5}]}
+rn-splice	gen	s: {@"__FIXTURES__/rootnames/one.aontu"}	{"s":{"v":1}}
+rn-export-key	gen	a: @"__FIXTURES__/rootnames/lib.aontu"	{"a":{"k":0}}
+rn-mount	gen	a: @"__FIXTURES__/rootnames/mount.aontu"	{"a":{"s":{"k":0},"x":5}}
+rn-prefix	gen	w: @"__FIXTURES__/rootnames/prefix.aontu"	{"w":{"x":1,"y":1}}
+rn-same-key	gen	a: @"__FIXTURES__/rootnames/one.aontu"\na: @"__FIXTURES__/rootnames/one.aontu"	{"a":{"v":1}}
+rn-root-list	errc	[@"__FIXTURES__/rootnames/one.aontu"]	alias_not_toplevel
+rn-wrapped	gen	a: @"__FIXTURES__/rootnames/wrapped.aontu"	{"a":{"v":1}}
+rn-entry-head	gen	{ %A } = @"__FIXTURES__/rootnames/lib.aontu"\na: @"__FIXTURES__/rootnames/c.aontu"\nz: %A\nz: 3	{"a":{"k":0,"x":5},"k":0,"z":3}
+
+# In a spread's template each member reads the file's names.
+rn-template	gen	t: {&: @"__FIXTURES__/rootnames/each.aontu"}\nt: {m: {x: 1}, n: {x: 2}}	{"t":{"m":{"k":0,"x":1},"n":{"k":0,"x":2}}}
+rn-template-conflict	errc	t: {&: @"__FIXTURES__/rootnames/each.aontu"}\nt: {m: {x: 1}, n: {x: "s"}}	no_scalar_unify
+rn-template-conflict-path	err	t: {&: @"__FIXTURES__/rootnames/each.aontu"}\nt: {m: {x: 1}, n: {x: "s"}}	Cannot unify values at path $.t.n.x
+
+# A name is its file's: one name in two files is two names, and neither
+# the entry document's name nor the file's reaches the other.
+rn-two-files	gen	%A = 3\np: @"__FIXTURES__/rootnames/one.aontu"\nq: @"__FIXTURES__/rootnames/two.aontu"\nr: %A	{"p":{"v":1},"q":{"v":2},"r":3}
+rn-two-files-top	gen	%A = 3\n@"__FIXTURES__/rootnames/one.aontu"	{"v":1}
+rn-entry-name	errc	%Z = 1\na: @"__FIXTURES__/rootnames/undeclared.aontu"	no_path
+rn-entry-name-frame	err	%Z = 1\na: @"__FIXTURES__/rootnames/undeclared.aontu"	undeclared.aontu:3:4
+rn-file-name	errc	a: @"__FIXTURES__/rootnames/one.aontu"\nb: %A	no_path
+
+# A name the including file declares beside a splice is the including
+# file's, below its own root: refused as a nested declaration is. Only the
+# file's names land, from each file a map splices; splicing.aontu declares
+# `%F` and splices pair.aontu, so both names are its own wherever it lands.
+rn-splice-host-declares	errc	s: {%A = 5, v: %A, @"__FIXTURES__/rootnames/pair.aontu"}	alias_not_toplevel
+rn-splice-host-declares-path	err	s: {%A = 5, v: %A, @"__FIXTURES__/rootnames/pair.aontu"}	Cannot resolve value at path $.s.%A
+rn-splice-host-nameless-file	errc	s: {%A = 5, v: %A, @"__FIXTURES__/rootnames/plain.aontu"}	alias_not_toplevel
+rn-splice-host-plain	gen	s: {k: 9, @"__FIXTURES__/rootnames/pair.aontu"}	{"s":{"k":9,"w":2}}
+rn-splice-two-files	gen	s: {@"__FIXTURES__/rootnames/one.aontu", @"__FIXTURES__/rootnames/pair.aontu"}	{"s":{"v":1,"w":2}}
+rn-splice-two-files-declares	errc	s: {%C = 7, c: %C, @"__FIXTURES__/rootnames/one.aontu", @"__FIXTURES__/rootnames/pair.aontu"}	alias_not_toplevel
+rn-splice-template-declares	errc	t: {&: {%A = 1, v: %A, @"__FIXTURES__/rootnames/pair.aontu"}}\nt: {m: {}}	alias_not_toplevel
+rn-splicing-key	gen	s: @"__FIXTURES__/rootnames/splicing.aontu"	{"s":{"f":3,"w":2}}
+rn-splicing-splice	gen	s: {@"__FIXTURES__/rootnames/splicing.aontu"}	{"s":{"f":3,"w":2}}
+
+# A file is placed with no recursion on the host's stack: nested past the
+# depth budget, it is refused max_depth in both ports.
+rp-deep-include	errc	x: @"__FIXTURES__/root_past_depth.aontu"	max_depth
+
+# A head whose file does not export the name is refused in the file.
+rn-head-missing	errc	a: @"__FIXTURES__/rootnames/head.aontu"	import_not_exported
+rn-head-missing-frame	err	a: @"__FIXTURES__/rootnames/head.aontu"	head.aontu:1:1
+
+# A `$` path in a declaration's body reads the file's root where it
+# landed, so one file at two keys holds two bodies. In a template the
+# body has no one landing, and is refused at the declaration.
+rn-body-landings	gen	a: @"__FIXTURES__/rootnames/body.aontu"\na: k: 1\nb: @"__FIXTURES__/rootnames/body.aontu"\nb: k: 2	{"a":{"k":1,"v":1},"b":{"k":2,"v":2}}
+rn-body-template	errc	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {k: 1}}	no_path
+
+# A conflict through a file's name is framed in the file.
+rn-clash	err	a: @"__FIXTURES__/rootnames/clash.aontu"	clash.aontu:3:4
+
+# The language servers read a name in a landed file: the writes of `a.x`
+# hold the file's own `x` and the declaration its name reads.
+rn-refs-name	refs	a: @"__FIXTURES__/rootnames/c.aontu"\nz: $.a.x\n	1:6	{"path":["a","x"],"reads":[{"file":"","range":{"end":{"character":8,"line":1},"start":{"character":3,"line":1}}}],"writes":[{"file":"__FIXTURES__/c.aontu","range":{"end":{"character":5,"line":1},"start":{"character":3,"line":1}}},{"file":"__FIXTURES__/c.aontu","range":{"end":{"character":4,"line":2},"start":{"character":3,"line":2}}},{"file":"__FIXTURES__/lib.aontu","range":{"end":{"character":12,"line":0},"start":{"character":5,"line":0}}}]}

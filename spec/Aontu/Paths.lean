@@ -297,6 +297,30 @@ def Val.memberFilters : Val → Bool
     | _ => false
   | _ => false
 
+/-- The address a captured `$` path written in a source `n` steps below
+its own root reads before it lands (`Val.rootAt`): a climb of `n` steps
+to that root, marked by a first step no written address holds. -/
+def rootAddr (n : ℕ) (ks : List String) : Addr := ⟨n + 1, "$" :: ks⟩
+
+/-- Whether a term is an address a source's `$` reads before it lands
+(`rootAddr`), which a template's member reads as it reads a relative
+path. -/
+def Val.isRootAddr : Val → Bool
+  | .addr ⟨_ + 1, "$" :: _⟩ => true
+  | _ => false
+
+/-- An address standing at `pos`: one a source's `$` reads
+(`rootAddr`) made the global address of its node, the steps of the
+place its climb reaches from `pos` joined to its own (ruling 35), and
+any other as written, as is one whose climb passes the top. -/
+def Addr.landedAt (a : Addr) (pos : List Seg) : Addr :=
+  match a.up, a.steps with
+  | n + 1, "$" :: ks =>
+    match climb pos n [] with
+    | some q => ⟨0, q.map Seg.text ++ ks⟩
+    | none => a
+  | _, _ => a
+
 mutual
 /-- The term standing at `pos`, each relative path it writes made
 absolute where it stands, its dots climbing as many steps: a map's
@@ -316,6 +340,7 @@ def Val.placed (pos : List Seg) : Val → Val
     match climb pos n (unmarkSteps p) with
     | some q => .path q
     | none => .path (.up n :: p)
+  | .addr a => .addr (a.landedAt pos)
   | .len c => .len (c.placed pos)
   | .map fs spread closed => .map (plFields pos fs) (plBare pos spread) closed
   | .list items spread closed => .list (plElems pos 0 items) (plBare pos spread) closed
@@ -422,8 +447,9 @@ end
 member, which stays as written (`Val.placedBody`). -/
 def Val.placedTBody (pos : List Seg) (v : Val) : Val := if v.memberFilters then v else v.placedT pos
 
-/-- Whether a term holds a relative path, at any depth. -/
-def Val.holdsRel (v : Val) : Bool := v.paths.any relPath
+/-- Whether a term holds a relative path, or a captured `$` path of a
+source landed below the root (`Val.isRootAddr`), at any depth. -/
+def Val.holdsRel (v : Val) : Bool := v.paths.any relPath || v.holds Val.isRootAddr
 
 mutual
 /-- The terms at a term's top: the term itself where it is a map, a
@@ -998,28 +1024,6 @@ def Val.mapLoadsTop (kt k : String → Bool → Option Val) : Val → Val
   | .meet a b => .meet (a.mapLoadsTop kt k) (b.mapLoadsTop kt k)
   | v => if v.isLoad then v.mapLoads kt else v.mapLoads k
 
-/-- The loads a term writes at its top, each its path and whether it is
-a plain one (`plainLoad`). -/
-def Val.topLoads : Val → List (String × Bool)
-  | .meet a b => a.topLoads ++ b.topLoads
-  | .call .load args => ((loadArg? args).map fun p => (p, plainLoad args)).toList
-  | _ => []
-
-/-- Whether reading the source named `q` in brings a declaration to the
-place that loads it, `n` deep: a name the source declares; a
-destructure at its top, which binds one; or a source it loads plainly
-at its top that brings one in turn. -/
-def Decls.brings (ds : Decls) : ℕ → List String → String → Bool
-  | 0, _, _ => false
-  | n + 1, seen, q =>
-    (ds.any fun d => d.1.toList.head? == some '%' && scopeOf d.1 == some q) ||
-      match ds.source? q with
-      | none => false
-      | some t => t.topLoads.any fun l =>
-          !l.2 || match loadPath q l.1 with
-            | none => false
-            | some q' => !seen.contains q' && ds.brings n (q' :: seen) q'
-
 /-- Whether a path is written from a root, `$` and its steps: its first
 step is a key, a position or a variable, or it has none. -/
 def fromRoot : List Seg → Bool
@@ -1034,7 +1038,10 @@ own root (`some d`), a path from `$$` is the path from the entry
 document's root, and a path from `$` names the source's own root where
 it lands, as the relative path that climbs the `d` steps, marked by a
 `Seg.global` after the climb, so that `Val.anchored` tells it from a
-relative path the source writes: a map's
+relative path the source writes, and a captured `$` path, an address,
+as one that climbs to the source's root (`rootAddr`), so that it lands
+global, where a relative one names its node from where it stands: a
+map's
 member, a list's element and a spread's template one step below their
 container, a `filter`'s condition one below the filter, and an `each`'s
 or a `pack`'s template and key one below the call, where each instance
@@ -1047,6 +1054,10 @@ def Val.rootAt (d : Option ℕ) : Val → Val
     match d with
     | some n => if fromRoot p then .path (.up n :: .global :: p) else .path p
     | none => .path p
+  | .addr a =>
+    match d, a.up with
+    | some n, 0 => .addr (rootAddr n a.steps)
+    | _, _ => .addr a
   | .len c => .len (c.rootAt d)
   | .map fs spread closed => .map (raFields (d.map (· + 1)) fs) (raSpread (d.map (· + 1)) spread) closed
   | .list items spread closed => .list (raItems (d.map (· + 1)) items) (raSpread (d.map (· + 1)) spread) closed
@@ -1100,7 +1111,8 @@ mutual
 /-- The term standing at `pos` with each path a source's `$` reads
 (`Val.rootAt`) anchored where the source landed: made absolute where it
 stands, as `Val.placed` places a relative path, so that a copy of a
-value out of the landed source keeps reading there. A template, a
+value out of the landed source keeps reading there, and each address it
+captures made global there (`Addr.landedAt`). A template, a
 spread's and a generator's, a link's and a call's that `Val.placed`
 leaves as written, keeps its paths relative: each member it lands at is
 a landing of its own. -/
@@ -1109,6 +1121,7 @@ def Val.anchored (pos : List Seg) : Val → Val
     match climb pos n p with
     | some q => .path q
     | none => .path (.up n :: .global :: p)
+  | .addr a => .addr (a.landedAt pos)
   | .len c => .len (c.anchored pos)
   | .map fs spread closed => .map (anFields pos fs) spread closed
   | .list items spread closed => .list (anElems pos 0 items) spread closed
@@ -1159,45 +1172,121 @@ def anArms (pos : List Seg) : List (ℕ × Val) → List (ℕ × Val)
   | (r, a) :: as => (r, a.anchored pos) :: anArms pos as
 end
 
+mutual
+/-- The term with each name it uses, at any depth, read as the term `k`
+gives the name, and left as written where `k` gives none. -/
+def Val.mapNames (k : String → Option Val) : Val → Val
+  | .alias n => (k n).getD (.alias n)
+  | .len c => .len (c.mapNames k)
+  | .map fs spread closed => .map (mnFields k fs) (mnSpread k spread) closed
+  | .list items spread closed => .list (mnItems k items) (mnSpread k spread) closed
+  | .or arms => .or (mnArms k arms)
+  | .pref r x => .pref r (x.mapNames k)
+  | .meet a b => .meet (a.mapNames k) (b.mapNames k)
+  | .nof n cs => .nof (n.mapNames k) (mnItems k cs)
+  | .must c m => .must (c.mapNames k) m
+  | .when c t e => .when (c.mapNames k) (t.mapNames k) (mnSpread k e)
+  | .contains c n => .contains (c.mapNames k) (n.mapNames k)
+  | .rest t cs => .rest (t.mapNames k) (mnCovers k cs)
+  | .select s arms d => .select (s.mapNames k) (mnPairs k arms) (mnSpread k d)
+  | .filter s c => .filter (s.mapNames k) (c.mapNames k)
+  | .call f args => .call f (mnItems k args)
+  | .ride rd v r => .ride rd (v.mapNames k) r
+  | .link v lt => .link (v.mapNames k) lt
+  | v => v
+
+def mnPairs (k : String → Option Val) : List (Val × Val) → List (Val × Val)
+  | [] => []
+  | (p, r) :: ps => (p.mapNames k, r.mapNames k) :: mnPairs k ps
+
+def mnCovers (k : String → Option Val) : List Cover → List Cover
+  | [] => []
+  | (c, ky, m) :: cs => (mnSpread k c, mnSpread k ky, mnSpread k m) :: mnCovers k cs
+
+def mnFields (k : String → Option Val) : List (String × Bool × Val) → List (String × Bool × Val)
+  | [] => []
+  | (ky, o, v) :: fs => (ky, o, v.mapNames k) :: mnFields k fs
+
+def mnItems (k : String → Option Val) : List Val → List Val
+  | [] => []
+  | v :: vs => v.mapNames k :: mnItems k vs
+
+def mnSpread (k : String → Option Val) : Option Val → Option Val
+  | none => none
+  | some s => some (s.mapNames k)
+
+def mnArms (k : String → Option Val) : List (ℕ × Val) → List (ℕ × Val)
+  | [] => []
+  | (r, a) :: as => (r, a.mapNames k) :: mnArms k as
+end
+
+/-- The bodies a document declares for a name, met, none where it
+declares none. -/
+def Decls.bodyOf (ds : Decls) (n : String) : Option Val :=
+  match (ds.filter (·.1 == n)).map (·.2) with
+  | [] => none
+  | b :: bs => some (bs.foldl .meet b)
+
+/-- The names `ns` reach through their bodies, `n` steps deep, each of
+`ns` among them. -/
+def Decls.namesFrom (ds : Decls) : ℕ → List String → List String
+  | 0, ns => ns
+  | n + 1, ns => ds.namesFrom n (ns ++ ns.flatMap fun a => ((ds.bodyOf a).map Val.refs).getD []).eraseDups
+
+/-- Whether a name a source declares or publishes (`scopedDecl`) reads
+its source's root at each use: its bodies, through the names they use,
+write a path from `$` (`fromRoot`), none of them loads a source, and the
+name doesn't reach itself, so that its bodies can stand in for each use
+(`Decls.rootNamesIn`). -/
+def Decls.readsRootAt (ds : Decls) (a : String) : Bool :=
+  let rs := ds.namesFrom (ds.length + 1) [a]
+  let bodies := rs.filterMap ds.bodyOf
+  scopedDecl a && bodies.any (fun b => b.paths.any fromRoot || b.holds fun | .addr ⟨0, _⟩ => true | _ => false) &&
+    bodies.all (fun b => !b.holds fun | .call .load _ => true | _ => false) &&
+    !(ds.namesFrom (ds.length + 1) (((ds.bodyOf a).map Val.refs).getD [])).contains a
+
+/-- A source's term with each use of a name that reads its source's root
+(`Decls.readsRootAt`) read as the name's bodies, `n` deep, so that a `$`
+path a body writes reads the root of the source where the use landed,
+as a `$` path the term writes there does (ruling 36). -/
+def Decls.rootNamesIn (ds : Decls) : ℕ → Val → Val
+  | 0, v => v
+  | n + 1, v => v.mapNames fun a => if ds.readsRootAt a then (ds.bodyOf a).map (ds.rootNamesIn n) else none
+
 /-- How a source's term is read where it lands: at the entry document's
 root (`glob`), where its root is that root, with its `$$` read as `$`,
-and anywhere else from its own root (`Val.rootAt`). -/
-def Val.landedAt (glob : Bool) (t : Val) : Val := t.rootAt (if glob then none else some 0)
+and anywhere else from its own root (`Val.rootAt`), each use of a name
+that reads its source's root read as its bodies first
+(`Decls.rootNamesIn`). -/
+def Decls.landedAt (ds : Decls) (glob : Bool) (t : Val) : Val :=
+  (ds.rootNamesIn (ds.length + 1) t).rootAt (if glob then none else some 0)
 
 /-- What a load written `p` in the source named `src` reads as, `rd`
 reading a source's term in: the term the document declares for the
-source it names (`loadPath`, `Decls.source?`), read in by `rd`, told
-whether that term stands at a root. A declaration stands only at the
-root of a document, so a plain load below it of a source that brings
-one (`Decls.brings`) reads as `nil`, a conflict where it stands, as
-both ports refuse it there: it makes the document an `error` under a
-key, and fails its arm alone in a disjunction. A source read in at the
-root keeps its declarations at the root, and a destructure takes them
-where it stands, so the term of either stands at a root. None, a load
-the reading can't make, for a source the document declares no term
-for, one no source may be loaded with, and one `seen` holds, a cycle.
-The term is read from its own root where it lands, `glob` whether that
-is the entry document's root (`Val.landedAt`). -/
-def Decls.readLoad (ds : Decls) (rd : String → Bool → Val → Val) (glob : Bool) (seen : List String)
-    (src : String) (atTop : Bool) (p : String) (plain : Bool) : Option Val :=
+source it names (`loadPath`, `Decls.source?`), read in by `rd`, whole
+wherever it lands, its declarations and destructures read in its own
+scope (ruling 36). None, a load the reading can't make, for a source
+the document declares no term for, one no source may be loaded with,
+and one `seen` holds, a cycle. The term is read from its own root where
+it lands, `glob` whether that is the entry document's root
+(`Decls.landedAt`). -/
+def Decls.readLoad (ds : Decls) (rd : String → Val → Val) (glob : Bool) (seen : List String)
+    (src : String) (p : String) : Option Val :=
   (loadPath src p).bind fun q =>
-    if q ∈ seen then none
-    else if plain && !atTop && ds.brings (ds.sourceCount + 1) [q] q then some .nil
-    else (ds.source? q).map fun t => rd q (atTop || !plain) (t.landedAt glob)
+    if q ∈ seen then none else (ds.source? q).map fun t => rd q (ds.landedAt glob t)
 
 /-- A term written in the source named `src` with the sources it loads
-read in, `n` deep, `seen` the sources it's being read into, `top`
-whether the term stands at a root, `glob` whether its top is the entry
-document's root: each `@"p"` read as
+read in, `n` deep, `seen` the sources it's being read into, `glob`
+whether its top is the entry document's root: each `@"p"` read as
 `Decls.readLoad` reads it, that term's own sources read in from there.
 A load the reading can't make stays as written, which makes the
 document an `error`. Each step of a chain reads a source not yet seen,
 so a depth past the number of sources reads every chain to its end. -/
-def Decls.loadIn (ds : Decls) : ℕ → List String → String → Bool → Bool → Val → Val
-  | 0, _, _, _, _, v => v
-  | n + 1, seen, src, top, glob, v =>
-    v.mapLoadsTop (ds.readLoad (fun q t => ds.loadIn n (q :: seen) q t glob) glob seen src top)
-      (ds.readLoad (fun q t => ds.loadIn n (q :: seen) q t false) false seen src false)
+def Decls.loadIn (ds : Decls) : ℕ → List String → String → Bool → Val → Val
+  | 0, _, _, _, v => v
+  | n + 1, seen, src, glob, v =>
+    v.mapLoadsTop (fun p _ => ds.readLoad (fun q => ds.loadIn n (q :: seen) q glob) glob seen src p)
+      (fun p _ => ds.readLoad (fun q => ds.loadIn n (q :: seen) q false) false seen src p)
 
 mutual
 /-- The arguments of each load a term writes, at any depth. -/
@@ -1303,11 +1392,12 @@ root reads `$` from its own root where it lands, anchored there in the
 schema (`Val.anchored`). -/
 def Decls.loaded (ds : Decls) (S : Val) : Decls × Val :=
   let read := ds.readSources S
-  ((ds.filter fun d => !sourceName d.1 && (scopeOf d.1).all read.contains).map (fun d =>
-      (d.1, ds.loadIn (ds.sourceCount + 1) (scopeOf d.1).toList ((scopeOf d.1).getD "") false false
-        (d.2.rootAt none)))
-      ++ ds.takeBinds S,
-    (ds.loadIn (ds.sourceCount + 1) [] "" true true (S.rootAt none)).anchored [])
+  let dl := ds ++ ds.takeBinds S
+  let own (v : Val) : Val := (dl.rootNamesIn (dl.length + 1) v).rootAt none
+  ((ds.filter fun d => !sourceName d.1 && (scopeOf d.1).all read.contains && !dl.readsRootAt d.1).map (fun d =>
+      (d.1, dl.loadIn (ds.sourceCount + 1) (scopeOf d.1).toList ((scopeOf d.1).getD "") false (own d.2)))
+      ++ ((ds.takeBinds S).filter fun d => !dl.readsRootAt d.1).map (fun d => (d.1, own d.2)),
+    (dl.loadIn (ds.sourceCount + 1) [] "" true (own S)).anchored [])
 
 /-- Whether a term holds a load, at any depth: once the sources are read
 in, one the reading couldn't make. -/
@@ -1510,12 +1600,16 @@ def linkAddrs (e : List Seg × Val × Val) : List Addr := e.2.2.addrs
 
 /-- The written path an address names from the position its link stands
 at: from the root for `$`, and for `n` dots from the map or list that
-holds the link and `n - 1` steps up from there, none where that climbs
-past the top. -/
+holds the link and `n - 1` steps up from there, and for one a source's
+`$` reads before it lands (`rootAddr`) from that source's root, where
+its climb reaches (`climb`), none where that climbs past the top. -/
 def Addr.from (a : Addr) (pos : List Seg) : Option (List Seg) :=
-  if a.up = 0 then some (a.steps.map .key)
-  else if a.up ≤ pos.length then some (pos.take (pos.length - a.up) ++ a.steps.map .key)
-  else none
+  match a.up, a.steps with
+  | n + 1, "$" :: ks => climb pos n (ks.map .key)
+  | _, _ =>
+    if a.up = 0 then some (a.steps.map .key)
+    else if a.up ≤ pos.length then some (pos.take (pos.length - a.up) ++ a.steps.map .key)
+    else none
 
 /-- What meets `t` into the term at a written path and asks nothing else,
 each step read in a root by the container it meets: an open map holding
@@ -2220,7 +2314,7 @@ itself an absolute path, which names the same place for every member. -/
 def Val.perMember : Val → Bool
   | .path (.up _ :: _) => true
   | .path _ => false
-  | s => !s.paths.isEmpty || s.holdsKey
+  | s => !s.paths.isEmpty || s.holdsKey || s.holds Val.isRootAddr
 
 mutual
 /-- The term with each relative path and each `key(n)` it holds, at any
@@ -2229,7 +2323,7 @@ it, its members' structure kept, and what an absolute path names too,
 since that's the same at every member, but none of the places the
 template reads from its member's. -/
 def Val.blank : Val → Val
-  | .path (.up _ :: _) | .keyUp _ | .call .index _ => .any
+  | .path (.up _ :: _) | .keyUp _ | .call .index _ | .addr ⟨_ + 1, "$" :: _⟩ => .any
   | .len c => .len c.blank
   | .map fs spread closed => .map (blFields fs) (blSpread spread) closed
   | .list items spread closed => .list (blItems items) (blSpread spread) closed
@@ -4759,7 +4853,7 @@ theorem rootAt_checkableA {v : Val} (h : v.CheckableA) : ∀ d, (v.rootAt d).Che
       exact ihr p₀ r₀ hm₀ d
     · obtain ⟨e₀, he₀, rfl⟩ := raSpread_eq.mp he
       exact ihd e₀ he₀ d
-  | _ => intro d; simp only [Val.rootAt]; constructor
+  | _ => intro d; simp only [Val.rootAt]; first | constructor | (split <;> constructor)
 
 theorem mem_anFields {pos : List Seg} {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val} :
     (k, o, w) ∈ anFields pos fs ↔ ∃ v, (k, o, v) ∈ fs ∧ w = v.anchored (pos ++ [.key k]) := by
@@ -4895,31 +4989,180 @@ theorem anchored_checkableA {v : Val} (h : v.CheckableA) : ∀ pos, (v.anchored 
       exact ihd e₀ he₀ pos
   | _ => intro pos; simp only [Val.anchored]; constructor
 
+theorem mem_mnFields {k : String → Option Val} {fs : List (String × Bool × Val)} {ky : String} {o : Bool} {w : Val} :
+    (ky, o, w) ∈ mnFields k fs ↔ ∃ v, (ky, o, v) ∈ fs ∧ w = v.mapNames k :=
+  mem_mapFields rfl fun _ _ _ _ => rfl
+
+theorem mem_mnPairs {k : String → Option Val} {ps : List (Val × Val)} {p r : Val} :
+    (p, r) ∈ mnPairs k ps ↔ ∃ p₀ r₀, (p₀, r₀) ∈ ps ∧ p = p₀.mapNames k ∧ r = r₀.mapNames k :=
+  mem_mapPairs rfl fun _ _ _ => rfl
+
+theorem mem_mnItems {k : String → Option Val} {items : List Val} {w : Val} :
+    w ∈ mnItems k items ↔ ∃ v, v ∈ items ∧ w = v.mapNames k :=
+  mem_mapItems rfl fun _ _ => rfl
+
+theorem mnSpread_eq {k : String → Option Val} {spread : Option Val} {t : Val} :
+    mnSpread k spread = some t ↔ ∃ s, spread = some s ∧ t = s.mapNames k :=
+  mapSpread_eq rfl fun _ => rfl
+
+theorem mem_mnCovers {k : String → Option Val} {cs : List Cover} {c' : Cover} :
+    c' ∈ mnCovers k cs ↔ ∃ c, c ∈ cs ∧ c' = (mnSpread k c.1, mnSpread k c.2.1, mnSpread k c.2.2) := by
+  induction cs with
+  | nil => simp [mnCovers]
+  | cons c cs ih =>
+    obtain ⟨a, ky, m⟩ := c
+    simp only [mnCovers, List.mem_cons, ih]
+    constructor
+    · rintro (rfl | ⟨d, hd, rfl⟩)
+      · exact ⟨(a, ky, m), .inl rfl, rfl⟩
+      · exact ⟨d, .inr hd, rfl⟩
+    · rintro ⟨d, rfl | hd, rfl⟩
+      · exact .inl rfl
+      · exact .inr ⟨d, hd, rfl⟩
+
+theorem mem_mnArms {k : String → Option Val} {arms : List (ℕ × Val)} {r : ℕ} {b : Val} :
+    (r, b) ∈ mnArms k arms ↔ ∃ a, (r, a) ∈ arms ∧ b = a.mapNames k :=
+  mem_mapArms rfl fun _ _ _ => rfl
+
+theorem mapNames_checkableA {k : String → Option Val} (hk : ∀ n w, k n = some w → w.CheckableA)
+    {v : Val} (h : v.CheckableA) : (v.mapNames k).CheckableA := by
+  induction h with
+  | len _ ih => exact .len ih
+  | @map fs spread closed _ _ ihf ihs =>
+    refine .map ?_ ?_
+    · intro ky o w hm
+      obtain ⟨v, hv, rfl⟩ := mem_mnFields.mp hm
+      exact ihf ky o v hv
+    · intro t ht
+      obtain ⟨s, hs, rfl⟩ := mnSpread_eq.mp ht
+      exact ihs s hs
+  | @list items spread closed _ _ ihi ihs =>
+    refine .list ?_ ?_
+    · intro w hm
+      obtain ⟨v, hv, rfl⟩ := mem_mnItems.mp hm
+      exact ihi v hv
+    · intro t ht
+      obtain ⟨s, hs, rfl⟩ := mnSpread_eq.mp ht
+      exact ihs s hs
+  | @or arms _ ih =>
+    refine .or fun r b hm => ?_
+    obtain ⟨a, ha, rfl⟩ := mem_mnArms.mp hm
+    exact ih r a ha
+  | pref _ ih => exact .pref ih
+  | ride _ ih => exact .ride ih
+  | link _ ht ih _ => exact .link ih ht
+  | meet _ _ iha ihb => exact .meet iha ihb
+  | @nof n cs _ _ ihn ihcs =>
+    refine .nof ihn fun w hm => ?_
+    obtain ⟨c, hc, rfl⟩ := mem_mnItems.mp hm
+    exact ihcs c hc
+  | @call f args _ ih =>
+    refine .call fun w hm => ?_
+    obtain ⟨a, ha, rfl⟩ := mem_mnItems.mp hm
+    exact ih a ha
+  | must _ ih => exact .must ih
+  | @when c t e _ _ _ ihc iht ihe =>
+    refine .when ihc iht fun e' he => ?_
+    obtain ⟨s, hs, rfl⟩ := mnSpread_eq.mp he
+    exact ihe s hs
+  | contains _ _ ihc ihn => exact .contains ihc ihn
+  | @rest t cs _ _ _ _ iht ih1 ih2 ih3 =>
+    refine .rest iht ?_ ?_ ?_
+    · intro c' hc' v hv
+      obtain ⟨c, hc, rfl⟩ := mem_mnCovers.mp hc'
+      obtain ⟨s, hs, rfl⟩ := mnSpread_eq.mp hv
+      exact ih1 c hc s hs
+    · intro c' hc' v hv
+      obtain ⟨c, hc, rfl⟩ := mem_mnCovers.mp hc'
+      obtain ⟨s, hs, rfl⟩ := mnSpread_eq.mp hv
+      exact ih2 c hc s hs
+    · intro c' hc' v hv
+      obtain ⟨c, hc, rfl⟩ := mem_mnCovers.mp hc'
+      obtain ⟨s, hs, rfl⟩ := mnSpread_eq.mp hv
+      exact ih3 c hc s hs
+  | @selectKey arms d _ _ _ ihp ihr ihd =>
+    refine .selectKey (fun p r hm => ?_) (fun p r hm => ?_) (fun e he => ?_)
+    · obtain ⟨p₀, r₀, hm₀, rfl, -⟩ := mem_mnPairs.mp hm
+      exact ihp p₀ r₀ hm₀
+    · obtain ⟨p₀, r₀, hm₀, -, rfl⟩ := mem_mnPairs.mp hm
+      exact ihr p₀ r₀ hm₀
+    · obtain ⟨e₀, he₀, rfl⟩ := mnSpread_eq.mp he
+      exact ihd e₀ he₀
+  | @selectLit sc arms d _ _ _ ihp ihr ihd =>
+    refine .selectLit (fun p r hm => ?_) (fun p r hm => ?_) (fun e he => ?_)
+    · obtain ⟨p₀, r₀, hm₀, rfl, -⟩ := mem_mnPairs.mp hm
+      exact ihp p₀ r₀ hm₀
+    · obtain ⟨p₀, r₀, hm₀, -, rfl⟩ := mem_mnPairs.mp hm
+      exact ihr p₀ r₀ hm₀
+    · obtain ⟨e₀, he₀, rfl⟩ := mnSpread_eq.mp he
+      exact ihd e₀ he₀
+  | @alias n =>
+    simp only [Val.mapNames]
+    cases hkn : k n with
+    | none => exact .alias
+    | some w => exact hk n w hkn
+  | _ => simp only [Val.mapNames]; constructor
+
+theorem Decls.bodyOf_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.2.CheckableA) {n : String} {w : Val}
+    (h : ds.bodyOf n = some w) : w.CheckableA := by
+  simp only [Decls.bodyOf] at h
+  split at h
+  · exact nomatch h
+  · next b bs hbs =>
+    cases h
+    have hm : ∀ v, v ∈ b :: bs → v.CheckableA := by
+      intro v hv
+      rw [← hbs] at hv
+      obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hv
+      exact hb d (List.mem_filter.mp hd).1
+    have hfold : ∀ (l : List Val) (acc : Val), acc.CheckableA → (∀ v, v ∈ l → v.CheckableA) →
+        (l.foldl .meet acc).CheckableA := by
+      intro l
+      induction l with
+      | nil => intro acc ha _; exact ha
+      | cons x xs ih =>
+        intro acc ha hl
+        exact ih _ (.meet ha (hl x (.head _))) fun v hv => hl v (.tail _ hv)
+    exact hfold bs b (hm b (.head _)) fun v hv => hm v (.tail _ hv)
+
+theorem Decls.rootNamesIn_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.2.CheckableA) :
+    ∀ (n : ℕ) {v : Val}, v.CheckableA → (ds.rootNamesIn n v).CheckableA
+  | 0, _, h => h
+  | n + 1, _, h => by
+    simp only [Decls.rootNamesIn]
+    refine mapNames_checkableA (fun a w hw => ?_) h
+    split at hw
+    · obtain ⟨b, hb', rfl⟩ := Option.map_eq_some_iff.mp hw
+      exact Decls.rootNamesIn_checkableA hb n (Decls.bodyOf_checkableA hb hb')
+    · exact nomatch hw
+
+theorem Decls.landedAt_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.2.CheckableA) (glob : Bool)
+    {t : Val} (h : t.CheckableA) : (ds.landedAt glob t).CheckableA := by
+  simp only [Decls.landedAt]
+  exact rootAt_checkableA (Decls.rootNamesIn_checkableA hb _ h) _
+
 theorem Decls.readLoad_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.2.CheckableA)
-    {rd : String → Bool → Val → Val} (hrd : ∀ q t {v : Val}, v.CheckableA → (rd q t v).CheckableA)
-    {glob : Bool} {seen : List String} {src : String} {atTop : Bool} {p : String} {plain : Bool} {w : Val}
-    (hw : ds.readLoad rd glob seen src atTop p plain = some w) : w.CheckableA := by
+    {rd : String → Val → Val} (hrd : ∀ q {v : Val}, v.CheckableA → (rd q v).CheckableA)
+    {glob : Bool} {seen : List String} {src : String} {p : String} {w : Val}
+    (hw : ds.readLoad rd glob seen src p = some w) : w.CheckableA := by
   simp only [Decls.readLoad, Option.bind_eq_some_iff] at hw
   obtain ⟨q, -, hq⟩ := hw
   split at hq
   · exact nomatch hq
-  · split at hq
-    · cases hq
-      exact .nil
-    · obtain ⟨t, ht, rfl⟩ := Option.map_eq_some_iff.mp hq
-      exact hrd q _ (rootAt_checkableA (Decls.source?_checkableA hb ht) _)
+  · obtain ⟨t, ht, rfl⟩ := Option.map_eq_some_iff.mp hq
+    exact hrd q (Decls.landedAt_checkableA hb glob (Decls.source?_checkableA hb ht))
 
 theorem Decls.loadIn_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.2.CheckableA) :
-    ∀ (n : ℕ) (seen : List String) (src : String) (top glob : Bool) {v : Val},
-      v.CheckableA → (ds.loadIn n seen src top glob v).CheckableA
-  | 0, _, _, _, _, _, h => h
-  | n + 1, seen, src, top, glob, v, h => by
+    ∀ (n : ℕ) (seen : List String) (src : String) (glob : Bool) {v : Val},
+      v.CheckableA → (ds.loadIn n seen src glob v).CheckableA
+  | 0, _, _, _, _, h => h
+  | n + 1, seen, src, glob, v, h => by
     simp only [Decls.loadIn]
     exact mapLoadsTop_checkableA
       (fun _ _ _ hw => Decls.readLoad_checkableA hb
-        (fun q t _ hv => Decls.loadIn_checkableA hb n (q :: seen) q t glob hv) hw)
+        (fun q _ hv => Decls.loadIn_checkableA hb n (q :: seen) q glob hv) hw)
       (fun _ _ _ hw => Decls.readLoad_checkableA hb
-        (fun q t _ hv => Decls.loadIn_checkableA hb n (q :: seen) q t false hv) hw) h
+        (fun q _ hv => Decls.loadIn_checkableA hb n (q :: seen) q false hv) hw) h
 
 theorem Decls.takeBindsIn_alias {ds : Decls} {src : String} {v : Val} {d : String × Val}
     (h : d ∈ ds.takeBindsIn src v) : ∃ n, d.2 = .alias n := by
@@ -4937,19 +5180,30 @@ theorem Decls.takeBinds_alias {ds : Decls} {S : Val} {d : String × Val} (h : d 
   obtain ⟨s, -, hs⟩ := h
   exact Decls.takeBindsIn_alias hs
 
-theorem Decls.loaded_bodies_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈ ds → d.2.CheckableA) :
-    ∀ d, d ∈ (ds.loaded S).1 → d.2.CheckableA := by
+theorem Decls.withTakes_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈ ds → d.2.CheckableA) :
+    ∀ d, d ∈ ds ++ ds.takeBinds S → d.2.CheckableA := by
   intro d hd
-  simp only [Decls.loaded, List.mem_append, List.mem_map, List.mem_filter] at hd
-  rcases hd with ⟨d', ⟨hd', -⟩, rfl⟩ | hd
-  · exact Decls.loadIn_checkableA hb _ _ _ _ _ (rootAt_checkableA (hb d' hd') _)
+  rcases List.mem_append.mp hd with hd | hd
+  · exact hb d hd
   · obtain ⟨n, hn⟩ := Decls.takeBinds_alias hd
     rw [hn]
     exact .alias
 
+theorem Decls.loaded_bodies_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈ ds → d.2.CheckableA) :
+    ∀ d, d ∈ (ds.loaded S).1 → d.2.CheckableA := by
+  intro d hd
+  have hl := Decls.withTakes_checkableA (S := S) hb
+  simp only [Decls.loaded, List.mem_append, List.mem_map, List.mem_filter] at hd
+  rcases hd with ⟨d', ⟨hd', -⟩, rfl⟩ | ⟨d', ⟨hd', -⟩, rfl⟩
+  · exact Decls.loadIn_checkableA hl _ _ _ _
+      (rootAt_checkableA (Decls.rootNamesIn_checkableA hl _ (hb d' hd')) _)
+  · exact rootAt_checkableA (Decls.rootNamesIn_checkableA hl _ (hl d' (List.mem_append_right _ hd'))) _
+
 theorem Decls.loaded_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈ ds → d.2.CheckableA)
     (hS : S.CheckableA) : (ds.loaded S).2.CheckableA :=
-  anchored_checkableA (Decls.loadIn_checkableA hb _ _ _ _ _ (rootAt_checkableA hS _)) _
+  have hl := Decls.withTakes_checkableA (S := S) hb
+  anchored_checkableA (Decls.loadIn_checkableA hl _ _ _ _
+    (rootAt_checkableA (Decls.rootNamesIn_checkableA hl _ hS) _)) _
 
 theorem mem_ptdFields {pos : List Seg} {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val} :
     (k, o, w) ∈ ptdFields pos fs → ∃ v, (k, o, v) ∈ fs ∧ w = v.placedT (pos ++ [.key k]) := by

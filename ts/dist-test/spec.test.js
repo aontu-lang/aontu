@@ -391,7 +391,11 @@ function runRow(row) {
         const golden = JSON.parse(row.expect);
         const opts = golden.opts;
         delete golden.opts;
-        Assert.strictEqual(vetGolden((0, aontu_1.vet)(row.src, row.data, opts)), (0, aontu_1.exactJSON)(golden), `vet report mismatch: ${row.name}`);
+        const report = (0, aontu_1.vet)(row.src, row.data, opts);
+        for (const f of report.findings) {
+            f.sites.forEach((s) => s.file = s.file.replaceAll('\\', '/').replace(FIXTURES_DIR, '__FIXTURES__'));
+        }
+        Assert.strictEqual(vetGolden(report), (0, aontu_1.exactJSON)(golden), `vet report mismatch: ${row.name}`);
     }
     else if ('subsume' === row.mode) {
         // Same golden discipline as vet: `opts` rides the expect object.

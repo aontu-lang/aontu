@@ -377,10 +377,18 @@ func captureSpelling(rv *RefVal) (string, bool) {
 	if 0 == len(parts) || (rooted && 0 < up) {
 		return "", false
 	}
+	segs := parts
 	if rooted {
-		return "$." + strings.Join(parts, "."), true
+		segs = append(rv.scope(rv.path), parts...)
 	}
-	return strings.Repeat(".", up+1) + strings.Join(parts, "."), true
+	// Checked before the join, where a dot in a landing key would split into another node's address.
+	if slices.ContainsFunc(segs, func(s string) bool { return !addrSegmentOK(s) }) {
+		return "", false
+	}
+	if rooted {
+		return "$." + strings.Join(segs, "."), true
+	}
+	return strings.Repeat(".", up+1) + strings.Join(segs, "."), true
 }
 
 // cjo places a bare `close()` last in a conjunct and a bare `open()`

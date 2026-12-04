@@ -1,0 +1,2 @@
+a: {d: relate() & acyclic() & [path($.b)]}
+b: {}

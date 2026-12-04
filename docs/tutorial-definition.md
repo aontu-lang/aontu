@@ -3431,10 +3431,16 @@ def Val.placed (pos : List Seg) : Val → Val
     match climb pos n (unmarkSteps p) with
     | some q => .path q
     | none => .path (.up n :: p)
+  | .addr a => .addr (a.landedAt pos)
   | .len c => .len (c.placed pos)
   | .map fs spread closed => .map (plFields pos fs) (plBare pos spread) closed
   | .list items spread closed => .list (plElems pos 0 items) (plBare pos spread) closed
 ```
+
+An address a source's `$` path captures, `path($.a)` or a relation's,
+is placed the same way: it becomes the global address of its node where
+the source lands, a template's member naming its own
+(`Addr.landedAt`, ruling 35), and a relative address keeps its spelling.
 
 The definition places a body at its name's own place, a first step of
 its own (`Seg.own`) that no path the schema writes takes, as both
@@ -10899,13 +10905,18 @@ link's target, from where the link stands, as a relative path climbs:
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
 def Addr.from (a : Addr) (pos : List Seg) : Option (List Seg) :=
-  if a.up = 0 then some (a.steps.map .key)
-  else if a.up ≤ pos.length then some (pos.take (pos.length - a.up) ++ a.steps.map .key)
-  else none
+  match a.up, a.steps with
+  | n + 1, "$" :: ks => climb pos n (ks.map .key)
+  | _, _ =>
+    if a.up = 0 then some (a.steps.map .key)
+    else if a.up ≤ pos.length then some (pos.take (pos.length - a.up) ++ a.steps.map .key)
+    else none
 ```
 
 So `..auth` written at `s.billing.dep` names `s.auth`, and `...a`
-written at `b` climbs past the top, an `error`. The template meets the
+written at `b` climbs past the top, an `error`. A `$` address written
+in a source included below the root, which reads before it lands as a
+climb to the source's root (`rootAddr`), names from that root. The template meets the
 target with its marks cleared, as a reference copies a value, so
 `relate(type({ k:1 }))` makes the target `{ k:1 }`, not a type.
 
@@ -11486,7 +11497,7 @@ member there is, wherever it lands, where it reads its member's place:
 def Val.perMember : Val → Bool
   | .path (.up _ :: _) => true
   | .path _ => false
-  | s => !s.paths.isEmpty || s.holdsKey
+  | s => !s.paths.isEmpty || s.holdsKey || s.holds Val.isRootAddr
 ```
 
 At each position of the tree, each such spread that lands there, as
@@ -11983,30 +11994,27 @@ def loadPath (src p : String) : Option String :=
 
 Before anything else reads the document, each load reads in its
 source's term, whose own loads read in from there, `seen` holding the
-chain of sources the load stands in, `top` whether the term stands at a
-root, and `glob` whether that root is the entry document's, where `$`
-and `$$` are one:
+chain of sources the load stands in, and `glob` whether the term's root
+is the entry document's, where `$` and `$$` are one:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
-def Decls.loadIn (ds : Decls) : ℕ → List String → String → Bool → Bool → Val → Val
-  | 0, _, _, _, _, v => v
-  | n + 1, seen, src, top, glob, v =>
-    v.mapLoadsTop (ds.readLoad (fun q t => ds.loadIn n (q :: seen) q t glob) glob seen src top)
-      (ds.readLoad (fun q t => ds.loadIn n (q :: seen) q t false) false seen src false)
+def Decls.loadIn (ds : Decls) : ℕ → List String → String → Bool → Val → Val
+  | 0, _, _, _, v => v
+  | n + 1, seen, src, glob, v =>
+    v.mapLoadsTop (fun p _ => ds.readLoad (fun q => ds.loadIn n (q :: seen) q glob) glob seen src p)
+      (fun p _ => ds.readLoad (fun q => ds.loadIn n (q :: seen) q false) false seen src p)
 ```
 
-`Decls.readLoad` reads one load, the source's term read from its own
-root where it lands (`Val.landedAt`):
+`Decls.readLoad` reads one load, the source's term read whole from its
+own root where it lands (`Decls.landedAt`):
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
-def Decls.readLoad (ds : Decls) (rd : String → Bool → Val → Val) (glob : Bool) (seen : List String)
-    (src : String) (atTop : Bool) (p : String) (plain : Bool) : Option Val :=
+def Decls.readLoad (ds : Decls) (rd : String → Val → Val) (glob : Bool) (seen : List String)
+    (src : String) (p : String) : Option Val :=
   (loadPath src p).bind fun q =>
-    if q ∈ seen then none
-    else if plain && !atTop && ds.brings (ds.sourceCount + 1) [q] q then some .nil
-    else (ds.source? q).map fun t => rd q (atTop || !plain) (t.landedAt glob)
+    if q ∈ seen then none else (ds.source? q).map fun t => rd q (ds.landedAt glob t)
 ```
 
 A source the document declares no term for, one whose extension no
@@ -12083,13 +12091,15 @@ too holds two names, as two sources do: its own stays its own and never
 meets the source's. Rows from ls0 on hold these readings, and both
 engines answer every one as the definition does.
 
-A declaration stands only at the root of a document, and a load reads
-its source in place. So a source that declares a name loads at the root and
-nowhere below it: under a key its declaration would land where none may
-stand. That's the middle line of `Decls.readLoad`: a plain load below
-the root of a source that brings a declaration (`Decls.brings`) reads
-as `nil`, a conflict where it stands. Write a source that declares a
-name, `unit.aontu`:
+A load reads its source in place, and the definition reads a source
+that declares a name whole wherever it lands: its declarations and
+destructure heads are read in its own scope under a key, in a list or
+in an arm, as at the root. A name whose body reads `$` reads the root of the
+landing its use stands in, so each use reads the body there
+(`Decls.landedAt`, `Decls.rootNamesIn`), and one source at two keys
+holds two readings. A destructure takes the names where it stands, so
+it loads anywhere, as the next passage shows, and so does a source that
+declares nothing. Write a source that declares a name, `unit.aontu`:
 
 <!-- test: scenario load-below-root -->
 <!-- test: file unit.aontu -->
@@ -12099,29 +12109,26 @@ name, `unit.aontu`:
 listen: %port
 ```
 
-and `nested.aontu`, which loads it in one arm of a disjunction:
+and `nested.aontu`, which loads it under a key:
 
 <!-- test: file nested.aontu -->
 ```aontu
-server: @"./unit.aontu"|"none"
+server: @"./unit.aontu"
 ```
 
 <!-- test: run -->
 ```sh
 $ aontu nested.aontu
 {
-  "server": "none"
+  "server": {
+    "listen": 8080
+  }
 }
 ```
 
-The arm that holds the load fails alone, and the other one stands.
-With no second arm, `server: @"./unit.aontu"`, the conflict is the
-schema's and the document is an `error`, which both engines report as
-`alias_not_toplevel`. A source that loads such a source at its own top
-brings the declaration with it. A destructure takes the names where it
-stands, so it loads anywhere, as the next passage shows, and so does a
-source that declares nothing. Rows from lu0 on hold these readings, and
-both engines answer every one as the definition does.
+The definition reads the same document so. Rows from lu0 and wf0 on
+hold this reading, and both engines answer every one as the definition
+does.
 
 The last argument of `Decls.ofSource` holds the names a source
 publishes, `export({ %a })`. The definition declares each under a third

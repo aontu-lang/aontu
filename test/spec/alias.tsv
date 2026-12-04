@@ -359,24 +359,16 @@ alias-in-sibling-path-refused	errc	p: {"%a": 1}\nx: .p.%a	alias_in_path
 alias-in-path-refused-then-steps	errc	b: {c: 2}\na: .b.%foo.c	alias_in_path
 alias-quoted-and-bare-refused	errc	p: {"%a": {b: 1}}\nx: $.p."%a".%b	alias_in_path
 #
-# WHERE A DECLARATION LANDS IS WHAT DECIDES IT, not where it was
-# written. Both ports collect `%name` keys at the parse and refuse on
-# the VALUE, because the parse cannot see the difference: an INCLUDED
-# file's declarations are at the root of their OWN text, and only once
-# the loaded map is placed does it become apparent that root is not the
-# document's.
+# A FILE IS WHOLE WHERE IT LANDS (ruling 36). An included file's
+# declarations are at the root of its own text, and they are read in the
+# file wherever the file is placed.
 #
-# Spliced at the root, an include IS the one document -- there is a
-# single root map, so there is no second scope for a name to leak out
-# of, and the declaration is a declaration of that document.
+# Spliced at the root, an include is the one document, and its
+# declaration is a declaration of that document.
 alias-include-at-root-declares	gens	@"__FIXTURES__/alias_sigil.aontu"\nx: 1	{"q":7,"x":1}
-# Placed under a key it is the same file and the same text, and it is
-# refused: `%b` resolves from the ROOT, so the declaration would be
-# erased from the output and still unreachable -- and, worse, a `%b`
-# written in the INCLUDER would be what the included file's own `%b`
-# reached. Pathed where it landed.
-alias-include-under-key-refused	errc	a: @"__FIXTURES__/alias_sigil.aontu"	alias_not_toplevel
-alias-include-under-key-path	err	a: @"__FIXTURES__/alias_sigil.aontu"	at path $.a.%b
+# Placed under a key it is the same file, and its `%b` is still its own:
+# test/spec/root-paths.tsv holds the rows of a file's names at each landing.
+alias-include-under-key-declares	gens	a: @"__FIXTURES__/alias_sigil.aontu"	{"a":{"q":7}}
 #
 # A NAME DOES NOT CROSS A FILE BOUNDARY EITHER (ALIASES.0.md sections 5
 # to 7). `@"..."` carries a file's VALUES across and never its names. An

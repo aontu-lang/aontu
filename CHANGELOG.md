@@ -401,6 +401,35 @@ definition read both so already; rows nm0 to nm53 of
 `test/spec/def-path.tsv` hold both engines to it, each map table beside
 its `emit(_, t)` twin, and both answer every one as the definition does.
 
+### A file is whole where it lands
+
+**Breaking.** Ruling 36, in both ports. Closes #842. An included file's
+declarations and destructure heads are read in the file wherever it
+lands: under a key, under a nested key, as a list's element and in a
+spread's template, where each member reads the file's names. With
+`lib.aontu` holding `%A = integer`, `export({ %A })` and `k: 0`,
+`c.aontu` holding `{ %A } = @"./lib.aontu"`, `x: %A` and `x: 5`, the
+document `a: @"./c.aontu"` was `no_path` in TypeScript and
+`alias_not_toplevel` in Go, and is `{"a": {"k": 0, "x": 5}}` in both
+now. **A load under a key of a file that declares a name, refused as
+`alias_not_toplevel` before, now evaluates.** A file's names stay its
+own: one name in two files is two names, and neither the including
+file's name nor the included file's reaches the other. A `$` path in a
+declaration's body reads the root of its file where the file landed, so
+one file at two keys holds two bodies; in a spread's template such a
+path is refused with `no_path` at the declaration. A head under a key
+whose file doesn't export the name is `import_not_exported`, framed at
+the head in the file that writes it, where Go framed it at the include.
+A name the including file declares beside a splice,
+`s: {%A = 5, @"./f.aontu"}`, is the including file's and stands below
+its root, so it is refused `alias_not_toplevel` as it was; only the
+file's names land, from each file a map splices.
+The `alias_not_toplevel` hint says so. Rows from `rn-842` on of
+`test/spec/root-paths.tsv` hold both engines to it. The definition
+still reads such a load below the root as a conflict, so rows lu0 to
+lu15, lu24 to lu32 and lu42 to lu50 of `test/spec/def-path.tsv` answer
+otherwise until its side of the change lands.
+
 ### `$` is the root of its file, and `$$` the global root
 
 Rulings 34 to 36, issue #884, in both ports. A `$` path in an included
@@ -410,11 +439,14 @@ global root, the entry document's root, wherever it's written; in the
 entry document `$` and `$$` are one. Every file changes at once (ruling
 34): there is no older reading to select, so a file included under a key
 whose `$` paths meant the entry document's root now reads its own, and
-spells those paths `$$` to keep the old reading. A file included at the
-top reads as before, the bundled models among them. A copy of a value
-out of the landed file keeps reading where the file landed, a climb past
-the file's root (`$..a`) is refused as `no_path`, a captured path keeps
-its spelling, and `$$` prints as written. Both language servers read a
+spells those paths `$$` to keep the old reading. `aontu vet` names each
+such path, a `$` path of a file that the run includes below the top, at
+severity `warning` with the new `compat` code `file_root_path`, in both
+ports, so a file written for the old reading can be found. A file
+included at the top reads as before, the bundled models among them. A
+copy of a value out of the landed file keeps reading where the file
+landed, a climb past the file's root (`$..a`) is refused as `no_path`,
+and `$$` prints as written. Both language servers read a
 file's `$` paths and `$$` paths the same way. A copy from one member of
 a spread to another keeps the first member's reading. A file included
 under a key equal to the first segment of one of its own `$` paths is no
@@ -436,6 +468,30 @@ file and out of a template's member, a module's hidden defaults, and a
 file's `$` in an `each` template. Rows lf51 to lf53, a file whose `$`
 path reads its own member, included under a key, move from `error` to
 `valid`, and to `incomplete` without the fill.
+
+### An address from an included file names its node in the output
+
+Ruling 35, issue #884, in both ports. A path that `path` captures with
+`$` in an included file, and a relation's address written there,
+generate the place the file landed joined to the written segments, so
+every address in the output names its node there:
+`q: relate() & path($.a)` in a file included under `v` generates
+`"$.v.a"`, where it kept the spelling `$.a` and was refused
+`rel_unresolved`. A relation map of paths, `acyclic()`, `inverse(k)`, a
+path in a relation's template and a captured path in a `pack` template
+read so too, and in a spread's template each member's address names
+that member, a copy out of a member keeping it. A `$$` path is the
+global address already, and a relative path keeps its spelling, which
+names its node from where it stands. A string literal is the capture it
+spells there too: `path("$.a")` in such a file generates `"$.v.a"`. A
+landing key the address grammar cannot spell, `"a.b"`, refuses the
+capture with `path_address`, where the joined address would name another
+node; the hint says so.
+Use case 01's scaffolded candidate, which an onboarding proposal
+includes under `candidate`, now spells its dependency `$$.catalog...`.
+`test/spec/root-addresses.tsv` holds both engines to it, and row
+`rp-capture` of `test/spec/root-paths.tsv` moves from `"$.a"` to
+`"$.v.a"`.
 
 ### The definition holds `index`, `outer`, a `key()` in a `replace` value and a named table's filter
 

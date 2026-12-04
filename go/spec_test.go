@@ -195,7 +195,13 @@ func TestSpec(t *testing.T) {
 					opts := specVetOpts(t, golden["opts"])
 					delete(golden, "opts")
 
-					got := specVetGolden(t, Vet(src, data, opts))
+					report := Vet(src, data, opts)
+					for _, f := range report.Findings {
+						for i := range f.Sites {
+							f.Sites[i].File = strings.Replace(filepath.ToSlash(f.Sites[i].File), fixturesDir, "__FIXTURES__", 1)
+						}
+					}
+					got := specVetGolden(t, report)
 					want := specJSON(t, golden)
 					if got != want {
 						t.Fatalf("vet report mismatch\n schema: %q\n data:   %q\n want: %s\n got:  %s",

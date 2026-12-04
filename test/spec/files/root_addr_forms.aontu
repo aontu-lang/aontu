@@ -1,0 +1,6 @@
+a: 1
+p: path($.a)
+r: path(.a)
+x: {y: path(..a)}
+s: path("$.a")
+g: path($$.a)

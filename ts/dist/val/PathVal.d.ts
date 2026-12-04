@@ -2,6 +2,7 @@ import type { Val, ValSpec } from '../type';
 import { AontuContext } from '../ctx';
 import { ScalarVal } from './ScalarVal';
 import { ScalarKindVal } from './ScalarKindVal';
+export declare function isAddressSegment(seg: string): boolean;
 export type Address = {
     absolute: boolean;
     up: number;

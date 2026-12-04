@@ -33,9 +33,12 @@ function captureSpelling(rv) {
     if (0 === parts.length || (rooted && 0 < up)) {
         return undefined;
     }
-    return rooted ?
-        '$.' + parts.join('.') :
-        '.'.repeat(up + 1) + parts.join('.');
+    const segs = rooted ? [...(rv.froot ? rv.scope() : []), ...parts] : parts;
+    // Checked before the join, where a dot in a landing key would split into another node's address.
+    if (!segs.every(PathVal_1.isAddressSegment)) {
+        return undefined;
+    }
+    return rooted ? '$.' + segs.join('.') : '.'.repeat(up + 1) + segs.join('.');
 }
 class PathFuncVal extends FuncBaseVal_1.FuncBaseVal {
     constructor(spec, ctx) {

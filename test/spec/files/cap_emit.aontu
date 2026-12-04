@@ -1,0 +1,3 @@
+k: 5
+l: [{a: 1}, {a: 2}]
+x: emit($.l, {match: any, body: [$.k]})
