@@ -2886,6 +2886,158 @@ aontu: Merge only
 status?
 ```
 
+## 2026-12-03 12:15:33 UTC · Claude Code · session_0167vhgSqvqk2tf3kmT7sGYQ
+
+```text
+At present the sdkgen sdk generator system has no facility for handling breaking migrations. Migrations can be caused by sdkgen/apidef updates and new functionality, inlcuding template changes, by user openapi spec changes, by changes to the apidef heuristic, by user customisations, etc. it is highly desirable that an SDK remains forwards and backwards compatible, indefinitely. sdkgen has a feature mechanism that could be used to help implement this by providing a general purpose compat feature, and also by generating special case custom features, and by direct customisations of the .sdk in-use templates. before planning for a solution, investigate this challenge in more depth. Consider: aontu provides some ability to determine the compatibility of changes, and generate meta data to drive compatibility transformations and shims; define the general structure of forward and backwards compat at an abstract level, perhaps in Lean, to define exactly what we can do; allow for deliberate major breaks, compat is not absolute law; deprecation is a valuable aspect - is this also a feature? Consider also that a user may with to use new functionality, but retain the old entity catalogue - how can the generator handle this? reflect yourself, research existing solutions or analysis, and make recommendations. Prepare a full report in markdown with diagrams. this work should go in a branch of voxgig/sdkgen
+```
+
+## 2026-12-03 12:30:12 UTC · Claude Code · session_0167vhgSqvqk2tf3kmT7sGYQ
+
+```text
+You are doing web research for a design report. Context: "sdkgen" is an open-source generator that turns an OpenAPI spec into client SDKs in ~20 languages. Generated SDKs have a runtime request pipeline with hook points, and optional "features" (retry, cache, paging, ...) implemented as pipeline hooks or transport wrappers. I am investigating how to keep generated SDKs forward and backward compatible over an indefinite period, including runtime shims that translate between an old and a new shape of requests/responses, deprecation signalling, and deliberate major breaks.
+
+YOUR TOPIC: RUNTIME API VERSIONING ARCHITECTURES and CONVERSION/SHIM designs used in production systems. Use WebSearch and WebFetch. Prefer PRIMARY sources (official engineering blogs, official docs, RFCs, project docs). Do not speculate: if you cannot verify something from a source, say "not verified".
+
+Investigate and report what is actually documented:
+
+1. Stripe API versioning: Brandur Leach's 2017 post "APIs as infrastructure: future-proofing Stripe with versioning" — the "version change module" design (each breaking change encapsulated as a declarative module with a description and a response transformation; requests pinned to an account version; transformations applied backwards in a chain from the current version to the requested one). Quote the key sentences. Also the 2024 Stripe change to a new release cadence (named major releases such as "Acacia"/"Basil" twice a year, monthly non-breaking releases) and how Stripe's SDKs pin an API version per SDK release.
+2. Cadwyn (Python, FastAPI) or similar open-source implementations of Stripe-style version-change chains: how a "VersionChange" is declared (instructions to alter schemas plus request/response migration functions), and the claimed cost model (maintain only the latest version in business logic).
+3. Kubernetes API machinery: multiple API versions of one resource served simultaneously; hub-and-spoke conversion through an internal/hub version (kubebuilder "Hubs, spokes, and other wheel metaphors"), the ROUND-TRIP requirement (converting v1 -> v2 -> v1 must not lose information; how fields absent from the older version are preserved, e.g. annotations), the storage version, and the official Kubernetes Deprecation Policy (rules such as API elements may only be removed by incrementing the version of the API group; GA/beta support durations). Quote rule text.
+4. Terraform provider schema versioning: `SchemaVersion` and `StateUpgraders` / `UpgradeResourceState` — a chain of per-version upgrade functions for persisted state. How is the chain applied and tested?
+5. Event sourcing "upcasting" (e.g. Axon upcasters, Greg Young's "Versioning in an Event Sourced System"): the rules of thumb (weak schema, never change an event's meaning, upcast on read, copy-and-replace).
+6. Date-pinned / header-pinned API versioning policies of other providers, briefly, with support windows: GitHub REST API (X-GitHub-Api-Version: 2022-11-28, what counts as breaking, support duration), Shopify (quarterly versions, supported 12 months), Salesforce (API versions supported at least 3 years), Twilio or AWS date versions if quick.
+7. HTTP-level deprecation signalling: RFC 9745 "The Deprecation HTTP Response Header Field" (2025) and RFC 8594 "The Sunset HTTP Header Field" — what each header means, syntax, the `deprecation` and `sunset` link relations, and the distinction between deprecation (still works) and sunset (will stop). Also OpenAPI's `deprecated` field (where it can appear: operation, parameter, schema, header) and whether OpenAPI 3.x/4 has anything for a deprecation date or replacement.
+8. The "expand / contract" ("parallel change") pattern (martinfowler.com ParallelChange by Danilo Sato) and "Tolerant Reader" (Fowler): definitions and phases.
+9. The robustness principle (Postel's law) and its critique in RFC 9413 "Maintaining Robust Protocols" (2023): what is the argument against tolerating unknown/malformed input indefinitely, and what does it recommend instead (active maintenance, explicit extension points, "greasing")? Also briefly: GREASE (RFC 8701) as a technique to keep extension points usable — relevant to forward compatibility.
+10. Consumer-driven contracts / Pact: the idea of defining compatibility relative to recorded consumer expectations rather than the whole provider surface; "can-i-deploy" and the compatibility matrix.
+11. Android-style compat shims: AndroidX `*Compat` classes and `@RequiresApi` — the pattern of a shim library giving old platforms a uniform newer surface; and JS polyfills as forward-compat shims. Keep this short.
+
+OUTPUT FORMAT (plain markdown, aim for 1800-2800 words, no preamble):
+For each numbered item: a heading, then 3-8 bullet facts. EVERY bullet ends with a source URL in parentheses. Include short exact quotes (under 30 words) for the key definitions and rules. End each item with one line "Relevance:" stating what the idea would mean for a generated-SDK runtime with hookable pipeline features. Finish with "Patterns that recur" (5-8 bullets) and "Could not verify". Report findings only; do not write the design report itself.
+```
+
+## 2026-12-03 12:30:05 UTC · Claude Code · session_0167vhgSqvqk2tf3kmT7sGYQ
+
+```text
+You are doing web research for a design report. Context: "sdkgen" is an open-source generator that turns an OpenAPI spec into client SDKs in ~20 languages. A heuristic derives an "entity catalogue" (resource classes like `Planet` with operations load/list/create/update/remove) from the spec's paths. The project keeps generator templates in a per-project `.sdk/` folder that users may customise. Today it has NO mechanism for handling breaking changes across: generator upgrades, template changes, user spec changes, changes to the naming heuristic, and user customisations. I am investigating how to keep generated SDKs forward and backward compatible, with deprecation and deliberate major breaks.
+
+YOUR TOPIC: how EXISTING SDK GENERATORS and INTERFACE DEFINITION LANGUAGES handle versioning, breaking-change detection, backward-compatible regeneration, stable naming, and custom code. Use WebSearch and WebFetch. Prefer PRIMARY sources (official docs, repos, specs, engineering blogs by the vendor). Do not speculate: if you cannot verify something from a source, say "not verified".
+
+Investigate each of these and report what is actually documented:
+
+1. Microsoft Kiota: the "backward compatible code" generation behaviour and the `--exclude-backward-compatible` / `--ebc` flag (what does Kiota emit to stay backward compatible when the generator's own output shape changes? how are obsolete members marked? when are they removed?), and `kiota-lock.json` / workspace config (what is recorded and why).
+2. Speakeasy: `gen.lock` / `gen.yaml` (what state is persisted between generations), automatic SDK version bumping from detected changes, breaking-change detection, how names are kept stable (`x-speakeasy-name-override`, `x-speakeasy-group`, operationId), "custom code" preservation across regeneration, and any feature for retaining old method names / deprecations.
+3. Stainless: the `stainless.yml` (or equivalent) config where resources and methods are declared explicitly and mapped to endpoints (is the resource catalogue user-declared rather than inferred?), how custom code survives regeneration (git-based merge?), how breaking changes / versioning / deprecations are handled.
+4. Fern: SDK method naming control (`x-fern-sdk-group-name`, `x-fern-sdk-method-name`), `fern diff` or breaking-change detection, generator version pinning in `generators.yml`, any compat or deprecation facilities.
+5. OpenAPI Generator: what compat promises exist across generator versions (their own semver policy regarding breaking changes "with fallback" and "without fallback"), `.openapi-generator-ignore`, `.openapi-generator/FILES` / `VERSION` metadata.
+6. Smithy (AWS): the official "Evolving models" / backward-compatibility guide — list the concrete rules (what is and is not a backward compatible change for shapes, members, enums, operations, errors; `@deprecated`, `@since`, `@unstable`, `@internal`, default values), and `smithy-diff` (how it classifies events: NOTE/WARNING/DANGER/ERROR).
+7. TypeSpec `@typespec/versioning`: the decorators `@versioned`, `@added`, `@removed`, `@renamedFrom`, `@madeOptional`, `@madeRequired`, `@typeChangedFrom`, `@returnTypeChangedFrom`, `@useDependency` — how one source describes ALL versions and is projected to any version. Quote a short example.
+8. Azure SDK: the multi-API-version packages and "API profiles" idea (one SDK package containing several API versions, selected at runtime by `api_version` / profile) — is it documented, and what became of it? Also the Azure SDK guideline on breaking changes if easy to find.
+9. Google AIPs: AIP-180 (backwards compatibility: source / wire / semantic compatibility definitions and the rules), AIP-181 (stability levels alpha/beta/stable), AIP-185 (API versioning), AIP-191/192 if they mention deprecation. Quote the definitions of source, wire and semantic compatibility.
+10. Anything notable from other generators (e.g. AWS SDK code generators, `protoc-gen-*`/`buf` managed mode, GraphQL codegen) specifically about keeping old generated names alive after a rename, or about recording the previous generated surface in a lock/snapshot file to diff against.
+
+OUTPUT FORMAT (plain markdown, aim for 1500-2500 words, no preamble):
+For each numbered item: a heading, then 3-8 bullet facts. EVERY bullet ends with a source URL in parentheses. Include short exact quotes (under 30 words) for key definitions. End each item with one line "Relevance:" stating what the idea would mean for a generator like the one described. Finish with a short section "Patterns that recur" (5-8 bullets) and a section "Could not verify" listing anything you looked for and did not find. Report findings only; do not write the design report itself.
+```
+
+## 2026-12-03 12:30:04 UTC · Claude Code · session_0167vhgSqvqk2tf3kmT7sGYQ
+
+```text
+You are doing web research for a design report. Context: "sdkgen" is an open-source generator that turns an OpenAPI spec into client SDKs in ~20 languages. Its input is a structured "model" (entities, fields, operations) written in a CUE-inspired unification language called aontu, in which a value B is at least as specific as A exactly when unify(A, B) = B (a lattice of values). I am investigating how to (a) decide mechanically whether a change to that model is backward and/or forward compatible, (b) derive metadata that drives translation shims between versions, and (c) state precisely what is and is not achievable.
+
+YOUR TOPIC: SCHEMA EVOLUTION THEORY AND TOOLS, and BIDIRECTIONAL TRANSFORMATIONS (lenses). Use WebSearch and WebFetch. Prefer PRIMARY sources (official docs, the papers themselves or their abstracts, project pages). Do not speculate: if you cannot verify something from a source, say "not verified".
+
+Investigate and report what is actually documented:
+
+1. Confluent Schema Registry compatibility types: exact definitions of BACKWARD, BACKWARD_TRANSITIVE, FORWARD, FORWARD_TRANSITIVE, FULL, FULL_TRANSITIVE, NONE; which changes each allows (add/delete optional vs required fields); and the upgrade ORDER each implies (consumers first vs producers first). Quote the definitions.
+2. Apache Avro schema resolution (reader's schema vs writer's schema): the resolution rules (field defaults, aliases, type promotions, enum default symbols). Note especially `aliases` as a rename mechanism.
+3. Protocol Buffers: the official rules from "Updating A Message Type" and "Proto Best Practices" (never reuse a tag number, `reserved`, unknown fields are preserved, adding fields is safe, type-compatible changes, required is forever). And Buf's breaking-change detection: the rule categories FILE, PACKAGE, WIRE_JSON, WIRE and what distinguishes them (source vs wire compatibility).
+4. CUE: how CUE frames backward compatibility as SUBSUMPTION ("a newer API is backwards compatible if it subsumes the older one"), the Go API (`Value.Subsume`), any `cue` command or documented workflow for checking API compatibility between two schema versions, the role of closedness (closed structs/definitions) in that check, and CUE module/version compat rules if documented. Quote the key statement.
+5. JSON Schema: why backward-compat checking is hard (open vs closed content model, `additionalProperties`), and tools that attempt it (e.g. json-schema-diff, IBM jsonsubschema and the paper "Finding Data Compatibility Bugs with JSON Subschema Checking" (ISSTA 2021)). State the subschema definition.
+6. OpenAPI diff tools: oasdiff (its categories of breaking changes and severity levels ERR/WARN/INFO, examples of rules), openapi-diff, Optic. What distinguishes request-side from response-side rules (e.g. adding a required request property is breaking; removing a response property is breaking; adding a response enum value is "potentially breaking")?
+7. GraphQL: the "no versioning / continuous evolution" stance and `@deprecated(reason:)`; graphql-inspector's change criticality levels (BREAKING, DANGEROUS, NON_BREAKING).
+8. Project Cambria (Ink & Switch, 2020, "Translate your data with lenses"): the lens operations (rename, hoist, plunge, wrap, head, in, map, add/remove with defaults, convert), the lens GRAPH between schema versions with shortest-path translation, bidirectionality, and the limits the authors themselves report (e.g. what cannot be round-tripped, defaults for missing data, arrays vs scalars).
+9. Lens theory, the essentials only: Foster, Greenwald, Moore, Pierce, Schmitt, "Combinators for Bidirectional Tree Transformations" (TOPLAS 2007) — the well-behavedness laws GetPut and PutGet (and PutPut for very-well-behaved lenses); Hofmann, Pierce, Wagner "Symmetric Lenses" (POPL 2011) — the role of the COMPLEMENT that stores information missing on the other side; "Edit Lenses" (POPL 2012) one line. State the laws precisely.
+10. Database schema evolution: Curino, Moon, Zaniolo "Graceful database schema evolution: the PRISM workbench" (VLDB 2008) — Schema Modification Operators (SMOs), information-preservation/invertibility analysis, query rewriting for legacy applications; and Herrmann et al. "Living in Parallel Realities: Co-Existing Schema Versions with a Bidirectional Database Evolution Language" (SIGMOD 2017, InVerDa / BiDEL) — the SMO list and the guarantee that every schema version stays readable AND writable, with auxiliary tables holding otherwise-lost information.
+11. Edit-script / delta approaches for typed data: any well-known work on deriving a migration from a structural diff of two schemas, and the fundamental ambiguity that a diff cannot distinguish "rename" from "remove + add" without extra identity information (stable IDs, field numbers, annotations). Cite at least one source that states this ambiguity explicitly (protobuf field numbers, Avro aliases, Cambria, Liquibase/Flyway docs, Django migrations' rename prompt, or a paper).
+
+OUTPUT FORMAT (plain markdown, aim for 1800-2800 words, no preamble):
+For each numbered item: a heading, then 3-8 bullet facts. EVERY bullet ends with a source URL in parentheses. Include short exact quotes (under 30 words) for key definitions and laws. End each item with one line "Relevance:" stating what the idea means for deciding compatibility of a unification-lattice model and for generating shims. Finish with "Patterns that recur" (5-8 bullets) and "Could not verify". Report findings only; do not write the design report itself.
+```
+
+## 2026-12-03 12:30:31 UTC · Claude Code · session_0167vhgSqvqk2tf3kmT7sGYQ
+
+```text
+You are doing web research for a design report. Context: "sdkgen" is an open-source generator that turns an OpenAPI spec into client SDKs in ~20 languages (TypeScript, JavaScript, Go, Python, Ruby, PHP, Java, Kotlin, Scala, Swift, C#, Rust, C, C++, Zig, Lua, Perl, Clojure, Elixir, OCaml, plus Dart, Haskell, Lean). Each project records which generator version produced it. I am investigating how to keep generated SDKs AND the generator itself forward and backward compatible indefinitely, with deprecation as a first-class mechanism and room for deliberate major breaks.
+
+YOUR TOPIC: how LANGUAGE ECOSYSTEMS and FRAMEWORKS manage compatibility, opt-in breaking change, deprecation and automated migration. Use WebSearch and WebFetch. Prefer PRIMARY sources (official docs, RFCs/PEPs/JEPs, official blogs). Do not speculate: if you cannot verify something from a source, say "not verified".
+
+Investigate and report what is actually documented:
+
+1. Rust EDITIONS: RFC 2052 and the Edition Guide — what an edition may and may not change, the guarantee that crates of different editions interoperate in one build, that editions are opt-in per crate, and `cargo fix --edition` automated migration. Quote the interop guarantee.
+2. Rust API evolution: RFC 1105 (what counts as a major vs minor change), `#[non_exhaustive]`, `#[deprecated(since, note)]`, and `cargo-semver-checks` (how it detects semver violations by comparing rustdoc JSON of two versions; lint-based).
+3. Go: the Go 1 compatibility promise (source compatibility; what is explicitly NOT covered), Russ Cox's 2023 post "Backward Compatibility, Go 1.21, and Go 2" — GODEBUG settings as per-behaviour compatibility switches, how the `go` line in go.mod selects default GODEBUG values so that OLD behaviour is preserved until the module opts in, the minimum two-year (four release) lifetime for a GODEBUG, and the statement that there will be no Go 2 that breaks Go 1 programs. Quote key sentences. Also Semantic Import Versioning (the "import compatibility rule": "If an old package and a new package have the same import path, the new package must be backwards compatible with the old package"), `apidiff`/`gorelease`, and `go fix` with `//go:fix inline` for migrating callers off deprecated APIs.
+4. Java: JEP 277 enhanced deprecation (`@Deprecated(since=, forRemoval=)`), `jdeprscan`, and binary-compat checkers japicmp / revapi (one line each).
+5. Kotlin: `@Deprecated(message, replaceWith = ReplaceWith(...), level = DeprecationLevel.WARNING|ERROR|HIDDEN)` — the graded deprecation cycle and automatic IDE replacement; the Kotlin evolution principles / compatibility guide; binary-compatibility-validator (API dump files committed to the repo and checked in CI — describe the `.api` snapshot workflow precisely).
+6. Swift: `@available(*, deprecated, renamed: "...")`, library evolution (SE-0260) with `@frozen`, and the `swift-api-digester` baseline-diff workflow.
+7. C#/.NET: `[Obsolete(message, error)]`, `Microsoft.DotNet.ApiCompat` / package validation with a baseline version, and the `PublicAPI.Shipped.txt` / `PublicAPI.Unshipped.txt` analyzers (snapshot files of the public surface committed to the repo).
+8. Python: PEP 387 (backwards compatibility policy and deprecation period), PEP 702 (`@warnings.deprecated`), `__future__` imports as opt-in forward behaviour, the warnings filter as a per-application deprecation policy (ignore / default / error).
+9. Django deprecation policy (deprecated in A.x, removed in A+1... the two-feature-release rule, `RemovedInDjangoXXWarning`), NumPy NEP 23, and Ember's deprecation system (each deprecation has an `id`, `since`, `until`; the ember-cli-deprecation-workflow that lets an app set a per-id handler silence/log/throw; "stability without stagnation"; removing deprecated code only at a major; Ember "optional features" / Editions). Quote the fields of an Ember deprecation.
+10. Automated migration tooling: Angular `ng update` migration schematics shipped WITH the library version, codemods (jscodeshift, React codemods), OpenRewrite recipes, Rust `cargo fix`, and how each is keyed to a from-version/to-version.
+11. Elm: enforced semantic versioning by API diff (`elm diff`, `elm bump`) — the package manager computes MAJOR/MINOR/PATCH from the type-level surface.
+12. API Extractor (Microsoft, TypeScript): the `*.api.md` API report file committed to the repo so that any public-surface change shows up in review; `@alpha/@beta/@public/@deprecated` release tags. And TypeScript's own `@deprecated` JSDoc tag behaviour.
+13. Unison: content-addressed definitions (a name is separate from the hash it refers to, so a "rename" breaks nothing and old code keeps referring to the old hash) — the claim about no dependency breakage; keep to what the official docs say.
+14. Per-language deprecation-marker syntax that a code generator would need, as a compact table for: TypeScript/JavaScript (JSDoc `@deprecated`), Go (`// Deprecated:` paragraph convention), Python, Ruby (`Gem::Deprecate` / `warn` with `category: :deprecated`), PHP (`#[\Deprecated]` attribute in PHP 8.4 and `@deprecated` docblock, `trigger_error(E_USER_DEPRECATED)`), Java, Kotlin, Scala (`@deprecated(message, since)`), Swift, C#, Rust, C (`[[deprecated]]` C23 / `__attribute__((deprecated))`), C++ (`[[deprecated("...")]]`), Zig (`@compileError` / doc comment convention), Lua (LuaLS `---@deprecated`), Perl (`deprecate` pragma / `warnings::warnif('deprecated', ...)`), Clojure (`^{:deprecated "x.y"}` metadata), Elixir (`@deprecated` module attribute, `@doc deprecated:`), OCaml (`[@@deprecated "..."]` / `[@@ocaml.deprecated]`), Dart (`@Deprecated('...')`), Haskell (`{-# DEPRECATED name "..." #-}` pragma), Lean 4 (`@[deprecated newName (since := "...")]`). For each: the syntax, and whether the toolchain itself warns at compile time (yes/no/linter only). Verify each from an official source where you can; mark the ones you could not verify.
+
+OUTPUT FORMAT (plain markdown, aim for 2000-3000 words, no preamble):
+For items 1-13: a heading, then 3-8 bullet facts. EVERY bullet ends with a source URL in parentheses. Include short exact quotes (under 30 words) for the key rules. End each item with one line "Relevance:" for a multi-language SDK generator. Item 14 is a table with a source column. Finish with "Patterns that recur" (5-8 bullets) and "Could not verify". Report findings only; do not write the design report itself.
+```
+
+## 2026-12-03 13:05:59 UTC · Claude Code · session_0167vhgSqvqk2tf3kmT7sGYQ
+
+```text
+Please wrap up now and send your final report with what you already have — no further deep source reading is needed.
+The other four research passes are in and the report is being written; your findings on schema evolution and lenses are the last input. In at most two or three more tool rounds, return: (1) Confluent/Avro compatibility modes and Avro aliases/resolution, (2) protobuf evolution rules, (3) CUE subsumption and any CUE compatibility tooling, (4) oasdiff's check model (direction request/response, severity levels, deprecation/sunset rules), (5) GraphQL deprecation regime, (6) Cambria and lens theory (laws, limits, information loss), (7) PRISM/InVerDa or similar bidirectional schema evolution, (8) the rename vs remove+add ambiguity and how each system resolves it. For each: the claim, a short verbatim quote where you have one, and the source URL. Mark anything unverified as unverified. Keep it under about 1500 words.
+```
+
+## 2026-12-03 18:57:19 UTC · Claude Code · session_0167vhgSqvqk2tf3kmT7sGYQ
+
+```text
+create a pull request
+```
+
+## 2026-12-03 18:58:58 UTC · Claude Code · session_0167vhgSqvqk2tf3kmT7sGYQ
+
+```text
+yes, watch the PR
+```
+
+## 2026-12-03 21:58:14 UTC · Claude Code · session_0167vhgSqvqk2tf3kmT7sGYQ
+
+```text
+Push
+```
+
+## 2026-12-04 03:03:59 UTC · Claude Code · session_0167vhgSqvqk2tf3kmT7sGYQ
+
+```text
+Merge, report status
+```
+
+## 2026-12-04 15:55:59 UTC · Claude Code · session_0167vhgSqvqk2tf3kmT7sGYQ
+
+```text
+is this work merged?
+Try again
+```
+
+## 2026-12-04 17:53:00 UTC · Claude Code · session_0167vhgSqvqk2tf3kmT7sGYQ
+
+```text
+yes
+```
+
 ## 2026-12-03 15:00:00 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
 
 ```text
@@ -3073,6 +3225,12 @@ A generator beneath a place a bare close() seals: `a: close() & {m: each([1], {x
 → The definition moves
 #1171, the JSON Schema export of a path whose target is a key the data can give: for `t: {x: number}`, `a: $.t`, the export writes `a` as the schema `t` declares, with verdict `ok` and no loss listed. But the model reads the value the data gives at `t`, so `{"a": {"x": 1}, "t": {"x": 2}}` is invalid in the model and valid against the exported schema. What should the export do?
 → Report a loss (Recommended)
+```
+
+## 2026-12-04 18:13:25 UTC · Claude Code · session_0167vhgSqvqk2tf3kmT7sGYQ
+
+```text
+add [redacted: a repository name] and follow the intructions there
 ```
 
 ## 2026-12-04 17:59:21 UTC · Claude Code · session_01U3n7wTuupT8S9CjEkAbrpe
