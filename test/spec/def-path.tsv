@@ -10012,6 +10012,45 @@ sw209	verdict	%T = {"a": integer}\n"v": hide(close({"k": %T})), "c": open($.v)	{
 sw210	verdict	%T = {"a": integer}\n"v": hide(close([&: %T])), "c": open($.v)	{"c": [{"a": 1, "b": 2}]}	{"verdict":"invalid"}
 sw211	verdict	%T = {"a": integer}\n"v": hide(close([&: %T])), "c": open($.v)	{"c": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
 sw212	verdict	%T = {"a": integer}\n"v": hide(close([&: %T])), "c": open($.v)	{"c": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
+sw213	verdict	%T = {"a": integer}\n"v": (open(close([&: %T]))) | ([&: %T])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid"}
+sw214	verdict	%T = {"a": integer}\n"v": (open(close([&: %T]))) | ([&: %T])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid","opts":{"noFill":true}}
+sw215	verdict	%T = {"a": integer}\n"v": (open(close([&: %T]))) | ([&: %T])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid","opts":{"partial":true}}
+sw216	verdict	%T = {"a": integer}\n"v": ([&: %T]) | (open(close([&: %T])))	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid"}
+sw217	verdict	%T = {"a": integer}\n"v": ([&: %T]) | (open(close([&: %T])))	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid","opts":{"noFill":true}}
+sw218	verdict	%T = {"a": integer}\n"v": ([&: %T]) | (open(close([&: %T])))	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid","opts":{"partial":true}}
+sw219	verdict	%T = {"a": integer}\n"v": ([&: %T]) & (open(close([&: %T])))	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid"}
+sw220	verdict	%T = {"a": integer}\n"v": ([&: %T]) & (open(close([&: %T])))	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+sw221	verdict	%T = {"a": integer}\n"v": ([&: %T]) & (open(close([&: %T])))	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
+sw222	verdict	%T = {"a": integer}\n"v": (open(close([&: %T]))) & ([&: %T])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid"}
+sw223	verdict	%T = {"a": integer}\n"v": (open(close([&: %T]))) & ([&: %T])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+sw224	verdict	%T = {"a": integer}\n"v": (open(close([&: %T]))) & ([&: %T])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
+sw225	verdict	%T = {"a": integer}\n"v": (open(close([&: %T]))) & ([&: %T])	{"v": [{"a": 1}]}	{"verdict":"valid"}
+sw226	verdict	%T = {"a": integer}\n"v": (open(close([&: %T]))) & ([&: %T])	{"v": [{"a": 1}]}	{"verdict":"valid","opts":{"noFill":true}}
+sw227	verdict	%T = {"a": integer}\n"v": (open(close([&: %T]))) & ([&: %T])	{"v": [{"a": 1}]}	{"verdict":"valid","opts":{"partial":true}}
+sw228	verdict	"v": (open(close([&: close({"a": integer})]))) | ([&: {"a": integer}])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid"}
+sw229	verdict	"v": (open(close([&: close({"a": integer})]))) | ([&: {"a": integer}])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid","opts":{"noFill":true}}
+sw230	verdict	"v": (open(close([&: close({"a": integer})]))) | ([&: {"a": integer}])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid","opts":{"partial":true}}
+sw231	verdict	"v": ([&: {"a": integer}]) | (open(close([&: close({"a": integer})])))	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid"}
+sw232	verdict	"v": ([&: {"a": integer}]) | (open(close([&: close({"a": integer})])))	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid","opts":{"noFill":true}}
+sw233	verdict	"v": ([&: {"a": integer}]) | (open(close([&: close({"a": integer})])))	{"v": [{"a": 1, "b": 2}]}	{"verdict":"valid","opts":{"partial":true}}
+sw234	verdict	"v": ([&: {"a": integer}]) & (open(close([&: close({"a": integer})])))	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid"}
+sw235	verdict	"v": ([&: {"a": integer}]) & (open(close([&: close({"a": integer})])))	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+sw236	verdict	"v": ([&: {"a": integer}]) & (open(close([&: close({"a": integer})])))	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
+sw237	verdict	"v": (open(close([&: close({"a": integer})]))) & ([&: {"a": integer}])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid"}
+sw238	verdict	"v": (open(close([&: close({"a": integer})]))) & ([&: {"a": integer}])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+sw239	verdict	"v": (open(close([&: close({"a": integer})]))) & ([&: {"a": integer}])	{"v": [{"a": 1, "b": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
+sw240	verdict	%T = {"a": integer}\n"v": (open(close({&: %T}))) | ({&: %T})	{"v": {"k": {"a": 1, "b": 2}}}	{"verdict":"valid"}
+sw241	verdict	%T = {"a": integer}\n"v": (open(close({&: %T}))) | ({&: %T})	{"v": {"k": {"a": 1, "b": 2}}}	{"verdict":"valid","opts":{"noFill":true}}
+sw242	verdict	%T = {"a": integer}\n"v": (open(close({&: %T}))) | ({&: %T})	{"v": {"k": {"a": 1, "b": 2}}}	{"verdict":"valid","opts":{"partial":true}}
+sw243	verdict	%T = {"a": integer}\n"v": ({&: %T}) | (open(close({&: %T})))	{"v": {"k": {"a": 1, "b": 2}}}	{"verdict":"valid"}
+sw244	verdict	%T = {"a": integer}\n"v": ({&: %T}) | (open(close({&: %T})))	{"v": {"k": {"a": 1, "b": 2}}}	{"verdict":"valid","opts":{"noFill":true}}
+sw245	verdict	%T = {"a": integer}\n"v": ({&: %T}) | (open(close({&: %T})))	{"v": {"k": {"a": 1, "b": 2}}}	{"verdict":"valid","opts":{"partial":true}}
+sw246	verdict	%T = {"a": integer}\n"v": ({&: %T}) & (open(close({&: %T})))	{"v": {"k": {"a": 1, "b": 2}}}	{"verdict":"invalid"}
+sw247	verdict	%T = {"a": integer}\n"v": ({&: %T}) & (open(close({&: %T})))	{"v": {"k": {"a": 1, "b": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+sw248	verdict	%T = {"a": integer}\n"v": ({&: %T}) & (open(close({&: %T})))	{"v": {"k": {"a": 1, "b": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
+sw249	verdict	%T = {"a": integer}\n"v": (open(close({&: %T}))) & ({&: %T})	{"v": {"k": {"a": 1, "b": 2}}}	{"verdict":"invalid"}
+sw250	verdict	%T = {"a": integer}\n"v": (open(close({&: %T}))) & ({&: %T})	{"v": {"k": {"a": 1, "b": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+sw251	verdict	%T = {"a": integer}\n"v": (open(close({&: %T}))) & ({&: %T})	{"v": {"k": {"a": 1, "b": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
 # A path reads a call or an operation at the top of the place it names where
 # the place stands (ruling 104, #1073), in rows tp0 on: an operation, a call,
 # a meet, a hidden value, a name and a fold over a relative path, each against

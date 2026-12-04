@@ -24,7 +24,7 @@ import { BigDecimalVal } from './val/BigDecimalVal'
 import { BooleanVal } from './val/BooleanVal'
 import { NullVal } from './val/NullVal'
 import { prefInnerPeg } from './val/PrefVal'
-import { walkTarget } from './val/RecurseVal'
+import { containsRecurseOf, walkTarget } from './val/RecurseVal'
 import { arrived, mayBag } from './val/CloseFuncVal'
 
 
@@ -80,6 +80,8 @@ type SubState = {
   gctx?: AontuContext
   sctx?: AontuContext
   pairs: Pairs
+  // The sealed copy of each definition a sealed template names, made once so a recursion meets it again.
+  sealed: Map<any, any>
   // The recursion a side's definition is unfolded in place of: its marks
   // are the side's, as an expansion clears the definition's own.
   gRec?: any
@@ -696,20 +698,30 @@ function identical(g: any, s: any): boolean {
 }
 
 
-type Side = { root: any, ctx: AontuContext }
+type Side = { root: any, ctx: AontuContext, sealed: Map<any, any> }
 
 const sideOf = (state: SubState, general: boolean): Side => general ?
-  { root: state.groot, ctx: state.gctx as AontuContext } :
-  { root: state.sroot, ctx: state.sctx as AontuContext }
+  { root: state.groot, ctx: state.gctx as AontuContext, sealed: state.sealed } :
+  { root: state.sroot, ctx: state.sctx as AontuContext, sealed: state.sealed }
 
 
-// A template sealed as it arrives is what it names, sealed as a member is (ruling 119). One that names
-// no definition stays the seal over its term, which is compared as written.
+// A template sealed as it arrives is what it names, sealed as a member is (ruling 119), and a
+// recursive name is left open as the engine leaves it. One that names no definition stays the seal
+// over its term, which is compared as written.
 function named(side: Side, v: any): any {
   if (true === v?.arrives) {
     const inner = v.peg[0]
     const def = named(side, inner)
-    return def !== inner ? arrived(side.ctx, def) : mayBag(inner) ? v : inner
+    if (def === inner) {
+      return mayBag(inner) ? v : inner
+    }
+    if (containsRecurseOf(def, inner.peg, 0, side.root, new Set(), inner.template)) {
+      return def
+    }
+    if (!side.sealed.has(def)) {
+      side.sealed.set(def, arrived(side.ctx, def))
+    }
+    return side.sealed.get(def)
   }
   return true === v?.isRef && undefined !== v.aliasKey ?
     (walkTarget(side.root, [v.aliasKey]) ?? v) : v
@@ -1008,6 +1020,7 @@ export function subsume(
     generalUrl: options.generalUrl ?? DEFAULT_GENERAL_URL,
     specificUrl: options.specificUrl ?? DEFAULT_SPECIFIC_URL,
     pairs: newPairs(),
+    sealed: new Map(),
   }
 
   const load = (src: string, general: boolean, path?: string): any => {

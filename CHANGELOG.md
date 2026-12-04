@@ -62,7 +62,9 @@ longer covered by one whose template arrives, which is
 `compat_narrowed` at the template. A sealed template that is a meet
 names no one definition, so it is compared with itself alone: against
 the same meet unsealed the answer is `undecided` (`sub_unresolved`),
-unless every term is a scalar, which a seal leaves as it was.
+unless every term is a scalar, which a seal leaves as it was. A sealed
+template that names a recursive definition is compared as the open one,
+since a seal leaves a recursive name open.
 
 The JSON Schema export writes the seal of a list's template, which it
 left out for one written in place too (#1162): `a: close([&: {x: number}])`
@@ -72,7 +74,36 @@ adds, and a recursive name is its `$ref` alone, since a seal leaves it
 open. Where no keyword says the seal, the export says so: a template
 that is a meet of names, several templates where one makes a map or a
 list, and a name met again inside its own seal are each a `close` entry
-in `lossy`, and the verdict is `lossy`.
+in `lossy`, and the verdict is `lossy`. A map's template is written the
+same way where `open()` holds the map itself open, since a sealed map
+writes `additionalProperties: false` and no template:
+`a: open(close({&: %T}))` exports `additionalProperties` as the `$ref`
+beside the seal, and a template chosen by the member's key carries it
+in `patternProperties` and `properties`. The export left that seal out
+for a template written in place, `a: open(close({&: {x: number}}))`,
+before this change.
+
+**A sealed template and the open one are two templates.** Both engines
+told two templates at one map or list apart by the text `canon` writes,
+which carries no seal, so the one written first stood for both. A
+template's seals are read with its text now: the meet of the two is the
+sealed one and a choice between them keeps both arms, whichever is
+written first, as the definition has it. A template written in place
+answered by that order before this change:
+
+| Document | Before | Now |
+|---|---|---|
+| `a: [&: {x: number}] & open(close([&: {x: number}]))`, `a: [{x: 1, y: 2}]` | `{"a": [{"x": 1, "y": 2}]}` | `closed` |
+| `a: open(close([&: {x: number}])) \| [&: {x: number}]`, `a: [{x: 1, y: 2}]` | `closed` | `{"a": [{"x": 1, "y": 2}]}` |
+| `a: [&: [&: {x: number}]] & open(close([&: [&: {x: number}]]))`, `a: [[{x: 1, y: 2}]]` | `{"a": [[{"x": 1, "y": 2}]]}` | `closed` |
+
+Each row's other order was right already. **The hash of such a document
+changes too**: `v: [&: {x: integer}] & open(close([&: {x: integer}]))`
+hashed as `{"v":[&:{"x":integer}]}` and hashes now as
+`{"v":[&:close({"x":integer})]}`, as the sealed template alone does, and
+the choice hashes with both its arms. A seal a level beneath counts the
+same way: in a template's own template, on a list it holds, and in an
+arm or a default of a template that a meet has read.
 
 The definition holds the seal as a rider, `sealed` in
 `spec/Aontu/Syntax.lean`, since what it seals is known only once the
@@ -88,13 +119,14 @@ out to hold as a member is sealed: `sealTree` and `later` in
 `sealedTemplate` in `go/seal.go`. `mayBag` in both says where a map or a
 list may arrive.
 
-Rows `sw0` to `sw212` of `test/spec/def-path.tsv` hold the definition
-and both engines to 71 cases under each mode, proved exact for the
-definition. Hand-written rows hold the rest: 30 of
+Rows `sw0` to `sw251` of `test/spec/def-path.tsv` hold the definition
+and both engines to 84 cases under each mode, proved exact for the
+definition, the last thirteen a sealed template beside the open one in
+each order. Hand-written rows hold the rest: 60 of
 `test/spec/seal.tsv` from `close-seals-a-template-by-name` on, with the
 code and what generation writes, four of `test/spec/var.tsv` for a
-variable, thirteen of `test/spec/hcanon.tsv` for the hash form,
-thirteen of `test/spec/subsume.tsv`, and 28 of
+variable, 23 of `test/spec/hcanon.tsv` for the hash form,
+21 of `test/spec/subsume.tsv`, and 39 of
 `test/spec/jsonschema.tsv`. The
 definition decides one of the subsume rows, a sealed map whose template
 is written against the same one by name under the `values` profile, and
@@ -105,13 +137,16 @@ writes that document's map without its braces now, as the path rows
 do, since neither CLI reads a braced map after a declaration. No other
 generated row changed.
 
-Three gaps this work met are filed, not closed. The definition leaves
+Four gaps this work met are filed, not closed. The definition leaves
 open a list's template that reads its key inside a name's body, where
 the name arrives under `close()` and both engines seal it (#1169). Both
 engines take a recursive name for a plain one, and seal it, where its
-use of itself sits eight levels down (#1170). And the export writes a
+use of itself sits eight levels down (#1170). The export writes a
 path to a key the data can give as that key's declared schema, sealed
-or not, and lists no loss (#1171).
+or not, and lists no loss (#1171). And two checks that differ only by a
+seal are read as one where no template is involved, so
+`contains(close({x: 1})) & contains({x: 1})` answers by the order
+written (#1172).
 
 ### The definition holds `index`, `outer`, a `key()` in a `replace` value and a named table's filter
 

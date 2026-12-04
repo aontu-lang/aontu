@@ -30,6 +30,7 @@ type SubState = {
     gctx?: AontuContext;
     sctx?: AontuContext;
     pairs: Pairs;
+    sealed: Map<any, any>;
     gRec?: any;
     sRec?: any;
 };

@@ -516,15 +516,25 @@ function identical(g, s) {
     return h === (0, hcanon_1.hcanon)(s, true) && !/\$\.|%/.test(h);
 }
 const sideOf = (state, general) => general ?
-    { root: state.groot, ctx: state.gctx } :
-    { root: state.sroot, ctx: state.sctx };
-// A template sealed as it arrives is what it names, sealed as a member is (ruling 119). One that names
-// no definition stays the seal over its term, which is compared as written.
+    { root: state.groot, ctx: state.gctx, sealed: state.sealed } :
+    { root: state.sroot, ctx: state.sctx, sealed: state.sealed };
+// A template sealed as it arrives is what it names, sealed as a member is (ruling 119), and a
+// recursive name is left open as the engine leaves it. One that names no definition stays the seal
+// over its term, which is compared as written.
 function named(side, v) {
     if (true === v?.arrives) {
         const inner = v.peg[0];
         const def = named(side, inner);
-        return def !== inner ? (0, CloseFuncVal_1.arrived)(side.ctx, def) : (0, CloseFuncVal_1.mayBag)(inner) ? v : inner;
+        if (def === inner) {
+            return (0, CloseFuncVal_1.mayBag)(inner) ? v : inner;
+        }
+        if ((0, RecurseVal_1.containsRecurseOf)(def, inner.peg, 0, side.root, new Set(), inner.template)) {
+            return def;
+        }
+        if (!side.sealed.has(def)) {
+            side.sealed.set(def, (0, CloseFuncVal_1.arrived)(side.ctx, def));
+        }
+        return side.sealed.get(def);
     }
     return true === v?.isRef && undefined !== v.aliasKey ?
         ((0, RecurseVal_1.walkTarget)(side.root, [v.aliasKey]) ?? v) : v;
@@ -773,6 +783,7 @@ function subsume(generalSrc, specificSrc, opts) {
         generalUrl: options.generalUrl ?? DEFAULT_GENERAL_URL,
         specificUrl: options.specificUrl ?? DEFAULT_SPECIFIC_URL,
         pairs: newPairs(),
+        sealed: new Map(),
     };
     const load = (src, general, path) => {
         const aontu = (0, engine_1.sharedEngine)((0, utility_1.includeOpts)(options));

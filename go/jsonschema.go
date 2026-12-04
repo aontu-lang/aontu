@@ -2304,7 +2304,7 @@ func schemaAsNames(s any) any {
 
 // schemaArmsPart is the arms of one guarded spread as one schema object.
 // Where arms repeat a key, the first takes it, as match does.
-func schemaArmsPart(sc *schemaCtx, path []string, g *schemaGuard, def any, hasDef bool) map[string]any {
+func schemaArmsPart(sc *schemaCtx, path []string, g *schemaGuard, def any, hasDef, sealed bool) map[string]any {
 	part := map[string]any{}
 	for i, arm := range g.arms {
 		key, name := "properties", g.tests[i].name
@@ -2317,7 +2317,7 @@ func schemaArmsPart(sc *schemaCtx, path []string, g *schemaGuard, def any, hasDe
 			part[key] = m
 		}
 		if _, taken := m[name]; !taken {
-			m[name] = schemaArmOut(sc, path, arm[1], false)
+			m[name] = schemaArmOut(sc, path, arm[1], sealed)
 		}
 	}
 	if hasDef {
@@ -2326,10 +2326,29 @@ func schemaArmsPart(sc *schemaCtx, path []string, g *schemaGuard, def any, hasDe
 	return part
 }
 
+// schemaSealsEach is whether a sealed template's one term seals each result it
+// makes. A seal over several terms seals their meet, which no one term's
+// schema says.
+func schemaSealsEach(sc *schemaCtx, at []string, terms []Val, guarded []*schemaGuard, sealed bool) bool {
+	each := sealed && 1 == len(terms)
+	lost := false
+	for i, t := range terms {
+		if g := guarded[i]; nil == g {
+			lost = lost || mayBag(t)
+		} else {
+			lost = lost || mayBag(g.def) || slices.ContainsFunc(g.arms, func(arm [2]Val) bool { return mayBag(arm[1]) })
+		}
+	}
+	if sealed && !each && lost {
+		sc.lose(at, "close", schemaSealLost)
+	}
+	return each
+}
+
 // schemaSpreadKeywords writes a map's spreads guarded by their key as the
 // keywords they came from (the design's section 6); nil when no term of
 // the spread is one. declared is the map's own properties.
-func schemaSpreadKeywords(sc *schemaCtx, path []string, declared []string, spr Val) map[string]any {
+func schemaSpreadKeywords(sc *schemaCtx, path []string, declared []string, spr Val, sealed bool) map[string]any {
 	terms := schemaSpreadTerms(spr)
 	guarded := make([]*schemaGuard, len(terms))
 	anyGuarded := false
@@ -2341,6 +2360,7 @@ func schemaSpreadKeywords(sc *schemaCtx, path []string, declared []string, spr V
 		return nil
 	}
 	at := append(append([]string{}, path...), "&")
+	each := schemaSealsEach(sc, at, terms, guarded, sealed)
 	out := map[string]any{}
 	extra := []any{}
 	patterns := map[string]any{}
@@ -2356,7 +2376,7 @@ func schemaSpreadKeywords(sc *schemaCtx, path []string, declared []string, spr V
 			g.tests = append(g.tests, schemaArmTestOf(sc, at, arm[0]))
 		}
 		if 1 == len(g.arms) && g.tests[0].isRe && nil != g.def && isTop(g.def) {
-			s := schemaArmOut(sc, at, g.arms[0][1], false)
+			s := schemaArmOut(sc, at, g.arms[0][1], each)
 			if _, taken := patterns[g.tests[0].re]; taken {
 				extra = append(extra, map[string]any{"patternProperties": map[string]any{g.tests[0].re: s}})
 			} else {
@@ -2410,7 +2430,7 @@ func schemaSpreadKeywords(sc *schemaCtx, path []string, declared []string, spr V
 		}
 		sort.Strings(names)
 		sort.Strings(res)
-		def, hasDef := schemaRestOut(sc, at, g.def, false)
+		def, hasDef := schemaRestOut(sc, at, g.def, each)
 		_, addl := out["additionalProperties"]
 		switch {
 		case len(names)+len(res) < len(g.arms):
@@ -2422,7 +2442,7 @@ func schemaSpreadKeywords(sc *schemaCtx, path []string, declared []string, spr V
 				out["additionalProperties"] = def
 			}
 		case anyArm || 0 == len(res) || 1 == len(g.arms):
-			extra = append(extra, schemaArmsPart(sc, at, g, def, hasDef))
+			extra = append(extra, schemaArmsPart(sc, at, g, def, hasDef, each))
 		default:
 			sc.lose(at, g.name,
 				"arms whose keys can overlap have no JSON Schema spelling, since every "+
@@ -2438,8 +2458,7 @@ func schemaSpreadKeywords(sc *schemaCtx, path []string, declared []string, spr V
 
 // schemaListKeywords writes a list's spreads, each guarded by the index
 // with its arms "0" to "n-1" in order, as prefixItems and items; nil when
-// no term is one. A seal over several terms seals their meet, which no one
-// term's schema says.
+// no term is one.
 func schemaListKeywords(sc *schemaCtx, path []string, spr Val, sealed bool) []any {
 	terms := schemaSpreadTerms(spr)
 	guarded := make([]*schemaGuard, len(terms))
@@ -2452,18 +2471,7 @@ func schemaListKeywords(sc *schemaCtx, path []string, spr Val, sealed bool) []an
 		return nil
 	}
 	at := append(append([]string{}, path...), "&")
-	each := sealed && 1 == len(terms)
-	lost := false
-	for i, t := range terms {
-		if g := guarded[i]; nil == g {
-			lost = lost || mayBag(t)
-		} else {
-			lost = lost || mayBag(g.def) || slices.ContainsFunc(g.arms, func(arm [2]Val) bool { return mayBag(arm[1]) })
-		}
-	}
-	if sealed && !each && lost {
-		sc.lose(at, "close", schemaSealLost)
-	}
+	each := schemaSealsEach(sc, at, terms, guarded, sealed)
 	parts := []any{}
 	for i, t := range terms {
 		g := guarded[i]
@@ -2534,18 +2542,21 @@ func schemaFromMap(sc *schemaCtx, path []string, v *MapVal) map[string]any {
 		out["required"] = required
 	}
 
+	// A sealed map writes no template, so its template's seal is read only
+	// where the map is held open.
 	var spread any
 	var shaped map[string]any
 	spr := schemaTemplate(v.spread)
+	sealed := !v.closed && schemaTemplateSealed(v.spread)
 	if nil != spr {
 		declared := make([]string, 0, len(props))
 		for k := range props {
 			declared = append(declared, k)
 		}
-		shaped = schemaSpreadKeywords(sc, path, declared, spr)
+		shaped = schemaSpreadKeywords(sc, path, declared, spr, sealed)
 	}
 	if nil != spr && nil == shaped {
-		spread = schemaArmOut(sc, append(append([]string{}, path...), "&"), spr, false)
+		spread = schemaArmOut(sc, append(append([]string{}, path...), "&"), spr, sealed)
 	}
 
 	switch {

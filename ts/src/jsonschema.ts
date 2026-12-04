@@ -1487,30 +1487,46 @@ function asNames(s: any): any {
 
 // The arms of one guarded spread as one schema object. Where arms repeat
 // a key, the first takes it, as match does.
-function armsPart(ctx: Ctx, path: string[], g: any, def: any): any {
+function armsPart(ctx: Ctx, path: string[], g: any, def: any, sealed: boolean): any {
   const part: any = {}
   g.arms.forEach(([, r]: any[], i: number) => {
     const t = g.tests[i]
     const key = undefined === t.name ? 'patternProperties' : 'properties'
     const name = t.name ?? t.re
     if (undefined === part[key]?.[name]) {
-      part[key] = { ...part[key], [name]: armOut(ctx, path, r) }
+      part[key] = { ...part[key], [name]: armOut(ctx, path, r, sealed) }
     }
   })
   return undefined === def ? part : { ...part, additionalProperties: def }
 }
 
 
+// Whether a sealed template's one term seals each result it makes. A seal over several terms seals
+// their meet, which no one term's schema says.
+function sealsEach(ctx: Ctx, at: string[], terms: any[], guarded: any[], sealed: boolean): boolean {
+  const each = sealed && 1 === terms.length
+  if (sealed && !each && terms.some((t: any, i: number) => {
+    const g = guarded[i]
+    return undefined === g ? mayBag(t) :
+      g.arms.some(([, r]: any[]) => mayBag(r)) || (undefined !== g.def && mayBag(g.def))
+  })) {
+    lose(ctx, at, 'close', SEAL_LOST)
+  }
+  return each
+}
+
+
 // A map's spreads guarded by their key, as the keywords they came from
 // (the design's section 6); undefined when no term of the spread is one.
 // `declared` is the map's own properties.
-function spreadKeywords(ctx: Ctx, path: string[], declared: string[], spr: any): any {
+function spreadKeywords(ctx: Ctx, path: string[], declared: string[], spr: any, sealed: boolean): any {
   const terms = spreadTerms(spr)
   const guarded = terms.map(keyArms)
   if (guarded.every((g) => undefined === g)) {
     return undefined
   }
   const at = [...path, '&']
+  const each = sealsEach(ctx, at, terms, guarded, sealed)
   const out: any = {}
   const extra: any[] = []
   const patterns: Record<string, any> = {}
@@ -1526,7 +1542,7 @@ function spreadKeywords(ctx: Ctx, path: string[], declared: string[], spr: any):
     const [arm] = g.arms
     const re = tests[0]?.re
     if (1 === g.arms.length && undefined !== re && true === g.def?.isTop) {
-      const s = armOut(ctx, at, arm[1])
+      const s = armOut(ctx, at, arm[1], each)
       if (!Object.prototype.hasOwnProperty.call(patterns, re)) {
         put(patterns, re, s)
       }
@@ -1569,7 +1585,7 @@ function spreadKeywords(ctx: Ctx, path: string[], declared: string[], spr: any):
   for (const g of rest) {
     const names = g.tests.filter((t) => undefined !== t.name).map((t) => t.name).sort(cmpCodePoint)
     const res = g.tests.filter((t) => undefined !== t.re).map((t) => t.re).sort(cmpCodePoint)
-    const def = restOut(ctx, at, g.def)
+    const def = restOut(ctx, at, g.def, each)
     const anyArm = g.arms.every(([, r]) => true === r.isTop)
     if (names.length + res.length < g.arms.length) {
       lose(ctx, at, g.name,
@@ -1583,7 +1599,7 @@ function spreadKeywords(ctx: Ctx, path: string[], declared: string[], spr: any):
       }
     }
     else if (anyArm || 0 === res.length || 1 === g.arms.length) {
-      extra.push(armsPart(ctx, at, g, def))
+      extra.push(armsPart(ctx, at, g, def, each))
     }
     else {
       lose(ctx, at, g.name,
@@ -1601,7 +1617,6 @@ function spreadKeywords(ctx: Ctx, path: string[], declared: string[], spr: any):
 
 // A list's spreads, each guarded by the index with its arms "0" to "n-1"
 // in order, as prefixItems and items; undefined when no term is one.
-// A seal over several terms seals their meet, which no one term's schema says.
 function listKeywords(ctx: Ctx, path: string[], spr: any, sealed: boolean): any[] | undefined {
   const terms = spreadTerms(spr)
   const guarded = terms.map(keyArms)
@@ -1609,14 +1624,7 @@ function listKeywords(ctx: Ctx, path: string[], spr: any, sealed: boolean): any[
     return undefined
   }
   const at = [...path, '&']
-  const each = sealed && 1 === terms.length
-  if (sealed && !each && terms.some((t: any, i: number) => {
-    const g = guarded[i]
-    return undefined === g ? mayBag(t) :
-      g.arms.some(([, r]: any[]) => mayBag(r)) || (undefined !== g.def && mayBag(g.def))
-  })) {
-    lose(ctx, at, 'close', SEAL_LOST)
-  }
+  const each = sealsEach(ctx, at, terms, guarded, sealed)
   return terms.flatMap((t: any, i: number) => {
     const g = guarded[i]
     if (undefined === g) {
@@ -1664,10 +1672,13 @@ function fromMap(ctx: Ctx, path: string[], v: any): any {
     }
   }
 
+  // A sealed map writes no template, so its template's seal is read only where the map is held open.
   const spr: any = templateOf(v)
-  const shaped = null == spr ? undefined : spreadKeywords(ctx, path, Object.keys(props), spr)
+  const sealed = true !== v.closed && templateSealed(v)
+  const shaped = null == spr ? undefined :
+    spreadKeywords(ctx, path, Object.keys(props), spr, sealed)
   if (null != spr && undefined === shaped) {
-    spread = armOut(ctx, [...path, '&'], spr)
+    spread = armOut(ctx, [...path, '&'], spr, sealed)
   }
 
   const out: any = { type: 'object', properties: props }

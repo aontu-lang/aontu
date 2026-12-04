@@ -151,3 +151,17 @@ hcanon-close-seals-an-element-under-a-template-by-name	hcanon	%T = {x: integer}\
 hcanon-open-holds-a-template-by-name	hcanon	%T = {x: integer}\nv: close([&: open(%T)])	{"v":close([&:open({"x":integer})])}
 hcanon-a-scalar-template-by-name-has-no-seal	hcanon	%N = integer\nv: close([&: %N])	{"v":close([&:integer])}
 hcanon-a-choice-template-has-no-seal	hcanon	%T = {x: integer}\nv: close([&: %T | string])	{"v":close([&:{"x":integer}|string])}
+#
+# A sealed template and the open one are two templates: a choice between
+# them keeps both arms, and their meet is the sealed one whichever is
+# written first, so the three forms of it share a hash.
+hcanon-a-choice-of-a-sealed-template-and-the-open-one	hcanon	%T = {x: integer}\nv: open(close([&: %T])) | [&: %T]	{"v":[&:close({"x":integer})]|[&:{"x":integer}]}
+hcanon-a-choice-of-an-open-template-and-the-sealed-one	hcanon	%T = {x: integer}\nv: [&: %T] | open(close([&: %T]))	{"v":[&:{"x":integer}]|[&:close({"x":integer})]}
+hcanon-a-choice-of-a-sealed-written-template-and-the-open-one	hcanon	v: open(close([&: {x: integer}])) | [&: {x: integer}]	{"v":[&:close({"x":integer})]|[&:{"x":integer}]}
+hcanon-a-meet-of-an-open-template-and-the-sealed-one	hcanon	%T = {x: integer}\nv: [&: %T] & open(close([&: %T]))	{"v":[&:close({"x":integer})]}
+hcanon-a-meet-of-a-sealed-template-and-the-open-one	hcanon	%T = {x: integer}\nv: open(close([&: %T])) & [&: %T]	{"v":[&:close({"x":integer})]}
+hcanon-a-meet-of-an-open-written-template-and-the-sealed-one	hcanon	v: [&: {x: integer}] & open(close([&: {x: integer}]))	{"v":[&:close({"x":integer})]}
+hash-a-meet-of-an-open-template-and-the-sealed-one	hash	%T = {x: integer}\nv: [&: %T] & open(close([&: %T]))	aon1-BCSzOHgr0DRrmDDK1-h-KcFRpKOVdtn5xz9vdvNAkVs
+hash-a-meet-of-a-sealed-template-and-the-open-one	hash	%T = {x: integer}\nv: open(close([&: %T])) & [&: %T]	aon1-BCSzOHgr0DRrmDDK1-h-KcFRpKOVdtn5xz9vdvNAkVs
+hash-a-sealed-template-under-a-list-held-open	hash	v: open(close([&: {x: integer}]))	aon1-BCSzOHgr0DRrmDDK1-h-KcFRpKOVdtn5xz9vdvNAkVs
+hcanon-a-meet-of-an-open-map-template-and-the-sealed-one	hcanon	%T = {x: integer}\nv: {&: %T} & open(close({&: %T}))	{"v":{&:close({"x":integer})}}

@@ -21,7 +21,9 @@ holds, and `open() & close(v)` in one meet is the conflict of ruling
 97. A path's copy of a sealed place is sealed where the copy stands,
 the template with it, and `open()` over the place lifts the seal on a
 member that arrives and leaves the template's, as it leaves a written
-one's. -/
+one's. A sealed template and the open one are two arms of a choice and
+meet as the sealed one, whichever is written first, by a name and
+written there, in a list and in a map. -/
 def sealedArrivesCases : List (Decls × Val × Data) :=
   let a : Val := m [("a", .integer)]
   let b : Val := m [("b", .integer)]
@@ -47,6 +49,12 @@ def sealedArrivesCases : List (Decls × Val × Data) :=
   let held : Decls := [("T", m [("a", o (m [("b", .integer)]))])]
   let itemsLit : Decls := [("T", m [("items", .list [] (some a) false)])]
   let itemsName : Decls := [("E", a), ("T", m [("items", .list [] (some (.alias "E")) false)])]
+  let ol (x : Val) : Val := .list [] (some x) false
+  let om (x : Val) : Val := .map [] (some x) false
+  let sl : Val := o (lt (h t))
+  let sw : Val := o (lt (cl [("a", .integer)]))
+  let sm : Val := o (.map [] (some (h t)) true)
+  let two (x y : Val) : Val := .or [(0, x), (0, y)]
   [(T, v (lt (h t)), d (jl [extra])), (T, v (lt (h t)), d (jl [fit])), (T, v (lt (h t)), d (jl [])),
     ([], byPath (lt (h (p ["t"]))), d (jl [extra])), ([], byPath (lt (h (p ["t"]))), d (jl [fit])),
     (AB, v (lt (h ab)), d (jl [three])), (AB, v (lt (h ab)), d (jl [extra])),
@@ -98,7 +106,14 @@ def sealedArrivesCases : List (Decls × Val × Data) :=
     (T, v (o (lt (h t))), d (jl [extra])), (T, v (o (cl [("k", h t)])), d (dm [("k", extra)])),
     (T, m [("v", hide (o (cl [("k", h t)]))), ("c", p ["v", "k"])], w extra),
     (T, m [("v", hide (cl [("k", h t)])), ("c", o (p ["v"]))], w (dm [("k", extra)])),
-    (T, m [("v", hide (lt (h t))), ("c", o (p ["v"]))], w (jl [extra]))]
+    (T, m [("v", hide (lt (h t))), ("c", o (p ["v"]))], w (jl [extra])),
+    (T, v (two sl (ol t)), d (jl [extra])), (T, v (two (ol t) sl), d (jl [extra])),
+    (T, v (.meet (ol t) sl), d (jl [extra])), (T, v (.meet sl (ol t)), d (jl [extra])),
+    (T, v (.meet sl (ol t)), d (jl [fit])),
+    ([], v (two sw (ol a)), d (jl [extra])), ([], v (two (ol a) sw), d (jl [extra])),
+    ([], v (.meet (ol a) sw), d (jl [extra])), ([], v (.meet sw (ol a)), d (jl [extra])),
+    (T, v (two sm (om t)), d (dm [("k", extra)])), (T, v (two (om t) sm), d (dm [("k", extra)])),
+    (T, v (.meet (om t) sm), d (dm [("k", extra)])), (T, v (.meet sm (om t)), d (dm [("k", extra)]))]
 
 set_option maxRecDepth 8192 in
 theorem sealedArrivesCases_checkable : ∀ c ∈ sealedArrivesCases.map readCase,

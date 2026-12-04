@@ -1860,7 +1860,11 @@ reaches: `a: close([&: {x: number}])` admits no key but `x` in a
 member. A template by a name or a path is its definition's `$ref`
 beside the keywords the seal adds, as a use the meet narrowed is. A
 recursive name is its `$ref` alone, because a seal leaves a recursive
-name open.
+name open. A sealed map writes no template, so a map's template carries
+its seal only where `open()` holds the map open:
+`a: open(close({&: {x: number}}))` writes the sealed schema as
+`additionalProperties`, and a template chosen by the member's key writes
+it in `patternProperties` and `properties`.
 
 **What does not cross is REPORTED, never dropped in silence.** A
 converter that silently lost a constraint would hand its caller a schema
@@ -1896,7 +1900,7 @@ The losses, and why each is one:
 | `match(key(0), …)` with an arm testing a key other than by name or pattern | JSON Schema chooses a member's schema by its name or a pattern, so the spread is dropped |
 | `match(key(0), …)` with arms whose keys can overlap | every matching keyword applies, where `match` takes the first arm, so the spread is dropped |
 | a list's `match(key(0), …)` whose arms are not its positions in order | JSON Schema places a member by its position from the first, so the spread is dropped |
-| `close()` over a list's template written as a meet of names, over several templates where one makes a map or a list, and over a name met again inside its own seal | the seal covers what the template makes at each member, and JSON Schema seals only a schema that declares its own properties, so the schema admits keys the template doesn't declare |
+| `close()` over a template of a list, or of a map held open, written as a meet of names, over several templates where one makes a map or a list, and over a name met again inside its own seal | the seal covers what the template makes at each member, and JSON Schema seals only a schema that declares its own properties, so the schema admits keys the template doesn't declare |
 | residue: a reference by a relative path or into a list, a waiting call, a nil the engine minted, a template that reaches its own key or a path outside itself | not a property constraint at all; guessing one would be inventing a promise |
 
 A rider's record is not on the list. A `meta()` or `ident()`

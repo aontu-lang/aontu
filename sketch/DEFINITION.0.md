@@ -4319,10 +4319,16 @@ until the phase that encodes it lands.
    marked as arriving around the template. The hash form writes that
    seal, so a template of one level by name and the same one written
    in place share a hash, and `subsume` compares it as the sealed value
-   it is, a sealed meet with itself alone. The JSON Schema export
+   it is, a sealed meet with itself alone and one that names a
+   recursive definition as the open one. The JSON Schema export
    writes the seal of a list's template, written in place or arriving,
-   and reports it lost where no keyword says it (#1162). Rows
-   sw0 to sw212 of `test/spec/def-path.tsv` hold the three to 71 cases
+   and of the template of a map held open over its seal, and reports
+   it lost where no keyword says it (#1162). Both engines read a
+   template's seals with its text, so a sealed template and the open
+   one at one bag meet as the sealed one and are two arms of a choice,
+   whichever is written first; a template written in place answered by
+   that order before. Rows
+   sw0 to sw251 of `test/spec/def-path.tsv` hold the three to 84 cases
    under each mode, with hand-written rows of `test/spec/seal.tsv`,
    `var.tsv`, `hcanon.tsv`, `subsume.tsv` and `jsonschema.tsv`. It
    changes what documents in use admit and the hash of such a
@@ -4339,9 +4345,11 @@ until the phase that encodes it lands.
    inside a name's body, which the definition leaves open where the
    name arrives under `close()` and both ports seal (#1169); a
    recursive name whose use of itself sits eight levels down, which
-   both ports take for a plain one and seal (#1170); and a path to a
+   both ports take for a plain one and seal (#1170); a path to a
    key the data can give, which the export writes as that key's
-   declared schema, sealed or not, with no loss (#1171, for a ruling).
+   declared schema, sealed or not, with no loss (#1171, for a ruling);
+   and two checks that differ only by a seal, `contains` and `when`
+   among them, which both ports read as one (#1172).
 120. **A call on text over a default a meet folds away.** Raised by
    #1118 while building ruling 113. `upper` refuses a default:
    `x: upper($.p)` over `p: *"a"` is an error in all three, and so it
