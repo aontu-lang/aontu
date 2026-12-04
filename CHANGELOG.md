@@ -47,6 +47,19 @@ its spelling, and `$$` prints as written. Both language servers read a
 file's `$` paths and `$$` paths the same way. `test/spec/root-paths.tsv`
 holds both engines to it.
 
+The definition reads it so too. A source's `$` path is the relative
+path that climbs to the source's root, marked as one (`Val.rootAt` and
+`Seg.global` in `spec/`), anchored where it stands outside a template so
+that a copy keeps the landing (`Val.anchored`), and read at each member
+inside one; `$$` names the entry document's root. Rows rp0 to rp137 of
+`test/spec/def-path.tsv` hold both engines to it: a file at the root,
+under a key, in a list and in a spread's template, `$$` in a file and in
+the entry document, a file that loads another, copies out of a landed
+file and out of a template's member, a module's hidden defaults, and a
+file's `$` in an `each` template. Rows lf51 to lf53, a file whose `$`
+path reads its own member, included under a key, move from `error` to
+`valid`, and to `incomplete` without the fill.
+
 ### The definition holds `index`, `outer`, a `key()` in a `replace` value and a named table's filter
 
 Rulings 90 and 91. The definition. `index(up)`, a call of `Fn.index` in

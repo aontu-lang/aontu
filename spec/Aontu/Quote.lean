@@ -48,6 +48,7 @@ def Seg.quote : Seg → Data
   | .node => .list [.str "node"]
   | .own n => .list [.str "own", .str n]
   | .lands n => .list [.str "lands", quoteNat n]
+  | .global => .list [.str "global"]
 
 /-- A rider by its name, and the name a rider's part takes. -/
 def Rider.quote : Rider → Data
@@ -238,6 +239,7 @@ def Val.seg? (v : Val) : Option Seg :=
   | some [.lit (.str "node")] => some .node
   | some [.lit (.str "own"), n] => n.str?.map .own
   | some [.lit (.str "lands"), n] => n.nat?.map .lands
+  | some [.lit (.str "global")] => some .global
   | _ => none
 
 /-- A map's declaration from its key and its parts. -/

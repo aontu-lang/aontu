@@ -102,6 +102,7 @@ def segSrc : Seg → Option String
   | .node => some ""
   | .own _ => none
   | .lands _ => none
+  | .global => some "$"
 
 mutual
 def Data.src : Data → Option String

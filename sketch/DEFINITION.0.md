@@ -4384,6 +4384,29 @@ until the phase that encodes it lands.
    definition; neither port moves. #1143's second half, a `filter`
    inside a lone default, is no part of this ruling.
 
+126. **How a source's `$` reaches the place it landed.** Raised while
+   building RP1 in the definition. Part 8 reads a `$` in an included
+   file at the point of insertion: at the key it lands under, and at
+   each member where the include stands in a spread's template; and,
+   as settled with the engines' RP1, a copy of a value out of the
+   landed file keeps that anchor, only a template's member being a
+   fresh landing. The plan doesn't say how a `$` counts its steps back
+   to that point inside the file's own templates, nor where a file
+   loaded in a name's body lands. The definition reads a source's `$`
+   as a marked relative path that climbs to the source's root
+   (`Val.rootAt` in `spec/Aontu/Paths.lean`), counting a member, an
+   element, a spread's template, a `filter`'s condition, and an
+   `each`'s or a `pack`'s template and key each a step, and an `emit`'s
+   table by its own members, as `Val.placed` counts a relative path's.
+   Outside a template it is anchored where it stands before anything
+   is copied (`Val.anchored`), so a copy keeps the landing; inside one
+   it stays relative and each member is a landing. A file loaded in a
+   name's body lands where the name is used. A body the file declares
+   keeps `$` as the entry document's root, which is RP2's to read in
+   the file. A copy of a template's member keeps the member's landing
+   too. **Built** in the definition, with rows rp0 to rp137 of
+   `test/spec/def-path.tsv`.
+
 119. **A `key()` in an emit's `replace` value.** Raised 2026-11-30 by
    #786: Go read the replacement's own key twice, so `key(n)` climbed one
    level short of TypeScript, and inside another generator TypeScript

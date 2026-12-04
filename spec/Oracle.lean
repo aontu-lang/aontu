@@ -53,6 +53,7 @@ import Oracle.Outer
 import Oracle.ReplaceKey
 import Oracle.NamedTableFilter
 import Oracle.NamedTableMap
+import Oracle.RootPaths
 
 /-!
 # The oracle
@@ -86,6 +87,7 @@ def pathRowsMid : IO Unit := do
   replaceKeyRows
   namedTableFilterRows
   namedTableMapRows
+  rootPathRows
   IO.println "# A bare close() and a bare open() beside path references follow in rows"
   IO.println "# dirp0 on: a sealed place's copy sealed, close() beside a reference sealing"
   IO.println "# the terms read there, open() beside one lifting the target's seal, and"
