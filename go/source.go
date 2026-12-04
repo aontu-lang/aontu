@@ -5,6 +5,7 @@ package aontu
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -536,6 +537,10 @@ func rootPaths(root Val) {
 			rv.absolute = !rv.filed
 			if rv.filed {
 				rv.froot = cp(at[:len(at)-rv.fileDepth])
+				// `landing` reads a template's path, which keeps its `&`, as standing short of the member.
+				if slices.Contains(rv.froot, "&") {
+					rv.path = cp(at)
+				}
 			}
 		}
 	})
@@ -561,6 +566,10 @@ func eachRef(v Val, at []string, fn func(*RefVal, []string)) {
 			eachRef(e, append(cp(at), itoa(i)), fn)
 		}
 	default:
+		// First: a reference is placed at its first visit, so a template's `&` wins over the plain walk.
+		for _, tmpl := range generated(v) {
+			eachRef(tmpl, append(cp(at), "&"), fn)
+		}
 		walkVals(v, func(c Val) bool {
 			if c == v {
 				return true
@@ -569,6 +578,33 @@ func eachRef(v Val, at []string, fn func(*RefVal, []string)) {
 			return false
 		}, map[Val]bool{})
 	}
+}
+
+// The templates a generator instantiates at each member it makes: each and pack's template, emit's body pieces.
+func generated(v Val) []Val {
+	f, ok := v.(*FuncVal)
+	if !ok || 2 > len(f.peg) {
+		return nil
+	}
+	switch f.name {
+	case "each", "pack":
+		return f.peg[1:2]
+	case "emit":
+		maps := []Val{f.peg[1]}
+		if l, ok := f.peg[1].(*ListVal); ok {
+			maps = l.peg
+		}
+		out := []Val{}
+		for _, t := range maps {
+			if m, ok := t.(*MapVal); ok {
+				if body, ok := m.peg["body"].(*ListVal); ok {
+					out = append(out, body.peg...)
+				}
+			}
+		}
+		return out
+	}
+	return nil
 }
 
 func eachRawRef(node any, at []string, fn func(*RefVal, []string)) {

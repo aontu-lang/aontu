@@ -384,6 +384,7 @@ class RefVal extends FeatureVal {
 
   // A `$` path from a file included below the top: where the file landed, `&` where a template's member stands.
   froot: string[] | undefined = undefined
+  fdepth: number = 0
 
   constructor(
     spec: {
@@ -551,11 +552,12 @@ class RefVal extends FeatureVal {
     // Check if self.path starts with peg (cycle detection).
     // Element-by-element comparison avoids string join+startsWith allocations.
     // A path a held value answers reads that value, not the place around it.
-    let isprefixpath = this.peg.length <= this.path.length &&
+    const pegged: any[] = undefined === this.froot ? this.peg : [...this.scope(), ...this.peg]
+    let isprefixpath = pegged.length <= this.path.length &&
       !(this.absolute && 0 < heldFrom(ctx, this.peg as string[], 0))
     if (isprefixpath) {
-      for (let i = 0; i < this.peg.length; i++) {
-        if (this.peg[i] !== this.path[i]) {
+      for (let i = 0; i < pegged.length; i++) {
+        if (pegged[i] !== this.path[i]) {
           isprefixpath = false
           break
         }
@@ -576,12 +578,12 @@ class RefVal extends FeatureVal {
     if (isprefixpath) {
       let degenerate = 0 === this.path.length
       let target: string[] = []
-      for (let i = 0; i < this.peg.length && !degenerate; i++) {
-        if ('string' !== typeof this.peg[i] || '' === this.peg[i]) {
+      for (let i = 0; i < pegged.length && !degenerate; i++) {
+        if ('string' !== typeof pegged[i] || '' === pegged[i]) {
           degenerate = true
           break
         }
-        target.push(this.peg[i] as string)
+        target.push(pegged[i] as string)
       }
       if (degenerate) {
         out = makeNilErr(ctx, 'path_cycle', this)
@@ -978,7 +980,8 @@ class RefVal extends FeatureVal {
     out.lands = this.lands
     out.quoted = this.quoted
     out.global = this.global
-    out.froot = landing(this.froot, this.path, out.path)
+    out.fdepth = this.fdepth
+    out.froot = landing(this, out.path)
     return out
   }
 

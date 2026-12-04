@@ -185,8 +185,13 @@ top reads as before, the bundled models among them. A copy of a value
 out of the landed file keeps reading where the file landed, a climb past
 the file's root (`$..a`) is refused as `no_path`, a captured path keeps
 its spelling, and `$$` prints as written. Both language servers read a
-file's `$` paths and `$$` paths the same way. `test/spec/root-paths.tsv`
-holds both engines to it.
+file's `$` paths and `$$` paths the same way. A copy from one member of
+a spread to another keeps the first member's reading. A file included
+under a key equal to the first segment of one of its own `$` paths is no
+longer taken for a recursion. An include in an `each` or `pack`
+template, in an `emit` body's piece, in a field of any of them, or in a
+template nested in another, reads at each member the generator makes.
+`test/spec/root-paths.tsv` holds both engines to it.
 
 
 The definition reads it so too. A source's `$` path is the relative
