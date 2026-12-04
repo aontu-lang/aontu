@@ -8,6 +8,87 @@ each change affects.
 
 ## Unreleased
 
+### A bare `close()` seals what a call makes at its place
+
+#1128, ruling 121. Both ports and the definition. Ruling 98 has a bare
+`close()` seal the value its place ends up with, whichever call made
+it. That held for a value written beside the directive and for a path's
+copy, and not for what a generator makes: `a: close() & each([1], {x:
+1})` took a key more and an element more in all three, where
+`close(each([1], {x: 1}))`, the generator as the argument, refused
+both. Now the directive waits for what the call makes and seals it with
+the other terms at the place.
+
+`a: close() & each([1], {x: 1})`, under `vet`:
+
+| Data | All three before | Now, all three |
+|---|---|---|
+| `{"a": [{"x": 1}]}` | valid | valid |
+| `{"a": [{"x": 1, "y": 2}]}` | valid | invalid, `closed` |
+| `{"a": [{"x": 1}, {"x": 1}]}` | valid | invalid, `closed` |
+
+**A document that was valid for a key or an element more beside one of
+these calls is refused now.** The calls are `each`, `pack`, `apply`,
+`maybe`, `filter`, `sort`, `pick`, `at`, `emit` and `match`, and
+`meta` around one of them. The directive seals on either side of the
+call, in a statement of its own, over a source the data gives, and
+through a path that copies the place. As a spread's template both
+engines sealed the made value already, and the definition does now. A
+validator beside the call changes nothing: `a: close() & each([1], {x:
+1}) & len(max(3))` is sealed too. A bare `open()` at the place, and
+`open(v)` around the call or its template, lift the seal from the
+members and leave the length, as they do for a value written there.
+
+Four places moved in the engines alone, where the definition already
+had the answer. Each was valid, or `incomplete` without the fill, and
+is `closed` now:
+
+| Schema | Data both engines admitted |
+|---|---|
+| `k: 1`, `a: close() & match($.k, 1, {x: 1}, {y: 2})` | `{"a": {"x": 1, "z": 3}}` |
+| `b: {x: 1}`, `a: close() & pref($.b)`, and `super($.b)` | `{"a": {"x": 1, "y": 2}}` |
+| `b: hide([{x: 1}])`, `a: close() & $.b & len(max(3))`, and `& list` | `{"a": [{"x": 1, "y": 2}]}` |
+| `a: close() & {kind: string} & match($.a.kind, "p", {p: 1}, {q: 2})` | `{"a": {"kind": "p", "p": 1, "z": 3}}` |
+
+Five faults came out with it. **A literal beside a generator at a
+sealed place was refused its own value**: `a: close() & each([1], {x:
+1}) & [{z: 3}]` answered `closed` for `{"a": [{"x": 1, "z": 3}]}` in
+both engines, and the definition called the document an error. All
+three admit it now and refuse a key more, and `pack` beside a map
+reads the same. **A `match` that reads its own place was sealed before
+it chose** when the directive came last or two selections shared the
+place: `a: match($.a.kind, "p", {p: 1}, {q: 2}) & {kind: string} &
+close()` refused `{"a": {"kind": "p", "p": 1}}` in both engines, and
+admits it now.
+
+**A `match` over a default the data overrides took the default's
+arm**, with the directive or without it. Over `a: {kind: *"p" |
+string} & match($.a.kind, "p", {p: 1}, {q: 2})`, the data `{"a":
+{"kind": "q", "q": 3}}` was valid in both engines and is invalid now,
+since the second arm writes `q: 2`, and `{"a": {"kind": "q", "q": 2}}`
+was `incomplete` without the fill and is valid. **A `match` over a map
+the data gives in part read the data's part alone**: over `a: {kind:
+{t: string, u: 1}} & match($.a.kind, {t: "p", u: 1}, {p: 1}, {q: 2})`,
+the data `{"a": {"kind": {"t": "p"}, "p": 2}}` was valid in both
+engines and is invalid now, since the first arm writes `p: 1`. And
+`a: close() & each([1], {x: 1}) & contains({x: 1}, 1)` refused an
+element more as `constraint`, where the seal refuses it first now, as
+`closed`.
+
+Rows sb0 and se0 on of `def-path.tsv` hold all three to it, 354 rows
+from 118 cases, and 99 rows of `vet.tsv` hold both engines to the
+spellings the definition's rows don't write: the directive in a
+statement of its own, and beside `at`, `sort`, `pick`, `emit` and
+`meta`. Still open, each with its issue: a generator beneath a sealed
+place, `a: close() & {m: each([1], {x: 1})}`, which all three leave
+open and the maintainer has since ruled sealed (#1182); a `match`
+reading its own place inside `close(v)`, beside a validator, or
+through a path's copy, where the definition and the engines part
+(#1183); a default that is a generator call, which neither engine
+resolves (#1184); a `pack` reading its own place (#1185); and
+#1128's other items, a member that arrives by a path beneath the
+sealed place, a call whose value is a choice, and `copy(open(v))`.
+
 ### A call on text reads arms that all hold one value as that value
 
 #1118, ruling 120. Both ports and the definition. Ruling 113 has `+`,

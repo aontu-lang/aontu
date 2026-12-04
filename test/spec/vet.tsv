@@ -1219,15 +1219,119 @@ vet-lone-parent-arm-lifts-a-member-beside-the-template-refuses-under-partial	ver
 vet-lone-parent-arm-lifts-a-member-beside-the-template-admits	verdict	x: *{a: {n: 1}, &: {m: .n}}	{"x": {"a": {"n": 2, "m": 2}}}	{"verdict":"valid"}
 vet-lone-parent-arm-lifts-a-member-beside-the-template-admits-with-no-fill	verdict	x: *{a: {n: 1}, &: {m: .n}}	{"x": {"a": {"n": 2, "m": 2}}}	{"verdict":"valid","opts":{"noFill":true}}
 vet-lone-parent-arm-lifts-a-member-beside-the-template-admits-under-partial	verdict	x: *{a: {n: 1}, &: {m: .n}}	{"x": {"a": {"n": 2, "m": 2}}}	{"verdict":"valid","opts":{"partial":true}}
-# A bare close() beside a pref() call over a path (#726): the call is no path, so
-# the place meets the data as it stands, and the seal takes the data's keys. Each
-# row is the definition's answer too.
-vet-directive-beside-a-pref-call-over-a-path-takes-the-datas-key	verdict	b: {x: 1}\na: close() & pref($.b)	{"a": {"x": 1, "y": 2}}	{"verdict":"valid"}
-vet-directive-beside-a-pref-call-over-a-path-takes-the-datas-key-with-no-fill	verdict	b: {x: 1}\na: close() & pref($.b)	{"a": {"x": 1, "y": 2}}	{"verdict":"incomplete","opts":{"noFill":true}}
-vet-directive-beside-a-pref-call-over-a-path-takes-the-datas-key-under-partial	verdict	b: {x: 1}\na: close() & pref($.b)	{"a": {"x": 1, "y": 2}}	{"verdict":"valid","opts":{"partial":true}}
+# A bare close() beside a pref() call over a path (#726): the seal waits for the
+# value the call makes, the path's copy, and refuses a key the data adds to it,
+# as it does beside the path alone. Each row is the definition's answer too.
+vet-directive-beside-a-pref-call-over-a-path-refuses-the-datas-key	verdict	b: {x: 1}\na: close() & pref($.b)	{"a": {"x": 1, "y": 2}}	{"verdict":"invalid"}
+vet-directive-beside-a-pref-call-over-a-path-refuses-the-datas-key-with-no-fill	verdict	b: {x: 1}\na: close() & pref($.b)	{"a": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-beside-a-pref-call-over-a-path-refuses-the-datas-key-under-partial	verdict	b: {x: 1}\na: close() & pref($.b)	{"a": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"partial":true}}
 vet-directive-beside-a-pref-call-over-a-path-admits-the-copy	verdict	b: {x: 1}\na: close() & pref($.b)	{"a": {"x": 1}}	{"verdict":"valid"}
 vet-directive-beside-a-pref-call-over-a-path-admits-the-copy-with-no-fill	verdict	b: {x: 1}\na: close() & pref($.b)	{"a": {"x": 1}}	{"verdict":"incomplete","opts":{"noFill":true}}
 vet-directive-beside-a-pref-call-over-a-path-admits-the-copy-under-partial	verdict	b: {x: 1}\na: close() & pref($.b)	{"a": {"x": 1}}	{"verdict":"valid","opts":{"partial":true}}
+# A bare close() seals what a call makes at its place (#1128) in the spellings
+# def-path.tsv's rows sb0 on do not hold: the directive in a statement of its
+# own, beside at, sort, pick, emit and meta, and a match reading a list. Each
+# row is the definition's answer too, but for the at rows, which its reader
+# does not take.
+vet-directive-in-a-statement-of-its-own-seals-what-each-makes-refuses-a-key	verdict	a: close()\na: each([1], {x: 1})	{"a": [{"x": 1, "y": 2}]}	{"verdict":"invalid"}
+vet-directive-in-a-statement-of-its-own-seals-what-each-makes-refuses-a-key-with-no-fill	verdict	a: close()\na: each([1], {x: 1})	{"a": [{"x": 1, "y": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-in-a-statement-of-its-own-seals-what-each-makes-refuses-a-key-under-partial	verdict	a: close()\na: each([1], {x: 1})	{"a": [{"x": 1, "y": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-in-a-statement-of-its-own-seals-what-each-makes-refuses-an-element	verdict	a: close()\na: each([1], {x: 1})	{"a": [{"x": 1}, {"x": 1}]}	{"verdict":"invalid"}
+vet-directive-in-a-statement-of-its-own-seals-what-each-makes-refuses-an-element-with-no-fill	verdict	a: close()\na: each([1], {x: 1})	{"a": [{"x": 1}, {"x": 1}]}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-in-a-statement-of-its-own-seals-what-each-makes-refuses-an-element-under-partial	verdict	a: close()\na: each([1], {x: 1})	{"a": [{"x": 1}, {"x": 1}]}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-in-a-statement-of-its-own-seals-what-each-makes-admits	verdict	a: close()\na: each([1], {x: 1})	{"a": [{"x": 1}]}	{"verdict":"valid"}
+vet-directive-in-a-statement-of-its-own-seals-what-each-makes-admits-with-no-fill	verdict	a: close()\na: each([1], {x: 1})	{"a": [{"x": 1}]}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-in-a-statement-of-its-own-seals-what-each-makes-admits-under-partial	verdict	a: close()\na: each([1], {x: 1})	{"a": [{"x": 1}]}	{"verdict":"valid","opts":{"partial":true}}
+vet-directive-in-a-statement-of-its-own-seals-each-met-with-a-literal-refuses-a-key	verdict	a: close()\na: each([1], {x: 1})\na: [{z: 3}]	{"a": [{"x": 1, "z": 3, "y": 2}]}	{"verdict":"invalid"}
+vet-directive-in-a-statement-of-its-own-seals-each-met-with-a-literal-refuses-a-key-with-no-fill	verdict	a: close()\na: each([1], {x: 1})\na: [{z: 3}]	{"a": [{"x": 1, "z": 3, "y": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-in-a-statement-of-its-own-seals-each-met-with-a-literal-refuses-a-key-under-partial	verdict	a: close()\na: each([1], {x: 1})\na: [{z: 3}]	{"a": [{"x": 1, "z": 3, "y": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-in-a-statement-of-its-own-seals-each-met-with-a-literal-admits	verdict	a: close()\na: each([1], {x: 1})\na: [{z: 3}]	{"a": [{"x": 1, "z": 3}]}	{"verdict":"valid"}
+vet-directive-in-a-statement-of-its-own-seals-each-met-with-a-literal-admits-with-no-fill	verdict	a: close()\na: each([1], {x: 1})\na: [{z: 3}]	{"a": [{"x": 1, "z": 3}]}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-in-a-statement-of-its-own-seals-each-met-with-a-literal-admits-under-partial	verdict	a: close()\na: each([1], {x: 1})\na: [{z: 3}]	{"a": [{"x": 1, "z": 3}]}	{"verdict":"valid","opts":{"partial":true}}
+vet-directive-in-a-statement-of-its-own-seals-what-pack-makes-refuses-a-key	verdict	t: hide({k: {}})\na: close()\na: pack($.t, {x: 1})	{"a": {"k": {"x": 1, "y": 2}}}	{"verdict":"invalid"}
+vet-directive-in-a-statement-of-its-own-seals-what-pack-makes-refuses-a-key-with-no-fill	verdict	t: hide({k: {}})\na: close()\na: pack($.t, {x: 1})	{"a": {"k": {"x": 1, "y": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-in-a-statement-of-its-own-seals-what-pack-makes-refuses-a-key-under-partial	verdict	t: hide({k: {}})\na: close()\na: pack($.t, {x: 1})	{"a": {"k": {"x": 1, "y": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-in-a-statement-of-its-own-seals-what-pack-makes-refuses-a-member	verdict	t: hide({k: {}})\na: close()\na: pack($.t, {x: 1})	{"a": {"k": {"x": 1}, "j": {"x": 1}}}	{"verdict":"invalid"}
+vet-directive-in-a-statement-of-its-own-seals-what-pack-makes-refuses-a-member-with-no-fill	verdict	t: hide({k: {}})\na: close()\na: pack($.t, {x: 1})	{"a": {"k": {"x": 1}, "j": {"x": 1}}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-in-a-statement-of-its-own-seals-what-pack-makes-refuses-a-member-under-partial	verdict	t: hide({k: {}})\na: close()\na: pack($.t, {x: 1})	{"a": {"k": {"x": 1}, "j": {"x": 1}}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-in-a-statement-of-its-own-seals-what-pack-makes-admits	verdict	t: hide({k: {}})\na: close()\na: pack($.t, {x: 1})	{"a": {"k": {"x": 1}}}	{"verdict":"valid"}
+vet-directive-in-a-statement-of-its-own-seals-what-pack-makes-admits-with-no-fill	verdict	t: hide({k: {}})\na: close()\na: pack($.t, {x: 1})	{"a": {"k": {"x": 1}}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-in-a-statement-of-its-own-seals-what-pack-makes-admits-under-partial	verdict	t: hide({k: {}})\na: close()\na: pack($.t, {x: 1})	{"a": {"k": {"x": 1}}}	{"verdict":"valid","opts":{"partial":true}}
+vet-directive-beside-at-seals-the-member-it-reads-refuses-a-key	verdict	s: hide({k: {x: 1}})\na: close() & at($.s, "k")	{"a": {"x": 1, "y": 2}}	{"verdict":"invalid"}
+vet-directive-beside-at-seals-the-member-it-reads-refuses-a-key-with-no-fill	verdict	s: hide({k: {x: 1}})\na: close() & at($.s, "k")	{"a": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-beside-at-seals-the-member-it-reads-refuses-a-key-under-partial	verdict	s: hide({k: {x: 1}})\na: close() & at($.s, "k")	{"a": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-beside-at-seals-the-member-it-reads-admits	verdict	s: hide({k: {x: 1}})\na: close() & at($.s, "k")	{"a": {"x": 1}}	{"verdict":"valid"}
+vet-directive-beside-at-seals-the-member-it-reads-admits-with-no-fill	verdict	s: hide({k: {x: 1}})\na: close() & at($.s, "k")	{"a": {"x": 1}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-beside-at-seals-the-member-it-reads-admits-under-partial	verdict	s: hide({k: {x: 1}})\na: close() & at($.s, "k")	{"a": {"x": 1}}	{"verdict":"valid","opts":{"partial":true}}
+vet-directive-after-at-seals-the-member-it-reads-refuses-a-key	verdict	s: hide({k: {x: 1}})\na: at($.s, "k") & close()	{"a": {"x": 1, "y": 2}}	{"verdict":"invalid"}
+vet-directive-after-at-seals-the-member-it-reads-refuses-a-key-with-no-fill	verdict	s: hide({k: {x: 1}})\na: at($.s, "k") & close()	{"a": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-after-at-seals-the-member-it-reads-refuses-a-key-under-partial	verdict	s: hide({k: {x: 1}})\na: at($.s, "k") & close()	{"a": {"x": 1, "y": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-after-at-seals-the-member-it-reads-admits	verdict	s: hide({k: {x: 1}})\na: at($.s, "k") & close()	{"a": {"x": 1}}	{"verdict":"valid"}
+vet-directive-after-at-seals-the-member-it-reads-admits-with-no-fill	verdict	s: hide({k: {x: 1}})\na: at($.s, "k") & close()	{"a": {"x": 1}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-after-at-seals-the-member-it-reads-admits-under-partial	verdict	s: hide({k: {x: 1}})\na: at($.s, "k") & close()	{"a": {"x": 1}}	{"verdict":"valid","opts":{"partial":true}}
+vet-directive-beside-sort-seals-the-list-it-makes-refuses-a-key	verdict	a: close() & sort([{x: 2}, {x: 1}], x)	{"a": [{"x": 1, "y": 2}, {"x": 2}]}	{"verdict":"invalid"}
+vet-directive-beside-sort-seals-the-list-it-makes-refuses-a-key-with-no-fill	verdict	a: close() & sort([{x: 2}, {x: 1}], x)	{"a": [{"x": 1, "y": 2}, {"x": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-beside-sort-seals-the-list-it-makes-refuses-a-key-under-partial	verdict	a: close() & sort([{x: 2}, {x: 1}], x)	{"a": [{"x": 1, "y": 2}, {"x": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-beside-sort-seals-the-list-it-makes-refuses-an-element	verdict	a: close() & sort([{x: 2}, {x: 1}], x)	{"a": [{"x": 1}, {"x": 2}, {"x": 3}]}	{"verdict":"invalid"}
+vet-directive-beside-sort-seals-the-list-it-makes-refuses-an-element-with-no-fill	verdict	a: close() & sort([{x: 2}, {x: 1}], x)	{"a": [{"x": 1}, {"x": 2}, {"x": 3}]}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-beside-sort-seals-the-list-it-makes-refuses-an-element-under-partial	verdict	a: close() & sort([{x: 2}, {x: 1}], x)	{"a": [{"x": 1}, {"x": 2}, {"x": 3}]}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-beside-sort-seals-the-list-it-makes-admits	verdict	a: close() & sort([{x: 2}, {x: 1}], x)	{"a": [{"x": 1}, {"x": 2}]}	{"verdict":"valid"}
+vet-directive-beside-sort-seals-the-list-it-makes-admits-with-no-fill	verdict	a: close() & sort([{x: 2}, {x: 1}], x)	{"a": [{"x": 1}, {"x": 2}]}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-beside-sort-seals-the-list-it-makes-admits-under-partial	verdict	a: close() & sort([{x: 2}, {x: 1}], x)	{"a": [{"x": 1}, {"x": 2}]}	{"verdict":"valid","opts":{"partial":true}}
+vet-directive-beside-pick-seals-the-list-it-makes-refuses-a-key	verdict	a: close() & pick([{n: {x: 1}}], n)	{"a": [{"x": 1, "y": 2}]}	{"verdict":"invalid"}
+vet-directive-beside-pick-seals-the-list-it-makes-refuses-a-key-with-no-fill	verdict	a: close() & pick([{n: {x: 1}}], n)	{"a": [{"x": 1, "y": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-beside-pick-seals-the-list-it-makes-refuses-a-key-under-partial	verdict	a: close() & pick([{n: {x: 1}}], n)	{"a": [{"x": 1, "y": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-beside-pick-seals-the-list-it-makes-refuses-an-element	verdict	a: close() & pick([{n: {x: 1}}], n)	{"a": [{"x": 1}, {"x": 1}]}	{"verdict":"invalid"}
+vet-directive-beside-pick-seals-the-list-it-makes-refuses-an-element-with-no-fill	verdict	a: close() & pick([{n: {x: 1}}], n)	{"a": [{"x": 1}, {"x": 1}]}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-beside-pick-seals-the-list-it-makes-refuses-an-element-under-partial	verdict	a: close() & pick([{n: {x: 1}}], n)	{"a": [{"x": 1}, {"x": 1}]}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-beside-pick-seals-the-list-it-makes-admits	verdict	a: close() & pick([{n: {x: 1}}], n)	{"a": [{"x": 1}]}	{"verdict":"valid"}
+vet-directive-beside-pick-seals-the-list-it-makes-admits-with-no-fill	verdict	a: close() & pick([{n: {x: 1}}], n)	{"a": [{"x": 1}]}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-beside-pick-seals-the-list-it-makes-admits-under-partial	verdict	a: close() & pick([{n: {x: 1}}], n)	{"a": [{"x": 1}]}	{"verdict":"valid","opts":{"partial":true}}
+vet-directive-beside-emit-seals-the-list-it-makes-refuses-an-element	verdict	s: hide([{pin: "p"}])\na: close() & emit($.s, {match: {pin: string}, body: [.pin]})	{"a": ["p", "q"]}	{"verdict":"invalid"}
+vet-directive-beside-emit-seals-the-list-it-makes-refuses-an-element-with-no-fill	verdict	s: hide([{pin: "p"}])\na: close() & emit($.s, {match: {pin: string}, body: [.pin]})	{"a": ["p", "q"]}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-beside-emit-seals-the-list-it-makes-refuses-an-element-under-partial	verdict	s: hide([{pin: "p"}])\na: close() & emit($.s, {match: {pin: string}, body: [.pin]})	{"a": ["p", "q"]}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-beside-emit-seals-the-list-it-makes-admits	verdict	s: hide([{pin: "p"}])\na: close() & emit($.s, {match: {pin: string}, body: [.pin]})	{"a": ["p"]}	{"verdict":"valid"}
+vet-directive-beside-emit-seals-the-list-it-makes-admits-with-no-fill	verdict	s: hide([{pin: "p"}])\na: close() & emit($.s, {match: {pin: string}, body: [.pin]})	{"a": ["p"]}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-beside-emit-seals-the-list-it-makes-admits-under-partial	verdict	s: hide([{pin: "p"}])\na: close() & emit($.s, {match: {pin: string}, body: [.pin]})	{"a": ["p"]}	{"verdict":"valid","opts":{"partial":true}}
+vet-directive-beside-meta-seals-what-its-call-makes-refuses-a-key	verdict	a: close() & meta(each([1], {x: 1}), {d: 1})	{"a": [{"x": 1, "y": 2}]}	{"verdict":"invalid"}
+vet-directive-beside-meta-seals-what-its-call-makes-refuses-a-key-with-no-fill	verdict	a: close() & meta(each([1], {x: 1}), {d: 1})	{"a": [{"x": 1, "y": 2}]}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-beside-meta-seals-what-its-call-makes-refuses-a-key-under-partial	verdict	a: close() & meta(each([1], {x: 1}), {d: 1})	{"a": [{"x": 1, "y": 2}]}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-beside-meta-seals-what-its-call-makes-refuses-an-element	verdict	a: close() & meta(each([1], {x: 1}), {d: 1})	{"a": [{"x": 1}, {"x": 1}]}	{"verdict":"invalid"}
+vet-directive-beside-meta-seals-what-its-call-makes-refuses-an-element-with-no-fill	verdict	a: close() & meta(each([1], {x: 1}), {d: 1})	{"a": [{"x": 1}, {"x": 1}]}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-beside-meta-seals-what-its-call-makes-refuses-an-element-under-partial	verdict	a: close() & meta(each([1], {x: 1}), {d: 1})	{"a": [{"x": 1}, {"x": 1}]}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-beside-meta-seals-what-its-call-makes-admits	verdict	a: close() & meta(each([1], {x: 1}), {d: 1})	{"a": [{"x": 1}]}	{"verdict":"valid"}
+vet-directive-beside-meta-seals-what-its-call-makes-admits-with-no-fill	verdict	a: close() & meta(each([1], {x: 1}), {d: 1})	{"a": [{"x": 1}]}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-beside-meta-seals-what-its-call-makes-admits-under-partial	verdict	a: close() & meta(each([1], {x: 1}), {d: 1})	{"a": [{"x": 1}]}	{"verdict":"valid","opts":{"partial":true}}
+vet-directive-in-a-statement-of-its-own-seals-a-match-reading-its-place-refuses-a-key	verdict	a: close()\na: {kind: string}\na: match($.a.kind, "p", {p: 1}, {q: 2})	{"a": {"kind": "p", "p": 1, "z": 3}}	{"verdict":"invalid"}
+vet-directive-in-a-statement-of-its-own-seals-a-match-reading-its-place-refuses-a-key-with-no-fill	verdict	a: close()\na: {kind: string}\na: match($.a.kind, "p", {p: 1}, {q: 2})	{"a": {"kind": "p", "p": 1, "z": 3}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-in-a-statement-of-its-own-seals-a-match-reading-its-place-refuses-a-key-under-partial	verdict	a: close()\na: {kind: string}\na: match($.a.kind, "p", {p: 1}, {q: 2})	{"a": {"kind": "p", "p": 1, "z": 3}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-in-a-statement-of-its-own-seals-a-match-reading-its-place-refuses-the-other-arm	verdict	a: close()\na: {kind: string}\na: match($.a.kind, "p", {p: 1}, {q: 2})	{"a": {"kind": "p", "q": 2}}	{"verdict":"invalid"}
+vet-directive-in-a-statement-of-its-own-seals-a-match-reading-its-place-refuses-the-other-arm-with-no-fill	verdict	a: close()\na: {kind: string}\na: match($.a.kind, "p", {p: 1}, {q: 2})	{"a": {"kind": "p", "q": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-in-a-statement-of-its-own-seals-a-match-reading-its-place-refuses-the-other-arm-under-partial	verdict	a: close()\na: {kind: string}\na: match($.a.kind, "p", {p: 1}, {q: 2})	{"a": {"kind": "p", "q": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-in-a-statement-of-its-own-seals-a-match-reading-its-place-admits	verdict	a: close()\na: {kind: string}\na: match($.a.kind, "p", {p: 1}, {q: 2})	{"a": {"kind": "p", "p": 1}}	{"verdict":"valid"}
+vet-directive-in-a-statement-of-its-own-seals-a-match-reading-its-place-admits-with-no-fill	verdict	a: close()\na: {kind: string}\na: match($.a.kind, "p", {p: 1}, {q: 2})	{"a": {"kind": "p", "p": 1}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-in-a-statement-of-its-own-seals-a-match-reading-its-place-admits-under-partial	verdict	a: close()\na: {kind: string}\na: match($.a.kind, "p", {p: 1}, {q: 2})	{"a": {"kind": "p", "p": 1}}	{"verdict":"valid","opts":{"partial":true}}
+vet-directive-in-a-statement-of-its-own-seals-a-match-reading-its-place-admits-the-other-arm	verdict	a: close()\na: {kind: string}\na: match($.a.kind, "p", {p: 1}, {q: 2})	{"a": {"kind": "q", "q": 2}}	{"verdict":"valid"}
+vet-directive-in-a-statement-of-its-own-seals-a-match-reading-its-place-admits-the-other-arm-with-no-fill	verdict	a: close()\na: {kind: string}\na: match($.a.kind, "p", {p: 1}, {q: 2})	{"a": {"kind": "q", "q": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-in-a-statement-of-its-own-seals-a-match-reading-its-place-admits-the-other-arm-under-partial	verdict	a: close()\na: {kind: string}\na: match($.a.kind, "p", {p: 1}, {q: 2})	{"a": {"kind": "q", "q": 2}}	{"verdict":"valid","opts":{"partial":true}}
+vet-directive-seals-a-match-reading-a-kind-its-place-writes-refuses-a-key	verdict	a: close() & {kind: "p"} & match($.a.kind, "p", {p: 1}, {q: 2})	{"a": {"kind": "p", "p": 1, "z": 3}}	{"verdict":"invalid"}
+vet-directive-seals-a-match-reading-a-kind-its-place-writes-refuses-a-key-with-no-fill	verdict	a: close() & {kind: "p"} & match($.a.kind, "p", {p: 1}, {q: 2})	{"a": {"kind": "p", "p": 1, "z": 3}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-seals-a-match-reading-a-kind-its-place-writes-refuses-a-key-under-partial	verdict	a: close() & {kind: "p"} & match($.a.kind, "p", {p: 1}, {q: 2})	{"a": {"kind": "p", "p": 1, "z": 3}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-seals-a-match-reading-a-kind-its-place-writes-refuses-the-other-arm	verdict	a: close() & {kind: "p"} & match($.a.kind, "p", {p: 1}, {q: 2})	{"a": {"kind": "p", "q": 2}}	{"verdict":"invalid"}
+vet-directive-seals-a-match-reading-a-kind-its-place-writes-refuses-the-other-arm-with-no-fill	verdict	a: close() & {kind: "p"} & match($.a.kind, "p", {p: 1}, {q: 2})	{"a": {"kind": "p", "q": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-seals-a-match-reading-a-kind-its-place-writes-refuses-the-other-arm-under-partial	verdict	a: close() & {kind: "p"} & match($.a.kind, "p", {p: 1}, {q: 2})	{"a": {"kind": "p", "q": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-seals-a-match-reading-a-kind-its-place-writes-admits	verdict	a: close() & {kind: "p"} & match($.a.kind, "p", {p: 1}, {q: 2})	{"a": {"kind": "p", "p": 1}}	{"verdict":"valid"}
+vet-directive-seals-a-match-reading-a-kind-its-place-writes-admits-with-no-fill	verdict	a: close() & {kind: "p"} & match($.a.kind, "p", {p: 1}, {q: 2})	{"a": {"kind": "p", "p": 1}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-seals-a-match-reading-a-kind-its-place-writes-admits-under-partial	verdict	a: close() & {kind: "p"} & match($.a.kind, "p", {p: 1}, {q: 2})	{"a": {"kind": "p", "p": 1}}	{"verdict":"valid","opts":{"partial":true}}
+vet-directive-seals-a-match-reading-a-list-with-a-default-the-data-overrides-admits-the-arm-the-data-picks	verdict	a: close() & {kind: [*"p" | string]} & match($.a.kind, ["p"], {p: 1}, {q: 2})	{"a": {"kind": ["q"], "q": 2}}	{"verdict":"valid"}
+vet-directive-seals-a-match-reading-a-list-with-a-default-the-data-overrides-admits-the-arm-the-data-picks-with-no-fill	verdict	a: close() & {kind: [*"p" | string]} & match($.a.kind, ["p"], {p: 1}, {q: 2})	{"a": {"kind": ["q"], "q": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-seals-a-match-reading-a-list-with-a-default-the-data-overrides-admits-the-arm-the-data-picks-under-partial	verdict	a: close() & {kind: [*"p" | string]} & match($.a.kind, ["p"], {p: 1}, {q: 2})	{"a": {"kind": ["q"], "q": 2}}	{"verdict":"valid","opts":{"partial":true}}
+vet-directive-seals-a-match-reading-a-list-with-a-default-the-data-overrides-refuses-the-default-arms-key	verdict	a: close() & {kind: [*"p" | string]} & match($.a.kind, ["p"], {p: 1}, {q: 2})	{"a": {"kind": ["q"], "p": 1}}	{"verdict":"invalid"}
+vet-directive-seals-a-match-reading-a-list-with-a-default-the-data-overrides-refuses-the-default-arms-key-with-no-fill	verdict	a: close() & {kind: [*"p" | string]} & match($.a.kind, ["p"], {p: 1}, {q: 2})	{"a": {"kind": ["q"], "p": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-seals-a-match-reading-a-list-with-a-default-the-data-overrides-refuses-the-default-arms-key-under-partial	verdict	a: close() & {kind: [*"p" | string]} & match($.a.kind, ["p"], {p: 1}, {q: 2})	{"a": {"kind": ["q"], "p": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-seals-a-match-reading-a-list-with-a-default-the-data-overrides-admits-the-default-arm	verdict	a: close() & {kind: [*"p" | string]} & match($.a.kind, ["p"], {p: 1}, {q: 2})	{"a": {"kind": ["p"], "p": 1}}	{"verdict":"valid"}
+vet-directive-seals-a-match-reading-a-list-with-a-default-the-data-overrides-admits-the-default-arm-with-no-fill	verdict	a: close() & {kind: [*"p" | string]} & match($.a.kind, ["p"], {p: 1}, {q: 2})	{"a": {"kind": ["p"], "p": 1}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-seals-a-match-reading-a-list-with-a-default-the-data-overrides-admits-the-default-arm-under-partial	verdict	a: close() & {kind: [*"p" | string]} & match($.a.kind, ["p"], {p: 1}, {q: 2})	{"a": {"kind": ["p"], "p": 1}}	{"verdict":"valid","opts":{"partial":true}}
 # A recursive name that is the template of a set of links in its own body (#762):
 # the name is recursive there too, so a use of it alone stays residual and one
 # met with a map or with data unfolds. Each row is the definition's answer too.
