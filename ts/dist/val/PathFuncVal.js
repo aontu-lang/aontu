@@ -34,7 +34,7 @@ function captureSpelling(rv) {
         return undefined;
     }
     return rooted ?
-        '$.' + parts.join('.') :
+        '$.' + [...(rv.froot ? rv.scope() : []), ...parts].join('.') :
         '.'.repeat(up + 1) + parts.join('.');
 }
 class PathFuncVal extends FuncBaseVal_1.FuncBaseVal {

@@ -46,8 +46,9 @@ Both answer:
 { "a": 2 }
 ```
 
-`$.h` reads from the root of the document. A path that starts with
-`.` reads the map the reference sits in.
+`$.h` reads from the root of the file it's written in, and `$$.h` from
+the root of the entry document; in the entry document the two are one.
+A path that starts with `.` reads the map the reference sits in.
 
 CUE builds text by interpolation, and aontu builds it with `+`, which
 writes a number into the text:
@@ -207,11 +208,11 @@ argument. For more information, see
 Every reference in aontu is a path, and every computation but `+` is a
 built-in call:
 
-<!-- cue: r1+x6 r2 r7 s11 s12 g5 g3 x2 x1 g11 g13 g13 g7 g6 -->
+<!-- cue: r1+x6 r2+root-paths/rp-entry-same r7 s11 s12 g5 g3 x2 x1 g11 g13 g13 g7 g6 -->
 | CUE | aontu |
 |---|---|
 | `y: x`, `y: self.x` | `y: .x` |
-| `b: {c: a}` | `b: {c: $.a}` |
+| `b: {c: a}` | `b: {c: $.a}` in its own file, `$$.a` for the entry document's `a` from an included file |
 | `a[1]` | `$.a.1` |
 | `7 / 2` | `div(7.0, 2)` |
 | `6 * 7` | `mul(6, 7)` |

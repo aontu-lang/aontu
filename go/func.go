@@ -378,7 +378,7 @@ func captureSpelling(rv *RefVal) (string, bool) {
 		return "", false
 	}
 	if rooted {
-		return "$." + strings.Join(parts, "."), true
+		return "$." + strings.Join(append(rv.scope(rv.path), parts...), "."), true
 	}
 	return strings.Repeat(".", up+1) + strings.Join(parts, "."), true
 }

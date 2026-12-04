@@ -31,6 +31,7 @@ const genwrite_1 = require("./val/genwrite");
 const relation_1 = require("./relation");
 const keyorder_1 = require("./keyorder");
 const sourcemap_1 = require("./sourcemap");
+const lang_1 = require("./lang");
 // The default cap, exported because the CLI applies it to the WHOLE
 // report across several data files and must not carry a second copy of
 // the number (ts/src/cli.ts).
@@ -73,6 +74,18 @@ function atPath(at) {
 }
 function pointed(f, path) {
     return { ...f, pointer: (0, sourcemap_1.pointerOf)(path.map((p) => (0, aliasname_1.aliasPathSegment)(String(p)))) };
+}
+// The lint of ruling 34: each `$` path of a file included below the top, which reads from where the file landed.
+function filedFindings(docs, prov) {
+    return docs.flatMap((doc) => (0, lang_1.filedPaths)(doc).map(({ ref, at }) => pointed({
+        code: 'file_root_path',
+        class: (0, hints_1.codeClass)('file_root_path'),
+        severity: 'warning',
+        path: pathText(at),
+        message: ref.canon + ' reads from ' + pathText(ref.froot) +
+            ', where its file is included; $$ reads the global root',
+        sites: [siteOf(ref, prov)],
+    }, at)));
 }
 function siteOf(v, prov) {
     if (null == v) {
@@ -555,6 +568,7 @@ function vet(schemaSrc, dataSrc, opts) {
         schemaUrl, schemaPath: options.schemaPath,
         dataUrl, dataPath: options.dataPath,
     };
+    const rootLint = filedFindings([aontu.parse(schemaSrc, schemaOpts, aontu.ctx({ collect: true })), dataVal], prov);
     let coverage;
     if (true === options.coverage) {
         const coverCtx = aontu.ctx({ collect: true });
@@ -690,7 +704,7 @@ function vet(schemaSrc, dataSrc, opts) {
             }, { why: 'vet_filled' }), [...anchorPath, ...path]));
         }
     }
-    findings.push(...lintFindings);
+    findings.push(...lintFindings, ...rootLint);
     for (const { val, path } of (0, utility_1.collectDeprecations)(unified)) {
         const v = val;
         // The same file/role projection sitesOf makes: the url as stamped

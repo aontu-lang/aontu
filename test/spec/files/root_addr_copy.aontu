@@ -1,0 +1,4 @@
+a: {}
+b: {q: relate() & path($.a)}
+c: $.b
+d: .b

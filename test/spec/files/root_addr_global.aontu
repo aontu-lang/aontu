@@ -1,0 +1,3 @@
+a: {}
+q: relate() & path($$.top)
+r: relate() & path($.a)

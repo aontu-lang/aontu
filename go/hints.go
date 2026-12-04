@@ -415,6 +415,12 @@ var hints = map[string]string{
 		"message, and where they supplied them, what to use instead and the\n" +
 		"version it was deprecated in. Nothing refuses: a deprecation is a\n" +
 		"warning and never changes a verdict.",
+	"file_root_path": "A `$` path in a file that the run includes below the top. `$` is the\n" +
+		"root of the file it is written in, so the path reads from the place the\n" +
+		"file landed, where before it read the entry document's root. Nothing is\n" +
+		"refused: this names each such path once, so a file written for the old\n" +
+		"reading can be checked. Write `$$` where the entry document's root is\n" +
+		"meant.",
 	"pref_not_instance": "The preferred value is not repeated among the remaining\n" +
 		"alternatives of its disjunction. Nothing is refused and the\n" +
 		"preference still holds -- the default stays admitted, and\n" +
@@ -513,6 +519,7 @@ var codeClasses = map[string]string{
 	"sub_no_witness":            "compat",
 	"deprecated":                "compat",
 	"pref_not_instance":         "compat",
+	"file_root_path":            "compat",
 	"pack_data":                 "parse",
 	"pack_key":                  "parse",
 	"each_data":                 "parse",

@@ -164,7 +164,7 @@ import { PathFuncVal } from './val/PathFuncVal'
 import { MapKindVal, ListKindVal } from './val/ContainerKindVal'
 import { ConstraintKindVal } from './val/ConstraintKindVal'
 import { EmptyVal } from './val/EmptyVal'
-import { PathKindVal } from './val/PathVal'
+import { PathKindVal, parseAddress } from './val/PathVal'
 import { PrefFuncVal } from './val/PrefFuncVal'
 import { CloseFuncVal } from './val/CloseFuncVal'
 import { OpenFuncVal } from './val/OpenFuncVal'
@@ -2169,6 +2169,15 @@ function declareIdent(v: any): void {
 const FILE_DEPTH = new WeakMap<RefVal, number>()
 
 function fileDepths(root: Val): void {
+  walkVals(root, (v: any) => {
+    const text = true === v.isPathFunc ? v.peg[0] : undefined
+    const addr = true === text?.isScalar && 'string' === typeof text.peg ? parseAddress(text.peg) : undefined
+    if (addr?.absolute) {
+      v.peg[0] = new RefVal({ peg: addr.parts, absolute: true })
+      v.peg[0].site = text.site
+    }
+    return true
+  }, new Set())
   eachRef(root, [], (v: RefVal, at: string[]) => {
     if (v.absolute && !v.global && undefined === v.aliasKey && !FILE_DEPTH.has(v)) {
       FILE_DEPTH.set(v, at.length)
@@ -2186,6 +2195,18 @@ function rootPaths(root: Val): void {
     }
     FILE_DEPTH.delete(v)
   })
+}
+
+
+// Each `$` path of an included file that reads from where the file landed below the top, with its place.
+function filedPaths(root: Val): { ref: RefVal, at: string[] }[] {
+  const out: { ref: RefVal, at: string[] }[] = []
+  eachRef(root, [], (ref: RefVal, at: string[]) => {
+    if (undefined !== ref.froot) {
+      out.push({ ref, at })
+    }
+  })
+  return out
 }
 
 
@@ -2791,4 +2812,5 @@ class Lang {
 export {
   Lang,
   Site,
+  filedPaths,
 }

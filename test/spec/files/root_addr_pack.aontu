@@ -1,0 +1,2 @@
+xs: {x: {}, y: {}}
+links: pack($.xs, relate() & path($.xs.x))

@@ -44,7 +44,7 @@ and carries no counts.
 
 ## Classes
 
-There are seven classes, and the registry holds **210** codes across
+There are seven classes, and the registry holds **211** codes across
 them.
 
 | class | codes | what went wrong |
@@ -53,7 +53,7 @@ them.
 | `conflict` | 69 | two values cannot both hold |
 | `incomplete` | 12 | nothing contradicts, but the value is not concrete |
 | `reference` | 37 | a name or path resolves to nothing |
-| `compat` | 14 | a change breaks an earlier version |
+| `compat` | 15 | a change breaks an earlier version |
 | `budget` | 10 | evaluation hit a deterministic limit |
 | `internal` | 6 | the engine reached a state it should not reach |
 
@@ -107,7 +107,7 @@ engine raised takes the class from the same row, never one of its own.
 pins codes and classes rather than prose, so match on `code`, not on
 `message`.
 
-**Hint text.** All 210 codes have hint text. `aontu explain --list`
+**Hint text.** All 211 codes have hint text. `aontu explain --list`
 prints them one per line, with each code's class beside it; a code
 carrying no text would be marked `(no text)`, and none is. A finding
 carries that text under `hint` when it repeats a code the engine
@@ -127,9 +127,10 @@ prints hint text at all:
 answers one code's.
 
 **Severity.** The field's domain is `error`, `warning`, and `info`, and
-nothing in either implementation reports `info`. Five codes are always
+nothing in either implementation reports `info`. Six codes are always
 reported at `warning`: `deprecated`, `pref_not_instance`,
-`patch_not_editable`, `patch_ambiguous`, and `patch_span_mismatch`.
+`file_root_path`, `patch_not_editable`, `patch_ambiguous`, and
+`patch_span_mismatch`.
 Under [`aontu breaking`](reference-api.md#aontu-breaking) with
 `--allow-deprecated-removal`, any error finding at a path the prior
 version marked with
@@ -394,6 +395,7 @@ twenty rows have no such section and carry no link.
 | `compat_required_added` | 0.53.0 | The general value requires a key the specific omits or makes optional. ([Maps, lists, closedness, optionality, spreads](reference-language.md#maps-lists-closedness-optionality-spreads)) |
 | `compat_undetermined` | 0.65.0 | A position the prior version resolved with nothing supplied, and nothing resolves now. ([`aontu publish`](reference-api.md#aontu-publish)) |
 | `deprecated` | 0.53.0 | A use of a value carrying a `deprecate` mark. ([`deprecate(v: any, r?: map) : any`](reference-language.md#deprecatev-any-r-map--any)) |
+| `file_root_path` | 0.77.0 | A `$` path in a file that the run includes below the top, which reads from where the file landed; `vet` names each one. ([The root of a file: `$` and `$$`](reference-language.md#the-root-of-a-file--and-)) |
 | `pref_not_instance` | 0.53.0 | A disjunction's effective default is not an instance of any remaining alternative. ([Default validity](reference-language.md#default-validity)) |
 | `sub_default_indeterminate` | 0.53.0 | Equal-rank preferences disagree, so the effective default is not a single value. ([Profiles](reference-language.md#profiles)) |
 | `sub_disjunct_distribution` | 0.53.0 | A specific alternative is not admitted member-wise, and no concrete counterexample settles the distribution case. ([Rules, by value former](reference-language.md#rules-by-value-former)) |
