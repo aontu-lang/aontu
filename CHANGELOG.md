@@ -220,6 +220,8 @@ that member, a copy out of a member keeping it. A `$$` path is the
 global address already, and a relative path keeps its spelling, which
 names its node from where it stands. A string literal is the capture it
 spells there too: `path("$.a")` in such a file generates `"$.v.a"`.
+Use case 01's scaffolded candidate, which an onboarding proposal
+includes under `candidate`, now spells its dependency `$$.catalog...`.
 `test/spec/root-addresses.tsv` holds both engines to it, and row
 `rp-capture` of `test/spec/root-paths.tsv` moves from `"$.a"` to
 `"$.v.a"`.

@@ -2655,7 +2655,11 @@ bundled models include nothing under a key, so none moved; use case
 11's `service.aontu` comment no longer claims a nested import cannot
 read its own `$` paths, and its archive pin, the lockfile, the
 manifest golden and the README moved with the bytes, the use case's
-check passing whole. The record rows of the table above say the ADRs
+check passing whole. Use case 01 is the one RP3 moved: its
+`candidate-badref.aontu` lands under `candidate`, and its address
+`path($.catalog...)` now generated `$.candidate.catalog...`, refused by
+the catalog-address pattern before `relate()` could answer; it spells
+`$$` now, and every use case passes. The record rows of the table above say the ADRs
 are retired. RP5: the reference's paths table points at the root of a
 file, which gains the address rule with a run example and the lint,
 the include section and the first-class paths section say the same,
