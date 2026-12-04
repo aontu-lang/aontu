@@ -1773,24 +1773,35 @@ function rootPaths(root) {
     });
 }
 // Each reference in a parsed tree, with its place as an instance's path spells it, a template's `&` included.
-function eachRef(v, at, fn) {
-    if (v instanceof RefVal_1.RefVal) {
-        fn(v, at);
-    }
-    else if (true === v?.isMap || true === v?.isList) {
-        if (null != v.spread?.cj) {
-            eachRef(v.spread.cj, [...at, '&'], fn);
+// An explicit stack, so a document's depth is not the native stack's, which the budget corpora outgrow cold.
+function eachRef(root, start, fn) {
+    const stack = [[root, start]];
+    while (0 < stack.length) {
+        const [v, at] = stack.pop();
+        if (v instanceof RefVal_1.RefVal) {
+            fn(v, at);
+            continue;
         }
-        for (const k of Object.keys(v.peg)) {
-            eachRef(v.peg[k], [...at, k], fn);
+        const kids = [];
+        if (true === v?.isMap || true === v?.isList) {
+            if (null != v.spread?.cj) {
+                kids.push([v.spread.cj, [...at, '&']]);
+            }
+            for (const k of Object.keys(v.peg)) {
+                kids.push([v.peg[k], [...at, k]]);
+            }
         }
-    }
-    else if (true === v?.isVal) {
-        // First: a reference is placed at its first visit, so a template's `&` wins over the plain walk.
-        for (const tmpl of generated(v)) {
-            eachRef(tmpl, [...at, '&'], fn);
+        else if (true === v?.isVal) {
+            // First: a reference is placed at its first visit, so a template's `&` wins over the plain walk.
+            for (const tmpl of generated(v)) {
+                kids.push([tmpl, [...at, '&']]);
+            }
+            (0, walk_1.walkVals)(v, (kid) => kid === v || (kids.push([kid, at]), false), new Set());
         }
-        (0, walk_1.walkVals)(v, (kid) => kid === v || (eachRef(kid, at, fn), false), new Set());
+        // Pushed last, visited first: the stack keeps the walk's order.
+        for (let i = kids.length - 1; 0 <= i; i--) {
+            stack.push(kids[i]);
+        }
     }
 }
 // The templates a generator instantiates at each member it makes: each and pack's template, emit's body pieces.
