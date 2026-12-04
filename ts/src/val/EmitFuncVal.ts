@@ -245,7 +245,7 @@ type Fail = { ref?: string, code?: string, details?: Record<string, string> }
 // substitutions is never needlessly rebuilt -- the identity test
 // `fillPlace` already relies on.
 function bindNode(v: any, node: Val, ctx: AontuContext, fail: Fail): Val {
-  if (true === v?.isRef && true !== v.absolute) {
+  if (true === v?.isRef && true !== v.absolute && undefined === v.froot) {
     const found = nodeField(v, node)
     if (undefined === found) {
       fail.ref = undefined === fail.ref ? v.canon : fail.ref

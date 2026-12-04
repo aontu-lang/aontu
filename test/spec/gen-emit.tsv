@@ -256,3 +256,28 @@ emit-named-table-call-over-a-key-at-the-top	gens	%w = emit(_, { match:number bod
 # place takes none: a copy of a list leaves a marked element out.
 emit-table-from-a-name-after-a-hidden-piece	gens	%T = {match: any, body: [hide("h"), key(0)]}\nv: emit([1, 2], %T)	{"v":["0","1"]}
 emit-table-from-a-name-after-a-typed-piece	gens	%T = {match: any, body: [type(string), key(0)]}\nv: emit([1, 2], %T)	{"v":["0","1"]}
+#
+# A NAMED TABLE WRITTEN AS A MAP reads as one written `emit(_, t)`: a
+# hole in a body binds at each node, and a relative path reads the node,
+# wherever the emit that names it stands. Each row has its twin.
+emit-map-table-hole-binds-per-node	gens	%T = {match: any, body: [{lim: _, f: filter($.l, min(..lim))}]}\nl: [1, 2, 3]\nx: emit([2, 3], %T)	{"l":[1,2,3],"x":[{"f":[2,3],"lim":2},{"f":[3],"lim":3}]}
+emit-map-table-hole-binds-per-node-twin	gens	%T = emit(_, {match: any, body: [{lim: _, f: filter($.l, min(..lim))}]})\nl: [1, 2, 3]\nx: emit([2, 3], %T)	{"l":[1,2,3],"x":[{"f":[2,3],"lim":2},{"f":[3],"lim":3}]}
+emit-map-table-hole-vet-right	vet	%T = {match: any, body: [{lim: _, f: filter($.l, min(..lim))}]}\nl: [1, 2, 3]\nx: emit([2, 3], %T)	l: [1, 2, 3]\nx: [{lim: 2, f: [2, 3]}, {lim: 3, f: [3]}]	{"findings":[],"truncated":false,"verdict":"valid"}
+emit-map-table-hole-vet-right-twin	vet	%T = emit(_, {match: any, body: [{lim: _, f: filter($.l, min(..lim))}]})\nl: [1, 2, 3]\nx: emit([2, 3], %T)	l: [1, 2, 3]\nx: [{lim: 2, f: [2, 3]}, {lim: 3, f: [3]}]	{"findings":[],"truncated":false,"verdict":"valid"}
+emit-map-table-hole-vet-wrong	vet	%T = {match: any, body: [{lim: _, f: filter($.l, min(..lim))}]}\nl: [1, 2, 3]\nx: emit([2, 3], %T)	l: [1, 2, 3]\nx: [{lim: 2, f: [1]}, {lim: 3, f: [3]}]	{"findings":[{"class":"conflict","code":"scalar_value","path":"$.x.0.f.0","pointer":"/x/0/f/0","severity":"error","sites":[{"col":18,"file":"data","len":1,"role":"data","row":2,"src":"1","value":"1"},{"col":8,"file":"schema","len":1,"role":"schema","row":2,"src":"2","value":"2"}]}],"truncated":false,"verdict":"invalid"}
+emit-map-table-hole-vet-wrong-twin	vet	%T = emit(_, {match: any, body: [{lim: _, f: filter($.l, min(..lim))}]})\nl: [1, 2, 3]\nx: emit([2, 3], %T)	l: [1, 2, 3]\nx: [{lim: 2, f: [1]}, {lim: 3, f: [3]}]	{"findings":[{"class":"conflict","code":"scalar_value","path":"$.x.0.f.0","pointer":"/x/0/f/0","severity":"error","sites":[{"col":18,"file":"data","len":1,"role":"data","row":2,"src":"1","value":"1"},{"col":8,"file":"schema","len":1,"role":"schema","row":2,"src":"2","value":"2"}]}],"truncated":false,"verdict":"invalid"}
+emit-map-table-node-path	gens	%T = {match: any, body: [.k]}\nx: emit([{k: 1}], %T)	{"x":[1]}
+emit-map-table-node-path-twin	gens	%T = emit(_, {match: any, body: [.k]})\nx: emit([{k: 1}], %T)	{"x":[1]}
+emit-map-table-node-path-vet-right	vet	%T = {match: any, body: [.k]}\nx: emit([{k: 1}], %T)	x: [1]	{"findings":[],"truncated":false,"verdict":"valid"}
+emit-map-table-node-path-vet-wrong	vet	%T = {match: any, body: [.k]}\nx: emit([{k: 1}], %T)	x: [2]	{"findings":[{"class":"conflict","code":"scalar_value","path":"$.x.0","pointer":"/x/0","severity":"error","sites":[{"col":5,"file":"data","len":1,"role":"data","row":1,"src":"2","value":"2"},{"col":14,"file":"schema","len":1,"role":"schema","row":2,"src":"1","value":"1"}]}],"truncated":false,"verdict":"invalid"}
+emit-map-table-node-path-beside-a-filter	gens	%T = {match: any, body: [{lim: .k, f: filter($.l, min(..lim))}, .k]}\nl: [1, 2, 3]\nx: emit([{k: 2}, {k: 3}], %T)	{"l":[1,2,3],"x":[{"f":[2,3],"lim":2},2,{"f":[3],"lim":3},3]}
+emit-map-table-node-path-beside-a-filter-twin	gens	%T = emit(_, {match: any, body: [{lim: .k, f: filter($.l, min(..lim))}, .k]})\nl: [1, 2, 3]\nx: emit([{k: 2}, {k: 3}], %T)	{"l":[1,2,3],"x":[{"f":[2,3],"lim":2},2,{"f":[3],"lim":3},3]}
+emit-map-table-node-path-in-a-template	gens	%T = {match: any, body: [.k]}\nx: each([[{k: 1}], [{k: 2}, {k: 3}]], emit(_, %T))	{"x":[[1],[2,3]]}
+emit-map-table-node-path-in-a-template-twin	gens	%T = emit(_, {match: any, body: [.k]})\nx: each([[{k: 1}], [{k: 2}, {k: 3}]], emit(_, %T))	{"x":[[1],[2,3]]}
+emit-map-table-nested	gens	%I = {match: any, body: [.v]}\n%O = {match: any, body: [{name: .n, vs: emit(.c, %I)}]}\no: emit([{n: a, c: [{v: 1}, {v: 2}]}], %O)	{"o":[{"name":"a","vs":[1,2]}]}
+emit-map-table-nested-twin	gens	%I = emit(_, {match: any, body: [.v]})\n%O = emit(_, {match: any, body: [{name: .n, vs: emit(.c, %I)}]})\no: emit([{n: a, c: [{v: 1}, {v: 2}]}], %O)	{"o":[{"name":"a","vs":[1,2]}]}
+emit-map-table-recursive	gens	%w = {match: {n: string}, body: ['<' + .n + '>', emit(.c, %w), '</' + .n + '>']}\nt: [{n: a, c: [{n: b, c: []}]}]\no: emit($.t, %w)	{"o":["<a>","<b>","</b>","</a>"],"t":[{"c":[{"c":[],"n":"b"}],"n":"a"}]}
+emit-map-table-recursive-twin	gens	%w = emit(_, {match: {n: string}, body: ['<' + .n + '>', emit(.c, %w), '</' + .n + '>']})\nt: [{n: a, c: [{n: b, c: []}]}]\no: emit($.t, %w)	{"o":["<a>","<b>","</b>","</a>"],"t":[{"c":[{"c":[],"n":"b"}],"n":"a"}]}
+emit-map-table-node-path-missing	errc	%T = {match: any, body: [.q]}\nx: emit([{k: 1}], %T)	emit_ref
+emit-map-table-node-path-missing-twin	errc	%T = emit(_, {match: any, body: [.q]})\nx: emit([{k: 1}], %T)	emit_ref
+emit-map-table-unused-reads-its-own-place	errc	%T = {match: any, body: [.k]}\nx: 1	no_path

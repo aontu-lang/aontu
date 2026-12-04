@@ -21,6 +21,9 @@ declare class RefVal extends FeatureVal {
     prefix: boolean;
     copyFound: boolean;
     quoted: boolean;
+    global: boolean;
+    froot: string[] | undefined;
+    fdepth: number;
     constructor(spec: {
         peg: any[];
         absolute?: boolean;
@@ -31,6 +34,7 @@ declare class RefVal extends FeatureVal {
     find(ctx: AontuContext, snap?: boolean): import("./NilVal").NilVal | Val | undefined;
     detectRefCycle(ctx: AontuContext): boolean;
     plainRefPath(at?: string[]): string[] | undefined;
+    scope(at?: string[]): string[];
     same(peer: Val): boolean;
     clone(ctx: AontuContext, spec?: ValSpec): Val;
     get aliasKey(): string | undefined;

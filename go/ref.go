@@ -33,6 +33,13 @@ type RefVal struct {
 	lands bool
 	// quoted: `$."%a"` written quoted is a key, not an alias, and prints quoted so it reads back.
 	quoted bool
+	// global: `$$`, the global root, wherever the path is written.
+	global bool
+	// filed: a `$` path from a file included below the top, read from froot, where the file landed,
+	// `&` where a template's member stands; fileDepth is how far below the file's root it is written.
+	filed     bool
+	froot     []string
+	fileDepth int
 	// waits: a path that waits for a call still to be made at its target's top, which a bag reports as it reports the call.
 	waits bool
 }
@@ -310,6 +317,7 @@ func (rv *RefVal) append(part any) {
 	case *RefVal:
 		if p.absolute {
 			rv.absolute = true
+			rv.global = rv.global || p.global
 		}
 		if rv.prefix {
 			if p.prefix {
@@ -367,7 +375,7 @@ func (rv *RefVal) Unify(peer Val, ctx *Ctx) Val {
 			out = rv
 		case peer.Nil():
 			out = makeNilErr(ctx, "ref", rv, peer)
-		case rv.spelling() == refSpelling(peer):
+		case rv.sameAs(peer):
 			out = rv
 		default:
 			out = newConjunct([]Val{rv, peer})
@@ -379,7 +387,7 @@ func (rv *RefVal) Unify(peer Val, ctx *Ctx) Val {
 			out = rv
 		case peer.Nil():
 			out = makeNilErr(ctx, "ref", rv, peer)
-		case rv.spelling() == refSpelling(peer):
+		case rv.sameAs(peer):
 			out = rv
 		default:
 			out = newConjunct([]Val{rv, peer})
@@ -697,10 +705,11 @@ func (rv *RefVal) heldSelf(ctx *Ctx) bool {
 }
 
 func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
-	if rv.isPrefixPath() && !rv.heldSelf(ctx) {
+	pegged := rv.pegged()
+	if isPrefixPath(pegged, rv.path) && !rv.heldSelf(ctx) {
 		degenerate := 0 == len(rv.path)
-		target := make([]string, 0, len(rv.peg))
-		for _, p := range rv.peg {
+		target := make([]string, 0, len(pegged))
+		for _, p := range pegged {
 			seg, ok := p.(string)
 			if !ok || "" == seg {
 				degenerate = true
@@ -766,20 +775,8 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		parts = append(parts, s)
 	}
 
-	var refpath []string
-	if rv.absolute {
-		refpath = parts
-	} else {
-		// A relative reference reads from the SIBLING scope: drop this
-		// node's own key and append the written segments.
-		end := len(rv.path) - 1
-		if end < 0 {
-			end = 0
-		}
-		base := append([]string{}, rv.path[:end]...)
-		refpath = append(base, parts...)
-	}
-	refpath, ontree := reduceDots(refpath)
+	scope := rv.scope(rv.path)
+	refpath, ontree := reduceDots(append(scope, parts...), rv.floor(scope))
 	if !ontree {
 		return makeNilErr(ctx, "no_path", rv, nil)
 	}
@@ -992,21 +989,13 @@ func (rv *RefVal) plainRefPath() []string {
 		}
 		parts = append(parts, s)
 	}
-	var refpath []string
-	if rv.absolute {
-		refpath = parts
-	} else {
-		end := len(rv.path) - 1
-		if end < 0 {
-			end = 0
-		}
-		base := append([]string{}, rv.path[:end]...)
-		refpath = append(base, parts...)
-	}
+	scope := rv.scope(rv.path)
+	floor := rv.floor(scope)
+	refpath := append(scope, parts...)
 	reduced := make([]string, 0, len(refpath))
 	for _, p := range refpath {
 		if p == "." {
-			if len(reduced) == 0 {
+			if len(reduced) <= floor {
 				return nil
 			}
 			reduced = reduced[:len(reduced)-1]
@@ -1017,12 +1006,24 @@ func (rv *RefVal) plainRefPath() []string {
 	return reduced
 }
 
+// The written segments, after the root of the file a filed path is written in.
+func (rv *RefVal) pegged() []any {
+	if !rv.filed {
+		return rv.peg
+	}
+	out := []any{}
+	for _, seg := range rv.scope(rv.path) {
+		out = append(out, seg)
+	}
+	return append(out, rv.peg...)
+}
+
 // isPrefixPath reports whether the reference path is a prefix of this
 // node's own path (a self/ancestor cycle).
-func (rv *RefVal) isPrefixPath() bool {
-	if len(rv.peg) > 0 && 0 == len(rv.path) {
+func isPrefixPath(peg []any, path []string) bool {
+	if len(peg) > 0 && 0 == len(path) {
 		allEmpty := true
-		for _, p := range rv.peg {
+		for _, p := range peg {
 			if s, ok := p.(string); !ok || s != "" {
 				allEmpty = false
 				break
@@ -1032,12 +1033,12 @@ func (rv *RefVal) isPrefixPath() bool {
 			return true
 		}
 	}
-	if len(rv.peg) == 0 || len(rv.peg) > len(rv.path) {
+	if len(peg) == 0 || len(peg) > len(path) {
 		return false
 	}
-	for i, p := range rv.peg {
+	for i, p := range peg {
 		s, ok := p.(string)
-		if !ok || s != rv.path[i] {
+		if !ok || s != path[i] {
 			return false
 		}
 	}
@@ -1114,11 +1115,51 @@ func eachPart(root Val, visit func(Val)) {
 // reduceDots collapses parent-navigation markers ("."). It answers
 // false for a step off the top, which names nothing: no later pass can
 // grow a tree upwards.
-func reduceDots(path []string) ([]string, bool) {
+// Where the written segments start: the root, the sibling scope, or the root of the file the path is written in.
+func (rv *RefVal) scope(place []string) []string {
+	if rv.filed {
+		out := cp(rv.froot)
+		for i, seg := range out {
+			if "&" == seg && i < len(place) {
+				out[i] = place[i]
+			}
+		}
+		return out
+	}
+	if rv.absolute {
+		return []string{}
+	}
+	return cp(place[:max(0, len(place)-1)])
+}
+
+// A copy moved off the member a template's include landed at keeps naming that member; only a path at the instance's depth stands on one.
+func landing(rv *RefVal, to []string) []string {
+	if nil == rv.froot {
+		return nil
+	}
+	from := rv.path
+	out := cp(rv.froot)
+	for i, seg := range rv.froot {
+		if "&" == seg && len(from) == len(rv.froot)+rv.fileDepth && "&" != from[i] && (len(from) < len(to) || !slices.Equal(from[:i+1], to[:i+1])) {
+			out[i] = from[i]
+		}
+	}
+	return out
+}
+
+// How far a parent step may climb: a file's `$` path names nothing above the file's root.
+func (rv *RefVal) floor(scope []string) int {
+	if rv.filed {
+		return len(scope)
+	}
+	return 0
+}
+
+func reduceDots(path []string, floor int) ([]string, bool) {
 	out := make([]string, 0, len(path))
 	for _, p := range path {
 		if p == "." {
-			if 0 == len(out) {
+			if len(out) <= floor {
 				return nil, false
 			}
 			out = out[:len(out)-1]
@@ -1127,6 +1168,11 @@ func reduceDots(path []string) ([]string, bool) {
 		}
 	}
 	return out, true
+}
+
+func (rv *RefVal) sameAs(peer Val) bool {
+	pr, ok := peer.(*RefVal)
+	return rv.spelling() == refSpelling(peer) && (!ok || pr.filed == rv.filed && slices.Equal(pr.froot, rv.froot))
 }
 
 // refSpelling is the same-path identity of a peer: a reference's own
@@ -1182,7 +1228,10 @@ func (rv *RefVal) spelt(printed bool) string {
 		return name
 	}
 	var b strings.Builder
-	if rv.absolute {
+	if rv.global {
+		b.WriteByte('$')
+	}
+	if rv.absolute || rv.filed {
 		b.WriteByte('$')
 	}
 	if len(rv.peg) > 0 {

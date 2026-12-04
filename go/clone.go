@@ -13,6 +13,9 @@ func itoa(i int) string { return strconv.Itoa(i) }
 // parse). References use these paths for relative resolution and cycle
 // detection.
 func setPaths(v Val, path []string) {
+	if rv, ok := v.(*RefVal); ok {
+		rv.froot = landing(rv, path)
+	}
 	v.setvpath(path)
 	switch n := v.(type) {
 	case *MapVal:
@@ -330,10 +333,11 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		// destination, and each clone's residual must start where the
 		// level it came from left off (BUGS.md §57).
 		out := &RefVal{absolute: n.absolute, prefix: n.prefix, hideFound: n.hideFound, copyFound: n.copyFound,
-			expansion: n.expansion, rxc: n.rxc, quoted: n.quoted}
+			expansion: n.expansion, rxc: n.rxc, quoted: n.quoted, global: n.global, filed: n.filed, fileDepth: n.fileDepth}
 		out.dc = n.dc
 		out.site.sp = n.site.sp
 		out.path = overlayPath(path, n.path)
+		out.froot = landing(n, out.path)
 		copyMarks(out, n)
 		out.peg = append([]any{}, n.peg...)
 		return out

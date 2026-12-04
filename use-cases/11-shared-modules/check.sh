@@ -498,16 +498,16 @@ has tidy-unevaluable 'corp.example/schemas/service: does not evaluate on its own
 [ ! -e "$BAPP/aontu_meta/pkg-lock.aontu" ] || die "tidy must not write a lockfile it cannot fill"
 ok "tidy refuses to pin a module it cannot evaluate (no canonHash(nil) pin)"
 
-# Internal absolute refs: fine standalone, broken at a nested key.
+# Internal root refs: fine standalone, and at a nested key.
 RAPP="$TMP/rapp"
 mkdir -p "$RAPP/aontu_meta/vendor/corp.example/schemas/service"
 cp "$DIR/platform/service/pkg.aontu" "$RAPP/aontu_meta/vendor/corp.example/schemas/service/"
 cp "$DIR/probes/nested-ref/service.aontu" "$RAPP/aontu_meta/vendor/corp.example/schemas/service/"
 cp "$DIR/probes/transitive/app/main.aontu" "$RAPP/"
 run hash-ref 0 hash "$RAPP/aontu_meta/vendor/corp.example/schemas/service/service.aontu"
-run eval-ref 1 "$RAPP/main.aontu"
-has eval-ref 'aontu/no_path' "internal ref breaks under nested import"
-ok "gap reproduced: module-internal \$.ref evaluates standalone, no_path when nested"
+run eval-ref 0 "$RAPP/main.aontu"
+has eval-ref '"port": 8080' "internal ref reads the module's own root under nested import"
+ok "module-internal \$.ref evaluates standalone and when nested"
 
 # ------------------------- J. version bookkeeping is not cross-checked
 APP7="$TMP/app7"

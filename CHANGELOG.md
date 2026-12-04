@@ -244,6 +244,65 @@ seal are read as one where no template is involved, so
 `contains(close({x: 1})) & contains({x: 1})` answers by the order
 written (#1172).
 
+
+### A named `emit` table written as a map reads as `emit(_, t)` does
+
+Rulings 98 and 99. Both ports. A name an `emit` takes as its table,
+written as a template or a list of them rather than as `emit(_, t)`,
+was read at its own place first. A relative path in a body was
+`no_path` there, so `%T = {match: any, body: [.k]}` with
+`x: emit([{k: 1}], %T)` was an error wherever the emit stood. A hole in
+a body was read there too, so with
+`%T = {match: any, body: [{lim: _, f: filter($.l, min(..lim))}]}`,
+`l: [1, 2, 3]` and `x: emit([2, 3], %T)` each `f` came out `[]` and
+`vet` took any `f`, even `[1]`. Both engines now leave such a body as
+written, as they leave the body of `emit(_, t)`: the first gives
+`[1]`, and in the second the hole binds at each node, so `f` is
+`[2, 3]` and then `[3]`, and `vet` refuses `[1]`. A name nothing takes
+as a table still reads at its own place. Rows `emit-map-table-*` of
+`test/spec/gen-emit.tsv` pin each case beside its `emit(_, t)` twin: in
+`vet` with right and wrong data, with a node path beside a filter,
+inside a generator's template, and nested and recursive. The
+definition read both so already; rows nm0 to nm53 of
+`test/spec/def-path.tsv` hold both engines to it, each map table beside
+its `emit(_, t)` twin, and both answer every one as the definition does.
+
+### `$` is the root of its file, and `$$` the global root
+
+Rulings 34 to 36, issue #884, in both ports. A `$` path in an included
+file now reads from where the file landed: the key it's included under,
+or each member of a spread whose template is the include. `$$` names the
+global root, the entry document's root, wherever it's written; in the
+entry document `$` and `$$` are one. Every file changes at once (ruling
+34): there is no older reading to select, so a file included under a key
+whose `$` paths meant the entry document's root now reads its own, and
+spells those paths `$$` to keep the old reading. A file included at the
+top reads as before, the bundled models among them. A copy of a value
+out of the landed file keeps reading where the file landed, a climb past
+the file's root (`$..a`) is refused as `no_path`, a captured path keeps
+its spelling, and `$$` prints as written. Both language servers read a
+file's `$` paths and `$$` paths the same way. A copy from one member of
+a spread to another keeps the first member's reading. A file included
+under a key equal to the first segment of one of its own `$` paths is no
+longer taken for a recursion. An include in an `each` or `pack`
+template, in an `emit` body's piece, in a field of any of them, or in a
+template nested in another, reads at each member the generator makes.
+`test/spec/root-paths.tsv` holds both engines to it.
+
+
+The definition reads it so too. A source's `$` path is the relative
+path that climbs to the source's root, marked as one (`Val.rootAt` and
+`Seg.global` in `spec/`), anchored where it stands outside a template so
+that a copy keeps the landing (`Val.anchored`), and read at each member
+inside one; `$$` names the entry document's root. Rows rp0 to rp137 of
+`test/spec/def-path.tsv` hold both engines to it: a file at the root,
+under a key, in a list and in a spread's template, `$$` in a file and in
+the entry document, a file that loads another, copies out of a landed
+file and out of a template's member, a module's hidden defaults, and a
+file's `$` in an `each` template. Rows lf51 to lf53, a file whose `$`
+path reads its own member, included under a key, move from `error` to
+`valid`, and to `incomplete` without the fill.
+
 ### The definition holds `index`, `outer`, a `key()` in a `replace` value and a named table's filter
 
 Rulings 90 and 91. The definition. `index(up)`, a call of `Fn.index` in
@@ -265,7 +324,7 @@ such an `outer`, where it is used, are the schema's error
 answer every one as the definition does.
 
 A `key(n)` in an `emit` template's `replace` value now reads where the
-replace map stands, at the emit's place (decision 119), as both engines
+replace map stands, at the emit's place (decision 127), as both engines
 read it since #1154: `Val.keysAt` reads `key(0)` as the replacement's
 own key and `key(n)` `n` levels above the map before the value is
 written into its line, and `index(n)` at the same levels, so

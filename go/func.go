@@ -373,10 +373,11 @@ func captureSpelling(rv *RefVal) (string, bool) {
 		lead = false
 		parts = append(parts, seg)
 	}
-	if 0 == len(parts) || (rv.absolute && 0 < up) {
+	rooted := rv.absolute || rv.filed
+	if 0 == len(parts) || (rooted && 0 < up) {
 		return "", false
 	}
-	if rv.absolute {
+	if rooted {
 		return "$." + strings.Join(parts, "."), true
 	}
 	return strings.Repeat(".", up+1) + strings.Join(parts, "."), true

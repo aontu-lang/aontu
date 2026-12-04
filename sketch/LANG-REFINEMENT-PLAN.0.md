@@ -2562,6 +2562,74 @@ reads `$` as the file's root and ruling 34 breaks no file twice.
     heads are read in it. The other choice refused such a file with
     one code in both ports.
 
+Progress on 2026-12-04. RP1 is built in both engines and the
+reference; the definition's side is the companion task. A `$` path in
+a file included below the top reads from where the file landed. The
+include processor (`fileDepths` in `ts/src/lang.ts`, the `eachRawRef`
+pass in `aonProcessor`, `go/source.go`) stamps each `$` path of the
+loaded file with its depth below the file's root, counted as an
+instance's path counts it, a template's `&` included; the end of the
+whole parse (`rootPaths`, both ports) turns the depth into the landing
+place, `froot` on `RefVal`, and leaves a path whose file landed at the
+top absolute, so a top include and the bundled models read as before.
+A filed path is not absolute: `RefVal.scope` reads it from `froot`,
+and a parent step that would leave `froot` is `no_path`, sited where
+the file wrote it. `$$` is `global` on `RefVal`, set where the `$` rule
+meets a path already absolute, carried by `append`, and printed `$$`;
+both language servers read `$$` in a reference's text. A captured path
+keeps its spelling, and an `emit` body does not bind a filed path to
+the node. Rows: `test/spec/root-paths.tsv`, 30 rows, every answer the
+two engines agree on: the plan's table with the new answers (`v.b` is
+1 beside `a: 9`), `$$` in the entry document and in a file, nested
+includes, a template include whose two members read two landings, a
+climb past the file's root, copies out of the file and out of a
+template's member, the module shape of use case 11, a captured path,
+and two `refs` rows. The cursor fixtures `cursor_refs.aontu` and
+`cursor_refs_written.aontu` now write `$$`, which kept the rows'
+meaning, and their ranges moved by one. Use case 11's gap 5 closes:
+the module's own `$.defaults.port` reads under a nested import, and its
+check now asserts it.
+
+Choices settled in the building:
+
+- **A copy is not a landing** (the coordinator's ruling, 2026-12-04). A
+  `$` in an included file names the file's root where it landed; a copy
+  of a value out of the file keeps that reading, as a `$$` path keeps
+  the global root, and only a template's member is a fresh landing. The
+  plan's "read at each use, as a relative path in a template is" means
+  each instantiation of the template, not each copy. `froot` holds `&`
+  where the include stands in a template, read from the instance's own
+  path, and a clone or re-path that moves a path off its member fixes
+  the member there (`landing`, both ports).
+- **A file at the top keeps the absolute reading**, so a copy of a value
+  from such a file reads the root as before.
+- **A `$` path at the file's own root place**, a file that is only
+  `$.x`, reads the member of the value it defines, and is `ref` where
+  it was `no_path`.
+- **`def-path.tsv` rows lf51 to lf53** (`refs.aontu` under `r`) are now
+  `valid` in both engines; the definition's side moves them.
+
+Three fixes followed review, in both engines. `landing` compares
+through the member segment, so a copy from one member of a spread to
+another keeps the first member's reading, and it reads a path as an
+instance's only at the instance's depth (`fdepth` in TypeScript,
+`fileDepth` in Go), which keeps nested templates apart. `find` checks
+for recursion against the file-scoped target, so a file under a key
+equal to its first `$` segment is no longer `recursion_unexpanded`. The
+depth walk (`eachRef`, `generated`) gives an `each` or `pack` template
+and an `emit` body's piece the member marker `&`, at every level of
+nesting; `filter` and `apply` need none, since a filter's included
+condition and its written twin answer alike and `apply` instantiates at
+the call's own place.
+
+RP2 will need the declarations and destructure heads of a file read in
+the file: an alias body hoisted to the root is stamped with its depth
+in the file, so its `$` paths need the file's landing too. RP3 will
+need a captured path and a relation's address from a filed path to
+generate `froot` joined to the segments, where `captureSpelling` now
+keeps `$.a`, and `landPaths` to count a filed path's climbs from
+`froot`.
+
 ## Part 9: language versions
 
 [#881](https://github.com/aontu-lang/aontu/issues/881) asks that each
@@ -3182,7 +3250,43 @@ day in three rounds of question dialogs.
     generator.** Ruled: the emit's place, confirmed: `key(0)` is the
     replacement's own key, `key(1)` the emit's position and `key(2)` the
     enclosing key; both ports read so since #1154, and the definition
-    follows. The definition records it as its decision 119.
+    follows. The definition records it as its decision 127.
+
+## The rulings after the eighth batch
+
+Put to the maintainer on 2026-12-04, from what the definition's probes
+found while completing it and from the questions the eighth batch left,
+and ruled the same day in two rounds of question dialogs.
+
+98. **A named emit table written as a map and a filter that climbs to
+    its hole** (the handover's finding 14): `%T = {match: any, body:
+    [{lim: _, f: filter($.l, min(..lim))}]}` with `emit([2, 3], %T)`
+    took any `f` in both engines, where the `emit(_, t)` form and the
+    definition bind the hole per node. Ruled: both engines bind the hole
+    as the `emit(_, t)` form does; the definition's reading stands and
+    gains rows.
+99. **A node path in a named emit table written as a map** (finding
+    15): `%T = {match: any, body: [.k]}` with `emit([{k: 1}], %T)` was
+    `no_path` in both engines, where the `emit(_, t)` form and the
+    definition read the node. Ruled: both engines read the node, with
+    rows.
+100. **A bare segment**: the parser reads `$.a-b`, `$.é` and `$.1a`
+    bare, the grammars' `segment` rule admits only letters, digits and
+    `_`, and the printer quotes them since ruling 94. Ruled: kept as it
+    is, a lenient parser and a canonical printer; nothing moves.
+101. **What comes next.** Ruled: findings 14 and 15, then part 8, the
+    root path references.
+102. **When RP1 starts.** It was to wait on the issue plan's copies
+    workstream, which `main` has since built in large part. Ruled: now,
+    on today's `main`; where that workstream's remaining issues bite,
+    they are recorded with the task.
+103. **Part 8's order.** Ruled: RP1 in both engines with its definition
+    first; RP2 and RP3 in parallel after it; RP4 and RP5 with RP3.
+104. **Two printing edges of ruling 94.** Ruled: kept: a digit-led
+    segment that is not all digits, `1a` or `1e3`, prints quoted, and
+    the internal unspellable marker stays unquoted.
+105. **The language servers' site range of a reference**, the `$`
+    character alone. Ruled: kept, as pinned.
 
 ## Where the plan meets the decision records
 

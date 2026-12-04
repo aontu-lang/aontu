@@ -280,6 +280,34 @@ function declsIn(v: any, decls: Map<string, Val>, seen: Set<Val>): void {
 }
 
 
+// The names an emit takes as its table whose bodies are written as a map
+// or a list: each is left as written, as the body of `emit(_, t)` is.
+function tableNames(root: Val): Set<string> {
+  const decls = new Map<string, Val>()
+  declsIn(root, decls, new Set())
+  const used = new Set<string>()
+  const seen = new Set<Val>()
+  const stack: any[] = [root]
+  while (0 < stack.length) {
+    const v = stack.pop()
+    if (true !== v?.isVal || seen.has(v)) {
+      continue
+    }
+    seen.add(v)
+    const call = callOf(v)
+    const named: any = 'emit' === call?.name ? call.args[1] : undefined
+    if (undefined !== named?.aliasKey) {
+      used.add(named.aliasKey)
+    }
+    pushReversed(stack, partsOf(v))
+  }
+  return new Set([...used].filter((key) => {
+    const body: any = decls.get(key)
+    return true === body?.isMap || true === body?.isList
+  }))
+}
+
+
 // The path steps through members only: a list or a map inside a call's
 // arguments is no member, and the engines shape those differently.
 // `level` counts the templates `v` stands in.
@@ -448,7 +476,7 @@ function rebuild(v: Val, peg: any, ctx: AontuContext): Val {
   }
   out.dc = 0
   return out
-} /* node:coverage ignore next 14 */
+} /* node:coverage ignore next 15 */
 
 
 export {
@@ -458,6 +486,7 @@ export {
   hasPlace,
   rebuild,
   unboundHole,
+  tableNames,
   unknownCall,
   waitsOnHole,
   fillPlace,

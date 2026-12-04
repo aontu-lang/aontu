@@ -1,8 +1,8 @@
 # Handover: the lang refinement plan
 
 Where the work on [the lang refinement plan](../sketch/LANG-REFINEMENT-PLAN.0.md)
-stands late on 2026-11-27, after the language server's last feature and
-the definitions of `at` and of `pack`'s key argument merged, and what
+stands on 2026-12-04, after every comprehension built-in of part 1
+landed with its definition and part 8 began, and what
 whoever takes it on needs to know. The plan is the design: its parts,
 its rulings and its order. This note is the state of the work against
 it, what waits on whom, and what was learned building it. It is a
@@ -12,8 +12,8 @@ and the merged pull requests stay current, and this note does not.
 ## Where it stands
 
 The plan has 61 tasks. Part 5's six are deferred by ruling. Of the
-other 55, which count P0, the rulings on parts 2 to 7, 33 are done, 2
-are in progress and 20 have not started. No pull request from this
+other 55, which count P0, the rulings on parts 2 to 7, 33 are done, 3
+are in progress and 19 have not started. No pull request from this
 work is open.
 
 | Part | Done | In progress | Not started |
@@ -25,13 +25,18 @@ work is open.
 | 5, OpenAPI | deferred by ruling | | |
 | 6, host values on the command line | HV1 to HV4 | | |
 | 7, binary types | BT1, BT2, BT4, BT5 | | BT3 |
-| 8, root path references | | | RP1 to RP5 |
+| 8, root path references | | RP1 | RP2 to RP5 |
 | 9, language versions | | | LV1 to LV5 |
 | 10, more scalar types | | | ST1 to ST7 |
 | 11, the open issues | IS1, IS2 | IS3 | |
 
-The two in progress:
+The three in progress:
 
+- **RP1**, `$` as the root of its file and `$$` as the global root. Both
+  engines and the reference are built, with `test/spec/root-paths.tsv`,
+  and the definition reads it too (`Seg.global`, `Val.rootAt`, decision
+  126, rows rp0 on of `test/spec/def-path.tsv`); it closes with the
+  ninth pull request, and RP2 to RP5 follow by ruling 103.
 - **C6**, the five defects on the comprehension routes. #870, #871 and
   #754 are fixed. #850, and the half of #868 still open, are the parser
   defect that IS3 fixes, and close with it.
@@ -59,8 +64,7 @@ file operand read by its extension is done; the pins, the output flag,
   of part 10 on ST1.
 - **Something outside the plan:** C3 and C5 on the defects in how
   `key()` counts levels, which part 11 names and the definition track
-  is working through (#1064, #1065, #1072). RP1 on the issue plan's
-  work on where copies, bodies and templates read paths. IS3, the rest
+  is working through (#1064, #1065, #1072). IS3, the rest
   of C6 and the pins on the `@tabnas/expr` release. CG3 on a push from
   an account with the GitHub `workflow` scope, since it changes
   `.github/workflows/daily.yml`. CG5 on access to `aontu-lang/web`.
@@ -165,11 +169,18 @@ Each was found on the way to something else, and none is in an issue.
     both engines, even `f: [1]`, where the `emit(_, t)` form and the
     definition bind the hole per node and refuse it. Found by the
     definition's probes for ruling 87; no row.
+    Fixed: ruling 98; both ports leave a body an emit takes as its table
+    as written, as the `emit(_, t)` form's, so the hole binds per node
+    and rows `emit-map-table-hole-*` of `test/spec/gen-emit.tsv` pin it.
 15. **A node path in a named emit table written as a map is `no_path`**
     in both engines, `%T = {match: any, body: [.k]}` with
     `emit([{k: 1}], %T)`, where the `emit(_, t)` form and the definition
     read the node. Found with 14; no row. Whether such a table's node
     paths read the node is the ruling to ask for.
+    Fixed: ruling 99; both ports read the node, as the `emit(_, t)`
+    form does, in rows `emit-map-table-node-path*`, `-nested*` and
+    `-recursive*` of `test/spec/gen-emit.tsv`; a name nothing takes as
+    a table still reads at its own place.
 
 ## The language server, for what follows
 
@@ -304,7 +315,7 @@ say, learned on this work:
 | #1109 | C4, rulings 51 to 70 where they move the engines, findings 1 to 4 and 6 to 8 below, and `fmt`'s refusal of a data operand |
 | #1153 | rulings 71 to 85 where they move something: a quoted root segment reads the key, and the definition's decisions 111 and 116 to 118 |
 | #1154 | C3 and C5 in both engines, with #786 fixed first |
-| #1160 | the definition of `index`, `outer` and the replace value's `key()` (decision 119), decision 111's named table, and two engine rulings: quoting any unspellable segment and the replace value's error path |
+| #1160 | the definition of `index`, `outer` and the replace value's `key()` (decision 127), decision 111's named table, and two engine rulings: quoting any unspellable segment and the replace value's error path |
 | #1111 | the definition's decisions 108 to 112, the three-argument `pack`'s template paths, and the definition of `range` |
 
 Outside this repository, tabnas/expr#121 is the parser fix that IS3
@@ -377,15 +388,31 @@ plan's progress note of its task, and is the maintainer's to change.
 - **The guides:** a seventh how-to group, for readers coming from
   another language; the comprehension guide describes the silent `[]`
   of finding 6 and advises `match`.
+- **The root of a file:** a file included at the top keeps the
+  absolute reading, so `$` and `$$` are one there; a `$` in a file
+  included below the top names the file's root where the file landed,
+  and a copy out of the landed file keeps that anchor, only a template
+  member being a fresh insertion; a file that is only `$.x` under a key
+  is an unresolved reference where it was `no_path`; a captured path
+  keeps its `$.a` spelling until RP3 settles the address form; a copy
+  taken at a template's stage wants a probe row in RP3, since Go
+  assigns template-stage paths differently; no `why` row names a
+  fixture, since the runner does not normalize fixture paths; and the
+  stale comment in use case 11's `service.aontu` waits on a lockfile
+  refresh in RP4.
+- **The emit table:** a declaration body written as a map or a list
+  that an `emit` takes by name is left as written and read as the
+  `emit(_, t)` form's is, while a body that is a meet or a reference is
+  still unified at its own place first; a copy of the name, `y: %T`,
+  reads at `y`; and an unused map-written declaration with a node path
+  is still `no_path` at its own place.
 
 ## Next
 
-The plan's parts 1 to 4, 6 and 7 are built as far as their rulings
-reach, and the definition is complete for this session's built-ins.
-Findings 14 and 15 wait on a ruling; CG3 and CG5 go once the maintainer
-supplies the scope and the access; BT3 once ST5 exists; the pins, and
-the input and output tasks after them, once the parser is released. CG3 and CG5 go
-once the maintainer supplies the scope and the access; BT3 once ST5
-exists; the pins, and the input and output tasks after them, once the
-parser is released. The 129 open issues each have their place in
+By rulings 101 to 103, findings 14 and 15 are fixed and RP1 is built
+in both engines, with the definition's side beside it; RP2 and RP3 go
+in parallel after it, and RP4 and RP5 with RP3. CG3 and CG5 go once the
+maintainer supplies the scope and the access; BT3 once ST5 exists; the
+pins, and the input and output tasks after them, once the parser is
+released. The 129 open issues each have their place in
 [the issue plan](issue-plan.md).

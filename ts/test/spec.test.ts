@@ -341,6 +341,7 @@ const TRUST_FILES: Record<string, boolean> = {
   // hash comparison is skipped for them rather than made through a
   // resolver that reads the working directory.
   'fmt.tsv': true,
+  'root-paths.tsv': true,
 }
 
 function rowOpts(row: { file?: string }): AontuOptions {

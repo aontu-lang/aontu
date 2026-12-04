@@ -1,5 +1,5 @@
 
-foo: $.sys.ent & { name:'foo', fields: { f0: { kind:'String'} }}
+foo: $$.sys.ent & { name:'foo', fields: { f0: { kind:'String'} }}
 
-bar: $.sys.ent & { name:'bar', fields: { f0: { kind:'Number'} }}
+bar: $$.sys.ent & { name:'bar', fields: { f0: { kind:'Number'} }}
 

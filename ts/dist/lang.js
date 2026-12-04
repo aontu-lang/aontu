@@ -40,6 +40,7 @@ const ListVal_1 = require("./val/ListVal");
 const MapVal_1 = require("./val/MapVal");
 const BagVal_1 = require("./val/BagVal");
 const Val_1 = require("./val/Val");
+const walk_1 = require("./walk");
 const ctx_1 = require("./ctx");
 const err_1 = require("./err");
 const NilVal_1 = require("./val/NilVal");
@@ -824,6 +825,7 @@ help isolate the syntax error.`,
                 return opsite(new NilVal_1.NilVal({ why: 'alias_in_path' }), r, ctx, atOp(op));
             }
             if (terms[0] instanceof RefVal_1.RefVal) {
+                terms[0].global = terms[0].absolute;
                 terms[0].absolute = true;
                 terms[0].quoted = undefined !== terms[0].aliasKey;
                 return siteAt(terms[0], atOp(op));
@@ -1745,6 +1747,75 @@ function declareIdent(v) {
         v.peg.forEach(declareIdent);
     }
 }
+// How far below its file's root each `$` path of an included file stands, until the whole parse places it.
+const FILE_DEPTH = new WeakMap();
+function fileDepths(root) {
+    eachRef(root, [], (v, at) => {
+        if (v.absolute && !v.global && undefined === v.aliasKey && !FILE_DEPTH.has(v)) {
+            FILE_DEPTH.set(v, at.length);
+        }
+    });
+}
+// A `$` path in a file included below the top reads from where the file landed.
+function rootPaths(root) {
+    eachRef(root, [], (v, at) => {
+        const depth = FILE_DEPTH.get(v);
+        if (undefined !== depth && depth < at.length) {
+            v.absolute = false;
+            v.froot = at.slice(0, at.length - depth);
+            v.fdepth = depth;
+            // `landing` reads a template's path, which keeps its `&`, as standing short of the member.
+            if (v.froot.includes('&')) {
+                v.path = [...at];
+            }
+        }
+        FILE_DEPTH.delete(v);
+    });
+}
+// Each reference in a parsed tree, with its place as an instance's path spells it, a template's `&` included.
+// An explicit stack, so a document's depth is not the native stack's, which the budget corpora outgrow cold.
+function eachRef(root, start, fn) {
+    const stack = [[root, start]];
+    while (0 < stack.length) {
+        const [v, at] = stack.pop();
+        if (v instanceof RefVal_1.RefVal) {
+            fn(v, at);
+            continue;
+        }
+        const kids = [];
+        if (true === v?.isMap || true === v?.isList) {
+            if (null != v.spread?.cj) {
+                kids.push([v.spread.cj, [...at, '&']]);
+            }
+            for (const k of Object.keys(v.peg)) {
+                kids.push([v.peg[k], [...at, k]]);
+            }
+        }
+        else if (true === v?.isVal) {
+            // First: a reference is placed at its first visit, so a template's `&` wins over the plain walk.
+            for (const tmpl of generated(v)) {
+                kids.push([tmpl, [...at, '&']]);
+            }
+            (0, walk_1.walkVals)(v, (kid) => kid === v || (kids.push([kid, at]), false), new Set());
+        }
+        // Pushed last, visited first: the stack keeps the walk's order.
+        for (let i = kids.length - 1; 0 <= i; i--) {
+            stack.push(kids[i]);
+        }
+    }
+}
+// The templates a generator instantiates at each member it makes: each and pack's template, emit's body pieces.
+function generated(v) {
+    if (true === v.isEachFunc || true === v.isPackFunc) {
+        return v.peg.slice(1, 2);
+    }
+    if (true !== v.isEmitFunc) {
+        return [];
+    }
+    const table = v.peg[1];
+    const maps = true === table.isList ? table.peg : [table];
+    return maps.flatMap((m) => true === m.isMap && true === m.peg.body?.isList ? m.peg.body.peg : []);
+}
 function includeProcessors(textExt) {
     const map = {
         // multisource's fallback for an extension no entry names, so it is
@@ -1758,7 +1829,9 @@ function includeProcessors(textExt) {
     // its frame shows the file whatever reader the resolver used.
     const source = (res, ...rest) => {
         try {
-            return parse(res, ...rest);
+            const out = parse(res, ...rest);
+            fileDepths(res.val);
+            return out;
         }
         catch (e) {
             e.includedSrc ??= res.src;
@@ -2211,6 +2284,7 @@ class Lang {
             if (null != val && true !== val.isVal) {
                 val = rawToVal(val);
             }
+            rootPaths(val);
         }
         catch (e) {
             const refused = 'include_denied' === e?.code ||

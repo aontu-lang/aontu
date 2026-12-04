@@ -74,26 +74,9 @@ function rootMaps(v) {
     return true === v?.isMap ? [v] :
         true === v?.isConjunct && Array.isArray(v.peg) ? v.peg.flatMap(rootMaps) : [];
 }
-// The place a reference names, or none where it can't say statically:
-// a variable step, or a relative path whose place depends on where a
-// call or a template stands.
+// The place a reference names, or none where a call or a template's place decides it.
 function target(ref, placed) {
-    if (true !== ref.absolute && !placed) {
-        return undefined;
-    }
-    if (!ref.peg.every((p) => 'string' === typeof p)) {
-        return undefined;
-    }
-    const out = [];
-    for (const p of true === ref.absolute ? ref.peg : [...ref.path.slice(0, -1), ...ref.peg]) {
-        if ('.' !== p) {
-            out.push(p);
-        }
-        else if (undefined === out.pop()) {
-            return undefined;
-        }
-    }
-    return out;
+    return true !== ref.absolute && !placed ? undefined : ref.plainRefPath();
 }
 function termsAt(roots, path) {
     let at = roots;

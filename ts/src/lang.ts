@@ -108,6 +108,7 @@ import { ListVal } from './val/ListVal'
 import { MapVal } from './val/MapVal'
 import { keyTable } from './val/BagVal'
 import { repathInstance } from './val/Val'
+import { walkVals } from './walk'
 import { AontuContext } from './ctx'
 import { descErr } from './err'
 import { NilVal } from './val/NilVal'
@@ -1096,6 +1097,7 @@ help isolate the syntax error.`,
         return opsite(new NilVal({ why: 'alias_in_path' }), r, ctx, atOp(op))
       }
       if (terms[0] instanceof RefVal) {
+        terms[0].global = terms[0].absolute
         terms[0].absolute = true
         terms[0].quoted = undefined !== terms[0].aliasKey
         return siteAt(terms[0], atOp(op))
@@ -2163,6 +2165,83 @@ function declareIdent(v: any): void {
 }
 
 
+// How far below its file's root each `$` path of an included file stands, until the whole parse places it.
+const FILE_DEPTH = new WeakMap<RefVal, number>()
+
+function fileDepths(root: Val): void {
+  eachRef(root, [], (v: RefVal, at: string[]) => {
+    if (v.absolute && !v.global && undefined === v.aliasKey && !FILE_DEPTH.has(v)) {
+      FILE_DEPTH.set(v, at.length)
+    }
+  })
+}
+
+// A `$` path in a file included below the top reads from where the file landed.
+function rootPaths(root: Val): void {
+  eachRef(root, [], (v: RefVal, at: string[]) => {
+    const depth = FILE_DEPTH.get(v)
+    if (undefined !== depth && depth < at.length) {
+      v.absolute = false
+      v.froot = at.slice(0, at.length - depth)
+      v.fdepth = depth
+      // `landing` reads a template's path, which keeps its `&`, as standing short of the member.
+      if (v.froot.includes('&')) {
+        v.path = [...at]
+      }
+    }
+    FILE_DEPTH.delete(v)
+  })
+}
+
+
+// Each reference in a parsed tree, with its place as an instance's path spells it, a template's `&` included.
+// An explicit stack, so a document's depth is not the native stack's, which the budget corpora outgrow cold.
+function eachRef(root: any, start: string[], fn: (ref: RefVal, at: string[]) => void): void {
+  const stack: [any, string[]][] = [[root, start]]
+  while (0 < stack.length) {
+    const [v, at] = stack.pop()!
+    if (v instanceof RefVal) {
+      fn(v, at)
+      continue
+    }
+    const kids: [any, string[]][] = []
+    if (true === v?.isMap || true === v?.isList) {
+      if (null != v.spread?.cj) {
+        kids.push([v.spread.cj, [...at, '&']])
+      }
+      for (const k of Object.keys(v.peg)) {
+        kids.push([v.peg[k], [...at, k]])
+      }
+    }
+    else if (true === v?.isVal) {
+      // First: a reference is placed at its first visit, so a template's `&` wins over the plain walk.
+      for (const tmpl of generated(v)) {
+        kids.push([tmpl, [...at, '&']])
+      }
+      walkVals(v, (kid: any) => kid === v || (kids.push([kid, at]), false), new Set())
+    }
+    // Pushed last, visited first: the stack keeps the walk's order.
+    for (let i = kids.length - 1; 0 <= i; i--) {
+      stack.push(kids[i])
+    }
+  }
+}
+
+
+// The templates a generator instantiates at each member it makes: each and pack's template, emit's body pieces.
+function generated(v: any): Val[] {
+  if (true === v.isEachFunc || true === v.isPackFunc) {
+    return v.peg.slice(1, 2)
+  }
+  if (true !== v.isEmitFunc) {
+    return []
+  }
+  const table: any = v.peg[1]
+  const maps: any[] = true === table.isList ? table.peg : [table]
+  return maps.flatMap((m: any) => true === m.isMap && true === m.peg.body?.isList ? m.peg.body.peg : [])
+}
+
+
 function includeProcessors(textExt?: string[]): { [kind: string]: any } {
   const map: { [kind: string]: any } = {
     // multisource's fallback for an extension no entry names, so it is
@@ -2176,7 +2255,9 @@ function includeProcessors(textExt?: string[]): { [kind: string]: any } {
   // its frame shows the file whatever reader the resolver used.
   const source = (res: any, ...rest: any[]) => {
     try {
-      return (parse as any)(res, ...rest)
+      const out = (parse as any)(res, ...rest)
+      fileDepths(res.val)
+      return out
     }
     catch (e: any) {
       e.includedSrc ??= res.src
@@ -2714,6 +2795,7 @@ class Lang {
       if (null != val && true !== (val as any).isVal) {
         val = rawToVal(val)
       }
+      rootPaths(val)
     }
     catch (e: any) {
       const refused = 'include_denied' === e?.code ||

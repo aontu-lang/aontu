@@ -553,9 +553,22 @@ Object.assign(Val.prototype, {
 })
 
 
+// A copy moved off the member a template's include landed at keeps naming that member; only a path at the instance's depth stands on one.
+function landing(ref: any, to: any[]): string[] | undefined {
+  const from: any[] = ref.path
+  return ref.froot?.map((seg: string, i: number) =>
+    '&' === seg && from.length === ref.froot.length + ref.fdepth && '&' !== from[i] &&
+      (from.length < to.length || from.slice(0, i + 1).join('\u0000') !== to.slice(0, i + 1).join('\u0000')) ?
+      String(from[i]) : seg)
+}
+
+
 function repathInstance(v: any, path: string[]): void {
   if (true !== v?.isVal) {
     return
+  }
+  if (true === v.isRef) {
+    v.froot = landing(v, path)
   }
   v.path = path
 
@@ -625,7 +638,7 @@ function empty(o: any) {
     || (null != o && 'object' === typeof o && 0 === Object.keys(o).length)
     || false
   )
-} /* node:coverage ignore next 18 */
+} /* node:coverage ignore next 19 */
 
 
 export type {
@@ -642,5 +655,6 @@ export {
   SPREAD,
   EMPTY_ERR,
   empty,
+  landing,
   repathInstance,
 }

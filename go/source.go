@@ -5,6 +5,7 @@ package aontu
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -521,6 +522,104 @@ func aonProcessor(
 		return
 	}
 	stampResolved(res.Val, res.Full)
+	eachRawRef(res.Val, []string{}, func(rv *RefVal, at []string) {
+		if _, alias := rv.aliasKey(); rv.absolute && !rv.global && !rv.filed && !alias {
+			rv.filed, rv.fileDepth = true, len(at)
+		}
+	})
+}
+
+// A `$` path in a file included below the top reads from where the file landed.
+func rootPaths(root Val) {
+	eachRef(root, []string{}, func(rv *RefVal, at []string) {
+		if rv.filed && rv.absolute {
+			rv.filed = rv.fileDepth < len(at)
+			rv.absolute = !rv.filed
+			if rv.filed {
+				rv.froot = cp(at[:len(at)-rv.fileDepth])
+				// `landing` reads a template's path, which keeps its `&`, as standing short of the member.
+				if slices.Contains(rv.froot, "&") {
+					rv.path = cp(at)
+				}
+			}
+		}
+	})
+}
+
+// Each reference in a parsed tree, with its place as an instance's path spells it, a template's `&` included.
+func eachRef(v Val, at []string, fn func(*RefVal, []string)) {
+	switch n := v.(type) {
+	case *RefVal:
+		fn(n, at)
+	case *MapVal:
+		if nil != n.spread {
+			eachRef(n.spread, append(cp(at), "&"), fn)
+		}
+		for _, k := range n.keys {
+			eachRef(n.peg[k], append(cp(at), k), fn)
+		}
+	case *ListVal:
+		if nil != n.spread {
+			eachRef(n.spread, append(cp(at), "&"), fn)
+		}
+		for i, e := range n.peg {
+			eachRef(e, append(cp(at), itoa(i)), fn)
+		}
+	default:
+		// First: a reference is placed at its first visit, so a template's `&` wins over the plain walk.
+		for _, tmpl := range generated(v) {
+			eachRef(tmpl, append(cp(at), "&"), fn)
+		}
+		walkVals(v, func(c Val) bool {
+			if c == v {
+				return true
+			}
+			eachRef(c, at, fn)
+			return false
+		}, map[Val]bool{})
+	}
+}
+
+// The templates a generator instantiates at each member it makes: each and pack's template, emit's body pieces.
+func generated(v Val) []Val {
+	f, ok := v.(*FuncVal)
+	if !ok || 2 > len(f.peg) {
+		return nil
+	}
+	switch f.name {
+	case "each", "pack":
+		return f.peg[1:2]
+	case "emit":
+		maps := []Val{f.peg[1]}
+		if l, ok := f.peg[1].(*ListVal); ok {
+			maps = l.peg
+		}
+		out := []Val{}
+		for _, t := range maps {
+			if m, ok := t.(*MapVal); ok {
+				if body, ok := m.peg["body"].(*ListVal); ok {
+					out = append(out, body.peg...)
+				}
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+func eachRawRef(node any, at []string, fn func(*RefVal, []string)) {
+	switch n := node.(type) {
+	case Val:
+		eachRef(n, at, fn)
+	case map[string]any:
+		for k, c := range n {
+			if spreadKey == k {
+				eachRawRef(c, append(cp(at), "&"), fn)
+			} else if !strings.HasPrefix(k, reservedKeyPrefix) {
+				eachRawRef(c, append(cp(at), k), fn)
+			}
+		}
+	}
 }
 
 // A syntax error inside an included file is reported there, not at its `@`.

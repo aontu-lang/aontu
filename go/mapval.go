@@ -677,7 +677,7 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 		if m.isAliasKey(k) {
 			// A DECLARATION IS NOT A CHILD: no template reaches it.
 			cv = child
-			if DONE != child.Dc() {
+			if DONE != child.Dc() && !ctx.tableNames[k] {
 				ctx.slot = kslot
 				cv = unite(ctx, child, top())
 			}

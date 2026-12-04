@@ -35,7 +35,7 @@ import { importJsonSchema } from './jsonschema-import'
 import { readSourceMap, vetOutput } from './sourcemap'
 export type { OutputUnit, SourceMap, SourceSpan, VetOutput } from './sourcemap'
 import { aliasBudget, aliasErrors } from './alias'
-import { unboundHole, unknownCall } from './val/PlaceVal'
+import { unboundHole, unknownCall, tableNames } from './val/PlaceVal'
 import { aliasCycle } from './cycle'
 import { view, viewSet, viewTree } from './view'
 import { loadProfile } from './profile'
@@ -188,6 +188,7 @@ class Aontu {
         errs = [over]
       }
       else {
+        ac._tableNames = tableNames(pval)
         let uni = new Unify(pval, this.lang, ac, src)
         errs = uni.err
 

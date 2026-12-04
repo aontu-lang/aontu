@@ -618,6 +618,7 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 	if call := unknownCall(ctx, root); nil != call {
 		return call
 	}
+	ctx.tableNames = tableNames(root)
 	if nil == ctx.snapmap {
 		ctx.snapmap = map[string]Val{}
 	}
