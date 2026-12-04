@@ -1,0 +1,2 @@
+a: {dependsOn: relate() & inverse("usedBy") & [path($.b)]}
+b: {usedBy: relate() & [path($.a)]}

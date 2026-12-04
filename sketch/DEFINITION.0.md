@@ -4494,6 +4494,21 @@ until the phase that encodes it lands.
    body nothing uses whose `$` path names nothing, as they do in the
    entry document, where the definition doesn't read it.
 
+129. **The address a captured `$` path generates in an included file.**
+   Raised while building RP3 in the definition. Ruling 35 makes
+   `path($.a)`, and a relation's address, written in a file included
+   below the root generate the global address of its node where the
+   file lands. The definition marks such an address before the file
+   lands as a climb to the file's root (`rootAddr`, `Val.rootAt` in
+   `spec/Aontu/Paths.lean`), places it where the file lands as it places
+   a relative path, a template's member naming its own
+   (`Addr.landedAt`, `Val.isRootAddr`), and reads a link's address so
+   too (`Addr.from`). A relative address keeps its spelling, as both
+   engines keep it. **Built** in the definition, with rows ad0 and cr0
+   on of `test/spec/def-path.tsv`, which both engines answer. Not
+   expressible yet: `$..a`, a climb after `$`, which the definition's
+   address has no form for, and an address written with `$$` or as the
+   text `"$.a"`, since an address has no global form.
 
 ## 8. Risks
 

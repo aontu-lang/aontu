@@ -1,0 +1,3 @@
+a: {}
+b: {}
+l: relate() & [path($.a), path($.b)]

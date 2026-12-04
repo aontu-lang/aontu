@@ -297,6 +297,30 @@ def Val.memberFilters : Val → Bool
     | _ => false
   | _ => false
 
+/-- The address a captured `$` path written in a source `n` steps below
+its own root reads before it lands (`Val.rootAt`): a climb of `n` steps
+to that root, marked by a first step no written address holds. -/
+def rootAddr (n : ℕ) (ks : List String) : Addr := ⟨n + 1, "$" :: ks⟩
+
+/-- Whether a term is an address a source's `$` reads before it lands
+(`rootAddr`), which a template's member reads as it reads a relative
+path. -/
+def Val.isRootAddr : Val → Bool
+  | .addr ⟨_ + 1, "$" :: _⟩ => true
+  | _ => false
+
+/-- An address standing at `pos`: one a source's `$` reads
+(`rootAddr`) made the global address of its node, the steps of the
+place its climb reaches from `pos` joined to its own (ruling 35), and
+any other as written, as is one whose climb passes the top. -/
+def Addr.landedAt (a : Addr) (pos : List Seg) : Addr :=
+  match a.up, a.steps with
+  | n + 1, "$" :: ks =>
+    match climb pos n [] with
+    | some q => ⟨0, q.map Seg.text ++ ks⟩
+    | none => a
+  | _, _ => a
+
 mutual
 /-- The term standing at `pos`, each relative path it writes made
 absolute where it stands, its dots climbing as many steps: a map's
@@ -316,6 +340,7 @@ def Val.placed (pos : List Seg) : Val → Val
     match climb pos n (unmarkSteps p) with
     | some q => .path q
     | none => .path (.up n :: p)
+  | .addr a => .addr (a.landedAt pos)
   | .len c => .len (c.placed pos)
   | .map fs spread closed => .map (plFields pos fs) (plBare pos spread) closed
   | .list items spread closed => .list (plElems pos 0 items) (plBare pos spread) closed
@@ -422,8 +447,9 @@ end
 member, which stays as written (`Val.placedBody`). -/
 def Val.placedTBody (pos : List Seg) (v : Val) : Val := if v.memberFilters then v else v.placedT pos
 
-/-- Whether a term holds a relative path, at any depth. -/
-def Val.holdsRel (v : Val) : Bool := v.paths.any relPath
+/-- Whether a term holds a relative path, or a captured `$` path of a
+source landed below the root (`Val.isRootAddr`), at any depth. -/
+def Val.holdsRel (v : Val) : Bool := v.paths.any relPath || v.holds Val.isRootAddr
 
 mutual
 /-- The terms at a term's top: the term itself where it is a map, a
@@ -1012,7 +1038,10 @@ own root (`some d`), a path from `$$` is the path from the entry
 document's root, and a path from `$` names the source's own root where
 it lands, as the relative path that climbs the `d` steps, marked by a
 `Seg.global` after the climb, so that `Val.anchored` tells it from a
-relative path the source writes: a map's
+relative path the source writes, and a captured `$` path, an address,
+as one that climbs to the source's root (`rootAddr`), so that it lands
+global, where a relative one names its node from where it stands: a
+map's
 member, a list's element and a spread's template one step below their
 container, a `filter`'s condition one below the filter, and an `each`'s
 or a `pack`'s template and key one below the call, where each instance
@@ -1025,6 +1054,10 @@ def Val.rootAt (d : Option ℕ) : Val → Val
     match d with
     | some n => if fromRoot p then .path (.up n :: .global :: p) else .path p
     | none => .path p
+  | .addr a =>
+    match d, a.up with
+    | some n, 0 => .addr (rootAddr n a.steps)
+    | _, _ => .addr a
   | .len c => .len (c.rootAt d)
   | .map fs spread closed => .map (raFields (d.map (· + 1)) fs) (raSpread (d.map (· + 1)) spread) closed
   | .list items spread closed => .list (raItems (d.map (· + 1)) items) (raSpread (d.map (· + 1)) spread) closed
@@ -1078,7 +1111,8 @@ mutual
 /-- The term standing at `pos` with each path a source's `$` reads
 (`Val.rootAt`) anchored where the source landed: made absolute where it
 stands, as `Val.placed` places a relative path, so that a copy of a
-value out of the landed source keeps reading there. A template, a
+value out of the landed source keeps reading there, and each address it
+captures made global there (`Addr.landedAt`). A template, a
 spread's and a generator's, a link's and a call's that `Val.placed`
 leaves as written, keeps its paths relative: each member it lands at is
 a landing of its own. -/
@@ -1087,6 +1121,7 @@ def Val.anchored (pos : List Seg) : Val → Val
     match climb pos n p with
     | some q => .path q
     | none => .path (.up n :: .global :: p)
+  | .addr a => .addr (a.landedAt pos)
   | .len c => .len (c.anchored pos)
   | .map fs spread closed => .map (anFields pos fs) spread closed
   | .list items spread closed => .list (anElems pos 0 items) spread closed
@@ -1206,7 +1241,7 @@ name doesn't reach itself, so that its bodies can stand in for each use
 def Decls.readsRootAt (ds : Decls) (a : String) : Bool :=
   let rs := ds.namesFrom (ds.length + 1) [a]
   let bodies := rs.filterMap ds.bodyOf
-  scopedDecl a && bodies.any (fun b => b.paths.any fromRoot) &&
+  scopedDecl a && bodies.any (fun b => b.paths.any fromRoot || b.holds fun | .addr ⟨0, _⟩ => true | _ => false) &&
     bodies.all (fun b => !b.holds fun | .call .load _ => true | _ => false) &&
     !(ds.namesFrom (ds.length + 1) (((ds.bodyOf a).map Val.refs).getD [])).contains a
 
@@ -1565,12 +1600,16 @@ def linkAddrs (e : List Seg × Val × Val) : List Addr := e.2.2.addrs
 
 /-- The written path an address names from the position its link stands
 at: from the root for `$`, and for `n` dots from the map or list that
-holds the link and `n - 1` steps up from there, none where that climbs
-past the top. -/
+holds the link and `n - 1` steps up from there, and for one a source's
+`$` reads before it lands (`rootAddr`) from that source's root, where
+its climb reaches (`climb`), none where that climbs past the top. -/
 def Addr.from (a : Addr) (pos : List Seg) : Option (List Seg) :=
-  if a.up = 0 then some (a.steps.map .key)
-  else if a.up ≤ pos.length then some (pos.take (pos.length - a.up) ++ a.steps.map .key)
-  else none
+  match a.up, a.steps with
+  | n + 1, "$" :: ks => climb pos n (ks.map .key)
+  | _, _ =>
+    if a.up = 0 then some (a.steps.map .key)
+    else if a.up ≤ pos.length then some (pos.take (pos.length - a.up) ++ a.steps.map .key)
+    else none
 
 /-- What meets `t` into the term at a written path and asks nothing else,
 each step read in a root by the container it meets: an open map holding
@@ -2275,7 +2314,7 @@ itself an absolute path, which names the same place for every member. -/
 def Val.perMember : Val → Bool
   | .path (.up _ :: _) => true
   | .path _ => false
-  | s => !s.paths.isEmpty || s.holdsKey
+  | s => !s.paths.isEmpty || s.holdsKey || s.holds Val.isRootAddr
 
 mutual
 /-- The term with each relative path and each `key(n)` it holds, at any
@@ -2284,7 +2323,7 @@ it, its members' structure kept, and what an absolute path names too,
 since that's the same at every member, but none of the places the
 template reads from its member's. -/
 def Val.blank : Val → Val
-  | .path (.up _ :: _) | .keyUp _ | .call .index _ => .any
+  | .path (.up _ :: _) | .keyUp _ | .call .index _ | .addr ⟨_ + 1, "$" :: _⟩ => .any
   | .len c => .len c.blank
   | .map fs spread closed => .map (blFields fs) (blSpread spread) closed
   | .list items spread closed => .list (blItems items) (blSpread spread) closed
@@ -4814,7 +4853,7 @@ theorem rootAt_checkableA {v : Val} (h : v.CheckableA) : ∀ d, (v.rootAt d).Che
       exact ihr p₀ r₀ hm₀ d
     · obtain ⟨e₀, he₀, rfl⟩ := raSpread_eq.mp he
       exact ihd e₀ he₀ d
-  | _ => intro d; simp only [Val.rootAt]; constructor
+  | _ => intro d; simp only [Val.rootAt]; first | constructor | (split <;> constructor)
 
 theorem mem_anFields {pos : List Seg} {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val} :
     (k, o, w) ∈ anFields pos fs ↔ ∃ v, (k, o, v) ∈ fs ∧ w = v.anchored (pos ++ [.key k]) := by

@@ -3412,10 +3412,16 @@ def Val.placed (pos : List Seg) : Val → Val
     match climb pos n (unmarkSteps p) with
     | some q => .path q
     | none => .path (.up n :: p)
+  | .addr a => .addr (a.landedAt pos)
   | .len c => .len (c.placed pos)
   | .map fs spread closed => .map (plFields pos fs) (plBare pos spread) closed
   | .list items spread closed => .list (plElems pos 0 items) (plBare pos spread) closed
 ```
+
+An address a source's `$` path captures, `path($.a)` or a relation's,
+is placed the same way: it becomes the global address of its node where
+the source lands, a template's member naming its own
+(`Addr.landedAt`, ruling 35), and a relative address keeps its spelling.
 
 The definition places a body at its name's own place, a first step of
 its own (`Seg.own`) that no path the schema writes takes, as both
@@ -10868,13 +10874,18 @@ link's target, from where the link stands, as a relative path climbs:
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
 def Addr.from (a : Addr) (pos : List Seg) : Option (List Seg) :=
-  if a.up = 0 then some (a.steps.map .key)
-  else if a.up ≤ pos.length then some (pos.take (pos.length - a.up) ++ a.steps.map .key)
-  else none
+  match a.up, a.steps with
+  | n + 1, "$" :: ks => climb pos n (ks.map .key)
+  | _, _ =>
+    if a.up = 0 then some (a.steps.map .key)
+    else if a.up ≤ pos.length then some (pos.take (pos.length - a.up) ++ a.steps.map .key)
+    else none
 ```
 
 So `..auth` written at `s.billing.dep` names `s.auth`, and `...a`
-written at `b` climbs past the top, an `error`. The template meets the
+written at `b` climbs past the top, an `error`. A `$` address written
+in a source included below the root, which reads before it lands as a
+climb to the source's root (`rootAddr`), names from that root. The template meets the
 target with its marks cleared, as a reference copies a value, so
 `relate(type({ k:1 }))` makes the target `{ k:1 }`, not a type.
 
@@ -11455,7 +11466,7 @@ member there is, wherever it lands, where it reads its member's place:
 def Val.perMember : Val → Bool
   | .path (.up _ :: _) => true
   | .path _ => false
-  | s => !s.paths.isEmpty || s.holdsKey
+  | s => !s.paths.isEmpty || s.holdsKey || s.holds Val.isRootAddr
 ```
 
 At each position of the tree, each such spread that lands there, as
