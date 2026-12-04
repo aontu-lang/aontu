@@ -7269,17 +7269,14 @@ tools can't resolve among them, an extension the table refuses, and a
 source the chain of loads already holds, a cycle, each leave the load
 unmade, which makes the document an `error` wherever the load stands,
 even in an arm a selection leaves out. The definition reads a source
-that declares a name as loading only at the root, since a declaration
-stands nowhere else: a plain load of one below the root reads as a
-conflict where it stands (`Decls.readLoad`), and in a disjunction it
-fails its arm alone. A destructure takes the names where it stands, so
-it loads anywhere. Rows from lf0 on of
-[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
-to these, rows from lu0 on hold the definition's root rule, and rows
-from lm0 on hold both engines to module imports. The engines read a
-source that declares a name whole where it lands, as
-[Aliases](#aliases-) says, so on a load below the root they don't yet
-agree with the rows from lu0 on. The definition doesn't
+that declares a name whole wherever it lands (`Decls.readLoad`), as
+[Aliases](#aliases-) says: its names are its own under a key, in a list
+or in an arm as at the root, and a name whose body reads `$` reads the
+root of the landing each use stands in (`Decls.landedAt`). A
+destructure takes the names where it stands, so it loads anywhere. Rows
+from lf0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv)
+hold both engines to these, rows from lu0 and wf0 on to a load below
+the root, and rows from lm0 on to module imports. The definition doesn't
 yet read an extension `--text-ext` adds to those read as text.
 
 ### Modules

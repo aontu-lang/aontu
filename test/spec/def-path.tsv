@@ -6076,6 +6076,168 @@ rp134	verdict	"v": @"__FIXTURES__/rootpath_list.aontu"	{"v": {"a": 1, "l": [1, {
 rp135	verdict	"v": @"__FIXTURES__/rootpath_list.aontu"	{"v": {"l": [1, {"x": 2}]}}	{"verdict":"invalid"}
 rp136	verdict	"v": @"__FIXTURES__/rootpath_list.aontu"	{"v": {"l": [1, {"x": 2}]}}	{"verdict":"invalid","opts":{"noFill":true}}
 rp137	verdict	"v": @"__FIXTURES__/rootpath_list.aontu"	{"v": {"l": [1, {"x": 2}]}}	{"verdict":"invalid","opts":{"partial":true}}
+# A file is whole where it lands (ruling 36), in rows wf0 on: a file that takes
+# a name with a destructure and uses it; a file whose bodies read $, under a key,
+# two keys down, at the top and copied out; two files that declare one name;
+# names that reach neither way; a body reading $$; and a name taken from a
+# file whose body reads $.
+wf0	verdict	"a": @"__FIXTURES__/whole_c.aontu"	{"a": {"k": 0, "x": 5}}	{"verdict":"valid"}
+wf1	verdict	"a": @"__FIXTURES__/whole_c.aontu"	{"a": {"k": 0, "x": 5}}	{"verdict":"valid","opts":{"noFill":true}}
+wf2	verdict	"a": @"__FIXTURES__/whole_c.aontu"	{"a": {"k": 0, "x": 5}}	{"verdict":"valid","opts":{"partial":true}}
+wf3	verdict	"a": @"__FIXTURES__/whole_c.aontu"	{"a": {"x": 6}}	{"verdict":"invalid"}
+wf4	verdict	"a": @"__FIXTURES__/whole_c.aontu"	{"a": {"x": 6}}	{"verdict":"invalid","opts":{"noFill":true}}
+wf5	verdict	"a": @"__FIXTURES__/whole_c.aontu"	{"a": {"x": 6}}	{"verdict":"invalid","opts":{"partial":true}}
+wf6	verdict	@"__FIXTURES__/whole_c.aontu"	{"k": 0, "x": 5}	{"verdict":"valid"}
+wf7	verdict	@"__FIXTURES__/whole_c.aontu"	{"k": 0, "x": 5}	{"verdict":"valid","opts":{"noFill":true}}
+wf8	verdict	@"__FIXTURES__/whole_c.aontu"	{"k": 0, "x": 5}	{"verdict":"valid","opts":{"partial":true}}
+wf9	verdict	@"__FIXTURES__/whole_c.aontu"	{"x": "five"}	{"verdict":"invalid"}
+wf10	verdict	@"__FIXTURES__/whole_c.aontu"	{"x": "five"}	{"verdict":"invalid","opts":{"noFill":true}}
+wf11	verdict	@"__FIXTURES__/whole_c.aontu"	{"x": "five"}	{"verdict":"invalid","opts":{"partial":true}}
+wf12	verdict	"k": 9, "v": @"__FIXTURES__/whole_decl.aontu"	{"k": 9, "v": {"k": 1, "x": 1, "y": {"z": 1}}}	{"verdict":"valid"}
+wf13	verdict	"k": 9, "v": @"__FIXTURES__/whole_decl.aontu"	{"k": 9, "v": {"k": 1, "x": 1, "y": {"z": 1}}}	{"verdict":"valid","opts":{"noFill":true}}
+wf14	verdict	"k": 9, "v": @"__FIXTURES__/whole_decl.aontu"	{"k": 9, "v": {"k": 1, "x": 1, "y": {"z": 1}}}	{"verdict":"valid","opts":{"partial":true}}
+wf15	verdict	"k": 9, "v": @"__FIXTURES__/whole_decl.aontu"	{"v": {"y": {"z": 9}}}	{"verdict":"invalid"}
+wf16	verdict	"k": 9, "v": @"__FIXTURES__/whole_decl.aontu"	{"v": {"y": {"z": 9}}}	{"verdict":"invalid","opts":{"noFill":true}}
+wf17	verdict	"k": 9, "v": @"__FIXTURES__/whole_decl.aontu"	{"v": {"y": {"z": 9}}}	{"verdict":"invalid","opts":{"partial":true}}
+wf18	verdict	"v": @"__FIXTURES__/whole_decl.aontu"	{"v": {"k": 1, "x": 1, "y": {"z": 1}}}	{"verdict":"valid"}
+wf19	verdict	"v": @"__FIXTURES__/whole_decl.aontu"	{"v": {"k": 1, "x": 1, "y": {"z": 1}}}	{"verdict":"valid","opts":{"noFill":true}}
+wf20	verdict	"v": @"__FIXTURES__/whole_decl.aontu"	{"v": {"k": 1, "x": 1, "y": {"z": 1}}}	{"verdict":"valid","opts":{"partial":true}}
+wf21	verdict	"v": @"__FIXTURES__/whole_decl.aontu"	{"v": {"x": 2}}	{"verdict":"invalid"}
+wf22	verdict	"v": @"__FIXTURES__/whole_decl.aontu"	{"v": {"x": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+wf23	verdict	"v": @"__FIXTURES__/whole_decl.aontu"	{"v": {"x": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+wf24	verdict	"k": 9, "w": {"v": @"__FIXTURES__/whole_decl.aontu"}	{"k": 9, "w": {"v": {"k": 1, "x": 1, "y": {"z": 1}}}}	{"verdict":"valid"}
+wf25	verdict	"k": 9, "w": {"v": @"__FIXTURES__/whole_decl.aontu"}	{"k": 9, "w": {"v": {"k": 1, "x": 1, "y": {"z": 1}}}}	{"verdict":"valid","opts":{"noFill":true}}
+wf26	verdict	"k": 9, "w": {"v": @"__FIXTURES__/whole_decl.aontu"}	{"k": 9, "w": {"v": {"k": 1, "x": 1, "y": {"z": 1}}}}	{"verdict":"valid","opts":{"partial":true}}
+wf27	verdict	"k": 9, "w": {"v": @"__FIXTURES__/whole_decl.aontu"}	{"w": {"v": {"x": 9}}}	{"verdict":"invalid"}
+wf28	verdict	"k": 9, "w": {"v": @"__FIXTURES__/whole_decl.aontu"}	{"w": {"v": {"x": 9}}}	{"verdict":"invalid","opts":{"noFill":true}}
+wf29	verdict	"k": 9, "w": {"v": @"__FIXTURES__/whole_decl.aontu"}	{"w": {"v": {"x": 9}}}	{"verdict":"invalid","opts":{"partial":true}}
+wf30	verdict	@"__FIXTURES__/whole_decl.aontu"	{"k": 1, "x": 1, "y": {"z": 1}}	{"verdict":"valid"}
+wf31	verdict	@"__FIXTURES__/whole_decl.aontu"	{"k": 1, "x": 1, "y": {"z": 1}}	{"verdict":"valid","opts":{"noFill":true}}
+wf32	verdict	@"__FIXTURES__/whole_decl.aontu"	{"k": 1, "x": 1, "y": {"z": 1}}	{"verdict":"valid","opts":{"partial":true}}
+wf33	verdict	@"__FIXTURES__/whole_decl.aontu"	{"y": {"z": 2}}	{"verdict":"invalid"}
+wf34	verdict	@"__FIXTURES__/whole_decl.aontu"	{"y": {"z": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+wf35	verdict	@"__FIXTURES__/whole_decl.aontu"	{"y": {"z": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+wf36	verdict	"k": 9, "v": @"__FIXTURES__/whole_decl.aontu", "c": $.v.x, "d": $.v.y	{"c": 1, "d": {"z": 1}, "k": 9, "v": {"k": 1, "x": 1, "y": {"z": 1}}}	{"verdict":"valid"}
+wf37	verdict	"k": 9, "v": @"__FIXTURES__/whole_decl.aontu", "c": $.v.x, "d": $.v.y	{"c": 1, "d": {"z": 1}, "k": 9, "v": {"k": 1, "x": 1, "y": {"z": 1}}}	{"verdict":"valid","opts":{"noFill":true}}
+wf38	verdict	"k": 9, "v": @"__FIXTURES__/whole_decl.aontu", "c": $.v.x, "d": $.v.y	{"c": 1, "d": {"z": 1}, "k": 9, "v": {"k": 1, "x": 1, "y": {"z": 1}}}	{"verdict":"valid","opts":{"partial":true}}
+wf39	verdict	"k": 9, "v": @"__FIXTURES__/whole_decl.aontu", "c": $.v.x, "d": $.v.y	{"d": {"z": 9}}	{"verdict":"invalid"}
+wf40	verdict	"k": 9, "v": @"__FIXTURES__/whole_decl.aontu", "c": $.v.x, "d": $.v.y	{"d": {"z": 9}}	{"verdict":"invalid","opts":{"noFill":true}}
+wf41	verdict	"k": 9, "v": @"__FIXTURES__/whole_decl.aontu", "c": $.v.x, "d": $.v.y	{"d": {"z": 9}}	{"verdict":"invalid","opts":{"partial":true}}
+wf42	verdict	"p": @"__FIXTURES__/whole_n1.aontu", "q": @"__FIXTURES__/whole_n2.aontu"	{"p": {"a": 1}, "q": {"b": 2}}	{"verdict":"valid"}
+wf43	verdict	"p": @"__FIXTURES__/whole_n1.aontu", "q": @"__FIXTURES__/whole_n2.aontu"	{"p": {"a": 1}, "q": {"b": 2}}	{"verdict":"valid","opts":{"noFill":true}}
+wf44	verdict	"p": @"__FIXTURES__/whole_n1.aontu", "q": @"__FIXTURES__/whole_n2.aontu"	{"p": {"a": 1}, "q": {"b": 2}}	{"verdict":"valid","opts":{"partial":true}}
+wf45	verdict	"p": @"__FIXTURES__/whole_n1.aontu", "q": @"__FIXTURES__/whole_n2.aontu"	{"q": {"b": 1}}	{"verdict":"invalid"}
+wf46	verdict	"p": @"__FIXTURES__/whole_n1.aontu", "q": @"__FIXTURES__/whole_n2.aontu"	{"q": {"b": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
+wf47	verdict	"p": @"__FIXTURES__/whole_n1.aontu", "q": @"__FIXTURES__/whole_n2.aontu"	{"q": {"b": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+wf48	verdict	%N = 5\n"p": @"__FIXTURES__/whole_free.aontu"	{}	{"verdict":"error"}
+wf49	verdict	%N = 5\n"p": @"__FIXTURES__/whole_free.aontu"	{}	{"verdict":"error","opts":{"noFill":true}}
+wf50	verdict	%N = 5\n"p": @"__FIXTURES__/whole_free.aontu"	{}	{"verdict":"error","opts":{"partial":true}}
+wf51	verdict	"p": @"__FIXTURES__/whole_n1.aontu", "q": %N	{}	{"verdict":"error"}
+wf52	verdict	"p": @"__FIXTURES__/whole_n1.aontu", "q": %N	{}	{"verdict":"error","opts":{"noFill":true}}
+wf53	verdict	"p": @"__FIXTURES__/whole_n1.aontu", "q": %N	{}	{"verdict":"error","opts":{"partial":true}}
+wf54	verdict	"top": 7, "v": @"__FIXTURES__/whole_global.aontu"	{"top": 7, "v": {"x": 7}}	{"verdict":"valid"}
+wf55	verdict	"top": 7, "v": @"__FIXTURES__/whole_global.aontu"	{"top": 7, "v": {"x": 7}}	{"verdict":"valid","opts":{"noFill":true}}
+wf56	verdict	"top": 7, "v": @"__FIXTURES__/whole_global.aontu"	{"top": 7, "v": {"x": 7}}	{"verdict":"valid","opts":{"partial":true}}
+wf57	verdict	"top": 7, "v": @"__FIXTURES__/whole_global.aontu"	{"v": {"x": 1}}	{"verdict":"invalid"}
+wf58	verdict	"top": 7, "v": @"__FIXTURES__/whole_global.aontu"	{"v": {"x": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
+wf59	verdict	"top": 7, "v": @"__FIXTURES__/whole_global.aontu"	{"v": {"x": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+wf60	verdict	"k": 9, "t": @"__FIXTURES__/whole_take.aontu"	{"k": 9, "t": {"k": 3, "x": 3}}	{"verdict":"valid"}
+wf61	verdict	"k": 9, "t": @"__FIXTURES__/whole_take.aontu"	{"k": 9, "t": {"k": 3, "x": 3}}	{"verdict":"valid","opts":{"noFill":true}}
+wf62	verdict	"k": 9, "t": @"__FIXTURES__/whole_take.aontu"	{"k": 9, "t": {"k": 3, "x": 3}}	{"verdict":"valid","opts":{"partial":true}}
+wf63	verdict	"k": 9, "t": @"__FIXTURES__/whole_take.aontu"	{"t": {"x": 9}}	{"verdict":"invalid"}
+wf64	verdict	"k": 9, "t": @"__FIXTURES__/whole_take.aontu"	{"t": {"x": 9}}	{"verdict":"invalid","opts":{"noFill":true}}
+wf65	verdict	"k": 9, "t": @"__FIXTURES__/whole_take.aontu"	{"t": {"x": 9}}	{"verdict":"invalid","opts":{"partial":true}}
+# A captured $ path in an included file generates the global address of its
+# node (ruling 35), and a relative one keeps its spelling, in rows ad0 on: at
+# the top, under a key, two keys down, copied out, in an each template, as a
+# spread's template with two members, and an emit written in the file.
+ad0	verdict	@"__FIXTURES__/cap_path.aontu"	{"a": {}, "q": path($.a), "r": path(.a)}	{"verdict":"valid"}
+ad1	verdict	@"__FIXTURES__/cap_path.aontu"	{"a": {}, "q": path($.a), "r": path(.a)}	{"verdict":"valid","opts":{"noFill":true}}
+ad2	verdict	@"__FIXTURES__/cap_path.aontu"	{"a": {}, "q": path($.a), "r": path(.a)}	{"verdict":"valid","opts":{"partial":true}}
+ad3	verdict	@"__FIXTURES__/cap_path.aontu"	{"q": path($.b)}	{"verdict":"invalid"}
+ad4	verdict	@"__FIXTURES__/cap_path.aontu"	{"q": path($.b)}	{"verdict":"invalid","opts":{"noFill":true}}
+ad5	verdict	@"__FIXTURES__/cap_path.aontu"	{"q": path($.b)}	{"verdict":"invalid","opts":{"partial":true}}
+ad6	verdict	"v": @"__FIXTURES__/cap_path.aontu"	{"v": {"a": {}, "q": path($.v.a), "r": path(.a)}}	{"verdict":"valid"}
+ad7	verdict	"v": @"__FIXTURES__/cap_path.aontu"	{"v": {"a": {}, "q": path($.v.a), "r": path(.a)}}	{"verdict":"valid","opts":{"noFill":true}}
+ad8	verdict	"v": @"__FIXTURES__/cap_path.aontu"	{"v": {"a": {}, "q": path($.v.a), "r": path(.a)}}	{"verdict":"valid","opts":{"partial":true}}
+ad9	verdict	"v": @"__FIXTURES__/cap_path.aontu"	{"v": {"q": path($.a)}}	{"verdict":"invalid"}
+ad10	verdict	"v": @"__FIXTURES__/cap_path.aontu"	{"v": {"q": path($.a)}}	{"verdict":"invalid","opts":{"noFill":true}}
+ad11	verdict	"v": @"__FIXTURES__/cap_path.aontu"	{"v": {"q": path($.a)}}	{"verdict":"invalid","opts":{"partial":true}}
+ad12	verdict	"w": {"v": @"__FIXTURES__/cap_path.aontu"}	{"w": {"v": {"a": {}, "q": path($.w.v.a), "r": path(.a)}}}	{"verdict":"valid"}
+ad13	verdict	"w": {"v": @"__FIXTURES__/cap_path.aontu"}	{"w": {"v": {"a": {}, "q": path($.w.v.a), "r": path(.a)}}}	{"verdict":"valid","opts":{"noFill":true}}
+ad14	verdict	"w": {"v": @"__FIXTURES__/cap_path.aontu"}	{"w": {"v": {"a": {}, "q": path($.w.v.a), "r": path(.a)}}}	{"verdict":"valid","opts":{"partial":true}}
+ad15	verdict	"w": {"v": @"__FIXTURES__/cap_path.aontu"}	{"w": {"v": {"q": path($.v.a)}}}	{"verdict":"invalid"}
+ad16	verdict	"w": {"v": @"__FIXTURES__/cap_path.aontu"}	{"w": {"v": {"q": path($.v.a)}}}	{"verdict":"invalid","opts":{"noFill":true}}
+ad17	verdict	"w": {"v": @"__FIXTURES__/cap_path.aontu"}	{"w": {"v": {"q": path($.v.a)}}}	{"verdict":"invalid","opts":{"partial":true}}
+ad18	verdict	"v": @"__FIXTURES__/cap_path.aontu", "z": $.v.q	{"v": {"a": {}, "q": path($.v.a), "r": path(.a)}, "z": path($.v.a)}	{"verdict":"valid"}
+ad19	verdict	"v": @"__FIXTURES__/cap_path.aontu", "z": $.v.q	{"v": {"a": {}, "q": path($.v.a), "r": path(.a)}, "z": path($.v.a)}	{"verdict":"valid","opts":{"noFill":true}}
+ad20	verdict	"v": @"__FIXTURES__/cap_path.aontu", "z": $.v.q	{"v": {"a": {}, "q": path($.v.a), "r": path(.a)}, "z": path($.v.a)}	{"verdict":"valid","opts":{"partial":true}}
+ad21	verdict	"v": @"__FIXTURES__/cap_path.aontu", "z": $.v.q	{"z": path($.a)}	{"verdict":"invalid"}
+ad22	verdict	"v": @"__FIXTURES__/cap_path.aontu", "z": $.v.q	{"z": path($.a)}	{"verdict":"invalid","opts":{"noFill":true}}
+ad23	verdict	"v": @"__FIXTURES__/cap_path.aontu", "z": $.v.q	{"z": path($.a)}	{"verdict":"invalid","opts":{"partial":true}}
+ad24	verdict	"v": @"__FIXTURES__/cap_each.aontu"	{"v": {"a": {}, "l": [{"q": path($.v.a)}, {"q": path($.v.a)}]}}	{"verdict":"valid"}
+ad25	verdict	"v": @"__FIXTURES__/cap_each.aontu"	{"v": {"a": {}, "l": [{"q": path($.v.a)}, {"q": path($.v.a)}]}}	{"verdict":"valid","opts":{"noFill":true}}
+ad26	verdict	"v": @"__FIXTURES__/cap_each.aontu"	{"v": {"a": {}, "l": [{"q": path($.v.a)}, {"q": path($.v.a)}]}}	{"verdict":"valid","opts":{"partial":true}}
+ad27	verdict	"v": @"__FIXTURES__/cap_each.aontu"	{"v": {"l": [{"q": path($.a)}, {"q": path($.a)}]}}	{"verdict":"invalid"}
+ad28	verdict	"v": @"__FIXTURES__/cap_each.aontu"	{"v": {"l": [{"q": path($.a)}, {"q": path($.a)}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+ad29	verdict	"v": @"__FIXTURES__/cap_each.aontu"	{"v": {"l": [{"q": path($.a)}, {"q": path($.a)}]}}	{"verdict":"invalid","opts":{"partial":true}}
+ad30	verdict	"s": ({&: @"__FIXTURES__/cap_path.aontu"}) & ({"m": {}, "n": {}})	{"s": {"m": {"a": {}, "q": path($.s.m.a), "r": path(.a)}, "n": {"a": {}, "q": path($.s.n.a), "r": path(.a)}}}	{"verdict":"valid"}
+ad31	verdict	"s": ({&: @"__FIXTURES__/cap_path.aontu"}) & ({"m": {}, "n": {}})	{"s": {"m": {"a": {}, "q": path($.s.m.a), "r": path(.a)}, "n": {"a": {}, "q": path($.s.n.a), "r": path(.a)}}}	{"verdict":"valid","opts":{"noFill":true}}
+ad32	verdict	"s": ({&: @"__FIXTURES__/cap_path.aontu"}) & ({"m": {}, "n": {}})	{"s": {"m": {"a": {}, "q": path($.s.m.a), "r": path(.a)}, "n": {"a": {}, "q": path($.s.n.a), "r": path(.a)}}}	{"verdict":"valid","opts":{"partial":true}}
+ad33	verdict	"s": ({&: @"__FIXTURES__/cap_path.aontu"}) & ({"m": {}, "n": {}})	{"s": {"n": {"q": path($.s.m.a)}}}	{"verdict":"invalid"}
+ad34	verdict	"s": ({&: @"__FIXTURES__/cap_path.aontu"}) & ({"m": {}, "n": {}})	{"s": {"n": {"q": path($.s.m.a)}}}	{"verdict":"invalid","opts":{"noFill":true}}
+ad35	verdict	"s": ({&: @"__FIXTURES__/cap_path.aontu"}) & ({"m": {}, "n": {}})	{"s": {"n": {"q": path($.s.m.a)}}}	{"verdict":"invalid","opts":{"partial":true}}
+ad36	verdict	"k": 9, "v": @"__FIXTURES__/cap_emit.aontu"	{"k": 9, "v": {"k": 5, "l": [{"a": 1}, {"a": 2}], "x": [5, 5]}}	{"verdict":"valid"}
+ad37	verdict	"k": 9, "v": @"__FIXTURES__/cap_emit.aontu"	{"k": 9, "v": {"k": 5, "l": [{"a": 1}, {"a": 2}], "x": [5, 5]}}	{"verdict":"valid","opts":{"noFill":true}}
+ad38	verdict	"k": 9, "v": @"__FIXTURES__/cap_emit.aontu"	{"k": 9, "v": {"k": 5, "l": [{"a": 1}, {"a": 2}], "x": [5, 5]}}	{"verdict":"valid","opts":{"partial":true}}
+ad39	verdict	"k": 9, "v": @"__FIXTURES__/cap_emit.aontu"	{"v": {"x": [9, 9]}}	{"verdict":"invalid"}
+ad40	verdict	"k": 9, "v": @"__FIXTURES__/cap_emit.aontu"	{"v": {"x": [9, 9]}}	{"verdict":"invalid","opts":{"noFill":true}}
+ad41	verdict	"k": 9, "v": @"__FIXTURES__/cap_emit.aontu"	{"v": {"x": [9, 9]}}	{"verdict":"invalid","opts":{"partial":true}}
+# A relation's address in an included file names its node there (ruling 35), in
+# rows cr0 on: a path value, a list and a map of them, acyclic() and inverse(k)
+# with its mirror, and a spread's template with two members.
+cr0	verdict	@"__FIXTURES__/cap_relate.aontu"	{"a": {}, "u": path($.a)}	{"verdict":"valid"}
+cr1	verdict	@"__FIXTURES__/cap_relate.aontu"	{"a": {}, "u": path($.a)}	{"verdict":"valid","opts":{"noFill":true}}
+cr2	verdict	@"__FIXTURES__/cap_relate.aontu"	{"a": {}, "u": path($.a)}	{"verdict":"valid","opts":{"partial":true}}
+cr3	verdict	@"__FIXTURES__/cap_relate.aontu"	{"u": path($.b)}	{"verdict":"invalid"}
+cr4	verdict	@"__FIXTURES__/cap_relate.aontu"	{"u": path($.b)}	{"verdict":"invalid","opts":{"noFill":true}}
+cr5	verdict	@"__FIXTURES__/cap_relate.aontu"	{"u": path($.b)}	{"verdict":"invalid","opts":{"partial":true}}
+cr6	verdict	"v": @"__FIXTURES__/cap_relate.aontu"	{"v": {"a": {}, "u": path($.v.a)}}	{"verdict":"valid"}
+cr7	verdict	"v": @"__FIXTURES__/cap_relate.aontu"	{"v": {"a": {}, "u": path($.v.a)}}	{"verdict":"valid","opts":{"noFill":true}}
+cr8	verdict	"v": @"__FIXTURES__/cap_relate.aontu"	{"v": {"a": {}, "u": path($.v.a)}}	{"verdict":"valid","opts":{"partial":true}}
+cr9	verdict	"v": @"__FIXTURES__/cap_relate.aontu"	{"v": {"u": path($.a)}}	{"verdict":"invalid"}
+cr10	verdict	"v": @"__FIXTURES__/cap_relate.aontu"	{"v": {"u": path($.a)}}	{"verdict":"invalid","opts":{"noFill":true}}
+cr11	verdict	"v": @"__FIXTURES__/cap_relate.aontu"	{"v": {"u": path($.a)}}	{"verdict":"invalid","opts":{"partial":true}}
+cr12	verdict	"v": @"__FIXTURES__/cap_list.aontu"	{"v": {"a": {}, "b": {}, "l": [path($.v.a), path($.v.b)]}}	{"verdict":"valid"}
+cr13	verdict	"v": @"__FIXTURES__/cap_list.aontu"	{"v": {"a": {}, "b": {}, "l": [path($.v.a), path($.v.b)]}}	{"verdict":"valid","opts":{"noFill":true}}
+cr14	verdict	"v": @"__FIXTURES__/cap_list.aontu"	{"v": {"a": {}, "b": {}, "l": [path($.v.a), path($.v.b)]}}	{"verdict":"valid","opts":{"partial":true}}
+cr15	verdict	"v": @"__FIXTURES__/cap_list.aontu"	{"v": {"l": [path($.a), path($.b)]}}	{"verdict":"invalid"}
+cr16	verdict	"v": @"__FIXTURES__/cap_list.aontu"	{"v": {"l": [path($.a), path($.b)]}}	{"verdict":"invalid","opts":{"noFill":true}}
+cr17	verdict	"v": @"__FIXTURES__/cap_list.aontu"	{"v": {"l": [path($.a), path($.b)]}}	{"verdict":"invalid","opts":{"partial":true}}
+cr18	verdict	"v": @"__FIXTURES__/cap_map.aontu"	{"v": {"a": {}, "mp": {"x": path($.v.a)}}}	{"verdict":"valid"}
+cr19	verdict	"v": @"__FIXTURES__/cap_map.aontu"	{"v": {"a": {}, "mp": {"x": path($.v.a)}}}	{"verdict":"valid","opts":{"noFill":true}}
+cr20	verdict	"v": @"__FIXTURES__/cap_map.aontu"	{"v": {"a": {}, "mp": {"x": path($.v.a)}}}	{"verdict":"valid","opts":{"partial":true}}
+cr21	verdict	"v": @"__FIXTURES__/cap_map.aontu"	{"v": {"mp": {"x": path($.a)}}}	{"verdict":"invalid"}
+cr22	verdict	"v": @"__FIXTURES__/cap_map.aontu"	{"v": {"mp": {"x": path($.a)}}}	{"verdict":"invalid","opts":{"noFill":true}}
+cr23	verdict	"v": @"__FIXTURES__/cap_map.aontu"	{"v": {"mp": {"x": path($.a)}}}	{"verdict":"invalid","opts":{"partial":true}}
+cr24	verdict	"v": @"__FIXTURES__/cap_acyclic.aontu"	{"v": {"a": {"d": [path($.v.b)]}, "b": {}}}	{"verdict":"valid"}
+cr25	verdict	"v": @"__FIXTURES__/cap_acyclic.aontu"	{"v": {"a": {"d": [path($.v.b)]}, "b": {}}}	{"verdict":"valid","opts":{"noFill":true}}
+cr26	verdict	"v": @"__FIXTURES__/cap_acyclic.aontu"	{"v": {"a": {"d": [path($.v.b)]}, "b": {}}}	{"verdict":"valid","opts":{"partial":true}}
+cr27	verdict	"v": @"__FIXTURES__/cap_acyclic.aontu"	{"v": {"a": {"d": [path($.v.a)]}}}	{"verdict":"invalid"}
+cr28	verdict	"v": @"__FIXTURES__/cap_acyclic.aontu"	{"v": {"a": {"d": [path($.v.a)]}}}	{"verdict":"invalid","opts":{"noFill":true}}
+cr29	verdict	"v": @"__FIXTURES__/cap_acyclic.aontu"	{"v": {"a": {"d": [path($.v.a)]}}}	{"verdict":"invalid","opts":{"partial":true}}
+cr30	verdict	"v": @"__FIXTURES__/cap_inverse.aontu"	{"v": {"a": {"dependsOn": [path($.v.b)]}, "b": {"usedBy": [path($.v.a)]}}}	{"verdict":"valid"}
+cr31	verdict	"v": @"__FIXTURES__/cap_inverse.aontu"	{"v": {"a": {"dependsOn": [path($.v.b)]}, "b": {"usedBy": [path($.v.a)]}}}	{"verdict":"valid","opts":{"noFill":true}}
+cr32	verdict	"v": @"__FIXTURES__/cap_inverse.aontu"	{"v": {"a": {"dependsOn": [path($.v.b)]}, "b": {"usedBy": [path($.v.a)]}}}	{"verdict":"valid","opts":{"partial":true}}
+cr33	verdict	"v": @"__FIXTURES__/cap_inverse.aontu"	{"v": {"b": {"usedBy": [path($.a)]}}}	{"verdict":"invalid"}
+cr34	verdict	"v": @"__FIXTURES__/cap_inverse.aontu"	{"v": {"b": {"usedBy": [path($.a)]}}}	{"verdict":"invalid","opts":{"noFill":true}}
+cr35	verdict	"v": @"__FIXTURES__/cap_inverse.aontu"	{"v": {"b": {"usedBy": [path($.a)]}}}	{"verdict":"invalid","opts":{"partial":true}}
+cr36	verdict	"s": ({&: @"__FIXTURES__/cap_relate.aontu"}) & ({"m": {}, "n": {}})	{"s": {"m": {"a": {}, "u": path($.s.m.a)}, "n": {"a": {}, "u": path($.s.n.a)}}}	{"verdict":"valid"}
+cr37	verdict	"s": ({&: @"__FIXTURES__/cap_relate.aontu"}) & ({"m": {}, "n": {}})	{"s": {"m": {"a": {}, "u": path($.s.m.a)}, "n": {"a": {}, "u": path($.s.n.a)}}}	{"verdict":"valid","opts":{"noFill":true}}
+cr38	verdict	"s": ({&: @"__FIXTURES__/cap_relate.aontu"}) & ({"m": {}, "n": {}})	{"s": {"m": {"a": {}, "u": path($.s.m.a)}, "n": {"a": {}, "u": path($.s.n.a)}}}	{"verdict":"valid","opts":{"partial":true}}
+cr39	verdict	"s": ({&: @"__FIXTURES__/cap_relate.aontu"}) & ({"m": {}, "n": {}})	{"s": {"m": {"u": path($.s.n.a)}}}	{"verdict":"invalid"}
+cr40	verdict	"s": ({&: @"__FIXTURES__/cap_relate.aontu"}) & ({"m": {}, "n": {}})	{"s": {"m": {"u": path($.s.n.a)}}}	{"verdict":"invalid","opts":{"noFill":true}}
+cr41	verdict	"s": ({&: @"__FIXTURES__/cap_relate.aontu"}) & ({"m": {}, "n": {}})	{"s": {"m": {"u": path($.s.n.a)}}}	{"verdict":"invalid","opts":{"partial":true}}
 # A bare close() and a bare open() beside path references follow in rows
 # dirp0 on: a sealed place's copy sealed, close() beside a reference sealing
 # the terms read there, open() beside one lifting the target's seal, and
@@ -7944,28 +8106,26 @@ gj150	verdict	"a": {"dependsOn"?: ((relate()) & (acyclic())) & ([path($.b)])}, "
 gj151	verdict	"a": {"dependsOn"?: ((relate()) & (acyclic())) & ([path($.b)])}, "b": {"dependsOn": (relate()) & ([path($.a)])}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
 gj152	verdict	"a": {"dependsOn"?: ((relate()) & (acyclic())) & ([path($.b)])}, "b": {"dependsOn": (relate()) & ([path($.a)])}	{}	{"verdict":"invalid","opts":{"partial":true}}
 # A source that declares a name, loaded below the root, in rows lu0 on. A
-# declaration stands only at the root, so a plain load of such a source
-# under a key, in a list or in a declaration's body is a conflict where it
-# stands: the schema's error, or the end of its arm alone in a disjunction.
-# A source it's loaded through at that source's own top brings it too. A
-# destructure takes the names where it stands, so it loads anywhere, as does
-# a source that declares nothing.
-lu0	verdict	"x": @"__FIXTURES__/alias_declares_u.aontu"	{}	{"verdict":"error"}
-lu1	verdict	"x": @"__FIXTURES__/alias_declares_u.aontu"	{}	{"verdict":"error","opts":{"noFill":true}}
-lu2	verdict	"x": @"__FIXTURES__/alias_declares_u.aontu"	{}	{"verdict":"error","opts":{"partial":true}}
-lu3	verdict	"x"?: @"__FIXTURES__/alias_declares_u.aontu"	{}	{"verdict":"error"}
-lu4	verdict	"x"?: @"__FIXTURES__/alias_declares_u.aontu"	{}	{"verdict":"error","opts":{"noFill":true}}
-lu5	verdict	"x"?: @"__FIXTURES__/alias_declares_u.aontu"	{}	{"verdict":"error","opts":{"partial":true}}
-lu6	verdict	"x": [@"__FIXTURES__/alias_declares_u.aontu"]	{}	{"verdict":"error"}
-lu7	verdict	"x": [@"__FIXTURES__/alias_declares_u.aontu"]	{}	{"verdict":"error","opts":{"noFill":true}}
-lu8	verdict	"x": [@"__FIXTURES__/alias_declares_u.aontu"]	{}	{"verdict":"error","opts":{"partial":true}}
-lu9	verdict	"x": {"y": @"__FIXTURES__/alias_declares_u.aontu"}	{}	{"verdict":"error"}
-lu10	verdict	"x": {"y": @"__FIXTURES__/alias_declares_u.aontu"}	{}	{"verdict":"error","opts":{"noFill":true}}
-lu11	verdict	"x": {"y": @"__FIXTURES__/alias_declares_u.aontu"}	{}	{"verdict":"error","opts":{"partial":true}}
-lu12	verdict	"x": ({"a": 1}) & (@"__FIXTURES__/alias_declares_u.aontu")	{}	{"verdict":"error"}
-lu13	verdict	"x": ({"a": 1}) & (@"__FIXTURES__/alias_declares_u.aontu")	{}	{"verdict":"error","opts":{"noFill":true}}
-lu14	verdict	"x": ({"a": 1}) & (@"__FIXTURES__/alias_declares_u.aontu")	{}	{"verdict":"error","opts":{"partial":true}}
-lu15	verdict	"x": (@"__FIXTURES__/alias_declares_u.aontu") | (1)	{}	{"verdict":"valid"}
+# file is whole where it lands (ruling 36), so its names are read in it under
+# a key, in a list, in an arm of a disjunction or in a declaration's body, as
+# at the root, and so are those of a source it loads. A destructure takes the
+# names where it stands, and a source that declares nothing loads anywhere.
+lu0	verdict	"x": @"__FIXTURES__/alias_declares_u.aontu"	{}	{"verdict":"valid"}
+lu1	verdict	"x": @"__FIXTURES__/alias_declares_u.aontu"	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+lu2	verdict	"x": @"__FIXTURES__/alias_declares_u.aontu"	{}	{"verdict":"valid","opts":{"partial":true}}
+lu3	verdict	"x"?: @"__FIXTURES__/alias_declares_u.aontu"	{}	{"verdict":"valid"}
+lu4	verdict	"x"?: @"__FIXTURES__/alias_declares_u.aontu"	{}	{"verdict":"valid","opts":{"noFill":true}}
+lu5	verdict	"x"?: @"__FIXTURES__/alias_declares_u.aontu"	{}	{"verdict":"valid","opts":{"partial":true}}
+lu6	verdict	"x": [@"__FIXTURES__/alias_declares_u.aontu"]	{}	{"verdict":"valid"}
+lu7	verdict	"x": [@"__FIXTURES__/alias_declares_u.aontu"]	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+lu8	verdict	"x": [@"__FIXTURES__/alias_declares_u.aontu"]	{}	{"verdict":"valid","opts":{"partial":true}}
+lu9	verdict	"x": {"y": @"__FIXTURES__/alias_declares_u.aontu"}	{}	{"verdict":"valid"}
+lu10	verdict	"x": {"y": @"__FIXTURES__/alias_declares_u.aontu"}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+lu11	verdict	"x": {"y": @"__FIXTURES__/alias_declares_u.aontu"}	{}	{"verdict":"valid","opts":{"partial":true}}
+lu12	verdict	"x": ({"a": 1}) & (@"__FIXTURES__/alias_declares_u.aontu")	{}	{"verdict":"valid"}
+lu13	verdict	"x": ({"a": 1}) & (@"__FIXTURES__/alias_declares_u.aontu")	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+lu14	verdict	"x": ({"a": 1}) & (@"__FIXTURES__/alias_declares_u.aontu")	{}	{"verdict":"valid","opts":{"partial":true}}
+lu15	verdict	"x": (@"__FIXTURES__/alias_declares_u.aontu") | (1)	{}	{"verdict":"incomplete"}
 lu16	verdict	"x": (@"__FIXTURES__/alias_declares_u.aontu") | (1)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
 lu17	verdict	"x": (@"__FIXTURES__/alias_declares_u.aontu") | (1)	{}	{"verdict":"valid","opts":{"partial":true}}
 lu18	verdict	"x": (@"__FIXTURES__/alias_declares_u.aontu") | (1)	{"x": 1}	{"verdict":"valid"}
@@ -7974,15 +8134,15 @@ lu20	verdict	"x": (@"__FIXTURES__/alias_declares_u.aontu") | (1)	{"x": 1}	{"verd
 lu21	verdict	"x": (@"__FIXTURES__/alias_declares_u.aontu") | (1)	{"x": 2}	{"verdict":"invalid"}
 lu22	verdict	"x": (@"__FIXTURES__/alias_declares_u.aontu") | (1)	{"x": 2}	{"verdict":"invalid","opts":{"noFill":true}}
 lu23	verdict	"x": (@"__FIXTURES__/alias_declares_u.aontu") | (1)	{"x": 2}	{"verdict":"invalid","opts":{"partial":true}}
-lu24	verdict	"x": @"__FIXTURES__/alias_reexport.aontu"	{}	{"verdict":"error"}
-lu25	verdict	"x": @"__FIXTURES__/alias_reexport.aontu"	{}	{"verdict":"error","opts":{"noFill":true}}
-lu26	verdict	"x": @"__FIXTURES__/alias_reexport.aontu"	{}	{"verdict":"error","opts":{"partial":true}}
-lu27	verdict	@"__FIXTURES__/alias_keys_u.aontu"	{}	{"verdict":"error"}
-lu28	verdict	@"__FIXTURES__/alias_keys_u.aontu"	{}	{"verdict":"error","opts":{"noFill":true}}
-lu29	verdict	@"__FIXTURES__/alias_keys_u.aontu"	{}	{"verdict":"error","opts":{"partial":true}}
-lu30	verdict	"x": @"__FIXTURES__/alias_keys_u.aontu"	{}	{"verdict":"error"}
-lu31	verdict	"x": @"__FIXTURES__/alias_keys_u.aontu"	{}	{"verdict":"error","opts":{"noFill":true}}
-lu32	verdict	"x": @"__FIXTURES__/alias_keys_u.aontu"	{}	{"verdict":"error","opts":{"partial":true}}
+lu24	verdict	"x": @"__FIXTURES__/alias_reexport.aontu"	{}	{"verdict":"valid"}
+lu25	verdict	"x": @"__FIXTURES__/alias_reexport.aontu"	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+lu26	verdict	"x": @"__FIXTURES__/alias_reexport.aontu"	{}	{"verdict":"valid","opts":{"partial":true}}
+lu27	verdict	@"__FIXTURES__/alias_keys_u.aontu"	{}	{"verdict":"valid"}
+lu28	verdict	@"__FIXTURES__/alias_keys_u.aontu"	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+lu29	verdict	@"__FIXTURES__/alias_keys_u.aontu"	{}	{"verdict":"valid","opts":{"partial":true}}
+lu30	verdict	"x": @"__FIXTURES__/alias_keys_u.aontu"	{}	{"verdict":"valid"}
+lu31	verdict	"x": @"__FIXTURES__/alias_keys_u.aontu"	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+lu32	verdict	"x": @"__FIXTURES__/alias_keys_u.aontu"	{}	{"verdict":"valid","opts":{"partial":true}}
 lu33	verdict	"x": @"__FIXTURES__/foo.aontu"	{}	{"verdict":"valid"}
 lu34	verdict	"x": @"__FIXTURES__/foo.aontu"	{}	{"verdict":"incomplete","opts":{"noFill":true}}
 lu35	verdict	"x": @"__FIXTURES__/foo.aontu"	{}	{"verdict":"valid","opts":{"partial":true}}
@@ -7992,15 +8152,15 @@ lu38	verdict	"x": { %uint8 } = @"__FIXTURES__/alias_exports.aontu", "q": %uint8	
 lu39	verdict	"x": { %uint8 } = @"__FIXTURES__/alias_exports.aontu", "q": %uint8	{"q": 254}	{"verdict":"invalid"}
 lu40	verdict	"x": { %uint8 } = @"__FIXTURES__/alias_exports.aontu", "q": %uint8	{"q": 254}	{"verdict":"invalid","opts":{"noFill":true}}
 lu41	verdict	"x": { %uint8 } = @"__FIXTURES__/alias_exports.aontu", "q": %uint8	{"q": 254}	{"verdict":"invalid","opts":{"partial":true}}
-lu42	verdict	"x": @"__FIXTURES__/alias_exports.aontu"	{}	{"verdict":"error"}
-lu43	verdict	"x": @"__FIXTURES__/alias_exports.aontu"	{}	{"verdict":"error","opts":{"noFill":true}}
-lu44	verdict	"x": @"__FIXTURES__/alias_exports.aontu"	{}	{"verdict":"error","opts":{"partial":true}}
-lu45	verdict	%m = @"__FIXTURES__/alias_declares_u.aontu"\n"w": %m	{}	{"verdict":"error"}
-lu46	verdict	%m = @"__FIXTURES__/alias_declares_u.aontu"\n"w": %m	{}	{"verdict":"error","opts":{"noFill":true}}
-lu47	verdict	%m = @"__FIXTURES__/alias_declares_u.aontu"\n"w": %m	{}	{"verdict":"error","opts":{"partial":true}}
-lu48	verdict	%m = @"__FIXTURES__/alias_declares_u.aontu"\n"w": 1	{}	{"verdict":"error"}
-lu49	verdict	%m = @"__FIXTURES__/alias_declares_u.aontu"\n"w": 1	{}	{"verdict":"error","opts":{"noFill":true}}
-lu50	verdict	%m = @"__FIXTURES__/alias_declares_u.aontu"\n"w": 1	{}	{"verdict":"error","opts":{"partial":true}}
+lu42	verdict	"x": @"__FIXTURES__/alias_exports.aontu"	{}	{"verdict":"valid"}
+lu43	verdict	"x": @"__FIXTURES__/alias_exports.aontu"	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+lu44	verdict	"x": @"__FIXTURES__/alias_exports.aontu"	{}	{"verdict":"valid","opts":{"partial":true}}
+lu45	verdict	%m = @"__FIXTURES__/alias_declares_u.aontu"\n"w": %m	{}	{"verdict":"valid"}
+lu46	verdict	%m = @"__FIXTURES__/alias_declares_u.aontu"\n"w": %m	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+lu47	verdict	%m = @"__FIXTURES__/alias_declares_u.aontu"\n"w": %m	{}	{"verdict":"valid","opts":{"partial":true}}
+lu48	verdict	%m = @"__FIXTURES__/alias_declares_u.aontu"\n"w": 1	{}	{"verdict":"valid"}
+lu49	verdict	%m = @"__FIXTURES__/alias_declares_u.aontu"\n"w": 1	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+lu50	verdict	%m = @"__FIXTURES__/alias_declares_u.aontu"\n"w": 1	{}	{"verdict":"valid","opts":{"partial":true}}
 lu51	verdict	%m = @"__FIXTURES__/foo.aontu"\n"w": %m	{}	{"verdict":"valid"}
 lu52	verdict	%m = @"__FIXTURES__/foo.aontu"\n"w": %m	{}	{"verdict":"incomplete","opts":{"noFill":true}}
 lu53	verdict	%m = @"__FIXTURES__/foo.aontu"\n"w": %m	{}	{"verdict":"valid","opts":{"partial":true}}

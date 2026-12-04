@@ -4503,6 +4503,51 @@ until the phase that encodes it lands.
    to rq62 of `test/spec/def-path.tsv` hold both engines to `key(0)` to
    `key(2)` and to `index`, alone and inside `each`.
 
+128. **Where a file's names read `$` once the file is whole.** Raised
+   while building RP2 in the definition. Ruling 36 reads a file's
+   declarations and destructures in the file wherever it lands, and
+   decision 126 left a body the file declares reading `$` as the entry
+   document's root. The plan doesn't say where such a body reads `$`
+   when the file lands at two places, in a template's members, or when
+   the name is used outside the file. The definition reads a name a
+   source declares or publishes whose bodies, through the names they
+   use, write a `$` path or a captured `$` address, load nothing and
+   don't reach the name again, as its bodies at each use
+   (`Decls.readsRootAt`, `Decls.rootNamesIn` in
+   `spec/Aontu/Paths.lean`), so that each use reads the root of the
+   landing it stands in, a template's member its own, as a `$` path the
+   file's term writes does. Such a name is declared nowhere else, so a
+   body nothing uses isn't read, and its `$` path that names nothing is
+   no error. A name a destructure takes reads the root of the file that
+   takes it, the entry document's for the entry document, which is
+   where its source lands only when the destructure stands at that
+   file's top. A recursive name, and one whose body loads a source,
+   keep `$` as the entry document's root. **Built** in the definition,
+   with rows wf0 on of `test/spec/def-path.tsv`, which both engines
+   answer, and rows lu0 on moved with it. Two readings differ from the
+   engines' RP2 and their rows are left out until a ruling: the engines
+   refuse a body reading `$` in a file that is a spread's template
+   (`no_path` at the declaration, row `rn-body-template`), where the
+   definition reads each member's own landing; and the engines refuse a
+   body nothing uses whose `$` path names nothing, as they do in the
+   entry document, where the definition doesn't read it.
+
+129. **The address a captured `$` path generates in an included file.**
+   Raised while building RP3 in the definition. Ruling 35 makes
+   `path($.a)`, and a relation's address, written in a file included
+   below the root generate the global address of its node where the
+   file lands. The definition marks such an address before the file
+   lands as a climb to the file's root (`rootAddr`, `Val.rootAt` in
+   `spec/Aontu/Paths.lean`), places it where the file lands as it places
+   a relative path, a template's member naming its own
+   (`Addr.landedAt`, `Val.isRootAddr`), and reads a link's address so
+   too (`Addr.from`). A relative address keeps its spelling, as both
+   engines keep it. **Built** in the definition, with rows ad0 and cr0
+   on of `test/spec/def-path.tsv`, which both engines answer. Not
+   expressible yet: `$..a`, a climb after `$`, which the definition's
+   address has no form for, and an address written with `$$` or as the
+   text `"$.a"`, since an address has no global form.
+
 ## 8. Risks
 
 | Risk | Mitigation |
