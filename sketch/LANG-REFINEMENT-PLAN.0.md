@@ -2630,6 +2630,140 @@ generate `froot` joined to the segments, where `captureSpelling` now
 keeps `$.a`, and `landPaths` to count a filed path's climbs from
 `froot`.
 
+Progress on 2026-12-04, RP3, RP4 and RP5. RP3 is built in both
+engines. `captureSpelling` (`ts/src/val/PathFuncVal.ts`, `go/func.go`)
+spells a filed path as its scope, `froot` with the member in place of
+`&`, joined to the written segments, so `path($.a)` and every relation
+address that is a captured path generate the node's place in the
+output; `landPaths` (`ts/src/val/RefVal.ts`, `go/ref.go`) reads a
+filed path in a relation's template as it reads an absolute one, which
+answers as before, since a filed path writes no climb. A string literal
+that `path` captures in an included file, `path("$.a")`, becomes the
+`$` path it spells when the file is read (`fileDepths` in
+`ts/src/lang.ts`, `aonProcessor` in `go/source.go`), so it is the
+capture `path($.a)` there too, as the reference says. Rows:
+`test/spec/root-addresses.tsv`, 24 rows, every answer the two engines
+agree on: `relate() & path($.a)` at the top, under a key, beside an
+entry `a`, under nested keys, its canon and its `rel_unresolved`; each
+form of a capture (`$`, `.`, `..`, `$$` and text); a template with two
+members, a copy out of a member, copies the file takes at the
+template's stage, a template copied from a member and a template in a
+template; a
+relation map of paths with a relative path beside it and its edges;
+`acyclic()` and `inverse()` with a `gen("key")` form, the edges and a
+`reaches`; a `$$` address; a `pack` template; and a path in a
+relation's template, under a key and at two members. Row `rp-capture`
+of `test/spec/root-paths.tsv` moves from `"$.a"` to `"$.v.a"`. The probe
+the RP1 note raised, a copy taken at a template's stage, agrees in both:
+`$.b` and `.b` copied inside the included file, a copy out of a member,
+a template copied from a member and a template in a template each name
+the right member. No `def-*.tsv` row moved.
+RP4: `aontu vet` reports each `$` path of a file that the run includes
+below the top, schema or data, at severity `warning` with the `compat`
+code `file_root_path` (`filedFindings` in `ts/src/vet.ts`,
+`filedPaths` in `go/vet.go`), its errcodes row appended; five vet rows
+at the end of `test/spec/root-paths.tsv` hold both ports to it, and
+both runners now write a vet site in a fixture as `__FIXTURES__`. The
+bundled models include nothing under a key, so none moved; use case
+11's `service.aontu` comment no longer claims a nested import cannot
+read its own `$` paths, and its archive pin, the lockfile, the
+manifest golden and the README moved with the bytes, the use case's
+check passing whole. Use case 01 is the one RP3 moved: its
+`candidate-badref.aontu` lands under `candidate`, and its address
+`path($.catalog...)` now generated `$.candidate.catalog...`, refused by
+the catalog-address pattern before `relate()` could answer; it spells
+`$$` now, and every use case passes. The record rows of the table above say the ADRs
+are retired. RP5: the reference's paths table points at the root of a
+file, which gains the address rule with a run example and the lint,
+the include section and the first-class paths section say the same,
+and the guide for CUE users maps CUE's reference to `$` and `$$`.
+
+Choices settled in the building, each with the recommendation taken:
+
+- **A relative capture keeps its spelling.** `path(.a)` and
+  `path(..auth)` in an included file name their node from where they
+  stand in the output already; making them absolute would change what a
+  relative address means.
+- **A literal text address is the capture it spells; a computed one is
+  read from the global root.** A computed string, `path("$." + k)`,
+  carries no file, so it reads as it does in the entry document.
+- **The lint lives in `vet`.** It needs the run's includes, which
+  `fmt --lint` never reads, and a warning on every bare run would stay
+  after the file is moved. The language servers carry no diagnostic for
+  it: the path is in another file than the one open.
+- **The canon of a filed reference still prints `$`.** A template's
+  residue in canon, `{&: {q: relate({kind: $.kind})}}`, reads back as
+  the entry document's root; the definition's side or a later task
+  decides whether canon writes the global address.
+
+The definition's side of RP3 will need a captured `$` path and a
+relation's address in a source to generate the landing joined to the
+segments, a template's member in place of its marker, and a literal
+text address read as the capture it spells.
+
+
+Progress on 2026-12-04, RP2. A file is whole where it lands, in both
+engines and the reference; the definition's side is the companion task.
+The include processor marks the map an included file declares its names
+in (`FILE_ROOTS` in `ts/src/lang.ts`, `fileRoot` on `MapVal` and
+`markFileRoot` in `go/source.go`), and a map that splices a file at its
+own top is marked with it. At the end of the whole parse, before
+`rootPaths` places the `$` paths, `landNames` (both ports) takes each
+marked map that landed below the top, deepest first: each name it
+declares, its own and those its heads and value prefixes brought up, is
+renamed for the landing (the file's scoped key, then the landing path),
+every alias reference below the landing that names it takes the new
+key, and the declaration moves to the document root, where the alias
+machinery already reads it. The `$` paths in a moved body are placed at
+the file's landing first, so one file at two keys holds two bodies. An
+`export` of a landed file is spent at the parse and dropped there. Go's
+`import_not_exported` refusal now carries the file of the head, which
+it lost under a key. Rows: `test/spec/root-paths.tsv` from `rn-842` on,
+28 rows, every answer the two engines agree on: #842's three files
+verbatim (`test/spec/files/rootnames/`), the head's file under a key,
+nested, twice, in a list, spliced into a map, a head under a key in a
+landed file, a value prefix, a wrapped root, a template with two
+members and a conflict in one, one name in two files, the entry's name
+and a file's name not reaching each other, a missing export, a `$` path
+in a body at two landings and in a template, a root list, a frame, and
+a `refs` row. `alias.tsv`'s include-under-key rows now answer the
+file's value. The `alias_not_toplevel` hint drops its sentence on
+includes, in both ports.
+
+Choices settled in the building:
+
+- **Names are a landing's, not only a file's.** The same file at two
+  keys declares two sets of names, so a `$` path in a body reads each
+  landing. Recommended: keep.
+- **A template's landing has one set of names for all its members.** The
+  declaration sits at the root once; each member reads it. A `$` path in
+  such a body has no one landing and is refused with `no_path` at the
+  declaration (row `rn-body-template`), where the plan's "each member
+  reads its own instance" would read it per member. Recommended: keep
+  the refusal until bodies are read at each use, which the copies
+  workstream builds.
+- **A map that splices a file is that file's landing.** `s: {
+  @"./f.aontu" }` reads `f.aontu`'s names in `s`; a declaration the
+  including file writes beside the splice in the same map is read there
+  too, where a nested declaration alone is still `alias_not_toplevel`.
+  Recommended: rule whether such a declaration is refused; both engines
+  accept it today.
+- **No leak either way, before or after.** The entry document's `%A`
+  does not reach a file's `%A`, nor the reverse; both engines kept
+  that already, by the file-scoped key.
+- **A root list keeps the old answers.** With no root map there is no
+  home for the names: `[@"./one.aontu"]` is `alias_not_toplevel` in
+  both, and `[@"./c.aontu"]` (a head) is still `no_path` in TypeScript
+  and `alias_not_toplevel` in Go, with Go framing the entry and
+  TypeScript the file, as before. Recommended: a follow-up with #518.
+- **`def-path.tsv` rows lu0 to lu15, lu24 to lu32 and lu42 to lu50**
+  now answer `valid` or `incomplete` in both engines where the
+  definition reads `error` (lu15: `incomplete` where it reads `valid`),
+  since `Decls.readLoad` still reads a load below the root of a source
+  that declares a name as a conflict. The definition's side of RP2
+  moves `Decls.readLoad` to read such a load whole, with the source's
+  names under the landing, and these rows with it.
+
 ## Part 9: language versions
 
 [#881](https://github.com/aontu-lang/aontu/issues/881) asks that each
@@ -3320,8 +3454,8 @@ is built.
 
 | Record | Task | What changes |
 |---|---|---|
-| ADR-014, ADR-015, ADR-016 | RP1 to RP3 | `$` becomes the root of its own file and `$$` the global root, and a captured path written in an included file generates the address of its node in the output. ADR-014 reads `$` from the document root, and ADR-015 has a path keep its spelling and generate that. |
-| ADR-029 | RP4 | A bundled model could be included under a key. The ADR lands everything an `aontu:` model defines under the one root key `aontu`. |
+| ADR-014, ADR-015, ADR-016, retired | RP1 to RP3 | `$` becomes the root of its own file and `$$` the global root, and a captured path written in an included file generates the address of its node in the output. The records are retired: `ADR.md` holds only the fundamentals, and these exist only in history, at commit ae76d1f5. Nothing in `ADR.md` is amended; the change is recorded in the changelog and in the language reference. |
+| ADR-029, retired | RP4 | A bundled model could be included under a key. The record is retired as the three above are, so nothing in `ADR.md` is amended; the change and its lint are recorded in the changelog and in the language reference and the error reference. |
 | ADR-034 | ruling 40 | `maybe(v, fallback)` gives `maybe` a second argument. The ADR declares `maybe(v) : any` and sets a `default(v, d)` aside. |
 | ADR-033 | ST3 | `semver` becomes a scalar type made by a call. The ADR has `Semver` use the pair and stay a list. |
 | ADR-012 | ruling D of [IO-FORMATS.0.md](IO-FORMATS.0.md) | CSV is read through an include. The ADR keeps `.csv` out because the two ports' CSV readers disagree, so the task shows that they agree first. |

@@ -13,7 +13,7 @@ import {
 import { makeNilErr } from '../err'
 
 import { FuncBaseVal } from './FuncBaseVal'
-import { PathVal, PathKindVal, parseAddress, textAddress } from './PathVal'
+import { PathVal, PathKindVal, isAddressSegment, parseAddress, textAddress } from './PathVal'
 
 
 // The address a reference SPELLS, or undefined when its segments
@@ -44,9 +44,12 @@ function captureSpelling(rv: any): string | undefined {
   if (0 === parts.length || (rooted && 0 < up)) {
     return undefined
   }
-  return rooted ?
-    '$.' + parts.join('.') :
-    '.'.repeat(up + 1) + parts.join('.')
+  const segs = rooted ? [...(rv.froot ? rv.scope() : []), ...parts] : parts
+  // Checked before the join, where a dot in a landing key would split into another node's address.
+  if (!segs.every(isAddressSegment)) {
+    return undefined
+  }
+  return rooted ? '$.' + segs.join('.') : '.'.repeat(up + 1) + segs.join('.')
 }
 
 

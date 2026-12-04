@@ -1331,11 +1331,11 @@ func (vv *VarVal) Gen(ctx *Ctx) (any, error) {
 	return nil, nil
 }
 
-// A link's template reads where it lands, at the link's target, an absolute path below its root and a
+// A link's template reads where it lands, at the link's target, a rooted path below its root and a
 // relative one inside it (ruling 50); one that climbs past the template reads where the link is written.
 func landPaths(tmpl Val, base []string) {
 	walkVals(tmpl, func(t Val) bool {
-		if r, ok := t.(*RefVal); ok && r.absolute {
+		if r, ok := t.(*RefVal); ok && (r.absolute || r.filed) {
 			r.lands = r.lands || t != tmpl
 		} else if ok {
 			climbs := 0

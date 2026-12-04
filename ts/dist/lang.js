@@ -4,6 +4,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.Site = exports.Lang = void 0;
 exports.includeFormat = includeFormat;
 exports.operandFormat = operandFormat;
+exports.filedPaths = filedPaths;
 const node_fs_1 = require("node:fs");
 const node_path_1 = require("node:path");
 const jsonic_1 = require("@tabnas/jsonic");
@@ -127,6 +128,8 @@ const WS_RE = /\s/;
 let SCOPE_SEQ = 0;
 const MERGE_KEY = aliasname_1.RESERVED_KEY_PREFIX + 'merge';
 const ALIAS_MARK_KEY = aliasname_1.RESERVED_KEY_PREFIX + 'alias';
+const FILE_ROOT_MARK = aliasname_1.RESERVED_KEY_PREFIX + 'fileroot';
+const LANDED_KEYS_MARK = aliasname_1.RESERVED_KEY_PREFIX + 'landedkeys';
 const OPTIONAL_MARK_KEY = aliasname_1.RESERVED_KEY_PREFIX + 'optional';
 // Keys a merged statement declared REQUIRED, so required wins.
 const REQUIRED_MARK_KEY = aliasname_1.RESERVED_KEY_PREFIX + 'required';
@@ -606,6 +609,11 @@ help isolate the syntax error.`,
                         prev[ALIAS_MARK_KEY] = (prev[ALIAS_MARK_KEY] || []);
                         for (const k of lm.aliasKeys) {
                             prev[ALIAS_MARK_KEY].push(k);
+                        }
+                        if (FILE_ROOTS.has(lm)) {
+                            // The file's names land in the host; a name the host declares itself stays its own.
+                            prev[FILE_ROOT_MARK] = true;
+                            prev[LANDED_KEYS_MARK] = [...(prev[LANDED_KEYS_MARK] ?? []), ...lm.aliasKeys];
                         }
                         return prev;
                     }
@@ -1128,6 +1136,10 @@ help isolate the syntax error.`,
             const aliasKeys = [];
             const exportKeys = [];
             let mo = r.node;
+            const landsFile = true === mo[FILE_ROOT_MARK];
+            const landedKeys = mo[LANDED_KEYS_MARK] ?? [];
+            delete mo[FILE_ROOT_MARK];
+            delete mo[LANDED_KEYS_MARK];
             // A REFUSED KEY TAKES NO KEY and is not OPTIONAL: its name is a
             // mark's, and the elision below would put it back.
             for (const kr of (r.u.aontu_key_refusals ?? [])) {
@@ -1328,6 +1340,14 @@ help isolate the syntax error.`,
                 r.node.optionalKeys = optionalKeys;
                 r.node.aliasKeys = aliasKeys;
                 r.node.exportKeys = exportKeys;
+            }
+            if (landsFile) {
+                for (const m of declaringMaps(r.node)) {
+                    if (!FILE_ROOTS.has(m)) {
+                        FILE_ROOTS.add(m);
+                        LANDED_KEYS.set(m, landedKeys);
+                    }
+                }
             }
             return undefined;
         })
@@ -1750,6 +1770,15 @@ function declareIdent(v) {
 // How far below its file's root each `$` path of an included file stands, until the whole parse places it.
 const FILE_DEPTH = new WeakMap();
 function fileDepths(root) {
+    // Off the native stack: this runs before the depth budget is checked.
+    eachPlaced(root, [], (v) => {
+        const text = true === v?.isPathFunc ? v.peg[0] : undefined;
+        const addr = true === text?.isScalar && 'string' === typeof text.peg ? (0, PathVal_1.parseAddress)(text.peg) : undefined;
+        if (addr?.absolute) {
+            v.peg[0] = new RefVal_1.RefVal({ peg: addr.parts, absolute: true });
+            v.peg[0].site = text.site;
+        }
+    });
     eachRef(root, [], (v, at) => {
         if (v.absolute && !v.global && undefined === v.aliasKey && !FILE_DEPTH.has(v)) {
             FILE_DEPTH.set(v, at.length);
@@ -1758,28 +1787,92 @@ function fileDepths(root) {
 }
 // A `$` path in a file included below the top reads from where the file landed.
 function rootPaths(root) {
-    eachRef(root, [], (v, at) => {
-        const depth = FILE_DEPTH.get(v);
-        if (undefined !== depth && depth < at.length) {
-            v.absolute = false;
-            v.froot = at.slice(0, at.length - depth);
-            v.fdepth = depth;
-            // `landing` reads a template's path, which keeps its `&`, as standing short of the member.
-            if (v.froot.includes('&')) {
-                v.path = [...at];
+    landNames(root);
+    eachRef(root, [], placeRootPath);
+}
+function placeRootPath(v, at) {
+    const depth = FILE_DEPTH.get(v);
+    if (undefined !== depth && depth < at.length) {
+        v.absolute = false;
+        v.froot = at.slice(0, at.length - depth);
+        v.fdepth = depth;
+        // `landing` reads a template's path, which keeps its `&`, as standing short of the member.
+        if (v.froot.includes('&')) {
+            v.path = [...at];
+        }
+    }
+    FILE_DEPTH.delete(v);
+}
+// Each `$` path of an included file that reads from where the file landed below the top, with its place.
+function filedPaths(root) {
+    const out = [];
+    eachRef(root, [], (ref, at) => {
+        if (undefined !== ref.froot) {
+            out.push({ ref, at });
+        }
+    });
+    return out;
+}
+// The maps an included file declares its names in, until the whole parse places them.
+const FILE_ROOTS = new WeakSet();
+// The names a splice brought into a map from a file; unset where the map is a file's own root.
+const LANDED_KEYS = new WeakMap();
+const LANDED = '\u0000';
+function declaringMaps(v) {
+    return true === v?.isMap ? [v] :
+        true === v?.isConjunct ? v.peg.flatMap(declaringMaps) :
+            true === v?.isFunc && 1 === v.peg?.length ? declaringMaps(v.peg[0]) : [];
+}
+// A file's names are its landing's: renamed for it and declared at the document root.
+function landNames(root) {
+    const home = declaringMaps(root)[0];
+    const landed = [];
+    eachPlaced(root, [], (v, at) => {
+        if (FILE_ROOTS.has(v) && 0 < at.length) {
+            landed.push([v, at]);
+        }
+    });
+    landed.sort((a, b) => b[1].length - a[1].length);
+    for (const [m, at] of undefined === home ? [] : landed) {
+        m.exportKeys = [];
+        const keys = LANDED_KEYS.get(m) ?? m.aliasKeys;
+        LANDED_KEYS.delete(m);
+        if (0 === keys.length) {
+            continue;
+        }
+        const names = new Map(keys.map((k) => [k, k + LANDED + at.join(LANDED)]));
+        eachRef(root, [], (v, place) => {
+            const to = names.get(v.aliasKey);
+            if (undefined !== to && at.every((seg, i) => seg === place[i])) {
+                v.peg = [to];
+            }
+        });
+        for (const [k, to] of names) {
+            const body = m.peg[k];
+            delete m.peg[k];
+            eachRef(body, [...at, k], placeRootPath);
+            (0, Val_1.repathInstance)(body, [to]);
+            home.peg[to] = undefined === home.peg[to] ? body :
+                new ConjunctVal_1.ConjunctVal({ peg: [home.peg[to], body] });
+            if (!home.aliasKeys.includes(to)) {
+                home.aliasKeys.push(to);
             }
         }
-        FILE_DEPTH.delete(v);
-    });
+        m.aliasKeys = m.aliasKeys.filter((k) => !names.has(k));
+    }
 }
 // Each reference in a parsed tree, with its place as an instance's path spells it, a template's `&` included.
+function eachRef(v, at, fn) {
+    eachPlaced(v, at, (kid, place) => kid instanceof RefVal_1.RefVal && fn(kid, place));
+}
+// Each value in a parsed tree with its place; a reference is a leaf.
 // An explicit stack, so a document's depth is not the native stack's, which the budget corpora outgrow cold.
-function eachRef(root, start, fn) {
+function eachPlaced(root, start, fn) {
     const stack = [[root, start]];
     while (0 < stack.length) {
         const [v, at] = stack.pop();
+        fn(v, at);
         if (v instanceof RefVal_1.RefVal) {
-            fn(v, at);
             continue;
         }
         const kids = [];
@@ -1831,6 +1924,10 @@ function includeProcessors(textExt) {
         try {
             const out = parse(res, ...rest);
             fileDepths(res.val);
+            for (const m of declaringMaps(res.val)) {
+                FILE_ROOTS.add(m);
+                LANDED_KEYS.delete(m);
+            }
             return out;
         }
         catch (e) {

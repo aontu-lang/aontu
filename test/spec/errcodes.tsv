@@ -552,3 +552,7 @@ index_not_position	errcode	conflict	0.77.0
 # as `scalar_value`: a bare open() beside a close in one written meet is
 # a conflict where it stands, one lifting the seal the other sets.
 seal_clash	errcode	conflict	0.77.0
+# A `$` PATH IN A FILE INCLUDED BELOW THE TOP (ruling 34): vet names each
+# one at severity `warning`, since `$` now reads from where the file
+# landed. Class `compat`, as `deprecated`: nothing is refused.
+file_root_path	errcode	compat	0.77.0
