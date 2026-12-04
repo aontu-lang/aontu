@@ -418,14 +418,20 @@ plan's progress note of its task, and is the maintainer's to change.
 - **The definition's reading of part 8:** decision 131 reads a load whole
   wherever it lands and a name whose bodies read `$` as its bodies at
   each use; decision 132 makes a captured `$` address global where the
-  file lands. Three readings differ from the engines' and have no rows:
-  a `$` body in a file used as a spread's template, which the engines
-  refuse `no_path` and the definition reads at each member; an unused
-  body whose `$` names nothing, which the engines refuse and the
-  definition does not read; and a destructure below its file's top,
-  whose taken name reads the taking file's root. The splice host, a
-  `$..a` address and the global address forms `path($$.a)` and
-  `path("$.a")` the definition cannot yet express.
+  file lands. The three readings that differed from the engines' are
+  ruled. A `$` body in a file used as a spread's template is read at
+  each member, the definition's reading, and the engines move to it
+  (ruling 107), with rows wf87 to wf116 of `test/spec/def-path.tsv`
+  that they answer once that work lands.
+  An unused body whose `$` names nothing is an error, as the engines
+  have it, and the definition moves: it reads each body once where its
+  file lands (ruling 108, decision 133), with rows wf66 to wf86. A name a destructure
+  takes reads the root of the file that takes it (ruling 109), as
+  decision 131 chose. Canon keeps printing a filed reference as `$`
+  (ruling 110). The splice host `s: { %A = 5, @"./f.aontu" }`, a `$..a`
+  address and the global address forms `path($$.a)` and `path("$.a")`,
+  for which the definition's address gains a global flag, wait for a
+  later phase (ruling 111).
 - **A file whole where it lands:** names are a landing's, not only a
   file's, so one file at two keys gives two sets of names and two
   bodies; one declaration at the root serves every member of a spread's
