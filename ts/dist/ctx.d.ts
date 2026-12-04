@@ -60,6 +60,7 @@ declare class AontuContext {
         n: number;
     };
     _fixroot: any;
+    _tableNames?: Set<string>;
     _ownroot: any;
     _armAt?: Map<string, [Val, Val | undefined, boolean]>;
     budget: {

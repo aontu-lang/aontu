@@ -1745,7 +1745,8 @@ hole is one nothing binds wherever it's used, even as an `apply`'s
 template, so `%F = upper(_)` with `x: apply("a", %F)` is an error,
 and the template is written where it's applied. The one use that
 binds is a named `emit` table, as in `emit($.l, %t)` with
-`%t = emit(_, …)` (see [A named table](#a-named-table)). A name
+`%t = emit(_, …)` or with a template written as a map (see
+[A named table](#a-named-table)). A name
 nothing uses holds its hole harmlessly.
 
 The definition reads the same rule (`Val.freeHole` and
@@ -1998,6 +1999,12 @@ with `%rule = { match:number body: [key(0)] }`, `emit([1 2], %rule)` is
 `["0", "1"]`. A `key(n)` in such a body reads where its piece lands, as
 in a table written in place.
 
+A name an `emit` takes as its table reads as the `emit(_, t)` form
+does, however its body is written. Its body isn't read at its own
+place, so a hole in it binds at each node and a relative path reads the
+node. With `%rule = {match: any, body: [.k]}`,
+`emit([{k: 1}], %rule)` is `[1]`.
+
 ### Recursion, and what bounds it
 
 A named table may name **itself**, which is how a rule set walks a
@@ -2134,7 +2141,9 @@ a key at the top, whether or not anything uses it, where the body's own
 members stand: in `%T = {x: 1, y: .x}` the path `.x` names the body's
 own `x`, in `%T = {y: .x}` it names `$.%T.x`, a member the body
 doesn't hold, so the document is an error, and `..x` there names the
-document's own `x`.
+document's own `x`. A body an `emit` takes as its table is the
+exception: it reads only at the nodes it's given (see
+[A named table](#a-named-table)).
 
 A copy is a destination: a use of the alias, and a path reference's
 copy, reads each relative path the body or the target writes again where
