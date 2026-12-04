@@ -38,7 +38,7 @@ import { ConjunctVal } from './ConjunctVal'
 import { trialUnify, WRAPPERS } from './FuncBaseVal'
 import { VarVal } from './VarVal'
 import { FeatureVal } from './FeatureVal'
-import { repathInstance } from './Val'
+import { landing, repathInstance } from './Val'
 import { walkVals } from '../walk'
 import { integerDigits } from './numkind'
 import { BigIntegerVal } from './BigIntegerVal'
@@ -379,6 +379,12 @@ class RefVal extends FeatureVal {
   // `$."%a"` written quoted is a key, not an alias, and prints quoted so it reads back.
   quoted: boolean = false
 
+  // `$$`: the global root, wherever the path is written.
+  global: boolean = false
+
+  // A `$` path from a file included below the top: where the file landed, `&` where a template's member stands.
+  froot: string[] | undefined = undefined
+
   constructor(
     spec: {
       peg: any[],
@@ -439,6 +445,7 @@ class RefVal extends FeatureVal {
     else if (part instanceof RefVal) {
       if (part.absolute) {
         this.absolute = true
+        this.global = this.global || part.global
       }
 
       if (this.prefix) {
@@ -498,7 +505,8 @@ class RefVal extends FeatureVal {
 
         // same path
         else if (this.spelling ===
-          (true === (peer as any).isRef ? (peer as any).spelling : peer.canon)) {
+          (true === (peer as any).isRef ? (peer as any).spelling : peer.canon) &&
+          String(this.froot) === String((peer as any).froot)) {
           out = this
         }
 
@@ -614,21 +622,16 @@ class RefVal extends FeatureVal {
         }
       }
 
-      if (this.absolute) {
-        refpath = parts
-      }
-      else {
-        // A relative reference reads from the SIBLING scope: drop this
-        // node's own key and append the written segments.
-        refpath = this.path.slice(0, -1).concat(parts)
-      }
+      const scope = this.scope()
+      refpath = scope.concat(parts)
 
-      // A PARENT STEP OFF THE TOP names nothing, and underflows.
+      // A PARENT STEP OFF THE TOP names nothing, and underflows; so does one out of a file's root.
+      const floor = undefined === this.froot ? 0 : scope.length
       let offtop = false
       const reduced: string[] = []
       for (const part of refpath) {
         if ('.' === part) {
-          if (0 === reduced.length) {
+          if (floor >= reduced.length) {
             offtop = true
             break
           }
@@ -926,13 +929,14 @@ class RefVal extends FeatureVal {
       }
       parts.push(p)
     }
-    const refpath = this.absolute ? parts :
-      (at ?? this.path).slice(0, -1).concat(parts)
+    const scope = this.scope(at)
+    const floor = undefined === this.froot ? 0 : scope.length
+    const refpath = scope.concat(parts)
     const reduced: string[] = []
     for (const p of refpath) {
       if ('.' === p) {
         // A parent step off the top of the path proves nothing.
-        if (0 === reduced.length) {
+        if (floor >= reduced.length) {
           return undefined
         }
         reduced.length = reduced.length - 1
@@ -942,6 +946,15 @@ class RefVal extends FeatureVal {
       }
     }
     return reduced
+  }
+
+
+  // Where the written segments start: the root, the sibling scope, or the root of the file the path is written in.
+  scope(at?: string[]): string[] {
+    const place = at ?? this.path
+    return undefined !== this.froot ?
+      this.froot.map((seg: string, i: number) => '&' === seg && i < place.length ? String(place[i]) : seg) :
+      this.absolute ? [] : place.slice(0, Math.max(0, place.length - 1))
   }
 
 
@@ -964,6 +977,8 @@ class RefVal extends FeatureVal {
     out.copyFound = this.copyFound
     out.lands = this.lands
     out.quoted = this.quoted
+    out.global = this.global
+    out.froot = landing(this.froot, this.path, out.path)
     return out
   }
 
@@ -1002,7 +1017,7 @@ class RefVal extends FeatureVal {
     if (undefined !== name) {
       return name
     }
-    return (this.absolute ? '$' : '') +
+    return (this.global ? '$$' : this.absolute || undefined !== this.froot ? '$' : '') +
       (0 < this.peg.length ? '.' : '') +
       this.peg.map((p: any) => '.' === p ? '' :
         (p.isVal ? p.canon :

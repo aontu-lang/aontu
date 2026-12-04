@@ -170,6 +170,23 @@ definition read both so already; rows nm0 to nm53 of
 `test/spec/def-path.tsv` hold both engines to it, each map table beside
 its `emit(_, t)` twin, and both answer every one as the definition does.
 
+### `$` is the root of its file, and `$$` the global root
+
+Rulings 34 to 36, issue #884, in both ports. A `$` path in an included
+file now reads from where the file landed: the key it's included under,
+or each member of a spread whose template is the include. `$$` names the
+global root, the entry document's root, wherever it's written; in the
+entry document `$` and `$$` are one. Every file changes at once (ruling
+34): there is no older reading to select, so a file included under a key
+whose `$` paths meant the entry document's root now reads its own, and
+spells those paths `$$` to keep the old reading. A file included at the
+top reads as before, the bundled models among them. A copy of a value
+out of the landed file keeps reading where the file landed, a climb past
+the file's root (`$..a`) is refused as `no_path`, a captured path keeps
+its spelling, and `$$` prints as written. Both language servers read a
+file's `$` paths and `$$` paths the same way. `test/spec/root-paths.tsv`
+holds both engines to it.
+
 ### The definition holds `index`, `outer`, a `key()` in a `replace` value and a named table's filter
 
 Rulings 90 and 91. The definition. `index(up)`, a call of `Fn.index` in

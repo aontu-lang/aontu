@@ -521,6 +521,69 @@ func aonProcessor(
 		return
 	}
 	stampResolved(res.Val, res.Full)
+	eachRawRef(res.Val, []string{}, func(rv *RefVal, at []string) {
+		if _, alias := rv.aliasKey(); rv.absolute && !rv.global && !rv.filed && !alias {
+			rv.filed, rv.fileDepth = true, len(at)
+		}
+	})
+}
+
+// A `$` path in a file included below the top reads from where the file landed.
+func rootPaths(root Val) {
+	eachRef(root, []string{}, func(rv *RefVal, at []string) {
+		if rv.filed && rv.absolute {
+			rv.filed = rv.fileDepth < len(at)
+			rv.absolute = !rv.filed
+			if rv.filed {
+				rv.froot = cp(at[:len(at)-rv.fileDepth])
+			}
+		}
+	})
+}
+
+// Each reference in a parsed tree, with its place as an instance's path spells it, a template's `&` included.
+func eachRef(v Val, at []string, fn func(*RefVal, []string)) {
+	switch n := v.(type) {
+	case *RefVal:
+		fn(n, at)
+	case *MapVal:
+		if nil != n.spread {
+			eachRef(n.spread, append(cp(at), "&"), fn)
+		}
+		for _, k := range n.keys {
+			eachRef(n.peg[k], append(cp(at), k), fn)
+		}
+	case *ListVal:
+		if nil != n.spread {
+			eachRef(n.spread, append(cp(at), "&"), fn)
+		}
+		for i, e := range n.peg {
+			eachRef(e, append(cp(at), itoa(i)), fn)
+		}
+	default:
+		walkVals(v, func(c Val) bool {
+			if c == v {
+				return true
+			}
+			eachRef(c, at, fn)
+			return false
+		}, map[Val]bool{})
+	}
+}
+
+func eachRawRef(node any, at []string, fn func(*RefVal, []string)) {
+	switch n := node.(type) {
+	case Val:
+		eachRef(n, at, fn)
+	case map[string]any:
+		for k, c := range n {
+			if spreadKey == k {
+				eachRawRef(c, append(cp(at), "&"), fn)
+			} else if !strings.HasPrefix(k, reservedKeyPrefix) {
+				eachRawRef(c, append(cp(at), k), fn)
+			}
+		}
+	}
 }
 
 // A syntax error inside an included file is reported there, not at its `@`.

@@ -848,7 +848,7 @@ func nodeField(rv *RefVal, node Val) Val {
 func hasNodeRef(v Val) bool {
 	switch n := v.(type) {
 	case *RefVal:
-		return !n.absolute
+		return !n.absolute && !n.filed
 	case *FuncVal:
 		bound := boundArgStart(n)
 		for i, a := range n.peg {
@@ -896,7 +896,7 @@ func hasNodeRef(v Val) bool {
 }
 
 func bindNode(v Val, node Val, fail *string) Val {
-	if rv, ok := v.(*RefVal); ok && !rv.absolute {
+	if rv, ok := v.(*RefVal); ok && !rv.absolute && !rv.filed {
 		found := nodeField(rv, node)
 		if nil == found {
 			if "" == *fail {
