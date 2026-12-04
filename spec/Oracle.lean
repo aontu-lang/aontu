@@ -52,6 +52,7 @@ import Oracle.Index
 import Oracle.Outer
 import Oracle.ReplaceKey
 import Oracle.NamedTableFilter
+import Oracle.NamedTableMap
 
 /-!
 # The oracle
