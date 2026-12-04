@@ -7304,8 +7304,10 @@ even in an arm a selection leaves out. The definition reads a source
 that declares a name whole wherever it lands (`Decls.readLoad`), as
 [Aliases](#aliases-) says: its names are its own under a key, in a list
 or in an arm as at the root, and a name whose body reads `$` reads the
-root of the landing each use stands in (`Decls.landedAt`). A
-destructure takes the names where it stands, so it loads anywhere. Rows
+root of the landing each use stands in (`Decls.landedAt`). Such a body
+is also read once where its source lands, so a path in it that names
+nothing there is an error even when nothing uses the name
+(`Decls.landingChecks`). A destructure takes the names where it stands, so it loads anywhere. Rows
 from lf0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv)
 hold both engines to these, rows from lu0 and wf0 on to a load below
 the root, and rows from lm0 on to module imports. The definition doesn't
