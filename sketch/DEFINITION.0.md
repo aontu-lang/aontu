@@ -4600,18 +4600,31 @@ until the phase that encodes it lands.
    file's term writes does. Such a name is declared nowhere else, so a
    body nothing uses isn't read, and its `$` path that names nothing is
    no error. A name a destructure takes reads the root of the file that
-   takes it, the entry document's for the entry document, which is
-   where its source lands only when the destructure stands at that
-   file's top. A recursive name, and one whose body loads a source,
-   keep `$` as the entry document's root. **Built** in the definition,
-   with rows wf0 on of `test/spec/def-path.tsv`, which both engines
-   answer, and rows lu0 on moved with it. Two readings differ from the
-   engines' RP2 and their rows are left out until a ruling: the engines
-   refuse a body reading `$` in a file that is a spread's template
-   (`no_path` at the declaration, row `rn-body-template`), where the
-   definition reads each member's own landing; and the engines refuse a
-   body nothing uses whose `$` path names nothing, as they do in the
-   entry document, where the definition doesn't read it.
+   takes it, the entry document's for the entry document, which is where
+   its source lands only when the destructure stands at that file's top.
+   A recursive name, and one whose body loads a source, keep `$` as the
+   entry document's root. **Built** in the definition, with rows wf0 on
+   of `test/spec/def-path.tsv`, which both engines answer, and rows lu0
+   on moved with it. Two readings differed from the engines' RP2 and
+   their rows were left out until a ruling: the engines refused a body
+   reading `$` in a file that is a spread's template (`no_path` at the
+   declaration, row `rn-body-template`), where the definition reads each
+   member's own landing; and the engines refuse a body nothing uses
+   whose `$` path names nothing, as they do in the entry document, where
+   the definition didn't read it. **Ruled 2026-12-04 (the project's
+   owner): each side takes the other's reading.** The engines move to
+   the definition's reading at each member (ruling 107), and rows wf87
+   to wf116 of `test/spec/def-path.tsv` hold them to it: a template
+   file's body read at each of two members, at a member whose key comes
+   after the spread, in a nested template, at a member that lacks the
+   key, an `error`, and in a file that lands both under a key and as a
+   template in one document; the engines answer the member that lacks
+   the key now and the rest once their reading lands. The definition
+   moves to the engines' error, reading each body once where its file
+   lands (ruling 108, decision 133). A name a destructure takes reads
+   the root of the file that takes it, as chosen above, confirmed
+   (ruling 109). A map that splices a file and declares a name beside
+   it, `s: { %A = 5, @"./f.aontu" }`, is a later phase's (ruling 111).
 
 132. **The address a captured `$` path generates in an included file.**
    Raised while building RP3 in the definition. Ruling 35 makes
@@ -4627,7 +4640,40 @@ until the phase that encodes it lands.
    on of `test/spec/def-path.tsv`, which both engines answer. Not
    expressible yet: `$..a`, a climb after `$`, which the definition's
    address has no form for, and an address written with `$$` or as the
-   text `"$.a"`, since an address has no global form.
+   text `"$.a"`, since an address has no global form. **Ruled
+   2026-12-04 (the project's owner): a later phase** gives the
+   definition's address a global flag and these three forms with it
+   (ruling 111); nothing moves now. Canon keeps printing a filed
+   reference as `$` (ruling 110), which the definition, holding no
+   canon of a filed reference, doesn't read.
+
+133. **A body nothing uses whose `$` path names nothing where its file
+   lands.** Raised by decision 131, which read a name whose bodies read
+   `$` only at each use, so that a body nothing uses in a landed file,
+   `%U = $.zz` beside `k: 1` loaded as `v: @"./u.aontu"`, was never
+   read, and its path to nothing was no error, where both engines refuse
+   it `no_path`, as they and the definition refuse the same body in the
+   entry document. **Ruled 2026-12-04 (the project's owner): an error,
+   as the engines have it** (ruling 108). Each body is read once where
+   its name lands: the root of each landing of its file, and the entry
+   document's root for the entry document. **Built 2026-12-04**:
+   `Decls.landingChecks` in `spec/Aontu/Paths.lean` reads each body of a
+   name that reads its source's root once at each place of the tree its
+   source lands at (`Val.loadsAt`), under a map's member, a list's
+   element, a meet's side, a disjunction's arm, a preference or a rider,
+   its `$` that landing's root, and declares it under a name nothing
+   uses (`checkName`), so that `Decls.loaded` holds it as the entry
+   document holds an unused body, and a path that names nothing there
+   makes the document an `error` in every mode, a used body's paths read
+   there as at each use. `Decls.landingChecks_checkableA` keeps
+   `vetP_iff`. Rows wf66 to wf86 of `test/spec/def-path.tsv` hold the
+   body unused in a file loaded under a key and at the top and in the
+   entry document, each an `error` with valid data and with invalid,
+   beside the file under a key whose landing holds `zz`, `valid` and
+   `invalid` as the data is, which both engines answer. A source that
+   lands only in a spread's template, or in a call's argument, lands at
+   each member or where the call puts it, and such a body is read at
+   none of them: not yet ruled, with no rows.
 
 ## 8. Risks
 
