@@ -3035,3 +3035,9 @@ How much is left?
 ```text
 Merge and continue
 ```
+
+## 2026-12-04 14:06:24 UTC · Claude Code · session_01U3n7wX81R76MSZS5owB2sc
+
+```text
+are the patches on the main branches?
+```
