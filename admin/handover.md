@@ -384,6 +384,12 @@ plan's progress note of its task, and is the maintainer's to change.
 - **The guides:** a seventh how-to group, for readers coming from
   another language; the comprehension guide describes the silent `[]`
   of finding 6 and advises `match`.
+- **The emit table:** a declaration body written as a map or a list
+  that an `emit` takes by name is left as written and read as the
+  `emit(_, t)` form's is, while a body that is a meet or a reference is
+  still unified at its own place first; a copy of the name, `y: %T`,
+  reads at `y`; and an unused map-written declaration with a node path
+  is still `no_path` at its own place.
 
 ## Next
 
@@ -392,8 +398,5 @@ starts with RP1 in both engines and the definition, RP2 and RP3 in
 parallel after it, and RP4 and RP5 with RP3. CG3 and CG5 go once the
 maintainer supplies the scope and the access; BT3 once ST5 exists; the
 pins, and the input and output tasks after them, once the parser is
-released. CG3 and CG5 go
-once the maintainer supplies the scope and the access; BT3 once ST5
-exists; the pins, and the input and output tasks after them, once the
-parser is released. The 129 open issues each have their place in
+released. The 129 open issues each have their place in
 [the issue plan](issue-plan.md).
