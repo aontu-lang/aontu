@@ -215,11 +215,23 @@ function raiseParse(gctx, child, ctx) {
     return true;
 }
 // A key is data, never a property lookup: a key table has no prototype.
-// A template's identity: its canon, and the pending links canon leaves out.
+// A template's identity: its canon, the pending links canon leaves out, and its seals, which canon
+// leaves out too.
 function templateKey(cj) {
     const links = true === cj.isPendingLink ? [cj]
         : true === cj.isConjunct ? cj.peg.filter((t) => true === t.isPendingLink) : [];
-    return cj.canon + links.map((l) => '\x00' + l.tval.canon).join('');
+    return cj.canon + links.map((l) => '\x00' + l.tval.canon).join('') + seals(cj, '');
+}
+// Each seal a value holds, by its place: a sealed bag, and a seal that arrives.
+function seals(v, at) {
+    const peg = v.peg;
+    const kids = true === v.isMap ? Object.keys(peg).sort().map((k) => [k, peg[k]]) :
+        true === v.isPref ? [['', peg]] :
+            true === v.isList || true === v.isConjunct || true === v.isDisjunct || true === v.isFunc ?
+                peg.map((t, i) => [i, t]) : [];
+    return (true === v.closed || true === v.arrives ? '\x01' + at : '') +
+        kids.map(([k, t]) => seals(t, at + '\x02' + k)).join('') +
+        (null == v.spread?.cj ? '' : seals(v.spread.cj, at + '\x02&'));
 }
 function keyTable() {
     return Object.create(null);

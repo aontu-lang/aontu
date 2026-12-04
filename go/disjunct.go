@@ -584,7 +584,7 @@ func spreadSame(a, b Val) bool {
 	if (nil == a) != (nil == b) {
 		return false
 	}
-	return nil == a || a.Canon() == b.Canon()
+	return nil == a || templateKey(a) == templateKey(b)
 }
 
 // valSame reports structural equality used for disjunct dedup.

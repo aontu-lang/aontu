@@ -42,3 +42,10 @@ var-path-seg-null-names-no-step	errc	q: {"null": 3}\nx: $.q.$nul	no_path
 var-reading-a-path-is-refused	errc	k:1\nb:{k:2,a:$pathed}	invalid_var_kind
 var-reading-a-path-is-refused-at-the-top	errc	k:1\na:$pathed	invalid_var_kind
 var-reading-a-path-is-refused-under-a-meet	errc	k:1\na:$pathed&integer	invalid_var_kind
+
+# A variable under `close()` is sealed as a name is (#1124): as the
+# template of a sealed list, as a member, and under `close(v)` itself.
+var-template-under-close-is-sealed	errc	a: close([&: $obj])\na: [{x: 1, y: 2}]	closed
+var-template-under-close-narrows	gen	a: close([&: $obj])\na: [{x: 1}]	{"a":[{"x":1}]}
+var-member-under-close-is-sealed	errc	a: close({k: $obj})\na: {k: {y: 2}}	closed
+var-under-close-is-sealed	errc	a: close($obj)\na: {y: 2}	closed

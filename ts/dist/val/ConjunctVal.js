@@ -288,7 +288,8 @@ function unmarkedTemplate(cj, ctx) {
     if ((true === t.isHideFunc || true === t.isTypeFunc) && 0 < t.peg.length) {
         return unmarkedTemplate(t.peg[0], ctx);
     }
-    const rider = true === t.isMetaFunc || true === t.isDeprecateFunc || true === t.isIdentFunc;
+    const rider = true === t.isMetaFunc || true === t.isDeprecateFunc || true === t.isIdentFunc ||
+        true === t.arrives;
     if (!rider && true !== t.isConjunct) {
         return cj;
     }

@@ -130,25 +130,25 @@ func TestSealHelpersApiOnlyArms(t *testing.T) {
 		t.Fatalf("a scalar is neither opened nor addressed")
 	}
 	sealBag(one, true, false, false)
-	if out := sealChild(one, false); out != one {
+	if out := sealChild(one, false, false); out != one {
 		t.Fatalf("a done scalar child is itself: got %T", out)
 	}
 	held := newMap()
 	held.opened = true
-	if out := sealChild(held, false); out != held {
+	if out := sealChild(held, false, false); out != held {
 		t.Fatalf("a held-open child is itself")
 	}
 	shut := &ListVal{}
 	shut.closed = true
-	if out := sealChild(shut, false); out != shut {
+	if out := sealChild(shut, false, false); out != shut {
 		t.Fatalf("a closed child is itself")
 	}
 	plain := newMap()
-	if out := sealChild(plain, false); out == plain || !out.(*MapVal).closed {
+	if out := sealChild(plain, false, false); out == plain || !out.(*MapVal).closed {
 		t.Fatalf("an open child closes as a copy")
 	}
 	list := &ListVal{}
-	if out := sealChild(list, false); out == list || !out.(*ListVal).closed {
+	if out := sealChild(list, false, false); out == list || !out.(*ListVal).closed {
 		t.Fatalf("an open list child closes as a copy")
 	}
 }

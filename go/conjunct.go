@@ -52,7 +52,8 @@ func spelled(peg []Val, text func(Val) string) ([]Val, []string) {
 	return terms, parts
 }
 
-// templateKey is a template's canon and the pending links canon leaves out.
+// templateKey is a template's canon, the pending links canon leaves out, and its seals, which canon
+// leaves out too.
 func templateKey(cj Val) string {
 	key := cj.Canon()
 	links := []Val{cj}
@@ -67,7 +68,45 @@ func templateKey(cj Val) string {
 			}
 		}
 	}
-	return key
+	return key + sealsOf(cj, "")
+}
+
+// sealsOf is each seal a value holds, by its place: a sealed bag, and a seal that arrives.
+func sealsOf(v Val, at string) string {
+	out := ""
+	kids := func(peg []Val) {
+		for i, t := range peg {
+			out += sealsOf(t, at+"\x02"+itoa(i))
+		}
+	}
+	switch n := v.(type) {
+	case *MapVal:
+		if n.closed {
+			out += "\x01" + at
+		}
+		for _, k := range sortedKeys(n.peg) {
+			out += sealsOf(n.peg[k], at+"\x02"+k)
+		}
+		out += sealsOf(n.spread, at+"\x02&")
+	case *ListVal:
+		if n.closed {
+			out += "\x01" + at
+		}
+		kids(n.peg)
+		out += sealsOf(n.spread, at+"\x02&")
+	case *FuncVal:
+		if n.arrives {
+			out += "\x01" + at
+		}
+		kids(n.peg)
+	case *ConjunctVal:
+		kids(n.peg)
+	case *DisjunctVal:
+		kids(n.peg)
+	case *PrefVal:
+		out += sealsOf(n.peg, at+"\x02")
+	}
+	return out
 }
 
 // spreadText is a bag's template as canon writes it, where it has a text.

@@ -1063,6 +1063,11 @@ function capture(fn) {
         };
         Assert.equal((0, subsume_1.subsumeNode)(state, ['x'], rec, rec), 'yes');
     });
+    // A template that names no declaration is compared as written.
+    (0, node_test_1.test)('subsume-template-names-no-declaration', () => {
+        Assert.equal((0, subsume_1.subsume)('v: [&: %T]', 'v: [&: %T]').verdict, 'subsumes');
+        Assert.equal((0, subsume_1.subsume)('v: [&: %T]', 'v: close([&: %T])').verdict, 'undecided');
+    });
 });
 (0, node_test_1.describe)('coverage3-trim', () => {
     // The trim internals no source reaches (G3 phase 6): the candidate

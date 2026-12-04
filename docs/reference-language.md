@@ -6691,15 +6691,47 @@ open(close({&: {x:number}})) & {k: {x:1, y:2}}    → error: closed
 close({&: {x:number}, k: {y:2}})                  → error: closed
 ```
 
-`close()` leaves any other template as the document writes it: one
-that's a name or a path, and one a meet or a call makes. It seals a
-member that arrives one of those ways, which #1124 tracks. The
-definition's reader seals every literal map and list `close()` holds, a
-template among them, and rows ct0 on of
-[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) and
+`close()` seals a template that arrives as it seals one written there.
+One that's a name, a path or a variable, and one a meet or a call makes,
+takes the seal where evaluation reads the value, with the keys it
+declares by then, as a member that arrives one of those ways does.
+`open()` holds such a template open, around the template or in the name's
+own body, and a template that's a choice or a preference takes no seal
+in any position, as a member that's one takes none:
+
+```aontu
+%Item = x: number
+a: close([&: %Item]) & [x:1]
+b: close([&: open(%Item)]) & [{ x:1 y:2 }]
+c: close([&: %Item|string]) & [{ x:1 y:2 }]
+```
+
+```json
+{"a":[{"x":1}],"b":[{"x":1,"y":2}],"c":[{"x":1,"y":2}]}
+```
+
+With `%Item = {x:number}` declared:
+
+```
+close([&: %Item]) & [{x:1, y:2}]                    → error: closed
+close({items: [&: %Item]}) & {items: [{x:1, y:2}]}  → error: closed
+```
+
+`close(v)` written over such a term seals its own level whatever holds
+it open, and stops beneath where `open()` holds: with
+`%Deep = {x: {y:number}}`, `close(open(%Deep))` refuses a key beside `x`
+and admits one beside `y`. A path's copy of a sealed value takes the
+seal where the copy stands, its templates with it.
+
+The definition's reader seals every literal map and list `close()`
+holds, a template among them, and marks the seal on a term that arrives
+(`sealed`, a rider of
+[`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean)), which
+`Val.arrived` in [`spec/Aontu/Alias.lean`](../spec/Aontu/Alias.lean)
+applies once the expansion reads the term. Rows ct0 on and sw0 on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv), and
 `close-seals-a-list-template` on of
-[`test/spec/seal.tsv`](../test/spec/seal.tsv) hold both engines to it.
-This is ruling 105.
+[`test/spec/seal.tsv`](../test/spec/seal.tsv), hold both engines to it.
 
 On a list, closing fixes the LENGTH: the elements it has can still be
 narrowed (`close([1,number]) & [1,2]` is `[1,2]`), but no element can be

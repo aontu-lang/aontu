@@ -75,6 +75,9 @@ type subState struct {
 	// against.
 	groot, sroot Val
 	pairs        *subPairs
+	// sealed is the sealed copy of each definition a sealed template names, made once so a recursion
+	// meets it again.
+	sealed map[Val]Val
 	// gRec and sRec are the recursion a side's definition is unfolded in
 	// place of: its marks are the side's, as an expansion clears the
 	// definition's own.
@@ -858,7 +861,29 @@ func subIdentical(g, s Val) bool {
 	return h == hcanonIdentity(s) && !strings.Contains(h, "$.") && !strings.Contains(h, "%")
 }
 
-func subNamed(root, v Val) Val {
+// A template sealed as it arrives is what it names, sealed as a member is (ruling 119), and a
+// recursive name is left open as the engine leaves it. One that names no definition stays the seal
+// over its term, which is compared as written.
+func subNamed(st *subState, root, v Val) Val {
+	if f, ok := v.(*FuncVal); ok && f.arrives {
+		inner := f.peg[0]
+		def := subNamed(st, root, inner)
+		if def == inner {
+			if mayBag(inner) {
+				return v
+			}
+			return inner
+		}
+		r := inner.(*RefVal)
+		k, _ := r.aliasKey()
+		if reachesRecurse(def, []string{k}, 0, root, map[string]bool{}, r.template) {
+			return def
+		}
+		if _, ok := st.sealed[def]; !ok {
+			st.sealed[def] = sealChild(def, false, true)
+		}
+		return st.sealed[def]
+	}
 	if r, ok := v.(*RefVal); ok {
 		if k, ok := r.aliasKey(); ok {
 			if d := walkTarget(root, []string{k}); nil != d {
@@ -1069,7 +1094,7 @@ func subsumeBag(st *subState, path []string, g, s bagView) string {
 						"a path-dependent spread template cannot be compared structurally")
 					out = subWorse(out, subUndecided)
 				} else {
-					sSpread := subNamed(st.sroot, s.spread)
+					sSpread := subNamed(st, st.sroot, s.spread)
 					if nil == sSpread {
 						sSpread = top()
 					}
@@ -1116,7 +1141,7 @@ func subsumeBag(st *subState, path []string, g, s bagView) string {
 	if nil != g.spread || nil != s.spread {
 		sameTemplate := nil != g.spread && nil != s.spread &&
 			hcanonIdentity(g.spread) == hcanonIdentity(s.spread)
-		gt, sp := subNamed(st.groot, g.spread), subNamed(st.sroot, s.spread)
+		gt, sp := subNamed(st, st.groot, g.spread), subNamed(st, st.sroot, s.spread)
 		if !sameTemplate &&
 			((nil != g.spread && placeBound(st.groot, g.spread, map[string]bool{})) ||
 				(nil != s.spread && placeBound(st.sroot, s.spread, map[string]bool{}))) {
@@ -1164,6 +1189,7 @@ func subTrial(st *subState, path []string, g, s Val) string {
 		groot:        st.groot,
 		sroot:        st.sroot,
 		pairs:        st.pairs,
+		sealed:       st.sealed,
 		gRec:         st.gRec,
 		sRec:         st.sRec,
 	}
@@ -1299,6 +1325,7 @@ func Subsume(generalSrc, specificSrc string, opts *SubsumeOptions) SubsumeReport
 		generalSrc:  generalSrc,
 		specificSrc: specificSrc,
 		pairs:       newSubPairs(),
+		sealed:      map[Val]Val{},
 	}
 
 	broken := SubsumeReport{Verdict: SubsumeError, Findings: []VetFinding{}}

@@ -2515,11 +2515,19 @@ name, and so does `open(%T)` where `T` is a definition, at any depth.
 The rider stays on the value it reads, and a meet carries it, so a seal
 an enclosing value puts on it stops there, but `open(v)` beside a sealed
 term lifts nothing of that term's. A spread's template stays as written, since both
-engines keep a seal written in a template on each member it reaches:
+engines keep a seal written in a template on each member it reaches.
+A term that arrives under `close()`, by a name, a path, a meet or a call,
+carries the rider `sealed`. The expansion reads the term and meets it
+with the seal `Val.arrived` gives it there, so `close()` holds a member,
+an element or a template that arrives to the keys it declares, as it
+holds one written in place:
 
-<!-- test: quote spec/Aontu/Names.lean -->
+<!-- test: quote spec/Aontu/Alias.lean -->
 ```lean
-def Rider.reads (k : Rider) (v : Val) : Val := if k == .opened then v.unseal else v
+def Rider.reads : Rider → Val → Val
+  | .opened, v => v.unseal
+  | .sealed own, v => .meet v (v.arrived own)
+  | _, v => v
 ```
 
 A bare `open()` or `close()` is no value at all. Each is a directive on
@@ -12502,9 +12510,9 @@ where `esc` names no convention. Rows
 ep0 on hold templates written in place, and eq0 on named ones, a walk
 among them, and both engines answer every one as the definition does.
 A `key(n)` in a replacement's value reads where the `replace` map
-stands, at the emit's place, before the line is written
+stands, at the `emit`'s place, before the line is written
 (`Val.keysAt`): `key(0)` is the replacement's own key, `key(1)` the
-emit's own key or position and `key(2)` the key above it, inside
+`emit`'s own key or position and `key(2)` the key above it, inside
 another generator too. An `index(n)` there reads the same levels, so
 `index(0)`, a map's key, is an error. Rows rq0 on hold both, and both
 engines answer every one as the definition does.

@@ -4310,8 +4310,46 @@ until the phase that encodes it lands.
    **Ruled 2026-12-03 (the project's owner): sealed however it
    arrives**, as a member is. `close({items: [&: %Item]})` holds each
    element to the keys `%Item` declares, and `open(%Item)` as the
-   template keeps them open. **Not yet built**: both ports and the
-   definition move, and it changes what documents in use admit.
+   template keeps them open. **Built 2026-12-04** in the definition and
+   both engines: a template that is a name, a path, a variable, a meet
+   or a call is sealed where the value is read, as a member is, and one
+   that is a choice or a preference in no position. The definition
+   holds the seal as the rider `sealed`, which `Rider.reads` meets with
+   `Val.arrived` (`spec/Aontu/Alias.lean`); each engine puts a `close`
+   marked as arriving around the template. The hash form writes that
+   seal, so a template of one level by name and the same one written
+   in place share a hash, and `subsume` compares it as the sealed value
+   it is, a sealed meet with itself alone and one that names a
+   recursive definition as the open one. The JSON Schema export
+   writes the seal of a list's template, written in place or arriving,
+   and of the template of a map held open over its seal, and reports
+   it lost where no keyword says it (#1162). Both engines read a
+   template's seals with its text, so a sealed template and the open
+   one at one bag meet as the sealed one and are two arms of a choice,
+   whichever is written first; a template written in place answered by
+   that order before. Rows
+   sw0 to sw251 of `test/spec/def-path.tsv` hold the three to 84 cases
+   under each mode, with hand-written rows of `test/spec/seal.tsv`,
+   `var.tsv`, `hcanon.tsv`, `subsume.tsv` and `jsonschema.tsv`. It
+   changes what documents in use admit and the hash of such a
+   document. The probes also found: two
+   templates at one bag that share no value, which both ports refuse
+   with no member and the definition admits empty (#1164, for a
+   ruling); the hash form, which doesn't read back as itself
+   for a member held open under `close()` or a sealed template with a
+   level beneath (#1163); a list's template that names no declaration,
+   which `hash` pins and `subsume` compares (#1165); `closed` naming
+   the element where the template is a `close()` call (#1166);
+   TypeScript's `trim --check`, which throws on a document that
+   declares a name (#1161); a list's template that reads its key
+   inside a name's body, which the definition leaves open where the
+   name arrives under `close()` and both ports seal (#1169); a
+   recursive name whose use of itself sits eight levels down, which
+   both ports take for a plain one and seal (#1170); a path to a
+   key the data can give, which the export writes as that key's
+   declared schema, sealed or not, with no loss (#1171, for a ruling);
+   and two checks that differ only by a seal, `contains` and `when`
+   among them, which both ports read as one (#1172).
 120. **A call on text over a default a meet folds away.** Raised by
    #1118 while building ruling 113. `upper` refuses a default:
    `x: upper($.p)` over `p: *"a"` is an error in all three, and so it
