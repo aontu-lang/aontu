@@ -340,6 +340,38 @@ func declBodies(start Val) []declBody {
 	return out
 }
 
+// tableNames are the names an emit takes as its table whose bodies are
+// written as a map or a list: each is left as written, as the body of
+// `emit(_, t)` is.
+func tableNames(root Val) map[string]bool {
+	decls := map[string]Val{}
+	declsIn(root, decls, map[Val]bool{})
+	out := map[string]bool{}
+	seen := map[Val]bool{}
+	stack := []Val{root}
+	for 0 < len(stack) {
+		v := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if nil == v || seen[v] {
+			continue
+		}
+		seen[v] = true
+		call, _ := v.(*FuncVal)
+		if n, ok := v.(*NilVal); ok && nil != n.refusedCall {
+			call = n.refusedCall
+		}
+		if nil != call && "emit" == call.name && 1 < len(call.peg) && namedRef(call.peg[1]) {
+			key, _ := call.peg[1].(*RefVal).aliasKey()
+			switch decls[key].(type) {
+			case *MapVal, *ListVal:
+				out[key] = true
+			}
+		}
+		stack = append(stack, partsOf(v)...)
+	}
+	return out
+}
+
 func declsIn(v Val, decls map[string]Val, seen map[Val]bool) {
 	if nil == v || seen[v] {
 		return

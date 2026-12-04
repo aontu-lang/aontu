@@ -39,6 +39,8 @@ type Ctx struct {
 
 	toward *towardData
 
+	tableNames map[string]bool
+
 	// Generation: its container's place, whether it only reads, whether a null was written.
 	at        []string
 	plain     bool

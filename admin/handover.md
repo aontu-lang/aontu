@@ -165,11 +165,18 @@ Each was found on the way to something else, and none is in an issue.
     both engines, even `f: [1]`, where the `emit(_, t)` form and the
     definition bind the hole per node and refuse it. Found by the
     definition's probes for ruling 87; no row.
+    Fixed: ruling 98; both ports leave a body an emit takes as its table
+    as written, as the `emit(_, t)` form's, so the hole binds per node
+    and rows `emit-map-table-hole-*` of `test/spec/gen-emit.tsv` pin it.
 15. **A node path in a named emit table written as a map is `no_path`**
     in both engines, `%T = {match: any, body: [.k]}` with
     `emit([{k: 1}], %T)`, where the `emit(_, t)` form and the definition
     read the node. Found with 14; no row. Whether such a table's node
     paths read the node is the ruling to ask for.
+    Fixed: ruling 99; both ports read the node, as the `emit(_, t)`
+    form does, in rows `emit-map-table-node-path*`, `-nested*` and
+    `-recursive*` of `test/spec/gen-emit.tsv`; a name nothing takes as
+    a table still reads at its own place.
 
 ## The language server, for what follows
 

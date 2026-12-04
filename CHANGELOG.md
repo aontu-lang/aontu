@@ -8,6 +8,25 @@ each change affects.
 
 ## Unreleased
 
+### A named `emit` table written as a map reads as `emit(_, t)` does
+
+Rulings 98 and 99. Both ports. A name an `emit` takes as its table,
+written as a template or a list of them rather than as `emit(_, t)`,
+was read at its own place first. A relative path in a body was
+`no_path` there, so `%T = {match: any, body: [.k]}` with
+`x: emit([{k: 1}], %T)` was an error wherever the emit stood. A hole in
+a body was read there too, so with
+`%T = {match: any, body: [{lim: _, f: filter($.l, min(..lim))}]}`,
+`l: [1, 2, 3]` and `x: emit([2, 3], %T)` each `f` came out `[]` and
+`vet` took any `f`, even `[1]`. Both engines now leave such a body as
+written, as they leave the body of `emit(_, t)`: the first gives
+`[1]`, and in the second the hole binds at each node, so `f` is
+`[2, 3]` and then `[3]`, and `vet` refuses `[1]`. A name nothing takes
+as a table still reads at its own place. Rows `emit-map-table-*` of
+`test/spec/gen-emit.tsv` pin each case beside its `emit(_, t)` twin: in
+`vet` with right and wrong data, with a node path beside a filter,
+inside a generator's template, and nested and recursive.
+
 ### The definition holds `index`, `outer`, a `key()` in a `replace` value and a named table's filter
 
 Rulings 90 and 91. The definition. `index(up)`, a call of `Fn.index` in
