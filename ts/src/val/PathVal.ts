@@ -174,7 +174,7 @@ export function relateText(v: Val): string {
 }
 
 
-// The residuals two meeting path values hold, as one.
+// The residuals that path values hold, met as one.
 function heldOf(ctx: AontuContext, a: Val | undefined, b: Val | undefined): Val | undefined {
   return undefined === a ? b : undefined === b ? a : (a as any).meetHeld(b, ctx)
 }

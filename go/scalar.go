@@ -207,7 +207,7 @@ func heldText(s *ScalarVal) string {
 	return s.heldBy.Canon() + "&"
 }
 
-// heldOf is the residuals two meeting path values hold, as one.
+// heldOf meets the residuals that path values hold, as one.
 func heldOf(ctx *Ctx, a, b *ConstraintVal) (*ConstraintVal, Val) {
 	if nil == a {
 		return b, nil

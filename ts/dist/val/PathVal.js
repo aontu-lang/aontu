@@ -133,7 +133,7 @@ function relateText(v) {
     }
     return relates.map((t) => 'relate(' + t.canon + ')&').sort(keyorder_1.cmpCodePoint).join('');
 }
-// The residuals two meeting path values hold, as one.
+// The residuals that path values hold, met as one.
 function heldOf(ctx, a, b) {
     return undefined === a ? b : undefined === b ? a : a.meetHeld(b, ctx);
 }

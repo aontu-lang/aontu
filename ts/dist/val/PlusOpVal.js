@@ -29,7 +29,6 @@ function isBig(k) {
 // other and from everything else by their own flags. The whole ladder in
 // `operate` dispatches on this and never on `typeof`.
 function opkind(v) {
-    // A path value holding a string constraint has no text yet (decision 23).
     if (!(v?.isVal && v.isScalar) || undefined !== v.heldBy) {
         return undefined;
     }
