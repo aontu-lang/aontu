@@ -8,6 +8,22 @@ each change affects.
 
 ## Unreleased
 
+### A template file's declaration nothing uses is read at each member
+
+Ruling 116 of the language refinement plan, in both ports. A
+declaration's body that nothing uses, in a file used only as a spread's
+template or a generator's template, is read at each member, as a used
+body already was. With `u.aontu` holding `%U = $.zz` and `k: 1`, the
+document `t: {&: @"./u.aontu"}`, `t: {m: {k: 1}}` was
+`{"t": {"m": {"k": 1}}}` in both engines, and is refused `no_path` at
+`$.t.m.%U` in both now, framed at the `$.zz` in the file.
+**A document accepted this way before is now refused** where a member
+lacks the key the body reads. A member that holds it gains no field,
+a template with no members raises nothing, and `each(d, _ & @"./u.aontu")`
+reads the body at each element. The entry document and a file under a
+key read such a body once, as before. Rows `rn-body-unused*` of
+`test/spec/root-paths.tsv` hold both engines to it.
+
 ### A `$` path in a template file's declaration is read at each member
 
 Ruling 107 of the language refinement plan, in both ports. A `$` path in a declaration's body, in a

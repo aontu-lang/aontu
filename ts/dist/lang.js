@@ -1884,21 +1884,30 @@ function landNames(root) {
     landed.sort((a, b) => b[1].length - a[1].length);
     for (const [m, at] of undefined === home ? [] : landed) {
         m.exportKeys = [];
-        const keys = LANDED_KEYS.get(m) ?? m.aliasKeys;
+        const keys = (0, aliasname_1.declaredKeys)(LANDED_KEYS.get(m) ?? m.aliasKeys);
         LANDED_KEYS.delete(m);
         if (0 === keys.length) {
             continue;
         }
         const names = new Map(keys.map((k) => [k, k + aliasname_1.LANDED + at.join(aliasname_1.LANDED)]));
+        const used = new Set();
         eachRef(root, [], (v, place) => {
             const to = names.get(v.aliasKey);
             if (undefined !== to && at.every((seg, i) => seg === place[i])) {
                 v.peg = [to];
+                used.add(to);
             }
         });
         for (const [k, to] of names) {
             const body = m.peg[k];
             delete m.peg[k];
+            // A body nothing uses is still read at each member: the member holds a use of it as a declaration.
+            if (at.includes('&') && !used.has(to)) {
+                const use = new RefVal_1.RefVal({ peg: [to], absolute: true });
+                use.site = body.site;
+                m.peg[(0, aliasname_1.checkKey)(k)] = use;
+                m.aliasKeys.push((0, aliasname_1.checkKey)(k));
+            }
             eachRef(body, [...at, k], placeRootPath);
             (0, Val_1.repathInstance)(body, [to]);
             home.peg[to] = undefined === home.peg[to] ? body :

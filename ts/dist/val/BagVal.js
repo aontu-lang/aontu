@@ -253,8 +253,8 @@ function templateDeclares(bag) {
     if (true !== t?.isMap) {
         return undefined;
     }
-    const named = 0 < t.aliasKeys.length ? (0, aliasname_1.aliasBareName)(t.aliasKeys[0]) :
-        0 < (t.exportKeys ?? []).length ? aliasname_1.EXPORT_DECL_NAME : undefined;
+    const named = (0, aliasname_1.declaredName)(t.aliasKeys) ??
+        (0 < (t.exportKeys ?? []).length ? aliasname_1.EXPORT_DECL_NAME : undefined);
     if (undefined === named) {
         return undefined;
     }

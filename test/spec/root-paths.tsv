@@ -185,6 +185,32 @@ rn-body-template-missing-frame	err	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\
 rn-body-template-conflict	errc	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {k: 1, v: 2}}	scalar_value
 rn-body-template-refs	refs	t: {&: @"__FIXTURES__/rootnames/body.aontu"}\nt: {m: {k: 1}}\nz: $.t.m.v\n	2:6	{"path":["t","m","v"],"reads":[{"file":"","range":{"end":{"character":10,"line":2},"start":{"character":3,"line":2}}}],"writes":[{"file":"","range":{"end":{"character":12,"line":1},"start":{"character":11,"line":1}}},{"file":"__FIXTURES__/body.aontu","range":{"end":{"character":6,"line":0},"start":{"character":5,"line":0}}},{"file":"__FIXTURES__/body.aontu","range":{"end":{"character":5,"line":1},"start":{"character":3,"line":1}}}]}
 
+# A declaration nothing uses in a template's file is read at each member too,
+# as a use would read it; a member that lacks the key it reads is refused at
+# the declaration's name below the member.
+rn-body-unused	gen	t: {&: @"__FIXTURES__/rootnames/unused.aontu"}\nt: {m: {zz: 2}}	{"t":{"m":{"k":1,"zz":2}}}
+rn-body-unused-two	gen	t: {&: @"__FIXTURES__/rootnames/unused.aontu"}\nt: {m: {zz: 2}, n: {zz: 3}}	{"t":{"m":{"k":1,"zz":2},"n":{"k":1,"zz":3}}}
+rn-body-unused-alone	gen	t: {&: @"__FIXTURES__/rootnames/unused.aontu"}	{"t":{}}
+rn-body-unused-missing	errc	t: {&: @"__FIXTURES__/rootnames/unused.aontu"}\nt: {m: {k: 1}}	no_path
+rn-body-unused-missing-path	err	t: {&: @"__FIXTURES__/rootnames/unused.aontu"}\nt: {m: {k: 1}}	Cannot resolve value at path $.t.m.%U
+rn-body-unused-missing-frame	err	t: {&: @"__FIXTURES__/rootnames/unused.aontu"}\nt: {m: {k: 1}}	unused.aontu:1:6
+rn-body-unused-one-missing	errc	t: {&: @"__FIXTURES__/rootnames/unused.aontu"}\nt: {m: {zz: 2}, n: {}}	no_path
+rn-body-unused-one-missing-path	err	t: {&: @"__FIXTURES__/rootnames/unused.aontu"}\nt: {m: {zz: 2}, n: {}}	Cannot resolve value at path $.t.n.%U
+rn-body-unused-nested	gen	a: @"__FIXTURES__/rootnames/unest.aontu"\na: t: {m: {zz: 1}}	{"a":{"t":{"m":{"k":1,"zz":1}}}}
+rn-body-unused-nested-missing	errc	a: @"__FIXTURES__/rootnames/unest.aontu"\na: t: {m: {zz: 1}, n: {}}	no_path
+rn-body-unused-nested-missing-path	err	a: @"__FIXTURES__/rootnames/unest.aontu"\na: t: {m: {zz: 1}, n: {}}	Cannot resolve value at path $.a.t.n.%U
+rn-body-unused-keyed	errc	a: @"__FIXTURES__/rootnames/unused.aontu"	no_path
+rn-body-unused-keyed-path	err	a: @"__FIXTURES__/rootnames/unused.aontu"	Cannot resolve value at path $.%U
+rn-body-unused-keyed-held	gen	a: @"__FIXTURES__/rootnames/unused.aontu"\na: zz: 4	{"a":{"k":1,"zz":4}}
+rn-body-unused-entry	errc	%U = $.zz\nk: 1	no_path
+rn-body-unused-entry-path	err	%U = $.zz\nk: 1	Cannot resolve value at path $.%U
+rn-body-unused-each	gen	x: each([{zz: 1}], _ & @"__FIXTURES__/rootnames/unused.aontu")	{"x":[{"k":1,"zz":1}]}
+rn-body-unused-each-missing	errc	x: each([{a: 1}], _ & @"__FIXTURES__/rootnames/unused.aontu")	no_path
+rn-body-unused-each-missing-path	err	x: each([{a: 1}], _ & @"__FIXTURES__/rootnames/unused.aontu")	Cannot resolve value at path $.x.0.%U
+rn-body-unused-each-missing-frame	err	x: each([{a: 1}], _ & @"__FIXTURES__/rootnames/unused.aontu")	unused.aontu:1:6
+rn-body-unused-each-instance	errc	x: each([{zz: 1}], @"__FIXTURES__/rootnames/unused.aontu")	no_path
+rn-body-unused-each-empty	gen	x: each([], _ & @"__FIXTURES__/rootnames/unused.aontu")	{"x":[]}
+
 # A literal `"&"` key is no template marker and a quoted `"%t"` key is no
 # hoisted name: a file read at either, or as a template under either,
 # resolves where it lands.

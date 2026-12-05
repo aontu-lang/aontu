@@ -2791,6 +2791,14 @@ $ aontu main.aontu
 A member that lacks `k` is refused with `no_path` at that member's
 `v`, framed at the `$.k` in `body.aontu`.
 
+A declaration nothing uses is read at each member too, as a use would
+read it, and adds no field. With `%U = $.zz` and `k: 1` in the
+template's file, a member that lacks `zz` is refused with `no_path` at
+`%U` below that member, such as `$.t.n.%U`, and a template with no
+members raises nothing. A generator's template, as in
+`each(d, _ & @"./u.aontu")`, reads it at each element. Under a key, or
+in the entry document, such a body is read once, where the file lands.
+
 **A declaration may also prefix a value**, and written that way it is
 accepted wherever it sits. `%name = ` in front of any value, to the
 right of a colon or as a list element, declares the name for the

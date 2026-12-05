@@ -39,7 +39,7 @@ import { BagVal, keyTable, templateDeclares, templateKey, undecided } from './Ba
 import { repathInstance, spreadId } from './Val'
 import { cmpCodePoint } from '../keyorder'
 import { bare } from '../rider'
-import { aliasBareName, EXPORT_DECL_NAME } from '../aliasname'
+import { declaredName, EXPORT_DECL_NAME } from '../aliasname'
 import { markSpread } from '../provenance'
 import { joinRelates, relateText } from './PathVal'
 
@@ -134,9 +134,8 @@ class MapVal extends BagVal {
 
   // An `export` answers to the root rule a declaration does.
   aliasDeclarationsAreRooted(ctx: AontuContext): Val | undefined {
-    const named = 0 < this.aliasKeys.length ?
-      aliasBareName(this.aliasKeys[0]) :
-      0 < this.exportKeys.length ? EXPORT_DECL_NAME : undefined
+    const named = declaredName(this.aliasKeys) ??
+      (0 < this.exportKeys.length ? EXPORT_DECL_NAME : undefined)
     if (undefined === named || 0 === this.path.length) {
       return undefined
     }
