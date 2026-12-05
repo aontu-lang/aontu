@@ -8,6 +8,18 @@ each change affects.
 
 ## Unreleased
 
+### `model why` writes a captured address once
+
+Ruling 117 of the plan, in both ports; the handover's finding 21. The
+conjunct of a `path()` call that captures a written address printed the
+capture twice in `model why`: with `a: 1` and `q: path($.a)`, the
+conjunct at `$.q` read `path(path($.a))` where its value is
+`path($.a)`, and a file included at `w` read `path(path($.w.a))`. The
+call's canon is now the address it captured, `path($.a)` and
+`path($.w.a)`, in both engines; the value, canon mode and the hash were
+already right and are unchanged. Rows `why-filed-capture` and
+`why-entry-capture` of `test/spec/why.tsv` hold both engines to it.
+
 ### A template file's declaration nothing uses is read at each member
 
 Ruling 116 of the language refinement plan, in both ports. A
