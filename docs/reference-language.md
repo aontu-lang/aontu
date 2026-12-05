@@ -3305,7 +3305,7 @@ Unary `-` negates a numeric operand exactly. It binds tighter than
 `+`, `&` and `|` (`-1 & integer` is `(-1) & integer`) and, like `+`,
 never narrows the kind and never yields `-0`.
 
-The definition holds `+` as the call `plus`, which `callTerm` and `plusOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) make from the operands' normal forms. Each operand reads through its riders first, then by value, `Val.oneValue`: a term whose arms all hold one value is that value, whatever their ranks and whoever wrote them, and the parent type a lone preference stands for is no arm. Rulings 99 and 113 say so. A lone `*x` then reads as `x`, whatever a meet has narrowed its parent type to, and so does the one preferred arm a meet leaves of a choice: `((*1 | string) & integer) + 1` is `2`. Several defaults of one value read the same way, met or written: `(*1 & *1) + 1`, `(*1 & **1) + 1` and `(*1 | 1) + 1` are each `2`. Arms that differ are a choice still, so `(*1 | integer) + 1` waits, and so does `(**2 & *1) + 1`. A choice the meet or a dead arm settles to one arm reads as that arm, `Decls.argArm`, as it does for every call that reads a value. Two numbers add by `add`'s rules, `Number.binary` in [`spec/Aontu/Arith.lean`](../spec/Aontu/Arith.lean), and a sum no leaf holds is `nil`, an error. A string beside a scalar joins the two texts, a number written as `Number.text` writes it, and an address is the text that spells it, `Val.plusOperand`, so `path($.a) + "/n"` is `"$.a/n"`. Two lists concatenate, `plusOf_lists` and `plusOf_nil_list`, and a list beside a scalar is no sum, `plusOf_list_lit`. Any other pair of operands leaves the `+` waiting: it generates nothing and refuses nothing, so `vet` reads the document as incomplete, and a literal meets it as a pair, `Val.callAt` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean). A sum of an absence waits on `maybe`, which the definition lacks.
+The definition holds `+` as the call `plus`, which `callTerm` and `plusOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) make from the operands' normal forms. Each operand reads through its riders first, then by value, `Val.oneValue`: a term whose arms all hold one value is that value, whatever their ranks and whoever wrote them, and the parent type a lone preference stands for is no arm. Rulings 99 and 113 say so. A lone `*x` then reads as `x`, whatever a meet has narrowed its parent type to, and so does the one preferred arm a meet leaves of a choice: `((*1 | string) & integer) + 1` is `2`. Several defaults of one value read the same way, met or written: `(*1 & *1) + 1`, `(*1 & **1) + 1` and `(*1 | 1) + 1` are each `2`. Arms that differ are a choice still, so `(*1 | integer) + 1` waits, and so does `(**2 & *1) + 1`. A choice the meet or a dead arm settles to one arm reads as that arm, `Decls.argArm`, as it does for every call that reads a value. Two numbers add by `add`'s rules, `Number.binary` in [`spec/Aontu/Arith.lean`](../spec/Aontu/Arith.lean), and a sum no leaf holds is `nil`, an error. A string beside a scalar joins the two texts, a number written as `Number.text` writes it, and an address is the text that spells it, `Val.plusOperand`, so `path($.a) + "/n"` is `"$.a/n"`, where an address met with a string constraint is a meet, which has none, so `(path($.a) & len(3)) + "/n"` waits, as in both engines. Two lists concatenate, `plusOf_lists` and `plusOf_nil_list`, and a list beside a scalar is no sum, `plusOf_list_lit`. Any other pair of operands leaves the `+` waiting: it generates nothing and refuses nothing, so `vet` reads the document as incomplete, and a literal meets it as a pair, `Val.callAt` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean). A sum of an absence waits on `maybe`, which the definition lacks.
 
 ## Functions
 
@@ -5102,13 +5102,14 @@ empty segment (`"a..b"`), a broken `$` spelling) refuses at the call
 `path` with no argument is the path **kind**: the set of all path
 values. It is its own kind directly under `any`, not a kind of
 `string`: `string & path($.a)` refuses (`no_scalar_unify`), though the
-string constraints (`re`, `len`) still read a path's spelling. The kind
+string constraints (`re`, `len`) still read the spelling of each address
+a path value admits (rule 4 below). The kind
 does **not** promote either: `path & "$.a"` refuses (`no_scalar_unify`)
 exactly as `integer & "x"` does, because outside the `path(...)` call a
 string never becomes a path.
 
 Everything else about a path value is what scalars already do, made
-precise by three rules:
+precise by four rules:
 
 1. **Meets are syntactic, by the prefix rule.** Two path values meet
    when one spells a *prefix* of the other (the same anchor, the
@@ -5128,6 +5129,24 @@ precise by three rules:
    string; its canonical form is the call (`path($.a.b)`), which
    reparses to the same value: the call form is the literal syntax
    for this kind.
+4. **A string constraint holds of each address.** A string constraint
+   (`min`, `max`, `above` and `below` with a string end, `len`, `re`,
+   `format`, and `neq` with a path value as its end) or a trial
+   (`must`, `nof`, `when`) met with a path value holds of each address
+   the value admits, by its spelling, so every order of the meets
+   answers alike: `above("$.a") & path($.a) & path($.a.b)` is
+   `"$.a.b"`, as `path($.a.b) & path($.a) & above("$.a")` is. The
+   value holds it until it generates, and canon writes it before the
+   call: `path($.a) & len(3)` is
+   `len(integer&min(3)&max(3))&path($.a)`. Until then the value has no
+   text, so `+` and `join` wait on it and an `emit` replacement refuses
+   it (`replace_value`): `(path($.a) & len(3)) + "/n"` is
+   `incomplete`. Generation reads the address the value spells. Where
+   the constraint or the trial refuses it, the value generates nothing
+   and the verdict is `incomplete`, whether a longer address could pass
+   or none could, as `max("$.a") & path($.b)` can't, and a trial's
+   message is never reported. A domain the path is not in still
+   refuses at the meet: `min(1) & path($.a)` is `constraint`.
 
 The kind settles inside `type()` bodies, which a `relate` cannot
 (see [Checked links](#checked-links-relatet)), so a vocabulary can
@@ -5163,11 +5182,9 @@ passes, in every order of the meets, so `len(3) & path($.a)` is
 `"$.a"`. Where it doesn't, the meet generates nothing and the verdict is
 `incomplete`, whether a longer address could pass or none could, as
 `max("$.a") & path($.b)` can't. A trial that refuses the address reads
-alike, so `path($.a) & must(len(5))` is `incomplete` too. Both engines
-read the one address the value spells when the two meet, so where it
-doesn't pass they refuse it, and their answer depends on the order of
-the meets, which [#474](https://github.com/aontu-lang/aontu/issues/474)
-tracks; a trial that refuses it they read as `invalid`.
+alike, so `path($.a) & must(len(5), "m")` is `incomplete` too, as in
+both engines. The definition's `neq` takes numbers and strings as its
+ends, never a path value.
 
 Pinned by [`test/spec/path.tsv`](../test/spec/path.tsv).
 

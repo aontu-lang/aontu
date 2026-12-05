@@ -8,6 +8,51 @@ each change affects.
 
 ## Unreleased
 
+### A string constraint holds of each address a path value admits
+
+#474, decision 23 of the definition's design note and its two rulings
+of 2026-10-24, in both ports. Closes #474. A string constraint (`min`,
+`max`, `above` and `below` with a string end, `len`, `re`, `format`,
+and `neq` with a path value as its end) or a trial (`must`, `nof`,
+`when`) met with a path value holds of each address the value admits,
+by that address's spelling, so every order of the meets answers alike.
+Both ports hold it on the path value until the value generates, meet
+two such residuals where two path values meet by the prefix rule, and
+write it in canon before the call: `path & len(3) & path($.a)` is
+`len(integer&min(3)&max(3))&path($.a)`. Generation reads the address
+the value spells.
+
+| Document | Both ports before | Now |
+|---|---|---|
+| `d: path($.a.b) & path($.a) & above("$.a")` | `"$.a.b"` | `"$.a.b"` |
+| `d: above("$.a") & path($.a) & path($.a.b)` | `constraint` | `"$.a.b"` |
+| `d: len(5) & path($.a) & path($.a.b)` | `"$.a.b"` | `"$.a.b"` |
+| `d: {x: len(5) & path($.a)} & {x: path($.a.b)}` | `constraint` at `$.d.x` | `{"x": "$.a.b"}` |
+| `d: neq(path($.a)) & path($.a.b)` | `"$.a.b"` | `"$.a.b"` |
+| `d: path($.a) & path($.a.b) & neq(path($.a))` | `constraint` | `"$.a.b"` |
+
+**A schema refused this way before now reads as `incomplete`.** Where
+the constraint or the trial refuses the address the value spells, the
+value generates nothing, whether or not a longer address could pass:
+`mapval_no_gen` in a map, `listval_no_gen` in a list and `no_gen` at
+the root, and a trial's message is never reported. So
+`max("$.a") & path($.b)` and `re("^y$") & path($.a)`, an `error` in
+both ports, and `path($.a) & must(len(5), "m")`, which both read as
+`invalid`, are each `incomplete`, as the definition reads them. A
+domain the path is not in still refuses at the meet:
+`min(1) & path($.a)` is `constraint`. **A held value has no text until
+it generates**, as the definition's meet has none: `+` and `join` wait
+on it and an `emit` replacement refuses it `replace_value`, so
+`(path($.a) & len(3)) + "/n"`, `"$.a/n"` in both ports before, is
+`incomplete`. Subsumption leaves a held value undecided, except under
+a prefix that holds nothing and against itself. The rows `spell-*`,
+`canon-spell-*`, `vet-spell-*` and the subsumption rows over a held
+value in `test/spec/path.tsv`, `join-held-*` in
+`test/spec/gen-join.tsv` and `emit-replace-value-held-*` in
+`test/spec/gen-emit.tsv`, and the definition's rows ks14 on of
+`test/spec/def-gen.tsv` and ks9 on of `test/spec/def-verdict.tsv`,
+hold both engines to it.
+
 ### `model why` writes a captured address once
 
 Ruling 117 of the plan, in both ports; the handover's finding 21. The

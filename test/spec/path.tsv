@@ -176,6 +176,18 @@ spell-bounds-meet-empty-on-two-paths	errc	d: {x: min("$.b") & path($.a)} & {x: m
 spell-number-bound-refuses-at-the-meet	errc	d: path($.a) & min(1)	constraint
 spell-unique-refuses-at-the-meet	errc	d: path($.a) & unique()	constraint
 spell-paths-still-conflict	errc	d: path($.a) & len(5) & path($.b)	scalar_value
+# A value that holds a string constraint or a trial has no text until it
+# generates, as the definition's meet has none, so `+` waits on it, and
+# `join` and an `emit` replacement read it so too (gen-join.tsv,
+# gen-emit.tsv). The path kind holds nothing.
+spell-plus-waits	errc	a: {}\nx: (path($.a) & len(3)) + "/n"	mapval_no_gen
+spell-plus-waits-right	errc	a: {}\nx: "n/" + (len(3) & path($.a))	mapval_no_gen
+spell-plus-waits-on-a-refused-address	errc	a: {}\nx: (path($.a) & len(5)) + "/n"	mapval_no_gen
+spell-plus-waits-on-a-trial	errc	a: {}\nx: (path($.a) & must(len(5), "m")) + "/n"	mapval_no_gen
+spell-plus-waits-beside-a-number	errc	a: {}\nx: (len(3) & path($.a)) + 0d2	mapval_no_gen
+spell-plus-two-held-wait	errc	a: {}\nx: (path($.a) & len(3)) + (path($.a) & max("$.b"))	mapval_no_gen
+spell-plus-waits-through-a-path	errc	a: {}\np: path($.a) & len(3)\nx: $.p + "/n"	mapval_no_gen
+spell-plus-of-the-kind	gens	a: {}\nx: (path & path($.a)) + "/n"	{"a":{},"x":"$.a/n"}
 canon-spell-len	canon	d: path($.a) & len(3)	{"d":len(integer&min(3)&max(3))&path($.a)}
 canon-spell-len-first	canon	d: len(3) & path($.a)	{"d":len(integer&min(3)&max(3))&path($.a)}
 canon-spell-drops-the-kind	canon	d: path & len(3) & path($.a)	{"d":len(integer&min(3)&max(3))&path($.a)}
@@ -194,6 +206,7 @@ canon-spell-two-held-meet-reversed	canon	d: {x: max("$.z") & path($.a.b)} & {x: 
 canon-spell-same-held-once	canon	d: {x: len(5) & path($.a)} & {x: len(5) & path($.a)}	{"d":{"x":len(integer&min(5)&max(5))&path($.a)}}
 canon-spell-arms-stay-two	canon	d: (len(5) & path($.a)) | path($.a)	{"d":len(integer&min(5)&max(5))&path($.a)|path($.a)}
 canon-spell-link	canon	a: {b: {}}, d: relate() & len(5) & path($.a) & path($.a.b)	{"a":{"b":{}},"d":relate()&len(integer&min(5)&max(5))&path($.a.b)}
+canon-spell-plus-waits	canon	a: {}\nx: (path($.a) & len(3)) + "/n"	{"a":{},"x":path($.a)&len(integer&min(3)&max(3))+"/n"}
 vet-spell-refused-reads-incomplete	verdict	v: {x: above("$.a") & path($.a)}	v: {}	{"verdict":"incomplete"}
 vet-spell-refused-reads-incomplete-no-fill	verdict	v: {x: above("$.a") & path($.a)}	v: {}	{"verdict":"incomplete","opts":{"noFill":true}}
 vet-spell-refused-reads-valid-partial	verdict	v: {x: above("$.a") & path($.a)}	v: {}	{"verdict":"valid","opts":{"partial":true}}
@@ -210,6 +223,10 @@ vet-spell-across-two-maps	verdict	v: {x: {y: len(5) & path($.a)} & {y: path($.a.
 vet-spell-refused-stalls-the-map	verdict	v: {x: path($.a) & len(5), y: must(len(3), "q")}	v: {y: []}	{"verdict":"incomplete"}
 vet-spell-data-writes-a-string	verdict	v: {x: path($.a) & len(5)}	v: {x: "$.a"}	{"verdict":"invalid"}
 vet-spell-bounds-meet-empty	verdict	v: {x: min("$.b") & path($.a) & max("$.a")}	v: {}	{"verdict":"error"}
+vet-spell-plus-waits	verdict	a: {}\nx: (path($.a) & len(3)) + "/n"	a: {}, x: "$.a/n"	{"verdict":"incomplete"}
+vet-spell-plus-waits-no-fill	verdict	a: {}\nx: (path($.a) & len(3)) + "/n"	a: {}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-spell-plus-waits-partial	verdict	a: {}\nx: (path($.a) & len(3)) + "/n"	a: {}	{"verdict":"valid","opts":{"partial":true}}
+vet-spell-plus-refused	verdict	a: {}\nx: (path($.a) & len(5)) + "/n"	a: {}	{"verdict":"incomplete"}
 # A trial that refuses the address reports what generation reports.
 vet-spell-must-message-unreported	vet	x: path($.a) & must(len(5), "m")	{}	{"findings":[{"class":"incomplete","code":"mapval_no_gen","path":"$.x","pointer":"/x","severity":"error","sites":[{"col":4,"file":"schema","len":4,"role":"schema","row":1,"src":"path","value":"must(len(integer&min(5)&max(5)),\\"m\\")&path($.a)"}]}],"truncated":false,"verdict":"incomplete"}
 # Subsumption reads the addresses a held value admits: a prefix holding

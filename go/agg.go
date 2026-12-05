@@ -79,7 +79,7 @@ const (
 // therefore that value's kind too.
 func joinTextOf(v Val) (string, bool) {
 	sv, ok := unpref(v).(*ScalarVal)
-	if !ok {
+	if !ok || nil != sv.heldBy {
 		return "", false
 	}
 	switch sv.kind {

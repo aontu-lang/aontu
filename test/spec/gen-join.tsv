@@ -64,6 +64,14 @@ join-exact-integer-digits	gens	o:join([1152921504606846976],",")\n	{"o":"1152921
 # A pref member contributes its preferred value, and therefore its kind.
 join-pref-member	gens	o:join([pref(1),pref(2)],"-")\n	{"o":"1-2"}
 
+# ---- a path value ----
+# A path value that holds a string constraint or a trial has no text
+# yet, as `+` reads it (path.tsv), so the call waits on it.
+join-held-path-member-waits	errc	a: {}\nx: join([path($.a) & len(3), "n"], "/")	mapval_no_gen
+join-held-path-member-refused-waits	errc	a: {}\nx: join([path($.a) & len(5), "n"], "/")	mapval_no_gen
+join-held-path-trial-waits	errc	a: {}\nx: join([path($.a) & must(len(5), "m"), "n"], "/")	mapval_no_gen
+vet-join-held-path-member-waits	verdict	a: {}\nx: join([path($.a) & len(3), "n"], "/")	a: {}, x: "$.a/n"	{"verdict":"incomplete"}
+
 # ---- composition ----
 join-of-pick	gens	r:[{n:a},{n:b}]\no:join(pick($.r,n),",")\n	{"o":"a,b","r":[{"n":"a"},{"n":"b"}]}
 join-of-each	gens	m:{x:1,y:2}\no:join(each($.m,_ & integer),"+")\n	{"m":{"x":1,"y":2},"o":"1+2"}
