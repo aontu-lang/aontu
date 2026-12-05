@@ -19,7 +19,7 @@
 # the one conversion, so the kind does not promote and relate() refuses
 # a string address outright. `path` is its own kind directly under
 # `any`, so `string` refuses a path value, while the string constraints
-# (`re`, `len`) still read its spelling.
+# (`re`, `len`) still read the spelling of each address it admits.
 #
 # A path value is DATA: existence is relate()'s contract, not the
 # value's -- `path($.nope)` generates. `path($.a) & relate()` is the
@@ -101,11 +101,127 @@ length-admits-a-path	gens	a:{} d: path($.a) & len(3)	{"a":{},"d":"$.a"}
 # --- neq over paths: exclusion identity is kind AND spelling ---------
 # `neq(path($.a))` excludes exactly that address -- never a plain
 # string that happens to spell it, which is the path-or-string distinction
-# stated as a constraint.
-neq-path-excludes-the-address	errc	a:1 x: neq(path($.a)) & path($.a)	constraint
+# stated as a constraint. The address it excludes reads `incomplete`, as
+# the next section has every refused address read.
+neq-path-excludes-the-address	errc	a:1 x: neq(path($.a)) & path($.a)	mapval_no_gen
 neq-path-ignores-a-string-spelling	gens	a:1 x: neq(path($.a)) & "$.a"	{"a":1,"x":"$.a"}
 neq-path-admits-another-address	gens	a:1 b:1 x: neq(path($.a)) & path($.b)	{"a":1,"b":1,"x":"$.b"}
 neq-path-exclusions-dedup	gens	a:1 b:1 x: neq(path($.a)) & neq(path($.a)) & path($.b)	{"a":1,"b":1,"x":"$.b"}
+
+# --- A string constraint holds of each address ----------------------
+# (decision 23 of sketch/DEFINITION.0.md section 7). `path(p)` is every
+# address `p` opens, so a string constraint (`min`, `max`, `above`,
+# `below`, `len`, `re`, `format`, `neq` with path values as its ends) or
+# a trial (`must`, `nof`, `when`) met with a path value holds of each
+# address by its spelling, and every order of the meets answers alike.
+# The value holds it until the path settles, and canon writes both.
+# Generation reads the address the value spells: one the constraint
+# refuses reads `incomplete` -- `mapval_no_gen` in a map,
+# `listval_no_gen` in a list, `no_gen` at the root -- whether or not a
+# longer one could pass, and a trial that refuses it reads the same,
+# its message never reported. A domain or a kind the path is not in
+# still refuses at the meet.
+spell-above-after-the-prefix-meet	gens	d: path($.a.b) & path($.a) & above("$.a")	{"d":"$.a.b"}
+spell-above-before-the-prefix-meet	gens	d: above("$.a") & path($.a) & path($.a.b)	{"d":"$.a.b"}
+spell-above-between-the-paths	gens	d: path($.a) & above("$.a") & path($.a.b)	{"d":"$.a.b"}
+spell-above-in-a-group	gens	d: path($.a.b) & (path($.a) & above("$.a"))	{"d":"$.a.b"}
+spell-len-in-a-flat-meet	gens	d: len(5) & path($.a) & path($.a.b)	{"d":"$.a.b"}
+spell-len-across-two-maps	gens	d: {x: len(5) & path($.a)} & {x: path($.a.b)}	{"d":{"x":"$.a.b"}}
+spell-len-across-two-maps-reversed	gens	d: {x: path($.a.b)} & {x: len(5) & path($.a)}	{"d":{"x":"$.a.b"}}
+spell-neq-before-the-longer	gens	d: neq(path($.a)) & path($.a.b)	{"d":"$.a.b"}
+spell-neq-after-the-prefix-meet	gens	d: path($.a) & path($.a.b) & neq(path($.a))	{"d":"$.a.b"}
+spell-neq-before-the-prefix-meet	gens	d: neq(path($.a)) & path($.a) & path($.a.b)	{"d":"$.a.b"}
+spell-neq-refuses-the-settled-address	errc	d: neq(path($.a.b)) & path($.a) & path($.a.b)	mapval_no_gen
+spell-above-refuses-the-address	errc	d: above("$.a") & path($.a)	mapval_no_gen
+spell-max-refuses-every-address	errc	d: max("$.a") & path($.b)	mapval_no_gen
+spell-re-refuses-every-address	errc	d: re("^y$") & path($.a)	mapval_no_gen
+spell-min-refuses-the-address	errc	d: min("$.b") & path($.a)	mapval_no_gen
+spell-below-refuses-the-settled-address	errc	d: path($.a) & below("$.a.b") & path($.a.b)	mapval_no_gen
+spell-len-refuses-the-address	errc	d: path($.a) & len(5)	mapval_no_gen
+spell-len-bound-refuses-the-address	errc	d: path($.a) & len(max(2))	mapval_no_gen
+spell-format-refuses-the-address	errc	d: format("email") & path($.a)	mapval_no_gen
+spell-refused-after-the-prefix-meet	errc	d: path($.a) & path($.a.b) & above("$.a.b")	mapval_no_gen
+spell-kind-and-len-refuse-the-address	errc	d: path & len(5) & path($.a)	mapval_no_gen
+spell-kind-and-len-pass	gens	d: path & len(3) & path($.a)	{"d":"$.a"}
+spell-must-refuses-the-address	errc	d: path($.a) & must(len(5), "m")	mapval_no_gen
+spell-nof-refuses-the-address	errc	d: path($.a) & nof(1, len(5))	mapval_no_gen
+spell-when-refuses-the-address	errc	d: path($.a) & when(len(3), len(5))	mapval_no_gen
+spell-when-else-refuses-the-address	errc	d: path($.a) & when(len(5), len(5), len(4))	mapval_no_gen
+spell-trials-each-read	errc	d: path($.a) & must(len(3), "m") & must(len(5), "n")	mapval_no_gen
+spell-must-passes	gens	d: path($.a) & must(len(3), "m")	{"d":"$.a"}
+spell-must-passes-the-longer	gens	d: must(len(5), "m") & path($.a) & path($.a.b)	{"d":"$.a.b"}
+spell-must-over-a-bound	gens	d: path($.a) & must(above("$.a"), "m") & path($.a.b)	{"d":"$.a.b"}
+spell-nof-passes-the-longer	gens	d: path($.a) & nof(1, len(5)) & path($.a.b)	{"d":"$.a.b"}
+spell-nof-of-none	gens	d: path($.a) & nof(0, len(5))	{"d":"$.a"}
+spell-when-passes-the-longer	gens	d: when(len(3), len(5)) & path($.a) & path($.a.b)	{"d":"$.a.b"}
+spell-when-else-passes	gens	d: path($.a) & when(len(5), len(5), len(3))	{"d":"$.a"}
+spell-refused-in-a-list	errc	d: [path($.a) & len(5)]	listval_no_gen
+spell-refused-at-the-root	errc	path($.a) & len(5)	no_gen
+spell-refused-in-a-closed-map	errc	d: close({x: path($.a) & len(5)})	mapval_required
+spell-refused-stalls-the-map	errc	d: {x: path($.a) & len(5), y: 1}	mapval_no_gen
+spell-refused-optional-is-absent	gens	d: {x?: path($.a) & len(5)}	{"d":{}}
+spell-refused-arm-leaves-two	errc	d: (path($.a) & above("$.a")) | 1	disjunct_no_gen
+spell-refused-arm-beside-a-default	gens	d: (path($.a) & above("$.a")) | *1	{"d":1}
+spell-held-and-bare-arms-stay-two	errc	d: (len(5) & path($.a)) | path($.a)	disjunct_no_gen
+spell-in-a-list-passes-the-longer	gens	d: [len(5) & path($.a) & path($.a.b)]	{"d":["$.a.b"]}
+spell-relative	gens	x: {a: {b: {}}, d: len(4) & path(.a) & path(.a.b)}	{"x":{"a":{"b":{}},"d":".a.b"}}
+spell-relative-bound	gens	d: max(".b") & path(.a)	{"d":".a"}
+spell-link-passes-the-longer	gens	a: {b: {}}, d: relate() & len(5) & path($.a) & path($.a.b)	{"a":{"b":{}},"d":"$.a.b"}
+spell-link-refuses-the-address	errc	a: {}, d: relate() & len(5) & path($.a)	mapval_no_gen
+spell-bounds-from-two-maps	gens	d: {x: min("$.a") & path($.a)} & {x: max("$.b") & path($.a.b)}	{"d":{"x":"$.a.b"}}
+spell-below-passes-the-longer	gens	d: below("$.b") & path($.a) & path($.a.c)	{"d":"$.a.c"}
+spell-max-at-the-longer	gens	d: path($.a.b) & max("$.a.b") & path($.a)	{"d":"$.a.b"}
+spell-bounds-meet-empty	errc	d: {x: min("$.b") & path($.a)} & {x: max("$.a")}	constraint
+spell-bounds-meet-empty-on-two-paths	errc	d: {x: min("$.b") & path($.a)} & {x: max("$.a") & path($.a)}	constraint
+spell-number-bound-refuses-at-the-meet	errc	d: path($.a) & min(1)	constraint
+spell-unique-refuses-at-the-meet	errc	d: path($.a) & unique()	constraint
+spell-paths-still-conflict	errc	d: path($.a) & len(5) & path($.b)	scalar_value
+canon-spell-len	canon	d: path($.a) & len(3)	{"d":len(integer&min(3)&max(3))&path($.a)}
+canon-spell-len-first	canon	d: len(3) & path($.a)	{"d":len(integer&min(3)&max(3))&path($.a)}
+canon-spell-drops-the-kind	canon	d: path & len(3) & path($.a)	{"d":len(integer&min(3)&max(3))&path($.a)}
+canon-spell-trial	canon	d: path($.a) & must(len(5), "m")	{"d":must(len(integer&min(5)&max(5)),"m")&path($.a)}
+canon-spell-trials-in-order	canon	d: path($.a) & must(len(3), "m") & must(len(5), "n")	{"d":must(len(integer&min(3)&max(3)),"m")&must(len(integer&min(5)&max(5)),"n")&path($.a)}
+canon-spell-same-trial-once	canon	d: must(len(3), "m") & path($.a) & must(len(3), "m") & path($.a)	{"d":must(len(integer&min(3)&max(3)),"m")&path($.a)}
+canon-spell-bounds	canon	d: path($.a) & max("$.b") & min("$.a")	{"d":min("$.a")&max("$.b")&path($.a)}
+canon-spell-pattern	canon	d: path($.a) & re("^[$]")	{"d":re("^[$]")&path($.a)}
+canon-spell-format	canon	d: path($.a) & format("email")	{"d":format("email")&path($.a)}
+canon-spell-neq	canon	d: path($.a) & neq(path($.a))	{"d":neq(path($.a))&path($.a)}
+canon-spell-neq-rides-the-prefix-meet	canon	d: neq(path($.a)) & path($.a) & path($.a.b)	{"d":neq(path($.a))&path($.a.b)}
+canon-spell-rides-the-prefix-meet	canon	d: {x: len(5) & path($.a)} & {x: path($.a.b)}	{"d":{"x":len(integer&min(5)&max(5))&path($.a.b)}}
+canon-spell-rides-the-prefix-meet-reversed	canon	d: {x: path($.a.b)} & {x: len(5) & path($.a)}	{"d":{"x":len(integer&min(5)&max(5))&path($.a.b)}}
+canon-spell-two-held-meet	canon	d: {x: must(len(5), "m") & path($.a)} & {x: max("$.z") & path($.a.b)}	{"d":{"x":max("$.z")&must(len(integer&min(5)&max(5)),"m")&path($.a.b)}}
+canon-spell-two-held-meet-reversed	canon	d: {x: max("$.z") & path($.a.b)} & {x: must(len(5), "m") & path($.a)}	{"d":{"x":max("$.z")&must(len(integer&min(5)&max(5)),"m")&path($.a.b)}}
+canon-spell-same-held-once	canon	d: {x: len(5) & path($.a)} & {x: len(5) & path($.a)}	{"d":{"x":len(integer&min(5)&max(5))&path($.a)}}
+canon-spell-arms-stay-two	canon	d: (len(5) & path($.a)) | path($.a)	{"d":len(integer&min(5)&max(5))&path($.a)|path($.a)}
+canon-spell-link	canon	a: {b: {}}, d: relate() & len(5) & path($.a) & path($.a.b)	{"a":{"b":{}},"d":relate()&len(integer&min(5)&max(5))&path($.a.b)}
+vet-spell-refused-reads-incomplete	verdict	v: {x: above("$.a") & path($.a)}	v: {}	{"verdict":"incomplete"}
+vet-spell-refused-reads-incomplete-no-fill	verdict	v: {x: above("$.a") & path($.a)}	v: {}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-spell-refused-reads-valid-partial	verdict	v: {x: above("$.a") & path($.a)}	v: {}	{"verdict":"valid","opts":{"partial":true}}
+vet-spell-max-refuses-every-address	verdict	v: {x: max("$.a") & path($.b)}	v: {}	{"verdict":"incomplete"}
+vet-spell-re-refuses-every-address	verdict	v: {x: re("^y$") & path($.a)}	v: {}	{"verdict":"incomplete"}
+vet-spell-must-refuses-the-address	verdict	v: {x: path($.a) & must(len(5), "m")}	v: {}	{"verdict":"incomplete"}
+vet-spell-nof-refuses-the-address	verdict	v: {x: path($.a) & nof(1, len(5))}	v: {}	{"verdict":"incomplete"}
+vet-spell-when-refuses-the-address	verdict	v: {x: path($.a) & when(len(3), len(5))}	v: {}	{"verdict":"incomplete"}
+vet-spell-refused-in-a-list	verdict	v: {x: [path($.a) & len(5)]}	v: {}	{"verdict":"incomplete"}
+vet-spell-refused-optional-is-absent	verdict	v: {x?: path($.a) & len(5)}	v: {}	{"verdict":"valid"}
+vet-spell-passes-the-longer	verdict	v: {x: above("$.a") & path($.a) & path($.a.b)}	v: {}	{"verdict":"valid"}
+vet-spell-passes-the-longer-no-fill	verdict	v: {x: above("$.a") & path($.a) & path($.a.b)}	v: {}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-spell-across-two-maps	verdict	v: {x: {y: len(5) & path($.a)} & {y: path($.a.b)}}	v: {}	{"verdict":"valid"}
+vet-spell-refused-stalls-the-map	verdict	v: {x: path($.a) & len(5), y: must(len(3), "q")}	v: {y: []}	{"verdict":"incomplete"}
+vet-spell-data-writes-a-string	verdict	v: {x: path($.a) & len(5)}	v: {x: "$.a"}	{"verdict":"invalid"}
+vet-spell-bounds-meet-empty	verdict	v: {x: min("$.b") & path($.a) & max("$.a")}	v: {}	{"verdict":"error"}
+# A trial that refuses the address reports what generation reports.
+vet-spell-must-message-unreported	vet	x: path($.a) & must(len(5), "m")	{}	{"findings":[{"class":"incomplete","code":"mapval_no_gen","path":"$.x","pointer":"/x","severity":"error","sites":[{"col":4,"file":"schema","len":4,"role":"schema","row":1,"src":"path","value":"must(len(integer&min(5)&max(5)),\\"m\\")&path($.a)"}]}],"truncated":false,"verdict":"incomplete"}
+# Subsumption reads the addresses a held value admits: a prefix holding
+# nothing subsumes it, as a value subsumes itself, and no rule decides
+# the other pairs.
+subsume-prefix-over-a-held-value	subsume	d: path($.a)	d: len(5) & path($.a)	{"findings":[],"verdict":"subsumes"}
+subsume-prefix-over-a-held-longer	subsume	d: path($.a)	d: len(5) & path($.a.b)	{"findings":[],"verdict":"subsumes"}
+subsume-held-over-itself	subsume	d: len(5) & path($.a)	d: len(5) & path($.a)	{"findings":[],"verdict":"subsumes"}
+subsume-held-over-a-longer-path	subsume	d: len(5) & path($.a)	d: path($.a.b)	{"findings":[{"actual":"path($.a.b)","class":"compat","code":"sub_no_witness","expected":"len(integer&min(5)&max(5))&path($.a)","message":"no failing case is found, and no rule decides the pair","path":"$.d","severity":"error","sites":[{"col":13,"file":"general","len":4,"role":"general","row":1,"src":"path","value":"len(integer&min(5)&max(5))&path($.a)"},{"col":4,"file":"specific","len":4,"role":"specific","row":1,"src":"path","value":"path($.a.b)"}]}],"verdict":"undecided"}
+subsume-held-over-another-held	subsume	d: len(5) & path($.a)	d: len(3) & path($.a)	{"findings":[{"actual":"len(integer&min(3)&max(3))&path($.a)","class":"compat","code":"sub_no_witness","expected":"len(integer&min(5)&max(5))&path($.a)","message":"no failing case is found, and no rule decides the pair","path":"$.d","severity":"error","sites":[{"col":13,"file":"general","len":4,"role":"general","row":1,"src":"path","value":"len(integer&min(5)&max(5))&path($.a)"},{"col":13,"file":"specific","len":4,"role":"specific","row":1,"src":"path","value":"len(integer&min(3)&max(3))&path($.a)"}]}],"verdict":"undecided"}
+subsume-constraint-over-a-held-value	subsume	d: len(5)	d: len(5) & path($.a)	{"findings":[{"actual":"len(integer&min(5)&max(5))&path($.a)","class":"compat","code":"sub_no_witness","expected":"len(integer&min(5)&max(5))","message":"no failing case is found, and no rule decides the pair","path":"$.d","severity":"error","sites":[{"col":4,"file":"general","len":3,"role":"general","row":1,"src":"len","value":"len(integer&min(5)&max(5))"},{"col":13,"file":"specific","len":4,"role":"specific","row":1,"src":"path","value":"len(integer&min(5)&max(5))&path($.a)"}]}],"verdict":"undecided"}
+subsume-another-path-over-a-held-value	subsume	d: path($.b)	d: len(5) & path($.a)	{"findings":[{"actual":"len(integer&min(5)&max(5))&path($.a)","class":"compat","code":"sub_no_witness","expected":"path($.b)","message":"no failing case is found, and no rule decides the pair","path":"$.d","severity":"error","sites":[{"col":4,"file":"general","len":4,"role":"general","row":1,"src":"path","value":"path($.b)"},{"col":13,"file":"specific","len":4,"role":"specific","row":1,"src":"path","value":"len(integer&min(5)&max(5))&path($.a)"}]}],"verdict":"undecided"}
 
 # --- Where a string argument is the constraint's own MATERIAL -- a
 # --- re() pattern, a must() message -- a path value stays refused:

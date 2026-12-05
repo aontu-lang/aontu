@@ -66,7 +66,7 @@ rel-over-linked-copy	gens	a: {}\ns: {d: relate() & [path($.a)]}\nt: $.s.d & rela
 # A spread that can hold a container keeps its elements as they come.
 rel-held-meets-the-list	errc	sa: {}\ns: {d: relate() & re("sa$") & [path($.sa)]}	constraint
 rel-spread-holds-each-leaf	gens	sa: {}\ns: {d: relate() & [&: re("sa$"), path($.sa)]}	{"s":{"d":["$.sa"]},"sa":{}}
-rel-spread-refuses-a-leaf	errc	qa: {}\ns: {d: relate() & [&: re("sa$"), path($.qa)]}	constraint
+rel-spread-refuses-a-leaf	errc	qa: {}\ns: {d: relate() & [&: re("sa$"), path($.qa)]}	listval_no_gen
 rel-spread-flows-a-later-leaf	gens	sa: {}\ns: {d: relate({k:1}) & [&: re("sa$")]}\ns: {d: [path($.sa)]}	{"s":{"d":["$.sa"]},"sa":{"k":1}}
 rel-spread-flows-a-later-member	gens	sa: {}\ns: {d: relate({k:1}) & {&: re("sa$")}}\ns: {d: {x: path($.sa)}}	{"s":{"d":{"x":"$.sa"}},"sa":{"k":1}}
 rel-spread-links-a-later-leaf	errc	sa: {}\ns: {d: [path($.nosa)]}\ns: {d: relate({k:1}) & [&: re("sa$")]}	rel_unresolved

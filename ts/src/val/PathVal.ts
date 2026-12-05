@@ -174,6 +174,12 @@ export function relateText(v: Val): string {
 }
 
 
+// The residuals two meeting path values hold, as one.
+function heldOf(ctx: AontuContext, a: Val | undefined, b: Val | undefined): Val | undefined {
+  return undefined === a ? b : undefined === b ? a : (a as any).meetHeld(b, ctx)
+}
+
+
 export function prefixMeet(a: string, b: string): string | undefined {
   const pa = parseAddress(a) as Address
   const pb = parseAddress(b) as Address
@@ -217,6 +223,8 @@ export function linkAt(
 
 class PathVal extends ScalarVal {
   isPath = true
+  // What reads the spelling, held until the path settles.
+  heldBy?: Val
 
   constructor(
     spec: ValSpec,
@@ -236,6 +244,10 @@ class PathVal extends ScalarVal {
       if (undefined === merged) {
         return makeNilErr(ctx, 'scalar_value', this, peer)
       }
+      const heldBy = heldOf(ctx, this.heldBy, p.heldBy)
+      if (true === heldBy?.isNil) {
+        return heldBy as Val
+      }
       // Of one address met twice, the side a link made keeps the edge.
       let out = merged !== this.peg || (merged === p.peg
         && undefined === this.link && undefined !== p.link) ? p : this
@@ -248,16 +260,19 @@ class PathVal extends ScalarVal {
         propagateMarks(other, moved)
         propagateMarks(out, moved)
         moved.site = out.site
+        moved.heldBy = heldBy
         return moved
       }
       const flows = joinFlows(out.flows, other.flows)
       const relates = joinRelates(out.relates, other.relates)
       const relroot = true === out.relroot || true === other.relroot
-      if (flows !== out.flows || relates !== out.relates || relroot !== (true === out.relroot)) {
+      if (flows !== out.flows || relates !== out.relates || relroot !== (true === out.relroot)
+        || heldBy !== out.heldBy) {
         out = out.clone(ctx)
         out.flows = flows
         out.relates = relates
         out.relroot = relroot
+        out.heldBy = heldBy
       }
       propagateMarks(other, out)
       return out
@@ -269,12 +284,30 @@ class PathVal extends ScalarVal {
   // for this kind, so canon renders it back. The peg is already the
   // address grammar, which the argument grammar also accepts.
   get canon(): string {
-    return relateText(this) + 'path(' + this.peg + ')'
+    return relateText(this) + (undefined === this.heldBy ? '' : this.heldBy.canon + '&') +
+      'path(' + this.peg + ')'
+  }
+
+
+  same(peer: any): boolean {
+    return super.same(peer) && this.heldBy?.canon === peer.heldBy?.canon
+  }
+
+
+  clone(ctx: AontuContext, spec?: ValSpec): Val {
+    const out: any = super.clone(ctx, spec)
+    out.heldBy = this.heldBy
+    return out
   }
 
   // A relative address is resolved from where the value is generated,
   // and a link's is the one `relate()` resolved.
   gen(ctx?: AontuContext) {
+    const refused = (this.heldBy as any)?.refusalOf(this, ctx)
+    if (undefined !== refused) {
+      return 'trial_budget' === refused.why ?
+        genRefuse(ctx, refused.why, this, refused.details) : genRefuse(ctx, 'no_gen', this)
+    }
     if (!genWrites(ctx, this)) {
       return this.peg
     }

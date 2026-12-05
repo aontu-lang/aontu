@@ -133,6 +133,10 @@ function relateText(v) {
     }
     return relates.map((t) => 'relate(' + t.canon + ')&').sort(keyorder_1.cmpCodePoint).join('');
 }
+// The residuals two meeting path values hold, as one.
+function heldOf(ctx, a, b) {
+    return undefined === a ? b : undefined === b ? a : a.meetHeld(b, ctx);
+}
 function prefixMeet(a, b) {
     const pa = parseAddress(a);
     const pb = parseAddress(b);
@@ -183,6 +187,10 @@ class PathVal extends ScalarVal_1.ScalarVal {
             if (undefined === merged) {
                 return (0, err_1.makeNilErr)(ctx, 'scalar_value', this, peer);
             }
+            const heldBy = heldOf(ctx, this.heldBy, p.heldBy);
+            if (true === heldBy?.isNil) {
+                return heldBy;
+            }
             // Of one address met twice, the side a link made keeps the edge.
             let out = merged !== this.peg || (merged === p.peg
                 && undefined === this.link && undefined !== p.link) ? p : this;
@@ -194,16 +202,19 @@ class PathVal extends ScalarVal_1.ScalarVal {
                 (0, utility_1.propagateMarks)(other, moved);
                 (0, utility_1.propagateMarks)(out, moved);
                 moved.site = out.site;
+                moved.heldBy = heldBy;
                 return moved;
             }
             const flows = joinFlows(out.flows, other.flows);
             const relates = joinRelates(out.relates, other.relates);
             const relroot = true === out.relroot || true === other.relroot;
-            if (flows !== out.flows || relates !== out.relates || relroot !== (true === out.relroot)) {
+            if (flows !== out.flows || relates !== out.relates || relroot !== (true === out.relroot)
+                || heldBy !== out.heldBy) {
                 out = out.clone(ctx);
                 out.flows = flows;
                 out.relates = relates;
                 out.relroot = relroot;
+                out.heldBy = heldBy;
             }
             (0, utility_1.propagateMarks)(other, out);
             return out;
@@ -214,11 +225,25 @@ class PathVal extends ScalarVal_1.ScalarVal {
     // for this kind, so canon renders it back. The peg is already the
     // address grammar, which the argument grammar also accepts.
     get canon() {
-        return relateText(this) + 'path(' + this.peg + ')';
+        return relateText(this) + (undefined === this.heldBy ? '' : this.heldBy.canon + '&') +
+            'path(' + this.peg + ')';
+    }
+    same(peer) {
+        return super.same(peer) && this.heldBy?.canon === peer.heldBy?.canon;
+    }
+    clone(ctx, spec) {
+        const out = super.clone(ctx, spec);
+        out.heldBy = this.heldBy;
+        return out;
     }
     // A relative address is resolved from where the value is generated,
     // and a link's is the one `relate()` resolved.
     gen(ctx) {
+        const refused = this.heldBy?.refusalOf(this, ctx);
+        if (undefined !== refused) {
+            return 'trial_budget' === refused.why ?
+                (0, genwrite_1.genRefuse)(ctx, refused.why, this, refused.details) : (0, genwrite_1.genRefuse)(ctx, 'no_gen', this);
+        }
         if (!(0, genwrite_1.genWrites)(ctx, this)) {
             return this.peg;
         }

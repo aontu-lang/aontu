@@ -407,8 +407,10 @@ func (r *PendingLinkVal) settle(ctx *Ctx, site Val) Val {
 	}
 
 	var there linkInfo
+	var held *ConstraintVal
 	if sv, ok := site.(*ScalarVal); ok && KindPath == sv.kind {
 		there = sv.lk
+		held = sv.heldBy
 	}
 	var mine []Val
 	if nil != r.tval && !isTop(r.tval) {
@@ -421,6 +423,7 @@ func (r *PendingLinkVal) settle(ctx *Ctx, site Val) Val {
 			map[string]string{"addr": r.addrsrc})
 	}
 	out.lk.relates = joinRelates(there.relates, mine)
+	out.heldBy = held
 	li := out.lk
 	link := out.link
 	copyMarks(out, r)

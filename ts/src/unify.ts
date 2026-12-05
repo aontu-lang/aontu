@@ -235,6 +235,7 @@ const meet = (ctx: AontuContext, a: any, b: any, whence: string) => {
             && (a as any).flows === (b as any).flows
             && (a as any).relates === (b as any).relates
             && (a as any).relroot === (b as any).relroot
+            && (a as any).heldBy === (b as any).heldBy
             && !a.isNil && !b.isNil
             && !a.isMap && !a.isList
             && !a.isConjunct && !a.isDisjunct
@@ -344,6 +345,7 @@ const meet = (ctx: AontuContext, a: any, b: any, whence: string) => {
         && (a as any).flows === (b as any).flows
         && (a as any).relates === (b as any).relates
         && (a as any).relroot === (b as any).relroot
+        && (a as any).heldBy === (b as any).heldBy
         && !a.isRelate && !a.isGraphAtom && !a.isRecurse) {
         out = update(a, b)
         why = 'up'

@@ -949,6 +949,15 @@ class ConstraintVal extends FeatureVal {
     if (this.uniq || 0 < this.uniqBy.length + this.contains.length) {
       return this.fail(ctx, peer)
     }
+    // A path value holds what reads its spelling until it settles (decision 23).
+    if (true === peer.isPath && null !== stateRefuser(this, peer) && true !== this.nonEmpty) {
+      return this.holdOn(peer, ctx)
+    }
+    return this.check(peer, ctx)
+  }
+
+
+  private check(peer: any, ctx: AontuContext): Val {
     const by = stateRefuser(this, peer)
     if (undefined !== by ||
       (true === this.nonEmpty && true === peer.isPath) ||
@@ -985,6 +994,44 @@ class ConstraintVal extends FeatureVal {
       return bad
     }
     return this.checkNofs(peer, ctx) ?? this.checkWhens(peer, ctx) ?? peer
+  }
+
+
+  private holdOn(peer: any, ctx: AontuContext): Val {
+    let own: any = this
+    if (true === this.pathKind) {
+      const state = this.cloneState()
+      state.pathKind = undefined
+      if (null == this.lo && null == this.hi &&
+        0 === this.neqs.length + this.res.length + this.fmts.length) {
+        state.domain = undefined
+      }
+      own = this.finish(state, ctx, this)
+    }
+    const held = null == peer.heldBy ? own : peer.heldBy.meetHeld(own, ctx)
+    if (true === held.isNil) {
+      return held
+    }
+    const out: any = peer.clone(ctx)
+    out.heldBy = held
+    return out
+  }
+
+
+  // Each residual a path value holds, met once.
+  meetHeld(peer: ConstraintVal, ctx: AontuContext): Val {
+    return this.canon === peer.canon ? this : this.meetConstraint(peer, ctx)
+  }
+
+
+  // What refuses the address a held path value spells, if anything does.
+  refusalOf(peer: any, ctx: AontuContext): any {
+    const bare = Object.assign(Object.create(Object.getPrototypeOf(peer)), peer)
+    bare.heldBy = undefined
+    const cctx: any = ctx.clone({ err: [], collect: true })
+    cctx._trialMode = false
+    const out: any = this.check(bare, cctx)
+    return true === out.isNil ? out : undefined
   }
 
 

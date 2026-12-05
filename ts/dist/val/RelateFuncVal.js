@@ -145,6 +145,7 @@ class PendingLinkVal extends FeatureVal_1.FeatureVal {
             return (0, err_1.makeNilErr)(ctx, 'rel_unresolved', this.from ?? this, undefined, 'relate', { addr: this.addrsrc });
         }
         out.relates = (0, PathVal_1.joinRelates)(there?.relates, mine);
+        out.heldBy = there?.heldBy;
         (0, utility_1.propagateMarks)(this, out);
         out.site = site.site;
         out.path = this.path;

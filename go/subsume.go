@@ -686,6 +686,11 @@ func subsumeNode(st *subState, path []string, g0, s0 Val) string {
 				"the general residual does not contain the specific residual")
 		}
 		if sv, ok := s.(*ScalarVal); ok {
+			// A held path value's addresses are those its residual admits under it.
+			if nil != sv.heldBy {
+				st.record("sub_no_witness", path, g, s, subNoWitness)
+				return subUndecided
+			}
 			okc, und := constraintAdmitsScalarQ(gc, sv)
 			if okc {
 				return subYes
@@ -721,15 +726,22 @@ func subsumeNode(st *subState, path []string, g0, s0 Val) string {
 	// extension of itself, so it subsumes one, exactly as the meet
 	// answers the longer. Mirrors the same arm in ts/src/subsume.ts.
 	if gv, ok := g.(*ScalarVal); ok {
-		if sv, ok := s.(*ScalarVal); ok &&
-			KindPath == gv.kind && KindPath == sv.kind {
-			if m, mok := prefixMeet(gv.peg.(string), sv.peg.(string)); mok &&
-				m == sv.peg.(string) {
+		ps, _ := s.(*ScalarVal)
+		if nil != ps && (KindPath != gv.kind || KindPath != ps.kind) {
+			ps = nil
+		}
+		if nil != ps && nil == gv.heldBy {
+			if m, mok := prefixMeet(gv.peg.(string), ps.peg.(string)); mok &&
+				m == ps.peg.(string) {
 				return subYes
 			}
 		}
 		if _, ok := s.(*ScalarVal); ok && valSame(g, s) {
 			return subYes
+		}
+		if nil != ps && (nil != gv.heldBy || nil != ps.heldBy) {
+			st.record("sub_no_witness", path, g, s, subNoWitness)
+			return subUndecided
 		}
 		st.record("compat_narrowed", path, g, s,
 			"a concrete value subsumes only itself")

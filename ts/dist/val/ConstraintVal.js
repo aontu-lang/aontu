@@ -725,6 +725,13 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         if (this.uniq || 0 < this.uniqBy.length + this.contains.length) {
             return this.fail(ctx, peer);
         }
+        // A path value holds what reads its spelling until it settles (decision 23).
+        if (true === peer.isPath && null !== stateRefuser(this, peer) && true !== this.nonEmpty) {
+            return this.holdOn(peer, ctx);
+        }
+        return this.check(peer, ctx);
+    }
+    check(peer, ctx) {
         const by = stateRefuser(this, peer);
         if (undefined !== by ||
             (true === this.nonEmpty && true === peer.isPath) ||
@@ -760,6 +767,38 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             return bad;
         }
         return this.checkNofs(peer, ctx) ?? this.checkWhens(peer, ctx) ?? peer;
+    }
+    holdOn(peer, ctx) {
+        let own = this;
+        if (true === this.pathKind) {
+            const state = this.cloneState();
+            state.pathKind = undefined;
+            if (null == this.lo && null == this.hi &&
+                0 === this.neqs.length + this.res.length + this.fmts.length) {
+                state.domain = undefined;
+            }
+            own = this.finish(state, ctx, this);
+        }
+        const held = null == peer.heldBy ? own : peer.heldBy.meetHeld(own, ctx);
+        if (true === held.isNil) {
+            return held;
+        }
+        const out = peer.clone(ctx);
+        out.heldBy = held;
+        return out;
+    }
+    // Each residual a path value holds, met once.
+    meetHeld(peer, ctx) {
+        return this.canon === peer.canon ? this : this.meetConstraint(peer, ctx);
+    }
+    // What refuses the address a held path value spells, if anything does.
+    refusalOf(peer, ctx) {
+        const bare = Object.assign(Object.create(Object.getPrototypeOf(peer)), peer);
+        bare.heldBy = undefined;
+        const cctx = ctx.clone({ err: [], collect: true });
+        cctx._trialMode = false;
+        const out = this.check(bare, cctx);
+        return true === out.isNil ? out : undefined;
     }
     // A member no applying cover evaluates must be admitted by the
     // atom's own schema.

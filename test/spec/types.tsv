@@ -132,11 +132,11 @@ seal-close-folds-last-over-a-list	gens	a: close() & [1,2] & [1,2,3]	{"a":[1,2,3]
 # remembers which kind it met, admits only values of that kind, and
 # refuses the other kind and `empty()` beside a path.
 path-constraint-holds	canon	p: {a:{}, b:{}}\nx: path & neq(path($.p.a))	{"p":{"a":{},"b":{}},"x":path&neq(path($.p.a))}
-path-constraint-admits-a-path	canon	p: {a:{}, b:{}}\nx: path & neq(path($.p.a)) & path($.p.b)	{"p":{"a":{},"b":{}},"x":path($.p.b)}
-path-constraint-refuses-the-excluded-path	errc	p: {a:{}, b:{}}\nx: path & neq(path($.p.a)) & path($.p.a)	constraint
+path-constraint-admits-a-path	canon	p: {a:{}, b:{}}\nx: path & neq(path($.p.a)) & path($.p.b)	{"p":{"a":{},"b":{}},"x":neq(path($.p.a))&path($.p.b)}
+path-constraint-refuses-the-excluded-path	errc	p: {a:{}, b:{}}\nx: path & neq(path($.p.a)) & path($.p.a)	mapval_no_gen
 path-constraint-refuses-a-string	errc	x: path & neq(path($.p.a)) & "x"	constraint
 string-constraint-refuses-a-path	errc	x: string & neq("a") & path($.p.b)	constraint
-path-pattern-reads-the-spelling	canon	x: path & re("^[$]") & path($.p)\np: 1	{"p":1,"x":path($.p)}
+path-pattern-reads-the-spelling	canon	x: path & re("^[$]") & path($.p)\np: 1	{"p":1,"x":re("^[$]")&path($.p)}
 path-and-string-constraint-conflict	errc	x: path & string & neq("a")	constraint
 path-constraint-merges-exclusions	canon	x: neq(path($.p.a)) & path & neq("zz")	{"x":path&neq(path($.p.a),"zz")}
 path-constraint-refuses-empty	errc	x: path & re("x") & empty()	empty_domain
