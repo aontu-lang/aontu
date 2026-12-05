@@ -3159,3 +3159,9 @@ Question 117, an unused declaration body whose `$` path names nothing, in a file
 Question 118, `model why` printing a captured address's conjunct as `path(path($.a))` in both engines
 → Fix the canon in both ports (Recommended)
 ```
+
+## 2026-12-05 12:57:04 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+How much work is left?
+```
