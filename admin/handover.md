@@ -354,6 +354,8 @@ say, learned on this work:
 | #1179 | findings 14 and 15 fixed (a map-written named emit table), RP1 in both engines and the definition (decision 126), and the review's three fixes: a copy between members of one spread, a landing key equal to the file's first segment, an include in a generator's template |
 | #1188 | RP2 to RP5 in both engines and the definition: a file is whole where it lands (#842), a captured path from an included file generates its global address, the `vet` lint `file_root_path`, the docs |
 | #1111 | the definition's decisions 108 to 112, the three-argument `pack`'s template paths, and the definition of `range` |
+| #1193 | rulings 106 to 113 in both engines and the definition: a template file's declaration read at each member, a root list refused a file with names (#518), a list element parsed alike, an included file's frame through the API, `model why` rows over fixtures, the playground bundle, decision 135 |
+| #1200 | rulings 114 to 117 in both engines and the definition: a template file's declaration nothing uses read at each member (decision 136), a captured address written once in `model why` |
 
 Outside this repository, tabnas/expr#121 is the parser fix that IS3
 waits to release.
@@ -540,8 +542,7 @@ engines and the definition (#1193), findings 16, 17 and 19 and #518
 with them; by rulings 114 to 117, the eight choices that building
 settled are confirmed, an unused body in a file used only as a spread's
 template is read at each member and the capture's canon in `model why`
-is fixed, both engines and the definition moving in the twelfth pull
-request.
+is fixed, both engines and the definition moving in #1200.
 CG3 and CG5 go once the
 maintainer supplies the scope and the access; BT3 once ST5 exists; the
 pins, and the input and output tasks after them, once the parser is
