@@ -4757,6 +4757,17 @@ $ echo 'a: join([1, 2.0, 0d0.5, true], "|")' | aontu -c
 {"a":"1|2|0.5|true"}
 ```
 
+A path value is the text that spells it, as `+` reads it beside a
+string. One that holds a string constraint has no text until it
+generates (rule 4 of [First-class paths](#first-class-paths-pathp)),
+and the call waits on it.
+
+<!-- test: run -->
+```sh
+$ echo 'a: {}  x: join([path($.a), "n"], "/")' | aontu -c
+{"a":{},"x":"$.a/n"}
+```
+
 **`join([])` is `""`**, concatenation's identity: the parallel of
 `sum([]) == 0`, and the opposite of `least([])`, which refuses because
 comparison has no identity to answer with.
@@ -4814,7 +4825,7 @@ the fold but the parameter naming the text between members, and
 A value that is not a bag is `aggregate_data`, as it is for the
 aggregates.
 
-The definition computes `join` as `joinOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean), over the members `Val.members` reads, each member's text the one `+` writes, `Scalar.plusText?`. Where the bag is one and its separator or a member has no settled value yet, the call waits, so the document is incomplete. Otherwise the call refuses a separator other than a string and a value other than a bag, and a member with no text too, each an error.
+The definition computes `join` as `joinOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean), over the members `Val.members` reads, each member's text the one `+` writes, `Scalar.plusText?`. Where the bag is one and its separator or a member has no settled value yet, the call waits, so the document is incomplete. An address is no settled value there, so the definition's `join` waits on a path value in the bag, where both engines read its text as `+` does. Otherwise the call refuses a separator other than a string and a value other than a bag, and a member with no text too, each an error.
 
 ## Text: `esc` `usc` `rep` `split`
 

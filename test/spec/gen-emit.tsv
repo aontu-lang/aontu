@@ -203,8 +203,9 @@ emit-replace-value-null	errc	o:emit([{}],{match:{},replace:{N:null},body:["N"]})
 emit-replace-value-list	errc	o:emit([{l:[1]}],{match:{},replace:{L:.l},body:["L"]})\n	replace_value
 emit-replace-missing-ref	errc	o:emit([{p:x}],{match:{},replace:{P:.nope},body:["P"]})\n	emit_ref
 emit-replace-not-a-map	errc	o:emit([{p:x}],{match:{},replace:1,body:["P"]})\n	emit_template
-# A path value that holds a string constraint has no text yet
-# (path.tsv).
+# A path value is the text that spells it, as `+` reads it, and one
+# that holds a string constraint has none yet (path.tsv).
+emit-replace-value-path	gens	a: {}\no:emit([{}],{match:{},replace:{P:path($.a)},body:["<P>"]})\n	{"a":{},"o":["<$.a>"]}
 emit-replace-value-held-path	errc	a: {}\no:emit([{}],{match:{},replace:{P:path($.a) & len(3)},body:["<P>"]})\n	replace_value
 emit-replace-value-held-path-refused	errc	a: {}\no:emit([{}],{match:{},replace:{P:path($.a) & len(5)},body:["P"]})\n	replace_value
 # A value that is a preference generates its value, as it does anywhere;

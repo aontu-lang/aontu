@@ -83,7 +83,7 @@ func joinTextOf(v Val) (string, bool) {
 		return "", false
 	}
 	switch sv.kind {
-	case KindString, KindInteger, KindFloat,
+	case KindString, KindPath, KindInteger, KindFloat,
 		KindBigInteger, KindBigDecimal, KindBoolean:
 		return primStr(sv.peg), true
 	}

@@ -8,6 +8,25 @@ each change affects.
 
 ## Unreleased
 
+### Go's `join` reads a path value as `+` does
+
+#756, Go. Closes #756. Go's `join` read a path value in its bag as a
+value not yet settled and waited on it, so with `a: {}`,
+`x: join([path($.a), "n"], "/")` was refused `mapval_no_gen` at `$.x`,
+and `x: join([path($.a)])` too, where TypeScript answered `"$.a/n"` and
+`"$.a"`. A path value in the bag is now the text that spells it in both
+ports, as `+` reads it beside a string. So is a path value in an
+`emit` template's `replace` value, which Go refused `replace_value`,
+and a path value beside an exact number under `+`, where Go waited:
+`path($.a) + 0d2` is `"$.a2"`, as TypeScript and the definition answer.
+The definition's `join` waits on an address in the bag, reading a
+member's text only once it is a literal, so it reads both documents as
+`incomplete`, where its `+` reads an address as its text. Rows
+`join-path-*`, `join-number-beside-text` and `join-boolean-beside-text`
+of `test/spec/gen-join.tsv`, `emit-replace-value-path` of
+`test/spec/gen-emit.tsv`, and `plus-path-exact` and `plus-exact-path`
+of `test/spec/plus.tsv` hold both engines to it.
+
 ### A string constraint holds of each address a path value admits
 
 #474, decision 23 of the definition's design note and its two rulings

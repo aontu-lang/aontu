@@ -104,9 +104,9 @@ not yet built, or, where neither owns it, on the issue that tracks it:
   compute (#1173);
 - `parse(g)` alone over a grammar that is a choice, a kind or no
   string, an `error` here, where both ports wait (#1174);
-- a path value under `join`: a member waits here and in Go, where
-  TypeScript reads it as `+` does, and a path as the separator waits
-  here, where both ports refuse it (#1178);
+- a path value under `join`: a member waits here, where both ports
+  read it as `+` does, and a path as the separator waits here, where
+  both ports refuse it (#1178);
 - a pattern met with a kind or with itself as `split`'s separator, and
   an acronym list met with `list`, `nom("user id", ["ID"] & list)`:
   refused here, where both ports read them (#1175);

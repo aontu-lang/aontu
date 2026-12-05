@@ -196,7 +196,9 @@ func exactPlus(ctx *Ctx, o Val, av, bv Val) Val {
 		return nil
 	}
 
-	if asv.kind == KindString || bsv.kind == KindString {
+	_, astr := primatize(asv).(string)
+	_, bstr := primatize(bsv).(string)
+	if astr || bstr {
 		return newString(primStr(asv.peg) + primStr(bsv.peg))
 	}
 

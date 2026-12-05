@@ -65,12 +65,28 @@ join-exact-integer-digits	gens	o:join([1152921504606846976],",")\n	{"o":"1152921
 join-pref-member	gens	o:join([pref(1),pref(2)],"-")\n	{"o":"1-2"}
 
 # ---- a path value ----
-# A path value that holds a string constraint or a trial has no text
-# yet, as `+` reads it (path.tsv), so the call waits on it.
+# A path value is the text that spells it, as `+` reads it beside a
+# string: an address from the root, a relative one, a link's and one met
+# with the path kind. The kind alone is no value yet, and neither is a
+# path value that holds a string constraint or a trial, which `+` reads
+# so too (path.tsv), so the call waits on either.
+join-path-member	gens	a: {}\nx: join([path($.a), "n"], "/")	{"a":{},"x":"$.a/n"}
+join-path-member-alone	gens	a: {}\nx: join([path($.a)])	{"a":{},"x":"$.a"}
+join-path-member-relative	gens	x: {a: {}, j: join([path(.a), "n"], "/")}	{"x":{"a":{},"j":".a/n"}}
+join-path-member-of-a-map	gens	a: {}\nm: {p: path($.a), q: "n"}\nx: join($.m, "/")	{"a":{},"m":{"p":"$.a","q":"n"},"x":"$.a/n"}
+join-path-member-link	gens	a: {}\nx: join([relate() & path($.a), "n"], "/")	{"a":{},"x":"$.a/n"}
+join-path-member-met-with-the-kind	gens	a: {}\nx: join([path & path($.a), "n"], "/")	{"a":{},"x":"$.a/n"}
+join-path-kind-member-waits	errc	x: join([path], ",")	mapval_no_gen
 join-held-path-member-waits	errc	a: {}\nx: join([path($.a) & len(3), "n"], "/")	mapval_no_gen
 join-held-path-member-refused-waits	errc	a: {}\nx: join([path($.a) & len(5), "n"], "/")	mapval_no_gen
 join-held-path-trial-waits	errc	a: {}\nx: join([path($.a) & must(len(5), "m"), "n"], "/")	mapval_no_gen
 vet-join-held-path-member-waits	verdict	a: {}\nx: join([path($.a) & len(3), "n"], "/")	a: {}, x: "$.a/n"	{"verdict":"incomplete"}
+# The controls: `+` over a path value, in either order, and a number
+# and a boolean beside a string in the bag.
+join-path-plus-control	gens	a: {}\nx: path($.a) + "/n"	{"a":{},"x":"$.a/n"}
+join-path-plus-control-right	gens	a: {}\nx: "n/" + path($.a)	{"a":{},"x":"n/$.a"}
+join-number-beside-text	gens	x: join([1, "n"], "/")	{"x":"1/n"}
+join-boolean-beside-text	gens	x: join([true, "n"], "/")	{"x":"true/n"}
 
 # ---- composition ----
 join-of-pick	gens	r:[{n:a},{n:b}]\no:join(pick($.r,n),",")\n	{"o":"a,b","r":[{"n":"a"},{"n":"b"}]}
