@@ -1383,7 +1383,8 @@ mutual
 at a place of the tree (`Val.anchored`), each with that place: under a
 map's member, a list's element, a meet's side, a disjunction's arm, a
 preference or a rider. A load in a template lands at each member, and
-one in a call's argument where the call puts it, so neither is listed. -/
+one in a call's argument where the call puts it, so neither is listed:
+each carries its source's bodies to where it lands (`Val.unlanded`). -/
 def Val.loadsAt (pos : List Seg) : Val → List (List Seg × List Val)
   | .call .load args => [(pos, args)]
   | .map fs _ _ => laFields pos fs
@@ -1435,6 +1436,65 @@ def Decls.landingChecks (ds : Decls) : ℕ → List String → String → List S
             (checkName d.1 l.1, ((ds.rootNamesIn (ds.length + 1) d.2).rootAt (some 0)).anchored l.1)) ++
             ds.landingChecks n (q :: seen) q l.1 t
 
+/-- What a load of the source named `q` that lands at no place of the
+tree carries to where it lands (`Val.unlanded`): for each body of a name
+`q` declares that reads its source's root (`Decls.readsRootAt`), an
+optional member under a name nothing writes (`checkName`) holding
+`when(b, any, any)`, which admits every value and reads the body `b`
+there, its `$` that landing's root (decision 136). None where `q`
+declares no such body. -/
+def Decls.landedReads (ds : Decls) (q : String) : Option Val :=
+  let bs := ds.filter fun d => d.1.startsWith (scopedName q "") && ds.readsRootAt d.1
+  if bs.isEmpty then none
+  else some ((Val.map (bs.map fun d =>
+      (checkName d.1 [], true, .when (ds.rootNamesIn (ds.length + 1) d.2) .any (some .any))) none false).rootAt
+        (some 0))
+
+/-- A plain load `@"p"` written in the source named `src`, met with what
+its source carries to where it lands (`Decls.landedReads`). -/
+def Decls.unlandedLoad (ds : Decls) (src p : String) (plain : Bool) : Option Val :=
+  if plain then ((loadPath src p).bind ds.landedReads).map (.meet (.call .load [.lit (.str p)]))
+  else none
+
+mutual
+/-- The term with each load that lands at no place of the tree
+(`Val.loadsAt`), in a template or a call's argument, read as `k` gives
+it, and each load that does left as written. -/
+def Val.unlanded (k : String → Bool → Option Val) : Val → Val
+  | .map fs spread closed => .map (ulFields k fs) (mlSpread k spread) closed
+  | .list items spread closed => .list (ulItems k items) (mlSpread k spread) closed
+  | .or arms => .or (ulArms k arms)
+  | .pref r x => .pref r (x.unlanded k)
+  | .meet a b => .meet (a.unlanded k) (b.unlanded k)
+  | .ride rd v r => .ride rd (v.unlanded k) r
+  | .link v lt => .link (v.unlanded k) lt
+  | .call .load args => .call .load args
+  | v => v.mapLoads k
+
+def ulFields (k : String → Bool → Option Val) : List (String × Bool × Val) → List (String × Bool × Val)
+  | [] => []
+  | (ky, o, v) :: fs => (ky, o, v.unlanded k) :: ulFields k fs
+
+def ulItems (k : String → Bool → Option Val) : List Val → List Val
+  | [] => []
+  | v :: vs => v.unlanded k :: ulItems k vs
+
+def ulArms (k : String → Bool → Option Val) : List (ℕ × Val) → List (ℕ × Val)
+  | [] => []
+  | (r, a) :: as => (r, a.unlanded k) :: ulArms k as
+end
+
+/-- The source a declaration's term is written in: a source's own term
+in that source, a body in the source that scopes it, and any other in
+the entry document. -/
+def termSource (n : String) : String := if sourceName n then n.drop 1 else (scopeOf n).getD ""
+
+/-- The declarations `ds` with each load in their terms that lands at no
+place of the tree carrying what its source's bodies read there
+(`Decls.unlandedLoad`), the bodies those of `dl`. -/
+def Decls.unlandedIn (dl ds : Decls) : Decls :=
+  ds.map fun d => (d.1, d.2.unlanded (dl.unlandedLoad (termSource d.1)))
+
 /-- A document with the sources it loads read in where it loads them, as
 both ports read a source in place: as deep as it declares sources, so
 that a chain of loads reads to its end and a cycle never does. Its
@@ -1447,16 +1507,20 @@ no part of the document, nor are the names it declares
 (`Val.rootAt`), and a source each body or the schema loads below the
 root reads `$` from its own root where it lands, anchored there in the
 schema (`Val.anchored`). Each body that reads its source's root is
-read once more where the source lands (`Decls.landingChecks`). -/
+read once more where the source lands (`Decls.landingChecks`), and at
+each member or element a template or a call's argument puts it at
+(`Decls.unlandedIn`). -/
 def Decls.loaded (ds : Decls) (S : Val) : Decls × Val :=
   let read := ds.readSources S
-  let dl := ds ++ ds.takeBinds S
+  let du := (ds ++ ds.takeBinds S).unlandedIn ds
+  let dl := du ++ ds.takeBinds S
+  let S' := S.unlanded ((ds ++ ds.takeBinds S).unlandedLoad "")
   let own (v : Val) : Val := (dl.rootNamesIn (dl.length + 1) v).rootAt none
-  ((ds.filter fun d => !sourceName d.1 && (scopeOf d.1).all read.contains && !dl.readsRootAt d.1).map (fun d =>
+  ((du.filter fun d => !sourceName d.1 && (scopeOf d.1).all read.contains && !dl.readsRootAt d.1).map (fun d =>
       (d.1, dl.loadIn (ds.sourceCount + 1) (scopeOf d.1).toList ((scopeOf d.1).getD "") false (own d.2)))
       ++ ((ds.takeBinds S).filter fun d => !dl.readsRootAt d.1).map (fun d => (d.1, own d.2))
-      ++ dl.landingChecks (ds.sourceCount + 1) [] "" [] S,
-    (dl.loadIn (ds.sourceCount + 1) [] "" true (own S)).anchored [])
+      ++ dl.landingChecks (ds.sourceCount + 1) [] "" [] S',
+    (dl.loadIn (ds.sourceCount + 1) [] "" true (own S')).anchored [])
 
 /-- Whether a term holds a load, at any depth: once the sources are read
 in, one the reading couldn't make. -/
@@ -4776,6 +4840,56 @@ theorem mapLoadsTop_checkableA {kt k : String → Bool → Option Val}
          · exact mapLoads_checkableA hkt h0
          · exact mapLoads_checkableA hk h0)
 
+theorem mem_ulFields {ld : String → Bool → Option Val} {fs : List (String × Bool × Val)} {k : String} {o : Bool}
+    {w : Val} : (k, o, w) ∈ ulFields ld fs ↔ ∃ v, (k, o, v) ∈ fs ∧ w = v.unlanded ld :=
+  mem_mapFields rfl fun _ _ _ _ => rfl
+
+theorem mem_ulItems {ld : String → Bool → Option Val} {items : List Val} {w : Val} :
+    w ∈ ulItems ld items ↔ ∃ v, v ∈ items ∧ w = v.unlanded ld :=
+  mem_mapItems rfl fun _ _ => rfl
+
+theorem mem_ulArms {ld : String → Bool → Option Val} {arms : List (ℕ × Val)} {r : ℕ} {b : Val} :
+    (r, b) ∈ ulArms ld arms ↔ ∃ a, (r, a) ∈ arms ∧ b = a.unlanded ld :=
+  mem_mapArms rfl fun _ _ _ => rfl
+
+theorem unlanded_checkableA {ld : String → Bool → Option Val} (hk : ∀ p b w, ld p b = some w → w.CheckableA)
+    {v : Val} (h : v.CheckableA) : (v.unlanded ld).CheckableA := by
+  have h0 := h
+  induction h with
+  | @map fs spread closed hf hs ihf _ =>
+    refine .map ?_ ?_
+    · intro k o w hm
+      obtain ⟨v, hv, rfl⟩ := mem_ulFields.mp hm
+      exact ihf k o v hv (hf k o v hv)
+    · intro t ht
+      obtain ⟨s, hs', rfl⟩ := mlSpread_eq.mp ht
+      exact mapLoads_checkableA hk (hs s hs')
+  | @list items spread closed hi hs ihi _ =>
+    refine .list ?_ ?_
+    · intro w hm
+      obtain ⟨v, hv, rfl⟩ := mem_ulItems.mp hm
+      exact ihi v hv (hi v hv)
+    · intro t ht
+      obtain ⟨s, hs', rfl⟩ := mlSpread_eq.mp ht
+      exact mapLoads_checkableA hk (hs s hs')
+  | @or arms ha ih =>
+    refine .or fun r b hm => ?_
+    obtain ⟨a, ha', rfl⟩ := mem_ulArms.mp hm
+    exact ih r a ha' (ha r a ha')
+  | pref ha ih => exact .pref (ih ha)
+  | ride hv ih => exact .ride (ih hv)
+  | link hv ht ih _ => exact .link (ih hv) ht
+  | meet ha hb iha ihb => exact .meet (iha ha) (ihb hb)
+  | @call f args _ _ =>
+    by_cases hf : f = .load
+    · subst hf
+      exact h0
+    · have he : (Val.call f args).unlanded ld = (Val.call f args).mapLoads ld := by
+        cases f <;> first | exact absurd rfl hf | rfl
+      rw [he]
+      exact mapLoads_checkableA hk h0
+  | _ => exact mapLoads_checkableA hk h0
+
 theorem mem_raFields {d : Option ℕ} {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val} :
     (k, o, w) ∈ raFields d fs ↔ ∃ v, (k, o, v) ∈ fs ∧ w = v.rootAt d :=
   mem_mapFields rfl fun _ _ _ _ => rfl
@@ -5267,22 +5381,71 @@ theorem Decls.landingChecks_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.
             exact anchored_checkableA (rootAt_checkableA (Decls.rootNamesIn_checkableA hb _ (hb d' hd')) _) _
           · exact Decls.landingChecks_checkableA hb n _ _ _ _ d hl
 
+theorem Decls.landedReads_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.2.CheckableA) {q : String} {w : Val}
+    (h : ds.landedReads q = some w) : w.CheckableA := by
+  unfold Decls.landedReads at h
+  simp only at h
+  split at h
+  · exact nomatch h
+  · cases h
+    refine rootAt_checkableA (.map ?_ fun _ ht => by simp at ht) _
+    intro k o w hm
+    simp only [List.mem_map] at hm
+    obtain ⟨d, hd, he⟩ := hm
+    cases he
+    have hd' : d ∈ ds := (List.mem_filter.mp hd).1
+    exact .when (Decls.rootNamesIn_checkableA hb _ (hb d hd')) .any fun e he => by cases he; exact .any
+
+theorem Decls.unlandedLoad_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.2.CheckableA) (src : String) :
+    ∀ p b w, ds.unlandedLoad src p b = some w → w.CheckableA := by
+  intro p b w h
+  unfold Decls.unlandedLoad at h
+  split at h
+  · obtain ⟨r, hr, rfl⟩ := Option.map_eq_some_iff.mp h
+    obtain ⟨q, -, hq⟩ := Option.bind_eq_some_iff.mp hr
+    refine .meet (.call fun a ha => ?_) (Decls.landedReads_checkableA hb hq)
+    simp only [List.mem_singleton] at ha
+    rw [ha]
+    exact .lit
+  · exact nomatch h
+
+theorem Decls.unlandedIn_checkableA {dl ds : Decls} (hdl : ∀ d, d ∈ dl → d.2.CheckableA)
+    (hb : ∀ d, d ∈ ds → d.2.CheckableA) : ∀ d, d ∈ dl.unlandedIn ds → d.2.CheckableA := by
+  intro d hd
+  simp only [Decls.unlandedIn, List.mem_map] at hd
+  obtain ⟨d', hd', rfl⟩ := hd
+  exact unlanded_checkableA (Decls.unlandedLoad_checkableA hdl _) (hb d' hd')
+
+/-- The declarations a document's loads that land at no place carry
+their sources' bodies into, beside the names its destructures take, are
+ones the checker can read. -/
+theorem Decls.unlandedTakes_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈ ds → d.2.CheckableA) :
+    ∀ d, d ∈ (ds ++ ds.takeBinds S).unlandedIn ds ++ ds.takeBinds S → d.2.CheckableA := by
+  intro d hd
+  rcases List.mem_append.mp hd with hd | hd
+  · exact Decls.unlandedIn_checkableA (Decls.withTakes_checkableA hb) hb d hd
+  · obtain ⟨n, hn⟩ := Decls.takeBinds_alias hd
+    rw [hn]
+    exact .alias
+
 theorem Decls.loaded_bodies_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈ ds → d.2.CheckableA) :
     ∀ d, d ∈ (ds.loaded S).1 → d.2.CheckableA := by
   intro d hd
-  have hl := Decls.withTakes_checkableA (S := S) hb
+  have hl := Decls.unlandedTakes_checkableA (S := S) hb
+  have hu := Decls.unlandedIn_checkableA (Decls.withTakes_checkableA (S := S) hb) hb
   simp only [Decls.loaded, List.mem_append, List.mem_map, List.mem_filter] at hd
   rcases hd with (⟨d', ⟨hd', -⟩, rfl⟩ | ⟨d', ⟨hd', -⟩, rfl⟩) | hd
   · exact Decls.loadIn_checkableA hl _ _ _ _
-      (rootAt_checkableA (Decls.rootNamesIn_checkableA hl _ (hb d' hd')) _)
+      (rootAt_checkableA (Decls.rootNamesIn_checkableA hl _ (hu d' hd')) _)
   · exact rootAt_checkableA (Decls.rootNamesIn_checkableA hl _ (hl d' (List.mem_append_right _ hd'))) _
   · exact Decls.landingChecks_checkableA hl _ _ _ _ _ d hd
 
 theorem Decls.loaded_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈ ds → d.2.CheckableA)
     (hS : S.CheckableA) : (ds.loaded S).2.CheckableA :=
-  have hl := Decls.withTakes_checkableA (S := S) hb
+  have hl := Decls.unlandedTakes_checkableA (S := S) hb
   anchored_checkableA (Decls.loadIn_checkableA hl _ _ _ _
-    (rootAt_checkableA (Decls.rootNamesIn_checkableA hl _ hS) _)) _
+    (rootAt_checkableA (Decls.rootNamesIn_checkableA hl _
+      (unlanded_checkableA (Decls.unlandedLoad_checkableA (Decls.withTakes_checkableA hb) _) hS)) _)) _
 
 theorem mem_ptdFields {pos : List Seg} {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val} :
     (k, o, w) ∈ ptdFields pos fs → ∃ v, (k, o, v) ∈ fs ∧ w = v.placedT (pos ++ [.key k]) := by
