@@ -12,9 +12,8 @@ import {
 
 import { makeNilErr } from '../err'
 import { top } from './top'
-import { prefInnerPeg, strictRefs } from './PrefVal'
+import { prefInnerPeg, strictRefs, awaitedAt, placed } from './PrefVal'
 import { FuncBaseVal, feeding, trialUnify, sameMembers } from './FuncBaseVal'
-import { repathInstance } from './Val'
 import { readsPlace } from './ConstraintVal'
 import { subsumeNode, newPairs } from '../subsume'
 import { admitsSettled, ownJson, sealedMiss } from './admission'
@@ -76,12 +75,33 @@ function outputOf(v: any, own: any, ctx: AontuContext): Val {
 }
 
 
-// A result stands where the selection stands, so the relative paths
-// written in it read from there, as a template's instance reads them.
-function placed(result: Val, ctx: AontuContext): Val {
-  const out = result.clone(ctx, { dup: true })
-  repathInstance(out, ctx.path)
-  return out
+// One record to a path and its place, whichever match holds it.
+function noteUntaken(untaken: Map<string, any>, ref: any, at: any[]): void {
+  const to = ref.plainRefPath(at)
+  // A path of written steps that has no place climbs off the top, and names nothing.
+  if (undefined !== to || ref.peg.every((p: any) => 'string' === typeof p)) {
+    untaken.set(at.join('\u0000') + '\u0000\u0000' + (to ?? ['\u0000']).join('\u0000'), { ref, to, at })
+  }
+}
+
+
+// Once the tree settles, a path that waits on a match the schema leaves to the data, and each path such a match
+// holds, read where the match stands, is held to what the match's place supplies (ruling 124). A match whose
+// scrutinee or a pattern reads the match's own place is the data's to settle, its results with it.
+function heldToMatch(ctx: AontuContext, res: Val): void {
+  const untaken: Map<string, any> = (ctx as any).untaken
+  strictRefs(res, (ref: any, at: any[]) => {
+    const to = ref.plainRefPath(at)
+    if (undefined !== to && awaitedAt(res, to)) {
+      noteUntaken(untaken, ref, at)
+    }
+  }, undefined, false, false, (match: any) => {
+    const last = match.peg.length - (match.hasDefault() ? 1 : 0)
+    const own = (arg: Val, i: number) => (0 === i || (1 === i % 2 && i < last)) && readsPlace(arg, match.path)
+    if (!match.peg.some(own)) {
+      strictRefs(placed(match, ctx, match.path), (ref: any, at: any[]) => noteUntaken(untaken, ref, at))
+    }
+  })
 }
 
 
@@ -176,14 +196,7 @@ class MatchFuncVal extends FuncBaseVal {
         results.push(ri)
       }
       for (const ri of results.filter((ri) => ri !== taken)) {
-        strictRefs(placed(args[ri], ctx), (ref: any, at: any[]) => {
-          const to = ref.plainRefPath(at)
-          // A path of written steps that has no place climbs off the top, and names nothing.
-          if (undefined !== to || ref.peg.every((p: any) => 'string' === typeof p)) {
-            // One record to a path and its place, whichever match holds it.
-            untaken.set(at.join('\u0000') + '\u0000\u0000' + (to ?? ['\u0000']).join('\u0000'), { ref, to, at })
-          }
-        })
+        strictRefs(placed(args[ri], ctx), (ref: any, at: any[]) => noteUntaken(untaken, ref, at))
       }
     }
     return placed(args[taken], ctx)
@@ -247,11 +260,12 @@ class KeyedFuncVal extends MatchFuncVal {
     const [, p, t, e] = this.peg
     return 'keyed(' + p.canon + ',' + t.canon + (true === e.isTop ? '' : ',' + e.canon) + ')'
   }
-} /* node:coverage ignore next 7 */
+} /* node:coverage ignore next 8 */
 
 
 
 export {
   MatchFuncVal,
   KeyedFuncVal,
+  heldToMatch,
 }

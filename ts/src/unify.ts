@@ -10,6 +10,7 @@ import { DONE } from './type'
 import { makeNilErr } from './err'
 import { findAt } from './val/RelateFuncVal'
 import { namesNothing } from './val/PrefVal'
+import { heldToMatch } from './val/MatchFuncVal'
 import { cmpCodePoint } from './keyorder'
 import { addressPath, linkAt, parseAddress } from './val/PathVal'
 import type { Address } from './val/PathVal'
@@ -771,11 +772,15 @@ class Unify {
 
       rankSettled(uctx, res, new Set())
 
-      // A path in a match result not taken names something in the settled tree (ruling 107).
+      // A path in a match result not taken names something in the settled tree (ruling 107), and so does
+      // one that waits on a match the schema leaves to the data, or stands in it (ruling 124).
       const untaken: Map<string, any> = (uctx as any).untaken
+      if (DONE !== res.dc) {
+        heldToMatch(uctx, res)
+      }
       for (const k of [...untaken.keys()].sort(cmpCodePoint)) {
         const u = untaken.get(k)
-        if (undefined === u.to || namesNothing(res, u.to)) {
+        if (undefined === u.to || namesNothing(res, u.to, uctx)) {
           makeNilErr(uctx, 'no_path', u.ref).path = u.at
         }
       }

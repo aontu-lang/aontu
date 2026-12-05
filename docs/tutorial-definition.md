@@ -3220,11 +3220,20 @@ something in, or, for a path from a name's own place (`ownPath`), at a
 body's own place, which no root holds and no path the schema writes
 reaches: in the first of the places `bs` it names something in
 (`Decls.bodyRoots`), and else in the normal form of the name's bodies
-(`Decls.bodyAt`). -/
+(`Decls.bodyAt`). A path that names nothing so, into a place that
+holds a selection the schema leaves to the data, names what the place
+supplies (`Decls.waitAt`, ruling 124). -/
 def Decls.pathIn (ds : Decls) (roots : List Val) (p : List Seg) (bs : List Val := []) : Option Val :=
-  (roots.findSome? fun root => ds.pathAt root p).or
-    (if ownPath p then (bs.findSome? fun root => ds.pathAt root p).or (ds.bodyAt p) else none)
+  ((roots.findSome? fun root => ds.pathAt root p).or
+    (if ownPath p then (bs.findSome? fun root => ds.pathAt root p).or (ds.bodyAt p) else none)).or
+    (ds.waitAt (if ownPath p then bs else roots) p)
 ```
+
+The last clause matters only where a `match` whose scrutinee the data
+gives stands on the path's way. There `Decls.waitAt` names what the
+place supplies, as a term that waits on the selection, and a path the
+place doesn't supply still names nothing. Rows `uu0` on of
+`test/spec/def-path.tsv` hold it.
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
