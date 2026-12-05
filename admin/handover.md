@@ -211,6 +211,9 @@ Each was found on the way to something else, and none is in an issue.
    value, which already prints as `path($.a)`, in the call again. Older
    than part 8; row `why-filed-capture` of `test/spec/why.tsv` pins
    today's printing and moves with the fix.
+   Fixed: ruling 117; a call that captured a written address has that
+   address as its canon, in both ports, so the row prints `path($.a)`,
+   and `why-entry-capture` pins the entry document's.
 
 ## The language server, for what follows
 
@@ -448,7 +451,10 @@ plan's progress note of its task, and is the maintainer's to change.
   which both engines answer. An unused body whose `$` names nothing is
   an error, as the engines have it, and the definition moves: it reads
   each body once where its file lands (ruling 108, decision 135), with
-  rows wf66 to wf86. A name a destructure takes reads the root of the
+  rows wf66 to wf86; where the file is only a template, a spread's or a
+  generator's, an unused body is read at each member instead, as a used
+  body is (ruling 116, decision 136), with rows wf117 to wf152, which
+  both engines answer. A name a destructure takes reads the root of the
   file that takes it (ruling 109), as
   decision 131 chose. Canon keeps printing a filed reference as `$`
   (ruling 110). The splice host `s: { %A = 5, @"./f.aontu" }`, a `$..a`
@@ -485,13 +491,37 @@ plan's progress note of its task, and is the maintainer's to change.
   a root list is refused at that map's element, `$.1.a.%A`; Go's order
   of a map's names, its own after a splice's, was a structural
   divergence ruling 106 surfaced, and is fixed rather than recorded; an
-  unused body whose `$` names nothing in a file used only as a spread's
-  template is read at no landing, so it is no error in both engines
-  and in the definition (`t: {&: @"./u.aontu"}` with `u.aontu` holding
-  `%U = $.zz` and `k: 1` evaluates whatever the members hold), where
-  the definition's builder recommends reading it at each member as
-  ruling 107 reads a used body; and `model why` prints the conjunct of
-  a captured address as `path(path($.a))` in both engines (finding 21).
+  unused body in a file used only as a spread's or a generator's
+  template is read at each member, as a use would read it, so a member
+  lacking the key is `no_path` at the declaration's name below the
+  member, `$.t.m.%U`, framed at the `$` path in the file (`t: {&:
+  @"./u.aontu"}` with `u.aontu` holding `%U = $.zz` and `k: 1` needs
+  `zz` in every member), a template with no members raising nothing, in
+  both engines and the definition (ruling 116, decision 136); and
+  `model why` prints a captured address once, `path($.a)`, in both
+  engines, the call's canon being the address it captured (ruling 117,
+  finding 21).
+- **Rulings 114 to 117, as built:** the error for a template member
+  that lacks the key an unused body reads names the member and the
+  declaration, `$.t.n.%U`, and `$.x.0.%U` under `each`, framed at the
+  `$` path in the file, where a keyed landing and the entry document
+  keep `$.%U`, and the report adds the declaration's own site as where
+  the value arrived through the name; `each` replaces its element with
+  the template's instance, so `each([{zz: 1}], @"./u.aontu")` lands the
+  file at `{k: 1}` and is `no_path`, while the per-element meet
+  `each(d, _ & @"./u.aontu")` reads the body at each element, in both
+  engines and the definition; only a body nothing in the landed file
+  uses is checked at each member, a used body keeping ruling 107's
+  error at the member's field, and a name only another unused name
+  uses is checked through its user; in the definition's verdict rows a
+  template member the schema writes that lacks the key is an error and
+  a member only the data supplies is invalid, as a used body answers at
+  a data-only member (rows wf135 to wf137); ruling 117 is fixed in the
+  `path()` call's canon, the address it captured, not in the `model
+  why` report, the value, canon mode and the hash having been right
+  already; and the definition's reader, an optional member under a name
+  nothing writes, is not probed against a template file that is itself
+  closed, which no row covers.
 - **The emit table:** a declaration body written as a map or a list
   that an `emit` takes by name is left as written and read as the
   `emit(_, t)` form's is, while a body that is a meet or a reference is

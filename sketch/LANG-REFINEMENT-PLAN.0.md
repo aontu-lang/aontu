@@ -3516,6 +3516,30 @@ ruled the same day in one question dialog.
     both engines, in the entry document as in a file. Ruled: fixed in
     both ports, the row `why-filed-capture` moving with it.
 
+Progress on 2026-12-05. Rulings 114 to 117 are built in both engines
+and the definition. Ruling 116 in `landNames` (`ts/src/lang.ts`,
+`go/source.go`): where a template's file lands, a declaration nothing
+in the file uses is held at each member as a use under a check key
+(`checkKey` of `ts/src/aliasname.ts` and `go/source.go`, which
+`declaredKeys` and `declaredName` skip), so a member lacking the key
+is `no_path` at the declaration's name below the member, `$.t.m.%U`,
+framed at the `$` path in the file, and a template with no members
+raises nothing; rows `rn-body-unused*` of `test/spec/root-paths.tsv`.
+Ruling 117 in the path value (`captured` of
+`ts/src/val/PathFuncVal.ts` and `go/func.go`): a call that captured a
+written address has that address as its canon, so `model why` prints
+`path($.a)` once; rows `why-filed-capture` and `why-entry-capture` of
+`test/spec/why.tsv`. Ruling 116 in the definition (`Val.unlanded` and
+`Decls.landedReads` in `spec/Aontu/Paths.lean`; decision 136, which
+also records ruling 115; decision 135 amended; decision 131 confirmed
+by ruling 114): a plain load at no place of the tree is met with a
+reader for each body of a name the file declares, an optional member
+under a name nothing writes, read at each member or element where the
+file lands; rows wf117 to wf152 of `test/spec/def-path.tsv`, which
+both engines answer. Rulings 114 and 115 confirm what was built. The
+choices settled in the building are listed in the handover under
+"Rulings 114 to 117, as built", each a question for the maintainer.
+
 ## Where the plan meets the decision records
 
 On 2026-11-24 the owner asked that every decision record be confirmed
