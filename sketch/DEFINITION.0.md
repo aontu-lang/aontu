@@ -4487,8 +4487,42 @@ until the phase that encodes it lands.
    `x: match(1, 2, each([1], {v: .b}), [{}])` is `valid` in both ports
    and an `error` in the definition, since `{}` has no `b`. **Ruled
    2026-12-03 (the project's owner): the definition moves.** A
-   template nothing instantiates is left unread. **Not yet built** in
-   the definition; neither port moves.
+   template nothing instantiates is left unread. **Built 2026-12-05**
+   in the definition; neither port moves. The definition finds the
+   result each selection takes by reading the selection with each
+   result replaced by its place among the arms (`Decls.taken` in
+   `spec/Aontu/Paths.lean`), under declarations that only a document
+   with a selection and a template asks for (`Decls.takers`), and
+   reads every other result as one that makes no member
+   (`Val.untaken`): a relative path in the template of an `each` or a
+   `pack` as `any`, a spread whose template reads its member's place
+   as admitting any value, and every other path as written. So an
+   absolute path in a generator's template, and a relative path
+   outside one, still have to name something (ruling 107), and a
+   selection inside a generator's template holds its result not taken
+   to its paths at each instance: `x: each([1], {m: match(1, 2,
+   {a: .d}, {a: 1})})` stays an `error` in all three.
+   `Decls.armsRead` reads at the tree's members only the result
+   taken, and a selection that takes no result yet reads every result
+   as before. The data can settle the result: beside `k: integer`,
+   `x: match($.k, 1, each([1], {v: .b}), [{}])` is valid over
+   `{"k": 2}` and `invalid` over `{"k": 1}`. Rows us0 and ut0 on of
+   `test/spec/def-path.tsv`, 129 cases in the three modes from
+   `spec/Oracle/UntakenPaths.lean`, hold both ports and the definition
+   to it; the definition answered 196 of the 387 otherwise, and no
+   other generated row moved. Of 400 probe documents, 394 of which
+   the definition reads, the three agree on 312, and the 82 others
+   fall in six families, each older than this ruling: a selection that
+   itself stands in a template, a spread's or a generator's, where the
+   definition reads no relative path of a generator in its results,
+   taken or not, so the ruling's cases there wait (#1194, 17); a
+   spread that is a bare path or a name in a `match` result, which
+   neither port holds to naming something (#1195, 37); a `match` over
+   a relative path in a name's body used at a top-level member, which
+   Go never makes (#1196, 14); a hidden member that holds a call
+   waiting on a kind (#1197, 7); an `emit` over a relative path in a
+   result not taken, with a generator under an operation (#1198, 4);
+   and a default written over a call (#1184, 3).
 124. **A path into a place whose `match` the schema leaves to the
    data.** Raised by #1142 while building ruling 107. Where the schema
    leaves a `match`'s scrutinee open, as `k: integer` does, the

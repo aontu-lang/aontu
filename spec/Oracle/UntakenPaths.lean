@@ -314,6 +314,202 @@ theorem untaken_place_verdict_exact : ∀ c ∈ untakenPlaceCases, ∀ (m : Mode
     vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=
   fun c hc _ v => vetP_iff (untakenPlaceCases_checkable c hc).1 (untakenPlaceCases_checkable c hc).2 v
 
+/-- Ruling 123: a template in a result a selection doesn't take makes no
+instance, so nothing reads its relative paths, whatever the result taken
+holds where the template would land. Each `match` is over `1`, with a
+pattern `2` that isn't taken or `1` that is. A generator's template in a
+result not taken: beside an empty list, a list of one map with the
+member and without, and a map; over a map's members, in a `pack`, as
+the default not taken, one that climbs off the top, under an operation,
+in a check and in a link's template. The result taken reads its template
+still: an `each` and a `pack` whose path names nothing, and whose
+template or a sibling supplies it, a level down, in a check, and as the
+default taken. A spread's template in a result not taken, on a map and a
+list, relative and absolute, met with a kind, beside a member of its own
+and two levels deep, and one that reads its key; and in the result
+taken, where a member reads it. A named template: its body is read at
+its own place whether or not the result that uses it is taken, and at no
+member of the result taken; and a selection in a body, used once, twice
+and not at all. A selection in a result, taken and not. What a template
+in a result not taken still has to name: an absolute path, a path
+outside the template, and a relative path met with the generator. A
+`key(n)` there asks nothing. Several arms, where each result not taken
+is left unread and the one taken is read; a pattern that is a kind, a
+choice and a name. And where the selection stands: in a list, met with
+a value, under a rider, in a check, in a spread's template, in a
+generator's template and in a disjunction's arm. Other generators: a
+keyed `pack`, an `each` in an `each`, and one in a list. Last, a
+template in a template. A selection in a generator's template holds
+its result not taken to its paths at each instance, while a generator's
+or a spread's template in that result stays unread: a generator there,
+taken and not, a spread, a path to the instance's own member and one to
+the template's, and a selection in the template not taken. A template
+not taken leaves unread a path that climbs off the top, a generator in
+it, a spread in it and a check in it. And what stands beside a
+template still has to name something: the data a generator reads, a
+member beside it, a value met with it, and the template of `apply`,
+which stands where the call does. -/
+def untakenTemplateCases : List (Decls × Val × Data) :=
+  let no (r dflt : Val) : Val := .select (int 1) [(int 2, r)] (some dflt)
+  let yes (r dflt : Val) : Val := .select (int 1) [(int 1, r)] (some dflt)
+  let x (v : Val) : Val := m [("x", v)]
+  let tt : Val := .lit (.bool true)
+  let b1 : Val := rel 1 ["b"]
+  let vb : Val := m [("v", b1)]
+  let vb2 : Val := m [("v", b1), ("b", int 2)]
+  let vw : Val := m [("v", rel 1 ["w"])]
+  let vzz : Val := m [("v", p ["zz"])]
+  let each (t : Val) : Val := c .each [lst [int 1], t]
+  let pack (t : Val) : Val := c .pack [lst [str "k"], t]
+  let e0 : Val := lst [m []]
+  let k1 : Val := m [("k", int 1)]
+  let q0 : Val := m [("q", m [])]
+  let sp (t : Val) : Val := .map [] (some t) false
+  let spq (t q : Val) : Val := .map [("q", false, q)] (some t) false
+  let lsp (t : Val) : Val := .list [] (some t) false
+  let T : Val := .alias "T"
+  let g : Val := each vb
+  let b1d : Val := rel 1 ["d"]
+  [([], x (no (each b1) (lst [])), dm []), ([], x (no (each b1) e0), dm []),
+    ([], x (no (each b1) (m [("b", int 1)])), dm []),
+    ([], x (no g e0), dm []), ([], x (no g (lst [m [("b", int 1)]])), dm []),
+    ([], x (no (m [("l", each vw)]) (m [("l", e0)])), dm []),
+    ([], x (no (c .each [k1, b1]) k1), dm []), ([], x (no (pack b1) k1), dm []),
+    ([], x (yes e0 g), dm []),
+    ([], x (no (each (rel 3 ["b"])) (m [("a", int 1)])), dm []),
+    ([], x (no (c .plus [each b1, int 1]) (int 1)), dm []),
+    ([], x (no (.when tt (each b1) (some (int 2))) (int 1)), dm []),
+    ([], x (no (c .relate [m [("a", each (rel 1 ["zz"]))]]) (int 1)), dm []),
+    ([], x (yes (each b1) (lst [])), dm []), ([], x (yes g (int 3)), dm []),
+    ([], x (yes (each vb2) (int 3)), dm []),
+    ([], x (.meet (yes g (int 3)) (lst [m [("b", int 2)]])), dm []),
+    ([], x (yes (m [("l", each vw)]) (int 3)), dm []),
+    ([], x (yes (m [("l", each (m [("v", rel 1 ["w"]), ("w", int 4)]))]) (int 3)), dm []),
+    ([], x (yes (pack vb) (int 3)), dm []), ([], x (yes (pack vb2) (int 3)), dm []),
+    ([], x (yes (.when tt (each b1) (some (int 2))) (int 1)), dm []),
+    ([], x (no (int 3) g), dm []), ([], x (no (int 3) (each vb2)), dm []),
+    ([], x (no (sp vb) q0), dm []), ([], x (no (sp vb) (m [("q", m [("b", int 1)])])), dm []),
+    ([], x (no (lsp vb) e0), dm []),
+    ([], x (no (sp vzz) q0), dm []), ([], x (no (lsp vzz) e0), dm []),
+    ([], x (no (sp (.meet (p ["zz"]) .integer)) (m [("q", int 1)])), dm []),
+    ([], x (no (spq vb (m [])) q0), dm []),
+    ([], x (no (sp (sp vb)) (m [("q", m [("r", m [])])])), dm []),
+    ([], x (no (sp (m [("v", .keyUp 1)])) q0), dm []),
+    ([], x (yes (spq vb (m [])) (int 3)), dm []),
+    ([], x (yes (spq vb (m [("b", int 1)])) (int 3)), dm []),
+    ([], x (.meet (yes (lsp vb) (int 3)) e0), dm []),
+    ([], x (.meet (yes (sp vb) (int 3)) q0), dm []),
+    ([], x (yes (spq vzz (m [])) (int 3)), dm []),
+    ([("T", g)], x (no T e0), dm []), ([("T", each vb2)], x (no T e0), dm []),
+    ([("T", g)], x (yes T e0), dm []), ([("T", each vb2)], x (yes T (int 3)), dm []),
+    ([("T", no g e0)], x T, dm []), ([("T", yes g e0)], x T, dm []),
+    ([("T", m [("m", no g e0)])], x T, dm []),
+    ([("T", m [("m", no g e0)])], m [("x", T), ("y", T)], dm []),
+    ([("T", no g e0)], x (int 1), dm []),
+    ([], x (no (yes g (int 2)) e0), dm []), ([], x (yes (no g e0) (int 3)), dm []),
+    ([], x (yes (yes g e0) (int 3)), dm []),
+    ([], x (no (no g (int 3)) (yes e0 g)), dm []),
+    ([], x (no (each vzz) e0), dm []),
+    ([], x (no (each (m [("v", b1), ("w", p ["zz"])])) e0), dm []),
+    ([], x (no (m [("a", rel 1 ["zz"])]) e0), dm []),
+    ([], x (no (.meet g (rel 1 ["zz"])) e0), dm []),
+    ([], x (no (each (m [("v", .keyUp 1)])) e0), dm []),
+    ([], x (.select (int 2) [(int 1, g), (int 2, e0)] (some (int 3))), dm []),
+    ([], x (.select (int 1) [(int 1, e0), (int 2, g)] none), dm []),
+    ([], x (.select (int 2) [(int 1, e0), (int 2, g)] (some (int 3))), dm []),
+    ([], x (.select (int 3) [(int 1, g), (int 2, g)] (some e0)), dm []),
+    ([], x (.select (int 2) [(int 1, g), (int 2, each vb2)] (some e0)), dm []),
+    ([], x (.select (int 1) [(.string, g)] (some e0)), dm []),
+    ([], x (.select (int 1) [(.or [(0, int 2), (0, int 3)], g)] (some e0)), dm []),
+    ([], x (.select (int 1) [(.integer, e0)] (some g)), dm []),
+    ([("P", int 2)], x (.select (int 1) [(.alias "P", g)] (some e0)), dm []),
+    ([], x (lst [no g e0, int 1]), dm []), ([], x (.meet (no g e0) e0), dm []),
+    ([], x (.meet (no g e0) (lst [m [("b", int 1)]])), dm []),
+    ([], x (.ride .opened (no g e0) []), dm []), ([], x (.meet (no g e0) .listKind), dm []),
+    ([], x (.when tt (no g e0) (some (int 1))), dm []),
+    ([], x (.map [("q", false, .any)] (some (no g e0)) false), dm []),
+    ([], x (each (no g e0)), dm []),
+    ([], x (.or [(0, no g e0), (0, int 3)]), dm []), ([], x (.or [(0, yes g e0), (0, int 3)]), dm []),
+    ([], x (no (c .pack [lst [str "k"], vb, str "z"]) k1), dm []),
+    ([], x (no (c .each [lst [lst [int 1]], c .each [lst [int 2], vb]]) (lst [e0])), dm []),
+    ([], x (no (each (m [("v", c .each [lst [int 2], m [("w", rel 2 ["b"])]])])) (lst [m [("v", e0)]])), dm []),
+    ([], x (no (lst [g]) (lst [e0])), dm []),
+    ([], x (each (no (c .each [lst [int 2], vb]) e0)), dm []),
+    ([], x (each (yes (c .each [lst [int 2], vb]) (int 3))), dm []),
+    ([], x (each (no (sp vb) q0)), dm []),
+    ([], x (each (m [("m", no (m [("a", b1d)]) (m [("a", int 1)]))])), dm []),
+    ([], x (each (m [("m", no (m [("a", rel 2 ["d"])]) (m [("a", int 1)])), ("d", int 3)])), dm []),
+    ([], x (no (each (no (m [("a", b1d)]) (int 1))) e0), dm []),
+    ([], x (no (each (m [("v", rel 3 ["zz"])])) e0), dm []),
+    ([], x (no (each (c .each [lst [int 2], m [("v", rel 2 ["b"])]])) (lst [e0])), dm []),
+    ([], x (no (each (.map [("v", false, b1)] (some (m [("w", rel 1 ["c"])])) false)) e0), dm []),
+    ([], x (no (each (.when tt vb (some (int 2)))) e0), dm []),
+    ([], x (no (c .each [rel 1 ["src"], m [("v", int 1)]]) e0), dm []),
+    ([], x (no (m [("a", g), ("c", rel 1 ["zz"])]) (m [("a", e0)])), dm []),
+    ([], x (no (.meet g (lst [m [("w", rel 1 ["zz"])]])) e0), dm []),
+    ([], x (no (c .apply [lst [int 1], vb]) e0), dm [])]
+
+set_option maxRecDepth 8192 in
+theorem untakenTemplateCases_checkable : ∀ c ∈ untakenTemplateCases,
+    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
+
+theorem untaken_template_verdict_exact : ∀ c ∈ untakenTemplateCases, ∀ (m : Mode) (v : Verdict),
+    vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=
+  fun c hc _ v => vetP_iff (untakenTemplateCases_checkable c hc).1 (untakenTemplateCases_checkable c hc).2 v
+
+/-- The same where the scrutinee is a path, so that the schema or the
+data settles which result is taken: a member the schema writes, taken
+and not, a default's value, a selection a level down and in a list, a
+relative path to a sibling, an operation and a call over the path, and
+a selection whose scrutinee is another's result. Where the schema
+leaves the scrutinee to the data, no result is taken until the data
+gives it, and then the template of the result it takes is read: a path
+that names nothing there makes the data `invalid`. And a scrutinee the
+schema holds to a kind, beside a pattern of that kind, which no data
+could turn from the arm, so its template is read before any data. -/
+def untakenTemplatePathCases : List (Decls × Val × Data) :=
+  let b1 : Val := rel 1 ["b"]
+  let vb : Val := m [("v", b1)]
+  let vb2 : Val := m [("v", b1), ("b", int 2)]
+  let each (t : Val) : Val := c .each [lst [int 1], t]
+  let g : Val := each vb
+  let e0 : Val := lst [m []]
+  let sel (s pat r dflt : Val) : Val := .select s [(pat, r)] (some dflt)
+  let k (v : Val) (y : Val) : Val := m [("k", v), ("x", y)]
+  let pk : Val := p ["k"]
+  let k1d : Data := dm [("k", j 1)]
+  let k2d : Data := dm [("k", j 2)]
+  let open1 : Val := k .integer (sel pk (int 2) g e0)
+  let open2 : Val := k .integer (sel pk (int 1) g e0)
+  let open3 : Val := k .integer (sel pk (int 1) (each vb2) e0)
+  let open4 : Val := k .integer (.meet (sel pk (int 1) g e0) e0)
+  let open5 : Val := k .integer (.meet (sel pk (int 1) g e0) (lst [m [("b", int 7)]]))
+  let rk (pat r : Val) : Val := m [("x", m [("k", int 1), ("y", sel (rel 1 ["k"]) pat r e0)])]
+  let chain (pat r dflt : Val) : Val :=
+    m [("k", .select (int 1) [(int 1, int 2)] (some (int 3))), ("x", sel pk pat r dflt)]
+  [([], k (int 1) (sel pk (int 2) g e0), dm []), ([], k (int 1) (sel pk (int 1) g e0), dm []),
+    ([], k (int 1) (sel pk (int 1) (each vb2) e0), dm []),
+    ([], k (int 2) (sel pk (int 2) e0 g), dm []),
+    ([], k (.or [(1, int 1), (0, .integer)]) (sel pk (int 2) g e0), dm []),
+    ([], k (int 1) (m [("m", sel pk (int 2) g e0)]), dm []),
+    ([], k (int 1) (lst [sel pk (int 2) g e0]), dm []),
+    ([], rk (int 2) g, dm []), ([], rk (int 1) g, dm []), ([], rk (int 1) (each vb2), dm []),
+    ([], k (int 1) (sel (c .plus [pk, int 1]) (int 3) g e0), dm []),
+    ([], k (int 1) (sel (c .plus [pk, int 1]) (int 2) g e0), dm []),
+    ([], k (str "a") (sel (c .upper [pk]) (str "B") g e0), dm []),
+    ([], chain (int 2) e0 g, dm []), ([], chain (int 3) e0 (each vb2), dm []),
+    ([], chain (int 3) e0 g, dm []),
+    ([], open1, dm []), ([], open1, k1d), ([], open1, k2d),
+    ([], open2, dm []), ([], open2, k1d), ([], open2, k2d),
+    ([], open3, dm []), ([], open3, k1d), ([], open3, k2d),
+    ([], open4, dm []), ([], open4, k1d), ([], open4, k2d),
+    ([], open5, dm []), ([], open5, k1d), ([], open5, k2d),
+    ([], k .string (sel pk (int 2) g e0), dm []),
+    ([], k .string (sel pk .string g e0), dm []),
+    ([], k .string (sel pk .string e0 g), dm []),
+    ([], k .string (sel pk .string g e0), dm [("k", js "a")]),
+    ([], k .string (sel pk .string e0 g), dm [("k", js "a")])]
+
 /-- The rows of the paths nothing evaluates, with their header. -/
 def pathRowsUntaken : IO Unit := do
   IO.println "# A path in a term nothing evaluates still has to name something (ruling 107,"
@@ -329,6 +525,14 @@ def pathRowsUntaken : IO Unit := do
   IO.println "# Rows ur0 on hold what lands elsewhere and what has no place: a link's"
   IO.println "# template, kept for its target, a path that climbs off the top, which names"
   IO.println "# nothing, and a list's positions."
+  IO.println "# Rows us0 on hold a template in a result not taken (ruling 123, #1147): it"
+  IO.println "# makes no instance, so nothing reads its relative paths, a generator's or a"
+  IO.println "# spread's, at any member of the result taken, while the result taken reads"
+  IO.println "# its own. An absolute path in a generator's template still has to name"
+  IO.println "# something there. Rows ut0 on hold the same where the scrutinee is a path, so"
+  IO.println "# that the schema or the data settles which result is taken."
   pathRows "up" untakenPathCases
   pathRows "uq" untakenPathCallCases
   pathRows "ur" untakenPlaceCases
+  pathRows "us" untakenTemplateCases
+  pathRows "ut" untakenTemplatePathCases

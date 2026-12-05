@@ -36,6 +36,74 @@ reads the body at each element. The entry document and a file under a
 key read such a body once, as before. Rows `rn-body-unused*` of
 `test/spec/root-paths.tsv` hold both engines to it.
 
+### The definition leaves a template unread in a `match` result not taken
+
+#1147, ruling 123. The definition. A generator in a `match` result
+that isn't taken makes no member, so both ports read none of the
+relative paths its template writes. The definition read every result
+of a selection at the members the tree holds where the selection
+stands. A template in the result not taken was so read at each member
+the result taken holds, and a path in it had to name something from
+that member. Now the definition finds the result each selection takes
+and reads every other result as one that makes no member.
+
+| Document | Both ports | The definition before | Now |
+|---|---|---|---|
+| `x: match(1, 2, each([1], {v: .b}), [{}])` | valid | error | valid |
+| `x: match(1, 2, {l: each([1], {v: .w})}, {l: [{}]})` | valid | error | valid |
+| `x: match(1, 2, pack(["k"], .b), {k: 1})` | valid | error | valid |
+| `x: match(1, 1, [{}], each([1], {v: .b}))` | valid | error | valid |
+| `x: match(1, 2, each([1], .b) + 1, 1)` | valid | error | valid |
+| `x: match(1, 2, {&: {v: .b}}, {q: {}})` | valid | error | valid |
+| `x: match(1, 1, each([1], {v: .b}), 3)` | error | error | error |
+| `x: match(1, 2, each([1], {v: $.zz}), [{}])` | error | error | error |
+| `x: each([1], {m: match(1, 2, {a: .d}, {a: 1})})` | error | error | error |
+
+The last three stay. The result taken is read as before, so its
+template's path has to name something at each instance. An absolute
+path in a generator's template has to name something whether or not
+the result is taken, and so does a relative path outside a generator's
+template, which an enclosing instance reads (ruling 107). A spread
+whose template is a map or a list is left unread whole there, as it is
+anywhere no member takes it, and one that is a bare path still has to
+name something, as it does outside a selection.
+
+The result taken can be one the data settles. Beside `k: integer`,
+`x: match($.k, 1, each([1], {v: .b}), [{}])` was `invalid` over
+`{"k": 2}` and is valid now, and stays `invalid` over `{"k": 1}`,
+where the template is the result taken. And a `match` in an arm of a
+choice no longer drops its arm for a template it doesn't take:
+`x: match(1, 2, each([1], {v: .b}), [{}]) | 3` was valid, as `3`, and
+is `incomplete` now, as both ports have it, with two arms left.
+
+**Neither port moves, and no verdict a user sees changes.** The
+definition finds the result taken by reading the selection with each
+result replaced by its place among the arms (`Decls.taken` in
+`spec/Aontu/Paths.lean`), under declarations that only a document with
+a selection and a template asks for (`Decls.takers`). Each other
+result is read as `Val.untaken` leaves it: a relative path in the
+template of an `each` or a `pack` as `any`, a spread whose template
+reads its member's place as admitting any value, and every other path
+as written. `Decls.armsRead` then reads at the tree's members only the
+result taken. A selection that takes no result yet, its scrutinee
+waiting on the data, reads every result as before.
+
+Rows us0 and ut0 on of `def-path.tsv` hold both ports and the
+definition to it: 387 rows from 129 cases in the three modes, each the
+answer both ports give, 196 of which the definition answered
+otherwise. No other generated row moved. Still open, each older than
+this change and with its issue: a selection that itself stands in a
+template, a spread's or a generator's, where the definition reads no
+relative path of a generator in its results, so the ruling's cases
+there wait (#1194); a spread that is a bare path or a name in a
+`match` result, which neither port holds to naming something (#1195);
+a `match` over a relative path in a name's body used at a top-level
+member, which Go never makes and TypeScript does (#1196); a hidden
+member that holds a call waiting on a kind, `incomplete` in both ports
+and `valid` in the definition (#1197); and an `emit` over a relative
+path in a result not taken, with a generator under an operation
+(#1198).
+
 ### A `$` path in a template file's declaration is read at each member
 
 Ruling 107 of the language refinement plan, in both ports. A `$` path in a declaration's body, in a
