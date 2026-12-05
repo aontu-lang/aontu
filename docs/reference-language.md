@@ -1692,6 +1692,12 @@ anywhere: one at the top of `maybe()`, one in a `filter`'s condition,
 a relative one in a generator's template, which each member reads, and
 a relative one in the template of `relate`, which the link's target
 reads.
+A result not taken makes no member, so nothing reads a relative path in
+a template there, a generator's or a spread's:
+`x: match(1, 2, each([1], {v: .b}), [{}])` stands, though `x.0` holds no
+`b`, and the same `each` as the result taken is `no_path`. Rows `us0`
+on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both
+engines and the definition to it.
 `path(p)` captures the spelling of `p` and reads nothing there, so
 `x: match(1, 2, path($.zz), 1)` stands.
 `when` and `nof` read their arguments the same way, and an argument

@@ -11529,8 +11529,8 @@ whether or not anything uses `%H`, as both engines read it, while
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
-def Decls.ownRead (ds : Decls) (d : String × Val) : Val :=
-  ds.membersRead (ds.armsRead (ds.ownRoot d) [.own d.1] [] d.2) (ds.ownRoot d) [.own d.1]
+def Decls.ownRead (ds : Decls) (W : Option Decls) (d : String × Val) : Val :=
+  ds.membersRead (ds.armsRead W (ds.ownRoot d) [.own d.1] [] d.2) (ds.ownRoot d) [.own d.1]
 ```
 
 The tree is the schema's own for the error class, and the one the data
@@ -11538,19 +11538,21 @@ reads in for the others, as step 9's `VetP` reads them. The definition
 reads each with the document's links read first, so that it holds the
 members a link's template makes, and with each template blanked, its
 relative paths and `key()`s read as `any`, so that it holds what an
-absolute path in a template names, the same at every member:
+absolute path in a template names, the same at every member.
+`Decls.preparedFrom` reads the document from there: `L` is the document
+with its links read, `root` is that tree, and `W` holds the
+declarations the definition reads the document's selections under,
+which this step comes to below:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
-def Decls.prepared (ds : Decls) (S : Val) (rl r : Decls → Val → List Val) (oj : Option Data := none) :
-    Decls × Val :=
-  let L := ds.linked S rl oj
-  let root := ds.spreadRoot S rl r oj
+def Decls.preparedFrom (ds : Decls) (r : Decls → Val → List Val) (root : Val) (W : Option Decls)
+    (L : Decls × Val) : Decls × Val :=
   let isBody (n : String) : Bool := ds.withRel.any (·.1 == n)
   let places := L.1.usePlaces L.2
   let orNames := (L.1.filter fun d => !isBody d.1 && !(d.2.armNodes []).isEmpty).map (·.1)
   let T := L.2.unfoldAt orNames.contains fun n => expandF L.1 1 (.alias n)
-  let P := (L.1.membersRead (L.1.armsRead root [] [] T) root []).distributed
+  let P := (L.1.membersRead (L.1.armsRead W root [] [] T) root []).distributed
   let ns := P.armNodes []
   let armRoot (n : List ℕ × List Seg × Val) (a : Val) : Val := L.1.treeAt r (P.chooseAt n.1 a) n.2.1
   let reached := L.1.reached T root ++ L.1.armsReached root [] T ++
@@ -11561,13 +11563,13 @@ def Decls.prepared (ds : Decls) (S : Val) (rl r : Decls → Val → List Val) (o
     ns.flatMap fun n => n.2.2.nodeArms.flatMap fun a =>
       L.1.reached a.2 (armRoot n a.2) ++ L.1.armsReached (armRoot n a.2) [] a.2
   let ds' : Decls := L.1.map fun d =>
-    (d.1, if isBody d.1 then (L.1.ownRead d).distributed
-      else if reached.contains d.1 then (L.1.copyArms root places d).neutral
+    (d.1, if isBody d.1 then (L.1.ownRead W d).distributed
+      else if reached.contains d.1 then (L.1.copyArms W root places d).neutral
       else if d.2.relTable then d.2.neutral else d.2)
   let armUses := (List.range L.1.length).foldl
     (fun acc _ => acc ++ (L.1.filter fun d => acc.contains d.1).flatMap (·.2.refs))
     (ns.flatMap fun n => n.2.2.nodeArms.flatMap (·.2.refs))
-  L.1.readArms ds' r P ns armRoot isBody (armUses ++ orNames)
+  L.1.readArms W ds' r P ns armRoot isBody (armUses ++ orNames)
 ```
 
 A declaration's own such templates admit any member wherever the
@@ -11583,20 +11585,114 @@ it reads its member's place at each member the tree holds there, and
 the tree, read with its selections made, holds the members of the
 result the selection takes. With `kind: "web"`, `hosts:
 match($.kind, "web", {&: {url: .name}}, "db", null)` reads each host's
-`url` as its own `name`, as both engines do. The definition reads each
-result at those members, the ones a result the selection doesn't take
-never meets. A body at its own place reads its selections there, and a copy
-reads them where the document uses it, so `%H = match(...)` used at
-`hosts` reads the same:
+`url` as its own `name`, as both engines do. A body at its own place
+reads its selections there, and a copy reads them where the document
+uses it, so `%H = match(...)` used at `hosts` reads the same.
+
+A result the selection doesn't take makes no member and no instance, so
+nothing reads a template in it. `x: match(1, 2, each([1], {v: .b}),
+[{}])` is `valid` in both engines, though `x.0` holds no `b`: nothing
+makes the `each`, so nothing reads its `.b`. The definition finds the
+result a selection takes by reading the selection with each result
+replaced by its place among the arms (`markArms`), so that the reading
+that makes the selection names the result:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
-def Decls.arPairs (ds : Decls) (root : Val) (base pos : List Seg) : List (Val × Val) → List (Val × Val)
-  | [] => []
-  | (p, r) :: ps =>
-    (p, ds.membersRead (ds.armsRead root base pos r) ((root.at pos).getD .any) (base ++ pos)) ::
-      ds.arPairs root base pos ps
+def Decls.taken (W : Decls) (s : Val) (arms : List (Val × Val)) (d : Option Val) : Option ℕ :=
+  match (W.readU
+    (Val.select s (markArms 0 arms) (d.map fun _ => .lit (.str (toString arms.length)))).named).unwrap with
+  | .lit (.str m) => m.toNat?
+  | _ => none
 ```
+
+The selection reads under declarations that hold each path of the
+document as a name, read from the document's roots with each template
+blanked, as the tree is:
+
+<!-- test: quote spec/Aontu/Paths.lean -->
+```lean
+def Decls.takers (ds : Decls) (S : Val) (rl : Decls → Val → List Val) (L : Decls × Val) : Option Decls :=
+  if ds.selects S && L.1.holdsTemplate L.2 then
+    some (Decls.withPathsFrom (L.1.map fun d => (d.1, d.2.opened)) L.2.opened
+      (rl (L.1.map fun d => (d.1, d.2.opened)) L.2.opened)).1.callsMade
+  else none
+```
+
+So a scrutinee written as a path reads what the schema holds there, or
+the data. Where that reading takes no result yet, since the scrutinee waits
+on the data, the definition leaves no result unread. A document that
+writes no selection, or holds no template for a result to leave unread,
+needs none of this, and reads as it's linked:
+
+<!-- test: quote spec/Aontu/Paths.lean -->
+```lean
+def Decls.prepared (ds : Decls) (S : Val) (rl r : Decls → Val → List Val) (oj : Option Data := none) :
+    Decls × Val :=
+  let L := ds.linked S rl oj
+  match ds.takers S rl L with
+  | none => ds.preparedFrom r (ds.spreadRoot S rl r oj) none L
+  | some W => ds.preparedFrom r (ds.spreadRoot S rl r oj) (some W) (L.1.readTaken L.2 W)
+```
+
+A result not taken reads with each generator's template unread
+(`Val.untakenAt`): in the template of an `each` or a `pack`, a relative
+path reads as `any` at any depth, since only a template keeps a
+relative path as written and nothing makes an instance to read it. In
+`utArgs`, `tmpl` says whether the term already stands in such a
+template, and `gen` whether the call is an `each` or a `pack`, whose
+second argument is its template:
+
+<!-- test: quote spec/Aontu/Paths.lean -->
+```lean
+def utArgs (tmpl gen : Bool) : List Val → List Val
+  | [] => []
+  | [d] => [d.untakenAt tmpl]
+  | d :: t :: ks => d.untakenAt tmpl :: t.untakenAt (tmpl || gen) :: utItems tmpl ks
+```
+
+The definition leaves a spread whose template reads its member's place
+to admit any value, in a generator's template or out of one:
+
+<!-- test: quote spec/Aontu/Paths.lean -->
+```lean
+def utMember (tmpl : Bool) : Option Val → Option Val
+  | none => none
+  | some s => some (if s.perMember then .any else s.untakenAt tmpl)
+```
+
+Every other path in the result stays as written, and still has to name
+something. So `x: each([1], match(1, 2, {a: .d}, {a: 1}))` is an
+`error`, as it was: the selection stands in a template, each instance
+holds the result not taken to its paths, and `.d` names nothing at
+`x.0`.
+
+The reading of a selection's results at the tree's members takes the
+result taken alone, and every result where the selection takes none
+yet:
+
+<!-- test: quote spec/Aontu/Paths.lean -->
+```lean
+def Decls.arPairs (ds : Decls) (W : Option Decls) (root : Val) (base pos : List Seg) (t : Option ℕ) :
+    ℕ → List (Val × Val) → List (Val × Val)
+  | _, [] => []
+  | i, (p, r) :: ps =>
+    (p, if t.all (· == i) then
+        ds.membersRead (ds.armsRead W root base pos r) ((root.at pos).getD .any) (base ++ pos)
+      else r.untaken) :: ds.arPairs W root base pos t (i + 1) ps
+```
+
+So `x: match(1, 2, {&: {v: .b}}, {q: {}})` is `valid` too, where `x.q`
+holds no `b`, and `x: match(1, 1, each([1], {v: .b}), 3)` is an
+`error`, since the result taken makes its instance, whose `.b` names
+nothing. An absolute path in a generator's template still has to name
+something in a result not taken, as it does anywhere:
+`x: match(1, 2, each([1], {v: $.zz}), [{}])` is an `error`. Beside
+`k: integer`, `x: match($.k, 1, each([1], {v: .b}), [{}])` waits for
+the data: over `k: 2` it's `valid`, and over `k: 1` the data takes the
+first result, whose `.b` names nothing, so the data is `invalid`. Both
+engines answer the same, and rows `us0` on and `ut0` on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold all three.
 
 A disjunction's arm holds the disjunction's place only where the data
 takes it, so a path written in an arm reads in the document with that
@@ -11614,9 +11710,9 @@ string}}` beside it takes the data:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
-def Decls.armChosen (L1 : Decls) (r : Decls → Val → List Val) (doc : Val → Decls × Val) (pre : String)
-    (pos : List Seg) (root a : Val) (parent : Bool) : Val × Decls :=
-  let a' := L1.membersRead (L1.armsRead root pos [] (expandF L1 (a.size + L1.bodiesSize + 1) a)) root pos
+def Decls.armChosen (L1 : Decls) (W : Option Decls) (r : Decls → Val → List Val) (doc : Val → Decls × Val)
+    (pre : String) (pos : List Seg) (root a : Val) (parent : Bool) : Val × Decls :=
+  let a' := L1.membersRead (L1.armsRead W root pos [] (expandF L1 (a.size + L1.bodiesSize + 1) a)) root pos
   let roots := r (doc a').1 (doc a').2
   let ps := (List.range ((doc a').1.docPaths (doc a').2).length).foldl
     (fun acc _ => (acc ++ acc.flatMap fun p =>
@@ -11648,16 +11744,17 @@ over `x: {a: 2, b: "s"}` it's `invalid`:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
-def Decls.nodeChosen (L1 : Decls) (r : Decls → Val → List Val) (doc : List ℕ → Val → Decls × Val)
+def Decls.nodeChosen (L1 : Decls) (W : Option Decls) (r : Decls → Val → List Val)
+    (doc : List ℕ → Val → Decls × Val)
     (tag : String) (n : List ℕ × List Seg × Val) (root : List ℕ × List Seg × Val → Val → Val) (xS : Val) :
     Val × Decls :=
   match n.2.2 with
   | .pref rk x =>
-    (.or [(rk, (L1.armChosen r (doc n.1) (armPre tag 0) n.2.1 (root n x) x false).1),
-        (0, (L1.armChosen Decls.rootsS (doc n.1) (armPre tag 1) n.2.1 (root n xS) xS true).1)],
-      (L1.armChosen r (doc n.1) (armPre tag 0) n.2.1 (root n x) x false).2 ++
-        (L1.armChosen Decls.rootsS (doc n.1) (armPre tag 1) n.2.1 (root n xS) xS true).2)
-  | v => ((.or (L1.armsAt r doc tag n root 0 v.nodeArms).1), (L1.armsAt r doc tag n root 0 v.nodeArms).2)
+    (.or [(rk, (L1.armChosen W r (doc n.1) (armPre tag 0) n.2.1 (root n x) x false).1),
+        (0, (L1.armChosen W Decls.rootsS (doc n.1) (armPre tag 1) n.2.1 (root n xS) xS true).1)],
+      (L1.armChosen W r (doc n.1) (armPre tag 0) n.2.1 (root n x) x false).2 ++
+        (L1.armChosen W Decls.rootsS (doc n.1) (armPre tag 1) n.2.1 (root n xS) xS true).2)
+  | v => ((.or (L1.armsAt W r doc tag n root 0 v.nodeArms).1), (L1.armsAt W r doc tag n root 0 v.nodeArms).2)
 ```
 
 Both engines read a lone preference so. A template inside the value
@@ -11685,17 +11782,18 @@ parent arm lifts its value as `QS` holds it (`prefValue`):
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
-def Decls.armsChosen (L1 : Decls) (r : Decls → Val → List Val) (doc : List ℕ → Val → Decls × Val)
+def Decls.armsChosen (L1 : Decls) (W : Option Decls) (r : Decls → Val → List Val)
+    (doc : List ℕ → Val → Decls × Val)
     (tag : ℕ → String) (root : List ℕ × List Seg × Val → Val → Val) :
     ℕ → List (List ℕ × List Seg × Val) → Val → Val → Val × Decls
   | _, [], Q, _ => (Q, [])
   | k, n :: ns, Q, QS =>
-    let c := L1.nodeChosen r doc (tag k) (nodeIn Q n) root (prefValue QS n)
-    let s := if underPref ns n then L1.nodeChosen Decls.rootsS doc (tag k) (nodeIn QS n) root (prefValue QS n)
+    let c := L1.nodeChosen W r doc (tag k) (nodeIn Q n) root (prefValue QS n)
+    let s := if underPref ns n then L1.nodeChosen W Decls.rootsS doc (tag k) (nodeIn QS n) root (prefValue QS n)
       else c
-    ((L1.armsChosen r doc tag root (k + 1) ns (Q.replaceAt n.1 (expand c.2 c.1))
+    ((L1.armsChosen W r doc tag root (k + 1) ns (Q.replaceAt n.1 (expand c.2 c.1))
         (QS.replaceAt n.1 (expand s.2 s.1))).1,
-      c.2 ++ (L1.armsChosen r doc tag root (k + 1) ns (Q.replaceAt n.1 (expand c.2 c.1))
+      c.2 ++ (L1.armsChosen W r doc tag root (k + 1) ns (Q.replaceAt n.1 (expand c.2 c.1))
         (QS.replaceAt n.1 (expand s.2 s.1))).2)
 ```
 
