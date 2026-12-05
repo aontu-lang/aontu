@@ -3144,3 +3144,18 @@ The answers to the agent's questions, each question followed by the option chose
 ```text
 Ask for rulings
 ```
+
+## 2026-12-05 00:11:11 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+Questions 111, 112, 114, 115 and 116, the choices the builders made in the rulings after part 8
+→ Confirm all as built (Recommended)
+Question 113, "stands at no member" read from a hoisted name's spelling, a structural signal rather than a dedicated mark
+→ Keep the structural signal (Recommended)
+Question 117, an unused declaration body whose `$` path names nothing, in a file used only as a spread's template
+→ Read it at each member (Recommended)
+Question 118, `model why` printing a captured address's conjunct as `path(path($.a))` in both engines
+→ Fix the canon in both ports (Recommended)
+```
