@@ -37,10 +37,8 @@ type MapVal struct {
 
 // An `export` answers to the root rule a declaration does.
 func (m *MapVal) aliasDeclarationsAreRooted(ctx *Ctx) Val {
-	named := ""
-	if 0 < len(m.aliasKeys) {
-		named = aliasBareName(m.aliasKeys[0])
-	} else if 0 < len(m.exportKeys) {
+	named := declaredName(m.aliasKeys)
+	if "" == named && 0 < len(m.exportKeys) {
 		named = exportDeclName
 	}
 	if "" == named || 0 == len(m.path) {
@@ -62,12 +60,10 @@ func templateDeclares(spread Val, path []string) Val {
 	if !ok {
 		return nil
 	}
-	named := ""
-	if 0 < len(t.aliasKeys) {
-		named = aliasBareName(t.aliasKeys[0])
-	} else if 0 < len(t.exportKeys) {
+	named := declaredName(t.aliasKeys)
+	if "" == named && 0 < len(t.exportKeys) {
 		named = exportDeclName
-	} else {
+	} else if "" == named {
 		return nil
 	}
 	nv := newNil("alias_not_toplevel")

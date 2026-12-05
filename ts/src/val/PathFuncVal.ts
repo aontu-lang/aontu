@@ -58,6 +58,9 @@ class PathFuncVal extends FuncBaseVal {
 
   prepared = 0
 
+  // The address prepare took from a written reference or string, which canon writes once.
+  captured = false
+
   constructor(
     spec: ValSpec,
     ctx?: AontuContext
@@ -69,6 +72,7 @@ class PathFuncVal extends FuncBaseVal {
   make(_ctx: AontuContext, spec: ValSpec): Val {
     const pathfunc = new PathFuncVal(spec)
     pathfunc.prepared = this.prepared
+    pathfunc.captured = this.captured
     return pathfunc
   }
 
@@ -103,10 +107,16 @@ class PathFuncVal extends FuncBaseVal {
         return [makeNilErr(ctx, 'path_address', this, arg)]
       }
 
+      this.captured = true
       return [new PathVal({ peg: spelling }, ctx)]
     }
 
     return args
+  }
+
+
+  get canon(): string {
+    return this.captured ? this.peg[0].canon : super.canon
   }
 
 
