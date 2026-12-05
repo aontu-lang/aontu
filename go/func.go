@@ -291,7 +291,9 @@ type FuncVal struct {
 	keyed bool
 	// arrives marks the close a sealed bag puts around a template that
 	// arrives: it seals what arrives as a member is sealed (ruling 119).
-	arrives  bool
+	arrives bool
+	// captured marks a path() whose address was taken from a written reference or string: canon writes it once.
+	captured bool
 	unmarked Val
 	packed   *packRead
 	// writtenArgs keeps the arguments before a staged drive, for an error's frame.
@@ -333,7 +335,7 @@ func (f *FuncVal) callName() string {
 // carries it out, its default left out where it is `any`.
 func (f *FuncVal) Canon() string {
 	// The seal on a template that arrives is its bag's to write, as canon writes a literal's.
-	if f.arrives {
+	if f.arrives || f.captured {
 		return f.peg[0].Canon()
 	}
 	peg := f.peg
@@ -474,6 +476,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 			pv.site.sp, pv.site.spu, pv.site.url = f.site.sp, f.site.spu, f.site.url
 			pv.site.src = f.site.src
 			f.peg[i] = pv
+			f.captured = true
 		}
 	}
 

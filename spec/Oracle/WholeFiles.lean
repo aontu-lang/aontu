@@ -20,7 +20,12 @@ the same body where the landing holds the key it names; and a file whose
 body reads `$` as a spread's template, read at each member: two members,
 a member whose key comes after the spread, a nested template, a member
 that lacks the key, and the file both under a key and as a template in
-one document. Each document
+one document; and a body nothing uses whose `$` path names nothing,
+in a file that is a spread's template, read at each member
+(`Val.unlanded`, decision 136): a member that holds the key, a member
+that lacks it in the schema, an `error`, and in the data alone,
+`invalid`, no member at all, a nested template, and the file as
+`each`'s template, read at each element. Each document
 comes with the data the definition generates and with data it
 refuses. -/
 def wholeFileCases : List (Decls × Val × Data) :=
@@ -57,6 +62,10 @@ def wholeFileCases : List (Decls × Val × Data) :=
   let both : Val := m [("k", int 9), ("v", .meet (m [("k", int 5)]) (ld T)),
     ("s", .meet (ms [] (ld T)) (m [("m", m [("k", int 2)])]))]
   let dd : Data := dm [("k", j 1), ("x", j 1), ("y", dm [("z", j 1)])]
+  let ut (w : Val) : Val := m [("t", .meet (ms [] (ld U)) w)]
+  let un (w : Val) : Val := m [("t", .meet (ms [] (ms [] (ld U))) w)]
+  let ue (l : List Val) (w : Val) : Val := m [("x", .call .each [lst l, .meet (ld U) w])]
+  let uz : Data := dm [("k", j 1), ("zz", j 2)]
   [(F, m [("a", ld C)], dm [("a", c5)]),
     (F, m [("a", ld C)], dm [("a", dm [("x", j 6)])]),
     (F, ld C, c5),
@@ -97,7 +106,19 @@ def wholeFileCases : List (Decls × Val × Data) :=
     (F, bare, dm [("k", j 9), ("s", dm [("m", dm [])])]),
     (F, bare, dm [("s", dm [("m", dm [("k", j 5), ("x", j 5)])])]),
     (F, both, dm [("k", j 9), ("s", dm [("m", dm [("k", j 2), ("x", j 2)])]), ("v", dm [("k", j 5), ("x", j 5)])]),
-    (F, both, dm [("s", dm [("m", dm [("x", j 5)])])])]
+    (F, both, dm [("s", dm [("m", dm [("x", j 5)])])]),
+    (F, ut (m [("m", m [("zz", int 2)])]), dm [("t", dm [("m", uz)])]),
+    (F, ut (m [("m", m [("zz", int 2)])]), dm [("t", dm [("m", dm [("k", j 5), ("zz", j 2)])])]),
+    (F, ut (m [("m", m [("k", int 1)])]), dm [("t", dm [("m", dm [("k", j 1)])])]),
+    (F, ut (m [("m", m [("zz", int 2)]), ("n", m [])]), dm [("t", dm [("m", uz), ("n", dm [("k", j 1)])])]),
+    (F, m [("t", ms [] (ld U))], dm [("t", dm [])]),
+    (F, m [("t", ms [] (ld U))], dm [("t", dm [("m", uz)])]),
+    (F, m [("t", ms [] (ld U))], dm [("t", dm [("m", dm [("k", j 1)])])]),
+    (F, un (m [("a", m [("m", m [("zz", int 2)])])]), dm [("t", dm [("a", dm [("m", uz)])])]),
+    (F, un (m [("a", m [("m", m [("k", int 1)])])]), dm [("t", dm [("a", dm [("m", dm [("k", j 1)])])])]),
+    (F, ue [int 1] (m [("zz", .hole)]), dm [("x", .list [dm [("k", j 1), ("zz", j 1)]])]),
+    (F, ue [int 1] (m [("a", .hole)]), dm [("x", .list [dm [("a", j 1), ("k", j 1)]])]),
+    (F, m [("x", .call .each [lst [], ld U])], dm [("x", .list [])])]
 
 /-- The rows of a file read whole where it lands, numbered from wf0, in
 `oracle paths`. -/
@@ -111,5 +132,9 @@ def wholeFileRows : IO Unit := do
   IO.println "# its landing (decision 135), beside one whose landing holds the key; and a"
   IO.println "# file whose body reads $ as a spread's template, read at each member: two"
   IO.println "# members, a key after the spread, a nested template, a member lacking the key"
-  IO.println "# and one file both under a key and a template."
+  IO.println "# and one file both under a key and a template; and a body nothing uses whose $"
+  IO.println "# path names nothing, in a file that is a spread's template, read at each"
+  IO.println "# member (decision 136): a member lacking the key in the schema is an error, in"
+  IO.println "# the data alone invalid, and no member no error; a nested template; and the"
+  IO.println "# file as each's template, read at each element."
   pathRows "wf" wholeFileCases

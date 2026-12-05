@@ -24,7 +24,7 @@ import { NilVal } from './NilVal'
 import { FeatureVal } from './FeatureVal'
 import { ExpectVal } from './ExpectVal'
 import { cmpCodePoint } from '../keyorder'
-import { aliasBareName, EXPORT_DECL_NAME } from '../aliasname'
+import { declaredName, EXPORT_DECL_NAME } from '../aliasname'
 import { genWriteBag, genWrites } from './genwrite'
 
 
@@ -326,8 +326,8 @@ export function templateDeclares(bag: any): Val | undefined {
   if (true !== t?.isMap) {
     return undefined
   }
-  const named = 0 < t.aliasKeys.length ? aliasBareName(t.aliasKeys[0]) :
-    0 < (t.exportKeys ?? []).length ? EXPORT_DECL_NAME : undefined
+  const named = declaredName(t.aliasKeys) ??
+    (0 < (t.exportKeys ?? []).length ? EXPORT_DECL_NAME : undefined)
   if (undefined === named) {
     return undefined
   }

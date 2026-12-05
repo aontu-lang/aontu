@@ -5,6 +5,9 @@ exports.RESERVED_KEY_PREFIX = exports.LANDED = exports.EXPORT_DECL_NAME = export
 exports.exportHoldKey = exportHoldKey;
 exports.isExportHoldKey = isExportHoldKey;
 exports.landedName = landedName;
+exports.checkKey = checkKey;
+exports.declaredKeys = declaredKeys;
+exports.declaredName = declaredName;
 exports.aliasScopedKey = aliasScopedKey;
 exports.aliasBareName = aliasBareName;
 exports.aliasPathSegment = aliasPathSegment;
@@ -38,6 +41,17 @@ exports.LANDED = LANDED;
 function landedName(place) {
     return 0 < place.length && String(place[0]).includes(LANDED);
 }
+// Where a template's file lands, a declaration nothing uses is checked at each member under this key.
+function checkKey(key) {
+    return key + LANDED;
+}
+function declaredKeys(keys) {
+    return keys.filter((k) => !k.endsWith(LANDED));
+}
+function declaredName(keys) {
+    const key = declaredKeys(keys)[0];
+    return undefined === key ? undefined : aliasBareName(key);
+}
 // `export(...)` is read as a pair, its value under a key that changes
 // with each declaration, so a field of that name is the document's.
 const EXPORT_DECL_NAME = 'export';
@@ -67,5 +81,5 @@ function aliasSetItems(text) {
         return undefined;
     }
     return Array.from(text.matchAll(ALIAS_ITEMS_RE), (m) => ({ local: m[1], remote: m[2] ?? m[1] }));
-} /* node:coverage ignore next 24 */
+} /* node:coverage ignore next 27 */
 //# sourceMappingURL=aliasname.js.map

@@ -3138,3 +3138,24 @@ The answers to the agent's questions, each question followed by the option chose
 #1185, a generator whose source is a member of its own place: `a: {t: {k: {}}} & pack($.a.t, {x: 1})`. The definition calls the document an error, and both engines leave it unresolved (`incomplete`). Where the source is the whole place, `a: {k: {}} & pack($.a, {x: 1})`, all three answer `error` (`path_cycle`). Which is the rule for a source beneath the call's own place?
 → The schema's error (Recommended)
 ```
+
+## 2026-12-04 23:51:42 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+Ask for rulings
+```
+
+## 2026-12-05 00:11:11 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+Questions 111, 112, 114, 115 and 116, the choices the builders made in the rulings after part 8
+→ Confirm all as built (Recommended)
+Question 113, "stands at no member" read from a hoisted name's spelling, a structural signal rather than a dedicated mark
+→ Keep the structural signal (Recommended)
+Question 117, an unused declaration body whose `$` path names nothing, in a file used only as a spread's template
+→ Read it at each member (Recommended)
+Question 118, `model why` printing a captured address's conjunct as `path(path($.a))` in both engines
+→ Fix the canon in both ports (Recommended)
+```

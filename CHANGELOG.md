@@ -8,6 +8,34 @@ each change affects.
 
 ## Unreleased
 
+### `model why` writes a captured address once
+
+Ruling 117 of the plan, in both ports; the handover's finding 21. The
+conjunct of a `path()` call that captures a written address printed the
+capture twice in `model why`: with `a: 1` and `q: path($.a)`, the
+conjunct at `$.q` read `path(path($.a))` where its value is
+`path($.a)`, and a file included at `w` read `path(path($.w.a))`. The
+call's canon is now the address it captured, `path($.a)` and
+`path($.w.a)`, in both engines; the value, canon mode and the hash were
+already right and are unchanged. Rows `why-filed-capture` and
+`why-entry-capture` of `test/spec/why.tsv` hold both engines to it.
+
+### A template file's declaration nothing uses is read at each member
+
+Ruling 116 of the language refinement plan, in both ports. A
+declaration's body that nothing uses, in a file used only as a spread's
+template or a generator's template, is read at each member, as a used
+body already was. With `u.aontu` holding `%U = $.zz` and `k: 1`, the
+document `t: {&: @"./u.aontu"}`, `t: {m: {k: 1}}` was
+`{"t": {"m": {"k": 1}}}` in both engines, and is refused `no_path` at
+`$.t.m.%U` in both now, framed at the `$.zz` in the file.
+**A document accepted this way before is now refused** where a member
+lacks the key the body reads. A member that holds it gains no field,
+a template with no members raises nothing, and `each(d, _ & @"./u.aontu")`
+reads the body at each element. The entry document and a file under a
+key read such a body once, as before. Rows `rn-body-unused*` of
+`test/spec/root-paths.tsv` hold both engines to it.
+
 ### The definition leaves a template unread in a `match` result not taken
 
 #1147, ruling 123. The definition. A generator in a `match` result

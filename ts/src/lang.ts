@@ -232,6 +232,8 @@ import {
   RESERVED_KEY_PREFIX,
   exportHoldKey,
   aliasBareName,
+  checkKey,
+  declaredKeys,
   aliasScopedKey,
   aliasSetItems,
 } from './aliasname'
@@ -2317,22 +2319,31 @@ function landNames(root: Val): void {
   landed.sort((a, b) => b[1].length - a[1].length)
   for (const [m, at] of undefined === home ? [] : landed) {
     m.exportKeys = []
-    const keys: string[] = LANDED_KEYS.get(m) ?? m.aliasKeys
+    const keys: string[] = declaredKeys(LANDED_KEYS.get(m) ?? m.aliasKeys)
     LANDED_KEYS.delete(m)
     if (0 === keys.length) {
       continue
     }
     const names = new Map<string, string>(
       keys.map((k: string) => [k, k + LANDED + at.join(LANDED)]))
+    const used = new Set<string>()
     eachRef(root, [], (v: RefVal, place: string[]) => {
       const to = names.get(v.aliasKey as string)
       if (undefined !== to && at.every((seg: string, i: number) => seg === place[i])) {
         v.peg = [to]
+        used.add(to)
       }
     })
     for (const [k, to] of names) {
       const body = m.peg[k]
       delete m.peg[k]
+      // A body nothing uses is still read at each member: the member holds a use of it as a declaration.
+      if (at.includes('&') && !used.has(to)) {
+        const use = new RefVal({ peg: [to], absolute: true })
+        use.site = body.site
+        m.peg[checkKey(k)] = use
+        m.aliasKeys.push(checkKey(k))
+      }
       eachRef(body, [...at, k], placeRootPath)
       repathInstance(body, [to])
       home.peg[to] = undefined === home.peg[to] ? body :

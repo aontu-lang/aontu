@@ -45,10 +45,13 @@ class PathFuncVal extends FuncBaseVal_1.FuncBaseVal {
         super(spec, ctx);
         this.isPathFunc = true;
         this.prepared = 0;
+        // The address prepare took from a written reference or string, which canon writes once.
+        this.captured = false;
     }
     make(_ctx, spec) {
         const pathfunc = new PathFuncVal(spec);
         pathfunc.prepared = this.prepared;
+        pathfunc.captured = this.captured;
         return pathfunc;
     }
     funcname() {
@@ -75,9 +78,13 @@ class PathFuncVal extends FuncBaseVal_1.FuncBaseVal {
             if (undefined === spelling || undefined === (0, PathVal_1.parseAddress)(spelling)) {
                 return [(0, err_1.makeNilErr)(ctx, 'path_address', this, arg)];
             }
+            this.captured = true;
             return [new PathVal_1.PathVal({ peg: spelling }, ctx)];
         }
         return args;
+    }
+    get canon() {
+        return this.captured ? this.peg[0].canon : super.canon;
     }
     resolve(ctx, args) {
         if (0 === args.length) {

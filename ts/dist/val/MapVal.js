@@ -94,9 +94,8 @@ class MapVal extends BagVal_1.BagVal {
     }
     // An `export` answers to the root rule a declaration does.
     aliasDeclarationsAreRooted(ctx) {
-        const named = 0 < this.aliasKeys.length ?
-            (0, aliasname_1.aliasBareName)(this.aliasKeys[0]) :
-            0 < this.exportKeys.length ? aliasname_1.EXPORT_DECL_NAME : undefined;
+        const named = (0, aliasname_1.declaredName)(this.aliasKeys) ??
+            (0 < this.exportKeys.length ? aliasname_1.EXPORT_DECL_NAME : undefined);
         if (undefined === named || 0 === this.path.length) {
             return undefined;
         }

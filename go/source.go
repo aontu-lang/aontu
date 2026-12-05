@@ -670,6 +670,7 @@ func landNames(root Val) {
 		if nil != l.m.landedKeys {
 			keys = l.m.landedKeys
 		}
+		keys = declaredKeys(keys)
 		l.m.landedKeys = nil
 		if 0 == len(keys) {
 			continue
@@ -678,15 +679,26 @@ func landNames(root Val) {
 		for _, k := range keys {
 			names[k] = k + landedSep + strings.Join(l.at, landedSep)
 		}
+		used := map[string]bool{}
 		eachRef(root, []string{}, func(rv *RefVal, place []string) {
 			k, _ := rv.aliasKey()
 			if to, ok := names[k]; ok && len(l.at) <= len(place) && slices.Equal(l.at, place[:len(l.at)]) {
 				rv.peg = []any{to}
+				used[to] = true
 			}
 		})
+		var checks []string
 		for _, k := range keys {
 			to, body := names[k], l.m.peg[k]
 			l.m.remove(k)
+			// A body nothing uses is still read at each member: the member holds a use of it as a declaration.
+			if slices.Contains(l.at, "&") && !used[to] {
+				use := newRef([]any{to}, false)
+				use.absolute = true
+				use.site = siteOfBody(body)
+				l.m.set(checkKey(k), use)
+				checks = append(checks, checkKey(k))
+			}
 			eachRef(body, append(cp(l.at), k), placeRootPath)
 			setPaths(body, []string{to})
 			if prev, seen := home.peg[to]; seen {
@@ -697,7 +709,29 @@ func landNames(root Val) {
 			}
 		}
 		l.m.aliasKeys = slices.DeleteFunc(l.m.aliasKeys, func(k string) bool { _, landed := names[k]; return landed })
+		l.m.aliasKeys = append(l.m.aliasKeys, checks...)
 	}
+}
+
+// Where a template's file lands, a declaration nothing uses is checked at each member under this key.
+func checkKey(key string) string {
+	return key + landedSep
+}
+
+// The names a map declares, its member checks aside.
+func declaredKeys(keys []string) []string {
+	return slices.DeleteFunc(slices.Clone(keys), func(k string) bool { return strings.HasSuffix(k, landedSep) })
+}
+
+func declaredName(keys []string) string {
+	if named := declaredKeys(keys); 0 < len(named) {
+		return aliasBareName(named[0])
+	}
+	return ""
+}
+
+func siteOfBody(v Val) site {
+	return site{url: v.srcurl(), src: v.srctext(), sp: v.pos(), spu: v.posu()}
 }
 
 // Each reference in a parsed tree, with its place as an instance's path spells it, a template's `&` included.
