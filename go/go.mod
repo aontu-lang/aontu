@@ -11,7 +11,7 @@ require (
 	github.com/tabnas/json5/go v0.5.8
 	github.com/tabnas/jsonc/go v0.5.7
 	github.com/tabnas/jsonic/go v0.7.8
-	github.com/tabnas/multisource/go v0.6.4
+	github.com/tabnas/multisource/go v0.7.0
 	github.com/tabnas/parser/go v0.12.11
 	github.com/tabnas/path/go v0.3.13
 	github.com/tabnas/toml/go v0.5.8

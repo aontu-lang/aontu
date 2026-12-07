@@ -8,6 +8,29 @@ each change affects.
 
 ## Unreleased
 
+### multisource moves to 0.7.0, and the Go entry heads the include chain
+
+Both ports. `@tabnas/multisource` moves to 0.7.0, in `ts/package.json` and
+as `github.com/tabnas/multisource/go` v0.7.0 in `go/go.mod`. Its own
+requirements are the ones 0.6.4 had, so no other dependency moves.
+multisource 0.7.0 limits includes: an include that would make a chain of
+more than 64 files, the entry among them, is refused `multisource_depth`,
+and a parse that would load more than 10,000 sources is refused
+`multisource_includes`. The include bomb of tabnas/multisource#86, each
+file including the next twice, is now refused in seconds in both ports.
+Both codes reach the reader as a parse refusal under the syntax
+explanation, as `multisource_cycle` already does. The release's other
+changes, an opt-in include root and no `.js` processor by default, change
+nothing here: aontu confines includes itself and already refuses `.js`.
+
+The Go port now hands multisource the entry file as the head of the
+include chain, as TypeScript does. A cycle back to the entry named the
+file that closed it in Go, where TypeScript names the entry, and under
+0.7.0's limit Go would have allowed one level more than TypeScript. The
+include base, site urls and alias scopes are unchanged. `entry-heads-the-include-chain` in
+`ts/test/trust.test.ts` and `TestEntryHeadsTheIncludeChain` in
+`go/trust_test.go` hold both ports to it.
+
 ### `model why` writes a captured address once
 
 Ruling 117 of the plan, in both ports; the handover's finding 21. The

@@ -460,7 +460,7 @@ func includeSite(ctx *jsonic.Context, sink *notFoundSink, path string) {
 	}
 }
 
-// The included file being parsed, or "" at the entry, which has no multisource meta.
+// The included file being parsed, or "" at the entry, which has no multisource path.
 func nestedURL(ctx *jsonic.Context) string {
 	ms, _ := ctx.Meta["multisource"].(map[string]any)
 	path, _ := ms["path"].(string)

@@ -154,6 +154,29 @@ function firstCode(fn) {
         Assert.equal(warned.length, 1);
         Assert.match(warned[0], /^pkg /);
     });
+    // Mirrors TestEntryHeadsTheIncludeChain in go/trust_test.go.
+    (0, node_test_1.test)('entry-heads-the-include-chain', () => {
+        const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-chain-'));
+        const write = (name, src) => Fs.writeFileSync(Path.join(dir, name), src);
+        const firstLine = (name) => {
+            const path = Path.join(dir, name);
+            try {
+                new aontu_1.Aontu({ path }).generate(Fs.readFileSync(path, 'utf8'));
+            }
+            catch (e) {
+                return e.message.split('\n')[0];
+            }
+            return '';
+        };
+        write('a.aontu', 'x: @"./b.aontu"');
+        write('b.aontu', 'y: @"./a.aontu"');
+        Assert.match(firstLine('a.aontu'), /^\[aontu\/multisource_cycle\]: source includes itself: .*[\\/]a\.aontu$/);
+        for (let i = 0; i < 64; i++) {
+            write('d' + i + '.aontu', 'n: @"./d' + (i + 1) + '.aontu"');
+        }
+        write('d64.aontu', 'n: 1');
+        Assert.match(firstLine('d0.aontu'), /^\[aontu\/multisource_depth\]: source nesting is too deep: .*[\\/]d64\.aontu$/);
+    });
 });
 (0, node_test_1.describe)('trust-manifest', () => {
     // The include MANIFEST (docs/trust.md): the resolved closure as
