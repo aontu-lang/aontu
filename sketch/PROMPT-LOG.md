@@ -3165,3 +3165,9 @@ Question 118, `model why` printing a captured address's conjunct as `path(path($
 ```text
 How much work is left?
 ```
+
+## 2026-12-07 13:00:35 UTC · Claude Code · session_01U3n7wTuupT8S9CjEkAbrpe
+
+```text
+what is structuredClone
+```
