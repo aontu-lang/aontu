@@ -5,6 +5,7 @@ package aontu
 import (
 	"math"
 	"math/big"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"slices"
@@ -2859,6 +2860,10 @@ func parseWithTrust(src, base, file, format string, trust *trustSink, exact bool
 	}
 	if "" != file {
 		meta["fileName"] = file
+		// The entry heads the include chain, as in TypeScript: a parent,
+		// since the path would move the include base and site urls.
+		entry, _ := filepath.Abs(file)
+		meta["multisource"] = map[string]any{"parents": []string{entry}}
 	}
 
 	out, err := lang.ParseMeta(src, meta)

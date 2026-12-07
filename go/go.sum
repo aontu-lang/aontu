@@ -24,8 +24,8 @@ github.com/tabnas/jsonc/go v0.5.7 h1:Y7CZOF/idZswV6Ctaf+jH4ra6l6ezt1jvdML34uoVHA
 github.com/tabnas/jsonc/go v0.5.7/go.mod h1:2wk8TyLWxYx8jg7WpbCdEYUZnxHbyTB8uWmW+zzavQo=
 github.com/tabnas/jsonic/go v0.7.8 h1:kVatHaWDdGbbyZNyKgI9Eu66HncygLM0eoOtztlgNyA=
 github.com/tabnas/jsonic/go v0.7.8/go.mod h1:qPMEOJeUxVjxLIrl085m4o11PwEmyspcfK2ytCgwShk=
-github.com/tabnas/multisource/go v0.6.4 h1:hVg5CbVhMyTXGmxoNCYePAf46zXuJLgfMKkEn21QXNM=
-github.com/tabnas/multisource/go v0.6.4/go.mod h1:MH7R/2Zl8Yla/EBLYcQG8vEuDbjuPeJcYjUr9nKT5wo=
+github.com/tabnas/multisource/go v0.7.0 h1:5SYwfRp6wSv1wOYekb7aS+eFNtVbhx2S8hn2unzscRY=
+github.com/tabnas/multisource/go v0.7.0/go.mod h1:MH7R/2Zl8Yla/EBLYcQG8vEuDbjuPeJcYjUr9nKT5wo=
 github.com/tabnas/parser/go v0.12.11 h1:69KjAK/5qz1i4AcplOJltR6GGYxgxDsMxz6dGXI+5cQ=
 github.com/tabnas/parser/go v0.12.11/go.mod h1:WrlfEVyZ1QjEIowWiyEu3K1iHj7wxuPut5zoH9Trehk=
 github.com/tabnas/path/go v0.3.13 h1:5KtBrTdjIoBEh8T6AX4Hb1wI23762mdV1TlJrem+LZg=
