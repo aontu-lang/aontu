@@ -51,7 +51,8 @@ and a parse that would load more than 10,000 sources is refused
 `multisource_includes`. The include bomb of tabnas/multisource#86, each
 file including the next twice, is now refused in seconds in both ports.
 Both codes reach the reader as a parse refusal under the syntax
-explanation, as `multisource_cycle` already does. The release's other
+explanation, as `multisource_cycle` already does, and the termination
+clause of `docs/trust.md` lists both limits. The release's other
 changes, an opt-in include root and no `.js` processor by default, change
 nothing here: aontu confines includes itself and already refuses `.js`.
 

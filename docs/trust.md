@@ -112,6 +112,18 @@ Every evaluation halts within deterministic budgets counted in
 (The shared 1000 sits above every real document and below both hosts'
 stack limits, so the budget, not the host, decides the verdict.)
 
+Includes have limits of their own, which the `@tabnas/multisource`
+plugin counts and no aontu option raises. The plugin refuses an include
+that would make a chain of more than 64 files, the entry among them,
+with `multisource_depth`, and a parse that would load more than 10,000
+sources with `multisource_includes`. It refuses a file that includes
+itself, directly or through others, with `multisource_cycle`. Both
+engines report all three as parse refusals, so files that each include
+the next one twice end in a refusal, not in a parse whose loads double
+at every level. `entry-heads-the-include-chain` (`ts/test/trust.test.ts`)
+and `TestEntryHeadsTheIncludeChain` (`go/trust_test.go`) check that both
+engines refuse a chain of 65 files.
+
 The contract pins *verdicts at default budgets* (every shared spec
 row must produce the same verdict in both implementations) not
 internal step counts, which remain implementation detail.
