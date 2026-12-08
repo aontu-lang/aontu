@@ -3180,3 +3180,9 @@ The answers to the agent's questions, each question followed by the option chose
 How aontu should be released, with 684 commits on main since 0.76.3, several breaking (`top` renamed `any`, `rel()` renamed `relate()`), which apidef's and sdkgen's models still write, and every consumer taking aontu through an open range
 → Hold the release (Recommended)
 ```
+
+## 2026-12-08 10:49:45 UTC · Claude Code · session_01U3n7wX81R76MSZS5owB2sc
+
+```text
+Fix the aontu issues discovered
+```

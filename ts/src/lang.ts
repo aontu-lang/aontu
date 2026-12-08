@@ -1751,7 +1751,7 @@ help isolate the syntax error.`,
   // takes; the wildcard, which takes them all, under its own spelling.
   const headBelowTop =
     (name: string, head: any, rule: Rule, ctx: JsonicContext): Val => {
-      const at = [...(rule.k?.path ?? []), '' + rule.node.length]
+      const at = [...rule.k.path, '' + rule.node.length]
       const nv: any = siteAt(
         addsite(new NilVal({ why: 'alias_not_toplevel' }), rule, ctx), tokenSite(head))
       nv.path = [...at, name]
@@ -2236,7 +2236,7 @@ function rootPaths(root: Val): Val {
   return root
 }
 
-// Where an include loaded v: a file that opens with a destructure arrives as a conjunct whose terms carry it.
+// Where an include loaded v: an element that meets one with another value is a conjunct holding it as a term.
 function loadOf(v: any): LoadSite | undefined {
   if (undefined !== v.site.load || true !== v.isConjunct) {
     return v.site.load
@@ -2548,8 +2548,7 @@ function makeModelResolver(options: any) {
   // The directory an include is being resolved FROM: the source that
   // holds it, or the entry path when the source is a string. Same base
   // the file leg computes (resolvePathSpec in @tabnas/multisource).
-  const dirOf = (p: string | undefined): string =>
-    null == p || '' === p ? pathResolve('.') : pathDirname(pathResolve(p))
+  const dirOf = (p: string): string => pathDirname(pathResolve(p))
 
   // The module store reader: the host's filesystem when one was
   // injected, so a sandboxed evaluation stays in the filesystem the
@@ -2924,13 +2923,15 @@ class Lang {
 
 
   parse(src: string, opts?: Partial<AontuOptions>): Val {
+    // An empty path names no file, as in Go.
+    const path = (opts?.path ?? this.opts.path) || undefined
 
     // JSONIC-UPDATE - check meta
     let jm: any = {
       fs: opts?.fs,
-      fileName: opts?.path ?? this.opts.path,
+      fileName: path,
       multisource: {
-        path: opts?.path ?? this.opts.path,
+        path,
         deps: (opts && opts.deps) || undefined
       },
       // The include-manifest sink (G5, docs/trust.md): the resolver
@@ -2952,7 +2953,6 @@ class Lang {
     }
 
 
-    const path = opts?.path ?? this.opts.path
     const format = true === this.opts.readByExtension ? operandFormat(path) : undefined
     let val: Val
 
