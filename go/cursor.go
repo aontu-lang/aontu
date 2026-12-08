@@ -1378,7 +1378,7 @@ func (a *Aontu) RenameAt(src string, pos CursorPosition, name string, opts Renam
 		if needsEscape(name) {
 			return &CursorRename{Refused: named + " to " + name + ": the name needs an escape"}
 		}
-		if !readsBack(name, 1 == len(P)) {
+		if !readsBack(name) {
 			return &CursorRename{Refused: named + " to " + name + ": a reference cannot spell the name"}
 		}
 	}
@@ -1618,8 +1618,9 @@ func realSegs(segs [][2]int) [][2]int {
 
 // readsBack is whether a name written as a rename writes it, as a key or
 // as a segment of a reference, in each quoting, reads back as that name
-// once the document unifies; at the root too, where the key is one.
-func readsBack(name string, root bool) bool {
+// once the document unifies. The root reads a quoted segment as any depth
+// does (ruling 74), so one check answers for both.
+func readsBack(name string) bool {
 	// A path names a spread's template `&`.
 	if "&" == name {
 		return false
@@ -1634,13 +1635,6 @@ func readsBack(name string, root bool) bool {
 		got, _ := json.Marshal(out)
 		if nil != err || string(got) != string(want) {
 			return false
-		}
-		if root {
-			out, err = New().Generate(key + ": 3\n" + h[0] + ": $." + seg + "\n")
-			got, _ = json.Marshal(out)
-			if top, _ := json.Marshal(map[string]any{name: 3, h[0]: 3}); nil != err || string(got) != string(top) {
-				return false
-			}
 		}
 	}
 	return true

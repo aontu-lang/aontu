@@ -41,5 +41,5 @@ exports.IndexFuncVal = IndexFuncVal;
 // A key spelled as a numeral is a position only where a list was seen to hold it.
 function keyedBy(ctx, at) {
     return false !== ctx.keyedAt(at);
-}
+} /* node:coverage ignore next 6 */
 //# sourceMappingURL=IndexFuncVal.js.map

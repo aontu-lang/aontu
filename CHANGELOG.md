@@ -8,6 +8,38 @@ each change affects.
 
 ## Unreleased
 
+### The coverage gate's gaps close in both engines, again
+
+ADR-103 holds both engines at 100% coverage, and the daily run's gate
+has failed each night since 2026-12-05: Go was short by seven blocks and
+TypeScript by nine items. One behaviour changes, in TypeScript only: an
+empty entry path.
+
+- **Shared rows** reach what no row did, each answered alike by both
+  engines:
+
+  | Row | What it reads |
+  |---|---|
+  | `place.tsv` `place-unused-seal-plus-refuses`, `-meet-refuses`, `-choice-refuses` | an unused declaration whose seal holds a hole under `+`, a meet or a choice still refuses a key the seal doesn't name |
+  | `vet.tsv` `vet-template-bare-open-beside-two-terms`, `-meets-them` | a template that meets a bare `open()` with two more terms, read against data that holds and that breaks it |
+  | `root-paths.tsv` `rn-root-list-conjunct`, `-frame` | a root-list element that meets a file with names with another value is refused, framed at the include |
+
+- **An empty entry path names no file** (TypeScript). With `path: ''`,
+  a module was read from the working directory whatever the base, and a
+  relative include failed with a raw `ENOENT`. An empty path now reads
+  as no path, as an empty `File` does in Go.
+  `an-entry-with-an-empty-path-reads-from-the-base` in
+  `ts/test/mod.test.ts` holds it.
+- **Code that cannot run is gone.** A rename's check that a name reads
+  back no longer tries the root apart: since ruling 74 the root reads a
+  quoted segment as any depth does, so the depth check answers for both
+  (`readsBack`, both ports). In `ts/src/lang.ts`, a list element's rule
+  always carries a path, so the fallback for a missing one is removed.
+- **A Go unit test** resolves an `outer` call through `resolve`, which
+  reaches the function dispatch's `outer` case.
+- `ts/src/val/IndexFuncVal.ts` carries the directive on its trailing
+  `export` block that every other file in `ts/src` carries.
+
 ### multisource moves to 0.7.0, and the Go entry heads the include chain
 
 Both ports. `@tabnas/multisource` moves to 0.7.0, in `ts/package.json` and

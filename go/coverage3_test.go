@@ -935,7 +935,7 @@ func TestOuterFuncUnfilled(t *testing.T) {
 		args []Val
 		why  string
 	}{{nil, "hole_unbound"}, {[]Val{newInteger(1)}, "hole_unbound"}, {[]Val{newInteger(-1)}, "func_arg"}} {
-		out := outerFunc(ctx, newFunc("outer", c.args), c.args)
+		out := newFunc("outer", c.args).resolve(ctx, nil, c.args)
 		if n, ok := out.(*NilVal); !ok || c.why != n.why {
 			t.Fatalf("outer%v: %v", c.args, out)
 		}
