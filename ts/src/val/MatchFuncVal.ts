@@ -95,11 +95,12 @@ function heldToMatch(ctx: AontuContext, res: Val): void {
     if (undefined !== to && awaitedAt(res, to)) {
       noteUntaken(untaken, ref, at)
     }
-  }, undefined, false, false, (match: any) => {
+  }, undefined, false, false, (match: any, tmpl?: boolean) => {
     const last = match.peg.length - (match.hasDefault() ? 1 : 0)
     const own = (arg: Val, i: number) => (0 === i || (1 === i % 2 && i < last)) && readsPlace(arg, match.path)
     if (!match.peg.some(own)) {
-      strictRefs(placed(match, ctx, match.path), (ref: any, at: any[]) => noteUntaken(untaken, ref, at))
+      strictRefs(placed(match, ctx, match.path), (ref: any, at: any[]) => noteUntaken(untaken, ref, at), undefined,
+        false, tmpl)
     }
   })
 }

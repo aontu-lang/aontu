@@ -471,14 +471,14 @@ func heldToMatch(ctx *Ctx, res Val) {
 		if to := r.plainRefPath(); nil != to && awaitedAt(res, to, nil) {
 			noteUntaken(ctx, r)
 		}
-	}, false, false, func(match *FuncVal) {
+	}, false, false, func(match *FuncVal, tmpl bool) {
 		results := matchResults(match.peg)
 		for i, arg := range match.peg {
 			if !slices.Contains(results, i) && readsPlace(arg, match.path) {
 				return
 			}
 		}
-		strictRefs(instanceClone(match, match.path), func(r *RefVal) { noteUntaken(ctx, r) }, false, false, nil)
+		strictRefs(instanceClone(match, match.path), func(r *RefVal) { noteUntaken(ctx, r) }, false, tmpl, nil)
 	})
 }
 

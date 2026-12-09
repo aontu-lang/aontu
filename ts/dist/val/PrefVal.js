@@ -61,7 +61,7 @@ function strictRefs(v, found, base, top, tmpl, waits) {
         n.peg.forEach((kid, i) => strictRefs(kid, found, base, 0 === i, tmpl, waits));
     }
     else if (undefined !== waits && awaits(n)) {
-        waits(n);
+        waits(n, tmpl);
     }
     else if (true === n.isBag || true === n.isOp || true === n.isFunc) {
         const gen = true === n.isEachFunc || true === n.isPackFunc;

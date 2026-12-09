@@ -199,7 +199,7 @@ func strayRef(v Val, which func(*RefVal) bool) *RefVal {
 
 // The paths of a term nothing evaluates that still have to name something: none at the top of maybe(), a rider's
 // value there but no default's, none in a filter's condition, and no relative one in a generator's or a link's template.
-func strictRefs(v Val, found func(*RefVal), top, tmpl bool, waits func(*FuncVal)) {
+func strictRefs(v Val, found func(*RefVal), top, tmpl bool, waits func(*FuncVal, bool)) {
 	inner := prefInnerPeg(v)
 	top = top && inner == v
 	switch n := inner.(type) {
@@ -240,7 +240,7 @@ func strictRefs(v Val, found func(*RefVal), top, tmpl bool, waits func(*FuncVal)
 			return
 		}
 		if nil != waits && selects(n) {
-			waits(n)
+			waits(n, tmpl)
 			return
 		}
 		gen := "each" == n.name || "pack" == n.name

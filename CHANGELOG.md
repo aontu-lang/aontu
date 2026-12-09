@@ -42,8 +42,11 @@ result, and then forgives it, where both ports read it too early. Where
 a spread's template stands at the place, a member under it supplies the
 rest of the path whatever it is, so such a path still waits, the
 conservative reading. A `match` whose scrutinee or a pattern reads its
-own place is the data's to settle, its results with it, and is read as
-before.
+own place leaves the paths inside it, and in its results, to the data,
+as before; a path from elsewhere into its place is held like any other,
+so `y: $.order.zz` beside
+`order: match($.order.status, "shipped", {trackingNo: string}, {})` is
+the schema's error in all three.
 
 **Both ports and the definition move.** The definition read every path
 into such a place as naming nothing, so the document was its `error`

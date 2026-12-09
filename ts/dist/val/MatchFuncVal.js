@@ -75,11 +75,11 @@ function heldToMatch(ctx, res) {
         if (undefined !== to && (0, PrefVal_1.awaitedAt)(res, to)) {
             noteUntaken(untaken, ref, at);
         }
-    }, undefined, false, false, (match) => {
+    }, undefined, false, false, (match, tmpl) => {
         const last = match.peg.length - (match.hasDefault() ? 1 : 0);
         const own = (arg, i) => (0 === i || (1 === i % 2 && i < last)) && (0, ConstraintVal_1.readsPlace)(arg, match.path);
         if (!match.peg.some(own)) {
-            (0, PrefVal_1.strictRefs)((0, PrefVal_1.placed)(match, ctx, match.path), (ref, at) => noteUntaken(untaken, ref, at));
+            (0, PrefVal_1.strictRefs)((0, PrefVal_1.placed)(match, ctx, match.path), (ref, at) => noteUntaken(untaken, ref, at), undefined, false, tmpl);
         }
     });
 }

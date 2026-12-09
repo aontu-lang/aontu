@@ -1361,3 +1361,9 @@ vet-filter-condition-optional-member-absent	verdict	x: filter([{a: integer}, {a:
 vet-filter-condition-optional-member-absent-third	verdict	x: filter([{a: integer}, {a: integer, b: 3}, {a: integer, b: 2}], {a: integer, b?: 2})	{"x": [{"a": 1}, {"a": 2, "b": 3}, {"a": 3, "b": 2}]}	{"verdict":"invalid"}
 # A condition that is a choice with a default is read arm by arm.
 vet-filter-condition-default-arm-unsettled	verdict	x: filter([{a: integer}], {a: integer} | *{b: 1})	{"x": [{"a": 1}]}	{"verdict":"valid"}
+# A match in a generator's template reads a relative path where each
+# instance lands, once the data makes the generator's source. Both
+# engines answer so; the definition makes a call over such a match the
+# schema's error, as #1203 records.
+vet-a-match-in-a-template-reads-a-relative-path-at-its-instance	verdict	k: integer\nx: each(match($.k, 1, [1], []), match($.k, 1, (..k), 0))	{"k": 1}	{"verdict":"valid"}
+vet-a-match-in-a-template-waits-for-its-instances	verdict	k: integer\nx: each(match($.k, 1, [1], []), match($.k, 1, (..k), 0))	{}	{"verdict":"incomplete"}

@@ -58,7 +58,7 @@ function strayRef(v: Val, which: (ref: any, at: any[]) => boolean, at?: any[]): 
 // The paths of a term nothing evaluates that still have to name something: none at the top of maybe(), a rider's
 // value there but no default's, none in a filter's condition, and no relative one in a generator's or a link's template.
 function strictRefs(v: Val, found: (ref: any, at: any[]) => void, base?: [number, any[]], top?: boolean,
-  tmpl?: boolean, waits?: (match: any) => void): void {
+  tmpl?: boolean, waits?: (match: any, tmpl?: boolean) => void): void {
   const n: any = prefInnerPeg(v)
   const held = true === top && n === v
   const at = (): any[] => undefined === base ? n.path : base[1].concat(n.path.slice(base[0]))
@@ -77,7 +77,7 @@ function strictRefs(v: Val, found: (ref: any, at: any[]) => void, base?: [number
     n.peg.forEach((kid: Val, i: number) => strictRefs(kid, found, base, 0 === i, tmpl, waits))
   }
   else if (undefined !== waits && awaits(n)) {
-    waits(n)
+    waits(n, tmpl)
   }
   else if (true === n.isBag || true === n.isOp || true === n.isFunc) {
     const gen = true === n.isEachFunc || true === n.isPackFunc

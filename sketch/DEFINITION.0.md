@@ -4561,9 +4561,14 @@ until the phase that encodes it lands.
    `match`, read where it stands, to what the place supplies, by the
    same union of terms and results (`heldToMatch` in
    `ts/src/val/MatchFuncVal.ts` and `go/generate.go`, over
-   `namesNothing` in `ts/src/val/PrefVal.ts` and `go/pref.go`), except
-   where the match's scrutinee or a pattern reads its own place, which
-   is the data's to settle, its results with it. A declaration stands
+   `namesNothing` in `ts/src/val/PrefVal.ts` and `go/pref.go`). A
+   `match` whose scrutinee or a pattern reads its own place leaves the
+   paths inside it to the data, its results' with them, but a path
+   from elsewhere into its place is held like any other, the schema's
+   error where nothing there supplies it, in all three (rows uy63 to
+   uy68). A `match` in a generator's template reads its relative paths
+   where each instance lands, as the template does (two rows of
+   `test/spec/vet.tsv`, which review caught). A declaration stands
    at no place, so no `match` in it waits there: a declared `emit`
    table is read only where an instance stands (row
    `emit-declared-table-match-in-a-sum` of `test/spec/gen-emit.tsv`,
