@@ -38,6 +38,7 @@ import Oracle.PatternLists
 import Oracle.ArmAlone
 import Oracle.OneValue
 import Oracle.TextValue
+import Oracle.ArgValue
 import Oracle.OwnLength
 import Oracle.SealedTemplate
 import Oracle.SealedValue
@@ -252,6 +253,26 @@ def pathRowsSealed : IO Unit := do
   IO.println "# scrutinee read beside the member and through a path."
   pathRows "sk" (sealedBeneathCases ++ sealedBeneathSelectCases)
 
+
+/-- The rows of a term whose arms all hold one value, read as that value, a
+function of its own as `pathRowsMid` is. -/
+def pathRowsOneValue : IO Unit := do
+  IO.println "# A term whose arms all hold one value is that value for a call (ruling 113,"
+  IO.println "# #1108), in rows ov0 on, whatever the arms' ranks and whoever wrote them, the"
+  IO.println "# parent type of a lone preference being no arm: several defaults of one value"
+  IO.println "# a meet makes, arms a document writes, two ranks met, under `+`, `add`, the"
+  IO.println "# folds, `sort` and `join`; arms that differ wait as they did; and two ranks"
+  IO.println "# met reach an arm of a disjunction with no parent type, as ruling 89 has it."
+  pathRows "ov" oneValueCases
+  IO.println "# A call on text reads such a term as that value too (ruling 120, #1118), in"
+  IO.println "# rows tv0 on: each argument of `upper`, `lower`, `esc`, `usc`, `encode`,"
+  IO.println "# `decode`, `rep`, `split`, `translate`, `nom`, `abnf` and `parse` over a lone"
+  IO.println "# default and over a default written beside its own value; `upper` over each"
+  IO.println "# way a term holds one value; a choice whose arms differ and a default of the"
+  IO.println "# wrong kind, each refused as it was; and data that takes the default,"
+  IO.println "# overrides it and refuses what the call makes."
+  pathRows "tv" textValueCases
+  pathRowsArgValue
 
 set_option maxRecDepth 2048 in
 def main (args : List String) : IO UInt32 := do
@@ -652,21 +673,7 @@ def main (args : List String) : IO UInt32 := do
     IO.println "# supplies: two ranks in either order, three ranks, a path in each, the meet"
     IO.println "# one level down, in a list and as an arm of a disjunction."
     pathRows "tr" rankedPathCases
-    IO.println "# A term whose arms all hold one value is that value for a call (ruling 113,"
-    IO.println "# #1108), in rows ov0 on, whatever the arms' ranks and whoever wrote them, the"
-    IO.println "# parent type of a lone preference being no arm: several defaults of one value"
-    IO.println "# a meet makes, arms a document writes, two ranks met, under `+`, `add`, the"
-    IO.println "# folds, `sort` and `join`; arms that differ wait as they did; and two ranks"
-    IO.println "# met reach an arm of a disjunction with no parent type, as ruling 89 has it."
-    pathRows "ov" oneValueCases
-    IO.println "# A call on text reads such a term as that value too (ruling 120, #1118), in"
-    IO.println "# rows tv0 on: each argument of `upper`, `lower`, `esc`, `usc`, `encode`,"
-    IO.println "# `decode`, `rep`, `split`, `translate`, `nom`, `abnf` and `parse` over a lone"
-    IO.println "# default and over a default written beside its own value; `upper` over each"
-    IO.println "# way a term holds one value; a choice whose arms differ and a default of the"
-    IO.println "# wrong kind, each refused as it was; and data that takes the default,"
-    IO.println "# overrides it and refuses what the call makes."
-    pathRows "tv" textValueCases
+    pathRowsOneValue
     IO.println "# A list that reaches an arm of a disjunction, a pattern of `match` or the"
     IO.println "# condition of `filter` by a name, a path, `open()` or `copy()` is its own"
     IO.println "# length there (ruling 114, #1112), as one written there is. Rows ol0 on: an"

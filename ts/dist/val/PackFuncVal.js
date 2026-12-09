@@ -13,6 +13,7 @@ const Val_1 = require("./Val");
 const PlaceVal_1 = require("./PlaceVal");
 const members_1 = require("./members");
 const top_1 = require("./top");
+const operand_1 = require("./operand");
 // Each member under the key its child takes: a code, a refusal `k`
 // answered, or undefined while `k` waits.
 function packMembers(ctx, data, k) {
@@ -30,10 +31,11 @@ function packMembers(ctx, data, k) {
             if (true === read.isNil) {
                 return read;
             }
-            if (!isName(read)) {
+            const name = (0, operand_1.operandOf)(read);
+            if (!isName(name)) {
                 return 'pack_key';
             }
-            out.push({ key: read.peg, val });
+            out.push({ key: name.peg, val });
         }
         return out;
     }
@@ -45,10 +47,11 @@ function packMembers(ctx, data, k) {
         // A key is a NAME, and only a string is one. A number would
         // key by position under another spelling, which is the failure
         // mode the data-keyed rule exists to refuse.
-        if (!isName(val)) {
+        const name = (0, operand_1.operandOf)(val);
+        if (!isName(name)) {
             return 'pack_key';
         }
-        out.push({ key: val.peg, val });
+        out.push({ key: name.peg, val });
     }
     return out;
 }

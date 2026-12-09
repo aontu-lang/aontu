@@ -105,3 +105,14 @@ must-reads-its-place-through-a-bound-admits	gen	v: must({x: min($.v.y)}, "m") & 
 # A relative path in the condition that climbs past the root names
 # nothing, so it reads no place: the reference's own refusal answers.
 must-condition-that-climbs-past-the-root	errc	a: 1 & must(..y, "m")	no_path
+#
+# The message reads a term whose arms all hold one value as that value,
+# a lone default among them, and a choice whose arms differ is
+# `invalid-arg`. The condition stays as written, so a default among its
+# arms is a schema like any other (ruling 133, #1173).
+must-message-default	gen	p: *"m"\nx: 3 & must(min(1), $.p)	{"p":"m","x":3}
+must-message-default-written	gen	x: 3 & must(min(1), *"m")	{"x":3}
+must-message-default-refuses	errc	p: *"too small"\nx: 0 & must(min(1), $.p)	must
+must-message-default-is-the-message	err	p: *"too small"\nx: 0 & must(min(1), $.p)	too small
+must-message-choice	errc	p: *"m" | string\nx: 3 & must(min(1), $.p)	invalid-arg
+must-condition-default	gen	x: 3 & must(*min(1) | integer, "m")	{"x":3}

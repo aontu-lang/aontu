@@ -8,6 +8,83 @@ each change affects.
 
 ## Unreleased
 
+### Every argument a call computes with reads a default as its value
+
+#1173, ruling 133. Both ports and the definition. Rulings 113 and 120
+have `+`, the folds, `sort`'s members, `join`, and the calls on numbers
+and on text read a term whose arms all hold one value as that value.
+The other arguments a call computes with or checks against still parted
+on a default: a lone default was refused in all three, and where a meet
+folds the default away, `p: *2 & (2 | string)`, both engines computed
+and the definition refused. Now each reads such an argument as `+`
+reads an operand, so a default is its value, and so is any term whose
+arms all hold one value.
+
+`x: 3 & min($.p)`, generated:
+
+| `p` | Both engines before | The definition before | Now, all three |
+|---|---|---|---|
+| `*2`, `*2 \| 2`, `*2 \| *2` | error | error | `3` |
+| `*2 & (2 \| string)` | `3` | error | `3` |
+| `(2 \| string) & integer` | `3` | `3` | `3` |
+| `*2 \| integer` | error | error | error |
+
+**A document that was an error for a default under one of these
+arguments generates now.** Every such argument reads so: the end of
+`min`, `max`, `above`, `below`, `mulof`, and `neq`, and each member of
+`neq`'s list; a size, and the count of `nof`, of `contains`, and of
+`range`; the pattern of `re`, the name of `format`, the projector of
+`unique`, and the message of `must`; `sort`'s projector and direction,
+and `pick`'s projector; each key of `at`; a `pack` key, from the data or
+from the key template; the name of `inverse`; and a component's spec,
+the props in it, and each text among its children. The schemas stay as
+written: the condition of `must`, `when`, `contains`, and `rest`, and
+the branches of `nof`. The level of `key` and of `index` is written in
+the call, and a default there is still `key_level`.
+
+| `x` | `p` | Both engines before | Now |
+|---|---|---|---|
+| `sort([2, 1], "", $.p)` | `*"desc"` | `sort_dir` | `[2, 1]` |
+| `sort([{n: 2}, {n: 1}], $.p)` | `*"n"` | `invalid-arg` | `[{"n": 1}, {"n": 2}]` |
+| `pack([$.p], {v: 1})` | `*"k"` | `pack_key` | `{"k": {"v": 1}}` |
+| `file($.p)` | `*"a.txt"` | `invalid-arg` | a `File` node |
+| `file("a.txt", [$.p])` | `*"hi"` | `invalid-arg` | a `File` node with one `Line` |
+| `at({k: 1}, $.p)` | `*"k"` | `func_arg` | `1` |
+| `pick([{a: 1}], $.p)` | `*"a"` | `invalid-arg` | `[1]` |
+| `{a: {k: b}, b: {k: a}} & inverse($.p)` | `*"k"` | `inverse_name` | the map |
+| `range($.p)` | `*2` | `func_arg` | `[0, 1]` |
+| `"ab" & re($.p)` | `*"^a"` | `invalid-arg` | `"ab"` |
+| `"a@b.example" & format($.p)` | `*"email"` | `invalid-arg` | `"a@b.example"` |
+| `[{n: 1}, {n: 2}] & unique($.p)` | `*"n"` | `invalid-arg` | `[{"n": 1}, {"n": 2}]` |
+| `4 & mulof($.p)` | `*2` | `invalid-arg` | `4` |
+| `1 & nof($.p, integer, string)` | `*1` | `invalid-arg` | `1` |
+| `3 & must(min(1), $.p)` | `*"m"` | `invalid-arg` | `3` |
+| `"ab" & len($.p)` | `*2` | `invalid-arg` | `"ab"` |
+
+Of these, the definition writes all but `re`, `format`, `unique`, and
+`must`'s message, and it refused each but `range` and `len`, which
+parted the other way. It read the count of `range` by value already, so
+`range(*2)` was `[0, 1]` there and an error in both engines (#1119). It
+checked a length against a default as a term, which admits any integer,
+so `"ab" & len($.p)` was valid there over `p: *2` and over
+`p: *2 | integer`, and an error in both engines. Now `*2` is a size of
+two in all three, and a choice whose arms differ is refused, as a call
+on numbers refuses one, where `+` and `join` wait for the choice to be
+made.
+
+Rows av0 on of `test/spec/def-path.tsv` hold the three to it, 139
+cases in the three modes, proved exact for the definition. Twenty-seven
+generated rows move from `error` to what the value gives: `bd111` to
+`bd113` of `def-path.tsv`, a bound; `l69` to `l71`, `l87` to `l89`, and
+`l111` to `l113` of `def-verdict.tsv`, a size; and in `def-call.tsv`,
+`pick`'s projector (`x630` to `x632`), `sort`'s direction (`x768` to
+`x770` and `x2016` to `x2018`), a component's spec (`x1776` to `x1778`),
+and a `pack` key (`x2115` to `x2117`). Thirty-seven new rows in twelve
+hand-written files hold each argument in both ports, among them the four
+the definition doesn't write, and `sort-projector-pref` and
+`sort-dir-preference` of `sort.tsv` and `pick-key-preference` of
+`agg.tsv` move from a refusal to the value.
+
 ### The JSON Schema export reports a path to a key the data can give
 
 **Breaking under `--strict`.** Ruling 130 (#1171), in both engines. A

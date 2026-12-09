@@ -21,6 +21,7 @@ const BagVal_1 = require("./BagVal");
 const NilVal_1 = require("./NilVal");
 const admission_1 = require("./admission");
 const top_1 = require("./top");
+const operand_1 = require("./operand");
 const unify_1 = require("../unify");
 const IntegerVal_1 = require("./IntegerVal");
 const StringVal_1 = require("./StringVal");
@@ -365,6 +366,13 @@ const BAND_B = ['must', 'nof', 'when'];
 const BOUND_ATOMS = ['min', 'max', 'above', 'below', 'neq', 'mulof', 'len'];
 // The atoms whose arguments are trial schemas, which may not move.
 const TRIAL_ATOMS = [...BAND_B, 'contains', 'rest'];
+// Where an atom reads a value among its schemas; any other atom reads only values.
+const VALUE_ARGS = { unique: [0], must: [1], nof: [0], contains: [1], when: [], rest: [] };
+// Each value an atom reads, by value (ruling 133).
+function byValue(atom, args) {
+    const at = VALUE_ARGS[atom];
+    return args.map((a, i) => undefined === at || at.includes(i) ? (0, operand_1.operandOf)(a) : a);
+}
 // What a cover record of rest() may hold: the condition on the whole
 // value, and the trial schemas of the keys and members it evaluates.
 const COVER_KEYS = ['if', 'keys', 'members'];
@@ -421,7 +429,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
                 this.pending = { atom: spec.atom, args };
             }
             else {
-                this.fromAtom(spec.atom, args);
+                this.fromAtom(spec.atom, byValue(spec.atom, args));
             }
         }
         if (null != this.count || this.uniq || 0 < this.uniqBy.length ||
@@ -680,7 +688,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             built.site.col = this.site.col;
             built.site.url = this.site.url;
             (0, utility_1.propagateMarks)(this, built);
-            const choice = atomArgs(pend.atom, args)
+            const choice = byValue(pend.atom, atomArgs(pend.atom, args))
                 .some((a) => true === a?.isDisjunct || true === a?.isPref);
             if ((null == peer || peer.isTop) &&
                 (BOUND_ATOMS.includes(pend.atom) ? !choice : writtenNilsOnly(args))) {

@@ -189,3 +189,11 @@ length-counts-late-optional	gen	a:len(2) a:{x:1,y?:number} a:{y:$.z}\nz:2	{"a":{
 # generation, so it is not a member either.
 length-drops-empty-optional	gen	a:len(1) a:{x:1,y?:{}}	{"a":{"x":1}}
 length-drops-empty-optional-list	gen	a:len(1) a:{x:1,y?:[]}	{"a":{"x":1}}
+#
+# `unique`'s projector reads a term whose arms all hold one value as
+# that value, a lone default among them, and a choice whose arms differ
+# is `invalid-arg` (ruling 133, #1173).
+unique-projector-default	gen	p: *"n"\nx: [{n: 1}, {n: 2}] & unique($.p)	{"p":"n","x":[{"n":1},{"n":2}]}
+unique-projector-default-written	gen	x: [{n: 1}, {n: 2}] & unique(*"n")	{"x":[{"n":1},{"n":2}]}
+unique-projector-default-refuses	errc	p: *"n"\nx: [{n: 1}, {n: 1}] & unique($.p)	constraint
+unique-projector-choice	errc	p: *"n" | string\nx: [{n: 1}, {n: 2}] & unique($.p)	invalid-arg

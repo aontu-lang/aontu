@@ -647,11 +647,11 @@ def Val.project? (m : Val) (p : String ⊕ ℤ) : Option Val :=
 
 /-- What `pick` makes of its bag and its projector: the list of what the
 projector reads in each member, the members read as the folds read
-them; a refusal where the bag is none, where the projector is no string
-and no integer or is `""`, which names no key, or where a member lacks
-what it names. -/
+them; a refusal where the bag is none, where the projector, read as a
+call reads its argument, is no string and no integer or is `""`, which
+names no key, or where a member lacks what it names. -/
 def pickOf (ds : Decls) (b k : Val) : Made :=
-  match (normaliseD ds b).members ds, (normaliseD ds k).projector? with
+  match (normaliseD ds b).members ds, (normaliseD ds k).operand.projector? with
   | _, some (.inl "") => .refused
   | some ms, some p =>
     match (ms.map ds.memberNF).mapM (fun m => m.project? p) with
@@ -715,10 +715,10 @@ def Decls.atSteps (ds : Decls) : Val × Bool → List (String ⊕ ℤ) → Optio
 /-- What `at` makes of its data and its keys: the member the keys name,
 copied as a reference copies it (`Decls.env`), without its identity and
 its marks, and sealed where it is a definition's (`Val.restrict`); a
-refusal where a key in normal form, its riders read through, is no
-string and no integer, and where a step names nothing. -/
+refusal where a key, read as a call reads its argument, is no string
+and no integer, and where a step names nothing. -/
 def atOf (ds : Decls) (d : Val) (ks : List Val) : Made :=
-  match ks.mapM fun k => (normaliseD ds k).projector? with
+  match ks.mapM fun k => (normaliseD ds k).operand.projector? with
   | none => .refused
   | some ps =>
     match ds.atSteps (ds.atData d) ps with
@@ -751,20 +751,21 @@ def sortLe (desc : Bool) (x y : Scalar × Val) : Bool :=
   if desc then !(sortLt x.1 y.1) else !(sortLt y.1 x.1)
 
 /-- The projector `sort` reads in its second argument, read as `pick`
-reads one: none where there is no argument or it is `""`, which orders
-the members themselves. -/
+reads one and by value (`Val.operand`, ruling 133): none where there is
+no argument or it is `""`, which orders the members themselves. -/
 def sortProjector? (ds : Decls) : Option Val → Option (Option (String ⊕ ℤ))
   | none => some none
-  | some p => match (normaliseD ds p).projector? with
+  | some p => match (normaliseD ds p).operand.projector? with
     | some (.inl "") => some none
     | some q => some (some q)
     | none => none
 
-/-- Whether `sort`'s third argument, its riders read through, orders
-descending: `desc` does, and `asc` or no argument does not. -/
+/-- Whether `sort`'s third argument, read by value (`Val.operand`, ruling
+133), orders descending: `desc` does, and `asc` or no argument does
+not. -/
 def sortDesc? (ds : Decls) : Option Val → Option Bool
   | none => some false
-  | some d => match (normaliseD ds d).unride with
+  | some d => match (normaliseD ds d).operand with
     | .lit (.str "asc") => some false
     | .lit (.str "desc") => some true
     | _ => none
@@ -868,13 +869,13 @@ def mergeKeys (acc : List (String × Val)) : List (String × Val) → List (Stri
 bag's normal form, the riders around it read through, and a bag met
 with its own kind read as the bag, as `Val.members` reads it: a map's
 members under their keys, in key order, skipped as `Val.members` skips
-them, and a list's elements, each under the string it is, riders read
-through; none where a list holds anything but a string, or the value is
-no bag. -/
+them, and a list's elements, each under the string it is, read by value
+(`Val.text?`, ruling 133); none where a list holds anything but a string,
+or the value is no bag. -/
 def Val.keyedMembers (ds : Decls) (lifted : Bool := false) : Val → Option (List (String × Val))
   | .ride k v _ => v.keyedMembers ds (lifted || decide (k = .type) || decide (k = .hide))
   | .link v _ => v.keyedMembers ds lifted
-  | .list items _ _ => items.mapM fun (i : Val) => i.string?.map fun s => (s, i)
+  | .list items _ _ => items.mapM fun (i : Val) => i.text?.map fun s => (s, i)
   | .map fs _ _ => some ((fs.mergeSort fun a b => decide (a.1 ≤ b.1)).filterMap fun m =>
       if (!lifted && m.2.2.marked) || m.2.2.isAbsent || (m.2.1 && (genD ds m.2.2).all Data.emptyBag) then none
       else some (m.1, m.2.2))
@@ -1183,16 +1184,16 @@ def Val.cmp? (v : Val) : Option Cmp :=
   | _ => none
 
 /-- Whether a component admits its props: every key one it admits; the
-prop a string fills, where it is written, a string, and `""` only
-where it is a span, and written where it is required; and the bag a
-list. -/
+prop a string fills, where it is written, a string, read by value
+(`Val.text?`, ruling 133), and `""` only where it is a span, and
+written where it is required; and the bag a list. -/
 def cmpPropsOk (c : Cmp) (fs : List (String × Bool × Val)) : Bool :=
   fs.all (fun f => c.props.contains f.1) &&
   (match c.text? with
     | none => true
     | some k => match fs.find? (·.1 == k) with
       | none => !c.required
-      | some f => match f.2.2.string? with
+      | some f => match f.2.2.text? with
         | some t => t != "" || c.span
         | none => false) &&
   (match c.bag? with
@@ -1204,27 +1205,30 @@ def cmpPropsOk (c : Cmp) (fs : List (String × Bool × Val)) : Bool :=
       | none => false)
 
 /-- The props a component's spec writes, in normal form with its riders
-kept, which ride into the node as a rider rides any value: none
-written, the empty map; a string, the map of the prop it fills, which
-holds it; a map, itself; nothing for anything else. -/
+kept, which ride into the node as a rider rides any value, the spec
+read by value (`Val.operand`, ruling 133): none written, the empty map;
+a string, the map of the prop it fills, which holds it; a map, itself,
+or the one map arms that all hold it are; nothing for anything else. -/
 def cmpProps? (ds : Decls) (c : Cmp) : Option Val → Option Val
   | none => some (.map [] none false)
   | some s =>
-    match (normaliseD ds s).string?, (normaliseD ds s).unride with
+    match (normaliseD ds s).text?, (normaliseD ds s).unride with
     | some _, _ => c.text?.map fun k => .map [(k, false, normaliseD ds s)] none false
     | none, .map _ _ _ => some (normaliseD ds s)
-    | none, _ => none
+    | none, _ =>
+      if (normaliseD ds s).operand matches .map _ _ _ then some (normaliseD ds s).operand else none
 
 /-- The children a component holds, each nested list spliced into its
-place: a string a line, where the component holds lines, and a node of
-a component it holds; nothing where a child is anything else. The fuel
-bounds the nesting. -/
+place: a string, read by value (`Val.text?`, ruling 133), a line, where
+the component holds lines, and a node of a component it holds; nothing
+where a child is anything else. The fuel bounds the nesting. -/
 def cmpKids (c : Cmp) : ℕ → List Val → Option (List Val)
   | 0, _ => none
   | n + 1, ks => (ks.mapM fun (k : Val) => match k.unride with
       | .list items _ _ => cmpKids c n items
-      | .lit (.str s) => if c.kids.contains .line then some [lineNode s] else none
-      | _ => if (k.cmp?.map c.kids.contains).getD false then some [k] else none).map List.flatten
+      | _ => match k.text? with
+        | some s => if c.kids.contains .line then some [lineNode s] else none
+        | none => if (k.cmp?.map c.kids.contains).getD false then some [k] else none).map List.flatten
 
 /-- The children a call writes: none written, no children; a list, in
 normal form and its riders read through, those it holds; nothing for
@@ -1361,28 +1365,29 @@ def Decls.argArms (ds : Decls) (f : Fn) (args : List Val) : List Val :=
   if f.readsArms then args.map ds.argArm else args
 
 /-- What a bound written over terms makes of them: the bound itself,
-`min($.lo)` being `min(2)` where `lo` is `2`, once each argument's normal
-form, its riders read through, is a number or a string, as both ports
-settle such a bound; the atom that admits nothing where an argument is
-outside the bound's domain, a written `nil`, read before its rider comes
-off, a boolean, `null`, a container, a kind, a bound, a pattern or a
-meet, where `neq` takes both numbers and strings and where `mulof`
-takes a string, however the argument is written (decision 28 of the
-design note's §7, and ruling 54); refused where an argument is a
-choice still to make, which both ports refuse as an argument whatever
-the bound meets (#413), and where a bound takes another count of
-arguments than its own; waiting for anything else, a conflict among
-them. A choice the meet or a dead arm settles to one arm is that arm,
-as a size's is (decision 16 and ruling 55), so `min(1 | (1 & 2))` and
-`min(nil | 1)` are `min(1)`. A `neq` over a sole list that isn't empty
-reads its elements as its arguments, as both ports read `neq([1, 3])`
-as `neq(1, 3)`, a choice among them refused. -/
+`min($.lo)` being `min(2)` where `lo` is `2`, once each argument's
+normal form, read by value (`Val.operand`), is a number or a string, as
+both ports settle such a bound, so that a default and arms that all hold
+one value are that value (ruling 133); the atom that admits nothing
+where an argument is outside the bound's domain, a written `nil`, read
+before its rider comes off, a boolean, `null`, a container, a kind, a
+bound, a pattern or a meet, where `neq` takes both numbers and strings
+and where `mulof` takes a string, however the argument is written
+(decision 28 of the design note's §7, and ruling 54); refused where an
+argument is a choice still to make, which both ports refuse as an
+argument whatever the bound meets (#413), and where a bound takes
+another count of arguments than its own; waiting for anything else, a
+conflict among them. A choice the meet or a dead arm settles to one arm
+is that arm, as a size's is (decision 16 and ruling 55), so
+`min(1 | (1 & 2))` and `min(nil | 1)` are `min(1)`. A `neq` over a sole
+list that isn't empty reads its elements as its arguments, as both ports read
+`neq([1, 3])` as `neq(1, 3)`, a choice among them refused. -/
 def bndOf (ds : Decls) (b : Bnd) (args : List Val) : Made :=
   let ws := match b, args.map fun a => (normaliseD ds a).unride with
     | .neq, [.list (x :: xs) _ _] => (x :: xs).map (normaliseD ds)
     | _, _ => args.map (normaliseD ds)
-  let ns := ws.map fun w => w.unride.soleArm
-  if ws.any Val.choiceLeft then .refused else
+  let ns := ws.map fun w => w.operand.soleArm
+  if ws.any (fun w => w.operand.choiceLeft) then .refused else
   if ws.any Val.isVoid || ns.any Val.noEnd then .made .nothing else
   match ns.mapM Val.boundEnd?, b with
   | none, _ => .waits
@@ -1616,7 +1621,7 @@ def callTerm (ds : Decls) (f : Fn) (args : List Val) : Val :=
     | _ => restTerm ds f args
   | .inverse =>
     match args with
-    | [k] => inverseOf k
+    | [k] => inverseOf (normaliseD ds k).operand
     | _ => restTerm ds f args
   | .gen =>
     match args with
@@ -2473,12 +2478,26 @@ def meetClash (ds : Decls) (cs : List Val) : Bool :=
   | some ms => cs.any (·.refusesAtMeet ds ms)
 
 /-- Whether a size, the argument of `len`, holds a choice once in normal
-form: `len` takes a conjunction of integers, bounds, exclusions and
-multiples, as both ports read it, so that `len(1 | 3)`, `len(*1)` and
-`len(type(1 | 3))` are ill-formed, and a choice the meet or a dead arm
-settles to one arm, `len(1 & (1 | 3))` or `len(1 | (1 & 2))`, is that
-arm's size (decision 16 of the design note's §7). -/
-def Val.sizeIll (c : Val) : Bool := (normalise c).choiceLeft
+form and read by value (`Val.operand`): `len` takes a conjunction of
+integers, bounds, exclusions and multiples, as both ports read it, so
+that `len(1 | 3)` and `len(type(1 | 3))` are ill-formed, a default is
+its value, `len(*1)` being `len(1)` (ruling 133), and a choice the meet
+or a dead arm settles to one arm, `len(1 & (1 | 3))` or
+`len(1 | (1 & 2))`, is that arm's size (decision 16 of the design
+note's §7). -/
+def Val.sizeIll (c : Val) : Bool := (normalise c).operand.choiceLeft
+
+/-- Whether a size or the count of `nof` or `contains` still holds a
+choice once in normal form and read by value (`Val.operand`), which both
+ports refuse as such an argument (ruling 133). -/
+def Decls.choiceArg (ds : Decls) (c : Val) : Bool := (normaliseD ds c).operand.choiceLeft
+
+/-- A size or the count of `nof` or `contains` as the check reads it, by
+value (ruling 133): the term as it stands where its normal form holds no
+choice, and otherwise the one value its arms hold (`Val.operand`), so
+that `len(*2)` admits a length of two and no other. -/
+def Decls.byValue (ds : Decls) (c : Val) : Val :=
+  if (normaliseD ds c).choiceLeft then (normaliseD ds c).operand else c
 
 mutual
 /-- Whether a spread's template holds a preference clash (`clash`), in
@@ -2908,13 +2927,14 @@ is no bag or a marked reading is a conflict. A `pack` is the open map
 of its template read for each member `Val.keyedMembers` reads, under the
 member's key, the instances of a repeated key met, and `nil` where the
 data is no bag or a list holds anything but a string. A `pack` with a key,
-`pack(d, t, k)`, puts each member's instance under the string `k` is
-read as at the place the instance would take under the member's own key
-or index (`Val.segMembers`), the template read under that string, the
-instances of a repeated string met, waits while any member's key waits,
-and for good where the data has a member and the key reads the output
-it makes through a relative path, which only such a key keeps, and is
-`nil` where a key is no string (task C2, rulings 5 to 8). An `emit` is the
+`pack(d, t, k)`, puts each member's instance under the string `k` is,
+read by value (`Val.text?`, ruling 133), at the place the instance would
+take under the member's own key or index (`Val.segMembers`), the
+template read under that string, the instances of a repeated string met,
+waits while any member's key waits, and for good where the data has a
+member and the key reads the output it makes through a relative path,
+which only such a key keeps, and is `nil` where a key is no string (task
+C2, rulings 5 to 8). An `emit` is the
 list of the pieces its table makes of each member of its selection, in
 the order `Val.members` reads them, its `match`es read for no member and
 its bodies for the member, each hole and each reference into the node
@@ -2957,6 +2977,9 @@ too, so that a path copies them to be read where it lands, but a
 `relate`, whose value no argument decides. A size over a term
 outside `len`'s domain (`Val.unsized`) is the atom that admits nothing,
 as a bound over one is (`bndOf`), so that both refuse at the meet. A
+size and the count of `nof` and of `contains` read by value
+(`Decls.byValue`), and are `nil` where they still hold a choice
+(`Decls.choiceArg`), as both ports refuse one (ruling 133). A
 trial both ports build as they read it is `nil` where an argument they
 read then holds a conflict anywhere (`Decls.clashes`): a size, `must`'s
 condition and the count of `nof` and of `contains`; and so are a
@@ -3018,7 +3041,9 @@ def resolveD (ds : Decls) (b : Option Val) (here : Option (List Step)) : Val →
   | .len c =>
     if ds.clashes (resolveD ds b here c) then .nil
     else waitOr here [resolveD ds b here c]
-      (if (normaliseD ds (resolveD ds b here c)).unsized then .nothing else .len (resolveD ds b here c))
+      (if (normaliseD ds (resolveD ds b here c)).unsized then .nothing
+       else if ds.choiceArg (resolveD ds b here c) then .nil
+       else .len (ds.byValue (resolveD ds b here c)))
   | .map fs spread closed =>
     .map (resolveFields ds b here fs) (resolveSpread ds none (stepped here .spread) spread) closed
   | .list items spread closed =>
@@ -3033,7 +3058,8 @@ def resolveD (ds : Decls) (b : Option Val) (here : Option (List Step)) : Val →
   | .nof n cs =>
     if ds.clashes (resolveD ds b here n) then .nil
     else waitOr here (resolveD ds b here n :: (resolveItems ds b here cs).map (ds.tried here))
-      (.nof (resolveD ds b here n) ((resolveItems ds b here cs).map (ds.tried here)))
+      (if ds.choiceArg (resolveD ds b here n) then .nil
+       else .nof (ds.byValue (resolveD ds b here n)) ((resolveItems ds b here cs).map (ds.tried here)))
   | .must c m =>
     if ds.clashes (resolveD ds b here c) then .nil
     else waitOr here [resolveD ds b here c] (.must (resolveD ds b here c) m)
@@ -3045,7 +3071,8 @@ def resolveD (ds : Decls) (b : Option Val) (here : Option (List Step)) : Val →
   | .contains c n =>
     if ds.clashes (resolveD ds b here n) then .nil
     else waitOr here [ds.tried here (resolveD ds b here c), resolveD ds b here n]
-      (.contains (ds.tried here (resolveD ds b here c)) (resolveD ds b here n))
+      (if ds.choiceArg (resolveD ds b here n) then .nil
+       else .contains (ds.tried here (resolveD ds b here c)) (ds.byValue (resolveD ds b here n)))
   | .rest t cs =>
     waitOr here (resolveD ds b here t :: (resolveCovers ds b here cs).flatMap fun c => [c.1, c.2.1, c.2.2].filterMap id)
       (.rest (resolveD ds b here t) (resolveCovers ds b here cs))
@@ -3105,7 +3132,7 @@ def resolveCall (ds : Decls) (b : Option Val) (here : Option (List Step)) (f : F
           .call .pack [resolveD ds b here d, t, k]
         else
         match (ms.map fun m => resolveD ds (some (Val.bindIn b m.2)) (stepped here (.seg m.1)) k).mapM
-            fun x => (normaliseD ds x).string? with
+            fun x => (normaliseD ds x).text? with
         | some ss =>
           (Val.map ((mergeKeys [] ((ms.zip ss).map fun m =>
             (m.2, resolveD ds (some (Val.bindIn b m.1.2)) (stepped here (.seg (.key m.2))) t))).map
@@ -4669,7 +4696,10 @@ theorem cmpProps?_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.Checkabl
         (fun _ hs => by cases hs)
     · cases h
       exact hn
-    · cases h
+    · split at h
+      · cases h
+        exact Val.operand_checkableA hn
+      · cases h
 
 theorem cmpKids_checkableA {c : Cmp} : ∀ {n : ℕ} {ks xs : List Val},
     (∀ k, k ∈ ks → k.CheckableA) → cmpKids c n ks = some xs → ∀ x, x ∈ xs → x.CheckableA
@@ -4686,19 +4716,20 @@ theorem cmpKids_checkableA {c : Cmp} : ∀ {n : ℕ} {ks xs : List Val},
           cases hl with
           | list hi _ => exact cmpKids_checkableA hi hys
         · split at hys
-          · cases hys
-            intro x hx
-            simp only [List.mem_singleton] at hx
-            subst hx
-            exact lineNode_checkableA
-          · cases hys
-        · split at hys
-          · cases hys
-            intro x hx
-            simp only [List.mem_singleton] at hx
-            subst hx
-            exact hk _ hkm
-          · cases hys) hm
+          · split at hys
+            · cases hys
+              intro x hx
+              simp only [List.mem_singleton] at hx
+              subst hx
+              exact lineNode_checkableA
+            · cases hys
+          · split at hys
+            · cases hys
+              intro x hx
+              simp only [List.mem_singleton] at hx
+              subst hx
+              exact hk _ hkm
+            · cases hys) hm
     intro x hx
     obtain ⟨ys, hys, hx⟩ := List.mem_flatten.mp hx
     exact hy ys hys x hx
@@ -5242,6 +5273,15 @@ theorem callRest_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.Checkable
   · exact hct
   · exact rideMoves_checkableA hct
 
+/-- A size or a count read by value is a term the checker can read where
+the argument is. -/
+theorem Decls.byValue_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.CheckableA) {c : Val}
+    (hc : c.CheckableA) : (ds.byValue c).CheckableA := by
+  unfold Decls.byValue
+  split
+  · exact Val.operand_checkableA (normaliseD_checkableA hd hc)
+  · exact hc
+
 /-- A term the checker can read reads, for whatever node and wherever it
 stands, as a term it can read, and the pieces it makes read in an
 `emit` are terms it can read too. -/
@@ -5256,7 +5296,9 @@ theorem resolveD_emits_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.Che
     refine waitOr_checkableA ?_
     split
     · exact .nothing
-    · exact .len (ih hb)
+    · split
+      · exact .nil
+      · exact .len (Decls.byValue_checkableA hd (ih hb))
   | @map fs spread closed _ _ ihf ihs =>
     refine ⟨fun {b here} hb => ?_, ?_⟩
     · simp only [resolveD]
@@ -5317,7 +5359,10 @@ theorem resolveD_emits_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.Che
     simp only [resolveD]
     split
     · exact .nil
-    refine waitOr_checkableA (.nof (ihn hb) fun c hc => ?_)
+    refine waitOr_checkableA ?_
+    split
+    · exact .nil
+    refine .nof (Decls.byValue_checkableA hd (ihn hb)) fun c hc => ?_
     obtain ⟨c₁, hc₁, rfl⟩ := List.mem_map.mp hc
     obtain ⟨c₀, hc₀, rfl⟩ := mem_resolveItems hc₁
     exact Decls.tried_checkableA (ihcs c₀ hc₀ hb)
@@ -5343,7 +5388,10 @@ theorem resolveD_emits_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.Che
     replace ihn := @And.left _ _ ihn
     simp only [resolveD]; split
     · exact .nil
-    · exact waitOr_checkableA (.contains (Decls.tried_checkableA (ihc hb)) (ihn hb))
+    · refine waitOr_checkableA ?_
+      split
+      · exact .nil
+      · exact .contains (Decls.tried_checkableA (ihc hb)) (Decls.byValue_checkableA hd (ihn hb))
   | rest _ _ _ _ iht ih1 ih2 ih3 =>
     refine ⟨fun {b here} hb => ?_, emitsA_of_none (fun _ _ _ _ => by simp [emitTableD]) (fun _ _ _ => by simp [emitBodyD])⟩
     replace iht := @And.left _ _ iht
