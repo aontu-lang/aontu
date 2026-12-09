@@ -2860,6 +2860,22 @@ LV1 was built, and ruled the same day in one question dialog.
     baseline, as a file with no annotation is. The recommendation was
     to refuse it, since annotations begin at the baseline.
 
+Progress on 2026-12-09, LV1. Built in both engines by rulings 37 and
+118 to 121: each file, the entry and every file it includes, is read by
+its own `%aontu` as the parse meets it (`readAnnotation` in
+`ts/src/lang.ts` and `go/lang.go`, `annotationRefusal` and
+`versionRefusal` in `ts/src/langversion.ts` and `go/langversion.go`),
+the engine's language being the major and minor of `VERSION`. A newer
+version is `version_newer`, naming both, and an annotation not of the
+form, a full release among them, `version_form`, both of class `parse`
+and framed at what is wrong; a file with none, or an older one, reads
+as 0.76, and nothing about a value changes, the table being LV2's.
+Rows in `test/spec/version.tsv`, with fixtures in
+`test/spec/files/version/` and the runners' placeholders `__LANG__`
+and `__LANG_NEXT__`, so no row depends on the engine's own version.
+The handover lists the choices as questions for the maintainer, and
+two rulings LV2 and ST1 wait on.
+
 ## Part 10: more scalar types
 
 [#886](https://github.com/aontu-lang/aontu/issues/886) asks for more
@@ -2945,8 +2961,9 @@ value meets a string constraint, and
 [#756](https://github.com/aontu-lang/aontu/issues/756), how one meets
 `join`.
 
-Progress on 2026-12-09. Both issues are fixed in both ports, so ST1
-waits on nothing but LV1. #474 by decision 23 of the definition's
+Progress on 2026-12-09. Both issues are fixed in both ports, and LV1
+is built, so ST1 waits only on the ruling the handover asks for. #474
+by decision 23 of the definition's
 design note: a string constraint or a trial met with a path value
 holds of each address the value admits, held on the value
 (`heldBy` in `ts/src/val/PathVal.ts` and `go/scalar.go`, `holdOn` in

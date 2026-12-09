@@ -149,6 +149,16 @@ the build rather than passing unremarked.
   Go takes it when the pins rise. No member list differs, so
   `ts/test/parity.test.ts` cannot hold it, and the rows do.
 
+- **A map while it is parsed.** TypeScript's map rule makes a `MapVal`
+  as the map closes (`ts/src/lang.ts`); Go's leaves a `map[string]any`
+  that carries its position, file and load under reserved keys
+  (`posKey`, `urlKey` and `loadKey` of `go/lang.go`) until
+  `asValDepth` makes it a value. So code that reads a map during the
+  parse reads two shapes in Go, as `annotationRefusal`
+  (`go/langversion.go`) does for a file's `%aontu`. No member list
+  differs, so `ts/test/parity.test.ts` cannot hold it, and the rows of
+  `test/spec/version.tsv` do.
+
 ## Previously divergent, now fixed
 
 Kept because how each was closed is worth remembering.
