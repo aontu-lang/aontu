@@ -2795,8 +2795,8 @@ func tighterBound(domain string, a, b *constraintBound, lower bool) *constraintB
 	if "number" == domain && towerRank(b.v) < towerRank(a.v) {
 		return b
 	}
-	// Two spellings at one place in a type's order: the one canon writes
-	// is the one that sorts first.
+	// Spellings at one place in a type's order: canon writes the one that
+	// sorts first.
 	if typedDomain(domain) && b.v.peg.(string) < a.v.peg.(string) {
 		return b
 	}

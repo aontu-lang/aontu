@@ -710,8 +710,8 @@ function formatOf(src) {
     }
     return [{ name: src, gs: texts.map((t) => readGrammar(t, true)[0]) }, undefined, undefined];
 }
-// The nineteen formats JSON Schema defines, which format(name) reads
-// without a grammar from its caller. The encodings and semver are
+// The formats JSON Schema defines, which format(name) reads without a
+// grammar from its caller. The encodings and semver are
 // committed too, and JSON Schema defines none of them.
 const DEFINED_FORMATS = new Set(['date-time', 'date', 'time', 'duration', 'email',
     'idn-email', 'hostname', 'idn-hostname', 'ipv4', 'ipv6', 'uri', 'uri-reference', 'iri',

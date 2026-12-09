@@ -98,7 +98,6 @@ function scaledIsMultiple(p, d) {
     const s = Math.max(p.scale, d.scale);
     return 0n === (p.unscaled * pow10(s - p.scale)) % (d.unscaled * pow10(s - d.scale));
 }
-// Each spells a number with no leading zero, so length orders first.
 function cmpDigits(a, b) {
     return a.length !== b.length ? a.length - b.length : a < b ? -1 : a > b ? 1 : 0;
 }

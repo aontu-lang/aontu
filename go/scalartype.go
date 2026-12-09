@@ -8,28 +8,20 @@ import (
 	"strings"
 )
 
-// scalarType is a scalar type made by the convention of `path()`: the
-// call reads text by a grammar under grammar/format/ into a value of the
-// type's own kind, and the bare word is the kind. A type is one entry of
+// scalarType is a type made by the convention of `path()`, one entry of
 // scalarTypes. Twin of ts/src/scalartype.ts.
 type scalarType struct {
-	// The call, the kind word, and what canon writes of both.
-	name string
-	// The format grammar that reads the text.
+	name    string
 	grammar string
-	// The one spelling of a value, from text the grammar admits.
-	canon func(text string) string
-	// The order of two values by their canonical text; 0 where neither
-	// precedes the other.
-	order func(a, b string) int
-	kind  Kind
-	gs    []*fGrammar
+	canon   func(text string) string
+	order   func(a, b string) int
+	kind    Kind
+	gs      []*fGrammar
 }
 
 var semverDigits = regexp.MustCompile(`^[0-9]+$`)
 
-// cmpIdent orders pre-release identifiers: one of digits is numeric, and
-// below any other.
+// cmpIdent: an identifier of digits is numeric, and below any other.
 func cmpIdent(a, b string) int {
 	an := semverDigits.MatchString(a)
 	bn := semverDigits.MatchString(b)
@@ -44,8 +36,7 @@ func cmpIdent(a, b string) int {
 	return strings.Compare(a, b)
 }
 
-// semverParts is the core, and the pre-release identifiers where there
-// are any; the build is no part of precedence.
+// semverParts leaves out the build, which is no part of precedence.
 func semverParts(s string) ([]string, []string) {
 	v, _, _ := strings.Cut(s, "+")
 	core, pre, found := strings.Cut(v, "-")
@@ -95,7 +86,6 @@ func init() {
 	}
 }
 
-// typeOfKind is the scalar type a kind is, or nil.
 func typeOfKind(k Kind) *scalarType {
 	if i := int(k - KindTyped); 0 <= i && i < len(scalarTypes) {
 		return scalarTypes[i]
@@ -103,7 +93,6 @@ func typeOfKind(k Kind) *scalarType {
 	return nil
 }
 
-// scalarTypeNamed is the scalar type of a name, or nil.
 func scalarTypeNamed(name string) *scalarType {
 	for _, t := range scalarTypes {
 		if name == t.name {
@@ -113,8 +102,7 @@ func scalarTypeNamed(name string) *scalarType {
 	return nil
 }
 
-// readScalar is the canonical text of the value the text spells, or why
-// it spells none.
+// readScalar is the canonical text of the value, or why there is none.
 func readScalar(t *scalarType, text string) (string, string) {
 	if why := grammarWhy(t.gs, text); "" != why {
 		return "", why
@@ -122,8 +110,7 @@ func readScalar(t *scalarType, text string) (string, string) {
 	return t.canon(text), ""
 }
 
-// typedCall is the call of a scalar type: with no argument the kind, and
-// with text the value the type's grammar reads in it.
+// typedCall: with no argument the kind, and with text the value.
 func typedCall(ctx *Ctx, f *FuncVal, t *scalarType, args []Val) Val {
 	if 0 == len(args) {
 		return newScalarKind(t.kind)

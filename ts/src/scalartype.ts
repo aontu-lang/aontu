@@ -1,9 +1,7 @@
 /* Copyright (c) 2026 Richard Rodger, MIT License */
 
-// The scalar types made by the convention of `path()`: the call reads
-// text by a grammar under grammar/format/ into a value of the type's own
-// kind, and the bare word is the kind. A type is one entry of
-// SCALAR_TYPES. Twin of go/scalartype.go.
+// The types made by the convention of `path()`, one entry of
+// SCALAR_TYPES each. Twin of go/scalartype.go.
 
 
 import type { Grammar } from './formatgrammar'
@@ -12,21 +10,16 @@ import { cmpDigits } from './val/numcmp'
 
 
 type ScalarType = {
-  // The call, the kind word, and what canon writes of both.
   name: string
-  // The format grammar that reads the text.
   grammar: string
-  // The one spelling of a value, from text the grammar admits.
   canon: (text: string) => string
-  // The order of two values by their canonical text; 0 where neither
-  // precedes the other.
   order: (a: string, b: string) => number
 }
 
 
 const DIGITS = /^[0-9]+$/
 
-// A pre-release identifier of digits is numeric, and below any other.
+// An identifier of digits is numeric, and below any other.
 function cmpIdent(a: string, b: string): number {
   const an = DIGITS.test(a)
   const bn = DIGITS.test(b)
@@ -34,8 +27,7 @@ function cmpIdent(a: string, b: string): number {
 }
 
 
-// The core, and the pre-release identifiers where there are any; the
-// build is no part of precedence.
+// The build is no part of precedence.
 function semverParts(s: string): [string[], string[] | undefined] {
   const plus = s.indexOf('+')
   const v = -1 === plus ? s : s.slice(0, plus)
@@ -88,7 +80,7 @@ function scalarType(marker: any): ScalarType | undefined {
 }
 
 
-// The canonical text of the value the text spells, or why it spells none.
+// The canonical text of the value, or why there is none.
 function readScalar(t: ScalarType, text: string): [string, undefined] | [undefined, string] {
   let gs = grammars.get(t)
   if (undefined === gs) {

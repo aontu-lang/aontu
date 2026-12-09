@@ -1029,8 +1029,8 @@ func grammarWhy(gs []*fGrammar, s string) string {
 	return ""
 }
 
-// definedFormats are the nineteen formats JSON Schema defines, which
-// format(name) reads without a grammar from its caller. The encodings
+// definedFormats are the formats JSON Schema defines, which format(name)
+// reads without a grammar from its caller. The encodings
 // and semver are committed too, and JSON Schema defines none of them.
 var definedFormats = map[string]bool{
 	"date-time": true, "date": true, "time": true, "duration": true, "email": true,

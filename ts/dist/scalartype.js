@@ -7,14 +7,13 @@ exports.scalarType = scalarType;
 const formatgrammar_1 = require("./formatgrammar");
 const numcmp_1 = require("./val/numcmp");
 const DIGITS = /^[0-9]+$/;
-// A pre-release identifier of digits is numeric, and below any other.
+// An identifier of digits is numeric, and below any other.
 function cmpIdent(a, b) {
     const an = DIGITS.test(a);
     const bn = DIGITS.test(b);
     return an && bn ? (0, numcmp_1.cmpDigits)(a, b) : an ? -1 : bn ? 1 : a < b ? -1 : a > b ? 1 : 0;
 }
-// The core, and the pre-release identifiers where there are any; the
-// build is no part of precedence.
+// The build is no part of precedence.
 function semverParts(s) {
     const plus = s.indexOf('+');
     const v = -1 === plus ? s : s.slice(0, plus);
@@ -56,7 +55,7 @@ const grammars = new Map();
 function scalarType(marker) {
     return SCALAR_TYPES.find((t) => marker === t || marker === t.name);
 }
-// The canonical text of the value the text spells, or why it spells none.
+// The canonical text of the value, or why there is none.
 function readScalar(t, text) {
     let gs = grammars.get(t);
     if (undefined === gs) {

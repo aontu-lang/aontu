@@ -121,7 +121,6 @@ function scaledIsMultiple(p: Scaled, d: Scaled): boolean {
 }
 
 
-// Each spells a number with no leading zero, so length orders first.
 function cmpDigits(a: string, b: string): number {
   return a.length !== b.length ? a.length - b.length : a < b ? -1 : a > b ? 1 : 0
 }

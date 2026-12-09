@@ -1636,8 +1636,8 @@ function tighter(
   if ('number' === domain && towerRank(b.v) < towerRank(a.v)) {
     return b
   }
-  // Two spellings at one place in a type's order: the one canon writes
-  // is the one that sorts first.
+  // Spellings at one place in a type's order: canon writes the one that
+  // sorts first.
   if (typedDomain(domain) && cmpCodePoints(b.v.peg, a.v.peg) < 0) {
     return b
   }
