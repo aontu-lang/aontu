@@ -3219,3 +3219,18 @@ LV1: what else may `%aontu` be, beyond `%aontu = { version: "…" }` at a file's
 LV1: by ruling 37 a file with no annotation reads as the baseline, 0.76. What of a file that states an older version, such as "0.75"?
 → Read as the baseline
 ```
+
+## 2026-12-09 15:21:52 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+LV2 builds the table that reads older files differently. Ruling 37 reads a file with no version annotation as 0.76, but main has already changed what many documents answer since 0.76.3 (#474 alone turns some `constraint` errors into `incomplete`), so read literally, LV2's table must translate each of those changes back for unannotated files. Which language should an unannotated (or older) file read as?
+→ 0.77, first annotated (Recommended)
+A build of main takes its language from VERSION, which stays 0.76.0 until 0.77 is released, so every build of main refuses a file naming 0.77 as `version_newer`, though 0.77 is the version ST1's new kind words belong to. How should main read the version under construction?
+→ Bump VERSION at ST1 (Recommended)
+`+` writes its canonical form as its two operands side by side with no parentheses, so `x: "a" + (string & len(3))` and `x: ("a" + string) & len(3)` share one canon and one hash in both engines though they mean different things (older than this work; #474's held path values add one more way in). Grouping the operands fixes it but changes the canon and hash of every document it touches. Fix it?
+→ Fix it, hashes change (Recommended)
+Two older differences between the engines surfaced in this work and are recorded in the handover: finding 22, a held link framed at different source sites by the two engines (same error code and path, different frame), and finding 23, the two language servers reporting a parse refusal differently (TypeScript sends an uncoded diagnostic at 0:0 plus the coded one at its site; Go sends one coded diagnostic at 0:0). Fix them now?
+→ Fix both (Recommended)
+```

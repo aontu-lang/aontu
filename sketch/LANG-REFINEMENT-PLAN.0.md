@@ -2875,6 +2875,8 @@ Rows in `test/spec/version.tsv`, with fixtures in
 and `__LANG_NEXT__`, so no row depends on the engine's own version.
 The handover lists the choices as questions for the maintainer, and
 two rulings LV2 and ST1 wait on.
+Rulings 122 and 123, under "The rulings after LV1", settle both: the
+baseline is 0.77, and ST1 moves `VERSION` to 0.77.0.
 
 ## Part 10: more scalar types
 
@@ -2979,6 +2981,9 @@ a path value as `+` does (`joinTextOf` in `go/agg.go`); rows
 `test/spec/plus.tsv`. The definition's `join` still waits on an address
 in its bag, a gap recorded in `spec/README.md`. The handover lists the
 choices as questions for the maintainer.
+By ruling 123 ST1 moves `VERSION` to 0.77.0, and by ruling 122 every
+file reads as 0.77 or newer, so the bare word is the kind in every
+file.
 
 ### Questions for the ruling on part 10
 
@@ -3599,6 +3604,42 @@ file lands; rows wf117 to wf152 of `test/spec/def-path.tsv`, which
 both engines answer. Rulings 114 and 115 confirm what was built. The
 choices settled in the building are listed in the handover under
 "Rulings 114 to 117, as built", each a question for the maintainer.
+
+## The rulings after LV1
+
+Put to the maintainer on 2026-12-09, from item 6 of the handover's
+"What waits on the maintainer" and its findings 22 to 24, and ruled
+the same day in one question dialog.
+
+122. **The baseline** (item 6, for LV2). Ruled: the language of the
+    release that first ships annotations, 0.77, where ruling 37 read
+    0.76. A file with no annotation, or an older one (ruling 121),
+    reads as 0.77, and LV2's table starts with the changes of 0.78,
+    never translating back to 0.76.3. The other choice kept ruling 37
+    as written, the table translating back each change since 0.76.3,
+    #474's among them. Three things follow. Neither engine names the
+    baseline: a file with none, or an older one, reads as the engine's
+    own language, 0.77 once ruling 123 moves `VERSION`. The table is
+    empty until a change of meaning after 0.77, so its reading lands
+    with its first entry, under LV4's rule, a reading with no entry
+    being code no test reaches. And the kinds come with 0.77, so
+    ruling 32's bare word that stays a string in an older file stays
+    one in no file, and ruling 51's quoted name holds in every file.
+123. **The version of main** (item 6, for ST1). Ruled: ST1, the first
+    change that gives 0.77 a meaning, moves `VERSION` on main to
+    0.77.0, so a build of main reads a file naming 0.77 from then on,
+    and the release ships as 0.77.x. The other choice kept `VERSION`
+    at 0.76.0 until the release, a build of main also reading the next
+    minor as its own until the release step took that away.
+124. **The canon of `+`** (finding 24). Ruled: fixed, the hash
+    changing. An operand of `+` whose canon has an operator binding
+    looser than `+` is written in parentheses, in both engines with
+    shared rows, so only a document whose canon was ambiguous gets a
+    new canon and hash. The other choice left it, filed as an issue.
+125. **Findings 22 and 23.** Ruled: both fixed. The two engines frame
+    finding 22's held link at one site, with a shared row, and the two
+    language servers send one coded diagnostic at a parse refusal's
+    site, with tests in both. The other choice filed them as issues.
 
 ## Where the plan meets the decision records
 
