@@ -1025,10 +1025,10 @@ class ConstraintVal extends FeatureVal {
 
 
   // What refuses the address a held path value spells, if anything does.
-  refusalOf(peer: any, ctx: AontuContext): any {
+  refusalOf(peer: any, ctx?: AontuContext): any {
     const bare = Object.assign(Object.create(Object.getPrototypeOf(peer)), peer)
     bare.heldBy = undefined
-    const cctx: any = ctx.clone({ err: [], collect: true })
+    const cctx: any = (ctx ?? new AontuContext({})).clone({ err: [], collect: true })
     cctx._trialMode = false
     const out: any = this.check(bare, cctx)
     return true === out.isNil ? out : undefined

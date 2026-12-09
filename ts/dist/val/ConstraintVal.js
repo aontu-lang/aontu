@@ -11,6 +11,7 @@ exports.constraintSubsumesKind = constraintSubsumesKind;
 exports.constraintAdmitsScalar = constraintAdmitsScalar;
 exports.constraintAdmitsSize = constraintAdmitsSize;
 const type_1 = require("../type");
+const ctx_1 = require("../ctx");
 const utility_1 = require("../utility");
 const Val_1 = require("./Val");
 const keyorder_1 = require("../keyorder");
@@ -795,7 +796,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
     refusalOf(peer, ctx) {
         const bare = Object.assign(Object.create(Object.getPrototypeOf(peer)), peer);
         bare.heldBy = undefined;
-        const cctx = ctx.clone({ err: [], collect: true });
+        const cctx = (ctx ?? new ctx_1.AontuContext({})).clone({ err: [], collect: true });
         cctx._trialMode = false;
         const out = this.check(bare, cctx);
         return true === out.isNil ? out : undefined;

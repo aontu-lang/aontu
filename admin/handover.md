@@ -49,11 +49,12 @@ file operand read by its extension is done; the pins, the output flag,
 ## What each remaining task waits on
 
 - **Nothing, or only work that is done:** ST1, a scalar type by the
-  convention of `path()`, since LV1, #474 and #756 are built; and LV2,
-  the table of translations, since LV1 is. Both wait first on a ruling
-  (see "What waits on the maintainer").
+  convention of `path()`, since LV1, #474 and #756 are built and
+  rulings 122 and 123 settle its version; and findings 22 to 24, by
+  rulings 124 and 125.
 - **Another task of the plan:** LV3 and LV4 on LV2, and LV5 on LV3;
-  ST2 to ST6 on ST1, ST7 on ST2, and BT3 on ST5.
+  ST2 to ST6 on ST1, ST7 on ST2, and BT3 on ST5. By ruling 122 LV2's
+  table is empty until a change of meaning after 0.77.
 - **Something outside the plan:** IS3, the rest of C6 and the pins on
   the `@tabnas/expr` release. CG3 on a push from an account with the
   GitHub `workflow` scope, since it changes
@@ -73,16 +74,6 @@ file operand read by its extension is done; the pins, the output flag,
 5. **Whether to file the findings below**, and the questions in the
    last section, each settled conservatively in the building and each
    the maintainer's to change.
-6. **Two rulings before the next tasks of parts 9 and 10.** For LV2,
-   which language the baseline is: ruling 37 reads a file with no
-   annotation as 0.76, the last release before annotations, but main
-   has changed what many documents answer since 0.76.3 (#474 turns a
-   `constraint` error into `incomplete`), so read literally the table
-   must translate each such change back. For ST1, how a build of main
-   reads the version under construction: its language is the major and
-   minor of `VERSION`, 0.76 until 0.77 is released, so a file naming
-   0.77, the version whose bare words the kinds take, is refused
-   `version_newer` by every build of main before the release.
 
 ## Found and not filed
 
@@ -242,6 +233,7 @@ Each was found on the way to something else, and none is in an issue.
    TypeScript printing `relate()&path($.a)` beside
    `path&neq(path($.a))` and Go `path($.a)` beside `neq(path($.a))`. No
    shared row frames it.
+   To be fixed in both, by ruling 125.
 23. **The two language servers report a parse refusal differently.**
    TypeScript sends a `parse` diagnostic with no code at 0:0 and the
    coded one at the refusal's site; Go sends one coded diagnostic at
@@ -249,6 +241,37 @@ Each was found on the way to something else, and none is in an issue.
    `multisource_not_found` as much as LV1's `version_newer`, and is
    older than LV1; the language-server tests assert the code alone. One
    coded diagnostic at the site, in both, would end it.
+   To be fixed in both, by ruling 125.
+24. **`+` writes its canon without grouping its operands.** Its canon is
+   the two operands' canons side by side (`PlusOpVal`'s `canon` and
+   Go's), so a compound operand loses its parentheses:
+   `x: "a" + (string & len(3))` and `x: ("a" + string) & len(3)` both
+   canonicalise to `"a"+string&len(integer&min(3)&max(3))` and share one
+   hash in both engines, and `("a" | "b") + "z"` writes
+   `"a"|"b"+"z"`. Reparsing such a canon can change its meaning:
+   `x: path($.b) + (path($.a) & len(3))`, held by #474 and `incomplete`,
+   writes a canon that reparses to a `constraint` error. Older than
+   #474, which adds the held path value as one more way in. Grouping
+   any operand whose canon has an operator binding looser than `+`, in
+   both engines, would end it, and changes the canon and the hash of
+   every document it touches.
+   To be fixed in both, by ruling 124.
+25. **A view label reads the address of a path value its constraint
+   refuses.** With `a: {owner: path($.c) & len(9), dependsOn: [&:
+   relate(), path($.b)]}`, `b: {owner: "t2"}` and `c: 1`, `aontu view
+   graph --label owner` labels `a` as `$.c` in both engines (`fieldOf`
+   in `ts/src/view.ts`, `viewFieldOf` in `go/view.go`), where
+   `owner: string & len(9)` labels it `a` with `unresolved_field`. The
+   label reads the address text and not the constraint #474 holds on
+   it; reading it as unresolved where the constraint refuses would end
+   it. Found in the sweep of the review fixes on #1217.
+26. **TypeScript's `file()` takes a path value as its name, where Go
+   refuses it.** With `svc: {a: {n: "a"}}` and
+   `out: file(path($.x), emit($.svc, {match: n: string body: ["line " + .n]}))`,
+   `aontu trace` in TypeScript names the file `$.x`, held constraint or
+   not, and Go answers `invalid-arg` at `$.out`. Not about held values
+   and not registered in `DIVERGENCE.md`; TypeScript reading strings
+   only, as Go does, would end it. Found in the same sweep.
 
 ## The language server, for what follows
 
@@ -601,6 +624,17 @@ plan's progress note of its task, and is the maintainer's to change.
   the declaration in its raw parse maps as well as in values, now
   registered as a structural divergence; finding 23 is the
   language servers' older difference the work surfaced.
+- **The review fixes on #1217, as built:** a path value's held
+  constraint crosses to JSON Schema beside its `const`, read as a
+  string, so `len` is `minLength` and `maxLength` and `re` is
+  `pattern`, and a string bound or `format` is a loss; a refused
+  address exports a schema no string satisfies, with the verdict `ok`
+  rather than `lossy`, since the schema says exactly what generates. A
+  trial's branch exports `len` as `minItems` and `maxItems` with a
+  loss, as `string & must(len(5), "m")` already does, and a held
+  `rest` writes a container keyword that has no effect on a string, as
+  `string & rest(...)` already does; reading a branch's domain, and
+  writing nothing for a `rest` beside a scalar, would end both.
 
 ## Next
 
@@ -613,9 +647,10 @@ settled are confirmed, an unused body in a file used only as a spread's
 template is read at each member and the capture's canon in `model why`
 is fixed, both engines and the definition moving in #1200. Part 9
 began with LV1, and #474 and #756, which land before ST1, are fixed in
-both engines with the definition's rows, in #1217; LV2 and ST1 wait
-first on the two rulings of item 6 under "What waits on the
-maintainer".
+both engines with the definition's rows, in #1217. By rulings 122
+and 123 the baseline is 0.77 and ST1 moves `VERSION` to 0.77.0, so ST1
+comes next, with findings 22 to 24 by rulings 124 and 125; LV2's table
+waits on the first change of meaning after 0.77.
 CG3 and CG5 go once the
 maintainer supplies the scope and the access; BT3 once ST5 exists; the
 pins, and the input and output tasks after them, once the parser is

@@ -831,6 +831,22 @@ const VET_SCHEMA = 'service: { name: string, port: integer }';
         Assert.deepEqual(je.schema, {});
         Assert.equal(je.errors[0].code, 'scalar_value');
     });
+    (0, node_test_1.test)('jsonschema-carries-what-a-path-value-holds', () => {
+        const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-js-'));
+        const file = Path.join(dir, 'doc.aontu');
+        // A held len crosses as its keywords, so --strict has nothing to refuse.
+        Fs.writeFileSync(file, 'd: {x: path($.a) & len(5)}\n');
+        const held = vetCapture(() => Assert.equal((0, cli_1.runJsonSchema)(['--strict', '--at', 'd', file]), 0));
+        const x = JSON.parse(held.out).properties.x;
+        Assert.deepEqual([x.const, x.minLength, x.maxLength], ['$.a', 5, 5]);
+        Assert.equal(held.err, '');
+        // A held bound on a string has no keyword, so it is a loss.
+        Fs.writeFileSync(file, 'x: above("$.a") & path($.a) & path($.a.b)\n');
+        const lost = vetCapture(() => Assert.equal((0, cli_1.runJsonSchema)([file]), 0));
+        Assert.equal(JSON.parse(lost.out).properties.x.const, '$.a.b');
+        Assert.match(lost.err, /^lossy: \$\.x above:/);
+        vetCapture(() => Assert.equal((0, cli_1.runJsonSchema)(['--strict', file]), 1));
+    });
     (0, node_test_1.test)('jsonschema-usage-errors-exit-2', () => {
         const f = subFiles('a:1', 'a:1');
         vetCapture(() => Assert.equal((0, cli_1.runJsonSchema)([]), 2));
