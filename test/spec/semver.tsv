@@ -120,6 +120,7 @@ neq-excludes	errc	v: semver("1.2.3") & neq(semver("1.2.3"))	constraint
 neq-admits	gens	v: semver("1.2.4") & neq(semver("1.2.3"))	{"v":"1.2.4"}
 sort-precedence	gens	v: sort([semver("1.0.0"), semver("1.0.0-beta.11"), semver("1.0.0-alpha"), semver("1.0.0-rc.1"), semver("1.0.0-beta.2"), semver("1.0.0-alpha.beta"), semver("1.0.0-beta"), semver("1.0.0-alpha.1")])	{"v":["1.0.0-alpha","1.0.0-alpha.1","1.0.0-alpha.beta","1.0.0-beta","1.0.0-beta.2","1.0.0-beta.11","1.0.0-rc.1","1.0.0"]}
 sort-numeric	gens	v: sort([semver("1.10.0"), semver("1.9.0"), semver("10.0.0"), semver("2.0.0")])	{"v":["1.9.0","1.10.0","2.0.0","10.0.0"]}
+sort-mixed-refused	errc	v: sort([semver("1.0.0"), "1.0.0"])	sort_domain
 least-greatest	gens	low: least([semver("1.10.0"), semver("1.9.0"), semver("1.10.0-rc.1")]), top: greatest([semver("1.9.0"), semver("1.10.0-rc.1"), semver("1.10.0")])	{"low":"1.9.0","top":"1.10.0"}
 greatest-mixed-refused	errc	top: greatest([semver("1.9.0"), 2])	invalid-arg
 greatest-map-refused	errc	top: greatest([semver("1.9.0"), {a: 1}])	invalid-arg
