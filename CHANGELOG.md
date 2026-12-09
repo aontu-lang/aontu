@@ -8,6 +8,18 @@ each change affects.
 
 ## Unreleased
 
+### TypeScript generates a held path value with no context
+
+TypeScript. `gen()` with no context on a path value that holds a
+constraint threw a `TypeError`, at the root and in a map:
+`new Aontu().unify('path($.a) & len(3)').gen()` failed where it is
+`"$.a"`. It now reads what the value holds as Go does with no context:
+it generates the address where the constraint admits it, and where it
+doesn't, `gen()` refuses `no_gen` at the root and leaves the field out
+of a map. No shared row calls `gen()` with no context, so unit tests in
+`ts/test/annotation.test.ts` and `go/genrec_test.go` hold both ports to
+it.
+
 ### A file states the version of the language it is written in
 
 LV1 of the language refinement plan, rulings 37 and 118 to 121, in both
