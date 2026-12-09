@@ -102,7 +102,8 @@ function literalJson(v) {
         return undefined;
     }
     const of = (m) => null != m.meta || null != m.deprecation || true === m.mark?.hide ||
-        true === m.mark?.type ? undefined : true === m.isScalar ? scalarJson(m) : literalJson(m);
+        true === m.mark?.type || undefined !== m.heldBy ? undefined :
+        true === m.isScalar ? scalarJson(m) : literalJson(m);
     const keys = true === v.isMap ? Object.keys(v.peg) : v.peg.map((_, i) => i);
     const out = true === v.isMap ? {} : [];
     for (const k of keys) {
@@ -779,7 +780,9 @@ function fromValInner(ctx, path, v) {
         // A bare `*x` admits every value of x's kind and prefers x,
         // so `const: x` would refuse what the model admits.
         if (true === v.peg?.isScalar) {
-            return { ...kindOfLiteral(ctx, path, v.peg), default: scalarJson(v.peg) };
+            const kind = kindOfLiteral(ctx, path, v.peg);
+            const pick = undefined === v.peg.heldBy ? scalarJson(v.peg) : generated(v.peg);
+            return undefined === pick ? kind : { ...kind, default: pick };
         }
         const inner = fromVal(ctx, path, v.peg);
         const gen = generated(v.peg);
@@ -844,7 +847,9 @@ function fromValInner(ctx, path, v) {
         return { type: 'string' };
     }
     if (true === v.isScalar) {
-        return { const: scalarJson(v), type: scalarType(v) };
+        const out = { const: scalarJson(v), type: scalarType(v) };
+        // A residual a path value holds reads its spelling, so a count counts characters.
+        return undefined === v.heldBy ? out : heldBeside(ctx, path, out, v.heldBy, 'string');
     }
     // A written `nil` is bottom and admits nothing; a minted one is a refusal nobody collected.
     if (true === v.isNil && 'literal_nil' === v.why) {
@@ -959,7 +964,7 @@ function fromDisjunct(ctx, path, v) {
     }
     const bare = members.map((m) => true === m?.isPref ? m.peg : m);
     const consts = bare.map((m) => null != m?.meta || null != m?.deprecation ? undefined :
-        true === m?.isScalar ? scalarJson(m) : literalJson(m));
+        true === m?.isScalar && undefined === m.heldBy ? scalarJson(m) : literalJson(m));
     let out = undefined;
     if (consts.every((c) => undefined !== c)) {
         out = { enum: dedupeJson(consts) };

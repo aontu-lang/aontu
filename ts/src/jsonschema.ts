@@ -194,7 +194,8 @@ function literalJson(v: any): any {
     return undefined
   }
   const of = (m: any): any => null != m.meta || null != m.deprecation || true === m.mark?.hide ||
-    true === m.mark?.type ? undefined : true === m.isScalar ? scalarJson(m) : literalJson(m)
+    true === m.mark?.type || undefined !== m.heldBy ? undefined :
+    true === m.isScalar ? scalarJson(m) : literalJson(m)
   const keys = true === v.isMap ? Object.keys(v.peg) : v.peg.map((_: any, i: number) => i)
   const out: any = true === v.isMap ? {} : []
   for (const k of keys) {
@@ -309,7 +310,7 @@ const FORMAT_UNREAD = (f: any) => (f.src === f.name ?
   ' is written as x-aontu-format, which only aontu reads; the schema admits any string here'
 
 
-function fromConstraint(ctx: Ctx, path: string[], c: any, bag?: 'map' | 'list'): any {
+function fromConstraint(ctx: Ctx, path: string[], c: any, bag?: 'map' | 'list' | 'string'): any {
   const out: any = {}
   // An atom whose arguments have not settled: a template's, read where
   // it cannot be read alone; a count is written from its branches.
@@ -507,7 +508,7 @@ function fromConstraint(ctx: Ctx, path: string[], c: any, bag?: 'map' | 'list'):
 // A member count is contains, with its endpoints as minContains and
 // maxContains; JSON Schema counts an array's items only.
 function containsOut(ctx: Ctx, path: string[], out: any, extra: any[], k: any,
-  bag?: 'map' | 'list'): void {
+  bag?: 'map' | 'list' | 'string'): void {
   if ('map' === bag) {
     lose(ctx, path, 'contains',
       'JSON Schema counts only the items of an array, so a count of a ' +
@@ -551,8 +552,8 @@ const COVER_LOST = 'JSON Schema evaluates a member only by its name, a pattern o
 // covers do, so its unevaluated keyword sees those and no more. A
 // condition rides `not: {not: …}`, which keeps its own annotations out.
 function restCheckOut(ctx: Ctx, path: string[], extra: any[], r: any,
-  bag?: 'map' | 'list'): void {
-  const kinds: ('map' | 'list')[] = undefined === bag ? ['map', 'list'] : [bag]
+  bag?: 'map' | 'list' | 'string'): void {
+  const kinds: ('map' | 'list' | 'string')[] = undefined === bag ? ['map', 'list'] : [bag]
   const part: any = {}
   const branches: any[] = []
   for (const c of r.covers) {
@@ -582,7 +583,8 @@ function restCheckOut(ctx: Ctx, path: string[], extra: any[], r: any,
 
 // The keywords that evaluate what one cover does in a container of this
 // kind; false where none can.
-function coverOut(ctx: Ctx, path: string[], c: any, kind: 'map' | 'list', kw: any): boolean {
+function coverOut(ctx: Ctx, path: string[], c: any, kind: 'map' | 'list' | 'string',
+  kw: any): boolean {
   const all = (): void => {
     kw['map' === kind ? 'additionalProperties' : 'items'] = true
   }
@@ -950,7 +952,8 @@ function kindOfLiteral(ctx: Ctx, path: string[], v: any): any {
 
 
 // A held constraint carrying riders keeps them on an allOf member of its own.
-function heldBeside(ctx: Ctx, path: string[], out: any, con: any, bag?: 'map' | 'list'): any {
+function heldBeside(ctx: Ctx, path: string[], out: any, con: any,
+  bag?: 'map' | 'list' | 'string'): any {
   const own = fromConstraint(ctx, path, con, bag)
   return null == con.meta && null == con.deprecation ? { ...out, ...own } :
     { ...out, allOf: [...(out.allOf ?? []), withRiders(own, con)] }
@@ -978,7 +981,9 @@ function fromValInner(ctx: Ctx, path: string[], v: any): any {
     // A bare `*x` admits every value of x's kind and prefers x,
     // so `const: x` would refuse what the model admits.
     if (true === v.peg?.isScalar) {
-      return { ...kindOfLiteral(ctx, path, v.peg), default: scalarJson(v.peg) }
+      const kind = kindOfLiteral(ctx, path, v.peg)
+      const pick = undefined === v.peg.heldBy ? scalarJson(v.peg) : generated(v.peg)
+      return undefined === pick ? kind : { ...kind, default: pick }
     }
     const inner = fromVal(ctx, path, v.peg)
     const gen = generated(v.peg)
@@ -1060,7 +1065,9 @@ function fromValInner(ctx: Ctx, path: string[], v: any): any {
   }
 
   if (true === v.isScalar) {
-    return { const: scalarJson(v), type: scalarType(v) }
+    const out = { const: scalarJson(v), type: scalarType(v) }
+    // A residual a path value holds reads its spelling, so a count counts characters.
+    return undefined === v.heldBy ? out : heldBeside(ctx, path, out, v.heldBy, 'string')
   }
 
   // A written `nil` is bottom and admits nothing; a minted one is a refusal nobody collected.
@@ -1203,7 +1210,7 @@ function fromDisjunct(ctx: Ctx, path: string[], v: any): any {
 
   const bare = members.map((m: any) => true === m?.isPref ? m.peg : m)
   const consts = bare.map((m: any) => null != m?.meta || null != m?.deprecation ? undefined :
-    true === m?.isScalar ? scalarJson(m) : literalJson(m))
+    true === m?.isScalar && undefined === m.heldBy ? scalarJson(m) : literalJson(m))
 
   let out: any = undefined
   if (consts.every((c: any) => undefined !== c)) {

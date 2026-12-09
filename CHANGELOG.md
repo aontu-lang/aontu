@@ -8,6 +8,30 @@ each change affects.
 
 ## Unreleased
 
+### The JSON Schema export writes what a path value holds
+
+Both ports. A path value that holds a string constraint or a trial
+exported as its address alone, so `x: path($.a) & len(5)` exported
+`{"const": "$.a", "type": "string"}` with the verdict `ok`, though
+`$.a` fails the `len(5)` it holds and the document doesn't generate.
+The export now writes what the value holds beside the `const`, with the
+keywords and the losses it has beside `string`: `len` as `minLength`
+and `maxLength`, `re` as `pattern`, `format` as `format` with its loss,
+and a bound on a string, which JSON Schema can't say, as a loss, so the
+verdict is `lossy` and `--strict` exits 1. A path value that holds a
+constraint is no longer a `const` of an `enum` or of a closed map or
+list, which would drop what it holds, and a preferred one is the
+`default` only where it generates. The rows `js-held-*` of
+`test/spec/jsonschema.tsv` hold both engines to it.
+
+| Document | Both ports before | Now |
+|---|---|---|
+| `x: path($.a) & len(3)` | `const` `"$.a"`, `ok` | the `const` with `minLength` and `maxLength` 3, `ok` |
+| `x: path($.a) & len(5)` | `const` `"$.a"`, `ok` | the `const` with `minLength` and `maxLength` 5, `ok` |
+| `x: above("$.a") & path($.a) & path($.a.b)` | `const` `"$.a.b"`, `ok` | the `const`, `lossy`, `above` reported |
+| `x: (path($.a) & len(5)) \| "b"` | `enum` `["$.a", "b"]` | `anyOf` of each `const`, the first with its `len` |
+| `x: *(path($.a) & len(5))` | `default` `"$.a"` | no `default` |
+
 ### TypeScript generates a held path value with no context
 
 TypeScript. `gen()` with no context on a path value that holds a
