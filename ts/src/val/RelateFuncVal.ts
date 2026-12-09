@@ -387,6 +387,10 @@ class RelateFuncVal extends FuncBaseVal {
     return 'relate'
   }
 
+  answersAt(out: Val): boolean {
+    return true === (out as any).isPath
+  }
+
   prepare(_ctx: AontuContext, args: Val[]) {
     args.slice(0, 1).forEach((t: any) => {
       landPaths(t, this.path)

@@ -68,6 +68,8 @@ It reports *genuine errors* only:
 | `x:foo(1)`              | yes: `unknown_function`                       |
 | `a:$.missing`           | yes: `no_path`                                |
 | `b: relate() & path("$.nope")` | yes: `rel_unresolved`                         |
+| `a: 6*2`                | yes: `syntax`, at the `*`                     |
+| `b: @"./nope.aontu"`    | yes: `multisource_not_found`, at the `@`      |
 | `a:string`              | **no**: a non-concrete schema is valid        |
 | `a:{b:string, c:1}`     | **no**: partial/constraint documents are valid |
 | `port:*8080 \| integer` | **no**: defaults and disjunctions are valid    |
@@ -765,11 +767,12 @@ response (including an explicit `result: null` for `shutdown`).
 `lsp.Diagnostics` is built on `aontu.Check`, which lives in `package
 aontu` because it needs the engine's internal error positions. `Check`
 parses and unifies `src` and returns every problem (it does not stop at
-the first, and does not treat non-concrete values as errors). Each
+the first, and does not treat non-concrete values as errors); a
+document refused before it evaluates returns the refusal alone. Each
 `Problem` carries a source **byte offset** (`Pos`, or `-1`), the byte
-`Len` of the offending value's canon, the error code (`Why`), and the
-`Message`. The `lsp` package converts byte offsets to LSP line/UTF-16
-positions.
+`Len` of the offending value's canon (`-1` for a refusal, which spans
+no value), the error code (`Why`), and the `Message`. The `lsp`
+package converts byte offsets to LSP line/UTF-16 positions.
 
 
 ## Protocol surface
@@ -824,11 +827,23 @@ client → exit                           (process exits 0)
 
 ## How diagnostics are computed
 
-The analysis layer turns source into diagnostics in three steps:
+The analysis layer turns source into diagnostics in four steps:
 
-1. **Unify.** Parse and run the fixpoint unification over the whole
-   document (in error-collecting mode; it never throws on conflicts).
-2. **Walk for `NilVal`s.** Traverse the unified result tree and collect
+1. **Parse.** Read the document and every file it includes. A document
+   refused here never evaluates, and the refusal is its one
+   diagnostic: a syntax error, an include not found, a language version
+   the engine can't read, an include the trust contract denies. Its
+   `code` is the refusal's, such as `syntax`, `multisource_not_found`
+   or `version_newer`. Its range is the one character the refusal
+   stands at, and its message is the first line of the error text the
+   CLI prints, such as `[aontu/unexpected]: unexpected character(s): *`.
+   A refusal inside an included file stands at the `@` of the include
+   the document writes, since the file's own row and column mean
+   nothing in the document. One with no place in any file, such as an
+   include the trust contract denies, stands at the document's start.
+2. **Unify.** Run the fixpoint unification over the whole document (in
+   error-collecting mode; it never throws on conflicts).
+3. **Walk for `NilVal`s.** Traverse the unified result tree and collect
    every `NilVal` node. The rule: in aontu a `NilVal` in the
    *result* is always a real error (a conflict, an unresolved reference,
    an unknown function, …). Valid-but-non-concrete values (scalar kinds
@@ -837,20 +852,20 @@ The analysis layer turns source into diagnostics in three steps:
    de-duplicated by identity, and two diagnostics alike in range, code
    and message are sent once, so a conflict that a reference copies to
    another path is reported once.
-3. **Map to LSP.** Each `NilVal` carries a source position (1-based
+4. **Map to LSP.** Each `NilVal` carries a source position (1-based
    row/col in TS; a byte offset in Go) and the offending value's canon.
    These become a 0-based LSP range whose end extends across the canon
-   length. The message is the engine's full error text (the
-   `[aontu/<code>]` marker line, the hint, and the located source
-   frames) identical in both languages. A conflict between a value an
-   included file wrote and one the document wrote is placed at the
-   document's operand, since the included file's row and column mean
-   nothing in the document. An error in the value an include loads,
-   with no operand in the document, is placed at the include's `@`.
+   length. The message is the error's detail line and its hint, plain
+   text with no colour escapes and no source frame, identical in both
+   languages. A conflict between a value an included file wrote and
+   one the document wrote is placed at the document's operand, since
+   the included file's row and column mean nothing in the document. An
+   error in the value an include loads, with no operand in the
+   document, is placed at the include's `@`.
 
-A hard **syntax error** (which prevents producing a tree) is reported as a
-single diagnostic with code `parse`, positioned where the parser failed if
-that information is available, otherwise at the document start.
+Anything else that stops the analysis is one diagnostic with code
+`parse`, where the error places it if it names a line and a column,
+otherwise at the document start.
 
 Positions use the LSP default encoding (**UTF-16 code units** per line):
 JavaScript strings are already UTF-16, and the Go library counts UTF-16
@@ -865,9 +880,9 @@ The two servers are kept in lock-step:
 - **Same capabilities** and `serverInfo.name` (`aontu-lsp`).
 - **Same diagnostics**: the analysis is driven by the same engine, the
   `NilVal`-walk is identical, and the message text is constructed the same
-  way (`go/val.go` `NilVal.Message` and `ts/src/lsp.ts` `nilMessage`), so
-  for any given source both servers emit the same `code`, `range`, and
-  `message`.
+  way (`go/val.go` `NilVal.Message` and `ts/src/lsp.ts` `nilMessage`, and
+  for a refusal the first line of the same error text), so for any given
+  source both servers emit the same `code`, `range`, and `message`.
 - **Same protocol behaviour**, including `result: null` for `shutdown` and
   the `0`/`1` exit-code rule.
 

@@ -229,6 +229,17 @@ vet-spell-plus-waits-partial	verdict	a: {}\nx: (path($.a) & len(3)) + "/n"	a: {}
 vet-spell-plus-refused	verdict	a: {}\nx: (path($.a) & len(5)) + "/n"	a: {}	{"verdict":"incomplete"}
 # A trial that refuses the address reports what generation reports.
 vet-spell-must-message-unreported	vet	x: path($.a) & must(len(5), "m")	{}	{"findings":[{"class":"incomplete","code":"mapval_no_gen","path":"$.x","pointer":"/x","severity":"error","sites":[{"col":4,"file":"schema","len":4,"role":"schema","row":1,"src":"path","value":"must(len(integer&min(5)&max(5)),\\"m\\")&path($.a)"}]}],"truncated":false,"verdict":"incomplete"}
+# A held link is framed at the address it holds, the `path()` the
+# document writes, whichever order the arms, the statements and the
+# meets take, as a link written in place is.
+frame-held-link-code	err	R: type(close({p: true, g: [&: relate() & path]}) | close({p: false, g: [&: relate() & path & neq(path($.a))]}))\na: {}\nb: {}\nrs: close({&: $.R, m: {p: false, g: [path($.b)]}})\nrs: m: g: [path($.b), path($.a)]	[aontu/listval_required]: Cannot resolve value at path $.rs.m.g.1
+frame-held-link	err	R: type(close({p: true, g: [&: relate() & path]}) | close({p: false, g: [&: relate() & path & neq(path($.a))]}))\na: {}\nb: {}\nrs: close({&: $.R, m: {p: false, g: [path($.b)]}})\nrs: m: g: [path($.b), path($.a)]	--> <no-file>:5:23
+frame-held-link-list-once-code	err	R: type(close({p: true, g: [&: relate() & path]}) | close({p: false, g: [&: relate() & path & neq(path($.a))]}))\na: {}\nb: {}\nrs: close({&: $.R, m: {p: false, g: [path($.b), path($.a)]}})	[aontu/listval_required]: Cannot resolve value at path $.rs.m.g.1
+frame-held-link-list-once	err	R: type(close({p: true, g: [&: relate() & path]}) | close({p: false, g: [&: relate() & path & neq(path($.a))]}))\na: {}\nb: {}\nrs: close({&: $.R, m: {p: false, g: [path($.b), path($.a)]}})	--> <no-file>:4:49
+frame-held-link-arms-reversed-code	err	R: type(close({p: false, g: [&: relate() & path & neq(path($.a))]}) | close({p: true, g: [&: relate() & path]}))\na: {}\nb: {}\nrs: close({&: $.R, m: {p: false, g: [path($.b)]}})\nrs: m: g: [path($.b), path($.a)]	[aontu/listval_required]: Cannot resolve value at path $.rs.m.g.1
+frame-held-link-arms-reversed	err	R: type(close({p: false, g: [&: relate() & path & neq(path($.a))]}) | close({p: true, g: [&: relate() & path]}))\na: {}\nb: {}\nrs: close({&: $.R, m: {p: false, g: [path($.b)]}})\nrs: m: g: [path($.b), path($.a)]	--> <no-file>:5:23
+frame-held-link-lines-reversed-code	err	R: type(close({p: true, g: [&: relate() & path]}) | close({p: false, g: [&: relate() & path & neq(path($.a))]}))\na: {}\nb: {}\nrs: m: g: [path($.b), path($.a)]\nrs: close({&: $.R, m: {p: false, g: [path($.b)]}})	[aontu/listval_required]: Cannot resolve value at path $.rs.m.g.1
+frame-held-link-lines-reversed	err	R: type(close({p: true, g: [&: relate() & path]}) | close({p: false, g: [&: relate() & path & neq(path($.a))]}))\na: {}\nb: {}\nrs: m: g: [path($.b), path($.a)]\nrs: close({&: $.R, m: {p: false, g: [path($.b)]}})	--> <no-file>:4:23
 # Subsumption reads the addresses a held value admits: a prefix holding
 # nothing subsumes it, as a value subsumes itself, and no rule decides
 # the other pairs.

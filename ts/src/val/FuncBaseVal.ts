@@ -360,8 +360,8 @@ class FuncBaseVal extends FeatureVal {
 
           // A conflict with a template that arrives keeps its own place (ruling 119).
           if (!(out.isNil && true === (this as any).arrives)) {
-            // A rider's value is its argument, written where it is.
-            if (!this.rides() || out.site.row < 0) {
+            // A rider's value is its argument, and a link's its address, written where it is.
+            if (!(this.rides() || this.answersAt(out)) || out.site.row < 0) {
               out.site.row = this.site.row
               out.site.col = this.site.col
               out.site.url = this.site.url
@@ -442,6 +442,11 @@ class FuncBaseVal extends FeatureVal {
 
 
   rides(): boolean {
+    return false
+  }
+
+
+  answersAt(_out: Val): boolean {
     return false
   }
 

@@ -22,6 +22,12 @@ func ridesCall(name string) bool {
 	return riderFuncs[name] || "gen" == name
 }
 
+// answersAt: a link met with an address answers the address, where it is written.
+func answersAt(f *FuncVal, out Val) bool {
+	sv, ok := out.(*ScalarVal)
+	return "relate" == f.name && ok && KindPath == sv.kind
+}
+
 var wrapperFuncs = map[string]bool{"meta": true, "deprecate": true, "ident": true,
 	"type": true, "hide": true, "close": true, "open": true}
 
@@ -606,8 +612,8 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 					home = pm.path
 				}
 				out.setvpath(cp(home))
-				// A rider's value is its argument, written where it is.
-				if !ridesCall(f.name) || out.pos() < 0 {
+				// A rider's value is its argument, and a link's its address, written where it is.
+				if !(ridesCall(f.name) || answersAt(f, out)) || out.pos() < 0 {
 					out.setPos(f.site.sp)
 					out.setPosu(f.site.spu)
 					out.setSrcurl(f.site.url)

@@ -731,13 +731,9 @@ func (n *NilVal) Message() string {
 	if n.msg != "" {
 		return n.msg
 	}
-	attempt := "unify"
-	if n.secondary == nil {
-		attempt = "resolve"
-	}
 	var b strings.Builder
 	b.WriteString("Cannot ")
-	b.WriteString(attempt)
+	b.WriteString(n.attemptName())
 	b.WriteString(" value")
 	if n.primary != nil {
 		b.WriteString(": ")
@@ -837,6 +833,8 @@ type AontuError struct {
 
 	Row int
 	Col int
+
+	load *loadSite
 }
 
 func (e *AontuError) Error() string { return e.Msg }
