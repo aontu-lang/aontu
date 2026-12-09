@@ -540,3 +540,14 @@ rd31	canon	"a": meta(true, {"title": "x"})	{"a":meta(true,{"title":"x"})}
 rd32	canon	"a": meta(null, {"title": "x"})	{"a":meta(null,{"title":"x"})}
 rd33	canon	"a": meta(string, {"title": "x"})	{"a":meta(string,{"title":"x"})}
 rd34	canon	"a": meta(string & empty(), {"title": "x"})	{"a":meta(string&empty(),{"title":"x"})}
+# A value of `semver` generates its canonical text as a JSON string
+# (decision 137), alone, met with its kind or a bound, as a default and in
+# a map and a list, in rows sg0 on.
+sg0	gens	v: semver("1.2.3")	{"v":"1.2.3"}
+sg1	gens	v: semver("1.0.0-rc.1+build.5")	{"v":"1.0.0-rc.1+build.5"}
+sg2	gens	v: (semver("1.2.3")) & (semver)	{"v":"1.2.3"}
+sg3	gens	v: (min(semver("1.0.0"))) & (semver("1.5.0"))	{"v":"1.5.0"}
+sg4	gens	v: (semver("1.0.0+b")) & (max(semver("1.0.0")))	{"v":"1.0.0+b"}
+sg5	gens	v: *(semver("1.0.0")) | (semver)	{"v":"1.0.0"}
+sg6	gens	v: {"a": semver("1.0.0"), "b": semver("2.0.0")}	{"v":{"a":"1.0.0","b":"2.0.0"}}
+sg7	gens	v: [semver("1.0.0"), semver("18446744073709551616.0.0")]	{"v":["1.0.0","18446744073709551616.0.0"]}

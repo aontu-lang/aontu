@@ -255,6 +255,7 @@ def Aontu.Data.writtenJson : Data → String
   | .map fs => "{" ++ ",".intercalate (writtenMembers fs) ++ "}"
   | .list xs => "[" ++ ",".intercalate (writtenElems xs) ++ "]"
   | .addr a => quote a.text
+  | .typed _ s => quote s
 
 def writtenMembers : List (String × Data) → List String
   | [] => []

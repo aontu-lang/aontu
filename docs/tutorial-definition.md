@@ -7886,7 +7886,7 @@ c9626	verdict	v: (number) & (mulof(1))	v: 0d9007199254740993	{"verdict":"valid"}
 
 A second fragment, written by `lake exe oracle bounds`, takes the
 bounds of step 4: each alone, each under a key, and eight of them met
-pairwise, 115 terms against 30 values, as the 3,450 rows of
+pairwise, 115 terms against 30 values, as the first 3,450 rows of
 [`test/spec/def-bounds.tsv`](../test/spec/def-bounds.tsv):
 
 <!-- test: quote spec/Oracle/Bounds.lean -->
