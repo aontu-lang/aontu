@@ -2557,7 +2557,10 @@ terms take so far: a copy a path takes of the place carries it, and
 makes at its place too (ruling 121), so where a call still to be made
 stands at the place's own level (`Val.makesHere`) the place's directives
 are left on the term, a bare `open()` among them, and are read again
-once the call is made (`Val.directed`, read again by `Decls.readR`). -/
+once the call is made (`Val.directed`, read again by `Decls.readR`).
+Where the seal stops at such a call beneath the place (`closeWaits`,
+ruling 128) the directive is left beside the seal so far, as for a path
+beneath it, and read again once the call is made. -/
 def Val.atPlace (all : List Val) (w : Val) : Val :=
   let lift := all.any (Val.directs .lifts)
   let w' := if lift then Val.ride .opened w.unseal [] else w
@@ -2565,12 +2568,33 @@ def Val.atPlace (all : List Val) (w : Val) : Val :=
     if all.any Val.makesHere then
       .meet (if lift then .meet w (.ride .lifts .any []) else w) (.ride .seals .any [])
     else if !lift && all.any Val.unreadHere then .meet w' (.ride .seals .any [])
-    else if !lift && all.any Val.holdsUnread then
+    else if !lift && (all.any Val.holdsUnread || closeWaits all) then
       .meet (.meet w' (closeSeal (if lift then all.map fun t => .ride .opened t [] else all)))
         (.ride .seals .any [])
     else .meet w' (closeSeal (if lift then all.map fun t => .ride .opened t [] else all))
   else w'
 ```
+
+Ruling 128 has a bare `close()` seal its place at every depth, whatever
+made the value there. The seal can't know the keys of a call it hasn't
+made yet, so where it stops at one beneath the place, as in `a: close()
+& {m: each([1], {x: 1})}`, the directive waits beside the seal so far,
+and the reader takes it up again once the call has made its value:
+
+<!-- test: quote spec/Aontu/Alias.lean -->
+```lean
+/-- Whether the seal a bare `close()` meets into its place, whose terms
+are `vs`, stops at a call still to be made beneath the place
+(`stopsAtMaker`): it seals what the call makes too (ruling 128), so it
+reads the place again once the call is made. -/
+def closeWaits (vs : List Val) : Bool :=
+  stopsAtMaker (vs.foldl (fun n v => n + v.size) 0 + 1) (vs.flatMap Val.closeConjuncts)
+```
+
+`vet` then refuses `{"a": {"m": [{"x": 1, "y": 2}]}}`, as it refuses
+the same data against `a: close() & {m: [{x: 1}]}`. A member held open
+beneath the place stays open, since the seal stops there before it
+reaches the call.
 
 The places beneath a place come first, so `open() & {x: close() & {y:
 1}}` admits a member under `x` that `y` doesn't name: the `close()` at

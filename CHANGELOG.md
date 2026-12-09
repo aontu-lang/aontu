@@ -94,6 +94,74 @@ value in `test/spec/path.tsv`, `join-held-*` in
 `test/spec/def-gen.tsv` and ks9 on of `test/spec/def-verdict.tsv`,
 hold both engines to it.
 
+### A bare `close()` seals its place at every depth
+
+#1182, ruling 128. Both ports and the definition. Ruling 121 has a bare
+`close()` seal what a call makes at its place, and there the seal
+stopped: a call a level beneath the place was left open. `a: close() &
+{m: each([1], {x: 1})}` took a key more and an element more in the list
+`m` holds, in all three, where `a: close() & {m: [{x: 1}]}`, the same
+value written out, refused both. Now the directive seals its place at
+every depth, whatever made the value there, and a call beneath the place
+is sealed once its value arrives.
+
+`a: close() & {m: each([1], {x: 1})}`, under `vet`:
+
+| Data | All three before | Now, all three |
+|---|---|---|
+| `{"a": {"m": [{"x": 1}]}}` | valid | valid |
+| `{"a": {"m": [{"x": 1, "y": 2}]}}` | valid | invalid, `closed` |
+| `{"a": {"m": [{"x": 1}, {"x": 1}]}}` | valid | invalid, `closed` |
+
+**A document that was valid for a key or an element more beneath one of
+these calls is refused now.** The calls are those ruling 121 names:
+`each`, `pack`, `apply`, `maybe`, `filter`, `sort`, `pick`, `at`, `emit`
+and `match`, and `meta` around one of them. The seal reaches them two
+levels beneath the place, at an element, with the directive in a
+statement of its own, and in a spread's template, and a literal met with
+the call keeps its own keys. A member held open stays open: `open(v)`
+around the call, a bare `open()` beside it, and a path to a value
+written `open(v)`.
+
+Two kinds of member moved in the engines alone, where the definition
+sealed them already: a path beneath the place, which is #1128's first
+item, and a `match` there. Each was valid, or `incomplete` without the
+fill, and is `closed` now:
+
+| Schema | Data both engines admitted |
+|---|---|
+| `b: {x: 1}`, `a: close() & {m: $.b}`, and `copy($.b)` | `{"a": {"m": {"x": 1, "y": 2}}}` |
+| `b: {x: 1}`, `a: close() & [$.b]` | `{"a": [{"x": 1, "y": 2}]}` |
+| `k: string`, `a: close() & {body: match($.k, "p", {p: 1}, {q: 2})}` | `{"k": "p", "a": {"body": {"p": 1, "z": 3}}}` |
+| `a: close() & {kind: string, body: match($.a.kind, "p", {p: 1}, {q: 2})}` | `{"a": {"kind": "p", "body": {"p": 1, "z": 3}}}` |
+
+**One document the three agreed on parts them now.** With `b: open({x:
+1})`, `a: close() & {m: copy($.b)}`, both engines refuse
+`{"a": {"m": {"x": 1, "y": 2}}}` as `closed`, and the definition admits
+it, as it admits the path alone. The three parted the same way already
+at the place, `a: close() & copy($.b)`, and inside `close(v)`,
+`a: close({m: copy($.b)})`: both engines seal a copy of a value held
+open, and the definition's seal stops at the `open()` it reads through
+the copy's argument. That is #1128's fifth item, which it joins. A
+`copy(open(v))` beneath the place stays open in all three.
+
+In both engines, a sealed map or list that meets a member still to be
+made gives the member a seal of its own, which waits for the member's
+value and seals it as a member written out is sealed. The definition
+reads the directive again once the call is made wherever the seal so
+far stops at a call beneath the place (`closeWaits` in
+`spec/Aontu/Alias.lean`), as it does for a path beneath it.
+
+Rows sk0 on of `def-path.tsv` hold all three to it: 141 rows from 47
+cases in the three modes. No other generated row moved. In `vet.tsv`,
+75 rows hold both engines to the spellings the definition's rows don't
+write: `at`, `sort`, `pick`, `emit`, `meta`, `apply` and `maybe` beneath
+the directive, the directive in a statement of its own, a validator
+beside the call, two levels beneath, and a bare `open()` beside the
+call. Each is the definition's answer too, but for `at`, which its
+reader doesn't take. Still open: #1128's fourth and fifth items, a call
+whose value is a choice and a `copy` of a value held open.
+
 ### The definition reads a choice in a `match` result as a member's
 
 #1143, ruling 125. The definition. At a member, `x: {a: .d | "z"}`,

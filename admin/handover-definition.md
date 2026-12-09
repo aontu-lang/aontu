@@ -331,11 +331,11 @@ under 97, and the rest as rulings 119 to 125. All of them are built.
 
 Building rulings 119 to 121 left five questions, ruled on 2026-12-04
 and in the plan's §7 as rulings 128 to 130, 133 and 134. The second
-went otherwise than recommended. None is built yet.
+went otherwise than recommended. The first is built.
 
 | Question | Ruled | Who moves |
 |---|---|---|
-| #1182, a generator beneath a place a bare `close()` seals: `a: close() & {m: each([1], {x: 1})}` | it seals them: a bare `close()` seals its place at every depth, whatever made the value there | both engines and the definition; a `match` and a path beneath a sealed place, #1128's first item, are both engines' to move under the same words |
+| #1182, a generator beneath a place a bare `close()` seals: `a: close() & {m: each([1], {x: 1})}` | it seals them: a bare `close()` seals its place at every depth, whatever made the value there | both engines and the definition: built, each engine by giving a member still to be made a seal of its own, which waits for its value and seals it as a member written out is sealed, and the definition by reading the directive again wherever the seal so far stops at a call beneath the place (`closeWaits` in `spec/Aontu/Alias.lean`), with rows sk0 on of `def-path.tsv`; a `match` and a path beneath the place, #1128's first item, moved in both engines; a `copy` of a path to a value held open beneath the place, sealed in both engines and open in the definition, joins #1128's fifth item |
 | #1164, two templates at one bag that share no value: `a: [&: integer] & [&: string]` | the schema is an error wherever it stands, as both engines read it | the definition |
 | #1171, the JSON Schema export of a path to a key the data can give | the export reports a loss | both engines |
 | #1173, the arguments rulings 113 and 120 don't name: a bound, `sort`'s key and direction, a `pack` key, a component's file name and `len` | by value: each reads a term whose arms all hold one value as that value, a lone default among them | both engines and the definition |
@@ -360,7 +360,11 @@ they do not say, learned on this work:
   mean to move is checked in both engines before it is committed:
   `go test -run 'TestSpec/def-path' -count=1 .` in `go/`, and
   `AONTU_SPEC_SHARES=1 node --test --test-name-pattern='def-path.tsv'
-  dist-test/spec.test.js` in `ts/`.
+  dist-test/spec.test.js` in `ts/`. A case whose value holds a `match`
+  or a `filter` is no `CheckableA` value, so a `by decide` theorem over
+  a list that holds one is false and stops the build. Such cases go in
+  a list of their own, printed under the same prefix, as
+  `sealedMadeSelectCases` in `spec/Oracle/SealedMade.lean` does.
 - **Probing the definition.** `ts/scripts/defterm.cjs` turns aontu text
   into the definition's terms. Print them into a Lean file that imports
   `Aontu` and `Oracle.Print`, evaluate `vetG` (with `{}`,

@@ -754,7 +754,7 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 			if ex, ok := out.peg[pk]; ok {
 				ctx.slot = pkslot
 				if m.closed {
-					ex = sealChild(ex, m.dirSealed, false)
+					ex = sealsMade(sealChild(ex, m.dirSealed, false))
 				}
 				if nv, isNil := ex.(*NilVal); isNil && literalNilMeets(nv, pc) {
 					uv = makeNilErr(nil, "literal_nil", ex, pc)

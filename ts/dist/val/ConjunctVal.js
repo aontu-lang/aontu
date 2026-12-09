@@ -3,6 +3,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ConjunctVal = exports.bareDirective = void 0;
 exports.norm = norm;
+exports.sealsMade = sealsMade;
 exports.holdsRef = holdsRef;
 exports.placeTerms = placeTerms;
 exports.unmarkedTemplate = unmarkedTemplate;
@@ -12,6 +13,7 @@ const unify_1 = require("../unify");
 const rider_1 = require("../rider");
 const err_2 = require("../err");
 const JunctionVal_1 = require("./JunctionVal");
+const SealVal_1 = require("./SealVal");
 const BagVal_1 = require("./BagVal");
 const Val_1 = require("./Val");
 const walk_1 = require("../walk");
@@ -224,6 +226,19 @@ const selects = (t) => true === t.isMatchFunc && true !== t.done;
 const bagOrDrives = (t) => isBag(t) || true === t.isSeal || true === t.isTop || (0, unify_1.drives)(t);
 // A path or a call whose value is still to come, which a seal at its place waits for (ruling 121).
 const pending = (t) => true === t.isRef || (true === t.isFunc && !bareDirective(t) && type_1.DONE !== t.dc);
+// A seal, or a call that says itself whether its value is sealed.
+const sealsItself = (t) => true === t.isSeal || true === t.isCloseFunc || true === t.isOpenFunc;
+// A member a sealed bag finds still to be made takes a seal of its own, which waits for its value (ruling 128).
+function sealsMade(ctx, child) {
+    const terms = true === child.isConjunct ? child.peg : [child];
+    if (!terms.some(pending) || terms.some(sealsItself)) {
+        return child;
+    }
+    const seal = new SealVal_1.SealVal({ closed: true, beneath: true }, ctx);
+    const out = child.place(new ConjunctVal({ peg: [...terms, seal] }, ctx));
+    out.path = child.path;
+    return out;
+}
 // A bare directive still to fold, or a bag one sealed.
 const sealish = (t) => true === t.isSeal || bareDirective(t) || true === t.dirSealed;
 function holdsRef(v) {
@@ -329,5 +344,5 @@ function unmarkedTemplate(cj, ctx) {
         }
     }
     return t._unmarked;
-} /* node:coverage ignore next 10 */
+} /* node:coverage ignore next 11 */
 //# sourceMappingURL=ConjunctVal.js.map
