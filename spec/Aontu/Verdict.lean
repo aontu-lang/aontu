@@ -2513,16 +2513,6 @@ def tmplClashSpread : Option Val → Bool
   | some t => t.tmplClash
 end
 
-/-- Whether a template carries a conflict the meet of two templates
-found (`meetSpread`): `failed` at its top, through meets, riders and
-links. -/
-def Val.metClash : Val → Bool
-  | .ride .failed _ _ => true
-  | .meet a b => a.metClash || b.metClash
-  | .ride _ v _ => v.metClash
-  | .link v _ => v.metClash
-  | _ => false
-
 mutual
 /-- Whether a term in normal form does not stand: a `nil` anywhere but
 in a spread, which the engines read only against a member, and the one

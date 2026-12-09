@@ -1100,12 +1100,15 @@ meet at one bag share none, the schema is an error whatever the data
 holds: `a: [&: integer] & [&: string]` is an error even for a document
 whose `a` has no element. A template whose own terms conflict,
 `[&: integer & string]`, meets only an element, so a bag with none
-stands, and the same holds for one met with a template written alike or
-beside a bare `close()`. In the definition, `meetSpread` in
+stands. The same holds for one met with a template written alike but
+for the order of a map's members and a meet's terms, for one beside a
+bare `close()`, and for one a level down, as in
+`a: [&: [&: 1 & 2]] & [&: []]`. In the definition, `meetSpread` in
 [`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean) marks the conflict
 the meet of two templates finds with the rider `failed`, `Val.metClash`
-in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) reads the
-mark as the schema's error, and `keepsTmpl` leaves as written the two
+in the same file reads the mark, `Val.illFormed` in
+[`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) takes it as
+the schema's error, and `keepsTmpl` leaves as written the two
 templates neither port meets.
 
 A spread is the `spread` of a map or list term in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean), and `admits_map_iff` and `admits_list_iff` in [`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean) hold every member to it, the declared keys and positions included; the computed meet folds it into them by `foldSpread`.

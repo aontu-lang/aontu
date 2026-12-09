@@ -693,8 +693,9 @@ def main (args : List String) : IO UInt32 := do
     IO.println "# error whatever the data (ruling 129, #1164), in rows tm0 on: element and"
     IO.println "# member templates, three that meet, choices, and templates a level down;"
     IO.println "# two that share a value stand. A template that is a conflict in itself is"
-    IO.println "# read only against an element: alone, beside a bare `close()`, and met with"
-    IO.println "# one written alike."
+    IO.println "# read only against an element: alone, beside a bare `close()`, met with one"
+    IO.println "# written alike but for the order of a map's members and a meet's terms, and"
+    IO.println "# a level down."
     pathRows "tm" templatesMetCases
     return 0
   | ["forms"] =>

@@ -4699,9 +4699,13 @@ until the phase that encodes it lands.
    `spec/Aontu/Meet.lean`), which `Val.illFormed` reads in a spread's
    template as the schema's error (`Val.metClash`), and it leaves as
    written two templates neither port meets (`keepsTmpl`): two written
-   alike, their terms in any order, and one beside the `any` of a bare
-   `close()`. So a template that is a conflict in itself is still read
-   only against an element, and so is one the reading leaves `nil` on
+   alike but for the order of a map's members and a meet's terms, at
+   any depth (`Val.sameCanon`), as the canon both ports know a template by
+   writes them, and one beside the `any` of a bare `close()`. A
+   template the meet's result holds counts only that mark
+   (`Val.clashed`). So a template that is a conflict in itself is still
+   read only against an element, a level down too, and so is one the
+   reading leaves `nil` on
    its own, as `must(1 & 2, "m")` is, and one written `nil`, which
    takes in the template it meets (ruling 54). Rows tm0 on of
    `test/spec/def-path.tsv` hold the rule and these readings. A

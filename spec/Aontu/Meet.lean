@@ -1363,14 +1363,27 @@ end
 
 /-! ## Templates that meet -/
 
+/-- Whether a template carries a conflict the meet of two templates
+found (`meetSpread`): `failed` at its top, through meets, riders and
+links. -/
+def Val.metClash : Val → Bool
+  | .ride .failed _ _ => true
+  | .meet a b => a.metClash || b.metClash
+  | .ride _ v _ => v.metClash
+  | .link v _ => v.metClash
+  | _ => false
+
 mutual
 /-- Whether a term holds a conflict a meet found: a `nil` or `failed`
-in it, in a member, an element or a template it holds, or in every arm
-of a disjunction it is. A written `nil` stands (`Val.void`). -/
+in it, in a member or an element, or in every arm of a disjunction it
+is. A written `nil` stands (`Val.void`), and a template the term holds
+counts only a conflict two templates found as they met
+(`Val.metClash`): a `nil` the reading left in a lone template is read
+against its member. -/
 def Val.clashed : Val → Bool
   | .nil => true
-  | .map fs spread _ => clashedFields fs || clashedSpread spread
-  | .list items spread _ => clashedItems items || clashedSpread spread
+  | .map fs spread _ => clashedFields fs || (spread.map Val.metClash).getD false
+  | .list items spread _ => clashedItems items || (spread.map Val.metClash).getD false
   | .or arms => clashedArms arms
   | .pref _ x => x.clashed
   | .meet a b => a.clashed || b.clashed
@@ -1391,10 +1404,6 @@ def clashedItems : List Val → Bool
 def clashedArms : List (ℕ × Val) → Bool
   | [] => true
   | (_, a) :: arms => a.clashed && clashedArms arms
-
-def clashedSpread : Option Val → Bool
-  | none => false
-  | some t => t.clashed
 end
 
 /-- The terms of a meet, as written. -/
@@ -1402,27 +1411,69 @@ def meetTerms : Val → List Val
   | .meet a b => meetTerms a ++ meetTerms b
   | v => [v]
 
-/-- The terms left once one written alike to `a` is taken out. -/
-def takeTerm (a : Val) : List Val → Option (List Val)
+/-- The terms left once one alike `a` by `eq` is taken out. -/
+def takeBy {α : Type} (eq : α → α → Bool) (a : α) : List α → Option (List α)
   | [] => none
-  | b :: bs => if a.beq b then some bs else (takeTerm a bs).map (b :: ·)
+  | b :: bs => if eq a b then some bs else (takeBy eq a bs).map (b :: ·)
 
-/-- Whether two lists of terms are written alike, in some order. -/
-def sameTerms : List Val → List Val → Bool
+/-- Whether two lists hold terms alike by `eq`, in some order. -/
+def sameBy {α : Type} (eq : α → α → Bool) : List α → List α → Bool
   | [], bs => bs.isEmpty
   | a :: as, bs =>
-    match takeTerm a bs with
-    | some bs' => sameTerms as bs'
+    match takeBy eq a bs with
+    | some bs' => sameBy eq as bs'
     | none => false
 
+/-- Whether two lists hold terms alike by `eq`, pair by pair. -/
+def pairBy {α : Type} (eq : α → α → Bool) : List α → List α → Bool
+  | [], [] => true
+  | a :: as, b :: bs => eq a b && pairBy eq as bs
+  | _, _ => false
+
+/-- Whether two terms are written alike but for the order of a map's
+members and of a meet's terms, which the canon both ports know a
+template by writes in order; `n` bounds the levels read, past which the
+terms are read letter for letter. -/
+def Val.sameCanon : ℕ → Val → Val → Bool
+  | 0, a, b => a.beq b
+  | n + 1, a, b =>
+    let r := Val.sameCanon n
+    let o : Option Val → Option Val → Bool := fun
+      | none, none => true
+      | some x, some y => r x y
+      | _, _ => false
+    match a, b with
+    | .meet _ _, _ | _, .meet _ _ => sameBy r (meetTerms a) (meetTerms b)
+    | .len c, .len d => r c d
+    | .map fs s c, .map fs' s' c' =>
+      sameBy (fun f g => decide (f.1 = g.1) && decide (f.2.1 = g.2.1) && r f.2.2 g.2.2) fs fs' &&
+        o s s' && decide (c = c')
+    | .list is s c, .list is' s' c' => pairBy r is is' && o s s' && decide (c = c')
+    | .or as, .or bs => pairBy (fun x y => decide (x.1 = y.1) && r x.2 y.2) as bs
+    | .pref k x, .pref k' y => decide (k = k') && r x y
+    | .nof m cs, .nof m' cs' => r m m' && pairBy r cs cs'
+    | .must c msg, .must c' msg' => r c c' && decide (msg = msg')
+    | .when c t e, .when c' t' e' => r c c' && r t t' && o e e'
+    | .contains c m, .contains c' m' => r c c' && r m m'
+    | .rest t cs, .rest t' cs' =>
+      r t t' && pairBy (fun x y => o x.1 y.1 && o x.2.1 y.2.1 && o x.2.2 y.2.2) cs cs'
+    | .select s ps d, .select s' ps' d' =>
+      r s s' && pairBy (fun x y => r x.1 y.1 && r x.2 y.2) ps ps' && o d d'
+    | .filter s c, .filter s' c' => r s s' && r c c'
+    | .ride k v q, .ride k' v' q' => decide (k = k') && r v v' && decide (q = q')
+    | .link v t, .link v' t' => r v v' && r t t'
+    | .call f args, .call g bs => decide (f = g) && pairBy r args bs
+    | _, _ => a.beq b
+termination_by structural n _ _ => n
+
 /-- Whether two templates whose meet found a conflict stay as written.
-Both ports meet two templates only where their texts differ, the terms
-of each in any order, and meet none with the `any` the reading leaves
-for a bare `close()` or a template that reads its member, so a template
-that is a conflict in itself is read only against a member there
-(ruling 129). -/
+Both ports meet two templates only where the canons they are known by
+differ, which write a map's members and a meet's terms in order, and
+meet none with the `any` the reading leaves for a bare `close()` or a
+template that reads its member, so a template that is a conflict in
+itself is read only against a member there (ruling 129). -/
 def keepsTmpl (m : Val → Val → Val) (t₁ t₂ : Val) : Bool :=
-  (m t₁ t₂).clashed && (t₁.isAny || t₂.isAny || sameTerms (meetTerms t₁) (meetTerms t₂))
+  (m t₁ t₂).clashed && (t₁.isAny || t₂.isAny || Val.sameCanon t₁.size t₁ t₂)
 
 /-- The spread of a meet: the meet of the spreads, or the one there is.
 Two spreads either of which reads a member's key stay as written, since
@@ -1459,7 +1510,7 @@ theorem meetSpread_admits {m : Val → Val → Val}
         simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at hk
         rw [Val.atKey_of_keyed k hk.1.1.1, Val.atKey_of_keyed k hk.1.1.2]
         split
-        · simp only [Val.failedOf, Val.atKey]
+        · simp only [Val.atKey]
           rw [Val.atKey_of_keyed k hk.1.2]
           exact ⟨fun h => by cases h with | ride h => exact (hm _ _ _).mp h, fun h => .ride ((hm _ _ _).mpr h)⟩
         · rw [Val.atKey_of_keyed k hk.1.2]

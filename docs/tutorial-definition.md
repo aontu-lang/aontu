@@ -6112,7 +6112,7 @@ make the schema's error whatever the data holds, as ruling 129 reads
 them with both engines. `meetSpread` marks the conflict with the rider
 `failed`, and `Val.metClash` reads the mark at the template's top:
 
-<!-- test: quote spec/Aontu/Verdict.lean -->
+<!-- test: quote spec/Aontu/Meet.lean -->
 ```lean
 /-- Whether a template carries a conflict the meet of two templates
 found (`meetSpread`): `failed` at its top, through meets, riders and
@@ -6127,10 +6127,14 @@ def Val.metClash : Val → Bool
 
 The mark stands only where two templates met. A template whose own
 terms conflict, `a: [&: 1 & 2]`, meets only an element, as in both
-engines, so a bag with none stands, and `meetSpread` leaves as written
-the two templates neither engine meets (`keepsTmpl`): two written
-alike, and one beside the `any` of a bare `close()`. Rows `tm0` on of
-`test/spec/def-path.tsv` hold both engines to these.
+engines, so a bag with none stands, and so does one a level down,
+`a: [&: [&: 1 & 2]] & [&: []]`, since a template inside counts only
+the mark. `meetSpread` leaves as written the two templates neither
+engine meets (`keepsTmpl`): one beside the `any` of a bare `close()`,
+and two written alike but for the order of a map's members and a
+meet's terms, which the canon both engines know a template by writes
+in order (`Val.sameCanon`). Rows `tm0` on of `test/spec/def-path.tsv` hold
+both engines to these.
 
 The schema is read, `Decls.readR`, as its expansion with its
 selections made, which step 16 comes to. `invalid` is a schema that

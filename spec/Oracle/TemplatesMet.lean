@@ -12,10 +12,13 @@ no arm in common, and templates a level down and at a member. Two that
 share a value stand, as do two choices with an arm in common, two maps
 with no field in common, and two in an arm a choice drops. A template
 that is a conflict in itself is read only against an element: alone,
-beside a bare `close()`, and met with one written alike, its terms in
-either order, a map's field too; met with a third that shares no value,
-it is the schema's error. Two templates inside a template meet only at
-its member. A template the reading leaves `nil` on its own, as a
+beside a bare `close()`, and met with one written alike but for the
+order of a meet's terms and of a map's members, at any depth; met with
+a third that shares no value, it is the schema's error. Two templates
+inside a template meet only at its member, and a template a level down
+that is a conflict in itself is read only against its own element,
+where two a level down that share no value are the schema's error. A
+template the reading leaves `nil` on its own, as a
 `must` over a conflict, is read only against a member as well: alone,
 met with one written alike, and beside a bare `close()`; met with
 another template, it is the schema's error. A template written `nil`
@@ -33,6 +36,10 @@ def templatesMetCases : List (Decls × Val × Data) :=
   let mu : Val := .must (.meet (int 1) (int 2)) "m"
   let v (t : Val) : Val := m [("v", t)]
   let ov : Data := on "v" (dm [])
+  let e0 : Val := .list [] none false
+  let x21 : Val := m [("x", .meet (int 2) (int 1))]
+  let xy : Val := m [("x", .meet (int 1) (int 2)), ("y", .integer)]
+  let yx : Val := m [("y", .integer), ("x", .meet (int 1) (int 2))]
   [([], a (.meet (lt .integer) (lt .string)), dm []),
     ([], a (.meet (lt .integer) (lt .string)), on "a" (jl [j 1])),
     ([], a (.meet (tmpl .integer) (tmpl .string)), dm []),
@@ -63,7 +70,14 @@ def templatesMetCases : List (Decls × Val × Data) :=
     ([], v (.meet (tmpl mu) (tmpl mu)), ov), ([], v (.meet (tmpl mu) sl), ov),
     ([], v (tmpl Val.void), ov), ([], v (.meet (tmpl mu) (tmpl .integer)), ov),
     ([], v (.meet (tmpl Val.void) (tmpl (m [("x", int 1)]))), ov),
-    ([], v (.meet (tmpl Val.void) (tmpl (m [("x", int 1)]))), on "v" (dm [("a", j 1)]))]
+    ([], v (.meet (tmpl Val.void) (tmpl (m [("x", int 1)]))), on "v" (dm [("a", j 1)])),
+    ([], a (.meet (lt (lt mu)) (lt e0)), dm []), ([], a (.meet (lt (lt mu)) (lt e0)), on "a" (jl [])),
+    ([], a (.meet (lt (lt mu)) (lt e0)), on "a" (jl [jl [j 1]])),
+    ([], a (.meet (lt (m [("x", lt mu)])) (lt (m [("x", e0)]))), dm []),
+    ([], a (.meet (lt (lt mu)) (lt (lt .integer))), dm []),
+    ([], a (.meet (lt xy) (lt yx)), dm []), ([], a (.meet (lt xy) (lt yx)), on "a" (jl [])),
+    ([], a (.meet (lt x12) (lt x21)), dm []),
+    ([], a (.meet (lt (m [("x", xy)])) (lt (m [("x", yx)]))), dm [])]
 
 set_option maxRecDepth 8192 in
 theorem templatesMetCases_checkable : ∀ c ∈ templatesMetCases.map readCase,

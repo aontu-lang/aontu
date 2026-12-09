@@ -13468,8 +13468,9 @@ uz119	verdict	"x": match(1, 2, {"a": *("q") | (.d)}, {"a": 1})	{}	{"verdict":"va
 # error whatever the data (ruling 129, #1164), in rows tm0 on: element and
 # member templates, three that meet, choices, and templates a level down;
 # two that share a value stand. A template that is a conflict in itself is
-# read only against an element: alone, beside a bare `close()`, and met with
-# one written alike.
+# read only against an element: alone, beside a bare `close()`, met with one
+# written alike but for the order of a map's members and a meet's terms, and
+# a level down.
 tm0	verdict	"a": ([&: integer]) & ([&: string])	{}	{"verdict":"error"}
 tm1	verdict	"a": ([&: integer]) & ([&: string])	{}	{"verdict":"error","opts":{"noFill":true}}
 tm2	verdict	"a": ([&: integer]) & ([&: string])	{}	{"verdict":"error","opts":{"partial":true}}
@@ -13572,3 +13573,30 @@ tm98	verdict	"v": ({&: nil}) & ({&: {"x": 1}})	{"v": {}}	{"verdict":"valid","opt
 tm99	verdict	"v": ({&: nil}) & ({&: {"x": 1}})	{"v": {"a": 1}}	{"verdict":"invalid"}
 tm100	verdict	"v": ({&: nil}) & ({&: {"x": 1}})	{"v": {"a": 1}}	{"verdict":"invalid","opts":{"noFill":true}}
 tm101	verdict	"v": ({&: nil}) & ({&: {"x": 1}})	{"v": {"a": 1}}	{"verdict":"invalid","opts":{"partial":true}}
+tm102	verdict	"a": ([&: [&: must((1) & (2), "m")]]) & ([&: []])	{}	{"verdict":"valid"}
+tm103	verdict	"a": ([&: [&: must((1) & (2), "m")]]) & ([&: []])	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tm104	verdict	"a": ([&: [&: must((1) & (2), "m")]]) & ([&: []])	{}	{"verdict":"valid","opts":{"partial":true}}
+tm105	verdict	"a": ([&: [&: must((1) & (2), "m")]]) & ([&: []])	{"a": []}	{"verdict":"valid"}
+tm106	verdict	"a": ([&: [&: must((1) & (2), "m")]]) & ([&: []])	{"a": []}	{"verdict":"valid","opts":{"noFill":true}}
+tm107	verdict	"a": ([&: [&: must((1) & (2), "m")]]) & ([&: []])	{"a": []}	{"verdict":"valid","opts":{"partial":true}}
+tm108	verdict	"a": ([&: [&: must((1) & (2), "m")]]) & ([&: []])	{"a": [[1]]}	{"verdict":"invalid"}
+tm109	verdict	"a": ([&: [&: must((1) & (2), "m")]]) & ([&: []])	{"a": [[1]]}	{"verdict":"invalid","opts":{"noFill":true}}
+tm110	verdict	"a": ([&: [&: must((1) & (2), "m")]]) & ([&: []])	{"a": [[1]]}	{"verdict":"invalid","opts":{"partial":true}}
+tm111	verdict	"a": ([&: {"x": [&: must((1) & (2), "m")]}]) & ([&: {"x": []}])	{}	{"verdict":"valid"}
+tm112	verdict	"a": ([&: {"x": [&: must((1) & (2), "m")]}]) & ([&: {"x": []}])	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tm113	verdict	"a": ([&: {"x": [&: must((1) & (2), "m")]}]) & ([&: {"x": []}])	{}	{"verdict":"valid","opts":{"partial":true}}
+tm114	verdict	"a": ([&: [&: must((1) & (2), "m")]]) & ([&: [&: integer]])	{}	{"verdict":"error"}
+tm115	verdict	"a": ([&: [&: must((1) & (2), "m")]]) & ([&: [&: integer]])	{}	{"verdict":"error","opts":{"noFill":true}}
+tm116	verdict	"a": ([&: [&: must((1) & (2), "m")]]) & ([&: [&: integer]])	{}	{"verdict":"error","opts":{"partial":true}}
+tm117	verdict	"a": ([&: {"x": (1) & (2), "y": integer}]) & ([&: {"y": integer, "x": (1) & (2)}])	{}	{"verdict":"valid"}
+tm118	verdict	"a": ([&: {"x": (1) & (2), "y": integer}]) & ([&: {"y": integer, "x": (1) & (2)}])	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tm119	verdict	"a": ([&: {"x": (1) & (2), "y": integer}]) & ([&: {"y": integer, "x": (1) & (2)}])	{}	{"verdict":"valid","opts":{"partial":true}}
+tm120	verdict	"a": ([&: {"x": (1) & (2), "y": integer}]) & ([&: {"y": integer, "x": (1) & (2)}])	{"a": []}	{"verdict":"valid"}
+tm121	verdict	"a": ([&: {"x": (1) & (2), "y": integer}]) & ([&: {"y": integer, "x": (1) & (2)}])	{"a": []}	{"verdict":"valid","opts":{"noFill":true}}
+tm122	verdict	"a": ([&: {"x": (1) & (2), "y": integer}]) & ([&: {"y": integer, "x": (1) & (2)}])	{"a": []}	{"verdict":"valid","opts":{"partial":true}}
+tm123	verdict	"a": ([&: {"x": (1) & (2)}]) & ([&: {"x": (2) & (1)}])	{}	{"verdict":"valid"}
+tm124	verdict	"a": ([&: {"x": (1) & (2)}]) & ([&: {"x": (2) & (1)}])	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tm125	verdict	"a": ([&: {"x": (1) & (2)}]) & ([&: {"x": (2) & (1)}])	{}	{"verdict":"valid","opts":{"partial":true}}
+tm126	verdict	"a": ([&: {"x": {"x": (1) & (2), "y": integer}}]) & ([&: {"x": {"y": integer, "x": (1) & (2)}}])	{}	{"verdict":"valid"}
+tm127	verdict	"a": ([&: {"x": {"x": (1) & (2), "y": integer}}]) & ([&: {"x": {"y": integer, "x": (1) & (2)}}])	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+tm128	verdict	"a": ([&: {"x": {"x": (1) & (2), "y": integer}}]) & ([&: {"x": {"y": integer, "x": (1) & (2)}}])	{}	{"verdict":"valid","opts":{"partial":true}}
