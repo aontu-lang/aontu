@@ -4603,9 +4603,23 @@ until the phase that encodes it lands.
    drop out, and the definition makes the document an `error`, the
    result taken or not. **Ruled 2026-12-03 (the project's owner): the
    definition moves.** A result's choices read as a member's do: an
-   arm whose path names nothing drops out. **Not yet built** in the
-   definition; neither port moves. #1143's second half, a `filter`
-   inside a lone default, is no part of this ruling.
+   arm whose path names nothing drops out. **Built** in the
+   definition; neither port moves. `Val.orNodes` in
+   `spec/Aontu/Paths.lean` lists the choices in each result of a
+   selection, and in its default, with the member's, and `Val.chooseAt`
+   reads each arm with the selection kept, so the selection takes the
+   result it takes and an arm in a result not taken reads the tree
+   where the selection stands, as a path there does (ruling 107). A
+   lone preference in a result isn't listed, so its path still has to
+   name something, as at a member. Rows uz0 on of
+   `test/spec/def-path.tsv`, 40 cases in the three modes from
+   `spec/Oracle/UntakenPaths.lean`, hold all three to it, 81 of the
+   120 rows answered otherwise before, and no other generated row
+   moved. The probes found two older differences: a preference that
+   reads what a `match` places, which neither port resolves (#1213),
+   and a lone preference over a path to another, `incomplete` in the
+   definition alone (#1212). #1143's second half, a `filter` inside a
+   lone default, is no part of this ruling.
 
 126. **How a source's `$` reaches the place it landed.** Raised while
    building RP1 in the definition. Part 8 reads a `$` in an included

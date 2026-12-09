@@ -885,6 +885,82 @@ def untakenAwaitDataCases : List (Decls × Val × Data) :=
     ([], i13, dm [("v", dm [("x", j 1)])]), ([], i14, dm []),
     ([], i14, dm [("order", dm [("status", js "placed")])])]
 
+/-- Ruling 125 (#1143): a result's disjunctions read as a member's do, so
+an arm whose path names nothing drops out, in the result taken and in
+one not taken, whose arms read the tree where the selection stands, as
+its paths do (ruling 107). Each `match` is over `1`. The arm `.d | "z"`
+in a map the result taken holds and in one not taken; preferred, beside
+a kind, not taken; in the default taken; as the whole result, taken and
+not; beside a member the result taken holds, which keeps both arms, and
+one a result not taken holds, which doesn't count; under a scrutinee
+the data settles, with no data and either way; in a list; beside a
+member equal to the other arm; reading a sibling of the selection,
+which keeps both arms; in a `match` the result taken holds; in a meet
+of two disjunctions; not taken, beside the member the result taken
+holds; with data that agrees, data that doesn't, and data that supplies
+the member; with both arms naming nothing, taken and not; by an
+absolute path, taken and not; not taken, beside a member the result
+taken holds; a lone preference not taken; with data for a default
+taken; with data a taken result refuses; a level down; and three arms,
+alone and with one preferred. Last, a lone preference in a result not
+taken, which is no choice there, so its path still has to name
+something (ruling 107): one that reads another preference, an arm it
+prefers, a disjunction it prefers, one beside a member the result
+itself holds, one to a member the result taken holds, an absolute one,
+the whole result, and one met with a kind; and a disjunction whose
+preferred arm stands first. -/
+def untakenArmCases : List (Decls × Val × Data) :=
+  let d1 : Val := rel 1 ["d"]
+  let z : Val := str "z"
+  let dz : Val := .or [(0, d1), (0, z)]
+  let yes (r dflt : Val) : Val := .select (int 1) [(int 1, r)] (some dflt)
+  let no (r dflt : Val) : Val := .select (int 1) [(int 2, r)] (some dflt)
+  let x (v : Val) : Val := m [("x", v)]
+  let a1 : Val := m [("a", int 1)]
+  let kx (v : Val) : Val := m [("k", .integer), ("x", v)]
+  let byK (r dflt : Val) : Val := .select (p ["k"]) [(int 1, r)] (some dflt)
+  let xa (s : String) : Data := dm [("x", dm [("a", js s)])]
+  [([], x (yes (m [("a", dz)]) (int 3)), dm []),
+    ([], x (no (m [("a", dz)]) a1), dm []),
+    ([], x (no (m [("a", .or [(1, d1), (0, .string)])]) a1), dm []),
+    ([], x (no a1 (m [("a", dz)])), dm []),
+    ([], x (yes dz (int 3)), dm []),
+    ([], x (no dz (int 3)), dm []),
+    ([], x (yes (m [("a", dz), ("d", int 2)]) (int 3)), dm []),
+    ([], x (no (m [("a", dz), ("d", int 2)]) a1), dm []),
+    ([], kx (byK (m [("a", dz)]) a1), dm []),
+    ([], kx (byK (m [("a", dz)]) a1), dm [("k", j 1)]),
+    ([], kx (byK (m [("a", dz)]) a1), dm [("k", j 2)]),
+    ([], x (yes (lst [dz]) (int 3)), dm []),
+    ([], x (yes (m [("a", dz), ("d", z)]) (int 3)), dm []),
+    ([], m [("x", yes (m [("a", .or [(0, rel 2 ["y"]), (0, z)])]) (int 3)), ("y", str "w")], dm []),
+    ([], x (yes (yes (m [("a", dz)]) (int 3)) (int 4)), dm []),
+    ([], x (yes (m [("a", .meet dz (.or [(0, z), (0, str "y")]))]) (int 3)), dm []),
+    ([], x (no (m [("a", dz)]) (m [("a", z), ("d", z)])), dm []),
+    ([], x (yes (m [("a", dz)]) (int 3)), xa "z"),
+    ([], x (yes (m [("a", dz)]) (int 3)), xa "q"),
+    ([], x (yes (m [("a", dz)]) (int 3)), dm [("x", dm [("d", js "w"), ("a", js "w")])]),
+    ([], x (yes (m [("a", .or [(0, d1), (0, rel 1 ["e"])])]) (int 3)), dm []),
+    ([], x (no (m [("a", .or [(0, d1), (0, rel 1 ["e"])])]) a1), dm []),
+    ([], x (yes (m [("a", .or [(0, p ["x", "d"]), (0, z)])]) (int 3)), dm []),
+    ([], x (no (m [("a", .or [(0, p ["x", "d"]), (0, z)]), ("d", int 2)]) a1), dm []),
+    ([], x (no (m [("a", dz)]) (m [("a", int 1), ("d", int 5)])), dm []),
+    ([], x (no (m [("a", .pref 1 d1)]) a1), dm []),
+    ([], x (no (int 3) (m [("a", dz)])), xa "z"),
+    ([], kx (byK (m [("a", dz)]) a1), dm [("k", j 1), ("x", dm [("a", js "q")])]),
+    ([], x (yes (m [("b", m [("a", .or [(0, rel 2 ["d"]), (0, z)])])]) (int 3)), dm []),
+    ([], x (yes (m [("a", .or [(0, d1), (0, z), (0, str "y")])]) (int 3)), dm []),
+    ([], x (yes (m [("a", .or [(0, d1), (1, z), (0, str "y")])]) (int 3)), dm []),
+    ([], x (no (m [("a", .pref 1 (rel 1 ["b"])), ("b", .pref 1 (str "q"))]) a1), dm []),
+    ([], x (no (m [("a", .or [(1, d1), (0, z)])]) a1), dm []),
+    ([], x (no (m [("a", .pref 1 dz)]) a1), dm []),
+    ([], x (no (m [("a", .pref 1 d1), ("d", int 2)]) a1), dm []),
+    ([], x (no (m [("a", .pref 1 d1)]) (m [("a", int 1), ("d", int 5)])), dm []),
+    ([], x (no (m [("a", .pref 1 (p ["y"]))]) a1), dm []),
+    ([], x (no (.pref 1 d1) (int 3)), dm []),
+    ([], x (no (m [("a", .meet (.pref 1 d1) .string)]) a1), dm []),
+    ([], x (no (m [("a", .or [(1, str "q"), (0, d1)])]) a1), dm [])]
+
 /-- The rows of the paths nothing evaluates, with their header. -/
 def pathRowsUntaken : IO Unit := do
   IO.println "# A path in a term nothing evaluates still has to name something (ruling 107,"
@@ -914,6 +990,11 @@ def pathRowsUntaken : IO Unit := do
   IO.println "# a spread's template at the place, under which a member supplies the rest of"
   IO.println "# the path whatever it is, and a path as a term there, and rows uy0 on a path"
   IO.println "# that a `match` or a call reads as data."
+  IO.println "# Rows uz0 on hold a disjunction in a `match` result (ruling 125, #1143): its"
+  IO.println "# arms read as a member's do, so an arm whose path names nothing drops out, in"
+  IO.println "# the result taken and in one not taken, whose arms read the tree where the"
+  IO.println "# selection stands. A lone preference there is no choice, so its path still"
+  IO.println "# has to name something."
   pathRows "up" untakenPathCases
   pathRows "uq" untakenPathCallCases
   pathRows "ur" untakenPlaceCases
@@ -923,3 +1004,4 @@ def pathRowsUntaken : IO Unit := do
   pathRows "uv" untakenAwaitReadCases
   pathRows "ux" untakenAwaitSpreadCases
   pathRows "uy" untakenAwaitDataCases
+  pathRows "uz" untakenArmCases

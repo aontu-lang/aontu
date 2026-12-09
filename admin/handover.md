@@ -206,7 +206,11 @@ Each was found on the way to something else, and none is in an issue.
    13 GB of memory**, so one Lean build runs at a time, with nothing
    heavy beside it. On 2026-12-05 the kernel killed the build at
    13.7 GB with only a prose check of a few hundred megabytes beside
-   it, so nothing at all runs beside it, and it is rerun alone.
+   it, so nothing at all runs beside it, and it is rerun alone. The
+   peak is one proof, `filterCondCases_reads`, 13.5 GB on its own,
+   and the module's other proofs can overlap it: on 2026-12-09 the
+   build was killed alone, and finished when rerun with
+   `LEAN_NUM_THREADS=1` (#1214).
 21. **`model why` prints the conjunct of a captured address doubled**,
    `path(path($.a))` for `q: path($.a)`, in both engines and in the
    entry document as in a file: the conjunct's canon wraps the address
