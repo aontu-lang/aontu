@@ -68,6 +68,42 @@ func TestGenAddressResolvesFromItsOwnPathWithoutAContext(t *testing.T) {
 	}
 }
 
+func TestGenHeldAddressGeneratesWithoutAContext(t *testing.T) {
+	root, err := New().Unify("path($.a) & len(3)")
+	if nil != err {
+		t.Fatal(err)
+	}
+	if out, gerr := root.Gen(nil); nil != gerr || "$.a" != out {
+		t.Fatalf("want $.a, got %v (%v)", out, gerr)
+	}
+	m, err := New().Unify("x: path($.a) & len(3)")
+	if nil != err {
+		t.Fatal(err)
+	}
+	out, gerr := m.Gen(nil)
+	if g, ok := out.(map[string]any); nil != gerr || !ok || 1 != len(g) || "$.a" != g["x"] {
+		t.Fatalf("want {x: $.a}, got %v (%v)", out, gerr)
+	}
+}
+
+func TestGenHeldAddressRefusedWithoutAContext(t *testing.T) {
+	root, err := New().Unify("path($.a) & len(5)")
+	if nil != err {
+		t.Fatal(err)
+	}
+	if _, gerr := root.Gen(nil); nil == gerr || !strings.Contains(gerr.Error(), "no_gen") {
+		t.Fatalf("want no_gen, got %v", gerr)
+	}
+	m, err := New().Unify("x: path($.a) & len(5)")
+	if nil != err {
+		t.Fatal(err)
+	}
+	out, gerr := m.Gen(nil)
+	if g, ok := out.(map[string]any); nil != gerr || !ok || 0 != len(g) {
+		t.Fatalf("want {}, got %v (%v)", out, gerr)
+	}
+}
+
 func TestGenPlainGenerationReadsTheValue(t *testing.T) {
 	src := `v: 3.14159 & gen({places: 2, as: "string"}), ` +
 		`o: {orderId: "" & gen({empty: "omit"})} & gen({keys: "snake"}), ` +

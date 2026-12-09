@@ -1860,7 +1860,15 @@ for their count, and it stays **open**, as the meet does:
 `items: T`, and `items: false` where `T` is `nil` or absent. A kind
 beside a constraint that waits for an instance, as in
 `boolean & nof(1, …)` or `map & len(min(1))`, is one schema object,
-and a `meta()` or `deprecate()` over one carries its record. A
+and a `meta()` or `deprecate()` over one carries its record. A path
+value crosses as its address, as `const`. A constraint the value holds
+until it generates crosses beside that `const`, with the keywords and
+the losses it has beside `string`, because it reads the address's
+spelling: `path($.a) & len(5)` writes `minLength` and `maxLength` of 5
+beside `const: "$.a"`. No string satisfies that schema, as the value
+generates nothing. A path value that holds a constraint is no `const`
+of an `enum` or of a closed bag, so the constraint crosses there too,
+and a preferred one is the `default` only where it generates. A
 disjunction met with a count or a condition holds it in each member it
 did not settle on; where every value it settled on is one it admits, it
 is written once, beside the fold of the members.

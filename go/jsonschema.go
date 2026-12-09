@@ -134,7 +134,7 @@ func schemaLiteral(v Val) (any, bool) {
 			return nil, false
 		}
 		if sv, ok := m.(*ScalarVal); ok {
-			return scalarSchemaJSON(sv), true
+			return scalarSchemaJSON(sv), nil == sv.heldBy
 		}
 		return schemaLiteral(m)
 	}
@@ -978,9 +978,10 @@ func schemaBeside(sc *schemaCtx, defs []*schemaDef, out any) any {
 	return res
 }
 
-// schemaHeldBeside writes a constraint held beside a bag or a kind into
-// that schema; one carrying riders keeps them on an allOf member of its
-// own, where they annotate what it asserts, as the import read them.
+// schemaHeldBeside writes a constraint held beside a bag, a kind or a
+// path value into that schema; one carrying riders keeps them on an allOf
+// member of its own, where they annotate what it asserts, as the import
+// read them.
 func schemaHeldBeside(sc *schemaCtx, path []string, out map[string]any, con *ConstraintVal,
 	counted string) map[string]any {
 	own := schemaFromConstraint(sc, path, con, counted)
@@ -1571,7 +1572,11 @@ func schemaFromValInner(sc *schemaCtx, path []string, v Val) any {
 		// so const: x would refuse what the model admits.
 		if sv, ok := t.peg.(*ScalarVal); ok {
 			inner := schemaKindOfLiteral(sc, path, sv)
-			inner["default"] = scalarSchemaJSON(sv)
+			if nil == sv.heldBy {
+				inner["default"] = scalarSchemaJSON(sv)
+			} else if gen, ok := schemaGenerated(sv); ok {
+				inner["default"] = gen
+			}
 			return inner
 		}
 		inner := schemaFromVal(sc, path, t.peg)
@@ -1683,7 +1688,12 @@ func schemaFromValInner(sc *schemaCtx, path []string, v Val) any {
 		if KindNull == t.kind {
 			return map[string]any{"type": "null"}
 		}
-		return map[string]any{"type": scalarSchemaType(t), "const": scalarSchemaJSON(t)}
+		out := map[string]any{"type": scalarSchemaType(t), "const": scalarSchemaJSON(t)}
+		if nil == t.heldBy {
+			return out
+		}
+		// A residual a path value holds reads its spelling, so a count counts characters.
+		return schemaHeldBeside(sc, path, out, t.heldBy, "string")
 
 	case *NilVal:
 		// A written nil is bottom and admits nothing; a minted one is a refusal nobody collected.
@@ -1883,7 +1893,7 @@ func schemaFromDisjunct(sc *schemaCtx, path []string,
 		switch {
 		case nil != m.deprecRec() || nil != m.metaRec():
 		case isScalar:
-			lit, ok = scalarSchemaJSON(sv), true
+			lit, ok = scalarSchemaJSON(sv), nil == sv.heldBy
 		default:
 			lit, ok = schemaLiteral(m)
 		}

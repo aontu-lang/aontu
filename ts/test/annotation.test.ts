@@ -71,6 +71,22 @@ describe('annotation', () => {
   })
 
 
+  test('gen-held-address-generates-without-a-context', () => {
+    const root: any = new Aontu().unify('path($.a) & len(3)')
+    Assert.strictEqual(root.gen(), '$.a')
+    const map: any = new Aontu().unify('x: path($.a) & len(3)')
+    Assert.deepStrictEqual(map.gen(), { x: '$.a' })
+  })
+
+
+  test('gen-held-address-refused-without-a-context', () => {
+    const root: any = new Aontu().unify('path($.a) & len(5)')
+    Assert.throws(() => root.gen(), /no_gen/)
+    const map: any = new Aontu().unify('x: path($.a) & len(5)')
+    Assert.deepStrictEqual(map.gen(), {})
+  })
+
+
   test('gen-plain-generation-reads-the-value', () => {
     const src = 'v: 3.14159 & gen({places: 2, as: "string"}), ' +
       'o: {orderId: "" & gen({empty: "omit"})} & gen({keys: "snake"}), ' +
