@@ -21,6 +21,7 @@ import { view, viewSet } from '../dist/aontu'
 import { desugarTemplate, resugarTemplate } from '../dist/template'
 import { traceRun } from '../dist/trace'
 import { codeClasses } from '../dist/hints'
+import { engineVersion } from '../dist/langversion'
 import { canonRiders } from '../dist/utility'
 import { tlogRunGroup } from './tlog-vectors'
 import { computePathAt, computeSitesOf } from '../dist/lsp'
@@ -46,6 +47,15 @@ const SPEC_DIR = Path.join(__dirname, '..', '..', 'test', 'spec')
 // source as a quoted @"..." load target, where backslashes would be parsed
 // as string escapes (\t -> tab, \a -> a, ...) and corrupt the path.
 const FIXTURES_DIR = Path.join(SPEC_DIR, 'files').replaceAll('\\', '/')
+
+// __LANG__ is this engine's language version and __LANG_NEXT__ the minor
+// after it, so a row can hold the boundary wherever the release is.
+const LANG = engineVersion()
+const LANG_NEXT = LANG.replace(/\d+$/, (minor) => String(Number(minor) + 1))
+
+function langVersions(text: string): string {
+  return text.replaceAll('__LANG_NEXT__', LANG_NEXT).replaceAll('__LANG__', LANG)
+}
 
 type Row = {
   file: string
@@ -157,9 +167,9 @@ function loadRows(): Row[] {
         mode: parts[1],
         // __FIXTURES__ -> absolute test/spec/files dir, so file-loading
         // (@"file") rows resolve to the shared fixtures from any cwd.
-        src: unescape(parts[2]).replaceAll('__FIXTURES__', FIXTURES_DIR),
-        data: vetRow ? unescape(parts[3]) : undefined,
-        expect: unescape(parts[vetRow ? 4 : 3]),
+        src: langVersions(unescape(parts[2]).replaceAll('__FIXTURES__', FIXTURES_DIR)),
+        data: vetRow ? langVersions(unescape(parts[3])) : undefined,
+        expect: langVersions(unescape(parts[vetRow ? 4 : 3])),
         ledgered: file.startsWith('def-') && ledger.has(parts[0]),
       })
     }
@@ -342,6 +352,7 @@ const TRUST_FILES: Record<string, boolean> = {
   // resolver that reads the working directory.
   'fmt.tsv': true,
   'root-paths.tsv': true,
+  'version.tsv': true,
 }
 
 function rowOpts(row: { file?: string }): AontuOptions {

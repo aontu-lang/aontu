@@ -237,6 +237,7 @@ import {
   aliasScopedKey,
   aliasSetItems,
 } from './aliasname'
+import { ANNOTATION_NAME, annotationRefusal } from './langversion'
 
 const CC_EQ = 61
 const CC_SP = 32
@@ -650,6 +651,24 @@ let AontuJsonic: Plugin = function AontuLang(jsonic: Jsonic) {
     null != ktkn && VL === ktkn.tin && ALIAS_RE.test('' + ktkn.src) && ':' === sep?.src
   const keyName = (ktkn: any): string =>
     'string' === typeof ktkn?.val ? ktkn.val : '' + ktkn?.src
+
+  // EVERY `%aontu` A FILE DECLARES is read as written, before anything
+  // evaluates, and refused at what is wrong in it.
+  const readAnnotation = (ntkn: any, val: any, ctx: JsonicContext): void => {
+    if (ANNOTATION_NAME !== '' + ntkn.src) {
+      return
+    }
+    const refusal = annotationRefusal(val, { row: ntkn.rI, col: ntkn.cI },
+      (v: any) => !writtenElsewhere(v, ctx) && null == v.site.load && 0 < v.site.row)
+    if (undefined !== refusal) {
+      const err: any = new Error(refusal.msg)
+      err.code = refusal.code
+      err.lineNumber = refusal.at.row
+      err.columnNumber = refusal.at.col
+      err.meta = ctx.meta
+      throw err
+    }
+  }
 
   const keyRefusalOf = (ktkn: any, _sep: any):
     { why: string, details?: Record<string, any> } | undefined => {
@@ -1416,6 +1435,7 @@ help isolate the syntax error.`,
 
         const aname = r.u.aontu_alias_val
         if (null != aname && null != valnode) {
+          readAnnotation(r.o0, valnode, ctx)
           const hoist = ((ctx as any).aontu_alias_hoist ||= [])
           hoist.push(
             { name: aliasScopedKey('' + aname, srcUrl(ctx)), val: valnode })
@@ -1848,11 +1868,13 @@ help isolate the syntax error.`,
             { key: keyName(ktkn), tkn: ktkn, url: srcUrl(ctx), ...kr })
         }
         else if (isAliasKey(ktkn, rule.o1) && null != rule.child.node) {
+          readAnnotation(ktkn, rule.child.node, ctx)
           ; ((ctx as any).aontu_alias_hoist ||= []).push({
             name: aliasScopedKey('' + ktkn.src, srcUrl(ctx)), val: rule.child.node,
           })
         }
         else if (isAliasDecl(ktkn, rule.o1)) {
+          readAnnotation(ktkn, rule.child.node, ctx)
           holder.u.aontu_alias_keys = (holder.u.aontu_alias_keys || [])
           holder.u.aontu_alias_keys.push({
             name: '' + ktkn.src,
@@ -2010,6 +2032,7 @@ help isolate the syntax error.`,
           }
           // An element is a value position, so the prefix form applies.
           if (null == kr && isAliasDecl(ktkn, rule.o1)) {
+            readAnnotation(ktkn, v, ctx)
             ; ((ctx as any).aontu_alias_hoist ||= [])
               .push({ name: aliasScopedKey(key, srcUrl(ctx)), val: v })
             rule.node.push(v)
@@ -2017,6 +2040,7 @@ help isolate the syntax error.`,
           }
 
           if (isAliasKey(ktkn, rule.o1) && null != rule.child.node) {
+            readAnnotation(ktkn, v, ctx)
             ; ((ctx as any).aontu_alias_hoist ||= []).push({
               name: aliasScopedKey('' + ktkn.src, srcUrl(ctx)), val: v,
             })
@@ -2970,7 +2994,8 @@ class Lang {
       val = rootPaths(val)
     }
     catch (e: any) {
-      const refused = 'include_denied' === e?.code ||
+      const versioned = 'version_newer' === e?.code || 'version_form' === e?.code
+      const refused = versioned || 'include_denied' === e?.code ||
         'include_extension' === e?.code || 'include_operand' === e?.code ||
         'multisource_not_found' === e?.code || MODULE_REFUSAL_CODES.has(e?.code)
       if (refused || e instanceof JsonicError || 'JsonicError' === e.constructor.name) {
@@ -2978,7 +3003,7 @@ class Lang {
         const refusal: any = new NilVal({ why, err: e })
         refusal.parse = parseRefusal(e, src, path,
           refused || undefined !== format ? '' : opCharHint(src))
-        if (!refused) {
+        if (!refused || versioned) {
           refusal.site.row = e.lineNumber
           refusal.site.col = e.columnNumber
         }

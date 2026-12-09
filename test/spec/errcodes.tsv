@@ -556,3 +556,11 @@ seal_clash	errcode	conflict	0.77.0
 # one at severity `warning`, since `$` now reads from where the file
 # landed. Class `compat`, as `deprecated`: nothing is refused.
 file_root_path	errcode	compat	0.77.0
+# A FILE NEWER THAN THE ENGINE (ruling 119): the version its `%aontu`
+# declaration states is past this engine's. Class `parse`, as
+# `include_denied`: the source is unusable here, and nothing evaluates.
+version_newer	errcode	parse	0.77.0
+# AN ANNOTATION NOT OF THE FORM `{ version: "x.y" }` (rulings 118 and
+# 119). Class `parse`: the declaration is malformed source, read before
+# anything evaluates.
+version_form	errcode	parse	0.77.0

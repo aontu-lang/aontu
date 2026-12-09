@@ -356,6 +356,17 @@ func TestDiagnosticsMultiByteColumn(t *testing.T) {
 	}
 }
 
+func TestDiagnosticsLanguageVersion(t *testing.T) {
+	if d := Diagnostics("%aontu = { version: \"0.76\" }\na: 1"); 0 != len(d) {
+		t.Fatalf("expected no diagnostics, got %+v", d)
+	}
+	for version, code := range map[string]string{"99.0": "version_newer", "0.77.3": "version_form"} {
+		if !hasCode(Diagnostics("%aontu = { version: \""+version+"\" }\na: 1"), code) {
+			t.Errorf("%s: expected %s", version, code)
+		}
+	}
+}
+
 func mustRaw(t *testing.T, v any) json.RawMessage {
 	t.Helper()
 	b, err := json.Marshal(v)

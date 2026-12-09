@@ -187,7 +187,8 @@ function aonFiles(dir, out = []) {
     });
     // THE CORPUS GATE (FMT.0.md §7.5): every document in the repository
     // that parses formats to a fixed point, and every one that does not
-    // is refused for its syntax, or its depth, and nothing else.
+    // is refused for its syntax, its depth or the language it states,
+    // and nothing else.
     (0, node_test_1.test)('every-corpus-document-formats-to-a-fixed-point', () => {
         const root = repoRoot();
         const files = [
@@ -202,7 +203,8 @@ function aonFiles(dir, out = []) {
             const r = (0, aontu_1.format)(src, { path: file });
             const name = Path.relative(root, file);
             if ('error' === r.verdict) {
-                if ('syntax' !== r.errors[0].code && 'max_depth' !== r.errors[0].code) {
+                if (!['syntax', 'max_depth', 'version_newer', 'version_form']
+                    .includes(r.errors[0].code)) {
                     failures.push(`${name}: refused with ${r.errors[0].code}`);
                 }
                 continue;
