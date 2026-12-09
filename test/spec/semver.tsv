@@ -1,0 +1,152 @@
+# SCALAR TYPES, by the convention of `path()`, and the first of them:
+# `semver`, a version by Semantic Versioning 2.0.0. The call is the
+# literal: `semver("1.2.3")` reads its text by grammar/format/semver.abnf
+# and makes a value of the kind `semver`, which canon writes back as the
+# call. Text the grammar refuses is `scalar_text` at the call, written or
+# computed. The bare word `semver`, and `semver()`, is the kind, in every
+# file whatever version it states, and no string becomes one by a meet: a
+# string is checked with `format("semver")`, which reads the same grammar.
+#
+# Two values are equal when their canonical text is, so the build
+# metadata counts. The bounds, `sort`, `least` and `greatest` order by
+# precedence (semver.org, section 11), which ignores the build: numeric
+# identifiers by value, a pre-release below its release, numeric
+# identifiers below alphanumeric ones, a longer set of identifiers above a
+# prefix of it. Of two bounds of equal precedence canon keeps the first
+# by code point, and `sort` keeps two such values in the order written. A
+# value generates as its text.
+#
+# Every expectation is the answer both engines gave, and agreed on, over
+# these rows (AGENTS.md).
+#
+# Columns: name<TAB>mode<TAB>src<TAB>expect, and for vet, describe,
+# query and subsume: name<TAB>mode<TAB>src<TAB>second<TAB>expect
+
+# --- The call --------------------------------------------------------
+call	gens	v: semver("1.2.3")	{"v":"1.2.3"}
+call-canon	canon	v: semver("1.2.3")	{"v":semver("1.2.3")}
+call-prerelease-and-build	gens	v: semver("1.0.0-alpha.1+exp.sha.5114f85")	{"v":"1.0.0-alpha.1+exp.sha.5114f85"}
+call-prerelease-and-build-canon	canon	v: semver("1.0.0-alpha.1+exp.sha.5114f85")	{"v":semver("1.0.0-alpha.1+exp.sha.5114f85")}
+call-zero	gens	v: semver("0.0.0")	{"v":"0.0.0"}
+call-hyphen-identifier	gens	v: semver("1.0.0-x-y-z.--")	{"v":"1.0.0-x-y-z.--"}
+call-build-leading-zero	gens	v: semver("1.0.0+001")	{"v":"1.0.0+001"}
+call-computed	gens	t: "1.2", v: semver($.t + ".3")	{"t":"1.2","v":"1.2.3"}
+call-of-a-semver	gens	v: semver(semver("1.2.3"))	{"v":"1.2.3"}
+call-of-a-semver-canon	canon	v: semver(semver("1.2.3"))	{"v":semver("1.2.3")}
+call-big-digits	gens	v: semver("99999999999999999999.0.0")	{"v":"99999999999999999999.0.0"}
+
+# --- Refused text ----------------------------------------------------
+refuse-leading-zero	errc	v: semver("01.2.3")	scalar_text
+refuse-leading-zero-message	err	v: semver("01.2.3")	character 2, %x31, is not admitted.
+refuse-leading-zero-minor	errc	v: semver("1.02.3")	scalar_text
+refuse-leading-zero-prerelease	errc	v: semver("1.2.3-01")	scalar_text
+refuse-missing-patch	errc	v: semver("1.2")	scalar_text
+refuse-missing-patch-message	err	v: semver("1.2")	the text ends too soon.
+refuse-empty-prerelease	errc	v: semver("1.2.3-")	scalar_text
+refuse-empty-prerelease-identifier	errc	v: semver("1.2.3-a..b")	scalar_text
+refuse-empty-prerelease-identifier-message	err	v: semver("1.2.3-a..b")	character 9, %x2E, is not admitted.
+refuse-empty-build	errc	v: semver("1.2.3+")	scalar_text
+refuse-v-prefix	errc	v: semver("v1.2.3")	scalar_text
+refuse-space	errc	v: semver(" 1.2.3")	scalar_text
+refuse-empty	errc	v: semver("")	scalar_text
+refuse-computed	errc	t: "1.2", v: semver($.t)	scalar_text
+refuse-number	errc	v: semver(1)	func_arg
+refuse-boolean	errc	v: semver(true)	func_arg
+refuse-two	errc	v: semver("1.2.3", "1.2.4")	func_arity
+refuse-message-hint	err	v: semver("1.2.3-a..b")	This text is not a semver, so the call cannot make one:
+
+# --- The kind --------------------------------------------------------
+kind-bare	canon	v: semver	{"v":semver}
+kind-call-empty	canon	v: semver()	{"v":semver}
+kind-incomplete	errc	v: semver	mapval_no_gen
+kind-meets-value	gens	v: semver & semver("1.2.3")	{"v":"1.2.3"}
+kind-meets-value-canon	canon	v: semver & semver("1.2.3")	{"v":semver("1.2.3")}
+kind-call-empty-meets-value	gens	v: semver() & semver("1.2.3")	{"v":"1.2.3"}
+kind-meets-kind	canon	v: semver & semver()	{"v":semver}
+kind-in-an-older-file	gens	%aontu = { version: "0.1" }\nv: semver & semver("1.2.3")	{"v":"1.2.3"}
+key-named-semver	gens	semver: 1, v: $.semver	{"semver":1,"v":1}
+string-named-semver	gens	v: "semver"	{"v":"semver"}
+kind-not-string	errc	v: semver & string	scalar-type
+kind-not-path	errc	v: semver & path	scalar-type
+kind-not-number	errc	v: semver & 1	no_scalar_unify
+kind-default	gens	v: *semver("1.2.3") | semver	{"v":"1.2.3"}
+kind-disjunct	gens	v: (semver | number) & semver("1.2.3")	{"v":"1.2.3"}
+
+# --- No string becomes one -------------------------------------------
+string-meets-kind	errc	v: semver & "1.2.3"	no_scalar_unify
+string-meets-kind-reversed	errc	v: "1.2.3" & semver	no_scalar_unify
+string-meets-value	errc	v: semver("1.2.3") & "1.2.3"	scalar_kind
+string-kind-meets-value	errc	v: string & semver("1.2.3")	no_scalar_unify
+format-checks-a-string	gens	v: "1.0.0-rc.1+b" & format("semver")	{"v":"1.0.0-rc.1+b"}
+format-refuses-a-string	errc	v: "01.2.3" & format("semver")	parse_failed
+
+# --- Equality --------------------------------------------------------
+equal-meets	gens	v: semver("1.2.3") & semver("1.2.3")	{"v":"1.2.3"}
+unequal	errc	v: semver("1.2.3") & semver("1.2.4")	scalar_value
+unequal-prerelease	errc	v: semver("1.2.3") & semver("1.2.3-rc.1")	scalar_value
+
+# --- Precedence through bounds ---------------------------------------
+bound-numeric-not-textual	gens	v: semver("1.10.0") & min(semver("1.9.0"))	{"v":"1.10.0"}
+bound-numeric-not-textual-refused	errc	v: semver("1.9.0") & min(semver("1.10.0"))	constraint
+bound-prerelease-below-release	gens	v: semver("1.0.0-rc.1") & below(semver("1.0.0"))	{"v":"1.0.0-rc.1"}
+bound-release-above-prerelease	errc	v: semver("1.0.0") & below(semver("1.0.0-rc.1"))	constraint
+bound-range	gens	v: semver("2.3.4") & min(semver("2.0.0")) & below(semver("3.0.0"))	{"v":"2.3.4"}
+bound-range-refused	errc	v: semver("3.0.0") & min(semver("2.0.0")) & below(semver("3.0.0"))	constraint
+bound-range-canon	canon	v: semver & below(semver("3.0.0")) & min(semver("2.0.0"))	{"v":min(semver("2.0.0"))&below(semver("3.0.0"))}
+bound-tighter-kept	canon	v: min(semver("1.9.0")) & min(semver("1.10.0"))	{"v":min(semver("1.10.0"))}
+bound-max-tighter-kept	canon	v: max(semver("1.10.0")) & max(semver("1.9.0"))	{"v":max(semver("1.9.0"))}
+bound-empty-range	errc	v: semver & min(semver("2.0.0")) & max(semver("1.10.0"))	constraint
+bound-numeric-identifier	gens	v: semver("1.0.0-beta.11") & above(semver("1.0.0-beta.2"))	{"v":"1.0.0-beta.11"}
+bound-alphanumeric-above-numeric	gens	v: semver("1.0.0-alpha.beta") & above(semver("1.0.0-alpha.1"))	{"v":"1.0.0-alpha.beta"}
+bound-longer-above	gens	v: semver("1.0.0-alpha.1") & above(semver("1.0.0-alpha"))	{"v":"1.0.0-alpha.1"}
+bound-numeric-beyond-a-double	gens	v: semver("18446744073709551616.0.0") & above(semver("18446744073709551615.0.0"))	{"v":"18446744073709551616.0.0"}
+bound-ascii-order	gens	v: semver("1.0.0-beta") & above(semver("1.0.0-Beta"))	{"v":"1.0.0-beta"}
+bound-string-refuses-semver	errc	v: semver("1.2.3") & min("1.0.0")	constraint
+bound-semver-refuses-string	errc	v: "1.2.3" & min(semver("1.0.0"))	constraint
+bound-semver-refuses-number	errc	v: 2 & min(semver("1.0.0"))	constraint
+bound-number-refuses-semver	errc	v: semver("1.2.3") & min(1)	constraint
+bound-mixed-refused	errc	v: min(semver("1.0.0")) & max(2)	constraint
+neq-excludes	errc	v: semver("1.2.3") & neq(semver("1.2.3"))	constraint
+neq-admits	gens	v: semver("1.2.4") & neq(semver("1.2.3"))	{"v":"1.2.4"}
+sort-precedence	gens	v: sort([semver("1.0.0"), semver("1.0.0-beta.11"), semver("1.0.0-alpha"), semver("1.0.0-rc.1"), semver("1.0.0-beta.2"), semver("1.0.0-alpha.beta"), semver("1.0.0-beta"), semver("1.0.0-alpha.1")])	{"v":["1.0.0-alpha","1.0.0-alpha.1","1.0.0-alpha.beta","1.0.0-beta","1.0.0-beta.2","1.0.0-beta.11","1.0.0-rc.1","1.0.0"]}
+sort-numeric	gens	v: sort([semver("1.10.0"), semver("1.9.0"), semver("10.0.0"), semver("2.0.0")])	{"v":["1.9.0","1.10.0","2.0.0","10.0.0"]}
+least-greatest	gens	low: least([semver("1.10.0"), semver("1.9.0"), semver("1.10.0-rc.1")]), top: greatest([semver("1.9.0"), semver("1.10.0-rc.1"), semver("1.10.0")])	{"low":"1.9.0","top":"1.10.0"}
+greatest-mixed-refused	errc	top: greatest([semver("1.9.0"), 2])	invalid-arg
+
+# --- Build metadata --------------------------------------------------
+build-unequal	errc	v: semver("1.2.3+a") & semver("1.2.3+b")	scalar_value
+build-equal	gens	v: semver("1.2.3+a") & semver("1.2.3+a")	{"v":"1.2.3+a"}
+build-not-in-a-bound	gens	v: semver("1.2.3+build.5") & max(semver("1.2.3")) & min(semver("1.2.3+other"))	{"v":"1.2.3+build.5"}
+build-not-in-a-strict-bound	errc	v: semver("1.2.3+b") & above(semver("1.2.3+a"))	constraint
+build-bound-tie-canon	canon	v: max(semver("1.2.3+b")) & max(semver("1.2.3+a"))	{"v":max(semver("1.2.3+a"))}
+build-neq	gens	v: semver("1.2.3+a") & neq(semver("1.2.3+b"))	{"v":"1.2.3+a"}
+build-sort	gens	v: sort([semver("1.0.0+b"), semver("1.0.0-rc.1"), semver("1.0.0+a")])	{"v":["1.0.0-rc.1","1.0.0+b","1.0.0+a"]}
+
+# --- Generation ------------------------------------------------------
+gen-json	gens	v: [semver("1.2.3"), semver("2.0.0-rc.1+b")]	{"v":["1.2.3","2.0.0-rc.1+b"]}
+gen-join	gens	v: join([semver("1.2.3"), semver("2.0.0")], ",")	{"v":"1.2.3,2.0.0"}
+gen-plus	gens	v: "v" + semver("1.2.3")	{"v":"v1.2.3"}
+gen-yaml-body	gens	o: emit([{v: semver("1.2.3")}], {match: {v: semver}, replace: {V: .v}, body: ["version: V"]})	{"o":["version: 1.2.3"]}
+gen-toml-body	gens	o: emit([{v: semver("1.2.3")}], {match: {v: semver}, replace: {V: .v}, body: ["version = 'V'"]})	{"o":["version = '1.2.3'"]}
+gen-case	gens	v: semver("1.0.0-rc.1") & gen({case: "upper"})	{"v":"1.0.0-RC.1"}
+
+# --- Canon, format, vet, export --------------------------------------
+fmt-call	fmt	v:semver("1.2.3")	v: semver("1.2.3")\n
+fmt-kind	fmt	v:semver&min(semver("1.0.0"))	v: semver & min(semver("1.0.0"))\n
+vet-string-refused	vet	v: semver	{"v": "1.2.3"}	{"findings":[{"class":"conflict","code":"no_scalar_unify","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":7,"file":"data","len":7,"role":"data","row":1,"src":"\\"1.2.3\\"","value":"\\"1.2.3\\""},{"col":4,"file":"schema","len":6,"role":"schema","row":1,"src":"semver","value":"semver"}]}],"truncated":false,"verdict":"invalid"}
+vet-format	vet	v: format("semver")	{"v": "1.2.3"}	{"findings":[],"truncated":false,"verdict":"valid"}
+vet-format-refused	vet	v: format("semver")	{"v": "1.2"}	{"findings":[{"class":"conflict","code":"parse_failed","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":7,"file":"data","len":5,"role":"data","row":1,"src":"\\"1.2\\"","value":"\\"1.2\\""},{"col":4,"file":"schema","len":6,"role":"schema","row":1,"src":"format","value":"format(\\"semver\\")"}]}],"truncated":false,"verdict":"invalid"}
+vet-value	vet	v: semver("1.2.3")	{}	{"findings":[],"truncated":false,"verdict":"valid"}
+jsonschema-kind	jsonschema	v: semver	{"lossy":[{"construct":"semver","path":"$.v","reason":"a semver admits only semver values, but JSON Schema has no semver type; the schema says \\"string\\" and admits any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-value	jsonschema	v: semver("1.2.3")	{"lossy":[],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"const":"1.2.3","type":"string"}},"required":["v"],"type":"object"},"verdict":"ok"}
+jsonschema-bound	jsonschema	v: semver & min(semver("1.0.0"))	{"lossy":[{"construct":"semver","path":"$.v","reason":"a semver admits only semver values, but JSON Schema has no semver type; the schema says \\"string\\" and admits any string here"},{"construct":"min","path":"$.v","reason":"JSON Schema has no keyword for a bound on a semver (minimum and maximum take numbers only), so this bound is DROPPED and the schema admits strings outside it"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-default	jsonschema	v: *semver("1.2.3") | semver	{"lossy":[{"construct":"semver","path":"$.v","reason":"a semver admits only semver values, but JSON Schema has no semver type; the schema says \\"string\\" and admits any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"anyOf":[{"const":"1.2.3","type":"string"},{"type":"string"}],"default":"1.2.3"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-format	jsonschema	v: string & format("semver")	{"lossy":[{"construct":"format","path":"$.v","reason":"JSON Schema defines no format \\"semver\\", so it is written as x-aontu-format, which only aontu reads; the schema admits any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"minLength":1,"type":"string","x-aontu-format":"semver"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+describe-value	describe	v: semver("1.2.3")	0:0	{"canon":"semver(\\"1.2.3\\")","descriptions":[],"kind":"semver","path":["v"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
+describe-kind	describe	v: semver	0:0	{"canon":"semver","descriptions":[],"kind":"type","path":["v"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
+query-canon	query	v: semver("1.2.3")	$.v	{"opts":{"view":"canon"},"out":"semver(\\"1.2.3\\")"}
+query-json	query	v: semver("1.2.3")	$.v	{"opts":{},"out":"\\"1.2.3\\""}
+subsume-kind-value	subsume	v: semver	v: semver("1.2.3")	{"findings":[],"verdict":"subsumes"}
+subsume-value-kind	subsume	v: semver("1.2.3")	v: semver	{"findings":[{"actual":"semver","class":"compat","code":"compat_narrowed","expected":"semver(\\"1.2.3\\")","message":"a concrete value subsumes only itself","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":6,"role":"general","row":1,"src":"semver","value":"semver(\\"1.2.3\\")"},{"col":4,"file":"specific","len":6,"role":"specific","row":1,"src":"semver","value":"semver"}]}],"verdict":"does_not_subsume"}
+subsume-bound-value	subsume	v: semver & min(semver("1.0.0"))	v: semver("1.10.0")	{"findings":[],"verdict":"subsumes"}
+subsume-bounds	subsume	v: semver & min(semver("1.9.0"))	v: semver & min(semver("1.10.0"))	{"findings":[],"verdict":"subsumes"}

@@ -8,6 +8,35 @@ each change affects.
 
 ## Unreleased
 
+### A scalar type, and the first one: `semver`
+
+ST1 and ST3 of the language refinement plan, in both ports. A scalar
+type is a kind of its own whose values are text read by a grammar, by
+the convention `path()` set, and one entry of a registry
+(`ts/src/scalartype.ts`, `go/scalartype.go`) gives a type everything
+below. `semver` is the first: a version by Semantic Versioning 2.0.0,
+read by the new committed grammar `grammar/format/semver.abnf`.
+`semver("1.2.3")` makes a value, and canon writes the call back. Text
+the grammar refuses is refused at the call, written or computed, with
+the new code `scalar_text`, class `parse`, whose message names the first
+character not read. The bare word `semver`, and `semver()`, is the kind,
+in every file whatever version it states. No string becomes a `semver`
+value: `semver & "1.2.3"` is `no_scalar_unify`, a string in data meeting
+the kind is refused, and `format("semver")` checks a string by the same
+grammar. A value generates as its text, a string in JSON, and a
+template's `replace` writes the same text into a YAML or TOML body. Two
+values are equal when their text is, so
+`semver("1.2.3+a") & semver("1.2.3+b")` is `scalar_value`. The bounds,
+`sort`, `least` and `greatest` order by precedence, so `1.10.0` is above
+`1.9.0` and a pre-release below its release, and the build metadata
+takes no part. The string constraints admit no `semver` value. `+` and
+`join` read one as its text. `aontu jsonschema` writes the kind as
+`"type": "string"` and records the loss, as it does for `path`. Hover
+names a value's kind `semver`. The four published grammars, the editor
+grammars, the grammar card and both language servers' function lists
+name it, and `semver(s?: string|semver) : semver` joins
+`test/spec/signature.tsv`. Rows: `test/spec/semver.tsv`.
+
 ### `main` names 0.77.0
 
 Ruling 123 of the language refinement plan, in both ports. `VERSION`

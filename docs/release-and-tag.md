@@ -81,13 +81,13 @@ list can be stale), and with the Go module path matching the major version.
 ### When `main` already names the version
 
 The change that first gives a minor release of the language a meaning
-moves `VERSION` on `main` to that minor's first release, so that a
-build of `main` reads a file stating the new minor as its own. By the
-release, `ts/package.json` and `go/aontu.go` already name the version
-`make publish` is given, and there is nothing to bump. The target
-allows for that: it runs `npm version` with `--allow-same-version`, it
-commits only when the bump changed a file, and `release` moves to
-`main` as it stands, the commit the run then tags.
+moves `VERSION` on `main` to that minor's first release, so that a build
+of `main` reads a file stating the new minor as its own. By the release,
+`ts/package.json` and `go/aontu.go` already name the version
+`make publish` takes, and there is nothing to bump. The target allows
+for that: it runs `npm version` with `--allow-same-version`, it commits
+only when the bump changed a file, and `release` moves to `main` as it
+stands, the commit the run then tags.
 
 ### Or drive the workflow directly
 
