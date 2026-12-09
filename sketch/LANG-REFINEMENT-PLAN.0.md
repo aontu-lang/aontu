@@ -2945,6 +2945,24 @@ value meets a string constraint, and
 [#756](https://github.com/aontu-lang/aontu/issues/756), how one meets
 `join`.
 
+Progress on 2026-12-09. Both issues are fixed in both ports, so ST1
+waits on nothing but LV1. #474 by decision 23 of the definition's
+design note: a string constraint or a trial met with a path value
+holds of each address the value admits, held on the value
+(`heldBy` in `ts/src/val/PathVal.ts` and `go/scalar.go`, `holdOn` in
+`ts/src/val/ConstraintVal.ts` and `go/constraint.go`) until it
+generates, a refused address generating nothing, so a schema refused
+`constraint` before reads `incomplete`; rows `spell-*`, `canon-spell-*`
+and `vet-spell-*` of `test/spec/path.tsv`, and the definition's ks14 on
+of `test/spec/def-gen.tsv` and ks9 on of `test/spec/def-verdict.tsv`.
+A held value has no text until it generates, so `+` and `join` wait on
+it, as the definition's meet has none. #756 in Go's `join`, which reads
+a path value as `+` does (`joinTextOf` in `go/agg.go`); rows
+`join-path-*` of `test/spec/gen-join.tsv` and `plus-path-exact` of
+`test/spec/plus.tsv`. The definition's `join` still waits on an address
+in its bag, a gap recorded in `spec/README.md`. The handover lists the
+choices as questions for the maintainer.
+
 ### Questions for the ruling on part 10
 
 30. **Bytes.** Ruled 2026-11-21: a type, as #886 asks, which changes

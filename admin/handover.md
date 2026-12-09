@@ -206,7 +206,13 @@ Each was found on the way to something else, and none is in an issue.
    13 GB of memory**, so one Lean build runs at a time, with nothing
    heavy beside it. On 2026-12-05 the kernel killed the build at
    13.7 GB with only a prose check of a few hundred megabytes beside
-   it, so nothing at all runs beside it, and it is rerun alone.
+   it, so nothing at all runs beside it, and it is rerun alone. On
+   2026-12-09, after #1211 grew the definition, the module alone passed
+   the 13.35 GiB a build in this container may use, killed at 13.2 GiB
+   of its own with nothing beside it, so it now checks its proofs one at
+   a time (`set_option Elab.async false`): it builds in seven minutes,
+   the machine peaking at 13.04 GiB, about 300 MiB under the cap. Its
+   next growth needs its largest case lists split across theorems.
 21. **`model why` prints the conjunct of a captured address doubled**,
    `path(path($.a))` for `q: path($.a)`, in both engines and in the
    entry document as in a file: the conjunct's canon wraps the address
@@ -216,6 +222,19 @@ Each was found on the way to something else, and none is in an issue.
    Fixed: ruling 117; a call that captured a written address has that
    address as its canon, in both ports, so the row prints `path($.a)`,
    and `why-entry-capture` pins the entry document's.
+22. **A held link is framed at different sites in the two engines**
+   where a closed disjunction's arm carries a list spread and the list
+   is written twice. With
+   `R: type(close({p: true, g: [&: relate() & path]}) | close({p: false, g: [&: relate() & path & neq(path($.a))]}))`,
+   `a: {}`, `b: {}`, `rs: close({&: $.R, m: {p: false, g: [path($.b)]}})`
+   and `rs: m: g: [path($.b), path($.a)]`, both engines answer
+   `listval_required` at `$.rs.m.g.1`; TypeScript frames the element
+   `path($.a)` of the last line, Go the arm's `relate()`. The two meet
+   the conjuncts in different orders, which before #474 showed only in
+   the frame's values: both said `constraint` at the same two sites,
+   TypeScript printing `relate()&path($.a)` beside
+   `path&neq(path($.a))` and Go `path($.a)` beside `neq(path($.a))`. No
+   shared row frames it.
 
 ## The language server, for what follows
 
@@ -532,6 +551,20 @@ plan's progress note of its task, and is the maintainer's to change.
   still unified at its own place first; a copy of the name, `y: %T`,
   reads at `y`; and an unused map-written declaration with a node path
   is still `no_path` at its own place.
+- **#474 and #756, as built:** a path value that holds a string
+  constraint has no text until it generates, as the definition's meet
+  has none, so `+` and `join` wait on it and an `emit` replacement
+  refuses it `replace_value` even where the constraint admits the
+  address: `(path($.a) & len(3)) + "/n"`, `"$.a/n"` in both ports
+  before, is `incomplete`. The alternative is to read such a value as
+  its address where the constraint admits it, `Val.plusOperand` in the
+  definition, and move both ports back. The definition's `join` waits
+  on an address in its bag, reading a member's text only once it is a
+  literal, so it reads #756's documents as `incomplete` where both
+  ports answer the text, a gap recorded in `spec/README.md` that
+  `joinOf` reading its members through `Val.plusOperand`, as its `+`
+  reads them, would close. Finding 22 is the one divergence the work
+  surfaced.
 
 ## Next
 
