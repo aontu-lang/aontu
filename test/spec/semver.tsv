@@ -13,8 +13,8 @@
 # identifiers by value, a pre-release below its release, numeric
 # identifiers below alphanumeric ones, a longer set of identifiers above a
 # prefix of it. Of two bounds of equal precedence canon keeps the first
-# by code point, and `sort` keeps two such values in the order written. A
-# value generates as its text.
+# by code point, and `sort`, `least` and `greatest` keep the first written
+# of two such values. A value generates as its text.
 #
 # Every expectation is the answer both engines gave, and agreed on, over
 # these rows (AGENTS.md).
@@ -121,6 +121,7 @@ build-not-in-a-strict-bound	errc	v: semver("1.2.3+b") & above(semver("1.2.3+a"))
 build-bound-tie-canon	canon	v: max(semver("1.2.3+b")) & max(semver("1.2.3+a"))	{"v":max(semver("1.2.3+a"))}
 build-neq	gens	v: semver("1.2.3+a") & neq(semver("1.2.3+b"))	{"v":"1.2.3+a"}
 build-sort	gens	v: sort([semver("1.0.0+b"), semver("1.0.0-rc.1"), semver("1.0.0+a")])	{"v":["1.0.0-rc.1","1.0.0+b","1.0.0+a"]}
+build-greatest-keeps-the-first	gens	v: greatest([semver("1.0.0+b"), semver("1.0.0+a")]), w: least([semver("1.0.0+b"), semver("1.0.0+a")])	{"v":"1.0.0+b","w":"1.0.0+b"}
 
 # --- Generation ------------------------------------------------------
 gen-json	gens	v: [semver("1.2.3"), semver("2.0.0-rc.1+b")]	{"v":["1.2.3","2.0.0-rc.1+b"]}
