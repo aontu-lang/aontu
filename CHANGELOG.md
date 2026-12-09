@@ -8,6 +8,35 @@ each change affects.
 
 ## Unreleased
 
+### A held link is framed at the address it holds
+
+Finding 22, ruling 125. Both ports. A link a spread's template declares,
+`[&: relate() & path]`, holds the address each member writes, and an
+error at it was framed at the template's `relate()` or at the member's
+`path()`, by which of the two the engine met first. In a closed
+disjunction the two ports met them in a different order, so the same
+document was framed at a different place in each. A `relate()` met
+with an address now answers where the address is written, so both
+ports frame a held link at the `path()` the document writes, whichever
+order the arms, the statements and the meets take, as they frame a
+link written in place.
+
+`R: type(close({p: true, g: [&: relate() & path]}) | close({p: false, g: [&: relate() & path & neq(path($.a))]}))`
+with `a: {}` and `b: {}` is refused `listval_required` at `$.rs.m.g.1`:
+
+| Rest of the document | TypeScript before | Go before | Now, both |
+|---|---|---|---|
+| `rs: close({&: $.R, m: {p: false, g: [path($.b)]}})` then `rs: m: g: [path($.b), path($.a)]` | 5:23 | 1:77 | 5:23 |
+| the list written once, `g: [path($.b), path($.a)]` in the first line | 1:77 | 1:77 | 4:49 |
+| the arms in the other order | 1:33 | 1:33 | 5:23 |
+| the two `rs` lines in the other order | 4:23 | 1:77 | 4:23 |
+
+`a: {}`, `x: [&: relate() & path]`, `x: [path($.nope)]` is
+`rel_unresolved` framed at 3:5, the `path($.nope)`, where both ports
+framed it at 2:8, the `relate()`. Rows `frame-held-link*` of
+`test/spec/path.tsv` and `rel-*-dangling-framed-at-the-address*` of
+`test/spec/rel.tsv` hold both engines to it.
+
 ### A file states the version of the language it is written in
 
 LV1 of the language refinement plan, rulings 37 and 118 to 121, in both
