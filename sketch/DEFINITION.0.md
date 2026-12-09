@@ -4671,11 +4671,19 @@ until the phase that encodes it lands.
    `a: close() & {m: each([1], {x: 1})}` takes
    `{"a": {"m": [{"x": 1, "y": 2}]}}` (#1182). **Ruled 2026-12-04
    (the project's owner): it seals them.** A bare `close()` seals its
-   place at every depth, whatever made the value there. **Not yet
-   built**: the definition and both ports move. A `match` and a path
-   beneath a sealed place, which the definition seals and both ports
-   leave open (#1182, #1128's first item), are the ports' to move
-   under the same words.
+   place at every depth, whatever made the value there. **Built
+   2026-12-09**: in both ports, a sealed map or list that meets a
+   member still to be made gives the member a seal of its own, which
+   waits for its value and seals it as a member written out is sealed,
+   so a member held open stays open. The definition reads the
+   directive again once the call is made wherever the seal so far
+   stops at a call beneath the place (`closeWaits` in
+   `spec/Aontu/Alias.lean`). A `match` and a path beneath the place
+   moved in both ports, where the definition sealed them already
+   (#1128's first item). Rows sk0 on of `test/spec/def-path.tsv` hold
+   all three to it. A `copy` of a path to a value held open beneath
+   the place, which both ports now seal and the definition leaves
+   open, joins #1128's fifth item.
 
 129. **Two templates at one bag that share no value.** Raised by #1164
    while building ruling 119. `a: [&: integer] & [&: string]` is an

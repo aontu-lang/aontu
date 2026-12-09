@@ -1334,6 +1334,87 @@ vet-directive-seals-a-match-reading-a-list-with-a-default-the-data-overrides-ref
 vet-directive-seals-a-match-reading-a-list-with-a-default-the-data-overrides-admits-the-default-arm	verdict	a: close() & {kind: [*"p" | string]} & match($.a.kind, ["p"], {p: 1}, {q: 2})	{"a": {"kind": ["p"], "p": 1}}	{"verdict":"valid"}
 vet-directive-seals-a-match-reading-a-list-with-a-default-the-data-overrides-admits-the-default-arm-with-no-fill	verdict	a: close() & {kind: [*"p" | string]} & match($.a.kind, ["p"], {p: 1}, {q: 2})	{"a": {"kind": ["p"], "p": 1}}	{"verdict":"valid","opts":{"noFill":true}}
 vet-directive-seals-a-match-reading-a-list-with-a-default-the-data-overrides-admits-the-default-arm-under-partial	verdict	a: close() & {kind: [*"p" | string]} & match($.a.kind, ["p"], {p: 1}, {q: 2})	{"a": {"kind": ["p"], "p": 1}}	{"verdict":"valid","opts":{"partial":true}}
+# A bare close() seals its place at every depth (ruling 128, #1182) in the
+# spellings def-path.tsv's rows sk0 on do not hold: at, sort, pick, emit,
+# meta, apply and maybe beneath the directive, the directive in a statement
+# of its own, a validator beside the call, two levels beneath, and a bare
+# open() beside the call, which holds it open. Each row is the definition's
+# answer too, but for the at rows, which its reader does not take.
+vet-directive-seals-at-beneath-its-place-refuses-a-key	verdict	s: hide({k: {x: 1}})\na: close() & {m: at($.s, "k")}	{"a": {"m": {"x": 1, "y": 2}}}	{"verdict":"invalid"}
+vet-directive-seals-at-beneath-its-place-refuses-a-key-with-no-fill	verdict	s: hide({k: {x: 1}})\na: close() & {m: at($.s, "k")}	{"a": {"m": {"x": 1, "y": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-seals-at-beneath-its-place-refuses-a-key-under-partial	verdict	s: hide({k: {x: 1}})\na: close() & {m: at($.s, "k")}	{"a": {"m": {"x": 1, "y": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-seals-at-beneath-its-place-admits	verdict	s: hide({k: {x: 1}})\na: close() & {m: at($.s, "k")}	{"a": {"m": {"x": 1}}}	{"verdict":"valid"}
+vet-directive-seals-at-beneath-its-place-admits-with-no-fill	verdict	s: hide({k: {x: 1}})\na: close() & {m: at($.s, "k")}	{"a": {"m": {"x": 1}}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-seals-at-beneath-its-place-admits-under-partial	verdict	s: hide({k: {x: 1}})\na: close() & {m: at($.s, "k")}	{"a": {"m": {"x": 1}}}	{"verdict":"valid","opts":{"partial":true}}
+vet-directive-seals-sort-beneath-its-place-refuses-a-key	verdict	a: close() & {m: sort([{x: 2}, {x: 1}], x)}	{"a": {"m": [{"x": 1, "y": 2}, {"x": 2}]}}	{"verdict":"invalid"}
+vet-directive-seals-sort-beneath-its-place-refuses-a-key-with-no-fill	verdict	a: close() & {m: sort([{x: 2}, {x: 1}], x)}	{"a": {"m": [{"x": 1, "y": 2}, {"x": 2}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-seals-sort-beneath-its-place-refuses-a-key-under-partial	verdict	a: close() & {m: sort([{x: 2}, {x: 1}], x)}	{"a": {"m": [{"x": 1, "y": 2}, {"x": 2}]}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-seals-sort-beneath-its-place-refuses-an-element	verdict	a: close() & {m: sort([{x: 2}, {x: 1}], x)}	{"a": {"m": [{"x": 1}, {"x": 2}, {"x": 3}]}}	{"verdict":"invalid"}
+vet-directive-seals-sort-beneath-its-place-refuses-an-element-with-no-fill	verdict	a: close() & {m: sort([{x: 2}, {x: 1}], x)}	{"a": {"m": [{"x": 1}, {"x": 2}, {"x": 3}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-seals-sort-beneath-its-place-refuses-an-element-under-partial	verdict	a: close() & {m: sort([{x: 2}, {x: 1}], x)}	{"a": {"m": [{"x": 1}, {"x": 2}, {"x": 3}]}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-seals-sort-beneath-its-place-admits	verdict	a: close() & {m: sort([{x: 2}, {x: 1}], x)}	{"a": {"m": [{"x": 1}, {"x": 2}]}}	{"verdict":"valid"}
+vet-directive-seals-sort-beneath-its-place-admits-with-no-fill	verdict	a: close() & {m: sort([{x: 2}, {x: 1}], x)}	{"a": {"m": [{"x": 1}, {"x": 2}]}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-seals-sort-beneath-its-place-admits-under-partial	verdict	a: close() & {m: sort([{x: 2}, {x: 1}], x)}	{"a": {"m": [{"x": 1}, {"x": 2}]}}	{"verdict":"valid","opts":{"partial":true}}
+vet-directive-seals-pick-beneath-its-place-refuses-a-key	verdict	a: close() & {m: pick([{n: {x: 1}}], n)}	{"a": {"m": [{"x": 1, "y": 2}]}}	{"verdict":"invalid"}
+vet-directive-seals-pick-beneath-its-place-refuses-a-key-with-no-fill	verdict	a: close() & {m: pick([{n: {x: 1}}], n)}	{"a": {"m": [{"x": 1, "y": 2}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-seals-pick-beneath-its-place-refuses-a-key-under-partial	verdict	a: close() & {m: pick([{n: {x: 1}}], n)}	{"a": {"m": [{"x": 1, "y": 2}]}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-seals-pick-beneath-its-place-refuses-an-element	verdict	a: close() & {m: pick([{n: {x: 1}}], n)}	{"a": {"m": [{"x": 1}, {"x": 1}]}}	{"verdict":"invalid"}
+vet-directive-seals-pick-beneath-its-place-refuses-an-element-with-no-fill	verdict	a: close() & {m: pick([{n: {x: 1}}], n)}	{"a": {"m": [{"x": 1}, {"x": 1}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-seals-pick-beneath-its-place-refuses-an-element-under-partial	verdict	a: close() & {m: pick([{n: {x: 1}}], n)}	{"a": {"m": [{"x": 1}, {"x": 1}]}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-seals-pick-beneath-its-place-admits	verdict	a: close() & {m: pick([{n: {x: 1}}], n)}	{"a": {"m": [{"x": 1}]}}	{"verdict":"valid"}
+vet-directive-seals-pick-beneath-its-place-admits-with-no-fill	verdict	a: close() & {m: pick([{n: {x: 1}}], n)}	{"a": {"m": [{"x": 1}]}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-seals-pick-beneath-its-place-admits-under-partial	verdict	a: close() & {m: pick([{n: {x: 1}}], n)}	{"a": {"m": [{"x": 1}]}}	{"verdict":"valid","opts":{"partial":true}}
+vet-directive-seals-emit-beneath-its-place-refuses-an-element	verdict	s: hide([{pin: "p"}])\na: close() & {m: emit($.s, {match: {pin: string}, body: [.pin]})}	{"a": {"m": ["p", "q"]}}	{"verdict":"invalid"}
+vet-directive-seals-emit-beneath-its-place-refuses-an-element-with-no-fill	verdict	s: hide([{pin: "p"}])\na: close() & {m: emit($.s, {match: {pin: string}, body: [.pin]})}	{"a": {"m": ["p", "q"]}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-seals-emit-beneath-its-place-refuses-an-element-under-partial	verdict	s: hide([{pin: "p"}])\na: close() & {m: emit($.s, {match: {pin: string}, body: [.pin]})}	{"a": {"m": ["p", "q"]}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-seals-emit-beneath-its-place-admits	verdict	s: hide([{pin: "p"}])\na: close() & {m: emit($.s, {match: {pin: string}, body: [.pin]})}	{"a": {"m": ["p"]}}	{"verdict":"valid"}
+vet-directive-seals-emit-beneath-its-place-admits-with-no-fill	verdict	s: hide([{pin: "p"}])\na: close() & {m: emit($.s, {match: {pin: string}, body: [.pin]})}	{"a": {"m": ["p"]}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-seals-emit-beneath-its-place-admits-under-partial	verdict	s: hide([{pin: "p"}])\na: close() & {m: emit($.s, {match: {pin: string}, body: [.pin]})}	{"a": {"m": ["p"]}}	{"verdict":"valid","opts":{"partial":true}}
+vet-directive-seals-meta-beneath-its-place-refuses-a-key	verdict	a: close() & {m: meta(each([1], {x: 1}), {d: 1})}	{"a": {"m": [{"x": 1, "y": 2}]}}	{"verdict":"invalid"}
+vet-directive-seals-meta-beneath-its-place-refuses-a-key-with-no-fill	verdict	a: close() & {m: meta(each([1], {x: 1}), {d: 1})}	{"a": {"m": [{"x": 1, "y": 2}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-seals-meta-beneath-its-place-refuses-a-key-under-partial	verdict	a: close() & {m: meta(each([1], {x: 1}), {d: 1})}	{"a": {"m": [{"x": 1, "y": 2}]}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-seals-meta-beneath-its-place-refuses-an-element	verdict	a: close() & {m: meta(each([1], {x: 1}), {d: 1})}	{"a": {"m": [{"x": 1}, {"x": 1}]}}	{"verdict":"invalid"}
+vet-directive-seals-meta-beneath-its-place-refuses-an-element-with-no-fill	verdict	a: close() & {m: meta(each([1], {x: 1}), {d: 1})}	{"a": {"m": [{"x": 1}, {"x": 1}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-seals-meta-beneath-its-place-refuses-an-element-under-partial	verdict	a: close() & {m: meta(each([1], {x: 1}), {d: 1})}	{"a": {"m": [{"x": 1}, {"x": 1}]}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-seals-meta-beneath-its-place-admits	verdict	a: close() & {m: meta(each([1], {x: 1}), {d: 1})}	{"a": {"m": [{"x": 1}]}}	{"verdict":"valid"}
+vet-directive-seals-meta-beneath-its-place-admits-with-no-fill	verdict	a: close() & {m: meta(each([1], {x: 1}), {d: 1})}	{"a": {"m": [{"x": 1}]}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-seals-meta-beneath-its-place-admits-under-partial	verdict	a: close() & {m: meta(each([1], {x: 1}), {d: 1})}	{"a": {"m": [{"x": 1}]}}	{"verdict":"valid","opts":{"partial":true}}
+vet-directive-seals-apply-beneath-its-place-refuses-a-key	verdict	a: close() & {m: apply(3, {x: _})}	{"a": {"m": {"x": 3, "y": 2}}}	{"verdict":"invalid"}
+vet-directive-seals-apply-beneath-its-place-refuses-a-key-with-no-fill	verdict	a: close() & {m: apply(3, {x: _})}	{"a": {"m": {"x": 3, "y": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-seals-apply-beneath-its-place-refuses-a-key-under-partial	verdict	a: close() & {m: apply(3, {x: _})}	{"a": {"m": {"x": 3, "y": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-seals-apply-beneath-its-place-admits	verdict	a: close() & {m: apply(3, {x: _})}	{"a": {"m": {"x": 3}}}	{"verdict":"valid"}
+vet-directive-seals-apply-beneath-its-place-admits-with-no-fill	verdict	a: close() & {m: apply(3, {x: _})}	{"a": {"m": {"x": 3}}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-seals-apply-beneath-its-place-admits-under-partial	verdict	a: close() & {m: apply(3, {x: _})}	{"a": {"m": {"x": 3}}}	{"verdict":"valid","opts":{"partial":true}}
+vet-directive-seals-maybe-beneath-its-place-refuses-a-key	verdict	a: close() & {m: maybe({x: 1})}	{"a": {"m": {"x": 1, "y": 2}}}	{"verdict":"invalid"}
+vet-directive-seals-maybe-beneath-its-place-refuses-a-key-with-no-fill	verdict	a: close() & {m: maybe({x: 1})}	{"a": {"m": {"x": 1, "y": 2}}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-seals-maybe-beneath-its-place-refuses-a-key-under-partial	verdict	a: close() & {m: maybe({x: 1})}	{"a": {"m": {"x": 1, "y": 2}}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-seals-maybe-beneath-its-place-admits	verdict	a: close() & {m: maybe({x: 1})}	{"a": {"m": {"x": 1}}}	{"verdict":"valid"}
+vet-directive-seals-maybe-beneath-its-place-admits-with-no-fill	verdict	a: close() & {m: maybe({x: 1})}	{"a": {"m": {"x": 1}}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-seals-maybe-beneath-its-place-admits-under-partial	verdict	a: close() & {m: maybe({x: 1})}	{"a": {"m": {"x": 1}}}	{"verdict":"valid","opts":{"partial":true}}
+vet-directive-in-a-statement-of-its-own-seals-sort-beneath-its-place-refuses-a-key	verdict	a: close()\na: {m: sort([{x: 2}, {x: 1}], x)}	{"a": {"m": [{"x": 1, "y": 2}, {"x": 2}]}}	{"verdict":"invalid"}
+vet-directive-in-a-statement-of-its-own-seals-sort-beneath-its-place-refuses-a-key-with-no-fill	verdict	a: close()\na: {m: sort([{x: 2}, {x: 1}], x)}	{"a": {"m": [{"x": 1, "y": 2}, {"x": 2}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-in-a-statement-of-its-own-seals-sort-beneath-its-place-refuses-a-key-under-partial	verdict	a: close()\na: {m: sort([{x: 2}, {x: 1}], x)}	{"a": {"m": [{"x": 1, "y": 2}, {"x": 2}]}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-in-a-statement-of-its-own-seals-sort-beneath-its-place-admits	verdict	a: close()\na: {m: sort([{x: 2}, {x: 1}], x)}	{"a": {"m": [{"x": 1}, {"x": 2}]}}	{"verdict":"valid"}
+vet-directive-in-a-statement-of-its-own-seals-sort-beneath-its-place-admits-with-no-fill	verdict	a: close()\na: {m: sort([{x: 2}, {x: 1}], x)}	{"a": {"m": [{"x": 1}, {"x": 2}]}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-in-a-statement-of-its-own-seals-sort-beneath-its-place-admits-under-partial	verdict	a: close()\na: {m: sort([{x: 2}, {x: 1}], x)}	{"a": {"m": [{"x": 1}, {"x": 2}]}}	{"verdict":"valid","opts":{"partial":true}}
+vet-directive-seals-each-beside-a-validator-beneath-its-place-refuses-a-key	verdict	a: close() & {m: each([1], {x: 1}) & len(max(3))}	{"a": {"m": [{"x": 1, "y": 2}]}}	{"verdict":"invalid"}
+vet-directive-seals-each-beside-a-validator-beneath-its-place-refuses-a-key-with-no-fill	verdict	a: close() & {m: each([1], {x: 1}) & len(max(3))}	{"a": {"m": [{"x": 1, "y": 2}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-seals-each-beside-a-validator-beneath-its-place-refuses-a-key-under-partial	verdict	a: close() & {m: each([1], {x: 1}) & len(max(3))}	{"a": {"m": [{"x": 1, "y": 2}]}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-seals-each-beside-a-validator-beneath-its-place-refuses-an-element	verdict	a: close() & {m: each([1], {x: 1}) & len(max(3))}	{"a": {"m": [{"x": 1}, {"x": 1}]}}	{"verdict":"invalid"}
+vet-directive-seals-each-beside-a-validator-beneath-its-place-refuses-an-element-with-no-fill	verdict	a: close() & {m: each([1], {x: 1}) & len(max(3))}	{"a": {"m": [{"x": 1}, {"x": 1}]}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-seals-each-beside-a-validator-beneath-its-place-refuses-an-element-under-partial	verdict	a: close() & {m: each([1], {x: 1}) & len(max(3))}	{"a": {"m": [{"x": 1}, {"x": 1}]}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-seals-each-beside-a-validator-beneath-its-place-admits	verdict	a: close() & {m: each([1], {x: 1}) & len(max(3))}	{"a": {"m": [{"x": 1}]}}	{"verdict":"valid"}
+vet-directive-seals-each-beside-a-validator-beneath-its-place-admits-with-no-fill	verdict	a: close() & {m: each([1], {x: 1}) & len(max(3))}	{"a": {"m": [{"x": 1}]}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-seals-each-beside-a-validator-beneath-its-place-admits-under-partial	verdict	a: close() & {m: each([1], {x: 1}) & len(max(3))}	{"a": {"m": [{"x": 1}]}}	{"verdict":"valid","opts":{"partial":true}}
+vet-directive-seals-sort-two-levels-beneath-its-place-refuses-a-key	verdict	a: close() & {m: {n: sort([{x: 2}, {x: 1}], x)}}	{"a": {"m": {"n": [{"x": 1, "y": 2}, {"x": 2}]}}}	{"verdict":"invalid"}
+vet-directive-seals-sort-two-levels-beneath-its-place-refuses-a-key-with-no-fill	verdict	a: close() & {m: {n: sort([{x: 2}, {x: 1}], x)}}	{"a": {"m": {"n": [{"x": 1, "y": 2}, {"x": 2}]}}}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-directive-seals-sort-two-levels-beneath-its-place-refuses-a-key-under-partial	verdict	a: close() & {m: {n: sort([{x: 2}, {x: 1}], x)}}	{"a": {"m": {"n": [{"x": 1, "y": 2}, {"x": 2}]}}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-directive-seals-sort-two-levels-beneath-its-place-admits	verdict	a: close() & {m: {n: sort([{x: 2}, {x: 1}], x)}}	{"a": {"m": {"n": [{"x": 1}, {"x": 2}]}}}	{"verdict":"valid"}
+vet-directive-seals-sort-two-levels-beneath-its-place-admits-with-no-fill	verdict	a: close() & {m: {n: sort([{x: 2}, {x: 1}], x)}}	{"a": {"m": {"n": [{"x": 1}, {"x": 2}]}}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-seals-sort-two-levels-beneath-its-place-admits-under-partial	verdict	a: close() & {m: {n: sort([{x: 2}, {x: 1}], x)}}	{"a": {"m": {"n": [{"x": 1}, {"x": 2}]}}}	{"verdict":"valid","opts":{"partial":true}}
+vet-directive-leaves-sort-held-open-beneath-its-place-open-admits-a-key	verdict	a: close() & {m: open() & sort([{x: 2}, {x: 1}], x)}	{"a": {"m": [{"x": 1, "y": 2}, {"x": 2}]}}	{"verdict":"valid"}
+vet-directive-leaves-sort-held-open-beneath-its-place-open-admits-a-key-with-no-fill	verdict	a: close() & {m: open() & sort([{x: 2}, {x: 1}], x)}	{"a": {"m": [{"x": 1, "y": 2}, {"x": 2}]}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-directive-leaves-sort-held-open-beneath-its-place-open-admits-a-key-under-partial	verdict	a: close() & {m: open() & sort([{x: 2}, {x: 1}], x)}	{"a": {"m": [{"x": 1, "y": 2}, {"x": 2}]}}	{"verdict":"valid","opts":{"partial":true}}
 # A recursive name that is the template of a set of links in its own body (#762):
 # the name is recursive there too, so a use of it alone stays residual and one
 # met with a map or with data unfolds. Each row is the definition's answer too.

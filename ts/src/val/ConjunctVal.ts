@@ -22,6 +22,7 @@ import {
 
 
 import { JunctionVal } from './JunctionVal'
+import { SealVal } from './SealVal'
 import { sizingResidue } from './BagVal'
 import { spreadId } from './Val'
 import { walkVals } from '../walk'
@@ -320,6 +321,21 @@ const bagOrDrives = (t: any): boolean => isBag(t) || true === t.isSeal || true =
 const pending = (t: any): boolean =>
   true === t.isRef || (true === t.isFunc && !bareDirective(t) && DONE !== t.dc)
 
+// A seal, or a call that says itself whether its value is sealed.
+const sealsItself = (t: any): boolean => true === t.isSeal || true === t.isCloseFunc || true === t.isOpenFunc
+
+// A member a sealed bag finds still to be made takes a seal of its own, which waits for its value (ruling 128).
+function sealsMade(ctx: AontuContext, child: Val): Val {
+  const terms: Val[] = true === child.isConjunct ? (child as any).peg : [child]
+  if (!terms.some(pending) || terms.some(sealsItself)) {
+    return child
+  }
+  const seal = new SealVal({ closed: true, beneath: true } as any, ctx)
+  const out = child.place(new ConjunctVal({ peg: [...terms, seal] }, ctx))
+  out.path = child.path
+  return out
+}
+
 // A bare directive still to fold, or a bag one sealed.
 const sealish = (t: any): boolean =>
   true === t.isSeal || bareDirective(t) || true === t.dirSealed
@@ -441,12 +457,13 @@ function unmarkedTemplate(cj: Val, ctx: AontuContext): Val {
     }
   }
   return t._unmarked
-} /* node:coverage ignore next 10 */
+} /* node:coverage ignore next 11 */
 
 
 export {
   norm,
   bareDirective,
+  sealsMade,
   holdsRef,
   placeTerms,
   ConjunctVal,

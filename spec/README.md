@@ -169,15 +169,11 @@ not yet built, or, where neither owns it, on the issue that tracks it:
   which P2 doesn't read yet, so it reads as `any`;
 - a bare `close()` beside a call whose value is a choice,
   `copy({x: 1} | {y: 2})`, which reads unsealed, where both ports seal
-  each arm, and beside `copy(open(v))`, where the seal stops at the
-  `open()` and both ports seal the plain copy; and a member that
-  arrives by a path beneath a place a bare `close()` seals, sealed
-  here and left open by both ports under `vet` (#1128);
-- a generator beneath a place a bare `close()` seals,
-  `a: close() & {m: each([1], {x: 1})}`, which all three leave open,
-  where the maintainer's ruling of 2026-12-04 seals it; and a `match`
-  beneath such a place, sealed here and left open by both ports
-  (#1182);
+  each arm; and a `copy` of a value held open under a seal,
+  `copy(open(v))` beside a bare `close()` and a `copy` of a path to
+  such a value at the sealed place, beneath it or inside `close(v)`,
+  where the seal stops at the `open()` and both ports seal the plain
+  copy (#1128);
 - a `match` that reads its own place: beside `len` or a kind, and
   through a path's copy of a sealed place, it is invalid here where
   both ports admit the value; inside `close(v)` both ports wait where

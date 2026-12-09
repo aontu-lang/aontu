@@ -23,16 +23,18 @@ import { FeatureVal } from './FeatureVal'
 class SealVal extends FeatureVal {
   isSeal = true
   closed: boolean
+  beneath: boolean
 
   constructor(spec: ValSpec, ctx?: AontuContext) {
     super({ ...spec, peg: [] }, ctx)
     this.closed = true === (spec as any).closed
+    this.beneath = true === (spec as any).beneath
     this.cjo = sealCjo(this.closed)
     this.dc = DONE
   }
 
   clone(ctx: AontuContext, spec?: ValSpec): Val {
-    return super.clone(ctx, { closed: this.closed, ...(spec ?? {}) } as any)
+    return super.clone(ctx, { closed: this.closed, beneath: this.beneath, ...(spec ?? {}) } as any)
   }
 
   unify(peer: Val, ctx: AontuContext): Val {
@@ -46,6 +48,9 @@ class SealVal extends FeatureVal {
     // A copy, not the peer: a disjunction trials every alternative
     // against one peer, and a seal set in place would leak across them.
     if (true === p.isMap || true === p.isList) {
+      if (this.beneath) {
+        return sealChild(ctx, p, true)
+      }
       const out: any = p.clone(ctx)
       sealBag(out, this.closed, true)
       return out

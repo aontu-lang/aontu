@@ -19,8 +19,9 @@ declare class ConjunctVal extends JunctionVal {
     gen(ctx?: AontuContext): any;
 }
 declare const bareDirective: (t: any) => boolean;
+declare function sealsMade(ctx: AontuContext, child: Val): Val;
 declare function holdsRef(v: any): boolean;
 declare function placeTerms(t: any): Val[];
 declare function norm(terms: Val[], carried: Val[], lift: boolean): Val[];
 declare function unmarkedTemplate(cj: Val, ctx: AontuContext): Val;
-export { norm, bareDirective, holdsRef, placeTerms, ConjunctVal, unmarkedTemplate, };
+export { norm, bareDirective, sealsMade, holdsRef, placeTerms, ConjunctVal, unmarkedTemplate, };

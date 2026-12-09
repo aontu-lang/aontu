@@ -289,7 +289,7 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 			if i < len(out.peg) {
 				ctx.slot = islot
 				if l.closed {
-					out.peg[i] = sealChild(out.peg[i], l.dirSealed, false)
+					out.peg[i] = sealsMade(sealChild(out.peg[i], l.dirSealed, false))
 				}
 				uv = unite(ctx, out.peg[i], pe)
 				// The spread meets an element once, and meeting a marked one
