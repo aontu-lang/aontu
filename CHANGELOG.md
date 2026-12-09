@@ -8,6 +8,21 @@ each change affects.
 
 ## Unreleased
 
+### `main` names 0.77.0
+
+Ruling 123 of the language refinement plan, in both ports. `VERSION`
+moves to 0.77.0 on `main`, in `ts/src/aontu.ts`, `go/aontu.go` and
+`ts/package.json`, with ST1, the first change that gives the language
+0.77 a meaning, so a build of `main` reads a file naming 0.77 as its
+own, and the release ships as 0.77.x. By ruling 122 the baseline is
+0.77, not the 0.76 of the LV1 entry below: a file with no annotation,
+or one naming an older version, reads as 0.77, and `version_form`'s hint
+and the language reference say so. `make publish V=0.77.0 GOV=0.77.0`
+still works with the version already in place: `npm version` runs with
+`--allow-same-version`, and the target commits only when the bump
+changed a file (`docs/release-and-tag.md`, "When `main` already names
+the version").
+
 ### A file states the version of the language it is written in
 
 LV1 of the language refinement plan, rulings 37 and 118 to 121, in both

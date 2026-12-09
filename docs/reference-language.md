@@ -3161,11 +3161,11 @@ to these readings.
 
 A file states its language version by declaring `%aontu`, a map whose
 `version` names a major and a minor release, as
-`%aontu = { version: "0.76" }` does. The example writes that map in the
+`%aontu = { version: "0.77" }` does. The example writes that map in the
 layout `aontu fmt` gives a map of one field:
 
 ```aontu
-%aontu = version: "0.76"
+%aontu = version: "0.77"
 port: 8080
 ```
 
@@ -3176,7 +3176,7 @@ port: 8080
 The engine reads each file's `%aontu` as the file wrote it, before
 anything evaluates. It reads the entry and every file the entry
 includes, each by its own declaration, wherever the file lands. A file
-that states no version, or a version older than 0.76, reads as 0.76.
+that states no version, or a version older than 0.77, reads as 0.77.
 
 The engine refuses a file whose version is newer than its own with
 `version_newer`, at the version string. It refuses a `%aontu` that
