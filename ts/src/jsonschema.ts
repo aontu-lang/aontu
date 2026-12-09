@@ -88,7 +88,7 @@ type Ctx = {
   lossy: SchemaLoss[]
   refs: {
     root: any, actx: AontuContext, defs: Map<string, Def>, names: Set<string>,
-    plain: Map<any, Plain>, inside: Def[], sealing: Set<Def>,
+    plain: Map<any, Plain>, inside: Def[], sealing: Set<Def>, anchored: boolean,
   }
   scratch?: boolean
 }
@@ -96,6 +96,24 @@ type Ctx = {
 
 function lose(ctx: Ctx, path: string[], construct: string, reason: string) {
   ctx.lossy.push({ path: pathText(path), construct, reason })
+}
+
+
+const READ_LOST = 'a path reads the value the data gives at its target, and JSON Schema reads only ' +
+  'what the target declares, so the two differ on data that gives the target a value of its own; ' +
+  'a name (%T) reads only what it declares'
+
+// The data gives the document's every key but a name's, and a key holding a constant only
+// that constant; anchored, vet --at reads a path against what the document declares.
+function loseRead(ctx: Ctx, path: string[], targets: string[]) {
+  const given = (t: string) => {
+    const target = t.split('\u0000')
+    return !ALIAS_NAME_RE.test(aliasPathSegment(target[0])) &&
+      true !== throughRider(targetValue(ctx.refs.root, target))?.isScalar
+  }
+  if (!ctx.refs.anchored && targets.some(given)) {
+    lose(ctx, path, 'reference', READ_LOST)
+  }
 }
 
 
@@ -723,6 +741,9 @@ function fromVal(ctx: Ctx, path: string[], v: any): any {
 
 
 function fromValRef(ctx: Ctx, path: string[], v: any): any {
+  if (null != v.through) {
+    loseRead(ctx, path, v.through)
+  }
   if (null == v.via) {
     return withRiders(fromValInner(ctx, path, v), v)
   }
@@ -768,6 +789,17 @@ function beside(ctx: Ctx, defs: Def[], out: any): any {
 }
 
 
+function targetValue(root: any, target: string[]): any {
+  let value: any = root
+  for (const seg of target) {
+    const node: any = throughRider(value)
+    value = true === node?.isMap ? node.peg[seg] :
+      true === node?.isConjunct ? declaration(node, seg) : undefined
+  }
+  return value
+}
+
+
 // The definition a target names, found as a recursion's walk finds it: an
 // alias by its name, any other target by its path; a taken name gains a number.
 function defOf(ctx: Ctx, target: string[]): Def | undefined {
@@ -777,12 +809,7 @@ function defOf(ctx: Ctx, target: string[]): Def | undefined {
   if (undefined !== known) {
     return known
   }
-  let value: any = refs.root
-  for (const seg of target) {
-    const node: any = throughRider(value)
-    value = true === node?.isMap ? node.peg[seg] :
-      true === node?.isConjunct ? declaration(node, seg) : undefined
-  }
+  const value = targetValue(refs.root, target)
   if (undefined === value) {
     return undefined
   }
@@ -1079,6 +1106,7 @@ function fromValInner(ctx: Ctx, path: string[], v: any): any {
   const target = heldTarget(v)
   const ref = undefined === target ? undefined : refTo(ctx, target)
   if (undefined !== ref) {
+    loseRead(ctx, path, [(target as string[]).join('\u0000')])
     return ref
   }
 
@@ -1371,6 +1399,7 @@ function sealedOut(ctx: Ctx, path: string[], r: any): any {
     return fromVal(ctx, path, r)
   }
   refs.sealing.add(def)
+  loseRead(ctx, path, [def.target.join('\u0000')])
   const own = plainOf(ctx, path, sealed)
   const out = own.text === plainOf(ctx, def.path, def.value).text ? refTo(ctx, def.target) :
     beside(ctx, [def], true === ctx.scratch ? own.schema :
@@ -1787,6 +1816,7 @@ export function jsonSchema(src: string, options?: SchemaOptions): SchemaReport {
     lossy: [],
     refs: {
       root, actx, defs: new Map(), names: new Set(), plain: new Map(), inside: [], sealing: new Set(),
+      anchored: null != opts.at && '' !== opts.at,
     },
   }
   const body = fromVal(ctx, anchor, node)

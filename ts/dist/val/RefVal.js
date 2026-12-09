@@ -737,6 +737,10 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     else if (undefined !== this.aliasKey) {
                         out.via = (0, rider_1.unionVia)(out.via, [this.aliasKey]);
                     }
+                    // A path reads what the data gives at its target (ruling 130).
+                    if (undefined === this.aliasKey) {
+                        out.through = (0, rider_1.unionVia)(out.through, [refpath.join('\u0000')]);
+                    }
                 }
             }
         }

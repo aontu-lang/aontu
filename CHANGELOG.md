@@ -8,6 +8,35 @@ each change affects.
 
 ## Unreleased
 
+### The JSON Schema export reports a path to a key the data can give
+
+**Breaking under `--strict`.** Ruling 130 (#1171), in both engines. A
+path reads the value the data gives at its target, so `vet` of
+`t: {x: number}`, `a: $.t` refuses `{"a": {"x": 1}, "t": {"x": 2}}`.
+The export wrote `a` as the schema `t` declares, a `$ref` or that schema
+in place, with the verdict `ok`, and the schema admits that data. Such a
+path is a `reference` loss now, reported at each place that reads it.
+The schema itself is unchanged: only the loss report and the verdict
+move.
+
+| Document | `--at` | Before | Now |
+|---|---|---|---|
+| `t: {x: number}`, `a: $.t` | none | `ok` | `lossy`, at `$.a` |
+| `t: {x: number}`, `a: [&: $.t]` | none | `ok` | `lossy`, at `$.a.&` |
+| `t: hide({x: number})`, `a: $.t` | none | `lossy`, at `$.t` | `lossy`, at `$.a` and `$.t` |
+| `T: {n?: $.T, v?: string}`, `t: $.T` | none | `ok` | `lossy`, at `$.T.n` and `$.t` |
+| `t: 1`, `a: $.t` | none | `ok` | the same |
+| `%T = {x: number}`, `a: %T` | none | `ok` | the same |
+| `x: {t: {y: number}, a: $.x.t}` | `x` | `ok` | the same |
+
+**An export with such a path exits 1 under `--strict` now.** A hidden
+key and a `type()` key are keys the data can give, as `vet` reads them.
+A name crosses exactly, since the data can't give one, and so does a
+path to a key that holds a constant, which the data can give no other
+value. `vet --at` reads every path against what the document declares,
+so an export anchored with `--at` reports none of these. To keep an
+export exact, write the target as a name or export it with `--at`.
+
 ### Two templates at one bag that share no value are the schema's error
 
 #1164, ruling 129. The definition. Both engines meet two templates where

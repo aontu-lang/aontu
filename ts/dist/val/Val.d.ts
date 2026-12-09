@@ -82,6 +82,7 @@ declare abstract class Val {
     genrec?: Val;
     genopts?: Record<string, any>;
     via?: string[];
+    through?: string[];
     identity?: Record<string, any[]>;
     reldecl?: DeclRecord;
     link?: string;
