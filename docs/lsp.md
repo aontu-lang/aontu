@@ -767,11 +767,12 @@ response (including an explicit `result: null` for `shutdown`).
 `lsp.Diagnostics` is built on `aontu.Check`, which lives in `package
 aontu` because it needs the engine's internal error positions. `Check`
 parses and unifies `src` and returns every problem (it does not stop at
-the first, and does not treat non-concrete values as errors). Each
+the first, and does not treat non-concrete values as errors); a
+document refused before it evaluates returns the refusal alone. Each
 `Problem` carries a source **byte offset** (`Pos`, or `-1`), the byte
-`Len` of the offending value's canon, the error code (`Why`), and the
-`Message`. The `lsp` package converts byte offsets to LSP line/UTF-16
-positions.
+`Len` of the offending value's canon (`-1` for a refusal, which spans
+no value), the error code (`Why`), and the `Message`. The `lsp`
+package converts byte offsets to LSP line/UTF-16 positions.
 
 
 ## Protocol surface

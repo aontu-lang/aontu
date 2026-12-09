@@ -18,10 +18,11 @@ refusals are a syntax error, an include not found or not readable, a
 language version the engine can't read (`version_newer`,
 `version_form`), an include the trust contract denies, and the other
 refusals of the parse. TypeScript sent the coded one with the message
-`Cannot resolve value: nil` and a hint, and, for all but a merge
-conflict, a second with code `parse` at the document's start. Go sent
-the coded one alone, at the document's start, with the CLI's whole
-text, frame and all.
+`Cannot resolve value: nil` and a hint, and a second with code `parse`
+at the document's start for every refusal but the two the engine makes
+before it parses, a merge conflict marker and nesting too deep to read.
+Go sent the coded one alone, at the document's start, with the CLI's
+whole text, frame and all.
 
 A refusal inside an included file stands at the `@` of the include the
 document writes, where TypeScript placed it at the included file's row
