@@ -1095,6 +1095,19 @@ w: y: {p:2, r:6}
 {"w":{"x":{"p":1,"r":5},"y":{"p":2,"r":6}}}
 ```
 
+**Two templates at one bag share a value.** Where two templates that
+meet at one bag share none, the schema is an error whatever the data
+holds: `a: [&: integer] & [&: string]` is an error even for a document
+whose `a` has no element. A template whose own terms conflict,
+`[&: integer & string]`, meets only an element, so a bag with none
+stands, and the same holds for one met with a template written alike or
+beside a bare `close()`. In the definition, `meetSpread` in
+[`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean) marks the conflict
+the meet of two templates finds with the rider `failed`, `Val.metClash`
+in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) reads the
+mark as the schema's error, and `keepsTmpl` leaves as written the two
+templates neither port meets.
+
 A spread is the `spread` of a map or list term in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean), and `admits_map_iff` and `admits_list_iff` in [`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean) hold every member to it, the declared keys and positions included; the computed meet folds it into them by `foldSpread`.
 
 In the definition, `key(0)` in a spread is the term `key`, which the

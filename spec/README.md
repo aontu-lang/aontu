@@ -208,10 +208,19 @@ not yet built, or, where neither owns it, on the issue that tracks it:
   carry no seal here, so a member takes a key the template doesn't
   declare, where both ports seal it, as the definition does for the
   same body written in place (#1169);
-- two templates at one bag that share no value,
-  `[&: integer] & [&: string]`: the bag with no member is `valid` here
-  and generates empty, where both ports refuse the schema with
-  `scalar-type` (#1164);
+- a template that is a conflict in itself beside a template written
+  `any`, `[&: any] & [&: integer & string]`, or beside one that reads
+  its member's place, which the reading leaves as `any`: the conflict
+  is read here only against an element, where both ports meet the two
+  templates and refuse the schema (#1218);
+- two sizes no length meets, `len(1) & len(2)`, which the meet leaves
+  as written, so a list is `invalid` here and two templates that hold
+  them meet with no conflict, where both ports refuse the schema with
+  `constraint` (#1219);
+- a list's template that is a relative path to a key, `[&: .x]`: the
+  schema's `error` here, as a map's is in all three, where both ports
+  admit the list with no element and refuse an element with `no_path`
+  (#1220);
 - a link beside `unique()` or `len()`, which the meet leaves as
   written: `Val.edges` reads no edge from it in the form `outputG`
   judges, where both ports write one (#1132);

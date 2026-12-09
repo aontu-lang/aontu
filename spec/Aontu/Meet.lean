@@ -1191,11 +1191,250 @@ theorem admits_meetDecls {m : Val → Val → Val}
       · rintro ⟨h₁, h₂⟩
         exact ⟨h₁, fun o'' v'' hm' => h₂ o'' v'' (List.mem_cons_of_mem _ hm')⟩
 
+/-! ## Terms written alike -/
+
+mutual
+/-- Whether two terms are written alike, letter for letter. -/
+def Val.beq : Val → Val → Bool
+  | .integer, .integer | .float, .float | .biginteger, .biginteger | .bigdecimal, .bigdecimal
+  | .number, .number | .string, .string | .anyString, .anyString | .boolean, .boolean
+  | .pathKind, .pathKind | .mapKind, .mapKind | .listKind, .listKind | .hole, .hole
+  | .any, .any | .absent, .absent | .nil, .nil | .nothing, .nothing => true
+  | .lit s, .lit t => decide (s = t)
+  | .addr a, .addr b => decide (a = b)
+  | .min a, .min b => decide (a = b)
+  | .max a, .max b => decide (a = b)
+  | .above a, .above b => decide (a = b)
+  | .beneath a, .beneath b => decide (a = b)
+  | .neq a, .neq b => decide (a = b)
+  | .mulof a, .mulof b => decide (a = b)
+  | .len c, .len d => c.beq d
+  | .unique a, .unique b => decide (a = b)
+  | .re a, .re b => decide (a = b)
+  | .format a, .format b => decide (a = b)
+  | .grammar a, .grammar b => decide (a = b)
+  | .map fs s c, .map fs' s' c' => beqFields fs fs' && beqSpread s s' && decide (c = c')
+  | .list is s c, .list is' s' c' => beqItems is is' && beqSpread s s' && decide (c = c')
+  | .or as, .or bs => beqArms as bs
+  | .pref r x, .pref r' y => decide (r = r') && x.beq y
+  | .meet a b, .meet c d => a.beq c && b.beq d
+  | .alias n, .alias m => decide (n = m)
+  | .path p, .path q => decide (p = q)
+  | .nof n cs, .nof n' cs' => n.beq n' && beqItems cs cs'
+  | .must c m, .must c' m' => c.beq c' && decide (m = m')
+  | .when c t e, .when c' t' e' => c.beq c' && t.beq t' && beqSpread e e'
+  | .contains c n, .contains c' n' => c.beq c' && n.beq n'
+  | .rest t cs, .rest t' cs' => t.beq t' && beqCovers cs cs'
+  | .select s as d, .select s' as' d' => s.beq s' && beqPairs as as' && beqSpread d d'
+  | .filter s c, .filter s' c' => s.beq s' && c.beq c'
+  | .ride k v r, .ride k' v' r' => decide (k = k') && v.beq v' && decide (r = r')
+  | .link v t, .link v' t' => v.beq v' && t.beq t'
+  | .key, .key => true
+  | .keyUp m, .keyUp n => decide (m = n)
+  | .call f args, .call g bs => decide (f = g) && beqItems args bs
+  | _, _ => false
+termination_by structural a _ => a
+
+def beqFields : List (String × Bool × Val) → List (String × Bool × Val) → Bool
+  | [], [] => true
+  | (k, o, v) :: fs, (k', o', v') :: fs' => decide (k = k') && decide (o = o') && v.beq v' && beqFields fs fs'
+  | _, _ => false
+termination_by structural fs _ => fs
+
+def beqItems : List Val → List Val → Bool
+  | [], [] => true
+  | v :: vs, w :: ws => v.beq w && beqItems vs ws
+  | _, _ => false
+termination_by structural vs _ => vs
+
+def beqSpread : Option Val → Option Val → Bool
+  | none, none => true
+  | some s, some t => s.beq t
+  | _, _ => false
+termination_by structural s _ => s
+
+def beqPairs : List (Val × Val) → List (Val × Val) → Bool
+  | [], [] => true
+  | (p, r) :: ps, (p', r') :: ps' => p.beq p' && r.beq r' && beqPairs ps ps'
+  | _, _ => false
+termination_by structural ps _ => ps
+
+def beqCovers : List Cover → List Cover → Bool
+  | [], [] => true
+  | (c, k, m) :: cs, (c', k', m') :: cs' =>
+    beqSpread c c' && beqSpread k k' && beqSpread m m' && beqCovers cs cs'
+  | _, _ => false
+termination_by structural cs _ => cs
+
+def beqArms : List (ℕ × Val) → List (ℕ × Val) → Bool
+  | [], [] => true
+  | (r, a) :: as, (r', b) :: bs => decide (r = r') && a.beq b && beqArms as bs
+  | _, _ => false
+termination_by structural as _ => as
+end
+
+mutual
+/-- Every term is written alike itself, so no constructor of `Val` lacks
+its own case in `Val.beq`. -/
+theorem Val.beq_refl : (v : Val) → v.beq v = true
+  | .integer | .float | .biginteger | .bigdecimal | .number | .string | .anyString | .boolean
+  | .mapKind | .listKind | .pathKind | .any | .nil | .absent | .nothing | .key | .hole => rfl
+  | .lit s => by show decide (s = s) = true; simp
+  | .addr a => by show decide (a = a) = true; simp
+  | .min b => by show decide (b = b) = true; simp
+  | .max b => by show decide (b = b) = true; simp
+  | .above b => by show decide (b = b) = true; simp
+  | .beneath b => by show decide (b = b) = true; simp
+  | .neq b => by show decide (b = b) = true; simp
+  | .mulof d => by show decide (d = d) = true; simp
+  | .unique k => by show decide (k = k) = true; simp
+  | .re p => by show decide (p = p) = true; simp
+  | .format g => by show decide (g = g) = true; simp
+  | .grammar g => by show decide (g = g) = true; simp
+  | .alias n => by show decide (n = n) = true; simp
+  | .path p => by show decide (p = p) = true; simp
+  | .keyUp n => by show decide (n = n) = true; simp
+  | .len c => by show c.beq c = true; exact Val.beq_refl c
+  | .map fs s c => by
+    show (beqFields fs fs && beqSpread s s && decide (c = c)) = true
+    simp [beqFields_refl fs, beqSpread_refl s]
+  | .list is s c => by
+    show (beqItems is is && beqSpread s s && decide (c = c)) = true
+    simp [beqItems_refl is, beqSpread_refl s]
+  | .or as => by show beqArms as as = true; exact beqArms_refl as
+  | .pref r x => by show (decide (r = r) && x.beq x) = true; simp [Val.beq_refl x]
+  | .meet a b => by show (a.beq a && b.beq b) = true; simp [Val.beq_refl a, Val.beq_refl b]
+  | .nof n cs => by show (n.beq n && beqItems cs cs) = true; simp [Val.beq_refl n, beqItems_refl cs]
+  | .must c m => by show (c.beq c && decide (m = m)) = true; simp [Val.beq_refl c]
+  | .when c t e => by
+    show (c.beq c && t.beq t && beqSpread e e) = true
+    simp [Val.beq_refl c, Val.beq_refl t, beqSpread_refl e]
+  | .contains c n => by show (c.beq c && n.beq n) = true; simp [Val.beq_refl c, Val.beq_refl n]
+  | .rest t cs => by show (t.beq t && beqCovers cs cs) = true; simp [Val.beq_refl t, beqCovers_refl cs]
+  | .select s as d => by
+    show (s.beq s && beqPairs as as && beqSpread d d) = true
+    simp [Val.beq_refl s, beqPairs_refl as, beqSpread_refl d]
+  | .filter s c => by show (s.beq s && c.beq c) = true; simp [Val.beq_refl s, Val.beq_refl c]
+  | .ride k v r => by
+    show (decide (k = k) && v.beq v && decide (r = r)) = true
+    simp [Val.beq_refl v]
+  | .link v t => by show (v.beq v && t.beq t) = true; simp [Val.beq_refl v, Val.beq_refl t]
+  | .call f args => by show (decide (f = f) && beqItems args args) = true; simp [beqItems_refl args]
+termination_by structural v => v
+
+theorem beqFields_refl : (fs : List (String × Bool × Val)) → beqFields fs fs = true
+  | [] => rfl
+  | (k, o, v) :: fs => by
+    show (decide (k = k) && decide (o = o) && v.beq v && beqFields fs fs) = true
+    simp [Val.beq_refl v, beqFields_refl fs]
+termination_by structural fs => fs
+
+theorem beqItems_refl : (vs : List Val) → beqItems vs vs = true
+  | [] => rfl
+  | v :: vs => by show (v.beq v && beqItems vs vs) = true; simp [Val.beq_refl v, beqItems_refl vs]
+termination_by structural vs => vs
+
+theorem beqSpread_refl : (s : Option Val) → beqSpread s s = true
+  | none => rfl
+  | some s => by show s.beq s = true; exact Val.beq_refl s
+termination_by structural s => s
+
+theorem beqPairs_refl : (ps : List (Val × Val)) → beqPairs ps ps = true
+  | [] => rfl
+  | (p, r) :: ps => by
+    show (p.beq p && r.beq r && beqPairs ps ps) = true
+    simp [Val.beq_refl p, Val.beq_refl r, beqPairs_refl ps]
+termination_by structural ps => ps
+
+theorem beqCovers_refl : (cs : List (Option Val × Option Val × Option Val)) → beqCovers cs cs = true
+  | [] => rfl
+  | (c, k, m) :: cs => by
+    show (beqSpread c c && beqSpread k k && beqSpread m m && beqCovers cs cs) = true
+    simp [beqSpread_refl c, beqSpread_refl k, beqSpread_refl m, beqCovers_refl cs]
+termination_by structural cs => cs
+
+theorem beqArms_refl : (as : List (ℕ × Val)) → beqArms as as = true
+  | [] => rfl
+  | (r, a) :: as => by
+    show (decide (r = r) && a.beq a && beqArms as as) = true
+    simp [Val.beq_refl a, beqArms_refl as]
+termination_by structural as => as
+end
+
+/-! ## Templates that meet -/
+
+mutual
+/-- Whether a term holds a conflict a meet found: a `nil` or `failed`
+in it, in a member, an element or a template it holds, or in every arm
+of a disjunction it is. A written `nil` stands (`Val.void`). -/
+def Val.clashed : Val → Bool
+  | .nil => true
+  | .map fs spread _ => clashedFields fs || clashedSpread spread
+  | .list items spread _ => clashedItems items || clashedSpread spread
+  | .or arms => clashedArms arms
+  | .pref _ x => x.clashed
+  | .meet a b => a.clashed || b.clashed
+  | .ride .void _ _ => false
+  | .ride .failed _ _ => true
+  | .ride _ v _ => v.clashed
+  | .link v _ => v.clashed
+  | _ => false
+
+def clashedFields : List (String × Bool × Val) → Bool
+  | [] => false
+  | (_, _, v) :: fs => v.clashed || clashedFields fs
+
+def clashedItems : List Val → Bool
+  | [] => false
+  | v :: vs => v.clashed || clashedItems vs
+
+def clashedArms : List (ℕ × Val) → Bool
+  | [] => true
+  | (_, a) :: arms => a.clashed && clashedArms arms
+
+def clashedSpread : Option Val → Bool
+  | none => false
+  | some t => t.clashed
+end
+
+/-- The terms of a meet, as written. -/
+def meetTerms : Val → List Val
+  | .meet a b => meetTerms a ++ meetTerms b
+  | v => [v]
+
+/-- The terms left once one written alike to `a` is taken out. -/
+def takeTerm (a : Val) : List Val → Option (List Val)
+  | [] => none
+  | b :: bs => if a.beq b then some bs else (takeTerm a bs).map (b :: ·)
+
+/-- Whether two lists of terms are written alike, in some order. -/
+def sameTerms : List Val → List Val → Bool
+  | [], bs => bs.isEmpty
+  | a :: as, bs =>
+    match takeTerm a bs with
+    | some bs' => sameTerms as bs'
+    | none => false
+
+/-- Whether two templates whose meet found a conflict stay as written.
+Both ports meet two templates only where their texts differ, the terms
+of each in any order, and meet none with the `any` the reading leaves
+for a bare `close()` or a template that reads its member, so a template
+that is a conflict in itself is read only against a member there
+(ruling 129). -/
+def keepsTmpl (m : Val → Val → Val) (t₁ t₂ : Val) : Bool :=
+  (m t₁ t₂).clashed && (t₁.isAny || t₂.isAny || sameTerms (meetTerms t₁) (meetTerms t₂))
+
 /-- The spread of a meet: the meet of the spreads, or the one there is.
 Two spreads either of which reads a member's key stay as written, since
-the meet of a `key` is known only under the key. -/
+the meet of a `key` is known only under the key, and so do two whose
+meet found a conflict the ports do not (`keepsTmpl`). A conflict the
+meet of two others found rides `failed`, which the verdict reads as the
+schema's error (`Val.metClash`); one the reading left in a lone template
+is no such conflict. -/
 def meetSpread (m : Val → Val → Val) : Option Val → Option Val → Option Val
-  | some t₁, some t₂ => some (if t₁.keyed || t₂.keyed || (m t₁ t₂).keyed then .meet t₁ t₂ else m t₁ t₂)
+  | some t₁, some t₂ =>
+    some (if t₁.keyed || t₂.keyed || (m t₁ t₂).keyed || keepsTmpl m t₁ t₂ then .meet t₁ t₂
+      else if (m t₁ t₂).clashed then (m t₁ t₂).failedOf else m t₁ t₂)
   | some t, none => some t
   | none, some t => some t
   | none, none => none
@@ -1218,8 +1457,13 @@ theorem meetSpread_admits {m : Val → Val → Val}
         exact admits_meet_iff
       · rename_i hk
         simp only [Bool.or_eq_true, not_or, Bool.not_eq_true] at hk
-        rw [Val.atKey_of_keyed k hk.2, Val.atKey_of_keyed k hk.1.1, Val.atKey_of_keyed k hk.1.2]
-        exact hm _ _ _
+        rw [Val.atKey_of_keyed k hk.1.1.1, Val.atKey_of_keyed k hk.1.1.2]
+        split
+        · simp only [Val.failedOf, Val.atKey]
+          rw [Val.atKey_of_keyed k hk.1.2]
+          exact ⟨fun h => by cases h with | ride h => exact (hm _ _ _).mp h, fun h => .ride ((hm _ _ _).mpr h)⟩
+        · rw [Val.atKey_of_keyed k hk.1.2]
+          exact hm _ _ _
 
 theorem meetSpread_none {m : Val → Val → Val} {s₁ s₂ : Option Val} :
     meetSpread m s₁ s₂ = none ↔ s₁ = none ∧ s₂ = none := by
@@ -2618,176 +2862,6 @@ theorem admits_nil_right (a : Val) (j : Data) :
 end
 
 /-! ## The meet -/
-
-/-! ## Terms written alike -/
-
-mutual
-/-- Whether two terms are written alike, letter for letter. -/
-def Val.beq : Val → Val → Bool
-  | .integer, .integer | .float, .float | .biginteger, .biginteger | .bigdecimal, .bigdecimal
-  | .number, .number | .string, .string | .anyString, .anyString | .boolean, .boolean
-  | .pathKind, .pathKind | .mapKind, .mapKind | .listKind, .listKind | .hole, .hole
-  | .any, .any | .absent, .absent | .nil, .nil | .nothing, .nothing => true
-  | .lit s, .lit t => decide (s = t)
-  | .addr a, .addr b => decide (a = b)
-  | .min a, .min b => decide (a = b)
-  | .max a, .max b => decide (a = b)
-  | .above a, .above b => decide (a = b)
-  | .beneath a, .beneath b => decide (a = b)
-  | .neq a, .neq b => decide (a = b)
-  | .mulof a, .mulof b => decide (a = b)
-  | .len c, .len d => c.beq d
-  | .unique a, .unique b => decide (a = b)
-  | .re a, .re b => decide (a = b)
-  | .format a, .format b => decide (a = b)
-  | .grammar a, .grammar b => decide (a = b)
-  | .map fs s c, .map fs' s' c' => beqFields fs fs' && beqSpread s s' && decide (c = c')
-  | .list is s c, .list is' s' c' => beqItems is is' && beqSpread s s' && decide (c = c')
-  | .or as, .or bs => beqArms as bs
-  | .pref r x, .pref r' y => decide (r = r') && x.beq y
-  | .meet a b, .meet c d => a.beq c && b.beq d
-  | .alias n, .alias m => decide (n = m)
-  | .path p, .path q => decide (p = q)
-  | .nof n cs, .nof n' cs' => n.beq n' && beqItems cs cs'
-  | .must c m, .must c' m' => c.beq c' && decide (m = m')
-  | .when c t e, .when c' t' e' => c.beq c' && t.beq t' && beqSpread e e'
-  | .contains c n, .contains c' n' => c.beq c' && n.beq n'
-  | .rest t cs, .rest t' cs' => t.beq t' && beqCovers cs cs'
-  | .select s as d, .select s' as' d' => s.beq s' && beqPairs as as' && beqSpread d d'
-  | .filter s c, .filter s' c' => s.beq s' && c.beq c'
-  | .ride k v r, .ride k' v' r' => decide (k = k') && v.beq v' && decide (r = r')
-  | .link v t, .link v' t' => v.beq v' && t.beq t'
-  | .key, .key => true
-  | .keyUp m, .keyUp n => decide (m = n)
-  | .call f args, .call g bs => decide (f = g) && beqItems args bs
-  | _, _ => false
-termination_by structural a _ => a
-
-def beqFields : List (String × Bool × Val) → List (String × Bool × Val) → Bool
-  | [], [] => true
-  | (k, o, v) :: fs, (k', o', v') :: fs' => decide (k = k') && decide (o = o') && v.beq v' && beqFields fs fs'
-  | _, _ => false
-termination_by structural fs _ => fs
-
-def beqItems : List Val → List Val → Bool
-  | [], [] => true
-  | v :: vs, w :: ws => v.beq w && beqItems vs ws
-  | _, _ => false
-termination_by structural vs _ => vs
-
-def beqSpread : Option Val → Option Val → Bool
-  | none, none => true
-  | some s, some t => s.beq t
-  | _, _ => false
-termination_by structural s _ => s
-
-def beqPairs : List (Val × Val) → List (Val × Val) → Bool
-  | [], [] => true
-  | (p, r) :: ps, (p', r') :: ps' => p.beq p' && r.beq r' && beqPairs ps ps'
-  | _, _ => false
-termination_by structural ps _ => ps
-
-def beqCovers : List Cover → List Cover → Bool
-  | [], [] => true
-  | (c, k, m) :: cs, (c', k', m') :: cs' =>
-    beqSpread c c' && beqSpread k k' && beqSpread m m' && beqCovers cs cs'
-  | _, _ => false
-termination_by structural cs _ => cs
-
-def beqArms : List (ℕ × Val) → List (ℕ × Val) → Bool
-  | [], [] => true
-  | (r, a) :: as, (r', b) :: bs => decide (r = r') && a.beq b && beqArms as bs
-  | _, _ => false
-termination_by structural as _ => as
-end
-
-mutual
-/-- Every term is written alike itself, so no constructor of `Val` lacks
-its own case in `Val.beq`. -/
-theorem Val.beq_refl : (v : Val) → v.beq v = true
-  | .integer | .float | .biginteger | .bigdecimal | .number | .string | .anyString | .boolean
-  | .mapKind | .listKind | .pathKind | .any | .nil | .absent | .nothing | .key | .hole => rfl
-  | .lit s => by show decide (s = s) = true; simp
-  | .addr a => by show decide (a = a) = true; simp
-  | .min b => by show decide (b = b) = true; simp
-  | .max b => by show decide (b = b) = true; simp
-  | .above b => by show decide (b = b) = true; simp
-  | .beneath b => by show decide (b = b) = true; simp
-  | .neq b => by show decide (b = b) = true; simp
-  | .mulof d => by show decide (d = d) = true; simp
-  | .unique k => by show decide (k = k) = true; simp
-  | .re p => by show decide (p = p) = true; simp
-  | .format g => by show decide (g = g) = true; simp
-  | .grammar g => by show decide (g = g) = true; simp
-  | .alias n => by show decide (n = n) = true; simp
-  | .path p => by show decide (p = p) = true; simp
-  | .keyUp n => by show decide (n = n) = true; simp
-  | .len c => by show c.beq c = true; exact Val.beq_refl c
-  | .map fs s c => by
-    show (beqFields fs fs && beqSpread s s && decide (c = c)) = true
-    simp [beqFields_refl fs, beqSpread_refl s]
-  | .list is s c => by
-    show (beqItems is is && beqSpread s s && decide (c = c)) = true
-    simp [beqItems_refl is, beqSpread_refl s]
-  | .or as => by show beqArms as as = true; exact beqArms_refl as
-  | .pref r x => by show (decide (r = r) && x.beq x) = true; simp [Val.beq_refl x]
-  | .meet a b => by show (a.beq a && b.beq b) = true; simp [Val.beq_refl a, Val.beq_refl b]
-  | .nof n cs => by show (n.beq n && beqItems cs cs) = true; simp [Val.beq_refl n, beqItems_refl cs]
-  | .must c m => by show (c.beq c && decide (m = m)) = true; simp [Val.beq_refl c]
-  | .when c t e => by
-    show (c.beq c && t.beq t && beqSpread e e) = true
-    simp [Val.beq_refl c, Val.beq_refl t, beqSpread_refl e]
-  | .contains c n => by show (c.beq c && n.beq n) = true; simp [Val.beq_refl c, Val.beq_refl n]
-  | .rest t cs => by show (t.beq t && beqCovers cs cs) = true; simp [Val.beq_refl t, beqCovers_refl cs]
-  | .select s as d => by
-    show (s.beq s && beqPairs as as && beqSpread d d) = true
-    simp [Val.beq_refl s, beqPairs_refl as, beqSpread_refl d]
-  | .filter s c => by show (s.beq s && c.beq c) = true; simp [Val.beq_refl s, Val.beq_refl c]
-  | .ride k v r => by
-    show (decide (k = k) && v.beq v && decide (r = r)) = true
-    simp [Val.beq_refl v]
-  | .link v t => by show (v.beq v && t.beq t) = true; simp [Val.beq_refl v, Val.beq_refl t]
-  | .call f args => by show (decide (f = f) && beqItems args args) = true; simp [beqItems_refl args]
-termination_by structural v => v
-
-theorem beqFields_refl : (fs : List (String × Bool × Val)) → beqFields fs fs = true
-  | [] => rfl
-  | (k, o, v) :: fs => by
-    show (decide (k = k) && decide (o = o) && v.beq v && beqFields fs fs) = true
-    simp [Val.beq_refl v, beqFields_refl fs]
-termination_by structural fs => fs
-
-theorem beqItems_refl : (vs : List Val) → beqItems vs vs = true
-  | [] => rfl
-  | v :: vs => by show (v.beq v && beqItems vs vs) = true; simp [Val.beq_refl v, beqItems_refl vs]
-termination_by structural vs => vs
-
-theorem beqSpread_refl : (s : Option Val) → beqSpread s s = true
-  | none => rfl
-  | some s => by show s.beq s = true; exact Val.beq_refl s
-termination_by structural s => s
-
-theorem beqPairs_refl : (ps : List (Val × Val)) → beqPairs ps ps = true
-  | [] => rfl
-  | (p, r) :: ps => by
-    show (p.beq p && r.beq r && beqPairs ps ps) = true
-    simp [Val.beq_refl p, Val.beq_refl r, beqPairs_refl ps]
-termination_by structural ps => ps
-
-theorem beqCovers_refl : (cs : List (Option Val × Option Val × Option Val)) → beqCovers cs cs = true
-  | [] => rfl
-  | (c, k, m) :: cs => by
-    show (beqSpread c c && beqSpread k k && beqSpread m m && beqCovers cs cs) = true
-    simp [beqSpread_refl c, beqSpread_refl k, beqSpread_refl m, beqCovers_refl cs]
-termination_by structural cs => cs
-
-theorem beqArms_refl : (as : List (ℕ × Val)) → beqArms as as = true
-  | [] => rfl
-  | (r, a) :: as => by
-    show (decide (r = r) && a.beq a && beqArms as as) = true
-    simp [Val.beq_refl a, beqArms_refl as]
-termination_by structural as => as
-end
 
 /-- A term met with a meet, `a & (b₁ & b₂)`: `a` meets `b₁`, and where
 that combined or refused something, the result meets `b₂`. Where it
