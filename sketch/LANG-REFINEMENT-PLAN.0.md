@@ -2849,11 +2849,13 @@ LV1 was built, and ruled the same day in one question dialog.
     `{ version: "x.y" }`. The others were one code, `version`, or two
     named after the declaration, `aontu_version` and `aontu_form`.
 120. **What `%aontu` is.** Ruled: a declaration the engine also
-    reads. A reference reads the map, other fields are allowed and
-    ignored, and an included file's `%aontu` lands with its names, so
-    two files of different versions spliced into one map clash. The
-    recommendation was the annotation alone, read before evaluation,
-    applying only to its own file and refused anywhere else.
+    reads. A reference reads the map, and other fields are allowed and
+    ignored. The question said two files of different versions spliced
+    into one map would clash; they don't, since each file reads its own
+    declarations, as two spliced files that both declare `%A` already
+    do in both engines. The recommendation was the annotation alone,
+    read before evaluation, applying only to its own file and refused
+    anywhere else.
 121. **A version older than the baseline.** Ruled: read as the
     baseline, as a file with no annotation is. The recommendation was
     to refuse it, since annotations begin at the baseline.
