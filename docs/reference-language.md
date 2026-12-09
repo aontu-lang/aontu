@@ -7631,6 +7631,16 @@ constraints, defaults, and open disjunctions. Rules:
   `bigdecimal`, `string`, `boolean`.
 - Conjunction: `a&b` (for example `number&"A"`). Disjunction: `a|b`
   (for example `1|2`, `string|number`). Preference: `*x` (for example `*1|number`).
+- **A sum that waits keeps its grouping.** `+` renders as `a+b`, and an
+  operand whose own rendering holds `&` or `|` outside its brackets and
+  strings takes parentheses, since `+` binds tighter than both:
+  `x: "a" + (string & len(3))` canons as
+  `{"x":"a"+(string&len(integer&min(3)&max(3)))}`, and
+  `x: ("a" + string) & len(3)` as
+  `{"x":"a"+string&len(integer&min(3)&max(3))}`. A sum on the right takes
+  parentheses too, because `+` chains left to right and `1+(2+"a")` is
+  `"12a"` where `1+2+"a"` is `"3a"`. So the canon reparses to the value
+  it came from, and two such documents have two hashes.
 - **A conjunction's terms render in one order whatever order they were
   met in**: by the rank the engine gives each kind of term, and terms of
   one rank in code-point order of their rendering. `number & match(…)`

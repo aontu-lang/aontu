@@ -179,9 +179,46 @@ class PlusOpVal extends OpBaseVal {
 
 
   get canon() {
-    return this.peg[0]?.canon + '+' + this.peg[1]?.canon
+    return operandCanon(this.peg[0], false) + '+' + operandCanon(this.peg[1], true)
   }
 
+}
+
+
+// A sum on the right is grouped too: `+` reads from the left, and
+// `1+(2+"a")` is `"12a"` where `1+2+"a"` is `"3a"`.
+function operandCanon(v: Val, right: boolean): string {
+  const text = v.canon
+  return bindsLooser(text, right) ? '(' + text + ')' : text
+}
+
+
+const EXPONENT_SIGN = /(?:^|[-+*&|])\d+(?:\.\d+)?e$/
+
+
+// Whether a canon writes `&` or `|`, or on the right `+`, outside its
+// brackets and strings.
+function bindsLooser(text: string, right: boolean): boolean {
+  let depth = 0
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if ('"' === c) {
+      for (i++; i < text.length && '"' !== text[i]; i++) {
+        i += '\\' === text[i] ? 1 : 0
+      }
+    }
+    else if ('([{'.includes(c)) {
+      depth++
+    }
+    else if (')]}'.includes(c)) {
+      depth--
+    }
+    else if (0 === depth && ('&' === c || '|' === c ||
+      (right && '+' === c && !EXPONENT_SIGN.test(text.slice(0, i))))) {
+      return true
+    }
+  }
+  return false
 }
 
 

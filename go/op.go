@@ -5,6 +5,7 @@ package aontu
 import (
 	"math"
 	"math/big"
+	"regexp"
 	"strconv"
 )
 
@@ -24,7 +25,43 @@ func (o *PlusOpVal) superior() Val { return top() }
 func (o *PlusOpVal) cjo() int { return 48000 }
 
 func (o *PlusOpVal) Canon() string {
-	return o.peg[0].Canon() + "+" + o.peg[1].Canon()
+	return operandCanon(o.peg[0], false) + "+" + operandCanon(o.peg[1], true)
+}
+
+// A sum on the right is grouped too: `+` reads from the left, and
+// `1+(2+"a")` is `"12a"` where `1+2+"a"` is `"3a"`.
+func operandCanon(v Val, right bool) string {
+	text := v.Canon()
+	if bindsLooser(text, right) {
+		return "(" + text + ")"
+	}
+	return text
+}
+
+var exponentSign = regexp.MustCompile(`(?:^|[-+*&|])\d+(?:\.\d+)?e$`)
+
+// bindsLooser is whether a canon writes `&` or `|`, or on the right `+`,
+// outside its brackets and strings.
+func bindsLooser(text string, right bool) bool {
+	depth := 0
+	for i := 0; i < len(text); i++ {
+		switch c := text[i]; {
+		case '"' == c:
+			for i++; i < len(text) && '"' != text[i]; i++ {
+				if '\\' == text[i] {
+					i++
+				}
+			}
+		case '(' == c || '[' == c || '{' == c:
+			depth++
+		case ')' == c || ']' == c || '}' == c:
+			depth--
+		case 0 == depth && ('&' == c || '|' == c ||
+			(right && '+' == c && !exponentSign.MatchString(text[:i]))):
+			return true
+		}
+	}
+	return false
 }
 
 func (o *PlusOpVal) Gen(ctx *Ctx) (any, error) {
