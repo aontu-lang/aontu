@@ -56,6 +56,7 @@ refuse-number	errc	v: semver(1)	func_arg
 refuse-boolean	errc	v: semver(true)	func_arg
 refuse-constraint-argument	errc	v: semver(min(1))	invalid-arg
 refuse-disjunct-argument	errc	v: semver("1.0.0" | "2.0.0")	invalid-arg
+refuse-conflicted-argument	errc	v: semver("1.2.3" & "1.2.4")	scalar_value
 refuse-two	errc	v: semver("1.2.3", "1.2.4")	func_arity
 refuse-message-hint	err	v: semver("1.2.3-a..b")	This text is not a semver, so the call cannot make one:
 
@@ -121,6 +122,7 @@ sort-precedence	gens	v: sort([semver("1.0.0"), semver("1.0.0-beta.11"), semver("
 sort-numeric	gens	v: sort([semver("1.10.0"), semver("1.9.0"), semver("10.0.0"), semver("2.0.0")])	{"v":["1.9.0","1.10.0","2.0.0","10.0.0"]}
 least-greatest	gens	low: least([semver("1.10.0"), semver("1.9.0"), semver("1.10.0-rc.1")]), top: greatest([semver("1.9.0"), semver("1.10.0-rc.1"), semver("1.10.0")])	{"low":"1.9.0","top":"1.10.0"}
 greatest-mixed-refused	errc	top: greatest([semver("1.9.0"), 2])	invalid-arg
+greatest-map-refused	errc	top: greatest([semver("1.9.0"), {a: 1}])	invalid-arg
 
 # --- Build metadata --------------------------------------------------
 build-unequal	errc	v: semver("1.2.3+a") & semver("1.2.3+b")	scalar_value
@@ -159,6 +161,8 @@ describe-kind	describe	v: semver	0:0	{"canon":"semver","descriptions":[],"kind":
 query-canon	query	v: semver("1.2.3")	$.v	{"opts":{"view":"canon"},"out":"semver(\\"1.2.3\\")"}
 query-json	query	v: semver("1.2.3")	$.v	{"opts":{},"out":"\\"1.2.3\\""}
 subsume-kind-value	subsume	v: semver	v: semver("1.2.3")	{"findings":[],"verdict":"subsumes"}
+subsume-kind-bound	subsume	v: semver	v: semver & min(semver("1.0.0"))	{"findings":[],"verdict":"subsumes"}
+subsume-kind-lone-bound	subsume	v: semver	v: min(semver("1.0.0"))	{"findings":[],"verdict":"subsumes"}
 subsume-value-kind	subsume	v: semver("1.2.3")	v: semver	{"findings":[{"actual":"semver","class":"compat","code":"compat_narrowed","expected":"semver(\\"1.2.3\\")","message":"a concrete value subsumes only itself","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":6,"role":"general","row":1,"src":"semver","value":"semver(\\"1.2.3\\")"},{"col":4,"file":"specific","len":6,"role":"specific","row":1,"src":"semver","value":"semver"}]}],"verdict":"does_not_subsume"}
 subsume-bound-value	subsume	v: semver & min(semver("1.0.0"))	v: semver("1.10.0")	{"findings":[],"verdict":"subsumes"}
 subsume-bounds	subsume	v: semver & min(semver("1.9.0"))	v: semver & min(semver("1.10.0"))	{"findings":[],"verdict":"subsumes"}
