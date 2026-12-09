@@ -4723,12 +4723,14 @@ until the phase that encodes it lands.
    a value carries the targets of the paths it was read through (the
    rider `through`), and the export reports a `reference` loss at each
    place that reads one (`loseRead` in `ts/src/jsonschema.ts` and
-   `go/jsonschema.go`). A target that holds a constant crosses exactly,
-   since the data can give it no other value, and so does every path in
-   an export anchored with `at`, since `vet --at` reads each path
-   against what the document declares. A hidden key and a `type()` key
-   are keys the data can give, though #1171 said otherwise of the
-   first. Rows from `js-path-to-a-key-the-data-gives-is-lossy` on of
+   `go/jsonschema.go`). A target, a key or an element, that holds a
+   constant crosses exactly, since the data can give it no other value,
+   and so does every path in an export anchored with `at`, since
+   `vet --at` reads each path against what the document declares. A
+   hidden key and a `type()` key are keys the data can give, though
+   #1171 said otherwise of the first, and so is the key a path inside a
+   name reads at each place that uses the name; a name's own key is
+   not. Rows from `js-path-to-a-key-the-data-gives-is-lossy` on of
    `test/spec/jsonschema.tsv` hold it, and six older rows moved. An
    empty `--at` anchors `vet` at the root in TypeScript and nowhere in
    Go, which #1225 asks about.

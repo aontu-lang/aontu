@@ -17,7 +17,7 @@ import { exactJSON } from './exactjson'
 import { ALIAS_NAME_RE, aliasPathSegment } from './aliasname'
 import { settledTrials } from './walk'
 import { top } from './val/top'
-import { containsRecurseOf, declaration, throughRider } from './val/RecurseVal'
+import { containsRecurseOf, declaration, throughRider, unmarked, walkTarget } from './val/RecurseVal'
 import { failureFinding } from './vet'
 import type { VetFinding } from './vet'
 import type { TrustOptions } from './type'
@@ -103,14 +103,13 @@ const READ_LOST = 'a path reads the value the data gives at its target, and JSON
   'what the target declares, so the two differ on data that gives the target a value of its own; ' +
   'a name (%T) reads only what it declares'
 
-// The data gives the document's every key but a name's, and a key holding a constant only
-// that constant; anchored, vet --at reads a path against what the document declares.
+// The data gives every key a path reads but a name's own, a name's at each use, and a key
+// holding a constant only that constant; anchored, vet --at reads a path against what the
+// document declares.
 function loseRead(ctx: Ctx, path: string[], targets: string[]) {
-  const given = (t: string) => {
-    const target = t.split('\u0000')
-    return !ALIAS_NAME_RE.test(aliasPathSegment(target[0])) &&
-      true !== throughRider(targetValue(ctx.refs.root, target))?.isScalar
-  }
+  const names: string[] | undefined = unmarked(ctx.refs.root)?.aliasKeys
+  const given = (t: string) => true !== names?.includes(t) &&
+    true !== throughRider(walkTarget(ctx.refs.root, t.split('\u0000')))?.isScalar
   if (!ctx.refs.anchored && targets.some(given)) {
     lose(ctx, path, 'reference', READ_LOST)
   }

@@ -91,18 +91,19 @@ const schemaReadLost = "a path reads the value the data gives at its target, and
 	"what the target declares, so the two differ on data that gives the target a value of its own; " +
 	"a name (%T) reads only what it declares"
 
-// loseRead: the data gives the document's every key but a name's, and a key holding a constant
-// only that constant; anchored, vet --at reads a path against what the document declares.
+// loseRead: the data gives every key a path reads but a name's own, a name's at each use, and a
+// key holding a constant only that constant; anchored, vet --at reads a path against what the
+// document declares.
 func (sc *schemaCtx) loseRead(path []string, targets []string) {
 	if sc.refs.anchored {
 		return
 	}
+	root, _ := unmarked(sc.refs.root).(*MapVal)
 	for _, t := range targets {
-		target := strings.Split(t, "\x00")
-		if aliasNameRe.MatchString(aliasPathSegment(target[0])) {
+		if nil != root && slices.Contains(root.aliasKeys, t) {
 			continue
 		}
-		if _, fixed := throughRider(walkTarget(sc.refs.root, target)).(*ScalarVal); !fixed {
+		if _, fixed := throughRider(walkPlace(sc.refs.root, strings.Split(t, "\x00"))).(*ScalarVal); !fixed {
 			sc.lose(path, "reference", schemaReadLost)
 			return
 		}

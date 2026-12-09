@@ -32,14 +32,13 @@ function lose(ctx, path, construct, reason) {
 const READ_LOST = 'a path reads the value the data gives at its target, and JSON Schema reads only ' +
     'what the target declares, so the two differ on data that gives the target a value of its own; ' +
     'a name (%T) reads only what it declares';
-// The data gives the document's every key but a name's, and a key holding a constant only
-// that constant; anchored, vet --at reads a path against what the document declares.
+// The data gives every key a path reads but a name's own, a name's at each use, and a key
+// holding a constant only that constant; anchored, vet --at reads a path against what the
+// document declares.
 function loseRead(ctx, path, targets) {
-    const given = (t) => {
-        const target = t.split('\u0000');
-        return !aliasname_1.ALIAS_NAME_RE.test((0, aliasname_1.aliasPathSegment)(target[0])) &&
-            true !== (0, RecurseVal_1.throughRider)(targetValue(ctx.refs.root, target))?.isScalar;
-    };
+    const names = (0, RecurseVal_1.unmarked)(ctx.refs.root)?.aliasKeys;
+    const given = (t) => true !== names?.includes(t) &&
+        true !== (0, RecurseVal_1.throughRider)((0, RecurseVal_1.walkTarget)(ctx.refs.root, t.split('\u0000')))?.isScalar;
     if (!ctx.refs.anchored && targets.some(given)) {
         lose(ctx, path, 'reference', READ_LOST);
     }

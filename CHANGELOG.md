@@ -25,15 +25,18 @@ move.
 | `t: {x: number}`, `a: [&: $.t]` | none | `ok` | `lossy`, at `$.a.&` |
 | `t: hide({x: number})`, `a: $.t` | none | `lossy`, at `$.t` | `lossy`, at `$.a` and `$.t` |
 | `T: {n?: $.T, v?: string}`, `t: $.T` | none | `ok` | `lossy`, at `$.T.n` and `$.t` |
+| `%T = {t: number, a: .t}`, `x: %T` | none | `ok` | `lossy`, at `$.%T.a` |
 | `t: 1`, `a: $.t` | none | `ok` | the same |
+| `t: [1]`, `a: $.t.0` | none | `ok` | the same |
 | `%T = {x: number}`, `a: %T` | none | `ok` | the same |
 | `x: {t: {y: number}, a: $.x.t}` | `x` | `ok` | the same |
 
 **An export with such a path exits 1 under `--strict` now.** A hidden
-key and a `type()` key are keys the data can give, as `vet` reads them.
-A name crosses exactly, since the data can't give one, and so does a
-path to a key that holds a constant, which the data can give no other
-value. `vet --at` reads every path against what the document declares,
+key and a `type()` key are keys the data can give, as `vet` reads them,
+and so is the key a path inside a name reads at each place that uses the
+name. A name crosses exactly, since the data can't give one, and so does
+a path to a key or an element that holds a constant, which the data can
+give no other value. `vet --at` reads every path against what the document declares,
 so an export anchored with `--at` reports none of these. To keep an
 export exact, write the target as a name or export it with `--at`.
 
