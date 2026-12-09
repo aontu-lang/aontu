@@ -389,7 +389,7 @@ say, learned on this work:
 | #1111 | the definition's decisions 108 to 112, the three-argument `pack`'s template paths, and the definition of `range` |
 | #1193 | rulings 106 to 113 in both engines and the definition: a template file's declaration read at each member, a root list refused a file with names (#518), a list element parsed alike, an included file's frame through the API, `model why` rows over fixtures, the playground bundle, decision 135 |
 | #1200 | rulings 114 to 117 in both engines and the definition: a template file's declaration nothing uses read at each member (decision 136), a captured address written once in `model why` |
-| #NNNN | LV1 in both engines by rulings 118 to 121; #474 and #756 in both engines, with the definition's rows; the definition's largest module built one proof at a time |
+| #1217 | LV1 in both engines by rulings 118 to 121; #474 and #756 in both engines, with the definition's rows; the definition's largest module built one proof at a time |
 
 Outside this repository, tabnas/expr#121 is the parser fix that IS3
 waits to release.
@@ -613,7 +613,7 @@ settled are confirmed, an unused body in a file used only as a spread's
 template is read at each member and the capture's canon in `model why`
 is fixed, both engines and the definition moving in #1200. Part 9
 began with LV1, and #474 and #756, which land before ST1, are fixed in
-both engines with the definition's rows, in #NNNN; LV2 and ST1 wait
+both engines with the definition's rows, in #1217; LV2 and ST1 wait
 first on the two rulings of item 6 under "What waits on the
 maintainer".
 CG3 and CG5 go once the
