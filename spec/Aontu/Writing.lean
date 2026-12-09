@@ -101,8 +101,9 @@ def styleKeys (st : NameStyle) (ms : List (String × Data)) : Option Data :=
 
 /-- Data as a record writes it at a place: a number rounded and
 perhaps as text, a boolean as a number or its name, a string in a case,
-an address in a form, and a map with its keys styled; none where the
-writing refuses. `custom` is read after it (`rideWrites`). -/
+an address in a form, a map with its keys styled, and any other value,
+a scalar type's among them, as it is; none where the writing refuses.
+`custom` is read after it (`rideWrites`). -/
 def Data.writeBy (r : Record) (place : List String) (d : Data) : Option Data :=
   match d with
   | .num x =>
@@ -128,7 +129,7 @@ def Data.writeBy (r : Record) (place : List String) (d : Data) : Option Data :=
     match (r.text? "keys").bind NameStyle.ofName? with
     | some st => styleKeys st ms
     | none => some d
-  | .null | .list _ => some d
+  | .null | .list _ | .typed _ _ => some d
 
 /-- A record that says nothing writes data as it is. -/
 theorem Data.writeBy_nil (place : List String) : ∀ d : Data, d.writeBy [] place = some d := by
@@ -234,7 +235,7 @@ def writeWith (chk : Val → Data → Bool) (cw : Val → Data → Option (Optio
   | .link v _ => writeWith chk cw place v
   | .meet a b => meetWrites chk a b (writeWith chk cw place a) (writeWith chk cw place b)
   | .integer | .float | .biginteger | .bigdecimal | .number | .string | .anyString | .boolean
-  | .mapKind | .listKind | .pathKind
+  | .mapKind | .listKind | .pathKind | .typedKind _
   | .min _ | .max _ | .above _ | .beneath _ | .neq _ | .mulof _ | .len _ | .unique _
   | .re _ | .format _ | .grammar _ | .any | .absent | .nil | .nothing | .alias _ | .path _ | .nof _ _
   | .must _ _ | .when _ _ _ | .contains _ _ | .rest _ _ | .select _ _ _ | .filter _ _ | .key | .keyUp _
@@ -411,7 +412,7 @@ theorem writeWith_plain (chk : Val → Data → Bool) (cw : Val → Data → Opt
         cases chk a y <;> rfl
       | none => rfl
   | .integer, _ | .float, _ | .biginteger, _ | .bigdecimal, _ | .number, _ | .string, _
-  | .anyString, _ | .boolean, _ | .mapKind, _ | .listKind, _ | .pathKind, _
+  | .anyString, _ | .boolean, _ | .mapKind, _ | .listKind, _ | .pathKind, _ | .typedKind _, _
   | .min _, _ | .max _, _ | .above _, _ | .beneath _, _ | .neq _, _ | .mulof _, _ | .len _, _
   | .unique _, _ | .re _, _ | .format _, _ | .grammar _, _ | .any, _ | .absent, _ | .nil, _
   | .nothing, _ | .alias _, _ | .path _, _ | .nof _ _, _ | .must _ _, _ | .when _ _ _, _

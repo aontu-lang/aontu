@@ -12,12 +12,14 @@ is read into a term is the grammar's business; what a term means is
 namespace Aontu
 
 /-- A scalar literal: one number, of any of the four leaves, or one
-string, boolean, or null. -/
+string, boolean, or null; or a value of a scalar type, which the call
+`semver("1.2.3")` makes and which holds its canonical text. -/
 inductive Scalar where
   | num (x : Number)
   | str (s : String)
   | bool (b : Bool)
   | null
+  | typed (t : ScalarType) (s : String)
   deriving DecidableEq
 
 /-- A scalar as the data it is. -/
@@ -26,12 +28,16 @@ def Scalar.data : Scalar → Data
   | .str s => .str s
   | .bool b => .bool b
   | .null => .null
+  | .typed t s => .typed t s
 
 /-- The end of a bound: a number, which bounds numbers by exact value,
-or a string, which bounds strings in code-point order. -/
+a string, which bounds strings in code-point order, or a value of a
+scalar type, which bounds that type's values in its order
+(`ScalarType.le`). -/
 inductive Bound where
   | num (n : Number)
   | str (s : String)
+  | typed (t : ScalarType) (s : String)
   deriving DecidableEq
 
 /-- The riders: the calls that put a record on a value and change
@@ -84,7 +90,8 @@ inductive Val where
   | mapKind                                 -- `map`, every map
   | listKind                                -- `list`, every list
   | pathKind                                -- `path`, every address
-  | lit (s : Scalar)                        -- a literal: `3`, `1.5`, `0d5`, `0d1.5`, `"a"`, `true`, `null`
+  | typedKind (t : ScalarType)              -- `semver`, every value of a scalar type
+  | lit (s : Scalar)                        -- a literal: `3`, `1.5`, `0d5`, `0d1.5`, `"a"`, `true`, `null`, `semver("1.2.3")`
   | min (b : Bound)                         -- `min(b)`
   | max (b : Bound)                         -- `max(b)`
   | above (b : Bound)                       -- `above(b)`
@@ -265,16 +272,18 @@ def Leaf.kind : Leaf → Val
   | .biginteger => .biginteger
   | .bigdecimal => .bigdecimal
 
-/-- The domain a bound constrains: the numbers, or the strings. -/
+/-- The domain a bound constrains: the numbers, the strings, or a scalar
+type's values. -/
 def Bound.domain : Bound → Val
   | .num _ => .number
   | .str _ => .string
+  | .typed t _ => .typedKind t
 
 /-- A kind: a term that admits scalars by their kind alone. `any` is no
 kind here, since `any & x` is `x`, whose parent is `x`'s own. -/
 def Val.isKind : Val → Bool
   | .integer | .float | .biginteger | .bigdecimal | .number | .string | .anyString | .boolean
-  | .pathKind => true
+  | .pathKind | .typedKind _ => true
   | .ride _ v _ => v.isKind
   | .link v _ => v.isKind
   | _ => false
@@ -297,13 +306,14 @@ symbolic too. A rider is left behind, but the one around a written
 it, and `open(v)`'s, so that the parent stays open where `v` is. -/
 def Val.super : Val → Val
   | .integer | .float | .biginteger | .bigdecimal => .number
-  | .number | .string | .anyString | .boolean | .mapKind | .listKind | .pathKind | .any | .absent
-  | .nothing => .any
+  | .number | .string | .anyString | .boolean | .mapKind | .listKind | .pathKind | .typedKind _
+  | .any | .absent | .nothing => .any
   | .nil => .nil
   | .lit (.num x) => x.leaf.kind
   | .lit (.str s) => if s = "" then .anyString else .string
   | .lit (.bool _) => .boolean
   | .lit .null => .lit .null
+  | .lit (.typed t _) => .typedKind t
   | .min b | .max b | .above b | .beneath b => b.domain
   | .neq (v :: _) => v.domain
   | .neq [] => .any
@@ -462,7 +472,8 @@ theorem Val.keyed_super : ∀ v : Val, v.super.keyed = false
   | .min b | .max b | .above b | .beneath b | .neq (b :: _) => by
     simp only [Val.super]; cases b <;> rfl
   | .integer | .float | .biginteger | .bigdecimal | .number | .string | .anyString | .boolean
-  | .mapKind | .listKind | .pathKind | .lit (.bool _) | .lit .null | .neq [] | .mulof _
+  | .mapKind | .listKind | .pathKind | .typedKind _ | .lit (.bool _) | .lit .null | .lit (.typed _ _)
+  | .neq [] | .mulof _
   | .len _ | .unique _ | .re _ | .format _ | .grammar _ | .any | .nil | .absent | .nothing | .map _ _ _ | .list _ _ _
   | .or _ | .alias _ | .path _ | .addr _ | .nof _ _ | .must _ _ | .when _ _ _ | .contains _ _ | .rest _ _
   | .select _ _ _ | .filter _ _ | .key | .keyUp _ | .call _ _ | .hole => rfl

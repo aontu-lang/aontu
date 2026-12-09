@@ -62,6 +62,7 @@ def Data.term : Data → Val
   | .map fs => .map (termMembers fs) none false
   | .list xs => .list (termElems xs) none false
   | .addr a => .addr a
+  | .typed t s => .lit (.typed t s)
 
 def termMembers : List (String × Data) → List (String × Bool × Val)
   | [] => []
@@ -81,6 +82,7 @@ theorem Data.term_checkableA : ∀ j : Data, j.term.CheckableA
   | .bool _ => .lit
   | .null => .lit
   | .addr _ => .addr
+  | .typed _ _ => .lit
   | .map fs => .map (termMembers_checkableA fs) (fun _ h => nomatch h)
   | .list xs => .list (termElems_checkableA xs) (fun _ h => nomatch h)
 
@@ -476,19 +478,23 @@ inductive Made where
   | waits
 
 
-/-- The text `+` writes for a scalar beside a string; `null` has none. -/
+/-- The text `+` writes for a scalar beside a string, a scalar type's
+value its canonical text; `null` has none. -/
 def Scalar.plusText? : Scalar → Option String
   | .str s => some s
   | .bool b => some (if b then "true" else "false")
   | .num n => some n.text
   | .null => none
+  | .typed _ s => some s
 
 /-- A term as `+` reads its operand: as a call reads its argument
-(`Val.operand`), and an address as the text that spells it
-(`Addr.text`), so that `path($.a) + "/n"` is `"$.a/n"`. -/
+(`Val.operand`), an address as the text that spells it (`Addr.text`),
+so that `path($.a) + "/n"` is `"$.a/n"`, and a scalar type's value as
+its canonical text. -/
 def Val.plusOperand (v : Val) : Val :=
   match v.operand with
   | .addr a => .lit (.str a.text)
+  | .lit (.typed _ s) => .lit (.str s)
   | w => w
 
 /-- What `+` makes of two terms in normal form: two lists one list, the
@@ -726,24 +732,31 @@ def atOf (ds : Decls) (d : Val) (ks : List Val) : Made :=
       if t then .made (.meet w.unident.unmark w.unident.unmark.restrict) else .made w.unident.unmark
     | none => .refused
 
-/-- The key `sort` orders a member by: a number or a string, read as a
-call reads its argument. -/
+/-- The key `sort` orders a member by: a number, a string or a value of
+a scalar type, read as a call reads its argument. -/
 def Val.sortKey? (v : Val) : Option Scalar :=
   match v.operand with
   | .lit (.num n) => some (.num n)
   | .lit (.str s) => some (.str s)
+  | .lit (.typed t s) => some (.typed t s)
   | _ => none
 
-/-- `sort`'s order on keys: numbers by exact value, strings by code point. -/
+/-- `sort`'s order on keys: numbers by exact value, strings by code
+point, and a scalar type's values in its order, strictly. -/
 def sortLt : Scalar → Scalar → Bool
   | .num a, .num b => decide (a.lt b)
   | .str a, .str b => decide (a < b)
+  | .typed t a, .typed u b => decide (t = u) && !t.le b a
   | _, _ => false
 
-/-- Whether keys share one of `sort`'s two orders: all numbers, or all strings. -/
+/-- Whether keys share one of `sort`'s orders: all numbers, all strings,
+or all values of one scalar type. -/
 def sortable (ks : List Scalar) : Bool :=
   ks.all (fun k => match k with | .num _ => true | _ => false) ||
-    ks.all (fun k => match k with | .str _ => true | _ => false)
+    ks.all (fun k => match k with | .str _ => true | _ => false) ||
+    match ks with
+    | .typed t _ :: _ => ks.all fun k => match k with | .typed u _ => decide (u = t) | _ => false
+    | _ => false
 
 /-- `sort`'s order on keyed members, descending or ascending, equal keys
 each before the other, so that a stable sort keeps their order. -/
@@ -776,7 +789,7 @@ none, equal keys in their order. A refusal where the bag is none, where
 the projector is no string and no integer, where the direction is
 neither `asc` nor `desc`, where a member lacks what the projector names
 or its key is no number and no string, and where the keys are not all
-numbers or all strings. -/
+numbers, all strings or all values of one scalar type. -/
 def sortOf (ds : Decls) (b : Val) (p d : Option Val) : Made :=
   match (normaliseD ds b).members ds, sortProjector? ds p, sortDesc? ds d with
   | some ms, some q, some desc =>
@@ -1138,7 +1151,7 @@ def Fn.takes : Fn → ℕ → Bool
   | .translate, n => 2 ≤ n && n ≤ 3
   | .at, n => 2 ≤ n
   | .rep, n => n == 3
-  | .relate, n | .path, n | .index, n | .outer, n => n ≤ 1
+  | .relate, n | .path, n | .index, n | .outer, n | .typed _, n => n ≤ 1
   | .cmp c, n => c.takes n
   | .load, n | .bnd .neq, n => 1 ≤ n
   | .bnd _, n | .inverse, n => n == 1
@@ -1275,6 +1288,41 @@ def pathOf (ds : Decls) (s : Val) : Made :=
   | .lit _ | .map _ _ _ | .list _ _ _ => .refused
   | _ => .waits
 
+/-- What a scalar type's call makes of its argument, read as a call
+reads one (`Val.operand`): of a string its grammar reads
+(`Host.scalar`), the value of its canonical text; of a value of the
+type, the value itself; refused for a string the grammar refuses, for
+any other scalar, a path value and a container; and waiting for
+anything else, a kind or a disjunction, since only a string's text
+converts. -/
+def typedOf (ds : Decls) (t : ScalarType) (s : Val) : Made :=
+  match (normaliseD ds s).operand with
+  | .lit (.str x) => if host.scalar t x then .made (.lit (.typed t (t.spec.canon x))) else .refused
+  | .lit (.typed u x) => if u = t then .made (.lit (.typed u x)) else .refused
+  | .lit _ | .addr _ | .map _ _ _ | .list _ _ _ => .refused
+  | _ => .waits
+
+/-- A value of a scalar type, its type and text, read as a call reads its
+argument. -/
+def Val.typed? (v : Val) : Option (ScalarType × String) :=
+  match v.operand with
+  | .lit (.typed t s) => some (t, s)
+  | _ => none
+
+/-- What `least` (`up` false) or `greatest` (`up` true) answers of a bag
+whose members are all values of one scalar type: the first member no
+other is below, or above, in its type's order, so that of two that
+tie the first written stands; none for any other bag. -/
+def typedFold? (ds : Decls) (up : Bool) (b : Val) : Option Val :=
+  ((normaliseD ds b).members ds).bind fun ms =>
+    match (ms.map ds.memberNF).mapM Val.typed? with
+    | some ((t, x) :: xs) =>
+      if xs.all (fun p => decide (p.1 = t)) then
+        some (.lit (.typed t (xs.foldl (fun acc p =>
+          if (if up then t.le p.2 acc else t.le acc p.2) then acc else p.2) x)))
+      else none
+    | _ => none
+
 /-- What `abnf` makes of a string, read as a call reads its argument:
 the string itself, a grammar's source, where the host's compiler
 compiles it, and refused where it doesn't, as for any other scalar and
@@ -1305,16 +1353,19 @@ def parseOf (ds : Decls) (g : Val) (v : Option Val) : Made :=
   | .lit _ | .map _ _ _ | .list _ _ _ => .refused
   | _ => .waits
 
-/-- Whether a bound's end is a number. -/
-def Bound.isNum : Bound → Bool
-  | .num _ => true
-  | .str _ => false
+/-- Whether two bounds' ends are of one domain: two numbers, two
+strings, or two values of one scalar type. -/
+def Bound.sameDomain : Bound → Bound → Bool
+  | .num _, .num _ | .str _, .str _ => true
+  | .typed t _, .typed u _ => decide (t = u)
+  | _, _ => false
 
-/-- The end of a bound a term in normal form names: a number or a
-string. -/
+/-- The end of a bound a term in normal form names: a number, a string
+or a value of a scalar type. -/
 def Val.boundEnd? : Val → Option Bound
   | .lit (.num n) => some (.num n)
   | .lit (.str s) => some (.str s)
+  | .lit (.typed t s) => some (.typed t s)
   | _ => none
 
 /-- Whether a term in normal form can name no bound's end at all: a
@@ -1323,7 +1374,7 @@ a meet, or an atom that admits nothing. -/
 def Val.noEnd : Val → Bool
   | .lit (.bool _) | .lit .null | .map _ _ _ | .list _ _ _ => true
   | .integer | .float | .biginteger | .bigdecimal | .number | .string | .anyString | .boolean
-  | .mapKind | .listKind | .pathKind | .any => true
+  | .mapKind | .listKind | .pathKind | .typedKind _ | .any => true
   | .min _ | .max _ | .above _ | .beneath _ | .neq _ | .mulof _ | .len _ | .unique _ => true
   | .re _ | .format _ | .grammar _ | .meet _ _ | .nothing => true
   | _ => false
@@ -1362,21 +1413,22 @@ def Decls.argArms (ds : Decls) (f : Fn) (args : List Val) : List Val :=
 
 /-- What a bound written over terms makes of them: the bound itself,
 `min($.lo)` being `min(2)` where `lo` is `2`, once each argument's normal
-form, its riders read through, is a number or a string, as both ports
-settle such a bound; the atom that admits nothing where an argument is
-outside the bound's domain, a written `nil`, read before its rider comes
-off, a boolean, `null`, a container, a kind, a bound, a pattern or a
-meet, where `neq` takes both numbers and strings and where `mulof`
-takes a string, however the argument is written (decision 28 of the
-design note's §7, and ruling 54); refused where an argument is a
-choice still to make, which both ports refuse as an argument whatever
-the bound meets (#413), and where a bound takes another count of
-arguments than its own; waiting for anything else, a conflict among
-them. A choice the meet or a dead arm settles to one arm is that arm,
-as a size's is (decision 16 and ruling 55), so `min(1 | (1 & 2))` and
-`min(nil | 1)` are `min(1)`. A `neq` over a sole list that isn't empty
-reads its elements as its arguments, as both ports read `neq([1, 3])`
-as `neq(1, 3)`, a choice among them refused. -/
+form, its riders read through, is a number, a string or a value of a
+scalar type, as both ports settle such a bound; the atom that admits
+nothing where an argument is outside the bound's domain, a written
+`nil`, read before its rider comes off, a boolean, `null`, a container,
+a kind, a bound, a pattern or a meet, where `neq` takes ends of more
+than one domain and where `mulof` takes a string, however the argument
+is written (decision 28 of the design note's §7, and ruling 54);
+refused where an argument is a choice still to make, which both ports
+refuse as an argument whatever the bound meets (#413), and where a
+bound takes another count of arguments than its own; waiting for
+anything else, a conflict among them. A choice the meet or a dead arm
+settles to one arm is that arm, as a size's is (decision 16 and ruling
+55), so `min(1 | (1 & 2))` and `min(nil | 1)` are `min(1)`. A `neq`
+over a sole list that isn't empty reads its elements as its arguments,
+as both ports read `neq([1, 3])` as `neq(1, 3)`, a choice among them
+refused. -/
 def bndOf (ds : Decls) (b : Bnd) (args : List Val) : Made :=
   let ws := match b, args.map fun a => (normaliseD ds a).unride with
     | .neq, [.list (x :: xs) _ _] => (x :: xs).map (normaliseD ds)
@@ -1393,8 +1445,8 @@ def bndOf (ds : Decls) (b : Bnd) (args : List Val) : Made :=
   | some [.num d], .mulof => .made (.mulof d)
   | some [.str _], .mulof => .made .nothing
   | some [], .neq => .refused
-  | some es, .neq =>
-    if es.all Bound.isNum || es.all fun e => !e.isNum then .made (.neq es) else .made .nothing
+  | some (e :: es), .neq =>
+    if es.all (Bound.sameDomain e) then .made (.neq (e :: es)) else .made .nothing
   | some _, _ => .refused
 
 /-- Whether a term is a scalar literal or an address, the leaves `pref`
@@ -1531,8 +1583,10 @@ absence carrying the atom (`Rider.acyclic`, `Rider.inverse`), so that it
 rides the value it meets and leaves the value as it is, and an `inverse`
 whose argument is no name (`isRelName`) `nil`; a `gen` the annotation of
 the record its argument spells out (`genOf`); a bound
-written over terms the bound `bndOf` makes of them; and any other call
-the term `restTerm` makes. -/
+written over terms the bound `bndOf` makes of them; a scalar type's
+call with no argument its kind, and with one what `typedOf` makes of
+it; a `least` or a `greatest` over values of one scalar type what
+`typedFold?` answers; and any other call the term `restTerm` makes. -/
 def callTerm (ds : Decls) (f : Fn) (args : List Val) : Val :=
   match f with
   | .plus =>
@@ -1639,6 +1693,19 @@ def callTerm (ds : Decls) (f : Fn) (args : List Val) : Val :=
   | .path =>
     match args with
     | [s] => (pathOf ds s).term ds f args
+    | _ => restTerm ds f args
+  | .typed t =>
+    match args with
+    | [] => .typedKind t
+    | [s] => (typedOf ds t s).term ds f args
+    | _ => restTerm ds f args
+  | .least =>
+    match args with
+    | [b] => (typedFold? ds false b).getD (restTerm ds f args)
+    | _ => restTerm ds f args
+  | .greatest =>
+    match args with
+    | [b] => (typedFold? ds true b).getD (restTerm ds f args)
     | _ => restTerm ds f args
   | .abnf =>
     match args with
@@ -3657,6 +3724,7 @@ theorem Data.term_filled : ∀ j : Data, j.wf = true → j.term.filled = j.term
   | .bool _, _ => rfl
   | .null, _ => rfl
   | .addr _, _ => rfl
+  | .typed _ _, _ => rfl
   | .map fs, h => by
     simp only [Data.wf, Bool.and_eq_true, decide_eq_true_eq] at h
     simp only [Data.term, Val.filled, tmplSpread, termMembers_filled fs h.2,
@@ -3869,8 +3937,8 @@ theorem Val.unwrap_checkableA : ∀ {v : Val}, v.CheckableA → v.unwrap.Checkab
   | .link v _, .link h _ => show v.unwrap.CheckableA from Val.unwrap_checkableA h
   | .pref _ x, .pref h => show x.unwrap.CheckableA from Val.unwrap_checkableA h
   | .integer, h | .float, h | .biginteger, h | .bigdecimal, h | .number, h | .string, h
-  | .anyString, h | .boolean, h | .mapKind, h | .listKind, h | .pathKind, h | .lit _, h
-  | .addr _, h | .min _, h
+  | .anyString, h | .boolean, h | .mapKind, h | .listKind, h | .pathKind, h | .typedKind _, h
+  | .lit _, h | .addr _, h | .min _, h
   | .max _, h | .above _, h | .beneath _, h | .neq _, h | .mulof _, h | .len _, h
   | .unique _, h | .re _, h | .format _, h | .grammar _, h | .any, h | .absent, h | .nil, h
   | .nothing, h
@@ -3930,12 +3998,12 @@ theorem Val.settledArm_checkableA : ∀ {v : Val}, v.CheckableA → v.settledArm
     cases h with | or ha => exact ha 0 _ List.mem_cons_self
   | .or [], h | .or ((_ + 1, _) :: _), h => h
   | .integer, h | .float, h | .biginteger, h | .bigdecimal, h | .number, h | .string, h | .anyString, h
-  | .boolean, h | .mapKind, h | .listKind, h | .pathKind, h | .lit _, h | .min _, h | .max _, h
-  | .above _, h | .beneath _, h | .neq _, h | .mulof _, h | .len _, h | .unique _, h | .re _, h
-  | .format _, h | .grammar _, h | .any, h | .nil, h | .absent, h | .nothing, h | .map _ _ _, h
-  | .list _ _ _, h | .pref _ _, h | .meet _ _, h | .alias _, h | .path _, h | .addr _, h | .nof _ _, h
-  | .must _ _, h | .when _ _ _, h | .contains _ _, h | .rest _ _, h | .select _ _ _, h | .filter _ _, h
-  | .key, h | .keyUp _, h | .hole, h | .call _ _, h => h
+  | .boolean, h | .mapKind, h | .listKind, h | .pathKind, h | .typedKind _, h | .lit _, h | .min _, h
+  | .max _, h | .above _, h | .beneath _, h | .neq _, h | .mulof _, h | .len _, h | .unique _, h
+  | .re _, h | .format _, h | .grammar _, h | .any, h | .nil, h | .absent, h | .nothing, h
+  | .map _ _ _, h | .list _ _ _, h | .pref _ _, h | .meet _ _, h | .alias _, h | .path _, h
+  | .addr _, h | .nof _ _, h | .must _ _, h | .when _ _ _, h | .contains _ _, h | .rest _ _, h
+  | .select _ _ _, h | .filter _ _, h | .key, h | .keyUp _, h | .hole, h | .call _ _, h => h
 
 theorem Val.armRead_checkableA {w : Val} (h : w.CheckableA) : w.armRead.CheckableA := by
   unfold Val.armRead
@@ -4768,6 +4836,7 @@ theorem Val.plusOperand_checkableA {v : Val} (h : v.CheckableA) : v.plusOperand.
   unfold Val.plusOperand
   split
   · exact .lit
+  · exact .lit
   · exact h'
 
 theorem plusOf_checkableA {a b v : Val} (ha : a.CheckableA) (hb : b.CheckableA)
@@ -5046,6 +5115,7 @@ theorem prefer_checkableA {v : Val} (h : v.CheckableA) : v.prefer.CheckableA := 
   | rest ht h1 h2 h3 _ _ _ _ => simp only [Val.prefer]; exact .rest ht h1 h2 h3
   | selectKey hp hr hd _ _ _ => simp only [Val.prefer]; exact .selectKey hp hr hd
   | selectLit hp hr hd _ _ _ => simp only [Val.prefer]; exact .selectLit hp hr hd
+  | formatTyped h => simp only [Val.prefer]; exact .formatTyped h
   | _ => simp only [Val.prefer]; constructor
 
 
@@ -5071,9 +5141,9 @@ theorem inverseOf_checkableA : ∀ k : Val, (inverseOf k).CheckableA
     split
     · exact .ride .absent
     · exact .nil
-  | .lit (.num _) | .lit (.bool _) | .lit .null => .nil
+  | .lit (.num _) | .lit (.bool _) | .lit .null | .lit (.typed _ _) => .nil
   | .integer | .float | .biginteger | .bigdecimal | .number | .string | .anyString | .boolean
-  | .mapKind | .listKind | .pathKind | .min _ | .max _ | .above _ | .beneath _ | .neq _ | .mulof _
+  | .mapKind | .listKind | .pathKind | .typedKind _ | .min _ | .max _ | .above _ | .beneath _ | .neq _ | .mulof _
   | .len _ | .unique _ | .re _ | .format _ | .grammar _ | .any | .nil | .absent | .nothing
   | .map _ _ _ | .list _ _ _ | .or _ | .pref _ _ | .meet _ _ | .alias _ | .path _ | .addr _
   | .nof _ _ | .must _ _ | .when _ _ _ | .contains _ _ | .rest _ _ | .select _ _ _ | .filter _ _
@@ -5089,6 +5159,24 @@ theorem genOf_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.CheckableA) 
     · cases h
       exact Val.annotation_checkableA _
     · cases h
+
+theorem typedOf_checkableA {ds : Decls} {t : ScalarType} {s v : Val} (h : typedOf ds t s = .made v) :
+    v.CheckableA := by
+  unfold typedOf at h
+  split at h <;> (try split at h) <;> first | (cases h; exact .lit) | cases h
+
+theorem typedFold?_checkableA {ds : Decls} {up : Bool} {b : Val} {r : Val} :
+    (typedFold? ds up b).getD r = r ∨ ∃ t x, (typedFold? ds up b).getD r = .lit (.typed t x) := by
+  unfold typedFold?
+  cases (normaliseD ds b).members ds with
+  | none => exact .inl rfl
+  | some ms =>
+    simp only [Option.bind_some]
+    split
+    · split
+      · exact .inr ⟨_, _, rfl⟩
+      · exact .inl rfl
+    · exact .inl rfl
 
 theorem restTerm_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.CheckableA) {f : Fn}
     {args : List Val} (h : ∀ a, a ∈ args → a.CheckableA) : (restTerm ds f args).CheckableA := by
@@ -5135,6 +5223,16 @@ theorem callTerm_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.Checkable
         (fun s hs => h s (List.mem_of_mem_head? hs))
         (fun k hk => h k (List.mem_of_mem_drop (List.mem_of_mem_head? hk))) hv
     | exact Made.term_checkableA hd h fun v hv => bndOf_checkableA hv
+    | exact Made.term_checkableA hd h fun v hv => typedOf_checkableA hv
+    | exact .typedKind
+    | (rcases typedFold?_checkableA (ds := ds) (up := false) (b := ‹_›) (r := restTerm ds _ _) with
+         e | ⟨_, _, e⟩ <;> rw [e]
+       · exact restTerm_checkableA hd h
+       · exact .lit)
+    | (rcases typedFold?_checkableA (ds := ds) (up := true) (b := ‹_›) (r := restTerm ds _ _) with
+         e | ⟨_, _, e⟩ <;> rw [e]
+       · exact restTerm_checkableA hd h
+       · exact .lit)
     | exact .call h
 
 theorem mem_fillTopArms {ds : Decls} {w : Val} :
@@ -5639,6 +5737,9 @@ theorem resolveD_emits_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.Che
   | @path p =>
     refine ⟨fun {b here} hb => ?_, emitsA_of_none (fun _ _ _ _ => by simp [emitTableD]) (fun _ _ _ => by simp [emitBodyD])⟩
     simp only [resolveD]; exact nodeRef_checkableA (Val.mapBound_checkableA hb) p
+  | formatTyped hg =>
+    refine ⟨fun {b here} hb => ?_, emitsA_of_none (fun _ _ _ _ => by simp [emitTableD]) (fun _ _ _ => by simp [emitBodyD])⟩
+    simp only [resolveD]; exact .formatTyped hg
   | _ =>
     refine ⟨fun {b here} hb => ?_, emitsA_of_none (fun _ _ _ _ => by simp [emitTableD]) (fun _ _ _ => by simp [emitBodyD])⟩
     simp only [resolveD]; constructor
@@ -6526,6 +6627,7 @@ theorem untried_checkableA {v : Val} (h : v.CheckableA) : v.untried.CheckableA :
   | ride _ ih => exact .ride ih
   | link _ ht ih _ => exact .link ih ht
   | call h _ => simp only [Val.untried]; exact .call h
+  | formatTyped h => simp only [Val.untried]; exact .formatTyped h
   | _ => simp only [Val.untried]; constructor
 
 /-- A refusal at generation: with its trials and sizes unread, the term
@@ -6660,6 +6762,7 @@ theorem term_admits_self : ∀ j : Data, j.WellFormed → Admits env root j.term
   | .bool _, _ => .bool
   | .null, _ => .null
   | .addr a, _ => .addr (Addr.opens_refl a)
+  | .typed _ _, _ => .typed
   | .map fs, h => by
     cases h with
     | map hn hw =>
@@ -6707,7 +6810,8 @@ mutual
 /-- A term made of data expands to itself: it names nothing. -/
 theorem expandF_term {ds : Decls} : ∀ (k : ℕ) (j : Data), expandF ds k j.term = j.term
   | 0, _ => rfl
-  | _ + 1, .num _ | _ + 1, .str _ | _ + 1, .bool _ | _ + 1, .null | _ + 1, .addr _ => rfl
+  | _ + 1, .num _ | _ + 1, .str _ | _ + 1, .bool _ | _ + 1, .null | _ + 1, .addr _
+  | _ + 1, .typed _ _ => rfl
   | k + 1, .map fs => by
     simp only [Data.term, expandF, Option.map, expandF_termMembers k fs]
   | k + 1, .list xs => by

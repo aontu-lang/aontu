@@ -41,8 +41,8 @@ on bags and text, `join`, `pick`, `sort`, `upper`, `lower`,
 `load`, the source `@"p"` loads, the components, the generators `each`
 and `pack`, `index` and `outer`, a template's position and an outer
 generator's member, `maybe`, where absence is made, a bound written over
-terms, the graph atoms `acyclic` and `inverse`, and `gen`, the output
-annotation. -/
+terms, the graph atoms `acyclic` and `inverse`, `gen`, the output
+annotation, and a scalar type's call, `semver(s)`. -/
 inductive Fn where
   | add | sub | mul | div | mod | rem | neg
   | sum | least | greatest
@@ -55,6 +55,7 @@ inductive Fn where
   | bnd (b : Bnd)
   | acyclic | inverse
   | gen
+  | typed (t : ScalarType)
   deriving DecidableEq, Repr
 
 /-- Whether a function folds the members of one bag. -/

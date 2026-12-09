@@ -35,6 +35,7 @@ def quoteNode (t : String) (xs : List Data) : Data := .map [(quoteKey, .list (.s
 def Bound.quote : Bound → Data
   | .num n => .num n
   | .str s => .str s
+  | .typed t s => .typed t s
 
 /-- A count as its digits. -/
 def quoteNat (n : ℕ) : Data := .str (toString n)
@@ -78,7 +79,7 @@ def Fn.all : List Fn :=
     .cmp .inject, .cmp .copyfiles, .cmp .listitems,
     .each, .pack, .emit, .apply, .index, .outer, .maybe,
     .bnd .min, .bnd .max, .bnd .above, .bnd .below, .bnd .neq, .bnd .mulof,
-    .acyclic, .inverse, .gen]
+    .acyclic, .inverse, .gen] ++ ScalarType.all.map .typed
 
 /-- A function by its name. -/
 def Fn.quote (f : Fn) : Data := .str (reprStr f)
@@ -111,6 +112,7 @@ def Val.quote : Val → Data
   | .mapKind => quoteNode "mapKind" []
   | .listKind => quoteNode "listKind" []
   | .pathKind => quoteNode "pathKind" []
+  | .typedKind t => quoteNode "typedKind" [.str t.name]
   | .min b => quoteNode "min" [b.quote]
   | .max b => quoteNode "max" [b.quote]
   | .above b => quoteNode "above" [b.quote]
@@ -199,6 +201,7 @@ def Val.opt? (v : Val) : Option (Option Val) :=
 def Val.bound? : Val → Option Bound
   | .lit (.num n) => some (.num n)
   | .lit (.str s) => some (.str s)
+  | .lit (.typed t s) => some (.typed t s)
   | _ => none
 
 def Val.flag? : Val → Option Bool
@@ -284,6 +287,7 @@ def quotedNode : String → List Val → Option Val
   | "mapKind", [] => some .mapKind
   | "listKind", [] => some .listKind
   | "pathKind", [] => some .pathKind
+  | "typedKind", [n] => do pure (.typedKind (← ScalarType.named? (← n.str?)))
   | "min", [b] => b.bound?.map .min
   | "max", [b] => b.bound?.map .max
   | "above", [b] => b.bound?.map .above
@@ -340,6 +344,7 @@ def Data.unquote : Data → Option Val
   | .str s => some (.lit (.str s))
   | .bool b => some (.lit (.bool b))
   | .null => some (.lit .null)
+  | .typed t s => some (.lit (.typed t s))
 
 def unquoteMembers : List (String × Data) → Option (List (String × Bool × Val))
   | [] => some []

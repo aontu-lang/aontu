@@ -8,7 +8,7 @@ import Aontu.Names
 (`decide (Admits Env.empty .null .integer (.integer 3))` finds no
 `Decidable` instance). `check` is an algorithm, and `check_iff` is what
 lets its answers stand in for the definition's, on every value that
-reads no alias, no path, no pattern and no format. Without that theorem it would be a
+reads no alias, no path, no pattern and no format but a scalar type's. Without that theorem it would be a
 third port. `Data.wf` decides that a Lean `Data` is a value the same
 way, beside `Data.wf_iff`.
 -/
@@ -25,6 +25,7 @@ def Data.wf : Data → Bool
   | .map fs => decide (fs.map Prod.fst).Nodup && Data.wfMembers fs
   | .list xs => Data.wfAll xs
   | .addr _ => true
+  | .typed _ _ => true
 
 def Data.wfAll : List Data → Bool
   | [] => true
@@ -50,6 +51,7 @@ theorem Data.wf_iff : ∀ j : Data, j.wf = true ↔ j.WellFormed
     rw [Data.wfAll_iff xs]
     exact ⟨.list, fun h => by cases h; assumption⟩
   | .addr _ => ⟨fun _ => .addr, fun _ => rfl⟩
+  | .typed _ _ => ⟨fun _ => .typed, fun _ => rfl⟩
 
 theorem Data.wfAll_iff : ∀ xs : List Data, Data.wfAll xs = true ↔ ∀ x, x ∈ xs → x.WellFormed
   | [] => by simp [Data.wfAll]
@@ -85,6 +87,7 @@ def Data.same : Data → Data → Bool
   | .map fs, .map gs => Data.sameMembers gs [] fs && gs.all fun m => (lookup m.1 fs).isSome
   | .list xs, .list ys => Data.sameElems xs ys
   | .addr a, .addr b => decide (a = b)
+  | .typed t a, .typed u b => decide (t = u ∧ a = b)
   | _, _ => false
 
 /-- Each key of `fs` not yet seen gives, in `gs`, the same value it
@@ -188,6 +191,13 @@ theorem Data.same_iff : ∀ j j' : Data, j.same j' = true ↔ j.Same j'
     | addr b =>
       simp only [Data.same, decide_eq_true_eq]
       exact ⟨fun h => by subst h; exact .addr, fun h => by cases h; rfl⟩
+    | _ => exact ⟨(fun h => nomatch h), (fun h => nomatch h)⟩
+  | .typed t a, j' => by
+    cases j' with
+    | typed u b =>
+      show decide (t = u ∧ a = b) = true ↔ _
+      rw [decide_eq_true_iff]
+      exact ⟨fun ⟨h₁, h₂⟩ => by subst h₁; subst h₂; exact .typed, fun h => by cases h; exact ⟨rfl, rfl⟩⟩
     | _ => exact ⟨(fun h => nomatch h), (fun h => nomatch h)⟩
 
 theorem Data.sameMembers_iff (gs : List (String × Data)) :
@@ -294,8 +304,9 @@ theorem distinct_iff (k : Option String) (ms : List Data) :
           | true => exact absurd ((Data.same_iff x' y').mp hs) (h1 y hy x' y' hx hy')
 
 /-- The values `check` decides: those that read no alias, no path, no
-pattern and no format, so that what they admit depends on no
-declaration, no root, and no predicate of the host's. -/
+pattern and no format but a scalar type's, so that what they admit
+depends on no declaration, no root, and no predicate of the host's but
+a grammar's. -/
 inductive Val.Checkable : Val → Prop
   | integer : Checkable .integer
   | float : Checkable .float
@@ -308,6 +319,7 @@ inductive Val.Checkable : Val → Prop
   | mapKind : Checkable .mapKind
   | listKind : Checkable .listKind
   | pathKind : Checkable .pathKind
+  | typedKind {t : ScalarType} : Checkable (.typedKind t)
   | lit {s : Scalar} : Checkable (.lit s)
   | addr {a : Addr} : Checkable (.addr a)
   | min {b : Bound} : Checkable (.min b)
@@ -318,6 +330,7 @@ inductive Val.Checkable : Val → Prop
   | mulof {d : Number} : Checkable (.mulof d)
   | len {c : Val} : Checkable c → Checkable (.len c)
   | unique {k : Option String} : Checkable (.unique k)
+  | formatTyped {g : String} {t : ScalarType} : ScalarType.named? g = some t → Checkable (.format g)
   | grammar {g : String} : Checkable (.grammar g)
   | any : Checkable .any
   | absent : Checkable .absent
@@ -366,10 +379,12 @@ theorem checkable_or₂ {r₁ r₂ : ℕ} {a b : Val} (ha : a.Checkable) (hb : b
   · exact hb
 
 /-- Whether `j` is in the domain of a bound: a number for a numeric end,
-a string, not `""`, for a string end. -/
+a string, not `""`, for a string end, and a value of the type for a
+scalar type's end. -/
 def checkDomain : Bound → Data → Bool
   | .num _, .num _ => true
   | .str _, .str t => decide (t ≠ "")
+  | .typed t _, .typed u _ => decide (t = u)
   | _, _ => false
 
 /-! ## The weight of a datum
@@ -396,7 +411,7 @@ end
 theorem Data.weight_pos : ∀ j : Data, 1 ≤ j.weight
   | .map _ => Nat.le_add_left _ _
   | .list _ => Nat.le_add_left _ _
-  | .num _ | .str _ | .bool _ | .null | .addr _ => Nat.le_refl _
+  | .num _ | .str _ | .bool _ | .null | .addr _ | .typed _ _ => Nat.le_refl _
 
 theorem weightMembers_ge : ∀ {fs : List (String × Data)} {m : String × Data}, m ∈ fs →
     m.2.weight ≤ weightMembers fs
@@ -813,7 +828,7 @@ theorem HookOk.restMember {t : Val} {cs : List Cover} {j : Data} {ns : List (Str
 end
 
 /-- The values the checker decides, given a hook for the names: those
-that read no path, no pattern and no format. -/
+that read no path, no pattern and no format but a scalar type's. -/
 inductive Val.CheckableA : Val → Prop
   | integer : CheckableA .integer
   | float : CheckableA .float
@@ -826,6 +841,7 @@ inductive Val.CheckableA : Val → Prop
   | mapKind : CheckableA .mapKind
   | listKind : CheckableA .listKind
   | pathKind : CheckableA .pathKind
+  | typedKind {t : ScalarType} : CheckableA (.typedKind t)
   | lit {s : Scalar} : CheckableA (.lit s)
   | addr {a : Addr} : CheckableA (.addr a)
   | min {b : Bound} : CheckableA (.min b)
@@ -836,6 +852,7 @@ inductive Val.CheckableA : Val → Prop
   | mulof {d : Number} : CheckableA (.mulof d)
   | len {c : Val} : CheckableA c → CheckableA (.len c)
   | unique {k : Option String} : CheckableA (.unique k)
+  | formatTyped {g : String} {t : ScalarType} : ScalarType.named? g = some t → CheckableA (.format g)
   | grammar {g : String} : CheckableA (.grammar g)
   | any : CheckableA .any
   | absent : CheckableA .absent
@@ -879,7 +896,8 @@ mutual
 /-- Whether a value is checkable given a hook, computed. -/
 def Val.checkableAB : Val → Bool
   | .select .key arms d | .select (.lit _) arms d => pairsCheckableA arms && spreadCheckableA d
-  | .re _ | .format _ | .select _ _ _ | .filter _ _ => false
+  | .format g => (ScalarType.named? g).isSome
+  | .re _ | .select _ _ _ | .filter _ _ => false
   | .len c => c.checkableAB
   | .map fs spread _ => fieldsCheckableA fs && spreadCheckableA spread
   | .list items spread _ => itemsCheckableA items && spreadCheckableA spread
@@ -934,6 +952,7 @@ theorem Val.checkableAB_iff : ∀ v : Val, v.checkableAB = true ↔ v.CheckableA
   | .mapKind => ⟨fun _ => .mapKind, fun _ => rfl⟩
   | .listKind => ⟨fun _ => .listKind, fun _ => rfl⟩
   | .pathKind => ⟨fun _ => .pathKind, fun _ => rfl⟩
+  | .typedKind _ => ⟨fun _ => .typedKind, fun _ => rfl⟩
   | .lit _ => ⟨fun _ => .lit, fun _ => rfl⟩
   | .addr _ => ⟨fun _ => .addr, fun _ => rfl⟩
   | .min _ => ⟨fun _ => .min, fun _ => rfl⟩
@@ -951,7 +970,9 @@ theorem Val.checkableAB_iff : ∀ v : Val, v.checkableAB = true ↔ v.CheckableA
   | .nothing => ⟨fun _ => .nothing, fun _ => rfl⟩
   | .alias _ => ⟨fun _ => .alias, fun _ => rfl⟩
   | .re _ => ⟨(fun h => nomatch h), (fun h => nomatch h)⟩
-  | .format _ => ⟨(fun h => nomatch h), (fun h => nomatch h)⟩
+  | .format g => by
+    simp only [Val.checkableAB, Option.isSome_iff_exists]
+    exact ⟨fun ⟨_, h⟩ => .formatTyped h, fun h => by cases h; exact ⟨_, ‹_›⟩⟩
   | .select s arms d => by
     cases s
     case key =>
@@ -1192,6 +1213,7 @@ theorem Val.CheckableA.toChecked {v : Val} (h : v.CheckableA) (hn : ∀ n, n ∉
   | @call f args _ ih =>
     exact .call fun a ha => ih a ha fun n hn' => hn n (by
       simp only [Val.refs]; exact mem_refsItems.mpr ⟨a, ha, hn'⟩)
+  | formatTyped h => exact .formatTyped h
   | _ => constructor
 
 /-- A checkable value refers to no name. -/
@@ -1347,6 +1369,9 @@ def checkWith (u : String → Data → Bool) (k : Option String) : Val → Data 
   | .pathKind, j => match j with
     | .addr _ => true
     | _ => false
+  | .typedKind t, j => match j with
+    | .typed u _ => decide (t = u)
+    | _ => false
   | .addr a, j => match j with
     | .addr b => decide (a.Opens b)
     | _ => false
@@ -1355,34 +1380,42 @@ def checkWith (u : String → Data → Bool) (k : Option String) : Val → Data 
     | .str s, .str s' => decide (s = s')
     | .bool b, .bool b' => decide (b = b')
     | .null, .null => true
+    | .typed t a, .typed u b => decide (t = u ∧ a = b)
     | _, _ => false
   | .min b, j => match b, j with
     | .num n, .num x => decide (n.le x)
     | .str b, .str s => decide (b ≤ s)
     | .str b, .addr a => decide (b ≤ a.text)
+    | .typed t b, .typed u s => decide (t = u) && t.le b s
     | _, _ => false
   | .max b, j => match b, j with
     | .num n, .num x => decide (x.le n)
     | .str b, .str s => decide (s ≤ b)
     | .str b, .addr a => decide (a.text ≤ b)
+    | .typed t b, .typed u s => decide (t = u) && t.le s b
     | _, _ => false
   | .above b, j => match b, j with
     | .num n, .num x => decide (n.lt x)
     | .str b, .str s => decide (b < s)
     | .str b, .addr a => decide (b < a.text)
+    | .typed t b, .typed u s => decide (t = u) && !t.le s b
     | _, _ => false
   | .beneath b, j => match b, j with
     | .num n, .num x => decide (x.lt n)
     | .str b, .str s => decide (s < b)
     | .str b, .addr a => decide (a.text < b)
+    | .typed t b, .typed u s => decide (t = u) && !t.le b s
     | _, _ => false
   | .neq vs, j => match j with
     | .num x => vs.all fun v => match v with
       | .num n => decide (n ≠ x)
-      | .str _ => false
+      | _ => false
     | .str s => vs.all fun v => match v with
       | .str t => decide (t ≠ s)
-      | .num _ => false
+      | _ => false
+    | .typed t s => vs.all fun v => match v with
+      | .typed u c => decide (u = t) && decide (c ≠ s)
+      | _ => false
     | _ => false
   | .mulof d, j => match j with
     | .num x => decide d.Positive && decide (x.multipleOf d)
@@ -1415,7 +1448,10 @@ def checkWith (u : String → Data → Bool) (k : Option String) : Val → Data 
   | .link v _, j => checkWith u k v j
   | .meet a b, j => checkWith u k a j && checkWith u k b j
   | .re _, _ => false
-  | .format _, _ => false
+  | .format g, j => match ScalarType.named? g, j with
+    | some t, .str s => host.scalar t s
+    | some t, .addr a => host.scalar t a.text
+    | _, _ => false
   | .grammar g, j => match j with
     | .str s => decide (s ≠ "") && (host.tree g s).isSome
     | _ => false
@@ -1507,7 +1543,7 @@ def checkSuperWith (u : String → Data → Bool) : Val → Data → Bool
     | .num _ => true
     | _ => false
   | .number, _ | .string, _ | .anyString, _ | .boolean, _ | .mapKind, _ | .listKind, _
-  | .pathKind, _ | .any, _ | .absent, _ | .nothing, _ => true
+  | .pathKind, _ | .typedKind _, _ | .any, _ | .absent, _ | .nothing, _ => true
   | .addr _, j => match j with
     | .addr _ => true
     | _ => false
@@ -1518,6 +1554,7 @@ def checkSuperWith (u : String → Data → Bool) : Val → Data → Bool
     | .str s, .str t => decide (s = "") || decide (t ≠ "")
     | .bool _, .bool _ => true
     | .null, .null => true
+    | .typed t _, .typed u _ => decide (t = u)
     | _, _ => false
   | .min b, j | .max b, j | .above b, j | .beneath b, j => checkDomain b j
   | .neq (v :: _), j => checkDomain v j
@@ -2086,6 +2123,14 @@ theorem checkDomain_judge (b : Bound) (j : Data) : Judge env root (checkDomain b
       cases hs
       exact Decidable.of_not_not (of_decide_eq_false h)
     | _ => exact .stringNot fun _ h => nomatch h
+  | typed t c =>
+    cases j with
+    | typed u s =>
+      dsimp only [checkDomain, Bound.domain]
+      by_cases h : t = u
+      · subst h; rw [decide_eq_true rfl]; exact .typedKind
+      · rw [decide_eq_false h]; exact .typedKindNot fun _ e => by cases e; exact h rfl
+    | _ => exact .typedKindNot fun _ h => nomatch h
 
 /-- A leaf's kind refuses a number of another leaf. -/
 theorem leaf_kind_refuses (l : Leaf) (y : Number) (h : l ≠ y.leaf) :
@@ -2169,6 +2214,25 @@ theorem judge_listKind (j : Data) : Judge env root (checkWith u none .listKind j
   | list xs => exact .listKind
   | _ => exact .listKindNot fun _ h => nomatch h
 
+/-- The format a scalar type's name names reads its type's grammar
+(`Host.format_scalar`), which the checker asks. -/
+theorem judge_formatTyped {g : String} {t : ScalarType} (h : ScalarType.named? g = some t) (j : Data) :
+    Judge env root (checkWith u none (.format g) j) (.format g) j := by
+  have hg := ScalarType.named?_eq h
+  cases j with
+  | str s =>
+    simp only [checkWith, h]
+    refine judge_of_bool (fun e => .format ?_) (fun e => .formatNot (fun s' hs => ?_) (fun _ h => nomatch h))
+    · rw [hg]; exact (host.format_scalar t s).mpr e
+    · cases hs; rw [hg]; intro hf; rw [(host.format_scalar t s).mp hf] at e; exact nomatch e
+  | addr a =>
+    simp only [checkWith, h]
+    refine judge_of_bool (fun e => .formatAddr ?_)
+      (fun e => .formatNot (fun _ h => nomatch h) (fun a' ha => ?_))
+    · rw [hg]; exact (host.format_scalar t a.text).mpr e
+    · cases ha; rw [hg]; intro hf; rw [(host.format_scalar t a.text).mp hf] at e; exact nomatch e
+  | _ => simp only [checkWith, h]; exact .formatNot (fun _ h => nomatch h) (fun _ h => nomatch h)
+
 theorem judge_grammar (g : String) (j : Data) :
     Judge env root (checkWith u none (.grammar g) j) (.grammar g) j := by
   cases j with
@@ -2190,6 +2254,16 @@ theorem judge_pathKind (j : Data) : Judge env root (checkWith u none .pathKind j
   cases j with
   | addr a => exact .pathKind
   | _ => exact .pathKindNot fun _ h => nomatch h
+
+theorem judge_typedKind (t : ScalarType) (j : Data) :
+    Judge env root (checkWith u none (.typedKind t) j) (.typedKind t) j := by
+  cases j with
+  | typed u' s =>
+    dsimp only [checkWith]
+    by_cases h : t = u'
+    · subst h; rw [decide_eq_true rfl]; exact .typedKind
+    · rw [decide_eq_false h]; exact .typedKindNot fun _ e => by cases e; exact h rfl
+  | _ => exact .typedKindNot fun _ h => nomatch h
 
 theorem judge_addr (a : Addr) (j : Data) : Judge env root (checkWith u none (.addr a) j) (.addr a) j := by
   cases j with
@@ -2217,6 +2291,7 @@ theorem check_kind_judge {v : Val} (hk : v.isKind = true) (j : Data) :
     | exact judge_anyString j
     | exact judge_boolean j
     | exact judge_pathKind j
+    | exact judge_typedKind _ j
 
 set_option linter.unusedVariables false in
 /-- The checker by the parent type judges by it, for every value it can
@@ -2229,14 +2304,15 @@ theorem checkSuperWith_judge {v : Val} (h : v.CheckableA) :
     cases j with
     | num x => exact .number
     | _ => exact .numberNot fun _ h => nomatch h
-  | number | string | anyString | boolean | mapKind | listKind | pathKind | any | absent | nothing | hole =>
+  | number | string | anyString | boolean | mapKind | listKind | pathKind | typedKind | any | absent
+  | nothing | hole =>
     intro j _; exact .any
   | addr =>
     intro j _
     cases j with
     | addr b => exact .pathKind
     | _ => exact .pathKindNot fun _ h => nomatch h
-  | grammar =>
+  | grammar | formatTyped _ =>
     intro j _
     have h := judge_string (env := env) (root := root) (u := u) j
     cases j <;> simp only [checkWith] at h <;> simp only [checkSuperWith, Val.super] <;> exact h
@@ -2277,6 +2353,14 @@ theorem checkSuperWith_judge {v : Val} (h : v.CheckableA) :
       cases j with
       | null => exact .null
       | _ => exact .litNot fun h => nomatch h
+    | typed t a =>
+      cases j with
+      | typed u' b =>
+        dsimp only [checkSuperWith, Val.super]
+        by_cases h : t = u'
+        · subst h; rw [decide_eq_true rfl]; exact .typedKind
+        · rw [decide_eq_false h]; exact .typedKindNot fun _ e => by cases e; exact h rfl
+      | _ => exact .typedKindNot fun _ h => nomatch h
   | @min b | @max b | @above b | @beneath b => intro j _; exact checkDomain_judge b j
   | @neq vs =>
     intro j _
@@ -2489,6 +2573,8 @@ theorem checkWithKey_judge {v : Val} (h : v.CheckableA) :
   | mapKind => intro ky j _; refine judge_keyless rfl ?_; exact judge_mapKind j
   | listKind => intro ky j _; refine judge_keyless rfl ?_; exact judge_listKind j
   | pathKind => intro ky j _; refine judge_keyless rfl ?_; exact judge_pathKind j
+  | typedKind => intro ky j _; refine judge_keyless rfl ?_; exact judge_typedKind _ j
+  | formatTyped h => intro ky j _; refine judge_keyless rfl ?_; exact judge_formatTyped h j
   | @addr a => intro ky j _; refine judge_keyless rfl ?_; exact judge_addr a j
   | @grammar g => intro ky j _; refine judge_keyless rfl ?_; exact judge_grammar g j
   | @lit s =>
@@ -2523,6 +2609,14 @@ theorem checkWithKey_judge {v : Val} (h : v.CheckableA) :
         · cases of_decide_eq_true h; exact .str
         · exact of_decide_eq_false h (by cases e; rfl)
       | _ => exact .litNot fun h => nomatch h
+    | typed t a =>
+      cases j with
+      | typed u' b =>
+        dsimp only [checkWith]
+        refine judge_of_bool (fun h => ?_) (fun h => .litNot fun e => ?_)
+        · obtain ⟨rfl, rfl⟩ := of_decide_eq_true h; exact .typed
+        · exact of_decide_eq_false h (by cases e; exact ⟨rfl, rfl⟩)
+      | _ => exact .litNot fun h => nomatch h
   | @min b =>
     intro ky j _
     refine judge_keyless rfl ?_
@@ -2532,22 +2626,42 @@ theorem checkWithKey_judge {v : Val} (h : v.CheckableA) :
       | num x =>
         simp only [checkWith]
         refine judge_of_bool (fun h => .min (of_decide_eq_true h))
-          (fun h => .minNot (fun _ _ hn hx => ?_) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h))
+          (fun h => .minNot (fun _ _ hn hx => ?_) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h)
+            (fun _ _ _ h => nomatch h))
         cases hn; cases hx; exact of_decide_eq_false h
       | _ => exact .minNot (fun _ _ _ h => nomatch h) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h)
+              (fun _ _ _ h => nomatch h)
     | str b =>
       cases j with
       | str s =>
         simp only [checkWith]
         refine judge_of_bool (fun h => .minStr (of_decide_eq_true h))
-          (fun h => .minNot (fun _ _ h => nomatch h) (fun _ _ hb hs => ?_) (fun _ _ _ h => nomatch h))
+          (fun h => .minNot (fun _ _ h => nomatch h) (fun _ _ hb hs => ?_) (fun _ _ _ h => nomatch h)
+            (fun _ _ _ h => nomatch h))
         cases hb; cases hs; exact of_decide_eq_false h
       | addr a =>
         simp only [checkWith]
         refine judge_of_bool (fun h => .minAddr (of_decide_eq_true h))
-          (fun h => .minNot (fun _ _ h => nomatch h) (fun _ _ _ h => nomatch h) (fun _ _ hb ha => ?_))
+          (fun h => .minNot (fun _ _ h => nomatch h) (fun _ _ _ h => nomatch h) (fun _ _ hb ha => ?_)
+            (fun _ _ _ h => nomatch h))
         cases hb; cases ha; exact of_decide_eq_false h
       | _ => exact .minNot (fun _ _ h => nomatch h) (fun _ _ _ h => nomatch h) (fun _ _ _ h => nomatch h)
+              (fun _ _ _ h => nomatch h)
+    | typed t c =>
+      cases j with
+      | typed u' s =>
+        dsimp only [checkWith]
+        by_cases e : t = u'
+        · subst e
+          rw [decide_eq_true rfl, Bool.true_and]
+          refine judge_of_bool (fun h => .minTyped h) (fun h => .minNot (fun _ _ h => nomatch h)
+            (fun _ _ h => nomatch h) (fun _ _ h => nomatch h) (fun _ _ _ hb hs => ?_))
+          cases hb; cases hs; exact h
+        · rw [decide_eq_false e, Bool.false_and]
+          exact .minNot (fun _ _ h => nomatch h) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h)
+            (fun _ _ _ hb hs => by cases hb; cases hs; exact absurd rfl e)
+      | _ => exact .minNot (fun _ _ h => nomatch h) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h)
+              (fun _ _ _ _ h => nomatch h)
   | @max b =>
     intro ky j _
     refine judge_keyless rfl ?_
@@ -2557,22 +2671,42 @@ theorem checkWithKey_judge {v : Val} (h : v.CheckableA) :
       | num x =>
         simp only [checkWith]
         refine judge_of_bool (fun h => .max (of_decide_eq_true h))
-          (fun h => .maxNot (fun _ _ hn hx => ?_) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h))
+          (fun h => .maxNot (fun _ _ hn hx => ?_) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h)
+            (fun _ _ _ h => nomatch h))
         cases hn; cases hx; exact of_decide_eq_false h
       | _ => exact .maxNot (fun _ _ _ h => nomatch h) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h)
+              (fun _ _ _ h => nomatch h)
     | str b =>
       cases j with
       | str s =>
         simp only [checkWith]
         refine judge_of_bool (fun h => .maxStr (of_decide_eq_true h))
-          (fun h => .maxNot (fun _ _ h => nomatch h) (fun _ _ hb hs => ?_) (fun _ _ _ h => nomatch h))
+          (fun h => .maxNot (fun _ _ h => nomatch h) (fun _ _ hb hs => ?_) (fun _ _ _ h => nomatch h)
+            (fun _ _ _ h => nomatch h))
         cases hb; cases hs; exact of_decide_eq_false h
       | addr a =>
         simp only [checkWith]
         refine judge_of_bool (fun h => .maxAddr (of_decide_eq_true h))
-          (fun h => .maxNot (fun _ _ h => nomatch h) (fun _ _ _ h => nomatch h) (fun _ _ hb ha => ?_))
+          (fun h => .maxNot (fun _ _ h => nomatch h) (fun _ _ _ h => nomatch h) (fun _ _ hb ha => ?_)
+            (fun _ _ _ h => nomatch h))
         cases hb; cases ha; exact of_decide_eq_false h
       | _ => exact .maxNot (fun _ _ h => nomatch h) (fun _ _ _ h => nomatch h) (fun _ _ _ h => nomatch h)
+              (fun _ _ _ h => nomatch h)
+    | typed t c =>
+      cases j with
+      | typed u' s =>
+        dsimp only [checkWith]
+        by_cases e : t = u'
+        · subst e
+          rw [decide_eq_true rfl, Bool.true_and]
+          refine judge_of_bool (fun h => .maxTyped h) (fun h => .maxNot (fun _ _ h => nomatch h)
+            (fun _ _ h => nomatch h) (fun _ _ h => nomatch h) (fun _ _ _ hb hs => ?_))
+          cases hb; cases hs; exact h
+        · rw [decide_eq_false e, Bool.false_and]
+          exact .maxNot (fun _ _ h => nomatch h) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h)
+            (fun _ _ _ hb hs => by cases hb; cases hs; exact absurd rfl e)
+      | _ => exact .maxNot (fun _ _ h => nomatch h) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h)
+              (fun _ _ _ _ h => nomatch h)
   | @above b =>
     intro ky j _
     refine judge_keyless rfl ?_
@@ -2582,22 +2716,43 @@ theorem checkWithKey_judge {v : Val} (h : v.CheckableA) :
       | num x =>
         simp only [checkWith]
         refine judge_of_bool (fun h => .above (of_decide_eq_true h))
-          (fun h => .aboveNot (fun _ _ hn hx => ?_) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h))
+          (fun h => .aboveNot (fun _ _ hn hx => ?_) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h)
+            (fun _ _ _ h => nomatch h))
         cases hn; cases hx; exact of_decide_eq_false h
       | _ => exact .aboveNot (fun _ _ _ h => nomatch h) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h)
+              (fun _ _ _ h => nomatch h)
     | str b =>
       cases j with
       | str s =>
         simp only [checkWith]
         refine judge_of_bool (fun h => .aboveStr (of_decide_eq_true h))
-          (fun h => .aboveNot (fun _ _ h => nomatch h) (fun _ _ hb hs => ?_) (fun _ _ _ h => nomatch h))
+          (fun h => .aboveNot (fun _ _ h => nomatch h) (fun _ _ hb hs => ?_) (fun _ _ _ h => nomatch h)
+            (fun _ _ _ h => nomatch h))
         cases hb; cases hs; exact of_decide_eq_false h
       | addr a =>
         simp only [checkWith]
         refine judge_of_bool (fun h => .aboveAddr (of_decide_eq_true h))
-          (fun h => .aboveNot (fun _ _ h => nomatch h) (fun _ _ _ h => nomatch h) (fun _ _ hb ha => ?_))
+          (fun h => .aboveNot (fun _ _ h => nomatch h) (fun _ _ _ h => nomatch h) (fun _ _ hb ha => ?_)
+            (fun _ _ _ h => nomatch h))
         cases hb; cases ha; exact of_decide_eq_false h
       | _ => exact .aboveNot (fun _ _ h => nomatch h) (fun _ _ _ h => nomatch h) (fun _ _ _ h => nomatch h)
+              (fun _ _ _ h => nomatch h)
+    | typed t c =>
+      cases j with
+      | typed u' s =>
+        dsimp only [checkWith]
+        by_cases e : t = u'
+        · subst e
+          rw [decide_eq_true rfl, Bool.true_and]
+          cases hle : t.le s c
+          · exact .aboveTyped hle
+          · exact .aboveNot (fun _ _ h => nomatch h) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h)
+              (fun _ _ _ hb hs => by cases hb; cases hs; exact hle)
+        · rw [decide_eq_false e, Bool.false_and]
+          exact .aboveNot (fun _ _ h => nomatch h) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h)
+            (fun _ _ _ hb hs => by cases hb; cases hs; exact absurd rfl e)
+      | _ => exact .aboveNot (fun _ _ h => nomatch h) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h)
+              (fun _ _ _ _ h => nomatch h)
   | @beneath b =>
     intro ky j _
     refine judge_keyless rfl ?_
@@ -2607,22 +2762,43 @@ theorem checkWithKey_judge {v : Val} (h : v.CheckableA) :
       | num x =>
         simp only [checkWith]
         refine judge_of_bool (fun h => .beneath (of_decide_eq_true h))
-          (fun h => .beneathNot (fun _ _ hn hx => ?_) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h))
+          (fun h => .beneathNot (fun _ _ hn hx => ?_) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h)
+            (fun _ _ _ h => nomatch h))
         cases hn; cases hx; exact of_decide_eq_false h
       | _ => exact .beneathNot (fun _ _ _ h => nomatch h) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h)
+              (fun _ _ _ h => nomatch h)
     | str b =>
       cases j with
       | str s =>
         simp only [checkWith]
         refine judge_of_bool (fun h => .beneathStr (of_decide_eq_true h))
-          (fun h => .beneathNot (fun _ _ h => nomatch h) (fun _ _ hb hs => ?_) (fun _ _ _ h => nomatch h))
+          (fun h => .beneathNot (fun _ _ h => nomatch h) (fun _ _ hb hs => ?_) (fun _ _ _ h => nomatch h)
+            (fun _ _ _ h => nomatch h))
         cases hb; cases hs; exact of_decide_eq_false h
       | addr a =>
         simp only [checkWith]
         refine judge_of_bool (fun h => .beneathAddr (of_decide_eq_true h))
-          (fun h => .beneathNot (fun _ _ h => nomatch h) (fun _ _ _ h => nomatch h) (fun _ _ hb ha => ?_))
+          (fun h => .beneathNot (fun _ _ h => nomatch h) (fun _ _ _ h => nomatch h) (fun _ _ hb ha => ?_)
+            (fun _ _ _ h => nomatch h))
         cases hb; cases ha; exact of_decide_eq_false h
       | _ => exact .beneathNot (fun _ _ h => nomatch h) (fun _ _ _ h => nomatch h) (fun _ _ _ h => nomatch h)
+              (fun _ _ _ h => nomatch h)
+    | typed t c =>
+      cases j with
+      | typed u' s =>
+        dsimp only [checkWith]
+        by_cases e : t = u'
+        · subst e
+          rw [decide_eq_true rfl, Bool.true_and]
+          cases hle : t.le c s
+          · exact .beneathTyped hle
+          · exact .beneathNot (fun _ _ h => nomatch h) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h)
+              (fun _ _ _ hb hs => by cases hb; cases hs; exact hle)
+        · rw [decide_eq_false e, Bool.false_and]
+          exact .beneathNot (fun _ _ h => nomatch h) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h)
+            (fun _ _ _ hb hs => by cases hb; cases hs; exact absurd rfl e)
+      | _ => exact .beneathNot (fun _ _ h => nomatch h) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h)
+              (fun _ _ _ _ h => nomatch h)
   | @neq vs =>
     intro ky j _
     refine judge_keyless rfl ?_
@@ -2635,7 +2811,8 @@ theorem checkWithKey_judge {v : Val} (h : v.CheckableA) :
         cases v with
         | num n => exact ⟨n, rfl, by simpa using hv⟩
         | str _ => simp at hv
-      · refine .neqNot (fun x' hx => ?_) (fun _ h => nomatch h)
+        | typed _ _ => simp at hv
+      · refine .neqNot (fun x' hx => ?_) (fun _ h => nomatch h) (fun _ _ h => nomatch h)
         cases hx
         obtain ⟨v, hv, hnv⟩ := all_false_mem ha
         refine ⟨v, hv, fun n hn => ?_⟩
@@ -2650,14 +2827,36 @@ theorem checkWithKey_judge {v : Val} (h : v.CheckableA) :
         cases v with
         | str t => exact ⟨t, rfl, by simpa using hv⟩
         | num _ => simp at hv
-      · refine .neqNot (fun _ h => nomatch h) (fun s' hs => ?_)
+        | typed _ _ => simp at hv
+      · refine .neqNot (fun _ h => nomatch h) (fun s' hs => ?_) (fun _ _ h => nomatch h)
         cases hs
         obtain ⟨v, hv, hnv⟩ := all_false_mem ha
         refine ⟨v, hv, fun t ht => ?_⟩
         subst ht
         change decide (t ≠ s) = false at hnv
         exact Decidable.of_not_not (of_decide_eq_false hnv)
-    | _ => exact .neqNot (fun _ h => nomatch h) (fun _ h => nomatch h)
+    | typed t s =>
+      dsimp only [checkWith]
+      refine judge_of_bool (fun ha => ?_) (fun ha => ?_)
+      · refine .neqTyped fun v hv => ?_
+        have hv := List.all_eq_true.mp ha v hv
+        cases v with
+        | typed u' c =>
+          dsimp only at hv
+          obtain ⟨h₁, h₂⟩ := Bool.and_eq_true_iff.mp hv
+          cases of_decide_eq_true h₁
+          exact ⟨c, rfl, of_decide_eq_true h₂⟩
+        | num _ => simp at hv
+        | str _ => simp at hv
+      · refine .neqNot (fun _ h => nomatch h) (fun _ h => nomatch h) (fun t' s' hs => ?_)
+        cases hs
+        obtain ⟨v, hv, hnv⟩ := all_false_mem ha
+        refine ⟨v, hv, fun c hc => ?_⟩
+        subst hc
+        change (decide (t = t) && decide (c ≠ s)) = false at hnv
+        rw [decide_eq_true rfl, Bool.true_and] at hnv
+        exact Decidable.of_not_not (of_decide_eq_false hnv)
+    | _ => exact .neqNot (fun _ h => nomatch h) (fun _ h => nomatch h) (fun _ _ h => nomatch h)
   | @mulof d =>
     intro ky j _
     refine judge_keyless rfl ?_

@@ -4630,7 +4630,7 @@ theorem pathsToAliases_checkableA {v : Val} (h : v.CheckableA) : v.pathsToAliase
       exact ihr p₀ r₀ hm₀
     · obtain ⟨e₀, he₀, rfl⟩ := ptaSpread_eq.mp he
       exact ihd e₀ he₀
-  | _ => simp only [Val.pathsToAliases]; constructor
+  | _ => simp only [Val.pathsToAliases]; (constructor <;> assumption)
 
 /-! ## Paths read as data keep a term checkable -/
 
@@ -4778,7 +4778,7 @@ theorem dataRefs_checkableA {v : Val} (h : v.CheckableA) : ∀ d, (v.dataRefs d)
       exact ihr p₀ r₀ hm₀ d
     · obtain ⟨e₀, he₀, rfl⟩ := drSpread_eq.mp he
       exact ihd e₀ he₀ d
-  | _ => intro d; simp only [Val.dataRefs]; constructor
+  | _ => intro d; simp only [Val.dataRefs]; (constructor <;> assumption)
 
 /-- A term the checker can read, its paths read as names, is one it can read. -/
 theorem named_checkableA {v : Val} (h : v.CheckableA) : v.named.CheckableA :=
@@ -4928,7 +4928,7 @@ theorem keysIn_checkableA {v : Val} (h : v.CheckableA) : ∀ pos top, (v.keysIn 
       exact ihr p₀ r₀ hm₀ _ _
     · obtain ⟨e₀, he₀, rfl⟩ := keysInSpread_some he
       exact ihd e₀ he₀ _ _
-  | _ => intro pos top; simp only [Val.keysIn]; constructor
+  | _ => intro pos top; simp only [Val.keysIn]; (constructor <;> assumption)
 
 /-! ## Placing keeps a term checkable -/
 
@@ -5125,7 +5125,7 @@ theorem placed_checkableA {v : Val} (h : v.CheckableA) : ∀ pos, (v.placed pos)
       exact ihr p₀ r₀ hm₀ pos
     · obtain ⟨e₀, he₀, rfl⟩ := plSpread_eq.mp he
       exact ihd e₀ he₀ pos
-  | _ => intro pos; simp only [Val.placed]; constructor
+  | _ => intro pos; simp only [Val.placed]; (constructor <;> assumption)
 
 theorem mem_mlFields {ld : String → Bool → Option Val} {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val} :
     (k, o, w) ∈ mlFields ld fs ↔ ∃ v, (k, o, v) ∈ fs ∧ w = v.mapLoads ld :=
@@ -5241,7 +5241,7 @@ theorem mapLoads_checkableA {ld : String → Bool → Option Val} (hk : ∀ p b 
       exact ihr p₀ r₀ hm₀
     · obtain ⟨e₀, he₀, rfl⟩ := mlSpread_eq.mp he
       exact ihd e₀ he₀
-  | _ => simp only [Val.mapLoads]; constructor
+  | _ => simp only [Val.mapLoads]; (constructor <;> assumption)
 
 theorem Decls.source?_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.2.CheckableA) {q : String} {w : Val}
     (h : ds.source? q = some w) : w.CheckableA := by
@@ -5451,7 +5451,7 @@ theorem rootAt_checkableA {v : Val} (h : v.CheckableA) : ∀ d, (v.rootAt d).Che
       exact ihr p₀ r₀ hm₀ d
     · obtain ⟨e₀, he₀, rfl⟩ := raSpread_eq.mp he
       exact ihd e₀ he₀ d
-  | _ => intro d; simp only [Val.rootAt]; first | constructor | (split <;> constructor)
+  | _ => intro d; simp only [Val.rootAt]; first | (constructor <;> assumption) | (split <;> constructor)
 
 theorem mem_anFields {pos : List Seg} {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val} :
     (k, o, w) ∈ anFields pos fs ↔ ∃ v, (k, o, v) ∈ fs ∧ w = v.anchored (pos ++ [.key k]) := by
@@ -5585,7 +5585,7 @@ theorem anchored_checkableA {v : Val} (h : v.CheckableA) : ∀ pos, (v.anchored 
       exact ihr p₀ r₀ hm₀ pos
     · obtain ⟨e₀, he₀, rfl⟩ := anSpread_eq.mp he
       exact ihd e₀ he₀ pos
-  | _ => intro pos; simp only [Val.anchored]; constructor
+  | _ => intro pos; simp only [Val.anchored]; (constructor <;> assumption)
 
 theorem mem_mnFields {k : String → Option Val} {fs : List (String × Bool × Val)} {ky : String} {o : Bool} {w : Val} :
     (ky, o, w) ∈ mnFields k fs ↔ ∃ v, (ky, o, v) ∈ fs ∧ w = v.mapNames k :=
@@ -5699,7 +5699,7 @@ theorem mapNames_checkableA {k : String → Option Val} (hk : ∀ n w, k n = som
     cases hkn : k n with
     | none => exact .alias
     | some w => exact hk n w hkn
-  | _ => simp only [Val.mapNames]; constructor
+  | _ => simp only [Val.mapNames]; (constructor <;> assumption)
 
 theorem Decls.bodyOf_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.2.CheckableA) {n : String} {w : Val}
     (h : ds.bodyOf n = some w) : w.CheckableA := by
@@ -5922,7 +5922,7 @@ theorem placedT_checkableA {v : Val} (h : v.CheckableA) : ∀ pos, (v.placedT po
   | rest ht h1 h2 h3 _ _ _ _ => intro pos; exact placed_checkableA (.rest ht h1 h2 h3) pos
   | selectKey hp hr hd _ _ _ => intro pos; exact placed_checkableA (.selectKey hp hr hd) pos
   | selectLit hp hr hd _ _ _ => intro pos; exact placed_checkableA (.selectLit hp hr hd) pos
-  | _ => intro pos; exact placed_checkableA (by constructor) pos
+  | _ => intro pos; exact placed_checkableA (by constructor <;> assumption) pos
 
 theorem mem_auFields {rs : List Seg → String → Bool} {rt : List Seg → Bool} {dl : List Seg → Option Val} {pos : List Seg} {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val} :
     (k, o, w) ∈ auFields rs rt dl pos fs ↔ ∃ v, (k, o, v) ∈ fs ∧ w = v.atUses rs rt dl (pos ++ [.key k]) := by
@@ -6083,7 +6083,7 @@ theorem atUses_checkableA {rs : List Seg → String → Bool} {dl : List Seg →
       exact ihr p₀ r₀ hm₀ rt pos
     · obtain ⟨e₀, he₀, rfl⟩ := auSpread_eq.mp he
       exact ihd e₀ he₀ rt pos
-  | _ => intro rt pos; simp only [Val.atUses]; constructor
+  | _ => intro rt pos; simp only [Val.atUses]; (constructor <;> assumption)
 
 theorem mem_inlFields {sub : List Seg → Use → Option Val} {tn tp : Bool} {pos : List Seg}
     {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val} :
@@ -6260,7 +6260,7 @@ theorem inlined_checkableA {sub : List Seg → Use → Option Val}
       exact ihr p₀ r₀ hm₀ tn tp pos
     · obtain ⟨e₀, he₀, rfl⟩ := inlSpread_eq.mp he
       exact ihd e₀ he₀ tn tp pos
-  | _ => intro tn tp pos; simp only [Val.inlined]; constructor
+  | _ => intro tn tp pos; simp only [Val.inlined]; (constructor <;> assumption)
 
 /-- Terms the checker can read, met, are one it can read. -/
 theorem meetAll_checkableA {l : List Val} {w : Val} (hl : ∀ x, x ∈ l → x.CheckableA)
@@ -6425,7 +6425,7 @@ theorem relBlank_checkableA {v : Val} (h : v.CheckableA) : v.relBlank.CheckableA
   | rest ht h1 h2 h3 _ _ _ _ => exact relAny_checkableA (.rest ht h1 h2 h3)
   | selectKey hp hr hd _ _ _ => exact relAny_checkableA (.selectKey hp hr hd)
   | selectLit hp hr hd _ _ _ => exact relAny_checkableA (.selectLit hp hr hd)
-  | _ => exact relAny_checkableA (by constructor)
+  | _ => exact relAny_checkableA (by constructor <;> assumption)
 
 theorem mem_rpFields {fs : List (String × Bool × Val)} {k : String} {o : Bool} {w : Val} :
     (k, o, w) ∈ rpFields fs → ∃ v, (k, o, v) ∈ fs ∧ w = v.relPart := by
@@ -6471,7 +6471,7 @@ theorem relPart_checkableA {v : Val} (h : v.CheckableA) : v.relPart.CheckableA :
   | rest ht h1 h2 h3 _ _ _ _ => exact relWhole_checkableA (.rest ht h1 h2 h3)
   | selectKey hp hr hd _ _ _ => exact relWhole_checkableA (.selectKey hp hr hd)
   | selectLit hp hr hd _ _ _ => exact relWhole_checkableA (.selectLit hp hr hd)
-  | _ => exact relWhole_checkableA (by constructor)
+  | _ => exact relWhole_checkableA (by constructor <;> assumption)
 
 theorem ntArgs_checkableA {f : Fn} {args : List Val} (ha : ∀ a, a ∈ args → a.CheckableA)
     (iha : ∀ a, a ∈ args → a.neutral.CheckableA) : ∀ a, a ∈ ntArgs f args → a.CheckableA := by
@@ -6524,7 +6524,7 @@ theorem neutral_checkableA {v : Val} (h : v.CheckableA) : v.neutral.CheckableA :
   | rest ht h1 h2 h3 _ _ _ _ => exact .rest ht h1 h2 h3
   | selectKey hp hr hd _ _ _ => exact .selectKey hp hr hd
   | selectLit hp hr hd _ _ _ => exact .selectLit hp hr hd
-  | _ => constructor
+  | _ => (constructor <;> assumption)
 
 theorem memberSpread_checkableA {v s : Val} (h : v.CheckableA) (hs : v.memberSpread = some s) : s.CheckableA := by
   unfold Val.memberSpread at hs
@@ -6783,7 +6783,7 @@ theorem untakenAt_checkableA {v : Val} (h : v.CheckableA) : ∀ tmpl, (v.untaken
       exact ihr p₀ r₀ hm₀ t
     · obtain ⟨e₀, he₀, rfl⟩ := utSpread_eq.mp he
       exact ihd e₀ he₀ t
-  | _ => intro t; simp only [Val.untakenAt]; constructor
+  | _ => intro t; simp only [Val.untakenAt]; (constructor <;> assumption)
 
 /-- A term the checker can read, read as a result not taken, is one it
 can read. -/
@@ -6917,7 +6917,7 @@ theorem readTaken_checkableA {v : Val} (h : v.CheckableA) : (v.readTaken W).Chec
   | @selectLit sc arms d hp hr hd _ ihr ihd =>
     have hpr := rtPairs_checkableA (W := W) (t := W.taken (.lit sc) arms d) arms 0 hp hr ihr
     exact .selectLit hpr.1 hpr.2 (rtResult_checkableA _ hd ihd)
-  | _ => simp only [Val.readTaken]; constructor
+  | _ => simp only [Val.readTaken]; (constructor <;> assumption)
 end
 
 /-- A document the checker can read, each result its selections don't
@@ -7019,7 +7019,7 @@ theorem armsRead_checkableA (hb : ∀ d, d ∈ ds → d.2.CheckableA) {v : Val} 
     intro pos
     have hpr := arPairs_checkableA hb (t := W.bind fun w => w.taken (.lit s) arms d) arms pos 0 hp hr ihr
     exact .selectLit hpr.1 hpr.2 (arResult_checkableA hb pos _ hd ihd)
-  | _ => exact fun _ => by constructor
+  | _ => exact fun _ => by constructor <;> assumption
 end
 
 /-- A body read at its own place is a term the checker can read. -/
@@ -7087,7 +7087,8 @@ theorem oneArm_checkableA : ∀ {v : Val}, v.CheckableA → v.oneArm.CheckableA
   | .link _ _, .link h _ => by simp only [Val.oneArm]; exact oneArm_checkableA h
   | .or [], h | .or (_ :: _ :: _), h => by simp only [Val.oneArm]; exact h
   | .integer, h | .float, h | .biginteger, h | .bigdecimal, h | .number, h | .string, h
-  | .anyString, h | .boolean, h | .mapKind, h | .listKind, h | .pathKind, h | .lit _, h
+  | .anyString, h | .boolean, h | .mapKind, h | .listKind, h | .pathKind, h | .typedKind _, h
+  | .lit _, h
   | .min _, h | .max _, h | .above _, h | .beneath _, h | .neq _, h | .mulof _, h | .len _, h
   | .unique _, h | .re _, h | .format _, h | .grammar _, h | .any, h | .nil, h | .absent, h
   | .nothing, h | .map _ _ _, h | .list _ _ _, h | .pref _ _, h | .meet _ _, h | .alias _, h
@@ -7390,9 +7391,9 @@ theorem Val.atTarget_checkableA (L T : List Seg) : ∀ {v : Val}, v.CheckableA �
   | .ride _ _ _, .ride h => .ride (Val.atTarget_checkableA L T h)
   | .link _ _, .link hv ht => .link (Val.atTarget_checkableA L T hv) ht
   | .integer, h | .float, h | .biginteger, h | .bigdecimal, h | .number, h | .string, h
-  | .anyString, h | .boolean, h | .mapKind, h | .listKind, h | .pathKind, h | .lit _, h
-  | .addr _, h | .min _, h | .max _, h | .above _, h | .beneath _, h | .neq _, h
-  | .mulof _, h | .unique _, h | .grammar _, h | .any, h | .absent, h | .hole, h
+  | .anyString, h | .boolean, h | .mapKind, h | .listKind, h | .pathKind, h | .typedKind _, h
+  | .lit _, h | .addr _, h | .min _, h | .max _, h | .above _, h | .beneath _, h | .neq _, h
+  | .mulof _, h | .unique _, h | .format _, h | .grammar _, h | .any, h | .absent, h | .hole, h
   | .nil, h | .nothing, h | .alias _, h | .key, h | .keyUp _, h => h
 
 theorem atFields_checkableA (L T : List Seg) : ∀ {fs : List (String × Bool × Val)},
@@ -7717,7 +7718,7 @@ theorem dropSelf_checkableA {v : Val} (h : v.CheckableA) (here : List Seg) : (v.
   | when hc ht he _ _ _ => exact .when hc ht he
   | contains hc hn _ _ => exact .contains hc hn
   | rest ht h1 h2 h3 _ _ _ _ => exact .rest ht h1 h2 h3
-  | _ => constructor
+  | _ => (constructor <;> assumption)
 
 /-- Every round's root, and every place a round reads, is one the
 checker can read, where `r` reads a document the checker can read to
@@ -7883,7 +7884,7 @@ theorem unfoldAt_checkableA (hg : ∀ n, f n = true → (g n).CheckableA) {v : V
   | rest ht h1 h2 h3 _ _ _ _ => exact .rest ht h1 h2 h3
   | selectKey hp hr hd _ _ _ => exact .selectKey hp hr hd
   | selectLit hp hr hd _ _ _ => exact .selectLit hp hr hd
-  | _ => constructor
+  | _ => (constructor <;> assumption)
 end
 
 section
@@ -7992,7 +7993,7 @@ theorem armed_checkableA {v : Val} (h : v.CheckableA) : (v.armed pre).CheckableA
   | @selectLit s arms d _ _ _ ihp ihr ihd =>
     have hp := amPairs_checkableA arms ihp ihr
     exact .selectLit hp.1 hp.2 (amSpread_checkableA ihd)
-  | _ => constructor
+  | _ => (constructor <;> assumption)
 end
 
 /-- A selection's pairs with one result replaced by a term the checker
@@ -8090,7 +8091,7 @@ theorem replaceAt_checkableA : ∀ (a : List ℕ) {v x : Val}, v.CheckableA → 
         | some e =>
           simp only [Option.map_some, Option.some.injEq] at he
           exact he ▸ replaceAt_checkableA a (hd e rfl) hx
-    | _ => cases j <;> constructor
+    | _ => cases j <;> (constructor <;> assumption)
 
 /-- A term the checker can read with each lone preference among its
 conjuncts read as its value is one the checker can read. -/
@@ -8176,7 +8177,7 @@ theorem chooseAt_checkableA : ∀ (a : List ℕ) {v x : Val}, v.CheckableA → x
         | some e =>
           simp only [Option.map_some, Option.some.injEq] at he
           exact he ▸ chooseAt_checkableA a (hd e rfl) hx
-    | _ => cases j <;> constructor
+    | _ => cases j <;> (constructor <;> assumption)
 
 /-- The term a term the checker can read holds at an address is one it
 can read. -/
@@ -8291,7 +8292,7 @@ theorem orNodes_checkableA : ∀ {v : Val}, v.CheckableA → ∀ (pos : List Seg
   | .number, _, _, _, _, _, hn | .string, _, _, _, _, _, hn
   | .anyString, _, _, _, _, _, hn | .boolean, _, _, _, _, _, hn
   | .mapKind, _, _, _, _, _, hn | .listKind, _, _, _, _, _, hn
-  | .pathKind, _, _, _, _, _, hn | .lit _, _, _, _, _, _, hn
+  | .pathKind, _, _, _, _, _, hn | .typedKind _, _, _, _, _, _, hn | .lit _, _, _, _, _, _, hn
   | .addr _, _, _, _, _, _, hn | .min _, _, _, _, _, _, hn
   | .max _, _, _, _, _, _, hn | .above _, _, _, _, _, _, hn
   | .beneath _, _, _, _, _, _, hn | .neq _, _, _, _, _, _, hn

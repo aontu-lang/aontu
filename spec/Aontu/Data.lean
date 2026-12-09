@@ -1,3 +1,5 @@
+import Aontu.ScalarTypes
+
 /-!
 # The data
 
@@ -333,11 +335,12 @@ def Addr.ofText? (t : String) : Option Addr :=
 
 /-! ## The data -/
 
-/-- The data: a number, a string, a boolean, null, a map, a list, or an
-address. A map is the set of its members: Lean lists them, the order of
-the list is no part of the value, and a map gives each key once
-(`Data.WellFormed`). JSON writes an address as its text, and no JSON
-text reads as one. -/
+/-- The data: a number, a string, a boolean, null, a map, a list, an
+address, or a value of a scalar type, which holds its canonical text. A
+map is the set of its members: Lean lists them, the order of the list
+is no part of the value, and a map gives each key once
+(`Data.WellFormed`). JSON writes an address and a scalar type's value
+as their text, and no JSON text reads as either. -/
 inductive Data where
   | num (x : Number)
   | str (s : String)
@@ -346,6 +349,7 @@ inductive Data where
   | map (fs : List (String × Data))
   | list (xs : List Data)
   | addr (a : Addr)
+  | typed (t : ScalarType) (s : String)
 
 /-- The integer `n`, for an `n` the leaf holds: `Data.integer 3` is the
 `integer` three. -/
@@ -373,6 +377,7 @@ inductive Data.Same : Data → Data → Prop
       (∀ (i : ℕ) (x y : Data), xs[i]? = some x → ys[i]? = some y → Same x y) →
       Same (.list xs) (.list ys)
   | addr {a : Addr} : Same (.addr a) (.addr a)
+  | typed {t : ScalarType} {s : String} : Same (.typed t s) (.typed t s)
 
 /-- A Lean `Data` is a value when each of its maps gives each key once.
 Every number is one already: each leaf's type holds only its own. -/
@@ -385,6 +390,7 @@ inductive Data.WellFormed : Data → Prop
       (fs.map Prod.fst).Nodup → (∀ k x, (k, x) ∈ fs → WellFormed x) → WellFormed (.map fs)
   | list {xs : List Data} : (∀ x, x ∈ xs → WellFormed x) → WellFormed (.list xs)
   | addr {a : Addr} : WellFormed (.addr a)
+  | typed {t : ScalarType} {s : String} : WellFormed (.typed t s)
 
 /-- The size `len` counts: a string's characters, a list's elements,
 a map's members, an address's characters as it's spelled. Any other
@@ -520,6 +526,7 @@ def Data.eqb : Data → Data → Bool
   | .map fs, .map gs => Data.eqbMembers fs gs
   | .list xs, .list ys => Data.eqbList xs ys
   | .addr a, .addr b => decide (a = b)
+  | .typed t a, .typed u b => decide (t = u ∧ a = b)
   | _, _ => false
 
 def Data.eqbMembers : List (String × Data) → List (String × Data) → Bool
@@ -566,6 +573,10 @@ theorem Data.eqb_iff : ∀ x y : Data, x.eqb y = true ↔ x = y
   | .addr a, y => by
     cases y with
     | addr b => simp [Data.eqb]
+    | _ => exact ⟨(fun h => nomatch h), (fun h => nomatch h)⟩
+  | .typed t a, y => by
+    cases y with
+    | typed u b => simp [Data.eqb]
     | _ => exact ⟨(fun h => nomatch h), (fun h => nomatch h)⟩
 
 theorem Data.eqbMembers_iff : ∀ fs gs : List (String × Data),

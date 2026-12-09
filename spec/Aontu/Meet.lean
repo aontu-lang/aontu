@@ -52,6 +52,7 @@ theorem admits_lit_iff {s : Scalar} {j : Data} : Admits env root (.lit s) j ↔ 
 /-- The kinds, as terms are told apart by them. -/
 inductive Kind where
   | integer | float | biginteger | bigdecimal | number | string | anyString | boolean | path
+  | typed (t : ScalarType)
   deriving DecidableEq
 
 /-- The kind a term is, if it is one. -/
@@ -65,6 +66,7 @@ def Val.kind? : Val → Option Kind
   | .anyString => some .anyString
   | .boolean => some .boolean
   | .pathKind => some .path
+  | .typedKind t => some (.typed t)
   | _ => none
 
 /-- The term a kind is. -/
@@ -78,14 +80,15 @@ def Kind.val : Kind → Val
   | .anyString => .anyString
   | .boolean => .boolean
   | .path => .pathKind
+  | .typed t => .typedKind t
 
 /-- The meet of two kinds: a kind with itself, a leaf under `number`,
 `string` under `string & empty()`, and `nil` for two that share no
-value, as `path` shares none with any other. -/
+value, as `path` and each scalar type share none with any other. -/
 def Kind.meet : Kind → Kind → Val
   | .number, k | k, .number =>
     match k with
-    | .string | .anyString | .boolean | .path => .nil
+    | .string | .anyString | .boolean | .path | .typed _ => .nil
     | k => k.val
   | .string, .anyString | .anyString, .string => .string
   | a, b => if a = b then a.val else .nil
@@ -93,33 +96,18 @@ def Kind.meet : Kind → Kind → Val
 theorem kind?_eq {v : Val} {k : Kind} (h : v.kind? = some k) : v = k.val := by
   cases v <;> simp [Val.kind?] at h <;> subst h <;> rfl
 
-theorem admits_kind_meet (ka kb : Kind) (j : Data) :
-    Admits env root (ka.meet kb) j ↔ Admits env root ka.val j ∧ Admits env root kb.val j := by
-  cases ka <;> cases kb <;> simp [Kind.meet, Kind.val] <;> first
-    | (intro h; cases h <;> constructor; done)
-    | (constructor
-       · intro h; exact nomatch h
-       · rintro ⟨h₁, h₂⟩; cases h₁ <;> cases h₂
-       done)
-    | (constructor
-       · intro h; refine ⟨h, ?_⟩; cases h <;> constructor
-       · exact fun h => h.1
-       done)
-    | (constructor
-       · intro h; refine ⟨?_, h⟩; cases h <;> constructor
-       · exact fun h => h.2
-       done)
-
 /-! ## Domains -/
 
 /-- The kinds of data, as a term's domain tells them apart. -/
 inductive Dom where
   | num | str | bool | null | map | list | addr
+  | typed (t : ScalarType)
   deriving DecidableEq
 
 def Bound.dom : Bound → Dom
   | .num _ => .num
   | .str _ => .str
+  | .typed t _ => .typed t
 
 /-- The domains a bound with this end admits a value in: a string end
 reads an address by its spelling too (decision 23 of the design note's
@@ -127,6 +115,7 @@ reads an address by its spelling too (decision 23 of the design note's
 def Bound.doms : Bound → List Dom
   | .num _ => [.num]
   | .str _ => [.str, .addr]
+  | .typed t _ => [.typed t]
 
 /-- The domains a term can admit a value in, read off its head: every
 domain where the head says nothing. Two terms whose domains share
@@ -138,6 +127,7 @@ def Val.doms : Val → List Dom
   | .mapKind => [.map]
   | .listKind => [.list]
   | .pathKind | .addr _ => [.addr]
+  | .typedKind t | .lit (.typed t _) => [.typed t]
   | .lit (.num _) => [.num]
   | .lit (.str _) => [.str]
   | .lit (.bool _) => [.bool]
@@ -155,7 +145,7 @@ def Val.doms : Val → List Dom
   | .neq [] | .any | .absent | .or _ | .pref _ _ | .meet _ _ | .alias _ | .path _ | .nof _ _
   | .must _ _ | .when _ _ _ | .rest _ _ | .select _ _ _ | .filter _ _ | .ride _ _ _ | .link _ _ | .key
   | .keyUp _ | .call _ _ | .hole =>
-    [.num, .str, .bool, .null, .map, .list, .addr]
+    [.num, .str, .bool, .null, .map, .list, .addr] ++ ScalarType.all.map .typed
 
 /-- The domain a value is in. -/
 def Data.dom : Data → Dom
@@ -166,6 +156,7 @@ def Data.dom : Data → Dom
   | .map _ => .map
   | .list _ => .list
   | .addr _ => .addr
+  | .typed t _ => .typed t
 
 /-- Whether two terms share a domain. -/
 def domsMeet (a b : Val) : Bool := a.doms.any fun d => b.doms.contains d
@@ -184,15 +175,47 @@ theorem dom_mem_doms {v : Val} {j : Data} (h : Admits env root v j) : j.dom ∈ 
     | cons b vs =>
       obtain ⟨t, rfl, -⟩ := hv b (List.mem_cons_self)
       simp [Val.doms, Bound.dom, Data.dom]
+  case neqTyped vs t s hv =>
+    cases vs with
+    | nil => simp [Val.doms, Data.dom, ScalarType.mem_all]
+    | cons b vs =>
+      obtain ⟨c, rfl, -⟩ := hv b (List.mem_cons_self)
+      simp [Val.doms, Bound.dom, Data.dom]
   case len => cases j <;> simp_all [Data.size, Val.doms, Data.dom]
   case unique => cases j <;> simp_all [Data.members, Val.doms, Data.dom]
   case contains => cases j <;> simp_all [Data.members, Val.doms, Data.dom]
-  all_goals ((try cases j) <;> simp [Val.doms, Data.dom, Bound.doms])
+  all_goals ((try cases j) <;> simp [Val.doms, Data.dom, Bound.doms, ScalarType.mem_all])
 
 theorem domsMeet_of_admits {a b : Val} {j : Data} (ha : Admits env root a j)
     (hb : Admits env root b j) : domsMeet a b = true := by
   simp only [domsMeet, List.any_eq_true, List.contains_iff_mem]
   exact ⟨j.dom, dom_mem_doms ha, dom_mem_doms hb⟩
+
+/-- Two kinds meet in what both admit: kinds of no common domain in
+`nil`, and the rest case by case. -/
+theorem admits_kind_meet (ka kb : Kind) (j : Data) :
+    Admits env root (ka.meet kb) j ↔ Admits env root ka.val j ∧ Admits env root kb.val j := by
+  by_cases hd : domsMeet ka.val kb.val = true
+  · cases ka <;> cases kb <;> (try simp [domsMeet, Kind.val, Val.doms] at hd) <;> first
+    | (subst hd; simp [Kind.meet, Kind.val])
+    | (simp [Kind.meet, Kind.val] <;> first
+      | (intro h; cases h <;> constructor; done)
+      | (constructor
+         · intro h; exact nomatch h
+         · rintro ⟨h₁, h₂⟩; cases h₁ <;> cases h₂
+         done)
+      | (constructor
+         · intro h; refine ⟨h, ?_⟩; cases h <;> constructor
+         · exact fun h => h.1
+         done)
+      | (constructor
+         · intro h; refine ⟨?_, h⟩; cases h <;> constructor
+         · exact fun h => h.2
+         done))
+  · have hn : ka.meet kb = .nil := by
+      cases ka <;> cases kb <;> simp_all [domsMeet, Kind.val, Val.doms, Kind.meet]
+    rw [hn]
+    exact ⟨(fun h => nomatch h), fun ⟨h₁, h₂⟩ => (hd (domsMeet_of_admits h₁ h₂)).elim⟩
 
 /-! ## Empty intervals -/
 
@@ -323,7 +346,25 @@ below the lower, or at it with either end strict. -/
 def emptyBetween : Bound → Bool → Bound → Bool → Bool
   | .num lo, slo, .num hi, shi => decide (hi.lt lo) || ((slo || shi) && decide (hi.le lo))
   | .str lo, slo, .str hi, shi => decide (hi < lo) || ((slo || shi) && decide (hi ≤ lo))
+  | .typed t lo, slo, .typed u hi, shi => decide (t = u) && (!t.le lo hi || ((slo || shi) && t.le hi lo))
   | _, _, _, _ => false
+
+theorem emptyBetween_typed {t : ScalarType} {lo hi s : String} {slo shi : Bool}
+    (h₁ : t.le lo s = true) (h₂ : t.le s hi = true)
+    (h₃ : slo = true → t.le s lo = false) (h₄ : shi = true → t.le hi s = false) :
+    emptyBetween (.typed t lo) slo (.typed t hi) shi = false := by
+  have hlh : t.le lo hi = true := t.le_trans h₁ h₂
+  cases hh : t.le hi lo
+  · simp [emptyBetween, hlh, hh]
+  · have e₁ : slo = false := by
+      cases slo
+      · rfl
+      · have h := h₃ rfl; rw [t.le_trans h₂ hh] at h; exact nomatch h
+    have e₂ : shi = false := by
+      cases shi
+      · rfl
+      · have h := h₄ rfl; rw [t.le_trans hh h₁] at h; exact nomatch h
+    subst e₁; subst e₂; simp [emptyBetween, hlh]
 
 /-- Whether two terms bound an empty interval, either way round. -/
 def emptyBounds (a b : Val) : Bool :=
@@ -363,6 +404,8 @@ theorem emptyPair_sound {a b : Val} {j : Data} (ha : Admits env root a j)
           | maxStr h₂ => simp [emptyBetween, -String.not_le]; exact fun h => String.none_between h₁ h₂ h
         | minAddr h₁ => cases hb with
           | maxAddr h₂ => simp [emptyBetween, -String.not_le]; exact fun h => String.none_between h₁ h₂ h
+        | minTyped h₁ => cases hb with
+          | maxTyped h₂ => exact emptyBetween_typed h₁ h₂ (fun h => nomatch h) (fun h => nomatch h)
       · cases ha with
         | min h₁ => cases hb with
           | beneath h₂ =>
@@ -379,6 +422,9 @@ theorem emptyPair_sound {a b : Val} {j : Data} (ha : Admits env root a j)
             simp [emptyBetween, -String.not_le]
             exact ⟨fun h => String.none_between h₁ (String.le_of_lt h₂) h,
               fun h => String.none_between_beneath h₁ h₂ h⟩
+        | minTyped h₁ => cases hb with
+          | beneathTyped h₂ =>
+            exact emptyBetween_typed h₁ (ScalarType.le_of_not_le _ h₂) (fun h => nomatch h) (fun _ => h₂)
       · cases ha with
         | above h₁ => cases hb with
           | max h₂ =>
@@ -395,6 +441,9 @@ theorem emptyPair_sound {a b : Val} {j : Data} (ha : Admits env root a j)
             simp [emptyBetween, -String.not_le]
             exact ⟨fun h => String.none_between (String.le_of_lt h₁) h₂ h,
               fun h => String.none_between_above h₁ h₂ h⟩
+        | aboveTyped h₁ => cases hb with
+          | maxTyped h₂ =>
+            exact emptyBetween_typed (ScalarType.le_of_not_le _ h₁) h₂ (fun _ => h₁) (fun h => nomatch h)
       · cases ha with
         | above h₁ => cases hb with
           | beneath h₂ =>
@@ -411,6 +460,10 @@ theorem emptyPair_sound {a b : Val} {j : Data} (ha : Admits env root a j)
             simp [emptyBetween, -String.not_le]
             exact ⟨fun h => String.none_between (String.le_of_lt h₁) (String.le_of_lt h₂) h,
               fun h => String.none_between_above h₁ (String.le_of_lt h₂) h⟩
+        | aboveTyped h₁ => cases hb with
+          | beneathTyped h₂ =>
+            exact emptyBetween_typed (ScalarType.le_of_not_le _ h₁) (ScalarType.le_of_not_le _ h₂)
+              (fun _ => h₁) (fun _ => h₂)
 
 theorem emptyBounds_sound {a b : Val} {j : Data} (ha : Admits env root a j)
     (hb : Admits env root b j) : emptyBounds a b = false := by
@@ -795,6 +848,7 @@ theorem dead_refuses : ∀ v : Val, v.dead = true → ∀ j, Refuses env root v 
     | .null => .mapNot fun _ h => nomatch h
     | .list _ => .mapNot fun _ h => nomatch h
     | .addr _ => .mapNot fun _ h => nomatch h
+    | .typed _ _ => .mapNot fun _ h => nomatch h
   | .list items sp c, hd, j => match j with
     | .list xs => deadItem_refuses items items 0 (fun _ _ h => by rw [Nat.zero_add]; exact h) hd sp c xs
     | .num _ => .listNot fun _ h => nomatch h
@@ -803,6 +857,7 @@ theorem dead_refuses : ∀ v : Val, v.dead = true → ∀ j, Refuses env root v 
     | .null => .listNot fun _ h => nomatch h
     | .addr _ => .listNot fun _ h => nomatch h
     | .map _ => .listNot fun _ h => nomatch h
+    | .typed _ _ => .listNot fun _ h => nomatch h
   | .or arms, hd, j => .orNone fun r a hm => allDead_refuses arms hd r a hm j
   | .meet a b, hd, j => by
     rcases Bool.or_eq_true_iff.mp hd with hda | hdb
@@ -921,8 +976,8 @@ theorem admits_unparent : ∀ (v : Val) (j : Data), Admits env root v.unparent j
   | .ride (.move _) _ _, _ | .ride .void _ _, _ | .ride .acyclic _ _, _ | .ride (.inverse _) _ _, _ | .ride .failed _ _, _
   | .ride .gen _ _, _ => Iff.rfl
   | .integer, _ | .float, _ | .biginteger, _ | .bigdecimal, _ | .number, _ | .string, _ | .anyString, _
-  | .boolean, _ | .mapKind, _ | .listKind, _ | .pathKind, _ | .lit _, _ | .min _, _ | .max _, _
-  | .above _, _ | .beneath _, _ | .neq _, _ | .mulof _, _ | .len _, _ | .unique _, _ | .re _, _
+  | .boolean, _ | .mapKind, _ | .listKind, _ | .pathKind, _ | .typedKind _, _ | .lit _, _ | .min _, _
+  | .max _, _ | .above _, _ | .beneath _, _ | .neq _, _ | .mulof _, _ | .len _, _ | .unique _, _ | .re _, _
   | .format _, _ | .grammar _, _ | .any, _ | .nil, _ | .absent, _ | .nothing, _ | .map _ _ _, _
   | .list _ _ _, _ | .or _, _ | .pref _ _, _ | .meet _ _, _ | .alias _, _ | .path _, _ | .addr _, _
   | .nof _ _, _ | .must _ _, _ | .when _ _ _, _ | .contains _ _, _ | .rest _ _, _ | .select _ _ _, _
@@ -1647,7 +1702,7 @@ theorem admits_meetMap {m : Val → Val → Val}
     Admits env root (meetMap m fs₁ s₁ c₁ fs₂ s₂ c₂) j ↔
       Admits env root (.map fs₁ s₁ c₁) j ∧ Admits env root (.map fs₂ s₂ c₂) j := by
   cases j with
-  | num _ | str _ | bool _ | null | list _ | addr _ =>
+  | num _ | str _ | bool _ | null | list _ | addr _ | typed _ _ =>
     exact ⟨(fun h => nomatch h), (fun ⟨h, _⟩ => nomatch h)⟩
   | map jfs =>
     unfold meetMap
@@ -1915,7 +1970,7 @@ theorem admits_meetList {m : Val → Val → Val}
     Admits env root (meetList m is₁ s₁ c₁ is₂ s₂ c₂) j ↔
       Admits env root (.list is₁ s₁ c₁) j ∧ Admits env root (.list is₂ s₂ c₂) j := by
   cases j with
-  | num _ | str _ | bool _ | null | map _ | addr _ =>
+  | num _ | str _ | bool _ | null | map _ | addr _ | typed _ _ =>
     exact ⟨(fun h => nomatch h), (fun ⟨h, _⟩ => nomatch h)⟩
   | list xs =>
     exact admits_meetList_aux hm (by simp [Option.isNone_iff_eq_none])
@@ -2628,6 +2683,7 @@ def Val.beq : Val → Val → Bool
   | .number, .number | .string, .string | .anyString, .anyString | .boolean, .boolean
   | .pathKind, .pathKind | .mapKind, .mapKind | .listKind, .listKind | .hole, .hole
   | .any, .any | .absent, .absent | .nil, .nil | .nothing, .nothing => true
+  | .typedKind t, .typedKind u => decide (t = u)
   | .lit s, .lit t => decide (s = t)
   | .addr a, .addr b => decide (a = b)
   | .min a, .min b => decide (a = b)
@@ -2707,6 +2763,7 @@ its own case in `Val.beq`. -/
 theorem Val.beq_refl : (v : Val) → v.beq v = true
   | .integer | .float | .biginteger | .bigdecimal | .number | .string | .anyString | .boolean
   | .mapKind | .listKind | .pathKind | .any | .nil | .absent | .nothing | .key | .hole => rfl
+  | .typedKind t => by show decide (t = t) = true; simp
   | .lit s => by show decide (s = s) = true; simp
   | .addr a => by show decide (a = a) = true; simp
   | .min b => by show decide (b = b) = true; simp
