@@ -40,7 +40,9 @@ import { IntegerVal } from './IntegerVal'
 import { StringVal } from './StringVal'
 
 import { makeNilErr } from '../err'
-import { formatOf, recognise, hex, FORMAT_STEP_MAX } from '../formatgrammar'
+import { formatOf, grammarWhy } from '../formatgrammar'
+import { scalarType } from '../scalartype'
+import type { ScalarType } from '../scalartype'
 import type { Grammar } from '../formatgrammar'
 import { compilePattern, patternMatches, exportForm, ecmaWhy } from '../regex'
 import type { Inst } from '../regex'
@@ -117,7 +119,7 @@ type RestAtom = {
 }
 
 type ConstraintState = {
-  domain?: 'number' | 'string'
+  domain?: Domain
   kind?: any      // numeric leaf marker (Integer | Float | ...) or undefined
   lo?: Bound
   hi?: Bound
@@ -305,17 +307,8 @@ function formatWhy(f: FormatAtom, s: string): string | undefined {
     const why = ecmaWhy(s)
     return '' === why ? undefined : head + why
   }
-  const cps = [...s]
-  for (const g of f.gs) {
-    const stop = recognise(g, s)
-    if (-1 !== stop) {
-      return undefined === stop ? head + 'the step bound of ' + FORMAT_STEP_MAX + ' is reached' :
-        stop === cps.length ? head + 'the text ends too soon' :
-          head + 'character ' + (stop + 1) + ', ' + hex(cps[stop].codePointAt(0) as number) +
-          ', is not admitted'
-    }
-  }
-  return undefined
+  const why = grammarWhy(f.gs, s)
+  return undefined === why ? undefined : head + why
 }
 
 
@@ -483,6 +476,19 @@ function stringishLeaf(v: any): boolean {
 }
 
 
+// 'number', 'string', or the name of a scalar type, which orders its own values.
+type Domain = string
+
+function leafDomain(v: any): Domain | undefined {
+  return numericLeaf(v) ? 'number' : stringishLeaf(v) ? 'string' :
+    true === v?.isTyped ? v.kind.name : undefined
+}
+
+function typedDomain(d: Domain | undefined): boolean {
+  return undefined !== d && 'number' !== d && 'string' !== d
+}
+
+
 function sameScalar(a: any, b: any): boolean {
   if (numericLeaf(a) && numericLeaf(b)) {
     return towerRank(a) === towerRank(b) && 0 === cmpNumeric(a, b)
@@ -493,6 +499,9 @@ function sameScalar(a: any, b: any): boolean {
     // happens to spell it.
     return true === a?.isPath && true === b?.isPath && a.peg === b.peg
   }
+  if (true === a?.isTyped || true === b?.isTyped) {
+    return a?.kind === b?.kind && a.peg === b.peg
+  }
   if (stringLeaf(a) && stringLeaf(b)) {
     return a.peg === b.peg
   }
@@ -501,8 +510,9 @@ function sameScalar(a: any, b: any): boolean {
 
 
 // Domain-aware value comparison for bounds and neq ordering.
-function cmpVal(domain: 'number' | 'string', a: any, b: any): number {
-  return 'number' === domain ? cmpNumeric(a, b) : cmpCodePoints(a.peg, b.peg)
+function cmpVal(domain: Domain, a: any, b: any): number {
+  return 'number' === domain ? cmpNumeric(a, b) : 'string' === domain ?
+    cmpCodePoints(a.peg, b.peg) : (scalarType(domain) as ScalarType).order(a.peg, b.peg)
 }
 
 
@@ -538,7 +548,7 @@ class ConstraintVal extends FeatureVal {
   isConstraint = true
   cjo = 50000
 
-  domain?: 'number' | 'string'
+  domain?: Domain
   kind?: any
   lo?: Bound
   hi?: Bound
@@ -713,9 +723,9 @@ class ConstraintVal extends FeatureVal {
       if (0 === args.length) {
         return bad('arg')
       }
-      let domain: 'number' | 'string' | undefined = undefined
+      let domain: Domain | undefined = undefined
       for (const a of args) {
-        const d = numericLeaf(a) ? 'number' : stringishLeaf(a) ? 'string' : undefined
+        const d = leafDomain(a)
         if (null == d || (null != domain && d !== domain)) {
           return bad('invalid-arg')
         }
@@ -790,7 +800,7 @@ class ConstraintVal extends FeatureVal {
       return
     }
 
-    const domain = numericLeaf(a) ? 'number' : stringishLeaf(a) ? 'string' : undefined
+    const domain = leafDomain(a)
     if (null == domain) {
       return bad('invalid-arg')
     }
@@ -1323,7 +1333,7 @@ class ConstraintVal extends FeatureVal {
       if (true === this.emptyOk) {
         return makeNilErr(ctx, 'empty_domain', peer, this)
       }
-      if ('number' === this.domain || true === this.nonEmpty) {
+      if ((null != this.domain && 'string' !== this.domain) || true === this.nonEmpty) {
         return this.fail(ctx, peer)
       }
       if (true === this.pathKind) {
@@ -1337,6 +1347,21 @@ class ConstraintVal extends FeatureVal {
 
     if (String === marker && true === this.pathKind) {
       return this.fail(ctx, peer)
+    }
+
+    // A scalar type has no length, members or text for the other atoms
+    // to read.
+    const typed = scalarType(marker)
+    if (undefined !== typed) {
+      if (typed.name === this.domain) {
+        return this
+      }
+      if (null != this.domain || null != this.count || this.uniq ||
+        0 < this.uniqBy.length + this.contains.length) {
+        return this.fail(ctx, peer)
+      }
+      merged.domain = typed.name
+      return this.finish(merged, ctx, peer)
     }
 
     if (Number === marker || String === marker) {
@@ -1366,7 +1391,7 @@ class ConstraintVal extends FeatureVal {
 
     const isLeaf = Integer === marker || Float === marker ||
       BigInteger === marker || BigDecimal === marker
-    if (!isLeaf || 'string' === this.domain) {
+    if (!isLeaf || (null != this.domain && 'number' !== this.domain)) {
       return this.fail(ctx, peer)
     }
     if (null != this.kind && this.kind !== marker) {
@@ -1400,7 +1425,7 @@ class ConstraintVal extends FeatureVal {
       return makeNilErr(ctx, 'empty_domain', peer, this)
     }
 
-    const d = (this.domain ?? peer.domain) as 'number' | 'string'
+    const d = (this.domain ?? peer.domain) as Domain
     const merged = this.cloneState()
     merged.domain = d
     merged.kind = this.kind ?? peer.kind
@@ -1511,7 +1536,7 @@ class ConstraintVal extends FeatureVal {
   // Meet with `empty()`: the residual becomes a string one, which admits
   // "" unless it has met a plain `string`.
   allowEmpty(ctx: AontuContext, peer: Val): Val {
-    if ('number' === this.domain || null != this.kind || this.pathKind) {
+    if ((null != this.domain && 'string' !== this.domain) || null != this.kind || this.pathKind) {
       return makeNilErr(ctx, 'empty_domain', peer, this)
     }
     if ((this.emptyOk || this.nonEmpty) && 'string' === this.domain) {
@@ -1594,7 +1619,7 @@ class ConstraintVal extends FeatureVal {
 
 
 function tighter(
-  domain: 'number' | 'string',
+  domain: Domain,
   a: Bound | undefined,
   b: Bound | undefined,
   lower: boolean
@@ -1611,17 +1636,22 @@ function tighter(
   if ('number' === domain && towerRank(b.v) < towerRank(a.v)) {
     return b
   }
+  // Two spellings at one place in a type's order: the one canon writes
+  // is the one that sorts first.
+  if (typedDomain(domain) && cmpCodePoints(b.v.peg, a.v.peg) < 0) {
+    return b
+  }
   return a
 }
 
 
 // Sort excluded scalars for canon (numeric: by point then tower rank;
 // string: code-point order) and drop identity duplicates.
-function dedupSorted(domain: 'number' | 'string', neqs: any[]): any[] {
+function dedupSorted(domain: Domain, neqs: any[]): any[] {
   const sorted = [...neqs].sort((a: any, b: any) => {
     const c = cmpVal(domain, a, b)
     if (0 !== c) return c
-    return 'number' === domain ? towerRank(a) - towerRank(b) : 0
+    return 'number' === domain ? towerRank(a) - towerRank(b) : cmpCodePoints(a.peg, b.peg)
   })
   const out: any[] = []
   for (const n of sorted) {
@@ -1867,6 +1897,9 @@ function canonState(s: ConstraintState): string {
     0 === s.neqs.length + multsOf(s).length) {
     parts.push('number')
   }
+  else if (typedDomain(s.domain) && null == s.lo && null == s.hi && 0 === s.neqs.length) {
+    parts.push(s.domain as string)
+  }
   if (null != s.lo) {
     parts.push((s.lo.open ? 'above(' : 'min(') + s.lo.v.canon + ')')
   }
@@ -1922,7 +1955,7 @@ function canonState(s: ConstraintState): string {
 
 function constraintStateSubsumes(
   g: {
-    domain?: 'number' | 'string', kind?: any, lo?: Bound, hi?: Bound,
+    domain?: Domain, kind?: any, lo?: Bound, hi?: Bound,
     neqs: any[], res: ReAtom[], fmts?: FormatAtom[], count?: ConstraintState, uniq: boolean,
     uniqBy: string[],
     musts: MustAtom[],
@@ -1932,7 +1965,7 @@ function constraintStateSubsumes(
     rests?: RestAtom[],
   },
   s: {
-    domain?: 'number' | 'string', kind?: any, lo?: Bound, hi?: Bound,
+    domain?: Domain, kind?: any, lo?: Bound, hi?: Bound,
     neqs: any[], res: ReAtom[], fmts?: FormatAtom[], count?: ConstraintState, uniq: boolean,
     uniqBy: string[],
     musts: MustAtom[],
@@ -2106,8 +2139,7 @@ function plainString(s: any): boolean {
 
 
 function stateRefuser(s: ConstraintState, peer: any): any {
-  const domainOf = numericLeaf(peer) ? 'number' :
-    stringishLeaf(peer) ? 'string' : undefined
+  const domainOf = leafDomain(peer)
 
   if (null == s.domain) {
     // A residual with no domain admits any scalar its atoms can rule on.
@@ -2165,7 +2197,7 @@ function stateEmpty(s: ConstraintState): boolean {
     return true
   }
 
-  const d = s.domain as 'number' | 'string'
+  const d = s.domain as Domain
 
   // Empty interval.
   if (null != s.lo && null != s.hi) {
@@ -2214,6 +2246,9 @@ function stateEmpty(s: ConstraintState): boolean {
     return true
   }
   if ('string' === d && s.uniq) {
+    return true
+  }
+  if (typedDomain(d) && (null != s.count || s.uniq || 0 < s.uniqBy.length)) {
     return true
   }
 

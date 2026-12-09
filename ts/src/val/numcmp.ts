@@ -121,6 +121,12 @@ function scaledIsMultiple(p: Scaled, d: Scaled): boolean {
 }
 
 
+// Each spells a number with no leading zero, so length orders first.
+function cmpDigits(a: string, b: string): number {
+  return a.length !== b.length ? a.length - b.length : a < b ? -1 : a > b ? 1 : 0
+}
+
+
 function cmpCodePoints(a: string, b: string): number {
   let ai = 0
   let bi = 0
@@ -168,7 +174,7 @@ function scaledFloor(s: Scaled): bigint {
   const q = s.unscaled / p
   // BigInt division truncates toward zero; floor rounds down.
   return (s.unscaled < 0n && 0n !== s.unscaled % p) ? q - 1n : q
-} /* node:coverage ignore next 16 */
+} /* node:coverage ignore next 17 */
 
 
 export {
@@ -178,6 +184,7 @@ export {
   cmpScaled,
   cmpNumeric,
   cmpCodePoints,
+  cmpDigits,
   towerRank,
   scaledIsIntegral,
   scaledFloor,

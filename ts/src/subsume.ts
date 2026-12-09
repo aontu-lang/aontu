@@ -15,6 +15,7 @@ import {
   constraintAdmitsSize,
 } from './val/ConstraintVal'
 import { Path, kindSubsumes } from './val/ScalarKindVal'
+import { scalarType } from './scalartype'
 import { PathVal, prefixMeet } from './val/PathVal'
 import { StringVal } from './val/StringVal'
 import { IntegerVal } from './val/IntegerVal'
@@ -290,11 +291,15 @@ function sizesOnly(v: any): boolean {
 function probes(g: any, s: any): any[] {
   const text = [...PROBE_TEXT]
   const nums = [...PROBE_NUMBERS]
+  const typed: any[] = []
   const ends: number[] = []
   const rs = [g, s].filter((v: any) => true === v?.isConstraint)
   for (const r of rs) {
     for (const v of [r.lo?.v, r.hi?.v, ...r.neqs].filter((v: any) => null != v)) {
-      if ('string' === typeof v.peg) {
+      if (true === v.isTyped) {
+        typed.push(v)
+      }
+      else if ('string' === typeof v.peg) {
         text.push(v.peg, v.peg + 'a')
       }
       else {
@@ -312,6 +317,7 @@ function probes(g: any, s: any): any[] {
     nums.push(m, -m, 3 * m, ...ends.flatMap((e) => [Math.ceil(e / m) * m, Math.ceil(e / m) * m + m]))
   }
   const out: any[] = [...new Set(text)].map((t) => new StringVal({ peg: t }))
+  out.push(...typed)
   out.push(...PROBE_PATHS.map((p) => new PathVal({ peg: p })))
   for (const n of new Set(nums.filter((n) => Number.isFinite(n)))) {
     if (Number.isSafeInteger(n)) {
@@ -505,6 +511,9 @@ export function subsumeNode(
         return 'yes'
       }
       if (Path === g.peg && true === (s as any).pathKind) {
+        return 'yes'
+      }
+      if (null != dom && g.peg === scalarType(dom)) {
         return 'yes'
       }
       return refute(state, path, g, s,

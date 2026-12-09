@@ -1,0 +1,13 @@
+; Semantic Versioning 2.0.0 (semver.org), its Backus-Naur form: a
+; numeric identifier has no leading zero, and a pre-release identifier
+; of digits alone is numeric. An identifier is read a character at a
+; time, so a leading zero is decided by what follows it.
+semver = version-core ["-" pre-release] ["+" build]
+version-core = numeric "." numeric "." numeric
+numeric = "0" / %x31-39 *DIGIT
+pre-release = pre-id *("." pre-id)
+pre-id = "0" [*DIGIT non-digit *id-char] / %x31-39 *DIGIT [non-digit *id-char] / non-digit *id-char
+build = build-id *("." build-id)
+build-id = 1*id-char
+id-char = DIGIT / non-digit
+non-digit = ALPHA / "-"

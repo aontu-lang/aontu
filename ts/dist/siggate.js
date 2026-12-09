@@ -6,6 +6,7 @@ exports.sigRefuse = sigRefuse;
 const err_1 = require("./err");
 const sig_1 = require("./sig");
 const ScalarKindVal_1 = require("./val/ScalarKindVal");
+const scalartype_1 = require("./scalartype");
 const SIG_KIND = new Map([
     ['string', String],
     ['number', Number],
@@ -15,6 +16,7 @@ const SIG_KIND = new Map([
     ['bigdecimal', ScalarKindVal_1.BigDecimal],
     ['boolean', Boolean],
     ['path', ScalarKindVal_1.Path],
+    ...scalartype_1.SCALAR_TYPES.map((t) => [t.name, t]),
 ]);
 function gateWords(type) {
     const out = [];

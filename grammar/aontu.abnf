@@ -94,7 +94,7 @@ name      = %s"abnf" / %s"above" / %s"acyclic" / %s"add" / %s"apply" / %s"at"
           / %s"neq" / %s"nof"
           / %s"open" / %s"outer" / %s"pack" / %s"parse" / %s"path" / %s"pick" / %s"pref"
           / %s"range" / %s"relate" / %s"rem" / %s"rep" / %s"rest" / %s"re"
-          / %s"sort" / %s"split"
+          / %s"semver" / %s"sort" / %s"split"
           / %s"super"
           / %s"content" / %s"file" / %s"folder" / %s"format" / %s"fragment"
           / %s"inject"
@@ -126,7 +126,8 @@ place     = %s"_"
 ; fourth character), but `biginteger` before `boolean` is: see the
 ; ordered-alternation note above.
 kind      = %s"biginteger" / %s"bigdecimal" / %s"boolean" / %s"float"
-          / %s"integer" / %s"number" / %s"string" / %s"path" / %s"map"
+          / %s"integer" / %s"number" / %s"string" / %s"path" / %s"semver"
+          / %s"map"
           / %s"list" / %s"constraint" / %s"any" / %s"nil"
 
 ; `exact` before `number`, or `0d5` would match `number` as the single

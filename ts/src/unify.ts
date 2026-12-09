@@ -230,6 +230,7 @@ const meet = (ctx: AontuContext, a: any, b: any, whence: string) => {
           return rideOn(ctx, markOn(ctx, a, a, b), a, b)
         }
         if (a.constructor === b.constructor && a.peg === b.peg
+            && (a as any).kind === (b as any).kind
             && (a as any).emptyOk === (b as any).emptyOk
             && (a as any).needsNonEmpty === (b as any).needsNonEmpty
             && (a as any).link === (b as any).link
@@ -340,6 +341,7 @@ const meet = (ctx: AontuContext, a: any, b: any, whence: string) => {
         why = 'bk'
       }
       else if (a.constructor === b.constructor && a.peg === b.peg
+        && (a as any).kind === (b as any).kind
         && (a as any).emptyOk === (b as any).emptyOk
         && (a as any).needsNonEmpty === (b as any).needsNonEmpty
         && (a as any).link === (b as any).link

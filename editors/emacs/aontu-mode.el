@@ -52,7 +52,7 @@
   "Syntax table for `aontu-mode'.")
 
 (defconst aontu-font-lock-keywords
-  (let ((kinds '("string" "number" "float" "integer" "biginteger" "bigdecimal" "boolean" "path" "map" "list" "constraint" "any" "nil"))
+  (let ((kinds '("string" "number" "float" "integer" "biginteger" "bigdecimal" "boolean" "path" "semver" "map" "list" "constraint" "any" "nil"))
         (literals '("true" "false" "null"))
         (funcs '("upper" "lower" "copy" "key" "pref" "super"
                  "type" "hide" "move" "close" "open" "len" "empty")))

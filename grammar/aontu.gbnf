@@ -79,7 +79,7 @@ name ::=
   | "mulof" | "mul" | "must"
   | "neq" | "nof"
   | "open" | "outer" | "pack" | "parse" | "path" | "pick" | "pref" | "range" | "relate" | "rem" | "rep" | "rest" | "re"
-  | "sort" | "split" | "super"
+  | "semver" | "sort" | "split" | "super"
   | "sub" | "sum"
   | "type"
   | "unique" | "upper" | "usc" | "when"
@@ -105,8 +105,8 @@ place ::= "_"
 
 kind ::=
     "biginteger" | "bigdecimal" | "boolean" | "float" | "integer"
-  | "number" | "string" | "path" | "map" | "list" | "constraint" | "any"
-  | "nil"
+  | "number" | "string" | "path" | "semver" | "map" | "list" | "constraint"
+  | "any" | "nil"
 
 scalar ::= string | exact | number | "true" | "false" | "null"
 

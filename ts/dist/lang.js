@@ -69,6 +69,8 @@ const RelateFuncVal_1 = require("./val/RelateFuncVal");
 const GraphAtomVal_1 = require("./val/GraphAtomVal");
 const PackFuncVal_1 = require("./val/PackFuncVal");
 const CmpFuncVal_1 = require("./val/CmpFuncVal");
+const TypedFuncVal_1 = require("./val/TypedFuncVal");
+const scalartype_1 = require("./scalartype");
 const MaybeFuncVal_1 = require("./val/MaybeFuncVal");
 const NomFuncVal_1 = require("./val/NomFuncVal");
 const TranslateFuncVal_1 = require("./val/TranslateFuncVal");
@@ -549,6 +551,9 @@ help isolate the syntax error.`,
                 'path': {
                     val: (r, ctx) => addsite(new PathVal_1.PathKindVal({}), r, ctx)
                 },
+                ...Object.fromEntries(scalartype_1.SCALAR_TYPES.map((t) => [t.name, {
+                        val: (r, ctx) => addsite(new ScalarKindVal_1.ScalarKindVal({ peg: t }), r, ctx)
+                    }])),
                 'constraint': {
                     val: (r, ctx) => addsite(new ConstraintKindVal_1.ConstraintKindVal({}), r, ctx)
                 },
@@ -717,6 +722,7 @@ help isolate the syntax error.`,
         rep: StrFuncVal_1.RepFuncVal,
         split: StrFuncVal_1.SplitFuncVal,
         ...CmpFuncVal_1.CMP_FUNCS,
+        ...TypedFuncVal_1.TYPED_FUNCS,
         nom: NomFuncVal_1.NomFuncVal,
         translate: TranslateFuncVal_1.TranslateFuncVal,
     };
@@ -898,10 +904,11 @@ help isolate the syntax error.`,
         },
         'func-paren': (r, ctx, _op, terms) => {
             let val = terms[1];
-            // `path` is both the type keyword and a function name, and the
-            // keyword has already been lexed as a value by the time the paren
-            // arrives.
-            const fname = true === terms[0]?.isPathKind ? 'path' : terms[0];
+            // `path` and each scalar type are both the type keyword and a
+            // function name, and the keyword has already been lexed as a value
+            // by the time the paren arrives.
+            const fname = true === terms[0]?.isPathKind ? 'path' :
+                true === terms[0]?.isScalarKind ? (0, scalartype_1.scalarType)(terms[0].peg)?.name ?? terms[0] : terms[0];
             if ('' !== fname) {
                 val = buildCall(r, ctx, fname, terms.slice(1));
             }

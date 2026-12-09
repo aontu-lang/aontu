@@ -16,6 +16,7 @@ import {
   Path,
   kindSubsumes,
 } from './val/ScalarKindVal'
+import { SCALAR_TYPES } from './scalartype'
 
 
 const SIG_KIND = new Map<string, any>([
@@ -27,6 +28,7 @@ const SIG_KIND = new Map<string, any>([
   ['bigdecimal', BigDecimal],
   ['boolean', Boolean],
   ['path', Path],
+  ...SCALAR_TYPES.map((t): [string, any] => [t.name, t]),
 ])
 
 

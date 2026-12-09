@@ -323,6 +323,8 @@ function valKind(val) {
     // `number` is the supertype and never labels a concrete value.
     if (val.isNumber)
         return 'float';
+    if (val.isTyped)
+        return val.kind.name;
     return val.constructor.name.replace(/Val$/, '').toLowerCase();
 }
 function metaTexts(val, key) {
