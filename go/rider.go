@@ -208,6 +208,15 @@ func ride(out, a, b Val) {
 		}
 		out.setViaRec(unionVia(vias...))
 	}
+	if nil != out.throughRec() || (nil != a && nil != a.throughRec()) || (nil != b && nil != b.throughRec()) {
+		through := [][]string{out.throughRec()}
+		for _, v := range []Val{a, b} {
+			if nil != v {
+				through = append(through, v.throughRec())
+			}
+		}
+		out.setThroughRec(unionVia(through...))
+	}
 }
 
 // unionVia: a meet came through every alias either operand did.

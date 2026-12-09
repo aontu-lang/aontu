@@ -57,6 +57,9 @@ function ride(out, a, b) {
     if (null != out.via || null != a?.via || null != b?.via) {
         out.via = (0, rider_1.unionVia)(out.via, a?.via, b?.via);
     }
+    if (null != out.through || null != a?.through || null != b?.through) {
+        out.through = (0, rider_1.unionVia)(out.through, a?.through, b?.through);
+    }
     if (null != out.identity || null != a?.identity || null != b?.identity) {
         out.identity = (0, rider_1.unionRecords)([out.identity, a?.identity, b?.identity], (v) => v.canon);
     }

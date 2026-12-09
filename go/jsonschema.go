@@ -68,7 +68,8 @@ type schemaRefs struct {
 	plain  map[Val]*schemaPlain
 	inside []*schemaDef
 	// The definitions whose sealed copies are being written.
-	sealing map[*schemaDef]bool
+	sealing  map[*schemaDef]bool
+	anchored bool
 }
 
 // schemaCtx is the exporter's running state: the losses collected so far,
@@ -84,6 +85,29 @@ func (sc *schemaCtx) lose(path []string, construct, reason string) {
 	sc.lossy = append(sc.lossy,
 		SchemaLoss{Path: schemaPathText(path), Construct: construct,
 			Reason: reason})
+}
+
+const schemaReadLost = "a path reads the value the data gives at its target, and JSON Schema reads only " +
+	"what the target declares, so the two differ on data that gives the target a value of its own; " +
+	"a name (%T) reads only what it declares"
+
+// loseRead: the data gives every key a path reads but a name's own, a name's at each use, and a
+// key holding a constant only that constant; anchored, vet --at reads a path against what the
+// document declares.
+func (sc *schemaCtx) loseRead(path []string, targets []string) {
+	if sc.refs.anchored {
+		return
+	}
+	root, _ := unmarked(sc.refs.root).(*MapVal)
+	for _, t := range targets {
+		if nil != root && slices.Contains(root.aliasKeys, t) {
+			continue
+		}
+		if _, fixed := throughRider(walkPlace(sc.refs.root, strings.Split(t, "\x00"))).(*ScalarVal); !fixed {
+			sc.lose(path, "reference", schemaReadLost)
+			return
+		}
+	}
 }
 
 func schemaPathText(path []string) string {
@@ -897,6 +921,9 @@ func schemaFromVal(sc *schemaCtx, path []string, v Val) any {
 }
 
 func schemaFromValRef(sc *schemaCtx, path []string, v Val) any {
+	if nil != v && nil != v.throughRec() {
+		sc.loseRead(path, v.throughRec())
+	}
 	if nil == v || nil == v.viaRec() {
 		return schemaWithRiders(schemaFromValInner(sc, path, v), v)
 	}
@@ -1628,6 +1655,7 @@ func schemaFromValInner(sc *schemaCtx, path []string, v Val) any {
 	// definition it names.
 	case *RecurseVal:
 		if ref := schemaRefTo(sc, t.target); nil != ref {
+			sc.loseRead(path, []string{strings.Join(t.target, "\x00")})
 			return ref
 		}
 
@@ -1640,6 +1668,7 @@ func schemaFromValInner(sc *schemaCtx, path []string, v Val) any {
 		}
 		if t.absolute && len(target) == len(t.peg) {
 			if ref := schemaRefTo(sc, target); nil != ref {
+				sc.loseRead(path, []string{strings.Join(target, "\x00")})
 				return ref
 			}
 		}
@@ -2203,6 +2232,7 @@ func schemaSealedOut(sc *schemaCtx, path []string, r Val) any {
 	}
 	refs.sealing[def] = true
 	defer delete(refs.sealing, def)
+	sc.loseRead(path, []string{strings.Join(def.target, "\x00")})
 	own := schemaPlainOf(sc, path, sealed)
 	if own.text == schemaPlainOf(sc, def.path, def.value).text {
 		return schemaRefTo(sc, def.target)
@@ -2692,7 +2722,7 @@ func (a *Aontu) JSONSchema(src, at string) SchemaReport {
 
 	sc := &schemaCtx{lossy: []SchemaLoss{},
 		refs: &schemaRefs{root: root, defs: map[string]*schemaDef{}, names: map[string]bool{},
-			plain: map[Val]*schemaPlain{}, sealing: map[*schemaDef]bool{}}}
+			plain: map[Val]*schemaPlain{}, sealing: map[*schemaDef]bool{}, anchored: "" != at}}
 	body := schemaFromVal(sc, anchor, node)
 
 	schema := map[string]any{"$schema": jsonSchemaDraft}

@@ -132,6 +132,7 @@ func copyMarks(to, from Val) {
 	to.setMetaRec(from.metaRec())
 	to.setGenRec(from.genRec(), from.genOpts())
 	to.setViaRec(from.viaRec())
+	to.setThroughRec(from.throughRec())
 	to.setIdentRec(from.identRec())
 	to.setDeclRec(from.declRec())
 	to.setLinkAddr(from.linkAddr())
