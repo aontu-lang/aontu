@@ -43,6 +43,7 @@ import Oracle.SealedTemplate
 import Oracle.SealedValue
 import Oracle.SealedArrives
 import Oracle.SealedMade
+import Oracle.SealedBeneath
 import Oracle.Records
 import Oracle.PlaceTop
 import Oracle.TemplateCopy
@@ -235,6 +236,20 @@ def pathRowsSealed : IO Unit := do
   IO.println "# se111 on, two of those selections with no directive."
   pathRows "sb" sealedMadeCases
   pathRows "se" sealedMadeSelectCases
+  IO.println "# A bare `close()` seals its place at every depth, whatever made the value"
+  IO.println "# there (ruling 128, #1182), in rows sk0 on: `each` and `pack` at a member"
+  IO.println "# beneath the directive, against a key more, an element more and the value"
+  IO.println "# made, in two statements, at an element and two levels beneath; a literal"
+  IO.println "# met with the call in another statement; a source the data gives; a path's"
+  IO.println "# copy of the place; the directive in a spread's template; `copy` of the call"
+  IO.println "# and a literal met with it; and a call held open, a choice, a hidden call"
+  IO.println "# and a member that says itself whether it is sealed. From sk93 on, a path"
+  IO.println "# beneath the directive: at a member, through `copy`, two levels beneath, at"
+  IO.println "# an element and in two statements, a path to a scalar, and one to a value"
+  IO.println "# held open, which stays open. From sk117 on, `filter` beneath the directive,"
+  IO.println "# a `match` whose result is a call, and a `match` beneath the directive, its"
+  IO.println "# scrutinee read beside the member and through a path."
+  pathRows "sk" (sealedBeneathCases ++ sealedBeneathSelectCases)
 
 
 set_option maxRecDepth 2048 in

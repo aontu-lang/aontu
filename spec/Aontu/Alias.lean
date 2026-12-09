@@ -276,7 +276,8 @@ def Val.isUnread : Val → Bool
 but a call whose value holds its argument, which a seal reads through
 (`Val.argOf`). A seal can't know the keys the value will declare, so it
 stops at one, and a bare `close()` at its place waits for it
-(`Val.makesHere`, ruling 121). -/
+(`Val.makesHere`, ruling 121), and beneath it reads its place again
+(`closeWaits`, ruling 128). -/
 def Val.isMaker : Val → Bool
   | .call f _ => !f.landsArg
   | .filter _ _ => true
@@ -312,6 +313,25 @@ def restrictF (t : Bool) : ℕ → List Val → Val
 
 /-- The restriction a seal puts on a term. -/
 def Val.restrict (v : Val) : Val := restrictF false (v.size + 1) [v]
+
+/-- Whether the seal on some conjuncts stops at a call still to be made
+(`Val.isMaker`) within `f` levels, read as `restrictF` reads them. -/
+def stopsAtMaker : ℕ → List Val → Bool
+  | 0, _ => false
+  | f + 1, vs =>
+    let cs := vs.flatMap fun v => v.argOf.sealConjuncts
+    match cs.filter isSelect with
+    | .select _ arms d :: more =>
+      let others := cs.filter (fun c => !isSelect c) ++ more
+      arms.any (fun a => stopsAtMaker f (a.2 :: others)) ||
+        (d.map fun x => stopsAtMaker f (x :: others)).getD false
+    | _ =>
+      if cs.any Val.heldOpen || cs.any Val.isNode then false
+      else if cs.any Val.isMaker then true
+      else if cs.any isMapLit then (declaredKeys cs).any fun k => stopsAtMaker f (valuesAt k cs)
+      else if cs.any isListLit then
+        (List.range (listsLength cs)).any fun i => stopsAtMaker f (itemsAt i cs)
+      else false
 
 theorem Val.sealConjuncts_checkableA {v : Val} (h : v.CheckableA) :
     ∀ c ∈ v.sealConjuncts, c.CheckableA := by
@@ -1129,6 +1149,13 @@ its own level through every term held open. -/
 def closeSeal (vs : List Val) : Val :=
   restrictF false (vs.foldl (fun n v => n + v.size) 0 + 1) (vs.flatMap Val.closeConjuncts)
 
+/-- Whether the seal a bare `close()` meets into its place, whose terms
+are `vs`, stops at a call still to be made beneath the place
+(`stopsAtMaker`): it seals what the call makes too (ruling 128), so it
+reads the place again once the call is made. -/
+def closeWaits (vs : List Val) : Bool :=
+  stopsAtMaker (vs.foldl (fun n v => n + v.size) 0 + 1) (vs.flatMap Val.closeConjuncts)
+
 /-- Whether a term is `any`, as the term under a bare directive is. -/
 def Val.bare : Val → Bool
   | .any => true
@@ -1467,7 +1494,10 @@ terms take so far: a copy a path takes of the place carries it, and
 makes at its place too (ruling 121), so where a call still to be made
 stands at the place's own level (`Val.makesHere`) the place's directives
 are left on the term, a bare `open()` among them, and are read again
-once the call is made (`Val.directed`, read again by `Decls.readR`). -/
+once the call is made (`Val.directed`, read again by `Decls.readR`).
+Where the seal stops at such a call beneath the place (`closeWaits`,
+ruling 128) the directive is left beside the seal so far, as for a path
+beneath it, and read again once the call is made. -/
 def Val.atPlace (all : List Val) (w : Val) : Val :=
   let lift := all.any (Val.directs .lifts)
   let w' := if lift then Val.ride .opened w.unseal [] else w
@@ -1475,7 +1505,7 @@ def Val.atPlace (all : List Val) (w : Val) : Val :=
     if all.any Val.makesHere then
       .meet (if lift then .meet w (.ride .lifts .any []) else w) (.ride .seals .any [])
     else if !lift && all.any Val.unreadHere then .meet w' (.ride .seals .any [])
-    else if !lift && all.any Val.holdsUnread then
+    else if !lift && (all.any Val.holdsUnread || closeWaits all) then
       .meet (.meet w' (closeSeal (if lift then all.map fun t => .ride .opened t [] else all)))
         (.ride .seals .any [])
     else .meet w' (closeSeal (if lift then all.map fun t => .ride .opened t [] else all))
@@ -1616,7 +1646,8 @@ share, its places beneath read already (`w`): as `Val.directedAt` reads
 a term, the seal, or the disjunction a place that folds reads as, for
 the members of no key in `ks` alone (`exceptKeys`), the directives left
 on the template where a call still to be made stands at its own level
-(`Val.makesHere`), as `Val.atPlace` leaves them. -/
+(`Val.makesHere`), and beside the seal where one stands beneath it
+(`closeWaits`), as `Val.atPlace` leaves them. -/
 def Val.directedSpread (rd : Val → Val) (ks : List String) (all : List Val) (t w : Val) : Val :=
   if Val.folds all then (if Val.leads all t then exceptKeys ks (foldPlace rd all) else .any)
   else
@@ -1625,6 +1656,7 @@ def Val.directedSpread (rd : Val → Val) (ks : List String) (all : List Val) (t
     if all.any (Val.directs .seals) then
       if all.any Val.makesHere then
         .meet (if lift then .meet w (.ride .lifts .any []) else w) (.ride .seals .any [])
+      else if !lift && closeWaits all then .meet (.meet w' (exceptKeys ks (closeSeal all))) (.ride .seals .any [])
       else .meet w' (exceptKeys ks (closeSeal (if lift then all.map fun t => .ride .opened t [] else all)))
     else w'
 
@@ -3978,7 +4010,9 @@ theorem Val.directedSpread_checkableA {rd : Val → Val} (hrd : ∀ x, x.Checkab
         split
         · exact .meet hw (.ride .any)
         · exact hw
-      · exact .meet hw' (exceptKeys_checkableA hseal)
+      · split
+        · exact .meet (.meet hw' (exceptKeys_checkableA (closeSeal_checkableA hall))) (.ride .any)
+        · exact .meet hw' (exceptKeys_checkableA hseal)
     · rw [if_neg hs]; exact hw'
 
 section

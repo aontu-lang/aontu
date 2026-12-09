@@ -418,6 +418,35 @@ func lastBag(vs []Val) int {
 	return -1
 }
 
+// sealsMade gives a member a sealed bag finds still to be made a seal of its own, which waits for its
+// value (ruling 128).
+func sealsMade(child Val) Val {
+	terms := []Val{child}
+	if c, ok := child.(*ConjunctVal); ok {
+		terms = c.peg
+	}
+	if !slices.ContainsFunc(terms, pending) || slices.ContainsFunc(terms, sealsItself) {
+		return child
+	}
+	s := newSeal(true)
+	s.beneath = true
+	out := newConjunct(append(slices.Clone(terms), s))
+	out.path = cp(child.vpath())
+	out.site.sp, out.site.spu, out.site.url, out.site.src = child.pos(), child.posu(), child.srcurl(), child.srctext()
+	return out
+}
+
+// sealsItself reports a seal, or a call that says itself whether its value is sealed.
+func sealsItself(t Val) bool {
+	switch b := t.(type) {
+	case *SealVal:
+		return true
+	case *FuncVal:
+		return "close" == b.name || "open" == b.name
+	}
+	return false
+}
+
 // A path or a call whose value is still to come, which a seal at its place waits for (ruling 121).
 func pending(t Val) bool {
 	return isRef(t) || (isFunc(t) && !bareDirective(t) && t.Dc() != DONE)

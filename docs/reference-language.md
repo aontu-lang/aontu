@@ -7023,9 +7023,7 @@ call's argument declares, so `a: close() & copy($.b)` seals `a` as
 copies it sealed: with `c: $.a`, `vet` refuses data that adds a key to
 `c`, and `c: open() & $.a` lifts the seal. This is ruling 98, and rows
 sv0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold
-both engines and the definition to it. Both engines still leave a
-member open that arrives by a path beneath the sealed place, which
-#1128 tracks.
+both engines and the definition to it.
 
 A bare `close()` seals what a call makes at the place the same way.
 Beside `each`, `pack`, `apply`, `maybe`, `filter`, `sort`, `pick`, `at`,
@@ -7047,9 +7045,21 @@ string} & match($.a.kind, "p", {p: 1}, {q: 2})` admits `{"kind": "p",
 `open(v)` around the call or its template, lifts the seal from the
 members and leaves the length. Rows sb0 and se0 on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
-and the definition to it. A call a level beneath the sealed place,
-`a: close() & {m: each([1], {x: 1})}`, is still left open, which
-#1182 tracks.
+and the definition to it.
+
+A bare `close()` seals its place at every depth, whatever made the
+value there. The seal reaches a call or a path beneath the sealed place
+once its value arrives, so with `a: close() & {m: each([1], {x: 1})}`,
+`vet` refuses a key more in the element `m` holds and an element more,
+as it does for `a: close() & {m: [{x: 1}]}`. The same holds for `pack`,
+`filter`, `sort`, `pick`, `at`, `emit`, `apply`, `maybe`, `match`,
+`meta` and `copy`, and for a path, two levels beneath, at an element,
+and in a spread's template. A member held open stays open: `open(v)`
+around the call, a bare `open()` beside it, and a path to a value
+written `open(v)`. Both engines seal a `copy` of such a path, where the
+definition leaves it open, which #1128 tracks. This is ruling 128, and
+rows sk0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv)
+hold both engines and the definition to it.
 
 **A type is closed for its instances.** A copy of a `type()`-marked
 value taken by reference is an instance, and adds nothing at any depth,

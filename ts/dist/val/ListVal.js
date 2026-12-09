@@ -213,7 +213,7 @@ class ListVal extends BagVal_1.BagVal {
                     let child = out.peg[peerkey];
                     const peerctx = ctx.descend(peerkey);
                     if (this.closed && undefined !== child) {
-                        child = out.peg[peerkey] = (0, SealVal_1.sealChild)(peerctx, child, this.dirSealed);
+                        child = out.peg[peerkey] = (0, ConjunctVal_1.sealsMade)(peerctx, (0, SealVal_1.sealChild)(peerctx, child, this.dirSealed));
                     }
                     let oval = out.peg[peerkey] =
                         undefined === child ? peerchild :

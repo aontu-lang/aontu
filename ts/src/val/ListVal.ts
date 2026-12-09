@@ -32,7 +32,7 @@ import {
   top
 } from './top'
 
-import { ConjunctVal, unmarkedTemplate } from './ConjunctVal'
+import { ConjunctVal, sealsMade, unmarkedTemplate } from './ConjunctVal'
 import { NilVal } from './NilVal'
 import { BagVal, templateDeclares, templateKey, undecided } from './BagVal'
 import { repathInstance, spreadId } from './Val'
@@ -293,7 +293,7 @@ class ListVal extends BagVal {
           const peerctx = ctx.descend(peerkey)
 
           if (this.closed && undefined !== child) {
-            child = out.peg[peerkey] = sealChild(peerctx, child, this.dirSealed)
+            child = out.peg[peerkey] = sealsMade(peerctx, sealChild(peerctx, child, this.dirSealed))
           }
 
           let oval = out.peg[peerkey] =
