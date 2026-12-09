@@ -4693,8 +4693,24 @@ until the phase that encodes it lands.
    that brings one invalid. The same holds for
    `{&: integer} & {&: string}` and for the two templates in separate
    statements. **Ruled 2026-12-04 (the project's owner): the schema is
-   an error wherever it stands**, as both ports read it. **Not yet
-   built**: the definition moves.
+   an error wherever it stands**, as both ports read it. **Built
+   2026-12-09** in the definition: the meet of two templates marks a
+   conflict it finds with the rider `failed` (`meetSpread` in
+   `spec/Aontu/Meet.lean`), which `Val.illFormed` reads in a spread's
+   template as the schema's error (`Val.metClash`), and it leaves as
+   written two templates neither port meets (`keepsTmpl`): two written
+   alike but for the order of a map's members and a meet's terms, at
+   any depth (`Val.sameCanon`), as the canon both ports know a template by
+   writes them, and one beside the `any` of a bare `close()`. A
+   template the meet's result holds counts only that mark
+   (`Val.clashed`). So a template that is a conflict in itself is still
+   read only against an element, a level down too, and so is one the
+   reading leaves `nil` on
+   its own, as `must(1 & 2, "m")` is, and one written `nil`, which
+   takes in the template it meets (ruling 54). Rows tm0 on of
+   `test/spec/def-path.tsv` hold the rule and these readings. A
+   template written `any`, or one that reads its member's place, which
+   both ports meet, is left unmet here too (#1218).
 
 130. **The JSON Schema export of a path to a key the data can give.**
    Raised by #1171 while building ruling 119. For `t: {x: number}`,

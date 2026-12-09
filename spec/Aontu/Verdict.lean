@@ -2518,7 +2518,8 @@ mutual
 in a spread, which the engines read only against a member, and the one
 a document writes, which stands (`Val.void`, ruling 54), a
 preference clash, in a spread's template too (`Val.tmplClash`, ruling
-90), a size that holds a disjunction or a preference, and
+90), a conflict two templates found as they met (`Val.metClash`,
+ruling 129), a size that holds a disjunction or a preference, and
 a call the reading could not make. A `+`, a `join` and a `pref` that
 the reading leaves as written stand where their arguments do and they
 have as many as they take. A hole that nothing binds is read before
@@ -2527,8 +2528,8 @@ this (`Decls.illFormedR`). The verdict reads it of a term staged
 def Val.illFormed : Val → Bool
   | .nil => true
   | .len c => c.sizeIll
-  | .map fs spread _ => illFields fs || tmplClashSpread spread
-  | .list items spread _ => illItems items || tmplClashSpread spread
+  | .map fs spread _ => illFields fs || tmplClashSpread spread || (spread.map Val.metClash).getD false
+  | .list items spread _ => illItems items || tmplClashSpread spread || (spread.map Val.metClash).getD false
   | .or arms => clash arms || illArms arms
   | .pref _ x => x.illFormed
   | .meet a b => a.illFormed || b.illFormed

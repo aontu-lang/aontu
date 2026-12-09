@@ -6036,8 +6036,8 @@ makes doesn't, so the verdict reads a required member that holds one as
 def Val.illFormed : Val → Bool
   | .nil => true
   | .len c => c.sizeIll
-  | .map fs spread _ => illFields fs || tmplClashSpread spread
-  | .list items spread _ => illItems items || tmplClashSpread spread
+  | .map fs spread _ => illFields fs || tmplClashSpread spread || (spread.map Val.metClash).getD false
+  | .list items spread _ => illItems items || tmplClashSpread spread || (spread.map Val.metClash).getD false
   | .or arms => clash arms || illArms arms
   | .pref _ x => x.illFormed
   | .meet a b => a.illFormed || b.illFormed
@@ -6053,8 +6053,8 @@ def Val.illFormed : Val → Bool
   | _ => false
 ```
 
-The check reads a spread's template for one thing only, a preference
-clash.
+The check reads a spread's template for two things. The first is a
+preference clash.
 `x: *1 | *2` is the schema's error, and ruling 90 reads the same
 disjunction as a template, `x: {&: *1 | *2}`, the same way: two
 defaults of the picked rank that disagree can give no member a default,
@@ -6105,6 +6105,36 @@ def Decls.unread (ds : Decls) (S : Val) : Bool :=
 Rows `tc0` on of `test/spec/def-path.tsv` hold both engines to each of
 these, and the rows of `test/spec/vet.tsv` under ruling 90 hold the
 shapes beside them.
+
+The second is a conflict two templates found as they met. Two
+templates at one bag that share no value, `a: [&: integer] & [&: string]`,
+make the schema's error whatever the data holds, as ruling 129 reads
+them with both engines. `meetSpread` marks the conflict with the rider
+`failed`, and `Val.metClash` reads the mark at the template's top:
+
+<!-- test: quote spec/Aontu/Meet.lean -->
+```lean
+/-- Whether a template carries a conflict the meet of two templates
+found (`meetSpread`): `failed` at its top, through meets, riders and
+links. -/
+def Val.metClash : Val → Bool
+  | .ride .failed _ _ => true
+  | .meet a b => a.metClash || b.metClash
+  | .ride _ v _ => v.metClash
+  | .link v _ => v.metClash
+  | _ => false
+```
+
+The mark stands only where two templates met. A template whose own
+terms conflict, `a: [&: 1 & 2]`, meets only an element, as in both
+engines, so a bag with none stands, and so does one a level down,
+`a: [&: [&: 1 & 2]] & [&: []]`, since a template inside counts only
+the mark. `meetSpread` leaves as written the two templates neither
+engine meets (`keepsTmpl`): one beside the `any` of a bare `close()`,
+and two written alike but for the order of a map's members and a
+meet's terms, which the canon both engines know a template by writes
+in order (`Val.sameCanon`). Rows `tm0` on of `test/spec/def-path.tsv` hold
+both engines to these.
 
 The schema is read, `Decls.readR`, as its expansion with its
 selections made, which step 16 comes to. `invalid` is a schema that

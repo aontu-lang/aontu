@@ -4805,7 +4805,9 @@ theorem meetSpread_checkableA (hm : ∀ a b, a.CheckableA → b.CheckableA → (
       rw [← Option.some.inj ht]
       split
       · exact .meet (h₁ t₁ rfl) (h₂ t₂ rfl)
-      · exact hm _ _ (h₁ t₁ rfl) (h₂ t₂ rfl)
+      · split
+        · exact .ride (hm _ _ (h₁ t₁ rfl) (h₂ t₂ rfl))
+        · exact hm _ _ (h₁ t₁ rfl) (h₂ t₂ rfl)
 
 theorem meetMap_checkableA (hm : ∀ a b, a.CheckableA → b.CheckableA → (m a b).CheckableA)
     {fs₁ fs₂ : List (String × Bool × Val)} {s₁ s₂ : Option Val} {c₁ c₂ : Bool}

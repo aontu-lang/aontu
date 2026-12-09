@@ -331,12 +331,12 @@ under 97, and the rest as rulings 119 to 125. All of them are built.
 
 Building rulings 119 to 121 left five questions, ruled on 2026-12-04
 and in the plan's §7 as rulings 128 to 130, 133 and 134. The second
-went otherwise than recommended. The first is built.
+went otherwise than recommended. The first two are built.
 
 | Question | Ruled | Who moves |
 |---|---|---|
 | #1182, a generator beneath a place a bare `close()` seals: `a: close() & {m: each([1], {x: 1})}` | it seals them: a bare `close()` seals its place at every depth, whatever made the value there | both engines and the definition: built, each engine by giving a member still to be made a seal of its own, which waits for its value and seals it as a member written out is sealed, and the definition by reading the directive again wherever the seal so far stops at a call beneath the place (`closeWaits` in `spec/Aontu/Alias.lean`), with rows sk0 on of `def-path.tsv`; a `match` and a path beneath the place, #1128's first item, moved in both engines; a `copy` of a path to a value held open beneath the place, sealed in both engines and open in the definition, joins #1128's fifth item |
-| #1164, two templates at one bag that share no value: `a: [&: integer] & [&: string]` | the schema is an error wherever it stands, as both engines read it | the definition |
+| #1164, two templates at one bag that share no value: `a: [&: integer] & [&: string]` | the schema is an error wherever it stands, as both engines read it | the definition: built, as `meetSpread` in `spec/Aontu/Meet.lean`, which marks a conflict the meet of two templates finds with the rider `failed`, read as the schema's error by `Val.metClash` in `Val.illFormed`, and `keepsTmpl`, which leaves as written two templates neither engine meets, two written alike but for the order of a map's members and a meet's terms (`Val.sameCanon`) and one beside the `any` of a bare `close()`, with rows tm0 on of `def-path.tsv`; #1218 to #1220 hold what the probes found that is older |
 | #1171, the JSON Schema export of a path to a key the data can give | the export reports a loss | both engines |
 | #1173, the arguments rulings 113 and 120 don't name: a bound, `sort`'s key and direction, a `pack` key, a component's file name and `len` | by value: each reads a term whose arms all hold one value as that value, a lone default among them | both engines and the definition |
 | #1185, a generator whose source is a member of its own place: `a: {t: {k: {}}} & pack($.a.t, {x: 1})` | the schema's error, as a source that is the whole place is | both engines, which report `path_cycle` |

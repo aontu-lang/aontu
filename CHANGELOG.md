@@ -8,6 +8,32 @@ each change affects.
 
 ## Unreleased
 
+### Two templates at one bag that share no value are the schema's error
+
+#1164, ruling 129. The definition. Both engines meet two templates where
+their bags meet, ahead of any member, and refuse two that share no value:
+`a: [&: integer] & [&: string]` is `scalar-type` whatever the data. The
+definition held each member to the templates' meet and judged nothing
+where the bag had no member, so it admitted the empty bag and called a
+member the data brought `invalid`. Now it reads the schema as both
+engines do.
+
+`a: [&: integer] & [&: string]`, under `vet`:
+
+| Data | Both engines | The definition before | Now |
+|---|---|---|---|
+| `{}` | error | valid, `incomplete` under `--no-fill` | error |
+| `{"a": []}` | error | valid | error |
+| `{"a": [1]}` | error | invalid | error |
+
+**A document that was valid here is the schema's error now.** A template
+whose own terms conflict, `[&: integer & string]`, is still read only
+against a member, as both engines read it: alone, met with one written
+alike but for the order of a map's members and a meet's terms, beside a
+bare `close()`, and a level down, `a: [&: [&: 1 & 2]] & [&: []]`. Beside
+a template written `any`, which both engines meet, the definition reads
+it so too (#1218).
+
 ### A document refused before it evaluates is one diagnostic, where it is refused
 
 Finding 23, ruling 125. Both ports. Both language servers answer a
