@@ -3152,6 +3152,34 @@ a destructure in a body, of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
 to these readings.
 
+### The language version: `%aontu`
+
+A file states the version of the language it is written in by declaring
+`%aontu`, a map whose `version` names a major and a minor release:
+
+```aontu
+%aontu = { version: "0.76" }
+port: 8080
+```
+
+```json
+{ "port": 8080 }
+```
+
+The engine reads `%aontu` as written, before anything evaluates, in the
+entry and in each file it includes, every file by its own declaration
+wherever it lands. A file that states no version, or a version older
+than 0.76, is read as 0.76. A file that states a version newer than the
+engine's is refused with `version_newer`, at the version string. A
+`%aontu` not of the form `{ version: "x.y" }` is refused with
+`version_form`: a body that is not a map written in the file, a map with
+no `version`, or a version that is not a string naming a major and a
+minor release, as the full release `"0.77.3"` is not.
+
+Otherwise `%aontu` is an ordinary declaration. It is not part of the
+document or its hash, a reference `%aontu` reads the map, and fields
+other than `version` are allowed and ignored.
+
 ## The `+` operator and grouping
 
 `+` adds numbers and concatenates strings; it chains left-to-right.

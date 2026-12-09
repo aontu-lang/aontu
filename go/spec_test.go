@@ -91,12 +91,12 @@ func TestSpec(t *testing.T) {
 			}
 			name := parts[0]
 			ledgered := strings.HasPrefix(file, "def-") && ledger[name]
-			src := strings.ReplaceAll(unescapeSpec(parts[2]), "__FIXTURES__", fixturesDir)
+			src := langVersions(strings.ReplaceAll(unescapeSpec(parts[2]), "__FIXTURES__", fixturesDir))
 			data := ""
-			expect := unescapeSpec(parts[3])
+			expect := langVersions(unescapeSpec(parts[3]))
 			if vetRow {
-				data = unescapeSpec(parts[3])
-				expect = unescapeSpec(parts[4])
+				data = langVersions(unescapeSpec(parts[3]))
+				expect = langVersions(unescapeSpec(parts[4]))
 			}
 			total++
 
@@ -104,7 +104,7 @@ func TestSpec(t *testing.T) {
 				a := New()
 				if "include-trust.tsv" == file || "file.tsv" == file ||
 					"mod.tsv" == file || "alias.tsv" == file || "fmt.tsv" == file ||
-					"root-paths.tsv" == file {
+					"root-paths.tsv" == file || "version.tsv" == file {
 					a.Trust = &TrustOptions{IncludeRoot: fixturesDir}
 				}
 				vars := specVars()
@@ -1429,6 +1429,16 @@ func specVars() map[string]Val {
 		// A kind: a binding is any value the program builds.
 		"kint": newScalarKind(KindInteger),
 	}
+}
+
+// __LANG__ is this engine's language version and __LANG_NEXT__ the minor
+// after it, so a row can hold the boundary wherever the release is.
+func langVersions(text string) string {
+	lang := engineVersion()
+	major, minor, _ := strings.Cut(lang, ".")
+	n, _ := strconv.Atoi(minor)
+	next := major + "." + strconv.Itoa(n+1)
+	return strings.ReplaceAll(strings.ReplaceAll(text, "__LANG_NEXT__", next), "__LANG__", lang)
 }
 
 func unescapeSpec(s string) string {

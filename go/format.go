@@ -93,13 +93,17 @@ func formatParse(src, file string, sink *[]fmtTok) (Val, *AontuError) {
 	if off := findConflictMarker(src); off >= 0 {
 		return nil, conflictError(src, file, off)
 	}
-	meta := map[string]any{notFoundMetaKey: &notFoundSink{}}
+	found := &notFoundSink{}
+	meta := map[string]any{notFoundMetaKey: found}
 	if "" != file {
 		meta["fileName"] = file
 	}
 	formatSink = sink
 	out, err := formatParser().ParseMeta(src, meta)
 	formatSink = nil
+	if "" != found.msg {
+		return nil, sinkRefusal(found, src, file)
+	}
 	if err != nil {
 		return nil, syntaxError(err, src, file)
 	}
