@@ -45,6 +45,7 @@ const IntegerVal_1 = require("../dist/val/IntegerVal");
 const cursor_1 = require("../dist/cursor");
 const trim_1 = require("../dist/trim");
 const alias_1 = require("../dist/alias");
+const langversion_1 = require("../dist/langversion");
 const lsp_server_1 = require("../dist/lsp-server");
 (0, node_test_1.describe)('lsp-diagnostics', () => {
     (0, node_test_1.test)('valid-documents-have-no-diagnostics', () => {
@@ -79,6 +80,17 @@ const lsp_server_1 = require("../dist/lsp-server");
             + '  a & a   -> a    # Does unify (equal Strings);\n'
             + '  1 & 2   -> nil  # Does not unify (unequal Integers);\n'
             + '  1 & 1.0 -> nil  # Does not unify (kinds: Integer & Float).');
+    });
+    // Twin: go/lsp/lsp_test.go TestDiagnosticsNameTheAttempt. The detail
+    // line names what was attempted, as the CLI's does.
+    (0, node_test_1.test)('message-names-the-attempt', () => {
+        for (const [src, first] of [
+            ['a: {}\nb: relate() & path($.nope)', 'Cannot relate value: relate()&path($.nope)'],
+            ['x: 1.0 + 0d2', 'Cannot add value: 1.0+0d2'],
+            ['x: path($.a) & gen({form: _})', 'Cannot parse value: _'],
+        ]) {
+            Assert.deepEqual((0, lsp_1.computeDiagnostics)(src).map((d) => d.message.split('\n')[0]), [first], src);
+        }
     });
     // Twin: go/lsp/lsp_test.go TestDiagnosticsAliasBudget. The editor
     // unifies on each keystroke, so a ladder too big to expand is turned
@@ -131,7 +143,79 @@ const lsp_server_1 = require("../dist/lsp-server");
         Assert.deepEqual((0, lsp_1.computeDiagnostics)('%aontu = { version: "0.76" }\na: 1'), []);
         for (const [version, code] of [['99.0', 'version_newer'], ['0.77.3', 'version_form']]) {
             const d = (0, lsp_1.computeDiagnostics)('%aontu = { version: "' + version + '" }\na: 1');
-            Assert.ok(d.some((x) => code === x.code), version);
+            Assert.deepEqual(d.map((x) => x.code), [code], version);
+        }
+    });
+    // Twin: go/lsp/lsp_test.go TestDiagnosticsRefusalIsOneAtItsSite. A
+    // document refused before it evaluates has one diagnostic, at the
+    // place the refusal stands in it, and the message is the headline.
+    (0, node_test_1.test)('refusal-is-one-diagnostic-at-its-site', () => {
+        const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-refusal-'));
+        try {
+            for (const [name, text] of [
+                ['bad.aontu', 'x: 6*2\n'],
+                ['mid.aontu', 'y: @"./bad.aontu"\n'],
+                ['newer.aontu', '%aontu = { version: "99.0" }\nx: 1\n'],
+                ['broken.toml', 'port = 8080\nbroken [\n'],
+                ['bad.json', '{"x": }'],
+            ]) {
+                Fs.writeFileSync(Path.join(dir, name), text);
+            }
+            const unexpected = '[aontu/unexpected]: unexpected character(s): ';
+            const newer = '[aontu/version_newer]: this file is written in language'
+                + ' version 99.0, newer than this engine\'s ' + (0, langversion_1.engineVersion)();
+            const none = { include: 'none' };
+            for (const [src, trust, line, character, code, message] of [
+                ['a: 1\nb: 6*2', undefined, 1, 4, 'syntax', unexpected + '*'],
+                ['a: "é😀", b: 6*2', undefined, 0, 14, 'syntax', unexpected + '*'],
+                ['a: 1\nb: f(\n', undefined, 2, 0, 'syntax', unexpected],
+                ['a: 1\nb: "abc\n', undefined, 1, 7, 'syntax',
+                    '[aontu/unprintable]: unprintable character: '],
+                ['%aontu = { version: "99.0" }\na: 1', undefined, 0, 20, 'version_newer', newer],
+                ['%aontu = { version: "0.77.3" }\na: 1', undefined, 0, 20, 'version_form',
+                    '[aontu/version_form]: the version names a full release: write its minor release, "0.77"'],
+                ['%aontu = { version: 0.76 }\na: 1', undefined, 0, 20, 'version_form',
+                    '[aontu/version_form]: the version must be written as a string, "x.y"'],
+                ['a: 1\n<<<<<<< HEAD\nb: 2', undefined, 1, 0, 'merge_conflict',
+                    '[aontu/merge_conflict]: Cannot resolve value at path $'],
+                ['a: 1\nb:@3', undefined, 1, 3, 'include_operand',
+                    '[aontu/include_operand]: @ takes the string right after it as the path to load'],
+                ['a: 1\nb: @"./nope.aontu"', undefined, 1, 3, 'multisource_not_found',
+                    '[aontu/multisource_not_found]: source not found: ./nope.aontu'],
+                ['a: "é😀", b: @"./nope.aontu"', undefined, 0, 13, 'multisource_not_found',
+                    '[aontu/multisource_not_found]: source not found: ./nope.aontu'],
+                ['a: 1\nb: @"./bad.aontu"', undefined, 1, 3, 'syntax', unexpected + '*'],
+                ['a: 1\nb: @"./mid.aontu"', undefined, 1, 3, 'syntax', unexpected + '*'],
+                ['a: 1\nb: @"./newer.aontu"', undefined, 1, 3, 'version_newer', newer],
+                ['x:@"./broken.toml"', undefined, 0, 2, 'syntax', unexpected + 'broken'],
+                ['a: 1\nb: @"./bad.json"', undefined, 1, 3, 'syntax', unexpected + '}'],
+                ['a: 1\nx: @"old.aon"', undefined, 0, 0, 'include_extension',
+                    '[aontu/include_extension]: include not readable: old.aon (extension: .aon)'],
+                ['a: 1\nb: @"./bad.aontu"', none, 0, 0, 'include_denied',
+                    '[aontu/include_denied]: include denied: ./bad.aontu (capability: none)'],
+            ]) {
+                Assert.deepEqual((0, lsp_1.computeDiagnostics)(src, { trust, base: dir }), [{
+                        range: { start: { line, character }, end: { line, character: character + 1 } },
+                        severity: lsp_1.SEVERITY_ERROR, code, source: 'aontu', message,
+                    }], src);
+            }
+            // The server publishes the same one diagnostic.
+            const outs = new lsp_1.LspHandler().handle({
+                jsonrpc: '2.0',
+                method: 'textDocument/didOpen',
+                params: {
+                    textDocument: {
+                        uri: (0, lsp_1.pathToUri)(Path.join(dir, 'doc.aontu')), text: 'a: 1\nb: @"./mid.aontu"',
+                    },
+                },
+            });
+            Assert.deepEqual(outs[0].params.diagnostics, [{
+                    range: { start: { line: 1, character: 3 }, end: { line: 1, character: 4 } },
+                    severity: lsp_1.SEVERITY_ERROR, code: 'syntax', source: 'aontu', message: unexpected + '*',
+                }]);
+        }
+        finally {
+            Fs.rmSync(dir, { recursive: true, force: true });
         }
     });
 });
