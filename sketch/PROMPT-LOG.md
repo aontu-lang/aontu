@@ -3166,7 +3166,6 @@ Question 118, `model why` printing a captured address's conjunct as `path(path($
 How much work is left?
 ```
 
-## 2026-12-05 13:51:18 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
 ## 2026-12-07 18:42:34 UTC · Claude Code · session_01U3n7wX81R76MSZS5owB2sc
 
 ```text
@@ -3198,4 +3197,25 @@ How much work is left?
 
 ```text
 Continue
+```
+
+## 2026-12-05 13:51:18 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+Continue
+```
+
+## 2026-12-09 10:49:16 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+LV1: a file states its language version as `%aontu = { version: "…" }`. Which spelling does the version take?
+→ Minor release, "0.77" (Recommended)
+LV1 needs new error codes, append-only and never renamed: one for a file newer than the engine, one for a malformed annotation. Which names?
+→ version_newer, version_form (Recommended)
+LV1: what else may `%aontu` be, beyond `%aontu = { version: "…" }` at a file's top level?
+→ A declaration the engine also reads
+LV1: by ruling 37 a file with no annotation reads as the baseline, 0.76. What of a file that states an older version, such as "0.75"?
+→ Read as the baseline
 ```

@@ -2835,6 +2835,29 @@ that [#340](https://github.com/aontu-lang/aontu/issues/340) asks for.
     retired form it holds, as the issue suggests, or read it as the
     engine's own version, as CUE reads a file outside a module.
 
+Four questions followed, put to the maintainer on 2026-12-05 before
+LV1 was built, and ruled the same day in one question dialog.
+
+118. **The version's spelling.** Ruled: the minor release, `"0.77"`.
+    The language changes only at a minor release, so a file names its
+    major and minor, and a full release, `"0.77.3"`, is refused with a
+    hint to write `"0.77"`. The others accepted either form, read as
+    its minor, or the full release, compared in full.
+119. **The codes.** Ruled: `version_newer`, for a file whose version
+    is newer than the engine's, its message naming both, and
+    `version_form`, for an annotation not of the form
+    `{ version: "x.y" }`. The others were one code, `version`, or two
+    named after the declaration, `aontu_version` and `aontu_form`.
+120. **What `%aontu` is.** Ruled: a declaration the engine also
+    reads. A reference reads the map, other fields are allowed and
+    ignored, and an included file's `%aontu` lands with its names, so
+    two files of different versions spliced into one map clash. The
+    recommendation was the annotation alone, read before evaluation,
+    applying only to its own file and refused anywhere else.
+121. **A version older than the baseline.** Ruled: read as the
+    baseline, as a file with no annotation is. The recommendation was
+    to refuse it, since annotations begin at the baseline.
+
 ## Part 10: more scalar types
 
 [#886](https://github.com/aontu-lang/aontu/issues/886) asks for more
