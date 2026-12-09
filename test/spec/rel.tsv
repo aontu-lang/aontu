@@ -74,6 +74,12 @@ rel-spread-of-maps-by-reference	gens	q: {}\nE: type({k: path})\ns: {d: relate() 
 rel-spread-of-maps-by-alias	gens	q: {}\n%E = {k: path}\ns: {d: relate() & [&: %E]}\ns: {d: [{k: path($.q)}]}	{"q":{},"s":{"d":[{"k":"$.q"}]}}
 rel-spread-of-maps-met	gens	q: {}\ns: {d: relate() & [&: {k: path} & {k: path}]}\ns: {d: [{k: path($.q)}]}	{"q":{},"s":{"d":[{"k":"$.q"}]}}
 rel-spread-of-lists-by-size	gens	a: {}\nb: {}\ns: {d: relate() & [&: len(2)]}\ns: {d: [[path($.a), path($.b)]]}	{"a":{},"b":{},"s":{"d":[["$.a","$.b"]]}}
+# A dangling address a spread's link holds is framed where the member
+# writes it, whichever statement comes first, as one written in place is.
+rel-spread-dangling-framed-at-the-address	err	a: {}\nx: [&: relate() & path]\nx: [path($.nope)]	--> <no-file>:3:5
+rel-spread-dangling-framed-at-the-address-template-last	err	a: {}\nx: [path($.nope)]\nx: [&: relate() & path]	--> <no-file>:2:5
+rel-spread-dangling-framed-at-the-address-one-list	err	a: {}\nx: [&: relate() & path, path($.nope)]	--> <no-file>:2:25
+rel-in-place-dangling-framed-at-the-address	err	a: {}\nx: relate() & path($.nope)	--> <no-file>:2:15
 # A RELATIVE address in a relate() is resolved at the LEAF's own position,
 # so a schema applied by a spread gives each destination its own edge.
 rel-relative-per-destination	gens	spec: hide({Job: {kind: job, feeds?: relate($.spec.JobShape)}, JobShape: {kind: job}})\np: jobs: {&: $.spec.Job, a: {feeds: [path(..b)]}, b: {}}	{"p":{"jobs":{"a":{"feeds":["..b"],"kind":"job"},"b":{"kind":"job"}}}}

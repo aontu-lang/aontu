@@ -306,6 +306,9 @@ class RelateFuncVal extends FuncBaseVal_1.FuncBaseVal {
     funcname() {
         return 'relate';
     }
+    answersAt(out) {
+        return true === out.isPath;
+    }
     prepare(_ctx, args) {
         args.slice(0, 1).forEach((t) => {
             (0, RefVal_1.landPaths)(t, this.path);

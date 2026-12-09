@@ -2444,27 +2444,35 @@ function includeProcessors(textExt?: string[]): { [kind: string]: any } {
   }
   const parse = makeJsonicProcessor()
   // A failure inside an included file carries that file's text out, so
-  // its frame shows the file whatever reader the resolver used.
-  const source = (res: any, ...rest: any[]) => {
-    try {
-      const out = (parse as any)(res, ...rest)
-      fileDepths(res.val)
-      for (const m of declaringMaps(res.val)) {
-        FILE_ROOTS.add(m)
-        LANDED_KEYS.delete(m)
+  // its frame shows the file whatever reader the resolver used. The last
+  // `@` written is the outermost, where the entry loaded the failure.
+  const reading = (read: (res: any, ...rest: any[]) => any) =>
+    (res: any, ...rest: any[]) => {
+      try {
+        return read(res, ...rest)
       }
-      return out
+      catch (e: any) {
+        e.includedSrc ??= res.src
+        e.includedUrl ??= res.full
+        const at = rest[1].parent.o0
+        e.loadAt = { row: at.rI, col: at.cI }
+        throw e
+      }
     }
-    catch (e: any) {
-      e.includedSrc ??= res.src
-      throw e
+  const source = reading((res: any, ...rest: any[]) => {
+    const out = (parse as any)(res, ...rest)
+    fileDepths(res.val)
+    for (const m of declaringMaps(res.val)) {
+      FILE_ROOTS.add(m)
+      LANDED_KEYS.delete(m)
     }
-  }
+    return out
+  })
   const forKind = (kind: string) => {
     const format = includeFormat(kind, textExt)
     if ('source' === format) return source
     if ('text' === format) return textProcessor
-    return dataProcessor(format as string)
+    return reading(dataProcessor(format as string))
   }
   for (const kind of Object.keys(INCLUDE_KINDS)) {
     map[kind] = forKind(kind)
@@ -2841,14 +2849,18 @@ function parseRefusal(e: any, src: string, path: string | undefined,
     .replace(/\x1b\[[0-9;]*m/g, '')
     .replace(/^\[[^\]]*\]:\s*/, '')
   const nested = undefined !== e.includedSrc
+  const row = 'number' === typeof e.lineNumber ? e.lineNumber : -1
+  const col = 'number' === typeof e.columnNumber ? e.columnNumber : -1
   return {
     // The parser's own code names the kind of syntax error.
     code: e.code,
     msg: first,
-    row: 'number' === typeof e.lineNumber ? e.lineNumber : -1,
-    col: 'number' === typeof e.columnNumber ? e.columnNumber : -1,
-    url: nested ? e.meta?.multisource?.path : path,
+    row,
+    col,
+    url: nested ? e.includedUrl : path,
     src: nested ? e.includedSrc : src,
+    // Where the refusal stands in the document parsed.
+    at: nested ? e.loadAt : { row, col },
     tail,
   }
 }

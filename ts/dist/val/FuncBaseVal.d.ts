@@ -25,6 +25,7 @@ declare class FuncBaseVal extends FeatureVal {
     get framed(): string;
     funcname(): string;
     rides(): boolean;
+    answersAt(_out: Val): boolean;
     prepare(_ctx: AontuContext, args: Val[]): Val[] | null;
     argReady(arg: Val): boolean;
     resolve(ctx: AontuContext, _args: Val[]): Val;

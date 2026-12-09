@@ -91,11 +91,15 @@ function computeDiagnostics(
     if (opts?.vars) {
       Object.assign(ac.vars, opts.vars)
     }
-    root = aontu.unify(src, { collect: true }, ac)
+    const parsed = aontu.parse(src, { collect: true }, ac) as Val
+    if (0 < ac.err.length) {
+      return [refusalDiagnostic(ac.err[0])]
+    }
+    root = aontu.unify(parsed, { collect: true }, ac)
   }
   catch (err: any) {
-    // Hard parse/syntax failure: report a single diagnostic. jsonic
-    // errors may carry 1-based line/col; fall back to the document start.
+    // A throw, not a refusal: one diagnostic, where the error places it
+    // if it carries a 1-based line and column, else at the start.
     return [parseErrorDiagnostic(err)]
   }
 
@@ -221,6 +225,31 @@ function nilMessage(nil: any): string {
     msg += '\n' + hint
   }
   return msg
+}
+
+
+// A document refused before it evaluates: one diagnostic, at the place
+// the refusal records in this document, its text the refusal's first line.
+function refusalDiagnostic(nil: any): Diagnostic {
+  const at = null == nil.parse ? nil.site : nil.parse.at
+  const row = at?.row ?? -1
+  const col = at?.col ?? -1
+  const start: Position = row >= 1 && col >= 1
+    ? { line: row - 1, character: col - 1 }
+    : { line: 0, character: 0 }
+  return {
+    range: { start, end: { line: start.line, character: start.character + 1 } },
+    severity: SEVERITY_ERROR,
+    code: nil.why,
+    source: 'aontu',
+    message: headline(nil.msg),
+  }
+}
+
+
+// The first line of an engine message, without the colour escapes.
+function headline(msg: string): string {
+  return msg.split('\n')[0].replace(/\x1b\[[0-9;]*m/g, '')
 }
 
 

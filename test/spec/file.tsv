@@ -189,12 +189,13 @@ load-ext-list	err	a:[ @"__FIXTURES__/conf.csv" ]	include not readable
 # the file has to exist before its name can be the problem.
 load-ext-missing	err	x:@"__FIXTURES__/no-such-file.txt"	source not found
 # A MALFORMED CONFIG FILE REFUSES THE DOCUMENT, rather than becoming an
-# anonymous nil under the key that included it. Matched on the shared
-# part of the two ports' messages: TypeScript surfaces the frame its
-# reader drew (the .toml, its line, its caret) where Go's outer parse
-# fails afterwards and names its own `@` -- same verdict, same class,
-# same exit code, different prose (DIVERGENCE.md #67).
+# anonymous nil under the key that included it: a syntax error, framed
+# in the file at the place its reader stopped, as one in an included
+# source is.
 load-ext-broken	err	x:@"__FIXTURES__/broken.toml"	unexpected
+load-ext-broken-code	errc	x:@"__FIXTURES__/broken.toml"	syntax
+load-ext-broken-frame	err	x:@"__FIXTURES__/broken.toml"	broken.toml:2:1
+load-ext-broken-line	err	x:@"__FIXTURES__/broken.toml"	broken [\n
 # TOML HAS DATES AND JSON DOES NOT, so a date reaches the document as
 # the TEXT it was written as -- which is what a JSON document carries
 # for a date anyway. Both readers answer with a marker holding the kind
