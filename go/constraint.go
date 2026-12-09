@@ -1051,6 +1051,16 @@ func (c *ConstraintVal) admit(peer *ScalarVal, ctx *Ctx) Val {
 	if c.uniq || 0 < len(c.uniqBy)+len(c.contains) {
 		return c.fail(ctx, peer)
 	}
+	// A path value holds what reads its spelling until it settles (decision 23).
+	if KindPath == peer.kind && !c.nonEmpty {
+		if by, refused := stateRefuser(c, peer); !refused || nil != by {
+			return c.holdOn(peer, ctx)
+		}
+	}
+	return c.check(peer, ctx)
+}
+
+func (c *ConstraintVal) check(peer *ScalarVal, ctx *Ctx) Val {
 	by, refused := stateRefuser(c, peer)
 	if refused || (c.nonEmpty && KindPath == peer.kind) || (c.pathKind && KindPath != peer.kind) {
 		return c.fail(ctx, peer, by)
@@ -1086,6 +1096,53 @@ func (c *ConstraintVal) admit(peer *ScalarVal, ctx *Ctx) Val {
 		return bad
 	}
 	return peer
+}
+
+func (c *ConstraintVal) holdOn(peer *ScalarVal, ctx *Ctx) Val {
+	own := c
+	if c.pathKind {
+		state := c.cloneState()
+		state.pathKind = false
+		if nil == c.lo && nil == c.hi && 0 == len(c.neqs)+len(c.res)+len(c.fmts) {
+			state.domain = ""
+		}
+		own = c.finish(state, ctx, c).(*ConstraintVal)
+	}
+	held, refused := heldOf(ctx, peer.heldBy, own)
+	if nil != refused {
+		return refused
+	}
+	out := *peer
+	out.heldBy = held
+	return &out
+}
+
+// meetHeld is each residual a path value holds, met once.
+func (c *ConstraintVal) meetHeld(peer *ConstraintVal, ctx *Ctx) (*ConstraintVal, Val) {
+	if c.Canon() == peer.Canon() {
+		return c, nil
+	}
+	met := c.meetConstraint(peer, ctx)
+	if mc, ok := met.(*ConstraintVal); ok {
+		return mc, nil
+	}
+	return nil, met
+}
+
+// refusalOf is what refuses the address a held path value spells, if anything does.
+func (c *ConstraintVal) refusalOf(peer *ScalarVal, ctx *Ctx) *NilVal {
+	bare := *peer
+	bare.heldBy = nil
+	cctx := &Ctx{}
+	if nil != ctx {
+		ctx.trialsOf()
+		t := *ctx
+		t.err = nil
+		cctx = &t
+	}
+	cctx.collect = true
+	n, _ := c.check(&bare, cctx).(*NilVal)
+	return n
 }
 
 // checkWhens holds the peer to the branch its condition picks; a branch

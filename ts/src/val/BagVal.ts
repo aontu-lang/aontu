@@ -193,7 +193,7 @@ abstract class BagVal extends FeatureVal {
         put(cval)
       }
 
-      else if (bagGenable(child)) {
+      else if (bagGenable(child) && !heldRefuses(child, ctx)) {
         const cctx = optional ? ctx.clone({ err: [], collect: true }) : ctx
 
         let cval = child.gen(towardAt(this, cctx, p, out, at))
@@ -354,6 +354,13 @@ export function sizingResidue(v: any): { con: any, bag: any } | undefined {
   return undefined !== con && (true === bag?.isMap || true === bag?.isList) ?
     { con, bag } : undefined
 }
+
+// A path value whose held residual refuses its address waits, as a kind does.
+function heldRefuses(child: any, ctx: any): boolean {
+  const refused = child.heldBy?.refusalOf(child, ctx)
+  return undefined !== refused && 'trial_budget' !== refused.why
+}
+
 
 export function bagGenable(child: any): boolean {
   // The recursive residual carries its own generation refusal

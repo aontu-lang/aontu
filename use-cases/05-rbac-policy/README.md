@@ -184,14 +184,15 @@ prefixes.
   on small paired documents.
 
 A patch that grants the wildcard to the unprivileged `member` role
-fails at the exact element, against the `neq()` the list spread
-carries:
+fails at the exact element. The `neq()` the list spread carries holds
+of the address until the path settles, and it refuses this one, so the
+element never generates:
 
 ```
 $ aontu --include-root . proposals/member-wildcard.aontu
-[aontu/constraint]: Cannot unify values at path $.roles.member.grants.3
+[aontu/listval_no_gen]: Cannot resolve value at path $.roles.member.grants.3
 ...
- Cannot unify value: path($.permissions.admin_all) with value: neq(path($.permissions.admin_all))
+ Cannot resolve value: relate()&neq(path($.permissions.admin_all))&path($.permissions.admin_all)
 ```
 
 `why` explains the derived support tier, naming the `match()` that
@@ -239,7 +240,7 @@ documents diffed against the `expected/` goldens.
     does not declare) is refused with `[aontu/rel_unresolved]` at
     `$.roles.member.grants.3`, exit 1.
 13. `proposals/member-wildcard.aontu` (the wildcard granted to an
-    unprivileged role) is refused with `[aontu/constraint]` at
+    unprivileged role) is refused with `[aontu/listval_no_gen]` at
     `$.roles.member.grants.3`, exit 1.
 14. `audits/good.aontu` evaluates, exit 0: the `filter()`+`len()` and
     `must()` invariants pass on clean data.

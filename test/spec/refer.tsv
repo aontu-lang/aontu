@@ -169,7 +169,7 @@ address-hyphen-segment	gens	a: {"A_b-c1":1}\nb: relate() & path("$.a.A_b-c1")	{"
 # that proves they are not simply dropped.
 held-path-kind	gens	a: {k:1}\nb: relate() & path & path($.a)	{"a":{"k":1},"b":"$.a"}
 held-regex-passes	gens	a: {k:1}\nb: relate() & re("a$") & path($.a)	{"a":{"k":1},"b":"$.a"}
-held-regex-refuses	errc	a: {k:1}\nb: relate() & re("^y$") & path($.a)	constraint
+held-regex-refuses	errc	a: {k:1}\nb: relate() & re("^y$") & path($.a)	mapval_no_gen
 held-wrong-kind	errc	a: {k:1}\nb: relate() & integer & path($.a)	no_scalar_unify
 two-addresses-conflict	errc	a: {k:1}\nb: relate() & path($.a) & path($.b)	scalar_value
 

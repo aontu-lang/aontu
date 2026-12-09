@@ -1,7 +1,8 @@
 # Agent-emitted proposal: give the (unprivileged) member role the
 # wildcard grant. The unprivileged branch of the Role shape excludes
-# admin_all from every grant via neq() on the list spread, so this is
-# a located [aontu/constraint] error at the offending element.
+# admin_all from every grant via neq() on the list spread, which holds
+# of the address until the path settles, so this is a located
+# [aontu/listval_no_gen] error at the offending element.
 @"../roles.aontu"
 roles: member: grants: [
   path($.permissions.project_read)

@@ -18,9 +18,12 @@ export declare function prefixMeet(a: string, b: string): string | undefined;
 export declare function linkAt(ctx: AontuContext, addrsrc: string, at: string[], flows: [string, Val][] | undefined, relates: Val[], relroot: boolean): PathVal | undefined;
 declare class PathVal extends ScalarVal {
     isPath: boolean;
+    heldBy?: Val;
     constructor(spec: ValSpec, ctx?: AontuContext);
     unify(peer: Val, ctx: AontuContext): Val;
     get canon(): string;
+    same(peer: any): boolean;
+    clone(ctx: AontuContext, spec?: ValSpec): Val;
     gen(ctx?: AontuContext): any;
     superior(): Val;
 }

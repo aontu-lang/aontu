@@ -104,9 +104,9 @@ not yet built, or, where neither owns it, on the issue that tracks it:
   compute (#1173);
 - `parse(g)` alone over a grammar that is a choice, a kind or no
   string, an `error` here, where both ports wait (#1174);
-- a path value under `join`: a member waits here and in Go, where
-  TypeScript reads it as `+` does, and a path as the separator waits
-  here, where both ports refuse it (#1178);
+- a path value under `join`: a member waits here, where both ports
+  read it as `+` does, and a path as the separator waits here, where
+  both ports refuse it (#1178);
 - a pattern met with a kind or with itself as `split`'s separator, and
   an acronym list met with `list`, `nom("user id", ["ID"] & list)`:
   refused here, where both ports read them (#1175);
@@ -246,11 +246,11 @@ not yet built, or, where neither owns it, on the issue that tracks it:
 - a path reference inside its own place, a recursion, which P9 reads
   where the place writes its relative paths, where ruling 26 reads them
   where the copy stands;
-- an address a string constraint or a trial refuses, which the
-  definition reads as `incomplete` (decision 23), where both ports refuse it by the one
-  address the value spells when the two meet, so that their answer
-  depends on the order of the meets, which #474 tracks; and `neq` with
-  path values as its ends;
+- `neq` beside a path value: the definition's `neq` takes numbers and
+  strings as its ends, so it states no `neq(path($.a))`, which both
+  ports hold with the other string constraints (decision 23), and its
+  `neq("$.a")` admits no address, where both ports read a string end as
+  never an address, so that `neq("$.a") & path($.a)` generates `"$.a"`;
 - the order on a document that writes a path, or whose reading leaves a
   call, a `key(n)` or a link: `LeD` reads a document as `Decls.readR`
   does and not as `vetP` does, so the subsume differential, which reads

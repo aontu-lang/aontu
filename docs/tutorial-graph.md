@@ -197,18 +197,21 @@ pipeline: {
 <!-- test: run -->
 ```sh
 $ aontu raw.aontu
-[aontu/constraint]: Cannot unify values at path $.pipeline.jobs.extract.feeds.1
+[aontu/listval_no_gen]: Cannot resolve value at path $.pipeline.jobs.extract.feeds.1
 ...
- Cannot unify value: re("^\\$\\.pipeline\\.jobs\\.") with value: path($.pipeline.dumps.raw)
+ Cannot resolve value: re("^\\$\\.pipeline\\.jobs\\.")&path($.pipeline.dumps.raw)
 ...
 $ echo $?
 1
 ```
 
 `$.pipeline.dumps.raw` resolves, and it is even shaped like a job, but it
-is not *under* `jobs`, the spread's `re()` refuses the address, and the
-edge never exists. Conventions like this usually live in a wiki. This
-one is schema.
+is not *under* `jobs`: the spread's `re()` refuses the address, so the
+element generates nothing and the edge never exists. A refused address
+reads as incomplete, `listval_no_gen`, rather than a conflict, since
+the constraint holds of each address the path value admits
+([rule 4](reference-language.md#first-class-paths-pathp)).
+Conventions like this usually live in a wiki. This one is schema.
 
 ### The graph atoms: `acyclic()` and `inverse()`
 
