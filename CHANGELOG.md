@@ -8,6 +8,40 @@ each change affects.
 
 ## Unreleased
 
+### `+` keeps the grouping of its operands in canon
+
+Finding 24, ruling 124. Both ports. The canon of a `+` that waits wrote
+its two operands' canons side by side, so an operand holding `&` or `|`
+lost its parentheses, and two documents that mean different things
+shared one canon and one hash. A canon could reparse to another value:
+beside `a: {}` and `b: {}`, `x: path($.b) + (path($.a) & len(3))` is
+`mapval_no_gen`, where its old canon reparses to a `constraint` refusal.
+Now an operand whose canon holds `&` or `|` outside its brackets and
+strings is written in parentheses, and so is a sum on the right, since
+`+` chains left to right and is not associative: `1 + (2 + $.z)` beside
+`z: string` canons as `1+(2+$.z)`, where `(1 + 2) + $.z` stays
+`1+2+$.z`.
+
+| Document | Canon, both ports before | Now |
+|---|---|---|
+| `x: "a" + (string & len(3))` | `{"x":"a"+string&len(integer&min(3)&max(3))}` | `{"x":"a"+(string&len(integer&min(3)&max(3)))}` |
+| `x: ("a" + string) & len(3)` | `{"x":"a"+string&len(integer&min(3)&max(3))}` | unchanged |
+| `x: ("a" \| "b") + "z"` | `{"x":"a"\|"b"+"z"}` | `{"x":("a"\|"b")+"z"}` |
+
+**The canon and the hash of such a document change**, and so does what
+reads the canon: `aontu --canon`, `aontu hash`, `model why`, the hover of
+both language servers, and the canon pin a lock holds for a package that
+writes such a sum, which `aontu pkg refreeze` recomputes. A document
+whose canon was not ambiguous keeps its canon and its hash. Rows
+`plus-canon-*`, `plus-hash-*`, `plus-hcanon-*`, `plus-sum-*` and
+`plus-held-path-*` of `test/spec/plus.tsv`, `why-plus-keeps-grouping` of
+`test/spec/why.tsv` and `describe-plus-keeps-grouping` of
+`test/spec/cursor.tsv` hold both engines to it, and three rows move with
+the canon: `disjunct-operand-unresolved-canon` and
+`pref-disjunct-operand-unresolved-canon` of
+`test/spec/number-tower.tsv`, and `canon-spell-plus-waits` of
+`test/spec/path.tsv`.
+
 ### A file states the version of the language it is written in
 
 LV1 of the language refinement plan, rulings 37 and 118 to 121, in both
