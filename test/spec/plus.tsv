@@ -28,3 +28,42 @@ peer-key-expr	gen	a:{x:1}\na:{y:.x+1}	{"a":{"x":1,"y":2}}
 # ... and one that can NEVER resolve is an honest unresolved-reference
 # error naming the real path ($.a.y via .z), not a phantom spread.
 peer-key-expr-unresolvable	errc	a:{x:1}\na:{y:.z+1}	no_path
+
+# An operand of `+` whose canon writes `&` or `|` outside its brackets
+# and strings is written in parentheses, since `+` binds tighter than
+# both, and so is a sum on the right, since `+` groups from the left
+# and is not associative. The canon reparses to the tree it was written
+# from, so the documents below that mean different things no longer
+# share a canon and a hash.
+plus-canon-meet-right	canon	x: "a" + (string & len(3))	{"x":"a"+(string&len(integer&min(3)&max(3)))}
+plus-canon-meet-left	canon	x: (string & len(3)) + "a"	{"x":(string&len(integer&min(3)&max(3)))+"a"}
+plus-canon-meet-outside	canon	x: ("a" + string) & len(3)	{"x":"a"+string&len(integer&min(3)&max(3))}
+plus-hash-meet-right	hash	x: "a" + (string & len(3))	aon1-23v3qqeHu3rMFISrq7LXtZqMKWPacYmyMU7fEnU6Lns
+plus-hash-meet-outside	hash	x: ("a" + string) & len(3)	aon1-QAABMap_kAuoOPmmYQD-yni1qJXABqk9u2RbYjhrUiU
+plus-canon-choice-left	canon	x: ("a" | "b") + "z"	{"x":("a"|"b")+"z"}
+plus-canon-choice-right	canon	x: "z" + ("a" | "b")	{"x":"z"+("a"|"b")}
+plus-canon-default-left	canon	x: (*"a" | string) + "z"	{"x":(*"a"|string)+"z"}
+plus-canon-default-right	canon	x: "z" + (*"a" | string)	{"x":"z"+(*"a"|string)}
+# One value whose canon is a meet is grouped as a meet is.
+plus-canon-kind-meet	canon	x: "a" + (string & empty())	{"x":"a"+(string&empty())}
+# A held path value: its canon reparses to the answer the document gives.
+plus-canon-held-path	canon	a: {}\nb: {}\nx: path($.b) + (path($.a) & len(3))	{"a":{},"b":{},"x":path($.b)+(path($.a)&len(integer&min(3)&max(3)))}
+plus-held-path-incomplete	errc	a: {}\nb: {}\nx: path($.b) + (path($.a) & len(3))	mapval_no_gen
+plus-held-path-canon-reparses	errc	{"a":{},"b":{},"x":path($.b)+(path($.a)&len(integer&min(3)&max(3)))}	mapval_no_gen
+# A sum on the right is grouped and one on the left is not; the two
+# documents differ once $.z is a string.
+plus-canon-sum-right	canon	x: 1 + (2 + $.z)\nz: string	{"x":1+(2+$.z),"z":string}
+plus-canon-sum-left	canon	x: (1 + 2) + $.z\nz: string	{"x":1+2+$.z,"z":string}
+plus-hash-sum-right	hash	x: 1 + (2 + $.z)\nz: string	aon1-Op-EpvM5rVAOFaCnTdF4FMiTE1s2UxZ-NP7J-_sM5h8
+plus-hash-sum-left	hash	x: (1 + 2) + $.z\nz: string	aon1-NL3E8zRKCGV7PVoSaqhlwbH9bDUDYE0gdcLUYm3kGc4
+plus-sum-right	gen	x: 1 + (2 + $.z)\nz: "a"	{"x":"12a","z":"a"}
+plus-sum-left	gen	x: (1 + 2) + $.z\nz: "a"	{"x":"3a","z":"a"}
+# An operand that binds tighter than `+` stays bare: a default, a
+# negative number, a number with an exponent, and a bracket or a string
+# that holds `&`, `|`, `+` or an escaped quote.
+plus-canon-tight-default	canon	x: *1 + $.z\nz: string	{"x":*1+$.z,"z":string}
+plus-canon-tight-negative	canon	x: $.z + -1\nz: string	{"x":$.z+-1,"z":string}
+plus-canon-tight-exponent	canon	x: $.z + 1e21\nz: string	{"x":$.z+1e+21,"z":string}
+plus-canon-tight-map	canon	x: {a: 1 | 2} + $.z\nz: string	{"x":{"a":1|2}+$.z,"z":string}
+plus-canon-tight-list	canon	x: $.z + [1 | 2]\nz: string	{"x":$.z+[1|2],"z":string}
+plus-canon-tight-string	canon	x: $.z + "\\"|&+"\nz: string	{"x":$.z+"\\"|&+","z":string}

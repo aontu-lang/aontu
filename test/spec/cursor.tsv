@@ -249,6 +249,8 @@ describe-member-include-directive	describe	a: 1\n@"__FIXTURES__/cursor_base.aont
 describe-parenthesised-include-key	describe	p: (@"__FIXTURES__/cursor_num.aontu")\nq: $.p\n	0:0	null
 define-parenthesised-include-reference	define	p: (@"__FIXTURES__/cursor_num.aontu")\nq: $.p\n	1:4	[{"file":"__FIXTURES__/cursor_num.aontu","range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}}}]
 describe-parenthesised-include-reference	describe	p: (@"__FIXTURES__/cursor_num.aontu")\nq: $.p\n	1:4	{"canon":"5","descriptions":[],"kind":"integer","path":["p"],"range":{"end":{"character":6,"line":1},"start":{"character":3,"line":1}},"titles":[]}
+# A sum that waits is read in the canon its value writes, its grouping kept.
+describe-plus-keeps-grouping	describe	x: ("a" | "b") + "z"\n	0:0	{"canon":"(\\"a\\"|\\"b\\")+\\"z\\"","descriptions":[],"kind":"plusop","path":["x"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
 # What may be WRITTEN at a cursor. At a key, the keys the map there takes once unified
 # and has not written: what a type or a spread's template declares. After
 # a dot in a reference, the members of the path it has reached. Both are
