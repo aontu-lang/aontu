@@ -47,10 +47,20 @@ func aggregate(ctx *Ctx, op string, f *FuncVal, base []string, data Val) Val {
 	var best *ScalarVal
 	for _, child := range children {
 		c, cok := unpref(child).(*ScalarVal)
-		if !cok || !arithKinds[c.kind] {
+		if !cok {
 			return makeNilErrFull(ctx, "invalid-arg", f, nil, op, nil)
 		}
-		if nil == best || want == cmpNumeric(c, best) {
+		// Numbers, or the values of one scalar type, which orders its own.
+		t := typeOfKind(c.kind)
+		if (nil == t && !arithKinds[c.kind]) ||
+			(nil != best && (nil != t || nil != typeOfKind(best.kind)) && best.kind != c.kind) {
+			return makeNilErrFull(ctx, "invalid-arg", f, nil, op, nil)
+		}
+		if nil == best {
+			best = c
+		} else if nil != t && want == t.order(c.peg.(string), best.peg.(string)) {
+			best = c
+		} else if nil == t && want == cmpNumeric(c, best) {
 			best = c
 		}
 	}
@@ -86,6 +96,9 @@ func joinTextOf(v Val) (string, bool) {
 	case KindString, KindPath, KindInteger, KindFloat,
 		KindBigInteger, KindBigDecimal, KindBoolean:
 		return primStr(sv.peg), true
+	}
+	if nil != typeOfKind(sv.kind) {
+		return sv.peg.(string), true
 	}
 	return "", false
 }
@@ -243,11 +256,15 @@ func sortDirection(v Val) (int, bool) {
 	return dir, known
 }
 
-// Text by code point, numbers by the exact comparator, nothing else.
+// Text by code point, numbers by the exact comparator, the values of a
+// scalar type by its own order, nothing else.
 func sortDomain(v Val) (string, bool) {
 	sv, ok := v.(*ScalarVal)
 	if !ok {
 		return "", false
+	}
+	if t := typeOfKind(sv.kind); nil != t {
+		return t.name, true
 	}
 	if KindString == sv.kind {
 		return "text", true
@@ -320,8 +337,10 @@ func order(ctx *Ctx, f *FuncVal, base []string, data, key, dir Val) Val {
 		c := 0
 		if "text" == domain {
 			c = strings.Compare(rows[i].key.peg.(string), rows[j].key.peg.(string))
-		} else {
+		} else if "number" == domain {
 			c = cmpNumeric(rows[i].key, rows[j].key)
+		} else {
+			c = scalarTypeNamed(domain).order(rows[i].key.peg.(string), rows[j].key.peg.(string))
 		}
 		if 0 == c {
 			return rows[i].idx < rows[j].idx

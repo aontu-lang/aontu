@@ -1064,6 +1064,9 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 		nf.site.sp = f.site.sp
 		return nf
 	}
+	if t := scalarTypeNamed(f.name); nil != t {
+		return typedCall(ctx, f, t, args)
+	}
 	return makeNilErr(ctx, "func:"+f.name, f, nil)
 }
 

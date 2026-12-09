@@ -276,18 +276,8 @@ func formatWhy(f constraintFormat, s string) string {
 		}
 		return ""
 	}
-	cps := []rune(s)
-	for _, g := range f.gs {
-		stop, ok := recogniseFormat(g, s)
-		switch {
-		case !ok:
-			return head + "the step bound of " + strconv.Itoa(formatStepMax) + " is reached"
-		case -1 == stop:
-			continue
-		case len(cps) == stop:
-			return head + "the text ends too soon"
-		}
-		return head + "character " + strconv.Itoa(stop+1) + ", " + fHex(int(cps[stop])) + ", is not admitted"
+	if why := grammarWhy(f.gs, s); "" != why {
+		return head + why
 	}
 	return ""
 }
@@ -582,13 +572,23 @@ func orderableScalar(v Val) (sv *ScalarVal, domain string) {
 	case KindPath:
 		return s, "string"
 	}
+	if t := typeOfKind(s.kind); nil != t {
+		return s, t.name
+	}
 	return nil, ""
+}
+
+// typedDomain is whether a domain is a scalar type's, which orders its
+// own values.
+func typedDomain(d string) bool {
+	return nil != scalarTypeNamed(d)
 }
 
 // sameConstraintScalar is scalar identity — leaf AND value — with the
 // value half decided exactly for numeric leaves.
 func sameConstraintScalar(a, b *ScalarVal) bool {
-	if KindPath == a.kind || KindPath == b.kind {
+	if KindPath == a.kind || KindPath == b.kind ||
+		nil != typeOfKind(a.kind) || nil != typeOfKind(b.kind) {
 		return a.kind == b.kind && a.peg.(string) == b.peg.(string)
 	}
 	an := a.kind != KindString
@@ -608,6 +608,9 @@ func sameConstraintScalar(a, b *ScalarVal) bool {
 func cmpConstraintVal(domain string, a, b *ScalarVal) int {
 	if "number" == domain {
 		return cmpNumeric(a, b)
+	}
+	if t := scalarTypeNamed(domain); nil != t {
+		return t.order(a.peg.(string), b.peg.(string))
 	}
 	return strings.Compare(a.peg.(string), b.peg.(string))
 }
@@ -1424,7 +1427,7 @@ func (c *ConstraintVal) meetKind(peer *ScalarKindVal, ctx *Ctx) Val {
 		if c.emptyOk {
 			return makeNilErr(ctx, "empty_domain", peer, c)
 		}
-		if "number" == c.domain || c.nonEmpty {
+		if ("" != c.domain && "string" != c.domain) || c.nonEmpty {
 			return c.fail(ctx, peer)
 		}
 		if c.pathKind {
@@ -1437,6 +1440,19 @@ func (c *ConstraintVal) meetKind(peer *ScalarKindVal, ctx *Ctx) Val {
 	}
 	if KindString == peer.kind && c.pathKind {
 		return c.fail(ctx, peer)
+	}
+	// A scalar type has no length, members or text for the other atoms
+	// to read.
+	if t := typeOfKind(peer.kind); nil != t {
+		if t.name == c.domain {
+			return c
+		}
+		if "" != c.domain || nil != c.count || c.uniq || 0 < len(c.uniqBy)+len(c.contains) {
+			return c.fail(ctx, peer)
+		}
+		merged := c.cloneState()
+		merged.domain = t.name
+		return c.finish(merged, ctx, peer)
 	}
 	switch peer.kind {
 	case KindNumber, KindString:
@@ -1466,7 +1482,7 @@ func (c *ConstraintVal) meetKind(peer *ScalarKindVal, ctx *Ctx) Val {
 			return c.beside(peer)
 		}
 	case KindInteger, KindFloat, KindBigInteger, KindBigDecimal:
-		if "string" == c.domain {
+		if "" != c.domain && "number" != c.domain {
 			return c.fail(ctx, peer)
 		}
 		if KindTop != c.kind && c.kind != peer.kind {
@@ -1553,7 +1569,7 @@ func (c *ConstraintVal) plainString() bool {
 // allowEmpty is the meet with `empty()`: a string residual, which admits
 // "" unless it has met a plain `string`.
 func (c *ConstraintVal) allowEmpty(ctx *Ctx, peer Val) Val {
-	if "number" == c.domain || KindTop != c.kind || c.pathKind {
+	if ("" != c.domain && "string" != c.domain) || KindTop != c.kind || c.pathKind {
 		return makeNilErr(ctx, "empty_domain", peer, c)
 	}
 	if (c.emptyOk || c.nonEmpty) && "string" == c.domain {
@@ -1788,6 +1804,8 @@ func (c *ConstraintVal) Canon() string {
 	} else if "number" == c.domain && nil == c.lo && nil == c.hi &&
 		0 == len(c.neqs)+len(c.mults) {
 		parts = append(parts, "number")
+	} else if typedDomain(c.domain) && nil == c.lo && nil == c.hi && 0 == len(c.neqs) {
+		parts = append(parts, c.domain)
 	}
 	if nil != c.lo {
 		a := "min("
@@ -2546,6 +2564,9 @@ func stateEmpty(s *ConstraintVal) bool {
 	if "string" == d && (s.uniq || 0 < len(s.uniqBy)) {
 		return true
 	}
+	if typedDomain(d) && (nil != s.count || s.uniq || 0 < len(s.uniqBy)) {
+		return true
+	}
 
 	// An empty count residual makes the whole thing empty: no container
 	// and no string has a length no integer can take.
@@ -2774,6 +2795,11 @@ func tighterBound(domain string, a, b *constraintBound, lower bool) *constraintB
 	if "number" == domain && towerRank(b.v) < towerRank(a.v) {
 		return b
 	}
+	// Two spellings at one place in a type's order: the one canon writes
+	// is the one that sorts first.
+	if typedDomain(domain) && b.v.peg.(string) < a.v.peg.(string) {
+		return b
+	}
 	return a
 }
 
@@ -2824,7 +2850,10 @@ func dedupSortedNeqs(domain string, neqs []*ScalarVal) []*ScalarVal {
 		if 0 != cv {
 			return cv < 0
 		}
-		return "number" == domain && towerRank(sorted[i]) < towerRank(sorted[j])
+		if "number" == domain {
+			return towerRank(sorted[i]) < towerRank(sorted[j])
+		}
+		return sorted[i].peg.(string) < sorted[j].peg.(string)
 	})
 	out := []*ScalarVal{}
 	for _, n := range sorted {

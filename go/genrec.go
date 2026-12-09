@@ -36,6 +36,10 @@ func genFamily(v Val) string {
 	case KindPath:
 		return "Path"
 	}
+	if nil != typeOfKind(kind) {
+		// A scalar type writes its canonical text, so the string options read it.
+		return "String"
+	}
 	return "Number"
 }
 
