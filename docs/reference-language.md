@@ -1687,7 +1687,12 @@ taken is an error. A sibling term and the result taken count as
 supplying a member, and the result's own members and the data don't:
 `x: match(1, 2, {a: .d}, {a: 1})` is `no_path`, the same document with
 `& {d: 2}` beside the `match` stands, and `{a: .d, d: 5}` as the result
-not taken is `no_path` again. Four kinds of path read as they do
+not taken is `no_path` again. A choice in a result reads as one at a
+member does, so an arm whose path names nothing drops out:
+`x: match(1, 2, {a: .d | "z"}, {a: 1})` stands, and so does the same
+choice in the result taken, as `"z"`. Rows `uz0` on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
+and the definition to it. Four kinds of path read as they do
 anywhere: one at the top of `maybe()`, one in a `filter`'s condition,
 a relative one in a generator's template, which each member reads, and
 a relative one in the template of `relate`, which the link's target

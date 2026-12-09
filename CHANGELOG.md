@@ -94,6 +94,60 @@ value in `test/spec/path.tsv`, `join-held-*` in
 `test/spec/def-gen.tsv` and ks9 on of `test/spec/def-verdict.tsv`,
 hold both engines to it.
 
+### The definition reads a choice in a `match` result as a member's
+
+#1143, ruling 125. The definition. At a member, `x: {a: .d | "z"}`,
+an arm whose relative path names nothing drops out, and the member is
+`"z"`, in both ports and the definition. Both ports read a choice in a
+`match` result the same way, in the result taken and in one not taken.
+The definition held every path in a result to naming something, as
+ruling 107 holds a path in a result not taken, so such a document was
+an `error` in the definition alone. Now the definition reads a
+result's choices as a member's: an arm whose path names nothing drops
+out, and the others stand.
+
+| Document | Both ports | The definition before | Now |
+|---|---|---|---|
+| `x: match(1, 1, {a: .d \| "z"}, 3)` | valid | error | valid |
+| `x: match(1, 2, {a: .d \| "z"}, {a: 1})` | valid | error | valid |
+| `x: match(1, 2, {a: 1}, {a: .d \| "z"})` | valid | error | valid |
+| `x: match(1, 2, .d \| "z", 3)` | valid | error | valid |
+| `x: match(1, 2, {a: *.d \| string}, {a: 1})` | valid | error | valid |
+| `x: match(1, 2, {a: $.x.d \| "z", d: 2}, {a: 1})` | valid | error | valid |
+| `x: match(1, 1, {a: .d \| "z"}, 3)` over `{"x": {"a": "q"}}` | invalid | error | invalid |
+| `x: match(1, 1, {a: .d \| .e}, 3)` | error | error | error |
+| `x: match(1, 2, {a: *.d}, {a: 1})` | error | error | error |
+
+The last two stay. A choice none of whose arms names anything leaves
+no value: at a member and in the result taken that is the schema's
+`error`, and a result not taken needs none, so
+`x: match(1, 2, {a: .d | .e}, {a: 1})` is valid in all three. A lone
+preference's path still has to name something, in a result as at a
+member. An arm in a
+result not taken reads the tree where the selection stands, as a path
+there does (ruling 107): in the sixth row, `x.d` names nothing, since
+the result taken holds no `d`, so only `"z"` stands.
+
+**Neither port moves, and no verdict a user sees changes.** The
+definition now lists the choices in each result of a selection, and in
+its default, with the member's (`Val.orNodes` in
+`spec/Aontu/Paths.lean`). It reads each arm with the choice replaced
+by it and the selection kept (`Val.chooseAt`), so the selection takes
+the result it takes. A lone preference in a result isn't listed, so
+its path is read as any other there.
+
+Rows uz0 on of `def-path.tsv` hold both ports and the definition to
+it: 120 rows from 40 cases in the three modes, each the answer both
+ports give, 81 of which the definition answered otherwise. No other
+generated row moved. Still open: a preference that reads what a
+`match` places, in the result taken or from a member beside it, which
+both ports judge `invalid` with `ref`, or `incomplete`, where the
+definition reads it as at a member (#1213); and a lone preference over
+a path to another, `x: {a: *.b, b: *"q"}`, `incomplete` in the
+definition and valid in both ports, older than this change (#1212).
+#1143's second half, a `filter` inside a lone default, is no part of
+this ruling.
+
 ### A path into a `match` the data decides names what its place supplies
 
 #1142, ruling 124. Both ports and the definition. Where the schema

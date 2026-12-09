@@ -11703,6 +11703,30 @@ first result, whose `.b` names nothing, so the data is `invalid`. Both
 engines answer the same, and rows `us0` on and `ut0` on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold all three.
 
+Ruling 125 reads a disjunction in a result as one at a member.
+`Val.orNodes` lists the disjunctions in each result of a selection, and
+in its default, with the member's, so an arm whose path names nothing
+drops out there too:
+
+<!-- test: quote spec/Aontu/Paths.lean -->
+```lean
+def onResults (pos : List Seg) (addr : List ℕ) : ℕ → List (Val × Val) → List (List ℕ × List Seg × Val)
+  | _, [] => []
+  | j, (_, r) :: ps => r.orNodes pos (addr ++ [j]) false ++ onResults pos addr (j + 1) ps
+```
+
+Its `false` leaves out each lone preference in a result, whose path
+still has to name something, as ruling 107 holds a path in a result.
+Putting an arm in its disjunction's place keeps the selection
+(`Val.chooseAt`), so the selection takes the result it takes, and an
+arm in a result not taken reads the tree where the selection stands,
+as a path there does. So `x: match(1, 2, {a: .d | "z"}, {a: 1})` is
+`valid`, and so is `x: match(1, 2, {a: $.x.d | "z", d: 2}, {a: 1})`,
+since `x.d` names nothing in the result taken, and
+`x: match(1, 2, {a: *.d}, {a: 1})` stays an `error`. Both engines
+answer the same, and rows `uz0` on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold all three.
+
 A disjunction's arm holds the disjunction's place only where the data
 takes it, so a path written in an arm reads in the document with that
 arm in the disjunction's place. Over `hosts: {a: {name: "x", url:

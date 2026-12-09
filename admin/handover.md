@@ -211,13 +211,15 @@ Each was found on the way to something else, and none is in an issue.
    13 GB of memory**, so one Lean build runs at a time, with nothing
    heavy beside it. On 2026-12-05 the kernel killed the build at
    13.7 GB with only a prose check of a few hundred megabytes beside
-   it, so nothing at all runs beside it, and it is rerun alone. On
-   2026-12-09, after #1211 grew the definition, the module alone passed
-   the 13.35 GiB a build in this container may use, killed at 13.2 GiB
-   of its own with nothing beside it, so it now checks its proofs one at
-   a time (`set_option Elab.async false`): it builds in seven minutes,
-   the machine peaking at 13.04 GiB, about 300 MiB under the cap. Its
-   next growth needs its largest case lists split across theorems.
+   it, so nothing at all runs beside it, and it is rerun alone. The
+   peak is one proof, `filterCondCases_reads`, 13.5 GB on its own,
+   and the module's other proofs can overlap it: on 2026-12-09 the
+   build was killed alone, and finished when rerun with
+   `LEAN_NUM_THREADS=1` (#1214). The module now checks its proofs one
+   at a time itself (`set_option Elab.async false`), so a plain
+   `make spec` builds it, in seven minutes, the machine peaking about
+   300 MiB under the 13.35 GiB a build in this container may use; its
+   next growth needs that proof's case list split across theorems.
 21. **`model why` prints the conjunct of a captured address doubled**,
    `path(path($.a))` for `q: path($.a)`, in both engines and in the
    entry document as in a file: the conjunct's canon wraps the address
