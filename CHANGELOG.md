@@ -34,6 +34,85 @@ bare `close()`, and a level down, `a: [&: [&: 1 & 2]] & [&: []]`. Beside
 a template written `any`, which both engines meet, the definition reads
 it so too (#1218).
 
+### A document refused before it evaluates is one diagnostic, where it is refused
+
+Finding 23, ruling 125. Both ports. Both language servers answer a
+document the engine refuses before it evaluates with one diagnostic:
+the refusal's code, the one character the refusal stands at, and the
+first line of the error text the CLI prints as its message. The
+refusals are a syntax error, an include not found or not readable, a
+language version the engine can't read (`version_newer`,
+`version_form`), an include the trust contract denies, and the other
+refusals of the parse. TypeScript sent the coded one with the message
+`Cannot resolve value: nil` and a hint, and a second with code `parse`
+at the document's start for every refusal but the two the engine makes
+before it parses, a merge conflict marker and nesting too deep to read.
+Go sent the coded one alone, at the document's start, with the CLI's
+whole text, frame and all.
+
+A refusal inside an included file stands at the `@` of the include the
+document writes, where TypeScript placed it at the included file's row
+and column, which mean nothing in the document. One with no place in
+any file, such as an include the trust contract denies, stands at the
+document's start.
+
+| Document | TypeScript before | Go before | Now, both |
+|---|---|---|---|
+| `a: 1`, `b: 6*2` | `parse` at 0:0, `syntax` at 1:4-1:7 | `syntax` at 0:0 | `syntax` at 1:4-1:5 |
+| `%aontu = { version: "99.0" }` | `parse` at 0:0, `version_newer` at 0:20-0:23 | `version_newer` at 0:0 | `version_newer` at 0:20-0:21 |
+| `a: 1`, `b: @"./nope.aontu"` | `parse` at 0:0, `multisource_not_found` at 0:0 | `multisource_not_found` at 0:0 | `multisource_not_found` at 1:3-1:4 |
+| `a: 1`, `b: @"./bad.aontu"`, `bad.aontu` holding `x: 6*2` | `parse` at 0:0, `syntax` at 0:4-0:7 | `syntax` at 0:0 | `syntax` at 1:3-1:4 |
+
+The first row's message is `[aontu/unexpected]: unexpected character(s): *`
+in both now. In Go, `Check` and `CheckVars` report a refusal at its
+place, with a `Len` of -1, since a refusal spans no value.
+
+Three differences between the ports went with it. Go counted a syntax
+error's column in runes, so `a: "é😀", b: 6*2` was framed at 1:14 in
+Go and at 1:15 in TypeScript; both count UTF-16 units, as every other
+frame does, and frame it at 1:15. A data file its reader refuses was
+framed in Go at the document's `@`, as `unexpected character(s): @`,
+and in TypeScript at the data file's line and column under the
+document's name; both frame the data file now, so `x:@"./broken.toml"`
+is framed at `broken.toml:2:1`, its line and its caret, and the
+permanent divergence recorded for a malformed config file is closed.
+Go's server named every attempt `resolve` or `unify` in the first line
+of a diagnostic, so a dangling link was `Cannot resolve value`, where
+TypeScript's server and both CLIs say `Cannot relate value`; Go's
+server names the attempt as the others do. Rows
+`errm-syntax-frame-astral` of `test/spec/error.tsv` and
+`load-ext-broken-*` of `test/spec/file.tsv` hold both engines to the
+frames, and twin tests in both servers' suites to the diagnostics.
+
+### A held link is framed at the address it holds
+
+Finding 22, ruling 125. Both ports. A link a spread's template declares,
+`[&: relate() & path]`, holds the address each member writes, and an
+error at it was framed at the template's `relate()` or at the member's
+`path()`, by which of the two the engine met first. In a closed
+disjunction the two ports met them in a different order, so the same
+document was framed at a different place in each. A `relate()` met
+with an address now answers where the address is written, so both
+ports frame a held link at the `path()` the document writes, whichever
+order the arms, the statements and the meets take, as they frame a
+link written in place.
+
+`R: type(close({p: true, g: [&: relate() & path]}) | close({p: false, g: [&: relate() & path & neq(path($.a))]}))`
+with `a: {}` and `b: {}` is refused `listval_required` at `$.rs.m.g.1`:
+
+| Rest of the document | TypeScript before | Go before | Now, both |
+|---|---|---|---|
+| `rs: close({&: $.R, m: {p: false, g: [path($.b)]}})` then `rs: m: g: [path($.b), path($.a)]` | 5:23 | 1:77 | 5:23 |
+| the list written once, `g: [path($.b), path($.a)]` in the first line | 1:77 | 1:77 | 4:49 |
+| the arms in the other order | 1:33 | 1:33 | 5:23 |
+| the two `rs` lines in the other order | 4:23 | 1:77 | 4:23 |
+
+`a: {}`, `x: [&: relate() & path]`, `x: [path($.nope)]` is
+`rel_unresolved` framed at 3:5, the `path($.nope)`, where both ports
+framed it at 2:8, the `relate()`. Rows `frame-held-link*` of
+`test/spec/path.tsv` and `rel-*-dangling-framed-at-the-address*` of
+`test/spec/rel.tsv` hold both engines to it.
+
 ### `+` keeps the grouping of its operands in canon
 
 Finding 24, ruling 124. Both ports. The canon of a `+` that waits wrote

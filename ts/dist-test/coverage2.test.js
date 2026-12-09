@@ -332,8 +332,7 @@ function pendingCtx() {
         });
         Assert.deepEqual(ok, []);
         const bad = (0, lsp_1.computeDiagnostics)('a:number > 0');
-        Assert.ok(0 < bad.length);
-        Assert.ok(bad.some((d) => 'parse' === d.code));
+        Assert.deepEqual(bad.map((d) => d.code), ['syntax']);
         const conflict = (0, lsp_1.computeDiagnostics)('a:1 a:2');
         Assert.ok(0 < conflict.length);
     });

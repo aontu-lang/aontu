@@ -233,7 +233,13 @@ Each was found on the way to something else, and none is in an issue.
    TypeScript printing `relate()&path($.a)` beside
    `path&neq(path($.a))` and Go `path($.a)` beside `neq(path($.a))`. No
    shared row frames it.
-   To be fixed in both, by ruling 125.
+   Fixed: ruling 125; a held link is framed at the address it holds,
+   the `path()` the document writes, in both engines (`answersAt` in
+   `ts/src/val/FuncBaseVal.ts`, `ts/src/val/RelateFuncVal.ts` and
+   `go/func.go`), so a dangling link in a spread's template is framed
+   at the member's `path()`; rows `frame-held-link*` of
+   `test/spec/path.tsv` and `rel-*-framed-at-the-address*` of
+   `test/spec/rel.tsv`.
 23. **The two language servers report a parse refusal differently.**
    TypeScript sends a `parse` diagnostic with no code at 0:0 and the
    coded one at the refusal's site; Go sends one coded diagnostic at
@@ -241,7 +247,18 @@ Each was found on the way to something else, and none is in an issue.
    `multisource_not_found` as much as LV1's `version_newer`, and is
    older than LV1; the language-server tests assert the code alone. One
    coded diagnostic at the site, in both, would end it.
-   To be fixed in both, by ruling 125.
+   Fixed: ruling 125; both servers send one diagnostic with the
+   refusal's code, one character long at its place, its message the
+   first line of the CLI's text, a refusal inside an included file
+   standing at the `@` of the outermost include the document writes
+   (`refusalDiagnostic` in `ts/src/lsp.ts`, `CheckVars` in
+   `go/check.go`); tests `refusal-is-one-diagnostic-at-its-site` in
+   `ts/test/lsp.test.ts` and `TestDiagnosticsRefusalIsOneAtItsSite` in
+   `go/lsp/lsp_test.go`. On the way, Go counts a syntax error's column
+   in UTF-16 as TypeScript does, both frame a data file its reader
+   refuses in that file, which ends the divergence of a malformed
+   config file's prose, and Go's server names the attempt as
+   TypeScript's does.
 24. **`+` writes its canon without grouping its operands.** Its canon is
    the two operands' canons side by side (`PlusOpVal`'s `canon` and
    Go's), so a compound operand loses its parentheses:
@@ -298,6 +315,29 @@ Each was found on the way to something else, and none is in an issue.
    engines: `x: (string & gen({case: "upper"})) + "a"` canons as
    `{"x":(string&gen({"case":"upper"})&gen({"case":"upper"}))+"a"}`.
    Older than ruling 124. Found in the same sweep.
+30. **Seven older defects met while fixing findings 22 and 23**, six
+   of them differences between the engines, none registered in
+   `DIVERGENCE.md`:
+   - `a: 1` and `b: $.%foo` is `alias_in_path`, framed at 2:4 in
+     TypeScript and at 2:5 in Go;
+   - `x: 9007199254740993` is `lossy_integer_literal`, one character
+     saying "Cannot resolve value" in TypeScript's language server and
+     sixteen saying "Cannot resolve value: nil" in Go's;
+   - beside `a: {}` and `b: {}`, `x: [&: neq(path($.a))] & [path($.b)]`
+     canons its template as `neq(path(path($.a)))` in Go and as
+     `neq(path($.a))` in TypeScript;
+   - in finding 22's document, TypeScript's `ConjunctVal` changes the
+     shared spread template in place, so the two canons of the template
+     differ;
+   - with `a: {}`, `b: {}`,
+     `R: type({p: false, g: [&: relate() & path & neq(path($.a))]} | {p: true, g: [&: relate() & path]})`
+     and `rs: close({&: $.R, m: {p: false, g: [path($.b)]}})`, Go's
+     `vet` of the data `{}` is invalid, `empty` at `$.rs.m`, and
+     TypeScript's valid;
+   - a chain of 1100 colons is `internal` at 2:2752 in TypeScript and
+     `unify_cycle` at 2:3001 in Go;
+   - and `x: }` is `elided_value` framed at the document's start, in
+     both alike.
 
 ## The language server, for what follows
 
@@ -673,6 +713,17 @@ plan's progress note of its task, and is the maintainer's to change.
   `test/spec/number-tower.tsv`, and `canon-spell-plus-waits` of
   `test/spec/path.tsv`. The playground bundle under `web/` is not
   rebuilt, as finding 19 has it.
+- **Ruling 125, as built:** a held link is framed at the address it
+  holds, the `path()` the document writes, which is where both engines
+  already framed a link written in place; a refused document's one
+  diagnostic carries the first line of the CLI's text, as a finding of
+  `vet` does, and not the whole; a refusal inside an included file
+  stands at the `@` of the outermost include the diagnosed document
+  writes; a refusal with no place in any file (`include_denied`,
+  `include_extension`, a module's) stands at 0:0, where the CLI prints
+  no frame either, siting it at the `@` changing both CLIs' frames; and
+  no shared row holds the diagnostics, since Go's spec runner can't
+  reach its language server, so twin tests in both ports do.
 
 ## Next
 

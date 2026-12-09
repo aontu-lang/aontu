@@ -45,6 +45,7 @@ declare class RelateFuncVal extends FuncBaseVal {
     constructor(spec: ValSpec, ctx?: AontuContext);
     make(_ctx: AontuContext, spec: ValSpec): Val;
     funcname(): string;
+    answersAt(out: Val): boolean;
     prepare(_ctx: AontuContext, args: Val[]): Val[];
     argReady(arg: Val): boolean;
     resolve(ctx: AontuContext, args: Val[]): RelateVal;

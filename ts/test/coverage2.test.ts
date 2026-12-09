@@ -327,8 +327,7 @@ describe('coverage2-lsp', () => {
     Assert.deepEqual(ok, [])
 
     const bad = computeDiagnostics('a:number > 0')
-    Assert.ok(0 < bad.length)
-    Assert.ok(bad.some((d) => 'parse' === d.code))
+    Assert.deepEqual(bad.map((d) => d.code), ['syntax'])
 
     const conflict = computeDiagnostics('a:1 a:2')
     Assert.ok(0 < conflict.length)

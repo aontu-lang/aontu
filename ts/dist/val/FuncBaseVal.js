@@ -268,8 +268,8 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
                     (0, utility_1.propagateMarks)(this, out);
                     // A conflict with a template that arrives keeps its own place (ruling 119).
                     if (!(out.isNil && true === this.arrives)) {
-                        // A rider's value is its argument, written where it is.
-                        if (!this.rides() || out.site.row < 0) {
+                        // A rider's value is its argument, and a link's its address, written where it is.
+                        if (!(this.rides() || this.answersAt(out)) || out.site.row < 0) {
                             out.site.row = this.site.row;
                             out.site.col = this.site.col;
                             out.site.url = this.site.url;
@@ -334,6 +334,9 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
         return 'func';
     }
     rides() {
+        return false;
+    }
+    answersAt(_out) {
         return false;
     }
     prepare(_ctx, args) {

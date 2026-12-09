@@ -2891,20 +2891,9 @@ func parseWithTrust(src, base, file, format string, trust *trustSink, exact bool
 
 	out, err := lang.ParseMeta(src, meta)
 
-	if nil != trust && "" != trust.denied {
-		return newMap(), parseRefusal("include_denied", "include_denied", trust.denied, -1, -1, file, "", "")
-	}
-
-	if nil != trust && "" != trust.modCode {
-		return newMap(), parseRefusal(trust.modCode, trust.modCode, trust.modMsg, -1, -1, file, "", "")
-	}
-
-	if "" != sink.msg {
-		return newMap(), sinkRefusal(sink, src, file)
-	}
-
-	if err != nil {
-		return newMap(), syntaxError(err, src, file)
+	if refusal := parseRefused(trust, sink, err, src, file); nil != refusal {
+		refusal.load = sink.load
+		return newMap(), refusal
 	}
 	if out == nil {
 		return newMap(), nil
@@ -2923,7 +2912,7 @@ func parseWithTrust(src, base, file, format string, trust *trustSink, exact bool
 func parseData(src, file, format string, depth int) (Val, error) {
 	out, err := dataReaders[format].ParseMeta(src, map[string]any{"fileName": file})
 	if err != nil {
-		msg, marker, row, col := syntaxParts(err)
+		msg, marker, row, col := syntaxParts(err, src)
 		return newMap(), parseRefusal("syntax", marker, msg, row, col, file, src, "")
 	}
 	root := dataToVal(out)
@@ -2957,6 +2946,20 @@ func refusalAt(code, src, file string, off int) *AontuError {
 	}
 }
 
+func parseRefused(trust *trustSink, sink *notFoundSink, err error, src, file string) *AontuError {
+	switch {
+	case nil != trust && "" != trust.denied:
+		return parseRefusal("include_denied", "include_denied", trust.denied, -1, -1, file, "", "")
+	case nil != trust && "" != trust.modCode:
+		return parseRefusal(trust.modCode, trust.modCode, trust.modMsg, -1, -1, file, "", "")
+	case "" != sink.msg:
+		return sinkRefusal(sink, src, file)
+	case nil != err:
+		return syntaxError(err, src, file)
+	}
+	return nil
+}
+
 func sinkRefusal(sink *notFoundSink, src, file string) *AontuError {
 	at, text, tail, marker := file, src, "", sink.code
 	if "" != sink.url {
@@ -2972,19 +2975,20 @@ func sinkRefusal(sink *notFoundSink, src, file string) *AontuError {
 }
 
 func syntaxError(err error, src, file string) *AontuError {
-	msg, marker, row, col := syntaxParts(err)
+	msg, marker, row, col := syntaxParts(err, src)
 	if "include_operand" == marker {
 		return parseRefusal(marker, marker, msg, row, col, file, src, "")
 	}
 	return parseRefusal("syntax", marker, msg, row, col, file, src, opCharHint(src))
 }
 
-func syntaxParts(err error) (msg, marker string, row, col int) {
+// syntaxParts reads a parser error's place from its offset: its column counts runes.
+func syntaxParts(err error, src string) (msg, marker string, row, col int) {
 	msg, marker, row, col = err.Error(), "syntax", -1, -1
 	if je, ok := err.(*jsonic.JsonicError); ok {
 		marker = je.Code
 		msg, _, _ = strings.Cut(je.Detail, "\n")
-		row, col = je.Row, je.Col
+		row, col = rowCol(src, je.Pos)
 	}
 	return msg, marker, row, col
 }

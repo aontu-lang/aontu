@@ -259,11 +259,14 @@ func usePlugin(plugin func(*jsonic.Jsonic, map[string]any) error) *jsonic.Jsonic
 }
 
 func dataProcessor(format string) multisource.Processor {
-	return func(res *multisource.Resolution, _ *multisource.MultiSourceOptions, _ *jsonic.Context, _ *jsonic.Jsonic) {
+	return func(res *multisource.Resolution, _ *multisource.MultiSourceOptions, ctx *jsonic.Context, _ *jsonic.Jsonic) {
 		out, err := dataReaders[format].ParseMeta(res.Src, map[string]any{"fileName": res.Full})
 		if err != nil {
 			res.Val = res.Src
 			res.Err = err
+			if je, ok := err.(*jsonic.JsonicError); ok {
+				recordNestedSyntax(ctx, je, res)
+			}
 			return
 		}
 		val := dataToVal(out)
@@ -442,21 +445,45 @@ type notFoundSink struct {
 	row, col int
 	url, src string
 	marker   string
+	// Where the entry wrote the include a fault inside one came through.
+	load *loadSite
 }
 
 // includeSite places a refused include at its `@`, in the file that writes it.
 func includeSite(ctx *jsonic.Context, sink *notFoundSink, path string) {
-	for _, t := range []*jsonic.Token{ctx.V2, ctx.V1, ctx.T0} {
-		if nil == t || "#ST" != t.Name || t.Val != path {
-			continue
-		}
-		at := strings.LastIndexByte(ctx.Lex.Src[:t.SI], '@')
-		if at < 0 { //coverage:ignore an include's string always follows its @
-			return
-		}
+	if at := includeAt(ctx, path); 0 <= at {
 		sink.row, sink.col = rowCol(ctx.Lex.Src, at)
 		sink.url, sink.src = nestedURL(ctx), ctx.Lex.Src
-		return
+	}
+}
+
+// includeAt is the offset of an include's `@` in the file that writes it, or -1.
+func includeAt(ctx *jsonic.Context, path string) int {
+	for _, t := range []*jsonic.Token{ctx.V2, ctx.V1, ctx.T0} {
+		if nil != t && "#ST" == t.Name && t.Val == path {
+			return strings.LastIndexByte(ctx.Lex.Src[:t.SI], '@')
+		}
+	}
+	return -1
+}
+
+// loading reads an included file, and when anything inside it is refused
+// notes where the file was loaded from: the outermost note stands, as
+// the entry's own include runs last.
+func loading(read multisource.Processor) multisource.Processor {
+	return func(res *multisource.Resolution, opts *multisource.MultiSourceOptions,
+		ctx *jsonic.Context, j *jsonic.Jsonic) {
+		sink, _ := ctx.Meta[notFoundMetaKey].(*notFoundSink)
+		trust := trustSinkOf(ctx)
+		refused := func() bool {
+			return nil != res.Err || (nil != sink && "" != sink.msg) ||
+				(nil != trust && ("" != trust.denied || "" != trust.modCode))
+		}
+		before := refused()
+		read(res, opts, ctx, j)
+		if nil != sink && !before && refused() {
+			sink.load = &loadSite{sp: includeAt(ctx, res.Path)}
+		}
 	}
 }
 
@@ -854,7 +881,7 @@ func recordNestedSyntax(ctx *jsonic.Context, je *jsonic.JsonicError,
 	}
 	sink.msg, _, _ = strings.Cut(je.Detail, "\n")
 	sink.code, sink.marker = "syntax", je.Code
-	sink.row, sink.col = je.Row, je.Col
+	sink.row, sink.col = rowCol(res.Src, je.Pos)
 	sink.url, sink.src = res.Full, res.Src
 }
 
@@ -940,11 +967,11 @@ func includeProcessors() map[string]multisource.Processor {
 	for kind, format := range includeKinds {
 		switch format {
 		case "source":
-			procs[kind] = aonProcessor
+			procs[kind] = loading(aonProcessor)
 		case "text":
 			procs[kind] = textProcessor
 		default:
-			procs[kind] = dataProcessor(format)
+			procs[kind] = loading(dataProcessor(format))
 		}
 	}
 	return procs
