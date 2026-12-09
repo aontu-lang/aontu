@@ -255,7 +255,12 @@ Each was found on the way to something else, and none is in an issue.
    any operand whose canon has an operator binding looser than `+`, in
    both engines, would end it, and changes the canon and the hash of
    every document it touches.
-   To be fixed in both, by ruling 124.
+   Fixed: ruling 124; an operand whose canon holds `&` or `|` outside
+   its brackets and strings is written in parentheses, and so is a sum
+   on the right, since `+` is not associative (`operandCanon` in
+   `ts/src/val/PlusOpVal.ts` and `go/op.go`); rows `plus-canon-*`,
+   `plus-hash-*`, `plus-hcanon-*`, `plus-sum-*` and `plus-held-path-*`
+   of `test/spec/plus.tsv`.
 25. **A view label reads the address of a path value its constraint
    refuses.** With `a: {owner: path($.c) & len(9), dependsOn: [&:
    relate(), path($.b)]}`, `b: {owner: "t2"}` and `c: 1`, `aontu view
@@ -272,6 +277,27 @@ Each was found on the way to something else, and none is in an issue.
    not, and Go answers `invalid-arg` at `$.out`. Not about held values
    and not registered in `DIVERGENCE.md`; TypeScript reading strings
    only, as Go does, would end it. Found in the same sweep.
+27. **A default's canon drops its operand's grouping**, as `+`'s did
+   before ruling 124. `PrefVal`'s canon (`ts/src/val/PrefVal.ts`,
+   `go/pref.go`) writes `*` before its operand's canon as it is, so
+   `x: *(1|2)` and `x: *1|2` share the canon `{"x":*1|2}` and one hash
+   in both engines, though the first is `disjunct_no_gen` and the
+   second `{"x":1}`; so do `x: *(string & len(3))` and
+   `x: (*string) & len(3)`. Ruling 124's scan, with every infix
+   operator as looser than `*`, would end it, and would change the
+   canon and the hash of such a document. Found in ruling 124's sweep.
+28. **The two engines write a meet of three terms inside a `+` operand
+   differently.** `x: "a" + (string & re("a") & re("b"))` canons as
+   `"a"+(re("a")&re("b")&string)` in TypeScript, which flattens and
+   orders the meet, and as `"a"+((re("a")&string)&re("b"))` in Go,
+   which keeps the nesting it parsed, so the two hashes differ; so they
+   did before ruling 124, without the outer parentheses. Not
+   registered in `DIVERGENCE.md`; Go writing the meet as TypeScript
+   does would end it. Found in the same sweep.
+29. **A rider inside a `+` operand is written twice in canon**, in both
+   engines: `x: (string & gen({case: "upper"})) + "a"` canons as
+   `{"x":(string&gen({"case":"upper"})&gen({"case":"upper"}))+"a"}`.
+   Older than ruling 124. Found in the same sweep.
 
 ## The language server, for what follows
 
@@ -635,6 +661,18 @@ plan's progress note of its task, and is the maintainer's to change.
   `rest` writes a container keyword that has no effect on a string, as
   `string & rest(...)` already does; reading a branch's domain, and
   writing nothing for a `rest` beside a scalar, would end both.
+- **Ruling 124, as built:** whether an operand of `+` is grouped is
+  read from its written canon, `&` or `|` outside brackets and strings,
+  and not from its kind, since many single values canon as a meet
+  (`string&empty()`, a held path value); a sum on the right is grouped
+  and one on the left is not, since `+` chains left to right and is not
+  associative, `1 + (2 + "a")` being `"12a"` and `1 + 2 + "a"` `"3a"`;
+  and the sign of a number's exponent, `1e+21`, is not a `+`. Three
+  stored rows move: `disjunct-operand-unresolved-canon` and
+  `pref-disjunct-operand-unresolved-canon` of
+  `test/spec/number-tower.tsv`, and `canon-spell-plus-waits` of
+  `test/spec/path.tsv`. The playground bundle under `web/` is not
+  rebuilt, as finding 19 has it.
 
 ## Next
 

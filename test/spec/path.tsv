@@ -206,7 +206,7 @@ canon-spell-two-held-meet-reversed	canon	d: {x: max("$.z") & path($.a.b)} & {x: 
 canon-spell-same-held-once	canon	d: {x: len(5) & path($.a)} & {x: len(5) & path($.a)}	{"d":{"x":len(integer&min(5)&max(5))&path($.a)}}
 canon-spell-arms-stay-two	canon	d: (len(5) & path($.a)) | path($.a)	{"d":len(integer&min(5)&max(5))&path($.a)|path($.a)}
 canon-spell-link	canon	a: {b: {}}, d: relate() & len(5) & path($.a) & path($.a.b)	{"a":{"b":{}},"d":relate()&len(integer&min(5)&max(5))&path($.a.b)}
-canon-spell-plus-waits	canon	a: {}\nx: (path($.a) & len(3)) + "/n"	{"a":{},"x":path($.a)&len(integer&min(3)&max(3))+"/n"}
+canon-spell-plus-waits	canon	a: {}\nx: (path($.a) & len(3)) + "/n"	{"a":{},"x":(path($.a)&len(integer&min(3)&max(3)))+"/n"}
 vet-spell-refused-reads-incomplete	verdict	v: {x: above("$.a") & path($.a)}	v: {}	{"verdict":"incomplete"}
 vet-spell-refused-reads-incomplete-no-fill	verdict	v: {x: above("$.a") & path($.a)}	v: {}	{"verdict":"incomplete","opts":{"noFill":true}}
 vet-spell-refused-reads-valid-partial	verdict	v: {x: above("$.a") & path($.a)}	v: {}	{"verdict":"valid","opts":{"partial":true}}

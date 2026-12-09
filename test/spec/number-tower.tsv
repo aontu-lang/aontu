@@ -646,9 +646,9 @@ pref-right-operand-canon	canon	x:0d1+*0d2	{"x":0d3}
 # A DISJUNCT operand is not a value yet, so there is nothing to add: the
 # op stays unresolved and carries the whole disjunct in its canon. This
 # is ordinary `+` behaviour and not an exact-leaf limitation.
-disjunct-operand-unresolved-canon	canon	x:(0d1|0d2)+1	{"x":0d1|0d2+1}
+disjunct-operand-unresolved-canon	canon	x:(0d1|0d2)+1	{"x":(0d1|0d2)+1}
 disjunct-operand-no-gen-err	err	x:(0d1|0d2)+1	Cannot resolve value
-pref-disjunct-operand-unresolved-canon	canon	x:(*0d1|0d2)+1	{"x":*0d1|0d2+1}
+pref-disjunct-operand-unresolved-canon	canon	x:(*0d1|0d2)+1	{"x":(*0d1|0d2)+1}
 #
 # ---------------------------------------------------------------------
 # upper() AND lower() ON EVERY NUMERIC LEAF. They are exact ceiling and
