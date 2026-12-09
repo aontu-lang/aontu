@@ -67,3 +67,8 @@ plus-canon-tight-exponent	canon	x: $.z + 1e21\nz: string	{"x":$.z+1e+21,"z":stri
 plus-canon-tight-map	canon	x: {a: 1 | 2} + $.z\nz: string	{"x":{"a":1|2}+$.z,"z":string}
 plus-canon-tight-list	canon	x: $.z + [1 | 2]\nz: string	{"x":$.z+[1|2],"z":string}
 plus-canon-tight-string	canon	x: $.z + "\\"|&+"\nz: string	{"x":$.z+"\\"|&+","z":string}
+# The hash form of a grouped sum reparses to itself.
+plus-hcanon-choice-left	hcanon	x: ("a" | "b") + "z"	{"x":("a"|"b")+"z"}
+plus-hcanon-default-right	hcanon	x: "z" + (*"a" | string)	{"x":"z"+(*"a"|string)}
+plus-hcanon-kind-meet	hcanon	x: "a" + (string & empty())	{"x":"a"+(string&empty())}
+plus-hcanon-sum-right	hcanon	x: 1 + (2 + $.z)\nz: string	{"x":1+(2+$.z),"z":string}
