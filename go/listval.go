@@ -64,7 +64,7 @@ func (l *ListVal) Gen(ctx *Ctx) (any, error) {
 			}
 			continue
 		}
-		if !genable(e) {
+		if !genable(e) || heldRefuses(e, ctx) {
 			code := "listval_no_gen"
 			if l.closed {
 				code = "listval_required"

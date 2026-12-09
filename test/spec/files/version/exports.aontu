@@ -1,0 +1,3 @@
+%aontu = { version: "0.76" }
+export({ %aontu })
+k: 1

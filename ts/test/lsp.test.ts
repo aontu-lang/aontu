@@ -141,6 +141,14 @@ describe('lsp-diagnostics', () => {
     Assert.deepEqual(d[0].range.start, { line: 1, character: 6 })
   })
 
+  test('language-version-codes', () => {
+    Assert.deepEqual(computeDiagnostics('%aontu = { version: "0.76" }\na: 1'), [])
+    for (const [version, code] of [['99.0', 'version_newer'], ['0.77.3', 'version_form']]) {
+      const d = computeDiagnostics('%aontu = { version: "' + version + '" }\na: 1')
+      Assert.ok(d.some((x: any) => code === x.code), version)
+    }
+  })
+
 })
 
 

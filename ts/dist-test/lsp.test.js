@@ -127,6 +127,13 @@ const lsp_server_1 = require("../dist/lsp-server");
         Assert.equal(d.length, 1);
         Assert.deepEqual(d[0].range.start, { line: 1, character: 6 });
     });
+    (0, node_test_1.test)('language-version-codes', () => {
+        Assert.deepEqual((0, lsp_1.computeDiagnostics)('%aontu = { version: "0.76" }\na: 1'), []);
+        for (const [version, code] of [['99.0', 'version_newer'], ['0.77.3', 'version_form']]) {
+            const d = (0, lsp_1.computeDiagnostics)('%aontu = { version: "' + version + '" }\na: 1');
+            Assert.ok(d.some((x) => code === x.code), version);
+        }
+    });
 });
 (0, node_test_1.describe)('lsp-hover', () => {
     (0, node_test_1.test)('hover-scalar-shows-value-and-kind', () => {

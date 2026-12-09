@@ -1,8 +1,8 @@
 # Handover: the lang refinement plan
 
 Where the work on [the lang refinement plan](../sketch/LANG-REFINEMENT-PLAN.0.md)
-stands on 2026-12-04, after every comprehension built-in of part 1
-landed with its definition and part 8 began, and what
+stands on 2026-12-09, after part 8 landed whole and part 9 began
+with LV1, and what
 whoever takes it on needs to know. The plan is the design: its parts,
 its rulings and its order. This note is the state of the work against
 it, what waits on whom, and what was learned building it. It is a
@@ -12,8 +12,8 @@ and the merged pull requests stay current, and this note does not.
 ## Where it stands
 
 The plan has 61 tasks. Part 5's six are deferred by ruling. Of the
-other 55, which count P0, the rulings on parts 2 to 7, 38 are done, 2
-are in progress and 15 have not started. No pull request from this
+other 55, which count P0, the rulings on parts 2 to 7, 39 are done, 2
+are in progress and 14 have not started. No pull request from this
 work is open.
 
 | Part | Done | In progress | Not started |
@@ -26,7 +26,7 @@ work is open.
 | 6, host values on the command line | HV1 to HV4 | | |
 | 7, binary types | BT1, BT2, BT4, BT5 | | BT3 |
 | 8, root path references | RP1 to RP5 | | |
-| 9, language versions | | | LV1 to LV5 |
+| 9, language versions | LV1 | | LV2 to LV5 |
 | 10, more scalar types | | | ST1 to ST7 |
 | 11, the open issues | IS1, IS2 | IS3 | |
 
@@ -48,20 +48,15 @@ file operand read by its extension is done; the pins, the output flag,
 
 ## What each remaining task waits on
 
-- **Nothing, or only work that is done:** C4, `range(n)`. Part 1's
-  order puts it last, since it alone changes a trust number, but C3 and
-  C5 wait on work outside this plan, so C4 is the next built-in that
-  can start; it settles first the diagnostic that already uses the word
-  `range` in one engine (ruling 50's note on #313).
-- **Another task of the plan:** BT3 on ST5. LV1 on
-  RP1, and the rest of part 9 on LV1. ST1 on LV1, since by ruling the
-  bare word is the kind, so the types need a file's version. The rest
-  of part 10 on ST1.
-- **Something outside the plan:** C3 and C5 on the defects in how
-  `key()` counts levels, which part 11 names and the definition track
-  is working through (#1064, #1065, #1072). IS3, the rest
-  of C6 and the pins on the `@tabnas/expr` release. CG3 on a push from
-  an account with the GitHub `workflow` scope, since it changes
+- **Nothing, or only work that is done:** ST1, a scalar type by the
+  convention of `path()`, since LV1, #474 and #756 are built; and LV2,
+  the table of translations, since LV1 is. Both wait first on a ruling
+  (see "What waits on the maintainer").
+- **Another task of the plan:** LV3 and LV4 on LV2, and LV5 on LV3;
+  ST2 to ST6 on ST1, ST7 on ST2, and BT3 on ST5.
+- **Something outside the plan:** IS3, the rest of C6 and the pins on
+  the `@tabnas/expr` release. CG3 on a push from an account with the
+  GitHub `workflow` scope, since it changes
   `.github/workflows/daily.yml`. CG5 on access to `aontu-lang/web`.
 
 ## What waits on the maintainer
@@ -78,6 +73,16 @@ file operand read by its extension is done; the pins, the output flag,
 5. **Whether to file the findings below**, and the questions in the
    last section, each settled conservatively in the building and each
    the maintainer's to change.
+6. **Two rulings before the next tasks of parts 9 and 10.** For LV2,
+   which language the baseline is: ruling 37 reads a file with no
+   annotation as 0.76, the last release before annotations, but main
+   has changed what many documents answer since 0.76.3 (#474 turns a
+   `constraint` error into `incomplete`), so read literally the table
+   must translate each such change back. For ST1, how a build of main
+   reads the version under construction: its language is the major and
+   minor of `VERSION`, 0.76 until 0.77 is released, so a file naming
+   0.77, the version whose bare words the kinds take, is refused
+   `version_newer` by every build of main before the release.
 
 ## Found and not filed
 
@@ -210,7 +215,11 @@ Each was found on the way to something else, and none is in an issue.
    peak is one proof, `filterCondCases_reads`, 13.5 GB on its own,
    and the module's other proofs can overlap it: on 2026-12-09 the
    build was killed alone, and finished when rerun with
-   `LEAN_NUM_THREADS=1` (#1214).
+   `LEAN_NUM_THREADS=1` (#1214). The module now checks its proofs one
+   at a time itself (`set_option Elab.async false`), so a plain
+   `make spec` builds it, in seven minutes, the machine peaking about
+   300 MiB under the 13.35 GiB a build in this container may use; its
+   next growth needs that proof's case list split across theorems.
 21. **`model why` prints the conjunct of a captured address doubled**,
    `path(path($.a))` for `q: path($.a)`, in both engines and in the
    entry document as in a file: the conjunct's canon wraps the address
@@ -220,6 +229,26 @@ Each was found on the way to something else, and none is in an issue.
    Fixed: ruling 117; a call that captured a written address has that
    address as its canon, in both ports, so the row prints `path($.a)`,
    and `why-entry-capture` pins the entry document's.
+22. **A held link is framed at different sites in the two engines**
+   where a closed disjunction's arm carries a list spread and the list
+   is written twice. With
+   `R: type(close({p: true, g: [&: relate() & path]}) | close({p: false, g: [&: relate() & path & neq(path($.a))]}))`,
+   `a: {}`, `b: {}`, `rs: close({&: $.R, m: {p: false, g: [path($.b)]}})`
+   and `rs: m: g: [path($.b), path($.a)]`, both engines answer
+   `listval_required` at `$.rs.m.g.1`; TypeScript frames the element
+   `path($.a)` of the last line, Go the arm's `relate()`. The two meet
+   the conjuncts in different orders, which before #474 showed only in
+   the frame's values: both said `constraint` at the same two sites,
+   TypeScript printing `relate()&path($.a)` beside
+   `path&neq(path($.a))` and Go `path($.a)` beside `neq(path($.a))`. No
+   shared row frames it.
+23. **The two language servers report a parse refusal differently.**
+   TypeScript sends a `parse` diagnostic with no code at 0:0 and the
+   coded one at the refusal's site; Go sends one coded diagnostic at
+   0:0 with the full message. It holds for every parse refusal,
+   `multisource_not_found` as much as LV1's `version_newer`, and is
+   older than LV1; the language-server tests assert the code alone. One
+   coded diagnostic at the site, in both, would end it.
 
 ## The language server, for what follows
 
@@ -360,6 +389,7 @@ say, learned on this work:
 | #1111 | the definition's decisions 108 to 112, the three-argument `pack`'s template paths, and the definition of `range` |
 | #1193 | rulings 106 to 113 in both engines and the definition: a template file's declaration read at each member, a root list refused a file with names (#518), a list element parsed alike, an included file's frame through the API, `model why` rows over fixtures, the playground bundle, decision 135 |
 | #1200 | rulings 114 to 117 in both engines and the definition: a template file's declaration nothing uses read at each member (decision 136), a captured address written once in `model why` |
+| #1217 | LV1 in both engines by rulings 118 to 121; #474 and #756 in both engines, with the definition's rows; the definition's largest module built one proof at a time |
 
 Outside this repository, tabnas/expr#121 is the parser fix that IS3
 waits to release.
@@ -536,6 +566,41 @@ plan's progress note of its task, and is the maintainer's to change.
   still unified at its own place first; a copy of the name, `y: %T`,
   reads at `y`; and an unused map-written declaration with a node path
   is still `no_path` at its own place.
+- **#474 and #756, as built:** a path value that holds a string
+  constraint has no text until it generates, as the definition's meet
+  has none, so `+` and `join` wait on it and an `emit` replacement
+  refuses it `replace_value` even where the constraint admits the
+  address: `(path($.a) & len(3)) + "/n"`, `"$.a/n"` in both ports
+  before, is `incomplete`. The alternative is to read such a value as
+  its address where the constraint admits it, `Val.plusOperand` in the
+  definition, and move both ports back. The definition's `join` waits
+  on an address in its bag, reading a member's text only once it is a
+  literal, so it reads #756's documents as `incomplete` where both
+  ports answer the text, a gap recorded in `spec/README.md` that
+  `joinOf` reading its members through `Val.plusOperand`, as its `+`
+  reads them, would close. Finding 22 is the one divergence the work
+  surfaced.
+- **LV1, as built:** both codes are of class `parse`, `version_newer`
+  as `include_denied` is, since nothing in the file evaluates; each
+  `%aontu` is read as the parse meets it, by one route in both ports,
+  and refused at its place, so a newer version wins over a syntax error
+  later in the file; `%aontu.version` is `alias_in_path`, as any path
+  into a declaration is, while `%aontu` alone reads the map; a `%aontu`
+  below the top level is still read, so a newer one is `version_newer`
+  before it is `alias_not_toplevel`; a `%aontu` a destructure's head or
+  an `export` takes is not checked, the included file's own declaration
+  being; a missing `version`, or a body that is not a map written in
+  the file, is `version_form` at the name; the version is a string
+  literal in any quotes, escapes read, with no leading zero or blank;
+  two declarations of one version are one, and of two versions
+  `scalar_value`; rows spell the boundary with `"99.0"`, `"0.1000"` and
+  the runners' placeholders `__LANG__` and `__LANG_NEXT__`, so none
+  depends on the engine's own version; and `fmt` writes
+  `%aontu = version: "0.76"`, its layout for any map of one field,
+  which reads the same, where keeping the braces is open. Go reads
+  the declaration in its raw parse maps as well as in values, now
+  registered as a structural divergence; finding 23 is the
+  language servers' older difference the work surfaced.
 
 ## Next
 
@@ -546,7 +611,11 @@ engines and the definition (#1193), findings 16, 17 and 19 and #518
 with them; by rulings 114 to 117, the eight choices that building
 settled are confirmed, an unused body in a file used only as a spread's
 template is read at each member and the capture's canon in `model why`
-is fixed, both engines and the definition moving in #1200.
+is fixed, both engines and the definition moving in #1200. Part 9
+began with LV1, and #474 and #756, which land before ST1, are fixed in
+both engines with the definition's rows, in #1217; LV2 and ST1 wait
+first on the two rulings of item 6 under "What waits on the
+maintainer".
 CG3 and CG5 go once the
 maintainer supplies the scope and the access; BT3 once ST5 exists; the
 pins, and the input and output tasks after them, once the parser is

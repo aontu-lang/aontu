@@ -2,6 +2,9 @@ import Oracle.Base
 -- For order only: the four largest modules each need several gigabytes, so they build one at a time.
 import Oracle.PathsLinks
 
+-- One proof at a time: checked in parallel, this module's proofs pass the memory a build has.
+set_option Elab.async false
+
 /-! The oracle's cases: PathsSources, split out of `Oracle.lean` so that each area builds on its own. -/
 
 open Aontu

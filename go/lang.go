@@ -614,11 +614,13 @@ func elemSpread(r *jsonic.Rule, ctx *jsonic.Context) {
 				// An element is a value position, so the prefix form applies.
 				if _, refused := keyRefusalOf(r.O0, r.O1, key); !refused &&
 					isAliasDecl(r.O0, r.O1, key) {
+					readAnnotation(ctx, r.O0, m[key])
 					list[len(list)-1] = m[key]
 					addAliasHoist(ctx, aliasScopedKey(key, srcURL(ctx)), m[key])
 					return
 				}
 				if isAliasKey(r.O0, r.O1) && !isElidedNode(m[key]) {
+					readAnnotation(ctx, r.O0, m[key])
 					addAliasHoist(ctx, aliasScopedKey(r.O0.Src, srcURL(ctx)), m[key])
 				}
 				m[orderKey] = []string{key}
@@ -1425,8 +1427,10 @@ func trackOrder(r *jsonic.Rule, ctx *jsonic.Context) {
 		krs, _ := m[keyRefusalsKey].([]keyRefusal)
 		m[keyRefusalsKey] = append(krs, kr)
 	} else if isAliasKey(r.O0, r.O1) && !isElidedNode(r.Child.Node) {
+		readAnnotation(ctx, r.O0, r.Child.Node)
 		addAliasHoist(ctx, aliasScopedKey(r.O0.Src, srcURL(ctx)), r.Child.Node)
 	} else if isAliasDecl(r.O0, r.O1, key) {
+		readAnnotation(ctx, r.O0, r.Child.Node)
 		decls, _ := m[aliasDeclsKey].([]aliasDecl)
 		m[aliasDeclsKey] = append(decls,
 			aliasDecl{name: key, key: aliasScopedKey(key, srcURL(ctx))})
@@ -2800,8 +2804,27 @@ func placeFileAliasHoists(m map[string]any, ctx *jsonic.Context) {
 	placeAliasHoists(m, local)
 }
 
+// EVERY `%aontu` A FILE DECLARES is read as written, before anything
+// evaluates, and refused at what is wrong in it.
+func readAnnotation(ctx *jsonic.Context, ntkn *jsonic.Token, node any) {
+	if annotationName != ntkn.Src {
+		return
+	}
+	code, msg, sp := annotationRefusal(node, ntkn.SI)
+	if "" == code {
+		return
+	}
+	if sink, ok := ctx.Meta[notFoundMetaKey].(*notFoundSink); ok && "" == sink.msg {
+		sink.msg, sink.code = msg, code
+		sink.row, sink.col = rowCol(ctx.Lex.Src, sp)
+		sink.url, sink.src = nestedURL(ctx), ctx.Lex.Src
+	}
+	ctx.ParseErr = ntkn.Bad(code)
+}
+
 func recordAliasHoist(r *jsonic.Rule, ctx *jsonic.Context) {
 	if name, ok := r.U["aontu_alias_val"].(string); ok {
+		readAnnotation(ctx, r.O0, r.Node)
 		addAliasHoist(ctx, aliasScopedKey(name, srcURL(ctx)), r.Node)
 	}
 }
@@ -2877,17 +2900,7 @@ func parseWithTrust(src, base, file, format string, trust *trustSink, exact bool
 	}
 
 	if "" != sink.msg {
-		at, text, tail, marker := file, src, "", sink.code
-		if "" != sink.url {
-			at, text = frameFile(sink.url), sink.src
-		}
-		if "syntax" == sink.code {
-			tail, marker = opCharHint(src), sink.marker
-		}
-		if 0 == sink.row {
-			sink.row, sink.col = -1, -1
-		}
-		return newMap(), parseRefusal(sink.code, marker, sink.msg, sink.row, sink.col, at, text, tail)
+		return newMap(), sinkRefusal(sink, src, file)
 	}
 
 	if err != nil {
@@ -2942,6 +2955,20 @@ func refusalAt(code, src, file string, off int) *AontuError {
 		Row:  row,
 		Col:  col,
 	}
+}
+
+func sinkRefusal(sink *notFoundSink, src, file string) *AontuError {
+	at, text, tail, marker := file, src, "", sink.code
+	if "" != sink.url {
+		at, text = frameFile(sink.url), sink.src
+	}
+	if "syntax" == sink.code {
+		tail, marker = opCharHint(src), sink.marker
+	}
+	if 0 == sink.row {
+		sink.row, sink.col = -1, -1
+	}
+	return parseRefusal(sink.code, marker, sink.msg, sink.row, sink.col, at, text, tail)
 }
 
 func syntaxError(err error, src, file string) *AontuError {

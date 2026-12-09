@@ -120,6 +120,7 @@ const CC_d = 100;
 const CC_D = 68;
 const CC_PCT = 37;
 const aliasname_1 = require("./aliasname");
+const langversion_1 = require("./langversion");
 const CC_EQ = 61;
 const CC_SP = 32;
 const CC_TAB = 9;
@@ -454,6 +455,22 @@ let AontuJsonic = function AontuLang(jsonic) {
         true === sep?.use?.aontu_eq;
     const isAliasKey = (ktkn, sep) => null != ktkn && VL === ktkn.tin && aliasname_1.ALIAS_RE.test('' + ktkn.src) && ':' === sep?.src;
     const keyName = (ktkn) => 'string' === typeof ktkn?.val ? ktkn.val : '' + ktkn?.src;
+    // EVERY `%aontu` A FILE DECLARES is read as written, before anything
+    // evaluates, and refused at what is wrong in it.
+    const readAnnotation = (ntkn, val, ctx) => {
+        if (langversion_1.ANNOTATION_NAME !== '' + ntkn.src) {
+            return;
+        }
+        const refusal = (0, langversion_1.annotationRefusal)(val, { row: ntkn.rI, col: ntkn.cI }, (v) => !writtenElsewhere(v, ctx) && null == v.site.load && 0 < v.site.row);
+        if (undefined !== refusal) {
+            const err = new Error(refusal.msg);
+            err.code = refusal.code;
+            err.lineNumber = refusal.at.row;
+            err.columnNumber = refusal.at.col;
+            err.meta = ctx.meta;
+            throw err;
+        }
+    };
     const keyRefusalOf = (ktkn, _sep) => {
         // THE SENTINEL NAMESPACE IS THE ENGINE'S; it writes `export` here.
         if (keyName(ktkn).startsWith(aliasname_1.RESERVED_KEY_PREFIX) &&
@@ -1100,6 +1117,7 @@ help isolate the syntax error.`,
             r.node = valnode;
             const aname = r.u.aontu_alias_val;
             if (null != aname && null != valnode) {
+                readAnnotation(r.o0, valnode, ctx);
                 const hoist = (ctx.aontu_alias_hoist ||= []);
                 hoist.push({ name: (0, aliasname_1.aliasScopedKey)('' + aname, srcUrl(ctx)), val: valnode });
             }
@@ -1475,12 +1493,13 @@ help isolate the syntax error.`,
                 holder.u.aontu_key_refusals.push({ key: keyName(ktkn), tkn: ktkn, url: srcUrl(ctx), ...kr });
             }
             else if (isAliasKey(ktkn, rule.o1) && null != rule.child.node) {
-                ;
+                readAnnotation(ktkn, rule.child.node, ctx);
                 (ctx.aontu_alias_hoist ||= []).push({
                     name: (0, aliasname_1.aliasScopedKey)('' + ktkn.src, srcUrl(ctx)), val: rule.child.node,
                 });
             }
             else if (isAliasDecl(ktkn, rule.o1)) {
+                readAnnotation(ktkn, rule.child.node, ctx);
                 holder.u.aontu_alias_keys = (holder.u.aontu_alias_keys || []);
                 holder.u.aontu_alias_keys.push({
                     name: '' + ktkn.src,
@@ -1618,14 +1637,14 @@ help isolate the syntax error.`,
                 }
                 // An element is a value position, so the prefix form applies.
                 if (null == kr && isAliasDecl(ktkn, rule.o1)) {
-                    ;
+                    readAnnotation(ktkn, v, ctx);
                     (ctx.aontu_alias_hoist ||= [])
                         .push({ name: (0, aliasname_1.aliasScopedKey)(key, srcUrl(ctx)), val: v });
                     rule.node.push(v);
                     return undefined;
                 }
                 if (isAliasKey(ktkn, rule.o1) && null != rule.child.node) {
-                    ;
+                    readAnnotation(ktkn, v, ctx);
                     (ctx.aontu_alias_hoist ||= []).push({
                         name: (0, aliasname_1.aliasScopedKey)('' + ktkn.src, srcUrl(ctx)), val: v,
                     });
@@ -2443,14 +2462,15 @@ class Lang {
             val = rootPaths(val);
         }
         catch (e) {
-            const refused = 'include_denied' === e?.code ||
+            const versioned = 'version_newer' === e?.code || 'version_form' === e?.code;
+            const refused = versioned || 'include_denied' === e?.code ||
                 'include_extension' === e?.code || 'include_operand' === e?.code ||
                 'multisource_not_found' === e?.code || mod_1.MODULE_REFUSAL_CODES.has(e?.code);
             if (refused || e instanceof jsonic_1.JsonicError || 'JsonicError' === e.constructor.name) {
                 const why = refused ? e.code : 'syntax';
                 const refusal = new NilVal_1.NilVal({ why, err: e });
                 refusal.parse = parseRefusal(e, src, path, refused || undefined !== format ? '' : opCharHint(src));
-                if (!refused) {
+                if (!refused || versioned) {
                     refusal.site.row = e.lineNumber;
                     refusal.site.col = e.columnNumber;
                 }

@@ -196,7 +196,9 @@ func exactPlus(ctx *Ctx, o Val, av, bv Val) Val {
 		return nil
 	}
 
-	if asv.kind == KindString || bsv.kind == KindString {
+	_, astr := primatize(asv).(string)
+	_, bstr := primatize(bsv).(string)
+	if astr || bstr {
 		return newString(primStr(asv.peg) + primStr(bsv.peg))
 	}
 
@@ -283,8 +285,9 @@ func isExactScalar(v Val) bool {
 	return ok && (sv.kind == KindBigInteger || sv.kind == KindBigDecimal)
 }
 
+// A path value holding a string constraint has no text yet (decision 23).
 func primatize(v Val) any {
-	if sv, ok := unpref(v).(*ScalarVal); ok {
+	if sv, ok := unpref(v).(*ScalarVal); ok && nil == sv.heldBy {
 		return sv.peg
 	}
 	return nil

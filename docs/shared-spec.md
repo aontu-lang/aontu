@@ -237,6 +237,16 @@ a:2
 
 and expects `{ "a": 2 }`.
 
+### Placeholders
+
+After the escapes, both runners write two placeholders into every
+column but the name and the mode. `__LANG__` is the engine's language
+version, the major and minor of its release (`0.76` for `0.76.0`), and
+`__LANG_NEXT__` is the minor after it (`0.77`). A row about the version
+a file states holds at every release with them, as
+[`test/spec/version.tsv`](../test/spec/version.tsv) does. `src` also
+writes `__FIXTURES__` for the absolute path of `test/spec/files`.
+
 ## Choosing a mode
 
 **`canon` pins kind, `gens` pins bytes, and `gen` is blind to both.**

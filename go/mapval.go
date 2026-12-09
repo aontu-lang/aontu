@@ -353,7 +353,7 @@ func (m *MapVal) Gen(ctx *Ctx) (any, error) {
 			}
 			continue
 		}
-		if !genable(child) {
+		if !genable(child) || heldRefuses(child, ctx) {
 			if optional {
 				continue
 			}
@@ -473,6 +473,16 @@ func literalNilMeets(n *NilVal, v Val) bool {
 		return false
 	}
 	return "literal_nil" == n.why && genable(v) && !isTop(v) && !v.Nil()
+}
+
+// heldRefuses: a path value whose held residual refuses its address waits, as a kind does.
+func heldRefuses(v Val, ctx *Ctx) bool {
+	s, ok := v.(*ScalarVal)
+	if !ok {
+		return false
+	}
+	n := s.heldRefusal(ctx)
+	return nil != n && "trial_budget" != n.why
 }
 
 func genable(v Val) bool {

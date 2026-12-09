@@ -10338,8 +10338,9 @@ incomplete. A trial reads it alike, so
 `path($.a) & must(len(5))` is incomplete, where step 14 reads a trial's
 refusal of a map or a list at generation as `invalid`: the schema
 writes the address, so no data can be at fault. Rows from ks0 on of
-`test/spec/def-gen.tsv` and `test/spec/def-verdict.tsv` hold the
-addresses that pass, and both engines answer every one as the
+`test/spec/def-gen.tsv` and `test/spec/def-verdict.tsv` hold
+addresses that pass and addresses a constraint or a trial refuses, in
+every order of the meets, and both engines answer every one as the
 definition does.
 
 The order follows the spellings. Every address spells with `$` or `.`
@@ -10353,12 +10354,11 @@ pattern that matches an address's spelling, which is
 of `test/spec/def-subsume.tsv` hold nine string bounds under each, and
 both engines answer every one as the definition does.
 
-Both engines read the one address the value spells when the two meet,
-so where it doesn't pass they refuse it, and their answer depends on
-the order of the meets: `above("$.a") & path($.a) & path($.a.b)`
-refuses, while `path($.a.b) & path($.a) & above("$.a")` is `"$.a.b"`,
-which #474 tracks. They answer `invalid` for a trial that refuses the
-address, and no row holds an address a constraint or a trial refuses.
+Both engines hold such a constraint on the path value until it
+generates, so `above("$.a") & path($.a) & path($.a.b)` is `"$.a.b"`, as
+`path($.a.b) & path($.a) & above("$.a")` is. Until then the value has
+no text in either engine, as the meet has none here: `+` and `join`
+wait on it, so `(path($.a) & len(3)) + "/n"` is incomplete.
 `neq` takes path values as its ends, rather than reading a spelling,
 which the definition doesn't hold yet. It holds `path($."a.b")` as one
 step, a key with a dot in it, where both engines split it into two,

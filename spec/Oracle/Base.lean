@@ -968,9 +968,11 @@ theorem filled_expandF_call {f : Fn} (hf : f = .split ∨ f = .rep) {args : List
 `path(p)` holds an address as data: it admits each address its own
 opens, generates its own, and meets another by the prefix rule. The
 rows read each the three ways the definition does: what it generates,
-how `vet` judges data against it, and what it subsumes. No row meets a
-path value with a string constraint, whose reading decision 23 of the
-design note's §7 leaves open (#474). -/
+how `vet` judges data against it, and what it subsumes. A string
+constraint or a trial met with a path value holds of each address the
+value admits, by its spelling (decision 23 of the design note's §7):
+the `gens` and `verdict` rows ks0 on read it, and the subsumption rows
+compare no such meet. -/
 
 /-- A path value: `path($.a.b)` from the root is `addrAt 0 ["a", "b"]`,
 and `path(..a)` is `addrAt 2 ["a"]`. -/

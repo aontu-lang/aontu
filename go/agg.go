@@ -79,11 +79,11 @@ const (
 // therefore that value's kind too.
 func joinTextOf(v Val) (string, bool) {
 	sv, ok := unpref(v).(*ScalarVal)
-	if !ok {
+	if !ok || nil != sv.heldBy {
 		return "", false
 	}
 	switch sv.kind {
-	case KindString, KindInteger, KindFloat,
+	case KindString, KindPath, KindInteger, KindFloat,
 		KindBigInteger, KindBigDecimal, KindBoolean:
 		return primStr(sv.peg), true
 	}

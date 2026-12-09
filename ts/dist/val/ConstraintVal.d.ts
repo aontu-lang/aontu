@@ -104,6 +104,10 @@ declare class ConstraintVal extends FeatureVal {
     unify(peer: Val, ctx: AontuContext): Val;
     private settle;
     private admit;
+    private check;
+    private holdOn;
+    meetHeld(peer: ConstraintVal, ctx: AontuContext): Val;
+    refusalOf(peer: any, ctx: AontuContext): any;
     private checkRests;
     private checkMusts;
     private mustFails;

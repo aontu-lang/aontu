@@ -375,14 +375,51 @@ def readRows (tag : String) : IO Unit := do
         ++ "\t{\"verdict\":\"" ++ verdictName (vetText m [] S D) ++ "\"" ++ opts ++ "}")
       i := i + 1
 
-/-- Schemas that hold a path value met with a string constraint the
-address passes by its spelling, for the `verdict` rows ks0 on: the fill
-supplies the address the data leaves out. -/
+/-- Schemas that hold a path value met with a string constraint or a
+trial, which holds of each address by its spelling (decision 23 of the
+design note's §7), for the `verdict` rows ks0 on: where the address
+passes, the fill supplies it as the data leaves it out; where the
+constraint or the trial refuses the address the value spells, whether or
+not a longer one could pass, the verdict is `incomplete`, in a map, a
+list and a member beside one that waits, while an optional member is
+absent and a default stands; data that writes the address as a string,
+which no path value admits; and the meets that stay errors, two bounds
+that admit nothing, two paths apart and a number's bound. -/
 def spellVetCases : List (Val × Data) :=
   let n3 : Val := .lit (.num (.integer ⟨3, by decide⟩))
+  let n5 : Val := .lit (.num (.integer ⟨5, by decide⟩))
   [(x (.meet (addrAt 0 ["a"]) (.len n3)), .map []),
     (x (.meet (addrAt 0 ["a", "b"]) (.above (.str "$.a"))), .map []),
-    (x (.meet (.max (.str "$.b")) (addrAt 0 ["a"])), .map [])]
+    (x (.meet (.max (.str "$.b")) (addrAt 0 ["a"])), .map []),
+    (x (.meet (.meet (.above (.str "$.a")) (addrAt 0 ["a"])) (addrAt 0 ["a", "b"])), .map []),
+    (x (.meet (.above (.str "$.a")) (addrAt 0 ["a"])), .map []),
+    (x (.meet (.max (.str "$.a")) (addrAt 0 ["b"])), .map []),
+    (x (.meet (addrAt 0 ["a"]) (.len n5)), .map []),
+    (x (.meet (.meet .pathKind (.len n5)) (addrAt 0 ["a"])), .map []),
+    (x (.meet (addrAt 0 ["a"]) (.must (.len n5) "m")), .map []),
+    (x (.meet (addrAt 0 ["a"]) (.nof (n 1) [.len n5])), .map []),
+    (x (.meet (addrAt 0 ["a"]) (.when (.len n3) (.len n5) none)), .map []),
+    (x (.meet (addrAt 0 ["a"]) (.must (.len n3) "m")), .map []),
+    (x (.meet (.meet (.must (.len n5) "m") (addrAt 0 ["a"])) (addrAt 0 ["a", "b"])), .map []),
+    (x (.meet (addrAt 0 ["a"]) (.nof (n 0) [.len n5])), .map []),
+    (x (.meet (addrAt 0 ["a"]) (.when (.len n5) (.len n5) (some (.len n3)))), .map []),
+    (x (lst [.meet (addrAt 0 ["a"]) (.len n5)]), .map []),
+    (x (.meet (m [("y", .meet (.len n5) (addrAt 0 ["a"]))]) (m [("y", addrAt 0 ["a", "b"])])),
+      .map []),
+    (.map [("x", false, .meet (addrAt 0 ["a"]) (.len n5)), ("y", false, .must (.len n3) "q")]
+      none false, .map [("y", .list [])]),
+    (.map [("x", true, .meet (addrAt 0 ["a"]) (.len n5))] none false, .map []),
+    (x (.or [(0, .meet (.len n5) (addrAt 0 ["a"])), (0, addrAt 0 ["a"])]), .map []),
+    (x (.or [(0, .meet (addrAt 0 ["a"]) (.above (.str "$.a"))), (0, n 1)]), .map []),
+    (x (.or [(0, .meet (addrAt 0 ["a"]) (.above (.str "$.a"))), (1, n 1)]), .map []),
+    (.meet (addrAt 0 ["a"]) (.len n5), .str "$.a"),
+    (x (.meet (addrAt 0 ["a"]) (.len n5)), .map [("x", .str "$.a")]),
+    (x (.meet (.meet (.min (.str "$.b")) (addrAt 0 ["a"])) (.max (.str "$.a"))), .map []),
+    (x (.meet (m [("y", .meet (.min (.str "$.b")) (addrAt 0 ["a"]))]) (m [("y", .max (.str "$.a"))])),
+      .map []),
+    (x (.meet (.meet (.above (.str "$.a")) (addrAt 0 ["a"])) (addrAt 0 ["b"])), .map []),
+    (x (.meet (.meet (addrAt 0 ["a"]) (.len n5)) (addrAt 0 ["b"])), .map []),
+    (x (.meet (.min (.num (.integer ⟨1, by decide⟩))) (addrAt 0 ["a"])), .map [])]
 
 theorem spellVetCases_checkable : ∀ c ∈ spellVetCases, (vetDoc c).1.CheckableA := by decide
 

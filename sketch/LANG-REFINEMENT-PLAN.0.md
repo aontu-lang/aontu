@@ -2835,6 +2835,47 @@ that [#340](https://github.com/aontu-lang/aontu/issues/340) asks for.
     retired form it holds, as the issue suggests, or read it as the
     engine's own version, as CUE reads a file outside a module.
 
+Four questions followed, put to the maintainer on 2026-12-05 before
+LV1 was built, and ruled the same day in one question dialog.
+
+118. **The version's spelling.** Ruled: the minor release, `"0.77"`.
+    The language changes only at a minor release, so a file names its
+    major and minor, and a full release, `"0.77.3"`, is refused with a
+    hint to write `"0.77"`. The others accepted either form, read as
+    its minor, or the full release, compared in full.
+119. **The codes.** Ruled: `version_newer`, for a file whose version
+    is newer than the engine's, its message naming both, and
+    `version_form`, for an annotation not of the form
+    `{ version: "x.y" }`. The others were one code, `version`, or two
+    named after the declaration, `aontu_version` and `aontu_form`.
+120. **What `%aontu` is.** Ruled: a declaration the engine also
+    reads. A reference reads the map, and other fields are allowed and
+    ignored. The question said two files of different versions spliced
+    into one map would clash; they don't, since each file reads its own
+    declarations, as two spliced files that both declare `%A` already
+    do in both engines. The recommendation was the annotation alone,
+    read before evaluation, applying only to its own file and refused
+    anywhere else.
+121. **A version older than the baseline.** Ruled: read as the
+    baseline, as a file with no annotation is. The recommendation was
+    to refuse it, since annotations begin at the baseline.
+
+Progress on 2026-12-09, LV1. Built in both engines by rulings 37 and
+118 to 121: each file, the entry and every file it includes, is read by
+its own `%aontu` as the parse meets it (`readAnnotation` in
+`ts/src/lang.ts` and `go/lang.go`, `annotationRefusal` and
+`versionRefusal` in `ts/src/langversion.ts` and `go/langversion.go`),
+the engine's language being the major and minor of `VERSION`. A newer
+version is `version_newer`, naming both, and an annotation not of the
+form, a full release among them, `version_form`, both of class `parse`
+and framed at what is wrong; a file with none, or an older one, reads
+as 0.76, and nothing about a value changes, the table being LV2's.
+Rows in `test/spec/version.tsv`, with fixtures in
+`test/spec/files/version/` and the runners' placeholders `__LANG__`
+and `__LANG_NEXT__`, so no row depends on the engine's own version.
+The handover lists the choices as questions for the maintainer, and
+two rulings LV2 and ST1 wait on.
+
 ## Part 10: more scalar types
 
 [#886](https://github.com/aontu-lang/aontu/issues/886) asks for more
@@ -2919,6 +2960,25 @@ before ST1:
 value meets a string constraint, and
 [#756](https://github.com/aontu-lang/aontu/issues/756), how one meets
 `join`.
+
+Progress on 2026-12-09. Both issues are fixed in both ports, and LV1
+is built, so ST1 waits only on the ruling the handover asks for. #474
+by decision 23 of the definition's
+design note: a string constraint or a trial met with a path value
+holds of each address the value admits, held on the value
+(`heldBy` in `ts/src/val/PathVal.ts` and `go/scalar.go`, `holdOn` in
+`ts/src/val/ConstraintVal.ts` and `go/constraint.go`) until it
+generates, a refused address generating nothing, so a schema refused
+`constraint` before reads `incomplete`; rows `spell-*`, `canon-spell-*`
+and `vet-spell-*` of `test/spec/path.tsv`, and the definition's ks14 on
+of `test/spec/def-gen.tsv` and ks9 on of `test/spec/def-verdict.tsv`.
+A held value has no text until it generates, so `+` and `join` wait on
+it, as the definition's meet has none. #756 in Go's `join`, which reads
+a path value as `+` does (`joinTextOf` in `go/agg.go`); rows
+`join-path-*` of `test/spec/gen-join.tsv` and `plus-path-exact` of
+`test/spec/plus.tsv`. The definition's `join` still waits on an address
+in its bag, a gap recorded in `spec/README.md`. The handover lists the
+choices as questions for the maintainer.
 
 ### Questions for the ruling on part 10
 

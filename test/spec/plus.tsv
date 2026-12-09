@@ -13,6 +13,10 @@ str-num-concat	gen	x:a+1	{"x":"a1"}
 qstr-num-concat	gen	x:"q"+0.001	{"x":"q0.001"}
 pref-operand	gen	x:pref(1)+2	{"x":3}
 top-operand-err	err	x:any+1	Cannot resolve value
+# A path value is the text that spells it beside a number, an exact one
+# too, in either order.
+plus-path-exact	gens	a: {}\nx: path($.a) + 0d2	{"a":{},"x":"$.a2"}
+plus-exact-path	gens	a: {}\nx: 0d2 + path($.a)	{"a":{},"x":"2$.a"}
 
 # An expression arriving as a PEER-ONLY key computes exactly as it does
 # written inline (2026-08-26, BUGS.md sec 36's general form): the map

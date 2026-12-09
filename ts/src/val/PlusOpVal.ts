@@ -29,8 +29,8 @@ import { operandOf } from './operand'
 
 
 // The operand kinds `+` understands. Anything else (a kind, map, list,
-// null, top, func) is not an operand at all and leaves the op
-// unresolved.
+// null, top, func, a path value holding a string constraint) is not an
+// operand at all and leaves the op unresolved.
 type OpKind =
   'string' | 'boolean' | 'integer' | 'float' | 'biginteger' | 'bigdecimal'
 
@@ -52,7 +52,7 @@ function isBig(k: OpKind): boolean {
 // other and from everything else by their own flags. The whole ladder in
 // `operate` dispatches on this and never on `typeof`.
 function opkind(v: any): OpKind | undefined {
-  if (!(v?.isVal && v.isScalar)) {
+  if (!(v?.isVal && v.isScalar) || undefined !== v.heldBy) {
     return undefined
   }
   if (v.isBigInteger) {

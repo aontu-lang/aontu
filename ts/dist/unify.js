@@ -197,6 +197,7 @@ const meet = (ctx, a, b, whence) => {
                     && a.flows === b.flows
                     && a.relates === b.relates
                     && a.relroot === b.relroot
+                    && a.heldBy === b.heldBy
                     && !a.isNil && !b.isNil
                     && !a.isMap && !a.isList
                     && !a.isConjunct && !a.isDisjunct
@@ -298,6 +299,7 @@ const meet = (ctx, a, b, whence) => {
                 && a.flows === b.flows
                 && a.relates === b.relates
                 && a.relroot === b.relroot
+                && a.heldBy === b.heldBy
                 && !a.isRelate && !a.isGraphAtom && !a.isRecurse) {
                 out = update(a, b);
                 why = 'up';

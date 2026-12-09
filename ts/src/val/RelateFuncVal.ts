@@ -195,6 +195,7 @@ class PendingLinkVal extends FeatureVal {
         'relate', { addr: this.addrsrc as string })
     }
     out.relates = joinRelates(there?.relates, mine)
+    out.heldBy = there?.heldBy
     propagateMarks(this, out)
     out.site = site.site
     out.path = this.path

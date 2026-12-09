@@ -66,6 +66,16 @@ entries on the parse result (`val.deps` in TypeScript,
 `Aontu.IncludeDeps` in Go)) which is this clause's "file set" as
 data.
 
+**The language a file states.** Input 4 includes the version of the
+language the evaluator reads. A file states its language version as
+`%aontu = { version: "x.y" }`
+([the language version](reference-language.md#the-language-version-aontu)),
+and the evaluator reads each file of the closure by its own
+declaration. An evaluator refuses a file newer than its language with
+the located parse-stage `version_newer` error, rather than reading it
+as a file of its own version, pinned by `test/spec/version.tsv` in both
+runners.
+
 Under the DEFAULT `'system'` capability the chain (memory →
 filesystem → package in TypeScript; filesystem in Go) reads anything
 the process can, the closure is machine-dependent, and the code's
@@ -343,4 +353,5 @@ Guarantees are as much about what will never be added:
 | graph and relation-verdict byte-stability | [test/spec/graph.tsv](../test/spec/graph.tsv) (`graph` rows: both runners re-derive the entity index and edge set on a fresh engine and require the same bytes) + [test/spec/relation.tsv](../test/spec/relation.tsv) (`relation` verdict rows, both engines) |
 | known open divergences | [test/spec/divergent.tsv](../test/spec/divergent.tsv): each entry carries its tracking issue; read the ledger for the live list, and the repository's divergence record for the few decided permanent, rather than a count copied here |
 | resolver posture | this document; enforced by `makeModelResolver` (`ts/src/lang.ts`) and the include capability in `go/source.go` |
+| the evaluator refuses a file newer than its language | [test/spec/version.tsv](../test/spec/version.tsv): its `errc` and frame rows, in both engines |
 | single-use trees | reference-api.md rule; `Aontu.parse` / Go `Parse` doc comments |
