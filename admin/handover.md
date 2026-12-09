@@ -256,6 +256,22 @@ Each was found on the way to something else, and none is in an issue.
    both engines, would end it, and changes the canon and the hash of
    every document it touches.
    To be fixed in both, by ruling 124.
+25. **A view label reads the address of a path value its constraint
+   refuses.** With `a: {owner: path($.c) & len(9), dependsOn: [&:
+   relate(), path($.b)]}`, `b: {owner: "t2"}` and `c: 1`, `aontu view
+   graph --label owner` labels `a` as `$.c` in both engines (`fieldOf`
+   in `ts/src/view.ts`, `viewFieldOf` in `go/view.go`), where
+   `owner: string & len(9)` labels it `a` with `unresolved_field`. The
+   label reads the address text and not the constraint #474 holds on
+   it; reading it as unresolved where the constraint refuses would end
+   it. Found in the sweep of the review fixes on #1217.
+26. **TypeScript's `file()` takes a path value as its name, where Go
+   refuses it.** With `svc: {a: {n: "a"}}` and
+   `out: file(path($.x), emit($.svc, {match: n: string body: ["line " + .n]}))`,
+   `aontu trace` in TypeScript names the file `$.x`, held constraint or
+   not, and Go answers `invalid-arg` at `$.out`. Not about held values
+   and not registered in `DIVERGENCE.md`; TypeScript reading strings
+   only, as Go does, would end it. Found in the same sweep.
 
 ## The language server, for what follows
 
@@ -608,6 +624,17 @@ plan's progress note of its task, and is the maintainer's to change.
   the declaration in its raw parse maps as well as in values, now
   registered as a structural divergence; finding 23 is the
   language servers' older difference the work surfaced.
+- **The review fixes on #1217, as built:** a path value's held
+  constraint crosses to JSON Schema beside its `const`, read as a
+  string, so `len` is `minLength` and `maxLength` and `re` is
+  `pattern`, and a string bound or `format` is a loss; a refused
+  address exports a schema no string satisfies, with the verdict `ok`
+  rather than `lossy`, since the schema says exactly what generates. A
+  trial's branch exports `len` as `minItems` and `maxItems` with a
+  loss, as `string & must(len(5), "m")` already does, and a held
+  `rest` writes a container keyword that has no effect on a string, as
+  `string & rest(...)` already does; reading a branch's domain, and
+  writing nothing for a `rest` beside a scalar, would end both.
 
 ## Next
 
