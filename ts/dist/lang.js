@@ -1392,7 +1392,7 @@ help isolate the syntax error.`,
     // A destructure head as a list element stands below the root, refused there under the first name it
     // takes; the wildcard, which takes them all, under its own spelling.
     const headBelowTop = (name, head, rule, ctx) => {
-        const at = [...(rule.k?.path ?? []), '' + rule.node.length];
+        const at = [...rule.k.path, '' + rule.node.length];
         const nv = siteAt(addsite(new NilVal_1.NilVal({ why: 'alias_not_toplevel' }), rule, ctx), tokenSite(head));
         nv.path = [...at, name];
         const mv = addsite(new MapVal_1.MapVal({ peg: { [name]: nv } }), rule, ctx);
@@ -1809,7 +1809,7 @@ function rootPaths(root) {
     eachRef(root, [], placeRootPath);
     return root;
 }
-// Where an include loaded v: a file that opens with a destructure arrives as a conjunct whose terms carry it.
+// Where an include loaded v: an element that meets one with another value is a conjunct holding it as a term.
 function loadOf(v) {
     if (undefined !== v.site.load || true !== v.isConjunct) {
         return v.site.load;
@@ -2088,7 +2088,7 @@ function makeModelResolver(options) {
     // The directory an include is being resolved FROM: the source that
     // holds it, or the entry path when the source is a string. Same base
     // the file leg computes (resolvePathSpec in @tabnas/multisource).
-    const dirOf = (p) => null == p || '' === p ? (0, node_path_1.resolve)('.') : (0, node_path_1.dirname)((0, node_path_1.resolve)(p));
+    const dirOf = (p) => (0, node_path_1.dirname)((0, node_path_1.resolve)(p));
     // The module store reader: the host's filesystem when one was
     // injected, so a sandboxed evaluation stays in the filesystem the
     // host gave it.
@@ -2403,12 +2403,14 @@ class Lang {
             .use(AontuJsonic);
     }
     parse(src, opts) {
+        // An empty path names no file, as in Go.
+        const path = (opts?.path ?? this.opts.path) || undefined;
         // JSONIC-UPDATE - check meta
         let jm = {
             fs: opts?.fs,
-            fileName: opts?.path ?? this.opts.path,
+            fileName: path,
             multisource: {
-                path: opts?.path ?? this.opts.path,
+                path,
                 deps: (opts && opts.deps) || undefined
             },
             // The include-manifest sink (G5, docs/trust.md): the resolver
@@ -2426,7 +2428,6 @@ class Lang {
         if (opts && null != opts.log && Number.isInteger(opts.log)) {
             jm.log = opts.log;
         }
-        const path = opts?.path ?? this.opts.path;
         const format = true === this.opts.readByExtension ? operandFormat(path) : undefined;
         let val;
         try {

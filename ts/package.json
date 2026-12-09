@@ -75,7 +75,7 @@
     "@tabnas/json5": "0.5.8",
     "@tabnas/jsonc": "0.5.7",
     "@tabnas/jsonic": "0.7.8",
-    "@tabnas/multisource": "0.6.4",
+    "@tabnas/multisource": "0.7.0",
     "@tabnas/parser": "0.12.11",
     "@tabnas/path": "0.3.13",
     "@tabnas/toml": "0.5.8",

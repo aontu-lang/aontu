@@ -13,6 +13,7 @@ class MaybeFuncVal extends FuncBaseVal_1.FuncBaseVal {
         this.forgives = true;
         // A reference that has not resolved YET is not a reference to nothing.
         this.staged = true;
+        this.pathWaits = false;
     }
     funcname() {
         return 'maybe';
@@ -25,9 +26,12 @@ class MaybeFuncVal extends FuncBaseVal_1.FuncBaseVal {
         if (!ctx.settle) {
             return this.residuate(peer, ctx);
         }
+        this.pathWaits = false;
         const out = super.unify(peer, ctx);
-        // In a check's argument a path that still waits keeps its maybe(), which the check reads.
-        return true === ctx.checkArg && !out.done && !out.isNil ? this.residuate(peer, ctx) : out;
+        // A path that still waits keeps its maybe(), which forgives it once it's read, and so does whatever
+        // still waits in a check's argument, which the check reads.
+        return (true === ctx.checkArg || this.pathWaits) && !out.done && !out.isNil ?
+            this.residuate(peer, ctx) : out;
     }
     resolve(ctx, args) {
         // Cloned rather than swapped and restored, the own-property hazard trialUnify documents at length.
@@ -35,6 +39,7 @@ class MaybeFuncVal extends FuncBaseVal_1.FuncBaseVal {
         const actx = ctx.clone({ err: sink, collect: true });
         actx._trialMode = false;
         const out = (0, unify_1.unite)(actx, args[0], (0, top_1.top)(), 'maybe');
+        this.pathWaits = true === out.isRef && !out.done;
         // ONLY a missing referent: a conflict inside the argument, or a deeper path that names nothing, stays an error.
         const at = args[0].path;
         const inside = at.length < out.path.length && at.every((p, i) => p === out.path[i]);

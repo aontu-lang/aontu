@@ -510,6 +510,381 @@ def untakenTemplatePathCases : List (Decls × Val × Data) :=
     ([], k .string (sel pk .string g e0), dm [("k", js "a")]),
     ([], k .string (sel pk .string e0 g), dm [("k", js "a")])]
 
+/-- Ruling 124: a path into the place of a `match` the schema leaves to
+the data, here over `k: integer`, names what the match's sibling terms
+and its results supply there, and the data's reading holds it to what
+the result taken holds; a path nothing there supplies is the schema's
+error, whatever the data is. First a sibling's member, read from
+outside beside results that differ and results that are the same, and
+by the sibling's own path; a result's path to a member the result
+holds, in one result and in both, to a sibling's member, and to no
+place, relative and absolute. Then a path from outside to a member
+every result holds, one holds and none holds, two levels down, beside
+a scalar default, with no default, a level down and in a list. A
+result's path to a member another result holds, and to its own member
+where the default is taken; the default's path to a sibling's member
+and to no place; a path to a member beside it; a path a level up to a
+sibling's member and to no place. A sibling's path to a member every
+result holds, one holds and none holds. A scrutinee with a default and
+one the schema settles, which take a result and hold the others to
+their paths (ruling 107), and a relative scrutinee, with a result's
+path to no place and one to the result's own member. Last, a `match`
+that is a result, a path to the whole place, `maybe` in a result and
+around a path nothing supplies, and a generator in a result, whose
+template the result taken reads (ruling 123), with a relative path and
+an absolute one to no place. -/
+def untakenAwaitCases : List (Decls × Val × Data) :=
+  let sel (pat r dflt : Val) : Val := .select (p ["k"]) [(pat, r)] (some dflt)
+  let kd (fs : List (String × Val)) : Val := m (("k", .integer) :: fs)
+  let k1 : Data := dm [("k", j 1)]
+  let k2 : Data := dm [("k", j 2)]
+  let a1 : Val := kd [("x", .meet (sel (int 2) (m [("a", int 5)]) (m [("a", int 1)])) (m [("d", int 1)])),
+    ("y", p ["x", "d"])]
+  let a2 : Val := kd [("x", .meet (sel (int 2) (m [("a", int 1)]) (m [("a", int 1)])) (m [("d", int 1)])),
+    ("y", p ["x", "d"])]
+  let a3 : Val := kd [("x", .meet (sel (int 2) (m [("a", int 1)]) (m [("a", int 1)])) (m [("d", int 1), ("e", rel 1 ["d"])]))]
+  let a4 : Val := kd [("x", sel (int 1) (m [("a", rel 1 ["d"]), ("d", int 1)]) (m [("a", int 3)]))]
+  let a5 : Val := kd [("x", sel (int 2) (m [("a", rel 1 ["d"]), ("d", int 1)]) (m [("a", rel 1 ["d"]), ("d", int 2)]))]
+  let a6 : Val := kd [("x", .meet (sel (int 2) (m [("a", rel 1 ["d"])]) (m [("a", int 1)])) (m [("d", int 1)]))]
+  let a7 : Val := kd [("x", sel (int 2) (m [("a", rel 1 ["d"])]) (m [("a", int 1)]))]
+  let a8 : Val := kd [("x", sel (int 2) (m [("a", p ["zz"])]) (m [("a", int 1)]))]
+  let b1 : Val := kd [("x", sel (int 2) (m [("a", int 5)]) (m [("a", int 1)])), ("y", p ["x", "a"])]
+  let b2 : Val := kd [("x", sel (int 2) (m [("a", int 5)]) (m [("b", int 1)])), ("y", p ["x", "a"])]
+  let b3 : Val := kd [("x", sel (int 2) (m [("a", int 5)]) (m [("a", int 1)])), ("y", p ["x", "zz"])]
+  let b4 : Val := kd [("x", sel (int 2) (m [("a", m [("b", int 5)])]) (m [("a", int 1)])),
+    ("y", p ["x", "a", "b"])]
+  let b5 : Val := kd [("x", sel (int 2) (m [("a", int 5)]) (int 7)), ("y", p ["x", "a"])]
+  let b7 : Val := kd [("x", .select (p ["k"]) [(int 2, m [("a", int 5)])] none), ("y", p ["x", "a"])]
+  let b8 : Val := kd [("x", m [("m", sel (int 2) (m [("a", int 5)]) (m [("a", int 1)]))]),
+    ("y", p ["x", "m", "a"])]
+  let b9 : Val := kd [("x", sel (int 2) (lst [m [("a", int 5)]]) (lst [m [("a", int 1)]])),
+    ("y", .path [.key "x", .idx 0, .key "a"])]
+  let c1 : Val := kd [("x", sel (int 2) (m [("a", rel 1 ["d"])]) (m [("d", int 1)]))]
+  let c2 : Val := kd [("x", sel (int 2) (m [("a", rel 1 ["d"]), ("d", int 1)]) (m [("a", int 3)]))]
+  let c3 : Val := kd [("x", .meet (sel (int 2) (m [("a", int 1)]) (m [("a", rel 1 ["d"])])) (m [("d", int 1)]))]
+  let c4 : Val := kd [("x", .meet (sel (int 2) (m [("a", int 1)]) (m [("a", rel 1 ["zz"])])) (m [("d", int 1)]))]
+  let c5 : Val := kd [("x", sel (int 2) (m [("a", int 1), ("e", rel 1 ["a"])]) (m [("a", int 2)]))]
+  let c6 : Val := kd [("x", .meet (sel (int 2) (m [("a", m [("b", rel 2 ["d"])])]) (m [("a", int 1)])) (m [("d", int 1)]))]
+  let c7 : Val := kd [("x", .meet (sel (int 2) (m [("a", m [("b", rel 2 ["zz"])])]) (m [("a", int 1)])) (m [("d", int 1)]))]
+  let d1 : Val := kd [("x", .meet (sel (int 2) (m [("a", int 1)]) (m [("a", int 2)])) (m [("e", rel 1 ["a"])]))]
+  let d2 : Val := kd [("x", .meet (sel (int 2) (m [("a", int 1)]) (m [("b", int 2)])) (m [("e", rel 1 ["a"])]))]
+  let d3 : Val := kd [("x", .meet (sel (int 2) (m [("a", int 1)]) (m [("a", int 2)])) (m [("e", rel 1 ["zz"])]))]
+  let e1 : Val := m [("k", .or [(1, int 1), (0, .integer)]), ("x", sel (int 2) (m [("a", rel 1 ["d"])]) (m [("a", int 1)]))]
+  let e3 : Val := m [("k", int 1), ("x", sel (int 2) (m [("a", rel 1 ["d"])]) (m [("a", int 1)]))]
+  let e4 : Val := m [("x", m [("k", .integer), ("m", .select (rel 1 ["k"]) [(int 2, m [("a", rel 1 ["d"])])] (some (m [("a", int 1)])))])]
+  let e6 : Val := m [("x", m [("k", .integer), ("m", .select (rel 1 ["k"]) [(int 2, m [("a", rel 1 ["d"]), ("d", int 1)])] (some (m [("a", int 3)])))])]
+  let f1 : Val := kd [("j", .integer), ("x", sel (int 2) (.select (p ["j"]) [(int 1, m [("a", rel 1 ["d"])])] (some (m [("a", int 2)]))) (m [("a", int 1)]))]
+  let f3 : Val := kd [("x", sel (int 2) (m [("a", int 5)]) (m [("a", int 1)])), ("y", p ["x"])]
+  let g1 : Val := kd [("x", sel (int 2) (m [("a", c .maybe [rel 1 ["d"]])]) (m [("a", int 1)]))]
+  let g2 : Val := kd [("x", sel (int 2) (m [("a", int 5)]) (m [("a", int 1)])),
+    ("y", c .maybe [p ["x", "zz"]])]
+  let h1 : Val := kd [("x", sel (int 2) (c .each [lst [int 1], m [("v", rel 1 ["b"])]]) (lst [m []]))]
+  let h2 : Val := kd [("x", sel (int 2) (c .each [lst [int 1], m [("v", p ["zz"])]]) (lst [m []]))]
+  [([], a1, dm []), ([], a1, k1), ([], a1, k2), ([], a2, k1), ([], a3, k1), ([], a4, dm []),
+    ([], a4, k1), ([], a4, k2), ([], a5, k1), ([], a6, k1), ([], a7, dm []), ([], a7, k2),
+    ([], a8, dm []), ([], a8, k2), ([], b1, dm []), ([], b1, k1), ([], b2, dm []), ([], b2, k1),
+    ([], b2, k2), ([], b3, dm []), ([], b4, k1), ([], b4, k2), ([], b5, k1), ([], b7, k1),
+    ([], b8, dm []), ([], b9, dm []), ([], c1, dm []), ([], c1, k1), ([], c1, k2), ([], c2, k1),
+    ([], c3, k1), ([], c4, dm []), ([], c5, dm []), ([], c6, k1), ([], c7, dm []), ([], d1, k1),
+    ([], d2, dm []), ([], d2, k1), ([], d3, dm []), ([], e1, dm []), ([], e3, dm []),
+    ([], e4, dm []), ([], e4, dm [("x", dm [("k", j 2)])]), ([], e6, dm []),
+    ([], e6, dm [("x", dm [("k", j 2)])]), ([], f1, dm []), ([], f3, dm []), ([], g1, dm []),
+    ([], g1, k2), ([], g2, k1), ([], h1, dm []), ([], h1, k2), ([], h2, dm [])]
+
+/-- The same with more readers and more shapes of result. List results:
+a path to an element one result holds and none holds, and to a member
+of an element, one holds and none. A path through another path that
+waits on the place, to a member a result holds and to no place, and
+three steps long; a `match` whose scrutinee reads the place, read by a
+path in turn, and one whose scrutinee names nothing; and a path through
+a path to the whole place, to no place. A `match` that is a result,
+over a scrutinee the schema settles, read at the member of the result
+it takes and of the one it doesn't, and over the same scrutinee as the
+outer one; two matches met at one place, read at a member one holds and
+at no place; a `match` a level down over another scrutinee. The shapes
+of a result: hidden, an optional member, a member under the result's
+spread, a meet, a default that is a path, to a member it supplies and
+to no place, a generator's output, likewise, a sibling that holds a kind, a sibling
+that is a path, and a member that is a call. The readers: a call over a
+path nothing supplies, a member beside one that reads a path a result
+supplies, `maybe` and a disjunction over such a path, a list over it
+and one nothing supplies, an operation over each, a disjunction over a
+path nothing supplies, and a path met with a kind it conflicts with, to
+a result's member and to a sibling's. Then the data: a member only the
+data gives, which the schema can't name, and a kind a sibling supplies;
+a scrutinee with a default, an optional one, a map, a `match` with two
+patterns, and a scrutinee with a default beside a sibling's member.
+Last, a result that is an operation over two maps, which may supply the
+member. -/
+def untakenAwaitReadCases : List (Decls × Val × Data) :=
+  let sel (pat r dflt : Val) : Val := .select (p ["k"]) [(pat, r)] (some dflt)
+  let kd (fs : List (String × Val)) : Val := m (("k", .integer) :: fs)
+  let k1 : Data := dm [("k", j 1)]
+  let k2 : Data := dm [("k", j 2)]
+  let l02 : Val := kd [("x", sel (int 2) (lst [int 1, int 2]) (lst [int 3])), ("y", .path [.key "x", .idx 1])]
+  let l03 : Val := kd [("x", sel (int 2) (lst [int 1, int 2]) (lst [int 3])), ("y", .path [.key "x", .idx 2])]
+  let l04 : Val := kd [("x", sel (int 2) (lst [m [("a", int 1)]]) (lst [m [("b", int 2)]])),
+    ("y", .path [.key "x", .idx 0, .key "a"])]
+  let l05 : Val := kd [("x", sel (int 2) (lst [m [("a", int 1)]]) (lst [m [("b", int 2)]])),
+    ("y", .path [.key "x", .idx 0, .key "c"])]
+  let c01 : Val := kd [("x", sel (int 2) (m [("a", m [("b", int 1)])]) (m [("a", m [("c", int 2)])])),
+    ("y", p ["x", "a"]), ("z", p ["y", "b"])]
+  let c02 : Val := kd [("x", sel (int 2) (m [("a", m [("b", int 1)])]) (m [("a", m [("c", int 2)])])),
+    ("y", p ["x", "a"]), ("z", p ["y", "zz"])]
+  let c03 : Val := kd [("x", sel (int 2) (m [("a", m [("b", int 1)])]) (m [("a", m [("c", int 2)])])),
+    ("y", p ["x"]), ("w", p ["y"]), ("z", p ["w", "a", "b"])]
+  let c05 : Val := kd [("x", sel (int 2) (m [("a", int 1)]) (m [("a", int 2)])),
+    ("z", .select (p ["x", "a"]) [(int 1, m [("r", int 1)])] (some (m [("r", int 2)]))),
+    ("y", p ["z", "r"])]
+  let c06 : Val := kd [("x", sel (int 2) (m [("a", int 1)]) (m [("a", int 2)])),
+    ("z", .select (p ["x", "zz"]) [(int 1, m [("r", int 1)])] (some (m [("r", int 2)])))]
+  let c07 : Val := kd [("x", sel (int 2) (m [("a", m [("b", int 1)])]) (m [("a", m [("c", int 2)])])),
+    ("y", p ["x"]), ("z", p ["y", "a", "zz"])]
+  let n01 : Val := m [("j", int 1), ("k", .integer), ("x", sel (int 2) (.select (p ["j"]) [(int 1, m [("d", int 1)])] (some (m [("e", int 2)]))) (m [("a", int 1)])),
+    ("y", p ["x", "d"])]
+  let n02 : Val := m [("j", int 1), ("k", .integer), ("x", sel (int 2) (.select (p ["j"]) [(int 1, m [("d", int 1)])] (some (m [("e", int 2)]))) (m [("a", int 1)])),
+    ("y", p ["x", "e"])]
+  let n03 : Val := kd [("x", sel (int 2) (sel (int 3) (m [("d", int 1)]) (m [("e", int 2)])) (m [("a", int 1)])),
+    ("y", p ["x", "e"])]
+  let n04 : Val := kd [("x", .meet (sel (int 2) (m [("a", int 1)]) (m [("b", int 1)])) (sel (int 3) (m [("c", int 1)]) (m [("d", int 1)]))),
+    ("y", p ["x", "d"])]
+  let n05 : Val := kd [("x", .meet (sel (int 2) (m [("a", int 1)]) (m [("b", int 1)])) (sel (int 3) (m [("c", int 1)]) (m [("d", int 1)]))),
+    ("y", p ["x", "zz"])]
+  let n07 : Val := m [("j", .integer), ("k", .integer), ("x", m [("m", .select (p ["j"]) [(int 1, m [("a", int 1)])] (some (m [("b", int 2)])))]),
+    ("y", p ["x", "m", "b"])]
+  let n08 : Val := m [("j", .integer), ("k", .integer), ("x", m [("m", .select (p ["j"]) [(int 1, m [("a", int 1)])] (some (m [("b", int 2)])))]),
+    ("y", p ["x", "m", "zz"])]
+  let d03 : Val := kd [("x", hide (sel (int 2) (m [("d", int 1)]) (m [("a", int 1)]))), ("y", p ["x", "d"])]
+  let d06 : Val := kd [("x", sel (int 2) (mo [("d", true, int 1)]) (m [("a", int 1)])), ("y", p ["x", "d"])]
+  let d07 : Val := kd [("x", sel (int 2) (.map [("a", false, m [])] (some (m [("v", int 1)])) false) (m [("b", int 1)])),
+    ("y", p ["x", "a", "v"])]
+  let d08 : Val := kd [("x", sel (int 2) (.meet (m [("a", int 1)]) (m [("d", int 2)])) (m [("b", int 1)])),
+    ("y", p ["x", "d"])]
+  let d09 : Val := m [("p", m [("q", int 1)]), ("k", .integer), ("x", sel (int 2) (m [("a", int 1)]) (p ["p"])),
+    ("y", p ["x", "q"])]
+  let d10 : Val := m [("p", m [("q", int 1)]), ("k", .integer), ("x", sel (int 2) (m [("a", int 1)]) (p ["p"])),
+    ("y", p ["x", "zz"])]
+  let d12 : Val := kd [("x", sel (int 2) (c .each [lst [int 1], m [("v", int 1)]]) (lst [])),
+    ("y", .path [.key "x", .idx 0, .key "v"])]
+  let d13 : Val := kd [("x", sel (int 2) (c .each [lst [int 1], m [("v", int 1)]]) (lst [])),
+    ("y", .path [.key "x", .idx 0, .key "zz"])]
+  let d16 : Val := kd [("x", .meet (sel (int 2) (m [("d", int 1)]) (m [("a", int 1)])) (m [("a", .integer)])),
+    ("y", p ["x", "d"])]
+  let d17 : Val := m [("p", m [("d", int 1)]), ("k", .integer), ("x", .meet (sel (int 2) (m [("a", int 5)]) (m [("a", int 1)])) (p ["p"])),
+    ("y", p ["x", "d"])]
+  let d19 : Val := kd [("x", sel (int 2) (m [("a", c .add [p ["k"], int 1]), ("d", int 1)]) (m [("a", int 1)])),
+    ("y", p ["x", "d"])]
+  let w02 : Val := kd [("x", sel (int 2) (m [("a", int 5)]) (m [("a", int 1)])),
+    ("y", c .add [p ["x", "zz"], int 1])]
+  let w03 : Val := kd [("x", sel (int 2) (m [("a", int 5)]) (m [("a", int 1)])),
+    ("y", m [("m", p ["x", "a"]), ("n", rel 1 ["m"])])]
+  let w04 : Val := kd [("x", sel (int 2) (m [("a", int 5)]) (m [("a", int 1)])),
+    ("y", c .maybe [p ["x", "a"]])]
+  let w05 : Val := kd [("x", sel (int 2) (m [("a", int 5)]) (m [("a", int 1)])),
+    ("y", .or [(0, p ["x", "a"]), (0, str "z")])]
+  let w06 : Val := kd [("x", sel (int 2) (m [("a", int 5)]) (m [("a", int 1)])),
+    ("y", lst [p ["x", "a"], p ["x", "zz"]])]
+  let w07 : Val := kd [("x", sel (int 2) (m [("a", int 5)]) (m [("a", int 1)])),
+    ("y", c .plus [int 1, p ["x", "a"]])]
+  let w08 : Val := kd [("x", sel (int 2) (m [("a", int 5)]) (m [("a", int 1)])),
+    ("y", c .plus [int 1, p ["x", "zz"]])]
+  let w09 : Val := kd [("x", sel (int 2) (m [("a", int 5)]) (m [("a", int 1)])),
+    ("y", .or [(0, p ["x", "zz"]), (0, str "z")])]
+  let w10 : Val := kd [("x", sel (int 2) (m [("a", int 5)]) (m [("a", int 1)])),
+    ("y", .meet (p ["x", "a"]) .string)]
+  let w11 : Val := kd [("x", .meet (sel (int 2) (m [("a", int 5)]) (m [("a", int 1)])) (m [("d", int 1)])),
+    ("y", .meet (p ["x", "d"]) .string)]
+  let u01 : Val := kd [("x", sel (int 2) (m [("a", int 5)]) (m [("a", int 1)])), ("y", p ["x", "d"])]
+  let u02 : Val := kd [("x", .meet (sel (int 2) (m [("a", int 5)]) (m [("a", int 1)])) (m [("d", .integer)])),
+    ("y", p ["x", "d"])]
+  let u03 : Val := m [("k", .or [(1, int 1), (0, .integer)]), ("x", sel (int 2) (m [("a", rel 1 ["d"]), ("d", int 1)]) (m [("a", int 3)]))]
+  let u04 : Val := mo [("k", true, .integer), ("x", false, .meet (sel (int 2) (m [("a", int 5)]) (m [("a", int 1)])) (m [("d", int 1)])),
+    ("y", false, p ["x", "d"])]
+  let u05 : Val := m [("p", m [("t", .string)]), ("x", .select (p ["p"]) [(m [("t", str "a")], m [("d", int 1)])] (some (m [("e", int 2)]))),
+    ("y", p ["x", "d"])]
+  let u06 : Val := kd [("x", .select (p ["k"]) [(int 2, m [("d", int 1)]), (int 3, m [("d", int 2)])] none),
+    ("y", p ["x", "d"])]
+  let u07 : Val := m [("k", .or [(1, int 1), (0, .integer)]), ("x", .meet (sel (int 2) (m [("a", int 5)]) (m [("a", int 1)])) (m [("d", int 1)])),
+    ("y", p ["x", "d"])]
+  let d14 : Val := kd [("x", sel (int 2) (c .plus [m [("a", int 1)], m [("d", int 2)]]) (m [("b", int 1)])),
+    ("y", p ["x", "d"])]
+  [([], l02, dm []), ([], l02, k1), ([], l03, dm []), ([], l04, k2), ([], l05, dm []),
+    ([], c01, dm []), ([], c01, k1), ([], c01, k2), ([], c02, dm []), ([], c03, dm []),
+    ([], c03, k1), ([], c05, k1), ([], c06, dm []), ([], c07, dm []), ([], n01, dm []),
+    ([], n01, k1), ([], n02, dm []), ([], n03, dm []), ([], n03, k1), ([], n04, k1),
+    ([], n05, dm []), ([], n07, dm []), ([], n07, dm [("j", j 1)]), ([], n08, dm []),
+    ([], d03, dm []), ([], d03, k1), ([], d06, dm []), ([], d06, k1), ([], d07, dm []),
+    ([], d07, k1), ([], d07, k2), ([], d08, k1), ([], d09, dm []), ([], d09, k1), ([], d10, dm []),
+    ([], d12, dm []), ([], d12, k2), ([], d13, dm []), ([], d16, k1), ([], d16, k2), ([], d17, k1),
+    ([], d19, dm []), ([], d19, k1), ([], w02, dm []), ([], w03, k1), ([], w04, k1),
+    ([], w05, dm []), ([], w06, dm []), ([], w07, k1), ([], w08, dm []), ([], w09, k1),
+    ([], w10, dm []), ([], w10, k1), ([], w11, k1),
+    ([], u01, dm [("k", j 1), ("x", dm [("d", j 7)])]), ([], u02, dm [("x", dm [("d", j 7)])]),
+    ([], u02, dm [("k", j 1), ("x", dm [("d", j 7)])]), ([], u03, dm []), ([], u04, k2),
+    ([], u05, dm [("p", dm [("t", js "a")])]), ([], u05, dm [("p", dm [("t", js "b")])]),
+    ([], u06, k2), ([], u06, dm [("k", j 5)]), ([], u07, dm []), ([], d14, dm []), ([], d14, k1)]
+
+/-- The same where a spread's template stands at the place. A result's
+spread: a member it reaches; a member the template doesn't give, which
+waits for the data too, since a member under a template supplies the
+rest of the path whatever it is, the conservative reading; and a member
+no result holds, which is the schema's error. A sibling's spread over a
+result's member, over a member nothing holds, and over the member of
+the result not taken; a spread in a list result, at an element it
+reaches and past the last; a spread a level down; a spread on the
+parent of the place, over a member of the place and over the place, to
+a member it gives and to no place; a result's spread over a sibling's
+member; a spread in the default, beside a member only the other result
+holds, alone and with a sibling; a template's own spread, two levels
+down; scalar results beside a sibling's map; a spread over a member
+that holds a scalar; a reader whose key sorts before the place, to no
+place; and a sibling's spread, read below a member to one it doesn't
+give and at the member. Then a path as a term at the place: a sibling
+that is a path to another `match`'s place and a result's member that is
+one, each to a member it supplies and to no place; a result's path that
+leads back through the result; a sibling path to a settled map; results
+that conflict, a member, a whole result and a list met with a map; and
+a sibling path through a path that waits, to a member it supplies and
+to no place. -/
+def untakenAwaitSpreadCases : List (Decls × Val × Data) :=
+  let sel (pat r dflt : Val) : Val := .select (p ["k"]) [(pat, r)] (some dflt)
+  let kd (fs : List (String × Val)) : Val := m (("k", .integer) :: fs)
+  let k1 : Data := dm [("k", j 1)]
+  let k2 : Data := dm [("k", j 2)]
+  let e01 : Val := kd [("x", sel (int 2) (.map [("a", false, m [])] (some (m [("v", int 1)])) false) (m [("b", int 1)])),
+    ("y", p ["x", "a", "v"])]
+  let e02 : Val := kd [("x", sel (int 2) (.map [("a", false, m [])] (some (m [("v", int 1)])) false) (m [("b", int 1)])),
+    ("y", p ["x", "a", "zz"])]
+  let e03 : Val := kd [("x", sel (int 2) (.map [] (some (m [("v", int 1)])) false) (m [("b", int 1)])),
+    ("y", p ["x", "a", "v"])]
+  let e04 : Val := kd [("x", .meet (sel (int 2) (m [("a", m [])]) (m [("b", int 1)])) (.map [] (some (m [("v", int 1)])) false)),
+    ("y", p ["x", "a", "v"])]
+  let e05 : Val := kd [("x", .meet (sel (int 2) (m [("a", m [])]) (m [("b", int 1)])) (.map [] (some (m [("v", int 1)])) false)),
+    ("y", p ["x", "zz", "v"])]
+  let e06 : Val := kd [("x", .meet (sel (int 2) (m [("a", m [])]) (m [("b", m [])])) (.map [] (some (m [("v", int 1)])) false)),
+    ("y", p ["x", "b", "v"])]
+  let e07 : Val := kd [("x", sel (int 2) (.list [m []] (some (m [("v", int 1)])) false) (lst [m [("b", int 1)]])),
+    ("y", .path [.key "x", .idx 0, .key "v"])]
+  let e08 : Val := kd [("x", sel (int 2) (.list [m []] (some (m [("v", int 1)])) false) (lst [m [("b", int 1)]])),
+    ("y", .path [.key "x", .idx 1, .key "v"])]
+  let e09 : Val := kd [("x", sel (int 2) (m [("a", .map [("b", false, m [])] (some (m [("v", int 1)])) false)]) (m [("b", int 1)])),
+    ("y", p ["x", "a", "b", "v"])]
+  let e10 : Val := kd [("t", .map [("x", false, sel (int 2) (m [("a", m [])]) (m [("b", m [])]))] (some (.map [] (some (m [("v", int 1)])) false)) false),
+    ("y", p ["t", "x", "a", "v"])]
+  let e11 : Val := kd [("t", .map [("x", false, sel (int 2) (m [("a", int 5)]) (m [("a", int 1)]))] (some (m [("d", int 1)])) false),
+    ("y", p ["t", "x", "d"])]
+  let e12 : Val := kd [("t", .map [("x", false, sel (int 2) (m [("a", int 5)]) (m [("a", int 1)]))] (some (m [("d", int 1)])) false),
+    ("y", p ["t", "x", "zz"])]
+  let e13 : Val := kd [("x", .meet (sel (int 2) (.map [] (some (m [("v", int 1)])) false) (m [("b", int 1)])) (m [("a", m [])])),
+    ("y", p ["x", "a", "v"])]
+  let e14 : Val := kd [("x", sel (int 2) (m [("a", m [])]) (.map [] (some (m [("v", int 1)])) false)),
+    ("y", p ["x", "a", "v"])]
+  let e15 : Val := kd [("x", .meet (sel (int 2) (m [("a", m [])]) (.map [] (some (m [("v", int 1)])) false)) (m [("c", int 1)])),
+    ("y", p ["x", "a", "v"])]
+  let e16 : Val := kd [("x", sel (int 2) (.map [("a", false, m [("c", m [])])] (some (.map [] (some (m [("w", int 1)])) false)) false) (m [("b", int 1)])),
+    ("y", p ["x", "a", "c", "w"])]
+  let e17 : Val := kd [("x", .meet (sel (int 2) (int 5) (int 6)) (m [("d", int 1)])), ("y", p ["x", "d"])]
+  let e18 : Val := kd [("x", sel (int 2) (.map [("a", false, int 5)] (some (m [("v", int 1)])) false) (m [("b", int 1)])),
+    ("y", p ["x", "a", "v"])]
+  let e19 : Val := m [("a", p ["x", "zz"]), ("k", .integer), ("x", sel (int 2) (m [("a", int 5)]) (m [("a", int 1)]))]
+  let e21 : Val := kd [("x", .meet (sel (int 2) (m [("a", m [])]) (m [("b", int 1)])) (.map [] (some (m [("v", int 1)])) false)),
+    ("y", p ["x", "a", "zz"])]
+  let e22 : Val := kd [("x", .meet (sel (int 2) (m [("a", m [])]) (m [("b", int 1)])) (.map [] (some (m [("v", int 1)])) false)),
+    ("y", p ["x", "a"])]
+  let f01 : Val := kd [("j", .integer), ("p", .select (p ["j"]) [(int 1, m [("d", int 1)])] (some (m [("e", int 2)]))),
+    ("x", .meet (sel (int 2) (m [("a", int 1)]) (m [("b", int 1)])) (p ["p"])),
+    ("y", p ["x", "d"])]
+  let f02 : Val := kd [("j", .integer), ("p", .select (p ["j"]) [(int 1, m [("d", int 1)])] (some (m [("e", int 2)]))),
+    ("x", .meet (sel (int 2) (m [("a", int 1)]) (m [("b", int 1)])) (p ["p"])),
+    ("y", p ["x", "zz"])]
+  let f03 : Val := kd [("j", .integer), ("p", .select (p ["j"]) [(int 1, m [("d", int 1)])] (some (m [("e", int 2)]))),
+    ("x", sel (int 2) (m [("a", p ["p"])]) (m [("b", int 1)])), ("y", p ["x", "a", "d"])]
+  let f04 : Val := kd [("j", .integer), ("p", .select (p ["j"]) [(int 1, m [("d", int 1)])] (some (m [("e", int 2)]))),
+    ("x", sel (int 2) (m [("a", p ["p"])]) (m [("b", int 1)])), ("y", p ["x", "a", "zz"])]
+  let f05 : Val := kd [("x", sel (int 2) (m [("a", p ["y"])]) (m [("b", int 1)])), ("y", p ["x", "a", "q"])]
+  let f10 : Val := kd [("t", m [("d", int 1)]), ("x", .meet (sel (int 2) (m [("a", int 1)]) (m [("b", int 1)])) (p ["t"])),
+    ("y", p ["x", "d"])]
+  let f11 : Val := kd [("x", sel (int 2) (m [("a", .meet (int 1) (str "s"))]) (m [("b", int 1)])),
+    ("y", p ["x", "a"])]
+  let f12 : Val := kd [("x", sel (int 2) (.meet (int 1) (str "s")) (m [("a", int 1)])), ("y", p ["x", "a"])]
+  let f13 : Val := kd [("x", sel (int 2) (.meet (lst [int 1]) (m [("a", int 1)])) (m [("a", int 1)])),
+    ("y", p ["x", "a"])]
+  let f15 : Val := kd [("j", .integer), ("p", .select (p ["j"]) [(int 1, m [("d", int 1)])] (some (m [("e", int 2)]))),
+    ("y", p ["p"]), ("x", .meet (sel (int 2) (m [("a", int 1)]) (m [("b", int 1)])) (p ["y"])),
+    ("z", p ["x", "d"])]
+  let f16 : Val := kd [("j", .integer), ("p", .select (p ["j"]) [(int 1, m [("d", int 1)])] (some (m [("e", int 2)]))),
+    ("y", p ["p"]), ("x", .meet (sel (int 2) (m [("a", int 1)]) (m [("b", int 1)])) (p ["y"])),
+    ("z", p ["x", "zz"])]
+  [([], e01, dm []), ([], e01, k1), ([], e01, k2), ([], e02, dm []), ([], e02, k2),
+    ([], e03, dm []), ([], e04, k1), ([], e04, k2), ([], e05, dm []), ([], e06, k2), ([], e07, k1),
+    ([], e07, k2), ([], e08, dm []), ([], e09, k2), ([], e10, k2), ([], e11, k1), ([], e12, dm []),
+    ([], e13, k2), ([], e14, dm []), ([], e15, k2), ([], e16, k2), ([], e17, dm []), ([], e17, k1),
+    ([], e18, k2), ([], e19, dm []), ([], e21, k2), ([], e22, k2),
+    ([], f01, dm [("k", j 2), ("j", j 1)]), ([], f01, dm [("k", j 2), ("j", j 2)]), ([], f02, dm []),
+    ([], f03, dm [("k", j 2), ("j", j 1)]), ([], f03, dm [("k", j 2), ("j", j 2)]),
+    ([], f03, dm [("k", j 1), ("j", j 1)]), ([], f04, dm []), ([], f05, dm []), ([], f10, k2),
+    ([], f11, dm []), ([], f11, k2), ([], f12, k2), ([], f12, k1), ([], f13, k1),
+    ([], f15, dm [("k", j 2), ("j", j 1)]), ([], f16, dm [])]
+
+/-- The same where a `match` or a call reads the path as data, which
+the data can't give either. A scrutinee into the place, to a member no
+result holds, also with that member in the data, and in a result; the
+source of a generator and of an aggregate, likewise. A `match` whose
+scrutinee reads its own place is the data's to settle, beside a map. A
+scrutinee to a member a result holds; a pattern to no place; a
+generator's source in a result; a scrutinee in a result, to a member
+the result holds; a scrutinee a level down; to a member one result
+holds; beside a result's path; two levels down; and through a path that
+waits. Last, more on a `match` that reads its own place: a path from
+elsewhere to a member nothing holds there, such a `match` in a result
+of another, over a member nothing holds, a path to its scrutinee, and
+one beside a map that holds it. -/
+def untakenAwaitDataCases : List (Decls × Val × Data) :=
+  let sel (pat r dflt : Val) : Val := .select (p ["k"]) [(pat, r)] (some dflt)
+  let kd (fs : List (String × Val)) : Val := m (("k", .integer) :: fs)
+  let k1 : Data := dm [("k", j 1)]
+  let k2 : Data := dm [("k", j 2)]
+  let h03 : Val := kd [("x", sel (int 2) (m [("a", int 1)]) (m [("b", int 1)])),
+    ("y", .select (p ["x", "s"]) [(int 1, int 5)] (some (int 6)))]
+  let h04 : Val := kd [("x", sel (int 2) (m [("a", .select (p ["x", "s"]) [(int 1, int 5)] (some (int 6)))]) (m [("b", int 1)]))]
+  let h06 : Val := kd [("x", sel (int 2) (m [("a", int 1)]) (m [("b", int 1)])),
+    ("y", c .each [p ["x", "items"], m [("v", int 1)]])]
+  let h07 : Val := kd [("x", sel (int 2) (m [("a", int 1)]) (m [("b", int 1)])),
+    ("y", c .sum [p ["x", "nums"]])]
+  let h12 : Val := m [("v", .meet (m [("x", .number)]) (.select (p ["v", "x"]) [(int 1, m [("y", int 1)])] (some (m [("y", int 2)]))))]
+  let h13 : Val := kd [("x", sel (int 2) (m [("s", int 1)]) (m [("b", int 1)])),
+    ("y", .select (p ["x", "s"]) [(int 1, int 5)] (some (int 6)))]
+  let h14 : Val := kd [("x", sel (int 2) (m [("a", int 1)]) (m [("b", int 1)])),
+    ("y", .select (int 1) [(p ["x", "s"], int 5)] (some (int 6)))]
+  let h15 : Val := kd [("x", sel (int 2) (m [("a", c .each [p ["x", "items"], m [("v", int 1)]])]) (m [("b", int 1)]))]
+  let h16 : Val := kd [("x", sel (int 2) (m [("a", .select (p ["x", "s"]) [(int 1, int 5)] (some (int 6))), ("s", int 1)]) (m [("b", int 1)]))]
+  let h19 : Val := kd [("x", sel (int 2) (m [("a", int 1)]) (m [("b", int 1)])),
+    ("y", m [("n", .select (p ["x", "s"]) [(int 1, int 5)] (some (int 6)))])]
+  let h20 : Val := kd [("x", sel (int 2) (m [("a", int 1)]) (m [("b", int 1)])),
+    ("y", .select (p ["x", "a"]) [(int 1, int 5)] (some (int 6)))]
+  let h21 : Val := kd [("x", sel (int 2) (m [("a", int 1)]) (m [("b", int 1)])),
+    ("y", .select (p ["x", "s"]) [(int 1, m [("q", p ["x", "t"])])] (some (int 6)))]
+  let h22 : Val := kd [("x", sel (int 2) (m [("a", int 1)]) (m [("b", int 1)])),
+    ("y", .select (p ["x", "s", "t"]) [(int 1, int 5)] (some (int 6)))]
+  let h24 : Val := kd [("x", sel (int 2) (m [("a", int 1)]) (m [("b", int 1)])),
+    ("y", p ["x", "a"]), ("z", .select (p ["y"]) [(int 1, int 5)] (some (int 6)))]
+  let i02 : Val := m [("order", .select (p ["order", "status"]) [(str "shipped", m [("trackingNo", .string)])] (some (m []))),
+    ("y", p ["order", "zz"])]
+  let i10 : Val := kd [("x", sel (int 2) (m [("a", .select (p ["x", "a", "s"]) [(int 1, m [("p", int 1)])] (some (m [("p", int 2)])))]) (m [("b", int 1)]))]
+  let i13 : Val := m [("v", .meet (m [("x", .number)]) (.select (p ["v", "x"]) [(int 1, m [("y", int 1)])] (some (m [("y", int 2)])))),
+    ("w", p ["v", "x"])]
+  let i14 : Val := m [("order", .meet (m [("status", .string)]) (.select (p ["order", "status"]) [(str "shipped", m [("trackingNo", .string)])] (some (m [])))),
+    ("y", p ["order", "status"])]
+  [([], h03, dm []), ([], h03, dm [("k", j 2), ("x", dm [("s", j 1)])]), ([], h04, dm []),
+    ([], h06, dm []), ([], h07, dm [("k", j 2), ("x", dm [("nums", jl [j 1, j 2])])]),
+    ([], h12, dm [("v", dm [("x", j 1), ("y", j 1)])]),
+    ([], h12, dm [("v", dm [("x", j 1), ("y", j 2)])]), ([], h13, dm []), ([], h13, k2),
+    ([], h13, k1), ([], h14, dm []), ([], h15, dm []), ([], h16, k2), ([], h16, k1),
+    ([], h19, dm []), ([], h20, k2), ([], h20, k1), ([], h21, dm []), ([], h22, dm []),
+    ([], h24, k2), ([], h24, k1), ([], i02, dm []), ([], i10, dm []),
+    ([], i13, dm [("v", dm [("x", j 1)])]), ([], i14, dm []),
+    ([], i14, dm [("order", dm [("status", js "placed")])])]
+
 /-- The rows of the paths nothing evaluates, with their header. -/
 def pathRowsUntaken : IO Unit := do
   IO.println "# A path in a term nothing evaluates still has to name something (ruling 107,"
@@ -531,8 +906,20 @@ def pathRowsUntaken : IO Unit := do
   IO.println "# its own. An absolute path in a generator's template still has to name"
   IO.println "# something there. Rows ut0 on hold the same where the scrutinee is a path, so"
   IO.println "# that the schema or the data settles which result is taken."
+  IO.println "# Rows uu0 on hold a path into the place of a `match` the schema leaves to the"
+  IO.println "# data (ruling 124, #1142): it names what the match's sibling terms and its"
+  IO.println "# results supply there, and the data's reading holds it to what the result"
+  IO.println "# taken holds. A path nothing there supplies is the schema's error, whatever"
+  IO.println "# the data is. Rows uv0 on hold more readers and shapes of result, rows ux0 on"
+  IO.println "# a spread's template at the place, under which a member supplies the rest of"
+  IO.println "# the path whatever it is, and a path as a term there, and rows uy0 on a path"
+  IO.println "# that a `match` or a call reads as data."
   pathRows "up" untakenPathCases
   pathRows "uq" untakenPathCallCases
   pathRows "ur" untakenPlaceCases
   pathRows "us" untakenTemplateCases
   pathRows "ut" untakenTemplatePathCases
+  pathRows "uu" untakenAwaitCases
+  pathRows "uv" untakenAwaitReadCases
+  pathRows "ux" untakenAwaitSpreadCases
+  pathRows "uy" untakenAwaitDataCases

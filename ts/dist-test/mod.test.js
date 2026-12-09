@@ -206,6 +206,13 @@ function world(store) {
         Assert.deepEqual(new aontu_1.Aontu({ base: w.dir }).generate(src), { svc: { name: 'auth', port: 8080 } });
         Assert.throws(() => new aontu_1.Aontu().generate(src), (err) => String(err.message).includes('module not fetched:'));
     });
+    // An empty path names no file, so the entry reads from the base too.
+    (0, node_test_1.test)('an-entry-with-an-empty-path-reads-from-the-base', () => {
+        const w = world('vendor');
+        Fs.writeFileSync(Path.join(w.dir, 'b.aontu'), 'name: "auth"\n');
+        const src = Fs.readFileSync(w.main, 'utf8') + 'svc: @"./b.aontu"\n';
+        Assert.deepEqual(new aontu_1.Aontu({ base: w.dir, path: '' }).generate(src), { svc: { name: 'auth', port: 8080 } });
+    });
     (0, node_test_1.test)('a-vendor-store-outside-the-root-is-denied', () => {
         const w = world('vendor');
         const sub = Path.join(w.dir, 'sub');

@@ -3,11 +3,11 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.KeyedFuncVal = exports.MatchFuncVal = void 0;
 exports.effectiveScrutinee = effectiveScrutinee;
+exports.heldToMatch = heldToMatch;
 const err_1 = require("../err");
 const top_1 = require("./top");
 const PrefVal_1 = require("./PrefVal");
 const FuncBaseVal_1 = require("./FuncBaseVal");
-const Val_1 = require("./Val");
 const ConstraintVal_1 = require("./ConstraintVal");
 const subsume_1 = require("../subsume");
 const admission_1 = require("./admission");
@@ -57,12 +57,31 @@ function outputOf(v, own, ctx) {
     out.optionalKeys = out.optionalKeys.filter((k) => undefined !== peg[k]);
     return out;
 }
-// A result stands where the selection stands, so the relative paths
-// written in it read from there, as a template's instance reads them.
-function placed(result, ctx) {
-    const out = result.clone(ctx, { dup: true });
-    (0, Val_1.repathInstance)(out, ctx.path);
-    return out;
+// One record to a path and its place, whichever match holds it.
+function noteUntaken(untaken, ref, at) {
+    const to = ref.plainRefPath(at);
+    // A path of written steps that has no place climbs off the top, and names nothing.
+    if (undefined !== to || ref.peg.every((p) => 'string' === typeof p)) {
+        untaken.set(at.join('\u0000') + '\u0000\u0000' + (to ?? ['\u0000']).join('\u0000'), { ref, to, at });
+    }
+}
+// Once the tree settles, a path that waits on a match the schema leaves to the data, and each path such a match
+// holds, read where the match stands, is held to what the match's place supplies (ruling 124). A match whose
+// scrutinee or a pattern reads the match's own place is the data's to settle, its results with it.
+function heldToMatch(ctx, res) {
+    const untaken = ctx.untaken;
+    (0, PrefVal_1.strictRefs)(res, (ref, at) => {
+        const to = ref.plainRefPath(at);
+        if (undefined !== to && (0, PrefVal_1.awaitedAt)(res, to)) {
+            noteUntaken(untaken, ref, at);
+        }
+    }, undefined, false, false, (match, tmpl) => {
+        const last = match.peg.length - (match.hasDefault() ? 1 : 0);
+        const own = (arg, i) => (0 === i || (1 === i % 2 && i < last)) && (0, ConstraintVal_1.readsPlace)(arg, match.path);
+        if (!match.peg.some(own)) {
+            (0, PrefVal_1.strictRefs)((0, PrefVal_1.placed)(match, ctx, match.path), (ref, at) => noteUntaken(untaken, ref, at), undefined, false, tmpl);
+        }
+    });
 }
 class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
     constructor(spec, ctx) {
@@ -134,17 +153,10 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
                 results.push(ri);
             }
             for (const ri of results.filter((ri) => ri !== taken)) {
-                (0, PrefVal_1.strictRefs)(placed(args[ri], ctx), (ref, at) => {
-                    const to = ref.plainRefPath(at);
-                    // A path of written steps that has no place climbs off the top, and names nothing.
-                    if (undefined !== to || ref.peg.every((p) => 'string' === typeof p)) {
-                        // One record to a path and its place, whichever match holds it.
-                        untaken.set(at.join('\u0000') + '\u0000\u0000' + (to ?? ['\u0000']).join('\u0000'), { ref, to, at });
-                    }
-                });
+                (0, PrefVal_1.strictRefs)((0, PrefVal_1.placed)(args[ri], ctx), (ref, at) => noteUntaken(untaken, ref, at));
             }
         }
-        return placed(args[taken], ctx);
+        return (0, PrefVal_1.placed)(args[taken], ctx);
     }
     resolve(ctx, args) {
         const scrutinee = effectiveScrutinee(args[0]);
@@ -193,6 +205,6 @@ class KeyedFuncVal extends MatchFuncVal {
         const [, p, t, e] = this.peg;
         return 'keyed(' + p.canon + ',' + t.canon + (true === e.isTop ? '' : ',' + e.canon) + ')';
     }
-} /* node:coverage ignore next 7 */
+} /* node:coverage ignore next 8 */
 exports.KeyedFuncVal = KeyedFuncVal;
 //# sourceMappingURL=MatchFuncVal.js.map

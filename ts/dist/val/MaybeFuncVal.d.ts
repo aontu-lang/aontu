@@ -5,6 +5,7 @@ declare class MaybeFuncVal extends FuncBaseVal {
     isMaybeFunc: boolean;
     forgives: boolean;
     staged: boolean;
+    pathWaits: boolean;
     constructor(spec: ValSpec, ctx?: AontuContext);
     funcname(): string;
     prepare(_ctx: AontuContext, _args: Val[]): null;

@@ -47,7 +47,8 @@ function sameMembers(a, b, ctx, admit = false) {
     }
     return sameKids(a, b, ctx, admit);
 }
-function trialUnify(ctx, a, b) {
+// `whole` takes the meet with the members that failed in it, where only the meet itself has to stand.
+function trialUnify(ctx, a, b, whole) {
     const savedErr = ctx.err;
     const savedTrial = ctx._trialMode;
     // Restored by DELETION where they were inherited, for the reason
@@ -88,7 +89,7 @@ function trialUnify(ctx, a, b) {
             delete ctx.untaken;
         }
     }
-    return 0 < trialErr.length || out.isNil ? undefined : out;
+    return (true !== whole && 0 < trialErr.length) || out.isNil ? undefined : out;
 }
 const WRAPPERS = new Set(['meta', 'deprecate', 'ident', 'type', 'hide', 'close', 'open']);
 exports.WRAPPERS = WRAPPERS;

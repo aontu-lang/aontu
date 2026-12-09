@@ -564,6 +564,8 @@ vet-call-bare-open-beside-close-in-copy-clashes	verdict	v: {&: copy(open() & clo
 vet-template-bare-open-holds-each-term-open	verdict	%T = close({x: 1})\nv: {&: open() & %T & {y: 2}}	{"v": {"m": {"x": 1, "y": 2, "z": 3}}}	{"verdict":"valid"}
 vet-template-bare-open-beside-close-clashes	verdict	v: {&: open() & close({x: 1}) & {y: 2}}	{"v": {"m": {"x": 1, "y": 2, "z": 3}}}	{"verdict":"invalid"}
 vet-template-clash-unreached-stands	verdict	v: {&: open() & close({x: 1})}	{"v": {}}	{"verdict":"valid"}
+vet-template-bare-open-beside-two-terms	verdict	v: {&: open() & {x: 1} & {y: 2}}	{"v": {"m": {"x": 1, "y": 2, "z": 3}}}	{"verdict":"valid"}
+vet-template-bare-open-beside-two-terms-meets-them	vet	v: {&: open() & {x: 1} & {y: 2}}	{"v": {"m": {"x": 2, "y": 2, "z": 3}}}	{"findings":[{"class":"conflict","code":"scalar_value","path":"$.v.m.x","pointer":"/v/m/x","severity":"error","sites":[{"col":19,"file":"data","len":1,"role":"data","row":1,"src":"2","value":"2"},{"col":21,"file":"schema","len":1,"role":"schema","row":1,"src":"1","value":"1"}]}],"truncated":false,"verdict":"invalid"}
 # A member a term holds open stays open whichever term comes first, and
 # close() still seals its own level.
 vet-held-open-element-stays-open-in-either-order	verdict	v: close() & ([{y: 1}] & [open({y: 1})])	{"v": [{"y": 1, "z": 2}]}	{"verdict":"valid"}
@@ -1359,3 +1361,9 @@ vet-filter-condition-optional-member-absent	verdict	x: filter([{a: integer}, {a:
 vet-filter-condition-optional-member-absent-third	verdict	x: filter([{a: integer}, {a: integer, b: 3}, {a: integer, b: 2}], {a: integer, b?: 2})	{"x": [{"a": 1}, {"a": 2, "b": 3}, {"a": 3, "b": 2}]}	{"verdict":"invalid"}
 # A condition that is a choice with a default is read arm by arm.
 vet-filter-condition-default-arm-unsettled	verdict	x: filter([{a: integer}], {a: integer} | *{b: 1})	{"x": [{"a": 1}]}	{"verdict":"valid"}
+# A match in a generator's template reads a relative path where each
+# instance lands, once the data makes the generator's source. Both
+# engines answer so; the definition makes a call over such a match the
+# schema's error, as #1203 records.
+vet-a-match-in-a-template-reads-a-relative-path-at-its-instance	verdict	k: integer\nx: each(match($.k, 1, [1], []), match($.k, 1, (..k), 0))	{"k": 1}	{"verdict":"valid"}
+vet-a-match-in-a-template-waits-for-its-instances	verdict	k: integer\nx: each(match($.k, 1, [1], []), match($.k, 1, (..k), 0))	{}	{"verdict":"incomplete"}

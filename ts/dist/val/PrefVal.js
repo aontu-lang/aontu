@@ -7,6 +7,8 @@ exports.strayIn = strayIn;
 exports.strictRefs = strictRefs;
 exports.strictStray = strictStray;
 exports.namesNothing = namesNothing;
+exports.awaitedAt = awaitedAt;
+exports.placed = placed;
 const type_1 = require("../type");
 const unify_1 = require("../unify");
 const err_1 = require("../err");
@@ -20,6 +22,7 @@ const ConjunctVal_1 = require("./ConjunctVal");
 const genrec_1 = require("../genrec");
 const RefVal_1 = require("./RefVal");
 const FuncBaseVal_2 = require("./FuncBaseVal");
+const Val_1 = require("./Val");
 function prefInnerPeg(v) {
     let out = v;
     while (true === out?.isPref) {
@@ -39,7 +42,7 @@ function strayRef(v, which, at) {
 }
 // The paths of a term nothing evaluates that still have to name something: none at the top of maybe(), a rider's
 // value there but no default's, none in a filter's condition, and no relative one in a generator's or a link's template.
-function strictRefs(v, found, base, top, tmpl) {
+function strictRefs(v, found, base, top, tmpl, waits) {
     const n = prefInnerPeg(v);
     const held = true === top && n === v;
     const at = () => undefined === base ? n.path : base[1].concat(n.path.slice(base[0]));
@@ -49,23 +52,27 @@ function strictRefs(v, found, base, top, tmpl) {
         }
     }
     else if (true === n.isConjunct) {
-        n.peg.forEach((kid) => strictRefs(kid, found, base, held, tmpl));
+        n.peg.forEach((kid) => strictRefs(kid, found, base, held, tmpl, waits));
     }
     else if (true === n.isMaybeFunc || true === n.isFilterFunc) {
-        strictRefs(n.peg[0], found, base, true === n.isMaybeFunc, tmpl);
+        strictRefs(n.peg[0], found, base, true === n.isMaybeFunc, tmpl, waits);
     }
     else if (held && (true === n.isAtFunc || (true === n.isFunc && FuncBaseVal_2.WRAPPERS.has(n.funcname())))) {
-        n.peg.forEach((kid, i) => strictRefs(kid, found, base, 0 === i, tmpl));
+        n.peg.forEach((kid, i) => strictRefs(kid, found, base, 0 === i, tmpl, waits));
+    }
+    else if (undefined !== waits && awaits(n)) {
+        waits(n, tmpl);
     }
     else if (true === n.isBag || true === n.isOp || true === n.isFunc) {
         const gen = true === n.isEachFunc || true === n.isPackFunc;
         // path() takes the spelling of a path handed to it, and reads nothing there.
-        const read = (kid) => true !== n.isPathFunc || true !== kid.isRef;
-        Object.values(n.peg).filter(read).forEach((kid, i) => strictRefs(kid, found, base, false, tmpl || (gen && 0 < i) || true === n.isRelateFunc));
+        const read = ([, kid]) => true !== n.isPathFunc || true !== kid.isRef;
+        // A declaration stands at no place, so no match in it waits there.
+        Object.entries(n.peg).filter(read).forEach(([k, kid], i) => strictRefs(kid, found, base, false, tmpl || (gen && 0 < i) || true === n.isRelateFunc, true === n.aliasKeys?.includes(k) ? undefined : waits));
     }
     else {
         // A check's arguments stand where the check does, whatever position its list of them gave each.
-        (n.pending?.args ?? []).forEach((kid) => strictRefs(kid, found, [kid.path.length, at()], false, tmpl));
+        (n.pending?.args ?? []).forEach((kid) => strictRefs(kid, found, [kid.path.length, at()], false, tmpl, waits));
     }
 }
 // A list position is a number in one path and its digits in another.
@@ -85,20 +92,93 @@ function strictStray(v, path) {
     });
     return stray;
 }
-// A step to a member a settled value lacks, or into a nested default; one still waiting proves nothing.
-function namesNothing(v, parts) {
-    let node = prefInnerPeg(v);
-    for (const part of parts) {
-        if (true !== node.isBag) {
-            return node.done;
-        }
-        const kid = (0, RefVal_1.member)(node, part);
-        if (undefined === kid) {
-            return true;
-        }
-        node = kid;
+// A match the schema leaves to the data, and the place of one: alone, or a term of a meet.
+const awaits = (n) => true === n.isMatchFunc && true !== n.done;
+const awaited = (n) => awaits(n) || (true === n.isConjunct && n.peg.some(awaited));
+// A term read where another stands, as a match reads the result it takes.
+function placed(v, ctx, path = ctx.path) {
+    const out = v.clone(ctx, { dup: true });
+    (0, Val_1.repathInstance)(out, path);
+    return out;
+}
+function madeResults(ctx, n) {
+    return n.peg.filter((_, i) => 0 < i && (0 === i % 2 || (n.hasDefault() && i === n.peg.length - 1)))
+        .map((result) => (0, FuncBaseVal_1.trialUnify)(ctx.clone({ path: n.path }), placed(result, ctx, n.path), (0, top_1.top)(), true))
+        .filter((result) => undefined !== result);
+}
+// Whether a spread's template stands at a place, which may give a member there anything once the match is made.
+function templated(ctx, n) {
+    return true === n.isBag ? undefined !== n.spread.cj :
+        true === n.isConjunct ? n.peg.some((term) => templated(ctx, term)) :
+            awaits(n) && madeResults(ctx, n).some((result) => templated(ctx, result));
+}
+// What the place of such a match supplies below it (ruling 124): a bag its members, a meet any term's, the match
+// any result's, a path what it names, and a call still to be made, or a member under a template, whatever it will.
+function supplies(ctx, root, n, parts, seen) {
+    if (0 === parts.length) {
+        return true;
     }
-    return false;
+    if (true === n.isBag) {
+        const kid = (0, RefVal_1.member)(n, parts[0]);
+        return undefined !== kid && (undefined !== n.spread.cj || supplies(ctx, root, kid, parts.slice(1), seen));
+    }
+    if (true === n.isConjunct) {
+        const by = (path) => n.peg.some((term) => supplies(ctx, root, term, path, seen));
+        return by(parts) || (templated(ctx, n) && by(parts.slice(0, 1)));
+    }
+    if (awaits(n)) {
+        return madeResults(ctx, n).some((result) => supplies(ctx, root, result, parts, seen));
+    }
+    if (true === n.isRef) {
+        const on = onward(n, parts, seen);
+        return undefined === n.plainRefPath() || (undefined !== on && !namesNothing(root, on[0], ctx, on[1]));
+    }
+    return (true === n.isFunc || true === n.isOp) && true !== n.done;
+}
+// A path walked through the bags it meets: where it stops and the steps left there, or nothing at a missing member.
+function walked(v, parts) {
+    let node = prefInnerPeg(v);
+    for (let i = 0; i < parts.length; i++) {
+        if (true !== node.isBag) {
+            return [node, parts.slice(i)];
+        }
+        node = (0, RefVal_1.member)(node, parts[i]);
+        if (undefined === node) {
+            return undefined;
+        }
+    }
+    return [node, []];
+}
+// Where a path that still waits leads on: what it names with the steps left, each such path followed once.
+function onward(node, rest, seen) {
+    const to = true === node.isRef ? node.plainRefPath() : undefined;
+    const key = (to ?? []).join('\u0000');
+    return undefined === to || seen.includes(key) ? undefined : [to.concat(rest), seen.concat(key)];
+}
+// A step to a member a settled value lacks, or into a nested default; one still waiting proves nothing, but at
+// the place of a match the schema leaves to the data, which holds what its terms and its results supply.
+function namesNothing(v, parts, ctx, seen = []) {
+    const at = walked(v, parts);
+    if (undefined === at || 0 === at[1].length) {
+        return undefined === at;
+    }
+    if (undefined === ctx) {
+        return at[0].done;
+    }
+    if (awaited(at[0])) {
+        return !supplies(ctx, v, at[0], at[1], seen);
+    }
+    const on = onward(at[0], at[1], seen);
+    return undefined === on ? at[0].done : awaitedAt(v, on[0], on[1]) && namesNothing(v, on[0], ctx, on[1]);
+}
+// Whether a path leads into the place of such a match, through the paths that wait on it.
+function awaitedAt(v, parts, seen = []) {
+    const at = walked(v, parts);
+    if (undefined === at || 0 === at[1].length) {
+        return false;
+    }
+    const on = onward(at[0], at[1], seen);
+    return awaited(at[0]) || (undefined !== on && awaitedAt(v, on[0], on[1]));
 }
 class PrefVal extends FeatureVal_1.FeatureVal {
     constructor(spec, ctx) {
@@ -118,8 +198,7 @@ class PrefVal extends FeatureVal_1.FeatureVal {
             peg = peg.peg;
         }
         const base = (0, SuperFuncVal_1.superOf)(ctx, peg);
-        // A gate that a meet has already narrowed stays narrowed: the
-        // override space only ever shrinks.
+        // A gate that a meet has already narrowed stays narrowed: the override space only ever shrinks.
         this.superpeg = null == this.narrowed ? base
             : (0, unify_1.unite)(ctx, base, this.narrowed, 'pref-narrow/' + this.id);
     }
@@ -351,6 +430,6 @@ class PrefVal extends FeatureVal_1.FeatureVal {
         }
         return null == this.genrec ? val.gen(ctx) : (0, genrec_1.genHeld)(ctx, this);
     }
-} /* node:coverage ignore next 10 */
+} /* node:coverage ignore next 12 */
 exports.PrefVal = PrefVal;
 //# sourceMappingURL=PrefVal.js.map

@@ -15,6 +15,7 @@ const type_1 = require("./type");
 const err_1 = require("./err");
 const RelateFuncVal_1 = require("./val/RelateFuncVal");
 const PrefVal_1 = require("./val/PrefVal");
+const MatchFuncVal_1 = require("./val/MatchFuncVal");
 const keyorder_1 = require("./keyorder");
 const PathVal_1 = require("./val/PathVal");
 const ConjunctVal_1 = require("./val/ConjunctVal");
@@ -659,11 +660,15 @@ class Unify {
                 uctx = uctx.clone({ root: res });
             }
             rankSettled(uctx, res, new Set());
-            // A path in a match result not taken names something in the settled tree (ruling 107).
+            // A path in a match result not taken names something in the settled tree (ruling 107), and so does
+            // one that waits on a match the schema leaves to the data, or stands in it (ruling 124).
             const untaken = uctx.untaken;
+            if (type_1.DONE !== res.dc) {
+                (0, MatchFuncVal_1.heldToMatch)(uctx, res);
+            }
             for (const k of [...untaken.keys()].sort(keyorder_1.cmpCodePoint)) {
                 const u = untaken.get(k);
-                if (undefined === u.to || (0, PrefVal_1.namesNothing)(res, u.to)) {
+                if (undefined === u.to || (0, PrefVal_1.namesNothing)(res, u.to, uctx)) {
                     (0, err_1.makeNilErr)(uctx, 'no_path', u.ref).path = u.at;
                 }
             }

@@ -4537,7 +4537,64 @@ until the phase that encodes it lands.
    what its sibling terms and the match's results supply. A path
    nothing supplies whatever the data is stays the schema's `error`,
    as ruling 107 has it for a `match` the schema settles, and both
-   ports move to say so. **Not yet built.**
+   ports move to say so. **Built 2026-12-05** in the definition and
+   both engines. The definition reads a path that names nothing as
+   written, into a place that holds a selection the schema leaves to
+   the data, as naming what the place supplies (`Decls.waitAt` in
+   `spec/Aontu/Paths.lean`): the selection, with each result read at
+   the rest of the path (`Val.atU`) and the terms beside it met into
+   each result (`Val.besideU`), so that the path's term is the
+   result's once the selection is made. Whether the place supplies the
+   path is `Val.suppliesU`: a map or a list by the member the step
+   names, a place by any of its terms, a selection by any of its
+   results, and a call or a `filter` still to be made, which may come
+   to hold anything. A member under a spread's template supplies the
+   rest of the path whatever it is (`Val.templatedU`), since the
+   template reads at the member only once the selection is made, the
+   conservative reading #1205 asks about. A path nothing there
+   supplies stays the schema's error. A `match` whose scrutinee or a
+   pattern reads its own place is still read as `any` there
+   (`Val.dropSelf`), so no path reaches it this way (#1183). Both
+   engines hold, once the passes end and the tree isn't done, each
+   strict path that leads into the place of a waiting `match`, directly
+   or through paths that wait, and each strict path inside such a
+   `match`, read where it stands, to what the place supplies, by the
+   same union of terms and results (`heldToMatch` in
+   `ts/src/val/MatchFuncVal.ts` and `go/generate.go`, over
+   `namesNothing` in `ts/src/val/PrefVal.ts` and `go/pref.go`). A
+   `match` whose scrutinee or a pattern reads its own place leaves the
+   paths inside it to the data, its results' with them, but a path
+   from elsewhere into its place is held like any other, the schema's
+   error where nothing there supplies it, in all three (rows uy63 to
+   uy68). A `match` in a generator's template reads its relative paths
+   where each instance lands, as the template does (two rows of
+   `test/spec/vet.tsv`, which review caught). A declaration stands
+   at no place, so no `match` in it waits there: a declared `emit`
+   table is read only where an instance stands (row
+   `emit-declared-table-match-in-a-sum` of `test/spec/gen-emit.tsv`,
+   which the code-generation use case first caught). A path read as
+   data, a scrutinee, a pattern or a generator's source, is held so
+   too. A `maybe()` around a path that still waits keeps it
+   (`ts/src/val/MaybeFuncVal.ts`, `go/func.go`), so
+   `x: match($.k, 2, {a: maybe(.d)}, {a: 1})` over `{"k": 2}` is valid
+   where both ports said `invalid`. A path doesn't read into a choice
+   or a preference, there or anywhere, so a path into such a result is
+   the schema's error too, where both ports waited. Rows uu0, uv0, ux0
+   and uy0 on of `test/spec/def-path.tsv`, 188 cases in the three modes
+   from `spec/Oracle/UntakenPaths.lean`, hold all three to it, and no
+   other generated row moved. A path result is written as the default
+   there, `match($.k, 2, {a: 1}, $.p)`, since TypeScript's parser
+   overflows on a `$` path as the first argument and another before
+   the last (#326). Of 564 probe cases, the three agree on 499, and the
+   65 others are older than this ruling: Go's `match` in a name's body
+   (#1196, 8); a path both engines judge `invalid` by its key's order
+   or through a member map (#1202, 4); a call over a `match` the data
+   decides, which the definition refuses (#1203, 16); a `+` of two maps
+   (#1204, 2); a path cycle through such a place, which the definition
+   doesn't answer (#1206, 3); a cycle one result closes (#1207, 3); a
+   `match` that reads its own place (#1183, 25); and a variable the
+   document never declares, which the definition's probe can't write
+   (4).
 125. **A disjunction inside a `match` result.** Raised by #1143 while
    building ruling 107. Written at a member, `x: {a: .d | "z"}`, an
    arm whose path names nothing drops out in all three, and the member

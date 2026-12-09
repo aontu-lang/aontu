@@ -2,10 +2,12 @@ import type { Val, ValSpec } from '../type';
 import { AontuContext } from '../ctx';
 import { FeatureVal } from './FeatureVal';
 declare function prefInnerPeg(v: Val): Val;
-declare function strictRefs(v: Val, found: (ref: any, at: any[]) => void, base?: [number, any[]], top?: boolean, tmpl?: boolean): void;
+declare function strictRefs(v: Val, found: (ref: any, at: any[]) => void, base?: [number, any[]], top?: boolean, tmpl?: boolean, waits?: (match: any, tmpl?: boolean) => void): void;
 declare function strayIn(v: Val, path: any[]): any;
 declare function strictStray(v: Val, path: any[]): [any, any[]] | undefined;
-declare function namesNothing(v: Val, parts: any[]): boolean;
+declare function placed(v: Val, ctx: AontuContext, path?: string[]): Val;
+declare function namesNothing(v: Val, parts: any[], ctx?: AontuContext, seen?: string[]): boolean;
+declare function awaitedAt(v: Val, parts: any[], seen?: string[]): boolean;
 declare class PrefVal extends FeatureVal {
     isPref: boolean;
     isGenable: boolean;
@@ -31,4 +33,4 @@ declare class PrefVal extends FeatureVal {
     get canon(): string;
     gen(ctx?: AontuContext): any;
 }
-export { PrefVal, prefInnerPeg, strayIn, strictRefs, strictStray, namesNothing, };
+export { PrefVal, prefInnerPeg, strayIn, strictRefs, strictStray, namesNothing, awaitedAt, placed, };

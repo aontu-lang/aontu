@@ -8,6 +8,116 @@ each change affects.
 
 ## Unreleased
 
+### A path into a `match` the data decides names what its place supplies
+
+#1142, ruling 124. Both ports and the definition. Where the schema
+leaves a `match`'s scrutinee to the data, as `k: integer` does, a path
+into the match's place names what the terms beside the `match` and its
+results supply there. A path that nothing there supplies, whatever the
+data is, is now the schema's error in both ports, as it is where the
+schema settles the `match` (ruling 107). Both ports waited for the data
+and then judged the result it took. A path read as data, a `match`'s
+scrutinee or pattern, or the source of a generator or an aggregate, is
+held to the same, since a member only the data gives is no member such a
+path can name, here or anywhere.
+
+| Document | Data | Both ports before | Now |
+|---|---|---|---|
+| `k: integer`, `x: match($.k, 2, {a: 5}, {a: 1})`, `y: $.x.zz` | none | incomplete | error |
+| the same | `{"k": 1}` | invalid | error |
+| `k: integer`, `x: match($.k, 2, {a: $.zz}, {a: 1})` | `{"k": 2}` | invalid | error |
+| `k: integer`, `x: match($.k, 2, {a: 5}, {a: 1})`, `y: $.x`, `z: $.y.zz` | none | incomplete | error |
+| `k: integer`, `x: match($.k, 2, {a: 1}, {b: 1})`, `y: match($.x.s, 1, 5, 6)` | `{"k": 2, "x": {"s": 1}}` | valid | error |
+| `k: integer`, `x: match($.k, 2, {a: 1}, {b: 1})`, `y: each($.x.items, {v: 1})` | none | incomplete | error |
+| `k: integer`, `x: match($.k, 2, {d: 1} \| {e: 2}, {a: 1})`, `y: $.x.d` | none | incomplete | error |
+| `k: integer`, `x: match($.k, 2, {a: maybe(.d)}, {a: 1})` | `{"k": 2}` | invalid | valid |
+| `k: integer`, `x: match($.k, 2, {&: {v: 1}, a: {}}, {b: 1})`, `y: $.x.a.zz` | none | incomplete | incomplete |
+| `k: integer`, `x: match($.k, 2, {a: 5}, {a: 1}) & {d: 1}`, `y: $.x.d` | `{"k": 1}` | valid | valid |
+
+A path doesn't read into a choice or a preference, there or anywhere:
+`x: {d: 1} | {e: 2}` with `y: $.x.d` is the schema's error in all
+three, and so is the same path into such a result now. A `maybe()`
+around a path that still waits now keeps it until the `match` takes a
+result, and then forgives it, where both ports read it too early. Where
+a spread's template stands at the place, a member under it supplies the
+rest of the path whatever it is, so such a path still waits, the
+conservative reading. A `match` whose scrutinee or a pattern reads its
+own place leaves the paths inside it, and in its results, to the data,
+as before; a path from elsewhere into its place is held like any other,
+so `y: $.order.zz` beside
+`order: match($.order.status, "shipped", {trackingNo: string}, {})` is
+the schema's error in all three.
+
+**Both ports and the definition move.** The definition read every path
+into such a place as naming nothing, so the document was its `error`
+whatever the data is, the last row among them. Now a path that names
+nothing so, into a place that holds a selection the schema leaves to
+the data, names what the place supplies (`Decls.waitAt` in
+`spec/Aontu/Paths.lean`): the selection, with each result read at the
+rest of the path and the terms beside it met into each result, so the
+path's term is the result's once the selection is made. Both ports hold
+such a path, and each strict path inside such a `match`, to what the
+place supplies once the tree settles (`heldToMatch` in
+`ts/src/val/MatchFuncVal.ts` and `go/generate.go`). Rows uu0 on of
+`test/spec/def-path.tsv`, 188 cases in the three modes from
+`spec/Oracle/UntakenPaths.lean`, hold all three to it.
+
+### The coverage gate's gaps close in both engines, again
+
+ADR-103 holds both engines at 100% coverage, and the daily run's gate
+has failed each night since 2026-12-05: Go was short by seven blocks and
+TypeScript by nine items. One behaviour changes, in TypeScript only: an
+empty entry path.
+
+- **Shared rows** reach what no row did, each answered alike by both
+  engines:
+
+  | Row | What it reads |
+  |---|---|
+  | `place.tsv` `place-unused-seal-plus-refuses`, `-meet-refuses`, `-choice-refuses` | an unused declaration whose seal holds a hole under `+`, a meet or a choice still refuses a key the seal doesn't name |
+  | `vet.tsv` `vet-template-bare-open-beside-two-terms`, `-meets-them` | a template that meets a bare `open()` with two more terms, read against data that holds and that breaks it |
+  | `root-paths.tsv` `rn-root-list-conjunct`, `-frame` | a root-list element that meets a file with names with another value is refused, framed at the include |
+
+- **An empty entry path names no file** (TypeScript). With `path: ''`,
+  a module was read from the working directory whatever the base, and a
+  relative include failed with a raw `ENOENT`. An empty path now reads
+  as no path, as an empty `File` does in Go.
+  `an-entry-with-an-empty-path-reads-from-the-base` in
+  `ts/test/mod.test.ts` holds it.
+- **Code that cannot run is gone.** A rename's check that a name reads
+  back no longer tries the root apart: since ruling 74 the root reads a
+  quoted segment as any depth does, so the depth check answers for both
+  (`readsBack`, both ports). In `ts/src/lang.ts`, a list element's rule
+  always carries a path, so the fallback for a missing one is removed.
+- **A Go unit test** resolves an `outer` call through `resolve`, which
+  reaches the function dispatch's `outer` case.
+- `ts/src/val/IndexFuncVal.ts` carries the directive on its trailing
+  `export` block that every other file in `ts/src` carries.
+
+### multisource moves to 0.7.0, and the Go entry heads the include chain
+
+Both ports. `@tabnas/multisource` moves to 0.7.0, in `ts/package.json` and
+as `github.com/tabnas/multisource/go` v0.7.0 in `go/go.mod`. Its own
+requirements are the ones 0.6.4 had, so no other dependency moves.
+multisource 0.7.0 limits includes: an include that would make a chain of
+more than 64 files, the entry among them, is refused `multisource_depth`,
+and a parse that would load more than 10,000 sources is refused
+`multisource_includes`. The include bomb of tabnas/multisource#86, each
+file including the next twice, is now refused in seconds in both ports.
+Both codes reach the reader as a parse refusal under the syntax
+explanation, as `multisource_cycle` already does, and the termination
+clause of `docs/trust.md` lists both limits. The release's other
+changes, an opt-in include root and no `.js` processor by default, change
+nothing here: aontu confines includes itself and already refuses `.js`.
+
+The Go port now hands multisource the entry file as the head of the
+include chain, as TypeScript does. A cycle back to the entry named the
+file that closed it in Go, where TypeScript names the entry, and under
+0.7.0's limit Go would have allowed one level more than TypeScript. The
+include base, site urls and alias scopes are unchanged. `entry-heads-the-include-chain` in
+`ts/test/trust.test.ts` and `TestEntryHeadsTheIncludeChain` in
+`go/trust_test.go` hold both ports to it.
+
 ### `model why` writes a captured address once
 
 Ruling 117 of the plan, in both ports; the handover's finding 21. The

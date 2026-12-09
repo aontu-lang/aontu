@@ -281,3 +281,7 @@ emit-map-table-recursive-twin	gens	%w = emit(_, {match: {n: string}, body: ['<' 
 emit-map-table-node-path-missing	errc	%T = {match: any, body: [.q]}\nx: emit([{k: 1}], %T)	emit_ref
 emit-map-table-node-path-missing-twin	errc	%T = emit(_, {match: any, body: [.q]})\nx: emit([{k: 1}], %T)	emit_ref
 emit-map-table-unused-reads-its-own-place	errc	%T = {match: any, body: [.k]}\nx: 1	no_path
+# A MATCH IN A DECLARED TABLE waits on nothing where the declaration
+# stands: the table is read against each node it is instantiated for,
+# so only an instance's place holds a path in it to what it supplies.
+emit-declared-table-match-in-a-sum	gens	r: [{c: [{n: id, t: "s"}]}]\n%f = emit(_, {match: {n: string}, body: [match(.t, "s", x, y) + ' ' + .n]})\no: emit($.r, {match: {c: list}, body: [emit(.c, %f)]})	{"o":["x id"],"r":[{"c":[{"n":"id","t":"s"}]}]}

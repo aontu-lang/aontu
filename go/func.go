@@ -504,6 +504,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 	newtype := f.mtype
 	newhide := f.mhide
 	driven := !(f.name == "move" || f.name == "copy" || f.name == "maybe" || generatorFuncs[f.name])
+	pathWaits := false
 	if !driven {
 		newpeg = f.peg
 	} else {
@@ -571,6 +572,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		if nil == result {
 			result = placed(f, newpeg, f.resolve(ctx, base, newpeg))
 		}
+		_, pathWaits = result.(*RefVal)
 		if result == nil { //coverage:ignore no resolve arm returns nil
 			result = f
 		}
@@ -645,8 +647,9 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		out = cj
 	}
 
-	// In a check's argument a path that still waits keeps its maybe(), which the check reads.
-	if "maybe" == f.name && ctx.checkArg && DONE != out.Dc() && !out.Nil() {
+	// A path that still waits keeps its maybe(), which forgives it once it's read, and so does whatever
+	// still waits in a check's argument, which the check reads.
+	if "maybe" == f.name && (ctx.checkArg || pathWaits) && DONE != out.Dc() && !out.Nil() {
 		return residuate(f, base, peer)
 	}
 
