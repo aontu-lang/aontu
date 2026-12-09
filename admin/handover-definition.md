@@ -313,8 +313,7 @@ rulings 113 to 115. All three are built.
 Building the rulings above left seven questions, and ruling 97 needed
 three choices before it could be built. Each was ruled on 2026-12-03
 as recommended, and each is in the plan's §7: ruling 97's choices
-under 97, and the rest as rulings 119 to 125. Rulings 97 and 119 to
-124 are built, and ruling 125 isn't yet.
+under 97, and the rest as rulings 119 to 125. All of them are built.
 
 | Question | Ruled | Who moves |
 |---|---|---|
@@ -326,7 +325,7 @@ under 97, and the rest as rulings 119 to 125. Rulings 97 and 119 to
 | #1134, a field of a node inside a disjunction, in `view` | what generation writes: a default's value, or the value every arm holds | both engines, for every option that names a field: built, as one reading over the arms the graph walk picks (`fieldAt` in `ts/src/view.ts`, `viewFieldAt` in `go/view.go`), with the rows from `graph-label-in-a-default` on of `view.tsv`; an anchor (`--at`, `--steps`) inside a disjunction still names nothing, which #1191 asks about |
 | #1147, a generator's template in a `match` result not taken | a template nothing instantiates is left unread | the definition: built, as `Decls.taken`, which finds the result each selection takes, and `Val.untaken`, which reads every other result as one that makes no member, with rows us0 and ut0 on of `def-path.tsv`; a selection that itself stands in a template waits on #1194 |
 | #1142, a path into a place whose `match` the schema leaves to the data | the place holds what its siblings and the match's results supply; a path nothing supplies whatever the data is stays the schema's `error` | the definition for the first, both engines for the second: built, the definition as `Decls.waitAt`, which reads a path that names nothing, into a place that holds a selection the schema leaves to the data, as what the place supplies, and both engines as `heldToMatch`, which holds such a path, and each strict path in such a `match`, to what the place supplies once the passes end; a `match` that reads its own place stays the data's in both engines, with rows uu0, uv0, ux0 and uy0 on of `def-path.tsv`; #1202 to #1207 hold what the probes found that is older |
-| #1143, a disjunction inside a `match` result | read as a member's: an arm whose path names nothing drops out | the definition |
+| #1143, a disjunction inside a `match` result | read as a member's: an arm whose path names nothing drops out | the definition: built, as `Val.orNodes`, which lists the choices in each result of a selection with the member's, and `Val.chooseAt`, which reads each arm with the selection kept, so an arm in a result not taken reads the tree where the selection stands; a lone preference in a result isn't listed, so its path still has to name something; with rows uz0 on of `def-path.tsv`; #1212 and #1213 hold what the probes found that is older |
 
 ## What the maintainer ruled on 2026-12-04
 
