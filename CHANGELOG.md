@@ -8,6 +8,28 @@ each change affects.
 
 ## Unreleased
 
+### A file states the version of the language it is written in
+
+LV1 of the language refinement plan, rulings 37 and 118 to 121, in both
+ports. A file states its language version as
+`%aontu = { version: "x.y" }`, a major and a minor release. The engine
+reads that declaration as the file wrote it, before anything evaluates,
+in the entry and in every file it includes, each file by its own
+declaration. A file with no annotation, or one naming a version older
+than 0.76, reads as 0.76, and nothing about a value changes. Two new
+codes of class `parse` refuse what the engine can't read.
+`version_newer` refuses a file newer than the engine, at its version
+string, with a message naming both versions. `version_form` refuses a
+`%aontu` not of the form `{ version: "x.y" }`, and for a full release
+such as `"0.77.3"` its message names the minor release to write.
+`%aontu` stays an ordinary declaration: a reference reads the map, the
+engine ignores other fields, and the declaration stays outside canon
+and the hash. `vet`, `fmt`, `model why` and both language servers read
+it as evaluation does. `fmt` keeps it, in the layout it gives any
+one-field map, and refuses a file the engine refuses. The shared rows
+write `__LANG__` and `__LANG_NEXT__` for the engine's language version
+and the minor after it.
+
 ### A path into a `match` the data decides names what its place supplies
 
 #1142, ruling 124. Both ports and the definition. Where the schema
