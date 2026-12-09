@@ -88,6 +88,144 @@ def Val.atW : Val → List Seg → Option Val
     | none => none
 termination_by structural _ p => p
 
+/-- Whether a selection stands at a term's own place: alone, as a term
+of a meet, or under what a walk reads through (`Val.oneArm`). -/
+def Val.holdsSelect : Val → Bool
+  | .select _ _ _ => true
+  | .meet a b => a.holdsSelect || b.holdsSelect
+  | .ride _ v _ => v.holdsSelect
+  | .link v _ => v.holdsSelect
+  | .or [(_, a)] => a.holdsSelect
+  | _ => false
+
+mutual
+/-- Whether a spread's template stands at a term's own place: on a map
+or a list that writes one, on either term of a meet, and on any result
+of a selection. -/
+def Val.templatedU : Val → Bool
+  | .map _ spread _ => spread.isSome
+  | .list _ spread _ => spread.isSome
+  | .meet a b => a.templatedU || b.templatedU
+  | .select _ arms d => tuArms arms || tuOpt d
+  | .ride _ v _ => v.templatedU
+  | .link v _ => v.templatedU
+  | .or [(_, a)] => a.templatedU
+  | _ => false
+
+def tuArms : List (Val × Val) → Bool
+  | [] => false
+  | (_, r) :: arms => r.templatedU || tuArms arms
+
+def tuOpt : Option Val → Bool
+  | none => false
+  | some r => r.templatedU
+end
+
+mutual
+/-- Whether a term supplies a written path, `u` saying whether the walk
+has met a selection still to be made: a map or a list by the member the
+step names (`Seg.stepIn`), a place that holds such a selection by any
+of its terms, the selection by any of its results, and a call or a
+`filter` still to be made, which may come to hold anything, wherever
+the walk has met a selection (ruling 124). There too, a member that
+stands under a spread's template (`Val.templatedU`) supplies the rest
+of the path whatever it is, since the template reads at the member only
+once the selection is made. The path that ends before any selection is
+`Val.atW`'s to read, so it supplies nothing here. -/
+def Val.suppliesU (u : Bool) : Val → List Seg → Bool
+  | _, [] => u
+  | .map fs spread closed, s :: p =>
+    match s.stepIn (.map fs spread closed) with
+    | some t => suFields u fs t.text p || (u && spread.isSome && fs.any (·.1 == t.text))
+    | none => false
+  | .list items spread closed, s :: p =>
+    match s.stepIn (.list items spread closed) with
+    | some (.idx i) => suItems u items i p || (u && spread.isSome && decide (i < items.length))
+    | _ => false
+  | .meet a b, s :: p =>
+    (u || a.holdsSelect || b.holdsSelect) &&
+      (a.suppliesU true (s :: p) || b.suppliesU true (s :: p) ||
+        ((a.templatedU || b.templatedU) && (a.suppliesU true [s] || b.suppliesU true [s])))
+  | .select _ arms d, s :: p => suArms arms (s :: p) || suOpt d (s :: p)
+  | .ride _ v _, s :: p => v.suppliesU u (s :: p)
+  | .link v _, s :: p => v.suppliesU u (s :: p)
+  | .or [(_, a)], s :: p => a.suppliesU u (s :: p)
+  | .call _ _, _ :: _ => u
+  | .filter _ _, _ :: _ => u
+  | _, _ :: _ => false
+
+def suFields (u : Bool) : List (String × Bool × Val) → String → List Seg → Bool
+  | [], _, _ => false
+  | (k', _, v) :: fs, k, p => if k' == k then v.suppliesU u p else suFields u fs k p
+
+def suItems (u : Bool) : List Val → ℕ → List Seg → Bool
+  | [], _, _ => false
+  | v :: _, 0, p => v.suppliesU u p
+  | _ :: vs, i + 1, p => suItems u vs i p
+
+def suArms : List (Val × Val) → List Seg → Bool
+  | [], _ => false
+  | (_, r) :: arms, p => r.suppliesU true p || suArms arms p
+
+def suOpt : Option Val → List Seg → Bool
+  | none, _ => false
+  | some r, p => r.suppliesU true p
+end
+
+/-- A selection with a term met into each of its results, so that
+nothing reads the term before the selection is made. -/
+def Val.intoArms : Val → Val → Option Val
+  | .select s arms d, y => some (.select s (arms.map fun a => (a.1, .meet a.2 y)) (d.map fun e => .meet e y))
+  | _, _ => none
+
+/-- Two terms met at a place that waits on a selection: the selection
+with the other term in each of its results (`Val.intoArms`), and else
+their meet. -/
+def Val.besideU (x y : Val) : Val :=
+  ((x.intoArms y).or (y.intoArms x)).getD (.meet x y)
+
+mutual
+/-- The term a written path names in a term that supplies it
+(`Val.suppliesU`): the selection the walk meets, with each result read
+at the rest of the path, so that the term is the result's once the
+selection is made and waits until then, the terms beside the selection
+read into each result (`Val.besideU`). What supplies nothing reads as
+`any`, which a meet takes no notice of. -/
+def Val.atU : Val → List Seg → Val
+  | v, [] => v
+  | .map fs spread closed, s :: p =>
+    match s.stepIn (.map fs spread closed) with
+    | some t => atUFields fs t.text p
+    | none => .any
+  | .list items spread closed, s :: p =>
+    match s.stepIn (.list items spread closed) with
+    | some (.idx i) => atUItems items i p
+    | _ => .any
+  | .meet a b, s :: p => (a.atU (s :: p)).besideU (b.atU (s :: p))
+  | .select sc arms d, s :: p => .select sc (atUArms arms (s :: p)) (atUOpt d (s :: p))
+  | .ride _ v _, s :: p => v.atU (s :: p)
+  | .link v _, s :: p => v.atU (s :: p)
+  | .or [(_, a)], s :: p => a.atU (s :: p)
+  | _, _ :: _ => .any
+
+def atUFields : List (String × Bool × Val) → String → List Seg → Val
+  | [], _, _ => .any
+  | (k', _, v) :: fs, k, p => if k' == k then v.atU p else atUFields fs k p
+
+def atUItems : List Val → ℕ → List Seg → Val
+  | [], _, _ => .any
+  | v :: _, 0, p => v.atU p
+  | _ :: vs, i + 1, p => atUItems vs i p
+
+def atUArms : List (Val × Val) → List Seg → List (Val × Val)
+  | [], _ => []
+  | (c, r) :: arms, p => (c, r.atU p) :: atUArms arms p
+
+def atUOpt : Option Val → List Seg → Option Val
+  | none, _ => none
+  | some r, p => some (r.atU p)
+end
+
 /-! ## Paths as names -/
 
 /-- The name a path is declared under: each key behind its length, so
@@ -1575,15 +1713,27 @@ def ownPath : List Seg → Bool
   | .own _ :: _ => true
   | _ => false
 
+/-- The term a written path names where a selection still to be made
+stands on its way, in the last of the roots that holds the path's first
+step: what the selection's place supplies there (`Val.suppliesU`), read
+as a term that waits on the selection (`Val.atU`). -/
+def Decls.waitAt (ds : Decls) (roots : List Val) (p : List Seg) : Option Val :=
+  match roots.reverse.find? (fun root => (ds.pathAt root (p.take 1)).isSome), p.mapM ds.bindSeg with
+  | some root, some q => if root.suppliesU false q then some (root.atU q) else none
+  | _, _ => none
+
 /-- The term a written path names in the first of the roots it names
 something in, or, for a path from a name's own place (`ownPath`), at a
 body's own place, which no root holds and no path the schema writes
 reaches: in the first of the places `bs` it names something in
 (`Decls.bodyRoots`), and else in the normal form of the name's bodies
-(`Decls.bodyAt`). -/
+(`Decls.bodyAt`). A path that names nothing so, into a place that
+holds a selection the schema leaves to the data, names what the place
+supplies (`Decls.waitAt`, ruling 124). -/
 def Decls.pathIn (ds : Decls) (roots : List Val) (p : List Seg) (bs : List Val := []) : Option Val :=
-  (roots.findSome? fun root => ds.pathAt root p).or
-    (if ownPath p then (bs.findSome? fun root => ds.pathAt root p).or (ds.bodyAt p) else none)
+  ((roots.findSome? fun root => ds.pathAt root p).or
+    (if ownPath p then (bs.findSome? fun root => ds.pathAt root p).or (ds.bodyAt p) else none)).or
+    (ds.waitAt (if ownPath p then bs else roots) p)
 
 /-- The term at a path as a call reads it for data: each key the term
 holds read where the path lands, the steps of the path its position
@@ -6922,6 +7072,137 @@ theorem atW_checkableA : ∀ (p : List Seg) {v w : Val}, v.CheckableA → v.atW 
       · exact absurd h (by simp)
     · exact absurd h (by simp)
 
+/-- A path with no step names the term it starts at. -/
+theorem Val.atU_nil (v : Val) : v.atU [] = v := by
+  cases v <;> simp only [Val.atU]
+
+theorem atUFields_cases : ∀ (fs : List (String × Bool × Val)) (k : String) (p : List Seg),
+    atUFields fs k p = .any ∨ ∃ k' o v, (k', o, v) ∈ fs ∧ atUFields fs k p = v.atU p
+  | [], _, _ => .inl (by simp only [atUFields])
+  | (k', o, v) :: fs, k, p => by
+    simp only [atUFields]
+    split
+    · exact .inr ⟨k', o, v, List.mem_cons_self, rfl⟩
+    · rcases atUFields_cases fs k p with h | ⟨k'', o', v', hm, h⟩
+      · exact .inl h
+      · exact .inr ⟨k'', o', v', List.mem_cons_of_mem _ hm, h⟩
+
+theorem atUItems_cases : ∀ (items : List Val) (i : ℕ) (p : List Seg),
+    atUItems items i p = .any ∨ ∃ v, v ∈ items ∧ atUItems items i p = v.atU p
+  | [], _, _ => .inl (by simp only [atUItems])
+  | v :: _, 0, p => .inr ⟨v, List.mem_cons_self, by simp only [atUItems]⟩
+  | _ :: vs, i + 1, p => by
+    simp only [atUItems]
+    rcases atUItems_cases vs i p with h | ⟨v', hm, h⟩
+    · exact .inl h
+    · exact .inr ⟨v', List.mem_cons_of_mem _ hm, h⟩
+
+theorem mem_atUArms : ∀ {arms : List (Val × Val)} {p : List Seg} {c w : Val},
+    (c, w) ∈ atUArms arms p → ∃ r, (c, r) ∈ arms ∧ w = r.atU p
+  | [], _, _, _, h => by simp only [atUArms, List.not_mem_nil] at h
+  | (c', r') :: arms, p, c, w, h => by
+    simp only [atUArms, List.mem_cons, Prod.mk.injEq] at h
+    rcases h with ⟨rfl, rfl⟩ | h
+    · exact ⟨r', List.mem_cons_self, rfl⟩
+    · obtain ⟨r, hr, rfl⟩ := mem_atUArms h
+      exact ⟨r, List.mem_cons_of_mem _ hr, rfl⟩
+
+theorem intoArms_checkableA {x y w : Val} (hx : x.CheckableA) (hy : y.CheckableA)
+    (h : x.intoArms y = some w) : w.CheckableA := by
+  cases hx with
+  | selectKey hp hr hd =>
+    simp only [Val.intoArms, Option.some.injEq] at h
+    subst h
+    refine .selectKey (fun p r hm => ?_) (fun p r hm => ?_) (fun e he => ?_)
+    · obtain ⟨a, ha, he⟩ := List.mem_map.mp hm
+      simp only [Prod.mk.injEq] at he
+      exact he.1 ▸ hp a.1 a.2 ha
+    · obtain ⟨a, ha, he⟩ := List.mem_map.mp hm
+      simp only [Prod.mk.injEq] at he
+      exact he.2 ▸ .meet (hr a.1 a.2 ha) hy
+    · obtain ⟨e', he', rfl⟩ := Option.map_eq_some_iff.mp he
+      exact .meet (hd e' he') hy
+  | selectLit hp hr hd =>
+    simp only [Val.intoArms, Option.some.injEq] at h
+    subst h
+    refine .selectLit (fun p r hm => ?_) (fun p r hm => ?_) (fun e he => ?_)
+    · obtain ⟨a, ha, he⟩ := List.mem_map.mp hm
+      simp only [Prod.mk.injEq] at he
+      exact he.1 ▸ hp a.1 a.2 ha
+    · obtain ⟨a, ha, he⟩ := List.mem_map.mp hm
+      simp only [Prod.mk.injEq] at he
+      exact he.2 ▸ .meet (hr a.1 a.2 ha) hy
+    · obtain ⟨e', he', rfl⟩ := Option.map_eq_some_iff.mp he
+      exact .meet (hd e' he') hy
+  | _ => simp [Val.intoArms] at h
+
+theorem besideU_checkableA {x y : Val} (hx : x.CheckableA) (hy : y.CheckableA) :
+    (x.besideU y).CheckableA := by
+  unfold Val.besideU
+  cases h1 : x.intoArms y with
+  | some w => simp only [Option.some_or, Option.getD_some]; exact intoArms_checkableA hx hy h1
+  | none =>
+    simp only [Option.none_or]
+    cases h2 : y.intoArms x with
+    | some w => simp only [Option.getD_some]; exact intoArms_checkableA hy hx h2
+    | none => simp only [Option.getD_none]; exact .meet hx hy
+
+/-- The term a path names where a selection waits is one the checker
+can read, in a term it can read. -/
+theorem atU_checkableA {v : Val} (h : v.CheckableA) : ∀ p, (v.atU p).CheckableA := by
+  intro p
+  cases p with
+  | nil => rw [Val.atU_nil]; exact h
+  | cons s p =>
+    induction h generalizing s p with
+    | @map fs spread closed hf hs ihf _ =>
+      simp only [Val.atU]
+      split
+      · rename_i t _
+        rcases atUFields_cases fs t.text p with h | ⟨k', o, v, hm, h⟩
+        · rw [h]; exact .any
+        · rw [h]
+          cases p with
+          | nil => rw [Val.atU_nil]; exact hf k' o v hm
+          | cons s' p' => exact ihf k' o v hm s' p'
+      · exact .any
+    | @list items spread closed hi hs ihi _ =>
+      simp only [Val.atU]
+      split
+      · rename_i i _
+        rcases atUItems_cases items i p with h | ⟨v, hm, h⟩
+        · rw [h]; exact .any
+        · rw [h]
+          cases p with
+          | nil => rw [Val.atU_nil]; exact hi v hm
+          | cons s' p' => exact ihi v hm s' p'
+      · exact .any
+    | meet _ _ iha ihb => simp only [Val.atU]; exact besideU_checkableA (iha s p) (ihb s p)
+    | ride _ ih => simp only [Val.atU]; exact ih s p
+    | link _ _ ih _ => simp only [Val.atU]; exact ih s p
+    | @or arms ha ih =>
+      match arms, ha, ih with
+      | [(_, a)], _, ih => simp only [Val.atU]; exact ih _ a List.mem_cons_self s p
+      | [], _, _ => simp only [Val.atU]; exact .any
+      | _ :: _ :: _, _, _ => simp only [Val.atU]; exact .any
+    | @selectKey arms d hp hr hd _ ihr ihd =>
+      simp only [Val.atU]
+      refine .selectKey (fun c w hm => ?_) (fun c w hm => ?_) (fun e he => ?_)
+      · obtain ⟨r, hr', -⟩ := mem_atUArms hm; exact hp c r hr'
+      · obtain ⟨r, hr', rfl⟩ := mem_atUArms hm; exact ihr c r hr' s p
+      · cases d with
+        | none => simp only [atUOpt] at he; exact absurd he (by simp)
+        | some e' => simp only [atUOpt, Option.some.injEq] at he; exact he ▸ ihd e' rfl s p
+    | @selectLit sc arms d hp hr hd _ ihr ihd =>
+      simp only [Val.atU]
+      refine .selectLit (fun c w hm => ?_) (fun c w hm => ?_) (fun e he => ?_)
+      · obtain ⟨r, hr', -⟩ := mem_atUArms hm; exact hp c r hr'
+      · obtain ⟨r, hr', rfl⟩ := mem_atUArms hm; exact ihr c r hr' s p
+      · cases d with
+        | none => simp only [atUOpt] at he; exact absurd he (by simp)
+        | some e' => simp only [atUOpt, Option.some.injEq] at he; exact he ▸ ihd e' rfl s p
+    | _ => simp only [Val.atU]; exact .any
+
 theorem Decls.pathAt_checkableA {ds : Decls} {root w : Val} {p : List Seg} (hr : root.CheckableA)
     (h : ds.pathAt root p = some w) : w.CheckableA := by
   unfold Decls.pathAt at h
@@ -6946,28 +7227,50 @@ theorem Decls.bodyAt_checkableA {ds : Decls} {w : Val} {p : List Seg}
         (foldl_meetBodies_checkableA _ .any fun d hd => hb d (List.mem_filter.mp hd).1))) h
   · exact absurd h (by simp)
 
+theorem Decls.waitAt_checkableA {ds : Decls} {roots : List Val} {w : Val} {p : List Seg}
+    (hr : ∀ root, root ∈ roots → root.CheckableA) (h : ds.waitAt roots p = some w) : w.CheckableA := by
+  unfold Decls.waitAt at h
+  split at h
+  · rename_i root q hf _
+    split at h
+    · simp only [Option.some.injEq] at h
+      exact h ▸ atU_checkableA (hr root (List.mem_reverse.mp (List.mem_of_find?_eq_some hf))) q
+    · exact absurd h (by simp)
+  · exact absurd h (by simp)
+
 theorem Decls.pathIn_checkableA {ds : Decls} {roots bs : List Val} {w : Val} {p : List Seg}
     (hb : ∀ d, d ∈ ds → d.2.CheckableA)
     (hr : ∀ root, root ∈ roots → root.CheckableA) (hbs : ∀ root, root ∈ bs → root.CheckableA)
     (h : ds.pathIn roots p bs = some w) : w.CheckableA := by
   unfold Decls.pathIn at h
+  have hw : ∀ u, ds.waitAt (if ownPath p then bs else roots) p = some u → u.CheckableA := fun u hu => by
+    split at hu
+    · exact Decls.waitAt_checkableA hbs hu
+    · exact Decls.waitAt_checkableA hr hu
   cases hf : roots.findSome? (fun root => ds.pathAt root p) with
   | none =>
     rw [hf, Option.none_or] at h
-    split at h
-    · cases hg : bs.findSome? (fun root => ds.pathAt root p) with
-      | none =>
-        rw [hg, Option.none_or] at h
-        exact Decls.bodyAt_checkableA hb h
-      | some u =>
-        rw [hg, Option.some_or, Option.some.injEq] at h
-        obtain ⟨root, hm, hw⟩ := List.exists_of_findSome?_eq_some hg
-        exact h ▸ Decls.pathAt_checkableA (hbs root hm) hw
-    · exact absurd h (by simp)
+    cases hg : (if ownPath p then (bs.findSome? fun root => ds.pathAt root p).or (ds.bodyAt p) else none) with
+    | none =>
+      rw [hg, Option.none_or] at h
+      exact hw w h
+    | some u =>
+      rw [hg, Option.some_or, Option.some.injEq] at h
+      subst h
+      split at hg
+      · cases hb' : bs.findSome? (fun root => ds.pathAt root p) with
+        | none =>
+          rw [hb', Option.none_or] at hg
+          exact Decls.bodyAt_checkableA hb hg
+        | some u' =>
+          rw [hb', Option.some_or, Option.some.injEq] at hg
+          obtain ⟨root, hm, hw'⟩ := List.exists_of_findSome?_eq_some hb'
+          exact hg ▸ Decls.pathAt_checkableA (hbs root hm) hw'
+      · exact absurd hg (by simp)
   | some u =>
-    rw [hf, Option.some_or, Option.some.injEq] at h
-    obtain ⟨root, hm, hw⟩ := List.exists_of_findSome?_eq_some hf
-    exact h ▸ Decls.pathAt_checkableA (hr root hm) hw
+    rw [hf, Option.some_or, Option.some_or, Option.some.injEq] at h
+    obtain ⟨root, hm, hw'⟩ := List.exists_of_findSome?_eq_some hf
+    exact h ▸ Decls.pathAt_checkableA (hr root hm) hw'
 
 theorem Decls.dataBody_checkableA {ds : Decls} {p : List Seg} {w : Val} (h : w.CheckableA) :
     (ds.dataBody p w).CheckableA := by

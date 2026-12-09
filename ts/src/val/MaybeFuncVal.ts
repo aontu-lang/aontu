@@ -28,6 +28,8 @@ class MaybeFuncVal extends FuncBaseVal {
   // A reference that has not resolved YET is not a reference to nothing.
   staged = true
 
+  pathWaits = false
+
   constructor(
     spec: ValSpec,
     ctx?: AontuContext
@@ -52,9 +54,12 @@ class MaybeFuncVal extends FuncBaseVal {
       return this.residuate(peer, ctx)
     }
 
+    this.pathWaits = false
     const out = super.unify(peer, ctx)
-    // In a check's argument a path that still waits keeps its maybe(), which the check reads.
-    return true === (ctx as any).checkArg && !out.done && !out.isNil ? this.residuate(peer, ctx) : out
+    // A path that still waits keeps its maybe(), which forgives it once it's read, and so does whatever
+    // still waits in a check's argument, which the check reads.
+    return (true === (ctx as any).checkArg || this.pathWaits) && !out.done && !out.isNil ?
+      this.residuate(peer, ctx) : out
   }
 
 
@@ -64,6 +69,7 @@ class MaybeFuncVal extends FuncBaseVal {
     const actx = ctx.clone({ err: sink, collect: true })
     ;(actx as any)._trialMode = false
     const out = unite(actx, args[0], top(), 'maybe')
+    this.pathWaits = true === out.isRef && !out.done
 
     // ONLY a missing referent: a conflict inside the argument, or a deeper path that names nothing, stays an error.
     const at = args[0].path

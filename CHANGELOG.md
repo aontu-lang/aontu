@@ -8,6 +8,60 @@ each change affects.
 
 ## Unreleased
 
+### A path into a `match` the data decides names what its place supplies
+
+#1142, ruling 124. Both ports and the definition. Where the schema
+leaves a `match`'s scrutinee to the data, as `k: integer` does, a path
+into the match's place names what the terms beside the `match` and its
+results supply there. A path that nothing there supplies, whatever the
+data is, is now the schema's error in both ports, as it is where the
+schema settles the `match` (ruling 107). Both ports waited for the data
+and then judged the result it took. A path read as data, a `match`'s
+scrutinee or pattern, or the source of a generator or an aggregate, is
+held to the same, since a member only the data gives is no member such a
+path can name, here or anywhere.
+
+| Document | Data | Both ports before | Now |
+|---|---|---|---|
+| `k: integer`, `x: match($.k, 2, {a: 5}, {a: 1})`, `y: $.x.zz` | none | incomplete | error |
+| the same | `{"k": 1}` | invalid | error |
+| `k: integer`, `x: match($.k, 2, {a: $.zz}, {a: 1})` | `{"k": 2}` | invalid | error |
+| `k: integer`, `x: match($.k, 2, {a: 5}, {a: 1})`, `y: $.x`, `z: $.y.zz` | none | incomplete | error |
+| `k: integer`, `x: match($.k, 2, {a: 1}, {b: 1})`, `y: match($.x.s, 1, 5, 6)` | `{"k": 2, "x": {"s": 1}}` | valid | error |
+| `k: integer`, `x: match($.k, 2, {a: 1}, {b: 1})`, `y: each($.x.items, {v: 1})` | none | incomplete | error |
+| `k: integer`, `x: match($.k, 2, {d: 1} \| {e: 2}, {a: 1})`, `y: $.x.d` | none | incomplete | error |
+| `k: integer`, `x: match($.k, 2, {a: maybe(.d)}, {a: 1})` | `{"k": 2}` | invalid | valid |
+| `k: integer`, `x: match($.k, 2, {&: {v: 1}, a: {}}, {b: 1})`, `y: $.x.a.zz` | none | incomplete | incomplete |
+| `k: integer`, `x: match($.k, 2, {a: 5}, {a: 1}) & {d: 1}`, `y: $.x.d` | `{"k": 1}` | valid | valid |
+
+A path doesn't read into a choice or a preference, there or anywhere:
+`x: {d: 1} | {e: 2}` with `y: $.x.d` is the schema's error in all
+three, and so is the same path into such a result now. A `maybe()`
+around a path that still waits now keeps it until the `match` takes a
+result, and then forgives it, where both ports read it too early. Where
+a spread's template stands at the place, a member under it supplies the
+rest of the path whatever it is, so such a path still waits, the
+conservative reading. A `match` whose scrutinee or a pattern reads its
+own place leaves the paths inside it, and in its results, to the data,
+as before; a path from elsewhere into its place is held like any other,
+so `y: $.order.zz` beside
+`order: match($.order.status, "shipped", {trackingNo: string}, {})` is
+the schema's error in all three.
+
+**Both ports and the definition move.** The definition read every path
+into such a place as naming nothing, so the document was its `error`
+whatever the data is, the last row among them. Now a path that names
+nothing so, into a place that holds a selection the schema leaves to
+the data, names what the place supplies (`Decls.waitAt` in
+`spec/Aontu/Paths.lean`): the selection, with each result read at the
+rest of the path and the terms beside it met into each result, so the
+path's term is the result's once the selection is made. Both ports hold
+such a path, and each strict path inside such a `match`, to what the
+place supplies once the tree settles (`heldToMatch` in
+`ts/src/val/MatchFuncVal.ts` and `go/generate.go`). Rows uu0 on of
+`test/spec/def-path.tsv`, 188 cases in the three modes from
+`spec/Oracle/UntakenPaths.lean`, hold all three to it.
+
 ### The coverage gate's gaps close in both engines, again
 
 ADR-103 holds both engines at 100% coverage, and the daily run's gate

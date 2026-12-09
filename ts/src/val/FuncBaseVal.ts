@@ -71,7 +71,8 @@ function sameMembers(a: any, b: any, ctx: AontuContext, admit: boolean = false):
 }
 
 
-function trialUnify(ctx: AontuContext, a: Val, b: Val): Val | undefined {
+// `whole` takes the meet with the members that failed in it, where only the meet itself has to stand.
+function trialUnify(ctx: AontuContext, a: Val, b: Val, whole?: boolean): Val | undefined {
   const savedErr = ctx.err
   const savedTrial = ctx._trialMode
   // Restored by DELETION where they were inherited, for the reason
@@ -114,7 +115,7 @@ function trialUnify(ctx: AontuContext, a: Val, b: Val): Val | undefined {
     }
   }
 
-  return 0 < trialErr.length || out.isNil ? undefined : out
+  return (true !== whole && 0 < trialErr.length) || out.isNil ? undefined : out
 }
 
 

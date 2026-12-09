@@ -1698,6 +1698,19 @@ a template there, a generator's or a spread's:
 `b`, and the same `each` as the result taken is `no_path`. Rows `us0`
 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both
 engines and the definition to it.
+A path into the place of a `match` whose scrutinee the schema leaves to
+the data names what the terms beside the `match` and its results supply
+there, and the data then holds it to what the result taken holds. One
+that nothing there supplies is an error before any data, the same as
+where the schema settles the scrutinee: beside `k: integer`,
+`x: match($.k, 2, {a: 5}, {a: 1})` with `y: $.x.zz` is `no_path`, and
+`y: $.x.a` waits for `k`. The same goes for a path that a `match` or a
+call reads as data: a scrutinee, a pattern or a generator's source.
+Under a spread's template at that place a member supplies the rest of a
+path, whatever its steps, so `y: $.x.a.zz` waits beside
+`x: match($.k, 2, {&: {v: 1}, a: {}}, {b: 1})`. Rows `uu0` on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
+and the definition to it.
 `path(p)` captures the spelling of `p` and reads nothing there, so
 `x: match(1, 2, path($.zz), 1)` stands.
 `when` and `nof` read their arguments the same way, and an argument
