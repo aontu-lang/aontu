@@ -4820,7 +4820,8 @@ until the phase that encodes it lands.
    (`pickOf`), a key of `at` (`atOf`), `inverse`'s name, a `pack` key
    (`Val.keyedMembers`) and a component's spec, the props in it, and the
    text among its children (`cmpProps?`, `cmpPropsOk`, `cmpKids`) read
-   it. The definition read the count of `range` by value already, and
+   it, and a component holds the string a text spec reads
+   (`Val.textProp`), as both ports hold it. The definition read the count of `range` by value already, and
    both ports read it so now (#1119). A size and the count of `nof` and
    of `contains` read by value
    too (`Decls.byValue`), and one that still holds a choice is refused

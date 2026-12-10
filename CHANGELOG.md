@@ -72,7 +72,11 @@ two in all three, and a choice whose arms differ is refused, as a call
 on numbers refuses one, where `+` and `join` wait for the choice to be
 made.
 
-Rows av0 on of `test/spec/def-path.tsv` hold the three to it, 139
+A component holds the string its spec reads, in all three, so a
+default spec fixes the name: `x: file(*"a.txt") & {props: {name: "b.txt"}}`
+is an error.
+
+Rows av0 on of `test/spec/def-path.tsv` hold the three to it, 142
 cases in the three modes, proved exact for the definition. Twenty-seven
 generated rows move from `error` to what the value gives: `bd111` to
 `bd113` of `def-path.tsv`, a bound; `l69` to `l71`, `l87` to `l89`, and

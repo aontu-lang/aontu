@@ -20,7 +20,8 @@ projector; `inverse`'s name; and the count of `range`. Then a default
 whose value the check refuses, and a choice in `neq`'s list. Then the
 default written in the call, as are a choice and two defaults alike.
 And data that takes the default, overrides it, and refuses what the
-call makes. -/
+call makes. Last, the name a component's default spec fixes, against
+data naming the node so and otherwise, and a meet naming it otherwise. -/
 def argValueCases : List (Decls × Val × Data) :=
   let px : Val := p ["p"]
   let on (v k : Val) : Val := m [("p", v), ("x", k)]
@@ -42,6 +43,8 @@ def argValueCases : List (Decls × Val × Data) :=
   let byN (k : Val) : Val := c .sort [lst [m [("n", int 2)], m [("n", int 1)]], k]
   let packK (k : Val) : Val := c .pack [lst [k], m [("v", int 1)]]
   let file (a : List Val) : Val := c (.cmp .file) a
+  let fileNode (s : String) : Data :=
+    dm [("children", jl []), ("cmp", js "File"), ("props", dm [("name", js s)])]
   num (int 2) (.meet (int 3) (bnd .min [px])) ++
   num (int 5) (.meet (int 3) (bnd .max [px])) ++
   num (int 2) (.meet (int 3) (bnd .above [px])) ++
@@ -96,7 +99,10 @@ def argValueCases : List (Decls × Val × Data) :=
     ([], on (lone (str "desc")) (desc px), dm [("x", jl [j 2, j 1])]),
     ([], on (lone (str "desc")) (desc px), dm [("x", jl [j 1, j 2])]),
     ([], on (lone (str "k")) (packK px), dm [("p", js "q")]),
-    ([], on (lone (str "a.txt")) (file [px]), dm [("p", js "b.txt")])]
+    ([], on (lone (str "a.txt")) (file [px]), dm [("p", js "b.txt")]),
+    ([], on (lone (str "a.txt")) (file [px]), dm [("x", fileNode "a.txt")]),
+    ([], on (lone (str "a.txt")) (file [px]), dm [("x", fileNode "b.txt")]),
+    ([], x (.meet (file [lone (str "a.txt")]) (m [("props", m [("name", str "b.txt")])])), dm [])]
 
 set_option maxRecDepth 8192 in
 theorem argValueCases_checkable : ∀ c ∈ argValueCases,
@@ -118,5 +124,7 @@ def pathRowsArgValue : IO Unit := do
   IO.println "# meet folds out of a choice, the arm a dead arm leaves, and a choice whose"
   IO.println "# arms differ, which is refused. Then a default the check refuses, the"
   IO.println "# default written in the call, and data that takes the default, overrides it,"
-  IO.println "# and refuses what the call makes."
+  IO.println "# and refuses what the call makes. Last, the name a component's default spec"
+  IO.println "# fixes, against data naming the node so and otherwise, and a meet naming it"
+  IO.println "# otherwise."
   pathRows "av" argValueCases

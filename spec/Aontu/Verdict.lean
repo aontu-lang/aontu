@@ -1204,16 +1204,24 @@ def cmpPropsOk (c : Cmp) (fs : List (String × Bool × Val)) : Bool :=
         | _ => false
       | none => false)
 
+/-- The prop a component's text spec fills: the spec where it's written as
+a string, riders and all, and else the string it reads (ruling 133). -/
+def Val.textProp (v : Val) (t : String) : Val :=
+  match v.unride with
+  | .lit (.str _) => v
+  | _ => .lit (.str t)
+
 /-- The props a component's spec writes, in normal form with its riders
 kept, which ride into the node as a rider rides any value, the spec
 read by value (`Val.operand`, ruling 133): none written, the empty map;
-a string, the map of the prop it fills, which holds it; a map, itself,
-or the one map arms that all hold it are; nothing for anything else. -/
+a string, the map of the prop it fills, which holds the string it reads
+(`Val.textProp`); a map, itself, or the one map arms that all hold it
+are; nothing for anything else. -/
 def cmpProps? (ds : Decls) (c : Cmp) : Option Val → Option Val
   | none => some (.map [] none false)
   | some s =>
     match (normaliseD ds s).text?, (normaliseD ds s).unride with
-    | some _, _ => c.text?.map fun k => .map [(k, false, normaliseD ds s)] none false
+    | some t, _ => c.text?.map fun k => .map [(k, false, (normaliseD ds s).textProp t)] none false
     | none, .map _ _ _ => some (normaliseD ds s)
     | none, _ =>
       if (normaliseD ds s).operand matches .map _ _ _ then some (normaliseD ds s).operand else none
@@ -4679,6 +4687,12 @@ theorem lineNode_checkableA {s : String} : (lineNode s).CheckableA :=
     (.map (fun _ _ w hw => by simp at hw; obtain ⟨-, -, rfl⟩ := hw; exact .lit) (fun _ hs => by cases hs))
     (fun _ hx => by cases hx)
 
+theorem Val.textProp_checkableA {v : Val} {t : String} (h : v.CheckableA) :
+    (v.textProp t).CheckableA := by
+  unfold Val.textProp; split
+  · exact h
+  · exact .lit
+
 theorem cmpProps?_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.CheckableA) {c : Cmp}
     {spec : Option Val} {p : Val} (hs : ∀ s, spec = some s → s.CheckableA)
     (h : cmpProps? ds c spec = some p) : p.CheckableA := by
@@ -4692,7 +4706,7 @@ theorem cmpProps?_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.Checkabl
     · simp only [Option.map] at h
       split at h <;> simp at h
       subst h
-      exact .map (fun _ _ w hw => by simp at hw; obtain ⟨-, -, rfl⟩ := hw; exact hn)
+      exact .map (fun _ _ w hw => by simp at hw; obtain ⟨-, -, rfl⟩ := hw; exact Val.textProp_checkableA hn)
         (fun _ hs => by cases hs)
     · cases h
       exact hn

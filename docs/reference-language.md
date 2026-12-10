@@ -3399,6 +3399,10 @@ value, and the call refuses it: `len(*2 | integer)` is an error. Only
 `+` and `join` wait instead, for data to make the choice. A `trial` and
 a `capture` stay as written, and a call reads a `template` by value once
 it's instantiated, so `pack` reads each instance of its key by value.
+A component holds the string its spec reads: `file(*"a.txt")` names its
+file `a.txt`, and met with `{props: {name: "b.txt"}}` it's an error. A
+default in a map spec, `file({name: *"a.txt"})`, gives way to another
+name as any default does.
 
 For collection operations, compare [pack and each](#generating-children-pack-and-each),
 [the `_ & …` idiom](#the-_---idiom-construction-and-bound), [filter and
