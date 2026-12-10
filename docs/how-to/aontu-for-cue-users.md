@@ -269,7 +269,7 @@ between an instant and a number, such as `time.Unix` and
 `time.ToUnix`: a value of these types converts only to its text. For
 more information, see
 [Use dates, times, and durations](use-dates-times-and-durations.md) and
-[Scalar types](../reference-language.md#scalar-types-semver-date-time-datetime-duration).
+[Scalar types](../reference-language.md#scalar-types-semver-date-time-datetime-duration-bytes).
 
 ## Expect a different answer from the same text
 

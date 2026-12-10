@@ -227,10 +227,22 @@ func schemaLoseTextKind(sc *schemaCtx, path []string, name string) {
 			" type; the schema says \"string\" and admits any string here")
 }
 
-// schemaTypedKind: a value of a scalar type is its text, in the format
-// JSON Schema names for the type's grammar where it names one.
+// schemaContentEncodings are the grammars of RFC 4648 that JSON Schema's
+// contentEncoding names.
+var schemaContentEncodings = map[string]bool{"base64": true}
+
+// schemaTypedKind: a value of a scalar type is its text, in the format or
+// the content encoding JSON Schema names for the type's grammar where it
+// names one.
 func schemaTypedKind(sc *schemaCtx, path []string, name string) map[string]any {
 	format := scalarTypeNamed(name).grammar
+	if schemaContentEncodings[format] {
+		sc.lose(path, name,
+			"a "+name+" admits only "+name+" values, but JSON Schema has no "+name+
+				" type; the schema says \"string\" in the content encoding \""+format+"\", which "+
+				"JSON Schema 2020-12 annotates and never asserts, so it admits any string here")
+		return map[string]any{"type": "string", "contentEncoding": format}
+	}
 	if !IsDefinedFormat(format) {
 		schemaLoseTextKind(sc, path, name)
 		return map[string]any{"type": "string"}
@@ -499,7 +511,11 @@ func schemaFromConstraint(sc *schemaCtx, path []string,
 		}
 	}
 
-	if nil != c.count {
+	if nil != c.count && typedDomain(c.domain) {
+		sc.lose(path, "len",
+			"JSON Schema counts the characters of a string and not the bytes they encode, "+
+				"so this length is DROPPED and the schema admits strings of any length")
+	} else if nil != c.count {
 		domain := bag
 		if "string" == c.domain || "string" == out["type"] {
 			domain = "string"

@@ -82,7 +82,7 @@ func      = name %s"(" ws [ value *( ws %s"," ws value ) ws ] %s")"
 ; listed before `re`, `rem` before `re` as well, `mulof` before `mul`,
 ; `keyed` before `key`, and `datetime` before `date`.
 name      = %s"abnf" / %s"above" / %s"acyclic" / %s"add" / %s"apply" / %s"at"
-          / %s"below" / %s"close" / %s"contains"
+          / %s"below" / %s"bytes" / %s"close" / %s"contains"
           / %s"copyfiles" / %s"copy" / %s"datetime" / %s"date" / %s"decode"
           / %s"deprecate" / %s"div" / %s"duration"
           / %s"each" / %s"emit" / %s"empty" / %s"encode" / %s"esc"
@@ -128,7 +128,7 @@ place     = %s"_"
 ; before `date`: see the ordered-alternation note above.
 kind      = %s"biginteger" / %s"bigdecimal" / %s"boolean" / %s"float"
           / %s"integer" / %s"number" / %s"string" / %s"path" / %s"semver"
-          / %s"datetime" / %s"date" / %s"time" / %s"duration"
+          / %s"datetime" / %s"date" / %s"time" / %s"duration" / %s"bytes"
           / %s"map"
           / %s"list" / %s"constraint" / %s"any" / %s"nil"
 

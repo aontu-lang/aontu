@@ -8,6 +8,45 @@ each change affects.
 
 ## Unreleased
 
+### Bytes are a scalar type
+
+ST5 of the language refinement plan, in both ports. `bytes` joins the
+scalar type registry (`ts/src/scalartype.ts`, `go/scalartype.go`): a
+value is a sequence of bytes, read from text in an encoding of RFC 4648.
+`bytes("aGVsbG8=")` reads base64 with its padding, by
+`grammar/format/base64.abnf`, and a second argument names another of
+the three encodings that `encode` and `decode` take, `"base64url"` or
+`"hex"`, read by its own grammar as `decode` reads it, though the bytes
+need not be UTF-8. A name that is no encoding is `encode_name`, before
+the text is read, and text the encoding refuses is `scalar_text`. A
+value is its bytes, so `bytes("68656c6c6f", "hex")` and
+`bytes("aGVsbG8", "base64url")` are `bytes("aGVsbG8=")`: canon writes
+the call with the bytes in base64, and a value generates as that text.
+The bare word `bytes`, and `bytes()`, is the kind, in every file
+whatever version it states, and no string becomes one; a string in
+data is checked by `format("base64")`, `format("base64url")` or
+`format("hex")`. `len` counts the bytes, and is the one string
+constraint a value meets: `bytes & len(3)` is a residual, three bytes,
+and a value of another scalar type still has no length. The bounds,
+`sort`, `least` and `greatest` order byte by byte, unsigned, a prefix
+first. `encode` takes a value and writes its bytes, `decode` refuses
+one as `func_arg`, `+` and `join` read one as its text, and a value
+takes no output option but `custom`. `aontu jsonschema` writes the kind
+as a string in the content encoding `base64` and records the loss, and
+drops a `len` with a loss of its own. A text past the format reader's
+step bound, about 210,000 base64 characters or 157,000 bytes, is
+`scalar_text`. A registry entry can now name the grammars its call's
+second argument takes and the length `len` reads in a value. The
+`encode_name` hint names `bytes()`, and the `decode_malformed` hint
+sends binary data to it. Found on the way: Go's subsumption read a
+scalar type's text for `len`, so `len(5)` over `semver("1.2.3")` was
+`subsumes` in Go and `does_not_subsume` in TypeScript; both now read
+the length the entry gives. The published grammars, the editor
+grammars, the grammar card and both language servers' function lists
+name `bytes`, the call joins `test/spec/signature.tsv`, and the bounds,
+`neq`, `least`, `greatest` and `encode` take its values. Rows:
+`test/spec/bytes.tsv`, and a row each in `semver.tsv` and `date.tsv`.
+
 ### The convention of a scalar type, stated once, and a how-to on dates
 
 ST7 of the language refinement plan, in the documentation. The language

@@ -11,7 +11,7 @@ A date in JSON is a string, and a string orders by its characters, so
 although it names the earlier instant. aontu reads such text into a
 value of its own kind, which orders as the calendar and the clock do.
 The four kinds are `date`, `time`, `datetime`, and `duration`, each a
-[scalar type](../reference-language.md#scalar-types-semver-date-time-datetime-duration)
+[scalar type](../reference-language.md#scalar-types-semver-date-time-datetime-duration-bytes)
 whose call reads RFC 3339 text.
 
 ## Make a value from text
@@ -357,7 +357,7 @@ against 29 or 30 days refuses. And a value is no string: `re`, `len`,
 until `"" +` makes it text.
 
 For more information, see
-[Scalar types](../reference-language.md#scalar-types-semver-date-time-datetime-duration)
+[Scalar types](../reference-language.md#scalar-types-semver-date-time-datetime-duration-bytes)
 in the language reference, [Export JSON Schema](export-json-schema.md),
 and [Move from CUE to aontu](aontu-for-cue-users.md), which maps CUE's
 `time` package to these types.

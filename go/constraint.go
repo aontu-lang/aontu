@@ -601,6 +601,18 @@ func typedDomain(d string) bool {
 	return nil != scalarTypeNamed(d)
 }
 
+// sizeOf is the length len reads: a spelling's code points, or a scalar
+// type's own.
+func sizeOf(s *ScalarVal) (int, bool) {
+	if KindString == s.kind || KindPath == s.kind {
+		return utf8.RuneCountInString(s.peg.(string)), true
+	}
+	if t := typeOfKind(s.kind); nil != t && nil != t.size {
+		return t.size(s.peg.(string)), true
+	}
+	return 0, false
+}
+
 // sameConstraintScalar is scalar identity — leaf AND value — with the
 // value half decided exactly for numeric leaves.
 func sameConstraintScalar(a, b *ScalarVal) bool {
@@ -1093,10 +1105,10 @@ func (c *ConstraintVal) check(peer *ScalarVal, ctx *Ctx) Val {
 		peer = peer.withEmpty()
 	}
 	if nil != c.count {
-		if KindString != peer.kind && KindPath != peer.kind {
+		n, sized := sizeOf(peer)
+		if !sized {
 			return c.fail(ctx, peer)
 		}
-		n := utf8.RuneCountInString(peer.peg.(string))
 		if short, refused := stateRefuser(c.count, countVal(n)); refused {
 			return c.fail(ctx, peer, short)
 		}
@@ -1459,13 +1471,14 @@ func (c *ConstraintVal) meetKind(peer *ScalarKindVal, ctx *Ctx) Val {
 	if KindString == peer.kind && c.pathKind {
 		return c.fail(ctx, peer)
 	}
-	// A scalar type has no length, members or text for the other atoms
-	// to read.
+	// A scalar type has no members or text for the other atoms to read,
+	// and a length only where its entry gives one.
 	if t := typeOfKind(peer.kind); nil != t {
 		if t.name == c.domain {
 			return c
 		}
-		if "" != c.domain || nil != c.count || c.uniq || 0 < len(c.uniqBy)+len(c.contains) {
+		if "" != c.domain || (nil != c.count && nil == t.size) || c.uniq ||
+			0 < len(c.uniqBy)+len(c.contains) {
 			return c.fail(ctx, peer)
 		}
 		merged := c.cloneState()
@@ -2454,8 +2467,8 @@ func constraintAdmitsScalarQ(g *ConstraintVal, scalar *ScalarVal) (bool, bool) {
 	if g.uniq || 0 < len(g.uniqBy)+len(g.contains) {
 		return false, false
 	}
-	text, isText := scalar.peg.(string)
-	if nil != g.count && (!isText || !constraintAdmitsSize(g, utf8.RuneCountInString(text))) {
+	text, _ := scalar.peg.(string)
+	if n, sized := sizeOf(scalar); nil != g.count && (!sized || !constraintAdmitsSize(g, n)) {
 		return false, false
 	}
 	if (g.pathKind && KindPath != scalar.kind) ||
@@ -2580,7 +2593,8 @@ func stateEmpty(s *ConstraintVal) bool {
 	if "string" == d && (s.uniq || 0 < len(s.uniqBy)) {
 		return true
 	}
-	if typedDomain(d) && (nil != s.count || s.uniq || 0 < len(s.uniqBy)) {
+	if typedDomain(d) && (s.uniq || 0 < len(s.uniqBy) ||
+		(nil != s.count && nil == scalarTypeNamed(d).size)) {
 		return true
 	}
 

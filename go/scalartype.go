@@ -3,11 +3,13 @@
 package aontu
 
 import (
+	"bytes"
 	"cmp"
 	"fmt"
 	"math"
 	"math/big"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,15 +20,19 @@ import (
 type scalarType struct {
 	name    string
 	grammar string
-	// canon is the canonical text of what the grammar has read, or why
-	// there is none.
-	canon func(text string) (string, string)
+	// canon is the canonical text of what the named grammar has read, or
+	// why there is none.
+	canon func(text, grammar string) (string, string)
 	order func(a, b string) int
 	// ordered is whether order places the pair by value. nil, it places
 	// every pair; set, order is a total order extending the partial one.
 	ordered func(a, b string) bool
-	kind    Kind
-	gs      []*fGrammar
+	// encodings are the grammars a second argument of the call may name in
+	// place of grammar.
+	encodings []string
+	// size is the length len reads in a value. nil, a value has none.
+	size func(text string) int
+	kind Kind
 }
 
 var semverDigits = regexp.MustCompile(`^[0-9]+$`)
@@ -82,7 +88,7 @@ func semverOrder(a, b string) int {
 	return cmp.Compare(len(ap), len(bp))
 }
 
-func keepText(text string) (string, string) { return text, "" }
+func keepText(text, _ string) (string, string) { return text, "" }
 
 func leapYear(y int) bool {
 	return 0 == y%4 && (0 != y%100 || 0 == y%400)
@@ -136,7 +142,7 @@ func utcClock(text string) (string, int) {
 }
 
 // datetimeCanon is the date-time's instant, written in UTC.
-func datetimeCanon(text string) (string, string) {
+func datetimeCanon(text, _ string) (string, string) {
 	y, m, d := digitsOf(text[0:4]), digitsOf(text[5:7]), digitsOf(text[8:10])
 	clock, shift := utcClock(text[11:])
 	switch {
@@ -237,7 +243,7 @@ func unitRun(ns []*big.Int, names string) string {
 	return out
 }
 
-func durationCanon(text string) (string, string) {
+func durationCanon(text, _ string) (string, string) {
 	months, seconds := durationValue(text)
 	y, mo := new(big.Int).QuoRem(months, big.NewInt(12), new(big.Int))
 	d, rest := new(big.Int).QuoRem(seconds, bigDay, new(big.Int))
@@ -320,19 +326,37 @@ func durationOrdered(a, b string) bool {
 	return 0 <= least.Add(least, ds).Sign() || most.Add(most, ds).Sign() <= 0
 }
 
+// canonBytes are the bytes of a canonical text, which is standard base64
+// whatever the call read.
+func canonBytes(text string) []byte {
+	out, _ := decodeBytes(text, "base64")
+	return out
+}
+
+func bytesCanon(text, grammar string) (string, string) {
+	out, _ := decodeBytes(text, grammar)
+	return encodeBytes(out, "base64"), ""
+}
+
+// bytesOrder is byte by byte, unsigned, a prefix first.
+func bytesOrder(a, b string) int {
+	return bytes.Compare(canonBytes(a), canonBytes(b))
+}
+
 var scalarTypes = []*scalarType{
 	{name: "semver", grammar: "semver", canon: keepText, order: semverOrder},
 	{name: "date", grammar: "date", canon: keepText, order: strings.Compare},
 	{name: "time", grammar: "time", order: clockOrder(8),
-		canon: func(text string) (string, string) { clock, _ := utcClock(text); return clock, "" }},
+		canon: func(text, _ string) (string, string) { clock, _ := utcClock(text); return clock, "" }},
 	{name: "datetime", grammar: "date-time", canon: datetimeCanon, order: clockOrder(19)},
 	{name: "duration", grammar: "duration", canon: durationCanon, order: durationOrder, ordered: durationOrdered},
+	{name: "bytes", grammar: "base64", canon: bytesCanon, order: bytesOrder, encodings: encodeNames,
+		size: func(text string) int { return len(canonBytes(text)) }},
 }
 
 func init() {
 	for i, t := range scalarTypes {
 		t.kind = KindTyped + Kind(i)
-		_, t.gs, _, _ = formatOf(t.grammar)
 		funcSet[t.name] = true
 		placesResult[t.name] = true
 		sigKindWords[t.name] = t.kind
@@ -355,22 +379,43 @@ func scalarTypeNamed(name string) *scalarType {
 	return nil
 }
 
-// readScalar is the canonical text of the value, or why there is none.
-func readScalar(t *scalarType, text string) (string, string) {
-	if why := grammarWhy(t.gs, text); "" != why {
+// readScalar is the canonical text of the value the named grammar reads,
+// or why there is none.
+func readScalar(t *scalarType, text, grammar string) (string, string) {
+	_, gs, _, _ := formatOf(grammar)
+	if why := grammarWhy(gs, text); "" != why {
 		return "", why
 	}
-	return t.canon(text)
+	return t.canon(text, grammar)
 }
 
-// typedCall: with no argument the kind, and with text the value.
+// typedCall: with no argument the kind, and with text the value the
+// type's grammar reads, or the grammar a second argument names.
 func typedCall(ctx *Ctx, f *FuncVal, t *scalarType, args []Val) Val {
 	if 0 == len(args) {
 		return newScalarKind(t.kind)
 	}
 	a := unpref(args[0])
+	var name Val
+	if 1 < len(args) {
+		name = unpref(args[1])
+	}
 	if a.Nil() {
 		return a
+	}
+	grammar := t.grammar
+	if nil != name {
+		if name.Nil() {
+			return name
+		}
+		text, ok := funcText(name)
+		if !ok {
+			return makeNilErr(ctx, "invalid-arg", f, nil)
+		}
+		if !slices.Contains(t.encodings, text) {
+			return makeNilErr(ctx, "encode_name", f, nil)
+		}
+		grammar = text
 	}
 	sv, ok := a.(*ScalarVal)
 	if !ok || (KindString != sv.kind && t.kind != sv.kind) {
@@ -379,7 +424,7 @@ func typedCall(ctx *Ctx, f *FuncVal, t *scalarType, args []Val) Val {
 	if t.kind == sv.kind {
 		return sv
 	}
-	text, why := readScalar(t, sv.peg.(string))
+	text, why := readScalar(t, sv.peg.(string), grammar)
 	if "" != why {
 		return makeNilErrFull(ctx, "scalar_text", f, sv, "",
 			map[string]string{"type": t.name, "reason": why})

@@ -203,7 +203,7 @@ twenty rows have no such section and carry no link.
 | `emit_data` | 0.57.0 | The first argument to `emit()` is not a bag, so the selection has no children to visit. ([Transforming: `emit`](reference-language.md#transforming-emit)) |
 | `emit_table` | 0.57.0 | The second argument to `emit()` is not a rule table. ([Transforming: `emit`](reference-language.md#transforming-emit)) |
 | `emit_template` | 0.57.0 | A template in an `emit()` table is not a rule naming both `match` and `body`. ([Transforming: `emit`](reference-language.md#transforming-emit)) |
-| `encode_name` | 0.77.0 | `encode()` or `decode()` was given a name that is no encoding. ([Encodings: `encode` and `decode`](reference-language.md#encodings-encode-and-decode)) |
+| `encode_name` | 0.77.0 | `encode()`, `decode()` or `bytes()` was given a name that is no encoding. ([Encodings: `encode` and `decode`](reference-language.md#encodings-encode-and-decode)) |
 | `esc_variant` | 0.57.0 | `esc()`, `usc()`, or a template's `esc:` key was given a variant naming no convention. ([`esc(s, variant?)` and `usc(s, variant?)`](reference-language.md#escs-variant-and-uscs-variant)) |
 | `export_arg` | 0.69.0 | `export()` was given something other than a set of alias names. ([Publishing a name: `export`](reference-language.md#publishing-a-name-export)) |
 | `filter_data` | 0.53.0 | The first argument to `filter()` is not a bag. ([Selecting: `filter` and `match`](reference-language.md#selecting-filter-and-match)) |
@@ -245,7 +245,7 @@ twenty rows have no such section and carry no link.
 | `replace_overlap` | 0.58.0 | Two keys of a template's `replace` map overlap, one inside the other. ([Replacing text in a body: `replace` and `esc`](reference-language.md#replacing-text-in-a-body-replace-and-esc)) |
 | `replace_unused` | 0.58.0 | A key of a template's `replace` map appears in none of the body's literal lines. ([Replacing text in a body: `replace` and `esc`](reference-language.md#replacing-text-in-a-body-replace-and-esc)) |
 | `reserved_key` | 0.69.0 | A source key beginning with the engine's reserved `\u0000aontu_` prefix, where the parser keeps a document's marks. ([Errors](reference-language.md#errors)) |
-| `scalar_text` | 0.77.0 | A scalar type's call holds text its grammar refuses, as `semver("01.2.3")` or `date("2025-02-29")`, or a `datetime` whose instant in UTC falls outside the years `0000` to `9999`. ([Scalar types](reference-language.md#scalar-types-semver-date-time-datetime-duration)) |
+| `scalar_text` | 0.77.0 | A scalar type's call holds text its grammar refuses, as `semver("01.2.3")`, `date("2025-02-29")` or `bytes("aGk")`, or a `datetime` whose instant in UTC falls outside the years `0000` to `9999`. ([Scalar types](reference-language.md#scalar-types-semver-date-time-datetime-duration-bytes)) |
 | `sort_dir` | 0.63.0 | A sort direction other than `asc` or `desc`. ([Ordering: `sort`](reference-language.md#ordering-sort)) |
 | `split_sep` | 0.57.0 | The separator given to `split()` is neither a string nor a pattern. ([Text: `esc` `usc` `rep` `split`](reference-language.md#text-esc-usc-rep-split)) |
 | `syntax` | 0.51.0 | The parser refused the source text; the message is the parser's own, with the operator-character hint appended. ([Lexical structure](reference-language.md#lexical-structure)) |

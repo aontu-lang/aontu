@@ -21,7 +21,8 @@ import { TypedVal } from './TypedVal'
 
 
 // The call of a scalar type: with no argument the kind, and with text
-// the value the type's grammar reads in it.
+// the value the type's grammar reads in it, or the grammar a second
+// argument names.
 class TypedFuncVal extends FuncBaseVal {
   isTypedFunc = true
 
@@ -47,13 +48,23 @@ class TypedFuncVal extends FuncBaseVal {
       return this.place(new ScalarKindVal({ peg: this.stype }, ctx))
     }
     const arg: any = operandOf(args[0])
-    if (true === arg.isNil || (true === arg.isTyped && this.stype === arg.kind)) {
+    const name: any = operandOf(args[1])
+    if (true === arg.isNil || true === name?.isNil) {
+      return true === arg.isNil ? arg : name
+    }
+    if (undefined !== name && true !== name.isString) {
+      return makeNilErr(ctx, 'invalid-arg', this)
+    }
+    if (undefined !== name && !(this.stype.encodings as string[]).includes(name.peg)) {
+      return makeNilErr(ctx, 'encode_name', this)
+    }
+    if (true === arg.isTyped && this.stype === arg.kind) {
       return arg
     }
     if (true !== arg.isString) {
       return makeNilErr(ctx, 'invalid-arg', this)
     }
-    const [text, why] = readScalar(this.stype, arg.peg)
+    const [text, why] = readScalar(this.stype, arg.peg, name?.peg)
     return this.place(undefined === text ?
       makeNilErr(ctx, 'scalar_text', this, arg, undefined,
         { type: this.stype.name, reason: why as string }) :
