@@ -2140,6 +2140,124 @@ function fmtFiles(...srcs) {
         Assert.equal(r.out, 'a: b: 1\n');
     });
 });
+// --- the upgrade verb --------------------------------------------
+const LANG = aontu_1.VERSION.split('.').slice(0, 2).join('.');
+const DECL = `%aontu = version: "${LANG}"\n`;
+const NEWER = '%aontu = version: "99.0"\na: 1\n';
+(0, node_test_1.describe)('cli-upgrade', () => {
+    (0, node_test_1.test)('upgrade-prints-one-file', async () => {
+        const f = fmtFiles('a: 1\n', DECL + 'x: 1\n');
+        const r = vetCapture(() => Assert.equal((0, cli_1.runUpgrade)([f.files[0]]), 0));
+        Assert.equal(r.out, DECL + 'a: 1\n');
+        Assert.equal(r.err, '');
+        const current = vetCapture(() => Assert.equal((0, cli_1.runUpgrade)([f.files[1]]), 0));
+        Assert.equal(current.out, DECL + 'x: 1\n');
+        Assert.equal(Fs.readFileSync(f.files[0], 'utf8'), 'a: 1\n');
+    });
+    (0, node_test_1.test)('upgrade-list-check-diff', async () => {
+        const f = fmtFiles('a: 1\n', DECL + 'x: 1\n');
+        const l = vetCapture(() => Assert.equal((0, cli_1.runUpgrade)(['--list', ...f.files]), 0));
+        Assert.equal(l.out, f.files[0] + '\n');
+        const c = vetCapture(() => Assert.equal((0, cli_1.runUpgrade)(['--check', ...f.files]), 1));
+        Assert.equal(c.out, f.files[0] + '\n');
+        Assert.equal(vetCapture(() => Assert.equal((0, cli_1.runUpgrade)(['--check', f.files[1]]), 0)).out, '');
+        const d = vetCapture(() => Assert.equal((0, cli_1.runUpgrade)(['-d', ...f.files]), 0));
+        Assert.equal(d.out, `--- a/${f.files[0]}\n+++ b/${f.files[0]}\n` +
+            `@@ -1,1 +1,2 @@\n+${DECL} a: 1\n`);
+        Assert.equal(Fs.readFileSync(f.files[0], 'utf8'), 'a: 1\n');
+    });
+    (0, node_test_1.test)('upgrade-write', async () => {
+        const f = fmtFiles('a: 1\n', DECL + 'x: 1\n', '%aontu = { version: "0.5", note: "x" }\r\na: 1\r\n');
+        const before = Fs.statSync(f.files[1]).mtimeMs;
+        const w = vetCapture(() => Assert.equal((0, cli_1.runUpgrade)(['-w', ...f.files]), 0));
+        Assert.equal(w.out, '');
+        Assert.equal(Fs.readFileSync(f.files[0], 'utf8'), DECL + 'a: 1\n');
+        Assert.equal(Fs.statSync(f.files[1]).mtimeMs, before);
+        Assert.equal(Fs.readFileSync(f.files[2], 'utf8'), `%aontu = { version: "${LANG}", note: "x" }\r\na: 1\r\n`);
+        Fs.writeFileSync(f.files[0], 'a: 1\n');
+        const lw = vetCapture(() => Assert.equal((0, cli_1.runUpgrade)(['-l', '--write', f.files[0]]), 0));
+        Assert.equal(lw.out, f.files[0] + '\n');
+        Fs.writeFileSync(f.files[0], 'a: 1\n');
+        const fs = require('node:fs');
+        const real = fs.writeFileSync;
+        fs.writeFileSync = () => {
+            throw new Error('EACCES: permission denied');
+        };
+        try {
+            const bad = vetCapture(() => Assert.equal((0, cli_1.runUpgrade)(['-w', f.files[0]]), 2));
+            Assert.match(bad.err, /cannot write .*EACCES/);
+        }
+        finally {
+            fs.writeFileSync = real;
+        }
+        Assert.equal(Fs.readFileSync(f.files[0], 'utf8'), 'a: 1\n');
+    });
+    // A file that is not upgraded: exit 4, the finding on stderr, nothing
+    // written, and the other files given with it still done.
+    (0, node_test_1.test)('upgrade-refusals-exit-4', async () => {
+        const f = fmtFiles(NEWER, 'b: 2\n', '%aontu = version: 1\n', '[1, 2]\n');
+        const r = vetCapture(() => Assert.equal((0, cli_1.runUpgrade)([f.files[0]]), 4));
+        Assert.equal(r.out, '');
+        Assert.equal(r.err, `aontu: ${f.files[0]} was not upgraded\n` +
+            '$: version_newer [parse]\n' +
+            '  [aontu/version_newer]: this file is written in language version ' +
+            `99.0, newer than this engine's ${LANG}\n` +
+            `  data: ${f.files[0]}:1:19 (nil)\n`);
+        vetCapture(() => Assert.equal((0, cli_1.runUpgrade)(['-w', f.files[0], f.files[1]]), 4));
+        Assert.equal(Fs.readFileSync(f.files[0], 'utf8'), NEWER);
+        Assert.equal(Fs.readFileSync(f.files[1], 'utf8'), DECL + 'b: 2\n');
+        Assert.match(vetCapture(() => Assert.equal((0, cli_1.runUpgrade)([f.files[2]]), 4)).err, /version_form \[parse\]/);
+        Assert.equal(vetCapture(() => Assert.equal((0, cli_1.runUpgrade)([f.files[3]]), 4)).err, `aontu: ${f.files[3]} was not upgraded\n$: version_place [parse]\n` +
+            '  the top level of this file is not a map, so %aontu cannot be ' +
+            'declared in it\n');
+    });
+    (0, node_test_1.test)('upgrade-follows-no-include', async () => {
+        const f = fmtFiles('a: @"d1.aontu"\n', NEWER);
+        const r = vetCapture(() => Assert.equal((0, cli_1.runUpgrade)(['-w', f.files[0]]), 0));
+        Assert.equal(r.out + r.err, '');
+        Assert.equal(Fs.readFileSync(f.files[0], 'utf8'), DECL + 'a: @"d1.aontu"\n');
+        Assert.equal(Fs.readFileSync(f.files[1], 'utf8'), NEWER);
+    });
+    (0, node_test_1.test)('upgrade-usage-errors-exit-2', async () => {
+        const f = fmtFiles('a: 1\n', 'b: 1\n');
+        const two = vetCapture(() => Assert.equal((0, cli_1.runUpgrade)(f.files), 2));
+        Assert.equal(two.err, 'aontu: upgrade prints one file; with 2, say ' +
+            '--write, --list, --check or --diff\n' +
+            'aontu upgrade [-w|-l|--check|-d] <file>... (try --help)\n');
+        Assert.equal(two.out, '');
+        for (const opt of ['--bogus', '--trust', '--var', '--format']) {
+            Assert.equal(vetCapture(() => Assert.equal((0, cli_1.runUpgrade)([opt, 'x', f.files[0]]), 2)).err, `aontu: unknown upgrade option ${opt} (try --help)\n`);
+        }
+        Assert.match(vetCapture(() => Assert.equal((0, cli_1.runUpgrade)(['-w']), 2)).err, /--write needs a file/);
+        Assert.match(vetCapture(() => Assert.equal((0, cli_1.runUpgrade)([Path.join(f.dir, 'missing.aontu')]), 2)).err, /cannot read/);
+        const data = Path.join(f.dir, 'd.json');
+        Fs.writeFileSync(data, '{}');
+        Assert.equal(vetCapture(() => Assert.equal((0, cli_1.runUpgrade)([data]), 2)).err, `aontu: ${data} is not aontu source (.aontu), so there is no aontu ` +
+            'in it to upgrade\n');
+        Assert.equal(vetCapture(() => Assert.equal((0, cli_1.runUpgrade)(['--help']), 0)).out.includes('aontu upgrade'), true);
+    });
+    (0, node_test_1.test)('upgrade-stdin', async () => {
+        const out = (0, node_child_process_1.execFileSync)(process.execPath, [CLI, 'upgrade'], { input: 'a: 1\n' });
+        Assert.equal(out.toString(), DECL + 'a: 1\n');
+        let code = 0;
+        let listed = '';
+        try {
+            (0, node_child_process_1.execFileSync)(process.execPath, [CLI, 'upgrade', '--check'], { input: 'a: 1\n' });
+        }
+        catch (err) {
+            code = err.status;
+            listed = err.stdout.toString();
+        }
+        Assert.equal(code, 1);
+        Assert.equal(listed, '<stdin>\n');
+    });
+    (0, node_test_1.test)('upgrade-dispatches-from-main', async () => {
+        const f = fmtFiles('a: 1\n');
+        const r = vetCapture(() => (0, cli_1.main)(['node', 'aontu', 'upgrade', f.files[0]]));
+        await new Promise((resolve) => setImmediate(resolve));
+        Assert.equal(r.out, DECL + 'a: 1\n');
+    });
+});
 (0, node_test_1.describe)('cli-servers', () => {
     // The dispatch, seen through the injectable pair: the CLI hands the
     // process to the server and gives no answer of its own.

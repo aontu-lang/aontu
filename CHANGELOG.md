@@ -8,6 +8,37 @@ each change affects.
 
 ## Unreleased
 
+### `aontu upgrade`: a file in the engine's language
+
+LV3 of the language refinement plan, by ruling 129, in both ports.
+`aontu upgrade [-w|-l|--check|-d] <file>...` brings a file to the
+engine's language. Each `%aontu` the file declares is given the
+engine's version, inside the quotes it was written in, and the map's
+other fields stay (ruling 120). A file that declares none gets
+`%aontu = version: "0.77"`, on a line of its own after the comment
+block that opens the file, or as the first entry of a file that is one
+map in braces, in the file's own line breaks. Nothing else changes, so
+a file `aontu fmt --check` passes still passes. A file that states the
+engine's version is left alone. A newer file is refused as
+`version_newer` and a malformed declaration as `version_form`, as the
+engine refuses them, and nothing is written. A file whose top level is
+not a map can hold no declaration, and is refused with the new code
+`version_place`, class `parse`. Includes are not followed, since each
+file states its own version. The options are `fmt`'s and mean what they
+mean there; the verb takes no `--trust`, `--var` or `--format`, and
+refuses them. With LV2's table empty, rewriting forms is the identity,
+and it lands with the table's first entry. The library is
+`upgrade(src, {path?})` in TypeScript and `(*Aontu).Upgrade` in Go,
+both answering `{verdict, text, changed}` or the findings. Found on the
+way: Go's `aontu fmt` answered a document nested past twice the depth
+budget with the formatter's own message, where TypeScript refuses it at
+the parse as `max_depth`; Go now refuses it at the parse too. Rows:
+`test/spec/upgrade.tsv`, under the new modes `upgrade` and
+`upgrade-refuse`, and the twin CLI tests in `ts/test/cli.test.ts` and
+`go/cmd/aontu/upgrade_test.go`. How a parse hands the command the
+versions it read differs in shape between the ports, and is registered
+in `DIVERGENCE.md`.
+
 ### The definition holds a scalar type, and `semver`
 
 ST1 and ST3 of the language refinement plan, in the definition.
