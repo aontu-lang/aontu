@@ -6,6 +6,8 @@
 # and `date()`, is the kind, in every file whatever version it states;
 # no string becomes one by a meet, and a string in data is checked with
 # `format("date")`, which reads the same grammar.
+# A format, a pattern and a call on text refuse a value, which is no
+# text, though `+` and `join` write it as its text.
 #
 # A date is its day, written as read: two are equal when they are one day,
 # and the bounds, `sort`, `least` and `greatest` order them by day. The
@@ -86,6 +88,10 @@ string-meets-kind-reversed	errc	v: "2026-01-01" & date	no_scalar_unify
 format-checks-a-string	gens	v: "2024-02-29" & format("date")	{"v":"2024-02-29"}
 format-refuses-a-string	errc	v: "2026-02-29" & format("date")	parse_failed
 format-bare-word-is-the-kind	errc	v: "2026-01-01" & format(date)	invalid-arg
+format-refuses-a-value	errc	v: date("2026-01-01") & format("date")	constraint
+text-pattern-refuses-a-value	errc	v: date("2026-01-01") & re("^")	constraint
+text-call-refuses-a-value	errc	v: upper(date("2026-01-01"))	func_arg
+text-separator-refuses-a-value	errc	v: join(["a", "b"], date("2026-01-01"))	func_arg
 
 # --- Equality and order ------------------------------------------------
 equal-meets	gens	v: date("2026-01-01") & date("2026-01-01")	{"v":"2026-01-01"}

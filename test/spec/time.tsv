@@ -7,6 +7,8 @@
 # `time()`, is the kind, in every file whatever version it states; no
 # string becomes one by a meet, and a string in data is checked with
 # `format("time")`, which reads the same grammar.
+# A format, a pattern and a call on text refuse a value, which is no
+# text, though `+` and `join` write it as its text.
 #
 # A time is its time of day in UTC: the call applies the offset, wrapping
 # at midnight, and canon writes what is left with `Z`, the letters upper
@@ -96,6 +98,10 @@ string-meets-value	errc	v: time("12:00:00Z") & "12:00:00Z"	scalar_kind
 format-checks-a-string	gens	v: "12:00:00+01:00" & format("time")	{"v":"12:00:00+01:00"}
 format-refuses-a-string	errc	v: "12:00:00" & format("time")	parse_failed
 format-bare-word-is-the-kind	errc	v: "12:00:00Z" & format(time)	invalid-arg
+format-refuses-a-value	errc	v: time("12:00:00Z") & format("time")	constraint
+text-pattern-refuses-a-value	errc	v: time("12:00:00Z") & re("^")	constraint
+text-call-refuses-a-value	errc	v: upper(time("12:00:00Z"))	func_arg
+text-separator-refuses-a-value	errc	v: join(["a", "b"], time("12:00:00Z"))	func_arg
 
 # --- Equality and order ------------------------------------------------
 equal-by-time-of-day	gens	v: time("12:00:00Z") & time("13:00:00+01:00")	{"v":"12:00:00Z"}

@@ -8,6 +8,8 @@
 # `datetime()`, is the kind, in every file whatever version it states; no
 # string becomes one by a meet, and a string in data is checked with
 # `format("date-time")`, JSON Schema's name, which reads the same grammar.
+# A format, a pattern and a call on text refuse a value, which is no
+# text, though `+` and `join` write it as its text.
 #
 # A datetime is its instant: the call applies the offset, carrying the
 # day, month and year where it crosses midnight, and canon writes the
@@ -104,6 +106,10 @@ format-checks-a-string	gens	v: "2026-01-01T12:00:00+05:30" & format("date-time")
 format-refuses-a-string	errc	v: "2026-01-01 12:00:00Z" & format("date-time")	parse_failed
 format-bare-name-is-text	gens	v: "2026-01-01T00:00:00Z" & format(date-time)	{"v":"2026-01-01T00:00:00Z"}
 format-has-no-datetime	errc	v: "2026-01-01T12:00:00Z" & format("datetime")	format_unknown
+format-refuses-a-value	errc	v: datetime("2026-01-01T00:00:00Z") & format("date-time")	constraint
+text-pattern-refuses-a-value	errc	v: datetime("2026-01-01T00:00:00Z") & re("^")	constraint
+text-call-refuses-a-value	errc	v: upper(datetime("2026-01-01T00:00:00Z"))	func_arg
+text-separator-refuses-a-value	errc	v: join(["a", "b"], datetime("2026-01-01T00:00:00Z"))	func_arg
 
 # --- Equality and order ------------------------------------------------
 equal-by-instant	gens	v: datetime("2026-01-01T12:00:00Z") & datetime("2026-01-01T13:00:00+01:00")	{"v":"2026-01-01T12:00:00Z"}

@@ -8,6 +8,8 @@
 # every file whatever version it states; no string becomes one by a meet,
 # and a string in data is checked with `format("duration")`, which reads
 # the same grammar.
+# A format, a pattern and a call on text refuse a value, which is no
+# text, though `+` and `join` write it as its text.
 #
 # A duration is a count of months and a count of seconds, as XML Schema
 # 1.1 has it: a year is 12 months, a week 7 days, a day 24 hours, an hour
@@ -116,6 +118,10 @@ string-meets-value	errc	v: duration("P1D") & "P1D"	scalar_kind
 format-checks-a-string	gens	v: "P1W" & format("duration")	{"v":"P1W"}
 format-refuses-a-string	errc	v: "P1Y2D" & format("duration")	parse_failed
 format-bare-word-is-the-kind	errc	v: "P1D" & format(duration)	invalid-arg
+format-refuses-a-value	errc	v: duration("P1D") & format("duration")	constraint
+text-pattern-refuses-a-value	errc	v: duration("P1D") & re("^")	constraint
+text-call-refuses-a-value	errc	v: upper(duration("P1D"))	func_arg
+text-separator-refuses-a-value	errc	v: join(["a", "b"], duration("P1D"))	func_arg
 
 # --- Equality ----------------------------------------------------------
 equal-minutes-and-an-hour	gens	v: duration("PT60M") & duration("PT1H")	{"v":"PT1H"}
