@@ -6184,9 +6184,9 @@ falls outside `0000-01-01` to `9999-12-31` has no canonical text. So
 ### Lengths of time: `duration`
 
 `duration(s)` reads RFC 3339's `duration`, from its Appendix A: `P`,
-then years, months and days, then `T` with hours, minutes and seconds.
-A count of weeks stands alone. The grammar writes the units largest
-first, and skips no unit between the first and the last. So
+then years, months, and days, then `T` with hours, minutes, and
+seconds. A count of weeks stands alone. The grammar writes the units
+largest first, and skips no unit between the first and the last. So
 `duration("P1Y0M2D")` is a duration, and `duration("P1Y2D")` is
 `scalar_text`. A duration has no fraction and no sign, and the
 duration letters are read in either case and written upper case.
@@ -6198,7 +6198,7 @@ month is no number of days, since months differ in length. So
 `duration("PT60M")` and `duration("PT1H")` are one value, and
 `duration("P1M") & duration("P30D")` refuses as `scalar_value`. The
 canonical text writes years and months from the months, and days,
-hours, minutes and seconds from the seconds. It leaves out each unit
+hours, minutes, and seconds from the seconds. It leaves out each unit
 that is zero where the grammar lets it, and writes no length at all as
 `PT0S`:
 
