@@ -7,6 +7,7 @@ const MapVal_1 = require("./MapVal");
 const ListVal_1 = require("./ListVal");
 const StringVal_1 = require("./StringVal");
 const FuncBaseVal_1 = require("./FuncBaseVal");
+const operand_1 = require("./operand");
 const SPAN_PROPS = ['arg', 'src', 'name', 'indent', 'extra', 'replace', 'raw'];
 const CMP_DEF = {
     // The output root. Its `folder` is refused an absolute path or a
@@ -101,8 +102,7 @@ function lineNode(from, src, ctx) {
     return node;
 }
 function propText(props, key) {
-    const v = props?.peg?.[key];
-    return (true === v?.isScalar && 'string' === typeof v.peg) ? v.peg : undefined;
+    return (0, operand_1.textOf)(props?.peg?.[key]);
 }
 class CmpFuncVal extends FuncBaseVal_1.FuncBaseVal {
     constructor(cmp, spec, ctx) {
@@ -116,7 +116,7 @@ class CmpFuncVal extends FuncBaseVal_1.FuncBaseVal {
     resolve(ctx, args) {
         const def = CMP_DEF[this.cmp];
         // Arity is checked at parse (funcArity); args[0] can be undefined.
-        const spec = args[0];
+        const spec = (0, operand_1.operandOf)(args[0]);
         let props;
         if (undefined === spec) {
             props = new MapVal_1.MapVal({ peg: {} }, ctx);
@@ -175,8 +175,7 @@ class CmpFuncVal extends FuncBaseVal_1.FuncBaseVal {
                         }
                         continue;
                     }
-                    const text = (true === kid?.isScalar &&
-                        'string' === typeof kid.peg) ? kid.peg : undefined;
+                    const text = (0, operand_1.textOf)(kid);
                     if (undefined !== text) {
                         if (!def.children.includes('line')) {
                             return kid;

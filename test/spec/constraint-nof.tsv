@@ -117,3 +117,7 @@ nof-canon-a-reference-to-a-waiting-count-settles-where-it-is-used	canon	a?: nof(
 # A settled count copied into a trial stays settled: only an atom still
 # waiting waits in its copy.
 nof-a-settled-count-beside-a-guarded-map-settles-under-a-root-rider	gen	meta({ p?: nof(1, null, nof(0, { b: any }) & { b?: [&: empty()] & len(min(1)), &: match(key(0), "b", any, nil) }) }, { comment: "r" })	{}
+#
+# A branch stays as written, so a default among its arms is a schema
+# like any other, where the count reads by value (ruling 133, #1173).
+nof-a-branch-holding-a-default-stays-as-written	gen	x: 3 & nof(1, *min(1) | integer, string)	{"x":3}

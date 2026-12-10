@@ -4810,8 +4810,36 @@ until the phase that encodes it lands.
    a lone default that both ports refuse. **Ruled 2026-12-04 (the
    project's owner): by value**, as rulings 113 and 120 read every
    other argument. Each of these arguments reads a term whose arms all
-   hold one value as that value, a lone default among them. **Not yet
-   built**: the definition and both ports move.
+   hold one value as that value, a lone default among them. **Built**
+   in the definition and both ports. Each port reads such an argument
+   as it reads an operand of `+` (`operandOf` and `textOf` in
+   `ts/src/val/operand.ts`, `unpref` in `go/op.go`, and `callText` in
+   `go/strfunc.go`), and the definition by `Val.operand` and
+   `Val.text?`, where a bound (`bndOf`), `sort`'s projector and
+   direction (`sortProjector?`, `sortDesc?`), `pick`'s projector
+   (`pickOf`), a key of `at` (`atOf`), `inverse`'s name, a `pack` key
+   (`Val.keyedMembers`) and a component's spec, the props in it, and the
+   text among its children (`cmpProps?`, `cmpPropsOk`, `cmpKids`) read
+   it, and a component holds the string a text spec reads
+   (`Val.textProp`), as both ports hold it. The definition read the count of `range` by value already, and
+   both ports read it so now (#1119). A size and the count of `nof` and
+   of `contains` read by value
+   too (`Decls.byValue`), and one that still holds a choice is refused
+   where `resolveD` reads it (`Decls.choiceArg`), since the meet takes a
+   size into a literal beside it before `Val.illFormed` reads it. The
+   schemas stay as written: the condition of `must`, `when`, `contains`,
+   and `rest`, and the branches of `nof`. The level of `key` and of
+   `index` is written in the call, in all three, and a default there is
+   still refused. Rows av0 on of `test/spec/def-path.tsv` hold it, and
+   27 generated rows move from `error` to what the value gives: `bd111`
+   to `bd113` of `def-path.tsv`; `l69` to `l71`, `l87` to `l89`, and
+   `l111` to `l113` of `def-verdict.tsv`; and `x630` to `x632`, `x768`
+   to `x770`, `x1776` to `x1778`, `x2016` to `x2018`, and `x2115` to
+   `x2117` of `def-call.tsv`. A pattern, a format, `unique`'s projector,
+   and `must`'s message, which the definition doesn't write as terms,
+   are held in both ports by rows of `constraint-re.tsv`, `format.tsv`,
+   `constraint-length.tsv`, and `constraint-must.tsv`, among 37 new
+   hand-written rows in twelve files.
 
 134. **A generator whose source is a member of its own place.** Raised
    by #1185 while building ruling 121.

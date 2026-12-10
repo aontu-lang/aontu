@@ -166,3 +166,8 @@ neq-ref-first-reject-ref	errc	a:neq($.z,3) a:2\nz:2	constraint
 neq-ref-first-reject-lit	errc	a:neq($.z,3) a:3\nz:2	constraint
 neq-ref-both	gen	a:neq($.z,$.w) a:1\nz:2\nw:3	{"a":1,"w":3,"z":2}
 neq-ref-both-reject	errc	a:neq($.z,$.w) a:3\nz:2\nw:3	constraint
+#
+# A member of `neq`'s list reads a term whose arms all hold one value as
+# that value, a lone default among them (ruling 133, #1173).
+neq-list-default	gen	x: 3 & neq([*2, 4])	{"x":3}
+neq-list-default-refuses	errc	x: 2 & neq([*2, 4])	constraint

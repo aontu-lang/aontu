@@ -5,6 +5,7 @@ exports.InverseFuncVal = exports.AcyclicFuncVal = exports.GraphAtomVal = void 0;
 const type_1 = require("../type");
 const err_1 = require("../err");
 const rider_1 = require("../rider");
+const operand_1 = require("./operand");
 const FuncBaseVal_1 = require("./FuncBaseVal");
 const FeatureVal_1 = require("./FeatureVal");
 // A graph atom met with nothing. Met with a value it hands the value back,
@@ -69,7 +70,7 @@ class InverseFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return 'inverse';
     }
     resolve(ctx, args) {
-        const a = args[0];
+        const a = (0, operand_1.operandOf)(args[0]);
         // The mirroring predicate is a NAME -- D-1, spelled bare or
         // quoted. A relation is a vocabulary term, not an address.
         if (true !== a?.isScalar || 'string' !== typeof a.peg

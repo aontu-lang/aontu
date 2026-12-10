@@ -6002,12 +6002,12 @@ though `add("x", 1)` alone is an `error`, and a preference clash
 between the arms, as in `(*1 | *2) | 3`, stays the disjunction's.
 
 A size is a conjunction of integers, bounds, exclusions and multiples,
-so one that still holds a choice once in normal form, `len(1 | 3)`,
-`len(*1)` or `len(type(1 | 3))`, is ill-formed whatever it meets, as
-both engines answer too. A choice
-the meet or a dead arm settles to one arm is that arm, and two arms
-written alike are one, so `len(1 & (1 | 3))` and `len(1 | 1)` are each
-`len(1)`:
+so one that still holds a choice once in normal form and read by value,
+`len(1 | 3)` or `len(type(1 | 3))`, is ill-formed whatever it meets, as
+both engines answer too. A choice the meet or a dead arm settles to one
+arm is that arm, two arms written alike are one, and a default is its
+value, by ruling 133, so `len(1 & (1 | 3))`, `len(1 | 1)`, and
+`len(*1)` are each `len(1)`:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
@@ -6023,7 +6023,7 @@ def Val.choiceLeft : Val → Bool
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
-def Val.sizeIll (c : Val) : Bool := (normalise c).choiceLeft
+def Val.sizeIll (c : Val) : Bool := (normalise c).operand.choiceLeft
 ```
 
 `illFormed` reads each size, and each of a meet's conjuncts as it reads
@@ -7260,13 +7260,14 @@ is no bag or a marked reading is a conflict. A `pack` is the open map
 of its template read for each member `Val.keyedMembers` reads, under the
 member's key, the instances of a repeated key met, and `nil` where the
 data is no bag or a list holds anything but a string. A `pack` with a key,
-`pack(d, t, k)`, puts each member's instance under the string `k` is
-read as at the place the instance would take under the member's own key
-or index (`Val.segMembers`), the template read under that string, the
-instances of a repeated string met, waits while any member's key waits,
-and for good where the data has a member and the key reads the output
-it makes through a relative path, which only such a key keeps, and is
-`nil` where a key is no string (task C2, rulings 5 to 8). An `emit` is the
+`pack(d, t, k)`, puts each member's instance under the string `k` is,
+read by value (`Val.text?`, ruling 133), at the place the instance would
+take under the member's own key or index (`Val.segMembers`), the
+template read under that string, the instances of a repeated string met,
+waits while any member's key waits, and for good where the data has a
+member and the key reads the output it makes through a relative path,
+which only such a key keeps, and is `nil` where a key is no string (task
+C2, rulings 5 to 8). An `emit` is the
 list of the pieces its table makes of each member of its selection, in
 the order `Val.members` reads them, its `match`es read for no member and
 its bodies for the member, each hole and each reference into the node
@@ -7309,6 +7310,9 @@ too, so that a path copies them to be read where it lands, but a
 `relate`, whose value no argument decides. A size over a term
 outside `len`'s domain (`Val.unsized`) is the atom that admits nothing,
 as a bound over one is (`bndOf`), so that both refuse at the meet. A
+size and the count of `nof` and of `contains` read by value
+(`Decls.byValue`), and are `nil` where they still hold a choice
+(`Decls.choiceArg`), as both ports refuse one (ruling 133). A
 trial both ports build as they read it is `nil` where an argument they
 read then holds a conflict anywhere (`Decls.clashes`): a size, `must`'s
 condition and the count of `nof` and of `contains`; and so are a
@@ -7519,7 +7523,8 @@ def Decls.clashes (ds : Decls) (v : Val) : Bool := ((normaliseD ds v).staged ds)
   | .nof n cs =>
     if ds.clashes (resolveD ds b here n) then .nil
     else waitOr here (resolveD ds b here n :: (resolveItems ds b here cs).map (ds.tried here))
-      (.nof (resolveD ds b here n) ((resolveItems ds b here cs).map (ds.tried here)))
+      (if ds.choiceArg (resolveD ds b here n) then .nil
+       else .nof (ds.byValue (resolveD ds b here n)) ((resolveItems ds b here cs).map (ds.tried here)))
   | .must c m =>
     if ds.clashes (resolveD ds b here c) then .nil
     else waitOr here [resolveD ds b here c] (.must (resolveD ds b here c) m)
@@ -7531,12 +7536,34 @@ def Decls.clashes (ds : Decls) (v : Val) : Bool := ((normaliseD ds v).staged ds)
   | .contains c n =>
     if ds.clashes (resolveD ds b here n) then .nil
     else waitOr here [ds.tried here (resolveD ds b here c), resolveD ds b here n]
-      (.contains (ds.tried here (resolveD ds b here c)) (resolveD ds b here n))
+      (if ds.choiceArg (resolveD ds b here n) then .nil
+       else .contains (ds.tried here (resolveD ds b here c)) (ds.byValue (resolveD ds b here n)))
 ```
 
 `waitOr` holds a `nof`, a `must`, a `when` or a `contains` whose argument
 still waits for an operand, and a `rest` and a `len` the same way, which
 the section on `+` below covers.
+
+A size and the count of `nof` and of `contains` read by value, by ruling
+133, as an operand of `+` does, so `len(*2)` admits a length of two and
+no other, and so does `len($.n)` over `n: *2`. One that still holds a
+choice read so is `nil`, as both engines refuse `len(*2 | integer)`.
+The meet takes a size into a literal beside it, so
+`"ab" & len(*2 | integer)` leaves no size in normal form for
+`Val.illFormed` to read, and the refusal falls here instead. A term that
+holds no choice stays as it stands, so a count such as `min(1)` is the
+constraint it was:
+
+<!-- test: quote spec/Aontu/Verdict.lean -->
+```lean
+def Decls.choiceArg (ds : Decls) (c : Val) : Bool := (normaliseD ds c).operand.choiceLeft
+```
+
+<!-- test: quote spec/Aontu/Verdict.lean -->
+```lean
+def Decls.byValue (ds : Decls) (c : Val) : Val :=
+  if (normaliseD ds c).choiceLeft then (normaliseD ds c).operand else c
+```
 
 Below the top of `must`'s condition a written `nil` stands as it does
 anywhere, so `must({b?: nil}, "m")` admits `{"x": 1}` and refuses
@@ -8550,8 +8577,8 @@ def bndOf (ds : Decls) (b : Bnd) (args : List Val) : Made :=
   let ws := match b, args.map fun a => (normaliseD ds a).unride with
     | .neq, [.list (x :: xs) _ _] => (x :: xs).map (normaliseD ds)
     | _, _ => args.map (normaliseD ds)
-  let ns := ws.map fun w => w.unride.soleArm
-  if ws.any Val.choiceLeft then .refused else
+  let ns := ws.map fun w => w.operand.soleArm
+  if ws.any (fun w => w.operand.choiceLeft) then .refused else
   if ws.any Val.isVoid || ns.any Val.noEnd then .made .nothing else
   match ns.mapM Val.boundEnd?, b with
   | none, _ => .waits
@@ -8572,12 +8599,12 @@ written `nil`, so `min(nil)` and `neq(nil, 2)` refuse `1`, as
 `len(nil)` does (rows `nl132` on of `test/spec/def-path.tsv`). `bndOf`
 reads that before the riders come off, since without its rider a
 written `nil` is the `nil` a conflict makes, which names nothing yet:
-a bound over `1 & 2` waits, and is an error. A choice
-still to make, a disjunction or a
-preference, is no argument at all: the bound is refused, and the
-document is an error whatever the bound meets, as a size that holds
-one is. `bndOf` asks `Val.choiceLeft`, as a size does, so a choice the
-meet or a dead arm settles to one arm is that arm (`Val.soleArm`):
+a bound over `1 & 2` waits, and is an error. `bndOf` reads each argument by value (`Val.operand`), as a size does,
+by ruling 133, so a default is its value: over `lo: *2`, `min($.lo)` is
+`min(2)`. A choice still to make, whose arms hold more than one value,
+is no argument at all: the bound is refused, and the document is an
+error whatever the bound meets, as a size that holds one is. A choice
+the meet or a dead arm settles to one arm is that arm (`Val.soleArm`):
 `min(1 | (1 & 2))` is `min(1)`, and so is `min(nil | 1)`, since a
 written `nil` holds no value, as ruling 55 reads it. Rows `nl159` and
 `bd174` on hold both. The atom that admits nothing is `Val.nothing`. It
@@ -9016,8 +9043,9 @@ $ aontu pick.aontu
 }
 ```
 
-A projector is a string or an integer, read through its riders. It
-names a key in a map member, an integer by its digits, so
+A projector is a string or an integer, read as a call reads its
+argument, so a default projector is its value. It names a key in a map
+member, an integer by its digits, so
 `pick([{"0": 5}], 0)` is `[5]`. It names an index in a list member, a
 string by its digits after one optional sign, which is why `b` reads
 index 1:
@@ -11400,7 +11428,7 @@ the atom:
     | _ => restTerm ds f args
   | .inverse =>
     match args with
-    | [k] => inverseOf k
+    | [k] => inverseOf (normaliseD ds k).operand
 ```
 
 Absence is the unit of the meet, as step 33 showed, so the atom rides
@@ -11408,7 +11436,8 @@ whatever it meets and changes nothing in it: the relation's value
 here, an integer in `acyclic() & 1`, a map a path reads through. An
 atom alone is absence still, so `d: acyclic()` generates no member at
 `d` and admits whatever the data gives there. An `inverse` takes a name,
-and anything else is `nil`, the schema's error:
+read as a call reads its argument, so a default name is its value, and
+anything else is `nil`, the schema's error:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
