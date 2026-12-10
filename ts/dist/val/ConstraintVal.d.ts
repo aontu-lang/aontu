@@ -46,6 +46,8 @@ type ConstraintState = {
     kind?: any;
     lo?: Bound;
     hi?: Bound;
+    los?: Bound[];
+    his?: Bound[];
     neqs: any[];
     mults?: any[];
     res: ReAtom[];
@@ -67,6 +69,12 @@ type ConstraintState = {
 };
 declare function normaliseRe(src: string): [string, string];
 type Domain = string;
+declare function sideBounds(s: {
+    lo?: Bound;
+    hi?: Bound;
+    los?: Bound[];
+    his?: Bound[];
+}, lower: boolean): Bound[];
 declare class ConstraintVal extends FeatureVal {
     isConstraint: boolean;
     cjo: number;
@@ -74,6 +82,8 @@ declare class ConstraintVal extends FeatureVal {
     kind?: any;
     lo?: Bound;
     hi?: Bound;
+    los?: Bound[];
+    his?: Bound[];
     neqs: any[];
     mults: any[];
     res: ReAtom[];
@@ -186,4 +196,4 @@ declare function pendingNof(pending?: {
 declare class UniqueConstraintVal extends ConstraintVal {
     constructor(spec: ValSpec, ctx?: AontuContext);
 }
-export { normaliseRe, nofCounts, pendingNof, readsPlace, constraintSubsumesConstraint, constraintSubsumesKind, constraintAdmitsScalar, constraintAdmitsSize, ConstraintVal, MinConstraintVal, MaxConstraintVal, AboveConstraintVal, BelowConstraintVal, NeqConstraintVal, MulofConstraintVal, ReConstraintVal, FormatConstraintVal, LenConstraintVal, UniqueConstraintVal, MustConstraintVal, NofConstraintVal, WhenConstraintVal, ContainsConstraintVal, RestConstraintVal, };
+export { normaliseRe, nofCounts, pendingNof, readsPlace, sideBounds, constraintSubsumesConstraint, constraintSubsumesKind, constraintAdmitsScalar, constraintAdmitsSize, ConstraintVal, MinConstraintVal, MaxConstraintVal, AboveConstraintVal, BelowConstraintVal, NeqConstraintVal, MulofConstraintVal, ReConstraintVal, FormatConstraintVal, LenConstraintVal, UniqueConstraintVal, MustConstraintVal, NofConstraintVal, WhenConstraintVal, ContainsConstraintVal, RestConstraintVal, };

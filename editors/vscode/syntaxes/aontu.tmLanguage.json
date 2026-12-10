@@ -108,7 +108,7 @@
 
     "builtin": {
       "comment": "The engine's function registry. `func: name \"(\" ...` in aontu.lark — only these names can be called, so a call to anything else is deliberately left uncoloured rather than dressed up as valid. The prefix family is spelled longest-first (refer|rel|rem|re) to keep the intent legible; the trailing \\b already makes the order immaterial, since a short alternative that swallowed the stem fails the boundary and backtracks.",
-      "match": "\\b(abnf|above|acyclic|add|apply|at|below|close|contains|content|copy|copyfiles|decode|deprecate|div|each|emit|empty|encode|esc|file|filter|folder|format|fragment|gen|greatest|hide|ident|index|inject|inverse|join|key|keyed|least|len|line|listitems|lower|match|max|maybe|meta|min|mod|move|mul|mulof|must|neq|nof|nom|open|outer|pack|parse|path|pick|pref|project|range|re|relate|rem|rep|rest|semver|slot|sort|split|sub|sum|super|translate|type|unique|upper|usc|when)\\b(?=\\s*\\()",
+      "match": "\\b(abnf|above|acyclic|add|apply|at|below|close|contains|content|copy|copyfiles|date|datetime|decode|deprecate|div|duration|each|emit|empty|encode|esc|file|filter|folder|format|fragment|gen|greatest|hide|ident|index|inject|inverse|join|key|keyed|least|len|line|listitems|lower|match|max|maybe|meta|min|mod|move|mul|mulof|must|neq|nof|nom|open|outer|pack|parse|path|pick|pref|project|range|re|relate|rem|rep|rest|semver|slot|sort|split|sub|sum|super|time|translate|type|unique|upper|usc|when)\\b(?=\\s*\\()",
       "captures": {
         "1": { "name": "support.function.builtin.aontu" }
       }
@@ -117,7 +117,7 @@
     "kind": {
       "comment": "Scalar kinds. `number` is the numeric supertype; the rest of the numerics are its leaves.",
       "name": "support.type.builtin.aontu",
-      "match": "\\b(any|bigdecimal|biginteger|boolean|constraint|float|integer|list|map|nil|number|path|semver|string)\\b"
+      "match": "\\b(any|bigdecimal|biginteger|boolean|constraint|date|datetime|duration|float|integer|list|map|nil|number|path|semver|string|time)\\b"
     },
 
     "constant": {

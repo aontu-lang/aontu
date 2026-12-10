@@ -113,6 +113,48 @@ to `*(constraint&min(1))`, and the hash form of
 `*relate()&path($.a)` reads back as a default of `relate()` met with
 the path.
 
+### Dates, times and durations are scalar types
+
+ST2 of the language refinement plan, in both ports. `date`, `time`,
+`datetime` and `duration` join `semver` in the scalar type registry
+(`ts/src/scalartype.ts`, `go/scalartype.go`), each read by its RFC 3339
+grammar under `grammar/format/`: `full-date`, `full-time`, `date-time`,
+and the `duration` of Appendix A. `date("2026-02-28")` makes a value,
+and canon writes the call back. Text the grammar refuses is
+`scalar_text` at the call, written or computed, and so is a `datetime`
+whose instant in UTC falls outside the years 0000 to 9999. The bare
+words, and the calls with no argument, are four kinds, in every file
+whatever version it states. No two of them meet, and no string becomes
+one: `date & "2026-02-28"` is `no_scalar_unify`, and a string in data is
+checked by `format("date")`, `format("time")`, `format("date-time")`
+or `format("duration")`, which keep JSON Schema's names. A value
+generates as its canonical text. A `date` keeps its text. A `time` and
+a `datetime` are written in UTC with `Z`, the offset applied, so
+`datetime("2026-01-01T00:30:00+01:00")` is
+`datetime("2025-12-31T23:30:00Z")`. A fraction loses its trailing zeros,
+a letter in lower case is written upper case, and a leap second is
+kept. A `duration` is a number of months and a number of seconds, as
+XML Schema 1.1 counts it, so `PT60M` is `PT1H` and `P1W` is `P7D`, but
+`P1M` is not `P30D`; canon writes it with each zero unit left out where
+the grammar lets it, and no length at all as `PT0S`. Two values are
+equal when their canonical texts are. Dates, times and instants order
+by time. A duration is at most another when it is not longer from the
+start of any month, counted over the 400-year cycle, an order that
+leaves a month and 30 days unplaced. A bound admits only what the order
+places inside it, and keeps every lower or upper bound it cannot place
+against another; `sort` refuses a pair it cannot place as
+`sort_domain`, whose hint now names a scalar type's order, and `least`
+and `greatest` refuse a bag with no extreme as `invalid-arg`. `+` and
+`join` read a value as its text, and a call on text, such as `upper`,
+refuses one as `func_arg`. `aontu jsonschema` writes a kind as a
+string in its format, `date`, `time`, `date-time` or `duration`, and
+records the loss. Hover names a value's kind. The four published
+grammars, the editor grammars, the grammar card and both language
+servers' function lists name them, and the four calls join
+`test/spec/signature.tsv`, with the bounds, `neq`, `least` and
+`greatest` taking their values. Rows: `test/spec/date.tsv`, `time.tsv`,
+`datetime.tsv` and `duration.tsv`.
+
 ### The definition holds a scalar type, and `semver`
 
 ST1 and ST3 of the language refinement plan, in the definition.

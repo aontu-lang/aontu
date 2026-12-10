@@ -742,8 +742,8 @@ const COMPLETION_KEYWORD = 14
 
 const BUILTIN_FUNCS = [
   'abnf', 'above', 'acyclic', 'add', 'apply', 'at', 'below', 'close', 'contains', 'content', 'copy',
-  'copyfiles', 'decode', 'deprecate',
-  'div',
+  'copyfiles', 'date', 'datetime', 'decode', 'deprecate',
+  'div', 'duration',
   'each', 'emit', 'empty', 'encode', 'esc',
   'file', 'filter', 'folder', 'format', 'fragment', 'gen', 'greatest',
   'hide', 'ident', 'index', 'inject', 'inverse', 'join', 'key', 'keyed', 'least', 'len', 'line',
@@ -753,7 +753,7 @@ const BUILTIN_FUNCS = [
   'pack', 'parse', 'path', 'pick',
   'pref', 'project', 'range', 're', 'relate', 'rem', 'rep', 'rest', 'semver', 'slot', 'sort',
   'split', 'sub', 'sum',
-  'super', 'translate', 'type', 'unique', 'upper', 'usc', 'when',
+  'super', 'time', 'translate', 'type', 'unique', 'upper', 'usc', 'when',
 ]
 
 // Scalar-kind and literal keywords.
