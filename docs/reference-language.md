@@ -2601,6 +2601,18 @@ and a rider all leave the value where it stands. A map's member, a
 list's element and a spread's template are the steps that consume
 data.
 
+**A generator reads no source at or beneath its own place.** `pack`,
+`each`, `filter`, `apply`, and `emit` merge what they make into the
+place where they stand, so a source at or beneath that place would read
+what the generator makes. The engine refuses it before evaluation, as
+`path_cycle`, sited at the source's reference:
+`a: {t: {k: {}}} & pack($.a.t, {x: 1})`, and the same through a name,
+`b: $.a.t` beside `pack($.b, {x: 1})`, or by a relative path,
+`pack(.a.t, {x: 1})`. A source beside the place is no cycle,
+`a: {t: {k: {}}, out: pack($.a.t, {x: 1})}`, and nor is a template that
+reads beneath the place, or a `match` subject, since `match` makes no
+members.
+
 For the recipe form see
 [Define a recursive schema](how-to/define-a-recursive-schema.md); the
 live version, with its checks, is

@@ -8,6 +8,41 @@ each change affects.
 
 ## Unreleased
 
+### A generator's source beneath its own place is a cycle
+
+**Breaking under `--partial`.** #1185, ruling 134. Both engines. A
+generator, `pack`, `each`, `filter`, `apply`, or `emit`, merges what it
+makes into the place where it stands, so a source beneath that place
+reads what the generator makes. The definition reads such a value as
+the schema's error. Both engines left it waiting instead:
+`a: {t: {k: {}}} & pack($.a.t, {x: 1})` was `incomplete` under `vet`, as
+`mapval_no_gen`, and `valid` under `--partial`. Now both refuse it
+before evaluation, as `path_cycle`, sited at the source's reference, as
+they refuse a source that is the whole place.
+
+| Document | Both engines before | Now, as the definition |
+|---|---|---|
+| `a: {t: {k: {}}} & pack($.a.t, {x: 1})` | `incomplete`, `valid` under `--partial` | error |
+| `a: [[1]] & each($.a.0, 1)` | the same | error |
+| `b: $.a.t`, `a: {t: {k: {}}} & pack($.b, {x: 1})` | the same | error |
+| `a: {t: {k: {}}} & pack(.a.t, {x: 1})` | the same | error |
+| `a: {t: {k: {}}, out: pack($.a.t, {x: 1})}` | `valid` | the same |
+| `s: {k: {}}`, `a: {t: {y: 1}} & pack($.s, $.a.t)` | `valid` | the same |
+
+**A document `vet --partial` passed here is the schema's error now.**
+The source may reach beneath the place through names, a relative path,
+a meet, a seal, or a default, from under a key or in a list, and before
+the place holds anything. A source beside the place, a template that
+reads beneath it, and a `match` subject, since `match` makes no members,
+are no cycle. A generator in one arm of a choice is refused with the
+rest of the document, where the definition drops that arm alone
+(#1228).
+
+Rows gb0 on of `test/spec/def-path.tsv` hold the three to it, 22 cases
+in the three modes, proved exact for the definition. Twenty-five new
+rows in `test/spec/budget.tsv` hold both ports, among them `filter` and
+a `match` subject, which the generated rows leave out.
+
 ### Every argument a call computes with reads a default as its value
 
 #1173, ruling 133. Both ports and the definition. Rulings 113 and 120

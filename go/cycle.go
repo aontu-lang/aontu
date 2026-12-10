@@ -16,6 +16,12 @@ var cycleRiders = map[string]bool{
 
 var indexStepRe = regexp.MustCompile(`^(0|[1-9][0-9]*)$`)
 
+// A generator merges what it makes into its own place, so a source
+// beneath that place reads what it makes: a cycle (ruling 134).
+var cycleMakers = map[string]bool{
+	"pack": true, "each": true, "filter": true, "apply": true, "emit": true,
+}
+
 type cycleEdge struct {
 	ref *RefVal
 	to  []string
@@ -90,15 +96,79 @@ func aliasCycle(ctx *Ctx, root Val) *NilVal {
 }
 
 func cycleEdges(roots []*MapVal, path []string) []cycleEdge {
-	out := []cycleEdge{}
+	out := cycleReads(roots, path)
 	for _, term := range cycleTermsAt(roots, path) {
-		for _, u := range cycleUnguarded(term, true, nil) {
-			if to, ok := cycleTarget(u.ref, u.placed); ok {
-				out = append(out, cycleEdge{u.ref, to})
+		for _, source := range cycleSources(term, nil) {
+			for _, e := range cycleRefsOf(source) {
+				if cycleBeneathFrom(roots, path, e.to) {
+					out = append(out, cycleEdge{e.ref, path})
+				}
 			}
 		}
 	}
 	return out
+}
+
+func cycleReads(roots []*MapVal, path []string) []cycleEdge {
+	out := []cycleEdge{}
+	for _, term := range cycleTermsAt(roots, path) {
+		out = append(out, cycleRefsOf(term)...)
+	}
+	return out
+}
+
+func cycleRefsOf(v Val) []cycleEdge {
+	out := []cycleEdge{}
+	for _, u := range cycleUnguarded(v, true, nil) {
+		if to, ok := cycleTarget(u.ref, u.placed); ok {
+			out = append(out, cycleEdge{u.ref, to})
+		}
+	}
+	return out
+}
+
+// The sources of the generators a term stands for at its own place.
+func cycleSources(v Val, out []Val) []Val {
+	kids := cycleJoined(v)
+	if f, ok := v.(*FuncVal); ok && 0 < len(f.peg) {
+		if cycleMakers[f.name] {
+			return append(out, f.peg[0])
+		}
+		if cycleRiders[f.name] {
+			kids = f.peg[:1]
+		}
+	}
+	for _, k := range kids {
+		if nil != k {
+			out = cycleSources(k, out)
+		}
+	}
+	return out
+}
+
+// Whether a place, or one its names lead to, lies beneath `at`.
+func cycleBeneathFrom(roots []*MapVal, at, from []string) bool {
+	seen := map[string]bool{}
+	todo := [][]string{from}
+	for 0 < len(todo) {
+		path := todo[len(todo)-1]
+		todo = todo[:len(todo)-1]
+		under := len(at) < len(path)
+		for i := 0; under && i < len(at); i++ {
+			under = at[i] == path[i]
+		}
+		if under {
+			return true
+		}
+		id := strings.Join(path, "\x00")
+		if !seen[id] {
+			seen[id] = true
+			for _, e := range cycleReads(roots, path) {
+				todo = append(todo, e.to)
+			}
+		}
+	}
+	return false
 }
 
 func cycleRootMaps(v Val) []*MapVal {
@@ -199,14 +269,8 @@ func cycleUnguarded(v Val, placed bool, out []cycleRef) []cycleRef {
 			kids = n.peg
 		}
 		placed = false
-	case *ConjunctVal:
-		kids = n.peg
-	case *DisjunctVal:
-		kids = n.peg
-	case *PlusOpVal:
-		kids = n.peg
-	case *PrefVal:
-		kids = []Val{n.peg}
+	default:
+		kids = cycleJoined(v)
 	}
 	for _, k := range kids {
 		if nil != k {
@@ -214,6 +278,21 @@ func cycleUnguarded(v Val, placed bool, out []cycleRef) []cycleRef {
 		}
 	}
 	return out
+}
+
+// The terms a term joins where it stands.
+func cycleJoined(v Val) []Val {
+	switch n := v.(type) {
+	case *ConjunctVal:
+		return n.peg
+	case *DisjunctVal:
+		return n.peg
+	case *PlusOpVal:
+		return n.peg
+	case *PrefVal:
+		return []Val{n.peg}
+	}
+	return nil
 }
 
 func cycleTrialArgs(c *ConstraintVal) []Val {

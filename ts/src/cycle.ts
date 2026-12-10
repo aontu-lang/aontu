@@ -9,6 +9,10 @@ import { makeNilErr } from './err'
 // A path steps through these as through the value they hold.
 const RIDERS = new Set(['hide', 'type', 'meta', 'deprecate', 'ident', 'close', 'open'])
 
+// A generator merges what it makes into its own place, so a source
+// beneath that place reads what it makes: a cycle (ruling 134).
+const MAKERS = new Set(['pack', 'each', 'filter', 'apply', 'emit'])
+
 const OPEN = 1
 const DONE = 2
 
@@ -78,16 +82,71 @@ function aliasCycle(ctx: any, root: Val): Val | undefined {
 
 
 function edges(roots: any[], path: string[]): [any, string[]][] {
-  const out: [any, string[]][] = []
+  const out = reads(roots, path)
   for (const term of termsAt(roots, path)) {
-    for (const [ref, placed] of unguarded(term, true, [])) {
-      const to = target(ref, placed)
-      if (undefined !== to) {
-        out.push([ref, to])
+    for (const source of sources(term, [])) {
+      for (const [ref, to] of refsOf(source)) {
+        if (beneathFrom(roots, path, to)) {
+          out.push([ref, path])
+        }
       }
     }
   }
   return out
+}
+
+
+function reads(roots: any[], path: string[]): [any, string[]][] {
+  return termsAt(roots, path).flatMap(refsOf)
+}
+
+
+function refsOf(v: any): [any, string[]][] {
+  const out: [any, string[]][] = []
+  for (const [ref, at] of unguarded(v, true, [])) {
+    const to = target(ref, at)
+    if (undefined !== to) {
+      out.push([ref, to])
+    }
+  }
+  return out
+}
+
+
+// The sources of the generators a term stands for at its own place.
+function sources(v: any, out: any[]): any[] {
+  if (true === v?.isFunc && MAKERS.has(v.funcname())) {
+    out.push(v.peg[0])
+  }
+  else if (true === v?.isVal && true !== v.isMap && true !== v.isList &&
+    true !== v.isRef && true !== v.isConstraint) {
+    const kids: any[] = true === v.isFunc ?
+      (RIDERS.has(v.funcname()) ? [v.peg[0]] : []) :
+      Array.isArray(v.peg) ? v.peg : [v.peg]
+    for (const k of kids) {
+      sources(k, out)
+    }
+  }
+  return out
+}
+
+
+// Whether a place, or one its names lead to, lies beneath `at`.
+function beneathFrom(roots: any[], at: string[], from: string[]): boolean {
+  const seen = new Set<string>()
+  const todo = [from]
+  while (0 < todo.length) {
+    const path = todo.pop() as string[]
+    const id = path.join('\u0000')
+    if (at.length < path.length && at.every((step, i) => step === path[i])) {
+      return true
+    }
+    if (!seen.has(id)) {
+      seen.add(id)
+      todo.push(...reads(roots, path).map(([, to]) => to))
+    }
+  }
+  return false
 }
 
 

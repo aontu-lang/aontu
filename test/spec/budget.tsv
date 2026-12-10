@@ -45,6 +45,40 @@ path-recursion-an-element-reading-its-sibling	gens	a: [1, $.a.0]	{"a":[1,1]}
 path-recursion-an-address-of-itself	canon	a: path($.a)	{"a":path($.a)}
 path-cycle-a-climb-off-the-top-is-left-to-evaluation	errc	a: ...b	no_path
 path-cycle-an-unbound-step-is-left-to-evaluation	errc	a: $.b.$k\nb: {}	unknown_var
+# A generator merges what it makes into its own place, so a source that
+# lies beneath that place reads what the generator makes: a cycle, which
+# the rule refuses before evaluation, sited at the source's reference
+# (ruling 134, #1185). So for each of `pack`, `each`, `filter`, `apply`
+# and `emit`; through a name or two; by a relative path; in a meet, a
+# seal or a default; under a key or in a list; before the place holds
+# anything; and whatever the data. A source beside the place or deeper
+# elsewhere, a template that reads beneath the place, a `match` subject,
+# and names that meet twice on their way elsewhere are no cycle.
+path-cycle-a-source-beneath-its-generator	errc	a: {t: {k: {}}} & pack($.a.t, {x: 1})	path_cycle
+path-cycle-a-source-beneath-its-generator-sited-at-the-source	err	a: {t: {k: {}}} & pack($.a.t, {x: 1})	<no-file>:1:24
+path-cycle-a-source-beneath-its-generator-whatever-the-data	verdict	a: {t: {k: {}}} & pack($.a.t, {x: 1})	{"a": {"t": {"k": {}}, "k": {"x": 1}}}	{"verdict":"error"}
+path-cycle-a-source-two-steps-beneath	errc	a: {t: {u: {k: {}}}} & pack($.a.t.u, {x: 1})	path_cycle
+path-cycle-a-source-beneath-a-generator-under-a-key	errc	o: {a: {t: {k: {}}} & pack($.o.a.t, {x: 1})}	path_cycle
+path-cycle-a-source-beneath-each	errc	a: [[1]] & each($.a.0, 1)	path_cycle
+path-cycle-a-source-beneath-filter	errc	a: {t: {k: {x: 1}}} & filter($.a.t, {x: 1})	path_cycle
+path-cycle-a-source-beneath-apply	errc	a: {t: 1} & apply($.a.t, {y: _})	path_cycle
+path-cycle-a-source-beneath-emit	errc	a: [[{k: 1}]] & emit($.a.0, {match: {k: 1}, body: [[{k: 1}]]})	path_cycle
+path-cycle-a-source-beneath-through-a-name	errc	b: $.a.t\na: {t: {k: {}}} & pack($.b, {x: 1})	path_cycle
+path-cycle-a-source-beneath-through-two-names	errc	c: $.a.t\nb: $.c\na: {t: {k: {}}} & pack($.b, {x: 1})	path_cycle
+path-cycle-a-relative-source-beneath	errc	a: {t: {k: {}}} & pack(.a.t, {x: 1})	path_cycle
+path-cycle-a-source-beneath-in-a-meet	errc	a: {t: {k: {}}} & pack($.a.t & {}, {x: 1})	path_cycle
+path-cycle-a-generator-met-with-a-seal	errc	a: close() & {t: {k: {}}} & pack($.a.t, {x: 1})	path_cycle
+path-cycle-a-generator-sealed	errc	a: close({t: {k: {}}} & pack($.a.t, {x: 1}))	path_cycle
+path-cycle-a-generator-as-a-default	errc	a: *({t: {k: {}}} & pack($.a.t, {x: 1}))	path_cycle
+path-cycle-a-source-beneath-in-a-list	errc	l: [{t: {k: {}}} & pack($.l.0.t, {x: 1})]	path_cycle
+path-cycle-a-source-beneath-an-empty-place	errc	a: pack($.a.t, {x: 1})	path_cycle
+path-recursion-a-source-beside-its-generator	gens	a: {t: {k: {}}, out: pack($.a.t, {x: 1})}	{"a":{"out":{"k":{"x":1}},"t":{"k":{}}}}
+path-recursion-a-source-at-the-top	gens	t: {k: {}}\na: pack($.t, {x: 1})	{"a":{"k":{"x":1}},"t":{"k":{}}}
+path-recursion-a-relative-source-beside	gens	t: {k: {}}\na: pack(.t, {x: 1})	{"a":{"k":{"x":1}},"t":{"k":{}}}
+path-recursion-a-source-deeper-elsewhere	gens	s: {u: {k: {}}}\na: pack($.s.u, {x: 1})	{"a":{"k":{"x":1}},"s":{"u":{"k":{}}}}
+path-recursion-a-template-reading-beneath	gens	s: {k: {}}\na: {t: {y: 1}} & pack($.s, $.a.t)	{"a":{"k":{"y":1},"t":{"y":1}},"s":{"k":{}}}
+path-recursion-a-match-subject-beneath	gens	a: {t: 1} & match($.a.t, 1, {y: 2})	{"a":{"t":1,"y":2}}
+path-recursion-names-meeting-twice-elsewhere	gens	d: {k: {}}\nc: $.d\ne: $.d\nb: $.c & $.e\na: pack($.b, {x: 1})	{"a":{"k":{"x":1}},"b":{"k":{}},"c":{"k":{}},"d":{"k":{}},"e":{"k":{}}}
 path-cycle-ancestor	errc	a:b:$.a	recursion_unexpanded
 path-cycle-mutual	errc	a:$.b b:$.a	path_cycle
 path-cycle-chain	errc	a:$.b b:$.c c:$.a	path_cycle
