@@ -39,6 +39,22 @@ the parse as `max_depth`; Go now refuses it at the parse too. Rows:
 versions it read differs in shape between the ports, and is registered
 in `DIVERGENCE.md`.
 
+### The rule for a change of meaning, and the pages on versions
+
+LV4 and LV5 of the language refinement plan, by ruling 129.
+`docs/contributing/language-changes.md` states the rule for a change of
+meaning: it lands with its entry in the table of translations, shared
+rows for the old and the new reading, and a line here, and the first
+one after 0.77 brings the table's reading with it and brings ADR-080,
+whether canon is taken before or after a translation, to a ruling. The
+language reference's paragraph on `%aontu` is a section of its own:
+what a file states, the baseline, a newer file refused, the three
+codes, and `aontu upgrade`. The API reference documents the verb,
+`docs/how-to/upgrade-a-file.md` is the how-to, listed in the how-to
+index and `docs/index.md`, and the guide for CUE users has the row
+that compares the two: CUE states a module's language version in
+`module.cue`, and aontu states it in each file.
+
 ### The definition holds a scalar type, and `semver`
 
 ST1 and ST3 of the language refinement plan, in the definition.

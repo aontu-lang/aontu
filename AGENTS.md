@@ -27,6 +27,7 @@ belongs in the pages below; add it there, not here.
 | [contributing/parity.md](docs/contributing/parity.md) | what the Go port covers, why the `@tabnas` pins are exact, the numeric tower |
 | [contributing/conventions.md](docs/contributing/conventions.md) | comments, what a document is for, module vs package, site attribution, provenance, colour, the mutation caveat |
 | [contributing/capability-review.md](docs/contributing/capability-review.md) | the progress register and its same-commit rule |
+| [contributing/language-changes.md](docs/contributing/language-changes.md) | a change of meaning: what counts, and what lands with it |
 | [STYLE-GUIDE.md](STYLE-GUIDE.md) | how documentation is written — normative, read before editing any page |
 | [docs/shared-spec.md](docs/shared-spec.md) | the shared TSV format |
 | [docs/release-and-tag.md](docs/release-and-tag.md) | releasing and tagging, including without `gh` |
