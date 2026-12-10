@@ -2877,6 +2877,8 @@ The handover lists the choices as questions for the maintainer, and
 two rulings LV2 and ST1 wait on.
 Rulings 122 and 123, under "The rulings after LV1", settle both: the
 baseline is 0.77, and ST1 moves `VERSION` to 0.77.0.
+Ruling 129, under "The rulings after ST1", closes LV2 by ruling 122
+and has LV3 to LV5 built now, against the empty table.
 
 ## Part 10: more scalar types
 
@@ -2984,6 +2986,24 @@ choices as questions for the maintainer.
 By ruling 123 ST1 moves `VERSION` to 0.77.0, and by ruling 122 every
 file reads as 0.77 or newer, so the bare word is the kind in every
 file.
+
+Progress on 2026-12-10, ST1 and ST3. Built in both engines and the
+definition. Both engines hold one registry of scalar types, an entry
+each of name, grammar, canon and order (`ts/src/scalartype.ts`,
+`go/scalartype.go`), and `semver` is its first entry, read by
+`grammar/format/semver.abnf`. The call makes the value and refuses
+text its grammar refuses as `scalar_text`; the bare word is the kind
+in every file; no string becomes a value; a value generates its
+canonical text; two values are equal by their whole text and ordered
+by precedence, the build taking no part in the order. Rows in
+`test/spec/semver.tsv`, which both engines answer alike. `VERSION`
+is 0.77.0 by ruling 123. The definition's side is decision 137 of its
+design note, `spec/Aontu/ScalarTypes.lean`, with 866 generated rows
+across the `def-*` fragments that both engines answer as it does.
+Ruling 128 takes a string's output options away from a scalar type,
+as the definition has it already; the engines follow it next. The
+choices settled in the building are listed in the handover under
+"ST1 and ST3, as built".
 
 ### Questions for the ruling on part 10
 
@@ -3640,6 +3660,47 @@ the same day in one question dialog.
     finding 22's held link at one site, with a shared row, and the two
     language servers send one coded diagnostic at a parse refusal's
     site, with tests in both. The other choice filed them as issues.
+
+## The rulings after ST1
+
+Put to the maintainer on 2026-12-09, from the handover's findings 25
+to 32 and the questions that ST1's engines and part 9 left, and ruled
+on 2026-12-10 in one question dialog.
+
+126. **Findings 25 to 29.** Ruled: all five fixed, in both engines
+    with shared rows. A view label reads the constraint a path value
+    holds, so an address the constraint refuses labels its node as
+    unresolved (25); TypeScript's `file()` takes a string name only, as
+    Go does (26); a default's canon groups an operand of a looser
+    operator, as ruling 124 does for `+`, so only a document whose
+    canon was ambiguous gets a new canon and hash (27); Go writes a
+    meet inside a `+` operand flattened and ordered, as TypeScript
+    does (28); and a rider inside a `+` operand is written once (29).
+    The other choices left 27, so that no hash changed, or filed all
+    five as issues.
+127. **The older defects of findings 30 to 32.** Ruled: all twelve
+    fixed. The nine differences between the engines answer alike in
+    both, with shared rows; a chain of colons past the nesting budget
+    is `max_depth` in both; `x: }` is framed at the `}`; a lone default
+    path value records its loss in the JSON Schema export, as a scalar
+    type's does; and `docs/trust.md` names the format reader's step
+    bound. The other choices fixed the nine differences alone, or filed
+    all twelve as issues.
+128. **A scalar type's output options** (decision 138 of the
+    definition). Ruled: none. A scalar type takes none of a string's
+    options, a family of its own as `path` has, so
+    `semver("1.0.0-rc.1") & gen({case: "upper"})` is `gen_option`, and
+    a value always writes its canonical text, as the definition has it.
+    The other choice kept a string's options for a scalar type's text.
+129. **The rest of part 9.** Ruled: LV3 to LV5 are built now. LV2
+    closes by ruling 122, its reading landing with the table's first
+    entry under LV4's rule. LV3's command writes the engine's version
+    into a file's `%aontu`, with a check mode for CI, its rewriting of
+    forms landing with the table's first entry; LV4's rule goes into the
+    contributor docs; and LV5 writes the reference's section on
+    versions, a how-to on upgrading a file and the row of the guide for
+    CUE users. The other choice deferred part 9 to the first change of
+    meaning after 0.77.
 
 ## Where the plan meets the decision records
 

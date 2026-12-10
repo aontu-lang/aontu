@@ -8,6 +8,22 @@ each change affects.
 
 ## Unreleased
 
+### The definition holds a scalar type, and `semver`
+
+ST1 and ST3 of the language refinement plan, in the definition.
+`spec/Aontu/ScalarTypes.lean` states a scalar type once, its name, its
+canonical text and its order, with `semver` its one instance, so each
+later type adds an instance. The grammar stays the host's, so every
+theorem holds whatever text a type reads. Semver's precedence is
+defined in Lean, proved a total preorder that ignores the build, and a
+bound's admission is proved monotone in it. The value, the kind, the
+call, the bounds, `neq`, `sort`, `least`, `greatest`, `+`, `join` and
+generation read the type as both engines do, and a scalar type takes
+`custom` as its only output option (decision 138, ruling 128). Rows:
+866 across `test/spec/def-call.tsv`, `def-bounds.tsv`, `def-fragment.tsv`,
+`def-gen.tsv`, `def-verdict.tsv` and `def-subsume.tsv`, and three forms
+in `spec/forms.tsv`, which both engines answer as the definition does.
+
 ### A scalar type, and the first one: `semver`
 
 ST1 and ST3 of the language refinement plan, in both ports. A scalar

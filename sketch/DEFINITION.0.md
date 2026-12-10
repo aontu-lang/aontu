@@ -4936,12 +4936,13 @@ until the phase that encodes it lands.
    a value generate its canonical text. The engines' build left it a
    question, whether a scalar type takes output options at all, and
    recommends a family of its own that takes none of a string's, as
-   `path` has. **Not yet ruled.** Until the ruling the definition gives
-   each scalar type a `Shape` of its own (`Shape.typed` in
+   `path` has. **Ruled 2026-12-10 (the project's owner): none**
+   (ruling 128 of the lang refinement plan). The definition gives each
+   scalar type a `Shape` of its own (`Shape.typed` in
    `spec/Aontu/Annotation.lean`) that takes `custom` alone. So a record
    that sets `case` admits no value of the type, and a value always
-   writes its canonical text. No row holds `case` on such a value, since
-   the definition and the engines answer it differently.
+   writes its canonical text. No row holds `case` on such a value until
+   the engines refuse it, as ruling 128 has them do.
 
 ## 8. Risks
 
