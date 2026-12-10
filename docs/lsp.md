@@ -857,7 +857,9 @@ The analysis layer turns source into diagnostics in four steps:
    These become a 0-based LSP range whose end extends across the canon
    length. The message is the error's detail line and its hint, plain
    text with no colour escapes and no source frame, identical in both
-   languages. A conflict between a value an included file wrote and
+   languages. A value refused where it is written, such as an integer
+   literal that binary64 can't carry exactly, has no offending value:
+   its range is one character and its detail line names no value. A conflict between a value an included file wrote and
    one the document wrote is placed at the document's operand, since
    the included file's row and column mean nothing in the document. An
    error in the value an include loads, with no operand in the

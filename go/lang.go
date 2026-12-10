@@ -1352,10 +1352,6 @@ func numberVal(n float64, src string, sp int) Val {
 		e.site.sp = sp
 		// The hint names the refused literal ({src}), as in TS.
 		e.details = map[string]string{"src": src}
-		// A parse-constructed nil is its own frame operand (TS ends up
-		// with primary === the nil itself), so the thrown message shows
-		// the literal's location with `value was: nil`.
-		e.primary = e
 		return e
 	}
 	if isIntegerKind(n, src) {

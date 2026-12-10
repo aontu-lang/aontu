@@ -218,6 +218,19 @@ const lsp_server_1 = require("../dist/lsp-server");
             Fs.rmSync(dir, { recursive: true, force: true });
         }
     });
+    // Twin: go/lsp/lsp_test.go TestDiagnosticsRefusedLiteralNamesNoValue.
+    (0, node_test_1.test)('refused-literal-names-no-value', () => {
+        for (const [src, line, character, code] of [
+            ['x: 9007199254740993', 0, 3, 'lossy_integer_literal'],
+            ['a: 1\nx: [0x7fffffffffffffff]', 1, 4, 'lossy_integer_literal'],
+            ['x: 1.5e400', 0, 3, 'not_number'],
+        ]) {
+            Assert.deepEqual((0, lsp_1.computeDiagnostics)(src).map((d) => [d.range, d.code, d.message.split('\n')[0]]), [[
+                    { start: { line, character }, end: { line, character: character + 1 } },
+                    code, 'Cannot resolve value',
+                ]], src);
+        }
+    });
 });
 (0, node_test_1.describe)('lsp-hover', () => {
     (0, node_test_1.test)('hover-scalar-shows-value-and-kind', () => {

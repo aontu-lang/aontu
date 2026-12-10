@@ -236,6 +236,20 @@ describe('lsp-diagnostics', () => {
     }
   })
 
+  // Twin: go/lsp/lsp_test.go TestDiagnosticsRefusedLiteralNamesNoValue.
+  test('refused-literal-names-no-value', () => {
+    for (const [src, line, character, code] of [
+      ['x: 9007199254740993', 0, 3, 'lossy_integer_literal'],
+      ['a: 1\nx: [0x7fffffffffffffff]', 1, 4, 'lossy_integer_literal'],
+      ['x: 1.5e400', 0, 3, 'not_number'],
+    ] as [string, number, number, string][]) {
+      Assert.deepEqual(computeDiagnostics(src).map((d) => [d.range, d.code, d.message.split('\n')[0]]), [[
+        { start: { line, character }, end: { line, character: character + 1 } },
+        code, 'Cannot resolve value',
+      ]], src)
+    }
+  })
+
 })
 
 

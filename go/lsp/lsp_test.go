@@ -463,6 +463,30 @@ func TestDiagnosticsRefusalIsOneAtItsSite(t *testing.T) {
 	}
 }
 
+// Twin: ts/test/lsp.test.ts refused-literal-names-no-value.
+func TestDiagnosticsRefusedLiteralNamesNoValue(t *testing.T) {
+	for _, c := range []struct {
+		src             string
+		line, character int
+		code            string
+	}{
+		{"x: 9007199254740993", 0, 3, "lossy_integer_literal"},
+		{"a: 1\nx: [0x7fffffffffffffff]", 1, 4, "lossy_integer_literal"},
+		{"x: 1.5e400", 0, 3, "not_number"},
+	} {
+		got := []any{}
+		for _, d := range Diagnostics(c.src) {
+			first, _, _ := strings.Cut(d.Message, "\n")
+			got = append(got, []any{d.Range, d.Code, first})
+		}
+		want := []any{[]any{Range{Position{c.line, c.character}, Position{c.line, c.character + 1}},
+			c.code, "Cannot resolve value"}}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%q: got %+v, want %+v", c.src, got, want)
+		}
+	}
+}
+
 func mustRaw(t *testing.T, v any) json.RawMessage {
 	t.Helper()
 	b, err := json.Marshal(v)
