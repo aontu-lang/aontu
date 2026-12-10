@@ -5026,6 +5026,148 @@ until the phase that encodes it lands.
    writes its canonical text. No row holds `case` on such a value until
    the engines refuse it, as ruling 128 has them do.
 
+139. **A generator beneath its own place in one arm of a choice.**
+   Raised by #1228 while building ruling 134.
+   `a: {t: {k: {}}} & (pack($.a.t, {x: 1}) | {z: 1})` is `path_cycle`
+   in both engines, whose rule reads every term a place holds, a
+   choice's arms among them. The definition drops the failing arm and
+   keeps `{z: 1}`, so the document is `valid`. **Ruled 2026-12-10 (the
+   project's owner): the document is refused.** A cycle in any arm is
+   the schema's error, as `a: $.a | 1` already is in all three. The
+   definition moves, and both engines stand.
+
+140. **A `match` or an `apply` over its own whole place.** Raised by
+   #1229 while building ruling 134.
+   `a: {t: 1} & match($.a, {t: 1}, {y: 2})` and
+   `a: {t: 1} & apply($.a, {y: 1})` are `path_cycle` in both engines,
+   which read a call's arguments where the call stands. The definition
+   resolves them, though it refuses `pack($.a, {x: 1})` at `a`.
+   **Ruled 2026-12-10 (the project's owner): a cycle.** A call whose
+   argument names its own place is a cycle, as `pack` over its whole
+   place is, and as `%T = match(%T, integer, 1, 2)` is in all three.
+   The definition moves for `match` and `apply`.
+
+141. **A generator's source that holds a member reading beneath its
+   place.** Raised by #1230 while building ruling 134.
+   `a: {t: {y: 1}} & pack({k: $.a.t}, {x: 1})`, and the same source
+   behind a name, `b: {k: $.a.t}` with `pack($.b, {x: 1})`, resolve in
+   the definition, since the source's keys are written out, and wait in
+   both engines (`mapval_no_gen`). **Ruled 2026-12-10 (the project's
+   owner): a cycle.** A source that reads beneath the generator's place
+   anywhere, its members included, is a cycle, as ruling 134 has a
+   source beneath the place. The definition and both engines move.
+
+142. **A path cycle that one result of a `match` the data decides
+   closes.** Raised by #1207 while building ruling 124. With
+   `k: integer`, `x: match($.k, 2, {a: $.y}, {a: 1})` and `y: $.x.a`,
+   the definition refuses the document whatever the data, and both
+   engines wait for it: `invalid` (`path_cycle`) where `k` is 2, and
+   `valid` where it's 1. **Ruled 2026-12-10 (the project's owner): the
+   schema's error.** A cycle that any result the data can take closes
+   is the schema's fault, as one in an arm of a choice is (ruling 139).
+   Both engines move.
+
+143. **How the cycle checks read a `match` the schema settles.** Raised
+   by #1232 while answering the review of ruling 134. Both engines check
+   a document for path cycles before evaluation, and read a `match`
+   there by every result (the alias-cycle rule) or by its subject alone
+   (a generator's source), where the definition reads the result the
+   `match` takes. `a: match(0, 1, $.a, 2)` is `path_cycle` in both
+   engines and `valid` in the definition, and
+   `a: {t: {k: {}}} & pack(match(1, 1, $.a.t, {k: {}}), {x: 1})` waits
+   in both engines and is an `error` in the definition. **Ruled
+   2026-12-10 (the project's owner): by the result it takes.** Both
+   engines move: the first is `valid`, and the second the schema's error
+   once evaluation takes its result. A `keyed` in a generator's source
+   stays as both engines read it, since the definition can't place
+   `key()` there.
+
+144. **A generator in a named `emit` table whose source reads the
+   node.** Raised by #1233 while answering the review of ruling 134.
+   `%R = {match: any, body: [each(.0.items, 1)]}` with
+   `out: emit($.nodes, %R)` is an `error` in the definition and, since
+   ruling 134, `path_cycle` in both engines, which read `.0.items` from
+   the table's own place. Written inline in the `emit`, the same table
+   is `valid` in all three. **Ruled 2026-12-10 (the project's owner):
+   valid, as the inline table is.** A name spells its value. The
+   definition moves, and both engines read a path into the node in a
+   named table from the node, so `%R = {match: any, body: [.0]}` is
+   `valid` too.
+
+145. **A path below a spread's template at the place of a `match` the
+   data decides.** Raised by #1205 while building ruling 124. With
+   `k: integer`, `x: match($.k, 2, {&: {v: 1}, a: {}}, {b: 1})` and
+   `y: $.x.a.zz`, no data can make the path name something, since the
+   template gives `a` only `v`. All three answer `incomplete` with no
+   data, and `invalid` (`no_path`) once the data takes a result.
+   **Ruled 2026-12-10 (the project's owner): as it is.** The
+   conservative reading stands in all three, and nothing moves.
+
+146. **A spread that is a bare path or a name, in a `match` result not
+   taken.** Raised by #1195 while building ruling 123.
+   `x: match(1, 2, {&: $.zz}, 3)`, and the same with `{&: %Nope}`,
+   `{&: .b}` or `[&: $.zz]` as the result not taken, is an `error` in
+   the definition, which holds the spread to ruling 107, and `valid` in
+   both engines, which don't read a spread there. Outside a selection,
+   both engines also admit `x: [&: $.zz]`, where the map `x: {&: $.zz}`
+   is `no_path` in all three, and an undeclared name in a template no
+   member takes, `x: {&: {v: %Nope}}`, and they leave
+   `x: {&: .b, b: 1}` waiting. **Ruled 2026-12-10 (the project's
+   owner): the engines move.** Both engines hold a bare spread to ruling
+   107 as they hold a generator's template, read a list's bare spread as
+   a map's, and refuse an undeclared name wherever it's written.
+
+147. **`+` over two maps.** Raised by #1204 while building ruling 124.
+   `x: {a: 1} + {d: 2}` waits in all three, as the reference has any
+   pair of operands `+` can't add. A path into it, `y: $.x.d`, waits in
+   both engines and is the schema's `error` in the definition. **Ruled
+   2026-12-10 (the project's owner): no sum, and a path into it is the
+   schema's error.** The `+` waits as before, and a path into it reads
+   nothing, since nothing could ever supply it, as ruling 124 reads such
+   a path. Both engines move for the path.
+
+148. **A relative path as a list's template.** Raised by #1220 while
+   building ruling 129. `a: {&: .x}` is the schema's `error`
+   (`no_path`) in all three, since `.x` names nothing at any member.
+   `a: [&: .x]` is too in the definition, where both engines admit an
+   empty list and refuse each element with `no_path`. **Ruled 2026-12-10
+   (the project's owner): the schema's error, as a map's is.** A
+   template's path that names nothing at every member is the schema's
+   error for a list as for a map. Both engines move.
+
+149. **A hidden member holding a call still to be made.** Raised by
+   #1197 while building ruling 123.
+   `t: hide({k: integer, m: match(.k, 1, 2, 3)})` beside `x: 1` is
+   `valid` in the definition and `incomplete` (`mapval_no_gen` at `$.t`)
+   in both engines, where a kind under `hide()` holds nothing back in
+   all three. **Ruled 2026-12-10 (the project's owner): valid.** A call
+   under `hide()` still to be made is left out, as a kind is. Both
+   engines move.
+
+150. **An empty anchor for `vet`.** Raised by #1225 while building
+   ruling 130. `aontu vet --at ''` anchors at the root in TypeScript, as
+   `--at '$'` does, and reads no anchor in Go, and
+   `aontu jsonschema --at ''` exports the whole document in both.
+   **Ruled 2026-12-10 (the project's owner): no anchor, as Go has it.**
+   TypeScript's `vet` moves, and `--at '$'` stays the way to anchor at
+   the root. **Built 2026-12-10**: TypeScript's `vet` reads an empty
+   `at` as none where it starts, so every reader of the anchor, the
+   command, the library and the MCP server's tool, takes it so. The rows
+   from `vet-at-empty-is-no-anchor` on of `test/spec/vet.tsv` hold an
+   empty anchor, the root and none, which both engines answer.
+
+151. **An anchor inside a disjunction, in `view`.** Raised by #1191
+   while building ruling 122. With
+   `a: *{x: {title: "Worker", n: 3}} | 1`, `view doc --at '$.a.x'` is
+   `no_path` in both engines, where `reaches` takes `$.a.x` as an
+   endpoint and `view graph` draws that node, since an option that names
+   a place walks maps and lists alone. **Ruled 2026-12-10 (the project's
+   owner): the anchor reaches through a choice.** `--at`, `--steps` and
+   `--sets` name a place through a default, and through the arms that
+   hold it, as a node's field reads since ruling 122. `view doc` and
+   `view treemap` keep drawing a choice as one leaf, the model's shape
+   as written. Both engines move.
+
 ## 8. Risks
 
 | Risk | Mitigation |
