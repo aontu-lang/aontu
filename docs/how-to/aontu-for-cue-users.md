@@ -114,7 +114,7 @@ Both answer:
 { "a": 6 }
 ```
 
-The three tables that follow give the rest, one CUE form to a row,
+The four tables that follow give the rest, one CUE form to a row,
 each with the aontu spelling that says the same thing.
 
 ### Kinds and constraints
@@ -231,6 +231,45 @@ as absence, so the default `*0` answers. `self` is a v0.18 form, and
 v0.17.1 refuses it. For more information, see
 [References and paths](../reference-language.md#references-and-paths)
 and [Optional input: `maybe`](../reference-language.md#optional-input-maybe).
+
+### Dates, times, and versions
+
+CUE checks a date, a time, or a duration as a string, with a validator
+from its `time` package. aontu makes a value of a scalar type from the
+text, and the value compares as the calendar and the clock do:
+
+<!-- cue: t1 t1 t3+c16 t5 t4 t7 t6 -->
+| CUE | aontu |
+|---|---|
+| `time.Time` | `format("date-time")` for the string, `datetime` for the instant |
+| `time.Parse(time.RFC3339, "2026-02-28T09:30:00+01:00")` | `datetime("2026-02-28T09:30:00+01:00")` |
+| `time.Format(time.RFC3339Date)`, `time.Format("2006-01-02")` | `date("2026-02-28")`, `format("date")` |
+| `time.Duration & "36h"` | `duration("PT36H")` |
+| `time.Time & <"2026-01-01T00:00:00Z"` | `below(datetime("2026-01-01T00:00:00Z"))` |
+| `time.Split("2026-02-28T09:30:00Z").year` | `at(split("" + datetime("2026-02-28T09:30:00Z"), "-"), 0)` |
+| `"1.10.0" & >="1.9.0"` | `semver("1.10.0") & min(semver("1.9.0"))` |
+
+The answers differ in five places:
+
+<!-- cue: t2 t4 t6 t5 t7 -->
+| Where | aontu | CUE v0.17.1 |
+|---|---|---|
+| A leap second | `a: datetime("2016-12-31T23:59:60Z")` is `{"a":"2016-12-31T23:59:60Z"}` | `time.Time & "2016-12-31T23:59:60Z"` is refused: `invalid time "2016-12-31T23:59:60Z"` |
+| A bound on an instant | `below(datetime("2026-01-01T00:00:00Z"))` admits `datetime("2026-01-01T00:30:00+01:00")`, which is `{"a":"2025-12-31T23:30:00Z"}` | `<"2026-01-01T00:00:00Z"` compares text, and refuses `"2026-01-01T00:30:00+01:00"`: `out of bound <"2026-01-01T00:00:00Z"` |
+| A bound on a version | `semver("1.10.0") & min(semver("1.9.0"))` is `{"a":"1.10.0"}` | `"1.10.0" & >="1.9.0"` compares text, and is refused: `out of bound >="1.9.0"` |
+| A duration | `duration("PT36H")` is `{"a":"P1DT12H"}` | `time.Duration & "36h"` is `{"a":"36h"}` |
+| The year of an instant | the text, `{"a":"2026"}` | a number, `{"a":2026}` |
+
+A `time.Time` string keeps its offset, where a `datetime` is the
+instant, written with `Z` in Coordinated Universal Time.
+`time.Duration` reads Go's form of a duration, and `duration` reads
+RFC 3339's. CUE's standard library has no type for a version, so a
+version in CUE is a string. aontu has no form of CUE's conversions
+between an instant and a number, such as `time.Unix` and
+`time.ToUnix`: a value of these types converts only to its text. For
+more information, see
+[Use dates, times, and durations](use-dates-times-and-durations.md) and
+[Scalar types](../reference-language.md#scalar-types-semver-date-time-datetime-duration).
 
 ## Expect a different answer from the same text
 
