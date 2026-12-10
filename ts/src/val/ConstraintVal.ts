@@ -479,6 +479,13 @@ function stringishLeaf(v: any): boolean {
 }
 
 
+// The length `len` reads: a spelling's code points, or a scalar type's own.
+function sizeOf(v: any): number | undefined {
+  return stringishLeaf(v) ? [...v.peg].length :
+    true === v?.isTyped ? v.kind.size?.(v.peg) : undefined
+}
+
+
 // 'number', 'string', or the name of a scalar type, which orders its own values.
 type Domain = string
 
@@ -1022,10 +1029,11 @@ class ConstraintVal extends FeatureVal {
       peer = peer.withEmpty(ctx)
     }
     if (null != this.count) {
-      if (!stringishLeaf(peer)) {
+      const n = sizeOf(peer)
+      if (undefined === n) {
         return this.fail(ctx, peer)
       }
-      const short = stateRefuser(this.count, countVal([...peer.peg].length))
+      const short = stateRefuser(this.count, countVal(n))
       if (undefined !== short) {
         return this.fail(ctx, peer, short)
       }
@@ -1390,14 +1398,15 @@ class ConstraintVal extends FeatureVal {
       return this.fail(ctx, peer)
     }
 
-    // A scalar type has no length, members or text for other atoms to read.
+    // A scalar type has no members or text for other atoms to read, and a
+    // length only where its entry gives one.
     const typed = scalarType(marker)
     if (undefined !== typed) {
       if (typed.name === this.domain) {
         return this
       }
-      if (null != this.domain || null != this.count || this.uniq ||
-        0 < this.uniqBy.length + this.contains.length) {
+      if (null != this.domain || (null != this.count && undefined === typed.size) ||
+        this.uniq || 0 < this.uniqBy.length + this.contains.length) {
         return this.fail(ctx, peer)
       }
       merged.domain = typed.name
@@ -2142,8 +2151,8 @@ function constraintAdmitsScalar(
     return false
   }
   const count = (g as any).count
-  if (null != count && (!stringishLeaf(scalar) ||
-    !stateAdmits(count, countVal([...scalar.peg].length)))) {
+  const n = sizeOf(scalar)
+  if (null != count && (undefined === n || !stateAdmits(count, countVal(n)))) {
     return false
   }
   const ga: any = g
@@ -2286,7 +2295,8 @@ function stateEmpty(s: ConstraintState): boolean {
   if ('string' === d && s.uniq) {
     return true
   }
-  if (typedDomain(d) && (null != s.count || s.uniq || 0 < s.uniqBy.length)) {
+  if (typedDomain(d) && (s.uniq || 0 < s.uniqBy.length ||
+    (null != s.count && undefined === (scalarType(d) as ScalarType).size))) {
     return true
   }
 

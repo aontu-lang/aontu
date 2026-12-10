@@ -9,7 +9,8 @@ const operand_1 = require("./operand");
 const ScalarKindVal_1 = require("./ScalarKindVal");
 const TypedVal_1 = require("./TypedVal");
 // The call of a scalar type: with no argument the kind, and with text
-// the value the type's grammar reads in it.
+// the value the type's grammar reads in it, or the grammar a second
+// argument names.
 class TypedFuncVal extends FuncBaseVal_1.FuncBaseVal {
     constructor(stype, spec, ctx) {
         super(spec, ctx);
@@ -24,13 +25,23 @@ class TypedFuncVal extends FuncBaseVal_1.FuncBaseVal {
             return this.place(new ScalarKindVal_1.ScalarKindVal({ peg: this.stype }, ctx));
         }
         const arg = (0, operand_1.operandOf)(args[0]);
-        if (true === arg.isNil || (true === arg.isTyped && this.stype === arg.kind)) {
+        const name = (0, operand_1.operandOf)(args[1]);
+        if (true === arg.isNil || true === name?.isNil) {
+            return true === arg.isNil ? arg : name;
+        }
+        if (undefined !== name && true !== name.isString) {
+            return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this);
+        }
+        if (undefined !== name && !this.stype.encodings.includes(name.peg)) {
+            return (0, err_1.makeNilErr)(ctx, 'encode_name', this);
+        }
+        if (true === arg.isTyped && this.stype === arg.kind) {
             return arg;
         }
         if (true !== arg.isString) {
             return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this);
         }
-        const [text, why] = (0, scalartype_1.readScalar)(this.stype, arg.peg);
+        const [text, why] = (0, scalartype_1.readScalar)(this.stype, arg.peg, name?.peg);
         return this.place(undefined === text ?
             (0, err_1.makeNilErr)(ctx, 'scalar_text', this, arg, undefined, { type: this.stype.name, reason: why }) :
             new TypedVal_1.TypedVal({ peg: text, kind: this.stype }, ctx));

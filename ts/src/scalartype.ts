@@ -6,6 +6,7 @@
 
 import type { Grammar } from './formatgrammar'
 import { formatOf, grammarWhy } from './formatgrammar'
+import { ENCODE_NAMES, decodeBytes, encodeBytes } from './encode'
 import { cmpDigits } from './val/numcmp'
 
 
@@ -16,11 +17,15 @@ type Reading = [string, undefined] | [undefined, string]
 type ScalarType = {
   name: string
   grammar: string
-  canon: (text: string) => Reading
+  canon: (text: string, grammar: string) => Reading
   order: (a: string, b: string) => number
   // Whether `order` places the pair by value. Absent, it places every
   // pair; present, `order` is a total order extending the partial one.
   ordered?: (a: string, b: string) => boolean
+  // The grammars a second argument of the call may name in place of `grammar`.
+  encodings?: string[]
+  // The length `len` reads in a value. Absent, a value has none.
+  size?: (text: string) => number
 }
 
 
@@ -306,10 +311,40 @@ const DURATION: ScalarType = {
 }
 
 
-const SCALAR_TYPES: ScalarType[] = [SEMVER, DATE, TIME, DATETIME, DURATION]
+// The bytes of a canonical text, which is standard base64 whatever the call read.
+function canonBytes(text: string): number[] {
+  return decodeBytes(text, 'base64') as number[]
+}
 
 
-const grammars = new Map<ScalarType, Grammar[]>()
+// Byte by byte, unsigned, a prefix first.
+function bytesOrder(a: string, b: string): number {
+  const x = canonBytes(a)
+  const y = canonBytes(b)
+  for (let i = 0; i < x.length && i < y.length; i++) {
+    if (x[i] !== y[i]) {
+      return x[i] < y[i] ? -1 : 1
+    }
+  }
+  return Math.sign(x.length - y.length)
+}
+
+
+const BYTES: ScalarType = {
+  name: 'bytes',
+  grammar: 'base64',
+  canon: (text: string, grammar: string) =>
+    [encodeBytes(decodeBytes(text, grammar) as number[], 'base64'), undefined],
+  order: bytesOrder,
+  encodings: ENCODE_NAMES,
+  size: (text: string) => canonBytes(text).length,
+}
+
+
+const SCALAR_TYPES: ScalarType[] = [SEMVER, DATE, TIME, DATETIME, DURATION, BYTES]
+
+
+const grammars = new Map<string, Grammar[]>()
 
 
 // The type of a kind marker, or of a type's name.
@@ -319,14 +354,14 @@ function scalarType(marker: any): ScalarType | undefined {
 
 
 // The canonical text of the value, or why there is none.
-function readScalar(t: ScalarType, text: string): Reading {
-  let gs = grammars.get(t)
+function readScalar(t: ScalarType, text: string, grammar: string = t.grammar): Reading {
+  let gs = grammars.get(grammar)
   if (undefined === gs) {
-    gs = formatOf(t.grammar)[0]?.gs as Grammar[]
-    grammars.set(t, gs)
+    gs = formatOf(grammar)[0]?.gs as Grammar[]
+    grammars.set(grammar, gs)
   }
   const why = grammarWhy(gs, text)
-  return undefined === why ? t.canon(text) : [undefined, why]
+  return undefined === why ? t.canon(text, grammar) : [undefined, why]
 } /* node:coverage ignore next 9 */
 
 

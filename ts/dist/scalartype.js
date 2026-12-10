@@ -5,6 +5,7 @@ exports.SCALAR_TYPES = void 0;
 exports.readScalar = readScalar;
 exports.scalarType = scalarType;
 const formatgrammar_1 = require("./formatgrammar");
+const encode_1 = require("./encode");
 const numcmp_1 = require("./val/numcmp");
 const DIGITS = /^[0-9]+$/;
 // An identifier of digits is numeric, and below any other.
@@ -238,7 +239,30 @@ const DURATION = {
     order: durationOrder,
     ordered: durationOrdered,
 };
-const SCALAR_TYPES = [SEMVER, DATE, TIME, DATETIME, DURATION];
+// The bytes of a canonical text, which is standard base64 whatever the call read.
+function canonBytes(text) {
+    return (0, encode_1.decodeBytes)(text, 'base64');
+}
+// Byte by byte, unsigned, a prefix first.
+function bytesOrder(a, b) {
+    const x = canonBytes(a);
+    const y = canonBytes(b);
+    for (let i = 0; i < x.length && i < y.length; i++) {
+        if (x[i] !== y[i]) {
+            return x[i] < y[i] ? -1 : 1;
+        }
+    }
+    return Math.sign(x.length - y.length);
+}
+const BYTES = {
+    name: 'bytes',
+    grammar: 'base64',
+    canon: (text, grammar) => [(0, encode_1.encodeBytes)((0, encode_1.decodeBytes)(text, grammar), 'base64'), undefined],
+    order: bytesOrder,
+    encodings: encode_1.ENCODE_NAMES,
+    size: (text) => canonBytes(text).length,
+};
+const SCALAR_TYPES = [SEMVER, DATE, TIME, DATETIME, DURATION, BYTES];
 exports.SCALAR_TYPES = SCALAR_TYPES;
 const grammars = new Map();
 // The type of a kind marker, or of a type's name.
@@ -246,13 +270,13 @@ function scalarType(marker) {
     return SCALAR_TYPES.find((t) => marker === t || marker === t.name);
 }
 // The canonical text of the value, or why there is none.
-function readScalar(t, text) {
-    let gs = grammars.get(t);
+function readScalar(t, text, grammar = t.grammar) {
+    let gs = grammars.get(grammar);
     if (undefined === gs) {
-        gs = (0, formatgrammar_1.formatOf)(t.grammar)[0]?.gs;
-        grammars.set(t, gs);
+        gs = (0, formatgrammar_1.formatOf)(grammar)[0]?.gs;
+        grammars.set(grammar, gs);
     }
     const why = (0, formatgrammar_1.grammarWhy)(gs, text);
-    return undefined === why ? t.canon(text) : [undefined, why];
+    return undefined === why ? t.canon(text, grammar) : [undefined, why];
 } /* node:coverage ignore next 9 */
 //# sourceMappingURL=scalartype.js.map

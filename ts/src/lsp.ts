@@ -741,8 +741,8 @@ const COMPLETION_VARIABLE = 6
 const COMPLETION_KEYWORD = 14
 
 const BUILTIN_FUNCS = [
-  'abnf', 'above', 'acyclic', 'add', 'apply', 'at', 'below', 'close', 'contains', 'content', 'copy',
-  'copyfiles', 'date', 'datetime', 'decode', 'deprecate',
+  'abnf', 'above', 'acyclic', 'add', 'apply', 'at', 'below', 'bytes', 'close', 'contains', 'content',
+  'copy', 'copyfiles', 'date', 'datetime', 'decode', 'deprecate',
   'div', 'duration',
   'each', 'emit', 'empty', 'encode', 'esc',
   'file', 'filter', 'folder', 'format', 'fragment', 'gen', 'greatest',
