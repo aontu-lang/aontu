@@ -2880,6 +2880,25 @@ baseline is 0.77, and ST1 moves `VERSION` to 0.77.0.
 Ruling 129, under "The rulings after ST1", closes LV2 by ruling 122
 and has LV3 to LV5 built now, against the empty table.
 
+Progress on 2026-12-10, LV3 to LV5. Built in both engines by ruling
+129. `aontu upgrade [-w|-l|--check|-d] <file>...` gives each `%aontu`
+a file declares the engine's version, inside the quotes it was written
+in, keeping the map's other fields, and gives a file that declares
+none `%aontu = version: "0.77"` on a line of its own after the comment
+block that opens it, or as the first entry of a file that is one map
+in braces (`upgrade` in `ts/src/upgrade.ts`, `(*Aontu).Upgrade` in
+`go/upgrade.go`). A newer file is refused as `version_newer`, a
+malformed declaration as `version_form`, and a file whose top level
+is not a map with the new code `version_place`; includes are not
+followed, and with LV2's table empty the rewriting of forms is the
+identity. The verb's options and exit codes are `fmt`'s, less
+`--trust`, `--var` and `--format`. Rows in `test/spec/upgrade.tsv`,
+under the modes `upgrade` and `upgrade-refuse`. LV4's rule is
+`docs/contributing/language-changes.md`, its boundary confirmed by
+ruling 130; LV5 is the reference's section on `%aontu`,
+`docs/how-to/upgrade-a-file.md` and the row of the guide for CUE
+users. The handover lists the other choices settled in the building.
+
 ## Part 10: more scalar types
 
 [#886](https://github.com/aontu-lang/aontu/issues/886) asks for more
@@ -3004,6 +3023,33 @@ Ruling 128 takes a string's output options away from a scalar type,
 as the definition has it already; the engines follow it next. The
 choices settled in the building are listed in the handover under
 "ST1 and ST3, as built".
+Ruling 128 is built in both engines: every type of the registry takes
+one family of output options, `Typed` in the bundled model
+`aontu:gen`, which holds `custom` alone (`genFamily` in
+`ts/src/genrec.ts` and `go/genrec.go`), so a type the registry gains
+later takes it too.
+
+Progress on 2026-12-10, ST2. `date`, `time`, `datetime` and
+`duration` are built in both engines, entries of the registry read by
+the RFC 3339 grammars under `grammar/format/`. An entry's canon may
+now refuse, with the reason `scalar_text` carries, and an entry may
+hold a partial order beside its total one. A time and a datetime are
+written as their instant in UTC, with `Z`, a fraction without its
+trailing zeros and the leap second kept; a duration is XML Schema's
+pair of months and seconds, so `PT60M` is `PT1H` and `P1W` is `P7D`,
+while `P1M` and `P30D` are two values. Durations are ordered
+pointwise, one at most another when it is no longer from the start of
+any month, counted over the 400-year cycle, and totally by the mean
+length; a bound admits only what the order places inside it, a meet
+keeps every bound on a side that no placed bound is tighter than, and
+`sort`, `least` and `greatest` refuse a pair the order can't place.
+`format()` reads the same grammars under JSON Schema's names, and the
+JSON Schema export writes them. Rows in `test/spec/date.tsv`,
+`time.tsv`, `datetime.tsv` and `duration.tsv`, 572 in all. Rulings
+131 to 133 confirm the instant, the months and seconds, and the order.
+The definition's side follows, from the engines' account of what it
+must model. The handover lists the other choices settled in the
+building.
 
 ### Questions for the ruling on part 10
 
@@ -3701,6 +3747,46 @@ on 2026-12-10 in one question dialog.
     versions, a how-to on upgrading a file and the row of the guide for
     CUE users. The other choice deferred part 9 to the first change of
     meaning after 0.77.
+
+Progress on 2026-12-10. Rulings 126, 128 and 129 are built in both
+engines: findings 25 to 29 as the handover records under each, and
+ruling 128 and LV3 to LV5 as the progress notes of parts 9 and 10
+say. Ruling 127 is being built.
+
+## The rulings after LV3 and ST2
+
+Put to the maintainer on 2026-12-10, from the choices that LV3 to LV5
+and ST2 settled in the building, and ruled the same day in one
+question dialog. The other choices those builds settled are listed in
+the handover.
+
+130. **LV4's boundary.** Ruled: an engine fixed to answer as the
+    definition already says is a defect fix, landing with rows and a
+    line in the changelog but no entry in the table and no change of
+    version; `VERSION` moves with the first change that gives a minor
+    release a meaning. The other choice gave every fix that changes an
+    answer an entry, so a file stating an older version kept a
+    defective answer.
+131. **An offset in a time or a datetime** (ST2). Ruled: a value is
+    its instant in UTC, so `datetime("2024-03-01T00:30:00+01:00")` is
+    `datetime("2024-02-29T23:30:00Z")`, two spellings of one instant
+    are one value, and equality, the bounds and `sort` agree; an
+    instant whose date in UTC leaves the years 0000 to 9999 is
+    `scalar_text`. The other choice kept the offset as written, so two
+    spellings of one instant were unequal values.
+132. **What a duration is** (ST2). Ruled: XML Schema 1.1's months and
+    seconds, a year being twelve months and a day 24 hours, so `PT60M`
+    is `PT1H`, `P1W` is `P7D` and `P1D` is `PT24H`, while `P1M` and
+    `P30D` are two values; the canonical text has no weeks, and zero
+    is `PT0S`. The other choice kept days a third count, so `P1D` and
+    `PT24H` were unequal and unordered.
+133. **The order of durations** (ST2). Ruled: one duration is at most
+    another when it is no longer from the start of any month, counted
+    exactly over the 400-year cycle, so `min(duration("P28D"))` admits
+    `P1M`, and `P1M` is unordered with `P29D` and `P30D`; a bound
+    admits only what the order places inside it, and `sort` refuses two
+    values it can't place. The other choice compared from XML Schema's
+    four fixed starts, leaving `P28D` and `P1M` unordered.
 
 ## Where the plan meets the decision records
 
