@@ -457,7 +457,8 @@ out: filter($.xs, { a:above(.b) })
 ## Look a value up by a field of the member
 
 `at` takes a computed key. A key read from the member looks a record up
-in another map, and a further key steps into that record:
+in another map, and a further key steps into that record. The key
+`email` is written in quotes, since a bare `email` is the kind:
 
 <!-- test: quote test/cue/k19.cue -->
 ```cue
@@ -469,7 +470,7 @@ out: {for k, s in svc {(k): teams[s.team].email}}
 ```aontu
 teams: { core: { email:"core@x" tier:1 } web: { email:"web@x" tier:2 } }
 svc: { a:team:core b:team:web c:team:core }
-out: pack($.svc, at($.teams, at(_, team), email))
+out: pack($.svc, at($.teams, at(_, team), "email"))
 ```
 
 ```json

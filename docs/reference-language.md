@@ -56,12 +56,17 @@ the [Explanation](explanation.md).
 - [First-class paths: `path(p?)`](#first-class-paths-pathp)
 - [Checked links: `relate(t?)`](#checked-links-relatet)
   - [Declared relations](#declared-relations)
-- [Scalar types: `semver` `date` `time` `datetime` `duration`](#scalar-types-semver-date-time-datetime-duration)
+- [Scalar types: `semver` `date` `time` `datetime` `duration` `uuid` `uri` `ipv4` `ipv6` `email`](#scalar-types-semver-date-time-datetime-duration-uuid-uri-ipv4-ipv6-email)
   - [Versions: `semver`](#versions-semver)
   - [Calendar dates: `date`](#calendar-dates-date)
   - [Times of day: `time`](#times-of-day-time)
   - [Instants: `datetime`](#instants-datetime)
   - [Lengths of time: `duration`](#lengths-of-time-duration)
+  - [UUIDs: `uuid`](#uuids-uuid)
+  - [URIs: `uri`](#uris-uri)
+  - [IPv4 addresses: `ipv4`](#ipv4-addresses-ipv4)
+  - [IPv6 addresses: `ipv6`](#ipv6-addresses-ipv6)
+  - [Mailboxes: `email`](#mailboxes-email)
 - [Marks: `type` and `hide`](#marks-type-and-hide)
 - [Annotations: `meta`](#annotations-meta)
 - [Closed values: `close` / `open`](#closed-values-close--open)
@@ -248,6 +253,11 @@ A bare kind name is a *type*: the set of all scalars of that kind.
 | `time`       | a time of day in UTC, which is its own kind and not a string: see [Times of day](#times-of-day-time) |
 | `datetime`   | an instant, which is its own kind and not a string: see [Instants](#instants-datetime) |
 | `duration`   | a length of time, which is its own kind and not a string: see [Lengths of time](#lengths-of-time-duration) |
+| `uuid`       | a UUID, which is its own kind and not a string: see [UUIDs](#uuids-uuid) |
+| `uri`        | an absolute URI, which is its own kind and not a string: see [URIs](#uris-uri) |
+| `ipv4`       | an IPv4 address, which is its own kind and not a string: see [IPv4 addresses](#ipv4-addresses-ipv4) |
+| `ipv6`       | an IPv6 address, which is its own kind and not a string: see [IPv6 addresses](#ipv6-addresses-ipv6) |
+| `email`      | a mailbox, which is its own kind and not a string: see [Mailboxes](#mailboxes-email) |
 | `map`        | any map: see [Container kinds](#container-kinds-map-and-list) |
 | `list`       | any list: see [Container kinds](#container-kinds-map-and-list) |
 | `constraint` | a constraint rather than a value: see [The type of constraints](#the-type-of-constraints-constraint) |
@@ -258,6 +268,20 @@ its type. Every keyword is a type only where a value is written. As a
 key (`map: 1`) it is a key, and a reference can name that key
 (`$.a.map`, `.path`). Quote a keyword to write it as a string
 (`kind: "map"`).
+
+A name that a call takes is written where a value is written, so a
+keyword there is the kind, not the name. Where the keyword spells a
+name the call would take, the call refuses it as `name_kind`, and the
+name is written in quotes: `esc(s, "uri")` escapes for a URI,
+`pick(rows, "date")` reads each row's key `date`, and
+`format("email")` checks a string by the `email` grammar. The names are
+the variant of `esc` and `usc` and the `esc` of an `emit` template, the
+format of `format`, the key of `pick`, `sort` and `unique`, the relation
+`inverse` mirrors, and each key after the first argument of `at`. A
+word that is no keyword is still a name where it is written bare, so
+`esc(s, xml)` and `format(base64)` keep their meaning. Both language
+servers offer the quotes as a quick fix: see
+[The language server](lsp.md#what-it-does).
 
 ### The empty string: `empty()`
 
@@ -3527,9 +3551,9 @@ Compile an RFC 5234 ABNF grammar and answer its source, so a parser is an ordina
 
 Example: `G: abnf("v = 1*DIGIT")`
 
-### `above(n: number|string|semver|date|time|datetime|duration) : constraint`
+### `above(n: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email) : constraint`
 
-Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration), to be strictly greater than a bound. See [bounds](#the-constraint-algebra).
+Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration-uuid-uri-ipv4-ipv6-email), to be strictly greater than a bound. See [bounds](#the-constraint-algebra).
 
 Example: `integer & above(0)`
 
@@ -3557,9 +3581,9 @@ Read the member of a map at a key, or of a list at a position, as a path step re
 
 Example: `at([a, b, c], -1)` → `"c"`
 
-### `below(n: number|string|semver|date|time|datetime|duration) : constraint`
+### `below(n: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email) : constraint`
 
-Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration), to be strictly less than a bound. See [bounds](#the-constraint-algebra).
+Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration-uuid-uri-ipv4-ipv6-email), to be strictly less than a bound. See [bounds](#the-constraint-algebra).
 
 Example: `integer & below(10)`
 
@@ -3608,13 +3632,13 @@ Example: `copyfiles("assets")`
 
 ### `date(s?: string|date) : date`
 
-Read the text `s` as a `date` value, an RFC 3339 `full-date`. With no argument, the `date` **kind**. See [Calendar dates](#calendar-dates-date].
+Read the text `s` as a `date` value, an RFC 3339 `full-date`. With no argument, the `date` **kind**. See [Calendar dates](#calendar-dates-date).
 
 Example: `v: date("2024-02-29")` generates `"2024-02-29"`, and `v: date` is the kind
 
 ### `datetime(s?: string|datetime) : datetime`
 
-Read the text `s` as a `datetime` value, an RFC 3339 `date-time`, which is the instant it names, written in UTC. With no argument, the `datetime` **kind**. See [Instants](#instants-datetime].
+Read the text `s` as a `datetime` value, an RFC 3339 `date-time`, which is the instant it names, written in UTC. With no argument, the `datetime` **kind**. See [Instants](#instants-datetime).
 
 Example: `v: datetime("2026-03-01T09:00:00+01:00")` generates `"2026-03-01T08:00:00Z"`
 
@@ -3638,7 +3662,7 @@ Example: `div(7, 2)` → `3`
 
 ### `duration(s?: string|duration) : duration`
 
-Read the text `s` as a `duration` value, an RFC 3339 `duration`, which is a number of months and a number of seconds. With no argument, the `duration` **kind**. See [Lengths of time](#lengths-of-time-duration].
+Read the text `s` as a `duration` value, an RFC 3339 `duration`, which is a number of months and a number of seconds. With no argument, the `duration` **kind**. See [Lengths of time](#lengths-of-time-duration).
 
 Example: `v: duration("PT36H")` generates `"P1DT12H"`
 
@@ -3647,6 +3671,12 @@ Example: `v: duration("PT36H")` generates `"P1DT12H"`
 Construct one list element per source child by instantiating a template with `_` bound to that child. See [form](#each-the-order-preserving-map).
 
 Example: `each([a, b], upper(_))` → `["A", "B"]`
+
+### `email(s?: string|email) : email`
+
+Read the text `s` as an `email` value, a mailbox by RFC 5321, whose domain is written in lower case. With no argument, the `email` **kind**. See [Mailboxes](#mailboxes-email).
+
+Example: `v: email("Joe@EXAMPLE.com")` generates `"Joe@example.com"`
 
 ### `emit(s: map|list, template t: map|list) : list`
 
@@ -3717,9 +3747,9 @@ Say how the value this meets is written where the document is generated. The rec
 
 Example: `price: 3.14159 & gen({ significant:2 })` generates `3.1`; `link: path($.a.b) & gen("key")` generates `"b"`; `name: "ada" & gen({ custom:upper(_) })` generates `"ADA"`
 
-### `greatest(d: map|list) : number|semver|date|time|datetime|duration`
+### `greatest(d: map|list) : number|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email`
 
-Return the greatest numeric member, preserving its kind, or the greatest of a collection of values of one [scalar type](#scalar-types-semver-date-time-datetime-duration). An empty collection is refused. See [aggregates](#aggregating-sum-least-greatest).
+Return the greatest numeric member, preserving its kind, or the greatest of a collection of values of one [scalar type](#scalar-types-semver-date-time-datetime-duration-uuid-uri-ipv4-ipv6-email). An empty collection is refused. See [aggregates](#aggregating-sum-least-greatest).
 
 Example: `greatest([2, 7, 4])` → `7`
 
@@ -3754,6 +3784,18 @@ Require every edge of a declared relation to have a corresponding edge under the
 
 Example: `relate() & inverse(usedBy)`
 
+### `ipv4(s?: string|ipv4) : ipv4`
+
+Read the text `s` as an `ipv4` value, an IPv4 address in dotted-quad form. With no argument, the `ipv4` **kind**. See [IPv4 addresses](#ipv4-addresses-ipv4).
+
+Example: `v: ipv4("192.0.2.1")` generates `"192.0.2.1"`
+
+### `ipv6(s?: string|ipv6) : ipv6`
+
+Read the text `s` as an `ipv6` value, an IPv6 address, written as RFC 5952 recommends. With no argument, the `ipv6` **kind**. See [IPv6 addresses](#ipv6-addresses-ipv6).
+
+Example: `v: ipv6("2001:DB8:0:0:0:0:0:1")` generates `"2001:db8::1"`
+
 ### `join(d: map|list, sep?: string) : string`
 
 Join collection members as text, with an optional separator. See [join](#folding-to-a-string-join).
@@ -3778,9 +3820,9 @@ Example: `{ &: keyed(re("^env_"), string), env_name: prod }` holds `env_name` to
 
 The definition gives its meaning by `Val.keyedCall` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean).
 
-### `least(d: map|list) : number|semver|date|time|datetime|duration`
+### `least(d: map|list) : number|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email`
 
-Return the least numeric member, preserving its kind, or the least of a collection of values of one [scalar type](#scalar-types-semver-date-time-datetime-duration). An empty collection is refused. See [aggregates](#aggregating-sum-least-greatest).
+Return the least numeric member, preserving its kind, or the least of a collection of values of one [scalar type](#scalar-types-semver-date-time-datetime-duration-uuid-uri-ipv4-ipv6-email). An empty collection is refused. See [aggregates](#aggregating-sum-least-greatest).
 
 Example: `least([2, 7, 4])` → `2`
 
@@ -3819,9 +3861,9 @@ The result of the first pattern `v` already satisfies; a trailing argument is th
 
 Example: `size: match($.tier, small, {cpu:1}, {cpu:2})`
 
-### `max(n: number|string|semver|date|time|datetime|duration) : constraint`
+### `max(n: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email) : constraint`
 
-Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration), to be at most the bound. See [bounds](#the-constraint-algebra).
+Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration-uuid-uri-ipv4-ipv6-email), to be at most the bound. See [bounds](#the-constraint-algebra).
 
 Example: `integer & max(10)`
 
@@ -3837,9 +3879,9 @@ Annotate `v` with the records `r`, each a map of concrete data under any keys; i
 
 Example: `port: meta(*8080|integer, {title: "Port"})`
 
-### `min(n: number|string|semver|date|time|datetime|duration) : constraint`
+### `min(n: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email) : constraint`
 
-Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration), to be at least the bound. See [bounds](#the-constraint-algebra).
+Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration-uuid-uri-ipv4-ipv6-email), to be at least the bound. See [bounds](#the-constraint-algebra).
 
 Example: `integer & min(0)`
 
@@ -3875,9 +3917,9 @@ Hold the settled value to the admission trial of `c`, with an author-supplied fa
 
 Example: `must(min(1), "must be positive")`
 
-### `neq(...vals: number|string|semver|date|time|datetime|duration) : constraint`
+### `neq(...vals: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email) : constraint`
 
-Exclude the listed numeric or string values, or values of a [scalar type](#scalar-types-semver-date-time-datetime-duration). See [constraint atoms](#the-constraint-algebra).
+Exclude the listed numeric or string values, or values of a [scalar type](#scalar-types-semver-date-time-datetime-duration-uuid-uri-ipv4-ipv6-email). See [constraint atoms](#the-constraint-algebra).
 
 Example: `string & neq("reserved")`
 
@@ -4034,7 +4076,7 @@ Example: `super(1)` → `integer`, `super(integer)` → `number`, `super({a:1})`
 
 ### `time(s?: string|time) : time`
 
-Read the text `s` as a `time` value, an RFC 3339 `full-time`, which is the time of day it names, written in UTC. With no argument, the `time` **kind**. See [Times of day](#times-of-day-time].
+Read the text `s` as a `time` value, an RFC 3339 `full-time`, which is the time of day it names, written in UTC. With no argument, the `time` **kind**. See [Times of day](#times-of-day-time).
 
 Example: `v: time("09:30:00+01:00")` generates `"08:30:00Z"`
 
@@ -4070,11 +4112,23 @@ Uppercase a string, or a run of it; **ceiling** of a number, keeping the argumen
 
 Example: `upper(abc)`→`"ABC"`, `upper("foo",0,1)`→`"Foo"`, `upper("foo",1)`→`"fOO"`, `upper("foo",-1,2)`→`"FOo"`, `upper(1.1)`→ float `2`
 
+### `uri(s?: string|uri) : uri`
+
+Read the text `s` as a `uri` value, an absolute URI by RFC 3986, written as its section 6.2.2 normalises it. With no argument, the `uri` **kind**. See [URIs](#uris-uri).
+
+Example: `v: uri("HTTPS://Example.COM/a/../b")` generates `"https://example.com/b"`
+
 ### `usc(s: string, variant?: string) : string`
 
 Decode text escaped with the named convention, refusing malformed input. See [escaping](#escs-variant-and-uscs-variant).
 
 Example: `usc(esc("<a>", xml), xml)` → `"<a>"`
+
+### `uuid(s?: string|uuid) : uuid`
+
+Read the text `s` as a `uuid` value, a UUID in RFC 9562's string form, written in lower case. With no argument, the `uuid` **kind**. See [UUIDs](#uuids-uuid).
+
+Example: `v: uuid("F47AC10B-58CC-4372-A567-0E02B2C3D479")` generates `"f47ac10b-58cc-4372-a567-0e02b2c3d479"`
 
 ### `when(trial c: any, trial t: any, trial e?: any) : constraint`
 
@@ -4374,14 +4428,15 @@ key `k` spells, and in a list, the member at the index it spells. More
 keys step further, so `at(d, a, b)` is `at(at(d, a), b)`. Each key is
 read as its value, so it can be computed, and that is what a written
 path can't do: `at(_, port)` is a field of the member a template is
-made for, and `at($.teams, at(_, team), email)` looks a record up by a
-field of that member.
+made for, and `at($.teams, at(_, team), "email")` looks a record up by a
+field of that member. The key `email` is written in quotes, since the
+bare word is the kind (see [Scalar kinds](#scalar-kinds-types)).
 
 ```aontu
 svc: { a: { port:1 team:core } b: { port:2 team:web } }
 teams: { core:email:"core@x" web:email:"web@x" }
 ports: pack($.svc, at(_, port))
-owners: pack($.svc, at($.teams, at(_, team), email))
+owners: pack($.svc, at($.teams, at(_, team), "email"))
 ```
 
 ```json
@@ -4837,7 +4892,7 @@ $ echo 'a: sort([{k:1,v:"a"}, {k:1,v:"b"}, {k:0,v:"c"}], k, desc)' | aontu -c
 **Numbers and text have one order each.** Numbers compare through the
 exact comparator, never through binary64, so a bigdecimal and an
 integer in one bag order by their values. Text compares by code point.
-A [scalar type](#scalar-types-semver-date-time-datetime-duration) has an order of its own, so a bag
+A [scalar type](#scalar-types-semver-date-time-datetime-duration-uuid-uri-ipv4-ipv6-email) has an order of its own, so a bag
 of `semver` values sorts by precedence, and a bag of `datetime` values
 by instant. A bag that mixes these, or that holds a boolean, a null or a
 container, has no order to be put in and is refused (`sort_domain`). So
@@ -5092,7 +5147,7 @@ plain: esc("plain text")
 inner: esc("it\'s", sq)
 table: esc("o\'brien", sql)
 markup: esc("x < y & z", xml)
-address: esc("a b/c", uri)
+address: esc("a b/c", "uri")
 pattern: esc("a.b", regex)
 ```
 
@@ -5105,7 +5160,8 @@ pattern: esc("a.b", regex)
 what makes it cheap enough to do by default. An unknown variant is
 refused at the call (`esc_variant`) rather than passed through, so a new
 convention arrives by name rather than by a silent change in what an
-existing one does.
+existing one does. The variant `uri` is written in quotes, since the
+bare word `uri` is the kind: `esc(s, uri)` refuses as `name_kind`.
 
 **`usc` is the left inverse, and it is partial.** `usc(esc(s))` is `s`
 for every `s` and every convention. The other direction does not hold:
@@ -6124,10 +6180,10 @@ For the working recipes see
 with its checks, is [use-cases/12-relations](../use-cases/12-relations/).
 
 
-## Scalar types: `semver` `date` `time` `datetime` `duration`
+## Scalar types: `semver` `date` `time` `datetime` `duration` `uuid` `uri` `ipv4` `ipv6` `email`
 
 A scalar type is a kind of its own whose values a grammar reads from
-text. There are five:
+text. There are ten:
 
 | Type | A value is | Its grammar |
 |------|------------|-------------|
@@ -6136,6 +6192,11 @@ text. There are five:
 | `time` | a time of day, RFC 3339's `full-time` | `grammar/format/time/` |
 | `datetime` | an instant, RFC 3339's `date-time` | `grammar/format/date-time/` |
 | `duration` | a length of time, RFC 3339's `duration` | `grammar/format/duration.abnf` |
+| `uuid` | a UUID, RFC 9562's string form | `grammar/format/uuid.abnf` |
+| `uri` | an absolute URI, RFC 3986's `URI` | `grammar/format/uri.abnf` |
+| `ipv4` | an IPv4 address, RFC 2673's dotted quad | `grammar/format/ipv4.abnf` |
+| `ipv6` | an IPv6 address, RFC 4291's text form | `grammar/format/ipv6.abnf` |
+| `email` | a mailbox, RFC 5321's `Mailbox` | `grammar/format/email.abnf` |
 
 Each type has a call of its own name, which makes a value from text.
 The call is the literal form of the kind, so canon writes the call
@@ -6162,8 +6223,10 @@ under `string`, and no two of them meet: `date & datetime` refuses as
 `date & "2026-02-28"` refuses as `no_scalar_unify`, and
 `date("2026-02-28") & "2026-02-28"` refuses as `scalar_kind`. A string
 in data is checked by `format`, which reads the same grammar under the
-format's name: `format("semver")`, `format("date")`, `format("time")`,
-`format("date-time")` and `format("duration")`.
+format's name: `format("date-time")` for a `datetime`, and the type's
+own name for each of the others, such as `format("uuid")`. The name is
+written in quotes, since the bare word is the kind: `format(uuid)`
+refuses as `name_kind`.
 
 Two values of a type are equal when their canonical texts are equal,
 and two that differ refuse as `scalar_value`. Each type orders its
@@ -6191,9 +6254,16 @@ a value as its text, as they read a path.
 
 `aontu jsonschema` writes a value as its text in `const`. It writes the
 kind as `"type": "string"` and records a loss, because JSON Schema has
-no such type. For a `date`, a `time`, a `datetime` and a `duration` the
-schema also names the format, which a validator checks only when it is
-asked to. A bound is dropped, with a recorded loss.
+no such type. For every type but `semver` the schema also names the
+format, which a validator checks only when it is asked to. A bound is
+dropped, with a recorded loss.
+
+A scalar type takes no [output option](#the-standard-options) but
+`custom`. Its value always generates its canonical text, so
+`semver("1.0.0-rc.1") & gen({ case:"upper" })` refuses as `gen_option`.
+A `custom` expression still writes the output:
+`semver("1.0.0-rc.1") & gen({ custom:upper(_) })` generates
+`"1.0.0-RC.1"`.
 
 ### Versions: `semver`
 
@@ -6332,12 +6402,140 @@ Two durations can be as long as each other from every start, and still
 differ: 400 years and 146097 days. Each is at most and at least the
 other, neither is below the other, and the two are not equal.
 
-A scalar type takes no [output option](#the-standard-options) but
-`custom`. Its value always generates its canonical text, so
-`semver("1.0.0-rc.1") & gen({ case:"upper" })` refuses as `gen_option`.
-A `custom` expression still writes the output:
-`semver("1.0.0-rc.1") & gen({ custom:upper(_) })` generates
-`"1.0.0-RC.1"`.
+### UUIDs: `uuid`
+
+`uuid(s)` reads a UUID in the string form of RFC 9562, section 4: 32
+hex digits in groups of 8, 4, 4, 4 and 12, joined by hyphens. Every
+version and variant is read, and so are the nil and the max UUID.
+Braces, a `urn:uuid:` prefix and the digits without their hyphens are
+`scalar_text`. A UUID is its 128 bits, and its canonical text writes the
+hex digits in lower case, as the RFC asks of output:
+
+```aontu
+a: uuid("F47AC10B-58CC-4372-A567-0E02B2C3D479")
+```
+
+```json
+{ "a": "f47ac10b-58cc-4372-a567-0e02b2c3d479" }
+```
+
+Two UUIDs order by their canonical text, which is their order as
+128-bit numbers.
+
+### URIs: `uri`
+
+`uri(s)` reads an absolute URI, RFC 3986's `URI` (section 3): a scheme,
+a colon, a hierarchical part, and an optional query and fragment, in
+ASCII. A relative reference, such as `/a/b`, is `scalar_text`, and
+`format("uri-reference")` checks a string that may be one. An IPv6 host
+is read without a zone.
+
+The canonical text is the URI normalised by RFC 3986 section 6.2.2,
+which holds for every scheme:
+
+- The scheme and the host are written in lower case, and an IPv6 host as
+  the `ipv6` type writes it.
+- A percent-encoded unreserved character is decoded, and every other
+  percent-encoding is written with upper case hex digits.
+- The dot segments of a path that begins with `/` are removed, as
+  section 5.2.4 removes them. A path with no authority that would then
+  begin with `//` is written with `/.` before it, so the text is still
+  a URI.
+
+```aontu
+a: uri("HTTPS://Example.COM/%7Euser/./a/../b")
+b: uri("http://[2001:DB8:0:0:0:0:0:1]:8080/")
+```
+
+```json
+{ "a": "https://example.com/~user/b", "b": "http://[2001:db8::1]:8080/" }
+```
+
+Nothing that depends on the scheme is applied, since the language keeps
+no table of schemes. An empty path, an empty port and a default port
+are kept, and so are the dot segments of a path that does not begin
+with `/`, such as the `a/../b` of `urn:a/../b`. So
+`uri("https://example.com")` and `uri("https://example.com/")` are two
+values. Two URIs order by the code points of their canonical text, as
+two strings do.
+
+### IPv4 addresses: `ipv4`
+
+`ipv4(s)` reads an IPv4 address in the dotted quad of RFC 2673, section
+3.2: four decimal octets from `0` to `255`, joined by dots. An octet
+with a leading zero is `scalar_text`, since some readers take `010` as
+octal and others as decimal, and so are a prefix length and a hex
+octet. Each octet has one spelling, so the canonical text is the text
+as written. Two addresses order as 32-bit numbers, so `10.0.0.1` is
+above `9.255.255.255`:
+
+```aontu
+v: sort([ipv4("192.0.2.10") ipv4("10.0.0.1") ipv4("9.255.255.255")])
+```
+
+```json
+{ "v": ["9.255.255.255", "10.0.0.1", "192.0.2.10"] }
+```
+
+### IPv6 addresses: `ipv6`
+
+`ipv6(s)` reads an IPv6 address in the text form of RFC 4291, section
+2.2: eight groups of hex digits, `::` for a run of zero groups, and an
+IPv4 address in place of the last two. A zone, such as `%eth0`, and
+brackets are `scalar_text`. An address is its 128 bits, and its
+canonical text is the one RFC 5952 recommends:
+
+- Hex digits are written in lower case, with no leading zero in a group.
+- The longest run of two or more zero groups is written `::`, the first
+  of two runs as long, and a single zero group is written `0`.
+- An IPv4-mapped address, in `::ffff:0:0/96`, writes its last two groups
+  as a dotted quad, and any other address writes them in hex.
+
+```aontu
+a: ipv6("2001:0DB8:0000:0000:0000:0000:0000:0001")
+b: ipv6("::FFFF:C000:0201")
+c: ipv6("::192.0.2.1")
+```
+
+```json
+{ "a": "2001:db8::1", "b": "::ffff:192.0.2.1", "c": "::c000:201" }
+```
+
+Two addresses order as 128-bit numbers. An IPv4-mapped address is a
+value of the kind `ipv6`, and not the `ipv4` value it maps:
+`ipv6("::ffff:192.0.2.1") & ipv4("192.0.2.1")` refuses as
+`scalar_kind`.
+
+### Mailboxes: `email`
+
+`email(s)` reads a mailbox, RFC 5321's `Mailbox` (section 4.1.2), in
+ASCII: a local part, `@`, and a domain or an address literal, in
+brackets, of an IPv4 address or an IPv6 address tagged `IPv6:`. A
+general address literal, a domain that ends in a dot and text beyond
+ASCII are `scalar_text`; `format("idn-email")` checks a string that
+holds an internationalised mailbox.
+
+The canonical text writes the domain in lower case and the local part
+as written, since only the host the domain names may read the local
+part, and it may tell its cases apart. A quoted local part is written
+as the text it quotes: bare where that text is a dot-string, and else
+in quotes, with a backslash only before `"` and `\`. An address literal
+is written as the `ipv4` or `ipv6` type writes the address, with the
+tag `IPv6:`:
+
+```aontu
+a: email("Joe@EXAMPLE.COM")
+b: email("\"joe.q\"@example.com")
+c: email("joe@[ipv6:2001:DB8:0:0:0:0:0:1]")
+```
+
+```json
+{ "a": "Joe@example.com", "b": "joe.q@example.com", "c": "joe@[IPv6:2001:db8::1]" }
+```
+
+So `email("Joe@example.com")` and `email("joe@example.com")` are two
+values. Two mailboxes order by the code points of their canonical
+text, as two strings do.
 
 
 ## Marks: `type` and `hide`
@@ -6751,7 +6949,7 @@ aontu: Gen: type({
 | `boolean` | `Boolean` | [`as`](#booleans-as) |
 | `null` | `Null` | [`empty`](#empty-values) |
 | `path` | `Path` | [`form`](#addresses-form) |
-| a [scalar type](#scalar-types-semvers), such as `semver` | `Typed` | none |
+| a [scalar type](#scalar-types-semver-date-time-datetime-duration-uuid-uri-ipv4-ipv6-email), such as `semver` | `Typed` | none |
 | `map` | `Map` | [`keys`](#map-keys), [`empty`](#empty-values) |
 | `list` | `List` | [`empty`](#empty-values) |
 
@@ -9006,11 +9204,11 @@ as such. There is no new grammar: atoms are ordinary functions.
 
 | Atom | Band | Meaning |
 |------|------|---------|
-| `min(n: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | A | value ≥ x (numeric, string with lexical order, or a scalar type by its own order) |
-| `max(n: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | A | value ≤ x |
-| `above(n: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | A | value > x |
-| `below(n: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | A | value < x |
-| `neq(...vals: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | A | value is none of the listed scalars (leaf-aware) |
+| `min(n: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email) : constraint` | A | value ≥ x (numeric, string with lexical order, or a scalar type by its own order) |
+| `max(n: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email) : constraint` | A | value ≤ x |
+| `above(n: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email) : constraint` | A | value > x |
+| `below(n: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email) : constraint` | A | value < x |
+| `neq(...vals: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email) : constraint` | A | value is none of the listed scalars (leaf-aware) |
 | `mulof(n: number) : constraint` | A | value is a whole multiple of n, a positive number (by the value each shows) |
 | `re(text p: string) : constraint` | A | string matches pattern p (unanchored, ECMA-262 syntax under `u`) |
 | `len(n: number\|constraint) : constraint` | A | length/count satisfies integer constraint c |
@@ -9061,7 +9259,7 @@ supertype `number`):
 String bounds (`min("a")`) use lexical code-point order and imply
 `string`. A scalar type's bounds (`min(semver("1.0.0"))`) use that
 type's own order and imply the type: see
-[Scalar types](#scalar-types-semver-date-time-datetime-duration). Mixing domains in one meet
+[Scalar types](#scalar-types-semver-date-time-datetime-duration-uuid-uri-ipv4-ipv6-email). Mixing domains in one meet
 (`min(0) & min("a")`) is empty and yields nil.
 
 The definition's rules for the bounds are those of `Judge` in [`spec/Aontu/Admits.lean`](../spec/Aontu/Admits.lean), over the order of `Number` in [`spec/Aontu/Data.lean`](../spec/Aontu/Data.lean) and code-point order on strings; `mulof` reads the decimal a float shows; and the strict bounds sit under their closed ones, `above_le_min` and `beneath_le_max` in [`spec/Aontu/Order.lean`](../spec/Aontu/Order.lean).
@@ -9608,9 +9806,13 @@ the others:
 One more name is `semver`, a version by Semantic Versioning 2.0.0, and
 its grammar is the one the [`semver` call](#versions-semver) reads.
 `format("semver")` checks a string, which stays a string. So do
-`format("date")`, `format("time")`, `format("date-time")` and
-`format("duration")`, whose grammars the `date`, `time`, `datetime` and
-`duration` calls read: see [Scalar types](#scalar-types-semver-date-time-datetime-duration).
+`format("date")`, `format("time")`, `format("date-time")`,
+`format("duration")`, `format("uuid")`, `format("uri")`,
+`format("ipv4")`, `format("ipv6")` and `format("email")`, whose
+grammars the calls of the same names read, `datetime` reading
+`date-time`: see [Scalar types](#scalar-types-semver-date-time-datetime-duration-uuid-uri-ipv4-ipv6-email).
+Each of those names is a kind as well, so it is written in quotes:
+`format(uuid)` is `name_kind`.
 
 Any other name refuses with `format_unknown`.
 

@@ -9322,8 +9322,8 @@ convention, and `usc` reads it back out. Write `esc.aontu`:
 a: esc("it's", sq)
 b: esc("o'brien", sql)
 c: esc("x < y & z", xml)
-d: esc("a b/é", uri)
-e: usc("%C3%A9", uri)
+d: esc("a b/é", "uri")
+e: usc("%C3%A9", "uri")
 ```
 
 and evaluate it:

@@ -8,6 +8,95 @@ each change affects.
 
 ## Unreleased
 
+### A name that is also a kind is written in quotes
+
+ST6 of the language refinement plan, by ruling 122, in both ports. Where
+a call takes a name, a bare word that is a kind is the kind, and where
+it spells a name the call would take, the call refuses it with the new
+code `name_kind`, class `parse`, whose hint asks for the name in quotes.
+The names are the variant of `esc` and `usc` and the `esc` of an `emit`
+template, the format of `format`, the key of `pick`, `sort` and
+`unique`, the relation `inverse` mirrors, and each key after the first
+argument of `at` (`namesKind` in `ts/src/siggate.ts` and
+`go/siggate.go`). So `esc(s, uri)` is `name_kind` and `esc(s, "uri")`
+escapes for a URI, `format(uuid)` is refused and `format("uuid")` checks
+a string, and `pick(rows, date)` is refused where `pick(rows, "date")`
+reads each row's key `date`. A kind that spells no name the call takes
+is refused as before: `esc(s, string)` is `func_arg` and
+`format(datetime)` is `invalid-arg`. A bare word that is no kind is still
+a name, so `esc(s, xml)` and `format(base64)` keep their meaning, and
+canon writes a name in quotes, as it did. Every file reads this way
+whatever version it states, with no entry in the table of translations,
+so `aontu upgrade` rewrites nothing and a file that wrote `esc(s, uri)`
+is refused until the name is quoted. Both language servers offer a quick
+fix, `Write the name "uri" in quotes`, where the requested range meets
+the call (`actionsAt` in `ts/src/cursor.ts`, `ActionsAt` in
+`go/cursor.go`). The bare names the shared rows, the documentation and
+`test/cue/k19.aontu` wrote where a kind now stands are written in
+quotes: the `uri` of `esc` and `usc` in `test/spec/str.tsv`, the key
+`email` of `at` in `test/spec/at.tsv`, and `pick` in
+`test/spec/comprehension.tsv`. Five stored rows move to `name_kind`:
+`format-bare-word-is-the-kind` of `test/spec/date.tsv`, `time.tsv` and
+`duration.tsv` and `pick-key-kind` of `test/spec/agg.tsv`, from
+`invalid-arg`, and `at-key-kind` of `test/spec/at.tsv`, from `func_arg`.
+Rows: `test/spec/name-kind.tsv`, `actions-name-*` of
+`test/spec/cursor.tsv`, `upgrade-older-keeps-a-bare-kind` of
+`test/spec/upgrade.tsv`, and the twin language server tests.
+
+### Identifiers are scalar types: `uuid`, `uri`, `ipv4`, `ipv6` and `email`
+
+ST4 of the language refinement plan, in both ports. `uuid`, `uri`,
+`ipv4`, `ipv6` and `email` join the scalar type registry
+(`ts/src/scalartype.ts`, `go/scalartype.go`), each read by the committed
+grammar of its JSON Schema format under `grammar/format/`: a UUID in its
+hyphenated form, an absolute URI by RFC 3986, an IPv4 dotted quad with no
+leading zero, an IPv6 address by RFC 4291, and a mailbox by RFC 5321.
+`uri("HTTP://A.example/")` makes a value, and canon writes the call
+back. Text the grammar refuses is `scalar_text` at the call, written or
+computed. The bare words, and the calls with no argument, are five
+kinds, in every file whatever version it states. No two of them meet,
+nor a string and one: `ipv6("::ffff:192.0.2.1") & ipv4("192.0.2.1")` is
+`scalar_kind`, and a string in data is checked by `format("uuid")`,
+`format("uri")`, `format("ipv4")`, `format("ipv6")` or `format("email")`,
+which keep JSON Schema's names. A value generates as its canonical text:
+a UUID's hex digits in lower case; a URI normalised by RFC 3986 section
+6.2.2, its scheme and host in lower case, its percent-encodings in upper
+case with the unreserved ones decoded, and the dot segments of an
+absolute path removed; an IPv6 address as RFC 5952 recommends, an
+IPv4-mapped one ending in a dotted quad; and a mailbox with its domain
+in lower case and its local part as written, a quoted local part
+written bare where it is a dot-string. An IPv4 address is its text. Two
+values are equal when their canonical texts are. A UUID orders by its
+canonical text, which is its order as a number, an address as a number,
+and a URI and a mailbox by the code points of their canonical text. The
+bounds, `neq`, `sort`, `least` and `greatest` take all five. `+` and
+`join` read a value as its text, and a call on text, such as `upper`,
+refuses one as `func_arg`. `aontu jsonschema` writes a kind as a string
+in its format and records the loss. The hint of `scalar_text` and two
+loss texts of the export now take the type's article, `an ipv4`. Hover
+names a value's kind. The published grammars, the editor grammars, the
+grammar card and both language servers' function lists name them, and
+the five calls join `test/spec/signature.tsv`. TypeScript read any scalar
+that holds text where Go reads only a string: a component node's `cmp`,
+a value of a `deprecate()` record, a `pack()` key, the name `inverse()`
+takes, and the file name `trace` reads off a node. It now reads only a
+string, so `deprecate(1, {msg: semver("1.2.3")})` drops the field and
+`pack([semver("1.2.3")], {e: _})` is `pack_key`, in both. Found on the
+way: Go read `path` or a scalar type's keyword in grouping parentheses
+as a call, so `esc(.s, (uri))` wrote its canon as `esc(.s,uri())`, and
+it now reads the kind, as TypeScript does. Rows: `test/spec/uuid.tsv`,
+`uri.tsv`, `ipv4.tsv`, `ipv6.tsv` and `email.tsv`; `cmp-child-node-*`,
+`cmp-child-scalar-type`, `cmp-spec-uuid` and `cmp-name-ipv6` of
+`test/spec/cmp.tsv`, `dep-canon-typed-*-dropped` and
+`dep-canon-number-dropped` of `deprecate.tsv`, `pack-key-semver` and
+`pack-key-uuid` of `gen-pack.tsv`, `pack-key-scalar-type*` of
+`gen-pack-key.tsv`, `inverse-name-scalar-type`, `inverse-name-uuid` and
+`inverse-name-kind` of `relation.tsv`, and
+`trace-file-shaped-map-names-its-file` and
+`trace-file-named-by-a-scalar-type-is-not-a-file` of `trace.tsv`; and
+`func-group-type-keyword`, `func-group-kind-keyword*` and
+`func-call-on-group-*` of `test/spec/func.tsv`.
+
 ### `aontu upgrade`: a file in the engine's language
 
 LV3 of the language refinement plan, by ruling 129, in both ports.
