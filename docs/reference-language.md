@@ -6005,6 +6005,13 @@ residual has one canonical form. The string constraints (`re`,
 a kind of its own. `+`, `join` and the `replace` of an `emit` body read
 a `semver` value as its text, as they read a path.
 
+A scalar type takes no [output option](#the-standard-options) but
+`custom`. Its value always generates its canonical text, so
+`semver("1.0.0-rc.1") & gen({ case:"upper" })` refuses as `gen_option`.
+A `custom` expression still writes the output:
+`semver("1.0.0-rc.1") & gen({ custom:upper(_) })` generates
+`"1.0.0-RC.1"`.
+
 
 ## Marks: `type` and `hide`
 
@@ -6400,6 +6407,7 @@ aontu: Gen: type({
   Boolean: close({ as: *"boolean"|"number"|"string" custom?:any })
   Null: close({ empty: *"keep"|"omit" custom?:any })
   Path: close({ form: *"verbatim"|"absolute"|"pointer"|"key" custom?:any })
+  Typed: close({ custom?:any })
   Map: close({
     keys: *"verbatim"|"camel"|"dot"|"kebab"|"pascal"|"path"|"snake"|"text"|"title"|"upper"
     empty: *"keep"|"omit"
@@ -6416,6 +6424,7 @@ aontu: Gen: type({
 | `boolean` | `Boolean` | [`as`](#booleans-as) |
 | `null` | `Null` | [`empty`](#empty-values) |
 | `path` | `Path` | [`form`](#addresses-form) |
+| a [scalar type](#scalar-types-semvers), such as `semver` | `Typed` | none |
 | `map` | `Map` | [`keys`](#map-keys), [`empty`](#empty-values) |
 | `list` | `List` | [`empty`](#empty-values) |
 

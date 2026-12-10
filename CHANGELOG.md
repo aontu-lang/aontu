@@ -8,6 +8,22 @@ each change affects.
 
 ## Unreleased
 
+### A scalar type takes no output options
+
+Ruling 128 of the language refinement plan, in both ports, as decision
+138 of the definition has it. Every scalar type of the registry takes
+one family of output options, `Typed` in the bundled model `aontu:gen`,
+which holds `custom` alone. The family is chosen from the registry
+(`genFamily` in `ts/src/genrec.ts`, `go/genrec.go`), so a type the
+registry gains later takes it too. A scalar value always generates its
+canonical text, so `semver("1.0.0-rc.1") & gen({case: "upper"})` is
+`gen_option`, on the kind `semver` and beside a bound such as
+`min(semver("1.0.0"))` too. The refusal names the type `typed` and the
+options `{"custom"?:any}`. A `custom` expression still writes the
+output: `semver("1.0.0-rc.1") & gen({custom: upper(_)})` generates
+`"1.0.0-RC.1"`. Rows: `gen-*` of `test/spec/semver.tsv`, where
+`gen-case` moves from `"1.0.0-RC.1"` to `gen_option`.
+
 ### A default keeps the grouping of its operand in canon
 
 Ruling 126 of the language refinement plan, findings 25 and 27 to 29

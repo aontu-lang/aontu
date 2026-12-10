@@ -25,8 +25,7 @@ const READ_CACHE_MAX = 256
 function genFamily(v: any): string | undefined {
   const kind = true === v.isScalar ? v.kind : true === v.isScalarKind ? v.peg : undefined
   if (undefined !== kind) {
-    // A scalar type writes its canonical text, so the string options read it.
-    return String === kind || undefined !== scalarType(kind) ? 'String' : Boolean === kind ?
+    return undefined !== scalarType(kind) ? 'Typed' : String === kind ? 'String' : Boolean === kind ?
       'Boolean' : Null === kind ? 'Null' : Path === kind ? 'Path' : 'Number'
   }
   return true === v.isMap || true === v.isMapKind ? 'Map'
