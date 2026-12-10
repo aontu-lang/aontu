@@ -4693,8 +4693,24 @@ until the phase that encodes it lands.
    that brings one invalid. The same holds for
    `{&: integer} & {&: string}` and for the two templates in separate
    statements. **Ruled 2026-12-04 (the project's owner): the schema is
-   an error wherever it stands**, as both ports read it. **Not yet
-   built**: the definition moves.
+   an error wherever it stands**, as both ports read it. **Built
+   2026-12-09** in the definition: the meet of two templates marks a
+   conflict it finds with the rider `failed` (`meetSpread` in
+   `spec/Aontu/Meet.lean`), which `Val.illFormed` reads in a spread's
+   template as the schema's error (`Val.metClash`), and it leaves as
+   written two templates neither port meets (`keepsTmpl`): two written
+   alike but for the order of a map's members and a meet's terms, at
+   any depth (`Val.sameCanon`), as the canon both ports know a template by
+   writes them, and one beside the `any` of a bare `close()`. A
+   template the meet's result holds counts only that mark
+   (`Val.clashed`). So a template that is a conflict in itself is still
+   read only against an element, a level down too, and so is one the
+   reading leaves `nil` on
+   its own, as `must(1 & 2, "m")` is, and one written `nil`, which
+   takes in the template it meets (ruling 54). Rows tm0 on of
+   `test/spec/def-path.tsv` hold the rule and these readings. A
+   template written `any`, or one that reads its member's place, which
+   both ports meet, is left unmet here too (#1218).
 
 130. **The JSON Schema export of a path to a key the data can give.**
    Raised by #1171 while building ruling 119. For `t: {x: number}`,
@@ -4703,8 +4719,21 @@ until the phase that encodes it lands.
    gives at `t`: `{"a": {"x": 1}, "t": {"x": 2}}` is invalid in the
    model and valid against the exported schema. **Ruled 2026-12-04
    (the project's owner): the export reports a loss** wherever a
-   path's target is a key the data can give. **Not yet built**: both
-   ports move.
+   path's target is a key the data can give. **Built** in both ports:
+   a value carries the targets of the paths it was read through (the
+   rider `through`), and the export reports a `reference` loss at each
+   place that reads one (`loseRead` in `ts/src/jsonschema.ts` and
+   `go/jsonschema.go`). A target, a key or an element, that holds a
+   constant crosses exactly, since the data can give it no other value,
+   and so does every path in an export anchored with `at`, since
+   `vet --at` reads each path against what the document declares. A
+   hidden key and a `type()` key are keys the data can give, though
+   #1171 said otherwise of the first, and so is the key a path inside a
+   name reads at each place that uses the name; a name's own key is
+   not. Rows from `js-path-to-a-key-the-data-gives-is-lossy` on of
+   `test/spec/jsonschema.tsv` hold it, and six older rows moved. An
+   empty `--at` anchors `vet` at the root in TypeScript and nowhere in
+   Go, which #1225 asks about.
 
 131. **Where a file's names read `$` once the file is whole.** Raised
    while building RP2 in the definition. Ruling 36 reads a file's
@@ -4781,8 +4810,36 @@ until the phase that encodes it lands.
    a lone default that both ports refuse. **Ruled 2026-12-04 (the
    project's owner): by value**, as rulings 113 and 120 read every
    other argument. Each of these arguments reads a term whose arms all
-   hold one value as that value, a lone default among them. **Not yet
-   built**: the definition and both ports move.
+   hold one value as that value, a lone default among them. **Built**
+   in the definition and both ports. Each port reads such an argument
+   as it reads an operand of `+` (`operandOf` and `textOf` in
+   `ts/src/val/operand.ts`, `unpref` in `go/op.go`, and `callText` in
+   `go/strfunc.go`), and the definition by `Val.operand` and
+   `Val.text?`, where a bound (`bndOf`), `sort`'s projector and
+   direction (`sortProjector?`, `sortDesc?`), `pick`'s projector
+   (`pickOf`), a key of `at` (`atOf`), `inverse`'s name, a `pack` key
+   (`Val.keyedMembers`) and a component's spec, the props in it, and the
+   text among its children (`cmpProps?`, `cmpPropsOk`, `cmpKids`) read
+   it, and a component holds the string a text spec reads
+   (`Val.textProp`), as both ports hold it. The definition read the count of `range` by value already, and
+   both ports read it so now (#1119). A size and the count of `nof` and
+   of `contains` read by value
+   too (`Decls.byValue`), and one that still holds a choice is refused
+   where `resolveD` reads it (`Decls.choiceArg`), since the meet takes a
+   size into a literal beside it before `Val.illFormed` reads it. The
+   schemas stay as written: the condition of `must`, `when`, `contains`,
+   and `rest`, and the branches of `nof`. The level of `key` and of
+   `index` is written in the call, in all three, and a default there is
+   still refused. Rows av0 on of `test/spec/def-path.tsv` hold it, and
+   27 generated rows move from `error` to what the value gives: `bd111`
+   to `bd113` of `def-path.tsv`; `l69` to `l71`, `l87` to `l89`, and
+   `l111` to `l113` of `def-verdict.tsv`; and `x630` to `x632`, `x768`
+   to `x770`, `x1776` to `x1778`, `x2016` to `x2018`, and `x2115` to
+   `x2117` of `def-call.tsv`. A pattern, a format, `unique`'s projector,
+   and `must`'s message, which the definition doesn't write as terms,
+   are held in both ports by rows of `constraint-re.tsv`, `format.tsv`,
+   `constraint-length.tsv`, and `constraint-must.tsv`, among 37 new
+   hand-written rows in twelve files.
 
 134. **A generator whose source is a member of its own place.** Raised
    by #1185 while building ruling 121.
@@ -4792,7 +4849,32 @@ until the phase that encodes it lands.
    `a: {k: {}} & pack($.a, {x: 1})`, is `path_cycle` in all three.
    **Ruled 2026-12-04 (the project's owner): the schema's error.** A
    generator whose source lies beneath its own place is a cycle, and
-   both ports report `path_cycle`. **Not yet built**: both ports move.
+   both ports report `path_cycle`. **Built 2026-12-10**: the alias-cycle
+   rule each engine runs before evaluation (`sources` and `beneathFrom`
+   in `ts/src/cycle.ts`, `cycleSources` and `cycleGraph.beneathFrom` in
+   `go/cycle.go`) takes the source of each `pack`, `each`, `filter`,
+   `apply`, and `emit` a place's terms stand for, through a meet, a
+   disjunction, a preference, and a rider, follows each reference in it
+   through the names it reaches, and gives the generator's place an edge
+   to itself where one lands beneath it, which the rule reports as
+   `path_cycle` at the source's reference. It reads a `match` in the
+   source by its subject alone, since which result it takes is
+   evaluation's to say, and finds the places that lead beneath a
+   generator's place once, walking back from the places read beneath
+   it. The definition already gave the error, and rows gb0 on of
+   `test/spec/def-path.tsv` hold it, 28 cases in the three modes; the
+   rows from
+   `path-cycle-a-source-beneath-its-generator` on of
+   `test/spec/budget.tsv` hold both ports, `filter` and a `match` subject
+   among them. A generator in one arm of a choice is refused with the
+   rest of the document, where the definition drops that arm alone:
+   #1228. A `match` in the source that takes a result beneath the
+   place is the schema's error in the definition and waits in both
+   engines, and the alias-cycle rule reads a result the `match` doesn't
+   take: #1232. An `each` in a named `emit` table whose source reads
+   the node beneath the rule's own element is refused, as the
+   definition refuses it, where the same table written inline is valid
+   in all three: #1233.
 
 135. **A body nothing uses whose `$` path names nothing where its file
    lands.** Raised by decision 131, which read a name whose bodies read

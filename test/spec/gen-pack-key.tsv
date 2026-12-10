@@ -83,3 +83,11 @@ pack-key-ref-into	gen	xs: [{n: a, v: 1}]\nout: pack($.xs, at(_, v), at(_, n))\ne
 #
 # Unfired, the call canons as written, with its three arguments.
 pack-key-unfired-canon	canon	n: {a: 1 + true}\nd: pack($.n, {x: 1}, "k")	{"d":pack($.n,{"x":1},"k"),"n":{"a":1+true}}
+#
+# A key the template answers reads a term whose arms all hold one value
+# as that value, a lone default among them, and a choice whose arms
+# differ is `pack_key` (ruling 133, #1173).
+pack-key-a-default-the-template-reads	gen	xs: [{n: *"a"}]\nx: pack($.xs, {v: 1}, at(_, n))	{"x":{"a":{"v":1}},"xs":[{"n":"a"}]}
+pack-key-a-default-member	gen	x: pack([*"a"], {v: 1}, _)	{"x":{"a":{"v":1}}}
+pack-key-two-defaults-alike	gen	x: pack([*"a" | *"a"], {v: 1}, _)	{"x":{"a":{"v":1}}}
+pack-key-a-choice-whose-arms-differ	errc	x: pack([*"a" | string], {v: 1}, _)	pack_key

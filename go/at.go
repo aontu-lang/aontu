@@ -6,7 +6,11 @@ import "strconv"
 
 // atFunc is at(d, ...k). Twin of ts/src/val/AtFuncVal.ts.
 func atFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
-	if refused := restRefuse(ctx, f, args); nil != refused {
+	read := []Val{args[0]}
+	for _, k := range args[1:] {
+		read = append(read, unpref(k))
+	}
+	if refused := restRefuse(ctx, f, read); nil != refused {
 		return refused
 	}
 
@@ -14,7 +18,7 @@ func atFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 	if n, ok := node.(*NilVal); ok && "reference" != codeClass(n.why) {
 		return n
 	}
-	for _, key := range args[1:] {
+	for _, key := range read[1:] {
 		node = atStep(throughWrap(node), key.(*ScalarVal))
 		if nil == node {
 			return makeNilErr(ctx, "no_path", f, nil)

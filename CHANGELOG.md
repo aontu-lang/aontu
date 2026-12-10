@@ -112,6 +112,195 @@ still works with the version already in place: `npm version` runs with
 changed a file (`docs/release-and-tag.md`, "When `main` already names
 the version").
 
+### A generator's source beneath its own place is a cycle
+
+**Breaking under `--partial`.** #1185, ruling 134. Both engines. A
+generator, `pack`, `each`, `filter`, `apply`, or `emit`, merges what it
+makes into the place where it stands, so a source beneath that place
+reads what the generator makes. The definition reads such a value as
+the schema's error. Both engines left it waiting instead:
+`a: {t: {k: {}}} & pack($.a.t, {x: 1})` was `incomplete` under `vet`, as
+`mapval_no_gen`, and `valid` under `--partial`. Now both refuse it
+before evaluation, as `path_cycle`, sited at the source's reference, as
+they refuse a source that is the whole place.
+
+| Document | Both engines before | Now, as the definition |
+|---|---|---|
+| `a: {t: {k: {}}} & pack($.a.t, {x: 1})` | `incomplete`, `valid` under `--partial` | error |
+| `a: [[1]] & each($.a.0, 1)` | the same | error |
+| `b: $.a.t`, `a: {t: {k: {}}} & pack($.b, {x: 1})` | the same | error |
+| `a: {t: {k: {}}} & pack(.a.t, {x: 1})` | the same | error |
+| `a: {t: {k: {}}} & pack($.a.t \| {k: {}}, {x: 1})` | the same | error |
+| `a: {t: {k: {}}} & pack(match(0, 1, $.a.t, {k: {}}), {x: 1})` | `valid` | the same |
+| `a: {t: {k: {}}, out: pack($.a.t, {x: 1})}` | `valid` | the same |
+| `s: {k: {}}`, `a: {t: {y: 1}} & pack($.s, $.a.t)` | `valid` | the same |
+
+**A document `vet --partial` passed here is the schema's error now.**
+The source may reach beneath the place through names, a relative path,
+a meet, a seal, or a default, from under a key or in a list, and before
+the place holds anything. A source beside the place, a template that
+reads beneath it, and a `match` subject, since `match` makes no members,
+are no cycle. A choice in the source is refused where any of its arms
+lies beneath the place. A `match` in the source is read by its subject
+alone, since which result it takes is evaluation's to say: where the
+result it takes lies beneath the place, the definition refuses the
+document and both engines still leave it waiting (#1232). A generator
+in one arm of a choice is refused with the rest of the document, where
+the definition drops that arm alone (#1228).
+
+**A named `emit` table is refused here too.** An `each` in a named
+table whose source reads the node beneath the rule's own element,
+`%R = {match: any, body: [each(.0.items, 1)]}` beside
+`out: emit($.nodes, %R)`, was `valid` in both engines and is the
+schema's error now, as the definition reads it. Written inline in the
+`emit`, the same table is `valid` in all three, and #1233 asks whether
+the named one should be.
+
+Rows gb0 on of `test/spec/def-path.tsv` hold the three to it, 28 cases
+in the three modes, proved exact for the definition. Thirty-two new
+rows in `test/spec/budget.tsv` hold both ports, among them `filter`, a
+`match` subject, and the named `emit` table, which the generated rows
+leave out.
+
+### Every argument a call computes with reads a default as its value
+
+#1173, ruling 133. Both ports and the definition. Rulings 113 and 120
+have `+`, the folds, `sort`'s members, `join`, and the calls on numbers
+and on text read a term whose arms all hold one value as that value.
+The other arguments a call computes with or checks against still parted
+on a default: a lone default was refused in all three, and where a meet
+folds the default away, `p: *2 & (2 | string)`, both engines computed
+and the definition refused. Now each reads such an argument as `+`
+reads an operand, so a default is its value, and so is any term whose
+arms all hold one value.
+
+`x: 3 & min($.p)`, generated:
+
+| `p` | Both engines before | The definition before | Now, all three |
+|---|---|---|---|
+| `*2`, `*2 \| 2`, `*2 \| *2` | error | error | `3` |
+| `*2 & (2 \| string)` | `3` | error | `3` |
+| `(2 \| string) & integer` | `3` | `3` | `3` |
+| `*2 \| integer` | error | error | error |
+
+**A document that was an error for a default under one of these
+arguments generates now.** Every such argument reads so: the end of
+`min`, `max`, `above`, `below`, `mulof`, and `neq`, and each member of
+`neq`'s list; a size, and the count of `nof`, of `contains`, and of
+`range`; the pattern of `re`, the name of `format`, the projector of
+`unique`, and the message of `must`; `sort`'s projector and direction,
+and `pick`'s projector; each key of `at`; a `pack` key, from the data or
+from the key template; the name of `inverse`; and a component's spec,
+the props in it, and each text among its children. The schemas stay as
+written: the condition of `must`, `when`, `contains`, and `rest`, and
+the branches of `nof`. The level of `key` and of `index` is written in
+the call, and a default there is still `key_level`.
+
+| `x` | `p` | Both engines before | Now |
+|---|---|---|---|
+| `sort([2, 1], "", $.p)` | `*"desc"` | `sort_dir` | `[2, 1]` |
+| `sort([{n: 2}, {n: 1}], $.p)` | `*"n"` | `invalid-arg` | `[{"n": 1}, {"n": 2}]` |
+| `pack([$.p], {v: 1})` | `*"k"` | `pack_key` | `{"k": {"v": 1}}` |
+| `file($.p)` | `*"a.txt"` | `invalid-arg` | a `File` node |
+| `file("a.txt", [$.p])` | `*"hi"` | `invalid-arg` | a `File` node with one `Line` |
+| `at({k: 1}, $.p)` | `*"k"` | `func_arg` | `1` |
+| `pick([{a: 1}], $.p)` | `*"a"` | `invalid-arg` | `[1]` |
+| `{a: {k: b}, b: {k: a}} & inverse($.p)` | `*"k"` | `inverse_name` | the map |
+| `range($.p)` | `*2` | `func_arg` | `[0, 1]` |
+| `"ab" & re($.p)` | `*"^a"` | `invalid-arg` | `"ab"` |
+| `"a@b.example" & format($.p)` | `*"email"` | `invalid-arg` | `"a@b.example"` |
+| `[{n: 1}, {n: 2}] & unique($.p)` | `*"n"` | `invalid-arg` | `[{"n": 1}, {"n": 2}]` |
+| `4 & mulof($.p)` | `*2` | `invalid-arg` | `4` |
+| `1 & nof($.p, integer, string)` | `*1` | `invalid-arg` | `1` |
+| `3 & must(min(1), $.p)` | `*"m"` | `invalid-arg` | `3` |
+| `"ab" & len($.p)` | `*2` | `invalid-arg` | `"ab"` |
+
+Of these, the definition writes all but `re`, `format`, `unique`, and
+`must`'s message, and it refused each but `range` and `len`, which
+parted the other way. It read the count of `range` by value already, so
+`range(*2)` was `[0, 1]` there and an error in both engines (#1119). It
+checked a length against a default as a term, which admits any integer,
+so `"ab" & len($.p)` was valid there over `p: *2` and over
+`p: *2 | integer`, and an error in both engines. Now `*2` is a size of
+two in all three, and a choice whose arms differ is refused, as a call
+on numbers refuses one, where `+` and `join` wait for the choice to be
+made.
+
+A component holds the string its spec reads, in all three, so a
+default spec fixes the name: `x: file(*"a.txt") & {props: {name: "b.txt"}}`
+is an error.
+
+Rows av0 on of `test/spec/def-path.tsv` hold the three to it, 142
+cases in the three modes, proved exact for the definition. Twenty-seven
+generated rows move from `error` to what the value gives: `bd111` to
+`bd113` of `def-path.tsv`, a bound; `l69` to `l71`, `l87` to `l89`, and
+`l111` to `l113` of `def-verdict.tsv`, a size; and in `def-call.tsv`,
+`pick`'s projector (`x630` to `x632`), `sort`'s direction (`x768` to
+`x770` and `x2016` to `x2018`), a component's spec (`x1776` to `x1778`),
+and a `pack` key (`x2115` to `x2117`). Thirty-seven new rows in twelve
+hand-written files hold each argument in both ports, among them the four
+the definition doesn't write, and `sort-projector-pref` and
+`sort-dir-preference` of `sort.tsv` and `pick-key-preference` of
+`agg.tsv` move from a refusal to the value.
+
+### The JSON Schema export reports a path to a key the data can give
+
+**Breaking under `--strict`.** Ruling 130 (#1171), in both engines. A
+path reads the value the data gives at its target, so `vet` of
+`t: {x: number}`, `a: $.t` refuses `{"a": {"x": 1}, "t": {"x": 2}}`.
+The export wrote `a` as the schema `t` declares, a `$ref` or that schema
+in place, with the verdict `ok`, and the schema admits that data. Such a
+path is a `reference` loss now, reported at each place that reads it.
+The schema itself is unchanged: only the loss report and the verdict
+move.
+
+| Document | `--at` | Before | Now |
+|---|---|---|---|
+| `t: {x: number}`, `a: $.t` | none | `ok` | `lossy`, at `$.a` |
+| `t: {x: number}`, `a: [&: $.t]` | none | `ok` | `lossy`, at `$.a.&` |
+| `t: hide({x: number})`, `a: $.t` | none | `lossy`, at `$.t` | `lossy`, at `$.a` and `$.t` |
+| `T: {n?: $.T, v?: string}`, `t: $.T` | none | `ok` | `lossy`, at `$.T.n` and `$.t` |
+| `%T = {t: number, a: .t}`, `x: %T` | none | `ok` | `lossy`, at `$.%T.a` |
+| `t: 1`, `a: $.t` | none | `ok` | the same |
+| `t: [1]`, `a: $.t.0` | none | `ok` | the same |
+| `%T = {x: number}`, `a: %T` | none | `ok` | the same |
+| `x: {t: {y: number}, a: $.x.t}` | `x` | `ok` | the same |
+
+**An export with such a path exits 1 under `--strict` now.** A hidden
+key and a `type()` key are keys the data can give, as `vet` reads them,
+and so is the key a path inside a name reads at each place that uses the
+name. A name crosses exactly, since the data can't give one, and so does
+a path to a key or an element that holds a constant, which the data can
+give no other value. `vet --at` reads every path against what the document declares,
+so an export anchored with `--at` reports none of these. To keep an
+export exact, write the target as a name or export it with `--at`.
+
+### Two templates at one bag that share no value are the schema's error
+
+#1164, ruling 129. The definition. Both engines meet two templates where
+their bags meet, ahead of any member, and refuse two that share no value:
+`a: [&: integer] & [&: string]` is `scalar-type` whatever the data. The
+definition held each member to the templates' meet and judged nothing
+where the bag had no member, so it admitted the empty bag and called a
+member the data brought `invalid`. Now it reads the schema as both
+engines do.
+
+`a: [&: integer] & [&: string]`, under `vet`:
+
+| Data | Both engines | The definition before | Now |
+|---|---|---|---|
+| `{}` | error | valid, `incomplete` under `--no-fill` | error |
+| `{"a": []}` | error | valid | error |
+| `{"a": [1]}` | error | invalid | error |
+
+**A document that was valid here is the schema's error now.** A template
+whose own terms conflict, `[&: integer & string]`, is still read only
+against a member, as both engines read it: alone, met with one written
+alike but for the order of a map's members and a meet's terms, beside a
+bare `close()`, and a level down, `a: [&: [&: 1 & 2]] & [&: []]`. Beside
+a template written `any`, which both engines meet, the definition reads
+it so too (#1218).
+
 ### A document refused before it evaluates is one diagnostic, where it is refused
 
 Finding 23, ruling 125. Both ports. Both language servers answer a

@@ -11,7 +11,7 @@ import (
 func rangeFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 	arg := args[0]
 	n := big.NewInt(-1)
-	if sv, ok := arg.(*ScalarVal); ok && KindBigInteger == sv.kind {
+	if sv, ok := unpref(arg).(*ScalarVal); ok && KindBigInteger == sv.kind {
 		n.Set(sv.peg.(*big.Int))
 	} else if ok && KindInteger == sv.kind {
 		n.SetInt64(sv.peg.(int64))

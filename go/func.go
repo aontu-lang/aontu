@@ -1026,7 +1026,7 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 			// or quoted. A relation is a vocabulary term, not an
 			// address.
 			var ok bool
-			invname, ok = predicateName(args[0])
+			invname, ok = predicateName(unpref(args[0]))
 			if !ok {
 				return makeNilErrFull(ctx, "inverse_name", f, nil, "inverse", nil)
 			}
