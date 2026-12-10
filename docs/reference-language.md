@@ -3608,13 +3608,13 @@ Example: `copyfiles("assets")`
 
 ### `date(s?: string|date) : date`
 
-Read the text `s` as a `date` value, an RFC 3339 `full-date`. With no argument, the `date` **kind**. See [Calendar dates](#calendar-dates-date].
+Read the text `s` as a `date` value, an RFC 3339 `full-date`. With no argument, the `date` **kind**. See [Calendar dates](#calendar-dates-date).
 
 Example: `v: date("2024-02-29")` generates `"2024-02-29"`, and `v: date` is the kind
 
 ### `datetime(s?: string|datetime) : datetime`
 
-Read the text `s` as a `datetime` value, an RFC 3339 `date-time`, which is the instant it names, written in UTC. With no argument, the `datetime` **kind**. See [Instants](#instants-datetime].
+Read the text `s` as a `datetime` value, an RFC 3339 `date-time`, which is the instant it names, written in UTC. With no argument, the `datetime` **kind**. See [Instants](#instants-datetime).
 
 Example: `v: datetime("2026-03-01T09:00:00+01:00")` generates `"2026-03-01T08:00:00Z"`
 
@@ -3638,7 +3638,7 @@ Example: `div(7, 2)` → `3`
 
 ### `duration(s?: string|duration) : duration`
 
-Read the text `s` as a `duration` value, an RFC 3339 `duration`, which is a number of months and a number of seconds. With no argument, the `duration` **kind**. See [Lengths of time](#lengths-of-time-duration].
+Read the text `s` as a `duration` value, an RFC 3339 `duration`, which is a number of months and a number of seconds. With no argument, the `duration` **kind**. See [Lengths of time](#lengths-of-time-duration).
 
 Example: `v: duration("PT36H")` generates `"P1DT12H"`
 
@@ -4034,7 +4034,7 @@ Example: `super(1)` → `integer`, `super(integer)` → `number`, `super({a:1})`
 
 ### `time(s?: string|time) : time`
 
-Read the text `s` as a `time` value, an RFC 3339 `full-time`, which is the time of day it names, written in UTC. With no argument, the `time` **kind**. See [Times of day](#times-of-day-time].
+Read the text `s` as a `time` value, an RFC 3339 `full-time`, which is the time of day it names, written in UTC. With no argument, the `time` **kind**. See [Times of day](#times-of-day-time).
 
 Example: `v: time("09:30:00+01:00")` generates `"08:30:00Z"`
 
@@ -6138,8 +6138,11 @@ text. There are five:
 | `duration` | a length of time, RFC 3339's `duration` | `grammar/format/duration.abnf` |
 
 Each type has a call of its own name, which makes a value from text.
-The call is the literal form of the kind, so canon writes the call
-back. A value generates as its canonical text, a JSON string:
+The call is the literal form of the kind, so canon writes a value as
+the call around its canonical text:
+`datetime("2026-02-28T09:30:00+01:00")` canons as
+`datetime("2026-02-28T08:30:00Z")`. A value generates as its canonical
+text, a JSON string:
 
 ```aontu
 due: date("2026-02-28")
@@ -6152,12 +6155,18 @@ v: semver("1.10.0-rc.1")
 ```
 
 The call refuses text outside the grammar, written or computed, as
-`scalar_text`. An argument other than text is `func_arg`, and the call
-on a value of its own type answers that value.
+`scalar_text`. An argument that isn't text, such as a number or a kind
+like `string`, is `func_arg`. A constraint such as `min(1)`, or a
+choice whose arms hold different texts, is `invalid-arg`, and a default
+is read as its text, so `date(*"2026-01-01")` is a date. The call on a
+value of its own type answers that value.
 
 The call with no argument, or the bare word, is the **kind**: the set
-of all the type's values. Each kind sits directly under `any`, not
-under `string`, and no two of them meet: `date & datetime` refuses as
+of all the type's values. The word is the kind in every file, whatever
+version the file states, and only where a value is written, as every
+[keyword](#scalar-kinds-types) is: `date: 1` is a key named `date`.
+Each kind sits directly under `any`, not under `string`, and no two of
+them meet: `date & datetime` and `string & date` each refuse as
 `scalar-type`. A string never becomes a value of a scalar type.
 `date & "2026-02-28"` refuses as `no_scalar_unify`, and
 `date("2026-02-28") & "2026-02-28"` refuses as `scalar_kind`. A string
@@ -6166,8 +6175,9 @@ format's name: `format("semver")`, `format("date")`, `format("time")`,
 `format("date-time")` and `format("duration")`.
 
 Two values of a type are equal when their canonical texts are equal,
-and two that differ refuse as `scalar_value`. Each type orders its
-values, and the bounds, `sort`, `least` and `greatest` read that order:
+and two that differ refuse as `scalar_value`. `neq` and `unique` read
+that equality. Each type orders its values, and the bounds, `sort`,
+`least` and `greatest` read that order:
 
 ```aontu
 v: semver("1.10.0") & min(semver("1.9.0"))
@@ -6178,22 +6188,39 @@ top: greatest([semver("1.9.0") semver("1.10.0-rc.1") semver("1.10.0")])
 { "top": "1.10.0", "v": "1.10.0" }
 ```
 
-A bound of a type implies the type, and refuses a value of any other
-kind. Two bounds at one place in the order keep the text that sorts
-first, so a residual has one canonical form. A range is found empty
-when its ends cross, not when no value lies between them:
-`above(date("2026-01-01")) & below(date("2026-01-02"))` holds no date,
-and it waits for one rather than refusing. The string constraints
-(`re`, `format`, `len`, a string bound, and `empty()`) admit no value of
-a scalar type, and a call on text, such as `upper` or `split`, refuses
-one as `func_arg`. `+`, `join` and the `replace` of an `emit` body read
-a value as its text, as they read a path.
+Two values can share a place in the order and still differ, as
+`semver("1.2.3+a")` and `semver("1.2.3+b")` do. `sort` keeps them in
+the order the bag holds them, and `least` and `greatest` answer the
+first of them. A bag that mixes the kinds, or mixes one with text or
+numbers, has no order: `sort` refuses it as `sort_domain`, and `least`
+and `greatest` refuse it as `invalid-arg`.
 
-`aontu jsonschema` writes a value as its text in `const`. It writes the
-kind as `"type": "string"` and records a loss, because JSON Schema has
-no such type. For a `date`, a `time`, a `datetime` and a `duration` the
-schema also names the format, which a validator checks only when it is
-asked to. A bound is dropped, with a recorded loss.
+A bound of a type, and `neq` of a value of it, implies the type and
+refuses a value of any other kind. Two bounds at one place in the order
+keep the text that sorts first, so a residual has one canonical form. A
+range is found empty when its ends cross, not when no value lies
+between them: `above(date("2026-01-01")) & below(date("2026-01-02"))`
+holds no date, and it waits for one rather than refusing. The string
+constraints (`re`, `format`, `len`, a string bound, and `empty()`)
+admit no value of a scalar type, and a call on text, such as `upper` or
+`split`, refuses one as `func_arg`. `+`, `join` and the `replace` of an
+`emit` body read a value as its text, as they read a path, so
+`"" + date("2026-02-28")` is the string `"2026-02-28"`, which a call on
+text takes.
+
+A scalar type takes no [output option](#the-standard-options) but
+`custom`. Its value always generates its canonical text, so
+`semver("1.0.0-rc.1") & gen({ case:"upper" })` refuses as `gen_option`.
+A `custom` expression still writes the output:
+`semver("1.0.0-rc.1") & gen({ custom:upper(_) })` generates
+`"1.0.0-RC.1"`.
+
+`aontu jsonschema` writes a value as its text in `const`, with no loss.
+It writes the kind as `"type": "string"` and records a loss, because
+JSON Schema has no such type. For a `date`, a `time`, a `datetime` and
+a `duration` the schema also names the format, which a validator checks
+only when it is asked to. A bound is dropped, with a recorded loss, and
+`neq` writes the texts it excludes under `not`.
 
 ### Versions: `semver`
 
@@ -6300,10 +6327,10 @@ of any month. The days that a run of months spans are counted over the
 Gregorian calendar's 400-year cycle, and a start later in a month gives
 the same answer. One duration is below another when it is at most the
 other, and shorter from the start of some month. A month spans 28 to 31
-days, so a month is above `P27D`, at least `P28D` and at most `P31D`.
-It is neither at most nor at least `P29D` or `P30D`. The order is
-partial, and each reader of the order treats a pair that it does not
-place in its own way:
+days, so a month is above `P28D` and below `P31D`, and it is neither at
+most nor at least `P29D` or `P30D`. The order is partial, and each
+reader of the order treats a pair that it does not place in its own
+way:
 
 - A bound admits a value only when the order places the value inside
   it, so `duration("P1M") & min(duration("P30D"))` refuses as
@@ -6331,13 +6358,6 @@ b: sort([duration("P1M") duration("PT36H") duration("P1W")])
 Two durations can be as long as each other from every start, and still
 differ: 400 years and 146097 days. Each is at most and at least the
 other, neither is below the other, and the two are not equal.
-
-A scalar type takes no [output option](#the-standard-options) but
-`custom`. Its value always generates its canonical text, so
-`semver("1.0.0-rc.1") & gen({ case:"upper" })` refuses as `gen_option`.
-A `custom` expression still writes the output:
-`semver("1.0.0-rc.1") & gen({ custom:upper(_) })` generates
-`"1.0.0-RC.1"`.
 
 
 ## Marks: `type` and `hide`
