@@ -524,6 +524,22 @@ var bandB = map[string]bool{"must": true, "nof": true, "when": true}
 // not move.
 var trialAtoms = map[string]bool{"must": true, "nof": true, "when": true, "contains": true, "rest": true}
 
+// valueArgs: where an atom reads a value among its schemas; any other atom reads only values.
+var valueArgs = map[string][]int{"unique": {0}, "must": {1}, "nof": {0}, "contains": {1}, "when": {}, "rest": {}}
+
+// byValue: each value an atom reads, by value (ruling 133).
+func byValue(atom string, args []Val) []Val {
+	at, some := valueArgs[atom]
+	out := make([]Val, len(args))
+	for i, a := range args {
+		if !some || slices.Contains(at, i) {
+			a = unpref(a)
+		}
+		out[i] = a
+	}
+	return out
+}
+
 // coverKeys are what a cover record of rest() may hold: the condition on
 // the whole value, and the trial schemas of the keys and members it
 // evaluates.
@@ -651,6 +667,7 @@ func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
 	}
 
 	c.dc = DONE
+	args = byValue(atom, args)
 
 	if "unique" == atom {
 		if 0 == len(args) {
@@ -965,7 +982,7 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 		// refuses what it meets as one written there does.
 		bound := boundAtom(c.pending.atom)
 		if (nil == peer || isTop(peer)) &&
-			((bound && !holdsChoice(atomArgs(c.pending.atom, args))) || (!bound && writtenNilsOnly(args))) {
+			((bound && !holdsChoice(byValue(c.pending.atom, atomArgs(c.pending.atom, args)))) || (!bound && writtenNilsOnly(args))) {
 			return built
 		}
 		return built.Unify(peer, ctx)

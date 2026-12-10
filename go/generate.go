@@ -42,7 +42,7 @@ func packMembers(ctx *Ctx, args []Val, base []string) *packRead {
 			if read.Nil() {
 				return &packRead{refused: read}
 			}
-			name, ok := nameOf(read)
+			name, ok := nameOf(unpref(read))
 			if !ok {
 				return &packRead{code: "pack_key"}
 			}
@@ -55,7 +55,7 @@ func packMembers(ctx *Ctx, args []Val, base []string) *packRead {
 	}
 	out := make([]member, 0, len(members))
 	for _, m := range members {
-		name, ok := nameOf(m.val)
+		name, ok := nameOf(unpref(m.val))
 		if !ok {
 			return &packRead{code: "pack_key"}
 		}

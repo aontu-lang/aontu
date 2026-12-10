@@ -15,6 +15,7 @@ import { funcSig, renderSig } from '../sig'
 import { FuncBaseVal } from './FuncBaseVal'
 import { IntegerVal } from './IntegerVal'
 import { ListVal } from './ListVal'
+import { operandOf } from './operand'
 
 
 class RangeFuncVal extends FuncBaseVal {
@@ -40,9 +41,10 @@ class RangeFuncVal extends FuncBaseVal {
 
   resolve(ctx: AontuContext, args: Val[]) {
     const arg: any = args[0]
-    const n: number | bigint = arg.peg
+    const count: any = operandOf(arg)
+    const n: number | bigint = count.peg
 
-    if (!(true === arg.isInteger || true === arg.isBigInteger) || n < 0) {
+    if (!(true === count.isInteger || true === count.isBigInteger) || n < 0) {
       const sig = funcSig.range
       return this.place(makeNilErr(ctx, 'func_arg', this, arg, undefined, {
         func: sig.name,

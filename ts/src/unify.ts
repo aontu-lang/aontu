@@ -73,6 +73,9 @@ function ride(out: any, a: any, b: any): void {
   if (null != out.via || null != a?.via || null != b?.via) {
     out.via = unionVia(out.via, a?.via, b?.via)
   }
+  if (null != out.through || null != a?.through || null != b?.through) {
+    out.through = unionVia(out.through, a?.through, b?.through)
+  }
   if (null != out.identity || null != a?.identity || null != b?.identity) {
     out.identity = unionRecords([out.identity, a?.identity, b?.identity], (v: any) => v.canon)
   }
