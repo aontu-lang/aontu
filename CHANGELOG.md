@@ -55,8 +55,15 @@ where TypeScript took `file(path($.y))` as a file named `$.y`. Rows:
 `test/spec/pref.tsv`, `plus-*-meet-of-three*` and `plus-*-once*` of
 `test/spec/plus.tsv`, `graph-*-held-address-*` of
 `test/spec/view.tsv`, and `cmp-spec-*`, `cmp-folder-spec-path` and
-`cmp-name-path` of `test/spec/cmp.tsv`; the canon of
-`edge-pref-of-disjunct` in `test/spec/edge.tsv` moves to `*(1|2)`.
+`cmp-name-path` of `test/spec/cmp.tsv`. Three stored rows move with
+the grouping: the canon of `edge-pref-of-disjunct` in
+`test/spec/edge.tsv` to `*(1|2)`, the canon of
+`reference-carries-a-constraint-in-a-default` in `test/spec/types.tsv`
+to `*(constraint&min(1))`, and the hash form of
+`hcanon-relate-copied-member-anywhere` in `test/spec/hcanon.tsv` to
+`*(relate()&path($.a))|path`, a default of a link where
+`*relate()&path($.a)` reads back as a default of `relate()` met with
+the path.
 
 ### The definition holds a scalar type, and `semver`
 

@@ -126,15 +126,17 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
                 t0 = t1;
             }
             else {
-                val = (0, unify_1.unite)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'DEF') }) : ctx, this.unheld(t0, t1, ctx), this.unheld(t1, t0, ctx), 'cj-peer-t0t1');
+                const u0 = this.unheld(t0, t1, ctx);
+                const u1 = this.unheld(t1, t0, ctx);
+                val = (0, unify_1.unite)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'DEF') }) : ctx, u0, u1, 'cj-peer-t0t1');
                 newtype = this.mark.type || val.mark.type;
                 newhide = this.mark.hide || val.mark.hide;
                 // A conjunct answer is no progress, unless it is a sizing residue
                 // of other terms: a decided disjunction or one level of an
                 // expanded recursion is the meet so far.
-                const moved = undefined !== (0, BagVal_1.sizingResidue)(val) && !sameTerms(val, t0, t1);
+                const moved = undefined !== (0, BagVal_1.sizingResidue)(val) && !sameTerms(val, u0, u1);
                 if (val.isConjunct && !moved &&
-                    (!(t0.isDisjunct || t1.isDisjunct) || sameTerms(val, t0, t1))) {
+                    (!(t0.isDisjunct || t1.isDisjunct) || sameTerms(val, u0, u1))) {
                     open = open || true === val.waits;
                     outvals.push(t0);
                     t0 = t1;
