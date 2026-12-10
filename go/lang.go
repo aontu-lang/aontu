@@ -141,8 +141,7 @@ const loadKey = reservedKeyPrefix + "load"
 
 const elidedSpreadKey = reservedKeyPrefix + "elidedspread"
 
-// Where an elided value was due: the token after its colon, by key, and
-// for an elided spread under elidedSpreadKey's own name.
+// Where each elided value was due, by key; a spread's under elidedSpreadKey.
 const elidedAtKey = reservedKeyPrefix + "elidedat"
 
 var (
@@ -1490,24 +1489,21 @@ func trackOrder(r *jsonic.Rule, ctx *jsonic.Context) {
 	m[orderKey] = appendNew(ord, key)
 }
 
-// elidedAt is the refusal of a value a pair didn't write, where it was
-// due, or at its map where nothing says.
-func elidedAt(mv *MapVal, due *jsonic.Token) *NilVal {
+// elidedAt is the refusal of an elided value, where it was due.
+func elidedAt(due *jsonic.Token) *NilVal {
 	en := newNil("elided_value")
-	en.site.sp = mv.site.sp
-	if nil != due {
-		en.site.sp = due.SI
-		// The end of the source has no text, so no extent either.
-		if "" != due.Src {
-			en.setSrctext(due.Src)
-		}
+	en.site.sp = due.SI
+	// The end of the source has no text, so no extent either.
+	if "" != due.Src {
+		en.setSrctext(due.Src)
 	}
 	return en
 }
 
 // markElided records where the value of a pair that wrote none was due.
 func markElided(m map[string]any, key string, r *jsonic.Rule) {
-	if nil == r.Child || nil == r.Child.O0 || jsonic.NoToken == r.Child.O0 {
+	// `{,}` reads a pair that holds neither a key nor a value.
+	if jsonic.NoToken == r.Child.O0 {
 		return
 	}
 	at, _ := m[elidedAtKey].(map[string]*jsonic.Token)
@@ -2695,7 +2691,7 @@ func asValDepth(node any, depth int) Val {
 		}
 		due, _ := n[elidedAtKey].(map[string]*jsonic.Token)
 		if n[elidedSpreadKey] == true {
-			return elidedAt(mv, due[elidedSpreadKey])
+			return elidedAt(due[elidedSpreadKey])
 		}
 		refused := map[string]keyRefusal{}
 		if krs, ok := n[keyRefusalsKey].([]keyRefusal); ok {
@@ -2730,7 +2726,7 @@ func asValDepth(node any, depth int) Val {
 				continue
 			}
 			if isElidedNode(v) {
-				mv.set(k, elidedAt(mv, due[k]))
+				mv.set(k, elidedAt(due[k]))
 				for i, ok := range mv.optional {
 					if ok == k {
 						mv.optional = append(mv.optional[:i], mv.optional[i+1:]...)
@@ -3009,8 +3005,7 @@ func parseData(src, file, format string, depth int) (Val, error) {
 	return root, nil
 }
 
-// deepRefusal refuses a tree nested past the depth budget, at the first
-// value past it.
+// deepRefusal refuses a tree at the first value past the depth budget.
 func deepRefusal(past Val, load *loadSite, src, file string, texts map[string]string) *AontuError {
 	n := newNil("max_depth")
 	n.site.sp, n.site.url = past.pos(), past.srcurl()

@@ -423,13 +423,10 @@ let AontuJsonic = function AontuLang(jsonic) {
         v.site.len = ts.len;
         return v;
     };
-    // An elided value stands where its value was due, or at its holder
-    // where nothing says, and keeps that site when it stands for its map.
+    // An elided value stands where its value was due, and keeps that site
+    // when it stands for its map.
     const dueSited = new WeakSet();
     const elidedAt = (v, due) => {
-        if (null == due) {
-            return v;
-        }
         dueSited.add(v);
         return siteAt(v, tokenSite(due));
     };
@@ -1194,7 +1191,7 @@ help isolate the syntax error.`,
                     // the rule's path, which here is the map's, so the error
                     // would otherwise name the container and leave the reader to
                     // work out which key was elided.
-                    const en = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), r, ctx), r.u.aontu_elided_at?.[k]);
+                    const en = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), r, ctx), r.u.aontu_elided_at[k]);
                     en.path = [...(r.k?.path ?? []), k];
                     mo[k] = en;
                     const oi = optionalKeys.indexOf(k);
@@ -1205,7 +1202,7 @@ help isolate the syntax error.`,
             }
             for (const k of optionalKeys) {
                 if (!(k in mo)) {
-                    mo[k] = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), r, ctx), r.u.aontu_elided_at?.[k]);
+                    mo[k] = addsite(new NilVal_1.NilVal({ why: 'elided_value' }), r, ctx);
                 }
             }
             const sp = mo[type_1.SPREAD];
@@ -1550,8 +1547,9 @@ help isolate the syntax error.`,
                     rule.node[type_1.SPREAD].due ??= rule.child.o0;
                 }
             }
-            else if (null == rule.child.node) {
-                (holder.u.aontu_elided_at ||= {})[keyName(ktkn)] ??= rule.child.o0;
+            // `{,}` reads a pair that holds neither a key nor a value.
+            else if (null == rule.child.node && ctx.NOTOKEN !== rule.child.o0) {
+                (holder.u.aontu_elided_at ||= {})['' + rule.u.key] ??= rule.child.o0;
             }
             return undefined;
         })

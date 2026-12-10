@@ -165,6 +165,9 @@ alias-key-comments	gens	%a # key\n: # value\n 1 b:%a	{"a":1,"b":1}
 alias-key-key	gens	%a: key() x: %a	{"a":"","x":""}
 alias-key-conflict	errc	%a: 1 %a: 2	scalar_value
 alias-key-elided	errc	%a:	elided_value
+# ... framed where its value was due, as any elided value is.
+alias-key-elided-frame	err	%a: }	--> <no-file>:1:5
+alias-key-elided-frame-nested	err	b: {%a:, c: 1}	--> <no-file>:1:8
 alias-key-list-elided	errc	x:[%a:]	elided_value
 alias-key-self	errc	%a: %a	path_cycle
 alias-key-undefined	errc	%a: %missing	no_path
