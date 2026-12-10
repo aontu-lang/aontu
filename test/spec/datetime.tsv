@@ -99,6 +99,7 @@ least-greatest	gens	low: least([datetime("2026-01-01T00:00:00Z"), datetime("2026
 # --- Generation --------------------------------------------------------
 gen-json	gens	v: [datetime("2026-01-01T12:00:00+05:30")]	{"v":["2026-01-01T06:30:00Z"]}
 gen-plus	gens	v: "at " + datetime("2026-01-01T12:00:00Z")	{"v":"at 2026-01-01T12:00:00Z"}
+gen-toml-body	gens	o: emit([{v: datetime("2026-01-01T09:00:00+01:00")}], {match: {v: datetime}, replace: {V: .v}, body: ["at = V"]})	{"o":["at = 2026-01-01T08:00:00Z"]}
 
 # --- Canon, format, vet, export ----------------------------------------
 fmt-call	fmt	v:datetime("2026-01-01T12:00:00+05:30")	v: datetime("2026-01-01T12:00:00+05:30")\n

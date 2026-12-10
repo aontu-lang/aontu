@@ -97,6 +97,7 @@ greatest-mixed-refused	errc	top: greatest([date("2026-01-01"), "2026-01-02"])	in
 gen-json	gens	v: [date("2026-01-01"), date("0001-01-01")]	{"v":["2026-01-01","0001-01-01"]}
 gen-join	gens	v: join([date("2026-01-01"), date("2026-01-02")], "/")	{"v":"2026-01-01/2026-01-02"}
 gen-plus	gens	v: "on " + date("2026-01-01")	{"v":"on 2026-01-01"}
+gen-yaml-body	gens	o: emit([{v: date("2026-01-01")}], {match: {v: date}, replace: {V: .v}, body: ["on: V"]})	{"o":["on: 2026-01-01"]}
 
 # --- Canon, format, vet, export ----------------------------------------
 fmt-call	fmt	v:date("2026-01-01")	v: date("2026-01-01")\n

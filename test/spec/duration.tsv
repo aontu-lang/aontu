@@ -145,6 +145,7 @@ least-greatest-keep-the-first-of-equal-lengths	gens	v: least([duration("P400Y"),
 gen-json	gens	v: [duration("P1W"), duration("PT0S"), duration("PT3600S")]	{"v":["P7D","PT0S","PT1H"]}
 gen-join	gens	v: join([duration("P1D"), duration("PT1H")], ",")	{"v":"P1D,PT1H"}
 gen-plus	gens	v: "every " + duration("P7D")	{"v":"every P7D"}
+gen-yaml-body	gens	o: emit([{v: duration("PT36H")}], {match: {v: duration}, replace: {V: .v}, body: ["ttl: V"]})	{"o":["ttl: P1DT12H"]}
 
 # --- Canon, format, vet, export ----------------------------------------
 fmt-call	fmt	v:duration("PT60M")	v: duration("PT60M")\n
