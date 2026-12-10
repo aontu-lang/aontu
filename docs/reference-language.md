@@ -3195,10 +3195,10 @@ to these readings.
 
 ## The language version: `%aontu`
 
-A file states the version of the language it is written in by
-declaring `%aontu`, a map whose `version` names a major and a minor
-release, as `%aontu = { version: "0.77" }` does. The example writes
-that map in the layout `aontu fmt` gives a map of one field:
+A file states which version of the language it uses by declaring
+`%aontu`, a map whose `version` names a major and a minor release, as
+`%aontu = { version: "0.77" }` does. The example writes that map in
+the layout `aontu fmt` gives a map of one field:
 
 ```aontu
 %aontu = version: "0.77"
@@ -3214,8 +3214,8 @@ port: 8080
 The engine reads each file's `%aontu` as the file wrote it, before
 anything evaluates. It reads the entry and every file the entry
 includes, each by its own declaration, wherever the file lands. A
-version says which language its own file is written in, and nothing
-about a file it includes or a file that includes it.
+version names the language of its own file, and says nothing about a
+file it includes or a file that includes it.
 
 Otherwise `%aontu` is an ordinary declaration. It isn't part of the
 document or its hash, and a reference `%aontu` reads the map. The
@@ -3246,13 +3246,13 @@ as it reads a file, so nothing in the file evaluates, and
 |---|---|
 | `version_newer` | states a version newer than the engine's |
 | `version_form` | declares a `%aontu` that doesn't take the form `{ version: "x.y" }`: a body that isn't a map written in the file, a map with no `version`, or a version that isn't a string naming a major and a minor release. A full release such as `"0.77.3"` takes it too, with a hint to write `"0.77"` |
-| `version_place` | is given to `aontu upgrade` with a top level that isn't a map, which can hold no declaration |
+| `version_place` | reaches `aontu upgrade` with a top level that isn't a map, which can hold no declaration |
 
 ### Upgrading a file: `aontu upgrade`
 
-`aontu upgrade` brings a file to the engine's language. Each `%aontu`
-the file declares is given the engine's version, and the map's other
-fields stay as they are. A file that declares none gets
+`aontu upgrade` brings a file to the engine's language. It gives each
+`%aontu` the file declares the engine's version, and keeps the map's
+other fields. A file that declares none gets
 `%aontu = version: "0.77"`, on a line of its own after the comments
 that open the file, or as the first entry of a file that's one map in
 braces. Nothing else in the file changes, so a file in the agreed form
@@ -3276,15 +3276,15 @@ port: 8080
 ```
 
 A comment that runs into an entry, with no blank line after it, is the
-entry's comment, and the declaration goes above it. A file that states
-the engine's version is left as it is. The command reads the file it
-is given and no other: an include isn't followed, since each file
-states its own version.
+entry's comment, and the declaration goes before it. The command leaves
+a file that states the engine's version unchanged. It reads the file
+it's given and no other: it follows no include, since each file states
+its own version.
 
 It refuses a file the engine refuses: a newer one, a malformed
 declaration, and one that doesn't parse. It also refuses a file whose
 top level isn't a map, as `version_place`, since a declaration would
-change what the file holds. Nothing is written on a refusal. Write
+change what the file holds. It writes nothing on a refusal. Write
 `list.aontu`:
 
 <!-- test: file list.aontu -->

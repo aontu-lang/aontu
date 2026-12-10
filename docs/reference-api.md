@@ -2797,9 +2797,9 @@ agrees, and formatting the formatted text changes nothing.
 
 ### `aontu upgrade`
 
-Brings a file to the engine's language: each `%aontu` the file declares
-is given the engine's version, and a file that declares none gets one.
-What a version means is in the language reference,
+Brings a file to the engine's language: it gives each `%aontu` the
+file declares the engine's version, and a file that declares none gets
+one. What a version means is in the language reference,
 [The language version](reference-language.md#the-language-version-aontu).
 
 ```
@@ -2815,27 +2815,28 @@ aontu upgrade < in.aontu > out.aontu
 | `--check` | like `--list`, and exit 1 when any would: the CI gate |
 | `-d`, `--diff` | print a unified diff for each file that would change |
 
-- **The smallest edit.** Each version string a `%aontu` declares is
-  replaced inside the quotes it was written in, and the rest of the
-  declaration, its other fields among them, stays as it is. A file that
+- **The smallest edit.** The verb replaces each version string a
+  `%aontu` declares inside its own quotes, and the rest of the
+  declaration, its other fields among them, stays. A file that
   declares none gets `%aontu = version: "x.y"`, on a line of its own:
   after the comment block that opens the file, where a blank line or
   the end of the file closes the block, and at the top otherwise. In a
   file that's one map in braces, the declaration is the braces' first
-  entry. The line break is the file's own, so a file written with
-  CRLF stays in CRLF. Nothing else changes, and a file
-  `aontu fmt --check` passes still passes once upgraded.
-- **A current file is left alone.** A file that states the engine's
-  version prints as it is, and `--write` doesn't touch it.
+  entry. The line break is the file's own, so a file whose lines end
+  in a carriage return and a line feed keeps them. Nothing else
+  changes, and a file `aontu fmt --check` passes still passes once
+  upgraded.
+- **A current file stays as it was.** A file that states the engine's
+  version prints unchanged, and `--write` doesn't rewrite it.
 - **It reads the file it's given and no other.** An include is a token
-  like any other and isn't followed, since each file states its own
-  version, so `--trust` has nothing to confine. The verb refuses it, as
-  it refuses `--var` and `--format`.
+  like any other and the verb doesn't follow it, since each file states
+  its own version, so `--trust` has nothing to confine. The verb
+  refuses it, as it refuses `--var` and `--format`.
 - **What it refuses.** A file that doesn't parse, a newer one
   (`version_newer`), a malformed declaration (`version_form`), and a
   file whose top level isn't a map (`version_place`) aren't upgraded:
-  the finding goes to standard error and nothing is written. The other
-  files given with it are still done.
+  the finding goes to standard error and the verb writes nothing. It
+  still does the other files given with it.
 - It reads only `.aontu` source, and refuses any other file, exit 2.
 - With no file it reads standard input; with several files it needs
   `--write`, `--list`, `--check` or `--diff`, rather than print them as

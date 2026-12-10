@@ -43,13 +43,13 @@ host: "0.0.0.0"
 
 The declaration is one line, after the comment that opens the file,
 and nothing else moves. A comment that runs straight into an entry is
-that entry's, so the declaration goes above it instead. A file in the
+that entry's, so the declaration goes before it instead. A file in the
 agreed form stays in it, so `aontu fmt --check` passes on the upgraded
 file wherever it passed before.
 
 ## Rewrite the files, and gate CI on them
 
-`--write` rewrites each file in place, and only when it would change;
+`--write` rewrites each file in place, and only when it would change.
 `--check` says whether it would, and is the gate:
 
 <!-- test: run -->
@@ -93,14 +93,14 @@ $ aontu upgrade --diff worker.aontu
  queue: "jobs"
 ```
 
-Only the version string changes, inside the quotes it was written in.
+Only the version string changes, inside its own quotes.
 `--diff` is the change to read before you rewrite a file you didn't
 write.
 
 ## Read a refusal
 
-A file that states a version newer than the engine's is refused, and
-nothing is written. Write `next.aontu`:
+The verb refuses a file that states a version newer than the engine's,
+and writes nothing. Write `next.aontu`:
 
 <!-- test: file next.aontu -->
 ```aontu
@@ -118,13 +118,12 @@ $ echo $?
 4
 ```
 
-The file was written for a later engine: run it with that one. If it's
-written in this engine's language after all, state this engine's
-version in it by hand. A declaration that isn't of the form
-`{ version: "x.y" }` is refused as `version_form`, and a file whose top
-level is a list or a single value as `version_place`, since a
-declaration would change what it holds. `aontu explain` gives the
-repair for each code.
+The file is for a later engine: run it with that one. If it's in this
+engine's language after all, state this engine's version in it by
+hand. The verb refuses a declaration that isn't of the form
+`{ version: "x.y" }` as `version_form`, and a file whose top level is
+a list or a single value as `version_place`, since a declaration would
+change what it holds. `aontu explain` gives the repair for each code.
 
 The verb's options and exit codes are in the
 [API reference](../reference-api.md#aontu-upgrade).
