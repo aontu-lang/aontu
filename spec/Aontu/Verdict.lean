@@ -742,12 +742,21 @@ def Val.sortKey? (v : Val) : Option Scalar :=
   | _ => none
 
 /-- `sort`'s order on keys: numbers by exact value, strings by code
-point, and a scalar type's values in its order, strictly. -/
+point, and a scalar type's values in its total preorder, strictly. -/
 def sortLt : Scalar → Scalar → Bool
   | .num a, .num b => decide (a.lt b)
   | .str a, .str b => decide (a < b)
-  | .typed t a, .typed u b => decide (t = u) && !t.le b a
+  | .typed t a, .typed u b => decide (t = u) && !t.order b a
   | _, _ => false
+
+/-- Whether each two neighbours among sorted keys are placed: two values
+of a scalar type its order places, as two numbers and two strings
+always are. Neighbours suffice, since two placed steps up the order
+place their ends. -/
+def sortPlaced : List Scalar → Bool
+  | .typed t a :: .typed u b :: ks => (decide (t ≠ u) || t.placed a b) && sortPlaced (.typed u b :: ks)
+  | _ :: k :: ks => sortPlaced (k :: ks)
+  | _ => true
 
 /-- Whether keys share one of `sort`'s orders: all numbers, all strings,
 or all values of one scalar type. -/
@@ -789,14 +798,16 @@ reads in each, or by the member itself where `sortProjector?` reads
 none, equal keys in their order. A refusal where the bag is none, where
 the projector is no string and no integer, where the direction is
 neither `asc` nor `desc`, where a member lacks what the projector names
-or its key is no number and no string, and where the keys are not all
-numbers, all strings or all values of one scalar type. -/
+or its key is no number and no string, where the keys are not all
+numbers, all strings or all values of one scalar type, and where two
+neighbours the sort leaves are values the type's order does not place. -/
 def sortOf (ds : Decls) (b : Val) (p d : Option Val) : Made :=
   match (normaliseD ds b).members ds, sortProjector? ds p, sortDesc? ds d with
   | some ms, some q, some desc =>
     match (ms.map ds.memberNF).mapM fun m => (q.elim (some m) m.project?).bind Val.sortKey? with
     | some ks =>
-      if sortable ks then
+      if sortable ks && sortPlaced (((ks.zip (ms.map ds.memberNF)).mergeSort (sortLe desc)).map Prod.fst)
+      then
         .made (.list (((ks.zip (ms.map ds.memberNF)).mergeSort (sortLe desc)).map Prod.snd)
           none false)
       else .refused
@@ -1302,14 +1313,18 @@ def pathOf (ds : Decls) (s : Val) : Made :=
 
 /-- What a scalar type's call makes of its argument, read as a call
 reads one (`Val.operand`): of a string its grammar reads
-(`Host.scalar`), the value of its canonical text; of a value of the
-type, the value itself; refused for a string the grammar refuses, for
-any other scalar, a path value and a container; and waiting for
-anything else, a kind or a disjunction, since only a string's text
-converts. -/
+(`Host.scalar`), the value of its canonical text (`Host.canonOf`); of a
+value of the type, the value itself; refused for a string the grammar
+refuses or the type makes no value of, a datetime whose instant in UTC
+leaves the years 0000 to 9999, for any other scalar, a path value and a
+container; and waiting for anything else, a kind or a disjunction,
+since only a string's text converts. -/
 def typedOf (ds : Decls) (t : ScalarType) (s : Val) : Made :=
   match (normaliseD ds s).operand with
-  | .lit (.str x) => if host.scalar t x then .made (.lit (.typed t (t.spec.canon x))) else .refused
+  | .lit (.str x) =>
+    match host.canonOf t x with
+    | some c => .made (.lit (.typed t c))
+    | none => .refused
   | .lit (.typed u x) => if u = t then .made (.lit (.typed u x)) else .refused
   | .lit _ | .addr _ | .map _ _ _ | .list _ _ _ => .refused
   | _ => .waits
@@ -1321,17 +1336,24 @@ def Val.typed? (v : Val) : Option (ScalarType × String) :=
   | .lit (.typed t s) => some (t, s)
   | _ => none
 
+/-- The first of a type's values no other is below (`up` false) or above
+(`up` true) in its total preorder. -/
+def typedExtreme (t : ScalarType) (up : Bool) (x : String) (xs : List String) : String :=
+  xs.foldl (fun acc y => if (if up then t.order y acc else t.order acc y) then acc else y) x
+
 /-- What `least` (`up` false) or `greatest` (`up` true) answers of a bag
 whose members are all values of one scalar type: the first member no
-other is below, or above, in its type's order, so that of two that
-tie the first written stands; none for any other bag. -/
+other is below, or above, in its type's total preorder, so that of two
+that tie the first written stands, where its order places every member
+with it; none for any other bag, and where a member is not placed with
+it. -/
 def typedFold? (ds : Decls) (up : Bool) (b : Val) : Option Val :=
   ((normaliseD ds b).members ds).bind fun ms =>
     match (ms.map ds.memberNF).mapM Val.typed? with
     | some ((t, x) :: xs) =>
-      if xs.all (fun p => decide (p.1 = t)) then
-        some (.lit (.typed t (xs.foldl (fun acc p =>
-          if (if up then t.le p.2 acc else t.le acc p.2) then acc else p.2) x)))
+      if xs.all (fun p => decide (p.1 = t)) &&
+          (x :: xs.map Prod.snd).all (t.placed (typedExtreme t up x (xs.map Prod.snd))) then
+        some (.lit (.typed t (typedExtreme t up x (xs.map Prod.snd))))
       else none
     | _ => none
 
