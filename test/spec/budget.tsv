@@ -79,6 +79,18 @@ path-recursion-a-source-deeper-elsewhere	gens	s: {u: {k: {}}}\na: pack($.s.u, {x
 path-recursion-a-template-reading-beneath	gens	s: {k: {}}\na: {t: {y: 1}} & pack($.s, $.a.t)	{"a":{"k":{"y":1},"t":{"y":1}},"s":{"k":{}}}
 path-recursion-a-match-subject-beneath	gens	a: {t: 1} & match($.a.t, 1, {y: 2})	{"a":{"t":1,"y":2}}
 path-recursion-names-meeting-twice-elsewhere	gens	d: {k: {}}\nc: $.d\ne: $.d\nb: $.c & $.e\na: pack($.b, {x: 1})	{"a":{"k":{"x":1}},"b":{"k":{}},"c":{"k":{}},"d":{"k":{}},"e":{"k":{}}}
+# A choice in a source is read in every arm, and a `match` in a source
+# by its subject alone: which result it takes is evaluation's to say
+# (#1232). An `each` in a named `emit` table whose source reads the
+# node beneath the rule's own element is refused, as the definition
+# refuses it, where the same table written inline is valid (#1233).
+path-cycle-a-source-choice-with-an-arm-beneath	errc	a: {t: {k: {}}} & pack($.a.t | {k: {}}, {x: 1})	path_cycle
+path-cycle-a-match-subject-beneath-in-a-source	errc	a: {t: {k: {}}} & pack(match($.a.t, {k: {}}, {k: {}}, {k: {}}), {x: 1})	path_cycle
+path-recursion-a-match-result-not-taken-in-a-source	gens	a: {t: {k: {}}} & pack(match(0, 1, $.a.t, {k: {}}), {x: 1})	{"a":{"k":{"x":1},"t":{"k":{}}}}
+path-cycle-an-each-in-a-named-emit-table-reading-the-node	errc	%R = {match: any, body: [each(.0.items, 1)]}\nnodes: [[{items: [1, 2]}]]\nout: emit($.nodes, %R)	path_cycle
+path-recursion-an-each-in-an-emit-table-reading-the-node	gens	nodes: [[{items: [1, 2]}]]\nout: emit($.nodes, {match: any, body: [each(.0.items, 1)]})	{"nodes":[[{"items":[1,2]}]],"out":[1,1]}
+path-cycle-names-meeting-on-their-way-beneath	errc	c: $.a.t\ne: $.a.t\nb: $.c & $.e\na: {t: {k: {}}} & pack($.b, {x: 1})	path_cycle
+path-recursion-two-references-in-one-source	gens	s: {k: {}}\nu: {j: {}}\na: pack($.s & $.u, {x: 1})	{"a":{"j":{"x":1},"k":{"x":1}},"s":{"k":{}},"u":{"j":{}}}
 path-cycle-ancestor	errc	a:b:$.a	recursion_unexpanded
 path-cycle-mutual	errc	a:$.b b:$.a	path_cycle
 path-cycle-chain	errc	a:$.b b:$.c c:$.a	path_cycle

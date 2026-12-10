@@ -14047,7 +14047,10 @@ tm128	verdict	"a": ([&: {"x": {"x": (1) & (2), "y": integer}}]) & ([&: {"x": {"y
 # `each`, an `apply` and an `emit` source beneath. Then sources that are no
 # cycle: beside the place, at the top, by a relative path beside it, deeper
 # elsewhere, a template that reads beneath the place, and names that meet
-# twice on their way elsewhere.
+# twice on their way elsewhere. From gb66, a source that is a choice, `|`
+# or `*`, with an arm beneath; then, no cycle, a `match` that doesn't take
+# its result beneath the place, alone, met, and holding a choice, and an
+# `each` in an `emit` table that reads the node.
 gb0	verdict	"a": ({"t": {"k": {}}}) & (pack($.a.t, {"x": 1}))	{}	{"verdict":"error"}
 gb1	verdict	"a": ({"t": {"k": {}}}) & (pack($.a.t, {"x": 1}))	{}	{"verdict":"error","opts":{"noFill":true}}
 gb2	verdict	"a": ({"t": {"k": {}}}) & (pack($.a.t, {"x": 1}))	{}	{"verdict":"error","opts":{"partial":true}}
@@ -14114,3 +14117,21 @@ gb62	verdict	"s": {"k": {}}, "a": ({"t": {"y": 1}}) & (pack($.s, $.a.t))	{}	{"ve
 gb63	verdict	"d": {"k": {}}, "c": $.d, "e": $.d, "b": ($.c) & ($.e), "a": pack($.b, {"x": 1})	{}	{"verdict":"valid"}
 gb64	verdict	"d": {"k": {}}, "c": $.d, "e": $.d, "b": ($.c) & ($.e), "a": pack($.b, {"x": 1})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
 gb65	verdict	"d": {"k": {}}, "c": $.d, "e": $.d, "b": ($.c) & ($.e), "a": pack($.b, {"x": 1})	{}	{"verdict":"valid","opts":{"partial":true}}
+gb66	verdict	"a": ({"t": {"k": {}}}) & (pack(($.a.t) | ({"k": {}}), {"x": 1}))	{}	{"verdict":"error"}
+gb67	verdict	"a": ({"t": {"k": {}}}) & (pack(($.a.t) | ({"k": {}}), {"x": 1}))	{}	{"verdict":"error","opts":{"noFill":true}}
+gb68	verdict	"a": ({"t": {"k": {}}}) & (pack(($.a.t) | ({"k": {}}), {"x": 1}))	{}	{"verdict":"error","opts":{"partial":true}}
+gb69	verdict	"a": ({"t": {"k": {}}}) & (pack(*{"k": {}} | ($.a.t), {"x": 1}))	{}	{"verdict":"error"}
+gb70	verdict	"a": ({"t": {"k": {}}}) & (pack(*{"k": {}} | ($.a.t), {"x": 1}))	{}	{"verdict":"error","opts":{"noFill":true}}
+gb71	verdict	"a": ({"t": {"k": {}}}) & (pack(*{"k": {}} | ($.a.t), {"x": 1}))	{}	{"verdict":"error","opts":{"partial":true}}
+gb72	verdict	"a": ({"t": {"k": {}}}) & (pack(match(0, 1, $.a.t, {"k": {}}), {"x": 1}))	{}	{"verdict":"valid"}
+gb73	verdict	"a": ({"t": {"k": {}}}) & (pack(match(0, 1, $.a.t, {"k": {}}), {"x": 1}))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+gb74	verdict	"a": ({"t": {"k": {}}}) & (pack(match(0, 1, $.a.t, {"k": {}}), {"x": 1}))	{}	{"verdict":"valid","opts":{"partial":true}}
+gb75	verdict	"a": ({"t": {"k": {}}}) & (pack((match(0, 1, $.a.t, {"k": {}})) & ({}), {"x": 1}))	{}	{"verdict":"valid"}
+gb76	verdict	"a": ({"t": {"k": {}}}) & (pack((match(0, 1, $.a.t, {"k": {}})) & ({}), {"x": 1}))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+gb77	verdict	"a": ({"t": {"k": {}}}) & (pack((match(0, 1, $.a.t, {"k": {}})) & ({}), {"x": 1}))	{}	{"verdict":"valid","opts":{"partial":true}}
+gb78	verdict	"a": ({"t": {"k": {}}}) & (pack(match(0, 1, ($.a.t) | ({"k": {}}), {"k": {}}), {"x": 1}))	{}	{"verdict":"valid"}
+gb79	verdict	"a": ({"t": {"k": {}}}) & (pack(match(0, 1, ($.a.t) | ({"k": {}}), {"k": {}}), {"x": 1}))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+gb80	verdict	"a": ({"t": {"k": {}}}) & (pack(match(0, 1, ($.a.t) | ({"k": {}}), {"k": {}}), {"x": 1}))	{}	{"verdict":"valid","opts":{"partial":true}}
+gb81	verdict	"nodes": [[{"items": [1, 2]}]], "out": emit($.nodes, {"match": any, "body": [each(.0.items, 1)]})	{}	{"verdict":"valid"}
+gb82	verdict	"nodes": [[{"items": [1, 2]}]], "out": emit($.nodes, {"match": any, "body": [each(.0.items, 1)]})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+gb83	verdict	"nodes": [[{"items": [1, 2]}]], "out": emit($.nodes, {"match": any, "body": [each(.0.items, 1)]})	{}	{"verdict":"valid","opts":{"partial":true}}

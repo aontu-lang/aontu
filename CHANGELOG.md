@@ -26,6 +26,8 @@ they refuse a source that is the whole place.
 | `a: [[1]] & each($.a.0, 1)` | the same | error |
 | `b: $.a.t`, `a: {t: {k: {}}} & pack($.b, {x: 1})` | the same | error |
 | `a: {t: {k: {}}} & pack(.a.t, {x: 1})` | the same | error |
+| `a: {t: {k: {}}} & pack($.a.t \| {k: {}}, {x: 1})` | the same | error |
+| `a: {t: {k: {}}} & pack(match(0, 1, $.a.t, {k: {}}), {x: 1})` | `valid` | the same |
 | `a: {t: {k: {}}, out: pack($.a.t, {x: 1})}` | `valid` | the same |
 | `s: {k: {}}`, `a: {t: {y: 1}} & pack($.s, $.a.t)` | `valid` | the same |
 
@@ -34,14 +36,27 @@ The source may reach beneath the place through names, a relative path,
 a meet, a seal, or a default, from under a key or in a list, and before
 the place holds anything. A source beside the place, a template that
 reads beneath it, and a `match` subject, since `match` makes no members,
-are no cycle. A generator in one arm of a choice is refused with the
-rest of the document, where the definition drops that arm alone
-(#1228).
+are no cycle. A choice in the source is refused where any of its arms
+lies beneath the place. A `match` in the source is read by its subject
+alone, since which result it takes is evaluation's to say: where the
+result it takes lies beneath the place, the definition refuses the
+document and both engines still leave it waiting (#1232). A generator
+in one arm of a choice is refused with the rest of the document, where
+the definition drops that arm alone (#1228).
 
-Rows gb0 on of `test/spec/def-path.tsv` hold the three to it, 22 cases
-in the three modes, proved exact for the definition. Twenty-five new
-rows in `test/spec/budget.tsv` hold both ports, among them `filter` and
-a `match` subject, which the generated rows leave out.
+**A named `emit` table is refused here too.** An `each` in a named
+table whose source reads the node beneath the rule's own element,
+`%R = {match: any, body: [each(.0.items, 1)]}` beside
+`out: emit($.nodes, %R)`, was `valid` in both engines and is the
+schema's error now, as the definition reads it. Written inline in the
+`emit`, the same table is `valid` in all three, and #1233 asks whether
+the named one should be.
+
+Rows gb0 on of `test/spec/def-path.tsv` hold the three to it, 28 cases
+in the three modes, proved exact for the definition. Thirty-two new
+rows in `test/spec/budget.tsv` hold both ports, among them `filter`, a
+`match` subject, and the named `emit` table, which the generated rows
+leave out.
 
 ### Every argument a call computes with reads a default as its value
 

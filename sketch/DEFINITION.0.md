@@ -4851,20 +4851,30 @@ until the phase that encodes it lands.
    generator whose source lies beneath its own place is a cycle, and
    both ports report `path_cycle`. **Built 2026-12-10**: the alias-cycle
    rule each engine runs before evaluation (`sources` and `beneathFrom`
-   in `ts/src/cycle.ts`, `cycleSources` and `cycleBeneathFrom` in
+   in `ts/src/cycle.ts`, `cycleSources` and `cycleGraph.beneathFrom` in
    `go/cycle.go`) takes the source of each `pack`, `each`, `filter`,
    `apply`, and `emit` a place's terms stand for, through a meet, a
    disjunction, a preference, and a rider, follows each reference in it
    through the names it reaches, and gives the generator's place an edge
    to itself where one lands beneath it, which the rule reports as
-   `path_cycle` at the source's reference. The definition already gave
-   the error, and rows gb0 on of `test/spec/def-path.tsv` hold it, 22
-   cases in the three modes; the rows from
+   `path_cycle` at the source's reference. It reads a `match` in the
+   source by its subject alone, since which result it takes is
+   evaluation's to say, and finds the places that lead beneath a
+   generator's place once, walking back from the places read beneath
+   it. The definition already gave the error, and rows gb0 on of
+   `test/spec/def-path.tsv` hold it, 28 cases in the three modes; the
+   rows from
    `path-cycle-a-source-beneath-its-generator` on of
    `test/spec/budget.tsv` hold both ports, `filter` and a `match` subject
    among them. A generator in one arm of a choice is refused with the
    rest of the document, where the definition drops that arm alone:
-   #1228.
+   #1228. A `match` in the source that takes a result beneath the
+   place is the schema's error in the definition and waits in both
+   engines, and the alias-cycle rule reads a result the `match` doesn't
+   take: #1232. An `each` in a named `emit` table whose source reads
+   the node beneath the rule's own element is refused, as the
+   definition refuses it, where the same table written inline is valid
+   in all three: #1233.
 
 135. **A body nothing uses whose `$` path names nothing where its file
    lands.** Raised by decision 131, which read a name whose bodies read

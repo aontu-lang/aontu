@@ -35,6 +35,14 @@ type cycleFrame struct {
 	ref   *RefVal
 }
 
+type cycleGraph struct {
+	roots   []*MapVal
+	reads   map[string][]cycleEdge
+	readers map[string][][]string
+	beneath map[string][][]string
+	led     map[string]map[string]bool
+}
+
 // THE ALIAS-CYCLE RULE (decisions 1, 2 and 7 of sketch/DEFINITION.0.md
 // section 7): a name or a path that reaches itself with no key and no
 // element between has no finite derivation, so it is refused before
@@ -45,6 +53,12 @@ func aliasCycle(ctx *Ctx, root Val) *NilVal {
 	if 0 == len(roots) {
 		return nil
 	}
+	terms := make([]Val, 0, len(roots))
+	for _, m := range roots {
+		terms = append(terms, m)
+	}
+	starts := cyclePositions(terms, nil, nil)
+	g := cycleGraphOf(roots, starts)
 	state := map[string]int{}
 
 	// The search keeps its own stack, as the TypeScript port must: a
@@ -61,18 +75,14 @@ func aliasCycle(ctx *Ctx, root Val) *NilVal {
 			}
 		case 0:
 			state[id] = 1
-			stack = append(stack, &cycleFrame{id: id, path: path, edges: cycleEdges(roots, path)})
+			stack = append(stack, &cycleFrame{id: id, path: path, edges: g.edges(path)})
 		}
 		return nil
 	}
 
 	// A cycle is reported where the document first reaches it, as the
 	// engines report one they meet while evaluating.
-	terms := make([]Val, 0, len(roots))
-	for _, m := range roots {
-		terms = append(terms, m)
-	}
-	for _, start := range cyclePositions(terms, nil, nil) {
+	for _, start := range starts {
 		found := enter(start)
 		for nil == found && 0 < len(stack) {
 			top := stack[len(stack)-1]
@@ -95,12 +105,33 @@ func aliasCycle(ctx *Ctx, root Val) *NilVal {
 	return nil
 }
 
-func cycleEdges(roots []*MapVal, path []string) []cycleEdge {
-	out := cycleReads(roots, path)
-	for _, term := range cycleTermsAt(roots, path) {
+// Each place's reads, the places that read each place, and the places
+// read beneath each one, so that a generator's check walks back from
+// what lies beneath its place instead of on from each of its sources.
+func cycleGraphOf(roots []*MapVal, starts [][]string) *cycleGraph {
+	g := &cycleGraph{roots, map[string][]cycleEdge{}, map[string][][]string{},
+		map[string][][]string{}, map[string]map[string]bool{}}
+	for _, from := range starts {
+		for _, e := range g.read(from) {
+			id := strings.Join(e.to, "\x00")
+			if _, ok := g.readers[id]; !ok {
+				for i := range e.to {
+					up := strings.Join(e.to[:i], "\x00")
+					g.beneath[up] = append(g.beneath[up], e.to)
+				}
+			}
+			g.readers[id] = append(g.readers[id], from)
+		}
+	}
+	return g
+}
+
+func (g *cycleGraph) edges(path []string) []cycleEdge {
+	out := append([]cycleEdge{}, g.read(path)...)
+	for _, term := range cycleTermsAt(g.roots, path) {
 		for _, source := range cycleSources(term, nil) {
-			for _, e := range cycleRefsOf(source) {
-				if cycleBeneathFrom(roots, path, e.to) {
+			for _, e := range cycleRefsOf(source, true) {
+				if g.beneathFrom(path, e.to) {
 					out = append(out, cycleEdge{e.ref, path})
 				}
 			}
@@ -109,17 +140,22 @@ func cycleEdges(roots []*MapVal, path []string) []cycleEdge {
 	return out
 }
 
-func cycleReads(roots []*MapVal, path []string) []cycleEdge {
-	out := []cycleEdge{}
-	for _, term := range cycleTermsAt(roots, path) {
-		out = append(out, cycleRefsOf(term)...)
+func (g *cycleGraph) read(path []string) []cycleEdge {
+	id := strings.Join(path, "\x00")
+	out, ok := g.reads[id]
+	if !ok {
+		out = []cycleEdge{}
+		for _, term := range cycleTermsAt(g.roots, path) {
+			out = append(out, cycleRefsOf(term, false)...)
+		}
+		g.reads[id] = out
 	}
 	return out
 }
 
-func cycleRefsOf(v Val) []cycleEdge {
+func cycleRefsOf(v Val, source bool) []cycleEdge {
 	out := []cycleEdge{}
-	for _, u := range cycleUnguarded(v, true, nil) {
+	for _, u := range cycleUnguarded(v, true, source, nil) {
 		if to, ok := cycleTarget(u.ref, u.placed); ok {
 			out = append(out, cycleEdge{u.ref, to})
 		}
@@ -146,29 +182,32 @@ func cycleSources(v Val, out []Val) []Val {
 	return out
 }
 
-// Whether a place, or one its names lead to, lies beneath `at`.
-func cycleBeneathFrom(roots []*MapVal, at, from []string) bool {
-	seen := map[string]bool{}
-	todo := [][]string{from}
-	for 0 < len(todo) {
-		path := todo[len(todo)-1]
-		todo = todo[:len(todo)-1]
-		under := len(at) < len(path)
-		for i := 0; under && i < len(at); i++ {
-			under = at[i] == path[i]
-		}
-		if under {
-			return true
-		}
-		id := strings.Join(path, "\x00")
-		if !seen[id] {
-			seen[id] = true
-			for _, e := range cycleReads(roots, path) {
-				todo = append(todo, e.to)
+// Whether a place, or one its names lead to, lies beneath `at`: the
+// places that lead beneath `at` are found once for each `at`.
+func (g *cycleGraph) beneathFrom(at, from []string) bool {
+	under := len(at) < len(from)
+	for i := 0; under && i < len(at); i++ {
+		under = at[i] == from[i]
+	}
+	if under {
+		return true
+	}
+	id := strings.Join(at, "\x00")
+	led, ok := g.led[id]
+	if !ok {
+		led = map[string]bool{}
+		todo := append([][]string{}, g.beneath[id]...)
+		for 0 < len(todo) {
+			pid := strings.Join(todo[len(todo)-1], "\x00")
+			todo = todo[:len(todo)-1]
+			if !led[pid] {
+				led[pid] = true
+				todo = append(todo, g.readers[pid]...)
 			}
 		}
+		g.led[id] = led
 	}
-	return false
+	return led[strings.Join(from, "\x00")]
 }
 
 func cycleRootMaps(v Val) []*MapVal {
@@ -257,7 +296,7 @@ type cycleRef struct {
 // with whether a relative one still stands where it is written. Only a
 // trial's count and branches are read, so `contains` keeps its member
 // term and `rest` all but a cover's `if`, as the definition reads them.
-func cycleUnguarded(v Val, placed bool, out []cycleRef) []cycleRef {
+func cycleUnguarded(v Val, placed, source bool, out []cycleRef) []cycleRef {
 	var kids []Val
 	switch n := v.(type) {
 	case *RefVal:
@@ -265,19 +304,28 @@ func cycleUnguarded(v Val, placed bool, out []cycleRef) []cycleRef {
 	case *ConstraintVal:
 		kids, placed = cycleTrialArgs(n), false
 	case *FuncVal:
-		if "path" != n.name {
-			kids = n.peg
-		}
-		placed = false
+		kids, placed = cycleCallArgs(n, source), false
 	default:
 		kids = cycleJoined(v)
 	}
 	for _, k := range kids {
 		if nil != k {
-			out = cycleUnguarded(k, placed, out)
+			out = cycleUnguarded(k, placed, source, out)
 		}
 	}
 	return out
+}
+
+// Which result a `match` in a source takes is evaluation's to say, so
+// there the check reads its subject alone.
+func cycleCallArgs(f *FuncVal, source bool) []Val {
+	switch {
+	case "path" == f.name:
+		return nil
+	case source && "match" == f.name:
+		return f.peg[:min(1, len(f.peg))]
+	}
+	return f.peg
 }
 
 // The terms a term joins where it stands.
