@@ -457,7 +457,14 @@ function unmarkedTemplate(cj: Val, ctx: AontuContext): Val {
     }
   }
   return t._unmarked
-} /* node:coverage ignore next 11 */
+}
+
+
+// Every member a template reaches shares it, so it meets another as a copy.
+function templateCopy(cj: Val, ctx: AontuContext): Val {
+  const t = unmarkedTemplate(cj, ctx)
+  return t.clone(ctx, { path: t.path })
+} /* node:coverage ignore next 12 */
 
 
 export {
@@ -467,5 +474,6 @@ export {
   holdsRef,
   placeTerms,
   ConjunctVal,
+  templateCopy,
   unmarkedTemplate,
 }

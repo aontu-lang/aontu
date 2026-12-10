@@ -462,6 +462,8 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 
 	if f.name == "path" && !f.prepared {
 		f.prepared = true
+		// Into a new list: a shallow clone shares the written one.
+		peg := append([]Val(nil), f.peg...)
 		for i, arg := range f.peg {
 			spelling := ""
 			ok := false
@@ -475,15 +477,16 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 				continue
 			}
 			if _, aok := parseAddress(spelling); !ok || !aok {
-				f.peg[i] = makeNilErr(ctx, "path_address", f, arg)
+				peg[i] = makeNilErr(ctx, "path_address", f, arg)
 				continue
 			}
 			pv := newPath(spelling)
 			pv.site.sp, pv.site.spu, pv.site.url = f.site.sp, f.site.spu, f.site.url
 			pv.site.src = f.site.src
-			f.peg[i] = pv
+			peg[i] = pv
 			f.captured = true
 		}
+		f.peg = peg
 	}
 
 	if f.name != "move" && f.name != "copy" {

@@ -32,7 +32,7 @@ import {
   top
 } from './top'
 
-import { ConjunctVal, sealsMade, unmarkedTemplate } from './ConjunctVal'
+import { ConjunctVal, sealsMade, templateCopy, unmarkedTemplate } from './ConjunctVal'
 import { NilVal } from './NilVal'
 import { BagVal, templateDeclares, templateKey, undecided } from './BagVal'
 import { repathInstance, spreadId } from './Val'
@@ -175,7 +175,7 @@ class ListVal extends BagVal {
           null == peer.spread.cj ? out.spread.cj :
             templateKey(out.spread.cj) === templateKey(peer.spread.cj) ? out.spread.cj :
               unite(te ? ctx.clone({ explain: ec(te, 'SPR') }) : ctx,
-                unmarkedTemplate(out.spread.cj, ctx), unmarkedTemplate(peer.spread.cj, ctx),
+                templateCopy(out.spread.cj, ctx), templateCopy(peer.spread.cj, ctx),
                 'list-peer')
         )
       }

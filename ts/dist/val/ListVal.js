@@ -121,7 +121,7 @@ class ListVal extends BagVal_1.BagVal {
                 out.relroot = out.relroot || peer.relroot;
                 out.spread.cj = null == out.spread.cj ? peer.spread.cj : (null == peer.spread.cj ? out.spread.cj :
                     (0, BagVal_1.templateKey)(out.spread.cj) === (0, BagVal_1.templateKey)(peer.spread.cj) ? out.spread.cj :
-                        (0, unify_1.unite)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'SPR') }) : ctx, (0, ConjunctVal_1.unmarkedTemplate)(out.spread.cj, ctx), (0, ConjunctVal_1.unmarkedTemplate)(peer.spread.cj, ctx), 'list-peer'));
+                        (0, unify_1.unite)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'SPR') }) : ctx, (0, ConjunctVal_1.templateCopy)(out.spread.cj, ctx), (0, ConjunctVal_1.templateCopy)(peer.spread.cj, ctx), 'list-peer'));
             }
         }
         if (!exit) {

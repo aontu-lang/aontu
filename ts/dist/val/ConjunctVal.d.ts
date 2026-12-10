@@ -24,4 +24,5 @@ declare function holdsRef(v: any): boolean;
 declare function placeTerms(t: any): Val[];
 declare function norm(terms: Val[], carried: Val[], lift: boolean): Val[];
 declare function unmarkedTemplate(cj: Val, ctx: AontuContext): Val;
-export { norm, bareDirective, sealsMade, holdsRef, placeTerms, ConjunctVal, unmarkedTemplate, };
+declare function templateCopy(cj: Val, ctx: AontuContext): Val;
+export { norm, bareDirective, sealsMade, holdsRef, placeTerms, ConjunctVal, templateCopy, unmarkedTemplate, };
