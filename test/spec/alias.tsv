@@ -55,6 +55,8 @@ alias-redeclare-composes	gens	%p = integer\n%p = min(1) & max(65535)\na: %p\na: 
 # generate, and it does not appear in canon.
 alias-declaration-not-generated	gens	%foo = 1\na: %foo	{"a":1}
 alias-declaration-not-in-canon	canon	%foo = 1\na: %foo	{"a":1}
+# An elided declaration is refused where its value was due.
+alias-declaration-elided-frame	err	%t =, y: %t	--> <no-file>:1:5
 alias-constraint-not-in-canon	canon	%u8 = integer & min(0)\na: %u8\na: 5	{"a":5}
 # THE SHARPEST ROW IN THE SET. `aon1-` pins MEANING, so a document
 # written with aliases and the same document written longhand must hash

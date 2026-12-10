@@ -144,6 +144,12 @@ const elidedSpreadKey = reservedKeyPrefix + "elidedspread"
 // Where each elided value was due, by key; a spread's under elidedSpreadKey.
 const elidedAtKey = reservedKeyPrefix + "elidedat"
 
+// elidedDue is where an elided value was due: its token, and a load's file.
+type elidedDue struct {
+	tkn *jsonic.Token
+	url string
+}
+
 var (
 	theLangOnce sync.Once
 	theLangVal  *jsonic.Jsonic
@@ -349,6 +355,15 @@ help isolate the syntax error.`,
 				case []keyRefusal:
 					vl, _ := val.([]keyRefusal)
 					return slices.Concat(pl, vl)
+				case map[string]*elidedDue:
+					// A loaded file's elided key outranks the host's own, and the first load's stands.
+					vm, _ := val.(map[string]*elidedDue)
+					for k, d := range vm {
+						if at, seen := pl[k]; !seen || ("" == at.url && elidedSpreadKey != k) {
+							pl[k] = d
+						}
+					}
+					return pl
 				}
 				return mergeVals(asVal(prev), asVal(val))
 			},
@@ -681,6 +696,9 @@ func scopeAliasKeys(m map[string]any) {
 		} else if v, seen := m[d.name]; seen {
 			delete(m, d.name)
 			m[d.key] = v
+			if at, ok := m[elidedAtKey].(map[string]*elidedDue); ok && isElidedNode(v) {
+				at[d.key] = at[d.name]
+			}
 			for i, k := range ord {
 				if k == d.name {
 					ord[i] = d.key
@@ -1489,13 +1507,16 @@ func trackOrder(r *jsonic.Rule, ctx *jsonic.Context) {
 	m[orderKey] = appendNew(ord, key)
 }
 
-// elidedAt is the refusal of an elided value, where it was due.
-func elidedAt(due *jsonic.Token) *NilVal {
+// elidedAt is the refusal of an elided value, where it was due, else at its map.
+func elidedAt(mv *MapVal, due *elidedDue) *NilVal {
 	en := newNil("elided_value")
-	en.site.sp = due.SI
-	// The end of the source has no text, so no extent either.
-	if "" != due.Src {
-		en.setSrctext(due.Src)
+	en.site.sp = mv.site.sp
+	if nil != due {
+		en.site.sp, en.site.url = due.tkn.SI, due.url
+		// The end of the source has no text, so no extent either.
+		if "" != due.tkn.Src {
+			en.setSrctext(due.tkn.Src)
+		}
 	}
 	return en
 }
@@ -1503,16 +1524,17 @@ func elidedAt(due *jsonic.Token) *NilVal {
 // markElided records where the value of a pair that wrote none was due.
 func markElided(m map[string]any, key string, r *jsonic.Rule) {
 	// `{,}` reads a pair that holds neither a key nor a value.
-	if jsonic.NoToken == r.Child.O0 {
+	if nil == r.Child.O0 || jsonic.NoToken == r.Child.O0 {
 		return
 	}
-	at, _ := m[elidedAtKey].(map[string]*jsonic.Token)
+	at, _ := m[elidedAtKey].(map[string]*elidedDue)
 	if nil == at {
-		at = map[string]*jsonic.Token{}
+		at = map[string]*elidedDue{}
 		m[elidedAtKey] = at
 	}
-	if _, seen := at[key]; !seen {
-		at[key] = r.Child.O0
+	// A map's own elided spread outranks a loaded file's.
+	if cur, seen := at[key]; !seen || (elidedSpreadKey == key && "" != cur.url) {
+		at[key] = &elidedDue{tkn: r.Child.O0}
 	}
 }
 
@@ -2689,9 +2711,9 @@ func asValDepth(node any, depth int) Val {
 		if l, ok := n[loadKey].(*loadSite); ok {
 			mv.site.load = l
 		}
-		due, _ := n[elidedAtKey].(map[string]*jsonic.Token)
+		due, _ := n[elidedAtKey].(map[string]*elidedDue)
 		if n[elidedSpreadKey] == true {
-			return elidedAt(due[elidedSpreadKey])
+			return elidedAt(mv, due[elidedSpreadKey])
 		}
 		refused := map[string]keyRefusal{}
 		if krs, ok := n[keyRefusalsKey].([]keyRefusal); ok {
@@ -2726,7 +2748,7 @@ func asValDepth(node any, depth int) Val {
 				continue
 			}
 			if isElidedNode(v) {
-				mv.set(k, elidedAt(due[k]))
+				mv.set(k, elidedAt(mv, due[k]))
 				for i, ok := range mv.optional {
 					if ok == k {
 						mv.optional = append(mv.optional[:i], mv.optional[i+1:]...)
