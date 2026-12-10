@@ -81,8 +81,10 @@ that holds text where Go reads only a string: a component node's `cmp`,
 a value of a `deprecate()` record, a `pack()` key, the name `inverse()`
 takes, and the file name `trace` reads off a node. It now reads only a
 string, so `deprecate(1, {msg: semver("1.2.3")})` drops the field and
-`pack([semver("1.2.3")], {e: _})` is `pack_key`, in both. Found on the
-way: Go read `path` or a scalar type's keyword in grouping parentheses
+`pack([semver("1.2.3")], {e: _})` is `pack_key`, in both. The language
+reference's example of `join` over `pick` wrote the column name `email`
+bare, and now writes it in quotes. Found on the way: Go read `path` or
+a scalar type's keyword in grouping parentheses
 as a call, so `esc(.s, (uri))` wrote its canon as `esc(.s,uri())`, and
 it now reads the kind, as TypeScript does. Rows: `test/spec/uuid.tsv`,
 `uri.tsv`, `ipv4.tsv`, `ipv6.tsv` and `email.tsv`; `cmp-child-node-*`,

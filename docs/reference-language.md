@@ -5074,11 +5074,12 @@ $ echo 'm: {b: B, a: A}  x: join($.m, ",")' | aontu -c
 ```
 
 Composed with `pick`, it is the step that turns a bag of records into
-a line of source:
+a line of source. The name `email` takes quotes, since a bare `email`
+is the kind:
 
 <!-- test: run -->
 ```sh
-$ echo 'cols: [{n: id}, {n: email}]  sql: join(pick($.cols, n), ", ")' | aontu -c
+$ echo 'cols: [{n: id}, {n: "email"}]  sql: join(pick($.cols, n), ", ")' | aontu -c
 {"cols":[{"n":"id"},{"n":"email"}],"sql":"id, email"}
 ```
 
