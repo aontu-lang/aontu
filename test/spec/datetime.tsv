@@ -50,6 +50,7 @@ call-last-instant	gens	v: datetime("9999-12-31T23:59:59.999Z")	{"v":"9999-12-31T
 call-computed	gens	d: "2026-01-01", v: datetime($.d + "T00:00:00Z")	{"d":"2026-01-01","v":"2026-01-01T00:00:00Z"}
 call-of-a-datetime	canon	v: datetime(datetime("2026-01-01T12:00:00+01:00"))	{"v":datetime("2026-01-01T11:00:00Z")}
 call-waits-for-its-argument	gens	v: datetime($.t), t: $.a + "T00:00:00Z", a: "2026-01-01"	{"a":"2026-01-01","t":"2026-01-01T00:00:00Z","v":"2026-01-01T00:00:00Z"}
+call-reads-a-default	gens	v: datetime(*"2026-01-01T00:00:00Z")	{"v":"2026-01-01T00:00:00Z"}
 call-copied	gens	t: "2026-01-01T00:00:00Z", x: {v: datetime($.t)}, y: $.x	{"t":"2026-01-01T00:00:00Z","x":{"v":"2026-01-01T00:00:00Z"},"y":{"v":"2026-01-01T00:00:00Z"}}
 
 # --- Refused text ------------------------------------------------------

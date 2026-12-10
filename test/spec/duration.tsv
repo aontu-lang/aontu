@@ -61,6 +61,7 @@ call-big-digits	gens	v: duration("P99999999999999999999YT99999999999999999999S")
 call-computed	gens	n: "3", v: duration("P" + $.n + "D")	{"n":"3","v":"P3D"}
 call-of-a-duration	canon	v: duration(duration("PT60M"))	{"v":duration("PT1H")}
 call-waits-for-its-argument	gens	v: duration($.t), t: $.a + "D", a: "P1"	{"a":"P1","t":"P1D","v":"P1D"}
+call-reads-a-default	gens	v: duration(*"P1D")	{"v":"P1D"}
 call-copied	gens	t: "P1D", x: {v: duration($.t)}, y: $.x	{"t":"P1D","x":{"v":"P1D"},"y":{"v":"P1D"}}
 
 # --- Refused text ------------------------------------------------------

@@ -31,6 +31,7 @@ call-computed	gens	y: "2026", v: date($.y + "-01-31")	{"v":"2026-01-31","y":"202
 call-of-a-date	canon	v: date(date("2026-01-01"))	{"v":date("2026-01-01")}
 call-copied	gens	t: "2026-01-01", x: {v: date($.t)}, y: $.x	{"t":"2026-01-01","x":{"v":"2026-01-01"},"y":{"v":"2026-01-01"}}
 call-waits-for-its-argument	gens	v: date($.t), t: $.a + "-01", a: "2026-01"	{"a":"2026-01","t":"2026-01-01","v":"2026-01-01"}
+call-reads-a-default	gens	v: date(*"2026-01-01")	{"v":"2026-01-01"}
 
 # --- Refused text ------------------------------------------------------
 refuse-not-a-leap-year	errc	v: date("2026-02-29")	scalar_text

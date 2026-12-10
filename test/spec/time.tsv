@@ -41,6 +41,7 @@ call-leap-second-offset	gens	v: time("00:59:60+01:00")	{"v":"23:59:60Z"}
 call-computed	gens	h: "12", v: time($.h + ":00:00Z")	{"h":"12","v":"12:00:00Z"}
 call-of-a-time	canon	v: time(time("12:00:00+01:00"))	{"v":time("11:00:00Z")}
 call-waits-for-its-argument	gens	v: time($.t), t: $.a + ":00Z", a: "12:00"	{"a":"12:00","t":"12:00:00Z","v":"12:00:00Z"}
+call-reads-a-default	gens	v: time(*"12:00:00Z")	{"v":"12:00:00Z"}
 call-copied	gens	t: "12:00:00Z", x: {v: time($.t)}, y: $.x	{"t":"12:00:00Z","x":{"v":"12:00:00Z"},"y":{"v":"12:00:00Z"}}
 
 # --- Refused text ------------------------------------------------------
