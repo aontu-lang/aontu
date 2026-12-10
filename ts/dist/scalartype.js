@@ -409,5 +409,5 @@ function readScalar(t, text) {
     }
     const why = (0, formatgrammar_1.grammarWhy)(gs, text);
     return undefined === why ? t.canon(text) : [undefined, why];
-} /* node:coverage ignore next 9 */
+} /* node:coverage ignore next 10 */
 //# sourceMappingURL=scalartype.js.map

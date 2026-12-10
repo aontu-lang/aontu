@@ -513,7 +513,7 @@ function readScalar(t: ScalarType, text: string): Reading {
   }
   const why = grammarWhy(gs, text)
   return undefined === why ? t.canon(text) : [undefined, why]
-} /* node:coverage ignore next 9 */
+} /* node:coverage ignore next 10 */
 
 
 export type { ScalarType }

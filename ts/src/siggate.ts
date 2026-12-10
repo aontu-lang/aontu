@@ -159,7 +159,7 @@ function restRefuse(
     }
   }
   return undefined
-} /* node:coverage ignore next 6 */
+} /* node:coverage ignore next 7 */
 
 
 export {

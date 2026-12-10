@@ -129,5 +129,5 @@ function restRefuse(ctx, fn, args) {
         }
     }
     return undefined;
-} /* node:coverage ignore next 6 */
+} /* node:coverage ignore next 7 */
 //# sourceMappingURL=siggate.js.map
