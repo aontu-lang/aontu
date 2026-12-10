@@ -162,3 +162,9 @@ at-copied-into-pack	gen	a: {x: 2, y: .x}\nb: at($.a, y)\nout: pack({p: 1, q: 2},
 at-copied-nested-call	gen	a: {m: {x: 1, y: .x}}\nb: at(at($.a, m), y)\nc: $.b	{"a":{"m":{"x":1,"y":1}},"b":1,"c":1}
 at-copied-lookup-of-lookup	gen	a: {m: {x: 1, y: .x}}\nb: at($.a, m)\nc: at($.b, y)\nd: $.c	{"a":{"m":{"x":1,"y":1}},"b":{"x":1,"y":1},"c":1,"d":1}
 at-copied-canon	canon	a: {x: *1 | integer, y: .x}\nb: at($.a, y)\nc: $.b	{"a":{"x":*1|integer,"y":*1|integer},"b":*1|integer,"c":*1|integer}
+#
+# A key written as a default in the call, or reached past the first,
+# reads as its value too, as rows av0 on of def-path.tsv have a key
+# through a path read (ruling 133, #1173).
+at-key-default-written	gen	x: at({k: 1}, *"k")	{"x":1}
+at-second-key-default	gen	m: {k: {j: 2}}\np: *"j"\nx: at($.m, k, $.p)	{"m":{"k":{"j":2}},"p":"j","x":2}

@@ -121,7 +121,7 @@ class PickFuncVal extends FuncBaseVal_1.FuncBaseVal {
     }
     resolve(ctx, args) {
         const children = bagChildren(args?.[0], ctx);
-        const key = args?.[1];
+        const key = (0, operand_1.operandOf)(args?.[1]);
         if (undefined === children) {
             return this.place((0, err_1.makeNilErr)(ctx, 'aggregate_data', this, undefined, 'pick'));
         }
@@ -163,6 +163,7 @@ function projectorName(key) {
     if (undefined === key) {
         return ['', true];
     }
+    key = (0, operand_1.operandOf)(key);
     if ('string' === typeof key.peg && true !== key.isTyped) {
         return [key.peg, true];
     }
@@ -184,7 +185,8 @@ function directionOf(v) {
     if (undefined === v) {
         return 1;
     }
-    return 'string' === typeof v.peg ? SORT_DIRECTIONS[v.peg] : undefined;
+    const dir = (0, operand_1.operandOf)(v);
+    return 'string' === typeof dir.peg ? SORT_DIRECTIONS[dir.peg] : undefined;
 }
 // Text by code point, numbers by the exact comparator, the values of a
 // scalar type by its own order, nothing else.

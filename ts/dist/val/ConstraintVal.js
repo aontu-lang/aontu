@@ -22,6 +22,7 @@ const BagVal_1 = require("./BagVal");
 const NilVal_1 = require("./NilVal");
 const admission_1 = require("./admission");
 const top_1 = require("./top");
+const operand_1 = require("./operand");
 const unify_1 = require("../unify");
 const IntegerVal_1 = require("./IntegerVal");
 const StringVal_1 = require("./StringVal");
@@ -387,6 +388,13 @@ const BAND_B = ['must', 'nof', 'when'];
 const BOUND_ATOMS = ['min', 'max', 'above', 'below', 'neq', 'mulof', 'len'];
 // The atoms whose arguments are trial schemas, which may not move.
 const TRIAL_ATOMS = [...BAND_B, 'contains', 'rest'];
+// Where an atom reads a value among its schemas; any other atom reads only values.
+const VALUE_ARGS = { unique: [0], must: [1], nof: [0], contains: [1], when: [], rest: [] };
+// Each value an atom reads, by value (ruling 133).
+function byValue(atom, args) {
+    const at = VALUE_ARGS[atom];
+    return args.map((a, i) => undefined === at || at.includes(i) ? (0, operand_1.operandOf)(a) : a);
+}
 // What a cover record of rest() may hold: the condition on the whole
 // value, and the trial schemas of the keys and members it evaluates.
 const COVER_KEYS = ['if', 'keys', 'members'];
@@ -445,7 +453,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
                 this.pending = { atom: spec.atom, args };
             }
             else {
-                this.fromAtom(spec.atom, args);
+                this.fromAtom(spec.atom, byValue(spec.atom, args));
             }
         }
         if (null != this.count || this.uniq || 0 < this.uniqBy.length ||
@@ -704,7 +712,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             built.site.col = this.site.col;
             built.site.url = this.site.url;
             (0, utility_1.propagateMarks)(this, built);
-            const choice = atomArgs(pend.atom, args)
+            const choice = byValue(pend.atom, atomArgs(pend.atom, args))
                 .some((a) => true === a?.isDisjunct || true === a?.isPref);
             if ((null == peer || peer.isTop) &&
                 (BOUND_ATOMS.includes(pend.atom) ? !choice : writtenNilsOnly(args))) {
@@ -1097,8 +1105,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         if (String === marker && true === this.pathKind) {
             return this.fail(ctx, peer);
         }
-        // A scalar type has no length, members or text for the other atoms
-        // to read.
+        // A scalar type has no length, members or text for other atoms to read.
         const typed = (0, scalartype_1.scalarType)(marker);
         if (undefined !== typed) {
             if (typed.name === this.domain) {
@@ -1358,8 +1365,7 @@ function tighter(domain, a, b, lower) {
     if ('number' === domain && (0, numcmp_1.towerRank)(b.v) < (0, numcmp_1.towerRank)(a.v)) {
         return b;
     }
-    // Spellings at one place in a type's order: canon writes the one that
-    // sorts first.
+    // Of spellings level in a type's order, canon writes the first by code point.
     if (typedDomain(domain) && (0, numcmp_1.cmpCodePoints)(b.v.peg, a.v.peg) < 0) {
         return b;
     }

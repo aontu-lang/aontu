@@ -125,12 +125,13 @@ pick-index-out-of-range	errc	x:pick([[9]],3)	pick_key
 pick-arity	errc	x:pick([{a:1}])	func_arity
 # THE KEY IS READ AS ITS VALUE, as the bag is: through a rider, a name
 # or a path, where TypeScript once refused anything but a literal
-# (#435). A lone preference stays no key in both ports.
+# (#435), and a default is its value (ruling 133, #1173).
 pick-key-rider	canon	x:pick([{a:1}],meta("a",{}))	{"x":[1]}
 pick-key-alias	canon	%K = "a" x:pick([{a:1}],%K)	{"x":[1]}
 pick-key-path	canon	k:"a" x:pick([{a:1}],$.k)	{"k":"a","x":[1]}
 pick-key-index-path	canon	i:1 x:pick([[9,8]],$.i)	{"i":1,"x":[8]}
-pick-key-preference	errc	x:pick([{a:1}],*"a")	invalid-arg
+pick-key-preference	canon	x:pick([{a:1}],*"a")	{"x":[1]}
+pick-key-choice	errc	x:pick([{a:1}],*"a" | string)	invalid-arg
 # A STRING NAMES AN INDEX BY ITS DIGITS, after one optional sign, as a
 # reference segment does, and by nothing else: a space, a point, an
 # exponent or a hexadecimal prefix names none (#437), where TypeScript

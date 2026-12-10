@@ -293,3 +293,11 @@ format-gens-base64url-admits-bytes-that-are-not-utf-8	gens	a: format(base64url) 
 format-errc-decode-base64url-refuses-bytes-that-are-not-utf-8	errc	b: decode("_w", base64url)	decode_malformed
 format-gens-hex-admits-bytes-that-are-not-utf-8	gens	a: format(hex) & "ff"	{"a":"ff"}
 format-errc-decode-hex-refuses-bytes-that-are-not-utf-8	errc	b: decode("ff", hex)	decode_malformed
+#
+# The name reads a term whose arms all hold one value as that value, a
+# lone default among them, and a choice whose arms differ is
+# `invalid-arg` (ruling 133, #1173).
+format-gens-a-default-name	gens	p: *"email"\nx: "a@b.example" & format($.p)	{"p":"email","x":"a@b.example"}
+format-gens-a-default-name-written	gens	x: "a@b.example" & format(*"email")	{"x":"a@b.example"}
+format-errc-a-default-name-refuses	errc	p: *"email"\nx: "ab" & format($.p)	parse_failed
+format-errc-a-choice-of-names	errc	p: *"email" | string\nx: "a@b.example" & format($.p)	invalid-arg

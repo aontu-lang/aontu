@@ -687,9 +687,9 @@ x626	verdict	v: pick([{"a": 1}], 0.0)	v: [1]	{"verdict":"error","opts":{"partial
 x627	verdict	v: pick([{"a": 1}], string)	v: [1]	{"verdict":"error"}
 x628	verdict	v: pick([{"a": 1}], string)	v: [1]	{"verdict":"error","opts":{"noFill":true}}
 x629	verdict	v: pick([{"a": 1}], string)	v: [1]	{"verdict":"error","opts":{"partial":true}}
-x630	verdict	v: pick([{"a": 1}], *("a"))	v: [1]	{"verdict":"error"}
-x631	verdict	v: pick([{"a": 1}], *("a"))	v: [1]	{"verdict":"error","opts":{"noFill":true}}
-x632	verdict	v: pick([{"a": 1}], *("a"))	v: [1]	{"verdict":"error","opts":{"partial":true}}
+x630	verdict	v: pick([{"a": 1}], *("a"))	v: [1]	{"verdict":"valid"}
+x631	verdict	v: pick([{"a": 1}], *("a"))	v: [1]	{"verdict":"valid","opts":{"noFill":true}}
+x632	verdict	v: pick([{"a": 1}], *("a"))	v: [1]	{"verdict":"valid","opts":{"partial":true}}
 x633	verdict	v: pick([{"a": 1}], true)	v: [1]	{"verdict":"error"}
 x634	verdict	v: pick([{"a": 1}], true)	v: [1]	{"verdict":"error","opts":{"noFill":true}}
 x635	verdict	v: pick([{"a": 1}], true)	v: [1]	{"verdict":"error","opts":{"partial":true}}
@@ -825,9 +825,9 @@ x764	verdict	v: sort([2, 1], "desc")	v: [2, 1]	{"verdict":"error","opts":{"parti
 x765	verdict	v: sort([2, 1], "", "DESC")	v: [2, 1]	{"verdict":"error"}
 x766	verdict	v: sort([2, 1], "", "DESC")	v: [2, 1]	{"verdict":"error","opts":{"noFill":true}}
 x767	verdict	v: sort([2, 1], "", "DESC")	v: [2, 1]	{"verdict":"error","opts":{"partial":true}}
-x768	verdict	v: sort([2, 1], "", *("desc"))	v: [2, 1]	{"verdict":"error"}
-x769	verdict	v: sort([2, 1], "", *("desc"))	v: [2, 1]	{"verdict":"error","opts":{"noFill":true}}
-x770	verdict	v: sort([2, 1], "", *("desc"))	v: [2, 1]	{"verdict":"error","opts":{"partial":true}}
+x768	verdict	v: sort([2, 1], "", *("desc"))	v: [2, 1]	{"verdict":"valid"}
+x769	verdict	v: sort([2, 1], "", *("desc"))	v: [2, 1]	{"verdict":"valid","opts":{"noFill":true}}
+x770	verdict	v: sort([2, 1], "", *("desc"))	v: [2, 1]	{"verdict":"valid","opts":{"partial":true}}
 x771	verdict	v: sort([2, 1], 0.0)	v: [1, 2]	{"verdict":"error"}
 x772	verdict	v: sort([2, 1], 0.0)	v: [1, 2]	{"verdict":"error","opts":{"noFill":true}}
 x773	verdict	v: sort([2, 1], 0.0)	v: [1, 2]	{"verdict":"error","opts":{"partial":true}}
@@ -1833,9 +1833,9 @@ x1772	verdict	v: folder("src", "x")	v: {}	{"verdict":"error","opts":{"partial":t
 x1773	verdict	v: folder(1)	v: {}	{"verdict":"error"}
 x1774	verdict	v: folder(1)	v: {}	{"verdict":"error","opts":{"noFill":true}}
 x1775	verdict	v: folder(1)	v: {}	{"verdict":"error","opts":{"partial":true}}
-x1776	verdict	v: folder(*("src"))	v: {}	{"verdict":"error"}
-x1777	verdict	v: folder(*("src"))	v: {}	{"verdict":"error","opts":{"noFill":true}}
-x1778	verdict	v: folder(*("src"))	v: {}	{"verdict":"error","opts":{"partial":true}}
+x1776	verdict	v: folder(*("src"))	v: {}	{"verdict":"valid"}
+x1777	verdict	v: folder(*("src"))	v: {}	{"verdict":"incomplete","opts":{"noFill":true}}
+x1778	verdict	v: folder(*("src"))	v: {}	{"verdict":"valid","opts":{"partial":true}}
 x1779	verdict	v: folder("src", [*("x")])	v: {}	{"verdict":"error"}
 x1780	verdict	v: folder("src", [*("x")])	v: {}	{"verdict":"error","opts":{"noFill":true}}
 x1781	verdict	v: folder("src", [*("x")])	v: {}	{"verdict":"error","opts":{"partial":true}}
@@ -2073,9 +2073,9 @@ x2012	verdict	v: sort([1, 2], "", meta("desc", {}))	v: [2, 1]	{"verdict":"valid"
 x2013	verdict	v: sort([1, 2], "", type("desc"))	v: [2, 1]	{"verdict":"valid"}
 x2014	verdict	v: sort([1, 2], "", type("desc"))	v: [2, 1]	{"verdict":"valid","opts":{"noFill":true}}
 x2015	verdict	v: sort([1, 2], "", type("desc"))	v: [2, 1]	{"verdict":"valid","opts":{"partial":true}}
-x2016	verdict	v: sort([1, 2], "", *("desc"))	v: [2, 1]	{"verdict":"error"}
-x2017	verdict	v: sort([1, 2], "", *("desc"))	v: [2, 1]	{"verdict":"error","opts":{"noFill":true}}
-x2018	verdict	v: sort([1, 2], "", *("desc"))	v: [2, 1]	{"verdict":"error","opts":{"partial":true}}
+x2016	verdict	v: sort([1, 2], "", *("desc"))	v: [2, 1]	{"verdict":"valid"}
+x2017	verdict	v: sort([1, 2], "", *("desc"))	v: [2, 1]	{"verdict":"valid","opts":{"noFill":true}}
+x2018	verdict	v: sort([1, 2], "", *("desc"))	v: [2, 1]	{"verdict":"valid","opts":{"partial":true}}
 x2019	verdict	v: sort([2, 1], null)	v: [1, 2]	{"verdict":"error"}
 x2020	verdict	v: sort([2, 1], null)	v: [1, 2]	{"verdict":"error","opts":{"noFill":true}}
 x2021	verdict	v: sort([2, 1], null)	v: [1, 2]	{"verdict":"error","opts":{"partial":true}}
@@ -2172,9 +2172,9 @@ x2111	verdict	v: pack({"p": [1, 2]}, each(_, (_) & (integer)))	v: {"p": [1, 2]}	
 x2112	verdict	v: pack(["a", "b"], *(1))	v: {"a": 1, "b": 1}	{"verdict":"valid"}
 x2113	verdict	v: pack(["a", "b"], *(1))	v: {"a": 1, "b": 1}	{"verdict":"valid","opts":{"noFill":true}}
 x2114	verdict	v: pack(["a", "b"], *(1))	v: {"a": 1, "b": 1}	{"verdict":"valid","opts":{"partial":true}}
-x2115	verdict	v: pack([*("a")], 1)	v: {"a": 1}	{"verdict":"error"}
-x2116	verdict	v: pack([*("a")], 1)	v: {"a": 1}	{"verdict":"error","opts":{"noFill":true}}
-x2117	verdict	v: pack([*("a")], 1)	v: {"a": 1}	{"verdict":"error","opts":{"partial":true}}
+x2115	verdict	v: pack([*("a")], 1)	v: {"a": 1}	{"verdict":"valid"}
+x2116	verdict	v: pack([*("a")], 1)	v: {"a": 1}	{"verdict":"valid","opts":{"noFill":true}}
+x2117	verdict	v: pack([*("a")], 1)	v: {"a": 1}	{"verdict":"valid","opts":{"partial":true}}
 x2118	verdict	v: pack([meta("a", {})], 1)	v: {"a": 1}	{"verdict":"valid"}
 x2119	verdict	v: pack([meta("a", {})], 1)	v: {"a": 1}	{"verdict":"valid","opts":{"noFill":true}}
 x2120	verdict	v: pack([meta("a", {})], 1)	v: {"a": 1}	{"verdict":"valid","opts":{"partial":true}}

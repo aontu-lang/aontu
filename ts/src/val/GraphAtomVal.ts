@@ -16,6 +16,7 @@ import {
 
 import { makeNilErr } from '../err'
 import { graphAtomsText } from '../rider'
+import { operandOf } from './operand'
 import type { DeclRecord } from '../rider'
 
 import { FuncBaseVal } from './FuncBaseVal'
@@ -101,7 +102,7 @@ class InverseFuncVal extends FuncBaseVal {
   }
 
   resolve(ctx: AontuContext, args: Val[]) {
-    const a: any = args[0]
+    const a: any = operandOf(args[0])
     // The mirroring predicate is a NAME -- D-1, spelled bare or
     // quoted. A relation is a vocabulary term, not an address.
     if (true !== a?.isScalar || 'string' !== typeof a.peg

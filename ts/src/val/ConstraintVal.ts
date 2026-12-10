@@ -33,6 +33,7 @@ import { NilVal } from './NilVal'
 import { admitsSettled, ownJson } from './admission'
 
 import { top } from './top'
+import { operandOf } from './operand'
 
 import { rideOn, unite, withDepth } from '../unify'
 
@@ -566,6 +567,15 @@ const BOUND_ATOMS = ['min', 'max', 'above', 'below', 'neq', 'mulof', 'len']
 // The atoms whose arguments are trial schemas, which may not move.
 const TRIAL_ATOMS = [...BAND_B, 'contains', 'rest']
 
+// Where an atom reads a value among its schemas; any other atom reads only values.
+const VALUE_ARGS: Record<string, number[]> = { unique: [0], must: [1], nof: [0], contains: [1], when: [], rest: [] }
+
+// Each value an atom reads, by value (ruling 133).
+function byValue(atom: string, args: any[]): any[] {
+  const at = VALUE_ARGS[atom]
+  return args.map((a, i) => undefined === at || at.includes(i) ? operandOf(a) : a)
+}
+
 // What a cover record of rest() may hold: the condition on the whole
 // value, and the trial schemas of the keys and members it evaluates.
 const COVER_KEYS = ['if', 'keys', 'members']
@@ -649,7 +659,7 @@ class ConstraintVal extends FeatureVal {
         this.pending = { atom: spec.atom, args }
       }
       else {
-        this.fromAtom(spec.atom, args)
+        this.fromAtom(spec.atom, byValue(spec.atom, args))
       }
     }
 
@@ -938,7 +948,7 @@ class ConstraintVal extends FeatureVal {
       built.site.col = this.site.col
       built.site.url = this.site.url
       propagateMarks(this, built)
-      const choice = atomArgs(pend.atom, args)
+      const choice = byValue(pend.atom, atomArgs(pend.atom, args))
         .some((a: any) => true === a?.isDisjunct || true === a?.isPref)
       if ((null == peer || (peer as any).isTop) &&
         (BOUND_ATOMS.includes(pend.atom) ? !choice : writtenNilsOnly(args))) {
@@ -1380,8 +1390,7 @@ class ConstraintVal extends FeatureVal {
       return this.fail(ctx, peer)
     }
 
-    // A scalar type has no length, members or text for the other atoms
-    // to read.
+    // A scalar type has no length, members or text for other atoms to read.
     const typed = scalarType(marker)
     if (undefined !== typed) {
       if (typed.name === this.domain) {
@@ -1675,8 +1684,7 @@ function tighter(
   if ('number' === domain && towerRank(b.v) < towerRank(a.v)) {
     return b
   }
-  // Spellings at one place in a type's order: canon writes the one that
-  // sorts first.
+  // Of spellings level in a type's order, canon writes the first by code point.
   if (typedDomain(domain) && cmpCodePoints(b.v.peg, a.v.peg) < 0) {
     return b
   }

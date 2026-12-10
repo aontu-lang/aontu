@@ -107,7 +107,7 @@ func nodeCmp(v Val) (string, bool) {
 }
 
 func cmpPropText(props *MapVal, key string) (string, bool) {
-	return stringPeg(props.peg[key])
+	return callText(props.peg[key])
 }
 
 func cmpAdmits(def cmpDef, fname string) bool {
@@ -152,7 +152,7 @@ func cmpFlatten(def cmpDef, list []Val, out *[]Val) Val {
 			}
 			continue
 		}
-		if text, isText := stringPeg(kid); isText {
+		if text, isText := callText(kid); isText {
 			if !cmpAdmits(def, "line") {
 				return kid
 			}
@@ -192,16 +192,17 @@ func cmpFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
 	case 0 == len(args):
 		props = newMap()
 	default:
-		if _, ok := stringPeg(args[0]); ok {
+		spec := unpref(args[0])
+		if _, ok := stringPeg(spec); ok {
 			if "" == def.text {
-				return makeNilErrFull(ctx, "invalid-arg", f, args[0], "spec", nil)
+				return makeNilErrFull(ctx, "invalid-arg", f, spec, "spec", nil)
 			}
 			props = newMap()
-			props.set(def.text, args[0])
-		} else if m, ok := args[0].(*MapVal); ok {
+			props.set(def.text, spec)
+		} else if m, ok := spec.(*MapVal); ok {
 			props = m
 		} else {
-			return makeNilErrFull(ctx, "invalid-arg", f, args[0], "spec", nil)
+			return makeNilErrFull(ctx, "invalid-arg", f, spec, "spec", nil)
 		}
 	}
 

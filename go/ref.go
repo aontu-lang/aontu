@@ -928,6 +928,10 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		// A root reference's copy is at the root, not under its name.
 		forceRootPath(out, cp(rv.path))
 	}
+	// A path reads what the data gives at its target (ruling 130).
+	if _, named := rv.aliasKey(); !named {
+		out.setThroughRec(unionVia(out.throughRec(), []string{strings.Join(refpath, "\x00")}))
+	}
 	return out
 }
 

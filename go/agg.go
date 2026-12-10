@@ -197,7 +197,7 @@ func project(ctx *Ctx, f *FuncVal, base []string, data, key Val) Val {
 	}
 
 	name := ""
-	if sv, ok := key.(*ScalarVal); ok {
+	if sv, ok := unpref(key).(*ScalarVal); ok {
 		switch sv.kind {
 		case KindString:
 			name = sv.peg.(string)
@@ -239,7 +239,7 @@ func projectorName(key Val) (string, bool) {
 	if nil == key {
 		return "", true
 	}
-	sv, ok := key.(*ScalarVal)
+	sv, ok := unpref(key).(*ScalarVal)
 	if !ok {
 		return "", false
 	}
@@ -258,7 +258,7 @@ func sortDirection(v Val) (int, bool) {
 	if nil == v {
 		return 1, true
 	}
-	sv, ok := v.(*ScalarVal)
+	sv, ok := unpref(v).(*ScalarVal)
 	if !ok || KindString != sv.kind {
 		return 0, false
 	}

@@ -180,7 +180,7 @@ class PickFuncVal extends FuncBaseVal {
 
   resolve(ctx: AontuContext, args: Val[]) {
     const children = bagChildren(args?.[0], ctx)
-    const key: any = args?.[1]
+    const key: any = operandOf(args?.[1])
 
     if (undefined === children) {
       return this.place(makeNilErr(ctx, 'aggregate_data', this, undefined,
@@ -232,6 +232,7 @@ function projectorName(key: any): [string, boolean] {
   if (undefined === key) {
     return ['', true]
   }
+  key = operandOf(key)
   if ('string' === typeof key.peg && true !== key.isTyped) {
     return [key.peg, true]
   }
@@ -259,7 +260,8 @@ function directionOf(v: any): number | undefined {
   if (undefined === v) {
     return 1
   }
-  return 'string' === typeof v.peg ? SORT_DIRECTIONS[v.peg] : undefined
+  const dir = operandOf(v)
+  return 'string' === typeof dir.peg ? SORT_DIRECTIONS[dir.peg] : undefined
 }
 
 
