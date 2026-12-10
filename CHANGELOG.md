@@ -26,8 +26,8 @@ output: `semver("1.0.0-rc.1") & gen({custom: upper(_)})` generates
 
 ### A default keeps the grouping of its operand in canon
 
-Ruling 126 of the language refinement plan, findings 25 and 27 to 29
-of its handover, in both ports. A default's canon groups an operand
+Ruling 126 of the language refinement plan, findings 25 to 29 of its
+handover, in both ports. A default's canon groups an operand
 whose canon writes `&`, `|` or `+` outside its brackets and strings, as
 ruling 124 groups an operand of `+`, since every infix operator binds
 looser than the prefix `*` (`prefText` in `ts/src/val/PrefVal.ts` and
@@ -46,10 +46,16 @@ lands on and keeps the term as written, so
 `meta()`, `deprecate()` and `acyclic()` write one each. A view's label
 and group read the constraint a path value holds, so an address the
 constraint refuses leaves its node `unresolved_field`, as
-`owner: string & len(9)` does. Rows: `pref-canon-*`, `pref-hash-*`,
-`pref-hcanon-*` and `pref-query-*` of `test/spec/pref.tsv`,
-`plus-*-meet-of-three*` and `plus-*-once*` of `test/spec/plus.tsv`, and
-`graph-*-held-address-*` of `test/spec/view.tsv`; the canon of
+`owner: string & len(9)` does. TypeScript's `file()`, as every
+component's call, takes a string or a map for its spec, as Go's does
+(`resolve` in `ts/src/val/CmpFuncVal.ts`): a path value, held to a
+constraint or not, and a `semver` value are `invalid-arg` at the spec,
+where TypeScript took `file(path($.y))` as a file named `$.y`. Rows:
+`pref-canon-*`, `pref-hash-*`, `pref-hcanon-*` and `pref-query-*` of
+`test/spec/pref.tsv`, `plus-*-meet-of-three*` and `plus-*-once*` of
+`test/spec/plus.tsv`, `graph-*-held-address-*` of
+`test/spec/view.tsv`, and `cmp-spec-*`, `cmp-folder-spec-path` and
+`cmp-name-path` of `test/spec/cmp.tsv`; the canon of
 `edge-pref-of-disjunct` in `test/spec/edge.tsv` moves to `*(1|2)`.
 
 ### The definition holds a scalar type, and `semver`
