@@ -111,8 +111,7 @@ function nodeCmp(v: any): string | undefined {
     return undefined
   }
   const cmp: any = v.peg?.cmp
-  const name = (true === cmp?.isScalar && 'string' === typeof cmp.peg) ?
-    cmp.peg : undefined
+  const name = true === cmp?.isString ? cmp.peg : undefined
   // The node carries the JOSTRACA name; the grammar is written in aontu
   // names, so read it back through the one table.
   return (undefined === name) ? undefined : BY_CMP[name]

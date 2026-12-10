@@ -106,8 +106,7 @@ class InverseFuncVal extends FuncBaseVal {
     const a: any = operandOf(args[0])
     // The mirroring predicate is a NAME -- D-1, spelled bare or
     // quoted. A relation is a vocabulary term, not an address.
-    if (true !== a?.isScalar || 'string' !== typeof a.peg
-      || !GRAPH_ATOM_NAME.test(a.peg)) {
+    if (true !== a?.isString || !GRAPH_ATOM_NAME.test(a.peg)) {
       return namesKind('inverse', 0, a) ? makeNilErr(ctx, 'name_kind', this, a) :
         makeNilErr(ctx, 'inverse_name', this, undefined, 'inverse')
     }

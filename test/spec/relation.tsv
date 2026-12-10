@@ -112,6 +112,11 @@ bare-atom-is-silent	gens	s: {d?: acyclic()}	{"s":{}}
 atom-canon	canon	a: {dependsOn: relate() & acyclic() & inverse(usedBy) & [path($.b)]}\nb: {usedBy: relate() & [path($.a)]}	{"a":{"dependsOn":relate()&[path($.b)]&acyclic()&inverse("usedBy")},"b":{"usedBy":relate()&[path($.a)]}}
 inverse-name-refused	errc	d: relate() & inverse(1)	inverse_name
 inverse-name-not-a-name	errc	d: relate() & inverse("a b")	inverse_name
+# The name is a string: a scalar type's value is refused though its text
+# spells a name, and a bare kind is no name (`name_kind`).
+inverse-name-scalar-type	errc	d: relate() & inverse(duration("P1D"))	inverse_name
+inverse-name-uuid	errc	d: relate() & inverse(uuid("abcdef01-2345-6789-abcd-ef0123456789"))	inverse_name
+inverse-name-kind	errc	d: relate() & inverse(uuid)	name_kind
 
 # --- An atom leaves the value as it is --------------------------------
 #
