@@ -38,6 +38,8 @@ call-leap-second	gens	v: time("23:59:60Z")	{"v":"23:59:60Z"}
 call-leap-second-offset	gens	v: time("00:59:60+01:00")	{"v":"23:59:60Z"}
 call-computed	gens	h: "12", v: time($.h + ":00:00Z")	{"h":"12","v":"12:00:00Z"}
 call-of-a-time	canon	v: time(time("12:00:00+01:00"))	{"v":time("11:00:00Z")}
+call-waits-for-its-argument	gens	v: time($.t), t: $.a + ":00Z", a: "12:00"	{"a":"12:00","t":"12:00:00Z","v":"12:00:00Z"}
+call-copied	gens	t: "12:00:00Z", x: {v: time($.t)}, y: $.x	{"t":"12:00:00Z","x":{"v":"12:00:00Z"},"y":{"v":"12:00:00Z"}}
 
 # --- Refused text ------------------------------------------------------
 refuse-no-offset	errc	v: time("12:00:00")	scalar_text
@@ -51,6 +53,15 @@ refuse-empty-fraction	errc	v: time("12:00:00.Z")	scalar_text
 refuse-a-datetime	errc	v: time("2026-01-01T12:00:00Z")	scalar_text
 refuse-number	errc	v: time(1200)	func_arg
 refuse-message-hint	err	v: time("12:00:00")	This text is not a time, so the call cannot make one:
+refuse-computed	errc	t: "12:00", v: time($.t)	scalar_text
+refuse-boolean	errc	v: time(true)	func_arg
+refuse-conflicted-argument	errc	v: time("12:00:00Z" & "13:00:00Z")	scalar_value
+refuse-disjunct-argument	errc	v: time("12:00:00Z" | "13:00:00Z")	invalid-arg
+refuse-space	errc	v: time(" 12:00:00Z")	scalar_text
+refuse-empty	errc	v: time("")	scalar_text
+refuse-another-type	errc	v: time(date("2026-01-01"))	func_arg
+refuse-constraint-argument	errc	v: time(min(1))	invalid-arg
+refuse-two	errc	v: time("12:00:00Z", "13:00:00Z")	func_arity
 
 # --- The kind ----------------------------------------------------------
 kind-bare	canon	v: time	{"v":time}
@@ -63,10 +74,25 @@ string-named-time	gens	v: "time"	{"v":"time"}
 kind-not-string	errc	v: time & string	scalar-type
 kind-not-datetime	errc	v: time & datetime	scalar-type
 kind-not-duration	errc	v: time & duration	scalar-type
+kind-call-empty-meets-value	gens	v: time() & time("12:00:00Z")	{"v":"12:00:00Z"}
+kind-meets-kind	canon	v: time & time()	{"v":time}
+kind-meets-value-canon	canon	v: time & time("12:00:00Z")	{"v":time("12:00:00Z")}
+kind-disjunct	gens	v: (time | number) & time("12:00:00Z")	{"v":"12:00:00Z"}
+kind-not-path	errc	v: time & path	scalar-type
+kind-has-no-members	errc	v: time & unique()	constraint
+kind-has-no-length	errc	v: time & len(10)	constraint
+kind-and-a-check-canon	canon	v: time & must(min(time("12:00:00Z")), "m")	{"v":time&must(min(time("12:00:00Z")),"m")}
+kind-in-an-older-file	gens	%aontu = { version: "0.1" }\nv: time & time("12:00:00Z")	{"v":"12:00:00Z"}
+kind-default	gens	v: *time("12:00:00Z") | time	{"v":"12:00:00Z"}
+kind-not-semver	errc	v: time & semver	scalar-type
+kind-not-date	errc	v: time & date	scalar-type
 value-not-datetime	errc	v: time("12:00:00Z") & datetime("2026-01-01T12:00:00Z")	scalar_kind
 
 # --- No string becomes one ---------------------------------------------
 string-meets-kind	errc	v: time & "12:00:00Z"	no_scalar_unify
+string-kind-meets-value	errc	v: string & time("12:00:00Z")	no_scalar_unify
+string-meets-kind-reversed	errc	v: "12:00:00Z" & time	no_scalar_unify
+string-meets-value	errc	v: time("12:00:00Z") & "12:00:00Z"	scalar_kind
 format-checks-a-string	gens	v: "12:00:00+01:00" & format("time")	{"v":"12:00:00+01:00"}
 format-refuses-a-string	errc	v: "12:00:00" & format("time")	parse_failed
 format-bare-word-is-the-kind	errc	v: "12:00:00Z" & format(time)	invalid-arg
@@ -75,7 +101,9 @@ format-bare-word-is-the-kind	errc	v: "12:00:00Z" & format(time)	invalid-arg
 equal-by-time-of-day	gens	v: time("12:00:00Z") & time("13:00:00+01:00")	{"v":"12:00:00Z"}
 equal-across-midnight	gens	v: time("23:30:00Z") & time("00:30:00+01:00")	{"v":"23:30:00Z"}
 equal-fraction	gens	v: time("12:00:00.5Z") & time("12:00:00.500Z")	{"v":"12:00:00.5Z"}
+equal-meets	gens	v: time("12:00:00Z") & time("12:00:00Z")	{"v":"12:00:00Z"}
 unequal-offset	errc	v: time("12:00:00Z") & time("12:00:00+01:00")	scalar_value
+unequal	errc	v: time("12:00:00Z") & time("13:00:00Z")	scalar_value
 bound-fraction	gens	v: time("12:00:00.5Z") & above(time("12:00:00Z"))	{"v":"12:00:00.5Z"}
 bound-fraction-digits	gens	v: time("12:00:00.10001Z") & above(time("12:00:00.1Z"))	{"v":"12:00:00.10001Z"}
 bound-fraction-by-value	errc	v: time("12:00:00.09Z") & min(time("12:00:00.1Z"))	constraint
@@ -83,23 +111,56 @@ bound-offset	gens	v: time("13:30:00+01:00") & min(time("12:00:00Z")) & max(time(
 bound-leap-second-last	gens	v: time("23:59:60Z") & above(time("23:59:59.999Z"))	{"v":"23:59:60Z"}
 bound-range-canon	canon	v: time & below(time("18:00:00Z")) & min(time("09:00:00+01:00"))	{"v":min(time("08:00:00Z"))&below(time("18:00:00Z"))}
 bound-empty	errc	v: time & min(time("12:00:00Z")) & below(time("13:00:00+01:00"))	constraint
+bound-has-no-length	errc	v: min(time("12:00:00Z")) & len(2)	constraint
+bound-has-no-members	errc	v: min(time("12:00:00Z")) & unique()	constraint
+bound-mixed-refused	errc	v: min(time("12:00:00Z")) & max(2)	constraint
+bound-number-refuses-time	errc	v: time("12:00:00Z") & min(1)	constraint
+bound-time-refuses-number	errc	v: 2 & min(time("12:00:00Z"))	constraint
+bound-tighter-kept	canon	v: min(time("08:00:00Z")) & min(time("18:00:00Z"))	{"v":min(time("18:00:00Z"))}
+bound-max-tighter-kept	canon	v: max(time("18:00:00Z")) & max(time("08:00:00Z"))	{"v":max(time("08:00:00Z"))}
+bound-string-refuses-time	errc	v: time("12:00:00Z") & min("12:00:00Z")	constraint
+bound-time-refuses-string	errc	v: "12:00:00Z" & min(time("12:00:00Z"))	constraint
+bound-time-refuses-datetime	errc	v: datetime("2026-01-01T12:00:00Z") & min(time("12:00:00Z"))	constraint
 neq-by-time-of-day	errc	v: time("13:00:00+01:00") & neq(time("12:00:00Z"))	constraint
+neq-excludes	errc	v: time("12:00:00Z") & neq(time("12:00:00Z"))	constraint
+neq-admits	gens	v: time("13:00:00Z") & neq(time("12:00:00Z"))	{"v":"13:00:00Z"}
 sort	gens	v: sort([time("12:00:00.5Z"), time("12:00:00Z"), time("00:30:00+01:00"), time("23:59:60Z"), time("12:00:00.05Z")])	{"v":["12:00:00Z","12:00:00.05Z","12:00:00.5Z","23:30:00Z","23:59:60Z"]}
+sort-desc	gens	v: sort([time("12:00:00Z"), time("13:00:00Z")], "", desc)	{"v":["13:00:00Z","12:00:00Z"]}
+sort-mixed-refused	errc	v: sort([time("12:00:00Z"), datetime("2026-01-01T12:00:00Z")])	sort_domain
 least-greatest	gens	low: least([time("12:00:00Z"), time("11:00:00.5Z")]), top: greatest([time("23:59:60Z"), time("23:59:59.9Z")])	{"low":"11:00:00.5Z","top":"23:59:60Z"}
+greatest-map-refused	errc	top: greatest([time("12:00:00Z"), {a: 1}])	invalid-arg
+greatest-mixed-refused	errc	top: greatest([time("12:00:00Z"), "13:00:00Z"])	invalid-arg
 
 # --- Generation --------------------------------------------------------
 gen-json	gens	v: [time("12:00:00+01:00"), time("12:00:00.10Z")]	{"v":["11:00:00Z","12:00:00.1Z"]}
 gen-plus	gens	v: "at " + time("12:00:00Z")	{"v":"at 12:00:00Z"}
 gen-yaml-body	gens	o: emit([{v: time("09:00:00+01:00")}], {match: {v: time}, replace: {V: .v}, body: ["at: V"]})	{"o":["at: 08:00:00Z"]}
+gen-join	gens	v: join([time("12:00:00Z"), time("13:00:00Z")], "/")	{"v":"12:00:00Z/13:00:00Z"}
 
 # --- Canon, format, vet, export ----------------------------------------
 fmt-call	fmt	v:time("12:00:00+01:00")	v: time("12:00:00+01:00")\n
+fmt-kind	fmt	v:time&min(time("12:00:00Z"))	v: time & min(time("12:00:00Z"))\n
 vet-string-refused	vet	v: time	{"v": "12:00:00Z"}	{"findings":[{"class":"conflict","code":"no_scalar_unify","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":7,"file":"data","len":11,"role":"data","row":1,"src":"\\"12:00:00Z\\"","value":"\\"12:00:00Z\\""},{"col":4,"file":"schema","len":4,"role":"schema","row":1,"src":"time","value":"time"}]}],"truncated":false,"verdict":"invalid"}
 vet-format	vet	v: format("time")	{"v": "12:00:00+01:00"}	{"findings":[],"truncated":false,"verdict":"valid"}
+vet-format-refused	vet	v: format("time")	{"v": "12:00:00"}	{"findings":[{"class":"conflict","code":"parse_failed","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":7,"file":"data","len":10,"role":"data","row":1,"src":"\\"12:00:00\\"","value":"\\"12:00:00\\""},{"col":4,"file":"schema","len":6,"role":"schema","row":1,"src":"format","value":"format(\\"time\\")"}]}],"truncated":false,"verdict":"invalid"}
+vet-value	vet	v: time("12:00:00Z")	{}	{"findings":[],"truncated":false,"verdict":"valid"}
 jsonschema-kind	jsonschema	v: time	{"lossy":[{"construct":"time","path":"$.v","reason":"a time admits only time values, but JSON Schema has no time type; the schema says \\"string\\" in the format \\"time\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"time","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
 jsonschema-value	jsonschema	v: time("12:00:00+01:00")	{"lossy":[],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"const":"11:00:00Z","type":"string"}},"required":["v"],"type":"object"},"verdict":"ok"}
+jsonschema-lone-default	jsonschema	v: *time("12:00:00Z")	{"lossy":[{"construct":"time","path":"$.v","reason":"a time admits only time values, but JSON Schema has no time type; the schema says \\"string\\" in the format \\"time\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"default":"12:00:00Z","format":"time","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-bound	jsonschema	v: time & min(time("12:00:00Z"))	{"lossy":[{"construct":"time","path":"$.v","reason":"a time admits only time values, but JSON Schema has no time type; the schema says \\"string\\" in the format \\"time\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"},{"construct":"min","path":"$.v","reason":"JSON Schema has no keyword for a bound on a time (minimum and maximum take numbers only), so this bound is DROPPED and the schema admits strings outside it"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"time","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-default	jsonschema	v: *time("12:00:00Z") | time	{"lossy":[{"construct":"time","path":"$.v","reason":"a time admits only time values, but JSON Schema has no time type; the schema says \\"string\\" in the format \\"time\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"anyOf":[{"const":"12:00:00Z","type":"string"},{"format":"time","type":"string"}],"default":"12:00:00Z"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-format	jsonschema	v: string & format("time")	{"lossy":[{"construct":"format","path":"$.v","reason":"the format \\"time\\" asserts here, and JSON Schema 2020-12 asserts a format only where a validator is asked to, so the schema may admit a string it refuses"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"time","minLength":1,"type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
 describe-value	describe	v: time("12:00:00Z")	0:0	{"canon":"time(\\"12:00:00Z\\")","descriptions":[],"kind":"time","path":["v"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
 describe-kind	describe	v: time	0:0	{"canon":"time","descriptions":[],"kind":"type","path":["v"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
+query-canon	query	v: time("12:00:00Z")	$.v	{"opts":{"view":"canon"},"out":"time(\\"12:00:00Z\\")"}
+query-json	query	v: time("12:00:00Z")	$.v	{"opts":{},"out":"\\"12:00:00Z\\""}
 subsume-kind-value	subsume	v: time	v: time("12:00:00Z")	{"findings":[],"verdict":"subsumes"}
 subsume-bounds-equal	subsume	v: min(time("08:00:00Z"))	v: min(time("09:00:00+01:00"))	{"findings":[],"verdict":"subsumes"}
 subsume-time-not-datetime	subsume	v: time	v: datetime	{"findings":[{"actual":"datetime","class":"compat","code":"compat_narrowed","expected":"time","message":"the general kind does not admit the specific kind","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":4,"role":"general","row":1,"src":"time","value":"time"},{"col":4,"file":"specific","len":8,"role":"specific","row":1,"src":"datetime","value":"datetime"}]}],"verdict":"does_not_subsume"}
+subsume-kind-lone-bound	subsume	v: time	v: min(time("12:00:00Z"))	{"findings":[],"verdict":"subsumes"}
+subsume-kind-bound	subsume	v: time	v: time & min(time("12:00:00Z"))	{"findings":[],"verdict":"subsumes"}
+subsume-value-kind	subsume	v: time("12:00:00Z")	v: time	{"findings":[{"actual":"time","class":"compat","code":"compat_narrowed","expected":"time(\\"12:00:00Z\\")","message":"a concrete value subsumes only itself","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":4,"role":"general","row":1,"src":"time","value":"time(\\"12:00:00Z\\")"},{"col":4,"file":"specific","len":4,"role":"specific","row":1,"src":"time","value":"time"}]}],"verdict":"does_not_subsume"}
+subsume-bound-value	subsume	v: min(time("08:00:00Z"))	v: time("18:00:00Z")	{"findings":[],"verdict":"subsumes"}
+subsume-bounds	subsume	v: min(time("08:00:00Z"))	v: min(time("18:00:00Z"))	{"findings":[],"verdict":"subsumes"}
+subsume-bounds-narrowed	subsume	v: min(time("18:00:00Z"))	v: min(time("08:00:00Z"))	{"findings":[{"actual":"min(time(\\"08:00:00Z\\"))","class":"compat","code":"compat_narrowed","expected":"min(time(\\"18:00:00Z\\"))","message":"the general residual does not contain the specific residual","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":-1,"role":"general","row":1,"src":"","value":"min(time(\\"18:00:00Z\\"))"},{"col":4,"file":"specific","len":-1,"role":"specific","row":1,"src":"","value":"min(time(\\"08:00:00Z\\"))"}]}],"verdict":"does_not_subsume"}
+subsume-string-not-time	subsume	v: string	v: time	{"findings":[{"actual":"time","class":"compat","code":"compat_narrowed","expected":"string","message":"the general kind does not admit the specific kind","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":6,"role":"general","row":1,"src":"string","value":"string"},{"col":4,"file":"specific","len":4,"role":"specific","row":1,"src":"time","value":"time"}]}],"verdict":"does_not_subsume"}
