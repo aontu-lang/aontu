@@ -306,10 +306,196 @@ const DURATION: ScalarType = {
 }
 
 
-const SCALAR_TYPES: ScalarType[] = [SEMVER, DATE, TIME, DATETIME, DURATION]
+const UUID: ScalarType = {
+  name: 'uuid',
+  grammar: 'uuid',
+  canon: (text: string) => [text.toLowerCase(), undefined],
+  order: cmpText,
+}
+
+
+function ipv4Octets(text: string): number[] {
+  return text.split('.').map(Number)
+}
+
+
+function cmpNumbers(a: number[], b: number[]): number {
+  const i = a.findIndex((n, j) => n !== b[j])
+  return -1 === i ? 0 : a[i] < b[i] ? -1 : 1
+}
+
+
+const IPV4: ScalarType = {
+  name: 'ipv4',
+  grammar: 'ipv4',
+  canon: (text: string) => [text, undefined],
+  order: (a: string, b: string) => cmpNumbers(ipv4Octets(a), ipv4Octets(b)),
+}
+
+
+// An address's groups, with `::` written out as zero groups. The octets
+// of an embedded IPv4 address may carry the leading zeros an address
+// literal allows.
+function ipv6Groups(text: string): number[] {
+  const groups = (part: string): number[] => '' === part ? [] :
+    part.split(':').flatMap((g) => g.includes('.') ?
+      [0, 2].map((i) => ipv4Octets(g)[i] * 256 + ipv4Octets(g)[i + 1]) : [parseInt(g, 16)])
+  const gap = text.indexOf('::')
+  if (-1 === gap) {
+    return groups(text)
+  }
+  const head = groups(text.slice(0, gap))
+  const tail = groups(text.slice(gap + 2))
+  return [...head, ...Array(8 - head.length - tail.length).fill(0), ...tail]
+}
+
+
+// RFC 5952's text: section 4's, with section 5's dotted quad for an
+// IPv4-mapped address.
+function ipv6Text(gs: number[]): string {
+  if (gs.slice(0, 5).every((g) => 0 === g) && 0xffff === gs[5]) {
+    return '::ffff:' + [gs[6] >> 8, gs[6] & 255, gs[7] >> 8, gs[7] & 255].join('.')
+  }
+  let run = -1
+  let len = 1
+  for (let i = 0; i < 8; i++) {
+    let j = i
+    while (j < 8 && 0 === gs[j]) {
+      j++
+    }
+    if (len < j - i) {
+      run = i
+      len = j - i
+    }
+    i = j
+  }
+  const hex = gs.map((g) => g.toString(16))
+  return -1 === run ? hex.join(':') :
+    hex.slice(0, run).join(':') + '::' + hex.slice(run + len).join(':')
+}
+
+
+const IPV6: ScalarType = {
+  name: 'ipv6',
+  grammar: 'ipv6',
+  canon: (text: string) => [ipv6Text(ipv6Groups(text)), undefined],
+  order: (a: string, b: string) => cmpNumbers(ipv6Groups(a), ipv6Groups(b)),
+}
+
+
+const UNRESERVED = /[A-Za-z0-9._~-]/
+
+// A percent-encoded unreserved character decoded, and every other
+// percent-encoding's hex digits upper case.
+function pctNormal(text: string): string {
+  return text.replace(/%([0-9A-Fa-f]{2})/g, (_m, hex: string) => {
+    const c = String.fromCharCode(parseInt(hex, 16))
+    return UNRESERVED.test(c) ? c : '%' + hex.toUpperCase()
+  })
+}
+
+
+// A host in lower case, its percent-encodings' hex digits kept upper case.
+function hostLower(host: string): string {
+  return host.replace(/%..|[^%]+/g, (s) => '%' === s[0] ? s : s.toLowerCase())
+}
+
+
+// RFC 3986 section 5.2.4, for a path that begins with "/".
+function removeDots(path: string): string {
+  let out = ''
+  let rest = path
+  while ('' !== rest) {
+    const end = rest.indexOf('/', 1)
+    const seg = -1 === end ? rest : rest.slice(0, end)
+    const after = -1 === end ? '' : rest.slice(end)
+    if ('/..' === seg) {
+      out = out.slice(0, Math.max(0, out.lastIndexOf('/')))
+    }
+    if ('/.' === seg || '/..' === seg) {
+      rest = '/' + after.slice(1)
+    }
+    else {
+      out += seg
+      rest = after
+    }
+  }
+  return out
+}
+
+
+// RFC 3986 section 6.2.2's normalisation, which holds for every scheme.
+function uriCanon(text: string): Reading {
+  const colon = text.indexOf(':')
+  const scheme = text.slice(0, colon).toLowerCase()
+  let rest = pctNormal(text.slice(colon + 1))
+  const tailAt = rest.search(/[?#]/)
+  const tail = -1 === tailAt ? '' : rest.slice(tailAt)
+  rest = -1 === tailAt ? rest : rest.slice(0, tailAt)
+  let auth: string | undefined
+  if (rest.startsWith('//')) {
+    const end = rest.indexOf('/', 2)
+    auth = -1 === end ? rest.slice(2) : rest.slice(2, end)
+    rest = -1 === end ? '' : rest.slice(end)
+    const at = auth.indexOf('@') + 1
+    const [, host, port] = /^(\[[^\]]*\]|[^:]*)(.*)$/.exec(auth.slice(at)) as string[]
+    auth = auth.slice(0, at) + (/^\[[0-9A-Fa-f:]/.test(host) ?
+      '[' + ipv6Text(ipv6Groups(host.slice(1, -1))) + ']' : hostLower(host)) + port
+  }
+  let path = rest.startsWith('/') ? removeDots(rest) : rest
+  path = undefined === auth && path.startsWith('//') ? '/.' + path : path
+  return [scheme + ':' + (undefined === auth ? '' : '//' + auth) + path + tail, undefined]
+}
+
+
+const URI: ScalarType = {
+  name: 'uri',
+  grammar: 'uri',
+  canon: uriCanon,
+  order: cmpText,
+}
+
+
+const ATOMS = /^[A-Za-z0-9!#$%&'*+\/=?^_`{|}~-]+(\.[A-Za-z0-9!#$%&'*+\/=?^_`{|}~-]+)*$/
+
+// RFC 5321's mailbox. A quoted local part is the text it quotes, written
+// bare where that is a dot-string, the domain is lower case, and an
+// address literal is the address as ipv4 and ipv6 write it.
+function emailCanon(text: string): Reading {
+  const at = text.lastIndexOf('@')
+  let local = text.slice(0, at)
+  const domain = text.slice(at + 1)
+  if ('"' === local[0]) {
+    const value = local.slice(1, -1).replace(/\\(.)/g, '$1')
+    local = ATOMS.test(value) ? value : '"' + value.replace(/["\\]/g, '\\$&') + '"'
+  }
+  const literal = /^\[(?:([Ii][Pp][Vv]6:)(.*)|(.*))\]$/.exec(domain)
+  return [local + '@' + (null == literal ? domain.toLowerCase() :
+    undefined !== literal[1] ? '[IPv6:' + ipv6Text(ipv6Groups(literal[2])) + ']' :
+      '[' + ipv4Octets(literal[3]).join('.') + ']'), undefined]
+}
+
+
+const EMAIL: ScalarType = {
+  name: 'email',
+  grammar: 'email',
+  canon: emailCanon,
+  order: cmpText,
+}
+
+
+const SCALAR_TYPES: ScalarType[] = [SEMVER, DATE, TIME, DATETIME, DURATION,
+  UUID, URI, IPV4, IPV6, EMAIL]
 
 
 const grammars = new Map<ScalarType, Grammar[]>()
+
+
+// "an" where a name begins with a vowel's sound: the u of uuid and uri
+// is said "you".
+function article(name: string): string {
+  return /^[aeio]/.test(name) ? 'an' : 'a'
+}
 
 
 // The type of a kind marker, or of a type's name.
@@ -334,6 +520,7 @@ export type { ScalarType }
 
 export {
   SCALAR_TYPES,
+  article,
   readScalar,
   scalarType,
 }

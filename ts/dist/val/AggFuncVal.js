@@ -3,6 +3,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.GreatestFuncVal = exports.LeastFuncVal = exports.SumFuncVal = exports.SortFuncVal = exports.PickFuncVal = exports.JoinFuncVal = exports.AggFuncVal = void 0;
 const err_1 = require("../err");
+const siggate_1 = require("../siggate");
 const IntegerVal_1 = require("./IntegerVal");
 const ListVal_1 = require("./ListVal");
 const StringVal_1 = require("./StringVal");
@@ -134,7 +135,8 @@ class PickFuncVal extends FuncBaseVal_1.FuncBaseVal {
                     undefined;
         // `""` names no key: it is `sort`'s spelling of the member itself.
         if (undefined === name || '' === name) {
-            return this.place((0, err_1.makeNilErr)(ctx, 'invalid-arg', this, undefined, 'pick'));
+            return this.place((0, siggate_1.namesKind)('pick', 1, key) ? (0, err_1.makeNilErr)(ctx, 'name_kind', this, key) :
+                (0, err_1.makeNilErr)(ctx, 'invalid-arg', this, undefined, 'pick'));
         }
         const peg = [];
         for (const child of children) {
@@ -235,7 +237,9 @@ class SortFuncVal extends FuncBaseVal_1.FuncBaseVal {
         }
         const [name, nameok] = projectorName(args?.[1]);
         if (!nameok) {
-            return this.place((0, err_1.makeNilErr)(ctx, 'invalid-arg', this, undefined, 'sort'));
+            const key = (0, operand_1.operandOf)(args[1]);
+            return this.place((0, siggate_1.namesKind)('sort', 1, key) ? (0, err_1.makeNilErr)(ctx, 'name_kind', this, key) :
+                (0, err_1.makeNilErr)(ctx, 'invalid-arg', this, undefined, 'sort'));
         }
         const dir = directionOf(args?.[2]);
         if (undefined === dir) {

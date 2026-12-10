@@ -8,6 +8,7 @@ import (
 	"math"
 	"math/big"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -320,6 +321,195 @@ func durationOrdered(a, b string) bool {
 	return 0 <= least.Add(least, ds).Sign() || most.Add(most, ds).Sign() <= 0
 }
 
+func ipv4Octets(text string) []int {
+	var out []int
+	for _, o := range strings.Split(text, ".") {
+		out = append(out, digitsOf(o))
+	}
+	return out
+}
+
+func ipv4Order(a, b string) int { return slices.Compare(ipv4Octets(a), ipv4Octets(b)) }
+
+func ipv6Part(part string) []int {
+	if "" == part {
+		return nil
+	}
+	var out []int
+	for _, g := range strings.Split(part, ":") {
+		if strings.Contains(g, ".") {
+			o := ipv4Octets(g)
+			out = append(out, o[0]*256+o[1], o[2]*256+o[3])
+			continue
+		}
+		n, _ := strconv.ParseUint(g, 16, 16)
+		out = append(out, int(n))
+	}
+	return out
+}
+
+// ipv6Groups is an address's groups, with `::` written out as zero
+// groups. The octets of an embedded IPv4 address may carry the leading
+// zeros an address literal allows.
+func ipv6Groups(text string) []int {
+	head, tail, gap := strings.Cut(text, "::")
+	if !gap {
+		return ipv6Part(text)
+	}
+	h, t := ipv6Part(head), ipv6Part(tail)
+	return append(append(h, make([]int, 8-len(h)-len(t))...), t...)
+}
+
+// ipv6Text is RFC 5952's text: section 4's, with section 5's dotted quad
+// for an IPv4-mapped address.
+func ipv6Text(gs []int) string {
+	if slices.Equal(gs[:6], []int{0, 0, 0, 0, 0, 0xffff}) {
+		return fmt.Sprintf("::ffff:%d.%d.%d.%d", gs[6]>>8, gs[6]&255, gs[7]>>8, gs[7]&255)
+	}
+	run, n := -1, 1
+	for i := 0; i < 8; i++ {
+		j := i
+		for j < 8 && 0 == gs[j] {
+			j++
+		}
+		if n < j-i {
+			run, n = i, j-i
+		}
+		i = j
+	}
+	hex := make([]string, 8)
+	for i, g := range gs {
+		hex[i] = strconv.FormatInt(int64(g), 16)
+	}
+	if -1 == run {
+		return strings.Join(hex, ":")
+	}
+	return strings.Join(hex[:run], ":") + "::" + strings.Join(hex[run+n:], ":")
+}
+
+func ipv6Order(a, b string) int { return slices.Compare(ipv6Groups(a), ipv6Groups(b)) }
+
+var (
+	pctTriplet = regexp.MustCompile(`%[0-9A-Fa-f]{2}`)
+	unreserved = regexp.MustCompile(`^[A-Za-z0-9._~-]$`)
+)
+
+// pctNormal decodes a percent-encoded unreserved character, and writes
+// every other percent-encoding's hex digits in upper case.
+func pctNormal(text string) string {
+	return pctTriplet.ReplaceAllStringFunc(text, func(m string) string {
+		n, _ := strconv.ParseUint(m[1:], 16, 8)
+		if c := string(rune(n)); unreserved.MatchString(c) {
+			return c
+		}
+		return strings.ToUpper(m)
+	})
+}
+
+var hostRun = regexp.MustCompile(`%..|[^%]+`)
+
+// hostLower writes a host in lower case, its percent-encodings' hex
+// digits kept upper case.
+func hostLower(host string) string {
+	return hostRun.ReplaceAllStringFunc(host, func(s string) string {
+		if '%' == s[0] {
+			return s
+		}
+		return strings.ToLower(s)
+	})
+}
+
+// removeDots is RFC 3986 section 5.2.4, for a path that begins with "/".
+func removeDots(path string) string {
+	out, rest := "", path
+	for "" != rest {
+		seg, after := rest, ""
+		if end := strings.IndexByte(rest[1:], '/'); -1 != end {
+			seg, after = rest[:end+1], rest[end+1:]
+		}
+		if "/.." == seg {
+			out = out[:max(0, strings.LastIndexByte(out, '/'))]
+		}
+		if "/." == seg || "/.." == seg {
+			rest = "/" + strings.TrimPrefix(after, "/")
+		} else {
+			out += seg
+			rest = after
+		}
+	}
+	return out
+}
+
+var (
+	uriHost   = regexp.MustCompile(`^(\[[^\]]*\]|[^:]*)(.*)$`)
+	ipLiteral = regexp.MustCompile(`^\[[0-9A-Fa-f:]`)
+)
+
+// uriCanon is RFC 3986 section 6.2.2's normalisation, which holds for
+// every scheme.
+func uriCanon(text string) (string, string) {
+	scheme, rest, _ := strings.Cut(text, ":")
+	rest = pctNormal(rest)
+	tail := ""
+	if at := strings.IndexAny(rest, "?#"); -1 != at {
+		rest, tail = rest[:at], rest[at:]
+	}
+	auth, hasAuth := "", strings.HasPrefix(rest, "//")
+	if hasAuth {
+		auth, rest = rest[2:], ""
+		if end := strings.IndexByte(auth, '/'); -1 != end {
+			auth, rest = auth[:end], auth[end:]
+		}
+		at := strings.IndexByte(auth, '@') + 1
+		m := uriHost.FindStringSubmatch(auth[at:])
+		host := hostLower(m[1])
+		if ipLiteral.MatchString(m[1]) {
+			host = "[" + ipv6Text(ipv6Groups(m[1][1:len(m[1])-1])) + "]"
+		}
+		auth = "//" + auth[:at] + host + m[2]
+	}
+	if strings.HasPrefix(rest, "/") {
+		rest = removeDots(rest)
+	}
+	if !hasAuth && strings.HasPrefix(rest, "//") {
+		rest = "/." + rest
+	}
+	return strings.ToLower(scheme) + ":" + auth + rest + tail, ""
+}
+
+var (
+	emailAtoms     = regexp.MustCompile("^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(\\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*$")
+	quotedPair     = regexp.MustCompile(`\\(.)`)
+	addressLiteral = regexp.MustCompile(`^\[(?:([Ii][Pp][Vv]6:)(.*)|(.*))\]$`)
+	quoteEscape    = strings.NewReplacer(`\`, `\\`, `"`, `\"`)
+)
+
+// emailCanon is RFC 5321's mailbox. A quoted local part is the text it
+// quotes, written bare where that is a dot-string, the domain is lower
+// case, and an address literal is the address as ipv4 and ipv6 write it.
+func emailCanon(text string) (string, string) {
+	at := strings.LastIndexByte(text, '@')
+	local, domain := text[:at], text[at+1:]
+	if strings.HasPrefix(local, `"`) {
+		value := quotedPair.ReplaceAllString(local[1:len(local)-1], "$1")
+		local = `"` + quoteEscape.Replace(value) + `"`
+		if emailAtoms.MatchString(value) {
+			local = value
+		}
+	}
+	m := addressLiteral.FindStringSubmatch(domain)
+	switch {
+	case nil == m:
+		domain = strings.ToLower(domain)
+	case "" != m[1]:
+		domain = "[IPv6:" + ipv6Text(ipv6Groups(m[2])) + "]"
+	default:
+		o := ipv4Octets(m[3])
+		domain = fmt.Sprintf("[%d.%d.%d.%d]", o[0], o[1], o[2], o[3])
+	}
+	return local + "@" + domain, ""
+}
+
 var scalarTypes = []*scalarType{
 	{name: "semver", grammar: "semver", canon: keepText, order: semverOrder},
 	{name: "date", grammar: "date", canon: keepText, order: strings.Compare},
@@ -327,6 +517,13 @@ var scalarTypes = []*scalarType{
 		canon: func(text string) (string, string) { clock, _ := utcClock(text); return clock, "" }},
 	{name: "datetime", grammar: "date-time", canon: datetimeCanon, order: clockOrder(19)},
 	{name: "duration", grammar: "duration", canon: durationCanon, order: durationOrder, ordered: durationOrdered},
+	{name: "uuid", grammar: "uuid", order: strings.Compare,
+		canon: func(text string) (string, string) { return strings.ToLower(text), "" }},
+	{name: "uri", grammar: "uri", canon: uriCanon, order: strings.Compare},
+	{name: "ipv4", grammar: "ipv4", canon: keepText, order: ipv4Order},
+	{name: "ipv6", grammar: "ipv6", order: ipv6Order,
+		canon: func(text string) (string, string) { return ipv6Text(ipv6Groups(text)), "" }},
+	{name: "email", grammar: "email", canon: emailCanon, order: strings.Compare},
 }
 
 func init() {
@@ -337,6 +534,15 @@ func init() {
 		placesResult[t.name] = true
 		sigKindWords[t.name] = t.kind
 	}
+}
+
+// article is "an" where a name begins with a vowel's sound: the u of
+// uuid and uri is said "you".
+func article(name string) string {
+	if strings.ContainsAny(name[:1], "aeio") {
+		return "an"
+	}
+	return "a"
 }
 
 func typeOfKind(k Kind) *scalarType {
@@ -382,7 +588,7 @@ func typedCall(ctx *Ctx, f *FuncVal, t *scalarType, args []Val) Val {
 	text, why := readScalar(t, sv.peg.(string))
 	if "" != why {
 		return makeNilErrFull(ctx, "scalar_text", f, sv, "",
-			map[string]string{"type": t.name, "reason": why})
+			map[string]string{"a": article(t.name), "type": t.name, "reason": why})
 	}
 	return newScalar(t.kind, text)
 }

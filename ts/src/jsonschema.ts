@@ -25,7 +25,7 @@ import type { AontuContext } from './ctx'
 import { arrived, mayBag } from './val/CloseFuncVal'
 import { anchorAt } from './vet'
 import { isDefinedFormat } from './formatgrammar'
-import { scalarType as typeOfKind } from './scalartype'
+import { article, scalarType as typeOfKind } from './scalartype'
 
 
 export type SchemaLoss = {
@@ -140,7 +140,7 @@ const COUNT_KEYS: Record<string, [string, string]> = {
 // and the schema cannot say which strings are values of the kind.
 function loseTextKind(ctx: Ctx, path: string[], name: string) {
   lose(ctx, path, name,
-    'a ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
+    article(name) + ' ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
     ' type; the schema says "string" and admits any string here')
 }
 
@@ -154,7 +154,7 @@ function typedKind(ctx: Ctx, path: string[], name: string): any {
     return { type: 'string' }
   }
   lose(ctx, path, name,
-    'a ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
+    article(name) + ' ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
     ' type; the schema says "string" in the format "' + format + '", which JSON Schema ' +
     '2020-12 asserts only where a validator is asked to, so it may admit any string here')
   return { type: 'string', format }
@@ -312,8 +312,9 @@ function boundOut(ctx: Ctx, path: string[], out: any, b: any, isLo: boolean) {
   const v = b.v
   if (!('number' === typeof v.peg || v.isBigInteger || v.isBigDecimal)) {
     lose(ctx, path, atom,
-      'JSON Schema has no keyword for a bound on a ' + (true === v.isTyped ? v.kind.name :
-        'string') + ' (minimum and maximum take numbers only), so this bound is DROPPED ' +
+      'JSON Schema has no keyword for a bound on ' + (true === v.isTyped ?
+        article(v.kind.name) + ' ' + v.kind.name : 'a string') +
+      ' (minimum and maximum take numbers only), so this bound is DROPPED ' +
       'and the schema admits strings outside it')
     return
   }

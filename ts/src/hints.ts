@@ -296,7 +296,9 @@ const hints: Record<string, string> = {
 
   path_address: 'This is not a tree address, so it cannot be a path value. An address\nis `$.a.b` from the document root, or `.b` from the sibling scope with\none more leading dot per parent step -- the grammar path() captures.\nString text with no anchor converts as RELATIVE, and a string\nconverts ONLY through the call\'s own argument.\nIn an included file a `$` capture spells the file\'s landing too, so a\nlanding key the grammar cannot spell, `"a.b": @"f.aontu"`, refuses the\ncapture: joined, the address would name another node.\n \nExamples:\n  d: path("$.services.auth") -> path($.services.auth) # A converted string;\n  d: path("auth")           -> path(.auth)  # ... anchorless text is relative;\n  d: path("a..b")           -> nil   # ... but this spells nothing;\n  d: path("$")              -> nil   # ... and the root is not addressable.',
 
-  scalar_text: 'This text is not a {type}, so the call cannot make one:\n{reason}.\n \nA scalar type is made by its call, which reads the text by the type\'s\ngrammar under grammar/format/, and only through the call: a string never\nbecomes one by a meet. A string in data is checked as a string with\nformat(), which reads the same grammar.\n \nExamples:\n  v: semver("1.2.3")      -> semver("1.2.3")       # A version;\n  v: semver("1.2.3-rc.1") -> semver("1.2.3-rc.1")  # ... a pre-release;\n  v: semver("01.2.3")     -> nil   # ... but a leading zero is refused;\n  v: semver("1.2")        -> nil   # ... and so is a missing part.',
+  scalar_text: 'This text is not {a} {type}, so the call cannot make one:\n{reason}.\n \nA scalar type is made by its call, which reads the text by the type\'s\ngrammar under grammar/format/, and only through the call: a string never\nbecomes one by a meet. A string in data is checked as a string with\nformat(), which reads the same grammar.\n \nExamples:\n  v: semver("1.2.3")      -> semver("1.2.3")       # A version;\n  v: semver("1.2.3-rc.1") -> semver("1.2.3-rc.1")  # ... a pre-release;\n  v: semver("01.2.3")     -> nil   # ... but a leading zero is refused;\n  v: semver("1.2")        -> nil   # ... and so is a missing part.',
+
+  name_kind: 'A call that takes a name was given a kind. A bare word that is a kind,\nsuch as `uri`, `date` or `string`, is the kind wherever it is written,\nso a name that is also a kind is written in quotes.\n \nExamples:\n  esc(text, "uri")    -> ...   # The convention uri, named in quotes;\n  esc(text, uri)      -> nil   # ... but bare, uri is the kind;\n  pick(rows, "date")  -> [..]  # A key named date;\n  pick(rows, date)    -> nil   # ... and not the kind date.',
 
   rel_unresolved: 'A relate() address names no node in this evaluation. Within one\nevaluation the document-set is fixed, so a link to nothing is an error\nrather than something to resolve later: check the spelling, or add the\nnode it was meant to reach. A relative address that climbs off the top\nof the tree lands here too.\n \nExamples:\n  p: {}\n  q: relate() & path($.p)       -> {..}  # $.p is a node;\n  q: relate() & path($.nosuch)  -> nil   # ... $.nosuch is not.',
   refer_unresolved: 'A name that has to be a node of this document names none: an endpoint\ngiven to `aontu reaches`, or the root given to a tree view. Check the\nspelling against the nodes the note lists. A link whose address names\nno node answers rel_unresolved.',
@@ -1134,6 +1136,10 @@ const codeClasses: Record<string, string> = {
   // A scalar type's call (ts/src/scalartype.ts): text its grammar does
   // not read, literal or computed, as path_address is.
   scalar_text: 'parse',
+
+  // A kind where a call takes a name (ts/src/siggate.ts): the call as
+  // the author wrote it is wrong, as esc_variant's is.
+  name_kind: 'parse',
 
   pack_data: 'parse',
   pack_key: 'parse',

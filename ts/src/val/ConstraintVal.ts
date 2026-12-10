@@ -41,6 +41,7 @@ import { IntegerVal } from './IntegerVal'
 import { StringVal } from './StringVal'
 
 import { makeNilErr } from '../err'
+import { namesKind } from '../siggate'
 import { formatOf, grammarWhy } from '../formatgrammar'
 import { scalarType } from '../scalartype'
 import type { ScalarType } from '../scalartype'
@@ -693,7 +694,7 @@ class ConstraintVal extends FeatureVal {
         return
       }
       if (1 !== args.length || !stringLeaf(args[0])) {
-        return bad('invalid-arg')
+        return bad(namesKind('unique', 0, args[0]) ? 'name_kind' : 'invalid-arg')
       }
       this.uniqBy = [args[0].peg]
       return
@@ -812,7 +813,7 @@ class ConstraintVal extends FeatureVal {
     // A committed name or a grammar, read and checked once (ADR-105).
     if ('format' === atom) {
       if (!stringLeaf(a)) {
-        return bad('invalid-arg')
+        return bad(namesKind('format', 0, a) ? 'name_kind' : 'invalid-arg')
       }
       const src = a.peg as string
       const [f, code, why] = formatOf(src)

@@ -45,11 +45,11 @@ esc-sq-leaves-double-quote	gens	o: esc("say \\"hi\\"", sq)\n	{"o":"say \\"hi\\""
 esc-sql	gens	o: esc('o\\'brien', sql)\n	{"o":"o''brien"}
 esc-shell	gens	o: esc('a\\'b', shell)\n	{"o":"a'\\\\''b"}
 esc-xml	gens	o: esc("<a x=\\"1\\">&", xml)\n	{"o":"&lt;a x=&quot;1&quot;&gt;&amp;"}
-esc-uri	gens	o: esc("a b/c?d=e&f", uri)\n	{"o":"a%20b%2Fc%3Fd%3De%26f"}
-esc-uri-unreserved-untouched	gens	o: esc("aZ0-._~", uri)\n	{"o":"aZ0-._~"}
-esc-uri-utf8-bytes	gens	o: esc("é", uri)\n	{"o":"%C3%A9"}
-esc-uri-three-byte	gens	o: esc("日", uri)\n	{"o":"%E6%97%A5"}
-esc-uri-four-byte	gens	o: esc("😀", uri)\n	{"o":"%F0%9F%98%80"}
+esc-uri	gens	o: esc("a b/c?d=e&f", "uri")\n	{"o":"a%20b%2Fc%3Fd%3De%26f"}
+esc-uri-unreserved-untouched	gens	o: esc("aZ0-._~", "uri")\n	{"o":"aZ0-._~"}
+esc-uri-utf8-bytes	gens	o: esc("é", "uri")\n	{"o":"%C3%A9"}
+esc-uri-three-byte	gens	o: esc("日", "uri")\n	{"o":"%E6%97%A5"}
+esc-uri-four-byte	gens	o: esc("😀", "uri")\n	{"o":"%F0%9F%98%80"}
 esc-regex	gens	o: esc("a.b*c(d)", regex)\n	{"o":"a\\\\.b\\\\*c\\\\(d\\\\)"}
 esc-regex-output-is-a-pattern	gens	o: "a.b" & re("^" + esc("a.b", regex) + "$")\n	{"o":"a.b"}
 # AN UNKNOWN VARIANT IS A REFUSAL AT THE CALL, never a pass-through: a
@@ -69,9 +69,9 @@ usc-round-trip-sq	gens	o: usc(esc('it\\'s\\nx', sq), sq)\n	{"o":"it's\\nx"}
 usc-round-trip-sql	gens	o: usc(esc('o\\'brien', sql), sql)\n	{"o":"o'brien"}
 usc-round-trip-shell	gens	o: usc(esc('a\\'b', shell), shell)\n	{"o":"a'b"}
 usc-round-trip-xml	gens	o: usc(esc("<a>&'\\"", xml), xml)\n	{"o":"<a>&'\\""}
-usc-round-trip-uri	gens	o: usc(esc("a b/é", uri), uri)\n	{"o":"a b/é"}
-usc-uri-three-byte	gens	o: usc(esc("日", uri), uri)\n	{"o":"日"}
-usc-uri-four-byte	gens	o: usc(esc("😀", uri), uri)\n	{"o":"😀"}
+usc-round-trip-uri	gens	o: usc(esc("a b/é", "uri"), "uri")\n	{"o":"a b/é"}
+usc-uri-three-byte	gens	o: usc(esc("日", "uri"), "uri")\n	{"o":"日"}
+usc-uri-four-byte	gens	o: usc(esc("😀", "uri"), "uri")\n	{"o":"😀"}
 usc-round-trip-regex	gens	o: usc(esc("a.b*c", regex), regex)\n	{"o":"a.b*c"}
 usc-code-point-escape	gens	o: usc("a\\\\u0041b")\n	{"o":"aAb"}
 usc-c-backslash	gens	o: usc("a\\\\\\\\b")\n	{"o":"a\\\\b"}
@@ -94,13 +94,13 @@ usc-sql-lone-quote	errc	o: usc('o\\'brien', sql)\n	usc_malformed
 usc-shell-lone-quote	errc	o: usc('a\\'b', shell)\n	usc_malformed
 usc-xml-bare-ampersand	errc	o: usc("a&b", xml)\n	usc_malformed
 usc-xml-unknown-entity	errc	o: usc("a&nbsp;b", xml)\n	usc_malformed
-usc-uri-bad-percent	errc	o: usc("a%zz", uri)\n	usc_malformed
-usc-uri-invalid-utf8	errc	o: usc("%FF", uri)\n	usc_malformed
-usc-uri-percent-at-end	errc	o: usc("a%", uri)\n	usc_malformed
-usc-uri-truncated-sequence	errc	o: usc("%E6", uri)\n	usc_malformed
-usc-uri-bad-continuation	errc	o: usc("%E6%41%A5", uri)\n	usc_malformed
-usc-uri-overlong	errc	o: usc("%C0%80", uri)\n	usc_malformed
-usc-uri-encoded-surrogate	errc	o: usc("%ED%A0%80", uri)\n	usc_malformed
+usc-uri-bad-percent	errc	o: usc("a%zz", "uri")\n	usc_malformed
+usc-uri-invalid-utf8	errc	o: usc("%FF", "uri")\n	usc_malformed
+usc-uri-percent-at-end	errc	o: usc("a%", "uri")\n	usc_malformed
+usc-uri-truncated-sequence	errc	o: usc("%E6", "uri")\n	usc_malformed
+usc-uri-bad-continuation	errc	o: usc("%E6%41%A5", "uri")\n	usc_malformed
+usc-uri-overlong	errc	o: usc("%C0%80", "uri")\n	usc_malformed
+usc-uri-encoded-surrogate	errc	o: usc("%ED%A0%80", "uri")\n	usc_malformed
 usc-regex-undefined-escape	errc	o: usc("a\\\\zb", regex)\n	usc_malformed
 usc-variant-unknown	errc	o: usc("a", pascal)\n	esc_variant
 # `rep` REPLACES EVERY MATCH. A replace-the-first default is a footgun

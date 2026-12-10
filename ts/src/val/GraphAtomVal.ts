@@ -15,6 +15,7 @@ import {
 } from '../ctx'
 
 import { makeNilErr } from '../err'
+import { namesKind } from '../siggate'
 import { graphAtomsText } from '../rider'
 import { operandOf } from './operand'
 import type { DeclRecord } from '../rider'
@@ -107,7 +108,8 @@ class InverseFuncVal extends FuncBaseVal {
     // quoted. A relation is a vocabulary term, not an address.
     if (true !== a?.isScalar || 'string' !== typeof a.peg
       || !GRAPH_ATOM_NAME.test(a.peg)) {
-      return makeNilErr(ctx, 'inverse_name', this, undefined, 'inverse')
+      return namesKind('inverse', 0, a) ? makeNilErr(ctx, 'name_kind', this, a) :
+        makeNilErr(ctx, 'inverse_name', this, undefined, 'inverse')
     }
     const out: any = new GraphAtomVal(
       { reldecl: { acyclic: false, inverses: [a.peg] } } as any, ctx)

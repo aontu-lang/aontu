@@ -1,0 +1,200 @@
+# The scalar type `uri`: an absolute URI, RFC 3986's `URI` (section 3),
+# a scheme and then a hierarchical part, a query and a fragment, in
+# ASCII, read by grammar/format/uri.abnf; a relative reference is
+# refused, and `format("uri-reference")` reads one. The call is the
+# literal: `uri(...)` makes a value of the kind `uri`, which canon
+# writes back as the call, and text the grammar refuses is `scalar_text`
+# at the call. The bare word `uri`, and `uri()`, is the kind, in every
+# file whatever version it states; no string becomes one by a meet, and
+# a string in data is checked with `format("uri")`, which reads the same
+# grammar. A format, a pattern, a length and a call on text refuse a
+# value, which is no text, though `+` and `join` write it as its text.
+#
+# A URI is written as RFC 3986 section 6.2.2 normalises it, which holds
+# for every scheme: the scheme and the host in lower case, an IPv6 host
+# as the `ipv6` type writes it, a percent-encoded unreserved character
+# decoded and every other percent-encoding's hex digits in upper case,
+# and the dot segments of a path that begins with `/` removed (a path
+# with no authority that would then begin `//` begins `/.//`). Nothing
+# that depends on the scheme is applied: an empty path and a default
+# port are kept, and so are the dot segments of a rootless path. Two are
+# equal when their canonical text is, and the bounds, `sort`, `least`
+# and `greatest` order them by its code points. The kind meets no other
+# scalar type's kind, nor `string`. A value generates as its canonical
+# text, and takes no output option but `custom` (ruling 128).
+#
+# Every expectation is the answer both engines gave, and agreed on, over
+# these rows (AGENTS.md).
+#
+# Columns: name<TAB>mode<TAB>src<TAB>expect, and for vet, describe,
+# query and subsume: name<TAB>mode<TAB>src<TAB>second<TAB>expect
+
+# --- The call ----------------------------------------------------------
+call	gens	v: uri("https://example.com/a")	{"v":"https://example.com/a"}
+call-canon	canon	v: uri("https://example.com/a")	{"v":uri("https://example.com/a")}
+call-scheme-and-host-lower-case	canon	v: uri("HTTPS://EXAMPLE.COM/A")	{"v":uri("https://example.com/A")}
+call-unreserved-decoded	canon	v: uri("https://example.com/%7Euser/%61")	{"v":uri("https://example.com/~user/a")}
+call-percent-upper-case	canon	v: uri("https://example.com/a%2fb")	{"v":uri("https://example.com/a%2Fb")}
+call-dot-segments	canon	v: uri("https://example.com/a/./b/../c")	{"v":uri("https://example.com/a/c")}
+call-dot-segments-above-the-root	canon	v: uri("https://example.com/../a")	{"v":uri("https://example.com/a")}
+call-encoded-dot-segment	canon	v: uri("https://example.com/a/%2E%2E/b")	{"v":uri("https://example.com/b")}
+call-ipv6-host	canon	v: uri("http://[2001:DB8:0:0:0:0:0:1]:8080/")	{"v":uri("http://[2001:db8::1]:8080/")}
+call-empty-path-kept	canon	v: uri("https://example.com")	{"v":uri("https://example.com")}
+call-default-port-kept	canon	v: uri("https://example.com:443/")	{"v":uri("https://example.com:443/")}
+call-rootless-path-kept	canon	v: uri("urn:a/../b")	{"v":uri("urn:a/../b")}
+call-query-and-fragment-kept	canon	v: uri("https://example.com/?Q=A#F")	{"v":uri("https://example.com/?Q=A#F")}
+call-userinfo-kept	canon	v: uri("ftp://User@Example.com/")	{"v":uri("ftp://User@example.com/")}
+call-no-authority	canon	v: uri("x:/..//a")	{"v":uri("x:/.//a")}
+call-computed	gens	t: "https", v: uri($.t + "://example.com/a")	{"t":"https","v":"https://example.com/a"}
+call-of-a-uri	canon	v: uri(uri("https://example.com/a"))	{"v":uri("https://example.com/a")}
+call-copied	gens	t: "https://example.com/a", x: {v: uri($.t)}, y: $.x	{"t":"https://example.com/a","x":{"v":"https://example.com/a"},"y":{"v":"https://example.com/a"}}
+call-waits-for-its-argument	gens	v: uri($.t), t: $.a + "://example.com/a", a: "https"	{"a":"https","t":"https://example.com/a","v":"https://example.com/a"}
+call-reads-a-default	gens	v: uri(*"https://example.com/a")	{"v":"https://example.com/a"}
+
+# --- Refused text ------------------------------------------------------
+refuse-relative	errc	v: uri("/a/b")	scalar_text
+refuse-relative-message	err	v: uri("/a/b")	character 1, %x2F, is not admitted.
+refuse-no-scheme	errc	v: uri("example.com")	scalar_text
+refuse-no-scheme-message	err	v: uri("example.com")	the text ends too soon.
+refuse-inner-space	errc	v: uri("https://example.com/a b")	scalar_text
+refuse-inner-space-message	err	v: uri("https://example.com/a b")	character 22, %x20, is not admitted.
+refuse-bad-percent	errc	v: uri("https://example.com/%zz")	scalar_text
+refuse-non-ascii	errc	v: uri("https://example.com/é")	scalar_text
+refuse-digit-first-scheme	errc	v: uri("1http://example.com/")	scalar_text
+refuse-zone	errc	v: uri("http://[fe80::1%25eth0]/")	scalar_text
+refuse-empty	errc	v: uri("")	scalar_text
+refuse-empty-message	err	v: uri("")	the text ends too soon.
+refuse-space	errc	v: uri(" https://example.com/a")	scalar_text
+refuse-computed	errc	t: "https", v: uri($.t)	scalar_text
+refuse-number	errc	v: uri(1)	func_arg
+refuse-boolean	errc	v: uri(true)	func_arg
+refuse-another-type	errc	v: uri(email("joe@example.com"))	func_arg
+refuse-constraint-argument	errc	v: uri(min(1))	invalid-arg
+refuse-disjunct-argument	errc	v: uri("https://example.com/a" | "https://example.com/b")	invalid-arg
+refuse-conflicted-argument	errc	v: uri("https://example.com/a" & "https://example.com/b")	scalar_value
+refuse-two	errc	v: uri("https://example.com/a", "https://example.com/b")	func_arity
+refuse-message-hint	err	v: uri("/a/b")	This text is not a uri, so the call cannot make one:
+
+# --- The kind ----------------------------------------------------------
+kind-bare	canon	v: uri	{"v":uri}
+kind-call-empty	canon	v: uri()	{"v":uri}
+kind-incomplete	errc	v: uri	mapval_no_gen
+kind-meets-value	gens	v: uri & uri("https://example.com/a")	{"v":"https://example.com/a"}
+kind-meets-value-canon	canon	v: uri & uri("https://example.com/a")	{"v":uri("https://example.com/a")}
+kind-call-empty-meets-value	gens	v: uri() & uri("https://example.com/a")	{"v":"https://example.com/a"}
+kind-meets-kind	canon	v: uri & uri()	{"v":uri}
+kind-in-an-older-file	gens	%aontu = { version: "0.1" }\nv: uri & uri("https://example.com/a")	{"v":"https://example.com/a"}
+key-named-uri	gens	uri: 1, v: $.uri	{"uri":1,"v":1}
+string-named-uri	gens	v: "uri"	{"v":"uri"}
+kind-not-string	errc	v: uri & string	scalar-type
+kind-not-path	errc	v: uri & path	scalar-type
+kind-not-number	errc	v: uri & 1	no_scalar_unify
+kind-not-semver	errc	v: uri & semver	scalar-type
+kind-not-date	errc	v: uri & date	scalar-type
+kind-not-time	errc	v: uri & time	scalar-type
+kind-not-datetime	errc	v: uri & datetime	scalar-type
+kind-not-duration	errc	v: uri & duration	scalar-type
+kind-not-uuid	errc	v: uri & uuid	scalar-type
+kind-not-ipv4	errc	v: uri & ipv4	scalar-type
+kind-not-ipv6	errc	v: uri & ipv6	scalar-type
+kind-not-email	errc	v: uri & email	scalar-type
+value-not-email	errc	v: uri("https://example.com/a") & email("joe@example.com")	scalar_kind
+kind-default	gens	v: *uri("https://example.com/a") | uri	{"v":"https://example.com/a"}
+kind-disjunct	gens	v: (uri | number) & uri("https://example.com/a")	{"v":"https://example.com/a"}
+kind-and-a-check-canon	canon	v: uri & must(min(uri("https://example.com/a")), "m")	{"v":uri&must(min(uri("https://example.com/a")),"m")}
+kind-has-no-members	errc	v: uri & unique()	constraint
+kind-has-no-length	errc	v: uri & len(3)	constraint
+bound-has-no-members	errc	v: min(uri("https://example.com/a")) & unique()	constraint
+bound-has-no-length	errc	v: min(uri("https://example.com/a")) & len(2)	constraint
+
+# --- No string becomes one ---------------------------------------------
+string-meets-kind	errc	v: uri & "https://example.com/a"	no_scalar_unify
+string-meets-kind-reversed	errc	v: "https://example.com/a" & uri	no_scalar_unify
+string-meets-value	errc	v: uri("https://example.com/a") & "https://example.com/a"	scalar_kind
+string-kind-meets-value	errc	v: string & uri("https://example.com/a")	no_scalar_unify
+format-checks-a-string	gens	v: "urn:isbn:0451450523" & format("uri")	{"v":"urn:isbn:0451450523"}
+format-refuses-a-string	errc	v: "/a/b" & format("uri")	parse_failed
+format-bare-word-is-the-kind	errc	v: "https://example.com/a" & format(uri)	name_kind
+format-refuses-a-value	errc	v: uri("https://example.com/a") & format("uri")	constraint
+text-pattern-refuses-a-value	errc	v: uri("https://example.com/a") & re("^")	constraint
+text-length-refuses-a-value	errc	v: uri("https://example.com/a") & len(21)	constraint
+text-call-refuses-a-value	errc	v: upper(uri("https://example.com/a"))	func_arg
+text-separator-refuses-a-value	errc	v: join(["a", "b"], uri("https://example.com/a"))	func_arg
+
+# --- Equality and order ------------------------------------------------
+equal-meets	gens	v: uri("https://example.com/a") & uri("https://example.com/a")	{"v":"https://example.com/a"}
+equal-by-canonical-text	gens	v: uri("HTTPS://Example.COM/%61") & uri("https://example.com/a")	{"v":"https://example.com/a"}
+equal-without-dot-segments	gens	v: uri("https://example.com/a/../b") & uri("https://example.com/b")	{"v":"https://example.com/b"}
+unequal	errc	v: uri("https://example.com/a") & uri("https://example.com/b")	scalar_value
+unequal-empty-path	errc	v: uri("https://example.com") & uri("https://example.com/")	scalar_value
+unequal-default-port	errc	v: uri("https://example.com:443/") & uri("https://example.com/")	scalar_value
+bound-by-canonical-text	gens	v: uri("HTTPS://B.example/") & above(uri("https://a.example/"))	{"v":"https://b.example/"}
+bound-code-point-order	gens	v: uri("https://example.com/a") & above(uri("https://example.com/B"))	{"v":"https://example.com/a"}
+bound-refused	errc	v: uri("ftp://z/") & min(uri("http://a/"))	constraint
+bound-range	gens	v: uri("https://example.com/b") & min(uri("https://example.com/a")) & below(uri("https://example.org/"))	{"v":"https://example.com/b"}
+bound-range-refused	errc	v: uri("https://example.org/") & min(uri("https://example.com/a")) & below(uri("https://example.org/"))	constraint
+bound-range-canon	canon	v: uri & below(uri("https://example.org/")) & min(uri("https://example.com/a"))	{"v":min(uri("https://example.com/a"))&below(uri("https://example.org/"))}
+bound-tighter-kept	canon	v: min(uri("https://example.com/a")) & min(uri("https://example.com/b"))	{"v":min(uri("https://example.com/b"))}
+bound-max-tighter-kept	canon	v: max(uri("https://example.com/b")) & max(uri("https://example.com/a"))	{"v":max(uri("https://example.com/a"))}
+bound-empty-range	errc	v: uri & min(uri("https://example.com/b")) & max(uri("https://example.com/a"))	constraint
+bound-string-refuses-uri	errc	v: uri("https://example.com/b") & min("https://example.com/a")	constraint
+bound-uri-refuses-string	errc	v: "https://example.com/b" & min(uri("https://example.com/a"))	constraint
+bound-uri-refuses-number	errc	v: 2 & min(uri("https://example.com/a"))	constraint
+bound-number-refuses-uri	errc	v: uri("https://example.com/a") & min(1)	constraint
+bound-uri-refuses-email	errc	v: email("joe@example.com") & min(uri("https://example.com/a"))	constraint
+bound-mixed-refused	errc	v: min(uri("https://example.com/a")) & max(2)	constraint
+neq-excludes	errc	v: uri("https://example.com/a") & neq(uri("https://example.com/a"))	constraint
+neq-admits	gens	v: uri("https://example.com/b") & neq(uri("https://example.com/a"))	{"v":"https://example.com/b"}
+sort	gens	v: sort([uri("https://example.org/"), uri("HTTP://example.com/"), uri("ftp://example.com/"), uri("https://example.com/b"), uri("https://example.com/a")])	{"v":["ftp://example.com/","http://example.com/","https://example.com/a","https://example.com/b","https://example.org/"]}
+sort-desc	gens	v: sort([uri("https://example.com/a"), uri("https://example.com/b")], "", desc)	{"v":["https://example.com/b","https://example.com/a"]}
+sort-mixed-refused	errc	v: sort([uri("https://example.com/a"), "https://example.com/a"])	sort_domain
+sort-another-type-refused	errc	v: sort([uri("https://example.com/a"), email("joe@example.com")])	sort_domain
+least-greatest	gens	low: least([uri("https://example.com/b"), uri("https://example.com/a")]), top: greatest([uri("https://example.com/a"), uri("https://example.com/b")])	{"low":"https://example.com/a","top":"https://example.com/b"}
+greatest-mixed-refused	errc	top: greatest([uri("https://example.com/a"), 2])	invalid-arg
+greatest-map-refused	errc	top: greatest([uri("https://example.com/a"), {a: 1}])	invalid-arg
+
+# --- Generation --------------------------------------------------------
+gen-json	gens	v: [uri("https://example.com/a"), uri("https://example.com/b")]	{"v":["https://example.com/a","https://example.com/b"]}
+gen-join	gens	v: join([uri("https://example.com/a"), uri("https://example.com/b")], ",")	{"v":"https://example.com/a,https://example.com/b"}
+gen-plus	gens	v: "at " + uri("https://example.com/a")	{"v":"at https://example.com/a"}
+gen-yaml-body	gens	o: emit([{v: uri("https://example.com/a")}], {match: {v: uri}, replace: {V: .v}, body: ["uri: V"]})	{"o":["uri: https://example.com/a"]}
+gen-toml-body	gens	o: emit([{v: uri("https://example.com/a")}], {match: {v: uri}, replace: {V: .v}, body: ["uri = 'V'"]})	{"o":["uri = 'https://example.com/a'"]}
+# A scalar type takes no output option but `custom` (ruling 128), so a
+# value writes its canonical text.
+gen-case	errc	v: uri("https://example.com/a") & gen({case: "upper"})	gen_option
+gen-custom	gens	v: uri("https://example.com/a") & gen({custom: upper(_)})	{"v":"HTTPS://EXAMPLE.COM/A"}
+gen-option-of-a-path	errc	v: uri("https://example.com/a") & gen({form: "key"})	gen_option
+gen-kind-case	errc	v: uri & gen({case: "upper"})	gen_option
+gen-kind-custom	gens	v: uri & gen({custom: upper(_)}), v: uri("https://example.com/a")	{"v":"HTTPS://EXAMPLE.COM/A"}
+gen-kind-option-of-a-path	errc	v: uri & gen({form: "key"})	gen_option
+gen-bound-case	errc	v: min(uri("https://example.com/a")) & gen({case: "upper"}), v: uri("https://example.com/b")	gen_option
+gen-bound-custom	gens	v: min(uri("https://example.com/a")) & gen({custom: upper(_)}), v: uri("https://example.com/b")	{"v":"HTTPS://EXAMPLE.COM/B"}
+gen-bound-option-of-a-number	errc	v: min(uri("https://example.com/a")) & gen({significant: 2}), v: uri("https://example.com/b")	gen_option
+
+# --- Canon, format, vet, export ----------------------------------------
+fmt-call	fmt	v:uri("https://example.com/a")	v: uri("https://example.com/a")\n
+fmt-kind	fmt	v:uri&min(uri("https://example.com/a"))	v: uri & min(uri("https://example.com/a"))\n
+vet-string-refused	vet	v: uri	{"v": "https://example.com/a"}	{"findings":[{"class":"conflict","code":"no_scalar_unify","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":7,"file":"data","len":23,"role":"data","row":1,"src":"\\"https://example.com/a\\"","value":"\\"https://example.com/a\\""},{"col":4,"file":"schema","len":3,"role":"schema","row":1,"src":"uri","value":"uri"}]}],"truncated":false,"verdict":"invalid"}
+vet-format	vet	v: format("uri")	{"v": "urn:isbn:0451450523"}	{"findings":[],"truncated":false,"verdict":"valid"}
+vet-format-refused	vet	v: format("uri")	{"v": "/a/b"}	{"findings":[{"class":"conflict","code":"parse_failed","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":7,"file":"data","len":6,"role":"data","row":1,"src":"\\"/a/b\\"","value":"\\"/a/b\\""},{"col":4,"file":"schema","len":6,"role":"schema","row":1,"src":"format","value":"format(\\"uri\\")"}]}],"truncated":false,"verdict":"invalid"}
+vet-value	vet	v: uri("https://example.com/a")	{}	{"findings":[],"truncated":false,"verdict":"valid"}
+jsonschema-kind	jsonschema	v: uri	{"lossy":[{"construct":"uri","path":"$.v","reason":"a uri admits only uri values, but JSON Schema has no uri type; the schema says \\"string\\" in the format \\"uri\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"uri","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-value	jsonschema	v: uri("https://example.com/a")	{"lossy":[],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"const":"https://example.com/a","type":"string"}},"required":["v"],"type":"object"},"verdict":"ok"}
+jsonschema-bound	jsonschema	v: uri & min(uri("https://example.com/a"))	{"lossy":[{"construct":"uri","path":"$.v","reason":"a uri admits only uri values, but JSON Schema has no uri type; the schema says \\"string\\" in the format \\"uri\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"},{"construct":"min","path":"$.v","reason":"JSON Schema has no keyword for a bound on a uri (minimum and maximum take numbers only), so this bound is DROPPED and the schema admits strings outside it"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"uri","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-range	jsonschema	v: uri & min(uri("https://example.com/a")) & below(uri("https://example.org/"))	{"lossy":[{"construct":"uri","path":"$.v","reason":"a uri admits only uri values, but JSON Schema has no uri type; the schema says \\"string\\" in the format \\"uri\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"},{"construct":"min","path":"$.v","reason":"JSON Schema has no keyword for a bound on a uri (minimum and maximum take numbers only), so this bound is DROPPED and the schema admits strings outside it"},{"construct":"below","path":"$.v","reason":"JSON Schema has no keyword for a bound on a uri (minimum and maximum take numbers only), so this bound is DROPPED and the schema admits strings outside it"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"uri","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-default	jsonschema	v: *uri("https://example.com/a") | uri	{"lossy":[{"construct":"uri","path":"$.v","reason":"a uri admits only uri values, but JSON Schema has no uri type; the schema says \\"string\\" in the format \\"uri\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"anyOf":[{"const":"https://example.com/a","type":"string"},{"format":"uri","type":"string"}],"default":"https://example.com/a"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-lone-default	jsonschema	v: *uri("https://example.com/a")	{"lossy":[{"construct":"uri","path":"$.v","reason":"a uri admits only uri values, but JSON Schema has no uri type; the schema says \\"string\\" in the format \\"uri\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"default":"https://example.com/a","format":"uri","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-format	jsonschema	v: string & format("uri")	{"lossy":[{"construct":"format","path":"$.v","reason":"the format \\"uri\\" asserts here, and JSON Schema 2020-12 asserts a format only where a validator is asked to, so the schema may admit a string it refuses"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"uri","minLength":1,"type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+describe-value	describe	v: uri("https://example.com/a")	0:0	{"canon":"uri(\\"https://example.com/a\\")","descriptions":[],"kind":"uri","path":["v"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
+describe-kind	describe	v: uri	0:0	{"canon":"uri","descriptions":[],"kind":"type","path":["v"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
+query-canon	query	v: uri("https://example.com/a")	$.v	{"opts":{"view":"canon"},"out":"uri(\\"https://example.com/a\\")"}
+query-json	query	v: uri("https://example.com/a")	$.v	{"opts":{},"out":"\\"https://example.com/a\\""}
+subsume-kind-value	subsume	v: uri	v: uri("https://example.com/a")	{"findings":[],"verdict":"subsumes"}
+subsume-kind-bound	subsume	v: uri	v: uri & min(uri("https://example.com/a"))	{"findings":[],"verdict":"subsumes"}
+subsume-kind-lone-bound	subsume	v: uri	v: min(uri("https://example.com/a"))	{"findings":[],"verdict":"subsumes"}
+subsume-value-kind	subsume	v: uri("https://example.com/a")	v: uri	{"findings":[{"actual":"uri","class":"compat","code":"compat_narrowed","expected":"uri(\\"https://example.com/a\\")","message":"a concrete value subsumes only itself","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":3,"role":"general","row":1,"src":"uri","value":"uri(\\"https://example.com/a\\")"},{"col":4,"file":"specific","len":3,"role":"specific","row":1,"src":"uri","value":"uri"}]}],"verdict":"does_not_subsume"}
+subsume-bound-value	subsume	v: min(uri("https://example.com/a"))	v: uri("https://example.com/b")	{"findings":[],"verdict":"subsumes"}
+subsume-bounds	subsume	v: min(uri("https://example.com/a"))	v: min(uri("https://example.com/b"))	{"findings":[],"verdict":"subsumes"}
+subsume-bounds-narrowed	subsume	v: min(uri("https://example.com/b"))	v: min(uri("https://example.com/a"))	{"findings":[{"actual":"min(uri(\\"https://example.com/a\\"))","class":"compat","code":"compat_narrowed","expected":"min(uri(\\"https://example.com/b\\"))","message":"the general residual does not contain the specific residual","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":-1,"role":"general","row":1,"src":"","value":"min(uri(\\"https://example.com/b\\"))"},{"col":4,"file":"specific","len":-1,"role":"specific","row":1,"src":"","value":"min(uri(\\"https://example.com/a\\"))"}]}],"verdict":"does_not_subsume"}
+subsume-string-not-uri	subsume	v: string	v: uri	{"findings":[{"actual":"uri","class":"compat","code":"compat_narrowed","expected":"string","message":"the general kind does not admit the specific kind","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":6,"role":"general","row":1,"src":"string","value":"string"},{"col":4,"file":"specific","len":3,"role":"specific","row":1,"src":"uri","value":"uri"}]}],"verdict":"does_not_subsume"}
+subsume-uri-not-email	subsume	v: uri	v: email	{"findings":[{"actual":"email","class":"compat","code":"compat_narrowed","expected":"uri","message":"the general kind does not admit the specific kind","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":3,"role":"general","row":1,"src":"uri","value":"uri"},{"col":4,"file":"specific","len":5,"role":"specific","row":1,"src":"email","value":"email"}]}],"verdict":"does_not_subsume"}

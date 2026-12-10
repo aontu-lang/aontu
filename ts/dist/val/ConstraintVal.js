@@ -27,6 +27,7 @@ const unify_1 = require("../unify");
 const IntegerVal_1 = require("./IntegerVal");
 const StringVal_1 = require("./StringVal");
 const err_1 = require("../err");
+const siggate_1 = require("../siggate");
 const formatgrammar_1 = require("../formatgrammar");
 const scalartype_1 = require("../scalartype");
 const regex_1 = require("../regex");
@@ -482,7 +483,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
                 return;
             }
             if (1 !== args.length || !stringLeaf(args[0])) {
-                return bad('invalid-arg');
+                return bad((0, siggate_1.namesKind)('unique', 0, args[0]) ? 'name_kind' : 'invalid-arg');
             }
             this.uniqBy = [args[0].peg];
             return;
@@ -591,7 +592,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         // A committed name or a grammar, read and checked once (ADR-105).
         if ('format' === atom) {
             if (!stringLeaf(a)) {
-                return bad('invalid-arg');
+                return bad((0, siggate_1.namesKind)('format', 0, a) ? 'name_kind' : 'invalid-arg');
             }
             const src = a.peg;
             const [f, code, why] = (0, formatgrammar_1.formatOf)(src);

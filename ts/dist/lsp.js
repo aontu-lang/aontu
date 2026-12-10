@@ -609,16 +609,16 @@ const BUILTIN_FUNCS = [
     'abnf', 'above', 'acyclic', 'add', 'apply', 'at', 'below', 'close', 'contains', 'content', 'copy',
     'copyfiles', 'date', 'datetime', 'decode', 'deprecate',
     'div', 'duration',
-    'each', 'emit', 'empty', 'encode', 'esc',
+    'each', 'email', 'emit', 'empty', 'encode', 'esc',
     'file', 'filter', 'folder', 'format', 'fragment', 'gen', 'greatest',
-    'hide', 'ident', 'index', 'inject', 'inverse', 'join', 'key', 'keyed', 'least', 'len', 'line',
+    'hide', 'ident', 'index', 'inject', 'inverse', 'ipv4', 'ipv6', 'join', 'key', 'keyed', 'least', 'len', 'line',
     'listitems', 'lower',
     'match', 'max', 'maybe', 'meta', 'min', 'mod', 'move', 'mul', 'mulof', 'must', 'neq',
     'nof', 'nom', 'open', 'outer',
     'pack', 'parse', 'path', 'pick',
     'pref', 'project', 'range', 're', 'relate', 'rem', 'rep', 'rest', 'semver', 'slot', 'sort',
     'split', 'sub', 'sum',
-    'super', 'time', 'translate', 'type', 'unique', 'upper', 'usc', 'when',
+    'super', 'time', 'translate', 'type', 'unique', 'upper', 'uri', 'usc', 'uuid', 'when',
 ];
 exports.BUILTIN_FUNCS = BUILTIN_FUNCS;
 // Scalar-kind and literal keywords.

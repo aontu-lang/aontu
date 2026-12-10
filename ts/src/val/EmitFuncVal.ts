@@ -12,6 +12,7 @@ import {
 
 import { unite } from '../unify'
 import { makeNilErr } from '../err'
+import { namesKind } from '../siggate'
 import { isEscVariant, escapeText } from '../escape'
 import { cmpCodePoint } from '../keyorder'
 import { top } from './top'
@@ -110,7 +111,7 @@ function oneTemplate(m: any, idx: number): Template | Refusal {
   if (null != escv) {
     const name = textOf(escv)
     if (undefined === name || ('none' !== name && !isEscVariant(name))) {
-      return { code: 'esc_variant' }
+      return { code: namesKind('esc', 1, escv) ? 'name_kind' : 'esc_variant' }
     }
     esc = name
   }

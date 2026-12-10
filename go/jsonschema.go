@@ -223,7 +223,7 @@ func schemaDedupeJSON(vals []any) []any {
 // values of the kind.
 func schemaLoseTextKind(sc *schemaCtx, path []string, name string) {
 	sc.lose(path, name,
-		"a "+name+" admits only "+name+" values, but JSON Schema has no "+name+
+		article(name)+" "+name+" admits only "+name+" values, but JSON Schema has no "+name+
 			" type; the schema says \"string\" and admits any string here")
 }
 
@@ -236,7 +236,7 @@ func schemaTypedKind(sc *schemaCtx, path []string, name string) map[string]any {
 		return map[string]any{"type": "string"}
 	}
 	sc.lose(path, name,
-		"a "+name+" admits only "+name+" values, but JSON Schema has no "+name+
+		article(name)+" "+name+" admits only "+name+" values, but JSON Schema has no "+name+
 			" type; the schema says \"string\" in the format \""+format+"\", which JSON Schema "+
 			"2020-12 asserts only where a validator is asked to, so it may admit any string here")
 	return map[string]any{"type": "string", "format": format}
@@ -315,12 +315,12 @@ func schemaBoundOut(sc *schemaCtx, path []string, out map[string]any,
 	switch b.v.kind {
 	case KindInteger, KindFloat, KindBigInteger, KindBigDecimal:
 	default:
-		on := "string"
+		on := "a string"
 		if t := typeOfKind(b.v.kind); nil != t {
-			on = t.name
+			on = article(t.name) + " " + t.name
 		}
 		sc.lose(path, atom,
-			"JSON Schema has no keyword for a bound on a "+on+" (minimum and "+
+			"JSON Schema has no keyword for a bound on "+on+" (minimum and "+
 				"maximum take numbers only), so this bound is DROPPED and the "+
 				"schema admits strings outside it")
 		return

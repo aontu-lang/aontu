@@ -206,6 +206,9 @@ func project(ctx *Ctx, f *FuncVal, base []string, data, key Val) Val {
 		}
 	}
 	if "" == name {
+		if namesKind("pick", 1, unpref(key)) {
+			return makeNilErr(ctx, "name_kind", f, unpref(key))
+		}
 		return makeNilErrFull(ctx, "invalid-arg", f, nil, "pick", nil)
 	}
 
@@ -299,6 +302,9 @@ func order(ctx *Ctx, f *FuncVal, base []string, data, key, dir Val) Val {
 
 	name, nameok := projectorName(key)
 	if !nameok {
+		if namesKind("sort", 1, unpref(key)) {
+			return makeNilErr(ctx, "name_kind", f, unpref(key))
+		}
 		return makeNilErrFull(ctx, "invalid-arg", f, nil, "sort", nil)
 	}
 

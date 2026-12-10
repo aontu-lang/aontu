@@ -4,6 +4,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.EmitFuncVal = void 0;
 const unify_1 = require("../unify");
 const err_1 = require("../err");
+const siggate_1 = require("../siggate");
 const escape_1 = require("../escape");
 const keyorder_1 = require("../keyorder");
 const top_1 = require("./top");
@@ -64,7 +65,7 @@ function oneTemplate(m, idx) {
     if (null != escv) {
         const name = textOf(escv);
         if (undefined === name || ('none' !== name && !(0, escape_1.isEscVariant)(name))) {
-            return { code: 'esc_variant' };
+            return { code: (0, siggate_1.namesKind)('esc', 1, escv) ? 'name_kind' : 'esc_variant' };
         }
         esc = name;
     }
