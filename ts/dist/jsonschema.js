@@ -51,6 +51,19 @@ function loseTextKind(ctx, path, name) {
     lose(ctx, path, name, 'a ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
         ' type; the schema says "string" and admits any string here');
 }
+// A value of a scalar type is its text, in the format JSON Schema names
+// for the type's grammar where it names one.
+function typedKind(ctx, path, name) {
+    const format = (0, scalartype_1.scalarType)(name).grammar;
+    if (!(0, formatgrammar_1.isDefinedFormat)(format)) {
+        loseTextKind(ctx, path, name);
+        return { type: 'string' };
+    }
+    lose(ctx, path, name, 'a ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
+        ' type; the schema says "string" in the format "' + format + '", which JSON Schema ' +
+        '2020-12 asserts only where a validator is asked to, so it may admit any string here');
+    return { type: 'string', format };
+}
 // A kind narrowed to one leaf of a number has no JSON Schema type, since
 // JSON Schema reads a number by its value.
 function loseLeafKind(ctx, path, name, t) {
@@ -219,14 +232,13 @@ function fromConstraint(ctx, path, c, bag) {
         out.type = 'number';
     }
     else if (null != c.domain) {
-        out.type = 'string';
-        loseTextKind(ctx, path, c.domain);
+        Object.assign(out, typedKind(ctx, path, c.domain));
     }
-    if (null != c.lo) {
-        boundOut(ctx, path, out, c.lo, true);
+    for (const b of (0, ConstraintVal_1.sideBounds)(c, true)) {
+        boundOut(ctx, path, out, b, true);
     }
-    if (null != c.hi) {
-        boundOut(ctx, path, out, c.hi, false);
+    for (const b of (0, ConstraintVal_1.sideBounds)(c, false)) {
+        boundOut(ctx, path, out, b, false);
     }
     // `neq(1,2)` is "not one of these", which is exactly `not: {enum}`.
     if (0 < c.neqs.length) {
@@ -758,8 +770,7 @@ function fitsKind(kind, json) {
 // The schema of a literal's kind: what a bare `*x` admits beside x.
 function kindOfLiteral(ctx, path, v) {
     if (true === v.isTyped) {
-        loseTextKind(ctx, path, v.kind.name);
-        return { type: 'string' };
+        return typedKind(ctx, path, v.kind.name);
     }
     const t = scalarType(v);
     loseLeafKind(ctx, path, v.isBigDecimal ? 'BigDecimal' : v.isBigInteger ? 'BigInteger' :
@@ -837,10 +848,13 @@ function fromValInner(ctx, path, v) {
     }
     if (true === v.isScalarKind) {
         const typed = (0, scalartype_1.scalarType)(v.peg);
-        const t = undefined === typed ? KIND_TYPE[v.peg?.name] : 'string';
+        if (undefined !== typed) {
+            return typedKind(ctx, path, typed.name);
+        }
+        const t = KIND_TYPE[v.peg?.name];
         loseLeafKind(ctx, path, v.peg?.name, t);
-        if ('Path' === v.peg?.name || undefined !== typed) {
-            loseTextKind(ctx, path, typed?.name ?? 'path');
+        if ('Path' === v.peg?.name) {
+            loseTextKind(ctx, path, 'path');
         }
         // `string` refuses "", and `string & empty()` does not.
         return String === v.peg && true !== v.emptyOk ?

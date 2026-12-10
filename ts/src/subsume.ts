@@ -13,6 +13,7 @@ import {
   constraintSubsumesKind,
   constraintAdmitsScalar,
   constraintAdmitsSize,
+  sideBounds,
 } from './val/ConstraintVal'
 import { Path, kindSubsumes } from './val/ScalarKindVal'
 import { scalarType } from './scalartype'
@@ -295,7 +296,8 @@ function probes(g: any, s: any): any[] {
   const ends: number[] = []
   const rs = [g, s].filter((v: any) => true === v?.isConstraint)
   for (const r of rs) {
-    for (const v of [r.lo?.v, r.hi?.v, ...r.neqs].filter((v: any) => null != v)) {
+    for (const v of [...sideBounds(r, true), ...sideBounds(r, false)].map((b) => b.v)
+      .concat(r.neqs)) {
       if (true === v.isTyped) {
         typed.push(v)
       }

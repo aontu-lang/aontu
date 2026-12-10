@@ -71,7 +71,7 @@ element ::= spread | value
 func ::= name "(" ws ( value ( ws "," ws value )* ws )? ")"
 
 name ::=
-    "content" | "file" | "folder" | "format" | "fragment" | "inject" | "line" | "nom" | "project" | "slot" | "translate" | "abnf" | "above" | "acyclic" | "add" | "apply" | "at" | "below" | "close" | "contains" | "copyfiles" | "copy" | "decode" | "deprecate" | "div"
+    "content" | "file" | "folder" | "format" | "fragment" | "inject" | "line" | "nom" | "project" | "slot" | "translate" | "abnf" | "above" | "acyclic" | "add" | "apply" | "at" | "below" | "close" | "contains" | "copyfiles" | "copy" | "datetime" | "date" | "decode" | "deprecate" | "div" | "duration"
   | "each" | "emit" | "empty" | "encode" | "esc" | "filter" | "gen" | "greatest"
   | "hide" | "ident"
   | "index" | "inverse" | "join" | "keyed" | "key" | "least"
@@ -79,7 +79,7 @@ name ::=
   | "mulof" | "mul" | "must"
   | "neq" | "nof"
   | "open" | "outer" | "pack" | "parse" | "path" | "pick" | "pref" | "range" | "relate" | "rem" | "rep" | "rest" | "re"
-  | "semver" | "sort" | "split" | "super"
+  | "semver" | "sort" | "split" | "super" | "time"
   | "sub" | "sum"
   | "type"
   | "unique" | "upper" | "usc" | "when"
@@ -105,7 +105,8 @@ place ::= "_"
 
 kind ::=
     "biginteger" | "bigdecimal" | "boolean" | "float" | "integer"
-  | "number" | "string" | "path" | "semver" | "map" | "list" | "constraint"
+  | "number" | "string" | "path" | "semver" | "datetime" | "date" | "time" | "duration"
+  | "map" | "list" | "constraint"
   | "any" | "nil"
 
 scalar ::= string | exact | number | "true" | "false" | "null"

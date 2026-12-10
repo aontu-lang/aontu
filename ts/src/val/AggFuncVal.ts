@@ -102,8 +102,10 @@ class AggFuncVal extends FuncBaseVal {
 
     const want = 'least' === this.op ? -1 : 1
     let best: any = undefined
+    const vals: any[] = []
     for (const child of children) {
       const c: any = operandOf(child)
+      vals.push(c)
       // Numbers, or the values of one scalar type, which orders its own.
       const typed = true === c?.isTyped
       if (!(c?.isVal && c.isScalar && (typed || ('string' !== typeof c.peg &&
@@ -119,6 +121,12 @@ class AggFuncVal extends FuncBaseVal {
         want === (typed ? c.kind.order(c.peg, best.peg) : cmpNumeric(c, best))) {
         best = c
       }
+    }
+    // Under a partial order the least is placed below every other value.
+    const ordered = true === best.isTyped ? best.kind.ordered : undefined
+    if (undefined !== ordered && vals.some((c) => !ordered(best.peg, c.peg))) {
+      return this.place(makeNilErr(ctx, 'invalid-arg', this, undefined,
+        this.op))
     }
     // The winner is returned as itself, so it keeps its own kind: the
     // least of a bag of bigdecimals is a bigdecimal.
@@ -370,6 +378,15 @@ class SortFuncVal extends FuncBaseVal {
         'number' === domain ? cmpNumeric(a.key, b.key) : a.key.kind.order(a.key.peg, b.key.peg)
       return 0 === c ? a.idx - b.idx : dir * c
     })
+
+    // Under a partial order each value must be placed against the next.
+    const ordered = true === rows[0]?.key.isTyped ? rows[0].key.kind.ordered : undefined
+    const unplaced = undefined === ordered ? undefined :
+      rows.find((r, i) => 0 < i && !ordered(rows[i - 1].key.peg, r.key.peg))
+    if (undefined !== unplaced) {
+      return this.place(makeNilErr(ctx, 'sort_domain', this, undefined, 'sort',
+        { member: unplaced.key.canon }))
+    }
 
     const peg: Val[] = rows.map((r, i) => foldMember(ctx.descend(String(i)), r.val))
 

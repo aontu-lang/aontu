@@ -1,0 +1,115 @@
+# The scalar type `datetime`: an instant, RFC 3339's date-time (section
+# 5.6), read by grammar/format/date-time/, which gives February its 29th
+# in a leap year only and admits a second of 60 only in the minute that
+# is 23:59 in UTC (section 5.7). The call is the literal:
+# `datetime("2026-01-01T12:00:00Z")` makes a value of the kind
+# `datetime`, which canon writes back as the call, and text the grammar
+# refuses is `scalar_text` at the call. The bare word `datetime`, and
+# `datetime()`, is the kind, in every file whatever version it states; no
+# string becomes one by a meet, and a string in data is checked with
+# `format("date-time")`, JSON Schema's name, which reads the same grammar.
+#
+# A datetime is its instant: the call applies the offset, carrying the
+# day, month and year where it crosses midnight, and canon writes the
+# instant in UTC with `Z`, the letters upper case and the fraction of a
+# second without trailing zeros, or without the point where all its
+# digits are. An instant whose UTC date falls outside 0000-01-01 to
+# 9999-12-31 has no such spelling, so the call refuses it, though
+# `format("date-time")` admits the string. Two datetimes are equal, and
+# ordered, by instant; a leap second is after the second before it and
+# before the next day. A value generates as its text.
+#
+# Every expectation is the answer both engines gave, and agreed on, over
+# these rows (AGENTS.md).
+#
+# Columns: name<TAB>mode<TAB>src<TAB>expect, and for vet, describe,
+# query and subsume: name<TAB>mode<TAB>src<TAB>second<TAB>expect
+
+# --- The call ----------------------------------------------------------
+call	gens	v: datetime("2026-01-01T12:00:00Z")	{"v":"2026-01-01T12:00:00Z"}
+call-canon	canon	v: datetime("2026-01-01T12:00:00Z")	{"v":datetime("2026-01-01T12:00:00Z")}
+call-offset	gens	v: datetime("2026-01-01T12:00:00+05:30")	{"v":"2026-01-01T06:30:00Z"}
+call-offset-back-a-day	gens	v: datetime("2026-04-15T00:30:00+01:00")	{"v":"2026-04-14T23:30:00Z"}
+call-offset-forward-a-day	gens	v: datetime("2026-04-15T23:30:00-01:00")	{"v":"2026-04-16T00:30:00Z"}
+call-offset-back-a-month	gens	v: datetime("2026-03-01T00:30:00+01:00")	{"v":"2026-02-28T23:30:00Z"}
+call-offset-back-to-a-leap-day	gens	v: datetime("2024-03-01T00:30:00+01:00")	{"v":"2024-02-29T23:30:00Z"}
+call-offset-back-a-year	gens	v: datetime("2026-01-01T00:30:00+01:00")	{"v":"2025-12-31T23:30:00Z"}
+call-offset-forward-a-month	gens	v: datetime("2026-04-30T23:30:00-01:00")	{"v":"2026-05-01T00:30:00Z"}
+call-offset-forward-to-a-leap-day	gens	v: datetime("2024-02-28T23:30:00-01:00")	{"v":"2024-02-29T00:30:00Z"}
+call-offset-forward-a-year	gens	v: datetime("2026-12-31T23:30:00-01:00")	{"v":"2027-01-01T00:30:00Z"}
+call-lower-case	canon	v: datetime("2026-01-01t12:00:00z")	{"v":datetime("2026-01-01T12:00:00Z")}
+call-fraction	gens	v: datetime("2026-01-01T12:00:00.120Z")	{"v":"2026-01-01T12:00:00.12Z"}
+call-fraction-of-zeros	gens	v: datetime("2026-01-01T12:00:00.000+00:00")	{"v":"2026-01-01T12:00:00Z"}
+call-leap-second	gens	v: datetime("2016-12-31T23:59:60Z")	{"v":"2016-12-31T23:59:60Z"}
+call-leap-second-offset	gens	v: datetime("2017-01-01T00:59:60+01:00")	{"v":"2016-12-31T23:59:60Z"}
+call-first-instant	gens	v: datetime("0000-01-01T00:00:00Z")	{"v":"0000-01-01T00:00:00Z"}
+call-first-day-by-offset	gens	v: datetime("0000-01-01T00:30:00-01:00")	{"v":"0000-01-01T01:30:00Z"}
+call-last-instant	gens	v: datetime("9999-12-31T23:59:59.999Z")	{"v":"9999-12-31T23:59:59.999Z"}
+call-computed	gens	d: "2026-01-01", v: datetime($.d + "T00:00:00Z")	{"d":"2026-01-01","v":"2026-01-01T00:00:00Z"}
+call-of-a-datetime	canon	v: datetime(datetime("2026-01-01T12:00:00+01:00"))	{"v":datetime("2026-01-01T11:00:00Z")}
+
+# --- Refused text ------------------------------------------------------
+refuse-before-year-zero	errc	v: datetime("0000-01-01T00:30:00+01:00")	scalar_text
+refuse-before-year-zero-message	err	v: datetime("0000-01-01T00:30:00+01:00")	its instant in UTC is before 0000-01-01.
+refuse-after-year-9999	errc	v: datetime("9999-12-31T23:30:00-01:00")	scalar_text
+refuse-after-year-9999-message	err	v: datetime("9999-12-31T23:30:00-01:00")	its instant in UTC is after 9999-12-31.
+format-admits-what-the-call-refuses	gens	v: "0000-01-01T00:30:00+01:00" & format("date-time")	{"v":"0000-01-01T00:30:00+01:00"}
+refuse-space-separator	errc	v: datetime("2026-01-01 12:00:00Z")	scalar_text
+refuse-space-separator-message	err	v: datetime("2026-01-01 12:00:00Z")	character 11, %x20, is not admitted.
+refuse-no-offset	errc	v: datetime("2026-01-01T12:00:00")	scalar_text
+refuse-a-date	errc	v: datetime("2026-01-01")	scalar_text
+refuse-not-a-leap-year	errc	v: datetime("2026-02-29T00:00:00Z")	scalar_text
+refuse-leap-second-at-noon	errc	v: datetime("2016-12-31T12:59:60Z")	scalar_text
+refuse-another-type	errc	v: datetime(date("2026-01-01"))	func_arg
+refuse-message-hint	err	v: datetime("2026-01-01")	This text is not a datetime, so the call cannot make one:
+
+# --- The kind ----------------------------------------------------------
+kind-bare	canon	v: datetime	{"v":datetime}
+kind-call-empty	canon	v: datetime()	{"v":datetime}
+kind-incomplete	errc	v: datetime	mapval_no_gen
+kind-meets-value	gens	v: datetime & datetime("2026-01-01T12:00:00Z")	{"v":"2026-01-01T12:00:00Z"}
+key-named-datetime	gens	datetime: 1, v: $.datetime	{"datetime":1,"v":1}
+kind-not-string	errc	v: datetime & string	scalar-type
+kind-not-date	errc	v: datetime & date	scalar-type
+kind-not-duration	errc	v: datetime & duration	scalar-type
+
+# --- No string becomes one ---------------------------------------------
+string-meets-kind	errc	v: datetime & "2026-01-01T12:00:00Z"	no_scalar_unify
+format-checks-a-string	gens	v: "2026-01-01T12:00:00+05:30" & format("date-time")	{"v":"2026-01-01T12:00:00+05:30"}
+format-refuses-a-string	errc	v: "2026-01-01 12:00:00Z" & format("date-time")	parse_failed
+format-has-no-datetime	errc	v: "2026-01-01T12:00:00Z" & format("datetime")	format_unknown
+
+# --- Equality and order ------------------------------------------------
+equal-by-instant	gens	v: datetime("2026-01-01T12:00:00Z") & datetime("2026-01-01T13:00:00+01:00")	{"v":"2026-01-01T12:00:00Z"}
+equal-across-the-year	gens	v: datetime("2025-12-31T23:30:00Z") & datetime("2026-01-01T00:30:00+01:00")	{"v":"2025-12-31T23:30:00Z"}
+equal-fraction	gens	v: datetime("2026-01-01T00:00:00.5Z") & datetime("2026-01-01T00:00:00.50Z")	{"v":"2026-01-01T00:00:00.5Z"}
+unequal-offset	errc	v: datetime("2026-01-01T12:00:00Z") & datetime("2026-01-01T12:00:00+01:00")	scalar_value
+bound-by-instant	gens	v: datetime("2026-01-01T00:30:00+01:00") & below(datetime("2026-01-01T00:00:00Z"))	{"v":"2025-12-31T23:30:00Z"}
+bound-by-instant-refused	errc	v: datetime("2026-01-01T00:30:00-01:00") & below(datetime("2026-01-01T00:00:00Z"))	constraint
+bound-leap-second	gens	v: datetime("2016-12-31T23:59:60Z") & above(datetime("2016-12-31T23:59:59.9Z")) & below(datetime("2017-01-01T00:00:00Z"))	{"v":"2016-12-31T23:59:60Z"}
+bound-leap-day	gens	v: datetime("2024-02-29T12:00:00Z") & above(datetime("2024-02-28T23:59:59Z")) & below(datetime("2024-03-01T00:00:00Z"))	{"v":"2024-02-29T12:00:00Z"}
+bound-equal-instant-open	errc	v: datetime("2026-01-01T00:00:00Z") & above(datetime("2026-01-01T00:00:00.000Z"))	constraint
+bound-range-canon	canon	v: datetime & max(datetime("2027-01-01T00:59:59+01:00")) & min(datetime("2026-01-01T00:00:00Z"))	{"v":min(datetime("2026-01-01T00:00:00Z"))&max(datetime("2026-12-31T23:59:59Z"))}
+bound-empty	errc	v: datetime & above(datetime("2026-01-01T00:00:00Z")) & max(datetime("2026-01-01T01:00:00+01:00"))	constraint
+neq-by-instant	errc	v: datetime("2026-01-01T01:00:00+01:00") & neq(datetime("2026-01-01T00:00:00Z"))	constraint
+sort	gens	v: sort([datetime("2026-01-01T00:30:00+01:00"), datetime("2025-12-31T23:59:60Z"), datetime("2026-01-01T00:00:00Z"), datetime("2025-12-31T23:59:59.5Z")])	{"v":["2025-12-31T23:30:00Z","2025-12-31T23:59:59.5Z","2025-12-31T23:59:60Z","2026-01-01T00:00:00Z"]}
+least-greatest	gens	low: least([datetime("2026-01-01T00:00:00Z"), datetime("2026-01-01T00:30:00+01:00")]), top: greatest([datetime("2016-12-31T23:59:60Z"), datetime("2016-12-31T23:59:59.999Z")])	{"low":"2025-12-31T23:30:00Z","top":"2016-12-31T23:59:60Z"}
+
+# --- Generation --------------------------------------------------------
+gen-json	gens	v: [datetime("2026-01-01T12:00:00+05:30")]	{"v":["2026-01-01T06:30:00Z"]}
+gen-plus	gens	v: "at " + datetime("2026-01-01T12:00:00Z")	{"v":"at 2026-01-01T12:00:00Z"}
+
+# --- Canon, format, vet, export ----------------------------------------
+fmt-call	fmt	v:datetime("2026-01-01T12:00:00+05:30")	v: datetime("2026-01-01T12:00:00+05:30")\n
+vet-string-refused	vet	v: datetime	{"v": "2026-01-01T12:00:00Z"}	{"findings":[{"class":"conflict","code":"no_scalar_unify","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":7,"file":"data","len":22,"role":"data","row":1,"src":"\\"2026-01-01T12:00:00Z\\"","value":"\\"2026-01-01T12:00:00Z\\""},{"col":4,"file":"schema","len":8,"role":"schema","row":1,"src":"datetime","value":"datetime"}]}],"truncated":false,"verdict":"invalid"}
+vet-format	vet	v: format("date-time")	{"v": "2026-01-01T12:00:00+05:30"}	{"findings":[],"truncated":false,"verdict":"valid"}
+jsonschema-kind	jsonschema	v: datetime	{"lossy":[{"construct":"datetime","path":"$.v","reason":"a datetime admits only datetime values, but JSON Schema has no datetime type; the schema says \\"string\\" in the format \\"date-time\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"date-time","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-value	jsonschema	v: datetime("2026-01-01T12:00:00+05:30")	{"lossy":[],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"const":"2026-01-01T06:30:00Z","type":"string"}},"required":["v"],"type":"object"},"verdict":"ok"}
+jsonschema-bound	jsonschema	v: datetime & min(datetime("2026-01-01T00:00:00Z"))	{"lossy":[{"construct":"datetime","path":"$.v","reason":"a datetime admits only datetime values, but JSON Schema has no datetime type; the schema says \\"string\\" in the format \\"date-time\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"},{"construct":"min","path":"$.v","reason":"JSON Schema has no keyword for a bound on a datetime (minimum and maximum take numbers only), so this bound is DROPPED and the schema admits strings outside it"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"date-time","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+describe-value	describe	v: datetime("2026-01-01T12:00:00Z")	0:0	{"canon":"datetime(\\"2026-01-01T12:00:00Z\\")","descriptions":[],"kind":"datetime","path":["v"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
+describe-kind	describe	v: datetime	0:0	{"canon":"datetime","descriptions":[],"kind":"type","path":["v"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
+query-canon	query	v: datetime("2026-01-01T12:00:00+05:30")	$.v	{"opts":{"view":"canon"},"out":"datetime(\\"2026-01-01T06:30:00Z\\")"}
+subsume-kind-value	subsume	v: datetime	v: datetime("2026-01-01T12:00:00Z")	{"findings":[],"verdict":"subsumes"}
+subsume-bounds	subsume	v: min(datetime("2026-01-01T00:00:00Z"))	v: min(datetime("2026-01-01T02:00:00+01:00"))	{"findings":[],"verdict":"subsumes"}
+subsume-bounds-narrowed	subsume	v: min(datetime("2026-01-01T02:00:00+01:00"))	v: min(datetime("2026-01-01T00:00:00Z"))	{"findings":[{"actual":"min(datetime(\\"2026-01-01T00:00:00Z\\"))","class":"compat","code":"compat_narrowed","expected":"min(datetime(\\"2026-01-01T01:00:00Z\\"))","message":"the general residual does not contain the specific residual","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":-1,"role":"general","row":1,"src":"","value":"min(datetime(\\"2026-01-01T01:00:00Z\\"))"},{"col":4,"file":"specific","len":-1,"role":"specific","row":1,"src":"","value":"min(datetime(\\"2026-01-01T00:00:00Z\\"))"}]}],"verdict":"does_not_subsume"}
+subsume-datetime-not-date	subsume	v: datetime	v: date	{"findings":[{"actual":"date","class":"compat","code":"compat_narrowed","expected":"datetime","message":"the general kind does not admit the specific kind","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":8,"role":"general","row":1,"src":"datetime","value":"datetime"},{"col":4,"file":"specific","len":4,"role":"specific","row":1,"src":"date","value":"date"}]}],"verdict":"does_not_subsume"}

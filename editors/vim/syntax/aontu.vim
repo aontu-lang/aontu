@@ -3,7 +3,7 @@ if exists('b:current_syntax')
   finish
 endif
 
-syn keyword aontuType     string number float integer biginteger bigdecimal boolean path semver map list constraint any nil
+syn keyword aontuType     string number float integer biginteger bigdecimal boolean path semver date time datetime duration map list constraint any nil
 syn keyword aontuConstant true false null
 syn keyword aontuFunction upper lower copy key pref super type hide move close open len empty
 

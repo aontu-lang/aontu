@@ -1,0 +1,124 @@
+# The scalar type `date`: a day, RFC 3339's full-date (section 5.6),
+# read by grammar/format/date.abnf, which gives February its 29th in a
+# leap year only. The call is the literal: `date("2026-02-28")` makes a
+# value of the kind `date`, which canon writes back as the call, and text
+# the grammar refuses is `scalar_text` at the call. The bare word `date`,
+# and `date()`, is the kind, in every file whatever version it states;
+# no string becomes one by a meet, and a string in data is checked with
+# `format("date")`, which reads the same grammar.
+#
+# A date is its day, written as read: two are equal when they are one day,
+# and the bounds, `sort`, `least` and `greatest` order them by day. The
+# kinds `date`, `time`, `datetime` and `duration` are four, and none of
+# them meets another, `string` or `semver`. A value generates as its text.
+#
+# Every expectation is the answer both engines gave, and agreed on, over
+# these rows (AGENTS.md).
+#
+# Columns: name<TAB>mode<TAB>src<TAB>expect, and for vet, describe,
+# query and subsume: name<TAB>mode<TAB>src<TAB>second<TAB>expect
+
+# --- The call ----------------------------------------------------------
+call	gens	v: date("2026-02-28")	{"v":"2026-02-28"}
+call-canon	canon	v: date("2026-02-28")	{"v":date("2026-02-28")}
+call-leap-day	gens	v: date("2024-02-29")	{"v":"2024-02-29"}
+call-leap-century	gens	v: date("2000-02-29")	{"v":"2000-02-29"}
+call-year-zero-is-leap	gens	v: date("0000-02-29")	{"v":"0000-02-29"}
+call-last-day	gens	v: date("9999-12-31")	{"v":"9999-12-31"}
+call-computed	gens	y: "2026", v: date($.y + "-01-31")	{"v":"2026-01-31","y":"2026"}
+call-of-a-date	canon	v: date(date("2026-01-01"))	{"v":date("2026-01-01")}
+call-copied	gens	t: "2026-01-01", x: {v: date($.t)}, y: $.x	{"t":"2026-01-01","x":{"v":"2026-01-01"},"y":{"v":"2026-01-01"}}
+
+# --- Refused text ------------------------------------------------------
+refuse-not-a-leap-year	errc	v: date("2026-02-29")	scalar_text
+refuse-not-a-leap-year-message	err	v: date("2026-02-29")	character 10, %x39, is not admitted.
+refuse-century-not-leap	errc	v: date("1900-02-29")	scalar_text
+refuse-april-31	errc	v: date("2026-04-31")	scalar_text
+refuse-month-13	errc	v: date("2026-13-01")	scalar_text
+refuse-day-zero	errc	v: date("2026-01-00")	scalar_text
+refuse-short-year	errc	v: date("26-01-01")	scalar_text
+refuse-a-datetime	errc	v: date("2026-01-01T00:00:00Z")	scalar_text
+refuse-a-datetime-message	err	v: date("2026-01-01T00:00:00Z")	character 11, %x54, is not admitted.
+refuse-slashes	errc	v: date("2026/01/01")	scalar_text
+refuse-empty	errc	v: date("")	scalar_text
+refuse-empty-message	err	v: date("")	the text ends too soon.
+refuse-number	errc	v: date(20260101)	func_arg
+refuse-another-type	errc	v: date(datetime("2026-01-01T00:00:00Z"))	func_arg
+refuse-constraint-argument	errc	v: date(min(1))	invalid-arg
+refuse-two	errc	v: date("2026-01-01", "2026-01-02")	func_arity
+refuse-message-hint	err	v: date("2026-02-29")	This text is not a date, so the call cannot make one:
+
+# --- The kind ----------------------------------------------------------
+kind-bare	canon	v: date	{"v":date}
+kind-call-empty	canon	v: date()	{"v":date}
+kind-incomplete	errc	v: date	mapval_no_gen
+kind-meets-value	gens	v: date & date("2026-01-01")	{"v":"2026-01-01"}
+kind-in-an-older-file	gens	%aontu = { version: "0.1" }\nv: date & date("2026-01-01")	{"v":"2026-01-01"}
+key-named-date	gens	date: 1, v: $.date	{"date":1,"v":1}
+string-named-date	gens	v: "date"	{"v":"date"}
+kind-not-string	errc	v: date & string	scalar-type
+kind-not-semver	errc	v: date & semver	scalar-type
+kind-not-time	errc	v: date & time	scalar-type
+kind-not-datetime	errc	v: date & datetime	scalar-type
+kind-not-duration	errc	v: date & duration	scalar-type
+value-not-datetime	errc	v: date("2026-01-01") & datetime("2026-01-01T00:00:00Z")	scalar_kind
+kind-default	gens	v: *date("2026-01-01") | date	{"v":"2026-01-01"}
+kind-has-no-length	errc	v: date & len(10)	constraint
+
+# --- No string becomes one ---------------------------------------------
+string-meets-kind	errc	v: date & "2026-01-01"	no_scalar_unify
+string-meets-value	errc	v: date("2026-01-01") & "2026-01-01"	scalar_kind
+format-checks-a-string	gens	v: "2024-02-29" & format("date")	{"v":"2024-02-29"}
+format-refuses-a-string	errc	v: "2026-02-29" & format("date")	parse_failed
+
+# --- Equality and order ------------------------------------------------
+equal-meets	gens	v: date("2026-01-01") & date("2026-01-01")	{"v":"2026-01-01"}
+unequal	errc	v: date("2026-01-01") & date("2026-01-02")	scalar_value
+bound-year-boundary	gens	v: date("2026-01-01") & above(date("2025-12-31"))	{"v":"2026-01-01"}
+bound-year-boundary-refused	errc	v: date("2025-12-31") & min(date("2026-01-01"))	constraint
+bound-leap-day	gens	v: date("2024-02-29") & above(date("2024-02-28")) & below(date("2024-03-01"))	{"v":"2024-02-29"}
+bound-range-canon	canon	v: date & max(date("2026-12-31")) & min(date("2026-01-01"))	{"v":min(date("2026-01-01"))&max(date("2026-12-31"))}
+bound-tighter-kept	canon	v: min(date("2026-01-01")) & min(date("2026-06-01"))	{"v":min(date("2026-06-01"))}
+bound-max-tighter-kept	canon	v: max(date("2026-06-01")) & max(date("2026-01-01"))	{"v":max(date("2026-01-01"))}
+bound-empty-range	errc	v: date & min(date("2026-01-02")) & max(date("2026-01-01"))	constraint
+bound-string-refuses-date	errc	v: date("2026-01-01") & min("2025-01-01")	constraint
+bound-date-refuses-string	errc	v: "2026-01-01" & min(date("2025-01-01"))	constraint
+bound-date-refuses-datetime	errc	v: datetime("2026-01-01T00:00:00Z") & min(date("2025-01-01"))	constraint
+neq-excludes	errc	v: date("2026-01-01") & neq(date("2026-01-01"))	constraint
+neq-admits	gens	v: date("2026-01-02") & neq(date("2026-01-01"))	{"v":"2026-01-02"}
+sort	gens	v: sort([date("2026-01-01"), date("2024-02-29"), date("2025-12-31"), date("2024-03-01")])	{"v":["2024-02-29","2024-03-01","2025-12-31","2026-01-01"]}
+sort-desc	gens	v: sort([date("2025-12-31"), date("2026-01-01")], "", desc)	{"v":["2026-01-01","2025-12-31"]}
+sort-mixed-refused	errc	v: sort([date("2026-01-01"), datetime("2026-01-01T00:00:00Z")])	sort_domain
+least-greatest	gens	low: least([date("2026-01-01"), date("2025-12-31")]), top: greatest([date("2024-02-29"), date("2024-02-28")])	{"low":"2025-12-31","top":"2024-02-29"}
+greatest-mixed-refused	errc	top: greatest([date("2026-01-01"), "2026-01-02"])	invalid-arg
+
+# --- Generation --------------------------------------------------------
+gen-json	gens	v: [date("2026-01-01"), date("0001-01-01")]	{"v":["2026-01-01","0001-01-01"]}
+gen-join	gens	v: join([date("2026-01-01"), date("2026-01-02")], "/")	{"v":"2026-01-01/2026-01-02"}
+gen-plus	gens	v: "on " + date("2026-01-01")	{"v":"on 2026-01-01"}
+
+# --- Canon, format, vet, export ----------------------------------------
+fmt-call	fmt	v:date("2026-01-01")	v: date("2026-01-01")\n
+fmt-kind	fmt	v:date&min(date("2026-01-01"))	v: date & min(date("2026-01-01"))\n
+vet-string-refused	vet	v: date	{"v": "2026-01-01"}	{"findings":[{"class":"conflict","code":"no_scalar_unify","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":7,"file":"data","len":12,"role":"data","row":1,"src":"\\"2026-01-01\\"","value":"\\"2026-01-01\\""},{"col":4,"file":"schema","len":4,"role":"schema","row":1,"src":"date","value":"date"}]}],"truncated":false,"verdict":"invalid"}
+vet-format	vet	v: format("date")	{"v": "2026-01-01"}	{"findings":[],"truncated":false,"verdict":"valid"}
+vet-format-refused	vet	v: format("date")	{"v": "2026-02-29"}	{"findings":[{"class":"conflict","code":"parse_failed","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":7,"file":"data","len":12,"role":"data","row":1,"src":"\\"2026-02-29\\"","value":"\\"2026-02-29\\""},{"col":4,"file":"schema","len":6,"role":"schema","row":1,"src":"format","value":"format(\\"date\\")"}]}],"truncated":false,"verdict":"invalid"}
+vet-value	vet	v: date("2026-01-01")	{}	{"findings":[],"truncated":false,"verdict":"valid"}
+jsonschema-kind	jsonschema	v: date	{"lossy":[{"construct":"date","path":"$.v","reason":"a date admits only date values, but JSON Schema has no date type; the schema says \\"string\\" in the format \\"date\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"date","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-value	jsonschema	v: date("2026-01-01")	{"lossy":[],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"const":"2026-01-01","type":"string"}},"required":["v"],"type":"object"},"verdict":"ok"}
+jsonschema-bound	jsonschema	v: date & min(date("2026-01-01"))	{"lossy":[{"construct":"date","path":"$.v","reason":"a date admits only date values, but JSON Schema has no date type; the schema says \\"string\\" in the format \\"date\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"},{"construct":"min","path":"$.v","reason":"JSON Schema has no keyword for a bound on a date (minimum and maximum take numbers only), so this bound is DROPPED and the schema admits strings outside it"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"date","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-range	jsonschema	v: date & min(date("2026-01-01")) & below(date("2027-01-01"))	{"lossy":[{"construct":"date","path":"$.v","reason":"a date admits only date values, but JSON Schema has no date type; the schema says \\"string\\" in the format \\"date\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"},{"construct":"min","path":"$.v","reason":"JSON Schema has no keyword for a bound on a date (minimum and maximum take numbers only), so this bound is DROPPED and the schema admits strings outside it"},{"construct":"below","path":"$.v","reason":"JSON Schema has no keyword for a bound on a date (minimum and maximum take numbers only), so this bound is DROPPED and the schema admits strings outside it"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"date","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-default	jsonschema	v: *date("2026-01-01") | date	{"lossy":[{"construct":"date","path":"$.v","reason":"a date admits only date values, but JSON Schema has no date type; the schema says \\"string\\" in the format \\"date\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"anyOf":[{"const":"2026-01-01","type":"string"},{"format":"date","type":"string"}],"default":"2026-01-01"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-format	jsonschema	v: string & format("date")	{"lossy":[{"construct":"format","path":"$.v","reason":"the format \\"date\\" asserts here, and JSON Schema 2020-12 asserts a format only where a validator is asked to, so the schema may admit a string it refuses"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"date","minLength":1,"type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+describe-value	describe	v: date("2026-01-01")	0:0	{"canon":"date(\\"2026-01-01\\")","descriptions":[],"kind":"date","path":["v"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
+describe-kind	describe	v: date	0:0	{"canon":"date","descriptions":[],"kind":"type","path":["v"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
+query-canon	query	v: date("2026-01-01")	$.v	{"opts":{"view":"canon"},"out":"date(\\"2026-01-01\\")"}
+query-json	query	v: date("2026-01-01")	$.v	{"opts":{},"out":"\\"2026-01-01\\""}
+subsume-kind-value	subsume	v: date	v: date("2026-01-01")	{"findings":[],"verdict":"subsumes"}
+subsume-kind-bound	subsume	v: date	v: date & min(date("2026-01-01"))	{"findings":[],"verdict":"subsumes"}
+subsume-value-kind	subsume	v: date("2026-01-01")	v: date	{"findings":[{"actual":"date","class":"compat","code":"compat_narrowed","expected":"date(\\"2026-01-01\\")","message":"a concrete value subsumes only itself","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":4,"role":"general","row":1,"src":"date","value":"date(\\"2026-01-01\\")"},{"col":4,"file":"specific","len":4,"role":"specific","row":1,"src":"date","value":"date"}]}],"verdict":"does_not_subsume"}
+subsume-bound-value	subsume	v: min(date("2026-01-01"))	v: date("2026-02-01")	{"findings":[],"verdict":"subsumes"}
+subsume-bounds	subsume	v: min(date("2026-01-01"))	v: min(date("2026-06-01"))	{"findings":[],"verdict":"subsumes"}
+subsume-bounds-narrowed	subsume	v: min(date("2026-06-01"))	v: min(date("2026-01-01"))	{"findings":[{"actual":"min(date(\\"2026-01-01\\"))","class":"compat","code":"compat_narrowed","expected":"min(date(\\"2026-06-01\\"))","message":"the general residual does not contain the specific residual","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":-1,"role":"general","row":1,"src":"","value":"min(date(\\"2026-06-01\\"))"},{"col":4,"file":"specific","len":-1,"role":"specific","row":1,"src":"","value":"min(date(\\"2026-01-01\\"))"}]}],"verdict":"does_not_subsume"}
+subsume-string-not-date	subsume	v: string	v: date	{"findings":[{"actual":"date","class":"compat","code":"compat_narrowed","expected":"string","message":"the general kind does not admit the specific kind","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":6,"role":"general","row":1,"src":"string","value":"string"},{"col":4,"file":"specific","len":4,"role":"specific","row":1,"src":"date","value":"date"}]}],"verdict":"does_not_subsume"}
+subsume-date-not-datetime	subsume	v: date	v: datetime	{"findings":[{"actual":"datetime","class":"compat","code":"compat_narrowed","expected":"date","message":"the general kind does not admit the specific kind","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":4,"role":"general","row":1,"src":"date","value":"date"},{"col":4,"file":"specific","len":8,"role":"specific","row":1,"src":"datetime","value":"datetime"}]}],"verdict":"does_not_subsume"}

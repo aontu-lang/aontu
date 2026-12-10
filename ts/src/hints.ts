@@ -475,11 +475,13 @@ const hints: Record<string, string> = {
     '  sort([[9],[8]], 0)       -> [[8],[9]]      # A list child takes an index.',
 
   sort_domain:
-    'This bag cannot be ordered: `{member}`. There are two orders and no\n' +
-    'third -- text by code point, numbers by the exact comparator -- so a\n' +
-    'bag that mixes them, or holds a boolean, a null or a container, has\n' +
-    'no order to be put in. Project a field that is all one kind, or\n' +
-    'filter the bag first.\n' +
+    'This bag cannot be ordered: `{member}`. Text sorts by code point,\n' +
+    'numbers by the exact comparator and the values of a scalar type by\n' +
+    'its own order, so a bag that mixes them, or holds a boolean, a null\n' +
+    'or a container, has no order to be put in, and nor has a bag of\n' +
+    'durations two of which neither is the longer, as a month and 30\n' +
+    'days are. Project a field that is all one kind, or filter the bag\n' +
+    'first.\n' +
     ' \n' +
     'Examples:\n' +
     '  sort([3,1,2])            -> [1,2,3]      # All numbers;\n' +

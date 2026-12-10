@@ -1,0 +1,163 @@
+# The scalar type `duration`: a length of time, RFC 3339's duration
+# (appendix A), read by grammar/format/duration.abnf, which writes the
+# units largest first with none skipped between two (P1Y0M2D, not P1Y2D),
+# weeks only alone, and no fraction or sign. The call is the literal:
+# `duration("P1D")` makes a value of the kind `duration`, which canon
+# writes back as the call, and text the grammar refuses is `scalar_text`
+# at the call. The bare word `duration`, and `duration()`, is the kind, in
+# every file whatever version it states; no string becomes one by a meet,
+# and a string in data is checked with `format("duration")`, which reads
+# the same grammar.
+#
+# A duration is a count of months and a count of seconds, as XML Schema
+# 1.1 has it: a year is 12 months, a week 7 days, a day 24 hours, an hour
+# 60 minutes and a minute 60 seconds, so PT60M is PT1H and P1W is P7D, but
+# a month is no number of days. Canon writes years and months from the
+# months and days to seconds from the seconds, upper case, leaving a zero
+# unit out where the grammar lets it (PT0S for no time at all).
+#
+# One duration is at most another when it is no longer from the first of
+# every month, the fewest and most days a run of months spans being
+# counted over the Gregorian calendar's 400 years. So a month is at least
+# 28 days and at most 31, and 29 or 30 days are neither: the order is
+# partial. One is below another when it is at most the other and shorter
+# from the first of some month, so a month is above 28 days, and 400
+# years, as long as 146097 days from every start, are neither above nor
+# below them. A bound admits only a value the order places inside it; two
+# lower (or upper) bounds it cannot place against each other are both
+# kept, and a lower and an upper one it cannot place admit nothing.
+# `sort` refuses a bag holding two values it cannot place, and `least` and
+# `greatest` one with no value at or below (at or above) every other.
+# A value generates as its text.
+#
+# Every expectation is the answer both engines gave, and agreed on, over
+# these rows (AGENTS.md).
+#
+# Columns: name<TAB>mode<TAB>src<TAB>expect, and for vet, describe,
+# query and subsume: name<TAB>mode<TAB>src<TAB>second<TAB>expect
+
+# --- The call ----------------------------------------------------------
+call	gens	v: duration("P1Y2M3DT4H5M6S")	{"v":"P1Y2M3DT4H5M6S"}
+call-canon	canon	v: duration("P1Y2M3DT4H5M6S")	{"v":duration("P1Y2M3DT4H5M6S")}
+call-lower-case	canon	v: duration("p1y2m3dt4h5m6s")	{"v":duration("P1Y2M3DT4H5M6S")}
+call-weeks	gens	v: duration("P2W")	{"v":"P14D"}
+call-zero	gens	v: duration("P0D")	{"v":"PT0S"}
+call-zero-time	canon	v: duration("PT0H0M0S")	{"v":duration("PT0S")}
+call-carries-seconds	gens	v: duration("PT90S")	{"v":"PT1M30S"}
+call-carries-minutes	gens	v: duration("PT150M")	{"v":"PT2H30M"}
+call-carries-hours	gens	v: duration("PT36H")	{"v":"P1DT12H"}
+call-carries-months	gens	v: duration("P14M")	{"v":"P1Y2M"}
+call-days-stay-days	gens	v: duration("P400D")	{"v":"P400D"}
+call-keeps-a-zero-month	gens	v: duration("P1Y0M2D")	{"v":"P1Y0M2D"}
+call-keeps-a-zero-minute	gens	v: duration("PT1H0M5S")	{"v":"PT1H0M5S"}
+call-writes-a-zero-month	gens	v: duration("P12M2D")	{"v":"P1Y0M2D"}
+call-writes-a-zero-minute	gens	v: duration("PT3605S")	{"v":"PT1H0M5S"}
+call-drops-a-zero-time	gens	v: duration("P1DT0S")	{"v":"P1D"}
+call-day-and-second	gens	v: duration("P1DT1S")	{"v":"P1DT1S"}
+call-leading-zeros	gens	v: duration("P007DT0010M")	{"v":"P7DT10M"}
+call-big-digits	gens	v: duration("P99999999999999999999YT99999999999999999999S")	{"v":"P99999999999999999999Y0M1157407407407407DT9H46M39S"}
+call-computed	gens	n: "3", v: duration("P" + $.n + "D")	{"n":"3","v":"P3D"}
+call-of-a-duration	canon	v: duration(duration("PT60M"))	{"v":duration("PT1H")}
+
+# --- Refused text ------------------------------------------------------
+refuse-skipped-month	errc	v: duration("P1Y2D")	scalar_text
+refuse-skipped-month-message	err	v: duration("P1Y2D")	character 5, %x44, is not admitted.
+refuse-skipped-minute	errc	v: duration("PT1H1S")	scalar_text
+refuse-weeks-and-days	errc	v: duration("P1W2D")	scalar_text
+refuse-fraction	errc	v: duration("PT0.5S")	scalar_text
+refuse-unit-order	errc	v: duration("P1D1M")	scalar_text
+refuse-p-alone	errc	v: duration("P")	scalar_text
+refuse-p-alone-message	err	v: duration("P")	the text ends too soon.
+refuse-t-alone	errc	v: duration("PT")	scalar_text
+refuse-sign	errc	v: duration("-P1D")	scalar_text
+refuse-no-p	errc	v: duration("1D")	scalar_text
+refuse-number	errc	v: duration(86400)	func_arg
+refuse-message-hint	err	v: duration("P1Y2D")	This text is not a duration, so the call cannot make one:
+
+# --- The kind ----------------------------------------------------------
+kind-bare	canon	v: duration	{"v":duration}
+kind-call-empty	canon	v: duration()	{"v":duration}
+kind-incomplete	errc	v: duration	mapval_no_gen
+kind-meets-value	gens	v: duration & duration("PT1H")	{"v":"PT1H"}
+key-named-duration	gens	duration: 1, v: $.duration	{"duration":1,"v":1}
+kind-not-string	errc	v: duration & string	scalar-type
+kind-not-time	errc	v: duration & time	scalar-type
+kind-not-number	errc	v: duration & 1	no_scalar_unify
+
+# --- No string becomes one ---------------------------------------------
+string-meets-kind	errc	v: duration & "PT1H"	no_scalar_unify
+format-checks-a-string	gens	v: "P1W" & format("duration")	{"v":"P1W"}
+format-refuses-a-string	errc	v: "P1Y2D" & format("duration")	parse_failed
+
+# --- Equality ----------------------------------------------------------
+equal-minutes-and-an-hour	gens	v: duration("PT60M") & duration("PT1H")	{"v":"PT1H"}
+equal-a-week-and-7-days	gens	v: duration("P1W") & duration("P7D")	{"v":"P7D"}
+equal-a-year-and-12-months	gens	v: duration("P1Y") & duration("P12M")	{"v":"P1Y"}
+equal-a-day-and-24-hours	gens	v: duration("P1D") & duration("PT24H")	{"v":"P1D"}
+unequal-a-month-and-30-days	errc	v: duration("P1M") & duration("P30D")	scalar_value
+unequal-400-years-and-their-days	errc	v: duration("P400Y") & duration("P146097D")	scalar_value
+neq-by-value	errc	v: duration("PT60M") & neq(duration("PT1H"))	constraint
+neq-a-month-is-not-30-days	gens	v: duration("P1M") & neq(duration("P30D"))	{"v":"P1M"}
+
+# --- Order -------------------------------------------------------------
+bound-exact	gens	v: duration("P2D") & above(duration("PT47H"))	{"v":"P2D"}
+bound-exact-refused	errc	v: duration("PT47H") & min(duration("P2D"))	constraint
+bound-month-at-least-28-days	gens	v: duration("P1M") & min(duration("P28D"))	{"v":"P1M"}
+bound-month-at-most-31-days	gens	v: duration("P1M") & max(duration("P31D"))	{"v":"P1M"}
+bound-month-more-than-27-days	gens	v: duration("P1M") & above(duration("P27D"))	{"v":"P1M"}
+bound-month-above-28-days	gens	v: duration("P1M") & above(duration("P28D"))	{"v":"P1M"}
+bound-month-below-31-days	gens	v: duration("P1M") & below(duration("P31D"))	{"v":"P1M"}
+bound-month-not-at-least-30-days	errc	v: duration("P1M") & min(duration("P30D"))	constraint
+bound-month-not-at-most-30-days	errc	v: duration("P1M") & max(duration("P30D"))	constraint
+bound-30-days-not-at-most-a-month	errc	v: duration("P30D") & max(duration("P1M"))	constraint
+bound-month-and-2-days	gens	v: duration("P1M2D") & min(duration("P30D"))	{"v":"P1M2D"}
+bound-year	gens	v: duration("P1Y") & min(duration("P365D")) & max(duration("P366D"))	{"v":"P1Y"}
+bound-year-not-365-and-a-half-days	errc	v: duration("P1Y") & min(duration("P365DT12H"))	constraint
+bound-months-against-months	gens	v: duration("P13M") & above(duration("P1Y"))	{"v":"P1Y1M"}
+bound-400-years	gens	v: duration("P400Y") & min(duration("P146097D")) & max(duration("P146097D"))	{"v":"P400Y"}
+bound-400-years-not-above-their-days	errc	v: duration("P400Y") & above(duration("P146097D"))	constraint
+bound-400-years-not-below-their-days	errc	v: duration("P400Y") & below(duration("P146097D"))	constraint
+bound-400-years-and-a-month	gens	v: duration("P400Y1M") & min(duration("P146125D")) & max(duration("P146128D"))	{"v":"P400Y1M"}
+bound-400-years-and-a-month-refused	errc	v: duration("P400Y1M") & min(duration("P146126D"))	constraint
+bound-tie-keeps-the-first-text	canon	v: min(duration("P400Y")) & min(duration("P146097D"))	{"v":min(duration("P146097D"))}
+bounds-unplaced-kept	canon	v: min(duration("P1M")) & min(duration("P30D"))	{"v":min(duration("P30D"))&min(duration("P1M"))}
+bounds-unplaced-kept-either-way	canon	v: min(duration("P30D")) & min(duration("P1M"))	{"v":min(duration("P30D"))&min(duration("P1M"))}
+bounds-unplaced-upper-kept	canon	v: max(duration("P30D")) & below(duration("P1M"))	{"v":max(duration("P30D"))&below(duration("P1M"))}
+bounds-unplaced-meet-a-value	gens	v: min(duration("P1M")) & min(duration("P30D")) & duration("P2M")	{"v":"P2M"}
+bounds-unplaced-refuse-a-value	errc	v: min(duration("P1M")) & min(duration("P30D")) & duration("P1M1D")	constraint
+bounds-unplaced-tightened	canon	v: min(duration("P1M")) & min(duration("P30D")) & min(duration("P31D"))	{"v":min(duration("P31D"))}
+bounds-unplaced-third-kept	canon	v: max(duration("P1M")) & max(duration("P30D")) & max(duration("P29DT23H"))	{"v":max(duration("P29DT23H"))&max(duration("P1M"))}
+bounds-unplaced-of-one-mean-length	canon	v: min(duration("PT2629746S")) & min(duration("P1M"))	{"v":min(duration("P1M"))&min(duration("P30DT10H29M6S"))}
+bounds-unplaced-range	canon	v: duration & min(duration("P1M")) & min(duration("P30D")) & max(duration("P2M"))	{"v":min(duration("P30D"))&min(duration("P1M"))&max(duration("P2M"))}
+bounds-unplaced-range-empty	errc	v: min(duration("P1M")) & max(duration("P30D"))	constraint
+sort	gens	v: sort([duration("P1M"), duration("P1D"), duration("P1Y"), duration("PT1H"), duration("P28D")])	{"v":["PT1H","P1D","P28D","P1M","P1Y"]}
+sort-desc	gens	v: sort([duration("PT1H"), duration("P1M"), duration("P2M")], "", desc)	{"v":["P2M","P1M","PT1H"]}
+sort-equal-lengths-keep-their-order	gens	v: sort([duration("P400Y"), duration("P146097D")]), w: sort([duration("P146097D"), duration("P400Y")])	{"v":["P400Y","P146097D"],"w":["P146097D","P400Y"]}
+sort-unplaced-refused	errc	v: sort([duration("P1M"), duration("P30D")])	sort_domain
+sort-unplaced-message	err	v: sort([duration("P1D"), duration("P1M"), duration("P30D")])	This bag cannot be ordered: `duration("P1M")`.
+least-greatest	gens	low: least([duration("P1M"), duration("P28D"), duration("P1Y")]), top: greatest([duration("P1M"), duration("P27D")])	{"low":"P28D","top":"P1M"}
+least-unplaced-refused	errc	v: least([duration("P1M"), duration("P29D")])	invalid-arg
+greatest-unplaced-refused	errc	v: greatest([duration("P1D"), duration("P30D"), duration("P1M")])	invalid-arg
+least-greatest-keep-the-first-of-equal-lengths	gens	v: least([duration("P400Y"), duration("P146097D")]), w: greatest([duration("P146097D"), duration("P400Y")])	{"v":"P400Y","w":"P146097D"}
+
+# --- Generation --------------------------------------------------------
+gen-json	gens	v: [duration("P1W"), duration("PT0S"), duration("PT3600S")]	{"v":["P7D","PT0S","PT1H"]}
+gen-join	gens	v: join([duration("P1D"), duration("PT1H")], ",")	{"v":"P1D,PT1H"}
+gen-plus	gens	v: "every " + duration("P7D")	{"v":"every P7D"}
+
+# --- Canon, format, vet, export ----------------------------------------
+fmt-call	fmt	v:duration("PT60M")	v: duration("PT60M")\n
+vet-string-refused	vet	v: duration	{"v": "PT1H"}	{"findings":[{"class":"conflict","code":"no_scalar_unify","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":7,"file":"data","len":6,"role":"data","row":1,"src":"\\"PT1H\\"","value":"\\"PT1H\\""},{"col":4,"file":"schema","len":8,"role":"schema","row":1,"src":"duration","value":"duration"}]}],"truncated":false,"verdict":"invalid"}
+vet-format	vet	v: format("duration")	{"v": "P1W"}	{"findings":[],"truncated":false,"verdict":"valid"}
+jsonschema-kind	jsonschema	v: duration	{"lossy":[{"construct":"duration","path":"$.v","reason":"a duration admits only duration values, but JSON Schema has no duration type; the schema says \\"string\\" in the format \\"duration\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"duration","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-value	jsonschema	v: duration("PT60M")	{"lossy":[],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"const":"PT1H","type":"string"}},"required":["v"],"type":"object"},"verdict":"ok"}
+jsonschema-unplaced-bounds	jsonschema	v: min(duration("P1M")) & min(duration("P30D"))	{"lossy":[{"construct":"duration","path":"$.v","reason":"a duration admits only duration values, but JSON Schema has no duration type; the schema says \\"string\\" in the format \\"duration\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"},{"construct":"min","path":"$.v","reason":"JSON Schema has no keyword for a bound on a duration (minimum and maximum take numbers only), so this bound is DROPPED and the schema admits strings outside it"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"duration","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+describe-value	describe	v: duration("PT60M")	0:0	{"canon":"duration(\\"PT1H\\")","descriptions":[],"kind":"duration","path":["v"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
+describe-kind	describe	v: duration	0:0	{"canon":"duration","descriptions":[],"kind":"type","path":["v"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
+subsume-kind-value	subsume	v: duration	v: duration("PT1H")	{"findings":[],"verdict":"subsumes"}
+subsume-bounds	subsume	v: min(duration("P28D"))	v: min(duration("P1M"))	{"findings":[],"verdict":"subsumes"}
+subsume-upper-bounds	subsume	v: max(duration("P1Y"))	v: max(duration("P1M"))	{"findings":[],"verdict":"subsumes"}
+subsume-bounds-unplaced	subsume	v: min(duration("P1M"))	v: min(duration("P30D"))	{"findings":[{"actual":"min(duration(\\"P30D\\"))","class":"compat","code":"compat_narrowed","expected":"min(duration(\\"P1M\\"))","message":"the general residual does not contain the specific residual","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":-1,"role":"general","row":1,"src":"","value":"min(duration(\\"P1M\\"))"},{"col":4,"file":"specific","len":-1,"role":"specific","row":1,"src":"","value":"min(duration(\\"P30D\\"))"}]}],"verdict":"does_not_subsume"}
+subsume-one-of-unplaced-bounds	subsume	v: min(duration("P30D"))	v: min(duration("P1M")) & min(duration("P30D"))	{"findings":[],"verdict":"subsumes"}
+subsume-unplaced-bounds-by-one	subsume	v: min(duration("P1M")) & min(duration("P30D"))	v: min(duration("P31D"))	{"findings":[],"verdict":"subsumes"}
+subsume-unplaced-bounds-narrowed	subsume	v: min(duration("P1M")) & min(duration("P30D"))	v: min(duration("P30D"))	{"findings":[{"actual":"min(duration(\\"P30D\\"))","class":"compat","code":"compat_narrowed","expected":"min(duration(\\"P30D\\"))&min(duration(\\"P1M\\"))","message":"the general residual does not contain the specific residual","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":-1,"role":"general","row":1,"src":"","value":"min(duration(\\"P30D\\"))&min(duration(\\"P1M\\"))"},{"col":4,"file":"specific","len":-1,"role":"specific","row":1,"src":"","value":"min(duration(\\"P30D\\"))"}]}],"verdict":"does_not_subsume"}

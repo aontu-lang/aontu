@@ -1,0 +1,103 @@
+# The scalar type `time`: a time of day with its offset, RFC 3339's
+# full-time (section 5.6), read by grammar/format/time/, which admits a
+# second of 60 only in the minute that is 23:59 in UTC (section 5.7). The
+# call is the literal: `time("12:00:00Z")` makes a value of the kind
+# `time`, which canon writes back as the call, and text the grammar
+# refuses is `scalar_text` at the call. The bare word `time`, and
+# `time()`, is the kind, in every file whatever version it states; no
+# string becomes one by a meet, and a string in data is checked with
+# `format("time")`, which reads the same grammar.
+#
+# A time is its time of day in UTC: the call applies the offset, wrapping
+# at midnight, and canon writes what is left with `Z`, the letters upper
+# case and the fraction of a second without trailing zeros, or without
+# the point where all its digits are. Two times are equal, and ordered,
+# by that time of day, from 00:00:00Z to the leap second 23:59:60Z, and a
+# fraction of a second orders by its value. A value generates as its text.
+#
+# Every expectation is the answer both engines gave, and agreed on, over
+# these rows (AGENTS.md).
+#
+# Columns: name<TAB>mode<TAB>src<TAB>expect, and for vet, describe,
+# query and subsume: name<TAB>mode<TAB>src<TAB>second<TAB>expect
+
+# --- The call ----------------------------------------------------------
+call	gens	v: time("12:34:56Z")	{"v":"12:34:56Z"}
+call-canon	canon	v: time("12:34:56Z")	{"v":time("12:34:56Z")}
+call-offset	gens	v: time("12:34:56+02:00")	{"v":"10:34:56Z"}
+call-negative-offset	gens	v: time("12:34:56-05:30")	{"v":"18:04:56Z"}
+call-offset-wraps-back	gens	v: time("00:30:00+01:00")	{"v":"23:30:00Z"}
+call-offset-wraps-forward	gens	v: time("23:30:00-01:00")	{"v":"00:30:00Z"}
+call-zero-offset	gens	v: time("12:00:00+00:00")	{"v":"12:00:00Z"}
+call-unknown-offset	gens	v: time("12:00:00-00:00")	{"v":"12:00:00Z"}
+call-lower-case	canon	v: time("12:00:00z")	{"v":time("12:00:00Z")}
+call-fraction	gens	v: time("12:00:00.250Z")	{"v":"12:00:00.25Z"}
+call-fraction-of-zeros	gens	v: time("12:00:00.000Z")	{"v":"12:00:00Z"}
+call-long-fraction	gens	v: time("12:00:00.123456789012345678901234567890+01:00")	{"v":"11:00:00.12345678901234567890123456789Z"}
+call-leap-second	gens	v: time("23:59:60Z")	{"v":"23:59:60Z"}
+call-leap-second-offset	gens	v: time("00:59:60+01:00")	{"v":"23:59:60Z"}
+call-computed	gens	h: "12", v: time($.h + ":00:00Z")	{"h":"12","v":"12:00:00Z"}
+call-of-a-time	canon	v: time(time("12:00:00+01:00"))	{"v":time("11:00:00Z")}
+
+# --- Refused text ------------------------------------------------------
+refuse-no-offset	errc	v: time("12:00:00")	scalar_text
+refuse-no-offset-message	err	v: time("12:00:00")	the text ends too soon.
+refuse-hour-24	errc	v: time("24:00:00Z")	scalar_text
+refuse-minute-60	errc	v: time("12:60:00Z")	scalar_text
+refuse-leap-second-at-noon	errc	v: time("12:59:60Z")	scalar_text
+refuse-leap-second-by-offset	errc	v: time("23:59:60+01:00")	scalar_text
+refuse-no-seconds	errc	v: time("12:00Z")	scalar_text
+refuse-empty-fraction	errc	v: time("12:00:00.Z")	scalar_text
+refuse-a-datetime	errc	v: time("2026-01-01T12:00:00Z")	scalar_text
+refuse-number	errc	v: time(1200)	func_arg
+refuse-message-hint	err	v: time("12:00:00")	This text is not a time, so the call cannot make one:
+
+# --- The kind ----------------------------------------------------------
+kind-bare	canon	v: time	{"v":time}
+kind-call-empty	canon	v: time()	{"v":time}
+kind-incomplete	errc	v: time	mapval_no_gen
+kind-meets-value	gens	v: time & time("12:00:00Z")	{"v":"12:00:00Z"}
+key-named-time	gens	time: 1, v: $.time	{"time":1,"v":1}
+segment-named-time	gens	e: {time: "t"}, v: $.e.time	{"e":{"time":"t"},"v":"t"}
+string-named-time	gens	v: "time"	{"v":"time"}
+kind-not-string	errc	v: time & string	scalar-type
+kind-not-datetime	errc	v: time & datetime	scalar-type
+kind-not-duration	errc	v: time & duration	scalar-type
+value-not-datetime	errc	v: time("12:00:00Z") & datetime("2026-01-01T12:00:00Z")	scalar_kind
+
+# --- No string becomes one ---------------------------------------------
+string-meets-kind	errc	v: time & "12:00:00Z"	no_scalar_unify
+format-checks-a-string	gens	v: "12:00:00+01:00" & format("time")	{"v":"12:00:00+01:00"}
+format-refuses-a-string	errc	v: "12:00:00" & format("time")	parse_failed
+
+# --- Equality and order ------------------------------------------------
+equal-by-time-of-day	gens	v: time("12:00:00Z") & time("13:00:00+01:00")	{"v":"12:00:00Z"}
+equal-across-midnight	gens	v: time("23:30:00Z") & time("00:30:00+01:00")	{"v":"23:30:00Z"}
+equal-fraction	gens	v: time("12:00:00.5Z") & time("12:00:00.500Z")	{"v":"12:00:00.5Z"}
+unequal-offset	errc	v: time("12:00:00Z") & time("12:00:00+01:00")	scalar_value
+bound-fraction	gens	v: time("12:00:00.5Z") & above(time("12:00:00Z"))	{"v":"12:00:00.5Z"}
+bound-fraction-digits	gens	v: time("12:00:00.10001Z") & above(time("12:00:00.1Z"))	{"v":"12:00:00.10001Z"}
+bound-fraction-by-value	errc	v: time("12:00:00.09Z") & min(time("12:00:00.1Z"))	constraint
+bound-offset	gens	v: time("13:30:00+01:00") & min(time("12:00:00Z")) & max(time("12:30:00Z"))	{"v":"12:30:00Z"}
+bound-leap-second-last	gens	v: time("23:59:60Z") & above(time("23:59:59.999Z"))	{"v":"23:59:60Z"}
+bound-range-canon	canon	v: time & below(time("18:00:00Z")) & min(time("09:00:00+01:00"))	{"v":min(time("08:00:00Z"))&below(time("18:00:00Z"))}
+bound-empty	errc	v: time & min(time("12:00:00Z")) & below(time("13:00:00+01:00"))	constraint
+neq-by-time-of-day	errc	v: time("13:00:00+01:00") & neq(time("12:00:00Z"))	constraint
+sort	gens	v: sort([time("12:00:00.5Z"), time("12:00:00Z"), time("00:30:00+01:00"), time("23:59:60Z"), time("12:00:00.05Z")])	{"v":["12:00:00Z","12:00:00.05Z","12:00:00.5Z","23:30:00Z","23:59:60Z"]}
+least-greatest	gens	low: least([time("12:00:00Z"), time("11:00:00.5Z")]), top: greatest([time("23:59:60Z"), time("23:59:59.9Z")])	{"low":"11:00:00.5Z","top":"23:59:60Z"}
+
+# --- Generation --------------------------------------------------------
+gen-json	gens	v: [time("12:00:00+01:00"), time("12:00:00.10Z")]	{"v":["11:00:00Z","12:00:00.1Z"]}
+gen-plus	gens	v: "at " + time("12:00:00Z")	{"v":"at 12:00:00Z"}
+
+# --- Canon, format, vet, export ----------------------------------------
+fmt-call	fmt	v:time("12:00:00+01:00")	v: time("12:00:00+01:00")\n
+vet-string-refused	vet	v: time	{"v": "12:00:00Z"}	{"findings":[{"class":"conflict","code":"no_scalar_unify","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":7,"file":"data","len":11,"role":"data","row":1,"src":"\\"12:00:00Z\\"","value":"\\"12:00:00Z\\""},{"col":4,"file":"schema","len":4,"role":"schema","row":1,"src":"time","value":"time"}]}],"truncated":false,"verdict":"invalid"}
+vet-format	vet	v: format("time")	{"v": "12:00:00+01:00"}	{"findings":[],"truncated":false,"verdict":"valid"}
+jsonschema-kind	jsonschema	v: time	{"lossy":[{"construct":"time","path":"$.v","reason":"a time admits only time values, but JSON Schema has no time type; the schema says \\"string\\" in the format \\"time\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"time","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-value	jsonschema	v: time("12:00:00+01:00")	{"lossy":[],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"const":"11:00:00Z","type":"string"}},"required":["v"],"type":"object"},"verdict":"ok"}
+describe-value	describe	v: time("12:00:00Z")	0:0	{"canon":"time(\\"12:00:00Z\\")","descriptions":[],"kind":"time","path":["v"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
+describe-kind	describe	v: time	0:0	{"canon":"time","descriptions":[],"kind":"type","path":["v"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
+subsume-kind-value	subsume	v: time	v: time("12:00:00Z")	{"findings":[],"verdict":"subsumes"}
+subsume-bounds-equal	subsume	v: min(time("08:00:00Z"))	v: min(time("09:00:00+01:00"))	{"findings":[],"verdict":"subsumes"}
+subsume-time-not-datetime	subsume	v: time	v: datetime	{"findings":[{"actual":"datetime","class":"compat","code":"compat_narrowed","expected":"time","message":"the general kind does not admit the specific kind","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":4,"role":"general","row":1,"src":"time","value":"time"},{"col":4,"file":"specific","len":8,"role":"specific","row":1,"src":"datetime","value":"datetime"}]}],"verdict":"does_not_subsume"}

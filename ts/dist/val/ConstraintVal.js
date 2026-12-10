@@ -6,6 +6,7 @@ exports.normaliseRe = normaliseRe;
 exports.nofCounts = nofCounts;
 exports.pendingNof = pendingNof;
 exports.readsPlace = readsPlace;
+exports.sideBounds = sideBounds;
 exports.constraintSubsumesConstraint = constraintSubsumesConstraint;
 exports.constraintSubsumesKind = constraintSubsumesKind;
 exports.constraintAdmitsScalar = constraintAdmitsScalar;
@@ -353,6 +354,24 @@ function cmpVal(domain, a, b) {
     return 'number' === domain ? (0, numcmp_1.cmpNumeric)(a, b) : 'string' === domain ?
         (0, numcmp_1.cmpCodePoints)(a.peg, b.peg) : (0, scalartype_1.scalarType)(domain).order(a.peg, b.peg);
 }
+function orderPlaces(domain, a, b) {
+    const ordered = (0, scalartype_1.scalarType)(domain)?.ordered;
+    return undefined === ordered || ordered(a.peg, b.peg);
+}
+function sideBounds(s, lower) {
+    const one = lower ? s.lo : s.hi;
+    return null == one ? [] : [one, ...((lower ? s.los : s.his) ?? [])];
+}
+// Bounds the order cannot place against each other are all kept.
+function meetBounds(domain, bs, lower) {
+    let out = [];
+    for (const b of bs) {
+        if (!out.some((k) => orderPlaces(domain, k.v, b.v) && tighter(domain, k, b, lower) === k)) {
+            out = [...out.filter((k) => !orderPlaces(domain, k.v, b.v)), b];
+        }
+    }
+    return out.sort((a, b) => cmpVal(domain, a.v, b.v) || (0, numcmp_1.cmpCodePoints)(a.v.peg, b.v.peg));
+}
 // The numeric leaf marker a concrete scalar carries, for the kind
 // narrowing check.
 function leafMarker(v) {
@@ -394,6 +413,8 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             this.kind = spec.state.kind;
             this.lo = spec.state.lo;
             this.hi = spec.state.hi;
+            this.los = spec.state.los;
+            this.his = spec.state.his;
             this.neqs = spec.state.neqs;
             this.mults = spec.state.mults ?? [];
             // A state built by an embedder (or by a per-port test) may predate
@@ -1149,8 +1170,12 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         const merged = this.cloneState();
         merged.domain = d;
         merged.kind = this.kind ?? peer.kind;
-        merged.lo = tighter(d, this.lo, peer.lo, true);
-        merged.hi = tighter(d, this.hi, peer.hi, false);
+        const los = meetBounds(d, [...sideBounds(this, true), ...sideBounds(peer, true)], true);
+        const his = meetBounds(d, [...sideBounds(this, false), ...sideBounds(peer, false)], false);
+        merged.lo = los[0];
+        merged.los = 1 < los.length ? los.slice(1) : undefined;
+        merged.hi = his[0];
+        merged.his = 1 < his.length ? his.slice(1) : undefined;
         merged.neqs = dedupSorted(d, [...this.neqs, ...peer.neqs]);
         merged.mults = dedupMults([...this.mults, ...peer.mults]);
         merged.res = dedupSortedRes([...this.res, ...peer.res]);
@@ -1220,6 +1245,8 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             kind: this.kind,
             lo: this.lo,
             hi: this.hi,
+            los: this.los,
+            his: this.his,
             neqs: [...this.neqs],
             mults: [...this.mults],
             res: [...this.res],
@@ -1265,6 +1292,8 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         out.kind = this.kind;
         out.lo = this.lo;
         out.hi = this.hi;
+        out.los = this.los;
+        out.his = this.his;
         out.neqs = [...this.neqs];
         out.mults = [...this.mults];
         out.res = [...this.res];
@@ -1536,11 +1565,11 @@ function canonState(s) {
     else if (typedDomain(s.domain) && null == s.lo && null == s.hi && 0 === s.neqs.length) {
         parts.push(s.domain);
     }
-    if (null != s.lo) {
-        parts.push((s.lo.open ? 'above(' : 'min(') + s.lo.v.canon + ')');
+    for (const b of sideBounds(s, true)) {
+        parts.push((b.open ? 'above(' : 'min(') + b.v.canon + ')');
     }
-    if (null != s.hi) {
-        parts.push((s.hi.open ? 'below(' : 'max(') + s.hi.v.canon + ')');
+    for (const b of sideBounds(s, false)) {
+        parts.push((b.open ? 'below(' : 'max(') + b.v.canon + ')');
     }
     if (0 < s.neqs.length) {
         parts.push('neq(' + s.neqs.map((n) => n.canon).join(',') + ')');
@@ -1616,26 +1645,18 @@ function constraintStateSubsumes(g, s) {
         !(true === sa.nonEmpty && true !== sa.emptyOk)) {
         return false;
     }
-    // Interval containment: the general's endpoints at or beyond the
-    // specific's, and where they coincide the general's may not be the
-    // open one.
-    const d = g.domain ?? s.domain;
-    if (null != g.lo) {
-        if (null == s.lo || null == d) {
-            return false;
-        }
-        const c = cmpVal(d, g.lo.v, s.lo.v);
-        if (0 < c || (0 === c && g.lo.open && !s.lo.open)) {
-            return false;
-        }
-    }
-    if (null != g.hi) {
-        if (null == s.hi || null == d) {
-            return false;
-        }
-        const c = cmpVal(d, g.hi.v, s.hi.v);
-        if (c < 0 || (0 === c && g.hi.open && !s.hi.open)) {
-            return false;
+    // Interval containment: each general bound is implied by a specific one
+    // on its side, and where the two coincide the general's may not be open.
+    const d = g.domain;
+    for (const lower of [true, false]) {
+        const ss = sideBounds(s, lower);
+        for (const gb of sideBounds(g, lower)) {
+            if (!ss.some((sb) => {
+                const c = cmpVal(d, gb.v, sb.v) * (lower ? 1 : -1);
+                return orderPlaces(d, gb.v, sb.v) && (c < 0 || (0 === c && !(gb.open && !sb.open)));
+            })) {
+                return false;
+            }
         }
     }
     // Excluding FEWER values is more general: every general exclusion
@@ -1744,17 +1765,14 @@ function stateRefuser(s, peer) {
         return null;
     }
     const d = s.domain;
-    if (null != s.lo) {
-        const c = cmpVal(d, peer, s.lo.v);
-        if (c < 0 || (0 === c && s.lo.open)) {
-            return s.lo;
-        }
-    }
-    if (null != s.hi) {
-        const c = cmpVal(d, peer, s.hi.v);
-        if (c > 0 || (0 === c && s.hi.open)) {
-            return s.hi;
-        }
+    const outside = (b, lower) => {
+        const c = cmpVal(d, peer, b.v) * (lower ? 1 : -1);
+        return !orderPlaces(d, peer, b.v) || c < 0 || (0 === c && b.open);
+    };
+    const bound = sideBounds(s, true).find((b) => outside(b, true)) ??
+        sideBounds(s, false).find((b) => outside(b, false));
+    if (undefined !== bound) {
+        return bound;
     }
     const pattern = s.res.find((r) => !(0, regex_1.patternMatches)(r.prog, peer.peg));
     return s.neqs.find((n) => sameScalar(peer, n)) ??
@@ -1765,7 +1783,7 @@ function stateRefuser(s, peer) {
 // site; bounds, excluded values and divisors are keyed by themselves.
 function partSites(c) {
     const count = c.count;
-    const parts = [c.lo, c.hi, ...c.neqs, ...c.mults,
+    const parts = [...sideBounds(c, true), ...sideBounds(c, false), ...c.neqs, ...c.mults,
         ...c.res.map((r) => 're:' + r.src), ...c.fmts.map((f) => 'fmt:' + f.src),
         ...(null == count ? [] : [count.lo, count.hi, ...count.neqs, ...multsOf(count)]),
         ...(c.uniq ? ['uniq'] : []), ...c.uniqBy.map((f) => 'by:' + f),
@@ -1783,11 +1801,13 @@ function stateEmpty(s) {
         return true;
     }
     const d = s.domain;
-    // Empty interval.
-    if (null != s.lo && null != s.hi) {
-        const c = cmpVal(d, s.hi.v, s.lo.v);
-        if (c < 0 || (0 === c && (s.lo.open || s.hi.open))) {
-            return true;
+    // Empty interval, as is a lower bound the order cannot place below an upper.
+    for (const lo of sideBounds(s, true)) {
+        for (const hi of sideBounds(s, false)) {
+            const c = cmpVal(d, hi.v, lo.v);
+            if (!orderPlaces(d, lo.v, hi.v) || c < 0 || (0 === c && (lo.open || hi.open))) {
+                return true;
+            }
         }
     }
     const integral = integralState(s);

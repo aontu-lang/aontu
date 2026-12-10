@@ -203,6 +203,21 @@ func schemaLoseTextKind(sc *schemaCtx, path []string, name string) {
 			" type; the schema says \"string\" and admits any string here")
 }
 
+// schemaTypedKind: a value of a scalar type is its text, in the format
+// JSON Schema names for the type's grammar where it names one.
+func schemaTypedKind(sc *schemaCtx, path []string, name string) map[string]any {
+	format := scalarTypeNamed(name).grammar
+	if !IsDefinedFormat(format) {
+		schemaLoseTextKind(sc, path, name)
+		return map[string]any{"type": "string"}
+	}
+	sc.lose(path, name,
+		"a "+name+" admits only "+name+" values, but JSON Schema has no "+name+
+			" type; the schema says \"string\" in the format \""+format+"\", which JSON Schema "+
+			"2020-12 asserts only where a validator is asked to, so it may admit any string here")
+	return map[string]any{"type": "string", "format": format}
+}
+
 // schemaLoseLeafKind: a kind narrowed to one leaf of a number has no
 // JSON Schema type, since JSON Schema reads a number by its value.
 func schemaLoseLeafKind(sc *schemaCtx, path []string, k Kind) {
@@ -252,8 +267,7 @@ func scalarSchemaType(sv *ScalarVal) string {
 // schemaKindOfLiteral is what a bare `*x` admits beside x.
 func schemaKindOfLiteral(sc *schemaCtx, path []string, sv *ScalarVal) map[string]any {
 	if typed := typeOfKind(sv.kind); nil != typed {
-		schemaLoseTextKind(sc, path, typed.name)
-		return map[string]any{"type": "string"}
+		return schemaTypedKind(sc, path, typed.name)
 	}
 	t := scalarSchemaType(sv)
 	schemaLoseLeafKind(sc, path, sv.kind)
@@ -378,15 +392,16 @@ func schemaFromConstraint(sc *schemaCtx, path []string,
 	} else if "number" == c.domain {
 		out["type"] = "number"
 	} else if "" != c.domain {
-		out["type"] = "string"
-		schemaLoseTextKind(sc, path, c.domain)
+		for k, v := range schemaTypedKind(sc, path, c.domain) {
+			out[k] = v
+		}
 	}
 
-	if nil != c.lo {
-		schemaBoundOut(sc, path, out, c.lo, true)
+	for _, b := range c.sideBounds(true) {
+		schemaBoundOut(sc, path, out, b, true)
 	}
-	if nil != c.hi {
-		schemaBoundOut(sc, path, out, c.hi, false)
+	for _, b := range c.sideBounds(false) {
+		schemaBoundOut(sc, path, out, b, false)
 	}
 
 	// neq(1,2) is "not one of these", which is exactly not: {enum}.
@@ -1685,8 +1700,7 @@ func schemaFromValInner(sc *schemaCtx, path []string, v Val) any {
 			schemaLoseTextKind(sc, path, "path")
 		}
 		if typed := typeOfKind(t.kind); nil != typed {
-			schemaLoseTextKind(sc, path, typed.name)
-			return map[string]any{"type": "string"}
+			return schemaTypedKind(sc, path, typed.name)
 		}
 		if jt, ok := kindType[t.kind]; ok {
 			// `string` refuses "", and `string & empty()` does not.

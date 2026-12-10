@@ -62,8 +62,10 @@ class AggFuncVal extends FuncBaseVal_1.FuncBaseVal {
         }
         const want = 'least' === this.op ? -1 : 1;
         let best = undefined;
+        const vals = [];
         for (const child of children) {
             const c = (0, operand_1.operandOf)(child);
+            vals.push(c);
             // Numbers, or the values of one scalar type, which orders its own.
             const typed = true === c?.isTyped;
             if (!(c?.isVal && c.isScalar && (typed || ('string' !== typeof c.peg &&
@@ -78,6 +80,11 @@ class AggFuncVal extends FuncBaseVal_1.FuncBaseVal {
                 want === (typed ? c.kind.order(c.peg, best.peg) : (0, numcmp_1.cmpNumeric)(c, best))) {
                 best = c;
             }
+        }
+        // Under a partial order the least is placed below every other value.
+        const ordered = true === best.isTyped ? best.kind.ordered : undefined;
+        if (undefined !== ordered && vals.some((c) => !ordered(best.peg, c.peg))) {
+            return this.place((0, err_1.makeNilErr)(ctx, 'invalid-arg', this, undefined, this.op));
         }
         // The winner is returned as itself, so it keeps its own kind: the
         // least of a bag of bigdecimals is a bigdecimal.
@@ -256,6 +263,13 @@ class SortFuncVal extends FuncBaseVal_1.FuncBaseVal {
                 'number' === domain ? (0, numcmp_1.cmpNumeric)(a.key, b.key) : a.key.kind.order(a.key.peg, b.key.peg);
             return 0 === c ? a.idx - b.idx : dir * c;
         });
+        // Under a partial order each value must be placed against the next.
+        const ordered = true === rows[0]?.key.isTyped ? rows[0].key.kind.ordered : undefined;
+        const unplaced = undefined === ordered ? undefined :
+            rows.find((r, i) => 0 < i && !ordered(rows[i - 1].key.peg, r.key.peg));
+        if (undefined !== unplaced) {
+            return this.place((0, err_1.makeNilErr)(ctx, 'sort_domain', this, undefined, 'sort', { member: unplaced.key.canon }));
+        }
         const peg = rows.map((r, i) => foldMember(ctx.descend(String(i)), r.val));
         return this.place(new ListVal_1.ListVal({ peg }, ctx));
     }

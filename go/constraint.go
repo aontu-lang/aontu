@@ -457,13 +457,14 @@ func normaliseRe(src string) (string, string) {
 // shallowly, like a ScalarKindVal).
 type ConstraintVal struct {
 	base
-	domain string // "number", "string", or ""
-	kind   Kind   // KindTop when unnarrowed; a numeric leaf otherwise
-	lo, hi *constraintBound
-	neqs   []*ScalarVal
-	mults  []*ScalarVal       // divisors, each a positive number (mulof())
-	res    []constraintRe     // accumulated patterns, sorted by source
-	fmts   []constraintFormat // formats, sorted by source, each once
+	domain   string // "number", "string", or ""
+	kind     Kind   // KindTop when unnarrowed; a numeric leaf otherwise
+	lo, hi   *constraintBound
+	los, his []*constraintBound // further bounds a partial order cannot place, never alone
+	neqs     []*ScalarVal
+	mults    []*ScalarVal       // divisors, each a positive number (mulof())
+	res      []constraintRe     // accumulated patterns, sorted by source
+	fmts     []constraintFormat // formats, sorted by source, each once
 	// count is the len() residual: itself a residual over the integer
 	// domain, because the count atom reuses this same algebra
 	// recursively. nil when the residual says nothing about length.
@@ -1522,8 +1523,8 @@ func (c *ConstraintVal) meetConstraint(peer *ConstraintVal, ctx *Ctx) Val {
 	if KindTop == merged.kind {
 		merged.kind = peer.kind
 	}
-	merged.lo = tighterBound(merged.domain, c.lo, peer.lo, true)
-	merged.hi = tighterBound(merged.domain, c.hi, peer.hi, false)
+	merged.lo, merged.los = splitBounds(meetBounds(merged.domain, append(c.sideBounds(true), peer.sideBounds(true)...), true))
+	merged.hi, merged.his = splitBounds(meetBounds(merged.domain, append(c.sideBounds(false), peer.sideBounds(false)...), false))
 	merged.neqs = dedupSortedNeqs(merged.domain, append(append([]*ScalarVal{}, c.neqs...), peer.neqs...))
 	merged.mults = dedupMults(append(append([]*ScalarVal{}, c.mults...), peer.mults...))
 	merged.res = dedupSortedRes(append(append([]constraintRe{}, c.res...), peer.res...))
@@ -1638,10 +1639,8 @@ func (c *ConstraintVal) at(part any) Val {
 // own record where it has met another, else the residual's own site.
 func (c *ConstraintVal) partSites() map[any]site {
 	parts := []any{}
-	for _, b := range []*constraintBound{c.lo, c.hi} {
-		if nil != b {
-			parts = append(parts, b)
-		}
+	for _, b := range append(c.sideBounds(true), c.sideBounds(false)...) {
+		parts = append(parts, b)
 	}
 	for _, v := range append(append([]*ScalarVal{}, c.neqs...), c.mults...) {
 		parts = append(parts, v)
@@ -1717,6 +1716,8 @@ func (c *ConstraintVal) cloneState() *ConstraintVal {
 		kind:    c.kind,
 		lo:      c.lo,
 		hi:      c.hi,
+		los:     c.los,
+		his:     c.his,
 		neqs:    append([]*ScalarVal{}, c.neqs...),
 		mults:   append([]*ScalarVal{}, c.mults...),
 		res:     append([]constraintRe{}, c.res...),
@@ -1807,19 +1808,19 @@ func (c *ConstraintVal) Canon() string {
 	} else if typedDomain(c.domain) && nil == c.lo && nil == c.hi && 0 == len(c.neqs) {
 		parts = append(parts, c.domain)
 	}
-	if nil != c.lo {
+	for _, b := range c.sideBounds(true) {
 		a := "min("
-		if c.lo.open {
+		if b.open {
 			a = "above("
 		}
-		parts = append(parts, a+c.lo.v.Canon()+")")
+		parts = append(parts, a+b.v.Canon()+")")
 	}
-	if nil != c.hi {
+	for _, b := range c.sideBounds(false) {
 		a := "max("
-		if c.hi.open {
+		if b.open {
 			a = "below("
 		}
-		parts = append(parts, a+c.hi.v.Canon()+")")
+		parts = append(parts, a+b.v.Canon()+")")
 	}
 	if 0 < len(c.neqs) {
 		ns := make([]string, len(c.neqs))
@@ -2327,25 +2328,22 @@ func constraintStateSubsumes(g, s *ConstraintVal) (bool, bool) {
 		return false, false
 	}
 	d := g.domain
-	if "" == d {
-		d = s.domain
-	}
-	if nil != g.lo {
-		if nil == s.lo || "" == d {
-			return false, false
-		}
-		c := cmpConstraintVal(d, g.lo.v, s.lo.v)
-		if 0 < c || (0 == c && g.lo.open && !s.lo.open) {
-			return false, false
-		}
-	}
-	if nil != g.hi {
-		if nil == s.hi || "" == d {
-			return false, false
-		}
-		c := cmpConstraintVal(d, g.hi.v, s.hi.v)
-		if c < 0 || (0 == c && g.hi.open && !s.hi.open) {
-			return false, false
+	// Interval containment: each general bound is implied by a specific one
+	// on its side, and where the two coincide the general's may not be open.
+	for _, lower := range []bool{true, false} {
+		for _, gb := range g.sideBounds(lower) {
+			implied := false
+			for _, sb := range s.sideBounds(lower) {
+				c := cmpConstraintVal(d, gb.v, sb.v)
+				if !lower {
+					c = -c
+				}
+				implied = implied || (orderPlaces(d, gb.v, sb.v) &&
+					(c < 0 || (0 == c && !(gb.open && !sb.open))))
+			}
+			if !implied {
+				return false, false
+			}
 		}
 	}
 	// Excluding FEWER values is more general: every general exclusion
@@ -2483,16 +2481,15 @@ func stateRefuser(s *ConstraintVal, peer *ScalarVal) (any, bool) {
 	if d != s.domain || (KindTop != s.kind && peer.kind != s.kind) {
 		return nil, true
 	}
-	if nil != s.lo {
-		cv := cmpConstraintVal(s.domain, peer, s.lo.v)
-		if cv < 0 || (0 == cv && s.lo.open) {
-			return s.lo, true
-		}
-	}
-	if nil != s.hi {
-		cv := cmpConstraintVal(s.domain, peer, s.hi.v)
-		if cv > 0 || (0 == cv && s.hi.open) {
-			return s.hi, true
+	for _, lower := range []bool{true, false} {
+		for _, b := range s.sideBounds(lower) {
+			cv := cmpConstraintVal(s.domain, peer, b.v)
+			if !lower {
+				cv = -cv
+			}
+			if !orderPlaces(s.domain, peer, b.v) || cv < 0 || (0 == cv && b.open) {
+				return b, true
+			}
 		}
 	}
 	for _, n := range s.neqs {
@@ -2520,11 +2517,13 @@ func stateEmpty(s *ConstraintVal) bool {
 
 	d := s.domain
 
-	// Empty interval.
-	if nil != s.lo && nil != s.hi {
-		cv := cmpConstraintVal(d, s.hi.v, s.lo.v)
-		if cv < 0 || (0 == cv && (s.lo.open || s.hi.open)) {
-			return true
+	// Empty interval, as is a lower bound the order cannot place below an upper.
+	for _, lo := range s.sideBounds(true) {
+		for _, hi := range s.sideBounds(false) {
+			cv := cmpConstraintVal(d, hi.v, lo.v)
+			if !orderPlaces(d, lo.v, hi.v) || cv < 0 || (0 == cv && (lo.open || hi.open)) {
+				return true
+			}
 		}
 	}
 
@@ -2770,6 +2769,59 @@ func emittedEntries(bag Val, optional []string, ctx *Ctx) ([]string, []Val) {
 	}
 
 	return outKeys, out
+}
+
+func orderPlaces(domain string, a, b *ScalarVal) bool {
+	t := scalarTypeNamed(domain)
+	return nil == t || nil == t.ordered || t.ordered(a.peg.(string), b.peg.(string))
+}
+
+func (c *ConstraintVal) sideBounds(lower bool) []*constraintBound {
+	one, more := c.hi, c.his
+	if lower {
+		one, more = c.lo, c.los
+	}
+	if nil == one {
+		return nil
+	}
+	return append([]*constraintBound{one}, more...)
+}
+
+// meetBounds keeps all the bounds the order cannot place against each other.
+func meetBounds(domain string, bs []*constraintBound, lower bool) []*constraintBound {
+	out := []*constraintBound{}
+	for _, b := range bs {
+		looser := false
+		for _, k := range out {
+			looser = looser || (orderPlaces(domain, k.v, b.v) && tighterBound(domain, k, b, lower) == k)
+		}
+		if !looser {
+			kept := []*constraintBound{}
+			for _, k := range out {
+				if !orderPlaces(domain, k.v, b.v) {
+					kept = append(kept, k)
+				}
+			}
+			out = append(kept, b)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if c := cmpConstraintVal(domain, out[i].v, out[j].v); 0 != c {
+			return c < 0
+		}
+		return out[i].v.peg.(string) < out[j].v.peg.(string)
+	})
+	return out
+}
+
+func splitBounds(bs []*constraintBound) (*constraintBound, []*constraintBound) {
+	switch len(bs) {
+	case 0:
+		return nil, nil
+	case 1:
+		return bs[0], nil
+	}
+	return bs[0], bs[1:]
 }
 
 func tighterBound(domain string, a, b *constraintBound, lower bool) *constraintBound {
