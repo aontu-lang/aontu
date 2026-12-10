@@ -8,6 +8,37 @@ each change affects.
 
 ## Unreleased
 
+### The convention of a scalar type, stated once, and a how-to on dates
+
+ST7 of the language refinement plan, in the documentation. The language
+reference's section on scalar types states, before the types, the
+convention each of them follows: canon writes a value as the call around
+its canonical text; an argument that isn't text is `func_arg`, a
+constraint or a choice of different texts is `invalid-arg`, and a
+default is read as its text; the word is the kind in every file, and
+only where a value is written; `neq` and `unique` read the equality, and
+`neq` implies the type; values at one place in the order keep their
+order in `sort`, where `least` and `greatest` answer the first; a bag
+that mixes kinds is `sort_domain` or `invalid-arg`; `"" +` gives a call
+on text the value's text; the output options, a paragraph moved up from
+the part on durations; and the JSON Schema export, which writes a value
+with no loss and `neq` under `not`. The part on durations said a month
+is above `P27D`, at least `P28D` and at most `P31D`; both engines place
+it above `P28D` and below `P31D`, and it now says so. Four links from
+the functions to the types' parts closed with `]` and are mended.
+`docs/how-to/use-dates-times-and-durations.md` is the how-to, listed in
+the how-to index and `docs/index.md`: a value made from text, an offset
+read as an instant in UTC, a duration as months and seconds, a bound on
+a date and on a duration and what `above(duration("P28D"))` admits,
+sorting by instant, a value written as text, a string in JSON data
+checked with `format`, and the JSON Schema export, each transcript run
+in both engines. The guide for CUE users maps CUE's `time` package to
+the types, gives the five places the answers differ, and says CUE has
+no type for a version. Rows: `cue-t1` to `cue-t7` of
+`test/spec/cue.tsv`, the aontu half of seven new probes in `test/cue/`,
+whose CUE half is read from the source and the tests of CUE's `time`
+package, not from a run of `cue`.
+
 ### `aontu upgrade`: a file in the engine's language
 
 LV3 of the language refinement plan, by ruling 129, in both ports.
