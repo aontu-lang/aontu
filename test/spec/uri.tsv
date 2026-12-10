@@ -35,6 +35,7 @@ call-canon	canon	v: uri("https://example.com/a")	{"v":uri("https://example.com/a
 call-scheme-and-host-lower-case	canon	v: uri("HTTPS://EXAMPLE.COM/A")	{"v":uri("https://example.com/A")}
 call-unreserved-decoded	canon	v: uri("https://example.com/%7Euser/%61")	{"v":uri("https://example.com/~user/a")}
 call-percent-upper-case	canon	v: uri("https://example.com/a%2fb")	{"v":uri("https://example.com/a%2Fb")}
+call-host-percent-encoding	canon	v: uri("HTTP://Ex%2fAmple.COM%41/")	{"v":uri("http://ex%2Fample.coma/")}
 call-dot-segments	canon	v: uri("https://example.com/a/./b/../c")	{"v":uri("https://example.com/a/c")}
 call-dot-segments-above-the-root	canon	v: uri("https://example.com/../a")	{"v":uri("https://example.com/a")}
 call-encoded-dot-segment	canon	v: uri("https://example.com/a/%2E%2E/b")	{"v":uri("https://example.com/b")}
