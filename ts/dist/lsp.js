@@ -483,14 +483,13 @@ function computeDefinition(src, position, uri) {
         },
     };
 }
-// Every site that writes the path a key or a reference names, or null,
-// as the Go server answers, where nothing does.
+// Every site that writes the path a key or a reference names.
 function computePathDefinition(src, position, uri, trust) {
     const places = (0, cursor_1.definitionAt)(src, position, { trust, base: baseOf(uri, trust) });
-    return null == places || 0 === places.length ? null : places.map((p) => ({
+    return places?.map((p) => ({
         uri: '' === p.file ? uri : pathToUri(p.file),
         range: p.range,
-    }));
+    })) ?? null;
 }
 function computeHover(src, position, provenance, trust, base) {
     // A NAME IS NOT A VALUE: the tree holds what it resolves to, at the

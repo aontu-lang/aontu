@@ -82,7 +82,7 @@ alias-use	at	%name: 1\nv: %name\n	1:4	null
 call-argument	at	s: add(1, 2)\n	0:7	{"on":"value","path":["s"],"range":{"end":{"character":8,"line":0},"start":{"character":7,"line":0}},"sites":[{"canon":"add(1,2)","file":"","range":{"end":{"character":6,"line":0},"start":{"character":3,"line":0}},"role":"literal"}]}
 constraint-call	at	t: above(1) & below(9)\n	0:15	{"on":"value","path":["t"],"range":{"end":{"character":19,"line":0},"start":{"character":14,"line":0}},"sites":[{"canon":"above(1)","file":"","range":{"end":{"character":8,"line":0},"start":{"character":3,"line":0}},"role":"literal"},{"canon":"below(9)","file":"","range":{"end":{"character":19,"line":0},"start":{"character":14,"line":0}},"role":"literal"}]}
 conflict-still-maps	at	x: 1 & 2\n	0:7	{"on":"value","path":["x"],"range":{"end":{"character":8,"line":0},"start":{"character":7,"line":0}},"sites":null}
-parse-failure	at	a: }\n	0:0	null
+elided-value-key	at	a: }\n	0:0	{"on":"key","path":["a"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"sites":[]}
 empty	at		0:0	null
 alias-declaration-key	at	%name: 1\nv: %name\n	0:2	{"on":"key","path":["name"],"range":{"end":{"character":5,"line":0},"start":{"character":0,"line":0}},"sites":[{"canon":"1","file":"","range":{"end":{"character":8,"line":0},"start":{"character":7,"line":0}},"role":"literal"}]}
 plus-operand	at	s: "a" + "b"\n	0:10	{"on":"value","path":["s"],"range":{"end":{"character":12,"line":0},"start":{"character":9,"line":0}},"sites":[{"canon":"\\"a\\"+\\"b\\"","file":"","range":{"end":{"character":6,"line":0},"start":{"character":3,"line":0}},"role":"literal"}]}
@@ -180,13 +180,13 @@ describe-annotated-twice	describe	p: meta(1, { title: "A" }) & meta(1, { title: 
 # A document with an error elsewhere still answers: the tree is there.
 describe-with-an-error-elsewhere	describe	a: 1\nb: $.a\nc: 1 & 2\n	1:4	{"canon":"1","descriptions":[],"kind":"integer","path":["a"],"range":{"end":{"character":6,"line":1},"start":{"character":3,"line":1}},"titles":[]}
 describe-the-key-of-an-error	describe	a: 1\nb: $.a\nc: 1 & 2\n	2:0	{"canon":"nil","descriptions":[],"kind":"error","path":["c"],"range":{"end":{"character":1,"line":2},"start":{"character":0,"line":2}},"titles":[]}
+describe-elided-value-key	describe	a: }\n	0:0	{"canon":"nil","descriptions":[],"kind":"error","path":["a"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
 # Nothing where the cursor names no path, or the path holds nothing.
 describe-plain-value-names-nothing	describe	base: { port: 8080, host: "h1" }\nweb: $.base & { name: "web" }\ndb: { port: $.base.port, name: "db" }\nSvc: type({ port: integer, name: string, tier?: string })\napi: $.Svc & { port: 1, name: "api" }\n	0:16	null
 describe-reference-to-nothing	describe	n: null\np: path(a.b)\nr: { s: $.r }\nd: *1 | integer\ne: 1 | 2\nu: upper(string)\nm: min(1)\nt: string\na: any\nf: 1.5\nbi: 0d1\nbd: 0d1.5\nbo: true\nxs: [1, "a"]\nc: 1 & 2\ncp: copy($.xs)\nz: $.zz\nq: string & min("a")\n	16:4	null
 describe-spread-key-holds-nothing	describe	S: { &: { v: number } }\n	0:10	null
 describe-blank	describe	base: { port: 8080, host: "h1" }\nweb: $.base & { name: "web" }\ndb: { port: $.base.port, name: "db" }\nSvc: type({ port: integer, name: string, tier?: string })\napi: $.Svc & { port: 1, name: "api" }\n	0:5	null
 describe-line-past-the-end	describe	base: { port: 8080, host: "h1" }\nweb: $.base & { name: "web" }\ndb: { port: $.base.port, name: "db" }\nSvc: type({ port: integer, name: string, tier?: string })\napi: $.Svc & { port: 1, name: "api" }\n	9:0	null
-describe-unparsed	describe	a: }\n	0:0	null
 describe-a-document-that-is-one-error	describe	n: null\na: _\n	0:0	null
 # Across an include, the key that holds the file answers with what the
 # file wrote, and a reference into it with the member it reads.
@@ -217,7 +217,7 @@ define-each-reference-is-a-site	define	a: 1\nb: $.a & $.a\nc: $.b\n	2:4	[{"file"
 define-plain-value-names-nothing	define	base: { port: 8080, host: "h1" }\nweb: $.base & { name: "web" }\ndb: { port: $.base.port, name: "db" }\nSvc: type({ port: integer, name: string, tier?: string })\napi: $.Svc & { port: 1, name: "api" }\n	0:16	null
 define-reference-to-nothing	define	a: 1\nz: $.zz\n	1:4	null
 define-with-an-error-elsewhere	define	a: 1\nb: $.a\nc: 1 & 2\n	1:4	null
-define-unparsed	define	a: }\n	0:0	null
+define-elided-value-key	define	a: }\n	0:0	null
 # Across an include, what the file wrote is written in the file, the
 # map the key holds as much as a member of it.
 define-include-key	define	base: @"__FIXTURES__/cursor_base.aontu"\nweb: $.base & { name: "web" }\ndb: { port: $.base.port, tls: $.base.tls, cert: $.base.tls.cert }\n	0:1	[{"file":"__FIXTURES__/cursor_base.aontu","range":{"end":{"character":4,"line":0},"start":{"character":0,"line":0}}}]

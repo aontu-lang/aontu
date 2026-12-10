@@ -605,15 +605,14 @@ function computeDefinition(
 }
 
 
-// Every site that writes the path a key or a reference names, or null,
-// as the Go server answers, where nothing does.
+// Every site that writes the path a key or a reference names.
 function computePathDefinition(
   src: string, position: Position, uri: string, trust?: any): Location[] | null {
   const places = definitionAt(src, position, { trust, base: baseOf(uri, trust) })
-  return null == places || 0 === places.length ? null : places.map((p) => ({
+  return places?.map((p) => ({
     uri: '' === p.file ? uri : pathToUri(p.file),
     range: p.range,
-  }))
+  })) ?? null
 }
 
 
