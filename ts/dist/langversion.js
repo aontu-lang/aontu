@@ -4,6 +4,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.ANNOTATION_NAME = void 0;
 exports.annotationRefusal = annotationRefusal;
 exports.engineVersion = engineVersion;
+exports.noteAnnotation = noteAnnotation;
+exports.readingAnnotations = readingAnnotations;
 exports.versionRefusal = versionRefusal;
 // THE LANGUAGE A FILE IS WRITTEN IN: its `%aontu = { version: "x.y" }`
 // declaration, read as written (rulings 37 and 118 to 121).
@@ -18,6 +20,7 @@ const FORM_NOT_MAP = '%aontu must be a map written here, { version: "x.y" }';
 const FORM_NO_VERSION = '%aontu names no version: write { version: "x.y" }';
 const FORM_NOT_STRING = 'the version must be written as a string, "x.y"';
 const FORM_NOT_MINOR = 'the version must be a major and a minor release, "x.y"';
+let NOTES;
 // The engine's language: its release's major and minor.
 function engineVersion() {
     return aontu_1.VERSION.split('.').slice(0, 2).join('.');
@@ -60,5 +63,18 @@ function annotationRefusal(val, name, here) {
     }
     const refusal = versionRefusal(ver.peg);
     return undefined === refusal ? undefined : { ...refusal, at: ver.site };
-} /* node:coverage ignore next 8 */
+}
+// Each version string `parse` reads, for `aontu upgrade` to restate.
+function readingAnnotations(notes, parse) {
+    NOTES = notes;
+    try {
+        return parse();
+    }
+    finally {
+        NOTES = undefined;
+    }
+}
+function noteAnnotation(ver) {
+    NOTES?.push({ row: ver.site.row, col: ver.site.col, src: ver.site.src, version: ver.peg });
+} /* node:coverage ignore next 12 */
 //# sourceMappingURL=langversion.js.map

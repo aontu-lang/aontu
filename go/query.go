@@ -160,7 +160,7 @@ func queryProjectNode(v Val, view string, depth int) string {
 		return out.String()
 
 	case *PrefVal:
-		return "*" + queryProject(b.peg, view, depth)
+		return prefText(b, func(t Val) string { return queryProject(t, view, depth) }, false)
 	case *ConjunctVal:
 		return queryJunction(b.peg, "&", view, depth)
 	case *DisjunctVal:

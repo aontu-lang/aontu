@@ -50,7 +50,7 @@ export type FormatReport =
 // ---------------------------------------------------------------------
 // The tokens
 
-type Tok = { name: string, src: string, val: any, sI: number }
+export type Tok = { name: string, src: string, val: any, sI: number, rI: number, cI: number }
 
 const stubResolver: Resolver = ((spec: any) => ({
   ...spec, kind: 'aontu', full: '__fmt__.aontu', src: '', found: true, search: [],
@@ -65,7 +65,9 @@ function engine(): Aontu {
     ENGINE.lang.jsonic.sub({
       lex: (tkn: any) => {
         if (undefined !== SINK && '#SP' !== tkn.name && '#ZZ' !== tkn.name) {
-          SINK.push({ name: tkn.name, src: tkn.src, val: tkn.val, sI: tkn.sI })
+          SINK.push({
+            name: tkn.name, src: tkn.src, val: tkn.val, sI: tkn.sI, rI: tkn.rI, cI: tkn.cI,
+          })
         }
       },
     })
@@ -74,11 +76,11 @@ function engine(): Aontu {
 }
 
 
-type Parsed = { root?: any, errors?: VetFinding[] }
+export type Parsed = { root?: any, errors?: VetFinding[] }
 
 // One parse, with the token stream collected when a sink is given. The
 // failure shape is the one every verb reports (`view`'s load).
-function parseDoc(src: string, path: string | undefined, sink: Tok[] | undefined): Parsed {
+export function parseDoc(src: string, path: string | undefined, sink: Tok[] | undefined): Parsed {
   const aontu = engine()
   const ctx = aontu.ctx({ collect: true })
   SINK = sink

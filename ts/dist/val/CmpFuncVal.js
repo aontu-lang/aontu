@@ -121,7 +121,7 @@ class CmpFuncVal extends FuncBaseVal_1.FuncBaseVal {
         if (undefined === spec) {
             props = new MapVal_1.MapVal({ peg: {} }, ctx);
         }
-        else if (true === spec?.isScalar && 'string' === typeof spec.peg) {
+        else if (true === spec?.isString) {
             if (undefined === def.text) {
                 return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this, spec, 'spec');
             }

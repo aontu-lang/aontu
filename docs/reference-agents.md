@@ -51,7 +51,8 @@ agent the same evidence.
 ## The machine answer
 
 `--format json` is a per-verb option rather than a global one: `fmt`,
-`template` and `agentsmd` do not take it, and refuse it by name.
+`upgrade`, `template` and `agentsmd` do not take it, and refuse it by
+name.
 
 Where a verb does answer JSON it answers one object, and every one of
 them opens with the same block:
@@ -127,7 +128,7 @@ takes which by default.
 
 | door | default | how it is set |
 |---|---|---|
-| the verbs | `system`: an include reads what the process can read | `--trust none`, `--trust root[:dir]`, or `--include-root <dir>`, on every verb that reads a document; `help`, `explain` and `init` read none and refuse them, and `lsp` takes no arguments at all |
+| the verbs | `system`: an include reads what the process can read | `--trust none`, `--trust root[:dir]`, or `--include-root <dir>`, on every verb that reads a document; `help`, `explain` and `init` read none and refuse them, `upgrade` follows no include and refuses them, and `lsp` takes no arguments at all |
 | the embedded API | whatever the caller passes, and `system` where it passes nothing | the `trust` option of the call |
 | the language server | confined below the workspace folder the client named, and `system` where the client named none | `initializationOptions.aontu.trust.include`: `system`, `none`, a root, or an in-memory map |
 | the tool server | `none`: every include is denied | `--root <dir>`, which confines includes below the resolved root and serves the path arguments of every tool |

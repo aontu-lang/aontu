@@ -361,10 +361,8 @@ func subProbes(g, s Val) []Val {
 	}
 	for _, r := range rs {
 		vals := append([]*ScalarVal{}, r.neqs...)
-		for _, b := range []*constraintBound{r.lo, r.hi} {
-			if nil != b {
-				vals = append(vals, b.v)
-			}
+		for _, b := range append(r.sideBounds(true), r.sideBounds(false)...) {
+			vals = append(vals, b.v)
 		}
 		for _, v := range vals {
 			if nil != typeOfKind(v.kind) {

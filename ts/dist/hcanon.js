@@ -8,6 +8,7 @@ const keyorder_1 = require("./keyorder");
 const rider_1 = require("./rider");
 const PathVal_1 = require("./val/PathVal");
 const CloseFuncVal_1 = require("./val/CloseFuncVal");
+const PrefVal_1 = require("./val/PrefVal");
 function render(v, inh) {
     if (true !== v?.isVal) {
         return String(v);
@@ -46,7 +47,7 @@ function render(v, inh) {
         s = (0, PathVal_1.relateText)(v) + s;
     }
     else if (true === v.isPref) {
-        s = '*' + render(v.peg, inner);
+        s = (0, PrefVal_1.prefText)(v, (peg) => render(peg, inner));
     }
     else if (true === v.isConjunct || true === v.isDisjunct) {
         s = junctionText(v, true === v.isConjunct ? '&' : '|', inner);

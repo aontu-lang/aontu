@@ -45,11 +45,13 @@ func aggregate(ctx *Ctx, op string, f *FuncVal, base []string, data Val) Val {
 	}
 
 	var best *ScalarVal
+	vals := []*ScalarVal{}
 	for _, child := range children {
 		c, cok := unpref(child).(*ScalarVal)
 		if !cok {
 			return makeNilErrFull(ctx, "invalid-arg", f, nil, op, nil)
 		}
+		vals = append(vals, c)
 		// Numbers, or the values of one scalar type, which orders its own.
 		t := typeOfKind(c.kind)
 		if (nil == t && !arithKinds[c.kind]) ||
@@ -62,6 +64,14 @@ func aggregate(ctx *Ctx, op string, f *FuncVal, base []string, data Val) Val {
 			best = c
 		} else if nil == t && want == cmpNumeric(c, best) {
 			best = c
+		}
+	}
+	// Under a partial order the least is placed below every other value.
+	if t := typeOfKind(best.kind); nil != t && nil != t.ordered {
+		for _, c := range vals {
+			if !t.ordered(best.peg.(string), c.peg.(string)) {
+				return makeNilErrFull(ctx, "invalid-arg", f, nil, op, nil)
+			}
 		}
 	}
 	// The winner is returned as itself, so it keeps its own kind: the
@@ -347,6 +357,16 @@ func order(ctx *Ctx, f *FuncVal, base []string, data, key, dir Val) Val {
 		}
 		return 0 > want*c
 	})
+
+	// Under a partial order each value must be placed against the next.
+	if t := scalarTypeNamed(domain); nil != t && nil != t.ordered {
+		for i := 1; i < len(rows); i++ {
+			if !t.ordered(rows[i-1].key.peg.(string), rows[i].key.peg.(string)) {
+				return makeNilErrFull(ctx, "sort_domain", f, nil, "sort",
+					map[string]string{"member": rows[i].key.Canon()})
+			}
+		}
+	}
 
 	peg := []Val{}
 	for _, row := range rows {

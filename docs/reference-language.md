@@ -38,6 +38,7 @@ the [Explanation](explanation.md).
   - [Recursive references (fixpoints)](#recursive-references-fixpoints)
 - [Variables `$name`](#variables-name)
 - [Aliases `%`](#aliases-)
+- [The language version: `%aontu`](#the-language-version-aontu)
 - [The `+` operator and grouping](#the--operator-and-grouping)
 - [Functions](#functions)
 - [Arithmetic: `add` `sub` `mul` `div` `mod` `rem`](#arithmetic-add-sub-mul-div-mod-rem)
@@ -55,7 +56,12 @@ the [Explanation](explanation.md).
 - [First-class paths: `path(p?)`](#first-class-paths-pathp)
 - [Checked links: `relate(t?)`](#checked-links-relatet)
   - [Declared relations](#declared-relations)
-- [Scalar types: `semver(s?)`](#scalar-types-semvers)
+- [Scalar types: `semver` `date` `time` `datetime` `duration`](#scalar-types-semver-date-time-datetime-duration)
+  - [Versions: `semver`](#versions-semver)
+  - [Calendar dates: `date`](#calendar-dates-date)
+  - [Times of day: `time`](#times-of-day-time)
+  - [Instants: `datetime`](#instants-datetime)
+  - [Lengths of time: `duration`](#lengths-of-time-duration)
 - [Marks: `type` and `hide`](#marks-type-and-hide)
 - [Annotations: `meta`](#annotations-meta)
 - [Closed values: `close` / `open`](#closed-values-close--open)
@@ -237,7 +243,11 @@ A bare kind name is a *type*: the set of all scalars of that kind.
 | `bigdecimal` | any value of *bigdecimal kind* (below)         |
 | `boolean`    | `true` or `false`                              |
 | `path`       | a path value, which is its own kind and not a string: see [First-class paths](#first-class-paths-pathp) |
-| `semver`     | a version by Semantic Versioning, which is its own kind and not a string: see [Scalar types](#scalar-types-semvers) |
+| `semver`     | a version by Semantic Versioning, which is its own kind and not a string: see [Versions](#versions-semver) |
+| `date`       | a calendar date, which is its own kind and not a string: see [Calendar dates](#calendar-dates-date) |
+| `time`       | a time of day in UTC, which is its own kind and not a string: see [Times of day](#times-of-day-time) |
+| `datetime`   | an instant, which is its own kind and not a string: see [Instants](#instants-datetime) |
+| `duration`   | a length of time, which is its own kind and not a string: see [Lengths of time](#lengths-of-time-duration) |
 | `map`        | any map: see [Container kinds](#container-kinds-map-and-list) |
 | `list`       | any list: see [Container kinds](#container-kinds-map-and-list) |
 | `constraint` | a constraint rather than a value: see [The type of constraints](#the-type-of-constraints-constraint) |
@@ -3192,12 +3202,12 @@ a destructure in a body, of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
 to these readings.
 
-### The language version: `%aontu`
+## The language version: `%aontu`
 
-A file states its language version by declaring `%aontu`, a map whose
-`version` names a major and a minor release, as
-`%aontu = { version: "0.77" }` does. The example writes that map in the
-layout `aontu fmt` gives a map of one field:
+A file states which version of the language it uses by declaring
+`%aontu`, a map whose `version` names a major and a minor release, as
+`%aontu = { version: "0.77" }` does. The example writes that map in
+the layout `aontu fmt` gives a map of one field:
 
 ```aontu
 %aontu = version: "0.77"
@@ -3208,22 +3218,102 @@ port: 8080
 { "port": 8080 }
 ```
 
+### What a file states
+
 The engine reads each file's `%aontu` as the file wrote it, before
 anything evaluates. It reads the entry and every file the entry
-includes, each by its own declaration, wherever the file lands. A file
-that states no version, or a version older than 0.77, reads as 0.77.
-
-The engine refuses a file whose version is newer than its own with
-`version_newer`, at the version string. It refuses a `%aontu` that
-doesn't take the form `{ version: "x.y" }` with `version_form`. A body
-that isn't a map written in the file takes that code, and so do a map
-with no `version` and a version that isn't a string naming a major and
-a minor release. A full release such as `"0.77.3"` takes it too, with a
-hint to write `"0.77"`.
+includes, each by its own declaration, wherever the file lands. A
+version names the language of its own file, and says nothing about a
+file it includes or a file that includes it.
 
 Otherwise `%aontu` is an ordinary declaration. It isn't part of the
 document or its hash, and a reference `%aontu` reads the map. The
-engine ignores fields other than `version`.
+engine ignores fields other than `version`, so
+`%aontu = { version: "0.77", owner: "infra" }` states 0.77.
+
+### The baseline
+
+0.77 is the first release that reads `%aontu`, and its language is the
+baseline: a file that states no version, or a version older than 0.77,
+reads as 0.77. No form has changed its meaning since 0.77, so the
+engine reads a file of any version up to its own as its own language.
+
+### A newer file is refused
+
+The engine refuses a file whose version is newer than its own with
+`version_newer`, at the version string, and the message names both
+versions. Nothing in the file evaluates, and an included file that
+states a newer version refuses the document that includes it.
+
+### The codes
+
+The three codes are of class `parse`. The engine raises the first two
+as it reads a file, so nothing in the file evaluates, and
+`aontu upgrade` raises the third:
+
+| code | the file |
+|---|---|
+| `version_newer` | states a version newer than the engine's |
+| `version_form` | declares a `%aontu` that doesn't take the form `{ version: "x.y" }`: a body that isn't a map written in the file, a map with no `version`, or a version that isn't a string naming a major and a minor release. A full release such as `"0.77.3"` takes it too, with a hint to write `"0.77"` |
+| `version_place` | reaches `aontu upgrade` with a top level that isn't a map, which can hold no declaration |
+
+### Upgrading a file: `aontu upgrade`
+
+`aontu upgrade` brings a file to the engine's language. It gives each
+`%aontu` the file declares the engine's version, and keeps the map's
+other fields. A file that declares none gets
+`%aontu = version: "0.77"`, on a line of its own after the comments
+that open the file, or as the first entry of a file that's one map in
+braces. Nothing else in the file changes, so a file in the agreed form
+stays in it, unless a longer version carries a map written on one line
+past 80 columns. Write `service.aontu`:
+
+<!-- test: scenario upgrade -->
+<!-- test: file service.aontu -->
+```aontu
+# The web service, as deployed.
+
+port: 8080
+```
+
+<!-- test: run -->
+```sh
+$ aontu upgrade service.aontu
+# The web service, as deployed.
+%aontu = version: "0.77"
+
+port: 8080
+```
+
+A comment that runs into an entry, with no blank line after it, is the
+entry's comment, and the declaration goes before it. The command leaves
+a file that states the engine's version unchanged. It reads the file
+it's given and no other: it follows no include, since each file states
+its own version.
+
+It refuses a file the engine refuses: a newer one, a malformed
+declaration, and one that doesn't parse. It also refuses a file whose
+top level isn't a map, as `version_place`, since a declaration would
+change what the file holds. It writes nothing on a refusal. Write
+`list.aontu`:
+
+<!-- test: file list.aontu -->
+```aontu
+[1 2]
+```
+
+<!-- test: run -->
+```sh
+$ aontu upgrade list.aontu
+aontu: list.aontu was not upgraded
+$: version_place [parse]
+  the top level of this file is not a map, so %aontu cannot be declared in it
+$ echo $?
+4
+```
+
+The options, `--write`, `--list`, `--check` and `--diff`, and the
+exit codes are in [`aontu upgrade`](reference-api.md#aontu-upgrade).
 
 ## The `+` operator and grouping
 
@@ -3437,9 +3527,9 @@ Compile an RFC 5234 ABNF grammar and answer its source, so a parser is an ordina
 
 Example: `G: abnf("v = 1*DIGIT")`
 
-### `above(n: number|string|semver) : constraint`
+### `above(n: number|string|semver|date|time|datetime|duration) : constraint`
 
-Constrain a numeric, string or `semver` value to be strictly greater than a bound. See [bounds](#the-constraint-algebra).
+Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration), to be strictly greater than a bound. See [bounds](#the-constraint-algebra).
 
 Example: `integer & above(0)`
 
@@ -3467,9 +3557,9 @@ Read the member of a map at a key, or of a list at a position, as a path step re
 
 Example: `at([a, b, c], -1)` → `"c"`
 
-### `below(n: number|string|semver) : constraint`
+### `below(n: number|string|semver|date|time|datetime|duration) : constraint`
 
-Constrain a numeric, string or `semver` value to be strictly less than a bound. See [bounds](#the-constraint-algebra).
+Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration), to be strictly less than a bound. See [bounds](#the-constraint-algebra).
 
 Example: `integer & below(10)`
 
@@ -3516,6 +3606,18 @@ already copies a VALUE.
 
 Example: `copyfiles("assets")`
 
+### `date(s?: string|date) : date`
+
+Read the text `s` as a `date` value, an RFC 3339 `full-date`. With no argument, the `date` **kind**. See [Calendar dates](#calendar-dates-date].
+
+Example: `v: date("2024-02-29")` generates `"2024-02-29"`, and `v: date` is the kind
+
+### `datetime(s?: string|datetime) : datetime`
+
+Read the text `s` as a `datetime` value, an RFC 3339 `date-time`, which is the instant it names, written in UTC. With no argument, the `datetime` **kind**. See [Instants](#instants-datetime].
+
+Example: `v: datetime("2026-03-01T09:00:00+01:00")` generates `"2026-03-01T08:00:00Z"`
+
 ### `decode(t: string, name: string) : string`
 
 Read a string back out of a named encoding: the bytes the text spells, read as UTF-8. Text the encoding does not write is refused. See [encodings](#encodings-encode-and-decode).
@@ -3533,6 +3635,12 @@ Example: `port: deprecate(*8080|integer, {msg:"renamed", use:"$.listen", since:"
 Divide two numbers; integer division truncates towards zero. See [arithmetic and refusals](#arithmetic-add-sub-mul-div-mod-rem).
 
 Example: `div(7, 2)` → `3`
+
+### `duration(s?: string|duration) : duration`
+
+Read the text `s` as a `duration` value, an RFC 3339 `duration`, which is a number of months and a number of seconds. With no argument, the `duration` **kind**. See [Lengths of time](#lengths-of-time-duration].
+
+Example: `v: duration("PT36H")` generates `"P1DT12H"`
 
 ### `each(d: map|list, template t: any) : list`
 
@@ -3609,9 +3717,9 @@ Say how the value this meets is written where the document is generated. The rec
 
 Example: `price: 3.14159 & gen({ significant:2 })` generates `3.1`; `link: path($.a.b) & gen("key")` generates `"b"`; `name: "ada" & gen({ custom:upper(_) })` generates `"ADA"`
 
-### `greatest(d: map|list) : number|semver`
+### `greatest(d: map|list) : number|semver|date|time|datetime|duration`
 
-Return the greatest numeric member, preserving its kind, or the greatest of a collection of `semver` values. An empty collection is refused. See [aggregates](#aggregating-sum-least-greatest).
+Return the greatest numeric member, preserving its kind, or the greatest of a collection of values of one [scalar type](#scalar-types-semver-date-time-datetime-duration). An empty collection is refused. See [aggregates](#aggregating-sum-least-greatest).
 
 Example: `greatest([2, 7, 4])` → `7`
 
@@ -3670,9 +3778,9 @@ Example: `{ &: keyed(re("^env_"), string), env_name: prod }` holds `env_name` to
 
 The definition gives its meaning by `Val.keyedCall` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean).
 
-### `least(d: map|list) : number|semver`
+### `least(d: map|list) : number|semver|date|time|datetime|duration`
 
-Return the least numeric member, preserving its kind, or the least of a collection of `semver` values. An empty collection is refused. See [aggregates](#aggregating-sum-least-greatest).
+Return the least numeric member, preserving its kind, or the least of a collection of values of one [scalar type](#scalar-types-semver-date-time-datetime-duration). An empty collection is refused. See [aggregates](#aggregating-sum-least-greatest).
 
 Example: `least([2, 7, 4])` → `2`
 
@@ -3711,9 +3819,9 @@ The result of the first pattern `v` already satisfies; a trailing argument is th
 
 Example: `size: match($.tier, small, {cpu:1}, {cpu:2})`
 
-### `max(n: number|string|semver) : constraint`
+### `max(n: number|string|semver|date|time|datetime|duration) : constraint`
 
-Constrain a numeric, string or `semver` value to be at most the bound. See [bounds](#the-constraint-algebra).
+Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration), to be at most the bound. See [bounds](#the-constraint-algebra).
 
 Example: `integer & max(10)`
 
@@ -3729,9 +3837,9 @@ Annotate `v` with the records `r`, each a map of concrete data under any keys; i
 
 Example: `port: meta(*8080|integer, {title: "Port"})`
 
-### `min(n: number|string|semver) : constraint`
+### `min(n: number|string|semver|date|time|datetime|duration) : constraint`
 
-Constrain a numeric, string or `semver` value to be at least the bound. See [bounds](#the-constraint-algebra).
+Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration), to be at least the bound. See [bounds](#the-constraint-algebra).
 
 Example: `integer & min(0)`
 
@@ -3767,9 +3875,9 @@ Hold the settled value to the admission trial of `c`, with an author-supplied fa
 
 Example: `must(min(1), "must be positive")`
 
-### `neq(...vals: number|string|semver) : constraint`
+### `neq(...vals: number|string|semver|date|time|datetime|duration) : constraint`
 
-Exclude the listed numeric, string or `semver` values. See [constraint atoms](#the-constraint-algebra).
+Exclude the listed numeric or string values, or values of a [scalar type](#scalar-types-semver-date-time-datetime-duration). See [constraint atoms](#the-constraint-algebra).
 
 Example: `string & neq("reserved")`
 
@@ -3883,7 +3991,7 @@ Example: `rest(number, {keys: "a"}) & {a: "x", b: 2}` → `{a:"x",b:2}`
 
 ### `semver(s?: string|semver) : semver`
 
-Read the text `s` as a `semver` value, by the committed grammar. With no argument, the `semver` **kind**. See [Scalar types](#scalar-types-semvers).
+Read the text `s` as a `semver` value, by the committed grammar. With no argument, the `semver` **kind**. See [Versions](#versions-semver).
 
 Example: `v: semver("1.2.3")` generates `"1.2.3"`, and `v: semver` is the kind
 
@@ -3923,6 +4031,12 @@ Example: `sum([2, 3])` → `5`
 The immediate parent type of `x`, structurally: a scalar's kind, a kind's parent, a container of its children's parents.
 
 Example: `super(1)` → `integer`, `super(integer)` → `number`, `super({a:1})` → `{a:integer}`
+
+### `time(s?: string|time) : time`
+
+Read the text `s` as a `time` value, an RFC 3339 `full-time`, which is the time of day it names, written in UTC. With no argument, the `time` **kind**. See [Times of day](#times-of-day-time].
+
+Example: `v: time("09:30:00+01:00")` generates `"08:30:00Z"`
 
 ### `translate(s: string, from: string, to?: string) : string`
 
@@ -4723,11 +4837,12 @@ $ echo 'a: sort([{k:1,v:"a"}, {k:1,v:"b"}, {k:0,v:"c"}], k, desc)' | aontu -c
 **Numbers and text have one order each.** Numbers compare through the
 exact comparator, never through binary64, so a bigdecimal and an
 integer in one bag order by their values. Text compares by code point.
-A [scalar type](#scalar-types-semvers) has an order of its own, so a bag
-of `semver` values sorts by precedence. A bag that mixes these, or that
-holds a boolean, a null or a container, has no order to be put in and is
-refused (`sort_domain`). A
-member with no key to order by is `sort_key`, for the reason
+A [scalar type](#scalar-types-semver-date-time-datetime-duration) has an order of its own, so a bag
+of `semver` values sorts by precedence, and a bag of `datetime` values
+by instant. A bag that mixes these, or that holds a boolean, a null or a
+container, has no order to be put in and is refused (`sort_domain`). So
+is a bag of durations two of which neither is the longer, as a month and
+30 days are. A member with no key to order by is `sort_key`, for the reason
 [`pick`](#projecting-fields-pick) refuses one: a shorter list is a
 different answer. A direction naming no direction is `sort_dir`.
 
@@ -4811,8 +4926,11 @@ comparator rather than through binary64: `0d9007199254740993` and
 A value that is not a bag is `aggregate_data`; a member that is not a
 number is `invalid-arg`, reported against the aggregate the author
 wrote rather than against the `add` inside it. `least` and `greatest`
-also take a bag of `semver` values, which they compare by precedence. A
-bag that mixes `semver` values with numbers is `invalid-arg`.
+also take a bag of values of one scalar type, which they compare by that
+type's order. A bag that mixes such values with numbers, or with values
+of another type, is `invalid-arg`. So is a bag of durations with no
+member at or below every other, for `least`, or at or above every
+other, for `greatest`.
 
 There is no `fold` combinator and will not be one: a fold takes a
 function, and this language has no user functions to give it. These
@@ -6006,43 +6124,50 @@ For the working recipes see
 with its checks, is [use-cases/12-relations](../use-cases/12-relations/).
 
 
-## Scalar types: `semver(s?)`
+## Scalar types: `semver` `date` `time` `datetime` `duration`
 
 A scalar type is a kind of its own whose values a grammar reads from
-text. `semver` is the first. Its values are versions by
-[Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html), read by
-the committed grammar `grammar/format/semver.abnf`.
+text. There are five:
 
-`semver(s)` makes a value from the text `s`. The call is the literal form
-of the kind, so canon writes the call back, and a value generates as its
-text:
+| Type | A value is | Its grammar |
+|------|------------|-------------|
+| `semver` | a version by Semantic Versioning 2.0.0 | `grammar/format/semver.abnf` |
+| `date` | a calendar date, RFC 3339's `full-date` | `grammar/format/date.abnf` |
+| `time` | a time of day, RFC 3339's `full-time` | `grammar/format/time/` |
+| `datetime` | an instant, RFC 3339's `date-time` | `grammar/format/date-time/` |
+| `duration` | a length of time, RFC 3339's `duration` | `grammar/format/duration.abnf` |
+
+Each type has a call of its own name, which makes a value from text.
+The call is the literal form of the kind, so canon writes the call
+back. A value generates as its canonical text, a JSON string:
 
 ```aontu
+due: date("2026-02-28")
+at: datetime("2026-02-28T09:30:00+01:00")
 v: semver("1.10.0-rc.1")
 ```
 
 ```json
-{ "v": "1.10.0-rc.1" }
+{ "at": "2026-02-28T08:30:00Z", "due": "2026-02-28", "v": "1.10.0-rc.1" }
 ```
 
 The call refuses text outside the grammar, written or computed, as
-`scalar_text`. `semver("01.2.3")` has a leading zero, and `semver("1.2")`
-has no patch number. An argument other than text is `func_arg`, and
-`semver` of a `semver` value is that value.
+`scalar_text`. An argument other than text is `func_arg`, and the call
+on a value of its own type answers that value.
 
-`semver` with no argument, or the bare word `semver`, is the **kind**:
-the set of all `semver` values. It sits directly under `any`, not under
-`string`. A string never becomes a `semver` value: `semver & "1.2.3"`
-refuses as `no_scalar_unify`, and `semver("1.2.3") & "1.2.3"` refuses as
-`scalar_kind`. `format("semver")` checks a string in data by the same
-grammar.
+The call with no argument, or the bare word, is the **kind**: the set
+of all the type's values. Each kind sits directly under `any`, not
+under `string`, and no two of them meet: `date & datetime` refuses as
+`scalar-type`. A string never becomes a value of a scalar type.
+`date & "2026-02-28"` refuses as `no_scalar_unify`, and
+`date("2026-02-28") & "2026-02-28"` refuses as `scalar_kind`. A string
+in data is checked by `format`, which reads the same grammar under the
+format's name: `format("semver")`, `format("date")`, `format("time")`,
+`format("date-time")` and `format("duration")`.
 
-Two `semver` values are equal when their text is equal, so
-`semver("1.2.3+a") & semver("1.2.3+b")` refuses as `scalar_value`. Their
-order is precedence, by section 11 of the specification. The numeric
-parts compare as numbers, a pre-release sits below its release, and the
-build metadata takes no part. The bounds, `sort`, `least` and `greatest`
-read this order:
+Two values of a type are equal when their canonical texts are equal,
+and two that differ refuse as `scalar_value`. Each type orders its
+values, and the bounds, `sort`, `least` and `greatest` read that order:
 
 ```aontu
 v: semver("1.10.0") & min(semver("1.9.0"))
@@ -6053,11 +6178,166 @@ top: greatest([semver("1.9.0") semver("1.10.0-rc.1") semver("1.10.0")])
 { "top": "1.10.0", "v": "1.10.0" }
 ```
 
-Two bounds at one precedence keep the text that sorts first, so a
-residual has one canonical form. The string constraints (`re`,
-`format`, `len`, a string bound, and `empty()`) admit no `semver` value,
-a kind of its own. `+`, `join` and the `replace` of an `emit` body read
-a `semver` value as its text, as they read a path.
+A bound of a type implies the type, and refuses a value of any other
+kind. Two bounds at one place in the order keep the text that sorts
+first, so a residual has one canonical form. A range is found empty
+when its ends cross, not when no value lies between them:
+`above(date("2026-01-01")) & below(date("2026-01-02"))` holds no date,
+and it waits for one rather than refusing. The string constraints
+(`re`, `format`, `len`, a string bound, and `empty()`) admit no value of
+a scalar type, and a call on text, such as `upper` or `split`, refuses
+one as `func_arg`. `+`, `join` and the `replace` of an `emit` body read
+a value as its text, as they read a path.
+
+`aontu jsonschema` writes a value as its text in `const`. It writes the
+kind as `"type": "string"` and records a loss, because JSON Schema has
+no such type. For a `date`, a `time`, a `datetime` and a `duration` the
+schema also names the format, which a validator checks only when it is
+asked to. A bound is dropped, with a recorded loss.
+
+### Versions: `semver`
+
+`semver(s)` reads a version by
+[Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
+`semver("01.2.3")` has a leading zero, and `semver("1.2")` has no patch
+number, so each is `scalar_text`. The canonical text is the text as
+written.
+
+Two versions are equal when their text is equal, so
+`semver("1.2.3+a") & semver("1.2.3+b")` refuses as `scalar_value`.
+Their order is precedence, by section 11 of the specification. The
+numeric parts compare as numbers, a pre-release sits below its release,
+and the build metadata takes no part. So two versions can share a place
+in the order and still differ.
+
+### Calendar dates: `date`
+
+`date(s)` reads RFC 3339's `full-date`: a year from `0000` to `9999`, a
+month, and a day that the month has in that year. `date("2024-02-29")`
+is a date, and `date("2025-02-29")` is `scalar_text`. The canonical text
+is the text as written, and two dates order by the calendar.
+
+### Times of day: `time`
+
+`time(s)` reads RFC 3339's `full-time`: hours, minutes and seconds, an
+optional fraction of a second, and an offset from UTC, which is `Z`,
+`+hh:mm` or `-hh:mm`. A `time` value is the time of day in UTC that the
+text names. The canonical text applies the offset, wrapping at
+midnight, and writes `Z`. A fraction loses its trailing zeros, and a
+fraction of zeros is dropped with its point:
+
+```aontu
+a: time("09:30:00.500+01:00")
+b: time("00:30:00+01:00")
+```
+
+```json
+{ "a": "08:30:00.5Z", "b": "23:30:00Z" }
+```
+
+So `time("09:30:00+01:00") & time("08:30:00Z")` is one value. Two times
+order by their time of day in UTC, from `00:00:00Z` to `23:59:60Z`. The
+grammar reads a leap second, second `60`, only in the last minute of a
+day in UTC, as RFC 3339 section 5.7 has it. A leap second sorts after
+every other second of its minute.
+
+### Instants: `datetime`
+
+`datetime(s)` reads RFC 3339's `date-time`: a `full-date` and a
+`full-time`, joined by `T`. A `datetime` value is an instant, and its
+canonical text is that instant in UTC. The offset is applied, carrying
+into the date, and `Z` is written. A fraction is written as a `time`
+writes it, and a `t` or a `z` in lower case is written upper case:
+
+```aontu
+a: datetime("2026-01-01T00:30:00+01:00")
+b: datetime("2026-12-31t23:59:60z")
+```
+
+```json
+{ "a": "2025-12-31T23:30:00Z", "b": "2026-12-31T23:59:60Z" }
+```
+
+Two `datetime` values order by instant. An instant whose date in UTC
+falls outside `0000-01-01` to `9999-12-31` has no canonical text. So
+`datetime("0000-01-01T00:30:00+01:00")` is `scalar_text`, though
+`format("date-time")` admits the string.
+
+### Lengths of time: `duration`
+
+`duration(s)` reads RFC 3339's `duration`, from its Appendix A: `P`,
+then years, months, and days, then `T` with hours, minutes, and
+seconds. A count of weeks stands alone. The grammar writes the units
+largest first, and skips no unit between the first and the last. So
+`duration("P1Y0M2D")` is a duration, and `duration("P1Y2D")` is
+`scalar_text`. A duration has no fraction and no sign, and the
+duration letters are read in either case and written upper case.
+
+A duration is a number of months and a number of seconds, as XML
+Schema 1.1 counts it. A year is 12 months, and a week is seven days. A
+day is 24 hours, an hour is 60 minutes, and a minute is 60 seconds. A
+month is no number of days, since months differ in length. So
+`duration("PT60M")` and `duration("PT1H")` are one value, and
+`duration("P1M") & duration("P30D")` refuses as `scalar_value`. The
+canonical text writes years and months from the months, and days,
+hours, minutes, and seconds from the seconds. It leaves out each unit
+that is zero where the grammar lets it, and writes no length at all as
+`PT0S`:
+
+```aontu
+a: duration("P1W")
+b: duration("PT36H")
+c: duration("P14M")
+d: duration("PT0H0M")
+```
+
+```json
+{ "a": "P7D", "b": "P1DT12H", "c": "P1Y2M", "d": "PT0S" }
+```
+
+One duration is at most another when it is not longer from the start
+of any month. The days that a run of months spans are counted over the
+Gregorian calendar's 400-year cycle, and a start later in a month gives
+the same answer. One duration is below another when it is at most the
+other, and shorter from the start of some month. A month spans 28 to 31
+days, so a month is above `P27D`, at least `P28D` and at most `P31D`.
+It is neither at most nor at least `P29D` or `P30D`. The order is
+partial, and each reader of the order treats a pair that it does not
+place in its own way:
+
+- A bound admits a value only when the order places the value inside
+  it, so `duration("P1M") & min(duration("P30D"))` refuses as
+  `constraint`.
+- Two lower bounds, or two upper bounds, that the order does not place
+  against each other are both kept. `min(duration("P1M")) &
+  min(duration("P30D"))` admits a duration at least as long as each.
+- A lower bound and an upper bound that the order does not place admit
+  nothing, and refuse as `constraint`.
+- `sort` refuses a bag that holds two values the order does not place,
+  as `sort_domain`.
+- `least` refuses a bag with no member at or below every other, and
+  `greatest` a bag with no member at or above every other, as
+  `invalid-arg`.
+
+```aontu
+a: duration("P1M") & min(duration("P28D")) & max(duration("P31D"))
+b: sort([duration("P1M") duration("PT36H") duration("P1W")])
+```
+
+```json
+{ "a": "P1M", "b": ["P1DT12H", "P7D", "P1M"] }
+```
+
+Two durations can be as long as each other from every start, and still
+differ: 400 years and 146097 days. Each is at most and at least the
+other, neither is below the other, and the two are not equal.
+
+A scalar type takes no [output option](#the-standard-options) but
+`custom`. Its value always generates its canonical text, so
+`semver("1.0.0-rc.1") & gen({ case:"upper" })` refuses as `gen_option`.
+A `custom` expression still writes the output:
+`semver("1.0.0-rc.1") & gen({ custom:upper(_) })` generates
+`"1.0.0-RC.1"`.
 
 
 ## Marks: `type` and `hide`
@@ -6454,6 +6734,7 @@ aontu: Gen: type({
   Boolean: close({ as: *"boolean"|"number"|"string" custom?:any })
   Null: close({ empty: *"keep"|"omit" custom?:any })
   Path: close({ form: *"verbatim"|"absolute"|"pointer"|"key" custom?:any })
+  Typed: close({ custom?:any })
   Map: close({
     keys: *"verbatim"|"camel"|"dot"|"kebab"|"pascal"|"path"|"snake"|"text"|"title"|"upper"
     empty: *"keep"|"omit"
@@ -6470,6 +6751,7 @@ aontu: Gen: type({
 | `boolean` | `Boolean` | [`as`](#booleans-as) |
 | `null` | `Null` | [`empty`](#empty-values) |
 | `path` | `Path` | [`form`](#addresses-form) |
+| a [scalar type](#scalar-types-semver-date-time-datetime-duration), such as `semver` | `Typed` | none |
 | `map` | `Map` | [`keys`](#map-keys), [`empty`](#empty-values) |
 | `list` | `List` | [`empty`](#empty-values) |
 
@@ -7762,6 +8044,14 @@ constraints, defaults, and open disjunctions. Rules:
   parentheses too, because `+` chains left to right and `1+(2+"a")` is
   `"12a"` where `1+2+"a"` is `"3a"`. So the canon reparses to the value
   it came from, and two such documents have two hashes.
+- **A default keeps the grouping of its operand.** `*` binds tighter than
+  every infix operator, so an operand whose rendering holds `&`, `|` or
+  `+` outside its brackets and strings takes parentheses: `x: *(1|2)`
+  canons as `{"x":*(1|2)}`, and `x: *1|2` as `{"x":*1|2}`. A default
+  that a meet has narrowed renders that meet without them, since the
+  text reads back as the same meet: `x: (*string) & len(3)` canons as
+  `{"x":*string&len(integer&min(3)&max(3))}`, and
+  `x: *(string & len(3))` as `{"x":*(string&len(integer&min(3)&max(3)))}`.
 - **A conjunction's terms render in one order whatever order they were
   met in**: by the rank the engine gives each kind of term, and terms of
   one rank in code-point order of their rendering. `number & match(…)`
@@ -8716,11 +9006,11 @@ as such. There is no new grammar: atoms are ordinary functions.
 
 | Atom | Band | Meaning |
 |------|------|---------|
-| `min(n: number\|string\|semver) : constraint` | A | value ≥ x (numeric, string with lexical order, or `semver` by precedence) |
-| `max(n: number\|string\|semver) : constraint` | A | value ≤ x |
-| `above(n: number\|string\|semver) : constraint` | A | value > x |
-| `below(n: number\|string\|semver) : constraint` | A | value < x |
-| `neq(...vals: number\|string\|semver) : constraint` | A | value is none of the listed scalars (leaf-aware) |
+| `min(n: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | A | value ≥ x (numeric, string with lexical order, or a scalar type by its own order) |
+| `max(n: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | A | value ≤ x |
+| `above(n: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | A | value > x |
+| `below(n: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | A | value < x |
+| `neq(...vals: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | A | value is none of the listed scalars (leaf-aware) |
 | `mulof(n: number) : constraint` | A | value is a whole multiple of n, a positive number (by the value each shows) |
 | `re(text p: string) : constraint` | A | string matches pattern p (unanchored, ECMA-262 syntax under `u`) |
 | `len(n: number\|constraint) : constraint` | A | length/count satisfies integer constraint c |
@@ -8771,7 +9061,7 @@ supertype `number`):
 String bounds (`min("a")`) use lexical code-point order and imply
 `string`. A scalar type's bounds (`min(semver("1.0.0"))`) use that
 type's own order and imply the type: see
-[Scalar types](#scalar-types-semvers). Mixing domains in one meet
+[Scalar types](#scalar-types-semver-date-time-datetime-duration). Mixing domains in one meet
 (`min(0) & min("a")`) is empty and yields nil.
 
 The definition's rules for the bounds are those of `Judge` in [`spec/Aontu/Admits.lean`](../spec/Aontu/Admits.lean), over the order of `Number` in [`spec/Aontu/Data.lean`](../spec/Aontu/Data.lean) and code-point order on strings; `mulof` reads the decimal a float shows; and the strict bounds sit under their closed ones, `above_le_min` and `beneath_le_max` in [`spec/Aontu/Order.lean`](../spec/Aontu/Order.lean).
@@ -9316,8 +9606,11 @@ the others:
 | `hex` | an even number of hexadecimal digits, in either case |
 
 One more name is `semver`, a version by Semantic Versioning 2.0.0, and
-its grammar is the one the [`semver` call](#scalar-types-semvers) reads.
-`format("semver")` checks a string, which stays a string.
+its grammar is the one the [`semver` call](#versions-semver) reads.
+`format("semver")` checks a string, which stays a string. So do
+`format("date")`, `format("time")`, `format("date-time")` and
+`format("duration")`, whose grammars the `date`, `time`, `datetime` and
+`duration` calls read: see [Scalar types](#scalar-types-semver-date-time-datetime-duration).
 
 Any other name refuses with `format_unknown`.
 

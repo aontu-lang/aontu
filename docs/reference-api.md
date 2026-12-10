@@ -74,6 +74,7 @@ Usage: aontu [options] [file]
        aontu agentsmd [--write <AGENTS.md>] [--depth <n>] <file>
        aontu fmt [-w|-l|--check|-d|--lint] [--marker <token>]
                  [--profile <file>] <file>...
+       aontu upgrade [-w|-l|--check|-d] <file>...
        aontu help [topic] [--format text|json]
        aontu explain <code> | --list [--format text|json]
        aontu init [dir]
@@ -94,9 +95,10 @@ admits), its shorthand `--include-root <dir>`, and
 `--text-ext <ext>[,<ext>]` (extensions an include additionally reads
 as text; repeatable, and a leading dot is optional). The last rides
 WITH the capability rather than beside it: both answer what an include
-may read. Five verbs take none of the three:
+may read. Six verbs take none of the three:
 [`help`](#aontu-help), [`explain`](#aontu-explain) and
 [`init`](#aontu-init), which read no document;
+[`upgrade`](#aontu-upgrade), which follows no include;
 [`lsp`](#aontu-lsp), which takes no arguments at all; and
 [the MCP server](#the-mcp-server), which confines with `--root <dir>`
 instead. [`fmt`](#aontu-fmt) takes all three, and they govern the
@@ -111,7 +113,7 @@ Three options bind a document's `$name` for the run
 binds each top-level key of a document of values and accepts a key no
 document reads. Every verb that evaluates a document takes them, an
 include reads them as its document does, and a package evaluates with
-none. `fmt`, `publish` and the package verbs refuse them. The REPL
+none. `fmt`, `upgrade`, `publish` and the package verbs refuse them. The REPL
 takes them when it starts, for every document of the session, and
 refuses none as unread, since no document is there yet to read it. A
 binding is refused, exit `2`, when no
@@ -171,8 +173,9 @@ The bare command, `vet`, `subsume`, `trim`, `relations`, `reaches`,
 `agentsmd` read their document operands so. `fmt` and the bare
 command's `--canon` write aontu source, so each refuses a data operand
 with the code `operand_data`, exit 2. `fmt` still formats a generator
-whose marker lines carry its aontu. The other verbs read their files
-as before. `template`, `trace`
+whose marker lines carry its aontu. `upgrade` reads only `.aontu`
+source, and refuses any other file, exit 2. The other verbs read their
+files as before. `template`, `trace`
 and `render` read a template. `breaking` and `model set` read a
 document as aontu source. `model set` writes its overlay as aontu
 text, so a data overlay could not be written back. `jsonschema
@@ -1599,6 +1602,14 @@ the name over it and for each message that spans it.
   walks maps and lists alone. The rows from `graph-label-in-a-default`
   on of [`test/spec/view.tsv`](../test/spec/view.tsv) hold both engines
   to it.
+- **An address its constraint refuses** is no value for a field. A path
+  value can hold a constraint, and one that refuses the address the
+  path spells writes nothing. So a field that holds one is
+  `unresolved_field`, as an open field is: under
+  `owner: path($.c) & len(9)`, `--label owner` labels the node by its
+  key, since `$.c` is three characters long. The rows
+  `graph-*-held-address-*` of [`test/spec/view.tsv`](../test/spec/view.tsv)
+  hold both engines to it.
 - Exit codes: `0` rendered or lossy, `1` a `--check` mismatch or lossy
   under `--strict`, `2` usage (an unknown kind or profile, a missing
   required option, `--max-rows` exceeded), `4` error (a document that
@@ -2791,6 +2802,85 @@ limits: { rps:100 burst:200 }
 
 The formatted text is the same document: `aontu hash` of the two
 agrees, and formatting the formatted text changes nothing.
+
+### `aontu upgrade`
+
+Brings a file to the engine's language: it gives each `%aontu` the
+file declares the engine's version, and a file that declares none gets
+one. What a version means is in the language reference,
+[The language version](reference-language.md#the-language-version-aontu).
+
+```
+aontu upgrade [-w|-l|--check|-d] <file>...
+aontu upgrade < in.aontu > out.aontu
+```
+
+| option | does |
+|---|---|
+| (none) | print the upgraded text; one file, or standard input |
+| `-w`, `--write` | rewrite each file in place, when it would change |
+| `-l`, `--list` | print the name of each file that would change |
+| `--check` | like `--list`, and exit 1 when any would: the CI gate |
+| `-d`, `--diff` | print a unified diff for each file that would change |
+
+- **The smallest edit.** The verb replaces each version string a
+  `%aontu` declares inside its own quotes, and the rest of the
+  declaration, its other fields among them, stays. A file that
+  declares none gets `%aontu = version: "x.y"`, on a line of its own:
+  after the comment block that opens the file, where a blank line or
+  the end of the file closes the block, and at the top otherwise. In a
+  file that's one map in braces, the declaration is the braces' first
+  entry. The line break is the file's own, so a file whose lines end
+  in a carriage return and a line feed keeps them. Nothing else
+  changes, so a file `aontu fmt --check` passes still passes once
+  upgraded, unless a longer version, `"0.77"` in place of `"0.5"`,
+  carries a map written on one line past 80 columns.
+- **A current file stays as it was.** A file that states the engine's
+  version prints unchanged, and `--write` doesn't rewrite it.
+- **It reads the file it's given and no other.** An include is a token
+  like any other and the verb doesn't follow it, since each file states
+  its own version, so `--trust` has nothing to confine. The verb
+  refuses it, as it refuses `--var` and `--format`.
+- **What it refuses.** A file that doesn't parse, a newer one
+  (`version_newer`), a malformed declaration (`version_form`), and a
+  file whose top level isn't a map (`version_place`) aren't upgraded:
+  the finding goes to standard error and the verb writes nothing. It
+  still does the other files given with it.
+- It reads only `.aontu` source, and refuses any other file, exit 2.
+- With no file it reads standard input; with several files it needs
+  `--write`, `--list`, `--check` or `--diff`, rather than print them as
+  one stream.
+- Exit codes: `0` upgraded or current, `1` a `--check` file would
+  change, `2` usage, `4` a file that isn't upgraded.
+
+A file that states an older version keeps the map's other fields.
+Write `worker.aontu`:
+
+<!-- test: scenario upgrade -->
+<!-- test: file worker.aontu -->
+```aontu
+%aontu = { version:"0.76" owner:"infra" }
+queue: "jobs"
+```
+
+<!-- test: run -->
+```sh
+$ aontu upgrade --check worker.aontu
+worker.aontu
+$ echo $?
+1
+$ aontu upgrade --diff worker.aontu
+--- a/worker.aontu
++++ b/worker.aontu
+@@ -1,2 +1,2 @@
+-%aontu = { version:"0.76" owner:"infra" }
++%aontu = { version:"0.77" owner:"infra" }
+ queue: "jobs"
+$ aontu upgrade --write worker.aontu
+$ aontu upgrade --check worker.aontu
+$ echo $?
+0
+```
 
 ### `aontu template`
 
@@ -4350,6 +4440,10 @@ format         // the source formatter (see `aontu fmt` above):
                // and FormatWith(src, FormatOptions{Lint, Template})
 unifiedDiff    // unifiedDiff(name, before, after): the diff `aontu fmt
                // --diff` prints; Go: aontu.UnifiedDiff
+upgrade        // a file in the engine's language (see `aontu upgrade`
+               // above): upgrade(src, {path?}) -> {verdict, text,
+               // changed} or {verdict, errors};
+               // Go: aontu.New().Upgrade(src)
 loadProfile    // a profile document -> {profile} or {errors}:
                // evaluated under the caller's include options, vetted
                // against aontu:profile as a settled value and met with
@@ -4445,6 +4539,7 @@ TypeScript option `exactNumbers`.
 | `Trace`        | `Trace(src string, opts *TraceOptions) TraceReport` | What wrote each line of a component tree (see [`aontu trace`](#aontu-trace)): `Trace` is one `TraceEntry` per stamped piece (`At`, `File`, `Node` and `Rule`), or `Errors`. `aontu.TraceTree(root Val) []TraceEntry` is the walk alone, over a value already unified. |
 | `LoadProfile`  | `LoadProfile(src string) (map[string]any, []VetFinding)` | A profile document, evaluated under this instance's include options, vetted against `aontu:profile` as a settled value and met with it so the defaults are filled: the profile `--profile <file>` hands to `template`, `fmt` and `trace`, or the findings that refused it. |
 | `Format`       | `Format(src string) FormatReport` | The source formatter (see [`aontu fmt`](#aontu-fmt)): the agreed form, or the findings that say why there is none. `FormatWith(src string, opts FormatOptions) FormatReport` is the same with the options: `Lint` fills the report's `Findings`, the style findings of `--lint`, and `Template` is the marker of a generator, formatted as the document it carries. `aontu.UnifiedDiff(name, before, after string) string` is the diff `--diff` prints. |
+| `Upgrade`      | `Upgrade(src string) SourceUpgradeReport` | A file in the engine's language (see [`aontu upgrade`](#aontu-upgrade)): the `Text` with each `%aontu` stating the engine's version, or one declared, and `Changed`; or the `Errors` that say why there is none. `a.File` names the file in a finding. |
 
 <!-- test: skip Go API sample; the API surface is pinned by the go/ test suite -->
 ```go

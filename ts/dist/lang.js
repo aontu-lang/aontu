@@ -472,6 +472,7 @@ let AontuJsonic = function AontuLang(jsonic) {
             err.meta = ctx.meta;
             throw err;
         }
+        (0, langversion_1.noteAnnotation)(val.peg.version);
     };
     const keyRefusalOf = (ktkn, _sep) => {
         // THE SENTINEL NAMESPACE IS THE ENGINE'S; it writes `export` here.

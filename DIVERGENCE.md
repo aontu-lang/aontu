@@ -143,6 +143,18 @@ the build rather than passing unremarked.
   differs, so `ts/test/parity.test.ts` cannot hold it, and the rows of
   `test/spec/version.tsv` do.
 
+- **How a parse hands `aontu upgrade` the versions it read.** Both
+  ports' `readAnnotation` note each version string it reads, and where
+  its token stands. TypeScript writes the note to a list that
+  `readingAnnotations` (`ts/src/langversion.ts`) holds open for one
+  parse, as the formatter's own sink is held; Go appends it to a list
+  the caller puts in the parse's metadata under `annotationMetaKey`
+  (`go/langversion.go`), as Go's other parse sinks travel, because a Go
+  parse may run beside another one. The place is a row and a column in
+  TypeScript and a byte offset in Go, as a value's source position is.
+  No member list differs, so `ts/test/parity.test.ts` cannot hold it,
+  and the rows of `test/spec/upgrade.tsv` do.
+
 ## Previously divergent, now fixed
 
 Kept because how each was closed is worth remembering.

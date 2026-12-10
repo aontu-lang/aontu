@@ -42,6 +42,8 @@ import { loadProfile } from './profile'
 import { desugarTemplate, resugarTemplate, markerFor } from './template'
 import { format, unifiedDiff } from './format'
 export type { LintFinding, FormatReport, FormatOptions } from './format'
+import { upgrade } from './upgrade'
+export type { SourceUpgradeReport, UpgradeOptions } from './upgrade'
 
 
 const VERSION = '0.77.0'
@@ -535,6 +537,9 @@ export {
   // document, and the unified diff `aontu fmt --diff` prints.
   format,
   unifiedDiff,
+
+  // A file brought to the engine's language: `aontu upgrade`.
+  upgrade,
 }
 
 

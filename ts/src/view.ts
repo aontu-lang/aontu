@@ -1610,10 +1610,11 @@ function fieldAt(root: any, at: string): any {
 
 // A node's field, as label text: the value of a scalar leaf at
 // `path.field`, taken as its canon for anything but a string. A value
-// the document leaves open is `unresolved_field` rather than an error.
+// the document leaves open is `unresolved_field` rather than an error,
+// and so is an address the constraint it holds refuses.
 function fieldOf(root: any, path: string, field: string): string | undefined {
   const v: any = fieldAt(root, path + '.' + field)
-  if (undefined === v) {
+  if (undefined === v || undefined !== v.heldBy?.refusalOf(v)) {
     return undefined
   }
   if ('string' === typeof v.peg) {

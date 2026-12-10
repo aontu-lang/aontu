@@ -10,7 +10,7 @@ import { genPlain } from './val/genwrite'
 import { exactNumberText, readExactNumber } from './val/numkind'
 import type { ExactNumber } from './val/numkind'
 import { cmpScaled, scaledOfShown } from './val/numcmp'
-import { nofCounts, pendingNof } from './val/ConstraintVal'
+import { nofCounts, pendingNof, sideBounds } from './val/ConstraintVal'
 import { recordLayers, unionRecords } from './rider'
 import { cmpCodePoint } from './keyorder'
 import { exactJSON } from './exactjson'
@@ -142,6 +142,22 @@ function loseTextKind(ctx: Ctx, path: string[], name: string) {
   lose(ctx, path, name,
     'a ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
     ' type; the schema says "string" and admits any string here')
+}
+
+
+// A value of a scalar type is its text, in the format JSON Schema names
+// for the type's grammar where it names one.
+function typedKind(ctx: Ctx, path: string[], name: string): any {
+  const format = (typeOfKind(name) as any).grammar
+  if (!isDefinedFormat(format)) {
+    loseTextKind(ctx, path, name)
+    return { type: 'string' }
+  }
+  lose(ctx, path, name,
+    'a ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
+    ' type; the schema says "string" in the format "' + format + '", which JSON Schema ' +
+    '2020-12 asserts only where a validator is asked to, so it may admit any string here')
+  return { type: 'string', format }
 }
 
 
@@ -351,15 +367,14 @@ function fromConstraint(ctx: Ctx, path: string[], c: any, bag?: 'map' | 'list' |
     out.type = 'number'
   }
   else if (null != c.domain) {
-    out.type = 'string'
-    loseTextKind(ctx, path, c.domain)
+    Object.assign(out, typedKind(ctx, path, c.domain))
   }
 
-  if (null != c.lo) {
-    boundOut(ctx, path, out, c.lo, true)
+  for (const b of sideBounds(c, true)) {
+    boundOut(ctx, path, out, b, true)
   }
-  if (null != c.hi) {
-    boundOut(ctx, path, out, c.hi, false)
+  for (const b of sideBounds(c, false)) {
+    boundOut(ctx, path, out, b, false)
   }
 
   // `neq(1,2)` is "not one of these", which is exactly `not: {enum}`.
@@ -976,8 +991,7 @@ function fitsKind(kind: string, json: any): boolean {
 // The schema of a literal's kind: what a bare `*x` admits beside x.
 function kindOfLiteral(ctx: Ctx, path: string[], v: any): any {
   if (true === v.isTyped) {
-    loseTextKind(ctx, path, v.kind.name)
-    return { type: 'string' }
+    return typedKind(ctx, path, v.kind.name)
   }
   const t = scalarType(v)
   loseLeafKind(ctx, path, v.isBigDecimal ? 'BigDecimal' : v.isBigInteger ? 'BigInteger' :
@@ -1077,10 +1091,13 @@ function fromValInner(ctx: Ctx, path: string[], v: any): any {
 
   if (true === v.isScalarKind) {
     const typed = typeOfKind(v.peg)
-    const t = undefined === typed ? KIND_TYPE[v.peg?.name] : 'string'
+    if (undefined !== typed) {
+      return typedKind(ctx, path, typed.name)
+    }
+    const t = KIND_TYPE[v.peg?.name]
     loseLeafKind(ctx, path, v.peg?.name, t)
-    if ('Path' === v.peg?.name || undefined !== typed) {
-      loseTextKind(ctx, path, typed?.name ?? 'path')
+    if ('Path' === v.peg?.name) {
+      loseTextKind(ctx, path, 'path')
     }
     // `string` refuses "", and `string & empty()` does not.
     return String === v.peg && true !== v.emptyOk ?

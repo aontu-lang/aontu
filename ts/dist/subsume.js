@@ -180,7 +180,8 @@ function probes(g, s) {
     const ends = [];
     const rs = [g, s].filter((v) => true === v?.isConstraint);
     for (const r of rs) {
-        for (const v of [r.lo?.v, r.hi?.v, ...r.neqs].filter((v) => null != v)) {
+        for (const v of [...(0, ConstraintVal_1.sideBounds)(r, true), ...(0, ConstraintVal_1.sideBounds)(r, false)].map((b) => b.v)
+            .concat(r.neqs)) {
             if (true === v.isTyped) {
                 typed.push(v);
             }

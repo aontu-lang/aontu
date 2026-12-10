@@ -9,6 +9,7 @@ import { cmpCodePoint } from './keyorder'
 import { riderText } from './rider'
 import { relateText } from './val/PathVal'
 import { mayBag } from './val/CloseFuncVal'
+import { prefText } from './val/PrefVal'
 
 
 type HMarks = {
@@ -59,7 +60,7 @@ function render(v: any, inh: HMarks): string {
     s = relateText(v) + s
   }
   else if (true === v.isPref) {
-    s = '*' + render(v.peg, inner)
+    s = prefText(v, (peg) => render(peg, inner))
   }
   else if (true === v.isConjunct || true === v.isDisjunct) {
     s = junctionText(v, true === v.isConjunct ? '&' : '|', inner)

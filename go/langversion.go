@@ -25,6 +25,15 @@ const (
 	formNotMinor  = `the version must be a major and a minor release, "x.y"`
 )
 
+// annotationNote is a version string a parse read, for Upgrade.
+type annotationNote struct {
+	at      int
+	src     string
+	version string
+}
+
+const annotationMetaKey = reservedKeyPrefix + "annotations"
+
 // The engine's language: its release's major and minor.
 func engineVersion() string {
 	major, rest, _ := strings.Cut(VERSION, ".")

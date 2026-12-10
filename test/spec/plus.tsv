@@ -72,3 +72,23 @@ plus-hcanon-choice-left	hcanon	x: ("a" | "b") + "z"	{"x":("a"|"b")+"z"}
 plus-hcanon-default-right	hcanon	x: "z" + (*"a" | string)	{"x":"z"+(*"a"|string)}
 plus-hcanon-kind-meet	hcanon	x: "a" + (string & empty())	{"x":"a"+(string&empty())}
 plus-hcanon-sum-right	hcanon	x: 1 + (2 + $.z)\nz: string	{"x":1+(2+$.z),"z":string}
+# A meet inside an operand is written as a meet is anywhere, flattened and
+# in canon order, in both engines (ruling 126).
+plus-canon-meet-of-three	canon	x: "a" + (string & re("a") & re("b"))	{"x":"a"+(re("a")&re("b")&string)}
+plus-canon-meet-of-three-left	canon	x: (string & re("a") & re("b")) + "a"	{"x":(re("a")&re("b")&string)+"a"}
+plus-canon-meet-of-three-beside-a-path	canon	x: $.z + ("b" & string & re("b"))\nz: string	{"x":$.z+(re("b")&"b"&string),"z":string}
+plus-hash-meet-of-three	hash	x: "a" + (string & re("a") & re("b"))	aon1-P79sXi8bF-Hyk_po8NnGAm0p1Gb1AHhq2gDLQyByHaM
+plus-hash-meet-of-three-beside-a-path	hash	x: $.z + ("b" & string & re("b"))\nz: string	aon1-hEYLCdMEGLUoPZnlJLsnQRji-2l44MIHblD8HwO46h8
+plus-hcanon-meet-of-three	hcanon	x: "a" + (string & re("a") & re("b"))	{"x":"a"+(re("a")&re("b")&string)}
+plus-canon-meet-of-three-in-a-call	canon	x: "a" + deprecate(string & re("a") & re("b"))	{"x":"a"+deprecate(re("a")&re("b")&string)}
+# A rider inside an operand is written once: the meet takes it on a copy
+# of the term it lands on, and keeps the term as written (ruling 126).
+plus-canon-rider-once	canon	x: (string & gen({case: "upper"})) + "a"	{"x":(string&gen({"case":"upper"}))+"a"}
+plus-canon-rider-once-right	canon	x: "a" + (string & gen({case: "upper"}))	{"x":"a"+(string&gen({"case":"upper"}))}
+plus-canon-meta-once	canon	x: (string & meta(any, {a: 1})) + "a"	{"x":(meta(any,{"a":1})&string)+"a"}
+plus-canon-meta-on-a-map-once	canon	x: ({a: 1} & meta(any, {k: 1})) + "a"	{"x":(meta(any,{"k":1})&{"a":1})+"a"}
+plus-canon-deprecation-once	canon	x: (string & deprecate(any, {msg: "m"})) + "a"	{"x":(deprecate(any,{"msg":"m"})&string)+"a"}
+plus-canon-graph-atom-once	canon	x: (string & acyclic()) + "a"	{"x":(acyclic()&string)+"a"}
+plus-canon-rider-once-in-a-call	canon	x: "a" + deprecate(string & gen({case: "upper"}))	{"x":"a"+deprecate(string&gen({"case":"upper"}))}
+plus-hash-rider-once	hash	x: (string & gen({case: "upper"})) + "a"	aon1-BQSue3f6l4_fZAjUR0t-XGJYc8BDTTwZ5VOOdKlrsr8
+plus-hcanon-rider-once	hcanon	x: (string & gen({case: "upper"})) + "a"	{"x":(string&gen({"case":"upper"}))+"a"}

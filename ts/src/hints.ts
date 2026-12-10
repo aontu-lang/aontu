@@ -255,6 +255,7 @@ const hints: Record<string, string> = {
   include_operand: 'An @ include loads the source its string names, and THE STRING IS ALL\n@ TAKES: what follows it meets or joins the loaded value, so\n`@"b.aontu" | 3` is `(@"b.aontu") | 3`. Anything else straight after\n@ -- a parenthesis, a number, a map, or nothing -- is refused where it\nstands, so a path is written as the string itself.\n \nExamples:\n  a:@"b.aontu"         -> {..}  # the source b.aontu;\n  a:@"b.aontu" & {x:1} -> {..}  # ... met with what follows it;\n  a:@("b.aontu")       -> nil   # but a parenthesis is not a string;\n  a:@3                 -> nil   # ... and nor is a number.',
   version_newer: 'This file states a language version newer than this engine. A file\nnames the version of the language it is written in, as\n%aontu = { version: "x.y" }, and an engine reads a file of its own\nversion or an older one. Run the file with an engine of that version\nor later, or, if the file is written in this engine\'s language, state\nthis engine\'s version.\n \nExamples:\n  %aontu = { version: "0.75" } -> {}   # An older version is read;\n  %aontu = { version: "99.0" } -> nil  # ... a newer one is refused.',
   version_form: 'A file states the version of the language it is written in as\n%aontu = { version: "x.y" }: a map written in the file, whose version\nis a string naming a major and a minor release. Other fields are\nallowed and ignored, and a file that states no version is read as\nversion 0.77.\n \nExamples:\n  %aontu = { version: "0.77" }   -> {}   # A minor release;\n  %aontu = { version: "0.77.1" } -> nil  # ... not a full release;\n  %aontu = { version: 0.77 }     -> nil  # ... and not a number.',
+  version_place: '`aontu upgrade` declares a file\'s version with %aontu, which only a\nmap can hold. This file\'s top level is a list, a single value or an\nexpression, so a declaration would change what the file holds, and\nnothing was written. The file still reads as this engine\'s language,\nas every file that states no version does. To state a version, put\nthe content under a key, so that the top level is a map.',
 
   func_arity: 'This function was called with the wrong number of arguments:\n{func} takes {want}, but was given {got}.\n \nExamples:\n  upper(\"a\")     -> \"A\"  # One argument, which is what upper takes;\n  upper(\"a\",\"b\") -> nil  # ... so two is a mistake in the source;\n  key()          -> \"\"   # key takes none, or one level count;\n  neq(1,2,3)     -> neq  # ... and neq takes one or more exclusions.',
   func_arg: 'This argument does not fit the function\'s signature:\n \n  {sig}\n  argument {argn} (`{arg}`) was `{got}`.\n \nThe signature is the declared call surface (one line per builtin,\ntest/spec/signature.tsv); an argument slot admits a concrete value\nof its declared kind, `number` admitting every numeric leaf and\n`string` admitting a path.\n \nExamples:\n  upper("a")     -> "A"    # A string fits upper(s: string|number);\n  upper(1)       -> 1      # ... and so does a number;\n  upper(true)    -> nil    # ... but a boolean fits neither word;\n  add([1],2)     -> nil    # ... and a list is no operand.',
@@ -475,11 +476,13 @@ const hints: Record<string, string> = {
     '  sort([[9],[8]], 0)       -> [[8],[9]]      # A list child takes an index.',
 
   sort_domain:
-    'This bag cannot be ordered: `{member}`. There are two orders and no\n' +
-    'third -- text by code point, numbers by the exact comparator -- so a\n' +
-    'bag that mixes them, or holds a boolean, a null or a container, has\n' +
-    'no order to be put in. Project a field that is all one kind, or\n' +
-    'filter the bag first.\n' +
+    'This bag cannot be ordered: `{member}`. Text sorts by code point,\n' +
+    'numbers by the exact comparator and the values of a scalar type by\n' +
+    'its own order, so a bag that mixes them, or holds a boolean, a null\n' +
+    'or a container, has no order to be put in, and nor has a bag of\n' +
+    'durations two of which neither is the longer, as a month and 30\n' +
+    'days are. Project a field that is all one kind, or filter the bag\n' +
+    'first.\n' +
     ' \n' +
     'Examples:\n' +
     '  sort([3,1,2])            -> [1,2,3]      # All numbers;\n' +
@@ -1052,6 +1055,7 @@ const codeClasses: Record<string, string> = {
   include_operand: 'parse',
   version_newer: 'parse',
   version_form: 'parse',
+  version_place: 'parse',
 
   // G3 -- the subsumption query's report vocabulary (class compat):
   // the compat_* codes are its findings, the sub_* codes its undecided

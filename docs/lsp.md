@@ -102,7 +102,7 @@ bold, then the text its `description` keys hold, under the kind.
 
 The kind is one word, the same in both servers: the value's own kind
 (`integer`, `float`, `string`, `boolean`, `null`, `path`, `semver`,
-`map`, `list`, and so on), `type` for a kind such as `string`,
+`date`, `time`, `datetime`, `duration`, `map`, `list`, and so on), `type` for a kind such as `string`,
 `constraint`, `reference` for a reference not yet resolved, `recurse`
 for a recursive position, `disjunct` for alternatives, `pref` for a
 default, `function` for a call that waits on its arguments, `any`, and

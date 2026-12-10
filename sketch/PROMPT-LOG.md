@@ -3249,3 +3249,18 @@ ST1 is built in both engines: `semver` is the first scalar type, and a value gen
 By ruling 122, LV2's table of translations stays empty until a change of meaning after 0.77, and its reading lands with its first entry. How should the rest of part 9 (language versions) go?
 → Build LV3 to LV5 now (Recommended)
 ```
+
+## 2026-12-10 18:57:14 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+LV4, the rule for a change of meaning (ruling 129), as written in docs/contributing/language-changes.md: when an engine is fixed to answer as the Lean definition already says, is that a defect fix (no entry in the version table, no version change), not a change of meaning?
+→ Defect fix (Recommended)
+ST2, offsets in datetime and time: should a value be stored as its instant in UTC, so datetime("2024-03-01T00:30:00+01:00") is datetime("2024-02-29T23:30:00Z") and two spellings of one instant are one value?
+→ Instant in UTC (Recommended)
+ST2, what a duration is: should it be XML Schema 1.1's months-and-seconds value, so PT60M is PT1H, P1W is P7D and P1D is PT24H, while P1M and P30D stay two values?
+→ Months and seconds (Recommended)
+ST2, how durations are ordered: should one duration count as at most another when it is no longer from the start of any month, counted exactly over the 400-year calendar cycle?
+→ Every start (Recommended)
+```

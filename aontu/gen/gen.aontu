@@ -19,6 +19,7 @@ aontu: Gen: type({
   Boolean: close({ as: *"boolean"|"number"|"string" custom?:any })
   Null: close({ empty: *"keep"|"omit" custom?:any })
   Path: close({ form: *"verbatim"|"absolute"|"pointer"|"key" custom?:any })
+  Typed: close({ custom?:any })
   Map: close({
     keys: *"verbatim"|"camel"|"dot"|"kebab"|"pascal"|"path"|"snake"|"text"|"title"|"upper"
     empty: *"keep"|"omit"

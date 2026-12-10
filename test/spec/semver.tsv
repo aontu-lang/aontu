@@ -14,7 +14,8 @@
 # identifiers below alphanumeric ones, a longer set of identifiers above a
 # prefix of it. Of two bounds of equal precedence canon keeps the first
 # by code point, and `sort`, `least` and `greatest` keep the first written
-# of two such values. A value generates as its text.
+# of two such values. A value generates as its text, and takes no output
+# option but `custom`.
 #
 # Every expectation is the answer both engines gave, and agreed on, over
 # these rows (AGENTS.md).
@@ -142,7 +143,18 @@ gen-join	gens	v: join([semver("1.2.3"), semver("2.0.0")], ",")	{"v":"1.2.3,2.0.0
 gen-plus	gens	v: "v" + semver("1.2.3")	{"v":"v1.2.3"}
 gen-yaml-body	gens	o: emit([{v: semver("1.2.3")}], {match: {v: semver}, replace: {V: .v}, body: ["version: V"]})	{"o":["version: 1.2.3"]}
 gen-toml-body	gens	o: emit([{v: semver("1.2.3")}], {match: {v: semver}, replace: {V: .v}, body: ["version = 'V'"]})	{"o":["version = '1.2.3'"]}
-gen-case	gens	v: semver("1.0.0-rc.1") & gen({case: "upper"})	{"v":"1.0.0-RC.1"}
+# A scalar type takes no output option but `custom` (ruling 128), so a
+# value writes its canonical text: a string's `case` is `gen_option` on a
+# value, on the kind and beside a bound, as another type's option is.
+gen-case	errc	v: semver("1.0.0-rc.1") & gen({case: "upper"})	gen_option
+gen-custom	gens	v: semver("1.0.0-rc.1") & gen({custom: upper(_)})	{"v":"1.0.0-RC.1"}
+gen-option-of-a-path	errc	v: semver("1.0.0-rc.1") & gen({form: "key"})	gen_option
+gen-kind-case	errc	v: semver & gen({case: "upper"})	gen_option
+gen-kind-custom	gens	v: semver & gen({custom: upper(_)}), v: semver("1.0.0-rc.1")	{"v":"1.0.0-RC.1"}
+gen-kind-option-of-a-path	errc	v: semver & gen({form: "key"})	gen_option
+gen-bound-case	errc	v: min(semver("1.0.0")) & gen({case: "upper"}), v: semver("1.2.0-rc.1")	gen_option
+gen-bound-custom	gens	v: min(semver("1.0.0")) & gen({custom: upper(_)}), v: semver("1.2.0-rc.1")	{"v":"1.2.0-RC.1"}
+gen-bound-option-of-a-number	errc	v: min(semver("1.0.0")) & gen({significant: 2}), v: semver("1.2.0")	gen_option
 
 # --- Canon, format, vet, export --------------------------------------
 fmt-call	fmt	v:semver("1.2.3")	v: semver("1.2.3")\n

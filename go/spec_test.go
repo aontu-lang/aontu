@@ -356,6 +356,39 @@ func TestSpec(t *testing.T) {
 							src, expect, got)
 					}
 
+				case "upgrade":
+					// A file brought to the engine's language (LV3): the
+					// text is what `aontu upgrade` writes, it is a fixed
+					// point, and a source fmt leaves as it is, fmt leaves
+					// as it is once upgraded. Mirrors the upgrade mode of
+					// ts/test/spec.test.ts.
+					report := a.Upgrade(src)
+					if "upgraded" != report.Verdict {
+						t.Fatalf("does not upgrade: %v\n src: %q", report.Errors, src)
+					}
+					if report.Text != expect || report.Changed != (src != expect) {
+						t.Fatalf("upgrade mismatch\n src:  %q\n want: %q\n got:  %q (changed %v)",
+							src, expect, report.Text, report.Changed)
+					}
+					if again := a.Upgrade(expect); again.Text != expect || again.Changed {
+						t.Fatalf("not a fixed point\n want: %q\n got:  %q", expect, again.Text)
+					}
+					if f := a.Format(src); f.Text == src {
+						if g := a.Format(expect); g.Text != expect {
+							t.Fatalf("fmt --check fails once upgraded\n src:  %q\n text: %q", src, expect)
+						}
+					}
+
+				case "upgrade-refuse":
+					report := a.Upgrade(src)
+					codes := make([]string, 0, len(report.Errors))
+					for _, f := range report.Errors {
+						codes = append(codes, f.Code)
+					}
+					if got := report.Verdict + ":" + strings.Join(codes, ","); got != expect {
+						t.Fatalf("upgrade refusal\n src:  %q\n want: %q\n got:  %q", src, expect, got)
+					}
+
 				case "fmt-lint":
 					report := a.FormatWith(src, FormatOptions{Lint: true})
 					if "formatted" != report.Verdict {

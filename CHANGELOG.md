@@ -8,6 +8,153 @@ each change affects.
 
 ## Unreleased
 
+### `aontu upgrade`: a file in the engine's language
+
+LV3 of the language refinement plan, by ruling 129, in both ports.
+`aontu upgrade [-w|-l|--check|-d] <file>...` brings a file to the
+engine's language. Each `%aontu` the file declares is given the engine's
+version, inside the quotes it was written in, and the map's other fields
+stay (ruling 120). A file that declares none gets
+`%aontu = version: "0.77"`, on a line of its own after the comment block
+that opens the file, or as the first entry of a file that is one map in
+braces, in the file's own line breaks. Nothing else changes, so a file
+`aontu fmt --check` passes still passes, unless a longer version,
+`"0.77"` in place of `"0.5"`, carries a map written on one line past 80
+columns. A file that states the engine's version is left alone. A newer
+file is refused as `version_newer` and a malformed declaration as
+`version_form`, as the engine refuses them, and nothing is written. A
+file whose top level is not a map can hold no declaration, and is
+refused with the new code `version_place`, class `parse`. Includes are
+not followed, since each file states its own version. The options are
+`fmt`'s and mean what they mean there; the verb takes no `--trust`,
+`--var` or `--format`, and refuses them. With LV2's table empty,
+rewriting forms is the identity, and it lands with the table's first
+entry. The library is `upgrade(src, {path?})` in TypeScript and
+`(*Aontu).Upgrade` in Go, both answering `{verdict, text, changed}` or
+the findings. Found on the way: Go's `aontu fmt` answered a document
+nested past twice the depth budget with the formatter's own message,
+where TypeScript refuses it at the parse as `max_depth`; Go now refuses
+it at the parse too. Rows: `test/spec/upgrade.tsv`, under the new modes
+`upgrade` and `upgrade-refuse`, and the twin CLI tests in
+`ts/test/cli.test.ts` and `go/cmd/aontu/upgrade_test.go`. How a parse
+hands the command the versions it read differs in shape between the
+ports, and is registered in `DIVERGENCE.md`.
+
+### The rule for a change of meaning, and the pages on versions
+
+LV4 and LV5 of the language refinement plan, by ruling 129.
+`docs/contributing/language-changes.md` states the rule for a change of
+meaning: it lands with its entry in the table of translations, shared
+rows for the old and the new reading, and a line here, and the first
+one after 0.77 brings the table's reading with it and brings ADR-080,
+whether canon is taken before or after a translation, to a ruling. The
+language reference's paragraph on `%aontu` is a section of its own:
+what a file states, the baseline, a newer file refused, the three
+codes, and `aontu upgrade`. The API reference documents the verb,
+`docs/how-to/upgrade-a-file.md` is the how-to, listed in the how-to
+index and `docs/index.md`, and the guide for CUE users has the row
+that compares the two: CUE states a module's language version in
+`module.cue`, and aontu states it in each file.
+
+### A scalar type takes no output options
+
+Ruling 128 of the language refinement plan, in both ports, as decision
+138 of the definition has it. Every scalar type of the registry takes
+one family of output options, `Typed` in the bundled model `aontu:gen`,
+which holds `custom` alone. The family is chosen from the registry
+(`genFamily` in `ts/src/genrec.ts`, `go/genrec.go`), so a type the
+registry gains later takes it too. A scalar value always generates its
+canonical text, so `semver("1.0.0-rc.1") & gen({case: "upper"})` is
+`gen_option`, on the kind `semver` and beside a bound such as
+`min(semver("1.0.0"))` too. The refusal names the type `typed` and the
+options `{"custom"?:any}`. A `custom` expression still writes the
+output: `semver("1.0.0-rc.1") & gen({custom: upper(_)})` generates
+`"1.0.0-RC.1"`. Rows: `gen-*` of `test/spec/semver.tsv`, where
+`gen-case` moves from `"1.0.0-RC.1"` to `gen_option`.
+
+### A default keeps the grouping of its operand in canon
+
+Ruling 126 of the language refinement plan, findings 25 to 29 of its
+handover, in both ports. A default's canon groups an operand
+whose canon writes `&`, `|` or `+` outside its brackets and strings, as
+ruling 124 groups an operand of `+`, since every infix operator binds
+looser than the prefix `*` (`prefText` in `ts/src/val/PrefVal.ts` and
+`go/pref.go`, which the hash form and `model get` share). So
+`x: *(1|2)` writes `*(1|2)` and no longer shares a canon and a hash with
+`x: *1|2`, nor does `x: *(string & len(3))` with `x: (*string) & len(3)`.
+A default a meet has narrowed reads back as that meet, so its `&` stands
+and only a document whose canon was ambiguous gets a new canon and hash.
+Go writes a meet held in a `+` operand, or in a call that waits, flattened
+and in canon order, as TypeScript does: its meet keeps the terms it
+normalises, so `x: "a" + (string & re("a") & re("b"))` canons as
+`"a"+(re("a")&re("b")&string)` in both and the hashes agree. A rider in
+such a meet is written once: the meet gives it to a copy of the term it
+lands on and keeps the term as written, so
+`x: (string & gen({case: "upper"})) + "a"` writes one `gen(...)`, as
+`meta()`, `deprecate()` and `acyclic()` write one each. A view's label
+and group read the constraint a path value holds, so an address the
+constraint refuses leaves its node `unresolved_field`, as
+`owner: string & len(9)` does. TypeScript's `file()`, as every
+component's call, takes a string or a map for its spec, as Go's does
+(`resolve` in `ts/src/val/CmpFuncVal.ts`): a path value, held to a
+constraint or not, and a `semver` value are `invalid-arg` at the spec,
+where TypeScript took `file(path($.y))` as a file named `$.y`. Rows:
+`pref-canon-*`, `pref-hash-*`, `pref-hcanon-*` and `pref-query-*` of
+`test/spec/pref.tsv`, `plus-*-meet-of-three*` and `plus-*-once*` of
+`test/spec/plus.tsv`, `graph-*-held-address-*` of
+`test/spec/view.tsv`, and `cmp-spec-*`, `cmp-folder-spec-path` and
+`cmp-name-path` of `test/spec/cmp.tsv`. Three stored rows move with
+the grouping: the canon of `edge-pref-of-disjunct` in
+`test/spec/edge.tsv` to `*(1|2)`, the canon of
+`reference-carries-a-constraint-in-a-default` in `test/spec/types.tsv`
+to `*(constraint&min(1))`, and the hash form of
+`hcanon-relate-copied-member-anywhere` in `test/spec/hcanon.tsv` to
+`*(relate()&path($.a))|path`, a default of a link where
+`*relate()&path($.a)` reads back as a default of `relate()` met with
+the path.
+
+### Dates, times and durations are scalar types
+
+ST2 of the language refinement plan, in both ports. `date`, `time`,
+`datetime` and `duration` join `semver` in the scalar type registry
+(`ts/src/scalartype.ts`, `go/scalartype.go`), each read by its RFC 3339
+grammar under `grammar/format/`: `full-date`, `full-time`, `date-time`,
+and the `duration` of Appendix A. `date("2026-02-28")` makes a value,
+and canon writes the call back. Text the grammar refuses is
+`scalar_text` at the call, written or computed, and so is a `datetime`
+whose instant in UTC falls outside the years 0000 to 9999. The bare
+words, and the calls with no argument, are four kinds, in every file
+whatever version it states. No two of them meet, and no string becomes
+one: `date & "2026-02-28"` is `no_scalar_unify`, and a string in data is
+checked by `format("date")`, `format("time")`, `format("date-time")`
+or `format("duration")`, which keep JSON Schema's names. A value
+generates as its canonical text. A `date` keeps its text. A `time` and
+a `datetime` are written in UTC with `Z`, the offset applied, so
+`datetime("2026-01-01T00:30:00+01:00")` is
+`datetime("2025-12-31T23:30:00Z")`. A fraction loses its trailing zeros,
+a letter in lower case is written upper case, and a leap second is
+kept. A `duration` is a number of months and a number of seconds, as
+XML Schema 1.1 counts it, so `PT60M` is `PT1H` and `P1W` is `P7D`, but
+`P1M` is not `P30D`; canon writes it with each zero unit left out where
+the grammar lets it, and no length at all as `PT0S`. Two values are
+equal when their canonical texts are. Dates, times and instants order
+by time. A duration is at most another when it is not longer from the
+start of any month, counted over the 400-year cycle, an order that
+leaves a month and 30 days unplaced. A bound admits only what the order
+places inside it, and keeps every lower or upper bound it cannot place
+against another; `sort` refuses a pair it cannot place as
+`sort_domain`, whose hint now names a scalar type's order, and `least`
+and `greatest` refuse a bag with no extreme as `invalid-arg`. `+` and
+`join` read a value as its text, and a call on text, such as `upper`,
+refuses one as `func_arg`. `aontu jsonschema` writes a kind as a
+string in its format, `date`, `time`, `date-time` or `duration`, and
+records the loss. Hover names a value's kind. The four published
+grammars, the editor grammars, the grammar card and both language
+servers' function lists name them, and the four calls join
+`test/spec/signature.tsv`, with the bounds, `neq`, `least` and
+`greatest` taking their values. Rows: `test/spec/date.tsv`, `time.tsv`,
+`datetime.tsv` and `duration.tsv`.
+
 ### The definition holds a scalar type, and `semver`
 
 ST1 and ST3 of the language refinement plan, in the definition.
