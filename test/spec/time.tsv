@@ -69,6 +69,7 @@ value-not-datetime	errc	v: time("12:00:00Z") & datetime("2026-01-01T12:00:00Z")	
 string-meets-kind	errc	v: time & "12:00:00Z"	no_scalar_unify
 format-checks-a-string	gens	v: "12:00:00+01:00" & format("time")	{"v":"12:00:00+01:00"}
 format-refuses-a-string	errc	v: "12:00:00" & format("time")	parse_failed
+format-bare-word-is-the-kind	errc	v: "12:00:00Z" & format(time)	invalid-arg
 
 # --- Equality and order ------------------------------------------------
 equal-by-time-of-day	gens	v: time("12:00:00Z") & time("13:00:00+01:00")	{"v":"12:00:00Z"}

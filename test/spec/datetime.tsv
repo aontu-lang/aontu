@@ -77,6 +77,7 @@ kind-not-duration	errc	v: datetime & duration	scalar-type
 string-meets-kind	errc	v: datetime & "2026-01-01T12:00:00Z"	no_scalar_unify
 format-checks-a-string	gens	v: "2026-01-01T12:00:00+05:30" & format("date-time")	{"v":"2026-01-01T12:00:00+05:30"}
 format-refuses-a-string	errc	v: "2026-01-01 12:00:00Z" & format("date-time")	parse_failed
+format-bare-name-is-text	gens	v: "2026-01-01T00:00:00Z" & format(date-time)	{"v":"2026-01-01T00:00:00Z"}
 format-has-no-datetime	errc	v: "2026-01-01T12:00:00Z" & format("datetime")	format_unknown
 
 # --- Equality and order ------------------------------------------------

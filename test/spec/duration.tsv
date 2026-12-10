@@ -88,6 +88,7 @@ kind-not-number	errc	v: duration & 1	no_scalar_unify
 string-meets-kind	errc	v: duration & "PT1H"	no_scalar_unify
 format-checks-a-string	gens	v: "P1W" & format("duration")	{"v":"P1W"}
 format-refuses-a-string	errc	v: "P1Y2D" & format("duration")	parse_failed
+format-bare-word-is-the-kind	errc	v: "P1D" & format(duration)	invalid-arg
 
 # --- Equality ----------------------------------------------------------
 equal-minutes-and-an-hour	gens	v: duration("PT60M") & duration("PT1H")	{"v":"PT1H"}

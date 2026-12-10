@@ -70,6 +70,7 @@ string-meets-kind	errc	v: date & "2026-01-01"	no_scalar_unify
 string-meets-value	errc	v: date("2026-01-01") & "2026-01-01"	scalar_kind
 format-checks-a-string	gens	v: "2024-02-29" & format("date")	{"v":"2024-02-29"}
 format-refuses-a-string	errc	v: "2026-02-29" & format("date")	parse_failed
+format-bare-word-is-the-kind	errc	v: "2026-01-01" & format(date)	invalid-arg
 
 # --- Equality and order ------------------------------------------------
 equal-meets	gens	v: date("2026-01-01") & date("2026-01-01")	{"v":"2026-01-01"}
