@@ -117,7 +117,7 @@ function computeDiagnostics(
 
   // A conflict copied to another path is still one conflict at one site.
   const said = new Set<string>()
-  const out = nils.map(nilToDiagnostic).filter((d) => {
+  const out = nils.map((nil) => withinSource(nilToDiagnostic(nil), src)).filter((d) => {
     const key = JSON.stringify([d.range, d.code, d.message])
     return !said.has(key) && undefined !== said.add(key)
   })
@@ -127,7 +127,7 @@ function computeDiagnostics(
     if (1 > (v.site?.row ?? -1) || 1 > (v.site?.col ?? -1)) {
       continue
     }
-    out.push({
+    out.push(withinSource({
       range: {
         start: { line: v.site.row - 1, character: v.site.col - 1 },
         end: {
@@ -140,10 +140,21 @@ function computeDiagnostics(
       source: 'aontu',
       message: deprecationMessage(v.deprecation),
       tags: [2],
-    })
+    }, src))
   }
 
   return out
+}
+
+
+// A range runs no further than the source does, as the Go server reads
+// an offset past its end: a value due at the end has an empty range.
+function withinSource(d: Diagnostic, src: string): Diagnostic {
+  const lines = src.split('\n')
+  const last: Position = { line: lines.length - 1, character: lines[lines.length - 1].length }
+  const within = (p: Position): Position =>
+    p.line < last.line || (p.line === last.line && p.character <= last.character) ? p : last
+  return { ...d, range: { start: within(d.range.start), end: within(d.range.end) } }
 }
 
 
@@ -594,14 +605,15 @@ function computeDefinition(
 }
 
 
-// Every site that writes the path a key or a reference names.
+// Every site that writes the path a key or a reference names, or null,
+// as the Go server answers, where nothing does.
 function computePathDefinition(
   src: string, position: Position, uri: string, trust?: any): Location[] | null {
   const places = definitionAt(src, position, { trust, base: baseOf(uri, trust) })
-  return places?.map((p) => ({
+  return null == places || 0 === places.length ? null : places.map((p) => ({
     uri: '' === p.file ? uri : pathToUri(p.file),
     range: p.range,
-  })) ?? null
+  }))
 }
 
 

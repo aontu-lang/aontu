@@ -494,6 +494,29 @@ func TestDiagnosticsRefusedLiteralNamesNoValue(t *testing.T) {
 	}
 }
 
+// Mirrors elided-value-where-due in ts/test/lsp.test.ts.
+func TestDiagnosticsElidedValueWhereDue(t *testing.T) {
+	for _, c := range []struct {
+		src                    string
+		line, character, width int
+	}{
+		{"x: }", 0, 3, 1},
+		{"a: {b: 1, c:, d: 2}", 0, 12, 1},
+		{"x: {&:}", 0, 6, 1},
+		{"a: 1\nb:", 1, 2, 0},
+	} {
+		got := []any{}
+		for _, d := range Diagnostics(c.src) {
+			got = append(got, []any{d.Range, d.Code})
+		}
+		want := []any{[]any{Range{Position{c.line, c.character}, Position{c.line, c.character + c.width}},
+			"elided_value"}}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%q: got %+v, want %+v", c.src, got, want)
+		}
+	}
+}
+
 func mustRaw(t *testing.T, v any) json.RawMessage {
 	t.Helper()
 	b, err := json.Marshal(v)

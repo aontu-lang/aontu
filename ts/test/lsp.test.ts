@@ -257,6 +257,21 @@ describe('lsp-diagnostics', () => {
     }
   })
 
+  // Mirrors TestDiagnosticsElidedValueWhereDue in go/lsp/lsp_test.go.
+  test('elided-value-where-due', () => {
+    for (const [src, line, character, width] of [
+      ['x: }', 0, 3, 1],
+      ['a: {b: 1, c:, d: 2}', 0, 12, 1],
+      ['x: {&:}', 0, 6, 1],
+      ['a: 1\nb:', 1, 2, 0],
+    ] as [string, number, number, number][]) {
+      Assert.deepEqual(computeDiagnostics(src).map((d) => [d.range, d.code]), [[
+        { start: { line, character }, end: { line, character: character + width } },
+        'elided_value',
+      ]], src)
+    }
+  })
+
 })
 
 
@@ -1222,8 +1237,10 @@ describe('lsp-key-and-path', () => {
     Assert.deepStrictEqual(at(1, 7)?.map((l) => l.range.start),
       [{ line: 0, character: 14 }, { line: 1, character: 12 }])
     Assert.strictEqual(at(0, 14), null)
-    Assert.strictEqual(
-      computePathDefinition('a: }', { line: 0, character: 0 }, 'file:///d.aontu'), null)
+    for (const src of ['a: }', 'a: ]']) {
+      Assert.strictEqual(
+        computePathDefinition(src, { line: 0, character: 0 }, 'file:///d.aontu'), null, src)
+    }
   })
 
   test('across-an-include', () => {

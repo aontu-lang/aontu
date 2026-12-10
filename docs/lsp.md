@@ -860,11 +860,14 @@ The analysis layer turns source into diagnostics in four steps:
    text with no colour escapes and no source frame, identical in both
    languages. A value refused where it is written, such as an integer
    literal that binary64 can't carry exactly, has no offending value:
-   its range is one character and its detail line names no value. A conflict between a value an included file wrote and
-   one the document wrote is placed at the document's operand, since
-   the included file's row and column mean nothing in the document. An
-   error in the value an include loads, with no operand in the
-   document, is placed at the include's `@`.
+   its range is one character and its detail line names no value. An
+   elided value, such as the one `x: }` leaves out, stands where its
+   value was due, at the `}`, and a range runs no further than the
+   document, so one due at its end is empty. A conflict between a value
+   an included file wrote and one the document wrote is placed at the
+   document's operand, since the included file's row and column mean
+   nothing in the document. An error in the value an include loads,
+   with no operand in the document, is placed at the include's `@`.
 
 Anything else that stops the analysis is one diagnostic with code
 `parse`, where the error places it if it names a line and a column,

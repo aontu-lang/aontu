@@ -81,7 +81,7 @@ function computeDiagnostics(src, opts) {
     }
     // A conflict copied to another path is still one conflict at one site.
     const said = new Set();
-    const out = nils.map(nilToDiagnostic).filter((d) => {
+    const out = nils.map((nil) => withinSource(nilToDiagnostic(nil), src)).filter((d) => {
         const key = JSON.stringify([d.range, d.code, d.message]);
         return !said.has(key) && undefined !== said.add(key);
     });
@@ -90,7 +90,7 @@ function computeDiagnostics(src, opts) {
         if (1 > (v.site?.row ?? -1) || 1 > (v.site?.col ?? -1)) {
             continue;
         }
-        out.push({
+        out.push(withinSource({
             range: {
                 start: { line: v.site.row - 1, character: v.site.col - 1 },
                 end: {
@@ -103,9 +103,17 @@ function computeDiagnostics(src, opts) {
             source: 'aontu',
             message: (0, utility_1.deprecationMessage)(v.deprecation),
             tags: [2],
-        });
+        }, src));
     }
     return out;
+}
+// A range runs no further than the source does, as the Go server reads
+// an offset past its end: a value due at the end has an empty range.
+function withinSource(d, src) {
+    const lines = src.split('\n');
+    const last = { line: lines.length - 1, character: lines[lines.length - 1].length };
+    const within = (p) => p.line < last.line || (p.line === last.line && p.character <= last.character) ? p : last;
+    return { ...d, range: { start: within(d.range.start), end: within(d.range.end) } };
 }
 // Convert a NilVal (1-based site row/col) to an LSP diagnostic (0-based
 // line/character).
@@ -475,13 +483,14 @@ function computeDefinition(src, position, uri) {
         },
     };
 }
-// Every site that writes the path a key or a reference names.
+// Every site that writes the path a key or a reference names, or null,
+// as the Go server answers, where nothing does.
 function computePathDefinition(src, position, uri, trust) {
     const places = (0, cursor_1.definitionAt)(src, position, { trust, base: baseOf(uri, trust) });
-    return places?.map((p) => ({
+    return null == places || 0 === places.length ? null : places.map((p) => ({
         uri: '' === p.file ? uri : pathToUri(p.file),
         range: p.range,
-    })) ?? null;
+    }));
 }
 function computeHover(src, position, provenance, trust, base) {
     // A NAME IS NOT A VALUE: the tree holds what it resolves to, at the

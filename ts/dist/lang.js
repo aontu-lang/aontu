@@ -423,6 +423,16 @@ let AontuJsonic = function AontuLang(jsonic) {
         v.site.len = ts.len;
         return v;
     };
+    // An elided value stands where its value was due, or at its holder
+    // where nothing says, and keeps that site when it stands for its map.
+    const dueSited = new WeakSet();
+    const elidedAt = (v, due) => {
+        if (null == due) {
+            return v;
+        }
+        dueSited.add(v);
+        return siteAt(v, tokenSite(due));
+    };
     // `export` publishes a name; it renames none, and `{%}` is theirs.
     const publishedNames = (items) => undefined === items || 0 === items.length ? undefined :
         items.every((i) => i.local === i.remote) ?
@@ -1112,7 +1122,7 @@ help isolate the syntax error.`,
             }
             const here = ctx.meta.multisource && ctx.meta.multisource.path;
             if (null != valnode && 'object' === typeof valnode && valnode.site) {
-                if (!writtenElsewhere(valnode, ctx)) {
+                if (!writtenElsewhere(valnode, ctx) && !dueSited.has(valnode)) {
                     siteAt(valnode, tokenSite(r.o0));
                     valnode.site.url = here;
                 }
@@ -1184,7 +1194,7 @@ help isolate the syntax error.`,
                     // the rule's path, which here is the map's, so the error
                     // would otherwise name the container and leave the reader to
                     // work out which key was elided.
-                    const en = addsite(new NilVal_1.NilVal({ why: 'elided_value' }), r, ctx);
+                    const en = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), r, ctx), r.u.aontu_elided_at?.[k]);
                     en.path = [...(r.k?.path ?? []), k];
                     mo[k] = en;
                     const oi = optionalKeys.indexOf(k);
@@ -1195,12 +1205,12 @@ help isolate the syntax error.`,
             }
             for (const k of optionalKeys) {
                 if (!(k in mo)) {
-                    mo[k] = addsite(new NilVal_1.NilVal({ why: 'elided_value' }), r, ctx);
+                    mo[k] = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), r, ctx), r.u.aontu_elided_at?.[k]);
                 }
             }
             const sp = mo[type_1.SPREAD];
             if (sp && sp.v.some((sv) => null == sv)) {
-                r.node = addsite(new NilVal_1.NilVal({ why: 'elided_value' }), r, ctx);
+                r.node = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), r, ctx), sp.due);
                 return undefined;
             }
             const reservedRefusals = [];
@@ -1536,6 +1546,12 @@ help isolate the syntax error.`,
                 rule.node[type_1.SPREAD] =
                     (rule.node[type_1.SPREAD] || { o: rule.o0.src, v: [] });
                 rule.node[type_1.SPREAD].v.push(rule.child.node);
+                if (null == rule.child.node) {
+                    rule.node[type_1.SPREAD].due ??= rule.child.o0;
+                }
+            }
+            else if (null == rule.child.node) {
+                (holder.u.aontu_elided_at ||= {})[keyName(ktkn)] ??= rule.child.o0;
             }
             return undefined;
         })
@@ -1627,7 +1643,7 @@ help isolate the syntax error.`,
                     return undefined;
                 }
                 if (null == v) {
-                    v = addsite(new NilVal_1.NilVal({ why: 'elided_value' }), rule, ctx);
+                    v = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), rule, ctx), rule.child.o0);
                     v.path = [...(rule.k?.path ?? []),
                         '' + rule.node.length, key];
                 }

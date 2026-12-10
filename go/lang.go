@@ -141,6 +141,10 @@ const loadKey = reservedKeyPrefix + "load"
 
 const elidedSpreadKey = reservedKeyPrefix + "elidedspread"
 
+// Where an elided value was due: the token after its colon, by key, and
+// for an elided spread under elidedSpreadKey's own name.
+const elidedAtKey = reservedKeyPrefix + "elidedat"
+
 var (
 	theLangOnce sync.Once
 	theLangVal  *jsonic.Jsonic
@@ -627,6 +631,9 @@ func elemSpread(r *jsonic.Rule, ctx *jsonic.Context) {
 				if r.ON > 0 {
 					m[posKey] = r.O0.SI
 					m[srcKey] = r.O0.Src
+				}
+				if isElidedNode(m[key]) {
+					markElided(m, key, r)
 				}
 				elemKeyRules(m, r.O0, r.O1, key)
 			}
@@ -1403,6 +1410,7 @@ func trackOrder(r *jsonic.Rule, ctx *jsonic.Context) {
 		cn := r.Child.Node
 		if isElidedNode(cn) {
 			m[elidedSpreadKey] = true
+			markElided(m, elidedSpreadKey, r)
 			return
 		}
 		sv := asVal(cn)
@@ -1474,8 +1482,42 @@ func trackOrder(r *jsonic.Rule, ctx *jsonic.Context) {
 		}
 	}
 
+	if nil != r.Child && isElidedNode(r.Child.Node) {
+		markElided(m, key, r)
+	}
+
 	ord, _ := m[orderKey].([]string)
 	m[orderKey] = appendNew(ord, key)
+}
+
+// elidedAt is the refusal of a value a pair didn't write, where it was
+// due, or at its map where nothing says.
+func elidedAt(mv *MapVal, due *jsonic.Token) *NilVal {
+	en := newNil("elided_value")
+	en.site.sp = mv.site.sp
+	if nil != due {
+		en.site.sp = due.SI
+		// The end of the source has no text, so no extent either.
+		if "" != due.Src {
+			en.setSrctext(due.Src)
+		}
+	}
+	return en
+}
+
+// markElided records where the value of a pair that wrote none was due.
+func markElided(m map[string]any, key string, r *jsonic.Rule) {
+	if nil == r.Child || nil == r.Child.O0 || jsonic.NoToken == r.Child.O0 {
+		return
+	}
+	at, _ := m[elidedAtKey].(map[string]*jsonic.Token)
+	if nil == at {
+		at = map[string]*jsonic.Token{}
+		m[elidedAtKey] = at
+	}
+	if _, seen := at[key]; !seen {
+		at[key] = r.Child.O0
+	}
 }
 
 func appendNew(base []string, add ...string) []string {
@@ -2651,10 +2693,9 @@ func asValDepth(node any, depth int) Val {
 		if l, ok := n[loadKey].(*loadSite); ok {
 			mv.site.load = l
 		}
+		due, _ := n[elidedAtKey].(map[string]*jsonic.Token)
 		if n[elidedSpreadKey] == true {
-			en := newNil("elided_value")
-			en.site.sp = mv.site.sp
-			return en
+			return elidedAt(mv, due[elidedSpreadKey])
 		}
 		refused := map[string]keyRefusal{}
 		if krs, ok := n[keyRefusalsKey].([]keyRefusal); ok {
@@ -2689,9 +2730,7 @@ func asValDepth(node any, depth int) Val {
 				continue
 			}
 			if isElidedNode(v) {
-				en := newNil("elided_value")
-				en.site.sp = mv.site.sp
-				mv.set(k, en)
+				mv.set(k, elidedAt(mv, due[k]))
 				for i, ok := range mv.optional {
 					if ok == k {
 						mv.optional = append(mv.optional[:i], mv.optional[i+1:]...)

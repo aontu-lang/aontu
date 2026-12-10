@@ -320,8 +320,10 @@ func TestPathDefinitionGoesToEverySiteOfThePath(t *testing.T) {
 	if got := at(0, 14); nil != got {
 		t.Errorf("a plain value: %+v", got)
 	}
-	if got := PathDefinition("a: }", 0, 0, "file:///d.aontu", nil); nil != got {
-		t.Errorf("unparsed: %+v", got)
+	for _, src := range []string{"a: }", "a: ]"} {
+		if got := PathDefinition(src, 0, 0, "file:///d.aontu", nil); nil != got {
+			t.Errorf("%q: %+v", src, got)
+		}
 	}
 }
 

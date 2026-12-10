@@ -238,6 +238,20 @@ const lsp_server_1 = require("../dist/lsp-server");
                 ]], src);
         }
     });
+    // Mirrors TestDiagnosticsElidedValueWhereDue in go/lsp/lsp_test.go.
+    (0, node_test_1.test)('elided-value-where-due', () => {
+        for (const [src, line, character, width] of [
+            ['x: }', 0, 3, 1],
+            ['a: {b: 1, c:, d: 2}', 0, 12, 1],
+            ['x: {&:}', 0, 6, 1],
+            ['a: 1\nb:', 1, 2, 0],
+        ]) {
+            Assert.deepEqual((0, lsp_1.computeDiagnostics)(src).map((d) => [d.range, d.code]), [[
+                    { start: { line, character }, end: { line, character: character + width } },
+                    'elided_value',
+                ]], src);
+        }
+    });
 });
 (0, node_test_1.describe)('lsp-hover', () => {
     (0, node_test_1.test)('hover-scalar-shows-value-and-kind', () => {
@@ -1028,7 +1042,9 @@ const lsp_server_1 = require("../dist/lsp-server");
         Assert.deepStrictEqual(at(1, 15), [{ uri: 'file:///d.aontu', range: range(0, 14, 0, 18) }]);
         Assert.deepStrictEqual(at(1, 7)?.map((l) => l.range.start), [{ line: 0, character: 14 }, { line: 1, character: 12 }]);
         Assert.strictEqual(at(0, 14), null);
-        Assert.strictEqual((0, lsp_1.computePathDefinition)('a: }', { line: 0, character: 0 }, 'file:///d.aontu'), null);
+        for (const src of ['a: }', 'a: ]']) {
+            Assert.strictEqual((0, lsp_1.computePathDefinition)(src, { line: 0, character: 0 }, 'file:///d.aontu'), null, src);
+        }
     });
     (0, node_test_1.test)('across-an-include', () => {
         const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-lsp-'));
