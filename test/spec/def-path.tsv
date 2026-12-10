@@ -10165,7 +10165,9 @@ tv320	verdict	"p": path($.a.b), "x": nom("user id", "camel", [$.p])	{}	{"verdict
 # meet folds out of a choice, the arm a dead arm leaves, and a choice whose
 # arms differ, which is refused. Then a default the check refuses, the
 # default written in the call, and data that takes the default, overrides it,
-# and refuses what the call makes.
+# and refuses what the call makes. Last, the name a component's default spec
+# fixes, against data naming the node so and otherwise, and a meet naming it
+# otherwise.
 av0	verdict	"p": *(2), "x": (3) & (min($.p))	{}	{"verdict":"valid"}
 av1	verdict	"p": *(2), "x": (3) & (min($.p))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
 av2	verdict	"p": *(2), "x": (3) & (min($.p))	{}	{"verdict":"valid","opts":{"partial":true}}
@@ -10583,6 +10585,15 @@ av413	verdict	"p": *("k"), "x": pack([$.p], {"v": 1})	{"p": "q"}	{"verdict":"val
 av414	verdict	"p": *("a.txt"), "x": file($.p)	{"p": "b.txt"}	{"verdict":"valid"}
 av415	verdict	"p": *("a.txt"), "x": file($.p)	{"p": "b.txt"}	{"verdict":"incomplete","opts":{"noFill":true}}
 av416	verdict	"p": *("a.txt"), "x": file($.p)	{"p": "b.txt"}	{"verdict":"valid","opts":{"partial":true}}
+av417	verdict	"p": *("a.txt"), "x": file($.p)	{"x": {"children": [], "cmp": "File", "props": {"name": "a.txt"}}}	{"verdict":"valid"}
+av418	verdict	"p": *("a.txt"), "x": file($.p)	{"x": {"children": [], "cmp": "File", "props": {"name": "a.txt"}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+av419	verdict	"p": *("a.txt"), "x": file($.p)	{"x": {"children": [], "cmp": "File", "props": {"name": "a.txt"}}}	{"verdict":"valid","opts":{"partial":true}}
+av420	verdict	"p": *("a.txt"), "x": file($.p)	{"x": {"children": [], "cmp": "File", "props": {"name": "b.txt"}}}	{"verdict":"invalid"}
+av421	verdict	"p": *("a.txt"), "x": file($.p)	{"x": {"children": [], "cmp": "File", "props": {"name": "b.txt"}}}	{"verdict":"invalid","opts":{"noFill":true}}
+av422	verdict	"p": *("a.txt"), "x": file($.p)	{"x": {"children": [], "cmp": "File", "props": {"name": "b.txt"}}}	{"verdict":"invalid","opts":{"partial":true}}
+av423	verdict	"x": (file(*("a.txt"))) & ({"props": {"name": "b.txt"}})	{}	{"verdict":"error"}
+av424	verdict	"x": (file(*("a.txt"))) & ({"props": {"name": "b.txt"}})	{}	{"verdict":"error","opts":{"noFill":true}}
+av425	verdict	"x": (file(*("a.txt"))) & ({"props": {"name": "b.txt"}})	{}	{"verdict":"error","opts":{"partial":true}}
 # A list that reaches an arm of a disjunction, a pattern of `match` or the
 # condition of `filter` by a name, a path, `open()` or `copy()` is its own
 # length there (ruling 114, #1112), as one written there is. Rows ol0 on: an
