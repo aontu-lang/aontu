@@ -33,6 +33,12 @@ func markOn(out, a, b Val) Val {
 	return out
 }
 
+// Every member a template reaches shares it, so it meets another as a copy.
+func templateCopy(t Val) Val {
+	u := unmarkedTemplate(t)
+	return clonePath(u, u.vpath())
+}
+
 // unmarkedTemplate strips the marks around a spread's template (ruling
 // 39), through a meet and the other riders, caching what it rebuilds
 // since members record their template by identity.

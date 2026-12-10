@@ -178,7 +178,7 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 		if out.spread == nil {
 			out.spread = pl.spread
 		} else if pl.spread != nil && templateKey(out.spread) != templateKey(pl.spread) {
-			out.spread = unite(ctx, unmarkedTemplate(out.spread), unmarkedTemplate(pl.spread))
+			out.spread = unite(ctx, templateCopy(out.spread), templateCopy(pl.spread))
 		}
 	}
 	var spreadCj Val = top()

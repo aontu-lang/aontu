@@ -640,7 +640,7 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 		if out.spread == nil {
 			out.spread = pm.spread
 		} else if pm.spread != nil && templateKey(out.spread) != templateKey(pm.spread) {
-			out.spread = unite(ctx, unmarkedTemplate(out.spread), unmarkedTemplate(pm.spread))
+			out.spread = unite(ctx, templateCopy(out.spread), templateCopy(pm.spread))
 		}
 		for _, ak := range pm.aliasKeys {
 			if !out.isAliasKey(ak) {
