@@ -43,9 +43,9 @@ host: "0.0.0.0"
 
 The declaration is one line, after the comment that opens the file,
 and nothing else moves. A comment that runs straight into an entry is
-that entry's, so the declaration goes before it instead. A file in the
-agreed form stays in it, so `aontu fmt --check` passes on the upgraded
-file wherever it passed before.
+that entry's, so the declaration goes before it instead. The inserted
+line keeps a file in the agreed form, so `aontu fmt --check` passes on
+the upgraded file wherever it passed before.
 
 ## Rewrite the files, and gate CI on them
 
@@ -93,9 +93,12 @@ $ aontu upgrade --diff worker.aontu
  queue: "jobs"
 ```
 
-Only the version string changes, inside its own quotes.
-`--diff` is the change to read before you rewrite a file you didn't
-write.
+Only the version string changes, inside its own quotes. A longer
+version, `"0.77"` in place of `"0.5"`, can carry a map written on one
+line past 80 columns, which `aontu fmt` then lays out over several
+lines, so where CI checks both, run `aontu fmt --write` after
+`aontu upgrade --write`. `--diff` is the change to read before you
+rewrite a file you didn't write.
 
 ## Read a refusal
 

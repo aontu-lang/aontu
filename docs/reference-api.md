@@ -2824,8 +2824,9 @@ aontu upgrade < in.aontu > out.aontu
   file that's one map in braces, the declaration is the braces' first
   entry. The line break is the file's own, so a file whose lines end
   in a carriage return and a line feed keeps them. Nothing else
-  changes, and a file `aontu fmt --check` passes still passes once
-  upgraded.
+  changes, so a file `aontu fmt --check` passes still passes once
+  upgraded, unless a longer version, `"0.77"` in place of `"0.5"`,
+  carries a map written on one line past 80 columns.
 - **A current file stays as it was.** A file that states the engine's
   version prints unchanged, and `--write` doesn't rewrite it.
 - **It reads the file it's given and no other.** An include is a token

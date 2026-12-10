@@ -3256,7 +3256,8 @@ other fields. A file that declares none gets
 `%aontu = version: "0.77"`, on a line of its own after the comments
 that open the file, or as the first entry of a file that's one map in
 braces. Nothing else in the file changes, so a file in the agreed form
-stays in it. Write `service.aontu`:
+stays in it, unless a longer version carries a map written on one line
+past 80 columns. Write `service.aontu`:
 
 <!-- test: scenario upgrade -->
 <!-- test: file service.aontu -->
