@@ -6751,7 +6751,7 @@ aontu: Gen: type({
 | `boolean` | `Boolean` | [`as`](#booleans-as) |
 | `null` | `Null` | [`empty`](#empty-values) |
 | `path` | `Path` | [`form`](#addresses-form) |
-| a [scalar type](#scalar-types-semvers), such as `semver` | `Typed` | none |
+| a [scalar type](#scalar-types-semver-date-time-datetime-duration), such as `semver` | `Typed` | none |
 | `map` | `Map` | [`keys`](#map-keys), [`empty`](#empty-values) |
 | `list` | `List` | [`empty`](#empty-values) |
 
