@@ -6155,11 +6155,11 @@ v: semver("1.10.0-rc.1")
 ```
 
 The call refuses text outside the grammar, written or computed, as
-`scalar_text`. An argument that isn't text, such as a number or a kind
-like `string`, is `func_arg`. A constraint such as `min(1)`, or a
-choice whose arms hold different texts, is `invalid-arg`, and a default
-is read as its text, so `date(*"2026-01-01")` is a date. The call on a
-value of its own type answers that value.
+`scalar_text`. An argument that isn't text is `func_arg`, and so is a
+kind such as `string`. A constraint such as `min(1)`, or a choice whose
+arms hold different texts, is `invalid-arg`, and a default is read as
+its text, so `date(*"2026-01-01")` is a date. The call on a value of its
+own type answers that value.
 
 The call with no argument, or the bare word, is the **kind**: the set
 of all the type's values. The word is the kind in every file, whatever
