@@ -61,3 +61,9 @@ range-budget-a-biginteger	errc	x: range(0d18446744073709551616)	range_budget
 # budget bounds as the default does.
 range-budget-raised	vet	x: sum(range(100001))	x: 5000050000	{"findings":[],"opts":{"trust":{"budget":{"range":100001}}},"truncated":false,"verdict":"valid"}
 range-budget-raised-still-bounded	vet	x: sum(range(100002))	x: 5000150001	{"findings":[{"class":"budget","code":"range_budget","path":"$.x","pointer":"/x","severity":"error","sites":[{"col":8,"file":"schema","len":5,"role":"schema","row":1,"src":"range","value":"range(100002)"}]}],"opts":{"trust":{"budget":{"range":100001}}},"truncated":false,"verdict":"error"}
+#
+# A default count is its value, and a choice whose arms differ is
+# `func_arg` (ruling 133, #1173 and #1119).
+range-count-default	gen	x: range(*2)	{"x":[0,1]}
+range-count-default-reference	gen	n: *2\nx: range($.n)	{"n":2,"x":[0,1]}
+range-count-choice	errc	x: range(*2 | integer)	func_arg

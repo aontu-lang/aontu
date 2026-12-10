@@ -1921,6 +1921,7 @@ The losses, and why each is one:
 | `format(g)` | 2020-12 asserts `format` only where a validator is asked to, and only aontu reads `x-aontu-format`, so the schema may admit a string the format refuses |
 | `hide(x)` | a hidden entry is not generated, so it is not part of the value a consumer produces |
 | `type(x)` | a definition is not generated either; an export anchored inside a `type()` block still reads through it |
+| a path to a key the data can give | `vet` reads the value the data gives at the key, and the `$ref`, or the schema written in place, only what the key declares; a name, a path to a key or an element that holds a constant, and every path in an export anchored with `--at` cross exactly |
 | a `len` with no domain | no keyword counts a string *or* a container, so it is exported as `minItems`/`maxItems` |
 | `match(key(0), …)` with an arm testing a key other than by name or pattern | JSON Schema chooses a member's schema by its name or a pattern, so the spread is dropped |
 | `match(key(0), …)` with arms whose keys can overlap | every matching keyword applies, where `match` takes the first arm, so the spread is dropped |
@@ -1967,7 +1968,18 @@ record's `dynamicRef`, is written as `$dynamicRef` to its anchor where
 that anchor, in the export, names the definition its `$ref` reached;
 otherwise it stays that `$ref`, which admits the same. A reference that
 reaches outside the template holding it, by a relative path or into a
-list, stays residue and is reported. Write a recursive `steps.aontu`:
+list, stays residue and is reported. The export also reports, as
+`reference`, a path whose target is a key the data can give: `vet`
+reads the value the data gives there, where the `$ref`, or the schema
+written in place, reads only what the target declares, so the two differ
+on data that gives the target a value of its own. A hidden key, a
+`type()` key, and the target of a recursion are such keys, and so is
+the key a path inside a name reads at each place that uses the name.
+Three kinds of reference cross exactly: a name, which the data can't
+give; a path to a key or an element that holds a constant, such as
+`t: 1` or `t: [1]`, which the data can give no other value; and every path in an export anchored with `--at`, since
+`vet --at` reads each path against what the document declares. Write a
+recursive `steps.aontu`:
 
 <!-- test: file steps.aontu -->
 ```aontu
@@ -1999,8 +2011,9 @@ $ echo $?
 ```
 
 Anchored at `Step`, the definition is the schema itself, so `then` is
-`#`. Without `--at`, `Step` is a property and a `$defs` entry, and both
-reference the entry.
+`#`. Without `--at`, `Step` is a property and a `$defs` entry, both
+reference the entry, and the export reports `then`, since the data can
+give `Step` a value of its own.
 
 - The library form is `jsonSchema(src, options?)` in TypeScript and
   `Aontu.JSONSchema(src, at)` in Go, returning the identical
