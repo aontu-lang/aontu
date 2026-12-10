@@ -568,3 +568,8 @@ version_form	errcode	parse	0.77.0
 # (`semver("01.2.3")`), literal or computed. Class `parse`, as
 # `path_address`: the text is wrong, and the call makes no value.
 scalar_text	errcode	parse	0.77.0
+# A FILE WHOSE TOP LEVEL IS NO MAP, given to `aontu upgrade` (LV3,
+# ruling 129): a list, a single value or an expression can hold no
+# `%aontu` without a change to what it holds. Class `parse`, as
+# `version_form`: the refusal is of the source's shape.
+version_place	errcode	parse	0.77.0

@@ -252,6 +252,7 @@ twenty rows have no such section and carry no link.
 | `var_name` | 0.77.0 | A `$` is followed by something other than a variable name or a path. ([Variables `$name`](reference-language.md#variables-name)) |
 | `version_form` | 0.77.0 | A `%aontu` declaration not of the form `{ version: "x.y" }`: a body that isn't a map written in the file, no `version`, or a version that isn't a string naming a major and a minor release, a full release such as `"0.77.3"` included. ([The language version: `%aontu`](reference-language.md#the-language-version-aontu)) |
 | `version_newer` | 0.77.0 | A file whose `%aontu` declaration states a language version newer than the engine's. ([The language version: `%aontu`](reference-language.md#the-language-version-aontu)) |
+| `version_place` | 0.77.0 | A file given to `aontu upgrade` whose top level is not a map: a list, a single value or an expression can hold no `%aontu` without a change to what it holds, so nothing is written. ([The language version: `%aontu`](reference-language.md#the-language-version-aontu)) |
 | `view_line_break` | 0.54.0 | A label the figure would draw holds a line terminator. ([`aontu view`](reference-api.md#aontu-view)) |
 
 ### Class `conflict`
