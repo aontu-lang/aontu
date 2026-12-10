@@ -497,6 +497,7 @@ function nilWithin(v) {
 }
 function vet(schemaSrc, dataSrc, opts) {
     const options = opts ?? {};
+    const at = '' === options.at ? undefined : options.at;
     const schemaUrl = options.schemaUrl ?? DEFAULT_SCHEMA_URL;
     const dataUrl = options.dataUrl ?? DEFAULT_DATA_URL;
     const maxErrors = options.maxErrors ?? exports.VET_MAX_ERRORS;
@@ -528,13 +529,13 @@ function vet(schemaSrc, dataSrc, opts) {
     }
     // 2. The anchor: the whole schema, or the value at `--at`.
     let anchor = schemaVal;
-    if (null != options.at) {
-        anchor = anchorAt(schemaVal, options.at);
+    if (null != at) {
+        anchor = anchorAt(schemaVal, at);
         if (null == anchor) {
             return {
                 verdict: 'error',
                 truncated: false,
-                findings: [pointed((0, query_1.noPathFinding)(schemaVal, options.at), atPath(options.at))],
+                findings: [pointed((0, query_1.noPathFinding)(schemaVal, at), atPath(at))],
             };
         }
     }
@@ -620,7 +621,7 @@ function vet(schemaSrc, dataSrc, opts) {
     }
     const ctx = aontu.ctx({ collect: true });
     let meetAnchor = anchor;
-    if (null == options.at) {
+    if (null == at) {
         const meetCtx = aontu.ctx({ collect: true });
         const freshSchema = aontu.parse(schemaSrc, schemaOpts, meetCtx);
         if (0 === meetCtx.err.length && null != freshSchema) {
@@ -641,7 +642,7 @@ function vet(schemaSrc, dataSrc, opts) {
     else {
         ;
         ctx._fixroot = schemaVal;
-        ctx.path = atPath(options.at);
+        ctx.path = atPath(at);
     }
     const directed = directedTemplates(meetAnchor);
     if (0 < directed.length && !(0, ConjunctVal_1.holdsRef)(meetAnchor)) {
@@ -667,7 +668,7 @@ function vet(schemaSrc, dataSrc, opts) {
     });
     const genCtx = aontu.ctx({ collect: true });
     genCtx.root = unified;
-    genCtx.probe = null != options.at;
+    genCtx.probe = null != at;
     const generated = (0, genwrite_1.genPlain)(unified, genCtx);
     for (const err of genCtx.err) {
         materialise(err, genCtx);
@@ -729,7 +730,7 @@ function vet(schemaSrc, dataSrc, opts) {
         }, path));
     }
     // A graph atom judges the document generation writes, so one that refuses or waits isn't judged.
-    if (undefined !== generated && null == options.at && !findings.some((f) => 'error' === f.severity)) {
+    if (undefined !== generated && null == at && !findings.some((f) => 'error' === f.severity)) {
         const relCtx = aontu.ctx({ collect: true });
         (0, relation_1.relationErrors)(relCtx, unified);
         for (const err of relCtx.err) {
