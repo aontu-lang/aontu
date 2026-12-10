@@ -335,13 +335,17 @@ theorem judge_neq_of_perm {b : Bool} {vs vs' : List Bound} {j : Data} (hp : vs.P
   cases h with
   | neq hall => exact .neq (fun v hv => hall v (hp.mem_iff.mpr hv))
   | neqStr hall => exact .neqStr (fun v hv => hall v (hp.mem_iff.mpr hv))
-  | neqNot hnum hstr =>
-    refine .neqNot ?_ ?_
+  | neqTyped hall => exact .neqTyped (fun v hv => hall v (hp.mem_iff.mpr hv))
+  | neqNot hnum hstr htyped =>
+    refine .neqNot ?_ ?_ ?_
     · intro x hx
       obtain ⟨v, hv, h⟩ := hnum x hx
       exact ⟨v, hp.mem_iff.mp hv, h⟩
     · intro s hs
       obtain ⟨v, hv, h⟩ := hstr s hs
+      exact ⟨v, hp.mem_iff.mp hv, h⟩
+    · intro t s hs
+      obtain ⟨v, hv, h⟩ := htyped t s hs
       exact ⟨v, hp.mem_iff.mp hv, h⟩
 
 /-- A preference judges as the preference of a value that judges at

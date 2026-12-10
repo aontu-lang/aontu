@@ -11,7 +11,7 @@ type, which the bundled model `aontu:gen` lists, once that type is
 known.
 
 - A **type** is one of seven (`Shape`): a number, a string, a boolean,
-  `null`, an address, a map and a list.
+  `null`, an address, a map and a list; or a scalar type, each its own.
 - A type **takes** an option where its standard set holds the name and
   the value is one the name allows (`Shape.takes`).
 - A term's type is **known** where the term is a literal, a kind alone,
@@ -43,13 +43,15 @@ namespace Aontu
 /-- The types `gen` tells apart, each with its own options. -/
 inductive Shape where
   | number | string | boolean | null | path | map | list
+  | typed (t : ScalarType)
   deriving DecidableEq
 
 /-- Every type. -/
-def Shape.all : List Shape := [.number, .string, .boolean, .null, .path, .map, .list]
+def Shape.all : List Shape :=
+  [.number, .string, .boolean, .null, .path, .map, .list] ++ ScalarType.all.map .typed
 
 theorem Shape.mem_all (s : Shape) : s ∈ Shape.all := by
-  cases s <;> simp [Shape.all]
+  cases s <;> simp [Shape.all, ScalarType.mem_all]
 
 /-- The type a value is of. -/
 def Data.shape : Data → Shape
@@ -60,9 +62,11 @@ def Data.shape : Data → Shape
   | .addr _ => .path
   | .map _ => .map
   | .list _ => .list
+  | .typed t _ => .typed t
 
 /-- The term that admits the values of a type, and no others: `number`,
-`string & empty()`, `boolean`, `null`, `path`, `map` and `list`. -/
+`string & empty()`, `boolean`, `null`, `path`, `map`, `list`, and a
+scalar type's kind. -/
 def Shape.term : Shape → Val
   | .number => .number
   | .string => .anyString
@@ -71,6 +75,7 @@ def Shape.term : Shape → Val
   | .path => .pathKind
   | .map => .mapKind
   | .list => .listKind
+  | .typed t => .typedKind t
 
 /-- Whether data is one of the strings named. -/
 def Data.oneOf (names : List String) : Data → Bool
@@ -94,7 +99,8 @@ bundled model `aontu:gen` lists them: a number's `significant`, a count
 from one, its `places`, a count from none to 4096, and its `as`; a
 string's `case`; a boolean's `as`; an address's `form`; a map's `keys`;
 and `empty` for a string, `null`, a map and a list. Every type takes
-`custom`. -/
+`custom`, and a scalar type nothing else, its text being its canonical
+one (decision 138 of the design note's §7). -/
 def Shape.takes : Shape → String → Data → Bool
   | _, "custom", _ => true
   | .number, "significant", d => d.count 1 none
@@ -146,6 +152,7 @@ def Val.shape? : Val → Option Shape
   | .mapKind | .map _ _ _ => some .map
   | .listKind | .list _ _ _ => some .list
   | .pathKind | .addr _ => some .path
+  | .typedKind t => some (.typed t)
   | _ => none
 
 /-- A value held to the record it carries: `nil` where its type is
@@ -597,8 +604,8 @@ mutual
 /-- The canon text of a record's value, where the definition states it:
 an integer's digits, a string as JSON writes it, `true`, `false` and
 `null`, a list of such, and a map of such with its members in the
-code-point order of their keys. A number of another leaf and an address
-have no text here yet. -/
+code-point order of their keys. A number of another leaf, an address and
+a value of a scalar type have no text here yet. -/
 def Data.canon? : Data → Option String
   | .num (.integer x) => some (toString x.value)
   | .num _ => none
@@ -609,7 +616,7 @@ def Data.canon? : Data → Option String
   | .map fs =>
     (canonMembers? fs).map fun ms =>
       "{" ++ ",".intercalate ((ms.mergeSort fun a b => decide (a.1 ≤ b.1)).map fun m => jsonText m.1 ++ ":" ++ m.2) ++ "}"
-  | .addr _ => none
+  | .addr _ | .typed _ _ => none
 
 def canonItems? : List Data → Option (List String)
   | [] => some []

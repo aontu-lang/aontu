@@ -112,3 +112,6 @@ call	call	acyclic
 call	call	inverse
 call	call	gen
 hole	syntax	_
+typedKind	word	semver
+lit	call	semver
+call	call	semver

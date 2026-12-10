@@ -2070,6 +2070,7 @@ theorem Val.closeConjuncts_unguardedRefs : ∀ {v c : Val}, c ∈ v.closeConjunc
   | .integer, c, hc, n, hn | .float, c, hc, n, hn | .biginteger, c, hc, n, hn | .bigdecimal, c, hc, n, hn
   | .number, c, hc, n, hn | .string, c, hc, n, hn | .anyString, c, hc, n, hn | .boolean, c, hc, n, hn
   | .mapKind, c, hc, n, hn | .listKind, c, hc, n, hn | .pathKind, c, hc, n, hn | .lit _, c, hc, n, hn
+  | .typedKind _, c, hc, n, hn
   | .addr _, c, hc, n, hn | .min _, c, hc, n, hn | .max _, c, hc, n, hn | .above _, c, hc, n, hn
   | .beneath _, c, hc, n, hn | .neq _, c, hc, n, hn | .mulof _, c, hc, n, hn | .len _, c, hc, n, hn
   | .unique _, c, hc, n, hn | .grammar _, c, hc, n, hn | .any, c, hc, n, hn | .absent, c, hc, n, hn
@@ -2472,6 +2473,7 @@ theorem Val.placeTerms_unguardedRefs : ∀ {v c : Val}, c ∈ v.placeTerms → �
   | .integer, c, hc, n, hn | .float, c, hc, n, hn | .biginteger, c, hc, n, hn | .bigdecimal, c, hc, n, hn
   | .number, c, hc, n, hn | .string, c, hc, n, hn | .anyString, c, hc, n, hn | .boolean, c, hc, n, hn
   | .mapKind, c, hc, n, hn | .listKind, c, hc, n, hn | .pathKind, c, hc, n, hn | .lit _, c, hc, n, hn
+  | .typedKind _, c, hc, n, hn
   | .addr _, c, hc, n, hn | .min _, c, hc, n, hn | .max _, c, hc, n, hn | .above _, c, hc, n, hn
   | .beneath _, c, hc, n, hn | .neq _, c, hc, n, hn | .mulof _, c, hc, n, hn | .len _, c, hc, n, hn
   | .unique _, c, hc, n, hn | .grammar _, c, hc, n, hn | .any, c, hc, n, hn | .absent, c, hc, n, hn
@@ -2522,6 +2524,7 @@ theorem Val.unguardedRefs_super : ∀ (v : Val) {n : String}, n ∈ v.super.ungu
     | str s => simp only [Val.super] at h; split at h <;> simp [Val.unguardedRefs] at h
     | bool _ => simp [Val.super, Val.unguardedRefs] at h
     | null => simp [Val.super, Val.unguardedRefs] at h
+    | typed _ _ => simp [Val.super, Val.unguardedRefs] at h
   | .neq vs, n, h => by
     cases vs with
     | nil => simp [Val.super, Val.unguardedRefs] at h
@@ -3230,6 +3233,7 @@ theorem Val.CheckableA.unseal {v : Val} (h : v.CheckableA) : v.unseal.CheckableA
   | rest ht h1 h2 h3 _ _ _ _ => simp only [Val.unseal]; exact .rest ht h1 h2 h3
   | selectKey hp hr hd _ _ _ => simp only [Val.unseal]; exact .selectKey hp hr hd
   | selectLit hp hr hd _ _ _ => simp only [Val.unseal]; exact .selectLit hp hr hd
+  | formatTyped h => simp only [Val.unseal]; exact .formatTyped h
   | _ => simp only [Val.unseal]; constructor
 
 theorem Decls.env_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.2.CheckableA) {k : String} {b : Val}
@@ -3328,7 +3332,8 @@ theorem Val.closeConjuncts_checkableA : ∀ {v : Val}, v.CheckableA → ∀ c �
     exact Val.closeConjuncts_checkableA hv c hc
   | .integer, h, c, hc | .float, h, c, hc | .biginteger, h, c, hc | .bigdecimal, h, c, hc
   | .number, h, c, hc | .string, h, c, hc | .anyString, h, c, hc | .boolean, h, c, hc
-  | .mapKind, h, c, hc | .listKind, h, c, hc | .pathKind, h, c, hc | .lit _, h, c, hc
+  | .mapKind, h, c, hc | .listKind, h, c, hc | .pathKind, h, c, hc | .typedKind _, h, c, hc
+  | .lit _, h, c, hc
   | .addr _, h, c, hc | .min _, h, c, hc | .max _, h, c, hc | .above _, h, c, hc
   | .beneath _, h, c, hc | .neq _, h, c, hc | .mulof _, h, c, hc | .len _, h, c, hc
   | .unique _, h, c, hc | .grammar _, h, c, hc | .any, h, c, hc | .absent, h, c, hc
@@ -3603,6 +3608,7 @@ theorem expandF_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.2.CheckableA
         exact expandF_checkableA hb f r' (hr p' r' hm')
       · obtain ⟨e', he', rfl⟩ := Option.map_eq_some_iff.mp he
         exact expandF_checkableA hb f e' (hd e' he')
+    | formatTyped h => (try simp only [expandF]); exact .formatTyped h
     | _ => (try simp only [expandF]); constructor
 
 /-! ### The directives keep a term checkable -/
@@ -3629,7 +3635,8 @@ theorem Val.placeTerms_checkableA : ∀ {v : Val}, v.CheckableA → ∀ c ∈ v.
     exact Val.placeTerms_checkableA hv c hc
   | .integer, h, c, hc | .float, h, c, hc | .biginteger, h, c, hc | .bigdecimal, h, c, hc
   | .number, h, c, hc | .string, h, c, hc | .anyString, h, c, hc | .boolean, h, c, hc
-  | .mapKind, h, c, hc | .listKind, h, c, hc | .pathKind, h, c, hc | .lit _, h, c, hc
+  | .mapKind, h, c, hc | .listKind, h, c, hc | .pathKind, h, c, hc | .typedKind _, h, c, hc
+  | .lit _, h, c, hc
   | .addr _, h, c, hc | .min _, h, c, hc | .max _, h, c, hc | .above _, h, c, hc
   | .beneath _, h, c, hc | .neq _, h, c, hc | .mulof _, h, c, hc | .len _, h, c, hc
   | .unique _, h, c, hc | .grammar _, h, c, hc | .any, h, c, hc | .absent, h, c, hc
@@ -3768,10 +3775,11 @@ theorem mem_superItems {items : List Val} {w : Val} :
 theorem Val.CheckableA.super {v : Val} (h : v.CheckableA) : v.super.CheckableA := by
   induction h with
   | integer | float | biginteger | bigdecimal => exact .number
-  | number | string | anyString | boolean | mapKind | listKind | pathKind | any | absent | nothing | hole =>
+  | number | string | anyString | boolean | mapKind | listKind | pathKind | typedKind | any | absent
+  | nothing | hole =>
     exact .any
   | addr => exact .pathKind
-  | grammar => exact .string
+  | grammar | formatTyped _ => exact .string
   | nil => exact .nil
   | path => exact .path
   | nof _ _ _ _ | must _ _ | when _ _ _ _ _ _ | contains _ _ _ _ | rest _ _ _ _ _ _ _ _
@@ -3788,6 +3796,7 @@ theorem Val.CheckableA.super {v : Val} (h : v.CheckableA) : v.super.CheckableA :
       split <;> constructor
     | bool _ => exact .boolean
     | null => exact .lit
+    | typed _ _ => exact .typedKind
   | @min b | @max b | @above b | @beneath b => cases b <;> constructor
   | @neq vs =>
     cases vs with
@@ -3872,7 +3881,8 @@ theorem Val.placeChoices_checkableA : ∀ {v : Val}, v.CheckableA → ∀ as ∈
   | .integer, _, _, h, _, _ | .float, _, _, h, _, _ | .biginteger, _, _, h, _, _
   | .bigdecimal, _, _, h, _, _ | .number, _, _, h, _, _ | .string, _, _, h, _, _
   | .anyString, _, _, h, _, _ | .boolean, _, _, h, _, _ | .mapKind, _, _, h, _, _
-  | .listKind, _, _, h, _, _ | .pathKind, _, _, h, _, _ | .lit _, _, _, h, _, _
+  | .listKind, _, _, h, _, _ | .pathKind, _, _, h, _, _ | .typedKind _, _, _, h, _, _
+  | .lit _, _, _, h, _, _
   | .addr _, _, _, h, _, _ | .min _, _, _, h, _, _ | .max _, _, _, h, _, _ | .above _, _, _, h, _, _
   | .beneath _, _, _, h, _, _ | .neq _, _, _, h, _, _ | .mulof _, _, _, h, _, _ | .len _, _, _, h, _, _
   | .unique _, _, _, h, _, _ | .grammar _, _, _, h, _, _ | .any, _, _, h, _, _ | .absent, _, _, h, _, _
@@ -3891,8 +3901,8 @@ theorem Val.unchosen_checkableA : ∀ {v : Val}, v.CheckableA → v.unchosen.Che
   | .link v t, .link hv ht => .link (Val.unchosen_checkableA hv) ht
   | .or _, _ | .pref _ _, _ => by simp only [Val.unchosen]; exact .any
   | .integer, h | .float, h | .biginteger, h | .bigdecimal, h | .number, h | .string, h
-  | .anyString, h | .boolean, h | .mapKind, h | .listKind, h | .pathKind, h | .lit _, h
-  | .addr _, h | .min _, h | .max _, h | .above _, h | .beneath _, h | .neq _, h | .mulof _, h
+  | .anyString, h | .boolean, h | .mapKind, h | .listKind, h | .pathKind, h | .typedKind _, h
+  | .lit _, h | .addr _, h | .min _, h | .max _, h | .above _, h | .beneath _, h | .neq _, h | .mulof _, h
   | .len _, h | .unique _, h | .grammar _, h | .any, h | .absent, h | .hole, h | .nil, h
   | .nothing, h | .alias _, h | .path _, h | .nof _ _, h | .call _ _, h | .must _ _, h
   | .when _ _ _, h | .contains _ _, h | .rest _ _, h | .key, h | .keyUp _, h | .select _ _ _, h
@@ -4628,8 +4638,8 @@ theorem outputD_iff {ds : Decls} {root : Data} (hg : ds.Guarded) (hb : ∀ d, d 
 
 /-! ## The normal form can be read
 
-The checker reads a term that holds no path, no pattern and no format.
-The meet builds its answer from the pieces of its sides and the bodies
+The checker reads a term that holds no path, no pattern and no format
+but a scalar type's. The meet builds its answer from the pieces of its sides and the bodies
 it unfolds, so the normal form of a term the checker can read is one it
 can read: what `vet` has to decide can be decided. -/
 
@@ -4637,6 +4647,7 @@ theorem Kind.meet_checkableA (ka kb : Kind) : (ka.meet kb).CheckableA := by
   cases ka <;> cases kb <;> first
     | exact .nil | exact .integer | exact .float | exact .biginteger | exact .bigdecimal
     | exact .number | exact .string | exact .anyString | exact .boolean | exact .pathKind
+    | (simp only [Kind.meet, Kind.val]; split <;> constructor)
 
 theorem aliasMeet_checkableA {a b : Val} (ha : a.CheckableA) (hb : b.CheckableA) :
     (aliasMeet a b).CheckableA := by
@@ -4692,7 +4703,8 @@ theorem Val.unparent_checkableA : ∀ {v : Val}, v.CheckableA → v.unparent.Che
   | .ride (.move _) _ _, h | .ride .void _ _, h | .ride .acyclic _ _, h | .ride (.inverse _) _ _, h | .ride .failed _ _, h
   | .ride .gen _ _, h => h
   | .integer, h | .float, h | .biginteger, h | .bigdecimal, h | .number, h | .string, h | .anyString, h
-  | .boolean, h | .mapKind, h | .listKind, h | .pathKind, h | .lit _, h | .min _, h | .max _, h
+  | .boolean, h | .mapKind, h | .listKind, h | .pathKind, h | .typedKind _, h | .lit _, h
+  | .min _, h | .max _, h
   | .above _, h | .beneath _, h | .neq _, h | .mulof _, h | .len _, h | .unique _, h | .re _, h
   | .format _, h | .grammar _, h | .any, h | .nil, h | .absent, h | .nothing, h | .map _ _ _, h
   | .list _ _ _, h | .or _, h | .pref _ _, h | .meet _ _, h | .alias _, h | .path _, h | .addr _, h
@@ -5121,7 +5133,7 @@ theorem meetList_of_checkableA {is₁ is₂ : List Val} {s₁ s₂ : Option Val}
     cases hb with
     | list hi₂ hs₂ => exact meetList_checkableA hr hi₁ hs₁ hi₂ hs₂
 
-set_option maxHeartbeats 2000000 in
+set_option maxHeartbeats 4000000 in
 /-- A step of the meet keeps a term the checker can read. -/
 theorem meetStep_checkableA {lm : Scalar → Val → Val} (hl : ∀ s b, b.CheckableA → (lm s b).CheckableA)
     {a b : Val} (ha : a.CheckableA) (hb : b.CheckableA) : (meetStep lm rec a b).CheckableA := by
