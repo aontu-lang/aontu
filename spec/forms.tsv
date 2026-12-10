@@ -115,3 +115,15 @@ hole	syntax	_
 typedKind	word	semver
 lit	call	semver
 call	call	semver
+typedKind	word	date
+lit	call	date
+call	call	date
+typedKind	word	time
+lit	call	time
+call	call	time
+typedKind	word	datetime
+lit	call	datetime
+call	call	datetime
+typedKind	word	duration
+lit	call	duration
+call	call	duration

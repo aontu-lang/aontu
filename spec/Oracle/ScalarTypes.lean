@@ -244,3 +244,275 @@ theorem typed_subsume_rows_exact : ∀ g ∈ typedSubVals, ∀ s ∈ typedSubVal
   exact ⟨leDecF_sound, fun j hj h1 h2 =>
     not_le_of_witness (typedSubVals_checkable s hs) (typedSubVals_checkable g hg)
       (typedSubInstances_wellFormed j hj) h1 h2⟩
+
+/-! ## Dates, times and durations
+
+The rows of decisions 139 and 140 of the design note's §7, over `date`,
+`time`, `datetime` and `duration`: their calls, with each canonical text
+and each refusal, the calls that read their values as text or by their
+order, their output, their order through the bounds, their meets with
+the other kinds and the formats of their grammars, and the order between
+the terms of `duration`. -/
+
+/-- A scalar type's call on a text. -/
+def dtCall (t : ScalarType) (s : String) : Val := .call (.typed t) [.lit (.str s)]
+
+/-- A value of a scalar type, which the printer writes as the call that
+makes it. -/
+def dtVal (t : ScalarType) (s : String) : Val := .lit (.typed t s)
+
+/-- A bound's end that is a value of a scalar type. -/
+def dtEnd (t : ScalarType) (s : String) : Bound := .typed t s
+
+/-- A value of a scalar type as data, which aontu writes as the call. -/
+def dtData (t : ScalarType) (s : String) : Data := .typed t s
+
+/-- The calls of the four types, for the `verdict` rows tc0 on of the
+calls: dates of a leap day and of none, year 0 a leap year; a time moved
+across midnight either way by its offset, its fraction without trailing
+zeros, in lower case, and a leap second in the minute that is 23:59 in
+UTC and out of it; datetimes carried across the end of a day, a month, a
+year and February, leap and common, and refused where the instant in UTC
+leaves the years 0000 to 9999; durations folded to their months and
+seconds, written from the first unit to the last, in lower case, and
+refused where the grammar reads no duration; and a value of another
+type. -/
+def dtCallCases : List (Val × Data) :=
+  let d0 : Data := .map []
+  let ok (t : ScalarType) (s c : String) : Val × Data := (dtCall t s, dtData t c)
+  let no (t : ScalarType) (s : String) : Val × Data := (x (dtCall t s), d0)
+  [ok .date "2024-02-29" "2024-02-29", ok .date "2000-02-29" "2000-02-29", ok .date "0000-02-29" "0000-02-29",
+    no .date "2023-02-29", no .date "1900-02-29", no .date "2024-13-01", no .date "2024-1-01",
+    (dtCall .date "2024-02-29", .str "2024-02-29"),
+    ok .time "12:00:00Z" "12:00:00Z", ok .time "00:30:00+01:00" "23:30:00Z",
+    ok .time "23:30:00-01:00" "00:30:00Z", ok .time "12:00:00.500Z" "12:00:00.5Z",
+    ok .time "12:00:00.000+00:00" "12:00:00Z", ok .time "12:00:00z" "12:00:00Z",
+    ok .time "23:59:60Z" "23:59:60Z", ok .time "00:59:60+01:00" "23:59:60Z",
+    (dtCall .time "00:30:00+01:00", .str "23:30:00Z"),
+    no .time "23:59:60+01:00", no .time "24:00:00Z", no .time "12:00:00", no .time "12:00:00.Z",
+    ok .datetime "2024-01-01T00:30:00+01:00" "2023-12-31T23:30:00Z",
+    ok .datetime "2024-03-01T00:30:00+01:00" "2024-02-29T23:30:00Z",
+    ok .datetime "2023-03-01T00:30:00+01:00" "2023-02-28T23:30:00Z",
+    ok .datetime "2100-03-01T00:30:00+01:00" "2100-02-28T23:30:00Z",
+    ok .datetime "0000-03-01T00:30:00+01:00" "0000-02-29T23:30:00Z",
+    ok .datetime "2024-02-28T23:30:00-01:00" "2024-02-29T00:30:00Z",
+    ok .datetime "2024-04-30T23:30:00-01:00" "2024-05-01T00:30:00Z",
+    ok .datetime "2023-12-31T23:30:00-01:00" "2024-01-01T00:30:00Z",
+    ok .datetime "2024-06-30t23:59:60z" "2024-06-30T23:59:60Z",
+    ok .datetime "2024-01-01T12:00:00.100Z" "2024-01-01T12:00:00.1Z",
+    no .datetime "0000-01-01T00:30:00+01:00", no .datetime "9999-12-31T23:30:00-01:00",
+    ok .datetime "0000-01-01T00:30:00Z" "0000-01-01T00:30:00Z",
+    ok .datetime "9999-12-31T23:30:00+01:00" "9999-12-31T22:30:00Z",
+    no .datetime "2024-01-01 12:00:00Z", no .datetime "2023-02-29T00:00:00Z",
+    ok .duration "PT60M" "PT1H", ok .duration "P1W" "P7D", ok .duration "P12M" "P1Y",
+    ok .duration "PT24H" "P1D", ok .duration "PT36H" "P1DT12H", ok .duration "P0D" "PT0S",
+    ok .duration "p1y2m3dt4h5m6s" "P1Y2M3DT4H5M6S", ok .duration "P1Y0M2D" "P1Y0M2D",
+    ok .duration "PT90061S" "P1DT1H1M1S", ok .duration "P13MT3600S" "P1Y1MT1H",
+    ok .duration "P400Y" "P400Y", ok .duration "P146097D" "P146097D",
+    (dtCall .duration "P400Y", dtData .duration "P146097D"), (dtCall .duration "P1M", dtData .duration "P30D"),
+    no .duration "P1Y2D", no .duration "PT", no .duration "P", no .duration "P1WT1H", no .duration "P1.5Y",
+    (x (.call (.typed .duration) [dtVal .date "2024-01-01"]), d0),
+    (.call (.typed .duration) [dtCall .duration "PT60M"], dtData .duration "PT1H")]
+
+set_option maxRecDepth 8192 in
+theorem dtCallCases_checkable : ∀ c ∈ dtCallCases, (vetDoc c).1.CheckableA := by decide
+
+theorem dt_call_verdict_exact : ∀ c ∈ dtCallCases, ∀ (m : Mode) (v : Verdict),
+    vet m [] (vetDoc c).1 (vetDoc c).2 = v ↔ Vet m [] (vetDoc c).1 (vetDoc c).2 v :=
+  fun c hc _ v => vet_iff (fun _ h => absurd h (List.not_mem_nil))
+    (readR_checkableA (fun _ h => absurd h (List.not_mem_nil)) (dtCallCases_checkable c hc)) v
+
+/-- The calls that read values of the four types as text or by their
+order, for the `verdict` rows tx0 on of the calls: `+` and `join` by
+the canonical text, `upper` refusing a value; `least` and `greatest` by
+the total preorder where every member is placed with the answer, a tie
+the first written, and refused where one is not; and `sort` by it where
+neighbours are placed, refused where two are not, a tie of mean lengths
+among them. -/
+def dtTextCases : List (Val × Data) :=
+  let d0 : Data := .map []
+  let ds (xs : List String) : Val := lst (xs.map (dtCall .duration))
+  let dd (xs : List String) : Data := jl (xs.map (dtData .duration))
+  [(c .plus [dtCall .time "00:30:00+01:00", str ""], .str "23:30:00Z"),
+    (c .plus [str "at ", dtCall .datetime "2024-03-01T00:30:00+01:00"], .str "at 2024-02-29T23:30:00Z"),
+    (c .join [ds ["PT60M", "P1W"], str ","], .str "PT1H,P7D"),
+    (x (c .upper [dtCall .date "2024-01-01"]), d0),
+    (c .least [ds ["P1M", "P28D"]], dtData .duration "P28D"),
+    (c .greatest [ds ["P1M", "P28D"]], dtData .duration "P1M"),
+    (x (c .least [ds ["P1M", "P30D"]]), d0),
+    (c .greatest [ds ["P1M", "P30D", "P31D"]], dtData .duration "P31D"),
+    (c .least [ds ["P1M", "P30D", "P27D"]], dtData .duration "P27D"),
+    (c .least [ds ["P400Y", "P146097D"]], dtData .duration "P400Y"),
+    (c .greatest [ds ["P146097D", "P400Y"]], dtData .duration "P146097D"),
+    (x (c .least [ds ["P1M", "P30DT10H29M6S"]]), d0),
+    (c .sort [ds ["P1M", "P32D", "P27D"]], dd ["P27D", "P1M", "P32D"]),
+    (x (c .sort [ds ["P1M", "P30D"]]), d0),
+    (x (c .sort [ds ["P1M", "P30DT10H29M6S"]]), d0),
+    (c .sort [ds ["P400Y", "P146097D"]], dd ["P400Y", "P146097D"]),
+    (c .sort [ds ["P1Y", "P364D", "P367D"], str "", str "desc"], dd ["P367D", "P1Y", "P364D"]),
+    (c .sort [lst [dtCall .time "12:00:00.5Z", dtCall .time "12:00:00.05Z", dtCall .time "11:00:00-02:00"]],
+      jl [dtData .time "12:00:00.05Z", dtData .time "12:00:00.5Z", dtData .time "13:00:00Z"]),
+    (c .greatest [lst [dtCall .time "23:59:60Z", dtCall .time "23:59:59.9Z"]], dtData .time "23:59:60Z"),
+    (c .least [lst [dtCall .datetime "2024-01-01T00:30:00+01:00", dtCall .datetime "2023-12-31T23:45:00Z"]],
+      dtData .datetime "2023-12-31T23:30:00Z"),
+    (c .sort [lst [dtCall .date "2024-03-01", dtCall .date "2024-02-29"]],
+      jl [dtData .date "2024-02-29", dtData .date "2024-03-01"]),
+    (x (c .least [lst [dtCall .date "2024-03-01", dtCall .time "12:00:00Z"]]), d0)]
+
+set_option maxRecDepth 8192 in
+theorem dtTextCases_checkable : ∀ c ∈ dtTextCases, (vetDoc c).1.CheckableA := by decide
+
+theorem dt_text_verdict_exact : ∀ c ∈ dtTextCases, ∀ (m : Mode) (v : Verdict),
+    vet m [] (vetDoc c).1 (vetDoc c).2 = v ↔ Vet m [] (vetDoc c).1 (vetDoc c).2 v :=
+  fun c hc _ v => vet_iff (fun _ h => absurd h (List.not_mem_nil))
+    (readR_checkableA (fun _ h => absurd h (List.not_mem_nil)) (dtTextCases_checkable c hc)) v
+
+/-- Values of the four types alone and among others, for the `gens` rows
+tg0 on: a value generates its canonical text as a JSON string, met with
+its kind or a bound that admits it, as a default over the kind, and in a
+map and a list; a value a bound refuses generates nothing. A bound and a
+value of durations whose months differ stay out, since the kernel cannot
+place them in the proof below: rows tb0 on hold them. -/
+def dtGenVals : List Val :=
+  let du := dtVal .duration
+  let de (s : String) : Bound := dtEnd .duration s
+  [dtVal .date "2024-02-29", dtVal .time "23:30:00Z", dtVal .datetime "2024-02-29T23:30:00Z",
+    du "P1Y2M3DT4H5M6S", du "PT0S", .meet (dtVal .time "23:59:60Z") (.typedKind .time),
+    .meet (.min (de "P1M")) (du "P1M1D"), .meet (.max (de "P30D")) (du "P31D"),
+    .meet (.above (dtEnd .time "23:59:59.9Z")) (dtVal .time "23:59:60Z"),
+    .meet (.beneath (dtEnd .datetime "2024-03-01T00:00:00Z")) (dtVal .datetime "2024-02-29T23:59:60Z"),
+    .or [(1, du "PT1H"), (0, .typedKind .duration)],
+    m [("a", dtVal .date "2024-01-01"), ("b", dtVal .datetime "2024-01-01T00:00:00Z")],
+    lst [du "P1M", du "P30D"]]
+
+set_option maxRecDepth 8192 in
+theorem dtGenVals_checkable : ∀ v ∈ dtGenVals, (normalise v).Checkable := by decide
+
+theorem dt_output_exact : ∀ v ∈ dtGenVals, ∀ (env : Env) (root j : Data),
+    output v = some j ↔ Output env root v j :=
+  fun v hv _ _ j => output_iff (dtGenVals_checkable v hv) j
+
+/-- The terms of `duration`'s order, for the `verdict` rows tb0 on of the
+bounds: its kind, a value, and bounds at P1M, P28D, P31D, P1Y, P146097D
+and P400Y1M, closed and strict, a `neq`, two lower bounds kept beside
+each other, a range whose ends are unplaced, and a range around P1M. -/
+def durBoundVals : List Val :=
+  let de (s : String) : Bound := dtEnd .duration s
+  [.typedKind .duration, dtVal .duration "P1M", .min (de "P1M"), .above (de "P28D"),
+    .max (de "P31D"), .beneath (de "P1M"), .min (de "P1Y"), .max (de "P1Y"),
+    .min (de "P146097D"), .above (de "P146097D"), .min (de "P400Y1M"), .max (de "P400Y1M"),
+    .neq [de "P400Y"], .meet (.min (de "P1M")) (.min (de "P30D")),
+    .meet (.min (de "P1M")) (.max (de "P30D")), .meet (.above (de "P28D")) (.beneath (de "P31D"))]
+
+/-- The durations that tell them apart: P1M beside P27D to P32D and its
+mean length, P1Y beside P364D to P367D and P365DT12H, P400Y beside
+P146097D, and P400Y1M beside P146125D to P146128D; and a string. -/
+def durInstances : List Data :=
+  ["P27D", "P28D", "P29D", "P30D", "P31D", "P32D", "P1M", "P1M1D", "P30DT10H29M6S", "P364D", "P365D",
+    "P366D", "P367D", "P365DT12H", "P1Y", "P400Y", "P146097D", "P400Y1M", "P146125D", "P146126D",
+    "P146127D", "P146128D"].map (dtData .duration) ++ [.str "P1M"]
+
+theorem durBoundVals_checkable : ∀ v ∈ durBoundVals, v.Checkable := by decide
+
+theorem durInstances_wellFormed : ∀ j ∈ durInstances, j.WellFormed := by decide
+
+/-- Every such row is the definition's, as `verdict_exact` makes the first
+fragment's. -/
+theorem dur_bound_verdict_exact {v : Val} (hv : v ∈ durBoundVals) {j : Data}
+    (hj : j ∈ durInstances) : check v j = true ↔ Instance Env.empty v j :=
+  ⟨fun h => ⟨durInstances_wellFormed j hj, (check_iff (durBoundVals_checkable v hv) j).mp h⟩,
+    fun h => (check_iff (durBoundVals_checkable v hv) j).mpr h.2⟩
+
+/-- The terms of the orders of `date`, `time` and `datetime`, for the
+`verdict` rows tm0 on of the bounds: each kind, bounds at a leap day, at
+the second before a leap second, at the instant after one and at a
+fraction, and a range whose ends cross. -/
+def clockBoundVals : List Val :=
+  [.typedKind .date, .typedKind .time, .typedKind .datetime, .min (dtEnd .date "2024-02-29"),
+    .above (dtEnd .time "23:59:59Z"), .beneath (dtEnd .datetime "2024-03-01T00:00:00Z"),
+    .max (dtEnd .time "12:00:00.5Z"), .meet (.min (dtEnd .date "2024-01-01")) (.max (dtEnd .date "2023-12-31"))]
+
+/-- The values that tell them apart, and a string. -/
+def clockInstances : List Data :=
+  [dtData .date "2024-02-28", dtData .date "2024-02-29", dtData .date "2024-03-01",
+    dtData .time "23:59:59.5Z", dtData .time "23:59:60Z", dtData .time "12:00:00.05Z",
+    dtData .time "12:00:00.55Z", dtData .datetime "2024-02-29T23:59:60Z",
+    dtData .datetime "2024-03-01T00:00:00Z", .str "2024-02-29"]
+
+theorem clockBoundVals_checkable : ∀ v ∈ clockBoundVals, v.Checkable := by decide
+
+theorem clockInstances_wellFormed : ∀ j ∈ clockInstances, j.WellFormed := by decide
+
+theorem clock_bound_verdict_exact {v : Val} (hv : v ∈ clockBoundVals) {j : Data}
+    (hj : j ∈ clockInstances) : check v j = true ↔ Instance Env.empty v j :=
+  ⟨fun h => ⟨clockInstances_wellFormed j hj, (check_iff (clockBoundVals_checkable v hv) j).mp h⟩,
+    fun h => (check_iff (clockBoundVals_checkable v hv) j).mpr h.2⟩
+
+/-- The four kinds and their values met with the other kinds, and the
+formats of their grammars, for the `verdict` rows tk0 on of the first
+fragment: each kind a conflict with every other kind among them and
+with `semver`, a value with a string that spells it and with a value of
+another type, a bound of another type, and with itself, its kind and
+`any`, which stand; then `format("date")`, `format("time")`,
+`format("date-time")` and `format("duration")` against a string each
+reads, one each refuses, and a value of its type, which is no text, as
+it is to `len`, a string bound and `string & empty()`. -/
+def dtMeetCases : List (Val × Data) :=
+  let d0 : Data := .map []
+  let ks : List ScalarType := [.date, .time, .datetime, .duration]
+  let k (t : ScalarType) : Val := .typedKind t
+  (ks.flatMap fun t => (ks.filter (· ≠ t)).map fun u => (x (.meet (k t) (k u)), d0)) ++
+  [(x (.meet (k .date) (k .semver)), d0), (x (.meet (k .duration) .string), d0),
+    (x (.meet (k .time) .number), d0),
+    (x (.meet (dtCall .date "2024-01-01") (str "2024-01-01")), d0),
+    (x (.meet (dtCall .time "12:00:00Z") (dtCall .datetime "2024-01-01T12:00:00Z")), d0),
+    (x (.meet (dtCall .duration "PT1H") (.min (dtEnd .time "00:00:00Z"))), d0),
+    (x (.meet (dtCall .duration "PT60M") (dtCall .duration "PT1H")), d0),
+    (x (.meet (dtCall .duration "P1M") (dtCall .duration "P30D")), d0),
+    (x (.meet (dtCall .duration "P400Y") (dtCall .duration "P146097D")), d0),
+    (x (.meet (dtCall .time "00:30:00+01:00") (k .time)), d0), (x (.meet (k .datetime) .any), d0),
+    (x (.meet (.min (dtEnd .duration "P1M")) (.max (dtEnd .duration "P30D"))), d0),
+    (x (.meet (.above (dtEnd .duration "P1Y")) (.beneath (dtEnd .duration "P365DT12H"))), d0),
+    (x (.meet (.min (dtEnd .duration "P1M")) (.max (dtEnd .duration "P31D"))), d0),
+    (.format "date", .str "2024-02-29"), (.format "date", .str "2023-02-29"),
+    (.format "date", dtData .date "2024-02-29"),
+    (.format "time", .str "00:59:60+01:00"), (.format "time", .str "23:59:60+01:00"),
+    (.format "date-time", .str "2024-01-01t00:00:00z"), (.format "date-time", .str "2024-01-01 00:00:00Z"),
+    (.format "date-time", .str "0000-01-01T00:30:00+01:00"),
+    (.format "duration", .str "p1y2m"), (.format "duration", .str "P1Y2D"),
+    (.format "duration", dtData .duration "P1Y"), (.len (int 10), dtData .date "2024-01-01"),
+    (.min (.str "P"), dtData .duration "P1D"), (.anyString, dtData .time "12:00:00Z")]
+
+set_option maxRecDepth 8192 in
+theorem dtMeetCases_checkable : ∀ c ∈ dtMeetCases, (vetDoc c).1.CheckableA := by decide
+
+theorem dt_meet_verdict_exact : ∀ c ∈ dtMeetCases, ∀ (m : Mode) (v : Verdict),
+    vet m [] (vetDoc c).1 (vetDoc c).2 = v ↔ Vet m [] (vetDoc c).1 (vetDoc c).2 v :=
+  fun c hc _ v => vet_iff (fun _ h => absurd h (List.not_mem_nil))
+    (readR_checkableA (fun _ h => absurd h (List.not_mem_nil)) (dtMeetCases_checkable c hc)) v
+
+/-- The terms of `duration` the `subsumption` rows ts0 on compare: the
+kind, bounds that the order places and that it does not, values, and
+the bounds level with each other at P400Y and P146097D. -/
+def durSubVals : List Val :=
+  let de (s : String) : Bound := dtEnd .duration s
+  [.typedKind .duration, .min (de "P1M"), .min (de "P30D"), .min (de "P28D"), .above (de "P28D"),
+    .max (de "P31D"), dtVal .duration "P1M", dtVal .duration "P31D", .min (de "P146097D"),
+    .min (de "P400Y")]
+
+/-- The instances that may tell two of them apart. -/
+def durSubInstances : List Data :=
+  ["P27D", "P28D", "P29D", "P30D", "P31D", "P32D", "P1M", "P1M1D", "P400Y", "P146097D",
+    "P146098D"].map (dtData .duration)
+
+theorem durSubVals_checkable : ∀ v ∈ durSubVals, v.Checkable := by decide
+
+theorem durSubInstances_wellFormed : ∀ j ∈ durSubInstances, j.WellFormed := by decide
+
+theorem dur_subsume_rows_exact : ∀ g ∈ durSubVals, ∀ s ∈ durSubVals,
+    ((leDecF .empty 64 s g).isSome = true → s ⊑[.empty] g) ∧
+    (∀ j ∈ durSubInstances, check s j = true → check g j = false → ¬ s ⊑[.empty] g) := by
+  intro g hg s hs
+  exact ⟨leDecF_sound, fun j hj h1 h2 =>
+    not_le_of_witness (durSubVals_checkable s hs) (durSubVals_checkable g hg)
+      (durSubInstances_wellFormed j hj) h1 h2⟩
