@@ -8,6 +8,56 @@ each change affects.
 
 ## Unreleased
 
+### The engines agree on nine older differences
+
+Ruling 127, in both ports. Each document below was answered one way by
+TypeScript and another by Go; both now answer it the one way, held by
+shared rows.
+
+| Document | Before | Now, in both |
+|---|---|---|
+| `a: 1`, `b: $.%foo` | `alias_in_path` at 2:4 in TypeScript and 2:5 in Go | at the reference's start, 2:4, as in every spelling |
+| `x: 9007199254740993`, in the language server | Go ranged the literal and named the value `nil` | one character, naming no value |
+| `x: [&: neq(path($.a))] & [path($.b)]` | Go wrote the template as `neq(path(path($.a)))` | `neq(path($.a))`, as written |
+| a template two members meet | TypeScript changed it in place and wrote it two ways | as written at every member |
+| `vet` of a type-held template | Go `invalid`, as `empty` | `valid` |
+| a chain of 1100 keys | TypeScript `internal`, Go `unify_cycle` | `max_depth`, at the first value past the budget |
+| `sort([path($.b), path($.a)])` | TypeScript sorted the paths as text | `sort_domain`: a path has no order |
+| `pick($.d, path(.n))` | TypeScript `pick_key` | `invalid-arg`: a key is a string or an integer |
+| `min("a") & unique("k")` | TypeScript kept it as written | `constraint`: no string has members |
+
+**The depth budget holds the written document.** A document that holds
+a value nested more than 1000 levels below its root, the depth budget,
+is refused with `max_depth` before it evaluates, framed at the first
+such value in key order, where only brackets nested past twice the
+budget were refused before. A chain of one operator, such as
+`a & b & c`, is one level. An evaluation that recurses past the budget
+still reports `unify_cycle`. TypeScript, which ran out of stack on some
+documents nested about 950 deep, now reaches the budget in every
+shape. Four stored rows of `test/spec/budget.tsv` move from
+`unify_cycle` to `max_depth`, and `budget-depth-1200-msg` now names the
+frame. Rows: `test/spec/alias.tsv`, `path.tsv`, `budget.tsv`,
+`sort.tsv`, `agg.tsv` and `constraint-length.tsv`.
+
+### Both engines mend three older defects
+
+Ruling 127, in both ports. An elided value is framed at the token after
+its colon, where it was due: `x: }` at the `}`, 1:4, and `a:` at the end
+of the document, where both engines framed it at the document's start or
+at its holder. Go framed an elision inside a loaded document in the
+document that loads it; both now frame it in its own. An elided spread,
+alias key or alias declaration stands where its value was due too, and a
+language server's range runs no further than the document. A cursor on
+the key of an elided value, as in `a: }`, now finds the key, and
+TypeScript answers no definition for a path with no site, as Go does.
+The JSON Schema export records the loss for a preferred path value,
+`*path($.a)`, as it does for `*semver("1.2.3")`: the schema says
+`string`. `docs/trust.md` names the format reader's step bound, 1000000,
+which `format()` and a scalar type's call share. Rows:
+`test/spec/elision.tsv`, `alias.tsv`, `cursor.tsv`, where three stored
+rows move, and `jsonschema.tsv`, where two stored rows now report the
+loss.
+
 ### The definition holds a scalar type, and `semver`
 
 ST1 and ST3 of the language refinement plan, in the definition.
