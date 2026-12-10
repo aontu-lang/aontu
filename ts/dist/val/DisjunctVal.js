@@ -62,12 +62,13 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
         // The peer's annotations ride the result once, not each member, so a
         // disjunction met with itself is itself.
         const annotated = null != peer.meta || null != peer.deprecation ||
-            null != peer.via || null != peer.reldecl;
+            null != peer.via || null != peer.through || null != peer.reldecl;
         const member = annotated ? peer.clone(ctx, { path: peer.path }) : peer;
         if (annotated) {
             member.meta = undefined;
             member.deprecation = undefined;
             member.via = undefined;
+            member.through = undefined;
             member.reldecl = undefined;
         }
         if (member instanceof PrefVal_1.PrefVal ||

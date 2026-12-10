@@ -128,6 +128,9 @@ class Val {
         if (null != this.via) {
             out.via = this.via;
         }
+        if (null != this.through) {
+            out.through = this.through;
+        }
         if (null != this.identity) {
             out.identity = this.identity;
         }

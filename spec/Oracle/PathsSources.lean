@@ -2,7 +2,7 @@ import Oracle.Base
 -- For order only: the four largest modules each need several gigabytes, so they build one at a time.
 import Oracle.PathsLinks
 
--- One proof at a time: checked in parallel, this module's proofs pass the memory a build has.
+-- One proof at a time, each `decide` the kernel's: in parallel or elaborated, they pass a build's memory.
 set_option Elab.async false
 
 /-! The oracle's cases: PathsSources, split out of `Oracle.lean` so that each area builds on its own. -/
@@ -103,7 +103,7 @@ def spreadCases : List (Decls × Val × Data) :=
     ([("T", bare)], m [("a", .alias "T")], dm [])]
 
 theorem spreadCases_checkable : ∀ c ∈ spreadCases,
-    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
+    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide +kernel
 
 theorem spread_verdict_exact : ∀ c ∈ spreadCases, ∀ (m : Mode) (v : Verdict),
     vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=
@@ -164,7 +164,7 @@ def loadCases : List (Decls × Val × Data) :=
     (files, m [("x", ld "foo.aontu")], dm [])]
 
 theorem loadCases_checkable : ∀ c ∈ loadCases,
-    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
+    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide +kernel
 
 theorem load_verdict_exact : ∀ c ∈ loadCases, ∀ (m : Mode) (v : Verdict),
     vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=
@@ -208,7 +208,7 @@ def scopeCases : List (Decls × Val × Data) :=
     (("b", .string) :: files, ld (fx "alias_sigil.aontu"), dm [("q", j 0)])]
 
 theorem scopeCases_checkable : ∀ c ∈ scopeCases,
-    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
+    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide +kernel
 
 theorem scope_verdict_exact : ∀ c ∈ scopeCases, ∀ (m : Mode) (v : Verdict),
     vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=
@@ -262,7 +262,7 @@ def takeCases : List (Decls × Val × Data) :=
     (files, ld (fx "alias_reexport.aontu"), dm [])]
 
 theorem takeCases_checkable : ∀ c ∈ takeCases,
-    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
+    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide +kernel
 
 theorem take_verdict_exact : ∀ c ∈ takeCases, ∀ (m : Mode) (v : Verdict),
     vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=
@@ -302,7 +302,7 @@ def bodyTakeCases : List (Decls × Val × Data) :=
     (files, .meet (ld (fx "alias_takes.aontu")) (ld (fx "alias_takes_b.aontu")), dm [])]
 
 theorem bodyTakeCases_checkable : ∀ c ∈ bodyTakeCases,
-    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
+    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide +kernel
 
 theorem body_take_verdict_exact : ∀ c ∈ bodyTakeCases, ∀ (m : Mode) (v : Verdict),
     vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=
@@ -368,7 +368,7 @@ def moduleCases : List (Decls × Val × Data) :=
       mdl "corp.example/loop/self" (m [("x", ld "corp.example/loop/self")]), ld (fx "modself/main.aontu"), dm [])]
 
 theorem moduleCases_checkable : ∀ c ∈ moduleCases,
-    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
+    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide +kernel
 
 theorem module_verdict_exact : ∀ c ∈ moduleCases, ∀ (m : Mode) (v : Verdict),
     vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=
@@ -389,7 +389,7 @@ def emitPathCases : List (Decls × Val × Data) :=
       dm [])]
 
 theorem emitPathCases_checkable : ∀ c ∈ emitPathCases,
-    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
+    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide +kernel
 
 theorem emitPath_verdict_exact : ∀ c ∈ emitPathCases, ∀ (m : Mode) (v : Verdict),
     vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=
@@ -446,7 +446,7 @@ def genTemplateCases : List (Decls × Val × Data) :=
     ([], m [("l", l [str "a"]), ("e", each (p ["l"]) (nested (rel 1 ["m"])))], dm [("e", .list [dm [("f", .list [dm [("u", .str "z")]])]])])]
 
 theorem genTemplateCases_checkable : ∀ c ∈ genTemplateCases,
-    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
+    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide +kernel
 
 theorem genTemplate_verdict_exact : ∀ c ∈ genTemplateCases, ∀ (m : Mode) (v : Verdict),
     vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=
@@ -491,7 +491,7 @@ def spreadGenCases : List (Decls × Val × Data) :=
     ([], packed, dm [("x", dm [("a", dm [("v", j 1), ("h", dm [("p", dm [("w", j 1), ("k", ds "b")])])])])])]
 
 theorem spreadGenCases_checkable : ∀ c ∈ spreadGenCases,
-    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
+    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide +kernel
 
 theorem spread_gen_verdict_exact : ∀ c ∈ spreadGenCases, ∀ (m : Mode) (v : Verdict),
     vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=
@@ -599,7 +599,7 @@ def writtenNilCases : List (Decls × Val × Data) :=
     ([], m [("v", .or [(0, lst [int 1]), (0, lst [nl])])], dm [("v", .list [j 1])])]
 
 theorem writtenNilCases_checkable : ∀ c ∈ writtenNilCases,
-    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
+    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide +kernel
 
 theorem written_nil_verdict_exact : ∀ c ∈ writtenNilCases, ∀ (m : Mode) (v : Verdict),
     vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=
@@ -650,7 +650,7 @@ def holeMeetCases : List (Decls × Val × Data) :=
     ([], v called, dv (dl [ds "A", ds "B"])), ([], v called, dv (dl [ds "a", ds "b"]))]
 
 theorem holeMeetCases_checkable : ∀ c ∈ holeMeetCases,
-    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
+    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide +kernel
 
 theorem holeMeet_verdict_exact : ∀ c ∈ holeMeetCases, ∀ (m : Mode) (v : Verdict),
     vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=
@@ -720,7 +720,7 @@ def emitGenFilterCases : List (Decls × Val × Data) :=
     ([], x none', dx (dl [])), ([], x none', dx (dl [dm [("n", j 1), ("m", j 1)]]))]
 
 theorem emitGenCases_checkable : ∀ c ∈ emitGenCases,
-    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
+    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide +kernel
 
 theorem emitGen_verdict_exact : ∀ c ∈ emitGenCases, ∀ (m : Mode) (v : Verdict),
     vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=
@@ -762,7 +762,7 @@ def namedGenCases : List (Decls × Val × Data) :=
     (named [str "s", gen], mp [("v", use [int 5])], jm [("v", jl [js "s", ab 1, ab 2])])]
 
 theorem namedGenCases_checkable : ∀ c ∈ namedGenCases,
-    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
+    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide +kernel
 
 theorem namedGen_verdict_exact : ∀ c ∈ namedGenCases, ∀ (m : Mode) (v : Verdict),
     vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=
@@ -802,7 +802,7 @@ def keyRelCases : List (Decls × Val × Data) :=
     ([], mp [("v", w genk [int 5]), ("y", y)], jm [("v", jl [ok, ok]), ("y", j 2)])]
 
 theorem keyRelCases_checkable : ∀ c ∈ keyRelCases,
-    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
+    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide +kernel
 
 theorem keyRel_verdict_exact : ∀ c ∈ keyRelCases, ∀ (m : Mode) (v : Verdict),
     vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=
@@ -1085,7 +1085,7 @@ def boundArgCases : List (Decls × Val × Data) :=
     ([], m [("t", bnd .neq [l [.or [(0, int 1), (0, .meet (int 1) (int 2))]]])], t (j 1))]
 
 theorem boundArgCases_checkable : ∀ c ∈ boundArgCases,
-    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
+    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide +kernel
 
 theorem boundArg_verdict_exact : ∀ c ∈ boundArgCases, ∀ (m : Mode) (v : Verdict),
     vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=
@@ -1133,7 +1133,7 @@ def boundEachCases : List (Decls × Val × Data) :=
         ("f", .call .each [rel 1 ["l"], .meet (m [("v", bnd .min [rel 3 ["lim"]])]) (m [("v", int 5)])])])], dm [])]
 
 theorem boundEachCases_checkable : ∀ c ∈ boundEachCases,
-    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
+    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide +kernel
 
 theorem boundEach_verdict_exact : ∀ c ∈ boundEachCases, ∀ (m : Mode) (v : Verdict),
     vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=

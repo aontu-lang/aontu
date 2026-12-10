@@ -1097,6 +1097,22 @@ w: y: {p:2, r:6}
 {"w":{"x":{"p":1,"r":5},"y":{"p":2,"r":6}}}
 ```
 
+**Two templates at one bag share a value.** Where two templates that
+meet at one bag share none, the schema is an error whatever the data
+holds: `a: [&: integer] & [&: string]` is an error even for a document
+whose `a` has no element. A template whose own terms conflict,
+`[&: integer & string]`, meets only an element, so a bag with none
+stands. The same holds for one met with a template written alike but
+for the order of a map's members and a meet's terms, for one beside a
+bare `close()`, and for one a level down, as in
+`a: [&: [&: 1 & 2]] & [&: []]`. In the definition, `meetSpread` in
+[`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean) marks the conflict
+the meet of two templates finds with the rider `failed`, `Val.metClash`
+in the same file reads the mark, `Val.illFormed` in
+[`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) takes it as
+the schema's error, and `keepsTmpl` leaves as written the two
+templates neither port meets.
+
 A spread is the `spread` of a map or list term in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean), and `admits_map_iff` and `admits_list_iff` in [`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean) hold every member to it, the declared keys and positions included; the computed meet folds it into them by `foldSpread`.
 
 In the definition, `key(0)` in a spread is the term `key`, which the
@@ -1287,7 +1303,7 @@ Neither can recurse. Both iterate a finite bag that already exists, so
 the number of children either can produce is fixed by the data:
 evaluation still terminates by construction.
 
-The definition reads `pack` in `resolveD`, in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean): the template read once for each member `Val.keyedMembers` reads, under the member's key, into an open map, the instances of a list's repeated key met, as colliding children unify. A `key(n)` in the template reads the instance's position, as anywhere else. The definition doesn't yet read a third argument.
+The definition reads `pack` in `resolveD`, in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean): the template read once for each member `Val.keyedMembers` reads, under the member's key, into an open map, the instances of a list's repeated key met, as colliding children unify. A `key(n)` in the template reads the instance's position, as anywhere else. A third argument puts each instance under the string it reads by value for that member, read at the place the instance would take under the member's own key or index, which `Val.segMembers` gives.
 
 ### A key for each child
 
@@ -1342,7 +1358,9 @@ own: pack($.m, key(0), _)
 
 The key must settle to a string, or the call is refused as `pack_key`:
 a number, a kind such as `string`, a choice, a map, and the absence
-`maybe` makes of a field that isn't there are not keys. A field that
+`maybe` makes of a field that isn't there are not keys. A default is its
+value, so a key `*"k"` keys as `"k"`, where `*"k" | string` is a
+choice. A field that
 isn't there is `no_path`, refused at the call:
 
 <!-- test: run -->
@@ -2585,6 +2603,21 @@ and a rider all leave the value where it stands. A map's member, a
 list's element and a spread's template are the steps that consume
 data.
 
+**A generator reads no source at or beneath its own place.** `pack`,
+`each`, `filter`, `apply`, and `emit` merge what they make into the
+place where they stand, so a source at or beneath that place would read
+what the generator makes. The engine refuses it before evaluation, as
+`path_cycle`, sited at the source's reference:
+`a: {t: {k: {}}} & pack($.a.t, {x: 1})`, and the same through a name,
+`b: $.a.t` beside `pack($.b, {x: 1})`, or by a relative path,
+`pack(.a.t, {x: 1})`. The engine refuses a choice in the source where
+any of its arms lies beneath the place, and reads a `match` in the
+source by its subject alone, since which result the `match` takes is
+evaluation's to say. A source beside the place is no cycle,
+`a: {t: {k: {}}, out: pack($.a.t, {x: 1})}`, and nor is a template that
+reads beneath the place, or a `match` subject, since `match` makes no
+members.
+
 For the recipe form see
 [Define a recursive schema](how-to/define-a-recursive-schema.md); the
 live version, with its checks, is
@@ -3370,6 +3403,23 @@ The argument modes describe how a call uses its arguments: `template`
 is instantiated for a selected value, `trial` supplies a condition,
 `projector` names a field or index, `capture` preserves a path's spelling,
 and `text` supplies literal text. An unmarked argument supplies a value.
+
+A call reads an argument it computes with or checks against by value: a
+number, a text, a bound, a size, a count, a key, a pattern, a format, a
+projector, a direction, a message, a relation's name, and a component's
+spec and the text among its children. A default is its value, and so is
+any term whose arms all hold one value, whether a document writes it or
+a meet leaves it, so over `p: *2`, `min($.p)` is `min(2)` and
+`range($.p)` is `[0, 1]`, and over `k: *"n"`,
+`sort($.xs, $.k)` sorts by `n`. A choice whose arms differ holds no one
+value, and the call refuses it: `len(*2 | integer)` is an error. Only
+`+` and `join` wait instead, for data to make the choice. A `trial` and
+a `capture` stay as written, and a call reads a `template` by value once
+it's instantiated, so `pack` reads each instance of its key by value.
+A component holds the string its spec reads: `file(*"a.txt")` names its
+file `a.txt`, and met with `{props: {name: "b.txt"}}` it's an error. A
+default in a map spec, `file({name: *"a.txt"})`, gives way to another
+name as any default does.
 
 For collection operations, compare [pack and each](#generating-children-pack-and-each),
 [the `_ & …` idiom](#the-_---idiom-construction-and-bound), [filter and
@@ -4178,7 +4228,7 @@ A non-collection input is `aggregate_data`. The key must be a string
 name or an `integer` index; a float such as `0.0`, a kind, or a list is
 `invalid-arg`. A missing argument is `func_arity`.
 
-The definition computes `pick` as `pickOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean), over the members `Val.members` reads. A projector reads through its riders. In a map member it names a key, an integer by its digits, so `pick([{"0": 5}], 0)` is `[5]`. In a list member it names an index, a string by its digits after one optional sign, so `pick([[1, 2]], "1")` is `[2]`. `Val.project?` reads both, and `""` names no key. Both engines read a projector as its value, through a rider, a name or a path, as they read the bag. A string names an index by its digits alone, so `" 0"` and `"1e0"` name none, and `""` names no key: `pick([{"": 1}], "")` is `invalid-arg`.
+The definition computes `pick` as `pickOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean), over the members `Val.members` reads. A projector reads as a call reads its argument, through its riders, and a default projector is its value. In a map member it names a key, an integer by its digits, so `pick([{"0": 5}], 0)` is `[5]`. In a list member it names an index, a string by its digits after one optional sign, so `pick([[1, 2]], "1")` is `[2]`. `Val.project?` reads both, and `""` names no key. Both engines read a projector as its value, through a rider, a name or a path, as they read the bag. A string names an index by its digits alone, so `" 0"` and `"1e0"` name none, and `""` names no key: `pick([{"": 1}], "")` is `invalid-arg`.
 
 A projector names one key, not a dotted path expression. Project twice
 to select through two levels:
@@ -4303,8 +4353,10 @@ $ echo 'm: {a: 1}  x: maybe(at($.m, b))  y: [1, maybe(at($.m, b))]' | aontu -c
 at the top of its argument and no call: a key that is itself a
 reference naming nothing is still `no_path`, and so is
 `maybe(upper(at($.m, b)))`. A key that is neither a string nor an
-integer, such as `true`, `1.5`, a kind or a list, is `func_arg`, and a
-call with no key is `func_arity`. A refused key stays `func_arg` under
+integer, such as `true`, `1.5`, a kind or a list, is `func_arg`, as is
+a choice whose arms differ, and a call with no key is `func_arity`. A
+default key is its value, so `at($.m, $.k)` over `k: *"a"` reads
+`a`. A refused key stays `func_arg` under
 `maybe` wherever it stands, so `maybe(at(at($.m, true), b))` is
 `func_arg` and not absence: the data of the outer `at` is an error,
 not a step that names nothing.
@@ -4461,7 +4513,9 @@ $ echo $?
 
 A count below zero names no list, and `range` refuses it as
 `func_arg`, the code the signature gate answers for a count that isn't
-an integer, such as `1.5`, `"3"` or a kind. A call with no count, or with two, is
+an integer, such as `1.5`, `"3"` or a kind. A default count is its
+value, so `range(*2)` is `[0, 1]`, and a choice whose arms differ, such
+as `*2 | integer`, is `func_arg` too. A call with no count, or with two, is
 `func_arity`. `range` takes no start and no step: a list from `a` is
 `each(range(n), add(_, a))`.
 
@@ -5927,7 +5981,7 @@ address read from the relation's own position. The
 definition reads `acyclic()` and `inverse(k)` as absence carrying the
 atom, `callTerm` and `inverseOf` in `spec/Aontu/Verdict.lean`, so each
 rides the value it meets and changes nothing in it, and an
-`inverse` whose argument is no name is an `error`. What the atoms ask
+`inverse` whose argument, read by value, is no name is an `error`. What the atoms ask
 is `Holds` in [`spec/Aontu/Graph.lean`](../spec/Aontu/Graph.lean), over
 the edges the document writes (`Val.edges`) and the atoms it declares
 (`Val.graphDecls`), and `vetG` is the verdict that judges them:
@@ -9209,10 +9263,13 @@ string together under `neq`, makes a bound that admits nothing, whatever
 form the argument takes, so data that meets it is `invalid`, and in a `filter`'s
 condition it refuses each member the condition tries. A kind the data
 fills reads as the value the data gives it, so
-`lo: number, t: min($.lo)` admits `{"lo": 2, "t": 3}`. A choice still
-to make, a disjunction or a preference, is no argument at all, an
-error whatever the bound meets, as a size that holds one is, and so
-is an argument that never settles. A choice the meet or a dead arm
+`lo: number, t: min($.lo)` admits `{"lo": 2, "t": 3}`. Each argument
+reads by value, as an operand of `+` does: a default is its value, and
+so is any term whose arms all hold one value, so over `lo: *2`,
+`min($.lo)` is `min(2)`. A choice still to make, whose arms hold more
+than one value, is no argument at all, an error whatever the bound
+meets, as a size that holds one is, and so is an argument that never
+settles. A choice the meet or a dead arm
 settles to one arm is that arm, as in a size, so `min(1 | (1 & 2))` is
 `min(1)`, and so is `min(nil | 1)`, whose written `nil` holds no value. A `neq` over a sole list that isn't
 empty reads its elements as its arguments, `neq([1, 3])` as
@@ -9223,8 +9280,11 @@ contradiction, so `min(true) & integer` is an error. Rows from bd0 on of
 to it. A bound in a generator's template or in a `filter`'s condition
 reads a relative path where its instance lands, and rows from bg0 on
 hold both engines to that. A size over a path, `len($.n)`, reads as
-the size of the count it names, since `len` takes a term, and one over
-a path to a string admits nothing, as `mulof` over a path to zero or a
+the size of the count it names, since `len` takes a term. A size reads
+by value as a bound does, so `len(*2)` is `len(2)`, and
+`len(*2 | integer)` is an error, as are the counts of `nof` and
+`contains` that hold such a choice. One over a path to a string admits
+nothing, as `mulof` over a path to zero or a
 negative number does. `len(any)` and `len` over a trial admit no size
 either, written or through a path: `any` and a trial name no count,
 though each admits numbers (`Val.unsized` in
