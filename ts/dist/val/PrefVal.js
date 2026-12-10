@@ -3,6 +3,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PrefVal = void 0;
 exports.prefInnerPeg = prefInnerPeg;
+exports.prefText = prefText;
 exports.strayIn = strayIn;
 exports.strictRefs = strictRefs;
 exports.strictStray = strictStray;
@@ -23,6 +24,8 @@ const genrec_1 = require("../genrec");
 const RefVal_1 = require("./RefVal");
 const FuncBaseVal_2 = require("./FuncBaseVal");
 const Val_1 = require("./Val");
+const PlusOpVal_1 = require("./PlusOpVal");
+const rider_1 = require("../rider");
 function prefInnerPeg(v) {
     let out = v;
     while (true === out?.isPref) {
@@ -418,8 +421,7 @@ class PrefVal extends FeatureVal_1.FeatureVal {
         return out;
     }
     get canon() {
-        // return this.pref instanceof Nil ? this.peg.canon : '*' + this.pref.canon
-        return '*' + (0, utility_1.canonRiders)(this.peg);
+        return prefText(this, utility_1.canonRiders);
     }
     gen(ctx) {
         let val = this.peg;
@@ -430,6 +432,15 @@ class PrefVal extends FeatureVal_1.FeatureVal {
         }
         return null == this.genrec ? val.gen(ctx) : (0, genrec_1.genHeld)(ctx, this);
     }
-} /* node:coverage ignore next 12 */
+}
 exports.PrefVal = PrefVal;
+// An operand writing an infix operator is grouped (ruling 126); a default a
+// meet narrowed reads back as that meet, so its `&` stands, down its ranks too.
+function prefText(v, text, lent = false) {
+    const narrowed = lent || null != v.narrowed;
+    const peg = v.peg;
+    const inner = true === peg.isPref && '' === (0, rider_1.riderText)('', peg) &&
+        !peg.mark.type && !peg.mark.hide ? prefText(peg, text, narrowed) : text(peg);
+    return '*' + (0, PlusOpVal_1.grouped)(inner, narrowed ? '|+' : '&|+');
+} /* node:coverage ignore next 13 */
 //# sourceMappingURL=PrefVal.js.map

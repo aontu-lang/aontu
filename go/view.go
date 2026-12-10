@@ -979,11 +979,12 @@ func viewFieldAt(root Val, at string) Val {
 }
 
 // viewFieldOf is a node's field, as label text: the value of a scalar
-// leaf at `path.field`, taken as its canon for anything but a string.
+// leaf at `path.field`, taken as its canon for anything but a string;
+// an address the constraint it holds refuses has none.
 func viewFieldOf(root Val, path, field string) (string, bool) {
 	v := viewFieldAt(root, path+"."+field)
 	sv, ok := v.(*ScalarVal)
-	if !ok {
+	if !ok || nil != sv.heldRefusal(nil) {
 		return "", false
 	}
 	if s, isStr := sv.peg.(string); isStr {

@@ -10,6 +10,7 @@ import { anchorAt, anchorParts, engineFinding } from './vet'
 import type { VetFinding } from './vet'
 import { cmpCodePoint } from './keyorder'
 import { relateText } from './val/PathVal'
+import { prefText } from './val/PrefVal'
 import { Provenance } from './provenance'
 import type { WhyRecord } from './provenance'
 
@@ -146,7 +147,7 @@ function projectNode(v: any, view: QueryView, depth: number): string {
       ']'
   }
   if (true === v?.isPref) {
-    return '*' + project(v.peg, view, depth)
+    return prefText(v, (peg) => project(peg, view, depth))
   }
   if (true === v?.isConjunct || true === v?.isDisjunct) {
     return v.peg.map((m: any): string =>

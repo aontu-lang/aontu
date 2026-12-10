@@ -13,6 +13,7 @@ declare class ConjunctVal extends JunctionVal {
     constructor(spec: ValSpec, ctx?: AontuContext);
     append(peer: Val): ConjunctVal;
     unify(peer: Val, ctx: AontuContext): Val;
+    private unheld;
     apart(peer: Val, ctx: AontuContext): Val | undefined;
     clone(ctx: AontuContext, spec?: ValSpec): Val;
     getJunctionSymbol(): string;

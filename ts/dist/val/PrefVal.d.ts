@@ -33,4 +33,5 @@ declare class PrefVal extends FeatureVal {
     get canon(): string;
     gen(ctx?: AontuContext): any;
 }
-export { PrefVal, prefInnerPeg, strayIn, strictRefs, strictStray, namesNothing, awaitedAt, placed, };
+declare function prefText(v: any, text: (peg: Val) => string, lent?: boolean): string;
+export { PrefVal, prefInnerPeg, prefText, strayIn, strictRefs, strictStray, namesNothing, awaitedAt, placed, };

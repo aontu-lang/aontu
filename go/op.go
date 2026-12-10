@@ -7,6 +7,7 @@ import (
 	"math/big"
 	"regexp"
 	"strconv"
+	"strings"
 )
 
 type PlusOpVal struct {
@@ -31,8 +32,15 @@ func (o *PlusOpVal) Canon() string {
 // A sum on the right is grouped too: `+` reads from the left, and
 // `1+(2+"a")` is `"12a"` where `1+2+"a"` is `"3a"`.
 func operandCanon(v Val, right bool) string {
-	text := v.Canon()
-	if bindsLooser(text, right) {
+	if right {
+		return grouped(v.Canon(), "&|+")
+	}
+	return grouped(v.Canon(), "&|")
+}
+
+// grouped is a canon in parentheses where it writes an operator of `looser`.
+func grouped(text, looser string) string {
+	if bindsLooser(text, looser) {
 		return "(" + text + ")"
 	}
 	return text
@@ -40,9 +48,9 @@ func operandCanon(v Val, right bool) string {
 
 var exponentSign = regexp.MustCompile(`(?:^|[-+*&|])\d+(?:\.\d+)?e$`)
 
-// bindsLooser is whether a canon writes `&` or `|`, or on the right `+`,
-// outside its brackets and strings.
-func bindsLooser(text string, right bool) bool {
+// bindsLooser is whether a canon writes an operator of `looser` outside
+// its brackets and strings.
+func bindsLooser(text, looser string) bool {
 	depth := 0
 	for i := 0; i < len(text); i++ {
 		switch c := text[i]; {
@@ -56,8 +64,8 @@ func bindsLooser(text string, right bool) bool {
 			depth++
 		case ')' == c || ']' == c || '}' == c:
 			depth--
-		case 0 == depth && ('&' == c || '|' == c ||
-			(right && '+' == c && !exponentSign.MatchString(text[:i]))):
+		case 0 == depth && strings.IndexByte(looser, c) >= 0 &&
+			('+' != c || !exponentSign.MatchString(text[:i])):
 			return true
 		}
 	}

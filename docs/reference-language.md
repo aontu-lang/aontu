@@ -6140,6 +6140,13 @@ residual has one canonical form. The string constraints (`re`,
 a kind of its own. `+`, `join` and the `replace` of an `emit` body read
 a `semver` value as its text, as they read a path.
 
+A scalar type takes no [output option](#the-standard-options) but
+`custom`. Its value always generates its canonical text, so
+`semver("1.0.0-rc.1") & gen({ case:"upper" })` refuses as `gen_option`.
+A `custom` expression still writes the output:
+`semver("1.0.0-rc.1") & gen({ custom:upper(_) })` generates
+`"1.0.0-RC.1"`.
+
 
 ## Marks: `type` and `hide`
 
@@ -6535,6 +6542,7 @@ aontu: Gen: type({
   Boolean: close({ as: *"boolean"|"number"|"string" custom?:any })
   Null: close({ empty: *"keep"|"omit" custom?:any })
   Path: close({ form: *"verbatim"|"absolute"|"pointer"|"key" custom?:any })
+  Typed: close({ custom?:any })
   Map: close({
     keys: *"verbatim"|"camel"|"dot"|"kebab"|"pascal"|"path"|"snake"|"text"|"title"|"upper"
     empty: *"keep"|"omit"
@@ -6551,6 +6559,7 @@ aontu: Gen: type({
 | `boolean` | `Boolean` | [`as`](#booleans-as) |
 | `null` | `Null` | [`empty`](#empty-values) |
 | `path` | `Path` | [`form`](#addresses-form) |
+| a [scalar type](#scalar-types-semvers), such as `semver` | `Typed` | none |
 | `map` | `Map` | [`keys`](#map-keys), [`empty`](#empty-values) |
 | `list` | `List` | [`empty`](#empty-values) |
 
@@ -7843,6 +7852,14 @@ constraints, defaults, and open disjunctions. Rules:
   parentheses too, because `+` chains left to right and `1+(2+"a")` is
   `"12a"` where `1+2+"a"` is `"3a"`. So the canon reparses to the value
   it came from, and two such documents have two hashes.
+- **A default keeps the grouping of its operand.** `*` binds tighter than
+  every infix operator, so an operand whose rendering holds `&`, `|` or
+  `+` outside its brackets and strings takes parentheses: `x: *(1|2)`
+  canons as `{"x":*(1|2)}`, and `x: *1|2` as `{"x":*1|2}`. A default
+  that a meet has narrowed renders that meet without them, since the
+  text reads back as the same meet: `x: (*string) & len(3)` canons as
+  `{"x":*string&len(integer&min(3)&max(3))}`, and
+  `x: *(string & len(3))` as `{"x":*(string&len(integer&min(3)&max(3)))}`.
 - **A conjunction's terms render in one order whatever order they were
   met in**: by the rank the engine gives each kind of term, and terms of
   one rank in code-point order of their rendering. `number & match(…)`

@@ -107,7 +107,7 @@ hcanon-relate-rule	hcanon	a: next: relate() & acyclic() & path($.b)  b: next: re
 hcanon-relate-in-a-template	hcanon	a: next: [&: relate(), path($.b)]  b: {}	{"a":{"next":[&:relate(),relate()&path($.b)]},"b":{}}
 hcanon-relate-copied-link	hcanon	z: {u: relate() & path($.z)}  s: $.z.u	{"s":relate()&path($.z),"z":{"u":relate()&path($.z)}}
 hcanon-relate-copied-member	hcanon	a: {}  b: uses: relate() & {primary: path($.a)}  one: $.b.uses.primary	{"a":{},"b":{"uses":relate()&{"primary":path($.a)}},"one":relate()&path($.a)}
-hcanon-relate-copied-member-anywhere	hcanon	a: {}  b: uses: relate() & {primary: path($.a)}  one: [$.b.uses.primary]  two: $.b.uses.primary | 1  three: *$.b.uses.primary | path  four: acyclic() & $.b.uses.primary	{"a":{},"b":{"uses":relate()&{"primary":path($.a)}},"four":relate()&path($.a)&acyclic(),"one":[relate()&path($.a)],"three":*relate()&path($.a)|path,"two":relate()&path($.a)|1}
+hcanon-relate-copied-member-anywhere	hcanon	a: {}  b: uses: relate() & {primary: path($.a)}  one: [$.b.uses.primary]  two: $.b.uses.primary | 1  three: *$.b.uses.primary | path  four: acyclic() & $.b.uses.primary	{"a":{},"b":{"uses":relate()&{"primary":path($.a)}},"four":relate()&path($.a)&acyclic(),"one":[relate()&path($.a)],"three":*(relate()&path($.a))|path,"two":relate()&path($.a)|1}
 hcanon-relate-closed-list	hcanon	a: next: relate() & close([path($.b)])  b: {}	{"a":{"next":relate()&close([path($.b)])},"b":{}}
 # The graph atoms ride the value they meet and are written after it in
 # one order, so the order they were written in reaches neither the hash

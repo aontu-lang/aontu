@@ -56,6 +56,63 @@ index and `docs/index.md`, and the guide for CUE users has the row
 that compares the two: CUE states a module's language version in
 `module.cue`, and aontu states it in each file.
 
+### A scalar type takes no output options
+
+Ruling 128 of the language refinement plan, in both ports, as decision
+138 of the definition has it. Every scalar type of the registry takes
+one family of output options, `Typed` in the bundled model `aontu:gen`,
+which holds `custom` alone. The family is chosen from the registry
+(`genFamily` in `ts/src/genrec.ts`, `go/genrec.go`), so a type the
+registry gains later takes it too. A scalar value always generates its
+canonical text, so `semver("1.0.0-rc.1") & gen({case: "upper"})` is
+`gen_option`, on the kind `semver` and beside a bound such as
+`min(semver("1.0.0"))` too. The refusal names the type `typed` and the
+options `{"custom"?:any}`. A `custom` expression still writes the
+output: `semver("1.0.0-rc.1") & gen({custom: upper(_)})` generates
+`"1.0.0-RC.1"`. Rows: `gen-*` of `test/spec/semver.tsv`, where
+`gen-case` moves from `"1.0.0-RC.1"` to `gen_option`.
+
+### A default keeps the grouping of its operand in canon
+
+Ruling 126 of the language refinement plan, findings 25 to 29 of its
+handover, in both ports. A default's canon groups an operand
+whose canon writes `&`, `|` or `+` outside its brackets and strings, as
+ruling 124 groups an operand of `+`, since every infix operator binds
+looser than the prefix `*` (`prefText` in `ts/src/val/PrefVal.ts` and
+`go/pref.go`, which the hash form and `model get` share). So
+`x: *(1|2)` writes `*(1|2)` and no longer shares a canon and a hash with
+`x: *1|2`, nor does `x: *(string & len(3))` with `x: (*string) & len(3)`.
+A default a meet has narrowed reads back as that meet, so its `&` stands
+and only a document whose canon was ambiguous gets a new canon and hash.
+Go writes a meet held in a `+` operand, or in a call that waits, flattened
+and in canon order, as TypeScript does: its meet keeps the terms it
+normalises, so `x: "a" + (string & re("a") & re("b"))` canons as
+`"a"+(re("a")&re("b")&string)` in both and the hashes agree. A rider in
+such a meet is written once: the meet gives it to a copy of the term it
+lands on and keeps the term as written, so
+`x: (string & gen({case: "upper"})) + "a"` writes one `gen(...)`, as
+`meta()`, `deprecate()` and `acyclic()` write one each. A view's label
+and group read the constraint a path value holds, so an address the
+constraint refuses leaves its node `unresolved_field`, as
+`owner: string & len(9)` does. TypeScript's `file()`, as every
+component's call, takes a string or a map for its spec, as Go's does
+(`resolve` in `ts/src/val/CmpFuncVal.ts`): a path value, held to a
+constraint or not, and a `semver` value are `invalid-arg` at the spec,
+where TypeScript took `file(path($.y))` as a file named `$.y`. Rows:
+`pref-canon-*`, `pref-hash-*`, `pref-hcanon-*` and `pref-query-*` of
+`test/spec/pref.tsv`, `plus-*-meet-of-three*` and `plus-*-once*` of
+`test/spec/plus.tsv`, `graph-*-held-address-*` of
+`test/spec/view.tsv`, and `cmp-spec-*`, `cmp-folder-spec-path` and
+`cmp-name-path` of `test/spec/cmp.tsv`. Three stored rows move with
+the grouping: the canon of `edge-pref-of-disjunct` in
+`test/spec/edge.tsv` to `*(1|2)`, the canon of
+`reference-carries-a-constraint-in-a-default` in `test/spec/types.tsv`
+to `*(constraint&min(1))`, and the hash form of
+`hcanon-relate-copied-member-anywhere` in `test/spec/hcanon.tsv` to
+`*(relate()&path($.a))|path`, a default of a link where
+`*relate()&path($.a)` reads back as a default of `relate()` met with
+the path.
+
 ### The definition holds a scalar type, and `semver`
 
 ST1 and ST3 of the language refinement plan, in the definition.

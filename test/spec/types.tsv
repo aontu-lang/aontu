@@ -59,7 +59,7 @@ reference-to-a-bare-constraint	canon	u: constraint\nv: $.u	{"u":constraint,"v":c
 reference-carries-a-nested-constraint	canon	t: {p: constraint & min(1)}\nx: $.t & {p: 5}	{"t":{"p":constraint&min(1)},"x":{"p":5}}
 reference-carries-a-constraint-in-a-list	canon	t: [constraint & min(1)]\nv: $.t & [5]	{"t":[constraint&min(1)],"v":[5]}
 reference-carries-a-constraint-in-a-disjunction	canon	t: (constraint & min(1)) | "x"\nv: $.t & 5	{"t":constraint&min(1)|"x","v":5}
-reference-carries-a-constraint-in-a-default	canon	t: *(constraint & min(1))\nv: $.t & 5	{"t":*constraint&min(1),"v":*5}
+reference-carries-a-constraint-in-a-default	canon	t: *(constraint & min(1))\nv: $.t & 5	{"t":*(constraint&min(1)),"v":*5}
 reference-carries-a-default-met-with-constraint	canon	t: *min(1) & constraint\nv: $.t & 5	{"t":*constraint&min(1),"v":*5}
 
 # `string` MEANS A NON-EMPTY STRING; `string & empty()` ADMITS "".

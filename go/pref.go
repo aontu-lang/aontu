@@ -490,7 +490,25 @@ func prefInnerPeg(v Val) Val {
 func (p *PrefVal) cjo() int { return 30000 }
 
 func (p *PrefVal) superior() Val { return top() }
-func (p *PrefVal) Canon() string { return "*" + CanonRiders(p.peg) }
+func (p *PrefVal) Canon() string { return prefText(p, CanonRiders, false) }
+
+// prefText: an operand writing an infix operator is grouped (ruling 126); a
+// default a meet narrowed reads back as that meet, so its `&` stands, down its
+// ranks too.
+func prefText(p *PrefVal, text func(Val) string, lent bool) string {
+	narrowed := lent || nil != p.narrowed
+	var inner string
+	if q, ok := p.peg.(*PrefVal); ok && "" == riderText("", q) &&
+		!q.markedType() && !q.markedHide() {
+		inner = prefText(q, text, narrowed)
+	} else {
+		inner = text(p.peg)
+	}
+	if narrowed {
+		return "*" + grouped(inner, "|+")
+	}
+	return "*" + grouped(inner, "&|+")
+}
 
 func (p *PrefVal) Gen(ctx *Ctx) (any, error) {
 	if nil != p.genrec {
