@@ -4339,8 +4339,8 @@ $ echo $?
 ```
 
 A non-collection input is `aggregate_data`. The key must be a string
-name or an `integer` index; a float such as `0.0`, a kind, or a list is
-`invalid-arg`. A missing argument is `func_arity`.
+name or an `integer` index; a float such as `0.0`, a kind, a path, or a
+list is `invalid-arg`. A missing argument is `func_arity`.
 
 The definition computes `pick` as `pickOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean), over the members `Val.members` reads. A projector reads as a call reads its argument, through its riders, and a default projector is its value. In a map member it names a key, an integer by its digits, so `pick([{"0": 5}], 0)` is `[5]`. In a list member it names an index, a string by its digits after one optional sign, so `pick([[1, 2]], "1")` is `[2]`. `Val.project?` reads both, and `""` names no key. Both engines read a projector as its value, through a rider, a name or a path, as they read the bag. A string names an index by its digits alone, so `" 0"` and `"1e0"` name none, and `""` names no key: `pick([{"": 1}], "")` is `invalid-arg`.
 
@@ -4839,10 +4839,11 @@ exact comparator, never through binary64, so a bigdecimal and an
 integer in one bag order by their values. Text compares by code point.
 A [scalar type](#scalar-types-semver-date-time-datetime-duration) has an order of its own, so a bag
 of `semver` values sorts by precedence, and a bag of `datetime` values
-by instant. A bag that mixes these, or that holds a boolean, a null or a
-container, has no order to be put in and is refused (`sort_domain`). So
-is a bag of durations two of which neither is the longer, as a month and
-30 days are. A member with no key to order by is `sort_key`, for the reason
+by instant. A bag that mixes these, or that holds a boolean, a null, a
+path or a container, has no order to be put in and is refused
+(`sort_domain`). So is a bag of durations two of which neither is the
+longer, as a month and 30 days are. A member with no key to order by is
+`sort_key`, for the reason
 [`pick`](#projecting-fields-pick) refuses one: a shorter list is a
 different answer. A direction naming no direction is `sort_dir`.
 
@@ -9341,7 +9342,8 @@ about what is counted) so meeting a kind *sets* one rather than merely
 agreeing with it. `string & len(3)` is a three-character string, and
 `number & len(3)` is empty, because a number has neither a length nor
 members. `min(2) & unique()` and `re("^a") & unique()` are empty for the
-same reason.
+same reason, and so is `min("a") & unique(k)`: a projector leaves what
+`unique` asks of its value the same.
 
 **`length` counts what generates.** An optional key that never resolves
 is dropped at generation, so it does not count, and neither does one

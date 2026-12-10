@@ -240,6 +240,15 @@ frame-held-link-arms-reversed-code	err	R: type(close({p: false, g: [&: relate() 
 frame-held-link-arms-reversed	err	R: type(close({p: false, g: [&: relate() & path & neq(path($.a))]}) | close({p: true, g: [&: relate() & path]}))\na: {}\nb: {}\nrs: close({&: $.R, m: {p: false, g: [path($.b)]}})\nrs: m: g: [path($.b), path($.a)]	--> <no-file>:5:23
 frame-held-link-lines-reversed-code	err	R: type(close({p: true, g: [&: relate() & path]}) | close({p: false, g: [&: relate() & path & neq(path($.a))]}))\na: {}\nb: {}\nrs: m: g: [path($.b), path($.a)]\nrs: close({&: $.R, m: {p: false, g: [path($.b)]}})	[aontu/listval_required]: Cannot resolve value at path $.rs.m.g.1
 frame-held-link-lines-reversed	err	R: type(close({p: true, g: [&: relate() & path]}) | close({p: false, g: [&: relate() & path & neq(path($.a))]}))\na: {}\nb: {}\nrs: m: g: [path($.b), path($.a)]\nrs: close({&: $.R, m: {p: false, g: [path($.b)]}})	--> <no-file>:4:23
+# A template reads as written wherever it stands: a call in it prepares
+# its own copy, and a template another meets is met as a copy, so each
+# place that holds it prints it alike, and the meet answers alike.
+template-path-call-list	canon	a: {}\nb: {}\nx: [&: neq(path($.a))] & [path($.b)]	{"a":{},"b":{},"x":[&:neq(path($.a)),neq(path($.a))&path($.b)]}
+template-path-call-map	canon	a: {}\nb: {}\nx: {&: neq(path($.a))} & {k: path($.b)}	{"a":{},"b":{},"x":{&:neq(path($.a)),"k":neq(path($.a))&path($.b)}}
+template-path-call-nested	canon	a: {}\nb: {}\nx: {&: {q: neq(path($.a))}} & {k: {q: path($.b)}}	{"a":{},"b":{},"x":{&:{"q":neq(path($.a))},"k":{"q":neq(path($.a))&path($.b)}}}
+template-path-call-min	canon	a: {b: {}}\nx: {&: min(path($.a))} & {k: path($.a.b)}	{"a":{"b":{}},"x":{&:min(path($.a)),"k":min(path($.a))&path($.a.b)}}
+template-met-reads-as-written	canon	R: type(close({p: true, g: [&: relate() & path]}) | close({p: false, g: [&: relate() & path & neq(path($.a))]}))\na: {}\nb: {}\nrs: close({&: $.R, m: {p: false, g: [path($.b)]}})	{"R":{"g":[&:path&relate()],"p":true}|{"g":[&:(path&relate())&neq(path($.a))],"p":false},"a":{},"b":{},"rs":{&:$.R,"m":{"g":[&:(path&relate())&neq(path($.a)),relate()&neq(path($.a))&path($.b)],"p":false}}}
+template-met-vet-valid	vet	a: {}\nb: {}\nR: type({p: false, g: [&: relate() & path & neq(path($.a))]} | {p: true, g: [&: relate() & path]})\nrs: close({&: $.R, m: {p: false, g: [path($.b)]}})	{}	{"findings":[],"truncated":false,"verdict":"valid"}
 # Subsumption reads the addresses a held value admits: a prefix holding
 # nothing subsumes it, as a value subsumes itself, and no rule decides
 # the other pairs.

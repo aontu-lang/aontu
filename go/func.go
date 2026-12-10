@@ -462,6 +462,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 
 	if f.name == "path" && !f.prepared {
 		f.prepared = true
+		unshared := slices.Clone(f.peg)
 		for i, arg := range f.peg {
 			spelling := ""
 			ok := false
@@ -475,15 +476,16 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 				continue
 			}
 			if _, aok := parseAddress(spelling); !ok || !aok {
-				f.peg[i] = makeNilErr(ctx, "path_address", f, arg)
+				unshared[i] = makeNilErr(ctx, "path_address", f, arg)
 				continue
 			}
 			pv := newPath(spelling)
 			pv.site.sp, pv.site.spu, pv.site.url = f.site.sp, f.site.spu, f.site.url
 			pv.site.src = f.site.src
-			f.peg[i] = pv
+			unshared[i] = pv
 			f.captured = true
 		}
+		f.peg = unshared
 	}
 
 	if f.name != "move" && f.name != "copy" {

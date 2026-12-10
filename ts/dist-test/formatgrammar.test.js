@@ -85,11 +85,18 @@ const DIR = Path.join(__dirname, '..', '..', 'grammar', 'format');
         Assert.equal((0, formatgrammar_1.recognise)(g, 'a'.repeat(formatgrammar_1.FORMAT_STEP_MAX)), undefined);
         Assert.equal((0, formatgrammar_1.recognise)(g, 'a'.repeat(1000)), -1);
     });
+    // A scalar type's call reads its text the same way, under the same bound.
     (0, node_test_1.test)('a string past the step bound is refused, never admitted', () => {
-        const a = new aontu_1.Aontu({});
-        const src = 'a: format("v = *\\"a\\"") & "' + 'a'.repeat(formatgrammar_1.FORMAT_STEP_MAX) + '"';
-        Assert.throws(() => a.generate(src, undefined, a.ctx()), (e) => 'parse_failed' === e.errs()[0].why &&
-            String(e.errs()[0].msg).includes('format v: the step bound of 1000000 is reached'));
+        const long = 'a'.repeat(formatgrammar_1.FORMAT_STEP_MAX);
+        for (const [src, why, text] of [
+            ['a: format("v = *\\"a\\"") & "' + long + '"', 'parse_failed',
+                'format v: the step bound of 1000000 is reached'],
+            ['a: semver("1.2.3-' + long + '")', 'scalar_text',
+                'make one:\nthe step bound of 1000000 is reached'],
+        ]) {
+            const a = new aontu_1.Aontu({});
+            Assert.throws(() => a.generate(src, undefined, a.ctx()), (e) => why === e.errs()[0].why && String(e.errs()[0].msg).includes(text));
+        }
     });
 });
 //# sourceMappingURL=formatgrammar.test.js.map

@@ -10,6 +10,8 @@ import { execFileSync } from 'node:child_process'
 
 import { Aontu } from '../dist/aontu'
 import { computeDiagnostics, LspHandler } from '../dist/lsp'
+import { withDepth } from '../dist/unify'
+import { top } from '../dist/val/top'
 import {
   main as cliMain, replCommand,
   runVet, runGet, runWhy, runSubsume, runBreaking, runRelations, runTrim,
@@ -247,11 +249,19 @@ describe('trust-budget', () => {
     Assert.equal(new Aontu().generate(chain).a1, 1)
   })
 
+  // A document nested past the budget is refused before it is evaluated;
+  // an evaluation that recurses past it trips the cycle guard.
   test('depth-budget-trips-unify-cycle', () => {
-    Assert.equal(
-      firstCode(() => new Aontu({ trust: { budget: { depth: 3 } } })
-        .generate('a:{b:{c:{d:{e:1}}}}')),
-      'unify_cycle')
+    const code = (src: string) =>
+      firstCode(() => new Aontu({ trust: { budget: { depth: 3 } } }).generate(src))
+    Assert.equal(code('a:{b:{c:{d:{e:1}}}}'), 'max_depth')
+    Assert.equal(code('x: {y: $.a}\na: {b: {c: 1}}'), 'unify_cycle')
+
+    // A call's arguments are held to the budget too, though a call nested
+    // past it is refused before evaluation.
+    const ctx: any = new Aontu({ trust: { budget: { depth: 3 } } }).ctx()
+    ctx._depth.n = 3
+    Assert.equal(withDepth(ctx, top(), top(), () => top()).why, 'unify_cycle')
   })
 
   // Mirrors TestTrustTrialBudgetRefusesEveryTrialAtom in go/trust_test.go.

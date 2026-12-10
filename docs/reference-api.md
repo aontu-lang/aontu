@@ -1920,6 +1920,7 @@ The losses, and why each is one:
 | `unique(k)` | there is no uniqueness-by-property keyword; `uniqueItems` compares whole items |
 | `biginteger`, `bigdecimal` | no JSON Schema type admits one leaf of a number, so the schema says `number` or `integer` and admits the other leaves |
 | `integer`, `float` | JSON Schema reads a number by its value: its `integer` also admits `1.0` and whole numbers past the integer leaf, and its `number` admits the integer leaf a `float` refuses. `number & mulof(1)` is its integer, and crosses without loss |
+| `path`, `semver` | JSON Schema has no type for either, so the schema says `string`, which admits any string. A preferred value, such as `*path($.a)` or `*semver("1.2.3")`, crosses as its kind and reports the same loss |
 | `len(mulof(n))` | no keyword constrains a count's divisor |
 | `nof(n, …)` with any other count | JSON Schema counts its branches only as `anyOf`, `oneOf`, `allOf` and `not`, so `nof(max(1), …)` has no keyword |
 | `contains(c, n)` on a map, or on no container | JSON Schema counts only an array's items, and passes any other value |

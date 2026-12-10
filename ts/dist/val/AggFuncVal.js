@@ -128,7 +128,7 @@ class PickFuncVal extends FuncBaseVal_1.FuncBaseVal {
         // The key is a STRING for a map child and the decimal spelling of an
         // index for a list child -- the same rule a reference segment
         // follows, so `pick(d, 0)` and `$.d.0.x` agree about what `0` names.
-        const name = null == key?.peg || true === key.isTyped ? undefined :
+        const name = null == key?.peg || true === key.isTyped || true === key.isPath ? undefined :
             'string' === typeof key.peg ? key.peg :
                 'number' === typeof key.peg && key.isInteger ? String(key.peg) :
                     undefined;
@@ -164,7 +164,7 @@ function projectorName(key) {
         return ['', true];
     }
     key = (0, operand_1.operandOf)(key);
-    if ('string' === typeof key.peg && true !== key.isTyped) {
+    if ('string' === typeof key.peg && true !== key.isTyped && true !== key.isPath) {
         return [key.peg, true];
     }
     if ('number' === typeof key.peg && key.isInteger) {
@@ -191,7 +191,7 @@ function directionOf(v) {
 // Text by code point, numbers by the exact comparator, the values of a
 // scalar type by its own order, nothing else.
 function sortDomain(u) {
-    if (true !== u?.isVal || true !== u.isScalar || true === u.isNull) {
+    if (true !== u?.isVal || true !== u.isScalar || true === u.isNull || true === u.isPath) {
         return undefined;
     }
     if (true === u.isTyped) {

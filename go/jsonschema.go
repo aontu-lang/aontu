@@ -293,6 +293,9 @@ func schemaKindOfLiteral(sc *schemaCtx, path []string, sv *ScalarVal) map[string
 	if typed := typeOfKind(sv.kind); nil != typed {
 		return schemaTypedKind(sc, path, typed.name)
 	}
+	if KindPath == sv.kind {
+		schemaLoseTextKind(sc, path, "path")
+	}
 	t := scalarSchemaType(sv)
 	schemaLoseLeafKind(sc, path, sv.kind)
 	if "string" == t {

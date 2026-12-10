@@ -350,9 +350,10 @@ let AontuJsonic: Plugin = function AontuLang(jsonic: Jsonic) {
     if (0 === terms.length) return incompleteNil(r, ctx)
     const at = op.prefix ? atOp(op) : atTerm(terms[0])
 
+    // A refusal stands where the whole reference is written.
     const refused = terms.find((t: any) => 'alias_in_path' === t?.why)
     if (undefined !== refused) {
-      return refused
+      return siteAt(refused, at)
     }
 
     // A quoted segment is verbatim; only an alias reference is refused.
@@ -605,6 +606,13 @@ let AontuJsonic: Plugin = function AontuLang(jsonic: Jsonic) {
     v.site.src = ts.src
     v.site.len = ts.len
     return v
+  }
+  // An elided value stands where its value was due, and keeps that site
+  // when it stands for its map.
+  const dueSited = new WeakSet<Val>()
+  const elidedAt = (v: Val, due: any): Val => {
+    dueSited.add(v)
+    return siteAt(v, tokenSite(due))
   }
 
   // `export` publishes a name; it renames none, and `{%}` is theirs.
@@ -1127,7 +1135,7 @@ help isolate the syntax error.`,
       // segment) rides straight through: wrapping it in a VarVal would
       // replace `alias_in_path` with a var whose peg is a nil.
       if (terms[0]?.isNil) {
-        return terms[0]
+        return 'alias_in_path' === terms[0].why ? siteAt(terms[0], atOp(op)) : terms[0]
       }
       // `$%foo` -- the sigil directly after the root -- reaches here
       // as the alias reference rather than through the dot rule, and
@@ -1430,7 +1438,7 @@ help isolate the syntax error.`,
 
         const here = ctx.meta.multisource && ctx.meta.multisource.path
         if (null != valnode && 'object' === typeof valnode && valnode.site) {
-          if (!writtenElsewhere(valnode, ctx)) {
+          if (!writtenElsewhere(valnode, ctx) && !dueSited.has(valnode)) {
             siteAt(valnode, tokenSite(r.o0))
             valnode.site.url = here
           }
@@ -1514,7 +1522,8 @@ help isolate the syntax error.`,
             // the rule's path, which here is the map's, so the error
             // would otherwise name the container and leave the reader to
             // work out which key was elided.
-            const en: any = addsite(new NilVal({ why: 'elided_value' }), r, ctx)
+            const en: any = elidedAt(addsite(new NilVal({ why: 'elided_value' }), r, ctx),
+              r.u.aontu_elided_at[k])
             en.path = [...(r.k?.path ?? []), k]
             mo[k] = en
 
@@ -1533,7 +1542,7 @@ help isolate the syntax error.`,
 
         const sp: any = (mo as any)[SPREAD]
         if (sp && sp.v.some((sv: any) => null == sv)) {
-          r.node = addsite(new NilVal({ why: 'elided_value' }), r, ctx)
+          r.node = elidedAt(addsite(new NilVal({ why: 'elided_value' }), r, ctx), sp.due)
           return undefined
         }
 
@@ -1916,6 +1925,13 @@ help isolate the syntax error.`,
             (rule.node[SPREAD] || { o: rule.o0.src, v: [] })
 
           rule.node[SPREAD].v.push(rule.child.node)
+          if (null == rule.child.node) {
+            rule.node[SPREAD].due ??= rule.child.o0
+          }
+        }
+        // `{,}` reads a pair that holds neither a key nor a value.
+        else if (null == rule.child.node && ctx.NOTOKEN !== rule.child.o0) {
+          (holder.u.aontu_elided_at ||= {})['' + rule.u.key] ??= rule.child.o0
         }
 
         return undefined
@@ -2024,7 +2040,7 @@ help isolate the syntax error.`,
             return undefined
           }
           if (null == v) {
-            v = addsite(new NilVal({ why: 'elided_value' }), rule, ctx)
+            v = elidedAt(addsite(new NilVal({ why: 'elided_value' }), rule, ctx), rule.child.o0)
             v.path = [...(rule.k?.path ?? []),
               '' + rule.node.length, key]
           }

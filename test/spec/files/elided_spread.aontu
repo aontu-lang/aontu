@@ -1,0 +1,4 @@
+# A loaded document whose spread has no value, refused here unless the
+# map that loads it elides a spread of its own.
+c: 3
+&:

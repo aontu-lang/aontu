@@ -354,11 +354,12 @@ function describeAt(src, pos, opts) {
         { path, range: at.range, ...describeVal(node) };
 }
 // Where the path a key or a reference under the cursor names is
-// written: its sites, as places to go to.
+// written: its sites, as places to go to, and nothing where it has none.
 function definitionAt(src, pos, opts) {
     const path = namedPath(pathAt(src, pos, opts));
-    return undefined === path ? undefined :
-        sitesOf(src, path, opts)?.map((s) => ({ file: s.file, range: s.range }));
+    const sites = undefined === path ? undefined : sitesOf(src, path, opts);
+    return undefined === sites || 0 === sites.length ? undefined :
+        sites.map((s) => ({ file: s.file, range: s.range }));
 }
 // The brackets open before off, the innermost last, and where the run of
 // names, dots and quoted text that ends at off starts; nothing where off

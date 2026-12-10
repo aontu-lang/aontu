@@ -117,7 +117,7 @@ function computeDiagnostics(
 
   // A conflict copied to another path is still one conflict at one site.
   const said = new Set<string>()
-  const out = nils.map(nilToDiagnostic).filter((d) => {
+  const out = nils.map((nil) => withinSource(nilToDiagnostic(nil), src)).filter((d) => {
     const key = JSON.stringify([d.range, d.code, d.message])
     return !said.has(key) && undefined !== said.add(key)
   })
@@ -127,7 +127,7 @@ function computeDiagnostics(
     if (1 > (v.site?.row ?? -1) || 1 > (v.site?.col ?? -1)) {
       continue
     }
-    out.push({
+    out.push(withinSource({
       range: {
         start: { line: v.site.row - 1, character: v.site.col - 1 },
         end: {
@@ -140,10 +140,21 @@ function computeDiagnostics(
       source: 'aontu',
       message: deprecationMessage(v.deprecation),
       tags: [2],
-    })
+    }, src))
   }
 
   return out
+}
+
+
+// A range runs no further than the source does, as the Go server reads
+// an offset past its end: a value due at the end has an empty range.
+function withinSource(d: Diagnostic, src: string): Diagnostic {
+  const lines = src.split('\n')
+  const last: Position = { line: lines.length - 1, character: lines[lines.length - 1].length }
+  const within = (p: Position): Position =>
+    p.line < last.line || (p.line === last.line && p.character <= last.character) ? p : last
+  return { ...d, range: { start: within(d.range.start), end: within(d.range.end) } }
 }
 
 
@@ -231,7 +242,7 @@ function nilMessage(nil: any): string {
 // A document refused before it evaluates: one diagnostic, at the place
 // the refusal records in this document, its text the refusal's first line.
 function refusalDiagnostic(nil: any): Diagnostic {
-  const at = null == nil.parse ? nil.site : nil.parse.at
+  const at = null == nil.parse ? nil.site.load ?? nil.site : nil.parse.at
   const row = at?.row ?? -1
   const col = at?.col ?? -1
   const start: Position = row >= 1 && col >= 1

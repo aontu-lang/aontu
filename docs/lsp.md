@@ -832,11 +832,12 @@ The analysis layer turns source into diagnostics in four steps:
 1. **Parse.** Read the document and every file it includes. A document
    refused here never evaluates, and the refusal is its one
    diagnostic: a syntax error, an include not found, a language version
-   the engine can't read, an include the trust contract denies. Its
-   `code` is the refusal's, such as `syntax`, `multisource_not_found`
-   or `version_newer`. Its range is the one character the refusal
-   stands at, and its message is the first line of the error text the
-   CLI prints, such as `[aontu/unexpected]: unexpected character(s): *`.
+   the engine can't read, an include the trust contract denies, a value
+   nested past the depth budget. Its `code` is the refusal's, such as
+   `syntax`, `multisource_not_found` or `version_newer`. Its range is
+   the one character the refusal stands at, and its message is the
+   first line of the error text the CLI prints, such as
+   `[aontu/unexpected]: unexpected character(s): *`.
    A refusal inside an included file stands at the `@` of the include
    the document writes, since the file's own row and column mean
    nothing in the document. One with no place in any file, such as an
@@ -857,11 +858,16 @@ The analysis layer turns source into diagnostics in four steps:
    These become a 0-based LSP range whose end extends across the canon
    length. The message is the error's detail line and its hint, plain
    text with no colour escapes and no source frame, identical in both
-   languages. A conflict between a value an included file wrote and
-   one the document wrote is placed at the document's operand, since
-   the included file's row and column mean nothing in the document. An
-   error in the value an include loads, with no operand in the
-   document, is placed at the include's `@`.
+   languages. A value refused where it is written, such as an integer
+   literal that binary64 can't carry exactly, has no offending value:
+   its range is one character and its detail line names no value. An
+   elided value, such as the one `x: }` leaves out, stands where its
+   value was due, at the `}`, and a range runs no further than the
+   document, so one due at its end is empty. A conflict between a value
+   an included file wrote and one the document wrote is placed at the
+   document's operand, since the included file's row and column mean
+   nothing in the document. An error in the value an include loads,
+   with no operand in the document, is placed at the include's `@`.
 
 Anything else that stops the analysis is one diagnostic with code
 `parse`, where the error places it if it names a line and a column,

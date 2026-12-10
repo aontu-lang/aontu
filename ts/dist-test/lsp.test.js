@@ -116,7 +116,9 @@ const lsp_server_1 = require("../dist/lsp-server");
             ["a: nof(1, 1, 2, 3) & 2", { trials: 2 },
                 "[{\"range\":{\"start\":{\"line\":0,\"character\":21},\"end\":{\"line\":0,\"character\":22}},\"severity\":1,\"code\":\"trial_budget\",\"source\":\"aontu\",\"message\":\"Cannot unify value: 2 with value: nof(1,1,2,3)\\nThe admission trials of this evaluation reached their budget of\\n2. Each nof(), when() and contains() tries its trial schemas\\nagainst a settled value, once for each position, schema and value,\\nand a document that needs more trials is refused rather than\\nevaluated without bound. Restructure the trial schemas, or raise\\ntrust.budget.trials (docs/trust.md).\"}]"],
             ["a:{b:{c:{d:{e:1}}}}", { depth: 3 },
-                "[{\"range\":{\"start\":{\"line\":0,\"character\":8},\"end\":{\"line\":0,\"character\":9}},\"severity\":1,\"code\":\"unify_cycle\",\"source\":\"aontu\",\"message\":\"Cannot unify value: {\\\"d\\\":{\\\"e\\\":1}} with value: any\\nCircular reference detected during unification.\"}]"],
+                "[{\"range\":{\"start\":{\"line\":0,\"character\":11},\"end\":{\"line\":0,\"character\":12}},\"severity\":1,\"code\":\"max_depth\",\"source\":\"aontu\",\"message\":\"[aontu/max_depth]: Cannot resolve value at path $\"}]"],
+            ["x: {y: $.a}\na: {b: {c: 1}}", { depth: 3 },
+                "[{\"range\":{\"start\":{\"line\":1,\"character\":3},\"end\":{\"line\":1,\"character\":4}},\"severity\":1,\"code\":\"unify_cycle\",\"source\":\"aontu\",\"message\":\"Cannot unify value: {\\\"b\\\":{\\\"c\\\":1}} with value: any\\nCircular reference detected during unification.\"}]"],
         ]) {
             Assert.equal(JSON.stringify((0, lsp_1.computeDiagnostics)(src, { trust: { budget } })), want, src);
             Assert.deepEqual((0, lsp_1.computeDiagnostics)(src), [], src);
@@ -158,6 +160,7 @@ const lsp_server_1 = require("../dist/lsp-server");
                 ['newer.aontu', '%aontu = { version: "99.0" }\nx: 1\n'],
                 ['broken.toml', 'port = 8080\nbroken [\n'],
                 ['bad.json', '{"x": }'],
+                ['deep.aontu', 'b:{c:{d:{e:1}}}\n'],
             ]) {
                 Fs.writeFileSync(Path.join(dir, name), text);
             }
@@ -165,6 +168,8 @@ const lsp_server_1 = require("../dist/lsp-server");
             const newer = '[aontu/version_newer]: this file is written in language'
                 + ' version 99.0, newer than this engine\'s ' + (0, langversion_1.engineVersion)();
             const none = { include: 'none' };
+            const shallow = { budget: { depth: 3 } };
+            const deep = '[aontu/max_depth]: Cannot resolve value at path $';
             for (const [src, trust, line, character, code, message] of [
                 ['a: 1\nb: 6*2', undefined, 1, 4, 'syntax', unexpected + '*'],
                 ['a: "é😀", b: 6*2', undefined, 0, 14, 'syntax', unexpected + '*'],
@@ -193,6 +198,8 @@ const lsp_server_1 = require("../dist/lsp-server");
                     '[aontu/include_extension]: include not readable: old.aon (extension: .aon)'],
                 ['a: 1\nb: @"./bad.aontu"', none, 0, 0, 'include_denied',
                     '[aontu/include_denied]: include denied: ./bad.aontu (capability: none)'],
+                ['a:{b:{c:{d:{e:1}}}}', shallow, 0, 11, 'max_depth', deep],
+                ['a: 1\nb: @"./deep.aontu"', shallow, 1, 3, 'max_depth', deep],
             ]) {
                 Assert.deepEqual((0, lsp_1.computeDiagnostics)(src, { trust, base: dir }), [{
                         range: { start: { line, character }, end: { line, character: character + 1 } },
@@ -216,6 +223,33 @@ const lsp_server_1 = require("../dist/lsp-server");
         }
         finally {
             Fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+    // Twin: go/lsp/lsp_test.go TestDiagnosticsRefusedLiteralNamesNoValue.
+    (0, node_test_1.test)('refused-literal-names-no-value', () => {
+        for (const [src, line, character, code] of [
+            ['x: 9007199254740993', 0, 3, 'lossy_integer_literal'],
+            ['a: 1\nx: [0x7fffffffffffffff]', 1, 4, 'lossy_integer_literal'],
+            ['x: 1.5e400', 0, 3, 'not_number'],
+        ]) {
+            Assert.deepEqual((0, lsp_1.computeDiagnostics)(src).map((d) => [d.range, d.code, d.message.split('\n')[0]]), [[
+                    { start: { line, character }, end: { line, character: character + 1 } },
+                    code, 'Cannot resolve value',
+                ]], src);
+        }
+    });
+    // Mirrors TestDiagnosticsElidedValueWhereDue in go/lsp/lsp_test.go.
+    (0, node_test_1.test)('elided-value-where-due', () => {
+        for (const [src, line, character, width] of [
+            ['x: }', 0, 3, 1],
+            ['a: {b: 1, c:, d: 2}', 0, 12, 1],
+            ['x: {&:}', 0, 6, 1],
+            ['a: 1\nb:', 1, 2, 0],
+        ]) {
+            Assert.deepEqual((0, lsp_1.computeDiagnostics)(src).map((d) => [d.range, d.code]), [[
+                    { start: { line, character }, end: { line, character: character + width } },
+                    'elided_value',
+                ]], src);
         }
     });
 });
@@ -1008,7 +1042,9 @@ const lsp_server_1 = require("../dist/lsp-server");
         Assert.deepStrictEqual(at(1, 15), [{ uri: 'file:///d.aontu', range: range(0, 14, 0, 18) }]);
         Assert.deepStrictEqual(at(1, 7)?.map((l) => l.range.start), [{ line: 0, character: 14 }, { line: 1, character: 12 }]);
         Assert.strictEqual(at(0, 14), null);
-        Assert.strictEqual((0, lsp_1.computePathDefinition)('a: }', { line: 0, character: 0 }, 'file:///d.aontu'), null);
+        for (const src of ['a: }', 'a: ]']) {
+            Assert.strictEqual((0, lsp_1.computePathDefinition)(src, { line: 0, character: 0 }, 'file:///d.aontu'), null, src);
+        }
     });
     (0, node_test_1.test)('across-an-include', () => {
         const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-lsp-'));

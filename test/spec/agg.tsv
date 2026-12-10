@@ -116,10 +116,11 @@ pick-key-not-a-name	errc	x:pick([{a:1}],[1])	invalid-arg
 # A FLOAT is not an index either: a list position is an integer, and
 # `0.0` is not the spelling a reference segment would use for one.
 pick-key-float-index	errc	x:pick([[9]],0.0)	invalid-arg
-# ... nor a null, nor a kind: the key names a field, and only a
-# string or an integer index can.
+# ... nor a null, nor a kind, nor a path value: the key names a field,
+# and only a string or an integer index can.
 pick-key-null	errc	x:pick([{a:1}],null)	invalid-arg
 pick-key-kind	errc	x:pick([{a:1}],integer)	invalid-arg
+pick-key-path-value	errc	d: [{n: 1}]\nv: pick($.d, path(.n))	invalid-arg
 pick-scalar-child	errc	x:pick([1,2],a)	pick_key
 pick-index-out-of-range	errc	x:pick([[9]],3)	pick_key
 pick-arity	errc	x:pick([{a:1}])	func_arity

@@ -141,6 +141,15 @@ const loadKey = reservedKeyPrefix + "load"
 
 const elidedSpreadKey = reservedKeyPrefix + "elidedspread"
 
+// Where each elided value was due, by key; a spread's under elidedSpreadKey.
+const elidedAtKey = reservedKeyPrefix + "elidedat"
+
+// elidedDue is where an elided value was due: its token, and a load's file.
+type elidedDue struct {
+	tkn *jsonic.Token
+	url string
+}
+
 var (
 	theLangOnce sync.Once
 	theLangVal  *jsonic.Jsonic
@@ -346,6 +355,15 @@ help isolate the syntax error.`,
 				case []keyRefusal:
 					vl, _ := val.([]keyRefusal)
 					return slices.Concat(pl, vl)
+				case map[string]*elidedDue:
+					// A loaded file's elided key outranks the host's own, and the first load's stands.
+					vm, _ := val.(map[string]*elidedDue)
+					for k, d := range vm {
+						if at, seen := pl[k]; !seen || ("" == at.url && elidedSpreadKey != k) {
+							pl[k] = d
+						}
+					}
+					return pl
 				}
 				return mergeVals(asVal(prev), asVal(val))
 			},
@@ -628,6 +646,9 @@ func elemSpread(r *jsonic.Rule, ctx *jsonic.Context) {
 					m[posKey] = r.O0.SI
 					m[srcKey] = r.O0.Src
 				}
+				if isElidedNode(m[key]) {
+					markElided(m, key, r)
+				}
 				elemKeyRules(m, r.O0, r.O1, key)
 			}
 		}
@@ -675,6 +696,9 @@ func scopeAliasKeys(m map[string]any) {
 		} else if v, seen := m[d.name]; seen {
 			delete(m, d.name)
 			m[d.key] = v
+			if at, ok := m[elidedAtKey].(map[string]*elidedDue); ok && isElidedNode(v) {
+				at[d.key] = at[d.name]
+			}
 			for i, k := range ord {
 				if k == d.name {
 					ord[i] = d.key
@@ -1352,10 +1376,6 @@ func numberVal(n float64, src string, sp int) Val {
 		e.site.sp = sp
 		// The hint names the refused literal ({src}), as in TS.
 		e.details = map[string]string{"src": src}
-		// A parse-constructed nil is its own frame operand (TS ends up
-		// with primary === the nil itself), so the thrown message shows
-		// the literal's location with `value was: nil`.
-		e.primary = e
 		return e
 	}
 	if isIntegerKind(n, src) {
@@ -1407,6 +1427,7 @@ func trackOrder(r *jsonic.Rule, ctx *jsonic.Context) {
 		cn := r.Child.Node
 		if isElidedNode(cn) {
 			m[elidedSpreadKey] = true
+			markElided(m, elidedSpreadKey, r)
 			return
 		}
 		sv := asVal(cn)
@@ -1478,8 +1499,43 @@ func trackOrder(r *jsonic.Rule, ctx *jsonic.Context) {
 		}
 	}
 
+	if nil != r.Child && isElidedNode(r.Child.Node) {
+		markElided(m, key, r)
+	}
+
 	ord, _ := m[orderKey].([]string)
 	m[orderKey] = appendNew(ord, key)
+}
+
+// elidedAt is the refusal of an elided value, where it was due, else at its map.
+func elidedAt(mv *MapVal, due *elidedDue) *NilVal {
+	en := newNil("elided_value")
+	en.site.sp = mv.site.sp
+	if nil != due {
+		en.site.sp, en.site.url = due.tkn.SI, due.url
+		// The end of the source has no text, so no extent either.
+		if "" != due.tkn.Src {
+			en.setSrctext(due.tkn.Src)
+		}
+	}
+	return en
+}
+
+// markElided records where the value of a pair that wrote none was due.
+func markElided(m map[string]any, key string, r *jsonic.Rule) {
+	// `{,}` reads a pair that holds neither a key nor a value.
+	if nil == r.Child.O0 || jsonic.NoToken == r.Child.O0 {
+		return
+	}
+	at, _ := m[elidedAtKey].(map[string]*elidedDue)
+	if nil == at {
+		at = map[string]*elidedDue{}
+		m[elidedAtKey] = at
+	}
+	// A map's own elided spread outranks a loaded file's.
+	if cur, seen := at[key]; !seen || (elidedSpreadKey == key && "" != cur.url) {
+		at[key] = &elidedDue{tkn: r.Child.O0}
+	}
 }
 
 func appendNew(base []string, add ...string) []string {
@@ -1553,7 +1609,8 @@ func keyRefusalOf(ktkn, _ *jsonic.Token, key string) (keyRefusal, bool) {
 	return keyRefusal{}, false
 }
 
-// An alias refused inside a path rides through, where it was written.
+// An alias refused inside a path rides through, to stand where the whole
+// reference is written.
 func refusedTerm(terms []any) *NilVal {
 	for _, t := range terms {
 		if nv, ok := t.(*NilVal); ok && "alias_in_path" == nv.why {
@@ -2192,6 +2249,7 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 			return incompleteNil(r)
 		}
 		if nv := refusedTerm(terms); nil != nv {
+			siteAtOp(nv, ctx, terms[0], '.')
 			return nv
 		}
 		if nv := refuseAliasSegment(terms, r); nv != nil {
@@ -2210,6 +2268,7 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 			return incompleteNil(r)
 		}
 		if nv := refusedTerm(terms); nil != nv {
+			siteAtTerm(nv, terms[0])
 			return nv
 		}
 		if nv := refuseAliasSegment(terms, r); nv != nil {
@@ -2231,6 +2290,9 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 		// segment) rides straight through: wrapping it in a var would
 		// replace `alias_in_path` with a var whose peg is a nil.
 		if nv, ok := terms[0].(*NilVal); ok {
+			if "alias_in_path" == nv.why {
+				siteAtOp(nv, ctx, nv, '$')
+			}
 			return nv
 		}
 		// `$%foo` -- the sigil directly after the root -- reaches here
@@ -2468,59 +2530,90 @@ func toVals(terms []interface{}) []Val {
 
 const maxNodeDepth = 10000
 
-// valTreeDepth stops past bound. Mirrors treeDepth in ts/src/aontu.ts.
-func valTreeDepth(v Val, bound int) int {
+// pastDepth is the first value nested more than bound levels below root,
+// members read in key order, with where the document loaded it when an
+// include wrote it, or nil. Mirrors pastDepth in ts/src/aontu.ts.
+func pastDepth(root Val, bound int) (Val, *loadSite) {
 	type item struct {
-		v Val
-		d int
+		v    Val
+		d    int
+		load *loadSite
 	}
-	stack := []item{{v, 1}}
-	maxd := 0
+	stack := []item{{root, 0, nil}}
 	for len(stack) > 0 {
 		it := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
-		if it.d > maxd {
-			maxd = it.d
-			if maxd > bound {
-				return maxd
-			}
+		if sp, url, ok := it.v.load(); ok && nil == it.load {
+			it.load = &loadSite{sp: sp, url: url}
 		}
-		switch n := it.v.(type) {
-		case *MapVal:
-			for _, k := range n.keys {
-				stack = append(stack, item{n.peg[k], it.d + 1})
-			}
-			if n.spread != nil {
-				stack = append(stack, item{n.spread, it.d + 1})
-			}
-		case *ListVal:
-			for _, e := range n.peg {
-				stack = append(stack, item{e, it.d + 1})
-			}
-			if n.spread != nil {
-				stack = append(stack, item{n.spread, it.d + 1})
-			}
-		case *ConjunctVal:
-			for _, t := range n.peg {
-				stack = append(stack, item{t, it.d + 1})
-			}
-		case *DisjunctVal:
-			for _, t := range n.peg {
-				stack = append(stack, item{t, it.d + 1})
-			}
-		case *PlusOpVal:
-			for _, t := range n.peg {
-				stack = append(stack, item{t, it.d + 1})
-			}
-		case *FuncVal:
-			for _, a := range n.peg {
-				stack = append(stack, item{a, it.d + 1})
-			}
-		case *PrefVal:
-			stack = append(stack, item{n.peg, it.d + 1})
+		if it.d > bound {
+			return it.v, it.load
+		}
+		kids := treeKids(it.v)
+		for i := len(kids) - 1; i >= 0; i-- {
+			stack = append(stack, item{kids[i], it.d + 1, it.load})
 		}
 	}
-	return maxd
+	return nil, nil
+}
+
+func treeKids(v Val) []Val {
+	var kids []Val
+	switch n := v.(type) {
+	case *MapVal:
+		for _, k := range sortedKeys(n.peg) {
+			kids = append(kids, n.peg[k])
+		}
+		if n.spread != nil {
+			kids = append(kids, n.spread)
+		}
+	case *ListVal:
+		kids = append(kids, n.peg...)
+		if n.spread != nil {
+			kids = append(kids, n.spread)
+		}
+	case *ConjunctVal, *DisjunctVal:
+		kids = sameOpTerms(n)
+	case *PlusOpVal:
+		kids = n.peg
+	case *FuncVal:
+		kids = n.peg
+	case *PrefVal:
+		kids = []Val{n.peg}
+	}
+	return kids
+}
+
+// sameOpTerms reads a chain of one operator as one level, as a meet or a
+// choice reads it.
+func sameOpTerms(v Val) []Val {
+	pegOf := func(t Val) ([]Val, bool) {
+		switch c := t.(type) {
+		case *ConjunctVal:
+			_, same := v.(*ConjunctVal)
+			return c.peg, same
+		case *DisjunctVal:
+			_, same := v.(*DisjunctVal)
+			return c.peg, same
+		}
+		return nil, false
+	}
+	var terms []Val
+	peg, _ := pegOf(v)
+	stack := slices.Clone(peg)
+	slices.Reverse(stack)
+	for len(stack) > 0 {
+		t := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if inner, same := pegOf(t); same {
+			for i := len(inner) - 1; i >= 0; i-- {
+				stack = append(stack, inner[i])
+			}
+			continue
+		}
+		terms = append(terms, t)
+	}
+	return terms
 }
 
 // asVal converts a parsed jsonic node into a Val. Containers are
@@ -2618,10 +2711,9 @@ func asValDepth(node any, depth int) Val {
 		if l, ok := n[loadKey].(*loadSite); ok {
 			mv.site.load = l
 		}
+		due, _ := n[elidedAtKey].(map[string]*elidedDue)
 		if n[elidedSpreadKey] == true {
-			en := newNil("elided_value")
-			en.site.sp = mv.site.sp
-			return en
+			return elidedAt(mv, due[elidedSpreadKey])
 		}
 		refused := map[string]keyRefusal{}
 		if krs, ok := n[keyRefusalsKey].([]keyRefusal); ok {
@@ -2656,9 +2748,7 @@ func asValDepth(node any, depth int) Val {
 				continue
 			}
 			if isElidedNode(v) {
-				en := newNil("elided_value")
-				en.site.sp = mv.site.sp
-				mv.set(k, en)
+				mv.set(k, elidedAt(mv, due[k]))
 				for i, ok := range mv.optional {
 					if ok == k {
 						mv.optional = append(mv.optional[:i], mv.optional[i+1:]...)
@@ -2914,9 +3004,12 @@ func parseWithTrust(src, base, file, format string, trust *trustSink, exact bool
 	}
 	placeAliasHoists(out, hoists)
 	root := asVal(out)
-	if valTreeDepth(root, 2*depth) > 2*depth {
-		n := newNil("max_depth")
-		return newMap(), &AontuError{Msg: n.FullMessage(src, file, nil), Code: "max_depth"}
+	if past, load := pastDepth(root, depth); nil != past {
+		var texts map[string]string
+		if nil != trust {
+			texts = trust.texts
+		}
+		return newMap(), deepRefusal(past, load, src, file, texts)
 	}
 	setPaths(root, []string{})
 	return rootPaths(root), nil
@@ -2930,13 +3023,25 @@ func parseData(src, file, format string, depth int) (Val, error) {
 		return newMap(), parseRefusal("syntax", marker, msg, row, col, file, src, "")
 	}
 	root := dataToVal(out)
-	if valTreeDepth(root, 2*depth) > 2*depth {
-		n := newNil("max_depth")
-		return newMap(), &AontuError{Msg: n.FullMessage(src, file, nil), Code: "max_depth"}
+	if past, _ := pastDepth(root, depth); nil != past {
+		return newMap(), deepRefusal(past, nil, src, file, nil)
 	}
 	stampURL(root, file)
 	setPaths(root, []string{})
 	return root, nil
+}
+
+// deepRefusal refuses a tree at the first value past the depth budget.
+func deepRefusal(past Val, load *loadSite, src, file string, texts map[string]string) *AontuError {
+	n := newNil("max_depth")
+	n.site.sp, n.site.url = past.pos(), past.srcurl()
+	text, have := texts[past.srcurl()]
+	if !have {
+		text = src
+	}
+	row, col := rowCol(text, past.pos())
+	return &AontuError{Msg: n.FullMessage(src, file, texts), Code: "max_depth",
+		Row: row, Col: col, load: load}
 }
 
 // conflictError is the refusal of a version-control conflict marker at

@@ -65,10 +65,13 @@ sort-domain-boolean	errc	x:sort([true,false])	sort_domain
 sort-domain-null	errc	x:sort([null,null])	sort_domain
 sort-domain-container	errc	x:sort([[1],[2]])	sort_domain
 sort-domain-projected	errc	x:sort([{n:1},{n:a}], n)	sort_domain
+# A path value is neither a number nor text, so it has no order.
+sort-domain-path	errc	a: 1\nb: 2\nv: sort([path($.b), path($.a)])	sort_domain
 sort-dir-unknown	errc	x:sort([1,2], "", up)	sort_dir
 sort-data-scalar	errc	x:sort(1)	aggregate_data
 sort-projector-boolean	errc	x:sort([{n:1}], true)	invalid-arg
 sort-projector-container	errc	x:sort([{n:1}], [1])	invalid-arg
+sort-projector-path-value	errc	d: [{n: 1}]\nv: sort($.d, path(.n))	invalid-arg
 sort-dir-not-text	errc	x:sort([1,2], "", 3)	func_arg
 sort-dir-pref-word	errc	x:sort([1,2], "", pref(up))	sort_dir
 sort-dir-pref-number	errc	x:sort([1,2], "", pref(3))	sort_dir

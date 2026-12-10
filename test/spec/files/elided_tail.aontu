@@ -1,0 +1,4 @@
+# A loaded document that leaves `a` without a value, for rows that frame
+# the elision here rather than at the include.
+c: 3
+a:

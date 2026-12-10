@@ -37,6 +37,9 @@ length-string-kind-canon	canon	a:string&len(3)	{"a":string&len(integer&min(3)&ma
 length-number-domain-empty	errc	a:number&len(3)	constraint
 unique-number-domain-empty	errc	a:min(2)&unique()	constraint
 unique-string-domain-empty	errc	a:re("^a")&unique()	constraint
+# A projector leaves what unique() asks of its value the same: members.
+unique-by-key-string-domain-empty	errc	a:min("a")&unique("k")	constraint
+unique-by-key-pattern-domain-empty	errc	a:re("^a")&unique(k)	constraint
 constraint-map-domain	errc	a:min(2) a:{x:1}	constraint
 #
 # length's own emptiness reuses the numeric algebra: len(c) is empty iff
