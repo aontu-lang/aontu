@@ -14,6 +14,7 @@ import { top } from './val/top'
 import { trialUnify } from './val/FuncBaseVal'
 import { genHooks, genPlain, genRefuse } from './val/genwrite'
 import { Null, Path } from './val/ScalarKindVal'
+import { scalarType } from './scalartype'
 
 
 const GEN_MODEL = '@"aontu:gen"'
@@ -24,8 +25,9 @@ const READ_CACHE_MAX = 256
 function genFamily(v: any): string | undefined {
   const kind = true === v.isScalar ? v.kind : true === v.isScalarKind ? v.peg : undefined
   if (undefined !== kind) {
-    return String === kind ? 'String' : Boolean === kind ? 'Boolean' : Null === kind ? 'Null'
-      : Path === kind ? 'Path' : 'Number'
+    // A scalar type writes its canonical text, so the string options read it.
+    return String === kind || undefined !== scalarType(kind) ? 'String' : Boolean === kind ?
+      'Boolean' : Null === kind ? 'Null' : Path === kind ? 'Path' : 'Number'
   }
   return true === v.isMap || true === v.isMapKind ? 'Map'
     : true === v.isList || true === v.isListKind ? 'List' : undefined

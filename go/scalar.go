@@ -29,6 +29,9 @@ const (
 	// KindCustom is an expression kept as it is written, for a `gen`
 	// record: nothing evaluates it until the value it rides is written.
 	KindCustom
+	// KindTyped is the kind of the first scalar type of scalartype.go,
+	// and each type after it takes the next.
+	KindTyped
 )
 
 func (k Kind) String() string {
@@ -53,6 +56,9 @@ func (k Kind) String() string {
 		return "path"
 	case KindNil:
 		return "nil"
+	}
+	if t := typeOfKind(k); nil != t {
+		return t.name
 	}
 	return "any"
 }
@@ -195,6 +201,10 @@ func (s *ScalarVal) Canon() string {
 		return relateText(s) + heldText(s) + "path(" + s.peg.(string) + ")"
 	case KindCustom:
 		return s.peg.(string)
+	}
+	if t := typeOfKind(s.kind); nil != t {
+		// The call is the literal, so canon writes it back.
+		return t.name + "(" + jsonString(s.peg.(string)) + ")"
 	}
 	return ""
 }

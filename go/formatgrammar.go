@@ -1010,12 +1010,39 @@ func formatOf(src string) (name string, gs []*fGrammar, code, why string) {
 	return src, gs, "", ""
 }
 
+// grammarWhy is why the grammars, met together, refuse s, or "" where
+// they admit it.
+func grammarWhy(gs []*fGrammar, s string) string {
+	cps := []rune(s)
+	for _, g := range gs {
+		stop, ok := recogniseFormat(g, s)
+		switch {
+		case !ok:
+			return "the step bound of " + strconv.Itoa(formatStepMax) + " is reached"
+		case -1 == stop:
+			continue
+		case len(cps) == stop:
+			return "the text ends too soon"
+		}
+		return "character " + strconv.Itoa(stop+1) + ", " + fHex(int(cps[stop])) + ", is not admitted"
+	}
+	return ""
+}
+
+// definedFormats are the formats JSON Schema defines, which format(name)
+// reads without a grammar from its caller. The encodings
+// and semver are committed too, and JSON Schema defines none of them.
+var definedFormats = map[string]bool{
+	"date-time": true, "date": true, "time": true, "duration": true, "email": true,
+	"idn-email": true, "hostname": true, "idn-hostname": true, "ipv4": true, "ipv6": true,
+	"uri": true, "uri-reference": true, "iri": true, "iri-reference": true, "uuid": true,
+	"uri-template": true, "json-pointer": true, "relative-json-pointer": true, "regex": true,
+}
+
 // IsDefinedFormat is whether a name is one of the formats JSON Schema
-// defines, which format(name) reads without a grammar from its caller.
-// The encodings are committed too, and JSON Schema defines none of them.
+// defines.
 func IsDefinedFormat(name string) bool {
-	_, ok := formatGrammars[name]
-	return (ok && !isEncodeName(name)) || "regex" == name
+	return definedFormats[name]
 }
 
 func fSame(a, b int, ci bool) bool {

@@ -22,6 +22,7 @@ const vet_1 = require("./vet");
 const CloseFuncVal_1 = require("./val/CloseFuncVal");
 const vet_2 = require("./vet");
 const formatgrammar_1 = require("./formatgrammar");
+const scalartype_1 = require("./scalartype");
 const DRAFT = 'https://json-schema.org/draft/2020-12/schema';
 function pathText(path) {
     return '$' + (0 < path.length ? '.' + path.join('.') : '');
@@ -44,11 +45,11 @@ const COUNT_KEYS = {
     map: ['minProperties', 'maxProperties'],
     list: ['minItems', 'maxItems'],
 };
-// A path is its address string at the JSON boundary, and the schema
-// cannot say which strings are addresses.
-function losePath(ctx, path) {
-    lose(ctx, path, 'path', 'a path admits only path values, but JSON Schema has no path type; ' +
-        'the schema says "string" and admits any string here');
+// A path, or a value of a scalar type, is its text at the JSON boundary,
+// and the schema cannot say which strings are values of the kind.
+function loseTextKind(ctx, path, name) {
+    lose(ctx, path, name, 'a ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
+        ' type; the schema says "string" and admits any string here');
 }
 // A kind narrowed to one leaf of a number has no JSON Schema type, since
 // JSON Schema reads a number by its value.
@@ -171,9 +172,9 @@ function boundOut(ctx, path, out, b, isLo) {
     const atom = isLo ? (b.open ? 'above' : 'min') : (b.open ? 'below' : 'max');
     const v = b.v;
     if (!('number' === typeof v.peg || v.isBigInteger || v.isBigDecimal)) {
-        lose(ctx, path, atom, 'JSON Schema has no keyword for a bound on a string (minimum and ' +
-            'maximum take numbers only), so this bound is DROPPED and the ' +
-            'schema admits strings outside it');
+        lose(ctx, path, atom, 'JSON Schema has no keyword for a bound on a ' + (true === v.isTyped ? v.kind.name :
+            'string') + ' (minimum and maximum take numbers only), so this bound is DROPPED ' +
+            'and the schema admits strings outside it');
         return;
     }
     out[isLo ? (b.open ? 'exclusiveMinimum' : 'minimum') :
@@ -216,6 +217,10 @@ function fromConstraint(ctx, path, c, bag) {
     }
     else if ('number' === c.domain) {
         out.type = 'number';
+    }
+    else if (null != c.domain) {
+        out.type = 'string';
+        loseTextKind(ctx, path, c.domain);
     }
     if (null != c.lo) {
         boundOut(ctx, path, out, c.lo, true);
@@ -347,7 +352,7 @@ function fromConstraint(ctx, path, c, bag) {
         out.minLength = 1;
     }
     if (true === c.pathKind) {
-        losePath(ctx, path);
+        loseTextKind(ctx, path, 'path');
     }
     if (c.uniq) {
         out.uniqueItems = true;
@@ -752,6 +757,10 @@ function fitsKind(kind, json) {
 }
 // The schema of a literal's kind: what a bare `*x` admits beside x.
 function kindOfLiteral(ctx, path, v) {
+    if (true === v.isTyped) {
+        loseTextKind(ctx, path, v.kind.name);
+        return { type: 'string' };
+    }
     const t = scalarType(v);
     loseLeafKind(ctx, path, v.isBigDecimal ? 'BigDecimal' : v.isBigInteger ? 'BigInteger' :
         v.isInteger ? 'Integer' : 'number' === typeof v.peg ? 'Float' : '', t);
@@ -827,10 +836,11 @@ function fromValInner(ctx, path, v) {
         return { type: 'array' };
     }
     if (true === v.isScalarKind) {
-        const t = KIND_TYPE[v.peg?.name];
+        const typed = (0, scalartype_1.scalarType)(v.peg);
+        const t = undefined === typed ? KIND_TYPE[v.peg?.name] : 'string';
         loseLeafKind(ctx, path, v.peg?.name, t);
-        if ('Path' === v.peg?.name) {
-            losePath(ctx, path);
+        if ('Path' === v.peg?.name || undefined !== typed) {
+            loseTextKind(ctx, path, typed?.name ?? 'path');
         }
         // `string` refuses "", and `string & empty()` does not.
         return String === v.peg && true !== v.emptyOk ?

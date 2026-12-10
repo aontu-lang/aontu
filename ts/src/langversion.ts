@@ -4,6 +4,7 @@
 // declaration, read as written (rulings 37 and 118 to 121).
 
 import { VERSION } from './aontu'
+import { cmpDigits } from './val/numcmp'
 
 
 const ANNOTATION_NAME = '%aontu'
@@ -28,12 +29,6 @@ type AnnotationRefusal = VersionRefusal & { at: Place }
 // The engine's language: its release's major and minor.
 function engineVersion(): string {
   return VERSION.split('.').slice(0, 2).join('.')
-}
-
-
-// Each spells a number with no leading zero, so length orders first.
-function cmpDigits(a: string, b: string): number {
-  return a.length !== b.length ? a.length - b.length : a < b ? -1 : a > b ? 1 : 0
 }
 
 

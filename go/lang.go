@@ -241,7 +241,7 @@ help isolate the syntax error.`,
 		},
 		Value: &jsonic.ValueOptions{
 			Lex: boolPtr(true),
-			Def: map[string]*jsonic.ValueDef{
+			Def: withScalarTypes(map[string]*jsonic.ValueDef{
 				"string":     kindDef(KindString),
 				"number":     kindDef(KindNumber),
 				"integer":    kindDef(KindInteger),
@@ -289,7 +289,7 @@ help isolate the syntax error.`,
 				"true":  valDef(func(sp int) Val { v := newBoolean(true); v.site.sp = sp; return v }),
 				"false": valDef(func(sp int) Val { v := newBoolean(false); v.site.sp = sp; return v }),
 				"null":  valDef(func(sp int) Val { v := newNull(); v.site.sp = sp; return v }),
-			},
+			}),
 		},
 		Map: &jsonic.MapOptions{
 			// aontu builds its own Val AST and tracks map key order itself
@@ -898,6 +898,14 @@ func loadAt(r *jsonic.Rule, ctx *jsonic.Context) {
 	case map[string]any:
 		n[loadKey] = &loadSite{sp: r.O0.SI, url: url}
 	}
+}
+
+// withScalarTypes adds the kind word of each scalar type of scalartype.go.
+func withScalarTypes(defs map[string]*jsonic.ValueDef) map[string]*jsonic.ValueDef {
+	for _, t := range scalarTypes {
+		defs[t.name] = kindDef(t.kind)
+	}
+	return defs
 }
 
 func kindDef(k Kind) *jsonic.ValueDef {
@@ -2271,11 +2279,13 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 		return ov
 	case "func-paren":
 		if len(terms) > 0 {
-			// `path` is both the type keyword and a function name, and
-			// the keyword has already been lexed as a value by the time
-			// the paren arrives.
+			// `path` and each scalar type are both the type keyword and
+			// a function name, and the keyword has already been lexed as
+			// a value by the time the paren arrives.
 			if k, ok := terms[0].(*ScalarKindVal); ok && KindPath == k.kind {
 				terms[0] = "path"
+			} else if ok && nil != typeOfKind(k.kind) {
+				terms[0] = typeOfKind(k.kind).name
 			}
 			if name, ok := terms[0].(string); ok {
 				return buildCall(r, name, terms[1:])

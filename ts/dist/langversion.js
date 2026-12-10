@@ -8,6 +8,7 @@ exports.versionRefusal = versionRefusal;
 // THE LANGUAGE A FILE IS WRITTEN IN: its `%aontu = { version: "x.y" }`
 // declaration, read as written (rulings 37 and 118 to 121).
 const aontu_1 = require("./aontu");
+const numcmp_1 = require("./val/numcmp");
 const ANNOTATION_NAME = '%aontu';
 exports.ANNOTATION_NAME = ANNOTATION_NAME;
 const MINOR_RE = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/;
@@ -20,10 +21,6 @@ const FORM_NOT_MINOR = 'the version must be a major and a minor release, "x.y"';
 // The engine's language: its release's major and minor.
 function engineVersion() {
     return aontu_1.VERSION.split('.').slice(0, 2).join('.');
-}
-// Each spells a number with no leading zero, so length orders first.
-function cmpDigits(a, b) {
-    return a.length !== b.length ? a.length - b.length : a < b ? -1 : a > b ? 1 : 0;
 }
 // What the version string says, or undefined for one this engine reads.
 function versionRefusal(text) {
@@ -39,8 +36,8 @@ function versionRefusal(text) {
     }
     const engine = engineVersion();
     const [major, minor] = engine.split('.');
-    const c = cmpDigits(m[1], major);
-    return 0 < c || (0 === c && 0 < cmpDigits(m[2], minor)) ? {
+    const c = (0, numcmp_1.cmpDigits)(m[1], major);
+    return 0 < c || (0 === c && 0 < (0, numcmp_1.cmpDigits)(m[2], minor)) ? {
         code: 'version_newer',
         msg: 'this file is written in language version ' + text +
             ', newer than this engine\'s ' + engine,

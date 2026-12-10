@@ -194,12 +194,13 @@ func schemaDedupeJSON(vals []any) []any {
 	return out
 }
 
-// schemaLosePath: a path is its address string at the JSON boundary,
-// and the schema cannot say which strings are addresses.
-func schemaLosePath(sc *schemaCtx, path []string) {
-	sc.lose(path, "path",
-		"a path admits only path values, but JSON Schema has no path type; "+
-			"the schema says \"string\" and admits any string here")
+// schemaLoseTextKind: a path, or a value of a scalar type, is its text
+// at the JSON boundary, and the schema cannot say which strings are
+// values of the kind.
+func schemaLoseTextKind(sc *schemaCtx, path []string, name string) {
+	sc.lose(path, name,
+		"a "+name+" admits only "+name+" values, but JSON Schema has no "+name+
+			" type; the schema says \"string\" and admits any string here")
 }
 
 // schemaLoseLeafKind: a kind narrowed to one leaf of a number has no
@@ -250,6 +251,10 @@ func scalarSchemaType(sv *ScalarVal) string {
 
 // schemaKindOfLiteral is what a bare `*x` admits beside x.
 func schemaKindOfLiteral(sc *schemaCtx, path []string, sv *ScalarVal) map[string]any {
+	if typed := typeOfKind(sv.kind); nil != typed {
+		schemaLoseTextKind(sc, path, typed.name)
+		return map[string]any{"type": "string"}
+	}
 	t := scalarSchemaType(sv)
 	schemaLoseLeafKind(sc, path, sv.kind)
 	if "string" == t {
@@ -272,8 +277,12 @@ func schemaBoundOut(sc *schemaCtx, path []string, out map[string]any,
 	switch b.v.kind {
 	case KindInteger, KindFloat, KindBigInteger, KindBigDecimal:
 	default:
+		on := "string"
+		if t := typeOfKind(b.v.kind); nil != t {
+			on = t.name
+		}
 		sc.lose(path, atom,
-			"JSON Schema has no keyword for a bound on a string (minimum and "+
+			"JSON Schema has no keyword for a bound on a "+on+" (minimum and "+
 				"maximum take numbers only), so this bound is DROPPED and the "+
 				"schema admits strings outside it")
 		return
@@ -368,6 +377,9 @@ func schemaFromConstraint(sc *schemaCtx, path []string,
 		out["type"] = "string"
 	} else if "number" == c.domain {
 		out["type"] = "number"
+	} else if "" != c.domain {
+		out["type"] = "string"
+		schemaLoseTextKind(sc, path, c.domain)
 	}
 
 	if nil != c.lo {
@@ -563,7 +575,7 @@ func schemaFromConstraint(sc *schemaCtx, path []string,
 		out["minLength"] = 1
 	}
 	if c.pathKind {
-		schemaLosePath(sc, path)
+		schemaLoseTextKind(sc, path, "path")
 	}
 
 	if c.uniq {
@@ -1670,7 +1682,11 @@ func schemaFromValInner(sc *schemaCtx, path []string, v Val) any {
 	case *ScalarKindVal:
 		schemaLoseLeafKind(sc, path, t.kind)
 		if KindPath == t.kind {
-			schemaLosePath(sc, path)
+			schemaLoseTextKind(sc, path, "path")
+		}
+		if typed := typeOfKind(t.kind); nil != typed {
+			schemaLoseTextKind(sc, path, typed.name)
+			return map[string]any{"type": "string"}
 		}
 		if jt, ok := kindType[t.kind]; ok {
 			// `string` refuses "", and `string & empty()` does not.

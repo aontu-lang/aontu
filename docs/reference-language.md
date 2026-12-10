@@ -55,6 +55,7 @@ the [Explanation](explanation.md).
 - [First-class paths: `path(p?)`](#first-class-paths-pathp)
 - [Checked links: `relate(t?)`](#checked-links-relatet)
   - [Declared relations](#declared-relations)
+- [Scalar types: `semver(s?)`](#scalar-types-semvers)
 - [Marks: `type` and `hide`](#marks-type-and-hide)
 - [Annotations: `meta`](#annotations-meta)
 - [Closed values: `close` / `open`](#closed-values-close--open)
@@ -236,6 +237,7 @@ A bare kind name is a *type*: the set of all scalars of that kind.
 | `bigdecimal` | any value of *bigdecimal kind* (below)         |
 | `boolean`    | `true` or `false`                              |
 | `path`       | a path value, which is its own kind and not a string: see [First-class paths](#first-class-paths-pathp) |
+| `semver`     | a version by Semantic Versioning, which is its own kind and not a string: see [Scalar types](#scalar-types-semvers) |
 | `map`        | any map: see [Container kinds](#container-kinds-map-and-list) |
 | `list`       | any list: see [Container kinds](#container-kinds-map-and-list) |
 | `constraint` | a constraint rather than a value: see [The type of constraints](#the-type-of-constraints-constraint) |
@@ -3161,11 +3163,11 @@ to these readings.
 
 A file states its language version by declaring `%aontu`, a map whose
 `version` names a major and a minor release, as
-`%aontu = { version: "0.76" }` does. The example writes that map in the
+`%aontu = { version: "0.77" }` does. The example writes that map in the
 layout `aontu fmt` gives a map of one field:
 
 ```aontu
-%aontu = version: "0.76"
+%aontu = version: "0.77"
 port: 8080
 ```
 
@@ -3176,7 +3178,7 @@ port: 8080
 The engine reads each file's `%aontu` as the file wrote it, before
 anything evaluates. It reads the entry and every file the entry
 includes, each by its own declaration, wherever the file lands. A file
-that states no version, or a version older than 0.76, reads as 0.76.
+that states no version, or a version older than 0.77, reads as 0.77.
 
 The engine refuses a file whose version is newer than its own with
 `version_newer`, at the version string. It refuses a `%aontu` that
@@ -3385,9 +3387,9 @@ Compile an RFC 5234 ABNF grammar and answer its source, so a parser is an ordina
 
 Example: `G: abnf("v = 1*DIGIT")`
 
-### `above(n: number|string) : constraint`
+### `above(n: number|string|semver) : constraint`
 
-Constrain a numeric or string value to be strictly greater than a bound. See [bounds](#the-constraint-algebra).
+Constrain a numeric, string or `semver` value to be strictly greater than a bound. See [bounds](#the-constraint-algebra).
 
 Example: `integer & above(0)`
 
@@ -3415,9 +3417,9 @@ Read the member of a map at a key, or of a list at a position, as a path step re
 
 Example: `at([a, b, c], -1)` → `"c"`
 
-### `below(n: number|string) : constraint`
+### `below(n: number|string|semver) : constraint`
 
-Constrain a numeric or string value to be strictly less than a bound. See [bounds](#the-constraint-algebra).
+Constrain a numeric, string or `semver` value to be strictly less than a bound. See [bounds](#the-constraint-algebra).
 
 Example: `integer & below(10)`
 
@@ -3557,9 +3559,9 @@ Say how the value this meets is written where the document is generated. The rec
 
 Example: `price: 3.14159 & gen({ significant:2 })` generates `3.1`; `link: path($.a.b) & gen("key")` generates `"b"`; `name: "ada" & gen({ custom:upper(_) })` generates `"ADA"`
 
-### `greatest(d: map|list) : number`
+### `greatest(d: map|list) : number|semver`
 
-Return the greatest numeric member, preserving its kind. An empty collection is refused. See [aggregates](#aggregating-sum-least-greatest).
+Return the greatest numeric member, preserving its kind, or the greatest of a collection of `semver` values. An empty collection is refused. See [aggregates](#aggregating-sum-least-greatest).
 
 Example: `greatest([2, 7, 4])` → `7`
 
@@ -3618,9 +3620,9 @@ Example: `{ &: keyed(re("^env_"), string), env_name: prod }` holds `env_name` to
 
 The definition gives its meaning by `Val.keyedCall` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean).
 
-### `least(d: map|list) : number`
+### `least(d: map|list) : number|semver`
 
-Return the least numeric member, preserving its kind. An empty collection is refused. See [aggregates](#aggregating-sum-least-greatest).
+Return the least numeric member, preserving its kind, or the least of a collection of `semver` values. An empty collection is refused. See [aggregates](#aggregating-sum-least-greatest).
 
 Example: `least([2, 7, 4])` → `2`
 
@@ -3659,9 +3661,9 @@ The result of the first pattern `v` already satisfies; a trailing argument is th
 
 Example: `size: match($.tier, small, {cpu:1}, {cpu:2})`
 
-### `max(n: number|string) : constraint`
+### `max(n: number|string|semver) : constraint`
 
-Constrain a numeric or string value to be at most the bound. See [bounds](#the-constraint-algebra).
+Constrain a numeric, string or `semver` value to be at most the bound. See [bounds](#the-constraint-algebra).
 
 Example: `integer & max(10)`
 
@@ -3677,9 +3679,9 @@ Annotate `v` with the records `r`, each a map of concrete data under any keys; i
 
 Example: `port: meta(*8080|integer, {title: "Port"})`
 
-### `min(n: number|string) : constraint`
+### `min(n: number|string|semver) : constraint`
 
-Constrain a numeric or string value to be at least the bound. See [bounds](#the-constraint-algebra).
+Constrain a numeric, string or `semver` value to be at least the bound. See [bounds](#the-constraint-algebra).
 
 Example: `integer & min(0)`
 
@@ -3715,9 +3717,9 @@ Hold the settled value to the admission trial of `c`, with an author-supplied fa
 
 Example: `must(min(1), "must be positive")`
 
-### `neq(...vals: number|string) : constraint`
+### `neq(...vals: number|string|semver) : constraint`
 
-Exclude the listed numeric or string values. See [constraint atoms](#the-constraint-algebra).
+Exclude the listed numeric, string or `semver` values. See [constraint atoms](#the-constraint-algebra).
 
 Example: `string & neq("reserved")`
 
@@ -3828,6 +3830,12 @@ Hold each member that no applying cover evaluates to the trial schema
 See [`rest`](#band-b-rest).
 
 Example: `rest(number, {keys: "a"}) & {a: "x", b: 2}` → `{a:"x",b:2}`
+
+### `semver(s?: string|semver) : semver`
+
+Read the text `s` as a `semver` value, by the committed grammar. With no argument, the `semver` **kind**. See [Scalar types](#scalar-types-semvers).
+
+Example: `v: semver("1.2.3")` generates `"1.2.3"`, and `v: semver` is the kind
 
 ### `slot(spec: string|map, children?: list) : map`
 
@@ -4658,11 +4666,13 @@ $ echo 'a: sort([{k:1,v:"a"}, {k:1,v:"b"}, {k:0,v:"c"}], k, desc)' | aontu -c
 {"a":[{"k":1,"v":"a"},{"k":1,"v":"b"},{"k":0,"v":"c"}]}
 ```
 
-**There are two orders and no third.** Numbers compare through the
+**Numbers and text have one order each.** Numbers compare through the
 exact comparator, never through binary64, so a bigdecimal and an
 integer in one bag order by their values. Text compares by code point.
-A bag that mixes the two, or that holds a boolean, a null or a
-container, has no order to be put in and is refused (`sort_domain`). A
+A [scalar type](#scalar-types-semvers) has an order of its own, so a bag
+of `semver` values sorts by precedence. A bag that mixes these, or that
+holds a boolean, a null or a container, has no order to be put in and is
+refused (`sort_domain`). A
 member with no key to order by is `sort_key`, for the reason
 [`pick`](#projecting-fields-pick) refuses one: a shorter list is a
 different answer. A direction naming no direction is `sort_dir`.
@@ -4746,7 +4756,9 @@ comparator rather than through binary64: `0d9007199254740993` and
 
 A value that is not a bag is `aggregate_data`; a member that is not a
 number is `invalid-arg`, reported against the aggregate the author
-wrote rather than against the `add` inside it.
+wrote rather than against the `add` inside it. `least` and `greatest`
+also take a bag of `semver` values, which they compare by precedence. A
+bag that mixes `semver` values with numbers is `invalid-arg`.
 
 There is no `fold` combinator and will not be one: a fold takes a
 function, and this language has no user functions to give it. These
@@ -5938,6 +5950,61 @@ For the working recipes see
 [Check relations](how-to/check-relations.md) and
 [Query reachability](how-to/query-reachability.md); the live version,
 with its checks, is [use-cases/12-relations](../use-cases/12-relations/).
+
+
+## Scalar types: `semver(s?)`
+
+A scalar type is a kind of its own whose values a grammar reads from
+text. `semver` is the first. Its values are versions by
+[Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html), read by
+the committed grammar `grammar/format/semver.abnf`.
+
+`semver(s)` makes a value from the text `s`. The call is the literal form
+of the kind, so canon writes the call back, and a value generates as its
+text:
+
+```aontu
+v: semver("1.10.0-rc.1")
+```
+
+```json
+{ "v": "1.10.0-rc.1" }
+```
+
+The call refuses text outside the grammar, written or computed, as
+`scalar_text`. `semver("01.2.3")` has a leading zero, and `semver("1.2")`
+has no patch number. An argument other than text is `func_arg`, and
+`semver` of a `semver` value is that value.
+
+`semver` with no argument, or the bare word `semver`, is the **kind**:
+the set of all `semver` values. It sits directly under `any`, not under
+`string`. A string never becomes a `semver` value: `semver & "1.2.3"`
+refuses as `no_scalar_unify`, and `semver("1.2.3") & "1.2.3"` refuses as
+`scalar_kind`. `format("semver")` checks a string in data by the same
+grammar.
+
+Two `semver` values are equal when their text is equal, so
+`semver("1.2.3+a") & semver("1.2.3+b")` refuses as `scalar_value`. Their
+order is precedence, by section 11 of the specification. The numeric
+parts compare as numbers, a pre-release sits below its release, and the
+build metadata takes no part. The bounds, `sort`, `least` and `greatest`
+read this order:
+
+```aontu
+v: semver("1.10.0") & min(semver("1.9.0"))
+top: greatest([semver("1.9.0") semver("1.10.0-rc.1") semver("1.10.0")])
+```
+
+```json
+{ "top": "1.10.0", "v": "1.10.0" }
+```
+
+Two bounds at one precedence keep the text that sorts first, so a
+residual has one canonical form. The string constraints (`re`,
+`format`, `len`, a string bound, and `empty()`) admit no `semver` value,
+a kind of its own. `+`, `join` and the `replace` of an `emit` body read
+a `semver` value as its text, as they read a path.
+
 
 ## Marks: `type` and `hide`
 
@@ -8595,11 +8662,11 @@ as such. There is no new grammar: atoms are ordinary functions.
 
 | Atom | Band | Meaning |
 |------|------|---------|
-| `min(n: number\|string) : constraint` | A | value ≥ x (numeric, or string with lexical order) |
-| `max(n: number\|string) : constraint` | A | value ≤ x |
-| `above(n: number\|string) : constraint` | A | value > x |
-| `below(n: number\|string) : constraint` | A | value < x |
-| `neq(...vals: number\|string) : constraint` | A | value is none of the listed scalars (leaf-aware) |
+| `min(n: number\|string\|semver) : constraint` | A | value ≥ x (numeric, string with lexical order, or `semver` by precedence) |
+| `max(n: number\|string\|semver) : constraint` | A | value ≤ x |
+| `above(n: number\|string\|semver) : constraint` | A | value > x |
+| `below(n: number\|string\|semver) : constraint` | A | value < x |
+| `neq(...vals: number\|string\|semver) : constraint` | A | value is none of the listed scalars (leaf-aware) |
 | `mulof(n: number) : constraint` | A | value is a whole multiple of n, a positive number (by the value each shows) |
 | `re(text p: string) : constraint` | A | string matches pattern p (unanchored, ECMA-262 syntax under `u`) |
 | `len(n: number\|constraint) : constraint` | A | length/count satisfies integer constraint c |
@@ -8648,8 +8715,10 @@ supertype `number`):
    `number` and never narrows the leaf.
 
 String bounds (`min("a")`) use lexical code-point order and imply
-`string`. Mixing domains in one meet (`min(0) & min("a")`) is empty
-and yields nil.
+`string`. A scalar type's bounds (`min(semver("1.0.0"))`) use that
+type's own order and imply the type: see
+[Scalar types](#scalar-types-semvers). Mixing domains in one meet
+(`min(0) & min("a")`) is empty and yields nil.
 
 The definition's rules for the bounds are those of `Judge` in [`spec/Aontu/Admits.lean`](../spec/Aontu/Admits.lean), over the order of `Number` in [`spec/Aontu/Data.lean`](../spec/Aontu/Data.lean) and code-point order on strings; `mulof` reads the decimal a float shows; and the strict bounds sit under their closed ones, `above_le_min` and `beneath_le_max` in [`spec/Aontu/Order.lean`](../spec/Aontu/Order.lean).
 
@@ -9185,6 +9254,10 @@ the others:
 | `base64` | the alphabet of section 4, padded with one or two `=` to a multiple of four characters |
 | `base64url` | the alphabet of section 5, with no padding and a length that is never one more than a multiple of four |
 | `hex` | an even number of hexadecimal digits, in either case |
+
+One more name is `semver`, a version by Semantic Versioning 2.0.0, and
+its grammar is the one the [`semver` call](#scalar-types-semvers) reads.
+`format("semver")` checks a string, which stays a string.
 
 Any other name refuses with `format_unknown`.
 

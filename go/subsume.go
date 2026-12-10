@@ -352,6 +352,7 @@ func subProbes(g, s Val) []Val {
 	text := append([]string{}, subProbeText...)
 	nums := append([]float64{}, subProbeNumbers...)
 	var ends []float64
+	var typed []Val
 	var rs []*ConstraintVal
 	for _, v := range []Val{g, s} {
 		if c, ok := v.(*ConstraintVal); ok {
@@ -366,6 +367,10 @@ func subProbes(g, s Val) []Val {
 			}
 		}
 		for _, v := range vals {
+			if nil != typeOfKind(v.kind) {
+				typed = append(typed, v)
+				continue
+			}
 			if t, ok := v.peg.(string); ok {
 				text = append(text, t, t+"a")
 				continue
@@ -398,6 +403,7 @@ func subProbes(g, s Val) []Val {
 			out = append(out, newString(t))
 		}
 	}
+	out = append(out, typed...)
 	for _, p := range subProbePaths {
 		out = append(out, newPath(p))
 	}
@@ -635,6 +641,9 @@ func subsumeNode(st *subState, path []string, g0, s0 Val) string {
 				return subYes
 			}
 			if KindPath == gk.kind && sn.pathKind {
+				return subYes
+			}
+			if t := typeOfKind(gk.kind); nil != t && t.name == sn.domain {
 				return subYes
 			}
 			return subRefute(st, path, g, s,

@@ -82,13 +82,14 @@ var hints = map[string]string{
 		"  when({k: any}, {n: any}) & {}   -> {}   # No k: nothing to hold.",
 
 	"format_unknown": "format() takes a grammar, or the name of one of the nineteen JSON\n" +
-		"Schema formats or of an encoding, and \"{reason}\" is not one of them.\n" +
+		"Schema formats, of an encoding or of semver, and\n" +
+		"\"{reason}\" is not one of them.\n" +
 		" \n" +
 		"The names: date-time, date, time, duration, email, idn-email,\n" +
 		"hostname, idn-hostname, ipv4, ipv6, uri, uri-reference, iri,\n" +
 		"iri-reference, uuid, uri-template, json-pointer,\n" +
-		"relative-json-pointer and regex, and the encodings base64,\n" +
-		"base64url and hex. A string with `=` in it is a grammar, read as\n" +
+		"relative-json-pointer and regex, the encodings base64, base64url\n" +
+		"and hex, and semver. A string with `=` in it is a grammar, read as\n" +
 		"abnf() reads one.",
 	"format_grammar": "This grammar is ABNF, but format() cannot run it as written:\n" +
 		"{reason}\n" +
@@ -110,7 +111,7 @@ var hints = map[string]string{
 	"include_extension":  "An @\"...\" include named a file the engine does not read. THE\nEXTENSION DECIDES which of two things a file is: `.aontu` is aontu\nsource, with the whole language in it, and `.json`, `.jsonld`,\n`.jsonc`, `.json5`, `.jsonic`, `.jsc`, `.toml`, `.yaml`, `.yml` and\n`.ini` are configuration DATA, read by that format's own parser.\nAnything else -- and a name with no extension -- is refused rather\nthan guessed at: a guess produces a document that looks right and is\nnot.\n \nExamples:\n  a:@\"model.aontu\" -> {..}  # aontu source;\n  a:@\"server.toml\" -> {..}  # ... config data, read as TOML;\n  a:@\"notes.txt\"   -> nil   # ... but text is not a document;\n  a:@\"data\"        -> nil   # ... and neither is an unnamed kind.",
 	"include_operand":    "An @ include loads the source its string names, and THE STRING IS ALL\n@ TAKES: what follows it meets or joins the loaded value, so\n`@\"b.aontu\" | 3` is `(@\"b.aontu\") | 3`. Anything else straight after\n@ -- a parenthesis, a number, a map, or nothing -- is refused where it\nstands, so a path is written as the string itself.\n \nExamples:\n  a:@\"b.aontu\"         -> {..}  # the source b.aontu;\n  a:@\"b.aontu\" & {x:1} -> {..}  # ... met with what follows it;\n  a:@(\"b.aontu\")       -> nil   # but a parenthesis is not a string;\n  a:@3                 -> nil   # ... and nor is a number.",
 	"version_newer":      "This file states a language version newer than this engine. A file\nnames the version of the language it is written in, as\n%aontu = { version: \"x.y\" }, and an engine reads a file of its own\nversion or an older one. Run the file with an engine of that version\nor later, or, if the file is written in this engine's language, state\nthis engine's version.\n \nExamples:\n  %aontu = { version: \"0.75\" } -> {}   # An older version is read;\n  %aontu = { version: \"99.0\" } -> nil  # ... a newer one is refused.",
-	"version_form":       "A file states the version of the language it is written in as\n%aontu = { version: \"x.y\" }: a map written in the file, whose version\nis a string naming a major and a minor release. Other fields are\nallowed and ignored, and a file that states no version is read as\nversion 0.76.\n \nExamples:\n  %aontu = { version: \"0.76\" }   -> {}   # A minor release;\n  %aontu = { version: \"0.76.1\" } -> nil  # ... not a full release;\n  %aontu = { version: 0.76 }     -> nil  # ... and not a number.",
+	"version_form":       "A file states the version of the language it is written in as\n%aontu = { version: \"x.y\" }: a map written in the file, whose version\nis a string naming a major and a minor release. Other fields are\nallowed and ignored, and a file that states no version is read as\nversion 0.77.\n \nExamples:\n  %aontu = { version: \"0.77\" }   -> {}   # A minor release;\n  %aontu = { version: \"0.77.1\" } -> nil  # ... not a full release;\n  %aontu = { version: 0.77 }     -> nil  # ... and not a number.",
 	"pack_data":          "The first argument to pack() is not a bag. `pack` makes one child\nper child of its DATA, so the data has to have children: a list of\nnames, or a map whose keys are the names.\n \nExamples:\n  pack([a,b], {x:1})     -> {..}  # A list of names;\n  pack({a:1,b:2}, {x:1}) -> {..}  # ... or a map, keyed by its keys;\n  pack(1, {x:1})         -> nil   # ... but a scalar has no children.",
 	"pack_key":           "A list packed by pack() holds something that is not a string. The\nelements of a packed list ARE the generated keys, and only a string\nis a key — an element keyed by its position would churn every\ngenerated child the moment the list was reordered. With a third\nargument the key is what it answers for each member, and it too must\nbe a string.\n \nExamples:\n  pack([a,b], {x:1})         -> {..}  # Names;\n  pack([\"a b\"], {x:1})       -> {..}  # ... a quoted name is still a name;\n  pack([1,2], {x:1})         -> nil   # ... but a number is not one;\n  pack([{n:1}], _, at(_, n)) -> nil   # ... nor is a key that answers one.",
 	"each_data":          "The first argument to each() is not a bag. `each` makes one list\nelement per child of its DATA, so the data has to have children: a\nlist, or a map whose values are taken in sorted-key order.\n \nExamples:\n  each([a,b], upper(_))  -> [..]  # A list, in source order;\n  each({b:2,a:1}, _)     -> [..]  # ... a map, in sorted-key order;\n  each(1, _)             -> nil   # ... but a scalar has no children.",
@@ -165,6 +166,7 @@ var hints = map[string]string{
 	"rel_address":              "A relate() field holds tree addresses: one path value, a list of path\nvalues, or a map whose leaves are path values. A bare string is never\nan address — `path(\"...\")` is the one conversion — and this value can\nnever be one.\n \nExamples:\n  dependsOn: relate() & [path($.ledger)]  -> {..}  # A list of addresses;\n  hostedOn: relate() & path($.bastion)    -> {..}  # ... or one;\n  dependsOn: relate() & [\"$.ledger\"]      -> nil   # ... a string is not a path;\n  dependsOn: relate() & [7]               -> nil   # ... and neither is 7.",
 	"rel_unresolved":           "A relate() address names no node in this evaluation. Within one\nevaluation the document-set is fixed, so a link to nothing is an error\nrather than something to resolve later: check the spelling, or add the\nnode it was meant to reach. A relative address that climbs off the top\nof the tree lands here too.\n \nExamples:\n  p: {}\n  q: relate() & path($.p)       -> {..}  # $.p is a node;\n  q: relate() & path($.nosuch)  -> nil   # ... $.nosuch is not.",
 	"path_address":             "This is not a tree address, so it cannot be a path value. An address\nis `$.a.b` from the document root, or `.b` from the sibling scope with\none more leading dot per parent step -- the grammar path() captures.\nString text with no anchor converts as RELATIVE, and a string\nconverts ONLY through the call's own argument.\nIn an included file a `$` capture spells the file's landing too, so a\nlanding key the grammar cannot spell, `\"a.b\": @\"f.aontu\"`, refuses the\ncapture: joined, the address would name another node.\n \nExamples:\n  d: path(\"$.services.auth\") -> path($.services.auth) # A converted string;\n  d: path(\"auth\")           -> path(.auth)  # ... anchorless text is relative;\n  d: path(\"a..b\")           -> nil   # ... but this spells nothing;\n  d: path(\"$\")              -> nil   # ... and the root is not addressable.",
+	"scalar_text":              "This text is not a {type}, so the call cannot make one:\n{reason}.\n \nA scalar type is made by its call, which reads the text by the type's\ngrammar under grammar/format/, and only through the call: a string never\nbecomes one by a meet. A string in data is checked as a string with\nformat(), which reads the same grammar.\n \nExamples:\n  v: semver(\"1.2.3\")      -> semver(\"1.2.3\")       # A version;\n  v: semver(\"1.2.3-rc.1\") -> semver(\"1.2.3-rc.1\")  # ... a pre-release;\n  v: semver(\"01.2.3\")     -> nil   # ... but a leading zero is refused;\n  v: semver(\"1.2\")        -> nil   # ... and so is a missing part.",
 	// RETIRED with the function refer(), whose links relate() makes.
 	// Registered still, errcodes.tsv being append-only, so a code a
 	// released engine raised keeps its meaning.
@@ -561,8 +563,11 @@ var codeClasses = map[string]string{
 	// address (class parse, the text is wrong), and an address that
 	// names nothing in this evaluation (class reference, the same class
 	// as no_path, because it is the same kind of miss).
-	"refer_address":    "parse",
-	"path_address":     "parse",
+	"refer_address": "parse",
+	"path_address":  "parse",
+	// A scalar type's call (go/scalartype.go): text its grammar does
+	// not read, literal or computed, as path_address is.
+	"scalar_text":      "parse",
 	"rel_address":      "parse",
 	"refer_unresolved": "reference",
 	"rel_unresolved":   "reference",

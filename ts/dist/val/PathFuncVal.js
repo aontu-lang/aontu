@@ -100,7 +100,7 @@ class PathFuncVal extends FuncBaseVal_1.FuncBaseVal {
         // The COMPUTED argument, driven by the loop above: a string
         // converts by the address grammar, exactly as a literal does at
         // capture; anything else was never a path expression.
-        if (true === arg.isScalar && 'string' === typeof arg.peg) {
+        if (true === arg.isScalar && 'string' === typeof arg.peg && true !== arg.isTyped) {
             const spelling = (0, PathVal_1.textAddress)(arg.peg);
             if (undefined === (0, PathVal_1.parseAddress)(spelling)) {
                 return (0, err_1.makeNilErr)(ctx, 'path_address', this, arg);
