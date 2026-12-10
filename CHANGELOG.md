@@ -40,7 +40,8 @@ places inside it, and keeps every lower or upper bound it cannot place
 against another; `sort` refuses a pair it cannot place as
 `sort_domain`, whose hint now names a scalar type's order, and `least`
 and `greatest` refuse a bag with no extreme as `invalid-arg`. `+` and
-`join` read a value as its text. `aontu jsonschema` writes a kind as a
+`join` read a value as its text, and a call on text, such as `upper`,
+refuses one as `func_arg`. `aontu jsonschema` writes a kind as a
 string in its format, `date`, `time`, `date-time` or `duration`, and
 records the loss. Hover names a value's kind. The four published
 grammars, the editor grammars, the grammar card and both language

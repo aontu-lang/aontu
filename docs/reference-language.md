@@ -6104,8 +6104,9 @@ when its ends cross, not when no value lies between them:
 `above(date("2026-01-01")) & below(date("2026-01-02"))` holds no date,
 and it waits for one rather than refusing. The string constraints
 (`re`, `format`, `len`, a string bound, and `empty()`) admit no value of
-a scalar type. `+`, `join` and the `replace` of an `emit` body read a
-value as its text, as they read a path.
+a scalar type, and a call on text, such as `upper` or `split`, refuses
+one as `func_arg`. `+`, `join` and the `replace` of an `emit` body read
+a value as its text, as they read a path.
 
 `aontu jsonschema` writes a value as its text in `const`. It writes the
 kind as `"type": "string"` and records a loss, because JSON Schema has
