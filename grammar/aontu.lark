@@ -54,7 +54,7 @@ element: spread
 
 func: name "(" [value ("," value)*] ")"
 
-name: "content" | "file" | "folder" | "format" | "fragment" | "inject" | "line" | "nom" | "project" | "slot" | "translate" | "abnf" | "above" | "acyclic" | "add" | "apply" | "at" | "below" | "close" | "contains" | "copyfiles" | "copy" | "datetime" | "date" | "decode" | "deprecate" | "div" | "duration"
+name: "content" | "file" | "folder" | "format" | "fragment" | "inject" | "line" | "nom" | "project" | "slot" | "translate" | "abnf" | "above" | "acyclic" | "add" | "apply" | "at" | "below" | "bytes" | "close" | "contains" | "copyfiles" | "copy" | "datetime" | "date" | "decode" | "deprecate" | "div" | "duration"
     | "each" | "emit" | "empty" | "encode" | "esc" | "filter" | "gen" | "greatest"
     | "hide" | "ident"
     | "index" | "inverse" | "join" | "keyed" | "key" | "least"
@@ -86,7 +86,7 @@ segment: /[a-zA-Z0-9_]+/ | string
 place: "_"
 
 kind: "biginteger" | "bigdecimal" | "boolean" | "float" | "integer"
-    | "number" | "string" | "path" | "semver" | "datetime" | "date" | "time" | "duration"
+    | "number" | "string" | "path" | "semver" | "datetime" | "date" | "time" | "duration" | "bytes"
     | "map" | "list" | "constraint"
     | "any" | "nil"
 

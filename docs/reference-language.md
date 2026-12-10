@@ -56,12 +56,13 @@ the [Explanation](explanation.md).
 - [First-class paths: `path(p?)`](#first-class-paths-pathp)
 - [Checked links: `relate(t?)`](#checked-links-relatet)
   - [Declared relations](#declared-relations)
-- [Scalar types: `semver` `date` `time` `datetime` `duration`](#scalar-types-semver-date-time-datetime-duration)
+- [Scalar types: `semver` `date` `time` `datetime` `duration` `bytes`](#scalar-types-semver-date-time-datetime-duration-bytes)
   - [Versions: `semver`](#versions-semver)
   - [Calendar dates: `date`](#calendar-dates-date)
   - [Times of day: `time`](#times-of-day-time)
   - [Instants: `datetime`](#instants-datetime)
   - [Lengths of time: `duration`](#lengths-of-time-duration)
+  - [Bytes: `bytes`](#bytes-bytes)
 - [Marks: `type` and `hide`](#marks-type-and-hide)
 - [Annotations: `meta`](#annotations-meta)
 - [Closed values: `close` / `open`](#closed-values-close--open)
@@ -248,6 +249,7 @@ A bare kind name is a *type*: the set of all scalars of that kind.
 | `time`       | a time of day in UTC, which is its own kind and not a string: see [Times of day](#times-of-day-time) |
 | `datetime`   | an instant, which is its own kind and not a string: see [Instants](#instants-datetime) |
 | `duration`   | a length of time, which is its own kind and not a string: see [Lengths of time](#lengths-of-time-duration) |
+| `bytes`      | a sequence of bytes, which is its own kind and not a string: see [Bytes](#bytes-bytes) |
 | `map`        | any map: see [Container kinds](#container-kinds-map-and-list) |
 | `list`       | any list: see [Container kinds](#container-kinds-map-and-list) |
 | `constraint` | a constraint rather than a value: see [The type of constraints](#the-type-of-constraints-constraint) |
@@ -3527,9 +3529,9 @@ Compile an RFC 5234 ABNF grammar and answer its source, so a parser is an ordina
 
 Example: `G: abnf("v = 1*DIGIT")`
 
-### `above(n: number|string|semver|date|time|datetime|duration) : constraint`
+### `above(n: number|string|semver|date|time|datetime|duration|bytes) : constraint`
 
-Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration), to be strictly greater than a bound. See [bounds](#the-constraint-algebra).
+Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration-bytes), to be strictly greater than a bound. See [bounds](#the-constraint-algebra).
 
 Example: `integer & above(0)`
 
@@ -3557,11 +3559,17 @@ Read the member of a map at a key, or of a list at a position, as a path step re
 
 Example: `at([a, b, c], -1)` → `"c"`
 
-### `below(n: number|string|semver|date|time|datetime|duration) : constraint`
+### `below(n: number|string|semver|date|time|datetime|duration|bytes) : constraint`
 
-Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration), to be strictly less than a bound. See [bounds](#the-constraint-algebra).
+Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration-bytes), to be strictly less than a bound. See [bounds](#the-constraint-algebra).
 
 Example: `integer & below(10)`
+
+### `bytes(s?: string|bytes, name?: string) : bytes`
+
+Read the text `s` as a `bytes` value, in base64 or in the encoding `name` gives: `"base64"`, `"base64url"` or `"hex"`. With no argument, the `bytes` **kind**. See [Bytes](#bytes-bytes).
+
+Example: `v: bytes("68656c6c6f", "hex")` generates `"aGVsbG8="`, and `v: bytes` is the kind
 
 ### `close(m?: any) : any`
 
@@ -3608,13 +3616,13 @@ Example: `copyfiles("assets")`
 
 ### `date(s?: string|date) : date`
 
-Read the text `s` as a `date` value, an RFC 3339 `full-date`. With no argument, the `date` **kind**. See [Calendar dates](#calendar-dates-date].
+Read the text `s` as a `date` value, an RFC 3339 `full-date`. With no argument, the `date` **kind**. See [Calendar dates](#calendar-dates-date).
 
 Example: `v: date("2024-02-29")` generates `"2024-02-29"`, and `v: date` is the kind
 
 ### `datetime(s?: string|datetime) : datetime`
 
-Read the text `s` as a `datetime` value, an RFC 3339 `date-time`, which is the instant it names, written in UTC. With no argument, the `datetime` **kind**. See [Instants](#instants-datetime].
+Read the text `s` as a `datetime` value, an RFC 3339 `date-time`, which is the instant it names, written in UTC. With no argument, the `datetime` **kind**. See [Instants](#instants-datetime).
 
 Example: `v: datetime("2026-03-01T09:00:00+01:00")` generates `"2026-03-01T08:00:00Z"`
 
@@ -3638,7 +3646,7 @@ Example: `div(7, 2)` → `3`
 
 ### `duration(s?: string|duration) : duration`
 
-Read the text `s` as a `duration` value, an RFC 3339 `duration`, which is a number of months and a number of seconds. With no argument, the `duration` **kind**. See [Lengths of time](#lengths-of-time-duration].
+Read the text `s` as a `duration` value, an RFC 3339 `duration`, which is a number of months and a number of seconds. With no argument, the `duration` **kind**. See [Lengths of time](#lengths-of-time-duration).
 
 Example: `v: duration("PT36H")` generates `"P1DT12H"`
 
@@ -3662,9 +3670,9 @@ empty string](#the-empty-string-empty).
 
 Example: `string & empty() & ""`→`""`; `string & ""`→ error
 
-### `encode(s: string, name: string) : string`
+### `encode(s: string|bytes, name: string) : string`
 
-Write a string as text in a named encoding, from its UTF-8 bytes: `base64`, `base64url` or `hex`. See [encodings](#encodings-encode-and-decode).
+Write a string as text in a named encoding, from its UTF-8 bytes, or a `bytes` value from its bytes: `base64`, `base64url` or `hex`. See [encodings](#encodings-encode-and-decode).
 
 Example: `encode("hello", base64)` → `"aGVsbG8="`
 
@@ -3717,9 +3725,9 @@ Say how the value this meets is written where the document is generated. The rec
 
 Example: `price: 3.14159 & gen({ significant:2 })` generates `3.1`; `link: path($.a.b) & gen("key")` generates `"b"`; `name: "ada" & gen({ custom:upper(_) })` generates `"ADA"`
 
-### `greatest(d: map|list) : number|semver|date|time|datetime|duration`
+### `greatest(d: map|list) : number|semver|date|time|datetime|duration|bytes`
 
-Return the greatest numeric member, preserving its kind, or the greatest of a collection of values of one [scalar type](#scalar-types-semver-date-time-datetime-duration). An empty collection is refused. See [aggregates](#aggregating-sum-least-greatest).
+Return the greatest numeric member, preserving its kind, or the greatest of a collection of values of one [scalar type](#scalar-types-semver-date-time-datetime-duration-bytes). An empty collection is refused. See [aggregates](#aggregating-sum-least-greatest).
 
 Example: `greatest([2, 7, 4])` → `7`
 
@@ -3778,15 +3786,15 @@ Example: `{ &: keyed(re("^env_"), string), env_name: prod }` holds `env_name` to
 
 The definition gives its meaning by `Val.keyedCall` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean).
 
-### `least(d: map|list) : number|semver|date|time|datetime|duration`
+### `least(d: map|list) : number|semver|date|time|datetime|duration|bytes`
 
-Return the least numeric member, preserving its kind, or the least of a collection of values of one [scalar type](#scalar-types-semver-date-time-datetime-duration). An empty collection is refused. See [aggregates](#aggregating-sum-least-greatest).
+Return the least numeric member, preserving its kind, or the least of a collection of values of one [scalar type](#scalar-types-semver-date-time-datetime-duration-bytes). An empty collection is refused. See [aggregates](#aggregating-sum-least-greatest).
 
 Example: `least([2, 7, 4])` → `2`
 
 ### `len(n: number|constraint) : constraint`
 
-Constrain a string length or collection size. See [`len` semantics](#len-semantics).
+Constrain a string length, the length of a `bytes` value in bytes, or a collection size. See [`len` semantics](#len-semantics).
 
 Example: `list & len(min(1))`
 
@@ -3819,9 +3827,9 @@ The result of the first pattern `v` already satisfies; a trailing argument is th
 
 Example: `size: match($.tier, small, {cpu:1}, {cpu:2})`
 
-### `max(n: number|string|semver|date|time|datetime|duration) : constraint`
+### `max(n: number|string|semver|date|time|datetime|duration|bytes) : constraint`
 
-Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration), to be at most the bound. See [bounds](#the-constraint-algebra).
+Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration-bytes), to be at most the bound. See [bounds](#the-constraint-algebra).
 
 Example: `integer & max(10)`
 
@@ -3837,9 +3845,9 @@ Annotate `v` with the records `r`, each a map of concrete data under any keys; i
 
 Example: `port: meta(*8080|integer, {title: "Port"})`
 
-### `min(n: number|string|semver|date|time|datetime|duration) : constraint`
+### `min(n: number|string|semver|date|time|datetime|duration|bytes) : constraint`
 
-Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration), to be at least the bound. See [bounds](#the-constraint-algebra).
+Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration-bytes), to be at least the bound. See [bounds](#the-constraint-algebra).
 
 Example: `integer & min(0)`
 
@@ -3875,9 +3883,9 @@ Hold the settled value to the admission trial of `c`, with an author-supplied fa
 
 Example: `must(min(1), "must be positive")`
 
-### `neq(...vals: number|string|semver|date|time|datetime|duration) : constraint`
+### `neq(...vals: number|string|semver|date|time|datetime|duration|bytes) : constraint`
 
-Exclude the listed numeric or string values, or values of a [scalar type](#scalar-types-semver-date-time-datetime-duration). See [constraint atoms](#the-constraint-algebra).
+Exclude the listed numeric or string values, or values of a [scalar type](#scalar-types-semver-date-time-datetime-duration-bytes). See [constraint atoms](#the-constraint-algebra).
 
 Example: `string & neq("reserved")`
 
@@ -4034,7 +4042,7 @@ Example: `super(1)` → `integer`, `super(integer)` → `number`, `super({a:1})`
 
 ### `time(s?: string|time) : time`
 
-Read the text `s` as a `time` value, an RFC 3339 `full-time`, which is the time of day it names, written in UTC. With no argument, the `time` **kind**. See [Times of day](#times-of-day-time].
+Read the text `s` as a `time` value, an RFC 3339 `full-time`, which is the time of day it names, written in UTC. With no argument, the `time` **kind**. See [Times of day](#times-of-day-time).
 
 Example: `v: time("09:30:00+01:00")` generates `"08:30:00Z"`
 
@@ -4837,7 +4845,7 @@ $ echo 'a: sort([{k:1,v:"a"}, {k:1,v:"b"}, {k:0,v:"c"}], k, desc)' | aontu -c
 **Numbers and text have one order each.** Numbers compare through the
 exact comparator, never through binary64, so a bigdecimal and an
 integer in one bag order by their values. Text compares by code point.
-A [scalar type](#scalar-types-semver-date-time-datetime-duration) has an order of its own, so a bag
+A [scalar type](#scalar-types-semver-date-time-datetime-duration-bytes) has an order of its own, so a bag
 of `semver` values sorts by precedence, and a bag of `datetime` values
 by instant. A bag that mixes these, or that holds a boolean, a null or a
 container, has no order to be put in and is refused (`sort_domain`). So
@@ -5182,7 +5190,9 @@ The definition computes `split` as `splitOf` in [`spec/Aontu/Verdict.lean`](../s
 
 `encode(s, name)` writes a string as text in a named encoding, from the
 string's UTF-8 bytes, and `decode(t, name)` reads the string back. Both
-arguments are required.
+arguments are required. `encode` also writes the bytes of a
+[`bytes`](#bytes-bytes) value, and `bytes(t, name)` reads text in an
+encoding as one.
 
 | name | encoding |
 |------|----------|
@@ -5225,7 +5235,8 @@ writes in lowercase.
 
 **A string holds characters.** `decode` also refuses text whose bytes
 are not UTF-8: `decode("ff", hex)` has no string to answer with. Binary
-data stays in its encoded form from the source to the output.
+data is a [`bytes`](#bytes-bytes) value instead: `bytes("ff", "hex")`
+is the one byte, and it generates as `"/w=="`.
 
 **Each encoding is also a format.** `format(base64)`, `format(base64url)`
 and `format(hex)` admit the text `encode` writes, and hold data that
@@ -6124,10 +6135,10 @@ For the working recipes see
 with its checks, is [use-cases/12-relations](../use-cases/12-relations/).
 
 
-## Scalar types: `semver` `date` `time` `datetime` `duration`
+## Scalar types: `semver` `date` `time` `datetime` `duration` `bytes`
 
 A scalar type is a kind of its own whose values a grammar reads from
-text. There are five:
+text. There are six:
 
 | Type | A value is | Its grammar |
 |------|------------|-------------|
@@ -6136,6 +6147,7 @@ text. There are five:
 | `time` | a time of day, RFC 3339's `full-time` | `grammar/format/time/` |
 | `datetime` | an instant, RFC 3339's `date-time` | `grammar/format/date-time/` |
 | `duration` | a length of time, RFC 3339's `duration` | `grammar/format/duration.abnf` |
+| `bytes` | a sequence of bytes, written in an encoding of RFC 4648 | `grammar/format/base64.abnf`, `base64url.abnf` or `hex.abnf` |
 
 Each type has a call of its own name, which makes a value from text.
 The call is the literal form of the kind, so canon writes the call
@@ -6163,7 +6175,9 @@ under `string`, and no two of them meet: `date & datetime` refuses as
 `date("2026-02-28") & "2026-02-28"` refuses as `scalar_kind`. A string
 in data is checked by `format`, which reads the same grammar under the
 format's name: `format("semver")`, `format("date")`, `format("time")`,
-`format("date-time")` and `format("duration")`.
+`format("date-time")` and `format("duration")`, and for `bytes` the
+name of its encoding, `format("base64")`, `format("base64url")` or
+`format("hex")`.
 
 Two values of a type are equal when their canonical texts are equal,
 and two that differ refuse as `scalar_value`. Each type orders its
@@ -6184,16 +6198,20 @@ first, so a residual has one canonical form. A range is found empty
 when its ends cross, not when no value lies between them:
 `above(date("2026-01-01")) & below(date("2026-01-02"))` holds no date,
 and it waits for one rather than refusing. The string constraints
-(`re`, `format`, `len`, a string bound, and `empty()`) admit no value of
-a scalar type, and a call on text, such as `upper` or `split`, refuses
-one as `func_arg`. `+`, `join` and the `replace` of an `emit` body read
-a value as its text, as they read a path.
+(`re`, `format`, a string bound, and `empty()`) admit no value of a
+scalar type, and `len` admits a `bytes` value alone, whose length is
+its count of bytes. A call on text, such as `upper` or `split`,
+refuses a value as `func_arg`. `+`, `join` and the `replace` of an
+`emit` body read a value as its text, as they read a path.
 
 `aontu jsonschema` writes a value as its text in `const`. It writes the
 kind as `"type": "string"` and records a loss, because JSON Schema has
 no such type. For a `date`, a `time`, a `datetime` and a `duration` the
 schema also names the format, which a validator checks only when it is
-asked to. A bound is dropped, with a recorded loss.
+asked to. For `bytes` it names the content encoding `base64`, which
+JSON Schema only annotates. A bound is dropped, with a recorded loss,
+and so is a `len` on `bytes`, because `minLength` and `maxLength`
+count the characters of the text.
 
 ### Versions: `semver`
 
@@ -6338,6 +6356,56 @@ A scalar type takes no [output option](#the-standard-options) but
 A `custom` expression still writes the output:
 `semver("1.0.0-rc.1") & gen({ custom:upper(_) })` generates
 `"1.0.0-RC.1"`.
+
+### Bytes: `bytes`
+
+`bytes(s)` reads a sequence of bytes from text in base64, RFC 4648
+section 4, with its padding. A second argument names the encoding of
+the text, one of the three that [`encode` and
+`decode`](#encodings-encode-and-decode) take: `"base64"`,
+`"base64url"` or `"hex"`. The call reads each as `decode` reads it, by
+the grammar of that name under `grammar/format/`, but the bytes need
+not be UTF-8. A name outside the three refuses as `encode_name`,
+before the text is read.
+
+A `bytes` value is its bytes, whatever encoding spelled them. Its
+canonical text is base64 with its padding, so canon writes the call
+with one argument, and a value generates as that text:
+
+```aontu
+a: bytes("aGVsbG8=")
+b: bytes("68656c6c6f", "hex")
+c: bytes("_w", "base64url")
+```
+
+```json
+{ "a": "aGVsbG8=", "b": "aGVsbG8=", "c": "/w==" }
+```
+
+So `bytes("aGVsbG8=") & bytes("68656c6c6f", "hex")` is one value. Two
+values order byte by byte, each byte unsigned, and a value sorts before
+a longer value that it begins. This is not the order of the base64
+text: `bytes("/w==")`, the one byte `ff`, sorts after `bytes("aGk=")`.
+
+`len` counts the bytes. It is the one string constraint that meets a
+`bytes` value, and `bytes & len(5)` is the kind of five bytes:
+
+```aontu
+a: bytes("aGVsbG8=") & len(5)
+b: sort([bytes("/w==") bytes("aGk=") bytes("")])
+```
+
+```json
+{ "a": "aGVsbG8=", "b": ["", "aGk=", "/w=="] }
+```
+
+`encode(b, name)` writes the bytes of a value in an encoding, and
+`decode` refuses a value as `func_arg`, as a call on text does. `+` and
+`join` read a value as its text, so `bytes("aGk=") + bytes("aGk=")` is
+the string `"aGk=aGk="`. `bytes("")` is the empty sequence. The grammar
+reads at most a million steps, which a text of about 210,000 base64
+characters takes, some 157,000 bytes, and a longer text refuses as
+`scalar_text`.
 
 
 ## Marks: `type` and `hide`
@@ -6751,7 +6819,7 @@ aontu: Gen: type({
 | `boolean` | `Boolean` | [`as`](#booleans-as) |
 | `null` | `Null` | [`empty`](#empty-values) |
 | `path` | `Path` | [`form`](#addresses-form) |
-| a [scalar type](#scalar-types-semvers), such as `semver` | `Typed` | none |
+| a [scalar type](#scalar-types-semver-date-time-datetime-duration-bytes), such as `semver` | `Typed` | none |
 | `map` | `Map` | [`keys`](#map-keys), [`empty`](#empty-values) |
 | `list` | `List` | [`empty`](#empty-values) |
 
@@ -8458,7 +8526,7 @@ position.
 | scalar kind | constraint residual | the kind covers the residual's domain: `number` admits any numeric residual, and a numeric leaf kind admits a residual pinned to that leaf. `string & empty()` and `string` refuse every path, and a string bound reads a path's spelling, which starts with `$` or `.`. So `string & empty()` covers a string residual that refuses every path: one that met `string`, or whose lower end starts after `.`, as `min("a")` does, or whose upper end is below `$`, as `max("#")` is. `string` refuses `""` too, so it covers a residual that refuses `""` and whose lower end starts after `.`. Anywhere else a failing case decides, `""` for `re(".*")` and `path(.x)` for `above("")` and `min("")`, or the pair is `undecided` |
 | constraint residual | scalar kind | a numeric kind compares as the residual it names. The residual covers `string` where nothing in it refuses a non-empty string: no end but a lower one at `""`, no excluded string but `""`, and no pattern, format, size or leaf, as in `above("") ⊒ string`. Anywhere else a failing case decides, or the pair is `undecided` |
 | constraint residual | constraint residual | per the constraint algebra's own [subsumption table](#subsumption-1); a `must` on the general side is `undecided` (`sub_evaluate_only`) unless the two are identical |
-| constraint residual | scalar | membership, with `must` again `undecided`; `unique()` admits no scalar, and a length demand admits a string or a path whose length in code points it admits |
+| constraint residual | scalar | membership, with `must` again `undecided`; `unique()` admits no scalar, and a length demand admits a string or a path whose length in code points it admits, and a `bytes` value whose length in bytes it admits |
 | constraint residual | map or list | `compat_narrowed` where the residual has a domain, which holds no container; a size or a uniqueness alone is `undecided`, with reason `sub_no_witness`, since the walk counts no members |
 | concrete scalar | concrete scalar | identity: a concrete value subsumes only itself (kind included) |
 | map | map | see below; a specific value that is neither a map nor `map` is `compat_narrowed` |
@@ -9006,14 +9074,14 @@ as such. There is no new grammar: atoms are ordinary functions.
 
 | Atom | Band | Meaning |
 |------|------|---------|
-| `min(n: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | A | value ≥ x (numeric, string with lexical order, or a scalar type by its own order) |
-| `max(n: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | A | value ≤ x |
-| `above(n: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | A | value > x |
-| `below(n: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | A | value < x |
-| `neq(...vals: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | A | value is none of the listed scalars (leaf-aware) |
+| `min(n: number\|string\|semver\|date\|time\|datetime\|duration\|bytes) : constraint` | A | value ≥ x (numeric, string with lexical order, or a scalar type by its own order) |
+| `max(n: number\|string\|semver\|date\|time\|datetime\|duration\|bytes) : constraint` | A | value ≤ x |
+| `above(n: number\|string\|semver\|date\|time\|datetime\|duration\|bytes) : constraint` | A | value > x |
+| `below(n: number\|string\|semver\|date\|time\|datetime\|duration\|bytes) : constraint` | A | value < x |
+| `neq(...vals: number\|string\|semver\|date\|time\|datetime\|duration\|bytes) : constraint` | A | value is none of the listed scalars (leaf-aware) |
 | `mulof(n: number) : constraint` | A | value is a whole multiple of n, a positive number (by the value each shows) |
 | `re(text p: string) : constraint` | A | string matches pattern p (unanchored, ECMA-262 syntax under `u`) |
-| `len(n: number\|constraint) : constraint` | A | length/count satisfies integer constraint c |
+| `len(n: number\|constraint) : constraint` | A | length/count satisfies integer constraint c, a `bytes` value counting its bytes |
 | `unique(projector k?: string) : constraint` | A | members pairwise distinct (list elements, map values) |
 | `must(trial c: any, text msg: string) : constraint` | B | evaluate-only check with an author message |
 | `nof(n: number\|constraint, ...c: (trial any)) : constraint` | B | the number of trial schemas c that admit the value is one n admits |
@@ -9061,7 +9129,7 @@ supertype `number`):
 String bounds (`min("a")`) use lexical code-point order and imply
 `string`. A scalar type's bounds (`min(semver("1.0.0"))`) use that
 type's own order and imply the type: see
-[Scalar types](#scalar-types-semver-date-time-datetime-duration). Mixing domains in one meet
+[Scalar types](#scalar-types-semver-date-time-datetime-duration-bytes). Mixing domains in one meet
 (`min(0) & min("a")`) is empty and yields nil.
 
 The definition's rules for the bounds are those of `Judge` in [`spec/Aontu/Admits.lean`](../spec/Aontu/Admits.lean), over the order of `Number` in [`spec/Aontu/Data.lean`](../spec/Aontu/Data.lean) and code-point order on strings; `mulof` reads the decimal a float shows; and the strict bounds sit under their closed ones, `above_le_min` and `beneath_le_max` in [`spec/Aontu/Order.lean`](../spec/Aontu/Order.lean).
@@ -9316,13 +9384,16 @@ that means the same, with `\s` as its six characters and `.` as
 
 ### `len` semantics
 
-`len` applies to strings, lists, and maps, with the domain fixed by
-the peer:
+`len` applies to strings, `bytes` values, lists, and maps, with the
+domain fixed by the peer:
 
 - **strings**: length in **Unicode code points**: not UTF-16 code
   units (TS's native count) and not bytes (Go's): `len(1) & "𝄞"`
   holds, in both implementations. Astral-plane rows are part of the
   spec suite, not an implementation accident.
+- **`bytes`**: length in **bytes**: `len(5) & bytes("aGVsbG8=")` holds,
+  though its text has eight characters. A value of another scalar type
+  has no length.
 - **lists**: element count. **maps**: entry count.
 
 Its argument is any integer-domain constraint: `len(3)` means exactly
@@ -9338,9 +9409,9 @@ contradictory kind) is refused.
 
 A sizing residual has **no domain of its own** (a count says nothing
 about what is counted) so meeting a kind *sets* one rather than merely
-agreeing with it. `string & len(3)` is a three-character string, and
-`number & len(3)` is empty, because a number has neither a length nor
-members. `min(2) & unique()` and `re("^a") & unique()` are empty for the
+agreeing with it. `string & len(3)` is a three-character string,
+`bytes & len(3)` is three bytes, and `number & len(3)` is empty,
+because a number has neither a length nor members. `min(2) & unique()` and `re("^a") & unique()` are empty for the
 same reason.
 
 **`length` counts what generates.** An optional key that never resolves
@@ -9610,7 +9681,10 @@ its grammar is the one the [`semver` call](#versions-semver) reads.
 `format("semver")` checks a string, which stays a string. So do
 `format("date")`, `format("time")`, `format("date-time")` and
 `format("duration")`, whose grammars the `date`, `time`, `datetime` and
-`duration` calls read: see [Scalar types](#scalar-types-semver-date-time-datetime-duration).
+`duration` calls read: see [Scalar types](#scalar-types-semver-date-time-datetime-duration-bytes).
+The three encodings are the grammars that the [`bytes`](#bytes-bytes)
+call reads, so `format("hex")` checks a string that spells bytes, and
+`bytes(t, "hex")` reads the same text as a `bytes` value.
 
 Any other name refuses with `format_unknown`.
 
