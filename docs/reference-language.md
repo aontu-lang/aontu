@@ -6402,8 +6402,9 @@ b: sort([bytes("/w==") bytes("aGk=") bytes("")])
 `encode(b, name)` writes the bytes of a value in an encoding, and
 `decode` refuses a value as `func_arg`, as a call on text does. `+` and
 `join` read a value as its text, so `bytes("aGk=") + bytes("aGk=")` is
-the string `"aGk=aGk="`. `bytes("")` is the empty sequence. The grammar
-reads at most a million steps, which a text of about 210,000 base64
+the string `"aGk=aGk="`. `bytes("")` is the empty sequence, and the
+kind admits it, where `string` admits no empty text. The grammar reads
+at most a million steps, which a text of about 210,000 base64
 characters takes, some 157,000 bytes, and a longer text refuses as
 `scalar_text`.
 

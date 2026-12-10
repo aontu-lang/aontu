@@ -104,6 +104,7 @@ kind-meets-value	gens	v: bytes & bytes("aGk=")	{"v":"aGk="}
 kind-meets-value-canon	canon	v: bytes & bytes("aGk=")	{"v":bytes("aGk=")}
 kind-call-empty-meets-value	gens	v: bytes() & bytes("aGk=")	{"v":"aGk="}
 kind-meets-kind	canon	v: bytes & bytes()	{"v":bytes}
+kind-meets-empty-value	gens	v: bytes & bytes("")	{"v":""}
 kind-in-an-older-file	gens	%aontu = { version: "0.1" }\nv: bytes & bytes("aGk=")	{"v":"aGk="}
 key-named-bytes	gens	bytes: 1, v: $.bytes	{"bytes":1,"v":1}
 segment-named-bytes	gens	mods: {bytes: {n: 2}}, v: $.mods.bytes.n	{"mods":{"bytes":{"n":2}},"v":2}
