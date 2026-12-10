@@ -123,7 +123,9 @@ func TestDiagnosticsApplyTheTrustBudgets(t *testing.T) {
 		{"a: nof(1, 1, 2, 3) & 2", aontu.TrustBudget{Trials: 2},
 			"[{\"range\":{\"start\":{\"line\":0,\"character\":21},\"end\":{\"line\":0,\"character\":22}},\"severity\":1,\"code\":\"trial_budget\",\"source\":\"aontu\",\"message\":\"Cannot unify value: 2 with value: nof(1,1,2,3)\\nThe admission trials of this evaluation reached their budget of\\n2. Each nof(), when() and contains() tries its trial schemas\\nagainst a settled value, once for each position, schema and value,\\nand a document that needs more trials is refused rather than\\nevaluated without bound. Restructure the trial schemas, or raise\\ntrust.budget.trials (docs/trust.md).\"}]"},
 		{"a:{b:{c:{d:{e:1}}}}", aontu.TrustBudget{Depth: 3},
-			"[{\"range\":{\"start\":{\"line\":0,\"character\":8},\"end\":{\"line\":0,\"character\":9}},\"severity\":1,\"code\":\"unify_cycle\",\"source\":\"aontu\",\"message\":\"Cannot unify value: {\\\"d\\\":{\\\"e\\\":1}} with value: any\\nCircular reference detected during unification.\"}]"},
+			"[{\"range\":{\"start\":{\"line\":0,\"character\":11},\"end\":{\"line\":0,\"character\":12}},\"severity\":1,\"code\":\"max_depth\",\"source\":\"aontu\",\"message\":\"[aontu/max_depth]: Cannot resolve value at path $\"}]"},
+		{"x: {y: $.a}\na: {b: {c: 1}}", aontu.TrustBudget{Depth: 3},
+			"[{\"range\":{\"start\":{\"line\":1,\"character\":3},\"end\":{\"line\":1,\"character\":4}},\"severity\":1,\"code\":\"unify_cycle\",\"source\":\"aontu\",\"message\":\"Cannot unify value: {\\\"b\\\":{\\\"c\\\":1}} with value: any\\nCircular reference detected during unification.\"}]"},
 	} {
 		got, _ := json.Marshal(DiagnosticsTrust(c.src, nil, &aontu.TrustOptions{Budget: c.budget}, ""))
 		if c.want != string(got) {
@@ -393,6 +395,7 @@ func TestDiagnosticsRefusalIsOneAtItsSite(t *testing.T) {
 		{"newer.aontu", "%aontu = { version: \"99.0\" }\nx: 1\n"},
 		{"broken.toml", "port = 8080\nbroken [\n"},
 		{"bad.json", "{\"x\": }"},
+		{"deep.aontu", "b:{c:{d:{e:1}}}\n"},
 	} {
 		if err := os.WriteFile(filepath.Join(dir, f[0]), []byte(f[1]), 0o644); err != nil {
 			t.Fatal(err)
@@ -404,6 +407,8 @@ func TestDiagnosticsRefusalIsOneAtItsSite(t *testing.T) {
 	newer := "[aontu/version_newer]: this file is written in language" +
 		" version 99.0, newer than this engine's " + major + "." + minor
 	none := &aontu.TrustOptions{IncludeNone: true}
+	shallow := &aontu.TrustOptions{Budget: aontu.TrustBudget{Depth: 3}}
+	deep := "[aontu/max_depth]: Cannot resolve value at path $"
 	one := func(line, character int, code, message string) []Diagnostic {
 		return []Diagnostic{{Range: Range{Position{line, character}, Position{line, character + 1}},
 			Severity: SeverityError, Code: code, Source: "aontu", Message: message}}
@@ -441,6 +446,8 @@ func TestDiagnosticsRefusalIsOneAtItsSite(t *testing.T) {
 			"[aontu/include_extension]: include not readable: old.aon (extension: .aon)"},
 		{"a: 1\nb: @\"./bad.aontu\"", none, 0, 0, "include_denied",
 			"[aontu/include_denied]: include denied: ./bad.aontu (capability: none)"},
+		{"a:{b:{c:{d:{e:1}}}}", shallow, 0, 11, "max_depth", deep},
+		{"a: 1\nb: @\"./deep.aontu\"", shallow, 1, 3, "max_depth", deep},
 	} {
 		want := one(c.line, c.character, c.code, c.message)
 		if got := DiagnosticsTrust(c.src, nil, c.trust, dir); !reflect.DeepEqual(got, want) {

@@ -72,6 +72,8 @@ Object.defineProperty(exports, "markerFor", { enumerable: true, get: function ()
 const format_1 = require("./format");
 Object.defineProperty(exports, "format", { enumerable: true, get: function () { return format_1.format; } });
 Object.defineProperty(exports, "unifiedDiff", { enumerable: true, get: function () { return format_1.unifiedDiff; } });
+const site_1 = require("./site");
+const keyorder_1 = require("./keyorder");
 const VERSION = '0.77.0';
 exports.VERSION = VERSION;
 function genQuiet(val, aontu) {
@@ -147,8 +149,12 @@ class Aontu {
         }
         if (0 === errs.length) {
             out = runparse(src, this.lang, ac);
-            if (2 * ac.budget.depth < treeDepth(out, 2 * ac.budget.depth)) {
+            const past = pastDepth(out, ac.budget.depth);
+            if (undefined !== past) {
                 out = (0, err_1.makeNilErr)(ac, 'max_depth');
+                const { row, col, url, src } = past.val.site;
+                out.site = new site_1.Site({ row, col, url, src });
+                out.site.load = past.load;
                 errs.push(out);
             }
             out.deps = manifestOf(ac.manifest);
@@ -277,30 +283,55 @@ function handleErrors(errs, out, ac) {
         }
     }
 }
-// The depth of a parsed tree, read without recursion and stopping past
-// `bound`, so nothing recurses into a tree too deep to evaluate.
-// Mirrors valTreeDepth in go/lang.go.
-function treeDepth(root, bound) {
-    const stack = [[root, 1]];
-    let max = 0;
-    while (0 < stack.length && max <= bound) {
-        const [v, d] = stack.pop();
-        max = Math.max(max, d);
-        for (const kid of treeKids(v)) {
-            stack.push([kid, d + 1]);
+// The first value nested more than `bound` levels below the root,
+// members read in key order, with where the document loaded it when an
+// include wrote it, or undefined. Read without recursion, so nothing
+// recurses into a tree too deep to evaluate. Mirrors pastDepth in
+// go/lang.go.
+function pastDepth(root, bound) {
+    const stack = [[root, 0, undefined]];
+    while (0 < stack.length) {
+        const [val, d, held] = stack.pop();
+        const load = held ?? val.site.load;
+        if (bound < d) {
+            return { val, load };
+        }
+        const kids = treeKids(val);
+        for (let i = kids.length - 1; 0 <= i; i--) {
+            stack.push([kids[i], d + 1, load]);
         }
     }
-    return max;
+    return undefined;
 }
 function treeKids(v) {
     if (true === v.isMap || true === v.isList) {
-        return [...Object.values(v.peg), ...(null == v.spread?.cj ? [] : [v.spread.cj])];
+        const members = true === v.isMap ?
+            Object.keys(v.peg).sort(keyorder_1.cmpCodePoint).map((k) => v.peg[k]) : v.peg;
+        return null == v.spread?.cj ? members : [...members, v.spread.cj];
     }
-    if (true === v.isConjunct || true === v.isDisjunct || true === v.isPlusOp ||
-        true === v.isFunc) {
+    if (true === v.isConjunct || true === v.isDisjunct) {
+        return sameOpTerms(v);
+    }
+    if (true === v.isPlusOp || true === v.isFunc) {
         return v.peg;
     }
     return true === v.isPref ? [v.peg] : [];
+}
+// A chain of one operator is one level, as a meet or a choice reads it.
+function sameOpTerms(v) {
+    const kind = true === v.isConjunct ? 'isConjunct' : 'isDisjunct';
+    const terms = [];
+    const stack = [...v.peg].reverse();
+    while (0 < stack.length) {
+        const t = stack.pop();
+        if (true === t[kind]) {
+            stack.push(...[...t.peg].reverse());
+        }
+        else {
+            terms.push(t);
+        }
+    }
+    return terms;
 }
 // The first opener that nests past `bound`, or -1. A string or a comment
 // holds no structure, so its brackets are not counted.

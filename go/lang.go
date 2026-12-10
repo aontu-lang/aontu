@@ -2470,59 +2470,90 @@ func toVals(terms []interface{}) []Val {
 
 const maxNodeDepth = 10000
 
-// valTreeDepth stops past bound. Mirrors treeDepth in ts/src/aontu.ts.
-func valTreeDepth(v Val, bound int) int {
+// pastDepth is the first value nested more than bound levels below root,
+// members read in key order, with where the document loaded it when an
+// include wrote it, or nil. Mirrors pastDepth in ts/src/aontu.ts.
+func pastDepth(root Val, bound int) (Val, *loadSite) {
 	type item struct {
-		v Val
-		d int
+		v    Val
+		d    int
+		load *loadSite
 	}
-	stack := []item{{v, 1}}
-	maxd := 0
+	stack := []item{{root, 0, nil}}
 	for len(stack) > 0 {
 		it := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
-		if it.d > maxd {
-			maxd = it.d
-			if maxd > bound {
-				return maxd
-			}
+		if sp, url, ok := it.v.load(); ok && nil == it.load {
+			it.load = &loadSite{sp: sp, url: url}
 		}
-		switch n := it.v.(type) {
-		case *MapVal:
-			for _, k := range n.keys {
-				stack = append(stack, item{n.peg[k], it.d + 1})
-			}
-			if n.spread != nil {
-				stack = append(stack, item{n.spread, it.d + 1})
-			}
-		case *ListVal:
-			for _, e := range n.peg {
-				stack = append(stack, item{e, it.d + 1})
-			}
-			if n.spread != nil {
-				stack = append(stack, item{n.spread, it.d + 1})
-			}
-		case *ConjunctVal:
-			for _, t := range n.peg {
-				stack = append(stack, item{t, it.d + 1})
-			}
-		case *DisjunctVal:
-			for _, t := range n.peg {
-				stack = append(stack, item{t, it.d + 1})
-			}
-		case *PlusOpVal:
-			for _, t := range n.peg {
-				stack = append(stack, item{t, it.d + 1})
-			}
-		case *FuncVal:
-			for _, a := range n.peg {
-				stack = append(stack, item{a, it.d + 1})
-			}
-		case *PrefVal:
-			stack = append(stack, item{n.peg, it.d + 1})
+		if it.d > bound {
+			return it.v, it.load
+		}
+		kids := treeKids(it.v)
+		for i := len(kids) - 1; i >= 0; i-- {
+			stack = append(stack, item{kids[i], it.d + 1, it.load})
 		}
 	}
-	return maxd
+	return nil, nil
+}
+
+func treeKids(v Val) []Val {
+	var kids []Val
+	switch n := v.(type) {
+	case *MapVal:
+		for _, k := range sortedKeys(n.peg) {
+			kids = append(kids, n.peg[k])
+		}
+		if n.spread != nil {
+			kids = append(kids, n.spread)
+		}
+	case *ListVal:
+		kids = append(kids, n.peg...)
+		if n.spread != nil {
+			kids = append(kids, n.spread)
+		}
+	case *ConjunctVal, *DisjunctVal:
+		kids = sameOpTerms(n)
+	case *PlusOpVal:
+		kids = n.peg
+	case *FuncVal:
+		kids = n.peg
+	case *PrefVal:
+		kids = []Val{n.peg}
+	}
+	return kids
+}
+
+// sameOpTerms reads a chain of one operator as one level, as a meet or a
+// choice reads it.
+func sameOpTerms(v Val) []Val {
+	pegOf := func(t Val) ([]Val, bool) {
+		switch c := t.(type) {
+		case *ConjunctVal:
+			_, same := v.(*ConjunctVal)
+			return c.peg, same
+		case *DisjunctVal:
+			_, same := v.(*DisjunctVal)
+			return c.peg, same
+		}
+		return nil, false
+	}
+	var terms []Val
+	peg, _ := pegOf(v)
+	stack := slices.Clone(peg)
+	slices.Reverse(stack)
+	for len(stack) > 0 {
+		t := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if inner, same := pegOf(t); same {
+			for i := len(inner) - 1; i >= 0; i-- {
+				stack = append(stack, inner[i])
+			}
+			continue
+		}
+		terms = append(terms, t)
+	}
+	return terms
 }
 
 // asVal converts a parsed jsonic node into a Val. Containers are
@@ -2912,9 +2943,12 @@ func parseWithTrust(src, base, file, format string, trust *trustSink, exact bool
 	}
 	placeAliasHoists(out, hoists)
 	root := asVal(out)
-	if valTreeDepth(root, 2*depth) > 2*depth {
-		n := newNil("max_depth")
-		return newMap(), &AontuError{Msg: n.FullMessage(src, file, nil), Code: "max_depth"}
+	if past, load := pastDepth(root, depth); nil != past {
+		var texts map[string]string
+		if nil != trust {
+			texts = trust.texts
+		}
+		return newMap(), deepRefusal(past, load, src, file, texts)
 	}
 	setPaths(root, []string{})
 	return rootPaths(root), nil
@@ -2928,13 +2962,26 @@ func parseData(src, file, format string, depth int) (Val, error) {
 		return newMap(), parseRefusal("syntax", marker, msg, row, col, file, src, "")
 	}
 	root := dataToVal(out)
-	if valTreeDepth(root, 2*depth) > 2*depth {
-		n := newNil("max_depth")
-		return newMap(), &AontuError{Msg: n.FullMessage(src, file, nil), Code: "max_depth"}
+	if past, _ := pastDepth(root, depth); nil != past {
+		return newMap(), deepRefusal(past, nil, src, file, nil)
 	}
 	stampURL(root, file)
 	setPaths(root, []string{})
 	return root, nil
+}
+
+// deepRefusal refuses a tree nested past the depth budget, at the first
+// value past it.
+func deepRefusal(past Val, load *loadSite, src, file string, texts map[string]string) *AontuError {
+	n := newNil("max_depth")
+	n.site.sp, n.site.url = past.pos(), past.srcurl()
+	text, have := texts[past.srcurl()]
+	if !have {
+		text = src
+	}
+	row, col := rowCol(text, past.pos())
+	return &AontuError{Msg: n.FullMessage(src, file, texts), Code: "max_depth",
+		Row: row, Col: col, load: load}
 }
 
 // conflictError is the refusal of a version-control conflict marker at

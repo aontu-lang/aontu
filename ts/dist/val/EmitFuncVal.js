@@ -371,7 +371,7 @@ class EmitFuncVal extends FuncBaseVal_1.FuncBaseVal {
             // against a TOP peer, and a pattern that failed must be untouched
             // for the next node.
             // A hole standing in a pattern matches nothing, so a bare-hole
-            // spread template here doesn't take the member as meetTemplate does.
+            // spread template here doesn't take the member as a template's meet does.
             const pctx = ctx.clone({});
             pctx._matchRead = true;
             const met = (0, FuncBaseVal_1.trialUnify)(pctx, node.clone(pctx), tmpl.match.clone(pctx));

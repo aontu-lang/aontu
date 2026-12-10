@@ -9,10 +9,6 @@ import (
 	"strings"
 )
 
-func meetTemplate(ctx *Ctx, member, tmpl Val) Val {
-	return unite(ctx, member, tmpl)
-}
-
 func unite(ctx *Ctx, a, b Val) Val {
 	var provPath []string
 	if nil != ctx.prov {

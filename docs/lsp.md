@@ -832,11 +832,12 @@ The analysis layer turns source into diagnostics in four steps:
 1. **Parse.** Read the document and every file it includes. A document
    refused here never evaluates, and the refusal is its one
    diagnostic: a syntax error, an include not found, a language version
-   the engine can't read, an include the trust contract denies. Its
-   `code` is the refusal's, such as `syntax`, `multisource_not_found`
-   or `version_newer`. Its range is the one character the refusal
-   stands at, and its message is the first line of the error text the
-   CLI prints, such as `[aontu/unexpected]: unexpected character(s): *`.
+   the engine can't read, an include the trust contract denies, a value
+   nested past the depth budget. Its `code` is the refusal's, such as
+   `syntax`, `multisource_not_found` or `version_newer`. Its range is
+   the one character the refusal stands at, and its message is the
+   first line of the error text the CLI prints, such as
+   `[aontu/unexpected]: unexpected character(s): *`.
    A refusal inside an included file stands at the `@` of the include
    the document writes, since the file's own row and column mean
    nothing in the document. One with no place in any file, such as an

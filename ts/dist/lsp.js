@@ -184,7 +184,7 @@ function nilMessage(nil) {
 // A document refused before it evaluates: one diagnostic, at the place
 // the refusal records in this document, its text the refusal's first line.
 function refusalDiagnostic(nil) {
-    const at = null == nil.parse ? nil.site : nil.parse.at;
+    const at = null == nil.parse ? nil.site.load ?? nil.site : nil.parse.at;
     const row = at?.row ?? -1;
     const col = at?.col ?? -1;
     const start = row >= 1 && col >= 1

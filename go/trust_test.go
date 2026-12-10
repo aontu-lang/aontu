@@ -401,11 +401,17 @@ func TestTrustAFilterPastTheTrialBudgetStillSelects(t *testing.T) {
 	}
 }
 
+// A document nested past the budget is refused before it is evaluated;
+// an evaluation that recurses past it trips the cycle guard.
 func TestTrustDepthBudgetTripsUnifyCycle(t *testing.T) {
-	code := trustCode(t,
-		&TrustOptions{Budget: TrustBudget{Depth: 3}}, "a:{b:{c:{d:{e:1}}}}")
-	if "unify_cycle" != code {
-		t.Fatalf("code: %q", code)
+	for src, want := range map[string]string{
+		"a:{b:{c:{d:{e:1}}}}":         "max_depth",
+		"x: {y: $.a}\na: {b: {c: 1}}": "unify_cycle",
+	} {
+		code := trustCode(t, &TrustOptions{Budget: TrustBudget{Depth: 3}}, src)
+		if want != code {
+			t.Fatalf("%q: code %q", src, code)
+		}
 	}
 }
 
