@@ -632,6 +632,25 @@ function runRow(row) {
         Assert.strictEqual(report.verdict + ':' +
             (report.errors ?? []).map((f) => f.code).join(','), row.expect, `fmt refusal: ${row.name}`);
     }
+    else if ('upgrade' === row.mode) {
+        // A FILE BROUGHT TO THE ENGINE'S LANGUAGE (LV3): the text is what
+        // `aontu upgrade` writes, it is a fixed point, and a source fmt
+        // leaves as it is, fmt leaves as it is once upgraded.
+        const report = (0, aontu_1.upgrade)(row.src);
+        Assert.strictEqual(report.verdict, 'upgraded', `does not upgrade: ${row.name}: ${JSON.stringify(report.errors)}`);
+        Assert.strictEqual(report.text, row.expect);
+        Assert.strictEqual(report.changed, row.src !== row.expect, `changed: ${row.name}`);
+        const again = (0, aontu_1.upgrade)(row.expect);
+        Assert.deepStrictEqual([again.text, again.changed], [row.expect, false], `not a fixed point: ${row.name}`);
+        if ((0, aontu_1.format)(row.src).text === row.src) {
+            Assert.strictEqual((0, aontu_1.format)(row.expect).text, row.expect, `fmt --check fails once upgraded: ${row.name}`);
+        }
+    }
+    else if ('upgrade-refuse' === row.mode) {
+        const report = (0, aontu_1.upgrade)(row.src);
+        Assert.strictEqual(report.verdict + ':' +
+            (report.errors ?? []).map((f) => f.code).join(','), row.expect, `upgrade refusal: ${row.name}`);
+    }
     else if ('fmt-lint' === row.mode) {
         const report = (0, aontu_1.format)(row.src, { lint: true });
         Assert.strictEqual(report.verdict, 'formatted', `does not format: ${row.name}: ${JSON.stringify(report.errors)}`);

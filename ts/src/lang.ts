@@ -239,7 +239,7 @@ import {
   aliasScopedKey,
   aliasSetItems,
 } from './aliasname'
-import { ANNOTATION_NAME, annotationRefusal } from './langversion'
+import { ANNOTATION_NAME, annotationRefusal, noteAnnotation } from './langversion'
 
 const CC_EQ = 61
 const CC_SP = 32
@@ -670,6 +670,7 @@ let AontuJsonic: Plugin = function AontuLang(jsonic: Jsonic) {
       err.meta = ctx.meta
       throw err
     }
+    noteAnnotation(val.peg.version)
   }
 
   const keyRefusalOf = (ktkn: any, _sep: any):

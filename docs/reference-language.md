@@ -38,6 +38,7 @@ the [Explanation](explanation.md).
   - [Recursive references (fixpoints)](#recursive-references-fixpoints)
 - [Variables `$name`](#variables-name)
 - [Aliases `%`](#aliases-)
+- [The language version: `%aontu`](#the-language-version-aontu)
 - [The `+` operator and grouping](#the--operator-and-grouping)
 - [Functions](#functions)
 - [Arithmetic: `add` `sub` `mul` `div` `mod` `rem`](#arithmetic-add-sub-mul-div-mod-rem)
@@ -3192,12 +3193,12 @@ a destructure in a body, of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
 to these readings.
 
-### The language version: `%aontu`
+## The language version: `%aontu`
 
-A file states its language version by declaring `%aontu`, a map whose
-`version` names a major and a minor release, as
-`%aontu = { version: "0.77" }` does. The example writes that map in the
-layout `aontu fmt` gives a map of one field:
+A file states which version of the language it uses by declaring
+`%aontu`, a map whose `version` names a major and a minor release, as
+`%aontu = { version: "0.77" }` does. The example writes that map in
+the layout `aontu fmt` gives a map of one field:
 
 ```aontu
 %aontu = version: "0.77"
@@ -3208,22 +3209,102 @@ port: 8080
 { "port": 8080 }
 ```
 
+### What a file states
+
 The engine reads each file's `%aontu` as the file wrote it, before
 anything evaluates. It reads the entry and every file the entry
-includes, each by its own declaration, wherever the file lands. A file
-that states no version, or a version older than 0.77, reads as 0.77.
-
-The engine refuses a file whose version is newer than its own with
-`version_newer`, at the version string. It refuses a `%aontu` that
-doesn't take the form `{ version: "x.y" }` with `version_form`. A body
-that isn't a map written in the file takes that code, and so do a map
-with no `version` and a version that isn't a string naming a major and
-a minor release. A full release such as `"0.77.3"` takes it too, with a
-hint to write `"0.77"`.
+includes, each by its own declaration, wherever the file lands. A
+version names the language of its own file, and says nothing about a
+file it includes or a file that includes it.
 
 Otherwise `%aontu` is an ordinary declaration. It isn't part of the
 document or its hash, and a reference `%aontu` reads the map. The
-engine ignores fields other than `version`.
+engine ignores fields other than `version`, so
+`%aontu = { version: "0.77", owner: "infra" }` states 0.77.
+
+### The baseline
+
+0.77 is the first release that reads `%aontu`, and its language is the
+baseline: a file that states no version, or a version older than 0.77,
+reads as 0.77. No form has changed its meaning since 0.77, so the
+engine reads a file of any version up to its own as its own language.
+
+### A newer file is refused
+
+The engine refuses a file whose version is newer than its own with
+`version_newer`, at the version string, and the message names both
+versions. Nothing in the file evaluates, and an included file that
+states a newer version refuses the document that includes it.
+
+### The codes
+
+The three codes are of class `parse`. The engine raises the first two
+as it reads a file, so nothing in the file evaluates, and
+`aontu upgrade` raises the third:
+
+| code | the file |
+|---|---|
+| `version_newer` | states a version newer than the engine's |
+| `version_form` | declares a `%aontu` that doesn't take the form `{ version: "x.y" }`: a body that isn't a map written in the file, a map with no `version`, or a version that isn't a string naming a major and a minor release. A full release such as `"0.77.3"` takes it too, with a hint to write `"0.77"` |
+| `version_place` | reaches `aontu upgrade` with a top level that isn't a map, which can hold no declaration |
+
+### Upgrading a file: `aontu upgrade`
+
+`aontu upgrade` brings a file to the engine's language. It gives each
+`%aontu` the file declares the engine's version, and keeps the map's
+other fields. A file that declares none gets
+`%aontu = version: "0.77"`, on a line of its own after the comments
+that open the file, or as the first entry of a file that's one map in
+braces. Nothing else in the file changes, so a file in the agreed form
+stays in it, unless a longer version carries a map written on one line
+past 80 columns. Write `service.aontu`:
+
+<!-- test: scenario upgrade -->
+<!-- test: file service.aontu -->
+```aontu
+# The web service, as deployed.
+
+port: 8080
+```
+
+<!-- test: run -->
+```sh
+$ aontu upgrade service.aontu
+# The web service, as deployed.
+%aontu = version: "0.77"
+
+port: 8080
+```
+
+A comment that runs into an entry, with no blank line after it, is the
+entry's comment, and the declaration goes before it. The command leaves
+a file that states the engine's version unchanged. It reads the file
+it's given and no other: it follows no include, since each file states
+its own version.
+
+It refuses a file the engine refuses: a newer one, a malformed
+declaration, and one that doesn't parse. It also refuses a file whose
+top level isn't a map, as `version_place`, since a declaration would
+change what the file holds. It writes nothing on a refusal. Write
+`list.aontu`:
+
+<!-- test: file list.aontu -->
+```aontu
+[1 2]
+```
+
+<!-- test: run -->
+```sh
+$ aontu upgrade list.aontu
+aontu: list.aontu was not upgraded
+$: version_place [parse]
+  the top level of this file is not a map, so %aontu cannot be declared in it
+$ echo $?
+4
+```
+
+The options, `--write`, `--list`, `--check` and `--diff`, and the
+exit codes are in [`aontu upgrade`](reference-api.md#aontu-upgrade).
 
 ## The `+` operator and grouping
 

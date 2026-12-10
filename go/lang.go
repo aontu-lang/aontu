@@ -2822,6 +2822,10 @@ func readAnnotation(ctx *jsonic.Context, ntkn *jsonic.Token, node any) {
 	}
 	code, msg, sp := annotationRefusal(node, ntkn.SI)
 	if "" == code {
+		if notes, ok := ctx.Meta[annotationMetaKey].(*[]annotationNote); ok {
+			sv := node.(map[string]any)["version"].(*ScalarVal)
+			*notes = append(*notes, annotationNote{at: sp, src: sv.srctext(), version: sv.peg.(string)})
+		}
 		return
 	}
 	if sink, ok := ctx.Meta[notFoundMetaKey].(*notFoundSink); ok && "" == sink.msg {

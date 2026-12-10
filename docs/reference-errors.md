@@ -44,12 +44,12 @@ and carries no counts.
 
 ## Classes
 
-There are seven classes, and the registry holds **214** codes across
+There are seven classes, and the registry holds **215** codes across
 them.
 
 | class | codes | what went wrong |
 |---|---|---|
-| `parse` | 65 | the text is not a document |
+| `parse` | 66 | the text is not a document |
 | `conflict` | 69 | two values cannot both hold |
 | `incomplete` | 12 | nothing contradicts, but the value is not concrete |
 | `reference` | 37 | a name or path resolves to nothing |
@@ -107,7 +107,7 @@ engine raised takes the class from the same row, never one of its own.
 pins codes and classes rather than prose, so match on `code`, not on
 `message`.
 
-**Hint text.** All 214 codes have hint text. `aontu explain --list`
+**Hint text.** All 215 codes have hint text. `aontu explain --list`
 prints them one per line, with each code's class beside it; a code
 carrying no text would be marked `(no text)`, and none is. A finding
 carries that text under `hint` when it repeats a code the engine
@@ -155,8 +155,10 @@ verb's option list. [`aontu vet`](reference-api.md#aontu-vet),
 [`aontu subsume`](reference-api.md#aontu-subsume),
 [`aontu breaking`](reference-api.md#aontu-breaking),
 [`aontu view`](reference-api.md#aontu-view),
-[`aontu model set`](reference-api.md#aontu-model-set), and
-[`aontu fmt`](reference-api.md#aontu-fmt) each state their own table.
+[`aontu model set`](reference-api.md#aontu-model-set),
+[`aontu fmt`](reference-api.md#aontu-fmt), and
+[`aontu upgrade`](reference-api.md#aontu-upgrade) each state their own
+table.
 
 `aontu view` is the one verb whose refusals split across two exits.
 Twelve `view_*` codes are usage rather than the document's fault and
@@ -252,6 +254,7 @@ twenty rows have no such section and carry no link.
 | `var_name` | 0.77.0 | A `$` is followed by something other than a variable name or a path. ([Variables `$name`](reference-language.md#variables-name)) |
 | `version_form` | 0.77.0 | A `%aontu` declaration not of the form `{ version: "x.y" }`: a body that isn't a map written in the file, no `version`, or a version that isn't a string naming a major and a minor release, a full release such as `"0.77.3"` included. ([The language version: `%aontu`](reference-language.md#the-language-version-aontu)) |
 | `version_newer` | 0.77.0 | A file whose `%aontu` declaration states a language version newer than the engine's. ([The language version: `%aontu`](reference-language.md#the-language-version-aontu)) |
+| `version_place` | 0.77.0 | A file given to `aontu upgrade` whose top level is not a map: a list, a single value or an expression can hold no `%aontu` without a change to what it holds, so nothing is written. ([The language version: `%aontu`](reference-language.md#the-language-version-aontu)) |
 | `view_line_break` | 0.54.0 | A label the figure would draw holds a line terminator. ([`aontu view`](reference-api.md#aontu-view)) |
 
 ### Class `conflict`

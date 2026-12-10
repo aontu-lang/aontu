@@ -71,7 +71,8 @@ output: the file, the model node and the rule), `template` (read a
 generator written in the target's own syntax), `trim` (find redundant
 entries), `sync`, `add`, `get`, `remove`, `why` and `publish` (the
 package system: dependency closures and their repository), `agentsmd` (an AGENTS.md stanza), `fmt` (the
-source formatter, in the tradition of `gofmt`: one agreed form), `lsp`
+source formatter, in the tradition of `gofmt`: one agreed form),
+`upgrade` (state the engine's language version in a file), `lsp`
 (the language server) and `mcp` (the MCP server, npm build). The
 library adds a path-addressed `diff`, and an MCP server answers with
 the same reports over stdio. All of it is documented in
