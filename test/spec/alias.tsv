@@ -358,6 +358,17 @@ quoted-segment-frame-value-was	err	p: {}\nx: $.p."a.b"	value was: $.p."a.b"
 alias-in-sibling-path-refused	errc	p: {"%a": 1}\nx: .p.%a	alias_in_path
 alias-in-path-refused-then-steps	errc	b: {c: 2}\na: .b.%foo.c	alias_in_path
 alias-quoted-and-bare-refused	errc	p: {"%a": {b: 1}}\nx: $.p."%a".%b	alias_in_path
+# A REFUSED ALIAS SEGMENT IS FRAMED WHERE THE WHOLE REFERENCE IS
+# WRITTEN, the site an unresolved reference takes, whichever arm of the
+# parser met the alias and however deep it sits.
+alias-in-path-frame	err	a: 1\nb: $.%foo	--> <no-file>:2:4
+alias-in-path-frame-after-root	err	a: 1\nb: $%foo	--> <no-file>:2:4
+alias-in-path-frame-deeper	err	b: {c: 2}\na: $.b.%foo	--> <no-file>:2:4
+alias-in-path-frame-then-steps	err	x: $.%foo.a	--> <no-file>:1:4
+alias-in-path-frame-relative	err	p: {"%a": 1}\nx: .p.%a	--> <no-file>:2:4
+alias-in-path-frame-relative-then-steps	err	b: {c: 2}\na: .b.%foo.c	--> <no-file>:2:4
+alias-in-path-frame-after-a-quoted-segment	err	p: {"%a": {b: 1}}\nx: $.p."%a".%b	--> <no-file>:2:4
+alias-in-path-frame-in-a-meet	err	x: 1 & $.%foo	--> <no-file>:1:8
 #
 # A FILE IS WHOLE WHERE IT LANDS (ruling 36). An included file's
 # declarations are at the root of its own text, and they are read in the

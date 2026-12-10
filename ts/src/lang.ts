@@ -350,9 +350,10 @@ let AontuJsonic: Plugin = function AontuLang(jsonic: Jsonic) {
     if (0 === terms.length) return incompleteNil(r, ctx)
     const at = op.prefix ? atOp(op) : atTerm(terms[0])
 
+    // A refusal stands where the whole reference is written.
     const refused = terms.find((t: any) => 'alias_in_path' === t?.why)
     if (undefined !== refused) {
-      return refused
+      return siteAt(refused, at)
     }
 
     // A quoted segment is verbatim; only an alias reference is refused.
@@ -1126,7 +1127,7 @@ help isolate the syntax error.`,
       // segment) rides straight through: wrapping it in a VarVal would
       // replace `alias_in_path` with a var whose peg is a nil.
       if (terms[0]?.isNil) {
-        return terms[0]
+        return 'alias_in_path' === terms[0].why ? siteAt(terms[0], atOp(op)) : terms[0]
       }
       // `$%foo` -- the sigil directly after the root -- reaches here
       // as the alias reference rather than through the dot rule, and

@@ -1553,7 +1553,8 @@ func keyRefusalOf(ktkn, _ *jsonic.Token, key string) (keyRefusal, bool) {
 	return keyRefusal{}, false
 }
 
-// An alias refused inside a path rides through, where it was written.
+// An alias refused inside a path rides through, to stand where the whole
+// reference is written.
 func refusedTerm(terms []any) *NilVal {
 	for _, t := range terms {
 		if nv, ok := t.(*NilVal); ok && "alias_in_path" == nv.why {
@@ -2192,6 +2193,7 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 			return incompleteNil(r)
 		}
 		if nv := refusedTerm(terms); nil != nv {
+			siteAtOp(nv, ctx, terms[0], '.')
 			return nv
 		}
 		if nv := refuseAliasSegment(terms, r); nv != nil {
@@ -2210,6 +2212,7 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 			return incompleteNil(r)
 		}
 		if nv := refusedTerm(terms); nil != nv {
+			siteAtTerm(nv, terms[0])
 			return nv
 		}
 		if nv := refuseAliasSegment(terms, r); nv != nil {
@@ -2231,6 +2234,9 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 		// segment) rides straight through: wrapping it in a var would
 		// replace `alias_in_path` with a var whose peg is a nil.
 		if nv, ok := terms[0].(*NilVal); ok {
+			if "alias_in_path" == nv.why {
+				siteAtOp(nv, ctx, nv, '$')
+			}
 			return nv
 		}
 		// `$%foo` -- the sigil directly after the root -- reaches here
