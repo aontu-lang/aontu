@@ -3751,7 +3751,10 @@ on 2026-12-10 in one question dialog.
 Progress on 2026-12-10. Rulings 126, 128 and 129 are built in both
 engines: findings 25 to 29 as the handover records under each, and
 ruling 128 and LV3 to LV5 as the progress notes of parts 9 and 10
-say. Ruling 127 is being built.
+say. Ruling 127 is built in both engines too (#1236), as the handover
+records under findings 30 to 32: the nine differences answer alike,
+a value nested past the depth budget is `max_depth` before it
+evaluates, and an elided value is framed where its value was due.
 
 ## The rulings after LV3 and ST2
 
@@ -3787,6 +3790,38 @@ the handover.
     admits only what the order places inside it, and `sort` refuses two
     values it can't place. The other choice compared from XML Schema's
     four fixed starts, leaving `P28D` and `P1M` unordered.
+
+## The rulings after ruling 127, ST4 and ST5
+
+Put to the maintainer on 2026-12-10, from finding 37 of the handover
+and the choices that ST4 and ST5 settled in the building, and ruled
+the same day in one question dialog. The other choices those builds
+settled are listed in the handover.
+
+134. **A refusal inside a loaded document, in a language server.**
+    Ruled: both servers place it at the include that loaded the
+    document, and its message names the loaded file with its line and
+    column. The other choices kept the loaded file's coordinates on the
+    open document, read by row and column in both, or published the
+    refusal for the loaded file alone.
+135. **The order of `uri` and `email`** (ST4). Ruled: by their
+    canonical text's code points, as strings order, so the bounds,
+    `sort`, `least` and `greatest` take them; the order is total and
+    means nothing beyond the text. The other choice refused a bound on
+    either, and a `sort` of them, as for a path.
+136. **`+` and `join` of a `bytes` value** (ST5). Ruled: as for every
+    scalar type, they read the value's canonical text, padded base64,
+    so `bytes("aGk=") + bytes("aGk=")` is the string `"aGk=aGk="`; a
+    concatenation of byte sequences would be a function of its own.
+    The other choices refused the value, or joined the bytes.
+137. **The canonical text of a `uri`** (ST4). Ruled: the normalisation
+    RFC 3986 bases on syntax alone, section 6.2.2, for every scheme:
+    the scheme and host in lower case, percent-encoding in upper case,
+    a percent-encoded unreserved character decoded, and dot segments
+    removed, so `uri("HTTP://Example.com/a/../%7euser")` is
+    `uri("http://example.com/~user")`. No rule of a scheme's own, so a
+    default port stays. The other choices kept the text as written, or
+    added each scheme's own rules from a table of schemes.
 
 ## Where the plan meets the decision records
 

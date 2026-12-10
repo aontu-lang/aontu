@@ -6,6 +6,7 @@ exports.norm = norm;
 exports.sealsMade = sealsMade;
 exports.holdsRef = holdsRef;
 exports.placeTerms = placeTerms;
+exports.templateCopy = templateCopy;
 exports.unmarkedTemplate = unmarkedTemplate;
 const type_1 = require("../type");
 const err_1 = require("../err");
@@ -351,5 +352,10 @@ function unmarkedTemplate(cj, ctx) {
         }
     }
     return t._unmarked;
-} /* node:coverage ignore next 11 */
+}
+// Every member a template reaches shares it, so it meets another as a copy.
+function templateCopy(cj, ctx) {
+    const t = unmarkedTemplate(cj, ctx);
+    return t.clone(ctx, { path: t.path });
+} /* node:coverage ignore next 12 */
 //# sourceMappingURL=ConjunctVal.js.map

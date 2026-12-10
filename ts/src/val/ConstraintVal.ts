@@ -2283,7 +2283,7 @@ function stateEmpty(s: ConstraintState): boolean {
     0 < s.uniqBy.length)) {
     return true
   }
-  if ('string' === d && s.uniq) {
+  if ('string' === d && (s.uniq || 0 < s.uniqBy.length)) {
     return true
   }
   if (typedDomain(d) && (null != s.count || s.uniq || 0 < s.uniqBy.length)) {

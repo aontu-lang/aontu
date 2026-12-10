@@ -814,11 +814,7 @@ class Unify {
 
     this.res = res
   }
-}
-
-
-const meetTemplate = (ctx: AontuContext, member: Val, tmpl: Val, whence: string): Val =>
-  unite(ctx, member, tmpl, whence) /* node:coverage ignore next 18 */
+} /* node:coverage ignore next 17 */
 
 
 export {
@@ -832,7 +828,6 @@ export {
   linksOf,
   rootLinks,
   unite,
-  meetTemplate,
   withDepth,
   ride,
   rideOn,

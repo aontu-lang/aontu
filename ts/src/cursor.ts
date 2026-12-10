@@ -423,12 +423,13 @@ function describeAt(
 
 
 // Where the path a key or a reference under the cursor names is
-// written: its sites, as places to go to.
+// written: its sites, as places to go to, and nothing where it has none.
 function definitionAt(
   src: string, pos: Position, opts?: CursorOptions): PathPlace[] | undefined {
   const path = namedPath(pathAt(src, pos, opts))
-  return undefined === path ? undefined :
-    sitesOf(src, path, opts)?.map((s) => ({ file: s.file, range: s.range }))
+  const sites = undefined === path ? undefined : sitesOf(src, path, opts)
+  return undefined === sites || 0 === sites.length ? undefined :
+    sites.map((s) => ({ file: s.file, range: s.range }))
 }
 
 

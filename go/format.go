@@ -122,9 +122,8 @@ func formatParse(src, file string, sink *[]fmtTok, notes *[]annotationNote) (Val
 	// (parseWithTrust): a relation declaration registers at the path
 	// its atom landed on, and the check evaluates what it parses.
 	root := asVal(out)
-	if valTreeDepth(root, 2*maxUniteDepth) > 2*maxUniteDepth {
-		n := newNil("max_depth")
-		return nil, &AontuError{Msg: n.FullMessage(src, file, nil), Code: "max_depth"}
+	if past, _ := pastDepth(root, maxUniteDepth); nil != past {
+		return nil, deepRefusal(past, nil, src, file, nil)
 	}
 	setPaths(root, []string{})
 	return root, nil

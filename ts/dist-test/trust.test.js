@@ -42,6 +42,8 @@ const Path = __importStar(require("node:path"));
 const node_child_process_1 = require("node:child_process");
 const aontu_1 = require("../dist/aontu");
 const lsp_1 = require("../dist/lsp");
+const unify_1 = require("../dist/unify");
+const top_1 = require("../dist/val/top");
 const cli_1 = require("../dist/cli");
 const srcpath_1 = require("./srcpath");
 const fileURI = (p) => {
@@ -213,9 +215,17 @@ function firstCode(fn) {
         // The same document under the default budget resolves.
         Assert.equal(new aontu_1.Aontu().generate(chain).a1, 1);
     });
+    // A document nested past the budget is refused before it is evaluated;
+    // an evaluation that recurses past it trips the cycle guard.
     (0, node_test_1.test)('depth-budget-trips-unify-cycle', () => {
-        Assert.equal(firstCode(() => new aontu_1.Aontu({ trust: { budget: { depth: 3 } } })
-            .generate('a:{b:{c:{d:{e:1}}}}')), 'unify_cycle');
+        const code = (src) => firstCode(() => new aontu_1.Aontu({ trust: { budget: { depth: 3 } } }).generate(src));
+        Assert.equal(code('a:{b:{c:{d:{e:1}}}}'), 'max_depth');
+        Assert.equal(code('x: {y: $.a}\na: {b: {c: 1}}'), 'unify_cycle');
+        // A call's arguments are held to the budget too, though a call nested
+        // past it is refused before evaluation.
+        const ctx = new aontu_1.Aontu({ trust: { budget: { depth: 3 } } }).ctx();
+        ctx._depth.n = 3;
+        Assert.equal((0, unify_1.withDepth)(ctx, (0, top_1.top)(), (0, top_1.top)(), () => (0, top_1.top)()).why, 'unify_cycle');
     });
     // Mirrors TestTrustTrialBudgetRefusesEveryTrialAtom in go/trust_test.go.
     (0, node_test_1.test)('trial-budget-refuses-every-trial-atom', () => {

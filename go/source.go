@@ -898,6 +898,12 @@ func stampResolved(node any, full string) {
 		for _, child := range n {
 			stampResolved(child, full)
 		}
+	case map[string]*elidedDue:
+		for _, d := range n {
+			if "" == d.url {
+				d.url = full
+			}
+		}
 	//coverage:ignore-block jsonic hands back a Val or a map, never a raw
 	case []any:
 		for _, child := range n {

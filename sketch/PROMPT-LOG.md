@@ -3264,3 +3264,18 @@ ST2, what a duration is: should it be XML Schema 1.1's months-and-seconds value,
 ST2, how durations are ordered: should one duration count as at most another when it is no longer from the start of any month, counted exactly over the 400-year calendar cycle?
 → Every start (Recommended)
 ```
+
+## 2026-12-10 23:43:05 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+When a refusal sits inside a file that the open document loads (an include), the two language servers mark it at the loaded file's position applied to the open document: TypeScript by row and column, Go by byte offset. They disagree, and both mark an unrelated spot. Where should both servers place it?
+→ At the include (Recommended)
+ST4 adds uuid, uri, ipv4, ipv6 and email as scalar types. A uuid orders by its 128 bits and an IP address by its numeric value, but uri and email have no order of meaning. Should bounds, sort, least and greatest take uri and email values?
+→ As their text (Recommended)
+ST5 adds bytes. Every scalar type's + and join read a value as its canonical text, which for bytes is padded base64, so bytes("aGk=") + bytes("aGk=") is the string "aGk=aGk=", not the bytes of both. What should + and join do with a bytes value?
+→ Text, as every type (Recommended)
+A uri value's canonical text: the type reads RFC 3986's absolute URI. As built, canon applies the normalisation every scheme shares (scheme and host lower case, percent-encoding upper case, an encoded unreserved character decoded, dot segments removed), so uri("HTTP://Example.com/a/../%7euser") is uri("http://example.com/~user"); no scheme-specific rule, so a default port is kept. Which canon should uri have?
+→ Syntax-based (Recommended)
+```

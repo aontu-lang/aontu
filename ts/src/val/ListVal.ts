@@ -13,7 +13,7 @@ import {
 } from '../type'
 
 import { AontuContext } from '../ctx'
-import { meetTemplate, unite } from '../unify'
+import { unite } from '../unify'
 
 import { sealChild, takes } from './SealVal'
 
@@ -32,7 +32,7 @@ import {
   top
 } from './top'
 
-import { ConjunctVal, sealsMade, unmarkedTemplate } from './ConjunctVal'
+import { ConjunctVal, sealsMade, templateCopy, unmarkedTemplate } from './ConjunctVal'
 import { NilVal } from './NilVal'
 import { BagVal, templateDeclares, templateKey, undecided } from './BagVal'
 import { repathInstance, spreadId } from './Val'
@@ -175,7 +175,7 @@ class ListVal extends BagVal {
           null == peer.spread.cj ? out.spread.cj :
             templateKey(out.spread.cj) === templateKey(peer.spread.cj) ? out.spread.cj :
               unite(te ? ctx.clone({ explain: ec(te, 'SPR') }) : ctx,
-                unmarkedTemplate(out.spread.cj, ctx), unmarkedTemplate(peer.spread.cj, ctx),
+                templateCopy(out.spread.cj, ctx), templateCopy(peer.spread.cj, ctx),
                 'list-peer')
         )
       }
@@ -233,7 +233,7 @@ class ListVal extends BagVal {
                   bare(key_spread_cj) && child.done
                     && undefined === keyctx.prov ? child :
                     bare(child) && key_spread_cj.done ? key_spread_cj :
-                      meetTemplate(te ? keyctx.clone({ explain: ec(te, 'PEG:' + key) }) : keyctx,
+                      unite(te ? keyctx.clone({ explain: ec(te, 'PEG:' + key) }) : keyctx,
                         child, key_spread_cj, 'list-own')
 
           if (!spread_cj.isTop && !oval.isNil) {
@@ -323,7 +323,7 @@ class ListVal extends BagVal {
             }
 
             oval = out.peg[peerkey] =
-              meetTemplate(te ? peerctx.clone({ explain: ec(te, 'PSP:' + peerkey) }) : peerctx,
+              unite(te ? peerctx.clone({ explain: ec(te, 'PSP:' + peerkey) }) : peerctx,
                 out.peg[peerkey], key_spread_cj, 'list-spread')
             if (!spread_cj.isTop && !oval.isNil) {
               ; (oval as any)._spr = spreadId(spread_cj)

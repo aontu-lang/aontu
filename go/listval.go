@@ -178,7 +178,7 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 		if out.spread == nil {
 			out.spread = pl.spread
 		} else if pl.spread != nil && templateKey(out.spread) != templateKey(pl.spread) {
-			out.spread = unite(ctx, unmarkedTemplate(out.spread), unmarkedTemplate(pl.spread))
+			out.spread = unite(ctx, templateCopy(out.spread), templateCopy(pl.spread))
 		}
 	}
 	var spreadCj Val = top()
@@ -231,7 +231,7 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 		} else {
 			sc := spreadCloneFor(spreadCj, islot, ctx)
 			ctx.slot = islot
-			ev = meetTemplate(ctx, e, sc)
+			ev = unite(ctx, e, sc)
 			if !isTop(spreadCj) && !ev.Nil() {
 				setSprOn(ev, spreadCj)
 			}
@@ -306,7 +306,7 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 				} else if l.spread != nil && !isAbsent(uv) {
 					sc := spreadCloneFor(spreadCj, islot, ctx)
 					ctx.slot = islot
-					uv = meetTemplate(ctx, uv, sc)
+					uv = unite(ctx, uv, sc)
 					if !isTop(spreadCj) && !uv.Nil() {
 						setSprOn(uv, spreadCj)
 					}
