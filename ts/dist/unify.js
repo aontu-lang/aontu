@@ -194,6 +194,7 @@ const meet = (ctx, a, b, whence) => {
                     return rideOn(ctx, markOn(ctx, a, a, b), a, b);
                 }
                 if (a.constructor === b.constructor && a.peg === b.peg
+                    && a.kind === b.kind
                     && a.emptyOk === b.emptyOk
                     && a.needsNonEmpty === b.needsNonEmpty
                     && a.link === b.link
@@ -296,6 +297,7 @@ const meet = (ctx, a, b, whence) => {
                 why = 'bk';
             }
             else if (a.constructor === b.constructor && a.peg === b.peg
+                && a.kind === b.kind
                 && a.emptyOk === b.emptyOk
                 && a.needsNonEmpty === b.needsNonEmpty
                 && a.link === b.link

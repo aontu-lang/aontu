@@ -796,12 +796,14 @@ A literal is one scalar, and admits that scalar alone:
 <!-- test: quote spec/Aontu/Syntax.lean -->
 ```lean
 /-- A scalar literal: one number, of any of the four leaves, or one
-string, boolean, or null. -/
+string, boolean, or null; or a value of a scalar type, which the call
+`semver("1.2.3")` makes and which holds its canonical text. -/
 inductive Scalar where
   | num (x : Number)
   | str (s : String)
   | bool (b : Bool)
   | null
+  | typed (t : ScalarType) (s : String)
 ```
 
 <!-- test: quote spec/Aontu/Admits.lean -->
@@ -812,6 +814,7 @@ inductive Scalar where
   | str {s : String} : Judge env root true (.lit (.str s)) (.str s)
   | bool {b : Bool} : Judge env root true (.lit (.bool b)) (.bool b)
   | null : Judge env root true (.lit .null) .null
+  | typed {t : ScalarType} {s : String} : Judge env root true (.lit (.typed t s)) (.typed t s)
   | litNot {s : Scalar} {j : Data} : j ≠ s.data → Judge env root false (.lit s) j
 ```
 
@@ -901,41 +904,55 @@ The engine calls a value of another leaf than the literal's a
 
 A bound holds a value to one side of an end, and the end decides the
 domain: a number at the end bounds numbers, and a string bounds
-strings, and addresses by their spelling, which step 31 comes to.
+strings, and addresses by their spelling, which step 31 comes to. A
+value of a scalar type at the end bounds that type's values in the
+type's own order.
 
 <!-- test: quote spec/Aontu/Syntax.lean -->
 ```lean
 /-- The end of a bound: a number, which bounds numbers by exact value,
-or a string, which bounds strings in code-point order. -/
+a string, which bounds strings in code-point order, or a value of a
+scalar type, which bounds that type's values in its order
+(`ScalarType.le`). -/
 inductive Bound where
   | num (n : Number)
   | str (s : String)
+  | typed (t : ScalarType) (s : String)
 ```
 
 Each of the four bounds has one rule for a number at its end, one for a
-string, one for an address a string end reads by its spelling, and one
-refusal for all three. `min` and `max` first:
+string, one for an address a string end reads by its spelling, one for
+a scalar type's value, and one refusal for all four. `min` and `max`
+first:
 
 <!-- test: quote spec/Aontu/Admits.lean -->
 ```lean
   /-- A bound with a number at its end admits a number, by exact value,
-  and one with a string at its end a string, in code-point order, and an
-  address by its spelling; the bound's domain is its end's, so `min(0)`
-  admits no string and `max("b")` no number. It refuses a value of its
-  domain that falls outside it, and every value outside its domain. -/
+  one with a string at its end a string, in code-point order, and an
+  address by its spelling, and one with a scalar type's value at its end
+  a value of that type, in the type's order (`ScalarType.le`); the
+  bound's domain is its end's, so `min(0)` admits no string and
+  `max("b")` no number or version. It refuses a value of its domain that
+  falls outside it, and every value outside its domain. -/
   | min {n x : Number} : n.le x → Judge env root true (.min (.num n)) (.num x)
   | minStr {b s : String} : b ≤ s → Judge env root true (.min (.str b)) (.str s)
   | minAddr {b : String} {a : Addr} : b ≤ a.text → Judge env root true (.min (.str b)) (.addr a)
+  | minTyped {t : ScalarType} {b s : String} :
+      t.le b s = true → Judge env root true (.min (.typed t b)) (.typed t s)
   | minNot {b : Bound} {j : Data} :
       (∀ n x, b = .num n → j = .num x → ¬ n.le x) → (∀ t s, b = .str t → j = .str s → ¬ t ≤ s) →
       (∀ t a, b = .str t → j = .addr a → ¬ t ≤ a.text) →
+      (∀ t c s, b = .typed t c → j = .typed t s → t.le c s = false) →
       Judge env root false (.min b) j
   | max {n x : Number} : x.le n → Judge env root true (.max (.num n)) (.num x)
   | maxStr {b s : String} : s ≤ b → Judge env root true (.max (.str b)) (.str s)
   | maxAddr {b : String} {a : Addr} : a.text ≤ b → Judge env root true (.max (.str b)) (.addr a)
+  | maxTyped {t : ScalarType} {b s : String} :
+      t.le s b = true → Judge env root true (.max (.typed t b)) (.typed t s)
   | maxNot {b : Bound} {j : Data} :
       (∀ n x, b = .num n → j = .num x → ¬ x.le n) → (∀ t s, b = .str t → j = .str s → ¬ s ≤ t) →
       (∀ t a, b = .str t → j = .addr a → ¬ a.text ≤ t) →
+      (∀ t c s, b = .typed t c → j = .typed t s → t.le s c = false) →
       Judge env root false (.max b) j
 ```
 
@@ -1142,16 +1159,22 @@ $ echo $?
   | above {n x : Number} : n.lt x → Judge env root true (.above (.num n)) (.num x)
   | aboveStr {b s : String} : b < s → Judge env root true (.above (.str b)) (.str s)
   | aboveAddr {b : String} {a : Addr} : b < a.text → Judge env root true (.above (.str b)) (.addr a)
+  | aboveTyped {t : ScalarType} {b s : String} :
+      t.le s b = false → Judge env root true (.above (.typed t b)) (.typed t s)
   | aboveNot {b : Bound} {j : Data} :
       (∀ n x, b = .num n → j = .num x → ¬ n.lt x) → (∀ t s, b = .str t → j = .str s → ¬ t < s) →
       (∀ t a, b = .str t → j = .addr a → ¬ t < a.text) →
+      (∀ t c s, b = .typed t c → j = .typed t s → t.le s c = true) →
       Judge env root false (.above b) j
   | beneath {n x : Number} : x.lt n → Judge env root true (.beneath (.num n)) (.num x)
   | beneathStr {b s : String} : s < b → Judge env root true (.beneath (.str b)) (.str s)
   | beneathAddr {b : String} {a : Addr} : a.text < b → Judge env root true (.beneath (.str b)) (.addr a)
+  | beneathTyped {t : ScalarType} {b s : String} :
+      t.le b s = false → Judge env root true (.beneath (.typed t b)) (.typed t s)
   | beneathNot {b : Bound} {j : Data} :
       (∀ n x, b = .num n → j = .num x → ¬ x.lt n) → (∀ t s, b = .str t → j = .str s → ¬ s < t) →
       (∀ t a, b = .str t → j = .addr a → ¬ a.text < t) →
+      (∀ t c s, b = .typed t c → j = .typed t s → t.le c s = true) →
       Judge env root false (.beneath b) j
 ```
 
@@ -1183,7 +1206,8 @@ step 10 defines:
 <!-- test: quote spec/Aontu/Order.lean -->
 ```lean
 /-- Whatever is above `b` is at least `b`: a strict bound is below its
-closed one, for numbers, for strings and for addresses by spelling. -/
+closed one, for numbers, for strings, for addresses by spelling and for
+a scalar type's values in its order. -/
 theorem above_le_min (env : Env) (b : Bound) : .above b ⊑[env] .min b := by
 ```
 
@@ -1291,23 +1315,29 @@ bound is a claim about order, and says nothing about emptiness.
 <!-- test: quote spec/Aontu/Admits.lean -->
 ```lean
   /-- `neq` excludes each of its ends by identity, a number by leaf and
-  value, so `neq(1)` admits the float `1.0`; its domain is its ends',
-  so a list of numbers admits no string, a list of strings no number,
-  and a list of both nothing. It refuses a value that is one of its
-  ends, or outside its domain. -/
+  value, so `neq(1)` admits the float `1.0`, and a scalar type's value
+  by its whole canonical text, so `neq(semver("1.0.0+a"))` admits
+  `semver("1.0.0+b")`; its domain is its ends', so a list of numbers
+  admits no string, a list of strings no number, and a list of both
+  nothing. It refuses a value that is one of its ends, or outside its
+  domain. -/
   | neq {vs : List Bound} {x : Number} :
       (∀ v, v ∈ vs → ∃ n, v = .num n ∧ n ≠ x) → Judge env root true (.neq vs) (.num x)
   | neqStr {vs : List Bound} {s : String} :
       (∀ v, v ∈ vs → ∃ t, v = .str t ∧ t ≠ s) → Judge env root true (.neq vs) (.str s)
+  | neqTyped {vs : List Bound} {t : ScalarType} {s : String} :
+      (∀ v, v ∈ vs → ∃ c, v = .typed t c ∧ c ≠ s) → Judge env root true (.neq vs) (.typed t s)
   | neqNot {vs : List Bound} {j : Data} :
       (∀ x, j = .num x → ∃ v, v ∈ vs ∧ ∀ n, v = .num n → n = x) →
       (∀ s, j = .str s → ∃ v, v ∈ vs ∧ ∀ t, v = .str t → t = s) →
+      (∀ t s, j = .typed t s → ∃ v, v ∈ vs ∧ ∀ c, v = .typed t c → c = s) →
       Judge env root false (.neq vs) j
 ```
 
 The first rule admits a number when every listed end is a number other
-than it, and the second admits a string the same way. A list that mixes
-the two satisfies neither rule, so it admits nothing:
+than it, and the second admits a string the same way. The third admits
+a value of a scalar type whose whole text differs from every end's. A
+list that mixes two domains satisfies no rule, so it admits nothing:
 
 <!-- test: quote spec/Aontu/Tour.lean -->
 ```lean
@@ -1665,7 +1695,9 @@ what makes them one value.
 `re(p)` admits the strings the pattern `p` matches, and `format(g)`
 the strings the format `g` reads. Which strings those are, the
 definition leaves to the engines: each is a predicate it names and
-never defines.
+never defines. One law ties two of them: `format_scalar` makes the
+format a scalar type's name names read the texts that type's grammar
+reads.
 
 <!-- test: quote spec/Aontu/Admits.lean -->
 ```lean
@@ -1680,9 +1712,13 @@ match at or after a code point of a text falls; how a string
 changes case, Unicode's default case conversion at the version of each
 engine's tables; and which grammars an RFC 5234 compiler compiles, as
 `abnf` asks, and the tree its parser builds of a string a grammar reads
-whole, as `parse` asks, none where it doesn't. Nothing here says what
-any of them holds of, so a theorem about `re`, `format`, `rep`, `split`,
-`upper`, `lower`, `abnf` or `parse` holds whatever they are. -/
+whole, as `parse` asks, none where it doesn't; and which texts each
+scalar type's grammar reads, the grammar the format of its name reads
+too, so that `format("semver")` holds of a string exactly where
+`semver(s)` makes a value of it. Nothing here says what any of them
+holds of, so a theorem about `re`, `format`, `rep`, `split`, `upper`,
+`lower`, `abnf`, `parse` or a scalar type's call holds whatever they
+are. -/
 structure Host where
   pattern : String → String → Prop
   format : String → String → Prop
@@ -1693,25 +1729,31 @@ structure Host where
   lower : String → String
   compiles : String → Bool
   tree : String → String → Option Data
+  scalar : ScalarType → String → Bool
+  format_scalar : ∀ t s, format t.name s ↔ scalar t s = true
 
 instance : Inhabited Host :=
   ⟨⟨fun _ _ => True, fun _ _ => True, fun _ => false, fun _ => 0, fun _ _ _ => none, id, id,
-    fun _ => false, fun _ _ => none⟩⟩
+    fun _ => false, fun _ _ => none, fun _ _ => true, fun _ _ => ⟨fun _ => rfl, fun _ => trivial⟩⟩⟩
 ```
 
 The oracle computes with a host of its own. It converts the case of the
 letters `a` to `z` and `A` to `Z` alone, and it reads fixed patterns
 alone: text, with groups that capture runs of it, which every engine
 reads and counts as the oracle does. Its grammars are each one rule of
-one literal, which step 32 reads.
+one literal, which step 32 reads. It reads a version by the grammar of
+`grammar/format/semver.abnf`, as every engine does.
 
 <!-- test: quote spec/Aontu/Admits.lean -->
 ```lean
 def oracleHost : Host :=
-  ⟨fun _ _ => True, fun _ _ => True, fun p => (fixedPieces p).isSome,
+  ⟨fun _ _ => True, fun g s => ∀ t, ScalarType.named? g = some t → oracleScalar t s = true,
+    fun p => (fixedPieces p).isSome,
     fun p => ((fixedPieces p).map fun ps => (ps.filter (·.1)).length).getD 0, fixedFind,
     String.map Char.toUpper, String.map Char.toLower,
-    fun g => (oneLiteral g).isSome, oneLiteralTree⟩
+    fun g => (oneLiteral g).isSome, oneLiteralTree, oracleScalar,
+    fun t _ => ⟨fun h => h t (ScalarType.named?_name t),
+      fun h t' ht' => by rw [ScalarType.named?_name] at ht'; cases ht'; exact h⟩⟩
 
 /-- The predicates behind `re` and `format`, the subset, the groups and
 the matches behind `rep` and `split` at a pattern, the case conversion
@@ -1881,11 +1923,12 @@ The data goes on past the scalars to the two containers:
 
 <!-- test: quote spec/Aontu/Data.lean -->
 ```lean
-/-- The data: a number, a string, a boolean, null, a map, a list, or an
-address. A map is the set of its members: Lean lists them, the order of
-the list is no part of the value, and a map gives each key once
-(`Data.WellFormed`). JSON writes an address as its text, and no JSON
-text reads as one. -/
+/-- The data: a number, a string, a boolean, null, a map, a list, an
+address, or a value of a scalar type, which holds its canonical text. A
+map is the set of its members: Lean lists them, the order of the list
+is no part of the value, and a map gives each key once
+(`Data.WellFormed`). JSON writes an address and a scalar type's value
+as their text, and no JSON text reads as either. -/
 inductive Data where
   | num (x : Number)
   | str (s : String)
@@ -1894,9 +1937,12 @@ inductive Data where
   | map (fs : List (String × Data))
   | list (xs : List Data)
   | addr (a : Addr)
+  | typed (t : ScalarType) (s : String)
 ```
 
-An address is what a path value holds, and step 31 reads it. A map is
+An address is what a path value holds, and step 31 reads it. A value
+of a scalar type holds its canonical text: `semver("1.2.3")` holds
+`1.2.3`. A map is
 the set of its members, and a member is a key with the value
 the map gives it: `List (String × Data)` reads as a list of pairs of a
 string and a value. A Lean list can give one key twice, which no map
@@ -5117,13 +5163,14 @@ symbolic too. A rider is left behind, but the one around a written
 it, and `open(v)`'s, so that the parent stays open where `v` is. -/
 def Val.super : Val → Val
   | .integer | .float | .biginteger | .bigdecimal => .number
-  | .number | .string | .anyString | .boolean | .mapKind | .listKind | .pathKind | .any | .absent
-  | .nothing => .any
+  | .number | .string | .anyString | .boolean | .mapKind | .listKind | .pathKind | .typedKind _
+  | .any | .absent | .nothing => .any
   | .nil => .nil
   | .lit (.num x) => x.leaf.kind
   | .lit (.str s) => if s = "" then .anyString else .string
   | .lit (.bool _) => .boolean
   | .lit .null => .lit .null
+  | .lit (.typed t _) => .typedKind t
 ```
 
 <!-- test: quote spec/Aontu/Tour.lean -->
@@ -5360,7 +5407,8 @@ def Gen (env : Env) (root : Data) : Val → Data → Prop
     (Gen env root a j ∧ Admits env root b j) ∨
       ((∀ j', ¬ Gen env root a j') ∧ Gen env root b j ∧ Admits env root a j)
   | .integer, _ | .float, _ | .biginteger, _ | .bigdecimal, _ | .number, _ | .string, _
-  | .anyString, _ | .boolean, _ | .mapKind, _ | .listKind, _ | .pathKind, _ | .min _, _ | .max _, _
+  | .anyString, _ | .boolean, _ | .mapKind, _ | .listKind, _ | .pathKind, _ | .typedKind _, _
+  | .min _, _ | .max _, _
   | .above _, _ | .beneath _, _ | .neq _, _ | .mulof _, _ | .len _, _ | .unique _, _
   | .re _, _ | .format _, _ | .grammar _, _
   | .any, _ | .absent, _ | .nil, _ | .nothing, _ | .alias _, _ | .path _, _ | .nof _ _, _ | .must _ _, _
@@ -7701,13 +7749,14 @@ cases step 15 lists.
 
 `Admits` is a statement, so Lean can't run it. Running needs an
 algorithm, and `spec/Aontu/Check.lean` holds one, for every term that
-reads no alias, no path, no pattern and no format:
+reads no alias, no path, no pattern and no format but a scalar type's:
 
 <!-- test: quote spec/Aontu/Check.lean -->
 ```lean
 /-- The values `check` decides: those that read no alias, no path, no
-pattern and no format, so that what they admit depends on no
-declaration, no root, and no predicate of the host's. -/
+pattern and no format but a scalar type's, so that what they admit
+depends on no declaration, no root, and no predicate of the host's but
+a grammar's. -/
 inductive Val.Checkable : Val → Prop
   | integer : Checkable .integer
   | float : Checkable .float
@@ -7720,6 +7769,7 @@ inductive Val.Checkable : Val → Prop
   | mapKind : Checkable .mapKind
   | listKind : Checkable .listKind
   | pathKind : Checkable .pathKind
+  | typedKind {t : ScalarType} : Checkable (.typedKind t)
   | lit {s : Scalar} : Checkable (.lit s)
   | addr {a : Addr} : Checkable (.addr a)
   | min {b : Bound} : Checkable (.min b)
@@ -7730,6 +7780,7 @@ inductive Val.Checkable : Val → Prop
   | mulof {d : Number} : Checkable (.mulof d)
   | len {c : Val} : Checkable c → Checkable (.len c)
   | unique {k : Option String} : Checkable (.unique k)
+  | formatTyped {g : String} {t : ScalarType} : ScalarType.named? g = some t → Checkable (.format g)
   | grammar {g : String} : Checkable (.grammar g)
   | any : Checkable .any
   | absent : Checkable .absent
@@ -7748,7 +7799,9 @@ inductive Val.Checkable : Val → Prop
 ```
 
 A pattern's predicate is opaque, so no algorithm can run it, and `re`
-and `format` are outside the checker's reach as an alias is.
+and `format` are outside the checker's reach as an alias is. The
+format a scalar type's name names is the exception: it reads the type's
+grammar, `Host.scalar`, which answers `true` or `false`.
 
 `check` returns `true` or `false`, where `Judge` is a statement. It
 is `checkWith` with a hook that answers `false` for every name, and no
@@ -7890,7 +7943,7 @@ c9626	verdict	v: (number) & (mulof(1))	v: 0d9007199254740993	{"verdict":"valid"}
 
 A second fragment, written by `lake exe oracle bounds`, takes the
 bounds of step 4: each alone, each under a key, and eight of them met
-pairwise, 115 terms against 30 values, as the 3,450 rows of
+pairwise, 115 terms against 30 values, as the first 3,450 rows of
 [`test/spec/def-bounds.tsv`](../test/spec/def-bounds.tsv):
 
 <!-- test: quote spec/Oracle/Bounds.lean -->
@@ -7957,14 +8010,14 @@ def HookOk (unfold : String → Data → Bool) (env : Env) (root : Data) (v : Va
 ```
 
 With such a hook the checker judges every value that reads no path,
-no pattern and no format, names included, as the definition does, and
-`check_iff` is the case of the hook that answers `false` for every
-name:
+no pattern and no format but a scalar type's, names included, as the
+definition does, and `check_iff` is the case of the hook that answers
+`false` for every name:
 
 <!-- test: quote spec/Aontu/Check.lean -->
 ```lean
 /-- The values the checker decides, given a hook for the names: those
-that read no path, no pattern and no format. -/
+that read no path, no pattern and no format but a scalar type's. -/
 inductive Val.CheckableA : Val → Prop
 ```
 
@@ -8837,13 +8890,14 @@ $ aontu join.aontu
 ```
 
 `plusOf` reads each operand through `Val.plusOperand`, which is where
-the address turns to text:
+an address, or a value of a scalar type, turns to text:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
 def Val.plusOperand (v : Val) : Val :=
   match v.operand with
   | .addr a => .lit (.str a.text)
+  | .lit (.typed _ s) => .lit (.str s)
   | w => w
 ```
 

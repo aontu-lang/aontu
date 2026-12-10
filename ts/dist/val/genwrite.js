@@ -136,7 +136,7 @@ function genFinish(ctx, v, w) {
 }
 function genWrite(ctx, v, native) {
     const o = v.genopts;
-    if (true === v.isString) {
+    if (true === v.isString || true === v.isTyped) {
         return genFinish(ctx, v, 'verbatim' === o.case ? native : (0, caserange_1.caseRange)(native, 0, -1, 'upper' === o.case));
     }
     if (true === v.isBoolean) {

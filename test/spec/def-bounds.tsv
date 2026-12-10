@@ -3457,3 +3457,329 @@ b3446	verdict	v: (unique()) & (unique())	v: {"x": 1}	{"verdict":"valid"}
 b3447	verdict	v: (unique()) & (unique())	v: {"x": 1, "y": 1}	{"verdict":["invalid","incomplete","error"]}
 b3448	verdict	v: (unique()) & (unique())	v: {"x": 1, "y": 2}	{"verdict":"valid"}
 b3449	verdict	v: (unique()) & (unique())	v: {"x": {"p": 1}, "y": {"p": 1}}	{"verdict":["invalid","incomplete","error"]}
+# The order of `semver` follows in rows sb0 on (decision 137): its kind, a
+# value, bounds at each end set where precedence decides, and bounds met,
+# against values of the type about each end, a string and a number.
+sb0	verdict	v: semver	v: semver("1.9.0")	{"verdict":"valid"}
+sb1	verdict	v: semver	v: semver("1.10.0")	{"verdict":"valid"}
+sb2	verdict	v: semver	v: semver("1.0.0-alpha")	{"verdict":"valid"}
+sb3	verdict	v: semver	v: semver("1.0.0-alpha.1")	{"verdict":"valid"}
+sb4	verdict	v: semver	v: semver("1.0.0-alpha.beta")	{"verdict":"valid"}
+sb5	verdict	v: semver	v: semver("1.0.0-Beta")	{"verdict":"valid"}
+sb6	verdict	v: semver	v: semver("1.0.0-beta")	{"verdict":"valid"}
+sb7	verdict	v: semver	v: semver("1.0.0-beta.2")	{"verdict":"valid"}
+sb8	verdict	v: semver	v: semver("1.0.0-beta.11")	{"verdict":"valid"}
+sb9	verdict	v: semver	v: semver("1.0.0-rc.1")	{"verdict":"valid"}
+sb10	verdict	v: semver	v: semver("1.0.0")	{"verdict":"valid"}
+sb11	verdict	v: semver	v: semver("1.0.0+a")	{"verdict":"valid"}
+sb12	verdict	v: semver	v: semver("1.0.0+b")	{"verdict":"valid"}
+sb13	verdict	v: semver	v: semver("1.5.0")	{"verdict":"valid"}
+sb14	verdict	v: semver	v: semver("2.0.0")	{"verdict":"valid"}
+sb15	verdict	v: semver	v: semver("18446744073709551616.0.0")	{"verdict":"valid"}
+sb16	verdict	v: semver	v: semver("18446744073709551617.0.0")	{"verdict":"valid"}
+sb17	verdict	v: semver	v: "1.0.0"	{"verdict":["invalid","incomplete","error"]}
+sb18	verdict	v: semver	v: 1	{"verdict":["invalid","incomplete","error"]}
+sb19	verdict	v: semver("1.0.0")	v: semver("1.9.0")	{"verdict":["invalid","incomplete","error"]}
+sb20	verdict	v: semver("1.0.0")	v: semver("1.10.0")	{"verdict":["invalid","incomplete","error"]}
+sb21	verdict	v: semver("1.0.0")	v: semver("1.0.0-alpha")	{"verdict":["invalid","incomplete","error"]}
+sb22	verdict	v: semver("1.0.0")	v: semver("1.0.0-alpha.1")	{"verdict":["invalid","incomplete","error"]}
+sb23	verdict	v: semver("1.0.0")	v: semver("1.0.0-alpha.beta")	{"verdict":["invalid","incomplete","error"]}
+sb24	verdict	v: semver("1.0.0")	v: semver("1.0.0-Beta")	{"verdict":["invalid","incomplete","error"]}
+sb25	verdict	v: semver("1.0.0")	v: semver("1.0.0-beta")	{"verdict":["invalid","incomplete","error"]}
+sb26	verdict	v: semver("1.0.0")	v: semver("1.0.0-beta.2")	{"verdict":["invalid","incomplete","error"]}
+sb27	verdict	v: semver("1.0.0")	v: semver("1.0.0-beta.11")	{"verdict":["invalid","incomplete","error"]}
+sb28	verdict	v: semver("1.0.0")	v: semver("1.0.0-rc.1")	{"verdict":["invalid","incomplete","error"]}
+sb29	verdict	v: semver("1.0.0")	v: semver("1.0.0")	{"verdict":"valid"}
+sb30	verdict	v: semver("1.0.0")	v: semver("1.0.0+a")	{"verdict":["invalid","incomplete","error"]}
+sb31	verdict	v: semver("1.0.0")	v: semver("1.0.0+b")	{"verdict":["invalid","incomplete","error"]}
+sb32	verdict	v: semver("1.0.0")	v: semver("1.5.0")	{"verdict":["invalid","incomplete","error"]}
+sb33	verdict	v: semver("1.0.0")	v: semver("2.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb34	verdict	v: semver("1.0.0")	v: semver("18446744073709551616.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb35	verdict	v: semver("1.0.0")	v: semver("18446744073709551617.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb36	verdict	v: semver("1.0.0")	v: "1.0.0"	{"verdict":["invalid","incomplete","error"]}
+sb37	verdict	v: semver("1.0.0")	v: 1	{"verdict":["invalid","incomplete","error"]}
+sb38	verdict	v: min(semver("1.10.0"))	v: semver("1.9.0")	{"verdict":["invalid","incomplete","error"]}
+sb39	verdict	v: min(semver("1.10.0"))	v: semver("1.10.0")	{"verdict":"valid"}
+sb40	verdict	v: min(semver("1.10.0"))	v: semver("1.0.0-alpha")	{"verdict":["invalid","incomplete","error"]}
+sb41	verdict	v: min(semver("1.10.0"))	v: semver("1.0.0-alpha.1")	{"verdict":["invalid","incomplete","error"]}
+sb42	verdict	v: min(semver("1.10.0"))	v: semver("1.0.0-alpha.beta")	{"verdict":["invalid","incomplete","error"]}
+sb43	verdict	v: min(semver("1.10.0"))	v: semver("1.0.0-Beta")	{"verdict":["invalid","incomplete","error"]}
+sb44	verdict	v: min(semver("1.10.0"))	v: semver("1.0.0-beta")	{"verdict":["invalid","incomplete","error"]}
+sb45	verdict	v: min(semver("1.10.0"))	v: semver("1.0.0-beta.2")	{"verdict":["invalid","incomplete","error"]}
+sb46	verdict	v: min(semver("1.10.0"))	v: semver("1.0.0-beta.11")	{"verdict":["invalid","incomplete","error"]}
+sb47	verdict	v: min(semver("1.10.0"))	v: semver("1.0.0-rc.1")	{"verdict":["invalid","incomplete","error"]}
+sb48	verdict	v: min(semver("1.10.0"))	v: semver("1.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb49	verdict	v: min(semver("1.10.0"))	v: semver("1.0.0+a")	{"verdict":["invalid","incomplete","error"]}
+sb50	verdict	v: min(semver("1.10.0"))	v: semver("1.0.0+b")	{"verdict":["invalid","incomplete","error"]}
+sb51	verdict	v: min(semver("1.10.0"))	v: semver("1.5.0")	{"verdict":["invalid","incomplete","error"]}
+sb52	verdict	v: min(semver("1.10.0"))	v: semver("2.0.0")	{"verdict":"valid"}
+sb53	verdict	v: min(semver("1.10.0"))	v: semver("18446744073709551616.0.0")	{"verdict":"valid"}
+sb54	verdict	v: min(semver("1.10.0"))	v: semver("18446744073709551617.0.0")	{"verdict":"valid"}
+sb55	verdict	v: min(semver("1.10.0"))	v: "1.0.0"	{"verdict":["invalid","incomplete","error"]}
+sb56	verdict	v: min(semver("1.10.0"))	v: 1	{"verdict":["invalid","incomplete","error"]}
+sb57	verdict	v: max(semver("1.9.0"))	v: semver("1.9.0")	{"verdict":"valid"}
+sb58	verdict	v: max(semver("1.9.0"))	v: semver("1.10.0")	{"verdict":["invalid","incomplete","error"]}
+sb59	verdict	v: max(semver("1.9.0"))	v: semver("1.0.0-alpha")	{"verdict":"valid"}
+sb60	verdict	v: max(semver("1.9.0"))	v: semver("1.0.0-alpha.1")	{"verdict":"valid"}
+sb61	verdict	v: max(semver("1.9.0"))	v: semver("1.0.0-alpha.beta")	{"verdict":"valid"}
+sb62	verdict	v: max(semver("1.9.0"))	v: semver("1.0.0-Beta")	{"verdict":"valid"}
+sb63	verdict	v: max(semver("1.9.0"))	v: semver("1.0.0-beta")	{"verdict":"valid"}
+sb64	verdict	v: max(semver("1.9.0"))	v: semver("1.0.0-beta.2")	{"verdict":"valid"}
+sb65	verdict	v: max(semver("1.9.0"))	v: semver("1.0.0-beta.11")	{"verdict":"valid"}
+sb66	verdict	v: max(semver("1.9.0"))	v: semver("1.0.0-rc.1")	{"verdict":"valid"}
+sb67	verdict	v: max(semver("1.9.0"))	v: semver("1.0.0")	{"verdict":"valid"}
+sb68	verdict	v: max(semver("1.9.0"))	v: semver("1.0.0+a")	{"verdict":"valid"}
+sb69	verdict	v: max(semver("1.9.0"))	v: semver("1.0.0+b")	{"verdict":"valid"}
+sb70	verdict	v: max(semver("1.9.0"))	v: semver("1.5.0")	{"verdict":"valid"}
+sb71	verdict	v: max(semver("1.9.0"))	v: semver("2.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb72	verdict	v: max(semver("1.9.0"))	v: semver("18446744073709551616.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb73	verdict	v: max(semver("1.9.0"))	v: semver("18446744073709551617.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb74	verdict	v: max(semver("1.9.0"))	v: "1.0.0"	{"verdict":["invalid","incomplete","error"]}
+sb75	verdict	v: max(semver("1.9.0"))	v: 1	{"verdict":["invalid","incomplete","error"]}
+sb76	verdict	v: below(semver("1.0.0"))	v: semver("1.9.0")	{"verdict":["invalid","incomplete","error"]}
+sb77	verdict	v: below(semver("1.0.0"))	v: semver("1.10.0")	{"verdict":["invalid","incomplete","error"]}
+sb78	verdict	v: below(semver("1.0.0"))	v: semver("1.0.0-alpha")	{"verdict":"valid"}
+sb79	verdict	v: below(semver("1.0.0"))	v: semver("1.0.0-alpha.1")	{"verdict":"valid"}
+sb80	verdict	v: below(semver("1.0.0"))	v: semver("1.0.0-alpha.beta")	{"verdict":"valid"}
+sb81	verdict	v: below(semver("1.0.0"))	v: semver("1.0.0-Beta")	{"verdict":"valid"}
+sb82	verdict	v: below(semver("1.0.0"))	v: semver("1.0.0-beta")	{"verdict":"valid"}
+sb83	verdict	v: below(semver("1.0.0"))	v: semver("1.0.0-beta.2")	{"verdict":"valid"}
+sb84	verdict	v: below(semver("1.0.0"))	v: semver("1.0.0-beta.11")	{"verdict":"valid"}
+sb85	verdict	v: below(semver("1.0.0"))	v: semver("1.0.0-rc.1")	{"verdict":"valid"}
+sb86	verdict	v: below(semver("1.0.0"))	v: semver("1.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb87	verdict	v: below(semver("1.0.0"))	v: semver("1.0.0+a")	{"verdict":["invalid","incomplete","error"]}
+sb88	verdict	v: below(semver("1.0.0"))	v: semver("1.0.0+b")	{"verdict":["invalid","incomplete","error"]}
+sb89	verdict	v: below(semver("1.0.0"))	v: semver("1.5.0")	{"verdict":["invalid","incomplete","error"]}
+sb90	verdict	v: below(semver("1.0.0"))	v: semver("2.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb91	verdict	v: below(semver("1.0.0"))	v: semver("18446744073709551616.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb92	verdict	v: below(semver("1.0.0"))	v: semver("18446744073709551617.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb93	verdict	v: below(semver("1.0.0"))	v: "1.0.0"	{"verdict":["invalid","incomplete","error"]}
+sb94	verdict	v: below(semver("1.0.0"))	v: 1	{"verdict":["invalid","incomplete","error"]}
+sb95	verdict	v: above(semver("1.0.0-beta.2"))	v: semver("1.9.0")	{"verdict":"valid"}
+sb96	verdict	v: above(semver("1.0.0-beta.2"))	v: semver("1.10.0")	{"verdict":"valid"}
+sb97	verdict	v: above(semver("1.0.0-beta.2"))	v: semver("1.0.0-alpha")	{"verdict":["invalid","incomplete","error"]}
+sb98	verdict	v: above(semver("1.0.0-beta.2"))	v: semver("1.0.0-alpha.1")	{"verdict":["invalid","incomplete","error"]}
+sb99	verdict	v: above(semver("1.0.0-beta.2"))	v: semver("1.0.0-alpha.beta")	{"verdict":["invalid","incomplete","error"]}
+sb100	verdict	v: above(semver("1.0.0-beta.2"))	v: semver("1.0.0-Beta")	{"verdict":["invalid","incomplete","error"]}
+sb101	verdict	v: above(semver("1.0.0-beta.2"))	v: semver("1.0.0-beta")	{"verdict":["invalid","incomplete","error"]}
+sb102	verdict	v: above(semver("1.0.0-beta.2"))	v: semver("1.0.0-beta.2")	{"verdict":["invalid","incomplete","error"]}
+sb103	verdict	v: above(semver("1.0.0-beta.2"))	v: semver("1.0.0-beta.11")	{"verdict":"valid"}
+sb104	verdict	v: above(semver("1.0.0-beta.2"))	v: semver("1.0.0-rc.1")	{"verdict":"valid"}
+sb105	verdict	v: above(semver("1.0.0-beta.2"))	v: semver("1.0.0")	{"verdict":"valid"}
+sb106	verdict	v: above(semver("1.0.0-beta.2"))	v: semver("1.0.0+a")	{"verdict":"valid"}
+sb107	verdict	v: above(semver("1.0.0-beta.2"))	v: semver("1.0.0+b")	{"verdict":"valid"}
+sb108	verdict	v: above(semver("1.0.0-beta.2"))	v: semver("1.5.0")	{"verdict":"valid"}
+sb109	verdict	v: above(semver("1.0.0-beta.2"))	v: semver("2.0.0")	{"verdict":"valid"}
+sb110	verdict	v: above(semver("1.0.0-beta.2"))	v: semver("18446744073709551616.0.0")	{"verdict":"valid"}
+sb111	verdict	v: above(semver("1.0.0-beta.2"))	v: semver("18446744073709551617.0.0")	{"verdict":"valid"}
+sb112	verdict	v: above(semver("1.0.0-beta.2"))	v: "1.0.0"	{"verdict":["invalid","incomplete","error"]}
+sb113	verdict	v: above(semver("1.0.0-beta.2"))	v: 1	{"verdict":["invalid","incomplete","error"]}
+sb114	verdict	v: above(semver("1.0.0-alpha.1"))	v: semver("1.9.0")	{"verdict":"valid"}
+sb115	verdict	v: above(semver("1.0.0-alpha.1"))	v: semver("1.10.0")	{"verdict":"valid"}
+sb116	verdict	v: above(semver("1.0.0-alpha.1"))	v: semver("1.0.0-alpha")	{"verdict":["invalid","incomplete","error"]}
+sb117	verdict	v: above(semver("1.0.0-alpha.1"))	v: semver("1.0.0-alpha.1")	{"verdict":["invalid","incomplete","error"]}
+sb118	verdict	v: above(semver("1.0.0-alpha.1"))	v: semver("1.0.0-alpha.beta")	{"verdict":"valid"}
+sb119	verdict	v: above(semver("1.0.0-alpha.1"))	v: semver("1.0.0-Beta")	{"verdict":["invalid","incomplete","error"]}
+sb120	verdict	v: above(semver("1.0.0-alpha.1"))	v: semver("1.0.0-beta")	{"verdict":"valid"}
+sb121	verdict	v: above(semver("1.0.0-alpha.1"))	v: semver("1.0.0-beta.2")	{"verdict":"valid"}
+sb122	verdict	v: above(semver("1.0.0-alpha.1"))	v: semver("1.0.0-beta.11")	{"verdict":"valid"}
+sb123	verdict	v: above(semver("1.0.0-alpha.1"))	v: semver("1.0.0-rc.1")	{"verdict":"valid"}
+sb124	verdict	v: above(semver("1.0.0-alpha.1"))	v: semver("1.0.0")	{"verdict":"valid"}
+sb125	verdict	v: above(semver("1.0.0-alpha.1"))	v: semver("1.0.0+a")	{"verdict":"valid"}
+sb126	verdict	v: above(semver("1.0.0-alpha.1"))	v: semver("1.0.0+b")	{"verdict":"valid"}
+sb127	verdict	v: above(semver("1.0.0-alpha.1"))	v: semver("1.5.0")	{"verdict":"valid"}
+sb128	verdict	v: above(semver("1.0.0-alpha.1"))	v: semver("2.0.0")	{"verdict":"valid"}
+sb129	verdict	v: above(semver("1.0.0-alpha.1"))	v: semver("18446744073709551616.0.0")	{"verdict":"valid"}
+sb130	verdict	v: above(semver("1.0.0-alpha.1"))	v: semver("18446744073709551617.0.0")	{"verdict":"valid"}
+sb131	verdict	v: above(semver("1.0.0-alpha.1"))	v: "1.0.0"	{"verdict":["invalid","incomplete","error"]}
+sb132	verdict	v: above(semver("1.0.0-alpha.1"))	v: 1	{"verdict":["invalid","incomplete","error"]}
+sb133	verdict	v: above(semver("1.0.0-alpha"))	v: semver("1.9.0")	{"verdict":"valid"}
+sb134	verdict	v: above(semver("1.0.0-alpha"))	v: semver("1.10.0")	{"verdict":"valid"}
+sb135	verdict	v: above(semver("1.0.0-alpha"))	v: semver("1.0.0-alpha")	{"verdict":["invalid","incomplete","error"]}
+sb136	verdict	v: above(semver("1.0.0-alpha"))	v: semver("1.0.0-alpha.1")	{"verdict":"valid"}
+sb137	verdict	v: above(semver("1.0.0-alpha"))	v: semver("1.0.0-alpha.beta")	{"verdict":"valid"}
+sb138	verdict	v: above(semver("1.0.0-alpha"))	v: semver("1.0.0-Beta")	{"verdict":["invalid","incomplete","error"]}
+sb139	verdict	v: above(semver("1.0.0-alpha"))	v: semver("1.0.0-beta")	{"verdict":"valid"}
+sb140	verdict	v: above(semver("1.0.0-alpha"))	v: semver("1.0.0-beta.2")	{"verdict":"valid"}
+sb141	verdict	v: above(semver("1.0.0-alpha"))	v: semver("1.0.0-beta.11")	{"verdict":"valid"}
+sb142	verdict	v: above(semver("1.0.0-alpha"))	v: semver("1.0.0-rc.1")	{"verdict":"valid"}
+sb143	verdict	v: above(semver("1.0.0-alpha"))	v: semver("1.0.0")	{"verdict":"valid"}
+sb144	verdict	v: above(semver("1.0.0-alpha"))	v: semver("1.0.0+a")	{"verdict":"valid"}
+sb145	verdict	v: above(semver("1.0.0-alpha"))	v: semver("1.0.0+b")	{"verdict":"valid"}
+sb146	verdict	v: above(semver("1.0.0-alpha"))	v: semver("1.5.0")	{"verdict":"valid"}
+sb147	verdict	v: above(semver("1.0.0-alpha"))	v: semver("2.0.0")	{"verdict":"valid"}
+sb148	verdict	v: above(semver("1.0.0-alpha"))	v: semver("18446744073709551616.0.0")	{"verdict":"valid"}
+sb149	verdict	v: above(semver("1.0.0-alpha"))	v: semver("18446744073709551617.0.0")	{"verdict":"valid"}
+sb150	verdict	v: above(semver("1.0.0-alpha"))	v: "1.0.0"	{"verdict":["invalid","incomplete","error"]}
+sb151	verdict	v: above(semver("1.0.0-alpha"))	v: 1	{"verdict":["invalid","incomplete","error"]}
+sb152	verdict	v: below(semver("1.0.0-beta"))	v: semver("1.9.0")	{"verdict":["invalid","incomplete","error"]}
+sb153	verdict	v: below(semver("1.0.0-beta"))	v: semver("1.10.0")	{"verdict":["invalid","incomplete","error"]}
+sb154	verdict	v: below(semver("1.0.0-beta"))	v: semver("1.0.0-alpha")	{"verdict":"valid"}
+sb155	verdict	v: below(semver("1.0.0-beta"))	v: semver("1.0.0-alpha.1")	{"verdict":"valid"}
+sb156	verdict	v: below(semver("1.0.0-beta"))	v: semver("1.0.0-alpha.beta")	{"verdict":"valid"}
+sb157	verdict	v: below(semver("1.0.0-beta"))	v: semver("1.0.0-Beta")	{"verdict":"valid"}
+sb158	verdict	v: below(semver("1.0.0-beta"))	v: semver("1.0.0-beta")	{"verdict":["invalid","incomplete","error"]}
+sb159	verdict	v: below(semver("1.0.0-beta"))	v: semver("1.0.0-beta.2")	{"verdict":["invalid","incomplete","error"]}
+sb160	verdict	v: below(semver("1.0.0-beta"))	v: semver("1.0.0-beta.11")	{"verdict":["invalid","incomplete","error"]}
+sb161	verdict	v: below(semver("1.0.0-beta"))	v: semver("1.0.0-rc.1")	{"verdict":["invalid","incomplete","error"]}
+sb162	verdict	v: below(semver("1.0.0-beta"))	v: semver("1.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb163	verdict	v: below(semver("1.0.0-beta"))	v: semver("1.0.0+a")	{"verdict":["invalid","incomplete","error"]}
+sb164	verdict	v: below(semver("1.0.0-beta"))	v: semver("1.0.0+b")	{"verdict":["invalid","incomplete","error"]}
+sb165	verdict	v: below(semver("1.0.0-beta"))	v: semver("1.5.0")	{"verdict":["invalid","incomplete","error"]}
+sb166	verdict	v: below(semver("1.0.0-beta"))	v: semver("2.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb167	verdict	v: below(semver("1.0.0-beta"))	v: semver("18446744073709551616.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb168	verdict	v: below(semver("1.0.0-beta"))	v: semver("18446744073709551617.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb169	verdict	v: below(semver("1.0.0-beta"))	v: "1.0.0"	{"verdict":["invalid","incomplete","error"]}
+sb170	verdict	v: below(semver("1.0.0-beta"))	v: 1	{"verdict":["invalid","incomplete","error"]}
+sb171	verdict	v: above(semver("18446744073709551616.0.0"))	v: semver("1.9.0")	{"verdict":["invalid","incomplete","error"]}
+sb172	verdict	v: above(semver("18446744073709551616.0.0"))	v: semver("1.10.0")	{"verdict":["invalid","incomplete","error"]}
+sb173	verdict	v: above(semver("18446744073709551616.0.0"))	v: semver("1.0.0-alpha")	{"verdict":["invalid","incomplete","error"]}
+sb174	verdict	v: above(semver("18446744073709551616.0.0"))	v: semver("1.0.0-alpha.1")	{"verdict":["invalid","incomplete","error"]}
+sb175	verdict	v: above(semver("18446744073709551616.0.0"))	v: semver("1.0.0-alpha.beta")	{"verdict":["invalid","incomplete","error"]}
+sb176	verdict	v: above(semver("18446744073709551616.0.0"))	v: semver("1.0.0-Beta")	{"verdict":["invalid","incomplete","error"]}
+sb177	verdict	v: above(semver("18446744073709551616.0.0"))	v: semver("1.0.0-beta")	{"verdict":["invalid","incomplete","error"]}
+sb178	verdict	v: above(semver("18446744073709551616.0.0"))	v: semver("1.0.0-beta.2")	{"verdict":["invalid","incomplete","error"]}
+sb179	verdict	v: above(semver("18446744073709551616.0.0"))	v: semver("1.0.0-beta.11")	{"verdict":["invalid","incomplete","error"]}
+sb180	verdict	v: above(semver("18446744073709551616.0.0"))	v: semver("1.0.0-rc.1")	{"verdict":["invalid","incomplete","error"]}
+sb181	verdict	v: above(semver("18446744073709551616.0.0"))	v: semver("1.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb182	verdict	v: above(semver("18446744073709551616.0.0"))	v: semver("1.0.0+a")	{"verdict":["invalid","incomplete","error"]}
+sb183	verdict	v: above(semver("18446744073709551616.0.0"))	v: semver("1.0.0+b")	{"verdict":["invalid","incomplete","error"]}
+sb184	verdict	v: above(semver("18446744073709551616.0.0"))	v: semver("1.5.0")	{"verdict":["invalid","incomplete","error"]}
+sb185	verdict	v: above(semver("18446744073709551616.0.0"))	v: semver("2.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb186	verdict	v: above(semver("18446744073709551616.0.0"))	v: semver("18446744073709551616.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb187	verdict	v: above(semver("18446744073709551616.0.0"))	v: semver("18446744073709551617.0.0")	{"verdict":"valid"}
+sb188	verdict	v: above(semver("18446744073709551616.0.0"))	v: "1.0.0"	{"verdict":["invalid","incomplete","error"]}
+sb189	verdict	v: above(semver("18446744073709551616.0.0"))	v: 1	{"verdict":["invalid","incomplete","error"]}
+sb190	verdict	v: max(semver("1.0.0"))	v: semver("1.9.0")	{"verdict":["invalid","incomplete","error"]}
+sb191	verdict	v: max(semver("1.0.0"))	v: semver("1.10.0")	{"verdict":["invalid","incomplete","error"]}
+sb192	verdict	v: max(semver("1.0.0"))	v: semver("1.0.0-alpha")	{"verdict":"valid"}
+sb193	verdict	v: max(semver("1.0.0"))	v: semver("1.0.0-alpha.1")	{"verdict":"valid"}
+sb194	verdict	v: max(semver("1.0.0"))	v: semver("1.0.0-alpha.beta")	{"verdict":"valid"}
+sb195	verdict	v: max(semver("1.0.0"))	v: semver("1.0.0-Beta")	{"verdict":"valid"}
+sb196	verdict	v: max(semver("1.0.0"))	v: semver("1.0.0-beta")	{"verdict":"valid"}
+sb197	verdict	v: max(semver("1.0.0"))	v: semver("1.0.0-beta.2")	{"verdict":"valid"}
+sb198	verdict	v: max(semver("1.0.0"))	v: semver("1.0.0-beta.11")	{"verdict":"valid"}
+sb199	verdict	v: max(semver("1.0.0"))	v: semver("1.0.0-rc.1")	{"verdict":"valid"}
+sb200	verdict	v: max(semver("1.0.0"))	v: semver("1.0.0")	{"verdict":"valid"}
+sb201	verdict	v: max(semver("1.0.0"))	v: semver("1.0.0+a")	{"verdict":"valid"}
+sb202	verdict	v: max(semver("1.0.0"))	v: semver("1.0.0+b")	{"verdict":"valid"}
+sb203	verdict	v: max(semver("1.0.0"))	v: semver("1.5.0")	{"verdict":["invalid","incomplete","error"]}
+sb204	verdict	v: max(semver("1.0.0"))	v: semver("2.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb205	verdict	v: max(semver("1.0.0"))	v: semver("18446744073709551616.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb206	verdict	v: max(semver("1.0.0"))	v: semver("18446744073709551617.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb207	verdict	v: max(semver("1.0.0"))	v: "1.0.0"	{"verdict":["invalid","incomplete","error"]}
+sb208	verdict	v: max(semver("1.0.0"))	v: 1	{"verdict":["invalid","incomplete","error"]}
+sb209	verdict	v: above(semver("1.0.0+a"))	v: semver("1.9.0")	{"verdict":"valid"}
+sb210	verdict	v: above(semver("1.0.0+a"))	v: semver("1.10.0")	{"verdict":"valid"}
+sb211	verdict	v: above(semver("1.0.0+a"))	v: semver("1.0.0-alpha")	{"verdict":["invalid","incomplete","error"]}
+sb212	verdict	v: above(semver("1.0.0+a"))	v: semver("1.0.0-alpha.1")	{"verdict":["invalid","incomplete","error"]}
+sb213	verdict	v: above(semver("1.0.0+a"))	v: semver("1.0.0-alpha.beta")	{"verdict":["invalid","incomplete","error"]}
+sb214	verdict	v: above(semver("1.0.0+a"))	v: semver("1.0.0-Beta")	{"verdict":["invalid","incomplete","error"]}
+sb215	verdict	v: above(semver("1.0.0+a"))	v: semver("1.0.0-beta")	{"verdict":["invalid","incomplete","error"]}
+sb216	verdict	v: above(semver("1.0.0+a"))	v: semver("1.0.0-beta.2")	{"verdict":["invalid","incomplete","error"]}
+sb217	verdict	v: above(semver("1.0.0+a"))	v: semver("1.0.0-beta.11")	{"verdict":["invalid","incomplete","error"]}
+sb218	verdict	v: above(semver("1.0.0+a"))	v: semver("1.0.0-rc.1")	{"verdict":["invalid","incomplete","error"]}
+sb219	verdict	v: above(semver("1.0.0+a"))	v: semver("1.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb220	verdict	v: above(semver("1.0.0+a"))	v: semver("1.0.0+a")	{"verdict":["invalid","incomplete","error"]}
+sb221	verdict	v: above(semver("1.0.0+a"))	v: semver("1.0.0+b")	{"verdict":["invalid","incomplete","error"]}
+sb222	verdict	v: above(semver("1.0.0+a"))	v: semver("1.5.0")	{"verdict":"valid"}
+sb223	verdict	v: above(semver("1.0.0+a"))	v: semver("2.0.0")	{"verdict":"valid"}
+sb224	verdict	v: above(semver("1.0.0+a"))	v: semver("18446744073709551616.0.0")	{"verdict":"valid"}
+sb225	verdict	v: above(semver("1.0.0+a"))	v: semver("18446744073709551617.0.0")	{"verdict":"valid"}
+sb226	verdict	v: above(semver("1.0.0+a"))	v: "1.0.0"	{"verdict":["invalid","incomplete","error"]}
+sb227	verdict	v: above(semver("1.0.0+a"))	v: 1	{"verdict":["invalid","incomplete","error"]}
+sb228	verdict	v: neq(semver("1.0.0+a"))	v: semver("1.9.0")	{"verdict":"valid"}
+sb229	verdict	v: neq(semver("1.0.0+a"))	v: semver("1.10.0")	{"verdict":"valid"}
+sb230	verdict	v: neq(semver("1.0.0+a"))	v: semver("1.0.0-alpha")	{"verdict":"valid"}
+sb231	verdict	v: neq(semver("1.0.0+a"))	v: semver("1.0.0-alpha.1")	{"verdict":"valid"}
+sb232	verdict	v: neq(semver("1.0.0+a"))	v: semver("1.0.0-alpha.beta")	{"verdict":"valid"}
+sb233	verdict	v: neq(semver("1.0.0+a"))	v: semver("1.0.0-Beta")	{"verdict":"valid"}
+sb234	verdict	v: neq(semver("1.0.0+a"))	v: semver("1.0.0-beta")	{"verdict":"valid"}
+sb235	verdict	v: neq(semver("1.0.0+a"))	v: semver("1.0.0-beta.2")	{"verdict":"valid"}
+sb236	verdict	v: neq(semver("1.0.0+a"))	v: semver("1.0.0-beta.11")	{"verdict":"valid"}
+sb237	verdict	v: neq(semver("1.0.0+a"))	v: semver("1.0.0-rc.1")	{"verdict":"valid"}
+sb238	verdict	v: neq(semver("1.0.0+a"))	v: semver("1.0.0")	{"verdict":"valid"}
+sb239	verdict	v: neq(semver("1.0.0+a"))	v: semver("1.0.0+a")	{"verdict":["invalid","incomplete","error"]}
+sb240	verdict	v: neq(semver("1.0.0+a"))	v: semver("1.0.0+b")	{"verdict":"valid"}
+sb241	verdict	v: neq(semver("1.0.0+a"))	v: semver("1.5.0")	{"verdict":"valid"}
+sb242	verdict	v: neq(semver("1.0.0+a"))	v: semver("2.0.0")	{"verdict":"valid"}
+sb243	verdict	v: neq(semver("1.0.0+a"))	v: semver("18446744073709551616.0.0")	{"verdict":"valid"}
+sb244	verdict	v: neq(semver("1.0.0+a"))	v: semver("18446744073709551617.0.0")	{"verdict":"valid"}
+sb245	verdict	v: neq(semver("1.0.0+a"))	v: "1.0.0"	{"verdict":["invalid","incomplete","error"]}
+sb246	verdict	v: neq(semver("1.0.0+a"))	v: 1	{"verdict":["invalid","incomplete","error"]}
+sb247	verdict	v: (min(semver("1.0.0"))) & (min(semver("2.0.0")))	v: semver("1.9.0")	{"verdict":["invalid","incomplete","error"]}
+sb248	verdict	v: (min(semver("1.0.0"))) & (min(semver("2.0.0")))	v: semver("1.10.0")	{"verdict":["invalid","incomplete","error"]}
+sb249	verdict	v: (min(semver("1.0.0"))) & (min(semver("2.0.0")))	v: semver("1.0.0-alpha")	{"verdict":["invalid","incomplete","error"]}
+sb250	verdict	v: (min(semver("1.0.0"))) & (min(semver("2.0.0")))	v: semver("1.0.0-alpha.1")	{"verdict":["invalid","incomplete","error"]}
+sb251	verdict	v: (min(semver("1.0.0"))) & (min(semver("2.0.0")))	v: semver("1.0.0-alpha.beta")	{"verdict":["invalid","incomplete","error"]}
+sb252	verdict	v: (min(semver("1.0.0"))) & (min(semver("2.0.0")))	v: semver("1.0.0-Beta")	{"verdict":["invalid","incomplete","error"]}
+sb253	verdict	v: (min(semver("1.0.0"))) & (min(semver("2.0.0")))	v: semver("1.0.0-beta")	{"verdict":["invalid","incomplete","error"]}
+sb254	verdict	v: (min(semver("1.0.0"))) & (min(semver("2.0.0")))	v: semver("1.0.0-beta.2")	{"verdict":["invalid","incomplete","error"]}
+sb255	verdict	v: (min(semver("1.0.0"))) & (min(semver("2.0.0")))	v: semver("1.0.0-beta.11")	{"verdict":["invalid","incomplete","error"]}
+sb256	verdict	v: (min(semver("1.0.0"))) & (min(semver("2.0.0")))	v: semver("1.0.0-rc.1")	{"verdict":["invalid","incomplete","error"]}
+sb257	verdict	v: (min(semver("1.0.0"))) & (min(semver("2.0.0")))	v: semver("1.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb258	verdict	v: (min(semver("1.0.0"))) & (min(semver("2.0.0")))	v: semver("1.0.0+a")	{"verdict":["invalid","incomplete","error"]}
+sb259	verdict	v: (min(semver("1.0.0"))) & (min(semver("2.0.0")))	v: semver("1.0.0+b")	{"verdict":["invalid","incomplete","error"]}
+sb260	verdict	v: (min(semver("1.0.0"))) & (min(semver("2.0.0")))	v: semver("1.5.0")	{"verdict":["invalid","incomplete","error"]}
+sb261	verdict	v: (min(semver("1.0.0"))) & (min(semver("2.0.0")))	v: semver("2.0.0")	{"verdict":"valid"}
+sb262	verdict	v: (min(semver("1.0.0"))) & (min(semver("2.0.0")))	v: semver("18446744073709551616.0.0")	{"verdict":"valid"}
+sb263	verdict	v: (min(semver("1.0.0"))) & (min(semver("2.0.0")))	v: semver("18446744073709551617.0.0")	{"verdict":"valid"}
+sb264	verdict	v: (min(semver("1.0.0"))) & (min(semver("2.0.0")))	v: "1.0.0"	{"verdict":["invalid","incomplete","error"]}
+sb265	verdict	v: (min(semver("1.0.0"))) & (min(semver("2.0.0")))	v: 1	{"verdict":["invalid","incomplete","error"]}
+sb266	verdict	v: (min(semver("1.0.0+a"))) & (min(semver("1.0.0+b")))	v: semver("1.9.0")	{"verdict":"valid"}
+sb267	verdict	v: (min(semver("1.0.0+a"))) & (min(semver("1.0.0+b")))	v: semver("1.10.0")	{"verdict":"valid"}
+sb268	verdict	v: (min(semver("1.0.0+a"))) & (min(semver("1.0.0+b")))	v: semver("1.0.0-alpha")	{"verdict":["invalid","incomplete","error"]}
+sb269	verdict	v: (min(semver("1.0.0+a"))) & (min(semver("1.0.0+b")))	v: semver("1.0.0-alpha.1")	{"verdict":["invalid","incomplete","error"]}
+sb270	verdict	v: (min(semver("1.0.0+a"))) & (min(semver("1.0.0+b")))	v: semver("1.0.0-alpha.beta")	{"verdict":["invalid","incomplete","error"]}
+sb271	verdict	v: (min(semver("1.0.0+a"))) & (min(semver("1.0.0+b")))	v: semver("1.0.0-Beta")	{"verdict":["invalid","incomplete","error"]}
+sb272	verdict	v: (min(semver("1.0.0+a"))) & (min(semver("1.0.0+b")))	v: semver("1.0.0-beta")	{"verdict":["invalid","incomplete","error"]}
+sb273	verdict	v: (min(semver("1.0.0+a"))) & (min(semver("1.0.0+b")))	v: semver("1.0.0-beta.2")	{"verdict":["invalid","incomplete","error"]}
+sb274	verdict	v: (min(semver("1.0.0+a"))) & (min(semver("1.0.0+b")))	v: semver("1.0.0-beta.11")	{"verdict":["invalid","incomplete","error"]}
+sb275	verdict	v: (min(semver("1.0.0+a"))) & (min(semver("1.0.0+b")))	v: semver("1.0.0-rc.1")	{"verdict":["invalid","incomplete","error"]}
+sb276	verdict	v: (min(semver("1.0.0+a"))) & (min(semver("1.0.0+b")))	v: semver("1.0.0")	{"verdict":"valid"}
+sb277	verdict	v: (min(semver("1.0.0+a"))) & (min(semver("1.0.0+b")))	v: semver("1.0.0+a")	{"verdict":"valid"}
+sb278	verdict	v: (min(semver("1.0.0+a"))) & (min(semver("1.0.0+b")))	v: semver("1.0.0+b")	{"verdict":"valid"}
+sb279	verdict	v: (min(semver("1.0.0+a"))) & (min(semver("1.0.0+b")))	v: semver("1.5.0")	{"verdict":"valid"}
+sb280	verdict	v: (min(semver("1.0.0+a"))) & (min(semver("1.0.0+b")))	v: semver("2.0.0")	{"verdict":"valid"}
+sb281	verdict	v: (min(semver("1.0.0+a"))) & (min(semver("1.0.0+b")))	v: semver("18446744073709551616.0.0")	{"verdict":"valid"}
+sb282	verdict	v: (min(semver("1.0.0+a"))) & (min(semver("1.0.0+b")))	v: semver("18446744073709551617.0.0")	{"verdict":"valid"}
+sb283	verdict	v: (min(semver("1.0.0+a"))) & (min(semver("1.0.0+b")))	v: "1.0.0"	{"verdict":["invalid","incomplete","error"]}
+sb284	verdict	v: (min(semver("1.0.0+a"))) & (min(semver("1.0.0+b")))	v: 1	{"verdict":["invalid","incomplete","error"]}
+sb285	verdict	v: (min(semver("1.0.0"))) & (max(semver("1.0.0+x")))	v: semver("1.9.0")	{"verdict":["invalid","incomplete","error"]}
+sb286	verdict	v: (min(semver("1.0.0"))) & (max(semver("1.0.0+x")))	v: semver("1.10.0")	{"verdict":["invalid","incomplete","error"]}
+sb287	verdict	v: (min(semver("1.0.0"))) & (max(semver("1.0.0+x")))	v: semver("1.0.0-alpha")	{"verdict":["invalid","incomplete","error"]}
+sb288	verdict	v: (min(semver("1.0.0"))) & (max(semver("1.0.0+x")))	v: semver("1.0.0-alpha.1")	{"verdict":["invalid","incomplete","error"]}
+sb289	verdict	v: (min(semver("1.0.0"))) & (max(semver("1.0.0+x")))	v: semver("1.0.0-alpha.beta")	{"verdict":["invalid","incomplete","error"]}
+sb290	verdict	v: (min(semver("1.0.0"))) & (max(semver("1.0.0+x")))	v: semver("1.0.0-Beta")	{"verdict":["invalid","incomplete","error"]}
+sb291	verdict	v: (min(semver("1.0.0"))) & (max(semver("1.0.0+x")))	v: semver("1.0.0-beta")	{"verdict":["invalid","incomplete","error"]}
+sb292	verdict	v: (min(semver("1.0.0"))) & (max(semver("1.0.0+x")))	v: semver("1.0.0-beta.2")	{"verdict":["invalid","incomplete","error"]}
+sb293	verdict	v: (min(semver("1.0.0"))) & (max(semver("1.0.0+x")))	v: semver("1.0.0-beta.11")	{"verdict":["invalid","incomplete","error"]}
+sb294	verdict	v: (min(semver("1.0.0"))) & (max(semver("1.0.0+x")))	v: semver("1.0.0-rc.1")	{"verdict":["invalid","incomplete","error"]}
+sb295	verdict	v: (min(semver("1.0.0"))) & (max(semver("1.0.0+x")))	v: semver("1.0.0")	{"verdict":"valid"}
+sb296	verdict	v: (min(semver("1.0.0"))) & (max(semver("1.0.0+x")))	v: semver("1.0.0+a")	{"verdict":"valid"}
+sb297	verdict	v: (min(semver("1.0.0"))) & (max(semver("1.0.0+x")))	v: semver("1.0.0+b")	{"verdict":"valid"}
+sb298	verdict	v: (min(semver("1.0.0"))) & (max(semver("1.0.0+x")))	v: semver("1.5.0")	{"verdict":["invalid","incomplete","error"]}
+sb299	verdict	v: (min(semver("1.0.0"))) & (max(semver("1.0.0+x")))	v: semver("2.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb300	verdict	v: (min(semver("1.0.0"))) & (max(semver("1.0.0+x")))	v: semver("18446744073709551616.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb301	verdict	v: (min(semver("1.0.0"))) & (max(semver("1.0.0+x")))	v: semver("18446744073709551617.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb302	verdict	v: (min(semver("1.0.0"))) & (max(semver("1.0.0+x")))	v: "1.0.0"	{"verdict":["invalid","incomplete","error"]}
+sb303	verdict	v: (min(semver("1.0.0"))) & (max(semver("1.0.0+x")))	v: 1	{"verdict":["invalid","incomplete","error"]}
+sb304	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: semver("1.9.0")	{"verdict":["invalid","incomplete","error"]}
+sb305	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: semver("1.10.0")	{"verdict":["invalid","incomplete","error"]}
+sb306	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: semver("1.0.0-alpha")	{"verdict":["invalid","incomplete","error"]}
+sb307	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: semver("1.0.0-alpha.1")	{"verdict":["invalid","incomplete","error"]}
+sb308	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: semver("1.0.0-alpha.beta")	{"verdict":["invalid","incomplete","error"]}
+sb309	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: semver("1.0.0-Beta")	{"verdict":["invalid","incomplete","error"]}
+sb310	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: semver("1.0.0-beta")	{"verdict":["invalid","incomplete","error"]}
+sb311	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: semver("1.0.0-beta.2")	{"verdict":["invalid","incomplete","error"]}
+sb312	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: semver("1.0.0-beta.11")	{"verdict":["invalid","incomplete","error"]}
+sb313	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: semver("1.0.0-rc.1")	{"verdict":["invalid","incomplete","error"]}
+sb314	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: semver("1.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb315	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: semver("1.0.0+a")	{"verdict":["invalid","incomplete","error"]}
+sb316	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: semver("1.0.0+b")	{"verdict":["invalid","incomplete","error"]}
+sb317	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: semver("1.5.0")	{"verdict":["invalid","incomplete","error"]}
+sb318	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: semver("2.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb319	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: semver("18446744073709551616.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb320	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: semver("18446744073709551617.0.0")	{"verdict":["invalid","incomplete","error"]}
+sb321	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: "1.0.0"	{"verdict":["invalid","incomplete","error"]}
+sb322	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: 1	{"verdict":["invalid","incomplete","error"]}

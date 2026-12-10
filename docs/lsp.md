@@ -101,12 +101,12 @@ annotated with `meta()` adds the text its `title` keys hold, each in
 bold, then the text its `description` keys hold, under the kind.
 
 The kind is one word, the same in both servers: the value's own kind
-(`integer`, `float`, `string`, `boolean`, `null`, `path`, `map`,
-`list`, and so on), `type` for a kind such as `string`, `constraint`,
-`reference` for a reference not yet resolved, `recurse` for a
-recursive position, `disjunct` for alternatives, `pref` for a default,
-`function` for a call that waits on its arguments, `any`, and `error`
-for a conflict.
+(`integer`, `float`, `string`, `boolean`, `null`, `path`, `semver`,
+`map`, `list`, and so on), `type` for a kind such as `string`,
+`constraint`, `reference` for a reference not yet resolved, `recurse`
+for a recursive position, `disjunct` for alternatives, `pref` for a
+default, `function` for a call that waits on its arguments, `any`, and
+`error` for a conflict.
 
 **Go to definition** on a key answers every site that writes the key's
 path, and on a reference every site that writes the path it reads:

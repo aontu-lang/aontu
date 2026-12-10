@@ -19,8 +19,8 @@
 #
 # Every expectation was obtained by running BOTH engines and diffing.
 
-# NO ANNOTATION, OR AN OLDER ONE, IS THE BASELINE (rulings 37 and 121):
-# read as 0.76, and nothing about a value changes.
+# NO ANNOTATION, OR AN OLDER ONE, IS THE BASELINE (rulings 37, 121 and
+# 122): read as 0.77, and nothing about a value changes.
 version-none	gens	a: 1	{"a":1}
 version-baseline	gens	%aontu = { version: "0.76" }\na: 1	{"a":1}
 version-older	gens	%aontu = { version: "0.75" }\na: 1	{"a":1}

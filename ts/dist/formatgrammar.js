@@ -5,6 +5,7 @@ exports.FORMAT_STEP_MAX = void 0;
 exports.readGrammar = readGrammar;
 exports.recognise = recognise;
 exports.formatOf = formatOf;
+exports.grammarWhy = grammarWhy;
 exports.isDefinedFormat = isDefinedFormat;
 exports.hex = hex;
 // A format's grammar, read and run by aontu itself (ADR-105): RFC 5234
@@ -12,7 +13,6 @@ exports.hex = hex;
 // character of lookahead cannot decide, and a recognizer over the rest.
 // Twin of go/formatgrammar.go.
 const formatgrammars_1 = require("./formatgrammars");
-const encode_1 = require("./encode");
 const FORMAT_STEP_MAX = 1000000;
 exports.FORMAT_STEP_MAX = FORMAT_STEP_MAX;
 const NEST_MAX = 64;
@@ -682,6 +682,20 @@ function same(a, b, ci) {
 // A string that is one rule name names a format; any other is a grammar,
 // which defines a rule and so holds `=`.
 const RULE_NAME = /^[A-Za-z][A-Za-z0-9-]*$/;
+// Why the grammars, met together, refuse s, or undefined where they admit it.
+function grammarWhy(gs, s) {
+    const cps = [...s];
+    for (const g of gs) {
+        const stop = recognise(g, s);
+        if (-1 !== stop) {
+            return undefined === stop ? 'the step bound of ' + FORMAT_STEP_MAX + ' is reached' :
+                stop === cps.length ? 'the text ends too soon' :
+                    'character ' + (stop + 1) + ', ' + hex(cps[stop].codePointAt(0)) +
+                        ', is not admitted';
+        }
+    }
+    return undefined;
+}
 // A JSON Schema format is the committed grammars a string meets
 // together, or regex, which the pattern dialect decides and so has none.
 function formatOf(src) {
@@ -696,10 +710,13 @@ function formatOf(src) {
     }
     return [{ name: src, gs: texts.map((t) => readGrammar(t, true)[0]) }, undefined, undefined];
 }
-// Whether a name is one of the formats JSON Schema defines, which
-// format(name) reads without a grammar from its caller. The encodings
-// are committed too, and JSON Schema defines none of them.
+// The formats JSON Schema defines, which format(name) reads without a
+// grammar from its caller. The encodings and semver are
+// committed too, and JSON Schema defines none of them.
+const DEFINED_FORMATS = new Set(['date-time', 'date', 'time', 'duration', 'email',
+    'idn-email', 'hostname', 'idn-hostname', 'ipv4', 'ipv6', 'uri', 'uri-reference', 'iri',
+    'iri-reference', 'uuid', 'uri-template', 'json-pointer', 'relative-json-pointer', 'regex']);
 function isDefinedFormat(name) {
-    return (formatgrammars_1.FORMAT_GRAMMARS.has(name) && !(0, encode_1.isEncodeName)(name)) || 'regex' === name;
-} /* node:coverage ignore next 12 */
+    return DEFINED_FORMATS.has(name);
+} /* node:coverage ignore next 13 */
 //# sourceMappingURL=formatgrammar.js.map

@@ -3234,3 +3234,18 @@ A build of main takes its language from VERSION, which stays 0.76.0 until 0.77 i
 Two older differences between the engines surfaced in this work and are recorded in the handover: finding 22, a held link framed at different source sites by the two engines (same error code and path, different frame), and finding 23, the two language servers reporting a parse refusal differently (TypeScript sends an uncoded diagnostic at 0:0 plus the coded one at its site; Go sends one coded diagnostic at 0:0). Fix them now?
 → Fix both (Recommended)
 ```
+
+## 2026-12-10 15:16:09 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+Five small defects turned up while building rulings 124 and 125 (handover findings 25 to 29): a view label reads the address of a path value its constraint refuses (25); TypeScript's file() takes a path value as its name, where Go refuses it (26); a default's canon drops its operand's grouping, so `x: *(1|2)` and `x: *1|2` share a canon and hash though they answer differently (27); Go writes a three-term meet inside a `+` operand nested, where TypeScript flattens and orders it, so the hashes differ (28); a rider inside a `+` operand is written twice in canon (29). How should they be handled?
+→ Fix all five (Recommended)
+Twelve older defects turned up while building ruling 125 and ST1, none held by a shared row. Nine are TypeScript/Go differences: an alias_in_path frame a column apart; a lossy_integer_literal diagnostic ("Cannot resolve value: nil" in Go); Go's canon writing `path` twice inside `neq(path(...))`; TypeScript changing a shared spread template in place; one document's vet verdict; a chain of 1100 colons (internal in TypeScript, unify_cycle in Go); sort of path values; pick by a path value; and `min("a") & unique("k")`. Three are alike in both: `x: }` framed at the document's start; `*path($.a)` exported to JSON Schema with no recorded loss; docs/trust.md naming no budget for the format reader. How should they be handled?
+→ Fix all twelve (Recommended)
+ST1 is built in both engines: `semver` is the first scalar type, and a value generates as its canonical text. As built, gen({case: "upper"}) still applies to a semver value, so `semver("1.0.0-rc.1") & gen({case: "upper"})` writes 1.0.0-RC.1, a different version that the grammar still reads. A path value refuses that option with gen_option. Should a scalar type take generation options?
+→ No options (Recommended)
+By ruling 122, LV2's table of translations stays empty until a change of meaning after 0.77, and its reading lands with its first entry. How should the rest of part 9 (language versions) go?
+→ Build LV3 to LV5 now (Recommended)
+```

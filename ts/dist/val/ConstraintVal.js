@@ -27,6 +27,7 @@ const IntegerVal_1 = require("./IntegerVal");
 const StringVal_1 = require("./StringVal");
 const err_1 = require("../err");
 const formatgrammar_1 = require("../formatgrammar");
+const scalartype_1 = require("../scalartype");
 const regex_1 = require("../regex");
 const hints_1 = require("../hints");
 const FeatureVal_1 = require("./FeatureVal");
@@ -176,17 +177,8 @@ function formatWhy(f, s) {
         const why = (0, regex_1.ecmaWhy)(s);
         return '' === why ? undefined : head + why;
     }
-    const cps = [...s];
-    for (const g of f.gs) {
-        const stop = (0, formatgrammar_1.recognise)(g, s);
-        if (-1 !== stop) {
-            return undefined === stop ? head + 'the step bound of ' + formatgrammar_1.FORMAT_STEP_MAX + ' is reached' :
-                stop === cps.length ? head + 'the text ends too soon' :
-                    head + 'character ' + (stop + 1) + ', ' + (0, formatgrammar_1.hex)(cps[stop].codePointAt(0)) +
-                        ', is not admitted';
-        }
-    }
-    return undefined;
+    const why = (0, formatgrammar_1.grammarWhy)(f.gs, s);
+    return undefined === why ? undefined : head + why;
 }
 // normaliseRe rewrites a pattern into the engine-neutral subset.
 // Returns [normalised, why]: a non-empty `why` means the pattern is
@@ -332,6 +324,13 @@ function stringLeaf(v) {
 function stringishLeaf(v) {
     return stringLeaf(v) || (true === v?.isScalar && true === v.isPath);
 }
+function leafDomain(v) {
+    return numericLeaf(v) ? 'number' : stringishLeaf(v) ? 'string' :
+        true === v?.isTyped ? v.kind.name : undefined;
+}
+function typedDomain(d) {
+    return undefined !== d && 'number' !== d && 'string' !== d;
+}
 function sameScalar(a, b) {
     if (numericLeaf(a) && numericLeaf(b)) {
         return (0, numcmp_1.towerRank)(a) === (0, numcmp_1.towerRank)(b) && 0 === (0, numcmp_1.cmpNumeric)(a, b);
@@ -342,6 +341,9 @@ function sameScalar(a, b) {
         // happens to spell it.
         return true === a?.isPath && true === b?.isPath && a.peg === b.peg;
     }
+    if (true === a?.isTyped || true === b?.isTyped) {
+        return a?.kind === b?.kind && a.peg === b.peg;
+    }
     if (stringLeaf(a) && stringLeaf(b)) {
         return a.peg === b.peg;
     }
@@ -349,7 +351,8 @@ function sameScalar(a, b) {
 }
 // Domain-aware value comparison for bounds and neq ordering.
 function cmpVal(domain, a, b) {
-    return 'number' === domain ? (0, numcmp_1.cmpNumeric)(a, b) : (0, numcmp_1.cmpCodePoints)(a.peg, b.peg);
+    return 'number' === domain ? (0, numcmp_1.cmpNumeric)(a, b) : 'string' === domain ?
+        (0, numcmp_1.cmpCodePoints)(a.peg, b.peg) : (0, scalartype_1.scalarType)(domain).order(a.peg, b.peg);
 }
 // The numeric leaf marker a concrete scalar carries, for the kind
 // narrowing check.
@@ -525,7 +528,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             }
             let domain = undefined;
             for (const a of args) {
-                const d = numericLeaf(a) ? 'number' : stringishLeaf(a) ? 'string' : undefined;
+                const d = leafDomain(a);
                 if (null == d || (null != domain && d !== domain)) {
                     return bad('invalid-arg');
                 }
@@ -594,7 +597,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             }
             return;
         }
-        const domain = numericLeaf(a) ? 'number' : stringishLeaf(a) ? 'string' : undefined;
+        const domain = leafDomain(a);
         if (null == domain) {
             return bad('invalid-arg');
         }
@@ -1067,7 +1070,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             if (true === this.emptyOk) {
                 return (0, err_1.makeNilErr)(ctx, 'empty_domain', peer, this);
             }
-            if ('number' === this.domain || true === this.nonEmpty) {
+            if ((null != this.domain && 'string' !== this.domain) || true === this.nonEmpty) {
                 return this.fail(ctx, peer);
             }
             if (true === this.pathKind) {
@@ -1080,6 +1083,19 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         }
         if (String === marker && true === this.pathKind) {
             return this.fail(ctx, peer);
+        }
+        // A scalar type has no length, members or text for other atoms to read.
+        const typed = (0, scalartype_1.scalarType)(marker);
+        if (undefined !== typed) {
+            if (typed.name === this.domain) {
+                return this;
+            }
+            if (null != this.domain || null != this.count || this.uniq ||
+                0 < this.uniqBy.length + this.contains.length) {
+                return this.fail(ctx, peer);
+            }
+            merged.domain = typed.name;
+            return this.finish(merged, ctx, peer);
         }
         if (Number === marker || String === marker) {
             const d = Number === marker ? 'number' : 'string';
@@ -1106,7 +1122,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         }
         const isLeaf = ScalarKindVal_1.Integer === marker || ScalarKindVal_1.Float === marker ||
             ScalarKindVal_1.BigInteger === marker || ScalarKindVal_1.BigDecimal === marker;
-        if (!isLeaf || 'string' === this.domain) {
+        if (!isLeaf || (null != this.domain && 'number' !== this.domain)) {
             return this.fail(ctx, peer);
         }
         if (null != this.kind && this.kind !== marker) {
@@ -1233,7 +1249,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
     // Meet with `empty()`: the residual becomes a string one, which admits
     // "" unless it has met a plain `string`.
     allowEmpty(ctx, peer) {
-        if ('number' === this.domain || null != this.kind || this.pathKind) {
+        if ((null != this.domain && 'string' !== this.domain) || null != this.kind || this.pathKind) {
             return (0, err_1.makeNilErr)(ctx, 'empty_domain', peer, this);
         }
         if ((this.emptyOk || this.nonEmpty) && 'string' === this.domain) {
@@ -1320,6 +1336,10 @@ function tighter(domain, a, b, lower) {
     if ('number' === domain && (0, numcmp_1.towerRank)(b.v) < (0, numcmp_1.towerRank)(a.v)) {
         return b;
     }
+    // Of spellings level in a type's order, canon writes the first by code point.
+    if (typedDomain(domain) && (0, numcmp_1.cmpCodePoints)(b.v.peg, a.v.peg) < 0) {
+        return b;
+    }
     return a;
 }
 // Sort excluded scalars for canon (numeric: by point then tower rank;
@@ -1329,7 +1349,7 @@ function dedupSorted(domain, neqs) {
         const c = cmpVal(domain, a, b);
         if (0 !== c)
             return c;
-        return 'number' === domain ? (0, numcmp_1.towerRank)(a) - (0, numcmp_1.towerRank)(b) : 0;
+        return 'number' === domain ? (0, numcmp_1.towerRank)(a) - (0, numcmp_1.towerRank)(b) : (0, numcmp_1.cmpCodePoints)(a.peg, b.peg);
     });
     const out = [];
     for (const n of sorted) {
@@ -1518,6 +1538,9 @@ function canonState(s) {
     else if ('number' === s.domain && null == s.lo && null == s.hi &&
         0 === s.neqs.length + multsOf(s).length) {
         parts.push('number');
+    }
+    else if (typedDomain(s.domain) && null == s.lo && null == s.hi && 0 === s.neqs.length) {
+        parts.push(s.domain);
     }
     if (null != s.lo) {
         parts.push((s.lo.open ? 'above(' : 'min(') + s.lo.v.canon + ')');
@@ -1715,8 +1738,7 @@ function plainString(s) {
     return true === s.nonEmpty && true !== s.emptyOk;
 }
 function stateRefuser(s, peer) {
-    const domainOf = numericLeaf(peer) ? 'number' :
-        stringishLeaf(peer) ? 'string' : undefined;
+    const domainOf = leafDomain(peer);
     if (null == s.domain) {
         // A residual with no domain admits any scalar its atoms can rule on.
         // A sizing atom reads no boolean or null, which have no order, length
@@ -1810,6 +1832,9 @@ function stateEmpty(s) {
         return true;
     }
     if ('string' === d && s.uniq) {
+        return true;
+    }
+    if (typedDomain(d) && (null != s.count || s.uniq || 0 < s.uniqBy.length)) {
         return true;
     }
     // An empty count residual makes the whole thing empty: no container

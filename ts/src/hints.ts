@@ -151,13 +151,14 @@ const hints: Record<string, string> = {
 
   format_unknown:
     'format() takes a grammar, or the name of one of the nineteen JSON\n' +
-    'Schema formats or of an encoding, and "{reason}" is not one of them.\n' +
+    'Schema formats, of an encoding or of semver, and\n' +
+    '"{reason}" is not one of them.\n' +
     ' \n' +
     'The names: date-time, date, time, duration, email, idn-email,\n' +
     'hostname, idn-hostname, ipv4, ipv6, uri, uri-reference, iri,\n' +
     'iri-reference, uuid, uri-template, json-pointer,\n' +
-    'relative-json-pointer and regex, and the encodings base64,\n' +
-    'base64url and hex. A string with `=` in it is a grammar, read as\n' +
+    'relative-json-pointer and regex, the encodings base64, base64url\n' +
+    'and hex, and semver. A string with `=` in it is a grammar, read as\n' +
     'abnf() reads one.',
 
   format_grammar:
@@ -253,7 +254,7 @@ const hints: Record<string, string> = {
   include_extension: 'An @\"...\" include named a file the engine does not read. THE\nEXTENSION DECIDES which of two things a file is: `.aontu` is aontu\nsource, with the whole language in it, and `.json`, `.jsonld`,\n`.jsonc`, `.json5`, `.jsonic`, `.jsc`, `.toml`, `.yaml`, `.yml` and\n`.ini` are configuration DATA, read by that format\'s own parser.\nAnything else -- and a name with no extension -- is refused rather\nthan guessed at: a guess produces a document that looks right and is\nnot.\n \nExamples:\n  a:@\"model.aontu\" -> {..}  # aontu source;\n  a:@\"server.toml\" -> {..}  # ... config data, read as TOML;\n  a:@\"notes.txt\"   -> nil   # ... but text is not a document;\n  a:@\"data\"        -> nil   # ... and neither is an unnamed kind.',
   include_operand: 'An @ include loads the source its string names, and THE STRING IS ALL\n@ TAKES: what follows it meets or joins the loaded value, so\n`@"b.aontu" | 3` is `(@"b.aontu") | 3`. Anything else straight after\n@ -- a parenthesis, a number, a map, or nothing -- is refused where it\nstands, so a path is written as the string itself.\n \nExamples:\n  a:@"b.aontu"         -> {..}  # the source b.aontu;\n  a:@"b.aontu" & {x:1} -> {..}  # ... met with what follows it;\n  a:@("b.aontu")       -> nil   # but a parenthesis is not a string;\n  a:@3                 -> nil   # ... and nor is a number.',
   version_newer: 'This file states a language version newer than this engine. A file\nnames the version of the language it is written in, as\n%aontu = { version: "x.y" }, and an engine reads a file of its own\nversion or an older one. Run the file with an engine of that version\nor later, or, if the file is written in this engine\'s language, state\nthis engine\'s version.\n \nExamples:\n  %aontu = { version: "0.75" } -> {}   # An older version is read;\n  %aontu = { version: "99.0" } -> nil  # ... a newer one is refused.',
-  version_form: 'A file states the version of the language it is written in as\n%aontu = { version: "x.y" }: a map written in the file, whose version\nis a string naming a major and a minor release. Other fields are\nallowed and ignored, and a file that states no version is read as\nversion 0.76.\n \nExamples:\n  %aontu = { version: "0.76" }   -> {}   # A minor release;\n  %aontu = { version: "0.76.1" } -> nil  # ... not a full release;\n  %aontu = { version: 0.76 }     -> nil  # ... and not a number.',
+  version_form: 'A file states the version of the language it is written in as\n%aontu = { version: "x.y" }: a map written in the file, whose version\nis a string naming a major and a minor release. Other fields are\nallowed and ignored, and a file that states no version is read as\nversion 0.77.\n \nExamples:\n  %aontu = { version: "0.77" }   -> {}   # A minor release;\n  %aontu = { version: "0.77.1" } -> nil  # ... not a full release;\n  %aontu = { version: 0.77 }     -> nil  # ... and not a number.',
 
   func_arity: 'This function was called with the wrong number of arguments:\n{func} takes {want}, but was given {got}.\n \nExamples:\n  upper(\"a\")     -> \"A\"  # One argument, which is what upper takes;\n  upper(\"a\",\"b\") -> nil  # ... so two is a mistake in the source;\n  key()          -> \"\"   # key takes none, or one level count;\n  neq(1,2,3)     -> neq  # ... and neq takes one or more exclusions.',
   func_arg: 'This argument does not fit the function\'s signature:\n \n  {sig}\n  argument {argn} (`{arg}`) was `{got}`.\n \nThe signature is the declared call surface (one line per builtin,\ntest/spec/signature.tsv); an argument slot admits a concrete value\nof its declared kind, `number` admitting every numeric leaf and\n`string` admitting a path.\n \nExamples:\n  upper("a")     -> "A"    # A string fits upper(s: string|number);\n  upper(1)       -> 1      # ... and so does a number;\n  upper(true)    -> nil    # ... but a boolean fits neither word;\n  add([1],2)     -> nil    # ... and a list is no operand.',
@@ -293,6 +294,8 @@ const hints: Record<string, string> = {
   refer_address: 'The refer() function was renamed relate(), so this code is retired and\nnothing raises it. relate() refuses a value that is not a tree address\nas rel_address, and a document that still calls refer() is refused as\nunknown_function.',
 
   path_address: 'This is not a tree address, so it cannot be a path value. An address\nis `$.a.b` from the document root, or `.b` from the sibling scope with\none more leading dot per parent step -- the grammar path() captures.\nString text with no anchor converts as RELATIVE, and a string\nconverts ONLY through the call\'s own argument.\nIn an included file a `$` capture spells the file\'s landing too, so a\nlanding key the grammar cannot spell, `"a.b": @"f.aontu"`, refuses the\ncapture: joined, the address would name another node.\n \nExamples:\n  d: path("$.services.auth") -> path($.services.auth) # A converted string;\n  d: path("auth")           -> path(.auth)  # ... anchorless text is relative;\n  d: path("a..b")           -> nil   # ... but this spells nothing;\n  d: path("$")              -> nil   # ... and the root is not addressable.',
+
+  scalar_text: 'This text is not a {type}, so the call cannot make one:\n{reason}.\n \nA scalar type is made by its call, which reads the text by the type\'s\ngrammar under grammar/format/, and only through the call: a string never\nbecomes one by a meet. A string in data is checked as a string with\nformat(), which reads the same grammar.\n \nExamples:\n  v: semver("1.2.3")      -> semver("1.2.3")       # A version;\n  v: semver("1.2.3-rc.1") -> semver("1.2.3-rc.1")  # ... a pre-release;\n  v: semver("01.2.3")     -> nil   # ... but a leading zero is refused;\n  v: semver("1.2")        -> nil   # ... and so is a missing part.',
 
   rel_unresolved: 'A relate() address names no node in this evaluation. Within one\nevaluation the document-set is fixed, so a link to nothing is an error\nrather than something to resolve later: check the spelling, or add the\nnode it was meant to reach. A relative address that climbs off the top\nof the tree lands here too.\n \nExamples:\n  p: {}\n  q: relate() & path($.p)       -> {..}  # $.p is a node;\n  q: relate() & path($.nosuch)  -> nil   # ... $.nosuch is not.',
   refer_unresolved: 'A name that has to be a node of this document names none: an endpoint\ngiven to `aontu reaches`, or the root given to a tree view. Check the\nspelling against the nodes the note lists. A link whose address names\nno node answers rel_unresolved.',
@@ -1123,6 +1126,10 @@ const codeClasses: Record<string, string> = {
   // tree address, met by path()'s capture or promotion. The same
   // class as rel_address, because it is the same mistake.
   path_address: 'parse',
+
+  // A scalar type's call (ts/src/scalartype.ts): text its grammar does
+  // not read, literal or computed, as path_address is.
+  scalar_text: 'parse',
 
   pack_data: 'parse',
   pack_key: 'parse',

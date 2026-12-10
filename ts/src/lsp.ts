@@ -751,7 +751,7 @@ const BUILTIN_FUNCS = [
   'match', 'max', 'maybe', 'meta', 'min', 'mod', 'move', 'mul', 'mulof', 'must', 'neq',
   'nof', 'nom', 'open', 'outer',
   'pack', 'parse', 'path', 'pick',
-  'pref', 'project', 'range', 're', 'relate', 'rem', 'rep', 'rest', 'slot', 'sort',
+  'pref', 'project', 'range', 're', 'relate', 'rem', 'rep', 'rest', 'semver', 'slot', 'sort',
   'split', 'sub', 'sum',
   'super', 'translate', 'type', 'unique', 'upper', 'usc', 'when',
 ]

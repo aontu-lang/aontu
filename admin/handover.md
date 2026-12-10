@@ -1,8 +1,8 @@
 # Handover: the lang refinement plan
 
 Where the work on [the lang refinement plan](../sketch/LANG-REFINEMENT-PLAN.0.md)
-stands on 2026-12-09, after part 8 landed whole and part 9 began
-with LV1, and what
+stands on 2026-12-10, after ST1 landed with its first type and rulings
+126 to 129 were made, and what
 whoever takes it on needs to know. The plan is the design: its parts,
 its rulings and its order. This note is the state of the work against
 it, what waits on whom, and what was learned building it. It is a
@@ -12,8 +12,8 @@ and the merged pull requests stay current, and this note does not.
 ## Where it stands
 
 The plan has 61 tasks. Part 5's six are deferred by ruling. Of the
-other 55, which count P0, the rulings on parts 2 to 7, 39 are done, 2
-are in progress and 14 have not started. No pull request from this
+other 55, which count P0, the rulings on parts 2 to 7, 40 are done, 4
+are in progress and 11 have not started. No pull request from this
 work is open.
 
 | Part | Done | In progress | Not started |
@@ -26,11 +26,11 @@ work is open.
 | 6, host values on the command line | HV1 to HV4 | | |
 | 7, binary types | BT1, BT2, BT4, BT5 | | BT3 |
 | 8, root path references | RP1 to RP5 | | |
-| 9, language versions | LV1 | | LV2 to LV5 |
-| 10, more scalar types | | | ST1 to ST7 |
+| 9, language versions | LV1, LV2 | | LV3 to LV5 |
+| 10, more scalar types | | ST1, ST3 | ST2, ST4 to ST7 |
 | 11, the open issues | IS1, IS2 | IS3 | |
 
-The two in progress:
+The four in progress:
 
 - **C6**, the five defects on the comprehension routes. #870, #871 and
   #754 are fixed. #850, and the half of #868 still open, are the parser
@@ -40,6 +40,14 @@ The two in progress:
   `@tabnas/expr` past 0.6.4, then the pins raised in aontu with the
   shared row, close it. The same family is behind two more findings
   below.
+- **ST1 and ST3**, a scalar type by the convention of `path()` and its
+  first type, `semver`. Built in both engines and the definition, with
+  `VERSION` at 0.77.0 by ruling 123. Ruling 128 takes a string's output
+  options away from a scalar type; the definition has it, and the
+  engines follow in the next change, which ends both tasks.
+
+LV2 is done by ruling 129: its table stays empty until a change of
+meaning after 0.77, and its reading lands with that first entry.
 
 Beside the plan, of the five input and output tasks ruled in
 [`IO-FORMATS.0.md`](../sketch/IO-FORMATS.0.md#the-rulings), the data
@@ -48,13 +56,11 @@ file operand read by its extension is done; the pins, the output flag,
 
 ## What each remaining task waits on
 
-- **Nothing, or only work that is done:** ST1, a scalar type by the
-  convention of `path()`, since LV1, #474 and #756 are built and
-  rulings 122 and 123 settle its version; and findings 22 to 24, by
-  rulings 124 and 125.
-- **Another task of the plan:** LV3 and LV4 on LV2, and LV5 on LV3;
-  ST2 to ST6 on ST1, ST7 on ST2, and BT3 on ST5. By ruling 122 LV2's
-  table is empty until a change of meaning after 0.77.
+- **Nothing, or only work that is done:** ruling 128 in the engines,
+  which ends ST1 and ST3; LV3 and LV4, by ruling 129; and findings 25
+  to 32, by rulings 126 and 127.
+- **Another task of the plan:** LV5 on LV3; ST2 and ST4 to ST6 on ST1,
+  ST7 on ST2, and BT3 on ST5.
 - **Something outside the plan:** IS3, the rest of C6 and the pins on
   the `@tabnas/expr` release. CG3 on a push from an account with the
   GitHub `workflow` scope, since it changes
@@ -71,9 +77,9 @@ file operand read by its extension is done; the pins, the output flag,
 4. **The kind under a hover.** Since LS2 both servers call `null`
    *null* and a `path(...)` value *path*, where TypeScript said
    *scalar*. Whether those two words stay is open.
-5. **Whether to file the findings below**, and the questions in the
-   last section, each settled conservatively in the building and each
-   the maintainer's to change.
+5. **Whether to file findings 1 to 21 below**, 22 to 32 being ruled,
+   and the questions in the last section, each settled conservatively
+   in the building and each the maintainer's to change.
 
 ## Found and not filed
 
@@ -287,6 +293,7 @@ Each was found on the way to something else, and none is in an issue.
    label reads the address text and not the constraint #474 holds on
    it; reading it as unresolved where the constraint refuses would end
    it. Found in the sweep of the review fixes on #1217.
+   Ruled to be fixed: ruling 126.
 26. **TypeScript's `file()` takes a path value as its name, where Go
    refuses it.** With `svc: {a: {n: "a"}}` and
    `out: file(path($.x), emit($.svc, {match: n: string body: ["line " + .n]}))`,
@@ -294,6 +301,7 @@ Each was found on the way to something else, and none is in an issue.
    not, and Go answers `invalid-arg` at `$.out`. Not about held values
    and not registered in `DIVERGENCE.md`; TypeScript reading strings
    only, as Go does, would end it. Found in the same sweep.
+   Ruled to be fixed: ruling 126.
 27. **A default's canon drops its operand's grouping**, as `+`'s did
    before ruling 124. `PrefVal`'s canon (`ts/src/val/PrefVal.ts`,
    `go/pref.go`) writes `*` before its operand's canon as it is, so
@@ -303,6 +311,7 @@ Each was found on the way to something else, and none is in an issue.
    `x: (*string) & len(3)`. Ruling 124's scan, with every infix
    operator as looser than `*`, would end it, and would change the
    canon and the hash of such a document. Found in ruling 124's sweep.
+   Ruled to be fixed: ruling 126.
 28. **The two engines write a meet of three terms inside a `+` operand
    differently.** `x: "a" + (string & re("a") & re("b"))` canons as
    `"a"+(re("a")&re("b")&string)` in TypeScript, which flattens and
@@ -311,10 +320,12 @@ Each was found on the way to something else, and none is in an issue.
    did before ruling 124, without the outer parentheses. Not
    registered in `DIVERGENCE.md`; Go writing the meet as TypeScript
    does would end it. Found in the same sweep.
+   Ruled to be fixed: ruling 126.
 29. **A rider inside a `+` operand is written twice in canon**, in both
    engines: `x: (string & gen({case: "upper"})) + "a"` canons as
    `{"x":(string&gen({"case":"upper"})&gen({"case":"upper"}))+"a"}`.
    Older than ruling 124. Found in the same sweep.
+   Ruled to be fixed: ruling 126.
 30. **Seven older defects met while fixing findings 22 and 23**, six
    of them differences between the engines, none registered in
    `DIVERGENCE.md`:
@@ -338,6 +349,31 @@ Each was found on the way to something else, and none is in an issue.
      `unify_cycle` at 2:3001 in Go;
    - and `x: }` is `elided_value` framed at the document's start, in
      both alike.
+   Ruled to be fixed: ruling 127, the colon chain as `max_depth` and
+   `x: }` framed at the `}`.
+31. **Three differences between the engines met building ST1**, none
+   held by a shared row and none registered in `DIVERGENCE.md`:
+   - `a: 1`, `b: 2` and `v: sort([path($.b), path($.a)])` sort the
+     addresses as text in TypeScript and are `sort_domain` in Go;
+   - `d: [{n: 1}]` and `v: pick($.d, path(.n))` are `pick_key` in
+     TypeScript and `invalid-arg` in Go;
+   - and `v: min("a") & unique("k")` canons as itself in TypeScript
+     and is `constraint` in Go, whose emptiness check counts a
+     `unique()` projected on the string domain (`go/constraint.go`)
+     where TypeScript's doesn't (`ts/src/val/ConstraintVal.ts`).
+   Ruled to be fixed: ruling 127.
+32. **Three things alike in both engines met building ST1:**
+   - a lone default path value, `v: *path($.a)`, exports to JSON
+     Schema as `{"default":"$.a","minLength":1,"type":"string"}` with
+     no recorded loss, where `*semver("1.2.3")` records one;
+   - `docs/trust.md` names no budget for the format reader, whose step
+     bound a `semver` read shares with `format()`;
+   - and the package resolver orders versions by a dotted numeric
+     compare with no pre-release rule (`VersionCompare` in `go/pkg.go`,
+     `versionCompare` in `ts/src/pkg.ts`), which the `semver` type's
+     precedence could replace.
+   Ruled to be fixed, the first two: ruling 127. The third is no
+   defect of what the resolver promises, and is not ruled.
 
 ## The language server, for what follows
 
@@ -724,6 +760,31 @@ plan's progress note of its task, and is the maintainer's to change.
   no frame either, siting it at the `@` changing both CLIs' frames; and
   no shared row holds the diagnostics, since Go's spec runner can't
   reach its language server, so twin tests in both ports do.
+- **ST1 and ST3, as built:** one registry of scalar types in each
+  engine, an entry each of name, grammar, canon and order
+  (`ts/src/scalartype.ts`, `go/scalartype.go`), which the call, the
+  kind, the signature gate, generation, the constraints and `sort`,
+  `least` and `greatest` read; text the grammar refuses is the new
+  code `scalar_text`, class `parse`; two values are equal by their whole
+  text, so the build counts, while the bounds and the orderings read
+  precedence and ignore it; of two bounds of equal precedence canon
+  keeps the least text by code point, and `sort`, `least` and
+  `greatest` keep the first written; `semver(semver(x))` is the value,
+  as `path(path(x))` is; the string constraints refuse a `semver`
+  value, where they read a path value's spelling; `+` and `join` read
+  its text, as they read a path's; JSON Schema writes the kind as a
+  string with a recorded loss, and `format("semver")` as
+  `x-aontu-format`; the lattice view leaves a `semver` value unplaced,
+  and placing it would move about 22 view rows and the figure; and no
+  engine writes YAML or TOML but through a template's `replace`, so
+  rows pin those bodies. The definition proves the order a total
+  preorder and a bound's admission monotone in it, nothing more, since
+  two versions apart only in their build are level; it holds both of
+  two level bounds where the engines keep one text, a choice of
+  printing its rows can't see; and its rows hold a refusal's class, the
+  engines' `test/spec/semver.tsv` the codes. `make publish` now runs
+  with `main` already at the version it names. The playground bundle
+  under `web/` is not rebuilt.
 
 ## Next
 
@@ -737,9 +798,12 @@ template is read at each member and the capture's canon in `model why`
 is fixed, both engines and the definition moving in #1200. Part 9
 began with LV1, and #474 and #756, which land before ST1, are fixed in
 both engines with the definition's rows, in #1217. By rulings 122
-and 123 the baseline is 0.77 and ST1 moves `VERSION` to 0.77.0, so ST1
-comes next, with findings 22 to 24 by rulings 124 and 125; LV2's table
-waits on the first change of meaning after 0.77.
+and 123 the baseline is 0.77 and ST1 moves `VERSION` to 0.77.0;
+findings 22 to 24 are fixed by rulings 124 and 125 (#1222, #1223); and
+ST1 and ST3, the scalar type and `semver`, are built in both engines
+and the definition. Next, by rulings 126 to 129: findings 25 to 32
+fixed, a scalar type's output options refused in the engines, and LV3
+to LV5 built against LV2's empty table; then ST2 and ST4 to ST6.
 CG3 and CG5 go once the
 maintainer supplies the scope and the access; BT3 once ST5 exists; the
 pins, and the input and output tasks after them, once the parser is

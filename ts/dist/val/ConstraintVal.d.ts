@@ -42,7 +42,7 @@ type RestAtom = {
     covers: any[];
 };
 type ConstraintState = {
-    domain?: 'number' | 'string';
+    domain?: Domain;
     kind?: any;
     lo?: Bound;
     hi?: Bound;
@@ -66,10 +66,11 @@ type ConstraintState = {
     sites?: Map<any, Site>;
 };
 declare function normaliseRe(src: string): [string, string];
+type Domain = string;
 declare class ConstraintVal extends FeatureVal {
     isConstraint: boolean;
     cjo: number;
-    domain?: 'number' | 'string';
+    domain?: Domain;
     kind?: any;
     lo?: Bound;
     hi?: Bound;

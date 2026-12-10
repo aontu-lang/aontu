@@ -138,6 +138,8 @@ import { RelateFuncVal } from './val/RelateFuncVal'
 import { AcyclicFuncVal, InverseFuncVal } from './val/GraphAtomVal'
 import { PackFuncVal } from './val/PackFuncVal'
 import { CMP_FUNCS } from './val/CmpFuncVal'
+import { TYPED_FUNCS } from './val/TypedFuncVal'
+import { SCALAR_TYPES, scalarType } from './scalartype'
 import { MaybeFuncVal } from './val/MaybeFuncVal'
 import { NomFuncVal } from './val/NomFuncVal'
 import { TranslateFuncVal } from './val/TranslateFuncVal'
@@ -767,6 +769,10 @@ help isolate the syntax error.`,
           val: (r: Rule, ctx: JsonicContext) =>
             addsite(new PathKindVal({}), r, ctx)
         },
+        ...Object.fromEntries(SCALAR_TYPES.map((t) => [t.name, {
+          val: (r: Rule, ctx: JsonicContext) =>
+            addsite(new ScalarKindVal({ peg: t }), r, ctx)
+        }])),
         'constraint': {
           val: (r: Rule, ctx: JsonicContext) =>
             addsite(new ConstraintKindVal({}), r, ctx)
@@ -961,6 +967,8 @@ help isolate the syntax error.`,
     split: SplitFuncVal,
 
     ...CMP_FUNCS,
+
+    ...TYPED_FUNCS,
 
     nom: NomFuncVal,
 
@@ -1178,10 +1186,11 @@ help isolate the syntax error.`,
 
     'func-paren': (r: Rule, ctx: JsonicContext, _op: Op, terms: any) => {
       let val = terms[1]
-      // `path` is both the type keyword and a function name, and the
-      // keyword has already been lexed as a value by the time the paren
-      // arrives.
-      const fname = true === terms[0]?.isPathKind ? 'path' : terms[0]
+      // `path` and each scalar type are both the type keyword and a
+      // function name, and the keyword has already been lexed as a value
+      // by the time the paren arrives.
+      const fname = true === terms[0]?.isPathKind ? 'path' :
+        true === terms[0]?.isScalarKind ? scalarType(terms[0].peg)?.name ?? terms[0] : terms[0]
 
       if ('' !== fname) {
         val = buildCall(r, ctx, fname, terms.slice(1))

@@ -384,6 +384,7 @@ function valKind(val: any): string {
   // NumberVal is the binary64 leaf, whose kind keyword is `float`;
   // `number` is the supertype and never labels a concrete value.
   if (val.isNumber) return 'float'
+  if (val.isTyped) return val.kind.name
   return val.constructor.name.replace(/Val$/, '').toLowerCase()
 }
 

@@ -13,6 +13,7 @@ const vet_1 = require("./vet");
 const hcanon_1 = require("./hcanon");
 const ConstraintVal_1 = require("./val/ConstraintVal");
 const ScalarKindVal_1 = require("./val/ScalarKindVal");
+const scalartype_1 = require("./scalartype");
 const PathVal_1 = require("./val/PathVal");
 const StringVal_1 = require("./val/StringVal");
 const IntegerVal_1 = require("./val/IntegerVal");
@@ -175,11 +176,15 @@ function sizesOnly(v) {
 function probes(g, s) {
     const text = [...PROBE_TEXT];
     const nums = [...PROBE_NUMBERS];
+    const typed = [];
     const ends = [];
     const rs = [g, s].filter((v) => true === v?.isConstraint);
     for (const r of rs) {
         for (const v of [r.lo?.v, r.hi?.v, ...r.neqs].filter((v) => null != v)) {
-            if ('string' === typeof v.peg) {
+            if (true === v.isTyped) {
+                typed.push(v);
+            }
+            else if ('string' === typeof v.peg) {
                 text.push(v.peg, v.peg + 'a');
             }
             else {
@@ -197,6 +202,7 @@ function probes(g, s) {
         nums.push(m, -m, 3 * m, ...ends.flatMap((e) => [Math.ceil(e / m) * m, Math.ceil(e / m) * m + m]));
     }
     const out = [...new Set(text)].map((t) => new StringVal_1.StringVal({ peg: t }));
+    out.push(...typed);
     out.push(...PROBE_PATHS.map((p) => new PathVal_1.PathVal({ peg: p })));
     for (const n of new Set(nums.filter((n) => Number.isFinite(n)))) {
         if (Number.isSafeInteger(n)) {
@@ -357,6 +363,9 @@ function subsumeNode(state, path, g0, s0) {
                 return 'yes';
             }
             if (ScalarKindVal_1.Path === g.peg && true === s.pathKind) {
+                return 'yes';
+            }
+            if (null != dom && g.peg === (0, scalartype_1.scalarType)(dom)) {
                 return 'yes';
             }
             return refute(state, path, g, s, 'the general kind does not cover the specific residual');

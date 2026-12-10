@@ -31,10 +31,11 @@ close(m?: any) : any
 open(m?: any) : any
 move(v: any) : any
 path(capture p?: path) : path
-min(n: number|string) : constraint
-max(n: number|string) : constraint
-above(n: number|string) : constraint
-below(n: number|string) : constraint
+semver(s?: string|semver) : semver
+min(n: number|string|semver) : constraint
+max(n: number|string|semver) : constraint
+above(n: number|string|semver) : constraint
+below(n: number|string|semver) : constraint
 re(text p: string) : constraint
 format(text g: string) : constraint
 len(n: number|constraint) : constraint
@@ -42,7 +43,7 @@ empty() : constraint
 key(up?: integer|biginteger) : string
 index(up?: integer|biginteger) : integer
 unique(projector k?: string) : constraint
-neq(...vals: number|string) : constraint
+neq(...vals: number|string|semver) : constraint
 mulof(n: number) : constraint
 must(trial c: any, text msg: string) : constraint
 nof(n: number|constraint, ...c: (trial any)) : constraint
@@ -70,8 +71,8 @@ div(a: number, b: number) : number
 mod(a: number, b: number) : number
 rem(a: number, b: number) : number
 sum(d: map|list) : number
-least(d: map|list) : number
-greatest(d: map|list) : number
+least(d: map|list) : number|semver
+greatest(d: map|list) : number|semver
 pick(d: map|list, projector k: string|integer) : any
 at(d: map|list, ...k: string|integer) : any
 range(n: integer|biginteger) : list
