@@ -2,7 +2,8 @@
 
 Where the work on [the lang refinement plan](../sketch/LANG-REFINEMENT-PLAN.0.md)
 stands on 2026-12-10, after ST1 landed with its first type, rulings
-126 to 133 were made, and LV3 to LV5 and ST2 were built, and what
+126 to 133 were made, and LV3 to LV5, ST2 and ruling 127 were built,
+and what
 whoever takes it on needs to know. The plan is the design: its parts,
 its rulings and its order. This note is the state of the work against
 it, what waits on whom, and what was learned building it. It is a
@@ -12,8 +13,8 @@ and the merged pull requests stay current, and this note does not.
 ## Where it stands
 
 The plan has 61 tasks. Part 5's six are deferred by ruling. Of the
-other 55, which count P0, the rulings on parts 2 to 7, 45 are done, 6
-are in progress and 4 have not started. No pull request from this
+other 55, which count P0, the rulings on parts 2 to 7, 45 are done, 7
+are in progress and 3 have not started. No pull request from this
 work is open.
 
 | Part | Done | In progress | Not started |
@@ -27,10 +28,10 @@ work is open.
 | 7, binary types | BT1, BT2, BT4, BT5 | | BT3 |
 | 8, root path references | RP1 to RP5 | | |
 | 9, language versions | LV1 to LV5 | | |
-| 10, more scalar types | ST1, ST3 | ST2, ST4 to ST6 | ST7 |
+| 10, more scalar types | ST1, ST3 | ST2, ST4 to ST7 | |
 | 11, the open issues | IS1, IS2 | IS3 | |
 
-The six in progress:
+The seven in progress:
 
 - **C6**, the five defects on the comprehension routes. #870, #871 and
   #754 are fixed. #850, and the half of #868 still open, are the parser
@@ -47,6 +48,10 @@ The six in progress:
   built together, since ST4 makes `uri` and `email` kinds, words a call
   such as `esc(s, uri)` reads as names today.
 - **ST5**, `bytes`.
+- **ST7**, the pages on the scalar types: the reference's convention,
+  a how-to on dates, times and durations, and the rows of the guide for
+  CUE users, for the five types on main; the identifiers and bytes are
+  documented by their builders.
 
 LV2 is done by ruling 129: its table stays empty until a change of
 meaning after 0.77, and its reading lands with that first entry.
@@ -58,9 +63,10 @@ file operand read by its extension is done; the pins, the output flag,
 
 ## What each remaining task waits on
 
-- **Nothing, or only work that is done:** findings 30 to 32, by ruling
-  127; ST2's definition; and ST4 to ST6.
-- **Another task of the plan:** ST7 on ST2, and BT3 on ST5.
+- **Nothing, or only work that is done:** ST2's definition, ST4 to
+  ST7, and finding 37's placement by ruling 134.
+- **Another task of the plan:** BT3 on ST5, and the definitions of ST4
+  to ST6 on their engines.
 - **Something outside the plan:** IS3, the rest of C6 and the pins on
   the `@tabnas/expr` release. CG3 on a push from an account with the
   GitHub `workflow` scope, since it changes
@@ -77,8 +83,8 @@ file operand read by its extension is done; the pins, the output flag,
 4. **The kind under a hover.** Since LS2 both servers call `null`
    *null* and a `path(...)` value *path*, where TypeScript said
    *scalar*. Whether those two words stay is open.
-5. **Whether to file findings 1 to 21 and 33 to 36 below**, 22 to 32
-   being ruled,
+5. **Whether to file findings 1 to 21, 33 to 36 and 38 to 45 below**,
+   22 to 32 and 37 being ruled,
    and the questions in the last section, each settled conservatively
    in the building and each the maintainer's to change.
 
@@ -372,8 +378,15 @@ Each was found on the way to something else, and none is in an issue.
      `unify_cycle` at 2:3001 in Go;
    - and `x: }` is `elided_value` framed at the document's start, in
      both alike.
-   Ruled to be fixed: ruling 127, the colon chain as `max_depth` and
-   `x: }` framed at the `}`.
+   Fixed: ruling 127 (#1236). The alias segment is framed at the
+   reference's start in every spelling; Go's diagnostic of a refused
+   literal names no value; Go prepares `path()` into a new list, so the
+   template reads as written and `vet` is valid; both engines meet a
+   template through a copy (`templateCopy` in
+   `ts/src/val/ConjunctVal.ts` and `go/marks.go`); a value nested past
+   the depth budget is `max_depth` before it evaluates, in both
+   (`pastDepth` in `ts/src/aontu.ts` and `go/lang.go`); and an elided
+   value is framed where its value was due, `x: }` at the `}`.
 31. **Three differences between the engines met building ST1**, none
    held by a shared row and none registered in `DIVERGENCE.md`:
    - `a: 1`, `b: 2` and `v: sort([path($.b), path($.a)])` sort the
@@ -384,7 +397,9 @@ Each was found on the way to something else, and none is in an issue.
      and is `constraint` in Go, whose emptiness check counts a
      `unique()` projected on the string domain (`go/constraint.go`)
      where TypeScript's doesn't (`ts/src/val/ConstraintVal.ts`).
-   Ruled to be fixed: ruling 127.
+   Fixed: ruling 127 (#1236); TypeScript moves to Go's answers,
+   `sort_domain`, `invalid-arg` and `constraint`, as the reference and
+   the definition say.
 32. **Three things alike in both engines met building ST1:**
    - a lone default path value, `v: *path($.a)`, exports to JSON
      Schema as `{"default":"$.a","minLength":1,"type":"string"}` with
@@ -395,8 +410,10 @@ Each was found on the way to something else, and none is in an issue.
      compare with no pre-release rule (`VersionCompare` in `go/pkg.go`,
      `versionCompare` in `ts/src/pkg.ts`), which the `semver` type's
      precedence could replace.
-   Ruled to be fixed, the first two: ruling 127. The third is no
-   defect of what the resolver promises, and is not ruled.
+   Fixed, the first two: ruling 127 (#1236); the export records
+   the loss for `*path($.a)`, and `docs/trust.md` names the step bound,
+   1000000. The third is no defect of what the resolver promises, and
+   is not ruled.
 33. **The two CLIs word a missing file differently.** Every verb that
    reads a file writes the host's own text after `cannot read <file>: `,
    so `aontu fmt missing.aontu` prints
@@ -418,6 +435,50 @@ Each was found on the way to something else, and none is in an issue.
 36. **`test/spec/cmp.tsv` says in its header that its expectations were
    taken from the canonical port**, where every row is obtained from
    both engines agreeing. Found fixing finding 26.
+37. **The two language servers place a refusal inside a loaded document
+   at that document's coordinates, applied to the open one.** Open
+   `@"./incconf.aontu"` and `b: 1`, where `incconf.aontu` holds
+   `c: 3` and `q: 1 & 2`: TypeScript ranges the `scalar_value` at 1:7,
+   by the loaded file's row and column, and Go at 0:12, by its byte
+   offset. An elided value there agreed only by chance, both framing it
+   at a map's start; framed where its value was due by ruling 127, it
+   now differs too, 1:4 against 0:8. The CLI and `vet` frame both in
+   the loaded file, alike. Placing such a refusal at the include that
+   loaded it, in both servers, which `placeOf` in `ts/src/lsp.ts` and
+   `Check` in `go/check.go` already intend for a loaded root value,
+   would end it. Ruled to be fixed so, in both servers: ruling 134.
+   Found building ruling 127.
+38. **A data key spelling a declared alias's name crashes TypeScript.**
+   `"%t": 1, %t =` is "Cannot read properties of null" in TypeScript
+   and `{"%t":1}` in Go; with `, y: %t` added, TypeScript still crashes
+   and Go frames `$.y` at 1:1. No shared row can hold it while
+   TypeScript crashes. Found building ruling 127.
+39. **An alias declaration as a list element has two paths.**
+   `a: [%t =]` is framed at `$.a.0.%t`, 1:9, in TypeScript and at
+   `$.a.0`, 1:4, in Go. Found building ruling 127.
+40. **Go frames a refused key inside a loaded document in the document
+   that loads it.** A loaded file holding `x=y: 1` is `bare_punct` at
+   `inc2.aontu:2:2` in TypeScript and at `p.aontu:1:7` in Go, whose
+   `keyRefusal` records the file but never reads it. Found building
+   ruling 127, which gave elided values their file the same way.
+41. **A repeated key whose later value is elided answers two ways.**
+   `a: 1` then `a:` is `{"a":1}` in TypeScript and `parse_unknown`,
+   with no site, in Go; through a load the two engines differ the same
+   way. `elided_value` in both would end it. Found building ruling 127.
+42. **An elided key pattern in a list is no error.** `x: [&:]` answers
+   without one in both engines, where `x: {&:}` is `elided_value`.
+   Found building ruling 127.
+43. **The depth budget's trip depends on the order of evaluation.**
+   `y: {z: $.x}` written before an `x` nested 997 deep is
+   `unify_cycle` in both engines, where the value itself is within the
+   budget; the rows of ruling 127 hold that order. Found building
+   ruling 127.
+44. **TypeScript windows a long line in an error's excerpt**, where Go
+   prints it whole. Found building ruling 127.
+45. **`docs/trust.md`'s list of the codes a budget raises names no
+   `max_depth`**, nor `alias_budget`, `module_depth`,
+   `view_rows_exceeded` or `jsonschema_budget`. Found building ruling
+   127.
 
 ## The language server, for what follows
 
@@ -564,6 +625,7 @@ say, learned on this work:
 | #1223 | findings 22 and 23 by ruling 125: a held link framed at the address it holds, and a refused document as one diagnostic in both language servers |
 | #1234 | ST1 and ST3 in both engines and the definition (decisions 137 and 138), with `VERSION` at 0.77.0 |
 | #1235 | LV3 to LV5; findings 25 to 29 by ruling 126; ruling 128; ST2 in both engines |
+| #1236 | findings 30 to 32 by ruling 127: nine differences between the engines given one answer, the depth budget held before evaluation, an elided value framed where its value was due |
 
 Outside this repository, tabnas/expr#121 is the parser fix that IS3
 waits to release.
@@ -900,6 +962,25 @@ plan's progress note of its task, and is the maintainer's to change.
   settles; and the hint of `sort_domain` names a scalar type's own
   order, having been stale since ST1. The playground bundle under `web/`
   is not rebuilt.
+- **Ruling 127, as built:** TypeScript was right for the literal's
+  diagnostic, the template's `path()` and `vet`, and Go moves; Go was
+  right for the template met in place, `sort` and `pick` of a path and
+  the emptiness of `min("a") & unique("k")`, and TypeScript moves, as
+  the reference and the definition say; a refused alias segment is
+  framed at the reference's start, the site a `no_path` takes, in every
+  spelling; a value nested more than 1000 levels below the root is
+  `max_depth` before evaluation, framed at the first such value in key
+  order, a chain of one operator counting one level, while evaluation
+  past the budget still reports `unify_cycle`, and a language server
+  places such a value inside an include at the include's `@`; an
+  elided value is framed at the token after its colon, or at the end,
+  and so are an elided spread, alias key and alias declaration; an
+  elision inside a loaded document is framed in that document, a
+  loaded file's elided key outranking the including map's own, the
+  first of two loads standing, and a map's own elided spread outranking
+  a loaded one, as TypeScript's framing by file answers; and a list's
+  elided element, `[1,,2]`, is still framed at the `[` in both, which
+  the ruling did not ask to move.
 
 ## Next
 
@@ -919,8 +1000,9 @@ ST1 and ST3, the scalar type and `semver`, are built in both engines
 and the definition (#1234). By rulings 126, 128 and 129, findings 25
 to 29 are fixed, a scalar type's output options are refused in both
 engines, and LV3 to LV5 are built against LV2's empty table, with ST2
-in both engines (#1235). Next: findings 30 to 32 by ruling 127,
-ST2's definition, ST4 to ST6, and then ST7.
+in both engines (#1235). By ruling 127, findings 30 to 32 are fixed
+in both engines (#1236). Next: ST2's definition, ST4 to ST7, and
+then BT3 and the definitions of ST4 to ST6.
 CG3 and CG5 go once the
 maintainer supplies the scope and the access; BT3 once ST5 exists; the
 pins, and the input and output tasks after them, once the parser is
