@@ -979,6 +979,9 @@ function kindOfLiteral(ctx: Ctx, path: string[], v: any): any {
     loseTextKind(ctx, path, v.kind.name)
     return { type: 'string' }
   }
+  if (true === v.isPath) {
+    loseTextKind(ctx, path, 'path')
+  }
   const t = scalarType(v)
   loseLeafKind(ctx, path, v.isBigDecimal ? 'BigDecimal' : v.isBigInteger ? 'BigInteger' :
     v.isInteger ? 'Integer' : 'number' === typeof v.peg ? 'Float' : '', t)
