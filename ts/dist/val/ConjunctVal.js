@@ -126,7 +126,7 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
                 t0 = t1;
             }
             else {
-                val = (0, unify_1.unite)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'DEF') }) : ctx, t0, t1, 'cj-peer-t0t1');
+                val = (0, unify_1.unite)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'DEF') }) : ctx, this.unheld(t0, t1, ctx), this.unheld(t1, t0, ctx), 'cj-peer-t0t1');
                 newtype = this.mark.type || val.mark.type;
                 newhide = this.mark.hide || val.mark.hide;
                 // A conjunct answer is no progress, unless it is a sizing residue
@@ -174,6 +174,11 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
         }
         (0, utility_1.explainClose)(te, out);
         return out;
+    }
+    // A rider lands on a copy of a term the meet holds, as a `+` writes it.
+    unheld(t, other, ctx) {
+        return ((0, rider_1.rides)(other) || null != other.reldecl) && this.peg.includes(t) ?
+            t.clone(ctx, { path: t.path }) : t;
     }
     // A directive's seal covers the place's own terms, not the data's (decision 44): they meet first.
     apart(peer, ctx) {

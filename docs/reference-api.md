@@ -1599,6 +1599,14 @@ the name over it and for each message that spans it.
   walks maps and lists alone. The rows from `graph-label-in-a-default`
   on of [`test/spec/view.tsv`](../test/spec/view.tsv) hold both engines
   to it.
+- **An address its constraint refuses** is no value for a field. A path
+  value can hold a constraint, and one that refuses the address the
+  path spells writes nothing. So a field that holds one is
+  `unresolved_field`, as an open field is: under
+  `owner: path($.c) & len(9)`, `--label owner` labels the node by its
+  key, since `$.c` is three characters long. The rows
+  `graph-*-held-address-*` of [`test/spec/view.tsv`](../test/spec/view.tsv)
+  hold both engines to it.
 - Exit codes: `0` rendered or lossy, `1` a `--check` mismatch or lossy
   under `--strict`, `2` usage (an unknown kind or profile, a missing
   required option, `--max-rows` exceeded), `4` error (a document that

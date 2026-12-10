@@ -8,6 +8,34 @@ each change affects.
 
 ## Unreleased
 
+### A default keeps the grouping of its operand in canon
+
+Ruling 126 of the language refinement plan, findings 25 and 27 to 29
+of its handover, in both ports. A default's canon groups an operand
+whose canon writes `&`, `|` or `+` outside its brackets and strings, as
+ruling 124 groups an operand of `+`, since every infix operator binds
+looser than the prefix `*` (`prefText` in `ts/src/val/PrefVal.ts` and
+`go/pref.go`, which the hash form and `model get` share). So
+`x: *(1|2)` writes `*(1|2)` and no longer shares a canon and a hash with
+`x: *1|2`, nor does `x: *(string & len(3))` with `x: (*string) & len(3)`.
+A default a meet has narrowed reads back as that meet, so its `&` stands
+and only a document whose canon was ambiguous gets a new canon and hash.
+Go writes a meet held in a `+` operand, or in a call that waits, flattened
+and in canon order, as TypeScript does: its meet keeps the terms it
+normalises, so `x: "a" + (string & re("a") & re("b"))` canons as
+`"a"+(re("a")&re("b")&string)` in both and the hashes agree. A rider in
+such a meet is written once: the meet gives it to a copy of the term it
+lands on and keeps the term as written, so
+`x: (string & gen({case: "upper"})) + "a"` writes one `gen(...)`, as
+`meta()`, `deprecate()` and `acyclic()` write one each. A view's label
+and group read the constraint a path value holds, so an address the
+constraint refuses leaves its node `unresolved_field`, as
+`owner: string & len(9)` does. Rows: `pref-canon-*`, `pref-hash-*`,
+`pref-hcanon-*` and `pref-query-*` of `test/spec/pref.tsv`,
+`plus-*-meet-of-three*` and `plus-*-once*` of `test/spec/plus.tsv`, and
+`graph-*-held-address-*` of `test/spec/view.tsv`; the canon of
+`edge-pref-of-disjunct` in `test/spec/edge.tsv` moves to `*(1|2)`.
+
 ### The definition holds a scalar type, and `semver`
 
 ST1 and ST3 of the language refinement plan, in the definition.

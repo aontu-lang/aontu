@@ -32,6 +32,8 @@ import { genHeld } from '../genrec'
 import { member } from './RefVal'
 import { WRAPPERS } from './FuncBaseVal'
 import { repathInstance } from './Val'
+import { grouped } from './PlusOpVal'
+import { riderText } from '../rider'
 
 
 function prefInnerPeg(v: Val): Val {
@@ -549,8 +551,7 @@ class PrefVal extends FeatureVal {
 
 
   get canon() {
-    // return this.pref instanceof Nil ? this.peg.canon : '*' + this.pref.canon
-    return '*' + canonRiders(this.peg)
+    return prefText(this, canonRiders)
   }
 
 
@@ -565,12 +566,24 @@ class PrefVal extends FeatureVal {
 
     return null == this.genrec ? val.gen(ctx) : genHeld(ctx, this)
   }
-} /* node:coverage ignore next 12 */
+}
+
+
+// An operand writing an infix operator is grouped (ruling 126); a default a
+// meet narrowed reads back as that meet, so its `&` stands, down its ranks too.
+function prefText(v: any, text: (peg: Val) => string, lent = false): string {
+  const narrowed = lent || null != v.narrowed
+  const peg: any = v.peg
+  const inner = true === peg.isPref && '' === riderText('', peg) &&
+    !peg.mark.type && !peg.mark.hide ? prefText(peg, text, narrowed) : text(peg)
+  return '*' + grouped(inner, narrowed ? '|+' : '&|+')
+} /* node:coverage ignore next 13 */
 
 
 export {
   PrefVal,
   prefInnerPeg,
+  prefText,
   strayIn,
   strictRefs,
   strictStray,

@@ -188,17 +188,21 @@ class PlusOpVal extends OpBaseVal {
 // A sum on the right is grouped too: `+` reads from the left, and
 // `1+(2+"a")` is `"12a"` where `1+2+"a"` is `"3a"`.
 function operandCanon(v: Val, right: boolean): string {
-  const text = v.canon
-  return bindsLooser(text, right) ? '(' + text + ')' : text
+  return grouped(v.canon, right ? '&|+' : '&|')
+}
+
+
+function grouped(text: string, looser: string): string {
+  return bindsLooser(text, looser) ? '(' + text + ')' : text
 }
 
 
 const EXPONENT_SIGN = /(?:^|[-+*&|])\d+(?:\.\d+)?e$/
 
 
-// Whether a canon writes `&` or `|`, or on the right `+`, outside its
-// brackets and strings.
-function bindsLooser(text: string, right: boolean): boolean {
+// Whether a canon writes an operator of `looser` outside its brackets
+// and strings.
+function bindsLooser(text: string, looser: string): boolean {
   let depth = 0
   for (let i = 0; i < text.length; i++) {
     const c = text[i]
@@ -213,8 +217,8 @@ function bindsLooser(text: string, right: boolean): boolean {
     else if (')]}'.includes(c)) {
       depth--
     }
-    else if (0 === depth && ('&' === c || '|' === c ||
-      (right && '+' === c && !EXPONENT_SIGN.test(text.slice(0, i))))) {
+    else if (0 === depth && looser.includes(c) &&
+      ('+' !== c || !EXPONENT_SIGN.test(text.slice(0, i)))) {
       return true
     }
   }
@@ -236,10 +240,11 @@ function integer(v: any, k: OpKind): bigint {
 
 function decimal(v: any, k: OpKind): Decimal {
   return 'bigdecimal' === k ? v.peg : new Decimal(integer(v, k), 0)
-} /* node:coverage ignore next 6 */
+} /* node:coverage ignore next 7 */
 
 
 export {
   PlusOpVal,
   plusText,
+  grouped,
 }

@@ -3,6 +3,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PlusOpVal = void 0;
 exports.plusText = plusText;
+exports.grouped = grouped;
 const err_1 = require("../err");
 const IntegerVal_1 = require("../val/IntegerVal");
 const NumberVal_1 = require("../val/NumberVal");
@@ -131,13 +132,15 @@ exports.PlusOpVal = PlusOpVal;
 // A sum on the right is grouped too: `+` reads from the left, and
 // `1+(2+"a")` is `"12a"` where `1+2+"a"` is `"3a"`.
 function operandCanon(v, right) {
-    const text = v.canon;
-    return bindsLooser(text, right) ? '(' + text + ')' : text;
+    return grouped(v.canon, right ? '&|+' : '&|');
+}
+function grouped(text, looser) {
+    return bindsLooser(text, looser) ? '(' + text + ')' : text;
 }
 const EXPONENT_SIGN = /(?:^|[-+*&|])\d+(?:\.\d+)?e$/;
-// Whether a canon writes `&` or `|`, or on the right `+`, outside its
-// brackets and strings.
-function bindsLooser(text, right) {
+// Whether a canon writes an operator of `looser` outside its brackets
+// and strings.
+function bindsLooser(text, looser) {
     let depth = 0;
     for (let i = 0; i < text.length; i++) {
         const c = text[i];
@@ -152,8 +155,8 @@ function bindsLooser(text, right) {
         else if (')]}'.includes(c)) {
             depth--;
         }
-        else if (0 === depth && ('&' === c || '|' === c ||
-            (right && '+' === c && !EXPONENT_SIGN.test(text.slice(0, i))))) {
+        else if (0 === depth && looser.includes(c) &&
+            ('+' !== c || !EXPONENT_SIGN.test(text.slice(0, i)))) {
             return true;
         }
     }
@@ -169,5 +172,5 @@ function integer(v, k) {
 }
 function decimal(v, k) {
     return 'bigdecimal' === k ? v.peg : new Decimal_1.Decimal(integer(v, k), 0);
-} /* node:coverage ignore next 6 */
+} /* node:coverage ignore next 7 */
 //# sourceMappingURL=PlusOpVal.js.map

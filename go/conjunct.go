@@ -193,7 +193,8 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 	slot := ctx.slot
 
 	var carried []Val
-	terms := norm(c.peg, &carried, isTop(peer))
+	c.peg = norm(c.peg, &carried, isTop(peer))
+	terms := c.peg
 
 	if dataBag(peer) && slices.ContainsFunc(terms, sealish) {
 		if alone := c.apart(terms, peer, ctx); nil != alone {
@@ -262,7 +263,7 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 			continue
 		}
 		ctx.slot = slot
-		val := unite(ctx, t0, t1)
+		val := unite(ctx, c.unheld(t0, t1), c.unheld(t1, t0))
 		_, t0dj := t0.(*DisjunctVal)
 		_, t1dj := t1.(*DisjunctVal)
 		_, _, residue := sizingResidue(val)
@@ -330,6 +331,14 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		out = rideOn(ctx, out, cv, nil)
 	}
 	return out
+}
+
+// unheld: a rider lands on a copy of a term the meet holds, as a `+` writes it.
+func (c *ConjunctVal) unheld(t, other Val) Val {
+	if (rides(other) || nil != other.declRec()) && slices.Contains(c.peg, t) {
+		return clonePath(t, t.vpath())
+	}
+	return t
 }
 
 // A directive's seal covers the place's own terms, not the data's (decision 44): they meet first.

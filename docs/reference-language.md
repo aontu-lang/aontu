@@ -7708,6 +7708,14 @@ constraints, defaults, and open disjunctions. Rules:
   parentheses too, because `+` chains left to right and `1+(2+"a")` is
   `"12a"` where `1+2+"a"` is `"3a"`. So the canon reparses to the value
   it came from, and two such documents have two hashes.
+- **A default keeps the grouping of its operand.** `*` binds tighter than
+  every infix operator, so an operand whose rendering holds `&`, `|` or
+  `+` outside its brackets and strings takes parentheses: `x: *(1|2)`
+  canons as `{"x":*(1|2)}`, and `x: *1|2` as `{"x":*1|2}`. A default
+  that a meet has narrowed renders that meet without them, since the
+  text reads back as the same meet: `x: (*string) & len(3)` canons as
+  `{"x":*string&len(integer&min(3)&max(3))}`, and
+  `x: *(string & len(3))` as `{"x":*(string&len(integer&min(3)&max(3)))}`.
 - **A conjunction's terms render in one order whatever order they were
   met in**: by the rank the engine gives each kind of term, and terms of
   one rank in code-point order of their rendering. `number & match(…)`

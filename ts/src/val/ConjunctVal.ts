@@ -184,7 +184,8 @@ class ConjunctVal extends JunctionVal {
 
 
       else {
-        val = unite(te ? ctx.clone({ explain: ec(te, 'DEF') }) : ctx, t0, t1, 'cj-peer-t0t1')
+        val = unite(te ? ctx.clone({ explain: ec(te, 'DEF') }) : ctx,
+          this.unheld(t0, t1, ctx), this.unheld(t1, t0, ctx), 'cj-peer-t0t1')
         newtype = this.mark.type || val.mark.type
         newhide = this.mark.hide || val.mark.hide
 
@@ -242,6 +243,13 @@ class ConjunctVal extends JunctionVal {
     explainClose(te, out)
 
     return out
+  }
+
+
+  // A rider lands on a copy of a term the meet holds, as a `+` writes it.
+  private unheld(t: Val, other: any, ctx: AontuContext): Val {
+    return (rides(other) || null != other.reldecl) && this.peg.includes(t) ?
+      t.clone(ctx, { path: t.path }) : t
   }
 
 
