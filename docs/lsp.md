@@ -51,7 +51,8 @@ The server provides these features:
   across the document and the files it includes under the workspace
   root, or a refusal that names the site no edit of text can keep true.
 - **Code actions**: a quick fix that removes an entry `aontu trim
-  --check` reports, one whose removal changes nothing.
+  --check` reports, one whose removal changes nothing, and one that
+  writes in quotes a name a call was given as a kind.
 - **Signature help**: the parameters of the function being called.
 - **Formatting**: the document as `aontu fmt` writes it.
 
@@ -102,11 +103,12 @@ bold, then the text its `description` keys hold, under the kind.
 
 The kind is one word, the same in both servers: the value's own kind
 (`integer`, `float`, `string`, `boolean`, `null`, `path`, `semver`,
-`date`, `time`, `datetime`, `duration`, `bytes`, `map`, `list`, and so
-on), `type` for a kind such as `string`, `constraint`, `reference` for
-a reference not yet resolved, `recurse` for a recursive position,
-`disjunct` for alternatives, `pref` for a default, `function` for a
-call that waits on its arguments, `any`, and `error` for a conflict.
+`date`, `time`, `datetime`, `duration`, `uuid`, `uri`, `ipv4`, `ipv6`,
+`email`, `bytes`, `map`, `list`, and so on), `type` for a kind such as
+`string`, `constraint`, `reference` for a reference not yet resolved,
+`recurse` for a recursive position, `disjunct` for alternatives, `pref`
+for a default, `function` for a call that waits on its arguments,
+`any`, and `error` for a conflict.
 
 **Go to definition** on a key answers every site that writes the key's
 path, and on a reference every site that writes the path it reads:
@@ -231,10 +233,10 @@ the key is also written as api.port at 2:16, through the reference at
 2:6`. The line and the character are counted from 1, and a site in
 another file is preceded by the file's path.
 
-**Code actions** offer one repair, the one whose edit is already
-decided: removing an entry that `aontu trim --check` reports, an entry
-whose removal leaves what the document unifies to unchanged. Others
-follow as findings gain repairs. The action is a quick fix titled
+**Code actions** offer two repairs, each one whose edit is already
+decided. Others follow as findings gain repairs. The first removes an
+entry that `aontu trim --check` reports, an entry whose removal leaves
+what the document unifies to unchanged. The action is a quick fix titled
 `Remove $.a.b, which changes nothing`, offered where the requested
 range meets the entry, an empty range at a position inside it
 included, and its edit deletes every place the document writes the
@@ -246,6 +248,17 @@ what trim finds, so there is none to attach it to. It is not offered
 where a place that writes the entry is not found as written, is in an
 included file, or shares its spelling with another path, nor where the
 text without the entry would unify to something else.
+
+The second writes a name in quotes where a call that takes a name is
+given the kind the name spells, which the call refuses as `name_kind`:
+`esc(s, uri)` becomes `esc(s, "uri")`. The action is a quick fix titled
+`Write the name "uri" in quotes`, offered where the requested range
+meets the call, from its name to its closing parenthesis, so the
+diagnostic the servers publish for the refusal meets it, and its edit
+writes the word in quotes. It is offered where the kind is written bare
+in the call, an `emit` template written in the call included, and not
+for a kind in parentheses, a kind read through a reference, or a call
+in an included file.
 
 
 ## Architecture: library vs. server

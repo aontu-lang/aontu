@@ -30,7 +30,7 @@ function addr(path) {
     return '$' + path.map((seg) => '.' + seg).join('');
 }
 function scalar(v) {
-    return (true === v?.isScalar && 'string' === typeof v.peg) ? v.peg : undefined;
+    return true === v?.isString ? v.peg : undefined;
 }
 function fileName(v) {
     if (true !== v?.isMap) {

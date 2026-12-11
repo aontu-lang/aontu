@@ -11,7 +11,7 @@ import {
 } from '../ctx'
 
 import { makeNilErr } from '../err'
-import { SCALAR_TYPES, readScalar } from '../scalartype'
+import { SCALAR_TYPES, article, readScalar } from '../scalartype'
 import type { ScalarType } from '../scalartype'
 
 import { FuncBaseVal } from './FuncBaseVal'
@@ -67,7 +67,7 @@ class TypedFuncVal extends FuncBaseVal {
     const [text, why] = readScalar(this.stype, arg.peg, name?.peg)
     return this.place(undefined === text ?
       makeNilErr(ctx, 'scalar_text', this, arg, undefined,
-        { type: this.stype.name, reason: why as string }) :
+        { a: article(this.stype.name), type: this.stype.name, reason: why as string }) :
       new TypedVal({ peg: text, kind: this.stype }, ctx))
   }
 

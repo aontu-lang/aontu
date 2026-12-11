@@ -209,6 +209,16 @@ func-lower-map-arg	errc	a:lower({})	func_arg
 func-call-on-call	errc	a:f(1)(2)	unknown_function
 func-call-on-group	errc	a:(1)(2)	unknown_function
 func-call-on-known-call	errc	a:upper("x")(2)	unknown_function
+# A grouping paren around `path` or a scalar type's keyword keeps the
+# kind, where Go read it as a call with no argument and canon wrote
+# `esc(.s,uri())`. A paren with a value before it is a call, on the
+# keyword grouped or not, and on any other value it is refused.
+func-group-type-keyword	canon	t:{&:{v:esc(.s,(uri))}}	{"t":{&:{"v":esc(.s,uri)}}}
+func-group-kind-keywords	canon	t:{&:{v:[(path),(semver),(date),((email))]}}	{"t":{&:{"v":[path,semver,date,email]}}}
+func-group-kind-keyword-meets	gen	a:(uri) & uri("HTTP://A.example/")	{"a":"http://a.example/"}
+func-call-on-group-type-arg	gen	a:(ipv4)("192.0.2.1")	{"a":"192.0.2.1"}
+func-call-on-group-kind	errc	a:(map)()	unknown_function
+func-call-on-group-empty	errc	a:(1)()	unknown_function
 # --- an unknown call inside a trial (#870, decision 77) ---
 # A call to no built-in, or with the wrong count, is decided as the
 # document is read, so it is refused wherever it stands. In a trial's

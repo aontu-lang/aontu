@@ -1,0 +1,78 @@
+# A NAME THAT IS ALSO A KIND IS WRITTEN IN QUOTES (ST6). A bare word that
+# is a kind -- a scalar kind, a scalar type's kind, `map`, `list`,
+# `constraint` or `any` -- is the kind wherever a value is written, in
+# every file whatever version it states (ruling 122). So where a call
+# takes a name, a kind whose word, quoted, is a name the call takes is
+# refused as `name_kind`, whose hint says to write the name in quotes.
+#
+# The names are an escape convention (the variant of `esc` and `usc`, and
+# an `emit` template's `esc`), a format (`format`), and a key (the key of
+# `pick`, `sort` and `unique`, the relation `inverse` mirrors, and each
+# key after the first argument of `at`). A kind that is no name the call
+# takes keeps the refusal it had, and a bare word that is no kind is
+# still a name. `aontu upgrade` rewrites no bare word (upgrade.tsv).
+#
+# Every expectation is the answer both engines gave, and agreed on, over
+# these rows (AGENTS.md).
+#
+# Columns: name<TAB>mode<TAB>src<TAB>expect, and for relation rows the
+# report as the relations verb writes it.
+
+# --- An escape convention ----------------------------------------------
+esc-kind	errc	x: esc("a b", uri)	name_kind
+esc-quoted	gens	x: esc("a b", "uri")	{"x":"a%20b"}
+usc-kind	errc	x: usc("a%20b", uri)	name_kind
+usc-quoted	gens	x: usc("a%20b", "uri")	{"x":"a b"}
+esc-kind-call	errc	x: esc("a b", uri())	name_kind
+esc-kind-by-reference	errc	k: uri\nx: esc("a b", $.k)	name_kind
+esc-name-by-reference	gens	k: "uri"\nx: esc("a b", $.k)	{"k":"uri","x":"a%20b"}
+esc-kind-in-an-older-file	errc	%aontu = { version: "0.1" }\nx: esc("a b", uri)	name_kind
+esc-word-no-kind	gens	x: esc("<a>", xml)	{"x":"&lt;a&gt;"}
+esc-kind-no-convention	errc	x: esc("a", string)	func_arg
+esc-container-kind	errc	x: esc("a", map)	esc_variant
+esc-any	errc	x: esc("a", any)	esc_variant
+emit-esc-kind	errc	o: emit([{t: "a b"}], {match: {}, esc: uri, replace: {T: .t}, body: ["T"]})	name_kind
+emit-esc-quoted	gens	o: emit([{t: "a b"}], {match: {}, esc: "uri", replace: {T: .t}, body: ["T"]})	{"o":["a%20b"]}
+emit-esc-word-no-kind	gens	o: emit([{t: "a<b"}], {match: {}, esc: xml, replace: {T: .t}, body: ["T"]})	{"o":["a&lt;b"]}
+
+# --- A format ----------------------------------------------------------
+format-kind-semver	errc	v: "1.2.3" & format(semver)	name_kind
+format-kind-uri	errc	v: "https://example.com/" & format(uri)	name_kind
+format-kind-ipv4	errc	v: "192.0.2.1" & format(ipv4)	name_kind
+format-kind-email	errc	v: "joe@example.com" & format(email)	name_kind
+format-kind-call	errc	v: "1.2.3" & format(semver())	name_kind
+format-quoted	gens	v: "joe@example.com" & format("email")	{"v":"joe@example.com"}
+format-word-no-kind	gens	v: "YQ==" & format(base64)	{"v":"YQ=="}
+format-word-date-time	gens	v: "2026-01-01T00:00:00Z" & format(date-time)	{"v":"2026-01-01T00:00:00Z"}
+format-kind-no-format	errc	v: "a" & format(string)	invalid-arg
+format-datetime-kind	errc	v: "2026-01-01T00:00:00Z" & format(datetime)	invalid-arg
+format-container-kind	errc	v: "a" & format(map)	invalid-arg
+
+# --- A key -------------------------------------------------------------
+pick-kind	errc	x: pick([{date: 1}], date)	name_kind
+pick-quoted	gens	x: pick([{date: 1}], "date")	{"x":[1]}
+pick-scalar-kind	errc	x: pick([{string: 1}], string)	name_kind
+pick-path-kind	errc	x: pick([{path: 1}], path)	name_kind
+pick-map-kind	errc	x: pick([{map: 1}], map)	name_kind
+pick-list-kind	errc	x: pick([{list: 1}], list)	name_kind
+pick-constraint-kind	errc	x: pick([{constraint: 1}], constraint)	name_kind
+pick-any	errc	x: pick([{any: 1}], any)	name_kind
+pick-nil	errc	x: pick([{a: 1}], nil)	invalid-arg
+pick-word-no-kind	gens	x: pick([{name: 1}], name)	{"x":[1]}
+sort-kind	errc	x: sort([{date: 2}, {date: 1}], date)	name_kind
+sort-quoted	gens	x: sort([{date: 2}, {date: 1}], "date")	{"x":[{"date":1},{"date":2}]}
+unique-kind	errc	x: [{uri: 1}, {uri: 2}] & unique(uri)	name_kind
+unique-quoted	gens	x: [{uri: 1}, {uri: 2}] & unique("uri")	{"x":[{"uri":1},{"uri":2}]}
+inverse-kind	errc	d: relate() & inverse(email)	name_kind
+at-kind	errc	m: {email: "joe@example.com"}\nx: at($.m, email)	name_kind
+at-quoted	gens	m: {email: "joe@example.com"}\nx: at($.m, "email")	{"m":{"email":"joe@example.com"},"x":"joe@example.com"}
+at-kind-later-key	errc	m: {a: {uuid: 1}}\nx: at($.m, a, uuid)	name_kind
+at-kind-data	errc	x: at(uuid, "a")	no_path
+
+# --- Canon and the message ---------------------------------------------
+canon-quoted	canon	t: {&: {v: esc(.s, "uri")}}	{"t":{&:{"v":esc(.s,"uri")}}}
+canon-word-no-kind	canon	t: {&: {v: esc(.s, xml)}}	{"t":{&:{"v":esc(.s,"xml")}}}
+# A call that waits holds the kind, and is refused when it resolves.
+canon-kind-waits	canon	t: {&: {v: esc(.s, uri)}}	{"t":{&:{"v":esc(.s,uri)}}}
+canon-kind-resolved	errc	t: {&: {v: esc(.s, uri)}}\nt: {a: {s: "a b"}}	name_kind
+message	err	x: pick([{date: 1}], date)	A call that takes a name was given a kind.

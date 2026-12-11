@@ -36,11 +36,16 @@ date(s?: string|date) : date
 time(s?: string|time) : time
 datetime(s?: string|datetime) : datetime
 duration(s?: string|duration) : duration
+uuid(s?: string|uuid) : uuid
+uri(s?: string|uri) : uri
+ipv4(s?: string|ipv4) : ipv4
+ipv6(s?: string|ipv6) : ipv6
+email(s?: string|email) : email
 bytes(s?: string|bytes, name?: string) : bytes
-min(n: number|string|semver|date|time|datetime|duration|bytes) : constraint
-max(n: number|string|semver|date|time|datetime|duration|bytes) : constraint
-above(n: number|string|semver|date|time|datetime|duration|bytes) : constraint
-below(n: number|string|semver|date|time|datetime|duration|bytes) : constraint
+min(n: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes) : constraint
+max(n: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes) : constraint
+above(n: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes) : constraint
+below(n: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes) : constraint
 re(text p: string) : constraint
 format(text g: string) : constraint
 len(n: number|constraint) : constraint
@@ -48,7 +53,7 @@ empty() : constraint
 key(up?: integer|biginteger) : string
 index(up?: integer|biginteger) : integer
 unique(projector k?: string) : constraint
-neq(...vals: number|string|semver|date|time|datetime|duration|bytes) : constraint
+neq(...vals: number|string|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes) : constraint
 mulof(n: number) : constraint
 must(trial c: any, text msg: string) : constraint
 nof(n: number|constraint, ...c: (trial any)) : constraint
@@ -76,8 +81,8 @@ div(a: number, b: number) : number
 mod(a: number, b: number) : number
 rem(a: number, b: number) : number
 sum(d: map|list) : number
-least(d: map|list) : number|semver|date|time|datetime|duration|bytes
-greatest(d: map|list) : number|semver|date|time|datetime|duration|bytes
+least(d: map|list) : number|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes
+greatest(d: map|list) : number|semver|date|time|datetime|duration|uuid|uri|ipv4|ipv6|email|bytes
 pick(d: map|list, projector k: string|integer) : any
 at(d: map|list, ...k: string|integer) : any
 range(n: integer|biginteger) : list

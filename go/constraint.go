@@ -690,6 +690,9 @@ func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
 		sv, ok := args[0].(*ScalarVal)
 		if 1 != len(args) || !ok || sv.kind != KindString {
 			c.invalid = "invalid-arg"
+			if 1 == len(args) && namesKind("unique", 0, args[0]) {
+				c.invalid = "name_kind"
+			}
 			return c
 		}
 		c.uniqBy = []string{sv.peg.(string)}
@@ -835,6 +838,9 @@ func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
 	if "format" == atom {
 		psv, pd := orderableScalar(args[0])
 		if nil == psv || "string" != pd || KindPath == psv.kind {
+			if namesKind("format", 0, args[0]) {
+				return bad("name_kind")
+			}
 			return bad("invalid-arg")
 		}
 		src := psv.peg.(string)

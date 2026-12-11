@@ -11,10 +11,10 @@ at-field-missing-in-one	errc	svc: {a: {port: 1}, b: {}}\nports: pack($.svc, at(_
 at-field-maybe-in-one	gen	svc: {a: {port: 1}, b: {}}\nports: pack($.svc, {p: maybe(at(_, port))})	{"ports":{"a":{"p":1},"b":{}},"svc":{"a":{"port":1},"b":{}}}
 at-field-maybe-list-drops	gen	xs: [{n: 1}, {}, {n: 3}]\nout: each($.xs, maybe(at(_, n)))	{"out":[1,3],"xs":[{"n":1},{},{"n":3}]}
 # A lookup by a field of the member.
-at-lookup-field	gen	teams: {core: {email: "core@x"}, web: {email: "web@x"}}\nsvc: {a: {team: core}, b: {team: web}}\nowners: pack($.svc, at($.teams, at(_, team), email))	{"owners":{"a":"core@x","b":"web@x"},"svc":{"a":{"team":"core"},"b":{"team":"web"}},"teams":{"core":{"email":"core@x"},"web":{"email":"web@x"}}}
+at-lookup-field	gen	teams: {core: {email: "core@x"}, web: {email: "web@x"}}\nsvc: {a: {team: core}, b: {team: web}}\nowners: pack($.svc, at($.teams, at(_, team), "email"))	{"owners":{"a":"core@x","b":"web@x"},"svc":{"a":{"team":"core"},"b":{"team":"web"}},"teams":{"core":{"email":"core@x"},"web":{"email":"web@x"}}}
 at-lookup-record	gen	teams: {core: {email: "core@x", tier: 1}, web: {email: "web@x", tier: 2}}\nsvc: {a: {team: core}, b: {team: web}}\nout: pack($.svc, {owner: at($.teams, at(_, team))})	{"out":{"a":{"owner":{"email":"core@x","tier":1}},"b":{"owner":{"email":"web@x","tier":2}}},"svc":{"a":{"team":"core"},"b":{"team":"web"}},"teams":{"core":{"email":"core@x","tier":1},"web":{"email":"web@x","tier":2}}}
-at-lookup-miss	errc	teams: {core: {email: "core@x"}}\nsvc: {a: {team: core}, b: {team: ops}}\nowners: pack($.svc, at($.teams, at(_, team), email))	no_path
-at-lookup-miss-maybe	gen	teams: {core: {email: "core@x"}}\nsvc: {a: {team: core}, b: {team: ops}}\nowners: pack($.svc, {o: maybe(at($.teams, at(_, team), email))})	{"owners":{"a":{"o":"core@x"},"b":{}},"svc":{"a":{"team":"core"},"b":{"team":"ops"}},"teams":{"core":{"email":"core@x"}}}
+at-lookup-miss	errc	teams: {core: {email: "core@x"}}\nsvc: {a: {team: core}, b: {team: ops}}\nowners: pack($.svc, at($.teams, at(_, team), "email"))	no_path
+at-lookup-miss-maybe	gen	teams: {core: {email: "core@x"}}\nsvc: {a: {team: core}, b: {team: ops}}\nowners: pack($.svc, {o: maybe(at($.teams, at(_, team), "email"))})	{"owners":{"a":{"o":"core@x"},"b":{}},"svc":{"a":{"team":"core"},"b":{"team":"ops"}},"teams":{"core":{"email":"core@x"}}}
 # A condition over two fields. A bound whose argument holds `_`, as in
 # filter($.xs, {a: above(at(_, b))}), reads the member it tries, in a
 # filter pattern and in a match pattern (ruling 56); a match over the
@@ -143,7 +143,9 @@ at-key-map	errc	m: {a: 1}\nx: at($.m, {a: 1})	func_arg
 at-key-second-bad	errc	m: {a: {b: 1}}\nx: at($.m, a, false)	func_arg
 at-key-bad-message	err	m: {a: 1}\nx: at($.m, true)	argument 2 (`k`) was `true`
 at-key-path-value	errc	m: {a: 1}\nx: at($.m, path(a))	func_arg
-at-key-kind	errc	m: {a: 1}\nx: at($.m, string)	func_arg
+# A bare word that is a kind is the kind, so a key named so is
+# written in quotes (ST6).
+at-key-kind	errc	m: {a: 1}\nx: at($.m, string)	name_kind
 at-key-choice	errc	m: {a: 1, b: 2}\nx: at($.m, *a | b)	func_arg
 at-key-biginteger	errc	xs: [1, 2]\nx: at($.xs, 99999999999999999999)	func_arg
 at-key-float-whole	errc	xs: [1, 2]\nx: at($.xs, 1.0)	func_arg

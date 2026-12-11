@@ -37,6 +37,12 @@ dep-canon-map-arg	canon	a:deprecate({x:1},{msg:"m"})	{"a":deprecate({"x":1},{"ms
 dep-canon-extra-dropped	canon	a:deprecate(integer,{msg:"m",extra:"zz"}) a:1	{"a":deprecate(1,{"msg":"m"})}
 dep-canon-pref	canon	a:deprecate(*1|number,{since:"3.0.0"})	{"a":deprecate(*1|number,{"since":"3.0.0"})}
 dep-canon-ref-arg	canon	b:2 a:deprecate($.b,{msg:"m"})	{"a":deprecate(2,{"msg":"m"}),"b":2}
+# A record's values are strings: a scalar type's value holds text and is
+# no string, so it is dropped as a value of any other kind is.
+dep-canon-typed-msg-dropped	canon	a:deprecate(1,{msg:semver("1.2.3")})	{"a":deprecate(1)}
+dep-canon-typed-since-dropped	canon	a:deprecate(1,{since:semver("2.0.0"),msg:"m"})	{"a":deprecate(1,{"msg":"m"})}
+dep-canon-typed-use-dropped	canon	a:deprecate(1,{use:uri("x:a")})	{"a":deprecate(1)}
+dep-canon-number-dropped	canon	a:deprecate(1,{msg:1})	{"a":deprecate(1)}
 #
 # Generation is unchanged: the mark never reaches the output.
 dep-gen-transparent	gen	a:deprecate(*8080|integer,{msg:"renamed",use:"$.b",since:"2.0.0"})	{"a":8080}

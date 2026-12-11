@@ -76,7 +76,7 @@ function packMembers(ctx: AontuContext, data: Val | undefined, k: Val | undefine
 
 
 function isName(v: any): boolean {
-  return true === v?.isScalar && 'string' === typeof v.peg
+  return true === v?.isString
 }
 
 

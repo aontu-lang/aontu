@@ -1,12 +1,15 @@
 "use strict";
 /* Copyright (c) 2021-2026 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.namesKind = namesKind;
 exports.restRefuse = restRefuse;
 exports.sigRefuse = sigRefuse;
 const err_1 = require("./err");
 const sig_1 = require("./sig");
 const ScalarKindVal_1 = require("./val/ScalarKindVal");
 const scalartype_1 = require("./scalartype");
+const escape_1 = require("./escape");
+const formatgrammar_1 = require("./formatgrammar");
 const SIG_KIND = new Map([
     ['string', String],
     ['number', Number],
@@ -45,6 +48,24 @@ function admits(markers, arg) {
     }
     return false;
 }
+// Whether a call takes a word as a name in a slot.
+const NAME_SLOTS = {
+    at: (i) => 0 < i,
+    esc: (i, word) => 1 === i && (0, escape_1.isEscVariant)(word),
+    usc: (i, word) => 1 === i && (0, escape_1.isEscVariant)(word),
+    format: (_i, word) => undefined !== (0, formatgrammar_1.formatOf)(word)[0],
+    pick: (i) => 1 === i,
+    sort: (i) => 1 === i,
+    unique: () => true,
+    inverse: () => true,
+};
+// A kind where the call takes its word, quoted, as a name: a bare word
+// that is a kind is the kind, never a name (`name_kind`).
+function namesKind(call, i, arg) {
+    const kind = true === arg?.isScalarKind || true === arg?.isMapKind ||
+        true === arg?.isListKind || true === arg?.isConstraintKind || true === arg?.isTop;
+    return kind && true === NAME_SLOTS[call]?.(i, arg.canon);
+}
 // The gate. Answers the func_arg refusal, or undefined to let the
 // call resolve.
 function sigRefuse(ctx, fn, args) {
@@ -75,13 +96,14 @@ function sigRefuse(ctx, fn, args) {
             (true === arg.isMap) || (true === arg.isList) ||
             (true === arg.isScalarKind);
         if (shaped && !admits(markers, arg)) {
-            return (0, err_1.makeNilErr)(ctx, 'func_arg', fn, arg, undefined, {
-                func: sig.name,
-                sig: (0, sig_1.renderSig)(sig),
-                arg: a.name,
-                argn: '' + (i + 1),
-                got: arg.canon,
-            });
+            return namesKind(sig.name, i, arg) ? (0, err_1.makeNilErr)(ctx, 'name_kind', fn, arg) :
+                (0, err_1.makeNilErr)(ctx, 'func_arg', fn, arg, undefined, {
+                    func: sig.name,
+                    sig: (0, sig_1.renderSig)(sig),
+                    arg: a.name,
+                    argn: '' + (i + 1),
+                    got: arg.canon,
+                });
         }
     }
     return undefined;
@@ -96,15 +118,16 @@ function restRefuse(ctx, fn, args) {
     for (let i = fixed; i < args.length; i++) {
         const arg = args[i];
         if (!admits(markers, arg)) {
-            return (0, err_1.makeNilErr)(ctx, 'func_arg', fn, arg, undefined, {
-                func: sig.name,
-                sig: (0, sig_1.renderSig)(sig),
-                arg: rest.name,
-                argn: '' + (i + 1),
-                got: arg.canon,
-            });
+            return namesKind(sig.name, i, arg) ? (0, err_1.makeNilErr)(ctx, 'name_kind', fn, arg) :
+                (0, err_1.makeNilErr)(ctx, 'func_arg', fn, arg, undefined, {
+                    func: sig.name,
+                    sig: (0, sig_1.renderSig)(sig),
+                    arg: rest.name,
+                    argn: '' + (i + 1),
+                    got: arg.canon,
+                });
         }
     }
     return undefined;
-} /* node:coverage ignore next 6 */
+} /* node:coverage ignore next 7 */
 //# sourceMappingURL=siggate.js.map

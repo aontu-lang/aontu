@@ -64,7 +64,7 @@ const COUNT_KEYS = {
 // A path, or a value of a scalar type, is its text at the JSON boundary,
 // and the schema cannot say which strings are values of the kind.
 function loseTextKind(ctx, path, name) {
-    lose(ctx, path, name, 'a ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
+    lose(ctx, path, name, (0, scalartype_1.article)(name) + ' ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
         ' type; the schema says "string" and admits any string here');
 }
 // A value of a scalar type is its text, in the format or the content
@@ -81,7 +81,7 @@ function typedKind(ctx, path, name) {
         loseTextKind(ctx, path, name);
         return { type: 'string' };
     }
-    lose(ctx, path, name, 'a ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
+    lose(ctx, path, name, (0, scalartype_1.article)(name) + ' ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
         ' type; the schema says "string" in the format "' + format + '", which JSON Schema ' +
         '2020-12 asserts only where a validator is asked to, so it may admit any string here');
     return { type: 'string', format };
@@ -207,8 +207,9 @@ function boundOut(ctx, path, out, b, isLo) {
     const atom = isLo ? (b.open ? 'above' : 'min') : (b.open ? 'below' : 'max');
     const v = b.v;
     if (!('number' === typeof v.peg || v.isBigInteger || v.isBigDecimal)) {
-        lose(ctx, path, atom, 'JSON Schema has no keyword for a bound on a ' + (true === v.isTyped ? v.kind.name :
-            'string') + ' (minimum and maximum take numbers only), so this bound is DROPPED ' +
+        lose(ctx, path, atom, 'JSON Schema has no keyword for a bound on ' + (true === v.isTyped ?
+            (0, scalartype_1.article)(v.kind.name) + ' ' + v.kind.name : 'a string') +
+            ' (minimum and maximum take numbers only), so this bound is DROPPED ' +
             'and the schema admits strings outside it');
         return;
     }

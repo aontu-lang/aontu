@@ -88,7 +88,7 @@ string-kind-meets-value	errc	v: string & date("2026-01-01")	no_scalar_unify
 string-meets-kind-reversed	errc	v: "2026-01-01" & date	no_scalar_unify
 format-checks-a-string	gens	v: "2024-02-29" & format("date")	{"v":"2024-02-29"}
 format-refuses-a-string	errc	v: "2026-02-29" & format("date")	parse_failed
-format-bare-word-is-the-kind	errc	v: "2026-01-01" & format(date)	invalid-arg
+format-bare-word-is-the-kind	errc	v: "2026-01-01" & format(date)	name_kind
 format-refuses-a-value	errc	v: date("2026-01-01") & format("date")	constraint
 text-pattern-refuses-a-value	errc	v: date("2026-01-01") & re("^")	constraint
 text-call-refuses-a-value	errc	v: upper(date("2026-01-01"))	func_arg

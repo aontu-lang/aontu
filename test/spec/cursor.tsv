@@ -683,3 +683,38 @@ actions-escaped-key	actions	a: { &: { "k\\"q": 1 }, m: { "k\\"q": 1 } }\n	0:0-1:
 actions-in-an-include	actions	a: { &: { port: 8080 }, m: @"__FIXTURES__/cursor_base.aontu" }\n	0:0-1:0	[]
 actions-two-paths-one-text	actions	s: { &: { k: 1 }, "a.b": { k: 1 }, a: { b: { k: 1 } } }\n	0:0-1:0	[]
 actions-an-include-it-loads	actions	a: {\n  &: { n: 5 }\n  b: {\n    n: @"__FIXTURES__/cursor_num.aontu"\n  }\n}\n	3:4	[{"edits":[{"newText":"","range":{"end":{"character":0,"line":4},"start":{"character":0,"line":3}}}],"path":["a","b","n"],"title":"Remove $.a.b.n, which changes nothing"}]
+# A kind written bare where a call takes the name it spells refuses as
+# `name_kind`, and the repair writes the name in quotes, offered where
+# the range meets the call, from its name to its closing paren: the
+# variant of `esc` and `usc` and an `emit` template's `esc`, the format
+# of `format`, the key of `pick`, `sort` and `unique`, the relation of
+# `inverse` and a key of `at`. Its `path` is where the call is written.
+actions-name-esc	actions	x: esc("a b", uri)\n	0:0-1:0	[{"edits":[{"newText":"\\"uri\\"","range":{"end":{"character":17,"line":0},"start":{"character":14,"line":0}}}],"path":["x"],"title":"Write the name \\"uri\\" in quotes"}]
+actions-name-esc-at-the-call	actions	x: esc("a b", uri)\n	0:4	[{"edits":[{"newText":"\\"uri\\"","range":{"end":{"character":17,"line":0},"start":{"character":14,"line":0}}}],"path":["x"],"title":"Write the name \\"uri\\" in quotes"}]
+actions-name-esc-at-the-paren	actions	x: esc("a b", uri)\n	0:17	[{"edits":[{"newText":"\\"uri\\"","range":{"end":{"character":17,"line":0},"start":{"character":14,"line":0}}}],"path":["x"],"title":"Write the name \\"uri\\" in quotes"}]
+actions-name-esc-before-the-call	actions	x: esc("a b", uri)\n	0:1	[]
+actions-name-sort-and-usc	actions	x: sort([{date: 2}], date)\ny: usc("a%20b", uri)\n	0:0-2:0	[{"edits":[{"newText":"\\"date\\"","range":{"end":{"character":25,"line":0},"start":{"character":21,"line":0}}}],"path":["x"],"title":"Write the name \\"date\\" in quotes"},{"edits":[{"newText":"\\"uri\\"","range":{"end":{"character":19,"line":1},"start":{"character":16,"line":1}}}],"path":["y"],"title":"Write the name \\"uri\\" in quotes"}]
+actions-name-format	actions	x: format(uuid)\n	0:4	[{"edits":[{"newText":"\\"uuid\\"","range":{"end":{"character":14,"line":0},"start":{"character":10,"line":0}}}],"path":["x"],"title":"Write the name \\"uuid\\" in quotes"}]
+actions-name-unique	actions	x: [1] & unique(uri)\n	0:10	[{"edits":[{"newText":"\\"uri\\"","range":{"end":{"character":19,"line":0},"start":{"character":16,"line":0}}}],"path":["x"],"title":"Write the name \\"uri\\" in quotes"}]
+actions-name-pick	actions	x: pick([{date: 1}], date)\n	0:0-1:0	[{"edits":[{"newText":"\\"date\\"","range":{"end":{"character":25,"line":0},"start":{"character":21,"line":0}}}],"path":["x"],"title":"Write the name \\"date\\" in quotes"}]
+actions-name-pick-any	actions	x: pick([], any)\n	0:0-1:0	[{"edits":[{"newText":"\\"any\\"","range":{"end":{"character":15,"line":0},"start":{"character":12,"line":0}}}],"path":["x"],"title":"Write the name \\"any\\" in quotes"}]
+actions-name-at	actions	m: {email: 1}\nx: at($.m, email)\n	1:4	[{"edits":[{"newText":"\\"email\\"","range":{"end":{"character":16,"line":1},"start":{"character":11,"line":1}}}],"path":["x"],"title":"Write the name \\"email\\" in quotes"}]
+actions-name-inverse	actions	d: relate() & inverse(email)\n	0:0-1:0	[{"edits":[{"newText":"\\"email\\"","range":{"end":{"character":27,"line":0},"start":{"character":22,"line":0}}}],"path":["d"],"title":"Write the name \\"email\\" in quotes"}]
+actions-name-emit	actions	o: emit([{t: "a b"}], {match: {}, esc: uri, replace: {T: .t}, body: ["T"]})\n	0:0-1:0	[{"edits":[{"newText":"\\"uri\\"","range":{"end":{"character":42,"line":0},"start":{"character":39,"line":0}}}],"path":["o"],"title":"Write the name \\"uri\\" in quotes"}]
+actions-name-emit-list	actions	o: emit([{t: "a b"}], [{match: {}, body: ["T"]}, {match: {}, esc: uri, replace: {T: .t}, body: ["T"]}, 1])\n	0:0-1:0	[{"edits":[{"newText":"\\"uri\\"","range":{"end":{"character":69,"line":0},"start":{"character":66,"line":0}}}],"path":["o"],"title":"Write the name \\"uri\\" in quotes"}]
+actions-name-over-lines	actions	x: esc("a",\n  uri)\n	0:4	[{"edits":[{"newText":"\\"uri\\"","range":{"end":{"character":5,"line":1},"start":{"character":2,"line":1}}}],"path":["x"],"title":"Write the name \\"uri\\" in quotes"}]
+actions-name-in-a-spread	actions	t: {&: {v: esc(.s, uri)}}\n	0:0-1:0	[{"edits":[{"newText":"\\"uri\\"","range":{"end":{"character":22,"line":0},"start":{"character":19,"line":0}}}],"path":["t","&","v"],"title":"Write the name \\"uri\\" in quotes"}]
+actions-name-beside-a-removal	actions	a: {&: {p: 1}, b: {p: 1}}\nt: {&: {v: esc(.s, uri)}}\n	0:0-2:0	[{"edits":[{"newText":"","range":{"end":{"character":23,"line":0},"start":{"character":19,"line":0}}}],"path":["a","b","p"],"title":"Remove $.a.b.p, which changes nothing"},{"edits":[{"newText":"\\"uri\\"","range":{"end":{"character":22,"line":1},"start":{"character":19,"line":1}}}],"path":["t","&","v"],"title":"Write the name \\"uri\\" in quotes"}]
+actions-name-after-text	actions	x: esc("é😀", uri)\n	0:0-1:0	[{"edits":[{"newText":"\\"uri\\"","range":{"end":{"character":17,"line":0},"start":{"character":14,"line":0}}}],"path":["x"],"title":"Write the name \\"uri\\" in quotes"}]
+# Nothing where the word is quoted, is no kind, is a kind the call takes
+# no name for, is not written bare, is read through a reference, or is
+# written in an included file.
+actions-name-quoted	actions	x: esc("a b", "uri")\n	0:0-1:0	[]
+actions-name-no-kind	actions	x: esc("a b", xml)\n	0:0-1:0	[]
+actions-name-kind-no-variant	actions	x: esc("a b", string)\n	0:0-1:0	[]
+actions-name-kind-no-format	actions	x: format(datetime)\n	0:0-1:0	[]
+actions-name-at-data	actions	x: at(uuid, "a")\n	0:0-1:0	[]
+actions-name-grouped	actions	x: esc("a b", (uri))\n	0:0-1:0	[]
+actions-name-call	actions	x: esc("a b", uri())\n	0:0-1:0	[]
+actions-name-reference	actions	k: uri\nx: esc("a b", $.k)\n	0:0-2:0	[]
+actions-name-in-an-include	actions	a: @"__FIXTURES__/cursor_name.aontu"\n	0:0-1:0	[]

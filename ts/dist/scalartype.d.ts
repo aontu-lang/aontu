@@ -9,7 +9,8 @@ type ScalarType = {
     size?: (text: string) => number;
 };
 declare const SCALAR_TYPES: ScalarType[];
+declare function article(name: string): string;
 declare function scalarType(marker: any): ScalarType | undefined;
 declare function readScalar(t: ScalarType, text: string, grammar?: string): Reading;
 export type { ScalarType };
-export { SCALAR_TYPES, readScalar, scalarType, };
+export { SCALAR_TYPES, article, readScalar, scalarType, };

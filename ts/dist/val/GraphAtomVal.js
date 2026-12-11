@@ -4,6 +4,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.InverseFuncVal = exports.AcyclicFuncVal = exports.GraphAtomVal = void 0;
 const type_1 = require("../type");
 const err_1 = require("../err");
+const siggate_1 = require("../siggate");
 const rider_1 = require("../rider");
 const operand_1 = require("./operand");
 const FuncBaseVal_1 = require("./FuncBaseVal");
@@ -73,9 +74,9 @@ class InverseFuncVal extends FuncBaseVal_1.FuncBaseVal {
         const a = (0, operand_1.operandOf)(args[0]);
         // The mirroring predicate is a NAME -- D-1, spelled bare or
         // quoted. A relation is a vocabulary term, not an address.
-        if (true !== a?.isScalar || 'string' !== typeof a.peg
-            || !GRAPH_ATOM_NAME.test(a.peg)) {
-            return (0, err_1.makeNilErr)(ctx, 'inverse_name', this, undefined, 'inverse');
+        if (true !== a?.isString || !GRAPH_ATOM_NAME.test(a.peg)) {
+            return (0, siggate_1.namesKind)('inverse', 0, a) ? (0, err_1.makeNilErr)(ctx, 'name_kind', this, a) :
+                (0, err_1.makeNilErr)(ctx, 'inverse_name', this, undefined, 'inverse');
         }
         const out = new GraphAtomVal({ reldecl: { acyclic: false, inverses: [a.peg] } }, ctx);
         out.site = this.site;

@@ -43,7 +43,7 @@ class TypedFuncVal extends FuncBaseVal_1.FuncBaseVal {
         }
         const [text, why] = (0, scalartype_1.readScalar)(this.stype, arg.peg, name?.peg);
         return this.place(undefined === text ?
-            (0, err_1.makeNilErr)(ctx, 'scalar_text', this, arg, undefined, { type: this.stype.name, reason: why }) :
+            (0, err_1.makeNilErr)(ctx, 'scalar_text', this, arg, undefined, { a: (0, scalartype_1.article)(this.stype.name), type: this.stype.name, reason: why }) :
             new TypedVal_1.TypedVal({ peg: text, kind: this.stype }, ctx));
     }
 } /* node:coverage ignore next 3 */

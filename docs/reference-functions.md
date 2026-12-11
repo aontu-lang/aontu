@@ -108,14 +108,15 @@ before the function resolves. The signature gate walks the declared
 slots, stops at a rest slot, and reads only a slot whose mode is `value`
 and whose declared type words are all scalar kinds: `string`, `number`,
 `integer`, `float`, `biginteger`, `bigdecimal`, `boolean`, `path`,
-`semver`, `date`, `time`, `datetime`, `duration`, and `bytes`. A slot
-declared `any`, `map`, `list`, or `constraint` is skipped, and so is an
-argument that is absent, nil, or unsettled. What the gate admits is a concrete
-scalar whose leaf kind is or sits below one of the declared words, so
-`number` admits every numeric leaf (a `path` value, and a value of a
-scalar type such as `semver` or `date`, is its own kind and does not fit
-`string`), while a scalar kind written in place of a value is refused. A
-miss is `func_arg`, class `conflict`, and the message prints the whole
+`semver`, `date`, `time`, `datetime`, `duration`, `uuid`, `uri`, `ipv4`,
+`ipv6`, `email`, and `bytes`. A slot declared `any`, `map`, `list`, or
+`constraint` is skipped, and so is an argument that is absent, nil, or
+unsettled. What the gate admits is a concrete scalar whose leaf kind is
+or sits below one of the declared words, so `number` admits every
+numeric leaf (a `path` value, and a value of a scalar type such as
+`semver` or `uri`, is its own kind and does not fit `string`), while a
+scalar kind written in place of a value is refused. A miss is
+`func_arg`, class `conflict`, and the message prints the whole
 declaration and names the slot by number and by name:
 
 <!-- test: run -->
@@ -173,8 +174,25 @@ n: add(1.5, 2)
 A path does not fit `string`, because `path` is its own kind:
 `upper(path($.n))` is `func_arg`, as `upper(true)` is.
 
-Twenty-eight names have a gated slot. The declaration alone would gate
-34: `key` is exempt by name and answers `key_level` for a bad argument,
+A keyword written where a call takes a name is the kind too, and where
+the keyword spells a name the call would take, the code is `name_kind`,
+class `parse`, which asks for the name in quotes. `esc(s, "uri")`
+escapes for a URI, and `esc(s, uri)` is refused:
+
+<!-- test: run -->
+```sh
+$ echo 'a: esc("a b", uri)' | aontu
+[aontu/name_kind]: Cannot unify values at path $.a
+...
+$ echo $?
+1
+```
+
+The slots that take a name are listed under
+[Scalar kinds (types)](reference-language.md#scalar-kinds-types).
+
+Thirty-four names have a gated slot. The declaration alone would gate
+40: `key` is exempt by name and answers `key_level` for a bad argument,
 and `min`, `max`, `above`, `below`, and `mulof` are constraint atoms that
 never reach the gate, so a bad argument to one of those is
 `invalid-arg`. One
@@ -376,12 +394,12 @@ documentation page and fails on a difference of one space.
 | signature | arity | modes | result |
 |---|---|---|---|
 | `abnf(g: string) : string` | `1` | `value` | `string` |
-| `above(n: number\|string\|semver\|date\|time\|datetime\|duration\|bytes) : constraint` | `1` | `value` | `constraint` |
+| `above(n: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | `1` | `value` | `constraint` |
 | `acyclic() : constraint` | `0` | none | `constraint` |
 | `add(a: number, b: number) : number` | `2` | `value` | `number` |
 | `apply(v: any, template f: any) : any` | `2` | `value`, `template` | `any` |
 | `at(d: map\|list, ...k: string\|integer) : any` | `2..n` | `value` | `any` |
-| `below(n: number\|string\|semver\|date\|time\|datetime\|duration\|bytes) : constraint` | `1` | `value` | `constraint` |
+| `below(n: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | `1` | `value` | `constraint` |
 | `bytes(s?: string\|bytes, name?: string) : bytes` | `0..2` | `value` | `bytes` |
 | `close(m?: any) : any` | `0..1` | `value` | `any` |
 | `contains(trial c: any, n?: number\|constraint) : constraint` | `1..2` | `trial`, `value` | `constraint` |
@@ -395,6 +413,7 @@ documentation page and fails on a difference of one space.
 | `div(a: number, b: number) : number` | `2` | `value` | `number` |
 | `duration(s?: string\|duration) : duration` | `0..1` | `value` | `duration` |
 | `each(d: map\|list, template t: any) : list` | `2` | `value`, `template` | `list` |
+| `email(s?: string\|email) : email` | `0..1` | `value` | `email` |
 | `emit(s: map\|list, template t: map\|list) : list` | `2` | `value`, `template` | `list` |
 | `empty() : constraint` | `0` | none | `constraint` |
 | `encode(s: string\|bytes, name: string) : string` | `2` | `value` | `string` |
@@ -405,31 +424,33 @@ documentation page and fails on a difference of one space.
 | `format(text g: string) : constraint` | `1` | `text` | `constraint` |
 | `fragment(spec: string\|map, children?: list) : map` | `1..2` | `value` | `map` |
 | `gen(spec: string\|map) : annotation` | `1` | `value` | `annotation` |
-| `greatest(d: map\|list) : number\|semver\|date\|time\|datetime\|duration\|bytes` | `1` | `value` | `number\|semver\|date\|time\|datetime\|duration\|bytes` |
+| `greatest(d: map\|list) : number\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes` | `1` | `value` | `number\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes` |
 | `hide(v: any) : any` | `1` | `value` | `any` |
 | `ident(v: any, r: map) : any` | `2` | `value` | `any` |
 | `index(up?: integer\|biginteger) : integer` | `0..1` | `value` | `integer` |
 | `inject(spec: string\|map, children?: list) : map` | `1..2` | `value` | `map` |
 | `inverse(projector k: string) : constraint` | `1` | `projector` | `constraint` |
+| `ipv4(s?: string\|ipv4) : ipv4` | `0..1` | `value` | `ipv4` |
+| `ipv6(s?: string\|ipv6) : ipv6` | `0..1` | `value` | `ipv6` |
 | `join(d: map\|list, sep?: string) : string` | `1..2` | `value` | `string` |
 | `key(up?: integer\|biginteger) : string` | `0..1` | `value` | `string` |
 | `keyed(trial p: any, t: any, e?: any) : any` | `2..3` | `value`, `trial` | `any` |
-| `least(d: map\|list) : number\|semver\|date\|time\|datetime\|duration\|bytes` | `1` | `value` | `number\|semver\|date\|time\|datetime\|duration\|bytes` |
+| `least(d: map\|list) : number\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes` | `1` | `value` | `number\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes` |
 | `len(n: number\|constraint) : constraint` | `1` | `value` | `constraint` |
 | `line(spec: string\|map) : map` | `1` | `value` | `map` |
 | `listitems(spec: map, children?: list) : map` | `1..2` | `value` | `map` |
 | `lower(s: string\|number, start?: integer\|biginteger, len?: integer\|biginteger) : string` | `1..3` | `value` | `string` |
 | `match(s: any, ...pr: (trial any, any), dflt?: any) : any` | `3..n` | `value`, `trial` | `any` |
-| `max(n: number\|string\|semver\|date\|time\|datetime\|duration\|bytes) : constraint` | `1` | `value` | `constraint` |
+| `max(n: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | `1` | `value` | `constraint` |
 | `maybe(v: any) : any` | `1` | `value` | `any` |
 | `meta(v: any, ...r: map) : any` | `2..n` | `value` | `any` |
-| `min(n: number\|string\|semver\|date\|time\|datetime\|duration\|bytes) : constraint` | `1` | `value` | `constraint` |
+| `min(n: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | `1` | `value` | `constraint` |
 | `mod(a: number, b: number) : number` | `2` | `value` | `number` |
 | `move(v: any) : any` | `1` | `value` | `any` |
 | `mul(a: number, b: number) : number` | `2` | `value` | `number` |
 | `mulof(n: number) : constraint` | `1` | `value` | `constraint` |
 | `must(trial c: any, text msg: string) : constraint` | `2` | `trial`, `text` | `constraint` |
-| `neq(...vals: number\|string\|semver\|date\|time\|datetime\|duration\|bytes) : constraint` | `1..n` | `value` | `constraint` |
+| `neq(...vals: number\|string\|semver\|date\|time\|datetime\|duration\|uuid\|uri\|ipv4\|ipv6\|email\|bytes) : constraint` | `1..n` | `value` | `constraint` |
 | `nof(n: number\|constraint, ...c: (trial any)) : constraint` | `2..n` | `value`, `trial` | `constraint` |
 | `nom(name: string, style?: string\|list, acronyms?: list) : string\|map` | `1..3` | `value` | `string\|map` |
 | `open(m?: any) : any` | `0..1` | `value` | `any` |
@@ -458,7 +479,9 @@ documentation page and fails on a difference of one space.
 | `type(t: any) : any` | `1` | `value` | `any` |
 | `unique(projector k?: string) : constraint` | `0..1` | `projector` | `constraint` |
 | `upper(s: string\|number, start?: integer\|biginteger, len?: integer\|biginteger) : string` | `1..3` | `value` | `string` |
+| `uri(s?: string\|uri) : uri` | `0..1` | `value` | `uri` |
 | `usc(s: string, variant?: string) : string` | `1..2` | `value` | `string` |
+| `uuid(s?: string\|uuid) : uuid` | `0..1` | `value` | `uuid` |
 | `when(trial c: any, trial t: any, trial e?: any) : constraint` | `2..3` | `trial` | `constraint` |
 
 A result word of `constraint` marks a residual whose meet depends on the
@@ -543,7 +566,7 @@ specified at [Selecting: `filter` and
 [Band B: `rest`](reference-language.md#band-b-rest), and `meta` at
 [Annotations: `meta`](reference-language.md#annotations-meta).
 
-Thirty names have at least one optional slot. `must` is the one
+Forty-two names have at least one optional slot. `must` is the one
 name that carries two non-value modes, its check `trial` and its message
 `text`. `match` is the one name whose rest group pairs a `trial` member
 with a `value` one.

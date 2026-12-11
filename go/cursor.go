@@ -1865,10 +1865,75 @@ func symbolsAt(syms []DocSymbol, path []string) []DocSymbol {
 	return at
 }
 
+// nameQuote is a repair that writes in quotes a name a call is given as
+// a kind, with the span of the call and where the kind is written.
+type nameQuote struct {
+	start, end, kind int
+	act              CursorAction
+}
+
+// nameQuotes is each kind written bare where a call takes the name it
+// spells, as `esc(s, uri)`, with the repair that writes the name in
+// quotes and the span of the call, from its name to its closing paren.
+func nameQuotes(src string, lines srcLines, entries []*renameEntry) []nameQuote {
+	type slot struct {
+		call string
+		i    int
+		arg  Val
+	}
+	out := []nameQuote{}
+	for _, e := range entries {
+		named := []slot{}
+		switch v := e.v.(type) {
+		case *FuncVal:
+			for i, a := range v.peg {
+				named = append(named, slot{v.name, i, a})
+			}
+			if "emit" == v.name {
+				table := []Val{v.peg[1]}
+				if l, ok := v.peg[1].(*ListVal); ok {
+					table = l.peg
+				}
+				for _, t := range table {
+					if m, ok := t.(*MapVal); ok {
+						named = append(named, slot{"esc", 1, m.peg["esc"]})
+					}
+				}
+			}
+		case *ConstraintVal:
+			if "name_kind" == v.invalid {
+				for i, a := range v.asWritten {
+					named = append(named, slot{v.srctext(), i, a})
+				}
+			}
+		}
+		for _, n := range named {
+			if !namesKind(n.call, n.i, n.arg) || "" != n.arg.srcurl() {
+				continue
+			}
+			word, off := n.arg.Canon(), n.arg.pos()
+			if 0 > off || len(src) < off+len(word) || word != src[off:off+len(word)] {
+				continue
+			}
+			at := e.v.pos()
+			open := at + strings.IndexByte(src[at:], '(')
+			out = append(out, nameQuote{at, balancedEnd(src, open, open+1), off, CursorAction{
+				Title: `Write the name "` + word + `" in quotes`,
+				Path:  e.path,
+				Edits: []DocEdit{{Range: CursorRange{Start: lines.positionOf(off),
+					End: lines.positionOf(off + len(word))}, NewText: `"` + word + `"`}},
+			}})
+		}
+	}
+	slices.SortStableFunc(out, func(x, y nameQuote) int { return x.kind - y.kind })
+	return out
+}
+
 // ActionsAt is the repairs whose edit is decided at a range: removing an
 // entry that `trim --check` reports, where the range meets it, every
 // place the document writes it is found, and the text without it unifies
-// to the same; nil where the document does not parse.
+// to the same; and writing in quotes a name a call is given as a kind,
+// where the range meets the call. Nil where the document does not parse.
 func (a *Aontu) ActionsAt(src string, rng CursorRange) []CursorAction {
 	root, err := a.parseEntry(src)
 	lines := newSrcLines(src)
@@ -1967,6 +2032,11 @@ func (a *Aontu) ActionsAt(src string, rng CursorRange) []CursorAction {
 				End: lines.positionOf(c[1])}})
 		}
 		out = append(out, act)
+	}
+	for _, q := range nameQuotes(src, lines, entries) {
+		if q.start <= to && from <= q.end {
+			out = append(out, q.act)
+		}
 	}
 	return out
 }

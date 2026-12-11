@@ -118,7 +118,7 @@ string-meets-kind-reversed	errc	v: "P1D" & duration	no_scalar_unify
 string-meets-value	errc	v: duration("P1D") & "P1D"	scalar_kind
 format-checks-a-string	gens	v: "P1W" & format("duration")	{"v":"P1W"}
 format-refuses-a-string	errc	v: "P1Y2D" & format("duration")	parse_failed
-format-bare-word-is-the-kind	errc	v: "P1D" & format(duration)	invalid-arg
+format-bare-word-is-the-kind	errc	v: "P1D" & format(duration)	name_kind
 format-refuses-a-value	errc	v: duration("P1D") & format("duration")	constraint
 text-pattern-refuses-a-value	errc	v: duration("P1D") & re("^")	constraint
 text-call-refuses-a-value	errc	v: upper(duration("P1D"))	func_arg

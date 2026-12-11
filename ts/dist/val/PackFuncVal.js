@@ -56,7 +56,7 @@ function packMembers(ctx, data, k) {
     return out;
 }
 function isName(v) {
-    return true === v?.isScalar && 'string' === typeof v.peg;
+    return true === v?.isString;
 }
 // `k` for one member where it stands, run to a fixpoint as the admission
 // trial runs its meet, its refusals kept until it answers.

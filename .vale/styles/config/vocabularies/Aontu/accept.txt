@@ -268,3 +268,7 @@ Punycode
 lookahead
 # The pattern matcher: a reference back to what a group matched.
 backreferences?
+
+# The scalar types: more than one URI or UUID.
+URIs
+UUIDs

@@ -1529,6 +1529,34 @@ func TestAnActionRemovesWhatTrimReports(t *testing.T) {
 	}
 }
 
+func TestTheNameInQuotesIsNoLongerRefused(t *testing.T) {
+	for _, src := range []string{
+		"x: esc(\"a b\", uri)\n",
+		"x: format(uuid) & \"6ba7b810-9dad-11d1-80b4-00c04fd430c8\"\n",
+		"x: sort([{date: 2}, {date: 1}], date)\n",
+		"m: { email: \"j@x.org\" }\nx: at($.m, email)\n",
+		"o: emit([{ t: \"a b\" }], { match: {}, esc: uri, replace: { T: .t }, body: [\"T\"] })\n",
+	} {
+		lines := strings.Split(src, "\n")
+		acts := aontu.New().ActionsAt(src, aontu.CursorRange{End: aontu.CursorPosition{Line: len(lines) - 1}})
+		if 1 != len(acts) {
+			t.Fatalf("%q: %+v", src, acts)
+		}
+		off := func(p aontu.CursorPosition) int {
+			n := 0
+			for _, l := range lines[:p.Line] {
+				n += len(l) + 1
+			}
+			return n + p.Character
+		}
+		e := acts[0].Edits[0]
+		text := src[:off(e.Range.Start)] + e.NewText + src[off(e.Range.End):]
+		if aontu.TrimError != aontu.New().TrimCheck(src).Verdict || aontu.TrimError == aontu.New().TrimCheck(text).Verdict {
+			t.Errorf("%q to %q", src, text)
+		}
+	}
+}
+
 func TestTheTextWithoutTheEntryIsWhatTrimNoLongerReports(t *testing.T) {
 	for _, src := range []string{
 		actionsSrc,
