@@ -3279,3 +3279,57 @@ ST5 adds bytes. Every scalar type's + and join read a value as its canonical tex
 A uri value's canonical text: the type reads RFC 3986's absolute URI. As built, canon applies the normalisation every scheme shares (scheme and host lower case, percent-encoding upper case, an encoded unreserved character decoded, dot segments removed), so uri("HTTP://Example.com/a/../%7euser") is uri("http://example.com/~user"); no scheme-specific rule, so a default port is kept. Which canon should uri have?
 → Syntax-based (Recommended)
 ```
+
+## 2026-12-10 13:58:41 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+#1228: a generator whose source lies beneath its own place, written in one arm of a choice, as in `a: {t: {k: {}}} & (pack($.a.t, {x: 1}) | {z: 1})`. Both engines refuse the whole document as `path_cycle`. The definition drops the failing arm and keeps `{z: 1}`, so the document is valid. Which reading stands?
+→ Refuse the document (Recommended)
+#1229: a `match` or an `apply` whose argument is its own whole place, as in `a: {t: 1} & match($.a, {t: 1}, {y: 2})` or `a: {t: 1} & apply($.a, {y: 1})`. Both engines refuse these before evaluation as `path_cycle`. The definition resolves them, though it refuses `pack($.a, {x: 1})` at `a`. Which reading stands?
+→ A cycle (Recommended)
+#1230: a generator whose source is a map written out, with a member that reads beneath the generator's place, as in `a: {t: {y: 1}} & pack({k: $.a.t}, {x: 1})`, or the same map behind a name. The definition resolves it, since the source's keys, and so what the generator makes, are known. Both engines leave it `incomplete`. Which reading stands?
+→ A cycle (Recommended)
+#1207: a path cycle that one result of a data-decided `match` closes, as in `k: integer`, `x: match($.k, 2, {a: $.y}, {a: 1})`, `y: $.x.a`. The definition refuses it as the schema's error whatever the data. Both engines wait for the data: k = 2 closes the cycle (`invalid`, `path_cycle`), and k = 1 takes `{a: 1}` and is `valid`. Which reading stands?
+→ The schema's error (Recommended)
+```
+
+## 2026-12-10 14:12:09 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+#1232: how the path-cycle checks read a `match` the schema settles. In `a: match(0, 1, $.a, 2)` the cycle lies in the result not taken: both engines refuse it as `path_cycle`, and the definition calls it valid. In `a: {t: {k: {}}} & pack(match(1, 1, $.a.t, {k: {}}), {x: 1})` the result taken lies beneath the generator's place: both engines leave it `incomplete`, and the definition refuses it. Should both engines read such a `match` by the result it takes, as the definition does?
+→ By the result taken (Recommended)
+#1233: a generator in a named `emit` table whose source reads the node, as in `%R = {match: any, body: [each(.0.items, 1)]}` with `out: emit($.nodes, %R)`. Written inline in the `emit`, the same table is valid in all three. Named, the definition refuses it, and both engines now refuse it as `path_cycle`, reading `.0.items` from the table's own place. Is the named table valid, as the inline one is?
+→ Valid, as inline (Recommended)
+#1205: a path below a spread's template at the place of a data-decided `match`, as in `k: integer`, `x: match($.k, 2, {&: {v: 1}, a: {}}, {b: 1})`, `y: $.x.a.zz`. The template gives `a` only `v`, so no data can make the path name something. All three agree: `incomplete` with no data, and `invalid` (`no_path`) once the data takes a result. Should it be the schema's error instead?
+→ Keep it as it is (Recommended)
+#1195: a spread that is a bare path or name, in a `match` result not taken, as in `x: match(1, 2, {&: $.zz}, 3)`, `{&: %Nope}` or `[&: $.zz]`. The definition holds it to ruling 107, that every path in a result not taken names something, and refuses these; both engines don't check a spread there and call them valid. Outside any selection, both engines also accept `x: [&: $.zz]`, though the map `x: {&: $.zz}` is `no_path` in all three, and the undeclared name in `x: {&: {v: %Nope}}`. Which side moves?
+→ The engines (Recommended)
+```
+
+## 2026-12-10 15:15:29 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+#1204: what `+` is over two maps. `x: {a: 1} + {d: 2}` waits (`incomplete`) in all three, as the reference says of any pair of operands `+` can't add. A path into it, `y: $.x.d`, waits in both engines and is the schema's error in the definition. What should `+` over two maps be?
+→ No sum; a path into it errs (Recommended)
+#1220: a relative path as a list's template, `a: [&: .x]`. A map's, `a: {&: .x}`, is the schema's error (`no_path`) in all three, since `.x` names nothing at any member. The list's is the schema's error in the definition, but both engines accept an empty list and refuse each element with `no_path`. Is the list's the schema's error too?
+→ Yes, as the map's (Recommended)
+#1197: a hidden member holding a call that waits on a kind, as in `t: hide({k: integer, m: match(.k, 1, 2, 3)})` beside `x: 1`. A kind under `hide()` holds nothing back, `valid` in all three, and so does the same shape as a name nothing uses. With the `match`, both engines report `incomplete` (`mapval_no_gen` at `$.t`), and the definition calls it valid. Which reading stands?
+→ Valid, left out (Recommended)
+#1225: `aontu vet --at ''`, an empty anchor. TypeScript reads it as the root, as `--at '$'`; Go reads it as no anchor. `aontu jsonschema --at ''` exports the whole document in both ports, as with no `--at`. Which reading?
+→ No anchor, as Go (Recommended)
+```
+
+## 2026-12-10 23:43:36 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+#1191: `aontu view` anchors inside a disjunction. With `a: *{x: {title: "Worker", n: 3}} | 1`, `view doc --at '$.a.x'` answers `no_path` in both engines, though `reaches` takes `$.a.x` as an endpoint and `view graph` draws that node. Should `--at`, `--steps` and `--sets` name a place through a default, and through the arms that hold it, as a node's field already reads?
+→ Yes; doc tree as is (Recommended)
+```

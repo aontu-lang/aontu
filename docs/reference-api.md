@@ -478,7 +478,10 @@ the one a repair loop could do nothing with.
 same thing a reference means by `$.a.b`, with an index spelled as a
 plain decimal integer. A path that names nothing is verdict `error`,
 carrying the same `no_path` finding `get` and `why` give, including
-the "did you mean" note when a near key exists.
+the "did you mean" note when a near key exists. An empty path,
+`--at ''`, names no anchor, so `vet` reads the document as it does with
+no `--at`, as `aontu jsonschema --at ''` does. To anchor at the root,
+write `--at '$'`.
 
 **Relative `@"file"` loads inside either document** resolve from that
 document's own directory, exactly as they do for `aontu <file>`.
