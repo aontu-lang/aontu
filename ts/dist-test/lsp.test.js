@@ -448,7 +448,7 @@ const lsp_server_1 = require("../dist/lsp-server");
 (0, node_test_1.describe)('lsp-completion', () => {
     (0, node_test_1.test)('completion-list', () => {
         const c = (0, lsp_1.computeCompletions)('');
-        Assert.equal(c.length, 100);
+        Assert.equal(c.length, 105);
         const byLabel = new Map(c.map(i => [i.label, i]));
         Assert.equal(byLabel.get('upper')?.kind, lsp_1.COMPLETION_FUNCTION);
         Assert.equal(byLabel.get('string')?.kind, lsp_1.COMPLETION_KEYWORD);
@@ -618,7 +618,7 @@ const lsp_server_1 = require("../dist/lsp-server");
     (0, node_test_1.test)('builtin-funcs-match-engine', () => {
         // Drift guard: every BUILTIN_FUNCS name must be recognised by the
         // parser, and a bogus name must not be.
-        Assert.equal(lsp_1.BUILTIN_FUNCS.length, 85);
+        Assert.equal(lsp_1.BUILTIN_FUNCS.length, 90);
         for (const name of lsp_1.BUILTIN_FUNCS) {
             const errs = (0, lsp_1.computeDiagnostics)('x:' + name + '(1)')
                 .filter(d => d.code === 'unknown_function');
@@ -683,7 +683,7 @@ const lsp_server_1 = require("../dist/lsp-server");
         });
         Assert.match(hov[0].result.contents.value, /8080/);
         const comp = h.handle({ id: 6, method: 'textDocument/completion', params: {} });
-        Assert.equal(comp[0].result.length, 100);
+        Assert.equal(comp[0].result.length, 105);
     });
     (0, node_test_1.test)('initialize-advertises-capabilities', () => {
         const h = new lsp_1.LspHandler();
@@ -1378,6 +1378,24 @@ const lsp_server_1 = require("../dist/lsp-server");
                 Assert.notStrictEqual(report.verdict, 'error', text);
                 Assert.ok(!report.redundant.includes('$.' + act.path.join('.')), text);
             }
+        }
+    });
+    (0, node_test_1.test)('the-name-in-quotes-is-no-longer-refused', () => {
+        for (const src of [
+            'x: esc("a b", uri)\n',
+            'x: format(uuid) & "6ba7b810-9dad-11d1-80b4-00c04fd430c8"\n',
+            'x: sort([{date: 2}, {date: 1}], date)\n',
+            'm: { email: "j@x.org" }\nx: at($.m, email)\n',
+            'o: emit([{ t: "a b" }], { match: {}, esc: uri, replace: { T: .t }, body: ["T"] })\n',
+        ]) {
+            const lines = src.split('\n');
+            const acts = (0, cursor_1.actionsAt)(src, range(0, 0, lines.length - 1, 0)) ?? [];
+            Assert.strictEqual(acts.length, 1, src);
+            const off = (p) => lines.slice(0, p.line).join('\n').length + (0 < p.line ? 1 : 0) + p.character;
+            const e = acts[0].edits[0];
+            const text = src.slice(0, off(e.range.start)) + e.newText + src.slice(off(e.range.end));
+            Assert.strictEqual((0, trim_1.trimCheck)(src).verdict, 'error', src);
+            Assert.notStrictEqual((0, trim_1.trimCheck)(text).verdict, 'error', text);
         }
     });
     (0, node_test_1.test)('code-actions-through-the-handler', () => {

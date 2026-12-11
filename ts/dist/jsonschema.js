@@ -72,7 +72,7 @@ function loseTextKind(ctx, path, name) {
 function typedKind(ctx, path, name) {
     const format = (0, scalartype_1.scalarType)(name).grammar;
     if (CONTENT_ENCODINGS.has(format)) {
-        lose(ctx, path, name, 'a ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
+        lose(ctx, path, name, (0, scalartype_1.article)(name) + ' ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
             ' type; the schema says "string" in the content encoding "' + format + '", which ' +
             'JSON Schema 2020-12 annotates and never asserts, so it admits any string here');
         return { type: 'string', contentEncoding: format };
