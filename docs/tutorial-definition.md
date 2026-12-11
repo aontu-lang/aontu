@@ -7316,7 +7316,7 @@ of its template read for each member `Val.keyedMembers` reads, under the
 member's key, the instances of a repeated key met, and `nil` where the
 data is no bag or a list holds anything but a string. A `pack` with a key,
 `pack(d, t, k)`, puts each member's instance under the string `k` is,
-read by value (`Val.text?`, ruling 133), at the place the instance would
+read by value (`Val.text?`, decision 133), at the place the instance would
 take under the member's own key or index (`Val.segMembers`), the
 template read under that string, the instances of a repeated string met,
 waits while any member's key waits, and for good where the data has a
@@ -7367,7 +7367,7 @@ outside `len`'s domain (`Val.unsized`) is the atom that admits nothing,
 as a bound over one is (`bndOf`), so that both refuse at the meet. A
 size and the count of `nof` and of `contains` read by value
 (`Decls.byValue`), and are `nil` where they still hold a choice
-(`Decls.choiceArg`), as both ports refuse one (ruling 133). A
+(`Decls.choiceArg`), as both ports refuse one (decision 133). A
 trial both ports build as they read it is `nil` where an argument they
 read then holds a conflict anywhere (`Decls.clashes`): a size, `must`'s
 condition and the count of `nof` and of `contains`; and so are a

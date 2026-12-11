@@ -773,7 +773,7 @@ def sortLe (desc : Bool) (x y : Scalar × Val) : Bool :=
   if desc then !(sortLt x.1 y.1) else !(sortLt y.1 x.1)
 
 /-- The projector `sort` reads in its second argument, read as `pick`
-reads one and by value (`Val.operand`, ruling 133): none where there is
+reads one and by value (`Val.operand`, decision 133): none where there is
 no argument or it is `""`, which orders the members themselves. -/
 def sortProjector? (ds : Decls) : Option Val → Option (Option (String ⊕ ℤ))
   | none => some none
@@ -894,7 +894,7 @@ bag's normal form, the riders around it read through, and a bag met
 with its own kind read as the bag, as `Val.members` reads it: a map's
 members under their keys, in key order, skipped as `Val.members` skips
 them, and a list's elements, each under the string it is, read by value
-(`Val.text?`, ruling 133); none where a list holds anything but a string,
+(`Val.text?`, decision 133); none where a list holds anything but a string,
 or the value is no bag. -/
 def Val.keyedMembers (ds : Decls) (lifted : Bool := false) : Val → Option (List (String × Val))
   | .ride k v _ => v.keyedMembers ds (lifted || decide (k = .type) || decide (k = .hide))
@@ -1209,7 +1209,7 @@ def Val.cmp? (v : Val) : Option Cmp :=
 
 /-- Whether a component admits its props: every key one it admits; the
 prop a string fills, where it is written, a string, read by value
-(`Val.text?`, ruling 133), and `""` only where it is a span, and
+(`Val.text?`, decision 133), and `""` only where it is a span, and
 written where it is required; and the bag a list. -/
 def cmpPropsOk (c : Cmp) (fs : List (String × Bool × Val)) : Bool :=
   fs.all (fun f => c.props.contains f.1) &&
@@ -1229,7 +1229,7 @@ def cmpPropsOk (c : Cmp) (fs : List (String × Bool × Val)) : Bool :=
       | none => false)
 
 /-- The prop a component's text spec fills: the spec where it's written as
-a string, riders and all, and else the string it reads (ruling 133). -/
+a string, riders and all, and else the string it reads (decision 133). -/
 def Val.textProp (v : Val) (t : String) : Val :=
   match v.unride with
   | .lit (.str _) => v
@@ -1237,7 +1237,7 @@ def Val.textProp (v : Val) (t : String) : Val :=
 
 /-- The props a component's spec writes, in normal form with its riders
 kept, which ride into the node as a rider rides any value, the spec
-read by value (`Val.operand`, ruling 133): none written, the empty map;
+read by value (`Val.operand`, decision 133): none written, the empty map;
 a string, the map of the prop it fills, which holds the string it reads
 (`Val.textProp`); a map, itself, or the one map arms that all hold it
 are; nothing for anything else. -/
@@ -1251,7 +1251,7 @@ def cmpProps? (ds : Decls) (c : Cmp) : Option Val → Option Val
       if (normaliseD ds s).operand matches .map _ _ _ then some (normaliseD ds s).operand else none
 
 /-- The children a component holds, each nested list spliced into its
-place: a string, read by value (`Val.text?`, ruling 133), a line, where
+place: a string, read by value (`Val.text?`, decision 133), a line, where
 the component holds lines, and a node of a component it holds; nothing
 where a child is anything else. The fuel bounds the nesting. -/
 def cmpKids (c : Cmp) : ℕ → List Val → Option (List Val)
@@ -1449,7 +1449,7 @@ def Decls.argArms (ds : Decls) (f : Fn) (args : List Val) : List Val :=
 `min($.lo)` being `min(2)` where `lo` is `2`, once each argument's
 normal form, read by value (`Val.operand`), is a number, a string or a
 value of a scalar type, as both ports settle such a bound, so that a
-default and arms that all hold one value are that value (ruling 133);
+default and arms that all hold one value are that value (decision 133);
 the atom that admits nothing where an argument is outside the bound's
 domain, a written `nil`, read before its rider comes off, a boolean,
 `null`, a container, a kind, a bound, a pattern or a meet, where `neq`
@@ -2578,7 +2578,7 @@ def meetClash (ds : Decls) (cs : List Val) : Bool :=
 form and read by value (`Val.operand`): `len` takes a conjunction of
 integers, bounds, exclusions and multiples, as both ports read it, so
 that `len(1 | 3)` and `len(type(1 | 3))` are ill-formed, a default is
-its value, `len(*1)` being `len(1)` (ruling 133), and a choice the meet
+its value, `len(*1)` being `len(1)` (decision 133), and a choice the meet
 or a dead arm settles to one arm, `len(1 & (1 | 3))` or
 `len(1 | (1 & 2))`, is that arm's size (decision 16 of the design
 note's §7). -/
@@ -2586,11 +2586,11 @@ def Val.sizeIll (c : Val) : Bool := (normalise c).operand.choiceLeft
 
 /-- Whether a size or the count of `nof` or `contains` still holds a
 choice once in normal form and read by value (`Val.operand`), which both
-ports refuse as such an argument (ruling 133). -/
+ports refuse as such an argument (decision 133). -/
 def Decls.choiceArg (ds : Decls) (c : Val) : Bool := (normaliseD ds c).operand.choiceLeft
 
 /-- A size or the count of `nof` or `contains` as the check reads it, by
-value (ruling 133): the term as it stands where its normal form holds no
+value (decision 133): the term as it stands where its normal form holds no
 choice, and otherwise the one value its arms hold (`Val.operand`), so
 that `len(*2)` admits a length of two and no other. -/
 def Decls.byValue (ds : Decls) (c : Val) : Val :=
@@ -3025,7 +3025,7 @@ of its template read for each member `Val.keyedMembers` reads, under the
 member's key, the instances of a repeated key met, and `nil` where the
 data is no bag or a list holds anything but a string. A `pack` with a key,
 `pack(d, t, k)`, puts each member's instance under the string `k` is,
-read by value (`Val.text?`, ruling 133), at the place the instance would
+read by value (`Val.text?`, decision 133), at the place the instance would
 take under the member's own key or index (`Val.segMembers`), the
 template read under that string, the instances of a repeated string met,
 waits while any member's key waits, and for good where the data has a
@@ -3076,7 +3076,7 @@ outside `len`'s domain (`Val.unsized`) is the atom that admits nothing,
 as a bound over one is (`bndOf`), so that both refuse at the meet. A
 size and the count of `nof` and of `contains` read by value
 (`Decls.byValue`), and are `nil` where they still hold a choice
-(`Decls.choiceArg`), as both ports refuse one (ruling 133). A
+(`Decls.choiceArg`), as both ports refuse one (decision 133). A
 trial both ports build as they read it is `nil` where an argument they
 read then holds a conflict anywhere (`Decls.clashes`): a size, `must`'s
 condition and the count of `nof` and of `contains`; and so are a
