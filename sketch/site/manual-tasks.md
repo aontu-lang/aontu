@@ -283,7 +283,7 @@ Match the template's posture:
   gate the promotion chain rests on — and the chain is a convention
   until a required check also constrains where each pull request comes
   *from*, since branch protection reads the base and not the head.
-  `aontu-lang/system`'s `docs/manual-tasks.md` §10 carries that check
+  `aontu-lang/system`'s `admin/manual-tasks.md` §10 carries that check
   as a row.
 - CodeQL **default setup** (*Settings → Code security*) — one click.
 - Disable Issues if the engine repo is the intended front door for bug
@@ -448,7 +448,7 @@ published — `npm trust`'s manual makes the package's existence a
 precondition — so the first publish of `@aontu/mod` cannot come from
 CI over OIDC, and the order is bootstrap, then trust, then dispatch.
 The sequence, the decision it turns on and the verification are §2 of
-[`docs/manual-tasks.md`](https://github.com/aontu-lang/system/blob/main/docs/manual-tasks.md)
+[`admin/manual-tasks.md`](https://github.com/aontu-lang/system/blob/main/admin/manual-tasks.md)
 in `aontu-lang/system`.
 
 **Hand back:** confirmation the org exists, or the name it had to
@@ -483,7 +483,7 @@ What is left, in the order it will hurt if ignored:
    first of five steps, because npm will not trust a publisher for a
    name that has never been published — so the first release is
    bootstrapped by hand and every one after it comes from CI. §2 of
-   `aontu-lang/system`'s `docs/manual-tasks.md` has the sequence, and
+   `aontu-lang/system`'s `admin/manual-tasks.md` has the sequence, and
    the rename list if it comes to that.
 2. **C4** — two account identities, and nothing else: a Marketplace
    publisher and an action's author. The SARIF `informationUri` moved
