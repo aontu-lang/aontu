@@ -1,9 +1,10 @@
 "use strict";
 /* Copyright (c) 2021-2023 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.withDepth = exports.meetTemplate = exports.unite = exports.unplaced = exports.rereadTerms = exports.Unify = void 0;
+exports.withDepth = exports.unite = exports.unplaced = exports.rereadTerms = exports.Unify = void 0;
 exports.rereadCall = rereadCall;
 exports.holds = holds;
+exports.drives = drives;
 exports.holdsLink = holdsLink;
 exports.linksOf = linksOf;
 exports.rootLinks = rootLinks;
@@ -13,6 +14,9 @@ const ctx_1 = require("./ctx");
 const type_1 = require("./type");
 const err_1 = require("./err");
 const RelateFuncVal_1 = require("./val/RelateFuncVal");
+const PrefVal_1 = require("./val/PrefVal");
+const MatchFuncVal_1 = require("./val/MatchFuncVal");
+const keyorder_1 = require("./keyorder");
 const PathVal_1 = require("./val/PathVal");
 const ConjunctVal_1 = require("./val/ConjunctVal");
 const ListVal_1 = require("./val/ListVal");
@@ -52,6 +56,9 @@ function ride(out, a, b) {
     }
     if (null != out.via || null != a?.via || null != b?.via) {
         out.via = (0, rider_1.unionVia)(out.via, a?.via, b?.via);
+    }
+    if (null != out.through || null != a?.through || null != b?.through) {
+        out.through = (0, rider_1.unionVia)(out.through, a?.through, b?.through);
     }
     if (null != out.identity || null != a?.identity || null != b?.identity) {
         out.identity = (0, rider_1.unionRecords)([out.identity, a?.identity, b?.identity], (v) => v.canon);
@@ -187,12 +194,14 @@ const meet = (ctx, a, b, whence) => {
                     return rideOn(ctx, markOn(ctx, a, a, b), a, b);
                 }
                 if (a.constructor === b.constructor && a.peg === b.peg
+                    && a.kind === b.kind
                     && a.emptyOk === b.emptyOk
                     && a.needsNonEmpty === b.needsNonEmpty
                     && a.link === b.link
                     && a.flows === b.flows
                     && a.relates === b.relates
                     && a.relroot === b.relroot
+                    && a.heldBy === b.heldBy
                     && !a.isNil && !b.isNil
                     && !a.isMap && !a.isList
                     && !a.isConjunct && !a.isDisjunct
@@ -288,12 +297,14 @@ const meet = (ctx, a, b, whence) => {
                 why = 'bk';
             }
             else if (a.constructor === b.constructor && a.peg === b.peg
+                && a.kind === b.kind
                 && a.emptyOk === b.emptyOk
                 && a.needsNonEmpty === b.needsNonEmpty
                 && a.link === b.link
                 && a.flows === b.flows
                 && a.relates === b.relates
                 && a.relroot === b.relroot
+                && a.heldBy === b.heldBy
                 && !a.isRelate && !a.isGraphAtom && !a.isRecurse) {
                 out = update(a, b);
                 why = 'up';
@@ -601,6 +612,7 @@ class Unify {
                 // keyed by ref canon + source site, shared across a round's passes.
                 ;
                 uctx.snapmap = new Map();
+                uctx.untaken = new Map();
                 // NOTE: if true === res.done already, then this loop never needs to run.
                 const maxcc = uctx.budget.passes;
                 let prevCanon = undefined;
@@ -655,6 +667,18 @@ class Unify {
                 uctx = uctx.clone({ root: res });
             }
             rankSettled(uctx, res, new Set());
+            // A path in a match result not taken names something in the settled tree (ruling 107), and so does
+            // one that waits on a match the schema leaves to the data, or stands in it (ruling 124).
+            const untaken = uctx.untaken;
+            if (type_1.DONE !== res.dc) {
+                (0, MatchFuncVal_1.heldToMatch)(uctx, res);
+            }
+            for (const k of [...untaken.keys()].sort(keyorder_1.cmpCodePoint)) {
+                const u = untaken.get(k);
+                if (undefined === u.to || (0, PrefVal_1.namesNothing)(res, u.to, uctx)) {
+                    (0, err_1.makeNilErr)(uctx, 'no_path', u.ref).path = u.at;
+                }
+            }
             // A link the output takes names something the document holds.
             for (const { link, at, put } of links) {
                 if (undefined === (0, RelateFuncVal_1.findAt)(res, link.linkto)) {
@@ -672,8 +696,6 @@ class Unify {
         }
         this.res = res;
     }
-}
+} /* node:coverage ignore next 17 */
 exports.Unify = Unify;
-const meetTemplate = (ctx, member, tmpl, whence) => unite(ctx, member, tmpl, whence); /* node:coverage ignore next 17 */
-exports.meetTemplate = meetTemplate;
 //# sourceMappingURL=unify.js.map

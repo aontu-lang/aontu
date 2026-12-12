@@ -28,7 +28,7 @@ name <TAB> mode <TAB> src <TAB> expect
 | column   | meaning                                                        |
 |----------|----------------------------------------------------------------|
 | `name`   | short identifier for the case (unique within its file)         |
-| `mode`   | `canon`, `gen`, `gens`, `err`, `errc`, `errcode`, `vet`, `verdict`, `subsume`, `subsumption`, `query`, `why`, `patch`, `diff`, `agentsmd`, `trim`, `hcanon`, `hash`, `jsonschema`, `jsonschema-import`, `jsonschema-upgrade`, `fmt`, `fmt-refuse`, `fmt-lint`, `fmt-template`, `fmt-template-lint`, `graph`, `relation`, `reaches`, `view`, `views`, `trace`, `template`, `tlog`, `at`, `describe`, `define`, `members`, `refs`, `rename`, `actions` or `symbols` (see below) |
+| `mode`   | `canon`, `gen`, `gens`, `err`, `errc`, `errcode`, `vet`, `verdict`, `subsume`, `subsumption`, `query`, `why`, `patch`, `diff`, `agentsmd`, `trim`, `hcanon`, `hash`, `jsonschema`, `jsonschema-import`, `jsonschema-upgrade`, `fmt`, `fmt-refuse`, `fmt-lint`, `fmt-template`, `fmt-template-lint`, `upgrade`, `upgrade-refuse`, `graph`, `relation`, `reaches`, `view`, `views`, `trace`, `template`, `tlog`, `at`, `describe`, `define`, `members`, `refs`, `rename`, `actions` or `symbols` (see below) |
 | `src`    | aontu source text to evaluate                                  |
 | `expect` | the expected result, interpreted according to `mode`          |
 
@@ -80,7 +80,7 @@ name <TAB> at <TAB> src <TAB> line:character <TAB> expect
 | `subsume` | five columns: `subsume(general, specific)` must produce the report `expect` describes (verdict + findings), message included |
 | `subsumption` | five columns: `subsume(general, specific)` must produce a verdict `expect` names under `verdict`, one name or a list of the names the profile's contract allows, `undecided` always among them; the profile rides `opts`; the runner compares nothing else in the report. The definition under `spec/` generates the rows of `def-subsume.tsv`, and a row that `spec/ledger.tsv` names must fail, as a `verdict` row does |
 | `query` | five columns: `get(src, path)` must produce the report `expect` describes (`out`, or `code`/`note`; options ride `opts`), and a canon-shaped VIEW must additionally SUBSUME the truth it summarises |
-| `why`   | five columns: `why(src, path)` must produce the record `expect` describes (`value` and the ordered `conjuncts`, or `code`/`note`) |
+| `why`   | five columns: `why(src, path)` must produce the record `expect` describes (`value` and the ordered `conjuncts`, or `code`/`note`). A conjunct's `file` in the fixtures directory writes `__FIXTURES__` in the directory's place, `__FIXTURES__/rootnames/one.aontu`, so the answer is the same wherever the fixtures are |
 | `patch` | five columns: `patch(entry, overlay, set)` must produce the report `expect` describes (`appended`, `overlay`, `verdict`, and `codes` when there are findings), and the result must be ORDER-INDEPENDENT: entry-against-overlay and overlay-against-entry must reach the same verdict |
 | `diff`  | five columns: `diff(left, right)` must produce the report `expect` describes (`changes`, `same`, and `codes` when a document does not stand up), and must be SYMMETRIC: swapping the sides reports the same paths with added and removed exchanged |
 | `agentsmd` | five columns: the stanza of `agentsMd(src, {name})` must match `expect` BYTE FOR BYTE |
@@ -112,6 +112,8 @@ name <TAB> at <TAB> src <TAB> line:character <TAB> expect
 | `actions` | five columns: the repairs whose edit is decided at a range, `line:character-line:character` or one position for an empty range, as both language servers' code actions read them (`actionsAt` of `ts/src/cursor.ts`, and `ActionsAt` of `package aontu`): removing an entry `trimCheck` reports, each action its `title`, the entry's `path` and its `edits`, each a `range` of the document and the `newText`; `[]` where the range meets none; or `null` where the document does not parse or the range starts past its end. Positioned as in `at` |
 | `symbols` | the outline of what the document writes, as both language servers' document symbols read it (`symbolsOf` of `ts/src/cursor.ts`, and `SymbolsOf` of `package aontu`): each symbol its `name`, its LSP `kind`, the `range` of its entry, the `selectionRange` of its key and its `children`, in the order written, or `null` where the document does not parse. A place after a fixture's name on its line is counted as the row writes `__FIXTURES__`, so the answer is the same wherever the fixtures are |
 | `fmt-template-lint` | five columns: `format(src, {template: marker, lint: true})` must format, and its style findings, in the shape `fmt-lint` pins them, must equal `expect`. What the row is for is the COLUMN a finding reports: a site is in the template, not in the document the template carries |
+| `upgrade` | `upgrade(src)`, the file in this engine's language as `aontu upgrade` writes it, must equal `expect` **byte for byte**, and must report it changed exactly when `expect` differs from `src`; `expect` must be a fixed point, upgraded again unchanged; and where `format(src)` leaves `src` as it is, `format(expect)` must leave `expect` as it is, so a file that passed `aontu fmt --check` still passes once upgraded |
+| `upgrade-refuse` | `upgrade(src)` must be refused: `expect` is the verdict and the finding codes, as in `fmt-refuse` (`error:version_newer`); nothing is written on a refusal |
 
 Every mode above is dispatched by name in `ts/test/spec.test.ts` and
 mirrored by `go/spec_test.go`: the newer `vet`, `graph`, `relation`
@@ -236,6 +238,16 @@ a:2
 ```
 
 and expects `{ "a": 2 }`.
+
+### Placeholders
+
+After the escapes, both runners write two placeholders into every
+column but the name and the mode. `__LANG__` is the engine's language
+version, the major and minor of its release (`0.77` for `0.77.0`), and
+`__LANG_NEXT__` is the minor after it (`0.78`). A row about the version
+a file states holds at every release with them, as
+[`test/spec/version.tsv`](../test/spec/version.tsv) does. `src` also
+writes `__FIXTURES__` for the absolute path of `test/spec/files`.
 
 ## Choosing a mode
 

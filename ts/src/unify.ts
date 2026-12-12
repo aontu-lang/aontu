@@ -9,6 +9,9 @@ import { DONE } from './type'
 
 import { makeNilErr } from './err'
 import { findAt } from './val/RelateFuncVal'
+import { namesNothing } from './val/PrefVal'
+import { heldToMatch } from './val/MatchFuncVal'
+import { cmpCodePoint } from './keyorder'
 import { addressPath, linkAt, parseAddress } from './val/PathVal'
 import type { Address } from './val/PathVal'
 
@@ -69,6 +72,9 @@ function ride(out: any, a: any, b: any): void {
   }
   if (null != out.via || null != a?.via || null != b?.via) {
     out.via = unionVia(out.via, a?.via, b?.via)
+  }
+  if (null != out.through || null != a?.through || null != b?.through) {
+    out.through = unionVia(out.through, a?.through, b?.through)
   }
   if (null != out.identity || null != a?.identity || null != b?.identity) {
     out.identity = unionRecords([out.identity, a?.identity, b?.identity], (v: any) => v.canon)
@@ -227,12 +233,14 @@ const meet = (ctx: AontuContext, a: any, b: any, whence: string) => {
           return rideOn(ctx, markOn(ctx, a, a, b), a, b)
         }
         if (a.constructor === b.constructor && a.peg === b.peg
+            && (a as any).kind === (b as any).kind
             && (a as any).emptyOk === (b as any).emptyOk
             && (a as any).needsNonEmpty === (b as any).needsNonEmpty
             && (a as any).link === (b as any).link
             && (a as any).flows === (b as any).flows
             && (a as any).relates === (b as any).relates
             && (a as any).relroot === (b as any).relroot
+            && (a as any).heldBy === (b as any).heldBy
             && !a.isNil && !b.isNil
             && !a.isMap && !a.isList
             && !a.isConjunct && !a.isDisjunct
@@ -336,12 +344,14 @@ const meet = (ctx: AontuContext, a: any, b: any, whence: string) => {
         why = 'bk'
       }
       else if (a.constructor === b.constructor && a.peg === b.peg
+        && (a as any).kind === (b as any).kind
         && (a as any).emptyOk === (b as any).emptyOk
         && (a as any).needsNonEmpty === (b as any).needsNonEmpty
         && (a as any).link === (b as any).link
         && (a as any).flows === (b as any).flows
         && (a as any).relates === (b as any).relates
         && (a as any).relroot === (b as any).relroot
+        && (a as any).heldBy === (b as any).heldBy
         && !a.isRelate && !a.isGraphAtom && !a.isRecurse) {
         out = update(a, b)
         why = 'up'
@@ -704,6 +714,7 @@ class Unify {
         // Ref-spread snapshot store (see snapshotRefSpread in MapVal):
         // keyed by ref canon + source site, shared across a round's passes.
         ; (uctx as any).snapmap = new Map()
+        ; (uctx as any).untaken = new Map()
 
         // NOTE: if true === res.done already, then this loop never needs to run.
         const maxcc = uctx.budget.passes
@@ -768,6 +779,19 @@ class Unify {
 
       rankSettled(uctx, res, new Set())
 
+      // A path in a match result not taken names something in the settled tree (ruling 107), and so does
+      // one that waits on a match the schema leaves to the data, or stands in it (ruling 124).
+      const untaken: Map<string, any> = (uctx as any).untaken
+      if (DONE !== res.dc) {
+        heldToMatch(uctx, res)
+      }
+      for (const k of [...untaken.keys()].sort(cmpCodePoint)) {
+        const u = untaken.get(k)
+        if (undefined === u.to || namesNothing(res, u.to, uctx)) {
+          makeNilErr(uctx, 'no_path', u.ref).path = u.at
+        }
+      }
+
       // A link the output takes names something the document holds.
       for (const { link, at, put } of links) {
         if (undefined === findAt(res, link.linkto)) {
@@ -790,11 +814,7 @@ class Unify {
 
     this.res = res
   }
-}
-
-
-const meetTemplate = (ctx: AontuContext, member: Val, tmpl: Val, whence: string): Val =>
-  unite(ctx, member, tmpl, whence) /* node:coverage ignore next 17 */
+} /* node:coverage ignore next 17 */
 
 
 export {
@@ -802,12 +822,12 @@ export {
   rereadCall,
   rereadTerms,
   holds,
+  drives,
   unplaced,
   holdsLink,
   linksOf,
   rootLinks,
   unite,
-  meetTemplate,
   withDepth,
   ride,
   rideOn,

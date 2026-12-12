@@ -75,12 +75,13 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 	// disjunction met with itself is itself.
 	member := peer
 	annotated := nil != peer.metaRec() || nil != peer.deprecRec() || nil != peer.viaRec() ||
-		nil != peer.declRec()
+		nil != peer.throughRec() || nil != peer.declRec()
 	if annotated {
 		if c := clonePath(peer, peer.vpath()); c != peer {
 			c.setMetaRec(nil)
 			c.setDeprecRec(nil)
 			c.setViaRec(nil)
+			c.setThroughRec(nil)
 			c.setDeclRec(nil)
 			member = c
 		}
@@ -102,9 +103,11 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		// error slice for the duration of the trial.
 		saved := ctx.err
 		savedTrial := ctx.trial
+		savedUntaken := ctx.untaken
 		trial := []*NilVal{}
 		ctx.err = trial
 		ctx.trial = true
+		ctx.untaken = nil
 		ctx.slot = slot
 		r := ctx.holdArm(d.path, prefInnerPeg(m), member, false, func() Val { return unite(ctx, m, member) })
 		// An arm's path into its own place that names nothing fails the arm, once all has settled.
@@ -112,6 +115,7 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 			(ctx.settle && nil != strayIn(r, d.path))
 		ctx.err = saved
 		ctx.trial = savedTrial
+		ctx.untaken = savedUntaken
 		if failed {
 			oval[i] = nil
 		} else {
@@ -241,13 +245,14 @@ func (d *DisjunctVal) readArms(peer Val, ctx *Ctx) bool {
 			arms = append(arms, m)
 			continue
 		}
-		saved, savedTrial := ctx.err, ctx.trial
+		saved, savedTrial, savedUntaken := ctx.err, ctx.trial, ctx.untaken
 		ctx.err = []*NilVal{}
 		ctx.trial = true
+		ctx.untaken = nil
 		ctx.slot = slot
 		r := ctx.holdArm(d.path, prefInnerPeg(m), peer, false, func() Val { return unite(ctx, m, top()) })
 		failed := len(ctx.err) > 0 || r.Nil()
-		ctx.err, ctx.trial = saved, savedTrial
+		ctx.err, ctx.trial, ctx.untaken = saved, savedTrial, savedUntaken
 		if failed {
 			continue
 		}
@@ -580,7 +585,7 @@ func spreadSame(a, b Val) bool {
 	if (nil == a) != (nil == b) {
 		return false
 	}
-	return nil == a || a.Canon() == b.Canon()
+	return nil == a || templateKey(a) == templateKey(b)
 }
 
 // valSame reports structural equality used for disjunct dedup.
@@ -599,7 +604,8 @@ func valSame(a, b Val) bool {
 			// Per-kind VALUE comparison (D2). A bare `as.peg == bs.peg`
 			// compares *big.Int / *Decimal addresses, so `0d1|0d1` would
 			// keep both members instead of deduping to one.
-			return as.kind == bs.kind && scalarPegSame(as.kind, as.peg, bs.peg)
+			return as.kind == bs.kind && scalarPegSame(as.kind, as.peg, bs.peg) &&
+				heldText(as) == heldText(bs)
 		}
 		return false
 	}
@@ -874,7 +880,8 @@ func armsVal(home Val, arms []rankedArm) Val {
 		pegs[i] = v
 	}
 	if pegs = dedup(pegs, true); 1 == len(pegs) {
-		one := clonePath(prefInnerPeg(pegs[0]), nil)
+		inner := prefInnerPeg(pegs[0])
+		one := clonePath(inner, inner.vpath())
 		ride(one, pegs[0], nil)
 		one.setParentType(false)
 		return one

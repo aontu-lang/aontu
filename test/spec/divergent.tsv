@@ -125,26 +125,38 @@
 #
 # ---------------------------------------------------------------------
 #
-# OPEN -- a call whose first argument and a later one are negative
-#   overflows the TypeScript parser.
+# OPEN -- a call whose first argument and a later one before the last
+#   each open with a prefix overflows the TypeScript parser.
 #   issue: #326; found 2026-10-01 while landing G12 phase 5,
 #   whose importer writes an excluded negative integer as a `neq` over
 #   every leaf. NOT introduced by that work: it reproduces on a plain
 #   document.
 #
 #   Divergent input:  a: neq(-1, -2, -3)   (three arguments or more,
-#                     the first and another negative; two agree, and
-#                     so does a positive first argument)
+#                     the first and another before the last written
+#                     with `-`, with the default mark `*` or with the
+#                     path mark `$`; two arguments agree, and so do a
+#                     plain first argument and a prefix on the last
+#                     alone)
+#                     x: rep(*"abc", *"b", "x")
+#                     p: {a: 1}, k: 2, x: match($.k, 2, $.p, {a: 1})
 #   TypeScript: `aontu: unexpected error: Maximum call stack size
 #               exceeded`, exit 1, thrown while parsing
-#   Go:         {"a":neq(-3,-2,-1)}: the call parses and evaluates
+#   Go:         {"a":neq(-3,-2,-1)}, {"x":"axc"} and
+#               {"k":2,"p":{"a":1},"x":{"a":1}}: the call parses and
+#               evaluates
 #
 #   Not simply fixed because the recursion is in the pinned
 #   @tabnas/expr, whose `evaluation` meets a cyclic term for this
 #   argument list, and 0.5.18 still overflows (2026-10-12). The importer
 #   writes a negative first argument in parentheses, `neq((-1), -2, -3)`,
 #   which both parsers read, so an imported schema never reaches the
-#   defect.
+#   defect. A default reads as its value under a call on text, so
+#   `rep(*"abc", *"b", "x")` is a document Go answers; in parentheses
+#   or as `pref("abc")` the default parses in both. Rows `uv96` to
+#   `uv104` of `def-path.tsv` write a `match` whose result is a path
+#   with that path as the default, `match($.k, 2, {"a": 1}, $.p)`,
+#   which both parsers read.
 #
 # ---------------------------------------------------------------------
 #

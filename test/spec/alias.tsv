@@ -55,6 +55,8 @@ alias-redeclare-composes	gens	%p = integer\n%p = min(1) & max(65535)\na: %p\na: 
 # generate, and it does not appear in canon.
 alias-declaration-not-generated	gens	%foo = 1\na: %foo	{"a":1}
 alias-declaration-not-in-canon	canon	%foo = 1\na: %foo	{"a":1}
+# An elided declaration is refused where its value was due.
+alias-declaration-elided-frame	err	%t =, y: %t	--> <no-file>:1:5
 alias-constraint-not-in-canon	canon	%u8 = integer & min(0)\na: %u8\na: 5	{"a":5}
 # THE SHARPEST ROW IN THE SET. `aon1-` pins MEANING, so a document
 # written with aliases and the same document written longhand must hash
@@ -165,6 +167,9 @@ alias-key-comments	gens	%a # key\n: # value\n 1 b:%a	{"a":1,"b":1}
 alias-key-key	gens	%a: key() x: %a	{"a":"","x":""}
 alias-key-conflict	errc	%a: 1 %a: 2	scalar_value
 alias-key-elided	errc	%a:	elided_value
+# ... framed where its value was due, as any elided value is.
+alias-key-elided-frame	err	%a: }	--> <no-file>:1:5
+alias-key-elided-frame-nested	err	b: {%a:, c: 1}	--> <no-file>:1:8
 alias-key-list-elided	errc	x:[%a:]	elided_value
 alias-key-self	errc	%a: %a	path_cycle
 alias-key-undefined	errc	%a: %missing	no_path
@@ -305,9 +310,7 @@ alias-ordinary-path-unaffected	gens	%foo = 1\nb: {c: 2}\na: $.b.c\nz: %foo	{"a":
 alias-numeric-path-segment	gens	%foo = 1\nb: [7,8]\na: $.b.1\nz: %foo	{"a":8,"b":[7,8],"z":1}
 # A QUOTED SEGMENT IS A VERBATIM STRING, whatever it starts with
 # (ruling 57, decision 112): `$.p."%a"` names the key `%a`, at any depth
-# and relatively, and only the bare `%a` is the alias. At the root an
-# absolute `$."%a"` stays refused, since the root reference of one
-# segment spelled as a name IS how the alias is read.
+# and relatively, and only the bare `%a` is the alias.
 alias-quoted-segment-is-a-key	gens	p: {"%a": 1}\nx: $.p."%a"	{"p":{"%a":1},"x":1}
 alias-quoted-segment-is-a-key-deeper	gens	p: {q: {"%a": 2}}\nx: $.p.q."%a" + 1	{"p":{"q":{"%a":2}},"x":3}
 alias-quoted-segment-is-a-key-then-steps	gens	p: {"%a": {b: 2}}\nx: $.p."%a".b	{"p":{"%a":{"b":2}},"x":2}
@@ -317,30 +320,71 @@ alias-quoted-segment-relative-root	gens	"%a": 1\ny: ."%a"	{"%a":1,"y":1}
 alias-quoted-segment-sibling-path	gens	p: {"%a": 1}\nx: .p."%a"	{"p":{"%a":1},"x":1}
 alias-quoted-segment-written-and-read	gens	p: "%a": 1\nx: $.p."%a"	{"p":{"%a":1},"x":1}
 alias-quoted-segment-beside-the-alias	gens	%a = 5\np: {"%a": 1}\nx: $.p."%a"\ny: %a	{"p":{"%a":1},"x":1,"y":5}
-alias-quoted-segment-at-root-refused	errc	"%a": 1\nx: $."%a"	alias_in_path
-alias-quoted-segment-at-root-then-steps-refused	errc	"%a": {b: 1}\nx: $."%a".b	alias_in_path
+# At the root too (ruling 74, decision 118): `$."%a"` reads the key
+# `%a`, never the alias of that name, and only the bare `$.%a` is
+# refused, a key `%a` written or not.
+alias-quoted-segment-at-root	gens	"%a": 1\nx: $."%a"	{"%a":1,"x":1}
+alias-quoted-segment-at-root-single-quoted	gens	'%a': 1\nx: $.'%a'	{"%a":1,"x":1}
+alias-quoted-segment-at-root-then-steps	gens	"%a": {b: 1}\nx: $."%a".b	{"%a":{"b":1},"x":1}
+alias-quoted-segment-at-root-twice	gens	"%a": {"%b": 1}\nx: $."%a"."%b"	{"%a":{"%b":1},"x":1}
+alias-quoted-segment-at-root-deeper	gens	"%a": {q: {"%b": 2}}\nx: $."%a".q."%b" + 1	{"%a":{"q":{"%b":2}},"x":3}
+alias-quoted-segment-relative-root-twice	gens	"%a": {"%b": 1}\ny: ."%a"."%b"	{"%a":{"%b":1},"y":1}
+alias-quoted-segment-at-root-beside-the-alias	gens	%a = 5\n"%a": 1\nx: $."%a"\ny: %a	{"%a":1,"x":1,"y":5}
+alias-quoted-segment-at-root-not-the-alias	errc	%a = 5\nx: $."%a"	no_path
+alias-bare-segment-at-root-beside-a-key-refused	errc	"%a": 1\nx: $.%a	alias_in_path
+alias-quoted-then-bare-at-root-refused	errc	"%a": {b: 1}\nx: $."%a".%b	alias_in_path
+# The printed form quotes a segment spelled as an alias name, so it
+# reads back as the same key, at the root and below it.
+alias-quoted-segment-canon-root	canon	"%a": {b: number}\nt: {&: $."%a"}	{"%a":{"b":number},"t":{&:$."%a"}}
+alias-quoted-segment-canon-nested	canon	p: {"%a": {b: number}}\nt: {&: $.p."%a"}	{"p":{"%a":{"b":number}},"t":{&:$.p."%a"}}
+alias-quoted-segment-canon-round-trip	canon	{"%a":{"b":1},"t":{&:$."%a","k":{}}}	{"%a":{"b":1},"t":{&:$."%a","k":{"b":1}}}
+alias-quoted-segment-canon-round-trip-nested	canon	{"p":{"%a":{"b":2}},"t":{&:$.p."%a","k":{}}}	{"p":{"%a":{"b":2}},"t":{&:$.p."%a","k":{"b":2}}}
+alias-quoted-segment-frame	err	"%b": 1\nx: $."%a"	value was: $."%a"
+alias-quoted-segment-frame-nested	err	p: {}\nx: $.p."%a"	value was: $.p."%a"
+# Any segment a bare name cannot spell prints quoted, so the printed
+# form reads back as the same key: a space, a dot, a quote, the empty
+# key, a word the parser reads as a literal, a numeral it reads as a
+# number, a dash. A list index stays bare.
+quoted-segment-canon-space	canon	"a b": {b: number}\nt: {&: $."a b"}	{"a b":{"b":number},"t":{&:$."a b"}}
+quoted-segment-canon-space-round-trip	canon	{"a b":{"b":1},"t":{&:$."a b","k":{}}}	{"a b":{"b":1},"t":{&:$."a b","k":{"b":1}}}
+quoted-segment-canon-dot	canon	"a.b": {b: number}\nt: {&: $."a.b"}	{"a.b":{"b":number},"t":{&:$."a.b"}}
+quoted-segment-canon-dot-round-trip	canon	{"a.b":{"b":1},"t":{&:$."a.b","k":{}}}	{"a.b":{"b":1},"t":{&:$."a.b","k":{"b":1}}}
+quoted-segment-canon-quote	canon	"a\\"b": {b: number}\nt: {&: $."a\\"b"}	{"a\\"b":{"b":number},"t":{&:$."a\\"b"}}
+quoted-segment-canon-quote-round-trip	canon	{"a\\"b":{"b":1},"t":{&:$."a\\"b","k":{}}}	{"a\\"b":{"b":1},"t":{&:$."a\\"b","k":{"b":1}}}
+quoted-segment-canon-empty	canon	"": {b: number}\nt: {&: $.""}	{"":{"b":number},"t":{&:$.""}}
+quoted-segment-canon-empty-round-trip	canon	{"":{"b":1},"t":{&:$."","k":{}}}	{"":{"b":1},"t":{&:$."","k":{"b":1}}}
+quoted-segment-canon-nested	canon	p: {"a b": {"c.d": {b: number}}}\nt: {&: $.p."a b"."c.d"}	{"p":{"a b":{"c.d":{"b":number}}},"t":{&:$.p."a b"."c.d"}}
+quoted-segment-canon-nested-round-trip	canon	{"p":{"a b":{"c.d":{"b":2}}},"t":{&:$.p."a b"."c.d","k":{}}}	{"p":{"a b":{"c.d":{"b":2}}},"t":{&:$.p."a b"."c.d","k":{"b":2}}}
+quoted-segment-canon-word-numeral-dash	canon	p: {"true": {b: number}, "1e3": {b: number}, "a-b": {b: number}}\nt: {&: $.p."true"}\nu: {&: $.p."1e3"}\nv: {&: $.p."a-b"}	{"p":{"1e3":{"b":number},"a-b":{"b":number},"true":{"b":number}},"t":{&:$.p."true"},"u":{&:$.p."1e3"},"v":{&:$.p."a-b"}}
+quoted-segment-canon-word-numeral-dash-round-trip	canon	{"p":{"true":{"b":1},"1e3":{"b":2},"a-b":{"b":3}},"t":{&:$.p."true","k":{}},"u":{&:$.p."1e3","k":{}},"v":{&:$.p."a-b","k":{}}}	{"p":{"1e3":{"b":2},"a-b":{"b":3},"true":{"b":1}},"t":{&:$.p."true","k":{"b":1}},"u":{&:$.p."1e3","k":{"b":2}},"v":{&:$.p."a-b","k":{"b":3}}}
+quoted-segment-canon-index-bare	canon	p: [{b: number}]\nt: {&: $.p.0}	{"p":[{"b":number}],"t":{&:$.p.0}}
+quoted-segment-frame-cannot	err	p: {}\nx: $.p."a b"	Cannot resolve value: $.p."a b"
+quoted-segment-frame-value-was	err	p: {}\nx: $.p."a.b"	value was: $.p."a.b"
 alias-in-sibling-path-refused	errc	p: {"%a": 1}\nx: .p.%a	alias_in_path
 alias-in-path-refused-then-steps	errc	b: {c: 2}\na: .b.%foo.c	alias_in_path
 alias-quoted-and-bare-refused	errc	p: {"%a": {b: 1}}\nx: $.p."%a".%b	alias_in_path
+# A REFUSED ALIAS SEGMENT IS FRAMED WHERE THE WHOLE REFERENCE IS
+# WRITTEN, the site an unresolved reference takes, whichever arm of the
+# parser met the alias and however deep it sits.
+alias-in-path-frame	err	a: 1\nb: $.%foo	--> <no-file>:2:4
+alias-in-path-frame-after-root	err	a: 1\nb: $%foo	--> <no-file>:2:4
+alias-in-path-frame-deeper	err	b: {c: 2}\na: $.b.%foo	--> <no-file>:2:4
+alias-in-path-frame-then-steps	err	x: $.%foo.a	--> <no-file>:1:4
+alias-in-path-frame-relative	err	p: {"%a": 1}\nx: .p.%a	--> <no-file>:2:4
+alias-in-path-frame-relative-then-steps	err	b: {c: 2}\na: .b.%foo.c	--> <no-file>:2:4
+alias-in-path-frame-after-a-quoted-segment	err	p: {"%a": {b: 1}}\nx: $.p."%a".%b	--> <no-file>:2:4
+alias-in-path-frame-in-a-meet	err	x: 1 & $.%foo	--> <no-file>:1:8
 #
-# WHERE A DECLARATION LANDS IS WHAT DECIDES IT, not where it was
-# written. Both ports collect `%name` keys at the parse and refuse on
-# the VALUE, because the parse cannot see the difference: an INCLUDED
-# file's declarations are at the root of their OWN text, and only once
-# the loaded map is placed does it become apparent that root is not the
-# document's.
+# A FILE IS WHOLE WHERE IT LANDS (ruling 36). An included file's
+# declarations are at the root of its own text, and they are read in the
+# file wherever the file is placed.
 #
-# Spliced at the root, an include IS the one document -- there is a
-# single root map, so there is no second scope for a name to leak out
-# of, and the declaration is a declaration of that document.
+# Spliced at the root, an include is the one document, and its
+# declaration is a declaration of that document.
 alias-include-at-root-declares	gens	@"__FIXTURES__/alias_sigil.aontu"\nx: 1	{"q":7,"x":1}
-# Placed under a key it is the same file and the same text, and it is
-# refused: `%b` resolves from the ROOT, so the declaration would be
-# erased from the output and still unreachable -- and, worse, a `%b`
-# written in the INCLUDER would be what the included file's own `%b`
-# reached. Pathed where it landed.
-alias-include-under-key-refused	errc	a: @"__FIXTURES__/alias_sigil.aontu"	alias_not_toplevel
-alias-include-under-key-path	err	a: @"__FIXTURES__/alias_sigil.aontu"	at path $.a.%b
+# Placed under a key it is the same file, and its `%b` is still its own:
+# test/spec/root-paths.tsv holds the rows of a file's names at each landing.
+alias-include-under-key-declares	gens	a: @"__FIXTURES__/alias_sigil.aontu"	{"a":{"q":7}}
 #
 # A NAME DOES NOT CROSS A FILE BOUNDARY EITHER (ALIASES.0.md sections 5
 # to 7). `@"..."` carries a file's VALUES across and never its names. An
@@ -415,6 +459,21 @@ alias-declaration-is-not-a-closed-key	gens	%u = 1\n@"__FIXTURES__/alias_sealed.a
 alias-import-under-key	gens	svc: { %uint8 } = @"__FIXTURES__/alias_exports.aontu"\na: %uint8	{"a":255,"svc":{"defaults":{"retries":3}}}
 alias-import-under-key-resolves-its-own	gens	svc: { %port } = @"__FIXTURES__/alias_exports_used.aontu"\na: %port\na: 443	{"a":443,"svc":{"listen":8080}}
 alias-import-under-a-deep-key	gens	a: b: { %uint8 } = @"__FIXTURES__/alias_exports.aontu"\nz: %uint8	{"a":{"b":{"defaults":{"retries":3}}},"z":255}
+# A destructure written as a list element stands below the root and is
+# refused there, under the first name it takes, framed at its head.
+alias-import-list-element	errc	a: [{ %uint8 } = @"__FIXTURES__/alias_exports.aontu"]	alias_not_toplevel
+alias-import-list-element-path	err	a: [{ %uint8 } = @"__FIXTURES__/alias_exports.aontu"]	Cannot resolve value at path $.a.0.%uint8\n
+alias-import-list-element-frame	err	a: [{ %uint8 } = @"__FIXTURES__/alias_exports.aontu"]	--> <no-file>:1:5
+alias-import-list-element-unexported	err	a: [{ %secret } = @"__FIXTURES__/alias_exports.aontu"]	Cannot resolve value at path $.a.0.%secret\n
+alias-import-list-element-index	err	a: [1, { %uint8 } = @"__FIXTURES__/alias_exports.aontu", 2]	Cannot resolve value at path $.a.1.%uint8\n
+alias-import-root-list-element	err	[{ %uint8 } = @"__FIXTURES__/alias_exports.aontu"]	Cannot resolve value at path $.0.%uint8\n
+
+# The wildcard head takes every name, so it is refused under its own spelling.
+alias-import-list-element-wild	errc	a: [{ % } = @"__FIXTURES__/alias_exports.aontu"]	alias_not_toplevel
+alias-import-list-element-wild-path	err	a: [{ % } = @"__FIXTURES__/alias_exports.aontu"]	Cannot resolve value at path $.a.0.%\n
+alias-import-list-element-wild-frame	err	a: [{ % } = @"__FIXTURES__/alias_exports.aontu"]	--> <no-file>:1:5
+alias-import-list-element-wild-index	err	a: [1, { % } = @"__FIXTURES__/alias_exports.aontu", 2]	Cannot resolve value at path $.a.1.%\n
+alias-import-root-list-element-wild	err	[{ % } = @"__FIXTURES__/alias_exports.aontu"]	Cannot resolve value at path $.0.%\n
 # RENAMING IS BOTH SIDES SPELLED: `%local: %remote` binds the name the
 # other file publishes under the name this file wants, which is the
 # only answer to two files publishing one name.

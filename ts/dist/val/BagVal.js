@@ -152,7 +152,7 @@ class BagVal extends FeatureVal_1.FeatureVal {
                 }
                 put(cval);
             }
-            else if (bagGenable(child)) {
+            else if (bagGenable(child) && !heldRefuses(child, ctx)) {
                 const cctx = optional ? ctx.clone({ err: [], collect: true }) : ctx;
                 let cval = child.gen(towardAt(this, cctx, p, out, at));
                 if (optional &&
@@ -215,11 +215,23 @@ function raiseParse(gctx, child, ctx) {
     return true;
 }
 // A key is data, never a property lookup: a key table has no prototype.
-// A template's identity: its canon, and the pending links canon leaves out.
+// A template's identity: its canon, the pending links canon leaves out, and its seals, which canon
+// leaves out too.
 function templateKey(cj) {
     const links = true === cj.isPendingLink ? [cj]
         : true === cj.isConjunct ? cj.peg.filter((t) => true === t.isPendingLink) : [];
-    return cj.canon + links.map((l) => '\x00' + l.tval.canon).join('');
+    return cj.canon + links.map((l) => '\x00' + l.tval.canon).join('') + seals(cj, '');
+}
+// Each seal a value holds, by its place: a sealed bag, and a seal that arrives.
+function seals(v, at) {
+    const peg = v.peg;
+    const kids = true === v.isMap ? Object.keys(peg).sort().map((k) => [k, peg[k]]) :
+        true === v.isPref ? [['', peg]] :
+            true === v.isList || true === v.isConjunct || true === v.isDisjunct || true === v.isFunc ?
+                peg.map((t, i) => [i, t]) : [];
+    return (true === v.closed || true === v.arrives ? '\x01' + at : '') +
+        kids.map(([k, t]) => seals(t, at + '\x02' + k)).join('') +
+        (null == v.spread?.cj ? '' : seals(v.spread.cj, at + '\x02&'));
 }
 function keyTable() {
     return Object.create(null);
@@ -241,8 +253,8 @@ function templateDeclares(bag) {
     if (true !== t?.isMap) {
         return undefined;
     }
-    const named = 0 < t.aliasKeys.length ? (0, aliasname_1.aliasBareName)(t.aliasKeys[0]) :
-        0 < (t.exportKeys ?? []).length ? aliasname_1.EXPORT_DECL_NAME : undefined;
+    const named = (0, aliasname_1.declaredName)(t.aliasKeys) ??
+        (0 < (t.exportKeys ?? []).length ? aliasname_1.EXPORT_DECL_NAME : undefined);
     if (undefined === named) {
         return undefined;
     }
@@ -266,6 +278,11 @@ function sizingResidue(v) {
     const bag = true === a?.isConstraint ? b : a;
     return undefined !== con && (true === bag?.isMap || true === bag?.isList) ?
         { con, bag } : undefined;
+}
+// A path value whose held residual refuses its address waits, as a kind does.
+function heldRefuses(child, ctx) {
+    const refused = child.heldBy?.refusalOf(child, ctx);
+    return undefined !== refused && 'trial_budget' !== refused.why;
 }
 function bagGenable(child) {
     // The recursive residual carries its own generation refusal

@@ -7,7 +7,7 @@ import * as Fs from 'node:fs'
 import * as Os from 'node:os'
 import * as Path from 'node:path'
 
-import { Aontu, viewTree } from '../dist/aontu'
+import { Aontu, VERSION, viewTree } from '../dist/aontu'
 import { textSha } from '../dist/sourcemap'
 import { Lang } from '../dist/lang'
 import {
@@ -16,7 +16,7 @@ import {
   runReaches,
   runView,
   runHash, runGet, runWhy,
-  renderWhyText, runSet, runAllow, runAgentsMd, runFmt, runTemplate,
+  renderWhyText, runSet, runAllow, runAgentsMd, runFmt, runTemplate, runUpgrade,
   runTrace, runRender, renderSkipped,
   replCommand,
   watchChange, watchSignature, vetWaiter, deprecatedAt,
@@ -1096,6 +1096,26 @@ describe('cli-subsume', () => {
     Assert.equal(je.verdict, 'error')
     Assert.deepEqual(je.schema, {})
     Assert.equal(je.errors[0].code, 'scalar_value')
+  })
+
+  test('jsonschema-carries-what-a-path-value-holds', () => {
+    const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-js-'))
+    const file = Path.join(dir, 'doc.aontu')
+
+    // A held len crosses as its keywords, so --strict has nothing to refuse.
+    Fs.writeFileSync(file, 'd: {x: path($.a) & len(5)}\n')
+    const held = vetCapture(() =>
+      Assert.equal(runJsonSchema(['--strict', '--at', 'd', file]), 0))
+    const x = JSON.parse(held.out).properties.x
+    Assert.deepEqual([x.const, x.minLength, x.maxLength], ['$.a', 5, 5])
+    Assert.equal(held.err, '')
+
+    // A held bound on a string has no keyword, so it is a loss.
+    Fs.writeFileSync(file, 'x: above("$.a") & path($.a) & path($.a.b)\n')
+    const lost = vetCapture(() => Assert.equal(runJsonSchema([file]), 0))
+    Assert.equal(JSON.parse(lost.out).properties.x.const, '$.a.b')
+    Assert.match(lost.err, /^lossy: \$\.x above:/)
+    vetCapture(() => Assert.equal(runJsonSchema(['--strict', file]), 1))
   })
 
   test('jsonschema-usage-errors-exit-2', () => {
@@ -2805,6 +2825,148 @@ describe('cli-fmt', () => {
     // sources), so the capture sees the write on the next turn.
     await new Promise((resolve) => setImmediate(resolve))
     Assert.equal(r.out, 'a: b: 1\n')
+  })
+})
+
+
+// --- the upgrade verb --------------------------------------------
+
+
+const LANG = VERSION.split('.').slice(0, 2).join('.')
+const DECL = `%aontu = version: "${LANG}"\n`
+const NEWER = '%aontu = version: "99.0"\na: 1\n'
+
+describe('cli-upgrade', () => {
+  test('upgrade-prints-one-file', async () => {
+    const f = fmtFiles('a: 1\n', DECL + 'x: 1\n')
+    const r = vetCapture(() => Assert.equal(runUpgrade([f.files[0]]), 0))
+    Assert.equal(r.out, DECL + 'a: 1\n')
+    Assert.equal(r.err, '')
+    const current = vetCapture(() => Assert.equal(runUpgrade([f.files[1]]), 0))
+    Assert.equal(current.out, DECL + 'x: 1\n')
+    Assert.equal(Fs.readFileSync(f.files[0], 'utf8'), 'a: 1\n')
+  })
+
+  test('upgrade-list-check-diff', async () => {
+    const f = fmtFiles('a: 1\n', DECL + 'x: 1\n')
+    const l = vetCapture(() => Assert.equal(runUpgrade(['--list', ...f.files]), 0))
+    Assert.equal(l.out, f.files[0] + '\n')
+    const c = vetCapture(() => Assert.equal(runUpgrade(['--check', ...f.files]), 1))
+    Assert.equal(c.out, f.files[0] + '\n')
+    Assert.equal(vetCapture(() =>
+      Assert.equal(runUpgrade(['--check', f.files[1]]), 0)).out, '')
+    const d = vetCapture(() => Assert.equal(runUpgrade(['-d', ...f.files]), 0))
+    Assert.equal(d.out, `--- a/${f.files[0]}\n+++ b/${f.files[0]}\n` +
+      `@@ -1,1 +1,2 @@\n+${DECL} a: 1\n`)
+    Assert.equal(Fs.readFileSync(f.files[0], 'utf8'), 'a: 1\n')
+  })
+
+  test('upgrade-write', async () => {
+    const f = fmtFiles('a: 1\n', DECL + 'x: 1\n',
+      '%aontu = { version: "0.5", note: "x" }\r\na: 1\r\n')
+    const before = Fs.statSync(f.files[1]).mtimeMs
+    const w = vetCapture(() => Assert.equal(runUpgrade(['-w', ...f.files]), 0))
+    Assert.equal(w.out, '')
+    Assert.equal(Fs.readFileSync(f.files[0], 'utf8'), DECL + 'a: 1\n')
+    Assert.equal(Fs.statSync(f.files[1]).mtimeMs, before)
+    Assert.equal(Fs.readFileSync(f.files[2], 'utf8'),
+      `%aontu = { version: "${LANG}", note: "x" }\r\na: 1\r\n`)
+    Fs.writeFileSync(f.files[0], 'a: 1\n')
+    const lw = vetCapture(() =>
+      Assert.equal(runUpgrade(['-l', '--write', f.files[0]]), 0))
+    Assert.equal(lw.out, f.files[0] + '\n')
+    Fs.writeFileSync(f.files[0], 'a: 1\n')
+    const fs = require('node:fs')
+    const real = fs.writeFileSync
+    fs.writeFileSync = () => {
+      throw new Error('EACCES: permission denied')
+    }
+    try {
+      const bad = vetCapture(() => Assert.equal(runUpgrade(['-w', f.files[0]]), 2))
+      Assert.match(bad.err, /cannot write .*EACCES/)
+    }
+    finally {
+      fs.writeFileSync = real
+    }
+    Assert.equal(Fs.readFileSync(f.files[0], 'utf8'), 'a: 1\n')
+  })
+
+  // A file that is not upgraded: exit 4, the finding on stderr, nothing
+  // written, and the other files given with it still done.
+  test('upgrade-refusals-exit-4', async () => {
+    const f = fmtFiles(NEWER, 'b: 2\n', '%aontu = version: 1\n', '[1, 2]\n')
+    const r = vetCapture(() => Assert.equal(runUpgrade([f.files[0]]), 4))
+    Assert.equal(r.out, '')
+    Assert.equal(r.err, `aontu: ${f.files[0]} was not upgraded\n` +
+      '$: version_newer [parse]\n' +
+      '  [aontu/version_newer]: this file is written in language version ' +
+      `99.0, newer than this engine's ${LANG}\n` +
+      `  data: ${f.files[0]}:1:19 (nil)\n`)
+    vetCapture(() => Assert.equal(runUpgrade(['-w', f.files[0], f.files[1]]), 4))
+    Assert.equal(Fs.readFileSync(f.files[0], 'utf8'), NEWER)
+    Assert.equal(Fs.readFileSync(f.files[1], 'utf8'), DECL + 'b: 2\n')
+    Assert.match(vetCapture(() =>
+      Assert.equal(runUpgrade([f.files[2]]), 4)).err, /version_form \[parse\]/)
+    Assert.equal(vetCapture(() => Assert.equal(runUpgrade([f.files[3]]), 4)).err,
+      `aontu: ${f.files[3]} was not upgraded\n$: version_place [parse]\n` +
+      '  the top level of this file is not a map, so %aontu cannot be ' +
+      'declared in it\n')
+  })
+
+  test('upgrade-follows-no-include', async () => {
+    const f = fmtFiles('a: @"d1.aontu"\n', NEWER)
+    const r = vetCapture(() => Assert.equal(runUpgrade(['-w', f.files[0]]), 0))
+    Assert.equal(r.out + r.err, '')
+    Assert.equal(Fs.readFileSync(f.files[0], 'utf8'), DECL + 'a: @"d1.aontu"\n')
+    Assert.equal(Fs.readFileSync(f.files[1], 'utf8'), NEWER)
+  })
+
+  test('upgrade-usage-errors-exit-2', async () => {
+    const f = fmtFiles('a: 1\n', 'b: 1\n')
+    const two = vetCapture(() => Assert.equal(runUpgrade(f.files), 2))
+    Assert.equal(two.err, 'aontu: upgrade prints one file; with 2, say ' +
+      '--write, --list, --check or --diff\n' +
+      'aontu upgrade [-w|-l|--check|-d] <file>... (try --help)\n')
+    Assert.equal(two.out, '')
+    for (const opt of ['--bogus', '--trust', '--var', '--format']) {
+      Assert.equal(vetCapture(() =>
+        Assert.equal(runUpgrade([opt, 'x', f.files[0]]), 2)).err,
+      `aontu: unknown upgrade option ${opt} (try --help)\n`)
+    }
+    Assert.match(vetCapture(() => Assert.equal(runUpgrade(['-w']), 2)).err,
+      /--write needs a file/)
+    Assert.match(vetCapture(() => Assert.equal(
+      runUpgrade([Path.join(f.dir, 'missing.aontu')]), 2)).err, /cannot read/)
+    const data = Path.join(f.dir, 'd.json')
+    Fs.writeFileSync(data, '{}')
+    Assert.equal(vetCapture(() => Assert.equal(runUpgrade([data]), 2)).err,
+      `aontu: ${data} is not aontu source (.aontu), so there is no aontu ` +
+      'in it to upgrade\n')
+    Assert.equal(vetCapture(() =>
+      Assert.equal(runUpgrade(['--help']), 0)).out.includes('aontu upgrade'), true)
+  })
+
+  test('upgrade-stdin', async () => {
+    const out = execFileSync(process.execPath, [CLI, 'upgrade'], { input: 'a: 1\n' })
+    Assert.equal(out.toString(), DECL + 'a: 1\n')
+    let code = 0
+    let listed = ''
+    try {
+      execFileSync(process.execPath, [CLI, 'upgrade', '--check'], { input: 'a: 1\n' })
+    }
+    catch (err: any) {
+      code = err.status
+      listed = err.stdout.toString()
+    }
+    Assert.equal(code, 1)
+    Assert.equal(listed, '<stdin>\n')
+  })
+
+  test('upgrade-dispatches-from-main', async () => {
+    const f = fmtFiles('a: 1\n')
+    const r = vetCapture(() => cliMainVet(['node', 'aontu', 'upgrade', f.files[0]]))
+    await new Promise((resolve) => setImmediate(resolve))
+    Assert.equal(r.out, DECL + 'a: 1\n')
   })
 })
 

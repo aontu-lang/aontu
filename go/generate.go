@@ -42,7 +42,7 @@ func packMembers(ctx *Ctx, args []Val, base []string) *packRead {
 			if read.Nil() {
 				return &packRead{refused: read}
 			}
-			name, ok := nameOf(read)
+			name, ok := nameOf(unpref(read))
 			if !ok {
 				return &packRead{code: "pack_key"}
 			}
@@ -55,7 +55,7 @@ func packMembers(ctx *Ctx, args []Val, base []string) *packRead {
 	}
 	out := make([]member, 0, len(members))
 	for _, m := range members {
-		name, ok := nameOf(m.val)
+		name, ok := nameOf(unpref(m.val))
 		if !ok {
 			return &packRead{code: "pack_key"}
 		}
@@ -122,6 +122,7 @@ func packFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 		return read.refused
 	}
 
+	ctx.holds(base, true)
 	tmpl := args[1]
 	out := newMap()
 	for _, m := range read.members {
@@ -149,14 +150,26 @@ func packFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 // swapped for a throwaway one exactly as DisjunctVal's member trials do
 // (disjunct.go). Mirrors trialUnify in ts/src/val/FuncBaseVal.ts.
 func trialUnify(ctx *Ctx, a, b Val) Val {
+	return trialWith(ctx, a, b, false)
+}
+
+// trialWhole takes the meet with the members that failed in it, where only the meet itself has to stand.
+func trialWhole(ctx *Ctx, a, b Val) Val {
+	return trialWith(ctx, a, b, true)
+}
+
+func trialWith(ctx *Ctx, a, b Val, whole bool) Val {
 	saved := ctx.err
 	savedTrial := ctx.trial
+	savedUntaken := ctx.untaken
 	ctx.err = []*NilVal{}
 	ctx.trial = true
+	ctx.untaken = nil
 	out := unite(ctx, a, b)
-	failed := 0 < len(ctx.err) || (nil != out && out.Nil())
+	failed := (!whole && 0 < len(ctx.err)) || (nil != out && out.Nil())
 	ctx.err = saved
 	ctx.trial = savedTrial
+	ctx.untaken = savedUntaken
 	if failed {
 		return nil
 	}
@@ -331,6 +344,7 @@ func filterFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 	// selected into the result.
 	switch data.(type) {
 	case *MapVal:
+		ctx.holds(base, true)
 		out := newMap()
 		for _, m := range bagMembers(data, ctx) {
 			kslot := append(cp(base), m.key)
@@ -342,6 +356,7 @@ func filterFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 		out.setvpath(cp(base))
 		return out
 	case *ListVal:
+		ctx.holds(base, false)
 		elems := []Val{}
 		for _, m := range bagMembers(data, ctx) {
 			islot := append(cp(base), itoa(len(elems)))
@@ -410,6 +425,63 @@ func outputOf(v Val, own any) Val {
 	return out
 }
 
+// Where a match's results stand among its arguments, the default first.
+func matchResults(args []Val) []int {
+	last := len(args)
+	results := []int{}
+	if matchHasDefault(args) {
+		last--
+		results = append(results, last)
+	}
+	for ri := 2; ri < last; ri += 2 {
+		results = append(results, ri)
+	}
+	return results
+}
+
+// One record to a path and its place, whichever match holds it.
+func noteUntaken(ctx *Ctx, r *RefVal) {
+	to, key := r.plainRefPath(), "\x00"
+	if nil != to {
+		key = strings.Join(to, "\x00")
+	}
+	// A path of written steps that has no place climbs off the top, and names nothing.
+	if nil != to || r.written() {
+		ctx.untaken[strings.Join(r.path, "\x00")+"\x00\x00"+key] = untakenRef{r, to}
+	}
+}
+
+// The paths of the results not taken still have to name something once the document settles (ruling 107).
+func matchTaking(ctx *Ctx, args []Val, base []string, taken int) Val {
+	if nil != ctx.untaken {
+		for _, ri := range matchResults(args) {
+			if ri != taken {
+				strictRefs(instanceClone(args[ri], base), func(r *RefVal) { noteUntaken(ctx, r) }, false, false, nil)
+			}
+		}
+	}
+	return clonePath(args[taken], base)
+}
+
+// Once the tree settles, a path that waits on a match the schema leaves to the data, and each path such a match
+// holds, read where the match stands, is held to what the match's place supplies (ruling 124). A match whose
+// scrutinee or a pattern reads the match's own place is the data's to settle, its results with it.
+func heldToMatch(ctx *Ctx, res Val) {
+	strictRefs(res, func(r *RefVal) {
+		if to := r.plainRefPath(); nil != to && awaitedAt(res, to, nil) {
+			noteUntaken(ctx, r)
+		}
+	}, false, false, func(match *FuncVal, tmpl bool) {
+		results := matchResults(match.peg)
+		for i, arg := range match.peg {
+			if !slices.Contains(results, i) && readsPlace(arg, match.path) {
+				return
+			}
+		}
+		strictRefs(instanceClone(match, match.path), func(r *RefVal) { noteUntaken(ctx, r) }, false, tmpl, nil)
+	})
+}
+
 func matchFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 	scrutinee := effectiveScrutinee(args[0])
 	last := len(args)
@@ -431,7 +503,7 @@ func matchFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 		if nil != output {
 			if admits, ok := admitsSettled(ctx, args[i], output, own, base); ok {
 				if admits && !sealedMiss(args[i], own) {
-					return clonePath(args[i+1], base)
+					return matchTaking(ctx, args, base, i+1)
 				}
 				continue
 			}
@@ -444,12 +516,12 @@ func matchFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 			// value rather than narrowing the scrutinee by the arm (see
 			// the TS MatchFuncVal header for why the design's `v & p & r`
 			// cannot be what a match is for).
-			return clonePath(args[i+1], base)
+			return matchTaking(ctx, args, base, i+1)
 		}
 	}
 
 	if matchHasDefault(args) {
-		return clonePath(args[len(args)-1], base)
+		return matchTaking(ctx, args, base, len(args)-1)
 	}
 
 	return makeNilErrFull(ctx, "match_none", f, nil, "resolve",
@@ -502,11 +574,15 @@ func stagedDrive(ctx *Ctx, f *FuncVal, base []string) bool {
 // or no data could change the arm it takes (ruling 87).
 func matchDrive(ctx *Ctx, f *FuncVal, base []string, peer Val) bool {
 	idx := stagedArgIdx(f)
+	beside := ctx.besideAt[strings.Join(f.path, "\x00")]
+	if nil == peer || isTop(peer) {
+		peer = beside.data
+	}
 	drive := func(at []int, own bool) (ok bool) {
 		if !own || nil == peer || isTop(peer) {
 			return stagedDriveAt(ctx, f, base, at)
 		}
-		ctx.holdArm(f.path, peer, nil, true, func() Val { ok = stagedDriveAt(ctx, f, base, at); return nil })
+		ctx.holdArm(f.path, peer, beside.lit, true, func() Val { ok = stagedDriveAt(ctx, f, base, at); return nil })
 		return ok
 	}
 	var scrut Val
@@ -514,7 +590,7 @@ func matchDrive(ctx *Ctx, f *FuncVal, base []string, peer Val) bool {
 		scrut = cloneAt(f.peg[0], f.peg[0].vpath(), true)
 	}
 	ready := drive(idx[:1], true)
-	open := ready && !generates(f.peg[0])
+	open := ready && (!generates(f.peg[0]) || (!ctx.settle && defaulted(f.peg[0])))
 	for _, i := range idx[1:] {
 		ready = drive([]int{i}, readsPlace(f.peg[i], f.path)) && ready
 	}
@@ -573,6 +649,25 @@ func generates(v Val) bool {
 		return true
 	}
 	return v.Nil() || isAbsent(v)
+}
+
+// defaulted: a default the data could still replace, so the scrutinee is read again until the document settles.
+func defaulted(v Val) bool {
+	s := effectiveScrutinee(v)
+	if s != v {
+		return true
+	}
+	switch t := s.(type) {
+	case *MapVal:
+		for _, k := range t.keys {
+			if defaulted(t.peg[k]) {
+				return true
+			}
+		}
+	case *ListVal:
+		return slices.ContainsFunc(t.peg, defaulted)
+	}
+	return false
 }
 
 func stagedDriveAt(ctx *Ctx, f *FuncVal, base []string, idx []int) bool {
@@ -811,7 +906,7 @@ func nodeField(rv *RefVal, node Val) Val {
 func hasNodeRef(v Val) bool {
 	switch n := v.(type) {
 	case *RefVal:
-		return !n.absolute
+		return !n.absolute && !n.filed
 	case *FuncVal:
 		bound := boundArgStart(n)
 		for i, a := range n.peg {
@@ -859,7 +954,7 @@ func hasNodeRef(v Val) bool {
 }
 
 func bindNode(v Val, node Val, fail *string) Val {
-	if rv, ok := v.(*RefVal); ok && !rv.absolute {
+	if rv, ok := v.(*RefVal); ok && !rv.absolute && !rv.filed {
 		found := nodeField(rv, node)
 		if nil == found {
 			if "" == *fail {
@@ -970,6 +1065,7 @@ func emitFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 		return makeNilErr(ctx, "emit_data", f, nil)
 	}
 	nodes := bagMembers(sel, ctx)
+	ctx.holds(base, false)
 
 	var table Val
 	if 1 < len(args) {
@@ -1065,7 +1161,7 @@ func emitDispatch(ctx *Ctx, base []string, node Val,
 		// against a TOP peer, and a pattern that failed must be
 		// untouched for the next node.
 		// A hole standing in a pattern matches nothing, so a bare-hole
-		// spread template here doesn't take the member as meetTemplate does.
+		// spread template here doesn't take the member as a template's meet does.
 		savedRead := ctx.matchRead
 		ctx.matchRead = true
 		met := trialUnify(ctx, clonePath(node, base),
@@ -1160,7 +1256,9 @@ func emitReplacements(ctx *Ctx, base []string, node Val, tmpl emitTemplate,
 	if nil == tmpl.replace {
 		return nil, nil
 	}
-	inst := fillPlace(bindNode(instanceClone(tmpl.replace, base), node, fail), node)
+	inst := instanceClone(tmpl.replace, base)
+	setPaths(inst, base)
+	inst = fillPlace(bindNode(inst, node, fail), node)
 	if inst.Dc() != DONE {
 		ctx.slot = base
 		inst = unite(ctx, inst, top())
@@ -1249,6 +1347,7 @@ func eachFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 	if !ok {
 		return makeNilErr(ctx, "each_data", f, nil)
 	}
+	ctx.holds(base, false)
 
 	var tmpl Val = top()
 	if 1 < len(args) {

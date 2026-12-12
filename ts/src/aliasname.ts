@@ -28,6 +28,26 @@ const ALIAS_SCOPE = '@'
 // THE ENGINE'S KEY NAMESPACE, refused to a source key.
 const RESERVED_KEY_PREFIX = '\u0000aontu_'
 
+const LANDED = '\u0000'
+
+function landedName(place: string[]): boolean {
+  return 0 < place.length && String(place[0]).includes(LANDED)
+}
+
+// Where a template's file lands, a declaration nothing uses is checked at each member under this key.
+function checkKey(key: string): string {
+  return key + LANDED
+}
+
+function declaredKeys(keys: string[]): string[] {
+  return keys.filter((k: string) => !k.endsWith(LANDED))
+}
+
+function declaredName(keys: string[]): string | undefined {
+  const key = declaredKeys(keys)[0]
+  return undefined === key ? undefined : aliasBareName(key)
+}
+
 // `export(...)` is read as a pair, its value under a key that changes
 // with each declaration, so a field of that name is the document's.
 const EXPORT_DECL_NAME = 'export'
@@ -70,7 +90,7 @@ function aliasSetItems(text: string): AliasBind[] | undefined {
   }
   return Array.from(text.matchAll(ALIAS_ITEMS_RE),
     (m) => ({ local: m[1], remote: m[2] ?? m[1] }))
-} /* node:coverage ignore next 22 */
+} /* node:coverage ignore next 27 */
 
 
 export {
@@ -80,9 +100,14 @@ export {
   ALIAS_SET,
   ALIAS_SHORTHAND_RE,
   EXPORT_DECL_NAME,
+  LANDED,
   RESERVED_KEY_PREFIX,
   exportHoldKey,
   isExportHoldKey,
+  landedName,
+  checkKey,
+  declaredKeys,
+  declaredName,
   aliasScopedKey,
   aliasBareName,
   aliasPathSegment,

@@ -2,6 +2,7 @@
 /* Copyright (c) 2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.operandOf = operandOf;
+exports.textOf = textOf;
 // A call reads a preference as its value, and arms that all hold one value as that value (rulings 99 and 113).
 function operandOf(v) {
     while (v?.isPref) {
@@ -14,5 +15,10 @@ function operandOf(v) {
         }
     }
     return v;
-} /* node:coverage ignore next 5 */
+}
+// The string a call on text reads, by value as any operand is. A path is its own kind, and no text.
+function textOf(v) {
+    const s = operandOf(v);
+    return true === s?.isString ? s.peg : undefined;
+} /* node:coverage ignore next 6 */
 //# sourceMappingURL=operand.js.map

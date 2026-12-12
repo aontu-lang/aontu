@@ -1,0 +1,2 @@
+defaults: hide({port: 8080})
+spec: {name: string, port: $.defaults.port}

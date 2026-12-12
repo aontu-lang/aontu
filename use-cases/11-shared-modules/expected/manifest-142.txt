@@ -1,6 +1,6 @@
 verdict: ok
 corp.example/schemas/service 1.4.2 public
-archive: sha256:5a5d2fb414290dcef45209212e9bf28cd7d1340cd9d8088ed8eed11d1740e2bf (2 files, 1225 bytes)
+archive: sha256:5c00e3ff619bf5b656a47245d40a2c88e84217589b73aea839e7c711ce699bee (2 files, 1147 bytes)
 module: corp.example/schemas/service service.aontu aon1-jc7NoVOD2BpS3mvOVrPvpqYRGZw4_RyFnLaknKxK9hw
 file: pkg.aontu sha256:1f7da37b3ddebd9583e42e0a49ebf76f3fc172b7b6cf1174daf9c6a4b0f3a394 236
-file: service.aontu sha256:485d8f662acff94b8fe9ebf6d798718592a60f4927c478f4e6474417e675fbb4 771
+file: service.aontu sha256:9d9d8b9df396010eb8748cf11d66d00584f0a6434d43c13841cb45eddd3ec9d0 693

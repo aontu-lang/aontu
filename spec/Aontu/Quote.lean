@@ -35,6 +35,7 @@ def quoteNode (t : String) (xs : List Data) : Data := .map [(quoteKey, .list (.s
 def Bound.quote : Bound → Data
   | .num n => .num n
   | .str s => .str s
+  | .typed t s => .typed t s
 
 /-- A count as its digits. -/
 def quoteNat (n : ℕ) : Data := .str (toString n)
@@ -48,6 +49,7 @@ def Seg.quote : Seg → Data
   | .node => .list [.str "node"]
   | .own n => .list [.str "own", .str n]
   | .lands n => .list [.str "lands", quoteNat n]
+  | .global => .list [.str "global"]
 
 /-- A rider by its name, and the name a rider's part takes. -/
 def Rider.quote : Rider → Data
@@ -59,6 +61,7 @@ def Rider.quote : Rider → Data
   | .opened => .str "opened"
   | .lifts => .str "lifts"
   | .seals => .str "seals"
+  | .sealed own => .list [.str "sealed", .bool own]
   | .move n => .list [.str "move", .str n]
   | .void => .str "void"
   | .parent => .str "parent"
@@ -74,9 +77,9 @@ def Fn.all : List Fn :=
     .move, .copy, .relate, .path, .abnf, .parse, .load,
     .cmp .project, .cmp .folder, .cmp .file, .cmp .content, .cmp .line, .cmp .fragment, .cmp .slot,
     .cmp .inject, .cmp .copyfiles, .cmp .listitems,
-    .each, .pack, .emit, .apply, .maybe,
+    .each, .pack, .emit, .apply, .index, .outer, .maybe,
     .bnd .min, .bnd .max, .bnd .above, .bnd .below, .bnd .neq, .bnd .mulof,
-    .acyclic, .inverse, .gen]
+    .acyclic, .inverse, .gen] ++ ScalarType.all.map .typed
 
 /-- A function by its name. -/
 def Fn.quote (f : Fn) : Data := .str (reprStr f)
@@ -109,6 +112,7 @@ def Val.quote : Val → Data
   | .mapKind => quoteNode "mapKind" []
   | .listKind => quoteNode "listKind" []
   | .pathKind => quoteNode "pathKind" []
+  | .typedKind t => quoteNode "typedKind" [.str t.name]
   | .min b => quoteNode "min" [b.quote]
   | .max b => quoteNode "max" [b.quote]
   | .above b => quoteNode "above" [b.quote]
@@ -197,6 +201,7 @@ def Val.opt? (v : Val) : Option (Option Val) :=
 def Val.bound? : Val → Option Bound
   | .lit (.num n) => some (.num n)
   | .lit (.str s) => some (.str s)
+  | .lit (.typed t s) => some (.typed t s)
   | _ => none
 
 def Val.flag? : Val → Option Bool
@@ -222,6 +227,7 @@ def Val.rider? : Val → Option Rider
   | .lit (.str "failed") => some .failed
   | .lit (.str "acyclic") => some .acyclic
   | .lit (.str "gen") => some .gen
+  | .list [.lit (.str "sealed"), .lit (.bool own)] none false => some (.sealed own)
   | .list [.lit (.str "move"), .lit (.str n)] none false => some (.move n)
   | .list [.lit (.str "inverse"), .lit (.str k)] none false => some (.inverse k)
   | _ => none
@@ -238,6 +244,7 @@ def Val.seg? (v : Val) : Option Seg :=
   | some [.lit (.str "node")] => some .node
   | some [.lit (.str "own"), n] => n.str?.map .own
   | some [.lit (.str "lands"), n] => n.nat?.map .lands
+  | some [.lit (.str "global")] => some .global
   | _ => none
 
 /-- A map's declaration from its key and its parts. -/
@@ -280,6 +287,7 @@ def quotedNode : String → List Val → Option Val
   | "mapKind", [] => some .mapKind
   | "listKind", [] => some .listKind
   | "pathKind", [] => some .pathKind
+  | "typedKind", [n] => do pure (.typedKind (← ScalarType.named? (← n.str?)))
   | "min", [b] => b.bound?.map .min
   | "max", [b] => b.bound?.map .max
   | "above", [b] => b.bound?.map .above
@@ -336,6 +344,7 @@ def Data.unquote : Data → Option Val
   | .str s => some (.lit (.str s))
   | .bool b => some (.lit (.bool b))
   | .null => some (.lit .null)
+  | .typed t s => some (.lit (.typed t s))
 
 def unquoteMembers : List (String × Data) → Option (List (String × Bool × Val))
   | [] => some []

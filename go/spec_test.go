@@ -91,19 +91,20 @@ func TestSpec(t *testing.T) {
 			}
 			name := parts[0]
 			ledgered := strings.HasPrefix(file, "def-") && ledger[name]
-			src := strings.ReplaceAll(unescapeSpec(parts[2]), "__FIXTURES__", fixturesDir)
+			src := langVersions(strings.ReplaceAll(unescapeSpec(parts[2]), "__FIXTURES__", fixturesDir))
 			data := ""
-			expect := unescapeSpec(parts[3])
+			expect := langVersions(unescapeSpec(parts[3]))
 			if vetRow {
-				data = unescapeSpec(parts[3])
-				expect = unescapeSpec(parts[4])
+				data = langVersions(unescapeSpec(parts[3]))
+				expect = langVersions(unescapeSpec(parts[4]))
 			}
 			total++
 
 			t.Run(file+":"+name, func(t *testing.T) {
 				a := New()
 				if "include-trust.tsv" == file || "file.tsv" == file ||
-					"mod.tsv" == file || "alias.tsv" == file || "fmt.tsv" == file {
+					"mod.tsv" == file || "alias.tsv" == file || "fmt.tsv" == file ||
+					"root-paths.tsv" == file || "version.tsv" == file {
 					a.Trust = &TrustOptions{IncludeRoot: fixturesDir}
 				}
 				vars := specVars()
@@ -194,7 +195,13 @@ func TestSpec(t *testing.T) {
 					opts := specVetOpts(t, golden["opts"])
 					delete(golden, "opts")
 
-					got := specVetGolden(t, Vet(src, data, opts))
+					report := Vet(src, data, opts)
+					for _, f := range report.Findings {
+						for i := range f.Sites {
+							f.Sites[i].File = strings.Replace(filepath.ToSlash(f.Sites[i].File), fixturesDir, "__FIXTURES__", 1)
+						}
+					}
+					got := specVetGolden(t, report)
 					want := specJSON(t, golden)
 					if got != want {
 						t.Fatalf("vet report mismatch\n schema: %q\n data:   %q\n want: %s\n got:  %s",
@@ -347,6 +354,39 @@ func TestSpec(t *testing.T) {
 					if got != expect {
 						t.Fatalf("fmt refusal\n src:  %q\n want: %q\n got:  %q",
 							src, expect, got)
+					}
+
+				case "upgrade":
+					// A file brought to the engine's language (LV3): the
+					// text is what `aontu upgrade` writes, it is a fixed
+					// point, and a source fmt leaves as it is, fmt leaves
+					// as it is once upgraded. Mirrors the upgrade mode of
+					// ts/test/spec.test.ts.
+					report := a.Upgrade(src)
+					if "upgraded" != report.Verdict {
+						t.Fatalf("does not upgrade: %v\n src: %q", report.Errors, src)
+					}
+					if report.Text != expect || report.Changed != (src != expect) {
+						t.Fatalf("upgrade mismatch\n src:  %q\n want: %q\n got:  %q (changed %v)",
+							src, expect, report.Text, report.Changed)
+					}
+					if again := a.Upgrade(expect); again.Text != expect || again.Changed {
+						t.Fatalf("not a fixed point\n want: %q\n got:  %q", expect, again.Text)
+					}
+					if f := a.Format(src); f.Text == src {
+						if g := a.Format(expect); g.Text != expect {
+							t.Fatalf("fmt --check fails once upgraded\n src:  %q\n text: %q", src, expect)
+						}
+					}
+
+				case "upgrade-refuse":
+					report := a.Upgrade(src)
+					codes := make([]string, 0, len(report.Errors))
+					for _, f := range report.Errors {
+						codes = append(codes, f.Code)
+					}
+					if got := report.Verdict + ":" + strings.Join(codes, ","); got != expect {
+						t.Fatalf("upgrade refusal\n src:  %q\n want: %q\n got:  %q", src, expect, got)
 					}
 
 				case "fmt-lint":
@@ -520,6 +560,9 @@ func TestSpec(t *testing.T) {
 					if nil != wr.Record {
 						value = wr.Record.Value
 						conjuncts = wr.Record.Conjuncts
+						for i := range conjuncts {
+							conjuncts[i].Site.File = strings.Replace(filepath.ToSlash(conjuncts[i].Site.File), fixturesDir, "__FIXTURES__", 1)
+						}
 					}
 					if value != golden.Value {
 						t.Fatalf("why value mismatch\n src:  %q\n path: %q\n want: %q\n got:  %q",
@@ -1419,6 +1462,16 @@ func specVars() map[string]Val {
 		// A kind: a binding is any value the program builds.
 		"kint": newScalarKind(KindInteger),
 	}
+}
+
+// __LANG__ is this engine's language version and __LANG_NEXT__ the minor
+// after it, so a row can hold the boundary wherever the release is.
+func langVersions(text string) string {
+	lang := engineVersion()
+	major, minor, _ := strings.Cut(lang, ".")
+	n, _ := strconv.Atoi(minor)
+	next := major + "." + strconv.Itoa(n+1)
+	return strings.ReplaceAll(strings.ReplaceAll(text, "__LANG_NEXT__", next), "__LANG__", lang)
 }
 
 func unescapeSpec(s string) string {

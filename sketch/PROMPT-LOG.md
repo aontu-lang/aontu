@@ -2778,6 +2778,47 @@ Don't stop between items. Report to me at each merge.
 why has the session not been renamed as per [redacted: session set-up] instructions? ask me for rulings
 ```
 
+## 2026-12-01 23:51:29 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+Ask me for rulings
+```
+
+## 2026-12-03 09:35:00 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+You are moving the Lean definition of aontu for four rulings. Work only in the git worktree /home/user/wt/def3 (branch wt/def3, a worktree of /home/user/aontu; ts/node_modules is a symlink that works; spec/.lake holds a warm build cache copied from a tree that built clean, so the first `lake build` should be short). Read /home/user/wt/def3/CLAUDE.md, DEV-PROCESS.md, spec/README.md and docs/contributing/testing.md first; they bind you. The Lean toolchain is on PATH via `export PATH=$HOME/.elan/bin:$PATH` (leanprover/lean4:v4.24.1). Never mention any tracking system in files, commits or your report.
+
+THE MACHINE: 4 CPUs, 16 GB. Run ONE `lake build` at a time and nothing else heavy beside it: the module Oracle.PathsSources was killed for lack of memory twice when a test suite ran alongside. Another agent builds the engines in /home/user/wt/eng3 and runs light suites; that is fine.
+
+THE RULINGS (sketch/LANG-REFINEMENT-PLAN.0.md, section "The rulings after the fourth and fifth batches", rulings 71 to 74; sketch/DEFINITION.0.md §7 decisions 111 and 113 to 115), in this order:
+1. Ruling 71, decision 111: a `filter` in an `emit` body's member reads that member, as both engines do (`body: [{lim: 2, f: filter($.l, ..lim)}]` gives `f: [2]`). The definition records it and does not read it: `Val.landedRels` places only a term the checker can read, and the checker reads no `filter`, so `vet` takes any value of such a member. The ruling: a focused follow-up now. Extend `landedRels` (and what it needs) to place a filter outside the fragment the proofs cover, so the definition reads such a filter; the proofs stay without `sorry`. The nine cases that show it (a sibling, a bound over it, a sibling a hole fills from each node, a climb naming nothing, and more) were saved by the previous definition agent at /tmp/claude-0/-home-user/db3633b8-c10b-5a44-bcbd-1a4da32165d1/scratchpad/EmitBodyFilter.lean; read them, make them an oracle module generating rows, and confirm both engines answer every row as the definition does. Rows eh6 to eh11 of test/spec/def-path.tsv do not move (ruling 78: a filter that is itself a body element splices before it is read).
+2. Ruling 72, decision 113: both arms missing under `maybe`, `maybe($.m.b | $.m.c)` and the same with `at`, read `empty` in both engines; the definition read absence. The definition moves: absence only where every reading is dead, and a choice whose arms all name nothing is the empty choice. Rows.
+3. Ruling 73, decision 114: a relative path in a keyed `pack`'s key, `pack($.xs, _, .n)`, is `incomplete` in both engines (the key never settles, ruling 7 of C2); the definition read it where the call stands and named nothing. The definition moves to wait on such a key. Rows, in whatever mode the generated rows use for a value both engines leave incomplete (look at how existing generated rows express `incomplete` verdicts; if none can, say so and record the case in spec/README.md instead of forcing a row).
+4. Ruling 74, decision 115: `$."%a"` at the root reads the key `%a`. The definition already reads so; both engines are being moved in /home/user/wt/eng3 by another agent and today still refuse `alias_in_path`. Write the oracle cases last; do NOT make them generate rows until I message you that the engines' change has landed on the branch and tell you to merge it. If I have not messaged you by the time items 1 to 3 are committed, commit items 1 to 3, write the 115 cases in a module that is NOT yet called from the oracle's main (so nothing is generated), commit that too, and report.
+
+HOW: follow the pattern of the modules the last agent added (spec/Oracle/AtMaybe.lean, MarkedMembers.lean, PackKeyPaths.lean, Range.lean, each called from `pathRowsMid` in spec/Oracle.lean because the oracle's `main` is at the compiler's nesting limit). Regenerate with `make spec` from the worktree root (it runs `lake build` and every `lake exe oracle ...` and ends with a drift check); every generated row must be answered by both engines: `cd ts && npx tsc --build --force src test && AONTU_SPEC_SHARES=1 node --test --test-name-pattern='def-' dist-test/spec.test.js` and `cd go && go test -run 'TestSpec/def-' -count=1 .`. A disagreement between the definition and an engine is a question for me, never baselined from one side; a disagreement between the two engines likewise. Decision records: append a short "**Built 2026-12-03**: ..." sentence to decisions 111, 113, 114 (and 115 when done) in sketch/DEFINITION.0.md; do not renumber or edit anything else there, and do not edit sketch/LANG-REFINEMENT-PLAN.0.md. spec/README.md: remove from its gap list the entries these rulings close, leaving the ones still open. docs/tutorial-definition.md quotes Lean sources and a docs test checks the quotes: if you change a quoted definition, bring the quote along (the test tells you which). CHANGELOG.md: one entry under "## Unreleased" for the definition's moves. Gates before each commit: `lake build` clean with no `sorry`, `make spec` with no drift, both engines' def rows, `make comments`, and once at the end `make quick`. Commit per item on wt/def3, each message ending in these two lines exactly:
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01U5hnDjnrHskPU9Y6yz8gF3
+Do not push. Do not touch /home/user/aontu or other worktrees.
+
+PROGRESS: append one line to /tmp/claude-0/-home-user/db3633b8-c10b-5a44-bcbd-1a4da32165d1/scratchpad/progress/def3.log at least every 30 seconds while anything runs, with the item and a percentage ("DEF3 item1 lake build 40%"); "DEF3 <item> COMMITTED <sha>" at each commit; "DEF3 DONE 100%" at the end; "DEF3 QUESTION: ..." for anything that needs my ruling, then continue with the next item.
+
+REPORT at the end: per item what moved in the definition (files, definitions, theorems), the rows generated and that both engines answer them, the gates run, any disagreement found, and your recommendation on each open question.
+```
+
+## 2026-12-03 10:00:00 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+The engines' change for decision 115 has landed on the branch: `$."%a"` at the root now reads the key `%a` in both engines, only the bare `%a` names the alias, and `%a = 5` with `x: $."%a"` is `no_path` (a quoted segment never falls back to the alias). When you reach item 4, first run `git merge --no-edit claude/happy-sagan-unfzdd` in your worktree (head dc645250; it touches ts/src/val/RefVal.ts, ts/src/lang.ts, go/ref.go, go/clone.go, go/lang.go, test/spec/alias.tsv and cursor.tsv, docs, and ts/dist, so rebuild ts with the forced build before running the engines' rows), then make the 115 cases generate rows and check both engines answer them as the definition does. Carry on with items 1 to 3 as you are; no reply needed.
+```
+
+## 2026-12-03 10:20:00 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+One more engines' commit landed on the branch, so the head to merge before item 4 is now 4333aaca: a reference's printed form quotes a segment spelled as an alias name (`$."%a"` prints as `$."%a"`, in canon, error frames and sites), with rows. If you already merged dc645250, merge again; `git merge --no-edit claude/happy-sagan-unfzdd` brings it. Rebuild ts with the forced build before the engines' rows. No reply needed.
+```
+
 ## 2026-12-01 23:49:07 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
 
 ```text
@@ -2788,4 +2829,511 @@ why has the session not been renamed as per [redacted: session set-up] instructi
 
 ```text
 fix the links
+## 2026-12-02 17:36:03 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+```text
+status?
+```
+
+## 2026-12-02 18:20:25 UTC · Claude Code · session_01U3n7wX81R76MSZS5owB2sc
+
+```text
+You are moving aontu (aontu-lang/aontu) to @tabnas/multisource 0.6.4, so that its next release carries multisource's fix for voxgig/sdkgen#433, and preparing that release. The repository owner asked for this explicitly: "move aontu to multisource 0.6.4 and release it". Work in /home/user/aontu on branch `claude/vigilant-cannon-vi4wc5` (fast-forwarded to aontu main at 685dd8a1). You may commit and push to that branch and open the pull request against `main` with `gh api` (only REST works: `gh api -X POST repos/aontu-lang/aontu/pulls ...`; `gh pr` and other porcelain are refused). Do NOT merge, do NOT push to `main` or `release`, do NOT dispatch any workflow: I do those.
+
+## Read first
+aontu's own rules, which bind you: AGENTS.md (CLAUDE.md is a symlink), DEV-PROCESS.md (including the prompt log: "Every prompt is logged in sketch/PROMPT-LOG.md before the work starts", secrets redacted), ADR.md (ADR-102: the TS and Go implementations stay at full parity; ADR-103 coverage), docs/contributing/parity.md (why the @tabnas pins are exact), docs/contributing/testing.md, docs/release-and-tag.md (including "Releasing without gh"), and the comment and style gates. Local testing is meant to take minutes; `make test`, `make cov` and the use cases belong to CI.
+
+## The change
+- TS: `ts/package.json` pins `@tabnas/multisource` exactly at 0.5.8; move it to exactly 0.6.4 and refresh `ts/package-lock.json`.
+- Go: `go/go.mod` requires `github.com/tabnas/multisource/go v0.5.8`; move it to `v0.6.4` (the tag `go/v0.6.4` exists) and refresh `go.sum`.
+- Read what changed in multisource between 0.5.8 and 0.6.4 (a checkout is at /home/user/multisource; `git log`, its CHANGELOG) and adapt aontu's code in BOTH ports if any API moved. The fix sdkgen needs: multisource's file resolver keeps win32 path rules for a native path when an fs is injected (sdkgen's `ts/test/windowsinclude.test.ts`, now two `todo` tests, shows both cases; read it at /home/user/sdkgen/ts/test/windowsinclude.test.ts).
+- Keep ONE copy of each @tabnas package: check `npm ls @tabnas/parser @tabnas/jsonic @tabnas/multisource` in ts/ after the move. If multisource 0.6.4 needs a newer @tabnas/parser or @tabnas/jsonic than aontu pins (0.12.2 and 0.7.1), STOP and tell me what it needs before moving any other pin: the owner authorised moving multisource only.
+- Rebuild the committed `ts/dist` and `ts/dist-test` and any generated copies the build regenerates (`make build`), and update CHANGELOG.md in aontu's style.
+- Run `make quick` and the tests of what changed in both ports (TS and Go), and the parity checks the docs describe. Record results.
+
+## The pull request
+Push the branch and open the PR to `main` with a body describing the change and its tests (end it with the two lines below). Then STOP and report. I will dispatch the full `daily.yml` suites on the branch, merge, and release.
+
+PR body ending:
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01U3n7wX81R76MSZS5owB2sc
+
+## The release plan (write it down, do not execute)
+From docs/release-and-tag.md and the Makefile's `publish` target, work out exactly how to release this without the `gh` CLI (only `gh api` REST is available, plus git push to branches I authorise): the next npm version (npm's latest `aontu` is 0.76.3, yet `ts/package.json` on main says 0.76.0: explain which is right) and the next Go module version (find the latest `go/v*` tag), whether the bump goes in this PR or in a separate commit on main, how `release` is moved to `main`, which workflow to dispatch with which inputs, and what to check afterwards. Give me the commands.
+
+## Commits
+Follow aontu's commit conventions; end each message exactly with:
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01U3n7wX81R76MSZS5owB2sc
+
+No model identifiers anywhere else. Send me (SendMessage to "main") a one-line status every few minutes, and finish with: the multisource changes you found and any code you adapted, the lockfile/`npm ls` result, the tests you ran and their results, the PR number, and the release plan with commands.
+```
+
+## 2026-12-02 18:11:59 UTC · Claude Code · session_01U3n7wX81R76MSZS5owB2sc
+
+```text
+aontu: Move and release
+```
+
+## 2026-12-02 22:00:46 UTC · Claude Code · session_01U3n7wX81R76MSZS5owB2sc
+
+```text
+aontu: Merge only
+```
+
+## 2026-12-02 23:46:20 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+```text
+status?
+```
+
+## 2026-12-03 15:00:00 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+One review finding on your item 3 (decision 117, formerly 114; the branch renumbered this batch's decisions 116 to 118 after main recorded its own 113 to 115, including the oracle headers and your Lean comments, so merge the branch first: `git merge --no-edit claude/happy-sagan-unfzdd` in /home/user/wt/def3, head b9c63985, then rebuild ts with the forced build). The finding, on spec/Aontu/Verdict.lean around line 2935: `resolveD` makes a keyed `pack` whose key holds a relative path the waiting term unconditionally, before the input is inspected, so for an empty input the definition reports incomplete where the engines are valid: `n: "k"` with `out: pack([], _, .n)` against data `out: {}` is `valid` in both engines (the key is never evaluated), and the same for an empty map input. Verify the claim first by running both engines on those two documents (vet with the data) and the definition's current reading, then fix: wait only after resolving the input and finding members whose keys need evaluating; an empty list or map, and I'd expect an input that is itself still waiting, keep their present readings. Extend the proofs, add rows to spec/Oracle/PackKeyWaits.lean for the empty list and the empty map (and a one-member input beside them), regenerate (`make spec`, alone: nothing heavy of mine runs now), check both engines answer every row, run `make comments` and `make quick`, commit on wt/def3 with the trailers, log progress to def3.log, and report with the rows' agreed answers. Do not push.
+```
+
+## 2026-12-03 09:28:38 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+```text
+status?
+```
+
+## 2026-12-03 14:08:00 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+You are building task C5 of the lang refinement plan in the aontu repository, in both of its engines. Work only in the git worktree /home/user/wt/c5 (branch wt/c5, a worktree of /home/user/aontu; ts/node_modules is a symlink that works). Read /home/user/wt/c5/CLAUDE.md and DEV-PROCESS.md first; they bind you.
+
+THE TASK: section "## C5: the member of an enclosing generator" of sketch/LANG-REFINEMENT-PLAN.0.md, ruled 2026-11-21 (rulings 12 and 13): `outer(up?: integer|biginteger) : any`. Inside a generator's template, `_` is the member the nearest generator is working on; `outer()` is the member of the generator one level further out, and `outer(2)` the one beyond it; outside a nested generator it is refused, as an unbound `_` is. What counts as a level: `each`, `pack`, an `emit` body, a `filter` condition and `apply`. Build it in TypeScript and Go down to error text; declare it in test/spec/signature.tsv with the grammars, rosters, signature help and hints; rows in a new test/spec/outer.tsv and `-outer` rows beside k7 and k8 in test/spec/comprehension.tsv, every expected value agreed by both engines; docs in docs/reference-language.md, docs/how-to/map-cue-comprehensions.md, CHANGELOG.md, and a "Progress on 2026-12-03" note in the C5 section of the plan. Do not touch spec/ or test/spec/def-*.tsv. Coverage stays at 100% in both ports. Gates: forced tsc build, make build-ts, make comments, make quick, the touched rows in both runners, the cuecorpus, docs, grammar, lsp and cli tests, Go's lsp and cmd tests, Vale on touched docs, focused coverage. Commit on wt/c5 with the given trailers; do not push; keep additions to shared rosters to single lines; log progress; report what moved, the rows, the gates, the choices settled, and anything not done.
+```
+
+## 2026-12-03 14:08:28 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+You are building task C3 of the lang refinement plan in the aontu repository, in both of its engines. Work only in the git worktree /home/user/wt/c3 (branch wt/c3, a worktree of /home/user/aontu; ts/node_modules is a symlink that works). Read /home/user/wt/c3/CLAUDE.md and DEV-PROCESS.md first; they bind you. Never mention any tracking system in files, commits or your report.
+
+THE TASK: section "## C3: a position as an integer" of sketch/LANG-REFINEMENT-PLAN.0.md (about line 696), ruled 2026-11-21 (ruling 9): `index(up?: integer|biginteger) : integer` answers what `key(up?)` answers, as an integer, where the level it names is a position in a list; where that level is a map's key the call is refused. `up` counts as `key`'s does: 0 is the value's own level and the default is 1. With C1's `at` and positions counted from the end, `back: each($.xs, at($.xs, sub(-1, index(0))))` reverses a list (the comparison's probe k34). Read how `key(up?)` is implemented in both ports (ts/src/val/KeyFuncVal.ts and Go's key function in go/func.go or go/generate.go) and build `index` beside it with the same level counting, in TypeScript (canonical) and Go, down to error text.
+
+FIRST, THE GATE ON IT: issue #786 (open): a `key(n)` in an `emit` template's `replace` value climbs one level less in Go than TypeScript (Go reads the replacement's own key twice, so `a: { o: emit([{}], {match: {}, replace: {K: key(1)}, body: ["K"]}) }` gives `["o"]` in TypeScript and `["K"]` in Go). TypeScript's reading is the one a map member's `key(n)` has anywhere else, with the replace map at the emit's place. Fix Go to TypeScript's reading, with shared rows in the file where the emit rows live (test/spec/gen-emit.tsv or its neighbour; look at how key rows are named there) holding both engines to key(0), key(1) and key(2) in a replace value, and a CHANGELOG entry naming #786. Since `index` answers what `key` answers at each level, add the same rows for `index` once it exists. The definition does not pin the replace reading yet (it writes each replacement into the literal line before the body is read); do not touch spec/ or test/spec/def-*.tsv; say in your report that the definition's reading is to be checked.
+
+THEN index: declare it in test/spec/signature.tsv (the build generates the copies, ts/src/sigdecl.ts and go/sigdecl.txt, via `make build-ts`, which also regenerates helpdoc and the grammars; `git log --since=2026-11-29 -S range -- test/spec/signature.tsv grammar ts/src go` shows every file a new built-in touched when `range` was added on 2026-11-30: the four grammars under grammar/ and the extension's copy of the TextMate one in editors/vscode/syntaxes, both language servers' rosters and signature help, the error hints). Rows: a new test/spec/index.tsv (the header comment names the task and the ruling; cover each level, up=0, the default, a map level refused, the reversal with at, inside each, pack, emit, filter and apply, a biginteger up, a non-integer up refused as func_arg), and an `-index` row beside the position idioms in test/spec/comprehension.tsv (k34 and the hosts/ports example of the C3 section). EVERY EXPECTED VALUE IS OBTAINED BY RUNNING BOTH ENGINES AND REQUIRING THEM TO AGREE. The refusal code for a map level: reuse an existing code if one fits the meaning exactly; otherwise a new code of class conflict, appended to test/spec/errcodes.tsv with hint text in both ports' tables and the counts in docs/reference-errors.md raised by one; say which you chose and why. Docs: docs/reference-language.md's function table and the key() section, docs/how-to/map-cue-comprehensions.md (the position idioms gain the direct `index()` spelling beside today's written-list route; each fence an executed example both engines answer; ts/test/cuecorpus.test.ts holds the fences), the CUE-users guide if it mentions positions, CHANGELOG.md under Unreleased, and a "Progress on 2026-12-03" note in the C3 section of the plan (what was built, where, the rows, and the choices settled in the building). Coverage stays at 100% in both ports (ADR-103).
+
+GATES: `cd ts && npx tsc --build --force src test`, `make build-ts`, `make comments`, `make quick`, the new and touched rows in both runners, the TypeScript cuecorpus, docs, grammar, lsp and cli tests, Go's ./lsp and ./cmd/... tests, the prose gate on touched docs with the pinned Vale (`PATH=/home/user/tools/vale314:$PATH vale --minAlertLevel=error <files>`), and the focused coverage of what you changed. Commit on wt/c3 (one commit for #786, one for index), each message ending in these two lines exactly:
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01U5hnDjnrHskPU9Y6yz8gF3
+Do not push. Do not touch /home/user/aontu or other worktrees. Another agent builds C5 (`outer`) in /home/user/wt/c5 at the same time and will also add a built-in to signature.tsv, the grammars and the rosters: keep your additions to those files to single lines so the merge is clean.
+
+PROGRESS: append one line to /tmp/claude-0/-home-user/db3633b8-c10b-5a44-bcbd-1a4da32165d1/scratchpad/progress/c3.log at least every 30 seconds while anything runs, with a percentage ("C3 rows 60%"); "C3 COMMITTED <sha>" at each commit; "C3 DONE 100%" at the end; "C3 QUESTION: ..." for anything needing a ruling, then continue. 4 CPUs and 16 GB shared with the C5 agent: one heavy suite at a time.
+
+REPORT at the end: what moved in each port, the rows and their agreed answers, the gates and results, the choices settled in the building (as questions with your recommendation), and anything you could not do.
+```
+
+## 2026-12-03 15:17:07 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+````text
+Two review findings on your C3 work, both to fix in /home/user/wt/c3 after `git merge --no-edit claude/happy-sagan-unfzdd` (head 24d77171: it holds C5's `outer` beside your `index`, the merged rosters and counts, and repairs; rebuild ts with the forced build first). Verify each claim by running both engines before fixing; every new expected value from both engines agreeing; rows in both runners; `make comments`, `make quick`, the touched suites in both ports, focused coverage; commit on wt/c3 with the two trailers (Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com> and the Claude-Session line, exactly as in your rewritten commits 67955039 and 63d56149); do not push; log progress to c3.log; report.
+
+1. ts/src/val/IndexFuncVal.ts (and Go's indexFunc): when the parent is still being generated, `walkTarget(ctx.root, ...)` cannot see the instantiated map, so a missing parent is taken as evidence of a list position: `x: each([1], {"0": index(0)})` answers `{"x":[{"0":0}]}` where the literal map is refused `index_not_position`; the same under `apply`, `pack` and `emit`, in both ports. Determine the instantiated parent's kind before accepting a numeric segment, rather than accepting every parent not discoverable as a map. This is the gap you reported as settled; the reviewer wants it closed, so close it: a generated map with numeric keys refuses `index` as a literal one does. Rows for each generator in test/spec/index.tsv.
+
+2. go/generate.go emitReplacements (your #786 fix): when an `emit` is instantiated inside another generator, resetting the replacement map to `base` drops a path level TypeScript keeps: `x: each([1,2], emit([{}], {match: any, replace: {K: key(2)}, body: ["K"]}))` is `{"x":[["x"],["x"]]}` in Go now and `{"x":[["0"],["1"]]}` in TypeScript, which Go also gave before the fix. Preserve the levels when reparenting a generated emit's replacements, and add the nested case to the shared rows in test/spec/gen-emit.tsv (key(0), key(1), key(2) inside each), both engines agreeing. Check that the #786 rows still hold.
+
+Address this before completing your current task.
+````
+## 2026-12-03 16:00:00 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+Two review findings on your C5 work, both to fix in /home/user/wt/c5 after `git merge --no-edit claude/happy-sagan-unfzdd` (head 24d77171). 1. (P1) A named table whose body holds `outer()`: `%T = emit(_, {match: any, body: [outer()]})` with `x: emit([1], %T)` reaches the outer function with no arguments, because the named-table exemption in `looseIn` bypasses the unbound-hole check; Go panics (lsp.Diagnostics too) and TypeScript answers `internal`. Make both ports answer `hole_unbound`, handle an unresolved default-count call safely, add a Go test that the diagnostics of such a document do not panic, plus rows. 2. (P2) The fill reads the current argument, so `x: each([0], each([7], outer(outer())))` answers `{"x":[[7]]}` in both ports; a count is read only as written and a computed one is `func_arg`: preserve or validate it before substitutions, in both ports, with a row. Verify each claim by running both engines first; every new expected value from both engines agreeing; make comments, make quick, the touched suites, focused coverage; commit on wt/c5 with the two trailers; do not push; log progress to c5.log; report.
+```
+
+## 2026-12-03 18:15:51 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+Ask me for rulings; complete the lean definition; you may pr and merge
+```
+
+## 2026-12-03 18:40:47 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+You are building two rulings in the aontu repository, in both of its engines. Work only in the git worktree /home/user/wt/eng4 (branch wt/eng4, a worktree of /home/user/aontu; ts/node_modules is a symlink that works). Read /home/user/wt/eng4/CLAUDE.md and DEV-PROCESS.md first; they bind you. Never mention any tracking system in files, commits or your report. Another agent builds the Lean definition in /home/user/wt/def4 and runs `lake build` there; keep to one heavy suite at a time (4 CPUs, 16 GB).
+
+RULING 94, printing: a reference's printed form quotes a segment spelled as an alias name since 2026-12-03 (`spelt(printed)` in ts/src/val/RefVal.ts and go/ref.go), but a segment a bare name cannot spell still prints bare in both ports: `$."a b"` prints as `$.a b` and `$."a.b"` as `$.a.b`, which do not read back. Ruled: both ports quote any segment a bare name cannot spell, in canon, error frames ("Cannot … value:" and "value was:"), `model why` and the language servers' site canon, so the printed form parses back to the same reference; the reference's identity (`spelling`) stays unquoted as before. A bare name is what the grammars' `segment` rule admits (letters, digits and `_`; see grammar/aontu.abnf) and does not start with a digit where that would read as a number; decide the exact rule from the parser (what `$.x` accepts unquoted) and say it in your report. Rows: canon rows for `$."a b"`, `$."a.b"`, a segment with a quote inside, an empty segment if the parser admits one, each with a round trip that takes the printed form as its source; an `err` row whose frame shows a quoted segment; a cursor `at` row whose site canon shows one. EVERY EXPECTED VALUE IS OBTAINED BY RUNNING BOTH ENGINES AND REQUIRING THEM TO AGREE. Update the sentence in CHANGELOG.md's entry "A quoted root segment reads the key" that says the printed form quotes an alias-shaped segment: now any segment a bare name cannot spell. In admin/handover.md, item 12 of "Found and not filed" gets a "Fixed:" sentence (look at how items 1 to 4 and 6 to 8 carry theirs).
+
+RULING 89, the error path of a refused `key("x")` in an emit's `replace` value: TypeScript reports `$.a.o.0.replace.K` (the written template's path) and Go `$.a.o.K` (the replacement's place under the emit) for `a: { o: emit([{}], {match: {}, replace: {K: key("x")}, body: ["K"]}) }`. Ruled: both report the replacement's place, `$.a.o.K`; TypeScript moves. Find where TypeScript sites the replace value's error (ts/src/val/EmitFuncVal.ts `replacements`, which since #1154 clones the replace instance at the emit's place) and make the refusal's path the replacement's place; add an `err` or `errc` row in test/spec/gen-emit.tsv whose message or path shows it, both engines agreeing on the whole text. Item 13 of the handover's "Found and not filed" gets its "Fixed:" sentence, and CHANGELOG.md's #786 entry a sentence.
+
+GATES: `cd ts && npx tsc --build --force src test`, `make build-ts`, `make comments`, `make quick`, the touched rows in both runners (`cd ts && AONTU_SPEC_SHARES=1 node --test --test-name-pattern='alias|cursor|gen-emit|error' dist-test/spec.test.js`; `cd go && go test -run 'TestSpec/(alias|cursor|gen-emit|error)' -count=1 .`), the TypeScript lsp, cli and error tests, Go's ./lsp and ./cmd/... tests, the grammar test (`node --test dist-test/grammar.test.js`: every canon output must parse under the published grammars, whose `segment` rule admits a quoted string), the prose gate on touched docs with the pinned Vale (`PATH=/home/user/tools/vale314:$PATH vale --minAlertLevel=error <files>`), and the focused coverage of what you changed (ADR-103: 100% in both ports). Commit on wt/eng4, one commit per ruling, each message ending in these two lines exactly:
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01U5hnDjnrHskPU9Y6yz8gF3
+Do not push. Do not touch /home/user/aontu or other worktrees.
+
+PROGRESS: append one line to /tmp/claude-0/-home-user/db3633b8-c10b-5a44-bcbd-1a4da32165d1/scratchpad/progress/eng4.log at least every 30 seconds while anything runs, with a percentage ("ENG4 printing rows 60%"); "ENG4 COMMITTED <sha>" at each commit; "ENG4 DONE 100%" at the end; "ENG4 QUESTION: ..." for anything needing a ruling, then continue.
+
+REPORT at the end: what moved in each port, the exact quoting rule, the rows with their agreed answers, the gates and results, choices settled in the building (as questions with your recommendation), and anything you could not do.
+```
+
+## 2026-12-03 12:31:08 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+The answers to the agent's questions, each question followed by the option chosen or the answer typed:
+
+```text
+Ruling 97 (#997): you ruled that a bare open() met with close() in one meet is an error. When that meet is written inside one arm of a choice, as in `v: (open() & close({x: 1})) | string`, what happens? All three accept it today.
+→ The arm drops out (Recommended)
+Ruling 97 needs a new error code for a bare open() met with close(). A code can never be renamed once released. Which name?
+→ seal_clash (Recommended)
+Ruling 97, 'only a direct meet'. Two shapes are valid today, with open() lifting the seal. A, two maps' members at one key: `v: {x: open()} & {x: close({y: 1})}`. B, a template's open() over a member's close(): `v: {m: close({y: 1}), &: open()}`. Does either count as a direct meet, and so become an error?
+→ Neither (Recommended)
+Housekeeping that needs your word, since none of it is a ruling's pull request. I recommend all three. Which should I do?
+→ Merge #1152,Close #1095,Redo #1096 on main
+```
+
+## 2026-12-03 18:15:27 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+The answers to the agent's questions, each question followed by the option chosen or the answer typed:
+
+```text
+#1124: close() seals a spread's template that is written out (ruling 105). Should it also seal a template that arrives by a name or a path, as it already seals a member that arrives so? Example: `%T = {a: integer}` with `v: close([&: %T])` against `{"v": [{"a": 1, "b": 2}]}` is valid in both engines today, and invalid with the template written out.
+→ Sealed however it arrives (Recommended)
+#1118: `upper` refuses a default: `x: upper($.p)` over `p: *"a"` is an error in all three. Over `p: *"a" & ("a" | integer)`, where the meet folds the default away, both engines compute "A" and the definition refuses. Which reading should the calls on text have?
+→ By value (Recommended)
+#1128: ruling 98 says a bare close() seals the value its place ends up with. Does that include what a generator makes there? `a: close() & each([1], {x: 1})` against `{"a": [{"x": 1, "y": 2}]}` is valid in all three today, while `a: close(each([1], {x: 1}))` refuses the extra key in both engines.
+→ It seals them (Recommended)
+#1134: `aontu view --label title` cannot read a field of a node that sits inside a choice. For `x: *{title: "Worker", ...} | 1` it labels the node `x` and reports `unresolved_field`. What should a field read through a choice?
+→ What generation writes (Recommended)
+```
+
+## 2026-12-03 18:17:48 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+The answers to the agent's questions, each question followed by the option chosen or the answer typed:
+
+```text
+#1147: a generator's template inside a match result that is NOT taken, as in `x: match(1, 2, each([1], {v: .b}), [{}])`. Both engines read none of the template's relative paths, so this is valid. The definition reads them at each member the result taken holds, so it is an error there, because `{}` has no `b`. Which side moves?
+→ The definition moves (Recommended)
+#1142: where the schema leaves a match's scrutinee to the data (`k: integer`), the definition calls every path into that match's place an error whatever the data, even `y: $.x.d` beside `x: match($.k, 2, {a: 1}, {a: 1}) & {d: 1}`, which both engines accept. And a path nothing supplies, `x: match($.k, 2, {a: $.zz}, {a: 1})`, is `invalid` in both engines once the data gives `k`, and `error` in the definition. What is the rule?
+→ Both sides move (Recommended)
+#1143: a choice inside a match result. Written at a member, `x: {a: .d | "z"}`, an arm whose path names nothing drops out in all three, giving `{"a": "z"}`. Inside a match result, `x: match(1, 1, {a: .d | "z"}, 3)`, both engines still let the arm drop out, and the definition makes the document an error, whether the result is taken or not. Which side moves?
+→ The definition moves (Recommended)
+```
+
+## 2026-12-04 04:31:19 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+Ask me
+```
+
+## 2026-12-04 02:52:24 UTC · Claude Code · session_01U3n7wX81R76MSZS5owB2sc
+
+```text
+Resolve the findings
+```
+
+## 2026-12-04 04:22:15 UTC · Claude Code · session_01U3n7wX81R76MSZS5owB2sc
+
+```text
+aontu: Keep merge-only (Recommended)
+```
+
+## 2026-12-04 03:00:00 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+```text
+How much is left?
+```
+
+## 2026-12-04 10:13:17 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+```text
+Merge and continue
+```
+
+## 2026-12-04 14:06:24 UTC · Claude Code · session_01U3n7wX81R76MSZS5owB2sc
+
+```text
+are the patches on the main branches?
+```
+
+## 2026-12-04 15:55:04 UTC · Claude Code · session_01U3n7wTuupT8S9CjEkAbrpe
+
+```text
+git the latest version of aontu and update the rb-solar example to use the latest ruby gem deps so that we can clear out the dependabot alerts
+```
+
+## 2026-12-04 15:49:18 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+```text
+Merge and continue
+```
+
+## 2026-12-04 15:57:30 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+The answers to the agent's questions, each question followed by the option chosen or the answer typed:
+
+```text
+"Merge and continue": nothing of mine is open to merge right now. Ruling 121 (a bare close() seals what a generator makes) is built and tested and its pull request comes next; #1177 (ruling 120) merged at 12:10 UTC. Four open pull requests are not mine: #1139 'Point the sketch links at system's new folders' (yours) and three dependabot bumps (#1151 rack, #1127 websocket-driver, #1125 websocket-extensions). Should I merge any of those as well?
+→ Just keep going (Recommended)
+A generator beneath a place a bare close() seals: `a: close() & {m: each([1], {x: 1})}` admits `{"a": {"m": [{"x": 1, "y": 2}]}}` in the definition and both engines today, where a literal there, `a: close() & {m: [{x: 1}]}`, and the argument form, `close({m: each([1], {x: 1})})`, both refuse the extra key `y`. Ruling 121 seals what a generator makes at the directive's own place. Should the seal reach a generator beneath that place too?
+→ It seals them (Recommended)
+#1164, two templates at one bag that share no value: `a: [&: integer] & [&: string]`. Both engines call the schema an error whatever the data is. The definition admits it with no members (`{"a": []}` is valid) and calls data that brings a member invalid (`{"a": [1]}`). The same holds for `{&: integer} & {&: string}` and for the two templates written in separate statements. Which reading is the rule?
+→ The definition moves
+#1171, the JSON Schema export of a path whose target is a key the data can give: for `t: {x: number}`, `a: $.t`, the export writes `a` as the schema `t` declares, with verdict `ok` and no loss listed. But the model reads the value the data gives at `t`, so `{"a": {"x": 1}, "t": {"x": 2}}` is invalid in the model and valid against the exported schema. What should the export do?
+→ Report a loss (Recommended)
+```
+
+## 2026-12-04 17:36:50 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+```text
+How much is left?
+```
+
+## 2026-12-04 17:50:20 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+```text
+Try again
+```
+
+## 2026-12-04 17:59:21 UTC · Claude Code · session_01U3n7wTuupT8S9CjEkAbrpe
+
+```text
+update esbuild too; pr and merge
+```
+
+## 2026-12-04 19:17:00 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+Ask me
+```
+
+## 2026-12-04 19:24:00 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+Question 106, a `$` path in a declaration body of a file used as a spread's template, which the engines refuse `no_path` and the definition reads at each member
+→ Per-member reading (Recommended)
+Question 107, an unused declaration body whose `$` path names nothing, which the engines refuse and the definition does not read
+→ Follow the engines: refuse (Recommended)
+Question 108, where the body of a name taken by a destructure head below its file's top reads `$`
+→ The taking file's root (Recommended)
+Question 105, root lists that include a file, refused alias_not_toplevel with different frames and a file with a head no_path in TypeScript
+→ Settle now (Recommended)
+Questions 85 to 89, 94, 97 to 99, 103 and 104, each built as recommended
+→ Confirm all as built (Recommended)
+Question 100, canon prints a filed reference as `$`
+→ Keep `$` (Recommended)
+Questions 109 and 110, the splice host, a `$..a` address and the global address forms the definition cannot yet express
+→ A later phase (Recommended)
+Findings F16, F17, F19 and the absent `why` row for a filed path (92, 101)
+→ Fix them in the next engine PR (Recommended)
+```
+
+## 2026-12-04 18:34:43 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+```text
+Try again
+```
+
+## 2026-12-04 18:34:43 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+The answers to the agent's questions, each question followed by the option chosen or the answer typed:
+
+```text
+#1173, the arguments rulings 113 and 120 don't name (a bound such as `min($.p)`, `sort`'s key and direction, a `pack` key, a component's file name, `len`): with `p: *2`, `x: 3 & min($.p)` is refused by both engines and the definition, and with `p: *2 & (2 | string)` both engines compute `3` where the definition refuses. How should these arguments read a default?
+→ By value (Recommended)
+#1185, a generator whose source is a member of its own place: `a: {t: {k: {}}} & pack($.a.t, {x: 1})`. The definition calls the document an error, and both engines leave it unresolved (`incomplete`). Where the source is the whole place, `a: {k: {}} & pack($.a, {x: 1})`, all three answer `error` (`path_cycle`). Which is the rule for a source beneath the call's own place?
+→ The schema's error (Recommended)
+```
+
+## 2026-12-04 23:51:42 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+Ask for rulings
+```
+
+## 2026-12-05 00:11:11 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+Questions 111, 112, 114, 115 and 116, the choices the builders made in the rulings after part 8
+→ Confirm all as built (Recommended)
+Question 113, "stands at no member" read from a hoisted name's spelling, a structural signal rather than a dedicated mark
+→ Keep the structural signal (Recommended)
+Question 117, an unused declaration body whose `$` path names nothing, in a file used only as a spread's template
+→ Read it at each member (Recommended)
+Question 118, `model why` printing a captured address's conjunct as `path(path($.a))` in both engines
+→ Fix the canon in both ports (Recommended)
+```
+
+## 2026-12-05 12:57:04 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+How much work is left?
+```
+
+## 2026-12-07 18:42:34 UTC · Claude Code · session_01U3n7wX81R76MSZS5owB2sc
+
+```text
+yes, move aontu to multisource 0.7.0, and release
+```
+
+## 2026-12-07 18:59:52 UTC · Claude Code · session_01U3n7wX81R76MSZS5owB2sc
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+How aontu should be released, with 684 commits on main since 0.76.3, several breaking (`top` renamed `any`, `rel()` renamed `relate()`), which apidef's and sdkgen's models still write, and every consumer taking aontu through an open range
+→ Hold the release (Recommended)
+```
+
+## 2026-12-08 10:49:45 UTC · Claude Code · session_01U3n7wX81R76MSZS5owB2sc
+
+```text
+Fix the aontu issues discovered
+```
+
+## 2026-12-05 12:57:05 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+```text
+How much work is left?
+```
+
+## 2026-12-09 07:58:45 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+```text
+Continue
+```
+
+## 2026-12-05 13:51:18 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+Continue
+```
+
+## 2026-12-09 10:49:16 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+LV1: a file states its language version as `%aontu = { version: "…" }`. Which spelling does the version take?
+→ Minor release, "0.77" (Recommended)
+LV1 needs new error codes, append-only and never renamed: one for a file newer than the engine, one for a malformed annotation. Which names?
+→ version_newer, version_form (Recommended)
+LV1: what else may `%aontu` be, beyond `%aontu = { version: "…" }` at a file's top level?
+→ A declaration the engine also reads
+LV1: by ruling 37 a file with no annotation reads as the baseline, 0.76. What of a file that states an older version, such as "0.75"?
+→ Read as the baseline
+```
+
+## 2026-12-09 15:21:52 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+LV2 builds the table that reads older files differently. Ruling 37 reads a file with no version annotation as 0.76, but main has already changed what many documents answer since 0.76.3 (#474 alone turns some `constraint` errors into `incomplete`), so read literally, LV2's table must translate each of those changes back for unannotated files. Which language should an unannotated (or older) file read as?
+→ 0.77, first annotated (Recommended)
+A build of main takes its language from VERSION, which stays 0.76.0 until 0.77 is released, so every build of main refuses a file naming 0.77 as `version_newer`, though 0.77 is the version ST1's new kind words belong to. How should main read the version under construction?
+→ Bump VERSION at ST1 (Recommended)
+`+` writes its canonical form as its two operands side by side with no parentheses, so `x: "a" + (string & len(3))` and `x: ("a" + string) & len(3)` share one canon and one hash in both engines though they mean different things (older than this work; #474's held path values add one more way in). Grouping the operands fixes it but changes the canon and hash of every document it touches. Fix it?
+→ Fix it, hashes change (Recommended)
+Two older differences between the engines surfaced in this work and are recorded in the handover: finding 22, a held link framed at different source sites by the two engines (same error code and path, different frame), and finding 23, the two language servers reporting a parse refusal differently (TypeScript sends an uncoded diagnostic at 0:0 plus the coded one at its site; Go sends one coded diagnostic at 0:0). Fix them now?
+→ Fix both (Recommended)
+```
+
+## 2026-12-10 15:16:09 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+Five small defects turned up while building rulings 124 and 125 (handover findings 25 to 29): a view label reads the address of a path value its constraint refuses (25); TypeScript's file() takes a path value as its name, where Go refuses it (26); a default's canon drops its operand's grouping, so `x: *(1|2)` and `x: *1|2` share a canon and hash though they answer differently (27); Go writes a three-term meet inside a `+` operand nested, where TypeScript flattens and orders it, so the hashes differ (28); a rider inside a `+` operand is written twice in canon (29). How should they be handled?
+→ Fix all five (Recommended)
+Twelve older defects turned up while building ruling 125 and ST1, none held by a shared row. Nine are TypeScript/Go differences: an alias_in_path frame a column apart; a lossy_integer_literal diagnostic ("Cannot resolve value: nil" in Go); Go's canon writing `path` twice inside `neq(path(...))`; TypeScript changing a shared spread template in place; one document's vet verdict; a chain of 1100 colons (internal in TypeScript, unify_cycle in Go); sort of path values; pick by a path value; and `min("a") & unique("k")`. Three are alike in both: `x: }` framed at the document's start; `*path($.a)` exported to JSON Schema with no recorded loss; docs/trust.md naming no budget for the format reader. How should they be handled?
+→ Fix all twelve (Recommended)
+ST1 is built in both engines: `semver` is the first scalar type, and a value generates as its canonical text. As built, gen({case: "upper"}) still applies to a semver value, so `semver("1.0.0-rc.1") & gen({case: "upper"})` writes 1.0.0-RC.1, a different version that the grammar still reads. A path value refuses that option with gen_option. Should a scalar type take generation options?
+→ No options (Recommended)
+By ruling 122, LV2's table of translations stays empty until a change of meaning after 0.77, and its reading lands with its first entry. How should the rest of part 9 (language versions) go?
+→ Build LV3 to LV5 now (Recommended)
+```
+
+## 2026-12-10 18:57:14 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+LV4, the rule for a change of meaning (ruling 129), as written in docs/contributing/language-changes.md: when an engine is fixed to answer as the Lean definition already says, is that a defect fix (no entry in the version table, no version change), not a change of meaning?
+→ Defect fix (Recommended)
+ST2, offsets in datetime and time: should a value be stored as its instant in UTC, so datetime("2024-03-01T00:30:00+01:00") is datetime("2024-02-29T23:30:00Z") and two spellings of one instant are one value?
+→ Instant in UTC (Recommended)
+ST2, what a duration is: should it be XML Schema 1.1's months-and-seconds value, so PT60M is PT1H, P1W is P7D and P1D is PT24H, while P1M and P30D stay two values?
+→ Months and seconds (Recommended)
+ST2, how durations are ordered: should one duration count as at most another when it is no longer from the start of any month, counted exactly over the 400-year calendar cycle?
+→ Every start (Recommended)
+```
+
+## 2026-12-10 23:43:05 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+When a refusal sits inside a file that the open document loads (an include), the two language servers mark it at the loaded file's position applied to the open document: TypeScript by row and column, Go by byte offset. They disagree, and both mark an unrelated spot. Where should both servers place it?
+→ At the include (Recommended)
+ST4 adds uuid, uri, ipv4, ipv6 and email as scalar types. A uuid orders by its 128 bits and an IP address by its numeric value, but uri and email have no order of meaning. Should bounds, sort, least and greatest take uri and email values?
+→ As their text (Recommended)
+ST5 adds bytes. Every scalar type's + and join read a value as its canonical text, which for bytes is padded base64, so bytes("aGk=") + bytes("aGk=") is the string "aGk=aGk=", not the bytes of both. What should + and join do with a bytes value?
+→ Text, as every type (Recommended)
+A uri value's canonical text: the type reads RFC 3986's absolute URI. As built, canon applies the normalisation every scheme shares (scheme and host lower case, percent-encoding upper case, an encoded unreserved character decoded, dot segments removed), so uri("HTTP://Example.com/a/../%7euser") is uri("http://example.com/~user"); no scheme-specific rule, so a default port is kept. Which canon should uri have?
+→ Syntax-based (Recommended)
+```
+
+## 2026-12-10 13:58:41 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+#1228: a generator whose source lies beneath its own place, written in one arm of a choice, as in `a: {t: {k: {}}} & (pack($.a.t, {x: 1}) | {z: 1})`. Both engines refuse the whole document as `path_cycle`. The definition drops the failing arm and keeps `{z: 1}`, so the document is valid. Which reading stands?
+→ Refuse the document (Recommended)
+#1229: a `match` or an `apply` whose argument is its own whole place, as in `a: {t: 1} & match($.a, {t: 1}, {y: 2})` or `a: {t: 1} & apply($.a, {y: 1})`. Both engines refuse these before evaluation as `path_cycle`. The definition resolves them, though it refuses `pack($.a, {x: 1})` at `a`. Which reading stands?
+→ A cycle (Recommended)
+#1230: a generator whose source is a map written out, with a member that reads beneath the generator's place, as in `a: {t: {y: 1}} & pack({k: $.a.t}, {x: 1})`, or the same map behind a name. The definition resolves it, since the source's keys, and so what the generator makes, are known. Both engines leave it `incomplete`. Which reading stands?
+→ A cycle (Recommended)
+#1207: a path cycle that one result of a data-decided `match` closes, as in `k: integer`, `x: match($.k, 2, {a: $.y}, {a: 1})`, `y: $.x.a`. The definition refuses it as the schema's error whatever the data. Both engines wait for the data: k = 2 closes the cycle (`invalid`, `path_cycle`), and k = 1 takes `{a: 1}` and is `valid`. Which reading stands?
+→ The schema's error (Recommended)
+```
+
+## 2026-12-10 14:12:09 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+#1232: how the path-cycle checks read a `match` the schema settles. In `a: match(0, 1, $.a, 2)` the cycle lies in the result not taken: both engines refuse it as `path_cycle`, and the definition calls it valid. In `a: {t: {k: {}}} & pack(match(1, 1, $.a.t, {k: {}}), {x: 1})` the result taken lies beneath the generator's place: both engines leave it `incomplete`, and the definition refuses it. Should both engines read such a `match` by the result it takes, as the definition does?
+→ By the result taken (Recommended)
+#1233: a generator in a named `emit` table whose source reads the node, as in `%R = {match: any, body: [each(.0.items, 1)]}` with `out: emit($.nodes, %R)`. Written inline in the `emit`, the same table is valid in all three. Named, the definition refuses it, and both engines now refuse it as `path_cycle`, reading `.0.items` from the table's own place. Is the named table valid, as the inline one is?
+→ Valid, as inline (Recommended)
+#1205: a path below a spread's template at the place of a data-decided `match`, as in `k: integer`, `x: match($.k, 2, {&: {v: 1}, a: {}}, {b: 1})`, `y: $.x.a.zz`. The template gives `a` only `v`, so no data can make the path name something. All three agree: `incomplete` with no data, and `invalid` (`no_path`) once the data takes a result. Should it be the schema's error instead?
+→ Keep it as it is (Recommended)
+#1195: a spread that is a bare path or name, in a `match` result not taken, as in `x: match(1, 2, {&: $.zz}, 3)`, `{&: %Nope}` or `[&: $.zz]`. The definition holds it to ruling 107, that every path in a result not taken names something, and refuses these; both engines don't check a spread there and call them valid. Outside any selection, both engines also accept `x: [&: $.zz]`, though the map `x: {&: $.zz}` is `no_path` in all three, and the undeclared name in `x: {&: {v: %Nope}}`. Which side moves?
+→ The engines (Recommended)
+```
+
+## 2026-12-10 15:15:29 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+#1204: what `+` is over two maps. `x: {a: 1} + {d: 2}` waits (`incomplete`) in all three, as the reference says of any pair of operands `+` can't add. A path into it, `y: $.x.d`, waits in both engines and is the schema's error in the definition. What should `+` over two maps be?
+→ No sum; a path into it errs (Recommended)
+#1220: a relative path as a list's template, `a: [&: .x]`. A map's, `a: {&: .x}`, is the schema's error (`no_path`) in all three, since `.x` names nothing at any member. The list's is the schema's error in the definition, but both engines accept an empty list and refuse each element with `no_path`. Is the list's the schema's error too?
+→ Yes, as the map's (Recommended)
+#1197: a hidden member holding a call that waits on a kind, as in `t: hide({k: integer, m: match(.k, 1, 2, 3)})` beside `x: 1`. A kind under `hide()` holds nothing back, `valid` in all three, and so does the same shape as a name nothing uses. With the `match`, both engines report `incomplete` (`mapval_no_gen` at `$.t`), and the definition calls it valid. Which reading stands?
+→ Valid, left out (Recommended)
+#1225: `aontu vet --at ''`, an empty anchor. TypeScript reads it as the root, as `--at '$'`; Go reads it as no anchor. `aontu jsonschema --at ''` exports the whole document in both ports, as with no `--at`. Which reading?
+→ No anchor, as Go (Recommended)
+```
+
+## 2026-12-10 23:43:36 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+#1191: `aontu view` anchors inside a disjunction. With `a: *{x: {title: "Worker", n: 3}} | 1`, `view doc --at '$.a.x'` answers `no_path` in both engines, though `reaches` takes `$.a.x` as an endpoint and `view graph` draws that node. Should `--at`, `--steps` and `--sets` name a place through a default, and through the arms that hold it, as a node's field already reads?
+→ Yes; doc tree as is (Recommended)
 ```

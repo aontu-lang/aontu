@@ -276,18 +276,8 @@ func formatWhy(f constraintFormat, s string) string {
 		}
 		return ""
 	}
-	cps := []rune(s)
-	for _, g := range f.gs {
-		stop, ok := recogniseFormat(g, s)
-		switch {
-		case !ok:
-			return head + "the step bound of " + strconv.Itoa(formatStepMax) + " is reached"
-		case -1 == stop:
-			continue
-		case len(cps) == stop:
-			return head + "the text ends too soon"
-		}
-		return head + "character " + strconv.Itoa(stop+1) + ", " + fHex(int(cps[stop])) + ", is not admitted"
+	if why := grammarWhy(f.gs, s); "" != why {
+		return head + why
 	}
 	return ""
 }
@@ -467,13 +457,14 @@ func normaliseRe(src string) (string, string) {
 // shallowly, like a ScalarKindVal).
 type ConstraintVal struct {
 	base
-	domain string // "number", "string", or ""
-	kind   Kind   // KindTop when unnarrowed; a numeric leaf otherwise
-	lo, hi *constraintBound
-	neqs   []*ScalarVal
-	mults  []*ScalarVal       // divisors, each a positive number (mulof())
-	res    []constraintRe     // accumulated patterns, sorted by source
-	fmts   []constraintFormat // formats, sorted by source, each once
+	domain   string // "number", "string", or ""
+	kind     Kind   // KindTop when unnarrowed; a numeric leaf otherwise
+	lo, hi   *constraintBound
+	los, his []*constraintBound // further bounds a partial order cannot place, never alone
+	neqs     []*ScalarVal
+	mults    []*ScalarVal       // divisors, each a positive number (mulof())
+	res      []constraintRe     // accumulated patterns, sorted by source
+	fmts     []constraintFormat // formats, sorted by source, each once
 	// count is the len() residual: itself a residual over the integer
 	// domain, because the count atom reuses this same algebra
 	// recursively. nil when the residual says nothing about length.
@@ -534,6 +525,22 @@ var bandB = map[string]bool{"must": true, "nof": true, "when": true}
 // not move.
 var trialAtoms = map[string]bool{"must": true, "nof": true, "when": true, "contains": true, "rest": true}
 
+// valueArgs: where an atom reads a value among its schemas; any other atom reads only values.
+var valueArgs = map[string][]int{"unique": {0}, "must": {1}, "nof": {0}, "contains": {1}, "when": {}, "rest": {}}
+
+// byValue: each value an atom reads, by value (ruling 133).
+func byValue(atom string, args []Val) []Val {
+	at, some := valueArgs[atom]
+	out := make([]Val, len(args))
+	for i, a := range args {
+		if !some || slices.Contains(at, i) {
+			a = unpref(a)
+		}
+		out[i] = a
+	}
+	return out
+}
+
 // coverKeys are what a cover record of rest() may hold: the condition on
 // the whole value, and the trial schemas of the keys and members it
 // evaluates.
@@ -582,13 +589,23 @@ func orderableScalar(v Val) (sv *ScalarVal, domain string) {
 	case KindPath:
 		return s, "string"
 	}
+	if t := typeOfKind(s.kind); nil != t {
+		return s, t.name
+	}
 	return nil, ""
+}
+
+// typedDomain is whether a domain is a scalar type's, which orders its
+// own values.
+func typedDomain(d string) bool {
+	return nil != scalarTypeNamed(d)
 }
 
 // sameConstraintScalar is scalar identity — leaf AND value — with the
 // value half decided exactly for numeric leaves.
 func sameConstraintScalar(a, b *ScalarVal) bool {
-	if KindPath == a.kind || KindPath == b.kind {
+	if KindPath == a.kind || KindPath == b.kind ||
+		nil != typeOfKind(a.kind) || nil != typeOfKind(b.kind) {
 		return a.kind == b.kind && a.peg.(string) == b.peg.(string)
 	}
 	an := a.kind != KindString
@@ -608,6 +625,9 @@ func sameConstraintScalar(a, b *ScalarVal) bool {
 func cmpConstraintVal(domain string, a, b *ScalarVal) int {
 	if "number" == domain {
 		return cmpNumeric(a, b)
+	}
+	if t := scalarTypeNamed(domain); nil != t {
+		return t.order(a.peg.(string), b.peg.(string))
 	}
 	return strings.Compare(a.peg.(string), b.peg.(string))
 }
@@ -648,6 +668,7 @@ func makeConstraint(atom string, args []Val, sp int) *ConstraintVal {
 	}
 
 	c.dc = DONE
+	args = byValue(atom, args)
 
 	if "unique" == atom {
 		if 0 == len(args) {
@@ -962,10 +983,19 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 		// refuses what it meets as one written there does.
 		bound := boundAtom(c.pending.atom)
 		if (nil == peer || isTop(peer)) &&
-			((bound && !holdsChoice(atomArgs(c.pending.atom, args))) || (!bound && writtenNilsOnly(args))) {
+			((bound && !holdsChoice(byValue(c.pending.atom, atomArgs(c.pending.atom, args)))) || (!bound && writtenNilsOnly(args))) {
 			return built
 		}
 		return built.Unify(peer, ctx)
+	}
+
+	// Settled, a path that leads below the check's own place is the schema's error: no argument supplies a member.
+	if ctx.settle && ("when" == c.pending.atom || "nof" == c.pending.atom) && (nil == peer || isTop(peer)) {
+		for _, a := range args {
+			if stray := strictStray(a, c.path); nil != stray {
+				return makeNilErr(ctx, "no_path", stray, nil)
+			}
+		}
 	}
 
 	c.notdone()
@@ -1042,6 +1072,16 @@ func (c *ConstraintVal) admit(peer *ScalarVal, ctx *Ctx) Val {
 	if c.uniq || 0 < len(c.uniqBy)+len(c.contains) {
 		return c.fail(ctx, peer)
 	}
+	// A path value holds what reads its spelling until it settles (decision 23).
+	if KindPath == peer.kind && !c.nonEmpty {
+		if by, refused := stateRefuser(c, peer); !refused || nil != by {
+			return c.holdOn(peer, ctx)
+		}
+	}
+	return c.check(peer, ctx)
+}
+
+func (c *ConstraintVal) check(peer *ScalarVal, ctx *Ctx) Val {
 	by, refused := stateRefuser(c, peer)
 	if refused || (c.nonEmpty && KindPath == peer.kind) || (c.pathKind && KindPath != peer.kind) {
 		return c.fail(ctx, peer, by)
@@ -1077,6 +1117,53 @@ func (c *ConstraintVal) admit(peer *ScalarVal, ctx *Ctx) Val {
 		return bad
 	}
 	return peer
+}
+
+func (c *ConstraintVal) holdOn(peer *ScalarVal, ctx *Ctx) Val {
+	own := c
+	if c.pathKind {
+		state := c.cloneState()
+		state.pathKind = false
+		if nil == c.lo && nil == c.hi && 0 == len(c.neqs)+len(c.res)+len(c.fmts) {
+			state.domain = ""
+		}
+		own = c.finish(state, ctx, c).(*ConstraintVal)
+	}
+	held, refused := heldOf(ctx, peer.heldBy, own)
+	if nil != refused {
+		return refused
+	}
+	out := *peer
+	out.heldBy = held
+	return &out
+}
+
+// meetHeld is each residual a path value holds, met once.
+func (c *ConstraintVal) meetHeld(peer *ConstraintVal, ctx *Ctx) (*ConstraintVal, Val) {
+	if c.Canon() == peer.Canon() {
+		return c, nil
+	}
+	met := c.meetConstraint(peer, ctx)
+	if mc, ok := met.(*ConstraintVal); ok {
+		return mc, nil
+	}
+	return nil, met
+}
+
+// refusalOf is what refuses the address a held path value spells, if anything does.
+func (c *ConstraintVal) refusalOf(peer *ScalarVal, ctx *Ctx) *NilVal {
+	bare := *peer
+	bare.heldBy = nil
+	cctx := &Ctx{}
+	if nil != ctx {
+		ctx.trialsOf()
+		t := *ctx
+		t.err = nil
+		cctx = &t
+	}
+	cctx.collect = true
+	n, _ := c.check(&bare, cctx).(*NilVal)
+	return n
 }
 
 // checkWhens holds the peer to the branch its condition picks; a branch
@@ -1358,7 +1445,7 @@ func (c *ConstraintVal) meetKind(peer *ScalarKindVal, ctx *Ctx) Val {
 		if c.emptyOk {
 			return makeNilErr(ctx, "empty_domain", peer, c)
 		}
-		if "number" == c.domain || c.nonEmpty {
+		if ("" != c.domain && "string" != c.domain) || c.nonEmpty {
 			return c.fail(ctx, peer)
 		}
 		if c.pathKind {
@@ -1371,6 +1458,19 @@ func (c *ConstraintVal) meetKind(peer *ScalarKindVal, ctx *Ctx) Val {
 	}
 	if KindString == peer.kind && c.pathKind {
 		return c.fail(ctx, peer)
+	}
+	// A scalar type has no length, members or text for the other atoms
+	// to read.
+	if t := typeOfKind(peer.kind); nil != t {
+		if t.name == c.domain {
+			return c
+		}
+		if "" != c.domain || nil != c.count || c.uniq || 0 < len(c.uniqBy)+len(c.contains) {
+			return c.fail(ctx, peer)
+		}
+		merged := c.cloneState()
+		merged.domain = t.name
+		return c.finish(merged, ctx, peer)
 	}
 	switch peer.kind {
 	case KindNumber, KindString:
@@ -1400,7 +1500,7 @@ func (c *ConstraintVal) meetKind(peer *ScalarKindVal, ctx *Ctx) Val {
 			return c.beside(peer)
 		}
 	case KindInteger, KindFloat, KindBigInteger, KindBigDecimal:
-		if "string" == c.domain {
+		if "" != c.domain && "number" != c.domain {
 			return c.fail(ctx, peer)
 		}
 		if KindTop != c.kind && c.kind != peer.kind {
@@ -1440,8 +1540,8 @@ func (c *ConstraintVal) meetConstraint(peer *ConstraintVal, ctx *Ctx) Val {
 	if KindTop == merged.kind {
 		merged.kind = peer.kind
 	}
-	merged.lo = tighterBound(merged.domain, c.lo, peer.lo, true)
-	merged.hi = tighterBound(merged.domain, c.hi, peer.hi, false)
+	merged.lo, merged.los = splitBounds(meetBounds(merged.domain, append(c.sideBounds(true), peer.sideBounds(true)...), true))
+	merged.hi, merged.his = splitBounds(meetBounds(merged.domain, append(c.sideBounds(false), peer.sideBounds(false)...), false))
 	merged.neqs = dedupSortedNeqs(merged.domain, append(append([]*ScalarVal{}, c.neqs...), peer.neqs...))
 	merged.mults = dedupMults(append(append([]*ScalarVal{}, c.mults...), peer.mults...))
 	merged.res = dedupSortedRes(append(append([]constraintRe{}, c.res...), peer.res...))
@@ -1487,7 +1587,7 @@ func (c *ConstraintVal) plainString() bool {
 // allowEmpty is the meet with `empty()`: a string residual, which admits
 // "" unless it has met a plain `string`.
 func (c *ConstraintVal) allowEmpty(ctx *Ctx, peer Val) Val {
-	if "number" == c.domain || KindTop != c.kind || c.pathKind {
+	if ("" != c.domain && "string" != c.domain) || KindTop != c.kind || c.pathKind {
 		return makeNilErr(ctx, "empty_domain", peer, c)
 	}
 	if (c.emptyOk || c.nonEmpty) && "string" == c.domain {
@@ -1556,10 +1656,8 @@ func (c *ConstraintVal) at(part any) Val {
 // own record where it has met another, else the residual's own site.
 func (c *ConstraintVal) partSites() map[any]site {
 	parts := []any{}
-	for _, b := range []*constraintBound{c.lo, c.hi} {
-		if nil != b {
-			parts = append(parts, b)
-		}
+	for _, b := range append(c.sideBounds(true), c.sideBounds(false)...) {
+		parts = append(parts, b)
 	}
 	for _, v := range append(append([]*ScalarVal{}, c.neqs...), c.mults...) {
 		parts = append(parts, v)
@@ -1635,6 +1733,8 @@ func (c *ConstraintVal) cloneState() *ConstraintVal {
 		kind:    c.kind,
 		lo:      c.lo,
 		hi:      c.hi,
+		los:     c.los,
+		his:     c.his,
 		neqs:    append([]*ScalarVal{}, c.neqs...),
 		mults:   append([]*ScalarVal{}, c.mults...),
 		res:     append([]constraintRe{}, c.res...),
@@ -1722,20 +1822,22 @@ func (c *ConstraintVal) Canon() string {
 	} else if "number" == c.domain && nil == c.lo && nil == c.hi &&
 		0 == len(c.neqs)+len(c.mults) {
 		parts = append(parts, "number")
+	} else if typedDomain(c.domain) && nil == c.lo && nil == c.hi && 0 == len(c.neqs) {
+		parts = append(parts, c.domain)
 	}
-	if nil != c.lo {
+	for _, b := range c.sideBounds(true) {
 		a := "min("
-		if c.lo.open {
+		if b.open {
 			a = "above("
 		}
-		parts = append(parts, a+c.lo.v.Canon()+")")
+		parts = append(parts, a+b.v.Canon()+")")
 	}
-	if nil != c.hi {
+	for _, b := range c.sideBounds(false) {
 		a := "max("
-		if c.hi.open {
+		if b.open {
 			a = "below("
 		}
-		parts = append(parts, a+c.hi.v.Canon()+")")
+		parts = append(parts, a+b.v.Canon()+")")
 	}
 	if 0 < len(c.neqs) {
 		ns := make([]string, len(c.neqs))
@@ -2074,6 +2176,7 @@ func trialArg(ctx *Ctx, arg Val) Val {
 		return arg
 	}
 	tctx := trialCtx(ctx)
+	tctx.untaken, tctx.checkArg = ctx.untaken, true
 	next := arg.Unify(top(), tctx)
 	conflicts := 0 < len(tctx.err)
 	for _, e := range tctx.err {
@@ -2242,25 +2345,22 @@ func constraintStateSubsumes(g, s *ConstraintVal) (bool, bool) {
 		return false, false
 	}
 	d := g.domain
-	if "" == d {
-		d = s.domain
-	}
-	if nil != g.lo {
-		if nil == s.lo || "" == d {
-			return false, false
-		}
-		c := cmpConstraintVal(d, g.lo.v, s.lo.v)
-		if 0 < c || (0 == c && g.lo.open && !s.lo.open) {
-			return false, false
-		}
-	}
-	if nil != g.hi {
-		if nil == s.hi || "" == d {
-			return false, false
-		}
-		c := cmpConstraintVal(d, g.hi.v, s.hi.v)
-		if c < 0 || (0 == c && g.hi.open && !s.hi.open) {
-			return false, false
+	// Interval containment: each general bound is implied by a specific one
+	// on its side, and where the two coincide the general's may not be open.
+	for _, lower := range []bool{true, false} {
+		for _, gb := range g.sideBounds(lower) {
+			implied := false
+			for _, sb := range s.sideBounds(lower) {
+				c := cmpConstraintVal(d, gb.v, sb.v)
+				if !lower {
+					c = -c
+				}
+				implied = implied || (orderPlaces(d, gb.v, sb.v) &&
+					(c < 0 || (0 == c && !(gb.open && !sb.open))))
+			}
+			if !implied {
+				return false, false
+			}
 		}
 	}
 	// Excluding FEWER values is more general: every general exclusion
@@ -2398,16 +2498,15 @@ func stateRefuser(s *ConstraintVal, peer *ScalarVal) (any, bool) {
 	if d != s.domain || (KindTop != s.kind && peer.kind != s.kind) {
 		return nil, true
 	}
-	if nil != s.lo {
-		cv := cmpConstraintVal(s.domain, peer, s.lo.v)
-		if cv < 0 || (0 == cv && s.lo.open) {
-			return s.lo, true
-		}
-	}
-	if nil != s.hi {
-		cv := cmpConstraintVal(s.domain, peer, s.hi.v)
-		if cv > 0 || (0 == cv && s.hi.open) {
-			return s.hi, true
+	for _, lower := range []bool{true, false} {
+		for _, b := range s.sideBounds(lower) {
+			cv := cmpConstraintVal(s.domain, peer, b.v)
+			if !lower {
+				cv = -cv
+			}
+			if !orderPlaces(s.domain, peer, b.v) || cv < 0 || (0 == cv && b.open) {
+				return b, true
+			}
 		}
 	}
 	for _, n := range s.neqs {
@@ -2435,11 +2534,13 @@ func stateEmpty(s *ConstraintVal) bool {
 
 	d := s.domain
 
-	// Empty interval.
-	if nil != s.lo && nil != s.hi {
-		cv := cmpConstraintVal(d, s.hi.v, s.lo.v)
-		if cv < 0 || (0 == cv && (s.lo.open || s.hi.open)) {
-			return true
+	// Empty interval, as is a lower bound the order cannot place below an upper.
+	for _, lo := range s.sideBounds(true) {
+		for _, hi := range s.sideBounds(false) {
+			cv := cmpConstraintVal(d, hi.v, lo.v)
+			if !orderPlaces(d, lo.v, hi.v) || cv < 0 || (0 == cv && (lo.open || hi.open)) {
+				return true
+			}
 		}
 	}
 
@@ -2477,6 +2578,9 @@ func stateEmpty(s *ConstraintVal) bool {
 		return true
 	}
 	if "string" == d && (s.uniq || 0 < len(s.uniqBy)) {
+		return true
+	}
+	if typedDomain(d) && (nil != s.count || s.uniq || 0 < len(s.uniqBy)) {
 		return true
 	}
 
@@ -2684,6 +2788,59 @@ func emittedEntries(bag Val, optional []string, ctx *Ctx) ([]string, []Val) {
 	return outKeys, out
 }
 
+func orderPlaces(domain string, a, b *ScalarVal) bool {
+	t := scalarTypeNamed(domain)
+	return nil == t || nil == t.ordered || t.ordered(a.peg.(string), b.peg.(string))
+}
+
+func (c *ConstraintVal) sideBounds(lower bool) []*constraintBound {
+	one, more := c.hi, c.his
+	if lower {
+		one, more = c.lo, c.los
+	}
+	if nil == one {
+		return nil
+	}
+	return append([]*constraintBound{one}, more...)
+}
+
+// meetBounds keeps all the bounds the order cannot place against each other.
+func meetBounds(domain string, bs []*constraintBound, lower bool) []*constraintBound {
+	out := []*constraintBound{}
+	for _, b := range bs {
+		looser := false
+		for _, k := range out {
+			looser = looser || (orderPlaces(domain, k.v, b.v) && tighterBound(domain, k, b, lower) == k)
+		}
+		if !looser {
+			kept := []*constraintBound{}
+			for _, k := range out {
+				if !orderPlaces(domain, k.v, b.v) {
+					kept = append(kept, k)
+				}
+			}
+			out = append(kept, b)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if c := cmpConstraintVal(domain, out[i].v, out[j].v); 0 != c {
+			return c < 0
+		}
+		return out[i].v.peg.(string) < out[j].v.peg.(string)
+	})
+	return out
+}
+
+func splitBounds(bs []*constraintBound) (*constraintBound, []*constraintBound) {
+	switch len(bs) {
+	case 0:
+		return nil, nil
+	case 1:
+		return bs[0], nil
+	}
+	return bs[0], bs[1:]
+}
+
 func tighterBound(domain string, a, b *constraintBound, lower bool) *constraintBound {
 	if nil == a {
 		return b
@@ -2705,6 +2862,11 @@ func tighterBound(domain string, a, b *constraintBound, lower bool) *constraintB
 		return b
 	}
 	if "number" == domain && towerRank(b.v) < towerRank(a.v) {
+		return b
+	}
+	// Spellings at one place in a type's order: canon writes the one that
+	// sorts first.
+	if typedDomain(domain) && b.v.peg.(string) < a.v.peg.(string) {
 		return b
 	}
 	return a
@@ -2757,7 +2919,10 @@ func dedupSortedNeqs(domain string, neqs []*ScalarVal) []*ScalarVal {
 		if 0 != cv {
 			return cv < 0
 		}
-		return "number" == domain && towerRank(sorted[i]) < towerRank(sorted[j])
+		if "number" == domain {
+			return towerRank(sorted[i]) < towerRank(sorted[j])
+		}
+		return sorted[i].peg.(string) < sorted[j].peg.(string)
 	})
 	out := []*ScalarVal{}
 	for _, n := range sorted {

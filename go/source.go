@@ -5,6 +5,7 @@ package aontu
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -258,11 +259,14 @@ func usePlugin(plugin func(*jsonic.Jsonic, map[string]any) error) *jsonic.Jsonic
 }
 
 func dataProcessor(format string) multisource.Processor {
-	return func(res *multisource.Resolution, _ *multisource.MultiSourceOptions, _ *jsonic.Context, _ *jsonic.Jsonic) {
+	return func(res *multisource.Resolution, _ *multisource.MultiSourceOptions, ctx *jsonic.Context, _ *jsonic.Jsonic) {
 		out, err := dataReaders[format].ParseMeta(res.Src, map[string]any{"fileName": res.Full})
 		if err != nil {
 			res.Val = res.Src
 			res.Err = err
+			if je, ok := err.(*jsonic.JsonicError); ok {
+				recordNestedSyntax(ctx, je, res)
+			}
 			return
 		}
 		val := dataToVal(out)
@@ -441,25 +445,49 @@ type notFoundSink struct {
 	row, col int
 	url, src string
 	marker   string
+	// Where the entry wrote the include a fault inside one came through.
+	load *loadSite
 }
 
 // includeSite places a refused include at its `@`, in the file that writes it.
 func includeSite(ctx *jsonic.Context, sink *notFoundSink, path string) {
-	for _, t := range []*jsonic.Token{ctx.V2, ctx.V1, ctx.T0} {
-		if nil == t || "#ST" != t.Name || t.Val != path {
-			continue
-		}
-		at := strings.LastIndexByte(ctx.Lex.Src[:t.SI], '@')
-		if at < 0 { //coverage:ignore an include's string always follows its @
-			return
-		}
+	if at := includeAt(ctx, path); 0 <= at {
 		sink.row, sink.col = rowCol(ctx.Lex.Src, at)
 		sink.url, sink.src = nestedURL(ctx), ctx.Lex.Src
-		return
 	}
 }
 
-// The included file being parsed, or "" at the entry, which has no multisource meta.
+// includeAt is the offset of an include's `@` in the file that writes it, or -1.
+func includeAt(ctx *jsonic.Context, path string) int {
+	for _, t := range []*jsonic.Token{ctx.V2, ctx.V1, ctx.T0} {
+		if nil != t && "#ST" == t.Name && t.Val == path {
+			return strings.LastIndexByte(ctx.Lex.Src[:t.SI], '@')
+		}
+	}
+	return -1
+}
+
+// loading reads an included file, and when anything inside it is refused
+// notes where the file was loaded from: the outermost note stands, as
+// the entry's own include runs last.
+func loading(read multisource.Processor) multisource.Processor {
+	return func(res *multisource.Resolution, opts *multisource.MultiSourceOptions,
+		ctx *jsonic.Context, j *jsonic.Jsonic) {
+		sink, _ := ctx.Meta[notFoundMetaKey].(*notFoundSink)
+		trust := trustSinkOf(ctx)
+		refused := func() bool {
+			return nil != res.Err || (nil != sink && "" != sink.msg) ||
+				(nil != trust && ("" != trust.denied || "" != trust.modCode))
+		}
+		before := refused()
+		read(res, opts, ctx, j)
+		if nil != sink && !before && refused() {
+			sink.load = &loadSite{sp: includeAt(ctx, res.Path)}
+		}
+	}
+}
+
+// The included file being parsed, or "" at the entry, which has no multisource path.
 func nestedURL(ctx *jsonic.Context) string {
 	ms, _ := ctx.Meta["multisource"].(map[string]any)
 	path, _ := ms["path"].(string)
@@ -521,6 +549,327 @@ func aonProcessor(
 		return
 	}
 	stampResolved(res.Val, res.Full)
+	eachRawVal(res.Val, func(v Val) {
+		walkVals(v, func(c Val) bool {
+			f, isCall := c.(*FuncVal)
+			if isCall && "path" == f.name && 0 < len(f.peg) {
+				if sv, isText := f.peg[0].(*ScalarVal); isText && KindString == sv.kind {
+					if addr, ok := parseAddress(sv.peg.(string)); ok && addr.Absolute {
+						rv := newRef(nil, false)
+						rv.absolute, rv.site = true, sv.site
+						for _, p := range addr.Parts {
+							rv.append(p)
+						}
+						f.peg[0] = rv
+					}
+				}
+			}
+			return true
+		}, map[Val]bool{})
+	})
+	markFileRoot(res.Val)
+	eachRawRef(res.Val, []string{}, func(rv *RefVal, at []string) {
+		if _, alias := rv.aliasKey(); rv.absolute && !rv.global && !rv.filed && !alias {
+			rv.filed, rv.fileDepth = true, len(at)
+		}
+	})
+}
+
+// A `$` path in a file included below the top reads from where the file landed.
+func rootPaths(root Val) Val {
+	if listed := listedNames(root); nil != listed {
+		return listed
+	}
+	landNames(root)
+	eachRef(root, []string{}, placeRootPath)
+	return root
+}
+
+// Where an include loaded v: a file that opens with a destructure arrives as a conjunct whose terms carry it.
+func loadOf(v Val) (int, string, bool) {
+	if sp, url, loaded := v.load(); loaded {
+		return sp, url, true
+	}
+	if c, ok := v.(*ConjunctVal); ok {
+		for _, t := range c.peg {
+			if sp, url, loaded := loadOf(t); loaded {
+				return sp, url, true
+			}
+		}
+	}
+	return -1, "", false
+}
+
+// A root list has no root to land a file's names at, so a file that declares one is refused at its element.
+func listedNames(root Val) Val {
+	list, ok := root.(*ListVal)
+	if !ok {
+		return nil
+	}
+	for i, el := range list.peg {
+		name, at := "", []string(nil)
+		eachPlaced(el, []string{itoa(i)}, func(v Val, place []string) {
+			m, ok := v.(*MapVal)
+			if "" != name || !ok || !m.fileRoot {
+				return
+			}
+			keys := m.aliasKeys
+			if nil != m.landedKeys {
+				keys = m.landedKeys
+			}
+			if 0 < len(keys) {
+				name, at = aliasBareName(keys[0]), place
+			}
+		})
+		if "" != name {
+			nv := newNil("alias_not_toplevel")
+			nv.site.sp, nv.site.url = el.pos(), el.srcurl()
+			if sp, url, loaded := loadOf(el); loaded {
+				nv.site.sp, nv.site.url = sp, url
+			}
+			nv.path = append(at, name)
+			return nv
+		}
+	}
+	return nil
+}
+
+func placeRootPath(rv *RefVal, at []string) {
+	if rv.filed && rv.absolute {
+		rv.filed = rv.fileDepth < len(at)
+		rv.absolute = !rv.filed
+		if rv.filed {
+			rv.froot = cp(at[:len(at)-rv.fileDepth])
+			// `landing` reads a template's path, which keeps its `&`, as standing short of the member.
+			if slices.Contains(rv.froot, "&") {
+				rv.path = cp(at)
+			}
+		}
+	}
+}
+
+const landedSep = "\x00"
+
+// A landed file's names are renamed k + landedSep + at: a key that holds it was hoisted.
+func landedName(place []string) bool {
+	return 0 < len(place) && strings.Contains(place[0], landedSep)
+}
+
+func declaringMaps(v Val) []*MapVal {
+	switch n := v.(type) {
+	case *MapVal:
+		return []*MapVal{n}
+	case *ConjunctVal:
+		out := []*MapVal{}
+		for _, t := range n.peg {
+			out = append(out, declaringMaps(t)...)
+		}
+		return out
+	case *FuncVal:
+		if 1 == len(n.peg) {
+			return declaringMaps(n.peg[0])
+		}
+	}
+	return nil
+}
+
+// A file's names are its landing's: renamed for it and declared at the document root.
+func landNames(root Val) {
+	homes := declaringMaps(root)
+	type landedMap struct {
+		m  *MapVal
+		at []string
+	}
+	landed := []landedMap{}
+	eachPlaced(root, []string{}, func(v Val, at []string) {
+		if m, ok := v.(*MapVal); ok && m.fileRoot && 0 < len(at) {
+			landed = append(landed, landedMap{m, at})
+		}
+	})
+	if 0 == len(homes) {
+		return
+	}
+	home := homes[0]
+	sort.SliceStable(landed, func(i, j int) bool { return len(landed[i].at) > len(landed[j].at) })
+	for _, l := range landed {
+		l.m.exportKeys = nil
+		keys := l.m.aliasKeys
+		if nil != l.m.landedKeys {
+			keys = l.m.landedKeys
+		}
+		keys = declaredKeys(keys)
+		l.m.landedKeys = nil
+		if 0 == len(keys) {
+			continue
+		}
+		names := map[string]string{}
+		for _, k := range keys {
+			names[k] = k + landedSep + strings.Join(l.at, landedSep)
+		}
+		used := map[string]bool{}
+		eachRef(root, []string{}, func(rv *RefVal, place []string) {
+			k, _ := rv.aliasKey()
+			if to, ok := names[k]; ok && len(l.at) <= len(place) && slices.Equal(l.at, place[:len(l.at)]) {
+				rv.peg = []any{to}
+				used[to] = true
+			}
+		})
+		var checks []string
+		for _, k := range keys {
+			to, body := names[k], l.m.peg[k]
+			l.m.remove(k)
+			// A body nothing uses is still read at each member: the member holds a use of it as a declaration.
+			if slices.Contains(l.at, "&") && !used[to] {
+				use := newRef([]any{to}, false)
+				use.absolute = true
+				use.site = siteOfBody(body)
+				l.m.set(checkKey(k), use)
+				checks = append(checks, checkKey(k))
+			}
+			eachRef(body, append(cp(l.at), k), placeRootPath)
+			setPaths(body, []string{to})
+			if prev, seen := home.peg[to]; seen {
+				home.set(to, mergeVals(prev, body))
+			} else {
+				home.set(to, body)
+				home.aliasKeys = append(home.aliasKeys, to)
+			}
+		}
+		l.m.aliasKeys = slices.DeleteFunc(l.m.aliasKeys, func(k string) bool { _, landed := names[k]; return landed })
+		l.m.aliasKeys = append(l.m.aliasKeys, checks...)
+	}
+}
+
+// Where a template's file lands, a declaration nothing uses is checked at each member under this key.
+func checkKey(key string) string {
+	return key + landedSep
+}
+
+// The names a map declares, its member checks aside.
+func declaredKeys(keys []string) []string {
+	return slices.DeleteFunc(slices.Clone(keys), func(k string) bool { return strings.HasSuffix(k, landedSep) })
+}
+
+func declaredName(keys []string) string {
+	if named := declaredKeys(keys); 0 < len(named) {
+		return aliasBareName(named[0])
+	}
+	return ""
+}
+
+func siteOfBody(v Val) site {
+	return site{url: v.srcurl(), src: v.srctext(), sp: v.pos(), spu: v.posu()}
+}
+
+// Each reference in a parsed tree, with its place as an instance's path spells it, a template's `&` included.
+func eachRef(v Val, at []string, fn func(*RefVal, []string)) {
+	eachPlaced(v, at, func(c Val, place []string) {
+		if rv, ok := c.(*RefVal); ok {
+			fn(rv, place)
+		}
+	})
+}
+
+func eachPlaced(v Val, at []string, fn func(Val, []string)) {
+	fn(v, at)
+	switch n := v.(type) {
+	case *RefVal:
+	case *MapVal:
+		if nil != n.spread {
+			eachPlaced(n.spread, append(cp(at), "&"), fn)
+		}
+		for _, k := range n.keys {
+			eachPlaced(n.peg[k], append(cp(at), k), fn)
+		}
+	case *ListVal:
+		if nil != n.spread {
+			eachPlaced(n.spread, append(cp(at), "&"), fn)
+		}
+		for i, e := range n.peg {
+			eachPlaced(e, append(cp(at), itoa(i)), fn)
+		}
+	default:
+		// First: a reference is placed at its first visit, so a template's `&` wins over the plain walk.
+		for _, tmpl := range generated(v) {
+			eachPlaced(tmpl, append(cp(at), "&"), fn)
+		}
+		walkVals(v, func(c Val) bool {
+			if c == v {
+				return true
+			}
+			eachPlaced(c, at, fn)
+			return false
+		}, map[Val]bool{})
+	}
+}
+
+// The maps an included file declares its names in, until the whole parse places them.
+func markFileRoot(node any) {
+	switch n := node.(type) {
+	case map[string]any:
+		n[fileRootKey] = true
+		ak, _ := n[aliasKeysKey].([]string)
+		n[landedKeysKey] = cp(ak)
+	case Val:
+		for _, m := range declaringMaps(n) {
+			m.fileRoot, m.landedKeys = true, nil
+		}
+	}
+}
+
+// The templates a generator instantiates at each member it makes: each and pack's template, emit's body pieces.
+func generated(v Val) []Val {
+	f, ok := v.(*FuncVal)
+	if !ok || 2 > len(f.peg) {
+		return nil
+	}
+	switch f.name {
+	case "each", "pack":
+		return f.peg[1:2]
+	case "emit":
+		maps := []Val{f.peg[1]}
+		if l, ok := f.peg[1].(*ListVal); ok {
+			maps = l.peg
+		}
+		out := []Val{}
+		for _, t := range maps {
+			if m, ok := t.(*MapVal); ok {
+				if body, ok := m.peg["body"].(*ListVal); ok {
+					out = append(out, body.peg...)
+				}
+			}
+		}
+		return out
+	}
+	return nil
+}
+
+func eachRawVal(node any, fn func(Val)) {
+	switch n := node.(type) {
+	case Val:
+		fn(n)
+	case map[string]any:
+		for k, c := range n {
+			if !strings.HasPrefix(k, reservedKeyPrefix) {
+				eachRawVal(c, fn)
+			}
+		}
+	}
+}
+
+func eachRawRef(node any, at []string, fn func(*RefVal, []string)) {
+	switch n := node.(type) {
+	case Val:
+		eachRef(n, at, fn)
+	case map[string]any:
+		for k, c := range n {
+			if spreadKey == k {
+				eachRawRef(c, append(cp(at), "&"), fn)
+			} else if !strings.HasPrefix(k, reservedKeyPrefix) {
+				eachRawRef(c, append(cp(at), k), fn)
+			}
+		}
+	}
 }
 
 // A syntax error inside an included file is reported there, not at its `@`.
@@ -532,7 +881,7 @@ func recordNestedSyntax(ctx *jsonic.Context, je *jsonic.JsonicError,
 	}
 	sink.msg, _, _ = strings.Cut(je.Detail, "\n")
 	sink.code, sink.marker = "syntax", je.Code
-	sink.row, sink.col = je.Row, je.Col
+	sink.row, sink.col = rowCol(res.Src, je.Pos)
 	sink.url, sink.src = res.Full, res.Src
 }
 
@@ -548,6 +897,12 @@ func stampResolved(node any, full string) {
 		}
 		for _, child := range n {
 			stampResolved(child, full)
+		}
+	case map[string]*elidedDue:
+		for _, d := range n {
+			if "" == d.url {
+				d.url = full
+			}
 		}
 	//coverage:ignore-block jsonic hands back a Val or a map, never a raw
 	case []any:
@@ -618,11 +973,11 @@ func includeProcessors() map[string]multisource.Processor {
 	for kind, format := range includeKinds {
 		switch format {
 		case "source":
-			procs[kind] = aonProcessor
+			procs[kind] = loading(aonProcessor)
 		case "text":
 			procs[kind] = textProcessor
 		default:
-			procs[kind] = dataProcessor(format)
+			procs[kind] = loading(dataProcessor(format))
 		}
 	}
 	return procs

@@ -9,13 +9,7 @@ const StringVal_1 = require("./StringVal");
 const ListVal_1 = require("./ListVal");
 const FuncBaseVal_1 = require("./FuncBaseVal");
 const ConstraintVal_1 = require("./ConstraintVal");
-// The string a value carries, or undefined when it is not a string.
-// Mirrors `stringLeaf` in ConstraintVal: a path is a string too, so a
-// spelled address may be escaped and split like any other text.
-function textOf(v) {
-    const s = v;
-    return true === s?.isScalar && 'string' === typeof s.peg ? s.peg : undefined;
-}
+const operand_1 = require("./operand");
 // The variant an optional second argument names: '' for the absent
 // argument (the C/JSON convention), or undefined when it is not a
 // variant name.
@@ -23,7 +17,7 @@ function variantOf(v) {
     if (null == v) {
         return '';
     }
-    const s = textOf(v);
+    const s = (0, operand_1.textOf)(v);
     return undefined !== s && (0, escape_1.isEscVariant)(s) ? s : undefined;
 }
 function reGroupCount(norm) {
@@ -165,7 +159,7 @@ class EscFuncVal extends FuncBaseVal_1.FuncBaseVal {
     make(_ctx, spec) { return new EscFuncVal(spec); }
     funcname() { return 'esc'; }
     resolve(ctx, args) {
-        const src = textOf(args?.[0]);
+        const src = (0, operand_1.textOf)(args?.[0]);
         if (undefined === src) {
             return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this);
         }
@@ -185,7 +179,7 @@ class UscFuncVal extends FuncBaseVal_1.FuncBaseVal {
     make(_ctx, spec) { return new UscFuncVal(spec); }
     funcname() { return 'usc'; }
     resolve(ctx, args) {
-        const src = textOf(args?.[0]);
+        const src = (0, operand_1.textOf)(args?.[0]);
         if (undefined === src) {
             return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this);
         }
@@ -209,8 +203,8 @@ class EncodeFuncVal extends FuncBaseVal_1.FuncBaseVal {
     make(_ctx, spec) { return new EncodeFuncVal(spec); }
     funcname() { return 'encode'; }
     resolve(ctx, args) {
-        const src = textOf(args?.[0]);
-        const name = textOf(args?.[1]);
+        const src = (0, operand_1.textOf)(args?.[0]);
+        const name = (0, operand_1.textOf)(args?.[1]);
         if (undefined === src || undefined === name) {
             return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this);
         }
@@ -229,8 +223,8 @@ class DecodeFuncVal extends FuncBaseVal_1.FuncBaseVal {
     make(_ctx, spec) { return new DecodeFuncVal(spec); }
     funcname() { return 'decode'; }
     resolve(ctx, args) {
-        const src = textOf(args?.[0]);
-        const name = textOf(args?.[1]);
+        const src = (0, operand_1.textOf)(args?.[0]);
+        const name = (0, operand_1.textOf)(args?.[1]);
         if (undefined === src || undefined === name) {
             return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this);
         }
@@ -253,9 +247,9 @@ class RepFuncVal extends FuncBaseVal_1.FuncBaseVal {
     make(_ctx, spec) { return new RepFuncVal(spec); }
     funcname() { return 'rep'; }
     resolve(ctx, args) {
-        const src = textOf(args?.[0]);
-        const pat = textOf(args?.[1]);
-        const sub = textOf(args?.[2]);
+        const src = (0, operand_1.textOf)(args?.[0]);
+        const pat = (0, operand_1.textOf)(args?.[1]);
+        const sub = (0, operand_1.textOf)(args?.[2]);
         if (undefined === src || undefined === pat || undefined === sub) {
             return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this);
         }
@@ -285,7 +279,7 @@ class SplitFuncVal extends FuncBaseVal_1.FuncBaseVal {
     make(_ctx, spec) { return new SplitFuncVal(spec); }
     funcname() { return 'split'; }
     resolve(ctx, args) {
-        const src = textOf(args?.[0]);
+        const src = (0, operand_1.textOf)(args?.[0]);
         if (undefined === src) {
             return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this);
         }
@@ -293,8 +287,8 @@ class SplitFuncVal extends FuncBaseVal_1.FuncBaseVal {
         // asymmetry with `rep` is deliberate: splitting is usually on a
         // literal, replacing is usually by pattern, and it removes the trap
         // where `split(v, ".")` silently cuts between every character.
-        const sep = args?.[1];
-        const lit = textOf(sep);
+        const sep = (0, operand_1.operandOf)(args?.[1]);
+        const lit = (0, operand_1.textOf)(sep);
         let fields;
         if (undefined !== lit) {
             fields = splitLiteral(src, lit);

@@ -94,9 +94,10 @@ cov-ts:
 # Unit-test statement coverage, plus GOCOVERDIR integration runs of the
 # two command binaries so their literal main() functions are counted —
 # go test cannot execute a main() that os.Exits. The two profiles are
-# unioned by scripts/covmerge.
+# unioned by scripts/covmerge. Beside covrun, the root package outruns
+# go test's ten-minute default, so the run has thirty.
 cov-go:
-	cd go && go test -cover -coverprofile=coverage-unit.out $$(go list ./... | grep -v /scripts/)
+	cd go && go test -timeout 30m -cover -coverprofile=coverage-unit.out $$(go list ./... | grep -v /scripts/)
 	cd go && rm -rf covdata && mkdir -p covdata bin \
 		&& go build -cover -o bin/aontu-cov ./cmd/aontu \
 		&& go build -cover -o bin/aontu-lsp-cov ./cmd/aontu-lsp
@@ -323,7 +324,10 @@ publish:
 	fi
 	@if [ -n "$(GOV)" ] && git rev-parse -q --verify "refs/tags/go/v$(GOV)" >/dev/null 2>&1; then \
 	  echo "publish: tag go/v$(GOV) already exists locally"; exit 1; fi
-	@if [ -n "$(V)" ]; then cd ts && npm version --no-git-tag-version $(V) && npm run sync-version; fi
+	@# main may already name the version, as the first change of a minor
+	@# sets it (docs/release-and-tag.md): then nothing moves and nothing
+	@# is committed, and release moves to main as it stands.
+	@if [ -n "$(V)" ]; then cd ts && npm version --no-git-tag-version --allow-same-version $(V) && npm run sync-version; fi
 	@if [ -n "$(GOV)" ]; then \
 	  perl -pi -e 's/^const VERSION = ".*"/const VERSION = "$(GOV)"/' go/aontu.go; \
 	  grep -q '^const VERSION = "$(GOV)"' go/aontu.go || \
@@ -340,7 +344,7 @@ publish:
 	@# it fails late; staging all three is what makes it not happen.
 	@if [ -n "$(V)" ];   then git add ts/package.json ts/src/aontu.ts ts/dist; fi
 	@if [ -n "$(GOV)" ]; then git add go/aontu.go; fi
-	git commit -m "release:$(if $(V), npm $(V))$(if $(GOV), go $(GOV))"
+	git diff --cached --quiet || git commit -m "release:$(if $(V), npm $(V))$(if $(GOV), go $(GOV))"
 	git push origin main
 	@# release MOVES TO THIS COMMIT, as a fast-forward: a plain push refuses
 	@# anything else, which is the guard above once more, at the remote.

@@ -86,6 +86,16 @@ encode-source-preference	errc	o: encode(*1|integer, hex)	invalid-arg
 encode-name-preference	errc	o: encode("a", *1|integer)	invalid-arg
 decode-source-preference	errc	o: decode(*1|integer, hex)	invalid-arg
 decode-name-preference	errc	o: decode("a", *1|integer)	invalid-arg
+# A default is its value to either argument, read by value as `+` reads
+# an operand, and a default that names no encoding is refused as the
+# name is.
+encode-source-default	gens	o: encode(*"hi", base64)	{"o":"aGk="}
+encode-name-default	gens	o: encode("hi", *base64)	{"o":"aGk="}
+decode-source-default	gens	o: decode(*"aGk=", base64)	{"o":"hi"}
+decode-name-one-value	gens	o: decode("aGk=", *base64 | base64)	{"o":"hi"}
+encode-name-default-unknown	errc	o: encode("hi", *base32)	encode_name
+encode-source-default-not-a-string	errc	o: encode(*1, hex)	invalid-arg
+encode-source-default-path	errc	o: encode(*path("a.b"), base64)	invalid-arg
 encode-arity-one	errc	o: encode("a")	func_arity
 encode-arity-three	errc	o: encode("a", hex, 1)	func_arity
 decode-arity-none	errc	o: decode()	func_arity

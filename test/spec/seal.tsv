@@ -16,7 +16,16 @@ open-inside-close-holds	gens	a: close({x: open({y: 1})})\na: {x: {z: 2}}	{"a":{"
 open-inside-close-holds-below	gens	a: close({x: open({y: {}})})\na: {x: {y: {q: 1}}}	{"a":{"x":{"y":{"q":1}}}}
 close-then-open-reopens-all	gens	a: open(close({x: {y: 1}}))\na: {x: {z: 2}, w: 3}	{"a":{"w":3,"x":{"y":1,"z":2}}}
 bare-close-reaches-nested	gens	a: close() & {x: {y: 1}}\na: {x: {z: 2}}	{"a":{"x":{"y":1,"z":2}}}
-bare-open-reaches-nested	gens	a: open() & close({x: {y: 1}})\na: {x: {z: 2}}	{"a":{"x":{"y":1,"z":2}}}
+bare-open-reaches-nested	gens	t: close({x: {y: 1}})\na: open() & $.t\na: {x: {z: 2}}	{"a":{"x":{"y":1,"z":2}},"t":{"x":{"y":1}}}
+bare-open-beside-close-clashes	errc	a: open() & close({x: {y: 1}})\na: {x: {z: 2}}	seal_clash
+bare-open-beside-close-clashes-in-a-later-statement	errc	a: {y: 2}\na: open() & close({x: 1})	seal_clash
+bare-open-beside-close-clashes-through-a-parenthesis	errc	a: open() & ({x: 1} & close())	seal_clash
+bare-open-beside-close-clashes-in-a-call	errc	a: copy(open() & close({x: 1})) & {y: 2}	seal_clash
+bare-open-and-close-at-one-member-of-two-maps	gens	v: {x: open()} & {x: close({y: 1})} & {x: {z: 2}}	{"v":{"x":{"y":1,"z":2}}}
+bare-open-in-a-template-over-a-closed-member	gens	v: {m: close({y: 1}), &: open()}\nv: {m: {z: 2}}	{"v":{"m":{"y":1,"z":2}}}
+bare-open-lifts-a-seal-an-include-brings	gens	v: open() & @"__FIXTURES__/seal_closed.aontu" & {y: 2}	{"v":{"x":1,"y":2}}
+bare-open-an-include-brings-lifts-a-written-seal	gens	v: @"__FIXTURES__/seal_opens.aontu" & close({x: 1}) & {y: 2}	{"v":{"x":1,"y":2}}
+bare-open-beside-close-clashes-beside-an-include	errc	v: open() & (@"__FIXTURES__/seal_closed.aontu" & close({z: 3}))	seal_clash
 bare-close-takes-every-map-at-its-place	gens	v: {x: close()} & {x: {y: 1}} & {x: {z: 2}}	{"v":{"x":{"y":1,"z":2}}}
 bare-close-takes-every-statement-at-its-place	gens	v: {x: close()}\nv: {x: {y: 1}}\nv: {x: {z: 2}}	{"v":{"x":{"y":1,"z":2}}}
 bare-close-in-a-template-takes-a-declared-member	gens	v: {m: {y: 1}, &: close() & {x: 1}}	{"v":{"m":{"x":1,"y":1}}}
@@ -58,6 +67,83 @@ written-seal-on-a-map-template-its-parent-type-keeps	errc	a: super({&: close({x:
 close-of-a-sealed-map-template-is-itself	errc	a: close(close({&: {x: number}, k: {x: 1}}))\na: {k: {x: 1, y: 2}}	closed
 close-of-a-sealed-list-template-is-itself	errc	a: close(close([&: [number]]))\na: [[1, 2]]	closed
 close-of-a-sealed-template-narrows	gens	a: close(close([&: {x: number}]))\na: [{x: 1}]	{"a":[{"x":1}]}
+#
+# A TEMPLATE THAT ARRIVES IS SEALED TOO (#1124). `close(v)` seals a
+# template that is a name, a path or a variable, and one a meet or a call
+# makes, where the value is read, as it seals a member that arrives one
+# of those ways: each member holds the keys the template declares by
+# then. `open()` holds such a template open, around the template or in
+# the name's own body, and a template that is a choice is sealed in no
+# position. `close(v)` over such a term seals its own level whatever
+# holds it open and stops beneath where `open()` holds, and `open()` over
+# a sealed value lifts the seal of a member that arrives and leaves the
+# template's. A copy by a path is sealed where it stands.
+close-seals-a-template-by-name	errc	%T = {x: number}\na: close([&: %T])\na: [{x: 1, y: 2}]	closed
+close-seals-a-template-by-name-narrows	gens	%T = {x: number}\na: close([&: %T])\na: [{x: 1}]	{"a":[{"x":1}]}
+close-seals-a-template-by-path	errc	t: hide({x: number})\na: close([&: $.t])\na: [{x: 1, y: 2}]	closed
+close-seals-a-template-by-path-narrows	gens	t: hide({x: number})\na: close([&: $.t])\na: [{x: 1}]	{"a":[{"x":1}]}
+close-seals-a-map-template-by-name	errc	%T = {x: number}\na: close({k: open({x: 1}), &: %T})\na: {k: {y: 2}}	closed
+close-seals-a-template-beneath-by-name	errc	%T = {x: number}\na: close({m: [&: %T]})\na: {m: [{x: 1, y: 2}]}	closed
+close-seals-a-template-a-meet-makes	errc	%A = {x: number}\n%B = {y: number}\na: close([&: %A & %B])\na: [{x: 1, y: 2, z: 3}]	closed
+close-seals-a-template-a-meet-makes-narrows	gens	%A = {x: number}\n%B = {y: number}\na: close([&: %A & %B])\na: [{x: 1, y: 2}]	{"a":[{"x":1,"y":2}]}
+close-seals-a-template-a-name-and-a-map-make	errc	%T = {x: number}\na: close([&: %T & {y: number}])\na: [{x: 1, y: 2, z: 3}]	closed
+close-seals-a-template-beside-a-kind	errc	%T = {x: number}\na: close([&: %T & map])\na: [{x: 1, y: 2}]	closed
+close-seals-a-template-a-call-makes	errc	a: close([&: copy({x: number})])\na: [{x: 1, y: 2}]	closed
+close-seals-a-template-in-a-template-by-name	errc	%T = {x: number}\na: close([&: [&: %T]])\na: [[{x: 1, y: 2}]]	closed
+close-seals-a-list-that-is-a-template-by-name	errc	%R = [number]\na: close([&: %R])\na: [[1, 2]]	closed
+close-seals-a-template-a-name-holds	errc	%E = {x: number}\n%T = {items: [&: %E]}\na: close({k: %T})\na: {k: {items: [{x: 1, y: 2}]}}	closed
+close-of-a-name-seals-its-template	errc	%E = {x: number}\n%T = [&: %E]\na: close(%T)\na: [{x: 1, y: 2}]	closed
+close-holds-a-declared-member-to-a-template-by-name	errc	%T = {x: number}\na: close({&: %T, k: {y: 2}})	closed
+close-holds-a-declared-element-to-a-template-by-name	errc	%T = {x: number}\na: close([&: %T, {x: 1, y: 2}])	closed
+close-narrows-a-declared-member-by-a-template-by-name	gens	%T = {x: number}\na: close({&: %T, k: {x: 1}})	{"a":{"k":{"x":1}}}
+open-leaves-a-sealed-template-by-name	errc	%T = {x: number}\na: open(close({&: %T}))\na: {k: {x: 1, y: 2}}	closed
+open-leaves-a-sealed-template-by-name-narrows	gens	%T = {x: number}\na: open(close({&: %T}))\na: {k: {x: 1}}	{"a":{"k":{"x":1}}}
+open-inside-close-holds-a-template-by-name	gens	%T = {x: number}\na: close([&: open(%T)])\na: [{x: 1, y: 2}]	{"a":[{"x":1,"y":2}]}
+open-in-a-name's-body-holds-its-template	gens	%T = {x: number}\n%U = open(%T)\na: close([&: %U])\na: [{x: 1, y: 2}]	{"a":[{"x":1,"y":2}]}
+a-template-that-is-a-choice-stays-open	gens	%T = {x: number}\na: close([&: %T | string])\na: [{x: 1, y: 2}]	{"a":[{"x":1,"y":2}]}
+a-scalar-template-by-name-under-close	gens	%N = number\na: close([&: %N])\na: [1, 2]	{"a":[1,2]}
+close-seals-a-template-by-name-a-copy-keeps	errc	%T = {x: number}\na: close([&: %T])\nb: $.a\nb: [{x: 1, y: 2}]	closed
+close-seals-a-template-by-path-a-copy-keeps	errc	e: hide({x: number})\na: close([&: $.e])\nb: $.a\nb: [{x: 1, y: 2}]	closed
+close-of-an-open-name-seals-its-own-level	errc	%T = {x: number}\na: close(open(%T))\na: {y: 2}	closed
+close-of-an-open-name-leaves-the-levels-beneath	gens	%T = {x: {y: number}}\na: close(open(%T))\na: {x: {y: 1, z: 2}}	{"a":{"x":{"y":1,"z":2}}}
+open-over-a-close-lifts-a-member-that-arrives	gens	%T = {x: number}\na: open(close({k: %T}))\na: {k: {x: 1, y: 2}}	{"a":{"k":{"x":1,"y":2}}}
+a-copy-of-a-member-held-open-is-open	gens	%T = {x: number}\na: open(close({k: %T}))\na: {k: {x: 1}}\nb: $.a.k\nb: {y: 2}	{"a":{"k":{"x":1}},"b":{"x":1,"y":2}}
+# A SEALED TEMPLATE AND THE OPEN ONE ARE TWO TEMPLATES (#1124). A choice
+# between them keeps both arms, and a container that holds both holds
+# their meet, which is the sealed one: whichever is written first, by a
+# name and written there, in a list and in a map.
+a-choice-of-a-sealed-template-and-the-open-one-keeps-both	gens	%T = {x: number}\na: open(close([&: %T])) | [&: %T]\na: [{x: 1, y: 2}]	{"a":[{"x":1,"y":2}]}
+a-choice-of-an-open-template-and-the-sealed-one-keeps-both	gens	%T = {x: number}\na: [&: %T] | open(close([&: %T]))\na: [{x: 1, y: 2}]	{"a":[{"x":1,"y":2}]}
+a-meet-of-an-open-template-and-the-sealed-one-is-sealed	errc	%T = {x: number}\na: [&: %T] & open(close([&: %T]))\na: [{x: 1, y: 2}]	closed
+a-meet-of-a-sealed-template-and-the-open-one-is-sealed	errc	%T = {x: number}\na: open(close([&: %T])) & [&: %T]\na: [{x: 1, y: 2}]	closed
+a-meet-of-a-sealed-template-and-the-open-one-narrows	gens	%T = {x: number}\na: open(close([&: %T])) & [&: %T]\na: [{x: 1}]	{"a":[{"x":1}]}
+a-meet-of-an-open-template-and-a-sealed-list-is-sealed	errc	%T = {x: number}\na: [&: %T] & close([&: %T])\na: [{x: 1, y: 2}]	closed
+a-meet-of-a-sealed-list-and-an-open-template-is-sealed	errc	%T = {x: number}\na: close([&: %T]) & [&: %T]\na: [{x: 1, y: 2}]	closed
+a-choice-of-a-sealed-written-template-and-the-open-one-keeps-both	gens	a: open(close([&: {x: number}])) | [&: {x: number}]\na: [{x: 1, y: 2}]	{"a":[{"x":1,"y":2}]}
+a-choice-of-an-open-written-template-and-the-sealed-one-keeps-both	gens	a: [&: {x: number}] | open(close([&: {x: number}]))\na: [{x: 1, y: 2}]	{"a":[{"x":1,"y":2}]}
+a-meet-of-an-open-written-template-and-the-sealed-one-is-sealed	errc	a: [&: {x: number}] & open(close([&: {x: number}]))\na: [{x: 1, y: 2}]	closed
+a-meet-of-a-sealed-written-template-and-the-open-one-is-sealed	errc	a: open(close([&: {x: number}])) & [&: {x: number}]\na: [{x: 1, y: 2}]	closed
+a-choice-of-a-sealed-map-template-and-the-open-one-keeps-both	gens	%T = {x: number}\na: open(close({&: %T})) | {&: %T}\na: {k: {x: 1, y: 2}}	{"a":{"k":{"x":1,"y":2}}}
+a-choice-of-an-open-map-template-and-the-sealed-one-keeps-both	gens	%T = {x: number}\na: {&: %T} | open(close({&: %T}))\na: {k: {x: 1, y: 2}}	{"a":{"k":{"x":1,"y":2}}}
+a-meet-of-an-open-map-template-and-the-sealed-one-is-sealed	errc	%T = {x: number}\na: {&: %T} & open(close({&: %T}))\na: {k: {x: 1, y: 2}}	closed
+a-meet-of-a-sealed-map-template-and-the-open-one-is-sealed	errc	%T = {x: number}\na: open(close({&: %T})) & {&: %T}\na: {k: {x: 1, y: 2}}	closed
+a-choice-of-a-sealed-written-map-template-and-the-open-one-keeps-both	gens	a: open(close({&: {x: number}})) | {&: {x: number}}\na: {k: {x: 1, y: 2}}	{"a":{"k":{"x":1,"y":2}}}
+a-meet-of-an-open-written-map-template-and-the-sealed-one-is-sealed	errc	a: {&: {x: number}} & open(close({&: {x: number}}))\na: {k: {x: 1, y: 2}}	closed
+a-choice-of-one-sealed-template-twice-is-one	gens	%T = {x: number}\na: open(close([&: %T])) | open(close([&: %T]))\na: [{x: 1}]	{"a":[{"x":1}]}
+a-meet-of-one-sealed-template-twice-is-sealed	errc	%T = {x: number}\na: open(close([&: %T])) & open(close([&: %T]))\na: [{x: 1, y: 2}]	closed
+# The same holds a level beneath: a seal in a template's own template, on
+# a list it holds, and in an arm or a default of one that a meet has read.
+a-meet-of-templates-holds-a-seal-in-a-template-beneath	errc	a: [&: [&: {x: number}]] & open(close([&: [&: {x: number}]]))\na: [[{x: 1, y: 2}]]	closed
+a-meet-of-templates-holds-a-seal-in-a-template-beneath-written-first	errc	a: open(close([&: [&: {x: number}]])) & [&: [&: {x: number}]]\na: [[{x: 1, y: 2}]]	closed
+a-choice-of-templates-keeps-the-open-template-beneath	gens	a: open(close([&: [&: {x: number}]])) | [&: [&: {x: number}]]\na: [[{x: 1, y: 2}]]	{"a":[[{"x":1,"y":2}]]}
+a-meet-of-templates-holds-a-sealed-list-beneath	errc	a: [&: {x: [integer]}] & open(close([&: {x: [integer]}]))\na: [{x: [1, 2]}]	closed
+a-meet-of-templates-holds-a-sealed-list-beneath-written-first	errc	a: open(close([&: {x: [integer]}])) & [&: {x: [integer]}]\na: [{x: [1, 2]}]	closed
+a-meet-of-templates-holds-a-seal-in-an-arm	errc	a: [&: {t: "a"} | {t: "b"}] & ([&: {t: "a"} | close({t: "b"})] & [&: map])\na: [{t: "b", z: 2}]	empty
+a-meet-of-templates-holds-a-seal-in-an-arm-written-first	errc	a: ([&: {t: "a"} | close({t: "b"})] & [&: map]) & [&: {t: "a"} | {t: "b"}]\na: [{t: "b", z: 2}]	empty
+a-choice-of-templates-keeps-the-open-arm	gens	a: ([&: {t: "a"} | close({t: "b"})] & [&: map]) | [&: {t: "a"} | {t: "b"}]\na: [{t: "b", z: 2}]	{"a":[{"t":"b","z":2}]}
+a-choice-of-templates-keeps-the-open-arm-written-first	gens	a: [&: {t: "a"} | {t: "b"}] | ([&: {t: "a"} | close({t: "b"})] & [&: map])\na: [{t: "b", z: 2}]	{"a":[{"t":"b","z":2}]}
+a-meet-of-templates-holds-a-seal-in-a-default	errc	a: [&: *{t: "b"} | {t: "a"}] & ([&: *close({t: "b"}) | {t: "a"}] & [&: map])\na: [{t: "b", z: 2}]	empty
+a-choice-of-templates-keeps-the-open-default	gens	a: ([&: *close({t: "b"}) | {t: "a"}] & [&: map]) | [&: *{t: "b"} | {t: "a"}]\na: [{t: "b", z: 2}]	{"a":[{"t":"b","z":2}]}
 # A SEALED LIST'S LENGTH (#346). A list sealed with no spread fixes its
 # length. Met with a spread, each position takes the spread and the meet
 # keeps none, so no later term adds an element; met with a longer list,

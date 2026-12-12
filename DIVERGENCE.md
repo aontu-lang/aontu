@@ -65,22 +65,6 @@ having been agreed.
   as Go's tables advance. No ledger entry: nothing in this repository can
   change it, and no spec rows pin it.
 
-- **A malformed config file's error PROSE**. Both ports
-  refuse the document, with the same class and the same exit code —
-  what differs is how much they say. TypeScript's format reader throws,
-  so the frame that reader drew reaches the user: the `.toml`, its
-  line, its caret. Go's reader returns an error, which fails the outer
-  parse afterwards, so the frame names the including file's own `@`.
-  Routing the inner message across was tried and does not work: the
-  channel that carries a load failure to `parseBase` (`notFoundSink`)
-  is reachable only from the RESOLVER, and a config format is parsed in
-  the PROCESSOR. It is an exception to the parity the full-message twin
-  tests hold for thrown-error text. The shared spec excludes message
-  prose from its goldens, and `file.tsv:load-ext-broken` pins what both
-  ports do agree on.
-  Closing it needs a way for a processor to report, which is upstream
-  work in `@tabnas/multisource`.
-
 - **`.csv` is not a readable include**. Neither port ships a
   CSV reader, because the two `@tabnas` readers that would be wired in
   disagree about what a CSV file is: `@tabnas/csv` answers header-keyed
@@ -148,6 +132,28 @@ the build rather than passing unremarked.
   This one is not permanent: the library has the token from 0.6, and
   Go takes it when the pins rise. No member list differs, so
   `ts/test/parity.test.ts` cannot hold it, and the rows do.
+
+- **A map while it is parsed.** TypeScript's map rule makes a `MapVal`
+  as the map closes (`ts/src/lang.ts`); Go's leaves a `map[string]any`
+  that carries its position, file and load under reserved keys
+  (`posKey`, `urlKey` and `loadKey` of `go/lang.go`) until
+  `asValDepth` makes it a value. So code that reads a map during the
+  parse reads two shapes in Go, as `annotationRefusal`
+  (`go/langversion.go`) does for a file's `%aontu`. No member list
+  differs, so `ts/test/parity.test.ts` cannot hold it, and the rows of
+  `test/spec/version.tsv` do.
+
+- **How a parse hands `aontu upgrade` the versions it read.** Both
+  ports' `readAnnotation` note each version string it reads, and where
+  its token stands. TypeScript writes the note to a list that
+  `readingAnnotations` (`ts/src/langversion.ts`) holds open for one
+  parse, as the formatter's own sink is held; Go appends it to a list
+  the caller puts in the parse's metadata under `annotationMetaKey`
+  (`go/langversion.go`), as Go's other parse sinks travel, because a Go
+  parse may run beside another one. The place is a row and a column in
+  TypeScript and a byte offset in Go, as a value's source position is.
+  No member list differs, so `ts/test/parity.test.ts` cannot hold it,
+  and the rows of `test/spec/upgrade.tsv` do.
 
 ## Previously divergent, now fixed
 
@@ -253,3 +259,15 @@ Kept because how each was closed is worth remembering.
 > by the shared-spec regression
 > `file.tsv:load-colon-chain`. Background:
 > [`sketch/nested-import-colon-chain.md`](sketch/nested-import-colon-chain.md).
+
+> **A malformed config file's frame.** A data file its reader refuses
+> (`.toml`, `.json`, …) was framed at the including file's `@` in Go,
+> where the reader's error failed the outer parse afterwards, and in
+> TypeScript at the data file's line and column under the including
+> file's name. Go's processor for a data file now records the reader's
+> error in the sink a nested source's syntax error reaches, through the
+> parse context the processor is given (`dataProcessor` in
+> `go/source.go`), and TypeScript names the file the reader read, so
+> both frame the data file, its line and its caret, byte for byte.
+> Pinned by `file.tsv:load-ext-broken-frame` and
+> `file.tsv:load-ext-broken-line`.

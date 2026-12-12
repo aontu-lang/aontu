@@ -121,6 +121,12 @@ const FORMAT_GRAMMARS = new Map<string, string[]>([
     ]
   ],
   [
+    "semver",
+    [
+      "; Semantic Versioning 2.0.0 (semver.org), its Backus-Naur form: a\n; numeric identifier has no leading zero, and a pre-release identifier\n; of digits alone is numeric. An identifier is read a character at a\n; time, so a leading zero is decided by what follows it.\nsemver = version-core [\"-\" pre-release] [\"+\" build]\nversion-core = numeric \".\" numeric \".\" numeric\nnumeric = \"0\" / %x31-39 *DIGIT\npre-release = pre-id *(\".\" pre-id)\npre-id = \"0\" [*DIGIT non-digit *id-char] / %x31-39 *DIGIT [non-digit *id-char] / non-digit *id-char\nbuild = build-id *(\".\" build-id)\nbuild-id = 1*id-char\nid-char = DIGIT / non-digit\nnon-digit = ALPHA / \"-\"\n"
+    ]
+  ],
+  [
     "time",
     [
       "; RFC 3339 section 5.6, full-time. A second of 60 is read at any minute\n; here; the grammars beside this one hold it to section 5.7's minute.\nfull-time = time-hour \":\" time-minute \":\" time-second [time-secfrac] time-offset\ntime-hour = %x30-31 DIGIT / %x32 %x30-33\ntime-minute = %x30-35 DIGIT\ntime-second = %x30-35 DIGIT / %x36 %x30\ntime-secfrac = \".\" 1*DIGIT\ntime-offset = \"Z\" / (\"+\" / \"-\") time-hour \":\" time-minute\n",

@@ -75,6 +75,9 @@ type subState struct {
 	// against.
 	groot, sroot Val
 	pairs        *subPairs
+	// sealed is the sealed copy of each definition a sealed template names, made once so a recursion
+	// meets it again.
+	sealed map[Val]Val
 	// gRec and sRec are the recursion a side's definition is unfolded in
 	// place of: its marks are the side's, as an expansion clears the
 	// definition's own.
@@ -349,6 +352,7 @@ func subProbes(g, s Val) []Val {
 	text := append([]string{}, subProbeText...)
 	nums := append([]float64{}, subProbeNumbers...)
 	var ends []float64
+	var typed []Val
 	var rs []*ConstraintVal
 	for _, v := range []Val{g, s} {
 		if c, ok := v.(*ConstraintVal); ok {
@@ -357,12 +361,14 @@ func subProbes(g, s Val) []Val {
 	}
 	for _, r := range rs {
 		vals := append([]*ScalarVal{}, r.neqs...)
-		for _, b := range []*constraintBound{r.lo, r.hi} {
-			if nil != b {
-				vals = append(vals, b.v)
-			}
+		for _, b := range append(r.sideBounds(true), r.sideBounds(false)...) {
+			vals = append(vals, b.v)
 		}
 		for _, v := range vals {
+			if nil != typeOfKind(v.kind) {
+				typed = append(typed, v)
+				continue
+			}
 			if t, ok := v.peg.(string); ok {
 				text = append(text, t, t+"a")
 				continue
@@ -395,6 +401,7 @@ func subProbes(g, s Val) []Val {
 			out = append(out, newString(t))
 		}
 	}
+	out = append(out, typed...)
 	for _, p := range subProbePaths {
 		out = append(out, newPath(p))
 	}
@@ -634,6 +641,9 @@ func subsumeNode(st *subState, path []string, g0, s0 Val) string {
 			if KindPath == gk.kind && sn.pathKind {
 				return subYes
 			}
+			if t := typeOfKind(gk.kind); nil != t && t.name == sn.domain {
+				return subYes
+			}
 			return subRefute(st, path, g, s,
 				"the general kind does not cover the specific residual")
 		}
@@ -683,6 +693,11 @@ func subsumeNode(st *subState, path []string, g0, s0 Val) string {
 				"the general residual does not contain the specific residual")
 		}
 		if sv, ok := s.(*ScalarVal); ok {
+			// A held path value's addresses are those its residual admits under it.
+			if nil != sv.heldBy {
+				st.record("sub_no_witness", path, g, s, subNoWitness)
+				return subUndecided
+			}
 			okc, und := constraintAdmitsScalarQ(gc, sv)
 			if okc {
 				return subYes
@@ -718,15 +733,22 @@ func subsumeNode(st *subState, path []string, g0, s0 Val) string {
 	// extension of itself, so it subsumes one, exactly as the meet
 	// answers the longer. Mirrors the same arm in ts/src/subsume.ts.
 	if gv, ok := g.(*ScalarVal); ok {
-		if sv, ok := s.(*ScalarVal); ok &&
-			KindPath == gv.kind && KindPath == sv.kind {
-			if m, mok := prefixMeet(gv.peg.(string), sv.peg.(string)); mok &&
-				m == sv.peg.(string) {
+		ps, _ := s.(*ScalarVal)
+		if nil != ps && (KindPath != gv.kind || KindPath != ps.kind) {
+			ps = nil
+		}
+		if nil != ps && nil == gv.heldBy {
+			if m, mok := prefixMeet(gv.peg.(string), ps.peg.(string)); mok &&
+				m == ps.peg.(string) {
 				return subYes
 			}
 		}
 		if _, ok := s.(*ScalarVal); ok && valSame(g, s) {
 			return subYes
+		}
+		if nil != ps && (nil != gv.heldBy || nil != ps.heldBy) {
+			st.record("sub_no_witness", path, g, s, subNoWitness)
+			return subUndecided
 		}
 		st.record("compat_narrowed", path, g, s,
 			"a concrete value subsumes only itself")
@@ -858,7 +880,29 @@ func subIdentical(g, s Val) bool {
 	return h == hcanonIdentity(s) && !strings.Contains(h, "$.") && !strings.Contains(h, "%")
 }
 
-func subNamed(root, v Val) Val {
+// A template sealed as it arrives is what it names, sealed as a member is (ruling 119), and a
+// recursive name is left open as the engine leaves it. One that names no definition stays the seal
+// over its term, which is compared as written.
+func subNamed(st *subState, root, v Val) Val {
+	if f, ok := v.(*FuncVal); ok && f.arrives {
+		inner := f.peg[0]
+		def := subNamed(st, root, inner)
+		if def == inner {
+			if mayBag(inner) {
+				return v
+			}
+			return inner
+		}
+		r := inner.(*RefVal)
+		k, _ := r.aliasKey()
+		if reachesRecurse(def, []string{k}, 0, root, map[string]bool{}, r.template) {
+			return def
+		}
+		if _, ok := st.sealed[def]; !ok {
+			st.sealed[def] = sealChild(def, false, true)
+		}
+		return st.sealed[def]
+	}
 	if r, ok := v.(*RefVal); ok {
 		if k, ok := r.aliasKey(); ok {
 			if d := walkTarget(root, []string{k}); nil != d {
@@ -1069,7 +1113,7 @@ func subsumeBag(st *subState, path []string, g, s bagView) string {
 						"a path-dependent spread template cannot be compared structurally")
 					out = subWorse(out, subUndecided)
 				} else {
-					sSpread := subNamed(st.sroot, s.spread)
+					sSpread := subNamed(st, st.sroot, s.spread)
 					if nil == sSpread {
 						sSpread = top()
 					}
@@ -1116,7 +1160,7 @@ func subsumeBag(st *subState, path []string, g, s bagView) string {
 	if nil != g.spread || nil != s.spread {
 		sameTemplate := nil != g.spread && nil != s.spread &&
 			hcanonIdentity(g.spread) == hcanonIdentity(s.spread)
-		gt, sp := subNamed(st.groot, g.spread), subNamed(st.sroot, s.spread)
+		gt, sp := subNamed(st, st.groot, g.spread), subNamed(st, st.sroot, s.spread)
 		if !sameTemplate &&
 			((nil != g.spread && placeBound(st.groot, g.spread, map[string]bool{})) ||
 				(nil != s.spread && placeBound(st.sroot, s.spread, map[string]bool{}))) {
@@ -1164,6 +1208,7 @@ func subTrial(st *subState, path []string, g, s Val) string {
 		groot:        st.groot,
 		sroot:        st.sroot,
 		pairs:        st.pairs,
+		sealed:       st.sealed,
 		gRec:         st.gRec,
 		sRec:         st.sRec,
 	}
@@ -1299,6 +1344,7 @@ func Subsume(generalSrc, specificSrc string, opts *SubsumeOptions) SubsumeReport
 		generalSrc:  generalSrc,
 		specificSrc: specificSrc,
 		pairs:       newSubPairs(),
+		sealed:      map[Val]Val{},
 	}
 
 	broken := SubsumeReport{Verdict: SubsumeError, Findings: []VetFinding{}}

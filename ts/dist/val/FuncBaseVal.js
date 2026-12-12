@@ -47,7 +47,8 @@ function sameMembers(a, b, ctx, admit = false) {
     }
     return sameKids(a, b, ctx, admit);
 }
-function trialUnify(ctx, a, b) {
+// `whole` takes the meet with the members that failed in it, where only the meet itself has to stand.
+function trialUnify(ctx, a, b, whole) {
     const savedErr = ctx.err;
     const savedTrial = ctx._trialMode;
     // Restored by DELETION where they were inherited, for the reason
@@ -60,6 +61,9 @@ function trialUnify(ctx, a, b) {
     const trialErr = [];
     ctx.err = trialErr;
     ctx._trialMode = true;
+    const ownUntaken = Object.prototype.hasOwnProperty.call(ctx, 'untaken');
+    const savedUntaken = ctx.untaken;
+    ctx.untaken = undefined;
     let out;
     try {
         out = (0, unify_1.unite)(ctx, a, b, 'trial');
@@ -77,8 +81,15 @@ function trialUnify(ctx, a, b) {
         else {
             delete ctx._trialMode;
         }
+        if (ownUntaken) {
+            ;
+            ctx.untaken = savedUntaken;
+        }
+        else {
+            delete ctx.untaken;
+        }
     }
-    return 0 < trialErr.length || out.isNil ? undefined : out;
+    return (true !== whole && 0 < trialErr.length) || out.isNil ? undefined : out;
 }
 const WRAPPERS = new Set(['meta', 'deprecate', 'ident', 'type', 'hide', 'close', 'open']);
 exports.WRAPPERS = WRAPPERS;
@@ -255,17 +266,20 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
                     out = resolved.done && peer.isTop ? resolved :
                         (0, unify_1.unite)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'PEG') }) : ctx, resolved, peer, 'func-' + this.funcname() + '/' + this.id);
                     (0, utility_1.propagateMarks)(this, out);
-                    // A rider's value is its argument, written where it is.
-                    if (!this.rides() || out.site.row < 0) {
-                        out.site.row = this.site.row;
-                        out.site.col = this.site.col;
-                        out.site.url = this.site.url;
-                        out.site.len = this.site.len;
-                        out.site.src = this.site.src;
+                    // A conflict with a template that arrives keeps its own place (ruling 119).
+                    if (!(out.isNil && true === this.arrives)) {
+                        // A rider's value is its argument, and a link's its address, written where it is.
+                        if (!(this.rides() || this.answersAt(out)) || out.site.row < 0) {
+                            out.site.row = this.site.row;
+                            out.site.col = this.site.col;
+                            out.site.url = this.site.url;
+                            out.site.len = this.site.len;
+                            out.site.src = this.site.src;
+                        }
+                        // A meet with the root's declaring map lands at the root.
+                        out.path = true === peer.isMap && 0 < peer.aliasKeys.length ?
+                            peer.path : this.path;
                     }
-                    // A meet with the root's declaring map lands at the root.
-                    out.path = true === peer.isMap && 0 < peer.aliasKeys.length ?
-                        peer.path : this.path;
                     if (null !== pegprep || this.folds) {
                         out = (0, unify_1.rereadCall)(ctx, out, newpeg, peer, () => {
                             const again = this.make(ctx, { peg: newpeg, mark: { type: newtype, hide: newhide } });
@@ -320,6 +334,9 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
         return 'func';
     }
     rides() {
+        return false;
+    }
+    answersAt(_out) {
         return false;
     }
     prepare(_ctx, args) {

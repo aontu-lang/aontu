@@ -6,6 +6,7 @@ exports.expandSet = expandSet;
 const err_1 = require("../err");
 const StringVal_1 = require("./StringVal");
 const FuncBaseVal_1 = require("./FuncBaseVal");
+const operand_1 = require("./operand");
 // A set with its ranges expanded, or undefined when a range descends.
 // `-` first or last is a literal.
 function expandSet(set) {
@@ -35,11 +36,6 @@ function isSurrogate(c) {
     const u = c.charCodeAt(0);
     return 1 === c.length && 0xD800 <= u && u <= 0xDFFF;
 }
-// The text a value carries, when it is a concrete string.
-function textOf(v) {
-    const s = v;
-    return (true === s?.isScalar && 'string' === typeof s.peg) ? s.peg : undefined;
-}
 class TranslateFuncVal extends FuncBaseVal_1.FuncBaseVal {
     constructor(spec, ctx) {
         super(spec, ctx);
@@ -53,11 +49,11 @@ class TranslateFuncVal extends FuncBaseVal_1.FuncBaseVal {
     }
     resolve(ctx, args) {
         // Arity is checked at parse (funcArity), so a body guard is dead.
-        const src = textOf(args[0]);
+        const src = (0, operand_1.textOf)(args[0]);
         if (undefined === src) {
             return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this, args[0], 'src');
         }
-        const fromText = textOf(args[1]);
+        const fromText = (0, operand_1.textOf)(args[1]);
         if (undefined === fromText) {
             return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this, args[1], 'from');
         }
@@ -67,7 +63,7 @@ class TranslateFuncVal extends FuncBaseVal_1.FuncBaseVal {
         }
         let to = [];
         if (3 === args.length) {
-            const toText = textOf(args[2]);
+            const toText = (0, operand_1.textOf)(args[2]);
             if (undefined === toText) {
                 return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this, args[2], 'to');
             }

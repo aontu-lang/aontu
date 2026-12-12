@@ -49,9 +49,12 @@ def forms : List (String × String × String) :=
     ("call", "call", "line"), ("call", "call", "fragment"), ("call", "call", "slot"),
     ("call", "call", "inject"), ("call", "call", "copyfiles"), ("call", "call", "listitems"),
     ("call", "call", "each"), ("call", "call", "pack"), ("call", "call", "maybe"),
-    ("call", "call", "emit"), ("call", "call", "apply"), ("absent", "call", "maybe"),
+    ("call", "call", "emit"), ("call", "call", "apply"), ("call", "call", "index"),
+    ("call", "call", "outer"), ("absent", "call", "maybe"),
     ("call", "call", "acyclic"), ("call", "call", "inverse"), ("call", "call", "gen"),
-    ("hole", "syntax", "_")]
+    ("hole", "syntax", "_")] ++
+  ScalarType.all.flatMap fun t =>
+    [("typedKind", "word", t.name), ("lit", "call", t.name), ("call", "call", t.name)]
 
 /-- A term of each call form, so that the oracle can hold the list to
 the printer: each prints as its name and a parenthesis. -/
@@ -74,6 +77,7 @@ def formSamples : List (String × Val) :=
     ("least", .call .least [.listKind]), ("greatest", .call .greatest [.listKind]),
     ("join", .call .join [.listKind]), ("pick", .call .pick [.listKind, .string]),
     ("at", .call .at [.mapKind, .string]), ("range", .call .range [.integer]),
+    ("index", .call .index []), ("outer", .call .outer []),
     ("sort", .call .sort [.listKind]), ("upper", .call .upper [.string]),
     ("lower", .call .lower [.string]), ("translate", .call .translate [.string, .string]),
     ("esc", .call .esc [.string]), ("usc", .call .usc [.string]),
@@ -90,7 +94,8 @@ def formSamples : List (String × Val) :=
     ("pack", .call .pack [.listKind, .hole]), ("maybe", .call .maybe [.string]),
     ("emit", .call .emit [.listKind, .mapKind]), ("apply", .call .apply [.integer, .hole]),
     ("acyclic", .call .acyclic []), ("inverse", .call .inverse [.lit (.str "k")]),
-    ("gen", .call .gen [.mapKind])]
+    ("gen", .call .gen [.mapKind])] ++
+  ScalarType.all.flatMap fun t => [(t.name, .lit (.typed t "a")), (t.name, .call (.typed t) [.string])]
 
 /-- The `forms` file: each form with its kind and spelling, after the
 spellings are held to the printer. -/

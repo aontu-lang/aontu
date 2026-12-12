@@ -255,32 +255,83 @@ def isSelect : Val → Bool
   | .select _ _ _ => true
   | _ => false
 
+/-- The templates of the spreads of the lists among some terms, each of
+which reaches every element. -/
+def listSpreads (vs : List Val) : List Val :=
+  vs.flatMap fun v => match v with
+    | .list _ (some t) _ => [t]
+    | _ => []
+
+/-- Whether a round reads a path as a name: every path but a reference
+into an `emit`'s node, a path that starts at a link's target and a
+relative path, each read where it lands. -/
+def namedPath (p : List Seg) : Bool := !(p.head? == some .node || landsPath p || relPath p)
+
+/-- Whether a term is a path no round has read yet (`namedPath`). -/
+def Val.isUnread : Val → Bool
+  | .path p => namedPath p
+  | _ => false
+
+/-- Whether a term is a call still to be made, a `filter` among them,
+but a call whose value holds its argument, which a seal reads through
+(`Val.argOf`). A seal can't know the keys the value will declare, so it
+stops at one, and a bare `close()` at its place waits for it
+(`Val.makesHere`, ruling 121), and beneath it reads its place again
+(`closeWaits`, ruling 128). -/
+def Val.isMaker : Val → Bool
+  | .call f _ => !f.landsArg
+  | .filter _ _ => true
+  | _ => false
+
 /-- What the seal adds to some conjuncts, within `f` levels: for a
 selection among them, the selection of the restrictions of its results,
 each met with the other conjuncts; and nothing at a level where a
-conjunct is held open or is a choice, a disjunction or a lone preference
-(`Val.isNode`): the seal stops at one, and a directive beside one reaches
-each of its arms (`Val.folds`). -/
-def restrictF : ℕ → List Val → Val
+conjunct is held open, is a choice, a disjunction or a lone preference
+(`Val.isNode`), or is a call still to be made (`Val.isMaker`): the seal
+stops at one, and a directive beside a choice reaches
+each of its arms (`Val.folds`). The seal on a value that arrives sealed
+(`t`, ruling 119) holds a list's template too, by the keys the templates
+among the conjuncts declare, and waits at a level where a path no round
+has read yet stands, whose keys it can't know. -/
+def restrictF (t : Bool) : ℕ → List Val → Val
   | 0, _ => .any
   | f + 1, vs =>
     let cs := vs.flatMap fun v => v.argOf.sealConjuncts
     match cs.filter isSelect with
     | .select s arms d :: more =>
       let others := cs.filter (fun c => !isSelect c) ++ more
-      .select s (arms.map fun a => (a.1, restrictF f (a.2 :: others)))
-        (d.map fun x => restrictF f (x :: others))
+      .select s (arms.map fun a => (a.1, restrictF t f (a.2 :: others)))
+        (d.map fun x => restrictF t f (x :: others))
     | _ =>
-      if cs.any Val.heldOpen || cs.any Val.isNode then .any
+      if cs.any Val.heldOpen || cs.any Val.isNode || cs.any Val.isMaker || (t && cs.any Val.isUnread) then .any
       else if cs.any isMapLit then
-        .map ((declaredKeys cs).map fun k => (k, true, restrictF f (valuesAt k cs))) none true
+        .map ((declaredKeys cs).map fun k => (k, true, restrictF t f (valuesAt k cs))) none true
       else if cs.any isListLit then
-        .list ((List.range (listsLength cs)).map fun i => restrictF f (itemsAt i cs))
-          (if cs.any hasListSpread then some .any else none) true
+        .list ((List.range (listsLength cs)).map fun i => restrictF t f (itemsAt i cs))
+          (if cs.any hasListSpread then some (if t then restrictF t f (listSpreads cs) else .any) else none) true
       else .any
 
 /-- The restriction a seal puts on a term. -/
-def Val.restrict (v : Val) : Val := restrictF (v.size + 1) [v]
+def Val.restrict (v : Val) : Val := restrictF false (v.size + 1) [v]
+
+/-- Whether the seal on some conjuncts stops at a call still to be made
+(`Val.isMaker`) within `f` levels, read as `restrictF` reads them. -/
+def stopsAtMaker : ℕ → List Val → Bool
+  | 0, _ => false
+  | f + 1, vs =>
+    let cs := vs.flatMap fun v => v.argOf.sealConjuncts
+    match cs.filter isSelect with
+    | .select _ arms d :: more =>
+      let others := cs.filter (fun c => !isSelect c) ++ more
+      arms.any (fun a => stopsAtMaker f (a.2 :: others)) ||
+        (d.map fun x => stopsAtMaker f (x :: others)).getD false
+    | _ =>
+      if cs.any Val.heldOpen || cs.any Val.isNode then false
+      else if cs.any Val.isMaker then true
+      else if cs.any isMapLit then (declaredKeys cs).any fun k => stopsAtMaker f (valuesAt k cs)
+      else if cs.any isListLit then
+        (List.range (listsLength cs)).any fun i => stopsAtMaker f (itemsAt i cs)
+      else false
 
 theorem Val.sealConjuncts_checkableA {v : Val} (h : v.CheckableA) :
     ∀ c ∈ v.sealConjuncts, c.CheckableA := by
@@ -382,8 +433,8 @@ theorem mem_restrictOthers {cs more : List Val} {s : Val} {arms : List (Val × V
     exact (List.mem_filter.mp this).1
 
 /-- The restriction reaches no name the conjuncts do not. -/
-theorem restrictF_unguardedRefs : ∀ (f : ℕ) (vs : List Val) {n : String},
-    n ∈ (restrictF f vs).unguardedRefs → ∃ v ∈ vs, n ∈ v.unguardedRefs
+theorem restrictF_unguardedRefs {t : Bool} : ∀ (f : ℕ) (vs : List Val) {n : String},
+    n ∈ (restrictF t f vs).unguardedRefs → ∃ v ∈ vs, n ∈ v.unguardedRefs
   | 0, _, _, h => by simp [restrictF, Val.unguardedRefs] at h
   | f + 1, vs, n, h => by
     have hcs : ∀ c ∈ vs.flatMap (fun v => v.argOf.sealConjuncts), ∀ m, m ∈ c.unguardedRefs →
@@ -421,8 +472,20 @@ theorem restrictF_unguardedRefs : ∀ (f : ℕ) (vs : List Val) {n : String},
         · simp [Val.unguardedRefs] at h
         · split at h <;> simp [Val.unguardedRefs] at h
 
-theorem restrictF_checkableA : ∀ (f : ℕ) (vs : List Val), (∀ v ∈ vs, v.CheckableA) →
-    (restrictF f vs).CheckableA
+theorem listSpreads_checkableA {cs : List Val} (h : ∀ c ∈ cs, c.CheckableA) :
+    ∀ t ∈ listSpreads cs, t.CheckableA := by
+  intro t ht
+  obtain ⟨c, hc, ht⟩ := List.mem_flatMap.mp ht
+  have hc' := h c hc
+  split at ht
+  · rw [List.mem_singleton] at ht
+    subst ht
+    cases hc' with
+    | list _ hs => exact hs _ rfl
+  · exact nomatch ht
+
+theorem restrictF_checkableA {t : Bool} : ∀ (f : ℕ) (vs : List Val), (∀ v ∈ vs, v.CheckableA) →
+    (restrictF t f vs).CheckableA
   | 0, _, _ => .any
   | f + 1, vs, hvs => by
     have hcs : ∀ c ∈ vs.flatMap (fun v => v.argOf.sealConjuncts), c.CheckableA := fun c hc => by
@@ -475,7 +538,10 @@ theorem restrictF_checkableA : ∀ (f : ℕ) (vs : List Val), (∀ v ∈ vs, v.C
             · obtain ⟨i, -, rfl⟩ := List.mem_map.mp hm
               exact restrictF_checkableA f _ (itemsAt_checkableA hcs)
             · split at hs
-              · cases hs; exact .any
+              · cases hs
+                split
+                · exact restrictF_checkableA f _ (listSpreads_checkableA hcs)
+                · exact .any
               · exact nomatch hs
           · exact .any
 
@@ -565,19 +631,58 @@ def Val.replacedLit (ps : List (String × Val)) : Val → Val
   | .lit (.str s) => replacedLine ps s
   | v => v
 
+/-- `index(n)` in a replacement's value (decision 127), read where the
+value is written into a line `d` levels below the body's element:
+`index(0)` names the replacement's own key, which is no position, so
+`nil`, and `index(n)` the level `n + d` above the line. -/
+def indexAtKey (d : ℕ) (f : Fn) (args : List Val) : Val :=
+  match f with
+  | .index =>
+    match levelOf args with
+    | some 0 => .nil
+    | some n => .call f [indexLit (n + d)]
+    | none => .call f args
+  | _ => .call f args
+
+mutual
+/-- A replacement's value read where the `replace` map stands, at the
+emit's place (decision 127), as written into a line `d` levels below the
+body's element: `key(0)` the replacement's own key `k`, `key(n)` the
+level `n` above the map, `n + d` above the line, and `index(n)` as
+`indexAtKey` reads it, through a call's arguments, a meet, a preference
+and a rider. -/
+def Val.keysAt (k : String) (d : ℕ) : Val → Val
+  | .keyUp n => if n = 0 then .lit (.str k) else if n < 0 then .keyUp n else .keyUp (n + d)
+  | .call f args => indexAtKey d f (keysAtItems k d args)
+  | .meet a b => .meet (a.keysAt k d) (b.keysAt k d)
+  | .pref r x => .pref r (x.keysAt k d)
+  | .ride t v r => .ride t (v.keysAt k d) r
+  | v => v
+
+def keysAtItems (k : String) (d : ℕ) : List Val → List Val
+  | [] => []
+  | v :: vs => v.keysAt k d :: keysAtItems k d vs
+end
+
+/-- The replacements `ps` read as written into a line `d` levels below
+the body's element (`Val.keysAt`). -/
+def keysAtPs (d : ℕ) (ps : List (String × Val)) : List (String × Val) :=
+  ps.map fun p => (p.1, p.2.keysAt p.1 d)
+
 /-- A body's element with its literal lines rewritten (`bodySpots`): an
 element written as a string, and in one written as a map, the strings
-its `n` list holds and its `text`, each declared once. -/
+its `n` list holds and its `text`, each declared once; each replacement
+read where the `replace` map stands (`keysAtPs`). -/
 def Val.replacedElem (ps : List (String × Val)) : Val → Val
-  | .lit (.str s) => replacedLine ps s
+  | .lit (.str s) => replacedLine (keysAtPs 0 ps) s
   | .map fs sp cl =>
     .map (fs.map fun f =>
       if f.1 == "n" && (fs.filter (·.1 == "n")).length == 1 then
         (f.1, f.2.1, match f.2.2 with
-          | .list xs xsp xcl => .list (xs.map (Val.replacedLit ps)) xsp xcl
+          | .list xs xsp xcl => .list (xs.map (Val.replacedLit (keysAtPs 2 ps))) xsp xcl
           | v => v)
       else if f.1 == "text" && (fs.filter (·.1 == "text")).length == 1 then
-        (f.1, f.2.1, f.2.2.replacedLit ps)
+        (f.1, f.2.1, f.2.2.replacedLit (keysAtPs 1 ps))
       else f) sp cl
   | v => v
 
@@ -711,13 +816,64 @@ theorem Val.replacedLit_checkableA {ps : List (String × Val)} (hp : ∀ p, p �
   · exact replacedLine_checkableA hp _
   · exact h
 
+theorem mem_keysAtItems {k : String} {d : ℕ} : ∀ {vs : List Val} {w : Val},
+    w ∈ keysAtItems k d vs → ∃ v, v ∈ vs ∧ w = v.keysAt k d
+  | [], _, h => by simp [keysAtItems] at h
+  | v :: vs, w, h => by
+    simp only [keysAtItems, List.mem_cons] at h
+    rcases h with rfl | h
+    · exact ⟨v, List.mem_cons_self, rfl⟩
+    · obtain ⟨u, hu, rfl⟩ := mem_keysAtItems h
+      exact ⟨u, List.mem_cons_of_mem _ hu, rfl⟩
+
+theorem indexAtKey_checkableA {d : ℕ} {f : Fn} {args : List Val} (h : ∀ a, a ∈ args → a.CheckableA) :
+    (indexAtKey d f args).CheckableA := by
+  unfold indexAtKey
+  split
+  · split
+    · exact .nil
+    · exact .call fun a ha => by
+        rw [List.mem_singleton.mp ha]
+        unfold indexLit
+        split
+        · exact .lit
+        · exact .nothing
+    · exact .call h
+  · exact .call h
+
+/-- A replacement's value read where the `replace` map stands is one the
+checker can read where the value is. -/
+theorem Val.keysAt_checkableA {k : String} {d : ℕ} {v : Val} (h : v.CheckableA) :
+    (v.keysAt k d).CheckableA := by
+  induction h with
+  | keyUp =>
+    unfold Val.keysAt
+    split
+    · exact .lit
+    · split <;> exact .keyUp
+  | @call f args _ ih =>
+    unfold Val.keysAt
+    exact indexAtKey_checkableA fun a ha => by
+      obtain ⟨u, hu, rfl⟩ := mem_keysAtItems ha
+      exact ih u hu
+  | meet _ _ iha ihb => unfold Val.keysAt; exact .meet iha ihb
+  | pref _ ih => unfold Val.keysAt; exact .pref ih
+  | ride _ ih => unfold Val.keysAt; exact .ride ih
+  | _ => unfold Val.keysAt; constructor <;> assumption
+
+theorem keysAtPs_checkableA {d : ℕ} {ps : List (String × Val)} (hp : ∀ p, p ∈ ps → p.2.CheckableA) :
+    ∀ p, p ∈ keysAtPs d ps → p.2.CheckableA := by
+  intro p hm
+  obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hm
+  exact Val.keysAt_checkableA (hp q hq)
+
 /-- A body's element with its literal lines rewritten is one the checker
 can read. -/
 theorem Val.replacedElem_checkableA {ps : List (String × Val)} (hp : ∀ p, p ∈ ps → p.2.CheckableA)
     {v : Val} (h : v.CheckableA) : (v.replacedElem ps).CheckableA := by
   unfold Val.replacedElem
   split
-  · exact replacedLine_checkableA hp _
+  · exact replacedLine_checkableA (keysAtPs_checkableA hp) _
   · rename_i fs sp cl
     cases h with
     | map hf hs =>
@@ -734,12 +890,12 @@ theorem Val.replacedElem_checkableA {ps : List (String × Val)} (hp : ∀ p, p �
           | list hi hsp =>
             refine .list (fun x hx' => ?_) hsp
             obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx'
-            exact Val.replacedLit_checkableA hp (hi y hy)
+            exact Val.replacedLit_checkableA (keysAtPs_checkableA hp) (hi y hy)
         · exact hfw
       · split at he
         · simp only [Prod.mk.injEq] at he
           obtain ⟨-, -, rfl⟩ := he
-          exact Val.replacedLit_checkableA hp hfw
+          exact Val.replacedLit_checkableA (keysAtPs_checkableA hp) hfw
         · subst he
           exact hfw
   · exact h
@@ -991,7 +1147,14 @@ def Val.closeConjuncts : Val → List Val
 `vs`: the restriction of the terms, as an instance's seal is, read at
 its own level through every term held open. -/
 def closeSeal (vs : List Val) : Val :=
-  restrictF (vs.foldl (fun n v => n + v.size) 0 + 1) (vs.flatMap Val.closeConjuncts)
+  restrictF false (vs.foldl (fun n v => n + v.size) 0 + 1) (vs.flatMap Val.closeConjuncts)
+
+/-- Whether the seal a bare `close()` meets into its place, whose terms
+are `vs`, stops at a call still to be made beneath the place
+(`stopsAtMaker`): it seals what the call makes too (ruling 128), so it
+reads the place again once the call is made. -/
+def closeWaits (vs : List Val) : Bool :=
+  stopsAtMaker (vs.foldl (fun n v => n + v.size) 0 + 1) (vs.flatMap Val.closeConjuncts)
 
 /-- Whether a term is `any`, as the term under a bare directive is. -/
 def Val.bare : Val → Bool
@@ -999,17 +1162,54 @@ def Val.bare : Val → Bool
   | _ => false
 
 mutual
+/-- Whether a term standing at a place holds, at the place's own level,
+a call still to be made (`Val.isMaker`): through meets, riders, links,
+the calls whose value holds their argument, and a selection's results.
+A bare `close()` seals what the call makes at its place (ruling 121),
+whose keys it can't know yet, so it waits for it, as it waits for a
+path (`Val.unreadHere`). -/
+def Val.makesHere : Val → Bool
+  | .call f args => if f.landsArg then makesHereArgs args else true
+  | .filter _ _ => true
+  | .select _ arms d => makesHerePairs arms || makesHereSpread d
+  | .meet a b => a.makesHere || b.makesHere
+  | .ride _ v _ => v.makesHere
+  | .link v _ => v.makesHere
+  | _ => false
+termination_by structural v => v
+
+def makesHereArgs : List Val → Bool
+  | [x] => x.makesHere
+  | _ => false
+termination_by structural xs => xs
+
+def makesHerePairs : List (Val × Val) → Bool
+  | [] => false
+  | (_, r) :: ps => r.makesHere || makesHerePairs ps
+termination_by structural ps => ps
+
+def makesHereSpread : Option Val → Bool
+  | none => false
+  | some x => x.makesHere
+termination_by structural d => d
+end
+
+mutual
 /-- A term with each seal that waited for a path applied where the term
 stands (ruling 98): a bare `close()` left over a value (`Val.atPlace`),
 which a path's copy of the place carries, read as that value met with
 the seal its terms take (`closeSeal`), so that the copy is sealed with
 the keys its paths, read by then, declare, and writes no directive where
-it lands. Through meets, riders and links, members, elements, spreads,
-arms, a preference's value, and the arguments of the calls whose value
-holds its argument. -/
+it lands. Over a value that still holds a call to be made at its own
+level (`Val.makesHere`, ruling 121) the directive is written beside the
+value again, and waits where the copy stands. Through meets, riders and
+links, members, elements, spreads, arms, a preference's value, and the
+arguments of the calls whose value holds its argument. -/
 def Val.settle : Val → Val
   | .ride k v r =>
-    if k == .seals && !v.bare then .meet v.settle (closeSeal [v.settle]) else .ride k v.settle r
+    if k == .seals && !v.bare then
+      if v.settle.makesHere then .meet v.settle (.ride .seals .any []) else .meet v.settle (closeSeal [v.settle])
+    else .ride k v.settle r
   | .meet a b => .meet a.settle b.settle
   | .link v t => .link v.settle t
   | .map fs s c => .map (settleFields fs) (settleSpread s) c
@@ -1040,6 +1240,27 @@ def settleArms : List (ℕ × Val) → List (ℕ × Val)
   | (r, a) :: as => (r, a.settle) :: settleArms as
 termination_by structural as => as
 end
+
+/-- The seal a value takes where it arrives sealed (ruling 119): the
+restriction of its terms as they stand once its names are read, a list's
+template held too (`restrictF`), so that `close` seals what a name, a
+path, a meet or a call brings as it seals a literal. What a sealed
+container holds stays as it is where it is held open, as a member is; a
+`close(v)` written over the value itself (`own`) seals its own level
+whatever holds it open, as a bare `close()` seals its place
+(`Val.closeConjuncts`). -/
+def Val.arrived (own : Bool) (v : Val) : Val :=
+  restrictF true (v.size + 1) (if own then v.closeConjuncts else [v])
+
+/-- The term a rider's body reads as: under `open()`, with every seal
+lifted (`Val.unseal`); sealed as it arrives, met with the seal it takes
+there (`Val.arrived`); under any other rider, as written. The rider
+stays on the value, so a path's copy of it is sealed again where the
+copy stands, with the keys its own paths, read by then, declare. -/
+def Rider.reads : Rider → Val → Val
+  | .opened, v => v.unseal
+  | .sealed own, v => .meet v (v.arrived own)
+  | _, v => v
 
 /-- The expansion of a term, within `k` turns: a reference to a name
 that is not recursive is replaced by the meet of its bodies, expanded in
@@ -1237,11 +1458,6 @@ def Val.placeTerms : Val → List Val
   | .link v _ => v.placeTerms
   | v => [v]
 
-/-- Whether a round reads a path as a name: every path but a reference
-into an `emit`'s node, a path that starts at a link's target and a
-relative path, each read where it lands. -/
-def namedPath (p : List Seg) : Bool := !(p.head? == some .node || landsPath p || relPath p)
-
 mutual
 /-- Whether a term standing at a place holds, at the place's own level,
 a path no round has read yet: through meets, riders, links and the calls
@@ -1274,13 +1490,22 @@ open there. A bare `close()` seals the value its place ends up with
 own level the seal waits whole, the directive left on the term, and
 where one stands beneath it the directive is left beside the seal the
 terms take so far: a copy a path takes of the place carries it, and
-`Val.settle` applies it where the copy stands. -/
+`Val.settle` applies it where the copy stands. It seals what a call
+makes at its place too (ruling 121), so where a call still to be made
+stands at the place's own level (`Val.makesHere`) the place's directives
+are left on the term, a bare `open()` among them, and are read again
+once the call is made (`Val.directed`, read again by `Decls.readR`).
+Where the seal stops at such a call beneath the place (`closeWaits`,
+ruling 128) the directive is left beside the seal so far, as for a path
+beneath it, and read again once the call is made. -/
 def Val.atPlace (all : List Val) (w : Val) : Val :=
   let lift := all.any (Val.directs .lifts)
   let w' := if lift then Val.ride .opened w.unseal [] else w
   if all.any (Val.directs .seals) then
-    if !lift && all.any Val.unreadHere then .meet w' (.ride .seals .any [])
-    else if !lift && all.any Val.holdsUnread then
+    if all.any Val.makesHere then
+      .meet (if lift then .meet w (.ride .lifts .any []) else w) (.ride .seals .any [])
+    else if !lift && all.any Val.unreadHere then .meet w' (.ride .seals .any [])
+    else if !lift && (all.any Val.holdsUnread || closeWaits all) then
       .meet (.meet w' (closeSeal (if lift then all.map fun t => .ride .opened t [] else all)))
         (.ride .seals .any [])
     else .meet w' (closeSeal (if lift then all.map fun t => .ride .opened t [] else all))
@@ -1397,13 +1622,6 @@ def mapSpreads (vs : List Val) : List Val :=
     | .map _ (some t) _ => [t]
     | _ => []
 
-/-- The templates of the spreads of the lists among some terms, each of
-which reaches every element. -/
-def listSpreads (vs : List Val) : List Val :=
-  vs.flatMap fun v => match v with
-    | .list _ (some t) _ => [t]
-    | _ => []
-
 /-- The terms at a member, under the terms `cs` at its parent: what each
 map among them declares for its key, and each map's spread's template
 read at that key, since the template reaches the member too. -/
@@ -1426,14 +1644,20 @@ def exceptKeys (ks : List String) (x : Val) : Val :=
 /-- A spread's template `t` written at the place the templates `all`
 share, its places beneath read already (`w`): as `Val.directedAt` reads
 a term, the seal, or the disjunction a place that folds reads as, for
-the members of no key in `ks` alone (`exceptKeys`). -/
+the members of no key in `ks` alone (`exceptKeys`), the directives left
+on the template where a call still to be made stands at its own level
+(`Val.makesHere`), and beside the seal where one stands beneath it
+(`closeWaits`), as `Val.atPlace` leaves them. -/
 def Val.directedSpread (rd : Val → Val) (ks : List String) (all : List Val) (t w : Val) : Val :=
   if Val.folds all then (if Val.leads all t then exceptKeys ks (foldPlace rd all) else .any)
   else
     let lift := all.any (Val.directs .lifts)
     let w' := if lift then Val.ride .opened w.unseal [] else w
     if all.any (Val.directs .seals) then
-      .meet w' (exceptKeys ks (closeSeal (if lift then all.map fun t => .ride .opened t [] else all)))
+      if all.any Val.makesHere then
+        .meet (if lift then .meet w (.ride .lifts .any []) else w) (.ride .seals .any [])
+      else if !lift && closeWaits all then .meet (.meet w' (exceptKeys ks (closeSeal all))) (.ride .seals .any [])
+      else .meet w' (exceptKeys ks (closeSeal (if lift then all.map fun t => .ride .opened t [] else all)))
     else w'
 
 mutual
@@ -1846,6 +2070,7 @@ theorem Val.closeConjuncts_unguardedRefs : ∀ {v c : Val}, c ∈ v.closeConjunc
   | .integer, c, hc, n, hn | .float, c, hc, n, hn | .biginteger, c, hc, n, hn | .bigdecimal, c, hc, n, hn
   | .number, c, hc, n, hn | .string, c, hc, n, hn | .anyString, c, hc, n, hn | .boolean, c, hc, n, hn
   | .mapKind, c, hc, n, hn | .listKind, c, hc, n, hn | .pathKind, c, hc, n, hn | .lit _, c, hc, n, hn
+  | .typedKind _, c, hc, n, hn
   | .addr _, c, hc, n, hn | .min _, c, hc, n, hn | .max _, c, hc, n, hn | .above _, c, hc, n, hn
   | .beneath _, c, hc, n, hn | .neq _, c, hc, n, hn | .mulof _, c, hc, n, hn | .len _, c, hc, n, hn
   | .unique _, c, hc, n, hn | .grammar _, c, hc, n, hn | .any, c, hc, n, hn | .absent, c, hc, n, hn
@@ -1864,18 +2089,40 @@ theorem closeSeal_unguardedRefs {vs : List Val} {n : String} (h : n ∈ (closeSe
   obtain ⟨v, hv, hc⟩ := List.mem_flatMap.mp hc
   exact ⟨v, hv, Val.closeConjuncts_unguardedRefs hc hn⟩
 
+/-- The seal a value takes where it arrives reaches no name the value
+does not. -/
+theorem Val.arrived_unguardedRefs {own : Bool} {v : Val} {n : String}
+    (h : n ∈ (v.arrived own).unguardedRefs) : n ∈ v.unguardedRefs := by
+  obtain ⟨c, hc, hn⟩ := restrictF_unguardedRefs _ _ h
+  split at hc
+  · exact Val.closeConjuncts_unguardedRefs hc hn
+  · exact List.mem_singleton.mp hc ▸ hn
+
+/-- A rider's body as it reads reaches no name the body does not. -/
+theorem Rider.unguardedRefs_reads (k : Rider) (v : Val) {n : String}
+    (h : n ∈ (k.reads v).unguardedRefs) : n ∈ v.unguardedRefs := by
+  cases k with
+  | opened => rwa [Rider.reads, Val.unguardedRefs_unseal] at h
+  | sealed own =>
+    simp only [Rider.reads, Val.unguardedRefs, List.mem_append] at h
+    exact h.elim id Val.arrived_unguardedRefs
+  | _ => exact h
+
 mutual
 theorem Val.settle_unguardedRefs : ∀ (v : Val) {n : String}, n ∈ v.settle.unguardedRefs → n ∈ v.unguardedRefs
   | .ride k v r, n, h => by
     simp only [Val.settle] at h
     simp only [Val.unguardedRefs]
     split at h
-    · simp only [Val.unguardedRefs, List.mem_append] at h
-      rcases h with h | h
-      · exact Val.settle_unguardedRefs v h
-      · obtain ⟨t, ht, hn⟩ := closeSeal_unguardedRefs h
-        rw [List.mem_singleton.mp ht] at hn
-        exact Val.settle_unguardedRefs v hn
+    · split at h
+      · simp only [Val.unguardedRefs, List.mem_append, List.not_mem_nil, or_false] at h
+        exact Val.settle_unguardedRefs v h
+      · simp only [Val.unguardedRefs, List.mem_append] at h
+        rcases h with h | h
+        · exact Val.settle_unguardedRefs v h
+        · obtain ⟨t, ht, hn⟩ := closeSeal_unguardedRefs h
+          rw [List.mem_singleton.mp ht] at hn
+          exact Val.settle_unguardedRefs v hn
     · simp only [Val.unguardedRefs] at h
       exact Val.settle_unguardedRefs v h
   | .meet a b, n, h => by
@@ -1972,8 +2219,8 @@ theorem unguardedRefs_expandF {ds : Decls} : ∀ (f : ℕ) (b : Val) {n : String
       simp only [expandF, Val.unguardedRefs] at h ⊢
       exact unguardedRefs_expandF f x h
     | ride t v r =>
-      simp only [expandF, Val.unguardedRefs, Rider.unguardedRefs_reads] at h ⊢
-      exact unguardedRefs_expandF f v h
+      simp only [expandF, Val.unguardedRefs] at h ⊢
+      exact unguardedRefs_expandF f v (Rider.unguardedRefs_reads _ _ h)
     | link v t =>
       simp only [expandF, Val.unguardedRefs, List.mem_append] at h ⊢
       rcases h with h | h
@@ -2178,17 +2425,24 @@ theorem Val.atPlace_unguardedRefs {all : List Val} {w : Val} {n : String}
   · rw [if_pos hs] at h
     split at h
     · rcases List.mem_append.mp h with h | h
-      · exact .inl (hw h)
+      · split at h
+        · simp only [Val.unguardedRefs, List.mem_append, List.not_mem_nil, or_false] at h
+          exact .inl h
+        · exact .inl h
       · simp [Val.unguardedRefs] at h
     · split at h
       · rcases List.mem_append.mp h with h | h
+        · exact .inl (hw h)
+        · simp [Val.unguardedRefs] at h
+      · split at h
+        · rcases List.mem_append.mp h with h | h
+          · rcases List.mem_append.mp h with h | h
+            · exact .inl (hw h)
+            · exact .inr (hc h)
+          · simp [Val.unguardedRefs] at h
         · rcases List.mem_append.mp h with h | h
           · exact .inl (hw h)
           · exact .inr (hc h)
-        · simp [Val.unguardedRefs] at h
-      · rcases List.mem_append.mp h with h | h
-        · exact .inl (hw h)
-        · exact .inr (hc h)
   · rw [if_neg hs] at h
     exact .inl (hw h)
 
@@ -2219,6 +2473,7 @@ theorem Val.placeTerms_unguardedRefs : ∀ {v c : Val}, c ∈ v.placeTerms → �
   | .integer, c, hc, n, hn | .float, c, hc, n, hn | .biginteger, c, hc, n, hn | .bigdecimal, c, hc, n, hn
   | .number, c, hc, n, hn | .string, c, hc, n, hn | .anyString, c, hc, n, hn | .boolean, c, hc, n, hn
   | .mapKind, c, hc, n, hn | .listKind, c, hc, n, hn | .pathKind, c, hc, n, hn | .lit _, c, hc, n, hn
+  | .typedKind _, c, hc, n, hn
   | .addr _, c, hc, n, hn | .min _, c, hc, n, hn | .max _, c, hc, n, hn | .above _, c, hc, n, hn
   | .beneath _, c, hc, n, hn | .neq _, c, hc, n, hn | .mulof _, c, hc, n, hn | .len _, c, hc, n, hn
   | .unique _, c, hc, n, hn | .grammar _, c, hc, n, hn | .any, c, hc, n, hn | .absent, c, hc, n, hn
@@ -2269,6 +2524,7 @@ theorem Val.unguardedRefs_super : ∀ (v : Val) {n : String}, n ∈ v.super.ungu
     | str s => simp only [Val.super] at h; split at h <;> simp [Val.unguardedRefs] at h
     | bool _ => simp [Val.super, Val.unguardedRefs] at h
     | null => simp [Val.super, Val.unguardedRefs] at h
+    | typed _ _ => simp [Val.super, Val.unguardedRefs] at h
   | .neq vs, n, h => by
     cases vs with
     | nil => simp [Val.super, Val.unguardedRefs] at h
@@ -2966,7 +3222,7 @@ theorem Val.CheckableA.unseal {v : Val} (h : v.CheckableA) : v.unseal.CheckableA
     exact iha r a hm
   | pref _ ih => simp only [Val.unseal]; exact .pref ih
   | meet _ _ iha ihb => simp only [Val.unseal]; exact .meet iha ihb
-  | ride _ ih => simp only [Val.unseal]; exact .ride ih
+  | @ride k _ _ _ ih => cases k <;> simp only [Val.unseal] <;> first | exact ih | exact .ride ih
   | link _ ht ih _ => simp only [Val.unseal]; exact .link ih ht
   | call hargs _ => simp only [Val.unseal]; exact .call hargs
   | len h _ => simp only [Val.unseal]; exact .len h
@@ -2977,13 +3233,8 @@ theorem Val.CheckableA.unseal {v : Val} (h : v.CheckableA) : v.unseal.CheckableA
   | rest ht h1 h2 h3 _ _ _ _ => simp only [Val.unseal]; exact .rest ht h1 h2 h3
   | selectKey hp hr hd _ _ _ => simp only [Val.unseal]; exact .selectKey hp hr hd
   | selectLit hp hr hd _ _ _ => simp only [Val.unseal]; exact .selectLit hp hr hd
+  | formatTyped h => simp only [Val.unseal]; exact .formatTyped h
   | _ => simp only [Val.unseal]; constructor
-
-theorem Val.CheckableA.reads {k : Rider} {v : Val} (h : v.CheckableA) : (k.reads v).CheckableA := by
-  unfold Rider.reads
-  split
-  · exact h.unseal
-  · exact h
 
 theorem Decls.env_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.2.CheckableA) {k : String} {b : Val}
     (h : ds.env k = some b) : b.CheckableA := by
@@ -3081,7 +3332,8 @@ theorem Val.closeConjuncts_checkableA : ∀ {v : Val}, v.CheckableA → ∀ c �
     exact Val.closeConjuncts_checkableA hv c hc
   | .integer, h, c, hc | .float, h, c, hc | .biginteger, h, c, hc | .bigdecimal, h, c, hc
   | .number, h, c, hc | .string, h, c, hc | .anyString, h, c, hc | .boolean, h, c, hc
-  | .mapKind, h, c, hc | .listKind, h, c, hc | .pathKind, h, c, hc | .lit _, h, c, hc
+  | .mapKind, h, c, hc | .listKind, h, c, hc | .pathKind, h, c, hc | .typedKind _, h, c, hc
+  | .lit _, h, c, hc
   | .addr _, h, c, hc | .min _, h, c, hc | .max _, h, c, hc | .above _, h, c, hc
   | .beneath _, h, c, hc | .neq _, h, c, hc | .mulof _, h, c, hc | .len _, h, c, hc
   | .unique _, h, c, hc | .grammar _, h, c, hc | .any, h, c, hc | .absent, h, c, hc
@@ -3098,6 +3350,18 @@ theorem closeSeal_checkableA {vs : List Val} (h : ∀ v ∈ vs, v.CheckableA) : 
   restrictF_checkableA _ _ fun c hc => by
     obtain ⟨v, hv, hc⟩ := List.mem_flatMap.mp hc
     exact Val.closeConjuncts_checkableA (h v hv) c hc
+
+theorem Val.arrived_checkableA {own : Bool} {v : Val} (h : v.CheckableA) : (v.arrived own).CheckableA :=
+  restrictF_checkableA _ _ fun c hc => by
+    split at hc
+    · exact Val.closeConjuncts_checkableA h c hc
+    · exact List.mem_singleton.mp hc ▸ h
+
+theorem Val.CheckableA.reads {k : Rider} {v : Val} (h : v.CheckableA) : (k.reads v).CheckableA := by
+  cases k with
+  | opened => exact h.unseal
+  | sealed own => exact .meet h (Val.arrived_checkableA h)
+  | _ => exact h
 
 theorem Val.CheckableA.settle : ∀ {v : Val}, v.CheckableA → v.settle.CheckableA := by
   intro v h
@@ -3164,7 +3428,9 @@ theorem Val.CheckableA.settle : ∀ {v : Val}, v.CheckableA → v.settle.Checkab
   | ride _ ih =>
     simp only [Val.settle]
     split
-    · exact .meet ih (closeSeal_checkableA fun t ht => by rw [List.mem_singleton.mp ht]; exact ih)
+    · split
+      · exact .meet ih (.ride .any)
+      · exact .meet ih (closeSeal_checkableA fun t ht => by rw [List.mem_singleton.mp ht]; exact ih)
     · exact .ride ih
   | link _ ht ih _ => simp only [Val.settle]; exact .link ih ht
   | @call f args ha iha =>
@@ -3342,6 +3608,7 @@ theorem expandF_checkableA {ds : Decls} (hb : ∀ d, d ∈ ds → d.2.CheckableA
         exact expandF_checkableA hb f r' (hr p' r' hm')
       · obtain ⟨e', he', rfl⟩ := Option.map_eq_some_iff.mp he
         exact expandF_checkableA hb f e' (hd e' he')
+    | formatTyped h => (try simp only [expandF]); exact .formatTyped h
     | _ => (try simp only [expandF]); constructor
 
 /-! ### The directives keep a term checkable -/
@@ -3368,7 +3635,8 @@ theorem Val.placeTerms_checkableA : ∀ {v : Val}, v.CheckableA → ∀ c ∈ v.
     exact Val.placeTerms_checkableA hv c hc
   | .integer, h, c, hc | .float, h, c, hc | .biginteger, h, c, hc | .bigdecimal, h, c, hc
   | .number, h, c, hc | .string, h, c, hc | .anyString, h, c, hc | .boolean, h, c, hc
-  | .mapKind, h, c, hc | .listKind, h, c, hc | .pathKind, h, c, hc | .lit _, h, c, hc
+  | .mapKind, h, c, hc | .listKind, h, c, hc | .pathKind, h, c, hc | .typedKind _, h, c, hc
+  | .lit _, h, c, hc
   | .addr _, h, c, hc | .min _, h, c, hc | .max _, h, c, hc | .above _, h, c, hc
   | .beneath _, h, c, hc | .neq _, h, c, hc | .mulof _, h, c, hc | .len _, h, c, hc
   | .unique _, h, c, hc | .grammar _, h, c, hc | .any, h, c, hc | .absent, h, c, hc
@@ -3399,10 +3667,15 @@ theorem Val.atPlace_checkableA {all : List Val} {w : Val} (hall : ∀ t ∈ all,
   by_cases hs : all.any (Val.directs .seals) = true
   · rw [if_pos hs]
     split
-    · exact .meet hw' (.ride .any)
+    · refine .meet ?_ (.ride .any)
+      split
+      · exact .meet hw (.ride .any)
+      · exact hw
     · split
-      · exact .meet (.meet hw' hseal) (.ride .any)
-      · exact .meet hw' hseal
+      · exact .meet hw' (.ride .any)
+      · split
+        · exact .meet (.meet hw' hseal) (.ride .any)
+        · exact .meet hw' hseal
   · rw [if_neg hs]; exact hw'
 
 theorem flattenArm_checkableA {p : ℕ × Val} (hp : p.2.CheckableA) :
@@ -3502,10 +3775,11 @@ theorem mem_superItems {items : List Val} {w : Val} :
 theorem Val.CheckableA.super {v : Val} (h : v.CheckableA) : v.super.CheckableA := by
   induction h with
   | integer | float | biginteger | bigdecimal => exact .number
-  | number | string | anyString | boolean | mapKind | listKind | pathKind | any | absent | nothing | hole =>
+  | number | string | anyString | boolean | mapKind | listKind | pathKind | typedKind | any | absent
+  | nothing | hole =>
     exact .any
   | addr => exact .pathKind
-  | grammar => exact .string
+  | grammar | formatTyped _ => exact .string
   | nil => exact .nil
   | path => exact .path
   | nof _ _ _ _ | must _ _ | when _ _ _ _ _ _ | contains _ _ _ _ | rest _ _ _ _ _ _ _ _
@@ -3522,6 +3796,7 @@ theorem Val.CheckableA.super {v : Val} (h : v.CheckableA) : v.super.CheckableA :
       split <;> constructor
     | bool _ => exact .boolean
     | null => exact .lit
+    | typed _ _ => exact .typedKind
   | @min b | @max b | @above b | @beneath b => cases b <;> constructor
   | @neq vs =>
     cases vs with
@@ -3606,7 +3881,8 @@ theorem Val.placeChoices_checkableA : ∀ {v : Val}, v.CheckableA → ∀ as ∈
   | .integer, _, _, h, _, _ | .float, _, _, h, _, _ | .biginteger, _, _, h, _, _
   | .bigdecimal, _, _, h, _, _ | .number, _, _, h, _, _ | .string, _, _, h, _, _
   | .anyString, _, _, h, _, _ | .boolean, _, _, h, _, _ | .mapKind, _, _, h, _, _
-  | .listKind, _, _, h, _, _ | .pathKind, _, _, h, _, _ | .lit _, _, _, h, _, _
+  | .listKind, _, _, h, _, _ | .pathKind, _, _, h, _, _ | .typedKind _, _, _, h, _, _
+  | .lit _, _, _, h, _, _
   | .addr _, _, _, h, _, _ | .min _, _, _, h, _, _ | .max _, _, _, h, _, _ | .above _, _, _, h, _, _
   | .beneath _, _, _, h, _, _ | .neq _, _, _, h, _, _ | .mulof _, _, _, h, _, _ | .len _, _, _, h, _, _
   | .unique _, _, _, h, _, _ | .grammar _, _, _, h, _, _ | .any, _, _, h, _, _ | .absent, _, _, h, _, _
@@ -3625,8 +3901,8 @@ theorem Val.unchosen_checkableA : ∀ {v : Val}, v.CheckableA → v.unchosen.Che
   | .link v t, .link hv ht => .link (Val.unchosen_checkableA hv) ht
   | .or _, _ | .pref _ _, _ => by simp only [Val.unchosen]; exact .any
   | .integer, h | .float, h | .biginteger, h | .bigdecimal, h | .number, h | .string, h
-  | .anyString, h | .boolean, h | .mapKind, h | .listKind, h | .pathKind, h | .lit _, h
-  | .addr _, h | .min _, h | .max _, h | .above _, h | .beneath _, h | .neq _, h | .mulof _, h
+  | .anyString, h | .boolean, h | .mapKind, h | .listKind, h | .pathKind, h | .typedKind _, h
+  | .lit _, h | .addr _, h | .min _, h | .max _, h | .above _, h | .beneath _, h | .neq _, h | .mulof _, h
   | .len _, h | .unique _, h | .grammar _, h | .any, h | .absent, h | .hole, h | .nil, h
   | .nothing, h | .alias _, h | .path _, h | .nof _ _, h | .call _ _, h | .must _ _, h
   | .when _ _ _, h | .contains _ _, h | .rest _ _, h | .key, h | .keyUp _, h | .select _ _ _, h
@@ -3686,18 +3962,6 @@ theorem mapSpreads_checkableA {cs : List Val} (h : ∀ c ∈ cs, c.CheckableA) :
     | map _ hs => exact hs _ rfl
   · exact nomatch ht
 
-theorem listSpreads_checkableA {cs : List Val} (h : ∀ c ∈ cs, c.CheckableA) :
-    ∀ t ∈ listSpreads cs, t.CheckableA := by
-  intro t ht
-  obtain ⟨c, hc, ht⟩ := List.mem_flatMap.mp ht
-  have hc' := h c hc
-  split at ht
-  · rw [List.mem_singleton] at ht
-    subst ht
-    cases hc' with
-    | list _ hs => exact hs _ rfl
-  · exact nomatch ht
-
 theorem memberTerms_checkableA {k : String} {cs : List Val} (h : ∀ c ∈ cs, c.CheckableA) :
     ∀ t ∈ memberTerms k cs, t.CheckableA := by
   intro t ht
@@ -3750,7 +4014,15 @@ theorem Val.directedSpread_checkableA {rd : Val → Val} (hrd : ∀ x, x.Checkab
     · exact .any
   · dsimp only
     by_cases hs : all.any (Val.directs .seals) = true
-    · rw [if_pos hs]; exact .meet hw' (exceptKeys_checkableA hseal)
+    · rw [if_pos hs]
+      split
+      · refine .meet ?_ (.ride .any)
+        split
+        · exact .meet hw (.ride .any)
+        · exact hw
+      · split
+        · exact .meet (.meet hw' (exceptKeys_checkableA (closeSeal_checkableA hall))) (.ride .any)
+        · exact .meet hw' (exceptKeys_checkableA hseal)
     · rw [if_neg hs]; exact hw'
 
 section
@@ -4366,8 +4638,8 @@ theorem outputD_iff {ds : Decls} {root : Data} (hg : ds.Guarded) (hb : ∀ d, d 
 
 /-! ## The normal form can be read
 
-The checker reads a term that holds no path, no pattern and no format.
-The meet builds its answer from the pieces of its sides and the bodies
+The checker reads a term that holds no path, no pattern and no format
+but a scalar type's. The meet builds its answer from the pieces of its sides and the bodies
 it unfolds, so the normal form of a term the checker can read is one it
 can read: what `vet` has to decide can be decided. -/
 
@@ -4375,6 +4647,7 @@ theorem Kind.meet_checkableA (ka kb : Kind) : (ka.meet kb).CheckableA := by
   cases ka <;> cases kb <;> first
     | exact .nil | exact .integer | exact .float | exact .biginteger | exact .bigdecimal
     | exact .number | exact .string | exact .anyString | exact .boolean | exact .pathKind
+    | (simp only [Kind.meet, Kind.val]; split <;> constructor)
 
 theorem aliasMeet_checkableA {a b : Val} (ha : a.CheckableA) (hb : b.CheckableA) :
     (aliasMeet a b).CheckableA := by
@@ -4426,10 +4699,12 @@ theorem Val.unparent_checkableA : ∀ {v : Val}, v.CheckableA → v.unparent.Che
     cases h with | ride hv => exact Val.unparent_checkableA hv
   | .ride .metadata _ _, h | .ride .deprecate _ _, h | .ride .ident _ _, h | .ride .type _ _, h
   | .ride .hide _ _, h | .ride .opened _ _, h | .ride .lifts _ _, h | .ride .seals _ _, h
+  | .ride (.sealed _) _ _, h
   | .ride (.move _) _ _, h | .ride .void _ _, h | .ride .acyclic _ _, h | .ride (.inverse _) _ _, h | .ride .failed _ _, h
   | .ride .gen _ _, h => h
   | .integer, h | .float, h | .biginteger, h | .bigdecimal, h | .number, h | .string, h | .anyString, h
-  | .boolean, h | .mapKind, h | .listKind, h | .pathKind, h | .lit _, h | .min _, h | .max _, h
+  | .boolean, h | .mapKind, h | .listKind, h | .pathKind, h | .typedKind _, h | .lit _, h
+  | .min _, h | .max _, h
   | .above _, h | .beneath _, h | .neq _, h | .mulof _, h | .len _, h | .unique _, h | .re _, h
   | .format _, h | .grammar _, h | .any, h | .nil, h | .absent, h | .nothing, h | .map _ _ _, h
   | .list _ _ _, h | .or _, h | .pref _ _, h | .meet _ _, h | .alias _, h | .path _, h | .addr _, h
@@ -4542,7 +4817,9 @@ theorem meetSpread_checkableA (hm : ∀ a b, a.CheckableA → b.CheckableA → (
       rw [← Option.some.inj ht]
       split
       · exact .meet (h₁ t₁ rfl) (h₂ t₂ rfl)
-      · exact hm _ _ (h₁ t₁ rfl) (h₂ t₂ rfl)
+      · split
+        · exact .ride (hm _ _ (h₁ t₁ rfl) (h₂ t₂ rfl))
+        · exact hm _ _ (h₁ t₁ rfl) (h₂ t₂ rfl)
 
 theorem meetMap_checkableA (hm : ∀ a b, a.CheckableA → b.CheckableA → (m a b).CheckableA)
     {fs₁ fs₂ : List (String × Bool × Val)} {s₁ s₂ : Option Val} {c₁ c₂ : Bool}
@@ -4858,7 +5135,7 @@ theorem meetList_of_checkableA {is₁ is₂ : List Val} {s₁ s₂ : Option Val}
     cases hb with
     | list hi₂ hs₂ => exact meetList_checkableA hr hi₁ hs₁ hi₂ hs₂
 
-set_option maxHeartbeats 2000000 in
+set_option maxHeartbeats 4000000 in
 /-- A step of the meet keeps a term the checker can read. -/
 theorem meetStep_checkableA {lm : Scalar → Val → Val} (hl : ∀ s b, b.CheckableA → (lm s b).CheckableA)
     {a b : Val} (ha : a.CheckableA) (hb : b.CheckableA) : (meetStep lm rec a b).CheckableA := by

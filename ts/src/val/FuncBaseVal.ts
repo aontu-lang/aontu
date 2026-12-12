@@ -71,7 +71,8 @@ function sameMembers(a: any, b: any, ctx: AontuContext, admit: boolean = false):
 }
 
 
-function trialUnify(ctx: AontuContext, a: Val, b: Val): Val | undefined {
+// `whole` takes the meet with the members that failed in it, where only the meet itself has to stand.
+function trialUnify(ctx: AontuContext, a: Val, b: Val, whole?: boolean): Val | undefined {
   const savedErr = ctx.err
   const savedTrial = ctx._trialMode
   // Restored by DELETION where they were inherited, for the reason
@@ -85,6 +86,9 @@ function trialUnify(ctx: AontuContext, a: Val, b: Val): Val | undefined {
 
   ctx.err = trialErr
   ctx._trialMode = true
+  const ownUntaken = Object.prototype.hasOwnProperty.call(ctx, 'untaken')
+  const savedUntaken = (ctx as any).untaken
+  ; (ctx as any).untaken = undefined
 
   let out: Val
   try {
@@ -103,9 +107,15 @@ function trialUnify(ctx: AontuContext, a: Val, b: Val): Val | undefined {
     else {
       delete (ctx as any)._trialMode
     }
+    if (ownUntaken) {
+      ; (ctx as any).untaken = savedUntaken
+    }
+    else {
+      delete (ctx as any).untaken
+    }
   }
 
-  return 0 < trialErr.length || out.isNil ? undefined : out
+  return (true !== whole && 0 < trialErr.length) || out.isNil ? undefined : out
 }
 
 
@@ -348,17 +358,20 @@ class FuncBaseVal extends FeatureVal {
               resolved, peer, 'func-' + this.funcname() + '/' + this.id)
           propagateMarks(this, out)
 
-          // A rider's value is its argument, written where it is.
-          if (!this.rides() || out.site.row < 0) {
-            out.site.row = this.site.row
-            out.site.col = this.site.col
-            out.site.url = this.site.url
-            out.site.len = this.site.len
-            out.site.src = this.site.src
+          // A conflict with a template that arrives keeps its own place (ruling 119).
+          if (!(out.isNil && true === (this as any).arrives)) {
+            // A rider's value is its argument, and a link's its address, written where it is.
+            if (!(this.rides() || this.answersAt(out)) || out.site.row < 0) {
+              out.site.row = this.site.row
+              out.site.col = this.site.col
+              out.site.url = this.site.url
+              out.site.len = this.site.len
+              out.site.src = this.site.src
+            }
+            // A meet with the root's declaring map lands at the root.
+            out.path = true === peer.isMap && 0 < (peer as any).aliasKeys.length ?
+              peer.path : this.path
           }
-          // A meet with the root's declaring map lands at the root.
-          out.path = true === peer.isMap && 0 < (peer as any).aliasKeys.length ?
-            peer.path : this.path
 
           if (null !== pegprep || this.folds) {
             out = rereadCall(ctx, out, newpeg, peer, () => {
@@ -429,6 +442,11 @@ class FuncBaseVal extends FeatureVal {
 
 
   rides(): boolean {
+    return false
+  }
+
+
+  answersAt(_out: Val): boolean {
     return false
   }
 

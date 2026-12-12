@@ -95,6 +95,9 @@ func DiagnosticsTrust(src string, vars map[string]aontu.Val, trust *aontu.TrustO
 		} else {
 			start := idx.position(p.Pos)
 			end := idx.position(p.Pos + p.Len)
+			if p.Len < 0 {
+				end = Position{start.Line, start.Character + 1}
+			}
 			rng = Range{start, end}
 		}
 		key := strings.Join([]string{strconv.Itoa(rng.Start.Line), strconv.Itoa(rng.Start.Character),

@@ -24,7 +24,7 @@ import { NilVal } from './NilVal'
 import { FeatureVal } from './FeatureVal'
 import { ExpectVal } from './ExpectVal'
 import { cmpCodePoint } from '../keyorder'
-import { aliasBareName, EXPORT_DECL_NAME } from '../aliasname'
+import { declaredName, EXPORT_DECL_NAME } from '../aliasname'
 import { genWriteBag, genWrites } from './genwrite'
 
 
@@ -193,7 +193,7 @@ abstract class BagVal extends FeatureVal {
         put(cval)
       }
 
-      else if (bagGenable(child)) {
+      else if (bagGenable(child) && !heldRefuses(child, ctx)) {
         const cctx = optional ? ctx.clone({ err: [], collect: true }) : ctx
 
         let cval = child.gen(towardAt(this, cctx, p, out, at))
@@ -280,11 +280,25 @@ function raiseParse(gctx: AontuContext, child: Val, ctx: AontuContext): boolean 
 
 
 // A key is data, never a property lookup: a key table has no prototype.
-// A template's identity: its canon, and the pending links canon leaves out.
+// A template's identity: its canon, the pending links canon leaves out, and its seals, which canon
+// leaves out too.
 export function templateKey(cj: any): string {
   const links: any[] = true === cj.isPendingLink ? [cj]
     : true === cj.isConjunct ? cj.peg.filter((t: any) => true === t.isPendingLink) : []
-  return cj.canon + links.map((l) => '\x00' + l.tval.canon).join('')
+  return cj.canon + links.map((l) => '\x00' + l.tval.canon).join('') + seals(cj, '')
+}
+
+
+// Each seal a value holds, by its place: a sealed bag, and a seal that arrives.
+function seals(v: any, at: string): string {
+  const peg: any = v.peg
+  const kids: any[][] = true === v.isMap ? Object.keys(peg).sort().map((k) => [k, peg[k]]) :
+    true === v.isPref ? [['', peg]] :
+      true === v.isList || true === v.isConjunct || true === v.isDisjunct || true === v.isFunc ?
+        peg.map((t: any, i: number) => [i, t]) : []
+  return (true === v.closed || true === v.arrives ? '\x01' + at : '') +
+    kids.map(([k, t]) => seals(t, at + '\x02' + k)).join('') +
+    (null == v.spread?.cj ? '' : seals(v.spread.cj, at + '\x02&'))
 }
 
 
@@ -312,8 +326,8 @@ export function templateDeclares(bag: any): Val | undefined {
   if (true !== t?.isMap) {
     return undefined
   }
-  const named = 0 < t.aliasKeys.length ? aliasBareName(t.aliasKeys[0]) :
-    0 < (t.exportKeys ?? []).length ? EXPORT_DECL_NAME : undefined
+  const named = declaredName(t.aliasKeys) ??
+    (0 < (t.exportKeys ?? []).length ? EXPORT_DECL_NAME : undefined)
   if (undefined === named) {
     return undefined
   }
@@ -340,6 +354,13 @@ export function sizingResidue(v: any): { con: any, bag: any } | undefined {
   return undefined !== con && (true === bag?.isMap || true === bag?.isList) ?
     { con, bag } : undefined
 }
+
+// A path value whose held residual refuses its address waits, as a kind does.
+function heldRefuses(child: any, ctx: any): boolean {
+  const refused = child.heldBy?.refusalOf(child, ctx)
+  return undefined !== refused && 'trial_budget' !== refused.why
+}
+
 
 export function bagGenable(child: any): boolean {
   // The recursive residual carries its own generation refusal

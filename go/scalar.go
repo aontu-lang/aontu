@@ -29,6 +29,9 @@ const (
 	// KindCustom is an expression kept as it is written, for a `gen`
 	// record: nothing evaluates it until the value it rides is written.
 	KindCustom
+	// KindTyped is the kind of the first scalar type of scalartype.go,
+	// and each type after it takes the next.
+	KindTyped
 )
 
 func (k Kind) String() string {
@@ -53,6 +56,9 @@ func (k Kind) String() string {
 		return "path"
 	case KindNil:
 		return "nil"
+	}
+	if t := typeOfKind(k); nil != t {
+		return t.name
 	}
 	return "any"
 }
@@ -87,6 +93,9 @@ type ScalarVal struct {
 	// so the answer does not depend on which term meets "" first.
 	needsNonEmpty bool
 	emptyOk       bool
+
+	// What reads a path value's spelling, held until the path settles.
+	heldBy *ConstraintVal
 }
 
 func (s *ScalarVal) refused() bool {
@@ -189,16 +198,53 @@ func (s *ScalarVal) Canon() string {
 	case KindPath:
 		// The call form is the literal syntax for this kind, so canon
 		// renders it back and reparses to the same VALUE.
-		return relateText(s) + "path(" + s.peg.(string) + ")"
+		return relateText(s) + heldText(s) + "path(" + s.peg.(string) + ")"
 	case KindCustom:
 		return s.peg.(string)
 	}
+	if t := typeOfKind(s.kind); nil != t {
+		// The call is the literal, so canon writes it back.
+		return t.name + "(" + jsonString(s.peg.(string)) + ")"
+	}
 	return ""
+}
+
+// heldText is the residual a path value holds, as canon writes it before the call.
+func heldText(s *ScalarVal) string {
+	if nil == s.heldBy {
+		return ""
+	}
+	return s.heldBy.Canon() + "&"
+}
+
+// heldOf meets the residuals that path values hold, as one.
+func heldOf(ctx *Ctx, a, b *ConstraintVal) (*ConstraintVal, Val) {
+	if nil == a {
+		return b, nil
+	}
+	if nil == b {
+		return a, nil
+	}
+	return a.meetHeld(b, ctx)
+}
+
+// heldRefusal is what refuses the address a held path value spells, if anything does.
+func (s *ScalarVal) heldRefusal(ctx *Ctx) *NilVal {
+	if nil == s.heldBy {
+		return nil
+	}
+	return s.heldBy.refusalOf(s, ctx)
 }
 
 func (s *ScalarVal) Gen(ctx *Ctx) (any, error) {
 	if s.refused() {
 		return nil, residueErr(ctx, s, "string_empty")
+	}
+	if n := s.heldRefusal(ctx); nil != n {
+		if "trial_budget" == n.why {
+			return nil, genRefuse(ctx, s, n.why, n.details)
+		}
+		return nil, genRefuse(ctx, s, "no_gen", nil)
 	}
 	if genWrites(ctx, s.genopts) {
 		return genWrite(ctx, s)
@@ -235,6 +281,10 @@ func (s *ScalarVal) Unify(peer Val, ctx *Ctx) Val {
 			if !mok {
 				return makeNilErr(ctx, "scalar_value", s, peer)
 			}
+			held, refused := heldOf(ctx, s.heldBy, ps.heldBy)
+			if nil != refused {
+				return refused
+			}
 			// Of one address met twice, the side a link made keeps the edge.
 			out, other := s, ps
 			if merged != s.peg.(string) || (merged == ps.peg.(string) &&
@@ -247,17 +297,19 @@ func (s *ScalarVal) Unify(peer Val, ctx *Ctx) Val {
 				moved, _ := linkAt(merged, other.path, nil, other.lk.relates, other.lk.root)
 				moved.mtype, moved.mhide = other.mtype || out.mtype, other.mhide || out.mhide
 				moved.site = out.site
+				moved.heldBy = held
 				return moved
 			}
 			flows := joinFlows(out.lk.flows, other.lk.flows)
 			relates := joinRelates(out.lk.relates, other.lk.relates)
 			root := out.lk.root || other.lk.root
 			if len(flows) != len(out.lk.flows) || len(relates) != len(out.lk.relates) ||
-				root != out.lk.root {
+				root != out.lk.root || held != out.heldBy {
 				c := *out
 				c.lk.flows = flows
 				c.lk.relates = relates
 				c.lk.root = root
+				c.heldBy = held
 				out = &c
 			}
 			if other.mtype {

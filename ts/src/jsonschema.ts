@@ -10,19 +10,22 @@ import { genPlain } from './val/genwrite'
 import { exactNumberText, readExactNumber } from './val/numkind'
 import type { ExactNumber } from './val/numkind'
 import { cmpScaled, scaledOfShown } from './val/numcmp'
-import { nofCounts, pendingNof } from './val/ConstraintVal'
+import { nofCounts, pendingNof, sideBounds } from './val/ConstraintVal'
 import { recordLayers, unionRecords } from './rider'
 import { cmpCodePoint } from './keyorder'
 import { exactJSON } from './exactjson'
 import { ALIAS_NAME_RE, aliasPathSegment } from './aliasname'
 import { settledTrials } from './walk'
 import { top } from './val/top'
-import { declaration, throughRider } from './val/RecurseVal'
+import { containsRecurseOf, declaration, throughRider, unmarked, walkTarget } from './val/RecurseVal'
 import { failureFinding } from './vet'
 import type { VetFinding } from './vet'
 import type { TrustOptions } from './type'
+import type { AontuContext } from './ctx'
+import { arrived, mayBag } from './val/CloseFuncVal'
 import { anchorAt } from './vet'
 import { isDefinedFormat } from './formatgrammar'
+import { scalarType as typeOfKind } from './scalartype'
 
 
 export type SchemaLoss = {
@@ -85,7 +88,8 @@ type Plain = { schema: any, text: string }
 type Ctx = {
   lossy: SchemaLoss[]
   refs: {
-    root: any, defs: Map<string, Def>, names: Set<string>, plain: Map<any, Plain>, inside: Def[],
+    root: any, actx: AontuContext, defs: Map<string, Def>, names: Set<string>,
+    plain: Map<any, Plain>, inside: Def[], sealing: Set<Def>, anchored: boolean,
   }
   scratch?: boolean
 }
@@ -93,6 +97,23 @@ type Ctx = {
 
 function lose(ctx: Ctx, path: string[], construct: string, reason: string) {
   ctx.lossy.push({ path: pathText(path), construct, reason })
+}
+
+
+const READ_LOST = 'a path reads the value the data gives at its target, and JSON Schema reads only ' +
+  'what the target declares, so the two differ on data that gives the target a value of its own; ' +
+  'a name (%T) reads only what it declares'
+
+// The data gives every key a path reads but a name's own, a name's at each use, and a key
+// holding a constant only that constant; anchored, vet --at reads a path against what the
+// document declares.
+function loseRead(ctx: Ctx, path: string[], targets: string[]) {
+  const names: string[] | undefined = unmarked(ctx.refs.root)?.aliasKeys
+  const given = (t: string) => true !== names?.includes(t) &&
+    true !== throughRider(walkTarget(ctx.refs.root, t.split('\u0000')))?.isScalar
+  if (!ctx.refs.anchored && targets.some(given)) {
+    lose(ctx, path, 'reference', READ_LOST)
+  }
 }
 
 
@@ -115,12 +136,28 @@ const COUNT_KEYS: Record<string, [string, string]> = {
 }
 
 
-// A path is its address string at the JSON boundary, and the schema
-// cannot say which strings are addresses.
-function losePath(ctx: Ctx, path: string[]) {
-  lose(ctx, path, 'path',
-    'a path admits only path values, but JSON Schema has no path type; ' +
-    'the schema says "string" and admits any string here')
+// A path, or a value of a scalar type, is its text at the JSON boundary,
+// and the schema cannot say which strings are values of the kind.
+function loseTextKind(ctx: Ctx, path: string[], name: string) {
+  lose(ctx, path, name,
+    'a ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
+    ' type; the schema says "string" and admits any string here')
+}
+
+
+// A value of a scalar type is its text, in the format JSON Schema names
+// for the type's grammar where it names one.
+function typedKind(ctx: Ctx, path: string[], name: string): any {
+  const format = (typeOfKind(name) as any).grammar
+  if (!isDefinedFormat(format)) {
+    loseTextKind(ctx, path, name)
+    return { type: 'string' }
+  }
+  lose(ctx, path, name,
+    'a ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
+    ' type; the schema says "string" in the format "' + format + '", which JSON Schema ' +
+    '2020-12 asserts only where a validator is asked to, so it may admit any string here')
+  return { type: 'string', format }
 }
 
 
@@ -191,7 +228,8 @@ function literalJson(v: any): any {
     return undefined
   }
   const of = (m: any): any => null != m.meta || null != m.deprecation || true === m.mark?.hide ||
-    true === m.mark?.type ? undefined : true === m.isScalar ? scalarJson(m) : literalJson(m)
+    true === m.mark?.type || undefined !== m.heldBy ? undefined :
+    true === m.isScalar ? scalarJson(m) : literalJson(m)
   const keys = true === v.isMap ? Object.keys(v.peg) : v.peg.map((_: any, i: number) => i)
   const out: any = true === v.isMap ? {} : []
   for (const k of keys) {
@@ -274,9 +312,9 @@ function boundOut(ctx: Ctx, path: string[], out: any, b: any, isLo: boolean) {
   const v = b.v
   if (!('number' === typeof v.peg || v.isBigInteger || v.isBigDecimal)) {
     lose(ctx, path, atom,
-      'JSON Schema has no keyword for a bound on a string (minimum and ' +
-      'maximum take numbers only), so this bound is DROPPED and the ' +
-      'schema admits strings outside it')
+      'JSON Schema has no keyword for a bound on a ' + (true === v.isTyped ? v.kind.name :
+        'string') + ' (minimum and maximum take numbers only), so this bound is DROPPED ' +
+      'and the schema admits strings outside it')
     return
   }
   out[isLo ? (b.open ? 'exclusiveMinimum' : 'minimum') :
@@ -306,7 +344,7 @@ const FORMAT_UNREAD = (f: any) => (f.src === f.name ?
   ' is written as x-aontu-format, which only aontu reads; the schema admits any string here'
 
 
-function fromConstraint(ctx: Ctx, path: string[], c: any, bag?: 'map' | 'list'): any {
+function fromConstraint(ctx: Ctx, path: string[], c: any, bag?: 'map' | 'list' | 'string'): any {
   const out: any = {}
   // An atom whose arguments have not settled: a template's, read where
   // it cannot be read alone; a count is written from its branches.
@@ -328,12 +366,15 @@ function fromConstraint(ctx: Ctx, path: string[], c: any, bag?: 'map' | 'list'):
   else if ('number' === c.domain) {
     out.type = 'number'
   }
-
-  if (null != c.lo) {
-    boundOut(ctx, path, out, c.lo, true)
+  else if (null != c.domain) {
+    Object.assign(out, typedKind(ctx, path, c.domain))
   }
-  if (null != c.hi) {
-    boundOut(ctx, path, out, c.hi, false)
+
+  for (const b of sideBounds(c, true)) {
+    boundOut(ctx, path, out, b, true)
+  }
+  for (const b of sideBounds(c, false)) {
+    boundOut(ctx, path, out, b, false)
   }
 
   // `neq(1,2)` is "not one of these", which is exactly `not: {enum}`.
@@ -476,7 +517,7 @@ function fromConstraint(ctx: Ctx, path: string[], c: any, bag?: 'map' | 'list'):
     out.minLength = 1
   }
   if (true === c.pathKind) {
-    losePath(ctx, path)
+    loseTextKind(ctx, path, 'path')
   }
 
   if (c.uniq) {
@@ -504,7 +545,7 @@ function fromConstraint(ctx: Ctx, path: string[], c: any, bag?: 'map' | 'list'):
 // A member count is contains, with its endpoints as minContains and
 // maxContains; JSON Schema counts an array's items only.
 function containsOut(ctx: Ctx, path: string[], out: any, extra: any[], k: any,
-  bag?: 'map' | 'list'): void {
+  bag?: 'map' | 'list' | 'string'): void {
   if ('map' === bag) {
     lose(ctx, path, 'contains',
       'JSON Schema counts only the items of an array, so a count of a ' +
@@ -548,8 +589,8 @@ const COVER_LOST = 'JSON Schema evaluates a member only by its name, a pattern o
 // covers do, so its unevaluated keyword sees those and no more. A
 // condition rides `not: {not: …}`, which keeps its own annotations out.
 function restCheckOut(ctx: Ctx, path: string[], extra: any[], r: any,
-  bag?: 'map' | 'list'): void {
-  const kinds: ('map' | 'list')[] = undefined === bag ? ['map', 'list'] : [bag]
+  bag?: 'map' | 'list' | 'string'): void {
+  const kinds: ('map' | 'list' | 'string')[] = undefined === bag ? ['map', 'list'] : [bag]
   const part: any = {}
   const branches: any[] = []
   for (const c of r.covers) {
@@ -579,7 +620,8 @@ function restCheckOut(ctx: Ctx, path: string[], extra: any[], r: any,
 
 // The keywords that evaluate what one cover does in a container of this
 // kind; false where none can.
-function coverOut(ctx: Ctx, path: string[], c: any, kind: 'map' | 'list', kw: any): boolean {
+function coverOut(ctx: Ctx, path: string[], c: any, kind: 'map' | 'list' | 'string',
+  kw: any): boolean {
   const all = (): void => {
     kw['map' === kind ? 'additionalProperties' : 'items'] = true
   }
@@ -718,6 +760,9 @@ function fromVal(ctx: Ctx, path: string[], v: any): any {
 
 
 function fromValRef(ctx: Ctx, path: string[], v: any): any {
+  if (null != v.through) {
+    loseRead(ctx, path, v.through)
+  }
   if (null == v.via) {
     return withRiders(fromValInner(ctx, path, v), v)
   }
@@ -763,6 +808,17 @@ function beside(ctx: Ctx, defs: Def[], out: any): any {
 }
 
 
+function targetValue(root: any, target: string[]): any {
+  let value: any = root
+  for (const seg of target) {
+    const node: any = throughRider(value)
+    value = true === node?.isMap ? node.peg[seg] :
+      true === node?.isConjunct ? declaration(node, seg) : undefined
+  }
+  return value
+}
+
+
 // The definition a target names, found as a recursion's walk finds it: an
 // alias by its name, any other target by its path; a taken name gains a number.
 function defOf(ctx: Ctx, target: string[]): Def | undefined {
@@ -772,12 +828,7 @@ function defOf(ctx: Ctx, target: string[]): Def | undefined {
   if (undefined !== known) {
     return known
   }
-  let value: any = refs.root
-  for (const seg of target) {
-    const node: any = throughRider(value)
-    value = true === node?.isMap ? node.peg[seg] :
-      true === node?.isConjunct ? declaration(node, seg) : undefined
-  }
+  const value = targetValue(refs.root, target)
   if (undefined === value) {
     return undefined
   }
@@ -939,6 +990,12 @@ function fitsKind(kind: string, json: any): boolean {
 
 // The schema of a literal's kind: what a bare `*x` admits beside x.
 function kindOfLiteral(ctx: Ctx, path: string[], v: any): any {
+  if (true === v.isTyped) {
+    return typedKind(ctx, path, v.kind.name)
+  }
+  if (true === v.isPath) {
+    loseTextKind(ctx, path, 'path')
+  }
   const t = scalarType(v)
   loseLeafKind(ctx, path, v.isBigDecimal ? 'BigDecimal' : v.isBigInteger ? 'BigInteger' :
     v.isInteger ? 'Integer' : 'number' === typeof v.peg ? 'Float' : '', t)
@@ -947,7 +1004,8 @@ function kindOfLiteral(ctx: Ctx, path: string[], v: any): any {
 
 
 // A held constraint carrying riders keeps them on an allOf member of its own.
-function heldBeside(ctx: Ctx, path: string[], out: any, con: any, bag?: 'map' | 'list'): any {
+function heldBeside(ctx: Ctx, path: string[], out: any, con: any,
+  bag?: 'map' | 'list' | 'string'): any {
   const own = fromConstraint(ctx, path, con, bag)
   return null == con.meta && null == con.deprecation ? { ...out, ...own } :
     { ...out, allOf: [...(out.allOf ?? []), withRiders(own, con)] }
@@ -975,7 +1033,9 @@ function fromValInner(ctx: Ctx, path: string[], v: any): any {
     // A bare `*x` admits every value of x's kind and prefers x,
     // so `const: x` would refuse what the model admits.
     if (true === v.peg?.isScalar) {
-      return { ...kindOfLiteral(ctx, path, v.peg), default: scalarJson(v.peg) }
+      const kind = kindOfLiteral(ctx, path, v.peg)
+      const pick = undefined === v.peg.heldBy ? scalarJson(v.peg) : generated(v.peg)
+      return undefined === pick ? kind : { ...kind, default: pick }
     }
     const inner = fromVal(ctx, path, v.peg)
     const gen = generated(v.peg)
@@ -1033,10 +1093,14 @@ function fromValInner(ctx: Ctx, path: string[], v: any): any {
   }
 
   if (true === v.isScalarKind) {
+    const typed = typeOfKind(v.peg)
+    if (undefined !== typed) {
+      return typedKind(ctx, path, typed.name)
+    }
     const t = KIND_TYPE[v.peg?.name]
     loseLeafKind(ctx, path, v.peg?.name, t)
     if ('Path' === v.peg?.name) {
-      losePath(ctx, path)
+      loseTextKind(ctx, path, 'path')
     }
     // `string` refuses "", and `string & empty()` does not.
     return String === v.peg && true !== v.emptyOk ?
@@ -1057,7 +1121,9 @@ function fromValInner(ctx: Ctx, path: string[], v: any): any {
   }
 
   if (true === v.isScalar) {
-    return { const: scalarJson(v), type: scalarType(v) }
+    const out = { const: scalarJson(v), type: scalarType(v) }
+    // A residual a path value holds reads its spelling, so a count counts characters.
+    return undefined === v.heldBy ? out : heldBeside(ctx, path, out, v.heldBy, 'string')
   }
 
   // A written `nil` is bottom and admits nothing; a minted one is a refusal nobody collected.
@@ -1066,11 +1132,10 @@ function fromValInner(ctx: Ctx, path: string[], v: any): any {
   }
 
   // A held reference, in a template or at a recursion, names its definition.
-  const target = true === v.isRecurse ? v.target : true === v.isRef && true === v.absolute ?
-    v.peg : undefined
-  const ref = undefined !== target && target.every((t: any) => 'string' === typeof t) ?
-    refTo(ctx, target) : undefined
+  const target = heldTarget(v)
+  const ref = undefined === target ? undefined : refTo(ctx, target)
   if (undefined !== ref) {
+    loseRead(ctx, path, [(target as string[]).join('\u0000')])
     return ref
   }
 
@@ -1202,7 +1267,7 @@ function fromDisjunct(ctx: Ctx, path: string[], v: any): any {
 
   const bare = members.map((m: any) => true === m?.isPref ? m.peg : m)
   const consts = bare.map((m: any) => null != m?.meta || null != m?.deprecation ? undefined :
-    true === m?.isScalar ? scalarJson(m) : literalJson(m))
+    true === m?.isScalar && undefined === m.heldBy ? scalarJson(m) : literalJson(m))
 
   let out: any = undefined
   if (consts.every((c: any) => undefined !== c)) {
@@ -1311,6 +1376,68 @@ function spreadTerms(v: any): any[] {
 }
 
 
+// A bag's template as it exports, read through the seal on one that arrives (ruling 119).
+function templateOf(v: any): any {
+  const cj: any = v.spread?.cj
+  return true === cj?.arrives ? cj.peg[0] : cj
+}
+
+
+// Whether its bag sealed a template, written there or arriving (rulings 105 and 119).
+function templateSealed(v: any): boolean {
+  const cj: any = v.spread?.cj
+  return true === cj?.arrives || true === cj?.closed
+}
+
+
+const SEAL_LOST = 'close() seals what this template makes where it is read, and JSON Schema seals only ' +
+  'a schema that declares its own properties; the schema admits keys the template does not declare'
+
+// The definition a held reference or a recursion names, where its path is written out.
+function heldTarget(v: any): string[] | undefined {
+  const target = true === v.isRecurse ? v.target : true === v.isRef && true === v.absolute ?
+    v.peg : undefined
+  return undefined !== target && target.every((t: any) => 'string' === typeof t) ? target : undefined
+}
+
+
+// A sealed template that is no literal to read alone. A name or a path is its definition's $ref beside
+// what the seal adds, and a recursive one its $ref alone, which a seal leaves open. A term that names
+// no bag keeps its schema with the seal reported, as does a definition met again inside its own seal.
+function sealedOut(ctx: Ctx, path: string[], r: any): any {
+  const refs = ctx.refs
+  const target = true === r.isRef ? heldTarget(r) : undefined
+  const def = undefined === target ? undefined : defOf(ctx, target)
+  const bag: any = undefined === def ? r : def.value
+  if (true !== bag.isMap && true !== bag.isList) {
+    const out = fromVal(ctx, path, r)
+    if (mayBag(bag) && 0 < Object.keys(Object(out)).length) {
+      lose(ctx, path, 'close', SEAL_LOST)
+    }
+    return out
+  }
+  if (undefined === def) {
+    return fromVal(ctx, path, arrived(refs.actx, bag))
+  }
+  const sealed: any = containsRecurseOf(bag, def.target, 0, refs.root, new Set(), r.template) ? bag :
+    arrived(refs.actx, bag)
+  if (sealed === bag || refs.sealing.has(def)) {
+    if (sealed !== bag) {
+      lose(ctx, path, 'close', SEAL_LOST)
+    }
+    return fromVal(ctx, path, r)
+  }
+  refs.sealing.add(def)
+  loseRead(ctx, path, [def.target.join('\u0000')])
+  const own = plainOf(ctx, path, sealed)
+  const out = own.text === plainOf(ctx, def.path, def.value).text ? refTo(ctx, def.target) :
+    beside(ctx, [def], true === ctx.scratch ? own.schema :
+      withRiders(fromValInner(ctx, path, sealed), sealed))
+  refs.sealing.delete(def)
+  return out
+}
+
+
 // The functions whose meaning does not depend on where they sit.
 const ISOLABLE_FUNCS = [
   'above', 'below', 'close', 'contains', 'deprecate', 'empty', 'format', 'len',
@@ -1363,14 +1490,14 @@ function isolable(v: any, level: number): boolean {
 
 // A held template that can be read alone is read as the value it is, riders
 // and all; one that cannot keeps its residue, which reports itself.
-function armOut(ctx: Ctx, path: string[], r: any): any {
+function armOut(ctx: Ctx, path: string[], r: any, sealed: boolean = false): any {
   if (true === r.done || !isolable(r, 0)) {
-    return fromVal(ctx, path, r)
+    return sealed ? sealedOut(ctx, path, r) : fromVal(ctx, path, r)
   }
   const a0 = scratch()
   const actx = a0.ctx({ collect: true })
   const met: any = a0.unify(canonRiders(r), undefined, actx)
-  return 0 < actx.err.length ? false : fromVal(ctx, path, met)
+  return 0 < actx.err.length ? false : fromVal(ctx, path, sealed ? arrived(actx, met) : met)
 }
 
 
@@ -1378,7 +1505,8 @@ function armOut(ctx: Ctx, path: string[], r: any): any {
 // as its arms and default; undefined for any other spread.
 function keyArms(v: any): { arms: any[][], def: any, name: string } | undefined {
   const key = v.peg?.[0]
-  if (true !== v.isMatchFunc || true !== key?.isKeyFunc || 0 !== keyLevel(key)) {
+  if (true !== v.isMatchFunc || true !== key?.isKeyFunc || 'key' !== key.funcname() ||
+    0 !== keyLevel(key)) {
     return undefined
   }
   const def = 0 === v.peg.length % 2 ? v.peg[v.peg.length - 1] : undefined
@@ -1406,9 +1534,9 @@ function armTest(ctx: Ctx, path: string[], test: any): { name?: string, re?: str
 
 
 // What a key the arms leave unmatched may hold: nothing without a default.
-function restOut(ctx: Ctx, path: string[], def: any): any {
+function restOut(ctx: Ctx, path: string[], def: any, sealed: boolean = false): any {
   return undefined === def || true === def.isNil ? false :
-    true === def.isTop ? undefined : armOut(ctx, path, def)
+    true === def.isTop ? undefined : armOut(ctx, path, def, sealed)
 }
 
 
@@ -1424,30 +1552,46 @@ function asNames(s: any): any {
 
 // The arms of one guarded spread as one schema object. Where arms repeat
 // a key, the first takes it, as match does.
-function armsPart(ctx: Ctx, path: string[], g: any, def: any): any {
+function armsPart(ctx: Ctx, path: string[], g: any, def: any, sealed: boolean): any {
   const part: any = {}
   g.arms.forEach(([, r]: any[], i: number) => {
     const t = g.tests[i]
     const key = undefined === t.name ? 'patternProperties' : 'properties'
     const name = t.name ?? t.re
     if (undefined === part[key]?.[name]) {
-      part[key] = { ...part[key], [name]: armOut(ctx, path, r) }
+      part[key] = { ...part[key], [name]: armOut(ctx, path, r, sealed) }
     }
   })
   return undefined === def ? part : { ...part, additionalProperties: def }
 }
 
 
+// Whether a sealed template's one term seals each result it makes. A seal over several terms seals
+// their meet, which no one term's schema says.
+function sealsEach(ctx: Ctx, at: string[], terms: any[], guarded: any[], sealed: boolean): boolean {
+  const each = sealed && 1 === terms.length
+  if (sealed && !each && terms.some((t: any, i: number) => {
+    const g = guarded[i]
+    return undefined === g ? mayBag(t) :
+      g.arms.some(([, r]: any[]) => mayBag(r)) || (undefined !== g.def && mayBag(g.def))
+  })) {
+    lose(ctx, at, 'close', SEAL_LOST)
+  }
+  return each
+}
+
+
 // A map's spreads guarded by their key, as the keywords they came from
 // (the design's section 6); undefined when no term of the spread is one.
 // `declared` is the map's own properties.
-function spreadKeywords(ctx: Ctx, path: string[], declared: string[], spr: any): any {
+function spreadKeywords(ctx: Ctx, path: string[], declared: string[], spr: any, sealed: boolean): any {
   const terms = spreadTerms(spr)
   const guarded = terms.map(keyArms)
   if (guarded.every((g) => undefined === g)) {
     return undefined
   }
   const at = [...path, '&']
+  const each = sealsEach(ctx, at, terms, guarded, sealed)
   const out: any = {}
   const extra: any[] = []
   const patterns: Record<string, any> = {}
@@ -1463,7 +1607,7 @@ function spreadKeywords(ctx: Ctx, path: string[], declared: string[], spr: any):
     const [arm] = g.arms
     const re = tests[0]?.re
     if (1 === g.arms.length && undefined !== re && true === g.def?.isTop) {
-      const s = armOut(ctx, at, arm[1])
+      const s = armOut(ctx, at, arm[1], each)
       if (!Object.prototype.hasOwnProperty.call(patterns, re)) {
         put(patterns, re, s)
       }
@@ -1506,7 +1650,7 @@ function spreadKeywords(ctx: Ctx, path: string[], declared: string[], spr: any):
   for (const g of rest) {
     const names = g.tests.filter((t) => undefined !== t.name).map((t) => t.name).sort(cmpCodePoint)
     const res = g.tests.filter((t) => undefined !== t.re).map((t) => t.re).sort(cmpCodePoint)
-    const def = restOut(ctx, at, g.def)
+    const def = restOut(ctx, at, g.def, each)
     const anyArm = g.arms.every(([, r]) => true === r.isTop)
     if (names.length + res.length < g.arms.length) {
       lose(ctx, at, g.name,
@@ -1520,7 +1664,7 @@ function spreadKeywords(ctx: Ctx, path: string[], declared: string[], spr: any):
       }
     }
     else if (anyArm || 0 === res.length || 1 === g.arms.length) {
-      extra.push(armsPart(ctx, at, g, def))
+      extra.push(armsPart(ctx, at, g, def, each))
     }
     else {
       lose(ctx, at, g.name,
@@ -1538,13 +1682,14 @@ function spreadKeywords(ctx: Ctx, path: string[], declared: string[], spr: any):
 
 // A list's spreads, each guarded by the index with its arms "0" to "n-1"
 // in order, as prefixItems and items; undefined when no term is one.
-function listKeywords(ctx: Ctx, path: string[], spr: any): any[] | undefined {
+function listKeywords(ctx: Ctx, path: string[], spr: any, sealed: boolean): any[] | undefined {
   const terms = spreadTerms(spr)
   const guarded = terms.map(keyArms)
   if (guarded.every((g) => undefined === g)) {
     return undefined
   }
   const at = [...path, '&']
+  const each = sealsEach(ctx, at, terms, guarded, sealed)
   return terms.flatMap((t: any, i: number) => {
     const g = guarded[i]
     if (undefined === g) {
@@ -1558,8 +1703,8 @@ function listKeywords(ctx: Ctx, path: string[], spr: any): any[] | undefined {
         'spread is DROPPED')
       return []
     }
-    const out: any = { prefixItems: g.arms.map(([, r]: any[]) => armOut(ctx, at, r)) }
-    const items = restOut(ctx, at, g.def)
+    const out: any = { prefixItems: g.arms.map(([, r]: any[]) => armOut(ctx, at, r, each)) }
+    const items = restOut(ctx, at, g.def, each)
     return [undefined === items ? out : { ...out, items }]
   })
 }
@@ -1592,10 +1737,13 @@ function fromMap(ctx: Ctx, path: string[], v: any): any {
     }
   }
 
-  const spr: any = v.spread?.cj
-  const shaped = null == spr ? undefined : spreadKeywords(ctx, path, Object.keys(props), spr)
+  // A sealed map writes no template, so its template's seal is read only where the map is held open.
+  const spr: any = templateOf(v)
+  const sealed = true !== v.closed && templateSealed(v)
+  const shaped = null == spr ? undefined :
+    spreadKeywords(ctx, path, Object.keys(props), spr, sealed)
   if (null != spr && undefined === shaped) {
-    spread = armOut(ctx, [...path, '&'], spr)
+    spread = armOut(ctx, [...path, '&'], spr, sealed)
   }
 
   const out: any = { type: 'object', properties: props }
@@ -1625,7 +1773,8 @@ function fromList(ctx: Ctx, path: string[], v: any): any {
   const els: any[] = v.peg.filter((el: any, i: number) =>
     true !== el.isHideFunc && true !== el.isTypeFunc &&
     !skipMarked(ctx, [...path, String(i)], v, el))
-  const spr: any = v.spread?.cj
+  const spr: any = templateOf(v)
+  const sealed = templateSealed(v)
 
   const out: any = { type: 'array' }
   if (0 < els.length) {
@@ -1635,13 +1784,13 @@ function fromList(ctx: Ctx, path: string[], v: any): any {
   }
 
   // An open list admits anything after its positions, as the meet does.
-  const shaped = null == spr ? undefined : listKeywords(ctx, path, spr)
+  const shaped = null == spr ? undefined : listKeywords(ctx, path, spr, sealed)
   if (undefined !== shaped) {
     Object.assign(out, 0 === els.length && 1 === shaped.length ? shaped[0] :
       0 === shaped.length ? {} : { allOf: shaped })
   }
   else if (null != spr) {
-    out.items = armOut(ctx, [...path, '&'], spr)
+    out.items = armOut(ctx, [...path, '&'], spr, sealed)
   }
   else if (true === v.closed) {
     out.items = false
@@ -1694,7 +1843,10 @@ export function jsonSchema(src: string, options?: SchemaOptions): SchemaReport {
 
   const ctx: Ctx = {
     lossy: [],
-    refs: { root, defs: new Map(), names: new Set(), plain: new Map(), inside: [] },
+    refs: {
+      root, actx, defs: new Map(), names: new Set(), plain: new Map(), inside: [], sealing: new Set(),
+      anchored: null != opts.at && '' !== opts.at,
+    },
   }
   const body = fromVal(ctx, anchor, node)
 

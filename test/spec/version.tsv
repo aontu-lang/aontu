@@ -1,0 +1,190 @@
+# THE LANGUAGE VERSION A FILE STATES -- LV1 of the language refinement
+# plan, rulings 37 and 118 to 121.
+#
+# Columns: name<TAB>mode<TAB>src<TAB>expect (five for vet and why)
+#
+# A file states the version of the language it is written in as
+# `%aontu = { version: "x.y" }`, and the engine reads it as written,
+# before anything evaluates, in the entry and in every file the entry
+# includes, each file by its own declaration. Every declaration of
+# `%aontu` a file writes is read, in whatever form declares it.
+#
+# __LANG__ is the engine's language version and __LANG_NEXT__ the minor
+# after it (docs/shared-spec.md, "Placeholders"), so the boundary rows
+# hold at every release. A version past any release to come is "99.0".
+#
+# THE RUNNER CONVENTION: every row in this file evaluates under the
+# trust profile root-confined to the fixtures directory, as
+# include-trust.tsv's do.
+#
+# Every expectation was obtained by running BOTH engines and diffing.
+
+# NO ANNOTATION, OR AN OLDER ONE, IS THE BASELINE (rulings 37, 121 and
+# 122): read as 0.77, and nothing about a value changes.
+version-none	gens	a: 1	{"a":1}
+version-baseline	gens	%aontu = { version: "0.76" }\na: 1	{"a":1}
+version-older	gens	%aontu = { version: "0.75" }\na: 1	{"a":1}
+version-older-first-minor	gens	%aontu = { version: "0.1" }\na: 1	{"a":1}
+version-older-zero	gens	%aontu = { version: "0.0" }\na: 1	{"a":1}
+version-engine	gens	%aontu = { version: "__LANG__" }\na: 1	{"a":1}
+
+# A FILE NEWER THAN THE ENGINE IS REFUSED (ruling 119), at its version
+# string, with a message naming both versions. The major decides, then
+# the minor, each read as a number: "0.1000" is past "0.76".
+version-newer	errc	%aontu = { version: "99.0" }\na: 1	version_newer
+version-newer-frame	err	%aontu = { version: "99.0" }\na: 1	--> <no-file>:1:21
+version-newer-message	err	%aontu = { version: "99.0" }\na: 1	this file is written in language version 99.0, newer than this engine's __LANG__
+version-newer-next-minor	errc	%aontu = { version: "__LANG_NEXT__" }\na: 1	version_newer
+version-newer-minor-is-a-number	errc	%aontu = { version: "0.1000" }\na: 1	version_newer
+version-newer-later-line-frame	err	a: 1\n\n%aontu = { version: "99.0" }	--> <no-file>:3:21
+# Read where the parse reaches it: a newer file whose later text this
+# engine cannot parse is refused as newer, not for its syntax.
+version-newer-before-syntax	errc	%aontu = { version: "99.0" }\na: }	version_newer
+
+# THE VERSION IS A MINOR RELEASE, "x.y" (ruling 118): two numbers with
+# no leading zero, joined by a dot. Anything else is version_form, at
+# the version; a full release names the minor to write.
+version-form-full-release	errc	%aontu = { version: "0.77.3" }\na: 1	version_form
+version-form-full-release-hint	err	%aontu = { version: "0.77.3" }\na: 1	the version names a full release: write its minor release, "0.77"
+version-form-full-release-frame	err	%aontu = { version: "0.77.3" }\na: 1	--> <no-file>:1:21
+version-form-prefixed	errc	%aontu = { version: "v0.76" }\na: 1	version_form
+version-form-prefixed-message	err	%aontu = { version: "v0.76" }\na: 1	the version must be a major and a minor release, "x.y"
+version-form-suffixed	errc	%aontu = { version: "0.76-beta" }\na: 1	version_form
+version-form-empty	errc	%aontu = { version: "" }\na: 1	version_form
+version-form-major-only	errc	%aontu = { version: "1" }\na: 1	version_form
+version-form-leading-zero	errc	%aontu = { version: "0.076" }\na: 1	version_form
+version-form-leading-zero-major	errc	%aontu = { version: "00.76" }\na: 1	version_form
+version-form-space	errc	%aontu = { version: " 0.76" }\na: 1	version_form
+
+# THE VERSION IS WRITTEN AS A STRING (rulings 118 and 119): read before
+# evaluation, so a number, a bare word, a kind, a reference, an
+# expression, a map, a list or a group is version_form, at the value,
+# and a version written twice is too, at the declaration's name, since
+# no one place wrote it.
+version-form-number	errc	%aontu = { version: 0.76 }\na: 1	version_form
+version-form-number-message	err	%aontu = { version: 0.76 }\na: 1	the version must be written as a string, "x.y"
+version-form-number-frame	err	%aontu = { version: 0.76 }\na: 1	--> <no-file>:1:21
+version-form-bare-word	errc	%aontu = { version: v0 }\na: 1	version_form
+version-form-kind	errc	%aontu = { version: string }\na: 1	version_form
+version-form-reference	errc	%v = "0.76"\n%aontu = { version: %v }\na: 1	version_form
+version-form-reference-frame	err	%v = "0.76"\n%aontu = { version: %v }\na: 1	--> <no-file>:2:21
+version-form-expression	errc	%aontu = { version: "0." + "76" }\na: 1	version_form
+version-form-expression-frame	err	%aontu = { version: "0." + "76" }\na: 1	--> <no-file>:1:21
+version-form-map	errc	%aontu = { version: { x: 1 } }\na: 1	version_form
+version-form-map-frame	err	%aontu = { version: { x: 1 } }\na: 1	--> <no-file>:1:21
+version-form-list	errc	%aontu = { version: ["0.76"] }\na: 1	version_form
+version-form-list-frame	err	%aontu = { version: ["0.76"] }\na: 1	--> <no-file>:1:21
+version-form-disjunction	errc	%aontu = { version: "0.76" | "0.75" }\na: 1	version_form
+version-form-group	errc	%aontu = { version: ("0.76") }\na: 1	version_form
+version-form-twice	errc	%aontu = { version: "0.76", version: "0.76" }\na: 1	version_form
+version-form-twice-frame	err	%aontu = { version: "0.76", version: "0.76" }\na: 1	--> <no-file>:1:1
+
+# A STRING LITERAL IN ANY QUOTES, ESCAPES READ, AND THE MAP IN ANY
+# SPELLING OF A MAP.
+version-single-quoted	gens	%aontu = { version: '0.76' }\na: 1	{"a":1}
+version-backquoted	gens	%aontu = { version: `0.76` }\na: 1	{"a":1}
+version-escaped	gens	%aontu = { version: "0\\u002e76" }\na: 1	{"a":1}
+version-quoted-key	gens	%aontu = { "version": "0.76" }\na: 1	{"a":1}
+version-dive	gens	%aontu = version: "0.76"\na: 1	{"a":1}
+version-dive-newer	errc	%aontu = version: "99.0"\na: 1	version_newer
+
+# THE ANNOTATION IS A MAP WRITTEN IN THE FILE, WITH A VERSION (ruling
+# 119): anything else is version_form, at the declaration's name.
+version-form-no-version	errc	%aontu = {}\na: 1	version_form
+version-form-no-version-message	err	%aontu = {}\na: 1	%aontu names no version: write { version: "x.y" }
+version-form-no-version-frame	err	a: 1\n%aontu = {}	--> <no-file>:2:1
+version-form-misspelt	errc	%aontu = { versions: "0.76" }\na: 1	version_form
+version-form-string-body	errc	%aontu = "0.76"\na: 1	version_form
+version-form-string-body-message	err	%aontu = "0.76"\na: 1	%aontu must be a map written here, { version: "x.y" }
+version-form-string-body-frame	err	a: 1\n%aontu = "0.76"	--> <no-file>:2:1
+version-form-number-body	errc	%aontu = 1\na: 1	version_form
+version-form-list-body	errc	%aontu = ["0.76"]\na: 1	version_form
+version-form-conjunct-body	errc	%aontu = { version: "0.76" } & { x: 1 }\na: 1	version_form
+version-form-reference-body	errc	%m = { version: "0.76" }\n%aontu = %m\na: 1	version_form
+version-form-included-body	errc	%aontu = @"__FIXTURES__/version/meta.aontu"\na: 1	version_form
+version-form-included-body-frame	err	%aontu = @"__FIXTURES__/version/meta.aontu"\na: 1	--> <no-file>:1:1
+
+# AN ORDINARY DECLARATION THE ENGINE ALSO READS (ruling 120): other
+# fields are allowed and ignored, a reference reads the map, and a path
+# through it is refused as through any alias.
+version-other-fields	gens	%aontu = { version: "0.76", owner: "infra", min: "99.0" }\na: 1	{"a":1}
+version-reference-reads-the-map	gens	%aontu = { version: "0.76", owner: "infra" }\na: %aontu	{"a":{"owner":"infra","version":"0.76"}}
+version-reference-path-version	errc	%aontu = { version: "0.76" }\na: %aontu.version	alias_in_path
+version-reference-path-field	errc	%aontu = { version: "0.76", owner: "infra" }\na: %aontu.owner	alias_in_path
+version-canon	canon	%aontu = { version: "0.76" }\na: 1	{"a":1}
+
+# EVERY FORM THAT DECLARES THE NAME IS READ: the key form, which also
+# writes a field, and the value prefix, in a pair or an element. A
+# declaration the language refuses below the root is refused as any is,
+# once its version reads.
+version-key-form	gens	%aontu: { version: "0.76" }\na: 1	{"a":1,"aontu":{"version":"0.76"}}
+version-key-form-newer	errc	%aontu: { version: "99.0" }\na: 1	version_newer
+version-key-form-nested-newer	errc	x: { %aontu: { version: "99.0" } }	version_newer
+version-prefix-form	gens	meta: %aontu = { version: "0.76" }	{"meta":{"version":"0.76"}}
+version-prefix-form-newer	errc	meta: %aontu = { version: "99.0" }	version_newer
+version-prefix-form-newer-frame	err	meta: %aontu = { version: "99.0" }	--> <no-file>:1:27
+version-prefix-form-no-version-frame	err	meta: %aontu = {}	--> <no-file>:1:7
+version-element-form-newer	errc	l: [%aontu = { version: "99.0" }]	version_newer
+version-element-key-form-newer	errc	l: [%aontu: { version: "99.0" }]	version_newer
+version-nested	errc	x: { %aontu = { version: "0.76" } }	alias_not_toplevel
+version-nested-newer	errc	x: { %aontu = { version: "99.0" } }	version_newer
+version-quoted-name-is-a-key	gens	"%aontu": { version: "99.0" }	{"%aontu":{"version":"99.0"}}
+version-other-name	gens	%aontu_x = { version: "99.0" }\na: 1	{"a":1}
+
+# DECLARED TWICE, AS ANY NAME: each declaration is read, and two that
+# state different versions conflict as two values do.
+version-twice-same	gens	%aontu = { version: "0.76" }\n%aontu = { version: "0.76" }\na: 1	{"a":1}
+version-twice-differ	errc	%aontu = { version: "0.76" }\n%aontu = { version: "0.75" }\na: 1	scalar_value
+version-twice-second-newer	errc	%aontu = { version: "0.76" }\n%aontu = { version: "99.0" }\na: 1	version_newer
+version-twice-second-newer-frame	err	%aontu = { version: "0.76" }\n%aontu = { version: "99.0" }\na: 1	--> <no-file>:2:21
+
+# PUBLISHED AND TAKEN AS ANY NAME: a head that takes `%aontu` binds the
+# map of the file that declares it, which that file's own reading has
+# already checked.
+version-export	gens	%aontu = { version: "0.76" }\nexport({ %aontu })\na: 1	{"a":1}
+version-destructure	gens	{ %aontu } = @"__FIXTURES__/version/exports.aontu"\na: %aontu	{"a":{"version":"0.76"},"k":1}
+
+# AN INCLUDED FILE IS READ BY ITS OWN DECLARATION (ruling 120), wherever
+# it lands, and refused in that file, framed at its own version string.
+version-include-keyed	errc	a: @"__FIXTURES__/version/newer.aontu"	version_newer
+version-include-keyed-frame	err	a: @"__FIXTURES__/version/newer.aontu"	newer.aontu:1:21
+version-include-spliced	errc	@"__FIXTURES__/version/newer.aontu"	version_newer
+version-include-spliced-frame	err	@"__FIXTURES__/version/newer.aontu"	newer.aontu:1:21
+version-include-in-a-map	errc	a: { b: 1, @"__FIXTURES__/version/newer.aontu" }	version_newer
+version-include-in-a-map-frame	err	a: { b: 1, @"__FIXTURES__/version/newer.aontu" }	newer.aontu:1:21
+version-include-template	errc	t: { &: @"__FIXTURES__/version/newer.aontu" }	version_newer
+version-include-template-frame	err	t: { &: @"__FIXTURES__/version/newer.aontu" }	newer.aontu:1:21
+version-include-generator	errc	l: each([1, 2], @"__FIXTURES__/version/newer.aontu")	version_newer
+version-include-generator-frame	err	l: each([1, 2], @"__FIXTURES__/version/newer.aontu")	newer.aontu:1:21
+version-include-nested	errc	a: @"__FIXTURES__/version/via.aontu"	version_newer
+version-include-nested-frame	err	a: @"__FIXTURES__/version/via.aontu"	newer.aontu:1:21
+version-include-form	errc	a: @"__FIXTURES__/version/release.aontu"	version_form
+version-include-form-frame	err	a: @"__FIXTURES__/version/release.aontu"	release.aontu:1:21
+
+# FILES OF DIFFERENT VERSIONS MEET: each reads its own declaration, so
+# an older or a newer one beside the entry's, and two spliced side by
+# side, don't clash.
+version-include-older-than-entry	gens	%aontu = { version: "0.76" }\na: @"__FIXTURES__/version/older.aontu"	{"a":{"x":1}}
+version-include-newer-than-entry	gens	%aontu = { version: "0.75" }\na: @"__FIXTURES__/version/baseline.aontu"	{"a":{"y":2}}
+version-spliced-two-versions	gens	@"__FIXTURES__/version/older.aontu"\n@"__FIXTURES__/version/baseline.aontu"	{"x":1,"y":2}
+version-spliced-beside-the-entry	gens	%aontu = { version: "0.76" }\n@"__FIXTURES__/version/older.aontu"\nz: 3	{"x":1,"z":3}
+
+# OUTSIDE THE HASH FORM, as any declaration: the annotated file hashes
+# as the file without it.
+version-hash	hash	%aontu = { version: "0.76" }\na: 1	aon1-AVq9f1zFei3ZS3WQ8ErYCEJzkF7jPsXOvq5iJ2qX-GI
+version-hash-without	hash	a: 1	aon1-AVq9f1zFei3ZS3WQ8ErYCEJzkF7jPsXOvq5iJ2qX-GI
+
+# EVERY VERB READS IT AS EVALUATION DOES: vet refuses a newer schema or
+# data, `model why` answers on an annotated file and reports the code on
+# a refused one, and fmt keeps the annotation, in the layout it gives any
+# one-field map (read as `version-dive` reads it), and refuses a file it
+# cannot read.
+version-vet-annotated	vet	%aontu = { version: "0.76" }\na: integer	%aontu = { version: "0.76" }\na: 1	{"findings":[],"truncated":false,"verdict":"valid"}
+version-vet-schema-newer	vet	%aontu = { version: "99.0" }\na: integer	a: 1	{"findings":[{"class":"parse","code":"version_newer","path":"$","pointer":"","severity":"error","sites":[{"col":21,"file":"schema","len":-1,"role":"schema","row":1,"src":"","value":"nil"}]}],"truncated":false,"verdict":"error"}
+version-vet-data-newer	vet	a: integer	%aontu = { version: "99.0" }\na: 1	{"findings":[{"class":"parse","code":"version_newer","path":"$","pointer":"","severity":"error","sites":[{"col":21,"file":"data","len":-1,"role":"data","row":1,"src":"","value":"nil"}]}],"truncated":false,"verdict":"invalid"}
+version-vet-data-form	vet	a: integer	%aontu = { version: "0.77.3" }\na: 1	{"findings":[{"class":"parse","code":"version_form","path":"$","pointer":"","severity":"error","sites":[{"col":21,"file":"data","len":-1,"role":"data","row":1,"src":"","value":"nil"}]}],"truncated":false,"verdict":"invalid"}
+version-why-annotated	why	%aontu = { version: "0.76" }\na: 1	$.a	{"conjuncts":[{"canon":"1","role":"literal","site":{"col":4,"file":"","len":1,"row":2},"src":"1"}],"value":"1"}
+version-why-newer	why	%aontu = { version: "99.0" }\na: 1	$.a	{"class":"parse","code":"version_newer"}
+version-fmt	fmt	%aontu = { version: "0.76" }\na: 1	%aontu = version: "0.76"\na: 1\n
+version-fmt-newer	fmt-refuse	%aontu = { version: "99.0" }\na: 1	error:version_newer
+version-fmt-form	fmt-refuse	%aontu = { version: "0.77.3" }\na: 1	error:version_form

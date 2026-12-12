@@ -6,6 +6,7 @@ exports.scaledOfNumeric = scaledOfNumeric;
 exports.cmpScaled = cmpScaled;
 exports.cmpNumeric = cmpNumeric;
 exports.cmpCodePoints = cmpCodePoints;
+exports.cmpDigits = cmpDigits;
 exports.towerRank = towerRank;
 exports.scaledIsIntegral = scaledIsIntegral;
 exports.scaledFloor = scaledFloor;
@@ -97,6 +98,9 @@ function scaledIsMultiple(p, d) {
     const s = Math.max(p.scale, d.scale);
     return 0n === (p.unscaled * pow10(s - p.scale)) % (d.unscaled * pow10(s - d.scale));
 }
+function cmpDigits(a, b) {
+    return a.length !== b.length ? a.length - b.length : a < b ? -1 : a > b ? 1 : 0;
+}
 function cmpCodePoints(a, b) {
     let ai = 0;
     let bi = 0;
@@ -138,5 +142,5 @@ function scaledFloor(s) {
     const q = s.unscaled / p;
     // BigInt division truncates toward zero; floor rounds down.
     return (s.unscaled < 0n && 0n !== s.unscaled % p) ? q - 1n : q;
-} /* node:coverage ignore next 16 */
+} /* node:coverage ignore next 17 */
 //# sourceMappingURL=numcmp.js.map

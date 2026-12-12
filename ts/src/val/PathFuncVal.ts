@@ -13,7 +13,7 @@ import {
 import { makeNilErr } from '../err'
 
 import { FuncBaseVal } from './FuncBaseVal'
-import { PathVal, PathKindVal, parseAddress, textAddress } from './PathVal'
+import { PathVal, PathKindVal, isAddressSegment, parseAddress, textAddress } from './PathVal'
 
 
 // The address a reference SPELLS, or undefined when its segments
@@ -40,12 +40,16 @@ function captureSpelling(rv: any): string | undefined {
       parts.push(p)
     }
   }
-  if (0 === parts.length || (rv.absolute && 0 < up)) {
+  const rooted = rv.absolute || undefined !== rv.froot
+  if (0 === parts.length || (rooted && 0 < up)) {
     return undefined
   }
-  return rv.absolute ?
-    '$.' + parts.join('.') :
-    '.'.repeat(up + 1) + parts.join('.')
+  const segs = rooted ? [...(rv.froot ? rv.scope() : []), ...parts] : parts
+  // Checked before the join, where a dot in a landing key would split into another node's address.
+  if (!segs.every(isAddressSegment)) {
+    return undefined
+  }
+  return rooted ? '$.' + segs.join('.') : '.'.repeat(up + 1) + segs.join('.')
 }
 
 
@@ -53,6 +57,9 @@ class PathFuncVal extends FuncBaseVal {
   isPathFunc = true
 
   prepared = 0
+
+  // The address prepare took from a written reference or string, which canon writes once.
+  captured = false
 
   constructor(
     spec: ValSpec,
@@ -65,6 +72,7 @@ class PathFuncVal extends FuncBaseVal {
   make(_ctx: AontuContext, spec: ValSpec): Val {
     const pathfunc = new PathFuncVal(spec)
     pathfunc.prepared = this.prepared
+    pathfunc.captured = this.captured
     return pathfunc
   }
 
@@ -99,10 +107,16 @@ class PathFuncVal extends FuncBaseVal {
         return [makeNilErr(ctx, 'path_address', this, arg)]
       }
 
+      this.captured = true
       return [new PathVal({ peg: spelling }, ctx)]
     }
 
     return args
+  }
+
+
+  get canon(): string {
+    return this.captured ? this.peg[0].canon : super.canon
   }
 
 
@@ -120,7 +134,7 @@ class PathFuncVal extends FuncBaseVal {
     // The COMPUTED argument, driven by the loop above: a string
     // converts by the address grammar, exactly as a literal does at
     // capture; anything else was never a path expression.
-    if (true === arg.isScalar && 'string' === typeof arg.peg) {
+    if (true === arg.isScalar && 'string' === typeof arg.peg && true !== arg.isTyped) {
       const spelling = textAddress(arg.peg)
       if (undefined === parseAddress(spelling)) {
         return makeNilErr(ctx, 'path_address', this, arg)

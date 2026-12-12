@@ -128,6 +128,7 @@ Tooling:
     [`pkg`](reference-api.md#aontu-pkg)
   - hand over: [`agentsmd`](reference-api.md#aontu-agentsmd)
   - keep in the agreed form: [`fmt`](reference-api.md#aontu-fmt) (the form: [The formatted form](reference-language.md#the-formatted-form); the guide: [Format a document](how-to/format-a-document.md))
+  - state the language version: [`upgrade`](reference-api.md#aontu-upgrade) (the version: [The language version](reference-language.md#the-language-version-aontu); the guide: [Upgrade a file's language version](how-to/upgrade-a-file.md))
 
   With no file at all, `aontu` starts a REPL.
 - [Language Server (LSP)](lsp.md). The `aontu-lsp` diagnostics server

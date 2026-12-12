@@ -796,12 +796,14 @@ A literal is one scalar, and admits that scalar alone:
 <!-- test: quote spec/Aontu/Syntax.lean -->
 ```lean
 /-- A scalar literal: one number, of any of the four leaves, or one
-string, boolean, or null. -/
+string, boolean, or null; or a value of a scalar type, which the call
+`semver("1.2.3")` makes and which holds its canonical text. -/
 inductive Scalar where
   | num (x : Number)
   | str (s : String)
   | bool (b : Bool)
   | null
+  | typed (t : ScalarType) (s : String)
 ```
 
 <!-- test: quote spec/Aontu/Admits.lean -->
@@ -812,6 +814,7 @@ inductive Scalar where
   | str {s : String} : Judge env root true (.lit (.str s)) (.str s)
   | bool {b : Bool} : Judge env root true (.lit (.bool b)) (.bool b)
   | null : Judge env root true (.lit .null) .null
+  | typed {t : ScalarType} {s : String} : Judge env root true (.lit (.typed t s)) (.typed t s)
   | litNot {s : Scalar} {j : Data} : j ≠ s.data → Judge env root false (.lit s) j
 ```
 
@@ -901,41 +904,55 @@ The engine calls a value of another leaf than the literal's a
 
 A bound holds a value to one side of an end, and the end decides the
 domain: a number at the end bounds numbers, and a string bounds
-strings, and addresses by their spelling, which step 31 comes to.
+strings, and addresses by their spelling, which step 31 comes to. A
+value of a scalar type at the end bounds that type's values in the
+type's own order.
 
 <!-- test: quote spec/Aontu/Syntax.lean -->
 ```lean
 /-- The end of a bound: a number, which bounds numbers by exact value,
-or a string, which bounds strings in code-point order. -/
+a string, which bounds strings in code-point order, or a value of a
+scalar type, which bounds that type's values in its order
+(`ScalarType.le`). -/
 inductive Bound where
   | num (n : Number)
   | str (s : String)
+  | typed (t : ScalarType) (s : String)
 ```
 
 Each of the four bounds has one rule for a number at its end, one for a
-string, one for an address a string end reads by its spelling, and one
-refusal for all three. `min` and `max` first:
+string, one for an address a string end reads by its spelling, one for
+a scalar type's value, and one refusal for all four. `min` and `max`
+first:
 
 <!-- test: quote spec/Aontu/Admits.lean -->
 ```lean
   /-- A bound with a number at its end admits a number, by exact value,
-  and one with a string at its end a string, in code-point order, and an
-  address by its spelling; the bound's domain is its end's, so `min(0)`
-  admits no string and `max("b")` no number. It refuses a value of its
-  domain that falls outside it, and every value outside its domain. -/
+  one with a string at its end a string, in code-point order, and an
+  address by its spelling, and one with a scalar type's value at its end
+  a value of that type, in the type's order (`ScalarType.le`); the
+  bound's domain is its end's, so `min(0)` admits no string and
+  `max("b")` no number or version. It refuses a value of its domain that
+  falls outside it, and every value outside its domain. -/
   | min {n x : Number} : n.le x → Judge env root true (.min (.num n)) (.num x)
   | minStr {b s : String} : b ≤ s → Judge env root true (.min (.str b)) (.str s)
   | minAddr {b : String} {a : Addr} : b ≤ a.text → Judge env root true (.min (.str b)) (.addr a)
+  | minTyped {t : ScalarType} {b s : String} :
+      t.le b s = true → Judge env root true (.min (.typed t b)) (.typed t s)
   | minNot {b : Bound} {j : Data} :
       (∀ n x, b = .num n → j = .num x → ¬ n.le x) → (∀ t s, b = .str t → j = .str s → ¬ t ≤ s) →
       (∀ t a, b = .str t → j = .addr a → ¬ t ≤ a.text) →
+      (∀ t c s, b = .typed t c → j = .typed t s → t.le c s = false) →
       Judge env root false (.min b) j
   | max {n x : Number} : x.le n → Judge env root true (.max (.num n)) (.num x)
   | maxStr {b s : String} : s ≤ b → Judge env root true (.max (.str b)) (.str s)
   | maxAddr {b : String} {a : Addr} : a.text ≤ b → Judge env root true (.max (.str b)) (.addr a)
+  | maxTyped {t : ScalarType} {b s : String} :
+      t.le s b = true → Judge env root true (.max (.typed t b)) (.typed t s)
   | maxNot {b : Bound} {j : Data} :
       (∀ n x, b = .num n → j = .num x → ¬ x.le n) → (∀ t s, b = .str t → j = .str s → ¬ s ≤ t) →
       (∀ t a, b = .str t → j = .addr a → ¬ a.text ≤ t) →
+      (∀ t c s, b = .typed t c → j = .typed t s → t.le s c = false) →
       Judge env root false (.max b) j
 ```
 
@@ -1142,16 +1159,22 @@ $ echo $?
   | above {n x : Number} : n.lt x → Judge env root true (.above (.num n)) (.num x)
   | aboveStr {b s : String} : b < s → Judge env root true (.above (.str b)) (.str s)
   | aboveAddr {b : String} {a : Addr} : b < a.text → Judge env root true (.above (.str b)) (.addr a)
+  | aboveTyped {t : ScalarType} {b s : String} :
+      t.le s b = false → Judge env root true (.above (.typed t b)) (.typed t s)
   | aboveNot {b : Bound} {j : Data} :
       (∀ n x, b = .num n → j = .num x → ¬ n.lt x) → (∀ t s, b = .str t → j = .str s → ¬ t < s) →
       (∀ t a, b = .str t → j = .addr a → ¬ t < a.text) →
+      (∀ t c s, b = .typed t c → j = .typed t s → t.le s c = true) →
       Judge env root false (.above b) j
   | beneath {n x : Number} : x.lt n → Judge env root true (.beneath (.num n)) (.num x)
   | beneathStr {b s : String} : s < b → Judge env root true (.beneath (.str b)) (.str s)
   | beneathAddr {b : String} {a : Addr} : a.text < b → Judge env root true (.beneath (.str b)) (.addr a)
+  | beneathTyped {t : ScalarType} {b s : String} :
+      t.le b s = false → Judge env root true (.beneath (.typed t b)) (.typed t s)
   | beneathNot {b : Bound} {j : Data} :
       (∀ n x, b = .num n → j = .num x → ¬ x.lt n) → (∀ t s, b = .str t → j = .str s → ¬ s < t) →
       (∀ t a, b = .str t → j = .addr a → ¬ a.text < t) →
+      (∀ t c s, b = .typed t c → j = .typed t s → t.le c s = true) →
       Judge env root false (.beneath b) j
 ```
 
@@ -1183,7 +1206,8 @@ step 10 defines:
 <!-- test: quote spec/Aontu/Order.lean -->
 ```lean
 /-- Whatever is above `b` is at least `b`: a strict bound is below its
-closed one, for numbers, for strings and for addresses by spelling. -/
+closed one, for numbers, for strings, for addresses by spelling and for
+a scalar type's values in its order. -/
 theorem above_le_min (env : Env) (b : Bound) : .above b ⊑[env] .min b := by
 ```
 
@@ -1291,23 +1315,29 @@ bound is a claim about order, and says nothing about emptiness.
 <!-- test: quote spec/Aontu/Admits.lean -->
 ```lean
   /-- `neq` excludes each of its ends by identity, a number by leaf and
-  value, so `neq(1)` admits the float `1.0`; its domain is its ends',
-  so a list of numbers admits no string, a list of strings no number,
-  and a list of both nothing. It refuses a value that is one of its
-  ends, or outside its domain. -/
+  value, so `neq(1)` admits the float `1.0`, and a scalar type's value
+  by its whole canonical text, so `neq(semver("1.0.0+a"))` admits
+  `semver("1.0.0+b")`; its domain is its ends', so a list of numbers
+  admits no string, a list of strings no number, and a list of both
+  nothing. It refuses a value that is one of its ends, or outside its
+  domain. -/
   | neq {vs : List Bound} {x : Number} :
       (∀ v, v ∈ vs → ∃ n, v = .num n ∧ n ≠ x) → Judge env root true (.neq vs) (.num x)
   | neqStr {vs : List Bound} {s : String} :
       (∀ v, v ∈ vs → ∃ t, v = .str t ∧ t ≠ s) → Judge env root true (.neq vs) (.str s)
+  | neqTyped {vs : List Bound} {t : ScalarType} {s : String} :
+      (∀ v, v ∈ vs → ∃ c, v = .typed t c ∧ c ≠ s) → Judge env root true (.neq vs) (.typed t s)
   | neqNot {vs : List Bound} {j : Data} :
       (∀ x, j = .num x → ∃ v, v ∈ vs ∧ ∀ n, v = .num n → n = x) →
       (∀ s, j = .str s → ∃ v, v ∈ vs ∧ ∀ t, v = .str t → t = s) →
+      (∀ t s, j = .typed t s → ∃ v, v ∈ vs ∧ ∀ c, v = .typed t c → c = s) →
       Judge env root false (.neq vs) j
 ```
 
 The first rule admits a number when every listed end is a number other
-than it, and the second admits a string the same way. A list that mixes
-the two satisfies neither rule, so it admits nothing:
+than it, and the second admits a string the same way. The third admits
+a value of a scalar type whose whole text differs from every end's. A
+list that mixes two domains satisfies no rule, so it admits nothing:
 
 <!-- test: quote spec/Aontu/Tour.lean -->
 ```lean
@@ -1665,7 +1695,9 @@ what makes them one value.
 `re(p)` admits the strings the pattern `p` matches, and `format(g)`
 the strings the format `g` reads. Which strings those are, the
 definition leaves to the engines: each is a predicate it names and
-never defines.
+never defines. One law ties two of them: `format_scalar` makes the
+format a scalar type's name names read the texts that type's grammar
+reads.
 
 <!-- test: quote spec/Aontu/Admits.lean -->
 ```lean
@@ -1680,9 +1712,13 @@ match at or after a code point of a text falls; how a string
 changes case, Unicode's default case conversion at the version of each
 engine's tables; and which grammars an RFC 5234 compiler compiles, as
 `abnf` asks, and the tree its parser builds of a string a grammar reads
-whole, as `parse` asks, none where it doesn't. Nothing here says what
-any of them holds of, so a theorem about `re`, `format`, `rep`, `split`,
-`upper`, `lower`, `abnf` or `parse` holds whatever they are. -/
+whole, as `parse` asks, none where it doesn't; and which texts each
+scalar type's grammar reads, the grammar the format of its name reads
+too, so that `format("semver")` holds of a string exactly where
+`semver(s)` makes a value of it. Nothing here says what any of them
+holds of, so a theorem about `re`, `format`, `rep`, `split`, `upper`,
+`lower`, `abnf`, `parse` or a scalar type's call holds whatever they
+are. -/
 structure Host where
   pattern : String → String → Prop
   format : String → String → Prop
@@ -1693,25 +1729,31 @@ structure Host where
   lower : String → String
   compiles : String → Bool
   tree : String → String → Option Data
+  scalar : ScalarType → String → Bool
+  format_scalar : ∀ t s, format t.name s ↔ scalar t s = true
 
 instance : Inhabited Host :=
   ⟨⟨fun _ _ => True, fun _ _ => True, fun _ => false, fun _ => 0, fun _ _ _ => none, id, id,
-    fun _ => false, fun _ _ => none⟩⟩
+    fun _ => false, fun _ _ => none, fun _ _ => true, fun _ _ => ⟨fun _ => rfl, fun _ => trivial⟩⟩⟩
 ```
 
 The oracle computes with a host of its own. It converts the case of the
 letters `a` to `z` and `A` to `Z` alone, and it reads fixed patterns
 alone: text, with groups that capture runs of it, which every engine
 reads and counts as the oracle does. Its grammars are each one rule of
-one literal, which step 32 reads.
+one literal, which step 32 reads. It reads a version by the grammar of
+`grammar/format/semver.abnf`, as every engine does.
 
 <!-- test: quote spec/Aontu/Admits.lean -->
 ```lean
 def oracleHost : Host :=
-  ⟨fun _ _ => True, fun _ _ => True, fun p => (fixedPieces p).isSome,
+  ⟨fun _ _ => True, fun g s => ∀ t, ScalarType.named? g = some t → oracleScalar t s = true,
+    fun p => (fixedPieces p).isSome,
     fun p => ((fixedPieces p).map fun ps => (ps.filter (·.1)).length).getD 0, fixedFind,
     String.map Char.toUpper, String.map Char.toLower,
-    fun g => (oneLiteral g).isSome, oneLiteralTree⟩
+    fun g => (oneLiteral g).isSome, oneLiteralTree, oracleScalar,
+    fun t _ => ⟨fun h => h t (ScalarType.named?_name t),
+      fun h t' ht' => by rw [ScalarType.named?_name] at ht'; cases ht'; exact h⟩⟩
 
 /-- The predicates behind `re` and `format`, the subset, the groups and
 the matches behind `rep` and `split` at a pattern, the case conversion
@@ -1881,11 +1923,12 @@ The data goes on past the scalars to the two containers:
 
 <!-- test: quote spec/Aontu/Data.lean -->
 ```lean
-/-- The data: a number, a string, a boolean, null, a map, a list, or an
-address. A map is the set of its members: Lean lists them, the order of
-the list is no part of the value, and a map gives each key once
-(`Data.WellFormed`). JSON writes an address as its text, and no JSON
-text reads as one. -/
+/-- The data: a number, a string, a boolean, null, a map, a list, an
+address, or a value of a scalar type, which holds its canonical text. A
+map is the set of its members: Lean lists them, the order of the list
+is no part of the value, and a map gives each key once
+(`Data.WellFormed`). JSON writes an address and a scalar type's value
+as their text, and no JSON text reads as either. -/
 inductive Data where
   | num (x : Number)
   | str (s : String)
@@ -1894,9 +1937,12 @@ inductive Data where
   | map (fs : List (String × Data))
   | list (xs : List Data)
   | addr (a : Addr)
+  | typed (t : ScalarType) (s : String)
 ```
 
-An address is what a path value holds, and step 31 reads it. A map is
+An address is what a path value holds, and step 31 reads it. A value
+of a scalar type holds its canonical text: `semver("1.2.3")` holds
+`1.2.3`. A map is
 the set of its members, and a member is a key with the value
 the map gives it: `List (String × Data)` reads as a list of pairs of a
 string and a value. A Lean list can give one key twice, which no map
@@ -2515,11 +2561,19 @@ name, and so does `open(%T)` where `T` is a definition, at any depth.
 The rider stays on the value it reads, and a meet carries it, so a seal
 an enclosing value puts on it stops there, but `open(v)` beside a sealed
 term lifts nothing of that term's. A spread's template stays as written, since both
-engines keep a seal written in a template on each member it reaches:
+engines keep a seal written in a template on each member it reaches.
+A term that arrives under `close()`, by a name, a path, a meet or a call,
+carries the rider `sealed`. The expansion reads the term and meets it
+with the seal `Val.arrived` gives it there, so `close()` holds a member,
+an element or a template that arrives to the keys it declares, as it
+holds one written in place:
 
-<!-- test: quote spec/Aontu/Names.lean -->
+<!-- test: quote spec/Aontu/Alias.lean -->
 ```lean
-def Rider.reads (k : Rider) (v : Val) : Val := if k == .opened then v.unseal else v
+def Rider.reads : Rider → Val → Val
+  | .opened, v => v.unseal
+  | .sealed own, v => .meet v (v.arrived own)
+  | _, v => v
 ```
 
 A bare `open()` or `close()` is no value at all. Each is a directive on
@@ -2545,22 +2599,75 @@ open there. A bare `close()` seals the value its place ends up with
 own level the seal waits whole, the directive left on the term, and
 where one stands beneath it the directive is left beside the seal the
 terms take so far: a copy a path takes of the place carries it, and
-`Val.settle` applies it where the copy stands. -/
+`Val.settle` applies it where the copy stands. It seals what a call
+makes at its place too (ruling 121), so where a call still to be made
+stands at the place's own level (`Val.makesHere`) the place's directives
+are left on the term, a bare `open()` among them, and are read again
+once the call is made (`Val.directed`, read again by `Decls.readR`).
+Where the seal stops at such a call beneath the place (`closeWaits`,
+ruling 128) the directive is left beside the seal so far, as for a path
+beneath it, and read again once the call is made. -/
 def Val.atPlace (all : List Val) (w : Val) : Val :=
   let lift := all.any (Val.directs .lifts)
   let w' := if lift then Val.ride .opened w.unseal [] else w
   if all.any (Val.directs .seals) then
-    if !lift && all.any Val.unreadHere then .meet w' (.ride .seals .any [])
-    else if !lift && all.any Val.holdsUnread then
+    if all.any Val.makesHere then
+      .meet (if lift then .meet w (.ride .lifts .any []) else w) (.ride .seals .any [])
+    else if !lift && all.any Val.unreadHere then .meet w' (.ride .seals .any [])
+    else if !lift && (all.any Val.holdsUnread || closeWaits all) then
       .meet (.meet w' (closeSeal (if lift then all.map fun t => .ride .opened t [] else all)))
         (.ride .seals .any [])
     else .meet w' (closeSeal (if lift then all.map fun t => .ride .opened t [] else all))
   else w'
 ```
 
+Ruling 128 has a bare `close()` seal its place at every depth, whatever
+made the value there. The seal can't know the keys of a call it hasn't
+made yet, so where it stops at one beneath the place, as in `a: close()
+& {m: each([1], {x: 1})}`, the directive waits beside the seal so far,
+and the reader takes it up again once the call has made its value:
+
+<!-- test: quote spec/Aontu/Alias.lean -->
+```lean
+/-- Whether the seal a bare `close()` meets into its place, whose terms
+are `vs`, stops at a call still to be made beneath the place
+(`stopsAtMaker`): it seals what the call makes too (ruling 128), so it
+reads the place again once the call is made. -/
+def closeWaits (vs : List Val) : Bool :=
+  stopsAtMaker (vs.foldl (fun n v => n + v.size) 0 + 1) (vs.flatMap Val.closeConjuncts)
+```
+
+`vet` then refuses `{"a": {"m": [{"x": 1, "y": 2}]}}`, as it refuses
+the same data against `a: close() & {m: [{x: 1}]}`. A member held open
+beneath the place stays open, since the seal stops there before it
+reaches the call.
+
 The places beneath a place come first, so `open() & {x: close() & {y:
 1}}` admits a member under `x` that `y` doesn't name: the `close()` at
 `x` seals it, and the outer `open()` lifts that seal again.
+
+A bare `open()` and a `close` written in one meet contradict each
+other, since one lifts the seal the other sets. The definition holds
+terms and no text, so the rule is the reader's, as the reading of `|`
+and `*` is, and the reader carries such a meet into the terms as `nil`,
+the conflict `1 & 2` makes. At a place of its own the meet is an error,
+the code `seal_clash`, and in a disjunction only the arm that holds it
+fails:
+
+<!-- test: quote spec/Aontu/Clash.lean -->
+```lean
+def Val.sealClash (v : Val) : Bool :=
+  v.operands.any Val.bareOpen && v.operands.any Val.closeWritten
+```
+
+The operands are the terms one written meet joins, a meet in
+parentheses among them read through, so `open() & ({x: 1} & close())`
+clashes as `open() & close({x: 1})` does. A seal that arrives another
+way is still lifted, or still wins: `a: close() & {x: 1}` beside
+`a: open()` in another statement is one key written twice, which no one
+meet writes, so `close()` wins there, and `open() & $.t` lifts the seal
+a path brings. Rows `sx0` on of `test/spec/def-alias.tsv` and
+`sxp0` on of `test/spec/def-path.tsv` hold both engines to each.
 
 A bare `close()` seals the value its place ends up with, which is
 ruling 98. Beside a `copy`, `super` or `pref` call the seal reads the
@@ -2577,7 +2684,9 @@ directive. So
 ```lean
 def Val.settle : Val → Val
   | .ride k v r =>
-    if k == .seals && !v.bare then .meet v.settle (closeSeal [v.settle]) else .ride k v.settle r
+    if k == .seals && !v.bare then
+      if v.settle.makesHere then .meet v.settle (.ride .seals .any []) else .meet v.settle (closeSeal [v.settle])
+    else .ride k v.settle r
   | .meet a b => .meet a.settle b.settle
   | .link v t => .link v.settle t
   | .map fs s c => .map (settleFields fs) (settleSpread s) c
@@ -2587,6 +2696,17 @@ def Val.settle : Val → Val
   | .call f args => if f.landsArg then .call f (settleItems args) else .call f args
   | v => v
 ```
+
+The definition reads a call that makes the value at its place the same
+way. Beside `each`, `pack`, `filter` or a `match`, a bare `close()` has
+no value to seal until the reading makes the call. So where such a call
+stands at the place's own level, which is `Val.makesHere`,
+`Val.atPlace` leaves the place's directives on the term, and
+`Val.settle` writes the directive beside a copy that still holds the
+call. Step 16's `Decls.readR` reads the directives again after it makes
+the document's calls, so `a: close() & each([1], {x: 1})` refuses a
+second key in the element and a second element. Rows `sb0` and `se0` on
+of `test/spec/def-path.tsv` hold both engines to it.
 
 An arm of a disjunction is a place of its own, which a directive outside
 it would never reach, so a place that holds a choice and a directive, at
@@ -3004,7 +3124,10 @@ writes starts with once it's placed there (`Decls.placed`), so that no
 path the schema writes, `$."%T".x` among them, is a path a body writes,
 or the place `n` steps above the target of the link whose template holds
 the path, which a relative path in a link's template starts with once
-it's placed there, read where the template lands (ruling 50). -/
+it's placed there, read where the template lands (ruling 50), or the
+global root, the root of the entry document, `$$`, which only a path's
+first step is, and which the document's sources read where `$` reads
+the root of the source it's written in (`Val.rootAt`). -/
 inductive Seg where
   | key (k : String)
   | idx (i : ℕ)
@@ -3012,10 +3135,15 @@ inductive Seg where
   | up (n : ℕ)
   | node
   | own (n : String)
+  | lands (n : ℕ)
+  | global
 ```
 
 Step 30 comes to the variable, the end of this step to the climb and to
-a name's own place, and step 40 to the step into a node.
+a name's own place, and step 40 to the step into a node; the list ends
+with the place a link's template lands (ruling 50) and the global root,
+`$$`, which a source reads where its own `$` reads the root of the
+source.
 A path in a document reads as what the
 document holds at that position, the data unified in: `x: $.y` with
 `y: integer & 1` makes `x` the value `1`. `spec/Aontu/Paths.lean` reads
@@ -3162,11 +3290,20 @@ something in, or, for a path from a name's own place (`ownPath`), at a
 body's own place, which no root holds and no path the schema writes
 reaches: in the first of the places `bs` it names something in
 (`Decls.bodyRoots`), and else in the normal form of the name's bodies
-(`Decls.bodyAt`). -/
+(`Decls.bodyAt`). A path that names nothing so, into a place that
+holds a selection the schema leaves to the data, names what the place
+supplies (`Decls.waitAt`, ruling 124). -/
 def Decls.pathIn (ds : Decls) (roots : List Val) (p : List Seg) (bs : List Val := []) : Option Val :=
-  (roots.findSome? fun root => ds.pathAt root p).or
-    (if ownPath p then (bs.findSome? fun root => ds.pathAt root p).or (ds.bodyAt p) else none)
+  ((roots.findSome? fun root => ds.pathAt root p).or
+    (if ownPath p then (bs.findSome? fun root => ds.pathAt root p).or (ds.bodyAt p) else none)).or
+    (ds.waitAt (if ownPath p then bs else roots) p)
 ```
+
+The last clause matters only where a `match` whose scrutinee the data
+gives stands on the path's way. There `Decls.waitAt` names what the
+place supplies, as a term that waits on the selection, and a path the
+place doesn't supply still names nothing. Rows `uu0` on of
+`test/spec/def-path.tsv` hold it.
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
@@ -3370,13 +3507,19 @@ Any other spread and a template keep theirs as written, since each
 stands at a position the written document doesn't name. -/
 def Val.placed (pos : List Seg) : Val → Val
   | .path (.up n :: p) =>
-    match climb pos n p with
+    match climb pos n (unmarkSteps p) with
     | some q => .path q
     | none => .path (.up n :: p)
+  | .addr a => .addr (a.landedAt pos)
   | .len c => .len (c.placed pos)
   | .map fs spread closed => .map (plFields pos fs) (plBare pos spread) closed
   | .list items spread closed => .list (plElems pos 0 items) (plBare pos spread) closed
 ```
+
+An address a source's `$` path captures, `path($.a)` or a relation's,
+is placed the same way: it becomes the global address of its node where
+the source lands, a template's member naming its own
+(`Addr.landedAt`, ruling 35), and a relative address keeps its spelling.
 
 The definition places a body at its name's own place, a first step of
 its own (`Seg.own`) that no path the schema writes takes, as both
@@ -3446,11 +3589,14 @@ def Decls.placed (ds : Decls) (S : Val) (oj : Option Data := none) : Decls × Va
   let cp : List Seg → String → Bool := fun p n => rn.contains n && (!ds.recursiveB n || ds.reachesAt S oj p)
   let dl : List Seg → Option Val := fun p => oj.bind fun j => dataLit j (ds.writtenAt S p)
   let own (n : String) : List Seg := [.own n]
-  (ds.map (fun d => (d.1, (d.2.atUses cp rt dl (own d.1)).placed (own d.1))) ++
-      ds.copies S cp rt dl (ds.length + S.size + ds.bodiesSize + (oj.map fun j => j.term.size).getD 0 + 1)
-        (S.usesAt cp rt [] ++ ds.flatMap fun d => d.2.usesAt cp rt (own d.1)) ++
+  let sub := ds.tmplCopy S (fun n => rn.contains n && !ds.recursiveB n) rt dl (ds.length + S.size + ds.bodiesSize + 1)
+  let T := if ds.writesRel S then S.inlined sub false false [] else S
+  let dt : Decls := if ds.writesRel S then ds.map (fun d => (d.1, d.2.inlined sub false false (own d.1))) else ds
+  (dt.map (fun d => (d.1, (d.2.atUses cp rt dl (own d.1)).placedBody (own d.1))) ++
+      dt.copies T cp rt dl (ds.length + S.size + ds.bodiesSize + (oj.map fun j => j.term.size).getD 0 + 1)
+        (T.usesAt cp rt [] ++ dt.flatMap fun d => d.2.usesAt cp rt (own d.1)) ++
       (S.bares []).map fun p => (bareName, .path p),
-    (S.atUses cp rt dl []).placedT [])
+    (T.atUses cp rt dl []).placedT [])
 ```
 
 So with `%T = {v: ..x}`, `x: 1` and `a: {x: 2, b: %T}`, `a.b.v` reads
@@ -3540,6 +3686,47 @@ something. A use inside a body reads where it stands at the body's own
 place as well. With `%T = {u: %U}` and `%U = {w: ..x}`, the use at
 `$.%T.u` reads `$.%T.x`, which `%T` doesn't hold, so the document is an
 `error`, as both engines read it in either order.
+
+A template stands at no written position: each instance stands at a
+member the template doesn't name. So a use a template holds can't read
+a copy placed ahead of time. The template holds what the use copies
+instead, as written, and each instance reads its relative paths where
+it stands, as it reads the template's own:
+
+<!-- test: quote spec/Aontu/Paths.lean -->
+```lean
+def Decls.tmplCopy (ds : Decls) (S : Val) (rn : String → Bool) (rt : List Seg → Bool)
+    (dl : List Seg → Option Val) : ℕ → List Seg → Use → Option Val
+  | 0 => fun _ _ => none
+  | k + 1 => fun pos u =>
+    let copied : Bool :=
+      match u with
+      | .name n => rn n
+      | .place p => fixedPath p && rt p && !p.isPrefixOf pos
+    let data : Option Val :=
+      match u with
+      | .name _ => none
+      | .place p => dl p
+    if copied && !(ds.useBodies S u).any (·.hasMark .type) then
+      (meetAll ((ds.useBodies S u).map (fun b => b.inlined (ds.tmplCopy S rn rt dl k) true true pos) ++
+        data.toList)).map fun v => v.unident.unmark
+    else none
+```
+
+So with `src: {w: 1, a: {v: ..w}}`, the template of
+`d: each([1], {w: 5, x: $.src.a})` reads as `{w: 5, x: {v: ..w}}`, and
+each instance's `x.v` reads its own `w`, 5. With no `w` in the template
+the path names nothing at the instance and the document is an `error`,
+as the plain copy `d: {x: $.src.a}` is. `Val.inlined` writes the copies
+out in the template of an `each`, of a `pack` and of a spread, and in a
+`filter`'s condition, and it leaves a use of a definition as written,
+since a definition's copy is an instance. The copy comes without the
+marks of what it copies, as any reference's does, so a hidden place
+shows in the instance. Both engines read a `key()`
+the same way: over `src: {a: {n: key()}}`, `each([1], {v: $.src.a.n})`
+gives `[{v: "0"}]`, the instance's key. Rows ti0 and tk0 on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold the
+definition and both engines to it.
 
 A use of such a name that isn't recursive reads as a copy wherever it
 stands (`Decls.copyNames`). A recursive name's copies would never end,
@@ -4976,13 +5163,14 @@ symbolic too. A rider is left behind, but the one around a written
 it, and `open(v)`'s, so that the parent stays open where `v` is. -/
 def Val.super : Val → Val
   | .integer | .float | .biginteger | .bigdecimal => .number
-  | .number | .string | .anyString | .boolean | .mapKind | .listKind | .pathKind | .any | .absent
-  | .nothing => .any
+  | .number | .string | .anyString | .boolean | .mapKind | .listKind | .pathKind | .typedKind _
+  | .any | .absent | .nothing => .any
   | .nil => .nil
   | .lit (.num x) => x.leaf.kind
   | .lit (.str s) => if s = "" then .anyString else .string
   | .lit (.bool _) => .boolean
   | .lit .null => .lit .null
+  | .lit (.typed t _) => .typedKind t
 ```
 
 <!-- test: quote spec/Aontu/Tour.lean -->
@@ -5219,7 +5407,8 @@ def Gen (env : Env) (root : Data) : Val → Data → Prop
     (Gen env root a j ∧ Admits env root b j) ∨
       ((∀ j', ¬ Gen env root a j') ∧ Gen env root b j ∧ Admits env root a j)
   | .integer, _ | .float, _ | .biginteger, _ | .bigdecimal, _ | .number, _ | .string, _
-  | .anyString, _ | .boolean, _ | .mapKind, _ | .listKind, _ | .pathKind, _ | .min _, _ | .max _, _
+  | .anyString, _ | .boolean, _ | .mapKind, _ | .listKind, _ | .pathKind, _ | .typedKind _, _
+  | .min _, _ | .max _, _
   | .above _, _ | .beneath _, _ | .neq _, _ | .mulof _, _ | .len _, _ | .unique _, _
   | .re _, _ | .format _, _ | .grammar _, _
   | .any, _ | .absent, _ | .nil, _ | .nothing, _ | .alias _, _ | .path _, _ | .nof _ _, _ | .must _ _, _
@@ -5602,15 +5791,18 @@ Read the four in order. `error` is a document that refers to a name it
 doesn't declare, one whose names break the alias-cycle rule, one with
 an `ident()` out of the place step 8 gives it, one with a hole that
 nothing binds (step 27), one that writes a call with a count of
-arguments its function doesn't take, or a schema or a declaration's
-body whose normal form doesn't stand. The clauses that aren't about
-names are one check:
+arguments its function doesn't take, one with an `index` whose level
+isn't written as an integer or an `outer` that names no generator, or a
+schema or a declaration's body whose normal form doesn't stand. The
+clauses that aren't about names are one check:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
 def Decls.illFormedR (ds : Decls) (S : Val) : Bool :=
   ds.identMisplaced S || ds.bodyIll || S.miscounts || ds.any (·.2.miscounts) ||
+    S.badIndex || ds.any (·.2.badIndex) ||
     S.freeHole (fun n => ds.holeNames.contains n) ||
+    S.outerFree (fun n => ds.outerNames.contains n) false 0 ||
     ((normaliseD ds (ds.readR S)).staged ds).illFormed
 ```
 
@@ -5858,12 +6050,12 @@ though `add("x", 1)` alone is an `error`, and a preference clash
 between the arms, as in `(*1 | *2) | 3`, stays the disjunction's.
 
 A size is a conjunction of integers, bounds, exclusions and multiples,
-so one that still holds a choice once in normal form, `len(1 | 3)`,
-`len(*1)` or `len(type(1 | 3))`, is ill-formed whatever it meets, as
-both engines answer too. A choice
-the meet or a dead arm settles to one arm is that arm, and two arms
-written alike are one, so `len(1 & (1 | 3))` and `len(1 | 1)` are each
-`len(1)`:
+so one that still holds a choice once in normal form and read by value,
+`len(1 | 3)` or `len(type(1 | 3))`, is ill-formed whatever it meets, as
+both engines answer too. A choice the meet or a dead arm settles to one
+arm is that arm, two arms written alike are one, and a default is its
+value, by ruling 133, so `len(1 & (1 | 3))`, `len(1 | 1)`, and
+`len(*1)` are each `len(1)`:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
@@ -5879,7 +6071,7 @@ def Val.choiceLeft : Val → Bool
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
-def Val.sizeIll (c : Val) : Bool := (normalise c).choiceLeft
+def Val.sizeIll (c : Val) : Bool := (normalise c).operand.choiceLeft
 ```
 
 `illFormed` reads each size, and each of a meet's conjuncts as it reads
@@ -5892,8 +6084,8 @@ makes doesn't, so the verdict reads a required member that holds one as
 def Val.illFormed : Val → Bool
   | .nil => true
   | .len c => c.sizeIll
-  | .map fs spread _ => illFields fs || tmplClashSpread spread
-  | .list items spread _ => illItems items || tmplClashSpread spread
+  | .map fs spread _ => illFields fs || tmplClashSpread spread || (spread.map Val.metClash).getD false
+  | .list items spread _ => illItems items || tmplClashSpread spread || (spread.map Val.metClash).getD false
   | .or arms => clash arms || illArms arms
   | .pref _ x => x.illFormed
   | .meet a b => a.illFormed || b.illFormed
@@ -5909,8 +6101,8 @@ def Val.illFormed : Val → Bool
   | _ => false
 ```
 
-The check reads a spread's template for one thing only, a preference
-clash.
+The check reads a spread's template for two things. The first is a
+preference clash.
 `x: *1 | *2` is the schema's error, and ruling 90 reads the same
 disjunction as a template, `x: {&: *1 | *2}`, the same way: two
 defaults of the picked rank that disagree can give no member a default,
@@ -5961,6 +6153,36 @@ def Decls.unread (ds : Decls) (S : Val) : Bool :=
 Rows `tc0` on of `test/spec/def-path.tsv` hold both engines to each of
 these, and the rows of `test/spec/vet.tsv` under ruling 90 hold the
 shapes beside them.
+
+The second is a conflict two templates found as they met. Two
+templates at one bag that share no value, `a: [&: integer] & [&: string]`,
+make the schema's error whatever the data holds, as ruling 129 reads
+them with both engines. `meetSpread` marks the conflict with the rider
+`failed`, and `Val.metClash` reads the mark at the template's top:
+
+<!-- test: quote spec/Aontu/Meet.lean -->
+```lean
+/-- Whether a template carries a conflict the meet of two templates
+found (`meetSpread`): `failed` at its top, through meets, riders and
+links. -/
+def Val.metClash : Val → Bool
+  | .ride .failed _ _ => true
+  | .meet a b => a.metClash || b.metClash
+  | .ride _ v _ => v.metClash
+  | .link v _ => v.metClash
+  | _ => false
+```
+
+The mark stands only where two templates met. A template whose own
+terms conflict, `a: [&: 1 & 2]`, meets only an element, as in both
+engines, so a bag with none stands, and so does one a level down,
+`a: [&: [&: 1 & 2]] & [&: []]`, since a template inside counts only
+the mark. `meetSpread` leaves as written the two templates neither
+engine meets (`keepsTmpl`): one beside the `any` of a bare `close()`,
+and two written alike but for the order of a map's members and a
+meet's terms, which the canon both engines know a template by writes
+in order (`Val.sameCanon`). Rows `tm0` on of `test/spec/def-path.tsv` hold
+both engines to these.
 
 The schema is read, `Decls.readR`, as its expansion with its
 selections made, which step 16 comes to. `invalid` is a schema that
@@ -7086,11 +7308,14 @@ is no bag or a marked reading is a conflict. A `pack` is the open map
 of its template read for each member `Val.keyedMembers` reads, under the
 member's key, the instances of a repeated key met, and `nil` where the
 data is no bag or a list holds anything but a string. A `pack` with a key,
-`pack(d, t, k)`, puts each member's instance under the string `k` is
-read as at the place the instance would take under the member's own key
-or index (`Val.segMembers`), the template read under that string, the
-instances of a repeated string met, waits while any member's key waits,
-and is `nil` where a key is no string (task C2, rulings 5 to 8). An `emit` is the
+`pack(d, t, k)`, puts each member's instance under the string `k` is,
+read by value (`Val.text?`, ruling 133), at the place the instance would
+take under the member's own key or index (`Val.segMembers`), the
+template read under that string, the instances of a repeated string met,
+waits while any member's key waits, and for good where the data has a
+member and the key reads the output it makes through a relative path,
+which only such a key keeps, and is `nil` where a key is no string (task
+C2, rulings 5 to 8). An `emit` is the
 list of the pieces its table makes of each member of its selection, in
 the order `Val.members` reads them, its `match`es read for no member and
 its bodies for the member, each hole and each reference into the node
@@ -7127,11 +7352,15 @@ member's index or key below the call, and a `filter`'s condition where
 the member it tries lands, under its key or at the index it takes among
 those kept. A term read with no position keeps its keys as written, and
 a selection whose arms hold a key, a call or a generator whose arguments
-hold one, and a `filter` whose condition does stay as written too, so
-that a path copies them to be read where it lands, but a `relate`,
-whose value no argument decides. A size over a term
+hold one, and a `filter` whose condition does, or holds a relative path
+an `emit`'s table keeps (`Val.holdsUp`), stay as written
+too, so that a path copies them to be read where it lands, but a
+`relate`, whose value no argument decides. A size over a term
 outside `len`'s domain (`Val.unsized`) is the atom that admits nothing,
 as a bound over one is (`bndOf`), so that both refuse at the meet. A
+size and the count of `nof` and of `contains` read by value
+(`Decls.byValue`), and are `nil` where they still hold a choice
+(`Decls.choiceArg`), as both ports refuse one (ruling 133). A
 trial both ports build as they read it is `nil` where an argument they
 read then holds a conflict anywhere (`Decls.clashes`): a size, `must`'s
 condition and the count of `nof` and of `contains`; and so are a
@@ -7165,7 +7394,7 @@ def resolveD (ds : Decls) (b : Option Val) (here : Option (List Step)) : Val →
   | .filter s c =>
     let s' := resolveD ds b here s
     if ds.clashes s' then .nil else
-    if here.isNone && c.holdsKey then .filter s' c else
+    if here.isNone && (c.holdsKey || c.holdsUp) then .filter s' c else
     if ds.filterWaits s' then
       if (normaliseD ds s').isAbsent then .absent else if (normaliseD ds s').dead then .nil
       else .filter s' (resolveD ds none none c)
@@ -7173,20 +7402,20 @@ def resolveD (ds : Decls) (b : Option Val) (here : Option (List Step)) : Val →
     match (normaliseD ds s').unride with
     | .map fs _ _ => (Val.map ((filterFields ds fs).filterMap fun m =>
         if filterTakes ds (ds.tried (stepped here (.seg (.key m.1)))
-            (resolveD ds (some m.2) (stepped here (.seg (.key m.1))) c)) m.2
+            (resolveD ds (some (Val.bindIn b m.2)) (stepped here (.seg (.key m.1))) c)) m.2
         then some (m.1, false, m.2) else none) none false).rideMoves s'.moves
     | .list items _ _ => (Val.list (keptTerms (fun i v =>
         filterTakes ds (ds.tried (stepped here (.seg (.idx i)))
-          (resolveD ds (some v) (stepped here (.seg (.idx i))) c)) v) 0 (filterItems items))
+          (resolveD ds (some (Val.bindIn b v)) (stepped here (.seg (.idx i))) c)) v) 0 (filterItems items))
         none false).rideMoves s'.moves
     | _ =>
     match genD ds s' with
     | some (.map fs) => (keptFields (normaliseD ds s').unride (fs.filter fun m =>
         checkR ds (ds.ownLengths (ds.tried (stepped here (.seg (.key m.1)))
-          (resolveD ds (some m.2.term) (stepped here (.seg (.key m.1))) c))) m.2)).rideMoves s'.moves
+          (resolveD ds (some (Val.bindIn b m.2.term)) (stepped here (.seg (.key m.1))) c))) m.2)).rideMoves s'.moves
     | some (.list xs) => (keptElems (normaliseD ds s').unride (fun i x =>
         checkR ds (ds.ownLengths (ds.tried (stepped here (.seg (.idx i)))
-          (resolveD ds (some x.term) (stepped here (.seg (.idx i))) c))) x) xs).rideMoves s'.moves
+          (resolveD ds (some (Val.bindIn b x.term)) (stepped here (.seg (.idx i))) c))) x) xs).rideMoves s'.moves
     | some _ => .nil
     | none => .filter s' (resolveD ds none none c)
 ```
@@ -7342,7 +7571,8 @@ def Decls.clashes (ds : Decls) (v : Val) : Bool := ((normaliseD ds v).staged ds)
   | .nof n cs =>
     if ds.clashes (resolveD ds b here n) then .nil
     else waitOr here (resolveD ds b here n :: (resolveItems ds b here cs).map (ds.tried here))
-      (.nof (resolveD ds b here n) ((resolveItems ds b here cs).map (ds.tried here)))
+      (if ds.choiceArg (resolveD ds b here n) then .nil
+       else .nof (ds.byValue (resolveD ds b here n)) ((resolveItems ds b here cs).map (ds.tried here)))
   | .must c m =>
     if ds.clashes (resolveD ds b here c) then .nil
     else waitOr here [resolveD ds b here c] (.must (resolveD ds b here c) m)
@@ -7354,12 +7584,34 @@ def Decls.clashes (ds : Decls) (v : Val) : Bool := ((normaliseD ds v).staged ds)
   | .contains c n =>
     if ds.clashes (resolveD ds b here n) then .nil
     else waitOr here [ds.tried here (resolveD ds b here c), resolveD ds b here n]
-      (.contains (ds.tried here (resolveD ds b here c)) (resolveD ds b here n))
+      (if ds.choiceArg (resolveD ds b here n) then .nil
+       else .contains (ds.tried here (resolveD ds b here c)) (ds.byValue (resolveD ds b here n)))
 ```
 
 `waitOr` holds a `nof`, a `must`, a `when` or a `contains` whose argument
 still waits for an operand, and a `rest` and a `len` the same way, which
 the section on `+` below covers.
+
+A size and the count of `nof` and of `contains` read by value, by ruling
+133, as an operand of `+` does, so `len(*2)` admits a length of two and
+no other, and so does `len($.n)` over `n: *2`. One that still holds a
+choice read so is `nil`, as both engines refuse `len(*2 | integer)`.
+The meet takes a size into a literal beside it, so
+`"ab" & len(*2 | integer)` leaves no size in normal form for
+`Val.illFormed` to read, and the refusal falls here instead. A term that
+holds no choice stays as it stands, so a count such as `min(1)` is the
+constraint it was:
+
+<!-- test: quote spec/Aontu/Verdict.lean -->
+```lean
+def Decls.choiceArg (ds : Decls) (c : Val) : Bool := (normaliseD ds c).operand.choiceLeft
+```
+
+<!-- test: quote spec/Aontu/Verdict.lean -->
+```lean
+def Decls.byValue (ds : Decls) (c : Val) : Val :=
+  if (normaliseD ds c).choiceLeft then (normaliseD ds c).operand else c
+```
 
 Below the top of `must`'s condition a written `nil` stands as it does
 anywhere, so `must({b?: nil}, "m")` admits `{"x": 1}` and refuses
@@ -7386,15 +7638,13 @@ there for its flow to read:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
-    | f, args =>
-      if here.isNone && keyItems (resolveItems ds b here args) && f != .relate then
-        .call f (resolveItems ds b here args)
-      else if (resolveItems ds b here args).any (fun a => (normaliseD ds a).isAbsent) then .absent
-      else if (resolveItems ds b here args).any (·.pending ds) then .call f (resolveItems ds b here args)
-      else if (resolveItems ds b here args).any ds.argClashes then .nil
-      else if f.holdsArg then callTerm ds f (ds.argArms f (resolveItems ds b here args))
-      else (callTerm ds f (ds.argArms f (resolveItems ds b here args))).rideMoves
-        ((resolveItems ds b here args).flatMap Val.moves)
+def callRest (ds : Decls) (here : Option (List Step)) (f : Fn) (rs : List Val) : Val :=
+  if here.isNone && keyItems rs && f != .relate then .call f rs
+  else if rs.any (fun a => (normaliseD ds a).isAbsent) then .absent
+  else if rs.any (·.pending ds) then .call f rs
+  else if rs.any ds.argClashes then .nil
+  else if f.holdsArg then callTerm ds f (ds.argArms f rs)
+  else (callTerm ds f (ds.argArms f rs)).rideMoves (rs.flatMap Val.moves)
 ```
 
 A call whose argument holds an output annotation and a conflict is
@@ -7404,8 +7654,11 @@ reading of a choice settled to one arm, for a call that reads values.
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
 /-- How a document reads: its term expanded and filled, with its
-selections made and each key placed, the document standing at the top. -/
-def Decls.readR (ds : Decls) (S : Val) : Val := resolveD ds none (some []) (ds.read S).filled
+selections made and each key placed, the document standing at the top,
+and the directives on its places read again (`Val.directed`), so that a
+bare `close()` seals what a call makes at its place (ruling 121), and
+one a call's template writes seals where the template lands. -/
+def Decls.readR (ds : Decls) (S : Val) : Val := (resolveD ds none (some []) (ds.read S).filled).directed
 ```
 
 Step 14's `Vet` reads the schema so, and three theorems say what the
@@ -7441,9 +7694,9 @@ theorem resolveD_filter_list {ds : Decls} {b : Option Val} {pos : List Step} {s 
     resolveD ds b (some pos) (.filter s c) =
       (Val.list (keptTerms (fun i v =>
         filterTakes ds (ds.tried (stepped (some pos) (.seg (.idx i)))
-          (resolveD ds (some v) (stepped (some pos) (.seg (.idx i))) c)) v) 0 (filterItems items))
+          (resolveD ds (some (Val.bindIn b v)) (stepped (some pos) (.seg (.idx i))) c)) v) 0 (filterItems items))
         none false).rideMoves (resolveD ds b (some pos) s).moves := by
-  rw [resolveD.eq_def]
+  rw [resolveD.eq_2]
   simp only [Option.isNone_some, Bool.false_and, Bool.false_eq_true, ite_false, hc, hw, hl]
 ```
 
@@ -7496,13 +7749,14 @@ cases step 15 lists.
 
 `Admits` is a statement, so Lean can't run it. Running needs an
 algorithm, and `spec/Aontu/Check.lean` holds one, for every term that
-reads no alias, no path, no pattern and no format:
+reads no alias, no path, no pattern and no format but a scalar type's:
 
 <!-- test: quote spec/Aontu/Check.lean -->
 ```lean
 /-- The values `check` decides: those that read no alias, no path, no
-pattern and no format, so that what they admit depends on no
-declaration, no root, and no predicate of the host's. -/
+pattern and no format but a scalar type's, so that what they admit
+depends on no declaration, no root, and no predicate of the host's but
+a grammar's. -/
 inductive Val.Checkable : Val → Prop
   | integer : Checkable .integer
   | float : Checkable .float
@@ -7515,6 +7769,7 @@ inductive Val.Checkable : Val → Prop
   | mapKind : Checkable .mapKind
   | listKind : Checkable .listKind
   | pathKind : Checkable .pathKind
+  | typedKind {t : ScalarType} : Checkable (.typedKind t)
   | lit {s : Scalar} : Checkable (.lit s)
   | addr {a : Addr} : Checkable (.addr a)
   | min {b : Bound} : Checkable (.min b)
@@ -7525,6 +7780,7 @@ inductive Val.Checkable : Val → Prop
   | mulof {d : Number} : Checkable (.mulof d)
   | len {c : Val} : Checkable c → Checkable (.len c)
   | unique {k : Option String} : Checkable (.unique k)
+  | formatTyped {g : String} {t : ScalarType} : ScalarType.named? g = some t → Checkable (.format g)
   | grammar {g : String} : Checkable (.grammar g)
   | any : Checkable .any
   | absent : Checkable .absent
@@ -7543,7 +7799,9 @@ inductive Val.Checkable : Val → Prop
 ```
 
 A pattern's predicate is opaque, so no algorithm can run it, and `re`
-and `format` are outside the checker's reach as an alias is.
+and `format` are outside the checker's reach as an alias is. The
+format a scalar type's name names is the exception: it reads the type's
+grammar, `Host.scalar`, which answers `true` or `false`.
 
 `check` returns `true` or `false`, where `Judge` is a statement. It
 is `checkWith` with a hook that answers `false` for every name, and no
@@ -7685,7 +7943,7 @@ c9626	verdict	v: (number) & (mulof(1))	v: 0d9007199254740993	{"verdict":"valid"}
 
 A second fragment, written by `lake exe oracle bounds`, takes the
 bounds of step 4: each alone, each under a key, and eight of them met
-pairwise, 115 terms against 30 values, as the 3,450 rows of
+pairwise, 115 terms against 30 values, as the first 3,450 rows of
 [`test/spec/def-bounds.tsv`](../test/spec/def-bounds.tsv):
 
 <!-- test: quote spec/Oracle/Bounds.lean -->
@@ -7752,14 +8010,14 @@ def HookOk (unfold : String → Data → Bool) (env : Env) (root : Data) (v : Va
 ```
 
 With such a hook the checker judges every value that reads no path,
-no pattern and no format, names included, as the definition does, and
-`check_iff` is the case of the hook that answers `false` for every
-name:
+no pattern and no format but a scalar type's, names included, as the
+definition does, and `check_iff` is the case of the hook that answers
+`false` for every name:
 
 <!-- test: quote spec/Aontu/Check.lean -->
 ```lean
 /-- The values the checker decides, given a hook for the names: those
-that read no path, no pattern and no format. -/
+that read no path, no pattern and no format but a scalar type's. -/
 inductive Val.CheckableA : Val → Prop
 ```
 
@@ -8372,8 +8630,8 @@ def bndOf (ds : Decls) (b : Bnd) (args : List Val) : Made :=
   let ws := match b, args.map fun a => (normaliseD ds a).unride with
     | .neq, [.list (x :: xs) _ _] => (x :: xs).map (normaliseD ds)
     | _, _ => args.map (normaliseD ds)
-  let ns := ws.map fun w => w.unride.soleArm
-  if ws.any Val.choiceLeft then .refused else
+  let ns := ws.map fun w => w.operand.soleArm
+  if ws.any (fun w => w.operand.choiceLeft) then .refused else
   if ws.any Val.isVoid || ns.any Val.noEnd then .made .nothing else
   match ns.mapM Val.boundEnd?, b with
   | none, _ => .waits
@@ -8394,12 +8652,12 @@ written `nil`, so `min(nil)` and `neq(nil, 2)` refuse `1`, as
 `len(nil)` does (rows `nl132` on of `test/spec/def-path.tsv`). `bndOf`
 reads that before the riders come off, since without its rider a
 written `nil` is the `nil` a conflict makes, which names nothing yet:
-a bound over `1 & 2` waits, and is an error. A choice
-still to make, a disjunction or a
-preference, is no argument at all: the bound is refused, and the
-document is an error whatever the bound meets, as a size that holds
-one is. `bndOf` asks `Val.choiceLeft`, as a size does, so a choice the
-meet or a dead arm settles to one arm is that arm (`Val.soleArm`):
+a bound over `1 & 2` waits, and is an error. `bndOf` reads each argument by value (`Val.operand`), as a size does,
+by ruling 133, so a default is its value: over `lo: *2`, `min($.lo)` is
+`min(2)`. A choice still to make, whose arms hold more than one value,
+is no argument at all: the bound is refused, and the document is an
+error whatever the bound meets, as a size that holds one is. A choice
+the meet or a dead arm settles to one arm is that arm (`Val.soleArm`):
 `min(1 | (1 & 2))` is `min(1)`, and so is `min(nil | 1)`, since a
 written `nil` holds no value, as ruling 55 reads it. Rows `nl159` and
 `bd174` on hold both. The atom that admits nothing is `Val.nothing`. It
@@ -8604,6 +8862,12 @@ beside the parent type of the two, so a call reads `1`. Rows from po0
 and from ov0 on of `test/spec/def-path.tsv` hold these, and both
 engines answer every one as the definition does.
 
+The calls on text read an argument the same way. `Val.text?` is the
+string a term is under `Val.operand`, so `upper($.p)` over `p: *"a"` is
+`"A"`. Over a written `*"a" | string` it's an error, as for a call on
+numbers: both refuse a choice, where `+` waits for one. Rows from tv0
+on of the same file hold each argument of each such call.
+
 An address under `+` is the text that spells it, so it joins as a
 string does. Write `join.aontu`:
 
@@ -8626,13 +8890,14 @@ $ aontu join.aontu
 ```
 
 `plusOf` reads each operand through `Val.plusOperand`, which is where
-the address turns to text:
+an address, or a value of a scalar type, turns to text:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
 def Val.plusOperand (v : Val) : Val :=
   match v.operand with
   | .addr a => .lit (.str a.text)
+  | .lit (.typed _ s) => .lit (.str s)
   | w => w
 ```
 
@@ -8832,8 +9097,9 @@ $ aontu pick.aontu
 }
 ```
 
-A projector is a string or an integer, read through its riders. It
-names a key in a map member, an integer by its digits, so
+A projector is a string or an integer, read as a call reads its
+argument, so a default projector is its value. It names a key in a map
+member, an integer by its digits, so
 `pick([{"0": 5}], 0)` is `[5]`. It names an index in a list member, a
 string by its digits after one optional sign, which is why `b` reads
 index 1:
@@ -9341,7 +9607,9 @@ a reference copies with, and opens every map and list in it:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
-  | .copy, [x] => (normaliseD ds x).unmark.unseal
+  | .copy =>
+    match args with
+    | [x] => (normaliseD ds x).unmark.unseal
 ```
 
 The rows are cp0 on, in `test/spec/def-path.tsv`, and both engines
@@ -9468,23 +9736,29 @@ $ aontu each.aontu
 ```
 
 `resolveD` reads every term for a member, `b`, which a hole reads as,
-and an `each` reads its template once for each member of its data:
+and reads a call by `resolveCall`, where an `each` reads its template
+once for each member of its data, the member bound inside the members
+of the generators around it (`Val.bindIn`), so that `outer(n)` reads
+the one `n` levels out:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
-    | .each, [d, t] =>
+  | .each =>
+    match args with
+    | [d, t] =>
       if here.isNone && (resolveD ds b here d).holdsKey then .call .each [resolveD ds b here d, t] else
       match (normaliseD ds (resolveD ds b here d)).armRead.members ds with
       | some ms =>
-        if (ms.zipIdx.map fun m => resolveD ds (some m.1) (stepped here (.seg (.idx m.2))) t).any
+        if (ms.zipIdx.map fun m => resolveD ds (some (Val.bindIn b m.1)) (stepped here (.seg (.idx m.2))) t).any
             (fun e => (normaliseD ds e).marked && ds.markClashes none e) then .nil else
-        (Val.list ((ms.zipIdx.map fun m => resolveD ds (some m.1) (stepped here (.seg (.idx m.2))) t).filter
+        (Val.list ((ms.zipIdx.map fun m => resolveD ds (some (Val.bindIn b m.1)) (stepped here (.seg (.idx m.2))) t).filter
           fun e => !(normaliseD ds e).isAbsent && !(normaliseD ds e).marked) none false).rideMoves
           (resolveD ds b here d).moves
       | none =>
         if (normaliseD ds (resolveD ds b here d)).isAbsent then .absent
         else if (resolveD ds b here d).pending ds then .call .each [resolveD ds b here d, t]
         else .nil
+    | _ => callRest ds here f (rs ())
 ```
 
 So the template replaces the member, unless the template names the
@@ -9503,11 +9777,14 @@ own hole, as inside a template:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
-    | .apply, [v, f] =>
+  | .apply =>
+    match args with
+    | [v, f] =>
       if here.isNone && (resolveD ds b here v).holdsKey then .call .apply [resolveD ds b here v, f] else
       if (normaliseD ds (resolveD ds b here v)).isAbsent then .absent
       else if (resolveD ds b here v).pending ds then .call .apply [resolveD ds b here v, f]
-      else resolveD ds (some (normaliseD ds (resolveD ds b here v))) here f
+      else resolveD ds (some (Val.bindIn b (normaliseD ds (resolveD ds b here v)))) here f
+    | _ => callRest ds here f (rs ())
 ```
 
 Rows ap0 on of `test/spec/def-call.tsv` hold it, and both engines
@@ -9575,6 +9852,7 @@ those bind:
 ```lean
 def Val.freeHole (h : String → Bool) : Val → Bool
   | .hole => true
+  | .call .outer args => levelOf args == some 0
   | .alias n => h n
   | .call .each (d :: ts) | .call .pack (d :: ts) | .call .apply (d :: ts) => d.freeHole h || tmplItems h ts
   | .call .emit [d, .alias _] => d.freeHole h
@@ -9603,7 +9881,9 @@ and the schema doesn't stand where the document holds either:
 ```lean
 def Decls.illFormedR (ds : Decls) (S : Val) : Bool :=
   ds.identMisplaced S || ds.bodyIll || S.miscounts || ds.any (·.2.miscounts) ||
+    S.badIndex || ds.any (·.2.badIndex) ||
     S.freeHole (fun n => ds.holeNames.contains n) ||
+    S.outerFree (fun n => ds.outerNames.contains n) false 0 ||
     ((normaliseD ds (ds.readR S)).staged ds).illFormed
 ```
 
@@ -9698,16 +9978,18 @@ $ aontu pack.aontu
 }
 ```
 
-`resolveD` reads a `pack` as it reads an `each`, its template once for
+`resolveCall` reads a `pack` as it reads an `each`, its template once for
 each member, but into an open map:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
-    | .pack, [d, t] =>
+  | .pack =>
+    match args with
+    | [d, t] =>
       if here.isNone && (resolveD ds b here d).holdsKey then .call .pack [resolveD ds b here d, t] else
       match (normaliseD ds (resolveD ds b here d)).armRead.keyedMembers ds with
       | some ms =>
-        (Val.map ((mergeKeys [] (ms.map fun m => (m.1, resolveD ds (some m.2) (stepped here (.seg (.key m.1))) t))).map
+        (Val.map ((mergeKeys [] (ms.map fun m => (m.1, resolveD ds (some (Val.bindIn b m.2)) (stepped here (.seg (.key m.1))) t))).map
           fun m => (m.1, false, m.2)) none false).rideMoves (resolveD ds b here d).moves
       | none =>
         if (normaliseD ds (resolveD ds b here d)).isAbsent then .absent
@@ -9866,12 +10148,15 @@ and the verdict reads the document with each key placed:
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
 /-- How a document reads: its term expanded and filled, with its
-selections made and each key placed, the document standing at the top. -/
-def Decls.readR (ds : Decls) (S : Val) : Val := resolveD ds none (some []) (ds.read S).filled
+selections made and each key placed, the document standing at the top,
+and the directives on its places read again (`Val.directed`), so that a
+bare `close()` seals what a call makes at its place (ruling 121), and
+one a call's template writes seals where the template lands. -/
+def Decls.readR (ds : Decls) (S : Val) : Val := (resolveD ds none (some []) (ds.read S).filled).directed
 
 /-- How a document reads with its keys as written: the root its paths
 read, so that a key a path reaches reads where the path lands. -/
-def Decls.readU (ds : Decls) (S : Val) : Val := resolveD ds none none (ds.read S).filled
+def Decls.readU (ds : Decls) (S : Val) : Val := (resolveD ds none none (ds.read S).filled).directed
 ```
 
 A literal meets an unplaced key as a pair, as it meets a call the
@@ -10165,8 +10450,9 @@ incomplete. A trial reads it alike, so
 `path($.a) & must(len(5))` is incomplete, where step 14 reads a trial's
 refusal of a map or a list at generation as `invalid`: the schema
 writes the address, so no data can be at fault. Rows from ks0 on of
-`test/spec/def-gen.tsv` and `test/spec/def-verdict.tsv` hold the
-addresses that pass, and both engines answer every one as the
+`test/spec/def-gen.tsv` and `test/spec/def-verdict.tsv` hold
+addresses that pass and addresses a constraint or a trial refuses, in
+every order of the meets, and both engines answer every one as the
 definition does.
 
 The order follows the spellings. Every address spells with `$` or `.`
@@ -10180,12 +10466,11 @@ pattern that matches an address's spelling, which is
 of `test/spec/def-subsume.tsv` hold nine string bounds under each, and
 both engines answer every one as the definition does.
 
-Both engines read the one address the value spells when the two meet,
-so where it doesn't pass they refuse it, and their answer depends on
-the order of the meets: `above("$.a") & path($.a) & path($.a.b)`
-refuses, while `path($.a.b) & path($.a) & above("$.a")` is `"$.a.b"`,
-which #474 tracks. They answer `invalid` for a trial that refuses the
-address, and no row holds an address a constraint or a trial refuses.
+Both engines hold such a constraint on the path value until it
+generates, so `above("$.a") & path($.a) & path($.a.b)` is `"$.a.b"`, as
+`path($.a.b) & path($.a) & above("$.a")` is. Until then the value has
+no text in either engine, as the meet has none here: `+` and `join`
+wait on it, so `(path($.a) & len(3)) + "/n"` is incomplete.
 `neq` takes path values as its ends, rather than reading a spelling,
 which the definition doesn't hold yet. It holds `path($."a.b")` as one
 step, a key with a dot in it, where both engines split it into two,
@@ -10203,12 +10488,12 @@ none where it fails. The two calls read them:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
-/-- What `abnf` makes of a string: the string itself, a grammar's
-source, where the host's compiler compiles it, and refused where it
-doesn't, as for any other scalar and a container; waiting for anything
-else. -/
+/-- What `abnf` makes of a string, read as a call reads its argument:
+the string itself, a grammar's source, where the host's compiler
+compiles it, and refused where it doesn't, as for any other scalar and
+a container; waiting for anything else. -/
 def abnfOf (ds : Decls) (g : Val) : Made :=
-  match (normaliseD ds g).unride with
+  match (normaliseD ds g).operand with
   | .lit (.str t) => if host.compiles t then .made (.lit (.str t)) else .refused
   | .lit _ | .map _ _ _ | .list _ _ _ => .refused
   | _ => .waits
@@ -10219,9 +10504,9 @@ with a string, the tree the host's parser builds, as data, and refused
 where the string is empty or the grammar doesn't read it. A scalar that
 isn't a string and a container are refused, and anything else waits. -/
 def parseOf (ds : Decls) (g : Val) (v : Option Val) : Made :=
-  match (normaliseD ds g).unride with
+  match (normaliseD ds g).operand with
   | .lit (.str t) =>
-    match v.map fun v => (normaliseD ds v).unride with
+    match v.map fun v => (normaliseD ds v).operand with
     | none => .made (.grammar t)
     | some (.lit (.str s)) =>
       if s = "" then .refused else
@@ -10765,13 +11050,18 @@ link's target, from where the link stands, as a relative path climbs:
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
 def Addr.from (a : Addr) (pos : List Seg) : Option (List Seg) :=
-  if a.up = 0 then some (a.steps.map .key)
-  else if a.up ≤ pos.length then some (pos.take (pos.length - a.up) ++ a.steps.map .key)
-  else none
+  match a.up, a.steps with
+  | n + 1, "$" :: ks => climb pos n (ks.map .key)
+  | _, _ =>
+    if a.up = 0 then some (a.steps.map .key)
+    else if a.up ≤ pos.length then some (pos.take (pos.length - a.up) ++ a.steps.map .key)
+    else none
 ```
 
 So `..auth` written at `s.billing.dep` names `s.auth`, and `...a`
-written at `b` climbs past the top, an `error`. The template meets the
+written at `b` climbs past the top, an `error`. A `$` address written
+in a source included below the root, which reads before it lands as a
+climb to the source's root (`rootAddr`), names from that root. The template meets the
 target with its marks cleared, as a reference copies a value, so
 `relate(type({ k:1 }))` makes the target `{ k:1 }`, not a type.
 
@@ -11186,8 +11476,13 @@ the atom:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
-  | .acyclic, [] => .ride .acyclic .absent []
-  | .inverse, [k] => inverseOf k
+  | .acyclic =>
+    match args with
+    | [] => .ride .acyclic .absent []
+    | _ => restTerm ds f args
+  | .inverse =>
+    match args with
+    | [k] => inverseOf (normaliseD ds k).operand
 ```
 
 Absence is the unit of the meet, as step 33 showed, so the atom rides
@@ -11195,7 +11490,8 @@ whatever it meets and changes nothing in it: the relation's value
 here, an integer in `acyclic() & 1`, a map a path reads through. An
 atom alone is absence still, so `d: acyclic()` generates no member at
 `d` and admits whatever the data gives there. An `inverse` takes a name,
-and anything else is `nil`, the schema's error:
+read as a call reads its argument, so a default name is its value, and
+anything else is `nil`, the schema's error:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
@@ -11347,7 +11643,7 @@ member there is, wherever it lands, where it reads its member's place:
 def Val.perMember : Val → Bool
   | .path (.up _ :: _) => true
   | .path _ => false
-  | s => !s.paths.isEmpty || s.holdsKey
+  | s => !s.paths.isEmpty || s.holdsKey || s.holds Val.isRootAddr
 ```
 
 At each position of the tree, each such spread that lands there, as
@@ -11379,8 +11675,8 @@ whether or not anything uses `%H`, as both engines read it, while
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
-def Decls.ownRead (ds : Decls) (d : String × Val) : Val :=
-  ds.membersRead (ds.armsRead (ds.ownRoot d) [.own d.1] [] d.2) (ds.ownRoot d) [.own d.1]
+def Decls.ownRead (ds : Decls) (W : Option Decls) (d : String × Val) : Val :=
+  ds.membersRead (ds.armsRead W (ds.ownRoot d) [.own d.1] [] d.2) (ds.ownRoot d) [.own d.1]
 ```
 
 The tree is the schema's own for the error class, and the one the data
@@ -11388,19 +11684,21 @@ reads in for the others, as step 9's `VetP` reads them. The definition
 reads each with the document's links read first, so that it holds the
 members a link's template makes, and with each template blanked, its
 relative paths and `key()`s read as `any`, so that it holds what an
-absolute path in a template names, the same at every member:
+absolute path in a template names, the same at every member.
+`Decls.preparedFrom` reads the document from there: `L` is the document
+with its links read, `root` is that tree, and `W` holds the
+declarations the definition reads the document's selections under,
+which this step comes to below:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
-def Decls.prepared (ds : Decls) (S : Val) (rl r : Decls → Val → List Val) (oj : Option Data := none) :
-    Decls × Val :=
-  let L := ds.linked S rl oj
-  let root := ds.spreadRoot S rl r oj
+def Decls.preparedFrom (ds : Decls) (r : Decls → Val → List Val) (root : Val) (W : Option Decls)
+    (L : Decls × Val) : Decls × Val :=
   let isBody (n : String) : Bool := ds.withRel.any (·.1 == n)
   let places := L.1.usePlaces L.2
   let orNames := (L.1.filter fun d => !isBody d.1 && !(d.2.armNodes []).isEmpty).map (·.1)
   let T := L.2.unfoldAt orNames.contains fun n => expandF L.1 1 (.alias n)
-  let P := (L.1.membersRead (L.1.armsRead root [] [] T) root []).distributed
+  let P := (L.1.membersRead (L.1.armsRead W root [] [] T) root []).distributed
   let ns := P.armNodes []
   let armRoot (n : List ℕ × List Seg × Val) (a : Val) : Val := L.1.treeAt r (P.chooseAt n.1 a) n.2.1
   let reached := L.1.reached T root ++ L.1.armsReached root [] T ++
@@ -11411,13 +11709,13 @@ def Decls.prepared (ds : Decls) (S : Val) (rl r : Decls → Val → List Val) (o
     ns.flatMap fun n => n.2.2.nodeArms.flatMap fun a =>
       L.1.reached a.2 (armRoot n a.2) ++ L.1.armsReached (armRoot n a.2) [] a.2
   let ds' : Decls := L.1.map fun d =>
-    (d.1, if isBody d.1 then (L.1.ownRead d).distributed
-      else if reached.contains d.1 then (L.1.copyArms root places d).neutral
+    (d.1, if isBody d.1 then (L.1.ownRead W d).distributed
+      else if reached.contains d.1 then (L.1.copyArms W root places d).neutral
       else if d.2.relTable then d.2.neutral else d.2)
   let armUses := (List.range L.1.length).foldl
     (fun acc _ => acc ++ (L.1.filter fun d => acc.contains d.1).flatMap (·.2.refs))
     (ns.flatMap fun n => n.2.2.nodeArms.flatMap (·.2.refs))
-  L.1.readArms ds' r P ns armRoot isBody (armUses ++ orNames)
+  L.1.readArms W ds' r P ns armRoot isBody (armUses ++ orNames)
 ```
 
 A declaration's own such templates admit any member wherever the
@@ -11433,20 +11731,138 @@ it reads its member's place at each member the tree holds there, and
 the tree, read with its selections made, holds the members of the
 result the selection takes. With `kind: "web"`, `hosts:
 match($.kind, "web", {&: {url: .name}}, "db", null)` reads each host's
-`url` as its own `name`, as both engines do. The definition reads each
-result at those members, the ones a result the selection doesn't take
-never meets. A body at its own place reads its selections there, and a copy
-reads them where the document uses it, so `%H = match(...)` used at
-`hosts` reads the same:
+`url` as its own `name`, as both engines do. A body at its own place
+reads its selections there, and a copy reads them where the document
+uses it, so `%H = match(...)` used at `hosts` reads the same.
+
+A result the selection doesn't take makes no member and no instance, so
+nothing reads a template in it. `x: match(1, 2, each([1], {v: .b}),
+[{}])` is `valid` in both engines, though `x.0` holds no `b`: nothing
+makes the `each`, so nothing reads its `.b`. The definition finds the
+result a selection takes by reading the selection with each result
+replaced by its place among the arms (`markArms`), so that the reading
+that makes the selection names the result:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
-def Decls.arPairs (ds : Decls) (root : Val) (base pos : List Seg) : List (Val × Val) → List (Val × Val)
-  | [] => []
-  | (p, r) :: ps =>
-    (p, ds.membersRead (ds.armsRead root base pos r) ((root.at pos).getD .any) (base ++ pos)) ::
-      ds.arPairs root base pos ps
+def Decls.taken (W : Decls) (s : Val) (arms : List (Val × Val)) (d : Option Val) : Option ℕ :=
+  match (W.readU
+    (Val.select s (markArms 0 arms) (d.map fun _ => .lit (.str (toString arms.length)))).named).unwrap with
+  | .lit (.str m) => m.toNat?
+  | _ => none
 ```
+
+The selection reads under declarations that hold each path of the
+document as a name, read from the document's roots with each template
+blanked, as the tree is:
+
+<!-- test: quote spec/Aontu/Paths.lean -->
+```lean
+def Decls.takers (ds : Decls) (S : Val) (rl : Decls → Val → List Val) (L : Decls × Val) : Option Decls :=
+  if ds.selects S && L.1.holdsTemplate L.2 then
+    some (Decls.withPathsFrom (L.1.map fun d => (d.1, d.2.opened)) L.2.opened
+      (rl (L.1.map fun d => (d.1, d.2.opened)) L.2.opened)).1.callsMade
+  else none
+```
+
+So a scrutinee written as a path reads what the schema holds there, or
+the data. Where that reading takes no result yet, since the scrutinee waits
+on the data, the definition leaves no result unread. A document that
+writes no selection, or holds no template for a result to leave unread,
+needs none of this, and reads as it's linked:
+
+<!-- test: quote spec/Aontu/Paths.lean -->
+```lean
+def Decls.prepared (ds : Decls) (S : Val) (rl r : Decls → Val → List Val) (oj : Option Data := none) :
+    Decls × Val :=
+  let L := ds.linked S rl oj
+  match ds.takers S rl L with
+  | none => ds.preparedFrom r (ds.spreadRoot S rl r oj) none L
+  | some W => ds.preparedFrom r (ds.spreadRoot S rl r oj) (some W) (L.1.readTaken L.2 W)
+```
+
+A result not taken reads with each generator's template unread
+(`Val.untakenAt`): in the template of an `each` or a `pack`, a relative
+path reads as `any` at any depth, since only a template keeps a
+relative path as written and nothing makes an instance to read it. In
+`utArgs`, `tmpl` says whether the term already stands in such a
+template, and `gen` whether the call is an `each` or a `pack`, whose
+second argument is its template:
+
+<!-- test: quote spec/Aontu/Paths.lean -->
+```lean
+def utArgs (tmpl gen : Bool) : List Val → List Val
+  | [] => []
+  | [d] => [d.untakenAt tmpl]
+  | d :: t :: ks => d.untakenAt tmpl :: t.untakenAt (tmpl || gen) :: utItems tmpl ks
+```
+
+The definition leaves a spread whose template reads its member's place
+to admit any value, in a generator's template or out of one:
+
+<!-- test: quote spec/Aontu/Paths.lean -->
+```lean
+def utMember (tmpl : Bool) : Option Val → Option Val
+  | none => none
+  | some s => some (if s.perMember then .any else s.untakenAt tmpl)
+```
+
+Every other path in the result stays as written, and still has to name
+something. So `x: each([1], match(1, 2, {a: .d}, {a: 1}))` is an
+`error`, as it was: the selection stands in a template, each instance
+holds the result not taken to its paths, and `.d` names nothing at
+`x.0`.
+
+The reading of a selection's results at the tree's members takes the
+result taken alone, and every result where the selection takes none
+yet:
+
+<!-- test: quote spec/Aontu/Paths.lean -->
+```lean
+def Decls.arPairs (ds : Decls) (W : Option Decls) (root : Val) (base pos : List Seg) (t : Option ℕ) :
+    ℕ → List (Val × Val) → List (Val × Val)
+  | _, [] => []
+  | i, (p, r) :: ps =>
+    (p, if t.all (· == i) then
+        ds.membersRead (ds.armsRead W root base pos r) ((root.at pos).getD .any) (base ++ pos)
+      else r.untaken) :: ds.arPairs W root base pos t (i + 1) ps
+```
+
+So `x: match(1, 2, {&: {v: .b}}, {q: {}})` is `valid` too, where `x.q`
+holds no `b`, and `x: match(1, 1, each([1], {v: .b}), 3)` is an
+`error`, since the result taken makes its instance, whose `.b` names
+nothing. An absolute path in a generator's template still has to name
+something in a result not taken, as it does anywhere:
+`x: match(1, 2, each([1], {v: $.zz}), [{}])` is an `error`. Beside
+`k: integer`, `x: match($.k, 1, each([1], {v: .b}), [{}])` waits for
+the data: over `k: 2` it's `valid`, and over `k: 1` the data takes the
+first result, whose `.b` names nothing, so the data is `invalid`. Both
+engines answer the same, and rows `us0` on and `ut0` on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold all three.
+
+Ruling 125 reads a disjunction in a result as one at a member.
+`Val.orNodes` lists the disjunctions in each result of a selection, and
+in its default, with the member's, so an arm whose path names nothing
+drops out there too:
+
+<!-- test: quote spec/Aontu/Paths.lean -->
+```lean
+def onResults (pos : List Seg) (addr : List ℕ) : ℕ → List (Val × Val) → List (List ℕ × List Seg × Val)
+  | _, [] => []
+  | j, (_, r) :: ps => r.orNodes pos (addr ++ [j]) false ++ onResults pos addr (j + 1) ps
+```
+
+Its `false` leaves out each lone preference in a result, whose path
+still has to name something, as ruling 107 holds a path in a result.
+Putting an arm in its disjunction's place keeps the selection
+(`Val.chooseAt`), so the selection takes the result it takes, and an
+arm in a result not taken reads the tree where the selection stands,
+as a path there does. So `x: match(1, 2, {a: .d | "z"}, {a: 1})` is
+`valid`, and so is `x: match(1, 2, {a: $.x.d | "z", d: 2}, {a: 1})`,
+since `x.d` names nothing in the result taken, and
+`x: match(1, 2, {a: *.d}, {a: 1})` stays an `error`. Both engines
+answer the same, and rows `uz0` on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold all three.
 
 A disjunction's arm holds the disjunction's place only where the data
 takes it, so a path written in an arm reads in the document with that
@@ -11464,9 +11880,9 @@ string}}` beside it takes the data:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
-def Decls.armChosen (L1 : Decls) (r : Decls → Val → List Val) (doc : Val → Decls × Val) (pre : String)
-    (pos : List Seg) (root a : Val) (parent : Bool) : Val × Decls :=
-  let a' := L1.membersRead (L1.armsRead root pos [] (expandF L1 (a.size + L1.bodiesSize + 1) a)) root pos
+def Decls.armChosen (L1 : Decls) (W : Option Decls) (r : Decls → Val → List Val) (doc : Val → Decls × Val)
+    (pre : String) (pos : List Seg) (root a : Val) (parent : Bool) : Val × Decls :=
+  let a' := L1.membersRead (L1.armsRead W root pos [] (expandF L1 (a.size + L1.bodiesSize + 1) a)) root pos
   let roots := r (doc a').1 (doc a').2
   let ps := (List.range ((doc a').1.docPaths (doc a').2).length).foldl
     (fun acc _ => (acc ++ acc.flatMap fun p =>
@@ -11498,16 +11914,17 @@ over `x: {a: 2, b: "s"}` it's `invalid`:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
-def Decls.nodeChosen (L1 : Decls) (r : Decls → Val → List Val) (doc : List ℕ → Val → Decls × Val)
+def Decls.nodeChosen (L1 : Decls) (W : Option Decls) (r : Decls → Val → List Val)
+    (doc : List ℕ → Val → Decls × Val)
     (tag : String) (n : List ℕ × List Seg × Val) (root : List ℕ × List Seg × Val → Val → Val) (xS : Val) :
     Val × Decls :=
   match n.2.2 with
   | .pref rk x =>
-    (.or [(rk, (L1.armChosen r (doc n.1) (armPre tag 0) n.2.1 (root n x) x false).1),
-        (0, (L1.armChosen Decls.rootsS (doc n.1) (armPre tag 1) n.2.1 (root n xS) xS true).1)],
-      (L1.armChosen r (doc n.1) (armPre tag 0) n.2.1 (root n x) x false).2 ++
-        (L1.armChosen Decls.rootsS (doc n.1) (armPre tag 1) n.2.1 (root n xS) xS true).2)
-  | v => ((.or (L1.armsAt r doc tag n root 0 v.nodeArms).1), (L1.armsAt r doc tag n root 0 v.nodeArms).2)
+    (.or [(rk, (L1.armChosen W r (doc n.1) (armPre tag 0) n.2.1 (root n x) x false).1),
+        (0, (L1.armChosen W Decls.rootsS (doc n.1) (armPre tag 1) n.2.1 (root n xS) xS true).1)],
+      (L1.armChosen W r (doc n.1) (armPre tag 0) n.2.1 (root n x) x false).2 ++
+        (L1.armChosen W Decls.rootsS (doc n.1) (armPre tag 1) n.2.1 (root n xS) xS true).2)
+  | v => ((.or (L1.armsAt W r doc tag n root 0 v.nodeArms).1), (L1.armsAt W r doc tag n root 0 v.nodeArms).2)
 ```
 
 Both engines read a lone preference so. A template inside the value
@@ -11535,17 +11952,18 @@ parent arm lifts its value as `QS` holds it (`prefValue`):
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
-def Decls.armsChosen (L1 : Decls) (r : Decls → Val → List Val) (doc : List ℕ → Val → Decls × Val)
+def Decls.armsChosen (L1 : Decls) (W : Option Decls) (r : Decls → Val → List Val)
+    (doc : List ℕ → Val → Decls × Val)
     (tag : ℕ → String) (root : List ℕ × List Seg × Val → Val → Val) :
     ℕ → List (List ℕ × List Seg × Val) → Val → Val → Val × Decls
   | _, [], Q, _ => (Q, [])
   | k, n :: ns, Q, QS =>
-    let c := L1.nodeChosen r doc (tag k) (nodeIn Q n) root (prefValue QS n)
-    let s := if underPref ns n then L1.nodeChosen Decls.rootsS doc (tag k) (nodeIn QS n) root (prefValue QS n)
+    let c := L1.nodeChosen W r doc (tag k) (nodeIn Q n) root (prefValue QS n)
+    let s := if underPref ns n then L1.nodeChosen W Decls.rootsS doc (tag k) (nodeIn QS n) root (prefValue QS n)
       else c
-    ((L1.armsChosen r doc tag root (k + 1) ns (Q.replaceAt n.1 (expand c.2 c.1))
+    ((L1.armsChosen W r doc tag root (k + 1) ns (Q.replaceAt n.1 (expand c.2 c.1))
         (QS.replaceAt n.1 (expand s.2 s.1))).1,
-      c.2 ++ (L1.armsChosen r doc tag root (k + 1) ns (Q.replaceAt n.1 (expand c.2 c.1))
+      c.2 ++ (L1.armsChosen W r doc tag root (k + 1) ns (Q.replaceAt n.1 (expand c.2 c.1))
         (QS.replaceAt n.1 (expand s.2 s.1))).2)
 ```
 
@@ -11751,18 +12169,22 @@ there:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
-def Val.landedRels (root : Val) (base p : List Seg) : List Val :=
+def Val.landedRels (root : Val) (wide : Bool) (base p : List Seg) : List Val :=
   ((root.at p).getD .any).positions.filterMap fun q =>
     match root.at (p ++ q) with
     | some u =>
-      if u.relLeaf && ((u.placed (base ++ p ++ q)).neutral).checkableAB then
+      if u.relLeaf && (wide || ((u.placed (base ++ p ++ q)).neutral).checkableAB) then
         root.putW (p ++ q) (u.placed (base ++ p ++ q)).neutral
       else none
     | none => none
 ```
 
 The tree keeps such a path as written until then, since reading paths
-as names leaves a relative one alone (`Val.pathsToAliases`).
+as names leaves a relative one alone (`Val.pathsToAliases`). A `filter`
+in a member of the body, `{lim: 2, f: filter($.l, ..lim)}`, lands the
+same way: the table that holds one stays as written, the reading keeps
+the filter whose condition holds a relative path, and `wide` places it
+though the checker can't read it, since the `emit` holds it already.
 
 A named table, `%T = emit(_, t)`, keeps its generators in the body its
 name declares, so the definition reads that body through the name
@@ -11840,28 +12262,27 @@ def loadPath (src p : String) : Option String :=
 
 Before anything else reads the document, each load reads in its
 source's term, whose own loads read in from there, `seen` holding the
-chain of sources the load stands in and `top` whether the term stands
-at a root:
+chain of sources the load stands in, and `glob` whether the term's root
+is the entry document's, where `$` and `$$` are one:
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
 def Decls.loadIn (ds : Decls) : ℕ → List String → String → Bool → Val → Val
   | 0, _, _, _, v => v
-  | n + 1, seen, src, top, v =>
-    v.mapLoadsTop (ds.readLoad (fun q t => ds.loadIn n (q :: seen) q t) seen src top)
-      (ds.readLoad (fun q t => ds.loadIn n (q :: seen) q t) seen src false)
+  | n + 1, seen, src, glob, v =>
+    v.mapLoadsTop (fun p _ => ds.readLoad (fun q => ds.loadIn n (q :: seen) q glob) glob seen src p)
+      (fun p _ => ds.readLoad (fun q => ds.loadIn n (q :: seen) q false) false seen src p)
 ```
 
-`Decls.readLoad` reads one load:
+`Decls.readLoad` reads one load, the source's term read whole from its
+own root where it lands (`Decls.landedAt`):
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
-def Decls.readLoad (ds : Decls) (rd : String → Bool → Val → Val) (seen : List String) (src : String)
-    (atTop : Bool) (p : String) (plain : Bool) : Option Val :=
+def Decls.readLoad (ds : Decls) (rd : String → Val → Val) (glob : Bool) (seen : List String)
+    (src : String) (p : String) : Option Val :=
   (loadPath src p).bind fun q =>
-    if q ∈ seen then none
-    else if plain && !atTop && ds.brings (ds.sourceCount + 1) [q] q then some .nil
-    else (ds.source? q).map (rd q (atTop || !plain))
+    if q ∈ seen then none else (ds.source? q).map fun t => rd q (ds.landedAt glob t)
 ```
 
 A source the document declares no term for, one whose extension no
@@ -11938,13 +12359,18 @@ too holds two names, as two sources do: its own stays its own and never
 meets the source's. Rows from ls0 on hold these readings, and both
 engines answer every one as the definition does.
 
-A declaration stands only at the root of a document, and a load reads
-its source in place. So a source that declares a name loads at the root and
-nowhere below it: under a key its declaration would land where none may
-stand. That's the middle line of `Decls.readLoad`: a plain load below
-the root of a source that brings a declaration (`Decls.brings`) reads
-as `nil`, a conflict where it stands. Write a source that declares a
-name, `unit.aontu`:
+A load reads its source in place, and the definition reads a source
+that declares a name whole wherever it lands: its declarations and
+destructure heads are read in its own scope under a key, in a list or
+in an arm, as at the root. A name whose body reads `$` reads the root of the
+landing its use stands in, so each use reads the body there
+(`Decls.landedAt`, `Decls.rootNamesIn`), and one source at two keys
+holds two readings. Such a body is also read once where its source
+lands, as the entry document's bodies are read at its root, so a path
+in it that names nothing there is an error even when nothing uses the
+name (`Decls.landingChecks`). A destructure takes the names where it stands, so
+it loads anywhere, as the next passage shows, and so does a source that
+declares nothing. Write a source that declares a name, `unit.aontu`:
 
 <!-- test: scenario load-below-root -->
 <!-- test: file unit.aontu -->
@@ -11954,29 +12380,26 @@ name, `unit.aontu`:
 listen: %port
 ```
 
-and `nested.aontu`, which loads it in one arm of a disjunction:
+and `nested.aontu`, which loads it under a key:
 
 <!-- test: file nested.aontu -->
 ```aontu
-server: @"./unit.aontu"|"none"
+server: @"./unit.aontu"
 ```
 
 <!-- test: run -->
 ```sh
 $ aontu nested.aontu
 {
-  "server": "none"
+  "server": {
+    "listen": 8080
+  }
 }
 ```
 
-The arm that holds the load fails alone, and the other one stands.
-With no second arm, `server: @"./unit.aontu"`, the conflict is the
-schema's and the document is an `error`, which both engines report as
-`alias_not_toplevel`. A source that loads such a source at its own top
-brings the declaration with it. A destructure takes the names where it
-stands, so it loads anywhere, as the next passage shows, and so does a
-source that declares nothing. Rows from lu0 on hold these readings, and
-both engines answer every one as the definition does.
+The definition reads the same document so. Rows from lu0 and wf0 on
+hold this reading, and both engines answer every one as the definition
+does.
 
 The last argument of `Decls.ofSource` holds the names a source
 publishes, `export({ %a })`. The definition declares each under a third
@@ -12142,7 +12565,7 @@ $ aontu emit.aontu
 }
 ```
 
-`resolveD` checks the table first, each template a map with its `match`
+`resolveCall` checks the table first, each template a map with its `match`
 and a list for its `body` (`emitRuleOk`), the body written as a list
 rather than a path or a call that makes one (`emitRawOk`), so that a bad
 table is an error even over an empty selection. It then reads the table once for
@@ -12152,7 +12575,9 @@ node, each node's pieces after the pieces of the nodes before it:
 
 <!-- test: quote spec/Aontu/Verdict.lean -->
 ```lean
-    | .emit, [s, t] =>
+  | .emit =>
+    match args with
+    | [s, t] =>
       if here.isNone && (resolveD ds b here s).holdsKey then .call .emit [resolveD ds b here s, t] else
       if (emitTable t).any (fun r => !emitRawOk r) ||
         (emitTable (resolveD ds none none t)).any (fun r => !emitRuleOk r) then
@@ -12160,8 +12585,8 @@ node, each node's pieces after the pieces of the nodes before it:
       match (normaliseD ds (resolveD ds b here s)).members ds with
       | some ms =>
         match ms.foldl (fun (acc : Option (List Val)) m => acc.bind fun ps =>
-            match emitPlan ds m t (resolveD ds none none t) (resolveD ds (some m) none t) with
-            | some (.inl k) => (emitTableD ds m here ps.length k t).map (ps ++ ·)
+            match emitPlan ds m t (resolveD ds none none t) (resolveD ds (some (Val.bindIn b m)) none t) with
+            | some (.inl k) => (emitTableD ds (Val.bindIn b m) here ps.length k t).map (ps ++ ·)
             | some (.inr qs) => some (ps ++ qs)
             | none => none) (some []) with
         | some ps => (Val.list ps none false).rideMoves (resolveD ds b here s).moves
@@ -12403,9 +12828,13 @@ empty or stands in no literal line, where `replace` is no map, and
 where `esc` names no convention. Rows
 ep0 on hold templates written in place, and eq0 on named ones, a walk
 among them, and both engines answer every one as the definition does.
-A `key(n)` in a replacement's value reads where its line stands, where
-both engines read `key(0)` as the replacement's own key and read
-`key(1)` apart, which #786 tracks, and no row holds one.
+A `key(n)` in a replacement's value reads where the `replace` map
+stands, at the `emit`'s place, before the line is written
+(`Val.keysAt`): `key(0)` is the replacement's own key, `key(1)` the
+`emit`'s own key or position and `key(2)` the key above it, inside
+another generator too. An `index(n)` there reads the same levels, so
+`index(0)`, a map's key, is an error. Rows rq0 on hold both, and both
+engines answer every one as the definition does.
 
 The definition doesn't yet read a reference into the node inside an
 `each`, a `pack` or a `filter`'s condition in a body. It leaves a body whose spread holds a

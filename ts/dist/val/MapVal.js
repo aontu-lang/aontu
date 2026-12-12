@@ -94,9 +94,8 @@ class MapVal extends BagVal_1.BagVal {
     }
     // An `export` answers to the root rule a declaration does.
     aliasDeclarationsAreRooted(ctx) {
-        const named = 0 < this.aliasKeys.length ?
-            (0, aliasname_1.aliasBareName)(this.aliasKeys[0]) :
-            0 < this.exportKeys.length ? aliasname_1.EXPORT_DECL_NAME : undefined;
+        const named = (0, aliasname_1.declaredName)(this.aliasKeys) ??
+            (0 < this.exportKeys.length ? aliasname_1.EXPORT_DECL_NAME : undefined);
         if (undefined === named || 0 === this.path.length) {
             return undefined;
         }
@@ -106,6 +105,7 @@ class MapVal extends BagVal_1.BagVal {
         return nv;
     }
     unify(peer, ctx) {
+        ctx.holds(true);
         const arooted = this.aliasDeclarationsAreRooted(ctx) ?? (0, BagVal_1.templateDeclares)(this);
         if (undefined !== arooted) {
             return arooted;
@@ -155,7 +155,7 @@ class MapVal extends BagVal_1.BagVal {
                 out.relroot = out.relroot || peer.relroot;
                 out.spread.cj = null == out.spread.cj ? peer.spread.cj : (null == peer.spread.cj ? out.spread.cj :
                     (0, BagVal_1.templateKey)(out.spread.cj) === (0, BagVal_1.templateKey)(peer.spread.cj) ? out.spread.cj :
-                        (0, unify_1.unite)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'SPR') }) : ctx, (0, ConjunctVal_1.unmarkedTemplate)(out.spread.cj, ctx), (0, ConjunctVal_1.unmarkedTemplate)(peer.spread.cj, ctx), 'map-self'));
+                        (0, unify_1.unite)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'SPR') }) : ctx, (0, ConjunctVal_1.templateCopy)(out.spread.cj, ctx), (0, ConjunctVal_1.templateCopy)(peer.spread.cj, ctx), 'map-self'));
             }
         }
         else {
@@ -176,7 +176,7 @@ class MapVal extends BagVal_1.BagVal {
                 let oval;
                 // A DECLARATION IS NOT A CHILD: no template reaches it.
                 if (this.aliasKeys.includes(key)) {
-                    oval = child.done ? child :
+                    oval = child.done || true === ctx._tableNames?.has(key) ? child :
                         (0, unify_1.unite)(te ? keyctx.clone({ explain: (0, utility_1.ec)(te, 'KEY:' + key) }) : keyctx, child, TOP, 'map-own');
                 }
                 // No `undefined !== child` here: propagateMarks above already
@@ -210,7 +210,7 @@ class MapVal extends BagVal_1.BagVal {
                                 (0, rider_1.bare)(key_spread_cj) && child.done
                                     && undefined === keyctx.prov ? child :
                                     (0, rider_1.bare)(child) && key_spread_cj.done ? key_spread_cj :
-                                        (0, unify_1.meetTemplate)(te ? keyctx.clone({ explain: (0, utility_1.ec)(te, 'KEY:' + key) }) : keyctx, child, key_spread_cj, 'map-own');
+                                        (0, unify_1.unite)(te ? keyctx.clone({ explain: (0, utility_1.ec)(te, 'KEY:' + key) }) : keyctx, child, key_spread_cj, 'map-own');
                     if (!spread_cj.isTop && !oval.isNil) {
                         ;
                         oval._spr = (0, Val_1.spreadId)(spread_cj);
@@ -250,7 +250,7 @@ class MapVal extends BagVal_1.BagVal {
                     let child = out.peg[peerkey];
                     const peerctx = ctx.descend(peerkey);
                     if (this.closed && undefined !== child) {
-                        child = out.peg[peerkey] = (0, SealVal_1.sealChild)(peerctx, child, this.dirSealed);
+                        child = out.peg[peerkey] = (0, ConjunctVal_1.sealsMade)(peerctx, (0, SealVal_1.sealChild)(peerctx, child, this.dirSealed));
                     }
                     let oval = out.peg[peerkey] =
                         undefined === child
@@ -283,7 +283,7 @@ class MapVal extends BagVal_1.BagVal {
                                 (0, provenance_1.markSpread)(key_spread_cj);
                             }
                             oval = out.peg[peerkey] =
-                                (0, unify_1.meetTemplate)(te ? peerctx.clone({ explain: (0, utility_1.ec)(te, 'PSP:' + peerkey) }) : peerctx, oval, key_spread_cj, 'map-peer-spread');
+                                (0, unify_1.unite)(te ? peerctx.clone({ explain: (0, utility_1.ec)(te, 'PSP:' + peerkey) }) : peerctx, oval, key_spread_cj, 'map-peer-spread');
                             if (!spread_cj.isTop && !oval.isNil) {
                                 ;
                                 oval._spr = (0, Val_1.spreadId)(spread_cj);

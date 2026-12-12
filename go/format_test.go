@@ -264,7 +264,8 @@ func TestUnifiedDiff(t *testing.T) {
 
 // THE CORPUS GATE (FMT.0.md §7.5): every document in the repository
 // that parses formats to a fixed point, and every one that does not is
-// refused for its syntax, or its depth, and nothing else.
+// refused for its syntax, its depth or the language it states, and
+// nothing else.
 func TestEveryCorpusDocumentFormatsToAFixedPoint(t *testing.T) {
 	var files []string
 	for _, dir := range []string{filepath.Join("..", "use-cases"), filepath.Join("..", "test", "spec", "files")} {
@@ -295,7 +296,8 @@ func TestEveryCorpusDocumentFormatsToAFixedPoint(t *testing.T) {
 		a.File = file
 		r := a.Format(string(raw))
 		if "error" == r.Verdict {
-			if "syntax" != r.Errors[0].Code && "max_depth" != r.Errors[0].Code {
+			if code := r.Errors[0].Code; "syntax" != code && "max_depth" != code &&
+				"version_newer" != code && "version_form" != code {
 				failures = append(failures, file+": refused with "+r.Errors[0].Code)
 			}
 			continue

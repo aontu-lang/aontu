@@ -3,11 +3,11 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.KeyedFuncVal = exports.MatchFuncVal = void 0;
 exports.effectiveScrutinee = effectiveScrutinee;
+exports.heldToMatch = heldToMatch;
 const err_1 = require("../err");
 const top_1 = require("./top");
 const PrefVal_1 = require("./PrefVal");
 const FuncBaseVal_1 = require("./FuncBaseVal");
-const Val_1 = require("./Val");
 const ConstraintVal_1 = require("./ConstraintVal");
 const subsume_1 = require("../subsume");
 const admission_1 = require("./admission");
@@ -32,6 +32,11 @@ function generates(v) {
         ((true === s?.isMap || true === s?.isList) &&
             Object.entries(s.peg).every(([k, c]) => unseen(k, c) || generates(c)));
 }
+// A default the data could still replace: the scrutinee is read again until the document settles.
+function defaulted(v) {
+    const s = effectiveScrutinee(v);
+    return s !== v || ((true === s?.isMap || true === s?.isList) && Object.values(s.peg).some(defaulted));
+}
 function below(scrutinee, pattern) {
     const state = { profile: 'values', findings: [], generalUrl: '', specificUrl: '', pairs: (0, subsume_1.newPairs)() };
     return 'yes' === (0, subsume_1.subsumeNode)(state, [], pattern, scrutinee);
@@ -52,12 +57,31 @@ function outputOf(v, own, ctx) {
     out.optionalKeys = out.optionalKeys.filter((k) => undefined !== peg[k]);
     return out;
 }
-// A result stands where the selection stands, so the relative paths
-// written in it read from there, as a template's instance reads them.
-function placed(result, ctx) {
-    const out = result.clone(ctx, { dup: true });
-    (0, Val_1.repathInstance)(out, ctx.path);
-    return out;
+// One record to a path and its place, whichever match holds it.
+function noteUntaken(untaken, ref, at) {
+    const to = ref.plainRefPath(at);
+    // A path of written steps that has no place climbs off the top, and names nothing.
+    if (undefined !== to || ref.peg.every((p) => 'string' === typeof p)) {
+        untaken.set(at.join('\u0000') + '\u0000\u0000' + (to ?? ['\u0000']).join('\u0000'), { ref, to, at });
+    }
+}
+// Once the tree settles, a path that waits on a match the schema leaves to the data, and each path such a match
+// holds, read where the match stands, is held to what the match's place supplies (ruling 124). A match whose
+// scrutinee or a pattern reads the match's own place is the data's to settle, its results with it.
+function heldToMatch(ctx, res) {
+    const untaken = ctx.untaken;
+    (0, PrefVal_1.strictRefs)(res, (ref, at) => {
+        const to = ref.plainRefPath(at);
+        if (undefined !== to && (0, PrefVal_1.awaitedAt)(res, to)) {
+            noteUntaken(untaken, ref, at);
+        }
+    }, undefined, false, false, (match, tmpl) => {
+        const last = match.peg.length - (match.hasDefault() ? 1 : 0);
+        const own = (arg, i) => (0 === i || (1 === i % 2 && i < last)) && (0, ConstraintVal_1.readsPlace)(arg, match.path);
+        if (!match.peg.some(own)) {
+            (0, PrefVal_1.strictRefs)((0, PrefVal_1.placed)(match, ctx, match.path), (ref, at) => noteUntaken(untaken, ref, at), undefined, false, tmpl);
+        }
+    });
 }
 class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
     constructor(spec, ctx) {
@@ -83,10 +107,12 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
         // the match's own place reads the peer held there; a scrutinee waits,
         // read again, until it generates a value or no data could change the
         // arm it takes (ruling 87).
-        const held = peer.isTop ? ctx : ctx.holdArm(this.path, peer, undefined, true);
+        const beside = ctx._besideAt?.get(this.path.join('\u0000'));
+        const at = peer.isTop ? beside?.[0] : peer;
+        const held = undefined === at ? ctx : ctx.holdArm(this.path, at, beside?.[1], true);
         const scrut = this.peg[0].done ? undefined : this.peg[0].clone(ctx, { dup: true });
         let ready = this.driveStagedArgs(held, 1);
-        const open = ready && !generates(this.peg[0]);
+        const open = ready && (!generates(this.peg[0]) || (!ctx.settle && defaulted(this.peg[0])));
         const last = this.peg.length - (this.hasDefault() ? 1 : 0);
         for (let i = 1; i < last; i += 2) {
             const arg = this.peg[i];
@@ -117,6 +143,21 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
         }
         return true;
     }
+    // The paths of the results not taken still have to name something once the document settles (ruling 107).
+    taking(ctx, args, taken) {
+        const untaken = ctx.untaken;
+        if (undefined !== untaken) {
+            const last = args.length - (this.hasDefault() ? 1 : 0);
+            const results = this.hasDefault() ? [last] : [];
+            for (let ri = 2; ri < last; ri += 2) {
+                results.push(ri);
+            }
+            for (const ri of results.filter((ri) => ri !== taken)) {
+                (0, PrefVal_1.strictRefs)((0, PrefVal_1.placed)(args[ri], ctx), (ref, at) => noteUntaken(untaken, ref, at));
+            }
+        }
+        return (0, PrefVal_1.placed)(args[taken], ctx);
+    }
     resolve(ctx, args) {
         const scrutinee = effectiveScrutinee(args[0]);
         const dflt = this.hasDefault() ?
@@ -133,7 +174,7 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
                 !(0, admission_1.sealedMiss)(pattern, own) && (0, admission_1.admitsSettled)(ctx, pattern, output, own, this.path);
             if (undefined !== admits) {
                 if (admits) {
-                    return placed(args[i + 1], ctx);
+                    return this.taking(ctx, args, i + 1);
                 }
                 continue;
             }
@@ -142,11 +183,11 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
             // untouched for the next document that reads its canon.
             const met = (0, FuncBaseVal_1.trialUnify)(ctx, scrutinee.clone(ctx), pattern.clone(ctx));
             if (undefined !== met && ((0, FuncBaseVal_1.sameMembers)(scrutinee, met, ctx, true) || (open && below(args[0], pattern)))) {
-                return placed(args[i + 1], ctx);
+                return this.taking(ctx, args, i + 1);
             }
         }
         if (undefined !== dflt) {
-            return placed(dflt, ctx);
+            return this.taking(ctx, args, args.length - 1);
         }
         return (0, err_1.makeNilErr)(ctx, 'match_none', this, undefined, 'resolve', {
             value: scrutinee.canon,
@@ -164,6 +205,6 @@ class KeyedFuncVal extends MatchFuncVal {
         const [, p, t, e] = this.peg;
         return 'keyed(' + p.canon + ',' + t.canon + (true === e.isTop ? '' : ',' + e.canon) + ')';
     }
-} /* node:coverage ignore next 7 */
+} /* node:coverage ignore next 8 */
 exports.KeyedFuncVal = KeyedFuncVal;
 //# sourceMappingURL=MatchFuncVal.js.map

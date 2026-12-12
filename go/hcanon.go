@@ -79,7 +79,7 @@ func hcanonRender(v Val, inh hcanonMarks) string {
 		}
 		s = relateText(b) + s
 	case *PrefVal:
-		s = "*" + hcanonRender(b.peg, inner)
+		s = prefText(b, func(t Val) string { return hcanonRender(t, inner) }, false)
 	case *ConjunctVal:
 		s = hcanonJunction(b.peg, "&", inner)
 	case *DisjunctVal:
@@ -87,6 +87,16 @@ func hcanonRender(v Val, inh hcanonMarks) string {
 	case *RefVal:
 		if nil != b.expansion {
 			s = hcanonRender(b.expansion, inner)
+		} else {
+			s = v.Canon()
+		}
+	// A template sealed as it arrives: the seal is written where a map or a list may arrive (ruling 119).
+	case *FuncVal:
+		if b.arrives {
+			s = hcanonRender(b.peg[0], inner)
+			if mayBag(b.peg[0]) {
+				s = "close(" + s + ")"
+			}
 		} else {
 			s = v.Canon()
 		}

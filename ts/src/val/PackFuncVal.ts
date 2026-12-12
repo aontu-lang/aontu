@@ -21,6 +21,7 @@ import { repathInstance } from './Val'
 import { fillPlace } from './PlaceVal'
 import { bagMembers } from './members'
 import { top } from './top'
+import { operandOf } from './operand'
 
 
 type Member = { key: string, val: Val }
@@ -46,10 +47,11 @@ function packMembers(ctx: AontuContext, data: Val | undefined, k: Val | undefine
       if (true === read.isNil) {
         return read
       }
-      if (!isName(read)) {
+      const name = operandOf(read)
+      if (!isName(name)) {
         return 'pack_key'
       }
-      out.push({ key: read.peg, val })
+      out.push({ key: name.peg, val })
     }
     return out
   }
@@ -63,10 +65,11 @@ function packMembers(ctx: AontuContext, data: Val | undefined, k: Val | undefine
     // A key is a NAME, and only a string is one. A number would
     // key by position under another spelling, which is the failure
     // mode the data-keyed rule exists to refuse.
-    if (!isName(val)) {
+    const name = operandOf(val)
+    if (!isName(name)) {
       return 'pack_key'
     }
-    out.push({ key: (val as any).peg, val })
+    out.push({ key: name.peg, val })
   }
   return out
 }
@@ -158,6 +161,7 @@ class PackFuncVal extends FuncBaseVal {
     // Arity is checked at parse (funcArity), so the template is here.
     const tmpl: Val = args[1]
     const peg: Record<string, Val> = keyTable()
+    ctx.holds(true)
 
     for (const { key, val } of members) {
       const keyctx = ctx.descend(key)

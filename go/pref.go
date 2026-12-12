@@ -2,7 +2,10 @@
 
 package aontu
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
 type PrefVal struct {
 	base
@@ -155,7 +158,7 @@ func strayIn(v Val, path []string) *RefVal {
 	return strayRef(v, func(r *RefVal) bool {
 		to := r.plainRefPath()
 		return len(path) <= len(to) && slices.Equal(path, to[:len(path)]) &&
-			namesNothing(v, to[len(path):])
+			namesNothing(v, to[len(path):], nil, nil)
 	})
 }
 
@@ -194,10 +197,85 @@ func strayRef(v Val, which func(*RefVal) bool) *RefVal {
 	return nil
 }
 
-// A step to a member a settled value lacks, or into a nested default; one still waiting proves nothing.
-func namesNothing(v Val, parts []string) bool {
+// The paths of a term nothing evaluates that still have to name something: none at the top of maybe(), a rider's
+// value there but no default's, none in a filter's condition, and no relative one in a generator's or a link's template.
+func strictRefs(v Val, found func(*RefVal), top, tmpl bool, waits func(*FuncVal, bool)) {
+	inner := prefInnerPeg(v)
+	top = top && inner == v
+	switch n := inner.(type) {
+	case *RefVal:
+		if !top && (!tmpl || n.absolute) {
+			found(n)
+		}
+	case *ConjunctVal:
+		for _, kid := range n.peg {
+			strictRefs(kid, found, top, tmpl, waits)
+		}
+	case *MapVal:
+		for _, k := range n.keys {
+			held := waits
+			// A declaration stands at no place, so no match in it waits there.
+			if n.isAliasKey(k) {
+				held = nil
+			}
+			strictRefs(n.peg[k], found, false, tmpl, held)
+		}
+	case *ListVal:
+		for _, kid := range n.peg {
+			strictRefs(kid, found, false, tmpl, waits)
+		}
+	case *PlusOpVal:
+		for _, kid := range n.peg {
+			strictRefs(kid, found, false, tmpl, waits)
+		}
+	case *FuncVal:
+		if "maybe" == n.name || "filter" == n.name {
+			strictRefs(n.peg[0], found, "maybe" == n.name, tmpl, waits)
+			return
+		}
+		if top && ("at" == n.name || wrapperFuncs[n.name]) {
+			for i, kid := range n.peg {
+				strictRefs(kid, found, 0 == i, tmpl, waits)
+			}
+			return
+		}
+		if nil != waits && selects(n) {
+			waits(n, tmpl)
+			return
+		}
+		gen := "each" == n.name || "pack" == n.name
+		for i, kid := range n.peg {
+			// path() takes the spelling of a path handed to it, and reads nothing there.
+			if _, spelt := kid.(*RefVal); spelt && "path" == n.name {
+				continue
+			}
+			strictRefs(kid, found, false, tmpl || (gen && 0 < i) || "relate" == n.name, waits)
+		}
+	case *ConstraintVal:
+		if nil != n.pending {
+			for _, kid := range n.pending.args {
+				strictRefs(kid, found, false, tmpl, waits)
+			}
+		}
+	}
+}
+
+// The first such path that leads below the place `path`, where a check's argument supplies nothing.
+func strictStray(v Val, path []string) *RefVal {
+	var stray *RefVal
+	strictRefs(v, func(r *RefVal) {
+		to := r.plainRefPath()
+		if nil == stray && len(path) < len(to) && slices.Equal(path, to[:len(path)]) {
+			stray = r
+		}
+	}, false, false, nil)
+	return stray
+}
+
+// A path walked through the bags it meets: where it stops and the steps left there, or a member the bag lacks.
+func walked(v Val, parts []string) (Val, []string, bool) {
 	node := prefInnerPeg(v)
-	for _, part := range parts {
+	for i, part := range parts {
 		var kid Val
 		switch n := node.(type) {
 		case *MapVal:
@@ -207,14 +285,120 @@ func namesNothing(v Val, parts []string) bool {
 				kid = n.peg[idx]
 			}
 		default:
-			return DONE == node.Dc()
+			return node, parts[i:], false
 		}
 		if nil == kid {
-			return true
+			return nil, nil, true
 		}
 		node = kid
 	}
+	return node, nil, false
+}
+
+// The place of a match the schema leaves to the data, where it stands alone or as a term of a meet.
+func awaited(v Val) bool {
+	if cj, ok := v.(*ConjunctVal); ok {
+		return slices.ContainsFunc(cj.peg, awaited)
+	}
+	return selects(v)
+}
+
+func madeResults(ctx *Ctx, n *FuncVal) []Val {
+	out := []Val{}
+	for _, ri := range matchResults(n.peg) {
+		if made := trialWhole(ctx, instanceClone(n.peg[ri], n.path), top()); nil != made {
+			out = append(out, made)
+		}
+	}
+	return out
+}
+
+// Whether a spread's template stands at a place, which may give a member there anything once the match is made.
+func templated(ctx *Ctx, v Val) bool {
+	switch n := v.(type) {
+	case *MapVal:
+		return nil != n.spread
+	case *ListVal:
+		return nil != n.spread
+	case *ConjunctVal:
+		return slices.ContainsFunc(n.peg, func(term Val) bool { return templated(ctx, term) })
+	case *FuncVal:
+		return selects(n) && slices.ContainsFunc(madeResults(ctx, n), func(made Val) bool { return templated(ctx, made) })
+	}
 	return false
+}
+
+// What the place of such a match supplies below it (ruling 124): a bag its members, a meet any term's, the match
+// any result's, a path what it names, and a call still to be made, or a member under a template, whatever it will.
+func supplies(ctx *Ctx, root, v Val, parts, seen []string) bool {
+	if 0 == len(parts) {
+		return true
+	}
+	switch n := v.(type) {
+	case *MapVal, *ListVal:
+		kid, rest, _ := walked(n, parts[:1])
+		return nil != kid && 0 == len(rest) && (templated(ctx, n) || supplies(ctx, root, kid, parts[1:], seen))
+	case *ConjunctVal:
+		by := func(path []string) bool {
+			return slices.ContainsFunc(n.peg, func(term Val) bool { return supplies(ctx, root, term, path, seen) })
+		}
+		return by(parts) || (templated(ctx, n) && by(parts[:1]))
+	case *RefVal:
+		to, on := onward(n, parts, seen)
+		return nil == n.plainRefPath() || (nil != to && !namesNothing(root, to, ctx, on))
+	case *FuncVal:
+		if selects(n) {
+			return slices.ContainsFunc(madeResults(ctx, n), func(made Val) bool { return supplies(ctx, root, made, parts, seen) })
+		}
+	case *PlusOpVal:
+	default:
+		return false
+	}
+	return DONE != v.Dc()
+}
+
+// Where a path that still waits leads on: what it names with the steps left, each such path followed once.
+func onward(node Val, rest, seen []string) ([]string, []string) {
+	r, ok := node.(*RefVal)
+	if !ok {
+		return nil, nil
+	}
+	to := r.plainRefPath()
+	key := strings.Join(to, "\x00")
+	if nil == to || slices.Contains(seen, key) {
+		return nil, nil
+	}
+	return append(to, rest...), append(seen[:len(seen):len(seen)], key)
+}
+
+// A step to a member a settled value lacks, or into a nested default; one still waiting proves nothing, but at
+// the place of a match the schema leaves to the data, which holds what its terms and its results supply.
+func namesNothing(v Val, parts []string, ctx *Ctx, seen []string) bool {
+	node, rest, missing := walked(v, parts)
+	if missing || 0 == len(rest) {
+		return missing
+	}
+	if nil == ctx {
+		return DONE == node.Dc()
+	}
+	if awaited(node) {
+		return !supplies(ctx, v, node, rest, seen)
+	}
+	to, on := onward(node, rest, seen)
+	if nil == to {
+		return DONE == node.Dc()
+	}
+	return awaitedAt(v, to, on) && namesNothing(v, to, ctx, on)
+}
+
+// Whether a path leads into the place of such a match, through the paths that wait on it.
+func awaitedAt(v Val, parts, seen []string) bool {
+	node, rest, _ := walked(v, parts)
+	if 0 == len(rest) {
+		return false
+	}
+	to, on := onward(node, rest, seen)
+	return awaited(node) || (nil != to && awaitedAt(v, to, on))
 }
 
 // A preference met with another of its rank meets their override
@@ -306,7 +490,25 @@ func prefInnerPeg(v Val) Val {
 func (p *PrefVal) cjo() int { return 30000 }
 
 func (p *PrefVal) superior() Val { return top() }
-func (p *PrefVal) Canon() string { return "*" + CanonRiders(p.peg) }
+func (p *PrefVal) Canon() string { return prefText(p, CanonRiders, false) }
+
+// prefText: an operand writing an infix operator is grouped (ruling 126); a
+// default a meet narrowed reads back as that meet, so its `&` stands, down its
+// ranks too.
+func prefText(p *PrefVal, text func(Val) string, lent bool) string {
+	narrowed := lent || nil != p.narrowed
+	var inner string
+	if q, ok := p.peg.(*PrefVal); ok && "" == riderText("", q) &&
+		!q.markedType() && !q.markedHide() {
+		inner = prefText(q, text, narrowed)
+	} else {
+		inner = text(p.peg)
+	}
+	if narrowed {
+		return "*" + grouped(inner, "|+")
+	}
+	return "*" + grouped(inner, "&|+")
+}
 
 func (p *PrefVal) Gen(ctx *Ctx) (any, error) {
 	if nil != p.genrec {

@@ -1,0 +1,6 @@
+auth: {}
+db: {}
+svc: {
+  uses: relate() & {store: path($.db), login: path(..auth)}
+  login: relate() & path(..auth)
+}

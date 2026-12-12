@@ -4,8 +4,10 @@ package aontu
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -223,6 +225,45 @@ func TestTrustVerbOptionsConfineTheEngine(t *testing.T) {
 	}
 }
 
+// Mirrors entry-heads-the-include-chain in ts/test/trust.test.ts.
+func TestEntryHeadsTheIncludeChain(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, src string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	firstLine := func(name string) string {
+		path := filepath.Join(dir, name)
+		src, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		a := NewWithBase(dir)
+		a.File = path
+		if _, err := a.Generate(string(src)); err != nil {
+			return strings.SplitN(err.Error(), "\n", 2)[0]
+		}
+		return ""
+	}
+
+	write("a.aontu", `x: @"./b.aontu"`)
+	write("b.aontu", `y: @"./a.aontu"`)
+	cycle := regexp.MustCompile(`^\[aontu/multisource_cycle\]: source includes itself: .*[\\/]a\.aontu$`)
+	if got := firstLine("a.aontu"); !cycle.MatchString(got) {
+		t.Fatalf("the cycle should name the entry: %q", got)
+	}
+
+	for i := 0; i < 64; i++ {
+		write(fmt.Sprintf("d%d.aontu", i), fmt.Sprintf(`n: @"./d%d.aontu"`, i+1))
+	}
+	write("d64.aontu", "n: 1")
+	depth := regexp.MustCompile(`^\[aontu/multisource_depth\]: source nesting is too deep: .*[\\/]d64\.aontu$`)
+	if got := firstLine("d0.aontu"); !depth.MatchString(got) {
+		t.Fatalf("the entry should count towards the depth: %q", got)
+	}
+}
+
 func TestTrustDepsListsTheSortedDedupedClosure(t *testing.T) {
 	_, root := trustWorld(t)
 	a := New()
@@ -360,11 +401,17 @@ func TestTrustAFilterPastTheTrialBudgetStillSelects(t *testing.T) {
 	}
 }
 
+// A document nested past the budget is refused before it is evaluated;
+// an evaluation that recurses past it trips the cycle guard.
 func TestTrustDepthBudgetTripsUnifyCycle(t *testing.T) {
-	code := trustCode(t,
-		&TrustOptions{Budget: TrustBudget{Depth: 3}}, "a:{b:{c:{d:{e:1}}}}")
-	if "unify_cycle" != code {
-		t.Fatalf("code: %q", code)
+	for src, want := range map[string]string{
+		"a:{b:{c:{d:{e:1}}}}":         "max_depth",
+		"x: {y: $.a}\na: {b: {c: 1}}": "unify_cycle",
+	} {
+		code := trustCode(t, &TrustOptions{Budget: TrustBudget{Depth: 3}}, src)
+		if want != code {
+			t.Fatalf("%q: code %q", src, code)
+		}
 	}
 }
 

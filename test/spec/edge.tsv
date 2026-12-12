@@ -253,7 +253,7 @@ edge-move-noarg	errc	a:move()	func_arity
 edge-upper-bool	errc	a:upper(true)	func_arg
 edge-close-noarg-is-an-unmet-seal	errc	a:close()	mapval_no_gen
 edge-pref-list	gens	a:pref([1,2]) a:[1,2]	{"a":[1,2]}
-edge-pref-of-disjunct	canon	a:*(1|2)	{"a":*1|2}
+edge-pref-of-disjunct	canon	a:*(1|2)	{"a":*(1|2)}
 edge-pref-of-conjunct	canon	a:*(1&1)	{"a":*1}
 edge-key-huge-level	gens	a:key(0d900000000000000000000) b:1	{"a":"","b":1}
 edge-op-chained-refs	gens	a:$.b+1 b:$.c c:2	{"a":3,"b":2,"c":2}

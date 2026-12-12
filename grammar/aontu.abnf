@@ -80,22 +80,23 @@ func      = name %s"(" ws [ value *( ws %s"," ws value ) ws ] %s")"
 
 ; ORDER MATTERS where one name is a prefix of another: `relate` is
 ; listed before `re`, `rem` before `re` as well, `mulof` before `mul`,
-; and `keyed` before `key`.
+; `keyed` before `key`, and `datetime` before `date`.
 name      = %s"abnf" / %s"above" / %s"acyclic" / %s"add" / %s"apply" / %s"at"
           / %s"below" / %s"close" / %s"contains"
-          / %s"copyfiles" / %s"copy" / %s"decode" / %s"deprecate" / %s"div"
+          / %s"copyfiles" / %s"copy" / %s"datetime" / %s"date" / %s"decode"
+          / %s"deprecate" / %s"div" / %s"duration"
           / %s"each" / %s"emit" / %s"empty" / %s"encode" / %s"esc"
           / %s"filter" / %s"gen" / %s"greatest"
           / %s"hide" / %s"ident"
-          / %s"inverse" / %s"join" / %s"keyed" / %s"key" / %s"least"
+          / %s"index" / %s"inverse" / %s"join" / %s"keyed" / %s"key" / %s"least"
           / %s"len" / %s"listitems" / %s"lower" / %s"match"
           / %s"maybe" / %s"max" / %s"meta" / %s"min" / %s"mod" / %s"move"
           / %s"mulof" / %s"mul" / %s"must"
           / %s"neq" / %s"nof"
-          / %s"open" / %s"pack" / %s"parse" / %s"path" / %s"pick" / %s"pref"
+          / %s"open" / %s"outer" / %s"pack" / %s"parse" / %s"path" / %s"pick" / %s"pref"
           / %s"range" / %s"relate" / %s"rem" / %s"rep" / %s"rest" / %s"re"
-          / %s"sort" / %s"split"
-          / %s"super"
+          / %s"semver" / %s"sort" / %s"split"
+          / %s"super" / %s"time"
           / %s"content" / %s"file" / %s"folder" / %s"format" / %s"fragment"
           / %s"inject"
           / %s"line" / %s"nom" / %s"project" / %s"slot" / %s"translate"
@@ -114,7 +115,8 @@ ref       = %s"$" 1*( %s"." segment ) / 1*( %s"." segment )
 
 ; No `-`: `a:6-2` is the string "6-2" (test/spec/op-chars.tsv), and a
 ; reference never reaches such a key, so admitting it would over-approximate.
-segment   = 1*( ALPHA / DIGIT / %s"_" )
+; A quoted segment names a key a bare name cannot spell, `$."%a"`.
+segment   = 1*( ALPHA / DIGIT / %s"_" ) / string
 
 ; The placeholder: a hole a call is filled through. BARE only --- `"_"`
 ; is an ordinary string, and a longer bare word containing it is
@@ -122,10 +124,12 @@ segment   = 1*( ALPHA / DIGIT / %s"_" )
 place     = %s"_"
 
 ; `biginteger` before `bigdecimal` is not required (they differ at the
-; fourth character), but `biginteger` before `boolean` is: see the
-; ordered-alternation note above.
+; fourth character), but `biginteger` before `boolean` is, and `datetime`
+; before `date`: see the ordered-alternation note above.
 kind      = %s"biginteger" / %s"bigdecimal" / %s"boolean" / %s"float"
-          / %s"integer" / %s"number" / %s"string" / %s"path" / %s"map"
+          / %s"integer" / %s"number" / %s"string" / %s"path" / %s"semver"
+          / %s"datetime" / %s"date" / %s"time" / %s"duration"
+          / %s"map"
           / %s"list" / %s"constraint" / %s"any" / %s"nil"
 
 ; `exact` before `number`, or `0d5` would match `number` as the single

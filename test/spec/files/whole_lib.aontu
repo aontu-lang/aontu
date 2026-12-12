@@ -1,0 +1,3 @@
+%A = integer
+export({ %A })
+k: 0

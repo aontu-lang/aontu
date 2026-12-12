@@ -50,6 +50,7 @@ const aontu_2 = require("../dist/aontu");
 const template_1 = require("../dist/template");
 const trace_1 = require("../dist/trace");
 const hints_1 = require("../dist/hints");
+const langversion_1 = require("../dist/langversion");
 const utility_1 = require("../dist/utility");
 const tlog_vectors_1 = require("./tlog-vectors");
 const lsp_1 = require("../dist/lsp");
@@ -69,6 +70,13 @@ const SPEC_DIR = Path.join(__dirname, '..', '..', 'test', 'spec');
 // source as a quoted @"..." load target, where backslashes would be parsed
 // as string escapes (\t -> tab, \a -> a, ...) and corrupt the path.
 const FIXTURES_DIR = Path.join(SPEC_DIR, 'files').replaceAll('\\', '/');
+// __LANG__ is this engine's language version and __LANG_NEXT__ the minor
+// after it, so a row can hold the boundary wherever the release is.
+const LANG = (0, langversion_1.engineVersion)();
+const LANG_NEXT = LANG.replace(/\d+$/, (minor) => String(Number(minor) + 1));
+function langVersions(text) {
+    return text.replaceAll('__LANG_NEXT__', LANG_NEXT).replaceAll('__LANG__', LANG);
+}
 const LEDGER = Path.join(SPEC_DIR, '..', '..', 'spec', 'ledger.tsv');
 const LEDGER_BOUND = 0;
 function loadLedger() {
@@ -153,9 +161,9 @@ function loadRows() {
                 mode: parts[1],
                 // __FIXTURES__ -> absolute test/spec/files dir, so file-loading
                 // (@"file") rows resolve to the shared fixtures from any cwd.
-                src: unescape(parts[2]).replaceAll('__FIXTURES__', FIXTURES_DIR),
-                data: vetRow ? unescape(parts[3]) : undefined,
-                expect: unescape(parts[vetRow ? 4 : 3]),
+                src: langVersions(unescape(parts[2]).replaceAll('__FIXTURES__', FIXTURES_DIR)),
+                data: vetRow ? langVersions(unescape(parts[3])) : undefined,
+                expect: langVersions(unescape(parts[vetRow ? 4 : 3])),
                 ledgered: file.startsWith('def-') && ledger.has(parts[0]),
             });
         }
@@ -291,6 +299,8 @@ const TRUST_FILES = {
     // hash comparison is skipped for them rather than made through a
     // resolver that reads the working directory.
     'fmt.tsv': true,
+    'root-paths.tsv': true,
+    'version.tsv': true,
 };
 function rowOpts(row) {
     return null != row.file && true === TRUST_FILES[row.file]
@@ -390,7 +400,11 @@ function runRow(row) {
         const golden = JSON.parse(row.expect);
         const opts = golden.opts;
         delete golden.opts;
-        Assert.strictEqual(vetGolden((0, aontu_1.vet)(row.src, row.data, opts)), (0, aontu_1.exactJSON)(golden), `vet report mismatch: ${row.name}`);
+        const report = (0, aontu_1.vet)(row.src, row.data, opts);
+        for (const f of report.findings) {
+            f.sites.forEach((s) => s.file = s.file.replaceAll('\\', '/').replace(FIXTURES_DIR, '__FIXTURES__'));
+        }
+        Assert.strictEqual(vetGolden(report), (0, aontu_1.exactJSON)(golden), `vet report mismatch: ${row.name}`);
     }
     else if ('subsume' === row.mode) {
         // Same golden discipline as vet: `opts` rides the expect object.
@@ -618,6 +632,25 @@ function runRow(row) {
         Assert.strictEqual(report.verdict + ':' +
             (report.errors ?? []).map((f) => f.code).join(','), row.expect, `fmt refusal: ${row.name}`);
     }
+    else if ('upgrade' === row.mode) {
+        // A FILE BROUGHT TO THE ENGINE'S LANGUAGE (LV3): the text is what
+        // `aontu upgrade` writes, it is a fixed point, and a source fmt
+        // leaves as it is, fmt leaves as it is once upgraded.
+        const report = (0, aontu_1.upgrade)(row.src);
+        Assert.strictEqual(report.verdict, 'upgraded', `does not upgrade: ${row.name}: ${JSON.stringify(report.errors)}`);
+        Assert.strictEqual(report.text, row.expect);
+        Assert.strictEqual(report.changed, row.src !== row.expect, `changed: ${row.name}`);
+        const again = (0, aontu_1.upgrade)(row.expect);
+        Assert.deepStrictEqual([again.text, again.changed], [row.expect, false], `not a fixed point: ${row.name}`);
+        if ((0, aontu_1.format)(row.src).text === row.src) {
+            Assert.strictEqual((0, aontu_1.format)(row.expect).text, row.expect, `fmt --check fails once upgraded: ${row.name}`);
+        }
+    }
+    else if ('upgrade-refuse' === row.mode) {
+        const report = (0, aontu_1.upgrade)(row.src);
+        Assert.strictEqual(report.verdict + ':' +
+            (report.errors ?? []).map((f) => f.code).join(','), row.expect, `upgrade refusal: ${row.name}`);
+    }
     else if ('fmt-lint' === row.mode) {
         const report = (0, aontu_1.format)(row.src, { lint: true });
         Assert.strictEqual(report.verdict, 'formatted', `does not format: ${row.name}: ${JSON.stringify(report.errors)}`);
@@ -692,6 +725,7 @@ function runRow(row) {
     else if ('why' === row.mode) {
         const golden = JSON.parse(row.expect);
         const report = (0, aontu_1.why)(row.src, row.data);
+        report.record?.conjuncts.forEach((c) => c.site.file = c.site.file.replaceAll('\\', '/').replace(FIXTURES_DIR, '__FIXTURES__'));
         Assert.strictEqual(report.record?.value, golden.value, `why value mismatch: ${row.name}`);
         Assert.strictEqual((0, aontu_1.exactJSON)(report.record?.conjuncts ?? null), (0, aontu_1.exactJSON)(golden.conjuncts ?? null), `why conjuncts mismatch: ${row.name}`);
         Assert.strictEqual(report.findings[0]?.code, golden.code, `why code mismatch: ${row.name}`);

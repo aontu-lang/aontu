@@ -165,6 +165,9 @@ function genFinish(ctx: AontuContext | undefined, v: any, w: any): any {
 
 function genWrite(ctx: AontuContext | undefined, v: any, native: any): any {
   const o = v.genopts
+  if (true === v.isTyped) {
+    return genFinish(ctx, v, native)
+  }
   if (true === v.isString) {
     return genFinish(ctx, v,
       'verbatim' === o.case ? native : caseRange(native, 0, -1, 'upper' === o.case))

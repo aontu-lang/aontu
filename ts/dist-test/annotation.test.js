@@ -80,6 +80,18 @@ const aontu_1 = require("../dist/aontu");
         const root = new aontu_1.Aontu().unify('a: {x: path(..b) & gen({form: "absolute"})}');
         Assert.strictEqual(root.peg.a.peg.x.gen(), '$.b');
     });
+    (0, node_test_1.test)('gen-held-address-generates-without-a-context', () => {
+        const root = new aontu_1.Aontu().unify('path($.a) & len(3)');
+        Assert.strictEqual(root.gen(), '$.a');
+        const map = new aontu_1.Aontu().unify('x: path($.a) & len(3)');
+        Assert.deepStrictEqual(map.gen(), { x: '$.a' });
+    });
+    (0, node_test_1.test)('gen-held-address-refused-without-a-context', () => {
+        const root = new aontu_1.Aontu().unify('path($.a) & len(5)');
+        Assert.throws(() => root.gen(), /no_gen/);
+        const map = new aontu_1.Aontu().unify('x: path($.a) & len(5)');
+        Assert.deepStrictEqual(map.gen(), {});
+    });
     (0, node_test_1.test)('gen-plain-generation-reads-the-value', () => {
         const src = 'v: 3.14159 & gen({places: 2, as: "string"}), ' +
             'o: {orderId: "" & gen({empty: "omit"})} & gen({keys: "snake"}), ' +

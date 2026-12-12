@@ -11,6 +11,7 @@ exports.member = member;
 exports.pendingMarkWrapper = pendingMarkWrapper;
 const utility_1 = require("../utility");
 const type_1 = require("../type");
+const aliasname_1 = require("../aliasname");
 const err_1 = require("../err");
 const RecurseVal_1 = require("./RecurseVal");
 const SealVal_1 = require("./SealVal");
@@ -32,6 +33,14 @@ const BigDecimalVal_1 = require("./BigDecimalVal");
 // class it has no rule for. A key cannot contain a NUL, so this can never
 // match, which turns a silent path-shortening bug into a visible miss.
 const UNSPELLABLE_SEGMENT = '\u0000unspellable';
+// A longer numeral lexes as a number that does not read back as its key.
+const BARE_SEGMENT_RE = /^(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]{1,15})$/;
+const LITERAL_WORDS = ['_', 'true', 'false', 'null', 'nil'];
+function printedSegment(seg) {
+    return UNSPELLABLE_SEGMENT === seg ||
+        (BARE_SEGMENT_RE.test(seg) && !LITERAL_WORDS.includes(seg)) ?
+        seg : JSON.stringify(seg);
+}
 // A copy takes `x` from a pending NESTED `hide(x)`/`type(x)`; a root
 // wrapper is left for the caller, which defers on it. So is an `each`'s
 // template, whose mark leaves every instance out of the list it makes.
@@ -233,11 +242,15 @@ function member(v, part) {
     }
     return v.peg[part];
 }
-// A link's template reads where it lands, at the link's target, an absolute path below its root and a
+// A path of a template's file in a name a landing hoisted: it reads where the name's use stands.
+function memberShort(v) {
+    return v instanceof RefVal && undefined !== v.froot && v.froot.includes('&') && (0, aliasname_1.landedName)(v.path);
+}
+// A link's template reads where it lands, at the link's target, a rooted path below its root and a
 // relative one inside it (ruling 50); one that climbs past the template reads where the link is written.
 function landPaths(tmpl, base) {
     (0, walk_1.walkVals)(tmpl, (t) => {
-        if (true === t.isRef && t.absolute) {
+        if (true === t.isRef && (t.absolute || undefined !== t.froot)) {
             t.lands = t.lands || t !== tmpl;
         }
         else if (true === t.isRef) {
@@ -274,7 +287,7 @@ function landedAt(ctx, tmpl, to) {
     }, new Set());
     return out;
 }
-const aliasname_1 = require("../aliasname");
+const aliasname_2 = require("../aliasname");
 const rider_1 = require("../rider");
 const IdentFuncVal_1 = require("./IdentFuncVal");
 class RefVal extends FeatureVal_1.FeatureVal {
@@ -295,6 +308,13 @@ class RefVal extends FeatureVal_1.FeatureVal {
         this.template = false;
         this.prefix = false;
         this.copyFound = false;
+        // `$."%a"` written quoted is a key, not an alias, and prints quoted so it reads back.
+        this.quoted = false;
+        // `$$`: the global root, wherever the path is written.
+        this.global = false;
+        // A `$` path from a file included below the top: where the file landed, `&` where a template's member stands.
+        this.froot = undefined;
+        this.fdepth = 0;
         this.peg = [];
         // The field initialiser (absolute = false) has just run, so only
         // the spec can carry absoluteness in (RefVal.clone re-passes it).
@@ -332,6 +352,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
         else if (part instanceof RefVal) {
             if (part.absolute) {
                 this.absolute = true;
+                this.global = this.global || part.global;
             }
             if (this.prefix) {
                 if (part.prefix) {
@@ -378,7 +399,8 @@ class RefVal extends FeatureVal_1.FeatureVal {
                 }
                 // same path
                 else if (this.spelling ===
-                    (true === peer.isRef ? peer.spelling : peer.canon)) {
+                    (true === peer.isRef ? peer.spelling : peer.canon) &&
+                    String(this.froot) === String(peer.froot)) {
                     out = this;
                 }
                 else {
@@ -413,14 +435,18 @@ class RefVal extends FeatureVal_1.FeatureVal {
     find(ctx, snap) {
         let out = undefined;
         this.waits = false;
+        if (memberShort(this)) {
+            return undefined;
+        }
         // Check if self.path starts with peg (cycle detection).
         // Element-by-element comparison avoids string join+startsWith allocations.
         // A path a held value answers reads that value, not the place around it.
-        let isprefixpath = this.peg.length <= this.path.length &&
+        const pegged = undefined === this.froot ? this.peg : [...this.scope(), ...this.peg];
+        let isprefixpath = pegged.length <= this.path.length &&
             !(this.absolute && 0 < heldFrom(ctx, this.peg, 0));
         if (isprefixpath) {
-            for (let i = 0; i < this.peg.length; i++) {
-                if (this.peg[i] !== this.path[i]) {
+            for (let i = 0; i < pegged.length; i++) {
+                if (pegged[i] !== this.path[i]) {
                     isprefixpath = false;
                     break;
                 }
@@ -442,12 +468,12 @@ class RefVal extends FeatureVal_1.FeatureVal {
         if (isprefixpath) {
             let degenerate = 0 === this.path.length;
             let target = [];
-            for (let i = 0; i < this.peg.length && !degenerate; i++) {
-                if ('string' !== typeof this.peg[i] || '' === this.peg[i]) {
+            for (let i = 0; i < pegged.length && !degenerate; i++) {
+                if ('string' !== typeof pegged[i] || '' === pegged[i]) {
                     degenerate = true;
                     break;
                 }
-                target.push(this.peg[i]);
+                target.push(pegged[i]);
             }
             if (degenerate) {
                 out = (0, err_1.makeNilErr)(ctx, 'path_cycle', this);
@@ -485,20 +511,15 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     parts.push(part);
                 }
             }
-            if (this.absolute) {
-                refpath = parts;
-            }
-            else {
-                // A relative reference reads from the SIBLING scope: drop this
-                // node's own key and append the written segments.
-                refpath = this.path.slice(0, -1).concat(parts);
-            }
-            // A PARENT STEP OFF THE TOP names nothing, and underflows.
+            const scope = this.scope();
+            refpath = scope.concat(parts);
+            // A PARENT STEP OFF THE TOP names nothing, and underflows; so does one out of a file's root.
+            const floor = undefined === this.froot ? 0 : scope.length;
             let offtop = false;
             const reduced = [];
             for (const part of refpath) {
                 if ('.' === part) {
-                    if (0 === reduced.length) {
+                    if (floor >= reduced.length) {
                         offtop = true;
                         break;
                     }
@@ -684,14 +705,18 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     const staged = out.holdsStaged;
                     // The copy stands at the reference's own place, on arguments of its own: the walk writes into each.
                     const moved = ctx.path.length !== out.path.length && !out.path.includes('&');
+                    const short = memberShort(out);
                     out = out.clone(ctx, moved ? { dup: !staged, path: [...ctx.path] } : { dup: !staged });
+                    if (short) {
+                        out.again = true;
+                    }
                     if (moved) {
                         out = staged ? ownArgs(ctx, out) : out;
                         (0, Val_1.repathInstance)(out, out.path);
                     }
                     out = (0, IdentFuncVal_1.undeclared)(out);
-                    // A path reads through a place that is itself a relative path; a name's use reads it again.
-                    if (undefined === this.aliasKey) {
+                    // A path reads through a place that is a relative path; a name's use, and a place that holds `key()` or its kind, read it again (ruling 106).
+                    if (undefined === this.aliasKey && !(out.reread ?? []).some((t) => placed(t))) {
                         out.reread = undefined;
                     }
                     // A staged call's argument is a value read, with no place of its own.
@@ -711,6 +736,10 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     // An alias's copy remembers it; copy() unseals, so may admit more.
                     else if (undefined !== this.aliasKey) {
                         out.via = (0, rider_1.unionVia)(out.via, [this.aliasKey]);
+                    }
+                    // A path reads what the data gives at its target (ruling 130).
+                    if (undefined === this.aliasKey) {
+                        out.through = (0, rider_1.unionVia)(out.through, [refpath.join('\u0000')]);
                     }
                 }
             }
@@ -766,13 +795,14 @@ class RefVal extends FeatureVal_1.FeatureVal {
             }
             parts.push(p);
         }
-        const refpath = this.absolute ? parts :
-            (at ?? this.path).slice(0, -1).concat(parts);
+        const scope = this.scope(at);
+        const floor = undefined === this.froot ? 0 : scope.length;
+        const refpath = scope.concat(parts);
         const reduced = [];
         for (const p of refpath) {
             if ('.' === p) {
                 // A parent step off the top of the path proves nothing.
-                if (0 === reduced.length) {
+                if (floor >= reduced.length) {
                     return undefined;
                 }
                 reduced.length = reduced.length - 1;
@@ -782,6 +812,14 @@ class RefVal extends FeatureVal_1.FeatureVal {
             }
         }
         return reduced;
+    }
+    // Where the written segments start: the root, the sibling scope, or the root of the file the path is written in.
+    scope(at) {
+        const place = at ?? this.path;
+        const member = !(0, aliasname_1.landedName)(place);
+        return undefined !== this.froot ?
+            this.froot.map((seg, i) => '&' === seg && i < place.length && member ? String(place[i]) : seg) :
+            this.absolute ? [] : place.slice(0, Math.max(0, place.length - 1));
     }
     same(peer) {
         return null == peer ? false : this.peg === peer.peg;
@@ -799,6 +837,10 @@ class RefVal extends FeatureVal_1.FeatureVal {
         out.rxc = this.rxc;
         out.copyFound = this.copyFound;
         out.lands = this.lands;
+        out.quoted = this.quoted;
+        out.global = this.global;
+        out.fdepth = this.fdepth;
+        out.froot = (0, Val_1.landing)(this, out.path);
         return out;
     }
     // THE KEY THIS REFERENCE RESOLVES AGAINST, or undefined for a path
@@ -807,36 +849,40 @@ class RefVal extends FeatureVal_1.FeatureVal {
     // one segment that is a name -- carrying the url of the file the
     // reference was WRITTEN in (ALIAS-FILE-SCOPE.0.md).
     get aliasKey() {
-        return this.absolute && 1 === this.peg.length &&
+        return this.absolute && !this.quoted && 1 === this.peg.length &&
             'string' === typeof this.peg[0] &&
-            aliasname_1.ALIAS_NAME_RE.test((0, aliasname_1.aliasBareName)(this.peg[0])) ?
+            aliasname_2.ALIAS_NAME_RE.test((0, aliasname_2.aliasBareName)(this.peg[0])) ?
             this.peg[0] : undefined;
     }
     // What the source spells: the key without its scope.
     get aliasName() {
         const key = this.aliasKey;
-        return undefined === key ? undefined : (0, aliasname_1.aliasBareName)(key);
+        return undefined === key ? undefined : (0, aliasname_2.aliasBareName)(key);
     }
     // THE REFERENCE'S OWN SPELLING: the alias name, or the path. This is
     // the reference's identity (the snapshot key of a ref spread, the
     // same-path test in unify), which `canon` below is not once an
     // expansion is attached.
     get spelling() {
+        return this.spelt(false);
+    }
+    spelt(printed) {
         const name = this.aliasName;
         if (undefined !== name) {
             return name;
         }
-        return (this.absolute ? '$' : '') +
+        return (this.global ? '$$' : this.absolute || undefined !== this.froot ? '$' : '') +
             (0 < this.peg.length ? '.' : '') +
             this.peg.map((p) => '.' === p ? '' :
-                (p.isVal ? p.canon : '' + p))
+                (p.isVal ? p.canon :
+                    printed ? printedSegment(p) : '' + p))
                 .join('.');
     }
     get canon() {
         if (undefined !== this.expansion) {
             return this.expansion.canon;
         }
-        return this.spelling;
+        return this.spelt(true);
     }
     gen(ctx) {
         // Unresolved ref cannot be generated, so always an error.

@@ -42,9 +42,13 @@ match at or after a code point of a text falls; how a string
 changes case, Unicode's default case conversion at the version of each
 engine's tables; and which grammars an RFC 5234 compiler compiles, as
 `abnf` asks, and the tree its parser builds of a string a grammar reads
-whole, as `parse` asks, none where it doesn't. Nothing here says what
-any of them holds of, so a theorem about `re`, `format`, `rep`, `split`,
-`upper`, `lower`, `abnf` or `parse` holds whatever they are. -/
+whole, as `parse` asks, none where it doesn't; and which texts each
+scalar type's grammar reads, the grammar the format of its name reads
+too, so that `format("semver")` holds of a string exactly where
+`semver(s)` makes a value of it. Nothing here says what any of them
+holds of, so a theorem about `re`, `format`, `rep`, `split`, `upper`,
+`lower`, `abnf`, `parse` or a scalar type's call holds whatever they
+are. -/
 structure Host where
   pattern : String → String → Prop
   format : String → String → Prop
@@ -55,10 +59,12 @@ structure Host where
   lower : String → String
   compiles : String → Bool
   tree : String → String → Option Data
+  scalar : ScalarType → String → Bool
+  format_scalar : ∀ t s, format t.name s ↔ scalar t s = true
 
 instance : Inhabited Host :=
   ⟨⟨fun _ _ => True, fun _ _ => True, fun _ => false, fun _ => 0, fun _ _ _ => none, id, id,
-    fun _ => false, fun _ _ => none⟩⟩
+    fun _ => false, fun _ _ => none, fun _ _ => true, fun _ _ => ⟨fun _ => rfl, fun _ => trivial⟩⟩⟩
 
 /-- Whether a pattern reads a character as itself alone. -/
 def plainChar (c : Char) : Bool := !"\\^$.|?*+()[]{}".contains c
@@ -127,17 +133,57 @@ def oneLiteralTree (g s : String) : Option Data :=
       some (.map [("kids", .list []), ("rule", .str name), ("src", .str s)])
     else none
 
+/-- Whether a character is one a semver identifier holds: an ASCII
+letter or digit, or `-`. -/
+def semverIdChar (c : Char) : Bool := c.isAlphanum || c == '-'
+
+/-- A number of a version core: `0`, or digits that start with no `0`. -/
+def semverNumeric : List Char → Bool
+  | ['0'] => true
+  | c :: cs => c.isDigit && c != '0' && cs.all Char.isDigit
+  | [] => false
+
+/-- A pre-release identifier: one or more of its characters, a number
+with no leading zero where they are all digits. -/
+def semverPreId (cs : List Char) : Bool :=
+  !cs.isEmpty && cs.all semverIdChar && (!cs.all Char.isDigit || semverNumeric cs)
+
+/-- A build identifier: one or more of its characters. -/
+def semverBuildId (cs : List Char) : Bool := !cs.isEmpty && cs.all semverIdChar
+
+/-- Whether a text is a version by the grammar
+`grammar/format/semver.abnf`: three numbers apart by dots, then a
+pre-release after a `-`, then a build after a `+`, each of identifiers
+apart by dots. -/
+def semverReads (s : String) : Bool :=
+  let cs := s.toList
+  let v := cs.takeWhile (· ≠ '+')
+  let core := v.takeWhile (· ≠ '-')
+  (match splitOn '.' core with
+    | [a, b, c] => semverNumeric a && semverNumeric b && semverNumeric c
+    | _ => false) &&
+  (core.length == v.length || (splitOn '.' (v.drop (core.length + 1))).all semverPreId) &&
+  (v.length == cs.length || (splitOn '.' (cs.drop (v.length + 1))).all semverBuildId)
+
+/-- The texts the oracle's host reads as a value of each type. -/
+def oracleScalar : ScalarType → String → Bool
+  | .semver => semverReads
+
 /-- The host the oracle computes with, whose case conversion changes the
 ASCII letters only, as every engine's does on a string of them, whose
-regex engine reads fixed patterns alone, as every engine reads them, and
-whose grammars are each one rule of one literal: a row reads no other
-letter, no other pattern but one outside the subset, and no other
-grammar but one that compiles in no engine. -/
+regex engine reads fixed patterns alone, as every engine reads them,
+whose grammars are each one rule of one literal, and whose scalar types
+read their grammars as every engine does: a row reads no other letter,
+no other pattern but one outside the subset, no other grammar but one
+that compiles in no engine, and no format but a scalar type's. -/
 def oracleHost : Host :=
-  ⟨fun _ _ => True, fun _ _ => True, fun p => (fixedPieces p).isSome,
+  ⟨fun _ _ => True, fun g s => ∀ t, ScalarType.named? g = some t → oracleScalar t s = true,
+    fun p => (fixedPieces p).isSome,
     fun p => ((fixedPieces p).map fun ps => (ps.filter (·.1)).length).getD 0, fixedFind,
     String.map Char.toUpper, String.map Char.toLower,
-    fun g => (oneLiteral g).isSome, oneLiteralTree⟩
+    fun g => (oneLiteral g).isSome, oneLiteralTree, oracleScalar,
+    fun t _ => ⟨fun h => h t (ScalarType.named?_name t),
+      fun h t' ht' => by rw [ScalarType.named?_name] at ht'; cases ht'; exact h⟩⟩
 
 /-- The predicates behind `re` and `format`, the subset, the groups and
 the matches behind `rep` and `split` at a pattern, the case conversion
@@ -247,12 +293,16 @@ inductive Judge (env : Env) (root : Data) : Bool → Val → Data → Prop
   | listKindNot {j : Data} : (∀ xs, j ≠ .list xs) → Judge env root false .listKind j
   | pathKind {a : Addr} : Judge env root true .pathKind (.addr a)
   | pathKindNot {j : Data} : (∀ a, j ≠ .addr a) → Judge env root false .pathKind j
+  | typedKind {t : ScalarType} {s : String} : Judge env root true (.typedKind t) (.typed t s)
+  | typedKindNot {t : ScalarType} {j : Data} :
+      (∀ s, j ≠ .typed t s) → Judge env root false (.typedKind t) j
   /-- A literal admits its own value alone, of its own leaf, and refuses
   every other. -/
   | num {x : Number} : Judge env root true (.lit (.num x)) (.num x)
   | str {s : String} : Judge env root true (.lit (.str s)) (.str s)
   | bool {b : Bool} : Judge env root true (.lit (.bool b)) (.bool b)
   | null : Judge env root true (.lit .null) .null
+  | typed {t : ScalarType} {s : String} : Judge env root true (.lit (.typed t s)) (.typed t s)
   | litNot {s : Scalar} {j : Data} : j ≠ s.data → Judge env root false (.lit s) j
   /-- A path value admits each address its own opens: itself, and every
   address that adds steps to it, so that two paths meet by the prefix
@@ -261,50 +311,69 @@ inductive Judge (env : Env) (root : Data) : Bool → Val → Data → Prop
   | addrNot {a : Addr} {j : Data} :
       (∀ b, j = .addr b → ¬ a.Opens b) → Judge env root false (.addr a) j
   /-- A bound with a number at its end admits a number, by exact value,
-  and one with a string at its end a string, in code-point order, and an
-  address by its spelling; the bound's domain is its end's, so `min(0)`
-  admits no string and `max("b")` no number. It refuses a value of its
-  domain that falls outside it, and every value outside its domain. -/
+  one with a string at its end a string, in code-point order, and an
+  address by its spelling, and one with a scalar type's value at its end
+  a value of that type, in the type's order (`ScalarType.le`); the
+  bound's domain is its end's, so `min(0)` admits no string and
+  `max("b")` no number or version. It refuses a value of its domain that
+  falls outside it, and every value outside its domain. -/
   | min {n x : Number} : n.le x → Judge env root true (.min (.num n)) (.num x)
   | minStr {b s : String} : b ≤ s → Judge env root true (.min (.str b)) (.str s)
   | minAddr {b : String} {a : Addr} : b ≤ a.text → Judge env root true (.min (.str b)) (.addr a)
+  | minTyped {t : ScalarType} {b s : String} :
+      t.le b s = true → Judge env root true (.min (.typed t b)) (.typed t s)
   | minNot {b : Bound} {j : Data} :
       (∀ n x, b = .num n → j = .num x → ¬ n.le x) → (∀ t s, b = .str t → j = .str s → ¬ t ≤ s) →
       (∀ t a, b = .str t → j = .addr a → ¬ t ≤ a.text) →
+      (∀ t c s, b = .typed t c → j = .typed t s → t.le c s = false) →
       Judge env root false (.min b) j
   | max {n x : Number} : x.le n → Judge env root true (.max (.num n)) (.num x)
   | maxStr {b s : String} : s ≤ b → Judge env root true (.max (.str b)) (.str s)
   | maxAddr {b : String} {a : Addr} : a.text ≤ b → Judge env root true (.max (.str b)) (.addr a)
+  | maxTyped {t : ScalarType} {b s : String} :
+      t.le s b = true → Judge env root true (.max (.typed t b)) (.typed t s)
   | maxNot {b : Bound} {j : Data} :
       (∀ n x, b = .num n → j = .num x → ¬ x.le n) → (∀ t s, b = .str t → j = .str s → ¬ s ≤ t) →
       (∀ t a, b = .str t → j = .addr a → ¬ a.text ≤ t) →
+      (∀ t c s, b = .typed t c → j = .typed t s → t.le s c = false) →
       Judge env root false (.max b) j
   | above {n x : Number} : n.lt x → Judge env root true (.above (.num n)) (.num x)
   | aboveStr {b s : String} : b < s → Judge env root true (.above (.str b)) (.str s)
   | aboveAddr {b : String} {a : Addr} : b < a.text → Judge env root true (.above (.str b)) (.addr a)
+  | aboveTyped {t : ScalarType} {b s : String} :
+      t.le s b = false → Judge env root true (.above (.typed t b)) (.typed t s)
   | aboveNot {b : Bound} {j : Data} :
       (∀ n x, b = .num n → j = .num x → ¬ n.lt x) → (∀ t s, b = .str t → j = .str s → ¬ t < s) →
       (∀ t a, b = .str t → j = .addr a → ¬ t < a.text) →
+      (∀ t c s, b = .typed t c → j = .typed t s → t.le s c = true) →
       Judge env root false (.above b) j
   | beneath {n x : Number} : x.lt n → Judge env root true (.beneath (.num n)) (.num x)
   | beneathStr {b s : String} : s < b → Judge env root true (.beneath (.str b)) (.str s)
   | beneathAddr {b : String} {a : Addr} : a.text < b → Judge env root true (.beneath (.str b)) (.addr a)
+  | beneathTyped {t : ScalarType} {b s : String} :
+      t.le b s = false → Judge env root true (.beneath (.typed t b)) (.typed t s)
   | beneathNot {b : Bound} {j : Data} :
       (∀ n x, b = .num n → j = .num x → ¬ x.lt n) → (∀ t s, b = .str t → j = .str s → ¬ s < t) →
       (∀ t a, b = .str t → j = .addr a → ¬ a.text < t) →
+      (∀ t c s, b = .typed t c → j = .typed t s → t.le c s = true) →
       Judge env root false (.beneath b) j
   /-- `neq` excludes each of its ends by identity, a number by leaf and
-  value, so `neq(1)` admits the float `1.0`; its domain is its ends',
-  so a list of numbers admits no string, a list of strings no number,
-  and a list of both nothing. It refuses a value that is one of its
-  ends, or outside its domain. -/
+  value, so `neq(1)` admits the float `1.0`, and a scalar type's value
+  by its whole canonical text, so `neq(semver("1.0.0+a"))` admits
+  `semver("1.0.0+b")`; its domain is its ends', so a list of numbers
+  admits no string, a list of strings no number, and a list of both
+  nothing. It refuses a value that is one of its ends, or outside its
+  domain. -/
   | neq {vs : List Bound} {x : Number} :
       (∀ v, v ∈ vs → ∃ n, v = .num n ∧ n ≠ x) → Judge env root true (.neq vs) (.num x)
   | neqStr {vs : List Bound} {s : String} :
       (∀ v, v ∈ vs → ∃ t, v = .str t ∧ t ≠ s) → Judge env root true (.neq vs) (.str s)
+  | neqTyped {vs : List Bound} {t : ScalarType} {s : String} :
+      (∀ v, v ∈ vs → ∃ c, v = .typed t c ∧ c ≠ s) → Judge env root true (.neq vs) (.typed t s)
   | neqNot {vs : List Bound} {j : Data} :
       (∀ x, j = .num x → ∃ v, v ∈ vs ∧ ∀ n, v = .num n → n = x) →
       (∀ s, j = .str s → ∃ v, v ∈ vs ∧ ∀ t, v = .str t → t = s) →
+      (∀ t s, j = .typed t s → ∃ v, v ∈ vs ∧ ∀ c, v = .typed t c → c = s) →
       Judge env root false (.neq vs) j
   /-- `mulof` reads the value a number shows, which for a float is
   its shortest decimal; `mulof(0)` and a negative divisor admit
@@ -582,22 +651,29 @@ refuses it. A judgement that holds is therefore the judgement. -/
 theorem judge_unique {env : Env} {root : Data} {b : Bool} {v : Val} {j : Data}
     (h : Judge env root b v j) : ∀ {b' : Bool}, Judge env root b' v j → b = b' := by
   induction h with
-  | integer | float | biginteger | bigdecimal | number | anyString | boolean | mapKind | listKind | pathKind =>
+  | integer | float | biginteger | bigdecimal | number | anyString | boolean | mapKind | listKind | pathKind
+  | typedKind =>
     intro b' h'; cases h' <;> first | rfl | (rename_i hn; exact absurd rfl (hn _))
-  | integerNot hn | floatNot hn | bigintegerNot hn | bigdecimalNot hn | numberNot hn | anyStringNot hn | booleanNot hn | mapKindNot hn | listKindNot hn | pathKindNot hn =>
+  | integerNot hn | floatNot hn | bigintegerNot hn | bigdecimalNot hn | numberNot hn | anyStringNot hn | booleanNot hn | mapKindNot hn | listKindNot hn | pathKindNot hn
+  | typedKindNot hn =>
     intro b' h'; cases h' <;> first | rfl | exact absurd rfl (hn _)
   | min h | max h | above h | beneath h =>
-    intro b' h'; cases h' <;> first | rfl | (rename_i hn _ _; exact absurd h (hn _ _ rfl rfl))
+    intro b' h'; cases h' <;> first | rfl | (rename_i hn _ _ _; exact absurd h (hn _ _ rfl rfl))
   | minStr h | maxStr h | aboveStr h | beneathStr h =>
-    intro b' h'; cases h' <;> first | rfl | (rename_i _ hn _; exact absurd h (hn _ _ rfl rfl))
+    intro b' h'; cases h' <;> first | rfl | (rename_i _ hn _ _; exact absurd h (hn _ _ rfl rfl))
   | minAddr h | maxAddr h | aboveAddr h | beneathAddr h =>
-    intro b' h'; cases h' <;> first | rfl | (rename_i _ _ hn; exact absurd h (hn _ _ rfl rfl))
-  | minNot hn hs ha | maxNot hn hs ha | aboveNot hn hs ha | beneathNot hn hs ha =>
+    intro b' h'; cases h' <;> first | rfl | (rename_i _ _ hn _; exact absurd h (hn _ _ rfl rfl))
+  | minTyped h | maxTyped h | aboveTyped h | beneathTyped h =>
+    intro b' h'; cases h' <;> first
+      | rfl
+      | (rename_i _ _ _ hn; rw [hn _ _ _ rfl rfl] at h; exact nomatch h)
+  | minNot hn hs ha ht | maxNot hn hs ha ht | aboveNot hn hs ha ht | beneathNot hn hs ha ht =>
     intro b' h'; cases h' <;> first
       | rfl
       | (rename_i h; exact absurd h (hn _ _ rfl rfl))
       | (rename_i h; exact absurd h (hs _ _ rfl rfl))
       | (rename_i h; exact absurd h (ha _ _ rfl rfl))
+      | (rename_i h; rw [ht _ _ _ rfl rfl] at h; exact nomatch h)
   | string hs => intro b' h'; cases h' with
     | string _ => rfl
     | stringNot hn => exact absurd (hn _ rfl) hs
@@ -616,8 +692,11 @@ theorem judge_unique {env : Env} {root : Data} {b : Bool} {v : Val} {j : Data}
   | null => intro b' h'; cases h' with
     | null => rfl
     | litNot hn => exact absurd rfl hn
+  | typed => intro b' h'; cases h' with
+    | typed => rfl
+    | litNot hn => exact absurd rfl hn
   | @litNot s j hn => intro b' h'; cases h' with
-    | num | str | bool | null => exact absurd rfl hn
+    | num | str | bool | null | typed => exact absurd rfl hn
     | litNot _ => rfl
   | addr h => intro b' h'; cases h' with
     | addr _ => rfl
@@ -627,17 +706,23 @@ theorem judge_unique {env : Env} {root : Data} {b : Bool} {v : Val} {j : Data}
     | addrNot _ => rfl
   | neq h => intro b' h'; cases h' with
     | neq _ => rfl
-    | neqNot hn _ =>
+    | neqNot hn _ _ =>
       obtain ⟨v, hv, hvn⟩ := hn _ rfl
       obtain ⟨n, rfl, hnx⟩ := h v hv
       exact absurd (hvn n rfl) hnx
   | neqStr h => intro b' h'; cases h' with
     | neqStr _ => rfl
-    | neqNot _ hn =>
+    | neqNot _ hn _ =>
       obtain ⟨v, hv, hvt⟩ := hn _ rfl
       obtain ⟨t, rfl, hts⟩ := h v hv
       exact absurd (hvt t rfl) hts
-  | neqNot hn hs => intro b' h'; cases h' with
+  | neqTyped h => intro b' h'; cases h' with
+    | neqTyped _ => rfl
+    | neqNot _ _ hn =>
+      obtain ⟨v, hv, hvc⟩ := hn _ _ rfl
+      obtain ⟨c, rfl, hcs⟩ := h v hv
+      exact absurd (hvc c rfl) hcs
+  | neqNot hn hs ht => intro b' h'; cases h' with
     | neq h =>
       obtain ⟨v, hv, hvn⟩ := hn _ rfl
       obtain ⟨n, rfl, hnx⟩ := h v hv
@@ -646,7 +731,11 @@ theorem judge_unique {env : Env} {root : Data} {b : Bool} {v : Val} {j : Data}
       obtain ⟨v, hv, hvt⟩ := hs _ rfl
       obtain ⟨t, rfl, hts⟩ := h v hv
       exact absurd (hvt t rfl) hts
-    | neqNot _ _ => rfl
+    | neqTyped h =>
+      obtain ⟨v, hv, hvc⟩ := ht _ _ rfl
+      obtain ⟨c, rfl, hcs⟩ := h v hv
+      exact absurd (hvc c rfl) hcs
+    | neqNot _ _ _ => rfl
   | mulof hp hm => intro b' h'; cases h' with
     | mulof _ _ => rfl
     | mulofNot hn => exact absurd hm (hn _ rfl hp)
@@ -956,31 +1045,39 @@ macro "judge_rebuild" : tactic => `(tactic| first
     | (apply Judge.listKindNot <;> assumption)
     | (apply Judge.pathKind <;> assumption)
     | (apply Judge.pathKindNot <;> assumption)
+    | (apply Judge.typedKind <;> assumption)
+    | (apply Judge.typedKindNot <;> assumption)
     | (apply Judge.num <;> assumption)
     | (apply Judge.str <;> assumption)
     | (apply Judge.bool <;> assumption)
     | (apply Judge.null <;> assumption)
+    | (apply Judge.typed <;> assumption)
     | (apply Judge.litNot <;> assumption)
     | (apply Judge.addr <;> assumption)
     | (apply Judge.addrNot <;> assumption)
     | (apply Judge.min <;> assumption)
     | (apply Judge.minStr <;> assumption)
     | (apply Judge.minAddr <;> assumption)
+    | (apply Judge.minTyped <;> assumption)
     | (apply Judge.minNot <;> assumption)
     | (apply Judge.max <;> assumption)
     | (apply Judge.maxStr <;> assumption)
     | (apply Judge.maxAddr <;> assumption)
+    | (apply Judge.maxTyped <;> assumption)
     | (apply Judge.maxNot <;> assumption)
     | (apply Judge.above <;> assumption)
     | (apply Judge.aboveStr <;> assumption)
     | (apply Judge.aboveAddr <;> assumption)
+    | (apply Judge.aboveTyped <;> assumption)
     | (apply Judge.aboveNot <;> assumption)
     | (apply Judge.beneath <;> assumption)
     | (apply Judge.beneathStr <;> assumption)
     | (apply Judge.beneathAddr <;> assumption)
+    | (apply Judge.beneathTyped <;> assumption)
     | (apply Judge.beneathNot <;> assumption)
     | (apply Judge.neq <;> assumption)
     | (apply Judge.neqStr <;> assumption)
+    | (apply Judge.neqTyped <;> assumption)
     | (apply Judge.neqNot <;> assumption)
     | (apply Judge.mulof <;> assumption)
     | (apply Judge.mulofNot <;> assumption)

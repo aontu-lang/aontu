@@ -151,6 +151,26 @@ emit-replace-computed-value	gens	o:emit([{p:x}],{match:{},replace:{P:upper(.p)},
 emit-replace-absolute-ref	gens	z:Z\no:emit([{p:x}],{match:{},replace:{P:$.z},body:["<P>"]})\n	{"o":["<Z>"],"z":"Z"}
 emit-replace-node-as-hole	gens	o:emit([a,b],{match:string,replace:{N:_},body:["<N>"]})\n	{"o":["<a>","<b>"]}
 emit-replace-named-table	gens	%t=emit(_,{match:{p:string},replace:{P:.p},body:["<P>"]})\no:emit([{p:x}],%t)\n	{"o":["<x>"]}
+# A key() IN A REPLACE VALUE climbs as a map member's does anywhere,
+# with the replace map standing at the emit's place.
+emit-replace-key-0	gens	a:{o:emit([{}],{match:{},replace:{K:key(0)},body:["K"]})}\n	{"a":{"o":["K"]}}
+emit-replace-key-1	gens	a:{o:emit([{}],{match:{},replace:{K:key(1)},body:["K"]})}\n	{"a":{"o":["o"]}}
+emit-replace-key-2	gens	a:{o:emit([{}],{match:{},replace:{K:key(2)},body:["K"]})}\n	{"a":{"o":["a"]}}
+# index() reads the same levels, refused where the level is a map's key.
+emit-replace-index-0	errc	a:{o:emit([{}],{match:{},replace:{K:index(0)},body:["K"]})}\n	index_not_position
+emit-replace-index-1	errc	a:{o:emit([{}],{match:{},replace:{K:index(1)},body:["K"]})}\n	index_not_position
+emit-replace-index-2	errc	a:{o:emit([{}],{match:{},replace:{K:index(2)},body:["K"]})}\n	index_not_position
+emit-replace-key-in-a-list-1	gens	a:[emit([{}],{match:{},replace:{K:key(1)},body:["K"]})]\n	{"a":[["0"]]}
+emit-replace-index-in-a-list-1	gens	a:[emit([{}],{match:{},replace:{K:index(1)},body:["K"]})]\n	{"a":[["0"]]}
+# Inside another generator, the replace map stands at the emit's place too.
+emit-replace-key-in-each-0	gens	x:each([1,2],emit([{}],{match:any,replace:{K:key(0)},body:["K"]}))\n	{"x":[["K"],["K"]]}
+emit-replace-key-in-each-1	gens	x:each([1,2],emit([{}],{match:any,replace:{K:key(1)},body:["K"]}))\n	{"x":[["0"],["1"]]}
+emit-replace-key-in-each-2	gens	x:each([1,2],emit([{}],{match:any,replace:{K:key(2)},body:["K"]}))\n	{"x":[["x"],["x"]]}
+emit-replace-index-in-each-1	gens	x:each([1,2],emit([{}],{match:any,replace:{K:index(1)},body:["K"]}))\n	{"x":[["0"],["1"]]}
+# A refused key() in a replace value is pathed at the replacement's
+# place under the emit, never at the written template's `replace` key.
+emit-replace-key-refused-path	err	a:{o:emit([{}],{match:{},replace:{K:key("x")},body:["K"]})}\n	[aontu/key_level]: Cannot resolve value at path $.a.o.K
+emit-replace-key-refused-path-in-each	err	x:each([1],emit([{}],{match:any,replace:{K:key("x")},body:["K"]}))\n	[aontu/key_level]: Cannot resolve value at path $.x.0.K
 # ESCAPING IS ON. The C/JSON escape with no `esc`, a named convention
 # otherwise, and `none` for a value that is not going into a literal.
 emit-replace-esc-default	gens	s:[{pin:'it"s'}]\no:emit($.s,{match:{pin:string},replace:{PIN:.pin},body:['x("PIN")']})\n	{"o":["x(\\"it\\\\\\"s\\")"],"s":[{"pin":"it\\"s"}]}
@@ -183,6 +203,11 @@ emit-replace-value-null	errc	o:emit([{}],{match:{},replace:{N:null},body:["N"]})
 emit-replace-value-list	errc	o:emit([{l:[1]}],{match:{},replace:{L:.l},body:["L"]})\n	replace_value
 emit-replace-missing-ref	errc	o:emit([{p:x}],{match:{},replace:{P:.nope},body:["P"]})\n	emit_ref
 emit-replace-not-a-map	errc	o:emit([{p:x}],{match:{},replace:1,body:["P"]})\n	emit_template
+# A path value is the text that spells it, as `+` reads it, and one
+# that holds a string constraint has none yet (path.tsv).
+emit-replace-value-path	gens	a: {}\no:emit([{}],{match:{},replace:{P:path($.a)},body:["<P>"]})\n	{"a":{},"o":["<$.a>"]}
+emit-replace-value-held-path	errc	a: {}\no:emit([{}],{match:{},replace:{P:path($.a) & len(3)},body:["<P>"]})\n	replace_value
+emit-replace-value-held-path-refused	errc	a: {}\no:emit([{}],{match:{},replace:{P:path($.a) & len(5)},body:["P"]})\n	replace_value
 # A value that is a preference generates its value, as it does anywhere;
 # a piece that is not text is left as it is; a piece with no literal
 # text is left as it is; an `esc` that is not a name is refused.
@@ -236,3 +261,32 @@ emit-named-table-call-over-a-key-at-the-top	gens	%w = emit(_, { match:number bod
 # place takes none: a copy of a list leaves a marked element out.
 emit-table-from-a-name-after-a-hidden-piece	gens	%T = {match: any, body: [hide("h"), key(0)]}\nv: emit([1, 2], %T)	{"v":["0","1"]}
 emit-table-from-a-name-after-a-typed-piece	gens	%T = {match: any, body: [type(string), key(0)]}\nv: emit([1, 2], %T)	{"v":["0","1"]}
+#
+# A NAMED TABLE WRITTEN AS A MAP reads as one written `emit(_, t)`: a
+# hole in a body binds at each node, and a relative path reads the node,
+# wherever the emit that names it stands. Each row has its twin.
+emit-map-table-hole-binds-per-node	gens	%T = {match: any, body: [{lim: _, f: filter($.l, min(..lim))}]}\nl: [1, 2, 3]\nx: emit([2, 3], %T)	{"l":[1,2,3],"x":[{"f":[2,3],"lim":2},{"f":[3],"lim":3}]}
+emit-map-table-hole-binds-per-node-twin	gens	%T = emit(_, {match: any, body: [{lim: _, f: filter($.l, min(..lim))}]})\nl: [1, 2, 3]\nx: emit([2, 3], %T)	{"l":[1,2,3],"x":[{"f":[2,3],"lim":2},{"f":[3],"lim":3}]}
+emit-map-table-hole-vet-right	vet	%T = {match: any, body: [{lim: _, f: filter($.l, min(..lim))}]}\nl: [1, 2, 3]\nx: emit([2, 3], %T)	l: [1, 2, 3]\nx: [{lim: 2, f: [2, 3]}, {lim: 3, f: [3]}]	{"findings":[],"truncated":false,"verdict":"valid"}
+emit-map-table-hole-vet-right-twin	vet	%T = emit(_, {match: any, body: [{lim: _, f: filter($.l, min(..lim))}]})\nl: [1, 2, 3]\nx: emit([2, 3], %T)	l: [1, 2, 3]\nx: [{lim: 2, f: [2, 3]}, {lim: 3, f: [3]}]	{"findings":[],"truncated":false,"verdict":"valid"}
+emit-map-table-hole-vet-wrong	vet	%T = {match: any, body: [{lim: _, f: filter($.l, min(..lim))}]}\nl: [1, 2, 3]\nx: emit([2, 3], %T)	l: [1, 2, 3]\nx: [{lim: 2, f: [1]}, {lim: 3, f: [3]}]	{"findings":[{"class":"conflict","code":"scalar_value","path":"$.x.0.f.0","pointer":"/x/0/f/0","severity":"error","sites":[{"col":18,"file":"data","len":1,"role":"data","row":2,"src":"1","value":"1"},{"col":8,"file":"schema","len":1,"role":"schema","row":2,"src":"2","value":"2"}]}],"truncated":false,"verdict":"invalid"}
+emit-map-table-hole-vet-wrong-twin	vet	%T = emit(_, {match: any, body: [{lim: _, f: filter($.l, min(..lim))}]})\nl: [1, 2, 3]\nx: emit([2, 3], %T)	l: [1, 2, 3]\nx: [{lim: 2, f: [1]}, {lim: 3, f: [3]}]	{"findings":[{"class":"conflict","code":"scalar_value","path":"$.x.0.f.0","pointer":"/x/0/f/0","severity":"error","sites":[{"col":18,"file":"data","len":1,"role":"data","row":2,"src":"1","value":"1"},{"col":8,"file":"schema","len":1,"role":"schema","row":2,"src":"2","value":"2"}]}],"truncated":false,"verdict":"invalid"}
+emit-map-table-node-path	gens	%T = {match: any, body: [.k]}\nx: emit([{k: 1}], %T)	{"x":[1]}
+emit-map-table-node-path-twin	gens	%T = emit(_, {match: any, body: [.k]})\nx: emit([{k: 1}], %T)	{"x":[1]}
+emit-map-table-node-path-vet-right	vet	%T = {match: any, body: [.k]}\nx: emit([{k: 1}], %T)	x: [1]	{"findings":[],"truncated":false,"verdict":"valid"}
+emit-map-table-node-path-vet-wrong	vet	%T = {match: any, body: [.k]}\nx: emit([{k: 1}], %T)	x: [2]	{"findings":[{"class":"conflict","code":"scalar_value","path":"$.x.0","pointer":"/x/0","severity":"error","sites":[{"col":5,"file":"data","len":1,"role":"data","row":1,"src":"2","value":"2"},{"col":14,"file":"schema","len":1,"role":"schema","row":2,"src":"1","value":"1"}]}],"truncated":false,"verdict":"invalid"}
+emit-map-table-node-path-beside-a-filter	gens	%T = {match: any, body: [{lim: .k, f: filter($.l, min(..lim))}, .k]}\nl: [1, 2, 3]\nx: emit([{k: 2}, {k: 3}], %T)	{"l":[1,2,3],"x":[{"f":[2,3],"lim":2},2,{"f":[3],"lim":3},3]}
+emit-map-table-node-path-beside-a-filter-twin	gens	%T = emit(_, {match: any, body: [{lim: .k, f: filter($.l, min(..lim))}, .k]})\nl: [1, 2, 3]\nx: emit([{k: 2}, {k: 3}], %T)	{"l":[1,2,3],"x":[{"f":[2,3],"lim":2},2,{"f":[3],"lim":3},3]}
+emit-map-table-node-path-in-a-template	gens	%T = {match: any, body: [.k]}\nx: each([[{k: 1}], [{k: 2}, {k: 3}]], emit(_, %T))	{"x":[[1],[2,3]]}
+emit-map-table-node-path-in-a-template-twin	gens	%T = emit(_, {match: any, body: [.k]})\nx: each([[{k: 1}], [{k: 2}, {k: 3}]], emit(_, %T))	{"x":[[1],[2,3]]}
+emit-map-table-nested	gens	%I = {match: any, body: [.v]}\n%O = {match: any, body: [{name: .n, vs: emit(.c, %I)}]}\no: emit([{n: a, c: [{v: 1}, {v: 2}]}], %O)	{"o":[{"name":"a","vs":[1,2]}]}
+emit-map-table-nested-twin	gens	%I = emit(_, {match: any, body: [.v]})\n%O = emit(_, {match: any, body: [{name: .n, vs: emit(.c, %I)}]})\no: emit([{n: a, c: [{v: 1}, {v: 2}]}], %O)	{"o":[{"name":"a","vs":[1,2]}]}
+emit-map-table-recursive	gens	%w = {match: {n: string}, body: ['<' + .n + '>', emit(.c, %w), '</' + .n + '>']}\nt: [{n: a, c: [{n: b, c: []}]}]\no: emit($.t, %w)	{"o":["<a>","<b>","</b>","</a>"],"t":[{"c":[{"c":[],"n":"b"}],"n":"a"}]}
+emit-map-table-recursive-twin	gens	%w = emit(_, {match: {n: string}, body: ['<' + .n + '>', emit(.c, %w), '</' + .n + '>']})\nt: [{n: a, c: [{n: b, c: []}]}]\no: emit($.t, %w)	{"o":["<a>","<b>","</b>","</a>"],"t":[{"c":[{"c":[],"n":"b"}],"n":"a"}]}
+emit-map-table-node-path-missing	errc	%T = {match: any, body: [.q]}\nx: emit([{k: 1}], %T)	emit_ref
+emit-map-table-node-path-missing-twin	errc	%T = emit(_, {match: any, body: [.q]})\nx: emit([{k: 1}], %T)	emit_ref
+emit-map-table-unused-reads-its-own-place	errc	%T = {match: any, body: [.k]}\nx: 1	no_path
+# A MATCH IN A DECLARED TABLE waits on nothing where the declaration
+# stands: the table is read against each node it is instantiated for,
+# so only an instance's place holds a path in it to what it supplies.
+emit-declared-table-match-in-a-sum	gens	r: [{c: [{n: id, t: "s"}]}]\n%f = emit(_, {match: {n: string}, body: [match(.t, "s", x, y) + ' ' + .n]})\no: emit($.r, {match: {c: list}, body: [emit(.c, %f)]})	{"o":["x id"],"r":[{"c":[{"n":"id","t":"s"}]}]}

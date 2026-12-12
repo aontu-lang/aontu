@@ -69,6 +69,7 @@ class ListVal extends BagVal_1.BagVal {
     // NOTE: order of keys is not preserved!
     // not possible in any case - consider {a,b} unify {b,a}
     unify(peer, ctx) {
+        ctx.holds(false);
         const declared = (0, BagVal_1.templateDeclares)(this);
         if (undefined !== declared) {
             return declared;
@@ -120,7 +121,7 @@ class ListVal extends BagVal_1.BagVal {
                 out.relroot = out.relroot || peer.relroot;
                 out.spread.cj = null == out.spread.cj ? peer.spread.cj : (null == peer.spread.cj ? out.spread.cj :
                     (0, BagVal_1.templateKey)(out.spread.cj) === (0, BagVal_1.templateKey)(peer.spread.cj) ? out.spread.cj :
-                        (0, unify_1.unite)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'SPR') }) : ctx, (0, ConjunctVal_1.unmarkedTemplate)(out.spread.cj, ctx), (0, ConjunctVal_1.unmarkedTemplate)(peer.spread.cj, ctx), 'list-peer'));
+                        (0, unify_1.unite)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'SPR') }) : ctx, (0, ConjunctVal_1.templateCopy)(out.spread.cj, ctx), (0, ConjunctVal_1.templateCopy)(peer.spread.cj, ctx), 'list-peer'));
             }
         }
         if (!exit) {
@@ -167,7 +168,7 @@ class ListVal extends BagVal_1.BagVal {
                                 (0, rider_1.bare)(key_spread_cj) && child.done
                                     && undefined === keyctx.prov ? child :
                                     (0, rider_1.bare)(child) && key_spread_cj.done ? key_spread_cj :
-                                        (0, unify_1.meetTemplate)(te ? keyctx.clone({ explain: (0, utility_1.ec)(te, 'PEG:' + key) }) : keyctx, child, key_spread_cj, 'list-own');
+                                        (0, unify_1.unite)(te ? keyctx.clone({ explain: (0, utility_1.ec)(te, 'PEG:' + key) }) : keyctx, child, key_spread_cj, 'list-own');
                     if (!spread_cj.isTop && !oval.isNil) {
                         ;
                         oval._spr = (0, Val_1.spreadId)(spread_cj);
@@ -212,7 +213,7 @@ class ListVal extends BagVal_1.BagVal {
                     let child = out.peg[peerkey];
                     const peerctx = ctx.descend(peerkey);
                     if (this.closed && undefined !== child) {
-                        child = out.peg[peerkey] = (0, SealVal_1.sealChild)(peerctx, child, this.dirSealed);
+                        child = out.peg[peerkey] = (0, ConjunctVal_1.sealsMade)(peerctx, (0, SealVal_1.sealChild)(peerctx, child, this.dirSealed));
                     }
                     let oval = out.peg[peerkey] =
                         undefined === child ? peerchild :
@@ -239,7 +240,7 @@ class ListVal extends BagVal_1.BagVal {
                             (0, provenance_1.markSpread)(key_spread_cj);
                         }
                         oval = out.peg[peerkey] =
-                            (0, unify_1.meetTemplate)(te ? peerctx.clone({ explain: (0, utility_1.ec)(te, 'PSP:' + peerkey) }) : peerctx, out.peg[peerkey], key_spread_cj, 'list-spread');
+                            (0, unify_1.unite)(te ? peerctx.clone({ explain: (0, utility_1.ec)(te, 'PSP:' + peerkey) }) : peerctx, out.peg[peerkey], key_spread_cj, 'list-spread');
                         if (!spread_cj.isTop && !oval.isNil) {
                             ;
                             oval._spr = (0, Val_1.spreadId)(spread_cj);

@@ -38,6 +38,7 @@ declare const FORMAT_STEP_MAX = 1000000;
 declare function hex(cp: number): string;
 declare function readGrammar(src: string, committed?: boolean): Read;
 declare function recognise(g: Grammar, s: string): number | undefined;
+declare function grammarWhy(gs: Grammar[], s: string): string | undefined;
 declare function formatOf(src: string): [
     {
         name: string;
@@ -48,4 +49,4 @@ declare function formatOf(src: string): [
 ] | [undefined, string, string];
 declare function isDefinedFormat(name: string): boolean;
 export type { Grammar };
-export { readGrammar, recognise, formatOf, isDefinedFormat, hex, FORMAT_STEP_MAX, };
+export { readGrammar, recognise, formatOf, grammarWhy, isDefinedFormat, hex, FORMAT_STEP_MAX, };

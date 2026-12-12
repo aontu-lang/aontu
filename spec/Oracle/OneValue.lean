@@ -18,11 +18,11 @@ such a choice met with a kind, with itself, starred and under `pref`.
 Two defaults of two ranks met, in either order, with a third rank and
 with a bound, whose parent type is no arm. Under `+` through a path and
 in place, `add`, the folds and `sort`; strings under `+` and `join`, as
-a member and as the separator, and `upper`, which still refuses a
-default; and a list under `+`. Arms that differ wait as they did: two
-ranks of two values, met or written, a default beside another value, an
-integer beside the float of its digits, a live arm of another value,
-and two ranks met with a choice of kinds, which writes the alternative.
+a member and as the separator, and `upper`; and a list under `+`. Arms
+that differ wait as they did: two ranks of two values, met or written,
+a default beside another value, an integer beside the float of its
+digits, a live arm of another value, and two ranks met with a choice of
+kinds, which writes the alternative.
 Then data that takes the value, overrides it and refuses the sum; the
 two ranks met reaching an arm of a disjunction, where the parent type is
 left out as ruling 89 leaves a lone default's; and the two ranks met,

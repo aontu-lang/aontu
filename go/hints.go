@@ -82,13 +82,14 @@ var hints = map[string]string{
 		"  when({k: any}, {n: any}) & {}   -> {}   # No k: nothing to hold.",
 
 	"format_unknown": "format() takes a grammar, or the name of one of the nineteen JSON\n" +
-		"Schema formats or of an encoding, and \"{reason}\" is not one of them.\n" +
+		"Schema formats, of an encoding or of semver, and\n" +
+		"\"{reason}\" is not one of them.\n" +
 		" \n" +
 		"The names: date-time, date, time, duration, email, idn-email,\n" +
 		"hostname, idn-hostname, ipv4, ipv6, uri, uri-reference, iri,\n" +
 		"iri-reference, uuid, uri-template, json-pointer,\n" +
-		"relative-json-pointer and regex, and the encodings base64,\n" +
-		"base64url and hex. A string with `=` in it is a grammar, read as\n" +
+		"relative-json-pointer and regex, the encodings base64, base64url\n" +
+		"and hex, and semver. A string with `=` in it is a grammar, read as\n" +
 		"abnf() reads one.",
 	"format_grammar": "This grammar is ABNF, but format() cannot run it as written:\n" +
 		"{reason}\n" +
@@ -109,6 +110,9 @@ var hints = map[string]string{
 	"include_denied":     "An @\"...\" include was refused by the active trust profile\n(docs/trust.md). The document asked to read a source the evaluation's\ninclude capability does not allow: widen the capability if the read is\nintended, or remove the include if it is not.\n \nExamples:\n  a:@\"./in-root.aontu\" -> {..}  # Inside the confinement root: allowed;\n  a:@\"../secret.aontu\" -> nil   # ... but escaping the root is denied;\n  a:@\"/etc/hostname\"   -> nil   # ... and so is an absolute path outside it.",
 	"include_extension":  "An @\"...\" include named a file the engine does not read. THE\nEXTENSION DECIDES which of two things a file is: `.aontu` is aontu\nsource, with the whole language in it, and `.json`, `.jsonld`,\n`.jsonc`, `.json5`, `.jsonic`, `.jsc`, `.toml`, `.yaml`, `.yml` and\n`.ini` are configuration DATA, read by that format's own parser.\nAnything else -- and a name with no extension -- is refused rather\nthan guessed at: a guess produces a document that looks right and is\nnot.\n \nExamples:\n  a:@\"model.aontu\" -> {..}  # aontu source;\n  a:@\"server.toml\" -> {..}  # ... config data, read as TOML;\n  a:@\"notes.txt\"   -> nil   # ... but text is not a document;\n  a:@\"data\"        -> nil   # ... and neither is an unnamed kind.",
 	"include_operand":    "An @ include loads the source its string names, and THE STRING IS ALL\n@ TAKES: what follows it meets or joins the loaded value, so\n`@\"b.aontu\" | 3` is `(@\"b.aontu\") | 3`. Anything else straight after\n@ -- a parenthesis, a number, a map, or nothing -- is refused where it\nstands, so a path is written as the string itself.\n \nExamples:\n  a:@\"b.aontu\"         -> {..}  # the source b.aontu;\n  a:@\"b.aontu\" & {x:1} -> {..}  # ... met with what follows it;\n  a:@(\"b.aontu\")       -> nil   # but a parenthesis is not a string;\n  a:@3                 -> nil   # ... and nor is a number.",
+	"version_newer":      "This file states a language version newer than this engine. A file\nnames the version of the language it is written in, as\n%aontu = { version: \"x.y\" }, and an engine reads a file of its own\nversion or an older one. Run the file with an engine of that version\nor later, or, if the file is written in this engine's language, state\nthis engine's version.\n \nExamples:\n  %aontu = { version: \"0.75\" } -> {}   # An older version is read;\n  %aontu = { version: \"99.0\" } -> nil  # ... a newer one is refused.",
+	"version_form":       "A file states the version of the language it is written in as\n%aontu = { version: \"x.y\" }: a map written in the file, whose version\nis a string naming a major and a minor release. Other fields are\nallowed and ignored, and a file that states no version is read as\nversion 0.77.\n \nExamples:\n  %aontu = { version: \"0.77\" }   -> {}   # A minor release;\n  %aontu = { version: \"0.77.1\" } -> nil  # ... not a full release;\n  %aontu = { version: 0.77 }     -> nil  # ... and not a number.",
+	"version_place":      "`aontu upgrade` declares a file's version with %aontu, which only a\nmap can hold. This file's top level is a list, a single value or an\nexpression, so a declaration would change what the file holds, and\nnothing was written. The file still reads as this engine's language,\nas every file that states no version does. To state a version, put\nthe content under a key, so that the top level is a map.",
 	"pack_data":          "The first argument to pack() is not a bag. `pack` makes one child\nper child of its DATA, so the data has to have children: a list of\nnames, or a map whose keys are the names.\n \nExamples:\n  pack([a,b], {x:1})     -> {..}  # A list of names;\n  pack({a:1,b:2}, {x:1}) -> {..}  # ... or a map, keyed by its keys;\n  pack(1, {x:1})         -> nil   # ... but a scalar has no children.",
 	"pack_key":           "A list packed by pack() holds something that is not a string. The\nelements of a packed list ARE the generated keys, and only a string\nis a key — an element keyed by its position would churn every\ngenerated child the moment the list was reordered. With a third\nargument the key is what it answers for each member, and it too must\nbe a string.\n \nExamples:\n  pack([a,b], {x:1})         -> {..}  # Names;\n  pack([\"a b\"], {x:1})       -> {..}  # ... a quoted name is still a name;\n  pack([1,2], {x:1})         -> nil   # ... but a number is not one;\n  pack([{n:1}], _, at(_, n)) -> nil   # ... nor is a key that answers one.",
 	"each_data":          "The first argument to each() is not a bag. `each` makes one list\nelement per child of its DATA, so the data has to have children: a\nlist, or a map whose values are taken in sorted-key order.\n \nExamples:\n  each([a,b], upper(_))  -> [..]  # A list, in source order;\n  each({b:2,a:1}, _)     -> [..]  # ... a map, in sorted-key order;\n  each(1, _)             -> nil   # ... but a scalar has no children.",
@@ -135,7 +139,7 @@ var hints = map[string]string{
 	// append-only, so a code a released engine raised keeps its meaning.
 	"form_data":            "The first argument to form() is not a bag. `form` makes one list\nelement per child of its DATA, so the data has to have children: a\nlist, or a map whose values are taken in sorted-key order.\n \nExamples:\n  form([a,b], upper(_))  -> [..]  # A list, in source order;\n  form({b:2,a:1}, _)     -> [..]  # ... a map, in sorted-key order;\n  form(1, _)             -> nil   # ... but a scalar has no children.",
 	"place_pair":           "Reserved error code for two holes that met when a meet filled a hole. A meet fills no hole now: a hole nothing binds is hole_unbound.",
-	"hole_unbound":         "A hole `_` that nothing binds.\n`_` stands for the value a generator (each, pack, emit, filter) or\napply hands its template, so it is bound only inside one; anywhere else,\nand in a name whose body holds one, it is an error, since `&` meets and\nnever fills a hole. Write the value, `any`, or apply the template.\n \nExamples:\n  apply(\"a\", upper(_))     -> \"A\"\n  each([1, 2], _ + 1)      -> [2, 3]\n  upper(_) & \"a\"           -> nil  # Nothing binds the hole.",
+	"hole_unbound":         "A hole `_` that nothing binds, or an `outer()` that counts past the\ngenerators around it. `_` stands for the value a generator (each,\npack, emit, filter) or apply hands its template, so it is bound only\ninside one, and `outer(n)` for the value of the one n levels further\nout; anywhere else, and in a name whose body holds one, it is an\nerror, since `&` meets and never fills a hole. Write the value,\n`any`, or apply the template.\n \nExamples:\n  apply(\"a\", upper(_))              -> \"A\"\n  each([1, 2], _ + 1)               -> [2, 3]\n  each([1], each([2], outer() + _)) -> [[3]]\n  upper(_) & \"a\"                    -> nil  # Nothing binds the hole.",
 	"place_container":      "Reserved error code for a hole a call's list or map held, which no meet filled. A meet fills no hole now: a hole nothing binds is hole_unbound.",
 	"module_path":          "A module import is domain-shaped, but its path cannot be a\ndirectory on every platform the toolchain runs on -- so it is refused\nbefore anything is built from it. An element may not be empty, may not\nbegin or end with `.` (which is what forbids `..`), and may not be a\nreserved device name. These are Go's module-path rules, for Go's\nreason: a package path becomes a real directory.\n \nExamples:\n  @\"corp.example/s\"        -> {..} # An ordinary path is fine;\n  @\"corp.example/../s\"     -> nil  # ... `..` would escape the store;\n  @\"corp.example/nul\"      -> nil  # ... and Windows has no such file.",
 	"module_missing":       "A module import names a package that is not in this project. A\nmodule is resolved from LOCAL stores only -- `aontu_meta/vendor/` beside the\nproject's pkg.aontu, then the user cache -- because evaluation never\ntouches the network. Fetching is a separate step, and the message\nnames it.\n \nExamples:\n  @\"corp.example/s\"        -> nil  # Not fetched: run aontu sync;\n  @\"./local.aontu\"         -> {..} # ... a local path is not a module;\n  @\"corp.example/s#aon1-…\" -> {..} # ... and a pin does not fetch it either.",
@@ -162,7 +166,8 @@ var hints = map[string]string{
 	"inverse_name":             "The argument to inverse() is not a relation name. The mirroring\npredicate is a D-1 name -- a letter or `_`, then letters, digits,\n`_` or `-` -- spelled bare or quoted.\n \nExamples:\n  inverse(dependedOnBy)  -> inverse  # A name;\n  inverse(\"dep-on\")     -> inverse  # ... quoted when hyphenated;\n  inverse(1)             -> nil      # ... a number is not a name.",
 	"rel_address":              "A relate() field holds tree addresses: one path value, a list of path\nvalues, or a map whose leaves are path values. A bare string is never\nan address — `path(\"...\")` is the one conversion — and this value can\nnever be one.\n \nExamples:\n  dependsOn: relate() & [path($.ledger)]  -> {..}  # A list of addresses;\n  hostedOn: relate() & path($.bastion)    -> {..}  # ... or one;\n  dependsOn: relate() & [\"$.ledger\"]      -> nil   # ... a string is not a path;\n  dependsOn: relate() & [7]               -> nil   # ... and neither is 7.",
 	"rel_unresolved":           "A relate() address names no node in this evaluation. Within one\nevaluation the document-set is fixed, so a link to nothing is an error\nrather than something to resolve later: check the spelling, or add the\nnode it was meant to reach. A relative address that climbs off the top\nof the tree lands here too.\n \nExamples:\n  p: {}\n  q: relate() & path($.p)       -> {..}  # $.p is a node;\n  q: relate() & path($.nosuch)  -> nil   # ... $.nosuch is not.",
-	"path_address":             "This is not a tree address, so it cannot be a path value. An address\nis `$.a.b` from the document root, or `.b` from the sibling scope with\none more leading dot per parent step -- the grammar path() captures.\nString text with no anchor converts as RELATIVE, and a string\nconverts ONLY through the call's own argument.\n \nExamples:\n  d: path(\"$.services.auth\") -> path($.services.auth) # A converted string;\n  d: path(\"auth\")           -> path(.auth)  # ... anchorless text is relative;\n  d: path(\"a..b\")           -> nil   # ... but this spells nothing;\n  d: path(\"$\")              -> nil   # ... and the root is not addressable.",
+	"path_address":             "This is not a tree address, so it cannot be a path value. An address\nis `$.a.b` from the document root, or `.b` from the sibling scope with\none more leading dot per parent step -- the grammar path() captures.\nString text with no anchor converts as RELATIVE, and a string\nconverts ONLY through the call's own argument.\nIn an included file a `$` capture spells the file's landing too, so a\nlanding key the grammar cannot spell, `\"a.b\": @\"f.aontu\"`, refuses the\ncapture: joined, the address would name another node.\n \nExamples:\n  d: path(\"$.services.auth\") -> path($.services.auth) # A converted string;\n  d: path(\"auth\")           -> path(.auth)  # ... anchorless text is relative;\n  d: path(\"a..b\")           -> nil   # ... but this spells nothing;\n  d: path(\"$\")              -> nil   # ... and the root is not addressable.",
+	"scalar_text":              "This text is not a {type}, so the call cannot make one:\n{reason}.\n \nA scalar type is made by its call, which reads the text by the type's\ngrammar under grammar/format/, and only through the call: a string never\nbecomes one by a meet. A string in data is checked as a string with\nformat(), which reads the same grammar.\n \nExamples:\n  v: semver(\"1.2.3\")      -> semver(\"1.2.3\")       # A version;\n  v: semver(\"1.2.3-rc.1\") -> semver(\"1.2.3-rc.1\")  # ... a pre-release;\n  v: semver(\"01.2.3\")     -> nil   # ... but a leading zero is refused;\n  v: semver(\"1.2\")        -> nil   # ... and so is a missing part.",
 	// RETIRED with the function refer(), whose links relate() makes.
 	// Registered still, errcodes.tsv being append-only, so a code a
 	// released engine raised keeps its meaning.
@@ -218,12 +223,14 @@ var hints = map[string]string{
 	"invalid-arg":             "Invalid argument provided. The argument does not match the expected type or format.",
 	"func_arg":                "This argument does not fit the function's signature:\n \n  {sig}\n  argument {argn} (`{arg}`) was `{got}`.\n \nThe signature is the declared call surface (one line per builtin,\ntest/spec/signature.tsv); an argument slot admits a concrete value\nof its declared kind, `number` admitting every numeric leaf and\n`string` admitting a path.\n \nExamples:\n  upper(\"a\")     -> \"A\"    # A string fits upper(s: string|number);\n  upper(1)       -> 1      # ... and so does a number;\n  upper(true)    -> nil    # ... but a boolean fits neither word;\n  add([1],2)     -> nil    # ... and a list is no operand.",
 	"key_level":               "The argument to key() is a LEVEL: how many steps up the path to look, where 0 is the key of the value itself and the default 1 is its parent. It must therefore be an integer -- `key(2)`, or `key(0d2)` for the exact leaf. A float, a decimal, a string, a boolean, a map or a list is not a level. A level beyond the top of the path is not an error; it yields the empty string.",
+	"index_not_position":      "index() answers the position of a list element as an integer, and the level it names here is not one: it is a map's key, or a level past the top of the path. Its argument is the LEVEL key() takes, where 0 is the value itself and the default 1 is its parent. key() reads a map's key, as text.",
 	"no_first_arg":            "Missing first argument. The function requires a first argument but none was provided.",
 	"unknown_var":             "Unknown variable reference. The variable has not been defined.",
 	"invalid_var_kind":        "Invalid variable kind. The variable type does not match the expected kind.\nA variable is a value: one that still reads a path or another variable\nhas no place to read it from, and is refused where it is read.",
 	"path_cycle":              "Path cycle detected. The path contains a circular reference.",
 	"ref":                     "Reference resolution failed. Unable to resolve the reference to a value.",
 	"closed":                  "Cannot add to closed structure. The map or list is closed and does not accept new keys/elements.",
+	"seal_clash":              "A bare open() meets close() in one meet: one lifts the seal the other sets. Keep the one that is meant. A seal that a name or a path brings is still lifted by open(), as in `%T & open()`.",
 	"required_listelem":       "Required list element is missing. A non-optional list element has no value.",
 	"empty":                   "Empty disjunction. The disjunction has no valid alternatives.",
 	"empty-dist":              "Empty disjunction distribution. All alternatives in the disjunction are invalid.",
@@ -333,9 +340,8 @@ var hints = map[string]string{
 		"document. A nested `x: { %a = 1 }` is refused because `%a` resolves\n" +
 		"from the root: the declaration would be erased from the output,\n" +
 		"being a declaration, and still unreachable by any reference, not\n" +
-		"being at the root. Where the declaration LANDS decides this, not\n" +
-		"where it was written, so an include spliced at the root may declare\n" +
-		"one and an include taken as a value may not.\n" +
+		"being at the root. An included file is whole where it lands: its\n" +
+		"own declarations are read in it wherever it is placed.\n" +
 		"To name a shape where it is used, write the declaration as a VALUE\n" +
 		"prefix instead: `x: %a = 1` is accepted at any depth, leaves the\n" +
 		"value alone, and declares `%a` for the document. Aliases need a map-root document; wrap a root list in a field.",
@@ -413,6 +419,12 @@ var hints = map[string]string{
 		"message, and where they supplied them, what to use instead and the\n" +
 		"version it was deprecated in. Nothing refuses: a deprecation is a\n" +
 		"warning and never changes a verdict.",
+	"file_root_path": "A `$` path in a file that the run includes below the top. `$` is the\n" +
+		"root of the file it is written in, so the path reads from the place the\n" +
+		"file landed, where before it read the entry document's root. Nothing is\n" +
+		"refused: this names each such path once, so a file written for the old\n" +
+		"reading can be checked. Write `$$` where the entry document's root is\n" +
+		"meant.",
 	"pref_not_instance": "The preferred value is not repeated among the remaining\n" +
 		"alternatives of its disjunction. Nothing is refused and the\n" +
 		"preference still holds -- the default stays admitted, and\n" +
@@ -459,7 +471,7 @@ var hints = map[string]string{
 	"exact_float_mix":         "aontu cannot mix an exact number with a binary float.\nHere the operands are {left} and {right}, in that order.\nA big type never silently becomes a binary float, in either\noperand order -- binary64 cannot hold every exact value, so the\npromotion would throw away the exactness the `0d` leaves exist to\nguarantee. Write both operands in the same family (`0d1.0` for the\nfloat, or a plain integer for the big).\n \nExamples:\n  0d2 + 0d0.5 -> 0d2.5  # Exact with exact (widest leaf wins);\n  1 + 0d0.5   -> 0d1.5  # integer is on the exact ladder;\n  1 + 2.0     -> 3.0    # ... and float still mixes with integer;\n  1.0 + 0d2   -> nil    # float with biginteger;\n  0d0.5 + 1.0 -> nil    # ... and the same the other way round.",
 	"pick_key":                "A child of this bag has no key `{key}` to pick. Projection\nrefuses rather than skipping: a shorter list would make the\naggregate over it total a DIFFERENT set of records than the one\nthe author named, which is the failure an aggregate exists to\nprevent. Give every child the key, or filter the bag first.\n \nExamples:\n  pick([{a:1},{a:2}], a)   -> [1,2]  # Every child has it;\n  pick([{a:1},{b:2}], a)   -> nil    # ... the second does not;\n  pick([[9],[8]], 0)       -> [9,8]  # A list child takes an index.",
 	"sort_key":                "A child of this bag has no key `{key}` to order by. Ordering\nrefuses rather than skipping, for the reason `pick` does: a\nshorter list orders a DIFFERENT set of records than the one the\nauthor named. Give every child the key, or filter the bag first.\n \nExamples:\n  sort([{a:2},{a:1}], a)   -> [{a:1},{a:2}]  # Every child has it;\n  sort([{a:1},{b:2}], a)   -> nil            # ... the second does not;\n  sort([[9],[8]], 0)       -> [[8],[9]]      # A list child takes an index.",
-	"sort_domain":             "This bag cannot be ordered: `{member}`. There are two orders and no\nthird -- text by code point, numbers by the exact comparator -- so a\nbag that mixes them, or holds a boolean, a null or a container, has\nno order to be put in. Project a field that is all one kind, or\nfilter the bag first.\n \nExamples:\n  sort([3,1,2])            -> [1,2,3]      # All numbers;\n  sort([b,a])              -> [\"a\",\"b\"]    # ... or all text;\n  sort([1,a])              -> nil          # ... never both.",
+	"sort_domain":             "This bag cannot be ordered: `{member}`. Text sorts by code point,\nnumbers by the exact comparator and the values of a scalar type by\nits own order, so a bag that mixes them, or holds a boolean, a null\nor a container, has no order to be put in, and nor has a bag of\ndurations two of which neither is the longer, as a month and 30\ndays are. Project a field that is all one kind, or filter the bag\nfirst.\n \nExamples:\n  sort([3,1,2])            -> [1,2,3]      # All numbers;\n  sort([b,a])              -> [\"a\",\"b\"]    # ... or all text;\n  sort([1,a])              -> nil          # ... never both.",
 	"sort_dir":                "A sort direction names no direction: `{dir}`. The third argument is\n`asc` or `desc`, and omitting it is `asc`. The second argument is\nthe field to order by, so a keyless descending sort writes the\nempty projector: the member itself.\n \nExamples:\n  sort($.rows, n)          # Ascending by field `n`;\n  sort($.rows, n, desc)    # ... descending;\n  sort($.tags)             # The members themselves, ascending;\n  sort($.tags, \"\", desc)   # ... descending.",
 	"aggregate_data":          "This aggregate needs a BAG to fold: a list or a map. `sum`,\n`least` and `greatest` walk the children of the value they are\ngiven, so a scalar, a kind or an unresolved reference is not\nsomething they can total.\n \nExamples:\n  sum([1,2,3])       -> 6    # A list;\n  sum({a:1,b:2})     -> 3    # ... or a map, by sorted key;\n  sum(3)             -> nil  # A scalar is not a bag;\n  x:[1,2] sum($.x)   -> 3    # A reference to one is fine.",
 	"join_member":             "A member of this bag is not text and never will be: `{member}`.\n`join` folds with `+` seeded with the empty string, and `+` with a\nstring on the left RESIDUATES on a map, a list or a null rather\nthan refusing — so folding blindly would report the failure at\ngeneration, naming the whole call instead of the member. It is\nrefused here, where the member can still be named. A member that\nis merely UNRESOLVED is a different thing: the call stays\nresidual and generation reports it as ordinary incompleteness.\n \nExamples:\n  join([1,2], \"-\")        -> \"1-2\"  # Numbers render as digits;\n  join([true], \",\")       -> \"true\" # ... so do booleans;\n  join([{a:1}], \",\")      -> nil    # A map is not text;\n  join([null], \",\")       -> nil    # ... and neither is null;\n  join(pick($.r, n), \",\") -> \"a,b\"  # Project first.",
@@ -496,6 +508,9 @@ var codeClasses = map[string]string{
 	"include_denied":    "parse",
 	"include_extension": "parse",
 	"include_operand":   "parse",
+	"version_newer":     "parse",
+	"version_form":      "parse",
+	"version_place":     "parse",
 
 	"compat_narrowed":           "compat",
 	"compat_required_added":     "compat",
@@ -511,6 +526,7 @@ var codeClasses = map[string]string{
 	"sub_no_witness":            "compat",
 	"deprecated":                "compat",
 	"pref_not_instance":         "compat",
+	"file_root_path":            "compat",
 	"pack_data":                 "parse",
 	"pack_key":                  "parse",
 	"each_data":                 "parse",
@@ -549,8 +565,11 @@ var codeClasses = map[string]string{
 	// address (class parse, the text is wrong), and an address that
 	// names nothing in this evaluation (class reference, the same class
 	// as no_path, because it is the same kind of miss).
-	"refer_address":    "parse",
-	"path_address":     "parse",
+	"refer_address": "parse",
+	"path_address":  "parse",
+	// A scalar type's call (go/scalartype.go): text its grammar does
+	// not read, literal or computed, as path_address is.
+	"scalar_text":      "parse",
 	"rel_address":      "parse",
 	"refer_unresolved": "reference",
 	"rel_unresolved":   "reference",
@@ -658,6 +677,7 @@ var codeClasses = map[string]string{
 	"string_empty":          "conflict",
 	"empty_domain":          "conflict",
 	"closed":                "conflict",
+	"seal_clash":            "conflict",
 	"literal_nil":           "conflict",
 	"nil_gen":               "conflict",
 	"unite":                 "conflict",
@@ -688,6 +708,7 @@ var codeClasses = map[string]string{
 	"func_arg":              "conflict",
 	"no_first_arg":          "conflict",
 	"key_level":             "conflict",
+	"index_not_position":    "conflict",
 	"func":                  "conflict",
 	"func:":                 "conflict",
 	"op":                    "conflict",

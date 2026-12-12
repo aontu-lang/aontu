@@ -24,7 +24,7 @@ import { Unify, holdsLink, linksOf, rootLinks } from '../dist/unify'
 import { main as cliMain, evalSource } from '../dist/cli'
 import { main as lspMain } from '../dist/lsp-server'
 import { computeDiagnostics, computeHover, LspHandler } from '../dist/lsp'
-import { subsumeNode, newPairs } from '../dist/subsume'
+import { subsume, subsumeNode, newPairs } from '../dist/subsume'
 import { DeprecateFuncVal } from '../dist/val/DeprecateFuncVal'
 import { MetaFuncVal } from '../dist/val/MetaFuncVal'
 import { collectDeprecations } from '../dist/utility'
@@ -1273,6 +1273,12 @@ describe('coverage3-subsume', () => {
       generalUrl: 'general', specificUrl: 'specific', groot: root, sroot: root,
     }
     Assert.equal(subsumeNode(state, ['x'], rec, rec), 'yes')
+  })
+
+  // A template that names no declaration is compared as written.
+  test('subsume-template-names-no-declaration', () => {
+    Assert.equal(subsume('v: [&: %T]', 'v: [&: %T]').verdict, 'subsumes')
+    Assert.equal(subsume('v: [&: %T]', 'v: close([&: %T])').verdict, 'undecided')
   })
 
 })

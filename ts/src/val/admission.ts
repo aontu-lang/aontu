@@ -199,6 +199,8 @@ export function admitsSettled(ctx: AontuContext, trial: Val, value: Val, own: an
 
 function trialVerdict(ctx: AontuContext, trial: Val, value: Val, own: any): boolean {
   const tctx = ctx.clone({ err: [], collect: true })
+  // A trial's own run records none: its paths aren't the document's.
+  ; (tctx as any).untaken = undefined
   const met: any = trialMeet(tctx, trial, value)
   if (true === met.isNil || 0 < tctx.err.length) {
     return false

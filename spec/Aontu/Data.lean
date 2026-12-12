@@ -1,3 +1,5 @@
+import Aontu.ScalarTypes
+
 /-!
 # The data
 
@@ -333,11 +335,12 @@ def Addr.ofText? (t : String) : Option Addr :=
 
 /-! ## The data -/
 
-/-- The data: a number, a string, a boolean, null, a map, a list, or an
-address. A map is the set of its members: Lean lists them, the order of
-the list is no part of the value, and a map gives each key once
-(`Data.WellFormed`). JSON writes an address as its text, and no JSON
-text reads as one. -/
+/-- The data: a number, a string, a boolean, null, a map, a list, an
+address, or a value of a scalar type, which holds its canonical text. A
+map is the set of its members: Lean lists them, the order of the list
+is no part of the value, and a map gives each key once
+(`Data.WellFormed`). JSON writes an address and a scalar type's value
+as their text, and no JSON text reads as either. -/
 inductive Data where
   | num (x : Number)
   | str (s : String)
@@ -346,6 +349,7 @@ inductive Data where
   | map (fs : List (String × Data))
   | list (xs : List Data)
   | addr (a : Addr)
+  | typed (t : ScalarType) (s : String)
 
 /-- The integer `n`, for an `n` the leaf holds: `Data.integer 3` is the
 `integer` three. -/
@@ -373,6 +377,7 @@ inductive Data.Same : Data → Data → Prop
       (∀ (i : ℕ) (x y : Data), xs[i]? = some x → ys[i]? = some y → Same x y) →
       Same (.list xs) (.list ys)
   | addr {a : Addr} : Same (.addr a) (.addr a)
+  | typed {t : ScalarType} {s : String} : Same (.typed t s) (.typed t s)
 
 /-- A Lean `Data` is a value when each of its maps gives each key once.
 Every number is one already: each leaf's type holds only its own. -/
@@ -385,6 +390,7 @@ inductive Data.WellFormed : Data → Prop
       (fs.map Prod.fst).Nodup → (∀ k x, (k, x) ∈ fs → WellFormed x) → WellFormed (.map fs)
   | list {xs : List Data} : (∀ x, x ∈ xs → WellFormed x) → WellFormed (.list xs)
   | addr {a : Addr} : WellFormed (.addr a)
+  | typed {t : ScalarType} {s : String} : WellFormed (.typed t s)
 
 /-- The size `len` counts: a string's characters, a list's elements,
 a map's members, an address's characters as it's spelled. Any other
@@ -476,7 +482,10 @@ writes starts with once it's placed there (`Decls.placed`), so that no
 path the schema writes, `$."%T".x` among them, is a path a body writes,
 or the place `n` steps above the target of the link whose template holds
 the path, which a relative path in a link's template starts with once
-it's placed there, read where the template lands (ruling 50). -/
+it's placed there, read where the template lands (ruling 50), or the
+global root, the root of the entry document, `$$`, which only a path's
+first step is, and which the document's sources read where `$` reads
+the root of the source it's written in (`Val.rootAt`). -/
 inductive Seg where
   | key (k : String)
   | idx (i : ℕ)
@@ -485,6 +494,7 @@ inductive Seg where
   | node
   | own (n : String)
   | lands (n : ℕ)
+  | global
   deriving DecidableEq
 
 /-- The part of a value a path names. -/
@@ -501,6 +511,7 @@ def Data.at (j : Data) : List Seg → Option Data
   | .node :: _ => none
   | .own _ :: _ => none
   | .lands _ :: _ => none
+  | .global :: _ => none
 
 /-! ## Values, told apart -/
 
@@ -515,6 +526,7 @@ def Data.eqb : Data → Data → Bool
   | .map fs, .map gs => Data.eqbMembers fs gs
   | .list xs, .list ys => Data.eqbList xs ys
   | .addr a, .addr b => decide (a = b)
+  | .typed t a, .typed u b => decide (t = u ∧ a = b)
   | _, _ => false
 
 def Data.eqbMembers : List (String × Data) → List (String × Data) → Bool
@@ -561,6 +573,10 @@ theorem Data.eqb_iff : ∀ x y : Data, x.eqb y = true ↔ x = y
   | .addr a, y => by
     cases y with
     | addr b => simp [Data.eqb]
+    | _ => exact ⟨(fun h => nomatch h), (fun h => nomatch h)⟩
+  | .typed t a, y => by
+    cases y with
+    | typed u b => simp [Data.eqb]
     | _ => exact ⟨(fun h => nomatch h), (fun h => nomatch h)⟩
 
 theorem Data.eqbMembers_iff : ∀ fs gs : List (String × Data),

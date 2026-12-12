@@ -2,7 +2,10 @@
 
 package aontu
 
-import "strconv"
+import (
+	"slices"
+	"strconv"
+)
 
 func cp(p []string) []string { return append([]string{}, p...) }
 
@@ -13,6 +16,9 @@ func itoa(i int) string { return strconv.Itoa(i) }
 // parse). References use these paths for relative resolution and cycle
 // detection.
 func setPaths(v Val, path []string) {
+	if rv, ok := v.(*RefVal); ok {
+		rv.froot = landing(rv, path)
+	}
 	v.setvpath(path)
 	switch n := v.(type) {
 	case *MapVal:
@@ -93,7 +99,7 @@ func clonePlace(dest, orig []string) []string {
 }
 
 func repathArg(v Val, base []string, settle bool) {
-	if fv, ok := v.(*FuncVal); ok && fv.name == "key" && settle {
+	if fv, ok := v.(*FuncVal); ok && ("key" == fv.name || "index" == fv.name) && settle {
 		return
 	}
 	v.setvpath(overlayPath(base, v.vpath()))
@@ -294,6 +300,7 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		out := newConjunct(nil)
 		out.dc = n.dc
 		out.own = n.own
+		out.clash = n.clash
 		out.path = overlayPath(path, n.path)
 		copyMarks(out, n)
 		for _, t := range n.peg {
@@ -329,10 +336,16 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		// destination, and each clone's residual must start where the
 		// level it came from left off (BUGS.md §57).
 		out := &RefVal{absolute: n.absolute, prefix: n.prefix, hideFound: n.hideFound, copyFound: n.copyFound,
-			expansion: n.expansion, rxc: n.rxc}
+			expansion: n.expansion, rxc: n.rxc, quoted: n.quoted, global: n.global, filed: n.filed, fileDepth: n.fileDepth}
 		out.dc = n.dc
 		out.site.sp = n.site.sp
-		out.path = overlayPath(path, n.path)
+		// A `&`-spelt path (rootPaths) overlaid on an instance's drops the marker the instance has no segment for.
+		base := n.path
+		if i := slices.Index(base, "&"); 0 <= i && i < len(path) && "&" != path[i] {
+			base = append(cp(base[:i]), base[i+1:]...)
+		}
+		out.path = overlayPath(path, base)
+		out.froot = landing(n, out.path)
 		copyMarks(out, n)
 		out.peg = append([]any{}, n.peg...)
 		return out
@@ -365,7 +378,7 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		copyMarks(out, n)
 		return out
 	case *FuncVal:
-		out := &FuncVal{name: n.name, prepared: n.prepared, declared: n.declared, keyed: n.keyed}
+		out := &FuncVal{name: n.name, prepared: n.prepared, declared: n.declared, keyed: n.keyed, arrives: n.arrives, captured: n.captured}
 		out.dc = n.dc
 		out.site.sp = n.site.sp
 		out.path = overlayPath(path, n.path)

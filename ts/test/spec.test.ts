@@ -9,7 +9,7 @@ import * as Path from 'node:path'
 import {
   Aontu, exactJSON, vet, subsume, trimCheck, hcanon, canonHash, get, why,
   graphOf, relationCheck,
-  patch, diff, agentsMd, format,
+  patch, diff, agentsMd, format, upgrade,
 } from '../dist/aontu'
 import { jsonSchema } from '../dist/jsonschema'
 import { sharedEngine } from '../dist/engine'
@@ -21,6 +21,7 @@ import { view, viewSet } from '../dist/aontu'
 import { desugarTemplate, resugarTemplate } from '../dist/template'
 import { traceRun } from '../dist/trace'
 import { codeClasses } from '../dist/hints'
+import { engineVersion } from '../dist/langversion'
 import { canonRiders } from '../dist/utility'
 import { tlogRunGroup } from './tlog-vectors'
 import { computePathAt, computeSitesOf } from '../dist/lsp'
@@ -46,6 +47,15 @@ const SPEC_DIR = Path.join(__dirname, '..', '..', 'test', 'spec')
 // source as a quoted @"..." load target, where backslashes would be parsed
 // as string escapes (\t -> tab, \a -> a, ...) and corrupt the path.
 const FIXTURES_DIR = Path.join(SPEC_DIR, 'files').replaceAll('\\', '/')
+
+// __LANG__ is this engine's language version and __LANG_NEXT__ the minor
+// after it, so a row can hold the boundary wherever the release is.
+const LANG = engineVersion()
+const LANG_NEXT = LANG.replace(/\d+$/, (minor) => String(Number(minor) + 1))
+
+function langVersions(text: string): string {
+  return text.replaceAll('__LANG_NEXT__', LANG_NEXT).replaceAll('__LANG__', LANG)
+}
 
 type Row = {
   file: string
@@ -157,9 +167,9 @@ function loadRows(): Row[] {
         mode: parts[1],
         // __FIXTURES__ -> absolute test/spec/files dir, so file-loading
         // (@"file") rows resolve to the shared fixtures from any cwd.
-        src: unescape(parts[2]).replaceAll('__FIXTURES__', FIXTURES_DIR),
-        data: vetRow ? unescape(parts[3]) : undefined,
-        expect: unescape(parts[vetRow ? 4 : 3]),
+        src: langVersions(unescape(parts[2]).replaceAll('__FIXTURES__', FIXTURES_DIR)),
+        data: vetRow ? langVersions(unescape(parts[3])) : undefined,
+        expect: langVersions(unescape(parts[vetRow ? 4 : 3])),
         ledgered: file.startsWith('def-') && ledger.has(parts[0]),
       })
     }
@@ -341,6 +351,8 @@ const TRUST_FILES: Record<string, boolean> = {
   // hash comparison is skipped for them rather than made through a
   // resolver that reads the working directory.
   'fmt.tsv': true,
+  'root-paths.tsv': true,
+  'version.tsv': true,
 }
 
 function rowOpts(row: { file?: string }): AontuOptions {
@@ -473,8 +485,12 @@ function runRow(row: Omit<Row, 'file'> & { file?: string }): void {
     const opts = golden.opts
     delete golden.opts
 
+    const report = vet(row.src, row.data as string, opts)
+    for (const f of report.findings) {
+      f.sites.forEach((s: any) => s.file = s.file.replaceAll('\\', '/').replace(FIXTURES_DIR, '__FIXTURES__'))
+    }
     Assert.strictEqual(
-      vetGolden(vet(row.src, row.data as string, opts)),
+      vetGolden(report),
       exactJSON(golden),
       `vet report mismatch: ${row.name}`)
   }
@@ -785,6 +801,30 @@ function runRow(row: Omit<Row, 'file'> & { file?: string }): void {
       (report.errors ?? []).map((f: any) => f.code).join(','),
       row.expect, `fmt refusal: ${row.name}`)
   }
+  else if ('upgrade' === row.mode) {
+    // A FILE BROUGHT TO THE ENGINE'S LANGUAGE (LV3): the text is what
+    // `aontu upgrade` writes, it is a fixed point, and a source fmt
+    // leaves as it is, fmt leaves as it is once upgraded.
+    const report: any = upgrade(row.src)
+    Assert.strictEqual(report.verdict, 'upgraded',
+      `does not upgrade: ${row.name}: ${JSON.stringify(report.errors)}`)
+    Assert.strictEqual(report.text, row.expect)
+    Assert.strictEqual(report.changed, row.src !== row.expect, `changed: ${row.name}`)
+    const again: any = upgrade(row.expect)
+    Assert.deepStrictEqual([again.text, again.changed], [row.expect, false],
+      `not a fixed point: ${row.name}`)
+    if ((format(row.src) as any).text === row.src) {
+      Assert.strictEqual((format(row.expect) as any).text, row.expect,
+        `fmt --check fails once upgraded: ${row.name}`)
+    }
+  }
+  else if ('upgrade-refuse' === row.mode) {
+    const report: any = upgrade(row.src)
+    Assert.strictEqual(
+      report.verdict + ':' +
+      (report.errors ?? []).map((f: any) => f.code).join(','),
+      row.expect, `upgrade refusal: ${row.name}`)
+  }
   else if ('fmt-lint' === row.mode) {
     const report: any = format(row.src, { lint: true })
     Assert.strictEqual(report.verdict, 'formatted',
@@ -892,6 +932,8 @@ function runRow(row: Omit<Row, 'file'> & { file?: string }): void {
   else if ('why' === row.mode) {
     const golden = JSON.parse(row.expect)
     const report = why(row.src, row.data as string)
+    report.record?.conjuncts.forEach((c: any) =>
+      c.site.file = c.site.file.replaceAll('\\', '/').replace(FIXTURES_DIR, '__FIXTURES__'))
 
     Assert.strictEqual(
       report.record?.value, golden.value, `why value mismatch: ${row.name}`)

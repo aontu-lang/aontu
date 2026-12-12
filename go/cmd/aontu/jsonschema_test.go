@@ -97,6 +97,35 @@ func TestJsonSchemaLossGoesToStderrAndStrictRefuses(t *testing.T) {
 	}
 }
 
+func TestJsonSchemaCarriesWhatAPathValueHolds(t *testing.T) {
+	// A held len crosses as its keywords, so --strict has nothing to refuse.
+	file := jsonSchemaFile(t, "d: {x: path($.a) & len(5)}\n")
+	out, errw, code := jsonSchemaRun("--strict", "--at", "d", file)
+	if 0 != code || "" != errw {
+		t.Fatalf("code %d: %s", code, errw)
+	}
+	var schema map[string]any
+	if err := json.Unmarshal([]byte(out), &schema); err != nil {
+		t.Fatalf("stdout is not JSON: %v\n%s", err, out)
+	}
+	props, _ := schema["properties"].(map[string]any)
+	x, _ := props["x"].(map[string]any)
+	if "$.a" != x["const"] || 5.0 != x["minLength"] || 5.0 != x["maxLength"] {
+		t.Fatalf("the held len did not cross: %v", x)
+	}
+
+	// A held bound on a string has no keyword, so it is a loss.
+	file = jsonSchemaFile(t, "x: above(\"$.a\") & path($.a) & path($.a.b)\n")
+	out, errw, code = jsonSchemaRun(file)
+	if 0 != code || !strings.Contains(out, "\"const\": \"$.a.b\"") ||
+		!strings.HasPrefix(errw, "lossy: $.x above:") {
+		t.Fatalf("code %d: %s%s", code, out, errw)
+	}
+	if _, _, code = jsonSchemaRun("--strict", file); 1 != code {
+		t.Fatalf("--strict on a held loss = %d, want 1", code)
+	}
+}
+
 func TestJsonSchemaJSONFormatAndRefusals(t *testing.T) {
 	file := jsonSchemaFile(t, "a: 1\n")
 	out, _, code := jsonSchemaRun("--format", "json", file)

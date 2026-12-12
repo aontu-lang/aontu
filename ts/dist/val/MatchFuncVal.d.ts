@@ -2,6 +2,7 @@ import type { Val, ValSpec } from '../type';
 import { AontuContext } from '../ctx';
 import { FuncBaseVal } from './FuncBaseVal';
 export declare function effectiveScrutinee(v: Val): Val;
+declare function heldToMatch(ctx: AontuContext, res: Val): void;
 declare class MatchFuncVal extends FuncBaseVal {
     isMatchFunc: boolean;
     staged: boolean;
@@ -12,10 +13,11 @@ declare class MatchFuncVal extends FuncBaseVal {
     hasDefault(): boolean;
     unify(peer: Val, ctx: AontuContext): Val;
     certain(ctx: AontuContext): boolean;
+    private taking;
     resolve(ctx: AontuContext, args: Val[]): import("./NilVal").NilVal | Val;
 }
 declare class KeyedFuncVal extends MatchFuncVal {
     callname(): string;
     get canon(): string;
 }
-export { MatchFuncVal, KeyedFuncVal, };
+export { MatchFuncVal, KeyedFuncVal, heldToMatch, };

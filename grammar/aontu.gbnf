@@ -71,15 +71,15 @@ element ::= spread | value
 func ::= name "(" ws ( value ( ws "," ws value )* ws )? ")"
 
 name ::=
-    "content" | "file" | "folder" | "format" | "fragment" | "inject" | "line" | "nom" | "project" | "slot" | "translate" | "abnf" | "above" | "acyclic" | "add" | "apply" | "at" | "below" | "close" | "contains" | "copyfiles" | "copy" | "decode" | "deprecate" | "div"
+    "content" | "file" | "folder" | "format" | "fragment" | "inject" | "line" | "nom" | "project" | "slot" | "translate" | "abnf" | "above" | "acyclic" | "add" | "apply" | "at" | "below" | "close" | "contains" | "copyfiles" | "copy" | "datetime" | "date" | "decode" | "deprecate" | "div" | "duration"
   | "each" | "emit" | "empty" | "encode" | "esc" | "filter" | "gen" | "greatest"
   | "hide" | "ident"
-  | "inverse" | "join" | "keyed" | "key" | "least"
+  | "index" | "inverse" | "join" | "keyed" | "key" | "least"
   | "len" | "listitems" | "lower" | "match" | "maybe" | "max" | "meta" | "min" | "mod" | "move"
   | "mulof" | "mul" | "must"
   | "neq" | "nof"
-  | "open" | "pack" | "parse" | "path" | "pick" | "pref" | "range" | "relate" | "rem" | "rep" | "rest" | "re"
-  | "sort" | "split" | "super"
+  | "open" | "outer" | "pack" | "parse" | "path" | "pick" | "pref" | "range" | "relate" | "rem" | "rep" | "rest" | "re"
+  | "semver" | "sort" | "split" | "super" | "time"
   | "sub" | "sum"
   | "type"
   | "unique" | "upper" | "usc" | "when"
@@ -96,7 +96,7 @@ ref ::= "$" ( "." segment )+ | ( "." segment )+
 
 # No `-`: it is not a bare-text character (test/spec/op-chars.tsv pins
 # `a:6-2` as a parse error), so admitting it over-approximated.
-segment ::= ( [a-zA-Z0-9_] )+
+segment ::= ( [a-zA-Z0-9_] )+ | string
 
 # The placeholder: a hole a call is filled through. BARE
 # only -- `"_"` is an ordinary string, and a longer bare word
@@ -105,8 +105,9 @@ place ::= "_"
 
 kind ::=
     "biginteger" | "bigdecimal" | "boolean" | "float" | "integer"
-  | "number" | "string" | "path" | "map" | "list" | "constraint" | "any"
-  | "nil"
+  | "number" | "string" | "path" | "semver" | "datetime" | "date" | "time" | "duration"
+  | "map" | "list" | "constraint"
+  | "any" | "nil"
 
 scalar ::= string | exact | number | "true" | "false" | "null"
 

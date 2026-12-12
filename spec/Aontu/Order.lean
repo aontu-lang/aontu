@@ -40,7 +40,8 @@ theorem lt_asymm_chars {l₁ l₂ : List Char} (h : l₁ < l₂) : ¬ l₂ < l�
   List.lt_asymm h
 
 /-- Whatever is above `b` is at least `b`: a strict bound is below its
-closed one, for numbers, for strings and for addresses by spelling. -/
+closed one, for numbers, for strings, for addresses by spelling and for
+a scalar type's values in its order. -/
 theorem above_le_min (env : Env) (b : Bound) : .above b ⊑[env] .min b := by
   intro j ⟨hw, h⟩
   refine ⟨hw, ?_⟩
@@ -48,6 +49,7 @@ theorem above_le_min (env : Env) (b : Bound) : .above b ⊑[env] .min b := by
   | above h => exact .min (Int.le_of_lt h)
   | aboveStr h => exact .minStr (lt_asymm_chars h)
   | aboveAddr h => exact .minAddr (lt_asymm_chars h)
+  | aboveTyped h => exact .minTyped (ScalarType.le_of_not_le _ h)
 
 theorem beneath_le_max (env : Env) (b : Bound) : .beneath b ⊑[env] .max b := by
   intro j ⟨hw, h⟩
@@ -56,6 +58,7 @@ theorem beneath_le_max (env : Env) (b : Bound) : .beneath b ⊑[env] .max b := b
   | beneath h => exact .max (Int.le_of_lt h)
   | beneathStr h => exact .maxStr (lt_asymm_chars h)
   | beneathAddr h => exact .maxAddr (lt_asymm_chars h)
+  | beneathTyped h => exact .maxTyped (ScalarType.le_of_not_le _ h)
 
 /-! ## The meet is the greatest lower bound -/
 

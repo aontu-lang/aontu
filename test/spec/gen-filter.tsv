@@ -113,7 +113,12 @@ filter-bound-hole-whole-member	gen	xs: [3, 1, 2]\nys: [2, 2, 2]\nout: filter($.x
 filter-bound-relative-names-nothing	gen	xs: [{a: 3, b: 1}, {a: 1, b: 2}]\nout: filter($.xs, {a: above(.b)})	{"out":[],"xs":[{"a":3,"b":1},{"a":1,"b":2}]}
 filter-bound-list-argument	gen	xs: [{a: 3, b: 1}, {a: 1, b: 2}]\nout: filter($.xs, {a: above(pick([{b: 1}], b))})	{"out":[],"xs":[{"a":3,"b":1},{"a":1,"b":2}]}
 bound-list-argument-refused	errc	x: above(pick([{b: 1}], b)) & 3	invalid-arg
-filter-in-pack-member-index	gen	folders: {a: {parent: "-"}, b: {parent: a}, c: {parent: a}, d: {parent: b}}\nsubs: pack($.folders, {id: key(), kids: filter($.folders, {parent: ...id})})	{"folders":{"a":{"parent":"-"},"b":{"parent":"a"},"c":{"parent":"a"},"d":{"parent":"b"}},"subs":{"a":{"id":"a","kids":{"b":{"parent":"a"},"c":{"parent":"a"}}},"b":{"id":"b","kids":{"d":{"parent":"b"}}},"c":{"id":"c","kids":{}},"d":{"id":"d","kids":{}}}}
+# A path to a `key()` reads the key where the path stands (ruling 106), in a
+# template as in a written member, so a condition that reads the member's
+# `id: key()` by a path reads the key of its own place and keeps nothing;
+# `key(3)` names the member's key from the condition.
+filter-in-pack-member-index	gen	folders: {a: {parent: "-"}, b: {parent: a}, c: {parent: a}, d: {parent: b}}\nsubs: pack($.folders, {id: key(), kids: filter($.folders, {parent: key(3)})})	{"folders":{"a":{"parent":"-"},"b":{"parent":"a"},"c":{"parent":"a"},"d":{"parent":"b"}},"subs":{"a":{"id":"a","kids":{"b":{"parent":"a"},"c":{"parent":"a"}}},"b":{"id":"b","kids":{"d":{"parent":"b"}}},"c":{"id":"c","kids":{}},"d":{"id":"d","kids":{}}}}
+filter-in-pack-member-path-to-its-key	gen	folders: {a: {parent: "-"}, b: {parent: a}, c: {parent: a}, d: {parent: b}}\nsubs: pack($.folders, {id: key(), kids: filter($.folders, {parent: ...id})})	{"folders":{"a":{"parent":"-"},"b":{"parent":"a"},"c":{"parent":"a"},"d":{"parent":"b"}},"subs":{"a":{"id":"a","kids":{}},"b":{"id":"b","kids":{}},"c":{"id":"c","kids":{}},"d":{"id":"d","kids":{}}}}
 #
 # A filter in a call's data or a match's pattern is the call's input, not a
 # member it makes, and does not wait for it.

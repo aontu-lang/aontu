@@ -2,6 +2,9 @@ import Oracle.Base
 -- For order only: the four largest modules each need several gigabytes, so they build one at a time.
 import Oracle.PathsLinks
 
+-- One proof at a time: checked in parallel, this module's proofs pass the memory a build has.
+set_option Elab.async false
+
 /-! The oracle's cases: PathsSources, split out of `Oracle.lean` so that each area builds on its own. -/
 
 open Aontu
@@ -838,10 +841,43 @@ def filterCondCases : List (Decls × Val × Data) :=
     ([], m [("a", m [("l", l [int 1, int 2]), ("f", .filter (rel 1 ["l"]) (p ["lim"]))])],
       dm [("lim", j 2), ("a", dm [("f", .list [j 1])])])]
 
+/-- Each case of a list, from each of its first `n` cases and each of
+the rest, so that the kernel reads each part in a theorem of its own. -/
+theorem forall_mem_take_drop {α : Type} {p : α → Prop} {l : List α} (n : ℕ)
+    (h₁ : ∀ c ∈ l.take n, p c) (h₂ : ∀ c ∈ l.drop n, p c) : ∀ c ∈ l, p c := fun c hc => by
+  rw [← List.take_append_drop n l] at hc
+  exact (List.mem_append.1 hc).elim (h₁ c) (h₂ c)
+
 set_option maxRecDepth 16384 in
 /-- The checker can't read a `filter` before the reading makes it, so
-each case's reading with the data is read whole (`Decls.readsPD`). -/
-theorem filterCondCases_reads : ∀ c ∈ filterCondCases, c.1.readsPD c.2.1 c.2.2 = true := by decide +kernel
+each case's reading with the data is read whole (`Decls.readsPD`), three
+cases to a theorem: read in one, the fifteen pass a build's memory. -/
+theorem filterCondCases_reads₀ :
+    ∀ c ∈ filterCondCases.take 3, c.1.readsPD c.2.1 c.2.2 = true := by decide +kernel
+
+set_option maxRecDepth 16384 in
+theorem filterCondCases_reads₁ :
+    ∀ c ∈ (filterCondCases.drop 3).take 3, c.1.readsPD c.2.1 c.2.2 = true := by decide +kernel
+
+set_option maxRecDepth 16384 in
+theorem filterCondCases_reads₂ :
+    ∀ c ∈ ((filterCondCases.drop 3).drop 3).take 3, c.1.readsPD c.2.1 c.2.2 = true := by
+  decide +kernel
+
+set_option maxRecDepth 16384 in
+theorem filterCondCases_reads₃ :
+    ∀ c ∈ (((filterCondCases.drop 3).drop 3).drop 3).take 3, c.1.readsPD c.2.1 c.2.2 = true := by
+  decide +kernel
+
+set_option maxRecDepth 16384 in
+theorem filterCondCases_reads₄ :
+    ∀ c ∈ (((filterCondCases.drop 3).drop 3).drop 3).drop 3, c.1.readsPD c.2.1 c.2.2 = true := by
+  decide +kernel
+
+theorem filterCondCases_reads : ∀ c ∈ filterCondCases, c.1.readsPD c.2.1 c.2.2 = true :=
+  forall_mem_take_drop 3 filterCondCases_reads₀ <| forall_mem_take_drop 3 filterCondCases_reads₁ <|
+    forall_mem_take_drop 3 filterCondCases_reads₂ <|
+      forall_mem_take_drop 3 filterCondCases_reads₃ filterCondCases_reads₄
 
 theorem filterCond_verdict_exact : ∀ c ∈ filterCondCases, ∀ (m : Mode) (v : Verdict),
     vetP m c.1 c.2.1 c.2.2 = v ↔ VetP m c.1 c.2.1 c.2.2 v :=

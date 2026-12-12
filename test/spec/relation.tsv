@@ -359,3 +359,10 @@ vet-leaves-an-incomplete-default-cycle-unjudged-partial	verdict	n: integer\na: {
 vet-reports-a-default-cycle-at-its-edge	vet	a: {dependsOn: relate() & acyclic() & (*[path($.b)] | list)}\nb: {dependsOn: relate() & [path($.a)]}	{}	{"findings":[{"class":"conflict","code":"relation_cycle","path":"$.a.dependsOn.0","pointer":"/a/dependsOn/0","severity":"error","sites":[{"col":42,"file":"schema","len":4,"role":"schema","row":1,"src":"path","value":"path($.b)"}]}],"truncated":false,"verdict":"invalid"}
 vet-reports-a-lone-default-cycle-at-its-edge	vet	a: {dependsOn: relate() & acyclic() & *[path($.b)]}\nb: {dependsOn: relate() & [path($.a)]}	{}	{"findings":[{"class":"conflict","code":"relation_cycle","path":"$.a.dependsOn.0","pointer":"/a/dependsOn/0","severity":"error","sites":[{"col":41,"file":"schema","len":4,"role":"schema","row":1,"src":"path","value":"path($.b)"}]}],"truncated":false,"verdict":"invalid"}
 vet-reports-a-default-edge-with-no-inverse	vet	a: {dependsOn: relate() & inverse(usedBy) & (*[path($.b)] | list)}\nb: {}	{}	{"findings":[{"class":"conflict","code":"relation_inverse_missing","path":"$.a.dependsOn.0","pointer":"/a/dependsOn/0","severity":"error","sites":[{"col":48,"file":"schema","len":4,"role":"schema","row":1,"src":"path","value":"path($.b)"}]}],"truncated":false,"verdict":"invalid"}
+#
+# The name reads a term whose arms all hold one value as that value, a
+# lone default among them, and a choice whose arms differ is
+# `inverse_name` (ruling 133, #1173).
+inverse-name-default	relation	a: {dependsOn: relate() & inverse(*usedBy) & [path($.b)]}\nb: {usedBy: relate() & [path($.a)]}	{"verdict":"pass","findings":[]}
+inverse-name-default-missing	relation	a: {dependsOn: relate() & inverse(*usedBy) & [path($.b)]}\nb: {}	{"verdict":"fail","findings":[{"code":"relation_inverse_missing","relation":"dependsOn","at":"$.a.dependsOn.0","detail":["$.a","$.b","usedBy"]}]}
+inverse-name-choice	errc	d: relate() & inverse(*usedBy | string)	inverse_name

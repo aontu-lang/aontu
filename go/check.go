@@ -13,6 +13,7 @@ type Problem struct {
 	// -1 when no position is known.
 	Pos int
 
+	// Len is the byte length of the value at Pos; a refusal has none, -1.
 	Len int
 
 	// Why is the engine error code (e.g. "scalar_value", "no_path",
@@ -28,6 +29,15 @@ type Problem struct {
 	Message string
 }
 
+// place is the byte offset in src where a refusal stands, or -1: for a
+// refusal inside an included file, the include that loaded it.
+func (e *AontuError) place(src string) int {
+	if nil != e.load {
+		return e.load.sp
+	}
+	return offsetAt(src, e.Row, e.Col)
+}
+
 func (a *Aontu) Check(src string) []Problem {
 	return a.CheckVars(src, nil)
 }
@@ -36,15 +46,16 @@ func (a *Aontu) Check(src string) []Problem {
 func (a *Aontu) CheckVars(src string, vars map[string]Val) []Problem {
 	v, perr := a.parseEntry(src)
 	if perr != nil {
-		// The SPECIFIC code, not a generic "parse": the canonical
-		// port's first code for an unparseable source is the inner
-		// nil's (`syntax`, `include_denied`, ...) — the same code errc
-		// rows pin — so the diagnostic a client branches on matches.
-		code := "parse"
-		if ae, ok := perr.(*AontuError); ok && "" != ae.Code {
-			code = ae.Code
+		// The refusal's own code (`syntax`, `include_denied`, ...), as errc
+		// rows pin it, not a generic "parse".
+		code, pos := "parse", -1
+		if ae, ok := perr.(*AontuError); ok {
+			pos = ae.place(src)
+			if "" != ae.Code {
+				code = ae.Code
+			}
 		}
-		return []Problem{{Pos: -1, Len: 1, Why: code, Class: codeClass(code), Message: perr.Error()}}
+		return []Problem{{Pos: pos, Len: -1, Why: code, Class: codeClass(code), Message: headline(perr.Error())}}
 	}
 
 	ctx := (&Ctx{root: v, vars: vars, src: src}).budgeted(a.Trust)

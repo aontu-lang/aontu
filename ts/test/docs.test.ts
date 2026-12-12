@@ -1831,13 +1831,13 @@ corpusTest('the-machine-answer-shapes-are-the-clis', () => {
   // The stated exception, and the stated refusals.
   Assert.deepStrictEqual(Object.keys(jsonAnswer(['trace', fixtures.gen])), ['trace'],
     'trace answers its record alone')
-  for (const verb of ['fmt', 'template', 'agentsmd']) {
+  for (const verb of ['fmt', 'upgrade', 'template', 'agentsmd']) {
     Assert.throws(() => execFileSync(
       process.execPath, [CLI, verb, fixtures.doc, '--format', 'json'],
       { encoding: 'utf8', stdio: 'ignore' }),
       'the page says ' + verb + ' takes no --format')
   }
-  for (const argv of [['help'], ['explain', '--list'], ['init']]) {
+  for (const argv of [['help'], ['explain', '--list'], ['init'], ['upgrade']]) {
     Assert.throws(() => execFileSync(
       process.execPath, [CLI, ...argv, '--trust', 'none'],
       { encoding: 'utf8', stdio: 'ignore' }),

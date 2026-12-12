@@ -88,18 +88,30 @@ func formatParser() *jsonic.Jsonic {
 }
 
 // formatParse is one parse, with the token stream collected when a
-// sink is given; a failure is the error every verb reports.
-func formatParse(src, file string, sink *[]fmtTok) (Val, *AontuError) {
+// sink is given, and each version string read when notes is; a failure
+// is the error every verb reports, past the depth budget as the entry
+// parse refuses it.
+func formatParse(src, file string, sink *[]fmtTok, notes *[]annotationNote) (Val, *AontuError) {
 	if off := findConflictMarker(src); off >= 0 {
 		return nil, conflictError(src, file, off)
 	}
-	meta := map[string]any{notFoundMetaKey: &notFoundSink{}}
+	if off := findDeepNesting(src, 2*maxUniteDepth); off >= 0 {
+		return nil, refusalAt("max_depth", src, file, off)
+	}
+	found := &notFoundSink{}
+	meta := map[string]any{notFoundMetaKey: found}
+	if nil != notes {
+		meta[annotationMetaKey] = notes
+	}
 	if "" != file {
 		meta["fileName"] = file
 	}
 	formatSink = sink
 	out, err := formatParser().ParseMeta(src, meta)
 	formatSink = nil
+	if "" != found.msg {
+		return nil, sinkRefusal(found, src, file)
+	}
 	if err != nil {
 		return nil, syntaxError(err, src, file)
 	}
@@ -110,6 +122,9 @@ func formatParse(src, file string, sink *[]fmtTok) (Val, *AontuError) {
 	// (parseWithTrust): a relation declaration registers at the path
 	// its atom landed on, and the check evaluates what it parses.
 	root := asVal(out)
+	if past, _ := pastDepth(root, maxUniteDepth); nil != past {
+		return nil, deepRefusal(past, nil, src, file, nil)
+	}
 	setPaths(root, []string{})
 	return root, nil
 }
@@ -1624,7 +1639,7 @@ func fmtShapes(nodes []*fmtNode, entries bool) []string {
 var formatSame = formatSameDocument
 
 func formatSameDocument(root Val, after string) bool {
-	v, err := formatParse(after, "", nil)
+	v, err := formatParse(after, "", nil, nil)
 	return nil == err && root.Canon() == v.Canon()
 }
 
@@ -1635,7 +1650,7 @@ func formatSameByMeet(before, after string) bool {
 }
 
 func formatMeetOf(text string) string {
-	v, perr := formatParse(text, "", nil)
+	v, perr := formatParse(text, "", nil, nil)
 	if nil != perr { //coverage:ignore a spelling the formatter wrote that does not parse is its defect, and the syntactic check catches those first
 		return "\nsyntax"
 	}
@@ -1723,7 +1738,7 @@ func (a *Aontu) FormatWith(src string, opts FormatOptions) FormatReport {
 		doc = DesugarTemplate(text, mark)
 	}
 	toks := []fmtTok{}
-	root, perr := formatParse(doc, a.File, &toks)
+	root, perr := formatParse(doc, a.File, &toks, nil)
 	if nil != perr {
 		return FormatReport{
 			Verdict: "error",

@@ -33,6 +33,7 @@ class AontuContext {
         this.deps = cfg.deps ?? {};
         this._pathmap = new Map();
         this._pathTrie = new Map();
+        this._keyed = new Map();
         this._pathidxNext = { n: 1 }; // 0 reserved for the root path
         this._depth = { n: 0 };
         this._pathidx = 0;
@@ -72,6 +73,20 @@ class AontuContext {
         ctx._armAt = new Map(this._armAt);
         ctx._armAt.set(path.join('\u0000'), [arm, true === peer?.isTop ? undefined : peer, true === own]);
         return ctx;
+    }
+    // What a selection reads beside itself at its place: the data its terms are held apart from, and a literal among them.
+    holdBeside(path, data, lit) {
+        const ctx = Object.create(this);
+        const key = path.join('\u0000');
+        const was = this._besideAt?.get(key);
+        ctx._besideAt = new Map(this._besideAt).set(key, [data ?? was?.[0], lit]);
+        return ctx;
+    }
+    holds(keyed) {
+        this._keyed.set(this.pathstr, keyed);
+    }
+    keyedAt(path) {
+        return this._keyed.get(path.map(p => p.replaceAll('.', '\\.')).join('.'));
     }
     descend(key) {
         let childCache;

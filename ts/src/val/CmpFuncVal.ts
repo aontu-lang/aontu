@@ -16,6 +16,7 @@ import { MapVal } from './MapVal'
 import { ListVal } from './ListVal'
 import { StringVal } from './StringVal'
 import { FuncBaseVal } from './FuncBaseVal'
+import { operandOf, textOf } from './operand'
 
 
 type CmpDef = {
@@ -145,8 +146,7 @@ function lineNode(from: any, src: string, ctx: AontuContext): MapVal {
 
 
 function propText(props: any, key: string): string | undefined {
-  const v: any = props?.peg?.[key]
-  return (true === v?.isScalar && 'string' === typeof v.peg) ? v.peg : undefined
+  return textOf(props?.peg?.[key])
 }
 
 
@@ -175,12 +175,12 @@ class CmpFuncVal extends FuncBaseVal {
     const def: CmpDef = CMP_DEF[this.cmp]
 
     // Arity is checked at parse (funcArity); args[0] can be undefined.
-    const spec: any = args[0]
+    const spec: any = operandOf(args[0])
     let props: Val
     if (undefined === spec) {
       props = new MapVal({ peg: {} }, ctx)
     }
-    else if (true === spec?.isScalar && 'string' === typeof spec.peg) {
+    else if (true === spec?.isString) {
       if (undefined === def.text) {
         return makeNilErr(ctx, 'invalid-arg', this, spec, 'spec')
       }
@@ -238,8 +238,7 @@ class CmpFuncVal extends FuncBaseVal {
             }
             continue
           }
-          const text = (true === (kid as any)?.isScalar &&
-            'string' === typeof (kid as any).peg) ? (kid as any).peg : undefined
+          const text = textOf(kid)
           if (undefined !== text) {
             if (!def.children.includes('line')) {
               return kid

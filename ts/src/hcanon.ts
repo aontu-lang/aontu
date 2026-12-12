@@ -8,6 +8,8 @@ import type { Val } from './val/Val'
 import { cmpCodePoint } from './keyorder'
 import { riderText } from './rider'
 import { relateText } from './val/PathVal'
+import { mayBag } from './val/CloseFuncVal'
+import { prefText } from './val/PrefVal'
 
 
 type HMarks = {
@@ -58,13 +60,18 @@ function render(v: any, inh: HMarks): string {
     s = relateText(v) + s
   }
   else if (true === v.isPref) {
-    s = '*' + render(v.peg, inner)
+    s = prefText(v, (peg) => render(peg, inner))
   }
   else if (true === v.isConjunct || true === v.isDisjunct) {
     s = junctionText(v, true === v.isConjunct ? '&' : '|', inner)
   }
   else if (true === v.isRef && undefined !== v.expansion) {
     s = render(v.expansion, inner)
+  }
+  // A template sealed as it arrives: the seal is written where a map or a list may arrive (ruling 119).
+  else if (true === v.arrives) {
+    s = render(v.peg[0], inner)
+    s = mayBag(v.peg[0]) ? 'close(' + s + ')' : s
   }
   // A relation's member template has no text of its own, since its
   // container writes the `relate()`. Identity compares values apart from

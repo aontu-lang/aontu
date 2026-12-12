@@ -1,0 +1,110 @@
+# A FILE BROUGHT TO THE ENGINE'S LANGUAGE -- LV3 of the language
+# refinement plan, ruling 129: what `aontu upgrade` writes.
+#
+# Columns: name<TAB>mode<TAB>src<TAB>expect
+#
+# Mode `upgrade` pins the text `upgrade(src)` writes, byte for byte. The
+# runners also hold it to be a fixed point, to say `changed` exactly
+# when it differs from the source, and to pass `fmt --check` wherever
+# the source does. Mode `upgrade-refuse` pins a source the command
+# refuses, as `fmt-refuse` does: `expect` is the verdict and the codes.
+#
+# __LANG__ is the engine's language version and __LANG_NEXT__ the minor
+# after it (docs/shared-spec.md, "Placeholders"), so the rows hold at
+# every release. The table of translations is empty (ruling 122), so
+# only the version a file states changes.
+#
+# Every expectation was obtained by running BOTH engines and diffing.
+
+# A FILE IN THE ENGINE'S LANGUAGE IS LEFT AS IT IS, in whatever form
+# and quotes it states the version.
+upgrade-current	upgrade	%aontu = version: "__LANG__"\na: 1\n	%aontu = version: "__LANG__"\na: 1\n
+upgrade-current-map	upgrade	%aontu = { version: "__LANG__", owner: "infra" }\na: 1\n	%aontu = { version: "__LANG__", owner: "infra" }\na: 1\n
+upgrade-current-key-form	upgrade	%aontu: { version: '__LANG__' }\na: 1\n	%aontu: { version: '__LANG__' }\na: 1\n
+
+# AN OLDER VERSION NAMES THE ENGINE'S, by the smallest edit: the
+# version string alone is replaced, in its own quotes, and the rest of
+# the declaration and of the file is kept as written (ruling 120).
+upgrade-older	upgrade	%aontu = { version: "0.76" }\na: 1\n	%aontu = { version: "__LANG__" }\na: 1\n
+upgrade-older-dive	upgrade	%aontu = version: "0.76"\na: 1\n	%aontu = version: "__LANG__"\na: 1\n
+upgrade-older-other-fields	upgrade	%aontu = { version: "0.70", owner: "infra" }\na: 1\n	%aontu = { version: "__LANG__", owner: "infra" }\na: 1\n
+upgrade-older-layout	upgrade	# Pinned.\n%aontu = {\n  owner:   "infra"\n  version: "0.76"  # the release we test on\n}\n\na: 1\n	# Pinned.\n%aontu = {\n  owner:   "infra"\n  version: "__LANG__"  # the release we test on\n}\n\na: 1\n
+upgrade-older-single-quoted	upgrade	%aontu = { version: '0.76' }\na: 1\n	%aontu = { version: '__LANG__' }\na: 1\n
+upgrade-older-backquoted	upgrade	%aontu = { version: `0.5` }\na: 1\n	%aontu = { version: `__LANG__` }\na: 1\n
+upgrade-older-escaped	upgrade	%aontu = { version: "0\\u002e76" }\na: 1\n	%aontu = { version: "__LANG__" }\na: 1\n
+upgrade-older-later-line	upgrade	a: 1\n\n%aontu = { version: "0.76" }\n	a: 1\n\n%aontu = { version: "__LANG__" }\n
+upgrade-older-astral	upgrade	x: "😀" %aontu = { version: "0.76" }\n	x: "😀" %aontu = { version: "__LANG__" }\n
+
+# EVERY DECLARATION LV1 READS IS RESTATED: the key form, which also
+# writes a field, the value prefix in a pair or an element, a nested
+# key, and each of two declarations. Nothing is evaluated, so a
+# declaration that evaluation refuses below the root is restated too,
+# and a reference to the map reads the new version.
+upgrade-older-key-form	upgrade	%aontu: { version: "0.76" }\na: 1\n	%aontu: { version: "__LANG__" }\na: 1\n
+upgrade-older-prefix-form	upgrade	meta: %aontu = { version: "0.76" }\n	meta: %aontu = { version: "__LANG__" }\n
+upgrade-older-element-form	upgrade	l: [%aontu = { version: "0.76" }]\n	l: [%aontu = { version: "__LANG__" }]\n
+upgrade-older-nested-key-form	upgrade	x: { %aontu: { version: "0.76" } }\n	x: { %aontu: { version: "__LANG__" } }\n
+upgrade-older-nested-alias	upgrade	x: { %aontu = { version: "0.76" } }\n	x: { %aontu = { version: "__LANG__" } }\n
+upgrade-older-twice	upgrade	%aontu = { version: "0.76" }\n%aontu = { version: "0.75" }\na: 1\n	%aontu = { version: "__LANG__" }\n%aontu = { version: "__LANG__" }\na: 1\n
+upgrade-older-beside-current	upgrade	%aontu = { version: "__LANG__" }\nb: %aontu = { version: "0.75" }\n	%aontu = { version: "__LANG__" }\nb: %aontu = { version: "__LANG__" }\n
+upgrade-older-reference	upgrade	%aontu = { version: "0.76" }\na: %aontu\n	%aontu = { version: "__LANG__" }\na: %aontu\n
+
+# A FILE THAT STATES NO VERSION IS GIVEN ONE: `%aontu = version: "x.y"`,
+# the layout fmt gives a one-field map, on a line of its own. It goes
+# first, or below the comment block that opens the file where a blank
+# line ends that block; a comment that runs into an entry is the
+# entry's, and stays on it. The line ends as the file's first line does.
+upgrade-none	upgrade	a: 1\n	%aontu = version: "__LANG__"\na: 1\n
+upgrade-none-empty	upgrade		%aontu = version: "__LANG__"\n
+upgrade-none-no-final-line-break	upgrade	a: 1	%aontu = version: "__LANG__"\na: 1
+upgrade-none-header	upgrade	# A model.\n# Owned by infra.\n\na: 1\n	# A model.\n# Owned by infra.\n%aontu = version: "__LANG__"\n\na: 1\n
+upgrade-none-header-indented	upgrade	  # A model.\n\na: 1\n	  # A model.\n%aontu = version: "__LANG__"\n\na: 1\n
+upgrade-none-comment-on-entry	upgrade	# The port the service listens on.\nport: 8080\n	%aontu = version: "__LANG__"\n# The port the service listens on.\nport: 8080\n
+upgrade-none-header-then-entry-comment	upgrade	# Licence.\n\n# The port.\nport: 8080\n	# Licence.\n%aontu = version: "__LANG__"\n\n# The port.\nport: 8080\n
+upgrade-none-blank-first	upgrade	\n# A model.\na: 1\n	%aontu = version: "__LANG__"\n\n# A model.\na: 1\n
+upgrade-none-only-comments	upgrade	# Nothing yet.\n	# Nothing yet.\n%aontu = version: "__LANG__"\n
+upgrade-none-only-comment-no-line-break	upgrade	# Nothing yet.	# Nothing yet.\n%aontu = version: "__LANG__"
+upgrade-none-trailing-comment	upgrade	a: 1  # one\n	%aontu = version: "__LANG__"\na: 1  # one\n
+upgrade-none-quoted-name	upgrade	"%aontu": { version: "0.1" }\n	%aontu = version: "__LANG__"\n"%aontu": { version: "0.1" }\n
+upgrade-none-other-alias	upgrade	%x = 1\na: %x\n	%aontu = version: "__LANG__"\n%x = 1\na: %x\n
+
+# A FILE THAT IS ONE MAP IN BRACES is given it inside them: on a line of
+# its own, indented as the line below, where the brace ends its line,
+# and else before the first entry.
+upgrade-none-braced	upgrade	{\n  "a": 1\n}\n	{\n  %aontu = version: "__LANG__"\n  "a": 1\n}\n
+upgrade-none-braced-tab	upgrade	{\n\ta: 1\n}\n	{\n\t%aontu = version: "__LANG__"\n\ta: 1\n}\n
+upgrade-none-braced-comment	upgrade	{  # the service\n  a: 1\n}\n	{  # the service\n  %aontu = version: "__LANG__"\n  a: 1\n}\n
+upgrade-none-braced-header	upgrade	# A model.\n\n{\n  a: 1\n}\n	# A model.\n\n{\n  %aontu = version: "__LANG__"\n  a: 1\n}\n
+upgrade-none-braced-one-line	upgrade	{"a": 1, "b": 2}\n	{%aontu = version: "__LANG__", "a": 1, "b": 2}\n
+upgrade-none-braced-empty	upgrade	{}\n	{%aontu = version: "__LANG__"}\n
+upgrade-none-braced-empty-lines	upgrade	{\n}\n	{\n%aontu = version: "__LANG__"\n}\n
+
+# INCLUDED FILES ARE NOT FOLLOWED: each file states its own version and
+# is upgraded by its own run, so an include is never read, and one that
+# names no file is no refusal.
+upgrade-include-not-followed	upgrade	%aontu = { version: "0.76" }\na: @"version/newer.aontu"\n	%aontu = { version: "__LANG__" }\na: @"version/newer.aontu"\n
+upgrade-include-spliced-not-followed	upgrade	@"version/newer.aontu"\nb: 2\n	%aontu = version: "__LANG__"\n@"version/newer.aontu"\nb: 2\n
+
+# A FILE NEWER THAN THE ENGINE IS REFUSED, as LV1 refuses it, and so is
+# an annotation not of the form, and a source that does not parse.
+upgrade-refuse-newer	upgrade-refuse	%aontu = { version: "99.0" }\na: 1\n	error:version_newer
+upgrade-refuse-newer-next-minor	upgrade-refuse	%aontu = { version: "__LANG_NEXT__" }\na: 1\n	error:version_newer
+upgrade-refuse-newer-beside-older	upgrade-refuse	%aontu = { version: "0.76" }\nb: %aontu = { version: "99.0" }\n	error:version_newer
+upgrade-refuse-form-full-release	upgrade-refuse	%aontu = { version: "0.76.3" }\na: 1\n	error:version_form
+upgrade-refuse-form-number	upgrade-refuse	%aontu = { version: 0.76 }\na: 1\n	error:version_form
+upgrade-refuse-form-no-version	upgrade-refuse	%aontu = {}\na: 1\n	error:version_form
+upgrade-refuse-syntax	upgrade-refuse	a: 1 ]\n	error:syntax
+upgrade-refuse-conflict	upgrade-refuse	<<<<<<< ours\na: 1\n=======\na: 2\n>>>>>>> theirs\n	error:merge_conflict
+
+# PAST THE DEPTH BUDGET, refused at the parse as evaluation refuses it,
+# by brackets and by a chain of colons.
+upgrade-refuse-deep	upgrade-refuse	a: [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]\n	error:max_depth
+upgrade-refuse-deep-colons	upgrade-refuse	a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: a: 1\n	error:max_depth
+
+# A FILE WHOSE TOP LEVEL IS NO MAP can hold no declaration without a
+# change to what it holds: version_place, and nothing is written.
+upgrade-refuse-place-list	upgrade-refuse	[1, 2]\n	error:version_place
+upgrade-refuse-place-implicit-list	upgrade-refuse	a b\n	error:version_place
+upgrade-refuse-place-scalar	upgrade-refuse	1\n	error:version_place
+upgrade-refuse-place-reference	upgrade-refuse	$.x\n	error:version_place
+upgrade-refuse-place-expression	upgrade-refuse	{a: 1} & {b: 2}\n	error:version_place

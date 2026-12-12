@@ -2,7 +2,7 @@ import type { Val, ValSpec } from '../type';
 import { AontuContext } from '../ctx';
 import { FeatureVal } from '../val/FeatureVal';
 declare function sameMembers(a: any, b: any, ctx: AontuContext, admit?: boolean): boolean;
-declare function trialUnify(ctx: AontuContext, a: Val, b: Val): Val | undefined;
+declare function trialUnify(ctx: AontuContext, a: Val, b: Val, whole?: boolean): Val | undefined;
 declare const WRAPPERS: Set<string>;
 declare function feeding(ctx: AontuContext, path: string[]): AontuContext;
 declare class FuncBaseVal extends FeatureVal {
@@ -25,6 +25,7 @@ declare class FuncBaseVal extends FeatureVal {
     get framed(): string;
     funcname(): string;
     rides(): boolean;
+    answersAt(_out: Val): boolean;
     prepare(_ctx: AontuContext, args: Val[]): Val[] | null;
     argReady(arg: Val): boolean;
     resolve(ctx: AontuContext, _args: Val[]): Val;

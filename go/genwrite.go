@@ -274,6 +274,9 @@ func writePath(ctx *Ctx, s *ScalarVal) (any, error) {
 
 func genWrite(ctx *Ctx, s *ScalarVal) (any, error) {
 	o := s.genopts
+	if nil != typeOfKind(s.kind) {
+		return genFinish(ctx, s, o, s.peg.(string))
+	}
 	switch s.kind {
 	case KindString:
 		text := s.peg.(string)

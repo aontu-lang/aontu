@@ -19,14 +19,30 @@ const walk_1 = require("./walk");
 const top_1 = require("./val/top");
 const RecurseVal_1 = require("./val/RecurseVal");
 const vet_1 = require("./vet");
+const CloseFuncVal_1 = require("./val/CloseFuncVal");
 const vet_2 = require("./vet");
 const formatgrammar_1 = require("./formatgrammar");
+const scalartype_1 = require("./scalartype");
 const DRAFT = 'https://json-schema.org/draft/2020-12/schema';
 function pathText(path) {
     return '$' + (0 < path.length ? '.' + path.join('.') : '');
 }
 function lose(ctx, path, construct, reason) {
     ctx.lossy.push({ path: pathText(path), construct, reason });
+}
+const READ_LOST = 'a path reads the value the data gives at its target, and JSON Schema reads only ' +
+    'what the target declares, so the two differ on data that gives the target a value of its own; ' +
+    'a name (%T) reads only what it declares';
+// The data gives every key a path reads but a name's own, a name's at each use, and a key
+// holding a constant only that constant; anchored, vet --at reads a path against what the
+// document declares.
+function loseRead(ctx, path, targets) {
+    const names = (0, RecurseVal_1.unmarked)(ctx.refs.root)?.aliasKeys;
+    const given = (t) => true !== names?.includes(t) &&
+        true !== (0, RecurseVal_1.throughRider)((0, RecurseVal_1.walkTarget)(ctx.refs.root, t.split('\u0000')))?.isScalar;
+    if (!ctx.refs.anchored && targets.some(given)) {
+        lose(ctx, path, 'reference', READ_LOST);
+    }
 }
 const KIND_TYPE = {
     String: 'string',
@@ -43,11 +59,24 @@ const COUNT_KEYS = {
     map: ['minProperties', 'maxProperties'],
     list: ['minItems', 'maxItems'],
 };
-// A path is its address string at the JSON boundary, and the schema
-// cannot say which strings are addresses.
-function losePath(ctx, path) {
-    lose(ctx, path, 'path', 'a path admits only path values, but JSON Schema has no path type; ' +
-        'the schema says "string" and admits any string here');
+// A path, or a value of a scalar type, is its text at the JSON boundary,
+// and the schema cannot say which strings are values of the kind.
+function loseTextKind(ctx, path, name) {
+    lose(ctx, path, name, 'a ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
+        ' type; the schema says "string" and admits any string here');
+}
+// A value of a scalar type is its text, in the format JSON Schema names
+// for the type's grammar where it names one.
+function typedKind(ctx, path, name) {
+    const format = (0, scalartype_1.scalarType)(name).grammar;
+    if (!(0, formatgrammar_1.isDefinedFormat)(format)) {
+        loseTextKind(ctx, path, name);
+        return { type: 'string' };
+    }
+    lose(ctx, path, name, 'a ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
+        ' type; the schema says "string" in the format "' + format + '", which JSON Schema ' +
+        '2020-12 asserts only where a validator is asked to, so it may admit any string here');
+    return { type: 'string', format };
 }
 // A kind narrowed to one leaf of a number has no JSON Schema type, since
 // JSON Schema reads a number by its value.
@@ -101,7 +130,8 @@ function literalJson(v) {
         return undefined;
     }
     const of = (m) => null != m.meta || null != m.deprecation || true === m.mark?.hide ||
-        true === m.mark?.type ? undefined : true === m.isScalar ? scalarJson(m) : literalJson(m);
+        true === m.mark?.type || undefined !== m.heldBy ? undefined :
+        true === m.isScalar ? scalarJson(m) : literalJson(m);
     const keys = true === v.isMap ? Object.keys(v.peg) : v.peg.map((_, i) => i);
     const out = true === v.isMap ? {} : [];
     for (const k of keys) {
@@ -169,9 +199,9 @@ function boundOut(ctx, path, out, b, isLo) {
     const atom = isLo ? (b.open ? 'above' : 'min') : (b.open ? 'below' : 'max');
     const v = b.v;
     if (!('number' === typeof v.peg || v.isBigInteger || v.isBigDecimal)) {
-        lose(ctx, path, atom, 'JSON Schema has no keyword for a bound on a string (minimum and ' +
-            'maximum take numbers only), so this bound is DROPPED and the ' +
-            'schema admits strings outside it');
+        lose(ctx, path, atom, 'JSON Schema has no keyword for a bound on a ' + (true === v.isTyped ? v.kind.name :
+            'string') + ' (minimum and maximum take numbers only), so this bound is DROPPED ' +
+            'and the schema admits strings outside it');
         return;
     }
     out[isLo ? (b.open ? 'exclusiveMinimum' : 'minimum') :
@@ -215,11 +245,14 @@ function fromConstraint(ctx, path, c, bag) {
     else if ('number' === c.domain) {
         out.type = 'number';
     }
-    if (null != c.lo) {
-        boundOut(ctx, path, out, c.lo, true);
+    else if (null != c.domain) {
+        Object.assign(out, typedKind(ctx, path, c.domain));
     }
-    if (null != c.hi) {
-        boundOut(ctx, path, out, c.hi, false);
+    for (const b of (0, ConstraintVal_1.sideBounds)(c, true)) {
+        boundOut(ctx, path, out, b, true);
+    }
+    for (const b of (0, ConstraintVal_1.sideBounds)(c, false)) {
+        boundOut(ctx, path, out, b, false);
     }
     // `neq(1,2)` is "not one of these", which is exactly `not: {enum}`.
     if (0 < c.neqs.length) {
@@ -345,7 +378,7 @@ function fromConstraint(ctx, path, c, bag) {
         out.minLength = 1;
     }
     if (true === c.pathKind) {
-        losePath(ctx, path);
+        loseTextKind(ctx, path, 'path');
     }
     if (c.uniq) {
         out.uniqueItems = true;
@@ -556,6 +589,9 @@ function fromVal(ctx, path, v) {
     return out;
 }
 function fromValRef(ctx, path, v) {
+    if (null != v.through) {
+        loseRead(ctx, path, v.through);
+    }
     if (null == v.via) {
         return withRiders(fromValInner(ctx, path, v), v);
     }
@@ -594,6 +630,15 @@ function beside(ctx, defs, out) {
         ...refTo(ctx, best.target),
     };
 }
+function targetValue(root, target) {
+    let value = root;
+    for (const seg of target) {
+        const node = (0, RecurseVal_1.throughRider)(value);
+        value = true === node?.isMap ? node.peg[seg] :
+            true === node?.isConjunct ? (0, RecurseVal_1.declaration)(node, seg) : undefined;
+    }
+    return value;
+}
 // The definition a target names, found as a recursion's walk finds it: an
 // alias by its name, any other target by its path; a taken name gains a number.
 function defOf(ctx, target) {
@@ -603,12 +648,7 @@ function defOf(ctx, target) {
     if (undefined !== known) {
         return known;
     }
-    let value = refs.root;
-    for (const seg of target) {
-        const node = (0, RecurseVal_1.throughRider)(value);
-        value = true === node?.isMap ? node.peg[seg] :
-            true === node?.isConjunct ? (0, RecurseVal_1.declaration)(node, seg) : undefined;
-    }
+    const value = targetValue(refs.root, target);
     if (undefined === value) {
         return undefined;
     }
@@ -750,6 +790,12 @@ function fitsKind(kind, json) {
 }
 // The schema of a literal's kind: what a bare `*x` admits beside x.
 function kindOfLiteral(ctx, path, v) {
+    if (true === v.isTyped) {
+        return typedKind(ctx, path, v.kind.name);
+    }
+    if (true === v.isPath) {
+        loseTextKind(ctx, path, 'path');
+    }
     const t = scalarType(v);
     loseLeafKind(ctx, path, v.isBigDecimal ? 'BigDecimal' : v.isBigInteger ? 'BigInteger' :
         v.isInteger ? 'Integer' : 'number' === typeof v.peg ? 'Float' : '', t);
@@ -778,7 +824,9 @@ function fromValInner(ctx, path, v) {
         // A bare `*x` admits every value of x's kind and prefers x,
         // so `const: x` would refuse what the model admits.
         if (true === v.peg?.isScalar) {
-            return { ...kindOfLiteral(ctx, path, v.peg), default: scalarJson(v.peg) };
+            const kind = kindOfLiteral(ctx, path, v.peg);
+            const pick = undefined === v.peg.heldBy ? scalarJson(v.peg) : generated(v.peg);
+            return undefined === pick ? kind : { ...kind, default: pick };
         }
         const inner = fromVal(ctx, path, v.peg);
         const gen = generated(v.peg);
@@ -823,10 +871,14 @@ function fromValInner(ctx, path, v) {
         return { type: 'array' };
     }
     if (true === v.isScalarKind) {
+        const typed = (0, scalartype_1.scalarType)(v.peg);
+        if (undefined !== typed) {
+            return typedKind(ctx, path, typed.name);
+        }
         const t = KIND_TYPE[v.peg?.name];
         loseLeafKind(ctx, path, v.peg?.name, t);
         if ('Path' === v.peg?.name) {
-            losePath(ctx, path);
+            loseTextKind(ctx, path, 'path');
         }
         // `string` refuses "", and `string & empty()` does not.
         return String === v.peg && true !== v.emptyOk ?
@@ -843,18 +895,19 @@ function fromValInner(ctx, path, v) {
         return { type: 'string' };
     }
     if (true === v.isScalar) {
-        return { const: scalarJson(v), type: scalarType(v) };
+        const out = { const: scalarJson(v), type: scalarType(v) };
+        // A residual a path value holds reads its spelling, so a count counts characters.
+        return undefined === v.heldBy ? out : heldBeside(ctx, path, out, v.heldBy, 'string');
     }
     // A written `nil` is bottom and admits nothing; a minted one is a refusal nobody collected.
     if (true === v.isNil && 'literal_nil' === v.why) {
         return false;
     }
     // A held reference, in a template or at a recursion, names its definition.
-    const target = true === v.isRecurse ? v.target : true === v.isRef && true === v.absolute ?
-        v.peg : undefined;
-    const ref = undefined !== target && target.every((t) => 'string' === typeof t) ?
-        refTo(ctx, target) : undefined;
+    const target = heldTarget(v);
+    const ref = undefined === target ? undefined : refTo(ctx, target);
     if (undefined !== ref) {
+        loseRead(ctx, path, [target.join('\u0000')]);
         return ref;
     }
     // A rider held over a residual value carries what its resolve would attach.
@@ -960,7 +1013,7 @@ function fromDisjunct(ctx, path, v) {
     }
     const bare = members.map((m) => true === m?.isPref ? m.peg : m);
     const consts = bare.map((m) => null != m?.meta || null != m?.deprecation ? undefined :
-        true === m?.isScalar ? scalarJson(m) : literalJson(m));
+        true === m?.isScalar && undefined === m.heldBy ? scalarJson(m) : literalJson(m));
     let out = undefined;
     if (consts.every((c) => undefined !== c)) {
         out = { enum: dedupeJson(consts) };
@@ -1052,6 +1105,59 @@ function skipMarked(ctx, path, bag, child) {
 function spreadTerms(v) {
     return true === v.isConjunct ? v.peg.flatMap(spreadTerms) : [v];
 }
+// A bag's template as it exports, read through the seal on one that arrives (ruling 119).
+function templateOf(v) {
+    const cj = v.spread?.cj;
+    return true === cj?.arrives ? cj.peg[0] : cj;
+}
+// Whether its bag sealed a template, written there or arriving (rulings 105 and 119).
+function templateSealed(v) {
+    const cj = v.spread?.cj;
+    return true === cj?.arrives || true === cj?.closed;
+}
+const SEAL_LOST = 'close() seals what this template makes where it is read, and JSON Schema seals only ' +
+    'a schema that declares its own properties; the schema admits keys the template does not declare';
+// The definition a held reference or a recursion names, where its path is written out.
+function heldTarget(v) {
+    const target = true === v.isRecurse ? v.target : true === v.isRef && true === v.absolute ?
+        v.peg : undefined;
+    return undefined !== target && target.every((t) => 'string' === typeof t) ? target : undefined;
+}
+// A sealed template that is no literal to read alone. A name or a path is its definition's $ref beside
+// what the seal adds, and a recursive one its $ref alone, which a seal leaves open. A term that names
+// no bag keeps its schema with the seal reported, as does a definition met again inside its own seal.
+function sealedOut(ctx, path, r) {
+    const refs = ctx.refs;
+    const target = true === r.isRef ? heldTarget(r) : undefined;
+    const def = undefined === target ? undefined : defOf(ctx, target);
+    const bag = undefined === def ? r : def.value;
+    if (true !== bag.isMap && true !== bag.isList) {
+        const out = fromVal(ctx, path, r);
+        if ((0, CloseFuncVal_1.mayBag)(bag) && 0 < Object.keys(Object(out)).length) {
+            lose(ctx, path, 'close', SEAL_LOST);
+        }
+        return out;
+    }
+    if (undefined === def) {
+        return fromVal(ctx, path, (0, CloseFuncVal_1.arrived)(refs.actx, bag));
+    }
+    const sealed = (0, RecurseVal_1.containsRecurseOf)(bag, def.target, 0, refs.root, new Set(), r.template) ? bag :
+        (0, CloseFuncVal_1.arrived)(refs.actx, bag);
+    if (sealed === bag || refs.sealing.has(def)) {
+        if (sealed !== bag) {
+            lose(ctx, path, 'close', SEAL_LOST);
+        }
+        return fromVal(ctx, path, r);
+    }
+    refs.sealing.add(def);
+    loseRead(ctx, path, [def.target.join('\u0000')]);
+    const own = plainOf(ctx, path, sealed);
+    const out = own.text === plainOf(ctx, def.path, def.value).text ? refTo(ctx, def.target) :
+        beside(ctx, [def], true === ctx.scratch ? own.schema :
+            withRiders(fromValInner(ctx, path, sealed), sealed));
+    refs.sealing.delete(def);
+    return out;
+}
 // The functions whose meaning does not depend on where they sit.
 const ISOLABLE_FUNCS = [
     'above', 'below', 'close', 'contains', 'deprecate', 'empty', 'format', 'len',
@@ -1098,20 +1204,21 @@ function isolable(v, level) {
 }
 // A held template that can be read alone is read as the value it is, riders
 // and all; one that cannot keeps its residue, which reports itself.
-function armOut(ctx, path, r) {
+function armOut(ctx, path, r, sealed = false) {
     if (true === r.done || !isolable(r, 0)) {
-        return fromVal(ctx, path, r);
+        return sealed ? sealedOut(ctx, path, r) : fromVal(ctx, path, r);
     }
     const a0 = scratch();
     const actx = a0.ctx({ collect: true });
     const met = a0.unify((0, utility_1.canonRiders)(r), undefined, actx);
-    return 0 < actx.err.length ? false : fromVal(ctx, path, met);
+    return 0 < actx.err.length ? false : fromVal(ctx, path, sealed ? (0, CloseFuncVal_1.arrived)(actx, met) : met);
 }
 // A spread guarded by its key, match(key(0), test, result, ..., default),
 // as its arms and default; undefined for any other spread.
 function keyArms(v) {
     const key = v.peg?.[0];
-    if (true !== v.isMatchFunc || true !== key?.isKeyFunc || 0 !== keyLevel(key)) {
+    if (true !== v.isMatchFunc || true !== key?.isKeyFunc || 'key' !== key.funcname() ||
+        0 !== keyLevel(key)) {
         return undefined;
     }
     const def = 0 === v.peg.length % 2 ? v.peg[v.peg.length - 1] : undefined;
@@ -1134,9 +1241,9 @@ function armTest(ctx, path, test) {
         { re: s.pattern } : {};
 }
 // What a key the arms leave unmatched may hold: nothing without a default.
-function restOut(ctx, path, def) {
+function restOut(ctx, path, def, sealed = false) {
     return undefined === def || true === def.isNil ? false :
-        true === def.isTop ? undefined : armOut(ctx, path, def);
+        true === def.isTop ? undefined : armOut(ctx, path, def, sealed);
 }
 // A key test as propertyNames, its `type: string` dropped: every key is one.
 function asNames(s) {
@@ -1148,28 +1255,42 @@ function asNames(s) {
 }
 // The arms of one guarded spread as one schema object. Where arms repeat
 // a key, the first takes it, as match does.
-function armsPart(ctx, path, g, def) {
+function armsPart(ctx, path, g, def, sealed) {
     const part = {};
     g.arms.forEach(([, r], i) => {
         const t = g.tests[i];
         const key = undefined === t.name ? 'patternProperties' : 'properties';
         const name = t.name ?? t.re;
         if (undefined === part[key]?.[name]) {
-            part[key] = { ...part[key], [name]: armOut(ctx, path, r) };
+            part[key] = { ...part[key], [name]: armOut(ctx, path, r, sealed) };
         }
     });
     return undefined === def ? part : { ...part, additionalProperties: def };
 }
+// Whether a sealed template's one term seals each result it makes. A seal over several terms seals
+// their meet, which no one term's schema says.
+function sealsEach(ctx, at, terms, guarded, sealed) {
+    const each = sealed && 1 === terms.length;
+    if (sealed && !each && terms.some((t, i) => {
+        const g = guarded[i];
+        return undefined === g ? (0, CloseFuncVal_1.mayBag)(t) :
+            g.arms.some(([, r]) => (0, CloseFuncVal_1.mayBag)(r)) || (undefined !== g.def && (0, CloseFuncVal_1.mayBag)(g.def));
+    })) {
+        lose(ctx, at, 'close', SEAL_LOST);
+    }
+    return each;
+}
 // A map's spreads guarded by their key, as the keywords they came from
 // (the design's section 6); undefined when no term of the spread is one.
 // `declared` is the map's own properties.
-function spreadKeywords(ctx, path, declared, spr) {
+function spreadKeywords(ctx, path, declared, spr, sealed) {
     const terms = spreadTerms(spr);
     const guarded = terms.map(keyArms);
     if (guarded.every((g) => undefined === g)) {
         return undefined;
     }
     const at = [...path, '&'];
+    const each = sealsEach(ctx, at, terms, guarded, sealed);
     const out = {};
     const extra = [];
     const patterns = {};
@@ -1185,7 +1306,7 @@ function spreadKeywords(ctx, path, declared, spr) {
         const [arm] = g.arms;
         const re = tests[0]?.re;
         if (1 === g.arms.length && undefined !== re && true === g.def?.isTop) {
-            const s = armOut(ctx, at, arm[1]);
+            const s = armOut(ctx, at, arm[1], each);
             if (!Object.prototype.hasOwnProperty.call(patterns, re)) {
                 put(patterns, re, s);
             }
@@ -1228,7 +1349,7 @@ function spreadKeywords(ctx, path, declared, spr) {
     for (const g of rest) {
         const names = g.tests.filter((t) => undefined !== t.name).map((t) => t.name).sort(keyorder_1.cmpCodePoint);
         const res = g.tests.filter((t) => undefined !== t.re).map((t) => t.re).sort(keyorder_1.cmpCodePoint);
-        const def = restOut(ctx, at, g.def);
+        const def = restOut(ctx, at, g.def, each);
         const anyArm = g.arms.every(([, r]) => true === r.isTop);
         if (names.length + res.length < g.arms.length) {
             lose(ctx, at, g.name, 'JSON Schema chooses a member\'s schema by its name or a pattern, so an ' +
@@ -1241,7 +1362,7 @@ function spreadKeywords(ctx, path, declared, spr) {
             }
         }
         else if (anyArm || 0 === res.length || 1 === g.arms.length) {
-            extra.push(armsPart(ctx, at, g, def));
+            extra.push(armsPart(ctx, at, g, def, each));
         }
         else {
             lose(ctx, at, g.name, 'arms whose keys can overlap have no JSON Schema spelling, since every ' +
@@ -1256,13 +1377,14 @@ function spreadKeywords(ctx, path, declared, spr) {
 }
 // A list's spreads, each guarded by the index with its arms "0" to "n-1"
 // in order, as prefixItems and items; undefined when no term is one.
-function listKeywords(ctx, path, spr) {
+function listKeywords(ctx, path, spr, sealed) {
     const terms = spreadTerms(spr);
     const guarded = terms.map(keyArms);
     if (guarded.every((g) => undefined === g)) {
         return undefined;
     }
     const at = [...path, '&'];
+    const each = sealsEach(ctx, at, terms, guarded, sealed);
     return terms.flatMap((t, i) => {
         const g = guarded[i];
         if (undefined === g) {
@@ -1274,8 +1396,8 @@ function listKeywords(ctx, path, spr) {
                 'spread is DROPPED');
             return [];
         }
-        const out = { prefixItems: g.arms.map(([, r]) => armOut(ctx, at, r)) };
-        const items = restOut(ctx, at, g.def);
+        const out = { prefixItems: g.arms.map(([, r]) => armOut(ctx, at, r, each)) };
+        const items = restOut(ctx, at, g.def, each);
         return [undefined === items ? out : { ...out, items }];
     });
 }
@@ -1301,10 +1423,13 @@ function fromMap(ctx, path, v) {
             required.push(key);
         }
     }
-    const spr = v.spread?.cj;
-    const shaped = null == spr ? undefined : spreadKeywords(ctx, path, Object.keys(props), spr);
+    // A sealed map writes no template, so its template's seal is read only where the map is held open.
+    const spr = templateOf(v);
+    const sealed = true !== v.closed && templateSealed(v);
+    const shaped = null == spr ? undefined :
+        spreadKeywords(ctx, path, Object.keys(props), spr, sealed);
     if (null != spr && undefined === shaped) {
-        spread = armOut(ctx, [...path, '&'], spr);
+        spread = armOut(ctx, [...path, '&'], spr, sealed);
     }
     const out = { type: 'object', properties: props };
     if (0 < required.length) {
@@ -1328,20 +1453,21 @@ function fromList(ctx, path, v) {
     // A template's marked element, no element, is still the call that marks it.
     const els = v.peg.filter((el, i) => true !== el.isHideFunc && true !== el.isTypeFunc &&
         !skipMarked(ctx, [...path, String(i)], v, el));
-    const spr = v.spread?.cj;
+    const spr = templateOf(v);
+    const sealed = templateSealed(v);
     const out = { type: 'array' };
     if (0 < els.length) {
         out.prefixItems = els.map((el) => fromVal(ctx, [...path, String(v.peg.indexOf(el))], el));
         out.minItems = els.length;
     }
     // An open list admits anything after its positions, as the meet does.
-    const shaped = null == spr ? undefined : listKeywords(ctx, path, spr);
+    const shaped = null == spr ? undefined : listKeywords(ctx, path, spr, sealed);
     if (undefined !== shaped) {
         Object.assign(out, 0 === els.length && 1 === shaped.length ? shaped[0] :
             0 === shaped.length ? {} : { allOf: shaped });
     }
     else if (null != spr) {
-        out.items = armOut(ctx, [...path, '&'], spr);
+        out.items = armOut(ctx, [...path, '&'], spr, sealed);
     }
     else if (true === v.closed) {
         out.items = false;
@@ -1387,7 +1513,10 @@ function jsonSchema(src, options) {
     }
     const ctx = {
         lossy: [],
-        refs: { root, defs: new Map(), names: new Set(), plain: new Map(), inside: [] },
+        refs: {
+            root, actx, defs: new Map(), names: new Set(), plain: new Map(), inside: [], sealing: new Set(),
+            anchored: null != opts.at && '' !== opts.at,
+        },
     };
     const body = fromVal(ctx, anchor, node);
     // A root admitting nothing cannot carry `$schema` as `false`; `not: {}` can.

@@ -1,4 +1,5 @@
 import Aontu.Check
+import Aontu.Clash
 import Aontu.Output
 import Aontu.Verdict
 import Aontu.Paths
@@ -571,6 +572,13 @@ write them. -/
 def aliasDoc (c : Decls × Val × Data) : Val × Data :=
   (.map [("v", false, c.2.1)] none false, .map [("v", c.2.2)])
 
+/-- A case as the reader reads the text it prints as: each body and the
+schema with every meet that writes a bare `open()` beside a `close`
+read as `nil` (`Val.readSeals`, ruling 97). The rows print the case and
+judge this reading of it. -/
+def readCase (c : Decls × Val × Data) : Decls × Val × Data :=
+  (c.1.map fun d => (d.1, d.2.readSeals), c.2.1.readSeals, c.2.2)
+
 set_option maxRecDepth 4096 in
 /-- Every case's bodies and schema hold no path, no pattern and no
 format, so `vet` is `Vet` on it, by `vet_iff`. -/
@@ -591,8 +599,9 @@ def aliasRows (tag : String) (cases : List (Decls × Val × Data) := aliasCases)
     let some ssrc := c.2.1.cell | throw (IO.userError "a schema of the fragment has no text")
     let some dsrc := c.2.2.cell | throw (IO.userError "a document of the fragment has no text")
     let src := "\\n".intercalate (lines ++ ["v: " ++ ssrc])
-    let (S, D) := aliasDoc c
-    i ← verdictLines tag i src ("v: " ++ dsrc) fun m => vet m c.1 S D
+    let r := readCase c
+    let (S, D) := aliasDoc r
+    i ← verdictLines tag i src ("v: " ++ dsrc) fun m => vet m r.1 S D
 
 /-! ## The seventh fragment: paths -/
 
@@ -725,7 +734,8 @@ def pathRows (tag : String) (cases : List (Decls × Val × Data) := pathCases) (
         | throw (IO.userError "a schema of the fragment has no text")
       body := [match s, rest.length with | .map _ _ _, 1 => (ssrc.drop 1).dropRight 1 | _, _ => ssrc]
     let src := "\\n".intercalate (if declsLast then body ++ lines else lines ++ body)
-    i ← verdictLines tag i src dsrc fun m => verdict m c.1 c.2.1 c.2.2
+    let r := readCase c
+    i ← verdictLines tag i src dsrc fun m => verdict m r.1 r.2.1 r.2.2
 
 /-- The instances that may tell a pair apart. -/
 def subInstances : List Data := instances ++ choiceInstances
@@ -859,42 +869,56 @@ theorem readR_call_checkableA {t : Val}
     | succ k =>
       simp only [expandF, List.map, Option.map, Val.filled, filledFields, tmplSpread, hf k, joinFields_single]
       exact hm _ (h k)
-  show (resolveD [] none (some []) (expand [] _).filled).CheckableA
+  show (resolveD [] none (some []) (expand [] _).filled).directed.CheckableA
+  refine Val.directed_checkableA ?_
   unfold expand
   rw [hd]
   exact this _
 
 /-- A term the patterns' cases hand a call: a literal, a pattern, a kind
-or a rider around one, holding no reference, call or selection. -/
+or a rider around one that reads it as written, holding no reference,
+call or selection. -/
 def Aontu.Val.inertB : Val → Bool
   | .lit _ | .re _ | .integer => true
+  | .ride (.sealed _) _ _ => false
   | .ride _ v _ => v.inertB
   | _ => false
+
+/-- An inert rider's value is inert. -/
+theorem inert_ride {k : Rider} {v : Val} {r : Record} (h : (Val.ride k v r).inertB = true) :
+    v.inertB = true := by
+  cases k <;> first | exact h | exact nomatch h
 
 /-- Lifting the seals leaves an inert term as it is. -/
 theorem unseal_inert : ∀ {x : Val}, x.inertB = true → x.unseal = x
   | .lit _, _ => rfl
   | .re _, _ => rfl
   | .integer, _ => rfl
-  | .ride _ v _, h => by simp only [Val.unseal]; rw [unseal_inert (x := v) h]
+  | .ride k v _, h => by
+    cases k with
+    | sealed _ => exact nomatch h
+    | _ => simp only [Val.unseal]; rw [unseal_inert (x := v) (inert_ride h)]
 
-theorem reads_inert {k : Rider} {x : Val} (h : x.inertB = true) : k.reads x = x := by
-  unfold Rider.reads
-  split
-  · exact unseal_inert h
-  · rfl
+/-- An inert rider reads an inert value as it is. -/
+theorem reads_inert {k : Rider} {v : Val} {r : Record} {x : Val} (hk : (Val.ride k v r).inertB = true)
+    (h : x.inertB = true) : k.reads x = x := by
+  cases k with
+  | opened => exact unseal_inert h
+  | sealed own => exact nomatch hk
+  | _ => rfl
 
 theorem inert_expandF {ds : Decls} : ∀ {x : Val}, x.inertB = true → ∀ j, (expandF ds j x).inertB = true
   | .lit _, _, j => by cases j <;> rfl
   | .re _, _, j => by cases j <;> rfl
   | .integer, _, j => by cases j <;> rfl
-  | .ride _ v _, h, j => by
+  | .ride k v r, h, j => by
     cases j with
     | zero => exact h
     | succ j =>
-      simp only [expandF, Val.inertB]
-      rw [reads_inert (inert_expandF (x := v) h j)]
-      exact inert_expandF (x := v) h j
+      have hv := inert_expandF (ds := ds) (x := v) (inert_ride h) j
+      simp only [expandF]
+      rw [reads_inert h hv]
+      cases k <;> first | exact hv | exact nomatch h
 
 /-- A term that holds no reference waits on none, whatever reads it. -/
 theorem inert_pending {ds : Decls} {bd : Option Val} {here : Option (List Step)} :
@@ -906,11 +930,11 @@ theorem inert_pending {ds : Decls} {bd : Option Val} {here : Option (List Step)}
     cases j with
     | zero =>
       simp only [expandF, resolveD, Val.pending]
-      exact inert_pending (x := v) h 0
+      exact inert_pending (x := v) (inert_ride h) 0
     | succ j =>
       simp only [expandF, resolveD, Val.pending]
-      rw [reads_inert (inert_expandF (ds := ds) (x := v) h j)]
-      exact inert_pending (x := v) h j
+      rw [reads_inert h (inert_expandF (ds := ds) (x := v) (inert_ride h) j)]
+      exact inert_pending (x := v) (inert_ride h) j
 
 /-- An inert term holds no meet, so the fill leaves it as it is, expanded
 or not. -/
@@ -918,7 +942,7 @@ theorem inert_filled : ∀ {x : Val}, x.inertB = true → x.filled = x
   | .lit _, _ => rfl
   | .re _, _ => rfl
   | .integer, _ => rfl
-  | .ride _ v _, h => by simp only [Val.filled]; rw [inert_filled (x := v) h]
+  | .ride _ v _, h => by simp only [Val.filled]; rw [inert_filled (x := v) (inert_ride h)]
 
 theorem filledItems_inert : ∀ {xs : List Val}, (∀ x ∈ xs, x.inertB = true) → filledItems xs = xs
   | [], _ => rfl
@@ -944,9 +968,11 @@ theorem filled_expandF_call {f : Fn} (hf : f = .split ∨ f = .rep) {args : List
 `path(p)` holds an address as data: it admits each address its own
 opens, generates its own, and meets another by the prefix rule. The
 rows read each the three ways the definition does: what it generates,
-how `vet` judges data against it, and what it subsumes. No row meets a
-path value with a string constraint, whose reading decision 23 of the
-design note's §7 leaves open (#474). -/
+how `vet` judges data against it, and what it subsumes. A string
+constraint or a trial met with a path value holds of each address the
+value admits, by its spelling (decision 23 of the design note's §7):
+the `gens` and `verdict` rows ks0 on read it, and the subsumption rows
+compare no such meet. -/
 
 /-- A path value: `path($.a.b)` from the root is `addrAt 0 ["a", "b"]`,
 and `path(..a)` is `addrAt 2 ["a"]`. -/

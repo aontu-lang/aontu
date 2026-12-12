@@ -71,6 +71,7 @@ const PrefVal_1 = require("../dist/val/PrefVal");
 const ScalarKindVal_1 = require("../dist/val/ScalarKindVal");
 const FuncBaseVal_1 = require("../dist/val/FuncBaseVal");
 const KeyFuncVal_1 = require("../dist/val/KeyFuncVal");
+const IndexFuncVal_1 = require("../dist/val/IndexFuncVal");
 const CopyFuncVal_1 = require("../dist/val/CopyFuncVal");
 const LowerFuncVal_1 = require("../dist/val/LowerFuncVal");
 const MoveFuncVal_1 = require("../dist/val/MoveFuncVal");
@@ -331,8 +332,7 @@ function pendingCtx() {
         });
         Assert.deepEqual(ok, []);
         const bad = (0, lsp_1.computeDiagnostics)('a:number > 0');
-        Assert.ok(0 < bad.length);
-        Assert.ok(bad.some((d) => 'parse' === d.code));
+        Assert.deepEqual(bad.map((d) => d.code), ['syntax']);
         const conflict = (0, lsp_1.computeDiagnostics)('a:1 a:2');
         Assert.ok(0 < conflict.length);
     });
@@ -547,6 +547,7 @@ function pendingCtx() {
         Assert.throws(() => kf.validateArgs([(0, top_1.top)(), (0, top_1.top)()], 1), err_1.AontuError);
         Assert.equal(kf.gen(ctx), undefined);
         Assert.ok(kf.make(ctx, { peg: [] }) instanceof KeyFuncVal_1.KeyFuncVal);
+        Assert.ok(new IndexFuncVal_1.IndexFuncVal({ peg: [] }).make(ctx, { peg: [] }) instanceof IndexFuncVal_1.IndexFuncVal);
         const fb = new FuncBaseVal_1.FuncBaseVal({ peg: [] });
         Assert.equal(fb.funcname(), 'func');
         Assert.equal(fb.make(ctx, { peg: [] }).isNil, true);

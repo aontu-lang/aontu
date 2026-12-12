@@ -13,6 +13,10 @@ str-num-concat	gen	x:a+1	{"x":"a1"}
 qstr-num-concat	gen	x:"q"+0.001	{"x":"q0.001"}
 pref-operand	gen	x:pref(1)+2	{"x":3}
 top-operand-err	err	x:any+1	Cannot resolve value
+# A path value is the text that spells it beside a number, an exact one
+# too, in either order.
+plus-path-exact	gens	a: {}\nx: path($.a) + 0d2	{"a":{},"x":"$.a2"}
+plus-exact-path	gens	a: {}\nx: 0d2 + path($.a)	{"a":{},"x":"2$.a"}
 
 # An expression arriving as a PEER-ONLY key computes exactly as it does
 # written inline (2026-08-26, BUGS.md sec 36's general form): the map
@@ -24,3 +28,67 @@ peer-key-expr	gen	a:{x:1}\na:{y:.x+1}	{"a":{"x":1,"y":2}}
 # ... and one that can NEVER resolve is an honest unresolved-reference
 # error naming the real path ($.a.y via .z), not a phantom spread.
 peer-key-expr-unresolvable	errc	a:{x:1}\na:{y:.z+1}	no_path
+
+# An operand of `+` whose canon writes `&` or `|` outside its brackets
+# and strings is written in parentheses, since `+` binds tighter than
+# both, and so is a sum on the right, since `+` groups from the left
+# and is not associative. The canon reparses to the tree it was written
+# from, so the documents below that mean different things no longer
+# share a canon and a hash.
+plus-canon-meet-right	canon	x: "a" + (string & len(3))	{"x":"a"+(string&len(integer&min(3)&max(3)))}
+plus-canon-meet-left	canon	x: (string & len(3)) + "a"	{"x":(string&len(integer&min(3)&max(3)))+"a"}
+plus-canon-meet-outside	canon	x: ("a" + string) & len(3)	{"x":"a"+string&len(integer&min(3)&max(3))}
+plus-hash-meet-right	hash	x: "a" + (string & len(3))	aon1-23v3qqeHu3rMFISrq7LXtZqMKWPacYmyMU7fEnU6Lns
+plus-hash-meet-outside	hash	x: ("a" + string) & len(3)	aon1-QAABMap_kAuoOPmmYQD-yni1qJXABqk9u2RbYjhrUiU
+plus-canon-choice-left	canon	x: ("a" | "b") + "z"	{"x":("a"|"b")+"z"}
+plus-canon-choice-right	canon	x: "z" + ("a" | "b")	{"x":"z"+("a"|"b")}
+plus-canon-default-left	canon	x: (*"a" | string) + "z"	{"x":(*"a"|string)+"z"}
+plus-canon-default-right	canon	x: "z" + (*"a" | string)	{"x":"z"+(*"a"|string)}
+# One value whose canon is a meet is grouped as a meet is.
+plus-canon-kind-meet	canon	x: "a" + (string & empty())	{"x":"a"+(string&empty())}
+# A held path value: its canon reparses to the answer the document gives.
+plus-canon-held-path	canon	a: {}\nb: {}\nx: path($.b) + (path($.a) & len(3))	{"a":{},"b":{},"x":path($.b)+(path($.a)&len(integer&min(3)&max(3)))}
+plus-held-path-incomplete	errc	a: {}\nb: {}\nx: path($.b) + (path($.a) & len(3))	mapval_no_gen
+plus-held-path-canon-reparses	errc	{"a":{},"b":{},"x":path($.b)+(path($.a)&len(integer&min(3)&max(3)))}	mapval_no_gen
+# A sum on the right is grouped and one on the left is not; the two
+# documents differ once $.z is a string.
+plus-canon-sum-right	canon	x: 1 + (2 + $.z)\nz: string	{"x":1+(2+$.z),"z":string}
+plus-canon-sum-left	canon	x: (1 + 2) + $.z\nz: string	{"x":1+2+$.z,"z":string}
+plus-hash-sum-right	hash	x: 1 + (2 + $.z)\nz: string	aon1-Op-EpvM5rVAOFaCnTdF4FMiTE1s2UxZ-NP7J-_sM5h8
+plus-hash-sum-left	hash	x: (1 + 2) + $.z\nz: string	aon1-NL3E8zRKCGV7PVoSaqhlwbH9bDUDYE0gdcLUYm3kGc4
+plus-sum-right	gen	x: 1 + (2 + $.z)\nz: "a"	{"x":"12a","z":"a"}
+plus-sum-left	gen	x: (1 + 2) + $.z\nz: "a"	{"x":"3a","z":"a"}
+# An operand that binds tighter than `+` stays bare: a default, a
+# negative number, a number with an exponent, and a bracket or a string
+# that holds `&`, `|`, `+` or an escaped quote.
+plus-canon-tight-default	canon	x: *1 + $.z\nz: string	{"x":*1+$.z,"z":string}
+plus-canon-tight-negative	canon	x: $.z + -1\nz: string	{"x":$.z+-1,"z":string}
+plus-canon-tight-exponent	canon	x: $.z + 1e21\nz: string	{"x":$.z+1e+21,"z":string}
+plus-canon-tight-map	canon	x: {a: 1 | 2} + $.z\nz: string	{"x":{"a":1|2}+$.z,"z":string}
+plus-canon-tight-list	canon	x: $.z + [1 | 2]\nz: string	{"x":$.z+[1|2],"z":string}
+plus-canon-tight-string	canon	x: $.z + "\\"|&+"\nz: string	{"x":$.z+"\\"|&+","z":string}
+# The hash form of a grouped sum reparses to itself.
+plus-hcanon-choice-left	hcanon	x: ("a" | "b") + "z"	{"x":("a"|"b")+"z"}
+plus-hcanon-default-right	hcanon	x: "z" + (*"a" | string)	{"x":"z"+(*"a"|string)}
+plus-hcanon-kind-meet	hcanon	x: "a" + (string & empty())	{"x":"a"+(string&empty())}
+plus-hcanon-sum-right	hcanon	x: 1 + (2 + $.z)\nz: string	{"x":1+(2+$.z),"z":string}
+# A meet inside an operand is written as a meet is anywhere, flattened and
+# in canon order, in both engines (ruling 126).
+plus-canon-meet-of-three	canon	x: "a" + (string & re("a") & re("b"))	{"x":"a"+(re("a")&re("b")&string)}
+plus-canon-meet-of-three-left	canon	x: (string & re("a") & re("b")) + "a"	{"x":(re("a")&re("b")&string)+"a"}
+plus-canon-meet-of-three-beside-a-path	canon	x: $.z + ("b" & string & re("b"))\nz: string	{"x":$.z+(re("b")&"b"&string),"z":string}
+plus-hash-meet-of-three	hash	x: "a" + (string & re("a") & re("b"))	aon1-P79sXi8bF-Hyk_po8NnGAm0p1Gb1AHhq2gDLQyByHaM
+plus-hash-meet-of-three-beside-a-path	hash	x: $.z + ("b" & string & re("b"))\nz: string	aon1-hEYLCdMEGLUoPZnlJLsnQRji-2l44MIHblD8HwO46h8
+plus-hcanon-meet-of-three	hcanon	x: "a" + (string & re("a") & re("b"))	{"x":"a"+(re("a")&re("b")&string)}
+plus-canon-meet-of-three-in-a-call	canon	x: "a" + deprecate(string & re("a") & re("b"))	{"x":"a"+deprecate(re("a")&re("b")&string)}
+# A rider inside an operand is written once: the meet takes it on a copy
+# of the term it lands on, and keeps the term as written (ruling 126).
+plus-canon-rider-once	canon	x: (string & gen({case: "upper"})) + "a"	{"x":(string&gen({"case":"upper"}))+"a"}
+plus-canon-rider-once-right	canon	x: "a" + (string & gen({case: "upper"}))	{"x":"a"+(string&gen({"case":"upper"}))}
+plus-canon-meta-once	canon	x: (string & meta(any, {a: 1})) + "a"	{"x":(meta(any,{"a":1})&string)+"a"}
+plus-canon-meta-on-a-map-once	canon	x: ({a: 1} & meta(any, {k: 1})) + "a"	{"x":(meta(any,{"k":1})&{"a":1})+"a"}
+plus-canon-deprecation-once	canon	x: (string & deprecate(any, {msg: "m"})) + "a"	{"x":(deprecate(any,{"msg":"m"})&string)+"a"}
+plus-canon-graph-atom-once	canon	x: (string & acyclic()) + "a"	{"x":(acyclic()&string)+"a"}
+plus-canon-rider-once-in-a-call	canon	x: "a" + deprecate(string & gen({case: "upper"}))	{"x":"a"+deprecate(string&gen({"case":"upper"}))}
+plus-hash-rider-once	hash	x: (string & gen({case: "upper"})) + "a"	aon1-BQSue3f6l4_fZAjUR0t-XGJYc8BDTTwZ5VOOdKlrsr8
+plus-hcanon-rider-once	hcanon	x: (string & gen({case: "upper"})) + "a"	{"x":(string&gen({"case":"upper"}))+"a"}

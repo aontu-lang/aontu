@@ -22,6 +22,12 @@ func ridesCall(name string) bool {
 	return riderFuncs[name] || "gen" == name
 }
 
+// answersAt: a link met with an address answers the address, where it is written.
+func answersAt(f *FuncVal, out Val) bool {
+	sv, ok := out.(*ScalarVal)
+	return "relate" == f.name && ok && KindPath == sv.kind
+}
+
 var wrapperFuncs = map[string]bool{"meta": true, "deprecate": true, "ident": true,
 	"type": true, "hide": true, "close": true, "open": true}
 
@@ -86,7 +92,7 @@ func placed(f *FuncVal, args []Val, out Val) Val {
 }
 
 var funcSet = map[string]bool{
-	"upper": true, "lower": true, "copy": true, "key": true,
+	"upper": true, "lower": true, "copy": true, "key": true, "index": true,
 	"pref": true, "super": true, "type": true, "hide": true,
 	"move": true, "path": true, "close": true, "open": true,
 	"maybe": true,
@@ -109,6 +115,7 @@ var funcSet = map[string]bool{
 	"each":      true,
 	"apply":     true,
 	"filter":    true,
+	"outer":     true,
 	"match":     true,
 	"keyed":     true,
 	"emit":      true,
@@ -146,7 +153,7 @@ var funcSet = map[string]bool{
 }
 
 var stagedFuncs = map[string]bool{
-	"key": true, "pack": true, "each": true, "apply": true, "filter": true,
+	"key": true, "index": true, "pack": true, "each": true, "apply": true, "filter": true,
 	"match": true,
 	"emit":  true,
 	"sum":   true, "least": true, "greatest": true, "pick": true,
@@ -287,7 +294,12 @@ type FuncVal struct {
 	// declared marks ident() as the whole value of an alias declaration.
 	declared bool
 	// keyed marks the match on key(0) that carries out a keyed() call.
-	keyed    bool
+	keyed bool
+	// arrives marks the close a sealed bag puts around a template that
+	// arrives: it seals what arrives as a member is sealed (ruling 119).
+	arrives bool
+	// captured marks a path() whose address was taken from a written reference or string: canon writes it once.
+	captured bool
 	unmarked Val
 	packed   *packRead
 	// writtenArgs keeps the arguments before a staged drive, for an error's frame.
@@ -328,6 +340,10 @@ func (f *FuncVal) callName() string {
 // A keyed() call is written under its own name, not as the match that
 // carries it out, its default left out where it is `any`.
 func (f *FuncVal) Canon() string {
+	// The seal on a template that arrives is its bag's to write, as canon writes a literal's.
+	if f.arrives || f.captured {
+		return f.peg[0].Canon()
+	}
 	peg := f.peg
 	if f.keyed {
 		peg = peg[1:]
@@ -365,13 +381,22 @@ func captureSpelling(rv *RefVal) (string, bool) {
 		lead = false
 		parts = append(parts, seg)
 	}
-	if 0 == len(parts) || (rv.absolute && 0 < up) {
+	rooted := rv.absolute || rv.filed
+	if 0 == len(parts) || (rooted && 0 < up) {
 		return "", false
 	}
-	if rv.absolute {
-		return "$." + strings.Join(parts, "."), true
+	segs := parts
+	if rooted {
+		segs = append(rv.scope(rv.path), parts...)
 	}
-	return strings.Repeat(".", up+1) + strings.Join(parts, "."), true
+	// Checked before the join, where a dot in a landing key would split into another node's address.
+	if slices.ContainsFunc(segs, func(s string) bool { return !addrSegmentOK(s) }) {
+		return "", false
+	}
+	if rooted {
+		return "$." + strings.Join(segs, "."), true
+	}
+	return strings.Repeat(".", up+1) + strings.Join(segs, "."), true
 }
 
 // cjo places a bare `close()` last in a conjunct and a bare `open()`
@@ -437,6 +462,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 
 	if f.name == "path" && !f.prepared {
 		f.prepared = true
+		unshared := slices.Clone(f.peg)
 		for i, arg := range f.peg {
 			spelling := ""
 			ok := false
@@ -450,14 +476,16 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 				continue
 			}
 			if _, aok := parseAddress(spelling); !ok || !aok {
-				f.peg[i] = makeNilErr(ctx, "path_address", f, arg)
+				unshared[i] = makeNilErr(ctx, "path_address", f, arg)
 				continue
 			}
 			pv := newPath(spelling)
 			pv.site.sp, pv.site.spu, pv.site.url = f.site.sp, f.site.spu, f.site.url
 			pv.site.src = f.site.src
-			f.peg[i] = pv
+			unshared[i] = pv
+			f.captured = true
 		}
+		f.peg = unshared
 	}
 
 	if f.name != "move" && f.name != "copy" {
@@ -484,6 +512,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 	newtype := f.mtype
 	newhide := f.mhide
 	driven := !(f.name == "move" || f.name == "copy" || f.name == "maybe" || generatorFuncs[f.name])
+	pathWaits := false
 	if !driven {
 		newpeg = f.peg
 	} else {
@@ -551,6 +580,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		if nil == result {
 			result = placed(f, newpeg, f.resolve(ctx, base, newpeg))
 		}
+		_, pathWaits = result.(*RefVal)
 		if result == nil { //coverage:ignore no resolve arm returns nil
 			result = f
 		}
@@ -576,23 +606,27 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 		if out != Val(f) {
 			propagateMarks(f, out)
-			// A meet with the root's declaring map lands at the root.
-			home := f.path
-			if pm, ok := peer.(*MapVal); ok && 0 < len(pm.aliasKeys) {
-				home = pm.path
-			}
-			out.setvpath(cp(home))
-			// A rider's value is its argument, written where it is.
-			if !ridesCall(f.name) || out.pos() < 0 {
-				out.setPos(f.site.sp)
-				out.setPosu(f.site.spu)
-				out.setSrcurl(f.site.url)
-				out.setSrctext(f.srctext())
+			// A conflict with a template that arrives keeps its own place (ruling 119).
+			if !(f.arrives && out.Nil()) {
+				// A meet with the root's declaring map lands at the root.
+				home := f.path
+				if pm, ok := peer.(*MapVal); ok && 0 < len(pm.aliasKeys) {
+					home = pm.path
+				}
+				out.setvpath(cp(home))
+				// A rider's value is its argument, and a link's its address, written where it is.
+				if !(ridesCall(f.name) || answersAt(f, out)) || out.pos() < 0 {
+					out.setPos(f.site.sp)
+					out.setPosu(f.site.spu)
+					out.setSrcurl(f.site.url)
+					out.setSrctext(f.srctext())
+				}
 			}
 			if driven {
 				out = rereadCall(out, newpeg, peer, func() Val {
 					nf := newFunc(f.name, newpeg)
 					nf.declared, nf.keyed, nf.mtype, nf.mhide = f.declared, f.keyed, newtype, newhide
+					nf.arrives = f.arrives
 					nf.path, nf.site = cp(f.path), f.site
 					return nf
 				}, wrapperFuncs[f.name])
@@ -601,7 +635,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 	} else if isTop(peer) {
 		f.notdone()
 		nf := newFunc(f.name, newpeg)
-		nf.declared, nf.keyed = f.declared, f.keyed
+		nf.declared, nf.keyed, nf.arrives = f.declared, f.keyed, f.arrives
 		nf.path = cp(f.path)
 		nf.dc = f.dc
 		nf.site.sp, nf.site.spu, nf.site.url = f.site.sp, f.site.spu, f.site.url
@@ -619,6 +653,12 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		cj.path = cp(f.path) // TS defer branch: out.path = this.path
 		cj.site.sp, cj.site.spu, cj.site.url = f.site.sp, f.site.spu, f.site.url
 		out = cj
+	}
+
+	// A path that still waits keeps its maybe(), which forgives it once it's read, and so does whatever
+	// still waits in a check's argument, which the check reads.
+	if "maybe" == f.name && (ctx.checkArg || pathWaits) && DONE != out.Dc() && !out.Nil() {
+		return residuate(f, base, peer)
 	}
 
 	if out.Dc() != DONE {
@@ -725,6 +765,8 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 		return out
 	case "key":
 		return keyFunc(ctx, f, base)
+	case "index":
+		return indexFunc(ctx, f, base)
 	case "pack":
 		return packFunc(ctx, f, base, args)
 	case "each":
@@ -736,6 +778,8 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 		return applyFunc(base, args)
 	case "filter":
 		return filterFunc(ctx, f, base, args)
+	case "outer":
+		return outerFunc(ctx, f, args)
 	case "match":
 		return matchFunc(ctx, f, base, args)
 	case "emit":
@@ -984,7 +1028,7 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 			// or quoted. A relation is a vocabulary term, not an
 			// address.
 			var ok bool
-			invname, ok = predicateName(args[0])
+			invname, ok = predicateName(unpref(args[0]))
 			if !ok {
 				return makeNilErrFull(ctx, "inverse_name", f, nil, "inverse", nil)
 			}
@@ -1027,6 +1071,9 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 		nf.path = cp(base)
 		nf.site.sp = f.site.sp
 		return nf
+	}
+	if t := scalarTypeNamed(f.name); nil != t {
+		return typedCall(ctx, f, t, args)
 	}
 	return makeNilErr(ctx, "func:"+f.name, f, nil)
 }
@@ -1139,7 +1186,9 @@ func superOf(path []string, v Val) Val {
 // A template written as `close(t)` lifts as `t` does, sealed still (ruling 105).
 func superTemplate(path []string, t Val) Val {
 	if f, ok := t.(*FuncVal); ok && "close" == f.name && 1 == len(f.peg) {
-		return liftAt(path, t, newFunc("close", []Val{superOf(path, f.peg[0])}))
+		lifted := newFunc("close", []Val{superOf(path, f.peg[0])})
+		lifted.arrives = f.arrives
+		return liftAt(path, t, lifted)
 	}
 	return superOf(path, t)
 }
@@ -1216,10 +1265,10 @@ func rangeArg(args []Val, i int) (n int, present bool, ok bool) {
 		return 0, false, true
 	}
 	// ONE REFUSAL for every way an argument can fail to be an index: not
-	// a scalar at all (a preference reaches here, the signature gate
+	// a scalar at all (a choice reaches here, the signature gate
 	// having nothing to check), a scalar of another kind, or a
 	// biginteger too large to be a position in a string.
-	if sv, isScalar := args[i].(*ScalarVal); isScalar {
+	if sv, isScalar := unpref(args[i]).(*ScalarVal); isScalar {
 		switch sv.kind {
 		case KindInteger:
 			return int(sv.peg.(int64)), true, true
@@ -1236,7 +1285,7 @@ func upperLower(ctx *Ctx, args []Val, up bool) Val {
 	if len(args) == 0 {
 		return makeNilErr(ctx, "arg", nil, nil)
 	}
-	sv, ok := args[0].(*ScalarVal)
+	sv, ok := unpref(args[0]).(*ScalarVal)
 	if !ok {
 		return makeNilErr(ctx, "invalid-arg", args[0], nil)
 	}
@@ -1294,17 +1343,20 @@ func setClosed(ctx *Ctx, f *FuncVal, args []Val, closed bool) Val {
 		s.path = f.path
 		return s
 	}
+	if f.arrives {
+		return sealChild(args[0], false, true)
+	}
 	sealBag(args[0], closed, false, closed)
 	return args[0]
 }
 
-func keyFunc(ctx *Ctx, f *FuncVal, base []string) Val {
-
+// keyLevel is the path a level is read in and its place there, or the refusal of a bad level.
+func keyLevel(ctx *Ctx, f *FuncVal, base []string) ([]string, int, bool, Val) {
 	move := 1
 	if len(f.peg) > 0 {
 		sv, ok := f.peg[0].(*ScalarVal)
 		if !ok {
-			return makeNilErr(ctx, "key_level", f, nil)
+			return nil, 0, false, makeNilErr(ctx, "key_level", f, nil)
 		}
 		switch sv.kind {
 		case KindInteger:
@@ -1321,7 +1373,7 @@ func keyFunc(ctx *Ctx, f *FuncVal, base []string) Val {
 				move = -1
 			}
 		default:
-			return makeNilErr(ctx, "key_level", f, nil)
+			return nil, 0, false, makeNilErr(ctx, "key_level", f, nil)
 		}
 	}
 	here := f.path
@@ -1329,9 +1381,19 @@ func keyFunc(ctx *Ctx, f *FuncVal, base []string) Val {
 		here = base
 	}
 	idx := len(here) - (1 + move)
-	var out Val
 	// A key that climbs out of a declaration's body waits for the use that places it.
-	if root, ok := ctx.root.(*MapVal); ok && idx <= 0 && 0 < len(here) && root.isAliasKey(here[0]) {
+	root, ok := ctx.root.(*MapVal)
+	waits := ok && idx <= 0 && 0 < len(here) && root.isAliasKey(here[0])
+	return here, idx, waits, nil
+}
+
+func keyFunc(ctx *Ctx, f *FuncVal, base []string) Val {
+	here, idx, waits, bad := keyLevel(ctx, f, base)
+	if nil != bad {
+		return bad
+	}
+	var out Val
+	if waits {
 		k := newScalarKind(KindString)
 		k.emptyOk = true
 		k.unplaced = true

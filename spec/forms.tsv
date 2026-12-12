@@ -105,8 +105,13 @@ call	call	pack
 call	call	maybe
 call	call	emit
 call	call	apply
+call	call	index
+call	call	outer
 absent	call	maybe
 call	call	acyclic
 call	call	inverse
 call	call	gen
 hole	syntax	_
+typedKind	word	semver
+lit	call	semver
+call	call	semver

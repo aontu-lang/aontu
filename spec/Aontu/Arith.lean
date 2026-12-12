@@ -39,9 +39,10 @@ on bags and text, `join`, `pick`, `sort`, `upper`, `lower`,
 `translate`, `esc`, `usc`, `encode`, `decode`, `split`, `rep` and `nom`, `range`, `super`, `pref`, `copy` and
 `move` written as calls, `relate`, a link, `path`, `abnf` and `parse`,
 `load`, the source `@"p"` loads, the components, the generators `each`
-and `pack`, `maybe`, where absence is made, a bound written over
-terms, the graph atoms `acyclic` and `inverse`, and `gen`, the output
-annotation. -/
+and `pack`, `index` and `outer`, a template's position and an outer
+generator's member, `maybe`, where absence is made, a bound written over
+terms, the graph atoms `acyclic` and `inverse`, `gen`, the output
+annotation, and a scalar type's call, `semver(s)`. -/
 inductive Fn where
   | add | sub | mul | div | mod | rem | neg
   | sum | least | greatest
@@ -49,11 +50,12 @@ inductive Fn where
   | split | rep | nom | range
   | super | pref | move | copy | relate | path | abnf | parse | load
   | cmp (c : Cmp)
-  | each | pack | emit | apply
+  | each | pack | emit | apply | index | outer
   | maybe
   | bnd (b : Bnd)
   | acyclic | inverse
   | gen
+  | typed (t : ScalarType)
   deriving DecidableEq, Repr
 
 /-- Whether a function folds the members of one bag. -/

@@ -107,7 +107,7 @@ hcanon-relate-rule	hcanon	a: next: relate() & acyclic() & path($.b)  b: next: re
 hcanon-relate-in-a-template	hcanon	a: next: [&: relate(), path($.b)]  b: {}	{"a":{"next":[&:relate(),relate()&path($.b)]},"b":{}}
 hcanon-relate-copied-link	hcanon	z: {u: relate() & path($.z)}  s: $.z.u	{"s":relate()&path($.z),"z":{"u":relate()&path($.z)}}
 hcanon-relate-copied-member	hcanon	a: {}  b: uses: relate() & {primary: path($.a)}  one: $.b.uses.primary	{"a":{},"b":{"uses":relate()&{"primary":path($.a)}},"one":relate()&path($.a)}
-hcanon-relate-copied-member-anywhere	hcanon	a: {}  b: uses: relate() & {primary: path($.a)}  one: [$.b.uses.primary]  two: $.b.uses.primary | 1  three: *$.b.uses.primary | path  four: acyclic() & $.b.uses.primary	{"a":{},"b":{"uses":relate()&{"primary":path($.a)}},"four":relate()&path($.a)&acyclic(),"one":[relate()&path($.a)],"three":*relate()&path($.a)|path,"two":relate()&path($.a)|1}
+hcanon-relate-copied-member-anywhere	hcanon	a: {}  b: uses: relate() & {primary: path($.a)}  one: [$.b.uses.primary]  two: $.b.uses.primary | 1  three: *$.b.uses.primary | path  four: acyclic() & $.b.uses.primary	{"a":{},"b":{"uses":relate()&{"primary":path($.a)}},"four":relate()&path($.a)&acyclic(),"one":[relate()&path($.a)],"three":*(relate()&path($.a))|path,"two":relate()&path($.a)|1}
 hcanon-relate-closed-list	hcanon	a: next: relate() & close([path($.b)])  b: {}	{"a":{"next":relate()&close([path($.b)])},"b":{}}
 # The graph atoms ride the value they meet and are written after it in
 # one order, so the order they were written in reaches neither the hash
@@ -131,3 +131,37 @@ hcanon-meta-outside-type-and-deprecate	hcanon	a: meta(deprecate(type(number), {m
 hcanon-meta-members-and-trials	hcanon	a: meta(1, {title: "t"}) | meta(2, {title: "u"})\nb: nof(1, meta(number, {title: "n"}), string)	{"a":meta(1,{"title":"t"})|meta(2,{"title":"u"}),"b":nof(1,meta(number,{"title":"n"}),string)}
 hash-meta-record	hash	a: meta(1, {title: "t"})	aon1-UPtFjrxwDl8b2kbNZPftFeLHbE_mTdKI2MZaPlXc_H8
 hash-meta-differs-by-record	hash	a: meta(1, {title: "u"})	aon1-ZXoTr6Atqh8FKL4SbFT5BQKBHhcf2Rzqc0liKB198ow
+#
+# A sealed container's template that arrives is sealed as one written
+# there is (#1124), so the hash form writes the seal on it, around the
+# term that brings a map or a list: a name is written as its body, a
+# path and a call as themselves. A template by name and the same one
+# written share a hash. A template held open is written with its
+# open(), and a scalar and a choice carry no seal.
+hcanon-close-seals-a-template-by-name	hcanon	%T = {x: integer}\nv: close([&: %T])	{"v":close([&:close({"x":integer})])}
+hash-close-seals-a-template-by-name	hash	%T = {x: integer}\nv: close([&: %T])	aon1-xGflx9bBkunEK3fU0UrAzUNL4cbKQv-vIqeKoNsjTY0
+hash-close-seals-a-template-as-written	hash	v: close([&: {x: integer}])	aon1-xGflx9bBkunEK3fU0UrAzUNL4cbKQv-vIqeKoNsjTY0
+hcanon-close-seals-a-template-by-path	hcanon	t: hide({x: integer})\nv: close([&: $.t])	{"t":hide({"x":integer}),"v":close([&:close($.t)])}
+hcanon-close-seals-a-map-template-by-name	hcanon	%T = {x: integer}\nv: close({&: %T, k: {x: 1}})	{"v":close({&:close({"x":integer}),"k":close({"x":1})})}
+hcanon-close-seals-a-list-template-by-name	hcanon	%R = [integer]\nv: close([&: %R])	{"v":close([&:close([integer])])}
+hcanon-close-seals-a-template-a-call-makes	hcanon	v: close([&: copy({x: integer})])	{"v":close([&:close(copy({"x":integer}))])}
+hcanon-close-seals-a-template-a-meet-makes	hcanon	%A = {x: integer}\n%B = {y: integer}\nv: close([&: %A & %B])	{"v":close([&:close({"x":integer}&{"y":integer})])}
+hcanon-close-seals-a-template-in-a-template-by-name	hcanon	%T = {x: integer}\nv: close([&: [&: %T]])	{"v":close([&:close([&:close({"x":integer})])])}
+hcanon-close-seals-an-element-under-a-template-by-name	hcanon	%T = {x: integer}\nv: close([&: %T]) & [{x: 1}]	{"v":close([&:close({"x":integer}),close({"x":1})])}
+hcanon-open-holds-a-template-by-name	hcanon	%T = {x: integer}\nv: close([&: open(%T)])	{"v":close([&:open({"x":integer})])}
+hcanon-a-scalar-template-by-name-has-no-seal	hcanon	%N = integer\nv: close([&: %N])	{"v":close([&:integer])}
+hcanon-a-choice-template-has-no-seal	hcanon	%T = {x: integer}\nv: close([&: %T | string])	{"v":close([&:{"x":integer}|string])}
+#
+# A sealed template and the open one are two templates: a choice between
+# them keeps both arms, and their meet is the sealed one whichever is
+# written first, so the three forms of it share a hash.
+hcanon-a-choice-of-a-sealed-template-and-the-open-one	hcanon	%T = {x: integer}\nv: open(close([&: %T])) | [&: %T]	{"v":[&:close({"x":integer})]|[&:{"x":integer}]}
+hcanon-a-choice-of-an-open-template-and-the-sealed-one	hcanon	%T = {x: integer}\nv: [&: %T] | open(close([&: %T]))	{"v":[&:{"x":integer}]|[&:close({"x":integer})]}
+hcanon-a-choice-of-a-sealed-written-template-and-the-open-one	hcanon	v: open(close([&: {x: integer}])) | [&: {x: integer}]	{"v":[&:close({"x":integer})]|[&:{"x":integer}]}
+hcanon-a-meet-of-an-open-template-and-the-sealed-one	hcanon	%T = {x: integer}\nv: [&: %T] & open(close([&: %T]))	{"v":[&:close({"x":integer})]}
+hcanon-a-meet-of-a-sealed-template-and-the-open-one	hcanon	%T = {x: integer}\nv: open(close([&: %T])) & [&: %T]	{"v":[&:close({"x":integer})]}
+hcanon-a-meet-of-an-open-written-template-and-the-sealed-one	hcanon	v: [&: {x: integer}] & open(close([&: {x: integer}]))	{"v":[&:close({"x":integer})]}
+hash-a-meet-of-an-open-template-and-the-sealed-one	hash	%T = {x: integer}\nv: [&: %T] & open(close([&: %T]))	aon1-BCSzOHgr0DRrmDDK1-h-KcFRpKOVdtn5xz9vdvNAkVs
+hash-a-meet-of-a-sealed-template-and-the-open-one	hash	%T = {x: integer}\nv: open(close([&: %T])) & [&: %T]	aon1-BCSzOHgr0DRrmDDK1-h-KcFRpKOVdtn5xz9vdvNAkVs
+hash-a-sealed-template-under-a-list-held-open	hash	v: open(close([&: {x: integer}]))	aon1-BCSzOHgr0DRrmDDK1-h-KcFRpKOVdtn5xz9vdvNAkVs
+hcanon-a-meet-of-an-open-map-template-and-the-sealed-one	hcanon	%T = {x: integer}\nv: {&: %T} & open(close({&: %T}))	{"v":{&:close({"x":integer})}}

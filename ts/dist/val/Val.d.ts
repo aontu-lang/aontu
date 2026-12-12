@@ -82,6 +82,7 @@ declare abstract class Val {
     genrec?: Val;
     genopts?: Record<string, any>;
     via?: string[];
+    through?: string[];
     identity?: Record<string, any[]>;
     reldecl?: DeclRecord;
     link?: string;
@@ -122,8 +123,9 @@ declare abstract class Val {
     inspect(d?: number): string;
     inspection(_d?: number): string;
 }
+declare function landing(ref: any, to: any[]): string[] | undefined;
 declare function repathInstance(v: any, path: string[]): void;
 declare function spreadId(cj: any): number;
 declare function empty(o: any): boolean;
 export type { EmitOrigin, ValMark, ValSpec, };
-export { spreadId, Val, DONE, SPREAD, EMPTY_ERR, empty, repathInstance, };
+export { spreadId, Val, DONE, SPREAD, EMPTY_ERR, empty, landing, repathInstance, };

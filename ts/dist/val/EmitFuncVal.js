@@ -173,7 +173,7 @@ function unpref(v) {
 // substitutions is never needlessly rebuilt -- the identity test
 // `fillPlace` already relies on.
 function bindNode(v, node, ctx, fail) {
-    if (true === v?.isRef && true !== v.absolute) {
+    if (true === v?.isRef && true !== v.absolute && undefined === v.froot) {
         const found = nodeField(v, node);
         if (undefined === found) {
             fail.ref = undefined === fail.ref ? v.canon : fail.ref;
@@ -301,6 +301,7 @@ class EmitFuncVal extends FuncBaseVal_1.FuncBaseVal {
         if (undefined === nodes) {
             return (0, err_1.makeNilErr)(ctx, 'emit_data', this);
         }
+        ctx.holds(false);
         // A name's table is read as written, as one written in place is.
         let table = args?.[1];
         if (true === table?.isRef) {
@@ -370,7 +371,7 @@ class EmitFuncVal extends FuncBaseVal_1.FuncBaseVal {
             // against a TOP peer, and a pattern that failed must be untouched
             // for the next node.
             // A hole standing in a pattern matches nothing, so a bare-hole
-            // spread template here doesn't take the member as meetTemplate does.
+            // spread template here doesn't take the member as a template's meet does.
             const pctx = ctx.clone({});
             pctx._matchRead = true;
             const met = (0, FuncBaseVal_1.trialUnify)(pctx, node.clone(pctx), tmpl.match.clone(pctx));
@@ -384,7 +385,8 @@ class EmitFuncVal extends FuncBaseVal_1.FuncBaseVal {
         if (undefined === tmpl.replace) {
             return undefined;
         }
-        let inst = tmpl.replace.clone(ctx, { dup: true });
+        let inst = tmpl.replace.clone(ctx, { dup: true, path: [...ctx.path] });
+        (0, Val_1.repathInstance)(inst, inst.path);
         inst = (0, PlaceVal_1.fillPlace)(bindNode(inst, node, ctx, fail), node, ctx);
         if (!inst.done) {
             inst = (0, unify_1.unite)(ctx, inst, (0, top_1.top)(), 'emit');

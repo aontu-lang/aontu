@@ -79,8 +79,8 @@ func TestHoverMiss(t *testing.T) {
 
 func TestCompletionsList(t *testing.T) {
 	c := Completions("")
-	if len(c) != 92 {
-		t.Fatalf("expected 92 completions, got %d", len(c))
+	if len(c) != 99 {
+		t.Fatalf("expected 99 completions, got %d", len(c))
 	}
 	byLabel := map[string]CompletionItem{}
 	for _, it := range c {
@@ -136,7 +136,7 @@ func TestBuiltinFuncNamesParity(t *testing.T) {
 	// The completion function list must match the engine's recognised
 	// functions exactly (guards against drift).
 	got := aontu.BuiltinFuncNames()
-	want := []string{"abnf", "above", "acyclic", "add", "apply", "at", "below", "close", "contains", "content", "copy", "copyfiles", "decode", "deprecate", "div", "each", "emit", "empty", "encode", "esc", "file", "filter", "folder", "format", "fragment", "gen", "greatest", "hide", "ident", "inject", "inverse", "join", "key", "keyed", "least", "len", "line", "listitems", "lower", "match", "max", "maybe", "meta", "min", "mod", "move", "mul", "mulof", "must", "neq", "nof", "nom", "open", "pack", "parse", "path", "pick", "pref", "project", "range", "re", "relate", "rem", "rep", "rest", "slot", "sort", "split", "sub", "sum", "super", "translate", "type", "unique", "upper", "usc", "when"}
+	want := []string{"abnf", "above", "acyclic", "add", "apply", "at", "below", "close", "contains", "content", "copy", "copyfiles", "date", "datetime", "decode", "deprecate", "div", "duration", "each", "emit", "empty", "encode", "esc", "file", "filter", "folder", "format", "fragment", "gen", "greatest", "hide", "ident", "index", "inject", "inverse", "join", "key", "keyed", "least", "len", "line", "listitems", "lower", "match", "max", "maybe", "meta", "min", "mod", "move", "mul", "mulof", "must", "neq", "nof", "nom", "open", "outer", "pack", "parse", "path", "pick", "pref", "project", "range", "re", "relate", "rem", "rep", "rest", "semver", "slot", "sort", "split", "sub", "sum", "super", "time", "translate", "type", "unique", "upper", "usc", "when"}
 	if len(got) != len(want) {
 		t.Fatalf("BuiltinFuncNames = %v, want %v", got, want)
 	}
@@ -181,8 +181,8 @@ func TestHandlerCompletion(t *testing.T) {
 	if err := json.Unmarshal(outs[0].Result, &items); err != nil {
 		t.Fatal(err)
 	}
-	if len(items) != 92 {
-		t.Errorf("expected 92 completion items, got %d", len(items))
+	if len(items) != 99 {
+		t.Errorf("expected 99 completion items, got %d", len(items))
 	}
 }
 
@@ -320,8 +320,10 @@ func TestPathDefinitionGoesToEverySiteOfThePath(t *testing.T) {
 	if got := at(0, 14); nil != got {
 		t.Errorf("a plain value: %+v", got)
 	}
-	if got := PathDefinition("a: }", 0, 0, "file:///d.aontu", nil); nil != got {
-		t.Errorf("unparsed: %+v", got)
+	for _, src := range []string{"a: }", "a: ]"} {
+		if got := PathDefinition(src, 0, 0, "file:///d.aontu", nil); nil != got {
+			t.Errorf("%q: %+v", src, got)
+		}
 	}
 }
 
@@ -329,7 +331,7 @@ func TestKeyAndPathAcrossAnInclude(t *testing.T) {
 	dir := t.TempDir()
 	for name, text := range map[string]string{
 		"base.aontu": "port: 8080\n", "far.aontu": "   5\n", "two.aontu": "2\n",
-		"ref.aontu": "\n\n\n$.missing\n", "call.aontu": "\n\nfoo(1)\n",
+		"ref.aontu": "\n\n\n$$.missing\n", "call.aontu": "\n\nfoo(1)\n",
 		"deep.aontu": "  a: $.nope\n",
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); nil != err {

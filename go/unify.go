@@ -9,10 +9,6 @@ import (
 	"strings"
 )
 
-func meetTemplate(ctx *Ctx, member, tmpl Val) Val {
-	return unite(ctx, member, tmpl)
-}
-
 func unite(ctx *Ctx, a, b Val) Val {
 	var provPath []string
 	if nil != ctx.prov {
@@ -149,7 +145,7 @@ func landsRead(v Val, any bool) bool {
 	case *PlaceVal:
 		return true
 	case *FuncVal:
-		return "key" == n.name || slices.ContainsFunc(n.peg, in)
+		return "key" == n.name || "index" == n.name || slices.ContainsFunc(n.peg, in)
 	case *MapVal:
 		for _, k := range n.keys {
 			if in(n.peg[k]) {
@@ -618,8 +614,13 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 	if call := unknownCall(ctx, root); nil != call {
 		return call
 	}
+	ctx.tableNames = tableNames(root)
 	if nil == ctx.snapmap {
 		ctx.snapmap = map[string]Val{}
+	}
+	// A trial's own run records none: its paths aren't the document's.
+	if !ctx.trialRun {
+		ctx.untaken = map[string]untakenRef{}
 	}
 	res := root
 	// The pass budget: the spec constant unless the trust profile set
@@ -713,10 +714,29 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 		applied = now
 		ctx.err = ctx.err[:errBase]
 		ctx.snapmap = map[string]Val{}
+		if !ctx.trialRun {
+			ctx.untaken = map[string]untakenRef{}
+		}
 		res = newConjunct([]Val{instanceClone(pristine, pristine.vpath()), flowDoc(res, flows, 0)})
 	}
 
 	rankSettled(ctx, res, map[Val]bool{})
+
+	// A path in a match result not taken names something in the settled tree (ruling 107), and so does
+	// one that waits on a match the schema leaves to the data, or stands in it (ruling 124).
+	if nil != ctx.untaken && DONE != res.Dc() {
+		heldToMatch(ctx, res)
+	}
+	held := make([]string, 0, len(ctx.untaken))
+	for k := range ctx.untaken {
+		held = append(held, k)
+	}
+	sort.Strings(held)
+	for _, k := range held {
+		if u := ctx.untaken[k]; nil == u.to || namesNothing(res, u.to, ctx, nil) {
+			makeNilErr(ctx, "no_path", u.ref, nil)
+		}
+	}
 
 	// A link the output takes names something the document holds.
 	for _, l := range links {

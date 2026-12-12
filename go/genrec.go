@@ -36,6 +36,9 @@ func genFamily(v Val) string {
 	case KindPath:
 		return "Path"
 	}
+	if nil != typeOfKind(kind) {
+		return "Typed"
+	}
 	return "Number"
 }
 

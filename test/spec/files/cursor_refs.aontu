@@ -1,4 +1,4 @@
-r: $.top
+r: $$.top
 s: .q
 q: 1
-t: $.top.k
+t: $$.top.k

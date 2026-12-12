@@ -56,6 +56,7 @@ const helpText = `Usage: aontu [options] [file]
        aontu agentsmd [--write <AGENTS.md>] [--depth <n>] <file>
        aontu fmt [-w|-l|--check|-d|--lint] [--marker <token>]
                  [--profile <file>] <file>...
+       aontu upgrade [-w|-l|--check|-d] <file>...
        aontu help [topic] [--format text|json]
        aontu explain <code> | --list [--format text|json]
        aontu init [dir]
@@ -121,10 +122,11 @@ Options:
                   the entry root: the document's own directory, or the
                   project's for the package verbs. Every verb takes it
                   but help, explain, init and lsp, which read no
-                  document, and mcp, which is the npm build's server
-                  and confines with --root. Unset, a run behaves as
-                  system, and the bare command warns once for an
-                  include that leaves the entry root
+                  document, upgrade, which reads no include, and mcp,
+                  which is the npm build's server and confines with
+                  --root. Unset, a run behaves as system, and the bare
+                  command warns once for an include that leaves the
+                  entry root
   --include-root <dir>  Shorthand for --trust root:<dir>
   --text-ext <e>  Read these extensions as text too, comma-separated,
                   with or without dots (md,sql). .txt needs no flag; a
@@ -132,9 +134,9 @@ Options:
                   refused. The verbs that take --trust take it too
   --var <n>=<v>   Bind $n to v read as aontu source: n=3 is an integer,
                   env=prod a string. Repeatable, on every verb that
-                  evaluates a document; fmt, publish and the package
-                  verbs refuse it, and so does a run where no document
-                  reads $n
+                  evaluates a document; fmt, upgrade, publish and the
+                  package verbs refuse it, and so does a run where no
+                  document reads $n
   --var-text <n>=<v>  Bind $n to v as text, whatever it looks like
   --vars <file>   Bind $n for each top-level key n of a document of
                   values; a key no document reads is accepted
@@ -550,6 +552,25 @@ in it is another language's, and is refused.
 Fmt exit codes: 0 formatted or clean, 1 a --check file would change or
 a --strict finding, 2 usage, 4 a document does not parse.
 
+Upgrade options:
+  -w, --write     Rewrite each file in place, when it would change
+  -l, --list      Print the name of each file that would change
+  --check         Like --list, and exit 1 when any would: the CI gate
+  -d, --diff      Print a unified diff for each file that would change
+
+The upgrade verb prints one .aontu file in this engine's language; with
+no file it reads standard input. Each %aontu the file declares is set
+to this engine's version, and a file with none gets one: after the
+comments that open it, or inside its braces when the file is one map
+in braces. No include is followed: each file states its own version,
+so name every file to upgrade. A file is not upgraded, and not
+written, when it does not parse, states a newer version or a
+malformed one, or has a top level that is not a map, which can hold
+no declaration.
+
+Upgrade exit codes: 0 upgraded or current, 1 a --check file would
+change, 2 usage, 4 a file that is not upgraded.
+
 The lsp verb runs the language server over standard input and output
 (LSP: JSON-RPC with Content-Length framing) until the client exits;
 editors launch it with no arguments. The standalone aontu-lsp binary
@@ -667,7 +688,7 @@ var knownVerbs = []string{
 	"add", "agentsmd", "allow", "breaking", "explain", "fmt", "get", "hash",
 	"help", "init", "jsonschema", "lsp", "mcp", "model", "pkg", "publish",
 	"reaches", "relations", "remove", "render", "subsume", "sync", "template",
-	"trace", "trim", "vet", "view", "why",
+	"trace", "trim", "upgrade", "vet", "view", "why",
 }
 
 // looksLikeVerb reports whether an unreadable argument was meant as a
@@ -1223,6 +1244,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, tty bool) int
 	}
 	if 0 < len(args) && "fmt" == args[0] {
 		return runFmt(args[1:], stdin, stdout, stderr)
+	}
+	if 0 < len(args) && "upgrade" == args[0] {
+		return runUpgrade(args[1:], stdin, stdout, stderr)
 	}
 	if 0 < len(args) && "lsp" == args[0] {
 		return runLsp(args[1:], stdin, stdout, stderr)

@@ -12,9 +12,8 @@ import {
 
 import { makeNilErr } from '../err'
 import { top } from './top'
-import { prefInnerPeg } from './PrefVal'
+import { prefInnerPeg, strictRefs, awaitedAt, placed } from './PrefVal'
 import { FuncBaseVal, feeding, trialUnify, sameMembers } from './FuncBaseVal'
-import { repathInstance } from './Val'
 import { readsPlace } from './ConstraintVal'
 import { subsumeNode, newPairs } from '../subsume'
 import { admitsSettled, ownJson, sealedMiss } from './admission'
@@ -45,6 +44,13 @@ function generates(v: Val): boolean {
 }
 
 
+// A default the data could still replace: the scrutinee is read again until the document settles.
+function defaulted(v: Val): boolean {
+  const s: any = effectiveScrutinee(v)
+  return s !== v || ((true === s?.isMap || true === s?.isList) && Object.values(s.peg as Val[]).some(defaulted))
+}
+
+
 function below(scrutinee: Val, pattern: Val): boolean {
   const state: any = { profile: 'values', findings: [], generalUrl: '', specificUrl: '', pairs: newPairs() }
   return 'yes' === subsumeNode(state, [], pattern, scrutinee)
@@ -69,12 +75,34 @@ function outputOf(v: any, own: any, ctx: AontuContext): Val {
 }
 
 
-// A result stands where the selection stands, so the relative paths
-// written in it read from there, as a template's instance reads them.
-function placed(result: Val, ctx: AontuContext): Val {
-  const out = result.clone(ctx, { dup: true })
-  repathInstance(out, ctx.path)
-  return out
+// One record to a path and its place, whichever match holds it.
+function noteUntaken(untaken: Map<string, any>, ref: any, at: any[]): void {
+  const to = ref.plainRefPath(at)
+  // A path of written steps that has no place climbs off the top, and names nothing.
+  if (undefined !== to || ref.peg.every((p: any) => 'string' === typeof p)) {
+    untaken.set(at.join('\u0000') + '\u0000\u0000' + (to ?? ['\u0000']).join('\u0000'), { ref, to, at })
+  }
+}
+
+
+// Once the tree settles, a path that waits on a match the schema leaves to the data, and each path such a match
+// holds, read where the match stands, is held to what the match's place supplies (ruling 124). A match whose
+// scrutinee or a pattern reads the match's own place is the data's to settle, its results with it.
+function heldToMatch(ctx: AontuContext, res: Val): void {
+  const untaken: Map<string, any> = (ctx as any).untaken
+  strictRefs(res, (ref: any, at: any[]) => {
+    const to = ref.plainRefPath(at)
+    if (undefined !== to && awaitedAt(res, to)) {
+      noteUntaken(untaken, ref, at)
+    }
+  }, undefined, false, false, (match: any, tmpl?: boolean) => {
+    const last = match.peg.length - (match.hasDefault() ? 1 : 0)
+    const own = (arg: Val, i: number) => (0 === i || (1 === i % 2 && i < last)) && readsPlace(arg, match.path)
+    if (!match.peg.some(own)) {
+      strictRefs(placed(match, ctx, match.path), (ref: any, at: any[]) => noteUntaken(untaken, ref, at), undefined,
+        false, tmpl)
+    }
+  })
 }
 
 
@@ -117,10 +145,12 @@ class MatchFuncVal extends FuncBaseVal {
     // the match's own place reads the peer held there; a scrutinee waits,
     // read again, until it generates a value or no data could change the
     // arm it takes (ruling 87).
-    const held = peer.isTop ? ctx : ctx.holdArm(this.path, peer, undefined, true)
+    const beside = ctx._besideAt?.get(this.path.join('\u0000'))
+    const at = peer.isTop ? beside?.[0] : peer
+    const held = undefined === at ? ctx : ctx.holdArm(this.path, at, beside?.[1], true)
     const scrut = this.peg[0].done ? undefined : this.peg[0].clone(ctx, { dup: true })
     let ready = this.driveStagedArgs(held, 1)
-    const open = ready && !generates(this.peg[0])
+    const open = ready && (!generates(this.peg[0]) || (!ctx.settle && defaulted(this.peg[0])))
     const last = this.peg.length - (this.hasDefault() ? 1 : 0)
     for (let i = 1; i < last; i += 2) {
       const arg: Val = this.peg[i]
@@ -157,6 +187,23 @@ class MatchFuncVal extends FuncBaseVal {
   }
 
 
+  // The paths of the results not taken still have to name something once the document settles (ruling 107).
+  private taking(ctx: AontuContext, args: Val[], taken: number): Val {
+    const untaken: Map<string, any> | undefined = (ctx as any).untaken
+    if (undefined !== untaken) {
+      const last = args.length - (this.hasDefault() ? 1 : 0)
+      const results: number[] = this.hasDefault() ? [last] : []
+      for (let ri = 2; ri < last; ri += 2) {
+        results.push(ri)
+      }
+      for (const ri of results.filter((ri) => ri !== taken)) {
+        strictRefs(placed(args[ri], ctx), (ref: any, at: any[]) => noteUntaken(untaken, ref, at))
+      }
+    }
+    return placed(args[taken], ctx)
+  }
+
+
   resolve(ctx: AontuContext, args: Val[]) {
     const scrutinee: Val = effectiveScrutinee(args[0])
     const dflt: Val | undefined = this.hasDefault() ?
@@ -176,7 +223,7 @@ class MatchFuncVal extends FuncBaseVal {
         !sealedMiss(pattern, own) && admitsSettled(ctx, pattern, output, own, this.path)
       if (undefined !== admits) {
         if (admits) {
-          return placed(args[i + 1], ctx)
+          return this.taking(ctx, args, i + 1)
         }
         continue
       }
@@ -186,12 +233,12 @@ class MatchFuncVal extends FuncBaseVal {
       // untouched for the next document that reads its canon.
       const met = trialUnify(ctx, scrutinee.clone(ctx), pattern.clone(ctx))
       if (undefined !== met && (sameMembers(scrutinee, met, ctx, true) || (open && below(args[0], pattern)))) {
-        return placed(args[i + 1], ctx)
+        return this.taking(ctx, args, i + 1)
       }
     }
 
     if (undefined !== dflt) {
-      return placed(dflt, ctx)
+      return this.taking(ctx, args, args.length - 1)
     }
 
     return makeNilErr(ctx, 'match_none', this, undefined, 'resolve', {
@@ -214,11 +261,12 @@ class KeyedFuncVal extends MatchFuncVal {
     const [, p, t, e] = this.peg
     return 'keyed(' + p.canon + ',' + t.canon + (true === e.isTop ? '' : ',' + e.canon) + ')'
   }
-} /* node:coverage ignore next 7 */
+} /* node:coverage ignore next 8 */
 
 
 
 export {
   MatchFuncVal,
   KeyedFuncVal,
+  heldToMatch,
 }

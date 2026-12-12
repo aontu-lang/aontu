@@ -46,8 +46,9 @@ Both answer:
 { "a": 2 }
 ```
 
-`$.h` reads from the root of the document. A path that starts with
-`.` reads the map the reference sits in.
+`$.h` reads from the root of the file it's written in, and `$$.h` from
+the root of the entry document; in the entry document the two are one.
+A path that starts with `.` reads the map the reference sits in.
 
 CUE builds text by interpolation, and aontu builds it with `+`, which
 writes a number into the text:
@@ -207,11 +208,11 @@ argument. For more information, see
 Every reference in aontu is a path, and every computation but `+` is a
 built-in call:
 
-<!-- cue: r1+x6 r2 r7 s11 s12 g5 g3 x2 x1 g11 g13 g13 g7 g6 -->
+<!-- cue: r1+x6 r2+root-paths/rp-entry-same r7 s11 s12 g5 g3 x2 x1 g11 g13 g13 g7 g6 -->
 | CUE | aontu |
 |---|---|
 | `y: x`, `y: self.x` | `y: .x` |
-| `b: {c: a}` | `b: {c: $.a}` |
+| `b: {c: a}` | `b: {c: $.a}` in its own file, `$$.a` for the entry document's `a` from an included file |
 | `a[1]` | `$.a.1` |
 | `7 / 2` | `div(7.0, 2)` |
 | `6 * 7` | `mul(6, 7)` |
@@ -412,8 +413,14 @@ Each `cue` command has an aontu verb that does its work:
 | `cue trim` | `aontu trim --check`, which reports the entries a template already implies and rewrites nothing |
 | `cue mod` | `aontu sync`, `aontu add`, `aontu publish` and `aontu pkg` |
 | `-t name=value` into `@tag(name)` | `--var name=value` into `$name` |
+| `language: version` in `cue.mod/module.cue` | `%aontu = { version: "x.y" }` in each file, which `aontu upgrade` writes |
 
 Two of these differ in what they do. `aontu trim --check` reports and
 leaves the file alone, where `cue trim` rewrites it. `aontu sync`
 writes a lockfile, and the CUE module system has none. For every flag,
 see the [command-line interface](../reference-api.md#command-line-interface).
+
+CUE states a module's language version in `module.cue`. aontu states it
+in each file, so a file keeps its version wherever it's included from,
+and [The language version](../reference-language.md#the-language-version-aontu)
+says what a version means.

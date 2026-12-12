@@ -18,11 +18,12 @@ class SealVal extends FeatureVal_1.FeatureVal {
         super({ ...spec, peg: [] }, ctx);
         this.isSeal = true;
         this.closed = true === spec.closed;
+        this.beneath = true === spec.beneath;
         this.cjo = sealCjo(this.closed);
         this.dc = type_1.DONE;
     }
     clone(ctx, spec) {
-        return super.clone(ctx, { closed: this.closed, ...(spec ?? {}) });
+        return super.clone(ctx, { closed: this.closed, beneath: this.beneath, ...(spec ?? {}) });
     }
     unify(peer, ctx) {
         const p = peer;
@@ -35,6 +36,9 @@ class SealVal extends FeatureVal_1.FeatureVal {
         // A copy, not the peer: a disjunction trials every alternative
         // against one peer, and a seal set in place would leak across them.
         if (true === p.isMap || true === p.isList) {
+            if (this.beneath) {
+                return sealChild(ctx, p, true);
+            }
             const out = p.clone(ctx);
             sealBag(out, this.closed, true);
             return out;
@@ -54,8 +58,9 @@ function sealCjo(closed) {
 }
 // Closing is recursive, except into a subtree an explicit `open()`
 // holds; opening is recursive and marks each bag so a later close stops.
-// Given a context, a literal template is sealed too: a copy, new to the members that met it open, which its bag meets again (ruling 105).
-function sealTree(v, closed, dir = false, ctx) {
+// Given a context, a template is sealed too: a new template to the members that met it open, which its
+// bag meets again. A literal is sealed as a copy (ruling 105), and `later` seals one that arrives (ruling 119).
+function sealTree(v, closed, dir = false, ctx, later) {
     if ((true !== v?.isMap && true !== v?.isList) || (closed && true === v.opened)) {
         return false;
     }
@@ -63,14 +68,23 @@ function sealTree(v, closed, dir = false, ctx) {
     v.opened = !closed;
     v.dirSealed = closed && dir;
     const cj = v.spread.cj;
-    let again = undefined !== ctx && (true === cj?.isMap || true === cj?.isList) && true !== cj.closed;
+    let tmpl = undefined;
+    if (undefined !== ctx && (true === cj?.isMap || true === cj?.isList)) {
+        if (true !== cj.closed) {
+            tmpl = cj.clone(ctx, { path: cj.path });
+            tmpl._sid = undefined;
+            sealTree(tmpl, true, false, ctx, later);
+        }
+    }
+    else if (undefined !== ctx && null != cj) {
+        tmpl = later?.(cj);
+    }
+    let again = undefined !== tmpl;
     if (again) {
-        v.spread.cj = cj.clone(ctx, { path: cj.path });
-        v.spread.cj._sid = undefined;
-        sealTree(v.spread.cj, true, false, ctx);
+        v.spread.cj = tmpl;
     }
     for (const key of Object.keys(v.peg)) {
-        again = sealTree(v.peg[key], closed, dir, ctx) || again;
+        again = sealTree(v.peg[key], closed, dir, ctx, later) || again;
     }
     if (again) {
         v.dc = 0;
@@ -98,14 +112,14 @@ function fixSeals(v) {
     }
 }
 // An explicit seal: the bag it names obeys whatever it said before.
-function sealBag(v, closed, dir = false, ctx) {
+function sealBag(v, closed, dir = false, ctx, later) {
     if (true === v?.isMap || true === v?.isList) {
         v.opened = false;
-        sealTree(v, closed, dir, ctx);
+        sealTree(v, closed, dir, ctx, later);
     }
 }
 // A child of a closed bag closes as a copy (a reference answers a shared value).
-function sealChild(ctx, child, dir = false) {
+function sealChild(ctx, child, dir = false, later) {
     if (true !== child?.isMap && true !== child?.isList) {
         return child;
     }
@@ -113,7 +127,7 @@ function sealChild(ctx, child, dir = false) {
         return child;
     }
     const out = child.clone(ctx);
-    sealTree(out, true, dir);
+    sealTree(out, true, dir, undefined === later ? undefined : ctx, later);
     return out;
 }
 // A directive's seal takes the keys of the other terms at its place, and refuses the data's.

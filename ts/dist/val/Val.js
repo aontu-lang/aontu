@@ -4,6 +4,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.EMPTY_ERR = exports.SPREAD = exports.DONE = exports.Val = void 0;
 exports.spreadId = spreadId;
 exports.empty = empty;
+exports.landing = landing;
 exports.repathInstance = repathInstance;
 const node_util_1 = require("node:util");
 const site_1 = require("../site");
@@ -126,6 +127,9 @@ class Val {
         }
         if (null != this.via) {
             out.via = this.via;
+        }
+        if (null != this.through) {
+            out.through = this.through;
         }
         if (null != this.identity) {
             out.identity = this.identity;
@@ -332,9 +336,19 @@ Object.assign(Val.prototype, {
     isUpperFunc: false,
     isGenable: false,
 });
+// A copy moved off the member a template's include landed at keeps naming that member; only a path at the instance's depth stands on one.
+function landing(ref, to) {
+    const from = ref.path;
+    return ref.froot?.map((seg, i) => '&' === seg && from.length === ref.froot.length + ref.fdepth && '&' !== from[i] &&
+        (from.length < to.length || from.slice(0, i + 1).join('\u0000') !== to.slice(0, i + 1).join('\u0000')) ?
+        String(from[i]) : seg);
+}
 function repathInstance(v, path) {
     if (true !== v?.isVal) {
         return;
+    }
+    if (true === v.isRef) {
+        v.froot = landing(v, path);
     }
     v.path = path;
     const peg = v.peg;
@@ -390,5 +404,5 @@ function empty(o) {
     return ((Array.isArray(o) && 0 === o.length)
         || (null != o && 'object' === typeof o && 0 === Object.keys(o).length)
         || false);
-} /* node:coverage ignore next 18 */
+} /* node:coverage ignore next 19 */
 //# sourceMappingURL=Val.js.map

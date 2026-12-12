@@ -4,6 +4,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.Site = exports.Lang = void 0;
 exports.includeFormat = includeFormat;
 exports.operandFormat = operandFormat;
+exports.filedPaths = filedPaths;
 const node_fs_1 = require("node:fs");
 const node_path_1 = require("node:path");
 const jsonic_1 = require("@tabnas/jsonic");
@@ -40,6 +41,7 @@ const ListVal_1 = require("./val/ListVal");
 const MapVal_1 = require("./val/MapVal");
 const BagVal_1 = require("./val/BagVal");
 const Val_1 = require("./val/Val");
+const walk_1 = require("./walk");
 const ctx_1 = require("./ctx");
 const err_1 = require("./err");
 const NilVal_1 = require("./val/NilVal");
@@ -55,6 +57,7 @@ const UpperFuncVal_1 = require("./val/UpperFuncVal");
 const LowerFuncVal_1 = require("./val/LowerFuncVal");
 const CopyFuncVal_1 = require("./val/CopyFuncVal");
 const KeyFuncVal_1 = require("./val/KeyFuncVal");
+const IndexFuncVal_1 = require("./val/IndexFuncVal");
 const TypeFuncVal_1 = require("./val/TypeFuncVal");
 const HideFuncVal_1 = require("./val/HideFuncVal");
 const AbnfFuncVal_1 = require("./val/AbnfFuncVal");
@@ -66,6 +69,8 @@ const RelateFuncVal_1 = require("./val/RelateFuncVal");
 const GraphAtomVal_1 = require("./val/GraphAtomVal");
 const PackFuncVal_1 = require("./val/PackFuncVal");
 const CmpFuncVal_1 = require("./val/CmpFuncVal");
+const TypedFuncVal_1 = require("./val/TypedFuncVal");
+const scalartype_1 = require("./scalartype");
 const MaybeFuncVal_1 = require("./val/MaybeFuncVal");
 const NomFuncVal_1 = require("./val/NomFuncVal");
 const TranslateFuncVal_1 = require("./val/TranslateFuncVal");
@@ -74,6 +79,7 @@ const ApplyFuncVal_1 = require("./val/ApplyFuncVal");
 const FilterFuncVal_1 = require("./val/FilterFuncVal");
 const AtFuncVal_1 = require("./val/AtFuncVal");
 const RangeFuncVal_1 = require("./val/RangeFuncVal");
+const OuterFuncVal_1 = require("./val/OuterFuncVal");
 const MatchFuncVal_1 = require("./val/MatchFuncVal");
 const EmitFuncVal_1 = require("./val/EmitFuncVal");
 const StrFuncVal_1 = require("./val/StrFuncVal");
@@ -116,6 +122,7 @@ const CC_d = 100;
 const CC_D = 68;
 const CC_PCT = 37;
 const aliasname_1 = require("./aliasname");
+const langversion_1 = require("./langversion");
 const CC_EQ = 61;
 const CC_SP = 32;
 const CC_TAB = 9;
@@ -124,6 +131,8 @@ const WS_RE = /\s/;
 let SCOPE_SEQ = 0;
 const MERGE_KEY = aliasname_1.RESERVED_KEY_PREFIX + 'merge';
 const ALIAS_MARK_KEY = aliasname_1.RESERVED_KEY_PREFIX + 'alias';
+const FILE_ROOT_MARK = aliasname_1.RESERVED_KEY_PREFIX + 'fileroot';
+const LANDED_KEYS_MARK = aliasname_1.RESERVED_KEY_PREFIX + 'landedkeys';
 const OPTIONAL_MARK_KEY = aliasname_1.RESERVED_KEY_PREFIX + 'optional';
 // Keys a merged statement declared REQUIRED, so required wins.
 const REQUIRED_MARK_KEY = aliasname_1.RESERVED_KEY_PREFIX + 'required';
@@ -206,9 +215,10 @@ let AontuJsonic = function AontuLang(jsonic) {
         if (0 === terms.length)
             return incompleteNil(r, ctx);
         const at = op.prefix ? atOp(op) : atTerm(terms[0]);
+        // A refusal stands where the whole reference is written.
         const refused = terms.find((t) => 'alias_in_path' === t?.why);
         if (undefined !== refused) {
-            return refused;
+            return siteAt(refused, at);
         }
         // A quoted segment is verbatim; only an alias reference is refused.
         if (terms.some((t) => t instanceof RefVal_1.RefVal && undefined !== t.aliasKey)) {
@@ -413,6 +423,13 @@ let AontuJsonic = function AontuLang(jsonic) {
         v.site.len = ts.len;
         return v;
     };
+    // An elided value stands where its value was due, and keeps that site
+    // when it stands for its map.
+    const dueSited = new WeakSet();
+    const elidedAt = (v, due) => {
+        dueSited.add(v);
+        return siteAt(v, tokenSite(due));
+    };
     // `export` publishes a name; it renames none, and `{%}` is theirs.
     const publishedNames = (items) => undefined === items || 0 === items.length ? undefined :
         items.every((i) => i.local === i.remote) ?
@@ -448,6 +465,23 @@ let AontuJsonic = function AontuLang(jsonic) {
         true === sep?.use?.aontu_eq;
     const isAliasKey = (ktkn, sep) => null != ktkn && VL === ktkn.tin && aliasname_1.ALIAS_RE.test('' + ktkn.src) && ':' === sep?.src;
     const keyName = (ktkn) => 'string' === typeof ktkn?.val ? ktkn.val : '' + ktkn?.src;
+    // EVERY `%aontu` A FILE DECLARES is read as written, before anything
+    // evaluates, and refused at what is wrong in it.
+    const readAnnotation = (ntkn, val, ctx) => {
+        if (langversion_1.ANNOTATION_NAME !== '' + ntkn.src) {
+            return;
+        }
+        const refusal = (0, langversion_1.annotationRefusal)(val, { row: ntkn.rI, col: ntkn.cI }, (v) => !writtenElsewhere(v, ctx) && null == v.site.load && 0 < v.site.row);
+        if (undefined !== refusal) {
+            const err = new Error(refusal.msg);
+            err.code = refusal.code;
+            err.lineNumber = refusal.at.row;
+            err.columnNumber = refusal.at.col;
+            err.meta = ctx.meta;
+            throw err;
+        }
+        (0, langversion_1.noteAnnotation)(val.peg.version);
+    };
     const keyRefusalOf = (ktkn, _sep) => {
         // THE SENTINEL NAMESPACE IS THE ENGINE'S; it writes `export` here.
         if (keyName(ktkn).startsWith(aliasname_1.RESERVED_KEY_PREFIX) &&
@@ -526,6 +560,9 @@ help isolate the syntax error.`,
                 'path': {
                     val: (r, ctx) => addsite(new PathVal_1.PathKindVal({}), r, ctx)
                 },
+                ...Object.fromEntries(scalartype_1.SCALAR_TYPES.map((t) => [t.name, {
+                        val: (r, ctx) => addsite(new ScalarKindVal_1.ScalarKindVal({ peg: t }), r, ctx)
+                    }])),
                 'constraint': {
                     val: (r, ctx) => addsite(new ConstraintKindVal_1.ConstraintKindVal({}), r, ctx)
                 },
@@ -604,6 +641,11 @@ help isolate the syntax error.`,
                         for (const k of lm.aliasKeys) {
                             prev[ALIAS_MARK_KEY].push(k);
                         }
+                        if (FILE_ROOTS.has(lm)) {
+                            // The file's names land in the host; a name the host declares itself stays its own.
+                            prev[FILE_ROOT_MARK] = true;
+                            prev[LANDED_KEYS_MARK] = [...(prev[LANDED_KEYS_MARK] ?? []), ...lm.aliasKeys];
+                        }
                         return prev;
                     }
                     prev[MERGE_KEY] = (prev[MERGE_KEY] || []);
@@ -618,6 +660,7 @@ help isolate the syntax error.`,
         lower: LowerFuncVal_1.LowerFuncVal,
         copy: CopyFuncVal_1.CopyFuncVal,
         key: KeyFuncVal_1.KeyFuncVal,
+        index: IndexFuncVal_1.IndexFuncVal,
         type: TypeFuncVal_1.TypeFuncVal,
         hide: HideFuncVal_1.HideFuncVal,
         move: MoveFuncVal_1.MoveFuncVal,
@@ -677,6 +720,7 @@ help isolate the syntax error.`,
         pick: AggFuncVal_1.PickFuncVal,
         at: AtFuncVal_1.AtFuncVal,
         range: RangeFuncVal_1.RangeFuncVal,
+        outer: OuterFuncVal_1.OuterFuncVal,
         sort: AggFuncVal_1.SortFuncVal,
         join: AggFuncVal_1.JoinFuncVal,
         emit: EmitFuncVal_1.EmitFuncVal,
@@ -687,6 +731,7 @@ help isolate the syntax error.`,
         rep: StrFuncVal_1.RepFuncVal,
         split: StrFuncVal_1.SplitFuncVal,
         ...CmpFuncVal_1.CMP_FUNCS,
+        ...TypedFuncVal_1.TYPED_FUNCS,
         nom: NomFuncVal_1.NomFuncVal,
         translate: TranslateFuncVal_1.TranslateFuncVal,
     };
@@ -744,6 +789,15 @@ help isolate the syntax error.`,
     // The terms one written `&` chain holds, through its own steps and
     // no parenthesis.
     const chainTerms = (t) => true === t?.isConjunct && true === t.written ? t.peg.flatMap(chainTerms) : [t];
+    // The operands one `&` chain writes, a parenthesised chain read through; an include's are its file's.
+    const operands = (ctx) => (t) => true === t?.isVal && writtenElsewhere(t, ctx) ? [] :
+        true === t?.isConjunct && true === t.infix ? t.peg.flatMap(operands(ctx)) : [t];
+    const sealClash = (peg, ctx) => {
+        const ops = peg.flatMap(operands(ctx));
+        const lifts = ops.find((t) => true === t?.isOpenFunc && 0 === t.peg.length);
+        const seals = ops.find((t) => true === t?.isCloseFunc);
+        return undefined === lifts || undefined === seals ? undefined : [lifts, seals];
+    };
     const plainString = (t) => true === t?.isScalarKind && String === t.peg && true !== t.emptyOk;
     // `string & empty()` is a kind of its own, not a meet (decision 3): a
     // chain that writes both reads them as it, where the first `string` stood.
@@ -772,6 +826,8 @@ help isolate the syntax error.`,
             }
             const out = new ConjunctVal_1.ConjunctVal({ peg });
             out.written = true;
+            out.infix = true;
+            out.clash = sealClash(peg, ctx);
             return opsite(out, r, ctx, atTerm(peg[0]));
         },
         'disjunct-infix': (r, ctx, _op, terms) => {
@@ -800,17 +856,18 @@ help isolate the syntax error.`,
             // segment) rides straight through: wrapping it in a VarVal would
             // replace `alias_in_path` with a var whose peg is a nil.
             if (terms[0]?.isNil) {
-                return terms[0];
+                return 'alias_in_path' === terms[0].why ? siteAt(terms[0], atOp(op)) : terms[0];
             }
             // `$%foo` -- the sigil directly after the root -- reaches here
             // as the alias reference rather than through the dot rule, and
             // is refused for the same reason.
-            if (terms[0] instanceof RefVal_1.RefVal &&
-                terms[0].peg.some((seg) => 'string' === typeof seg && aliasname_1.ALIAS_RE.test(seg))) {
+            if (terms[0] instanceof RefVal_1.RefVal && undefined !== terms[0].aliasKey) {
                 return opsite(new NilVal_1.NilVal({ why: 'alias_in_path' }), r, ctx, atOp(op));
             }
             if (terms[0] instanceof RefVal_1.RefVal) {
+                terms[0].global = terms[0].absolute;
                 terms[0].absolute = true;
+                terms[0].quoted = undefined !== terms[0].aliasKey;
                 return siteAt(terms[0], atOp(op));
             }
             // `$` takes a name or a path; anything else is refused where written.
@@ -856,10 +913,11 @@ help isolate the syntax error.`,
         },
         'func-paren': (r, ctx, _op, terms) => {
             let val = terms[1];
-            // `path` is both the type keyword and a function name, and the
-            // keyword has already been lexed as a value by the time the paren
-            // arrives.
-            const fname = true === terms[0]?.isPathKind ? 'path' : terms[0];
+            // `path` and each scalar type are both the type keyword and a
+            // function name, and the keyword has already been lexed as a value
+            // by the time the paren arrives.
+            const fname = true === terms[0]?.isPathKind ? 'path' :
+                true === terms[0]?.isScalarKind ? (0, scalartype_1.scalarType)(terms[0].peg)?.name ?? terms[0] : terms[0];
             if ('' !== fname) {
                 val = buildCall(r, ctx, fname, terms.slice(1));
             }
@@ -1062,7 +1120,7 @@ help isolate the syntax error.`,
             }
             const here = ctx.meta.multisource && ctx.meta.multisource.path;
             if (null != valnode && 'object' === typeof valnode && valnode.site) {
-                if (!writtenElsewhere(valnode, ctx)) {
+                if (!writtenElsewhere(valnode, ctx) && !dueSited.has(valnode)) {
                     siteAt(valnode, tokenSite(r.o0));
                     valnode.site.url = here;
                 }
@@ -1075,6 +1133,7 @@ help isolate the syntax error.`,
             r.node = valnode;
             const aname = r.u.aontu_alias_val;
             if (null != aname && null != valnode) {
+                readAnnotation(r.o0, valnode, ctx);
                 const hoist = (ctx.aontu_alias_hoist ||= []);
                 hoist.push({ name: (0, aliasname_1.aliasScopedKey)('' + aname, srcUrl(ctx)), val: valnode });
             }
@@ -1111,6 +1170,10 @@ help isolate the syntax error.`,
             const aliasKeys = [];
             const exportKeys = [];
             let mo = r.node;
+            const landsFile = true === mo[FILE_ROOT_MARK];
+            const landedKeys = mo[LANDED_KEYS_MARK] ?? [];
+            delete mo[FILE_ROOT_MARK];
+            delete mo[LANDED_KEYS_MARK];
             // A REFUSED KEY TAKES NO KEY and is not OPTIONAL: its name is a
             // mark's, and the elision below would put it back.
             for (const kr of (r.u.aontu_key_refusals ?? [])) {
@@ -1129,7 +1192,7 @@ help isolate the syntax error.`,
                     // the rule's path, which here is the map's, so the error
                     // would otherwise name the container and leave the reader to
                     // work out which key was elided.
-                    const en = addsite(new NilVal_1.NilVal({ why: 'elided_value' }), r, ctx);
+                    const en = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), r, ctx), r.u.aontu_elided_at[k]);
                     en.path = [...(r.k?.path ?? []), k];
                     mo[k] = en;
                     const oi = optionalKeys.indexOf(k);
@@ -1145,7 +1208,7 @@ help isolate the syntax error.`,
             }
             const sp = mo[type_1.SPREAD];
             if (sp && sp.v.some((sv) => null == sv)) {
-                r.node = addsite(new NilVal_1.NilVal({ why: 'elided_value' }), r, ctx);
+                r.node = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), r, ctx), sp.due);
                 return undefined;
             }
             const reservedRefusals = [];
@@ -1312,6 +1375,14 @@ help isolate the syntax error.`,
                 r.node.aliasKeys = aliasKeys;
                 r.node.exportKeys = exportKeys;
             }
+            if (landsFile) {
+                for (const m of declaringMaps(r.node)) {
+                    if (!FILE_ROOTS.has(m)) {
+                        FILE_ROOTS.add(m);
+                        LANDED_KEYS.set(m, landedKeys);
+                    }
+                }
+            }
             return undefined;
         })
             .close([{ s: [CJ, CL], b: 2, g: 'spread,json,more' }]);
@@ -1351,6 +1422,16 @@ help isolate the syntax error.`,
             ? key_token.val
             : key_token.src; // Was number, use original text
         r.u.key = key;
+    };
+    // A destructure head as a list element stands below the root, refused there under the first name it
+    // takes; the wildcard, which takes them all, under its own spelling.
+    const headBelowTop = (name, head, rule, ctx) => {
+        const at = [...rule.k.path, '' + rule.node.length];
+        const nv = siteAt(addsite(new NilVal_1.NilVal({ why: 'alias_not_toplevel' }), rule, ctx), tokenSite(head));
+        nv.path = [...at, name];
+        const mv = addsite(new MapVal_1.MapVal({ peg: { [name]: nv } }), rule, ctx);
+        mv.path = at;
+        return mv;
     };
     const asSlots = (r) => r.node;
     const snapshotPairSlot = (r, key) => {
@@ -1428,12 +1509,13 @@ help isolate the syntax error.`,
                 holder.u.aontu_key_refusals.push({ key: keyName(ktkn), tkn: ktkn, url: srcUrl(ctx), ...kr });
             }
             else if (isAliasKey(ktkn, rule.o1) && null != rule.child.node) {
-                ;
+                readAnnotation(ktkn, rule.child.node, ctx);
                 (ctx.aontu_alias_hoist ||= []).push({
                     name: (0, aliasname_1.aliasScopedKey)('' + ktkn.src, srcUrl(ctx)), val: rule.child.node,
                 });
             }
             else if (isAliasDecl(ktkn, rule.o1)) {
+                readAnnotation(ktkn, rule.child.node, ctx);
                 holder.u.aontu_alias_keys = (holder.u.aontu_alias_keys || []);
                 holder.u.aontu_alias_keys.push({
                     name: '' + ktkn.src,
@@ -1462,6 +1544,13 @@ help isolate the syntax error.`,
                 rule.node[type_1.SPREAD] =
                     (rule.node[type_1.SPREAD] || { o: rule.o0.src, v: [] });
                 rule.node[type_1.SPREAD].v.push(rule.child.node);
+                if (null == rule.child.node) {
+                    rule.node[type_1.SPREAD].due ??= rule.child.o0;
+                }
+            }
+            // `{,}` reads a pair that holds neither a key nor a value.
+            else if (null == rule.child.node && ctx.NOTOKEN !== rule.child.o0) {
+                (holder.u.aontu_elided_at ||= {})['' + rule.u.key] ??= rule.child.o0;
             }
             return undefined;
         })
@@ -1487,7 +1576,6 @@ help isolate the syntax error.`,
             {
                 s: [CJ, CL],
                 p: 'val',
-                n: { pk: 1, dmap: 1 },
                 u: { spread: true, done: true, list: true },
                 g: 'spread'
             },
@@ -1548,8 +1636,13 @@ help isolate the syntax error.`,
                     rule.prev.o0 : rule.o0;
                 let v = rule.child.node;
                 const kr = keyRefusalOf(ktkn, rule.o1);
+                const heads = ktkn?.use?.aontu_import;
+                if (undefined !== heads) {
+                    rule.node.push(headBelowTop(heads[0]?.local ?? '%', ktkn, rule, ctx));
+                    return undefined;
+                }
                 if (null == v) {
-                    v = addsite(new NilVal_1.NilVal({ why: 'elided_value' }), rule, ctx);
+                    v = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), rule, ctx), rule.child.o0);
                     v.path = [...(rule.k?.path ?? []),
                         '' + rule.node.length, key];
                 }
@@ -1567,14 +1660,14 @@ help isolate the syntax error.`,
                 }
                 // An element is a value position, so the prefix form applies.
                 if (null == kr && isAliasDecl(ktkn, rule.o1)) {
-                    ;
+                    readAnnotation(ktkn, v, ctx);
                     (ctx.aontu_alias_hoist ||= [])
                         .push({ name: (0, aliasname_1.aliasScopedKey)(key, srcUrl(ctx)), val: v });
                     rule.node.push(v);
                     return undefined;
                 }
                 if (isAliasKey(ktkn, rule.o1) && null != rule.child.node) {
-                    ;
+                    readAnnotation(ktkn, v, ctx);
                     (ctx.aontu_alias_hoist ||= []).push({
                         name: (0, aliasname_1.aliasScopedKey)('' + ktkn.src, srcUrl(ctx)), val: v,
                     });
@@ -1730,6 +1823,192 @@ function declareIdent(v) {
         v.peg.forEach(declareIdent);
     }
 }
+// How far below its file's root each `$` path of an included file stands, until the whole parse places it.
+const FILE_DEPTH = new WeakMap();
+function fileDepths(root) {
+    // Off the native stack: this runs before the depth budget is checked.
+    eachPlaced(root, [], (v) => {
+        const text = true === v?.isPathFunc ? v.peg[0] : undefined;
+        const addr = true === text?.isScalar && 'string' === typeof text.peg ? (0, PathVal_1.parseAddress)(text.peg) : undefined;
+        if (addr?.absolute) {
+            v.peg[0] = new RefVal_1.RefVal({ peg: addr.parts, absolute: true });
+            v.peg[0].site = text.site;
+        }
+    });
+    eachRef(root, [], (v, at) => {
+        if (v.absolute && !v.global && undefined === v.aliasKey && !FILE_DEPTH.has(v)) {
+            FILE_DEPTH.set(v, at.length);
+        }
+    });
+}
+// A `$` path in a file included below the top reads from where the file landed.
+function rootPaths(root) {
+    const listed = listedNames(root);
+    if (undefined !== listed) {
+        return listed;
+    }
+    landNames(root);
+    eachRef(root, [], placeRootPath);
+    return root;
+}
+// Where an include loaded v: an element that meets one with another value is a conjunct holding it as a term.
+function loadOf(v) {
+    if (undefined !== v.site.load || true !== v.isConjunct) {
+        return v.site.load;
+    }
+    return v.peg.map(loadOf).find((l) => undefined !== l);
+}
+// A root list has no root to land a file's names at, so a file that declares one is refused at its element.
+function listedNames(root) {
+    if (true !== root?.isList) {
+        return undefined;
+    }
+    for (const [i, el] of Object.entries(root.peg)) {
+        let named;
+        eachPlaced(el, [i], (v, at) => {
+            if (undefined === named && FILE_ROOTS.has(v)) {
+                const keys = LANDED_KEYS.get(v) ?? v.aliasKeys;
+                named = 0 < keys.length ? { name: (0, aliasname_1.aliasBareName)(keys[0]), at } : undefined;
+            }
+        });
+        if (undefined !== named) {
+            const nv = new NilVal_1.NilVal({ why: 'alias_not_toplevel' });
+            const load = loadOf(el);
+            nv.site = undefined === load ? el.site :
+                new site_1.Site({ row: load.row, col: load.col, url: load.url });
+            nv.path = [...named.at, named.name];
+            return nv;
+        }
+    }
+    return undefined;
+}
+function placeRootPath(v, at) {
+    const depth = FILE_DEPTH.get(v);
+    if (undefined !== depth && depth < at.length) {
+        v.absolute = false;
+        v.froot = at.slice(0, at.length - depth);
+        v.fdepth = depth;
+        // `landing` reads a template's path, which keeps its `&`, as standing short of the member.
+        if (v.froot.includes('&')) {
+            v.path = [...at];
+        }
+    }
+    FILE_DEPTH.delete(v);
+}
+// Each `$` path of an included file that reads from where the file landed below the top, with its place.
+function filedPaths(root) {
+    const out = [];
+    eachRef(root, [], (ref, at) => {
+        if (undefined !== ref.froot) {
+            out.push({ ref, at });
+        }
+    });
+    return out;
+}
+// The maps an included file declares its names in, until the whole parse places them.
+const FILE_ROOTS = new WeakSet();
+// The names a splice brought into a map from a file; unset where the map is a file's own root.
+const LANDED_KEYS = new WeakMap();
+function declaringMaps(v) {
+    return true === v?.isMap ? [v] :
+        true === v?.isConjunct ? v.peg.flatMap(declaringMaps) :
+            true === v?.isFunc && 1 === v.peg?.length ? declaringMaps(v.peg[0]) : [];
+}
+// A file's names are its landing's: renamed for it and declared at the document root.
+function landNames(root) {
+    const home = declaringMaps(root)[0];
+    const landed = [];
+    eachPlaced(root, [], (v, at) => {
+        if (FILE_ROOTS.has(v) && 0 < at.length) {
+            landed.push([v, at]);
+        }
+    });
+    landed.sort((a, b) => b[1].length - a[1].length);
+    for (const [m, at] of undefined === home ? [] : landed) {
+        m.exportKeys = [];
+        const keys = (0, aliasname_1.declaredKeys)(LANDED_KEYS.get(m) ?? m.aliasKeys);
+        LANDED_KEYS.delete(m);
+        if (0 === keys.length) {
+            continue;
+        }
+        const names = new Map(keys.map((k) => [k, k + aliasname_1.LANDED + at.join(aliasname_1.LANDED)]));
+        const used = new Set();
+        eachRef(root, [], (v, place) => {
+            const to = names.get(v.aliasKey);
+            if (undefined !== to && at.every((seg, i) => seg === place[i])) {
+                v.peg = [to];
+                used.add(to);
+            }
+        });
+        for (const [k, to] of names) {
+            const body = m.peg[k];
+            delete m.peg[k];
+            // A body nothing uses is still read at each member: the member holds a use of it as a declaration.
+            if (at.includes('&') && !used.has(to)) {
+                const use = new RefVal_1.RefVal({ peg: [to], absolute: true });
+                use.site = body.site;
+                m.peg[(0, aliasname_1.checkKey)(k)] = use;
+                m.aliasKeys.push((0, aliasname_1.checkKey)(k));
+            }
+            eachRef(body, [...at, k], placeRootPath);
+            (0, Val_1.repathInstance)(body, [to]);
+            home.peg[to] = undefined === home.peg[to] ? body :
+                new ConjunctVal_1.ConjunctVal({ peg: [home.peg[to], body] });
+            if (!home.aliasKeys.includes(to)) {
+                home.aliasKeys.push(to);
+            }
+        }
+        m.aliasKeys = m.aliasKeys.filter((k) => !names.has(k));
+    }
+}
+// Each reference in a parsed tree, with its place as an instance's path spells it, a template's `&` included.
+function eachRef(v, at, fn) {
+    eachPlaced(v, at, (kid, place) => kid instanceof RefVal_1.RefVal && fn(kid, place));
+}
+// Each value in a parsed tree with its place; a reference is a leaf.
+// An explicit stack, so a document's depth is not the native stack's, which the budget corpora outgrow cold.
+function eachPlaced(root, start, fn) {
+    const stack = [[root, start]];
+    while (0 < stack.length) {
+        const [v, at] = stack.pop();
+        fn(v, at);
+        if (v instanceof RefVal_1.RefVal) {
+            continue;
+        }
+        const kids = [];
+        if (true === v?.isMap || true === v?.isList) {
+            if (null != v.spread?.cj) {
+                kids.push([v.spread.cj, [...at, '&']]);
+            }
+            for (const k of Object.keys(v.peg)) {
+                kids.push([v.peg[k], [...at, k]]);
+            }
+        }
+        else if (true === v?.isVal) {
+            // First: a reference is placed at its first visit, so a template's `&` wins over the plain walk.
+            for (const tmpl of generated(v)) {
+                kids.push([tmpl, [...at, '&']]);
+            }
+            (0, walk_1.walkVals)(v, (kid) => kid === v || (kids.push([kid, at]), false), new Set());
+        }
+        // Pushed last, visited first: the stack keeps the walk's order.
+        for (let i = kids.length - 1; 0 <= i; i--) {
+            stack.push(kids[i]);
+        }
+    }
+}
+// The templates a generator instantiates at each member it makes: each and pack's template, emit's body pieces.
+function generated(v) {
+    if (true === v.isEachFunc || true === v.isPackFunc) {
+        return v.peg.slice(1, 2);
+    }
+    if (true !== v.isEmitFunc) {
+        return [];
+    }
+    const table = v.peg[1];
+    const maps = true === table.isList ? table.peg : [table];
+    return maps.flatMap((m) => true === m.isMap && true === m.peg.body?.isList ? m.peg.body.peg : []);
+}
 function includeProcessors(textExt) {
     const map = {
         // multisource's fallback for an extension no entry names, so it is
@@ -1740,23 +2019,36 @@ function includeProcessors(textExt) {
     };
     const parse = (0, jsonic_2.makeJsonicProcessor)();
     // A failure inside an included file carries that file's text out, so
-    // its frame shows the file whatever reader the resolver used.
-    const source = (res, ...rest) => {
+    // its frame shows the file whatever reader the resolver used. The last
+    // `@` written is the outermost, where the entry loaded the failure.
+    const reading = (read) => (res, ...rest) => {
         try {
-            return parse(res, ...rest);
+            return read(res, ...rest);
         }
         catch (e) {
             e.includedSrc ??= res.src;
+            e.includedUrl ??= res.full;
+            const at = rest[1].parent.o0;
+            e.loadAt = { row: at.rI, col: at.cI };
             throw e;
         }
     };
+    const source = reading((res, ...rest) => {
+        const out = parse(res, ...rest);
+        fileDepths(res.val);
+        for (const m of declaringMaps(res.val)) {
+            FILE_ROOTS.add(m);
+            LANDED_KEYS.delete(m);
+        }
+        return out;
+    });
     const forKind = (kind) => {
         const format = includeFormat(kind, textExt);
         if ('source' === format)
             return source;
         if ('text' === format)
             return textProcessor;
-        return dataProcessor(format);
+        return reading(dataProcessor(format));
     };
     for (const kind of Object.keys(INCLUDE_KINDS)) {
         map[kind] = forKind(kind);
@@ -1845,7 +2137,7 @@ function makeModelResolver(options) {
     // The directory an include is being resolved FROM: the source that
     // holds it, or the entry path when the source is a string. Same base
     // the file leg computes (resolvePathSpec in @tabnas/multisource).
-    const dirOf = (p) => null == p || '' === p ? (0, node_path_1.resolve)('.') : (0, node_path_1.dirname)((0, node_path_1.resolve)(p));
+    const dirOf = (p) => (0, node_path_1.dirname)((0, node_path_1.resolve)(p));
     // The module store reader: the host's filesystem when one was
     // injected, so a sandboxed evaluation stays in the filesystem the
     // host gave it.
@@ -2075,14 +2367,18 @@ function parseRefusal(e, src, path, tail) {
         .replace(/\x1b\[[0-9;]*m/g, '')
         .replace(/^\[[^\]]*\]:\s*/, '');
     const nested = undefined !== e.includedSrc;
+    const row = 'number' === typeof e.lineNumber ? e.lineNumber : -1;
+    const col = 'number' === typeof e.columnNumber ? e.columnNumber : -1;
     return {
         // The parser's own code names the kind of syntax error.
         code: e.code,
         msg: first,
-        row: 'number' === typeof e.lineNumber ? e.lineNumber : -1,
-        col: 'number' === typeof e.columnNumber ? e.columnNumber : -1,
-        url: nested ? e.meta?.multisource?.path : path,
+        row,
+        col,
+        url: nested ? e.includedUrl : path,
         src: nested ? e.includedSrc : src,
+        // Where the refusal stands in the document parsed.
+        at: nested ? e.loadAt : { row, col },
         tail,
     };
 }
@@ -2160,12 +2456,14 @@ class Lang {
             .use(AontuJsonic);
     }
     parse(src, opts) {
+        // An empty path names no file, as in Go.
+        const path = (opts?.path ?? this.opts.path) || undefined;
         // JSONIC-UPDATE - check meta
         let jm = {
             fs: opts?.fs,
-            fileName: opts?.path ?? this.opts.path,
+            fileName: path,
             multisource: {
-                path: opts?.path ?? this.opts.path,
+                path,
                 deps: (opts && opts.deps) || undefined
             },
             // The include-manifest sink (G5, docs/trust.md): the resolver
@@ -2183,7 +2481,6 @@ class Lang {
         if (opts && null != opts.log && Number.isInteger(opts.log)) {
             jm.log = opts.log;
         }
-        const path = opts?.path ?? this.opts.path;
         const format = true === this.opts.readByExtension ? operandFormat(path) : undefined;
         let val;
         try {
@@ -2196,16 +2493,18 @@ class Lang {
             if (null != val && true !== val.isVal) {
                 val = rawToVal(val);
             }
+            val = rootPaths(val);
         }
         catch (e) {
-            const refused = 'include_denied' === e?.code ||
+            const versioned = 'version_newer' === e?.code || 'version_form' === e?.code;
+            const refused = versioned || 'include_denied' === e?.code ||
                 'include_extension' === e?.code || 'include_operand' === e?.code ||
                 'multisource_not_found' === e?.code || mod_1.MODULE_REFUSAL_CODES.has(e?.code);
             if (refused || e instanceof jsonic_1.JsonicError || 'JsonicError' === e.constructor.name) {
                 const why = refused ? e.code : 'syntax';
                 const refusal = new NilVal_1.NilVal({ why, err: e });
                 refusal.parse = parseRefusal(e, src, path, refused || undefined !== format ? '' : opCharHint(src));
-                if (!refused) {
+                if (!refused || versioned) {
                     refusal.site.row = e.lineNumber;
                     refusal.site.col = e.columnNumber;
                 }

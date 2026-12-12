@@ -396,8 +396,10 @@ place_container	errcode	conflict	0.77.0
 # `hole_unbound` is a hole that nothing binds where it is written
 # (ruling 34): outside the template of a generator, an apply or a
 # filter's condition, in a spread's template, or in the body of a name
-# used outside an emit's table. Class `parse`: the source as written is
-# at fault, as with func_arity, whatever the data.
+# used outside an emit's table; and an `outer(n)` with fewer than n
+# generators around the one that binds `_` (task C5, ruling 12). Class
+# `parse`: the source as written is at fault, as with func_arity,
+# whatever the data.
 hole_unbound	errcode	parse	0.77.0
 # MODULES (G6 phase 2). Three codes are class `parse`: a module import
 # is resolved while the source is READ. `module_path` is a module path
@@ -542,3 +544,32 @@ range_budget	errcode	budget	0.77.0
 # write aontu source, and a file the operand loader reads as data
 # holds none. Class `parse`, the operand being unusable as source.
 operand_data	errcode	parse	0.77.0
+# A POSITION THAT IS A KEY (`index`). Class `conflict`, as `key_level`:
+# the level index() names is a map's key, or past the top of the path,
+# where index() answers only a list element's position.
+index_not_position	errcode	conflict	0.77.0
+# A SEAL LIFTED AND SET IN ONE MEET (`open()`, `close`). Class `conflict`,
+# as `scalar_value`: a bare open() beside a close in one written meet is
+# a conflict where it stands, one lifting the seal the other sets.
+seal_clash	errcode	conflict	0.77.0
+# A `$` PATH IN A FILE INCLUDED BELOW THE TOP (ruling 34): vet names each
+# one at severity `warning`, since `$` now reads from where the file
+# landed. Class `compat`, as `deprecated`: nothing is refused.
+file_root_path	errcode	compat	0.77.0
+# A FILE NEWER THAN THE ENGINE (ruling 119): the version its `%aontu`
+# declaration states is past this engine's. Class `parse`, as
+# `include_denied`: the source is unusable here, and nothing evaluates.
+version_newer	errcode	parse	0.77.0
+# AN ANNOTATION NOT OF THE FORM `{ version: "x.y" }` (rulings 118 and
+# 119). Class `parse`: the declaration is malformed source, read before
+# anything evaluates.
+version_form	errcode	parse	0.77.0
+# TEXT A SCALAR TYPE'S GRAMMAR DOES NOT READ, at its call
+# (`semver("01.2.3")`), literal or computed. Class `parse`, as
+# `path_address`: the text is wrong, and the call makes no value.
+scalar_text	errcode	parse	0.77.0
+# A FILE WHOSE TOP LEVEL IS NO MAP, given to `aontu upgrade` (LV3,
+# ruling 129): a list, a single value or an expression can hold no
+# `%aontu` without a change to what it holds. Class `parse`, as
+# `version_form`: the refusal is of the source's shape.
+version_place	errcode	parse	0.77.0

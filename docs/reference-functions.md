@@ -1,6 +1,6 @@
 # Functions reference
 
-aontu has 77 built-in functions and no user-defined ones. The name set
+aontu has 79 built-in functions and no user-defined ones. The name set
 is closed: `test/spec/signature.tsv` declares one line per built-in, both
 implementations carry a copy of that file inlined at build time, and a
 name the engine does not hold is refused while the document is parsed.
@@ -107,14 +107,16 @@ Kinds are checked at evaluation, after every argument has settled and
 before the function resolves. The signature gate walks the declared
 slots, stops at a rest slot, and reads only a slot whose mode is `value`
 and whose declared type words are all scalar kinds: `string`, `number`,
-`integer`, `float`, `biginteger`, `bigdecimal`, `boolean`, and `path`. A
-slot declared `any`, `map`, `list`, or `constraint` is skipped, and so
-is an argument that is absent, nil, or unsettled. What the gate admits
-is a concrete scalar whose leaf kind is or sits below one of the
-declared words, so `number` admits every numeric leaf (a path is its
-own kind and does not fit `string`), while a scalar kind written in
-place of a value is refused. A miss is `func_arg`, class `conflict`, and the message prints
-the whole declaration and names the slot by number and by name:
+`integer`, `float`, `biginteger`, `bigdecimal`, `boolean`, `path`,
+`semver`, `date`, `time`, `datetime`, and `duration`. A slot declared
+`any`, `map`, `list`, or `constraint` is skipped, and so is an argument
+that is absent, nil, or unsettled. What the gate admits is a concrete
+scalar whose leaf kind is or sits below one of the declared words, so
+`number` admits every numeric leaf (a `path` value, and a value of a
+scalar type such as `semver` or `date`, is its own kind and does not fit
+`string`), while a scalar kind written in place of a value is refused. A
+miss is `func_arg`, class `conflict`, and the message prints the whole
+declaration and names the slot by number and by name:
 
 <!-- test: run -->
 ```sh
@@ -171,10 +173,11 @@ n: add(1.5, 2)
 A path does not fit `string`, because `path` is its own kind:
 `upper(path($.n))` is `func_arg`, as `upper(true)` is.
 
-Nineteen names have a gated slot. The declaration alone would gate 24:
-`key` is exempt by name and answers `key_level` for a bad argument, and
-`min`, `max`, `above`, and `below` are constraint atoms that never reach
-the gate, so a bad argument to one of those is `invalid-arg`. One
+Twenty-eight names have a gated slot. The declaration alone would gate
+34: `key` is exempt by name and answers `key_level` for a bad argument,
+and `min`, `max`, `above`, `below`, and `mulof` are constraint atoms that
+never reach the gate, so a bad argument to one of those is
+`invalid-arg`. One
 further boundary sits inside `parse`, whose one-argument form is the
 constraint form and [meets](unification.md) its peer instead of
 resolving: so `parse(1)` is `mapval_no_gen` and `parse(1, "x")` is
@@ -276,8 +279,8 @@ the declaration line is the header of `test/spec/signature.tsv`.
 An unmarked slot is driven: it is unified against
 [top](unification.md) before the call resolves, and the call resolves
 only once every value slot has settled. At least one value slot appears
-in 66 of the 77 names, and 54 of those carry no other mode. Two names
-have no slots at all (`acyclic` and `empty`), so 56 of the 77 use no
+in 68 of the 79 names, and 56 of those carry no other mode. Two names
+have no slots at all (`acyclic` and `empty`), so 58 of the 79 use no
 mode but `value`, and 21 carry at least one slot in another mode.
 
 The five other modes, the slots that carry them, what the evaluator does
@@ -373,20 +376,23 @@ documentation page and fails on a difference of one space.
 | signature | arity | modes | result |
 |---|---|---|---|
 | `abnf(g: string) : string` | `1` | `value` | `string` |
-| `above(n: number\|string) : constraint` | `1` | `value` | `constraint` |
+| `above(n: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | `1` | `value` | `constraint` |
 | `acyclic() : constraint` | `0` | none | `constraint` |
 | `add(a: number, b: number) : number` | `2` | `value` | `number` |
 | `apply(v: any, template f: any) : any` | `2` | `value`, `template` | `any` |
 | `at(d: map\|list, ...k: string\|integer) : any` | `2..n` | `value` | `any` |
-| `below(n: number\|string) : constraint` | `1` | `value` | `constraint` |
+| `below(n: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | `1` | `value` | `constraint` |
 | `close(m?: any) : any` | `0..1` | `value` | `any` |
 | `contains(trial c: any, n?: number\|constraint) : constraint` | `1..2` | `trial`, `value` | `constraint` |
 | `content(spec: string\|map) : map` | `1` | `value` | `map` |
 | `copy(v: any) : any` | `1` | `value` | `any` |
 | `copyfiles(spec: string\|map) : map` | `1` | `value` | `map` |
+| `date(s?: string\|date) : date` | `0..1` | `value` | `date` |
+| `datetime(s?: string\|datetime) : datetime` | `0..1` | `value` | `datetime` |
 | `decode(t: string, name: string) : string` | `2` | `value` | `string` |
 | `deprecate(v: any, r?: map) : any` | `1..2` | `value` | `any` |
 | `div(a: number, b: number) : number` | `2` | `value` | `number` |
+| `duration(s?: string\|duration) : duration` | `0..1` | `value` | `duration` |
 | `each(d: map\|list, template t: any) : list` | `2` | `value`, `template` | `list` |
 | `emit(s: map\|list, template t: map\|list) : list` | `2` | `value`, `template` | `list` |
 | `empty() : constraint` | `0` | none | `constraint` |
@@ -398,33 +404,35 @@ documentation page and fails on a difference of one space.
 | `format(text g: string) : constraint` | `1` | `text` | `constraint` |
 | `fragment(spec: string\|map, children?: list) : map` | `1..2` | `value` | `map` |
 | `gen(spec: string\|map) : annotation` | `1` | `value` | `annotation` |
-| `greatest(d: map\|list) : number` | `1` | `value` | `number` |
+| `greatest(d: map\|list) : number\|semver\|date\|time\|datetime\|duration` | `1` | `value` | `number\|semver\|date\|time\|datetime\|duration` |
 | `hide(v: any) : any` | `1` | `value` | `any` |
 | `ident(v: any, r: map) : any` | `2` | `value` | `any` |
+| `index(up?: integer\|biginteger) : integer` | `0..1` | `value` | `integer` |
 | `inject(spec: string\|map, children?: list) : map` | `1..2` | `value` | `map` |
 | `inverse(projector k: string) : constraint` | `1` | `projector` | `constraint` |
 | `join(d: map\|list, sep?: string) : string` | `1..2` | `value` | `string` |
 | `key(up?: integer\|biginteger) : string` | `0..1` | `value` | `string` |
 | `keyed(trial p: any, t: any, e?: any) : any` | `2..3` | `value`, `trial` | `any` |
-| `least(d: map\|list) : number` | `1` | `value` | `number` |
+| `least(d: map\|list) : number\|semver\|date\|time\|datetime\|duration` | `1` | `value` | `number\|semver\|date\|time\|datetime\|duration` |
 | `len(n: number\|constraint) : constraint` | `1` | `value` | `constraint` |
 | `line(spec: string\|map) : map` | `1` | `value` | `map` |
 | `listitems(spec: map, children?: list) : map` | `1..2` | `value` | `map` |
 | `lower(s: string\|number, start?: integer\|biginteger, len?: integer\|biginteger) : string` | `1..3` | `value` | `string` |
 | `match(s: any, ...pr: (trial any, any), dflt?: any) : any` | `3..n` | `value`, `trial` | `any` |
-| `max(n: number\|string) : constraint` | `1` | `value` | `constraint` |
+| `max(n: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | `1` | `value` | `constraint` |
 | `maybe(v: any) : any` | `1` | `value` | `any` |
 | `meta(v: any, ...r: map) : any` | `2..n` | `value` | `any` |
-| `min(n: number\|string) : constraint` | `1` | `value` | `constraint` |
+| `min(n: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | `1` | `value` | `constraint` |
 | `mod(a: number, b: number) : number` | `2` | `value` | `number` |
 | `move(v: any) : any` | `1` | `value` | `any` |
 | `mul(a: number, b: number) : number` | `2` | `value` | `number` |
 | `mulof(n: number) : constraint` | `1` | `value` | `constraint` |
 | `must(trial c: any, text msg: string) : constraint` | `2` | `trial`, `text` | `constraint` |
-| `neq(...vals: number\|string) : constraint` | `1..n` | `value` | `constraint` |
+| `neq(...vals: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | `1..n` | `value` | `constraint` |
 | `nof(n: number\|constraint, ...c: (trial any)) : constraint` | `2..n` | `value`, `trial` | `constraint` |
 | `nom(name: string, style?: string\|list, acronyms?: list) : string\|map` | `1..3` | `value` | `string\|map` |
 | `open(m?: any) : any` | `0..1` | `value` | `any` |
+| `outer(up?: integer\|biginteger) : any` | `0..1` | `value` | `any` |
 | `pack(d: map\|list, template t: any, template k?: string) : map` | `2..3` | `value`, `template` | `map` |
 | `parse(g: string, v?: string) : map\|list\|constraint` | `1..2` | `value` | `map\|list\|constraint` |
 | `path(capture p?: path) : path` | `0..1` | `capture` | `path` |
@@ -437,12 +445,14 @@ documentation page and fails on a difference of one space.
 | `rem(a: number, b: number) : number` | `2` | `value` | `number` |
 | `rep(s: string, text p: string, text sub: string) : string` | `3` | `value`, `text` | `string` |
 | `rest(trial t: any, ...c?: (trial map)) : constraint` | `1..n` | `trial` | `constraint` |
+| `semver(s?: string\|semver) : semver` | `0..1` | `value` | `semver` |
 | `slot(spec: string\|map, children?: list) : map` | `1..2` | `value` | `map` |
 | `sort(d: map\|list, projector k?: string\|integer, dir?: string) : list` | `1..3` | `value`, `projector` | `list` |
 | `split(s: string, sep: string\|constraint) : list` | `2` | `value` | `list` |
 | `sub(a: number, b: number) : number` | `2` | `value` | `number` |
 | `sum(d: map\|list) : number` | `1` | `value` | `number` |
 | `super(t: any) : any` | `1` | `value` | `any` |
+| `time(s?: string\|time) : time` | `0..1` | `value` | `time` |
 | `translate(s: string, from: string, to?: string) : string` | `2..3` | `value` | `string` |
 | `type(t: any) : any` | `1` | `value` | `any` |
 | `unique(projector k?: string) : constraint` | `0..1` | `projector` | `constraint` |
@@ -456,21 +466,23 @@ cannot name the result: twelve wrappers that answer whatever they were
 given, plus `pick`, which answers a projection out of every child, `at`,
 which answers the member its keys name, `apply`, which answers what its
 template makes of a value, `match`, which answers one of its pattern
-results, and `keyed`, which answers its schema or its default.
+results, `outer`, which answers the member of an enclosing generator,
+and `keyed`, which answers its schema or its default.
 
 ## Slices
 
-The same 77 names, cut by result word, by rest slot, and by optional
+The same 79 names, cut by result word, by rest slot, and by optional
 slot. Every count below is over the whole surface. The mode slice is
 [Argument modes](#argument-modes).
 
-The eleven result words, and the names under each:
+The twelve result words, and the names under each:
 
 | result | count | names |
 |---|---|---|
 | `annotation` | 1 | `gen` |
-| `any` | 17 | `apply`, `at`, `close`, `copy`, `deprecate`, `hide`, `ident`, `keyed`, `match`, `maybe`, `meta`, `move`, `open`, `pick`, `pref`, `super`, `type` |
+| `any` | 18 | `apply`, `at`, `close`, `copy`, `deprecate`, `hide`, `ident`, `keyed`, `match`, `maybe`, `meta`, `move`, `open`, `outer`, `pick`, `pref`, `super`, `type` |
 | `constraint` | 19 | `above`, `acyclic`, `below`, `contains`, `empty`, `format`, `inverse`, `len`, `max`, `min`, `mulof`, `must`, `neq`, `nof`, `re`, `relate`, `rest`, `unique`, `when` |
+| `integer` | 1 | `index` |
 | `list` | 5 | `each`, `emit`, `range`, `sort`, `split` |
 | `map` | 11 | `content`, `copyfiles`, `file`, `folder`, `fragment`, `inject`, `line`, `listitems`, `pack`, `project`, `slot` |
 | `map\|list` | 1 | `filter` |
@@ -502,7 +514,10 @@ with `split`, which answers `list`:
 `split`](reference-language.md#text-esc-usc-rep-split). Two more are
 the encodings, `encode` and `decode`:
 [Encodings: `encode` and
-`decode`](reference-language.md#encodings-encode-and-decode). `range`
+`decode`](reference-language.md#encodings-encode-and-decode). `index`
+answers a list element's position:
+[A position as an integer:
+`index`](reference-language.md#a-position-as-an-integer-index). `range`
 answers the list of the integers below its count:
 [A loop driven by a number:
 `range`](reference-language.md#a-loop-driven-by-a-number-range). The one name
@@ -527,7 +542,7 @@ specified at [Selecting: `filter` and
 [Band B: `rest`](reference-language.md#band-b-rest), and `meta` at
 [Annotations: `meta`](reference-language.md#annotations-meta).
 
-Twenty-nine names have at least one optional slot. `must` is the one
+Thirty names have at least one optional slot. `must` is the one
 name that carries two non-value modes, its check `trial` and its message
 `text`. `match` is the one name whose rest group pairs a `trial` member
 with a `value` one.

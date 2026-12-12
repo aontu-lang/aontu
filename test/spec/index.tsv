@@ -1,0 +1,78 @@
+# A POSITION AS AN INTEGER: index(up?) answers what key(up?) answers, as
+# an integer, where the level it names is a position in a list (task C3
+# of sketch/LANG-REFINEMENT-PLAN.0.md, ruling 9). up counts as key's
+# does: 0 is the value's own level, and the default is 1. A level that
+# is a map's key, a key written as a numeral included, and a level above
+# the top of the path, are refused as index_not_position; an up that is
+# not an integer is refused as func_arg. Each expectation is what both
+# engines answer. Columns: name<TAB>mode<TAB>src<TAB>expect.
+index-own-position	gen	x: [a, b, index(0)]	{"x":["a","b",2]}
+index-default-is-the-parent	gen	x: [{p: index()}, {p: index()}]	{"x":[{"p":0},{"p":1}]}
+index-one-is-the-default	gen	x: [{p: index(1)}, {p: index(1)}]	{"x":[{"p":0},{"p":1}]}
+index-two-up	gen	x: [a, [b, {p: index(2)}]]	{"x":["a",["b",{"p":1}]]}
+index-each-level	gen	x: [a, [b, c, [index(0), index(1), index(2)]]]	{"x":["a",["b","c",[0,2,1]]]}
+index-in-a-top-level-list	gen	[a, index(0)]	["a",1]
+index-a-biginteger-up	gen	x: [a, index(0d0)]	{"x":["a",1]}
+index-a-biginteger-two-up	gen	x: [[a, {p: index(0d2)}]]	{"x":[["a",{"p":0}]]}
+index-an-integer	gen	x: [a, index(0)] & [string, integer]	{"x":["a",1]}
+index-meets-its-position	gen	x: [a, index(0) & 1]	{"x":["a",1]}
+index-meets-another-number	errc	x: [a, index(0) & 2]	scalar_value
+index-as-a-key	gen	index: 1	{"index":1}
+# A level that is not a position.
+index-a-map-level	errc	x: {a: index(0)}	index_not_position
+index-a-map-level-by-default	errc	x: [{p: 1, q: index(0)}]	index_not_position
+index-the-top-key	errc	x: index(0)	index_not_position
+index-above-the-top	errc	x: [index(3)]	index_not_position
+index-a-negative-up	errc	x: [index(-1)]	index_not_position
+index-a-numeral-key-of-a-map	errc	x: {"0": index(0)}	index_not_position
+index-a-numeral-key-of-a-map-met	errc	x: {"0": index(0)} & {}	index_not_position
+index-a-numeral-key-of-a-hidden-map	errc	y: hide({"0": index(0)})	index_not_position
+# The level must be an integer, written: a reference is key_level, as
+# for key().
+index-a-float-up	errc	x: [index(1.5)]	func_arg
+index-a-string-up	errc	x: [index("a")]	func_arg
+index-a-boolean-up	errc	x: [index(true)]	func_arg
+index-a-decimal-up	errc	x: [index(0d1.5)]	func_arg
+index-up-by-reference	errc	n: 0\nx: [a, index($.n)]	key_level
+# In a generator's template, the level where each child lands.
+index-in-each	gen	hosts: [a, b, c]\nnodes: each($.hosts, {host: _, port: add(8000, index())})	{"hosts":["a","b","c"],"nodes":[{"host":"a","port":8000},{"host":"b","port":8001},{"host":"c","port":8002}]}
+index-in-each-own	gen	xs: [p, q]\ny: each($.xs, index(0))	{"xs":["p","q"],"y":[0,1]}
+index-in-each-over-a-map	gen	m: {a: 1, b: 2}\ny: each($.m, {k: key(2), i: index()})	{"m":{"a":1,"b":2},"y":[{"i":0,"k":"y"},{"i":1,"k":"y"}]}
+index-key-of-each	gen	xs: [p, q]\ny: each($.xs, {k: key(), i: index()})	{"xs":["p","q"],"y":[{"i":0,"k":"0"},{"i":1,"k":"1"}]}
+index-in-a-nested-each	gen	xs: [[p, q], [r]]\ny: each($.xs, each(_, [index(1), index(0), index(2)]))	{"xs":[["p","q"],["r"]],"y":[[[0,1,0],[1,1,0]],[[0,1,1]]]}
+index-in-each-two-up	errc	xs: [[p, q], [r]]\ny: each($.xs, each(_, index(2)))	index_not_position
+index-reverses-with-at	gen	xs: [p, q, r]\nback: each($.xs, at($.xs, sub(-1, index(0))))	{"back":["r","q","p"],"xs":["p","q","r"]}
+index-reverses-an-empty-list	gen	xs: []\nback: each($.xs, at($.xs, sub(-1, index(0))))	{"back":[],"xs":[]}
+index-in-pack	errc	y: pack([p, q], {i: index()})	index_not_position
+index-in-pack-own	errc	y: pack([p, q], index(0))	index_not_position
+index-in-pack-over-a-list-member	gen	y: pack({a: [p, q]}, each(_, index(0)))	{"y":{"a":[0,1]}}
+index-in-emit-body	gen	v: emit([7, 8], {match: any, body: [index(0)]})	{"v":[0,1]}
+index-in-emit-body-map	gen	v: emit([7, 8], {match: any, body: [{i: index()}]})	{"v":[{"i":0},{"i":1}]}
+# A filter's condition reads the position the member takes in the result.
+index-in-filter	gen	xs: [{a: 3}, {a: 1}, {a: 5}]\ny: filter($.xs, {a: above(index(1))})	{"xs":[{"a":3},{"a":1},{"a":5}],"y":[{"a":3},{"a":5}]}
+index-in-filter-own	gen	y: filter([5, 1, 1, 7], above(index(0)))	{"y":[5,7]}
+index-in-filter-the-result-position	gen	y: filter([0, 0, 2], index(0))	{"y":[0]}
+index-in-apply	gen	y: [apply([p, q], [index(1), _])]	{"y":[[0,["p","q"]]]}
+index-in-apply-own	gen	y: [a, apply(1, add(_, index(0)))]	{"y":["a",2]}
+index-in-apply-a-member	gen	y: [apply(1, {v: _, i: index()})]	{"y":[{"i":0,"v":1}]}
+index-in-apply-a-map-level	errc	y: apply([p, q], {first: index(0)})	index_not_position
+# A declaration's body waits for the use that places it, and a copy
+# reads its level where it stands.
+index-a-declaration-alone	gen	%T = index(0)\nx: [a, %T]	{"x":["a",1]}
+index-a-declaration-alone-at-a-key	errc	%T = index(0)\nx: {a: %T}	index_not_position
+index-a-declaration-placed	gen	%T = {i: index()}\nx: [%T, %T]	{"x":[{"i":0},{"i":1}]}
+index-a-declaration-of-a-call	gen	%T = add(1, index(0))\nx: [a, %T]	{"x":["a",2]}
+index-copied-element	gen	xs: [a, index(0)]\ny: $.xs	{"xs":["a",1],"y":["a",1]}
+index-copied-into-a-map	errc	xs: [a, {i: index()}]\ny: {b: $.xs.1}	index_not_position
+index-spread	gen	x: [&: {i: index()}] & [{}, {}]	{"x":[{"i":0},{"i":1}]}
+# A map a generator makes is a map, as a written one is: a key written in
+# digits in it is refused, and a filter's trial that refuses keeps nothing.
+index-a-numeral-key-in-each	errc	x: each([1], {"0": index(0)})	index_not_position
+index-a-numeral-key-in-a-nested-each	errc	x: each([1], each([2], {"0": index(0)}))	index_not_position
+index-a-numeral-key-in-apply	errc	x: [apply(1, {"0": index(0)})]	index_not_position
+index-a-numeral-key-in-pack	errc	x: pack([a], {"0": index(0)})	index_not_position
+index-a-numeral-key-pack-makes	errc	y: pack(["0", "1"], {i: index()}, _)	index_not_position
+index-a-numeral-key-in-emit	errc	x: emit([1], {match: any, body: [{"0": index(0)}]})	index_not_position
+index-a-numeral-key-filter-keeps-none	gen	x: filter({"0": {a: 1}}, {a: index(1)})	{"x":{}}
+index-a-position-filter-keeps	gen	x: filter([{a: 0}], {a: index(1)})	{"x":[{"a":0}]}
+index-a-list-in-each-under-a-numeral-key	gen	x: each([1], {"0": [index(0)]})	{"x":[{"0":[0]}]}
