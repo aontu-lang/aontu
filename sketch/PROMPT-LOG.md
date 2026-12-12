@@ -2938,6 +2938,7 @@ Two review findings on your C3 work, both to fix in /home/user/wt/c3 after `git 
 
 Address this before completing your current task.
 ````
+
 ## 2026-12-03 16:00:00 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
 
 ```text
@@ -3332,4 +3333,22 @@ The answers to the agent's questions, each question followed by the option chose
 ```text
 #1191: `aontu view` anchors inside a disjunction. With `a: *{x: {title: "Worker", n: 3}} | 1`, `view doc --at '$.a.x'` answers `no_path` in both engines, though `reaches` takes `$.a.x` as an endpoint and `view graph` draws that node. Should `--at`, `--steps` and `--sets` name a place through a default, and through the arms that hold it, as a node's field already reads?
 → Yes; doc tree as is (Recommended)
+```
+
+## 2026-12-02 17:39:38 UTC · Claude Code · session_01U3n7wTuupT8S9CjEkAbrpe
+
+```text
+fix the links
+```
+
+## 2026-12-12 17:29:52 UTC · Claude Code · session_01D35vdZHXqLyhAxgz7gtyjU
+
+```text
+Ask me
+```
+
+## 2026-12-12 17:39:05 UTC · Claude Code · session_01D35vdZHXqLyhAxgz7gtyjU
+
+```text
+Merge all three (Recommended)
 ```
