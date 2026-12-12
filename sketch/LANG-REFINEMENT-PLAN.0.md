@@ -2630,6 +2630,140 @@ generate `froot` joined to the segments, where `captureSpelling` now
 keeps `$.a`, and `landPaths` to count a filed path's climbs from
 `froot`.
 
+Progress on 2026-12-04, RP3, RP4 and RP5. RP3 is built in both
+engines. `captureSpelling` (`ts/src/val/PathFuncVal.ts`, `go/func.go`)
+spells a filed path as its scope, `froot` with the member in place of
+`&`, joined to the written segments, so `path($.a)` and every relation
+address that is a captured path generate the node's place in the
+output; `landPaths` (`ts/src/val/RefVal.ts`, `go/ref.go`) reads a
+filed path in a relation's template as it reads an absolute one, which
+answers as before, since a filed path writes no climb. A string literal
+that `path` captures in an included file, `path("$.a")`, becomes the
+`$` path it spells when the file is read (`fileDepths` in
+`ts/src/lang.ts`, `aonProcessor` in `go/source.go`), so it is the
+capture `path($.a)` there too, as the reference says. Rows:
+`test/spec/root-addresses.tsv`, 24 rows, every answer the two engines
+agree on: `relate() & path($.a)` at the top, under a key, beside an
+entry `a`, under nested keys, its canon and its `rel_unresolved`; each
+form of a capture (`$`, `.`, `..`, `$$` and text); a template with two
+members, a copy out of a member, copies the file takes at the
+template's stage, a template copied from a member and a template in a
+template; a
+relation map of paths with a relative path beside it and its edges;
+`acyclic()` and `inverse()` with a `gen("key")` form, the edges and a
+`reaches`; a `$$` address; a `pack` template; and a path in a
+relation's template, under a key and at two members. Row `rp-capture`
+of `test/spec/root-paths.tsv` moves from `"$.a"` to `"$.v.a"`. The probe
+the RP1 note raised, a copy taken at a template's stage, agrees in both:
+`$.b` and `.b` copied inside the included file, a copy out of a member,
+a template copied from a member and a template in a template each name
+the right member. No `def-*.tsv` row moved.
+RP4: `aontu vet` reports each `$` path of a file that the run includes
+below the top, schema or data, at severity `warning` with the `compat`
+code `file_root_path` (`filedFindings` in `ts/src/vet.ts`,
+`filedPaths` in `go/vet.go`), its errcodes row appended; five vet rows
+at the end of `test/spec/root-paths.tsv` hold both ports to it, and
+both runners now write a vet site in a fixture as `__FIXTURES__`. The
+bundled models include nothing under a key, so none moved; use case
+11's `service.aontu` comment no longer claims a nested import cannot
+read its own `$` paths, and its archive pin, the lockfile, the
+manifest golden and the README moved with the bytes, the use case's
+check passing whole. Use case 01 is the one RP3 moved: its
+`candidate-badref.aontu` lands under `candidate`, and its address
+`path($.catalog...)` now generated `$.candidate.catalog...`, refused by
+the catalog-address pattern before `relate()` could answer; it spells
+`$$` now, and every use case passes. The record rows of the table above say the ADRs
+are retired. RP5: the reference's paths table points at the root of a
+file, which gains the address rule with a run example and the lint,
+the include section and the first-class paths section say the same,
+and the guide for CUE users maps CUE's reference to `$` and `$$`.
+
+Choices settled in the building, each with the recommendation taken:
+
+- **A relative capture keeps its spelling.** `path(.a)` and
+  `path(..auth)` in an included file name their node from where they
+  stand in the output already; making them absolute would change what a
+  relative address means.
+- **A literal text address is the capture it spells; a computed one is
+  read from the global root.** A computed string, `path("$." + k)`,
+  carries no file, so it reads as it does in the entry document.
+- **The lint lives in `vet`.** It needs the run's includes, which
+  `fmt --lint` never reads, and a warning on every bare run would stay
+  after the file is moved. The language servers carry no diagnostic for
+  it: the path is in another file than the one open.
+- **The canon of a filed reference still prints `$`.** A template's
+  residue in canon, `{&: {q: relate({kind: $.kind})}}`, reads back as
+  the entry document's root; the definition's side or a later task
+  decides whether canon writes the global address.
+
+The definition's side of RP3 will need a captured `$` path and a
+relation's address in a source to generate the landing joined to the
+segments, a template's member in place of its marker, and a literal
+text address read as the capture it spells.
+
+
+Progress on 2026-12-04, RP2. A file is whole where it lands, in both
+engines and the reference; the definition's side is the companion task.
+The include processor marks the map an included file declares its names
+in (`FILE_ROOTS` in `ts/src/lang.ts`, `fileRoot` on `MapVal` and
+`markFileRoot` in `go/source.go`), and a map that splices a file at its
+own top is marked with it. At the end of the whole parse, before
+`rootPaths` places the `$` paths, `landNames` (both ports) takes each
+marked map that landed below the top, deepest first: each name it
+declares, its own and those its heads and value prefixes brought up, is
+renamed for the landing (the file's scoped key, then the landing path),
+every alias reference below the landing that names it takes the new
+key, and the declaration moves to the document root, where the alias
+machinery already reads it. The `$` paths in a moved body are placed at
+the file's landing first, so one file at two keys holds two bodies. An
+`export` of a landed file is spent at the parse and dropped there. Go's
+`import_not_exported` refusal now carries the file of the head, which
+it lost under a key. Rows: `test/spec/root-paths.tsv` from `rn-842` on,
+28 rows, every answer the two engines agree on: #842's three files
+verbatim (`test/spec/files/rootnames/`), the head's file under a key,
+nested, twice, in a list, spliced into a map, a head under a key in a
+landed file, a value prefix, a wrapped root, a template with two
+members and a conflict in one, one name in two files, the entry's name
+and a file's name not reaching each other, a missing export, a `$` path
+in a body at two landings and in a template, a root list, a frame, and
+a `refs` row. `alias.tsv`'s include-under-key rows now answer the
+file's value. The `alias_not_toplevel` hint drops its sentence on
+includes, in both ports.
+
+Choices settled in the building:
+
+- **Names are a landing's, not only a file's.** The same file at two
+  keys declares two sets of names, so a `$` path in a body reads each
+  landing. Recommended: keep.
+- **A template's landing has one set of names for all its members.** The
+  declaration sits at the root once; each member reads it. A `$` path in
+  such a body has no one landing and is refused with `no_path` at the
+  declaration (row `rn-body-template`), where the plan's "each member
+  reads its own instance" would read it per member. Recommended: keep
+  the refusal until bodies are read at each use, which the copies
+  workstream builds.
+- **A map that splices a file is that file's landing.** `s: {
+  @"./f.aontu" }` reads `f.aontu`'s names in `s`; a declaration the
+  including file writes beside the splice in the same map is read there
+  too, where a nested declaration alone is still `alias_not_toplevel`.
+  Recommended: rule whether such a declaration is refused; both engines
+  accept it today.
+- **No leak either way, before or after.** The entry document's `%A`
+  does not reach a file's `%A`, nor the reverse; both engines kept
+  that already, by the file-scoped key.
+- **A root list keeps the old answers.** With no root map there is no
+  home for the names: `[@"./one.aontu"]` is `alias_not_toplevel` in
+  both, and `[@"./c.aontu"]` (a head) is still `no_path` in TypeScript
+  and `alias_not_toplevel` in Go, with Go framing the entry and
+  TypeScript the file, as before. Recommended: a follow-up with #518.
+- **`def-path.tsv` rows lu0 to lu15, lu24 to lu32 and lu42 to lu50**
+  now answer `valid` or `incomplete` in both engines where the
+  definition reads `error` (lu15: `incomplete` where it reads `valid`),
+  since `Decls.readLoad` still reads a load below the root of a source
+  that declares a name as a conflict. The definition's side of RP2
+  moves `Decls.readLoad` to read such a load whole, with the source's
+  names under the landing, and these rows with it.
+
 ## Part 9: language versions
 
 [#881](https://github.com/aontu-lang/aontu/issues/881) asks that each
@@ -2700,6 +2834,70 @@ that [#340](https://github.com/aontu-lang/aontu/issues/340) asks for.
     as the issue first puts it, inferred its version from the oldest
     retired form it holds, as the issue suggests, or read it as the
     engine's own version, as CUE reads a file outside a module.
+
+Four questions followed, put to the maintainer on 2026-12-05 before
+LV1 was built, and ruled the same day in one question dialog.
+
+118. **The version's spelling.** Ruled: the minor release, `"0.77"`.
+    The language changes only at a minor release, so a file names its
+    major and minor, and a full release, `"0.77.3"`, is refused with a
+    hint to write `"0.77"`. The others accepted either form, read as
+    its minor, or the full release, compared in full.
+119. **The codes.** Ruled: `version_newer`, for a file whose version
+    is newer than the engine's, its message naming both, and
+    `version_form`, for an annotation not of the form
+    `{ version: "x.y" }`. The others were one code, `version`, or two
+    named after the declaration, `aontu_version` and `aontu_form`.
+120. **What `%aontu` is.** Ruled: a declaration the engine also
+    reads. A reference reads the map, and other fields are allowed and
+    ignored. The question said two files of different versions spliced
+    into one map would clash; they don't, since each file reads its own
+    declarations, as two spliced files that both declare `%A` already
+    do in both engines. The recommendation was the annotation alone,
+    read before evaluation, applying only to its own file and refused
+    anywhere else.
+121. **A version older than the baseline.** Ruled: read as the
+    baseline, as a file with no annotation is. The recommendation was
+    to refuse it, since annotations begin at the baseline.
+
+Progress on 2026-12-09, LV1. Built in both engines by rulings 37 and
+118 to 121: each file, the entry and every file it includes, is read by
+its own `%aontu` as the parse meets it (`readAnnotation` in
+`ts/src/lang.ts` and `go/lang.go`, `annotationRefusal` and
+`versionRefusal` in `ts/src/langversion.ts` and `go/langversion.go`),
+the engine's language being the major and minor of `VERSION`. A newer
+version is `version_newer`, naming both, and an annotation not of the
+form, a full release among them, `version_form`, both of class `parse`
+and framed at what is wrong; a file with none, or an older one, reads
+as 0.76, and nothing about a value changes, the table being LV2's.
+Rows in `test/spec/version.tsv`, with fixtures in
+`test/spec/files/version/` and the runners' placeholders `__LANG__`
+and `__LANG_NEXT__`, so no row depends on the engine's own version.
+The handover lists the choices as questions for the maintainer, and
+two rulings LV2 and ST1 wait on.
+Rulings 122 and 123, under "The rulings after LV1", settle both: the
+baseline is 0.77, and ST1 moves `VERSION` to 0.77.0.
+Ruling 129, under "The rulings after ST1", closes LV2 by ruling 122
+and has LV3 to LV5 built now, against the empty table.
+
+Progress on 2026-12-10, LV3 to LV5. Built in both engines by ruling
+129. `aontu upgrade [-w|-l|--check|-d] <file>...` gives each `%aontu`
+a file declares the engine's version, inside the quotes it was written
+in, keeping the map's other fields, and gives a file that declares
+none `%aontu = version: "0.77"` on a line of its own after the comment
+block that opens it, or as the first entry of a file that is one map
+in braces (`upgrade` in `ts/src/upgrade.ts`, `(*Aontu).Upgrade` in
+`go/upgrade.go`). A newer file is refused as `version_newer`, a
+malformed declaration as `version_form`, and a file whose top level
+is not a map with the new code `version_place`; includes are not
+followed, and with LV2's table empty the rewriting of forms is the
+identity. The verb's options and exit codes are `fmt`'s, less
+`--trust`, `--var` and `--format`. Rows in `test/spec/upgrade.tsv`,
+under the modes `upgrade` and `upgrade-refuse`. LV4's rule is
+`docs/contributing/language-changes.md`, its boundary confirmed by
+ruling 130; LV5 is the reference's section on `%aontu`,
+`docs/how-to/upgrade-a-file.md` and the row of the guide for CUE
+users. The handover lists the other choices settled in the building.
 
 ## Part 10: more scalar types
 
@@ -2785,6 +2983,73 @@ before ST1:
 value meets a string constraint, and
 [#756](https://github.com/aontu-lang/aontu/issues/756), how one meets
 `join`.
+
+Progress on 2026-12-09. Both issues are fixed in both ports, and LV1
+is built, so ST1 waits only on the ruling the handover asks for. #474
+by decision 23 of the definition's
+design note: a string constraint or a trial met with a path value
+holds of each address the value admits, held on the value
+(`heldBy` in `ts/src/val/PathVal.ts` and `go/scalar.go`, `holdOn` in
+`ts/src/val/ConstraintVal.ts` and `go/constraint.go`) until it
+generates, a refused address generating nothing, so a schema refused
+`constraint` before reads `incomplete`; rows `spell-*`, `canon-spell-*`
+and `vet-spell-*` of `test/spec/path.tsv`, and the definition's ks14 on
+of `test/spec/def-gen.tsv` and ks9 on of `test/spec/def-verdict.tsv`.
+A held value has no text until it generates, so `+` and `join` wait on
+it, as the definition's meet has none. #756 in Go's `join`, which reads
+a path value as `+` does (`joinTextOf` in `go/agg.go`); rows
+`join-path-*` of `test/spec/gen-join.tsv` and `plus-path-exact` of
+`test/spec/plus.tsv`. The definition's `join` still waits on an address
+in its bag, a gap recorded in `spec/README.md`. The handover lists the
+choices as questions for the maintainer.
+By ruling 123 ST1 moves `VERSION` to 0.77.0, and by ruling 122 every
+file reads as 0.77 or newer, so the bare word is the kind in every
+file.
+
+Progress on 2026-12-10, ST1 and ST3. Built in both engines and the
+definition. Both engines hold one registry of scalar types, an entry
+each of name, grammar, canon and order (`ts/src/scalartype.ts`,
+`go/scalartype.go`), and `semver` is its first entry, read by
+`grammar/format/semver.abnf`. The call makes the value and refuses
+text its grammar refuses as `scalar_text`; the bare word is the kind
+in every file; no string becomes a value; a value generates its
+canonical text; two values are equal by their whole text and ordered
+by precedence, the build taking no part in the order. Rows in
+`test/spec/semver.tsv`, which both engines answer alike. `VERSION`
+is 0.77.0 by ruling 123. The definition's side is decision 137 of its
+design note, `spec/Aontu/ScalarTypes.lean`, with 866 generated rows
+across the `def-*` fragments that both engines answer as it does.
+Ruling 128 takes a string's output options away from a scalar type,
+as the definition has it already; the engines follow it next. The
+choices settled in the building are listed in the handover under
+"ST1 and ST3, as built".
+Ruling 128 is built in both engines: every type of the registry takes
+one family of output options, `Typed` in the bundled model
+`aontu:gen`, which holds `custom` alone (`genFamily` in
+`ts/src/genrec.ts` and `go/genrec.go`), so a type the registry gains
+later takes it too.
+
+Progress on 2026-12-10, ST2. `date`, `time`, `datetime` and
+`duration` are built in both engines, entries of the registry read by
+the RFC 3339 grammars under `grammar/format/`. An entry's canon may
+now refuse, with the reason `scalar_text` carries, and an entry may
+hold a partial order beside its total one. A time and a datetime are
+written as their instant in UTC, with `Z`, a fraction without its
+trailing zeros and the leap second kept; a duration is XML Schema's
+pair of months and seconds, so `PT60M` is `PT1H` and `P1W` is `P7D`,
+while `P1M` and `P30D` are two values. Durations are ordered
+pointwise, one at most another when it is no longer from the start of
+any month, counted over the 400-year cycle, and totally by the mean
+length; a bound admits only what the order places inside it, a meet
+keeps every bound on a side that no placed bound is tighter than, and
+`sort`, `least` and `greatest` refuse a pair the order can't place.
+`format()` reads the same grammars under JSON Schema's names, and the
+JSON Schema export writes them. Rows in `test/spec/date.tsv`,
+`time.tsv`, `datetime.tsv` and `duration.tsv`, 572 in all. Rulings
+131 to 133 confirm the instant, the months and seconds, and the order.
+The definition's side follows, from the engines' account of what it
+must model. The handover lists the other choices settled in the
+building.
 
 ### Questions for the ruling on part 10
 
@@ -3288,6 +3553,276 @@ and ruled the same day in two rounds of question dialogs.
 105. **The language servers' site range of a reference**, the `$`
     character alone. Ruled: kept, as pinned.
 
+## The rulings after part 8
+
+Put to the maintainer on 2026-12-04, from the questions part 8's build
+and the definition's probes left (the handover's questions 85 to 110
+and its findings 16 to 20), and ruled the same day in one question
+dialog. Each ruling names the handover question it answers.
+
+106. **Root lists that include a declaring file** (question 105).
+    `[@"./one.aontu"]` was `alias_not_toplevel` in both engines with
+    different frames, and a file with a destructure head in a root list
+    `no_path` in TypeScript and `alias_not_toplevel` in Go. Ruled:
+    settled now, with #518: both engines refuse `alias_not_toplevel`,
+    framed at the entry document's list, with rows.
+107. **A `$` path in a declaration body of a file used as a spread's
+    template** (question 106). The engines refused it `no_path` at the
+    declaration, the stopgap of question 103, where the definition
+    reads each member's own landing (decision 131). Ruled: per-member
+    reading; the engines move, with rows.
+108. **An unused declaration body whose `$` path names nothing**
+    (question 107). The engines refuse it `no_path`, in a landed file
+    and in the entry document alike; the definition did not read a body
+    nothing uses. Ruled: follow the engines; the definition checks each
+    body once at its landing.
+109. **Where a name a destructure takes below its file's top reads `$`**
+    (question 108). Ruled: the taking file's root, as decision 131 has
+    it; confirmed.
+110. **Canon prints a filed reference as `$`** (question 100), so a
+    template residue in canon such as `relate({kind: $.kind})` reads
+    back as the entry document's root. Ruled: keep `$`.
+111. **What the definition cannot yet express** (questions 109 and
+    110): the splice host `s: { %A = 5, @"./f.aontu" }`, a `$..a`
+    address, and the global address forms `path($$.a)` and
+    `path("$.a")`. Ruled: a later phase.
+112. **The choices settled in the building of part 8** (questions 85 to
+    89, 94, 97 to 99, 103 and 104). Ruled: confirmed as built, question
+    103 as the stopgap ruling 107 replaces.
+113. **The findings of part 8** (findings 16, 17 and 19, and the absent
+    `why` row for a filed path, questions 92 and 101). Ruled: fixed in
+    the next engine change.
+
+Progress on 2026-12-04. Rulings 106 to 108 and 113 are built in both
+engines and the definition. Ruling 107 in the reference value
+(`memberShort`, `find` and `scope` of `ts/src/val/RefVal.ts` and
+`go/ref.go`): a `$` path of a template's file that stands at no member
+waits, and the copy a name's use takes reads again at the member; rows
+`rn-body-template*` of `test/spec/root-paths.tsv`. Ruling 106 in
+`listedNames` (`ts/src/lang.ts`, `go/source.go`), which refuses a root
+list before the names land; rows `rn-root-list*`. Ruling 113: the list
+element parses alike (`headBelowTop` in both ports, the spread
+alternative without the pair-key depth; rows in `test/spec/alias.tsv`
+and `test/spec/spread-list.tsv`), the included file's frame shows the
+file's lines through the API (`includedTexts` in `ts/src/aontu.ts`;
+rows `ff-*`), both runners write the fixtures directory as
+`__FIXTURES__` in a `why` report (rows `why-filed-*`), and the
+playground bundle is rebuilt. Ruling 108 in the definition
+(`Decls.landingChecks` in `spec/Aontu/Paths.lean`, decision 135; rows
+wf66 to wf86), and the rows of ruling 107 (wf87 to wf116), which both
+engines answer. The choices settled in the building are listed in the
+handover under "The rulings after part 8, as built", each a question
+for the maintainer; one is open: an unused body whose `$` names nothing
+in a file used only as a spread's template is no error in both engines
+and the definition today, where the definition's builder recommends
+reading it at each member as ruling 107 reads a used body.
+
+Put to the maintainer on 2026-12-05, from the choices the building of
+rulings 106 to 113 settled (the handover's questions 111 to 118), and
+ruled the same day in one question dialog.
+
+114. **The choices settled in the building of rulings 106 to 113**
+    (questions 111, 112, 114, 115 and 116): a template member that
+    lacks the key a body reads is `no_path` at the member's own field,
+    framed at the `$` path in the file; the hoisted declaration, at no
+    member, is never reported, a template with no members answering
+    `{}`; a destructure as a list element is refused under the first
+    name it takes, the wildcard under its own spelling, framed at the
+    head; a file under a map in a root list is refused at that map's
+    element; Go's order of a map's names, its own after a splice's, is
+    fixed rather than registered. Ruled: confirmed as built.
+115. **How "stands at no member" is carried** (question 113): the
+    place's first segment being a name a landing hoisted, spelled with
+    the landed separator, a structural signal rather than a dedicated
+    mark on the reference. Ruled: keep the structural signal.
+116. **An unused declaration body whose `$` path names nothing, in a
+    file used only as a spread's template or a call's argument**
+    (question 117). Such a body is read at no landing, so it is no
+    error in both engines and the definition today. Ruled: read at
+    each member, as ruling 107 reads a used body, so a member lacking
+    the key is `no_path` and a template with no members raises no
+    error; both engines and the definition move, with rows.
+117. **The canon of a captured address's conjunct in `model why`**
+    (question 118, the handover's finding 21): `path(path($.a))` in
+    both engines, in the entry document as in a file. Ruled: fixed in
+    both ports, the row `why-filed-capture` moving with it.
+
+Progress on 2026-12-05. Rulings 114 to 117 are built in both engines
+and the definition. Ruling 116 in `landNames` (`ts/src/lang.ts`,
+`go/source.go`): where a template's file lands, a declaration nothing
+in the file uses is held at each member as a use under a check key
+(`checkKey` of `ts/src/aliasname.ts` and `go/source.go`, which
+`declaredKeys` and `declaredName` skip), so a member lacking the key
+is `no_path` at the declaration's name below the member, `$.t.m.%U`,
+framed at the `$` path in the file, and a template with no members
+raises nothing; rows `rn-body-unused*` of `test/spec/root-paths.tsv`.
+Ruling 117 in the path value (`captured` of
+`ts/src/val/PathFuncVal.ts` and `go/func.go`): a call that captured a
+written address has that address as its canon, so `model why` prints
+`path($.a)` once; rows `why-filed-capture` and `why-entry-capture` of
+`test/spec/why.tsv`. Ruling 116 in the definition (`Val.unlanded` and
+`Decls.landedReads` in `spec/Aontu/Paths.lean`; decision 136, which
+also records ruling 115; decision 135 amended; decision 131 confirmed
+by ruling 114): a plain load at no place of the tree is met with a
+reader for each body of a name the file declares, an optional member
+under a name nothing writes, read at each member or element where the
+file lands; rows wf117 to wf152 of `test/spec/def-path.tsv`, which
+both engines answer. Rulings 114 and 115 confirm what was built. The
+choices settled in the building are listed in the handover under
+"Rulings 114 to 117, as built", each a question for the maintainer.
+
+## The rulings after LV1
+
+Put to the maintainer on 2026-12-09, from item 6 of the handover's
+"What waits on the maintainer" and its findings 22 to 24, and ruled
+the same day in one question dialog.
+
+122. **The baseline** (item 6, for LV2). Ruled: the language of the
+    release that first ships annotations, 0.77, where ruling 37 read
+    0.76. A file with no annotation, or an older one (ruling 121),
+    reads as 0.77, and LV2's table starts with the changes of 0.78,
+    never translating back to 0.76.3. The other choice kept ruling 37
+    as written, the table translating back each change since 0.76.3,
+    #474's among them. Three things follow. Neither engine names the
+    baseline: a file with none, or an older one, reads as the engine's
+    own language, 0.77 once ruling 123 moves `VERSION`. The table is
+    empty until a change of meaning after 0.77, so its reading lands
+    with its first entry, under LV4's rule, a reading with no entry
+    being code no test reaches. And the kinds come with 0.77, so
+    ruling 32's bare word that stays a string in an older file stays
+    one in no file, and ruling 51's quoted name holds in every file.
+123. **The version of main** (item 6, for ST1). Ruled: ST1, the first
+    change that gives 0.77 a meaning, moves `VERSION` on main to
+    0.77.0, so a build of main reads a file naming 0.77 from then on,
+    and the release ships as 0.77.x. The other choice kept `VERSION`
+    at 0.76.0 until the release, a build of main also reading the next
+    minor as its own until the release step took that away.
+124. **The canon of `+`** (finding 24). Ruled: fixed, the hash
+    changing. An operand of `+` whose canon has an operator binding
+    looser than `+` is written in parentheses, in both engines with
+    shared rows, so only a document whose canon was ambiguous gets a
+    new canon and hash. The other choice left it, filed as an issue.
+125. **Findings 22 and 23.** Ruled: both fixed. The two engines frame
+    finding 22's held link at one site, with a shared row, and the two
+    language servers send one coded diagnostic at a parse refusal's
+    site, with tests in both. The other choice filed them as issues.
+
+## The rulings after ST1
+
+Put to the maintainer on 2026-12-09, from the handover's findings 25
+to 32 and the questions that ST1's engines and part 9 left, and ruled
+on 2026-12-10 in one question dialog.
+
+126. **Findings 25 to 29.** Ruled: all five fixed, in both engines
+    with shared rows. A view label reads the constraint a path value
+    holds, so an address the constraint refuses labels its node as
+    unresolved (25); TypeScript's `file()` takes a string name only, as
+    Go does (26); a default's canon groups an operand of a looser
+    operator, as ruling 124 does for `+`, so only a document whose
+    canon was ambiguous gets a new canon and hash (27); Go writes a
+    meet inside a `+` operand flattened and ordered, as TypeScript
+    does (28); and a rider inside a `+` operand is written once (29).
+    The other choices left 27, so that no hash changed, or filed all
+    five as issues.
+127. **The older defects of findings 30 to 32.** Ruled: all twelve
+    fixed. The nine differences between the engines answer alike in
+    both, with shared rows; a chain of colons past the nesting budget
+    is `max_depth` in both; `x: }` is framed at the `}`; a lone default
+    path value records its loss in the JSON Schema export, as a scalar
+    type's does; and `docs/trust.md` names the format reader's step
+    bound. The other choices fixed the nine differences alone, or filed
+    all twelve as issues.
+128. **A scalar type's output options** (decision 138 of the
+    definition). Ruled: none. A scalar type takes none of a string's
+    options, a family of its own as `path` has, so
+    `semver("1.0.0-rc.1") & gen({case: "upper"})` is `gen_option`, and
+    a value always writes its canonical text, as the definition has it.
+    The other choice kept a string's options for a scalar type's text.
+129. **The rest of part 9.** Ruled: LV3 to LV5 are built now. LV2
+    closes by ruling 122, its reading landing with the table's first
+    entry under LV4's rule. LV3's command writes the engine's version
+    into a file's `%aontu`, with a check mode for CI, its rewriting of
+    forms landing with the table's first entry; LV4's rule goes into the
+    contributor docs; and LV5 writes the reference's section on
+    versions, a how-to on upgrading a file and the row of the guide for
+    CUE users. The other choice deferred part 9 to the first change of
+    meaning after 0.77.
+
+Progress on 2026-12-10. Rulings 126, 128 and 129 are built in both
+engines: findings 25 to 29 as the handover records under each, and
+ruling 128 and LV3 to LV5 as the progress notes of parts 9 and 10
+say. Ruling 127 is built in both engines too (#1236), as the handover
+records under findings 30 to 32: the nine differences answer alike,
+a value nested past the depth budget is `max_depth` before it
+evaluates, and an elided value is framed where its value was due.
+
+## The rulings after LV3 and ST2
+
+Put to the maintainer on 2026-12-10, from the choices that LV3 to LV5
+and ST2 settled in the building, and ruled the same day in one
+question dialog. The other choices those builds settled are listed in
+the handover.
+
+130. **LV4's boundary.** Ruled: an engine fixed to answer as the
+    definition already says is a defect fix, landing with rows and a
+    line in the changelog but no entry in the table and no change of
+    version; `VERSION` moves with the first change that gives a minor
+    release a meaning. The other choice gave every fix that changes an
+    answer an entry, so a file stating an older version kept a
+    defective answer.
+131. **An offset in a time or a datetime** (ST2). Ruled: a value is
+    its instant in UTC, so `datetime("2024-03-01T00:30:00+01:00")` is
+    `datetime("2024-02-29T23:30:00Z")`, two spellings of one instant
+    are one value, and equality, the bounds and `sort` agree; an
+    instant whose date in UTC leaves the years 0000 to 9999 is
+    `scalar_text`. The other choice kept the offset as written, so two
+    spellings of one instant were unequal values.
+132. **What a duration is** (ST2). Ruled: XML Schema 1.1's months and
+    seconds, a year being twelve months and a day 24 hours, so `PT60M`
+    is `PT1H`, `P1W` is `P7D` and `P1D` is `PT24H`, while `P1M` and
+    `P30D` are two values; the canonical text has no weeks, and zero
+    is `PT0S`. The other choice kept days a third count, so `P1D` and
+    `PT24H` were unequal and unordered.
+133. **The order of durations** (ST2). Ruled: one duration is at most
+    another when it is no longer from the start of any month, counted
+    exactly over the 400-year cycle, so `min(duration("P28D"))` admits
+    `P1M`, and `P1M` is unordered with `P29D` and `P30D`; a bound
+    admits only what the order places inside it, and `sort` refuses two
+    values it can't place. The other choice compared from XML Schema's
+    four fixed starts, leaving `P28D` and `P1M` unordered.
+
+## The rulings after ruling 127, ST4 and ST5
+
+Put to the maintainer on 2026-12-10, from finding 37 of the handover
+and the choices that ST4 and ST5 settled in the building, and ruled
+the same day in one question dialog. The other choices those builds
+settled are listed in the handover.
+
+134. **A refusal inside a loaded document, in a language server.**
+    Ruled: both servers place it at the include that loaded the
+    document, and its message names the loaded file with its line and
+    column. The other choices kept the loaded file's coordinates on the
+    open document, read by row and column in both, or published the
+    refusal for the loaded file alone.
+135. **The order of `uri` and `email`** (ST4). Ruled: by their
+    canonical text's code points, as strings order, so the bounds,
+    `sort`, `least` and `greatest` take them; the order is total and
+    means nothing beyond the text. The other choice refused a bound on
+    either, and a `sort` of them, as for a path.
+136. **`+` and `join` of a `bytes` value** (ST5). Ruled: as for every
+    scalar type, they read the value's canonical text, padded base64,
+    so `bytes("aGk=") + bytes("aGk=")` is the string `"aGk=aGk="`; a
+    concatenation of byte sequences would be a function of its own.
+    The other choices refused the value, or joined the bytes.
+137. **The canonical text of a `uri`** (ST4). Ruled: the normalisation
+    RFC 3986 bases on syntax alone, section 6.2.2, for every scheme:
+    the scheme and host in lower case, percent-encoding in upper case,
+    a percent-encoded unreserved character decoded, and dot segments
+    removed, so `uri("HTTP://Example.com/a/../%7euser")` is
+    `uri("http://example.com/~user")`. No rule of a scheme's own, so a
+    default port stays. The other choices kept the text as written, or
+    added each scheme's own rules from a table of schemes.
+
 ## Where the plan meets the decision records
 
 On 2026-11-24 the owner asked that every decision record be confirmed
@@ -3320,8 +3855,8 @@ is built.
 
 | Record | Task | What changes |
 |---|---|---|
-| ADR-014, ADR-015, ADR-016 | RP1 to RP3 | `$` becomes the root of its own file and `$$` the global root, and a captured path written in an included file generates the address of its node in the output. ADR-014 reads `$` from the document root, and ADR-015 has a path keep its spelling and generate that. |
-| ADR-029 | RP4 | A bundled model could be included under a key. The ADR lands everything an `aontu:` model defines under the one root key `aontu`. |
+| ADR-014, ADR-015, ADR-016, retired | RP1 to RP3 | `$` becomes the root of its own file and `$$` the global root, and a captured path written in an included file generates the address of its node in the output. The records are retired: `ADR.md` holds only the fundamentals, and these exist only in history, at commit ae76d1f5. Nothing in `ADR.md` is amended; the change is recorded in the changelog and in the language reference. |
+| ADR-029, retired | RP4 | A bundled model could be included under a key. The record is retired as the three above are, so nothing in `ADR.md` is amended; the change and its lint are recorded in the changelog and in the language reference and the error reference. |
 | ADR-034 | ruling 40 | `maybe(v, fallback)` gives `maybe` a second argument. The ADR declares `maybe(v) : any` and sets a `default(v, d)` aside. |
 | ADR-033 | ST3 | `semver` becomes a scalar type made by a call. The ADR has `Semver` use the pair and stay a list. |
 | ADR-012 | ruling D of [IO-FORMATS.0.md](IO-FORMATS.0.md) | CSV is read through an include. The ADR keeps `.csv` out because the two ports' CSV readers disagree, so the task shows that they agree first. |

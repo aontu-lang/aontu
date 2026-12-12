@@ -42,10 +42,12 @@ type RestAtom = {
     covers: any[];
 };
 type ConstraintState = {
-    domain?: 'number' | 'string';
+    domain?: Domain;
     kind?: any;
     lo?: Bound;
     hi?: Bound;
+    los?: Bound[];
+    his?: Bound[];
     neqs: any[];
     mults?: any[];
     res: ReAtom[];
@@ -66,13 +68,22 @@ type ConstraintState = {
     sites?: Map<any, Site>;
 };
 declare function normaliseRe(src: string): [string, string];
+type Domain = string;
+declare function sideBounds(s: {
+    lo?: Bound;
+    hi?: Bound;
+    los?: Bound[];
+    his?: Bound[];
+}, lower: boolean): Bound[];
 declare class ConstraintVal extends FeatureVal {
     isConstraint: boolean;
     cjo: number;
-    domain?: 'number' | 'string';
+    domain?: Domain;
     kind?: any;
     lo?: Bound;
     hi?: Bound;
+    los?: Bound[];
+    his?: Bound[];
     neqs: any[];
     mults: any[];
     res: ReAtom[];
@@ -104,6 +115,10 @@ declare class ConstraintVal extends FeatureVal {
     unify(peer: Val, ctx: AontuContext): Val;
     private settle;
     private admit;
+    private check;
+    private holdOn;
+    meetHeld(peer: ConstraintVal, ctx: AontuContext): Val;
+    refusalOf(peer: any, ctx?: AontuContext): any;
     private checkRests;
     private checkMusts;
     private mustFails;
@@ -181,4 +196,4 @@ declare function pendingNof(pending?: {
 declare class UniqueConstraintVal extends ConstraintVal {
     constructor(spec: ValSpec, ctx?: AontuContext);
 }
-export { normaliseRe, nofCounts, pendingNof, readsPlace, constraintSubsumesConstraint, constraintSubsumesKind, constraintAdmitsScalar, constraintAdmitsSize, ConstraintVal, MinConstraintVal, MaxConstraintVal, AboveConstraintVal, BelowConstraintVal, NeqConstraintVal, MulofConstraintVal, ReConstraintVal, FormatConstraintVal, LenConstraintVal, UniqueConstraintVal, MustConstraintVal, NofConstraintVal, WhenConstraintVal, ContainsConstraintVal, RestConstraintVal, };
+export { normaliseRe, nofCounts, pendingNof, readsPlace, sideBounds, constraintSubsumesConstraint, constraintSubsumesKind, constraintAdmitsScalar, constraintAdmitsSize, ConstraintVal, MinConstraintVal, MaxConstraintVal, AboveConstraintVal, BelowConstraintVal, NeqConstraintVal, MulofConstraintVal, ReConstraintVal, FormatConstraintVal, LenConstraintVal, UniqueConstraintVal, MustConstraintVal, NofConstraintVal, WhenConstraintVal, ContainsConstraintVal, RestConstraintVal, };

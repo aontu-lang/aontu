@@ -24,7 +24,7 @@ import { NilVal } from './NilVal'
 import { FeatureVal } from './FeatureVal'
 import { ExpectVal } from './ExpectVal'
 import { cmpCodePoint } from '../keyorder'
-import { aliasBareName, EXPORT_DECL_NAME } from '../aliasname'
+import { declaredName, EXPORT_DECL_NAME } from '../aliasname'
 import { genWriteBag, genWrites } from './genwrite'
 
 
@@ -193,7 +193,7 @@ abstract class BagVal extends FeatureVal {
         put(cval)
       }
 
-      else if (bagGenable(child)) {
+      else if (bagGenable(child) && !heldRefuses(child, ctx)) {
         const cctx = optional ? ctx.clone({ err: [], collect: true }) : ctx
 
         let cval = child.gen(towardAt(this, cctx, p, out, at))
@@ -326,8 +326,8 @@ export function templateDeclares(bag: any): Val | undefined {
   if (true !== t?.isMap) {
     return undefined
   }
-  const named = 0 < t.aliasKeys.length ? aliasBareName(t.aliasKeys[0]) :
-    0 < (t.exportKeys ?? []).length ? EXPORT_DECL_NAME : undefined
+  const named = declaredName(t.aliasKeys) ??
+    (0 < (t.exportKeys ?? []).length ? EXPORT_DECL_NAME : undefined)
   if (undefined === named) {
     return undefined
   }
@@ -354,6 +354,13 @@ export function sizingResidue(v: any): { con: any, bag: any } | undefined {
   return undefined !== con && (true === bag?.isMap || true === bag?.isList) ?
     { con, bag } : undefined
 }
+
+// A path value whose held residual refuses its address waits, as a kind does.
+function heldRefuses(child: any, ctx: any): boolean {
+  const refused = child.heldBy?.refusalOf(child, ctx)
+  return undefined !== refused && 'trial_budget' !== refused.why
+}
+
 
 export function bagGenable(child: any): boolean {
   // The recursive residual carries its own generation refusal

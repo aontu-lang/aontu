@@ -74,6 +74,7 @@ Usage: aontu [options] [file]
        aontu agentsmd [--write <AGENTS.md>] [--depth <n>] <file>
        aontu fmt [-w|-l|--check|-d|--lint] [--marker <token>]
                  [--profile <file>] <file>...
+       aontu upgrade [-w|-l|--check|-d] <file>...
        aontu help [topic] [--format text|json]
        aontu explain <code> | --list [--format text|json]
        aontu init [dir]
@@ -94,9 +95,10 @@ admits), its shorthand `--include-root <dir>`, and
 `--text-ext <ext>[,<ext>]` (extensions an include additionally reads
 as text; repeatable, and a leading dot is optional). The last rides
 WITH the capability rather than beside it: both answer what an include
-may read. Five verbs take none of the three:
+may read. Six verbs take none of the three:
 [`help`](#aontu-help), [`explain`](#aontu-explain) and
 [`init`](#aontu-init), which read no document;
+[`upgrade`](#aontu-upgrade), which follows no include;
 [`lsp`](#aontu-lsp), which takes no arguments at all; and
 [the MCP server](#the-mcp-server), which confines with `--root <dir>`
 instead. [`fmt`](#aontu-fmt) takes all three, and they govern the
@@ -111,7 +113,7 @@ Three options bind a document's `$name` for the run
 binds each top-level key of a document of values and accepts a key no
 document reads. Every verb that evaluates a document takes them, an
 include reads them as its document does, and a package evaluates with
-none. `fmt`, `publish` and the package verbs refuse them. The REPL
+none. `fmt`, `upgrade`, `publish` and the package verbs refuse them. The REPL
 takes them when it starts, for every document of the session, and
 refuses none as unread, since no document is there yet to read it. A
 binding is refused, exit `2`, when no
@@ -171,8 +173,9 @@ The bare command, `vet`, `subsume`, `trim`, `relations`, `reaches`,
 `agentsmd` read their document operands so. `fmt` and the bare
 command's `--canon` write aontu source, so each refuses a data operand
 with the code `operand_data`, exit 2. `fmt` still formats a generator
-whose marker lines carry its aontu. The other verbs read their files
-as before. `template`, `trace`
+whose marker lines carry its aontu. `upgrade` reads only `.aontu`
+source, and refuses any other file, exit 2. The other verbs read their
+files as before. `template`, `trace`
 and `render` read a template. `breaking` and `model set` read a
 document as aontu source. `model set` writes its overlay as aontu
 text, so a data overlay could not be written back. `jsonschema
@@ -475,7 +478,10 @@ the one a repair loop could do nothing with.
 same thing a reference means by `$.a.b`, with an index spelled as a
 plain decimal integer. A path that names nothing is verdict `error`,
 carrying the same `no_path` finding `get` and `why` give, including
-the "did you mean" note when a near key exists.
+the "did you mean" note when a near key exists. An empty path,
+`--at ''`, names no anchor, so `vet` reads the document as it does with
+no `--at`, as `aontu jsonschema --at ''` does. To anchor at the root,
+write `--at '$'`.
 
 **Relative `@"file"` loads inside either document** resolve from that
 document's own directory, exactly as they do for `aontu <file>`.
@@ -1585,6 +1591,28 @@ the name over it and for each message that spans it.
   the figure's; each part is held to `--max-rows`. On stdout each part
   follows a comment naming it; `--out` must hold `{part}`, which each
   part's name replaces (made safe for a filename).
+- **A field behind a choice** reads what generation writes there, for
+  every option that names a field of a node (`--label`, `--group-by`,
+  `--count-by`, `--split-by`, `--columns`, `--size`). Through a default
+  it reads the default's value, whether the default is the node, holds
+  the node or is the field itself: over `x: *{title: "Worker"} | 1`,
+  `--label title` labels `x` as `Worker`. Where the choice prefers no
+  arm it reads the value every arm holds, and where the arms differ or
+  one lacks the field it is `unresolved_field`. Two values are alike when
+  their canons are, so `1` and `1.0` differ. `--columns` reads the map
+  of columns so, and types each column by the constraint its value
+  writes. An option that names a path (`--at`, `--steps`, `--sets`)
+  walks maps and lists alone. The rows from `graph-label-in-a-default`
+  on of [`test/spec/view.tsv`](../test/spec/view.tsv) hold both engines
+  to it.
+- **An address its constraint refuses** is no value for a field. A path
+  value can hold a constraint, and one that refuses the address the
+  path spells writes nothing. So a field that holds one is
+  `unresolved_field`, as an open field is: under
+  `owner: path($.c) & len(9)`, `--label owner` labels the node by its
+  key, since `$.c` is three characters long. The rows
+  `graph-*-held-address-*` of [`test/spec/view.tsv`](../test/spec/view.tsv)
+  hold both engines to it.
 - Exit codes: `0` rendered or lossy, `1` a `--check` mismatch or lossy
   under `--strict`, `2` usage (an unknown kind or profile, a missing
   required option, `--max-rows` exceeded), `4` error (a document that
@@ -1846,7 +1874,15 @@ for their count, and it stays **open**, as the meet does:
 `items: T`, and `items: false` where `T` is `nil` or absent. A kind
 beside a constraint that waits for an instance, as in
 `boolean & nof(1, …)` or `map & len(min(1))`, is one schema object,
-and a `meta()` or `deprecate()` over one carries its record. A
+and a `meta()` or `deprecate()` over one carries its record. A path
+value crosses as its address, as `const`. A constraint the value holds
+until it generates crosses beside that `const`, with the keywords and
+the losses it has beside `string`, because it reads the address's
+spelling: `path($.a) & len(5)` writes `minLength` and `maxLength` of 5
+beside `const: "$.a"`. No string satisfies that schema, as the value
+generates nothing. A path value that holds a constraint is no `const`
+of an `enum` or of a closed bag, so the constraint crosses there too,
+and a preferred one is the `default` only where it generates. A
 disjunction met with a count or a condition holds it in each member it
 did not settle on; where every value it settled on is one it admits, it
 is written once, beside the fold of the members.
@@ -1887,6 +1923,7 @@ The losses, and why each is one:
 | `unique(k)` | there is no uniqueness-by-property keyword; `uniqueItems` compares whole items |
 | `biginteger`, `bigdecimal` | no JSON Schema type admits one leaf of a number, so the schema says `number` or `integer` and admits the other leaves |
 | `integer`, `float` | JSON Schema reads a number by its value: its `integer` also admits `1.0` and whole numbers past the integer leaf, and its `number` admits the integer leaf a `float` refuses. `number & mulof(1)` is its integer, and crosses without loss |
+| `path`, `semver` | JSON Schema has no type for either, so the schema says `string`, which admits any string. A preferred value, such as `*path($.a)` or `*semver("1.2.3")`, crosses as its kind and reports the same loss |
 | `len(mulof(n))` | no keyword constrains a count's divisor |
 | `nof(n, …)` with any other count | JSON Schema counts its branches only as `anyOf`, `oneOf`, `allOf` and `not`, so `nof(max(1), …)` has no keyword |
 | `contains(c, n)` on a map, or on no container | JSON Schema counts only an array's items, and passes any other value |
@@ -1896,6 +1933,7 @@ The losses, and why each is one:
 | `format(g)` | 2020-12 asserts `format` only where a validator is asked to, and only aontu reads `x-aontu-format`, so the schema may admit a string the format refuses |
 | `hide(x)` | a hidden entry is not generated, so it is not part of the value a consumer produces |
 | `type(x)` | a definition is not generated either; an export anchored inside a `type()` block still reads through it |
+| a path to a key the data can give | `vet` reads the value the data gives at the key, and the `$ref`, or the schema written in place, only what the key declares; a name, a path to a key or an element that holds a constant, and every path in an export anchored with `--at` cross exactly |
 | a `len` with no domain | no keyword counts a string *or* a container, so it is exported as `minItems`/`maxItems` |
 | `match(key(0), …)` with an arm testing a key other than by name or pattern | JSON Schema chooses a member's schema by its name or a pattern, so the spread is dropped |
 | `match(key(0), …)` with arms whose keys can overlap | every matching keyword applies, where `match` takes the first arm, so the spread is dropped |
@@ -1942,7 +1980,18 @@ record's `dynamicRef`, is written as `$dynamicRef` to its anchor where
 that anchor, in the export, names the definition its `$ref` reached;
 otherwise it stays that `$ref`, which admits the same. A reference that
 reaches outside the template holding it, by a relative path or into a
-list, stays residue and is reported. Write a recursive `steps.aontu`:
+list, stays residue and is reported. The export also reports, as
+`reference`, a path whose target is a key the data can give: `vet`
+reads the value the data gives there, where the `$ref`, or the schema
+written in place, reads only what the target declares, so the two differ
+on data that gives the target a value of its own. A hidden key, a
+`type()` key, and the target of a recursion are such keys, and so is
+the key a path inside a name reads at each place that uses the name.
+Three kinds of reference cross exactly: a name, which the data can't
+give; a path to a key or an element that holds a constant, such as
+`t: 1` or `t: [1]`, which the data can give no other value; and every path in an export anchored with `--at`, since
+`vet --at` reads each path against what the document declares. Write a
+recursive `steps.aontu`:
 
 <!-- test: file steps.aontu -->
 ```aontu
@@ -1974,8 +2023,9 @@ $ echo $?
 ```
 
 Anchored at `Step`, the definition is the schema itself, so `then` is
-`#`. Without `--at`, `Step` is a property and a `$defs` entry, and both
-reference the entry.
+`#`. Without `--at`, `Step` is a property and a `$defs` entry, both
+reference the entry, and the export reports `then`, since the data can
+give `Step` a value of its own.
 
 - The library form is `jsonSchema(src, options?)` in TypeScript and
   `Aontu.JSONSchema(src, at)` in Go, returning the identical
@@ -2756,6 +2806,85 @@ limits: { rps:100 burst:200 }
 
 The formatted text is the same document: `aontu hash` of the two
 agrees, and formatting the formatted text changes nothing.
+
+### `aontu upgrade`
+
+Brings a file to the engine's language: it gives each `%aontu` the
+file declares the engine's version, and a file that declares none gets
+one. What a version means is in the language reference,
+[The language version](reference-language.md#the-language-version-aontu).
+
+```
+aontu upgrade [-w|-l|--check|-d] <file>...
+aontu upgrade < in.aontu > out.aontu
+```
+
+| option | does |
+|---|---|
+| (none) | print the upgraded text; one file, or standard input |
+| `-w`, `--write` | rewrite each file in place, when it would change |
+| `-l`, `--list` | print the name of each file that would change |
+| `--check` | like `--list`, and exit 1 when any would: the CI gate |
+| `-d`, `--diff` | print a unified diff for each file that would change |
+
+- **The smallest edit.** The verb replaces each version string a
+  `%aontu` declares inside its own quotes, and the rest of the
+  declaration, its other fields among them, stays. A file that
+  declares none gets `%aontu = version: "x.y"`, on a line of its own:
+  after the comment block that opens the file, where a blank line or
+  the end of the file closes the block, and at the top otherwise. In a
+  file that's one map in braces, the declaration is the braces' first
+  entry. The line break is the file's own, so a file whose lines end
+  in a carriage return and a line feed keeps them. Nothing else
+  changes, so a file `aontu fmt --check` passes still passes once
+  upgraded, unless a longer version, `"0.77"` in place of `"0.5"`,
+  carries a map written on one line past 80 columns.
+- **A current file stays as it was.** A file that states the engine's
+  version prints unchanged, and `--write` doesn't rewrite it.
+- **It reads the file it's given and no other.** An include is a token
+  like any other and the verb doesn't follow it, since each file states
+  its own version, so `--trust` has nothing to confine. The verb
+  refuses it, as it refuses `--var` and `--format`.
+- **What it refuses.** A file that doesn't parse, a newer one
+  (`version_newer`), a malformed declaration (`version_form`), and a
+  file whose top level isn't a map (`version_place`) aren't upgraded:
+  the finding goes to standard error and the verb writes nothing. It
+  still does the other files given with it.
+- It reads only `.aontu` source, and refuses any other file, exit 2.
+- With no file it reads standard input; with several files it needs
+  `--write`, `--list`, `--check` or `--diff`, rather than print them as
+  one stream.
+- Exit codes: `0` upgraded or current, `1` a `--check` file would
+  change, `2` usage, `4` a file that isn't upgraded.
+
+A file that states an older version keeps the map's other fields.
+Write `worker.aontu`:
+
+<!-- test: scenario upgrade -->
+<!-- test: file worker.aontu -->
+```aontu
+%aontu = { version:"0.76" owner:"infra" }
+queue: "jobs"
+```
+
+<!-- test: run -->
+```sh
+$ aontu upgrade --check worker.aontu
+worker.aontu
+$ echo $?
+1
+$ aontu upgrade --diff worker.aontu
+--- a/worker.aontu
++++ b/worker.aontu
+@@ -1,2 +1,2 @@
+-%aontu = { version:"0.76" owner:"infra" }
++%aontu = { version:"0.77" owner:"infra" }
+ queue: "jobs"
+$ aontu upgrade --write worker.aontu
+$ aontu upgrade --check worker.aontu
+$ echo $?
+0
+```
 
 ### `aontu template`
 
@@ -4315,6 +4444,10 @@ format         // the source formatter (see `aontu fmt` above):
                // and FormatWith(src, FormatOptions{Lint, Template})
 unifiedDiff    // unifiedDiff(name, before, after): the diff `aontu fmt
                // --diff` prints; Go: aontu.UnifiedDiff
+upgrade        // a file in the engine's language (see `aontu upgrade`
+               // above): upgrade(src, {path?}) -> {verdict, text,
+               // changed} or {verdict, errors};
+               // Go: aontu.New().Upgrade(src)
 loadProfile    // a profile document -> {profile} or {errors}:
                // evaluated under the caller's include options, vetted
                // against aontu:profile as a settled value and met with
@@ -4410,6 +4543,7 @@ TypeScript option `exactNumbers`.
 | `Trace`        | `Trace(src string, opts *TraceOptions) TraceReport` | What wrote each line of a component tree (see [`aontu trace`](#aontu-trace)): `Trace` is one `TraceEntry` per stamped piece (`At`, `File`, `Node` and `Rule`), or `Errors`. `aontu.TraceTree(root Val) []TraceEntry` is the walk alone, over a value already unified. |
 | `LoadProfile`  | `LoadProfile(src string) (map[string]any, []VetFinding)` | A profile document, evaluated under this instance's include options, vetted against `aontu:profile` as a settled value and met with it so the defaults are filled: the profile `--profile <file>` hands to `template`, `fmt` and `trace`, or the findings that refused it. |
 | `Format`       | `Format(src string) FormatReport` | The source formatter (see [`aontu fmt`](#aontu-fmt)): the agreed form, or the findings that say why there is none. `FormatWith(src string, opts FormatOptions) FormatReport` is the same with the options: `Lint` fills the report's `Findings`, the style findings of `--lint`, and `Template` is the marker of a generator, formatted as the document it carries. `aontu.UnifiedDiff(name, before, after string) string` is the diff `--diff` prints. |
+| `Upgrade`      | `Upgrade(src string) SourceUpgradeReport` | A file in the engine's language (see [`aontu upgrade`](#aontu-upgrade)): the `Text` with each `%aontu` stating the engine's version, or one declared, and `Changed`; or the `Errors` that say why there is none. `a.File` names the file in a finding. |
 
 <!-- test: skip Go API sample; the API surface is pinned by the go/ test suite -->
 ```go

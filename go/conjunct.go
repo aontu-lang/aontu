@@ -193,7 +193,8 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 	slot := ctx.slot
 
 	var carried []Val
-	terms := norm(c.peg, &carried, isTop(peer))
+	c.peg = norm(c.peg, &carried, isTop(peer))
+	terms := c.peg
 
 	if dataBag(peer) && slices.ContainsFunc(terms, sealish) {
 		if alone := c.apart(terms, peer, ctx); nil != alone {
@@ -262,13 +263,14 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 			continue
 		}
 		ctx.slot = slot
-		val := unite(ctx, t0, t1)
+		u0, u1 := c.unheld(t0, t1), c.unheld(t1, t0)
+		val := unite(ctx, u0, u1)
 		_, t0dj := t0.(*DisjunctVal)
 		_, t1dj := t1.(*DisjunctVal)
 		_, _, residue := sizingResidue(val)
 		cj, ok := val.(*ConjunctVal)
-		moved := residue && !sameTerms(cj, t0, t1)
-		if ok && !moved && (!t0dj && !t1dj || sameTerms(cj, t0, t1)) {
+		moved := residue && !sameTerms(cj, u0, u1)
+		if ok && !moved && (!t0dj && !t1dj || sameTerms(cj, u0, u1)) {
 			// A conjunct answer is no progress, unless it is a sizing
 			// residue of other terms: a decided disjunction or one level
 			// of an expanded recursion is the meet so far.
@@ -330,6 +332,14 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		out = rideOn(ctx, out, cv, nil)
 	}
 	return out
+}
+
+// unheld: a rider lands on a copy of a term the meet holds, as a `+` writes it.
+func (c *ConjunctVal) unheld(t, other Val) Val {
+	if (rides(other) || nil != other.declRec()) && slices.Contains(c.peg, t) {
+		return clonePath(t, t.vpath())
+	}
+	return t
 }
 
 // A directive's seal covers the place's own terms, not the data's (decision 44): they meet first.
@@ -416,6 +426,35 @@ func lastBag(vs []Val) int {
 		}
 	}
 	return -1
+}
+
+// sealsMade gives a member a sealed bag finds still to be made a seal of its own, which waits for its
+// value (ruling 128).
+func sealsMade(child Val) Val {
+	terms := []Val{child}
+	if c, ok := child.(*ConjunctVal); ok {
+		terms = c.peg
+	}
+	if !slices.ContainsFunc(terms, pending) || slices.ContainsFunc(terms, sealsItself) {
+		return child
+	}
+	s := newSeal(true)
+	s.beneath = true
+	out := newConjunct(append(slices.Clone(terms), s))
+	out.path = cp(child.vpath())
+	out.site.sp, out.site.spu, out.site.url, out.site.src = child.pos(), child.posu(), child.srcurl(), child.srctext()
+	return out
+}
+
+// sealsItself reports a seal, or a call that says itself whether its value is sealed.
+func sealsItself(t Val) bool {
+	switch b := t.(type) {
+	case *SealVal:
+		return true
+	case *FuncVal:
+		return "close" == b.name || "open" == b.name
+	}
+	return false
 }
 
 // A path or a call whose value is still to come, which a seal at its place waits for (ruling 121).

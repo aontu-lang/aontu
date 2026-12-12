@@ -96,12 +96,17 @@ func TestFormatStepBound(t *testing.T) {
 	}
 }
 
+// A scalar type's call reads its text the same way, under the same bound.
 func TestFormatStepBoundRefuses(t *testing.T) {
-	src := `a: format("v = *\"a\"") & "` + strings.Repeat("a", formatStepMax) + `"`
-	_, err := New().GenerateVars(src, nil)
-	ae, ok := err.(*AontuError)
-	if !ok || "parse_failed" != ae.Code ||
-		!strings.Contains(ae.Msg, "format v: the step bound of 1000000 is reached") {
-		t.Fatalf("got %v", err)
+	long := strings.Repeat("a", formatStepMax)
+	for _, c := range [][3]string{
+		{`a: format("v = *\"a\"") & "` + long + `"`, "parse_failed", "format v: the step bound of 1000000 is reached"},
+		{`a: semver("1.2.3-` + long + `")`, "scalar_text", "make one:\nthe step bound of 1000000 is reached"},
+	} {
+		_, err := New().GenerateVars(c[0], nil)
+		ae, ok := err.(*AontuError)
+		if !ok || c[1] != ae.Code || !strings.Contains(ae.Msg, c[2]) {
+			t.Fatalf("%s: got %v", c[1], err)
+		}
 	}
 }

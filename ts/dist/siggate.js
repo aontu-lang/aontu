@@ -6,6 +6,7 @@ exports.sigRefuse = sigRefuse;
 const err_1 = require("./err");
 const sig_1 = require("./sig");
 const ScalarKindVal_1 = require("./val/ScalarKindVal");
+const scalartype_1 = require("./scalartype");
 const SIG_KIND = new Map([
     ['string', String],
     ['number', Number],
@@ -15,6 +16,7 @@ const SIG_KIND = new Map([
     ['bigdecimal', ScalarKindVal_1.BigDecimal],
     ['boolean', Boolean],
     ['path', ScalarKindVal_1.Path],
+    ...scalartype_1.SCALAR_TYPES.map((t) => [t.name, t]),
 ]);
 function gateWords(type) {
     const out = [];
@@ -30,7 +32,7 @@ function gateWords(type) {
 // The declared type admits a driven Val when the Val is a concrete
 // scalar whose leaf kind is, or sits below, one of the declared
 // words -- the same walk subsumption makes, so `number` admits every
-// numeric leaf and `string` admits a path value.
+// numeric leaf, and `string` admits neither a path nor a semver value.
 function admits(markers, arg) {
     const leaf = arg.superior?.();
     if (true !== arg.isScalar || true !== leaf?.isScalarKind) {

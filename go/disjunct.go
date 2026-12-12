@@ -75,12 +75,13 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 	// disjunction met with itself is itself.
 	member := peer
 	annotated := nil != peer.metaRec() || nil != peer.deprecRec() || nil != peer.viaRec() ||
-		nil != peer.declRec()
+		nil != peer.throughRec() || nil != peer.declRec()
 	if annotated {
 		if c := clonePath(peer, peer.vpath()); c != peer {
 			c.setMetaRec(nil)
 			c.setDeprecRec(nil)
 			c.setViaRec(nil)
+			c.setThroughRec(nil)
 			c.setDeclRec(nil)
 			member = c
 		}
@@ -603,7 +604,8 @@ func valSame(a, b Val) bool {
 			// Per-kind VALUE comparison (D2). A bare `as.peg == bs.peg`
 			// compares *big.Int / *Decimal addresses, so `0d1|0d1` would
 			// keep both members instead of deduping to one.
-			return as.kind == bs.kind && scalarPegSame(as.kind, as.peg, bs.peg)
+			return as.kind == bs.kind && scalarPegSame(as.kind, as.peg, bs.peg) &&
+				heldText(as) == heldText(bs)
 		}
 		return false
 	}

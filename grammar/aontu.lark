@@ -54,7 +54,7 @@ element: spread
 
 func: name "(" [value ("," value)*] ")"
 
-name: "content" | "file" | "folder" | "format" | "fragment" | "inject" | "line" | "nom" | "project" | "slot" | "translate" | "abnf" | "above" | "acyclic" | "add" | "apply" | "at" | "below" | "close" | "contains" | "copyfiles" | "copy" | "decode" | "deprecate" | "div"
+name: "content" | "file" | "folder" | "format" | "fragment" | "inject" | "line" | "nom" | "project" | "slot" | "translate" | "abnf" | "above" | "acyclic" | "add" | "apply" | "at" | "below" | "close" | "contains" | "copyfiles" | "copy" | "datetime" | "date" | "decode" | "deprecate" | "div" | "duration"
     | "each" | "emit" | "empty" | "encode" | "esc" | "filter" | "gen" | "greatest"
     | "hide" | "ident"
     | "index" | "inverse" | "join" | "keyed" | "key" | "least"
@@ -62,7 +62,7 @@ name: "content" | "file" | "folder" | "format" | "fragment" | "inject" | "line" 
     | "mulof" | "mul" | "must"
     | "neq" | "nof"
     | "open" | "outer" | "pack" | "parse" | "path" | "pick" | "pref" | "range" | "relate" | "rem" | "rep" | "rest" | "re"
-    | "sort" | "split" | "super"
+    | "semver" | "sort" | "split" | "super" | "time"
     | "sub" | "sum"
     | "type"
     | "unique" | "upper" | "usc" | "when"
@@ -86,8 +86,9 @@ segment: /[a-zA-Z0-9_]+/ | string
 place: "_"
 
 kind: "biginteger" | "bigdecimal" | "boolean" | "float" | "integer"
-    | "number" | "string" | "path" | "map" | "list" | "constraint" | "any"
-    | "nil"
+    | "number" | "string" | "path" | "semver" | "datetime" | "date" | "time" | "duration"
+    | "map" | "list" | "constraint"
+    | "any" | "nil"
 
 scalar: string | exact | number | "true" | "false" | "null"
 

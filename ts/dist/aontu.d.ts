@@ -28,7 +28,9 @@ import { loadProfile } from './profile';
 import { desugarTemplate, resugarTemplate, markerFor } from './template';
 import { format, unifiedDiff } from './format';
 export type { LintFinding, FormatReport, FormatOptions } from './format';
-declare const VERSION = "0.76.0";
+import { upgrade } from './upgrade';
+export type { SourceUpgradeReport, UpgradeOptions } from './upgrade';
+declare const VERSION = "0.77.0";
 declare class Aontu {
     opts: AontuOptions;
     lang: Lang;
@@ -42,5 +44,5 @@ declare function runparse(src: string, lang: Lang, ctx: AontuContext): Val;
 declare const util: {
     runparse: typeof runparse;
 };
-export { VERSION, Aontu, AontuOptions, AontuContext, AontuError, setColor, colorActive, Val, Lang, runparse, util, formatExplain, exactJSON, Decimal, vet, sarifReport, subsume, trimCheck, hcanon, canonHash, canonRiders, get, why, patch, diff, agentsMd, allow, graphOf, relationCheck, reachCheck, jsonSchema, importJsonSchema, vetOutput, readSourceMap, view, viewSet, viewTree, loadProfile, desugarTemplate, resugarTemplate, markerFor, format, unifiedDiff, };
+export { VERSION, Aontu, AontuOptions, AontuContext, AontuError, setColor, colorActive, Val, Lang, runparse, util, formatExplain, exactJSON, Decimal, vet, sarifReport, subsume, trimCheck, hcanon, canonHash, canonRiders, get, why, patch, diff, agentsMd, allow, graphOf, relationCheck, reachCheck, jsonSchema, importJsonSchema, vetOutput, readSourceMap, view, viewSet, viewTree, loadProfile, desugarTemplate, resugarTemplate, markerFor, format, unifiedDiff, upgrade, };
 export default Aontu;

@@ -13,13 +13,14 @@ const top_1 = require("./val/top");
 const FuncBaseVal_1 = require("./val/FuncBaseVal");
 const genwrite_1 = require("./val/genwrite");
 const ScalarKindVal_1 = require("./val/ScalarKindVal");
+const scalartype_1 = require("./scalartype");
 const GEN_MODEL = '@"aontu:gen"';
 const READ_CACHE_MAX = 256;
 function genFamily(v) {
     const kind = true === v.isScalar ? v.kind : true === v.isScalarKind ? v.peg : undefined;
     if (undefined !== kind) {
-        return String === kind ? 'String' : Boolean === kind ? 'Boolean' : ScalarKindVal_1.Null === kind ? 'Null'
-            : ScalarKindVal_1.Path === kind ? 'Path' : 'Number';
+        return undefined !== (0, scalartype_1.scalarType)(kind) ? 'Typed' : String === kind ? 'String' : Boolean === kind ?
+            'Boolean' : ScalarKindVal_1.Null === kind ? 'Null' : ScalarKindVal_1.Path === kind ? 'Path' : 'Number';
     }
     return true === v.isMap || true === v.isMapKind ? 'Map'
         : true === v.isList || true === v.isListKind ? 'List' : undefined;

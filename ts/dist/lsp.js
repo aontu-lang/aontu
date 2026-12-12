@@ -58,11 +58,15 @@ function computeDiagnostics(src, opts) {
         if (opts?.vars) {
             Object.assign(ac.vars, opts.vars);
         }
-        root = aontu.unify(src, { collect: true }, ac);
+        const parsed = aontu.parse(src, { collect: true }, ac);
+        if (0 < ac.err.length) {
+            return [refusalDiagnostic(ac.err[0])];
+        }
+        root = aontu.unify(parsed, { collect: true }, ac);
     }
     catch (err) {
-        // Hard parse/syntax failure: report a single diagnostic. jsonic
-        // errors may carry 1-based line/col; fall back to the document start.
+        // A throw, not a refusal: one diagnostic, where the error places it
+        // if it carries a 1-based line and column, else at the start.
         return [parseErrorDiagnostic(err)];
     }
     // The walk's `seen` set is reused below to dedup context errors
@@ -77,7 +81,7 @@ function computeDiagnostics(src, opts) {
     }
     // A conflict copied to another path is still one conflict at one site.
     const said = new Set();
-    const out = nils.map(nilToDiagnostic).filter((d) => {
+    const out = nils.map((nil) => withinSource(nilToDiagnostic(nil), src)).filter((d) => {
         const key = JSON.stringify([d.range, d.code, d.message]);
         return !said.has(key) && undefined !== said.add(key);
     });
@@ -86,7 +90,7 @@ function computeDiagnostics(src, opts) {
         if (1 > (v.site?.row ?? -1) || 1 > (v.site?.col ?? -1)) {
             continue;
         }
-        out.push({
+        out.push(withinSource({
             range: {
                 start: { line: v.site.row - 1, character: v.site.col - 1 },
                 end: {
@@ -99,9 +103,17 @@ function computeDiagnostics(src, opts) {
             source: 'aontu',
             message: (0, utility_1.deprecationMessage)(v.deprecation),
             tags: [2],
-        });
+        }, src));
     }
     return out;
+}
+// A range runs no further than the source does, as the Go server reads
+// an offset past its end: a value due at the end has an empty range.
+function withinSource(d, src) {
+    const lines = src.split('\n');
+    const last = { line: lines.length - 1, character: lines[lines.length - 1].length };
+    const within = (p) => p.line < last.line || (p.line === last.line && p.character <= last.character) ? p : last;
+    return { ...d, range: { start: within(d.range.start), end: within(d.range.end) } };
 }
 // Convert a NilVal (1-based site row/col) to an LSP diagnostic (0-based
 // line/character).
@@ -176,6 +188,27 @@ function nilMessage(nil) {
         msg += '\n' + hint;
     }
     return msg;
+}
+// A document refused before it evaluates: one diagnostic, at the place
+// the refusal records in this document, its text the refusal's first line.
+function refusalDiagnostic(nil) {
+    const at = null == nil.parse ? nil.site.load ?? nil.site : nil.parse.at;
+    const row = at?.row ?? -1;
+    const col = at?.col ?? -1;
+    const start = row >= 1 && col >= 1
+        ? { line: row - 1, character: col - 1 }
+        : { line: 0, character: 0 };
+    return {
+        range: { start, end: { line: start.line, character: start.character + 1 } },
+        severity: SEVERITY_ERROR,
+        code: nil.why,
+        source: 'aontu',
+        message: headline(nil.msg),
+    };
+}
+// The first line of an engine message, without the colour escapes.
+function headline(msg) {
+    return msg.split('\n')[0].replace(/\x1b\[[0-9;]*m/g, '');
 }
 function parseErrorDiagnostic(err) {
     // jsonic/AontuError may expose 1-based line/col.
@@ -582,8 +615,8 @@ const COMPLETION_KEYWORD = 14;
 exports.COMPLETION_KEYWORD = COMPLETION_KEYWORD;
 const BUILTIN_FUNCS = [
     'abnf', 'above', 'acyclic', 'add', 'apply', 'at', 'below', 'close', 'contains', 'content', 'copy',
-    'copyfiles', 'decode', 'deprecate',
-    'div',
+    'copyfiles', 'date', 'datetime', 'decode', 'deprecate',
+    'div', 'duration',
     'each', 'emit', 'empty', 'encode', 'esc',
     'file', 'filter', 'folder', 'format', 'fragment', 'gen', 'greatest',
     'hide', 'ident', 'index', 'inject', 'inverse', 'join', 'key', 'keyed', 'least', 'len', 'line',
@@ -591,9 +624,9 @@ const BUILTIN_FUNCS = [
     'match', 'max', 'maybe', 'meta', 'min', 'mod', 'move', 'mul', 'mulof', 'must', 'neq',
     'nof', 'nom', 'open', 'outer',
     'pack', 'parse', 'path', 'pick',
-    'pref', 'project', 'range', 're', 'relate', 'rem', 'rep', 'rest', 'slot', 'sort',
+    'pref', 'project', 'range', 're', 'relate', 'rem', 'rep', 'rest', 'semver', 'slot', 'sort',
     'split', 'sub', 'sum',
-    'super', 'translate', 'type', 'unique', 'upper', 'usc', 'when',
+    'super', 'time', 'translate', 'type', 'unique', 'upper', 'usc', 'when',
 ];
 exports.BUILTIN_FUNCS = BUILTIN_FUNCS;
 // Scalar-kind and literal keywords.

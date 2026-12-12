@@ -1,10 +1,11 @@
 # The scaffolder's candidate entry, with a dependency address no file
 # writes -- the relate() existence check is what must catch it. An
 # address is a path value, so the scaffolder emits Aontu
-# rather than JSON: a plain string is never an address.
+# rather than JSON: a plain string is never an address. The file lands
+# under `candidate`, so `$$` names the entry document's catalog.
 kind: service
 owner: "team-platform"
 tier: 3
 lifecycle: experimental
 description: "Search indexing pipeline emitted by the scaffolder."
-dependsOn: [path($.catalog.domains.platform.services.searchx)]
+dependsOn: [path($$.catalog.domains.platform.services.searchx)]

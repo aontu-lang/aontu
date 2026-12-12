@@ -79,7 +79,7 @@ func hcanonRender(v Val, inh hcanonMarks) string {
 		}
 		s = relateText(b) + s
 	case *PrefVal:
-		s = "*" + hcanonRender(b.peg, inner)
+		s = prefText(b, func(t Val) string { return hcanonRender(t, inner) }, false)
 	case *ConjunctVal:
 		s = hcanonJunction(b.peg, "&", inner)
 	case *DisjunctVal:

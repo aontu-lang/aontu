@@ -255,6 +255,7 @@ def Aontu.Data.writtenJson : Data → String
   | .map fs => "{" ++ ",".intercalate (writtenMembers fs) ++ "}"
   | .list xs => "[" ++ ",".intercalate (writtenElems xs) ++ "]"
   | .addr a => quote a.text
+  | .typed _ s => quote s
 
 def writtenMembers : List (String × Data) → List String
   | [] => []
@@ -586,12 +587,15 @@ theorem addr_output_exact : ∀ v ∈ addrVals, ∀ (env : Env) (root j : Data),
     output v = some j ↔ Output env root v j :=
   fun v hv _ _ j => output_iff (addrVals_checkable v hv) j
 
-/-- Path values met with a string constraint that reads each address by
-its spelling (decision 23 of the design note's §7), where the address the
-path value spells passes: a size, written before the path and after it,
-beside `path` and over a bound of its own, each bound with a string end,
-beside another path value and a relative one, for the `gens` rows ks0
-on. -/
+/-- Path values met with a string constraint that holds of each address
+by its spelling (decision 23 of the design note's §7), where the address
+the path value settles on passes: a size, written before the path and
+after it, beside `path` and over a bound of its own, each bound with a
+string end, beside another path value and a relative one; then each
+order of the meets in which a longer path arrives after an address the
+constraint refuses, in a group, across two maps, in a list, under an
+optional key and beside a default; and a trial, `must`, `nof` and
+`when`, alone and over a longer path, for the `gens` rows ks0 on. -/
 def spellVals : List Val :=
   let s (b : String) : Bound := .str b
   [.meet (addrAt 0 ["a"]) (.len (n 3)), .meet (.len (n 3)) (addrAt 0 ["a"]),
@@ -603,7 +607,28 @@ def spellVals : List Val :=
     .meet (addrAt 1 ["a"]) (.len (n 2)),
     .meet (.meet .pathKind (.len (n 3))) (addrAt 0 ["a"]),
     .meet (addrAt 0 ["a"]) (.len (.min (.num (.integer ⟨2, by decide⟩)))),
-    .meet (.meet (addrAt 0 ["a"]) (.min (s "$.a"))) (.max (s "$.b"))]
+    .meet (.meet (addrAt 0 ["a"]) (.min (s "$.a"))) (.max (s "$.b")),
+    .meet (.meet (.above (s "$.a")) (addrAt 0 ["a"])) (addrAt 0 ["a", "b"]),
+    .meet (.meet (addrAt 0 ["a"]) (.above (s "$.a"))) (addrAt 0 ["a", "b"]),
+    .meet (addrAt 0 ["a", "b"]) (.meet (addrAt 0 ["a"]) (.above (s "$.a"))),
+    .meet (.meet (.len (n 5)) (addrAt 0 ["a"])) (addrAt 0 ["a", "b"]),
+    .meet (m [("x", .meet (.len (n 5)) (addrAt 0 ["a"]))]) (m [("x", addrAt 0 ["a", "b"])]),
+    .meet (m [("x", addrAt 0 ["a", "b"])]) (m [("x", .meet (.len (n 5)) (addrAt 0 ["a"]))]),
+    .meet (.meet (.meet .pathKind (.len (n 5))) (addrAt 0 ["a"])) (addrAt 0 ["a", "b"]),
+    .meet (.meet (.len (n 4)) (addrAt 1 ["a"])) (addrAt 1 ["a", "b"]),
+    .meet (.max (s ".b")) (addrAt 1 ["a"]),
+    .meet (.meet (.beneath (s "$.b")) (addrAt 0 ["a"])) (addrAt 0 ["a", "c"]),
+    .meet (.meet (addrAt 0 ["a", "b"]) (.max (s "$.a.b"))) (addrAt 0 ["a"]),
+    lst [.meet (.meet (.len (n 5)) (addrAt 0 ["a"])) (addrAt 0 ["a", "b"])],
+    mo [("x", true, .meet (addrAt 0 ["a"]) (.len (n 5)))],
+    .or [(0, .meet (addrAt 0 ["a"]) (.above (s "$.a"))), (1, n 1)],
+    .meet (addrAt 0 ["a"]) (.must (.len (n 3)) "m"),
+    .meet (.meet (.must (.len (n 5)) "m") (addrAt 0 ["a"])) (addrAt 0 ["a", "b"]),
+    .meet (.meet (addrAt 0 ["a"]) (.must (.above (s "$.a")) "m")) (addrAt 0 ["a", "b"]),
+    .meet (.meet (addrAt 0 ["a"]) (.nof (n 1) [.len (n 5)])) (addrAt 0 ["a", "b"]),
+    .meet (addrAt 0 ["a"]) (.nof (n 0) [.len (n 5)]),
+    .meet (.meet (.when (.len (n 3)) (.len (n 5)) none) (addrAt 0 ["a"])) (addrAt 0 ["a", "b"]),
+    .meet (addrAt 0 ["a"]) (.when (.len (n 5)) (.len (n 5)) (some (.len (n 3))))]
 
 theorem spellVals_checkable : ∀ v ∈ spellVals, (normalise v).Checkable := by decide
 

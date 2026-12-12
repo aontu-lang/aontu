@@ -75,6 +75,7 @@ import type { QueryView } from './query'
 import type { WhyRecord } from './provenance'
 import { agentsMdSplice } from './agentsmd'
 import { format, unifiedDiff } from './format'
+import { upgrade } from './upgrade'
 import { operandFormat } from './lang'
 import { canonRiders, includeOpts } from './utility'
 import { HELPDOC, INITDOC } from './helpdoc'
@@ -132,6 +133,7 @@ const HELP = `Usage: aontu [options] [file]
        aontu agentsmd [--write <AGENTS.md>] [--depth <n>] <file>
        aontu fmt [-w|-l|--check|-d|--lint] [--marker <token>]
                  [--profile <file>] <file>...
+       aontu upgrade [-w|-l|--check|-d] <file>...
        aontu help [topic] [--format text|json]
        aontu explain <code> | --list [--format text|json]
        aontu init [dir]
@@ -197,10 +199,11 @@ Options:
                   the entry root: the document's own directory, or the
                   project's for the package verbs. Every verb takes it
                   but help, explain, init and lsp, which read no
-                  document, and mcp, which is the npm build's server
-                  and confines with --root. Unset, a run behaves as
-                  system, and the bare command warns once for an
-                  include that leaves the entry root
+                  document, upgrade, which reads no include, and mcp,
+                  which is the npm build's server and confines with
+                  --root. Unset, a run behaves as system, and the bare
+                  command warns once for an include that leaves the
+                  entry root
   --include-root <dir>  Shorthand for --trust root:<dir>
   --text-ext <e>  Read these extensions as text too, comma-separated,
                   with or without dots (md,sql). .txt needs no flag; a
@@ -208,9 +211,9 @@ Options:
                   refused. The verbs that take --trust take it too
   --var <n>=<v>   Bind $n to v read as aontu source: n=3 is an integer,
                   env=prod a string. Repeatable, on every verb that
-                  evaluates a document; fmt, publish and the package
-                  verbs refuse it, and so does a run where no document
-                  reads $n
+                  evaluates a document; fmt, upgrade, publish and the
+                  package verbs refuse it, and so does a run where no
+                  document reads $n
   --var-text <n>=<v>  Bind $n to v as text, whatever it looks like
   --vars <file>   Bind $n for each top-level key n of a document of
                   values; a key no document reads is accepted
@@ -625,6 +628,25 @@ in it is another language's, and is refused.
 
 Fmt exit codes: 0 formatted or clean, 1 a --check file would change or
 a --strict finding, 2 usage, 4 a document does not parse.
+
+Upgrade options:
+  -w, --write     Rewrite each file in place, when it would change
+  -l, --list      Print the name of each file that would change
+  --check         Like --list, and exit 1 when any would: the CI gate
+  -d, --diff      Print a unified diff for each file that would change
+
+The upgrade verb prints one .aontu file in this engine's language; with
+no file it reads standard input. Each %aontu the file declares is set
+to this engine's version, and a file with none gets one: after the
+comments that open it, or inside its braces when the file is one map
+in braces. No include is followed: each file states its own version,
+so name every file to upgrade. A file is not upgraded, and not
+written, when it does not parse, states a newer version or a
+malformed one, or has a top level that is not a map, which can hold
+no declaration.
+
+Upgrade exit codes: 0 upgraded or current, 1 a --check file would
+change, 2 usage, 4 a file that is not upgraded.
 
 The lsp verb runs the language server over standard input and output
 (LSP: JSON-RPC with Content-Length framing) until the client exits;
@@ -5557,6 +5579,120 @@ function fmtOne(
 }
 
 
+
+const UPGRADE_HELP = 'aontu upgrade [-w|-l|--check|-d] <file>... (try --help)'
+
+type UpgradeFlags = { write: boolean, list: boolean, check: boolean, diff: boolean }
+
+// The options mean what fmt's mean. No include is followed, so none of
+// the trust options applies.
+function runUpgrade(argv: string[]): number | Promise<number> {
+  const files: string[] = []
+  const flags: UpgradeFlags = { write: false, list: false, check: false, diff: false }
+  for (const arg of argv) {
+    if ('-h' === arg || '--help' === arg) {
+      process.stdout.write(HELP)
+      return 0
+    }
+    if ('-w' === arg || '--write' === arg) {
+      flags.write = true
+    }
+    else if ('-l' === arg || '--list' === arg) {
+      flags.list = true
+    }
+    else if ('--check' === arg) {
+      flags.check = true
+    }
+    else if ('-d' === arg || '--diff' === arg) {
+      flags.diff = true
+    }
+    else if (arg.startsWith('-')) {
+      process.stderr.write(`aontu: unknown upgrade option ${arg} (try --help)\n`)
+      return 2
+    }
+    else {
+      files.push(arg)
+    }
+  }
+
+  if (0 === files.length) {
+    if (flags.write) {
+      process.stderr.write(`aontu: --write needs a file\n${UPGRADE_HELP}\n`)
+      return 2
+    }
+    return new Promise((resolve) => {
+      let src = ''
+      process.stdin.setEncoding('utf8')
+      process.stdin.on('data', (d) => (src += d))
+      process.stdin.on('end', () => resolve(upgradeOne('<stdin>', src, flags)))
+    })
+  }
+
+  if (1 < files.length && !upgradeQuiet(flags)) {
+    process.stderr.write(
+      `aontu: upgrade prints one file; with ${files.length}, say --write, ` +
+      `--list, --check or --diff\n${UPGRADE_HELP}\n`)
+    return 2
+  }
+
+  let worst = 0
+  for (const file of files) {
+    if (!/[.]aontu$/.test(file)) {
+      process.stderr.write(
+        `aontu: ${file} is not aontu source (.aontu), so there is no aontu in it to upgrade\n`)
+      return 2
+    }
+    let src: string
+    try {
+      src = readFileSync(file, 'utf8')
+    }
+    catch (err: any) {
+      process.stderr.write(`aontu: cannot read ${err.path}: ${err.message}\n`)
+      return 2
+    }
+    worst = Math.max(worst, upgradeOne(file, src, flags))
+  }
+  return worst
+}
+
+function upgradeQuiet(flags: UpgradeFlags): boolean {
+  return flags.write || flags.list || flags.check || flags.diff
+}
+
+// One file: 0 printed, current or written; 1 a --check that would
+// change; 2 a file that cannot be written; 4 a file not upgraded.
+function upgradeOne(name: string, src: string, flags: UpgradeFlags): number {
+  const report = upgrade(src, { path: name })
+  if ('error' === report.verdict) {
+    process.stderr.write(`aontu: ${name} was not upgraded\n` +
+      report.errors.map(renderFinding).join('\n') + '\n')
+    return 4
+  }
+  if (!upgradeQuiet(flags)) {
+    process.stdout.write(report.text)
+    return 0
+  }
+  if (!report.changed) {
+    return 0
+  }
+  if (flags.list || flags.check) {
+    process.stdout.write(name + '\n')
+  }
+  if (flags.diff) {
+    process.stdout.write(unifiedDiff(name, src, report.text))
+  }
+  if (flags.write) {
+    try {
+      writeFileSync(name, report.text)
+    }
+    catch (err: any) {
+      process.stderr.write(`aontu: cannot write ${name}: ${err.message}\n`)
+      return 2
+    }
+  }
+  return flags.check ? 1 : 0
+}
+
 // Where a verb writes. The package verbs are asynchronous, so a test
 // cannot capture the process streams around them; it hands these in.
 type Io = { out: (s: string) => void, err: (s: string) => void }
@@ -5938,7 +6074,7 @@ const KNOWN_VERBS = [
   'add', 'agentsmd', 'allow', 'breaking', 'explain', 'fmt', 'get', 'hash',
   'help', 'init', 'jsonschema', 'lsp', 'mcp', 'model', 'pkg', 'publish',
   'reaches', 'relations', 'remove', 'render', 'subsume', 'sync', 'template',
-  'trace', 'trim', 'vet', 'view', 'why',
+  'trace', 'trim', 'upgrade', 'vet', 'view', 'why',
 ]
 
 
@@ -6033,6 +6169,9 @@ function main(argv: string[], servers: Servers = SERVERS): void {
   }
   if ('fmt' === argv[2]) {
     return void Promise.resolve(runFmt(argv.slice(3))).then(finish)
+  }
+  if ('upgrade' === argv[2]) {
+    return void Promise.resolve(runUpgrade(argv.slice(3))).then(finish)
   }
   if ('lsp' === argv[2]) {
     const code = runLsp(argv.slice(3), servers)
@@ -6246,6 +6385,6 @@ export {
   explainBody, noTextMark, canonExplainCode,
   looksLikeVerb,
   KNOWN_VERBS,
-  runWhy, renderWhyText, runSet, runAllow, runAgentsMd, runFmt,
+  runWhy, renderWhyText, runSet, runAllow, runAgentsMd, runFmt, runUpgrade,
   watchChange, watchSignature, vetWaiter, deprecatedAt,
 }

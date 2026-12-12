@@ -451,3 +451,46 @@ lone-peer-answers-the-defaults-path-in-a-nested-list	gens	x: {l: [*{a: 1, b: .c}
 lone-peer-in-a-list-beside-a-path-to-a-place-outside	gens	y: 1\nx: [(*{a: 1, b: $.y}) & {c: 2}]	{"x":[{"a":1,"b":1,"c":2}],"y":1}
 lone-stray-path-in-a-list-element	errc	x: [*{a: 1, b: .d}]	no_path
 lone-stray-path-as-an-arm-in-a-list-element	gens	x: [*{a: 1, b: .d} | "z"]	{"x":["z"]}
+# A default groups an operand whose canon writes an infix operator, since
+# every one binds looser than the prefix `*` (ruling 126), so `*(1|2)` and
+# `*1|2`, which mean different things, no longer share a canon and a hash.
+# A default a meet has narrowed reads back as that meet, so its `&` stands
+# and `(*string) & len(3)` keeps its canon and its hash; a `|` or a `+` in
+# it is grouped all the same.
+pref-canon-choice	canon	x: *(1|2)	{"x":*(1|2)}
+pref-canon-choice-outside	canon	x: *1|2	{"x":*1|2}
+pref-hash-choice	hash	x: *(1|2)	aon1-ise4o60b0Q_HkYbixsKSEDNq4piihRXJ2A4Lou7ktjs
+pref-hash-choice-outside	hash	x: *1|2	aon1-ArPNHkz-zQgE6DnQhyw3uBnTtwUXjBxPHYcVRYqNPHA
+pref-choice-no-gen	errc	x: *(1|2)	disjunct_no_gen
+pref-choice-outside-gen	gen	x: *1|2	{"x":1}
+pref-canon-choice-reparses	errc	{"x":*(1|2)}	disjunct_no_gen
+pref-canon-meet	canon	x: *(string & len(3))	{"x":*(string&len(integer&min(3)&max(3)))}
+pref-canon-meet-outside	canon	x: (*string) & len(3)	{"x":*string&len(integer&min(3)&max(3))}
+pref-hash-meet	hash	x: *(string & len(3))	aon1-w99vYXGGulTolb5wedK5_HgmlvRci9cA4DYLrpOfEU0
+pref-hash-meet-outside	hash	x: (*string) & len(3)	aon1-EnQwwEsplxW_6-MGXT309dfIxcDZyfYKNLr2cW9IvrY
+pref-meet-overridden	gen	x: *(string & len(3))\nx: "ab"	{"x":"ab"}
+pref-meet-outside-refuses	errc	x: (*string) & len(3)\nx: "ab"	empty
+pref-canon-meet-reparses	gen	{"x":*(string&len(integer&min(3)&max(3)))} & {"x":"ab"}	{"x":"ab"}
+pref-canon-meet-outside-reparses	errc	{"x":*string&len(integer&min(3)&max(3))} & {"x":"ab"}	empty
+pref-canon-ranked-meet	canon	x: **(string & len(3))	{"x":**(string&len(integer&min(3)&max(3)))}
+pref-canon-ranked-meet-outside	canon	x: (**string) & len(3)	{"x":**string&len(integer&min(3)&max(3))}
+pref-hash-ranked-meet	hash	x: **(string & len(3))	aon1-ljdClu5mzKER0qJimhCojlVjAk2VqbsbbGfZRMXMXfc
+pref-hash-ranked-meet-outside	hash	x: (**string) & len(3)	aon1-1ZH2sIY0gMyi21lcJtWygXaplrACvuwwqQ_1-r_5Ze0
+pref-canon-narrowed-meet-inside	canon	x: *((*string) & len(3))	{"x":*(*string&len(integer&min(3)&max(3)))}
+pref-canon-narrowed-choice	canon	x: (*(1|2)) & integer	{"x":*(1|2)}
+pref-canon-narrowed-choice-beside	canon	x: (*(1|2)) & (1|2|3)	{"x":*(1|2)|1|2|3}
+pref-canon-sum	canon	x: *($.y + "a")\ny: string	{"x":*($.y+"a"),"y":string}
+pref-hash-sum	hash	x: *($.y + "a")\ny: string	aon1-w1LnsjmQCL7AjSE2QZVvR38anOIodaGPqeh-rXVEfJA
+pref-canon-annotated	canon	x: *(1.2345 & gen({significant: 2}))	{"x":*(1.2345&gen({"significant":2}))}
+pref-canon-annotated-outside	canon	x: *1.2345 & gen({significant: 2})	{"x":*1.2345&gen({"significant":2})}
+pref-hcanon-choice	hcanon	x: *(1|2)	{"x":*(1|2)}
+pref-hcanon-meet	hcanon	x: *(string & len(3))	{"x":*(string&len(integer&min(3)&max(3)))}
+pref-hcanon-meet-outside	hcanon	x: (*string) & len(3)	{"x":*string&len(integer&min(3)&max(3))}
+pref-hcanon-sum	hcanon	x: *($.y + "a")\ny: string	{"x":*($.y+"a"),"y":string}
+pref-query-canon-choice	query	x: *(1|2)	$.x	{"opts": {"view": "canon"}, "out": "*(1|2)"}
+pref-query-types-choice	query	x: *(1|2)	$.x	{"opts": {"view": "types"}, "out": "*(integer|integer)"}
+pref-query-canon-meet-outside	query	x: (*string) & len(3)	$.x	{"opts": {"view": "canon"}, "out": "*string&len(integer&min(3)&max(3))"}
+# A default over one that carries a rider or a mark groups it as written.
+pref-canon-default-of-an-annotated-default	canon	x: *(*1.255 & gen({significant: 2}))	{"x":*(*1.255&gen({"significant":2}))}
+pref-hcanon-default-of-a-typed-default	hcanon	x: *type(*1)	{"x":*type(*1)}
+pref-hcanon-default-of-a-hidden-default	hcanon	x: *hide(*1)	{"x":*hide(*1)}

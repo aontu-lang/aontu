@@ -22,6 +22,7 @@ import {
 
 
 import { JunctionVal } from './JunctionVal'
+import { SealVal } from './SealVal'
 import { sizingResidue } from './BagVal'
 import { spreadId } from './Val'
 import { walkVals } from '../walk'
@@ -183,16 +184,18 @@ class ConjunctVal extends JunctionVal {
 
 
       else {
-        val = unite(te ? ctx.clone({ explain: ec(te, 'DEF') }) : ctx, t0, t1, 'cj-peer-t0t1')
+        const u0 = this.unheld(t0, t1, ctx)
+        const u1 = this.unheld(t1, t0, ctx)
+        val = unite(te ? ctx.clone({ explain: ec(te, 'DEF') }) : ctx, u0, u1, 'cj-peer-t0t1')
         newtype = this.mark.type || val.mark.type
         newhide = this.mark.hide || val.mark.hide
 
         // A conjunct answer is no progress, unless it is a sizing residue
         // of other terms: a decided disjunction or one level of an
         // expanded recursion is the meet so far.
-        const moved = undefined !== sizingResidue(val) && !sameTerms(val, t0, t1)
+        const moved = undefined !== sizingResidue(val) && !sameTerms(val, u0, u1)
         if (val.isConjunct && !moved &&
-          (!(t0.isDisjunct || t1.isDisjunct) || sameTerms(val, t0, t1))) {
+          (!(t0.isDisjunct || t1.isDisjunct) || sameTerms(val, u0, u1))) {
           open = open || true === (val as any).waits
           outvals.push(t0)
           t0 = t1
@@ -241,6 +244,13 @@ class ConjunctVal extends JunctionVal {
     explainClose(te, out)
 
     return out
+  }
+
+
+  // A rider lands on a copy of a term the meet holds, as a `+` writes it.
+  private unheld(t: Val, other: any, ctx: AontuContext): Val {
+    return (rides(other) || null != other.reldecl) && this.peg.includes(t) ?
+      t.clone(ctx, { path: t.path }) : t
   }
 
 
@@ -319,6 +329,21 @@ const bagOrDrives = (t: any): boolean => isBag(t) || true === t.isSeal || true =
 // A path or a call whose value is still to come, which a seal at its place waits for (ruling 121).
 const pending = (t: any): boolean =>
   true === t.isRef || (true === t.isFunc && !bareDirective(t) && DONE !== t.dc)
+
+// A seal, or a call that says itself whether its value is sealed.
+const sealsItself = (t: any): boolean => true === t.isSeal || true === t.isCloseFunc || true === t.isOpenFunc
+
+// A member a sealed bag finds still to be made takes a seal of its own, which waits for its value (ruling 128).
+function sealsMade(ctx: AontuContext, child: Val): Val {
+  const terms: Val[] = true === child.isConjunct ? (child as any).peg : [child]
+  if (!terms.some(pending) || terms.some(sealsItself)) {
+    return child
+  }
+  const seal = new SealVal({ closed: true, beneath: true } as any, ctx)
+  const out = child.place(new ConjunctVal({ peg: [...terms, seal] }, ctx))
+  out.path = child.path
+  return out
+}
 
 // A bare directive still to fold, or a bag one sealed.
 const sealish = (t: any): boolean =>
@@ -441,14 +466,23 @@ function unmarkedTemplate(cj: Val, ctx: AontuContext): Val {
     }
   }
   return t._unmarked
-} /* node:coverage ignore next 10 */
+}
+
+
+// Every member a template reaches shares it, so it meets another as a copy.
+function templateCopy(cj: Val, ctx: AontuContext): Val {
+  const t = unmarkedTemplate(cj, ctx)
+  return t.clone(ctx, { path: t.path })
+} /* node:coverage ignore next 12 */
 
 
 export {
   norm,
   bareDirective,
+  sealsMade,
   holdsRef,
   placeTerms,
   ConjunctVal,
+  templateCopy,
   unmarkedTemplate,
 }

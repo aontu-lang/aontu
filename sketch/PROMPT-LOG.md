@@ -3231,10 +3231,261 @@ A generator beneath a place a bare close() seals: `a: close() & {m: each([1], {x
 
 ```text
 add [redacted: a repository name] and follow the intructions there
+## 2026-12-04 17:36:50 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+```text
+How much is left?
+```
+
+## 2026-12-04 17:50:20 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+```text
+Try again
 ```
 
 ## 2026-12-04 17:59:21 UTC · Claude Code · session_01U3n7wTuupT8S9CjEkAbrpe
 
 ```text
 update esbuild too; pr and merge
+```
+
+## 2026-12-04 19:17:00 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+Ask me
+```
+
+## 2026-12-04 19:24:00 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+Question 106, a `$` path in a declaration body of a file used as a spread's template, which the engines refuse `no_path` and the definition reads at each member
+→ Per-member reading (Recommended)
+Question 107, an unused declaration body whose `$` path names nothing, which the engines refuse and the definition does not read
+→ Follow the engines: refuse (Recommended)
+Question 108, where the body of a name taken by a destructure head below its file's top reads `$`
+→ The taking file's root (Recommended)
+Question 105, root lists that include a file, refused alias_not_toplevel with different frames and a file with a head no_path in TypeScript
+→ Settle now (Recommended)
+Questions 85 to 89, 94, 97 to 99, 103 and 104, each built as recommended
+→ Confirm all as built (Recommended)
+Question 100, canon prints a filed reference as `$`
+→ Keep `$` (Recommended)
+Questions 109 and 110, the splice host, a `$..a` address and the global address forms the definition cannot yet express
+→ A later phase (Recommended)
+Findings F16, F17, F19 and the absent `why` row for a filed path (92, 101)
+→ Fix them in the next engine PR (Recommended)
+```
+
+## 2026-12-04 18:34:43 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+```text
+Try again
+```
+
+## 2026-12-04 18:34:43 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+The answers to the agent's questions, each question followed by the option chosen or the answer typed:
+
+```text
+#1173, the arguments rulings 113 and 120 don't name (a bound such as `min($.p)`, `sort`'s key and direction, a `pack` key, a component's file name, `len`): with `p: *2`, `x: 3 & min($.p)` is refused by both engines and the definition, and with `p: *2 & (2 | string)` both engines compute `3` where the definition refuses. How should these arguments read a default?
+→ By value (Recommended)
+#1185, a generator whose source is a member of its own place: `a: {t: {k: {}}} & pack($.a.t, {x: 1})`. The definition calls the document an error, and both engines leave it unresolved (`incomplete`). Where the source is the whole place, `a: {k: {}} & pack($.a, {x: 1})`, all three answer `error` (`path_cycle`). Which is the rule for a source beneath the call's own place?
+→ The schema's error (Recommended)
+```
+
+## 2026-12-04 23:51:42 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+Ask for rulings
+```
+
+## 2026-12-05 00:11:11 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+Questions 111, 112, 114, 115 and 116, the choices the builders made in the rulings after part 8
+→ Confirm all as built (Recommended)
+Question 113, "stands at no member" read from a hoisted name's spelling, a structural signal rather than a dedicated mark
+→ Keep the structural signal (Recommended)
+Question 117, an unused declaration body whose `$` path names nothing, in a file used only as a spread's template
+→ Read it at each member (Recommended)
+Question 118, `model why` printing a captured address's conjunct as `path(path($.a))` in both engines
+→ Fix the canon in both ports (Recommended)
+```
+
+## 2026-12-05 12:57:04 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+How much work is left?
+```
+
+## 2026-12-07 18:42:34 UTC · Claude Code · session_01U3n7wX81R76MSZS5owB2sc
+
+```text
+yes, move aontu to multisource 0.7.0, and release
+```
+
+## 2026-12-07 18:59:52 UTC · Claude Code · session_01U3n7wX81R76MSZS5owB2sc
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+How aontu should be released, with 684 commits on main since 0.76.3, several breaking (`top` renamed `any`, `rel()` renamed `relate()`), which apidef's and sdkgen's models still write, and every consumer taking aontu through an open range
+→ Hold the release (Recommended)
+```
+
+## 2026-12-08 10:49:45 UTC · Claude Code · session_01U3n7wX81R76MSZS5owB2sc
+
+```text
+Fix the aontu issues discovered
+```
+
+## 2026-12-05 12:57:05 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+```text
+How much work is left?
+```
+
+## 2026-12-09 07:58:45 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+```text
+Continue
+```
+
+## 2026-12-05 13:51:18 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+```text
+Continue
+```
+
+## 2026-12-09 10:49:16 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+LV1: a file states its language version as `%aontu = { version: "…" }`. Which spelling does the version take?
+→ Minor release, "0.77" (Recommended)
+LV1 needs new error codes, append-only and never renamed: one for a file newer than the engine, one for a malformed annotation. Which names?
+→ version_newer, version_form (Recommended)
+LV1: what else may `%aontu` be, beyond `%aontu = { version: "…" }` at a file's top level?
+→ A declaration the engine also reads
+LV1: by ruling 37 a file with no annotation reads as the baseline, 0.76. What of a file that states an older version, such as "0.75"?
+→ Read as the baseline
+```
+
+## 2026-12-09 15:21:52 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+LV2 builds the table that reads older files differently. Ruling 37 reads a file with no version annotation as 0.76, but main has already changed what many documents answer since 0.76.3 (#474 alone turns some `constraint` errors into `incomplete`), so read literally, LV2's table must translate each of those changes back for unannotated files. Which language should an unannotated (or older) file read as?
+→ 0.77, first annotated (Recommended)
+A build of main takes its language from VERSION, which stays 0.76.0 until 0.77 is released, so every build of main refuses a file naming 0.77 as `version_newer`, though 0.77 is the version ST1's new kind words belong to. How should main read the version under construction?
+→ Bump VERSION at ST1 (Recommended)
+`+` writes its canonical form as its two operands side by side with no parentheses, so `x: "a" + (string & len(3))` and `x: ("a" + string) & len(3)` share one canon and one hash in both engines though they mean different things (older than this work; #474's held path values add one more way in). Grouping the operands fixes it but changes the canon and hash of every document it touches. Fix it?
+→ Fix it, hashes change (Recommended)
+Two older differences between the engines surfaced in this work and are recorded in the handover: finding 22, a held link framed at different source sites by the two engines (same error code and path, different frame), and finding 23, the two language servers reporting a parse refusal differently (TypeScript sends an uncoded diagnostic at 0:0 plus the coded one at its site; Go sends one coded diagnostic at 0:0). Fix them now?
+→ Fix both (Recommended)
+```
+
+## 2026-12-10 15:16:09 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+Five small defects turned up while building rulings 124 and 125 (handover findings 25 to 29): a view label reads the address of a path value its constraint refuses (25); TypeScript's file() takes a path value as its name, where Go refuses it (26); a default's canon drops its operand's grouping, so `x: *(1|2)` and `x: *1|2` share a canon and hash though they answer differently (27); Go writes a three-term meet inside a `+` operand nested, where TypeScript flattens and orders it, so the hashes differ (28); a rider inside a `+` operand is written twice in canon (29). How should they be handled?
+→ Fix all five (Recommended)
+Twelve older defects turned up while building ruling 125 and ST1, none held by a shared row. Nine are TypeScript/Go differences: an alias_in_path frame a column apart; a lossy_integer_literal diagnostic ("Cannot resolve value: nil" in Go); Go's canon writing `path` twice inside `neq(path(...))`; TypeScript changing a shared spread template in place; one document's vet verdict; a chain of 1100 colons (internal in TypeScript, unify_cycle in Go); sort of path values; pick by a path value; and `min("a") & unique("k")`. Three are alike in both: `x: }` framed at the document's start; `*path($.a)` exported to JSON Schema with no recorded loss; docs/trust.md naming no budget for the format reader. How should they be handled?
+→ Fix all twelve (Recommended)
+ST1 is built in both engines: `semver` is the first scalar type, and a value generates as its canonical text. As built, gen({case: "upper"}) still applies to a semver value, so `semver("1.0.0-rc.1") & gen({case: "upper"})` writes 1.0.0-RC.1, a different version that the grammar still reads. A path value refuses that option with gen_option. Should a scalar type take generation options?
+→ No options (Recommended)
+By ruling 122, LV2's table of translations stays empty until a change of meaning after 0.77, and its reading lands with its first entry. How should the rest of part 9 (language versions) go?
+→ Build LV3 to LV5 now (Recommended)
+```
+
+## 2026-12-10 18:57:14 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+LV4, the rule for a change of meaning (ruling 129), as written in docs/contributing/language-changes.md: when an engine is fixed to answer as the Lean definition already says, is that a defect fix (no entry in the version table, no version change), not a change of meaning?
+→ Defect fix (Recommended)
+ST2, offsets in datetime and time: should a value be stored as its instant in UTC, so datetime("2024-03-01T00:30:00+01:00") is datetime("2024-02-29T23:30:00Z") and two spellings of one instant are one value?
+→ Instant in UTC (Recommended)
+ST2, what a duration is: should it be XML Schema 1.1's months-and-seconds value, so PT60M is PT1H, P1W is P7D and P1D is PT24H, while P1M and P30D stay two values?
+→ Months and seconds (Recommended)
+ST2, how durations are ordered: should one duration count as at most another when it is no longer from the start of any month, counted exactly over the 400-year calendar cycle?
+→ Every start (Recommended)
+```
+
+## 2026-12-10 23:43:05 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+When a refusal sits inside a file that the open document loads (an include), the two language servers mark it at the loaded file's position applied to the open document: TypeScript by row and column, Go by byte offset. They disagree, and both mark an unrelated spot. Where should both servers place it?
+→ At the include (Recommended)
+ST4 adds uuid, uri, ipv4, ipv6 and email as scalar types. A uuid orders by its 128 bits and an IP address by its numeric value, but uri and email have no order of meaning. Should bounds, sort, least and greatest take uri and email values?
+→ As their text (Recommended)
+ST5 adds bytes. Every scalar type's + and join read a value as its canonical text, which for bytes is padded base64, so bytes("aGk=") + bytes("aGk=") is the string "aGk=aGk=", not the bytes of both. What should + and join do with a bytes value?
+→ Text, as every type (Recommended)
+A uri value's canonical text: the type reads RFC 3986's absolute URI. As built, canon applies the normalisation every scheme shares (scheme and host lower case, percent-encoding upper case, an encoded unreserved character decoded, dot segments removed), so uri("HTTP://Example.com/a/../%7euser") is uri("http://example.com/~user"); no scheme-specific rule, so a default port is kept. Which canon should uri have?
+→ Syntax-based (Recommended)
+```
+
+## 2026-12-10 13:58:41 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+#1228: a generator whose source lies beneath its own place, written in one arm of a choice, as in `a: {t: {k: {}}} & (pack($.a.t, {x: 1}) | {z: 1})`. Both engines refuse the whole document as `path_cycle`. The definition drops the failing arm and keeps `{z: 1}`, so the document is valid. Which reading stands?
+→ Refuse the document (Recommended)
+#1229: a `match` or an `apply` whose argument is its own whole place, as in `a: {t: 1} & match($.a, {t: 1}, {y: 2})` or `a: {t: 1} & apply($.a, {y: 1})`. Both engines refuse these before evaluation as `path_cycle`. The definition resolves them, though it refuses `pack($.a, {x: 1})` at `a`. Which reading stands?
+→ A cycle (Recommended)
+#1230: a generator whose source is a map written out, with a member that reads beneath the generator's place, as in `a: {t: {y: 1}} & pack({k: $.a.t}, {x: 1})`, or the same map behind a name. The definition resolves it, since the source's keys, and so what the generator makes, are known. Both engines leave it `incomplete`. Which reading stands?
+→ A cycle (Recommended)
+#1207: a path cycle that one result of a data-decided `match` closes, as in `k: integer`, `x: match($.k, 2, {a: $.y}, {a: 1})`, `y: $.x.a`. The definition refuses it as the schema's error whatever the data. Both engines wait for the data: k = 2 closes the cycle (`invalid`, `path_cycle`), and k = 1 takes `{a: 1}` and is `valid`. Which reading stands?
+→ The schema's error (Recommended)
+```
+
+## 2026-12-10 14:12:09 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+#1232: how the path-cycle checks read a `match` the schema settles. In `a: match(0, 1, $.a, 2)` the cycle lies in the result not taken: both engines refuse it as `path_cycle`, and the definition calls it valid. In `a: {t: {k: {}}} & pack(match(1, 1, $.a.t, {k: {}}), {x: 1})` the result taken lies beneath the generator's place: both engines leave it `incomplete`, and the definition refuses it. Should both engines read such a `match` by the result it takes, as the definition does?
+→ By the result taken (Recommended)
+#1233: a generator in a named `emit` table whose source reads the node, as in `%R = {match: any, body: [each(.0.items, 1)]}` with `out: emit($.nodes, %R)`. Written inline in the `emit`, the same table is valid in all three. Named, the definition refuses it, and both engines now refuse it as `path_cycle`, reading `.0.items` from the table's own place. Is the named table valid, as the inline one is?
+→ Valid, as inline (Recommended)
+#1205: a path below a spread's template at the place of a data-decided `match`, as in `k: integer`, `x: match($.k, 2, {&: {v: 1}, a: {}}, {b: 1})`, `y: $.x.a.zz`. The template gives `a` only `v`, so no data can make the path name something. All three agree: `incomplete` with no data, and `invalid` (`no_path`) once the data takes a result. Should it be the schema's error instead?
+→ Keep it as it is (Recommended)
+#1195: a spread that is a bare path or name, in a `match` result not taken, as in `x: match(1, 2, {&: $.zz}, 3)`, `{&: %Nope}` or `[&: $.zz]`. The definition holds it to ruling 107, that every path in a result not taken names something, and refuses these; both engines don't check a spread there and call them valid. Outside any selection, both engines also accept `x: [&: $.zz]`, though the map `x: {&: $.zz}` is `no_path` in all three, and the undeclared name in `x: {&: {v: %Nope}}`. Which side moves?
+→ The engines (Recommended)
+```
+
+## 2026-12-10 15:15:29 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+#1204: what `+` is over two maps. `x: {a: 1} + {d: 2}` waits (`incomplete`) in all three, as the reference says of any pair of operands `+` can't add. A path into it, `y: $.x.d`, waits in both engines and is the schema's error in the definition. What should `+` over two maps be?
+→ No sum; a path into it errs (Recommended)
+#1220: a relative path as a list's template, `a: [&: .x]`. A map's, `a: {&: .x}`, is the schema's error (`no_path`) in all three, since `.x` names nothing at any member. The list's is the schema's error in the definition, but both engines accept an empty list and refuse each element with `no_path`. Is the list's the schema's error too?
+→ Yes, as the map's (Recommended)
+#1197: a hidden member holding a call that waits on a kind, as in `t: hide({k: integer, m: match(.k, 1, 2, 3)})` beside `x: 1`. A kind under `hide()` holds nothing back, `valid` in all three, and so does the same shape as a name nothing uses. With the `match`, both engines report `incomplete` (`mapval_no_gen` at `$.t`), and the definition calls it valid. Which reading stands?
+→ Valid, left out (Recommended)
+#1225: `aontu vet --at ''`, an empty anchor. TypeScript reads it as the root, as `--at '$'`; Go reads it as no anchor. `aontu jsonschema --at ''` exports the whole document in both ports, as with no `--at`. Which reading?
+→ No anchor, as Go (Recommended)
+```
+
+## 2026-12-10 23:43:36 UTC · Claude Code · session_01U5hnDp7jhvYPfH7G28hNNF
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+#1191: `aontu view` anchors inside a disjunction. With `a: *{x: {title: "Worker", n: 3}} | 1`, `view doc --at '$.a.x'` answers `no_path` in both engines, though `reaches` takes `$.a.x` as an endpoint and `view graph` draws that node. Should `--at`, `--steps` and `--sets` name a place through a default, and through the arms that hold it, as a node's field already reads?
+→ Yes; doc tree as is (Recommended)
 ```

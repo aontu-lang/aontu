@@ -259,6 +259,16 @@ describe('mod', () => {
   })
 
 
+  // An empty path names no file, so the entry reads from the base too.
+  test('an-entry-with-an-empty-path-reads-from-the-base', () => {
+    const w = world('vendor')
+    Fs.writeFileSync(Path.join(w.dir, 'b.aontu'), 'name: "auth"\n')
+    const src = Fs.readFileSync(w.main, 'utf8') + 'svc: @"./b.aontu"\n'
+    Assert.deepEqual(new Aontu({ base: w.dir, path: '' }).generate(src),
+      { svc: { name: 'auth', port: 8080 } })
+  })
+
+
   test('a-vendor-store-outside-the-root-is-denied', () => {
     const w = world('vendor')
     const sub = Path.join(w.dir, 'sub')

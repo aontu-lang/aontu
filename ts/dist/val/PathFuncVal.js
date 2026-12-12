@@ -33,19 +33,25 @@ function captureSpelling(rv) {
     if (0 === parts.length || (rooted && 0 < up)) {
         return undefined;
     }
-    return rooted ?
-        '$.' + parts.join('.') :
-        '.'.repeat(up + 1) + parts.join('.');
+    const segs = rooted ? [...(rv.froot ? rv.scope() : []), ...parts] : parts;
+    // Checked before the join, where a dot in a landing key would split into another node's address.
+    if (!segs.every(PathVal_1.isAddressSegment)) {
+        return undefined;
+    }
+    return rooted ? '$.' + segs.join('.') : '.'.repeat(up + 1) + segs.join('.');
 }
 class PathFuncVal extends FuncBaseVal_1.FuncBaseVal {
     constructor(spec, ctx) {
         super(spec, ctx);
         this.isPathFunc = true;
         this.prepared = 0;
+        // The address prepare took from a written reference or string, which canon writes once.
+        this.captured = false;
     }
     make(_ctx, spec) {
         const pathfunc = new PathFuncVal(spec);
         pathfunc.prepared = this.prepared;
+        pathfunc.captured = this.captured;
         return pathfunc;
     }
     funcname() {
@@ -72,9 +78,13 @@ class PathFuncVal extends FuncBaseVal_1.FuncBaseVal {
             if (undefined === spelling || undefined === (0, PathVal_1.parseAddress)(spelling)) {
                 return [(0, err_1.makeNilErr)(ctx, 'path_address', this, arg)];
             }
+            this.captured = true;
             return [new PathVal_1.PathVal({ peg: spelling }, ctx)];
         }
         return args;
+    }
+    get canon() {
+        return this.captured ? this.peg[0].canon : super.canon;
     }
     resolve(ctx, args) {
         if (0 === args.length) {
@@ -90,7 +100,7 @@ class PathFuncVal extends FuncBaseVal_1.FuncBaseVal {
         // The COMPUTED argument, driven by the loop above: a string
         // converts by the address grammar, exactly as a literal does at
         // capture; anything else was never a path expression.
-        if (true === arg.isScalar && 'string' === typeof arg.peg) {
+        if (true === arg.isScalar && 'string' === typeof arg.peg && true !== arg.isTyped) {
             const spelling = (0, PathVal_1.textAddress)(arg.peg);
             if (undefined === (0, PathVal_1.parseAddress)(spelling)) {
                 return (0, err_1.makeNilErr)(ctx, 'path_address', this, arg);

@@ -1,6 +1,7 @@
 "use strict";
 /* Copyright (c) 2026 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.parseDoc = parseDoc;
 exports.format = format;
 exports.unifiedDiff = unifiedDiff;
 const aontu_1 = require("./aontu");
@@ -22,7 +23,9 @@ function engine() {
         ENGINE.lang.jsonic.sub({
             lex: (tkn) => {
                 if (undefined !== SINK && '#SP' !== tkn.name && '#ZZ' !== tkn.name) {
-                    SINK.push({ name: tkn.name, src: tkn.src, val: tkn.val, sI: tkn.sI });
+                    SINK.push({
+                        name: tkn.name, src: tkn.src, val: tkn.val, sI: tkn.sI, rI: tkn.rI, cI: tkn.cI,
+                    });
                 }
             },
         });

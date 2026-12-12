@@ -101,6 +101,8 @@ type Val interface {
 	setGenRec(rec Val, opts map[string]any)
 	viaRec() []string
 	setViaRec(via []string)
+	throughRec() []string
+	setThroughRec(through []string)
 	identRec() map[string][]Val
 	setIdentRec(rec map[string][]Val)
 	declRec() *declRecord
@@ -161,8 +163,9 @@ type base struct {
 	meta    map[string][]Val
 	genrec  Val
 	genopts map[string]any
-	// vias: the aliases this value is a copy of, written back as $ref.
-	vias []string
+	// vias: the aliases this value is a copy of, written back as $ref; through: the paths it was read through.
+	vias    []string
+	through []string
 	// ident: a declaration's record, which no copy carries.
 	ident map[string][]Val
 	// decl: the graph atoms met here, which the relation checks read by key name.
@@ -275,6 +278,8 @@ func (b *base) setGenRec(rec Val, opts map[string]any) {
 }
 func (b *base) viaRec() []string                 { return b.vias }
 func (b *base) setViaRec(via []string)           { b.vias = via }
+func (b *base) throughRec() []string             { return b.through }
+func (b *base) setThroughRec(through []string)   { b.through = through }
 func (b *base) identRec() map[string][]Val       { return b.ident }
 func (b *base) setIdentRec(rec map[string][]Val) { b.ident = rec }
 func (b *base) declRec() *declRecord             { return b.decl }
@@ -731,13 +736,9 @@ func (n *NilVal) Message() string {
 	if n.msg != "" {
 		return n.msg
 	}
-	attempt := "unify"
-	if n.secondary == nil {
-		attempt = "resolve"
-	}
 	var b strings.Builder
 	b.WriteString("Cannot ")
-	b.WriteString(attempt)
+	b.WriteString(n.attemptName())
 	b.WriteString(" value")
 	if n.primary != nil {
 		b.WriteString(": ")
@@ -837,6 +838,8 @@ type AontuError struct {
 
 	Row int
 	Col int
+
+	load *loadSite
 }
 
 func (e *AontuError) Error() string { return e.Msg }

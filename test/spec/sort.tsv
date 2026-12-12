@@ -65,25 +65,31 @@ sort-domain-boolean	errc	x:sort([true,false])	sort_domain
 sort-domain-null	errc	x:sort([null,null])	sort_domain
 sort-domain-container	errc	x:sort([[1],[2]])	sort_domain
 sort-domain-projected	errc	x:sort([{n:1},{n:a}], n)	sort_domain
+# A path value is neither a number nor text, so it has no order.
+sort-domain-path	errc	a: 1\nb: 2\nv: sort([path($.b), path($.a)])	sort_domain
 sort-dir-unknown	errc	x:sort([1,2], "", up)	sort_dir
 sort-data-scalar	errc	x:sort(1)	aggregate_data
 sort-projector-boolean	errc	x:sort([{n:1}], true)	invalid-arg
 sort-projector-container	errc	x:sort([{n:1}], [1])	invalid-arg
-sort-projector-pref	errc	x:sort([{n:2},{n:1}], pref(n))	invalid-arg
+sort-projector-path-value	errc	d: [{n: 1}]\nv: sort($.d, path(.n))	invalid-arg
 sort-dir-not-text	errc	x:sort([1,2], "", 3)	func_arg
 sort-dir-pref-word	errc	x:sort([1,2], "", pref(up))	sort_dir
 sort-dir-pref-number	errc	x:sort([1,2], "", pref(3))	sort_dir
 # THE PROJECTOR AND THE DIRECTION ARE READ AS THEIR VALUES, as the bag
-# is: through a rider, a mark, a name or a path (#435). A lone
-# preference stays no direction, as `pref(up)` is none.
+# is: through a rider, a mark, a name or a path (#435), and a default is
+# its value (ruling 133, #1173), so `*desc` is `desc`, where `pref(up)`
+# names no direction, as `up` doesn't.
 sort-projector-rider	canon	x:sort([{n:2},{n:1}],meta("n",{}))	{"x":[{"n":1},{"n":2}]}
 sort-projector-alias	canon	%P = "n" x:sort([{n:2},{n:1}],%P)	{"x":[{"n":1},{"n":2}]}
 sort-projector-path	canon	p:"n" x:sort([{n:2},{n:1}],$.p)	{"p":"n","x":[{"n":1},{"n":2}]}
+sort-projector-pref	canon	x:sort([{n:2},{n:1}], pref(n))	{"x":[{"n":1},{"n":2}]}
+sort-projector-choice	errc	x:sort([{n:2},{n:1}], *n | string)	invalid-arg
 sort-dir-rider	canon	x:sort([1,2], "", meta("desc",{}))	{"x":[2,1]}
 sort-dir-type	canon	x:sort([1,2], "", type("desc"))	{"x":[2,1]}
 sort-dir-alias	canon	%D = "desc" x:sort([1,2], "", %D)	{"x":[2,1]}
 sort-dir-path	canon	d:desc x:sort([1,2], "", $.d)	{"d":"desc","x":[2,1]}
-sort-dir-preference	errc	x:sort([1,2], "", *desc)	sort_dir
+sort-dir-preference	canon	x:sort([1,2], "", *desc)	{"x":[2,1]}
+sort-dir-preference-beside-itself	canon	x:sort([1,2], "", *desc | desc)	{"x":[2,1]}
 # ONLY AN ABSENT PROJECTOR IS THE MEMBER ITSELF. A `null` is a value
 # supplied, written or reached through a rider or a path, and names no
 # key, where TypeScript once read a written one as absent.

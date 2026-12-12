@@ -44,16 +44,16 @@ and carries no counts.
 
 ## Classes
 
-There are seven classes, and the registry holds **210** codes across
+There are seven classes, and the registry holds **215** codes across
 them.
 
 | class | codes | what went wrong |
 |---|---|---|
-| `parse` | 62 | the text is not a document |
+| `parse` | 66 | the text is not a document |
 | `conflict` | 69 | two values cannot both hold |
 | `incomplete` | 12 | nothing contradicts, but the value is not concrete |
 | `reference` | 37 | a name or path resolves to nothing |
-| `compat` | 14 | a change breaks an earlier version |
+| `compat` | 15 | a change breaks an earlier version |
 | `budget` | 10 | evaluation hit a deterministic limit |
 | `internal` | 6 | the engine reached a state it should not reach |
 
@@ -107,7 +107,7 @@ engine raised takes the class from the same row, never one of its own.
 pins codes and classes rather than prose, so match on `code`, not on
 `message`.
 
-**Hint text.** All 210 codes have hint text. `aontu explain --list`
+**Hint text.** All 215 codes have hint text. `aontu explain --list`
 prints them one per line, with each code's class beside it; a code
 carrying no text would be marked `(no text)`, and none is. A finding
 carries that text under `hint` when it repeats a code the engine
@@ -127,9 +127,10 @@ prints hint text at all:
 answers one code's.
 
 **Severity.** The field's domain is `error`, `warning`, and `info`, and
-nothing in either implementation reports `info`. Five codes are always
+nothing in either implementation reports `info`. Six codes are always
 reported at `warning`: `deprecated`, `pref_not_instance`,
-`patch_not_editable`, `patch_ambiguous`, and `patch_span_mismatch`.
+`file_root_path`, `patch_not_editable`, `patch_ambiguous`, and
+`patch_span_mismatch`.
 Under [`aontu breaking`](reference-api.md#aontu-breaking) with
 `--allow-deprecated-removal`, any error finding at a path the prior
 version marked with
@@ -154,8 +155,10 @@ verb's option list. [`aontu vet`](reference-api.md#aontu-vet),
 [`aontu subsume`](reference-api.md#aontu-subsume),
 [`aontu breaking`](reference-api.md#aontu-breaking),
 [`aontu view`](reference-api.md#aontu-view),
-[`aontu model set`](reference-api.md#aontu-model-set), and
-[`aontu fmt`](reference-api.md#aontu-fmt) each state their own table.
+[`aontu model set`](reference-api.md#aontu-model-set),
+[`aontu fmt`](reference-api.md#aontu-fmt), and
+[`aontu upgrade`](reference-api.md#aontu-upgrade) each state their own
+table.
 
 `aontu view` is the one verb whose refusals split across two exits.
 Twelve `view_*` codes are usage rather than the document's fault and
@@ -242,12 +245,16 @@ twenty rows have no such section and carry no link.
 | `replace_overlap` | 0.58.0 | Two keys of a template's `replace` map overlap, one inside the other. ([Replacing text in a body: `replace` and `esc`](reference-language.md#replacing-text-in-a-body-replace-and-esc)) |
 | `replace_unused` | 0.58.0 | A key of a template's `replace` map appears in none of the body's literal lines. ([Replacing text in a body: `replace` and `esc`](reference-language.md#replacing-text-in-a-body-replace-and-esc)) |
 | `reserved_key` | 0.69.0 | A source key beginning with the engine's reserved `\u0000aontu_` prefix, where the parser keeps a document's marks. ([Errors](reference-language.md#errors)) |
+| `scalar_text` | 0.77.0 | A scalar type's call holds text its grammar refuses, as `semver("01.2.3")` or `date("2025-02-29")`, or a `datetime` whose instant in UTC falls outside the years `0000` to `9999`. ([Scalar types](reference-language.md#scalar-types-semver-date-time-datetime-duration)) |
 | `sort_dir` | 0.63.0 | A sort direction other than `asc` or `desc`. ([Ordering: `sort`](reference-language.md#ordering-sort)) |
 | `split_sep` | 0.57.0 | The separator given to `split()` is neither a string nor a pattern. ([Text: `esc` `usc` `rep` `split`](reference-language.md#text-esc-usc-rep-split)) |
 | `syntax` | 0.51.0 | The parser refused the source text; the message is the parser's own, with the operator-character hint appended. ([Lexical structure](reference-language.md#lexical-structure)) |
 | `unify_no_src` | 0.51.0 | No source was handed in for unification. |
 | `usc_malformed` | 0.57.0 | `usc()` was given text the named convention could not have produced. ([`esc(s, variant?)` and `usc(s, variant?)`](reference-language.md#escs-variant-and-uscs-variant)) |
 | `var_name` | 0.77.0 | A `$` is followed by something other than a variable name or a path. ([Variables `$name`](reference-language.md#variables-name)) |
+| `version_form` | 0.77.0 | A `%aontu` declaration not of the form `{ version: "x.y" }`: a body that isn't a map written in the file, no `version`, or a version that isn't a string naming a major and a minor release, a full release such as `"0.77.3"` included. ([The language version: `%aontu`](reference-language.md#the-language-version-aontu)) |
+| `version_newer` | 0.77.0 | A file whose `%aontu` declaration states a language version newer than the engine's. ([The language version: `%aontu`](reference-language.md#the-language-version-aontu)) |
+| `version_place` | 0.77.0 | A file given to `aontu upgrade` whose top level is not a map: a list, a single value or an expression can hold no `%aontu` without a change to what it holds, so nothing is written. ([The language version: `%aontu`](reference-language.md#the-language-version-aontu)) |
 | `view_line_break` | 0.54.0 | A label the figure would draw holds a line terminator. ([`aontu view`](reference-api.md#aontu-view)) |
 
 ### Class `conflict`
@@ -271,7 +278,7 @@ twenty rows have no such section and carry no link.
 | `empty_domain` | 0.77.0 | `empty()` met a value that is not a string. ([The empty string: `empty()`](reference-language.md#the-empty-string-empty)) |
 | `exact_float_mix` | 0.51.0 | An exact number combined with a binary float. ([The four numeric leaves](reference-language.md#the-four-numeric-leaves)) |
 | `float_overflow` | 0.53.0 | A result that is not a finite binary64 number. ([Arithmetic: `add` `sub` `mul` `div` `mod` `rem`](reference-language.md#arithmetic-add-sub-mul-div-mod-rem)) |
-| `format_unknown` | 0.77.0 | `format()` names a format that is neither one of the nineteen JSON Schema formats, nor an encoding, nor a grammar. ([Formats: `format`](reference-language.md#formats-format)) |
+| `format_unknown` | 0.77.0 | `format()` names a format that is neither one of the nineteen JSON Schema formats, nor an encoding, nor `semver`, nor a grammar. ([Formats: `format`](reference-language.md#formats-format)) |
 | `func` | 0.51.0 | A function operation failed; the named function carries the detail. ([How a call is checked](reference-functions.md#how-a-call-is-checked)) |
 | `func:` | 0.51.0 | Dynamic-prefix family: a named function's own failure, the name appended (`func:upper`). |
 | `func_arg` | 0.55.0 | An argument does not fit the function's signature. ([How a call is checked](reference-functions.md#how-a-call-is-checked)) |
@@ -394,6 +401,7 @@ twenty rows have no such section and carry no link.
 | `compat_required_added` | 0.53.0 | The general value requires a key the specific omits or makes optional. ([Maps, lists, closedness, optionality, spreads](reference-language.md#maps-lists-closedness-optionality-spreads)) |
 | `compat_undetermined` | 0.65.0 | A position the prior version resolved with nothing supplied, and nothing resolves now. ([`aontu publish`](reference-api.md#aontu-publish)) |
 | `deprecated` | 0.53.0 | A use of a value carrying a `deprecate` mark. ([`deprecate(v: any, r?: map) : any`](reference-language.md#deprecatev-any-r-map--any)) |
+| `file_root_path` | 0.77.0 | A `$` path in a file that the run includes below the top, which reads from where the file landed; `vet` names each one. ([The root of a file: `$` and `$$`](reference-language.md#the-root-of-a-file--and-)) |
 | `pref_not_instance` | 0.53.0 | A disjunction's effective default is not an instance of any remaining alternative. ([Default validity](reference-language.md#default-validity)) |
 | `sub_default_indeterminate` | 0.53.0 | Equal-rank preferences disagree, so the effective default is not a single value. ([Profiles](reference-language.md#profiles)) |
 | `sub_disjunct_distribution` | 0.53.0 | A specific alternative is not admitted member-wise, and no concrete counterexample settles the distribution case. ([Rules, by value former](reference-language.md#rules-by-value-former)) |

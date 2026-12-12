@@ -10,6 +10,9 @@ import "slices"
 type SealVal struct {
 	base
 	closed bool
+	// beneath: beside a member a sealed bag finds still to be made, it seals what arrives as a member
+	// is sealed (ruling 128).
+	beneath bool
 }
 
 func newSeal(closed bool) *SealVal {
@@ -53,6 +56,9 @@ func (s *SealVal) Unify(peer Val, ctx *Ctx) Val {
 	// A copy, not the peer: a disjunction trials every alternative
 	// against one peer, and a seal set in place would leak across them.
 	case *MapVal, *ListVal:
+		if s.beneath {
+			return sealChild(p, true, false)
+		}
 		c := clonePath(p, cp(pathOf(p)))
 		sealBag(c, s.closed, true, false)
 		return c

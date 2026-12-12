@@ -1,8 +1,9 @@
 # Handover: the lang refinement plan
 
 Where the work on [the lang refinement plan](../sketch/LANG-REFINEMENT-PLAN.0.md)
-stands on 2026-12-04, after every comprehension built-in of part 1
-landed with its definition and part 8 began, and what
+stands on 2026-12-10, after ST1 landed with its first type, rulings
+126 to 133 were made, and LV3 to LV5, ST2 and ruling 127 were built,
+and what
 whoever takes it on needs to know. The plan is the design: its parts,
 its rulings and its order. This note is the state of the work against
 it, what waits on whom, and what was learned building it. It is a
@@ -12,8 +13,8 @@ and the merged pull requests stay current, and this note does not.
 ## Where it stands
 
 The plan has 61 tasks. Part 5's six are deferred by ruling. Of the
-other 55, which count P0, the rulings on parts 2 to 7, 33 are done, 3
-are in progress and 19 have not started. No pull request from this
+other 55, which count P0, the rulings on parts 2 to 7, 45 are done, 7
+are in progress and 3 have not started. No pull request from this
 work is open.
 
 | Part | Done | In progress | Not started |
@@ -25,18 +26,13 @@ work is open.
 | 5, OpenAPI | deferred by ruling | | |
 | 6, host values on the command line | HV1 to HV4 | | |
 | 7, binary types | BT1, BT2, BT4, BT5 | | BT3 |
-| 8, root path references | | RP1 | RP2 to RP5 |
-| 9, language versions | | | LV1 to LV5 |
-| 10, more scalar types | | | ST1 to ST7 |
+| 8, root path references | RP1 to RP5 | | |
+| 9, language versions | LV1 to LV5 | | |
+| 10, more scalar types | ST1, ST3 | ST2, ST4 to ST7 | |
 | 11, the open issues | IS1, IS2 | IS3 | |
 
-The three in progress:
+The seven in progress:
 
-- **RP1**, `$` as the root of its file and `$$` as the global root. Both
-  engines and the reference are built, with `test/spec/root-paths.tsv`,
-  and the definition reads it too (`Seg.global`, `Val.rootAt`, decision
-  126, rows rp0 on of `test/spec/def-path.tsv`); it closes with the
-  ninth pull request, and RP2 to RP5 follow by ruling 103.
 - **C6**, the five defects on the comprehension routes. #870, #871 and
   #754 are fixed. #850, and the half of #868 still open, are the parser
   defect that IS3 fixes, and close with it.
@@ -45,6 +41,20 @@ The three in progress:
   `@tabnas/expr` past 0.6.4, then the pins raised in aontu with the
   shared row, close it. The same family is behind two more findings
   below.
+- **ST2**, `date`, `time`, `datetime` and `duration`. Built in both
+  engines, with 572 shared rows; the definition's side is being built
+  from the engines' account of what it must model.
+- **ST4 and ST6**, the five identifiers and a name written in quotes,
+  built together, since ST4 makes `uri` and `email` kinds, words a call
+  such as `esc(s, uri)` reads as names today.
+- **ST5**, `bytes`.
+- **ST7**, the pages on the scalar types: the reference's convention,
+  a how-to on dates, times and durations, and the rows of the guide for
+  CUE users, for the five types on main; the identifiers and bytes are
+  documented by their builders.
+
+LV2 is done by ruling 129: its table stays empty until a change of
+meaning after 0.77, and its reading lands with that first entry.
 
 Beside the plan, of the five input and output tasks ruled in
 [`IO-FORMATS.0.md`](../sketch/IO-FORMATS.0.md#the-rulings), the data
@@ -53,20 +63,13 @@ file operand read by its extension is done; the pins, the output flag,
 
 ## What each remaining task waits on
 
-- **Nothing, or only work that is done:** C4, `range(n)`. Part 1's
-  order puts it last, since it alone changes a trust number, but C3 and
-  C5 wait on work outside this plan, so C4 is the next built-in that
-  can start; it settles first the diagnostic that already uses the word
-  `range` in one engine (ruling 50's note on #313).
-- **Another task of the plan:** BT3 on ST5. RP2 to RP5 on RP1. LV1 on
-  RP1, and the rest of part 9 on LV1. ST1 on LV1, since by ruling the
-  bare word is the kind, so the types need a file's version. The rest
-  of part 10 on ST1.
-- **Something outside the plan:** C3 and C5 on the defects in how
-  `key()` counts levels, which part 11 names and the definition track
-  is working through (#1064, #1065, #1072). IS3, the rest
-  of C6 and the pins on the `@tabnas/expr` release. CG3 on a push from
-  an account with the GitHub `workflow` scope, since it changes
+- **Nothing, or only work that is done:** ST2's definition, ST4 to
+  ST7, and finding 37's placement by ruling 134.
+- **Another task of the plan:** BT3 on ST5, and the definitions of ST4
+  to ST6 on their engines.
+- **Something outside the plan:** IS3, the rest of C6 and the pins on
+  the `@tabnas/expr` release. CG3 on a push from an account with the
+  GitHub `workflow` scope, since it changes
   `.github/workflows/daily.yml`. CG5 on access to `aontu-lang/web`.
 
 ## What waits on the maintainer
@@ -80,9 +83,10 @@ file operand read by its extension is done; the pins, the output flag,
 4. **The kind under a hover.** Since LS2 both servers call `null`
    *null* and a `path(...)` value *path*, where TypeScript said
    *scalar*. Whether those two words stay is open.
-5. **Whether to file the findings below**, and the questions in the
-   last section, each settled conservatively in the building and each
-   the maintainer's to change.
+5. **Whether to file findings 1 to 21, 33 to 36 and 38 to 45 below**,
+   22 to 32 and 37 being ruled,
+   and the questions in the last section, each settled conservatively
+   in the building and each the maintainer's to change.
 
 ## Found and not filed
 
@@ -181,6 +185,300 @@ Each was found on the way to something else, and none is in an issue.
     form does, in rows `emit-map-table-node-path*`, `-nested*` and
     `-recursive*` of `test/spec/gen-emit.tsv`; a name nothing takes as
     a table still reads at its own place.
+16. **TypeScript parses `s: [&: @"file"]` as a syntax error**, a spread
+   template that is an include, in a list, where Go accepts it;
+   `DIVERGENCE.md` does not record it.
+   Fixed: ruling 113; both ports parse it, and each element reads the
+   file as a template member; Go parses an include as a list pair's
+   value, so a destructure as a list element is refused
+   `alias_not_toplevel` at its head in both (#518), in rows
+   `spread-list-include*` and `alias-import-list-element*`.
+17. **TypeScript's error frame for an included file's site prints the
+   entry document's lines**, a pre-existing misframe.
+   Fixed: ruling 113; it held only where the caller gave no file
+   reader, as the shared runner and the API do, and not in the CLI.
+   TypeScript now frames with the text the parse read, as Go does, and
+   rows from `ff-conflict` of `test/spec/root-paths.tsv` pin the path,
+   the position and the file's line for each site an included file can
+   own.
+18. **A key a file lands under that the address grammar cannot spell
+   refuses the file's `$` captures as `path_address`**, in both engines,
+   since the grammar has no quoting: joined, `"a.b"` would have named
+   another node, which the review of the tenth pull request found.
+19. **The `web/` playground bundle carries the old `alias_not_toplevel`
+   hint**, a generated snapshot RP2 left as it was.
+   Fixed: ruling 113; the bundle and the page are rebuilt from the
+   current `ts/dist` by `node build.mjs` in `web/build`, and the smoke
+   run's sandbox gains `structuredClone`, which the engine now calls and
+   every browser has, so `node smoke.mjs` passes all its checks.
+20. **The definition's build of `spec/Oracle/PathsSources.lean` peaks near
+   13 GB of memory**, so one Lean build runs at a time, with nothing
+   heavy beside it. On 2026-12-05 the kernel killed the build at
+   13.7 GB with only a prose check of a few hundred megabytes beside
+   it, so nothing at all runs beside it, and it is rerun alone. The
+   peak is one proof, `filterCondCases_reads`, 13.5 GB on its own,
+   and the module's other proofs can overlap it: on 2026-12-09 the
+   build was killed alone, and finished when rerun with
+   `LEAN_NUM_THREADS=1` (#1214). The module now checks its proofs one
+   at a time itself (`set_option Elab.async false`), so a plain
+   `make spec` builds it, in seven minutes, the machine peaking about
+   300 MiB under the 13.35 GiB a build in this container may use; its
+   next growth needs that proof's case list split across theorems.
+21. **`model why` prints the conjunct of a captured address doubled**,
+   `path(path($.a))` for `q: path($.a)`, in both engines and in the
+   entry document as in a file: the conjunct's canon wraps the address
+   value, which already prints as `path($.a)`, in the call again. Older
+   than part 8; row `why-filed-capture` of `test/spec/why.tsv` pins
+   today's printing and moves with the fix.
+   Fixed: ruling 117; a call that captured a written address has that
+   address as its canon, in both ports, so the row prints `path($.a)`,
+   and `why-entry-capture` pins the entry document's.
+22. **A held link is framed at different sites in the two engines**
+   where a closed disjunction's arm carries a list spread and the list
+   is written twice. With
+   `R: type(close({p: true, g: [&: relate() & path]}) | close({p: false, g: [&: relate() & path & neq(path($.a))]}))`,
+   `a: {}`, `b: {}`, `rs: close({&: $.R, m: {p: false, g: [path($.b)]}})`
+   and `rs: m: g: [path($.b), path($.a)]`, both engines answer
+   `listval_required` at `$.rs.m.g.1`; TypeScript frames the element
+   `path($.a)` of the last line, Go the arm's `relate()`. The two meet
+   the conjuncts in different orders, which before #474 showed only in
+   the frame's values: both said `constraint` at the same two sites,
+   TypeScript printing `relate()&path($.a)` beside
+   `path&neq(path($.a))` and Go `path($.a)` beside `neq(path($.a))`. No
+   shared row frames it.
+   Fixed: ruling 125; a held link is framed at the address it holds,
+   the `path()` the document writes, in both engines (`answersAt` in
+   `ts/src/val/FuncBaseVal.ts`, `ts/src/val/RelateFuncVal.ts` and
+   `go/func.go`), so a dangling link in a spread's template is framed
+   at the member's `path()`; rows `frame-held-link*` of
+   `test/spec/path.tsv` and `rel-*-framed-at-the-address*` of
+   `test/spec/rel.tsv`.
+23. **The two language servers report a parse refusal differently.**
+   TypeScript sends a `parse` diagnostic with no code at 0:0 and the
+   coded one at the refusal's site; Go sends one coded diagnostic at
+   0:0 with the full message. It holds for every parse refusal,
+   `multisource_not_found` as much as LV1's `version_newer`, and is
+   older than LV1; the language-server tests assert the code alone. One
+   coded diagnostic at the site, in both, would end it.
+   Fixed: ruling 125; both servers send one diagnostic with the
+   refusal's code, one character long at its place, its message the
+   first line of the CLI's text, a refusal inside an included file
+   standing at the `@` of the outermost include the document writes
+   (`refusalDiagnostic` in `ts/src/lsp.ts`, `CheckVars` in
+   `go/check.go`); tests `refusal-is-one-diagnostic-at-its-site` in
+   `ts/test/lsp.test.ts` and `TestDiagnosticsRefusalIsOneAtItsSite` in
+   `go/lsp/lsp_test.go`. On the way, Go counts a syntax error's column
+   in UTF-16 as TypeScript does, both frame a data file its reader
+   refuses in that file, which ends the divergence of a malformed
+   config file's prose, and Go's server names the attempt as
+   TypeScript's does.
+24. **`+` writes its canon without grouping its operands.** Its canon is
+   the two operands' canons side by side (`PlusOpVal`'s `canon` and
+   Go's), so a compound operand loses its parentheses:
+   `x: "a" + (string & len(3))` and `x: ("a" + string) & len(3)` both
+   canonicalise to `"a"+string&len(integer&min(3)&max(3))` and share one
+   hash in both engines, and `("a" | "b") + "z"` writes
+   `"a"|"b"+"z"`. Reparsing such a canon can change its meaning:
+   `x: path($.b) + (path($.a) & len(3))`, held by #474 and `incomplete`,
+   writes a canon that reparses to a `constraint` error. Older than
+   #474, which adds the held path value as one more way in. Grouping
+   any operand whose canon has an operator binding looser than `+`, in
+   both engines, would end it, and changes the canon and the hash of
+   every document it touches.
+   Fixed: ruling 124; an operand whose canon holds `&` or `|` outside
+   its brackets and strings is written in parentheses, and so is a sum
+   on the right, since `+` is not associative (`operandCanon` in
+   `ts/src/val/PlusOpVal.ts` and `go/op.go`); rows `plus-canon-*`,
+   `plus-hash-*`, `plus-hcanon-*`, `plus-sum-*` and `plus-held-path-*`
+   of `test/spec/plus.tsv`.
+25. **A view label reads the address of a path value its constraint
+   refuses.** With `a: {owner: path($.c) & len(9), dependsOn: [&:
+   relate(), path($.b)]}`, `b: {owner: "t2"}` and `c: 1`, `aontu view
+   graph --label owner` labels `a` as `$.c` in both engines (`fieldOf`
+   in `ts/src/view.ts`, `viewFieldOf` in `go/view.go`), where
+   `owner: string & len(9)` labels it `a` with `unresolved_field`. The
+   label reads the address text and not the constraint #474 holds on
+   it; reading it as unresolved where the constraint refuses would end
+   it. Found in the sweep of the review fixes on #1217.
+   Fixed: ruling 126; a label or a group gives no field where the
+   constraint a path value holds refuses its address, so the node is
+   `unresolved_field` (`fieldOf` in `ts/src/view.ts`, `viewFieldOf` in
+   `go/view.go`); rows `graph-*-held-address-*` of
+   `test/spec/view.tsv`.
+26. **TypeScript's `file()` takes a path value as its name, where Go
+   refuses it.** With `svc: {a: {n: "a"}}` and
+   `out: file(path($.x), emit($.svc, {match: n: string body: ["line " + .n]}))`,
+   `aontu trace` in TypeScript names the file `$.x`, held constraint or
+   not, and Go answers `invalid-arg` at `$.out`. Not about held values
+   and not registered in `DIVERGENCE.md`; TypeScript reading strings
+   only, as Go does, would end it. Found in the same sweep.
+   Fixed: ruling 126; TypeScript's `file()`, as every component's call,
+   takes a string or a map for its spec, as Go's does (`resolve` in
+   `ts/src/val/CmpFuncVal.ts`), with the same message in both; rows
+   `cmp-spec-*`, `cmp-folder-spec-path` and `cmp-name-path` of
+   `test/spec/cmp.tsv`.
+27. **A default's canon drops its operand's grouping**, as `+`'s did
+   before ruling 124. `PrefVal`'s canon (`ts/src/val/PrefVal.ts`,
+   `go/pref.go`) writes `*` before its operand's canon as it is, so
+   `x: *(1|2)` and `x: *1|2` share the canon `{"x":*1|2}` and one hash
+   in both engines, though the first is `disjunct_no_gen` and the
+   second `{"x":1}`; so do `x: *(string & len(3))` and
+   `x: (*string) & len(3)`. Ruling 124's scan, with every infix
+   operator as looser than `*`, would end it, and would change the
+   canon and the hash of such a document. Found in ruling 124's sweep.
+   Fixed: ruling 126; a default groups an operand whose canon writes
+   `&`, `|` or `+` outside its brackets and strings, and a default a
+   meet has narrowed groups only `|` and `+`, so it reads back as that
+   meet (`prefText` in `ts/src/val/PrefVal.ts` and `go/pref.go`, which
+   the hash form and `model get` share); rows `pref-canon-*`,
+   `pref-hash-*`, `pref-hcanon-*` and `pref-query-*` of
+   `test/spec/pref.tsv`, three stored rows moving.
+28. **The two engines write a meet of three terms inside a `+` operand
+   differently.** `x: "a" + (string & re("a") & re("b"))` canons as
+   `"a"+(re("a")&re("b")&string)` in TypeScript, which flattens and
+   orders the meet, and as `"a"+((re("a")&string)&re("b"))` in Go,
+   which keeps the nesting it parsed, so the two hashes differ; so they
+   did before ruling 124, without the outer parentheses. Not
+   registered in `DIVERGENCE.md`; Go writing the meet as TypeScript
+   does would end it. Found in the same sweep.
+   Fixed: ruling 126; Go's meet keeps the terms it normalises, as
+   TypeScript's does (`go/conjunct.go`), so a meet held in a `+`
+   operand, or in a call that waits, is written flattened and in canon
+   order in both; rows `plus-*-meet-of-three*` of
+   `test/spec/plus.tsv`.
+29. **A rider inside a `+` operand is written twice in canon**, in both
+   engines: `x: (string & gen({case: "upper"})) + "a"` canons as
+   `{"x":(string&gen({"case":"upper"})&gen({"case":"upper"}))+"a"}`.
+   Older than ruling 124. Found in the same sweep.
+   Fixed: ruling 126; the meet gives a rider to a copy of the term it
+   lands on and keeps the term as written (`unheld` in
+   `ts/src/val/ConjunctVal.ts` and `go/conjunct.go`), so `meta()`,
+   `deprecate()`, `acyclic()` and `gen()` are written once; rows
+   `plus-*-once*` of `test/spec/plus.tsv`.
+30. **Seven older defects met while fixing findings 22 and 23**, six
+   of them differences between the engines, none registered in
+   `DIVERGENCE.md`:
+   - `a: 1` and `b: $.%foo` is `alias_in_path`, framed at 2:4 in
+     TypeScript and at 2:5 in Go;
+   - `x: 9007199254740993` is `lossy_integer_literal`, one character
+     saying "Cannot resolve value" in TypeScript's language server and
+     sixteen saying "Cannot resolve value: nil" in Go's;
+   - beside `a: {}` and `b: {}`, `x: [&: neq(path($.a))] & [path($.b)]`
+     canons its template as `neq(path(path($.a)))` in Go and as
+     `neq(path($.a))` in TypeScript;
+   - in finding 22's document, TypeScript's `ConjunctVal` changes the
+     shared spread template in place, so the two canons of the template
+     differ;
+   - with `a: {}`, `b: {}`,
+     `R: type({p: false, g: [&: relate() & path & neq(path($.a))]} | {p: true, g: [&: relate() & path]})`
+     and `rs: close({&: $.R, m: {p: false, g: [path($.b)]}})`, Go's
+     `vet` of the data `{}` is invalid, `empty` at `$.rs.m`, and
+     TypeScript's valid;
+   - a chain of 1100 colons is `internal` at 2:2752 in TypeScript and
+     `unify_cycle` at 2:3001 in Go;
+   - and `x: }` is `elided_value` framed at the document's start, in
+     both alike.
+   Fixed: ruling 127 (#1236). The alias segment is framed at the
+   reference's start in every spelling; Go's diagnostic of a refused
+   literal names no value; Go prepares `path()` into a new list, so the
+   template reads as written and `vet` is valid; both engines meet a
+   template through a copy (`templateCopy` in
+   `ts/src/val/ConjunctVal.ts` and `go/marks.go`); a value nested past
+   the depth budget is `max_depth` before it evaluates, in both
+   (`pastDepth` in `ts/src/aontu.ts` and `go/lang.go`); and an elided
+   value is framed where its value was due, `x: }` at the `}`.
+31. **Three differences between the engines met building ST1**, none
+   held by a shared row and none registered in `DIVERGENCE.md`:
+   - `a: 1`, `b: 2` and `v: sort([path($.b), path($.a)])` sort the
+     addresses as text in TypeScript and are `sort_domain` in Go;
+   - `d: [{n: 1}]` and `v: pick($.d, path(.n))` are `pick_key` in
+     TypeScript and `invalid-arg` in Go;
+   - and `v: min("a") & unique("k")` canons as itself in TypeScript
+     and is `constraint` in Go, whose emptiness check counts a
+     `unique()` projected on the string domain (`go/constraint.go`)
+     where TypeScript's doesn't (`ts/src/val/ConstraintVal.ts`).
+   Fixed: ruling 127 (#1236); TypeScript moves to Go's answers,
+   `sort_domain`, `invalid-arg` and `constraint`, as the reference and
+   the definition say.
+32. **Three things alike in both engines met building ST1:**
+   - a lone default path value, `v: *path($.a)`, exports to JSON
+     Schema as `{"default":"$.a","minLength":1,"type":"string"}` with
+     no recorded loss, where `*semver("1.2.3")` records one;
+   - `docs/trust.md` names no budget for the format reader, whose step
+     bound a `semver` read shares with `format()`;
+   - and the package resolver orders versions by a dotted numeric
+     compare with no pre-release rule (`VersionCompare` in `go/pkg.go`,
+     `versionCompare` in `ts/src/pkg.ts`), which the `semver` type's
+     precedence could replace.
+   Fixed, the first two: ruling 127 (#1236); the export records
+   the loss for `*path($.a)`, and `docs/trust.md` names the step bound,
+   1000000. The third is no defect of what the resolver promises, and
+   is not ruled.
+33. **The two CLIs word a missing file differently.** Every verb that
+   reads a file writes the host's own text after `cannot read <file>: `,
+   so `aontu fmt missing.aontu` prints
+   `ENOENT: no such file or directory, open 'missing.aontu'` in
+   TypeScript and `open missing.aontu: no such file or directory` in
+   Go, both exiting 2. Neither a row nor `DIVERGENCE.md` holds it.
+   Wording the refusal aontu's own way in both, as ADR-105 has aontu
+   define what a host only reports, would end it. Found building LV3.
+34. **The guide's word count matches `wc -w` only in a UTF-8 locale.**
+   `ts/test/agents-guide.test.ts` says it counts as `wc -w` does, and
+   in the C locale `wc -w AGENTS.md` gave 1175 where the test counted
+   1209. Found building LV5.
+35. **A call on text frames a meet of three terms differently in the two
+   engines.** `x: upper(string & re("a") & re("b"))` is `invalid-arg`
+   in both; TypeScript frames it at 1:4 and names
+   `upper(re("a")&re("b")&string)`, Go at 1:19 and names
+   `string&re("a")&re("b")`. Older than ruling 126. Found fixing
+   finding 28.
+36. **`test/spec/cmp.tsv` says in its header that its expectations were
+   taken from the canonical port**, where every row is obtained from
+   both engines agreeing. Found fixing finding 26.
+37. **The two language servers place a refusal inside a loaded document
+   at that document's coordinates, applied to the open one.** Open
+   `@"./incconf.aontu"` and `b: 1`, where `incconf.aontu` holds
+   `c: 3` and `q: 1 & 2`: TypeScript ranges the `scalar_value` at 1:7,
+   by the loaded file's row and column, and Go at 0:12, by its byte
+   offset. An elided value there agreed only by chance, both framing it
+   at a map's start; framed where its value was due by ruling 127, it
+   now differs too, 1:4 against 0:8. The CLI and `vet` frame both in
+   the loaded file, alike. Placing such a refusal at the include that
+   loaded it, in both servers, which `placeOf` in `ts/src/lsp.ts` and
+   `Check` in `go/check.go` already intend for a loaded root value,
+   would end it. Ruled to be fixed so, in both servers: ruling 134.
+   Found building ruling 127.
+38. **A data key spelling a declared alias's name crashes TypeScript.**
+   `"%t": 1, %t =` is "Cannot read properties of null" in TypeScript
+   and `{"%t":1}` in Go; with `, y: %t` added, TypeScript still crashes
+   and Go frames `$.y` at 1:1. No shared row can hold it while
+   TypeScript crashes. Found building ruling 127.
+39. **An alias declaration as a list element has two paths.**
+   `a: [%t =]` is framed at `$.a.0.%t`, 1:9, in TypeScript and at
+   `$.a.0`, 1:4, in Go. Found building ruling 127.
+40. **Go frames a refused key inside a loaded document in the document
+   that loads it.** A loaded file holding `x=y: 1` is `bare_punct` at
+   `inc2.aontu:2:2` in TypeScript and at `p.aontu:1:7` in Go, whose
+   `keyRefusal` records the file but never reads it. Found building
+   ruling 127, which gave elided values their file the same way.
+41. **A repeated key whose later value is elided answers two ways.**
+   `a: 1` then `a:` is `{"a":1}` in TypeScript and `parse_unknown`,
+   with no site, in Go; through a load the two engines differ the same
+   way. `elided_value` in both would end it. Found building ruling 127.
+42. **An elided key pattern in a list is no error.** `x: [&:]` answers
+   without one in both engines, where `x: {&:}` is `elided_value`.
+   Found building ruling 127.
+43. **The depth budget's trip depends on the order of evaluation.**
+   `y: {z: $.x}` written before an `x` nested 997 deep is
+   `unify_cycle` in both engines, where the value itself is within the
+   budget; the rows of ruling 127 hold that order. Found building
+   ruling 127.
+44. **TypeScript windows a long line in an error's excerpt**, where Go
+   prints it whole. Found building ruling 127.
+45. **`docs/trust.md`'s list of the codes a budget raises names no
+   `max_depth`**, nor `alias_budget`, `module_depth`,
+   `view_rows_exceeded` or `jsonschema_budget`. Found building ruling
+   127.
 
 ## The language server, for what follows
 
@@ -316,7 +614,18 @@ say, learned on this work:
 | #1153 | rulings 71 to 85 where they move something: a quoted root segment reads the key, and the definition's decisions 111 and 116 to 118 |
 | #1154 | C3 and C5 in both engines, with #786 fixed first |
 | #1160 | the definition of `index`, `outer` and the replace value's `key()` (decision 127), decision 111's named table, and two engine rulings: quoting any unspellable segment and the replace value's error path |
+| #1179 | findings 14 and 15 fixed (a map-written named emit table), RP1 in both engines and the definition (decision 126), and the review's three fixes: a copy between members of one spread, a landing key equal to the file's first segment, an include in a generator's template |
+| #1188 | RP2 to RP5 in both engines and the definition: a file is whole where it lands (#842), a captured path from an included file generates its global address, the `vet` lint `file_root_path`, the docs |
 | #1111 | the definition's decisions 108 to 112, the three-argument `pack`'s template paths, and the definition of `range` |
+| #1193 | rulings 106 to 113 in both engines and the definition: a template file's declaration read at each member, a root list refused a file with names (#518), a list element parsed alike, an included file's frame through the API, `model why` rows over fixtures, the playground bundle, decision 135 |
+| #1200 | rulings 114 to 117 in both engines and the definition: a template file's declaration nothing uses read at each member (decision 136), a captured address written once in `model why` |
+| #1217 | LV1 in both engines by rulings 118 to 121; #474 and #756 in both engines, with the definition's rows; the definition's largest module built one proof at a time |
+| #1221 | the review's two fixes on #1217: a held path value's constraint in the JSON Schema export, and TypeScript generating such a value with no context |
+| #1222 | finding 24 by ruling 124: `+` groups an operand of a looser operator in canon |
+| #1223 | findings 22 and 23 by ruling 125: a held link framed at the address it holds, and a refused document as one diagnostic in both language servers |
+| #1234 | ST1 and ST3 in both engines and the definition (decisions 137 and 138), with `VERSION` at 0.77.0 |
+| #1235 | LV3 to LV5; findings 25 to 29 by ruling 126; ruling 128; ST2 in both engines |
+| #1236 | findings 30 to 32 by ruling 127: nine differences between the engines given one answer, the depth budget held before evaluation, an elided value framed where its value was due |
 
 Outside this repository, tabnas/expr#121 is the parser fix that IS3
 waits to release.
@@ -393,25 +702,308 @@ plan's progress note of its task, and is the maintainer's to change.
   included below the top names the file's root where the file landed,
   and a copy out of the landed file keeps that anchor, only a template
   member being a fresh insertion; a file that is only `$.x` under a key
-  is an unresolved reference where it was `no_path`; a captured path
-  keeps its `$.a` spelling until RP3 settles the address form; a copy
-  taken at a template's stage wants a probe row in RP3, since Go
-  assigns template-stage paths differently; no `why` row names a
-  fixture, since the runner does not normalize fixture paths; and the
-  stale comment in use case 11's `service.aontu` waits on a lockfile
-  refresh in RP4.
+  is an unresolved reference where it was `no_path`; a `why` row names
+  a fixture since ruling 113.
+- **The global address:** a relative capture in an included file,
+  `path(.a)`, keeps its spelling; a literal text address, `path("$.a")`,
+  is the capture it spells and generates the global address, while a
+  computed string reads from the global root, carrying no file; the
+  lint of ruling 34 lives in `vet` as the `compat` warning
+  `file_root_path`, over the schema and the data, not in `fmt --lint`
+  nor in the language servers; canon prints a filed reference as `$`,
+  so a template residue in canon reads back as the entry document's
+  root; and `model why` rows name a filed path since ruling 113, both
+  runners writing the fixtures directory as `__FIXTURES__`, in rows
+  `why-filed-*` of `test/spec/why.tsv`.
+- **The definition's reading of part 8:** decision 131 reads a load whole
+  wherever it lands and a name whose bodies read `$` as its bodies at
+  each use; decision 132 makes a captured `$` address global where the
+  file lands. The three readings that differed from the engines' are
+  ruled. A `$` body in a file used as a spread's template is read at
+  each member, the definition's reading, and the engines move to it
+  (ruling 107), with rows wf87 to wf116 of `test/spec/def-path.tsv`,
+  which both engines answer. An unused body whose `$` names nothing is
+  an error, as the engines have it, and the definition moves: it reads
+  each body once where its file lands (ruling 108, decision 135), with
+  rows wf66 to wf86; where the file is only a template, a spread's or a
+  generator's, an unused body is read at each member instead, as a used
+  body is (ruling 116, decision 136), with rows wf117 to wf152, which
+  both engines answer. A name a destructure takes reads the root of the
+  file that takes it (ruling 109), as
+  decision 131 chose. Canon keeps printing a filed reference as `$`
+  (ruling 110). The splice host `s: { %A = 5, @"./f.aontu" }`, a `$..a`
+  address and the global address forms `path($$.a)` and `path("$.a")`,
+  for which the definition's address gains a global flag, wait for a
+  later phase (ruling 111).
+- **A file whole where it lands:** names are a landing's, not only a
+  file's, so one file at two keys gives two sets of names and two
+  bodies; one declaration at the root serves every member of a spread's
+  template, and a `$` path in such a body is read at each member, the
+  member being the file's root, by ruling 107 in both engines (the
+  declaration, at no member, waits and is not refused); a map that
+  splices a file is the file's landing and only the file's names land
+  there, so a declaration the includer writes beside
+  the splice, `s: { %A = 5, @"./f.aontu" }`, is refused
+  `alias_not_toplevel` in both engines, as the review of the tenth pull
+  request asked, and two files spliced into one map both land their
+  names; and a root list, having no root for a file's names, refuses
+  a file that declares one or takes one by a head, `[@"./one.aontu"]`
+  and `[@"./c.aontu"]`, `alias_not_toplevel` in both engines at the
+  entry document's list element (ruling 106).
+- **The rulings after part 8, as built:** a template member that lacks
+  the key a body reads is `no_path` at the member's own field, framed
+  at the `$` path in the file; the hoisted declaration, which stands at
+  no member, waits and is never reported, a template with no members
+  answering `{}`; that a path stands at no member is read from its
+  place's first segment being a name a landing hoisted, spelled with
+  the landed separator, a structural signal rather than a mark, a `%`
+  prefix or an `&` segment, so a quoted `"%t"` key and a literal `"&"`
+  key stay keys; a destructure as a list element is refused at
+  `$.a.0.%uint8`, the first name it takes, framed at the head, where
+  TypeScript once said `$.a.0.{%uint8}.%uint8`, and the wildcard head
+  at `$.a.0.%`, its own spelling, where TypeScript threw; a file under a map in
+  a root list is refused at that map's element, `$.1.a.%A`; Go's order
+  of a map's names, its own after a splice's, was a structural
+  divergence ruling 106 surfaced, and is fixed rather than recorded; an
+  unused body in a file used only as a spread's or a generator's
+  template is read at each member, as a use would read it, so a member
+  lacking the key is `no_path` at the declaration's name below the
+  member, `$.t.m.%U`, framed at the `$` path in the file (`t: {&:
+  @"./u.aontu"}` with `u.aontu` holding `%U = $.zz` and `k: 1` needs
+  `zz` in every member), a template with no members raising nothing, in
+  both engines and the definition (ruling 116, decision 136); and
+  `model why` prints a captured address once, `path($.a)`, in both
+  engines, the call's canon being the address it captured (ruling 117,
+  finding 21).
+- **Rulings 114 to 117, as built:** the error for a template member
+  that lacks the key an unused body reads names the member and the
+  declaration, `$.t.n.%U`, and `$.x.0.%U` under `each`, framed at the
+  `$` path in the file, where a keyed landing and the entry document
+  keep `$.%U`, and the report adds the declaration's own site as where
+  the value arrived through the name; `each` replaces its element with
+  the template's instance, so `each([{zz: 1}], @"./u.aontu")` lands the
+  file at `{k: 1}` and is `no_path`, while the per-element meet
+  `each(d, _ & @"./u.aontu")` reads the body at each element, in both
+  engines and the definition; only a body nothing in the landed file
+  uses is checked at each member, a used body keeping ruling 107's
+  error at the member's field, and a name only another unused name
+  uses is checked through its user; in the definition's verdict rows a
+  template member the schema writes that lacks the key is an error and
+  a member only the data supplies is invalid, as a used body answers at
+  a data-only member (rows wf135 to wf137); ruling 117 is fixed in the
+  `path()` call's canon, the address it captured, not in the `model
+  why` report, the value, canon mode and the hash having been right
+  already; and the definition's reader, an optional member under a name
+  nothing writes, is not probed against a template file that is itself
+  closed, which no row covers.
 - **The emit table:** a declaration body written as a map or a list
   that an `emit` takes by name is left as written and read as the
   `emit(_, t)` form's is, while a body that is a meet or a reference is
   still unified at its own place first; a copy of the name, `y: %T`,
   reads at `y`; and an unused map-written declaration with a node path
   is still `no_path` at its own place.
+- **#474 and #756, as built:** a path value that holds a string
+  constraint has no text until it generates, as the definition's meet
+  has none, so `+` and `join` wait on it and an `emit` replacement
+  refuses it `replace_value` even where the constraint admits the
+  address: `(path($.a) & len(3)) + "/n"`, `"$.a/n"` in both ports
+  before, is `incomplete`. The alternative is to read such a value as
+  its address where the constraint admits it, `Val.plusOperand` in the
+  definition, and move both ports back. The definition's `join` waits
+  on an address in its bag, reading a member's text only once it is a
+  literal, so it reads #756's documents as `incomplete` where both
+  ports answer the text, a gap recorded in `spec/README.md` that
+  `joinOf` reading its members through `Val.plusOperand`, as its `+`
+  reads them, would close. Finding 22 is the one divergence the work
+  surfaced.
+- **LV1, as built:** both codes are of class `parse`, `version_newer`
+  as `include_denied` is, since nothing in the file evaluates; each
+  `%aontu` is read as the parse meets it, by one route in both ports,
+  and refused at its place, so a newer version wins over a syntax error
+  later in the file; `%aontu.version` is `alias_in_path`, as any path
+  into a declaration is, while `%aontu` alone reads the map; a `%aontu`
+  below the top level is still read, so a newer one is `version_newer`
+  before it is `alias_not_toplevel`; a `%aontu` a destructure's head or
+  an `export` takes is not checked, the included file's own declaration
+  being; a missing `version`, or a body that is not a map written in
+  the file, is `version_form` at the name; the version is a string
+  literal in any quotes, escapes read, with no leading zero or blank;
+  two declarations of one version are one, and of two versions
+  `scalar_value`; rows spell the boundary with `"99.0"`, `"0.1000"` and
+  the runners' placeholders `__LANG__` and `__LANG_NEXT__`, so none
+  depends on the engine's own version; and `fmt` writes
+  `%aontu = version: "0.76"`, its layout for any map of one field,
+  which reads the same, where keeping the braces is open. Go reads
+  the declaration in its raw parse maps as well as in values, now
+  registered as a structural divergence; finding 23 is the
+  language servers' older difference the work surfaced.
+- **The review fixes on #1217, as built:** a path value's held
+  constraint crosses to JSON Schema beside its `const`, read as a
+  string, so `len` is `minLength` and `maxLength` and `re` is
+  `pattern`, and a string bound or `format` is a loss; a refused
+  address exports a schema no string satisfies, with the verdict `ok`
+  rather than `lossy`, since the schema says exactly what generates. A
+  trial's branch exports `len` as `minItems` and `maxItems` with a
+  loss, as `string & must(len(5), "m")` already does, and a held
+  `rest` writes a container keyword that has no effect on a string, as
+  `string & rest(...)` already does; reading a branch's domain, and
+  writing nothing for a `rest` beside a scalar, would end both.
+- **Ruling 124, as built:** whether an operand of `+` is grouped is
+  read from its written canon, `&` or `|` outside brackets and strings,
+  and not from its kind, since many single values canon as a meet
+  (`string&empty()`, a held path value); a sum on the right is grouped
+  and one on the left is not, since `+` chains left to right and is not
+  associative, `1 + (2 + "a")` being `"12a"` and `1 + 2 + "a"` `"3a"`;
+  and the sign of a number's exponent, `1e+21`, is not a `+`. Three
+  stored rows move: `disjunct-operand-unresolved-canon` and
+  `pref-disjunct-operand-unresolved-canon` of
+  `test/spec/number-tower.tsv`, and `canon-spell-plus-waits` of
+  `test/spec/path.tsv`. The playground bundle under `web/` is not
+  rebuilt, as finding 19 has it.
+- **Ruling 125, as built:** a held link is framed at the address it
+  holds, the `path()` the document writes, which is where both engines
+  already framed a link written in place; a refused document's one
+  diagnostic carries the first line of the CLI's text, as a finding of
+  `vet` does, and not the whole; a refusal inside an included file
+  stands at the `@` of the outermost include the diagnosed document
+  writes; a refusal with no place in any file (`include_denied`,
+  `include_extension`, a module's) stands at 0:0, where the CLI prints
+  no frame either, siting it at the `@` changing both CLIs' frames; and
+  no shared row holds the diagnostics, since Go's spec runner can't
+  reach its language server, so twin tests in both ports do.
+- **ST1 and ST3, as built:** one registry of scalar types in each
+  engine, an entry each of name, grammar, canon and order
+  (`ts/src/scalartype.ts`, `go/scalartype.go`), which the call, the
+  kind, the signature gate, generation, the constraints and `sort`,
+  `least` and `greatest` read; text the grammar refuses is the new
+  code `scalar_text`, class `parse`; two values are equal by their whole
+  text, so the build counts, while the bounds and the orderings read
+  precedence and ignore it; of two bounds of equal precedence canon
+  keeps the least text by code point, and `sort`, `least` and
+  `greatest` keep the first written; `semver(semver(x))` is the value,
+  as `path(path(x))` is; the string constraints refuse a `semver`
+  value, where they read a path value's spelling; `+` and `join` read
+  its text, as they read a path's; JSON Schema writes the kind as a
+  string with a recorded loss, and `format("semver")` as
+  `x-aontu-format`; the lattice view leaves a `semver` value unplaced,
+  and placing it would move about 22 view rows and the figure; and no
+  engine writes YAML or TOML but through a template's `replace`, so
+  rows pin those bodies. The definition proves the order a total
+  preorder and a bound's admission monotone in it, nothing more, since
+  two versions apart only in their build are level; it holds both of
+  two level bounds where the engines keep one text, a choice of
+  printing its rows can't see; and its rows hold a refusal's class, the
+  engines' `test/spec/semver.tsv` the codes. `make publish` now runs
+  with `main` already at the version it names. The playground bundle
+  under `web/` is not rebuilt.
+- **Rulings 126 and 128, as built:** a default a meet has narrowed
+  keeps its `&` ungrouped and passes the narrowing down a chain of
+  ranks; a meet gives a rider to a copy of the term it lands on and
+  judges its progress by the terms it passed; a spread template such
+  as `[&: (re("a")&string)&re("b")]` keeps the nesting it parsed in
+  both engines, so it is no divergence, and flattening templates too
+  would want a ruling of its own; TypeScript's `nodeCmp` reads any
+  scalar that holds text as a node's `cmp`, where Go reads only a
+  string, which no value told apart before `uri` and `email`, so ST4's
+  builder checks it; and the family of ruling 128 is named `Typed` and
+  chosen from the registry, so its refusal reads `type: typed` with
+  `options: {"custom"?:any}`, where the hint could name the type
+  itself. The playground bundle under `web/` still carries the old
+  copy of `aontu:gen`.
+- **LV3 to LV5, as built:** the declaration `aontu upgrade` inserts
+  goes on a line of its own after the comment block that opens a file
+  when a blank line or the file's end closes the block, at the top
+  otherwise, since a comment that runs into an entry belongs to it,
+  and as the first entry of a file that is one map in braces, so a
+  file `aontu fmt --check` passes still passes, unless a longer
+  version carries a map written on one line past 80 columns, which the
+  help and the reference say and no row can hold, since the runners
+  require an upgrade row to keep a file `fmt`-clean; several
+  declarations, a nested one among them, are all restated; the verb
+  refuses `--trust`, `--var` and `--format` as unknown options, takes
+  `.aontu` files and standard input only, and exits as `fmt` does, the
+  other files given still processed; `version_place` carries no site;
+  the transcripts in the docs show `0.77`, so LV4's page lists updating
+  them with the change that moves `VERSION`; `aontu help tasks` has no
+  entry for the verb, as it has none for `fmt`; AGENTS.md stands at its
+  cap of 1200 words, the row for the new page reading "semantic
+  changes"; and LV4's page counts an engine fixed to match the
+  definition as a defect fix, not a change of meaning, `VERSION`
+  moving with the first change that gives a minor release a meaning,
+  as ruling 130 confirms. Go's `aontu fmt`
+  now refuses a document nested past twice the depth budget at the
+  parse, as `max_depth`, as TypeScript does.
+- **ST2, as built:** the letters of a date, a time and a datetime are
+  read in either case and written upper case, `T` alone separating the
+  date from the time, since RFC 3339's space is not in its grammar; a
+  datetime is its instant in UTC, by ruling 131, so an instant whose
+  date in UTC leaves the years 0000 to 9999 is `scalar_text`, though
+  `format("date-time")` admits the string; a time is normalised to UTC
+  with a wrap at midnight, `time("00:30:00+01:00")` being `23:30:00Z`;
+  every digit of a fraction is kept but its trailing zeros, and
+  fractions order by value; `23:59:60` is kept where the grammar holds
+  it, with no table of announced leap seconds, and a duration ignores
+  it; a duration is XML Schema 1.1's months and seconds, by ruling 132,
+  so `P1D` is `PT24H`, and its spelling runs each part from its first
+  nonzero unit to its last; durations are ordered pointwise from the
+  start of every month, by ruling 133, so `P1M` stands above `P28D` and
+  below `P31D` and is unordered with `P29D` and `P30D`, where XML
+  Schema's four fixed starts would leave `P28D` and `P1M` unordered, and
+  the total order that extends it is the mean length; a bound admits
+  only what the order places inside it, a meet keeps every unplaced
+  bound on a side, an unplaced lower and upper pair is empty, and
+  `sort`, `least` and `greatest` refuse a pair the order can't place;
+  `above(date d) & below(date d+1)` stays a residual, sound but not
+  complete, since a time has no successor; the four kinds meet neither
+  each other nor a string; `format()` keeps JSON Schema's names, with no
+  `format("datetime")`; the JSON Schema export writes a kind as a string
+  of its format, a value as `const`, and drops a bound with a loss; a
+  bare `format(date)` is the kind and so `invalid-arg`, which ST6
+  settles; and the hint of `sort_domain` names a scalar type's own
+  order, having been stale since ST1. The playground bundle under `web/`
+  is not rebuilt.
+- **Ruling 127, as built:** TypeScript was right for the literal's
+  diagnostic, the template's `path()` and `vet`, and Go moves; Go was
+  right for the template met in place, `sort` and `pick` of a path and
+  the emptiness of `min("a") & unique("k")`, and TypeScript moves, as
+  the reference and the definition say; a refused alias segment is
+  framed at the reference's start, the site a `no_path` takes, in every
+  spelling; a value nested more than 1000 levels below the root is
+  `max_depth` before evaluation, framed at the first such value in key
+  order, a chain of one operator counting one level, while evaluation
+  past the budget still reports `unify_cycle`, and a language server
+  places such a value inside an include at the include's `@`; an
+  elided value is framed at the token after its colon, or at the end,
+  and so are an elided spread, alias key and alias declaration; an
+  elision inside a loaded document is framed in that document, a
+  loaded file's elided key outranking the including map's own, the
+  first of two loads standing, and a map's own elided spread outranking
+  a loaded one, as TypeScript's framing by file answers; and a list's
+  elided element, `[1,,2]`, is still framed at the `[` in both, which
+  the ruling did not ask to move.
 
 ## Next
 
-By rulings 101 to 103, findings 14 and 15 are fixed and RP1 is built
-in both engines, with the definition's side beside it; RP2 and RP3 go
-in parallel after it, and RP4 and RP5 with RP3. CG3 and CG5 go once the
+By rulings 101 to 103, findings 14 and 15 are fixed and part 8 is
+merged whole (#1179, #1188), the definition's side with it; by rulings
+106 to 113, the questions part 8 left are settled and built in both
+engines and the definition (#1193), findings 16, 17 and 19 and #518
+with them; by rulings 114 to 117, the eight choices that building
+settled are confirmed, an unused body in a file used only as a spread's
+template is read at each member and the capture's canon in `model why`
+is fixed, both engines and the definition moving in #1200. Part 9
+began with LV1, and #474 and #756, which land before ST1, are fixed in
+both engines with the definition's rows, in #1217. By rulings 122
+and 123 the baseline is 0.77 and ST1 moves `VERSION` to 0.77.0;
+findings 22 to 24 are fixed by rulings 124 and 125 (#1222, #1223); and
+ST1 and ST3, the scalar type and `semver`, are built in both engines
+and the definition (#1234). By rulings 126, 128 and 129, findings 25
+to 29 are fixed, a scalar type's output options are refused in both
+engines, and LV3 to LV5 are built against LV2's empty table, with ST2
+in both engines (#1235). By ruling 127, findings 30 to 32 are fixed
+in both engines (#1236). Next: ST2's definition, ST4 to ST7, and
+then BT3 and the definitions of ST4 to ST6.
+CG3 and CG5 go once the
 maintainer supplies the scope and the access; BT3 once ST5 exists; the
 pins, and the input and output tasks after them, once the parser is
 released. The 129 open issues each have their place in

@@ -69,6 +69,21 @@ func TestDiagnosticsMessageIsPlainText(t *testing.T) {
 	}
 }
 
+// Twin: ts/test/lsp.test.ts message-names-the-attempt. The detail line
+// names what was attempted, as the CLI's does.
+func TestDiagnosticsNameTheAttempt(t *testing.T) {
+	for _, c := range [][2]string{
+		{"a: {}\nb: relate() & path($.nope)", "Cannot relate value: relate()&path($.nope)"},
+		{"x: 1.0 + 0d2", "Cannot add value: 1.0+0d2"},
+		{"x: path($.a) & gen({form: _})", "Cannot parse value: _"},
+	} {
+		d := Diagnostics(c[0])
+		if 1 != len(d) || c[1] != strings.Split(d[0].Message, "\n")[0] {
+			t.Errorf("%q: want one diagnostic, %q, got %+v", c[0], c[1], d)
+		}
+	}
+}
+
 // Twin: ts/test/lsp.test.ts alias-budget-is-a-diagnostic. The editor
 // checks on each keystroke, so a ladder too big to expand is turned
 // away here too; evaluating it instead takes tens of seconds.
@@ -108,7 +123,9 @@ func TestDiagnosticsApplyTheTrustBudgets(t *testing.T) {
 		{"a: nof(1, 1, 2, 3) & 2", aontu.TrustBudget{Trials: 2},
 			"[{\"range\":{\"start\":{\"line\":0,\"character\":21},\"end\":{\"line\":0,\"character\":22}},\"severity\":1,\"code\":\"trial_budget\",\"source\":\"aontu\",\"message\":\"Cannot unify value: 2 with value: nof(1,1,2,3)\\nThe admission trials of this evaluation reached their budget of\\n2. Each nof(), when() and contains() tries its trial schemas\\nagainst a settled value, once for each position, schema and value,\\nand a document that needs more trials is refused rather than\\nevaluated without bound. Restructure the trial schemas, or raise\\ntrust.budget.trials (docs/trust.md).\"}]"},
 		{"a:{b:{c:{d:{e:1}}}}", aontu.TrustBudget{Depth: 3},
-			"[{\"range\":{\"start\":{\"line\":0,\"character\":8},\"end\":{\"line\":0,\"character\":9}},\"severity\":1,\"code\":\"unify_cycle\",\"source\":\"aontu\",\"message\":\"Cannot unify value: {\\\"d\\\":{\\\"e\\\":1}} with value: any\\nCircular reference detected during unification.\"}]"},
+			"[{\"range\":{\"start\":{\"line\":0,\"character\":11},\"end\":{\"line\":0,\"character\":12}},\"severity\":1,\"code\":\"max_depth\",\"source\":\"aontu\",\"message\":\"[aontu/max_depth]: Cannot resolve value at path $\"}]"},
+		{"x: {y: $.a}\na: {b: {c: 1}}", aontu.TrustBudget{Depth: 3},
+			"[{\"range\":{\"start\":{\"line\":1,\"character\":3},\"end\":{\"line\":1,\"character\":4}},\"severity\":1,\"code\":\"unify_cycle\",\"source\":\"aontu\",\"message\":\"Cannot unify value: {\\\"b\\\":{\\\"c\\\":1}} with value: any\\nCircular reference detected during unification.\"}]"},
 	} {
 		got, _ := json.Marshal(DiagnosticsTrust(c.src, nil, &aontu.TrustOptions{Budget: c.budget}, ""))
 		if c.want != string(got) {
@@ -353,6 +370,150 @@ func TestDiagnosticsMultiByteColumn(t *testing.T) {
 	// "b:1 b:2" second "2" is at char 6 on line 1.
 	if got := d[0].Range.Start; got.Line != 1 || got.Character != 6 {
 		t.Errorf("start = %+v, want {1 6}", got)
+	}
+}
+
+func TestDiagnosticsLanguageVersion(t *testing.T) {
+	if d := Diagnostics("%aontu = { version: \"0.76\" }\na: 1"); 0 != len(d) {
+		t.Fatalf("expected no diagnostics, got %+v", d)
+	}
+	for version, code := range map[string]string{"99.0": "version_newer", "0.77.3": "version_form"} {
+		if d := Diagnostics("%aontu = { version: \"" + version + "\" }\na: 1"); 1 != len(d) || code != d[0].Code {
+			t.Errorf("%s: expected one %s, got %+v", version, code, d)
+		}
+	}
+}
+
+// Twin: ts/test/lsp.test.ts refusal-is-one-diagnostic-at-its-site. A
+// document refused before it evaluates has one diagnostic, at the
+// place the refusal stands in it, and the message is the headline.
+func TestDiagnosticsRefusalIsOneAtItsSite(t *testing.T) {
+	dir := t.TempDir()
+	for _, f := range [][2]string{
+		{"bad.aontu", "x: 6*2\n"},
+		{"mid.aontu", "y: @\"./bad.aontu\"\n"},
+		{"newer.aontu", "%aontu = { version: \"99.0\" }\nx: 1\n"},
+		{"broken.toml", "port = 8080\nbroken [\n"},
+		{"bad.json", "{\"x\": }"},
+		{"deep.aontu", "b:{c:{d:{e:1}}}\n"},
+	} {
+		if err := os.WriteFile(filepath.Join(dir, f[0]), []byte(f[1]), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	major, rest, _ := strings.Cut(aontu.VERSION, ".")
+	minor, _, _ := strings.Cut(rest, ".")
+	unexpected := "[aontu/unexpected]: unexpected character(s): "
+	newer := "[aontu/version_newer]: this file is written in language" +
+		" version 99.0, newer than this engine's " + major + "." + minor
+	none := &aontu.TrustOptions{IncludeNone: true}
+	shallow := &aontu.TrustOptions{Budget: aontu.TrustBudget{Depth: 3}}
+	deep := "[aontu/max_depth]: Cannot resolve value at path $"
+	one := func(line, character int, code, message string) []Diagnostic {
+		return []Diagnostic{{Range: Range{Position{line, character}, Position{line, character + 1}},
+			Severity: SeverityError, Code: code, Source: "aontu", Message: message}}
+	}
+	for _, c := range []struct {
+		src             string
+		trust           *aontu.TrustOptions
+		line, character int
+		code, message   string
+	}{
+		{"a: 1\nb: 6*2", nil, 1, 4, "syntax", unexpected + "*"},
+		{"a: \"é😀\", b: 6*2", nil, 0, 14, "syntax", unexpected + "*"},
+		{"a: 1\nb: f(\n", nil, 2, 0, "syntax", unexpected},
+		{"a: 1\nb: \"abc\n", nil, 1, 7, "syntax",
+			"[aontu/unprintable]: unprintable character: "},
+		{"%aontu = { version: \"99.0\" }\na: 1", nil, 0, 20, "version_newer", newer},
+		{"%aontu = { version: \"0.77.3\" }\na: 1", nil, 0, 20, "version_form",
+			"[aontu/version_form]: the version names a full release: write its minor release, \"0.77\""},
+		{"%aontu = { version: 0.76 }\na: 1", nil, 0, 20, "version_form",
+			"[aontu/version_form]: the version must be written as a string, \"x.y\""},
+		{"a: 1\n<<<<<<< HEAD\nb: 2", nil, 1, 0, "merge_conflict",
+			"[aontu/merge_conflict]: Cannot resolve value at path $"},
+		{"a: 1\nb:@3", nil, 1, 3, "include_operand",
+			"[aontu/include_operand]: @ takes the string right after it as the path to load"},
+		{"a: 1\nb: @\"./nope.aontu\"", nil, 1, 3, "multisource_not_found",
+			"[aontu/multisource_not_found]: source not found: ./nope.aontu"},
+		{"a: \"é😀\", b: @\"./nope.aontu\"", nil, 0, 13, "multisource_not_found",
+			"[aontu/multisource_not_found]: source not found: ./nope.aontu"},
+		{"a: 1\nb: @\"./bad.aontu\"", nil, 1, 3, "syntax", unexpected + "*"},
+		{"a: 1\nb: @\"./mid.aontu\"", nil, 1, 3, "syntax", unexpected + "*"},
+		{"a: 1\nb: @\"./newer.aontu\"", nil, 1, 3, "version_newer", newer},
+		{"x:@\"./broken.toml\"", nil, 0, 2, "syntax", unexpected + "broken"},
+		{"a: 1\nb: @\"./bad.json\"", nil, 1, 3, "syntax", unexpected + "}"},
+		{"a: 1\nx: @\"old.aon\"", nil, 0, 0, "include_extension",
+			"[aontu/include_extension]: include not readable: old.aon (extension: .aon)"},
+		{"a: 1\nb: @\"./bad.aontu\"", none, 0, 0, "include_denied",
+			"[aontu/include_denied]: include denied: ./bad.aontu (capability: none)"},
+		{"a:{b:{c:{d:{e:1}}}}", shallow, 0, 11, "max_depth", deep},
+		{"a: 1\nb: @\"./deep.aontu\"", shallow, 1, 3, "max_depth", deep},
+	} {
+		want := one(c.line, c.character, c.code, c.message)
+		if got := DiagnosticsTrust(c.src, nil, c.trust, dir); !reflect.DeepEqual(got, want) {
+			t.Errorf("%q:\n got %+v\nwant %+v", c.src, got, want)
+		}
+	}
+
+	// The server publishes the same one diagnostic.
+	outs := NewHandler().Handle(Message{JSONRPC: "2.0", Method: "textDocument/didOpen",
+		Params: mustRaw(t, map[string]any{"textDocument": map[string]any{
+			"uri": fileURI(filepath.Join(dir, "doc.aontu")), "text": "a: 1\nb: @\"./mid.aontu\""}})})
+	var pp struct {
+		Diagnostics []Diagnostic `json:"diagnostics"`
+	}
+	if err := json.Unmarshal(outs[0].Params, &pp); err != nil {
+		t.Fatal(err)
+	}
+	if want := one(1, 3, "syntax", unexpected+"*"); !reflect.DeepEqual(pp.Diagnostics, want) {
+		t.Errorf("published %+v, want %+v", pp.Diagnostics, want)
+	}
+}
+
+// Twin: ts/test/lsp.test.ts refused-literal-names-no-value.
+func TestDiagnosticsRefusedLiteralNamesNoValue(t *testing.T) {
+	for _, c := range []struct {
+		src             string
+		line, character int
+		code            string
+	}{
+		{"x: 9007199254740993", 0, 3, "lossy_integer_literal"},
+		{"a: 1\nx: [0x7fffffffffffffff]", 1, 4, "lossy_integer_literal"},
+		{"x: 1.5e400", 0, 3, "not_number"},
+	} {
+		got := []any{}
+		for _, d := range Diagnostics(c.src) {
+			first, _, _ := strings.Cut(d.Message, "\n")
+			got = append(got, []any{d.Range, d.Code, first})
+		}
+		want := []any{[]any{Range{Position{c.line, c.character}, Position{c.line, c.character + 1}},
+			c.code, "Cannot resolve value"}}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%q: got %+v, want %+v", c.src, got, want)
+		}
+	}
+}
+
+// Mirrors elided-value-where-due in ts/test/lsp.test.ts.
+func TestDiagnosticsElidedValueWhereDue(t *testing.T) {
+	for _, c := range []struct {
+		src                    string
+		line, character, width int
+	}{
+		{"x: }", 0, 3, 1},
+		{"a: {b: 1, c:, d: 2}", 0, 12, 1},
+		{"x: {&:}", 0, 6, 1},
+		{"a: 1\nb:", 1, 2, 0},
+	} {
+		got := []any{}
+		for _, d := range Diagnostics(c.src) {
+			got = append(got, []any{d.Range, d.Code})
+		}
+		want := []any{[]any{Range{Position{c.line, c.character}, Position{c.line, c.character + c.width}},
+			"elided_value"}}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%q: got %+v, want %+v", c.src, got, want)
+		}
 	}
 }
 

@@ -152,7 +152,7 @@ class BagVal extends FeatureVal_1.FeatureVal {
                 }
                 put(cval);
             }
-            else if (bagGenable(child)) {
+            else if (bagGenable(child) && !heldRefuses(child, ctx)) {
                 const cctx = optional ? ctx.clone({ err: [], collect: true }) : ctx;
                 let cval = child.gen(towardAt(this, cctx, p, out, at));
                 if (optional &&
@@ -253,8 +253,8 @@ function templateDeclares(bag) {
     if (true !== t?.isMap) {
         return undefined;
     }
-    const named = 0 < t.aliasKeys.length ? (0, aliasname_1.aliasBareName)(t.aliasKeys[0]) :
-        0 < (t.exportKeys ?? []).length ? aliasname_1.EXPORT_DECL_NAME : undefined;
+    const named = (0, aliasname_1.declaredName)(t.aliasKeys) ??
+        (0 < (t.exportKeys ?? []).length ? aliasname_1.EXPORT_DECL_NAME : undefined);
     if (undefined === named) {
         return undefined;
     }
@@ -278,6 +278,11 @@ function sizingResidue(v) {
     const bag = true === a?.isConstraint ? b : a;
     return undefined !== con && (true === bag?.isMap || true === bag?.isList) ?
         { con, bag } : undefined;
+}
+// A path value whose held residual refuses its address waits, as a kind does.
+function heldRefuses(child, ctx) {
+    const refused = child.heldBy?.refusalOf(child, ctx);
+    return undefined !== refused && 'trial_budget' !== refused.why;
 }
 function bagGenable(child) {
     // The recursive residual carries its own generation refusal

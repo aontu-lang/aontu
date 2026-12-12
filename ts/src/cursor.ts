@@ -384,6 +384,7 @@ function valKind(val: any): string {
   // NumberVal is the binary64 leaf, whose kind keyword is `float`;
   // `number` is the supertype and never labels a concrete value.
   if (val.isNumber) return 'float'
+  if (val.isTyped) return val.kind.name
   return val.constructor.name.replace(/Val$/, '').toLowerCase()
 }
 
@@ -422,12 +423,13 @@ function describeAt(
 
 
 // Where the path a key or a reference under the cursor names is
-// written: its sites, as places to go to.
+// written: its sites, as places to go to, and nothing where it has none.
 function definitionAt(
   src: string, pos: Position, opts?: CursorOptions): PathPlace[] | undefined {
   const path = namedPath(pathAt(src, pos, opts))
-  return undefined === path ? undefined :
-    sitesOf(src, path, opts)?.map((s) => ({ file: s.file, range: s.range }))
+  const sites = undefined === path ? undefined : sitesOf(src, path, opts)
+  return undefined === sites || 0 === sites.length ? undefined :
+    sites.map((s) => ({ file: s.file, range: s.range }))
 }
 
 
@@ -964,8 +966,9 @@ function parsedTexts(src: string, manifest: any[]): Map<string, string> {
 
 // Whether a name written as a rename writes it, as a key or as a
 // segment of a reference, in each quoting, reads back as that name once
-// the document unifies; at the root too, where the key is one.
-function readsBack(name: string, root: boolean): boolean {
+// the document unifies. The root reads a quoted segment as any depth
+// does (ruling 74), so one check answers for both.
+function readsBack(name: string): boolean {
   // A path names a spread's template `&`.
   return '&' !== name && ['', '"', '\''].every((q) => {
     const key = writtenName(name, q, false)
@@ -974,10 +977,8 @@ function readsBack(name: string, root: boolean): boolean {
     try {
       const out: any = new Aontu().generate(a + ': { ' + key + ': 1 }\n' + b + ': $.' + a + '.' + seg +
         '\n' + c + ': { ' + key + ': 2, ' + d + ': .' + seg + ' }\n')
-      const top: any = root ? new Aontu().generate(key + ': 3\n' + a + ': $.' + seg + '\n') : undefined
       return exactJSON(out) ===
-        exactJSON({ [a]: { [name]: 1 }, [b]: 1, [c]: { [name]: 2, [d]: 2 } }) &&
-        (!root || (3 === top[name] && 3 === top[a] && 2 === Object.keys(top).length))
+        exactJSON({ [a]: { [name]: 1 }, [b]: 1, [c]: { [name]: 2, [d]: 2 } })
     }
     catch {
       return false
@@ -1083,7 +1084,7 @@ function renameAt(
     if (NEEDS_ESCAPE.test(name)) {
       return { refused: named + ' to ' + name + ': the name needs an escape' }
     }
-    if (!readsBack(name, 1 === P.length)) {
+    if (!readsBack(name)) {
       return { refused: named + ' to ' + name + ': a reference cannot spell the name' }
     }
   }

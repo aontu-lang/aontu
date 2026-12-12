@@ -7,7 +7,6 @@
 
 
 import { FORMAT_GRAMMARS, FORMAT_LIBRARY } from './formatgrammars'
-import { isEncodeName } from './encode'
 
 
 type Ranges = [number, number][]
@@ -770,6 +769,22 @@ function same(a: number, b: number, ci: boolean): boolean {
 // which defines a rule and so holds `=`.
 const RULE_NAME = /^[A-Za-z][A-Za-z0-9-]*$/
 
+// Why the grammars, met together, refuse s, or undefined where they admit it.
+function grammarWhy(gs: Grammar[], s: string): string | undefined {
+  const cps = [...s]
+  for (const g of gs) {
+    const stop = recognise(g, s)
+    if (-1 !== stop) {
+      return undefined === stop ? 'the step bound of ' + FORMAT_STEP_MAX + ' is reached' :
+        stop === cps.length ? 'the text ends too soon' :
+          'character ' + (stop + 1) + ', ' + hex(cps[stop].codePointAt(0) as number) +
+          ', is not admitted'
+    }
+  }
+  return undefined
+}
+
+
 // A JSON Schema format is the committed grammars a string meets
 // together, or regex, which the pattern dialect decides and so has none.
 function formatOf(src: string):
@@ -787,12 +802,16 @@ function formatOf(src: string):
 }
 
 
-// Whether a name is one of the formats JSON Schema defines, which
-// format(name) reads without a grammar from its caller. The encodings
-// are committed too, and JSON Schema defines none of them.
+// The formats JSON Schema defines, which format(name) reads without a
+// grammar from its caller. The encodings and semver are
+// committed too, and JSON Schema defines none of them.
+const DEFINED_FORMATS = new Set(['date-time', 'date', 'time', 'duration', 'email',
+  'idn-email', 'hostname', 'idn-hostname', 'ipv4', 'ipv6', 'uri', 'uri-reference', 'iri',
+  'iri-reference', 'uuid', 'uri-template', 'json-pointer', 'relative-json-pointer', 'regex'])
+
 function isDefinedFormat(name: string): boolean {
-  return (FORMAT_GRAMMARS.has(name) && !isEncodeName(name)) || 'regex' === name
-} /* node:coverage ignore next 12 */
+  return DEFINED_FORMATS.has(name)
+} /* node:coverage ignore next 13 */
 
 
 export type { Grammar }
@@ -801,6 +820,7 @@ export {
   readGrammar,
   recognise,
   formatOf,
+  grammarWhy,
   isDefinedFormat,
   hex,
   FORMAT_STEP_MAX,

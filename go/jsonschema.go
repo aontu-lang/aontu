@@ -68,7 +68,8 @@ type schemaRefs struct {
 	plain  map[Val]*schemaPlain
 	inside []*schemaDef
 	// The definitions whose sealed copies are being written.
-	sealing map[*schemaDef]bool
+	sealing  map[*schemaDef]bool
+	anchored bool
 }
 
 // schemaCtx is the exporter's running state: the losses collected so far,
@@ -84,6 +85,29 @@ func (sc *schemaCtx) lose(path []string, construct, reason string) {
 	sc.lossy = append(sc.lossy,
 		SchemaLoss{Path: schemaPathText(path), Construct: construct,
 			Reason: reason})
+}
+
+const schemaReadLost = "a path reads the value the data gives at its target, and JSON Schema reads only " +
+	"what the target declares, so the two differ on data that gives the target a value of its own; " +
+	"a name (%T) reads only what it declares"
+
+// loseRead: the data gives every key a path reads but a name's own, a name's at each use, and a
+// key holding a constant only that constant; anchored, vet --at reads a path against what the
+// document declares.
+func (sc *schemaCtx) loseRead(path []string, targets []string) {
+	if sc.refs.anchored {
+		return
+	}
+	root, _ := unmarked(sc.refs.root).(*MapVal)
+	for _, t := range targets {
+		if nil != root && slices.Contains(root.aliasKeys, t) {
+			continue
+		}
+		if _, fixed := throughRider(walkPlace(sc.refs.root, strings.Split(t, "\x00"))).(*ScalarVal); !fixed {
+			sc.lose(path, "reference", schemaReadLost)
+			return
+		}
+	}
 }
 
 func schemaPathText(path []string) string {
@@ -134,7 +158,7 @@ func schemaLiteral(v Val) (any, bool) {
 			return nil, false
 		}
 		if sv, ok := m.(*ScalarVal); ok {
-			return scalarSchemaJSON(sv), true
+			return scalarSchemaJSON(sv), nil == sv.heldBy
 		}
 		return schemaLiteral(m)
 	}
@@ -194,12 +218,28 @@ func schemaDedupeJSON(vals []any) []any {
 	return out
 }
 
-// schemaLosePath: a path is its address string at the JSON boundary,
-// and the schema cannot say which strings are addresses.
-func schemaLosePath(sc *schemaCtx, path []string) {
-	sc.lose(path, "path",
-		"a path admits only path values, but JSON Schema has no path type; "+
-			"the schema says \"string\" and admits any string here")
+// schemaLoseTextKind: a path, or a value of a scalar type, is its text
+// at the JSON boundary, and the schema cannot say which strings are
+// values of the kind.
+func schemaLoseTextKind(sc *schemaCtx, path []string, name string) {
+	sc.lose(path, name,
+		"a "+name+" admits only "+name+" values, but JSON Schema has no "+name+
+			" type; the schema says \"string\" and admits any string here")
+}
+
+// schemaTypedKind: a value of a scalar type is its text, in the format
+// JSON Schema names for the type's grammar where it names one.
+func schemaTypedKind(sc *schemaCtx, path []string, name string) map[string]any {
+	format := scalarTypeNamed(name).grammar
+	if !IsDefinedFormat(format) {
+		schemaLoseTextKind(sc, path, name)
+		return map[string]any{"type": "string"}
+	}
+	sc.lose(path, name,
+		"a "+name+" admits only "+name+" values, but JSON Schema has no "+name+
+			" type; the schema says \"string\" in the format \""+format+"\", which JSON Schema "+
+			"2020-12 asserts only where a validator is asked to, so it may admit any string here")
+	return map[string]any{"type": "string", "format": format}
 }
 
 // schemaLoseLeafKind: a kind narrowed to one leaf of a number has no
@@ -250,6 +290,12 @@ func scalarSchemaType(sv *ScalarVal) string {
 
 // schemaKindOfLiteral is what a bare `*x` admits beside x.
 func schemaKindOfLiteral(sc *schemaCtx, path []string, sv *ScalarVal) map[string]any {
+	if typed := typeOfKind(sv.kind); nil != typed {
+		return schemaTypedKind(sc, path, typed.name)
+	}
+	if KindPath == sv.kind {
+		schemaLoseTextKind(sc, path, "path")
+	}
 	t := scalarSchemaType(sv)
 	schemaLoseLeafKind(sc, path, sv.kind)
 	if "string" == t {
@@ -272,8 +318,12 @@ func schemaBoundOut(sc *schemaCtx, path []string, out map[string]any,
 	switch b.v.kind {
 	case KindInteger, KindFloat, KindBigInteger, KindBigDecimal:
 	default:
+		on := "string"
+		if t := typeOfKind(b.v.kind); nil != t {
+			on = t.name
+		}
 		sc.lose(path, atom,
-			"JSON Schema has no keyword for a bound on a string (minimum and "+
+			"JSON Schema has no keyword for a bound on a "+on+" (minimum and "+
 				"maximum take numbers only), so this bound is DROPPED and the "+
 				"schema admits strings outside it")
 		return
@@ -368,13 +418,17 @@ func schemaFromConstraint(sc *schemaCtx, path []string,
 		out["type"] = "string"
 	} else if "number" == c.domain {
 		out["type"] = "number"
+	} else if "" != c.domain {
+		for k, v := range schemaTypedKind(sc, path, c.domain) {
+			out[k] = v
+		}
 	}
 
-	if nil != c.lo {
-		schemaBoundOut(sc, path, out, c.lo, true)
+	for _, b := range c.sideBounds(true) {
+		schemaBoundOut(sc, path, out, b, true)
 	}
-	if nil != c.hi {
-		schemaBoundOut(sc, path, out, c.hi, false)
+	for _, b := range c.sideBounds(false) {
+		schemaBoundOut(sc, path, out, b, false)
 	}
 
 	// neq(1,2) is "not one of these", which is exactly not: {enum}.
@@ -563,7 +617,7 @@ func schemaFromConstraint(sc *schemaCtx, path []string,
 		out["minLength"] = 1
 	}
 	if c.pathKind {
-		schemaLosePath(sc, path)
+		schemaLoseTextKind(sc, path, "path")
 	}
 
 	if c.uniq {
@@ -897,6 +951,9 @@ func schemaFromVal(sc *schemaCtx, path []string, v Val) any {
 }
 
 func schemaFromValRef(sc *schemaCtx, path []string, v Val) any {
+	if nil != v && nil != v.throughRec() {
+		sc.loseRead(path, v.throughRec())
+	}
 	if nil == v || nil == v.viaRec() {
 		return schemaWithRiders(schemaFromValInner(sc, path, v), v)
 	}
@@ -978,9 +1035,10 @@ func schemaBeside(sc *schemaCtx, defs []*schemaDef, out any) any {
 	return res
 }
 
-// schemaHeldBeside writes a constraint held beside a bag or a kind into
-// that schema; one carrying riders keeps them on an allOf member of its
-// own, where they annotate what it asserts, as the import read them.
+// schemaHeldBeside writes a constraint held beside a bag, a kind or a
+// path value into that schema; one carrying riders keeps them on an allOf
+// member of its own, where they annotate what it asserts, as the import
+// read them.
 func schemaHeldBeside(sc *schemaCtx, path []string, out map[string]any, con *ConstraintVal,
 	counted string) map[string]any {
 	own := schemaFromConstraint(sc, path, con, counted)
@@ -1571,7 +1629,11 @@ func schemaFromValInner(sc *schemaCtx, path []string, v Val) any {
 		// so const: x would refuse what the model admits.
 		if sv, ok := t.peg.(*ScalarVal); ok {
 			inner := schemaKindOfLiteral(sc, path, sv)
-			inner["default"] = scalarSchemaJSON(sv)
+			if nil == sv.heldBy {
+				inner["default"] = scalarSchemaJSON(sv)
+			} else if gen, ok := schemaGenerated(sv); ok {
+				inner["default"] = gen
+			}
 			return inner
 		}
 		inner := schemaFromVal(sc, path, t.peg)
@@ -1623,6 +1685,7 @@ func schemaFromValInner(sc *schemaCtx, path []string, v Val) any {
 	// definition it names.
 	case *RecurseVal:
 		if ref := schemaRefTo(sc, t.target); nil != ref {
+			sc.loseRead(path, []string{strings.Join(t.target, "\x00")})
 			return ref
 		}
 
@@ -1635,6 +1698,7 @@ func schemaFromValInner(sc *schemaCtx, path []string, v Val) any {
 		}
 		if t.absolute && len(target) == len(t.peg) {
 			if ref := schemaRefTo(sc, target); nil != ref {
+				sc.loseRead(path, []string{strings.Join(target, "\x00")})
 				return ref
 			}
 		}
@@ -1665,7 +1729,10 @@ func schemaFromValInner(sc *schemaCtx, path []string, v Val) any {
 	case *ScalarKindVal:
 		schemaLoseLeafKind(sc, path, t.kind)
 		if KindPath == t.kind {
-			schemaLosePath(sc, path)
+			schemaLoseTextKind(sc, path, "path")
+		}
+		if typed := typeOfKind(t.kind); nil != typed {
+			return schemaTypedKind(sc, path, typed.name)
 		}
 		if jt, ok := kindType[t.kind]; ok {
 			// `string` refuses "", and `string & empty()` does not.
@@ -1683,7 +1750,12 @@ func schemaFromValInner(sc *schemaCtx, path []string, v Val) any {
 		if KindNull == t.kind {
 			return map[string]any{"type": "null"}
 		}
-		return map[string]any{"type": scalarSchemaType(t), "const": scalarSchemaJSON(t)}
+		out := map[string]any{"type": scalarSchemaType(t), "const": scalarSchemaJSON(t)}
+		if nil == t.heldBy {
+			return out
+		}
+		// A residual a path value holds reads its spelling, so a count counts characters.
+		return schemaHeldBeside(sc, path, out, t.heldBy, "string")
 
 	case *NilVal:
 		// A written nil is bottom and admits nothing; a minted one is a refusal nobody collected.
@@ -1883,7 +1955,7 @@ func schemaFromDisjunct(sc *schemaCtx, path []string,
 		switch {
 		case nil != m.deprecRec() || nil != m.metaRec():
 		case isScalar:
-			lit, ok = scalarSchemaJSON(sv), true
+			lit, ok = scalarSchemaJSON(sv), nil == sv.heldBy
 		default:
 			lit, ok = schemaLiteral(m)
 		}
@@ -2193,6 +2265,7 @@ func schemaSealedOut(sc *schemaCtx, path []string, r Val) any {
 	}
 	refs.sealing[def] = true
 	defer delete(refs.sealing, def)
+	sc.loseRead(path, []string{strings.Join(def.target, "\x00")})
 	own := schemaPlainOf(sc, path, sealed)
 	if own.text == schemaPlainOf(sc, def.path, def.value).text {
 		return schemaRefTo(sc, def.target)
@@ -2682,7 +2755,7 @@ func (a *Aontu) JSONSchema(src, at string) SchemaReport {
 
 	sc := &schemaCtx{lossy: []SchemaLoss{},
 		refs: &schemaRefs{root: root, defs: map[string]*schemaDef{}, names: map[string]bool{},
-			plain: map[Val]*schemaPlain{}, sealing: map[*schemaDef]bool{}}}
+			plain: map[Val]*schemaPlain{}, sealing: map[*schemaDef]bool{}, anchored: "" != at}}
 	body := schemaFromVal(sc, anchor, node)
 
 	schema := map[string]any{"$schema": jsonSchemaDraft}

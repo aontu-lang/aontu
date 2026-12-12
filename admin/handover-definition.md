@@ -11,15 +11,15 @@ and the merged pull requests stay current, and this note does not.
 
 ## Where it stands
 
-- **Shared rows generated from the definition:** 44,604 of the 57,068
-  rows in `test/spec/*.tsv` (78.2 %) are written by the oracle into the
+- **Shared rows generated from the definition:** 45,792 of the 58,503
+  rows in `test/spec/*.tsv` (78.3 %) are written by the oracle into the
   fourteen `test/spec/def-*.tsv` files, and both engines answer every
   one as the definition does. The ledger, `spec/ledger.tsv`, is empty.
   The share falls a little whenever engine work adds hand-written rows
   faster than the definition adds generated ones.
-- **The definition:** 26 modules in `spec/Aontu/`, 38,231 lines and
-  1,276 theorems, none resting on `sorry`. The oracle is
-  `spec/Oracle.lean` and 62 modules in `spec/Oracle/`, 16,928 lines.
+- **The definition:** 26 modules in `spec/Aontu/`, 39,583 lines and
+  1,324 theorems, none resting on `sorry`. The oracle is
+  `spec/Oracle.lean` and 64 modules in `spec/Oracle/`, 17,756 lines.
 - **The phases:** P0, P1, P3, P4 and P6 are marked landed. P5 and P7
   to P12 are partial. P2's row carries no status word; what is left of
   it is the seal gaps in the README's list, #1123, #1128, #1156 and
@@ -313,8 +313,7 @@ rulings 113 to 115. All three are built.
 Building the rulings above left seven questions, and ruling 97 needed
 three choices before it could be built. Each was ruled on 2026-12-03
 as recommended, and each is in the plan's §7: ruling 97's choices
-under 97, and the rest as rulings 119 to 125. Rulings 97 and 119 to
-121 are built, and rulings 122 to 125 aren't yet.
+under 97, and the rest as rulings 119 to 125. All of them are built.
 
 | Question | Ruled | Who moves |
 |---|---|---|
@@ -323,22 +322,46 @@ under 97, and the rest as rulings 119 to 125. Rulings 97 and 119 to
 | #1124, a spread's template that arrives by a name or a path under `close()` | sealed however it arrives, as a member is; `open(%T)` keeps one open | both engines and the definition: built, the definition as the rider `sealed`, which `Rider.reads` meets with `Val.arrived`, with rows sw0 on of `def-path.tsv`; the hash form writes the seal, `subsume` compares it, and the JSON Schema export writes it or reports it lost; #1169 is the definition's gap for a key-reading template in a name's body |
 | #1118, `upper` over a default a meet folds away | by value, ruling 113 carried to the calls on text | both engines and the definition: built, every argument of every call on text read through `Val.text?` and `Val.operand`, with rows tv0 on of `def-path.tsv`; rows po138 to po140 and ov114 to ov116 moved, and po135 to po137, a written choice, stay |
 | #1128, its third item: a generator beside a bare `close()` | it seals what the generator makes | both engines and the definition: built, the definition by leaving the directives on a term that still holds a call to make (`Val.makesHere` in `spec/Aontu/Alias.lean`) and reading them again once the calls are made, each engine by holding the seal until its place has a map or a list, with rows sb0 and se0 on of `def-path.tsv` and the `vet-directive` rows of `vet.tsv`; a `match` beside the directive, #1128's second item, came with it in both engines; a generator beneath the sealed place is ruling 128 below, and #1183, #1184 and #1185 are three older differences found on the way |
-| #1134, a field of a node inside a disjunction, in `view` | what generation writes: a default's value, or the value every arm holds | both engines, for every option that names a field |
-| #1147, a generator's template in a `match` result not taken | a template nothing instantiates is left unread | the definition |
-| #1142, a path into a place whose `match` the schema leaves to the data | the place holds what its siblings and the match's results supply; a path nothing supplies whatever the data is stays the schema's `error` | the definition for the first, both engines for the second |
-| #1143, a disjunction inside a `match` result | read as a member's: an arm whose path names nothing drops out | the definition |
+| #1134, a field of a node inside a disjunction, in `view` | what generation writes: a default's value, or the value every arm holds | both engines, for every option that names a field: built, as one reading over the arms the graph walk picks (`fieldAt` in `ts/src/view.ts`, `viewFieldAt` in `go/view.go`), with the rows from `graph-label-in-a-default` on of `view.tsv`; an anchor (`--at`, `--steps`) inside a disjunction still names nothing, which #1191 asks about |
+| #1147, a generator's template in a `match` result not taken | a template nothing instantiates is left unread | the definition: built, as `Decls.taken`, which finds the result each selection takes, and `Val.untaken`, which reads every other result as one that makes no member, with rows us0 and ut0 on of `def-path.tsv`; a selection that itself stands in a template waits on #1194 |
+| #1142, a path into a place whose `match` the schema leaves to the data | the place holds what its siblings and the match's results supply; a path nothing supplies whatever the data is stays the schema's `error` | the definition for the first, both engines for the second: built, the definition as `Decls.waitAt`, which reads a path that names nothing, into a place that holds a selection the schema leaves to the data, as what the place supplies, and both engines as `heldToMatch`, which holds such a path, and each strict path in such a `match`, to what the place supplies once the passes end; a `match` that reads its own place stays the data's in both engines, with rows uu0, uv0, ux0 and uy0 on of `def-path.tsv`; #1202 to #1207 hold what the probes found that is older |
+| #1143, a disjunction inside a `match` result | read as a member's: an arm whose path names nothing drops out | the definition: built, as `Val.orNodes`, which lists the choices in each result of a selection with the member's, and `Val.chooseAt`, which reads each arm with the selection kept, so an arm in a result not taken reads the tree where the selection stands; a lone preference in a result isn't listed, so its path still has to name something; with rows uz0 on of `def-path.tsv`; #1212 and #1213 hold what the probes found that is older |
 
 ## What the maintainer ruled on 2026-12-04
 
-Building rulings 119 and 121 left three questions, ruled on
-2026-12-04 and in the plan's §7 as rulings 128 to 130. The second went
-otherwise than recommended. None is built yet.
+Building rulings 119 to 121 left five questions, ruled on 2026-12-04
+and in the plan's §7 as rulings 128 to 130, 133 and 134. The second
+went otherwise than recommended. All five are built.
 
 | Question | Ruled | Who moves |
 |---|---|---|
-| #1182, a generator beneath a place a bare `close()` seals: `a: close() & {m: each([1], {x: 1})}` | it seals them: a bare `close()` seals its place at every depth, whatever made the value there | both engines and the definition; a `match` and a path beneath a sealed place, #1128's first item, are both engines' to move under the same words |
-| #1164, two templates at one bag that share no value: `a: [&: integer] & [&: string]` | the schema is an error wherever it stands, as both engines read it | the definition |
-| #1171, the JSON Schema export of a path to a key the data can give | the export reports a loss | both engines |
+| #1182, a generator beneath a place a bare `close()` seals: `a: close() & {m: each([1], {x: 1})}` | it seals them: a bare `close()` seals its place at every depth, whatever made the value there | both engines and the definition: built, each engine by giving a member still to be made a seal of its own, which waits for its value and seals it as a member written out is sealed, and the definition by reading the directive again wherever the seal so far stops at a call beneath the place (`closeWaits` in `spec/Aontu/Alias.lean`), with rows sk0 on of `def-path.tsv`; a `match` and a path beneath the place, #1128's first item, moved in both engines; a `copy` of a path to a value held open beneath the place, sealed in both engines and open in the definition, joins #1128's fifth item |
+| #1164, two templates at one bag that share no value: `a: [&: integer] & [&: string]` | the schema is an error wherever it stands, as both engines read it | the definition: built, as `meetSpread` in `spec/Aontu/Meet.lean`, which marks a conflict the meet of two templates finds with the rider `failed`, read as the schema's error by `Val.metClash` in `Val.illFormed`, and `keepsTmpl`, which leaves as written two templates neither engine meets, two written alike but for the order of a map's members and a meet's terms (`Val.sameCanon`) and one beside the `any` of a bare `close()`, with rows tm0 on of `def-path.tsv`; #1218 to #1220 hold what the probes found that is older |
+| #1171, the JSON Schema export of a path to a key the data can give | the export reports a loss | both engines: built, as the rider `through`, which holds the targets of the paths a value was read through, and `loseRead` in each exporter, which reports a `reference` loss at each place that reads such a target, unless the target holds a constant or the export is anchored with `at`, with rows from `js-path-to-a-key-the-data-gives-is-lossy` on of `jsonschema.tsv`; a hidden key, a `type()` key, and the key a path inside a name reads at each use of the name are such keys, though #1171 said otherwise of the first, and an element that holds a constant crosses exactly; #1225 holds an empty `--at`, which `vet` reads as an anchor at the root in TypeScript and as none in Go |
+| #1173, the arguments rulings 113 and 120 don't name: a bound, `sort`'s key and direction, a `pack` key, a component's file name and `len` | by value: each reads a term whose arms all hold one value as that value, a lone default among them | both engines and the definition: built, each engine through the reading `+` gives an operand (`operandOf`, `unpref`) for every argument a call computes with or checks against, the schemas of `must`, `nof`, `when`, `contains`, and `rest` left as written, and the definition through `Val.operand` and `Val.text?` where it reads a bound, `sort`'s and `pick`'s projector, `sort`'s direction, a key of `at`, `inverse`'s name, a `pack` key, and a component's spec and children, a text spec held as the string it reads (`Val.textProp`), a size and a count read by value (`Decls.byValue`) and refused where they still hold a choice (`Decls.choiceArg`), with rows av0 on of `def-path.tsv` and 37 new hand-written rows in twelve files; both engines read `range`'s count so too, as the definition did already, which closes #1119 |
+| #1185, a generator whose source is a member of its own place: `a: {t: {k: {}}} & pack($.a.t, {x: 1})` | the schema's error, as a source that is the whole place is | both engines, which report `path_cycle`: built, in the alias-cycle rule each runs before evaluation (`sources` and `beneathFrom` in `ts/src/cycle.ts`, `cycleSources` and `cycleGraph.beneathFrom` in `go/cycle.go`), which follows each reference in a generator's source through the names it reaches and refuses one that lands beneath the generator's place, reading a `match` there by its subject alone, with rows gb0 on of `def-path.tsv`, which the definition already gave, and the rows from `path-cycle-a-source-beneath-its-generator` on of `budget.tsv`; a generator in one arm of a choice is #1228, a `match` the checks read otherwise than the definition is #1232, and a named `emit` table whose generator reads the node is #1233 |
+
+## What the maintainer ruled on 2026-12-10
+
+Building rulings 122 to 134 left thirteen questions. Each was ruled on
+2026-12-10 as recommended, and each is in the plan's §7 as rulings 139
+to 151. Ruling 150 is built; the other twelve wait.
+
+| Question | Ruled | Who moves |
+|---|---|---|
+| #1228, a generator beneath its own place in one arm of a choice: `a: {t: {k: {}}} & (pack($.a.t, {x: 1}) \| {z: 1})` | the document is refused, as a cycle in any arm is | the definition |
+| #1229, a `match` or an `apply` over its own whole place: `a: {t: 1} & match($.a, {t: 1}, {y: 2})` | a cycle, as `pack` over its whole place is | the definition |
+| #1230, a generator's source that holds a member reading beneath its place: `a: {t: {y: 1}} & pack({k: $.a.t}, {x: 1})` | a cycle, as ruling 134 has a source beneath the place | the definition and both engines |
+| #1207, a path cycle that one result of a `match` the data decides closes | the schema's error, whatever the data | both engines |
+| #1232, how the cycle checks read a `match` the schema settles | by the result it takes; a `keyed` in a generator's source stays as both engines read it | both engines |
+| #1233, a generator in a named `emit` table whose source reads the node | valid, as the same table written inline is | the definition, and both engines for a path into the node |
+| #1205, a path below a spread's template at the place of a `match` the data decides | as it is: `incomplete`, and `invalid` once the data takes a result | none |
+| #1195, a spread that is a bare path or a name, in a `match` result not taken | held to ruling 107; a list's bare spread read as a map's; an undeclared name refused wherever it's written | both engines |
+| #1204, `+` over two maps: `x: {a: 1} + {d: 2}` | no sum, and a path into it is the schema's error | both engines, for the path |
+| #1220, a relative path as a list's template: `a: [&: .x]` | the schema's error, as a map's is | both engines |
+| #1197, a hidden member holding a call still to be made | valid: it's left out, as a kind is | both engines |
+| #1225, `vet --at ''` | no anchor, as Go has it | TypeScript: built, as `vet` reading an empty `at` as none, with the rows from `vet-at-empty-is-no-anchor` on of `vet.tsv` |
+| #1191, an anchor inside a disjunction, in `view` | the anchor reaches through a choice; `view doc` and `view treemap` keep a choice as one leaf | both engines |
 
 ## How the work is done here
 
@@ -359,7 +382,11 @@ they do not say, learned on this work:
   mean to move is checked in both engines before it is committed:
   `go test -run 'TestSpec/def-path' -count=1 .` in `go/`, and
   `AONTU_SPEC_SHARES=1 node --test --test-name-pattern='def-path.tsv'
-  dist-test/spec.test.js` in `ts/`.
+  dist-test/spec.test.js` in `ts/`. A case whose value holds a `match`
+  or a `filter` is no `CheckableA` value, so a `by decide` theorem over
+  a list that holds one is false and stops the build. Such cases go in
+  a list of their own, printed under the same prefix, as
+  `sealedMadeSelectCases` in `spec/Oracle/SealedMade.lean` does.
 - **Probing the definition.** `ts/scripts/defterm.cjs` turns aontu text
   into the definition's terms. Print them into a Lean file that imports
   `Aontu` and `Oracle.Print`, evaluate `vetG` (with `{}`,

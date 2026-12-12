@@ -143,9 +143,11 @@ has halluc err '$.roles.member.grants.3'
 ok "proposal: unknown permission still refused (diagnostic: see note)"
 
 # 13. The wildcard rule: an unprivileged role granted admin_all dies
-# on the neq() carried by the unprivileged branch's list spread.
+# on the neq() carried by the unprivileged branch's list spread. The
+# neq() holds of the address until the path settles, and refuses this
+# one, so the element never generates.
 run wildcard 1 -- --include-root "$DIR" "$DIR/proposals/member-wildcard.aontu"
-has wildcard err '[aontu/constraint]'
+has wildcard err '[aontu/listval_no_gen]'
 has wildcard err '$.roles.member.grants.3'
 ok "proposal: member+admin_all refused by the conditional role shape"
 

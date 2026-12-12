@@ -29,8 +29,8 @@ import { operandOf } from './operand'
 
 
 // The operand kinds `+` understands. Anything else (a kind, map, list,
-// null, top, func) is not an operand at all and leaves the op
-// unresolved.
+// null, top, func, a path value holding a string constraint) is not an
+// operand at all and leaves the op unresolved.
 type OpKind =
   'string' | 'boolean' | 'integer' | 'float' | 'biginteger' | 'bigdecimal'
 
@@ -52,7 +52,7 @@ function isBig(k: OpKind): boolean {
 // other and from everything else by their own flags. The whole ladder in
 // `operate` dispatches on this and never on `typeof`.
 function opkind(v: any): OpKind | undefined {
-  if (!(v?.isVal && v.isScalar)) {
+  if (!(v?.isVal && v.isScalar) || undefined !== v.heldBy) {
     return undefined
   }
   if (v.isBigInteger) {
@@ -179,9 +179,50 @@ class PlusOpVal extends OpBaseVal {
 
 
   get canon() {
-    return this.peg[0]?.canon + '+' + this.peg[1]?.canon
+    return operandCanon(this.peg[0], false) + '+' + operandCanon(this.peg[1], true)
   }
 
+}
+
+
+// A sum on the right is grouped too: `+` reads from the left, and
+// `1+(2+"a")` is `"12a"` where `1+2+"a"` is `"3a"`.
+function operandCanon(v: Val, right: boolean): string {
+  return grouped(v.canon, right ? '&|+' : '&|')
+}
+
+
+function grouped(text: string, looser: string): string {
+  return bindsLooser(text, looser) ? '(' + text + ')' : text
+}
+
+
+const EXPONENT_SIGN = /(?:^|[-+*&|])\d+(?:\.\d+)?e$/
+
+
+// Whether a canon writes an operator of `looser` outside its brackets
+// and strings.
+function bindsLooser(text: string, looser: string): boolean {
+  let depth = 0
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if ('"' === c) {
+      for (i++; i < text.length && '"' !== text[i]; i++) {
+        i += '\\' === text[i] ? 1 : 0
+      }
+    }
+    else if ('([{'.includes(c)) {
+      depth++
+    }
+    else if (')]}'.includes(c)) {
+      depth--
+    }
+    else if (0 === depth && looser.includes(c) &&
+      ('+' !== c || !EXPONENT_SIGN.test(text.slice(0, i)))) {
+      return true
+    }
+  }
+  return false
 }
 
 
@@ -199,10 +240,11 @@ function integer(v: any, k: OpKind): bigint {
 
 function decimal(v: any, k: OpKind): Decimal {
   return 'bigdecimal' === k ? v.peg : new Decimal(integer(v, k), 0)
-} /* node:coverage ignore next 6 */
+} /* node:coverage ignore next 7 */
 
 
 export {
   PlusOpVal,
   plusText,
+  grouped,
 }

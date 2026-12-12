@@ -5,6 +5,9 @@ exports.aliasCycle = aliasCycle;
 const err_1 = require("./err");
 // A path steps through these as through the value they hold.
 const RIDERS = new Set(['hide', 'type', 'meta', 'deprecate', 'ident', 'close', 'open']);
+// A generator merges what it makes into its own place, so a source
+// beneath that place reads what it makes: a cycle (ruling 134).
+const MAKERS = new Set(['pack', 'each', 'filter', 'apply', 'emit']);
 const OPEN = 1;
 const DONE = 2;
 // THE ALIAS-CYCLE RULE (decisions 1, 2 and 7 of sketch/DEFINITION.0.md
@@ -17,6 +20,9 @@ function aliasCycle(ctx, root) {
     if (0 === roots.length) {
         return undefined;
     }
+    const starts = [];
+    positions(roots, [], starts);
+    const g = graph(roots, starts);
     const state = new Map();
     // The search keeps its own stack: a chain of names can run deeper
     // than the host's.
@@ -28,14 +34,12 @@ function aliasCycle(ctx, root) {
         }
         if (undefined === state.get(id)) {
             state.set(id, OPEN);
-            stack.push({ id, path, edges: edges(roots, path), at: 0, ref: undefined });
+            stack.push({ id, path, edges: edges(g, path), at: 0, ref: undefined });
         }
         return undefined;
     };
     // A cycle is reported where the document first reaches it, as the
     // engines report one they meet while evaluating.
-    const starts = [];
-    positions(roots, [], starts);
     for (const start of starts) {
         let found = enter(start);
         while (undefined === found && 0 < stack.length) {
@@ -58,17 +62,104 @@ function aliasCycle(ctx, root) {
     }
     return undefined;
 }
-function edges(roots, path) {
-    const out = [];
-    for (const term of termsAt(roots, path)) {
-        for (const [ref, placed] of unguarded(term, true, [])) {
-            const to = target(ref, placed);
-            if (undefined !== to) {
-                out.push([ref, to]);
+// Each place's reads, the places that read each place, and the places
+// read beneath each one, so that a generator's check walks back from
+// what lies beneath its place instead of on from each of its sources.
+function graph(roots, starts) {
+    const g = { roots, reads: new Map(), readers: new Map(), beneath: new Map(), led: new Map() };
+    for (const from of starts) {
+        for (const [, to] of reads(g, from)) {
+            const id = to.join('\u0000');
+            if (!g.readers.has(id)) {
+                for (let i = 0; i < to.length; i++) {
+                    add(g.beneath, to.slice(0, i).join('\u0000'), to);
+                }
+            }
+            add(g.readers, id, from);
+        }
+    }
+    return g;
+}
+function add(map, id, path) {
+    const at = map.get(id);
+    if (undefined === at) {
+        map.set(id, [path]);
+    }
+    else {
+        at.push(path);
+    }
+}
+function edges(g, path) {
+    const out = [...reads(g, path)];
+    for (const term of termsAt(g.roots, path)) {
+        for (const source of sources(term, [])) {
+            for (const [ref, to] of refsOf(source, true)) {
+                if (beneathFrom(g, path, to)) {
+                    out.push([ref, path]);
+                }
             }
         }
     }
     return out;
+}
+function reads(g, path) {
+    const id = path.join('\u0000');
+    let out = g.reads.get(id);
+    if (undefined === out) {
+        out = termsAt(g.roots, path).flatMap((v) => refsOf(v, false));
+        g.reads.set(id, out);
+    }
+    return out;
+}
+function refsOf(v, source) {
+    const out = [];
+    for (const [ref, at] of unguarded(v, true, [], source)) {
+        const to = target(ref, at);
+        if (undefined !== to) {
+            out.push([ref, to]);
+        }
+    }
+    return out;
+}
+// The sources of the generators a term stands for at its own place.
+function sources(v, out) {
+    if (true === v?.isFunc && MAKERS.has(v.funcname())) {
+        out.push(v.peg[0]);
+    }
+    else if (true === v?.isVal && true !== v.isMap && true !== v.isList &&
+        true !== v.isRef && true !== v.isConstraint) {
+        const kids = true === v.isFunc ?
+            (RIDERS.has(v.funcname()) ? [v.peg[0]] : []) :
+            Array.isArray(v.peg) ? v.peg : [v.peg];
+        for (const k of kids) {
+            sources(k, out);
+        }
+    }
+    return out;
+}
+// Whether a place, or one its names lead to, lies beneath `at`: the
+// places that lead beneath `at` are found once for each `at`.
+function beneathFrom(g, at, from) {
+    if (at.length < from.length && at.every((step, i) => step === from[i])) {
+        return true;
+    }
+    const id = at.join('\u0000');
+    let led = g.led.get(id);
+    if (undefined === led) {
+        led = new Set();
+        const todo = [...(g.beneath.get(id) ?? [])];
+        while (0 < todo.length) {
+            const pid = todo.pop().join('\u0000');
+            if (!led.has(pid)) {
+                led.add(pid);
+                for (const reader of g.readers.get(pid) ?? []) {
+                    todo.push(reader);
+                }
+            }
+        }
+        g.led.set(id, led);
+    }
+    return led.has(from.join('\u0000'));
 }
 function rootMaps(v) {
     return true === v?.isMap ? [v] :
@@ -105,7 +196,7 @@ function unwrap(v) {
 // with whether a relative one still stands where it is written. Only a
 // trial's count and branches are read, so `contains` keeps its member
 // term and `rest` all but a cover's `if`, as the definition reads them.
-function unguarded(v, placed, out) {
+function unguarded(v, placed, out, source) {
     if (true !== v?.isVal || true === v.isMap || true === v.isList) {
         return out;
     }
@@ -114,13 +205,19 @@ function unguarded(v, placed, out) {
         return out;
     }
     const kids = true === v.isConstraint ? trialArgs(v) :
-        true === v.isFunc ? ('path' === v.funcname() ? [] : v.peg) :
+        true === v.isFunc ? callArgs(v, source) :
             Array.isArray(v.peg) ? v.peg : [v.peg];
     const inner = placed && true !== v.isConstraint && true !== v.isFunc;
     for (const k of kids) {
-        unguarded(k, inner, out);
+        unguarded(k, inner, out, source);
     }
     return out;
+}
+// Which result a `match` in a source takes is evaluation's to say, so
+// there the check reads its subject alone.
+function callArgs(v, source) {
+    const name = v.funcname();
+    return 'path' === name ? [] : source && 'match' === name ? v.peg.slice(0, 1) : v.peg;
 }
 function trialArgs(v) {
     const atom = v.pending?.atom;

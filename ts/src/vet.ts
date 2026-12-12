@@ -29,6 +29,7 @@ import { genPlain } from './val/genwrite'
 import { relationErrors } from './relation'
 import { cmpCodePoint } from './keyorder'
 import { pointerOf } from './sourcemap'
+import { filedPaths } from './lang'
 
 
 export type VetVerdict = 'valid' | 'invalid' | 'incomplete' | 'error'
@@ -189,6 +190,20 @@ function atPath(at: string): string[] {
 
 function pointed(f: VetFinding, path: any[]): VetFinding {
   return { ...f, pointer: pointerOf(path.map((p: any) => aliasPathSegment(String(p)))) }
+}
+
+
+// The lint of ruling 34: each `$` path of a file included below the top, which reads from where the file landed.
+function filedFindings(docs: any[], prov: Prov): VetFinding[] {
+  return docs.flatMap((doc: any) => filedPaths(doc).map(({ ref, at }) => pointed({
+    code: 'file_root_path',
+    class: codeClass('file_root_path'),
+    severity: 'warning',
+    path: pathText(at),
+    message: ref.canon + ' reads from ' + pathText(ref.froot) +
+      ', where its file is included; $$ reads the global root',
+    sites: [siteOf(ref, prov) as VetSite],
+  }, at)))
 }
 
 
@@ -687,6 +702,7 @@ function nilWithin(v: any): any {
 export function vet(
   schemaSrc: string, dataSrc: string, opts?: VetOptions): VetReport {
   const options = opts ?? {}
+  const at = '' === options.at ? undefined : options.at
   const schemaUrl = options.schemaUrl ?? DEFAULT_SCHEMA_URL
   const dataUrl = options.dataUrl ?? DEFAULT_DATA_URL
   const maxErrors = options.maxErrors ?? VET_MAX_ERRORS
@@ -722,13 +738,13 @@ export function vet(
 
   // 2. The anchor: the whole schema, or the value at `--at`.
   let anchor: any = schemaVal
-  if (null != options.at) {
-    anchor = anchorAt(schemaVal, options.at)
+  if (null != at) {
+    anchor = anchorAt(schemaVal, at)
     if (null == anchor) {
       return {
         verdict: 'error',
         truncated: false,
-        findings: [pointed(noPathFinding(schemaVal, options.at), atPath(options.at))],
+        findings: [pointed(noPathFinding(schemaVal, at), atPath(at))],
       }
     }
   }
@@ -763,6 +779,8 @@ export function vet(
     schemaUrl, schemaPath: options.schemaPath,
     dataUrl, dataPath: options.dataPath,
   }
+  const rootLint = filedFindings(
+    [aontu.parse(schemaSrc, schemaOpts, aontu.ctx({ collect: true })), dataVal], prov)
 
   let coverage: VetCoverage | undefined
   if (true === options.coverage) {
@@ -819,7 +837,7 @@ export function vet(
 
   const ctx = aontu.ctx({ collect: true })
   let meetAnchor: any = anchor
-  if (null == options.at) {
+  if (null == at) {
     const meetCtx = aontu.ctx({ collect: true })
     const freshSchema: any = aontu.parse(schemaSrc, schemaOpts, meetCtx)
     if (0 === meetCtx.err.length && null != freshSchema) {
@@ -839,7 +857,7 @@ export function vet(
   }
   else {
     ; (ctx as any)._fixroot = schemaVal
-    ; (ctx as any).path = atPath(options.at)
+    ; (ctx as any).path = atPath(at)
   }
   const directed = directedTemplates(meetAnchor)
   if (0 < directed.length && !holdsRef(meetAnchor)) {
@@ -867,7 +885,7 @@ export function vet(
 
   const genCtx: any = aontu.ctx({ collect: true })
   genCtx.root = unified
-  genCtx.probe = null != options.at
+  genCtx.probe = null != at
   const generated = genPlain(unified, genCtx)
   for (const err of genCtx.err) {
     materialise(err, genCtx)
@@ -907,7 +925,7 @@ export function vet(
     }
   }
 
-  findings.push(...lintFindings)
+  findings.push(...lintFindings, ...rootLint)
   for (const { val, path } of collectDeprecations(unified)) {
     const v: any = val
     // The same file/role projection sitesOf makes: the url as stamped
@@ -933,7 +951,7 @@ export function vet(
   }
 
   // A graph atom judges the document generation writes, so one that refuses or waits isn't judged.
-  if (undefined !== generated && null == options.at && !findings.some((f) => 'error' === f.severity)) {
+  if (undefined !== generated && null == at && !findings.some((f) => 'error' === f.severity)) {
     const relCtx: any = aontu.ctx({ collect: true })
     relationErrors(relCtx, unified)
     for (const err of relCtx.err) {

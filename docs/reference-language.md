@@ -38,6 +38,7 @@ the [Explanation](explanation.md).
   - [Recursive references (fixpoints)](#recursive-references-fixpoints)
 - [Variables `$name`](#variables-name)
 - [Aliases `%`](#aliases-)
+- [The language version: `%aontu`](#the-language-version-aontu)
 - [The `+` operator and grouping](#the--operator-and-grouping)
 - [Functions](#functions)
 - [Arithmetic: `add` `sub` `mul` `div` `mod` `rem`](#arithmetic-add-sub-mul-div-mod-rem)
@@ -55,6 +56,12 @@ the [Explanation](explanation.md).
 - [First-class paths: `path(p?)`](#first-class-paths-pathp)
 - [Checked links: `relate(t?)`](#checked-links-relatet)
   - [Declared relations](#declared-relations)
+- [Scalar types: `semver` `date` `time` `datetime` `duration`](#scalar-types-semver-date-time-datetime-duration)
+  - [Versions: `semver`](#versions-semver)
+  - [Calendar dates: `date`](#calendar-dates-date)
+  - [Times of day: `time`](#times-of-day-time)
+  - [Instants: `datetime`](#instants-datetime)
+  - [Lengths of time: `duration`](#lengths-of-time-duration)
 - [Marks: `type` and `hide`](#marks-type-and-hide)
 - [Annotations: `meta`](#annotations-meta)
 - [Closed values: `close` / `open`](#closed-values-close--open)
@@ -236,6 +243,11 @@ A bare kind name is a *type*: the set of all scalars of that kind.
 | `bigdecimal` | any value of *bigdecimal kind* (below)         |
 | `boolean`    | `true` or `false`                              |
 | `path`       | a path value, which is its own kind and not a string: see [First-class paths](#first-class-paths-pathp) |
+| `semver`     | a version by Semantic Versioning, which is its own kind and not a string: see [Versions](#versions-semver) |
+| `date`       | a calendar date, which is its own kind and not a string: see [Calendar dates](#calendar-dates-date) |
+| `time`       | a time of day in UTC, which is its own kind and not a string: see [Times of day](#times-of-day-time) |
+| `datetime`   | an instant, which is its own kind and not a string: see [Instants](#instants-datetime) |
+| `duration`   | a length of time, which is its own kind and not a string: see [Lengths of time](#lengths-of-time-duration) |
 | `map`        | any map: see [Container kinds](#container-kinds-map-and-list) |
 | `list`       | any list: see [Container kinds](#container-kinds-map-and-list) |
 | `constraint` | a constraint rather than a value: see [The type of constraints](#the-type-of-constraints-constraint) |
@@ -1095,6 +1107,22 @@ w: y: {p:2, r:6}
 {"w":{"x":{"p":1,"r":5},"y":{"p":2,"r":6}}}
 ```
 
+**Two templates at one bag share a value.** Where two templates that
+meet at one bag share none, the schema is an error whatever the data
+holds: `a: [&: integer] & [&: string]` is an error even for a document
+whose `a` has no element. A template whose own terms conflict,
+`[&: integer & string]`, meets only an element, so a bag with none
+stands. The same holds for one met with a template written alike but
+for the order of a map's members and a meet's terms, for one beside a
+bare `close()`, and for one a level down, as in
+`a: [&: [&: 1 & 2]] & [&: []]`. In the definition, `meetSpread` in
+[`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean) marks the conflict
+the meet of two templates finds with the rider `failed`, `Val.metClash`
+in the same file reads the mark, `Val.illFormed` in
+[`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) takes it as
+the schema's error, and `keepsTmpl` leaves as written the two
+templates neither port meets.
+
 A spread is the `spread` of a map or list term in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean), and `admits_map_iff` and `admits_list_iff` in [`spec/Aontu/Meet.lean`](../spec/Aontu/Meet.lean) hold every member to it, the declared keys and positions included; the computed meet folds it into them by `foldSpread`.
 
 In the definition, `key(0)` in a spread is the term `key`, which the
@@ -1285,7 +1313,7 @@ Neither can recurse. Both iterate a finite bag that already exists, so
 the number of children either can produce is fixed by the data:
 evaluation still terminates by construction.
 
-The definition reads `pack` in `resolveD`, in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean): the template read once for each member `Val.keyedMembers` reads, under the member's key, into an open map, the instances of a list's repeated key met, as colliding children unify. A `key(n)` in the template reads the instance's position, as anywhere else. The definition doesn't yet read a third argument.
+The definition reads `pack` in `resolveD`, in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean): the template read once for each member `Val.keyedMembers` reads, under the member's key, into an open map, the instances of a list's repeated key met, as colliding children unify. A `key(n)` in the template reads the instance's position, as anywhere else. A third argument puts each instance under the string it reads by value for that member, read at the place the instance would take under the member's own key or index, which `Val.segMembers` gives.
 
 ### A key for each child
 
@@ -1340,7 +1368,9 @@ own: pack($.m, key(0), _)
 
 The key must settle to a string, or the call is refused as `pack_key`:
 a number, a kind such as `string`, a choice, a map, and the absence
-`maybe` makes of a field that isn't there are not keys. A field that
+`maybe` makes of a field that isn't there are not keys. A default is its
+value, so a key `*"k"` keys as `"k"`, where `*"k" | string` is a
+choice. A field that
 isn't there is `no_path`, refused at the call:
 
 <!-- test: run -->
@@ -1687,11 +1717,35 @@ taken is an error. A sibling term and the result taken count as
 supplying a member, and the result's own members and the data don't:
 `x: match(1, 2, {a: .d}, {a: 1})` is `no_path`, the same document with
 `& {d: 2}` beside the `match` stands, and `{a: .d, d: 5}` as the result
-not taken is `no_path` again. Four kinds of path read as they do
+not taken is `no_path` again. A choice in a result reads as one at a
+member does, so an arm whose path names nothing drops out:
+`x: match(1, 2, {a: .d | "z"}, {a: 1})` stands, and so does the same
+choice in the result taken, as `"z"`. Rows `uz0` on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
+and the definition to it. Four kinds of path read as they do
 anywhere: one at the top of `maybe()`, one in a `filter`'s condition,
 a relative one in a generator's template, which each member reads, and
 a relative one in the template of `relate`, which the link's target
 reads.
+A result not taken makes no member, so nothing reads a relative path in
+a template there, a generator's or a spread's:
+`x: match(1, 2, each([1], {v: .b}), [{}])` stands, though `x.0` holds no
+`b`, and the same `each` as the result taken is `no_path`. Rows `us0`
+on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both
+engines and the definition to it.
+A path into the place of a `match` whose scrutinee the schema leaves to
+the data names what the terms beside the `match` and its results supply
+there, and the data then holds it to what the result taken holds. One
+that nothing there supplies is an error before any data, the same as
+where the schema settles the scrutinee: beside `k: integer`,
+`x: match($.k, 2, {a: 5}, {a: 1})` with `y: $.x.zz` is `no_path`, and
+`y: $.x.a` waits for `k`. The same goes for a path that a `match` or a
+call reads as data: a scrutinee, a pattern or a generator's source.
+Under a spread's template at that place a member supplies the rest of a
+path, whatever its steps, so `y: $.x.a.zz` waits beside
+`x: match($.k, 2, {&: {v: 1}, a: {}}, {b: 1})`. Rows `uu0` on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
+and the definition to it.
 `path(p)` captures the spelling of `p` and reads nothing there, so
 `x: match(1, 2, path($.zz), 1)` stands.
 `when` and `nof` read their arguments the same way, and an argument
@@ -2091,6 +2145,11 @@ place.
 | `.a.b`    | path relative to the current map                     | `z:x:{a:62} z:y:.x.a` → `y:62` |
 | `$.a.1`   | list index: a segment is numeric **only** as a plain decimal integer | `a:[10,20,30] b:$.a.1` → `b:20` |
 
+A file that the document includes has a root of its own, where the
+file landed. [The root of a file](#the-root-of-a-file--and-) says what
+`$` and `$$` name there, and what address a path captured there
+generates.
+
 **Numeric segments are plain decimal integers, and nothing else is.**
 `$.a.1` indexes a list and reaches the key `1`. Every other numeric
 spelling (hex, `0d`, `_` separators, an exponent) addresses the key
@@ -2187,10 +2246,53 @@ $ aontu main.aontu
   a template's member keeps reading that member.
 - **A climb past the file's root names nothing.** Both engines refuse
   `$..a` in an included file as `no_path`, sited where it's written.
-- **A captured path keeps its spelling.** `path($.a)` written in an
-  included file captures `$.a`.
+- **An address names its node in the output.** A `$` path that
+  `path` captures in an included file, or a relation's address written
+  there, generates the place the file landed joined to the written
+  segments, so every address in the output names its node there.
+- **A landing the grammar can't spell refuses the capture.** Under a
+  key such as `"a.b"` the joined address would name another node, so
+  both engines refuse the capture as `path_address`.
+
+Write `link.aontu`:
+
+<!-- test: scenario root-addresses -->
+<!-- test: file link.aontu -->
+```aontu
+a: {}
+q: relate() & path($.a)
+```
+
+and include it under a key in `main.aontu`:
+
+<!-- test: file main.aontu -->
+```aontu
+v: @"./link.aontu"
+```
+
+<!-- test: run -->
+```sh
+$ aontu main.aontu
+{
+  "v": {
+    "a": {},
+    "q": "$.v.a"
+  }
+}
+```
+
+`q` names `$.v.a`, the node the file's `a` is in the output. In
+`s: {&: @"./link.aontu"}` each member's `q` names that member's `a`.
+A `$$` path is the global address already. A relative path names its
+node from where it stands, so it keeps its spelling. A string literal
+is the capture it spells there too: `path("$.a")` generates `$.v.a`.
 
 Every file reads `$` this way: there is no older reading to select.
+`aontu vet` names each `$` path of a file that the run includes below
+the top, at severity `warning`, with the code
+[`file_root_path`](reference-errors.md#class-compat), so a file written
+for the old reading can be found and its paths moved to `$$` where the
+entry document's root is meant.
 
 A relative path names a place relative to where it's written. Its
 first dot names the map or list that holds it, and each further dot
@@ -2511,6 +2613,21 @@ and a rider all leave the value where it stands. A map's member, a
 list's element and a spread's template are the steps that consume
 data.
 
+**A generator reads no source at or beneath its own place.** `pack`,
+`each`, `filter`, `apply`, and `emit` merge what they make into the
+place where they stand, so a source at or beneath that place would read
+what the generator makes. The engine refuses it before evaluation, as
+`path_cycle`, sited at the source's reference:
+`a: {t: {k: {}}} & pack($.a.t, {x: 1})`, and the same through a name,
+`b: $.a.t` beside `pack($.b, {x: 1})`, or by a relative path,
+`pack(.a.t, {x: 1})`. The engine refuses a choice in the source where
+any of its arms lies beneath the place, and reads a `match` in the
+source by its subject alone, since which result the `match` takes is
+evaluation's to say. A source beside the place is no cycle,
+`a: {t: {k: {}}, out: pack($.a.t, {x: 1})}`, and nor is a template that
+reads beneath the place, or a `match` subject, since `match` makes no
+members.
+
 For the recipe form see
 [Define a recursive schema](how-to/define-a-recursive-schema.md); the
 live version, with its checks, is
@@ -2584,7 +2701,9 @@ shorthand for `name: %name = value`. The field keeps the value at its
 written position, and the alias belongs to the file. This form works
 at the root, inside nested maps, and in list elements. Alias declarations
 require a map-root document; a root list with declarations is refused
-with `alias_not_toplevel`. Wrap that list in a field. Quoting the key,
+with `alias_not_toplevel`, and so is a root list that includes a file
+declaring a name or taking one by a destructure head, at the element
+that includes it. Wrap that list in a field. Quoting the key,
 `"%name": value`, creates an ordinary key with the sigil in its name,
 beside a declaration of that name too: `%T = {x?: integer}` and
 `"%T": 5` in one file keep both, since a declaration is not a key.
@@ -2682,16 +2801,72 @@ meta({ %port = integer & min(1) listen:%port & 8080 }, { title:"server" })
 { "listen": 8080 }
 ```
 
-Where the declaration *lands* is what decides this, not where it was
-written, which is what makes the two include shapes differ:
+**A file is whole where it lands.** An included file's declarations
+are at the root of its own text, and they're read in that file wherever
+the file lands:
 
-- `a: @"./f.aontu"` is **refused** if `f.aontu` declares an alias. The
-  declaration is at the root of its own file but not of the document,
-  and left writable a `%b` in the *including* file is what `f.aontu`'s own
-  `%b` would reach.
-- `@"./f.aontu"` spliced at the root is **accepted**. There is one root map,
-  so there is no second scope for a name to leak out of, and the
-  declaration is a declaration of that one document.
+- `@"./f.aontu"` spliced at the root declares its names in the one
+  document.
+- `a: @"./f.aontu"` declares them for the file where it landed, at `a`.
+  A `%b` that `f.aontu` writes reads `f.aontu`'s own `%b`, and a `%b`
+  in the including file is another name. The same holds under a nested
+  key, as a list's element and in a spread's template, where each
+  member reads the file's names.
+
+A name the including file declares beside a splice,
+`s: { %A = 5, @"./f.aontu" }`, is the including file's and stands below
+its root: it is refused as any nested declaration is. Only the file's
+names land, from each file a map splices.
+
+A `$` path in a declaration's body reads the root of its file where the
+file landed, so a file included at two keys holds two bodies. In a
+spread's template the body is read at each member, as a `$` path in the
+file's own text is: the member is the file's root there. Write a
+declaration whose body reads `$.k` in `body.aontu`:
+
+<!-- test: scenario template-body -->
+<!-- test: file body.aontu -->
+```aontu
+%B = $.k
+v: %B
+```
+
+and include it as a spread's template in `main.aontu`, with two members:
+
+<!-- test: file main.aontu -->
+<!-- fmt: keep the template and its members as separate statements -->
+```aontu
+t: { &: @"./body.aontu" }
+t: { m: { k: 1 }, n: { k: 2 } }
+```
+
+<!-- test: run -->
+```sh
+$ aontu main.aontu
+{
+  "t": {
+    "m": {
+      "k": 1,
+      "v": 1
+    },
+    "n": {
+      "k": 2,
+      "v": 2
+    }
+  }
+}
+```
+
+A member that lacks `k` is refused with `no_path` at that member's
+`v`, framed at the `$.k` in `body.aontu`.
+
+A declaration nothing uses is read at each member too, as a use would
+read it, and adds no field. With `%U = $.zz` and `k: 1` in the
+template's file, a member that lacks `zz` is refused with `no_path` at
+`%U` below that member, such as `$.t.n.%U`, and a template with no
+members raises nothing. A generator's template, as in
+`each(d, _ & @"./u.aontu")`, reads it at each element. Under a key, or
+in the entry document, such a body is read once, where the file lands.
 
 **A declaration may also prefix a value**, and written that way it is
 accepted wherever it sits. `%name = ` in front of any value, to the
@@ -2938,8 +3113,13 @@ verdict lets stand (`Val.illFormed` in
 ds0 on of [`test/spec/def-alias.tsv`](../test/spec/def-alias.tsv) hold
 both engines to it.
 
+**A destructure can't stand as a list element.** Written as one,
+`a: [{ %uint8 } = @"./types.aontu"]`, it stands below the root, and
+both engines refuse it with `alias_not_toplevel` at its head. Put it
+under a key instead.
+
 **A destructure may also sit under a key.** The values land where the
-head stands and the names it binds are the document's, so a file can be
+head stands and the names it binds are the file's, so a file can be
 mounted at a path and still be taken from. Both forms read the same
 `types.aontu`:
 
@@ -2990,15 +3170,22 @@ $ aontu -c mount.aontu
 the document whether or not anything uses `%B`, and lands the file's
 values wherever the body lands.
 
-The other file's own declarations come up to the document root with its
-values. Without that a file that uses the name it publishes could not be
-mounted at all, since an alias resolves from the root and its
-declaration would have landed under the key.
+The other file's own declarations come up to the taking file's root
+with its values, so a file that uses the name it publishes can be
+mounted under a key.
+
+**A file that holds a head may itself land under a key.** With
+`lib.aontu` declaring and exporting `%A = integer` beside `k: 0`, and
+`c.aontu` writing `{ %A } = @"./lib.aontu"`, `x: %A` and `x: 5`, the
+document `a: @"./c.aontu"` is `{"a": {"k": 0, "x": 5}}`: the head binds
+`%A` in `c.aontu` where that file landed, as it does at the top. Both
+engines refuse a head that asks for a name its file doesn't export with
+`import_not_exported`, framed at the head in the file that writes it.
 
 **A wrapped root still publishes.** `open(...)` and `copy(...)` hold the
 document as their one argument, so such a file publishes what its map
 declares. One limit: the wrapper's argument may not use the name the file
-publishes, because the declaration rises to the taking document's root,
+publishes, because the declaration rises to the taking file's root,
 out of the argument's reach. That include fails with `conjunct`.
 
 `export` does not rename: a file publishes what it has, and the taking
@@ -3014,6 +3201,119 @@ even where nothing uses the body. Rows from lx0 on, and from lb0 on for
 a destructure in a body, of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
 to these readings.
+
+## The language version: `%aontu`
+
+A file states which version of the language it uses by declaring
+`%aontu`, a map whose `version` names a major and a minor release, as
+`%aontu = { version: "0.77" }` does. The example writes that map in
+the layout `aontu fmt` gives a map of one field:
+
+```aontu
+%aontu = version: "0.77"
+port: 8080
+```
+
+```json
+{ "port": 8080 }
+```
+
+### What a file states
+
+The engine reads each file's `%aontu` as the file wrote it, before
+anything evaluates. It reads the entry and every file the entry
+includes, each by its own declaration, wherever the file lands. A
+version names the language of its own file, and says nothing about a
+file it includes or a file that includes it.
+
+Otherwise `%aontu` is an ordinary declaration. It isn't part of the
+document or its hash, and a reference `%aontu` reads the map. The
+engine ignores fields other than `version`, so
+`%aontu = { version: "0.77", owner: "infra" }` states 0.77.
+
+### The baseline
+
+0.77 is the first release that reads `%aontu`, and its language is the
+baseline: a file that states no version, or a version older than 0.77,
+reads as 0.77. No form has changed its meaning since 0.77, so the
+engine reads a file of any version up to its own as its own language.
+
+### A newer file is refused
+
+The engine refuses a file whose version is newer than its own with
+`version_newer`, at the version string, and the message names both
+versions. Nothing in the file evaluates, and an included file that
+states a newer version refuses the document that includes it.
+
+### The codes
+
+The three codes are of class `parse`. The engine raises the first two
+as it reads a file, so nothing in the file evaluates, and
+`aontu upgrade` raises the third:
+
+| code | the file |
+|---|---|
+| `version_newer` | states a version newer than the engine's |
+| `version_form` | declares a `%aontu` that doesn't take the form `{ version: "x.y" }`: a body that isn't a map written in the file, a map with no `version`, or a version that isn't a string naming a major and a minor release. A full release such as `"0.77.3"` takes it too, with a hint to write `"0.77"` |
+| `version_place` | reaches `aontu upgrade` with a top level that isn't a map, which can hold no declaration |
+
+### Upgrading a file: `aontu upgrade`
+
+`aontu upgrade` brings a file to the engine's language. It gives each
+`%aontu` the file declares the engine's version, and keeps the map's
+other fields. A file that declares none gets
+`%aontu = version: "0.77"`, on a line of its own after the comments
+that open the file, or as the first entry of a file that's one map in
+braces. Nothing else in the file changes, so a file in the agreed form
+stays in it, unless a longer version carries a map written on one line
+past 80 columns. Write `service.aontu`:
+
+<!-- test: scenario upgrade -->
+<!-- test: file service.aontu -->
+```aontu
+# The web service, as deployed.
+
+port: 8080
+```
+
+<!-- test: run -->
+```sh
+$ aontu upgrade service.aontu
+# The web service, as deployed.
+%aontu = version: "0.77"
+
+port: 8080
+```
+
+A comment that runs into an entry, with no blank line after it, is the
+entry's comment, and the declaration goes before it. The command leaves
+a file that states the engine's version unchanged. It reads the file
+it's given and no other: it follows no include, since each file states
+its own version.
+
+It refuses a file the engine refuses: a newer one, a malformed
+declaration, and one that doesn't parse. It also refuses a file whose
+top level isn't a map, as `version_place`, since a declaration would
+change what the file holds. It writes nothing on a refusal. Write
+`list.aontu`:
+
+<!-- test: file list.aontu -->
+```aontu
+[1 2]
+```
+
+<!-- test: run -->
+```sh
+$ aontu upgrade list.aontu
+aontu: list.aontu was not upgraded
+$: version_place [parse]
+  the top level of this file is not a map, so %aontu cannot be declared in it
+$ echo $?
+4
+```
+
+The options, `--write`, `--list`, `--check` and `--diff`, and the
+exit codes are in [`aontu upgrade`](reference-api.md#aontu-upgrade).
 
 ## The `+` operator and grouping
 
@@ -3181,7 +3481,7 @@ Unary `-` negates a numeric operand exactly. It binds tighter than
 `+`, `&` and `|` (`-1 & integer` is `(-1) & integer`) and, like `+`,
 never narrows the kind and never yields `-0`.
 
-The definition holds `+` as the call `plus`, which `callTerm` and `plusOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) make from the operands' normal forms. Each operand reads through its riders first, then by value, `Val.oneValue`: a term whose arms all hold one value is that value, whatever their ranks and whoever wrote them, and the parent type a lone preference stands for is no arm. Rulings 99 and 113 say so. A lone `*x` then reads as `x`, whatever a meet has narrowed its parent type to, and so does the one preferred arm a meet leaves of a choice: `((*1 | string) & integer) + 1` is `2`. Several defaults of one value read the same way, met or written: `(*1 & *1) + 1`, `(*1 & **1) + 1` and `(*1 | 1) + 1` are each `2`. Arms that differ are a choice still, so `(*1 | integer) + 1` waits, and so does `(**2 & *1) + 1`. A choice the meet or a dead arm settles to one arm reads as that arm, `Decls.argArm`, as it does for every call that reads a value. Two numbers add by `add`'s rules, `Number.binary` in [`spec/Aontu/Arith.lean`](../spec/Aontu/Arith.lean), and a sum no leaf holds is `nil`, an error. A string beside a scalar joins the two texts, a number written as `Number.text` writes it, and an address is the text that spells it, `Val.plusOperand`, so `path($.a) + "/n"` is `"$.a/n"`. Two lists concatenate, `plusOf_lists` and `plusOf_nil_list`, and a list beside a scalar is no sum, `plusOf_list_lit`. Any other pair of operands leaves the `+` waiting: it generates nothing and refuses nothing, so `vet` reads the document as incomplete, and a literal meets it as a pair, `Val.callAt` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean). A sum of an absence waits on `maybe`, which the definition lacks.
+The definition holds `+` as the call `plus`, which `callTerm` and `plusOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) make from the operands' normal forms. Each operand reads through its riders first, then by value, `Val.oneValue`: a term whose arms all hold one value is that value, whatever their ranks and whoever wrote them, and the parent type a lone preference stands for is no arm. Rulings 99 and 113 say so. A lone `*x` then reads as `x`, whatever a meet has narrowed its parent type to, and so does the one preferred arm a meet leaves of a choice: `((*1 | string) & integer) + 1` is `2`. Several defaults of one value read the same way, met or written: `(*1 & *1) + 1`, `(*1 & **1) + 1` and `(*1 | 1) + 1` are each `2`. Arms that differ are a choice still, so `(*1 | integer) + 1` waits, and so does `(**2 & *1) + 1`. A choice the meet or a dead arm settles to one arm reads as that arm, `Decls.argArm`, as it does for every call that reads a value. Two numbers add by `add`'s rules, `Number.binary` in [`spec/Aontu/Arith.lean`](../spec/Aontu/Arith.lean), and a sum no leaf holds is `nil`, an error. A string beside a scalar joins the two texts, a number written as `Number.text` writes it, and an address is the text that spells it, `Val.plusOperand`, so `path($.a) + "/n"` is `"$.a/n"`, where an address met with a string constraint is a meet, which has none, so `(path($.a) & len(3)) + "/n"` waits, as in both engines. Two lists concatenate, `plusOf_lists` and `plusOf_nil_list`, and a list beside a scalar is no sum, `plusOf_list_lit`. Any other pair of operands leaves the `+` waiting: it generates nothing and refuses nothing, so `vet` reads the document as incomplete, and a literal meets it as a pair, `Val.callAt` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean). A sum of an absence waits on `maybe`, which the definition lacks.
 
 ## Functions
 
@@ -3193,6 +3493,23 @@ The argument modes describe how a call uses its arguments: `template`
 is instantiated for a selected value, `trial` supplies a condition,
 `projector` names a field or index, `capture` preserves a path's spelling,
 and `text` supplies literal text. An unmarked argument supplies a value.
+
+A call reads an argument it computes with or checks against by value: a
+number, a text, a bound, a size, a count, a key, a pattern, a format, a
+projector, a direction, a message, a relation's name, and a component's
+spec and the text among its children. A default is its value, and so is
+any term whose arms all hold one value, whether a document writes it or
+a meet leaves it, so over `p: *2`, `min($.p)` is `min(2)` and
+`range($.p)` is `[0, 1]`, and over `k: *"n"`,
+`sort($.xs, $.k)` sorts by `n`. A choice whose arms differ holds no one
+value, and the call refuses it: `len(*2 | integer)` is an error. Only
+`+` and `join` wait instead, for data to make the choice. A `trial` and
+a `capture` stay as written, and a call reads a `template` by value once
+it's instantiated, so `pack` reads each instance of its key by value.
+A component holds the string its spec reads: `file(*"a.txt")` names its
+file `a.txt`, and met with `{props: {name: "b.txt"}}` it's an error. A
+default in a map spec, `file({name: *"a.txt"})`, gives way to another
+name as any default does.
 
 For collection operations, compare [pack and each](#generating-children-pack-and-each),
 [the `_ & …` idiom](#the-_---idiom-construction-and-bound), [filter and
@@ -3210,9 +3527,9 @@ Compile an RFC 5234 ABNF grammar and answer its source, so a parser is an ordina
 
 Example: `G: abnf("v = 1*DIGIT")`
 
-### `above(n: number|string) : constraint`
+### `above(n: number|string|semver|date|time|datetime|duration) : constraint`
 
-Constrain a numeric or string value to be strictly greater than a bound. See [bounds](#the-constraint-algebra).
+Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration), to be strictly greater than a bound. See [bounds](#the-constraint-algebra).
 
 Example: `integer & above(0)`
 
@@ -3240,9 +3557,9 @@ Read the member of a map at a key, or of a list at a position, as a path step re
 
 Example: `at([a, b, c], -1)` → `"c"`
 
-### `below(n: number|string) : constraint`
+### `below(n: number|string|semver|date|time|datetime|duration) : constraint`
 
-Constrain a numeric or string value to be strictly less than a bound. See [bounds](#the-constraint-algebra).
+Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration), to be strictly less than a bound. See [bounds](#the-constraint-algebra).
 
 Example: `integer & below(10)`
 
@@ -3289,6 +3606,18 @@ already copies a VALUE.
 
 Example: `copyfiles("assets")`
 
+### `date(s?: string|date) : date`
+
+Read the text `s` as a `date` value, an RFC 3339 `full-date`. With no argument, the `date` **kind**. See [Calendar dates](#calendar-dates-date].
+
+Example: `v: date("2024-02-29")` generates `"2024-02-29"`, and `v: date` is the kind
+
+### `datetime(s?: string|datetime) : datetime`
+
+Read the text `s` as a `datetime` value, an RFC 3339 `date-time`, which is the instant it names, written in UTC. With no argument, the `datetime` **kind**. See [Instants](#instants-datetime].
+
+Example: `v: datetime("2026-03-01T09:00:00+01:00")` generates `"2026-03-01T08:00:00Z"`
+
 ### `decode(t: string, name: string) : string`
 
 Read a string back out of a named encoding: the bytes the text spells, read as UTF-8. Text the encoding does not write is refused. See [encodings](#encodings-encode-and-decode).
@@ -3306,6 +3635,12 @@ Example: `port: deprecate(*8080|integer, {msg:"renamed", use:"$.listen", since:"
 Divide two numbers; integer division truncates towards zero. See [arithmetic and refusals](#arithmetic-add-sub-mul-div-mod-rem).
 
 Example: `div(7, 2)` → `3`
+
+### `duration(s?: string|duration) : duration`
+
+Read the text `s` as a `duration` value, an RFC 3339 `duration`, which is a number of months and a number of seconds. With no argument, the `duration` **kind**. See [Lengths of time](#lengths-of-time-duration].
+
+Example: `v: duration("PT36H")` generates `"P1DT12H"`
 
 ### `each(d: map|list, template t: any) : list`
 
@@ -3382,9 +3717,9 @@ Say how the value this meets is written where the document is generated. The rec
 
 Example: `price: 3.14159 & gen({ significant:2 })` generates `3.1`; `link: path($.a.b) & gen("key")` generates `"b"`; `name: "ada" & gen({ custom:upper(_) })` generates `"ADA"`
 
-### `greatest(d: map|list) : number`
+### `greatest(d: map|list) : number|semver|date|time|datetime|duration`
 
-Return the greatest numeric member, preserving its kind. An empty collection is refused. See [aggregates](#aggregating-sum-least-greatest).
+Return the greatest numeric member, preserving its kind, or the greatest of a collection of values of one [scalar type](#scalar-types-semver-date-time-datetime-duration). An empty collection is refused. See [aggregates](#aggregating-sum-least-greatest).
 
 Example: `greatest([2, 7, 4])` → `7`
 
@@ -3443,9 +3778,9 @@ Example: `{ &: keyed(re("^env_"), string), env_name: prod }` holds `env_name` to
 
 The definition gives its meaning by `Val.keyedCall` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean).
 
-### `least(d: map|list) : number`
+### `least(d: map|list) : number|semver|date|time|datetime|duration`
 
-Return the least numeric member, preserving its kind. An empty collection is refused. See [aggregates](#aggregating-sum-least-greatest).
+Return the least numeric member, preserving its kind, or the least of a collection of values of one [scalar type](#scalar-types-semver-date-time-datetime-duration). An empty collection is refused. See [aggregates](#aggregating-sum-least-greatest).
 
 Example: `least([2, 7, 4])` → `2`
 
@@ -3484,9 +3819,9 @@ The result of the first pattern `v` already satisfies; a trailing argument is th
 
 Example: `size: match($.tier, small, {cpu:1}, {cpu:2})`
 
-### `max(n: number|string) : constraint`
+### `max(n: number|string|semver|date|time|datetime|duration) : constraint`
 
-Constrain a numeric or string value to be at most the bound. See [bounds](#the-constraint-algebra).
+Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration), to be at most the bound. See [bounds](#the-constraint-algebra).
 
 Example: `integer & max(10)`
 
@@ -3502,9 +3837,9 @@ Annotate `v` with the records `r`, each a map of concrete data under any keys; i
 
 Example: `port: meta(*8080|integer, {title: "Port"})`
 
-### `min(n: number|string) : constraint`
+### `min(n: number|string|semver|date|time|datetime|duration) : constraint`
 
-Constrain a numeric or string value to be at least the bound. See [bounds](#the-constraint-algebra).
+Constrain a numeric or string value, or a value of a [scalar type](#scalar-types-semver-date-time-datetime-duration), to be at least the bound. See [bounds](#the-constraint-algebra).
 
 Example: `integer & min(0)`
 
@@ -3540,9 +3875,9 @@ Hold the settled value to the admission trial of `c`, with an author-supplied fa
 
 Example: `must(min(1), "must be positive")`
 
-### `neq(...vals: number|string) : constraint`
+### `neq(...vals: number|string|semver|date|time|datetime|duration) : constraint`
 
-Exclude the listed numeric or string values. See [constraint atoms](#the-constraint-algebra).
+Exclude the listed numeric or string values, or values of a [scalar type](#scalar-types-semver-date-time-datetime-duration). See [constraint atoms](#the-constraint-algebra).
 
 Example: `string & neq("reserved")`
 
@@ -3654,6 +3989,12 @@ See [`rest`](#band-b-rest).
 
 Example: `rest(number, {keys: "a"}) & {a: "x", b: 2}` → `{a:"x",b:2}`
 
+### `semver(s?: string|semver) : semver`
+
+Read the text `s` as a `semver` value, by the committed grammar. With no argument, the `semver` **kind**. See [Versions](#versions-semver).
+
+Example: `v: semver("1.2.3")` generates `"1.2.3"`, and `v: semver` is the kind
+
 ### `slot(spec: string|map, children?: list) : map`
 
 A slot node of the [component tree](#generation), beneath a fragment:
@@ -3690,6 +4031,12 @@ Example: `sum([2, 3])` → `5`
 The immediate parent type of `x`, structurally: a scalar's kind, a kind's parent, a container of its children's parents.
 
 Example: `super(1)` → `integer`, `super(integer)` → `number`, `super({a:1})` → `{a:integer}`
+
+### `time(s?: string|time) : time`
+
+Read the text `s` as a `time` value, an RFC 3339 `full-time`, which is the time of day it names, written in UTC. With no argument, the `time` **kind**. See [Times of day](#times-of-day-time].
+
+Example: `v: time("09:30:00+01:00")` generates `"08:30:00Z"`
 
 ### `translate(s: string, from: string, to?: string) : string`
 
@@ -3992,10 +4339,10 @@ $ echo $?
 ```
 
 A non-collection input is `aggregate_data`. The key must be a string
-name or an `integer` index; a float such as `0.0`, a kind, or a list is
-`invalid-arg`. A missing argument is `func_arity`.
+name or an `integer` index; a float such as `0.0`, a kind, a path, or a
+list is `invalid-arg`. A missing argument is `func_arity`.
 
-The definition computes `pick` as `pickOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean), over the members `Val.members` reads. A projector reads through its riders. In a map member it names a key, an integer by its digits, so `pick([{"0": 5}], 0)` is `[5]`. In a list member it names an index, a string by its digits after one optional sign, so `pick([[1, 2]], "1")` is `[2]`. `Val.project?` reads both, and `""` names no key. Both engines read a projector as its value, through a rider, a name or a path, as they read the bag. A string names an index by its digits alone, so `" 0"` and `"1e0"` name none, and `""` names no key: `pick([{"": 1}], "")` is `invalid-arg`.
+The definition computes `pick` as `pickOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean), over the members `Val.members` reads. A projector reads as a call reads its argument, through its riders, and a default projector is its value. In a map member it names a key, an integer by its digits, so `pick([{"0": 5}], 0)` is `[5]`. In a list member it names an index, a string by its digits after one optional sign, so `pick([[1, 2]], "1")` is `[2]`. `Val.project?` reads both, and `""` names no key. Both engines read a projector as its value, through a rider, a name or a path, as they read the bag. A string names an index by its digits alone, so `" 0"` and `"1e0"` name none, and `""` names no key: `pick([{"": 1}], "")` is `invalid-arg`.
 
 A projector names one key, not a dotted path expression. Project twice
 to select through two levels:
@@ -4120,8 +4467,10 @@ $ echo 'm: {a: 1}  x: maybe(at($.m, b))  y: [1, maybe(at($.m, b))]' | aontu -c
 at the top of its argument and no call: a key that is itself a
 reference naming nothing is still `no_path`, and so is
 `maybe(upper(at($.m, b)))`. A key that is neither a string nor an
-integer, such as `true`, `1.5`, a kind or a list, is `func_arg`, and a
-call with no key is `func_arity`. A refused key stays `func_arg` under
+integer, such as `true`, `1.5`, a kind or a list, is `func_arg`, as is
+a choice whose arms differ, and a call with no key is `func_arity`. A
+default key is its value, so `at($.m, $.k)` over `k: *"a"` reads
+`a`. A refused key stays `func_arg` under
 `maybe` wherever it stands, so `maybe(at(at($.m, true), b))` is
 `func_arg` and not absence: the data of the outer `at` is an error,
 not a step that names nothing.
@@ -4278,7 +4627,9 @@ $ echo $?
 
 A count below zero names no list, and `range` refuses it as
 `func_arg`, the code the signature gate answers for a count that isn't
-an integer, such as `1.5`, `"3"` or a kind. A call with no count, or with two, is
+an integer, such as `1.5`, `"3"` or a kind. A default count is its
+value, so `range(*2)` is `[0, 1]`, and a choice whose arms differ, such
+as `*2 | integer`, is `func_arg` too. A call with no count, or with two, is
 `func_arity`. `range` takes no start and no step: a list from `a` is
 `each(range(n), add(_, a))`.
 
@@ -4483,12 +4834,16 @@ $ echo 'a: sort([{k:1,v:"a"}, {k:1,v:"b"}, {k:0,v:"c"}], k, desc)' | aontu -c
 {"a":[{"k":1,"v":"a"},{"k":1,"v":"b"},{"k":0,"v":"c"}]}
 ```
 
-**There are two orders and no third.** Numbers compare through the
+**Numbers and text have one order each.** Numbers compare through the
 exact comparator, never through binary64, so a bigdecimal and an
 integer in one bag order by their values. Text compares by code point.
-A bag that mixes the two, or that holds a boolean, a null or a
-container, has no order to be put in and is refused (`sort_domain`). A
-member with no key to order by is `sort_key`, for the reason
+A [scalar type](#scalar-types-semver-date-time-datetime-duration) has an order of its own, so a bag
+of `semver` values sorts by precedence, and a bag of `datetime` values
+by instant. A bag that mixes these, or that holds a boolean, a null, a
+path or a container, has no order to be put in and is refused
+(`sort_domain`). So is a bag of durations two of which neither is the
+longer, as a month and 30 days are. A member with no key to order by is
+`sort_key`, for the reason
 [`pick`](#projecting-fields-pick) refuses one: a shorter list is a
 different answer. A direction naming no direction is `sort_dir`.
 
@@ -4571,7 +4926,12 @@ comparator rather than through binary64: `0d9007199254740993` and
 
 A value that is not a bag is `aggregate_data`; a member that is not a
 number is `invalid-arg`, reported against the aggregate the author
-wrote rather than against the `add` inside it.
+wrote rather than against the `add` inside it. `least` and `greatest`
+also take a bag of values of one scalar type, which they compare by that
+type's order. A bag that mixes such values with numbers, or with values
+of another type, is `invalid-arg`. So is a bag of durations with no
+member at or below every other, for `least`, or at or above every
+other, for `greatest`.
 
 There is no `fold` combinator and will not be one: a fold takes a
 function, and this language has no user functions to give it. These
@@ -4633,6 +4993,17 @@ $ echo 'a: join([1, 2.0, 0d0.5, true], "|")' | aontu -c
 {"a":"1|2|0.5|true"}
 ```
 
+A path value is the text that spells it, as `+` reads it beside a
+string. One that holds a string constraint has no text until it
+generates (rule 4 of [First-class paths](#first-class-paths-pathp)),
+and the call waits on it.
+
+<!-- test: run -->
+```sh
+$ echo 'a: {}  x: join([path($.a), "n"], "/")' | aontu -c
+{"a":{},"x":"$.a/n"}
+```
+
 **`join([])` is `""`**, concatenation's identity: the parallel of
 `sum([]) == 0`, and the opposite of `least([])`, which refuses because
 comparison has no identity to answer with.
@@ -4690,7 +5061,7 @@ the fold but the parameter naming the text between members, and
 A value that is not a bag is `aggregate_data`, as it is for the
 aggregates.
 
-The definition computes `join` as `joinOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean), over the members `Val.members` reads, each member's text the one `+` writes, `Scalar.plusText?`. Where the bag is one and its separator or a member has no settled value yet, the call waits, so the document is incomplete. Otherwise the call refuses a separator other than a string and a value other than a bag, and a member with no text too, each an error.
+The definition computes `join` as `joinOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean), over the members `Val.members` reads, each member's text the one `+` writes, `Scalar.plusText?`. Where the bag is one and its separator or a member has no settled value yet, the call waits, so the document is incomplete. An address is no settled value there, so the definition's `join` waits on a path value in the bag, where both engines read its text as `+` does. Otherwise the call refuses a separator other than a string and a value other than a bag, and a member with no text too, each an error.
 
 ## Text: `esc` `usc` `rep` `split`
 
@@ -4931,6 +5302,9 @@ word.
 `path(p)` **captures** the path expression `p` as a value: the
 spelling, never the resolution. A plain reference resolves; a capture
 is the address itself, as data.
+In a file included below the top, a `$` spelling is captured as the
+address of its node in the output (see
+[The root of a file](#the-root-of-a-file--and-)).
 
 ```aontu
 a: b: 1
@@ -4975,13 +5349,14 @@ empty segment (`"a..b"`), a broken `$` spelling) refuses at the call
 `path` with no argument is the path **kind**: the set of all path
 values. It is its own kind directly under `any`, not a kind of
 `string`: `string & path($.a)` refuses (`no_scalar_unify`), though the
-string constraints (`re`, `len`) still read a path's spelling. The kind
+string constraints (`re`, `len`) still read the spelling of each address
+a path value admits (rule 4 below). The kind
 does **not** promote either: `path & "$.a"` refuses (`no_scalar_unify`)
 exactly as `integer & "x"` does, because outside the `path(...)` call a
 string never becomes a path.
 
 Everything else about a path value is what scalars already do, made
-precise by three rules:
+precise by four rules:
 
 1. **Meets are syntactic, by the prefix rule.** Two path values meet
    when one spells a *prefix* of the other (the same anchor, the
@@ -5001,6 +5376,24 @@ precise by three rules:
    string; its canonical form is the call (`path($.a.b)`), which
    reparses to the same value: the call form is the literal syntax
    for this kind.
+4. **A string constraint holds of each address.** A string constraint
+   (`min`, `max`, `above` and `below` with a string end, `len`, `re`,
+   `format`, and `neq` with a path value as its end) or a trial
+   (`must`, `nof`, `when`) met with a path value holds of each address
+   the value admits, by its spelling, so every order of the meets
+   answers alike: `above("$.a") & path($.a) & path($.a.b)` is
+   `"$.a.b"`, as `path($.a.b) & path($.a) & above("$.a")` is. The
+   value holds it until it generates, and canon writes it before the
+   call: `path($.a) & len(3)` is
+   `len(integer&min(3)&max(3))&path($.a)`. Until then the value has no
+   text, so `+` and `join` wait on it and an `emit` replacement refuses
+   it (`replace_value`): `(path($.a) & len(3)) + "/n"` is
+   `incomplete`. Generation reads the address the value spells. Where
+   the constraint or the trial refuses it, the value generates nothing
+   and the verdict is `incomplete`, whether a longer address could pass
+   or none could, as `max("$.a") & path($.b)` can't, and a trial's
+   message is never reported. A domain the path is not in still
+   refuses at the meet: `min(1) & path($.a)` is `constraint`.
 
 The kind settles inside `type()` bodies, which a `relate` cannot
 (see [Checked links](#checked-links-relatet)), so a vocabulary can
@@ -5036,11 +5429,9 @@ passes, in every order of the meets, so `len(3) & path($.a)` is
 `"$.a"`. Where it doesn't, the meet generates nothing and the verdict is
 `incomplete`, whether a longer address could pass or none could, as
 `max("$.a") & path($.b)` can't. A trial that refuses the address reads
-alike, so `path($.a) & must(len(5))` is `incomplete` too. Both engines
-read the one address the value spells when the two meet, so where it
-doesn't pass they refuse it, and their answer depends on the order of
-the meets, which [#474](https://github.com/aontu-lang/aontu/issues/474)
-tracks; a trial that refuses it they read as `invalid`.
+alike, so `path($.a) & must(len(5), "m")` is `incomplete` too, as in
+both engines. The definition's `neq` takes numbers and strings as its
+ends, never a path value.
 
 Pinned by [`test/spec/path.tsv`](../test/spec/path.tsv).
 
@@ -5709,7 +6100,7 @@ address read from the relation's own position. The
 definition reads `acyclic()` and `inverse(k)` as absence carrying the
 atom, `callTerm` and `inverseOf` in `spec/Aontu/Verdict.lean`, so each
 rides the value it meets and changes nothing in it, and an
-`inverse` whose argument is no name is an `error`. What the atoms ask
+`inverse` whose argument, read by value, is no name is an `error`. What the atoms ask
 is `Holds` in [`spec/Aontu/Graph.lean`](../spec/Aontu/Graph.lean), over
 the edges the document writes (`Val.edges`) and the atoms it declares
 (`Val.graphDecls`), and `vetG` is the verdict that judges them:
@@ -5732,6 +6123,223 @@ For the working recipes see
 [Check relations](how-to/check-relations.md) and
 [Query reachability](how-to/query-reachability.md); the live version,
 with its checks, is [use-cases/12-relations](../use-cases/12-relations/).
+
+
+## Scalar types: `semver` `date` `time` `datetime` `duration`
+
+A scalar type is a kind of its own whose values a grammar reads from
+text. There are five:
+
+| Type | A value is | Its grammar |
+|------|------------|-------------|
+| `semver` | a version by Semantic Versioning 2.0.0 | `grammar/format/semver.abnf` |
+| `date` | a calendar date, RFC 3339's `full-date` | `grammar/format/date.abnf` |
+| `time` | a time of day, RFC 3339's `full-time` | `grammar/format/time/` |
+| `datetime` | an instant, RFC 3339's `date-time` | `grammar/format/date-time/` |
+| `duration` | a length of time, RFC 3339's `duration` | `grammar/format/duration.abnf` |
+
+Each type has a call of its own name, which makes a value from text.
+The call is the literal form of the kind, so canon writes the call
+back. A value generates as its canonical text, a JSON string:
+
+```aontu
+due: date("2026-02-28")
+at: datetime("2026-02-28T09:30:00+01:00")
+v: semver("1.10.0-rc.1")
+```
+
+```json
+{ "at": "2026-02-28T08:30:00Z", "due": "2026-02-28", "v": "1.10.0-rc.1" }
+```
+
+The call refuses text outside the grammar, written or computed, as
+`scalar_text`. An argument other than text is `func_arg`, and the call
+on a value of its own type answers that value.
+
+The call with no argument, or the bare word, is the **kind**: the set
+of all the type's values. Each kind sits directly under `any`, not
+under `string`, and no two of them meet: `date & datetime` refuses as
+`scalar-type`. A string never becomes a value of a scalar type.
+`date & "2026-02-28"` refuses as `no_scalar_unify`, and
+`date("2026-02-28") & "2026-02-28"` refuses as `scalar_kind`. A string
+in data is checked by `format`, which reads the same grammar under the
+format's name: `format("semver")`, `format("date")`, `format("time")`,
+`format("date-time")` and `format("duration")`.
+
+Two values of a type are equal when their canonical texts are equal,
+and two that differ refuse as `scalar_value`. Each type orders its
+values, and the bounds, `sort`, `least` and `greatest` read that order:
+
+```aontu
+v: semver("1.10.0") & min(semver("1.9.0"))
+top: greatest([semver("1.9.0") semver("1.10.0-rc.1") semver("1.10.0")])
+```
+
+```json
+{ "top": "1.10.0", "v": "1.10.0" }
+```
+
+A bound of a type implies the type, and refuses a value of any other
+kind. Two bounds at one place in the order keep the text that sorts
+first, so a residual has one canonical form. A range is found empty
+when its ends cross, not when no value lies between them:
+`above(date("2026-01-01")) & below(date("2026-01-02"))` holds no date,
+and it waits for one rather than refusing. The string constraints
+(`re`, `format`, `len`, a string bound, and `empty()`) admit no value of
+a scalar type, and a call on text, such as `upper` or `split`, refuses
+one as `func_arg`. `+`, `join` and the `replace` of an `emit` body read
+a value as its text, as they read a path.
+
+`aontu jsonschema` writes a value as its text in `const`. It writes the
+kind as `"type": "string"` and records a loss, because JSON Schema has
+no such type. For a `date`, a `time`, a `datetime` and a `duration` the
+schema also names the format, which a validator checks only when it is
+asked to. A bound is dropped, with a recorded loss.
+
+### Versions: `semver`
+
+`semver(s)` reads a version by
+[Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html).
+`semver("01.2.3")` has a leading zero, and `semver("1.2")` has no patch
+number, so each is `scalar_text`. The canonical text is the text as
+written.
+
+Two versions are equal when their text is equal, so
+`semver("1.2.3+a") & semver("1.2.3+b")` refuses as `scalar_value`.
+Their order is precedence, by section 11 of the specification. The
+numeric parts compare as numbers, a pre-release sits below its release,
+and the build metadata takes no part. So two versions can share a place
+in the order and still differ.
+
+### Calendar dates: `date`
+
+`date(s)` reads RFC 3339's `full-date`: a year from `0000` to `9999`, a
+month, and a day that the month has in that year. `date("2024-02-29")`
+is a date, and `date("2025-02-29")` is `scalar_text`. The canonical text
+is the text as written, and two dates order by the calendar.
+
+### Times of day: `time`
+
+`time(s)` reads RFC 3339's `full-time`: hours, minutes and seconds, an
+optional fraction of a second, and an offset from UTC, which is `Z`,
+`+hh:mm` or `-hh:mm`. A `time` value is the time of day in UTC that the
+text names. The canonical text applies the offset, wrapping at
+midnight, and writes `Z`. A fraction loses its trailing zeros, and a
+fraction of zeros is dropped with its point:
+
+```aontu
+a: time("09:30:00.500+01:00")
+b: time("00:30:00+01:00")
+```
+
+```json
+{ "a": "08:30:00.5Z", "b": "23:30:00Z" }
+```
+
+So `time("09:30:00+01:00") & time("08:30:00Z")` is one value. Two times
+order by their time of day in UTC, from `00:00:00Z` to `23:59:60Z`. The
+grammar reads a leap second, second `60`, only in the last minute of a
+day in UTC, as RFC 3339 section 5.7 has it. A leap second sorts after
+every other second of its minute.
+
+### Instants: `datetime`
+
+`datetime(s)` reads RFC 3339's `date-time`: a `full-date` and a
+`full-time`, joined by `T`. A `datetime` value is an instant, and its
+canonical text is that instant in UTC. The offset is applied, carrying
+into the date, and `Z` is written. A fraction is written as a `time`
+writes it, and a `t` or a `z` in lower case is written upper case:
+
+```aontu
+a: datetime("2026-01-01T00:30:00+01:00")
+b: datetime("2026-12-31t23:59:60z")
+```
+
+```json
+{ "a": "2025-12-31T23:30:00Z", "b": "2026-12-31T23:59:60Z" }
+```
+
+Two `datetime` values order by instant. An instant whose date in UTC
+falls outside `0000-01-01` to `9999-12-31` has no canonical text. So
+`datetime("0000-01-01T00:30:00+01:00")` is `scalar_text`, though
+`format("date-time")` admits the string.
+
+### Lengths of time: `duration`
+
+`duration(s)` reads RFC 3339's `duration`, from its Appendix A: `P`,
+then years, months, and days, then `T` with hours, minutes, and
+seconds. A count of weeks stands alone. The grammar writes the units
+largest first, and skips no unit between the first and the last. So
+`duration("P1Y0M2D")` is a duration, and `duration("P1Y2D")` is
+`scalar_text`. A duration has no fraction and no sign, and the
+duration letters are read in either case and written upper case.
+
+A duration is a number of months and a number of seconds, as XML
+Schema 1.1 counts it. A year is 12 months, and a week is seven days. A
+day is 24 hours, an hour is 60 minutes, and a minute is 60 seconds. A
+month is no number of days, since months differ in length. So
+`duration("PT60M")` and `duration("PT1H")` are one value, and
+`duration("P1M") & duration("P30D")` refuses as `scalar_value`. The
+canonical text writes years and months from the months, and days,
+hours, minutes, and seconds from the seconds. It leaves out each unit
+that is zero where the grammar lets it, and writes no length at all as
+`PT0S`:
+
+```aontu
+a: duration("P1W")
+b: duration("PT36H")
+c: duration("P14M")
+d: duration("PT0H0M")
+```
+
+```json
+{ "a": "P7D", "b": "P1DT12H", "c": "P1Y2M", "d": "PT0S" }
+```
+
+One duration is at most another when it is not longer from the start
+of any month. The days that a run of months spans are counted over the
+Gregorian calendar's 400-year cycle, and a start later in a month gives
+the same answer. One duration is below another when it is at most the
+other, and shorter from the start of some month. A month spans 28 to 31
+days, so a month is above `P27D`, at least `P28D` and at most `P31D`.
+It is neither at most nor at least `P29D` or `P30D`. The order is
+partial, and each reader of the order treats a pair that it does not
+place in its own way:
+
+- A bound admits a value only when the order places the value inside
+  it, so `duration("P1M") & min(duration("P30D"))` refuses as
+  `constraint`.
+- Two lower bounds, or two upper bounds, that the order does not place
+  against each other are both kept. `min(duration("P1M")) &
+  min(duration("P30D"))` admits a duration at least as long as each.
+- A lower bound and an upper bound that the order does not place admit
+  nothing, and refuse as `constraint`.
+- `sort` refuses a bag that holds two values the order does not place,
+  as `sort_domain`.
+- `least` refuses a bag with no member at or below every other, and
+  `greatest` a bag with no member at or above every other, as
+  `invalid-arg`.
+
+```aontu
+a: duration("P1M") & min(duration("P28D")) & max(duration("P31D"))
+b: sort([duration("P1M") duration("PT36H") duration("P1W")])
+```
+
+```json
+{ "a": "P1M", "b": ["P1DT12H", "P7D", "P1M"] }
+```
+
+Two durations can be as long as each other from every start, and still
+differ: 400 years and 146097 days. Each is at most and at least the
+other, neither is below the other, and the two are not equal.
+
+A scalar type takes no [output option](#the-standard-options) but
+`custom`. Its value always generates its canonical text, so
+`semver("1.0.0-rc.1") & gen({ case:"upper" })` refuses as `gen_option`.
+A `custom` expression still writes the output:
+`semver("1.0.0-rc.1") & gen({ custom:upper(_) })` generates
+`"1.0.0-RC.1"`.
+
 
 ## Marks: `type` and `hide`
 
@@ -6127,6 +6735,7 @@ aontu: Gen: type({
   Boolean: close({ as: *"boolean"|"number"|"string" custom?:any })
   Null: close({ empty: *"keep"|"omit" custom?:any })
   Path: close({ form: *"verbatim"|"absolute"|"pointer"|"key" custom?:any })
+  Typed: close({ custom?:any })
   Map: close({
     keys: *"verbatim"|"camel"|"dot"|"kebab"|"pascal"|"path"|"snake"|"text"|"title"|"upper"
     empty: *"keep"|"omit"
@@ -6143,6 +6752,7 @@ aontu: Gen: type({
 | `boolean` | `Boolean` | [`as`](#booleans-as) |
 | `null` | `Null` | [`empty`](#empty-values) |
 | `path` | `Path` | [`form`](#addresses-form) |
+| a [scalar type](#scalar-types-semver-date-time-datetime-duration), such as `semver` | `Typed` | none |
 | `map` | `Map` | [`keys`](#map-keys), [`empty`](#empty-values) |
 | `list` | `List` | [`empty`](#empty-values) |
 
@@ -6878,9 +7488,7 @@ call's argument declares, so `a: close() & copy($.b)` seals `a` as
 copies it sealed: with `c: $.a`, `vet` refuses data that adds a key to
 `c`, and `c: open() & $.a` lifts the seal. This is ruling 98, and rows
 sv0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold
-both engines and the definition to it. Both engines still leave a
-member open that arrives by a path beneath the sealed place, which
-#1128 tracks.
+both engines and the definition to it.
 
 A bare `close()` seals what a call makes at the place the same way.
 Beside `each`, `pack`, `apply`, `maybe`, `filter`, `sort`, `pick`, `at`,
@@ -6902,9 +7510,21 @@ string} & match($.a.kind, "p", {p: 1}, {q: 2})` admits `{"kind": "p",
 `open(v)` around the call or its template, lifts the seal from the
 members and leaves the length. Rows sb0 and se0 on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
-and the definition to it. A call a level beneath the sealed place,
-`a: close() & {m: each([1], {x: 1})}`, is still left open, which
-#1182 tracks.
+and the definition to it.
+
+A bare `close()` seals its place at every depth, whatever made the
+value there. The seal reaches a call or a path beneath the sealed place
+once its value arrives, so with `a: close() & {m: each([1], {x: 1})}`,
+`vet` refuses a key more in the element `m` holds and an element more,
+as it does for `a: close() & {m: [{x: 1}]}`. The same holds for `pack`,
+`filter`, `sort`, `pick`, `at`, `emit`, `apply`, `maybe`, `match`,
+`meta` and `copy`, and for a path, two levels beneath, at an element,
+and in a spread's template. A member held open stays open: `open(v)`
+around the call, a bare `open()` beside it, and a path to a value
+written `open(v)`. Both engines seal a `copy` of such a path, where the
+definition leaves it open, which #1128 tracks. This is ruling 128, and
+rows sk0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv)
+hold both engines and the definition to it.
 
 **A type is closed for its instances.** A copy of a `type()`-marked
 value taken by reference is an instance, and adds nothing at any depth,
@@ -6965,7 +7585,8 @@ lifts any seal.
 
 `@"path"` loads and parses another source file, then unifies the result
 in place, so external files merge like any other value.
-A `$` path in the loaded file reads from where the file lands, as
+A `$` path in the loaded file reads from where the file lands, and an
+address the file captures names its node in the output, as
 [The root of a file](#the-root-of-a-file--and-) describes.
 
 **`@` takes the string right after it, and nothing else.** What follows
@@ -7230,15 +7851,17 @@ section describes. A source the document declares no term for, a module the
 tools can't resolve among them, an extension the table refuses, and a
 source the chain of loads already holds, a cycle, each leave the load
 unmade, which makes the document an `error` wherever the load stands,
-even in an arm a selection leaves out. A source that declares a name
-loads only at the root, since a declaration stands nowhere else: a
-plain load of one below the root reads as a conflict where it stands
-(`Decls.readLoad`), which both engines report as `alias_not_toplevel`,
-and in a disjunction it fails its arm alone. A destructure takes the
-names where it stands, so it loads anywhere. Rows from lf0 on of
-[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
-to these, rows from lu0 on to the root rule, and rows from lm0 on to
-module imports. The definition doesn't
+even in an arm a selection leaves out. The definition reads a source
+that declares a name whole wherever it lands (`Decls.readLoad`), as
+[Aliases](#aliases-) says: its names are its own under a key, in a list
+or in an arm as at the root, and a name whose body reads `$` reads the
+root of the landing each use stands in (`Decls.landedAt`). Such a body
+is also read once where its source lands, so a path in it that names
+nothing there is an error even when nothing uses the name
+(`Decls.landingChecks`). A destructure takes the names where it stands, so it loads anywhere. Rows
+from lf0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv)
+hold both engines to these, rows from lu0 and wf0 on to a load below
+the root, and rows from lm0 on to module imports. The definition doesn't
 yet read an extension `--text-ext` adds to those read as text.
 
 ### Modules
@@ -7412,6 +8035,24 @@ constraints, defaults, and open disjunctions. Rules:
   `bigdecimal`, `string`, `boolean`.
 - Conjunction: `a&b` (for example `number&"A"`). Disjunction: `a|b`
   (for example `1|2`, `string|number`). Preference: `*x` (for example `*1|number`).
+- **A sum that waits keeps its grouping.** `+` renders as `a+b`, and an
+  operand whose own rendering holds `&` or `|` outside its brackets and
+  strings takes parentheses, since `+` binds tighter than both:
+  `x: "a" + (string & len(3))` canons as
+  `{"x":"a"+(string&len(integer&min(3)&max(3)))}`, and
+  `x: ("a" + string) & len(3)` as
+  `{"x":"a"+string&len(integer&min(3)&max(3))}`. A sum on the right takes
+  parentheses too, because `+` chains left to right and `1+(2+"a")` is
+  `"12a"` where `1+2+"a"` is `"3a"`. So the canon reparses to the value
+  it came from, and two such documents have two hashes.
+- **A default keeps the grouping of its operand.** `*` binds tighter than
+  every infix operator, so an operand whose rendering holds `&`, `|` or
+  `+` outside its brackets and strings takes parentheses: `x: *(1|2)`
+  canons as `{"x":*(1|2)}`, and `x: *1|2` as `{"x":*1|2}`. A default
+  that a meet has narrowed renders that meet without them, since the
+  text reads back as the same meet: `x: (*string) & len(3)` canons as
+  `{"x":*string&len(integer&min(3)&max(3))}`, and
+  `x: *(string & len(3))` as `{"x":*(string&len(integer&min(3)&max(3)))}`.
 - **A conjunction's terms render in one order whatever order they were
   met in**: by the rank the engine gives each kind of term, and terms of
   one rank in code-point order of their rendering. `number & match(…)`
@@ -8366,11 +9007,11 @@ as such. There is no new grammar: atoms are ordinary functions.
 
 | Atom | Band | Meaning |
 |------|------|---------|
-| `min(n: number\|string) : constraint` | A | value ≥ x (numeric, or string with lexical order) |
-| `max(n: number\|string) : constraint` | A | value ≤ x |
-| `above(n: number\|string) : constraint` | A | value > x |
-| `below(n: number\|string) : constraint` | A | value < x |
-| `neq(...vals: number\|string) : constraint` | A | value is none of the listed scalars (leaf-aware) |
+| `min(n: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | A | value ≥ x (numeric, string with lexical order, or a scalar type by its own order) |
+| `max(n: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | A | value ≤ x |
+| `above(n: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | A | value > x |
+| `below(n: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | A | value < x |
+| `neq(...vals: number\|string\|semver\|date\|time\|datetime\|duration) : constraint` | A | value is none of the listed scalars (leaf-aware) |
 | `mulof(n: number) : constraint` | A | value is a whole multiple of n, a positive number (by the value each shows) |
 | `re(text p: string) : constraint` | A | string matches pattern p (unanchored, ECMA-262 syntax under `u`) |
 | `len(n: number\|constraint) : constraint` | A | length/count satisfies integer constraint c |
@@ -8419,8 +9060,10 @@ supertype `number`):
    `number` and never narrows the leaf.
 
 String bounds (`min("a")`) use lexical code-point order and imply
-`string`. Mixing domains in one meet (`min(0) & min("a")`) is empty
-and yields nil.
+`string`. A scalar type's bounds (`min(semver("1.0.0"))`) use that
+type's own order and imply the type: see
+[Scalar types](#scalar-types-semver-date-time-datetime-duration). Mixing domains in one meet
+(`min(0) & min("a")`) is empty and yields nil.
 
 The definition's rules for the bounds are those of `Judge` in [`spec/Aontu/Admits.lean`](../spec/Aontu/Admits.lean), over the order of `Number` in [`spec/Aontu/Data.lean`](../spec/Aontu/Data.lean) and code-point order on strings; `mulof` reads the decimal a float shows; and the strict bounds sit under their closed ones, `above_le_min` and `beneath_le_max` in [`spec/Aontu/Order.lean`](../spec/Aontu/Order.lean).
 
@@ -8699,7 +9342,8 @@ about what is counted) so meeting a kind *sets* one rather than merely
 agreeing with it. `string & len(3)` is a three-character string, and
 `number & len(3)` is empty, because a number has neither a length nor
 members. `min(2) & unique()` and `re("^a") & unique()` are empty for the
-same reason.
+same reason, and so is `min("a") & unique(k)`: a projector leaves what
+`unique` asks of its value the same.
 
 **`length` counts what generates.** An optional key that never resolves
 is dropped at generation, so it does not count, and neither does one
@@ -8911,10 +9555,13 @@ string together under `neq`, makes a bound that admits nothing, whatever
 form the argument takes, so data that meets it is `invalid`, and in a `filter`'s
 condition it refuses each member the condition tries. A kind the data
 fills reads as the value the data gives it, so
-`lo: number, t: min($.lo)` admits `{"lo": 2, "t": 3}`. A choice still
-to make, a disjunction or a preference, is no argument at all, an
-error whatever the bound meets, as a size that holds one is, and so
-is an argument that never settles. A choice the meet or a dead arm
+`lo: number, t: min($.lo)` admits `{"lo": 2, "t": 3}`. Each argument
+reads by value, as an operand of `+` does: a default is its value, and
+so is any term whose arms all hold one value, so over `lo: *2`,
+`min($.lo)` is `min(2)`. A choice still to make, whose arms hold more
+than one value, is no argument at all, an error whatever the bound
+meets, as a size that holds one is, and so is an argument that never
+settles. A choice the meet or a dead arm
 settles to one arm is that arm, as in a size, so `min(1 | (1 & 2))` is
 `min(1)`, and so is `min(nil | 1)`, whose written `nil` holds no value. A `neq` over a sole list that isn't
 empty reads its elements as its arguments, `neq([1, 3])` as
@@ -8925,8 +9572,11 @@ contradiction, so `min(true) & integer` is an error. Rows from bd0 on of
 to it. A bound in a generator's template or in a `filter`'s condition
 reads a relative path where its instance lands, and rows from bg0 on
 hold both engines to that. A size over a path, `len($.n)`, reads as
-the size of the count it names, since `len` takes a term, and one over
-a path to a string admits nothing, as `mulof` over a path to zero or a
+the size of the count it names, since `len` takes a term. A size reads
+by value as a bound does, so `len(*2)` is `len(2)`, and
+`len(*2 | integer)` is an error, as are the counts of `nof` and
+`contains` that hold such a choice. One over a path to a string admits
+nothing, as `mulof` over a path to zero or a
 negative number does. `len(any)` and `len` over a trial admit no size
 either, written or through a path: `any` and a trial name no count,
 though each admits numbers (`Val.unsized` in
@@ -8956,6 +9606,13 @@ the others:
 | `base64` | the alphabet of section 4, padded with one or two `=` to a multiple of four characters |
 | `base64url` | the alphabet of section 5, with no padding and a length that is never one more than a multiple of four |
 | `hex` | an even number of hexadecimal digits, in either case |
+
+One more name is `semver`, a version by Semantic Versioning 2.0.0, and
+its grammar is the one the [`semver` call](#versions-semver) reads.
+`format("semver")` checks a string, which stays a string. So do
+`format("date")`, `format("time")`, `format("date-time")` and
+`format("duration")`, whose grammars the `date`, `time`, `datetime` and
+`duration` calls read: see [Scalar types](#scalar-types-semver-date-time-datetime-duration).
 
 Any other name refuses with `format_unknown`.
 

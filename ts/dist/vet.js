@@ -31,6 +31,7 @@ const genwrite_1 = require("./val/genwrite");
 const relation_1 = require("./relation");
 const keyorder_1 = require("./keyorder");
 const sourcemap_1 = require("./sourcemap");
+const lang_1 = require("./lang");
 // The default cap, exported because the CLI applies it to the WHOLE
 // report across several data files and must not carry a second copy of
 // the number (ts/src/cli.ts).
@@ -73,6 +74,18 @@ function atPath(at) {
 }
 function pointed(f, path) {
     return { ...f, pointer: (0, sourcemap_1.pointerOf)(path.map((p) => (0, aliasname_1.aliasPathSegment)(String(p)))) };
+}
+// The lint of ruling 34: each `$` path of a file included below the top, which reads from where the file landed.
+function filedFindings(docs, prov) {
+    return docs.flatMap((doc) => (0, lang_1.filedPaths)(doc).map(({ ref, at }) => pointed({
+        code: 'file_root_path',
+        class: (0, hints_1.codeClass)('file_root_path'),
+        severity: 'warning',
+        path: pathText(at),
+        message: ref.canon + ' reads from ' + pathText(ref.froot) +
+            ', where its file is included; $$ reads the global root',
+        sites: [siteOf(ref, prov)],
+    }, at)));
 }
 function siteOf(v, prov) {
     if (null == v) {
@@ -484,6 +497,7 @@ function nilWithin(v) {
 }
 function vet(schemaSrc, dataSrc, opts) {
     const options = opts ?? {};
+    const at = '' === options.at ? undefined : options.at;
     const schemaUrl = options.schemaUrl ?? DEFAULT_SCHEMA_URL;
     const dataUrl = options.dataUrl ?? DEFAULT_DATA_URL;
     const maxErrors = options.maxErrors ?? exports.VET_MAX_ERRORS;
@@ -515,13 +529,13 @@ function vet(schemaSrc, dataSrc, opts) {
     }
     // 2. The anchor: the whole schema, or the value at `--at`.
     let anchor = schemaVal;
-    if (null != options.at) {
-        anchor = anchorAt(schemaVal, options.at);
+    if (null != at) {
+        anchor = anchorAt(schemaVal, at);
         if (null == anchor) {
             return {
                 verdict: 'error',
                 truncated: false,
-                findings: [pointed((0, query_1.noPathFinding)(schemaVal, options.at), atPath(options.at))],
+                findings: [pointed((0, query_1.noPathFinding)(schemaVal, at), atPath(at))],
             };
         }
     }
@@ -555,6 +569,7 @@ function vet(schemaSrc, dataSrc, opts) {
         schemaUrl, schemaPath: options.schemaPath,
         dataUrl, dataPath: options.dataPath,
     };
+    const rootLint = filedFindings([aontu.parse(schemaSrc, schemaOpts, aontu.ctx({ collect: true })), dataVal], prov);
     let coverage;
     if (true === options.coverage) {
         const coverCtx = aontu.ctx({ collect: true });
@@ -606,7 +621,7 @@ function vet(schemaSrc, dataSrc, opts) {
     }
     const ctx = aontu.ctx({ collect: true });
     let meetAnchor = anchor;
-    if (null == options.at) {
+    if (null == at) {
         const meetCtx = aontu.ctx({ collect: true });
         const freshSchema = aontu.parse(schemaSrc, schemaOpts, meetCtx);
         if (0 === meetCtx.err.length && null != freshSchema) {
@@ -627,7 +642,7 @@ function vet(schemaSrc, dataSrc, opts) {
     else {
         ;
         ctx._fixroot = schemaVal;
-        ctx.path = atPath(options.at);
+        ctx.path = atPath(at);
     }
     const directed = directedTemplates(meetAnchor);
     if (0 < directed.length && !(0, ConjunctVal_1.holdsRef)(meetAnchor)) {
@@ -653,7 +668,7 @@ function vet(schemaSrc, dataSrc, opts) {
     });
     const genCtx = aontu.ctx({ collect: true });
     genCtx.root = unified;
-    genCtx.probe = null != options.at;
+    genCtx.probe = null != at;
     const generated = (0, genwrite_1.genPlain)(unified, genCtx);
     for (const err of genCtx.err) {
         materialise(err, genCtx);
@@ -690,7 +705,7 @@ function vet(schemaSrc, dataSrc, opts) {
             }, { why: 'vet_filled' }), [...anchorPath, ...path]));
         }
     }
-    findings.push(...lintFindings);
+    findings.push(...lintFindings, ...rootLint);
     for (const { val, path } of (0, utility_1.collectDeprecations)(unified)) {
         const v = val;
         // The same file/role projection sitesOf makes: the url as stamped
@@ -715,7 +730,7 @@ function vet(schemaSrc, dataSrc, opts) {
         }, path));
     }
     // A graph atom judges the document generation writes, so one that refuses or waits isn't judged.
-    if (undefined !== generated && null == options.at && !findings.some((f) => 'error' === f.severity)) {
+    if (undefined !== generated && null == at && !findings.some((f) => 'error' === f.severity)) {
         const relCtx = aontu.ctx({ collect: true });
         (0, relation_1.relationErrors)(relCtx, unified);
         for (const err of relCtx.err) {

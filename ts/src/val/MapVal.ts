@@ -12,7 +12,7 @@ import {
 } from '../type'
 
 import { AontuContext } from '../ctx'
-import { meetTemplate, unite } from '../unify'
+import { unite } from '../unify'
 
 import { sealChild, takes } from './SealVal'
 
@@ -33,13 +33,13 @@ import {
 import { pendingMarkWrapper, dropPendingMarkWrappers } from './RefVal'
 
 
-import { ConjunctVal, unmarkedTemplate } from './ConjunctVal'
+import { ConjunctVal, sealsMade, templateCopy, unmarkedTemplate } from './ConjunctVal'
 import { NilVal } from './NilVal'
 import { BagVal, keyTable, templateDeclares, templateKey, undecided } from './BagVal'
 import { repathInstance, spreadId } from './Val'
 import { cmpCodePoint } from '../keyorder'
 import { bare } from '../rider'
-import { aliasBareName, EXPORT_DECL_NAME } from '../aliasname'
+import { declaredName, EXPORT_DECL_NAME } from '../aliasname'
 import { markSpread } from '../provenance'
 import { joinRelates, relateText } from './PathVal'
 
@@ -134,9 +134,8 @@ class MapVal extends BagVal {
 
   // An `export` answers to the root rule a declaration does.
   aliasDeclarationsAreRooted(ctx: AontuContext): Val | undefined {
-    const named = 0 < this.aliasKeys.length ?
-      aliasBareName(this.aliasKeys[0]) :
-      0 < this.exportKeys.length ? EXPORT_DECL_NAME : undefined
+    const named = declaredName(this.aliasKeys) ??
+      (0 < this.exportKeys.length ? EXPORT_DECL_NAME : undefined)
     if (undefined === named || 0 === this.path.length) {
       return undefined
     }
@@ -214,7 +213,7 @@ class MapVal extends BagVal {
           null == peer.spread.cj ? out.spread.cj :
             templateKey(out.spread.cj) === templateKey(peer.spread.cj) ? out.spread.cj :
               unite(te ? ctx.clone({ explain: ec(te, 'SPR') }) : ctx,
-                unmarkedTemplate(out.spread.cj, ctx), unmarkedTemplate(peer.spread.cj, ctx),
+                templateCopy(out.spread.cj, ctx), templateCopy(peer.spread.cj, ctx),
                 'map-self')
         )
       }
@@ -283,7 +282,7 @@ class MapVal extends BagVal {
                   bare(key_spread_cj) && child.done
                     && undefined === keyctx.prov ? child :
                     bare(child) && key_spread_cj.done ? key_spread_cj :
-                      meetTemplate(te ? keyctx.clone({ explain: ec(te, 'KEY:' + key) }) : keyctx,
+                      unite(te ? keyctx.clone({ explain: ec(te, 'KEY:' + key) }) : keyctx,
                         child, key_spread_cj, 'map-own')
 
           if (!spread_cj.isTop && !oval.isNil) {
@@ -338,7 +337,7 @@ class MapVal extends BagVal {
           const peerctx = ctx.descend(peerkey)
 
           if (this.closed && undefined !== child) {
-            child = out.peg[peerkey] = sealChild(peerctx, child, this.dirSealed)
+            child = out.peg[peerkey] = sealsMade(peerctx, sealChild(peerctx, child, this.dirSealed))
           }
 
           let oval = out.peg[peerkey] =
@@ -376,7 +375,7 @@ class MapVal extends BagVal {
               }
 
               oval = out.peg[peerkey] =
-                meetTemplate(te ? peerctx.clone({ explain: ec(te, 'PSP:' + peerkey) }) : peerctx,
+                unite(te ? peerctx.clone({ explain: ec(te, 'PSP:' + peerkey) }) : peerctx,
                   oval, key_spread_cj, 'map-peer-spread')
 
               if (!spread_cj.isTop && !oval.isNil) {

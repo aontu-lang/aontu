@@ -335,3 +335,12 @@ re-close-brace-in-class	errc	a:re("[}]x")&"y"	constraint
 re-anchored-class-star	errc	a:re("^[a]*$")&"b"	constraint
 re-anchored-group-star	errc	a:re("^(a)*$")&"b"	constraint
 re-anchored-repeat	errc	a:re("^a{2}$")&"b"	constraint
+#
+# The pattern reads a term whose arms all hold one value as that value,
+# a lone default among them, and a choice whose arms differ is
+# `invalid-arg` (ruling 133, #1173).
+re-pattern-default	gen	p: *"^a"\nx: "ab" & re($.p)	{"p":"^a","x":"ab"}
+re-pattern-default-written	gen	x: "ab" & re(*"^a")	{"x":"ab"}
+re-pattern-default-folded	gen	p: *"^a" & ("^a" | integer)\nx: "ab" & re($.p)	{"p":"^a","x":"ab"}
+re-pattern-default-refuses	errc	p: *"^b"\nx: "ab" & re($.p)	constraint
+re-pattern-choice	errc	p: *"^a" | string\nx: "ab" & re($.p)	invalid-arg

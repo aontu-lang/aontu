@@ -552,3 +552,24 @@ index_not_position	errcode	conflict	0.77.0
 # as `scalar_value`: a bare open() beside a close in one written meet is
 # a conflict where it stands, one lifting the seal the other sets.
 seal_clash	errcode	conflict	0.77.0
+# A `$` PATH IN A FILE INCLUDED BELOW THE TOP (ruling 34): vet names each
+# one at severity `warning`, since `$` now reads from where the file
+# landed. Class `compat`, as `deprecated`: nothing is refused.
+file_root_path	errcode	compat	0.77.0
+# A FILE NEWER THAN THE ENGINE (ruling 119): the version its `%aontu`
+# declaration states is past this engine's. Class `parse`, as
+# `include_denied`: the source is unusable here, and nothing evaluates.
+version_newer	errcode	parse	0.77.0
+# AN ANNOTATION NOT OF THE FORM `{ version: "x.y" }` (rulings 118 and
+# 119). Class `parse`: the declaration is malformed source, read before
+# anything evaluates.
+version_form	errcode	parse	0.77.0
+# TEXT A SCALAR TYPE'S GRAMMAR DOES NOT READ, at its call
+# (`semver("01.2.3")`), literal or computed. Class `parse`, as
+# `path_address`: the text is wrong, and the call makes no value.
+scalar_text	errcode	parse	0.77.0
+# A FILE WHOSE TOP LEVEL IS NO MAP, given to `aontu upgrade` (LV3,
+# ruling 129): a list, a single value or an expression can hold no
+# `%aontu` without a change to what it holds. Class `parse`, as
+# `version_form`: the refusal is of the source's shape.
+version_place	errcode	parse	0.77.0

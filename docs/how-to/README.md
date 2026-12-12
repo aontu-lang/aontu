@@ -82,6 +82,7 @@ The gate verbs: vet, breaking, relations, reaches, and hash.
 - [Query reachability between entities](query-reachability.md). Ask whether one entity reaches another over the declared edges with aontu reaches, and get the path as the answer.
 - [Pin what a document means](pin-a-document-hash.md). Pin a document's meaning to one string with aontu hash, and detect when the meaning moves.
 - [Format a document](format-a-document.md). Put a document in the agreed form with `aontu fmt`, gate a repository on it in CI, and read what the formatter will and will not change.
+- [Upgrade a file's language version](upgrade-a-file.md). State the engine's language version in each file with `aontu upgrade`, gate a repository on it in CI, and read what a refusal of a newer or malformed declaration means.
 
 ## Modules and multi-file
 

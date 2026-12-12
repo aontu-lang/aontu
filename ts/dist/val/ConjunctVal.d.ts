@@ -13,14 +13,17 @@ declare class ConjunctVal extends JunctionVal {
     constructor(spec: ValSpec, ctx?: AontuContext);
     append(peer: Val): ConjunctVal;
     unify(peer: Val, ctx: AontuContext): Val;
+    private unheld;
     apart(peer: Val, ctx: AontuContext): Val | undefined;
     clone(ctx: AontuContext, spec?: ValSpec): Val;
     getJunctionSymbol(): string;
     gen(ctx?: AontuContext): any;
 }
 declare const bareDirective: (t: any) => boolean;
+declare function sealsMade(ctx: AontuContext, child: Val): Val;
 declare function holdsRef(v: any): boolean;
 declare function placeTerms(t: any): Val[];
 declare function norm(terms: Val[], carried: Val[], lift: boolean): Val[];
 declare function unmarkedTemplate(cj: Val, ctx: AontuContext): Val;
-export { norm, bareDirective, holdsRef, placeTerms, ConjunctVal, unmarkedTemplate, };
+declare function templateCopy(cj: Val, ctx: AontuContext): Val;
+export { norm, bareDirective, sealsMade, holdsRef, placeTerms, ConjunctVal, templateCopy, unmarkedTemplate, };

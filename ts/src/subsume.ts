@@ -13,8 +13,10 @@ import {
   constraintSubsumesKind,
   constraintAdmitsScalar,
   constraintAdmitsSize,
+  sideBounds,
 } from './val/ConstraintVal'
 import { Path, kindSubsumes } from './val/ScalarKindVal'
+import { scalarType } from './scalartype'
 import { PathVal, prefixMeet } from './val/PathVal'
 import { StringVal } from './val/StringVal'
 import { IntegerVal } from './val/IntegerVal'
@@ -290,11 +292,16 @@ function sizesOnly(v: any): boolean {
 function probes(g: any, s: any): any[] {
   const text = [...PROBE_TEXT]
   const nums = [...PROBE_NUMBERS]
+  const typed: any[] = []
   const ends: number[] = []
   const rs = [g, s].filter((v: any) => true === v?.isConstraint)
   for (const r of rs) {
-    for (const v of [r.lo?.v, r.hi?.v, ...r.neqs].filter((v: any) => null != v)) {
-      if ('string' === typeof v.peg) {
+    for (const v of [...sideBounds(r, true), ...sideBounds(r, false)].map((b) => b.v)
+      .concat(r.neqs)) {
+      if (true === v.isTyped) {
+        typed.push(v)
+      }
+      else if ('string' === typeof v.peg) {
         text.push(v.peg, v.peg + 'a')
       }
       else {
@@ -312,6 +319,7 @@ function probes(g: any, s: any): any[] {
     nums.push(m, -m, 3 * m, ...ends.flatMap((e) => [Math.ceil(e / m) * m, Math.ceil(e / m) * m + m]))
   }
   const out: any[] = [...new Set(text)].map((t) => new StringVal({ peg: t }))
+  out.push(...typed)
   out.push(...PROBE_PATHS.map((p) => new PathVal({ peg: p })))
   for (const n of new Set(nums.filter((n) => Number.isFinite(n)))) {
     if (Number.isSafeInteger(n)) {
@@ -507,6 +515,9 @@ export function subsumeNode(
       if (Path === g.peg && true === (s as any).pathKind) {
         return 'yes'
       }
+      if (null != dom && g.peg === scalarType(dom)) {
+        return 'yes'
+      }
       return refute(state, path, g, s,
         'the general kind does not cover the specific residual')
     }
@@ -548,6 +559,11 @@ export function subsumeNode(
         'the general residual does not contain the specific residual')
     }
     if (true === s?.isScalar) {
+      // A held path value's addresses are those its residual admits under it.
+      if (undefined !== (s as any).heldBy) {
+        record(state, 'sub_no_witness', path, g, s, NO_WITNESS)
+        return 'undecided'
+      }
       const r = constraintAdmitsScalar(g, s)
       if (true === r) {
         return 'yes'
@@ -582,12 +598,16 @@ export function subsumeNode(
   // a prefix admits every extension of itself, so it
   // subsumes one, exactly as the meet answers the longer.
   if (true === g?.isScalar) {
-    if (true === g.isPath && true === (s as any)?.isPath &&
-      prefixMeet(g.peg, (s as any).peg) === (s as any).peg) {
+    const ps: any = true === g.isPath && true === (s as any)?.isPath ? s : undefined
+    if (undefined !== ps && undefined === g.heldBy && prefixMeet(g.peg, ps.peg) === ps.peg) {
       return 'yes'
     }
     if (true === s?.isScalar && true === g.same?.(s)) {
       return 'yes'
+    }
+    if (undefined !== ps && (undefined !== g.heldBy || undefined !== ps.heldBy)) {
+      record(state, 'sub_no_witness', path, g, s, NO_WITNESS)
+      return 'undecided'
     }
     record(state, 'compat_narrowed', path, g, s,
       'a concrete value subsumes only itself')

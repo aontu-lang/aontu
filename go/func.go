@@ -22,6 +22,12 @@ func ridesCall(name string) bool {
 	return riderFuncs[name] || "gen" == name
 }
 
+// answersAt: a link met with an address answers the address, where it is written.
+func answersAt(f *FuncVal, out Val) bool {
+	sv, ok := out.(*ScalarVal)
+	return "relate" == f.name && ok && KindPath == sv.kind
+}
+
 var wrapperFuncs = map[string]bool{"meta": true, "deprecate": true, "ident": true,
 	"type": true, "hide": true, "close": true, "open": true}
 
@@ -291,7 +297,9 @@ type FuncVal struct {
 	keyed bool
 	// arrives marks the close a sealed bag puts around a template that
 	// arrives: it seals what arrives as a member is sealed (ruling 119).
-	arrives  bool
+	arrives bool
+	// captured marks a path() whose address was taken from a written reference or string: canon writes it once.
+	captured bool
 	unmarked Val
 	packed   *packRead
 	// writtenArgs keeps the arguments before a staged drive, for an error's frame.
@@ -333,7 +341,7 @@ func (f *FuncVal) callName() string {
 // carries it out, its default left out where it is `any`.
 func (f *FuncVal) Canon() string {
 	// The seal on a template that arrives is its bag's to write, as canon writes a literal's.
-	if f.arrives {
+	if f.arrives || f.captured {
 		return f.peg[0].Canon()
 	}
 	peg := f.peg
@@ -377,10 +385,18 @@ func captureSpelling(rv *RefVal) (string, bool) {
 	if 0 == len(parts) || (rooted && 0 < up) {
 		return "", false
 	}
+	segs := parts
 	if rooted {
-		return "$." + strings.Join(parts, "."), true
+		segs = append(rv.scope(rv.path), parts...)
 	}
-	return strings.Repeat(".", up+1) + strings.Join(parts, "."), true
+	// Checked before the join, where a dot in a landing key would split into another node's address.
+	if slices.ContainsFunc(segs, func(s string) bool { return !addrSegmentOK(s) }) {
+		return "", false
+	}
+	if rooted {
+		return "$." + strings.Join(segs, "."), true
+	}
+	return strings.Repeat(".", up+1) + strings.Join(segs, "."), true
 }
 
 // cjo places a bare `close()` last in a conjunct and a bare `open()`
@@ -446,6 +462,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 
 	if f.name == "path" && !f.prepared {
 		f.prepared = true
+		unshared := slices.Clone(f.peg)
 		for i, arg := range f.peg {
 			spelling := ""
 			ok := false
@@ -459,14 +476,16 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 				continue
 			}
 			if _, aok := parseAddress(spelling); !ok || !aok {
-				f.peg[i] = makeNilErr(ctx, "path_address", f, arg)
+				unshared[i] = makeNilErr(ctx, "path_address", f, arg)
 				continue
 			}
 			pv := newPath(spelling)
 			pv.site.sp, pv.site.spu, pv.site.url = f.site.sp, f.site.spu, f.site.url
 			pv.site.src = f.site.src
-			f.peg[i] = pv
+			unshared[i] = pv
+			f.captured = true
 		}
+		f.peg = unshared
 	}
 
 	if f.name != "move" && f.name != "copy" {
@@ -493,6 +512,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 	newtype := f.mtype
 	newhide := f.mhide
 	driven := !(f.name == "move" || f.name == "copy" || f.name == "maybe" || generatorFuncs[f.name])
+	pathWaits := false
 	if !driven {
 		newpeg = f.peg
 	} else {
@@ -560,6 +580,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		if nil == result {
 			result = placed(f, newpeg, f.resolve(ctx, base, newpeg))
 		}
+		_, pathWaits = result.(*RefVal)
 		if result == nil { //coverage:ignore no resolve arm returns nil
 			result = f
 		}
@@ -593,8 +614,8 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 					home = pm.path
 				}
 				out.setvpath(cp(home))
-				// A rider's value is its argument, written where it is.
-				if !ridesCall(f.name) || out.pos() < 0 {
+				// A rider's value is its argument, and a link's its address, written where it is.
+				if !(ridesCall(f.name) || answersAt(f, out)) || out.pos() < 0 {
 					out.setPos(f.site.sp)
 					out.setPosu(f.site.spu)
 					out.setSrcurl(f.site.url)
@@ -634,8 +655,9 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		out = cj
 	}
 
-	// In a check's argument a path that still waits keeps its maybe(), which the check reads.
-	if "maybe" == f.name && ctx.checkArg && DONE != out.Dc() && !out.Nil() {
+	// A path that still waits keeps its maybe(), which forgives it once it's read, and so does whatever
+	// still waits in a check's argument, which the check reads.
+	if "maybe" == f.name && (ctx.checkArg || pathWaits) && DONE != out.Dc() && !out.Nil() {
 		return residuate(f, base, peer)
 	}
 
@@ -1006,7 +1028,7 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 			// or quoted. A relation is a vocabulary term, not an
 			// address.
 			var ok bool
-			invname, ok = predicateName(args[0])
+			invname, ok = predicateName(unpref(args[0]))
 			if !ok {
 				return makeNilErrFull(ctx, "inverse_name", f, nil, "inverse", nil)
 			}
@@ -1049,6 +1071,9 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 		nf.path = cp(base)
 		nf.site.sp = f.site.sp
 		return nf
+	}
+	if t := scalarTypeNamed(f.name); nil != t {
+		return typedCall(ctx, f, t, args)
 	}
 	return makeNilErr(ctx, "func:"+f.name, f, nil)
 }

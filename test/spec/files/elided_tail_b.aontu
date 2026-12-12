@@ -1,0 +1,4 @@
+# A second document that leaves `a` without a value, for a row that
+# loads it after the first and finds the first elision standing.
+d: 5
+a:

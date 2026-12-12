@@ -9,10 +9,6 @@ import (
 	"strings"
 )
 
-func meetTemplate(ctx *Ctx, member, tmpl Val) Val {
-	return unite(ctx, member, tmpl)
-}
-
 func unite(ctx *Ctx, a, b Val) Val {
 	var provPath []string
 	if nil != ctx.prov {
@@ -726,14 +722,18 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 
 	rankSettled(ctx, res, map[Val]bool{})
 
-	// A path in a match result not taken names something in the settled tree (ruling 107).
+	// A path in a match result not taken names something in the settled tree (ruling 107), and so does
+	// one that waits on a match the schema leaves to the data, or stands in it (ruling 124).
+	if nil != ctx.untaken && DONE != res.Dc() {
+		heldToMatch(ctx, res)
+	}
 	held := make([]string, 0, len(ctx.untaken))
 	for k := range ctx.untaken {
 		held = append(held, k)
 	}
 	sort.Strings(held)
 	for _, k := range held {
-		if u := ctx.untaken[k]; nil == u.to || namesNothing(res, u.to) {
+		if u := ctx.untaken[k]; nil == u.to || namesNothing(res, u.to, ctx, nil) {
 			makeNilErr(ctx, "no_path", u.ref, nil)
 		}
 	}

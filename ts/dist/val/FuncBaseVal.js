@@ -47,7 +47,8 @@ function sameMembers(a, b, ctx, admit = false) {
     }
     return sameKids(a, b, ctx, admit);
 }
-function trialUnify(ctx, a, b) {
+// `whole` takes the meet with the members that failed in it, where only the meet itself has to stand.
+function trialUnify(ctx, a, b, whole) {
     const savedErr = ctx.err;
     const savedTrial = ctx._trialMode;
     // Restored by DELETION where they were inherited, for the reason
@@ -88,7 +89,7 @@ function trialUnify(ctx, a, b) {
             delete ctx.untaken;
         }
     }
-    return 0 < trialErr.length || out.isNil ? undefined : out;
+    return (true !== whole && 0 < trialErr.length) || out.isNil ? undefined : out;
 }
 const WRAPPERS = new Set(['meta', 'deprecate', 'ident', 'type', 'hide', 'close', 'open']);
 exports.WRAPPERS = WRAPPERS;
@@ -267,8 +268,8 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
                     (0, utility_1.propagateMarks)(this, out);
                     // A conflict with a template that arrives keeps its own place (ruling 119).
                     if (!(out.isNil && true === this.arrives)) {
-                        // A rider's value is its argument, written where it is.
-                        if (!this.rides() || out.site.row < 0) {
+                        // A rider's value is its argument, and a link's its address, written where it is.
+                        if (!(this.rides() || this.answersAt(out)) || out.site.row < 0) {
                             out.site.row = this.site.row;
                             out.site.col = this.site.col;
                             out.site.url = this.site.url;
@@ -333,6 +334,9 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
         return 'func';
     }
     rides() {
+        return false;
+    }
+    answersAt(_out) {
         return false;
     }
     prepare(_ctx, args) {

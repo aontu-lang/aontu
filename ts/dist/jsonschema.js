@@ -22,12 +22,27 @@ const vet_1 = require("./vet");
 const CloseFuncVal_1 = require("./val/CloseFuncVal");
 const vet_2 = require("./vet");
 const formatgrammar_1 = require("./formatgrammar");
+const scalartype_1 = require("./scalartype");
 const DRAFT = 'https://json-schema.org/draft/2020-12/schema';
 function pathText(path) {
     return '$' + (0 < path.length ? '.' + path.join('.') : '');
 }
 function lose(ctx, path, construct, reason) {
     ctx.lossy.push({ path: pathText(path), construct, reason });
+}
+const READ_LOST = 'a path reads the value the data gives at its target, and JSON Schema reads only ' +
+    'what the target declares, so the two differ on data that gives the target a value of its own; ' +
+    'a name (%T) reads only what it declares';
+// The data gives every key a path reads but a name's own, a name's at each use, and a key
+// holding a constant only that constant; anchored, vet --at reads a path against what the
+// document declares.
+function loseRead(ctx, path, targets) {
+    const names = (0, RecurseVal_1.unmarked)(ctx.refs.root)?.aliasKeys;
+    const given = (t) => true !== names?.includes(t) &&
+        true !== (0, RecurseVal_1.throughRider)((0, RecurseVal_1.walkTarget)(ctx.refs.root, t.split('\u0000')))?.isScalar;
+    if (!ctx.refs.anchored && targets.some(given)) {
+        lose(ctx, path, 'reference', READ_LOST);
+    }
 }
 const KIND_TYPE = {
     String: 'string',
@@ -44,11 +59,24 @@ const COUNT_KEYS = {
     map: ['minProperties', 'maxProperties'],
     list: ['minItems', 'maxItems'],
 };
-// A path is its address string at the JSON boundary, and the schema
-// cannot say which strings are addresses.
-function losePath(ctx, path) {
-    lose(ctx, path, 'path', 'a path admits only path values, but JSON Schema has no path type; ' +
-        'the schema says "string" and admits any string here');
+// A path, or a value of a scalar type, is its text at the JSON boundary,
+// and the schema cannot say which strings are values of the kind.
+function loseTextKind(ctx, path, name) {
+    lose(ctx, path, name, 'a ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
+        ' type; the schema says "string" and admits any string here');
+}
+// A value of a scalar type is its text, in the format JSON Schema names
+// for the type's grammar where it names one.
+function typedKind(ctx, path, name) {
+    const format = (0, scalartype_1.scalarType)(name).grammar;
+    if (!(0, formatgrammar_1.isDefinedFormat)(format)) {
+        loseTextKind(ctx, path, name);
+        return { type: 'string' };
+    }
+    lose(ctx, path, name, 'a ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
+        ' type; the schema says "string" in the format "' + format + '", which JSON Schema ' +
+        '2020-12 asserts only where a validator is asked to, so it may admit any string here');
+    return { type: 'string', format };
 }
 // A kind narrowed to one leaf of a number has no JSON Schema type, since
 // JSON Schema reads a number by its value.
@@ -102,7 +130,8 @@ function literalJson(v) {
         return undefined;
     }
     const of = (m) => null != m.meta || null != m.deprecation || true === m.mark?.hide ||
-        true === m.mark?.type ? undefined : true === m.isScalar ? scalarJson(m) : literalJson(m);
+        true === m.mark?.type || undefined !== m.heldBy ? undefined :
+        true === m.isScalar ? scalarJson(m) : literalJson(m);
     const keys = true === v.isMap ? Object.keys(v.peg) : v.peg.map((_, i) => i);
     const out = true === v.isMap ? {} : [];
     for (const k of keys) {
@@ -170,9 +199,9 @@ function boundOut(ctx, path, out, b, isLo) {
     const atom = isLo ? (b.open ? 'above' : 'min') : (b.open ? 'below' : 'max');
     const v = b.v;
     if (!('number' === typeof v.peg || v.isBigInteger || v.isBigDecimal)) {
-        lose(ctx, path, atom, 'JSON Schema has no keyword for a bound on a string (minimum and ' +
-            'maximum take numbers only), so this bound is DROPPED and the ' +
-            'schema admits strings outside it');
+        lose(ctx, path, atom, 'JSON Schema has no keyword for a bound on a ' + (true === v.isTyped ? v.kind.name :
+            'string') + ' (minimum and maximum take numbers only), so this bound is DROPPED ' +
+            'and the schema admits strings outside it');
         return;
     }
     out[isLo ? (b.open ? 'exclusiveMinimum' : 'minimum') :
@@ -216,11 +245,14 @@ function fromConstraint(ctx, path, c, bag) {
     else if ('number' === c.domain) {
         out.type = 'number';
     }
-    if (null != c.lo) {
-        boundOut(ctx, path, out, c.lo, true);
+    else if (null != c.domain) {
+        Object.assign(out, typedKind(ctx, path, c.domain));
     }
-    if (null != c.hi) {
-        boundOut(ctx, path, out, c.hi, false);
+    for (const b of (0, ConstraintVal_1.sideBounds)(c, true)) {
+        boundOut(ctx, path, out, b, true);
+    }
+    for (const b of (0, ConstraintVal_1.sideBounds)(c, false)) {
+        boundOut(ctx, path, out, b, false);
     }
     // `neq(1,2)` is "not one of these", which is exactly `not: {enum}`.
     if (0 < c.neqs.length) {
@@ -346,7 +378,7 @@ function fromConstraint(ctx, path, c, bag) {
         out.minLength = 1;
     }
     if (true === c.pathKind) {
-        losePath(ctx, path);
+        loseTextKind(ctx, path, 'path');
     }
     if (c.uniq) {
         out.uniqueItems = true;
@@ -557,6 +589,9 @@ function fromVal(ctx, path, v) {
     return out;
 }
 function fromValRef(ctx, path, v) {
+    if (null != v.through) {
+        loseRead(ctx, path, v.through);
+    }
     if (null == v.via) {
         return withRiders(fromValInner(ctx, path, v), v);
     }
@@ -595,6 +630,15 @@ function beside(ctx, defs, out) {
         ...refTo(ctx, best.target),
     };
 }
+function targetValue(root, target) {
+    let value = root;
+    for (const seg of target) {
+        const node = (0, RecurseVal_1.throughRider)(value);
+        value = true === node?.isMap ? node.peg[seg] :
+            true === node?.isConjunct ? (0, RecurseVal_1.declaration)(node, seg) : undefined;
+    }
+    return value;
+}
 // The definition a target names, found as a recursion's walk finds it: an
 // alias by its name, any other target by its path; a taken name gains a number.
 function defOf(ctx, target) {
@@ -604,12 +648,7 @@ function defOf(ctx, target) {
     if (undefined !== known) {
         return known;
     }
-    let value = refs.root;
-    for (const seg of target) {
-        const node = (0, RecurseVal_1.throughRider)(value);
-        value = true === node?.isMap ? node.peg[seg] :
-            true === node?.isConjunct ? (0, RecurseVal_1.declaration)(node, seg) : undefined;
-    }
+    const value = targetValue(refs.root, target);
     if (undefined === value) {
         return undefined;
     }
@@ -751,6 +790,12 @@ function fitsKind(kind, json) {
 }
 // The schema of a literal's kind: what a bare `*x` admits beside x.
 function kindOfLiteral(ctx, path, v) {
+    if (true === v.isTyped) {
+        return typedKind(ctx, path, v.kind.name);
+    }
+    if (true === v.isPath) {
+        loseTextKind(ctx, path, 'path');
+    }
     const t = scalarType(v);
     loseLeafKind(ctx, path, v.isBigDecimal ? 'BigDecimal' : v.isBigInteger ? 'BigInteger' :
         v.isInteger ? 'Integer' : 'number' === typeof v.peg ? 'Float' : '', t);
@@ -779,7 +824,9 @@ function fromValInner(ctx, path, v) {
         // A bare `*x` admits every value of x's kind and prefers x,
         // so `const: x` would refuse what the model admits.
         if (true === v.peg?.isScalar) {
-            return { ...kindOfLiteral(ctx, path, v.peg), default: scalarJson(v.peg) };
+            const kind = kindOfLiteral(ctx, path, v.peg);
+            const pick = undefined === v.peg.heldBy ? scalarJson(v.peg) : generated(v.peg);
+            return undefined === pick ? kind : { ...kind, default: pick };
         }
         const inner = fromVal(ctx, path, v.peg);
         const gen = generated(v.peg);
@@ -824,10 +871,14 @@ function fromValInner(ctx, path, v) {
         return { type: 'array' };
     }
     if (true === v.isScalarKind) {
+        const typed = (0, scalartype_1.scalarType)(v.peg);
+        if (undefined !== typed) {
+            return typedKind(ctx, path, typed.name);
+        }
         const t = KIND_TYPE[v.peg?.name];
         loseLeafKind(ctx, path, v.peg?.name, t);
         if ('Path' === v.peg?.name) {
-            losePath(ctx, path);
+            loseTextKind(ctx, path, 'path');
         }
         // `string` refuses "", and `string & empty()` does not.
         return String === v.peg && true !== v.emptyOk ?
@@ -844,7 +895,9 @@ function fromValInner(ctx, path, v) {
         return { type: 'string' };
     }
     if (true === v.isScalar) {
-        return { const: scalarJson(v), type: scalarType(v) };
+        const out = { const: scalarJson(v), type: scalarType(v) };
+        // A residual a path value holds reads its spelling, so a count counts characters.
+        return undefined === v.heldBy ? out : heldBeside(ctx, path, out, v.heldBy, 'string');
     }
     // A written `nil` is bottom and admits nothing; a minted one is a refusal nobody collected.
     if (true === v.isNil && 'literal_nil' === v.why) {
@@ -854,6 +907,7 @@ function fromValInner(ctx, path, v) {
     const target = heldTarget(v);
     const ref = undefined === target ? undefined : refTo(ctx, target);
     if (undefined !== ref) {
+        loseRead(ctx, path, [target.join('\u0000')]);
         return ref;
     }
     // A rider held over a residual value carries what its resolve would attach.
@@ -959,7 +1013,7 @@ function fromDisjunct(ctx, path, v) {
     }
     const bare = members.map((m) => true === m?.isPref ? m.peg : m);
     const consts = bare.map((m) => null != m?.meta || null != m?.deprecation ? undefined :
-        true === m?.isScalar ? scalarJson(m) : literalJson(m));
+        true === m?.isScalar && undefined === m.heldBy ? scalarJson(m) : literalJson(m));
     let out = undefined;
     if (consts.every((c) => undefined !== c)) {
         out = { enum: dedupeJson(consts) };
@@ -1096,6 +1150,7 @@ function sealedOut(ctx, path, r) {
         return fromVal(ctx, path, r);
     }
     refs.sealing.add(def);
+    loseRead(ctx, path, [def.target.join('\u0000')]);
     const own = plainOf(ctx, path, sealed);
     const out = own.text === plainOf(ctx, def.path, def.value).text ? refTo(ctx, def.target) :
         beside(ctx, [def], true === ctx.scratch ? own.schema :
@@ -1460,6 +1515,7 @@ function jsonSchema(src, options) {
         lossy: [],
         refs: {
             root, actx, defs: new Map(), names: new Set(), plain: new Map(), inside: [], sealing: new Set(),
+            anchored: null != opts.at && '' !== opts.at,
         },
     };
     const body = fromVal(ctx, anchor, node);

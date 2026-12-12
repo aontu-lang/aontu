@@ -5,7 +5,9 @@ package aontu
 import (
 	"math"
 	"math/big"
+	"regexp"
 	"strconv"
+	"strings"
 )
 
 type PlusOpVal struct {
@@ -24,7 +26,50 @@ func (o *PlusOpVal) superior() Val { return top() }
 func (o *PlusOpVal) cjo() int { return 48000 }
 
 func (o *PlusOpVal) Canon() string {
-	return o.peg[0].Canon() + "+" + o.peg[1].Canon()
+	return operandCanon(o.peg[0], false) + "+" + operandCanon(o.peg[1], true)
+}
+
+// A sum on the right is grouped too: `+` reads from the left, and
+// `1+(2+"a")` is `"12a"` where `1+2+"a"` is `"3a"`.
+func operandCanon(v Val, right bool) string {
+	if right {
+		return grouped(v.Canon(), "&|+")
+	}
+	return grouped(v.Canon(), "&|")
+}
+
+// grouped is a canon in parentheses where it writes an operator of `looser`.
+func grouped(text, looser string) string {
+	if bindsLooser(text, looser) {
+		return "(" + text + ")"
+	}
+	return text
+}
+
+var exponentSign = regexp.MustCompile(`(?:^|[-+*&|])\d+(?:\.\d+)?e$`)
+
+// bindsLooser is whether a canon writes an operator of `looser` outside
+// its brackets and strings.
+func bindsLooser(text, looser string) bool {
+	depth := 0
+	for i := 0; i < len(text); i++ {
+		switch c := text[i]; {
+		case '"' == c:
+			for i++; i < len(text) && '"' != text[i]; i++ {
+				if '\\' == text[i] {
+					i++
+				}
+			}
+		case '(' == c || '[' == c || '{' == c:
+			depth++
+		case ')' == c || ']' == c || '}' == c:
+			depth--
+		case 0 == depth && strings.IndexByte(looser, c) >= 0 &&
+			('+' != c || !exponentSign.MatchString(text[:i])):
+			return true
+		}
+	}
+	return false
 }
 
 func (o *PlusOpVal) Gen(ctx *Ctx) (any, error) {
@@ -196,7 +241,9 @@ func exactPlus(ctx *Ctx, o Val, av, bv Val) Val {
 		return nil
 	}
 
-	if asv.kind == KindString || bsv.kind == KindString {
+	_, astr := primatize(asv).(string)
+	_, bstr := primatize(bsv).(string)
+	if astr || bstr {
 		return newString(primStr(asv.peg) + primStr(bsv.peg))
 	}
 
@@ -283,8 +330,9 @@ func isExactScalar(v Val) bool {
 	return ok && (sv.kind == KindBigInteger || sv.kind == KindBigDecimal)
 }
 
+// A path value holding a string constraint has no text yet (decision 23).
 func primatize(v Val) any {
-	if sv, ok := unpref(v).(*ScalarVal); ok {
+	if sv, ok := unpref(v).(*ScalarVal); ok && nil == sv.heldBy {
 		return sv.peg
 	}
 	return nil

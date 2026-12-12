@@ -31,6 +31,9 @@ import { ConjunctVal } from './ConjunctVal'
 import { genHeld } from '../genrec'
 import { member } from './RefVal'
 import { WRAPPERS } from './FuncBaseVal'
+import { repathInstance } from './Val'
+import { grouped } from './PlusOpVal'
+import { riderText } from '../rider'
 
 
 function prefInnerPeg(v: Val): Val {
@@ -57,7 +60,7 @@ function strayRef(v: Val, which: (ref: any, at: any[]) => boolean, at?: any[]): 
 // The paths of a term nothing evaluates that still have to name something: none at the top of maybe(), a rider's
 // value there but no default's, none in a filter's condition, and no relative one in a generator's or a link's template.
 function strictRefs(v: Val, found: (ref: any, at: any[]) => void, base?: [number, any[]], top?: boolean,
-  tmpl?: boolean): void {
+  tmpl?: boolean, waits?: (match: any, tmpl?: boolean) => void): void {
   const n: any = prefInnerPeg(v)
   const held = true === top && n === v
   const at = (): any[] => undefined === base ? n.path : base[1].concat(n.path.slice(base[0]))
@@ -67,24 +70,30 @@ function strictRefs(v: Val, found: (ref: any, at: any[]) => void, base?: [number
     }
   }
   else if (true === n.isConjunct) {
-    n.peg.forEach((kid: Val) => strictRefs(kid, found, base, held, tmpl))
+    n.peg.forEach((kid: Val) => strictRefs(kid, found, base, held, tmpl, waits))
   }
   else if (true === n.isMaybeFunc || true === n.isFilterFunc) {
-    strictRefs(n.peg[0], found, base, true === n.isMaybeFunc, tmpl)
+    strictRefs(n.peg[0], found, base, true === n.isMaybeFunc, tmpl, waits)
   }
   else if (held && (true === n.isAtFunc || (true === n.isFunc && WRAPPERS.has(n.funcname())))) {
-    n.peg.forEach((kid: Val, i: number) => strictRefs(kid, found, base, 0 === i, tmpl))
+    n.peg.forEach((kid: Val, i: number) => strictRefs(kid, found, base, 0 === i, tmpl, waits))
+  }
+  else if (undefined !== waits && awaits(n)) {
+    waits(n, tmpl)
   }
   else if (true === n.isBag || true === n.isOp || true === n.isFunc) {
     const gen = true === n.isEachFunc || true === n.isPackFunc
     // path() takes the spelling of a path handed to it, and reads nothing there.
-    const read = (kid: any): boolean => true !== n.isPathFunc || true !== kid.isRef
-    Object.values(n.peg).filter(read).forEach((kid: any, i: number) =>
-      strictRefs(kid, found, base, false, tmpl || (gen && 0 < i) || true === n.isRelateFunc))
+    const read = ([, kid]: [string, any]): boolean => true !== n.isPathFunc || true !== kid.isRef
+    // A declaration stands at no place, so no match in it waits there.
+    Object.entries(n.peg).filter(read).forEach(([k, kid]: [string, any], i: number) =>
+      strictRefs(kid, found, base, false, tmpl || (gen && 0 < i) || true === n.isRelateFunc,
+        true === n.aliasKeys?.includes(k) ? undefined : waits))
   }
   else {
     // A check's arguments stand where the check does, whatever position its list of them gave each.
-    (n.pending?.args ?? []).forEach((kid: Val) => strictRefs(kid, found, [kid.path.length, at()], false, tmpl))
+    (n.pending?.args ?? []).forEach((kid: Val) =>
+      strictRefs(kid, found, [kid.path.length, at()], false, tmpl, waits))
   }
 }
 
@@ -112,20 +121,110 @@ function strictStray(v: Val, path: any[]): [any, any[]] | undefined {
 }
 
 
-// A step to a member a settled value lacks, or into a nested default; one still waiting proves nothing.
-function namesNothing(v: Val, parts: any[]): boolean {
-  let node: any = prefInnerPeg(v)
-  for (const part of parts) {
-    if (true !== node.isBag) {
-      return node.done
-    }
-    const kid = member(node, part)
-    if (undefined === kid) {
-      return true
-    }
-    node = kid
+// A match the schema leaves to the data, and the place of one: alone, or a term of a meet.
+const awaits = (n: any): boolean => true === n.isMatchFunc && true !== n.done
+
+const awaited = (n: any): boolean => awaits(n) || (true === n.isConjunct && n.peg.some(awaited))
+
+
+// A term read where another stands, as a match reads the result it takes.
+function placed(v: Val, ctx: AontuContext, path: string[] = ctx.path): Val {
+  const out = v.clone(ctx, { dup: true })
+  repathInstance(out, path)
+  return out
+}
+
+
+function madeResults(ctx: AontuContext, n: any): Val[] {
+  return n.peg.filter((_: Val, i: number) => 0 < i && (0 === i % 2 || (n.hasDefault() && i === n.peg.length - 1)))
+    .map((result: Val) => trialUnify(ctx.clone({ path: n.path }), placed(result, ctx, n.path), top(), true))
+    .filter((result: Val | undefined) => undefined !== result)
+}
+
+
+// Whether a spread's template stands at a place, which may give a member there anything once the match is made.
+function templated(ctx: AontuContext, n: any): boolean {
+  return true === n.isBag ? undefined !== n.spread.cj :
+    true === n.isConjunct ? n.peg.some((term: Val) => templated(ctx, term)) :
+      awaits(n) && madeResults(ctx, n).some((result: Val) => templated(ctx, result))
+}
+
+
+// What the place of such a match supplies below it (ruling 124): a bag its members, a meet any term's, the match
+// any result's, a path what it names, and a call still to be made, or a member under a template, whatever it will.
+function supplies(ctx: AontuContext, root: Val, n: any, parts: any[], seen: string[]): boolean {
+  if (0 === parts.length) {
+    return true
   }
-  return false
+  if (true === n.isBag) {
+    const kid = member(n, parts[0])
+    return undefined !== kid && (undefined !== n.spread.cj || supplies(ctx, root, kid, parts.slice(1), seen))
+  }
+  if (true === n.isConjunct) {
+    const by = (path: any[]) => n.peg.some((term: Val) => supplies(ctx, root, term, path, seen))
+    return by(parts) || (templated(ctx, n) && by(parts.slice(0, 1)))
+  }
+  if (awaits(n)) {
+    return madeResults(ctx, n).some((result: Val) => supplies(ctx, root, result, parts, seen))
+  }
+  if (true === n.isRef) {
+    const on = onward(n, parts, seen)
+    return undefined === n.plainRefPath() || (undefined !== on && !namesNothing(root, on[0], ctx, on[1]))
+  }
+  return (true === n.isFunc || true === n.isOp) && true !== n.done
+}
+
+
+// A path walked through the bags it meets: where it stops and the steps left there, or nothing at a missing member.
+function walked(v: Val, parts: any[]): [any, any[]] | undefined {
+  let node: any = prefInnerPeg(v)
+  for (let i = 0; i < parts.length; i++) {
+    if (true !== node.isBag) {
+      return [node, parts.slice(i)]
+    }
+    node = member(node, parts[i])
+    if (undefined === node) {
+      return undefined
+    }
+  }
+  return [node, []]
+}
+
+
+// Where a path that still waits leads on: what it names with the steps left, each such path followed once.
+function onward(node: any, rest: any[], seen: string[]): [any[], string[]] | undefined {
+  const to = true === node.isRef ? node.plainRefPath() : undefined
+  const key = (to ?? []).join('\u0000')
+  return undefined === to || seen.includes(key) ? undefined : [to.concat(rest), seen.concat(key)]
+}
+
+
+// A step to a member a settled value lacks, or into a nested default; one still waiting proves nothing, but at
+// the place of a match the schema leaves to the data, which holds what its terms and its results supply.
+function namesNothing(v: Val, parts: any[], ctx?: AontuContext, seen: string[] = []): boolean {
+  const at = walked(v, parts)
+  if (undefined === at || 0 === at[1].length) {
+    return undefined === at
+  }
+  if (undefined === ctx) {
+    return at[0].done
+  }
+  if (awaited(at[0])) {
+    return !supplies(ctx, v, at[0], at[1], seen)
+  }
+  const on = onward(at[0], at[1], seen)
+  return undefined === on ? at[0].done : awaitedAt(v, on[0], on[1]) && namesNothing(v, on[0], ctx, on[1])
+}
+
+
+// Whether a path leads into the place of such a match, through the paths that wait on it.
+function awaitedAt(v: Val, parts: any[], seen: string[] = []): boolean {
+  const at = walked(v, parts)
+  if (undefined === at || 0 === at[1].length) {
+    return false
+  }
+  const on = onward(at[0], at[1], seen)
+  return awaited(at[0]) || (undefined !== on && awaitedAt(v, on[0], on[1]))
 }
 
 
@@ -166,8 +265,7 @@ class PrefVal extends FeatureVal {
 
     const base = superOf(ctx as AontuContext, peg)
 
-    // A gate that a meet has already narrowed stays narrowed: the
-    // override space only ever shrinks.
+    // A gate that a meet has already narrowed stays narrowed: the override space only ever shrinks.
     this.superpeg = null == this.narrowed ? base
       : unite(ctx as AontuContext, base, this.narrowed,
         'pref-narrow/' + this.id)
@@ -453,8 +551,7 @@ class PrefVal extends FeatureVal {
 
 
   get canon() {
-    // return this.pref instanceof Nil ? this.peg.canon : '*' + this.pref.canon
-    return '*' + canonRiders(this.peg)
+    return prefText(this, canonRiders)
   }
 
 
@@ -469,14 +566,28 @@ class PrefVal extends FeatureVal {
 
     return null == this.genrec ? val.gen(ctx) : genHeld(ctx, this)
   }
-} /* node:coverage ignore next 10 */
+}
+
+
+// An operand writing an infix operator is grouped (ruling 126); a default a
+// meet narrowed reads back as that meet, so its `&` stands, down its ranks too.
+function prefText(v: any, text: (peg: Val) => string, lent = false): string {
+  const narrowed = lent || null != v.narrowed
+  const peg: any = v.peg
+  const inner = true === peg.isPref && '' === riderText('', peg) &&
+    !peg.mark.type && !peg.mark.hide ? prefText(peg, text, narrowed) : text(peg)
+  return '*' + grouped(inner, narrowed ? '|+' : '&|+')
+} /* node:coverage ignore next 13 */
 
 
 export {
   PrefVal,
   prefInnerPeg,
+  prefText,
   strayIn,
   strictRefs,
   strictStray,
   namesNothing,
+  awaitedAt,
+  placed,
 }

@@ -60,7 +60,7 @@ class IndexFuncVal extends KeyFuncVal {
 // A key spelled as a numeral is a position only where a list was seen to hold it.
 function keyedBy(ctx: AontuContext, at: string[]): boolean {
   return false !== ctx.keyedAt(at)
-}
+} /* node:coverage ignore next 6 */
 
 
 export {

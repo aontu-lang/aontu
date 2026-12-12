@@ -4,6 +4,7 @@ import { FeatureVal } from './FeatureVal';
 declare class SealVal extends FeatureVal {
     isSeal: boolean;
     closed: boolean;
+    beneath: boolean;
     constructor(spec: ValSpec, ctx?: AontuContext);
     clone(ctx: AontuContext, spec?: ValSpec): Val;
     unify(peer: Val, ctx: AontuContext): Val;

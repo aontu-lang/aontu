@@ -116,21 +116,23 @@ pick-key-not-a-name	errc	x:pick([{a:1}],[1])	invalid-arg
 # A FLOAT is not an index either: a list position is an integer, and
 # `0.0` is not the spelling a reference segment would use for one.
 pick-key-float-index	errc	x:pick([[9]],0.0)	invalid-arg
-# ... nor a null, nor a kind: the key names a field, and only a
-# string or an integer index can.
+# ... nor a null, nor a kind, nor a path value: the key names a field,
+# and only a string or an integer index can.
 pick-key-null	errc	x:pick([{a:1}],null)	invalid-arg
 pick-key-kind	errc	x:pick([{a:1}],integer)	invalid-arg
+pick-key-path-value	errc	d: [{n: 1}]\nv: pick($.d, path(.n))	invalid-arg
 pick-scalar-child	errc	x:pick([1,2],a)	pick_key
 pick-index-out-of-range	errc	x:pick([[9]],3)	pick_key
 pick-arity	errc	x:pick([{a:1}])	func_arity
 # THE KEY IS READ AS ITS VALUE, as the bag is: through a rider, a name
 # or a path, where TypeScript once refused anything but a literal
-# (#435). A lone preference stays no key in both ports.
+# (#435), and a default is its value (ruling 133, #1173).
 pick-key-rider	canon	x:pick([{a:1}],meta("a",{}))	{"x":[1]}
 pick-key-alias	canon	%K = "a" x:pick([{a:1}],%K)	{"x":[1]}
 pick-key-path	canon	k:"a" x:pick([{a:1}],$.k)	{"k":"a","x":[1]}
 pick-key-index-path	canon	i:1 x:pick([[9,8]],$.i)	{"i":1,"x":[8]}
-pick-key-preference	errc	x:pick([{a:1}],*"a")	invalid-arg
+pick-key-preference	canon	x:pick([{a:1}],*"a")	{"x":[1]}
+pick-key-choice	errc	x:pick([{a:1}],*"a" | string)	invalid-arg
 # A STRING NAMES AN INDEX BY ITS DIGITS, after one optional sign, as a
 # reference segment does, and by nothing else: a space, a point, an
 # exponent or a hexadecimal prefix names none (#437), where TypeScript

@@ -1073,12 +1073,34 @@ function matrixSvg(labels, idx, grid, footer, about, style) {
     const width = Math.max(gutter + n * S, 4 + footer.length * CH) + PAD;
     return svgDoc(width, y0 + n * S + LH + PAD, about, parts, style);
 }
+// Each reading of a path, as generation writes it: one through a default, one for each arm where none is preferred.
+function readings(node, parts) {
+    node = (0, vet_1.throughResidue)(node);
+    if (true === node.isPref) {
+        return readings(node.peg, parts);
+    }
+    if (true === node.isDisjunct) {
+        return (0, graph_1.picked)(node.peg).flatMap((arm) => readings(arm, parts));
+    }
+    if (0 === parts.length) {
+        return [node];
+    }
+    const next = (0, vet_1.anchorParts)(node, parts.slice(0, 1));
+    return undefined === next ? [undefined] : readings(next, parts.slice(1));
+}
+// The value every reading of a path holds, and none where they differ.
+function fieldAt(root, at) {
+    const got = readings(root, (0, query_1.pathParts)(at));
+    return got.every((v) => undefined !== v && v.canon === got[0].canon)
+        ? got[0] : undefined;
+}
 // A node's field, as label text: the value of a scalar leaf at
 // `path.field`, taken as its canon for anything but a string. A value
-// the document leaves open is `unresolved_field` rather than an error.
+// the document leaves open is `unresolved_field` rather than an error,
+// and so is an address the constraint it holds refuses.
 function fieldOf(root, path, field) {
-    const v = (0, vet_1.anchorAt)(root, path + '.' + field);
-    if (null == v || true !== v.isVal) {
+    const v = fieldAt(root, path + '.' + field);
+    if (undefined === v || undefined !== v.heldBy?.refusalOf(v)) {
         return undefined;
     }
     if ('string' === typeof v.peg) {
@@ -1231,13 +1253,13 @@ const ATTR_NAME = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 // column is counted as unplaced.
 function erColumns(root, node, field, unplaced) {
     const at = node.path + '.' + field;
-    const holder = (0, vet_1.anchorAt)(root, at);
-    if (null == holder || true !== throughDoc(holder).isMap) {
+    const holder = fieldAt(root, at);
+    if (true !== holder?.isMap) {
         return undefined;
     }
     const esc = (s) => escape(s, MERMAID_ESC);
     return docKids(holder).map((key) => {
-        const v = throughDoc(throughDoc(holder).peg[key]);
+        const v = throughDoc(holder.peg[key]);
         const canon = v.canon;
         const head = (/^[a-z]+/.exec(canon) ?? [''])[0];
         const fk = 'string' === typeof v.link;
@@ -2674,8 +2696,7 @@ function treemapTop(root, o, loss) {
         if (undefined === o.size) {
             return leafWeight(v);
         }
-        const field = (0, vet_1.anchorAt)(root, path + '.' + o.size);
-        const n = null == field ? undefined : throughDoc(field).peg;
+        const n = fieldAt(root, path + '.' + o.size)?.peg;
         if (!Number.isSafeInteger(n) || 0 > n) {
             unresolved.push(path + '.' + o.size);
             return 0;
@@ -2683,7 +2704,8 @@ function treemapTop(root, o, loss) {
         return n;
     };
     // With --size, a node holding the field is a tile weighed by it.
-    const holds = (path) => undefined !== o.size && null != (0, vet_1.anchorAt)(root, path + '.' + o.size);
+    const holds = (path) => undefined !== o.size &&
+        readings(root, (0, query_1.pathParts)(path + '.' + o.size)).some((v) => undefined !== v);
     const kept = (path) => undefined === o.only || o.only.includes(path);
     const tile = (path, v, depth, first) => {
         const kids = docKids(v).filter((k) => !first || kept(path + '.' + k));

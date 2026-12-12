@@ -82,6 +82,7 @@ import {
 import {
   Site
 } from './site'
+import type { LoadSite } from './site'
 
 import {
   top
@@ -137,6 +138,8 @@ import { RelateFuncVal } from './val/RelateFuncVal'
 import { AcyclicFuncVal, InverseFuncVal } from './val/GraphAtomVal'
 import { PackFuncVal } from './val/PackFuncVal'
 import { CMP_FUNCS } from './val/CmpFuncVal'
+import { TYPED_FUNCS } from './val/TypedFuncVal'
+import { SCALAR_TYPES, scalarType } from './scalartype'
 import { MaybeFuncVal } from './val/MaybeFuncVal'
 import { NomFuncVal } from './val/NomFuncVal'
 import { TranslateFuncVal } from './val/TranslateFuncVal'
@@ -164,7 +167,7 @@ import { PathFuncVal } from './val/PathFuncVal'
 import { MapKindVal, ListKindVal } from './val/ContainerKindVal'
 import { ConstraintKindVal } from './val/ConstraintKindVal'
 import { EmptyVal } from './val/EmptyVal'
-import { PathKindVal } from './val/PathVal'
+import { PathKindVal, parseAddress } from './val/PathVal'
 import { PrefFuncVal } from './val/PrefFuncVal'
 import { CloseFuncVal } from './val/CloseFuncVal'
 import { OpenFuncVal } from './val/OpenFuncVal'
@@ -227,12 +230,16 @@ import {
   ALIAS_SET,
   ALIAS_SHORTHAND_RE,
   EXPORT_DECL_NAME,
+  LANDED,
   RESERVED_KEY_PREFIX,
   exportHoldKey,
   aliasBareName,
+  checkKey,
+  declaredKeys,
   aliasScopedKey,
   aliasSetItems,
 } from './aliasname'
+import { ANNOTATION_NAME, annotationRefusal, noteAnnotation } from './langversion'
 
 const CC_EQ = 61
 const CC_SP = 32
@@ -243,6 +250,8 @@ const WS_RE = /\s/
 let SCOPE_SEQ = 0
 const MERGE_KEY = RESERVED_KEY_PREFIX + 'merge'
 const ALIAS_MARK_KEY = RESERVED_KEY_PREFIX + 'alias'
+const FILE_ROOT_MARK = RESERVED_KEY_PREFIX + 'fileroot'
+const LANDED_KEYS_MARK = RESERVED_KEY_PREFIX + 'landedkeys'
 const OPTIONAL_MARK_KEY = RESERVED_KEY_PREFIX + 'optional'
 // Keys a merged statement declared REQUIRED, so required wins.
 const REQUIRED_MARK_KEY = RESERVED_KEY_PREFIX + 'required'
@@ -341,9 +350,10 @@ let AontuJsonic: Plugin = function AontuLang(jsonic: Jsonic) {
     if (0 === terms.length) return incompleteNil(r, ctx)
     const at = op.prefix ? atOp(op) : atTerm(terms[0])
 
+    // A refusal stands where the whole reference is written.
     const refused = terms.find((t: any) => 'alias_in_path' === t?.why)
     if (undefined !== refused) {
-      return refused
+      return siteAt(refused, at)
     }
 
     // A quoted segment is verbatim; only an alias reference is refused.
@@ -597,6 +607,13 @@ let AontuJsonic: Plugin = function AontuLang(jsonic: Jsonic) {
     v.site.len = ts.len
     return v
   }
+  // An elided value stands where its value was due, and keeps that site
+  // when it stands for its map.
+  const dueSited = new WeakSet<Val>()
+  const elidedAt = (v: Val, due: any): Val => {
+    dueSited.add(v)
+    return siteAt(v, tokenSite(due))
+  }
 
   // `export` publishes a name; it renames none, and `{%}` is theirs.
   const publishedNames = (items?: AliasBind[]): string[] | undefined =>
@@ -644,6 +661,25 @@ let AontuJsonic: Plugin = function AontuLang(jsonic: Jsonic) {
     null != ktkn && VL === ktkn.tin && ALIAS_RE.test('' + ktkn.src) && ':' === sep?.src
   const keyName = (ktkn: any): string =>
     'string' === typeof ktkn?.val ? ktkn.val : '' + ktkn?.src
+
+  // EVERY `%aontu` A FILE DECLARES is read as written, before anything
+  // evaluates, and refused at what is wrong in it.
+  const readAnnotation = (ntkn: any, val: any, ctx: JsonicContext): void => {
+    if (ANNOTATION_NAME !== '' + ntkn.src) {
+      return
+    }
+    const refusal = annotationRefusal(val, { row: ntkn.rI, col: ntkn.cI },
+      (v: any) => !writtenElsewhere(v, ctx) && null == v.site.load && 0 < v.site.row)
+    if (undefined !== refusal) {
+      const err: any = new Error(refusal.msg)
+      err.code = refusal.code
+      err.lineNumber = refusal.at.row
+      err.columnNumber = refusal.at.col
+      err.meta = ctx.meta
+      throw err
+    }
+    noteAnnotation(val.peg.version)
+  }
 
   const keyRefusalOf = (ktkn: any, _sep: any):
     { why: string, details?: Record<string, any> } | undefined => {
@@ -742,6 +778,10 @@ help isolate the syntax error.`,
           val: (r: Rule, ctx: JsonicContext) =>
             addsite(new PathKindVal({}), r, ctx)
         },
+        ...Object.fromEntries(SCALAR_TYPES.map((t) => [t.name, {
+          val: (r: Rule, ctx: JsonicContext) =>
+            addsite(new ScalarKindVal({ peg: t }), r, ctx)
+        }])),
         'constraint': {
           val: (r: Rule, ctx: JsonicContext) =>
             addsite(new ConstraintKindVal({}), r, ctx)
@@ -824,6 +864,11 @@ help isolate the syntax error.`,
             for (const k of lm.optionalKeys) { prev[OPTIONAL_MARK_KEY].push(k) }
             prev[ALIAS_MARK_KEY] = (prev[ALIAS_MARK_KEY] || [])
             for (const k of lm.aliasKeys) { prev[ALIAS_MARK_KEY].push(k) }
+            if (FILE_ROOTS.has(lm)) {
+              // The file's names land in the host; a name the host declares itself stays its own.
+              prev[FILE_ROOT_MARK] = true
+              prev[LANDED_KEYS_MARK] = [...(prev[LANDED_KEYS_MARK] ?? []), ...lm.aliasKeys]
+            }
             return prev
           }
           prev[MERGE_KEY] = (prev[MERGE_KEY] || [])
@@ -931,6 +976,8 @@ help isolate the syntax error.`,
     split: SplitFuncVal,
 
     ...CMP_FUNCS,
+
+    ...TYPED_FUNCS,
 
     nom: NomFuncVal,
 
@@ -1088,7 +1135,7 @@ help isolate the syntax error.`,
       // segment) rides straight through: wrapping it in a VarVal would
       // replace `alias_in_path` with a var whose peg is a nil.
       if (terms[0]?.isNil) {
-        return terms[0]
+        return 'alias_in_path' === terms[0].why ? siteAt(terms[0], atOp(op)) : terms[0]
       }
       // `$%foo` -- the sigil directly after the root -- reaches here
       // as the alias reference rather than through the dot rule, and
@@ -1148,10 +1195,11 @@ help isolate the syntax error.`,
 
     'func-paren': (r: Rule, ctx: JsonicContext, _op: Op, terms: any) => {
       let val = terms[1]
-      // `path` is both the type keyword and a function name, and the
-      // keyword has already been lexed as a value by the time the paren
-      // arrives.
-      const fname = true === terms[0]?.isPathKind ? 'path' : terms[0]
+      // `path` and each scalar type are both the type keyword and a
+      // function name, and the keyword has already been lexed as a value
+      // by the time the paren arrives.
+      const fname = true === terms[0]?.isPathKind ? 'path' :
+        true === terms[0]?.isScalarKind ? scalarType(terms[0].peg)?.name ?? terms[0] : terms[0]
 
       if ('' !== fname) {
         val = buildCall(r, ctx, fname, terms.slice(1))
@@ -1390,7 +1438,7 @@ help isolate the syntax error.`,
 
         const here = ctx.meta.multisource && ctx.meta.multisource.path
         if (null != valnode && 'object' === typeof valnode && valnode.site) {
-          if (!writtenElsewhere(valnode, ctx)) {
+          if (!writtenElsewhere(valnode, ctx) && !dueSited.has(valnode)) {
             siteAt(valnode, tokenSite(r.o0))
             valnode.site.url = here
           }
@@ -1405,6 +1453,7 @@ help isolate the syntax error.`,
 
         const aname = r.u.aontu_alias_val
         if (null != aname && null != valnode) {
+          readAnnotation(r.o0, valnode, ctx)
           const hoist = ((ctx as any).aontu_alias_hoist ||= [])
           hoist.push(
             { name: aliasScopedKey('' + aname, srcUrl(ctx)), val: valnode })
@@ -1449,6 +1498,10 @@ help isolate the syntax error.`,
         const exportKeys: string[] = []
 
         let mo = r.node
+        const landsFile = true === mo[FILE_ROOT_MARK]
+        const landedKeys: string[] = mo[LANDED_KEYS_MARK] ?? []
+        delete mo[FILE_ROOT_MARK]
+        delete mo[LANDED_KEYS_MARK]
 
         // A REFUSED KEY TAKES NO KEY and is not OPTIONAL: its name is a
         // mark's, and the elision below would put it back.
@@ -1469,7 +1522,8 @@ help isolate the syntax error.`,
             // the rule's path, which here is the map's, so the error
             // would otherwise name the container and leave the reader to
             // work out which key was elided.
-            const en: any = addsite(new NilVal({ why: 'elided_value' }), r, ctx)
+            const en: any = elidedAt(addsite(new NilVal({ why: 'elided_value' }), r, ctx),
+              r.u.aontu_elided_at[k])
             en.path = [...(r.k?.path ?? []), k]
             mo[k] = en
 
@@ -1488,7 +1542,7 @@ help isolate the syntax error.`,
 
         const sp: any = (mo as any)[SPREAD]
         if (sp && sp.v.some((sv: any) => null == sv)) {
-          r.node = addsite(new NilVal({ why: 'elided_value' }), r, ctx)
+          r.node = elidedAt(addsite(new NilVal({ why: 'elided_value' }), r, ctx), sp.due)
           return undefined
         }
 
@@ -1666,6 +1720,14 @@ help isolate the syntax error.`,
           r.node.aliasKeys = aliasKeys
           r.node.exportKeys = exportKeys
         }
+        if (landsFile) {
+          for (const m of declaringMaps(r.node)) {
+            if (!FILE_ROOTS.has(m)) {
+              FILE_ROOTS.add(m)
+              LANDED_KEYS.set(m, landedKeys)
+            }
+          }
+        }
 
         return undefined
       })
@@ -1723,6 +1785,19 @@ help isolate the syntax error.`,
     r.u.key = key
   }
 
+
+  // A destructure head as a list element stands below the root, refused there under the first name it
+  // takes; the wildcard, which takes them all, under its own spelling.
+  const headBelowTop =
+    (name: string, head: any, rule: Rule, ctx: JsonicContext): Val => {
+      const at = [...rule.k.path, '' + rule.node.length]
+      const nv: any = siteAt(
+        addsite(new NilVal({ why: 'alias_not_toplevel' }), rule, ctx), tokenSite(head))
+      nv.path = [...at, name]
+      const mv: any = addsite(new MapVal({ peg: { [name]: nv } }), rule, ctx)
+      mv.path = at
+      return mv
+    }
 
   const asSlots = (r: Rule): Record<string, any> => r.node as any
 
@@ -1812,11 +1887,13 @@ help isolate the syntax error.`,
             { key: keyName(ktkn), tkn: ktkn, url: srcUrl(ctx), ...kr })
         }
         else if (isAliasKey(ktkn, rule.o1) && null != rule.child.node) {
+          readAnnotation(ktkn, rule.child.node, ctx)
           ; ((ctx as any).aontu_alias_hoist ||= []).push({
             name: aliasScopedKey('' + ktkn.src, srcUrl(ctx)), val: rule.child.node,
           })
         }
         else if (isAliasDecl(ktkn, rule.o1)) {
+          readAnnotation(ktkn, rule.child.node, ctx)
           holder.u.aontu_alias_keys = (holder.u.aontu_alias_keys || [])
           holder.u.aontu_alias_keys.push({
             name: '' + ktkn.src,
@@ -1848,6 +1925,13 @@ help isolate the syntax error.`,
             (rule.node[SPREAD] || { o: rule.o0.src, v: [] })
 
           rule.node[SPREAD].v.push(rule.child.node)
+          if (null == rule.child.node) {
+            rule.node[SPREAD].due ??= rule.child.o0
+          }
+        }
+        // `{,}` reads a pair that holds neither a key nor a value.
+        else if (null == rule.child.node && ctx.NOTOKEN !== rule.child.o0) {
+          (holder.u.aontu_elided_at ||= {})['' + rule.u.key] ??= rule.child.o0
         }
 
         return undefined
@@ -1880,7 +1964,6 @@ help isolate the syntax error.`,
         {
           s: [CJ, CL],
           p: 'val',
-          n: { pk: 1, dmap: 1 },
           u: { spread: true, done: true, list: true },
           g: 'spread'
         },
@@ -1951,8 +2034,13 @@ help isolate the syntax error.`,
             rule.prev.o0 : rule.o0
           let v: any = rule.child.node
           const kr = keyRefusalOf(ktkn, rule.o1)
+          const heads: AliasBind[] | undefined = ktkn?.use?.aontu_import
+          if (undefined !== heads) {
+            rule.node.push(headBelowTop(heads[0]?.local ?? '%', ktkn, rule, ctx))
+            return undefined
+          }
           if (null == v) {
-            v = addsite(new NilVal({ why: 'elided_value' }), rule, ctx)
+            v = elidedAt(addsite(new NilVal({ why: 'elided_value' }), rule, ctx), rule.child.o0)
             v.path = [...(rule.k?.path ?? []),
               '' + rule.node.length, key]
           }
@@ -1970,6 +2058,7 @@ help isolate the syntax error.`,
           }
           // An element is a value position, so the prefix form applies.
           if (null == kr && isAliasDecl(ktkn, rule.o1)) {
+            readAnnotation(ktkn, v, ctx)
             ; ((ctx as any).aontu_alias_hoist ||= [])
               .push({ name: aliasScopedKey(key, srcUrl(ctx)), val: v })
             rule.node.push(v)
@@ -1977,6 +2066,7 @@ help isolate the syntax error.`,
           }
 
           if (isAliasKey(ktkn, rule.o1) && null != rule.child.node) {
+            readAnnotation(ktkn, v, ctx)
             ; ((ctx as any).aontu_alias_hoist ||= []).push({
               name: aliasScopedKey('' + ktkn.src, srcUrl(ctx)), val: v,
             })
@@ -2169,6 +2259,15 @@ function declareIdent(v: any): void {
 const FILE_DEPTH = new WeakMap<RefVal, number>()
 
 function fileDepths(root: Val): void {
+  // Off the native stack: this runs before the depth budget is checked.
+  eachPlaced(root, [], (v: any) => {
+    const text = true === v?.isPathFunc ? v.peg[0] : undefined
+    const addr = true === text?.isScalar && 'string' === typeof text.peg ? parseAddress(text.peg) : undefined
+    if (addr?.absolute) {
+      v.peg[0] = new RefVal({ peg: addr.parts, absolute: true })
+      v.peg[0].site = text.site
+    }
+  })
   eachRef(root, [], (v: RefVal, at: string[]) => {
     if (v.absolute && !v.global && undefined === v.aliasKey && !FILE_DEPTH.has(v)) {
       FILE_DEPTH.set(v, at.length)
@@ -2177,31 +2276,150 @@ function fileDepths(root: Val): void {
 }
 
 // A `$` path in a file included below the top reads from where the file landed.
-function rootPaths(root: Val): void {
-  eachRef(root, [], (v: RefVal, at: string[]) => {
-    const depth = FILE_DEPTH.get(v)
-    if (undefined !== depth && depth < at.length) {
-      v.absolute = false
-      v.froot = at.slice(0, at.length - depth)
-      v.fdepth = depth
-      // `landing` reads a template's path, which keeps its `&`, as standing short of the member.
-      if (v.froot.includes('&')) {
-        v.path = [...at]
+function rootPaths(root: Val): Val {
+  const listed = listedNames(root)
+  if (undefined !== listed) {
+    return listed
+  }
+  landNames(root)
+  eachRef(root, [], placeRootPath)
+  return root
+}
+
+// Where an include loaded v: an element that meets one with another value is a conjunct holding it as a term.
+function loadOf(v: any): LoadSite | undefined {
+  if (undefined !== v.site.load || true !== v.isConjunct) {
+    return v.site.load
+  }
+  return v.peg.map(loadOf).find((l: any) => undefined !== l)
+}
+
+// A root list has no root to land a file's names at, so a file that declares one is refused at its element.
+function listedNames(root: any): Val | undefined {
+  if (true !== root?.isList) {
+    return undefined
+  }
+  for (const [i, el] of Object.entries(root.peg) as [string, any][]) {
+    let named: { name: string, at: string[] } | undefined
+    eachPlaced(el, [i], (v: any, at: string[]) => {
+      if (undefined === named && FILE_ROOTS.has(v)) {
+        const keys: string[] = LANDED_KEYS.get(v) ?? v.aliasKeys
+        named = 0 < keys.length ? { name: aliasBareName(keys[0]), at } : undefined
+      }
+    })
+    if (undefined !== named) {
+      const nv: any = new NilVal({ why: 'alias_not_toplevel' })
+      const load = loadOf(el)
+      nv.site = undefined === load ? el.site :
+        new Site({ row: load.row, col: load.col, url: load.url })
+      nv.path = [...named.at, named.name]
+      return nv
+    }
+  }
+  return undefined
+}
+
+function placeRootPath(v: RefVal, at: string[]): void {
+  const depth = FILE_DEPTH.get(v)
+  if (undefined !== depth && depth < at.length) {
+    v.absolute = false
+    v.froot = at.slice(0, at.length - depth)
+    v.fdepth = depth
+    // `landing` reads a template's path, which keeps its `&`, as standing short of the member.
+    if (v.froot.includes('&')) {
+      v.path = [...at]
+    }
+  }
+  FILE_DEPTH.delete(v)
+}
+
+
+// Each `$` path of an included file that reads from where the file landed below the top, with its place.
+function filedPaths(root: Val): { ref: RefVal, at: string[] }[] {
+  const out: { ref: RefVal, at: string[] }[] = []
+  eachRef(root, [], (ref: RefVal, at: string[]) => {
+    if (undefined !== ref.froot) {
+      out.push({ ref, at })
+    }
+  })
+  return out
+}
+
+
+// The maps an included file declares its names in, until the whole parse places them.
+const FILE_ROOTS = new WeakSet<object>()
+// The names a splice brought into a map from a file; unset where the map is a file's own root.
+const LANDED_KEYS = new WeakMap<object, string[]>()
+
+function declaringMaps(v: any): any[] {
+  return true === v?.isMap ? [v] :
+    true === v?.isConjunct ? v.peg.flatMap(declaringMaps) :
+      true === v?.isFunc && 1 === v.peg?.length ? declaringMaps(v.peg[0]) : []
+}
+
+// A file's names are its landing's: renamed for it and declared at the document root.
+function landNames(root: Val): void {
+  const home = declaringMaps(root)[0]
+  const landed: [any, string[]][] = []
+  eachPlaced(root, [], (v: any, at: string[]) => {
+    if (FILE_ROOTS.has(v) && 0 < at.length) {
+      landed.push([v, at])
+    }
+  })
+  landed.sort((a, b) => b[1].length - a[1].length)
+  for (const [m, at] of undefined === home ? [] : landed) {
+    m.exportKeys = []
+    const keys: string[] = declaredKeys(LANDED_KEYS.get(m) ?? m.aliasKeys)
+    LANDED_KEYS.delete(m)
+    if (0 === keys.length) {
+      continue
+    }
+    const names = new Map<string, string>(
+      keys.map((k: string) => [k, k + LANDED + at.join(LANDED)]))
+    const used = new Set<string>()
+    eachRef(root, [], (v: RefVal, place: string[]) => {
+      const to = names.get(v.aliasKey as string)
+      if (undefined !== to && at.every((seg: string, i: number) => seg === place[i])) {
+        v.peg = [to]
+        used.add(to)
+      }
+    })
+    for (const [k, to] of names) {
+      const body = m.peg[k]
+      delete m.peg[k]
+      // A body nothing uses is still read at each member: the member holds a use of it as a declaration.
+      if (at.includes('&') && !used.has(to)) {
+        const use = new RefVal({ peg: [to], absolute: true })
+        use.site = body.site
+        m.peg[checkKey(k)] = use
+        m.aliasKeys.push(checkKey(k))
+      }
+      eachRef(body, [...at, k], placeRootPath)
+      repathInstance(body, [to])
+      home.peg[to] = undefined === home.peg[to] ? body :
+        new ConjunctVal({ peg: [home.peg[to], body] })
+      if (!home.aliasKeys.includes(to)) {
+        home.aliasKeys.push(to)
       }
     }
-    FILE_DEPTH.delete(v)
-  })
+    m.aliasKeys = m.aliasKeys.filter((k: string) => !names.has(k))
+  }
 }
 
 
 // Each reference in a parsed tree, with its place as an instance's path spells it, a template's `&` included.
+function eachRef(v: any, at: string[], fn: (ref: RefVal, at: string[]) => void): void {
+  eachPlaced(v, at, (kid: any, place: string[]) => kid instanceof RefVal && fn(kid, place))
+}
+
+// Each value in a parsed tree with its place; a reference is a leaf.
 // An explicit stack, so a document's depth is not the native stack's, which the budget corpora outgrow cold.
-function eachRef(root: any, start: string[], fn: (ref: RefVal, at: string[]) => void): void {
+function eachPlaced(root: any, start: string[], fn: (v: any, at: string[]) => void): void {
   const stack: [any, string[]][] = [[root, start]]
   while (0 < stack.length) {
     const [v, at] = stack.pop()!
+    fn(v, at)
     if (v instanceof RefVal) {
-      fn(v, at)
       continue
     }
     const kids: [any, string[]][] = []
@@ -2252,23 +2470,35 @@ function includeProcessors(textExt?: string[]): { [kind: string]: any } {
   }
   const parse = makeJsonicProcessor()
   // A failure inside an included file carries that file's text out, so
-  // its frame shows the file whatever reader the resolver used.
-  const source = (res: any, ...rest: any[]) => {
-    try {
-      const out = (parse as any)(res, ...rest)
-      fileDepths(res.val)
-      return out
+  // its frame shows the file whatever reader the resolver used. The last
+  // `@` written is the outermost, where the entry loaded the failure.
+  const reading = (read: (res: any, ...rest: any[]) => any) =>
+    (res: any, ...rest: any[]) => {
+      try {
+        return read(res, ...rest)
+      }
+      catch (e: any) {
+        e.includedSrc ??= res.src
+        e.includedUrl ??= res.full
+        const at = rest[1].parent.o0
+        e.loadAt = { row: at.rI, col: at.cI }
+        throw e
+      }
     }
-    catch (e: any) {
-      e.includedSrc ??= res.src
-      throw e
+  const source = reading((res: any, ...rest: any[]) => {
+    const out = (parse as any)(res, ...rest)
+    fileDepths(res.val)
+    for (const m of declaringMaps(res.val)) {
+      FILE_ROOTS.add(m)
+      LANDED_KEYS.delete(m)
     }
-  }
+    return out
+  })
   const forKind = (kind: string) => {
     const format = includeFormat(kind, textExt)
     if ('source' === format) return source
     if ('text' === format) return textProcessor
-    return dataProcessor(format as string)
+    return reading(dataProcessor(format as string))
   }
   for (const kind of Object.keys(INCLUDE_KINDS)) {
     map[kind] = forKind(kind)
@@ -2376,8 +2606,7 @@ function makeModelResolver(options: any) {
   // The directory an include is being resolved FROM: the source that
   // holds it, or the entry path when the source is a string. Same base
   // the file leg computes (resolvePathSpec in @tabnas/multisource).
-  const dirOf = (p: string | undefined): string =>
-    null == p || '' === p ? pathResolve('.') : pathDirname(pathResolve(p))
+  const dirOf = (p: string): string => pathDirname(pathResolve(p))
 
   // The module store reader: the host's filesystem when one was
   // injected, so a sandboxed evaluation stays in the filesystem the
@@ -2646,14 +2875,18 @@ function parseRefusal(e: any, src: string, path: string | undefined,
     .replace(/\x1b\[[0-9;]*m/g, '')
     .replace(/^\[[^\]]*\]:\s*/, '')
   const nested = undefined !== e.includedSrc
+  const row = 'number' === typeof e.lineNumber ? e.lineNumber : -1
+  const col = 'number' === typeof e.columnNumber ? e.columnNumber : -1
   return {
     // The parser's own code names the kind of syntax error.
     code: e.code,
     msg: first,
-    row: 'number' === typeof e.lineNumber ? e.lineNumber : -1,
-    col: 'number' === typeof e.columnNumber ? e.columnNumber : -1,
-    url: nested ? e.meta?.multisource?.path : path,
+    row,
+    col,
+    url: nested ? e.includedUrl : path,
     src: nested ? e.includedSrc : src,
+    // Where the refusal stands in the document parsed.
+    at: nested ? e.loadAt : { row, col },
     tail,
   }
 }
@@ -2752,13 +2985,15 @@ class Lang {
 
 
   parse(src: string, opts?: Partial<AontuOptions>): Val {
+    // An empty path names no file, as in Go.
+    const path = (opts?.path ?? this.opts.path) || undefined
 
     // JSONIC-UPDATE - check meta
     let jm: any = {
       fs: opts?.fs,
-      fileName: opts?.path ?? this.opts.path,
+      fileName: path,
       multisource: {
-        path: opts?.path ?? this.opts.path,
+        path,
         deps: (opts && opts.deps) || undefined
       },
       // The include-manifest sink (G5, docs/trust.md): the resolver
@@ -2780,7 +3015,6 @@ class Lang {
     }
 
 
-    const path = opts?.path ?? this.opts.path
     const format = true === this.opts.readByExtension ? operandFormat(path) : undefined
     let val: Val
 
@@ -2795,10 +3029,11 @@ class Lang {
       if (null != val && true !== (val as any).isVal) {
         val = rawToVal(val)
       }
-      rootPaths(val)
+      val = rootPaths(val)
     }
     catch (e: any) {
-      const refused = 'include_denied' === e?.code ||
+      const versioned = 'version_newer' === e?.code || 'version_form' === e?.code
+      const refused = versioned || 'include_denied' === e?.code ||
         'include_extension' === e?.code || 'include_operand' === e?.code ||
         'multisource_not_found' === e?.code || MODULE_REFUSAL_CODES.has(e?.code)
       if (refused || e instanceof JsonicError || 'JsonicError' === e.constructor.name) {
@@ -2806,7 +3041,7 @@ class Lang {
         const refusal: any = new NilVal({ why, err: e })
         refusal.parse = parseRefusal(e, src, path,
           refused || undefined !== format ? '' : opCharHint(src))
-        if (!refused) {
+        if (!refused || versioned) {
           refusal.site.row = e.lineNumber
           refusal.site.col = e.columnNumber
         }
@@ -2825,4 +3060,5 @@ class Lang {
 export {
   Lang,
   Site,
+  filedPaths,
 }

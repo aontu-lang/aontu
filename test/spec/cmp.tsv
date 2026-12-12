@@ -99,6 +99,19 @@ translate-src-default-path	errc	x: translate(*path("a.b"), "ab", "xy")	invalid-a
 translate-from-default-path	errc	x: translate("abc", *path("ab"), "xy")	invalid-arg
 nom-name-default-path	errc	x: nom(*path("a.b"), pascal)	invalid-arg
 nom-acronym-member-path	errc	x: nom("user_id", pascal, [path("ID")])	invalid-arg
+# A component's spec is a string or a map (ruling 126): a path, held to a
+# constraint or not, and a scalar type's value are refused at the spec,
+# where a default string is read by value.
+cmp-spec-path	errc	y: 1\nx: file(path($.y))	invalid-arg
+cmp-spec-held-path	errc	y: 1\nx: file(path($.y) & len(9))	invalid-arg
+cmp-spec-held-path-admitted	errc	y: 1\nx: file(path($.y) & len(3))	invalid-arg
+cmp-spec-held-path-names-the-spec	err	y: 1\nx: file(path($.y) & len(9))	Cannot spec values at path $.x
+cmp-spec-default-path	errc	x: file(*path("a.b"))	invalid-arg
+cmp-spec-path-with-children	errc	svc: {a: {n: "a"}}\nx: file(path($.y), emit($.svc, {match: n: string body: ["line " + .n]}))\ny: 1	invalid-arg
+cmp-folder-spec-path	errc	x: folder(path("a.b"))	invalid-arg
+cmp-spec-semver	errc	x: file(semver("1.0.0"))	invalid-arg
+cmp-name-path	err	x: file({name: path("a.b")})	Cannot name values at path $.x
+cmp-spec-default	gens	x: file(*"a.ts")	{"x":{"children":[],"cmp":"File","props":{"name":"a.ts"}}}
 cmp-spec-past-the-gate	errc	y: {a: *}\nx: folder($.y.a)	invalid-arg
 cmp-children-past-the-gate	errc	y: {a: *}\nx: folder("s", $.y.a)	incomplete_expression
 translate-src-past-the-gate	errc	y: {a: *}\nx: translate($.y.a, "a", "b")	invalid-arg

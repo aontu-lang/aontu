@@ -28,5 +28,4 @@ declare class Unify {
     lang: Lang;
     constructor(root: Val | string, lang?: Lang, ctx?: AontuContext | any, src?: any);
 }
-declare const meetTemplate: (ctx: AontuContext, member: Val, tmpl: Val, whence: string) => Val;
-export { Unify, rereadCall, rereadTerms, holds, drives, unplaced, holdsLink, linksOf, rootLinks, unite, meetTemplate, withDepth, ride, rideOn, };
+export { Unify, rereadCall, rereadTerms, holds, drives, unplaced, holdsLink, linksOf, rootLinks, unite, withDepth, ride, rideOn, };

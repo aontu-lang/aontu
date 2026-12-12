@@ -61,15 +61,19 @@ def Number.src : Number → Option String
   | .bigdecimal x =>
     some ((if x.coef < 0 then "-" else "") ++ "0d" ++ x.digits ++ (if x.scale ≤ 0 then ".0" else ""))
 
+/-- A scalar as the grammar writes it, a scalar type's value as the
+call that makes it from its text. -/
 def Scalar.src : Scalar → Option String
   | .num x => x.src
   | .str s => some (quote s)
   | .bool b => some (if b then "true" else "false")
   | .null => some "null"
+  | .typed t s => some s!"{t.name}({quote s})"
 
 def Bound.src : Bound → Option String
   | .num n => n.src
   | .str s => some (quote s)
+  | .typed t s => some s!"{t.name}({quote s})"
 
 /-- A value behind its stars: a map or list literal as it stands, since
 both engines read `*(` before a literal container as a bag (#349), and
@@ -113,6 +117,7 @@ def Data.src : Data → Option String
   | .map fs => do pure ("{" ++ ", ".intercalate (← membersSrc fs) ++ "}")
   | .list xs => do pure ("[" ++ ", ".intercalate (← elemsSrc xs) ++ "]")
   | .addr a => a.src
+  | .typed t s => some s!"{t.name}({quote s})"
 
 def membersSrc : List (String × Data) → Option (List String)
   | [] => some []
@@ -258,6 +263,7 @@ def Fn.name : Fn → String
   | .copy => "copy"
   | .relate => "relate"
   | .path => "path"
+  | .typed t => t.name
   | .abnf => "abnf"
   | .parse => "parse"
   | .load => "@"
@@ -304,6 +310,7 @@ def Val.src : Val → Option String
   | .mapKind => some "map"
   | .listKind => some "list"
   | .pathKind => some "path"
+  | .typedKind t => some t.name
   | .lit s => s.src
   | .addr a => a.src
   | .min b => do pure s!"min({← b.src})"
@@ -455,6 +462,7 @@ def Data.json : Data → Option String
   | .map fs => do pure ("{" ++ ",".intercalate (← membersJson fs) ++ "}")
   | .list xs => do pure ("[" ++ ",".intercalate (← elemsJson xs) ++ "]")
   | .addr a => some (quote a.text)
+  | .typed _ s => some (quote s)
 
 def membersJson : List (String × Data) → Option (List String)
   | [] => some []

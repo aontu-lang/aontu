@@ -102,19 +102,31 @@ class AggFuncVal extends FuncBaseVal {
 
     const want = 'least' === this.op ? -1 : 1
     let best: any = undefined
+    const vals: any[] = []
     for (const child of children) {
       const c: any = operandOf(child)
-      if (!(c?.isVal && c.isScalar && 'string' !== typeof c.peg &&
-        'boolean' !== typeof c.peg && !c.isNull)) {
+      vals.push(c)
+      // Numbers, or the values of one scalar type, which orders its own.
+      const typed = true === c?.isTyped
+      if (!(c?.isVal && c.isScalar && (typed || ('string' !== typeof c.peg &&
+        'boolean' !== typeof c.peg && !c.isNull)) &&
+        (undefined === best || (typed ? best.kind === c.kind : true !== best.isTyped)))) {
         return this.place(makeNilErr(ctx, 'invalid-arg', this, undefined,
           this.op))
       }
       // The EXACT comparator (numcmp), never binary64: a bigdecimal and
       // an integer in one bag must order by their values and not by
       // whatever their float images happen to be.
-      if (undefined === best || want === cmpNumeric(c, best)) {
+      if (undefined === best ||
+        want === (typed ? c.kind.order(c.peg, best.peg) : cmpNumeric(c, best))) {
         best = c
       }
+    }
+    // Under a partial order the least is placed below every other value.
+    const ordered = true === best.isTyped ? best.kind.ordered : undefined
+    if (undefined !== ordered && vals.some((c) => !ordered(best.peg, c.peg))) {
+      return this.place(makeNilErr(ctx, 'invalid-arg', this, undefined,
+        this.op))
     }
     // The winner is returned as itself, so it keeps its own kind: the
     // least of a bag of bigdecimals is a bigdecimal.
@@ -168,7 +180,7 @@ class PickFuncVal extends FuncBaseVal {
 
   resolve(ctx: AontuContext, args: Val[]) {
     const children = bagChildren(args?.[0], ctx)
-    const key: any = args?.[1]
+    const key: any = operandOf(args?.[1])
 
     if (undefined === children) {
       return this.place(makeNilErr(ctx, 'aggregate_data', this, undefined,
@@ -178,7 +190,7 @@ class PickFuncVal extends FuncBaseVal {
     // The key is a STRING for a map child and the decimal spelling of an
     // index for a list child -- the same rule a reference segment
     // follows, so `pick(d, 0)` and `$.d.0.x` agree about what `0` names.
-    const name = null == key?.peg ? undefined :
+    const name = null == key?.peg || true === key.isTyped || true === key.isPath ? undefined :
       'string' === typeof key.peg ? key.peg :
         'number' === typeof key.peg && key.isInteger ? String(key.peg) :
           undefined
@@ -220,7 +232,8 @@ function projectorName(key: any): [string, boolean] {
   if (undefined === key) {
     return ['', true]
   }
-  if ('string' === typeof key.peg) {
+  key = operandOf(key)
+  if ('string' === typeof key.peg && true !== key.isTyped && true !== key.isPath) {
     return [key.peg, true]
   }
   if ('number' === typeof key.peg && key.isInteger) {
@@ -247,14 +260,19 @@ function directionOf(v: any): number | undefined {
   if (undefined === v) {
     return 1
   }
-  return 'string' === typeof v.peg ? SORT_DIRECTIONS[v.peg] : undefined
+  const dir = operandOf(v)
+  return 'string' === typeof dir.peg ? SORT_DIRECTIONS[dir.peg] : undefined
 }
 
 
-// Text by code point, numbers by the exact comparator, nothing else.
-function sortDomain(u: any): 'text' | 'number' | undefined {
-  if (true !== u?.isVal || true !== u.isScalar || true === u.isNull) {
+// Text by code point, numbers by the exact comparator, the values of a
+// scalar type by its own order, nothing else.
+function sortDomain(u: any): string | undefined {
+  if (true !== u?.isVal || true !== u.isScalar || true === u.isNull || true === u.isPath) {
     return undefined
+  }
+  if (true === u.isTyped) {
+    return u.kind.name
   }
   if ('string' === typeof u.peg) {
     return 'text'
@@ -331,7 +349,7 @@ class SortFuncVal extends FuncBaseVal {
     }
 
     const rows: SortRow[] = []
-    let domain: 'text' | 'number' | undefined = undefined
+    let domain: string | undefined = undefined
 
     for (const child of children) {
       const at: any = '' === name ? child : fieldOf(child, name)
@@ -359,9 +377,18 @@ class SortFuncVal extends FuncBaseVal {
     rows.sort((a, b) => {
       const c = 'text' === domain ?
         cmpCodePoint(a.key.peg as string, b.key.peg as string) :
-        cmpNumeric(a.key, b.key)
+        'number' === domain ? cmpNumeric(a.key, b.key) : a.key.kind.order(a.key.peg, b.key.peg)
       return 0 === c ? a.idx - b.idx : dir * c
     })
+
+    // Under a partial order each value must be placed against the next.
+    const ordered = true === rows[0]?.key.isTyped ? rows[0].key.kind.ordered : undefined
+    const unplaced = undefined === ordered ? undefined :
+      rows.find((r, i) => 0 < i && !ordered(rows[i - 1].key.peg, r.key.peg))
+    if (undefined !== unplaced) {
+      return this.place(makeNilErr(ctx, 'sort_domain', this, undefined, 'sort',
+        { member: unplaced.key.canon }))
+    }
 
     const peg: Val[] = rows.map((r, i) => foldMember(ctx.descend(String(i)), r.val))
 

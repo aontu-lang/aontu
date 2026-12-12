@@ -71,7 +71,8 @@ function sameMembers(a: any, b: any, ctx: AontuContext, admit: boolean = false):
 }
 
 
-function trialUnify(ctx: AontuContext, a: Val, b: Val): Val | undefined {
+// `whole` takes the meet with the members that failed in it, where only the meet itself has to stand.
+function trialUnify(ctx: AontuContext, a: Val, b: Val, whole?: boolean): Val | undefined {
   const savedErr = ctx.err
   const savedTrial = ctx._trialMode
   // Restored by DELETION where they were inherited, for the reason
@@ -114,7 +115,7 @@ function trialUnify(ctx: AontuContext, a: Val, b: Val): Val | undefined {
     }
   }
 
-  return 0 < trialErr.length || out.isNil ? undefined : out
+  return (true !== whole && 0 < trialErr.length) || out.isNil ? undefined : out
 }
 
 
@@ -359,8 +360,8 @@ class FuncBaseVal extends FeatureVal {
 
           // A conflict with a template that arrives keeps its own place (ruling 119).
           if (!(out.isNil && true === (this as any).arrives)) {
-            // A rider's value is its argument, written where it is.
-            if (!this.rides() || out.site.row < 0) {
+            // A rider's value is its argument, and a link's its address, written where it is.
+            if (!(this.rides() || this.answersAt(out)) || out.site.row < 0) {
               out.site.row = this.site.row
               out.site.col = this.site.col
               out.site.url = this.site.url
@@ -441,6 +442,11 @@ class FuncBaseVal extends FeatureVal {
 
 
   rides(): boolean {
+    return false
+  }
+
+
+  answersAt(_out: Val): boolean {
     return false
   }
 

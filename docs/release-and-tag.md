@@ -78,6 +78,17 @@ you are on `main`, with a clean tree, not behind `origin/main`, with
 with neither tag already taken (asked of **origin**, since the clone's tag
 list can be stale), and with the Go module path matching the major version.
 
+### When `main` already names the version
+
+The change that first gives a minor release of the language a meaning
+moves `VERSION` on `main` to that minor's first release, so that a build
+of `main` reads a file stating the new minor as its own. By the release,
+`ts/package.json` and `go/aontu.go` already name the version
+`make publish` takes, and there is nothing to bump. The target allows
+for that: it runs `npm version` with `--allow-same-version`, it commits
+only when the bump changed a file, and `release` moves to `main` as it
+stands, the commit the run then tags.
+
 ### Or drive the workflow directly
 
 Move `release` to `main` first (the section above), then **Actions →
@@ -130,18 +141,20 @@ half-done. Run what it would have run:
    neither tag already taken, asked of **origin**, because a clone's tag
    list is stale exactly when it matters. Everything after them is
    irreversible.
-2. `cd ts && npm version --no-git-tag-version <V> && npm run sync-version`,
-   which sets the version and then rewrites `ts/src/aontu.ts`'s `VERSION`
-   to match,
-   and the `perl` rewrite of `const VERSION` in `go/aontu.go`.
+2. In `ts`,
+   `npm version --no-git-tag-version --allow-same-version <V> && npm run sync-version`,
+   which sets the version and then rewrites `ts/src/aontu.ts`'s
+   `VERSION` to match, and the `perl` rewrite of `const VERSION` in
+   `go/aontu.go`.
 3. `make all`, both builds and both suites, against the bumped tree.
 4. Stage the four paths the target stages: `ts/package.json`,
    `ts/src/aontu.ts`, `ts/dist` and `go/aontu.go`. **Three TypeScript
    paths, not one**: the source constant and the committed build move
    with the manifest, and `ts/test/version.test.ts` catches it in the
    publish job if they do not, which is after the tag push.
-5. Commit `release: npm <V> go <GOV>`, push `main`, and fast-forward
-   `release` to it: `git push origin main:release`.
+5. Commit `release: npm <V> go <GOV>` if step 2 changed a file, push
+   `main`, and fast-forward `release` to it:
+   `git push origin main:release`.
 6. Dispatch `publish.yml` on `release` with `npm`, `go` and
    `expect_sha=<the commit release now resolves to>`, through
    `POST /repos/{owner}/{repo}/actions/workflows/publish.yml/dispatches`

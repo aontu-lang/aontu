@@ -55,6 +55,9 @@ errm-frame-key	err	a:number	^ key a value was: number
 errm-inject-src	err	x:9007199254740993	This integer literal, 9007199254740993, is not
 errm-inject-operands	err	x:1.0+0d2	Here the operands are float and biginteger, in that order.
 errm-attempt-add	err	x:1.0+0d2	[aontu/exact_float_mix]: Cannot add value at path $.x
+# A syntax error's column counts in UTF-16, as every frame's does, so a
+# character beyond the Basic Multilingual Plane before it counts as two.
+errm-syntax-frame-astral	err	a: "é😀", b: 6*2	--> <no-file>:1:15
 #
 # Bag-operand frame positions (#34): a map or list operand carries the
 # source position of its opening brace/bracket, so it wins the

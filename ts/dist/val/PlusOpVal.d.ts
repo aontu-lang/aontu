@@ -10,4 +10,5 @@ declare class PlusOpVal extends OpBaseVal {
     operate(ctx: AontuContext, args: Val[]): Val | undefined;
     get canon(): string;
 }
-export { PlusOpVal, plusText, };
+declare function grouped(text: string, looser: string): string;
+export { PlusOpVal, plusText, grouped, };

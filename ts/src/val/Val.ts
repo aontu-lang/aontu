@@ -153,6 +153,9 @@ abstract class Val {
   // The aliases this value is a copy of, which the exporter writes as $ref.
   via?: string[]
 
+  // The targets of the paths this value was read through, which the exporter reports (ruling 130).
+  through?: string[]
+
   // A declaration's record, which no copy carries.
   identity?: Record<string, any[]>
 
@@ -310,6 +313,9 @@ abstract class Val {
     }
     if (null != this.via) {
       out.via = this.via
+    }
+    if (null != this.through) {
+      out.through = this.through
     }
     if (null != this.identity) {
       out.identity = this.identity

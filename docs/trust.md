@@ -66,6 +66,16 @@ entries on the parse result (`val.deps` in TypeScript,
 `Aontu.IncludeDeps` in Go)) which is this clause's "file set" as
 data.
 
+**The language a file states.** Input 4 includes the version of the
+language the evaluator reads. A file states its language version as
+`%aontu = { version: "x.y" }`
+([the language version](reference-language.md#the-language-version-aontu)),
+and the evaluator reads each file of the closure by its own
+declaration. An evaluator refuses a file newer than its language with
+the located parse-stage `version_newer` error, rather than reading it
+as a file of its own version, pinned by `test/spec/version.tsv` in both
+runners.
+
 Under the DEFAULT `'system'` capability the chain (memory →
 filesystem → package in TypeScript; filesystem in Go) reads anything
 the process can, the closure is machine-dependent, and the code's
@@ -105,12 +115,25 @@ Every evaluation halts within deterministic budgets counted in
 |------------|------------------------------------------|-----------------|
 | `passes`   | fixpoint passes over the whole model, and the rounds that evaluate a document with links | 9 (`ctx.budget.passes`, `ts/src/ctx.ts`, read as `maxcc` in `ts/src/unify.ts`; `go/unify.go`) |
 | `revisits` | same-pair re-unifications within a pass, apart from a repeat the pass answers without work | 999 (`ctx.budget.revisits`, `ts/src/ctx.ts`) |
-| `depth`    | structural recursion depth               | 1000 (`ctx.budget.depth`, `ts/src/ctx.ts`; `maxUniteDepth`, `go/unify.go`). Shared: both engines report `unify_cycle` past it, and `test/spec/budget.tsv` pins the boundary from both sides. Before parsing, an entry source whose brackets nest past twice this budget is refused with `max_depth` in both engines (`findDeepNesting`), because the parser's path tracking grows with the square of the depth; a bracket in a string or a comment does not count, and an included source is not scanned. A parsed tree deeper than the same bound, such as a chain of keys that nests with no bracket, is refused with `max_depth` too, before anything recurses into it. |
+| `depth`    | structural recursion depth               | 1000 (`ctx.budget.depth`, `ts/src/ctx.ts`; `maxUniteDepth`, `go/unify.go`). Shared, and `test/spec/budget.tsv` pins the boundary from both sides. A parsed document, its includes loaded, that holds a value nested more than this many levels below its root is refused with `max_depth` in both engines before anything recurses into it, framed at the first such value in key order (`pastDepth`). A chain of keys nests as braces do, and a chain of one operator, such as `a & b & c`, is one level. An evaluation that recurses past the budget reports `unify_cycle`. Before parsing, an entry source whose brackets nest past twice this budget is refused with `max_depth` too (`findDeepNesting`), because the parser's path tracking grows with the square of the depth; a bracket in a string or a comment does not count, and an included source is not scanned. |
 | `trials`   | admission trials, once for each position, trial schema and value | 100000 (`ctx.budget.trials`, `ts/src/ctx.ts`; `trialBudget`, `go/admit.go`). A repeated trial reads its first verdict and is not counted again. Shared: both engines report `trial_budget` past it, and `test/spec/budget.tsv` pins the boundary from both sides. |
 | `range`    | members that `range()` makes, once for each place and count | 100000 (`ctx.budget.range`, `ts/src/ctx.ts`; `budgetRange`, `go/ctx.go`, defaulting to `trialBudget`, `go/admit.go`). A call read again at its place counts once. Shared: both engines report `range_budget` past it, and `test/spec/budget.tsv` pins the boundary from both sides. |
+| `format`   | steps the format reader takes over one string, for `format()` and for a scalar type's call such as `semver()`, which reads its text the same way | 1000000 (`FORMAT_STEP_MAX`, `ts/src/formatgrammar.ts`; `formatStepMax`, `go/formatgrammar.go`), which no trust option raises. Both engines refuse a string the reader hasn't read to its end within it rather than admit it: `parse_failed` from `format()` and `scalar_text` from the call. `ts/test/formatgrammar.test.ts` and `go/formatgrammar_test.go` hold the boundary. |
 
 (The shared 1000 sits above every real document and below both hosts'
 stack limits, so the budget, not the host, decides the verdict.)
+
+Includes have limits of their own, which the `@tabnas/multisource`
+plugin counts and no aontu option raises. The plugin refuses an include
+that would make a chain of more than 64 files, the entry among them,
+with `multisource_depth`, and a parse that would load more than 10,000
+sources with `multisource_includes`. It refuses a file that includes
+itself, directly or through others, with `multisource_cycle`. Both
+engines report all three as parse refusals, so files that each include
+the next one twice end in a refusal, not in a parse whose loads double
+at every level. `entry-heads-the-include-chain` (`ts/test/trust.test.ts`)
+and `TestEntryHeadsTheIncludeChain` (`go/trust_test.go`) check that both
+engines refuse a chain of 65 files.
 
 The contract pins *verdicts at default budgets* (every shared spec
 row must produce the same verdict in both implementations) not
@@ -331,4 +354,5 @@ Guarantees are as much about what will never be added:
 | graph and relation-verdict byte-stability | [test/spec/graph.tsv](../test/spec/graph.tsv) (`graph` rows: both runners re-derive the entity index and edge set on a fresh engine and require the same bytes) + [test/spec/relation.tsv](../test/spec/relation.tsv) (`relation` verdict rows, both engines) |
 | known open divergences | [test/spec/divergent.tsv](../test/spec/divergent.tsv): each entry carries its tracking issue; read the ledger for the live list, and the repository's divergence record for the few decided permanent, rather than a count copied here |
 | resolver posture | this document; enforced by `makeModelResolver` (`ts/src/lang.ts`) and the include capability in `go/source.go` |
+| the evaluator refuses a file newer than its language | [test/spec/version.tsv](../test/spec/version.tsv): its `errc` and frame rows, in both engines |
 | single-use trees | reference-api.md rule; `Aontu.parse` / Go `Parse` doc comments |

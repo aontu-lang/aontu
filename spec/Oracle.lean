@@ -38,11 +38,15 @@ import Oracle.PatternLists
 import Oracle.ArmAlone
 import Oracle.OneValue
 import Oracle.TextValue
+import Oracle.ArgValue
+import Oracle.SourceBeneath
 import Oracle.OwnLength
 import Oracle.SealedTemplate
 import Oracle.SealedValue
 import Oracle.SealedArrives
 import Oracle.SealedMade
+import Oracle.SealedBeneath
+import Oracle.TemplatesMet
 import Oracle.Records
 import Oracle.PlaceTop
 import Oracle.TemplateCopy
@@ -56,7 +60,10 @@ import Oracle.Outer
 import Oracle.ReplaceKey
 import Oracle.NamedTableFilter
 import Oracle.NamedTableMap
+import Oracle.WholeFiles
+import Oracle.RootAddrs
 import Oracle.RootPaths
+import Oracle.ScalarTypes
 
 /-!
 # The oracle
@@ -91,6 +98,8 @@ def pathRowsMid : IO Unit := do
   namedTableFilterRows
   namedTableMapRows
   rootPathRows
+  wholeFileRows
+  rootAddrRows
   IO.println "# A bare close() and a bare open() beside path references follow in rows"
   IO.println "# dirp0 on: a sealed place's copy sealed, close() beside a reference sealing"
   IO.println "# the terms read there, open() beside one lifting the target's seal, and"
@@ -231,7 +240,54 @@ def pathRowsSealed : IO Unit := do
   IO.println "# se111 on, two of those selections with no directive."
   pathRows "sb" sealedMadeCases
   pathRows "se" sealedMadeSelectCases
+  IO.println "# A bare `close()` seals its place at every depth, whatever made the value"
+  IO.println "# there (ruling 128, #1182), in rows sk0 on: `each` and `pack` at a member"
+  IO.println "# beneath the directive, against a key more, an element more and the value"
+  IO.println "# made, in two statements, at an element and two levels beneath; a literal"
+  IO.println "# met with the call in another statement; a source the data gives; a path's"
+  IO.println "# copy of the place; the directive in a spread's template; `copy` of the call"
+  IO.println "# and a literal met with it; and a call held open, a choice, a hidden call"
+  IO.println "# and a member that says itself whether it is sealed. From sk93 on, a path"
+  IO.println "# beneath the directive: at a member, through `copy`, two levels beneath, at"
+  IO.println "# an element and in two statements, a path to a scalar, and one to a value"
+  IO.println "# held open, which stays open. From sk117 on, `filter` beneath the directive,"
+  IO.println "# a `match` whose result is a call, and a `match` beneath the directive, its"
+  IO.println "# scrutinee read beside the member and through a path."
+  pathRows "sk" (sealedBeneathCases ++ sealedBeneathSelectCases)
 
+
+/-- The rows of a term whose arms all hold one value, read as that value, a
+function of its own as `pathRowsMid` is. -/
+def pathRowsOneValue : IO Unit := do
+  IO.println "# A term whose arms all hold one value is that value for a call (ruling 113,"
+  IO.println "# #1108), in rows ov0 on, whatever the arms' ranks and whoever wrote them, the"
+  IO.println "# parent type of a lone preference being no arm: several defaults of one value"
+  IO.println "# a meet makes, arms a document writes, two ranks met, under `+`, `add`, the"
+  IO.println "# folds, `sort` and `join`; arms that differ wait as they did; and two ranks"
+  IO.println "# met reach an arm of a disjunction with no parent type, as ruling 89 has it."
+  pathRows "ov" oneValueCases
+  IO.println "# A call on text reads such a term as that value too (ruling 120, #1118), in"
+  IO.println "# rows tv0 on: each argument of `upper`, `lower`, `esc`, `usc`, `encode`,"
+  IO.println "# `decode`, `rep`, `split`, `translate`, `nom`, `abnf` and `parse` over a lone"
+  IO.println "# default and over a default written beside its own value; `upper` over each"
+  IO.println "# way a term holds one value; a choice whose arms differ and a default of the"
+  IO.println "# wrong kind, each refused as it was; and data that takes the default,"
+  IO.println "# overrides it and refuses what the call makes."
+  pathRows "tv" textValueCases
+  pathRowsArgValue
+
+/-- The last of the `paths` rows, a function of their own as `pathRowsMid`
+is. -/
+def pathRowsLast : IO Unit := do
+  IO.println "# Two templates that meet at one bag and share no value are the schema's"
+  IO.println "# error whatever the data (ruling 129, #1164), in rows tm0 on: element and"
+  IO.println "# member templates, three that meet, choices, and templates a level down;"
+  IO.println "# two that share a value stand. A template that is a conflict in itself is"
+  IO.println "# read only against an element: alone, beside a bare `close()`, met with one"
+  IO.println "# written alike but for the order of a map's members and a meet's terms, and"
+  IO.println "# a level down."
+  pathRows "tm" templatesMetCases
+  pathRowsSourceBeneath
 
 set_option maxRecDepth 2048 in
 def main (args : List String) : IO UInt32 := do
@@ -251,6 +307,12 @@ def main (args : List String) : IO UInt32 := do
     IO.println "# and in a few meets (13 values), against all 24 instances."
     rows "c" vals [first, more]
     rows "k" kindVals [instances]
+    IO.println "# A scalar type by the convention of `path()`, `semver`, met with every"
+    IO.println "# other kind follows in rows st0 on (decision 137 of the design note's §7):"
+    IO.println "# a conflict but with itself, its kind and `any`, a value of the type met"
+    IO.println "# with a string that spells it among them, each case in the three modes of"
+    IO.println "# `oracle verdict`."
+    verdictRows "st" typedMeetCases
     return 0
   | ["bounds"] =>
     IO.println "# Generated by `lake exe oracle bounds` (spec/Oracle.lean) from the definition"
@@ -263,6 +325,10 @@ def main (args : List String) : IO UInt32 := do
     IO.println "# Regenerate with `make spec`; never edit by hand. The cases the ports do"
     IO.println "# not yet answer this way are listed in spec/ledger.tsv."
     rows "b" boundVals [boundInstances]
+    IO.println "# The order of `semver` follows in rows sb0 on (decision 137): its kind, a"
+    IO.println "# value, bounds at each end set where precedence decides, and bounds met,"
+    IO.println "# against values of the type about each end, a string and a number."
+    rows "sb" typedBoundVals [typedInstances]
     return 0
   | ["choice"] =>
     IO.println "# Generated by `lake exe oracle choice` (spec/Oracle.lean) from the definition"
@@ -291,7 +357,8 @@ def main (args : List String) : IO UInt32 := do
     IO.println "# i0 on, read as names the calling program declares."
     IO.println "# Path values follow in rows k0 on: path(p) generates its own address, two"
     IO.println "# meet by the prefix rule, the longer winning, and path admits each. A string"
-    IO.println "# constraint reads an address by its spelling, in rows ks0 on."
+    IO.println "# constraint or a trial holds of each address by its spelling, whatever the"
+    IO.println "# order of the meets, in rows ks0 on."
     IO.println "# Lists that hold a marked element follow in rows gl0 on, read as a document"
     IO.println "# reads them: the list holds no position for the element."
     IO.println "# Numbers at so many significant digits follow in rows gs0 on:"
@@ -323,6 +390,10 @@ def main (args : List String) : IO UInt32 := do
     IO.println "# both engines write for the document: `meta` outermost with a record to each"
     IO.println "# layer of the union, around a `deprecate` call to each layer of its own."
     recordRows "rd" recordCases
+    IO.println "# A value of `semver` generates its canonical text as a JSON string"
+    IO.println "# (decision 137), alone, met with its kind or a bound, as a default and in"
+    IO.println "# a map and a list, in rows sg0 on."
+    genRows "sg" typedGenVals
     return 0
   | ["verdict"] =>
     IO.println "# Generated by `lake exe oracle verdict` (spec/Oracle.lean) from the definition"
@@ -345,8 +416,10 @@ def main (args : List String) : IO UInt32 := do
     IO.println "# of its own leaves out, in rows hl0 on."
     IO.println "# Path values follow in rows k0 on: the fill supplies a path value the data"
     IO.println "# leaves out, and none admits the string the data writes for it, since no"
-    IO.println "# JSON text reads as an address. A string constraint the address passes by"
-    IO.println "# its spelling leaves the fill as it is, in rows ks0 on."
+    IO.println "# JSON text reads as an address. A string constraint or a trial holds of each"
+    IO.println "# address by its spelling, in rows ks0 on: one the address passes leaves the"
+    IO.println "# fill as it is, and one that refuses the address the value spells reads as"
+    IO.println "# incomplete."
     IO.println "# Without the fill, a disjunction admits what any arm admits, whatever its"
     IO.println "# rank, so an arm beside the default that admits the data as written is"
     IO.println "# enough, in rows na0 on. A preference as an arm is its value alone, with no"
@@ -375,6 +448,11 @@ def main (args : List String) : IO UInt32 := do
     IO.println "# and a default only a meet refuses is no conflict (failed_verdict_exact)."
     verdictRows "fd" failedCases
     readRows "n"
+    IO.println "# Schemas of `semver` against data follow in rows sv0 on (decision 137): a"
+    IO.println "# string against the kind and a bound, refused, a string against"
+    IO.println "# `format(\"semver\")`, which reads the type's grammar, and values against"
+    IO.println "# values, the kind and bounds, `neq` reading the whole text."
+    verdictRows "sv" typedVetCases
     return 0
   | ["alias"] =>
     IO.println "# Generated by `lake exe oracle alias` (spec/Oracle.lean) from the definition"
@@ -629,21 +707,7 @@ def main (args : List String) : IO UInt32 := do
     IO.println "# supplies: two ranks in either order, three ranks, a path in each, the meet"
     IO.println "# one level down, in a list and as an arm of a disjunction."
     pathRows "tr" rankedPathCases
-    IO.println "# A term whose arms all hold one value is that value for a call (ruling 113,"
-    IO.println "# #1108), in rows ov0 on, whatever the arms' ranks and whoever wrote them, the"
-    IO.println "# parent type of a lone preference being no arm: several defaults of one value"
-    IO.println "# a meet makes, arms a document writes, two ranks met, under `+`, `add`, the"
-    IO.println "# folds, `sort` and `join`; arms that differ wait as they did; and two ranks"
-    IO.println "# met reach an arm of a disjunction with no parent type, as ruling 89 has it."
-    pathRows "ov" oneValueCases
-    IO.println "# A call on text reads such a term as that value too (ruling 120, #1118), in"
-    IO.println "# rows tv0 on: each argument of `upper`, `lower`, `esc`, `usc`, `encode`,"
-    IO.println "# `decode`, `rep`, `split`, `translate`, `nom`, `abnf` and `parse` over a lone"
-    IO.println "# default and over a default written beside its own value; `upper` over each"
-    IO.println "# way a term holds one value; a choice whose arms differ and a default of the"
-    IO.println "# wrong kind, each refused as it was; and data that takes the default,"
-    IO.println "# overrides it and refuses what the call makes."
-    pathRows "tv" textValueCases
+    pathRowsOneValue
     IO.println "# A list that reaches an arm of a disjunction, a pattern of `match` or the"
     IO.println "# condition of `filter` by a name, a path, `open()` or `copy()` is its own"
     IO.println "# length there (ruling 114, #1112), as one written there is. Rows ol0 on: an"
@@ -666,6 +730,7 @@ def main (args : List String) : IO UInt32 := do
     pathRows "tq" placeTopCallCases
     pathRowsTemplateCopy
     pathRowsUntaken
+    pathRowsLast
     return 0
   | ["forms"] =>
     IO.println "# Generated by `lake exe oracle forms` (spec/Oracle.lean): every form of the"
@@ -744,6 +809,11 @@ def main (args : List String) : IO UInt32 := do
     subsumePairRows "ks" spellSubPairs spellSubInstances
     profilePairRows "f" .defaults (defaultVals.flatMap fun g => defaultVals.map fun s => (g, s))
     profilePairRows "w" .gen (markVals.flatMap fun g => markVals.map fun s => (g, s))
+    IO.println "# The order between the terms of `semver` follows in rows st0 on (decision"
+    IO.println "# 137): the kind above each value and bound, a bound above the values and"
+    IO.println "# the bounds inside it, and a value below only itself."
+    subsumePairRows "st" (typedSubVals.flatMap fun g => typedSubVals.map fun s => (g, s))
+      typedSubInstances
     return 0
   | ["trials"] =>
     IO.println "# Generated by `lake exe oracle trials` (spec/Oracle.lean) from the definition"
@@ -905,6 +975,14 @@ def main (args : List String) : IO UInt32 := do
     IO.println "# of the schema for a name that is no encoding and for text the encoding does"
     IO.println "# not write or whose bytes are no string."
     verdictRows "ec" encodeCases
+    IO.println "# A scalar type's call, `semver(s)`, follows in rows sc0 on (decision 137):"
+    IO.println "# a text its grammar reads made the value of that text, texts it refuses,"
+    IO.println "# an argument of every other kind, none, a value of the type, and two."
+    verdictRows "sc" typedCallCases
+    IO.println "# The calls that read a value of `semver` follow in rows st0 on: `join`,"
+    IO.println "# `+` and `emit`'s replacement by its text, and `least`, `greatest` and"
+    IO.println "# `sort` by its precedence, a tie in the order written."
+    verdictRows "st" typedTextCases
     return 0
   | ["custom"] =>
     IO.println "# Generated by `lake exe oracle custom` (spec/Oracle.lean) from the definition"

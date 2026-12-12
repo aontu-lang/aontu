@@ -18,11 +18,12 @@ class SealVal extends FeatureVal_1.FeatureVal {
         super({ ...spec, peg: [] }, ctx);
         this.isSeal = true;
         this.closed = true === spec.closed;
+        this.beneath = true === spec.beneath;
         this.cjo = sealCjo(this.closed);
         this.dc = type_1.DONE;
     }
     clone(ctx, spec) {
-        return super.clone(ctx, { closed: this.closed, ...(spec ?? {}) });
+        return super.clone(ctx, { closed: this.closed, beneath: this.beneath, ...(spec ?? {}) });
     }
     unify(peer, ctx) {
         const p = peer;
@@ -35,6 +36,9 @@ class SealVal extends FeatureVal_1.FeatureVal {
         // A copy, not the peer: a disjunction trials every alternative
         // against one peer, and a seal set in place would leak across them.
         if (true === p.isMap || true === p.isList) {
+            if (this.beneath) {
+                return sealChild(ctx, p, true);
+            }
             const out = p.clone(ctx);
             sealBag(out, this.closed, true);
             return out;

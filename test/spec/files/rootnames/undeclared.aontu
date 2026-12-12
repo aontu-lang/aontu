@@ -1,0 +1,3 @@
+{ %A } = @"./lib.aontu"
+x: %A
+y: %Z

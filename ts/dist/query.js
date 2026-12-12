@@ -16,6 +16,7 @@ const exactjson_1 = require("./exactjson");
 const vet_1 = require("./vet");
 const keyorder_1 = require("./keyorder");
 const PathVal_1 = require("./val/PathVal");
+const PrefVal_1 = require("./val/PrefVal");
 const provenance_1 = require("./provenance");
 const TOP = 'any';
 function nearestKey(want, have) {
@@ -92,7 +93,7 @@ function projectNode(v, view, depth) {
             ']';
     }
     if (true === v?.isPref) {
-        return '*' + project(v.peg, view, depth);
+        return (0, PrefVal_1.prefText)(v, (peg) => project(peg, view, depth));
     }
     if (true === v?.isConjunct || true === v?.isDisjunct) {
         return v.peg.map((m) => true === m?.isJunction && 1 < m.peg.length

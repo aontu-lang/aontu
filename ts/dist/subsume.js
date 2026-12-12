@@ -13,6 +13,7 @@ const vet_1 = require("./vet");
 const hcanon_1 = require("./hcanon");
 const ConstraintVal_1 = require("./val/ConstraintVal");
 const ScalarKindVal_1 = require("./val/ScalarKindVal");
+const scalartype_1 = require("./scalartype");
 const PathVal_1 = require("./val/PathVal");
 const StringVal_1 = require("./val/StringVal");
 const IntegerVal_1 = require("./val/IntegerVal");
@@ -175,11 +176,16 @@ function sizesOnly(v) {
 function probes(g, s) {
     const text = [...PROBE_TEXT];
     const nums = [...PROBE_NUMBERS];
+    const typed = [];
     const ends = [];
     const rs = [g, s].filter((v) => true === v?.isConstraint);
     for (const r of rs) {
-        for (const v of [r.lo?.v, r.hi?.v, ...r.neqs].filter((v) => null != v)) {
-            if ('string' === typeof v.peg) {
+        for (const v of [...(0, ConstraintVal_1.sideBounds)(r, true), ...(0, ConstraintVal_1.sideBounds)(r, false)].map((b) => b.v)
+            .concat(r.neqs)) {
+            if (true === v.isTyped) {
+                typed.push(v);
+            }
+            else if ('string' === typeof v.peg) {
                 text.push(v.peg, v.peg + 'a');
             }
             else {
@@ -197,6 +203,7 @@ function probes(g, s) {
         nums.push(m, -m, 3 * m, ...ends.flatMap((e) => [Math.ceil(e / m) * m, Math.ceil(e / m) * m + m]));
     }
     const out = [...new Set(text)].map((t) => new StringVal_1.StringVal({ peg: t }));
+    out.push(...typed);
     out.push(...PROBE_PATHS.map((p) => new PathVal_1.PathVal({ peg: p })));
     for (const n of new Set(nums.filter((n) => Number.isFinite(n)))) {
         if (Number.isSafeInteger(n)) {
@@ -359,6 +366,9 @@ function subsumeNode(state, path, g0, s0) {
             if (ScalarKindVal_1.Path === g.peg && true === s.pathKind) {
                 return 'yes';
             }
+            if (null != dom && g.peg === (0, scalartype_1.scalarType)(dom)) {
+                return 'yes';
+            }
             return refute(state, path, g, s, 'the general kind does not cover the specific residual');
         }
         record(state, 'compat_narrowed', path, g, s, 'the general kind admits no such value');
@@ -394,6 +404,11 @@ function subsumeNode(state, path, g0, s0) {
             return refute(state, path, g, s, 'the general residual does not contain the specific residual');
         }
         if (true === s?.isScalar) {
+            // A held path value's addresses are those its residual admits under it.
+            if (undefined !== s.heldBy) {
+                record(state, 'sub_no_witness', path, g, s, NO_WITNESS);
+                return 'undecided';
+            }
             const r = (0, ConstraintVal_1.constraintAdmitsScalar)(g, s);
             if (true === r) {
                 return 'yes';
@@ -426,12 +441,16 @@ function subsumeNode(state, path, g0, s0) {
     // a prefix admits every extension of itself, so it
     // subsumes one, exactly as the meet answers the longer.
     if (true === g?.isScalar) {
-        if (true === g.isPath && true === s?.isPath &&
-            (0, PathVal_1.prefixMeet)(g.peg, s.peg) === s.peg) {
+        const ps = true === g.isPath && true === s?.isPath ? s : undefined;
+        if (undefined !== ps && undefined === g.heldBy && (0, PathVal_1.prefixMeet)(g.peg, ps.peg) === ps.peg) {
             return 'yes';
         }
         if (true === s?.isScalar && true === g.same?.(s)) {
             return 'yes';
+        }
+        if (undefined !== ps && (undefined !== g.heldBy || undefined !== ps.heldBy)) {
+            record(state, 'sub_no_witness', path, g, s, NO_WITNESS);
+            return 'undecided';
         }
         record(state, 'compat_narrowed', path, g, s, 'a concrete value subsumes only itself');
         return 'no';

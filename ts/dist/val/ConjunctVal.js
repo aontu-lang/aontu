@@ -3,8 +3,10 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ConjunctVal = exports.bareDirective = void 0;
 exports.norm = norm;
+exports.sealsMade = sealsMade;
 exports.holdsRef = holdsRef;
 exports.placeTerms = placeTerms;
+exports.templateCopy = templateCopy;
 exports.unmarkedTemplate = unmarkedTemplate;
 const type_1 = require("../type");
 const err_1 = require("../err");
@@ -12,6 +14,7 @@ const unify_1 = require("../unify");
 const rider_1 = require("../rider");
 const err_2 = require("../err");
 const JunctionVal_1 = require("./JunctionVal");
+const SealVal_1 = require("./SealVal");
 const BagVal_1 = require("./BagVal");
 const Val_1 = require("./Val");
 const walk_1 = require("../walk");
@@ -124,15 +127,17 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
                 t0 = t1;
             }
             else {
-                val = (0, unify_1.unite)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'DEF') }) : ctx, t0, t1, 'cj-peer-t0t1');
+                const u0 = this.unheld(t0, t1, ctx);
+                const u1 = this.unheld(t1, t0, ctx);
+                val = (0, unify_1.unite)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'DEF') }) : ctx, u0, u1, 'cj-peer-t0t1');
                 newtype = this.mark.type || val.mark.type;
                 newhide = this.mark.hide || val.mark.hide;
                 // A conjunct answer is no progress, unless it is a sizing residue
                 // of other terms: a decided disjunction or one level of an
                 // expanded recursion is the meet so far.
-                const moved = undefined !== (0, BagVal_1.sizingResidue)(val) && !sameTerms(val, t0, t1);
+                const moved = undefined !== (0, BagVal_1.sizingResidue)(val) && !sameTerms(val, u0, u1);
                 if (val.isConjunct && !moved &&
-                    (!(t0.isDisjunct || t1.isDisjunct) || sameTerms(val, t0, t1))) {
+                    (!(t0.isDisjunct || t1.isDisjunct) || sameTerms(val, u0, u1))) {
                     open = open || true === val.waits;
                     outvals.push(t0);
                     t0 = t1;
@@ -172,6 +177,11 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
         }
         (0, utility_1.explainClose)(te, out);
         return out;
+    }
+    // A rider lands on a copy of a term the meet holds, as a `+` writes it.
+    unheld(t, other, ctx) {
+        return ((0, rider_1.rides)(other) || null != other.reldecl) && this.peg.includes(t) ?
+            t.clone(ctx, { path: t.path }) : t;
     }
     // A directive's seal covers the place's own terms, not the data's (decision 44): they meet first.
     apart(peer, ctx) {
@@ -224,6 +234,19 @@ const selects = (t) => true === t.isMatchFunc && true !== t.done;
 const bagOrDrives = (t) => isBag(t) || true === t.isSeal || true === t.isTop || (0, unify_1.drives)(t);
 // A path or a call whose value is still to come, which a seal at its place waits for (ruling 121).
 const pending = (t) => true === t.isRef || (true === t.isFunc && !bareDirective(t) && type_1.DONE !== t.dc);
+// A seal, or a call that says itself whether its value is sealed.
+const sealsItself = (t) => true === t.isSeal || true === t.isCloseFunc || true === t.isOpenFunc;
+// A member a sealed bag finds still to be made takes a seal of its own, which waits for its value (ruling 128).
+function sealsMade(ctx, child) {
+    const terms = true === child.isConjunct ? child.peg : [child];
+    if (!terms.some(pending) || terms.some(sealsItself)) {
+        return child;
+    }
+    const seal = new SealVal_1.SealVal({ closed: true, beneath: true }, ctx);
+    const out = child.place(new ConjunctVal({ peg: [...terms, seal] }, ctx));
+    out.path = child.path;
+    return out;
+}
 // A bare directive still to fold, or a bag one sealed.
 const sealish = (t) => true === t.isSeal || bareDirective(t) || true === t.dirSealed;
 function holdsRef(v) {
@@ -329,5 +352,10 @@ function unmarkedTemplate(cj, ctx) {
         }
     }
     return t._unmarked;
-} /* node:coverage ignore next 10 */
+}
+// Every member a template reaches shares it, so it meets another as a copy.
+function templateCopy(cj, ctx) {
+    const t = unmarkedTemplate(cj, ctx);
+    return t.clone(ctx, { path: t.path });
+} /* node:coverage ignore next 12 */
 //# sourceMappingURL=ConjunctVal.js.map
