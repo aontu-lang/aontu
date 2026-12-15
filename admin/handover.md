@@ -536,11 +536,6 @@ deserves one.
 [`STYLE-GUIDE.md`](../STYLE-GUIDE.md) hold the rules. What they do not
 say, learned on this work:
 
-- **The prompt log.** Each prompt goes into `sketch/PROMPT-LOG.md`
-  before the work, and is committed with the first change after it.
-  After merging `main` into a branch, read the log's tail: git's
-  automatic merge of two appended entries has three times dropped a
-  closing fence.
 - **Rows from both engines.** Write the rows from the TypeScript engine,
   then run the Go runner over the same file. A row Go answers otherwise
   is a divergence to resolve, never a value to copy.

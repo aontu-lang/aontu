@@ -1,59 +1,15 @@
 # Development process
 
-How work is done in a project that adopts this file: what an agent
-records, how a change is tested before it is pushed, how documentation
-and code comments are written, and what each folder holds. Nothing here
-belongs to one project, so the file is the same wherever it is used.
-What does belong to one project is in its agent guide,
+How work is done in a project that adopts this file: how a change is
+tested before it is pushed, how documentation and code comments are
+written, how a decision is recorded, and what each folder holds.
+Nothing here belongs to one project, so the file is the same wherever
+it is used. What does belong to one project is in its agent guide,
 [`AGENTS.md`](AGENTS.md), which an agent reads first and which points
 here: the commands that run each gate, the project's own records, and
 its exceptions, whose reasons are in its decision record,
 [`ADR.md`](ADR.md). A rule that holds in one project only is written
 there, not here.
-
-## The prompt log
-
-Prompt logging starts enabled. While enabled, record prompts in
-[`sketch/PROMPT-LOG.md`](sketch/PROMPT-LOG.md).
-
-- **Check for a logging directive when each prompt arrives.** If the
-  prompt starts with `prompt-log:off`, skip it and all following prompts
-  until one starts with `prompt-log:on`. Resume logging with that
-  `prompt-log:on` prompt. Keep the current logging state between turns,
-  and apply the same rule to prompts that arrive during a turn.
-- **Append the entry before the work starts**: the date and time the
-  prompt was given, in UTC, the agent that took it, and the prompt as it
-  was written, typos included. A prompt given while a turn is running is
-  logged when it arrives.
-- **Name the agent** by its tool and its session. A Claude Code
-  session's commits carry the same session in their `Claude-Session`
-  trailer; a tool with no session gives its run or task identifier, or
-  `no session id`.
-- **Redact secrets.** A credential, token or key, or personal data, is
-  written as `[redacted: what it was]`. An entry found holding one is
-  redacted where it stands, and a secret that reached a push is revoked.
-- **Fence the prompt** with more backticks than the longest run of
-  backticks inside it.
-- **Commit the entry with the first change that follows.** A session
-  that ends holding entries and no change commits them on a branch of
-  their own, so a question is not lost with its checkout.
-- **Never rewrite an entry**, except to redact. The project's
-  `.gitattributes` gives the file git's `union` merge driver, so two
-  branches' entries both survive, in the order the merge takes them;
-  their times say which came first.
-- **Resolve a conflict in the log by keeping every entry whole.** The
-  `union` driver writes a line once when both branches add it at the
-  same place, so a merge can drop an entry's closing fence or weave two
-  entries that begin alike into one. After a merge that touches the
-  log, the agent checks that each entry holds one fence, closed before
-  the next entry's heading, and `ts/test/prompt-log.test.ts` checks the
-  same on every push. It restores a damaged entry from the last
-  commit that held it whole, and keeps any redaction made to it since.
-- **Keep the log without discussing it.** An agent appends its entries
-  and resolves the log's conflicts without raising either with the
-  person who prompts it. It reports an edit to the log only when that
-  person asks about the log. A secret that reached a push is the
-  exception: the agent reports it, so that it can be revoked.
 
 ## Testing
 
@@ -180,11 +136,10 @@ may reverse.
   is. The scripts are in `admin/scripts/`, the comment gate among them.
   None of it is published documentation.
 - **`sketch/` holds working files, and every file in it is to be
-  ignored**: the prompt log, design notes and drafts. None of it is
-  documentation, specification or instruction, and any of it may be out
-  of date. The prompt log is kept to its rules above as a record, as is
-  any other file there that the project's AGENTS.md names.
-  `sketch/README.md` says the same.
+  ignored**: design notes and drafts. None of it is documentation,
+  specification or instruction, and any of it may be out of date. A
+  file there that the project's AGENTS.md names is kept to the rule
+  given there, as a record. `sketch/README.md` says the same.
 - **At the top level**: the agent guide, [`AGENTS.md`](AGENTS.md), which
   `CLAUDE.md` links to; this file; the style guide,
   [`STYLE-GUIDE.md`](STYLE-GUIDE.md); and the decision record,
