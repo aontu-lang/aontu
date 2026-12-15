@@ -12,7 +12,9 @@ each change affects.
 
 No engine changes. `sketch/PROMPT-LOG.md` is removed with the rule that
 every prompt was appended to it, the `union` merge driver the file had,
-and `ts/test/prompt-log.test.ts`, the check #611 added.
+and `ts/test/prompt-log.test.ts`, the check #611 added. `AGENTS.md`
+gains its sections on client work; its 1200-word cap now counts the
+index that stands before them, and they have a cap of their own.
 
 ### An empty `--at` is no anchor for `vet`
 
