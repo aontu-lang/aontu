@@ -8,6 +8,12 @@ each change affects.
 
 ## Unreleased
 
+### The repository keeps no prompt log
+
+No engine changes. `sketch/PROMPT-LOG.md` is removed with the rule that
+every prompt was appended to it, the `union` merge driver the file had,
+and `ts/test/prompt-log.test.ts`, the check #611 added.
+
 ### An empty `--at` is no anchor for `vet`
 
 **Breaking in TypeScript.** #1225, ruling 150. `aontu vet --at ''`

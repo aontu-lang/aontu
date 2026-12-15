@@ -22,7 +22,7 @@ belongs in the pages below; add it there, not here.
 
 | Page | What it carries |
 |------|-----------------|
-| [DEV-PROCESS.md](DEV-PROCESS.md) | how work is done: the prompt log, testing, docs, comments, `sketch/`, `admin/` — read first |
+| [DEV-PROCESS.md](DEV-PROCESS.md) | how work is done: testing, docs, comments, the decision record, `sketch/`, `admin/` — read first |
 | [contributing/testing.md](docs/contributing/testing.md) | the shared `test/spec/*.tsv` suite and its modes, the generated-copy generators (`sig`, `helpdoc`, `aontu`), adding a behaviour, the parity probe, the vet ≡ eval differential, the JSON Schema suite, the divergence ledger |
 | [contributing/parity.md](docs/contributing/parity.md) | what the Go port covers, why the `@tabnas` pins are exact, the numeric tower |
 | [contributing/conventions.md](docs/contributing/conventions.md) | comments, what a document is for, module vs package, site attribution, provenance, colour, the mutation caveat |
@@ -156,6 +156,5 @@ without `gh`".
   complete when one can be estimated (`checks 12/32, 37%`), and an agent
   relays progress to its person at the same cadence. A silent task cannot
   be told from a hung one.
-- **Every prompt is logged** in [`sketch/PROMPT-LOG.md`](sketch/PROMPT-LOG.md)
-  before the work starts: secrets redacted, conflicts resolved, nothing
-  discussed unasked ([DEV-PROCESS.md](DEV-PROCESS.md#the-prompt-log)).
+- **This repository keeps no prompt log**, in `sketch/` or anywhere
+  else.

@@ -116,6 +116,3 @@ spec/Oracle/SubsumeRowCases.lean text eol=lf
 # they would then OVERRIDE the real grammar with a worse one.
 *.aontu   linguist-language=YAML -linguist-detectable
 *.aontu linguist-language=YAML -linguist-detectable
-# The prompt log only grows: two branches that each appended an entry
-# keep both (DEV-PROCESS.md, "The prompt log").
-sketch/PROMPT-LOG.md merge=union
