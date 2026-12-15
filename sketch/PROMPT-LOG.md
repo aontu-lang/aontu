@@ -3510,3 +3510,9 @@ yes
 ```text
 add [redacted: a repository name] and follow the intructions there
 ```
+
+## 2026-12-15 16:33:01 UTC · Claude Code · session_01U3n7wUnBkRMxEHfh2ckvQ7
+
+```text
+add aontu-lang/aontu pushable - to what extent can aontu represent an arbitrary jsonschema, and to what extent can apidef translate an aontu sdk spec into struct validation? what are the gaps?
+```
