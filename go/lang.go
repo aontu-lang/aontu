@@ -365,6 +365,10 @@ help isolate the syntax error.`,
 					}
 					return pl
 				}
+				// The map refuses an elided key as it closes.
+				if isElidedNode(val) {
+					return prev
+				}
 				return mergeVals(asVal(prev), asVal(val))
 			},
 		},
@@ -532,6 +536,23 @@ help isolate the syntax error.`,
 			&jsonic.AltSpec{S: [][]jsonic.Tin{{cj}, {cl}}, B: 2, G: "spread"},
 		)
 		rs.AddAO(reserveKeyNamespace)
+		// A DECLARATION'S ELISION IS ITS VALUE, not an elided key of its spelling.
+		rs.PrependBC(func(r *jsonic.Rule, _ *jsonic.Context) {
+			key, _ := r.U["key"].(string)
+			if !isAliasDecl(r.O0, r.O1, key) {
+				return
+			}
+			if nil != r.Child && isElidedNode(r.Child.Node) {
+				r.Child.Node = elidedAt(-1, &elidedDue{tkn: r.Child.O0})
+			}
+			// A key that was elided keeps its slot.
+			if m, ok := r.Node.(map[string]any); ok {
+				if v, seen := m[key]; seen && isElidedNode(v) {
+					due, _ := m[elidedAtKey].(map[string]*elidedDue)
+					m[key] = elidedAt(-1, due[key])
+				}
+			}
+		})
 		rs.AddAC(trackOrder)
 	})
 
@@ -586,8 +607,7 @@ help isolate the syntax error.`,
 	return j, nil
 }
 
-// listSpread marks the &: spread value within a parsed list slice, or
-// where an elided one's value was due.
+// listSpread marks the &: spread value within a parsed list slice, or where an elided one was due.
 type listSpread struct {
 	val Val
 	due *elidedDue
@@ -1513,7 +1533,7 @@ func trackOrder(r *jsonic.Rule, ctx *jsonic.Context) {
 		}
 		// An elided optional value (`a?:`) is null, like `a:` (the nil
 		// becomes a NullVal in asVal).
-		if prev, ok := m[key]; ok && prev != nil {
+		if prev, ok := m[key]; ok && prev != nil && !isElidedNode(cn) {
 			m[key] = mergeVals(asVal(prev), asVal(cn))
 		} else {
 			m[key] = cn
@@ -2769,7 +2789,8 @@ func asValDepth(node any, depth int) Val {
 				mv.set(k, en)
 				continue
 			}
-			if isElidedNode(v) {
+			// A KEY ELIDED ANYWHERE IS REFUSED, whatever value it also met.
+			if isElidedNode(v) || nil != due[k] {
 				mv.set(k, elidedAt(mv.site.sp, due[k]))
 				for i, ok := range mv.optional {
 					if ok == k {

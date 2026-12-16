@@ -430,6 +430,12 @@ let AontuJsonic = function AontuLang(jsonic) {
         dueSited.add(v);
         return siteAt(v, tokenSite(due));
     };
+    // A key's elision reaches a map that loads it as a value, and outranks
+    // the map's own elision of that key.
+    const keyElided = new WeakSet();
+    const elisionOf = (v) => keyElided.has(v) ? v :
+        true === v?.isConjunct ?
+            v.peg.map(elisionOf).find((e) => null != e) : undefined;
     // `export` publishes a name; it renames none, and `{%}` is theirs.
     const publishedNames = (items) => undefined === items || 0 === items.length ? undefined :
         items.every((i) => i.local === i.remote) ?
@@ -598,6 +604,10 @@ help isolate the syntax error.`,
                 }
                 let pval = prev;
                 let cval = curr;
+                // The map refuses an elided key as it closes.
+                if (pval?.isVal && null == cval) {
+                    return prev;
+                }
                 if (pval?.isVal && cval?.isVal) {
                     if (pval.isConjunct && cval.isConjunct) {
                         pval.append(cval);
@@ -1186,14 +1196,18 @@ help isolate the syntax error.`,
                 }
             }
             for (const k in mo) {
-                if (null == mo[k] && MERGE_KEY !== k && REQUIRED_MARK_KEY !== k &&
+                // A KEY ELIDED ANYWHERE IS REFUSED, whatever value it also met.
+                const loaded = elisionOf(mo[k]);
+                if ((null == mo[k] || null != loaded || null != r.u.aontu_elided_at?.[k]) &&
+                    MERGE_KEY !== k && REQUIRED_MARK_KEY !== k &&
                     OPTIONAL_MARK_KEY !== k && ALIAS_MARK_KEY !== k) {
                     // Pathed at the KEY, not at the enclosing map. addsite takes
                     // the rule's path, which here is the map's, so the error
                     // would otherwise name the container and leave the reader to
                     // work out which key was elided.
-                    const en = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), r, ctx), r.u.aontu_elided_at[k]);
+                    const en = loaded ?? elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), r, ctx), r.u.aontu_elided_at[k]);
                     en.path = [...(r.k?.path ?? []), k];
+                    keyElided.add(en);
                     mo[k] = en;
                     const oi = optionalKeys.indexOf(k);
                     if (-1 !== oi) {
@@ -1500,6 +1514,22 @@ help isolate the syntax error.`,
             if (0 < r.d && r.u.spread) {
                 r.child.k.path = [...r.k.path, '&'];
                 r.child.k.key = '&';
+            }
+        })
+            // A DECLARATION'S ELISION IS ITS VALUE, not an elided key of its spelling.
+            .bc(false, (rule, ctx) => {
+            if (!isAliasDecl(rule.o0, rule.o1)) {
+                return;
+            }
+            const key = '' + rule.u.key;
+            if (null == rule.child.node) {
+                const en = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), rule, ctx), rule.child.o0);
+                en.path = [...(rule.k?.path ?? []), key];
+                rule.child.node = en;
+            }
+            // A key that was elided keeps its slot.
+            if (key in rule.node && null == rule.node[key]) {
+                rule.node[key] = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), rule, ctx), rule.parent.u.aontu_elided_at[key]);
             }
         })
             .bc((rule, ctx) => {

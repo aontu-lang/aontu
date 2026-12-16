@@ -70,6 +70,16 @@ alias-hash-longhand-twin	hash	listen: integer & min(1) & max(65535)\nlisten: 808
 # token is what separates them, never the key text.
 alias-quoted-string-is-not-a-reference	gens	a: "%foo"	{"a":"%foo"}
 alias-quoted-key-is-an-ordinary-key	gens	"%a": 1	{"%a":1}
+# ... beside a declaration of that name too, each keeping its own value.
+# An elided declaration leaves the key alone, and its use is refused
+# where the declaration's value was due; an elided key is refused as a
+# key, whatever the declaration holds.
+alias-quoted-key-beside-declaration	gens	"%t": 1, %t = 2, y: %t	{"%t":1,"y":2}
+alias-quoted-key-beside-elided-declaration	gens	"%t": 1, %t =	{"%t":1}
+alias-quoted-key-after-elided-declaration	gens	%t =, "%t": 1	{"%t":1}
+alias-quoted-key-beside-elided-declaration-use	err	"%t": 1, %t =, y: %t	--> <no-file>:1:14
+alias-quoted-key-elided-beside-declaration	err	"%t":, %t = 1	at path $.%t
+alias-quoted-key-elided-beside-declaration-frame	err	"%t":, %t = 1	--> <no-file>:1:6
 #
 # A REFERENCE INSIDE A SPREAD TEMPLATE CANONS AS THE VALUE IT NAMES.
 # The template is not resolved in place -- it applies to children that

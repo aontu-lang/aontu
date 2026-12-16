@@ -8885,7 +8885,10 @@ nothing after its colon (`a:`, `a?:`, `[,]`, `[1,,2]`, `x:$obj&:`,
 rather than a null: writing it as a null made the mistake
 indistinguishable from a deliberate `a:null`. The error names the key or
 index, not the container, except for a spread, which has no key of its
-own and so refuses the map or list it belongs to.
+own and so refuses the map or list it belongs to. Another statement for
+the same key doesn't supply the value: `a: 1` and `a:` in one map are
+refused at `a` in either order, and so through an include, whichever
+document leaves the value out.
 
 Three things that look similar are not elisions and keep working: an
 explicit `a:null`, a colon chain (`a: b:1`, whose value is the nested

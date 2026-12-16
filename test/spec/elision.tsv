@@ -33,6 +33,20 @@ value-elide-frame-loaded-beside	err	b:, @"__FIXTURES__/elided_tail.aontu"	elided
 value-elide-frame-loaded-outranks	err	a:, @"__FIXTURES__/elided_tail.aontu"	elided_tail.aontu:5:1
 value-elide-frame-loaded-first	err	@"__FIXTURES__/elided_tail.aontu"\n@"__FIXTURES__/elided_tail_b.aontu"	elided_tail.aontu:5:1
 value-elide-frame-loaded-first-b	err	@"__FIXTURES__/elided_tail_b.aontu"\n@"__FIXTURES__/elided_tail.aontu"	elided_tail_b.aontu:5:1
+# A key elided in one place is refused whatever value another place
+# gives it, in either order, framed where its value was due.
+value-elide-repeated	errc	a: 1\na:	elided_value
+value-elide-repeated-before	errc	a:, a: 1	elided_value
+value-elide-repeated-frame	err	a: 1\na:	--> <no-file>:2:3
+value-elide-repeated-frame-before	err	a:, a: 1	--> <no-file>:1:3
+value-elide-repeated-frame-between	err	a: 1, a:, a: 2	--> <no-file>:1:9
+value-elide-repeated-frame-optional	err	a: 1, a?:	--> <no-file>:1:10
+value-elide-repeated-path	err	x: {a: 1, a:}	at path $.x.a
+# ... and so through a load, whichever document elides it.
+value-elide-repeated-loaded	err	@"__FIXTURES__/valued_tail.aontu"\na:	--> <no-file>:2:3
+value-elide-repeated-loaded-before	err	a:, @"__FIXTURES__/valued_tail.aontu"	--> <no-file>:1:3
+value-elide-repeated-loaded-elides	err	a: 1\n@"__FIXTURES__/elided_tail.aontu"	elided_tail.aontu:5:1
+value-elide-repeated-loaded-elides-first	err	@"__FIXTURES__/elided_tail.aontu"\na: 1	elided_tail.aontu:5:1
 #
 # ... and what is NOT an elision. Each of these was a value all along and
 # must stay one; refusing any of them would be a worse bug than the one
