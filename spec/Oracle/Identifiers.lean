@@ -1,6 +1,8 @@
 import Oracle.ScalarTypes
 
-/-! The oracle's cases: the identifiers and bytes, split out of `Oracle.lean` so that each area builds on its own. -/
+/-! The oracle's cases: the identifiers, bytes and a kind's word where a
+call takes a name, split out of `Oracle.lean` so that each area builds
+on its own. -/
 
 open Aontu
 open Case
@@ -421,3 +423,42 @@ theorem bytes_meet_verdict_exact : ∀ c ∈ bytesMeetCases, ∀ (m : Mode) (v :
     vet m [] (vetDoc c).1 (vetDoc c).2 = v ↔ Vet m [] (vetDoc c).1 (vetDoc c).2 v :=
   fun c hc _ v => vet_iff (fun _ h => absurd h (List.not_mem_nil))
     (readR_checkableA (fun _ h => absurd h (List.not_mem_nil)) (bytesMeetCases_checkable c hc)) v
+
+/-! ## A kind where a call takes a name
+
+The rows of decision 156 of the design note's §7: a kind's word read
+where a call takes a name is the kind, and refused there; the name is
+written in quotes. -/
+
+/-- Each new kind where a call takes a name, for the `verdict` rows nk0
+on of the calls: `at`'s key, `pick`'s and `sort`'s key and `inverse`'s
+relation with every one of the six, and the convention of `esc`, `usc`
+and an `emit` template with `uri`, written bare and as the call that
+makes the kind; and beside them the same calls with the word in quotes,
+which read it as a name. -/
+def nameKindCases : List (Val × Data) :=
+  let d0 : Data := .map []
+  let ks : List ScalarType := [.uuid, .uri, .ipv4, .ipv6, .email, .bytes]
+  let tpl (e : Val) : Val :=
+    c .emit [lst [m [("p", str "x y")]],
+      m [("match", m []), ("esc", e), ("replace", m [("P", .path [.node, .key "p"])]), ("body", lst [str "P"])]]
+  (ks.map fun t => (x (c .at [m [(t.name, int 1)], .typedKind t]), d0)) ++
+  (ks.map fun t => (x (c .pick [lst [m [(t.name, int 1)]], .typedKind t]), d0)) ++
+  (ks.map fun t => (x (c .sort [lst [m [(t.name, int 2)], m [(t.name, int 1)]], .typedKind t]), d0)) ++
+  (ks.map fun t => (x (c .inverse [.typedKind t]), d0)) ++
+  [(x (c .esc [str "a b", .typedKind .uri]), d0), (x (c .usc [str "a%20b", .typedKind .uri]), d0),
+    (x (c .esc [str "a b", .call (.typed .uri) []]), d0), (x (c .at [m [("uri", int 1)], .call (.typed .uri) []]), d0),
+    (c .at [m [("uri", int 1)], str "uri"], .integer 1), (c .pick [lst [m [("ipv4", int 1)]], str "ipv4"], jl [.integer 1]),
+    (c .sort [lst [m [("email", int 2)], m [("email", int 1)]], str "email"],
+      jl [jm [("email", .integer 1)], jm [("email", .integer 2)]]),
+    (x (tpl (.typedKind .uri)), d0), (x (tpl (.call (.typed .uri) [])), d0),
+    (c .esc [str "a b", str "uri"], .str "a%20b"), (c .usc [str "a%20b", str "uri"], .str "a b"),
+    (tpl (str "uri"), jl [js "x%20y"])]
+
+set_option maxRecDepth 8192 in
+theorem nameKindCases_checkable : ∀ c ∈ nameKindCases, (vetDoc c).1.CheckableA := by decide
+
+theorem name_kind_verdict_exact : ∀ c ∈ nameKindCases, ∀ (m : Mode) (v : Verdict),
+    vet m [] (vetDoc c).1 (vetDoc c).2 = v ↔ Vet m [] (vetDoc c).1 (vetDoc c).2 v :=
+  fun c hc _ v => vet_iff (fun _ h => absurd h (List.not_mem_nil))
+    (readR_checkableA (fun _ h => absurd h (List.not_mem_nil)) (nameKindCases_checkable c hc)) v

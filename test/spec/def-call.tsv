@@ -5942,3 +5942,113 @@ bx59	verdict	v: {"x": sort([bytes("AA=="), "AA=="])}	v: {}	{"verdict":"error","o
 bx60	verdict	v: {"x": least([bytes("AA=="), 1])}	v: {}	{"verdict":"error"}
 bx61	verdict	v: {"x": least([bytes("AA=="), 1])}	v: {}	{"verdict":"error","opts":{"noFill":true}}
 bx62	verdict	v: {"x": least([bytes("AA=="), 1])}	v: {}	{"verdict":"error","opts":{"partial":true}}
+# A kind's word where a call takes a name follows in rows nk0 on (decision
+# 156): the kind, refused, beside the name in quotes.
+nk0	verdict	v: {"x": at({"uuid": 1}, uuid)}	v: {}	{"verdict":"error"}
+nk1	verdict	v: {"x": at({"uuid": 1}, uuid)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk2	verdict	v: {"x": at({"uuid": 1}, uuid)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk3	verdict	v: {"x": at({"uri": 1}, uri)}	v: {}	{"verdict":"error"}
+nk4	verdict	v: {"x": at({"uri": 1}, uri)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk5	verdict	v: {"x": at({"uri": 1}, uri)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk6	verdict	v: {"x": at({"ipv4": 1}, ipv4)}	v: {}	{"verdict":"error"}
+nk7	verdict	v: {"x": at({"ipv4": 1}, ipv4)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk8	verdict	v: {"x": at({"ipv4": 1}, ipv4)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk9	verdict	v: {"x": at({"ipv6": 1}, ipv6)}	v: {}	{"verdict":"error"}
+nk10	verdict	v: {"x": at({"ipv6": 1}, ipv6)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk11	verdict	v: {"x": at({"ipv6": 1}, ipv6)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk12	verdict	v: {"x": at({"email": 1}, email)}	v: {}	{"verdict":"error"}
+nk13	verdict	v: {"x": at({"email": 1}, email)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk14	verdict	v: {"x": at({"email": 1}, email)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk15	verdict	v: {"x": at({"bytes": 1}, bytes)}	v: {}	{"verdict":"error"}
+nk16	verdict	v: {"x": at({"bytes": 1}, bytes)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk17	verdict	v: {"x": at({"bytes": 1}, bytes)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk18	verdict	v: {"x": pick([{"uuid": 1}], uuid)}	v: {}	{"verdict":"error"}
+nk19	verdict	v: {"x": pick([{"uuid": 1}], uuid)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk20	verdict	v: {"x": pick([{"uuid": 1}], uuid)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk21	verdict	v: {"x": pick([{"uri": 1}], uri)}	v: {}	{"verdict":"error"}
+nk22	verdict	v: {"x": pick([{"uri": 1}], uri)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk23	verdict	v: {"x": pick([{"uri": 1}], uri)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk24	verdict	v: {"x": pick([{"ipv4": 1}], ipv4)}	v: {}	{"verdict":"error"}
+nk25	verdict	v: {"x": pick([{"ipv4": 1}], ipv4)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk26	verdict	v: {"x": pick([{"ipv4": 1}], ipv4)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk27	verdict	v: {"x": pick([{"ipv6": 1}], ipv6)}	v: {}	{"verdict":"error"}
+nk28	verdict	v: {"x": pick([{"ipv6": 1}], ipv6)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk29	verdict	v: {"x": pick([{"ipv6": 1}], ipv6)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk30	verdict	v: {"x": pick([{"email": 1}], email)}	v: {}	{"verdict":"error"}
+nk31	verdict	v: {"x": pick([{"email": 1}], email)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk32	verdict	v: {"x": pick([{"email": 1}], email)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk33	verdict	v: {"x": pick([{"bytes": 1}], bytes)}	v: {}	{"verdict":"error"}
+nk34	verdict	v: {"x": pick([{"bytes": 1}], bytes)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk35	verdict	v: {"x": pick([{"bytes": 1}], bytes)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk36	verdict	v: {"x": sort([{"uuid": 2}, {"uuid": 1}], uuid)}	v: {}	{"verdict":"error"}
+nk37	verdict	v: {"x": sort([{"uuid": 2}, {"uuid": 1}], uuid)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk38	verdict	v: {"x": sort([{"uuid": 2}, {"uuid": 1}], uuid)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk39	verdict	v: {"x": sort([{"uri": 2}, {"uri": 1}], uri)}	v: {}	{"verdict":"error"}
+nk40	verdict	v: {"x": sort([{"uri": 2}, {"uri": 1}], uri)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk41	verdict	v: {"x": sort([{"uri": 2}, {"uri": 1}], uri)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk42	verdict	v: {"x": sort([{"ipv4": 2}, {"ipv4": 1}], ipv4)}	v: {}	{"verdict":"error"}
+nk43	verdict	v: {"x": sort([{"ipv4": 2}, {"ipv4": 1}], ipv4)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk44	verdict	v: {"x": sort([{"ipv4": 2}, {"ipv4": 1}], ipv4)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk45	verdict	v: {"x": sort([{"ipv6": 2}, {"ipv6": 1}], ipv6)}	v: {}	{"verdict":"error"}
+nk46	verdict	v: {"x": sort([{"ipv6": 2}, {"ipv6": 1}], ipv6)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk47	verdict	v: {"x": sort([{"ipv6": 2}, {"ipv6": 1}], ipv6)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk48	verdict	v: {"x": sort([{"email": 2}, {"email": 1}], email)}	v: {}	{"verdict":"error"}
+nk49	verdict	v: {"x": sort([{"email": 2}, {"email": 1}], email)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk50	verdict	v: {"x": sort([{"email": 2}, {"email": 1}], email)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk51	verdict	v: {"x": sort([{"bytes": 2}, {"bytes": 1}], bytes)}	v: {}	{"verdict":"error"}
+nk52	verdict	v: {"x": sort([{"bytes": 2}, {"bytes": 1}], bytes)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk53	verdict	v: {"x": sort([{"bytes": 2}, {"bytes": 1}], bytes)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk54	verdict	v: {"x": inverse(uuid)}	v: {}	{"verdict":"error"}
+nk55	verdict	v: {"x": inverse(uuid)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk56	verdict	v: {"x": inverse(uuid)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk57	verdict	v: {"x": inverse(uri)}	v: {}	{"verdict":"error"}
+nk58	verdict	v: {"x": inverse(uri)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk59	verdict	v: {"x": inverse(uri)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk60	verdict	v: {"x": inverse(ipv4)}	v: {}	{"verdict":"error"}
+nk61	verdict	v: {"x": inverse(ipv4)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk62	verdict	v: {"x": inverse(ipv4)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk63	verdict	v: {"x": inverse(ipv6)}	v: {}	{"verdict":"error"}
+nk64	verdict	v: {"x": inverse(ipv6)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk65	verdict	v: {"x": inverse(ipv6)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk66	verdict	v: {"x": inverse(email)}	v: {}	{"verdict":"error"}
+nk67	verdict	v: {"x": inverse(email)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk68	verdict	v: {"x": inverse(email)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk69	verdict	v: {"x": inverse(bytes)}	v: {}	{"verdict":"error"}
+nk70	verdict	v: {"x": inverse(bytes)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk71	verdict	v: {"x": inverse(bytes)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk72	verdict	v: {"x": esc("a b", uri)}	v: {}	{"verdict":"error"}
+nk73	verdict	v: {"x": esc("a b", uri)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk74	verdict	v: {"x": esc("a b", uri)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk75	verdict	v: {"x": usc("a%20b", uri)}	v: {}	{"verdict":"error"}
+nk76	verdict	v: {"x": usc("a%20b", uri)}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk77	verdict	v: {"x": usc("a%20b", uri)}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk78	verdict	v: {"x": esc("a b", uri())}	v: {}	{"verdict":"error"}
+nk79	verdict	v: {"x": esc("a b", uri())}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk80	verdict	v: {"x": esc("a b", uri())}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk81	verdict	v: {"x": at({"uri": 1}, uri())}	v: {}	{"verdict":"error"}
+nk82	verdict	v: {"x": at({"uri": 1}, uri())}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk83	verdict	v: {"x": at({"uri": 1}, uri())}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk84	verdict	v: at({"uri": 1}, "uri")	v: 1	{"verdict":"valid"}
+nk85	verdict	v: at({"uri": 1}, "uri")	v: 1	{"verdict":"valid","opts":{"noFill":true}}
+nk86	verdict	v: at({"uri": 1}, "uri")	v: 1	{"verdict":"valid","opts":{"partial":true}}
+nk87	verdict	v: pick([{"ipv4": 1}], "ipv4")	v: [1]	{"verdict":"valid"}
+nk88	verdict	v: pick([{"ipv4": 1}], "ipv4")	v: [1]	{"verdict":"valid","opts":{"noFill":true}}
+nk89	verdict	v: pick([{"ipv4": 1}], "ipv4")	v: [1]	{"verdict":"valid","opts":{"partial":true}}
+nk90	verdict	v: sort([{"email": 2}, {"email": 1}], "email")	v: [{"email": 1}, {"email": 2}]	{"verdict":"valid"}
+nk91	verdict	v: sort([{"email": 2}, {"email": 1}], "email")	v: [{"email": 1}, {"email": 2}]	{"verdict":"valid","opts":{"noFill":true}}
+nk92	verdict	v: sort([{"email": 2}, {"email": 1}], "email")	v: [{"email": 1}, {"email": 2}]	{"verdict":"valid","opts":{"partial":true}}
+nk93	verdict	v: {"x": emit([{"p": "x y"}], {"match": {}, "esc": uri, "replace": {"P": .p}, "body": ["P"]})}	v: {}	{"verdict":"error"}
+nk94	verdict	v: {"x": emit([{"p": "x y"}], {"match": {}, "esc": uri, "replace": {"P": .p}, "body": ["P"]})}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk95	verdict	v: {"x": emit([{"p": "x y"}], {"match": {}, "esc": uri, "replace": {"P": .p}, "body": ["P"]})}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk96	verdict	v: {"x": emit([{"p": "x y"}], {"match": {}, "esc": uri(), "replace": {"P": .p}, "body": ["P"]})}	v: {}	{"verdict":"error"}
+nk97	verdict	v: {"x": emit([{"p": "x y"}], {"match": {}, "esc": uri(), "replace": {"P": .p}, "body": ["P"]})}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+nk98	verdict	v: {"x": emit([{"p": "x y"}], {"match": {}, "esc": uri(), "replace": {"P": .p}, "body": ["P"]})}	v: {}	{"verdict":"error","opts":{"partial":true}}
+nk99	verdict	v: esc("a b", "uri")	v: "a%20b"	{"verdict":"valid"}
+nk100	verdict	v: esc("a b", "uri")	v: "a%20b"	{"verdict":"valid","opts":{"noFill":true}}
+nk101	verdict	v: esc("a b", "uri")	v: "a%20b"	{"verdict":"valid","opts":{"partial":true}}
+nk102	verdict	v: usc("a%20b", "uri")	v: "a b"	{"verdict":"valid"}
+nk103	verdict	v: usc("a%20b", "uri")	v: "a b"	{"verdict":"valid","opts":{"noFill":true}}
+nk104	verdict	v: usc("a%20b", "uri")	v: "a b"	{"verdict":"valid","opts":{"partial":true}}
+nk105	verdict	v: emit([{"p": "x y"}], {"match": {}, "esc": "uri", "replace": {"P": .p}, "body": ["P"]})	v: ["x%20y"]	{"verdict":"valid"}
+nk106	verdict	v: emit([{"p": "x y"}], {"match": {}, "esc": "uri", "replace": {"P": .p}, "body": ["P"]})	v: ["x%20y"]	{"verdict":"valid","opts":{"noFill":true}}
+nk107	verdict	v: emit([{"p": "x y"}], {"match": {}, "esc": "uri", "replace": {"P": .p}, "body": ["P"]})	v: ["x%20y"]	{"verdict":"valid","opts":{"partial":true}}
