@@ -875,7 +875,12 @@ export function vet(
   const unified: any = aontu.unify(pair, undefined, ctx)
 
   const seen = new Set<any>()
-  const nils: any[] = collectNils(unified, seen)
+  // A copy a reference took of an elision evaluation raised is that refusal again.
+  const elisionAt = (n: any): string => n.declaredAt + '\u0000' + n.site.row + '\u0000' + n.site.col
+  const raisedAt = new Set(ctx.err.map(elisionAt))
+  const again = (n: any): boolean => 'elided_value' === n.why && undefined !== n.declaredAt &&
+    !ctx.err.includes(n) && raisedAt.has(elisionAt(n))
+  const nils: any[] = collectNils(unified, seen).filter((n) => !again(n))
   for (const err of ctx.err) {
     if (true === err?.isNil && '|:trial-nil' !== err.why && !seen.has(err)) {
       seen.add(err)
@@ -892,7 +897,7 @@ export function vet(
   genCtx.root = unified
   genCtx.probe = null != at
   const generated = genPlain(unified, genCtx)
-  for (const err of genCtx.err) {
+  for (const err of genCtx.err.filter((e: any) => !again(e))) {
     materialise(err, genCtx)
     findings.push(pointed(findingOf(err, prov), err.path))
   }
