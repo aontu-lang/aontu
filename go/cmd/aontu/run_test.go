@@ -399,6 +399,42 @@ func TestRunBytesExtFlag(t *testing.T) {
 	}
 }
 
+// In the entry's own package its declaration reads first, and a flag
+// adds only an extension the declaration does not name.
+func TestRunTheEntrysPackageReadsItsListsThenTheFlags(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"pkg.aontu": "pkg: { path: \"corp.example/own\", text_ext: [\"md\"]," +
+			" bytes_ext: [\"png\"] }\n",
+		"doc.md":   "# d\n",
+		"logo.png": "\x89PNG",
+		"q.sql":    "select 1;\n",
+		"seal.bin": "hi",
+		"main.aontu": "doc: @\"./doc.md\"\nlogo: @\"./logo.png\"\n" +
+			"q: @\"./q.sql\"\nseal: @\"./seal.bin\"\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entry := filepath.Join(dir, "main.aontu")
+
+	var out, errw bytes.Buffer
+	if code := run([]string{"--text-ext", "png,sql", "--bytes-ext", "md,bin", "-c", entry},
+		nil, &out, &errw, true); 0 != code || out.String() !=
+		`{"doc":"# d\n","logo":bytes("iVBORw=="),"q":"select 1;\n","seal":bytes("aGk=")}`+"\n" {
+		t.Fatalf("flags: %d %q %q", code, out.String(), errw.String())
+	}
+
+	out.Reset()
+	errw.Reset()
+	if code := run([]string{"-c", entry}, nil, &out, &errw, true); 1 != code ||
+		!strings.Contains(out.String()+errw.String(),
+			"include not readable: ./q.sql (extension: .sql)") {
+		t.Fatalf("no flags: %d %q %q", code, out.String(), errw.String())
+	}
+}
+
 // evalReportOf drives the bare command in json mode and reads the
 // envelope back, so the assertions are about the SHAPE rather than
 // about a formatting of it.

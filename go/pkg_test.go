@@ -722,6 +722,7 @@ func TestPkgManifestCarriesTheDeclaredExtensions(t *testing.T) {
 	for lists, why := range map[string]string{
 		`, text_ext: ["md"], bytes_ext: ["md"]`: "pkg.bytes_ext (md is in pkg.text_ext too)",
 		`, bytes_ext: "png"`:                    "pkg.bytes_ext (not a list of extensions)",
+		`, bytes_ext: [1]`:                      "pkg.bytes_ext (not a list of extensions)",
 		`, text_ext: ["a b"]`:                   "pkg.text_ext (not a list of extensions)",
 	} {
 		bad := PkgManifestOf(declares(lists), "", nil)

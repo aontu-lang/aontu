@@ -275,9 +275,6 @@ func specDir(spec multisource.PathSpec) string {
 // and as bytes (ruling 138): a package file's lists, for that package's
 // own files, and the flags, outside any package but the entry's.
 func widening(sink *trustSink, dir, full string) PackageReads {
-	if nil == sink {
-		return PackageReads{}
-	}
 	flags := PackageReads{Text: sink.textExt, Bytes: sink.bytesExt}
 	pkg := ""
 	if nil == sink.mem && !sink.packageFile {

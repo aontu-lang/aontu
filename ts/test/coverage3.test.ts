@@ -1206,6 +1206,40 @@ describe('coverage3-process', () => {
     Fs.rmSync(dir, { recursive: true, force: true })
   })
 
+  // In the entry's own package its declaration reads first, and a flag
+  // adds only an extension the declaration does not name.
+  test('cli-the-entrys-package-reads-its-lists-then-the-flags', () => {
+    const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-cov3-own-'))
+    Fs.writeFileSync(Path.join(dir, 'pkg.aontu'),
+      'pkg: { path: "corp.example/own", text_ext: ["md"], bytes_ext: ["png"] }\n')
+    Fs.writeFileSync(Path.join(dir, 'doc.md'), '# d\n')
+    Fs.writeFileSync(Path.join(dir, 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]))
+    Fs.writeFileSync(Path.join(dir, 'q.sql'), 'select 1;\n')
+    Fs.writeFileSync(Path.join(dir, 'seal.bin'), 'hi')
+    const file = Path.join(dir, 'main.aontu')
+    Fs.writeFileSync(file,
+      'doc: @"./doc.md"\nlogo: @"./logo.png"\nq: @"./q.sql"\nseal: @"./seal.bin"\n')
+    const run = (args: string[]) => {
+      let code: any
+      const r = capture(() => {
+        cliMain(['node', 'cli', ...args])
+        code = process.exitCode
+      })
+      return { ...r, code }
+    }
+
+    const flags = run(['--text-ext', 'png,sql', '--bytes-ext', 'md,bin', '-c', file])
+    Assert.equal(flags.out,
+      '{"doc":"# d\\n","logo":bytes("iVBORw=="),"q":"select 1;\\n","seal":bytes("aGk=")}\n')
+    Assert.equal(flags.code, 0)
+
+    const bare = run(['-c', file])
+    Assert.match(bare.out + bare.err, /include not readable: \.\/q\.sql \(extension: \.sql\)/)
+    Assert.equal(bare.code, 1)
+
+    Fs.rmSync(dir, { recursive: true, force: true })
+  })
+
   test('cli-file-error-path', () => {
     const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-cov3-'))
     const file = Path.join(dir, 'bad.aontu')

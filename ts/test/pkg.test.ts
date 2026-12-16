@@ -1118,6 +1118,7 @@ describe('pkg-tool', () => {
     for (const [lists, why] of [
       [', text_ext: ["md"], bytes_ext: ["md"]', 'pkg.bytes_ext (md is in pkg.text_ext too)'],
       [', bytes_ext: "png"', 'pkg.bytes_ext (not a list of extensions)'],
+      [', bytes_ext: [1]', 'pkg.bytes_ext (not a list of extensions)'],
       [', text_ext: ["a b"]', 'pkg.text_ext (not a list of extensions)'],
     ]) {
       const bad = manifestOf(declares(lists))
