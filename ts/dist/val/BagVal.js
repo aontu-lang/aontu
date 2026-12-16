@@ -112,7 +112,7 @@ class BagVal extends FeatureVal_1.FeatureVal {
                 child = child.clone(ctx, { path: at });
                 (0, Val_1.repathInstance)(child, at);
             }
-            if ((child.mark.type || child.mark.hide) && true !== ctx?.probe) {
+            if ((child.mark.type || child.mark.hide || (0, Val_1.pendingMarkWrapper)(child)) && true !== ctx?.probe) {
                 continue;
             }
             // An alias declaration contributes no field, and unlike a marked

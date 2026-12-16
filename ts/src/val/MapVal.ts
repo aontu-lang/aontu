@@ -30,13 +30,13 @@ import { makeNilErr, AontuError } from '../err'
 import {
   top
 } from './top'
-import { pendingMarkWrapper, dropPendingMarkWrappers } from './RefVal'
+import { dropPendingMarkWrappers } from './RefVal'
 
 
 import { ConjunctVal, sealsMade, templateCopy, unmarkedTemplate } from './ConjunctVal'
 import { NilVal } from './NilVal'
 import { BagVal, keyTable, templateDeclares, templateKey, undecided } from './BagVal'
-import { repathInstance, spreadId } from './Val'
+import { pendingMarkWrapper, repathInstance, spreadId } from './Val'
 import { cmpCodePoint } from '../keyorder'
 import { bare } from '../rider'
 import { declaredName, EXPORT_DECL_NAME } from '../aliasname'

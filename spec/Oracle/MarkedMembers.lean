@@ -1,6 +1,7 @@
 import Oracle.Base
 
-/-! The oracle's cases for a member's marked fields, handed to a template. -/
+/-! The oracle's cases for a member's marked fields, handed to a template,
+and for a marked member still waiting on a call. -/
 
 open Aontu
 open Case
@@ -74,3 +75,45 @@ def markedMemberRows : IO Unit := do
   IO.println "# marked and a meet reaching it, through pack with a key and without, each,"
   IO.println "# apply, emit and a filter's source."
   pathRows "mk" (markedMemberCases ++ markedFilterCases)
+
+/-- A member a mark leaves out is left out while its value still waits on
+a call (ruling 149), as it's left out once the call is made: a `match`
+and a sum, through `hide()` and `type()`, beneath the mark, in a hidden
+member inside a map, met with a map, with data, and as a list's element,
+alone and beside one that's written. A member no mark holds still
+waits, and so does a path that copies the hidden member to a place
+that's written, while a call that errs still errs, and one the document
+settles is read. The checker decides no `match` on a path, so these
+cases carry no theorem. -/
+def pendingMarkCases : List (Decls × Val × Data) :=
+  let mt : Val := .select (rel 1 ["k"]) [(int 1, int 2)] (some (int 3))
+  let tb : Val := m [("k", .integer), ("m", mt)]
+  let my : Val := .select (p ["y"]) [(int 1, int 2)] (some (int 3))
+  let hy : String × Val := ("y", hide .integer)
+  [([], m [("t", hide tb), ("x", int 1)], dm []),
+    ([], m [("t", hide tb), ("x", int 1)], dm [("x", j 1)]),
+    ([], m [("t", hide (m [("k", .integer), ("m", .call .plus [rel 1 ["k"], int 1])])), ("x", int 1)], dm []),
+    ([], m [("t", type tb), ("x", int 1)], dm []),
+    ([], m [("t", hide (m [("u", tb)])), ("x", int 1)], dm []),
+    ([], m [("t", m [("u", hide tb), ("v", int 1)]), ("x", int 1)], dm []),
+    ([], m [("t", .meet (hide tb) (m [("z", int 1)])), ("x", int 1)], dm []),
+    ([], m [("t", hide (m [("k", int 1), ("m", mt)])), ("x", p ["t", "m"])], dm []),
+    ([], m [("t", tb), ("x", int 1)], dm []),
+    ([], m [("t", hide tb), ("x", p ["t"])], dm []),
+    ([], m [("t", hide (m [("k", .string), ("m", c .upper [rel 1 ["k"]])])), ("x", int 1)], dm []),
+    ([], m [("a", lst [hide my]), hy], dm []),
+    ([], m [("a", lst [hide (m [("k", .integer), ("m", my)])]), hy], dm []),
+    ([], m [("a", lst [type my, int 2]), hy], dm []),
+    ([], m [("a", lst [hide (.call .plus [p ["y"], int 1])]), hy], dm []),
+    ([], m [("a", lst [hide my, int 5]), hy], dm []),
+    ([], m [("a", lst [my]), hy], dm []),
+    ([], m [("a", lst [hide my]), ("y", int 1)], dm [])]
+
+/-- The rows of a marked member still waiting on a call, numbered from pm0, in `oracle paths`. -/
+def pendingMarkRows : IO Unit := do
+  IO.println "# A member hide() or type() leaves out is left out while its value still"
+  IO.println "# waits on a call (ruling 149), in rows pm0 on: a match and a sum, beneath"
+  IO.println "# the mark, inside a map, met with a map, with data and as a list's element,"
+  IO.println "# beside a member no mark holds, a copy of the member, a call that errs and"
+  IO.println "# one the document settles."
+  pathRows "pm" pendingMarkCases

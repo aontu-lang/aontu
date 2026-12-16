@@ -126,6 +126,7 @@ declare abstract class Val {
 declare function landing(ref: any, to: any[]): string[] | undefined;
 declare function repathInstance(v: any, path: string[]): void;
 declare function spreadId(cj: any): number;
+export declare function pendingMarkWrapper(v: any): boolean;
 declare function empty(o: any): boolean;
 export type { EmitOrigin, ValMark, ValSpec, };
 export { spreadId, Val, DONE, SPREAD, EMPTY_ERR, empty, landing, repathInstance, };

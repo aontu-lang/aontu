@@ -40,7 +40,7 @@ function snapshotRefSpread(cj, ctx) {
         // so a type-wrapped ref behaves like a plain-map ref spread.
         if (tgt && tgt.isTypeFunc)
             tgt = tgt.peg?.[0];
-        if (tgt && (0, RefVal_1.pendingMarkWrapper)(tgt)) {
+        if (tgt && (0, Val_1.pendingMarkWrapper)(tgt)) {
             return undefined;
         }
         // Only snapshot a found, path-dependent target. If the target is not

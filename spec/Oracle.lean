@@ -84,6 +84,7 @@ compiled form stays shallow. -/
 def pathRowsMid : IO Unit := do
   atMaybeRows
   markedMemberRows
+  pendingMarkRows
   packKeyPathRows
   atRefusedKeyRows
   quotedSegmentRows

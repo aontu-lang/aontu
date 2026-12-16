@@ -345,8 +345,8 @@ went otherwise than recommended. All five are built.
 
 Building rulings 122 to 134 left thirteen questions. Each was ruled on
 2026-12-10 as recommended, and each is in the plan's §7 as rulings 139
-to 151. Rulings 148, 150 and 151 are built, and the list clause of
-ruling 146 with 148; the other ten wait.
+to 151. Rulings 148 to 151 are built, and the list clause of ruling
+146 with 148; the other nine wait.
 
 | Question | Ruled | Who moves |
 |---|---|---|
@@ -360,7 +360,7 @@ ruling 146 with 148; the other ten wait.
 | #1195, a spread that is a bare path or a name, in a `match` result not taken | held to ruling 107; a list's bare spread read as a map's; an undeclared name refused wherever it's written | both engines; the list's bare spread built with ruling 148 |
 | #1204, `+` over two maps: `x: {a: 1} + {d: 2}` | no sum, and a path into it is the schema's error | both engines, for the path |
 | #1220, a relative path as a list's template: `a: [&: .x]` | the schema's error, as a map's is | both engines: built, as `ListVal` looking a template that is a path up where it's written, as `MapVal` does, with the rows from `sp165` on of `def-path.tsv` |
-| #1197, a hidden member holding a call still to be made | valid: it's left out, as a kind is | both engines |
+| #1197, a hidden member holding a call still to be made | valid: it's left out, as a kind is | both engines: built, as `pendingMarkWrapper` leaving out of the output a member whose `type()` or `hide()` still waits on its argument, with the rows from `pm0` on of `def-path.tsv`; building it found #1245, where both engines leave a copy of such a member waiting after its meet settles the call, and #1246, a relative path inside a list's marked element, which needs a ruling |
 | #1225, `vet --at ''` | no anchor, as Go has it | TypeScript: built, as `vet` reading an empty `at` as none, with the rows from `vet-at-empty-is-no-anchor` on of `vet.tsv` |
 | #1191, an anchor inside a disjunction, in `view` | the anchor reaches through a choice; `view doc` and `view treemap` keep a choice as one leaf | both engines: built, as `viewAnchor`, with the rows from `doc-at-through-a-default` on of `view.tsv` |
 

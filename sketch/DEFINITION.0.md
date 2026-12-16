@@ -5152,7 +5152,14 @@ until the phase that encodes it lands.
    in both engines, where a kind under `hide()` holds nothing back in
    all three. **Ruled 2026-12-10 (the project's owner): valid.** A call
    under `hide()` still to be made is left out, as a kind is. Both
-   engines move.
+   engines move. **Built 2026-12-16**: `BagVal.gen` in
+   `ts/src/val/BagVal.ts`, and `MapVal.Gen` and `ListVal.Gen` in `go/`,
+   leave out a member that `pendingMarkWrapper` finds a `type()` or
+   `hide()` still waiting on its argument, as they leave out a marked
+   one, in a map and in a list alike. The rows from `pm0` on of
+   `test/spec/def-path.tsv` hold it, from `pendingMarkCases` in
+   `spec/Oracle/MarkedMembers.lean`, which carry no theorem, since the
+   checker decides no `match` on a path.
 
 150. **An empty anchor for `vet`.** Raised by #1225 while building
    ruling 130. `aontu vet --at ''` anchors at the root in TypeScript, as

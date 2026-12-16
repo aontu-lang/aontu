@@ -6652,6 +6652,24 @@ a: copy($.x)
 {"a":{"y":1}}
 ```
 
+Generation leaves out a marked member even while its value still waits
+on a call that nothing settles, such as a `match` on a field the data
+never gives, as it would once the call resolves, and it leaves out a
+list's marked element the same way:
+
+```aontu
+t: hide({ k:integer m:match(.k, 1, 2, 3) })
+x: 1
+```
+
+```json
+{"x":1}
+```
+
+A member no mark holds still waits, and so does a copy of the marked
+member that the output holds, so `x: $.t` in place of `x: 1` is
+`incomplete`.
+
 A meet carries the marks of both its sides, whichever side's value it
 answers, so a mark met with `any` marks the value it meets:
 
