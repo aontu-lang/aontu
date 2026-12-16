@@ -1,0 +1,195 @@
+# The scalar type `ipv6`: an IPv6 address in RFC 4291's text form
+# (section 2.2), as RFC 3986 section 3.2.2 writes it: eight groups of
+# hex digits, `::` for a run of zero groups, an IPv4 address in place of
+# the last two, and no zone. It is read by grammar/format/ipv6.abnf. The
+# call is the literal: `ipv6(...)` makes a value of the kind `ipv6`,
+# which canon writes back as the call, and text the grammar refuses is
+# `scalar_text` at the call. The bare word `ipv6`, and `ipv6()`, is the
+# kind, in every file whatever version it states; no string becomes one
+# by a meet, and a string in data is checked with `format("ipv6")`,
+# which reads the same grammar. A format, a pattern, a length and a call
+# on text refuse a value, which is no text, though `+` and `join` write
+# it as its text.
+#
+# An address is its 128 bits, and canon writes RFC 5952's text: hex
+# digits in lower case with no leading zero, the longest run of two or
+# more zero groups as `::` (the first of two as long), and, for an
+# IPv4-mapped address (`::ffff:0:0/96`, section 5), the last two groups
+# as a dotted quad; any other embedded IPv4 address is written in hex.
+# Two are equal when they are one address, and the bounds, `sort`,
+# `least` and `greatest` order them as 128-bit numbers. The kind meets
+# no other scalar type's kind, nor `string`: an IPv4-mapped address is
+# not the IPv4 address it maps. A value generates as its canonical text,
+# and takes no output option but `custom` (ruling 128).
+#
+# Every expectation is the answer both engines gave, and agreed on, over
+# these rows (AGENTS.md).
+#
+# Columns: name<TAB>mode<TAB>src<TAB>expect, and for vet, describe,
+# query and subsume: name<TAB>mode<TAB>src<TAB>second<TAB>expect
+
+# --- The call ----------------------------------------------------------
+call	gens	v: ipv6("2001:db8::1")	{"v":"2001:db8::1"}
+call-canon	canon	v: ipv6("2001:db8::1")	{"v":ipv6("2001:db8::1")}
+call-zeros-compressed	canon	v: ipv6("2001:0DB8:0000:0000:0000:0000:0000:0001")	{"v":ipv6("2001:db8::1")}
+call-longest-run	canon	v: ipv6("2001:db8:0:0:1:0:0:0")	{"v":ipv6("2001:db8:0:0:1::")}
+call-first-of-two-runs	canon	v: ipv6("2001:db8:0:0:1:0:0:1")	{"v":ipv6("2001:db8::1:0:0:1")}
+call-one-zero-group-kept	canon	v: ipv6("2001:db8:0:1:1:1:1:1")	{"v":ipv6("2001:db8:0:1:1:1:1:1")}
+call-unspecified	canon	v: ipv6("0:0:0:0:0:0:0:0")	{"v":ipv6("::")}
+call-loopback	canon	v: ipv6("0:0:0:0:0:0:0:1")	{"v":ipv6("::1")}
+call-mapped-as-dotted-quad	canon	v: ipv6("::FFFF:C000:0201")	{"v":ipv6("::ffff:192.0.2.1")}
+call-mapped-kept	canon	v: ipv6("::ffff:192.0.2.1")	{"v":ipv6("::ffff:192.0.2.1")}
+call-compatible-in-hex	canon	v: ipv6("::192.0.2.1")	{"v":ipv6("::c000:201")}
+call-embedded-in-hex	canon	v: ipv6("64:ff9b::192.0.2.1")	{"v":ipv6("64:ff9b::c000:201")}
+call-computed	gens	t: "2001:db8", v: ipv6($.t + "::1")	{"t":"2001:db8","v":"2001:db8::1"}
+call-of-a-ipv6	canon	v: ipv6(ipv6("2001:db8::1"))	{"v":ipv6("2001:db8::1")}
+call-copied	gens	t: "2001:db8::1", x: {v: ipv6($.t)}, y: $.x	{"t":"2001:db8::1","x":{"v":"2001:db8::1"},"y":{"v":"2001:db8::1"}}
+call-waits-for-its-argument	gens	v: ipv6($.t), t: $.a + "::1", a: "2001:db8"	{"a":"2001:db8","t":"2001:db8::1","v":"2001:db8::1"}
+call-reads-a-default	gens	v: ipv6(*"2001:db8::1")	{"v":"2001:db8::1"}
+
+# --- Refused text ------------------------------------------------------
+refuse-zone	errc	v: ipv6("fe80::1%eth0")	scalar_text
+refuse-zone-message	err	v: ipv6("fe80::1%eth0")	character 8, %x25, is not admitted.
+refuse-two-gaps	errc	v: ipv6("2001::db8::1")	scalar_text
+refuse-two-gaps-message	err	v: ipv6("2001::db8::1")	character 11, %x3A, is not admitted.
+refuse-long-group	errc	v: ipv6("2001:db8::12345")	scalar_text
+refuse-nine-groups	errc	v: ipv6("1:2:3:4:5:6:7:8:9")	scalar_text
+refuse-seven-groups	errc	v: ipv6("1:2:3:4:5:6:7")	scalar_text
+refuse-seven-groups-message	err	v: ipv6("1:2:3:4:5:6:7")	the text ends too soon.
+refuse-leading-zero-octet	errc	v: ipv6("::ffff:192.0.2.01")	scalar_text
+refuse-brackets	errc	v: ipv6("[2001:db8::1]")	scalar_text
+refuse-empty	errc	v: ipv6("")	scalar_text
+refuse-empty-message	err	v: ipv6("")	the text ends too soon.
+refuse-space	errc	v: ipv6(" 2001:db8::1")	scalar_text
+refuse-computed	errc	t: "2001:db8", v: ipv6($.t)	scalar_text
+refuse-number	errc	v: ipv6(1)	func_arg
+refuse-boolean	errc	v: ipv6(true)	func_arg
+refuse-another-type	errc	v: ipv6(ipv4("192.0.2.1"))	func_arg
+refuse-constraint-argument	errc	v: ipv6(min(1))	invalid-arg
+refuse-disjunct-argument	errc	v: ipv6("2001:db8::1" | "2001:db8::2")	invalid-arg
+refuse-conflicted-argument	errc	v: ipv6("2001:db8::1" & "2001:db8::2")	scalar_value
+refuse-two	errc	v: ipv6("2001:db8::1", "2001:db8::2")	func_arity
+refuse-message-hint	err	v: ipv6("fe80::1%eth0")	This text is not an ipv6, so the call cannot make one:
+
+# --- The kind ----------------------------------------------------------
+kind-bare	canon	v: ipv6	{"v":ipv6}
+kind-call-empty	canon	v: ipv6()	{"v":ipv6}
+kind-incomplete	errc	v: ipv6	mapval_no_gen
+kind-meets-value	gens	v: ipv6 & ipv6("2001:db8::1")	{"v":"2001:db8::1"}
+kind-meets-value-canon	canon	v: ipv6 & ipv6("2001:db8::1")	{"v":ipv6("2001:db8::1")}
+kind-call-empty-meets-value	gens	v: ipv6() & ipv6("2001:db8::1")	{"v":"2001:db8::1"}
+kind-meets-kind	canon	v: ipv6 & ipv6()	{"v":ipv6}
+kind-in-an-older-file	gens	%aontu = { version: "0.1" }\nv: ipv6 & ipv6("2001:db8::1")	{"v":"2001:db8::1"}
+key-named-ipv6	gens	ipv6: 1, v: $.ipv6	{"ipv6":1,"v":1}
+string-named-ipv6	gens	v: "ipv6"	{"v":"ipv6"}
+kind-not-string	errc	v: ipv6 & string	scalar-type
+kind-not-path	errc	v: ipv6 & path	scalar-type
+kind-not-number	errc	v: ipv6 & 1	no_scalar_unify
+kind-not-semver	errc	v: ipv6 & semver	scalar-type
+kind-not-date	errc	v: ipv6 & date	scalar-type
+kind-not-time	errc	v: ipv6 & time	scalar-type
+kind-not-datetime	errc	v: ipv6 & datetime	scalar-type
+kind-not-duration	errc	v: ipv6 & duration	scalar-type
+kind-not-uuid	errc	v: ipv6 & uuid	scalar-type
+kind-not-uri	errc	v: ipv6 & uri	scalar-type
+kind-not-ipv4	errc	v: ipv6 & ipv4	scalar-type
+kind-not-email	errc	v: ipv6 & email	scalar-type
+value-not-ipv4	errc	v: ipv6("2001:db8::1") & ipv4("192.0.2.1")	scalar_kind
+value-not-the-ipv4-it-maps	errc	v: ipv6("::ffff:192.0.2.1") & ipv4("192.0.2.1")	scalar_kind
+kind-default	gens	v: *ipv6("2001:db8::1") | ipv6	{"v":"2001:db8::1"}
+kind-disjunct	gens	v: (ipv6 | number) & ipv6("2001:db8::1")	{"v":"2001:db8::1"}
+kind-and-a-check-canon	canon	v: ipv6 & must(min(ipv6("2001:db8::1")), "m")	{"v":ipv6&must(min(ipv6("2001:db8::1")),"m")}
+kind-has-no-members	errc	v: ipv6 & unique()	constraint
+kind-has-no-length	errc	v: ipv6 & len(3)	constraint
+bound-has-no-members	errc	v: min(ipv6("2001:db8::1")) & unique()	constraint
+bound-has-no-length	errc	v: min(ipv6("2001:db8::1")) & len(2)	constraint
+
+# --- No string becomes one ---------------------------------------------
+string-meets-kind	errc	v: ipv6 & "2001:db8::1"	no_scalar_unify
+string-meets-kind-reversed	errc	v: "2001:db8::1" & ipv6	no_scalar_unify
+string-meets-value	errc	v: ipv6("2001:db8::1") & "2001:db8::1"	scalar_kind
+string-kind-meets-value	errc	v: string & ipv6("2001:db8::1")	no_scalar_unify
+format-checks-a-string	gens	v: "::ffff:192.0.2.1" & format("ipv6")	{"v":"::ffff:192.0.2.1"}
+format-refuses-a-string	errc	v: "fe80::1%eth0" & format("ipv6")	parse_failed
+format-bare-word-is-the-kind	errc	v: "2001:db8::1" & format(ipv6)	name_kind
+format-refuses-a-value	errc	v: ipv6("2001:db8::1") & format("ipv6")	constraint
+text-pattern-refuses-a-value	errc	v: ipv6("2001:db8::1") & re("^")	constraint
+text-length-refuses-a-value	errc	v: ipv6("2001:db8::1") & len(11)	constraint
+text-call-refuses-a-value	errc	v: upper(ipv6("2001:db8::1"))	func_arg
+text-separator-refuses-a-value	errc	v: join(["a", "b"], ipv6("2001:db8::1"))	func_arg
+
+# --- Equality and order ------------------------------------------------
+equal-meets	gens	v: ipv6("2001:db8::1") & ipv6("2001:db8::1")	{"v":"2001:db8::1"}
+equal-by-canonical-text	gens	v: ipv6("2001:DB8:0:0:0:0:0:1") & ipv6("2001:db8::1")	{"v":"2001:db8::1"}
+equal-mapped	gens	v: ipv6("::ffff:c000:201") & ipv6("::ffff:192.0.2.1")	{"v":"::ffff:192.0.2.1"}
+unequal	errc	v: ipv6("2001:db8::1") & ipv6("2001:db8::2")	scalar_value
+bound-by-value	gens	v: ipv6("1::") & above(ipv6("::ffff:255.255.255.255"))	{"v":"1::"}
+bound-by-value-not-text	gens	v: ipv6("::10") & above(ipv6("::9"))	{"v":"::10"}
+bound-by-value-refused	errc	v: ipv6("::9") & min(ipv6("::10"))	constraint
+bound-range	gens	v: ipv6("2001:db8::2") & min(ipv6("2001:db8::1")) & below(ipv6("fe80::1"))	{"v":"2001:db8::2"}
+bound-range-refused	errc	v: ipv6("fe80::1") & min(ipv6("2001:db8::1")) & below(ipv6("fe80::1"))	constraint
+bound-range-canon	canon	v: ipv6 & below(ipv6("fe80::1")) & min(ipv6("2001:db8::1"))	{"v":min(ipv6("2001:db8::1"))&below(ipv6("fe80::1"))}
+bound-tighter-kept	canon	v: min(ipv6("2001:db8::1")) & min(ipv6("2001:db8::2"))	{"v":min(ipv6("2001:db8::2"))}
+bound-max-tighter-kept	canon	v: max(ipv6("2001:db8::2")) & max(ipv6("2001:db8::1"))	{"v":max(ipv6("2001:db8::1"))}
+bound-empty-range	errc	v: ipv6 & min(ipv6("2001:db8::2")) & max(ipv6("2001:db8::1"))	constraint
+bound-string-refuses-ipv6	errc	v: ipv6("2001:db8::2") & min("2001:db8::1")	constraint
+bound-ipv6-refuses-string	errc	v: "2001:db8::2" & min(ipv6("2001:db8::1"))	constraint
+bound-ipv6-refuses-number	errc	v: 2 & min(ipv6("2001:db8::1"))	constraint
+bound-number-refuses-ipv6	errc	v: ipv6("2001:db8::1") & min(1)	constraint
+bound-ipv6-refuses-ipv4	errc	v: ipv4("192.0.2.1") & min(ipv6("2001:db8::1"))	constraint
+bound-mixed-refused	errc	v: min(ipv6("2001:db8::1")) & max(2)	constraint
+neq-excludes	errc	v: ipv6("2001:db8::1") & neq(ipv6("2001:db8::1"))	constraint
+neq-admits	gens	v: ipv6("2001:db8::2") & neq(ipv6("2001:db8::1"))	{"v":"2001:db8::2"}
+sort	gens	v: sort([ipv6("fe80::1"), ipv6("::1"), ipv6("2001:db8::1"), ipv6("::"), ipv6("::ffff:192.0.2.1"), ipv6("1::")])	{"v":["::","::1","::ffff:192.0.2.1","1::","2001:db8::1","fe80::1"]}
+sort-desc	gens	v: sort([ipv6("2001:db8::1"), ipv6("2001:db8::2")], "", desc)	{"v":["2001:db8::2","2001:db8::1"]}
+sort-mixed-refused	errc	v: sort([ipv6("2001:db8::1"), "2001:db8::1"])	sort_domain
+sort-another-type-refused	errc	v: sort([ipv6("2001:db8::1"), ipv4("192.0.2.1")])	sort_domain
+least-greatest	gens	low: least([ipv6("2001:db8::2"), ipv6("2001:db8::1")]), top: greatest([ipv6("2001:db8::1"), ipv6("2001:db8::2")])	{"low":"2001:db8::1","top":"2001:db8::2"}
+greatest-mixed-refused	errc	top: greatest([ipv6("2001:db8::1"), 2])	invalid-arg
+greatest-map-refused	errc	top: greatest([ipv6("2001:db8::1"), {a: 1}])	invalid-arg
+
+# --- Generation --------------------------------------------------------
+gen-json	gens	v: [ipv6("2001:db8::1"), ipv6("2001:db8::2")]	{"v":["2001:db8::1","2001:db8::2"]}
+gen-join	gens	v: join([ipv6("2001:db8::1"), ipv6("2001:db8::2")], ",")	{"v":"2001:db8::1,2001:db8::2"}
+gen-plus	gens	v: "at " + ipv6("2001:db8::1")	{"v":"at 2001:db8::1"}
+gen-yaml-body	gens	o: emit([{v: ipv6("2001:db8::1")}], {match: {v: ipv6}, replace: {V: .v}, body: ["ipv6: V"]})	{"o":["ipv6: 2001:db8::1"]}
+gen-toml-body	gens	o: emit([{v: ipv6("2001:db8::1")}], {match: {v: ipv6}, replace: {V: .v}, body: ["ipv6 = 'V'"]})	{"o":["ipv6 = '2001:db8::1'"]}
+# A scalar type takes no output option but `custom` (ruling 128), so a
+# value writes its canonical text.
+gen-case	errc	v: ipv6("2001:db8::1") & gen({case: "upper"})	gen_option
+gen-custom	gens	v: ipv6("2001:db8::1") & gen({custom: upper(_)})	{"v":"2001:DB8::1"}
+gen-option-of-a-path	errc	v: ipv6("2001:db8::1") & gen({form: "key"})	gen_option
+gen-kind-case	errc	v: ipv6 & gen({case: "upper"})	gen_option
+gen-kind-custom	gens	v: ipv6 & gen({custom: upper(_)}), v: ipv6("2001:db8::1")	{"v":"2001:DB8::1"}
+gen-kind-option-of-a-path	errc	v: ipv6 & gen({form: "key"})	gen_option
+gen-bound-case	errc	v: min(ipv6("2001:db8::1")) & gen({case: "upper"}), v: ipv6("2001:db8::2")	gen_option
+gen-bound-custom	gens	v: min(ipv6("2001:db8::1")) & gen({custom: upper(_)}), v: ipv6("2001:db8::2")	{"v":"2001:DB8::2"}
+gen-bound-option-of-a-number	errc	v: min(ipv6("2001:db8::1")) & gen({significant: 2}), v: ipv6("2001:db8::2")	gen_option
+
+# --- Canon, format, vet, export ----------------------------------------
+fmt-call	fmt	v:ipv6("2001:db8::1")	v: ipv6("2001:db8::1")\n
+fmt-kind	fmt	v:ipv6&min(ipv6("2001:db8::1"))	v: ipv6 & min(ipv6("2001:db8::1"))\n
+vet-string-refused	vet	v: ipv6	{"v": "2001:db8::1"}	{"findings":[{"class":"conflict","code":"no_scalar_unify","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":7,"file":"data","len":13,"role":"data","row":1,"src":"\\"2001:db8::1\\"","value":"\\"2001:db8::1\\""},{"col":4,"file":"schema","len":4,"role":"schema","row":1,"src":"ipv6","value":"ipv6"}]}],"truncated":false,"verdict":"invalid"}
+vet-format	vet	v: format("ipv6")	{"v": "::ffff:192.0.2.1"}	{"findings":[],"truncated":false,"verdict":"valid"}
+vet-format-refused	vet	v: format("ipv6")	{"v": "fe80::1%eth0"}	{"findings":[{"class":"conflict","code":"parse_failed","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":7,"file":"data","len":14,"role":"data","row":1,"src":"\\"fe80::1%eth0\\"","value":"\\"fe80::1%eth0\\""},{"col":4,"file":"schema","len":6,"role":"schema","row":1,"src":"format","value":"format(\\"ipv6\\")"}]}],"truncated":false,"verdict":"invalid"}
+vet-value	vet	v: ipv6("2001:db8::1")	{}	{"findings":[],"truncated":false,"verdict":"valid"}
+jsonschema-kind	jsonschema	v: ipv6	{"lossy":[{"construct":"ipv6","path":"$.v","reason":"an ipv6 admits only ipv6 values, but JSON Schema has no ipv6 type; the schema says \\"string\\" in the format \\"ipv6\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"ipv6","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-value	jsonschema	v: ipv6("2001:db8::1")	{"lossy":[],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"const":"2001:db8::1","type":"string"}},"required":["v"],"type":"object"},"verdict":"ok"}
+jsonschema-bound	jsonschema	v: ipv6 & min(ipv6("2001:db8::1"))	{"lossy":[{"construct":"ipv6","path":"$.v","reason":"an ipv6 admits only ipv6 values, but JSON Schema has no ipv6 type; the schema says \\"string\\" in the format \\"ipv6\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"},{"construct":"min","path":"$.v","reason":"JSON Schema has no keyword for a bound on an ipv6 (minimum and maximum take numbers only), so this bound is DROPPED and the schema admits strings outside it"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"ipv6","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-range	jsonschema	v: ipv6 & min(ipv6("2001:db8::1")) & below(ipv6("fe80::1"))	{"lossy":[{"construct":"ipv6","path":"$.v","reason":"an ipv6 admits only ipv6 values, but JSON Schema has no ipv6 type; the schema says \\"string\\" in the format \\"ipv6\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"},{"construct":"min","path":"$.v","reason":"JSON Schema has no keyword for a bound on an ipv6 (minimum and maximum take numbers only), so this bound is DROPPED and the schema admits strings outside it"},{"construct":"below","path":"$.v","reason":"JSON Schema has no keyword for a bound on an ipv6 (minimum and maximum take numbers only), so this bound is DROPPED and the schema admits strings outside it"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"ipv6","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-default	jsonschema	v: *ipv6("2001:db8::1") | ipv6	{"lossy":[{"construct":"ipv6","path":"$.v","reason":"an ipv6 admits only ipv6 values, but JSON Schema has no ipv6 type; the schema says \\"string\\" in the format \\"ipv6\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"anyOf":[{"const":"2001:db8::1","type":"string"},{"format":"ipv6","type":"string"}],"default":"2001:db8::1"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-lone-default	jsonschema	v: *ipv6("2001:db8::1")	{"lossy":[{"construct":"ipv6","path":"$.v","reason":"an ipv6 admits only ipv6 values, but JSON Schema has no ipv6 type; the schema says \\"string\\" in the format \\"ipv6\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"default":"2001:db8::1","format":"ipv6","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-format	jsonschema	v: string & format("ipv6")	{"lossy":[{"construct":"format","path":"$.v","reason":"the format \\"ipv6\\" asserts here, and JSON Schema 2020-12 asserts a format only where a validator is asked to, so the schema may admit a string it refuses"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"ipv6","minLength":1,"type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+describe-value	describe	v: ipv6("2001:db8::1")	0:0	{"canon":"ipv6(\\"2001:db8::1\\")","descriptions":[],"kind":"ipv6","path":["v"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
+describe-kind	describe	v: ipv6	0:0	{"canon":"ipv6","descriptions":[],"kind":"type","path":["v"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
+query-canon	query	v: ipv6("2001:db8::1")	$.v	{"opts":{"view":"canon"},"out":"ipv6(\\"2001:db8::1\\")"}
+query-json	query	v: ipv6("2001:db8::1")	$.v	{"opts":{},"out":"\\"2001:db8::1\\""}
+subsume-kind-value	subsume	v: ipv6	v: ipv6("2001:db8::1")	{"findings":[],"verdict":"subsumes"}
+subsume-kind-bound	subsume	v: ipv6	v: ipv6 & min(ipv6("2001:db8::1"))	{"findings":[],"verdict":"subsumes"}
+subsume-kind-lone-bound	subsume	v: ipv6	v: min(ipv6("2001:db8::1"))	{"findings":[],"verdict":"subsumes"}
+subsume-value-kind	subsume	v: ipv6("2001:db8::1")	v: ipv6	{"findings":[{"actual":"ipv6","class":"compat","code":"compat_narrowed","expected":"ipv6(\\"2001:db8::1\\")","message":"a concrete value subsumes only itself","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":4,"role":"general","row":1,"src":"ipv6","value":"ipv6(\\"2001:db8::1\\")"},{"col":4,"file":"specific","len":4,"role":"specific","row":1,"src":"ipv6","value":"ipv6"}]}],"verdict":"does_not_subsume"}
+subsume-bound-value	subsume	v: min(ipv6("2001:db8::1"))	v: ipv6("2001:db8::2")	{"findings":[],"verdict":"subsumes"}
+subsume-bounds	subsume	v: min(ipv6("2001:db8::1"))	v: min(ipv6("2001:db8::2"))	{"findings":[],"verdict":"subsumes"}
+subsume-bounds-narrowed	subsume	v: min(ipv6("2001:db8::2"))	v: min(ipv6("2001:db8::1"))	{"findings":[{"actual":"min(ipv6(\\"2001:db8::1\\"))","class":"compat","code":"compat_narrowed","expected":"min(ipv6(\\"2001:db8::2\\"))","message":"the general residual does not contain the specific residual","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":-1,"role":"general","row":1,"src":"","value":"min(ipv6(\\"2001:db8::2\\"))"},{"col":4,"file":"specific","len":-1,"role":"specific","row":1,"src":"","value":"min(ipv6(\\"2001:db8::1\\"))"}]}],"verdict":"does_not_subsume"}
+subsume-string-not-ipv6	subsume	v: string	v: ipv6	{"findings":[{"actual":"ipv6","class":"compat","code":"compat_narrowed","expected":"string","message":"the general kind does not admit the specific kind","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":6,"role":"general","row":1,"src":"string","value":"string"},{"col":4,"file":"specific","len":4,"role":"specific","row":1,"src":"ipv6","value":"ipv6"}]}],"verdict":"does_not_subsume"}
+subsume-ipv6-not-ipv4	subsume	v: ipv6	v: ipv4	{"findings":[{"actual":"ipv4","class":"compat","code":"compat_narrowed","expected":"ipv6","message":"the general kind does not admit the specific kind","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":4,"role":"general","row":1,"src":"ipv6","value":"ipv6"},{"col":4,"file":"specific","len":4,"role":"specific","row":1,"src":"ipv4","value":"ipv4"}]}],"verdict":"does_not_subsume"}

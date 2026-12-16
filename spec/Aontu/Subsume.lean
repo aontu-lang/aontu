@@ -849,9 +849,11 @@ theorem beneath_typed_le_typedKind (t : ScalarType) (b : String) :
   intro j ⟨hw, h⟩
   cases h with | beneathTyped _ => exact ⟨hw, .typedKind⟩
 
-/-- A bound's admission is monotone in its type's order: a lower bound
-that admits a value admits every value above it, and an upper bound
-every value below it. -/
+/-- A bound's admission is monotone in its type's order on values: a
+lower bound that admits a value admits every value above it, and an
+upper bound every value below it. It is not in the total preorder alone:
+`min(duration("P30D"))` admits `P31D` and not `P1M1D`, which is longer
+by mean length but not from every start. -/
 theorem admits_min_typed_mono {root : Data} {t : ScalarType} {b x y : String}
     (hx : Admits env root (.min (.typed t b)) (.typed t x)) (h : t.le x y = true) :
     Admits env root (.min (.typed t b)) (.typed t y) := by
@@ -861,11 +863,7 @@ theorem admits_above_typed_mono {root : Data} {t : ScalarType} {b x y : String}
     (hx : Admits env root (.above (.typed t b)) (.typed t x)) (h : t.le x y = true) :
     Admits env root (.above (.typed t b)) (.typed t y) := by
   cases hx with
-  | aboveTyped h' =>
-    refine .aboveTyped ?_
-    cases hyb : t.le y b with
-    | false => rfl
-    | true => rw [t.le_trans h hyb] at h'; exact nomatch h'
+  | aboveTyped h' => exact .aboveTyped (t.lt_of_lt_of_le h' h)
 
 theorem admits_max_typed_anti {root : Data} {t : ScalarType} {b x y : String}
     (hy : Admits env root (.max (.typed t b)) (.typed t y)) (h : t.le x y = true) :
@@ -876,11 +874,7 @@ theorem admits_beneath_typed_anti {root : Data} {t : ScalarType} {b x y : String
     (hy : Admits env root (.beneath (.typed t b)) (.typed t y)) (h : t.le x y = true) :
     Admits env root (.beneath (.typed t b)) (.typed t x) := by
   cases hy with
-  | beneathTyped h' =>
-    refine .beneathTyped ?_
-    cases hbx : t.le b x with
-    | false => rfl
-    | true => rw [t.le_trans hbx h] at h'; exact nomatch h'
+  | beneathTyped h' => exact .beneathTyped (t.lt_of_le_of_lt h h')
 
 /-- The kind admits a second text beside any one value's, so it is
 below none of them. -/
@@ -917,7 +911,7 @@ theorem lit_typed_le_max_iff (t : ScalarType) (x b : String) :
     exact ⟨hw, .maxTyped hle⟩
 
 theorem lit_typed_le_above_iff (t : ScalarType) (x b : String) :
-    .lit (.typed t x) ⊑[env] .above (.typed t b) ↔ t.le x b = false := by
+    .lit (.typed t x) ⊑[env] .above (.typed t b) ↔ t.lt b x = true := by
   constructor
   · intro h
     have h' := (h (.typed t x) ⟨.typed, .typed⟩).2
@@ -927,7 +921,7 @@ theorem lit_typed_le_above_iff (t : ScalarType) (x b : String) :
     exact ⟨hw, .aboveTyped hlt⟩
 
 theorem lit_typed_le_beneath_iff (t : ScalarType) (x b : String) :
-    .lit (.typed t x) ⊑[env] .beneath (.typed t b) ↔ t.le b x = false := by
+    .lit (.typed t x) ⊑[env] .beneath (.typed t b) ↔ t.lt x b = true := by
   constructor
   · intro h
     have h' := (h (.typed t x) ⟨.typed, .typed⟩).2
@@ -956,82 +950,73 @@ theorem max_typed_le_max_iff (t : ScalarType) (a b : String) :
   · intro hle j ⟨hw, hj⟩
     cases hj with | maxTyped h' => exact ⟨hw, .maxTyped (t.le_trans h' hle)⟩
 
-theorem above_typed_le_above_iff (t : ScalarType) (a b : String) :
-    .above (.typed t a) ⊑[env] .above (.typed t b) ↔ t.le b a = true := by
-  constructor
-  · intro h
-    cases hba : t.le b a with
-    | true => rfl
-    | false =>
-      have h' := (h (.typed t b) ⟨.typed, .aboveTyped hba⟩).2
-      cases h' with | aboveTyped h' => rw [t.le_refl] at h'; exact nomatch h'
-  · intro hle j ⟨hw, hj⟩
-    cases hj with
-    | aboveTyped h' =>
-      refine ⟨hw, .aboveTyped ?_⟩
-      cases hxb : t.le _ b with
-      | false => rfl
-      | true => rw [t.le_trans hxb hle] at h'; exact nomatch h'
+/-- A strict bound is below another of its type whose end is at or
+outside its own, and of two ends the order places, only then. -/
+theorem above_typed_le_above_of_le {t : ScalarType} {a b : String} (hle : t.le b a = true) :
+    .above (.typed t a) ⊑[env] .above (.typed t b) := by
+  intro j ⟨hw, hj⟩
+  cases hj with
+  | aboveTyped h' => exact ⟨hw, .aboveTyped (t.lt_of_le_of_lt hle h')⟩
 
-theorem beneath_typed_le_beneath_iff (t : ScalarType) (a b : String) :
+theorem beneath_typed_le_beneath_of_le {t : ScalarType} {a b : String} (hle : t.le a b = true) :
+    .beneath (.typed t a) ⊑[env] .beneath (.typed t b) := by
+  intro j ⟨hw, hj⟩
+  cases hj with
+  | beneathTyped h' => exact ⟨hw, .beneathTyped (t.lt_of_lt_of_le h' hle)⟩
+
+theorem above_typed_le_above_iff (t : ScalarType) (a b : String) (hp : t.placed a b = true) :
+    .above (.typed t a) ⊑[env] .above (.typed t b) ↔ t.le b a = true := by
+  refine ⟨fun h => ?_, above_typed_le_above_of_le⟩
+  cases hba : t.le b a with
+  | true => rfl
+  | false =>
+    have h' := (h (.typed t b) ⟨.typed, .aboveTyped (t.lt_of_not_le hp hba)⟩).2
+    cases h' with | aboveTyped h' => rw [t.lt_irrefl] at h'; exact nomatch h'
+
+theorem beneath_typed_le_beneath_iff (t : ScalarType) (a b : String) (hp : t.placed a b = true) :
     .beneath (.typed t a) ⊑[env] .beneath (.typed t b) ↔ t.le a b = true := by
-  constructor
-  · intro h
-    cases hab : t.le a b with
-    | true => rfl
-    | false =>
-      have h' := (h (.typed t b) ⟨.typed, .beneathTyped hab⟩).2
-      cases h' with | beneathTyped h' => rw [t.le_refl] at h'; exact nomatch h'
-  · intro hle j ⟨hw, hj⟩
-    cases hj with
-    | beneathTyped h' =>
-      refine ⟨hw, .beneathTyped ?_⟩
-      cases hbx : t.le b _ with
-      | false => rfl
-      | true => rw [t.le_trans hle hbx] at h'; exact nomatch h'
+  refine ⟨fun h => ?_, beneath_typed_le_beneath_of_le⟩
+  cases hab : t.le a b with
+  | true => rfl
+  | false =>
+    have hp' : t.placed b a = true := by rw [t.placed_symm]; exact hp
+    have h' := (h (.typed t b) ⟨.typed, .beneathTyped (t.lt_of_not_le hp' hab)⟩).2
+    cases h' with | beneathTyped h' => rw [t.lt_irrefl] at h'; exact nomatch h'
 
 /-- A closed bound is below a strict one exactly when its end lies
 strictly inside. -/
 theorem min_typed_le_above_iff (t : ScalarType) (a b : String) :
-    .min (.typed t a) ⊑[env] .above (.typed t b) ↔ t.le a b = false := by
+    .min (.typed t a) ⊑[env] .above (.typed t b) ↔ t.lt b a = true := by
   constructor
   · intro h
     have h' := (h (.typed t a) ⟨.typed, .minTyped (t.le_refl a)⟩).2
     cases h' with | aboveTyped h' => exact h'
   · intro hlt j ⟨hw, hj⟩
     cases hj with
-    | minTyped h' =>
-      refine ⟨hw, .aboveTyped ?_⟩
-      cases hxb : t.le _ b with
-      | false => rfl
-      | true => rw [t.le_trans h' hxb] at hlt; exact nomatch hlt
+    | minTyped h' => exact ⟨hw, .aboveTyped (t.lt_of_lt_of_le hlt h')⟩
 
 theorem max_typed_le_beneath_iff (t : ScalarType) (a b : String) :
-    .max (.typed t a) ⊑[env] .beneath (.typed t b) ↔ t.le b a = false := by
+    .max (.typed t a) ⊑[env] .beneath (.typed t b) ↔ t.lt a b = true := by
   constructor
   · intro h
     have h' := (h (.typed t a) ⟨.typed, .maxTyped (t.le_refl a)⟩).2
     cases h' with | beneathTyped h' => exact h'
   · intro hlt j ⟨hw, hj⟩
     cases hj with
-    | maxTyped h' =>
-      refine ⟨hw, .beneathTyped ?_⟩
-      cases hbx : t.le b _ with
-      | false => rfl
-      | true => rw [t.le_trans hbx h'] at hlt; exact nomatch hlt
+    | maxTyped h' => exact ⟨hw, .beneathTyped (t.lt_of_le_of_lt h' hlt)⟩
 
 /-- A strict bound is below a closed one whose end is at or inside it. -/
 theorem above_typed_le_min_of_le {t : ScalarType} {a b : String} (h : t.le b a = true) :
     .above (.typed t a) ⊑[env] .min (.typed t b) := by
   intro j ⟨hw, hj⟩
   cases hj with
-  | aboveTyped h' => exact ⟨hw, .minTyped (t.le_trans h (t.le_of_not_le h'))⟩
+  | aboveTyped h' => exact ⟨hw, .minTyped (t.le_trans h (t.le_of_lt h'))⟩
 
 theorem beneath_typed_le_max_of_le {t : ScalarType} {a b : String} (h : t.le a b = true) :
     .beneath (.typed t a) ⊑[env] .max (.typed t b) := by
   intro j ⟨hw, hj⟩
   cases hj with
-  | beneathTyped h' => exact ⟨hw, .maxTyped (t.le_trans (t.le_of_not_le h') h)⟩
+  | beneathTyped h' => exact ⟨hw, .maxTyped (t.le_trans (t.le_of_lt h') h)⟩
 
 /-! ## Deciding the order on the scalars
 
@@ -1380,26 +1365,26 @@ def leDecF (env : Env) : ℕ → (a b : Val) → Option (PLift (a ⊑[env] b))
     | .lit (.typed t x), .max (.typed u b) =>
       if h : t = u ∧ t.le x b = true then some ⟨h.1 ▸ (lit_typed_le_max_iff t x b).2 h.2⟩ else none
     | .lit (.typed t x), .above (.typed u b) =>
-      if h : t = u ∧ t.le x b = false then some ⟨h.1 ▸ (lit_typed_le_above_iff t x b).2 h.2⟩
+      if h : t = u ∧ t.lt b x = true then some ⟨h.1 ▸ (lit_typed_le_above_iff t x b).2 h.2⟩
       else none
     | .lit (.typed t x), .beneath (.typed u b) =>
-      if h : t = u ∧ t.le b x = false then some ⟨h.1 ▸ (lit_typed_le_beneath_iff t x b).2 h.2⟩
+      if h : t = u ∧ t.lt x b = true then some ⟨h.1 ▸ (lit_typed_le_beneath_iff t x b).2 h.2⟩
       else none
     | .min (.typed t a), .min (.typed u b) =>
       if h : t = u ∧ t.le b a = true then some ⟨h.1 ▸ (min_typed_le_min_iff t a b).2 h.2⟩ else none
     | .max (.typed t a), .max (.typed u b) =>
       if h : t = u ∧ t.le a b = true then some ⟨h.1 ▸ (max_typed_le_max_iff t a b).2 h.2⟩ else none
     | .above (.typed t a), .above (.typed u b) =>
-      if h : t = u ∧ t.le b a = true then some ⟨h.1 ▸ (above_typed_le_above_iff t a b).2 h.2⟩
+      if h : t = u ∧ t.le b a = true then some ⟨h.1 ▸ above_typed_le_above_of_le h.2⟩
       else none
     | .beneath (.typed t a), .beneath (.typed u b) =>
-      if h : t = u ∧ t.le a b = true then some ⟨h.1 ▸ (beneath_typed_le_beneath_iff t a b).2 h.2⟩
+      if h : t = u ∧ t.le a b = true then some ⟨h.1 ▸ beneath_typed_le_beneath_of_le h.2⟩
       else none
     | .min (.typed t a), .above (.typed u b) =>
-      if h : t = u ∧ t.le a b = false then some ⟨h.1 ▸ (min_typed_le_above_iff t a b).2 h.2⟩
+      if h : t = u ∧ t.lt b a = true then some ⟨h.1 ▸ (min_typed_le_above_iff t a b).2 h.2⟩
       else none
     | .max (.typed t a), .beneath (.typed u b) =>
-      if h : t = u ∧ t.le b a = false then some ⟨h.1 ▸ (max_typed_le_beneath_iff t a b).2 h.2⟩
+      if h : t = u ∧ t.lt a b = true then some ⟨h.1 ▸ (max_typed_le_beneath_iff t a b).2 h.2⟩
       else none
     | .above (.typed t a), .min (.typed u b) =>
       if h : t = u ∧ t.le b a = true then some ⟨h.1 ▸ above_typed_le_min_of_le h.2⟩ else none

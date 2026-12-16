@@ -15,7 +15,7 @@ highlighting; this is their human twin.
 | `[1,2]` | a list |
 | `"s"`, `1`, `1.5`, `true`, `null` | scalars, as JSON |
 | `0d9007199254740993` | an EXACT number, at any magnitude |
-| `string number integer float biginteger bigdecimal boolean path semver date time datetime duration map list` | types: any value of that type; `string` is non-empty |
+| `string number integer float biginteger bigdecimal boolean path semver date time datetime duration uuid uri ipv4 ipv6 email bytes map list` | types: any value of that type; `string` is non-empty |
 | `string & empty()` | any string, `""` included |
 | `constraint` | a constraint (`min(1)`, `re(...)`) rather than a value |
 | `any` | anything at all; `nil` is the failure |
@@ -52,7 +52,8 @@ highlighting; this is their human twin.
 asks for a whole multiple of n;
 `len(n)` and `unique()` bound a list or string;
 `re("^…$")` matches a string; `neq(v)` refuses one value;
-`format("date")` holds a string to a format or an ABNF grammar;
+`format("date")` holds a string to a format or an ABNF grammar, the
+name in quotes, since a bare `date` is the kind;
 `nof(n, a, b)` asks that n of the branches admit the value;
 `when(c, t, e)` holds the value to t where c admits it, else to e;
 `contains(c, n)` asks that n of a list's members meet c;

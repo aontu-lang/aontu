@@ -22,6 +22,10 @@ trace-innermost-file-wins	trace	svc: { a: { n:"a" } } out: file("outer.ts", [fra
 # real `file(...)` are always a map, so a node whose `props` is a
 # string names no file and holds no piece.
 trace-file-shaped-map-is-not-a-file	trace	svc: { a: { n:"a" } } out: [{cmp:"File" props:"x" children:[]} file("y.ts", emit($.svc, { match: n: string body: ["L"] }))]	[{"at":"$.1.children.0","file":"y.ts","node":"$.svc.a","rule":"#0"}]
+# A hand-written node with a string name is a file, and one named by a
+# scalar type's value is not: the name is read only from a string.
+trace-file-shaped-map-names-its-file	trace	svc: { a: { n:"a" } } out: [{cmp:"File" props:{name: "a.ts"} children: emit($.svc, { match: n: string body: ["L"] })}]	[{"at":"$.0.children.0","file":"a.ts","node":"$.svc.a","rule":"#0"}]
+trace-file-named-by-a-scalar-type-is-not-a-file	trace	svc: { a: { n:"a" } } out: [{cmp:"File" props:{name: uri("x:a.ts")} children: emit($.svc, { match: n: string body: ["L"] })}]	[]
 #
 # A NODE ADDRESS IS THE SELECTION'S, so an INLINE selection has none:
 # the nodes of a literal list live nowhere a path can name, and the

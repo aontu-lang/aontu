@@ -798,6 +798,9 @@ func oneEmitTemplate(m *MapVal, idx int) (emitTemplate, *emitRefusal) {
 	if ev, has := m.peg["esc"]; has && nil != ev {
 		name, ok := funcText(ev)
 		if !ok || ("none" != name && !isEscVariant(name)) {
+			if namesKind("esc", 1, ev) {
+				return emitTemplate{}, &emitRefusal{code: "name_kind"}
+			}
 			return emitTemplate{}, &emitRefusal{code: "esc_variant"}
 		}
 		tmpl.esc = name

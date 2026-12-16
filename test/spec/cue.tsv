@@ -119,3 +119,10 @@ cue-x6	gens	a: {x: 1, y: .x}	{"a":{"x":1,"y":1}}
 cue-x7	gens	m: {&: {name: key()}}\nm: {c: {}, d: {}}	{"m":{"c":{"name":"c"},"d":{"name":"d"}}}
 cue-x8	errc	%A = close({x: *0 | integer})\nb: %A & {y: 1}	closed
 cue-x9	gens	e: match({x: 1}, {x: 1}, yes, no)\nf: match({x: 1, y: 2}, {x: 1}, yes, no)	{"e":"yes","f":"yes"}
+cue-t1	gens	a: format("date-time") & "2026-02-28T09:30:00+01:00"\nb: datetime("2026-02-28T09:30:00+01:00")	{"a":"2026-02-28T09:30:00+01:00","b":"2026-02-28T08:30:00Z"}
+cue-t2	gens	a: datetime("2016-12-31T23:59:60Z")	{"a":"2016-12-31T23:59:60Z"}
+cue-t3	gens	a: date("2026-02-28") & min(date("2026-01-01"))	{"a":"2026-02-28"}
+cue-t4	gens	a: datetime("2026-01-01T00:30:00+01:00") & below(datetime("2026-01-01T00:00:00Z"))	{"a":"2025-12-31T23:30:00Z"}
+cue-t5	gens	a: duration("PT36H")	{"a":"P1DT12H"}
+cue-t6	gens	a: semver("1.10.0") & min(semver("1.9.0"))	{"a":"1.10.0"}
+cue-t7	gens	a: at(split("" + datetime("2026-02-28T09:30:00Z"), "-"), 0)	{"a":"2026"}

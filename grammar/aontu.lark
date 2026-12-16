@@ -54,10 +54,10 @@ element: spread
 
 func: name "(" [value ("," value)*] ")"
 
-name: "content" | "file" | "folder" | "format" | "fragment" | "inject" | "line" | "nom" | "project" | "slot" | "translate" | "abnf" | "above" | "acyclic" | "add" | "apply" | "at" | "below" | "close" | "contains" | "copyfiles" | "copy" | "datetime" | "date" | "decode" | "deprecate" | "div" | "duration"
-    | "each" | "emit" | "empty" | "encode" | "esc" | "filter" | "gen" | "greatest"
+name: "content" | "file" | "folder" | "format" | "fragment" | "inject" | "line" | "nom" | "project" | "slot" | "translate" | "abnf" | "above" | "acyclic" | "add" | "apply" | "at" | "below" | "bytes" | "close" | "contains" | "copyfiles" | "copy" | "datetime" | "date" | "decode" | "deprecate" | "div" | "duration"
+    | "each" | "email" | "emit" | "empty" | "encode" | "esc" | "filter" | "gen" | "greatest"
     | "hide" | "ident"
-    | "index" | "inverse" | "join" | "keyed" | "key" | "least"
+    | "index" | "inverse" | "ipv4" | "ipv6" | "join" | "keyed" | "key" | "least"
     | "len" | "listitems" | "lower" | "match" | "maybe" | "max" | "meta" | "min" | "mod" | "move"
     | "mulof" | "mul" | "must"
     | "neq" | "nof"
@@ -65,7 +65,7 @@ name: "content" | "file" | "folder" | "format" | "fragment" | "inject" | "line" 
     | "semver" | "sort" | "split" | "super" | "time"
     | "sub" | "sum"
     | "type"
-    | "unique" | "upper" | "usc" | "when"
+    | "unique" | "upper" | "uri" | "usc" | "uuid" | "when"
 
 // At least one segment: a bare `$` is an incomplete expression.
 //
@@ -87,6 +87,7 @@ place: "_"
 
 kind: "biginteger" | "bigdecimal" | "boolean" | "float" | "integer"
     | "number" | "string" | "path" | "semver" | "datetime" | "date" | "time" | "duration"
+    | "uuid" | "uri" | "ipv4" | "ipv6" | "email" | "bytes"
     | "map" | "list" | "constraint"
     | "any" | "nil"
 

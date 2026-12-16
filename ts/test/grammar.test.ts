@@ -536,7 +536,7 @@ describe('grammar', () => {
     const blank = gbnf.indexOf('\n\n', start)
     const end = -1 === blank ? gbnf.length : blank
     const named = new Set(
-      [...gbnf.slice(start, end).matchAll(/"([a-z]+)"/g)].map((m) => m[1]))
+      [...gbnf.slice(start, end).matchAll(/"([a-z][a-z0-9]*)"/g)].map((m) => m[1]))
     const rules = (gbnf.slice(start, end).match(/::=/g) ?? []).length
     Assert.equal(rules, 1,
       `the name rule slice spans ${rules} rules (${named.size} names) -- ` +
@@ -576,7 +576,7 @@ describe('grammar', () => {
     const end = -1 === blank ? lark.length : blank
     const slice = lark.slice(start, end)
     const named = new Set(
-      [...slice.matchAll(/"([a-z]+)"/g)].map((m) => m[1]))
+      [...slice.matchAll(/"([a-z][a-z0-9]*)"/g)].map((m) => m[1]))
 
     // The invariant, not a threshold: the slice is ONE rule, so exactly
     // one line in it opens a rule. Comments start with `//` and
@@ -602,7 +602,7 @@ describe('grammar', () => {
     const match: string = tm.repository?.builtin?.match ?? ''
     Assert.ok('' !== match, 'no builtin rule in aontu.tmLanguage.json')
 
-    const group = /\\b\(([a-z|]+)\)\\b/.exec(match)
+    const group = /\\b\(([a-z0-9|]+)\)\\b/.exec(match)
     Assert.ok(null !== group,
       'the builtin rule is no longer one \\b(a|b|c)\\b alternation -- ' +
       'the names cannot be read out of it')

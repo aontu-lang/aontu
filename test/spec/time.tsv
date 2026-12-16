@@ -98,7 +98,7 @@ string-meets-kind-reversed	errc	v: "12:00:00Z" & time	no_scalar_unify
 string-meets-value	errc	v: time("12:00:00Z") & "12:00:00Z"	scalar_kind
 format-checks-a-string	gens	v: "12:00:00+01:00" & format("time")	{"v":"12:00:00+01:00"}
 format-refuses-a-string	errc	v: "12:00:00" & format("time")	parse_failed
-format-bare-word-is-the-kind	errc	v: "12:00:00Z" & format(time)	invalid-arg
+format-bare-word-is-the-kind	errc	v: "12:00:00Z" & format(time)	name_kind
 format-refuses-a-value	errc	v: time("12:00:00Z") & format("time")	constraint
 text-pattern-refuses-a-value	errc	v: time("12:00:00Z") & re("^")	constraint
 text-call-refuses-a-value	errc	v: upper(time("12:00:00Z"))	func_arg

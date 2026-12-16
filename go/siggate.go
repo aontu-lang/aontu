@@ -42,6 +42,32 @@ func sigAdmits(kinds []Kind, arg Val) bool {
 	return false
 }
 
+// nameSlots says whether a call takes a word as a name in a slot.
+var nameSlots = map[string]func(i int, word string) bool{
+	"at":  func(i int, _ string) bool { return 0 < i },
+	"esc": func(i int, word string) bool { return 1 == i && isEscVariant(word) },
+	"usc": func(i int, word string) bool { return 1 == i && isEscVariant(word) },
+	"format": func(_ int, word string) bool {
+		_, _, code, _ := formatOf(word)
+		return "" == code
+	},
+	"pick":    func(i int, _ string) bool { return 1 == i },
+	"sort":    func(i int, _ string) bool { return 1 == i },
+	"unique":  func(int, string) bool { return true },
+	"inverse": func(int, string) bool { return true },
+}
+
+// namesKind: a kind where the call takes its word, quoted, as a name. A
+// bare word that is a kind is the kind, never a name (`name_kind`).
+func namesKind(call string, i int, arg Val) bool {
+	slot, takes := nameSlots[call]
+	switch arg.(type) {
+	case *ScalarKindVal, *MapKindVal, *ListKindVal, *ConstraintKindVal, *TopVal:
+		return takes && slot(i, arg.Canon())
+	}
+	return false
+}
+
 // sigRefuse answers the func_arg refusal, or nil to let the call
 // resolve. Mirrors sigRefuse in ts/src/siggate.ts.
 func sigRefuse(ctx *Ctx, f *FuncVal, args []Val) Val {
@@ -78,6 +104,9 @@ func sigRefuse(ctx *Ctx, f *FuncVal, args []Val) Val {
 			shaped = true
 		}
 		if shaped && !sigAdmits(kinds, arg) {
+			if namesKind(sig.Name, i, arg) {
+				return makeNilErr(ctx, "name_kind", f, arg)
+			}
 			out := makeNilErrFull(ctx, "func_arg", f, arg, "", map[string]string{
 				"func": sig.Name,
 				"sig":  renderSig(sig),
@@ -101,6 +130,9 @@ func restRefuse(ctx *Ctx, f *FuncVal, args []Val) Val {
 	kinds := sigGateKinds(rest.Type)
 	for i := fixed; i < len(args); i++ {
 		if !sigAdmits(kinds, args[i]) {
+			if namesKind(sig.Name, i, args[i]) {
+				return makeNilErr(ctx, "name_kind", f, args[i])
+			}
 			return makeNilErrFull(ctx, "func_arg", f, args[i], "", map[string]string{
 				"func": sig.Name,
 				"sig":  renderSig(sig),

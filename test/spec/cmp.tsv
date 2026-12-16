@@ -68,6 +68,15 @@ translate-from-kind	errc	x: translate("a", 1, "b")	func_arg
 translate-to-kind	errc	x: translate("a", "a", 1)	func_arg
 cmp-child-not-a-node	errc	x: folder("s", [1])	invalid-arg
 cmp-child-map-is-not-a-node	errc	x: folder("s", [{a: 1}])	invalid-arg
+# A child map is a node when its `cmp` is a component's name, which is
+# read only from a string: a scalar type's value holds text and is no
+# string, so a map whose `cmp` is one is no node.
+cmp-child-node-map	gens	x: folder("s", [{cmp: "File", props: {name: "a.ts"}, children: []}])	{"x":{"children":[{"children":[],"cmp":"File","props":{"name":"a.ts"}}],"cmp":"Folder","props":{"name":"s"}}}
+cmp-child-node-cmp-uri	errc	x: folder("s", [{cmp: uri("x:File"), props: {name: "a.ts"}, children: []}])	invalid-arg
+cmp-child-node-cmp-email	errc	x: folder("s", [{cmp: email("File@example.com"), props: {name: "a.ts"}, children: []}])	invalid-arg
+cmp-child-scalar-type	errc	x: file("a.ts", [uri("x:a")])	invalid-arg
+cmp-spec-uuid	errc	x: content(uuid("123e4567-e89b-12d3-a456-426614174000"))	invalid-arg
+cmp-name-ipv6	errc	x: file({name: ipv6("::1")})	invalid-arg
 cmp-splice-refuses-inside	errc	x: folder("s", [[content("a")]])	invalid-arg
 cmp-project-folder-kind	errc	x: project({folder: 1})	invalid-arg
 cmp-listitems-takes-no-string	errc	x: listitems("a")	invalid-arg

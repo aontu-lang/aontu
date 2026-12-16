@@ -1,9 +1,9 @@
 # Handover: the lang refinement plan
 
 Where the work on [the lang refinement plan](../sketch/LANG-REFINEMENT-PLAN.0.md)
-stands on 2026-12-10, after ST1 landed with its first type, rulings
-126 to 133 were made, and LV3 to LV5, ST2 and ruling 127 were built,
-and what
+stands on 2026-12-16, after ST1 landed with its first type, rulings
+126 to 139 were made, and LV3 to LV5, ST2 with its definition, ruling
+127 and ST4 to ST7 were built, and what
 whoever takes it on needs to know. The plan is the design: its parts,
 its rulings and its order. This note is the state of the work against
 it, what waits on whom, and what was learned building it. It is a
@@ -13,8 +13,8 @@ and the merged pull requests stay current, and this note does not.
 ## Where it stands
 
 The plan has 61 tasks. Part 5's six are deferred by ruling. Of the
-other 55, which count P0, the rulings on parts 2 to 7, 45 are done, 7
-are in progress and 3 have not started. No pull request from this
+other 55, which count P0, the rulings on parts 2 to 7, 47 are done, 6
+are in progress and 2 have not started. No pull request from this
 work is open.
 
 | Part | Done | In progress | Not started |
@@ -25,13 +25,13 @@ work is open.
 | 4, a short form for a key pattern | KP1, KP2 | | |
 | 5, OpenAPI | deferred by ruling | | |
 | 6, host values on the command line | HV1 to HV4 | | |
-| 7, binary types | BT1, BT2, BT4, BT5 | | BT3 |
+| 7, binary types | BT1, BT2, BT4, BT5 | BT3 | |
 | 8, root path references | RP1 to RP5 | | |
 | 9, language versions | LV1 to LV5 | | |
-| 10, more scalar types | ST1, ST3 | ST2, ST4 to ST7 | |
+| 10, more scalar types | ST1 to ST3, ST7 | ST4 to ST6 | |
 | 11, the open issues | IS1, IS2 | IS3 | |
 
-The seven in progress:
+The six in progress:
 
 - **C6**, the five defects on the comprehension routes. #870, #871 and
   #754 are fixed. #850, and the half of #868 still open, are the parser
@@ -41,17 +41,13 @@ The seven in progress:
   `@tabnas/expr` past 0.6.4, then the pins raised in aontu with the
   shared row, close it. The same family is behind two more findings
   below.
-- **ST2**, `date`, `time`, `datetime` and `duration`. Built in both
-  engines, with 572 shared rows; the definition's side is being built
-  from the engines' account of what it must model.
-- **ST4 and ST6**, the five identifiers and a name written in quotes,
-  built together, since ST4 makes `uri` and `email` kinds, words a call
-  such as `esc(s, uri)` reads as names today.
-- **ST5**, `bytes`.
-- **ST7**, the pages on the scalar types: the reference's convention,
-  a how-to on dates, times and durations, and the rows of the guide for
-  CUE users, for the five types on main; the identifiers and bytes are
-  documented by their builders.
+- **ST4 and ST6**, the five identifiers and a name written in quotes.
+  Built in both engines, with 788 shared rows; the definition's side is
+  being built from the engines' account of what it must model.
+- **ST5**, `bytes`. Built in both engines, with 222 shared rows; the
+  definition's side is being built with ST4's.
+- **BT3**, an include read as bytes, with what a package carries by
+  ruling 138.
 
 LV2 is done by ruling 129: its table stays empty until a change of
 meaning after 0.77, and its reading lands with that first entry.
@@ -63,10 +59,9 @@ file operand read by its extension is done; the pins, the output flag,
 
 ## What each remaining task waits on
 
-- **Nothing, or only work that is done:** ST2's definition, ST4 to
-  ST7, and finding 37's placement by ruling 134.
-- **Another task of the plan:** BT3 on ST5, and the definitions of ST4
-  to ST6 on their engines.
+- **Nothing, or only work that is done:** BT3 with ruling 138, the
+  definitions of ST4 to ST6, finding 37's placement by ruling 134, and
+  findings 38 to 45 by ruling 139.
 - **Something outside the plan:** IS3, the rest of C6 and the pins on
   the `@tabnas/expr` release. CG3 on a push from an account with the
   GitHub `workflow` scope, since it changes
@@ -83,8 +78,8 @@ file operand read by its extension is done; the pins, the output flag,
 4. **The kind under a hover.** Since LS2 both servers call `null`
    *null* and a `path(...)` value *path*, where TypeScript said
    *scalar*. Whether those two words stay is open.
-5. **Whether to file findings 1 to 21, 33 to 36 and 38 to 45 below**,
-   22 to 32 and 37 being ruled,
+5. **Whether to file findings 1 to 21, 33 to 36 and 46 to 48 below**,
+   22 to 32 and 37 to 45 being ruled,
    and the questions in the last section, each settled conservatively
    in the building and each the maintainer's to change.
 
@@ -452,33 +447,59 @@ Each was found on the way to something else, and none is in an issue.
    `"%t": 1, %t =` is "Cannot read properties of null" in TypeScript
    and `{"%t":1}` in Go; with `, y: %t` added, TypeScript still crashes
    and Go frames `$.y` at 1:1. No shared row can hold it while
-   TypeScript crashes. Found building ruling 127.
+   TypeScript crashes. Found building ruling 127. Ruled to be fixed,
+   in both engines: ruling 139.
 39. **An alias declaration as a list element has two paths.**
    `a: [%t =]` is framed at `$.a.0.%t`, 1:9, in TypeScript and at
-   `$.a.0`, 1:4, in Go. Found building ruling 127.
+   `$.a.0`, 1:4, in Go. Found building ruling 127. Ruled to be fixed,
+   in both engines: ruling 139.
 40. **Go frames a refused key inside a loaded document in the document
    that loads it.** A loaded file holding `x=y: 1` is `bare_punct` at
    `inc2.aontu:2:2` in TypeScript and at `p.aontu:1:7` in Go, whose
    `keyRefusal` records the file but never reads it. Found building
    ruling 127, which gave elided values their file the same way.
+   Ruled to be fixed, in the CLI and `vet`: ruling 139.
 41. **A repeated key whose later value is elided answers two ways.**
    `a: 1` then `a:` is `{"a":1}` in TypeScript and `parse_unknown`,
    with no site, in Go; through a load the two engines differ the same
    way. `elided_value` in both would end it. Found building ruling 127.
+   Ruled to be fixed so: ruling 139.
 42. **An elided key pattern in a list is no error.** `x: [&:]` answers
    without one in both engines, where `x: {&:}` is `elided_value`.
-   Found building ruling 127.
+   Found building ruling 127. Ruled to be `elided_value` too: ruling
+   139.
 43. **The depth budget's trip depends on the order of evaluation.**
    `y: {z: $.x}` written before an `x` nested 997 deep is
    `unify_cycle` in both engines, where the value itself is within the
    budget; the rows of ruling 127 hold that order. Found building
-   ruling 127.
+   ruling 127. Ruled to be recorded in `docs/trust.md` as a known
+   limit, the budget unchanged: ruling 139.
 44. **TypeScript windows a long line in an error's excerpt**, where Go
-   prints it whole. Found building ruling 127.
+   prints it whole. Found building ruling 127. Ruled: Go windows it as
+   TypeScript does, ruling 139.
 45. **`docs/trust.md`'s list of the codes a budget raises names no
    `max_depth`**, nor `alias_budget`, `module_depth`,
    `view_rows_exceeded` or `jsonschema_budget`. Found building ruling
-   127.
+   127. Ruled to be named: ruling 139.
+46. **The `scalar_text` hint shows `semver`'s examples whatever the
+   type.** `v: date("2026-02-30")` prints `Examples: v: semver("1.2.3")
+   -> ...` under "This text is not a date", in both CLIs alike, and so
+   do `duration("PT0.5S")` and `time("12:59:60Z")`. Message quality,
+   not a wrong answer. Found building ST7.
+47. **`string & date` refuses as `scalar-type` with the numeric-leaf
+   hint**, whose examples are `number & integer` and `float & integer`
+   and say nothing of a scalar type beside `string`. Both CLIs alike.
+   Found building ST7.
+48. **"ruling 133" still names the design note's decision 133** in
+   `docs/tutorial-definition.md`'s prose, in `spec/Oracle/ArgValue.lean`,
+   whose header line the oracle prints into generated rows, and in
+   comments of 13 shared row files, where the plan's ruling 133 is now
+   the order of durations. `spec/Aontu/Verdict.lean`'s comments say
+   "decision 133" since the merge of ST2's definition, except the two
+   the tutorial quotes, which state the rule without a number, since a
+   published page cites none. A published page carries "ruling 133"
+   only because the style gate has no pattern for it. Found merging
+   ST2's definition.
 
 ## The language server, for what follows
 
@@ -621,6 +642,7 @@ say, learned on this work:
 | #1234 | ST1 and ST3 in both engines and the definition (decisions 137 and 138), with `VERSION` at 0.77.0 |
 | #1235 | LV3 to LV5; findings 25 to 29 by ruling 126; ruling 128; ST2 in both engines |
 | #1236 | findings 30 to 32 by ruling 127: nine differences between the engines given one answer, the depth budget held before evaluation, an elided value framed where its value was due |
+| #1242 | ST2's definition (decisions 152 and 153), and ST4 to ST7 in both engines: the five identifiers, `bytes`, a name in quotes refused bare as `name_kind`, and the pages on the scalar types |
 
 Outside this repository, tabnas/expr#121 is the parser fix that IS3
 waits to release.
@@ -976,6 +998,39 @@ plan's progress note of its task, and is the maintainer's to change.
   a loaded one, as TypeScript's framing by file answers; and a list's
   elided element, `[1,,2]`, is still framed at the `[` in both, which
   the ruling did not ask to move.
+- **ST4 and ST6, as built:** a uuid only hyphenated, in lower case; a
+  leading zero in an ipv4 refused; an ipv6 written as Go's `net/netip`
+  writes it, the dotted quad kept for an IPv4-mapped address alone; a
+  uri absolute, a relative reference being `scalar_text`; an email's
+  local part as written, a quoted one read as its value, and its
+  address literals written as the ipv4 and ipv6 types write them; the
+  five kinds meeting none other; JSON Schema's format names kept, the
+  export writing a string with its `format` and a loss; a bare word that
+  is no kind still a name; `name_kind` of class parse, its site the
+  bare word, its hint saying to quote the name; the article in a hint
+  following the type's name ("an ipv4"). Rows moved to `name_kind`:
+  `format-bare-word-is-the-kind` of `date.tsv`, `time.tsv` and
+  `duration.tsv`, `pick-key-kind` of `agg.tsv` and `at-key-kind` of
+  `at.tsv`. The reference's `join` example quotes `"email"`, since the
+  bare word is now the kind.
+- **ST5, as built:** a name outside the three encodings is
+  `encode_name`, checked before the text; `bytes(v, name)` of a value
+  answers the value; `decode` refuses a value as `func_arg`, and
+  `encode` takes one; `len(5) & bytes("aGVsbG8=")` is the value and
+  `bytes & len(3)` the kind of three-byte values; `re`, `format`, a
+  string bound, `empty()` and `unique()` refuse a value; the export
+  drops a `len` with a loss, since `minLength` counts characters;
+  `bytes("")` is the empty value, which the kind admits; the call reads
+  its text under the format reader's step bound of 1,000,000 steps, so
+  at most 157,893 bytes from base64; and the hints of `encode_name` and
+  `decode_malformed` name `bytes()`.
+- **ST2's definition, as built:** the definition answers every one of
+  the 920 rows as both engines do. It keeps every bound of a meet where
+  the engines keep only those no placed bound is tighter than, which
+  moves a canonical form and no verdict; `format("date-time")` admits
+  `0000-01-01T00:30:00+01:00` by its grammar where `datetime()` refuses
+  it by ruling 131's range, and all three sides agree; and `ScalarType.le_total`
+  of decision 137 is `ScalarType.order_total`.
 
 ## Next
 
@@ -996,10 +1051,10 @@ and the definition (#1234). By rulings 126, 128 and 129, findings 25
 to 29 are fixed, a scalar type's output options are refused in both
 engines, and LV3 to LV5 are built against LV2's empty table, with ST2
 in both engines (#1235). By ruling 127, findings 30 to 32 are fixed
-in both engines (#1236). Next: ST2's definition, ST4 to ST7, and
-then BT3 and the definitions of ST4 to ST6.
-CG3 and CG5 go once the
-maintainer supplies the scope and the access; BT3 once ST5 exists; the
-pins, and the input and output tasks after them, once the parser is
+in both engines (#1236). ST2's definition, and ST4 to ST7 in both
+engines, follow in #1242. Next: ruling 134 in both language servers,
+BT3 with ruling 138, findings 38 to 45 by ruling 139, and the
+definitions of ST4 to ST6. CG3 and CG5 go once the maintainer supplies
+the scope and the access; the pins, and the input and output tasks after them, once the parser is
 released. The 129 open issues each have their place in
 [the issue plan](issue-plan.md).

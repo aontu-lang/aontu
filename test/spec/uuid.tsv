@@ -1,0 +1,182 @@
+# The scalar type `uuid`: a UUID in RFC 9562's string form (section 4),
+# 32 hex digits in five groups joined by hyphens, read by
+# grammar/format/uuid.abnf. The call is the literal: `uuid(...)` makes a
+# value of the kind `uuid`, which canon writes back as the call, and
+# text the grammar refuses is `scalar_text` at the call. The bare word
+# `uuid`, and `uuid()`, is the kind, in every file whatever version it
+# states; no string becomes one by a meet, and a string in data is
+# checked with `format("uuid")`, which reads the same grammar. A format,
+# a pattern, a length and a call on text refuse a value, which is no
+# text, though `+` and `join` write it as its text.
+#
+# A UUID is its 128 bits, of any version and variant, and canon writes
+# its hex digits in lower case, as RFC 9562 asks of output. Two are
+# equal when their canonical text is, and the bounds, `sort`, `least`
+# and `greatest` order them by it, which is their order as 128-bit
+# numbers. The kind meets no other scalar type's kind, nor `string`. A
+# value generates as its canonical text, and takes no output option but
+# `custom` (ruling 128).
+#
+# Every expectation is the answer both engines gave, and agreed on, over
+# these rows (AGENTS.md).
+#
+# Columns: name<TAB>mode<TAB>src<TAB>expect, and for vet, describe,
+# query and subsume: name<TAB>mode<TAB>src<TAB>second<TAB>expect
+
+# --- The call ----------------------------------------------------------
+call	gens	v: uuid("123e4567-e89b-12d3-a456-426614174000")	{"v":"123e4567-e89b-12d3-a456-426614174000"}
+call-canon	canon	v: uuid("123e4567-e89b-12d3-a456-426614174000")	{"v":uuid("123e4567-e89b-12d3-a456-426614174000")}
+call-upper-case-is-lower-case	canon	v: uuid("123E4567-E89B-12D3-A456-426614174000")	{"v":uuid("123e4567-e89b-12d3-a456-426614174000")}
+call-nil	canon	v: uuid("00000000-0000-0000-0000-000000000000")	{"v":uuid("00000000-0000-0000-0000-000000000000")}
+call-max	canon	v: uuid("FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF")	{"v":uuid("ffffffff-ffff-ffff-ffff-ffffffffffff")}
+call-any-version-and-variant	canon	v: uuid("123e4567-e89b-f2d3-c456-426614174000")	{"v":uuid("123e4567-e89b-f2d3-c456-426614174000")}
+call-computed	gens	t: "123e4567-e89b-12d3-a456-", v: uuid($.t + "426614174000")	{"t":"123e4567-e89b-12d3-a456-","v":"123e4567-e89b-12d3-a456-426614174000"}
+call-of-a-uuid	canon	v: uuid(uuid("123e4567-e89b-12d3-a456-426614174000"))	{"v":uuid("123e4567-e89b-12d3-a456-426614174000")}
+call-copied	gens	t: "123e4567-e89b-12d3-a456-426614174000", x: {v: uuid($.t)}, y: $.x	{"t":"123e4567-e89b-12d3-a456-426614174000","x":{"v":"123e4567-e89b-12d3-a456-426614174000"},"y":{"v":"123e4567-e89b-12d3-a456-426614174000"}}
+call-waits-for-its-argument	gens	v: uuid($.t), t: $.a + "426614174000", a: "123e4567-e89b-12d3-a456-"	{"a":"123e4567-e89b-12d3-a456-","t":"123e4567-e89b-12d3-a456-426614174000","v":"123e4567-e89b-12d3-a456-426614174000"}
+call-reads-a-default	gens	v: uuid(*"123e4567-e89b-12d3-a456-426614174000")	{"v":"123e4567-e89b-12d3-a456-426614174000"}
+
+# --- Refused text ------------------------------------------------------
+refuse-not-hex	errc	v: uuid("123e4567-e89b-12d3-a456-42661417400g")	scalar_text
+refuse-not-hex-message	err	v: uuid("123e4567-e89b-12d3-a456-42661417400g")	character 36, %x67, is not admitted.
+refuse-no-hyphens	errc	v: uuid("123e4567e89b12d3a456426614174000")	scalar_text
+refuse-no-hyphens-message	err	v: uuid("123e4567e89b12d3a456426614174000")	character 9, %x65, is not admitted.
+refuse-braces	errc	v: uuid("{123e4567-e89b-12d3-a456-426614174000}")	scalar_text
+refuse-braces-message	err	v: uuid("{123e4567-e89b-12d3-a456-426614174000}")	character 1, %x7B, is not admitted.
+refuse-urn	errc	v: uuid("urn:uuid:123e4567-e89b-12d3-a456-426614174000")	scalar_text
+refuse-short-group	errc	v: uuid("123e456-e89b-12d3-a456-426614174000")	scalar_text
+refuse-long	errc	v: uuid("123e4567-e89b-12d3-a456-4266141740000")	scalar_text
+refuse-long-message	err	v: uuid("123e4567-e89b-12d3-a456-4266141740000")	character 37, %x30, is not admitted.
+refuse-empty	errc	v: uuid("")	scalar_text
+refuse-empty-message	err	v: uuid("")	the text ends too soon.
+refuse-space	errc	v: uuid(" 123e4567-e89b-12d3-a456-426614174000")	scalar_text
+refuse-computed	errc	t: "123e4567-e89b-12d3-a456-", v: uuid($.t)	scalar_text
+refuse-number	errc	v: uuid(1)	func_arg
+refuse-boolean	errc	v: uuid(true)	func_arg
+refuse-another-type	errc	v: uuid(semver("1.2.3"))	func_arg
+refuse-constraint-argument	errc	v: uuid(min(1))	invalid-arg
+refuse-disjunct-argument	errc	v: uuid("123e4567-e89b-12d3-a456-426614174000" | "123e4567-e89b-12d3-a456-426614174001")	invalid-arg
+refuse-conflicted-argument	errc	v: uuid("123e4567-e89b-12d3-a456-426614174000" & "123e4567-e89b-12d3-a456-426614174001")	scalar_value
+refuse-two	errc	v: uuid("123e4567-e89b-12d3-a456-426614174000", "123e4567-e89b-12d3-a456-426614174001")	func_arity
+refuse-message-hint	err	v: uuid("123e4567-e89b-12d3-a456-42661417400g")	This text is not a uuid, so the call cannot make one:
+
+# --- The kind ----------------------------------------------------------
+kind-bare	canon	v: uuid	{"v":uuid}
+kind-call-empty	canon	v: uuid()	{"v":uuid}
+kind-incomplete	errc	v: uuid	mapval_no_gen
+kind-meets-value	gens	v: uuid & uuid("123e4567-e89b-12d3-a456-426614174000")	{"v":"123e4567-e89b-12d3-a456-426614174000"}
+kind-meets-value-canon	canon	v: uuid & uuid("123e4567-e89b-12d3-a456-426614174000")	{"v":uuid("123e4567-e89b-12d3-a456-426614174000")}
+kind-call-empty-meets-value	gens	v: uuid() & uuid("123e4567-e89b-12d3-a456-426614174000")	{"v":"123e4567-e89b-12d3-a456-426614174000"}
+kind-meets-kind	canon	v: uuid & uuid()	{"v":uuid}
+kind-in-an-older-file	gens	%aontu = { version: "0.1" }\nv: uuid & uuid("123e4567-e89b-12d3-a456-426614174000")	{"v":"123e4567-e89b-12d3-a456-426614174000"}
+key-named-uuid	gens	uuid: 1, v: $.uuid	{"uuid":1,"v":1}
+string-named-uuid	gens	v: "uuid"	{"v":"uuid"}
+kind-not-string	errc	v: uuid & string	scalar-type
+kind-not-path	errc	v: uuid & path	scalar-type
+kind-not-number	errc	v: uuid & 1	no_scalar_unify
+kind-not-semver	errc	v: uuid & semver	scalar-type
+kind-not-date	errc	v: uuid & date	scalar-type
+kind-not-time	errc	v: uuid & time	scalar-type
+kind-not-datetime	errc	v: uuid & datetime	scalar-type
+kind-not-duration	errc	v: uuid & duration	scalar-type
+kind-not-uri	errc	v: uuid & uri	scalar-type
+kind-not-ipv4	errc	v: uuid & ipv4	scalar-type
+kind-not-ipv6	errc	v: uuid & ipv6	scalar-type
+kind-not-email	errc	v: uuid & email	scalar-type
+value-not-semver	errc	v: uuid("123e4567-e89b-12d3-a456-426614174000") & semver("1.2.3")	scalar_kind
+kind-default	gens	v: *uuid("123e4567-e89b-12d3-a456-426614174000") | uuid	{"v":"123e4567-e89b-12d3-a456-426614174000"}
+kind-disjunct	gens	v: (uuid | number) & uuid("123e4567-e89b-12d3-a456-426614174000")	{"v":"123e4567-e89b-12d3-a456-426614174000"}
+kind-and-a-check-canon	canon	v: uuid & must(min(uuid("123e4567-e89b-12d3-a456-426614174000")), "m")	{"v":uuid&must(min(uuid("123e4567-e89b-12d3-a456-426614174000")),"m")}
+kind-has-no-members	errc	v: uuid & unique()	constraint
+kind-has-no-length	errc	v: uuid & len(3)	constraint
+bound-has-no-members	errc	v: min(uuid("123e4567-e89b-12d3-a456-426614174000")) & unique()	constraint
+bound-has-no-length	errc	v: min(uuid("123e4567-e89b-12d3-a456-426614174000")) & len(2)	constraint
+
+# --- No string becomes one ---------------------------------------------
+string-meets-kind	errc	v: uuid & "123e4567-e89b-12d3-a456-426614174000"	no_scalar_unify
+string-meets-kind-reversed	errc	v: "123e4567-e89b-12d3-a456-426614174000" & uuid	no_scalar_unify
+string-meets-value	errc	v: uuid("123e4567-e89b-12d3-a456-426614174000") & "123e4567-e89b-12d3-a456-426614174000"	scalar_kind
+string-kind-meets-value	errc	v: string & uuid("123e4567-e89b-12d3-a456-426614174000")	no_scalar_unify
+format-checks-a-string	gens	v: "F47AC10B-58CC-4372-A567-0E02B2C3D479" & format("uuid")	{"v":"F47AC10B-58CC-4372-A567-0E02B2C3D479"}
+format-refuses-a-string	errc	v: "123e4567-e89b-12d3-a456-42661417400g" & format("uuid")	parse_failed
+format-bare-word-is-the-kind	errc	v: "123e4567-e89b-12d3-a456-426614174000" & format(uuid)	name_kind
+format-refuses-a-value	errc	v: uuid("123e4567-e89b-12d3-a456-426614174000") & format("uuid")	constraint
+text-pattern-refuses-a-value	errc	v: uuid("123e4567-e89b-12d3-a456-426614174000") & re("^")	constraint
+text-length-refuses-a-value	errc	v: uuid("123e4567-e89b-12d3-a456-426614174000") & len(36)	constraint
+text-call-refuses-a-value	errc	v: upper(uuid("123e4567-e89b-12d3-a456-426614174000"))	func_arg
+text-separator-refuses-a-value	errc	v: join(["a", "b"], uuid("123e4567-e89b-12d3-a456-426614174000"))	func_arg
+
+# --- Equality and order ------------------------------------------------
+equal-meets	gens	v: uuid("123e4567-e89b-12d3-a456-426614174000") & uuid("123e4567-e89b-12d3-a456-426614174000")	{"v":"123e4567-e89b-12d3-a456-426614174000"}
+equal-by-canonical-text	gens	v: uuid("123E4567-E89B-12D3-A456-426614174000") & uuid("123e4567-e89b-12d3-a456-426614174000")	{"v":"123e4567-e89b-12d3-a456-426614174000"}
+unequal	errc	v: uuid("123e4567-e89b-12d3-a456-426614174000") & uuid("123e4567-e89b-12d3-a456-426614174001")	scalar_value
+bound-letters-above-digits	gens	v: uuid("a0000000-0000-0000-0000-000000000000") & above(uuid("9FFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF"))	{"v":"a0000000-0000-0000-0000-000000000000"}
+bound-upper-case-read-as-lower	gens	v: uuid("ABCDEF00-0000-0000-0000-000000000000") & max(uuid("abcdef00-0000-0000-0000-000000000000"))	{"v":"abcdef00-0000-0000-0000-000000000000"}
+bound-strict-refused	errc	v: uuid("00000000-0000-0000-0000-000000000000") & above(uuid("00000000-0000-0000-0000-000000000000"))	constraint
+bound-range	gens	v: uuid("123e4567-e89b-12d3-a456-426614174001") & min(uuid("123e4567-e89b-12d3-a456-426614174000")) & below(uuid("f47ac10b-58cc-4372-a567-0e02b2c3d479"))	{"v":"123e4567-e89b-12d3-a456-426614174001"}
+bound-range-refused	errc	v: uuid("f47ac10b-58cc-4372-a567-0e02b2c3d479") & min(uuid("123e4567-e89b-12d3-a456-426614174000")) & below(uuid("f47ac10b-58cc-4372-a567-0e02b2c3d479"))	constraint
+bound-range-canon	canon	v: uuid & below(uuid("f47ac10b-58cc-4372-a567-0e02b2c3d479")) & min(uuid("123e4567-e89b-12d3-a456-426614174000"))	{"v":min(uuid("123e4567-e89b-12d3-a456-426614174000"))&below(uuid("f47ac10b-58cc-4372-a567-0e02b2c3d479"))}
+bound-tighter-kept	canon	v: min(uuid("123e4567-e89b-12d3-a456-426614174000")) & min(uuid("123e4567-e89b-12d3-a456-426614174001"))	{"v":min(uuid("123e4567-e89b-12d3-a456-426614174001"))}
+bound-max-tighter-kept	canon	v: max(uuid("123e4567-e89b-12d3-a456-426614174001")) & max(uuid("123e4567-e89b-12d3-a456-426614174000"))	{"v":max(uuid("123e4567-e89b-12d3-a456-426614174000"))}
+bound-empty-range	errc	v: uuid & min(uuid("123e4567-e89b-12d3-a456-426614174001")) & max(uuid("123e4567-e89b-12d3-a456-426614174000"))	constraint
+bound-string-refuses-uuid	errc	v: uuid("123e4567-e89b-12d3-a456-426614174001") & min("123e4567-e89b-12d3-a456-426614174000")	constraint
+bound-uuid-refuses-string	errc	v: "123e4567-e89b-12d3-a456-426614174001" & min(uuid("123e4567-e89b-12d3-a456-426614174000"))	constraint
+bound-uuid-refuses-number	errc	v: 2 & min(uuid("123e4567-e89b-12d3-a456-426614174000"))	constraint
+bound-number-refuses-uuid	errc	v: uuid("123e4567-e89b-12d3-a456-426614174000") & min(1)	constraint
+bound-uuid-refuses-semver	errc	v: semver("1.2.3") & min(uuid("123e4567-e89b-12d3-a456-426614174000"))	constraint
+bound-mixed-refused	errc	v: min(uuid("123e4567-e89b-12d3-a456-426614174000")) & max(2)	constraint
+neq-excludes	errc	v: uuid("123e4567-e89b-12d3-a456-426614174000") & neq(uuid("123e4567-e89b-12d3-a456-426614174000"))	constraint
+neq-admits	gens	v: uuid("123e4567-e89b-12d3-a456-426614174001") & neq(uuid("123e4567-e89b-12d3-a456-426614174000"))	{"v":"123e4567-e89b-12d3-a456-426614174001"}
+sort	gens	v: sort([uuid("f47ac10b-58cc-4372-a567-0e02b2c3d479"), uuid("00000000-0000-0000-0000-000000000000"), uuid("A0000000-0000-0000-0000-000000000000"), uuid("9fffffff-ffff-ffff-ffff-ffffffffffff")])	{"v":["00000000-0000-0000-0000-000000000000","9fffffff-ffff-ffff-ffff-ffffffffffff","a0000000-0000-0000-0000-000000000000","f47ac10b-58cc-4372-a567-0e02b2c3d479"]}
+sort-desc	gens	v: sort([uuid("123e4567-e89b-12d3-a456-426614174000"), uuid("123e4567-e89b-12d3-a456-426614174001")], "", desc)	{"v":["123e4567-e89b-12d3-a456-426614174001","123e4567-e89b-12d3-a456-426614174000"]}
+sort-mixed-refused	errc	v: sort([uuid("123e4567-e89b-12d3-a456-426614174000"), "123e4567-e89b-12d3-a456-426614174000"])	sort_domain
+sort-another-type-refused	errc	v: sort([uuid("123e4567-e89b-12d3-a456-426614174000"), semver("1.2.3")])	sort_domain
+least-greatest	gens	low: least([uuid("123e4567-e89b-12d3-a456-426614174001"), uuid("123e4567-e89b-12d3-a456-426614174000")]), top: greatest([uuid("123e4567-e89b-12d3-a456-426614174000"), uuid("123e4567-e89b-12d3-a456-426614174001")])	{"low":"123e4567-e89b-12d3-a456-426614174000","top":"123e4567-e89b-12d3-a456-426614174001"}
+greatest-mixed-refused	errc	top: greatest([uuid("123e4567-e89b-12d3-a456-426614174000"), 2])	invalid-arg
+greatest-map-refused	errc	top: greatest([uuid("123e4567-e89b-12d3-a456-426614174000"), {a: 1}])	invalid-arg
+
+# --- Generation --------------------------------------------------------
+gen-json	gens	v: [uuid("123e4567-e89b-12d3-a456-426614174000"), uuid("123e4567-e89b-12d3-a456-426614174001")]	{"v":["123e4567-e89b-12d3-a456-426614174000","123e4567-e89b-12d3-a456-426614174001"]}
+gen-join	gens	v: join([uuid("123e4567-e89b-12d3-a456-426614174000"), uuid("123e4567-e89b-12d3-a456-426614174001")], ",")	{"v":"123e4567-e89b-12d3-a456-426614174000,123e4567-e89b-12d3-a456-426614174001"}
+gen-plus	gens	v: "at " + uuid("123e4567-e89b-12d3-a456-426614174000")	{"v":"at 123e4567-e89b-12d3-a456-426614174000"}
+gen-yaml-body	gens	o: emit([{v: uuid("123e4567-e89b-12d3-a456-426614174000")}], {match: {v: uuid}, replace: {V: .v}, body: ["uuid: V"]})	{"o":["uuid: 123e4567-e89b-12d3-a456-426614174000"]}
+gen-toml-body	gens	o: emit([{v: uuid("123e4567-e89b-12d3-a456-426614174000")}], {match: {v: uuid}, replace: {V: .v}, body: ["uuid = 'V'"]})	{"o":["uuid = '123e4567-e89b-12d3-a456-426614174000'"]}
+# A scalar type takes no output option but `custom` (ruling 128), so a
+# value writes its canonical text.
+gen-case	errc	v: uuid("123e4567-e89b-12d3-a456-426614174000") & gen({case: "upper"})	gen_option
+gen-custom	gens	v: uuid("123e4567-e89b-12d3-a456-426614174000") & gen({custom: upper(_)})	{"v":"123E4567-E89B-12D3-A456-426614174000"}
+gen-option-of-a-path	errc	v: uuid("123e4567-e89b-12d3-a456-426614174000") & gen({form: "key"})	gen_option
+gen-kind-case	errc	v: uuid & gen({case: "upper"})	gen_option
+gen-kind-custom	gens	v: uuid & gen({custom: upper(_)}), v: uuid("123e4567-e89b-12d3-a456-426614174000")	{"v":"123E4567-E89B-12D3-A456-426614174000"}
+gen-kind-option-of-a-path	errc	v: uuid & gen({form: "key"})	gen_option
+gen-bound-case	errc	v: min(uuid("123e4567-e89b-12d3-a456-426614174000")) & gen({case: "upper"}), v: uuid("123e4567-e89b-12d3-a456-426614174001")	gen_option
+gen-bound-custom	gens	v: min(uuid("123e4567-e89b-12d3-a456-426614174000")) & gen({custom: upper(_)}), v: uuid("123e4567-e89b-12d3-a456-426614174001")	{"v":"123E4567-E89B-12D3-A456-426614174001"}
+gen-bound-option-of-a-number	errc	v: min(uuid("123e4567-e89b-12d3-a456-426614174000")) & gen({significant: 2}), v: uuid("123e4567-e89b-12d3-a456-426614174001")	gen_option
+
+# --- Canon, format, vet, export ----------------------------------------
+fmt-call	fmt	v:uuid("123e4567-e89b-12d3-a456-426614174000")	v: uuid("123e4567-e89b-12d3-a456-426614174000")\n
+fmt-kind	fmt	v:uuid&min(uuid("123e4567-e89b-12d3-a456-426614174000"))	v: uuid & min(uuid("123e4567-e89b-12d3-a456-426614174000"))\n
+vet-string-refused	vet	v: uuid	{"v": "123e4567-e89b-12d3-a456-426614174000"}	{"findings":[{"class":"conflict","code":"no_scalar_unify","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":7,"file":"data","len":38,"role":"data","row":1,"src":"\\"123e4567-e89b-12d3-a456-426614174000\\"","value":"\\"123e4567-e89b-12d3-a456-426614174000\\""},{"col":4,"file":"schema","len":4,"role":"schema","row":1,"src":"uuid","value":"uuid"}]}],"truncated":false,"verdict":"invalid"}
+vet-format	vet	v: format("uuid")	{"v": "F47AC10B-58CC-4372-A567-0E02B2C3D479"}	{"findings":[],"truncated":false,"verdict":"valid"}
+vet-format-refused	vet	v: format("uuid")	{"v": "123e4567-e89b-12d3-a456-42661417400g"}	{"findings":[{"class":"conflict","code":"parse_failed","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":7,"file":"data","len":38,"role":"data","row":1,"src":"\\"123e4567-e89b-12d3-a456-42661417400g\\"","value":"\\"123e4567-e89b-12d3-a456-42661417400g\\""},{"col":4,"file":"schema","len":6,"role":"schema","row":1,"src":"format","value":"format(\\"uuid\\")"}]}],"truncated":false,"verdict":"invalid"}
+vet-value	vet	v: uuid("123e4567-e89b-12d3-a456-426614174000")	{}	{"findings":[],"truncated":false,"verdict":"valid"}
+jsonschema-kind	jsonschema	v: uuid	{"lossy":[{"construct":"uuid","path":"$.v","reason":"a uuid admits only uuid values, but JSON Schema has no uuid type; the schema says \\"string\\" in the format \\"uuid\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"uuid","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-value	jsonschema	v: uuid("123e4567-e89b-12d3-a456-426614174000")	{"lossy":[],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"const":"123e4567-e89b-12d3-a456-426614174000","type":"string"}},"required":["v"],"type":"object"},"verdict":"ok"}
+jsonschema-bound	jsonschema	v: uuid & min(uuid("123e4567-e89b-12d3-a456-426614174000"))	{"lossy":[{"construct":"uuid","path":"$.v","reason":"a uuid admits only uuid values, but JSON Schema has no uuid type; the schema says \\"string\\" in the format \\"uuid\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"},{"construct":"min","path":"$.v","reason":"JSON Schema has no keyword for a bound on a uuid (minimum and maximum take numbers only), so this bound is DROPPED and the schema admits strings outside it"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"uuid","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-range	jsonschema	v: uuid & min(uuid("123e4567-e89b-12d3-a456-426614174000")) & below(uuid("f47ac10b-58cc-4372-a567-0e02b2c3d479"))	{"lossy":[{"construct":"uuid","path":"$.v","reason":"a uuid admits only uuid values, but JSON Schema has no uuid type; the schema says \\"string\\" in the format \\"uuid\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"},{"construct":"min","path":"$.v","reason":"JSON Schema has no keyword for a bound on a uuid (minimum and maximum take numbers only), so this bound is DROPPED and the schema admits strings outside it"},{"construct":"below","path":"$.v","reason":"JSON Schema has no keyword for a bound on a uuid (minimum and maximum take numbers only), so this bound is DROPPED and the schema admits strings outside it"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"uuid","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-default	jsonschema	v: *uuid("123e4567-e89b-12d3-a456-426614174000") | uuid	{"lossy":[{"construct":"uuid","path":"$.v","reason":"a uuid admits only uuid values, but JSON Schema has no uuid type; the schema says \\"string\\" in the format \\"uuid\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"anyOf":[{"const":"123e4567-e89b-12d3-a456-426614174000","type":"string"},{"format":"uuid","type":"string"}],"default":"123e4567-e89b-12d3-a456-426614174000"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-lone-default	jsonschema	v: *uuid("123e4567-e89b-12d3-a456-426614174000")	{"lossy":[{"construct":"uuid","path":"$.v","reason":"a uuid admits only uuid values, but JSON Schema has no uuid type; the schema says \\"string\\" in the format \\"uuid\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"default":"123e4567-e89b-12d3-a456-426614174000","format":"uuid","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-format	jsonschema	v: string & format("uuid")	{"lossy":[{"construct":"format","path":"$.v","reason":"the format \\"uuid\\" asserts here, and JSON Schema 2020-12 asserts a format only where a validator is asked to, so the schema may admit a string it refuses"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"uuid","minLength":1,"type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+describe-value	describe	v: uuid("123e4567-e89b-12d3-a456-426614174000")	0:0	{"canon":"uuid(\\"123e4567-e89b-12d3-a456-426614174000\\")","descriptions":[],"kind":"uuid","path":["v"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
+describe-kind	describe	v: uuid	0:0	{"canon":"uuid","descriptions":[],"kind":"type","path":["v"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
+query-canon	query	v: uuid("123e4567-e89b-12d3-a456-426614174000")	$.v	{"opts":{"view":"canon"},"out":"uuid(\\"123e4567-e89b-12d3-a456-426614174000\\")"}
+query-json	query	v: uuid("123e4567-e89b-12d3-a456-426614174000")	$.v	{"opts":{},"out":"\\"123e4567-e89b-12d3-a456-426614174000\\""}
+subsume-kind-value	subsume	v: uuid	v: uuid("123e4567-e89b-12d3-a456-426614174000")	{"findings":[],"verdict":"subsumes"}
+subsume-kind-bound	subsume	v: uuid	v: uuid & min(uuid("123e4567-e89b-12d3-a456-426614174000"))	{"findings":[],"verdict":"subsumes"}
+subsume-kind-lone-bound	subsume	v: uuid	v: min(uuid("123e4567-e89b-12d3-a456-426614174000"))	{"findings":[],"verdict":"subsumes"}
+subsume-value-kind	subsume	v: uuid("123e4567-e89b-12d3-a456-426614174000")	v: uuid	{"findings":[{"actual":"uuid","class":"compat","code":"compat_narrowed","expected":"uuid(\\"123e4567-e89b-12d3-a456-426614174000\\")","message":"a concrete value subsumes only itself","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":4,"role":"general","row":1,"src":"uuid","value":"uuid(\\"123e4567-e89b-12d3-a456-426614174000\\")"},{"col":4,"file":"specific","len":4,"role":"specific","row":1,"src":"uuid","value":"uuid"}]}],"verdict":"does_not_subsume"}
+subsume-bound-value	subsume	v: min(uuid("123e4567-e89b-12d3-a456-426614174000"))	v: uuid("123e4567-e89b-12d3-a456-426614174001")	{"findings":[],"verdict":"subsumes"}
+subsume-bounds	subsume	v: min(uuid("123e4567-e89b-12d3-a456-426614174000"))	v: min(uuid("123e4567-e89b-12d3-a456-426614174001"))	{"findings":[],"verdict":"subsumes"}
+subsume-bounds-narrowed	subsume	v: min(uuid("123e4567-e89b-12d3-a456-426614174001"))	v: min(uuid("123e4567-e89b-12d3-a456-426614174000"))	{"findings":[{"actual":"min(uuid(\\"123e4567-e89b-12d3-a456-426614174000\\"))","class":"compat","code":"compat_narrowed","expected":"min(uuid(\\"123e4567-e89b-12d3-a456-426614174001\\"))","message":"the general residual does not contain the specific residual","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":-1,"role":"general","row":1,"src":"","value":"min(uuid(\\"123e4567-e89b-12d3-a456-426614174001\\"))"},{"col":4,"file":"specific","len":-1,"role":"specific","row":1,"src":"","value":"min(uuid(\\"123e4567-e89b-12d3-a456-426614174000\\"))"}]}],"verdict":"does_not_subsume"}
+subsume-string-not-uuid	subsume	v: string	v: uuid	{"findings":[{"actual":"uuid","class":"compat","code":"compat_narrowed","expected":"string","message":"the general kind does not admit the specific kind","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":6,"role":"general","row":1,"src":"string","value":"string"},{"col":4,"file":"specific","len":4,"role":"specific","row":1,"src":"uuid","value":"uuid"}]}],"verdict":"does_not_subsume"}
+subsume-uuid-not-semver	subsume	v: uuid	v: semver	{"findings":[{"actual":"semver","class":"compat","code":"compat_narrowed","expected":"uuid","message":"the general kind does not admit the specific kind","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":4,"role":"general","row":1,"src":"uuid","value":"uuid"},{"col":4,"file":"specific","len":6,"role":"specific","row":1,"src":"semver","value":"semver"}]}],"verdict":"does_not_subsume"}

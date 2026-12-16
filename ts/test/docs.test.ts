@@ -608,9 +608,9 @@ function runStep(file: string, dir: string, cache: string, step: Step):
 
   // A signature quoted mid-sentence, told from a CALL by its arguments:
   // a declaration writes `name: type` in every one of them.
-  const DECL = /^(?:(?:capture|template|trial|projector|text) )?[a-z]+\??: [a-z|]+$/
+  const DECL = /^(?:(?:capture|template|trial|projector|text) )?[a-z]+\??: [a-z0-9|]+$/
   function prose(line: string): RegExpMatchArray | null {
-    for (const m of line.matchAll(/`([a-z]+)\(([^`]*)\)([^`]*)`/g)) {
+    for (const m of line.matchAll(/`([a-z][a-z0-9]*)\(([^`]*)\)([^`]*)`/g)) {
       const args = m[2].split(',').map((a) => a.trim())
       if ('' !== m[2] && args.every((a) => DECL.test(a) || /^\.\.\.[a-z]+: /.test(a))) {
         return m
@@ -630,7 +630,7 @@ function runStep(file: string, dir: string, cache: string, step: Step):
     let rows = 0
     for (const { file, abs } of stylePaths()) {
       for (const line of Fs.readFileSync(abs, 'utf8').split('\n')) {
-        const m = line.match(/^(?:\| |### )`([a-z]+)\(([^`]*)\)([^`]*)`(?: \||$)/)
+        const m = line.match(/^(?:\| |### )`([a-z][a-z0-9]*)\(([^`]*)\)([^`]*)`(?: \||$)/)
           ?? prose(line)
         if (null == m || undefined === funcSig[m[1]]) {
           continue
@@ -1449,8 +1449,8 @@ corpusTest('the-functions-index-lists-every-declared-builtin-once', () => {
   const section = source.split('## Functions\n')[1].split('\n## ')[0]
   const declared = Fs.readFileSync(
     Path.join(DOCS_DIR, '..', 'test', 'spec', 'signature.tsv'), 'utf8')
-  const names = Array.from(declared.matchAll(/^([a-z]+)\(/gm), (m) => m[1]).sort()
-  const listed = Array.from(section.matchAll(/^### `([a-z]+)\(/gm), (m) => m[1])
+  const names = Array.from(declared.matchAll(/^([a-z][a-z0-9]*)\(/gm), (m) => m[1]).sort()
+  const listed = Array.from(section.matchAll(/^### `([a-z][a-z0-9]*)\(/gm), (m) => m[1])
   Assert.deepStrictEqual(listed, names,
     'the alphabetical Functions index must list each declared built-in exactly once')
 })
@@ -1475,10 +1475,10 @@ function section(text: string, heading: string): string {
 corpusTest('the-call-surface-lists-every-declared-builtin-once', () => {
   const rows = Array.from(
     section(docsText('reference-functions.md'), '## The call surface')
-      .matchAll(/^\| `([a-z]+)\(/gm), (m) => m[1])
+      .matchAll(/^\| `([a-z][a-z0-9]*)\(/gm), (m) => m[1])
   const names = Array.from(
     Fs.readFileSync(Path.join(REPO, 'test', 'spec', 'signature.tsv'), 'utf8')
-      .matchAll(/^([a-z]+)\(/gm), (m) => m[1]).sort()
+      .matchAll(/^([a-z][a-z0-9]*)\(/gm), (m) => m[1]).sort()
   Assert.deepStrictEqual(rows, names,
     'the call surface must list each declared built-in once, in order')
 })

@@ -1,0 +1,274 @@
+# The scalar type `bytes`: a sequence of bytes, read from text in one of
+# the three encodings of `encode` and `decode` (RFC 4648). The call is the
+# literal: `bytes("aGVsbG8=")` reads base64 with its padding by
+# grammar/format/base64.abnf, and a second argument names another
+# encoding, `bytes(t, "base64url")` or `bytes(t, "hex")`, read by its own
+# grammar as `decode` reads it, though the bytes need not be UTF-8. A name
+# that is no encoding is `encode_name`, and text the encoding refuses is
+# `scalar_text`. The bare word `bytes`, and `bytes()`, is the kind, in
+# every file whatever version it states; no string becomes one by a meet,
+# and a string in data is checked with `format("base64")`,
+# `format("base64url")` or `format("hex")`.
+# A format, a pattern and a call on text refuse a value, which is no
+# text, though `+` and `join` write it as its text.
+#
+# A value is its bytes, however they were spelled: two are equal when
+# their bytes are, and canon writes the call with the bytes in base64
+# with its padding, the text a value generates as. `len` counts the
+# bytes, and is the one string constraint a value meets. The bounds,
+# `sort`, `least` and `greatest` order byte by byte, unsigned, with a
+# prefix before what extends it. A value takes no output option but
+# `custom`.
+#
+# Every expectation is the answer both engines gave, and agreed on, over
+# these rows (AGENTS.md).
+#
+# Columns: name<TAB>mode<TAB>src<TAB>expect, and for vet, describe,
+# query and subsume: name<TAB>mode<TAB>src<TAB>second<TAB>expect
+
+# --- The call ----------------------------------------------------------
+call	gens	v: bytes("aGVsbG8=")	{"v":"aGVsbG8="}
+call-canon	canon	v: bytes("aGVsbG8=")	{"v":bytes("aGVsbG8=")}
+call-names-base64	gens	v: bytes("aGVsbG8=", "base64")	{"v":"aGVsbG8="}
+call-hex	gens	v: bytes("68656c6c6f", "hex")	{"v":"aGVsbG8="}
+call-hex-canon	canon	v: bytes("68656c6c6f", "hex")	{"v":bytes("aGVsbG8=")}
+call-hex-either-case	gens	v: bytes("68656C6c6F", "hex")	{"v":"aGVsbG8="}
+call-base64url	gens	v: bytes("aGVsbG8", "base64url")	{"v":"aGVsbG8="}
+call-base64url-canon	canon	v: bytes("aGVsbG8", "base64url")	{"v":bytes("aGVsbG8=")}
+call-base64url-alphabet	gens	v: bytes("-_8", "base64url")	{"v":"+/8="}
+call-whole-groups	gens	v: bytes("aGV5")	{"v":"aGV5"}
+call-empty	gens	v: bytes("")	{"v":""}
+call-empty-canon	canon	v: bytes("")	{"v":bytes("")}
+call-empty-hex	canon	v: bytes("", "hex")	{"v":bytes("")}
+call-not-utf8	gens	v: bytes("/w==")	{"v":"/w=="}
+call-not-utf8-hex	canon	v: bytes("ff", "hex")	{"v":bytes("/w==")}
+call-nul	canon	v: bytes("0000", "hex")	{"v":bytes("AAA=")}
+call-computed	gens	t: "aGVs", v: bytes($.t + "bG8=")	{"t":"aGVs","v":"aGVsbG8="}
+call-computed-name	gens	n: "he" + "x", v: bytes("ff", $.n)	{"n":"hex","v":"/w=="}
+call-of-a-bytes	gens	v: bytes(bytes("aGVsbG8="))	{"v":"aGVsbG8="}
+call-of-a-bytes-canon	canon	v: bytes(bytes("aGVsbG8="))	{"v":bytes("aGVsbG8=")}
+call-of-a-bytes-named	canon	v: bytes(bytes("ff", "hex"), "base64url")	{"v":bytes("/w==")}
+call-copied	gens	t: "aGk=", x: {v: bytes($.t)}, y: $.x	{"t":"aGk=","x":{"v":"aGk="},"y":{"v":"aGk="}}
+call-waits-for-its-argument	gens	v: bytes($.t), t: $.a + "=", a: "aGk"	{"a":"aGk","t":"aGk=","v":"aGk="}
+call-waits-for-its-name	gens	v: bytes("6869", $.n), n: "he" + $.x, x: "x"	{"n":"hex","v":"aGk=","x":"x"}
+call-reads-a-default	gens	v: bytes(*"aGk=")	{"v":"aGk="}
+call-reads-a-default-name	gens	v: bytes("6869", *"hex")	{"v":"aGk="}
+
+# --- Refused text ------------------------------------------------------
+refuse-padding-missing	errc	v: bytes("aGk")	scalar_text
+refuse-padding-missing-message	err	v: bytes("aGk")	the text ends too soon.
+refuse-padding-short	errc	v: bytes("aA=")	scalar_text
+refuse-padding-long	errc	v: bytes("aA===")	scalar_text
+refuse-padding-inside	errc	v: bytes("aA==aA==")	scalar_text
+refuse-stray-bits	errc	v: bytes("aG==")	scalar_text
+refuse-stray-bits-two-bytes	errc	v: bytes("aGl=")	scalar_text
+refuse-space	errc	v: bytes(" aGk=")	scalar_text
+refuse-line-break	errc	v: bytes("aGVs\\nbG8=")	scalar_text
+refuse-line-break-message	err	v: bytes("aGVs\\nbG8=")	character 5, %xA, is not admitted.
+refuse-url-alphabet	errc	v: bytes("-_8=")	scalar_text
+refuse-base64url-padded	errc	v: bytes("aGk=", "base64url")	scalar_text
+refuse-base64url-std-alphabet	errc	v: bytes("+/8", "base64url")	scalar_text
+refuse-base64url-stray-bits	errc	v: bytes("aB", "base64url")	scalar_text
+refuse-hex-odd	errc	v: bytes("abc", "hex")	scalar_text
+refuse-hex-odd-message	err	v: bytes("abc", "hex")	the text ends too soon.
+refuse-hex-not-a-digit	errc	v: bytes("zz", "hex")	scalar_text
+refuse-hex-prefixed	errc	v: bytes("0xff", "hex")	scalar_text
+refuse-hex-as-base64	errc	v: bytes("68656c6c6f")	scalar_text
+refuse-computed	errc	t: "aGk", v: bytes($.t)	scalar_text
+refuse-message-hint	err	v: bytes("aGk")	This text is not a bytes, so the call cannot make one:
+refuse-name-unknown	errc	v: bytes("aGk=", "base32")	encode_name
+refuse-name-unknown-message	err	v: bytes("aGk=", "base32")	encode(), decode() or bytes() was given a name that is no encoding.
+refuse-name-case	errc	v: bytes("ff", "HEX")	encode_name
+refuse-name-empty	errc	v: bytes("aGk=", "")	encode_name
+refuse-name-before-the-text	errc	v: bytes("not base64", "base32")	encode_name
+refuse-name-of-a-bytes	errc	v: bytes(bytes("aGk="), "base32")	encode_name
+refuse-name-number	errc	v: bytes("aGk=", 1)	func_arg
+refuse-name-constraint	errc	v: bytes("aGk=", min(1))	invalid-arg
+refuse-name-disjunct	errc	v: bytes("ff", "hex" | "base64")	invalid-arg
+refuse-conflicted-name	errc	v: bytes("ff", "hex" & "base64")	scalar_value
+refuse-conflicted-before-the-name	errc	v: bytes("aGk" & "aGc", "base32")	scalar_value
+refuse-number	errc	v: bytes(1)	func_arg
+refuse-boolean	errc	v: bytes(true)	func_arg
+refuse-another-type	errc	v: bytes(semver("1.2.3"))	func_arg
+refuse-the-kind	errc	v: bytes(bytes)	func_arg
+refuse-constraint-argument	errc	v: bytes(min(1))	invalid-arg
+refuse-disjunct-argument	errc	v: bytes("aGk=" | "aGc=")	invalid-arg
+refuse-conflicted-argument	errc	v: bytes("aGk=" & "aGc=")	scalar_value
+refuse-three	errc	v: bytes("aGk=", "base64", "hex")	func_arity
+
+# --- The kind ----------------------------------------------------------
+kind-bare	canon	v: bytes	{"v":bytes}
+kind-call-empty	canon	v: bytes()	{"v":bytes}
+kind-incomplete	errc	v: bytes	mapval_no_gen
+kind-meets-value	gens	v: bytes & bytes("aGk=")	{"v":"aGk="}
+kind-meets-value-canon	canon	v: bytes & bytes("aGk=")	{"v":bytes("aGk=")}
+kind-call-empty-meets-value	gens	v: bytes() & bytes("aGk=")	{"v":"aGk="}
+kind-meets-kind	canon	v: bytes & bytes()	{"v":bytes}
+kind-meets-empty-value	gens	v: bytes & bytes("")	{"v":""}
+kind-in-an-older-file	gens	%aontu = { version: "0.1" }\nv: bytes & bytes("aGk=")	{"v":"aGk="}
+key-named-bytes	gens	bytes: 1, v: $.bytes	{"bytes":1,"v":1}
+segment-named-bytes	gens	mods: {bytes: {n: 2}}, v: $.mods.bytes.n	{"mods":{"bytes":{"n":2}},"v":2}
+path-named-bytes	canon	mods: {bytes: {}}, v: path($.mods.bytes)	{"mods":{"bytes":{}},"v":path($.mods.bytes)}
+string-named-bytes	gens	v: "bytes"	{"v":"bytes"}
+kind-not-string	errc	v: bytes & string	scalar-type
+kind-not-path	errc	v: bytes & path	scalar-type
+kind-not-number	errc	v: bytes & 1	no_scalar_unify
+kind-not-semver	errc	v: bytes & semver	scalar-type
+kind-not-date	errc	v: bytes & date	scalar-type
+value-not-semver	errc	v: bytes("aGk=") & semver("1.2.3")	scalar_kind
+kind-default	gens	v: *bytes("aGk=") | bytes	{"v":"aGk="}
+kind-disjunct	gens	v: (bytes | number) & bytes("aGk=")	{"v":"aGk="}
+kind-and-a-check-canon	canon	v: bytes & must(min(bytes("AA==")), "m")	{"v":bytes&must(min(bytes("AA==")),"m")}
+kind-has-no-members	errc	v: bytes & unique()	constraint
+bound-has-no-members	errc	v: min(bytes("AA==")) & unique()	constraint
+
+# --- No string becomes one ---------------------------------------------
+string-meets-kind	errc	v: bytes & "aGk="	no_scalar_unify
+string-meets-kind-reversed	errc	v: "aGk=" & bytes	no_scalar_unify
+string-meets-value	errc	v: bytes("aGk=") & "aGk="	scalar_kind
+string-kind-meets-value	errc	v: string & bytes("aGk=")	no_scalar_unify
+format-checks-a-string	gens	v: "aGk=" & format("base64")	{"v":"aGk="}
+format-refuses-a-string	errc	v: "aGk" & format("base64")	parse_failed
+format-checks-base64url	gens	v: "-_8" & format("base64url")	{"v":"-_8"}
+format-checks-hex	gens	v: "68656C6c6F" & format("hex")	{"v":"68656C6c6F"}
+format-refuses-hex	errc	v: "abc" & format("hex")	parse_failed
+format-bare-word-is-the-kind	errc	v: "aGk=" & format(bytes)	invalid-arg
+format-refuses-a-value	errc	v: bytes("aGk=") & format("base64")	constraint
+text-pattern-refuses-a-value	errc	v: bytes("aGk=") & re("^")	constraint
+text-call-refuses-a-value	errc	v: upper(bytes("aGk="))	func_arg
+text-separator-refuses-a-value	errc	v: join(["a", "b"], bytes("aGk="))	func_arg
+text-empty-refuses-a-value	errc	v: bytes("") & empty()	empty_domain
+
+# --- Equality across encodings -----------------------------------------
+equal-meets	gens	v: bytes("aGk=") & bytes("aGk=")	{"v":"aGk="}
+equal-across-encodings	gens	v: bytes("aGVsbG8=") & bytes("68656c6c6f", "hex") & bytes("aGVsbG8", "base64url")	{"v":"aGVsbG8="}
+equal-across-encodings-canon	canon	v: bytes("68656c6c6f", "hex") & bytes("aGVsbG8", "base64url")	{"v":bytes("aGVsbG8=")}
+equal-hex-cases	gens	v: bytes("FF", "hex") & bytes("ff", "hex")	{"v":"/w=="}
+equal-empty	gens	v: bytes("") & bytes("", "hex") & bytes("", "base64url")	{"v":""}
+unequal	errc	v: bytes("aGk=") & bytes("aGc=")	scalar_value
+unequal-prefix	errc	v: bytes("AA==") & bytes("AAA=")	scalar_value
+unequal-across-encodings	errc	v: bytes("aGk=") & bytes("6869ff", "hex")	scalar_value
+equal-in-a-disjunction	canon	v: bytes("aGk=") | bytes("6869", "hex")	{"v":bytes("aGk=")}
+unique-by-value	errc	v: unique() & [bytes("aGk="), bytes("6869", "hex")]	constraint
+unique-admits	gens	v: unique() & [bytes("aGk="), bytes("aGc=")]	{"v":["aGk=","aGc="]}
+contains-across-encodings	gens	v: contains(bytes("aGk=")) & [bytes("6869", "hex")]	{"v":["aGk="]}
+
+# --- Length in bytes ---------------------------------------------------
+len-counts-bytes	gens	v: bytes("aGVsbG8=") & len(5)	{"v":"aGVsbG8="}
+len-not-the-text	errc	v: bytes("aGVsbG8=") & len(8)	constraint
+len-of-hex	gens	v: len(5) & bytes("68656c6c6f", "hex")	{"v":"aGVsbG8="}
+len-range	gens	v: bytes("aGk=") & len(min(1) & max(2))	{"v":"aGk="}
+len-range-refused	errc	v: bytes("aGVsbG8=") & len(max(4))	constraint
+len-empty	gens	v: bytes("") & len(0)	{"v":""}
+len-kind-canon	canon	v: bytes & len(3)	{"v":bytes&len(integer&min(3)&max(3))}
+len-before-the-kind-canon	canon	v: len(2) & bytes	{"v":bytes&len(integer&min(2)&max(2))}
+len-kind-meets-value	gens	v: bytes & len(2), v: bytes("aGk=")	{"v":"aGk="}
+len-kind-refuses-value	errc	v: bytes & len(3), v: bytes("aGk=")	constraint
+len-kind-refuses-string	errc	v: bytes & len(4), v: "aGk="	no_scalar_unify
+len-bound-canon	canon	v: min(bytes("AA==")) & len(2)	{"v":min(bytes("AA=="))&len(integer&min(2)&max(2))}
+len-bound-meets-value	gens	v: min(bytes("AA==")) & len(2), v: bytes("AAA=")	{"v":"AAA="}
+len-of-another-type-refused	errc	v: semver("1.2.3") & len(5)	constraint
+
+# --- Order and bounds --------------------------------------------------
+bound-byte-not-text	gens	v: bytes("/w==") & above(bytes("AA=="))	{"v":"/w=="}
+bound-byte-not-text-refused	errc	v: bytes("AA==") & min(bytes("/w=="))	constraint
+bound-prefix-below	gens	v: bytes("AA==") & below(bytes("AAA="))	{"v":"AA=="}
+bound-empty-least	gens	v: bytes("") & below(bytes("AA=="))	{"v":""}
+bound-across-encodings	gens	v: bytes("ff", "hex") & max(bytes("/w==")) & min(bytes("_w", "base64url"))	{"v":"/w=="}
+bound-range	gens	v: bytes("aGk=") & min(bytes("aGg=")) & below(bytes("aGo="))	{"v":"aGk="}
+bound-range-refused	errc	v: bytes("aGo=") & min(bytes("aGg=")) & below(bytes("aGo="))	constraint
+bound-range-canon	canon	v: bytes & below(bytes("aGo=")) & min(bytes("aGg="))	{"v":min(bytes("aGg="))&below(bytes("aGo="))}
+bound-canon-in-base64	canon	v: min(bytes("ff", "hex"))	{"v":min(bytes("/w=="))}
+bound-tighter-kept	canon	v: min(bytes("AA==")) & min(bytes("/w=="))	{"v":min(bytes("/w=="))}
+bound-max-tighter-kept	canon	v: max(bytes("/w==")) & max(bytes("AA=="))	{"v":max(bytes("AA=="))}
+bound-empty-range	errc	v: bytes & min(bytes("/w==")) & max(bytes("AA=="))	constraint
+bound-string-refuses-bytes	errc	v: bytes("aGk=") & min("aGk=")	constraint
+bound-bytes-refuses-string	errc	v: "aGk=" & min(bytes("AA=="))	constraint
+bound-bytes-refuses-number	errc	v: 2 & min(bytes("AA=="))	constraint
+bound-number-refuses-bytes	errc	v: bytes("aGk=") & min(1)	constraint
+bound-bytes-refuses-semver	errc	v: semver("1.2.3") & min(bytes("AA=="))	constraint
+bound-mixed-refused	errc	v: min(bytes("AA==")) & max(2)	constraint
+neq-excludes	errc	v: bytes("aGk=") & neq(bytes("6869", "hex"))	constraint
+neq-admits	gens	v: bytes("aGo=") & neq(bytes("aGk="))	{"v":"aGo="}
+sort	gens	v: sort([bytes("/w=="), bytes(""), bytes("aGk="), bytes("AAA="), bytes("AA==")])	{"v":["","AA==","AAA=","aGk=","/w=="]}
+sort-equal-values	gens	v: sort([bytes("aGk="), bytes("6869", "hex")])	{"v":["aGk=","aGk="]}
+sort-desc	gens	v: sort([bytes("AA=="), bytes("/w==")], "", desc)	{"v":["/w==","AA=="]}
+sort-mixed-refused	errc	v: sort([bytes("AA=="), "AA=="])	sort_domain
+least-greatest	gens	low: least([bytes("/w=="), bytes("AA=="), bytes("AAA=")]), top: greatest([bytes("AA=="), bytes("/w=="), bytes("aGk=")])	{"low":"AA==","top":"/w=="}
+greatest-across-encodings	gens	top: greatest([bytes("ff", "hex"), bytes("_w", "base64url")])	{"top":"/w=="}
+greatest-mixed-refused	errc	top: greatest([bytes("AA=="), 2])	invalid-arg
+greatest-map-refused	errc	top: greatest([bytes("AA=="), {a: 1}])	invalid-arg
+
+# --- The largest value -----------------------------------------------
+# The text is read by its grammar, which stops at the step bound of
+# the format reader: 200000 characters of base64 are 150000 bytes, and
+# 240000 are past the bound.
+largest-value-read	gens	a: hide("AAAA"), b: hide(rep($.a, "A", "AAAAAAAAAA")), c: hide(rep($.b, "A", "AAAAAAAAAA")), d: hide(rep($.c, "A", "AAAAAAAAAA")), e: hide(rep($.d, "A", "AAAAAAAAAA")), f: hide(rep($.e, "A", "AAAAA")), v: hide(bytes($.f) & len(150000)), n: 1	{"n":1}
+past-the-step-bound	errc	a: hide("AAAA"), b: hide(rep($.a, "A", "AAAAAAAAAA")), c: hide(rep($.b, "A", "AAAAAAAAAA")), d: hide(rep($.c, "A", "AAAAAAAAAA")), e: hide(rep($.d, "A", "AAAAAAAAAA")), f: hide(rep($.e, "A", "AAAAAA")), v: hide(bytes($.f)), n: 1	scalar_text
+past-the-step-bound-message	err	a: hide("AAAA"), b: hide(rep($.a, "A", "AAAAAAAAAA")), c: hide(rep($.b, "A", "AAAAAAAAAA")), d: hide(rep($.c, "A", "AAAAAAAAAA")), e: hide(rep($.d, "A", "AAAAAAAAAA")), f: hide(rep($.e, "A", "AAAAAA")), v: hide(bytes($.f)), n: 1	the step bound of 1000000 is reached.
+
+# --- encode and decode -------------------------------------------------
+encode-a-value	gens	v: encode(bytes("aGVsbG8="), "hex")	{"v":"68656c6c6f"}
+encode-a-value-base64url	gens	v: encode(bytes("+/8="), "base64url")	{"v":"-_8"}
+encode-a-value-base64	gens	v: encode(bytes("6869", "hex"), "base64")	{"v":"aGk="}
+encode-a-value-not-utf8	gens	v: encode(bytes("/w=="), "hex")	{"v":"ff"}
+encode-a-default-value	gens	v: encode(*bytes("aGk="), "hex")	{"v":"6869"}
+encode-a-value-empty	gens	v: encode(bytes(""), "hex")	{"v":""}
+encode-a-value-name-unknown	errc	v: encode(bytes("aGk="), "base32")	encode_name
+encode-another-type	errc	v: encode(semver("1.2.3"), "hex")	func_arg
+encode-the-kind	errc	v: encode(bytes, "hex")	func_arg
+decode-refuses-a-value	errc	v: decode(bytes("aGk="), "base64")	func_arg
+decode-reads-the-text	gens	v: decode(encode(bytes("aGk="), "hex"), "hex")	{"v":"hi"}
+bytes-of-encoded-text	gens	v: bytes(encode("hi", "hex"), "hex")	{"v":"aGk="}
+
+# --- Generation --------------------------------------------------------
+gen-json	gens	v: [bytes("aGk="), bytes("ff", "hex"), bytes("")]	{"v":["aGk=","/w==",""]}
+gen-join	gens	v: join([bytes("aGk="), bytes("ff", "hex")], ",")	{"v":"aGk=,/w=="}
+gen-plus	gens	v: "data:;base64," + bytes("aGk=")	{"v":"data:;base64,aGk="}
+gen-plus-two-values	gens	v: bytes("aGk=") + bytes("aGk=")	{"v":"aGk=aGk="}
+gen-yaml-body	gens	o: emit([{v: bytes("aGk=")}], {match: {v: bytes}, replace: {V: .v}, body: ["data: V"]})	{"o":["data: aGk="]}
+gen-toml-body	gens	o: emit([{v: bytes("aGk=")}], {match: {v: bytes}, replace: {V: .v}, body: ["data = 'V'"]})	{"o":["data = 'aGk='"]}
+gen-case	errc	v: bytes("aGk=") & gen({case: "upper"})	gen_option
+gen-custom	gens	v: bytes("aGk=") & gen({custom: upper(_)})	{"v":"AGK="}
+gen-option-of-a-path	errc	v: bytes("aGk=") & gen({form: "key"})	gen_option
+gen-kind-case	errc	v: bytes & gen({case: "upper"})	gen_option
+gen-kind-custom	gens	v: bytes & gen({custom: upper(_)}), v: bytes("aGk=")	{"v":"AGK="}
+gen-kind-option-of-a-path	errc	v: bytes & gen({form: "key"})	gen_option
+gen-bound-case	errc	v: min(bytes("AA==")) & gen({case: "upper"}), v: bytes("aGk=")	gen_option
+gen-bound-custom	gens	v: min(bytes("AA==")) & gen({custom: upper(_)}), v: bytes("aGk=")	{"v":"AGK="}
+gen-bound-option-of-a-number	errc	v: min(bytes("AA==")) & gen({significant: 2}), v: bytes("aGk=")	gen_option
+
+# --- Canon, format, vet, export ----------------------------------------
+fmt-call	fmt	v:bytes("aGk=")	v: bytes("aGk=")\n
+fmt-call-named	fmt	v:bytes("6869","hex")	v: bytes("6869", "hex")\n
+fmt-kind	fmt	v:bytes&len(2)&min(bytes("AA=="))	v: bytes & len(2) & min(bytes("AA=="))\n
+vet-string-refused	vet	v: bytes	{"v": "aGk="}	{"findings":[{"class":"conflict","code":"no_scalar_unify","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":7,"file":"data","len":6,"role":"data","row":1,"src":"\\"aGk=\\"","value":"\\"aGk=\\""},{"col":4,"file":"schema","len":5,"role":"schema","row":1,"src":"bytes","value":"bytes"}]}],"truncated":false,"verdict":"invalid"}
+vet-format	vet	v: format("base64")	{"v": "aGk="}	{"findings":[],"truncated":false,"verdict":"valid"}
+vet-format-refused	vet	v: format("base64")	{"v": "aGk"}	{"findings":[{"class":"conflict","code":"parse_failed","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":7,"file":"data","len":5,"role":"data","row":1,"src":"\\"aGk\\"","value":"\\"aGk\\""},{"col":4,"file":"schema","len":6,"role":"schema","row":1,"src":"format","value":"format(\\"base64\\")"}]}],"truncated":false,"verdict":"invalid"}
+vet-value	vet	v: bytes("aGk=")	{}	{"findings":[],"truncated":false,"verdict":"valid"}
+jsonschema-kind	jsonschema	v: bytes	{"lossy":[{"construct":"bytes","path":"$.v","reason":"a bytes admits only bytes values, but JSON Schema has no bytes type; the schema says \\"string\\" in the content encoding \\"base64\\", which JSON Schema 2020-12 annotates and never asserts, so it admits any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"contentEncoding":"base64","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-value	jsonschema	v: bytes("6869", "hex")	{"lossy":[],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"const":"aGk=","type":"string"}},"required":["v"],"type":"object"},"verdict":"ok"}
+jsonschema-bound	jsonschema	v: bytes & min(bytes("AA=="))	{"lossy":[{"construct":"bytes","path":"$.v","reason":"a bytes admits only bytes values, but JSON Schema has no bytes type; the schema says \\"string\\" in the content encoding \\"base64\\", which JSON Schema 2020-12 annotates and never asserts, so it admits any string here"},{"construct":"min","path":"$.v","reason":"JSON Schema has no keyword for a bound on a bytes (minimum and maximum take numbers only), so this bound is DROPPED and the schema admits strings outside it"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"contentEncoding":"base64","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-len	jsonschema	v: bytes & len(2)	{"lossy":[{"construct":"bytes","path":"$.v","reason":"a bytes admits only bytes values, but JSON Schema has no bytes type; the schema says \\"string\\" in the content encoding \\"base64\\", which JSON Schema 2020-12 annotates and never asserts, so it admits any string here"},{"construct":"len","path":"$.v","reason":"JSON Schema counts the characters of a string and not the bytes they encode, so this length is DROPPED and the schema admits strings of any length"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"contentEncoding":"base64","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-default	jsonschema	v: *bytes("aGk=") | bytes	{"lossy":[{"construct":"bytes","path":"$.v","reason":"a bytes admits only bytes values, but JSON Schema has no bytes type; the schema says \\"string\\" in the content encoding \\"base64\\", which JSON Schema 2020-12 annotates and never asserts, so it admits any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"anyOf":[{"const":"aGk=","type":"string"},{"contentEncoding":"base64","type":"string"}],"default":"aGk="}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-lone-default	jsonschema	v: *bytes("aGk=")	{"lossy":[{"construct":"bytes","path":"$.v","reason":"a bytes admits only bytes values, but JSON Schema has no bytes type; the schema says \\"string\\" in the content encoding \\"base64\\", which JSON Schema 2020-12 annotates and never asserts, so it admits any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"contentEncoding":"base64","default":"aGk=","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-format	jsonschema	v: string & format("base64")	{"lossy":[{"construct":"format","path":"$.v","reason":"JSON Schema defines no format \\"base64\\", so it is written as x-aontu-format, which only aontu reads; the schema admits any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"minLength":1,"type":"string","x-aontu-format":"base64"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+describe-value	describe	v: bytes("6869", "hex")	0:0	{"canon":"bytes(\\"aGk=\\")","descriptions":[],"kind":"bytes","path":["v"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
+describe-kind	describe	v: bytes	0:0	{"canon":"bytes","descriptions":[],"kind":"type","path":["v"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
+query-canon	query	v: bytes("6869", "hex")	$.v	{"opts":{"view":"canon"},"out":"bytes(\\"aGk=\\")"}
+query-json	query	v: bytes("6869", "hex")	$.v	{"opts":{},"out":"\\"aGk=\\""}
+subsume-kind-value	subsume	v: bytes	v: bytes("aGk=")	{"findings":[],"verdict":"subsumes"}
+subsume-kind-bound	subsume	v: bytes	v: bytes & min(bytes("AA=="))	{"findings":[],"verdict":"subsumes"}
+subsume-kind-lone-bound	subsume	v: bytes	v: min(bytes("AA=="))	{"findings":[],"verdict":"subsumes"}
+subsume-value-kind	subsume	v: bytes("aGk=")	v: bytes	{"findings":[{"actual":"bytes","class":"compat","code":"compat_narrowed","expected":"bytes(\\"aGk=\\")","message":"a concrete value subsumes only itself","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":5,"role":"general","row":1,"src":"bytes","value":"bytes(\\"aGk=\\")"},{"col":4,"file":"specific","len":5,"role":"specific","row":1,"src":"bytes","value":"bytes"}]}],"verdict":"does_not_subsume"}
+subsume-value-across-encodings	subsume	v: bytes("aGk=")	v: bytes("6869", "hex")	{"findings":[],"verdict":"subsumes"}
+subsume-bound-value	subsume	v: bytes & min(bytes("AA=="))	v: bytes("/w==")	{"findings":[],"verdict":"subsumes"}
+subsume-bounds	subsume	v: bytes & min(bytes("AA=="))	v: bytes & min(bytes("/w=="))	{"findings":[],"verdict":"subsumes"}
+subsume-bounds-narrowed	subsume	v: bytes & min(bytes("/w=="))	v: bytes & min(bytes("AA=="))	{"findings":[{"actual":"min(bytes(\\"AA==\\"))","class":"compat","code":"compat_narrowed","expected":"min(bytes(\\"/w==\\"))","message":"the general residual does not contain the specific residual","path":"$.v","severity":"error","sites":[{"col":12,"file":"general","len":-1,"role":"general","row":1,"src":"","value":"min(bytes(\\"/w==\\"))"},{"col":12,"file":"specific","len":-1,"role":"specific","row":1,"src":"","value":"min(bytes(\\"AA==\\"))"}]}],"verdict":"does_not_subsume"}
+subsume-string-not-bytes	subsume	v: string	v: bytes	{"findings":[{"actual":"bytes","class":"compat","code":"compat_narrowed","expected":"string","message":"the general kind does not admit the specific kind","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":6,"role":"general","row":1,"src":"string","value":"string"},{"col":4,"file":"specific","len":5,"role":"specific","row":1,"src":"bytes","value":"bytes"}]}],"verdict":"does_not_subsume"}
+subsume-bytes-not-semver	subsume	v: bytes	v: semver	{"findings":[{"actual":"semver","class":"compat","code":"compat_narrowed","expected":"bytes","message":"the general kind does not admit the specific kind","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":5,"role":"general","row":1,"src":"bytes","value":"bytes"},{"col":4,"file":"specific","len":6,"role":"specific","row":1,"src":"semver","value":"semver"}]}],"verdict":"does_not_subsume"}
+subsume-kind-len	subsume	v: bytes	v: bytes & len(2)	{"findings":[],"verdict":"subsumes"}
+subsume-len-value	subsume	v: bytes & len(2)	v: bytes("aGk=")	{"findings":[],"verdict":"subsumes"}
+subsume-len-narrowed	subsume	v: bytes & len(2)	v: bytes	{"findings":[{"actual":"bytes","class":"compat","code":"sub_no_witness","expected":"bytes&len(integer&min(2)&max(2))","message":"no failing case is found, and no rule decides the pair","path":"$.v","severity":"error","sites":[{"col":12,"file":"general","len":3,"role":"general","row":1,"src":"len","value":"bytes&len(integer&min(2)&max(2))"},{"col":4,"file":"specific","len":5,"role":"specific","row":1,"src":"bytes","value":"bytes"}]}],"verdict":"undecided"}
+subsume-lone-len-value	subsume	v: len(5)	v: bytes("aGVsbG8=")	{"findings":[],"verdict":"subsumes"}
+subsume-lone-len-not-the-text	subsume	v: len(8)	v: bytes("aGVsbG8=")	{"findings":[{"actual":"bytes(\\"aGVsbG8=\\")","class":"compat","code":"compat_narrowed","expected":"len(integer&min(8)&max(8))","message":"the general residual does not admit the specific scalar","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":3,"role":"general","row":1,"src":"len","value":"len(integer&min(8)&max(8))"},{"col":4,"file":"specific","len":5,"role":"specific","row":1,"src":"bytes","value":"bytes(\\"aGVsbG8=\\")"}]}],"verdict":"does_not_subsume"}

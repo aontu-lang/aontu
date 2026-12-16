@@ -930,7 +930,8 @@ first:
   /-- A bound with a number at its end admits a number, by exact value,
   one with a string at its end a string, in code-point order, and an
   address by its spelling, and one with a scalar type's value at its end
-  a value of that type, in the type's order (`ScalarType.le`); the
+  a value of that type the type's order places with the end and inside
+  it (`ScalarType.le`, and `ScalarType.lt` for a strict bound); the
   bound's domain is its end's, so `min(0)` admits no string and
   `max("b")` no number or version. It refuses a value of its domain that
   falls outside it, and every value outside its domain. -/
@@ -1160,21 +1161,21 @@ $ echo $?
   | aboveStr {b s : String} : b < s → Judge env root true (.above (.str b)) (.str s)
   | aboveAddr {b : String} {a : Addr} : b < a.text → Judge env root true (.above (.str b)) (.addr a)
   | aboveTyped {t : ScalarType} {b s : String} :
-      t.le s b = false → Judge env root true (.above (.typed t b)) (.typed t s)
+      t.lt b s = true → Judge env root true (.above (.typed t b)) (.typed t s)
   | aboveNot {b : Bound} {j : Data} :
       (∀ n x, b = .num n → j = .num x → ¬ n.lt x) → (∀ t s, b = .str t → j = .str s → ¬ t < s) →
       (∀ t a, b = .str t → j = .addr a → ¬ t < a.text) →
-      (∀ t c s, b = .typed t c → j = .typed t s → t.le s c = true) →
+      (∀ t c s, b = .typed t c → j = .typed t s → t.lt c s = false) →
       Judge env root false (.above b) j
   | beneath {n x : Number} : x.lt n → Judge env root true (.beneath (.num n)) (.num x)
   | beneathStr {b s : String} : s < b → Judge env root true (.beneath (.str b)) (.str s)
   | beneathAddr {b : String} {a : Addr} : a.text < b → Judge env root true (.beneath (.str b)) (.addr a)
   | beneathTyped {t : ScalarType} {b s : String} :
-      t.le b s = false → Judge env root true (.beneath (.typed t b)) (.typed t s)
+      t.lt s b = true → Judge env root true (.beneath (.typed t b)) (.typed t s)
   | beneathNot {b : Bound} {j : Data} :
       (∀ n x, b = .num n → j = .num x → ¬ x.lt n) → (∀ t s, b = .str t → j = .str s → ¬ s < t) →
       (∀ t a, b = .str t → j = .addr a → ¬ a.text < t) →
-      (∀ t c s, b = .typed t c → j = .typed t s → t.le c s = true) →
+      (∀ t c s, b = .typed t c → j = .typed t s → t.lt s c = false) →
       Judge env root false (.beneath b) j
 ```
 
@@ -1696,8 +1697,8 @@ what makes them one value.
 the strings the format `g` reads. Which strings those are, the
 definition leaves to the engines: each is a predicate it names and
 never defines. One law ties two of them: `format_scalar` makes the
-format a scalar type's name names read the texts that type's grammar
-reads.
+format that names a scalar type's grammar read the texts that type's
+grammar reads, `format("date-time")` those `datetime` reads.
 
 <!-- test: quote spec/Aontu/Admits.lean -->
 ```lean
@@ -1713,12 +1714,14 @@ changes case, Unicode's default case conversion at the version of each
 engine's tables; and which grammars an RFC 5234 compiler compiles, as
 `abnf` asks, and the tree its parser builds of a string a grammar reads
 whole, as `parse` asks, none where it doesn't; and which texts each
-scalar type's grammar reads, the grammar the format of its name reads
-too, so that `format("semver")` holds of a string exactly where
-`semver(s)` makes a value of it. Nothing here says what any of them
-holds of, so a theorem about `re`, `format`, `rep`, `split`, `upper`,
-`lower`, `abnf`, `parse` or a scalar type's call holds whatever they
-are. -/
+scalar type's grammar reads, the grammar a format of its grammar's name
+reads too, so that `format("semver")` holds of a string exactly where
+`semver(s)` makes a value of it and `format("date-time")` exactly where
+`datetime(s)` reads it, and the fields the grammar reads in such a text,
+from which the definition computes its canonical text. Nothing here says
+what any of them holds of, so a theorem about `re`, `format`, `rep`,
+`split`, `upper`, `lower`, `abnf`, `parse` or a scalar type's call holds
+whatever they are. -/
 structure Host where
   pattern : String → String → Prop
   format : String → String → Prop
@@ -1730,11 +1733,13 @@ structure Host where
   compiles : String → Bool
   tree : String → String → Option Data
   scalar : ScalarType → String → Bool
-  format_scalar : ∀ t s, format t.name s ↔ scalar t s = true
+  reading : ScalarType → String → Reading
+  format_scalar : ∀ t s, format t.grammar s ↔ scalar t s = true
 
 instance : Inhabited Host :=
   ⟨⟨fun _ _ => True, fun _ _ => True, fun _ => false, fun _ => 0, fun _ _ _ => none, id, id,
-    fun _ => false, fun _ _ => none, fun _ _ => true, fun _ _ => ⟨fun _ => rfl, fun _ => trivial⟩⟩⟩
+    fun _ => false, fun _ _ => none, fun _ _ => true, fun _ _ => .text,
+    fun _ _ => ⟨fun _ => rfl, fun _ => trivial⟩⟩⟩
 ```
 
 The oracle computes with a host of its own. It converts the case of the
@@ -1742,18 +1747,20 @@ letters `a` to `z` and `A` to `Z` alone, and it reads fixed patterns
 alone: text, with groups that capture runs of it, which every engine
 reads and counts as the oracle does. Its grammars are each one rule of
 one literal, which step 32 reads. It reads a version by the grammar of
-`grammar/format/semver.abnf`, as every engine does.
+`grammar/format/semver.abnf`, and a value of each other type by the
+grammar beside it that the type names, with the fields it reads there,
+as every engine does.
 
 <!-- test: quote spec/Aontu/Admits.lean -->
 ```lean
 def oracleHost : Host :=
-  ⟨fun _ _ => True, fun g s => ∀ t, ScalarType.named? g = some t → oracleScalar t s = true,
+  ⟨fun _ _ => True, fun g s => ∀ t, ScalarType.ofGrammar? g = some t → oracleScalar t s = true,
     fun p => (fixedPieces p).isSome,
     fun p => ((fixedPieces p).map fun ps => (ps.filter (·.1)).length).getD 0, fixedFind,
     String.map Char.toUpper, String.map Char.toLower,
-    fun g => (oneLiteral g).isSome, oneLiteralTree, oracleScalar,
-    fun t _ => ⟨fun h => h t (ScalarType.named?_name t),
-      fun h t' ht' => by rw [ScalarType.named?_name] at ht'; cases ht'; exact h⟩⟩
+    fun g => (oneLiteral g).isSome, oneLiteralTree, oracleScalar, oracleReading,
+    fun t _ => ⟨fun h => h t (ScalarType.ofGrammar?_grammar t),
+      fun h t' ht' => by rw [ScalarType.ofGrammar?_grammar] at ht'; cases ht'; exact h⟩⟩
 
 /-- The predicates behind `re` and `format`, the subset, the groups and
 the matches behind `rep` and `split` at a pattern, the case conversion
@@ -1942,7 +1949,7 @@ inductive Data where
 
 An address is what a path value holds, and step 31 reads it. A value
 of a scalar type holds its canonical text: `semver("1.2.3")` holds
-`1.2.3`. A map is
+`1.2.3`, and `time("00:30:00+01:00")` holds `23:30:00Z`. A map is
 the set of its members, and a member is a key with the value
 the map gives it: `List (String × Data)` reads as a list of pairs of a
 string and a value. A Lean list can give one key twice, which no map
@@ -7309,7 +7316,7 @@ of its template read for each member `Val.keyedMembers` reads, under the
 member's key, the instances of a repeated key met, and `nil` where the
 data is no bag or a list holds anything but a string. A `pack` with a key,
 `pack(d, t, k)`, puts each member's instance under the string `k` is,
-read by value (`Val.text?`, ruling 133), at the place the instance would
+read by value (`Val.text?`), at the place the instance would
 take under the member's own key or index (`Val.segMembers`), the
 template read under that string, the instances of a repeated string met,
 waits while any member's key waits, and for good where the data has a
@@ -7360,7 +7367,7 @@ outside `len`'s domain (`Val.unsized`) is the atom that admits nothing,
 as a bound over one is (`bndOf`), so that both refuse at the meet. A
 size and the count of `nof` and of `contains` read by value
 (`Decls.byValue`), and are `nil` where they still hold a choice
-(`Decls.choiceArg`), as both ports refuse one (ruling 133). A
+(`Decls.choiceArg`), as both ports refuse one. A
 trial both ports build as they read it is `nil` where an argument they
 read then holds a conflict anywhere (`Decls.clashes`): a size, `must`'s
 condition and the count of `nof` and of `contains`; and so are a
@@ -7780,7 +7787,7 @@ inductive Val.Checkable : Val → Prop
   | mulof {d : Number} : Checkable (.mulof d)
   | len {c : Val} : Checkable c → Checkable (.len c)
   | unique {k : Option String} : Checkable (.unique k)
-  | formatTyped {g : String} {t : ScalarType} : ScalarType.named? g = some t → Checkable (.format g)
+  | formatTyped {g : String} {t : ScalarType} : ScalarType.ofGrammar? g = some t → Checkable (.format g)
   | grammar {g : String} : Checkable (.grammar g)
   | any : Checkable .any
   | absent : Checkable .absent
@@ -7800,8 +7807,8 @@ inductive Val.Checkable : Val → Prop
 
 A pattern's predicate is opaque, so no algorithm can run it, and `re`
 and `format` are outside the checker's reach as an alias is. The
-format a scalar type's name names is the exception: it reads the type's
-grammar, `Host.scalar`, which answers `true` or `false`.
+format that names a scalar type's grammar is the exception: it reads
+the type's grammar, `Host.scalar`, which answers `true` or `false`.
 
 `check` returns `true` or `false`, where `Judge` is a statement. It
 is `checkWith` with a hook that answers `false` for every name, and no
@@ -9322,8 +9329,8 @@ convention, and `usc` reads it back out. Write `esc.aontu`:
 a: esc("it's", sq)
 b: esc("o'brien", sql)
 c: esc("x < y & z", xml)
-d: esc("a b/é", uri)
-e: usc("%C3%A9", uri)
+d: esc("a b/é", "uri")
+e: usc("%C3%A9", "uri")
 ```
 
 and evaluate it:
