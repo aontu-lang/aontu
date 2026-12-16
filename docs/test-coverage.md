@@ -144,7 +144,7 @@ that defines shared behaviour
 ([ADR-102](../ADR.md#adr-102--two-implementations-held-at-parity-by-shared-rows)).
 A case is a line that holds a tab and does not open with `#`.
 `make build-ts` counts the cases of each file into the table below,
-with `ts/scripts/coverage-counts.cjs`, and the happy path refuses a page
+with `ts/scripts/coverage-counts.cjs`. The happy path refuses a page
 that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
@@ -399,11 +399,11 @@ In the Go sources `make cov-go` measures, 132 sites carry a `//coverage:ignore` 
 <!-- coverage-counts:end go -->
 
 Each row is a file, its marker count, and the markers' own
-justifications in source order, where `(× n)` marks a justification
-that n markers in a row give. A `see above` refers to the marker before
-it in the same file. A marker is a `//` comment that opens with
-`coverage:ignore`, as `covmerge` reads one, and `make build-ts` stops at
-a marker that gives no reason.
+justifications in source order, where `(× 2)` after a justification
+means that two markers in a row give it. A `see above` refers to the
+marker before it in the same file. A marker is a `//` comment that opens
+with `coverage:ignore`, as `covmerge` reads one. `make build-ts` stops
+at a marker that gives no reason.
 
 The markers are implemented by `go/scripts/covmerge`, which parses the
 marked sources and drops those blocks from the merged profile. Two
