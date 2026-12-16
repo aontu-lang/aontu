@@ -264,10 +264,7 @@ func formatKind(format, ext string) string {
 
 // specDir is the directory an include is written in.
 func specDir(spec multisource.PathSpec) string {
-	dir, err := filepath.Abs(spec.Base)
-	if nil != err { //coverage:ignore Abs fails only on an unreadable cwd
-		return spec.Base
-	}
+	dir, _ := filepath.Abs(spec.Base)
 	return dir
 }
 

@@ -175,10 +175,7 @@ func (a *Aontu) newTrustSink() *trustSink {
 }
 
 func (a *Aontu) includeDir() string {
-	dir, err := filepath.Abs(a.base)
-	if nil != err { //coverage:ignore Abs fails only on an unreadable cwd
-		return a.base
-	}
+	dir, _ := filepath.Abs(a.base)
 	return dir
 }
 
