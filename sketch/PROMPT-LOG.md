@@ -3279,3 +3279,14 @@ ST5 adds bytes. Every scalar type's + and join read a value as its canonical tex
 A uri value's canonical text: the type reads RFC 3986's absolute URI. As built, canon applies the normalisation every scheme shares (scheme and host lower case, percent-encoding upper case, an encoded unreserved character decoded, dot segments removed), so uri("HTTP://Example.com/a/../%7euser") is uri("http://example.com/~user"); no scheme-specific rule, so a default port is kept. Which canon should uri have?
 → Syntax-based (Recommended)
 ```
+
+## 2026-12-16 09:04:29 UTC · Claude Code · session_01U5hnDjnrHskPU9Y6yz8gF3
+
+The answers to the agent's questions, each question followed by the option chosen:
+
+```text
+BT3 makes an include read a file as a bytes value, for extensions a new option names (--bytes-ext, as --text-ext names text). A package archive admits only .aontu, the data formats, .md, .txt, LICENSE and NOTICE. So a file read by either option can't be carried in a package today. Should a package carry such files?
+→ Manifest names them (Recommended)
+Building ruling 127 surfaced findings 38 to 45: TypeScript crashes on a data key spelling a declared alias (38); an alias declaration in a list has two paths (39); Go frames a refused key in a loaded file in the wrong file (40); a repeated key with an elided value (41) and an elided key pattern in a list (42) answer differently from the rule; the depth budget's trip depends on evaluation order (43); TypeScript windows a long line in an error excerpt where Go prints it whole (44); docs/trust.md omits five budget codes (45). What should be done with them?
+→ Fix 7, record 43 (Recommended)
+```
