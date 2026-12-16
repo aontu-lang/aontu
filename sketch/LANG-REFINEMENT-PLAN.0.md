@@ -3985,6 +3985,45 @@ handover.
     findings 50 to 53, are recorded. The other choices fixed all seven,
     the crash alone, or none.
 
+Progress on 2026-12-16. Rulings 141 to 143 are built. An elided value
+in an alias declaration is refused where it was written, used or not,
+and a declaration after a key's colon answers as one in a list element
+does, in both engines. Go gives an unknown variable that starts a path,
+an unbound hole, an alias below the top level and an argument of
+`export` their file, so both servers place them at the include. A list
+without brackets reads as a list in both engines, each element at its
+own index, and an included value that is no map meets the map that
+holds it. The definition's oracle doubles a backslash in every
+expected cell it writes, and holds rows for each scalar type's output
+options.
+
+## The rulings on a large binary include, the package system and what building rulings 141 to 143 found
+
+Put to the maintainer on 2026-12-16, from finding 59 and from what
+building rulings 141 to 143 found, and ruled the same day in one
+question dialog. The handover lists each finding.
+
+144. **The canon of a large binary include** (finding 59). Ruled:
+    `bytes()` decodes base64, base64url and hex directly, with no step
+    bound, in both engines, as the definition already does. The cost
+    stays linear in the text, and every canon reads back. The other
+    choice kept the bound and stated the limit.
+145. **The package system's closed types** (BT3). Ruled:
+    `aontu-lang/system` learns a package file's `pkg.text_ext` and
+    `pkg.bytes_ext`, and their restatement in a manifest, with a test,
+    as a pull request there. Its write path's allowlist of archive
+    entries then admits what a manifest's lists name, as the client's
+    does. The other choice left it to the maintainer.
+146. **Eight choices settled in building rulings 141 and 143.** Ruled:
+    kept as built. The handover's last section lists them.
+147. **Fourteen issues found in building rulings 141 and 143** (findings
+    63 to 76). Ruled: fix all in both engines, each defect to one
+    answer, and refuse each of the four tightenings, findings 63, 64,
+    71 and 72, with the code both engines agree on. The other choices
+    fixed the defects only, or recorded all. The defects of the same
+    kinds that building ruling 142 and restoring the coverage gate
+    found, findings 77 to 84, are fixed under the same ruling.
+
 ## Where the plan meets the decision records
 
 On 2026-11-24 the owner asked that every decision record be confirmed
