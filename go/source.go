@@ -1044,10 +1044,6 @@ func stampResolved(node any, full string) {
 				d.url = full
 			}
 		}
-	case []any:
-		for _, child := range n {
-			stampResolved(child, full)
-		}
 	}
 }
 
@@ -1138,8 +1134,6 @@ func meetsHolder(read multisource.Processor) multisource.Processor {
 		switch n := res.Val.(type) {
 		case Val:
 			v = n
-		case []any:
-			v = asVal(n)
 		case map[string]any:
 			v, _ = n[dataValKey].(Val)
 		}
