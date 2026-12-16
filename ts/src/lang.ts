@@ -2666,12 +2666,14 @@ function makeModelResolver(options: any) {
   const readsPackages = !memCapability && true !== (options as any).packageFile &&
     null != options.mod?.eval
 
-  // The innermost directory at or above dir that holds a package file.
+  // The innermost directory at or above dir that holds a package file,
+  // looking no further than a root.
   const packageOf = (ctx: any, dir: string): string | undefined => {
     const known: Map<string, string | undefined> = ctx.meta.aontu.packageDirs
     if (!known.has(dir)) {
       const up = pathDirname(dir)
-      known.set(dir, modFs(ctx).existsSync(pathJoin(dir, PKG_FILE)) ? dir :
+      known.set(dir, null != rootDir && outsideRoot(rootDir, dir) ? undefined :
+        modFs(ctx).existsSync(pathJoin(dir, PKG_FILE)) ? dir :
         up === dir ? undefined : packageOf(ctx, up))
     }
     return known.get(dir)
@@ -2681,6 +2683,9 @@ function makeModelResolver(options: any) {
     const known: Map<string, PackageReads> = ctx.meta.aontu.packageReads
     if (!known.has(dir)) {
       const file = pathJoin(dir, PKG_FILE)
+      if (null != rootDir && outsideRoot(rootDir, file)) {
+        deny(file)
+      }
       known.set(dir, packageReads(options.mod.eval(
         modFs(ctx).readFileSync(file, 'utf8'), file, true).gen?.pkg))
     }
@@ -2839,10 +2844,11 @@ function makeModelResolver(options: any) {
       // A bare `config.json` routes here now the major has left the
       // name (ADR-111); the message says what was meant.
       const ext = localFileExt(modref.path)
-      const exts = widening(ctx, from, from)
-      if (undefined !== ext &&
-        undefined !== includeFormat(ext, exts.text, exts.bytes)) {
-        refuseLocalFile(modref.path)
+      if (undefined !== ext) {
+        const exts = widening(ctx, from, from)
+        if (undefined !== includeFormat(ext, exts.text, exts.bytes)) {
+          refuseLocalFile(modref.path)
+        }
       }
       // The withdrawn `.aon` spelling is a file name, never a module.
       if (WITHDRAWN_EXT === ext) {

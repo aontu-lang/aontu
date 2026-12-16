@@ -151,6 +151,96 @@ func TestTrustRootDeniesASymlinkEscape(t *testing.T) {
 	}
 }
 
+// Mirrors atRoot in ts/test/trust.test.ts.
+func trustEntry(root string, trust *TrustOptions, bytesExt []string, src string) (any, error) {
+	a := NewWithBase(root)
+	a.File = filepath.Join(root, "main.aontu")
+	if err := os.WriteFile(a.File, []byte(src), 0o600); err != nil {
+		return nil, err
+	}
+	a.Trust = trust
+	a.BytesExt = bytesExt
+	return a.Generate(src)
+}
+
+// Mirrors root-reads-no-package-file-above-the-root in ts/test/trust.test.ts.
+func TestTrustRootReadsNoPackageFileAboveTheRoot(t *testing.T) {
+	dir, root := trustWorld(t)
+	if err := os.WriteFile(filepath.Join(root, "x.bin"), []byte("hello"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	read := func(trust *TrustOptions, bytesExt []string) string {
+		out, err := trustEntry(root, trust, bytesExt, `x: @"./x.bin"`)
+		if ae, ok := err.(*AontuError); ok {
+			return ae.Code
+		} else if nil != err {
+			t.Fatal(err)
+		}
+		j, _ := json.Marshal(out)
+		return string(j)
+	}
+	confined := func(at string) [2]string {
+		trust := &TrustOptions{IncludeRoot: at}
+		return [2]string{read(trust, nil), read(trust, []string{"bin"})}
+	}
+	unpackaged := confined(root)
+	if want := [2]string{"include_extension", `{"x":"aGVsbG8="}`}; want != unpackaged {
+		t.Fatalf("no package: %q", unpackaged)
+	}
+	for _, c := range [][2]string{{"text_ext", `"hello"`}, {"bytes_ext", `"aGVsbG8="`}} {
+		list, want := c[0], `{"x":`+c[1]+`}`
+		if err := os.WriteFile(filepath.Join(dir, "pkg.aontu"),
+			[]byte("pkg: "+list+": [\"bin\"]\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := confined(root); unpackaged != got {
+			t.Fatalf("%s above the root: %q", list, got)
+		}
+		if got := confined(dir)[0]; want != got {
+			t.Fatalf("%s at the root: %s", list, got)
+		}
+		if got := read(nil, nil); want != got {
+			t.Fatalf("%s with no root: %s", list, got)
+		}
+	}
+}
+
+// Mirrors root-denies-a-package-file-linked-outside in ts/test/trust.test.ts.
+func TestTrustRootDeniesAPackageFileLinkedOutside(t *testing.T) {
+	dir, root := trustWorld(t)
+	trustSymlink(t, root)
+	outside := filepath.Join(dir, "outside.aontu")
+	if err := os.WriteFile(outside, []byte("pkg: bytes_ext: [\"bin\"]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pkg := filepath.Join(root, "pkg.aontu")
+	if err := os.Symlink(outside, pkg); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "x.bin"), []byte("hello"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fail := func(src string) *AontuError {
+		_, err := trustEntry(root, &TrustOptions{IncludeRoot: root}, nil, src)
+		ae, _ := err.(*AontuError)
+		if nil == ae {
+			t.Fatalf("%s: %v", src, err)
+		}
+		return ae
+	}
+	link := fail(`x: @"./link.aontu"`)
+	for _, src := range []string{`x: @"./x.bin"`, `x: @"x.bin"`, `x: @"./in.aontu"`} {
+		got := fail(src)
+		if link.Code != got.Code || strings.Replace(link.Msg, "./link.aontu", pkg, 1) != got.Msg ||
+			link.Row != got.Row || link.Col != got.Col {
+			t.Fatalf("%s: %+v", src, got)
+		}
+	}
+	if got := fail(`x: @"corp.example/x"`); "module_missing" != got.Code {
+		t.Fatalf("a module import read the package file: %+v", got)
+	}
+}
+
 func TestTrustRootMissIsNotFoundNotDenied(t *testing.T) {
 	_, root := trustWorld(t)
 	a := New()

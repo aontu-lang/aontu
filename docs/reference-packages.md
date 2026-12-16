@@ -144,8 +144,13 @@ no file outside the package, and nothing else reaches the package's
 files: a consumer's `--text-ext` and `--bytes-ext` stop at every
 package it imports, so a package reads its files the same way in every
 project. Only in the package that holds the entry document do the
-flags add the extensions its lists don't name. A list that isn't a
-list of extensions, or an extension in both lists, refuses as
+flags add the extensions its lists don't name. An evaluation confined
+to a root ([the trust contract](trust.md)) looks for a package file no
+further than the root, so one above the root is as if absent and the
+flags apply as they do in no package. A package file inside the root
+whose real path is outside it is refused as `include_denied`, as an
+include through such a link is. A list that isn't a list of
+extensions, or an extension in both lists, refuses as
 `package_ext` at an include that needs them, and `pkg manifest` and
 `publish` report the field. The archive admits files of the listed
 extensions ([What an archive may hold](#what-an-archive-may-hold)),

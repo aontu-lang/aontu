@@ -158,6 +158,8 @@ type PackageReads struct {
 	Text    []string
 	Bytes   []string
 	Refused string
+	// denied is a package file whose real path is outside the root.
+	denied string
 }
 
 // packageReads reads the lists from a package file's generated pkg

@@ -40,6 +40,10 @@ hermeticity is TOTAL: `none` denies every `@"…"`, `{mem}` resolves
 only the declared virtual file set, and `{root}` reads real files
 realpath-confined below the root (a symlink inside the root pointing
 outside it is an escape and is denied; package resolution never runs).
+The package file whose lists decide what an include reads is confined
+the same way: the walk for one looks no further than the root, so a
+`pkg.aontu` above the root is as if absent. A `pkg.aontu` inside the
+root whose real path is outside it is denied, as such a symlink is.
 A few names are served under every capability but `none`, because they
 are BUNDLED with the engine: `@"aontu:system"` and `@"aontu:view"`, the
 [system and view vocabularies](reference-language.md#the-bundled-vocabularies),

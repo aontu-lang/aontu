@@ -120,6 +120,65 @@ function firstCode(fn) {
         Assert.equal(firstCode(() => new aontu_1.Aontu({ trust: { include: { root: w.root } } })
             .generate(`a:@"${(0, srcpath_1.srcPath)(w.root)}/link.aontu"`)), 'include_denied');
     });
+    // Mirrors trustEntry in go/trust_test.go.
+    const atRoot = (root, src, opts) => {
+        const path = Path.join(root, 'main.aontu');
+        Fs.writeFileSync(path, src);
+        return new aontu_1.Aontu({ path, ...opts }).generate(src);
+    };
+    // Mirrors TestTrustRootReadsNoPackageFileAboveTheRoot in go/trust_test.go.
+    (0, node_test_1.test)('root-reads-no-package-file-above-the-root', () => {
+        const w = world();
+        Fs.writeFileSync(Path.join(w.root, 'x.bin'), 'hello');
+        const read = (opts) => {
+            try {
+                return JSON.stringify(atRoot(w.root, 'x: @"./x.bin"', opts));
+            }
+            catch (e) {
+                return e.errs()[0].why;
+            }
+        };
+        const confined = (root) => [
+            read({ trust: { include: { root } } }),
+            read({ trust: { include: { root } }, bytesExt: ['bin'] }),
+        ];
+        const unpackaged = confined(w.root);
+        Assert.deepEqual(unpackaged, ['include_extension', '{"x":"aGVsbG8="}']);
+        for (const [list, open] of [['text_ext', '"hello"'], ['bytes_ext', '"aGVsbG8="']]) {
+            Fs.writeFileSync(Path.join(w.dir, 'pkg.aontu'), `pkg: ${list}: ["bin"]\n`);
+            Assert.deepEqual(confined(w.root), unpackaged, list);
+            Assert.equal(confined(w.dir)[0], `{"x":${open}}`, list);
+            Assert.equal(read({}), `{"x":${open}}`, list);
+        }
+    });
+    // Mirrors TestTrustRootDeniesAPackageFileLinkedOutside in go/trust_test.go.
+    (0, node_test_1.test)('root-denies-a-package-file-linked-outside', (t) => {
+        const w = world();
+        if (!symlinkEscape(w.root)) {
+            return t.skip('symlink not available on this platform');
+        }
+        const outside = Path.join(w.dir, 'outside.aontu');
+        Fs.writeFileSync(outside, 'pkg: bytes_ext: ["bin"]\n');
+        const pkg = Path.join(w.root, 'pkg.aontu');
+        Fs.symlinkSync(outside, pkg);
+        Fs.writeFileSync(Path.join(w.root, 'x.bin'), 'hello');
+        const fail = (src) => {
+            try {
+                atRoot(w.root, src, { trust: { include: { root: w.root } } });
+            }
+            catch (e) {
+                return e.errs()[0];
+            }
+        };
+        const link = fail('x: @"./link.aontu"');
+        for (const src of ['x: @"./x.bin"', 'x: @"x.bin"', 'x: @"./in.aontu"']) {
+            const got = fail(src);
+            Assert.equal(got.why, link.why, src);
+            Assert.equal(got.msg, link.msg.replace('./link.aontu', pkg), src);
+            Assert.deepEqual(got.site, link.site, src);
+        }
+        Assert.equal(fail('x: @"corp.example/x"').why, 'module_missing');
+    });
     (0, node_test_1.test)('root-miss-is-not-found-not-denied', () => {
         const w = world();
         Assert.throws(() => new aontu_1.Aontu({ trust: { include: { root: w.root } } })
