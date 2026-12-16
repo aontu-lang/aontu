@@ -18,7 +18,7 @@ now writes, between the page's markers, the cases of each
 `test/spec/*.tsv` file with their total, and each Go `//coverage:ignore`
 marker with its reason, read as `covmerge` reads one. `make build-ts`
 runs it, so the happy path refuses a page the tree has moved past, and
-`ts/test/docs.test.ts` fails on one; a marker that gives no reason
+`ts/test/docs.test.ts` fails on one. A marker that gives no reason
 stops the build. The page's counts of per-port tests, which only a run
 of the suite could keep, are gone, and `docs/contributing/testing.md`
 describes the generator beside the other generated copies.
