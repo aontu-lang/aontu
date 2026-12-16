@@ -80,6 +80,10 @@ vet-schema-unbound-hole-in-a-loaded-document	vet	a: integer\n@"__FIXTURES__/hole
 vet-schema-nested-alias-in-a-loaded-document	vet	a: integer\n@"__FIXTURES__/alias_below_top.aontu"	a: 1	{"findings":[{"class":"parse","code":"alias_not_toplevel","path":"$.z.%m","pointer":"/z/%m","severity":"error","sites":[{"col":4,"file":"__FIXTURES__/alias_below_top.aontu","len":1,"role":"schema","row":4,"src":"{","value":"nil"}]}],"truncated":false,"verdict":"error"}
 vet-schema-template-alias-in-a-loaded-document	vet	a: integer\n@"__FIXTURES__/alias_in_template.aontu"	a: 1	{"findings":[{"class":"parse","code":"alias_not_toplevel","path":"$.z.%m","pointer":"/z/%m","severity":"error","sites":[{"col":9,"file":"__FIXTURES__/alias_in_template.aontu","len":1,"role":"schema","row":4,"src":"{","value":"nil"}]}],"truncated":false,"verdict":"error"}
 vet-schema-export-arg-in-a-loaded-document	vet	a: integer\n@"__FIXTURES__/alias_export_refused.aontu"	a: 1	{"findings":[{"class":"parse","code":"export_arg","path":"$.export","pointer":"/export","severity":"error","sites":[{"col":1,"file":"__FIXTURES__/alias_export_refused.aontu","len":6,"role":"schema","row":5,"src":"export","value":"nil"}]}],"truncated":false,"verdict":"error"}
+# ... and so is a spread among a call's arguments, or one written with
+# no value in a list in parentheses (ruling 147).
+vet-schema-spread-among-arguments	vet	x: upper("a", &: 1)	x: "A"	{"findings":[{"class":"conflict","code":"invalid-arg","path":"$.x","pointer":"/x","severity":"error","sites":[{"col":4,"file":"schema","len":5,"role":"schema","row":1,"src":"upper","value":"nil"}]}],"truncated":false,"verdict":"error"}
+vet-schema-bare-list-spread-elided	vet	a: (1, &:, 2)	a: [1, 2]	{"findings":[{"class":"parse","code":"elided_value","path":"$.a","pointer":"/a","severity":"error","sites":[{"col":10,"file":"schema","len":1,"role":"schema","row":1,"src":",","value":"nil"}]}],"truncated":false,"verdict":"error"}
 # --- findings ---------------------------------------------------------
 # The data site is listed first: it is the thing to fix. Roles come from
 # provenance, not from NilVal's primary/secondary heuristic, which is

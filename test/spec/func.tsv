@@ -243,6 +243,27 @@ call-arity-maybe-with-two	errc	x:[1,maybe(1,2)]	func_arity
 call-least-by-code-point	errc	"𐀀":filter([1],add(1)) "":filter([1],nosuch(1))	unknown_function
 call-maybe-none-reads-back	canon	x:maybe()	{"x":nil}
 call-unknown-in-filter-vets	verdict	old: filter($.xs, length(3))	{"xs": ["abc"]}	{"verdict":"error"}
+# A SPREAD IS NO ARGUMENT (ruling 147). `&:` among a call's arguments is
+# refused as the document is read, before the arguments are counted, so
+# which built-in is called does not matter: `invalid-arg` at the call,
+# wherever the call stands, an unknown name still `unknown_function`.
+# `upper(&: "a")` is a call on one map, which upper refuses for its kind.
+call-spread-arg	errc	x: upper(a, &: string)	invalid-arg
+call-spread-arg-path	err	x: upper(a, &: string)	at path $.x\n
+call-spread-arg-frame	err	x: upper(a, &: string)	--> <no-file>:1:4
+call-spread-arg-not-counted	errc	x: len(1, &: number)	invalid-arg
+call-spread-arg-slot	errc	x: join([1, 2], &: "-")	invalid-arg
+call-spread-arg-rest	errc	x: neq(1, &: 2)	invalid-arg
+call-spread-arg-over-count	errc	x: upper(1, 2, 3, &: 4)	invalid-arg
+call-spread-arg-elided	errc	x: upper("a", &:, 1)	invalid-arg
+call-spread-arg-unknown	errc	x: nosuch(1, &: 2)	unknown_function
+call-spread-arg-in-template	err	v: {&: upper("a", &: 1)}	Cannot resolve value at path $.v\n
+call-spread-arg-in-arm	errc	x: 1 | upper("a", &: 1)	invalid-arg
+call-spread-arg-under-maybe	errc	x: maybe(upper("a", &: 1))	invalid-arg
+call-spread-arg-unused-declaration	errc	%t = upper("a", &: 1)\nk: 1	invalid-arg
+call-spread-arg-least-by-path	err	b: upper("a", &: 1)\na: nosuch(1)	Cannot resolve value at path $.a\n
+call-spread-alone-is-a-map	errc	x: upper(&: "a")	func_arg
+call-spread-arg-vets	verdict	x: upper("a", &: 1)	{"x": "A"}	{"verdict":"error"}
 func-group-single-term	gen	a:(1+2)	{"a":3}
 func-group-scalar	gen	a:(1)	{"a":1}
 func-group-map	gen	a:({b:1})	{"a":{"b":1}}

@@ -90,6 +90,10 @@ list-spread-elide-frame	err	x: [&:]	--> <no-file>:1:7
 list-spread-elide-frame-separator	err	x: [&:, 1]	--> <no-file>:1:7
 list-spread-elide-frame-first	err	x: [&:, 1, &:]	--> <no-file>:1:7
 list-spread-elide-frame-loaded	err	@"__FIXTURES__/elided_list_spread.aontu"	elided_list_spread.aontu:4:10
+# ... in a list without brackets that an expression opens, framed in the
+# file that wrote it, whatever file includes that one.
+list-spread-elide-frame-loaded-bare	err	x:@"__FIXTURES__/bare_list_expr_spread_elided.aontu"	bare_list_expr_spread_elided.aontu:2:1
+list-spread-elide-frame-loaded-bare-nested	err	x:@"__FIXTURES__/bare_list_expr_spread_elided_in.aontu"	bare_list_expr_spread_elided.aontu:2:1
 # ... and a real spread, which must keep working in both positions.
 spread-value-kept	gens	x:{q:1}&:{r:2}	{"x":{"q":1,"r":2}}
 spread-root-kept	gens	x:{a:{}} &:{k:1}	{"x":{"a":{},"k":1}}

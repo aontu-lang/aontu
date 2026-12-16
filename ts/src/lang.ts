@@ -1022,8 +1022,19 @@ help isolate the syntax error.`,
   const buildCall = (r: Rule, ctx: JsonicContext,
     fname: string, argterms: any[]): any => {
     const funcval = funcMap[fname]
-
     const arity = funcArity[fname]
+
+    // A SPREAD IS NO ARGUMENT, and is refused before the arguments are counted.
+    const written = writtenArgs(argterms)
+    if (written.some(isSpreadMark)) {
+      const nil: any = new NilVal({ why: null == arity ? 'unknown_function' : 'invalid-arg' })
+      nil.refusedCall = {
+        name: fname,
+        args: written.flatMap((a: any) => isSpreadMark(a) ? a.slice(1) : [a]).map(rawToVal),
+      }
+      return addsite(nil, r, ctx)
+    }
+
     if (null != arity) {
       const got = writtenArgCount(argterms)
       if (got < arity[0] || (-1 !== arity[1] && got > arity[1])) {
@@ -1228,7 +1239,7 @@ help isolate the syntax error.`,
         true === terms[0]?.isScalarKind ? scalarType(terms[0].peg)?.name ?? terms[0] : terms[0]
 
       if ('' !== fname) {
-        val = buildCall(r, ctx, fname, terms.slice(1).map(unmarked))
+        val = buildCall(r, ctx, fname, terms.slice(1))
       }
       // `a:()` — grouping parens with nothing inside.
       if (null == val) return incompleteNil(r, ctx)
@@ -1244,7 +1255,8 @@ help isolate the syntax error.`,
       // on to write a site onto it, throwing a TypeError that escaped the
       // unifier entirely ("Cannot set properties of undefined").
       const grouped = Array.isArray(val) ? bareList(val, r.k.path) : rawToVal(val)
-      const out = writtenElsewhere(grouped, ctx) ? grouped : addsite(grouped, r, ctx)
+      const out = writtenElsewhere(grouped, ctx) || dueSited.has(grouped) ?
+        grouped : addsite(grouped, r, ctx)
       // A later argument was pathed as an element of the argument list,
       // so a reference in it read from the wrong place. One that is
       // no map or list reads from the call's place, as the first did; a
@@ -1800,6 +1812,9 @@ help isolate the syntax error.`,
           if (bare && 0 === r.d) {
             r.prev.node = r.node
           }
+          else if (bare) {
+            ao.push([SPREAD_MARK, r.node])
+          }
           return undefined
         }
 
@@ -2108,7 +2123,8 @@ help isolate the syntax error.`,
 
         // A list without brackets that an expression opens skips the list rule.
         if (rule.u.spread && !rule.u.pair && 'list' !== rule.parent.name) {
-          rule.node.push([SPREAD_MARK, rule.child.node])
+          rule.node.push([SPREAD_MARK, rule.child.node ??
+            elidedAt(addsite(new NilVal({ why: 'elided_value' }), rule, ctx), dueOf(rule.child))])
         }
         else if (rule.u.spread && !rule.u.pair) {
           rule.node[SPREAD] =
@@ -2277,8 +2293,10 @@ function isSpreadMark(e: any): boolean {
   return Array.isArray(e) && SPREAD_MARK === e[0]
 }
 
-function unmarked(t: any): any {
-  return Array.isArray(t) ? t.filter((e: any) => !isSpreadMark(e)) : t
+// A spread written with no value refuses the list that holds it.
+function elidedSpread(els: any[]): any {
+  return els.filter(isSpreadMark).flatMap((m: any[]) => m.slice(1))
+    .find((v: any) => true === v?.isNil && 'elided_value' === v.why)
 }
 
 // A list without brackets has no position, and keeps none where it loads.
@@ -2287,6 +2305,11 @@ const UNPLACED = new WeakSet<object>()
 // The parser pathed each element of a list without brackets one place
 // early, and left an elided one empty.
 function bareList(els: any[], path: any[]): Val {
+  const refused = elidedSpread(els)
+  if (undefined !== refused) {
+    refused.path = [...path]
+    return refused
+  }
   const list: any = rawToVal(els.map((el: any) =>
     null == el ? new NilVal({ why: 'elided_value' }) : el))
   const seen = new Set<any>()
@@ -3137,7 +3160,7 @@ function rawToVal(n: any): Val {
   if (Array.isArray(n)) {
     const marks = n.filter(isSpreadMark)
     const peg: any = n.filter((e: any) => !isSpreadMark(e)).map(rawToVal)
-    const spread = marks.flatMap((m: any[]) => m.slice(1)).filter((v: any) => null != v)
+    const spread = marks.flatMap((m: any[]) => m.slice(1))
     if (0 < spread.length) {
       peg[SPREAD] = { o: '&', v: spread.map(rawToVal) }
     }

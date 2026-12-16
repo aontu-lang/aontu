@@ -1043,6 +1043,12 @@ func stampResolved(node any, full string) {
 		for _, child := range n {
 			stampResolved(child, full)
 		}
+	case *listSpread:
+		if nil == n.due {
+			stampURL(n.val, full)
+		} else if "" == n.due.url {
+			n.due.url = full
+		}
 	}
 }
 

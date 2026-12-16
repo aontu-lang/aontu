@@ -121,10 +121,11 @@ function unboundHole(ctx, root) {
     nil.path = found[1];
     return nil;
 }
-// An unknown name or a wrong count is refused wherever it stands, even
-// where a trial or maybe would read it as admitting nothing (decision 77
-// of sketch/DEFINITION.0.md). A declaration's body counts, reported where
-// it is declared, and of several the least by path is reported.
+// An unknown name, a wrong count or a spread among the arguments is refused
+// wherever it stands, even where a trial or maybe would read it as admitting
+// nothing (decision 77 of sketch/DEFINITION.0.md). A declaration's body
+// counts, reported where it is declared, and of several the least by path is
+// reported.
 function unknownCall(root) {
     const found = [];
     const seen = new Set();
@@ -149,6 +150,7 @@ function unknownCall(root) {
 // `maybe()` is how canon writes an absence, so it is read back as one.
 function refusedCall(v) {
     return true === v.isNil && ('unknown_function' === v.why ||
+        ('invalid-arg' === v.why && null != v.refusedCall) ||
         ('func_arity' === v.why &&
             !('maybe' === v.refusedCall?.name && 0 === v.refusedCall.args.length)));
 }

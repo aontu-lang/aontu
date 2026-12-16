@@ -140,6 +140,8 @@ load-aontu-bare-list	gen	x:@"__FIXTURES__/bare_list.aontu"	{"x":[1,2]}
 load-aontu-bare-list-expr	gen	x:@"__FIXTURES__/bare_list_expr.aontu"	{"x":[1,2]}
 load-aontu-bare-list-spread	errc	x:@"__FIXTURES__/bare_list_spread.aontu"	no_scalar_unify
 load-aontu-bare-list-spread-path	err	x:@"__FIXTURES__/bare_list_spread.aontu"	at path $.x.0
+# ... and the spread of one an expression opens is framed in its file.
+load-aontu-bare-list-expr-spread-frame	err	x:@"__FIXTURES__/bare_list_expr_spread.aontu"	bare_list_expr_spread.aontu:1:19
 load-aontu-bare-punct	errc	x:@"__FIXTURES__/bare_punct_list.aontu"	bare_punct
 load-aontu-bare-punct-path	err	x:@"__FIXTURES__/bare_punct_list.aontu"	at path $.x.1
 # THE CONFIG FORMATS, over one payload so the table reads as one thing.

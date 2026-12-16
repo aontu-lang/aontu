@@ -39,6 +39,19 @@ list-bare-spread-path	err	1, &: string	at path $.0
 list-bare-spread-holds	gens	1, 2, &: number	[1,2]
 list-bare-spread-canon	canon	1, 2, &: number	[&:number,1,2]
 list-bare-spread-elided	errc	1, &:	elided_value
+# ... and so does one in parentheses or opened by an expression, which
+# a spread written with no value refuses at the list's path, framed
+# where its value was due (ruling 147).
+list-bare-paren-spread-elided	errc	a: (1, &:, 2)	elided_value
+list-bare-paren-spread-elided-path	err	a: (1, &:, 2)	at path $.a\n
+list-bare-paren-spread-elided-frame	err	a: (1, &:, 2)	--> <no-file>:1:10
+list-bare-paren-spread-elided-top-frame	err	(1, &:, 2)	--> <no-file>:1:7
+list-bare-paren-spread-elided-nested-frame	err	a: ((1, &:, 2))	--> <no-file>:1:11
+list-bare-paren-spread-elided-element-path	err	a: [(1, &:, 2)]	at path $.a.0\n
+list-bare-paren-spread-elided-after-value	errc	a: (1, &: 2, &:, 3)	elided_value
+list-bare-paren-spread-elided-after-value-frame	err	a: (1, &: 2, &:, 3)	--> <no-file>:1:16
+list-bare-expr-spread-elided	errc	1 & number, &:	elided_value
+list-bare-expr-spread-elided-frame	err	1 & number, &:	--> <no-file>:1:15
 list-bare-paren-spread	errc	a: (1, &: string)	no_scalar_unify
 list-bare-paren-spread-path	err	a: (1, &: string)	at path $.a.0
 list-bare-paren-spread-canon	canon	a: (1, 2, &: number)	{"a":[&:number,1,2]}
