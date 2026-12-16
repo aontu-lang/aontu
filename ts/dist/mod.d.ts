@@ -55,4 +55,5 @@ export type ModuleFound = {
 };
 export declare const MODULE_REFUSAL_CODES: ReadonlySet<string>;
 export declare function refuseLocalFile(path: string): never;
+export declare function refusePackageExt(refused: string, file: string): never;
 export declare function resolveModule(ref: ModuleRef, fromDir: string, fs: ModuleFs, options: ModuleOptions): ModuleFound;

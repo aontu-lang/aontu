@@ -2189,10 +2189,7 @@ function makeModelResolver(options) {
         const ext = extKindOf(full);
         const exts = widening(ctx, from, full);
         if (widens(ext) && undefined !== exts.refused) {
-            const err = new Error('package extensions: ' + exts.refused + ', in ' +
-                (0, node_path_1.join)(packageOf(ctx, from), mod_1.PKG_FILE));
-            err.code = 'package_ext';
-            throw err;
+            (0, mod_1.refusePackageExt)(exts.refused, (0, node_path_1.join)(packageOf(ctx, from), mod_1.PKG_FILE));
         }
         const format = includeFormat(ext, exts.text, exts.bytes);
         if (undefined === format) {

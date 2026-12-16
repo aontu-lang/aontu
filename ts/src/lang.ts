@@ -59,7 +59,8 @@ import {
 import { AONTU_SOURCES, AONTU_SCHEME, AONTU_MODELS } from './aontumodel'
 import {
   parseModuleRef, resolveModule, modCacheDir, MODULE_REFUSAL_CODES,
-  localFileExt, refuseLocalFile, PKG_FILE, NO_READS, packageReads,
+  localFileExt, refuseLocalFile, refusePackageExt, PKG_FILE, NO_READS,
+  packageReads,
 } from './mod'
 import type { PackageReads } from './mod'
 import { encodeBytes, textBytes } from './encode'
@@ -2669,10 +2670,7 @@ function makeModelResolver(options: any) {
     const ext = extKindOf(full)
     const exts = widening(ctx, from, full)
     if (widens(ext) && undefined !== exts.refused) {
-      const err: any = new Error('package extensions: ' + exts.refused + ', in ' +
-        pathJoin(packageOf(ctx, from) as string, PKG_FILE))
-      err.code = 'package_ext'
-      throw err
+      refusePackageExt(exts.refused, pathJoin(packageOf(ctx, from) as string, PKG_FILE))
     }
     const format = includeFormat(ext, exts.text, exts.bytes)
     if (undefined === format) {

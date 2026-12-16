@@ -88,20 +88,25 @@ With no file and piped input, read the source from stdin.
 ```
 
 The elided remainder lists every option; the per-verb sections below
-carry the same lists. Three options apply to every verb that reads a
+carry the same lists. Four options apply to every verb that reads a
 document: `--trust <t>` (the include capability: `system`, `none`, or
 `root[:dir]`; see [`AontuOptions`](#aontuoptions) for what each
-admits), its shorthand `--include-root <dir>`, and
+admits), its shorthand `--include-root <dir>`,
 `--text-ext <ext>[,<ext>]` (extensions an include additionally reads
-as text; repeatable, and a leading dot is optional). The last rides
-WITH the capability rather than beside it: both answer what an include
-may read. Six verbs take none of the three:
+as text; repeatable, and a leading dot is optional) and
+`--bytes-ext <ext>[,<ext>]` (extensions an include reads as bytes, the
+same way; an extension named by both is a usage error, exit `2`). The
+last two ride WITH the capability rather than beside it: each answers
+what an include may read. Neither reaches the files of a package the
+document imports, whose `pkg.aontu` names its own ([What pkg.aontu
+declares](reference-packages.md#what-pkgaontu-declares)). Six verbs
+take none of the four:
 [`help`](#aontu-help), [`explain`](#aontu-explain) and
 [`init`](#aontu-init), which read no document;
 [`upgrade`](#aontu-upgrade), which follows no include;
 [`lsp`](#aontu-lsp), which takes no arguments at all; and
 [the MCP server](#the-mcp-server), which confines with `--root <dir>`
-instead. [`fmt`](#aontu-fmt) takes all three, and they govern the
+instead. [`fmt`](#aontu-fmt) takes all four, and they govern the
 document it evaluates, which is the one `--profile` names rather than
 the one it formats. `sync`, `add`, `get` and `remove` take them and
 then refuse a `root` capability, because a confined run cannot reach
@@ -3334,7 +3339,9 @@ refuses at the first check that does not hold:
 4. every file in the archive has the digest and size the manifest lists,
    no file is missing and none is extra, every path obeys the element
    rules (at most 32 elements, none a name a platform reserves such as
-   `con` or `nul`), and nothing outside the allowlist is present;
+   `con` or `nul`), and nothing outside the allowlist and the
+   extensions the manifest lists is present, and the package file
+   lists those extensions too;
 5. the module, evaluated standalone with its own dependencies at the
    minima it declares, means what the manifest's canon-hash pins.
 
@@ -3485,7 +3492,9 @@ out.
 **What a publish sends** is the manifest, its proof, and the canonical
 archive of the source tree. The archive holds exactly what the allowlist
 admits: aontu source, the data formats the include table reads, `.md`
-and `.txt`, `LICENSE` and `NOTICE`, and nothing under `aontu_meta/`. It
+and `.txt`, `LICENSE` and `NOTICE`, the extensions the package's
+`pkg.text_ext` and `pkg.bytes_ext` name, and nothing under
+`aontu_meta/`. It
 is a zip whose entries are sorted, stored uncompressed and undated, so
 one tree has one digest in both implementations. It is held to the caps
 every consumer applies at acquisition (16 MiB compressed, 64 MiB of
@@ -4052,6 +4061,8 @@ into a context.
 | `log`      | `number`    | Parser log verbosity. |
 | `exactNumbers` | `boolean` | Read every number the document writes by its value, as `--exact-numbers` does: `1.0` is the integer `1` and `0.1` the bigdecimal `0d0.1`. Go sets `Aontu.ExactNumbers`. |
 | `readByExtension` | `boolean` | Read the entry document by its path's extension, as the CLI reads a document operand: a `.yaml` path is read as YAML. A `.json` path stays aontu source. The constructor's option alone decides, and the library verbs' options carry it to their engines. Go sets `Aontu.ReadByExtension`, and `VetOptions` and `SubsumeOptions` carry it too. |
+| `textExt` | `string[]` | Extensions an include reads as text besides `.txt`, as `--text-ext` names them, each in lowercase with no dot. Go sets `Aontu.TextExt`. |
+| `bytesExt` | `string[]` | Extensions an include reads as bytes, as `--bytes-ext` names them, written as `textExt` writes them. An extension in both is read as text. Go sets `Aontu.BytesExt`. |
 
 `@"…"` resolution tries an **in-memory** resolver, then the
 **filesystem**, then **package** resolution, in that order. The chain
@@ -4478,8 +4489,9 @@ extension decides what the file is (`.aontu` as aontu source,
 `.json`, `.jsonld`, `.jsonc`, `.json5`, `.jsonic`, `.jsc`, `.toml`,
 `.yaml`, `.yml` and `.ini` as configuration data, and `.txt` as text
 (the bytes, as one string)) and every other extension is refused.
-`textExt` widens the text set; it cannot re-read a named format, and
-cannot reach `.js`.
+`textExt` widens the text set and `bytesExt` names extensions read as
+bytes; neither can re-read a named format or reach `.js`, and neither
+reaches the files of a package the document imports.
 
 <!-- test: skip TypeScript API sample; the API surface is pinned by ts/test/ -->
 ```ts

@@ -19,6 +19,7 @@ exports.cacheDownloadDir = cacheDownloadDir;
 exports.cacheSeenDir = cacheSeenDir;
 exports.lockEntry = lockEntry;
 exports.refuseLocalFile = refuseLocalFile;
+exports.refusePackageExt = refusePackageExt;
 exports.resolveModule = resolveModule;
 const node_path_1 = require("node:path");
 // A package path is `<domain>/<path>` and carries no major (ADR-111).
@@ -194,6 +195,9 @@ function refuse(code, message) {
 }
 function refuseLocalFile(path) {
     return refuse('module_local', 'local files need a ./ prefix: ' + path + ' (write @"./' + path + '")');
+}
+function refusePackageExt(refused, file) {
+    return refuse('package_ext', 'package extensions: ' + refused + ', in ' + file);
 }
 // Resolve one module import against the local stores.
 function resolveModule(ref, fromDir, fs, options) {

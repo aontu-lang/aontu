@@ -282,6 +282,11 @@ export function refuseLocalFile(path: string): never {
 }
 
 
+export function refusePackageExt(refused: string, file: string): never {
+  return refuse('package_ext', 'package extensions: ' + refused + ', in ' + file)
+}
+
+
 // Resolve one module import against the local stores.
 export function resolveModule(
   ref: ModuleRef,

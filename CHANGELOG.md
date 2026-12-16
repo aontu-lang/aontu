@@ -8,6 +8,55 @@ each change affects.
 
 ## Unreleased
 
+### An include reads a file's bytes, and a package names its own extensions
+
+BT3 of the language refinement plan, by rulings 30 and 138, in both
+ports. `--bytes-ext <ext>[,<ext>]` names extensions an include reads as
+bytes, as `--text-ext` names text. The include is one `bytes` value,
+the one `bytes(t)` makes for `t` the file's padded base64, read
+directly with no grammar, so the call's step bound does not apply, and
+an empty file is `bytes("")`. The library option is `bytesExt` in
+TypeScript and `Aontu.BytesExt` in Go, carried wherever `textExt` and
+`TextExt` are, and every verb that takes `--text-ext` takes it with the
+same limits: the dots are optional, an extension the include table
+names keeps its meaning, and `.js` stays refused. An extension named by
+both flags is a usage error, exit 2 (`extClash` in `ts/src/cli.ts` and
+`go/cmd/aontu/main.go`). A package's `pkg.aontu` lists the extensions
+its own includes read as text and as bytes, `pkg.text_ext` and
+`pkg.bytes_ext` (`packageReads` in `ts/src/mod.ts` and `go/mod.go`). An
+include written in a package's file, of a file inside that package,
+reads by those lists with no flag. The command's flags reach no package
+the entry imports and add to the lists only in the entry's own package,
+and the package verbs read no flag (`widening` in `ts/src/lang.ts` and
+`go/source.go`). A consumer's `--text-ext` reached into the packages it
+imported before, and no longer does. A package's archive admits files
+of exactly the listed extensions besides its usual ones (`archiveExts`
+and `archiveAdmits` in `ts/src/pkg.ts`, `ArchiveAdmits` in
+`go/pkg.go`); dotfiles, links and executable files stay refused. The
+manifest restates the lists, and a consumer admits what its manifest
+lists and refuses an archive whose package file lists otherwise as
+`manifest_invalid`. A list that is no list of extensions, or an
+extension in both lists, is the new code `package_ext`, class `parse`,
+at an include that needs the lists, and `pkg manifest` and `publish`
+report the field. The lock gains nothing: the lists ride in the package
+file the archive digest pins and in the manifest the manifest digest
+pins, and the canon-hash is of the meaning read by them. The hint of
+`include_extension` names `.txt`, the flags and the package lists. This
+changes two retired records:
+[ADR-012](https://github.com/aontu-lang/aontu/blob/ae76d1f5/ADR.md#adr-012--an-includes-extension-decides-what-the-file-is-aontu-source-config-data-or-refused),
+whose table now reads bytes beside text and whose extensions a package
+widens for its own files, and
+[ADR-039](https://github.com/aontu-lang/aontu/blob/ae76d1f5/ADR.md#adr-039--the-package-system-has-one-vocabulary-one-set-of-files-and-three-pins),
+whose archive allowlist a package widens by its own declaration, with
+the three pins unchanged. The language reference, the definition
+tutorial, the trust contract, the API, packages and errors references
+and the binary-data how-to say so. Rows: `load-pkg-bytes*` and
+`load-pkg-ext-both*` of `test/spec/file.tsv`, `mod-vendor-bytes*` of
+`test/spec/mod.tsv`, and `package_ext` in `test/spec/errcodes.tsv`.
+Twin tests cover the flags and their usage errors, every verb, archive
+admission, the manifest, and a published package a consumer reads with
+no flag.
+
 ### A name that is also a kind is written in quotes
 
 ST6 of the language refinement plan, by ruling 122, in both ports. Where

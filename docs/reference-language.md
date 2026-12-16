@@ -73,6 +73,7 @@ the [Explanation](explanation.md).
 - [Closed values: `close` / `open`](#closed-values-close--open)
 - [Source loading `@"…"`](#source-loading-)
   - [Text: `.txt` and `--text-ext`](#text-txt-and---text-ext)
+  - [Bytes: `--bytes-ext`](#bytes---bytes-ext)
 - [Operator precedence](#operator-precedence)
 - [Canonical form](#canonical-form)
 - [The formatted form](#the-formatted-form)
@@ -7910,14 +7911,15 @@ $ aontu main.aontu
 Source files use the `.aontu` extension. When the path has no
 extension, that one is supplied, so `@"foo"` resolves `foo.aontu`.
 
-**The extension decides what the file is**, and it says which of three
+**The extension decides what the file is**, and it says which of four
 things:
 
 | extension | what it is |
 |---|---|
 | `.aontu` | **aontu source**: the language, with everything in it |
 | `.json`, `.jsonld`, `.jsonc`, `.json5`, `.jsonic`, `.jsc`, `.toml`, `.yaml`, `.yml`, `.ini` | **configuration data**, read by that format's own parser |
-| `.txt`, and whatever `--text-ext` names | **text**: the file's bytes, as one string |
+| `.txt`, and whatever `--text-ext` or a package's `text_ext` names | **text**: the file's bytes, as one string |
+| whatever `--bytes-ext` or a package's `bytes_ext` names | **bytes**: the file's bytes, as one `bytes` value |
 | anything else | refused, by name |
 
 The `.aon` spelling the language once accepted beside `.aontu` is
@@ -7993,7 +7995,9 @@ in `.sql`. Every verb but `help`, `explain`, `init`, `lsp` and `mcp`
 takes it, and the dots are optional
 (`--text-ext .md`). Two limits: an extension the table already names
 keeps its meaning, so `--text-ext toml` does not re-read TOML as a
-string; and `.js` stays refused however the flag is spelled.
+string; and `.js` stays refused however the flag is spelled. A package
+names the extensions its own includes read as text in its `pkg.aontu`
+instead, as [Bytes: `--bytes-ext`](#bytes---bytes-ext) shows.
 
 A config file in any of those formats reads the same way. Write
 `server.toml`:
@@ -8148,7 +8152,73 @@ nothing there is an error even when nothing uses the name
 from lf0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv)
 hold both engines to these, rows from lu0 and wf0 on to a load below
 the root, and rows from lm0 on to module imports. The definition doesn't
-yet read an extension `--text-ext` adds to those read as text.
+yet read an extension `--text-ext` or a package's `text_ext` adds to
+those read as text, or one `--bytes-ext` or a package's `bytes_ext`
+names to be read as bytes.
+
+### Bytes: `--bytes-ext`
+
+A file whose contents are no text, such as a key or an image, is read
+as **one `bytes` value**: `--bytes-ext png,der` reads those extensions
+so. The file's bytes are read directly, with no grammar. Write
+`seal.bin`:
+
+<!-- test: scenario include-bytes -->
+<!-- test: file seal.bin -->
+```
+hello
+```
+
+and load it in `main.aontu`:
+
+<!-- test: file main.aontu -->
+```aontu
+seal: @"./seal.bin"
+hex: encode($.seal, "hex")
+```
+
+<!-- test: run -->
+```sh
+$ aontu --bytes-ext bin -c main.aontu
+{"hex":"68656c6c6f0a","seal":bytes("aGVsbG8K")}
+```
+
+The value is the one `bytes("aGVsbG8K")` makes, so the type reads it
+as it reads any other ([Bytes: `bytes`](#bytes-bytes)): `len` counts
+its six bytes, the bounds order it, and an empty file is `bytes("")`.
+The step bound of the call doesn't apply, and no other bound limits
+the file, as none limits a text include. A file past the call's bound,
+about 157,000 bytes, is read all the same, and its canonical text, a
+`bytes()` call, refuses as `scalar_text` when read back.
+Every verb that takes `--text-ext` takes `--bytes-ext`, with the same
+limits: the dots are optional, an extension the table names keeps its
+meaning, and `.js` stays refused. An include reads a file one way, so
+an extension named by both flags is a usage error.
+
+**A package names its own.** A package lists the extensions its own
+includes read as text, `text_ext`, and as bytes, `bytes_ext`, with the
+limits of the flags, in its `pkg.aontu`:
+
+<!-- test: file pkg.aontu -->
+```aontu
+pkg: { path:"corp.example/seal" bytes_ext: ["bin"] }
+```
+
+<!-- test: run -->
+```sh
+$ aontu -c main.aontu
+{"hex":"68656c6c6f0a","seal":bytes("aGVsbG8K")}
+```
+
+An include written in one of the package's files, of a file inside the
+package, reads by those lists with no flag, and the package's archive
+admits files of those extensions. The lists reach nothing outside the
+package, and a consumer's `--text-ext` and `--bytes-ext` reach no
+package it imports, so a package reads its files the same way
+wherever it's used. A list that holds something other than an
+extension, or an extension in both lists, is `package_ext` at the
+include that needs them. [What pkg.aontu
+declares](reference-packages.md#what-pkgaontu-declares) has the fields.
 
 ### Modules
 
