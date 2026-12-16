@@ -320,8 +320,6 @@ func (b *base) notdone() {
 	}
 }
 
-// --- type predicate helpers (mirror the TS isX flags) ---
-
 func isTop(v Val) bool         { _, ok := v.(*TopVal); return ok }
 func isConjunct(v Val) bool    { _, ok := v.(*ConjunctVal); return ok }
 func isDisjunct(v Val) bool    { _, ok := v.(*DisjunctVal); return ok }
@@ -416,8 +414,6 @@ func (n *NilVal) Gen(ctx *Ctx) (any, error) {
 		Details: n.details}
 }
 
-// attempt names the operation in messages, defaulting from the operand
-// count the way TS descErr does.
 func (n *NilVal) attemptName() string {
 	if n.attempt != "" {
 		return n.attempt
@@ -611,15 +607,10 @@ func parseFrame(msg string, row, col int, file, src string) string {
 	return b.String()
 }
 
-// excerptReach is how far the canonical renderer reads either side of
-// the caret, in UTF-16 units, so it cuts a longer line there.
+// How far either side of the caret the canonical renderer reads, in code units.
 const excerptReach = 333
 
-// writeExcerpt draws the source around row and col, both from 1, as the
-// canonical renderer does: from what lies within reach of the caret,
-// three lines up to the caret's own and two after it, numbered from two
-// rows above the caret whatever the reach cut, and the caret at the
-// column it was given.
+// writeExcerpt numbers the lines as the canonical renderer does, by the caret's row whatever the reach cut.
 func writeExcerpt(b *strings.Builder, src string, row, col int, msg string) {
 	row, col = max(row, 1), max(col, 1)
 	text := utf16.Encode([]rune(src))
@@ -657,7 +648,6 @@ func writeExcerpt(b *strings.Builder, src string, row, col int, msg string) {
 	}
 }
 
-// splitUnits splits UTF-16 text at each newline, as strings.Split does.
 func splitUnits(text []uint16) [][]uint16 {
 	out := [][]uint16{}
 	start := 0
