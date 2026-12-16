@@ -992,6 +992,12 @@ analysis layer (layer 1) and advertised in `initialize` (layer 2):
   A deprecated value that an included file writes is published at its
   place in that file, read as a place in the document, and not at the
   include.
+- **The Go server places a few problems from an included file in the
+  document.** The Go engine reports a refused or reserved key, an
+  unbound hole, an alias below the top level, an unknown name in a path
+  and an argument of `export` without the file that writes it. When one
+  stands in an included file, the Go server reads its place in that file
+  as a place in the document.
 - **The alias features read the document's text**, not its tree, so
   they answer while a document is half-written and would not parse. The
   cost is that they know only what the text says: a name arriving

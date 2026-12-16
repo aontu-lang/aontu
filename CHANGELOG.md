@@ -31,11 +31,14 @@ conflict with a value the document writes stays at the document's
 operand, and a refusal with no place in its file, such as a denied
 include, names none. A deprecation in an included file is still
 published at its place in that file read as a place in the document,
-which `docs/lsp.md` lists among its limitations. The CLI's and `vet`'s
-frames do not change. No shared row file holds a server's diagnostics,
-so the twin tests `refusal-in-an-include-stands-at-the-include` in
-`ts/test/lsp.test.ts` and
-`TestDiagnosticsRefusalInAnIncludeStandsAtTheInclude` in
+which `docs/lsp.md` lists among its limitations. In Go only, the same
+holds for a refused or reserved key, an unbound hole, an alias below
+the top level, an unknown name in a path and an argument of `export`,
+which the Go engine reports without the file that writes them. The
+CLI's and `vet`'s frames do not change. No shared row file holds a
+server's diagnostics, so the twin tests
+`refusal-in-an-include-stands-at-the-include` in `ts/test/lsp.test.ts`
+and `TestDiagnosticsRefusalInAnIncludeStandsAtTheInclude` in
 `go/lsp/lsp_test.go` hold the rule.
 
 ### `aontu upgrade`: a file in the engine's language
