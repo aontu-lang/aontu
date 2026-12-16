@@ -6,7 +6,9 @@ exports.pendingMarkWrapper = pendingMarkWrapper;
 exports.spreadId = spreadId;
 exports.empty = empty;
 exports.landing = landing;
+exports.noteUntaken = noteUntaken;
 exports.repathInstance = repathInstance;
+exports.spreadWaits = spreadWaits;
 const node_util_1 = require("node:util");
 const site_1 = require("../site");
 const provenance_1 = require("../provenance");
@@ -414,9 +416,30 @@ function pendingMarkWrapper(v) {
     }
     return false;
 }
+const untakenKey = (at, to) => at.join('\u0000') + '\u0000\u0000' + (to ?? ['\u0000']).join('\u0000');
+// One record to a path and its place, whichever match holds it.
+function noteUntaken(untaken, ref, at) {
+    const to = ref.plainRefPath(at);
+    // A path of written steps that has no place climbs off the top, and names nothing.
+    if (undefined !== to || ref.peg.every((p) => 'string' === typeof p)) {
+        untaken.set(untakenKey(at, to), { ref, to, at });
+    }
+}
+// A spread that is a path, read before its place settles, is read again once the tree does (ruling 146).
+function spreadWaits(ctx, ref, waits) {
+    const untaken = ctx.untaken;
+    if (undefined !== untaken) {
+        if (waits) {
+            noteUntaken(untaken, ref, ref.path);
+        }
+        else {
+            untaken.delete(untakenKey(ref.path, ref.plainRefPath(ref.path)));
+        }
+    }
+}
 function empty(o) {
     return ((Array.isArray(o) && 0 === o.length)
         || (null != o && 'object' === typeof o && 0 === Object.keys(o).length)
         || false);
-} /* node:coverage ignore next 19 */
+} /* node:coverage ignore next 21 */
 //# sourceMappingURL=Val.js.map

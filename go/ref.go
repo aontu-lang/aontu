@@ -21,8 +21,7 @@ type RefVal struct {
 	prefix    bool
 	hideFound bool // move(): hide the resolution target in place
 	copyFound bool // copy(): clear all marks on the resolved copy
-	// expansion is what an alias reference canons as, attached by
-	// expandAliases (go/alias.go) to render the settled tree, never read.
+	// expansion: what an alias reference canons as, set by expandAliases (go/alias.go) to render the settled tree, never read.
 	expansion Val
 	rxc       int
 	// again: a relative path a copy reads again, which resolves where the copy stands.
@@ -42,6 +41,8 @@ type RefVal struct {
 	fileDepth int
 	// waits: a path that waits for a call still to be made at its target's top, which a bag reports as it reports the call.
 	waits bool
+	// unbound: a relative path an emit's body writes as a spread, which the binding leaves to the node (ruling 146).
+	unbound bool
 }
 
 // walkOutcome says how a reference walk ended: it landed on a value,

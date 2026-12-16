@@ -27,6 +27,7 @@ import { fillDiff } from './admit'
 import { genToward } from './val/admission'
 import { genPlain } from './val/genwrite'
 import { relationErrors } from './relation'
+import { aliasErrors } from './alias'
 import { cmpCodePoint } from './keyorder'
 import { pointerOf } from './sourcemap'
 import { filedPaths } from './lang'
@@ -721,6 +722,10 @@ export function vet(
   const schemaCtx = aontu.ctx({ collect: true })
   const schemaVal: any = aontu.unify(schemaSrc, schemaOpts, schemaCtx)
   const held = nilWithin(schemaVal)
+  // A name no declaration makes is refused wherever it's written, as generation refuses it (ruling 146).
+  if (0 === schemaCtx.err.length && undefined === held) {
+    aliasErrors(schemaCtx, schemaVal)
+  }
   if (0 < schemaCtx.err.length || true === schemaVal?.isNil || undefined !== held) {
     const failure: any =
       0 < schemaCtx.err.length ? schemaCtx.err[0] :
