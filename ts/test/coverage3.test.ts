@@ -1275,10 +1275,19 @@ describe('coverage3-subsume', () => {
     Assert.equal(subsumeNode(state, ['x'], rec, rec), 'yes')
   })
 
-  // A template that names no declaration is compared as written.
+  // A template that names no declaration is compared as written. No evaluated pair holds one since
+  // a list's template is read where it's written (ruling 148), so these roots hold no declaration.
   test('subsume-template-names-no-declaration', () => {
-    Assert.equal(subsume('v: [&: %T]', 'v: [&: %T]').verdict, 'subsumes')
-    Assert.equal(subsume('v: [&: %T]', 'v: close([&: %T])').verdict, 'undecided')
+    Assert.equal(subsume('v: [&: %T]', 'v: [&: %T]').verdict, 'error')
+    const open: any = (new Aontu().unify('%T = {x: integer}\nv: [&: %T]') as any).peg.v
+    const sealed: any = (new Aontu().unify('%T = {x: integer}\nv: close([&: %T])') as any).peg.v
+    const state = (): any => ({
+      profile: 'values', findings: [], pairs: newPairs(), sealed: new Map(),
+      generalUrl: 'general', specificUrl: 'specific',
+      groot: new MapVal({ peg: {} }), sroot: new MapVal({ peg: {} }),
+    })
+    Assert.equal(subsumeNode(state(), ['v'], open, open), 'yes')
+    Assert.equal(subsumeNode(state(), ['v'], open, sealed), 'undecided')
   })
 
 })
