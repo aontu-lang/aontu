@@ -29,11 +29,14 @@ canonicalises to `[&:number,1,2]`, where TypeScript wrote `[1,2]`.
 TypeScript paths each element of such a list at its own index, as Go
 does: `foo = 1` is refused at `$.1`, where TypeScript said `$.0`,
 `1, {a: 1, b: .a}` generates `[1,{"a":1,"b":1}]`, where TypeScript
-refused it as `no_path`, and `{a: 1}, {b: .a}` is refused as `no_path` at
-`$.1.b`, where TypeScript read `.a` from the element before. An elided
-element after an expression, as in `1 & number,,2`, is refused as
-`elided_value`, where TypeScript generated `null`. Rows:
-`load-root-scalar*`, `load-root-aontu-list*`, `load-root-json-scalar`,
+refused it as `no_path`, and `{a: 1}, {b: .a}` is refused as `no_path`
+at `$.1.b`, where TypeScript read `.a` from the element before. An
+elided element after an expression, as in `1 & number,,2`, is refused as
+`elided_value`, where TypeScript generated `null`. Go gives a list
+without brackets that opens with an expression no position, as it gives
+one that opens with a value, where it framed the list at the first
+character of the entry. Rows: `load-root-scalar*`,
+`load-root-aontu-list*`, `load-root-json-scalar`,
 `load-root-text-in-a-file`, `load-root-conjunct`, `load-aontu-bare-*`,
 `load-ext-txt-member` and `load-pkg-bytes-member*` of
 `test/spec/file.tsv`, and `list-bare-*` of `test/spec/list.tsv`.

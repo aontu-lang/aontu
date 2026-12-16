@@ -2676,7 +2676,11 @@ func isElidedNode(v any) bool {
 	return false
 }
 
-func listOfRaw(n []any, depth int) *ListVal { return listOfRawAt(n, depth, -1) }
+func listOfRaw(n []any, depth int) *ListVal {
+	lv := listOfRawAt(n, depth, -1)
+	lv.site.sp = -1
+	return lv
+}
 
 func listOfRawAt(n []any, depth int, sp int) *ListVal {
 	lv := &ListVal{}

@@ -127,6 +127,8 @@ load-root-scalar-alone	errc	@"__FIXTURES__/scalar.aontu"	map
 load-root-scalar-in-a-map	err	b: {c: 1, @"__FIXTURES__/scalar.aontu"}	at path $.b
 load-root-aontu-list	errc	b: 1\n@"__FIXTURES__/bare_list.aontu"	map
 load-root-aontu-list-expr	errc	b: 1\n@"__FIXTURES__/bare_list_expr.aontu"	map
+# A list without brackets has no position, whatever its first element.
+load-root-aontu-list-expr-frame	err	b: 1\n@"__FIXTURES__/bare_list_expr.aontu"	--> <no-file>:-1:-1
 load-root-json-scalar	errc	b: 1\n@"__FIXTURES__/scalar.json"	map
 load-root-text-in-a-file	err	x: @"__FIXTURES__/text_member.aontu"	at path $.x
 # A value that does meet a map as one is folded into it.
