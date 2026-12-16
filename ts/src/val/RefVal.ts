@@ -376,6 +376,9 @@ class RefVal extends FeatureVal {
   froot: string[] | undefined = undefined
   fdepth: number = 0
 
+  // A relative path an emit's body writes as a spread, which the binding leaves to the node (ruling 146).
+  unbound: boolean = false
+
   constructor(
     spec: {
       peg: any[],
@@ -983,6 +986,7 @@ class RefVal extends FeatureVal {
     out.quoted = this.quoted
     out.global = this.global
     out.fdepth = this.fdepth
+    out.unbound = this.unbound
     out.froot = landing(this, out.path)
     return out
   }

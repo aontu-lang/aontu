@@ -1118,6 +1118,15 @@ l: [&: { x:1 } y:1 y:2]
 {"l":[{"y":1,"x":1},{"y":2,"x":1}]}
 ```
 
+**A path or a name as a template reads at one place.** A spread
+written as `&: $.t`, `&: .t` or `&: %T` reads its target once, beside
+the bag's members, so it has to name something wherever it's written,
+in a list as in a map, and a `match` result not taken holds it too (see
+[Selecting](#selecting-filter-and-match)). A name no declaration makes
+is an error wherever it's written, in a template no member takes too,
+as in `x: {&: {v: %Nope}}`. A template that reads a member of its own
+bag is a cycle, `path_cycle`: `x: {&: .b, b: 1}`.
+
 **Several templates apply independently, per child.** When one bag
 accumulates more than one `&:` template (consecutive spreads, spreads
 from different statements, templates arriving by reference through a
@@ -1755,11 +1764,16 @@ member does, so an arm whose path names nothing drops out:
 `x: match(1, 2, {a: .d | "z"}, {a: 1})` stands, and so does the same
 choice in the result taken, as `"z"`. Rows `uz0` on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
-and the definition to it. Four kinds of path read as they do
+and the definition to it. Five kinds of path read as they do
 anywhere: one at the top of `maybe()`, one in a `filter`'s condition,
-a relative one in a generator's template, which each member reads, and
-a relative one in the template of `relate`, which the link's target
-reads.
+a relative one in a generator's template, which each member reads, a
+relative one in the template of `relate`, which the link's target
+reads, and a relative one in an `emit`'s table, which each node reads.
+A spread written as a path or a name reads at one place, beside the
+members, so it counts as a path there: `x: match(1, 2, {&: .b}, 3)` is
+`no_path`, and so is `[&: $.zz]` as the result not taken. Rows `bs0`
+on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both
+engines and the definition to it.
 A result not taken makes no member, so nothing reads a relative path in
 a template there, a generator's or a spread's:
 `x: match(1, 2, each([1], {v: .b}), [{}])` stands, though `x.0` holds no
@@ -1951,6 +1965,10 @@ document root. A relative reference the node cannot answer is an error
 (`emit_ref`) reported against the node, not a miss somewhere else:
 inside a body, only a chain of plain names is a field, so a parent step
 has no answer at a node that is an origin rather than a position.
+A spread in a body is no field: a relative path a body writes as a
+spread stays as written and names no place, so `{x: 1, &: .a}` as a
+body element is an error whatever the node holds, and a `match` result
+in a body that isn't taken holds nothing of it.
 
 **An empty selection emits nothing**, and that is the whole conditional
 mechanism: there is no `when` directive because there is nothing for one

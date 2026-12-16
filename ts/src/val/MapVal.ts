@@ -36,7 +36,7 @@ import { dropPendingMarkWrappers } from './RefVal'
 import { ConjunctVal, sealsMade, templateCopy, unmarkedTemplate } from './ConjunctVal'
 import { NilVal } from './NilVal'
 import { BagVal, keyTable, templateDeclares, templateKey, undecided } from './BagVal'
-import { pendingMarkWrapper, repathInstance, spreadId } from './Val'
+import { pendingMarkWrapper, repathInstance, spreadId, spreadWaits } from './Val'
 import { cmpCodePoint } from '../keyorder'
 import { bare } from '../rider'
 import { declaredName, EXPORT_DECL_NAME } from '../aliasname'
@@ -63,6 +63,7 @@ function snapshotRefSpread(cj: any, ctx: AontuContext): Val | undefined {
     // snap mode: the pending-mark-wrapper defer in find must not
     // apply here — the snapshot WANTS the pre-resolution structure.
     let tgt: Val | undefined = cj.find(ctx, true)
+    spreadWaits(ctx, cj, undefined === tgt)
     // A ref to a type() resolves to its inner template — snapshot that,
     // so a type-wrapped ref behaves like a plain-map ref spread.
     if (tgt && (tgt as any).isTypeFunc) tgt = (tgt as any).peg?.[0]

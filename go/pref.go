@@ -220,10 +220,12 @@ func strictRefs(v Val, found func(*RefVal), top, tmpl bool, waits func(*FuncVal,
 			}
 			strictRefs(n.peg[k], found, false, tmpl, held)
 		}
+		spreadRefs(n.spread, found, tmpl, waits)
 	case *ListVal:
 		for _, kid := range n.peg {
 			strictRefs(kid, found, false, tmpl, waits)
 		}
+		spreadRefs(n.spread, found, tmpl, waits)
 	case *PlusOpVal:
 		for _, kid := range n.peg {
 			strictRefs(kid, found, false, tmpl, waits)
@@ -243,7 +245,8 @@ func strictRefs(v Val, found func(*RefVal), top, tmpl bool, waits func(*FuncVal,
 			waits(n, tmpl)
 			return
 		}
-		gen := "each" == n.name || "pack" == n.name
+		// An emit's table reads its node, as a generator's template reads its member.
+		gen := "each" == n.name || "pack" == n.name || "emit" == n.name
 		for i, kid := range n.peg {
 			// path() takes the spelling of a path handed to it, and reads nothing there.
 			if _, spelt := kid.(*RefVal); spelt && "path" == n.name {
@@ -257,6 +260,13 @@ func strictRefs(v Val, found func(*RefVal), top, tmpl bool, waits func(*FuncVal,
 				strictRefs(kid, found, false, tmpl, waits)
 			}
 		}
+	}
+}
+
+// A spread that is a path or a name reads at one place, beside the members (ruling 146).
+func spreadRefs(spread Val, found func(*RefVal), tmpl bool, waits func(*FuncVal, bool)) {
+	if r, ok := spread.(*RefVal); ok {
+		strictRefs(r, found, false, tmpl, waits)
 	}
 }
 

@@ -173,13 +173,18 @@ function termsAt(roots, path) {
     let at = roots;
     for (const step of path) {
         const next = [];
-        for (const v of at.flatMap(unwrap)) {
+        const terms = at.flatMap(unwrap);
+        for (const v of terms) {
             if (true === v.isMap && Object.prototype.hasOwnProperty.call(v.peg, step)) {
                 next.push(v.peg[step]);
             }
             else if (true === v.isList && /^(0|[1-9][0-9]*)$/.test(step) && +step < v.peg.length) {
                 next.push(v.peg[+step]);
             }
+        }
+        // A spread that is a path or a name meets each member there is (ruling 146).
+        if (0 < next.length) {
+            next.push(...terms.filter((v) => true === v.spread?.cj?.isRef).map((v) => v.spread.cj));
         }
         at = next;
     }

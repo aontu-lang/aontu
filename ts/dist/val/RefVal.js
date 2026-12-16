@@ -299,6 +299,8 @@ class RefVal extends FeatureVal_1.FeatureVal {
         // A `$` path from a file included below the top: where the file landed, `&` where a template's member stands.
         this.froot = undefined;
         this.fdepth = 0;
+        // A relative path an emit's body writes as a spread, which the binding leaves to the node (ruling 146).
+        this.unbound = false;
         this.peg = [];
         // The field initialiser (absolute = false) has just run, so only
         // the spec can carry absoluteness in (RefVal.clone re-passes it).
@@ -824,6 +826,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
         out.quoted = this.quoted;
         out.global = this.global;
         out.fdepth = this.fdepth;
+        out.unbound = this.unbound;
         out.froot = (0, Val_1.landing)(this, out.path);
         return out;
     }

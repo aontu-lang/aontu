@@ -5127,8 +5127,20 @@ until the phase that encodes it lands.
    owner): the engines move.** Both engines hold a bare spread to ruling
    107 as they hold a generator's template, read a list's bare spread as
    a map's, and refuse an undeclared name wherever it's written. **The
-   list's bare spread built 2026-12-16**, by ruling 148's change; the
-   other two wait.
+   list's bare spread built 2026-12-16**, by ruling 148's change, and
+   **the rest built 2026-12-16** in both engines. `strictRefs` in
+   `ts/src/val/PrefVal.ts` and `go/pref.go` walks a spread that is a
+   path or a name, as `Val.untakenAt` reads one, and `spreadWaits` reads
+   such a spread again once the tree settles where its path waits. `vet`
+   refuses an undeclared name in the schema, as generation does
+   (`aliasErrors`), and the static cycle check meets such a spread with
+   each member (`termsAt` in `ts/src/cycle.ts`, `cycleTermsAt` in
+   `go/cycle.go`), so `x: {&: .b, b: 1}` is a cycle. A relative path an
+   `emit`'s body writes as a spread is the node's, which the binding
+   leaves unbound, as `Val.nodePaths` has it: `markUnbound` marks it,
+   a result not taken holds nothing of it, and an `emit`'s table reads
+   as a generator's template does. The rows from `bs0` and `bt0` on of
+   `test/spec/def-path.tsv` hold it. Building it found #1251.
 
 147. **`+` over two maps.** Raised by #1204 while building ruling 124.
    `x: {a: 1} + {d: 2}` waits in all three, as the reference has any

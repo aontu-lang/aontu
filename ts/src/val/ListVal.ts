@@ -35,7 +35,7 @@ import {
 import { ConjunctVal, sealsMade, templateCopy, unmarkedTemplate } from './ConjunctVal'
 import { NilVal } from './NilVal'
 import { BagVal, templateDeclares, templateKey, undecided } from './BagVal'
-import { repathInstance, spreadId } from './Val'
+import { repathInstance, spreadId, spreadWaits } from './Val'
 import { markSpread } from '../provenance'
 import { joinRelates, relateText } from './PathVal'
 import { bare } from '../rider'
@@ -188,7 +188,7 @@ class ListVal extends BagVal {
       let spread_cj = unmarkedTemplate(out.spread.cj || TOP, ctx)
       // A template's path names its target where the template stands, as a map's does (ruling 148).
       if (spread_cj.isRef && (spread_cj as any).find) {
-        (spread_cj as any).find(ctx, true)
+        spreadWaits(ctx, spread_cj, undefined === (spread_cj as any).find(ctx, true))
       }
       if (fixed) {
         out.spread.cj = undefined

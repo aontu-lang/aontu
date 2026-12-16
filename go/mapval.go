@@ -161,6 +161,7 @@ func snapshotRefSpread(cj *RefVal, ctx *Ctx) Val {
 	// snap mode: the pending-mark-wrapper defer in find must not apply
 	// here — the snapshot WANTS the pre-resolution structure.
 	tgt := cj.find(ctx, true)
+	spreadWaits(ctx, cj, nil == tgt)
 	// A ref to a type() resolves to its inner template — snapshot that,
 	// so a type-wrapped ref spread behaves like a plain-map ref spread.
 	if fv, ok := tgt.(*FuncVal); ok && fv.name == "type" && len(fv.peg) > 0 {

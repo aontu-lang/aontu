@@ -188,7 +188,7 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 	}
 	// A template's path names its target where the template stands, as a map's does (ruling 148).
 	if rv, ok := spreadCj.(*RefVal); ok {
-		rv.find(ctx, true)
+		spreadWaits(ctx, rv, nil == rv.find(ctx, true))
 	}
 	if fixed {
 		out.spread = nil

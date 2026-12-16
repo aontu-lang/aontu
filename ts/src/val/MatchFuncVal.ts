@@ -17,6 +17,7 @@ import { FuncBaseVal, feeding, trialUnify, sameMembers } from './FuncBaseVal'
 import { readsPlace } from './ConstraintVal'
 import { subsumeNode, newPairs } from '../subsume'
 import { admitsSettled, ownJson, sealedMiss } from './admission'
+import { noteUntaken } from './Val'
 
 
 export function effectiveScrutinee(v: Val): Val {
@@ -72,16 +73,6 @@ function outputOf(v: any, own: any, ctx: AontuContext): Val {
   out.peg = peg
   out.optionalKeys = out.optionalKeys.filter((k: string) => undefined !== peg[k])
   return out
-}
-
-
-// One record to a path and its place, whichever match holds it.
-function noteUntaken(untaken: Map<string, any>, ref: any, at: any[]): void {
-  const to = ref.plainRefPath(at)
-  // A path of written steps that has no place climbs off the top, and names nothing.
-  if (undefined !== to || ref.peg.every((p: any) => 'string' === typeof p)) {
-    untaken.set(at.join('\u0000') + '\u0000\u0000' + (to ?? ['\u0000']).join('\u0000'), { ref, to, at })
-  }
 }
 
 
@@ -187,7 +178,8 @@ class MatchFuncVal extends FuncBaseVal {
   }
 
 
-  // The paths of the results not taken still have to name something once the document settles (ruling 107).
+  // The paths of the results not taken still have to name something once the document settles (ruling 107), but not a
+  // spread an emit leaves to its node, which nothing reads there (ruling 146).
   private taking(ctx: AontuContext, args: Val[], taken: number): Val {
     const untaken: Map<string, any> | undefined = (ctx as any).untaken
     if (undefined !== untaken) {
@@ -197,7 +189,7 @@ class MatchFuncVal extends FuncBaseVal {
         results.push(ri)
       }
       for (const ri of results.filter((ri) => ri !== taken)) {
-        strictRefs(placed(args[ri], ctx), (ref: any, at: any[]) => noteUntaken(untaken, ref, at))
+        strictRefs(placed(args[ri], ctx), (ref: any, at: any[]) => true === ref.unbound || noteUntaken(untaken, ref, at))
       }
     }
     return placed(args[taken], ctx)
