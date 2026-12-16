@@ -949,7 +949,7 @@ export function vet(
   const elided = ctx._elided
   if (undefined !== elided && !findings.some((f) => 'error' === f.severity)) {
     const nil: any = elided[0]
-    nil.path = [...((ctx as any).path ?? []), ...elided[1]]
+    nil.path = [...ctx.path, ...elided[1]]
     materialise(nil, ctx)
     findings.push(pointed(findingOf(nil, prov), nil.path))
   }

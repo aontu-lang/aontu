@@ -728,7 +728,7 @@ function vet(schemaSrc, dataSrc, opts) {
     const elided = ctx._elided;
     if (undefined !== elided && !findings.some((f) => 'error' === f.severity)) {
         const nil = elided[0];
-        nil.path = [...(ctx.path ?? []), ...elided[1]];
+        nil.path = [...ctx.path, ...elided[1]];
         materialise(nil, ctx);
         findings.push(pointed(findingOf(nil, prov), nil.path));
     }
