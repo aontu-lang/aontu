@@ -117,7 +117,7 @@ function descErr<NILS extends NilVal | NilVal[]>(
           },
           smsg: (null == details?.key ? '' : 'key ' + details?.key + ' ') +
             'value was: ' + framed(v1),
-          file: resolveFile(v1.site.url),
+          file: frameFile(v1.site),
           src: v1src,
           row: v1.site.row,
           col: v1.site.col,
@@ -132,7 +132,7 @@ function descErr<NILS extends NilVal | NilVal[]>(
           },
           smsg: (null == details?.key ? '' : 'key ' + details?.key + ' ') +
             'value was: ' + framed(v2),
-          file: resolveFile(v2.site.url),
+          file: frameFile(v2.site),
           src: v2src,
           row: v2.site.row,
           col: v2.site.col,
@@ -147,7 +147,7 @@ function descErr<NILS extends NilVal | NilVal[]>(
             site: ''
           },
           smsg: 'used ' + v.site.via.name + ' here',
-          file: resolveFile(v.site.via.url),
+          file: frameFile(v.site.via),
           src: resolveSrc({ site: v.site.via } as any, errctx),
           row: v.site.via.row,
           col: v.site.via.col,
@@ -190,6 +190,12 @@ function parseMessage(err: any, errctx?: ErrContext): string {
     .filter((n: any) => false !== n)
     .join('\n')
     .replace(/\n\n/g, '\n') + p.tail
+}
+
+
+// A value with no position is in no file a reader could go to.
+function frameFile(site: { url?: string, row: number }): string {
+  return site.row < 0 ? '<no-file>' : resolveFile(site.url)
 }
 
 

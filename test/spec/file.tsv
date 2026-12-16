@@ -129,6 +129,12 @@ load-root-aontu-list	errc	b: 1\n@"__FIXTURES__/bare_list.aontu"	map
 load-root-aontu-list-expr	errc	b: 1\n@"__FIXTURES__/bare_list_expr.aontu"	map
 # A list without brackets has no position, whatever its first element.
 load-root-aontu-list-expr-frame	err	b: 1\n@"__FIXTURES__/bare_list_expr.aontu"	--> <no-file>:-1:-1
+# It keeps the file it was written in, so its frame shows that file's text.
+load-root-aontu-list-excerpt	err	b: 1\n@"__FIXTURES__/bare_list.aontu"	1, 2
+load-root-aontu-list-expr-excerpt	err	b: 1\n@"__FIXTURES__/bare_list_expr.aontu"	1 & number, 2
+# Loaded under a key, it is named before the map it meets, whatever its elements.
+load-key-aontu-list-meets-map	err	x: @"__FIXTURES__/bare_list.aontu"\nx: {a: 1}	different type.\n\n Cannot unify value: [1,2] with value: {"a":1}
+load-key-aontu-list-expr-meets-map	err	x: @"__FIXTURES__/bare_list_expr.aontu"\nx: {a: 1}	different type.\n\n Cannot unify value: [1,2] with value: {"a":1}
 load-root-json-scalar	errc	b: 1\n@"__FIXTURES__/scalar.json"	map
 load-root-text-in-a-file	err	x: @"__FIXTURES__/text_member.aontu"	at path $.x
 # A value that does meet a map as one is folded into it.

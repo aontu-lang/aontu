@@ -2281,7 +2281,8 @@ function unmarked(t: any): any {
   return Array.isArray(t) ? t.filter((e: any) => !isSpreadMark(e)) : t
 }
 
-// A list without brackets has no position, and keeps none where it loads.
+// A list without brackets has no position, and keeps none where it
+// loads: it keeps the file it was written in.
 const UNPLACED = new WeakSet<object>()
 
 // The parser pathed each element of a list without brackets one place
@@ -2632,6 +2633,7 @@ function includeProcessors(textExt?: string[], bytesExt?: string[]):
     const out = (parse as any)(res, ...rest)
     if (Array.isArray(res.val)) {
       res.val = bareList(res.val, rest[1].k.path)
+      res.val.site.url = res.full
       UNPLACED.add(res.val)
     }
     fileDepths(res.val)

@@ -682,6 +682,11 @@ func aonProcessor(
 	if "" == res.Full { //coverage:ignore a resolution always carries its full path
 		return
 	}
+	// A list without brackets is still unread when an element is an
+	// expression: read here, it carries this file as any other list does.
+	if raw, ok := res.Val.([]any); ok {
+		res.Val = asVal(raw)
+	}
 	stampResolved(res.Val, res.Full)
 	eachRawVal(res.Val, func(v Val) {
 		walkVals(v, func(c Val) bool {
