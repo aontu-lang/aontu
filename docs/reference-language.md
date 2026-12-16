@@ -2723,6 +2723,15 @@ it is not a key `close()` counts, and it does not appear in canon, so the file a
 document and produce the same [`aon1-` hash](#canonical-form). That is
 the whole of what an alias is: a name for a value, and nothing else.
 
+**A declaration nothing uses is still read.** An elided value written
+in a declaration is refused there, whether or not anything uses the
+name. The refusal stands at the declaration's path, or below it where a
+map or list holds the elided value: `%t =` is refused at `$.%t`, and
+`%t = {a:}` at `$.%t.a`. Each refusal is framed where the value was
+due, in the loaded file for a declaration a loaded file writes. A
+declaration that names another one is not refused for the other one's
+elided value.
+
 **An alias key declares a value and creates a field.** `%name: value` is
 shorthand for `name: %name = value`. The field keeps the value at its
 written position, and the alias belongs to the file. This form works
@@ -2914,9 +2923,12 @@ exist. A key leaves a field behind: `%a: 1` names the value and emits
 `a` beside it. A prefix leaves the document as it was, so a shape can
 be named exactly where it is used without a key appearing to say so.
 The value stays where it was written and at its own path, so `x` above
-is still `1`, and nothing else is added. As a list element its path is
-the element's: `a: [%t =]` is refused at `$.a.0`, framed where its
-value was due. Either form binds the name for
+is still `1`, and nothing else is added. Its path is the key's after a
+colon, and the element's in a list. An elided value is refused at that
+path, framed where the value was due: `a: %t =` at `$.a`, and
+`a: [%t =]` at `$.a.0`. A refusal inside the value is framed at the
+value, not at the name, so `a: %t = $.zz` is refused with `no_path`
+framed at the `$.zz`. Either form binds the name for
 the file rather than for the place it sits, so either resolves from
 anywhere, and two declarations of one name unify whichever form each
 was written in and wherever each sat.
@@ -8960,7 +8972,9 @@ index, not the container, except for a spread, which has no key of its
 own and so refuses the map or list it belongs to. Another statement for
 the same key doesn't supply the value: `a: 1` and `a:` in one map are
 refused at `a` in either order, and so through an include, whichever
-document leaves the value out.
+document leaves the value out. An elided value in an alias
+declaration is refused too, even where nothing uses the name, as
+[Aliases](#aliases-) describes.
 
 Three things that look similar are not elisions and keep working: an
 explicit `a:null`, a colon chain (`a: b:1`, whose value is the nested
