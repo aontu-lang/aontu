@@ -179,6 +179,32 @@ function firstCode(fn) {
         write('d64.aontu', 'n: 1');
         Assert.match(firstLine('d0.aontu'), /^\[aontu\/multisource_depth\]: source nesting is too deep: .*[\\/]d64\.aontu$/);
     });
+    // Mirrors TestAnEntryNotYetSavedReadsBesideIt in go/trust_test.go.
+    (0, node_test_1.test)('an-entry-not-yet-saved-reads-beside-it', () => {
+        const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-unsaved-'));
+        Fs.mkdirSync(Path.join(dir, 'sub'));
+        Fs.writeFileSync(Path.join(dir, 'y.aontu'), 'y: 1');
+        Fs.writeFileSync(Path.join(dir, 'sub', 'y.aontu'), 'y: 2');
+        const unsaved = Path.join(dir, 'none.aontu');
+        const gen = (path, src, trust) => {
+            const a = new aontu_1.Aontu({ path, ...(undefined === trust ? {} : { trust }) });
+            return a.generate(src);
+        };
+        const code = (path, src, trust) => firstCode(() => gen(path, src, trust));
+        Assert.deepEqual(gen(unsaved, 'x: @"./y.aontu"'), { x: { y: 1 } });
+        Assert.equal(code(unsaved, 'x: @"./y.aontu"', { include: 'none' }), 'include_denied');
+        Assert.deepEqual(gen(unsaved, 'x: @"./y.aontu"', { include: { root: dir } }), { x: { y: 1 } });
+        // Outside the root, as an entry that exists there is.
+        const sub = { include: { root: Path.join(dir, 'sub') } };
+        Assert.equal(code(unsaved, 'x: @"./y.aontu"', sub), 'include_denied');
+        Assert.deepEqual(gen(unsaved, 'x: @"./sub/y.aontu"', sub), { x: { y: 2 } });
+        // A folder not yet made holds nothing, and reaches what it names.
+        const lost = Path.join(dir, 'nodir', 'none.aontu');
+        Assert.equal(code(lost, 'x: @"./y.aontu"'), 'multisource_not_found');
+        Assert.deepEqual(gen(lost, 'x: @"../y.aontu"'), { x: { y: 1 } });
+        Assert.deepEqual(gen(lost, `x: @"${(0, srcpath_1.srcPath)(dir)}/y.aontu"`), { x: { y: 1 } });
+        Fs.rmSync(dir, { recursive: true, force: true });
+    });
 });
 (0, node_test_1.describe)('trust-manifest', () => {
     // The include MANIFEST (docs/trust.md): the resolved closure as

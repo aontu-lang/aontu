@@ -266,6 +266,57 @@ func TestEntryHeadsTheIncludeChain(t *testing.T) {
 	}
 }
 
+// Mirrors an-entry-not-yet-saved-reads-beside-it in ts/test/trust.test.ts.
+func TestAnEntryNotYetSavedReadsBesideIt(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "sub"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, src := range map[string]string{"y.aontu": "y: 1", "sub/y.aontu": "y: 2"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	unsaved := filepath.Join(dir, "none.aontu")
+	gen := func(path, src string, trust *TrustOptions) (string, string) {
+		t.Helper()
+		a := NewWithBase(filepath.Dir(path))
+		a.File = path
+		a.Trust = trust
+		out, err := a.Generate(src)
+		if nil != err {
+			ae, ok := err.(*AontuError)
+			if !ok {
+				t.Fatalf("expected *AontuError, got %T: %v", err, err)
+			}
+			return "", ae.Code
+		}
+		b, _ := json.Marshal(out)
+		return string(b), ""
+	}
+	want := func(path, src string, trust *TrustOptions, out, code string) {
+		t.Helper()
+		if gotOut, gotCode := gen(path, src, trust); out != gotOut || code != gotCode {
+			t.Errorf("%s %s: got %q %q, want %q %q", path, src, gotOut, gotCode, out, code)
+		}
+	}
+
+	want(unsaved, `x: @"./y.aontu"`, nil, `{"x":{"y":1}}`, "")
+	want(unsaved, `x: @"./y.aontu"`, &TrustOptions{IncludeNone: true}, "", "include_denied")
+	want(unsaved, `x: @"./y.aontu"`, &TrustOptions{IncludeRoot: dir}, `{"x":{"y":1}}`, "")
+
+	// Outside the root, as an entry that exists there is.
+	sub := &TrustOptions{IncludeRoot: filepath.Join(dir, "sub")}
+	want(unsaved, `x: @"./y.aontu"`, sub, "", "include_denied")
+	want(unsaved, `x: @"./sub/y.aontu"`, sub, `{"x":{"y":2}}`, "")
+
+	// A folder not yet made holds nothing, and reaches what it names.
+	lost := filepath.Join(dir, "nodir", "none.aontu")
+	want(lost, `x: @"./y.aontu"`, nil, "", "multisource_not_found")
+	want(lost, `x: @"../y.aontu"`, nil, `{"x":{"y":1}}`, "")
+	want(lost, `x: @"`+srcPath(dir)+`/y.aontu"`, nil, `{"x":{"y":1}}`, "")
+}
+
 func TestTrustDepsListsTheSortedDedupedClosure(t *testing.T) {
 	_, root := trustWorld(t)
 	a := New()
