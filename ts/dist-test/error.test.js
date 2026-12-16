@@ -142,6 +142,55 @@ const err_1 = require("../dist/err");
             (0, expect_1.expect)(err.message).equal(want);
         }
     });
+    // Mirrors TestFullMessageLongLineTwin in go/hints_test.go.
+    (0, node_test_1.it)('full-message-long-line-twin', () => {
+        const x = 'x'.repeat(400);
+        const y = 'y'.repeat(400);
+        const head = "[aontu/no_path]: Cannot resolve value at path $.a\n\nThe path reference could not be found.\n \nExamples:\n  a:1 b:$.a  -> a:1,b:1  # $.a is a valid path reference as a is a key of root ($).\n  a:$.b      -> nil      # $.b is not a valid path reference as there is no key b in root ($).\n\n Cannot resolve value: $.nope\n";
+        const caret = (col) => ' '.repeat(5 + col) + '\u001b[34m^ value was: $.nope\u001b[0m\n';
+        const line = (n, text) => '\u001b[34m  ' + n + ' | \u001b[0m' + text + '\n';
+        const cases = [
+            ['w: 0\na: $.nope, b: "' + x + y + '"\nz: 0\n',
+                head + '  \u001b[34m--> <no-file>:2:4\n' + line(1, 'w: 0') +
+                    line(2, 'a: $.nope, b: "' + 'x'.repeat(322)) + caret(4) +
+                    line(3, '') + line(4, '')],
+            ['w: 0\nb: "' + x + '", a: $.nope, c: "' + y + '"\nz: 0\n',
+                head + '  \u001b[34m--> <no-file>:2:411\n' +
+                    line(1, 'x'.repeat(326) + '", a: $.nope, c: "' + 'y'.repeat(322)) +
+                    caret(411) + line(2, '') + line(3, '')],
+            ['w: 0\nb: "' + x + y + '", a: $.nope\nz: 0\n',
+                head + '  \u001b[34m--> <no-file>:2:811\n' +
+                    line(1, 'y'.repeat(326) + '", a: $.nope') + caret(811) +
+                    line(2, 'z: 0') + line(3, '')],
+        ];
+        for (const [src, want] of cases) {
+            let err = undefined;
+            try {
+                new aontu_1.Aontu().generate(src);
+            }
+            catch (e) {
+                err = e;
+            }
+            if (undefined === err) {
+                throw new Error('expected error');
+            }
+            (0, expect_1.expect)(err.message).equal(want);
+        }
+    });
+    // Mirrors TestFullMessageParseNewlineTwin in go/hints_test.go.
+    (0, node_test_1.it)('full-message-parse-newline-twin', () => {
+        let err = undefined;
+        try {
+            new aontu_1.Aontu().generate('x: 0\ny: 0\na: "abc\nb: 1\nc: 2\nd: 3\n');
+        }
+        catch (e) {
+            err = e;
+        }
+        if (undefined === err) {
+            throw new Error('expected error');
+        }
+        (0, expect_1.expect)(err.message).equal("[aontu/unprintable]: unprintable character: \n\nThe text is not valid Aontu syntax. The frame points at the\ncharacter the parser stopped on; the fault is usually just before\nit, and commenting out the suspect lines with # isolates which.\n\n unprintable character: \n  \u001b[34m--> <no-file>:3:8\n\u001b[34m  1 | \u001b[0my: 0\n\u001b[34m  2 | \u001b[0ma: \"abc\n\u001b[34m  3 | \u001b[0mb: 1\n             \u001b[34m^ unprintable character: \u001b[0m\n\u001b[34m  4 | \u001b[0mc: 2\n\u001b[34m  5 | \u001b[0md: 3\n");
+    });
     // Mirrors TestFullMessageTwinMadeDefault in go/hints_test.go.
     (0, node_test_1.it)('full-message-twin-made-default', () => {
         let err = undefined;
