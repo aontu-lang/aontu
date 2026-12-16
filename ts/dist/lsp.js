@@ -53,14 +53,16 @@ function computeDiagnostics(src, opts) {
     const aontu = new aontu_1.Aontu((0, utility_1.includeOpts)(opts ?? {}));
     let root;
     let ac;
+    let inc;
     try {
         ac = aontu.ctx({ collect: true });
         if (opts?.vars) {
             Object.assign(ac.vars, opts.vars);
         }
         const parsed = aontu.parse(src, { collect: true }, ac);
+        inc = includesOf(ac.loads, opts?.base);
         if (0 < ac.err.length) {
-            return [refusalDiagnostic(ac.err[0])];
+            return [refusalDiagnostic(ac.err[0], inc)];
         }
         root = aontu.unify(parsed, { collect: true }, ac);
     }
@@ -81,7 +83,7 @@ function computeDiagnostics(src, opts) {
     }
     // A conflict copied to another path is still one conflict at one site.
     const said = new Set();
-    const out = nils.map((nil) => withinSource(nilToDiagnostic(nil), src)).filter((d) => {
+    const out = nils.map((nil) => withinSource(nilToDiagnostic(nil, inc), src)).filter((d) => {
         const key = JSON.stringify([d.range, d.code, d.message]);
         return !said.has(key) && undefined !== said.add(key);
     });
@@ -115,10 +117,38 @@ function withinSource(d, src) {
     const within = (p) => p.line < last.line || (p.line === last.line && p.character <= last.character) ? p : last;
     return { ...d, range: { start: within(d.range.start), end: within(d.range.end) } };
 }
+function includesOf(loads, base) {
+    const first = new Map();
+    for (const { path, load } of loads) {
+        if (!first.has(path)) {
+            first.set(path, load);
+        }
+    }
+    const name = (url) => {
+        const rel = null != base && (0, node_path_1.isAbsolute)(base) && (0, node_path_1.isAbsolute)(url) ? (0, node_path_1.relative)(base, url) : '';
+        if ('' === rel || (0, node_path_1.isAbsolute)(rel)) {
+            return url;
+        }
+        const named = rel.split(node_path_1.sep).join('/');
+        return named.startsWith('../') ? named : './' + named;
+    };
+    return {
+        at: (url, load) => {
+            // A file's first load is written in a file read before it, so the walk ends.
+            for (let at = load ?? first.get(url); undefined !== at; at = first.get(at.url)) {
+                if (!at.url) {
+                    return at;
+                }
+            }
+            return undefined;
+        },
+        where: (site) => name(site.url) + ':' + site.row + ':' + site.col + ': ',
+    };
+}
 // Convert a NilVal (1-based site row/col) to an LSP diagnostic (0-based
 // line/character).
-function nilToDiagnostic(nil) {
-    const { site, len } = placeOf(nil);
+function nilToDiagnostic(nil, inc) {
+    const { site, len, where } = placeOf(nil, inc);
     const row = site?.row ?? -1;
     const col = site?.col ?? -1;
     let start;
@@ -136,23 +166,24 @@ function nilToDiagnostic(nil) {
         severity: SEVERITY_ERROR,
         code: nil.why,
         source: 'aontu',
-        message: nilMessage(nil),
+        message: where + nilMessage(nil),
     };
 }
 // An included file's row and column mean nothing here: use this file's
-// operand, or else where this file loaded the value.
-function placeOf(nil) {
+// operand, or else the include here that loaded the value, naming its place.
+function placeOf(nil, inc) {
     const elsewhere = (v) => '' !== (v?.site?.url ?? '');
     const from = nil.primary ?? nil;
-    if (!elsewhere(from)) {
-        return { site: nil.site, len: labelLength(nil) };
+    if (elsewhere(from)) {
+        if (null != nil.secondary && !elsewhere(nil.secondary) && 0 < (nil.secondary.site?.row ?? -1)) {
+            return { site: nil.secondary.site, len: siteExtent(nil.secondary), where: '' };
+        }
+        const at = inc.at(from.site.url, from.site.load);
+        if (undefined !== at) {
+            return { site: at, len: 1, where: inc.where(from.site) };
+        }
     }
-    if (null != nil.secondary && !elsewhere(nil.secondary)) {
-        return { site: nil.secondary.site, len: siteExtent(nil.secondary) };
-    }
-    const load = from.site.load;
-    return null != load && !load.url ?
-        { site: load, len: 1 } : { site: nil.site, len: labelLength(nil) };
+    return { site: nil.site, len: labelLength(nil), where: '' };
 }
 function labelLength(nil) {
     return null == nil.primary ? 1 : siteExtent(nil.primary);
@@ -190,20 +221,22 @@ function nilMessage(nil) {
     return msg;
 }
 // A document refused before it evaluates: one diagnostic, at the place
-// the refusal records in this document, its text the refusal's first line.
-function refusalDiagnostic(nil) {
-    const at = null == nil.parse ? nil.site.load ?? nil.site : nil.parse.at;
-    const row = at?.row ?? -1;
-    const col = at?.col ?? -1;
-    const start = row >= 1 && col >= 1
-        ? { line: row - 1, character: col - 1 }
+// the refusal records in this document, its text the refusal's first
+// line, after its place in an included file it stands in.
+function refusalDiagnostic(nil, inc) {
+    const own = nil.parse ?? nil.site;
+    const elsewhere = '' !== (own.url ?? '');
+    const at = null != nil.parse ? nil.parse.at : inc.at(own.url ?? '', nil.site.load) ?? nil.site;
+    const where = elsewhere && 0 < own.row ? inc.where(own) : '';
+    const start = at.row >= 1 && at.col >= 1
+        ? { line: at.row - 1, character: at.col - 1 }
         : { line: 0, character: 0 };
     return {
         range: { start, end: { line: start.line, character: start.character + 1 } },
         severity: SEVERITY_ERROR,
         code: nil.why,
         source: 'aontu',
-        message: headline(nil.msg),
+        message: where + headline(nil.msg),
     };
 }
 // The first line of an engine message, without the colour escapes.

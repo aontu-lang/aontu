@@ -840,6 +840,7 @@ type AontuError struct {
 	Col int
 
 	load *loadSite
+	url  string
 }
 
 func (e *AontuError) Error() string { return e.Msg }

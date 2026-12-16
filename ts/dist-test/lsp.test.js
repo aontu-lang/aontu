@@ -189,17 +189,22 @@ const lsp_server_1 = require("../dist/lsp-server");
                     '[aontu/multisource_not_found]: source not found: ./nope.aontu'],
                 ['a: "é😀", b: @"./nope.aontu"', undefined, 0, 13, 'multisource_not_found',
                     '[aontu/multisource_not_found]: source not found: ./nope.aontu'],
-                ['a: 1\nb: @"./bad.aontu"', undefined, 1, 3, 'syntax', unexpected + '*'],
-                ['a: 1\nb: @"./mid.aontu"', undefined, 1, 3, 'syntax', unexpected + '*'],
-                ['a: 1\nb: @"./newer.aontu"', undefined, 1, 3, 'version_newer', newer],
-                ['x:@"./broken.toml"', undefined, 0, 2, 'syntax', unexpected + 'broken'],
-                ['a: 1\nb: @"./bad.json"', undefined, 1, 3, 'syntax', unexpected + '}'],
+                ['a: 1\nb: @"./bad.aontu"', undefined, 1, 3, 'syntax',
+                    './bad.aontu:1:5: ' + unexpected + '*'],
+                ['a: 1\nb: @"./mid.aontu"', undefined, 1, 3, 'syntax',
+                    './bad.aontu:1:5: ' + unexpected + '*'],
+                ['a: 1\nb: @"./newer.aontu"', undefined, 1, 3, 'version_newer',
+                    './newer.aontu:1:21: ' + newer],
+                ['x:@"./broken.toml"', undefined, 0, 2, 'syntax',
+                    './broken.toml:2:1: ' + unexpected + 'broken'],
+                ['a: 1\nb: @"./bad.json"', undefined, 1, 3, 'syntax',
+                    './bad.json:1:7: ' + unexpected + '}'],
                 ['a: 1\nx: @"old.aon"', undefined, 0, 0, 'include_extension',
                     '[aontu/include_extension]: include not readable: old.aon (extension: .aon)'],
                 ['a: 1\nb: @"./bad.aontu"', none, 0, 0, 'include_denied',
                     '[aontu/include_denied]: include denied: ./bad.aontu (capability: none)'],
                 ['a:{b:{c:{d:{e:1}}}}', shallow, 0, 11, 'max_depth', deep],
-                ['a: 1\nb: @"./deep.aontu"', shallow, 1, 3, 'max_depth', deep],
+                ['a: 1\nb: @"./deep.aontu"', shallow, 1, 3, 'max_depth', './deep.aontu:1:9: ' + deep],
             ]) {
                 Assert.deepEqual((0, lsp_1.computeDiagnostics)(src, { trust, base: dir }), [{
                         range: { start: { line, character }, end: { line, character: character + 1 } },
@@ -218,8 +223,86 @@ const lsp_server_1 = require("../dist/lsp-server");
             });
             Assert.deepEqual(outs[0].params.diagnostics, [{
                     range: { start: { line: 1, character: 3 }, end: { line: 1, character: 4 } },
-                    severity: lsp_1.SEVERITY_ERROR, code: 'syntax', source: 'aontu', message: unexpected + '*',
+                    severity: lsp_1.SEVERITY_ERROR, code: 'syntax', source: 'aontu',
+                    message: './bad.aontu:1:5: ' + unexpected + '*',
                 }]);
+        }
+        finally {
+            Fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+    // Twin: go/lsp/lsp_test.go TestDiagnosticsRefusalInAnIncludeStandsAtTheInclude.
+    // A refusal inside a file the document loads stands at the include here
+    // that loaded it, and its message names its place in that file.
+    (0, node_test_1.test)('refusal-in-an-include-stands-at-the-include', () => {
+        const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-included-'));
+        try {
+            Fs.mkdirSync(Path.join(dir, 'sub'));
+            for (const [name, text] of [
+                ['conf.aontu', 'c: 3\nq: 1 & 2\n'],
+                ['elided.aontu', 'c: 3\na:\n'],
+                ['punct.aontu', 'c: 3\nq: x=y\n'],
+                ['unknown.aontu', 'c: 3\nq: $x\n'],
+                ['one.aontu', 'c: 3\nq: 1\n'],
+                ['data.json', '{"q": 2}'],
+                ['two.aontu', '2\n'],
+                ['three.aontu', '3\n'],
+                ['deep.aontu', 'b:{c:{d:{e:1}}}\n'],
+                ['wide.aontu', 'x: 1\nq: ["é😀", 1 & 2]\n'],
+                ['widesyn.aontu', 'x: 1\nq: "é😀" ]\n'],
+                [Path.join('sub', 'b.aontu'), 'k: @"./c.aontu"\n'],
+                [Path.join('sub', 'c.aontu'), 'c: 3\nq: 1 & 2\n'],
+                [Path.join('sub', 'den.aontu'), 'c: 3\nq: @"../conf.aontu"\n'],
+            ]) {
+                Fs.writeFileSync(Path.join(dir, name), text);
+            }
+            const conflict = 'Cannot unify value: 2 with value: 1';
+            const shallow = { budget: { depth: 3 } };
+            const deep = '[aontu/max_depth]: Cannot resolve value at path $';
+            const at = (src, base, trust) => (0, lsp_1.computeDiagnostics)(src, { trust, base }).map((d) => [d.code, d.range.start.line, d.range.start.character,
+                d.range.end.character - d.range.start.character, d.message.split('\n')[0]]);
+            for (const [src, line, character, code, message] of [
+                ['@"./conf.aontu"\nb: 1', 0, 0, 'scalar_value', './conf.aontu:2:8: ' + conflict],
+                ['b: 1\n@"./conf.aontu"', 1, 0, 'scalar_value', './conf.aontu:2:8: ' + conflict],
+                ['b: 1\n@"./elided.aontu"', 1, 0, 'elided_value',
+                    './elided.aontu:3:1: Cannot resolve value'],
+                ['b: 1\n@"./punct.aontu"', 1, 0, 'bare_punct', './punct.aontu:2:5: Cannot resolve value'],
+                // Two deep: the innermost file, at the include here.
+                ['v: @"./sub/b.aontu"', 0, 3, 'scalar_value', './sub/c.aontu:2:8: ' + conflict],
+                ['b: 1\n@"./sub/b.aontu"', 1, 0, 'scalar_value', './sub/c.aontu:2:8: ' + conflict],
+                // A file loaded twice: its first load, unless the value is the one
+                // an include loaded.
+                ['x: @"./conf.aontu"\ny: @"./conf.aontu"', 0, 3, 'scalar_value',
+                    './conf.aontu:2:8: ' + conflict],
+                ['x: @"./sub/c.aontu"\ny: @"./sub/b.aontu"', 0, 3, 'scalar_value',
+                    './sub/c.aontu:2:8: ' + conflict],
+                ['x: @"./two.aontu"\nv: @"./two.aontu"\nv: @"./three.aontu"', 1, 3, 'scalar_value',
+                    './two.aontu:1:1: Cannot unify value: 2 with value: 3'],
+                // An operand with no place here is no place to stand.
+                ['b: 1\n@"./unknown.aontu"', 1, 0, 'unknown_var',
+                    './unknown.aontu:2:4: Cannot unify value: $"x" with value: any'],
+                ['b: 1\n@"./one.aontu"\n@"./data.json"', 1, 0, 'scalar_value',
+                    './one.aontu:2:4: Cannot unify value: 1 with value: 2'],
+                // The column counts a wide character as LSP does.
+                ['b: 1\n@"./wide.aontu"', 1, 0, 'scalar_value', './wide.aontu:2:16: ' + conflict],
+                ['b: 1\n@"./widesyn.aontu"', 1, 0, 'syntax',
+                    './widesyn.aontu:2:10: [aontu/unexpected]: unexpected character(s): ]'],
+            ]) {
+                Assert.deepEqual(at(src, dir), [[code, line, character, 1, message]], src);
+            }
+            // A max_depth refusal stays at the include that loaded its value,
+            // and stands at a merging include too.
+            Assert.deepEqual(at('a: 1\nb: @"./deep.aontu"', dir, shallow), [['max_depth', 1, 3, 1, './deep.aontu:1:9: ' + deep]]);
+            Assert.deepEqual(at('b: 1\n@"./deep.aontu"', dir, shallow), [['max_depth', 1, 0, 1, './deep.aontu:1:9: ' + deep]]);
+            // A denied include has no place in its file to name.
+            const denied = at('b: 1\n@"./sub/den.aontu"', dir, { include: { root: Path.join(dir, 'sub') } });
+            Assert.deepEqual(denied.map((d) => [...d.slice(0, 4), d[4].split(' (capability:')[0]]), [['include_denied', 1, 0, 1, '[aontu/include_denied]: include denied: ../conf.aontu']]);
+            // Out of the document's folder, the file is named as an include
+            // here would write it; with no folder, by its full path.
+            Assert.deepEqual(at('@"../conf.aontu"', Path.join(dir, 'sub')), [['scalar_value', 0, 0, 1, '../conf.aontu:2:8: ' + conflict]]);
+            const [[, , , , full]] = at('@"' + (0, srcpath_1.srcPath)(dir) + '/conf.aontu"\nb: 1', undefined);
+            const named = 'conf.aontu:2:8: ' + conflict;
+            Assert.ok(full.endsWith(named) && Path.isAbsolute(full.slice(0, -named.length)), full);
         }
         finally {
             Fs.rmSync(dir, { recursive: true, force: true });
@@ -1073,14 +1156,12 @@ const lsp_server_1 = require("../dist/lsp-server");
             const ds = (0, lsp_1.computeDiagnostics)(`y: @"${(0, srcpath_1.srcPath)(dir)}/two.aontu"\ny: 3\n`, { trust });
             Assert.deepStrictEqual(ds.map((d) => [d.code, d.range]), [['scalar_value', range(1, 3, 1, 4)]]);
             // An error in what an include loads, with no operand here, is placed
-            // at the `@` that loaded it.
-            for (const [file, code] of [['ref', 'no_path'], ['call', 'unknown_function']]) {
+            // at the `@` that loaded it, however deep in the file it stands.
+            for (const [file, code] of [['ref', 'no_path'], ['call', 'unknown_function'],
+                ['deep', 'no_path']]) {
                 const at = (0, lsp_1.computeDiagnostics)(`v: @"${(0, srcpath_1.srcPath)(dir)}/${file}.aontu"\n`, { trust });
                 Assert.deepStrictEqual(at.map((d) => [d.code, d.range]), [[code, range(0, 3, 0, 4)]]);
             }
-            // Deeper in the file, it keeps the file's own row and column.
-            const deep = (0, lsp_1.computeDiagnostics)(`v: @"${(0, srcpath_1.srcPath)(dir)}/deep.aontu"\n`, { trust });
-            Assert.deepStrictEqual(deep.map((d) => [d.code, d.range]), [['no_path', range(0, 5, 0, 6)]]);
         }
         finally {
             Fs.rmSync(dir, { recursive: true, force: true });

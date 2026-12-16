@@ -2627,13 +2627,18 @@ function makeModelResolver(options: any) {
     }
   }
 
-  // The manifest sink rides the parse meta (Lang.parse seeds it, the
-  // multisource plugin's child-meta spread carries it to every nested
-  // include), so the recorded closure covers the whole include tree.
-  const record = (ctx: any, path: string, cap: string, src?: string) => {
+  // The manifest and load sinks ride the parse meta (Lang.parse seeds
+  // them, the multisource plugin's child-meta spread carries them to every
+  // nested include), so the recorded closure covers the whole include tree.
+  const record = (ctx: any, rule: Rule, path: string, cap: string, src?: string) => {
     const manifest = ctx?.meta?.aontu?.manifest
     if (Array.isArray(manifest)) {
       manifest.push({ path, capability: cap, src })
+    }
+    const loads = ctx?.meta?.aontu?.loads
+    if (Array.isArray(loads)) {
+      const at = rule.parent.o0
+      loads.push({ path, load: { row: at.rI, col: at.cI, url: ctx.meta.multisource?.path } })
     }
   }
 
@@ -2675,7 +2680,7 @@ function makeModelResolver(options: any) {
       if (null == model) {
         modelNotFound(path)
       }
-      record(ctx, path, 'aontu', model)
+      record(ctx, rule, path, 'aontu', model)
       return { found: true, path, full: path, kind: 'aontu', src: model, search: [] }
     }
 
@@ -2688,7 +2693,7 @@ function makeModelResolver(options: any) {
       // read them, or the mem capability becomes a way to include what
       // the filesystem would refuse.
       gateExtension(path, res.full ?? path)
-      record(ctx, res.full ?? path, 'mem', res.src)
+      record(ctx, rule, res.full ?? path, 'mem', res.src)
       return res
     }
 
@@ -2718,7 +2723,7 @@ function makeModelResolver(options: any) {
       if (null != rootDir && outsideRoot(rootDir, found.full)) {
         deny(path)
       }
-      record(ctx, found.full, 'mod', found.src)
+      record(ctx, rule, found.full, 'mod', found.src)
       return {
         found: true, path, full: found.full,
         kind: 'aontu', src: found.src, search: [],
@@ -2758,7 +2763,7 @@ function makeModelResolver(options: any) {
         outsideRoot(options.trustWarnRoot, full)) {
         options.trustWarn('escape', full)
       }
-      record(ctx, full, 'file', res.src)
+      record(ctx, rule, full, 'file', res.src)
       return res
     }
 
@@ -2778,7 +2783,7 @@ function makeModelResolver(options: any) {
       if (null != options.trustWarn) {
         options.trustWarn('pkg', res.full as string)
       }
-      record(ctx, res.full as string, 'pkg', res.src)
+      record(ctx, rule, res.full as string, 'pkg', res.src)
       return res
     }
 
@@ -3001,6 +3006,7 @@ class Lang {
       // child-meta spread carries the same array to nested includes.
       aontu: {
         manifest: (opts as any)?.manifest,
+        loads: (opts as any)?.loads,
         exactNumbers: true === (opts?.exactNumbers ?? this.opts.exactNumbers),
       },
     }

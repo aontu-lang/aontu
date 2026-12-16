@@ -196,6 +196,39 @@ the schema declares there. `vet` of `t: {x: number}`, `a: $.t` against
 The library reads `at: ''` the same way, in `vet(schema, data, {at})`.
 Rows: three in `test/spec/vet.tsv`, from `vet-at-empty-is-no-anchor` on.
 
+### A problem inside an included file stands at the include that loaded it
+
+Finding 37, ruling 134 of the language refinement plan, in both ports.
+Both language servers place a problem inside an included file at the
+`@` of the open document's include that loaded the file, one character,
+however many loads deep the problem lies. Its message starts with the
+problem's place in that file, such as `./conf.aontu:2:8: `: the file as
+an include in the document's folder would name it, then its line and
+column, both counted from 1, the column in UTF-16 units. A problem in
+the value an include loads stands at that include, and any other at the
+first include that leads to its file. Before, each server read the
+file's place as a place in the open document, and the two read it
+differently: with `conf.aontu` holding `c: 3` and `q: 1 & 2`,
+`@"./conf.aontu"` then `b: 1` gave `scalar_value` at 1:4 in
+TypeScript and 0:12 in Go, zero-based as LSP counts, and an elided
+value in an included file stood at 1:4 and 0:8. A value nested past the
+depth budget in a file merged at the top level stood at 0:8 in both,
+and now stands at the include, 0:0. A refusal of the parse inside an
+included file keeps its place at the include and gains the prefix. A
+conflict with a value the document writes stays at the document's
+operand, and a refusal with no place in its file, such as a denied
+include, names none. A deprecation in an included file is still
+published at its place in that file read as a place in the document,
+which `docs/lsp.md` lists among its limitations. In Go only, the same
+holds for a refused or reserved key, an unbound hole, an alias below
+the top level, an unknown variable that starts a path and an argument
+of `export`, which the Go engine reports without the file that writes
+them. The CLI's and `vet`'s frames do not change. No shared row file
+holds a server's diagnostics, so the twin tests
+`refusal-in-an-include-stands-at-the-include` in `ts/test/lsp.test.ts`
+and `TestDiagnosticsRefusalInAnIncludeStandsAtTheInclude` in
+`go/lsp/lsp_test.go` hold the rule.
+
 ### `aontu upgrade`: a file in the engine's language
 
 LV3 of the language refinement plan, by ruling 129, in both ports.

@@ -3042,7 +3042,7 @@ func deepRefusal(past Val, load *loadSite, src, file string, texts map[string]st
 	}
 	row, col := rowCol(text, past.pos())
 	return &AontuError{Msg: n.FullMessage(src, file, texts), Code: "max_depth",
-		Row: row, Col: col, load: load}
+		Row: row, Col: col, load: load, url: past.srcurl()}
 }
 
 // conflictError is the refusal of a version-control conflict marker at
@@ -3091,7 +3091,9 @@ func sinkRefusal(sink *notFoundSink, src, file string) *AontuError {
 	if 0 == sink.row {
 		sink.row, sink.col = -1, -1
 	}
-	return parseRefusal(sink.code, marker, sink.msg, sink.row, sink.col, at, text, tail)
+	refusal := parseRefusal(sink.code, marker, sink.msg, sink.row, sink.col, at, text, tail)
+	refusal.url = sink.url
+	return refusal
 }
 
 func syntaxError(err error, src, file string) *AontuError {

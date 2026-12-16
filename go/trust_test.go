@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	multisource "github.com/tabnas/multisource/go"
 )
 
 func srcPath(p string) string {
@@ -453,6 +455,7 @@ func TestTrustSinkNilGuards(t *testing.T) {
 	recordDenied(nil, "p", "none")
 	recordDep(nil, "p", "file")
 	recordDep(&trustSink{}, "p", "file") // nil deps slice: must not panic
+	recordLoad(nil, nil, multisource.Resolution{})
 
 	// recordText is the same contract: a sink with no text map, and a
 	// resolution with no path to file its text under, are both no-ops
