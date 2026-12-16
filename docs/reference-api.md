@@ -1606,10 +1606,19 @@ the name over it and for each message that spans it.
   one lacks the field it is `unresolved_field`. Two values are alike when
   their canons are, so `1` and `1.0` differ. `--columns` reads the map
   of columns so, and types each column by the constraint its value
-  writes. An option that names a path (`--at`, `--steps`, `--sets`)
-  walks maps and lists alone. The rows from `graph-label-in-a-default`
-  on of [`test/spec/view.tsv`](../test/spec/view.tsv) hold both engines
-  to it.
+  writes. The rows from `graph-label-in-a-default` on of
+  [`test/spec/view.tsv`](../test/spec/view.tsv) hold both engines to it.
+- **A place behind a choice** is one an option that names a place
+  (`--at`, `--steps`, `--sets`) reaches as generation writes it:
+  through a default, and where the choice prefers no arm, through the
+  arms that hold the place alike, the arms of a choice inside an arm
+  among them. Over `a: *{x: {title: "Worker"}} | 1`,
+  `view doc --at '$.a.x'` draws `x`. Where the arms hold the place
+  apart, or none holds it, or only an arm the default sets aside does,
+  the path names nothing (`no_path`). `view doc --at` at the choice
+  itself draws it as one leaf, as it draws any choice. The rows from
+  `doc-at-through-a-default` on of
+  [`test/spec/view.tsv`](../test/spec/view.tsv) hold both engines to it.
 - **An address its constraint refuses** is no value for a field. A path
   value can hold a constraint, and one that refuses the address the
   path spells writes nothing. So a field that holds one is

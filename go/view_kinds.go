@@ -1266,7 +1266,7 @@ func viewTreemapTop(root Val, o viewTreemapOpts, loss *[]ViewLoss) (*viewTile, *
 	if "" == at {
 		at = "$"
 	}
-	anchor := anchorAt(root, at)
+	anchor := viewAnchor(root, at)
 	if nil == anchor {
 		f := viewFinding("no_path", "reference", at,
 			"The path "+at+" names nothing in this document.", "")
@@ -1346,7 +1346,7 @@ func viewTreemapTop(root Val, o viewTreemapOpts, loss *[]ViewLoss) (*viewTile, *
 		}
 		leaves := []leaf{}
 		for _, p := range items {
-			l := leaf{tile: &viewTile{name: labels[p], weight: weigh(p, anchorAt(root, p))}}
+			l := leaf{tile: &viewTile{name: labels[p], weight: weigh(p, viewAnchor(root, p))}}
 			if "" != o.groupBy {
 				g, ok := viewFieldOf(root, p, o.groupBy)
 				if !ok {
@@ -1634,7 +1634,7 @@ func drawDocParts(root Val, o *ViewOptions, as, style string, max int,
 	if 0 == depth {
 		depth = viewDefaultDocDepth
 	}
-	top := viewDocTree(anchorAt(root, at), at, depth)
+	top := viewDocTree(viewAnchor(root, at), at, depth)
 	bases := viewHBases(top, o.SplitRoots)
 	if "" != o.SplitBy {
 		keys := []string{}
@@ -1684,7 +1684,7 @@ func drawTreemapParts(root Val, o *ViewOptions, members []string, selected bool,
 		items := members
 		if !selected {
 			items = []string{}
-			for _, e := range docEntries(anchorAt(root, at)) {
+			for _, e := range docEntries(viewAnchor(root, at)) {
 				items = append(items, at+"."+e.key)
 			}
 		}

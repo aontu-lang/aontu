@@ -80,7 +80,7 @@ func drawDoc(root Val, at string, depth int, chain, only []string, as, style str
 	if "" == at {
 		at = "$"
 	}
-	anchor := anchorAt(root, at)
+	anchor := viewAnchor(root, at)
 	if nil == anchor {
 		// The same code and the same sentence `get` answers with: the
 		// question is identical, so a caller that already handles one
