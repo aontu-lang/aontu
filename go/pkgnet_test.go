@@ -884,6 +884,12 @@ func TestPkgBytesBeforeMeaningRefusals(t *testing.T) {
 		m["archive"].(map[string]any)["files"] = append(files(m), map[string]any{"path": "zzz.aontu", "digest": "sha256:" + strings.Repeat("a", 64), "size": float64(1)})
 	})
 	refusedWith(t, w.sync(app, false).Refusal, "file_manifest_mismatch", `lacks zzz.aontu, which the manifest lists`)
+	// Lists no publish could mint disagree with a manifest that lists none.
+	for _, lists := range []string{`bytes_ext: ["tar.gz"]`, `text_ext: ["md"], bytes_ext: ["md"]`} {
+		serve([]ZipEntry{good[0], {Path: "pkg.aontu", Data: []byte("pkg: {path: \"corp.example/service\"," +
+			" version: \"1.4.2\", main: \"main.aontu\", " + lists + "}\n")}}, none)
+		refusedWith(t, w.sync(app, false).Refusal, "manifest_invalid", `package file inside corp.example/service 1.4.2 disagrees`)
+	}
 	serve(good, func(m map[string]any) {
 		m["modules"].([]any)[0].(map[string]any)["canon"] = "aon1-" + strings.Repeat("A", 43)
 	})

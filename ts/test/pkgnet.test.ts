@@ -795,6 +795,15 @@ describe('pkg-net', () => {
     serve(good, (m) => { m.archive.files.push({ path: 'zzz.aontu', digest: 'sha256:' + 'a'.repeat(64), size: 1 }) })
     Assert.match((await run(w, http, 'sync', [app])).out,
       /refused: file_manifest_mismatch: .* lacks zzz.aontu, which the manifest lists/)
+    // Lists no publish could mint disagree with a manifest that lists none.
+    for (const lists of ['bytes_ext: ["tar.gz"]', 'text_ext: ["md"], bytes_ext: ["md"]']) {
+      serve([good[0], { path: 'pkg.aontu', data: new Uint8Array(Buffer.from(
+        'pkg: {path: "corp.example/service", version: "1.4.2", main: "main.aontu", ' +
+        lists + '}\n')) }])
+      Assert.match((await run(w, http, 'sync', [app])).out,
+        /refused: manifest_invalid: the package file inside corp.example\/service 1.4.2 disagrees with the manifest/,
+        lists)
+    }
     serve(good, (m) => { m.modules[0].canon = 'aon1-' + 'A'.repeat(43) })
     Assert.match((await run(w, http, 'sync', [app])).out,
       /refused: module_integrity: corp.example\/service 1.4.2 means aon1-.*, and the manifest pins aon1-A+/)
