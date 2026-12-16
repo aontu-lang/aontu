@@ -2676,7 +2676,11 @@ func isElidedNode(v any) bool {
 	return false
 }
 
-func listOfRaw(n []any, depth int) *ListVal { return listOfRawAt(n, depth, -1) }
+func listOfRaw(n []any, depth int) *ListVal {
+	lv := listOfRawAt(n, depth, -1)
+	lv.site.sp = -1
+	return lv
+}
 
 func listOfRawAt(n []any, depth int, sp int) *ListVal {
 	lv := &ListVal{}
@@ -2719,11 +2723,8 @@ func asValDepth(node any, depth int) Val {
 		// back-edges first (see the expr rule action in makeLang).
 		return asValDepth(expr.Evaluation(nil, nil, snipExprCycles(n), evaluate), depth+1)
 	case map[string]any:
-		dv, carried := n[dataValKey].(Val)
-		if carried {
-			if _, parsed := n[orderKey]; !parsed {
-				return dv
-			}
+		if dv, carried := n[dataValKey].(Val); carried {
+			return dv
 		}
 		mv := newMap()
 		if sp, ok := n[spreadKey]; ok {
@@ -2808,11 +2809,6 @@ func asValDepth(node any, depth int) Val {
 		}
 		for _, k := range mv.aliasKeys {
 			declareIdent(mv.peg[k])
-		}
-		if carried {
-			// A ROOT include whose value is not a map, merged into the
-			// map that holds the directive: the two cannot meet.
-			return makeNilErr(nil, "map", mv, dv)
 		}
 		// What a destructure head stood in front of, placed as an
 		// include places it.
