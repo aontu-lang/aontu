@@ -45,6 +45,14 @@ mod-lock-pin-mismatch	errc	x: @"__FIXTURES__/modbad/main.aontu"	module_integrity
 # import is found and refused as what it is -- a source cannot be its
 # own ancestor.
 mod-nested-has-its-own-root	errc	x: @"__FIXTURES__/modself/main.aontu"	syntax
+# A DOCUMENT IN NO PROJECT is its own project (ruling 148): with no
+# package file between it and the confinement root, its imports resolve
+# from the `aontu_meta/vendor/` beside it, and neither from an
+# ancestor's nor from the root's. The walk for a project looks no
+# further than the root, so nothing above the fixtures decides a row.
+mod-no-package-file-reads-its-own-directory	gens	x: @"__FIXTURES__/modnopkg/main.aontu"	{"x":{"svc":{"name":"auth","port":8080}}}
+mod-no-package-file-reads-no-ancestor	errc	x: @"__FIXTURES__/modnopkg/sub/main.aontu"	module_missing
+mod-no-package-file-reads-no-ancestor-message	err	x: @"__FIXTURES__/modnopkg/sub/main.aontu"	module not fetched: corp.example/schemas/service (run: aontu sync)
 # THE ROUTING GUARD (ADR-111). A path routes to
 # the module resolver when it is domain-shaped -- a first segment with a
 # dot, lowercase, no major -- or spells an alias; a local file says so
