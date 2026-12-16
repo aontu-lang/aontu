@@ -668,7 +668,7 @@ class Unify {
             }
             rankSettled(uctx, res, new Set());
             // A path in a match result not taken names something in the settled tree (ruling 107), and so does
-            // one that waits on a match the schema leaves to the data, or stands in it (ruling 124).
+            // one that waits on a match the schema leaves to the data, or stands in it (ruling 124), or on a `+` (ruling 147).
             const untaken = uctx.untaken;
             if (type_1.DONE !== res.dc) {
                 (0, MatchFuncVal_1.heldToMatch)(uctx, res);

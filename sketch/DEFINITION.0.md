@@ -5126,7 +5126,15 @@ until the phase that encodes it lands.
    2026-12-10 (the project's owner): no sum, and a path into it is the
    schema's error.** The `+` waits as before, and a path into it reads
    nothing, since nothing could ever supply it, as ruling 124 reads such
-   a path. Both engines move for the path.
+   a path. Both engines move for the path. **Built 2026-12-16** in both
+   engines: `namesNothing` in `ts/src/val/PrefVal.ts` and `go/pref.go`
+   reads a step into a `+` still to be made, alone, met or marked, as
+   naming nothing, whatever its operands, as `Val.atW` reads no step into
+   a call, and `heldToMatch` holds each strict path that leads there to
+   it. A `match`'s result still supplies any step until the data takes
+   it, as `Val.suppliesU` has it. A `+` the data makes is no exception,
+   since a path's steps come from the schema. The rows from `ps0` and
+   `pt0` on of `test/spec/def-path.tsv` hold it.
 
 148. **A relative path as a list's template.** Raised by #1220 while
    building ruling 129. `a: {&: .x}` is the schema's `error`

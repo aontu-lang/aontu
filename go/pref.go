@@ -158,7 +158,7 @@ func strayIn(v Val, path []string) *RefVal {
 	return strayRef(v, func(r *RefVal) bool {
 		to := r.plainRefPath()
 		return len(path) <= len(to) && slices.Equal(path, to[:len(path)]) &&
-			namesNothing(v, to[len(path):], nil, nil)
+			namesNothing(v, to[len(path):], nil, nil, false)
 	})
 }
 
@@ -303,6 +303,19 @@ func awaited(v Val) bool {
 	return selects(v)
 }
 
+// A `+` still to be made, alone, a term of a meet, or marked: what it may make is no step a path reads (ruling 147).
+func sums(v Val) bool {
+	switch n := v.(type) {
+	case *PlusOpVal:
+		return DONE != n.Dc()
+	case *ConjunctVal:
+		return slices.ContainsFunc(n.peg, sums)
+	case *FuncVal:
+		return ("type" == n.name || "hide" == n.name) && DONE != n.Dc() && sums(n.peg[0])
+	}
+	return false
+}
+
 func madeResults(ctx *Ctx, n *FuncVal) []Val {
 	out := []Val{}
 	for _, ri := range matchResults(n.peg) {
@@ -345,7 +358,7 @@ func supplies(ctx *Ctx, root, v Val, parts, seen []string) bool {
 		return by(parts) || (templated(ctx, n) && by(parts[:1]))
 	case *RefVal:
 		to, on := onward(n, parts, seen)
-		return nil == n.plainRefPath() || (nil != to && !namesNothing(root, to, ctx, on))
+		return nil == n.plainRefPath() || (nil != to && !namesNothing(root, to, ctx, on, true))
 	case *FuncVal:
 		if selects(n) {
 			return slices.ContainsFunc(madeResults(ctx, n), func(made Val) bool { return supplies(ctx, root, made, parts, seen) })
@@ -371,9 +384,9 @@ func onward(node Val, rest, seen []string) ([]string, []string) {
 	return append(to, rest...), append(seen[:len(seen):len(seen)], key)
 }
 
-// A step to a member a settled value lacks, or into a nested default; one still waiting proves nothing, but at
-// the place of a match the schema leaves to the data, which holds what its terms and its results supply.
-func namesNothing(v Val, parts []string, ctx *Ctx, seen []string) bool {
+// A step to a member a settled value lacks, into a nested default, or into a waiting `+` no match's result leads to;
+// another still waiting proves nothing, but a match the data decides holds what its terms and results supply.
+func namesNothing(v Val, parts []string, ctx *Ctx, seen []string, result bool) bool {
 	node, rest, missing := walked(v, parts)
 	if missing || 0 == len(rest) {
 		return missing
@@ -384,21 +397,24 @@ func namesNothing(v Val, parts []string, ctx *Ctx, seen []string) bool {
 	if awaited(node) {
 		return !supplies(ctx, v, node, rest, seen)
 	}
+	if !result && sums(node) {
+		return true
+	}
 	to, on := onward(node, rest, seen)
 	if nil == to {
 		return DONE == node.Dc()
 	}
-	return awaitedAt(v, to, on) && namesNothing(v, to, ctx, on)
+	return awaitedAt(v, to, on) && namesNothing(v, to, ctx, on, result)
 }
 
-// Whether a path leads into the place of such a match, through the paths that wait on it.
+// Whether a path leads into the place of such a match, or of such a `+`, through the paths that wait on it.
 func awaitedAt(v Val, parts, seen []string) bool {
 	node, rest, _ := walked(v, parts)
 	if 0 == len(rest) {
 		return false
 	}
 	to, on := onward(node, rest, seen)
-	return awaited(node) || (nil != to && awaitedAt(v, to, on))
+	return awaited(node) || sums(node) || (nil != to && awaitedAt(v, to, on))
 }
 
 // A preference met with another of its rank meets their override

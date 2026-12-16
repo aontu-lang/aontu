@@ -65,9 +65,9 @@ function noteUntaken(untaken, ref, at) {
         untaken.set(at.join('\u0000') + '\u0000\u0000' + (to ?? ['\u0000']).join('\u0000'), { ref, to, at });
     }
 }
-// Once the tree settles, a path that waits on a match the schema leaves to the data, and each path such a match
-// holds, read where the match stands, is held to what the match's place supplies (ruling 124). A match whose
-// scrutinee or a pattern reads the match's own place is the data's to settle, its results with it.
+// Once the tree settles, a path that waits on a match the schema leaves to the data, or on a `+` (ruling 147), and
+// each path such a match holds, read where the match stands, is held to what the place supplies (ruling 124). A match
+// whose scrutinee or a pattern reads the match's own place is the data's to settle, its results with it.
 function heldToMatch(ctx, res) {
     const untaken = ctx.untaken;
     (0, PrefVal_1.strictRefs)(res, (ref, at) => {
