@@ -8,6 +8,47 @@ each change affects.
 
 ## Unreleased
 
+### Go frames four more problems in an included file in that file
+
+By ruling 142, in Go. Go's engine reported an unknown variable that
+starts a path, such as `$ba.r`, an unbound hole, an alias declared below
+the top level and an argument of `export` without the file that writes
+them, so Go's CLI framed each in the including document at its offset
+in the included file, `vet` sited it in the schema at that offset, and
+the Go language server read that place as a place in the document. Each
+now carries its file, as in TypeScript: the stamp a loaded file's values
+take reaches a variable in a path, a constraint's arguments as written
+and a refused call's arguments (`stampURL` and `unwalked` in
+`go/walk.go`), an alias refusal takes the map's url and source text with
+its offset (`aliasDeclarationsAreRooted` and `templateDeclares` in
+`go/mapval.go`), and an `export` declaration records its file for the
+refusal it may become (`exportDecl` in `go/lang.go`). Both CLIs and
+`vet` frame the four in the included file, and both servers place them
+at the include, the place in the file first in the message, so
+`docs/lsp.md` no longer lists a limit of the Go server's own. Go's `vet`
+site for an alias declared below the top level reads the map's `{`, as
+TypeScript's does, where it read no text, in the entry document too.
+Rows: `edge-var-starts-path-frame-loaded` and
+`edge-var-starts-path-frame-loaded-value` of `test/spec/edge.tsv`,
+`place-contains-move-hole-frame-loaded`,
+`place-contains-move-hole-frame-loaded-value` and
+`place-refused-name-hole-frame-loaded` of `test/spec/place.tsv`,
+`alias-nested-declaration-frame-loaded`,
+`alias-nested-declaration-frame-loaded-value`,
+`alias-template-declaration-frame-loaded`,
+`alias-export-refused-frame-loaded` and
+`alias-export-refused-frame-loaded-value` of `test/spec/alias.tsv`, and
+`vet-schema-unknown-var-in-a-loaded-document`,
+`vet-schema-unbound-hole-in-a-loaded-document`,
+`vet-schema-nested-alias-in-a-loaded-document`,
+`vet-schema-template-alias-in-a-loaded-document` and
+`vet-schema-export-arg-in-a-loaded-document` of `test/spec/vet.tsv`. The
+twin tests `refusal-in-an-include-stands-at-the-include` in
+`ts/test/lsp.test.ts` and
+`TestDiagnosticsRefusalInAnIncludeStandsAtTheInclude` in
+`go/lsp/lsp_test.go` hold the four at the include in both servers. No
+stored row moves.
+
 ### Elided keys, element declarations and error frames answer alike
 
 By ruling 139, in both ports. A key elided in one place is refused
