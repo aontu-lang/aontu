@@ -735,9 +735,6 @@ func scopeAliasKeys(m map[string]any) {
 		} else if v, seen := m[d.name]; seen {
 			delete(m, d.name)
 			m[d.key] = v
-			if at, ok := m[elidedAtKey].(map[string]*elidedDue); ok && isElidedNode(v) {
-				at[d.key] = at[d.name]
-			}
 			for i, k := range ord {
 				if k == d.name {
 					ord[i] = d.key

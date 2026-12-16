@@ -74,6 +74,26 @@ describe('format', () => {
     Assert.equal(deep.errors[0].class, 'budget')
   })
 
+  // The parse counts no level for a parenthesis, so the reader refuses
+  // what the parse accepts.
+  test('format-refuses-parentheses-past-the-depth-budget', () => {
+    const nest = (n: number) => 'a: ' + '('.repeat(n) + '1' + ')'.repeat(n) + '\n'
+    const ok: any = format(nest(999))
+    Assert.equal(ok.verdict, 'formatted')
+    Assert.equal(ok.text, nest(999))
+    Assert.deepStrictEqual(format(nest(1000)), {
+      verdict: 'error',
+      errors: [{
+        code: 'max_depth',
+        class: 'budget',
+        severity: 'error',
+        path: '$',
+        message: 'The document nests more than 1000 levels deep, past what the formatter reads.',
+        sites: [],
+      }],
+    })
+  })
+
   test('format-refuses-its-own-defect', () => {
     const r: any = format('a: {b: 1}\n', undefined, { same: () => false })
     Assert.equal(r.verdict, 'error')

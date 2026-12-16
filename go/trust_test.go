@@ -575,3 +575,27 @@ func TestBytesExtWideningAndItsLimits(t *testing.T) {
 		t.Fatalf("md in both: %s %v", got, err)
 	}
 }
+
+// In the entry's own package its declaration reads first, and a flag
+// adds only an extension the declaration does not name. The command's
+// twin is TestRunTheEntrysPackageReadsItsListsThenTheFlags in
+// go/cmd/aontu/run_test.go.
+func TestTheEntrysPackageReadsItsListsThenTheFlags(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"pkg.aontu": "pkg: { path: \"corp.example/own\", text_ext: [\"md\"], bytes_ext: [\"png\"] }\n",
+		"doc.md":    "# d\n", "logo.png": "\x89PNG", "q.sql": "select 1;\n", "seal.bin": "hi",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a := NewWithBase(dir)
+	a.TextExt = []string{"png", "sql"}
+	a.BytesExt = []string{"md", "bin"}
+	v, err := a.Parse("doc: @\"./doc.md\"\nlogo: @\"./logo.png\"\nq: @\"./q.sql\"\nseal: @\"./seal.bin\"\n")
+	if nil != err ||
+		`{"doc":"# d\n","logo":bytes("iVBORw=="),"q":"select 1;\n","seal":bytes("aGk=")}` != v.Canon() {
+		t.Fatalf("lists then flags: %v %v", v, err)
+	}
+}
