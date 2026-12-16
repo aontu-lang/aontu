@@ -8367,8 +8367,9 @@ pins belong to the tooling: `aontu sync` and `aontu pkg verify` check the
 bytes before the meaning.
 
 Under a **root** trust capability (`docs/trust.md`) the user cache is
-not consulted at all: a confined evaluation sees the project's own
-`aontu_meta/vendor/` and nothing else, which is what confinement means.
+not consulted at all: a confined evaluation sees the
+`aontu_meta/vendor/` of the projects inside the root and nothing else,
+which is what confinement means.
 
 **A vendored package is a project inside a project.** It carries its
 own `pkg.aontu`, and its imports resolve from its own directory and then
