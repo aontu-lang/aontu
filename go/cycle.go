@@ -35,12 +35,15 @@ type cycleFrame struct {
 	ref   *RefVal
 }
 
+type cycleOpen func(Val) []Val
+
 type cycleGraph struct {
 	roots   []*MapVal
 	reads   map[string][]cycleEdge
 	readers map[string][][]string
 	beneath map[string][][]string
 	led     map[string]map[string]bool
+	open    cycleOpen
 }
 
 // THE ALIAS-CYCLE RULE (decisions 1, 2 and 7 of sketch/DEFINITION.0.md
@@ -50,15 +53,55 @@ type cycleGraph struct {
 // one graph holds both, and a step into a member is the guard.
 func aliasCycle(ctx *Ctx, root Val) *NilVal {
 	roots := cycleRootMaps(root)
-	if 0 == len(roots) {
-		return nil
+	if found := cycleIn(roots, cyclePositions(cycleRootTerms(roots), nil, nil, nil), nil); nil != found {
+		n := makeNilErr(ctx, "path_cycle", found.ref, nil)
+		n.path = found.path
+		return n
 	}
+	return nil
+}
+
+// Once the tree settles, a `match` the schema leaves to the data stands for every result the data could take, so a
+// cycle one of them closes is the schema's error, whatever the data (ruling 142).
+func resultCycle(ctx *Ctx, res Val) {
+	opened := map[Val][]Val{}
+	open := func(v Val) []Val {
+		if !selects(v) {
+			return nil
+		}
+		f := v.(*FuncVal)
+		out, seen := opened[f]
+		if !seen {
+			last := len(f.peg) - 1
+			for i := 1; i <= last; i++ {
+				if 0 == i%2 || (matchHasDefault(f.peg) && i == last) {
+					out = append(out, instanceClone(f.peg[i], f.path))
+				}
+			}
+			opened[f] = out
+		}
+		return out
+	}
+	roots := cycleRootMaps(res)
+	starts := cyclePositions(cycleRootTerms(roots), nil, nil, open)
+	if 0 < len(opened) {
+		if found := cycleIn(roots, starts, open); nil != found {
+			n := makeNilErr(ctx, "path_cycle", found.ref, nil)
+			n.path = found.path
+		}
+	}
+}
+
+func cycleRootTerms(roots []*MapVal) []Val {
 	terms := make([]Val, 0, len(roots))
 	for _, m := range roots {
 		terms = append(terms, m)
 	}
-	starts := cyclePositions(terms, nil, nil)
-	g := cycleGraphOf(roots, starts)
+	return terms
+}
+
+func cycleIn(roots []*MapVal, starts [][]string, open cycleOpen) *cycleFrame {
+	g := cycleGraphOf(roots, starts, open)
 	state := map[string]int{}
 
 	// The search keeps its own stack, as the TypeScript port must: a
@@ -97,9 +140,7 @@ func aliasCycle(ctx *Ctx, root Val) *NilVal {
 			}
 		}
 		if nil != found {
-			n := makeNilErr(ctx, "path_cycle", found.ref, nil)
-			n.path = found.path
-			return n
+			return found
 		}
 	}
 	return nil
@@ -108,9 +149,9 @@ func aliasCycle(ctx *Ctx, root Val) *NilVal {
 // Each place's reads, the places that read each place, and the places
 // read beneath each one, so that a generator's check walks back from
 // what lies beneath its place instead of on from each of its sources.
-func cycleGraphOf(roots []*MapVal, starts [][]string) *cycleGraph {
+func cycleGraphOf(roots []*MapVal, starts [][]string, open cycleOpen) *cycleGraph {
 	g := &cycleGraph{roots, map[string][]cycleEdge{}, map[string][][]string{},
-		map[string][][]string{}, map[string]map[string]bool{}}
+		map[string][][]string{}, map[string]map[string]bool{}, open}
 	for _, from := range starts {
 		for _, e := range g.read(from) {
 			id := strings.Join(e.to, "\x00")
@@ -128,7 +169,7 @@ func cycleGraphOf(roots []*MapVal, starts [][]string) *cycleGraph {
 
 func (g *cycleGraph) edges(path []string) []cycleEdge {
 	out := append([]cycleEdge{}, g.read(path)...)
-	for _, term := range cycleTermsAt(g.roots, path) {
+	for _, term := range cycleTermsAt(g.roots, path, g.open) {
 		for _, source := range cycleSources(term, nil) {
 			for _, e := range cycleRefsOf(source, true) {
 				if g.beneathFrom(path, e.to) {
@@ -145,7 +186,7 @@ func (g *cycleGraph) read(path []string) []cycleEdge {
 	out, ok := g.reads[id]
 	if !ok {
 		out = []cycleEdge{}
-		for _, term := range cycleTermsAt(g.roots, path) {
+		for _, term := range cycleTermsAt(g.roots, path, g.open) {
 			out = append(out, cycleRefsOf(term, false)...)
 		}
 		g.reads[id] = out
@@ -243,15 +284,12 @@ func cycleTarget(ref *RefVal, placed bool) ([]string, bool) {
 	return reduceDots(append(scope, parts...), ref.floor(scope))
 }
 
-func cycleTermsAt(roots []*MapVal, path []string) []Val {
-	at := make([]Val, 0, len(roots))
-	for _, m := range roots {
-		at = append(at, m)
-	}
+func cycleTermsAt(roots []*MapVal, path []string, open cycleOpen) []Val {
+	at := cycleRootTerms(roots)
 	for _, step := range path {
 		next, spreads := []Val{}, []Val{}
 		for _, t := range at {
-			for _, v := range cycleUnwrap(t) {
+			for _, v := range cycleUnwrap(t, open) {
 				switch n := v.(type) {
 				case *MapVal:
 					if w, ok := n.peg[step]; ok {
@@ -284,17 +322,26 @@ func cycleSpread(spread Val, out []Val) []Val {
 	return out
 }
 
-func cycleUnwrap(v Val) []Val {
+func cycleUnwrap(v Val, open cycleOpen) []Val {
+	if nil != open {
+		if results := open(v); nil != results {
+			out := []Val{}
+			for _, r := range results {
+				out = append(out, cycleUnwrap(r, open)...)
+			}
+			return out
+		}
+	}
 	switch n := v.(type) {
 	case *ConjunctVal:
 		out := []Val{}
 		for _, t := range n.peg {
-			out = append(out, cycleUnwrap(t)...)
+			out = append(out, cycleUnwrap(t, open)...)
 		}
 		return out
 	case *FuncVal:
 		if cycleRiders[n.name] && 0 < len(n.peg) {
-			return cycleUnwrap(n.peg[0])
+			return cycleUnwrap(n.peg[0], open)
 		}
 	}
 	return []Val{v}
@@ -384,21 +431,21 @@ func cycleTrialArgs(c *ConstraintVal) []Val {
 }
 
 // Every place the document writes, in the order it writes them.
-func cyclePositions(terms []Val, path []string, out [][]string) [][]string {
+func cyclePositions(terms []Val, path []string, out [][]string, open cycleOpen) [][]string {
 	for _, t := range terms {
-		for _, v := range cycleUnwrap(t) {
+		for _, v := range cycleUnwrap(t, open) {
 			switch n := v.(type) {
 			case *MapVal:
 				for _, k := range n.keys {
 					at := append(append([]string{}, path...), k)
 					out = append(out, at)
-					out = cyclePositions([]Val{n.peg[k]}, at, out)
+					out = cyclePositions([]Val{n.peg[k]}, at, out, open)
 				}
 			case *ListVal:
 				for i, e := range n.peg {
 					at := append(append([]string{}, path...), strconv.Itoa(i))
 					out = append(out, at)
-					out = cyclePositions([]Val{e}, at, out)
+					out = cyclePositions([]Val{e}, at, out, open)
 				}
 			}
 		}

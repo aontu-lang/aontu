@@ -8,6 +8,34 @@ each change affects.
 
 ## Unreleased
 
+### A cycle a result of a waiting `match` closes is the schema's error
+
+**Breaking.** #1207, ruling 142. Both engines. A `match` the data
+decides stands, in the definition, for every result the data could
+take, so a cycle that any of them closes is the schema's error, whatever
+the data takes, as a cycle in an arm of a choice is. Both engines read
+such a cycle only in the result the data took, so the verdict turned on
+the data. Both now search the settled tree for a path cycle with each
+`match` that still waits standing for its results, and refuse the
+document as the definition does, as `path_cycle` at the result's
+reference:
+
+| Document | Data | Both engines before | Now, as the definition |
+|---|---|---|---|
+| `k: integer`, `x: match($.k, 2, {a: $.y}, {a: 1})`, `y: $.x.a` | none | `incomplete` | error |
+| `k: integer`, `x: match($.k, 2, {a: $.y}, {a: 1})`, `y: $.x.a` | `{"k": 1}` | `valid` | error |
+| `k: integer`, `x: match($.k, 2, {a: $.y}, {b: 1})`, `y: $.x.a` | `{"k": 1}` | `invalid` | error |
+| `k: integer`, `x: match($.k, 2, {a: $.y}, {b: 1})`, `y: $.x.a` | `{"k": 2}` | `invalid` | error |
+| `k: integer`, `x: match($.k, 2, {a: 1}, {a: $.y})`, `y: $.x.a` | `{"k": 2}` | `valid` | error |
+| `k: integer`, `x: match($.k, 2, {a: .b, b: .a}, {})` | none | `incomplete` | error |
+| `k: 1`, `x: match($.k, 2, {a: $.y}, {a: 1})`, `y: $.x.a` | none | `valid` | the same |
+| `k: integer`, `x: match($.k, 2, {a: $.y}, {a: 1})`, `y: {w: $.x.a}` | `{"k": 1}` | `valid` | the same |
+
+A `match` the schema settles stands for the result it takes, as the
+seventh row shows, and a key between the path and the member closes no
+cycle, as the last row shows. Rows: the cases in
+`test/spec/def-path.tsv` from `wc0` on.
+
 ### A spread that is a path or a name reads at one place
 
 **Breaking.** #1195, ruling 146. Both engines. A spread written as a

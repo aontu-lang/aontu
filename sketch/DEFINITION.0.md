@@ -5065,7 +5065,13 @@ until the phase that encodes it lands.
    `valid` where it's 1. **Ruled 2026-12-10 (the project's owner): the
    schema's error.** A cycle that any result the data can take closes
    is the schema's fault, as one in an arm of a choice is (ruling 139).
-   Both engines move.
+   Both engines move. **Built 2026-12-16** in both engines. Once the
+   tree settles, `resultCycle` in `ts/src/cycle.ts` and `go/cycle.go`
+   searches it for a path cycle as the static check does, with each
+   `match` that still waits standing for its results, each placed where
+   the `match` stands, so a cycle any of them closes is `path_cycle`
+   whatever the data. A `match` the schema settles stands for the result
+   it takes. The rows from `wc0` on of `test/spec/def-path.tsv` hold it.
 
 143. **How the cycle checks read a `match` the schema settles.** Raised
    by #1232 while answering the review of ruling 134. Both engines check

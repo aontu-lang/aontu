@@ -11,6 +11,7 @@ import { makeNilErr } from './err'
 import { findAt } from './val/RelateFuncVal'
 import { namesNothing } from './val/PrefVal'
 import { heldToMatch } from './val/MatchFuncVal'
+import { resultCycle } from './cycle'
 import { cmpCodePoint } from './keyorder'
 import { addressPath, linkAt, parseAddress } from './val/PathVal'
 import type { Address } from './val/PathVal'
@@ -784,6 +785,7 @@ class Unify {
       const untaken: Map<string, any> = (uctx as any).untaken
       if (DONE !== res.dc) {
         heldToMatch(uctx, res)
+        resultCycle(uctx, res)
       }
       for (const k of [...untaken.keys()].sort(cmpCodePoint)) {
         const u = untaken.get(k)
