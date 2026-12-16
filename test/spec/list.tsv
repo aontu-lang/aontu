@@ -51,6 +51,13 @@ list-bare-expr-elided-path	err	1 & number,,2	at path $.1
 list-bare-expr-paren-elided-path	err	a: (1 & number,,2)	at path $.a.1
 list-bare-ref-path	err	1, $.x	at path $.1
 list-bare-paren-ref-path	err	a: (1, $.x)	at path $.a.1
+list-bare-paren-spread-ref-path	err	a: (1, &: $.nope)	at path $.a.&
+list-bare-paren-spread-ref-frame	err	a: (1, &: $.nope)	--> <no-file>:1:11
+list-bare-paren-spread-meet-frame	err	a: (1, &: number & $.nope)	--> <no-file>:1:20
+list-bare-expr-paren-spread-ref-path	err	a: (1 & number, &: $.nope)	at path $.a.&
+list-bare-expr-paren-spread-ref-frame	err	a: (1 & number, &: $.nope)	--> <no-file>:1:20
+list-bare-dotted-path	err	a.b.c d:1	Cannot resolve value: .a.b.c
+list-bare-dotted-path-first	err	a.b.c, 2	Cannot resolve value: .a.b.c
 list-bare-sibling	gens	1, {a: 1, b: .a}	[1,{"a":1,"b":1}]
 list-bare-expr-sibling	gens	1 & number, {a: 1, b: .a}	[1,{"a":1,"b":1}]
 list-bare-paren-sibling	gens	x: (1, {a: 1, b: .a})	{"x":[1,{"a":1,"b":1}]}

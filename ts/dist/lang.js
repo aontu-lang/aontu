@@ -1844,10 +1844,11 @@ function unmarked(t) {
 // A list without brackets has no position, and keeps none where it loads.
 const UNPLACED = new WeakSet();
 // The parser pathed each element of a list without brackets one place
-// early, and left an elided one empty.
+// early, its spread too, and left an elided element empty.
 function bareList(els, path) {
-    const list = rawToVal(els.map((el) => null == el ? new NilVal_1.NilVal({ why: 'elided_value' }) : el));
     const seen = new Set();
+    els.filter(isSpreadMark).flatMap((m) => m.slice(1)).forEach((v) => rebasePaths(v, v?.path?.length, [...path, '&'], seen));
+    const list = rawToVal(els.map((el) => null == el ? new NilVal_1.NilVal({ why: 'elided_value' }) : el));
     list.peg.forEach((el, i) => rebasePaths(el, el.path.length, [...path, i], seen));
     return list;
 }

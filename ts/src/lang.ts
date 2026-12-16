@@ -2285,11 +2285,13 @@ function unmarked(t: any): any {
 const UNPLACED = new WeakSet<object>()
 
 // The parser pathed each element of a list without brackets one place
-// early, and left an elided one empty.
+// early, its spread too, and left an elided element empty.
 function bareList(els: any[], path: any[]): Val {
+  const seen = new Set<any>()
+  els.filter(isSpreadMark).flatMap((m: any[]) => m.slice(1)).forEach((v: any) =>
+    rebasePaths(v, v?.path?.length, [...path, '&'], seen))
   const list: any = rawToVal(els.map((el: any) =>
     null == el ? new NilVal({ why: 'elided_value' }) : el))
-  const seen = new Set<any>()
   list.peg.forEach((el: any, i: number) =>
     rebasePaths(el, el.path.length, [...path, i], seen))
   return list
