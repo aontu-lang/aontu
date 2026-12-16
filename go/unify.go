@@ -615,6 +615,7 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 		return call
 	}
 	ctx.tableNames = tableNames(root)
+	ctx.elided = elidedIn(root)
 	if nil == ctx.snapmap {
 		ctx.snapmap = map[string]Val{}
 	}

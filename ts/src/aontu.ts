@@ -43,6 +43,7 @@ import { desugarTemplate, resugarTemplate, markerFor } from './template'
 import { format, unifiedDiff } from './format'
 import { Site } from './site'
 import { cmpCodePoint } from './keyorder'
+import { elidedIn, unreached } from './walk'
 export type { LintFinding, FormatReport, FormatOptions } from './format'
 import { upgrade } from './upgrade'
 export type { SourceUpgradeReport, UpgradeOptions } from './upgrade'
@@ -201,6 +202,7 @@ class Aontu {
       }
       else {
         ac._tableNames = tableNames(pval)
+        ac._elided = elidedIn(pval)
         let uni = new Unify(pval, this.lang, ac, src)
         errs = uni.err
 
@@ -251,6 +253,10 @@ class Aontu {
           if (!uval.isNil && 0 === ac.err.length) {
             aliasErrors(ac as any, uval)
             relationErrors(ac as any, uval)
+            const held = 0 < ac.err.length ? undefined : unreached(uval, ac._elided)
+            if (undefined !== held) {
+              ac.adderr(held)
+            }
             if (0 < ac.err.length) {
               out = undefined
             }

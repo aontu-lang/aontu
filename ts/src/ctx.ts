@@ -102,6 +102,8 @@ class AontuContext {
 
   _tableNames?: Set<string>
 
+  _elided?: [Val, string[]]
+
   _ownroot: any
 
   _armAt?: Map<string, [Val, Val | undefined, boolean]>

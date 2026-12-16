@@ -480,24 +480,6 @@ function argumentForm(cj, ctx) {
     out._sid = (0, Val_1.spreadId)(cj);
     return out;
 }
-// Under a declaration, an elision counts only where that declaration wrote it.
-function nilWithin(v, decl) {
-    if (true === v?.isNil) {
-        return 'literal_nil' === v.why ||
-            ('elided_value' === v.why && undefined !== decl && decl !== v.declaredAt) ?
-            undefined : v;
-    }
-    const members = true === v?.isMap ?
-        Object.keys(v.peg).sort(keyorder_1.cmpCodePoint).map((k) => [v.peg[k], true === v.aliasKeys?.includes(k) ? k : decl]) :
-        true === v?.isList ? v.peg.map((m) => [m, decl]) : [];
-    for (const [m, d] of members) {
-        const held = nilWithin(m, d);
-        if (undefined !== held) {
-            return held;
-        }
-    }
-    return undefined;
-}
 function vet(schemaSrc, dataSrc, opts) {
     const options = opts ?? {};
     const at = '' === options.at ? undefined : options.at;
@@ -515,7 +497,8 @@ function vet(schemaSrc, dataSrc, opts) {
     //    is never blamed for it.
     const schemaCtx = aontu.ctx({ collect: true });
     const schemaVal = aontu.unify(schemaSrc, schemaOpts, schemaCtx);
-    const held = nilWithin(schemaVal);
+    const held = 0 < schemaCtx.err.length || true === schemaVal?.isNil ?
+        undefined : (0, walk_1.unreached)(schemaVal, schemaCtx._elided);
     if (0 < schemaCtx.err.length || true === schemaVal?.isNil || undefined !== held) {
         const failure = 0 < schemaCtx.err.length ? schemaCtx.err[0] :
             true === schemaVal?.isNil ? schemaVal : held;
@@ -740,6 +723,14 @@ function vet(schemaSrc, dataSrc, opts) {
             materialise(err, relCtx);
             findings.push(pointed(findingOf(err, prov), err.path));
         }
+    }
+    // An elided value the data writes where nothing generated reaches it.
+    const elided = ctx._elided;
+    if (undefined !== elided && !findings.some((f) => 'error' === f.severity)) {
+        const nil = elided[0];
+        nil.path = [...(ctx.path ?? []), ...elided[1]];
+        materialise(nil, ctx);
+        findings.push(pointed(findingOf(nil, prov), nil.path));
     }
     const keyed = findings.map((f, i) => ({ key: orderKey(f, i), finding: f }));
     keyed.sort((a, b) => a.key < b.key ? -1 : 1);

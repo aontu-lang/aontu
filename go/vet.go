@@ -670,7 +670,10 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 	filed := filedPaths(schemaParsed)
 	schemaVal := unifyRoot(schemaParsed, schemaCtx)
 	schemaCtx.root = schemaVal
-	held := nilWithin(schemaVal, "")
+	var held *NilVal
+	if 0 == len(schemaCtx.err) && !schemaVal.Nil() {
+		held = unreached(schemaVal, schemaCtx.elided)
+	}
 	if 0 < len(schemaCtx.err) || schemaVal.Nil() || nil != held {
 		failure, _ := schemaVal.(*NilVal)
 		if nil != held {
@@ -936,6 +939,15 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 		for _, e := range relCtx.err {
 			findings = append(findings, pointed(findingOf(e, prov, sources), e.pathSegments()))
 		}
+	}
+
+	// An elided value the data writes where nothing generated reaches it.
+	if nil != ctx.elided && !slices.ContainsFunc(findings, func(f VetFinding) bool {
+		return "error" == f.Severity
+	}) {
+		n := ctx.elided.nil
+		n.path = append(anchorSegs(options.At), ctx.elided.path...)
+		findings = append(findings, pointed(findingOf(n, prov, sources), n.pathSegments()))
 	}
 
 	keys := make([]string, len(findings))

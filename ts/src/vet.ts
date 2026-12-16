@@ -16,7 +16,7 @@ import { ConjunctVal, bareDirective, holdsRef, placeTerms, unmarkedTemplate } fr
 import { CloseFuncVal } from './val/CloseFuncVal'
 import { OpenFuncVal } from './val/OpenFuncVal'
 import { spreadId } from './val/Val'
-import { walkVals, collectNils } from './walk'
+import { walkVals, collectNils, unreached } from './walk'
 import { sizingResidue } from './val/BagVal'
 import { collectDeprecations, walkBagVals, deprecationMessage,
   includeOpts,
@@ -683,27 +683,6 @@ function argumentForm(cj: any, ctx: any): any {
 }
 
 
-// Under a declaration, an elision counts only where that declaration wrote it.
-function nilWithin(v: any, decl?: string): any {
-  if (true === v?.isNil) {
-    return 'literal_nil' === v.why ||
-      ('elided_value' === v.why && undefined !== decl && decl !== v.declaredAt) ?
-      undefined : v
-  }
-  const members: [any, string | undefined][] = true === v?.isMap ?
-    Object.keys(v.peg).sort(cmpCodePoint).map((k) =>
-      [v.peg[k], true === v.aliasKeys?.includes(k) ? k : decl]) :
-    true === v?.isList ? v.peg.map((m: any) => [m, decl]) : []
-  for (const [m, d] of members) {
-    const held = nilWithin(m, d)
-    if (undefined !== held) {
-      return held
-    }
-  }
-  return undefined
-}
-
-
 export function vet(
   schemaSrc: string, dataSrc: string, opts?: VetOptions): VetReport {
   const options = opts ?? {}
@@ -724,7 +703,8 @@ export function vet(
   //    is never blamed for it.
   const schemaCtx = aontu.ctx({ collect: true })
   const schemaVal: any = aontu.unify(schemaSrc, schemaOpts, schemaCtx)
-  const held = nilWithin(schemaVal)
+  const held = 0 < schemaCtx.err.length || true === schemaVal?.isNil ?
+    undefined : unreached(schemaVal, schemaCtx._elided)
   if (0 < schemaCtx.err.length || true === schemaVal?.isNil || undefined !== held) {
     const failure: any =
       0 < schemaCtx.err.length ? schemaCtx.err[0] :
@@ -963,6 +943,15 @@ export function vet(
       materialise(err, relCtx)
       findings.push(pointed(findingOf(err, prov), err.path))
     }
+  }
+
+  // An elided value the data writes where nothing generated reaches it.
+  const elided = ctx._elided
+  if (undefined !== elided && !findings.some((f) => 'error' === f.severity)) {
+    const nil: any = elided[0]
+    nil.path = [...((ctx as any).path ?? []), ...elided[1]]
+    materialise(nil, ctx)
+    findings.push(pointed(findingOf(nil, prov), nil.path))
   }
 
   const keyed = findings.map((f, i) => ({ key: orderKey(f, i), finding: f }))
