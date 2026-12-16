@@ -8,6 +8,37 @@ each change affects.
 
 ## Unreleased
 
+### A drawn poset gives no false notice, and an entry not yet saved reads its includes
+
+By ruling 147 of the language refinement plan, in both ports.
+`view poset` of several documents said `aontu: nothing to draw` on
+stderr while it drew their order, in both CLIs: the notice compares the
+figure with what the empty document draws, and emptying the first
+document can leave the order as it was, so `view poset g.aontu s.aontu`,
+holding `a: number` and `a: 1`, drew `s` below `g` and said nothing was
+drawn. The notice now judges a figure of one document, so a poset of one
+document keeps it, and no figure or exit code changes. TypeScript threw
+`aontu: unexpected error: ENOENT` at the first include of an entry whose
+`path` names a file not on disk, as
+`new Aontu({ path: '<dir>/none.aontu' }).generate('x: @"./y.aontu"')`
+did, where Go read `<dir>/y.aontu`. The entry's folder is now the base
+of its includes whether or not the file exists, and resolving them no
+longer reads the entry path, as in Go. Under
+`trust: { include: { root } }` such an entry inside the root reads as
+one that exists there does, and one outside keeps the refusal,
+`include_denied`. Beneath a folder not on disk an include is sought
+where it names, so `../y.aontu` is found and `./y.aontu` is
+`multisource_not_found`, and no package is sought, as in Go. In
+TypeScript a `base` that names a file finds nothing beside the file, as
+in Go, where it read the file's folder, and a `path` that names a folder
+reads includes beside that folder, as its module includes already did,
+where it read inside it. Neither language server met the defect, as each hands
+the engine a document's folder. Stderr and the library's entry path are
+no row mode, so tests pin both:
+`vacuity-of-a-poset-of-several-documents` in `ts/test/cli.test.ts`,
+`an-entry-not-yet-saved-reads-beside-it` in `ts/test/trust.test.ts`, and
+their Go twins.
+
 ### Includes of a value that is no map, and lists without brackets, answer alike
 
 By ruling 143 of the language refinement plan, in both ports. A list

@@ -4061,8 +4061,8 @@ into a context.
 | Option     | Type        | Purpose |
 |------------|-------------|---------|
 | `src`      | `string`    | Source text (usually passed positionally instead). |
-| `path`     | `string`    | Path of the entry file (for `@"…"` relative resolution and error sites). |
-| `base`     | `string`    | Base path for the resolver. |
+| `path`     | `string`    | Path of the entry file, for error sites. Its folder is the base of the entry's relative `@"…"` includes, whether or not the file is on disk. |
+| `base`     | `string`    | Base folder of the entry's relative `@"…"` includes, where `path` is not given. |
 | `resolver` | `Resolver`  | Custom source resolver for `@"…"` loading. |
 | `fs`       | `typeof fs` | Filesystem implementation: for example a `memfs` volume for tests. |
 | `collect`  | `boolean`   | Collect errors onto `result.err` instead of throwing. |
