@@ -90,6 +90,12 @@ list-spread-elide-frame	err	x: [&:]	--> <no-file>:1:7
 list-spread-elide-frame-separator	err	x: [&:, 1]	--> <no-file>:1:7
 list-spread-elide-frame-first	err	x: [&:, 1, &:]	--> <no-file>:1:7
 list-spread-elide-frame-loaded	err	@"__FIXTURES__/elided_list_spread.aontu"	elided_list_spread.aontu:4:10
+# An elided member of a spread stands where it is written, under the
+# spread's `&`, as a spread's members are pathed as its holder's are.
+spread-member-elide-path	err	b: {&: {x:}, a: {}}	at path $.b.&.x
+list-spread-member-elide-path	err	b: [&: {x:}, {}]	at path $.b.&.x
+spread-member-elide-nested-path	err	b: {&: {x: {&: {y:}}}, a: {x: {c: {}}}}	at path $.b.x.&.y
+spread-spread-member-elide-path	err	b: {&: [&: {y:}, {}], a: [{}]}	at path $.b.&.&.y
 # ... and a real spread, which must keep working in both positions.
 spread-value-kept	gens	x:{q:1}&:{r:2}	{"x":{"q":1,"r":2}}
 spread-root-kept	gens	x:{a:{}} &:{k:1}	{"x":{"a":{},"k":1}}
