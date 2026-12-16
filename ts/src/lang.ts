@@ -2364,7 +2364,7 @@ function tomlDates(node: any): any {
 }
 
 const dataProcessor = (format: string) => (res: any) => {
-  res.val = rawToVal(DATA_READERS[format](res.src, res.path))
+  res.val = sitedAt(rawToVal(DATA_READERS[format](res.src, res.path)), res.full)
 }
 
 const textProcessor = (res: any) => {

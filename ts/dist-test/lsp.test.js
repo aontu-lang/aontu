@@ -300,6 +300,10 @@ const lsp_server_1 = require("../dist/lsp-server");
                     './unknown.aontu:2:4: Cannot unify value: $"x" with value: any'],
                 ['b: 1\n@"./one.aontu"\n@"./data.json"', 1, 0, 'scalar_value',
                     './one.aontu:2:4: Cannot unify value: 1 with value: 2'],
+                // A data file's value has its file and no place in it: a conflict
+                // with the document's own value stands at the document's operand.
+                ['@"./data.json"\nq: 1', 1, 3, 'scalar_value', 'Cannot unify value: 2 with value: 1'],
+                ['q: 1\nv: 0\n@"./data.json"', 0, 3, 'scalar_value', 'Cannot unify value: 1 with value: 2'],
                 // What evaluation finds in the file names the file too.
                 ['b: 1\n@"./var.aontu"', 1, 0, 'unknown_var',
                     './var.aontu:2:4: Cannot unify value: $"ba" with value: any'],

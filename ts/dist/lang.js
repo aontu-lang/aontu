@@ -1912,7 +1912,7 @@ function tomlDates(node) {
     return out;
 }
 const dataProcessor = (format) => (res) => {
-    res.val = rawToVal(DATA_READERS[format](res.src, res.path));
+    res.val = sitedAt(rawToVal(DATA_READERS[format](res.src, res.path)), res.full);
 };
 const textProcessor = (res) => {
     res.val = new StringVal_1.StringVal({ peg: res.src });

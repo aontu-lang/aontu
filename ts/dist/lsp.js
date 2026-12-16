@@ -179,7 +179,7 @@ function placeOf(nil, inc) {
             return { site: nil.secondary.site, len: siteExtent(nil.secondary), where: '' };
         }
         const at = inc.at(from.site.url, from.site.load);
-        if (undefined !== at) {
+        if (undefined !== at && 0 < from.site.row) {
             return { site: at, len: 1, where: inc.where(from.site) };
         }
     }
