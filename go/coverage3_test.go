@@ -65,6 +65,51 @@ func TestCheckPlacesAnIncludedConflictAtTheDocumentsOperand(t *testing.T) {
 		3 != probs[0].Pos || 1 != probs[0].Len {
 		t.Fatalf("problems: %+v", probs)
 	}
+
+	// So is one below the value the include loads.
+	if err := os.WriteFile(filepath.Join(dir, "deep.aontu"), []byte("  a: $.nope\n"), 0o644); nil != err {
+		t.Fatal(err)
+	}
+	probs = NewWithBase(dir).Check("v: @\"./deep.aontu\"\n")
+	if 1 != len(probs) || "no_path" != probs[0].Why || 3 != probs[0].Pos || 1 != probs[0].Len ||
+		!strings.HasPrefix(probs[0].Message, "./deep.aontu:1:6: Cannot resolve value: $.nope\n") {
+		t.Fatalf("problems: %+v", probs)
+	}
+}
+
+// A refusal inside a file the document loads stands at the include
+// here, named from the document's folder. The server's twin is
+// TestDiagnosticsRefusalIsOneAtItsSite in go/lsp/lsp_test.go.
+func TestCheckPlacesARefusalInAnIncludeAtTheInclude(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "sub"), 0o755); nil != err {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{"bad.aontu": "x: 6*2\n", "deep.aontu": "b:{c:{d:{e:1}}}\n"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); nil != err {
+			t.Fatal(err)
+		}
+	}
+	unexpected := "[aontu/unexpected]: unexpected character(s): *"
+	shallow := NewWithBase(dir)
+	shallow.Trust = &TrustOptions{Budget: TrustBudget{Depth: 3}}
+	for _, c := range []struct {
+		a    *Aontu
+		src  string
+		want Problem
+	}{
+		{NewWithBase(dir), "a: 1\nb: @\"./bad.aontu\"",
+			Problem{Pos: 8, Len: -1, Why: "syntax", Class: "parse", Message: "./bad.aontu:1:5: " + unexpected}},
+		{NewWithBase(filepath.Join(dir, "sub")), "b: @\"../bad.aontu\"",
+			Problem{Pos: 3, Len: -1, Why: "syntax", Class: "parse", Message: "../bad.aontu:1:5: " + unexpected}},
+		{shallow, "a: 1\nb: @\"./deep.aontu\"",
+			Problem{Pos: 8, Len: -1, Why: "max_depth", Class: "budget",
+				Message: "./deep.aontu:1:9: [aontu/max_depth]: Cannot resolve value at path $"}},
+	} {
+		if got := c.a.Check(c.src); 1 != len(got) || c.want != got[0] {
+			t.Errorf("%q: %+v", c.src, got)
+		}
+	}
 }
 
 // A hover is evaluated under the caller's budgets, as the document is.
