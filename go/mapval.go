@@ -45,7 +45,7 @@ func (m *MapVal) aliasDeclarationsAreRooted(ctx *Ctx) Val {
 		return nil
 	}
 	nv := newNil("alias_not_toplevel")
-	nv.site.sp, nv.site.url = m.site.sp, m.site.url
+	nv.site.sp, nv.site.url, nv.site.src = m.site.sp, m.site.url, m.site.src
 	nv.path = append([]string{}, m.path...)
 	nv.path = append(nv.path, named)
 	return nv
@@ -67,7 +67,7 @@ func templateDeclares(spread Val, path []string) Val {
 		return nil
 	}
 	nv := newNil("alias_not_toplevel")
-	nv.site.sp, nv.site.url = t.site.sp, t.site.url
+	nv.site.sp, nv.site.url, nv.site.src = t.site.sp, t.site.url, t.site.src
 	nv.path = append(append([]string{}, path...), named)
 	return nv
 }
