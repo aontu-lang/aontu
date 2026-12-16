@@ -8,6 +8,77 @@ each change affects.
 
 ## Unreleased
 
+### Elided values, spreads among arguments and unused declarations are refused
+
+By ruling 147 of the language refinement plan, in both ports. Four
+shapes that generated, or that the two ports answered differently, are
+refused.
+
+A spread written with no value in a list without brackets that stands
+in parentheses, or that opens with an expression, was dropped:
+`a: (1, &:, 2)` generated `{"a":[1,2]}` and `1 & number, &:` generated
+`[1]`. Each is `elided_value` at the list's path, framed where the
+spread's value was due, as `1, &:` is. Go panicked on
+`a: (1, &: 2, &:, 3)`, and framed the spread of such a list in an
+included file as `<no-file>`, where TypeScript framed it in that file.
+
+A spread among a call's arguments is no argument. TypeScript dropped
+it, so `x: upper(a, &: string)` generated `{"x":"A"}`, where Go refused
+it as `invalid-arg`, and `x: len(1, &: number)` was `mapval_no_gen` in
+TypeScript and `func_arity` in Go, which counted the spread as an
+argument. Both refuse such a call as `invalid-arg` at the call, before
+the arguments are counted, whichever built-in it names and wherever it
+stands, in a template, an arm or a declaration nothing uses as well. A
+name that is no built-in is still `unknown_function`. A spread after a
+value and a pair, as in `upper("a", b: 1, &: 2)`, stands among the
+arguments, where both ports dropped it and refused the pair's map as
+`func_arg`. Among pairs that open the arguments it is the map's
+template, as before.
+
+A declaration nothing uses is refused for any refusal the parse makes in
+its body, as `aontu vet` refuses it, with the same code at the same
+path, framed where the refusal stands: `%t = {a: 50%}`,
+`%t = {%u = 1}` and `%t = {x=y: 1}` generated `{}`, and are
+`bare_punct` at `$.%t.a`, `alias_not_toplevel` at `$.%t.%u` and
+`bare_punct` at `$.%t.x=y`. A used declaration is refused where its use
+generates it, as before. A value `type()` or `hide()` marks is refused
+the same way, as vet refused it: `t: type({a: 50%})` generated `{}` and
+is `bare_punct` at `$.t.a`.
+
+An elided value in a value nothing generates is refused at its own path,
+framed where its value was due: `t: type({x:})` and `t: hide({x:})`
+generated `{}`, and `t: {&: {x:}}` generated `{"t":{}}`; they are
+`elided_value` at `$.t.x`, `$.t.x` and `$.t.&.x`. So is one in a
+template no member takes in a list, a closed or typed map or under
+`maybe()`, in a branch a disjunction does not take, such as
+`a: *1 | {x:}` at `$.a.x`, in a result a `match()` does not take, in
+the schema of a trial such as `nof()` or `when()`, and in the template
+of a generator such as `each()` or `filter()`. A template's members
+stand under `&`, and a call's arguments where the call does. Of
+several, the least by path is reported, once the rest of the document
+generates. `aontu vet` refuses each the same way, whether the schema or
+the data writes it.
+
+A value the parse refuses in the custom expression of a `gen()` record,
+such as `upper(_, &: 1)`, `nosuch(_)` or an elided value, is
+`gen_custom` in both ports, as TypeScript refused it. Go dropped the
+member that held it, so `x: "a" & gen({custom: upper(_, &: 1)})`
+generated `{}` in Go.
+
+Rows: `list-bare-paren-spread-elided*` and `list-bare-expr-spread-elided*`
+of `test/spec/list.tsv`, `call-spread-*` of `test/spec/func.tsv`,
+`alias-declaration-unused-*` and `alias-declaration-used-*` of
+`test/spec/alias.tsv`, `elided-unreached-*` and
+`list-spread-elide-frame-loaded-bare*` of `test/spec/elision.tsv`,
+`load-aontu-bare-list-expr-spread-frame` of `test/spec/file.tsv`,
+`gen-custom-spread-among-arguments`, `gen-custom-elided*`,
+`gen-custom-unknown-function` and `gen-custom-bare-punct` of
+`test/spec/annotation-gen.tsv`, and
+`vet-schema-unused-declaration-refusal`, `vet-*-elided-in-*`,
+`vet-schema-spread-among-arguments` and `vet-schema-bare-list-spread-elided`
+of `test/spec/vet.tsv`, with three loaded documents in
+`test/spec/files`.
+
 ### Includes of a value that is no map, and lists without brackets, answer alike
 
 By ruling 143 of the language refinement plan, in both ports. A list

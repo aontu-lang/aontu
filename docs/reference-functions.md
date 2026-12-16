@@ -69,15 +69,26 @@ written terms, so a list literal counts as one: `add([1 2])` misses
 `add`'s interval of two, while `neq([1 2])` meets `neq`'s minimum of one
 ([Errors](reference-language.md#errors)).
 
-A wrong count, and a name that is no built-in (`unknown_function`), is
-refused wherever the call stands, since both are decided when the
-document is read. That includes the places that would otherwise read a
-call that can't be made as a value that admits nothing: a `filter`
-condition, a `match` pattern or result, a branch of `nof` or `when`, an
-arm of a disjunction, and the argument of `maybe`, which forgives a
-missing referent and never an unknown function. A retired name such as
-`length`, inside a condition, is refused and not read as one that admits
-nothing:
+A spread is no argument. The value builder refuses a call that holds
+`&:` among its arguments, with a value or without one, with
+`invalid-arg` at the call. It refuses before it counts the terms, so
+`upper(a, &: string)` and `len(1, &: number)` answer alike. A name that
+is no built-in still answers `unknown_function`. `upper(&: "a")` holds
+no spread among its arguments. Its one argument is the map `{&: "a"}`,
+which `upper` refuses for its kind
+([Spreads](reference-language.md#spreads-)). Pairs that open the
+arguments make one map in the same way, and a spread among them is that
+map's template.
+
+A wrong count, a name that is no built-in (`unknown_function`) and a
+spread among the arguments are each refused wherever the call stands,
+since each is decided when the document is read. That includes the
+places that would otherwise read a call that can't be made as a value
+that admits nothing: a `filter` condition, a `match` pattern or result,
+a branch of `nof` or `when`, an arm of a disjunction, and the argument
+of `maybe`, which forgives a missing referent and never an unknown
+function. A retired name such as `length`, inside a condition, is
+refused and not read as one that admits nothing:
 
 <!-- test: run -->
 ```sh
