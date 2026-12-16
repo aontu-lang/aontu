@@ -1,0 +1,6 @@
+pkg: {
+  path: "corp.example/blob"
+  main: "blob.aontu"
+  text_ext: ["md"]
+  bytes_ext: ["png"]
+}

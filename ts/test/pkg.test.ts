@@ -10,7 +10,7 @@ import * as Path from 'node:path'
 import { Aontu, canonHash } from '../dist/aontu'
 import { main as cliMain } from '../dist/cli'
 import {
-  versionCompare, archiveOf, archiveAdmits, usableKey, readLock,
+  versionCompare, archiveOf, archiveAdmits, archiveExts, usableKey, readLock,
   storeDir, downloadedCanon, relPathError, archiveOverCaps, ARCHIVE_LIMITS, pkgManifest, vendorCopy,
 } from '../dist/pkg'
 import type { Archive } from '../dist/pkg'
@@ -209,6 +209,36 @@ describe('pkg-archive', () => {
       'd.aontu.bak', '.claude/settings.json', 'e.png']) {
       Assert.equal(archiveAdmits(bad), false, bad)
     }
+  })
+
+
+  // A package's declaration widens its own archive by exactly the
+  // extensions its includes read, and the other refusals stand.
+  test('a-declared-extension-is-admitted-and-nothing-else', () => {
+    const also = archiveExts({ text: ['sql', 'txt'], bytes: ['png', 'js', 'aon'] })
+    Assert.deepEqual(also, ['sql', 'png'])
+    for (const ok of ['q.sql', 'x/logo.PNG', 'a.aontu', 'i.txt']) {
+      Assert.equal(archiveAdmits(ok, also), true, ok)
+    }
+    for (const bad of ['e.wasm', 'b.js', 'old.aon', '.logo.png', 'x/.q.sql', 'run.sh']) {
+      Assert.equal(archiveAdmits(bad, also), false, bad)
+    }
+
+    const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-arch-ext-'))
+    Fs.writeFileSync(Path.join(dir, 'logo.png'), 'PNG')
+    Fs.writeFileSync(Path.join(dir, 'q.sql'), 'select 1;\n')
+    Fs.writeFileSync(Path.join(dir, 'e.wasm'), 'wasm')
+    Fs.writeFileSync(Path.join(dir, 'exec.png'), 'PNG', { mode: 0o755 })
+    Fs.symlinkSync(Path.join(dir, 'logo.png'), Path.join(dir, 'link.png'))
+    const windows = 'win32' === process.platform
+    const a = archiveOf(dir, also)
+    Assert.deepEqual(a.files.map((f) => f.path),
+      windows ? ['exec.png', 'logo.png', 'q.sql'] : ['logo.png', 'q.sql'])
+    Assert.deepEqual(a.forbidden,
+      windows ? ['e.wasm', 'link.png'] : ['e.wasm', 'exec.png', 'link.png'])
+    Assert.deepEqual(archiveOf(dir).forbidden,
+      windows ? ['e.wasm', 'link.png', 'logo.png', 'q.sql'] :
+        ['e.wasm', 'exec.png', 'link.png', 'logo.png', 'q.sql'])
   })
 
 
@@ -1052,6 +1082,48 @@ describe('pkg-tool', () => {
 
     Assert.ok(cli(['pkg', 'manifest', publishable('', '')]).out
       .includes('pkg.version: missing'))
+  })
+
+
+  // The lists reach the manifest, and the module's pin is the one its
+  // value has with each include written out as the call.
+  test('a-manifest-carries-the-declared-extensions', () => {
+    const declares = (lists: string) => publishable('1.1.0',
+      'logo: @"./logo.png"\nq: @"./q.sql"\n', (d) => {
+        Fs.writeFileSync(Path.join(d, 'pkg.aontu'),
+          'pkg: {path: "corp.example/schemas/service", version: "1.1.0",' +
+          ' main: "service.aontu"' + lists + '}\npublish: public\n')
+        Fs.writeFileSync(Path.join(d, 'logo.png'), 'PNG')
+        Fs.writeFileSync(Path.join(d, 'q.sql'), 'select 1;\n')
+      })
+    const dir = declares(', text_ext: ["sql"], bytes_ext: [".PNG"]')
+    const { code, report } = manifestOf(dir)
+    Assert.equal(code, 0)
+    const m = report.manifest
+    Assert.deepEqual(m.text_ext, ['sql'])
+    Assert.deepEqual(m.bytes_ext, ['png'])
+    Assert.deepEqual(m.archive.files.map((f: any) => f.path),
+      ['logo.png', 'pkg.aontu', 'q.sql', 'service.aontu'])
+    Assert.equal(m.modules[0].canon,
+      canonHash(new Aontu().unify('logo: bytes("UE5H")\nq: "select 1;\\n"')))
+    Assert.match(cli(['pkg', 'manifest', dir]).out,
+      /\ntext_ext: sql\nbytes_ext: png\n/)
+
+    // A package with no lists sends none.
+    const plain = manifestOf(publishable('1.1.0', MODULE)).report.manifest
+    Assert.equal(plain.text_ext, undefined)
+    Assert.equal(plain.bytes_ext, undefined)
+
+    // Lists that cannot be read mint nothing.
+    for (const [lists, why] of [
+      [', text_ext: ["md"], bytes_ext: ["md"]', 'pkg.bytes_ext (md is in pkg.text_ext too)'],
+      [', bytes_ext: "png"', 'pkg.bytes_ext (not a list of extensions)'],
+      [', text_ext: ["a b"]', 'pkg.text_ext (not a list of extensions)'],
+    ]) {
+      const bad = manifestOf(declares(lists))
+      Assert.equal(bad.code, 4)
+      Assert.deepEqual(bad.report.missing, [why])
+    }
   })
 
 

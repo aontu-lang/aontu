@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -138,6 +139,75 @@ const (
 	metaDir   = "aontu_meta"
 	vendorDir = "vendor"
 )
+
+// extName is an extension as a flag or a package file names it: the
+// dot is optional, and case is not kept.
+func extName(raw string) string {
+	ext := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(raw), "."))
+	if !extNameRe.MatchString(ext) {
+		return ""
+	}
+	return ext
+}
+
+var extNameRe = regexp.MustCompile(`^[a-z0-9]+$`)
+
+// PackageReads is the extensions a package file says its own includes
+// read as text and as bytes, or why they cannot be read.
+type PackageReads struct {
+	Text    []string
+	Bytes   []string
+	Refused string
+}
+
+// packageReads reads the lists from a package file's generated pkg
+// block, or from a manifest's top level with no prefix.
+func packageReads(pkg any, prefix string) PackageReads {
+	m, _ := pkg.(map[string]any)
+	lists := [][]string{}
+	for _, field := range []string{"text_ext", "bytes_ext"} {
+		exts := []string{}
+		if raw := m[field]; nil != raw {
+			list, ok := raw.([]any)
+			if !ok {
+				list = []any{nil}
+			}
+			for _, e := range list {
+				s, _ := e.(string)
+				if ext := extName(s); "" != ext {
+					exts = append(exts, ext)
+					continue
+				}
+				return PackageReads{Refused: prefix + field + " (not a list of extensions)"}
+			}
+		}
+		lists = append(lists, exts)
+	}
+	for _, e := range lists[0] {
+		if slices.Contains(lists[1], e) {
+			return PackageReads{Refused: prefix + "bytes_ext (" + e + " is in " + prefix + "text_ext too)"}
+		}
+	}
+	return PackageReads{Text: lists[0], Bytes: lists[1]}
+}
+
+// packageReadsOf evaluates the package file at file for its lists, its
+// own includes read by the include table alone.
+func packageReadsOf(file string, sink *trustSink) PackageReads {
+	data, _ := os.ReadFile(file)
+	a := NewWithBase(filepath.Dir(file))
+	a.modDepth = sink.modDepth + 1
+	a.File = file
+	a.ModCache = sink.modCache
+	a.packageFile = true
+	if "" != sink.root {
+		a.Trust = &TrustOptions{IncludeRoot: sink.root}
+	}
+	v, _ := a.Unify(toValidSource(string(data)))
+	gen, _ := v.Gen(&Ctx{collect: true})
+	m, _ := gen.(map[string]any)
+	return packageReads(m["pkg"], "pkg.")
+}
 
 func projectRoots(from string) []string {
 	roots := []string{}

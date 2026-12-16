@@ -23,6 +23,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -525,7 +526,7 @@ func ManifestError(m map[string]any) string {
 			}
 		}
 	}
-	return ""
+	return packageReads(m, "").Refused
 }
 
 // RelPathError: a path inside an archive, forward slashes, the element
@@ -897,12 +898,13 @@ func unpack(pkg, version string, zip []byte, manifest map[string]any) []ZipEntry
 		p, _ := fm["path"].(string)
 		listed[p] = fm
 	}
+	also := archiveExts(packageReads(manifest, ""))
 	for _, e := range entries {
 		if bad := RelPathError(e.Path); "" != bad {
 			refuse("archive_path_invalid", "the archive for "+pkg+" "+version+": "+
 				bad+" ("+e.Path+")", pkg)
 		}
-		if !ArchiveAdmits(e.Path) {
+		if !ArchiveAdmits(e.Path, also...) {
 			refuse("archive_entry_forbidden", "the archive for "+pkg+" "+version+
 				" carries "+e.Path+", which the allowlist does not admit", pkg)
 		}
@@ -1036,7 +1038,9 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 	mod, _ := mods[0].(map[string]any)
 	main, _ := mod["main"].(string)
 	canon, _ := mod["canon"].(string)
-	if self.Path != pkg || self.Version != version || self.Main != main {
+	reads := packageReads(manifest, "")
+	if self.Path != pkg || self.Version != version || self.Main != main ||
+		!slices.Equal(reads.Text, self.Reads.Text) || !slices.Equal(reads.Bytes, self.Reads.Bytes) {
 		_ = os.RemoveAll(tmp)
 		refuse("manifest_invalid", "the package file inside "+pkg+" "+version+
 			" disagrees with the manifest", pkg)
@@ -1937,7 +1941,7 @@ func PkgPublish(root string, opts *PkgOptions, http PkgHTTP, args PublishArgs) P
 
 	proof, _ := SignDigest(keyPEM, report.Digest)
 	proofBytes := canonLine(proof, opts, "proof.aontu")
-	archive := ArchiveOf(root)
+	archive := ArchiveOf(root, archiveExts(PackageReads{Text: m.TextExt, Bytes: m.BytesExt})...)
 	full, _ := parseDoc(manifestBytes)
 	if ref := catchRefusal(func() {
 		if "" != args.To {

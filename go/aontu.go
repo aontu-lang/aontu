@@ -53,7 +53,11 @@ type Aontu struct {
 	TrustWarn     func(kind, path string)
 	TrustWarnRoot string
 
-	TextExt []string
+	TextExt  []string
+	BytesExt []string
+
+	// packageFile reads a package file for its lists, by the table alone.
+	packageFile bool
 
 	ExactNumbers bool
 
@@ -152,7 +156,9 @@ func (a *Aontu) newTrustSink() *trustSink {
 		deps: &deps, texts: map[string]string{},
 		warn: a.TrustWarn, warnRoot: a.TrustWarnRoot,
 		modDepth: a.modDepth, modCache: a.modCacheDir(),
-		textExt: a.TextExt,
+		textExt: a.TextExt, bytesExt: a.BytesExt, packageFile: a.packageFile,
+		entryDir: a.includeDir(), packageDirs: map[string]string{},
+		packageReads: map[string]PackageReads{},
 	}
 	if nil != a.Trust {
 		sink.none = a.Trust.IncludeNone
@@ -166,6 +172,14 @@ func (a *Aontu) newTrustSink() *trustSink {
 		}
 	}
 	return sink
+}
+
+func (a *Aontu) includeDir() string {
+	dir, err := filepath.Abs(a.base)
+	if nil != err { //coverage:ignore Abs fails only on an unreadable cwd
+		return a.base
+	}
+	return dir
 }
 
 func manifestOf(deps []IncludeDep) []IncludeDep {

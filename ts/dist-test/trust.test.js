@@ -626,22 +626,24 @@ function firstCode(fn) {
         }
         partition(knownVerbs(), seen);
     });
-    (0, node_test_1.test)('every-verb-honours-the-text-extensions', () => {
-        const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-textext-'));
-        Fs.writeFileSync(Path.join(dir, 'doc.md'), '# hi\n');
+    // A verb reads an include by the flag; a package reads by its own
+    // pkg.aontu, which no flag reaches.
+    function everyVerbReads(flag, ext, field, kind) {
+        const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-ext-'));
+        Fs.writeFileSync(Path.join(dir, 'doc.' + ext), '# hi\n');
         const entry = Path.join(dir, 'main.aontu');
-        Fs.writeFileSync(entry, 'doc: @"./doc.md"\n');
+        Fs.writeFileSync(entry, `doc: @"./doc.${ext}"\n`);
         const schema = Path.join(dir, 'schema.aontu');
-        Fs.writeFileSync(schema, 'doc: string\n');
+        Fs.writeFileSync(schema, `doc: ${kind}\n`);
         const overlay = Path.join(dir, 'overlay.aontu');
         const REFUSED = /include_extension|include not readable/;
         const seen = new Set();
         const both = (args) => {
             seen.add(args[0]);
             const bare = cli(args);
-            const wide = cli([...args, '--text-ext', 'md']);
+            const wide = cli([...args, flag, ext]);
             Assert.match(bare.out + bare.err, REFUSED, 'the verb read the include with no flag: ' + args.join(' '));
-            Assert.doesNotMatch(wide.out + wide.err, REFUSED, 'the verb dropped --text-ext: ' + args.join(' '));
+            Assert.doesNotMatch(wide.out + wide.err, REFUSED, `the verb dropped ${flag}: ` + args.join(' '));
             return wide;
         };
         both(['vet', schema, entry]);
@@ -663,13 +665,13 @@ function firstCode(fn) {
         ]) {
             seen.add(args[0]);
             Assert.match(cli(args).out, /verdict: error/, 'read the include with no flag: ' + args.join(' '));
-            Assert.doesNotMatch(cli([...args, '--text-ext', 'md']).out, /verdict: error/, 'dropped --text-ext: ' + args.join(' '));
+            Assert.doesNotMatch(cli([...args, flag, ext]).out, /verdict: error/, `dropped ${flag}: ` + args.join(' '));
         }
         // THE STANZA'S SHAPE IS A SECOND EVALUATION and it takes the same
         // options: it listed the keys and then reported an empty shape,
         // because the read it came from refused the include the read above
         // it had honoured.
-        Assert.match(cli(['agentsmd', entry, '--text-ext', 'md']).out, /- Shape: `\{"doc":string\}`/);
+        Assert.match(cli(['agentsmd', entry, flag, ext]).out, new RegExp('- Shape: `\\{"doc":' + kind + '\\}`'));
         // `set` WRITES, so a dropped flag here is not a wrong answer but a
         // wrong file -- or, as it was, no file where the other port wrote
         // one.
@@ -677,14 +679,14 @@ function firstCode(fn) {
         const wide = (args) => {
             seen.add(args[0]);
             const bare = shell(args);
-            const flagged = shell([...args, '--text-ext', 'md']);
+            const flagged = shell([...args, flag, ext]);
             Assert.match(bare.out + bare.err, REFUSED, 'the verb read the include with no flag: ' + args.join(' '));
-            Assert.doesNotMatch(flagged.out + flagged.err, REFUSED, 'the verb dropped --text-ext: ' + args.join(' '));
+            Assert.doesNotMatch(flagged.out + flagged.err, REFUSED, `the verb dropped ${flag}: ` + args.join(' '));
         };
         const gen = Path.join(dir, 'gen.aontu');
-        Fs.writeFileSync(gen, 'doc: @"./doc.md"\nout: file({ name: "o.txt" }, ["x"])\n');
+        Fs.writeFileSync(gen, `doc: @"./doc.${ext}"\nout: file({ name: "o.txt" }, ["x"])\n`);
         const profile = Path.join(dir, 'prof.aontu');
-        Fs.writeFileSync(profile, 'doc: @"./doc.md"\naontu: { Lang: {} }\n');
+        Fs.writeFileSync(profile, `doc: @"./doc.${ext}"\naontu: { Lang: {} }\n`);
         const generator = Path.join(dir, 'gen.ts');
         Fs.writeFileSync(generator, '//- x: 1\nhello\n');
         wide(['trace', entry]);
@@ -694,27 +696,38 @@ function firstCode(fn) {
         // `allow` answers a verdict rather than the refusal text.
         seen.add('allow');
         Assert.match(shell(['allow', '--role', 'dev', entry, '$.doc']).out, /verdict: error/);
-        Assert.match(shell(['allow', '--role', 'dev', entry, '$.doc', '--text-ext', 'md']).out, /verdict: refused/);
+        Assert.match(shell(['allow', '--role', 'dev', entry, '$.doc', flag, ext]).out, /verdict: refused/);
         // The readable extension has to be one inside the closure.
-        const pkgProject = () => {
-            const at = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-textext-pkg-'));
+        const pkgProject = (declares) => {
+            const at = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-ext-pkg-'));
             const store = Path.join(at, 'aontu_meta', 'vendor', 'corp.example', 'schemas', 'service');
             Fs.mkdirSync(store, { recursive: true });
             Fs.writeFileSync(Path.join(at, 'pkg.aontu'), 'pkg: {path: "corp.example/app"}\n' +
                 'dep: {"corp.example/schemas/service": {v: "1.0.0"}}\n');
-            Fs.writeFileSync(Path.join(store, 'pkg.aontu'), 'pkg: {path: "corp.example/schemas/service", main: "service.aontu"}\n');
-            Fs.writeFileSync(Path.join(store, 'doc.md'), '# hi\n');
-            Fs.writeFileSync(Path.join(store, 'service.aontu'), 'doc: @"./doc.md"\nname: string\n');
+            Fs.writeFileSync(Path.join(at, 'main.aontu'), 'svc: @"corp.example/schemas/service"\n');
+            Fs.writeFileSync(Path.join(store, 'pkg.aontu'), 'pkg: {path: "corp.example/schemas/service", main: "service.aontu"' +
+                declares + '}\n');
+            Fs.writeFileSync(Path.join(store, 'doc.' + ext), '# hi\n');
+            Fs.writeFileSync(Path.join(store, 'service.aontu'), `doc: @"./doc.${ext}"\nname: string\n`);
             return at;
         };
+        const declared = `, ${field}: ["${ext}"]`;
         for (const args of [['sync'], ['pkg', 'tidy']]) {
             seen.add(args[0]);
-            Assert.match(shell([...args, pkgProject()]).out, /does not evaluate on its own/, args.join(' '));
-            Assert.match(shell([...args, pkgProject(), '--text-ext', 'md']).out, /verdict: ok/, args.join(' '));
+            Assert.match(shell([...args, pkgProject(''), flag, ext]).out, /does not evaluate on its own/, args.join(' '));
+            Assert.match(shell([...args, pkgProject(declared)]).out, /verdict: ok/, args.join(' '));
         }
+        // An evaluation of the consumer is no different.
+        const svc = (declares, flags) => cli(['model', 'get',
+            '$.svc.doc', Path.join(pkgProject(declares), 'main.aontu'), ...flags]);
+        const flagged = svc('', [flag, ext]);
+        Assert.match(flagged.out + flagged.err, REFUSED);
+        Assert.equal(svc(declared, []).code, 0);
         partition(knownVerbs(), seen);
         Fs.rmSync(dir, { recursive: true, force: true });
-    });
+    }
+    (0, node_test_1.test)('every-verb-honours-the-text-extensions', () => everyVerbReads('--text-ext', 'md', 'text_ext', 'string'));
+    (0, node_test_1.test)('every-verb-honours-the-bytes-extensions', () => everyVerbReads('--bytes-ext', 'bin', 'bytes_ext', 'bytes'));
     // --include-root confines a verb to a directory, the CLI's own
     // root: spelling, and a bare `root` means the document's directory.
     (0, node_test_1.test)('verbs-take-include-root', () => {
@@ -745,7 +758,7 @@ function firstCode(fn) {
         const read = (f) => Fs.readFileSync(f, 'utf8');
         const open = (0, cli_1.replCommand)({ mode: 'json', jsonl: true }, ':load ' + entry, read);
         Assert.match(open.out, /secret\W+outside/);
-        const shut = (0, cli_1.replCommand)({ mode: 'json', jsonl: true, trust: { kind: 'none', textExt: [] } }, ':load ' + entry, read);
+        const shut = (0, cli_1.replCommand)({ mode: 'json', jsonl: true, trust: { kind: 'none', textExt: [], bytesExt: [] } }, ':load ' + entry, read);
         Assert.match(shut.out, /include denied/);
         Assert.doesNotMatch(shut.out, /secret\W+outside/);
     });
@@ -814,8 +827,8 @@ function firstCode(fn) {
     (0, node_test_1.test)('nameless-repl-state-roots-at-the-working-directory', () => {
         const held = { mode: 'json', jsonl: false, src: 'a: 1' };
         Assert.match((0, cli_1.replCommand)(held, ':get $.a', () => '').out, /1/);
-        Assert.match((0, cli_1.replCommand)({ ...held, trust: { kind: 'root', textExt: [] } }, ':get $.a', () => '').out, /1/);
-        Assert.match((0, cli_1.replCommand)({ ...held, trust: { kind: 'root', textExt: [] } }, ':why $.a', () => '').out, /1/);
+        Assert.match((0, cli_1.replCommand)({ ...held, trust: { kind: 'root', textExt: [], bytesExt: [] } }, ':get $.a', () => '').out, /1/);
+        Assert.match((0, cli_1.replCommand)({ ...held, trust: { kind: 'root', textExt: [], bytesExt: [] } }, ':why $.a', () => '').out, /1/);
     });
 });
 //# sourceMappingURL=trust.test.js.map

@@ -1,13 +1,15 @@
 "use strict";
 /* Copyright (c) 2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.MODULE_REFUSAL_CODES = exports.MODULE_MAX_DEPTH = exports.VENDOR_DIR = exports.META_DIR = exports.LOCK_FILE = exports.PKG_FILE = exports.MODULE_MAX_ELEMS = exports.MODULE_MAX_PATH = exports.ALIAS_PREFIX = void 0;
+exports.MODULE_REFUSAL_CODES = exports.MODULE_MAX_DEPTH = exports.NO_READS = exports.VENDOR_DIR = exports.META_DIR = exports.LOCK_FILE = exports.PKG_FILE = exports.MODULE_MAX_ELEMS = exports.MODULE_MAX_PATH = exports.ALIAS_PREFIX = void 0;
 exports.parseModuleRef = parseModuleRef;
 exports.isAlias = isAlias;
 exports.validateModulePath = validateModulePath;
 exports.localFileExt = localFileExt;
 exports.escapeElem = escapeElem;
 exports.moduleDir = moduleDir;
+exports.extName = extName;
+exports.packageReads = packageReads;
 exports.projectRoots = projectRoots;
 exports.lockJson = lockJson;
 exports.modCacheDir = modCacheDir;
@@ -87,6 +89,28 @@ exports.PKG_FILE = 'pkg.aontu';
 exports.LOCK_FILE = 'pkg-lock.aontu';
 exports.META_DIR = 'aontu_meta';
 exports.VENDOR_DIR = 'vendor';
+function extName(raw) {
+    const ext = raw.trim().replace(/^\./, '').toLowerCase();
+    return /^[a-z0-9]+$/.test(ext) ? ext : undefined;
+}
+exports.NO_READS = { text: [], bytes: [] };
+// A manifest restates the lists at its top level, with no prefix.
+function packageReads(pkg, prefix = 'pkg.') {
+    const lists = [];
+    for (const field of ['text_ext', 'bytes_ext']) {
+        const list = pkg?.[field] ?? [];
+        const exts = Array.isArray(list) ?
+            list.map((e) => 'string' === typeof e ? extName(e) : undefined) : [undefined];
+        if (exts.includes(undefined)) {
+            return { ...exports.NO_READS, refused: prefix + field + ' (not a list of extensions)' };
+        }
+        lists.push(exts);
+    }
+    const [text, bytes] = lists;
+    const both = text.find((e) => bytes.includes(e));
+    return undefined === both ? { text, bytes } :
+        { ...exports.NO_READS, refused: prefix + 'bytes_ext (' + both + ' is in ' + prefix + 'text_ext too)' };
+}
 function projectRoots(from, fs) {
     const roots = [];
     let dir = from;

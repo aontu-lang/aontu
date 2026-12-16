@@ -113,6 +113,36 @@ export const META_DIR = 'aontu_meta'
 export const VENDOR_DIR = 'vendor'
 
 
+export function extName(raw: string): string | undefined {
+  const ext = raw.trim().replace(/^\./, '').toLowerCase()
+  return /^[a-z0-9]+$/.test(ext) ? ext : undefined
+}
+
+
+// What a package file says its includes read as text and as bytes.
+export type PackageReads = { text: string[], bytes: string[], refused?: string }
+
+export const NO_READS: PackageReads = { text: [], bytes: [] }
+
+// A manifest restates the lists at its top level, with no prefix.
+export function packageReads(pkg: any, prefix = 'pkg.'): PackageReads {
+  const lists: string[][] = []
+  for (const field of ['text_ext', 'bytes_ext']) {
+    const list = pkg?.[field] ?? []
+    const exts = Array.isArray(list) ?
+      list.map((e: any) => 'string' === typeof e ? extName(e) : undefined) : [undefined]
+    if (exts.includes(undefined)) {
+      return { ...NO_READS, refused: prefix + field + ' (not a list of extensions)' }
+    }
+    lists.push(exts as string[])
+  }
+  const [text, bytes] = lists
+  const both = text.find((e) => bytes.includes(e))
+  return undefined === both ? { text, bytes } :
+    { ...NO_READS, refused: prefix + 'bytes_ext (' + both + ' is in ' + prefix + 'text_ext too)' }
+}
+
+
 export function projectRoots(from: string, fs: ModuleFs): string[] {
   const roots: string[] = []
   let dir = from
@@ -207,8 +237,9 @@ export function lockEntry(root: string, key: string, fs: ModuleFs):
 }
 
 
+// packageFile: the source is a package file, read by the table alone.
 export type ModuleEval =
-  (src: string, path: string) => { gen: any, hash: string }
+  (src: string, path: string, packageFile?: boolean) => { gen: any, hash: string }
 
 
 export const MODULE_MAX_DEPTH = 16

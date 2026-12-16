@@ -2,6 +2,7 @@ import type { AontuOptions, HostVars, TrustOptions, Val } from './type';
 type IncludeOptions = {
     trust?: TrustOptions;
     textExt?: string[];
+    bytesExt?: string[];
     hostVars?: HostVars;
     readByExtension?: boolean;
     base?: string;

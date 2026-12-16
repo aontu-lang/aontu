@@ -189,6 +189,9 @@ Options:
                   with or without dots (md,sql). .txt needs no flag; a
                   named format keeps its meaning, and .js stays
                   refused. The verbs that take --trust take it too
+  --bytes-ext <e>  Read these extensions as bytes, with the limits of
+                  --text-ext (png,wasm). Neither flag reaches another
+                  package: its pkg.aontu names what its own files read
   --var <n>=<v>   Bind $n to v read as aontu source: n=3 is an integer,
                   env=prod a string. Repeatable, on every verb that
                   evaluates a document; fmt, upgrade, publish and the
@@ -710,6 +713,7 @@ function emitEval(res, format) {
     }
     return res.ok ? 0 : 1;
 }
+const NO_EXT = { textExt: [], bytesExt: [] };
 // The one-line warning of the staged default flip. Once per (kind,
 // path): a fixpoint re-resolves nothing (includes load at parse), but
 // several includes may escape and each deserves exactly one line.
@@ -733,7 +737,7 @@ function makeTrustWarn() {
 // entryRoot (the entry file's directory, or the working directory for
 // stdin/REPL).
 function trustOpts(trust, entryRoot) {
-    const text = 0 === trust.textExt.length ? {} : { textExt: trust.textExt };
+    const text = readOpts(trust);
     switch (trust.kind) {
         case 'none':
             return { ...text, ...hostOpts(trust), trust: { include: 'none' } };
@@ -752,10 +756,39 @@ function trustOpts(trust, entryRoot) {
 function hostOpts(trust) {
     return undefined === trust.hostVars ? {} : { hostVars: trust.hostVars };
 }
+function readOpts(reads) {
+    return {
+        ...(0 === reads.textExt.length ? {} : { textExt: reads.textExt }),
+        ...(0 === reads.bytesExt.length ? {} : { bytesExt: reads.bytesExt }),
+    };
+}
+const EXT_EXAMPLE = {
+    '--text-ext': 'md,sql',
+    '--bytes-ext': 'png,wasm',
+};
+// Add a reading flag's list to reads, or refuse it as a usage error.
+function takeExt(flag, raw, reads, err) {
+    const list = null == raw ? undefined : parseExtList(raw);
+    if (undefined === list) {
+        err(`aontu: ${flag} needs extensions, without dots (${flag} ${EXT_EXAMPLE[flag]})\n`);
+        return false;
+    }
+    const key = '--text-ext' === flag ? 'textExt' : 'bytesExt';
+    reads[key] = [...reads[key], ...list];
+    return true;
+}
+// An include reads a file one way, so no extension is in both lists.
+function extClash(reads, err) {
+    const both = reads.textExt.find((e) => reads.bytesExt.includes(e));
+    if (undefined !== both) {
+        err(`aontu: --text-ext and --bytes-ext need different extensions (${both} is in both)\n`);
+    }
+    return undefined !== both;
+}
 function takeTrust(argv, io = PROCESS_IO, noVars) {
     const rest = [];
-    let trust = { kind: 'system-warn', textExt: [] };
-    let textExt = [];
+    let trust = { kind: 'system-warn', ...NO_EXT };
+    const reads = { textExt: [], bytesExt: [] };
     const bindings = [];
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
@@ -791,22 +824,21 @@ function takeTrust(argv, io = PROCESS_IO, noVars) {
                 io.err('aontu: --include-root needs a directory\n');
                 return undefined;
             }
-            trust = { kind: 'root', dir, textExt };
+            trust = { kind: 'root', dir, ...NO_EXT };
         }
-        else if ('--text-ext' === arg) {
-            const list = null == argv[i + 1] ? undefined : parseTextExt(argv[++i]);
-            if (null == list) {
-                io.err('aontu: --text-ext needs extensions, without dots' +
-                    ' (--text-ext md,sql)\n');
+        else if ('--text-ext' === arg || '--bytes-ext' === arg) {
+            if (!takeExt(arg, argv[++i], reads, io.err)) {
                 return undefined;
             }
-            textExt = [...textExt, ...list];
         }
         else {
             rest.push(arg);
         }
     }
-    trust = { ...trust, textExt };
+    if (extClash(reads, io.err)) {
+        return undefined;
+    }
+    trust = { ...trust, ...reads };
     const hostVars = hostVarsOf(bindings, namesRead(rest, trust), io);
     return null === hostVars ? undefined :
         { argv: rest, trust: { ...trust, ...(undefined === hostVars ? {} : { hostVars }) } };
@@ -941,21 +973,14 @@ function bindingsOf(trust) {
 // element, or anything that is not an extension, is a usage error
 // rather than a silently ignored word: a flag that quietly does
 // nothing is how a document ends up refused with no reason visible.
-function parseTextExt(arg) {
-    const out = [];
-    for (const raw of arg.split(',')) {
-        const ext = raw.trim().replace(/^\./, '').toLowerCase();
-        if ('' === ext || !/^[a-z0-9]+$/.test(ext)) {
-            return undefined;
-        }
-        out.push(ext);
-    }
-    return out;
+function parseExtList(arg) {
+    const out = arg.split(',').map(mod_1.extName);
+    return out.includes(undefined) ? undefined : out;
 }
 // The evaluator options a REPL session's capability and reading mean.
 function replTrust(state, entryRoot) {
     return {
-        ...verbOpts(state.trust ?? { kind: 'system-warn', textExt: [] }, entryRoot),
+        ...verbOpts(state.trust ?? { kind: 'system-warn', ...NO_EXT }, entryRoot),
         ...exactOpts(state.exact),
     };
 }
@@ -982,7 +1007,7 @@ function verbOpts(trust, entryRoot) {
     const include = verbTrust(trust, entryRoot);
     return {
         ...(undefined === include ? {} : { trust: include }),
-        ...(0 === trust.textExt.length ? {} : { textExt: trust.textExt }),
+        ...readOpts(trust),
         ...hostOpts(trust),
     };
 }
@@ -2325,7 +2350,9 @@ const PKG_EXIT = {
 // resolver verifies with (ts/src/mod.ts), and for the same reason —
 // only the engine can say what a module MEANS.
 function pkgToolOptions(trust, entryRoot) {
-    const opts = verbOpts(trust, entryRoot);
+    // A package reads by its own declaration, so the flags reach none of
+    // these evaluations.
+    const opts = verbOpts({ ...trust, ...NO_EXT }, entryRoot);
     // The user cache lives outside any confinement root, so a confined
     // run reads the vendor tree only -- as the evaluator's own module
     // leg already does when a root is set.
@@ -2385,6 +2412,12 @@ function pkgText(sub, report) {
             }
             if (null != m.moved) {
                 lines.push('moved: ' + m.moved);
+            }
+            for (const e of m.text_ext ?? []) {
+                lines.push('text_ext: ' + e);
+            }
+            for (const e of m.bytes_ext ?? []) {
+                lines.push('bytes_ext: ' + e);
             }
             for (const f of m.archive.files) {
                 lines.push('file: ' + f.path + ' ' + f.digest + ' ' + f.size);
@@ -2658,7 +2691,9 @@ const MODEL_HELP = 'aontu model get|why|set ... (try --help)';
 // to be found past a flag AND past its value: in `--text-ext get` the
 // `get` is the extension list, not the subcommand.
 const MODEL_SUBS = ['get', 'why', 'set'];
-const GLOBAL_VALUED = ['--trust', '--include-root', '--text-ext', '--var', '--var-text', '--vars'];
+const GLOBAL_VALUED = [
+    '--trust', '--include-root', '--text-ext', '--bytes-ext', '--var', '--var-text', '--vars',
+];
 function modelSubAt(argv) {
     for (let i = 0; i < argv.length; i++) {
         if (GLOBAL_VALUED.includes(argv[i])) {
@@ -4992,16 +5027,16 @@ function finish(code) {
 // spelling, so the caller owns the usage error.
 function parseTrustArg(value) {
     if ('system' === value) {
-        return { kind: 'system', textExt: [] };
+        return { kind: 'system', ...NO_EXT };
     }
     if ('none' === value) {
-        return { kind: 'none', textExt: [] };
+        return { kind: 'none', ...NO_EXT };
     }
     if ('root' === value) {
-        return { kind: 'root', textExt: [] };
+        return { kind: 'root', ...NO_EXT };
     }
     if (value.startsWith('root:') && 'root:'.length < value.length) {
-        return { kind: 'root', dir: value.slice('root:'.length), textExt: [] };
+        return { kind: 'root', dir: value.slice('root:'.length), ...NO_EXT };
     }
     return undefined;
 }
@@ -5314,8 +5349,8 @@ function main(argv, servers = SERVERS) {
     // gets the failure in the finding shape every other verb reports.
     let format = 'text';
     const files = [];
-    let trust = { kind: 'system-warn', textExt: [] };
-    let textExt = [];
+    let trust = { kind: 'system-warn', ...NO_EXT };
+    const reads = { textExt: [], bytesExt: [] };
     // The REPL's SESSION protocol (G7 phase 7): one JSON line per
     // answer, so a harness can drive the session. Named --jsonl rather
     // than the design's --json, which would read as the `:json` output
@@ -5463,16 +5498,12 @@ function main(argv, servers = SERVERS) {
                 process.stderr.write('aontu: --include-root needs a directory\n');
                 return finish(2);
             }
-            trust = { kind: 'root', dir, textExt };
+            trust = { kind: 'root', dir, ...NO_EXT };
         }
-        else if ('--text-ext' === arg) {
-            const list = null == args[i + 1] ? undefined : parseTextExt(args[++i]);
-            if (null == list) {
-                process.stderr.write('aontu: --text-ext needs extensions, without dots' +
-                    ' (--text-ext md,sql)\n');
+        else if ('--text-ext' === arg || '--bytes-ext' === arg) {
+            if (!takeExt(arg, args[++i], reads, PROCESS_IO.err)) {
                 return finish(2);
             }
-            textExt = [...textExt, ...list];
         }
         else if (arg.startsWith('-')) {
             process.stderr.write(`aontu: unknown option ${arg} (try --help)\n`);
@@ -5488,7 +5519,10 @@ function main(argv, servers = SERVERS) {
             ' (try --help)\n');
         return finish(2);
     }
-    trust = { ...trust, textExt };
+    if (extClash(reads, PROCESS_IO.err)) {
+        return finish(2);
+    }
+    trust = { ...trust, ...reads };
     const file = files[0];
     if (null != file) {
         const hostVars = hostVarsOf(bindings, (0, node_fs_1.existsSync)(file) ? namesRead([file], trust) : undefined, PROCESS_IO);

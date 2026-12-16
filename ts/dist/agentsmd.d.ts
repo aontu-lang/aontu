@@ -13,6 +13,7 @@ export type AgentsMdOptions = {
     path?: string;
     trust?: TrustOptions;
     textExt?: string[];
+    bytesExt?: string[];
     readByExtension?: boolean;
 };
 export declare function agentsMd(src: string, opts?: AgentsMdOptions): AgentsMdReport;

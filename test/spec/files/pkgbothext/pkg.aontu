@@ -1,0 +1,8 @@
+# A package that names one extension in both lists.
+pkg: {
+  path: "corp.example/both"
+  version: "1.0.0"
+  main: "main.aontu"
+  text_ext: ["md"]
+  bytes_ext: ["md"]
+}

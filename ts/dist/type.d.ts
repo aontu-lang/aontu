@@ -36,6 +36,7 @@ type AontuOptions = {
     explain?: any[];
     trust?: TrustOptions;
     textExt?: string[];
+    bytesExt?: string[];
     exactNumbers?: boolean;
     readByExtension?: boolean;
     hostVars?: HostVars;
