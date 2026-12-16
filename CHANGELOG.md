@@ -8,6 +8,33 @@ each change affects.
 
 ## Unreleased
 
+### A list's template that is a path naming nothing is the schema's error
+
+**Breaking.** #1220, ruling 148, and the list clause of ruling 146
+(#1195). Both engines. A template that is itself a path names its
+target where it's written, so one that names nothing there is the
+schema's error, `no_path`, with no member at all. Both engines read a
+map's template so, and the definition reads a list's the same way. Both
+engines tried a list's only at each element, so with no elements the
+list was `valid`, and with elements the data gave it was `invalid`. Now
+both read it as the map's:
+
+| Document | Data | Both engines before | Now, as the definition |
+|---|---|---|---|
+| `a: [&: .x]` | none | `valid` | error |
+| `a: [&: .x]` | `{"a": [1]}` | `invalid` (`no_path`) | error |
+| `a: [&: .x]`, `x: 1` | none | `valid` | error |
+| `a: [&: ..x]` | none | `valid` | error |
+| `a: [&: $.x]` | none | `valid` | error |
+| `a: [&: ..x]`, `x: 1` | `{"a": [2]}` | `invalid` | the same |
+| `a: [&: {k: .x}]` | none | `valid` | the same |
+
+A relative path in a list's template reads from the template's own
+place, so `.x` in `a: [&: .x]` names `$.a.x`, which a list never holds.
+A path inside the template, as in the last row, is read at each element,
+so with no element it names nothing and is no error. Rows: seven cases
+in `test/spec/def-path.tsv`, from `sp165` on.
+
 ### `view` reaches an anchor through a choice
 
 #1191, ruling 151. Both engines. An option that names a place, `--at`

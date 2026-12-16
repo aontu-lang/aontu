@@ -27,7 +27,10 @@ one that only holds one; an absolute path in a template, beside no
 member, a member the data supplies and one the schema writes; a
 template a path reference copies, read at the copy's members; a spread
 inside a template, at a member the template writes and at one the data
-supplies; and a spread met with a map. -/
+supplies; a spread met with a map; and a list's template that is a
+path, which names its target where it's written, as a map's does (ruling
+148), beside no element, one the data supplies and a key outside the
+list, and a path inside a list's template, which no element reads. -/
 def spreadCases : List (Decls × Val × Data) :=
   let ls (xs : List Val) (s : Val) : Val := .list xs (some s) false
   let host := m [("host", rel 1 ["name"])]
@@ -100,7 +103,14 @@ def spreadCases : List (Decls × Val × Data) :=
     ([], linked host (m [("a", m [])]) [], dm []),
     ([], inCopy, dm [("s", dm [("m", dm [("copy", dm [("a", dm [("name", .str "n"), ("h", .str "z")])])])])]),
     ([("T", bare)], m [("x", int 1), ("a", .alias "T")], dm [("a", dm [("m", j 2)])]),
-    ([("T", bare)], m [("a", .alias "T")], dm [])]
+    ([("T", bare)], m [("a", .alias "T")], dm []),
+    ([], m [("s", ls [] (rel 1 ["x"]))], dm []),
+    ([], m [("s", ls [] (rel 1 ["x"]))], dm [("s", .list [j 1])]),
+    ([], m [("s", ls [] (rel 1 ["x"])), ("x", int 1)], dm []),
+    ([], m [("s", ls [] (rel 2 ["x"])), ("x", int 1)], dm [("s", .list [j 2])]),
+    ([], m [("s", ls [] (rel 2 ["x"]))], dm []),
+    ([], m [("s", ls [] (p ["x"]))], dm []),
+    ([], m [("s", ls [] (m [("k", rel 1 ["x"])]))], dm [])]
 
 theorem spreadCases_checkable : ∀ c ∈ spreadCases,
     (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
