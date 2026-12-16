@@ -135,6 +135,29 @@ export function parseNilIn(v: any): any {
 }
 
 
+// The elided values a declaration wrote, read as vet reads a schema:
+// through its maps and lists, in key order.
+export function elisionsIn(v: any, key: string): any[] {
+  if (true === v?.isNil) {
+    return 'elided_value' === v.why && key === v.declaredAt ? [v] : []
+  }
+  const members: any[] = true === v?.isMap ?
+    Object.keys(v.peg).sort(cmpCodePoint).map((k) => v.peg[k]) :
+    true === v?.isList ? v.peg : []
+  return members.flatMap((m) => elisionsIn(m, key))
+}
+
+// A declaration that lands under a key takes its elisions with it.
+export function landElisions(v: any, from: string, to: string): void {
+  walkVals(v, (n: any) => {
+    if (true === n.isNil && from === n.declaredAt) {
+      n.declaredAt = to
+    }
+    return true
+  }, new Set())
+}
+
+
 export function eachPart(root: any, visit: (v: any) => void): void {
   const seen = new Set<any>()
   const stack: any[] = [root]

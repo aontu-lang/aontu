@@ -693,6 +693,10 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 				ctx.slot = kslot
 				cv = unite(ctx, child, top())
 			}
+			// AN ELIDED VALUE IN A DECLARATION is refused there, used or not.
+			for _, e := range elisionsIn(cv, k) {
+				ctx.adderr(e)
+			}
 		} else if !isTop(spreadCj) && (isAbsent(child) || undecided(child)) {
 			cv = child
 			if !isAbsent(child) {

@@ -2,7 +2,10 @@
 
 package aontu
 
-import "strings"
+import (
+	"sort"
+	"strings"
+)
 
 func walkVals(v Val, visit func(Val) bool, seen map[Val]bool) {
 	if v == nil || seen[v] {
@@ -95,6 +98,42 @@ func trialSchemas(c *ConstraintVal) []Val {
 		return c.pending.args[:1]
 	}
 	return c.settledTrials()
+}
+
+// The elided values a declaration wrote, read as vet reads a schema:
+// through its maps and lists, in key order.
+func elisionsIn(v Val, key string) []*NilVal {
+	var members []Val
+	switch n := v.(type) {
+	case *NilVal:
+		if "elided_value" == n.why && key == n.declaredAt {
+			return []*NilVal{n}
+		}
+		return nil
+	case *MapVal:
+		keys := append([]string(nil), n.keys...)
+		sort.Strings(keys)
+		for _, k := range keys {
+			members = append(members, n.peg[k])
+		}
+	case *ListVal:
+		members = n.peg
+	}
+	var out []*NilVal
+	for _, m := range members {
+		out = append(out, elisionsIn(m, key)...)
+	}
+	return out
+}
+
+// A declaration that lands under a key takes its elisions with it.
+func landElisions(v Val, from, to string) {
+	walkVals(v, func(n Val) bool {
+		if nv, ok := n.(*NilVal); ok && from == nv.declaredAt {
+			nv.declaredAt = to
+		}
+		return true
+	}, map[Val]bool{})
 }
 
 func collectNils(v Val, out *[]*NilVal, seen map[Val]bool) {

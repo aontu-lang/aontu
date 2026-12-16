@@ -11,6 +11,7 @@ declare class NilVal extends Val {
     msg: string;
     attempt?: string;
     details?: Record<string, any>;
+    declaredAt?: string;
     static make: (ctx?: AontuContext, why?: any, av?: Val, bv?: Val, attempt?: string, details?: Record<string, any>) => NilVal;
     constructor(spec?: {
         why?: string;

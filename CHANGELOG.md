@@ -42,6 +42,39 @@ character of the entry. Rows: `load-root-scalar*`,
 `load-ext-txt-member` and `load-pkg-bytes-member*` of
 `test/spec/file.tsv`, and `list-bare-*` of `test/spec/list.tsv`.
 
+### An elided value in a declaration is refused, and a prefix keeps its key
+
+By ruling 141, in both ports. An elided value written in an alias
+declaration is refused there, whether or not anything uses the name:
+`%t =`, `%t = {a:}`, `%t = [,]` and `%t = {&:}` generated `{}` in both.
+Each is now `elided_value` at the declaration's path, or below it where
+a map or list holds the elided value, so `%t = {a:}` is refused at
+`$.%t.a`, framed where the value was due, and in the file that wrote it
+when a loaded file declares the name, whether the file loads at the
+root, under a key, in a template or through a destructuring import. A
+used one is refused at the declaration, where `%t =, y: %t` was refused
+at `$.y`, and a declaration is not refused for an elided value written
+in another: `%t = %u, %u =` is refused at `$.%u` alone. So
+`"%t": 1, %t =` and `%t =, "%t": 1`, which the entry below keeps at
+`{"%t":1}`, are refused. A declaration after a key's colon is read as
+one in a list element is, and its value keeps the key's path. `a: %t =`
+was `path_cycle` at `$.%t`, framed at the name, in both; it is
+`elided_value` at `$.a`, framed where its value was due, used or not,
+where a use made Go refuse it at `$.a` framed at the name and left
+TypeScript at `path_cycle`. A refusal inside such a value is framed at
+the value: `a: %t = $.zz` frames its `no_path` at the `$.zz`, where
+TypeScript framed the name. `vet` reports a schema's elided values as
+evaluation refuses them: `a: %t =` at `$.a`, where TypeScript reported
+`path_cycle` and Go `parse_unknown`, both at `$.%t`, and `a: [%t =]` at
+`$.a.0`, where both reported `$.%t`. Rows: `alias-declaration-elided*`,
+`alias-declaration-names-elided-key`, `alias-value-position-elided*`,
+`alias-value-position-path-frame`, `alias-value-position-relative*`,
+`alias-vet-elided-*` and `alias-quoted-key-*-elided-declaration-frame`
+of `test/spec/alias.tsv`, with three loaded documents in
+`test/spec/files`. Two stored rows move from `{"%t":1}` to
+`elided_value`: `alias-quoted-key-beside-elided-declaration` and
+`alias-quoted-key-after-elided-declaration`.
+
 ### Elided keys, element declarations and error frames answer alike
 
 By ruling 139 of the language refinement plan, in both ports. A key

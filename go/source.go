@@ -862,6 +862,7 @@ func landNames(root Val) {
 			}
 			eachRef(body, append(cp(l.at), k), placeRootPath)
 			setPaths(body, []string{to})
+			landElisions(body, k, to)
 			if prev, seen := home.peg[to]; seen {
 				home.set(to, mergeVals(prev, body))
 			} else {

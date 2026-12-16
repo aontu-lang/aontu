@@ -1,0 +1,4 @@
+# A loaded document that leaves out the value a declaration prefixes,
+# for a row that frames the elision here.
+c: 3
+a: %t =
