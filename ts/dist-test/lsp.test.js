@@ -242,6 +242,8 @@ const lsp_server_1 = require("../dist/lsp-server");
                 ['conf.aontu', 'c: 3\nq: 1 & 2\n'],
                 ['elided.aontu', 'c: 3\na:\n'],
                 ['punct.aontu', 'c: 3\nq: x=y\n'],
+                ['key.aontu', 'c: 3\nx=y: 1\n'],
+                ['reserved.aontu', 'c: 3\n"\\u0000aontu_x": 1\n'],
                 ['unknown.aontu', 'c: 3\nq: $x\n'],
                 ['one.aontu', 'c: 3\nq: 1\n'],
                 ['data.json', '{"q": 2}'],
@@ -267,6 +269,9 @@ const lsp_server_1 = require("../dist/lsp-server");
                 ['b: 1\n@"./elided.aontu"', 1, 0, 'elided_value',
                     './elided.aontu:3:1: Cannot resolve value'],
                 ['b: 1\n@"./punct.aontu"', 1, 0, 'bare_punct', './punct.aontu:2:5: Cannot resolve value'],
+                ['b: 1\n@"./key.aontu"', 1, 0, 'bare_punct', './key.aontu:2:2: Cannot resolve value'],
+                ['b: 1\n@"./reserved.aontu"', 1, 0, 'reserved_key',
+                    './reserved.aontu:2:1: Cannot resolve value'],
                 // Two deep: the innermost file, at the include here.
                 ['v: @"./sub/b.aontu"', 0, 3, 'scalar_value', './sub/c.aontu:2:8: ' + conflict],
                 ['b: 1\n@"./sub/b.aontu"', 1, 0, 'scalar_value', './sub/c.aontu:2:8: ' + conflict],
