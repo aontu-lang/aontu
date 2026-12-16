@@ -64,11 +64,9 @@ abstract class JunctionVal extends FeatureVal {
   junctionText(text: Map<Val, string>): string {
     // A pending link beside a template has no text of its own.
     const parts = (this.peg as Val[]).map((v: Val): [number, string] => {
-      if (!v.isJunction) {
-        return [v.cjo, canonRiders(v)]
-      }
-      const s = riderText(text.get(v)!, v)
-      return [v.cjo, Array.isArray(v.peg) && 1 < v.peg.length ? '(' + s + ')' : s]
+      const s = v.isJunction ? riderText(text.get(v)!, v) : canonRiders(v)
+      return [v.cjo, v.isJunction && Array.isArray(v.peg) && 1 < v.peg.length ?
+        '(' + s + ')' : s]
     }).filter((p) => '' !== p[1])
     // A meet is one value whatever order its terms were met in, so terms
     // of one rank are written in code-point order.
