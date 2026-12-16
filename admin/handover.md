@@ -73,8 +73,9 @@ file operand read by its extension is done; the pins, the output flag,
    *scalar*. Whether those two words stay is open.
 5. **Whether to file findings 1 to 21, 33 to 36 and 46 to 48 below**,
    22 to 32, 37 to 59 and 63 to 86 being ruled, 61, 62, 87 and 88
-   fixed, and 60 and 85 being fixed, and the questions in the last section, each settled
-   conservatively in the building and each the maintainer's to change.
+   fixed, and 60 and 85 being fixed; and the questions in the last
+   section, each settled conservatively in the building and each the
+   maintainer's to change.
 
 ## Found and not filed
 
