@@ -15,6 +15,7 @@ const Val_1 = require("./Val");
 const PlaceVal_1 = require("./PlaceVal");
 const PlusOpVal_1 = require("./PlusOpVal");
 const members_1 = require("./members");
+const walk_1 = require("../walk");
 function isRefusal(x) {
     return 'string' === typeof x.code;
 }
@@ -174,7 +175,7 @@ function unpref(v) {
 // substitutions is never needlessly rebuilt -- the identity test
 // `fillPlace` already relies on.
 function bindNode(v, node, ctx, fail) {
-    if (true === v?.isRef && true !== v.absolute && undefined === v.froot) {
+    if (nodeRef(v)) {
         const found = nodeField(v, node);
         if (undefined === found) {
             fail.ref = undefined === fail.ref ? v.canon : fail.ref;
@@ -222,6 +223,20 @@ function bindNode(v, node, ctx, fail) {
         return changed ? (0, PlaceVal_1.rebuild)(v, out, ctx) : v;
     }
     return v;
+}
+const nodeRef = (v) => true === v?.isRef && true !== v.absolute && undefined === v.froot;
+// A relative path a body writes as a spread, which the binding leaves to the node, names no place (ruling 146).
+function markUnbound(piece) {
+    (0, walk_1.walkVals)(piece, (v) => {
+        if (nodeRef(v.spread?.cj)) {
+            v.spread.cj.unbound = true;
+        }
+        if ((0, PlaceVal_1.boundArgStart)(v) < v.peg?.length) {
+            markUnbound(v.peg[0]);
+            return false;
+        }
+        return true;
+    }, new Set());
 }
 function nodeField(ref, node) {
     let cur = node;
@@ -424,6 +439,7 @@ class EmitFuncVal extends FuncBaseVal_1.FuncBaseVal {
             if (undefined !== fail.ref) {
                 return;
             }
+            markUnbound(piece);
             piece = settleSpliced(elctx, piece, this.path);
             if (!piece.done) {
                 piece = (0, unify_1.unite)(elctx, piece, (0, top_1.top)(), 'emit');

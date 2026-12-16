@@ -249,7 +249,7 @@ func cycleTermsAt(roots []*MapVal, path []string) []Val {
 		at = append(at, m)
 	}
 	for _, step := range path {
-		next := []Val{}
+		next, spreads := []Val{}, []Val{}
 		for _, t := range at {
 			for _, v := range cycleUnwrap(t) {
 				switch n := v.(type) {
@@ -257,18 +257,31 @@ func cycleTermsAt(roots []*MapVal, path []string) []Val {
 					if w, ok := n.peg[step]; ok {
 						next = append(next, w)
 					}
+					spreads = cycleSpread(n.spread, spreads)
 				case *ListVal:
 					if indexStepRe.MatchString(step) {
 						if i, err := strconv.Atoi(step); nil == err && i < len(n.peg) {
 							next = append(next, n.peg[i])
 						}
 					}
+					spreads = cycleSpread(n.spread, spreads)
 				}
 			}
+		}
+		// A spread that is a path or a name meets each member there is (ruling 146).
+		if 0 < len(next) {
+			next = append(next, spreads...)
 		}
 		at = next
 	}
 	return at
+}
+
+func cycleSpread(spread Val, out []Val) []Val {
+	if r, ok := spread.(*RefVal); ok {
+		return append(out, r)
+	}
+	return out
 }
 
 func cycleUnwrap(v Val) []Val {

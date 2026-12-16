@@ -336,7 +336,8 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		// destination, and each clone's residual must start where the
 		// level it came from left off (BUGS.md §57).
 		out := &RefVal{absolute: n.absolute, prefix: n.prefix, hideFound: n.hideFound, copyFound: n.copyFound,
-			expansion: n.expansion, rxc: n.rxc, quoted: n.quoted, global: n.global, filed: n.filed, fileDepth: n.fileDepth}
+			expansion: n.expansion, rxc: n.rxc, quoted: n.quoted, global: n.global, filed: n.filed, fileDepth: n.fileDepth,
+			unbound: n.unbound}
 		out.dc = n.dc
 		out.site.sp = n.site.sp
 		// A `&`-spelt path (rootPaths) overlaid on an instance's drops the marker the instance has no segment for.

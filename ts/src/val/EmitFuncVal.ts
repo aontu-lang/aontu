@@ -24,6 +24,7 @@ import type { EmitOrigin } from './Val'
 import { boundArgStart, fillPlace, rebuild } from './PlaceVal'
 import { plusText } from './PlusOpVal'
 import { bagMembers } from './members'
+import { walkVals } from '../walk'
 
 
 type Template = {
@@ -246,7 +247,7 @@ type Fail = { ref?: string, code?: string, details?: Record<string, string> }
 // substitutions is never needlessly rebuilt -- the identity test
 // `fillPlace` already relies on.
 function bindNode(v: any, node: Val, ctx: AontuContext, fail: Fail): Val {
-  if (true === v?.isRef && true !== v.absolute && undefined === v.froot) {
+  if (nodeRef(v)) {
     const found = nodeField(v, node)
     if (undefined === found) {
       fail.ref = undefined === fail.ref ? v.canon : fail.ref
@@ -298,6 +299,24 @@ function bindNode(v: any, node: Val, ctx: AontuContext, fail: Fail): Val {
   }
 
   return v
+}
+
+
+const nodeRef = (v: any): boolean => true === v?.isRef && true !== v.absolute && undefined === v.froot
+
+
+// A relative path a body writes as a spread, which the binding leaves to the node, names no place (ruling 146).
+function markUnbound(piece: Val): void {
+  walkVals(piece, (v: any) => {
+    if (nodeRef(v.spread?.cj)) {
+      v.spread.cj.unbound = true
+    }
+    if (boundArgStart(v) < v.peg?.length) {
+      markUnbound(v.peg[0])
+      return false
+    }
+    return true
+  }, new Set())
 }
 
 
@@ -543,6 +562,7 @@ class EmitFuncVal extends FuncBaseVal {
       if (undefined !== fail.ref) {
         return
       }
+      markUnbound(piece)
 
       piece = settleSpliced(elctx, piece, this.path)
       if (!piece.done) {

@@ -129,7 +129,7 @@ class ListVal extends BagVal_1.BagVal {
             let spread_cj = (0, ConjunctVal_1.unmarkedTemplate)(out.spread.cj || TOP, ctx);
             // A template's path names its target where the template stands, as a map's does (ruling 148).
             if (spread_cj.isRef && spread_cj.find) {
-                spread_cj.find(ctx, true);
+                (0, Val_1.spreadWaits)(ctx, spread_cj, undefined === spread_cj.find(ctx, true));
             }
             if (fixed) {
                 out.spread.cj = undefined;

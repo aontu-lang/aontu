@@ -653,13 +653,41 @@ export function pendingMarkWrapper(v: any): boolean {
 }
 
 
+const untakenKey = (at: any[], to?: any[]): string =>
+  at.join('\u0000') + '\u0000\u0000' + (to ?? ['\u0000']).join('\u0000')
+
+
+// One record to a path and its place, whichever match holds it.
+function noteUntaken(untaken: Map<string, any>, ref: any, at: any[]): void {
+  const to = ref.plainRefPath(at)
+  // A path of written steps that has no place climbs off the top, and names nothing.
+  if (undefined !== to || ref.peg.every((p: any) => 'string' === typeof p)) {
+    untaken.set(untakenKey(at, to), { ref, to, at })
+  }
+}
+
+
+// A spread that is a path, read before its place settles, is read again once the tree does (ruling 146).
+function spreadWaits(ctx: any, ref: any, waits: boolean): void {
+  const untaken: Map<string, any> | undefined = ctx.untaken
+  if (undefined !== untaken) {
+    if (waits) {
+      noteUntaken(untaken, ref, ref.path)
+    }
+    else {
+      untaken.delete(untakenKey(ref.path, ref.plainRefPath(ref.path)))
+    }
+  }
+}
+
+
 function empty(o: any) {
   return (
     (Array.isArray(o) && 0 === o.length)
     || (null != o && 'object' === typeof o && 0 === Object.keys(o).length)
     || false
   )
-} /* node:coverage ignore next 19 */
+} /* node:coverage ignore next 21 */
 
 
 export type {
@@ -677,5 +705,7 @@ export {
   EMPTY_ERR,
   empty,
   landing,
+  noteUntaken,
   repathInstance,
+  spreadWaits,
 }

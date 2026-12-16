@@ -439,24 +439,45 @@ func matchResults(args []Val) []int {
 	return results
 }
 
-// One record to a path and its place, whichever match holds it.
-func noteUntaken(ctx *Ctx, r *RefVal) {
-	to, key := r.plainRefPath(), "\x00"
+func untakenKey(r *RefVal, to []string) string {
+	key := "\x00"
 	if nil != to {
 		key = strings.Join(to, "\x00")
 	}
+	return strings.Join(r.path, "\x00") + "\x00\x00" + key
+}
+
+// One record to a path and its place, whichever match holds it.
+func noteUntaken(ctx *Ctx, r *RefVal) {
+	to := r.plainRefPath()
 	// A path of written steps that has no place climbs off the top, and names nothing.
 	if nil != to || r.written() {
-		ctx.untaken[strings.Join(r.path, "\x00")+"\x00\x00"+key] = untakenRef{r, to}
+		ctx.untaken[untakenKey(r, to)] = untakenRef{r, to}
 	}
 }
 
-// The paths of the results not taken still have to name something once the document settles (ruling 107).
+// A spread that is a path, read before its place settles, is read again once the tree does (ruling 146).
+func spreadWaits(ctx *Ctx, r *RefVal, waits bool) {
+	if nil != ctx.untaken {
+		if waits {
+			noteUntaken(ctx, r)
+		} else {
+			delete(ctx.untaken, untakenKey(r, r.plainRefPath()))
+		}
+	}
+}
+
+// The paths of the results not taken still have to name something once the document settles (ruling 107), but not a
+// spread an emit leaves to its node, which nothing reads there (ruling 146).
 func matchTaking(ctx *Ctx, args []Val, base []string, taken int) Val {
 	if nil != ctx.untaken {
 		for _, ri := range matchResults(args) {
 			if ri != taken {
-				strictRefs(instanceClone(args[ri], base), func(r *RefVal) { noteUntaken(ctx, r) }, false, false, nil)
+				strictRefs(instanceClone(args[ri], base), func(r *RefVal) {
+					if !r.unbound {
+						noteUntaken(ctx, r)
+					}
+				}, false, false, nil)
 			}
 		}
 	}
@@ -1027,6 +1048,30 @@ func bindNode(v Val, node Val, fail *string) Val {
 	return v //coverage:ignore hasNodeRef true implies a case above
 }
 
+// A relative path a body writes as a spread, which the binding leaves to the node, names no place (ruling 146).
+func markUnbound(piece Val) {
+	walkVals(piece, func(v Val) bool {
+		switch n := v.(type) {
+		case *MapVal:
+			unboundSpread(n.spread)
+		case *ListVal:
+			unboundSpread(n.spread)
+		case *FuncVal:
+			if boundArgStart(n) < len(n.peg) {
+				markUnbound(n.peg[0])
+				return false
+			}
+		}
+		return true
+	}, map[Val]bool{})
+}
+
+func unboundSpread(spread Val) {
+	if r, ok := spread.(*RefVal); ok && !r.absolute && !r.filed {
+		r.unbound = true
+	}
+}
+
 func bindNodeEach(vals []Val, node Val, fail *string) []Val {
 	return bindNodeArgs(vals, node, fail, len(vals))
 }
@@ -1201,6 +1246,7 @@ func emitInstantiate(ctx *Ctx, base []string, node Val, tmpl emitTemplate,
 		if "" != *fail {
 			return out, nil
 		}
+		markUnbound(piece)
 
 		piece = settleSpliced(ctx, piece, base, islot)
 		if piece.Dc() != DONE {

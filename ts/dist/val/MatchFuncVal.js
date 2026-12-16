@@ -11,6 +11,7 @@ const FuncBaseVal_1 = require("./FuncBaseVal");
 const ConstraintVal_1 = require("./ConstraintVal");
 const subsume_1 = require("../subsume");
 const admission_1 = require("./admission");
+const Val_1 = require("./Val");
 function effectiveScrutinee(v) {
     let out = v;
     if (true === out?.isDisjunct && Array.isArray(out.peg)) {
@@ -57,14 +58,6 @@ function outputOf(v, own, ctx) {
     out.optionalKeys = out.optionalKeys.filter((k) => undefined !== peg[k]);
     return out;
 }
-// One record to a path and its place, whichever match holds it.
-function noteUntaken(untaken, ref, at) {
-    const to = ref.plainRefPath(at);
-    // A path of written steps that has no place climbs off the top, and names nothing.
-    if (undefined !== to || ref.peg.every((p) => 'string' === typeof p)) {
-        untaken.set(at.join('\u0000') + '\u0000\u0000' + (to ?? ['\u0000']).join('\u0000'), { ref, to, at });
-    }
-}
 // Once the tree settles, a path that waits on a match the schema leaves to the data, or on a `+` (ruling 147), and
 // each path such a match holds, read where the match stands, is held to what the place supplies (ruling 124). A match
 // whose scrutinee or a pattern reads the match's own place is the data's to settle, its results with it.
@@ -73,13 +66,13 @@ function heldToMatch(ctx, res) {
     (0, PrefVal_1.strictRefs)(res, (ref, at) => {
         const to = ref.plainRefPath(at);
         if (undefined !== to && (0, PrefVal_1.awaitedAt)(res, to)) {
-            noteUntaken(untaken, ref, at);
+            (0, Val_1.noteUntaken)(untaken, ref, at);
         }
     }, undefined, false, false, (match, tmpl) => {
         const last = match.peg.length - (match.hasDefault() ? 1 : 0);
         const own = (arg, i) => (0 === i || (1 === i % 2 && i < last)) && (0, ConstraintVal_1.readsPlace)(arg, match.path);
         if (!match.peg.some(own)) {
-            (0, PrefVal_1.strictRefs)((0, PrefVal_1.placed)(match, ctx, match.path), (ref, at) => noteUntaken(untaken, ref, at), undefined, false, tmpl);
+            (0, PrefVal_1.strictRefs)((0, PrefVal_1.placed)(match, ctx, match.path), (ref, at) => (0, Val_1.noteUntaken)(untaken, ref, at), undefined, false, tmpl);
         }
     });
 }
@@ -143,7 +136,8 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
         }
         return true;
     }
-    // The paths of the results not taken still have to name something once the document settles (ruling 107).
+    // The paths of the results not taken still have to name something once the document settles (ruling 107), but not a
+    // spread an emit leaves to its node, which nothing reads there (ruling 146).
     taking(ctx, args, taken) {
         const untaken = ctx.untaken;
         if (undefined !== untaken) {
@@ -153,7 +147,7 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
                 results.push(ri);
             }
             for (const ri of results.filter((ri) => ri !== taken)) {
-                (0, PrefVal_1.strictRefs)((0, PrefVal_1.placed)(args[ri], ctx), (ref, at) => noteUntaken(untaken, ref, at));
+                (0, PrefVal_1.strictRefs)((0, PrefVal_1.placed)(args[ri], ctx), (ref, at) => true === ref.unbound || (0, Val_1.noteUntaken)(untaken, ref, at));
             }
         }
         return (0, PrefVal_1.placed)(args[taken], ctx);
