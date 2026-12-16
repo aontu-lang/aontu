@@ -10,14 +10,15 @@ each change affects.
 
 ### Includes of a value that is no map, and lists without brackets, answer alike
 
-By ruling 143, in both ports. A list without brackets in an included
-file, such as `foo = 1` loaded by `v: @"./f.aontu"`, crashed TypeScript
-with `Cannot read properties of undefined`, and loads as the list under
-its key in both: `foo = 1` there is refused as `bare_punct` at `$.v.1`,
-as Go refused it. An include without a key meets the map that holds it,
-so one whose value is no map is refused as `map` in both: a file holding
-a scalar or a list, a text include and a bytes include. Go dropped such
-a value and generated the map without it, as TypeScript dropped a list
+By ruling 143 of the language refinement plan, in both ports. A list
+without brackets in an included file, such as `foo = 1` loaded by
+`v: @"./f.aontu"`, crashed TypeScript with
+`Cannot read properties of undefined`, and loads as the list under its
+key in both: `foo = 1` there is refused as `bare_punct` at `$.v.1`, as
+Go refused it. An include without a key meets the map that holds it, so
+one whose value is no map is refused as `map` in both: a file holding a
+scalar or a list, a text include and a bytes include. Go dropped such a
+value and generated the map without it, as TypeScript dropped a list
 written without brackets, and Go refused a data file holding a scalar
 but printed `nil` for it under `-c`, with exit 0. Go also dropped a
 conjunct of maps loaded that way, which both now fold in. A list without
