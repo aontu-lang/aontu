@@ -932,7 +932,7 @@ help isolate the syntax error.`,
             const fname = true === terms[0]?.isPathKind ? 'path' :
                 true === terms[0]?.isScalarKind ? (0, scalartype_1.scalarType)(terms[0].peg)?.name ?? terms[0] : terms[0];
             if ('' !== fname) {
-                val = buildCall(r, ctx, fname, terms.slice(1));
+                val = buildCall(r, ctx, fname, terms.slice(1).map(unmarked));
             }
             // `a:()` — grouping parens with nothing inside.
             if (null == val)
@@ -948,7 +948,7 @@ help isolate the syntax error.`,
             // straight through: `(([]%))` yielded a raw array, and addsite went
             // on to write a site onto it, throwing a TypeError that escaped the
             // unifier entirely ("Cannot set properties of undefined").
-            const grouped = rawToVal(val);
+            const grouped = Array.isArray(val) ? bareList(val, r.k.path) : rawToVal(val);
             const out = writtenElsewhere(grouped, ctx) ? grouped : addsite(grouped, r, ctx);
             // A later argument was pathed as an element of the argument list,
             // so a reference in it read from the wrong place. One that is
@@ -1133,7 +1133,8 @@ help isolate the syntax error.`,
             }
             const here = ctx.meta.multisource && ctx.meta.multisource.path;
             if (null != valnode && 'object' === typeof valnode && valnode.site) {
-                if (!writtenElsewhere(valnode, ctx) && !dueSited.has(valnode)) {
+                if (!writtenElsewhere(valnode, ctx) && !dueSited.has(valnode) &&
+                    !UNPLACED.has(valnode)) {
                     siteAt(valnode, tokenSite(r.o0));
                     valnode.site.url = here;
                 }
@@ -1379,7 +1380,7 @@ help isolate the syntax error.`,
                 [...(deferred ?? []), ...reservedRefusals] : deferred;
             if (merge) {
                 let mop = { ...mo };
-                let mopv = new MapVal_1.MapVal({ peg: mop });
+                let mopv = addsite(new MapVal_1.MapVal({ peg: mop }), r, ctx);
                 mopv.optionalKeys = optionalKeys;
                 mopv.aliasKeys = aliasKeys;
                 mopv.exportKeys = exportKeys;
@@ -1410,9 +1411,21 @@ help isolate the syntax error.`,
             .bc((r, ctx) => {
             const optionalKeys = r.u.aontu_optional_keys ?? [];
             let ao = r.node;
+            // A LIST WITHOUT BRACKETS is the array its first value's rule
+            // holds, which the parse answers, so bareList makes it a list.
+            const bare = true === r.prev?.u?.implist && ao === r.prev.node;
             const sp = ao[type_1.SPREAD];
             if (sp && sp.v.some((sv) => null == sv)) {
                 r.node = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), r, ctx), sp.due);
+                if (bare && 0 === r.d) {
+                    r.prev.node = r.node;
+                }
+                return undefined;
+            }
+            if (bare) {
+                if (null != sp) {
+                    ao.push([SPREAD_MARK, ...sp.v]);
+                }
                 return undefined;
             }
             for (let i = 0; i < ao.length; i++) {
@@ -1664,7 +1677,11 @@ help isolate the syntax error.`,
         })
             .bc((rule, ctx) => {
             // TRAVERSE PARENTS TO GET PATH
-            if (rule.u.spread && !rule.u.pair) {
+            // A list without brackets that an expression opens skips the list rule.
+            if (rule.u.spread && !rule.u.pair && 'list' !== rule.parent.name) {
+                rule.node.push([SPREAD_MARK, rule.child.node]);
+            }
+            else if (rule.u.spread && !rule.u.pair) {
                 rule.node[type_1.SPREAD] =
                     (rule.node[type_1.SPREAD] || { o: rule.o0.src, v: [] });
                 rule.node[type_1.SPREAD].v.push(rule.child.node);
@@ -1794,6 +1811,25 @@ function rebasePaths(v, cut, base, seen) {
         null != peg && 'object' === typeof peg ? Object.values(peg) : [];
     kids.forEach((c) => rebasePaths(c, cut, base, seen));
     rebasePaths(v.spread?.cj, cut, base, seen);
+}
+// An expression's evaluation copies a list without brackets element by
+// element, so the list carries its spread as an element, headed so.
+const SPREAD_MARK = {};
+function isSpreadMark(e) {
+    return Array.isArray(e) && SPREAD_MARK === e[0];
+}
+function unmarked(t) {
+    return Array.isArray(t) ? t.filter((e) => !isSpreadMark(e)) : t;
+}
+// A list without brackets has no position, and keeps none where it loads.
+const UNPLACED = new WeakSet();
+// The parser pathed each element of a list without brackets one place
+// early, and left an elided one empty.
+function bareList(els, path) {
+    const list = rawToVal(els.map((el) => null == el ? new NilVal_1.NilVal({ why: 'elided_value' }) : el));
+    const seen = new Set();
+    list.peg.forEach((el, i) => rebasePaths(el, el.path.length, [...path, i], seen));
+    return list;
 }
 function extensionMsg(path, ext) {
     const which = '' === ext ? 'no extension' : 'extension: .' + ext;
@@ -2093,6 +2129,10 @@ function includeProcessors(textExt, bytesExt) {
     };
     const source = reading((res, ...rest) => {
         const out = parse(res, ...rest);
+        if (Array.isArray(res.val)) {
+            res.val = bareList(res.val, rest[1].k.path);
+            UNPLACED.add(res.val);
+        }
         fileDepths(res.val);
         for (const m of declaringMaps(res.val)) {
             FILE_ROOTS.add(m);
@@ -2530,7 +2570,13 @@ function rawToVal(n) {
         return n;
     }
     if (Array.isArray(n)) {
-        return new ListVal_1.ListVal({ peg: n.map(rawToVal) });
+        const marks = n.filter(isSpreadMark);
+        const peg = n.filter((e) => !isSpreadMark(e)).map(rawToVal);
+        const spread = marks.flatMap((m) => m.slice(1)).filter((v) => null != v);
+        if (0 < spread.length) {
+            peg[type_1.SPREAD] = { o: '&', v: spread.map(rawToVal) };
+        }
+        return new ListVal_1.ListVal({ peg });
     }
     if (null == n) {
         return new NullVal_1.NullVal({ peg: null });
@@ -2616,12 +2662,8 @@ class Lang {
         try {
             val = undefined === format ? this.jsonic(src, jm) :
                 sitedAt(rawToVal(DATA_READERS[format](src, path)), path);
-            // An implicit top-level list (`a b`, `1,2`) is built by the core
-            // jsonic grammar without passing through the aontu val/list rules,
-            // so the root (and its elements) arrive as raw JS values. Convert
-            // them the same way the Go port's asVal post-walk does.
-            if (null != val && true !== val.isVal) {
-                val = rawToVal(val);
+            if (Array.isArray(val)) {
+                val = bareList(val, []);
             }
             val = rootPaths(val);
         }

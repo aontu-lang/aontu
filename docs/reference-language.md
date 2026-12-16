@@ -640,6 +640,12 @@ A list is an ordered sequence.
   below). A list holds a position only for an element that stands: one
   that `hide()` or `type()` marks, or one that is absence, holds none,
   so `[1, hide(2), 3]` is `[1, 3]` for the meet as for the output.
+- **Without brackets:** at the top of a document, inside parentheses,
+  and in a file that an include reads, `1, 2, &: number` is the list
+  `[1, 2, &: number]`. Its spread holds every element, and an elided
+  element is refused, as in the written list. Each element stands at
+  its own index, so the relative path in `1, {a: 1, b: .a}` reads the
+  element's own `a`.
 
 The pair form reads naturally for ordered records:
 
@@ -8125,6 +8131,11 @@ the filesystem, then package resolution (see
 [API reference](reference-api.md#aontuoptions)). A conflict between a loaded
 value and a local one is a normal unification
 error.
+
+**An include without a key meets the map that holds it**, so what it
+loads there must be a map. A file whose value is a scalar or a list is
+refused as [`map`](reference-errors.md#class-conflict), as `{b: 1} & 1`
+is. A text include and a bytes include are refused there the same way.
 
 In the definition, a document declares each source it can load as a
 term, under `@` and the source's name, which no document can write:
