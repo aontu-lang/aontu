@@ -169,6 +169,13 @@ vet-at-bare-path	vet	services:{auth:{port:integer}}	auth:{port:"x"}	{"findings":
 vet-at-list-index	vet	a:[{p:integer}]	p:"x"	{"findings":[{"class":"conflict","code":"no_scalar_unify","path":"$.a.0.p","pointer":"/a/0/p","severity":"error","sites":[{"col":3,"file":"data","len":3,"role":"data","row":1,"src":"\\"x\\"","value":"\\"x\\""},{"col":7,"file":"schema","len":7,"role":"schema","row":1,"src":"integer","value":"integer"}]}],"opts":{"at":"$.a.0"},"truncated":false,"verdict":"invalid"}
 vet-at-missing	vet	a:{b:1}	x:1	{"findings":[{"class":"reference","code":"no_path","path":"$.nope","pointer":"/nope","severity":"error","sites":[]}],"opts":{"at":"$.nope"},"truncated":false,"verdict":"error"}
 vet-at-through-scalar	vet	a:1	x:1	{"findings":[{"class":"reference","code":"no_path","path":"$.a.b","pointer":"/a/b","severity":"error","sites":[]}],"opts":{"at":"$.a.b"},"truncated":false,"verdict":"error"}
+# An empty anchor is no anchor, as with no `--at` and as `jsonschema --at ''`
+# reads it (ruling 150): a path then reads the value the data gives at its
+# target, where `--at '$'` anchors at the root and reads what the schema
+# declares there.
+vet-at-empty-is-no-anchor	vet	t: {x: number}\na: $.t	{"a":{"x":1},"t":{"x":2}}	{"findings":[{"class":"conflict","code":"scalar_value","path":"$.a.x","pointer":"/a/x","severity":"error","sites":[{"col":23,"file":"data","len":1,"role":"data","row":1,"src":"2","value":"2"},{"col":11,"file":"data","len":1,"role":"data","row":1,"src":"1","value":"1"}]}],"opts":{"at":""},"truncated":false,"verdict":"invalid"}
+vet-at-root-reads-the-schema	vet	t: {x: number}\na: $.t	{"a":{"x":1},"t":{"x":2}}	{"findings":[],"opts":{"at":"$"},"truncated":false,"verdict":"valid"}
+vet-no-anchor-reads-the-data	vet	t: {x: number}\na: $.t	{"a":{"x":1},"t":{"x":2}}	{"findings":[{"class":"conflict","code":"scalar_value","path":"$.a.x","pointer":"/a/x","severity":"error","sites":[{"col":23,"file":"data","len":1,"role":"data","row":1,"src":"2","value":"2"},{"col":11,"file":"data","len":1,"role":"data","row":1,"src":"1","value":"1"}]}],"truncated":false,"verdict":"invalid"}
 # `--closed` on a LIST schema, unanchored: the flag seals the anchor
 # whatever kind of bag it is, so a surplus ELEMENT is refused the way a
 # surplus key is. (The anchored list case is vet-at-list-index above.)

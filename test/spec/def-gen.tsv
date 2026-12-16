@@ -552,7 +552,7 @@ sg5	gens	v: *(semver("1.0.0")) | (semver)	{"v":"1.0.0"}
 sg6	gens	v: {"a": semver("1.0.0"), "b": semver("2.0.0")}	{"v":{"a":"1.0.0","b":"2.0.0"}}
 sg7	gens	v: [semver("1.0.0"), semver("18446744073709551616.0.0")]	{"v":["1.0.0","18446744073709551616.0.0"]}
 # A value of `date`, `time`, `datetime` or `duration` generates its
-# canonical text as a JSON string (decision 139), alone, met with its kind
+# canonical text as a JSON string (decision 152), alone, met with its kind
 # or a bound, as a default and in a map and a list, in rows tg0 on.
 tg0	gens	v: date("2024-02-29")	{"v":"2024-02-29"}
 tg1	gens	v: time("23:30:00Z")	{"v":"23:30:00Z"}

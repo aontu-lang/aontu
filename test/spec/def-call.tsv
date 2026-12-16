@@ -5234,7 +5234,7 @@ st63	verdict	v: {"x": sort([semver("1.0.0"), "1.0.0"])}	v: {}	{"verdict":"error"
 st64	verdict	v: {"x": sort([semver("1.0.0"), "1.0.0"])}	v: {}	{"verdict":"error","opts":{"noFill":true}}
 st65	verdict	v: {"x": sort([semver("1.0.0"), "1.0.0"])}	v: {}	{"verdict":"error","opts":{"partial":true}}
 # The calls `date(s)`, `time(s)`, `datetime(s)` and `duration(s)` follow in
-# rows tc0 on (decision 139): each canonical text, a time and a datetime in
+# rows tc0 on (decision 152): each canonical text, a time and a datetime in
 # UTC and a duration as its months and seconds, and each refusal.
 tc0	verdict	v: date("2024-02-29")	v: date("2024-02-29")	{"verdict":"valid"}
 tc1	verdict	v: date("2024-02-29")	v: date("2024-02-29")	{"verdict":"valid","opts":{"noFill":true}}

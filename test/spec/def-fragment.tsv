@@ -14839,7 +14839,7 @@ st108	verdict	v: {"x": (min(semver("1.0.0"))) & (semver)}	v: {}	{"verdict":"inco
 st109	verdict	v: {"x": (min(semver("1.0.0"))) & (semver)}	v: {}	{"verdict":"incomplete","opts":{"noFill":true}}
 st110	verdict	v: {"x": (min(semver("1.0.0"))) & (semver)}	v: {}	{"verdict":"valid","opts":{"partial":true}}
 # The kinds `date`, `time`, `datetime` and `duration` and their values met
-# with the other kinds follow in rows tk0 on (decision 139), each a conflict
+# with the other kinds follow in rows tk0 on (decision 152), each a conflict
 # but with itself, its kind and `any`, then the formats of their grammars
 # against strings and values, and a value against `len`, a string bound
 # and `string & empty()`, which read no text of it, each case in the three

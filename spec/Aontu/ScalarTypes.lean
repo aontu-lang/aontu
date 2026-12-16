@@ -695,7 +695,7 @@ theorem ScalarType.ofGrammar?_eq {s : String} {t : ScalarType}
 
 /-! ## The duration order
 
-The lemma of decision 140 on texts: a duration is at or below another in
+The lemma of decision 153 on texts: a duration is at or below another in
 `duration`'s order on values exactly where it is no longer from any day
 of any month, its months added first and then its seconds; the first of
 each month suffices (`Calendar.placedV_mean_iff_all`). Two durations

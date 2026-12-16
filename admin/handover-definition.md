@@ -341,6 +341,28 @@ went otherwise than recommended. All five are built.
 | #1173, the arguments rulings 113 and 120 don't name: a bound, `sort`'s key and direction, a `pack` key, a component's file name and `len` | by value: each reads a term whose arms all hold one value as that value, a lone default among them | both engines and the definition: built, each engine through the reading `+` gives an operand (`operandOf`, `unpref`) for every argument a call computes with or checks against, the schemas of `must`, `nof`, `when`, `contains`, and `rest` left as written, and the definition through `Val.operand` and `Val.text?` where it reads a bound, `sort`'s and `pick`'s projector, `sort`'s direction, a key of `at`, `inverse`'s name, a `pack` key, and a component's spec and children, a text spec held as the string it reads (`Val.textProp`), a size and a count read by value (`Decls.byValue`) and refused where they still hold a choice (`Decls.choiceArg`), with rows av0 on of `def-path.tsv` and 37 new hand-written rows in twelve files; both engines read `range`'s count so too, as the definition did already, which closes #1119 |
 | #1185, a generator whose source is a member of its own place: `a: {t: {k: {}}} & pack($.a.t, {x: 1})` | the schema's error, as a source that is the whole place is | both engines, which report `path_cycle`: built, in the alias-cycle rule each runs before evaluation (`sources` and `beneathFrom` in `ts/src/cycle.ts`, `cycleSources` and `cycleGraph.beneathFrom` in `go/cycle.go`), which follows each reference in a generator's source through the names it reaches and refuses one that lands beneath the generator's place, reading a `match` there by its subject alone, with rows gb0 on of `def-path.tsv`, which the definition already gave, and the rows from `path-cycle-a-source-beneath-its-generator` on of `budget.tsv`; a generator in one arm of a choice is #1228, a `match` the checks read otherwise than the definition is #1232, and a named `emit` table whose generator reads the node is #1233 |
 
+## What the maintainer ruled on 2026-12-10
+
+Building rulings 122 to 134 left thirteen questions. Each was ruled on
+2026-12-10 as recommended, and each is in the plan's §7 as rulings 139
+to 151. Ruling 150 is built; the other twelve wait.
+
+| Question | Ruled | Who moves |
+|---|---|---|
+| #1228, a generator beneath its own place in one arm of a choice: `a: {t: {k: {}}} & (pack($.a.t, {x: 1}) \| {z: 1})` | the document is refused, as a cycle in any arm is | the definition |
+| #1229, a `match` or an `apply` over its own whole place: `a: {t: 1} & match($.a, {t: 1}, {y: 2})` | a cycle, as `pack` over its whole place is | the definition |
+| #1230, a generator's source that holds a member reading beneath its place: `a: {t: {y: 1}} & pack({k: $.a.t}, {x: 1})` | a cycle, as ruling 134 has a source beneath the place | the definition and both engines |
+| #1207, a path cycle that one result of a `match` the data decides closes | the schema's error, whatever the data | both engines |
+| #1232, how the cycle checks read a `match` the schema settles | by the result it takes; a `keyed` in a generator's source stays as both engines read it | both engines |
+| #1233, a generator in a named `emit` table whose source reads the node | valid, as the same table written inline is | the definition, and both engines for a path into the node |
+| #1205, a path below a spread's template at the place of a `match` the data decides | as it is: `incomplete`, and `invalid` once the data takes a result | none |
+| #1195, a spread that is a bare path or a name, in a `match` result not taken | held to ruling 107; a list's bare spread read as a map's; an undeclared name refused wherever it's written | both engines |
+| #1204, `+` over two maps: `x: {a: 1} + {d: 2}` | no sum, and a path into it is the schema's error | both engines, for the path |
+| #1220, a relative path as a list's template: `a: [&: .x]` | the schema's error, as a map's is | both engines |
+| #1197, a hidden member holding a call still to be made | valid: it's left out, as a kind is | both engines |
+| #1225, `vet --at ''` | no anchor, as Go has it | TypeScript: built, as `vet` reading an empty `at` as none, with the rows from `vet-at-empty-is-no-anchor` on of `vet.tsv` |
+| #1191, an anchor inside a disjunction, in `view` | the anchor reaches through a choice; `view doc` and `view treemap` keep a choice as one leaf | both engines |
+
 ## How the work is done here
 
 [`AGENTS.md`](../AGENTS.md), [`DEV-PROCESS.md`](../DEV-PROCESS.md),

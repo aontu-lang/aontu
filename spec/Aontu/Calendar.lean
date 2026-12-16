@@ -365,7 +365,7 @@ theorem placedV_symm (a b : Nat × Nat) : placedV a b = placedV b a := by
     · rw [if_pos hl, if_neg (by omega)]
     · rw [if_neg hl, if_pos (by omega)]
 
-/-- The lemma of the duration order (decision 140): placed, and no longer by mean length,
+/-- The lemma of the duration order (decision 153): placed, and no longer by mean length,
 exactly where no longer from the first of each month of the cycle. -/
 theorem placedV_mean_iff (a b : Nat × Nat) :
     (placedV a b = true ∧ meanLen a ≤ meanLen b) ↔ ∀ i, i < 4800 → durLen i a ≤ durLen i b := by

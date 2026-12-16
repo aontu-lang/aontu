@@ -247,7 +247,7 @@ theorem typed_subsume_rows_exact : ∀ g ∈ typedSubVals, ∀ s ∈ typedSubVal
 
 /-! ## Dates, times and durations
 
-The rows of decisions 139 and 140 of the design note's §7, over `date`,
+The rows of decisions 152 and 153 of the design note's §7, over `date`,
 `time`, `datetime` and `duration`: their calls, with each canonical text
 and each refusal, the calls that read their values as text or by their
 order, their output, their order through the bounds, their meets with

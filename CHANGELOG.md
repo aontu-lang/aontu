@@ -169,6 +169,33 @@ no type for a version. Rows: `cue-t1` to `cue-t7` of
 whose CUE half is read from the source and the tests of CUE's `time`
 package, not from a run of `cue`.
 
+### The repository keeps no prompt log
+
+No engine changes. `sketch/PROMPT-LOG.md` is removed with the rule that
+every prompt was appended to it, the `union` merge driver the file had,
+and `ts/test/prompt-log.test.ts`, the check #611 added. `AGENTS.md`
+gains its sections on client work; its 1200-word cap now counts the
+index that stands before them, and they have a cap of their own.
+
+### An empty `--at` is no anchor for `vet`
+
+**Breaking in TypeScript.** #1225, ruling 150. `aontu vet --at ''`
+anchored at the root in TypeScript, as `--at '$'` does, and read no
+anchor in Go. TypeScript now reads an empty anchor as none, as Go does
+and as `aontu jsonschema --at ''` does in both. With no anchor, a path
+reads the value the data gives at its target; anchored, it reads what
+the schema declares there. `vet` of `t: {x: number}`, `a: $.t` against
+`{"a": {"x": 1}, "t": {"x": 2}}`:
+
+| `--at` | TypeScript before | Both engines now |
+|---|---|---|
+| none | `invalid` (`scalar_value` at `$.a.x`) | the same |
+| `''` | `valid` | `invalid` (`scalar_value` at `$.a.x`) |
+| `'$'` | `valid` | the same |
+
+The library reads `at: ''` the same way, in `vet(schema, data, {at})`.
+Rows: three in `test/spec/vet.tsv`, from `vet-at-empty-is-no-anchor` on.
+
 ### `aontu upgrade`: a file in the engine's language
 
 LV3 of the language refinement plan, by ruling 129, in both ports.

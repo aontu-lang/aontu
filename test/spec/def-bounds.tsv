@@ -3783,7 +3783,7 @@ sb319	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: semver
 sb320	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: semver("18446744073709551617.0.0")	{"verdict":["invalid","incomplete","error"]}
 sb321	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: "1.0.0"	{"verdict":["invalid","incomplete","error"]}
 sb322	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: 1	{"verdict":["invalid","incomplete","error"]}
-# The order of `duration` follows in rows tb0 on (decision 140): its kind, a
+# The order of `duration` follows in rows tb0 on (decision 153): its kind, a
 # value and bounds at P1M, P28D, P31D, P1Y, P146097D and P400Y1M, a bound
 # admitting only what the order places inside it, and bounds met, against
 # durations about each end, those the order leaves unplaced among them.

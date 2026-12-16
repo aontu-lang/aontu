@@ -314,7 +314,7 @@ def main (args : List String) : IO UInt32 := do
     IO.println "# `oracle verdict`."
     verdictRows "st" typedMeetCases
     IO.println "# The kinds `date`, `time`, `datetime` and `duration` and their values met"
-    IO.println "# with the other kinds follow in rows tk0 on (decision 139), each a conflict"
+    IO.println "# with the other kinds follow in rows tk0 on (decision 152), each a conflict"
     IO.println "# but with itself, its kind and `any`, then the formats of their grammars"
     IO.println "# against strings and values, and a value against `len`, a string bound"
     IO.println "# and `string & empty()`, which read no text of it, each case in the three"
@@ -336,7 +336,7 @@ def main (args : List String) : IO UInt32 := do
     IO.println "# value, bounds at each end set where precedence decides, and bounds met,"
     IO.println "# against values of the type about each end, a string and a number."
     rows "sb" typedBoundVals [typedInstances]
-    IO.println "# The order of `duration` follows in rows tb0 on (decision 140): its kind, a"
+    IO.println "# The order of `duration` follows in rows tb0 on (decision 153): its kind, a"
     IO.println "# value and bounds at P1M, P28D, P31D, P1Y, P146097D and P400Y1M, a bound"
     IO.println "# admitting only what the order places inside it, and bounds met, against"
     IO.println "# durations about each end, those the order leaves unplaced among them."
@@ -411,7 +411,7 @@ def main (args : List String) : IO UInt32 := do
     IO.println "# a map and a list, in rows sg0 on."
     genRows "sg" typedGenVals
     IO.println "# A value of `date`, `time`, `datetime` or `duration` generates its"
-    IO.println "# canonical text as a JSON string (decision 139), alone, met with its kind"
+    IO.println "# canonical text as a JSON string (decision 152), alone, met with its kind"
     IO.println "# or a bound, as a default and in a map and a list, in rows tg0 on."
     genRows "tg" dtGenVals
     return 0
@@ -1008,7 +1008,7 @@ def main (args : List String) : IO UInt32 := do
     IO.println "# `sort` by its precedence, a tie in the order written."
     verdictRows "st" typedTextCases
     IO.println "# The calls `date(s)`, `time(s)`, `datetime(s)` and `duration(s)` follow in"
-    IO.println "# rows tc0 on (decision 139): each canonical text, a time and a datetime in"
+    IO.println "# rows tc0 on (decision 152): each canonical text, a time and a datetime in"
     IO.println "# UTC and a duration as its months and seconds, and each refusal."
     verdictRows "tc" dtCallCases
     IO.println "# The calls that read their values follow in rows tx0 on: `+` and `join` by"
