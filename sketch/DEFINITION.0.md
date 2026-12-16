@@ -5115,7 +5115,9 @@ until the phase that encodes it lands.
    `x: {&: .b, b: 1}` waiting. **Ruled 2026-12-10 (the project's
    owner): the engines move.** Both engines hold a bare spread to ruling
    107 as they hold a generator's template, read a list's bare spread as
-   a map's, and refuse an undeclared name wherever it's written.
+   a map's, and refuse an undeclared name wherever it's written. **The
+   list's bare spread built 2026-12-16**, by ruling 148's change; the
+   other two wait.
 
 147. **`+` over two maps.** Raised by #1204 while building ruling 124.
    `x: {a: 1} + {d: 2}` waits in all three, as the reference has any
@@ -5133,7 +5135,15 @@ until the phase that encodes it lands.
    empty list and refuse each element with `no_path`. **Ruled 2026-12-10
    (the project's owner): the schema's error, as a map's is.** A
    template's path that names nothing at every member is the schema's
-   error for a list as for a map. Both engines move.
+   error for a list as for a map. Both engines move. **Built
+   2026-12-16** in both engines: `ListVal.unify` in
+   `ts/src/val/ListVal.ts` and `ListVal.Unify` in `go/listval.go` look a
+   template that is a path up where it's written, as `snapshotRefSpread`
+   looks a map's up, so one that names nothing is `no_path` there, with
+   no element or with any. A path inside the template is still read at
+   each element only, in all three. The rows from `sp165` on of
+   `test/spec/def-path.tsv` hold it, and they build the list clause of
+   ruling 146 too.
 
 149. **A hidden member holding a call still to be made.** Raised by
    #1197 while building ruling 123.

@@ -345,7 +345,8 @@ went otherwise than recommended. All five are built.
 
 Building rulings 122 to 134 left thirteen questions. Each was ruled on
 2026-12-10 as recommended, and each is in the plan's §7 as rulings 139
-to 151. Rulings 150 and 151 are built; the other eleven wait.
+to 151. Rulings 148, 150 and 151 are built, and the list clause of
+ruling 146 with 148; the other ten wait.
 
 | Question | Ruled | Who moves |
 |---|---|---|
@@ -356,9 +357,9 @@ to 151. Rulings 150 and 151 are built; the other eleven wait.
 | #1232, how the cycle checks read a `match` the schema settles | by the result it takes; a `keyed` in a generator's source stays as both engines read it | both engines |
 | #1233, a generator in a named `emit` table whose source reads the node | valid, as the same table written inline is | the definition, and both engines for a path into the node |
 | #1205, a path below a spread's template at the place of a `match` the data decides | as it is: `incomplete`, and `invalid` once the data takes a result | none |
-| #1195, a spread that is a bare path or a name, in a `match` result not taken | held to ruling 107; a list's bare spread read as a map's; an undeclared name refused wherever it's written | both engines |
+| #1195, a spread that is a bare path or a name, in a `match` result not taken | held to ruling 107; a list's bare spread read as a map's; an undeclared name refused wherever it's written | both engines; the list's bare spread built with ruling 148 |
 | #1204, `+` over two maps: `x: {a: 1} + {d: 2}` | no sum, and a path into it is the schema's error | both engines, for the path |
-| #1220, a relative path as a list's template: `a: [&: .x]` | the schema's error, as a map's is | both engines |
+| #1220, a relative path as a list's template: `a: [&: .x]` | the schema's error, as a map's is | both engines: built, as `ListVal` looking a template that is a path up where it's written, as `MapVal` does, with the rows from `sp165` on of `def-path.tsv` |
 | #1197, a hidden member holding a call still to be made | valid: it's left out, as a kind is | both engines |
 | #1225, `vet --at ''` | no anchor, as Go has it | TypeScript: built, as `vet` reading an empty `at` as none, with the rows from `vet-at-empty-is-no-anchor` on of `vet.tsv` |
 | #1191, an anchor inside a disjunction, in `view` | the anchor reaches through a choice; `view doc` and `view treemap` keep a choice as one leaf | both engines: built, as `viewAnchor`, with the rows from `doc-at-through-a-default` on of `view.tsv` |

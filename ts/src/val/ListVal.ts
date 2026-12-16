@@ -186,6 +186,10 @@ class ListVal extends BagVal {
       out.dc = this.dc + 1
 
       let spread_cj = unmarkedTemplate(out.spread.cj || TOP, ctx)
+      // A template's path names its target where the template stands, as a map's does (ruling 148).
+      if (spread_cj.isRef && (spread_cj as any).find) {
+        (spread_cj as any).find(ctx, true)
+      }
       if (fixed) {
         out.spread.cj = undefined
       }

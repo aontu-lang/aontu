@@ -3019,6 +3019,27 @@ sp161	verdict	%T = {&: ..x}\n"x": 1, "a": %T	{"a": {"m": 2}}	{"verdict":"invalid
 sp162	verdict	%T = {&: ..x}\n"a": %T	{}	{"verdict":"error"}
 sp163	verdict	%T = {&: ..x}\n"a": %T	{}	{"verdict":"error","opts":{"noFill":true}}
 sp164	verdict	%T = {&: ..x}\n"a": %T	{}	{"verdict":"error","opts":{"partial":true}}
+sp165	verdict	"s": [&: .x]	{}	{"verdict":"error"}
+sp166	verdict	"s": [&: .x]	{}	{"verdict":"error","opts":{"noFill":true}}
+sp167	verdict	"s": [&: .x]	{}	{"verdict":"error","opts":{"partial":true}}
+sp168	verdict	"s": [&: .x]	{"s": [1]}	{"verdict":"error"}
+sp169	verdict	"s": [&: .x]	{"s": [1]}	{"verdict":"error","opts":{"noFill":true}}
+sp170	verdict	"s": [&: .x]	{"s": [1]}	{"verdict":"error","opts":{"partial":true}}
+sp171	verdict	"s": [&: .x], "x": 1	{}	{"verdict":"error"}
+sp172	verdict	"s": [&: .x], "x": 1	{}	{"verdict":"error","opts":{"noFill":true}}
+sp173	verdict	"s": [&: .x], "x": 1	{}	{"verdict":"error","opts":{"partial":true}}
+sp174	verdict	"s": [&: ..x], "x": 1	{"s": [2]}	{"verdict":"invalid"}
+sp175	verdict	"s": [&: ..x], "x": 1	{"s": [2]}	{"verdict":"invalid","opts":{"noFill":true}}
+sp176	verdict	"s": [&: ..x], "x": 1	{"s": [2]}	{"verdict":"invalid","opts":{"partial":true}}
+sp177	verdict	"s": [&: ..x]	{}	{"verdict":"error"}
+sp178	verdict	"s": [&: ..x]	{}	{"verdict":"error","opts":{"noFill":true}}
+sp179	verdict	"s": [&: ..x]	{}	{"verdict":"error","opts":{"partial":true}}
+sp180	verdict	"s": [&: $.x]	{}	{"verdict":"error"}
+sp181	verdict	"s": [&: $.x]	{}	{"verdict":"error","opts":{"noFill":true}}
+sp182	verdict	"s": [&: $.x]	{}	{"verdict":"error","opts":{"partial":true}}
+sp183	verdict	"s": [&: {"k": .x}]	{}	{"verdict":"valid"}
+sp184	verdict	"s": [&: {"k": .x}]	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+sp185	verdict	"s": [&: {"k": .x}]	{}	{"verdict":"valid","opts":{"partial":true}}
 lf0	verdict	@"__FIXTURES__/foo.aontu"	{}	{"verdict":"valid"}
 lf1	verdict	@"__FIXTURES__/foo.aontu"	{}	{"verdict":"incomplete","opts":{"noFill":true}}
 lf2	verdict	@"__FIXTURES__/foo.aontu"	{}	{"verdict":"valid","opts":{"partial":true}}

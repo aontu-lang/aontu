@@ -2411,7 +2411,7 @@ member, even where the data supplies what the path names, and
 itself a relative path, `&: ..x`, reads at each member too, so a path
 reference's copy reads it from where the copy stands, and it reads
 where it's written as well, so one that names nothing there is an
-`error` with no member at all. The definition reads a spread so by
+`error` with no member at all, a list's as a map's. The definition reads a spread so by
 `Decls.membersRead` in [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean),
 at each member wherever the spread lands, at each place a path
 reference copies it to, at each use of a name whose body holds it and
