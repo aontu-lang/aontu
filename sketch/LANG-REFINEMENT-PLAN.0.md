@@ -4024,6 +4024,12 @@ question dialog. The handover lists each finding.
     kinds that building ruling 142 and restoring the coverage gate
     found, findings 77 to 84, are fixed under the same ruling.
 
+Ruling 145 is built and merged in the package system's repository, as
+aontu-lang/system#33, on 2026-12-16. A file that only a manifest's
+lists admit waits on a release of 0.77.0 before that repository's
+Worker publishes it. Building it found two more defects of ruling
+147's kinds, findings 89 and 90, fixed under the same ruling.
+
 ## Where the plan meets the decision records
 
 On 2026-11-24 the owner asked that every decision record be confirmed
