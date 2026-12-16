@@ -11,6 +11,7 @@ import {
 } from '../ctx'
 
 import { makeNilErr } from '../err'
+import { namesKind } from '../siggate'
 import { IntegerVal } from './IntegerVal'
 import { ListVal } from './ListVal'
 import { StringVal } from './StringVal'
@@ -197,8 +198,8 @@ class PickFuncVal extends FuncBaseVal {
 
     // `""` names no key: it is `sort`'s spelling of the member itself.
     if (undefined === name || '' === name) {
-      return this.place(makeNilErr(ctx, 'invalid-arg', this, undefined,
-        'pick'))
+      return this.place(namesKind('pick', 1, key) ? makeNilErr(ctx, 'name_kind', this, key) :
+        makeNilErr(ctx, 'invalid-arg', this, undefined, 'pick'))
     }
 
     const peg: Val[] = []
@@ -337,8 +338,9 @@ class SortFuncVal extends FuncBaseVal {
     const [name, nameok] = projectorName(args?.[1])
 
     if (!nameok) {
-      return this.place(makeNilErr(ctx, 'invalid-arg', this, undefined,
-        'sort'))
+      const key = operandOf(args[1])
+      return this.place(namesKind('sort', 1, key) ? makeNilErr(ctx, 'name_kind', this, key) :
+        makeNilErr(ctx, 'invalid-arg', this, undefined, 'sort'))
     }
 
     const dir = directionOf(args?.[2])

@@ -1,5 +1,7 @@
 declare const ENCODE_NAMES: string[];
 declare function isEncodeName(v: string): boolean;
-declare function encodeText(src: string, name: string): string;
+declare function textBytes(src: string): number[];
+declare function encodeBytes(bytes: number[], name: string): string;
+declare function decodeBytes(src: string, name: string): number[] | undefined;
 declare function decodeText(src: string, name: string): [string, boolean];
-export { ENCODE_NAMES, isEncodeName, encodeText, decodeText, };
+export { ENCODE_NAMES, isEncodeName, textBytes, encodeBytes, decodeBytes, decodeText, };

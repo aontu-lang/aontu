@@ -203,15 +203,18 @@ class EncodeFuncVal extends FuncBaseVal_1.FuncBaseVal {
     make(_ctx, spec) { return new EncodeFuncVal(spec); }
     funcname() { return 'encode'; }
     resolve(ctx, args) {
-        const src = (0, operand_1.textOf)(args?.[0]);
+        const arg = (0, operand_1.operandOf)(args?.[0]);
+        const src = (0, operand_1.textOf)(arg);
         const name = (0, operand_1.textOf)(args?.[1]);
-        if (undefined === src || undefined === name) {
+        if ((undefined === src && true !== arg?.isTyped) || undefined === name) {
             return (0, err_1.makeNilErr)(ctx, 'invalid-arg', this);
         }
         if (!(0, encode_1.isEncodeName)(name)) {
             return (0, err_1.makeNilErr)(ctx, 'encode_name', this);
         }
-        return this.place(new StringVal_1.StringVal({ peg: (0, encode_1.encodeText)(src, name) }, ctx));
+        // The signature admits one scalar type, bytes, whose text is base64.
+        const bytes = undefined === src ? (0, encode_1.decodeBytes)(arg.peg, 'base64') : (0, encode_1.textBytes)(src);
+        return this.place(new StringVal_1.StringVal({ peg: (0, encode_1.encodeBytes)(bytes, name) }, ctx));
     }
 } /* node:coverage ignore next 2 */
 exports.EncodeFuncVal = EncodeFuncVal;

@@ -524,7 +524,7 @@ describe('lsp-completion', () => {
 
   test('completion-list', () => {
     const c = computeCompletions('')
-    Assert.equal(c.length, 99)
+    Assert.equal(c.length, 105)
     const byLabel = new Map(c.map(i => [i.label, i]))
     Assert.equal(byLabel.get('upper')?.kind, COMPLETION_FUNCTION)
     Assert.equal(byLabel.get('string')?.kind, COMPLETION_KEYWORD)
@@ -728,7 +728,7 @@ describe('lsp-completion', () => {
   test('builtin-funcs-match-engine', () => {
     // Drift guard: every BUILTIN_FUNCS name must be recognised by the
     // parser, and a bogus name must not be.
-    Assert.equal(BUILTIN_FUNCS.length, 84)
+    Assert.equal(BUILTIN_FUNCS.length, 90)
     for (const name of BUILTIN_FUNCS) {
       const errs = computeDiagnostics('x:' + name + '(1)')
         .filter(d => d.code === 'unknown_function')
@@ -803,7 +803,7 @@ describe('lsp-handler', () => {
     Assert.match(hov[0].result.contents.value, /8080/)
 
     const comp = h.handle({ id: 6, method: 'textDocument/completion', params: {} })
-    Assert.equal(comp[0].result.length, 99)
+    Assert.equal(comp[0].result.length, 105)
   })
 
 
@@ -1651,6 +1651,25 @@ describe('lsp-code-actions', () => {
         Assert.notStrictEqual(report.verdict, 'error', text)
         Assert.ok(!report.redundant.includes('$.' + act.path.join('.')), text)
       }
+    }
+  })
+
+  test('the-name-in-quotes-is-no-longer-refused', () => {
+    for (const src of [
+      'x: esc("a b", uri)\n',
+      'x: format(uuid) & "6ba7b810-9dad-11d1-80b4-00c04fd430c8"\n',
+      'x: sort([{date: 2}, {date: 1}], date)\n',
+      'm: { email: "j@x.org" }\nx: at($.m, email)\n',
+      'o: emit([{ t: "a b" }], { match: {}, esc: uri, replace: { T: .t }, body: ["T"] })\n',
+    ]) {
+      const lines = src.split('\n')
+      const acts = actionsAt(src, range(0, 0, lines.length - 1, 0)) ?? []
+      Assert.strictEqual(acts.length, 1, src)
+      const off = (p: any) => lines.slice(0, p.line).join('\n').length + (0 < p.line ? 1 : 0) + p.character
+      const e = acts[0].edits[0]
+      const text = src.slice(0, off(e.range.start)) + e.newText + src.slice(off(e.range.end))
+      Assert.strictEqual(trimCheck(src).verdict, 'error', src)
+      Assert.notStrictEqual(trimCheck(text).verdict, 'error', text)
     }
   })
 

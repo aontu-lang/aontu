@@ -742,12 +742,21 @@ def Val.sortKey? (v : Val) : Option Scalar :=
   | _ => none
 
 /-- `sort`'s order on keys: numbers by exact value, strings by code
-point, and a scalar type's values in its order, strictly. -/
+point, and a scalar type's values in its total preorder, strictly. -/
 def sortLt : Scalar → Scalar → Bool
   | .num a, .num b => decide (a.lt b)
   | .str a, .str b => decide (a < b)
-  | .typed t a, .typed u b => decide (t = u) && !t.le b a
+  | .typed t a, .typed u b => decide (t = u) && !t.order b a
   | _, _ => false
+
+/-- Whether each two neighbours among sorted keys are placed: two values
+of a scalar type its order places, as two numbers and two strings
+always are. Neighbours suffice, since two placed steps up the order
+place their ends. -/
+def sortPlaced : List Scalar → Bool
+  | .typed t a :: .typed u b :: ks => (decide (t ≠ u) || t.placed a b) && sortPlaced (.typed u b :: ks)
+  | _ :: k :: ks => sortPlaced (k :: ks)
+  | _ => true
 
 /-- Whether keys share one of `sort`'s orders: all numbers, all strings,
 or all values of one scalar type. -/
@@ -764,7 +773,7 @@ def sortLe (desc : Bool) (x y : Scalar × Val) : Bool :=
   if desc then !(sortLt x.1 y.1) else !(sortLt y.1 x.1)
 
 /-- The projector `sort` reads in its second argument, read as `pick`
-reads one and by value (`Val.operand`, ruling 133): none where there is
+reads one and by value (`Val.operand`, decision 133): none where there is
 no argument or it is `""`, which orders the members themselves. -/
 def sortProjector? (ds : Decls) : Option Val → Option (Option (String ⊕ ℤ))
   | none => some none
@@ -789,14 +798,16 @@ reads in each, or by the member itself where `sortProjector?` reads
 none, equal keys in their order. A refusal where the bag is none, where
 the projector is no string and no integer, where the direction is
 neither `asc` nor `desc`, where a member lacks what the projector names
-or its key is no number and no string, and where the keys are not all
-numbers, all strings or all values of one scalar type. -/
+or its key is no number and no string, where the keys are not all
+numbers, all strings or all values of one scalar type, and where two
+neighbours the sort leaves are values the type's order does not place. -/
 def sortOf (ds : Decls) (b : Val) (p d : Option Val) : Made :=
   match (normaliseD ds b).members ds, sortProjector? ds p, sortDesc? ds d with
   | some ms, some q, some desc =>
     match (ms.map ds.memberNF).mapM fun m => (q.elim (some m) m.project?).bind Val.sortKey? with
     | some ks =>
-      if sortable ks then
+      if sortable ks && sortPlaced (((ks.zip (ms.map ds.memberNF)).mergeSort (sortLe desc)).map Prod.fst)
+      then
         .made (.list (((ks.zip (ms.map ds.memberNF)).mergeSort (sortLe desc)).map Prod.snd)
           none false)
       else .refused
@@ -883,7 +894,7 @@ bag's normal form, the riders around it read through, and a bag met
 with its own kind read as the bag, as `Val.members` reads it: a map's
 members under their keys, in key order, skipped as `Val.members` skips
 them, and a list's elements, each under the string it is, read by value
-(`Val.text?`, ruling 133); none where a list holds anything but a string,
+(`Val.text?`, decision 133); none where a list holds anything but a string,
 or the value is no bag. -/
 def Val.keyedMembers (ds : Decls) (lifted : Bool := false) : Val → Option (List (String × Val))
   | .ride k v _ => v.keyedMembers ds (lifted || decide (k = .type) || decide (k = .hide))
@@ -1198,7 +1209,7 @@ def Val.cmp? (v : Val) : Option Cmp :=
 
 /-- Whether a component admits its props: every key one it admits; the
 prop a string fills, where it is written, a string, read by value
-(`Val.text?`, ruling 133), and `""` only where it is a span, and
+(`Val.text?`, decision 133), and `""` only where it is a span, and
 written where it is required; and the bag a list. -/
 def cmpPropsOk (c : Cmp) (fs : List (String × Bool × Val)) : Bool :=
   fs.all (fun f => c.props.contains f.1) &&
@@ -1218,7 +1229,7 @@ def cmpPropsOk (c : Cmp) (fs : List (String × Bool × Val)) : Bool :=
       | none => false)
 
 /-- The prop a component's text spec fills: the spec where it's written as
-a string, riders and all, and else the string it reads (ruling 133). -/
+a string, riders and all, and else the string it reads (decision 133). -/
 def Val.textProp (v : Val) (t : String) : Val :=
   match v.unride with
   | .lit (.str _) => v
@@ -1226,7 +1237,7 @@ def Val.textProp (v : Val) (t : String) : Val :=
 
 /-- The props a component's spec writes, in normal form with its riders
 kept, which ride into the node as a rider rides any value, the spec
-read by value (`Val.operand`, ruling 133): none written, the empty map;
+read by value (`Val.operand`, decision 133): none written, the empty map;
 a string, the map of the prop it fills, which holds the string it reads
 (`Val.textProp`); a map, itself, or the one map arms that all hold it
 are; nothing for anything else. -/
@@ -1240,7 +1251,7 @@ def cmpProps? (ds : Decls) (c : Cmp) : Option Val → Option Val
       if (normaliseD ds s).operand matches .map _ _ _ then some (normaliseD ds s).operand else none
 
 /-- The children a component holds, each nested list spliced into its
-place: a string, read by value (`Val.text?`, ruling 133), a line, where
+place: a string, read by value (`Val.text?`, decision 133), a line, where
 the component holds lines, and a node of a component it holds; nothing
 where a child is anything else. The fuel bounds the nesting. -/
 def cmpKids (c : Cmp) : ℕ → List Val → Option (List Val)
@@ -1302,14 +1313,18 @@ def pathOf (ds : Decls) (s : Val) : Made :=
 
 /-- What a scalar type's call makes of its argument, read as a call
 reads one (`Val.operand`): of a string its grammar reads
-(`Host.scalar`), the value of its canonical text; of a value of the
-type, the value itself; refused for a string the grammar refuses, for
-any other scalar, a path value and a container; and waiting for
-anything else, a kind or a disjunction, since only a string's text
-converts. -/
+(`Host.scalar`), the value of its canonical text (`Host.canonOf`); of a
+value of the type, the value itself; refused for a string the grammar
+refuses or the type makes no value of, a datetime whose instant in UTC
+leaves the years 0000 to 9999, for any other scalar, a path value and a
+container; and waiting for anything else, a kind or a disjunction,
+since only a string's text converts. -/
 def typedOf (ds : Decls) (t : ScalarType) (s : Val) : Made :=
   match (normaliseD ds s).operand with
-  | .lit (.str x) => if host.scalar t x then .made (.lit (.typed t (t.spec.canon x))) else .refused
+  | .lit (.str x) =>
+    match host.canonOf t x with
+    | some c => .made (.lit (.typed t c))
+    | none => .refused
   | .lit (.typed u x) => if u = t then .made (.lit (.typed u x)) else .refused
   | .lit _ | .addr _ | .map _ _ _ | .list _ _ _ => .refused
   | _ => .waits
@@ -1321,17 +1336,24 @@ def Val.typed? (v : Val) : Option (ScalarType × String) :=
   | .lit (.typed t s) => some (t, s)
   | _ => none
 
+/-- The first of a type's values no other is below (`up` false) or above
+(`up` true) in its total preorder. -/
+def typedExtreme (t : ScalarType) (up : Bool) (x : String) (xs : List String) : String :=
+  xs.foldl (fun acc y => if (if up then t.order y acc else t.order acc y) then acc else y) x
+
 /-- What `least` (`up` false) or `greatest` (`up` true) answers of a bag
 whose members are all values of one scalar type: the first member no
-other is below, or above, in its type's order, so that of two that
-tie the first written stands; none for any other bag. -/
+other is below, or above, in its type's total preorder, so that of two
+that tie the first written stands, where its order places every member
+with it; none for any other bag, and where a member is not placed with
+it. -/
 def typedFold? (ds : Decls) (up : Bool) (b : Val) : Option Val :=
   ((normaliseD ds b).members ds).bind fun ms =>
     match (ms.map ds.memberNF).mapM Val.typed? with
     | some ((t, x) :: xs) =>
-      if xs.all (fun p => decide (p.1 = t)) then
-        some (.lit (.typed t (xs.foldl (fun acc p =>
-          if (if up then t.le p.2 acc else t.le acc p.2) then acc else p.2) x)))
+      if xs.all (fun p => decide (p.1 = t)) &&
+          (x :: xs.map Prod.snd).all (t.placed (typedExtreme t up x (xs.map Prod.snd))) then
+        some (.lit (.typed t (typedExtreme t up x (xs.map Prod.snd))))
       else none
     | _ => none
 
@@ -1427,7 +1449,7 @@ def Decls.argArms (ds : Decls) (f : Fn) (args : List Val) : List Val :=
 `min($.lo)` being `min(2)` where `lo` is `2`, once each argument's
 normal form, read by value (`Val.operand`), is a number, a string or a
 value of a scalar type, as both ports settle such a bound, so that a
-default and arms that all hold one value are that value (ruling 133);
+default and arms that all hold one value are that value (decision 133);
 the atom that admits nothing where an argument is outside the bound's
 domain, a written `nil`, read before its rider comes off, a boolean,
 `null`, a container, a kind, a bound, a pattern or a meet, where `neq`
@@ -2556,7 +2578,7 @@ def meetClash (ds : Decls) (cs : List Val) : Bool :=
 form and read by value (`Val.operand`): `len` takes a conjunction of
 integers, bounds, exclusions and multiples, as both ports read it, so
 that `len(1 | 3)` and `len(type(1 | 3))` are ill-formed, a default is
-its value, `len(*1)` being `len(1)` (ruling 133), and a choice the meet
+its value, `len(*1)` being `len(1)` (decision 133), and a choice the meet
 or a dead arm settles to one arm, `len(1 & (1 | 3))` or
 `len(1 | (1 & 2))`, is that arm's size (decision 16 of the design
 note's §7). -/
@@ -2564,11 +2586,11 @@ def Val.sizeIll (c : Val) : Bool := (normalise c).operand.choiceLeft
 
 /-- Whether a size or the count of `nof` or `contains` still holds a
 choice once in normal form and read by value (`Val.operand`), which both
-ports refuse as such an argument (ruling 133). -/
+ports refuse as such an argument (decision 133). -/
 def Decls.choiceArg (ds : Decls) (c : Val) : Bool := (normaliseD ds c).operand.choiceLeft
 
 /-- A size or the count of `nof` or `contains` as the check reads it, by
-value (ruling 133): the term as it stands where its normal form holds no
+value (decision 133): the term as it stands where its normal form holds no
 choice, and otherwise the one value its arms hold (`Val.operand`), so
 that `len(*2)` admits a length of two and no other. -/
 def Decls.byValue (ds : Decls) (c : Val) : Val :=
@@ -3003,7 +3025,7 @@ of its template read for each member `Val.keyedMembers` reads, under the
 member's key, the instances of a repeated key met, and `nil` where the
 data is no bag or a list holds anything but a string. A `pack` with a key,
 `pack(d, t, k)`, puts each member's instance under the string `k` is,
-read by value (`Val.text?`, ruling 133), at the place the instance would
+read by value (`Val.text?`), at the place the instance would
 take under the member's own key or index (`Val.segMembers`), the
 template read under that string, the instances of a repeated string met,
 waits while any member's key waits, and for good where the data has a
@@ -3054,7 +3076,7 @@ outside `len`'s domain (`Val.unsized`) is the atom that admits nothing,
 as a bound over one is (`bndOf`), so that both refuse at the meet. A
 size and the count of `nof` and of `contains` read by value
 (`Decls.byValue`), and are `nil` where they still hold a choice
-(`Decls.choiceArg`), as both ports refuse one (ruling 133). A
+(`Decls.choiceArg`), as both ports refuse one. A
 trial both ports build as they read it is `nil` where an argument they
 read then holds a conflict anywhere (`Decls.clashes`): a size, `must`'s
 condition and the count of `nof` and of `contains`; and so are a

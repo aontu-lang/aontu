@@ -330,7 +330,7 @@ inductive Val.Checkable : Val → Prop
   | mulof {d : Number} : Checkable (.mulof d)
   | len {c : Val} : Checkable c → Checkable (.len c)
   | unique {k : Option String} : Checkable (.unique k)
-  | formatTyped {g : String} {t : ScalarType} : ScalarType.named? g = some t → Checkable (.format g)
+  | formatTyped {g : String} {t : ScalarType} : ScalarType.ofGrammar? g = some t → Checkable (.format g)
   | grammar {g : String} : Checkable (.grammar g)
   | any : Checkable .any
   | absent : Checkable .absent
@@ -852,7 +852,7 @@ inductive Val.CheckableA : Val → Prop
   | mulof {d : Number} : CheckableA (.mulof d)
   | len {c : Val} : CheckableA c → CheckableA (.len c)
   | unique {k : Option String} : CheckableA (.unique k)
-  | formatTyped {g : String} {t : ScalarType} : ScalarType.named? g = some t → CheckableA (.format g)
+  | formatTyped {g : String} {t : ScalarType} : ScalarType.ofGrammar? g = some t → CheckableA (.format g)
   | grammar {g : String} : CheckableA (.grammar g)
   | any : CheckableA .any
   | absent : CheckableA .absent
@@ -896,7 +896,7 @@ mutual
 /-- Whether a value is checkable given a hook, computed. -/
 def Val.checkableAB : Val → Bool
   | .select .key arms d | .select (.lit _) arms d => pairsCheckableA arms && spreadCheckableA d
-  | .format g => (ScalarType.named? g).isSome
+  | .format g => (ScalarType.ofGrammar? g).isSome
   | .re _ | .select _ _ _ | .filter _ _ => false
   | .len c => c.checkableAB
   | .map fs spread _ => fieldsCheckableA fs && spreadCheckableA spread
@@ -1398,13 +1398,13 @@ def checkWith (u : String → Data → Bool) (k : Option String) : Val → Data 
     | .num n, .num x => decide (n.lt x)
     | .str b, .str s => decide (b < s)
     | .str b, .addr a => decide (b < a.text)
-    | .typed t b, .typed u s => decide (t = u) && !t.le s b
+    | .typed t b, .typed u s => decide (t = u) && t.lt b s
     | _, _ => false
   | .beneath b, j => match b, j with
     | .num n, .num x => decide (x.lt n)
     | .str b, .str s => decide (s < b)
     | .str b, .addr a => decide (a.text < b)
-    | .typed t b, .typed u s => decide (t = u) && !t.le b s
+    | .typed t b, .typed u s => decide (t = u) && t.lt s b
     | _, _ => false
   | .neq vs, j => match j with
     | .num x => vs.all fun v => match v with
@@ -1448,7 +1448,7 @@ def checkWith (u : String → Data → Bool) (k : Option String) : Val → Data 
   | .link v _, j => checkWith u k v j
   | .meet a b, j => checkWith u k a j && checkWith u k b j
   | .re _, _ => false
-  | .format g, j => match ScalarType.named? g, j with
+  | .format g, j => match ScalarType.ofGrammar? g, j with
     | some t, .str s => host.scalar t s
     | some t, .addr a => host.scalar t a.text
     | _, _ => false
@@ -2214,11 +2214,11 @@ theorem judge_listKind (j : Data) : Judge env root (checkWith u none .listKind j
   | list xs => exact .listKind
   | _ => exact .listKindNot fun _ h => nomatch h
 
-/-- The format a scalar type's name names reads its type's grammar
+/-- The format a scalar type's grammar names reads that grammar
 (`Host.format_scalar`), which the checker asks. -/
-theorem judge_formatTyped {g : String} {t : ScalarType} (h : ScalarType.named? g = some t) (j : Data) :
+theorem judge_formatTyped {g : String} {t : ScalarType} (h : ScalarType.ofGrammar? g = some t) (j : Data) :
     Judge env root (checkWith u none (.format g) j) (.format g) j := by
-  have hg := ScalarType.named?_eq h
+  have hg := ScalarType.ofGrammar?_eq h
   cases j with
   | str s =>
     simp only [checkWith, h]
@@ -2744,10 +2744,10 @@ theorem checkWithKey_judge {v : Val} (h : v.CheckableA) :
         by_cases e : t = u'
         · subst e
           rw [decide_eq_true rfl, Bool.true_and]
-          cases hle : t.le s c
-          · exact .aboveTyped hle
+          cases hlt : t.lt c s
           · exact .aboveNot (fun _ _ h => nomatch h) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h)
-              (fun _ _ _ hb hs => by cases hb; cases hs; exact hle)
+              (fun _ _ _ hb hs => by cases hb; cases hs; exact hlt)
+          · exact .aboveTyped hlt
         · rw [decide_eq_false e, Bool.false_and]
           exact .aboveNot (fun _ _ h => nomatch h) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h)
             (fun _ _ _ hb hs => by cases hb; cases hs; exact absurd rfl e)
@@ -2790,10 +2790,10 @@ theorem checkWithKey_judge {v : Val} (h : v.CheckableA) :
         by_cases e : t = u'
         · subst e
           rw [decide_eq_true rfl, Bool.true_and]
-          cases hle : t.le c s
-          · exact .beneathTyped hle
+          cases hlt : t.lt s c
           · exact .beneathNot (fun _ _ h => nomatch h) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h)
-              (fun _ _ _ hb hs => by cases hb; cases hs; exact hle)
+              (fun _ _ _ hb hs => by cases hb; cases hs; exact hlt)
+          · exact .beneathTyped hlt
         · rw [decide_eq_false e, Bool.false_and]
           exact .beneathNot (fun _ _ h => nomatch h) (fun _ _ h => nomatch h) (fun _ _ h => nomatch h)
             (fun _ _ _ hb hs => by cases hb; cases hs; exact absurd rfl e)

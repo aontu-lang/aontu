@@ -5233,3 +5233,249 @@ st62	verdict	v: sort([semver("1.0.0"), semver("2.0.0")], "", "desc")	v: [semver(
 st63	verdict	v: {"x": sort([semver("1.0.0"), "1.0.0"])}	v: {}	{"verdict":"error"}
 st64	verdict	v: {"x": sort([semver("1.0.0"), "1.0.0"])}	v: {}	{"verdict":"error","opts":{"noFill":true}}
 st65	verdict	v: {"x": sort([semver("1.0.0"), "1.0.0"])}	v: {}	{"verdict":"error","opts":{"partial":true}}
+# The calls `date(s)`, `time(s)`, `datetime(s)` and `duration(s)` follow in
+# rows tc0 on (decision 139): each canonical text, a time and a datetime in
+# UTC and a duration as its months and seconds, and each refusal.
+tc0	verdict	v: date("2024-02-29")	v: date("2024-02-29")	{"verdict":"valid"}
+tc1	verdict	v: date("2024-02-29")	v: date("2024-02-29")	{"verdict":"valid","opts":{"noFill":true}}
+tc2	verdict	v: date("2024-02-29")	v: date("2024-02-29")	{"verdict":"valid","opts":{"partial":true}}
+tc3	verdict	v: date("2000-02-29")	v: date("2000-02-29")	{"verdict":"valid"}
+tc4	verdict	v: date("2000-02-29")	v: date("2000-02-29")	{"verdict":"valid","opts":{"noFill":true}}
+tc5	verdict	v: date("2000-02-29")	v: date("2000-02-29")	{"verdict":"valid","opts":{"partial":true}}
+tc6	verdict	v: date("0000-02-29")	v: date("0000-02-29")	{"verdict":"valid"}
+tc7	verdict	v: date("0000-02-29")	v: date("0000-02-29")	{"verdict":"valid","opts":{"noFill":true}}
+tc8	verdict	v: date("0000-02-29")	v: date("0000-02-29")	{"verdict":"valid","opts":{"partial":true}}
+tc9	verdict	v: {"x": date("2023-02-29")}	v: {}	{"verdict":"error"}
+tc10	verdict	v: {"x": date("2023-02-29")}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+tc11	verdict	v: {"x": date("2023-02-29")}	v: {}	{"verdict":"error","opts":{"partial":true}}
+tc12	verdict	v: {"x": date("1900-02-29")}	v: {}	{"verdict":"error"}
+tc13	verdict	v: {"x": date("1900-02-29")}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+tc14	verdict	v: {"x": date("1900-02-29")}	v: {}	{"verdict":"error","opts":{"partial":true}}
+tc15	verdict	v: {"x": date("2024-13-01")}	v: {}	{"verdict":"error"}
+tc16	verdict	v: {"x": date("2024-13-01")}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+tc17	verdict	v: {"x": date("2024-13-01")}	v: {}	{"verdict":"error","opts":{"partial":true}}
+tc18	verdict	v: {"x": date("2024-1-01")}	v: {}	{"verdict":"error"}
+tc19	verdict	v: {"x": date("2024-1-01")}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+tc20	verdict	v: {"x": date("2024-1-01")}	v: {}	{"verdict":"error","opts":{"partial":true}}
+tc21	verdict	v: date("2024-02-29")	v: "2024-02-29"	{"verdict":"invalid"}
+tc22	verdict	v: date("2024-02-29")	v: "2024-02-29"	{"verdict":"invalid","opts":{"noFill":true}}
+tc23	verdict	v: date("2024-02-29")	v: "2024-02-29"	{"verdict":"invalid","opts":{"partial":true}}
+tc24	verdict	v: time("12:00:00Z")	v: time("12:00:00Z")	{"verdict":"valid"}
+tc25	verdict	v: time("12:00:00Z")	v: time("12:00:00Z")	{"verdict":"valid","opts":{"noFill":true}}
+tc26	verdict	v: time("12:00:00Z")	v: time("12:00:00Z")	{"verdict":"valid","opts":{"partial":true}}
+tc27	verdict	v: time("00:30:00+01:00")	v: time("23:30:00Z")	{"verdict":"valid"}
+tc28	verdict	v: time("00:30:00+01:00")	v: time("23:30:00Z")	{"verdict":"valid","opts":{"noFill":true}}
+tc29	verdict	v: time("00:30:00+01:00")	v: time("23:30:00Z")	{"verdict":"valid","opts":{"partial":true}}
+tc30	verdict	v: time("23:30:00-01:00")	v: time("00:30:00Z")	{"verdict":"valid"}
+tc31	verdict	v: time("23:30:00-01:00")	v: time("00:30:00Z")	{"verdict":"valid","opts":{"noFill":true}}
+tc32	verdict	v: time("23:30:00-01:00")	v: time("00:30:00Z")	{"verdict":"valid","opts":{"partial":true}}
+tc33	verdict	v: time("12:00:00.500Z")	v: time("12:00:00.5Z")	{"verdict":"valid"}
+tc34	verdict	v: time("12:00:00.500Z")	v: time("12:00:00.5Z")	{"verdict":"valid","opts":{"noFill":true}}
+tc35	verdict	v: time("12:00:00.500Z")	v: time("12:00:00.5Z")	{"verdict":"valid","opts":{"partial":true}}
+tc36	verdict	v: time("12:00:00.000+00:00")	v: time("12:00:00Z")	{"verdict":"valid"}
+tc37	verdict	v: time("12:00:00.000+00:00")	v: time("12:00:00Z")	{"verdict":"valid","opts":{"noFill":true}}
+tc38	verdict	v: time("12:00:00.000+00:00")	v: time("12:00:00Z")	{"verdict":"valid","opts":{"partial":true}}
+tc39	verdict	v: time("12:00:00z")	v: time("12:00:00Z")	{"verdict":"valid"}
+tc40	verdict	v: time("12:00:00z")	v: time("12:00:00Z")	{"verdict":"valid","opts":{"noFill":true}}
+tc41	verdict	v: time("12:00:00z")	v: time("12:00:00Z")	{"verdict":"valid","opts":{"partial":true}}
+tc42	verdict	v: time("23:59:60Z")	v: time("23:59:60Z")	{"verdict":"valid"}
+tc43	verdict	v: time("23:59:60Z")	v: time("23:59:60Z")	{"verdict":"valid","opts":{"noFill":true}}
+tc44	verdict	v: time("23:59:60Z")	v: time("23:59:60Z")	{"verdict":"valid","opts":{"partial":true}}
+tc45	verdict	v: time("00:59:60+01:00")	v: time("23:59:60Z")	{"verdict":"valid"}
+tc46	verdict	v: time("00:59:60+01:00")	v: time("23:59:60Z")	{"verdict":"valid","opts":{"noFill":true}}
+tc47	verdict	v: time("00:59:60+01:00")	v: time("23:59:60Z")	{"verdict":"valid","opts":{"partial":true}}
+tc48	verdict	v: time("00:30:00+01:00")	v: "23:30:00Z"	{"verdict":"invalid"}
+tc49	verdict	v: time("00:30:00+01:00")	v: "23:30:00Z"	{"verdict":"invalid","opts":{"noFill":true}}
+tc50	verdict	v: time("00:30:00+01:00")	v: "23:30:00Z"	{"verdict":"invalid","opts":{"partial":true}}
+tc51	verdict	v: {"x": time("23:59:60+01:00")}	v: {}	{"verdict":"error"}
+tc52	verdict	v: {"x": time("23:59:60+01:00")}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+tc53	verdict	v: {"x": time("23:59:60+01:00")}	v: {}	{"verdict":"error","opts":{"partial":true}}
+tc54	verdict	v: {"x": time("24:00:00Z")}	v: {}	{"verdict":"error"}
+tc55	verdict	v: {"x": time("24:00:00Z")}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+tc56	verdict	v: {"x": time("24:00:00Z")}	v: {}	{"verdict":"error","opts":{"partial":true}}
+tc57	verdict	v: {"x": time("12:00:00")}	v: {}	{"verdict":"error"}
+tc58	verdict	v: {"x": time("12:00:00")}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+tc59	verdict	v: {"x": time("12:00:00")}	v: {}	{"verdict":"error","opts":{"partial":true}}
+tc60	verdict	v: {"x": time("12:00:00.Z")}	v: {}	{"verdict":"error"}
+tc61	verdict	v: {"x": time("12:00:00.Z")}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+tc62	verdict	v: {"x": time("12:00:00.Z")}	v: {}	{"verdict":"error","opts":{"partial":true}}
+tc63	verdict	v: datetime("2024-01-01T00:30:00+01:00")	v: datetime("2023-12-31T23:30:00Z")	{"verdict":"valid"}
+tc64	verdict	v: datetime("2024-01-01T00:30:00+01:00")	v: datetime("2023-12-31T23:30:00Z")	{"verdict":"valid","opts":{"noFill":true}}
+tc65	verdict	v: datetime("2024-01-01T00:30:00+01:00")	v: datetime("2023-12-31T23:30:00Z")	{"verdict":"valid","opts":{"partial":true}}
+tc66	verdict	v: datetime("2024-03-01T00:30:00+01:00")	v: datetime("2024-02-29T23:30:00Z")	{"verdict":"valid"}
+tc67	verdict	v: datetime("2024-03-01T00:30:00+01:00")	v: datetime("2024-02-29T23:30:00Z")	{"verdict":"valid","opts":{"noFill":true}}
+tc68	verdict	v: datetime("2024-03-01T00:30:00+01:00")	v: datetime("2024-02-29T23:30:00Z")	{"verdict":"valid","opts":{"partial":true}}
+tc69	verdict	v: datetime("2023-03-01T00:30:00+01:00")	v: datetime("2023-02-28T23:30:00Z")	{"verdict":"valid"}
+tc70	verdict	v: datetime("2023-03-01T00:30:00+01:00")	v: datetime("2023-02-28T23:30:00Z")	{"verdict":"valid","opts":{"noFill":true}}
+tc71	verdict	v: datetime("2023-03-01T00:30:00+01:00")	v: datetime("2023-02-28T23:30:00Z")	{"verdict":"valid","opts":{"partial":true}}
+tc72	verdict	v: datetime("2100-03-01T00:30:00+01:00")	v: datetime("2100-02-28T23:30:00Z")	{"verdict":"valid"}
+tc73	verdict	v: datetime("2100-03-01T00:30:00+01:00")	v: datetime("2100-02-28T23:30:00Z")	{"verdict":"valid","opts":{"noFill":true}}
+tc74	verdict	v: datetime("2100-03-01T00:30:00+01:00")	v: datetime("2100-02-28T23:30:00Z")	{"verdict":"valid","opts":{"partial":true}}
+tc75	verdict	v: datetime("0000-03-01T00:30:00+01:00")	v: datetime("0000-02-29T23:30:00Z")	{"verdict":"valid"}
+tc76	verdict	v: datetime("0000-03-01T00:30:00+01:00")	v: datetime("0000-02-29T23:30:00Z")	{"verdict":"valid","opts":{"noFill":true}}
+tc77	verdict	v: datetime("0000-03-01T00:30:00+01:00")	v: datetime("0000-02-29T23:30:00Z")	{"verdict":"valid","opts":{"partial":true}}
+tc78	verdict	v: datetime("2024-02-28T23:30:00-01:00")	v: datetime("2024-02-29T00:30:00Z")	{"verdict":"valid"}
+tc79	verdict	v: datetime("2024-02-28T23:30:00-01:00")	v: datetime("2024-02-29T00:30:00Z")	{"verdict":"valid","opts":{"noFill":true}}
+tc80	verdict	v: datetime("2024-02-28T23:30:00-01:00")	v: datetime("2024-02-29T00:30:00Z")	{"verdict":"valid","opts":{"partial":true}}
+tc81	verdict	v: datetime("2024-04-30T23:30:00-01:00")	v: datetime("2024-05-01T00:30:00Z")	{"verdict":"valid"}
+tc82	verdict	v: datetime("2024-04-30T23:30:00-01:00")	v: datetime("2024-05-01T00:30:00Z")	{"verdict":"valid","opts":{"noFill":true}}
+tc83	verdict	v: datetime("2024-04-30T23:30:00-01:00")	v: datetime("2024-05-01T00:30:00Z")	{"verdict":"valid","opts":{"partial":true}}
+tc84	verdict	v: datetime("2023-12-31T23:30:00-01:00")	v: datetime("2024-01-01T00:30:00Z")	{"verdict":"valid"}
+tc85	verdict	v: datetime("2023-12-31T23:30:00-01:00")	v: datetime("2024-01-01T00:30:00Z")	{"verdict":"valid","opts":{"noFill":true}}
+tc86	verdict	v: datetime("2023-12-31T23:30:00-01:00")	v: datetime("2024-01-01T00:30:00Z")	{"verdict":"valid","opts":{"partial":true}}
+tc87	verdict	v: datetime("2024-06-30t23:59:60z")	v: datetime("2024-06-30T23:59:60Z")	{"verdict":"valid"}
+tc88	verdict	v: datetime("2024-06-30t23:59:60z")	v: datetime("2024-06-30T23:59:60Z")	{"verdict":"valid","opts":{"noFill":true}}
+tc89	verdict	v: datetime("2024-06-30t23:59:60z")	v: datetime("2024-06-30T23:59:60Z")	{"verdict":"valid","opts":{"partial":true}}
+tc90	verdict	v: datetime("2024-01-01T12:00:00.100Z")	v: datetime("2024-01-01T12:00:00.1Z")	{"verdict":"valid"}
+tc91	verdict	v: datetime("2024-01-01T12:00:00.100Z")	v: datetime("2024-01-01T12:00:00.1Z")	{"verdict":"valid","opts":{"noFill":true}}
+tc92	verdict	v: datetime("2024-01-01T12:00:00.100Z")	v: datetime("2024-01-01T12:00:00.1Z")	{"verdict":"valid","opts":{"partial":true}}
+tc93	verdict	v: {"x": datetime("0000-01-01T00:30:00+01:00")}	v: {}	{"verdict":"error"}
+tc94	verdict	v: {"x": datetime("0000-01-01T00:30:00+01:00")}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+tc95	verdict	v: {"x": datetime("0000-01-01T00:30:00+01:00")}	v: {}	{"verdict":"error","opts":{"partial":true}}
+tc96	verdict	v: {"x": datetime("9999-12-31T23:30:00-01:00")}	v: {}	{"verdict":"error"}
+tc97	verdict	v: {"x": datetime("9999-12-31T23:30:00-01:00")}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+tc98	verdict	v: {"x": datetime("9999-12-31T23:30:00-01:00")}	v: {}	{"verdict":"error","opts":{"partial":true}}
+tc99	verdict	v: datetime("0000-01-01T00:30:00Z")	v: datetime("0000-01-01T00:30:00Z")	{"verdict":"valid"}
+tc100	verdict	v: datetime("0000-01-01T00:30:00Z")	v: datetime("0000-01-01T00:30:00Z")	{"verdict":"valid","opts":{"noFill":true}}
+tc101	verdict	v: datetime("0000-01-01T00:30:00Z")	v: datetime("0000-01-01T00:30:00Z")	{"verdict":"valid","opts":{"partial":true}}
+tc102	verdict	v: datetime("9999-12-31T23:30:00+01:00")	v: datetime("9999-12-31T22:30:00Z")	{"verdict":"valid"}
+tc103	verdict	v: datetime("9999-12-31T23:30:00+01:00")	v: datetime("9999-12-31T22:30:00Z")	{"verdict":"valid","opts":{"noFill":true}}
+tc104	verdict	v: datetime("9999-12-31T23:30:00+01:00")	v: datetime("9999-12-31T22:30:00Z")	{"verdict":"valid","opts":{"partial":true}}
+tc105	verdict	v: {"x": datetime("2024-01-01 12:00:00Z")}	v: {}	{"verdict":"error"}
+tc106	verdict	v: {"x": datetime("2024-01-01 12:00:00Z")}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+tc107	verdict	v: {"x": datetime("2024-01-01 12:00:00Z")}	v: {}	{"verdict":"error","opts":{"partial":true}}
+tc108	verdict	v: {"x": datetime("2023-02-29T00:00:00Z")}	v: {}	{"verdict":"error"}
+tc109	verdict	v: {"x": datetime("2023-02-29T00:00:00Z")}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+tc110	verdict	v: {"x": datetime("2023-02-29T00:00:00Z")}	v: {}	{"verdict":"error","opts":{"partial":true}}
+tc111	verdict	v: duration("PT60M")	v: duration("PT1H")	{"verdict":"valid"}
+tc112	verdict	v: duration("PT60M")	v: duration("PT1H")	{"verdict":"valid","opts":{"noFill":true}}
+tc113	verdict	v: duration("PT60M")	v: duration("PT1H")	{"verdict":"valid","opts":{"partial":true}}
+tc114	verdict	v: duration("P1W")	v: duration("P7D")	{"verdict":"valid"}
+tc115	verdict	v: duration("P1W")	v: duration("P7D")	{"verdict":"valid","opts":{"noFill":true}}
+tc116	verdict	v: duration("P1W")	v: duration("P7D")	{"verdict":"valid","opts":{"partial":true}}
+tc117	verdict	v: duration("P12M")	v: duration("P1Y")	{"verdict":"valid"}
+tc118	verdict	v: duration("P12M")	v: duration("P1Y")	{"verdict":"valid","opts":{"noFill":true}}
+tc119	verdict	v: duration("P12M")	v: duration("P1Y")	{"verdict":"valid","opts":{"partial":true}}
+tc120	verdict	v: duration("PT24H")	v: duration("P1D")	{"verdict":"valid"}
+tc121	verdict	v: duration("PT24H")	v: duration("P1D")	{"verdict":"valid","opts":{"noFill":true}}
+tc122	verdict	v: duration("PT24H")	v: duration("P1D")	{"verdict":"valid","opts":{"partial":true}}
+tc123	verdict	v: duration("PT36H")	v: duration("P1DT12H")	{"verdict":"valid"}
+tc124	verdict	v: duration("PT36H")	v: duration("P1DT12H")	{"verdict":"valid","opts":{"noFill":true}}
+tc125	verdict	v: duration("PT36H")	v: duration("P1DT12H")	{"verdict":"valid","opts":{"partial":true}}
+tc126	verdict	v: duration("P0D")	v: duration("PT0S")	{"verdict":"valid"}
+tc127	verdict	v: duration("P0D")	v: duration("PT0S")	{"verdict":"valid","opts":{"noFill":true}}
+tc128	verdict	v: duration("P0D")	v: duration("PT0S")	{"verdict":"valid","opts":{"partial":true}}
+tc129	verdict	v: duration("p1y2m3dt4h5m6s")	v: duration("P1Y2M3DT4H5M6S")	{"verdict":"valid"}
+tc130	verdict	v: duration("p1y2m3dt4h5m6s")	v: duration("P1Y2M3DT4H5M6S")	{"verdict":"valid","opts":{"noFill":true}}
+tc131	verdict	v: duration("p1y2m3dt4h5m6s")	v: duration("P1Y2M3DT4H5M6S")	{"verdict":"valid","opts":{"partial":true}}
+tc132	verdict	v: duration("P1Y0M2D")	v: duration("P1Y0M2D")	{"verdict":"valid"}
+tc133	verdict	v: duration("P1Y0M2D")	v: duration("P1Y0M2D")	{"verdict":"valid","opts":{"noFill":true}}
+tc134	verdict	v: duration("P1Y0M2D")	v: duration("P1Y0M2D")	{"verdict":"valid","opts":{"partial":true}}
+tc135	verdict	v: duration("PT90061S")	v: duration("P1DT1H1M1S")	{"verdict":"valid"}
+tc136	verdict	v: duration("PT90061S")	v: duration("P1DT1H1M1S")	{"verdict":"valid","opts":{"noFill":true}}
+tc137	verdict	v: duration("PT90061S")	v: duration("P1DT1H1M1S")	{"verdict":"valid","opts":{"partial":true}}
+tc138	verdict	v: duration("P13MT3600S")	v: duration("P1Y1MT1H")	{"verdict":"valid"}
+tc139	verdict	v: duration("P13MT3600S")	v: duration("P1Y1MT1H")	{"verdict":"valid","opts":{"noFill":true}}
+tc140	verdict	v: duration("P13MT3600S")	v: duration("P1Y1MT1H")	{"verdict":"valid","opts":{"partial":true}}
+tc141	verdict	v: duration("P400Y")	v: duration("P400Y")	{"verdict":"valid"}
+tc142	verdict	v: duration("P400Y")	v: duration("P400Y")	{"verdict":"valid","opts":{"noFill":true}}
+tc143	verdict	v: duration("P400Y")	v: duration("P400Y")	{"verdict":"valid","opts":{"partial":true}}
+tc144	verdict	v: duration("P146097D")	v: duration("P146097D")	{"verdict":"valid"}
+tc145	verdict	v: duration("P146097D")	v: duration("P146097D")	{"verdict":"valid","opts":{"noFill":true}}
+tc146	verdict	v: duration("P146097D")	v: duration("P146097D")	{"verdict":"valid","opts":{"partial":true}}
+tc147	verdict	v: duration("P400Y")	v: duration("P146097D")	{"verdict":"invalid"}
+tc148	verdict	v: duration("P400Y")	v: duration("P146097D")	{"verdict":"invalid","opts":{"noFill":true}}
+tc149	verdict	v: duration("P400Y")	v: duration("P146097D")	{"verdict":"invalid","opts":{"partial":true}}
+tc150	verdict	v: duration("P1M")	v: duration("P30D")	{"verdict":"invalid"}
+tc151	verdict	v: duration("P1M")	v: duration("P30D")	{"verdict":"invalid","opts":{"noFill":true}}
+tc152	verdict	v: duration("P1M")	v: duration("P30D")	{"verdict":"invalid","opts":{"partial":true}}
+tc153	verdict	v: {"x": duration("P1Y2D")}	v: {}	{"verdict":"error"}
+tc154	verdict	v: {"x": duration("P1Y2D")}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+tc155	verdict	v: {"x": duration("P1Y2D")}	v: {}	{"verdict":"error","opts":{"partial":true}}
+tc156	verdict	v: {"x": duration("PT")}	v: {}	{"verdict":"error"}
+tc157	verdict	v: {"x": duration("PT")}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+tc158	verdict	v: {"x": duration("PT")}	v: {}	{"verdict":"error","opts":{"partial":true}}
+tc159	verdict	v: {"x": duration("P")}	v: {}	{"verdict":"error"}
+tc160	verdict	v: {"x": duration("P")}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+tc161	verdict	v: {"x": duration("P")}	v: {}	{"verdict":"error","opts":{"partial":true}}
+tc162	verdict	v: {"x": duration("P1WT1H")}	v: {}	{"verdict":"error"}
+tc163	verdict	v: {"x": duration("P1WT1H")}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+tc164	verdict	v: {"x": duration("P1WT1H")}	v: {}	{"verdict":"error","opts":{"partial":true}}
+tc165	verdict	v: {"x": duration("P1.5Y")}	v: {}	{"verdict":"error"}
+tc166	verdict	v: {"x": duration("P1.5Y")}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+tc167	verdict	v: {"x": duration("P1.5Y")}	v: {}	{"verdict":"error","opts":{"partial":true}}
+tc168	verdict	v: {"x": duration(date("2024-01-01"))}	v: {}	{"verdict":"error"}
+tc169	verdict	v: {"x": duration(date("2024-01-01"))}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+tc170	verdict	v: {"x": duration(date("2024-01-01"))}	v: {}	{"verdict":"error","opts":{"partial":true}}
+tc171	verdict	v: duration(duration("PT60M"))	v: duration("PT1H")	{"verdict":"valid"}
+tc172	verdict	v: duration(duration("PT60M"))	v: duration("PT1H")	{"verdict":"valid","opts":{"noFill":true}}
+tc173	verdict	v: duration(duration("PT60M"))	v: duration("PT1H")	{"verdict":"valid","opts":{"partial":true}}
+# The calls that read their values follow in rows tx0 on: `+` and `join` by
+# the canonical text, and `least`, `greatest` and `sort` by the order,
+# refused where it leaves two durations unplaced.
+tx0	verdict	v: (time("00:30:00+01:00")) + ("")	v: "23:30:00Z"	{"verdict":"valid"}
+tx1	verdict	v: (time("00:30:00+01:00")) + ("")	v: "23:30:00Z"	{"verdict":"valid","opts":{"noFill":true}}
+tx2	verdict	v: (time("00:30:00+01:00")) + ("")	v: "23:30:00Z"	{"verdict":"valid","opts":{"partial":true}}
+tx3	verdict	v: ("at ") + (datetime("2024-03-01T00:30:00+01:00"))	v: "at 2024-02-29T23:30:00Z"	{"verdict":"valid"}
+tx4	verdict	v: ("at ") + (datetime("2024-03-01T00:30:00+01:00"))	v: "at 2024-02-29T23:30:00Z"	{"verdict":"valid","opts":{"noFill":true}}
+tx5	verdict	v: ("at ") + (datetime("2024-03-01T00:30:00+01:00"))	v: "at 2024-02-29T23:30:00Z"	{"verdict":"valid","opts":{"partial":true}}
+tx6	verdict	v: join([duration("PT60M"), duration("P1W")], ",")	v: "PT1H,P7D"	{"verdict":"valid"}
+tx7	verdict	v: join([duration("PT60M"), duration("P1W")], ",")	v: "PT1H,P7D"	{"verdict":"valid","opts":{"noFill":true}}
+tx8	verdict	v: join([duration("PT60M"), duration("P1W")], ",")	v: "PT1H,P7D"	{"verdict":"valid","opts":{"partial":true}}
+tx9	verdict	v: {"x": upper(date("2024-01-01"))}	v: {}	{"verdict":"error"}
+tx10	verdict	v: {"x": upper(date("2024-01-01"))}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+tx11	verdict	v: {"x": upper(date("2024-01-01"))}	v: {}	{"verdict":"error","opts":{"partial":true}}
+tx12	verdict	v: least([duration("P1M"), duration("P28D")])	v: duration("P28D")	{"verdict":"valid"}
+tx13	verdict	v: least([duration("P1M"), duration("P28D")])	v: duration("P28D")	{"verdict":"valid","opts":{"noFill":true}}
+tx14	verdict	v: least([duration("P1M"), duration("P28D")])	v: duration("P28D")	{"verdict":"valid","opts":{"partial":true}}
+tx15	verdict	v: greatest([duration("P1M"), duration("P28D")])	v: duration("P1M")	{"verdict":"valid"}
+tx16	verdict	v: greatest([duration("P1M"), duration("P28D")])	v: duration("P1M")	{"verdict":"valid","opts":{"noFill":true}}
+tx17	verdict	v: greatest([duration("P1M"), duration("P28D")])	v: duration("P1M")	{"verdict":"valid","opts":{"partial":true}}
+tx18	verdict	v: {"x": least([duration("P1M"), duration("P30D")])}	v: {}	{"verdict":"error"}
+tx19	verdict	v: {"x": least([duration("P1M"), duration("P30D")])}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+tx20	verdict	v: {"x": least([duration("P1M"), duration("P30D")])}	v: {}	{"verdict":"error","opts":{"partial":true}}
+tx21	verdict	v: greatest([duration("P1M"), duration("P30D"), duration("P31D")])	v: duration("P31D")	{"verdict":"valid"}
+tx22	verdict	v: greatest([duration("P1M"), duration("P30D"), duration("P31D")])	v: duration("P31D")	{"verdict":"valid","opts":{"noFill":true}}
+tx23	verdict	v: greatest([duration("P1M"), duration("P30D"), duration("P31D")])	v: duration("P31D")	{"verdict":"valid","opts":{"partial":true}}
+tx24	verdict	v: least([duration("P1M"), duration("P30D"), duration("P27D")])	v: duration("P27D")	{"verdict":"valid"}
+tx25	verdict	v: least([duration("P1M"), duration("P30D"), duration("P27D")])	v: duration("P27D")	{"verdict":"valid","opts":{"noFill":true}}
+tx26	verdict	v: least([duration("P1M"), duration("P30D"), duration("P27D")])	v: duration("P27D")	{"verdict":"valid","opts":{"partial":true}}
+tx27	verdict	v: least([duration("P400Y"), duration("P146097D")])	v: duration("P400Y")	{"verdict":"valid"}
+tx28	verdict	v: least([duration("P400Y"), duration("P146097D")])	v: duration("P400Y")	{"verdict":"valid","opts":{"noFill":true}}
+tx29	verdict	v: least([duration("P400Y"), duration("P146097D")])	v: duration("P400Y")	{"verdict":"valid","opts":{"partial":true}}
+tx30	verdict	v: greatest([duration("P146097D"), duration("P400Y")])	v: duration("P146097D")	{"verdict":"valid"}
+tx31	verdict	v: greatest([duration("P146097D"), duration("P400Y")])	v: duration("P146097D")	{"verdict":"valid","opts":{"noFill":true}}
+tx32	verdict	v: greatest([duration("P146097D"), duration("P400Y")])	v: duration("P146097D")	{"verdict":"valid","opts":{"partial":true}}
+tx33	verdict	v: {"x": least([duration("P1M"), duration("P30DT10H29M6S")])}	v: {}	{"verdict":"error"}
+tx34	verdict	v: {"x": least([duration("P1M"), duration("P30DT10H29M6S")])}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+tx35	verdict	v: {"x": least([duration("P1M"), duration("P30DT10H29M6S")])}	v: {}	{"verdict":"error","opts":{"partial":true}}
+tx36	verdict	v: sort([duration("P1M"), duration("P32D"), duration("P27D")])	v: [duration("P27D"), duration("P1M"), duration("P32D")]	{"verdict":"valid"}
+tx37	verdict	v: sort([duration("P1M"), duration("P32D"), duration("P27D")])	v: [duration("P27D"), duration("P1M"), duration("P32D")]	{"verdict":"valid","opts":{"noFill":true}}
+tx38	verdict	v: sort([duration("P1M"), duration("P32D"), duration("P27D")])	v: [duration("P27D"), duration("P1M"), duration("P32D")]	{"verdict":"valid","opts":{"partial":true}}
+tx39	verdict	v: {"x": sort([duration("P1M"), duration("P30D")])}	v: {}	{"verdict":"error"}
+tx40	verdict	v: {"x": sort([duration("P1M"), duration("P30D")])}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+tx41	verdict	v: {"x": sort([duration("P1M"), duration("P30D")])}	v: {}	{"verdict":"error","opts":{"partial":true}}
+tx42	verdict	v: {"x": sort([duration("P1M"), duration("P30DT10H29M6S")])}	v: {}	{"verdict":"error"}
+tx43	verdict	v: {"x": sort([duration("P1M"), duration("P30DT10H29M6S")])}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+tx44	verdict	v: {"x": sort([duration("P1M"), duration("P30DT10H29M6S")])}	v: {}	{"verdict":"error","opts":{"partial":true}}
+tx45	verdict	v: sort([duration("P400Y"), duration("P146097D")])	v: [duration("P400Y"), duration("P146097D")]	{"verdict":"valid"}
+tx46	verdict	v: sort([duration("P400Y"), duration("P146097D")])	v: [duration("P400Y"), duration("P146097D")]	{"verdict":"valid","opts":{"noFill":true}}
+tx47	verdict	v: sort([duration("P400Y"), duration("P146097D")])	v: [duration("P400Y"), duration("P146097D")]	{"verdict":"valid","opts":{"partial":true}}
+tx48	verdict	v: sort([duration("P1Y"), duration("P364D"), duration("P367D")], "", "desc")	v: [duration("P367D"), duration("P1Y"), duration("P364D")]	{"verdict":"valid"}
+tx49	verdict	v: sort([duration("P1Y"), duration("P364D"), duration("P367D")], "", "desc")	v: [duration("P367D"), duration("P1Y"), duration("P364D")]	{"verdict":"valid","opts":{"noFill":true}}
+tx50	verdict	v: sort([duration("P1Y"), duration("P364D"), duration("P367D")], "", "desc")	v: [duration("P367D"), duration("P1Y"), duration("P364D")]	{"verdict":"valid","opts":{"partial":true}}
+tx51	verdict	v: sort([time("12:00:00.5Z"), time("12:00:00.05Z"), time("11:00:00-02:00")])	v: [time("12:00:00.05Z"), time("12:00:00.5Z"), time("13:00:00Z")]	{"verdict":"valid"}
+tx52	verdict	v: sort([time("12:00:00.5Z"), time("12:00:00.05Z"), time("11:00:00-02:00")])	v: [time("12:00:00.05Z"), time("12:00:00.5Z"), time("13:00:00Z")]	{"verdict":"valid","opts":{"noFill":true}}
+tx53	verdict	v: sort([time("12:00:00.5Z"), time("12:00:00.05Z"), time("11:00:00-02:00")])	v: [time("12:00:00.05Z"), time("12:00:00.5Z"), time("13:00:00Z")]	{"verdict":"valid","opts":{"partial":true}}
+tx54	verdict	v: greatest([time("23:59:60Z"), time("23:59:59.9Z")])	v: time("23:59:60Z")	{"verdict":"valid"}
+tx55	verdict	v: greatest([time("23:59:60Z"), time("23:59:59.9Z")])	v: time("23:59:60Z")	{"verdict":"valid","opts":{"noFill":true}}
+tx56	verdict	v: greatest([time("23:59:60Z"), time("23:59:59.9Z")])	v: time("23:59:60Z")	{"verdict":"valid","opts":{"partial":true}}
+tx57	verdict	v: least([datetime("2024-01-01T00:30:00+01:00"), datetime("2023-12-31T23:45:00Z")])	v: datetime("2023-12-31T23:30:00Z")	{"verdict":"valid"}
+tx58	verdict	v: least([datetime("2024-01-01T00:30:00+01:00"), datetime("2023-12-31T23:45:00Z")])	v: datetime("2023-12-31T23:30:00Z")	{"verdict":"valid","opts":{"noFill":true}}
+tx59	verdict	v: least([datetime("2024-01-01T00:30:00+01:00"), datetime("2023-12-31T23:45:00Z")])	v: datetime("2023-12-31T23:30:00Z")	{"verdict":"valid","opts":{"partial":true}}
+tx60	verdict	v: sort([date("2024-03-01"), date("2024-02-29")])	v: [date("2024-02-29"), date("2024-03-01")]	{"verdict":"valid"}
+tx61	verdict	v: sort([date("2024-03-01"), date("2024-02-29")])	v: [date("2024-02-29"), date("2024-03-01")]	{"verdict":"valid","opts":{"noFill":true}}
+tx62	verdict	v: sort([date("2024-03-01"), date("2024-02-29")])	v: [date("2024-02-29"), date("2024-03-01")]	{"verdict":"valid","opts":{"partial":true}}
+tx63	verdict	v: {"x": least([date("2024-03-01"), time("12:00:00Z")])}	v: {}	{"verdict":"error"}
+tx64	verdict	v: {"x": least([date("2024-03-01"), time("12:00:00Z")])}	v: {}	{"verdict":"error","opts":{"noFill":true}}
+tx65	verdict	v: {"x": least([date("2024-03-01"), time("12:00:00Z")])}	v: {}	{"verdict":"error","opts":{"partial":true}}

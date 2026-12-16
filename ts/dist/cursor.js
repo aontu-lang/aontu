@@ -29,6 +29,7 @@ const keyorder_1 = require("./keyorder");
 const utility_1 = require("./utility");
 const exactjson_1 = require("./exactjson");
 const trim_1 = require("./trim");
+const siggate_1 = require("./siggate");
 const KEY_DELIMS = ' \t\r\n{}[](),:;"\'';
 const TOKEN_END = KEY_DELIMS + '&|';
 const WORD = /[A-Za-z0-9_\-\u0080-\uffff]/;
@@ -1128,10 +1129,45 @@ function entryDeletion(src, s, e) {
 function symbolsAt(syms, path) {
     return path.reduce((at, seg) => at.flatMap((s) => s.children).filter((s) => s.name === seg), [{ children: syms }]);
 }
+// Each kind written bare where a call takes the name it spells, as
+// `esc(s, uri)`, with the repair that writes the name in quotes and the
+// span of the call, from its name to its closing paren.
+function nameQuotes(src, starts, entries) {
+    const out = [];
+    for (const e of entries) {
+        const v = e.v;
+        const call = true === v.isFunc ? v.funcname() : 'name_kind' === v.invalid ? v.site.src : '';
+        const named = '' === call ? [] : v.peg.map((a, i) => [call, i, a]);
+        const table = 'emit' === call ? v.peg[1] : undefined;
+        for (const t of true === table?.isList ? table.peg : [table]) {
+            if (true === t?.isMap)
+                named.push(['esc', 1, t.peg.esc]);
+        }
+        for (const [name, i, a] of named) {
+            const off = (0, siggate_1.namesKind)(name, i, a) && '' === (a.site.url ?? '') ? siteOffset(starts, a) : -1;
+            if (0 > off || src.slice(off, off + a.canon.length) !== a.canon) {
+                continue;
+            }
+            const word = a.canon;
+            const at = siteOffset(starts, v);
+            const open = src.indexOf('(', at);
+            out.push([at, balancedEnd(src, open, open + 1), off, {
+                    title: 'Write the name "' + word + '" in quotes',
+                    path: e.path,
+                    edits: [{
+                            range: { start: positionOf(starts, off), end: positionOf(starts, off + word.length) },
+                            newText: '"' + word + '"',
+                        }],
+                }]);
+        }
+    }
+    return out.sort((x, y) => x[2] - y[2]);
+}
 // The repairs whose edit is decided at a range: removing an entry that
 // `trim --check` reports, where the range meets it, every place the
 // document writes it is found, and the text without it unifies to the
-// same. Nothing where the document does not parse.
+// same; and writing in quotes a name a call is given as a kind, where
+// the range meets the call. Nothing where the document does not parse.
 function actionsAt(src, range, opts) {
     const doc = parsed(src, opts);
     const starts = lineStarts(src);
@@ -1195,6 +1231,10 @@ function actionsAt(src, range, opts) {
                 range: { start: positionOf(starts, s), end: positionOf(starts, e) }, newText: '',
             })),
         });
+    }
+    for (const [s, e, , act] of nameQuotes(src, starts, entries)) {
+        if (s <= to && from <= e)
+            out.push(act);
     }
     return out;
 } /* node:coverage ignore next 13 */

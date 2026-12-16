@@ -103,26 +103,31 @@ function hexDecode(src: string): number[] | undefined {
 
 // The one entry point each way. An unknown name never reaches here: the
 // call refuses it (`encode_name`) before either is asked.
-function encodeText(src: string, name: string): string {
-  const bytes = textBytes(src)
+function encodeBytes(bytes: number[], name: string): string {
   if ('base64' === name) { return b64Encode(bytes, B64_STD, true) }
   if ('base64url' === name) { return b64Encode(bytes, B64_URL, false) }
   return hexEncode(bytes)
 }
 
 
+function decodeBytes(src: string, name: string): number[] | undefined {
+  return 'base64' === name ? b64Decode(src, B64_STD, true) :
+    'base64url' === name ? b64Decode(src, B64_URL, false) :
+      hexDecode(src)
+}
+
+
 function decodeText(src: string, name: string): [string, boolean] {
-  const bytes =
-    'base64' === name ? b64Decode(src, B64_STD, true) :
-      'base64url' === name ? b64Decode(src, B64_URL, false) :
-        hexDecode(src)
+  const bytes = decodeBytes(src, name)
   return undefined === bytes ? ['', false] : utf8Text(bytes)
-} /* node:coverage ignore next 8 */
+} /* node:coverage ignore next 10 */
 
 
 export {
   ENCODE_NAMES,
   isEncodeName,
-  encodeText,
+  textBytes,
+  encodeBytes,
+  decodeBytes,
   decodeText,
 }

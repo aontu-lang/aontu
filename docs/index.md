@@ -47,6 +47,9 @@ validate and evolve; modules and multi-file. If you already know CUE,
 start with [Move from CUE to aontu](how-to/aontu-for-cue-users.md), and
 turn CUE comprehensions into aontu with
 [Map CUE comprehensions to aontu](how-to/map-cue-comprehensions.md).
+To compare dates, times, and durations as the calendar and the clock
+do, rather than as text, see
+[Use dates, times, and durations](how-to/use-dates-times-and-durations.md).
 
 Three capabilities have doorways of their own:
 

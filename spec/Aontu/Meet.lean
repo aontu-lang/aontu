@@ -342,7 +342,8 @@ def Val.upper : Val → Option (Bound × Bool)
   | _ => none
 
 /-- Whether no value lies from a lower bound to an upper: the upper end
-below the lower, or at it with either end strict. -/
+below the lower, or at it with either end strict; of a scalar type's
+values, also two ends its order leaves unplaced. -/
 def emptyBetween : Bound → Bool → Bound → Bool → Bool
   | .num lo, slo, .num hi, shi => decide (hi.lt lo) || ((slo || shi) && decide (hi.le lo))
   | .str lo, slo, .str hi, shi => decide (hi < lo) || ((slo || shi) && decide (hi ≤ lo))
@@ -424,7 +425,8 @@ theorem emptyPair_sound {a b : Val} {j : Data} (ha : Admits env root a j)
               fun h => String.none_between_beneath h₁ h₂ h⟩
         | minTyped h₁ => cases hb with
           | beneathTyped h₂ =>
-            exact emptyBetween_typed h₁ (ScalarType.le_of_not_le _ h₂) (fun h => nomatch h) (fun _ => h₂)
+            exact emptyBetween_typed h₁ (ScalarType.le_of_lt _ h₂) (fun h => nomatch h)
+              (fun _ => ScalarType.not_le_of_lt _ h₂)
       · cases ha with
         | above h₁ => cases hb with
           | max h₂ =>
@@ -443,7 +445,8 @@ theorem emptyPair_sound {a b : Val} {j : Data} (ha : Admits env root a j)
               fun h => String.none_between_above h₁ h₂ h⟩
         | aboveTyped h₁ => cases hb with
           | maxTyped h₂ =>
-            exact emptyBetween_typed (ScalarType.le_of_not_le _ h₁) h₂ (fun _ => h₁) (fun h => nomatch h)
+            exact emptyBetween_typed (ScalarType.le_of_lt _ h₁) h₂ (fun _ => ScalarType.not_le_of_lt _ h₁)
+              (fun h => nomatch h)
       · cases ha with
         | above h₁ => cases hb with
           | beneath h₂ =>
@@ -462,8 +465,8 @@ theorem emptyPair_sound {a b : Val} {j : Data} (ha : Admits env root a j)
               fun h => String.none_between_above h₁ (String.le_of_lt h₂) h⟩
         | aboveTyped h₁ => cases hb with
           | beneathTyped h₂ =>
-            exact emptyBetween_typed (ScalarType.le_of_not_le _ h₁) (ScalarType.le_of_not_le _ h₂)
-              (fun _ => h₁) (fun _ => h₂)
+            exact emptyBetween_typed (ScalarType.le_of_lt _ h₁) (ScalarType.le_of_lt _ h₂)
+              (fun _ => ScalarType.not_le_of_lt _ h₁) (fun _ => ScalarType.not_le_of_lt _ h₂)
 
 theorem emptyBounds_sound {a b : Val} {j : Data} (ha : Admits env root a j)
     (hb : Admits env root b j) : emptyBounds a b = false := by

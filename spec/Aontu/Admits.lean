@@ -43,12 +43,14 @@ changes case, Unicode's default case conversion at the version of each
 engine's tables; and which grammars an RFC 5234 compiler compiles, as
 `abnf` asks, and the tree its parser builds of a string a grammar reads
 whole, as `parse` asks, none where it doesn't; and which texts each
-scalar type's grammar reads, the grammar the format of its name reads
-too, so that `format("semver")` holds of a string exactly where
-`semver(s)` makes a value of it. Nothing here says what any of them
-holds of, so a theorem about `re`, `format`, `rep`, `split`, `upper`,
-`lower`, `abnf`, `parse` or a scalar type's call holds whatever they
-are. -/
+scalar type's grammar reads, the grammar a format of its grammar's name
+reads too, so that `format("semver")` holds of a string exactly where
+`semver(s)` makes a value of it and `format("date-time")` exactly where
+`datetime(s)` reads it, and the fields the grammar reads in such a text,
+from which the definition computes its canonical text. Nothing here says
+what any of them holds of, so a theorem about `re`, `format`, `rep`,
+`split`, `upper`, `lower`, `abnf`, `parse` or a scalar type's call holds
+whatever they are. -/
 structure Host where
   pattern : String → String → Prop
   format : String → String → Prop
@@ -60,11 +62,19 @@ structure Host where
   compiles : String → Bool
   tree : String → String → Option Data
   scalar : ScalarType → String → Bool
-  format_scalar : ∀ t s, format t.name s ↔ scalar t s = true
+  reading : ScalarType → String → Reading
+  format_scalar : ∀ t s, format t.grammar s ↔ scalar t s = true
 
 instance : Inhabited Host :=
   ⟨⟨fun _ _ => True, fun _ _ => True, fun _ => false, fun _ => 0, fun _ _ _ => none, id, id,
-    fun _ => false, fun _ _ => none, fun _ _ => true, fun _ _ => ⟨fun _ => rfl, fun _ => trivial⟩⟩⟩
+    fun _ => false, fun _ _ => none, fun _ _ => true, fun _ _ => .text,
+    fun _ _ => ⟨fun _ => rfl, fun _ => trivial⟩⟩⟩
+
+/-- The canonical text a type's call makes of a text: where the grammar
+reads it, the canonical text of what it reads, unless the type refuses
+it; none where the grammar refuses it. -/
+def Host.canonOf (h : Host) (t : ScalarType) (x : String) : Option String :=
+  if h.scalar t x then (t.spec.canon x (h.reading t x)).toOption else none
 
 /-- Whether a pattern reads a character as itself alone. -/
 def plainChar (c : Char) : Bool := !"\\^$.|?*+()[]{}".contains c
@@ -165,9 +175,146 @@ def semverReads (s : String) : Bool :=
   (core.length == v.length || (splitOn '.' (v.drop (core.length + 1))).all semverPreId) &&
   (v.length == cs.length || (splitOn '.' (cs.drop (v.length + 1))).all semverBuildId)
 
+/-- `n` decimal digits at the head of a text, the number they write and
+the rest. -/
+def digitsN (n : Nat) (cs : List Char) : Option (Nat × List Char) :=
+  if (cs.take n).length = n && (cs.take n).all Char.isDigit then some (digitsValue (cs.take n), cs.drop n)
+  else none
+
+/-- A character at the head of a text, the rest after it. -/
+def charThen (c : Char) : List Char → Option (List Char)
+  | d :: cs => if d = c then some cs else none
+  | [] => none
+
+/-- A `full-date` at the head of a text, `YYYY-MM-DD` of a month and a day
+the calendar holds, year 0 a leap year: its year, month and day, and the
+rest. -/
+def readDate (cs : List Char) : Option ((Nat × Nat × Nat) × List Char) := do
+  let (y, r) ← digitsN 4 cs
+  let r ← charThen '-' r
+  let (m, r) ← digitsN 2 r
+  let r ← charThen '-' r
+  let (d, r) ← digitsN 2 r
+  if 1 ≤ m ∧ m ≤ 12 ∧ 1 ≤ d ∧ d ≤ Calendar.monthDays y m then some ((y, m, d), r) else none
+
+/-- A `time-offset`: `Z` or `z`, or a sign, hours and minutes, the
+minutes east of UTC it writes. -/
+def readOffset : List Char → Option Int
+  | ['Z'] | ['z'] => some 0
+  | c :: cs =>
+    if c = '+' ∨ c = '-' then do
+      let (h, r) ← digitsN 2 cs
+      let r ← charThen ':' r
+      let (m, r) ← digitsN 2 r
+      if r.isEmpty ∧ h ≤ 23 ∧ m ≤ 59 then
+        some (if c = '-' then -((h * 60 + m : Nat) : Int) else ((h * 60 + m : Nat) : Int))
+      else none
+    else none
+  | [] => none
+
+/-- A `full-time` that a text ends with: hour, minute, second, a
+fraction after a `.`, and an offset, a second of 60 only in the minute
+that is 23:59 in UTC. -/
+def readClock (cs : List Char) : Option Clock := do
+  let (h, r) ← digitsN 2 cs
+  let r ← charThen ':' r
+  let (mi, r) ← digitsN 2 r
+  let r ← charThen ':' r
+  let (s, r) ← digitsN 2 r
+  let (f, r) ← match r with
+    | '.' :: r' =>
+      let ds := r'.takeWhile Char.isDigit
+      if ds.isEmpty then none else some (ds.map (·.toNat - '0'.toNat), r'.drop ds.length)
+    | _ => some ([], r)
+  let off ← readOffset r
+  if h ≤ 23 ∧ mi ≤ 59 ∧ (s ≤ 59 ∨ s = 60 ∧ ((h * 60 + mi : Nat) - off) % 1440 = 1439) then
+    some ⟨h, mi, s, f, off⟩
+  else none
+
+/-- A `date-time`: a `full-date`, `T` or `t`, and a `full-time`. -/
+def readDateTime (cs : List Char) : Option ((Nat × Nat × Nat) × Clock) := do
+  let (ymd, r) ← readDate cs
+  match r with
+  | t :: r' => if t = 'T' ∨ t = 't' then (readClock r').map (ymd, ·) else none
+  | [] => none
+
+/-- Digits and the letter after them, in upper case, and the rest. -/
+def readUnit (cs : List Char) : Option ((Nat × Char) × List Char) :=
+  let ds := cs.takeWhile Char.isDigit
+  match cs.drop ds.length with
+  | c :: r => if ds.isEmpty then none else some ((digitsValue ds, c.toUpper), r)
+  | [] => none
+
+/-- Units whose letters follow on in `us`, as many as follow, and the rest. -/
+def readUnitsFrom : List (Char × DurationUnit) → List Char → List (Nat × DurationUnit) × List Char
+  | [], cs => ([], cs)
+  | (l, u) :: us, cs =>
+    match readUnit cs with
+    | some ((n, c), r) =>
+      if c = l then
+        let (xs, r') := readUnitsFrom us r
+        ((n, u) :: xs, r')
+      else ([], cs)
+    | none => ([], cs)
+
+/-- One or more units, their letters a run of `us` in order from any of
+them, and the rest: what `Y [M [D]]`, `M [D]` and `D` read of a
+duration's date part, and `H [M [S]]`, `M [S]` and `S` of its time part. -/
+def readUnits (us : List (Char × DurationUnit)) (cs : List Char) :
+    Option (List (Nat × DurationUnit) × List Char) :=
+  match readUnit cs with
+  | some ((n, c), r) =>
+    match us.dropWhile (·.1 != c) with
+    | (_, u) :: rest =>
+      let (xs, r') := readUnitsFrom rest r
+      some ((n, u) :: xs, r')
+    | [] => none
+  | none => none
+
+/-- A duration's time part, `T` and its units, to the end of a text. -/
+def readDurTime : List Char → Option (List (Nat × DurationUnit))
+  | t :: r =>
+    if t.toUpper = 'T' then
+      match readUnits [('H', .hour), ('M', .minute), ('S', .second)] r with
+      | some (xs, []) => some xs
+      | _ => none
+    else none
+  | [] => none
+
+/-- A duration by the grammar `grammar/format/duration.abnf`: `P`, then a
+time part alone, weeks alone, or a date part and a time part after it;
+every letter in either case. -/
+def readDuration (s : String) : Option (List (Nat × DurationUnit)) :=
+  match s.toList with
+  | p :: cs =>
+    if p.toUpper = 'P' then
+      match readDurTime cs, readUnit cs with
+      | some xs, _ => some xs
+      | none, some ((n, 'W'), []) => some [(n, .week)]
+      | none, _ =>
+        match readUnits [('Y', .year), ('M', .month), ('D', .day)] cs with
+        | some (xs, []) => some xs
+        | some (xs, r) => (readDurTime r).map (xs ++ ·)
+        | none => none
+    else none
+  | [] => none
+
 /-- The texts the oracle's host reads as a value of each type. -/
 def oracleScalar : ScalarType → String → Bool
-  | .semver => semverReads
+  | .semver, s => semverReads s
+  | .date, s => match readDate s.toList with
+    | some (_, []) => true
+    | _ => false
+  | .time, s => (readClock s.toList).isSome
+  | .datetime, s => (readDateTime s.toList).isSome
+  | .duration, s => (readDuration s).isSome
+
+/-- The fields the oracle's host reads in a text of each type. -/
+def oracleReading : ScalarType → String → Reading
+  | .semver, _ | .date, _ => .text
+  | .time, s => ((readClock s.toList).map Reading.clock).getD .text
+  | .datetime, s => ((readDateTime s.toList).map fun (ymd, c) => .instant ymd.1 ymd.2.1 ymd.2.2 c).getD .text
+  | .duration, s => ((readDuration s).map Reading.duration).getD .text
 
 /-- The host the oracle computes with, whose case conversion changes the
 ASCII letters only, as every engine's does on a string of them, whose
@@ -177,13 +324,13 @@ read their grammars as every engine does: a row reads no other letter,
 no other pattern but one outside the subset, no other grammar but one
 that compiles in no engine, and no format but a scalar type's. -/
 def oracleHost : Host :=
-  ⟨fun _ _ => True, fun g s => ∀ t, ScalarType.named? g = some t → oracleScalar t s = true,
+  ⟨fun _ _ => True, fun g s => ∀ t, ScalarType.ofGrammar? g = some t → oracleScalar t s = true,
     fun p => (fixedPieces p).isSome,
     fun p => ((fixedPieces p).map fun ps => (ps.filter (·.1)).length).getD 0, fixedFind,
     String.map Char.toUpper, String.map Char.toLower,
-    fun g => (oneLiteral g).isSome, oneLiteralTree, oracleScalar,
-    fun t _ => ⟨fun h => h t (ScalarType.named?_name t),
-      fun h t' ht' => by rw [ScalarType.named?_name] at ht'; cases ht'; exact h⟩⟩
+    fun g => (oneLiteral g).isSome, oneLiteralTree, oracleScalar, oracleReading,
+    fun t _ => ⟨fun h => h t (ScalarType.ofGrammar?_grammar t),
+      fun h t' ht' => by rw [ScalarType.ofGrammar?_grammar] at ht'; cases ht'; exact h⟩⟩
 
 /-- The predicates behind `re` and `format`, the subset, the groups and
 the matches behind `rep` and `split` at a pattern, the case conversion
@@ -313,7 +460,8 @@ inductive Judge (env : Env) (root : Data) : Bool → Val → Data → Prop
   /-- A bound with a number at its end admits a number, by exact value,
   one with a string at its end a string, in code-point order, and an
   address by its spelling, and one with a scalar type's value at its end
-  a value of that type, in the type's order (`ScalarType.le`); the
+  a value of that type the type's order places with the end and inside
+  it (`ScalarType.le`, and `ScalarType.lt` for a strict bound); the
   bound's domain is its end's, so `min(0)` admits no string and
   `max("b")` no number or version. It refuses a value of its domain that
   falls outside it, and every value outside its domain. -/
@@ -341,21 +489,21 @@ inductive Judge (env : Env) (root : Data) : Bool → Val → Data → Prop
   | aboveStr {b s : String} : b < s → Judge env root true (.above (.str b)) (.str s)
   | aboveAddr {b : String} {a : Addr} : b < a.text → Judge env root true (.above (.str b)) (.addr a)
   | aboveTyped {t : ScalarType} {b s : String} :
-      t.le s b = false → Judge env root true (.above (.typed t b)) (.typed t s)
+      t.lt b s = true → Judge env root true (.above (.typed t b)) (.typed t s)
   | aboveNot {b : Bound} {j : Data} :
       (∀ n x, b = .num n → j = .num x → ¬ n.lt x) → (∀ t s, b = .str t → j = .str s → ¬ t < s) →
       (∀ t a, b = .str t → j = .addr a → ¬ t < a.text) →
-      (∀ t c s, b = .typed t c → j = .typed t s → t.le s c = true) →
+      (∀ t c s, b = .typed t c → j = .typed t s → t.lt c s = false) →
       Judge env root false (.above b) j
   | beneath {n x : Number} : x.lt n → Judge env root true (.beneath (.num n)) (.num x)
   | beneathStr {b s : String} : s < b → Judge env root true (.beneath (.str b)) (.str s)
   | beneathAddr {b : String} {a : Addr} : a.text < b → Judge env root true (.beneath (.str b)) (.addr a)
   | beneathTyped {t : ScalarType} {b s : String} :
-      t.le b s = false → Judge env root true (.beneath (.typed t b)) (.typed t s)
+      t.lt s b = true → Judge env root true (.beneath (.typed t b)) (.typed t s)
   | beneathNot {b : Bound} {j : Data} :
       (∀ n x, b = .num n → j = .num x → ¬ x.lt n) → (∀ t s, b = .str t → j = .str s → ¬ s < t) →
       (∀ t a, b = .str t → j = .addr a → ¬ a.text < t) →
-      (∀ t c s, b = .typed t c → j = .typed t s → t.le c s = true) →
+      (∀ t c s, b = .typed t c → j = .typed t s → t.lt s c = false) →
       Judge env root false (.beneath b) j
   /-- `neq` excludes each of its ends by identity, a number by leaf and
   value, so `neq(1)` admits the float `1.0`, and a scalar type's value

@@ -62,7 +62,7 @@ function addr(path: string[]): string {
 
 
 function scalar(v: any): string | undefined {
-  return (true === v?.isScalar && 'string' === typeof v.peg) ? v.peg : undefined
+  return true === v?.isString ? v.peg : undefined
 }
 
 

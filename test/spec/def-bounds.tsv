@@ -3783,3 +3783,458 @@ sb319	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: semver
 sb320	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: semver("18446744073709551617.0.0")	{"verdict":["invalid","incomplete","error"]}
 sb321	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: "1.0.0"	{"verdict":["invalid","incomplete","error"]}
 sb322	verdict	v: (above(semver("1.0.0"))) & (below(semver("1.0.0+x")))	v: 1	{"verdict":["invalid","incomplete","error"]}
+# The order of `duration` follows in rows tb0 on (decision 140): its kind, a
+# value and bounds at P1M, P28D, P31D, P1Y, P146097D and P400Y1M, a bound
+# admitting only what the order places inside it, and bounds met, against
+# durations about each end, those the order leaves unplaced among them.
+tb0	verdict	v: duration	v: duration("P27D")	{"verdict":"valid"}
+tb1	verdict	v: duration	v: duration("P28D")	{"verdict":"valid"}
+tb2	verdict	v: duration	v: duration("P29D")	{"verdict":"valid"}
+tb3	verdict	v: duration	v: duration("P30D")	{"verdict":"valid"}
+tb4	verdict	v: duration	v: duration("P31D")	{"verdict":"valid"}
+tb5	verdict	v: duration	v: duration("P32D")	{"verdict":"valid"}
+tb6	verdict	v: duration	v: duration("P1M")	{"verdict":"valid"}
+tb7	verdict	v: duration	v: duration("P1M1D")	{"verdict":"valid"}
+tb8	verdict	v: duration	v: duration("P30DT10H29M6S")	{"verdict":"valid"}
+tb9	verdict	v: duration	v: duration("P364D")	{"verdict":"valid"}
+tb10	verdict	v: duration	v: duration("P365D")	{"verdict":"valid"}
+tb11	verdict	v: duration	v: duration("P366D")	{"verdict":"valid"}
+tb12	verdict	v: duration	v: duration("P367D")	{"verdict":"valid"}
+tb13	verdict	v: duration	v: duration("P365DT12H")	{"verdict":"valid"}
+tb14	verdict	v: duration	v: duration("P1Y")	{"verdict":"valid"}
+tb15	verdict	v: duration	v: duration("P400Y")	{"verdict":"valid"}
+tb16	verdict	v: duration	v: duration("P146097D")	{"verdict":"valid"}
+tb17	verdict	v: duration	v: duration("P400Y1M")	{"verdict":"valid"}
+tb18	verdict	v: duration	v: duration("P146125D")	{"verdict":"valid"}
+tb19	verdict	v: duration	v: duration("P146126D")	{"verdict":"valid"}
+tb20	verdict	v: duration	v: duration("P146127D")	{"verdict":"valid"}
+tb21	verdict	v: duration	v: duration("P146128D")	{"verdict":"valid"}
+tb22	verdict	v: duration	v: "P1M"	{"verdict":["invalid","incomplete","error"]}
+tb23	verdict	v: duration("P1M")	v: duration("P27D")	{"verdict":["invalid","incomplete","error"]}
+tb24	verdict	v: duration("P1M")	v: duration("P28D")	{"verdict":["invalid","incomplete","error"]}
+tb25	verdict	v: duration("P1M")	v: duration("P29D")	{"verdict":["invalid","incomplete","error"]}
+tb26	verdict	v: duration("P1M")	v: duration("P30D")	{"verdict":["invalid","incomplete","error"]}
+tb27	verdict	v: duration("P1M")	v: duration("P31D")	{"verdict":["invalid","incomplete","error"]}
+tb28	verdict	v: duration("P1M")	v: duration("P32D")	{"verdict":["invalid","incomplete","error"]}
+tb29	verdict	v: duration("P1M")	v: duration("P1M")	{"verdict":"valid"}
+tb30	verdict	v: duration("P1M")	v: duration("P1M1D")	{"verdict":["invalid","incomplete","error"]}
+tb31	verdict	v: duration("P1M")	v: duration("P30DT10H29M6S")	{"verdict":["invalid","incomplete","error"]}
+tb32	verdict	v: duration("P1M")	v: duration("P364D")	{"verdict":["invalid","incomplete","error"]}
+tb33	verdict	v: duration("P1M")	v: duration("P365D")	{"verdict":["invalid","incomplete","error"]}
+tb34	verdict	v: duration("P1M")	v: duration("P366D")	{"verdict":["invalid","incomplete","error"]}
+tb35	verdict	v: duration("P1M")	v: duration("P367D")	{"verdict":["invalid","incomplete","error"]}
+tb36	verdict	v: duration("P1M")	v: duration("P365DT12H")	{"verdict":["invalid","incomplete","error"]}
+tb37	verdict	v: duration("P1M")	v: duration("P1Y")	{"verdict":["invalid","incomplete","error"]}
+tb38	verdict	v: duration("P1M")	v: duration("P400Y")	{"verdict":["invalid","incomplete","error"]}
+tb39	verdict	v: duration("P1M")	v: duration("P146097D")	{"verdict":["invalid","incomplete","error"]}
+tb40	verdict	v: duration("P1M")	v: duration("P400Y1M")	{"verdict":["invalid","incomplete","error"]}
+tb41	verdict	v: duration("P1M")	v: duration("P146125D")	{"verdict":["invalid","incomplete","error"]}
+tb42	verdict	v: duration("P1M")	v: duration("P146126D")	{"verdict":["invalid","incomplete","error"]}
+tb43	verdict	v: duration("P1M")	v: duration("P146127D")	{"verdict":["invalid","incomplete","error"]}
+tb44	verdict	v: duration("P1M")	v: duration("P146128D")	{"verdict":["invalid","incomplete","error"]}
+tb45	verdict	v: duration("P1M")	v: "P1M"	{"verdict":["invalid","incomplete","error"]}
+tb46	verdict	v: min(duration("P1M"))	v: duration("P27D")	{"verdict":["invalid","incomplete","error"]}
+tb47	verdict	v: min(duration("P1M"))	v: duration("P28D")	{"verdict":["invalid","incomplete","error"]}
+tb48	verdict	v: min(duration("P1M"))	v: duration("P29D")	{"verdict":["invalid","incomplete","error"]}
+tb49	verdict	v: min(duration("P1M"))	v: duration("P30D")	{"verdict":["invalid","incomplete","error"]}
+tb50	verdict	v: min(duration("P1M"))	v: duration("P31D")	{"verdict":"valid"}
+tb51	verdict	v: min(duration("P1M"))	v: duration("P32D")	{"verdict":"valid"}
+tb52	verdict	v: min(duration("P1M"))	v: duration("P1M")	{"verdict":"valid"}
+tb53	verdict	v: min(duration("P1M"))	v: duration("P1M1D")	{"verdict":"valid"}
+tb54	verdict	v: min(duration("P1M"))	v: duration("P30DT10H29M6S")	{"verdict":["invalid","incomplete","error"]}
+tb55	verdict	v: min(duration("P1M"))	v: duration("P364D")	{"verdict":"valid"}
+tb56	verdict	v: min(duration("P1M"))	v: duration("P365D")	{"verdict":"valid"}
+tb57	verdict	v: min(duration("P1M"))	v: duration("P366D")	{"verdict":"valid"}
+tb58	verdict	v: min(duration("P1M"))	v: duration("P367D")	{"verdict":"valid"}
+tb59	verdict	v: min(duration("P1M"))	v: duration("P365DT12H")	{"verdict":"valid"}
+tb60	verdict	v: min(duration("P1M"))	v: duration("P1Y")	{"verdict":"valid"}
+tb61	verdict	v: min(duration("P1M"))	v: duration("P400Y")	{"verdict":"valid"}
+tb62	verdict	v: min(duration("P1M"))	v: duration("P146097D")	{"verdict":"valid"}
+tb63	verdict	v: min(duration("P1M"))	v: duration("P400Y1M")	{"verdict":"valid"}
+tb64	verdict	v: min(duration("P1M"))	v: duration("P146125D")	{"verdict":"valid"}
+tb65	verdict	v: min(duration("P1M"))	v: duration("P146126D")	{"verdict":"valid"}
+tb66	verdict	v: min(duration("P1M"))	v: duration("P146127D")	{"verdict":"valid"}
+tb67	verdict	v: min(duration("P1M"))	v: duration("P146128D")	{"verdict":"valid"}
+tb68	verdict	v: min(duration("P1M"))	v: "P1M"	{"verdict":["invalid","incomplete","error"]}
+tb69	verdict	v: above(duration("P28D"))	v: duration("P27D")	{"verdict":["invalid","incomplete","error"]}
+tb70	verdict	v: above(duration("P28D"))	v: duration("P28D")	{"verdict":["invalid","incomplete","error"]}
+tb71	verdict	v: above(duration("P28D"))	v: duration("P29D")	{"verdict":"valid"}
+tb72	verdict	v: above(duration("P28D"))	v: duration("P30D")	{"verdict":"valid"}
+tb73	verdict	v: above(duration("P28D"))	v: duration("P31D")	{"verdict":"valid"}
+tb74	verdict	v: above(duration("P28D"))	v: duration("P32D")	{"verdict":"valid"}
+tb75	verdict	v: above(duration("P28D"))	v: duration("P1M")	{"verdict":"valid"}
+tb76	verdict	v: above(duration("P28D"))	v: duration("P1M1D")	{"verdict":"valid"}
+tb77	verdict	v: above(duration("P28D"))	v: duration("P30DT10H29M6S")	{"verdict":"valid"}
+tb78	verdict	v: above(duration("P28D"))	v: duration("P364D")	{"verdict":"valid"}
+tb79	verdict	v: above(duration("P28D"))	v: duration("P365D")	{"verdict":"valid"}
+tb80	verdict	v: above(duration("P28D"))	v: duration("P366D")	{"verdict":"valid"}
+tb81	verdict	v: above(duration("P28D"))	v: duration("P367D")	{"verdict":"valid"}
+tb82	verdict	v: above(duration("P28D"))	v: duration("P365DT12H")	{"verdict":"valid"}
+tb83	verdict	v: above(duration("P28D"))	v: duration("P1Y")	{"verdict":"valid"}
+tb84	verdict	v: above(duration("P28D"))	v: duration("P400Y")	{"verdict":"valid"}
+tb85	verdict	v: above(duration("P28D"))	v: duration("P146097D")	{"verdict":"valid"}
+tb86	verdict	v: above(duration("P28D"))	v: duration("P400Y1M")	{"verdict":"valid"}
+tb87	verdict	v: above(duration("P28D"))	v: duration("P146125D")	{"verdict":"valid"}
+tb88	verdict	v: above(duration("P28D"))	v: duration("P146126D")	{"verdict":"valid"}
+tb89	verdict	v: above(duration("P28D"))	v: duration("P146127D")	{"verdict":"valid"}
+tb90	verdict	v: above(duration("P28D"))	v: duration("P146128D")	{"verdict":"valid"}
+tb91	verdict	v: above(duration("P28D"))	v: "P1M"	{"verdict":["invalid","incomplete","error"]}
+tb92	verdict	v: max(duration("P31D"))	v: duration("P27D")	{"verdict":"valid"}
+tb93	verdict	v: max(duration("P31D"))	v: duration("P28D")	{"verdict":"valid"}
+tb94	verdict	v: max(duration("P31D"))	v: duration("P29D")	{"verdict":"valid"}
+tb95	verdict	v: max(duration("P31D"))	v: duration("P30D")	{"verdict":"valid"}
+tb96	verdict	v: max(duration("P31D"))	v: duration("P31D")	{"verdict":"valid"}
+tb97	verdict	v: max(duration("P31D"))	v: duration("P32D")	{"verdict":["invalid","incomplete","error"]}
+tb98	verdict	v: max(duration("P31D"))	v: duration("P1M")	{"verdict":"valid"}
+tb99	verdict	v: max(duration("P31D"))	v: duration("P1M1D")	{"verdict":["invalid","incomplete","error"]}
+tb100	verdict	v: max(duration("P31D"))	v: duration("P30DT10H29M6S")	{"verdict":"valid"}
+tb101	verdict	v: max(duration("P31D"))	v: duration("P364D")	{"verdict":["invalid","incomplete","error"]}
+tb102	verdict	v: max(duration("P31D"))	v: duration("P365D")	{"verdict":["invalid","incomplete","error"]}
+tb103	verdict	v: max(duration("P31D"))	v: duration("P366D")	{"verdict":["invalid","incomplete","error"]}
+tb104	verdict	v: max(duration("P31D"))	v: duration("P367D")	{"verdict":["invalid","incomplete","error"]}
+tb105	verdict	v: max(duration("P31D"))	v: duration("P365DT12H")	{"verdict":["invalid","incomplete","error"]}
+tb106	verdict	v: max(duration("P31D"))	v: duration("P1Y")	{"verdict":["invalid","incomplete","error"]}
+tb107	verdict	v: max(duration("P31D"))	v: duration("P400Y")	{"verdict":["invalid","incomplete","error"]}
+tb108	verdict	v: max(duration("P31D"))	v: duration("P146097D")	{"verdict":["invalid","incomplete","error"]}
+tb109	verdict	v: max(duration("P31D"))	v: duration("P400Y1M")	{"verdict":["invalid","incomplete","error"]}
+tb110	verdict	v: max(duration("P31D"))	v: duration("P146125D")	{"verdict":["invalid","incomplete","error"]}
+tb111	verdict	v: max(duration("P31D"))	v: duration("P146126D")	{"verdict":["invalid","incomplete","error"]}
+tb112	verdict	v: max(duration("P31D"))	v: duration("P146127D")	{"verdict":["invalid","incomplete","error"]}
+tb113	verdict	v: max(duration("P31D"))	v: duration("P146128D")	{"verdict":["invalid","incomplete","error"]}
+tb114	verdict	v: max(duration("P31D"))	v: "P1M"	{"verdict":["invalid","incomplete","error"]}
+tb115	verdict	v: below(duration("P1M"))	v: duration("P27D")	{"verdict":"valid"}
+tb116	verdict	v: below(duration("P1M"))	v: duration("P28D")	{"verdict":"valid"}
+tb117	verdict	v: below(duration("P1M"))	v: duration("P29D")	{"verdict":["invalid","incomplete","error"]}
+tb118	verdict	v: below(duration("P1M"))	v: duration("P30D")	{"verdict":["invalid","incomplete","error"]}
+tb119	verdict	v: below(duration("P1M"))	v: duration("P31D")	{"verdict":["invalid","incomplete","error"]}
+tb120	verdict	v: below(duration("P1M"))	v: duration("P32D")	{"verdict":["invalid","incomplete","error"]}
+tb121	verdict	v: below(duration("P1M"))	v: duration("P1M")	{"verdict":["invalid","incomplete","error"]}
+tb122	verdict	v: below(duration("P1M"))	v: duration("P1M1D")	{"verdict":["invalid","incomplete","error"]}
+tb123	verdict	v: below(duration("P1M"))	v: duration("P30DT10H29M6S")	{"verdict":["invalid","incomplete","error"]}
+tb124	verdict	v: below(duration("P1M"))	v: duration("P364D")	{"verdict":["invalid","incomplete","error"]}
+tb125	verdict	v: below(duration("P1M"))	v: duration("P365D")	{"verdict":["invalid","incomplete","error"]}
+tb126	verdict	v: below(duration("P1M"))	v: duration("P366D")	{"verdict":["invalid","incomplete","error"]}
+tb127	verdict	v: below(duration("P1M"))	v: duration("P367D")	{"verdict":["invalid","incomplete","error"]}
+tb128	verdict	v: below(duration("P1M"))	v: duration("P365DT12H")	{"verdict":["invalid","incomplete","error"]}
+tb129	verdict	v: below(duration("P1M"))	v: duration("P1Y")	{"verdict":["invalid","incomplete","error"]}
+tb130	verdict	v: below(duration("P1M"))	v: duration("P400Y")	{"verdict":["invalid","incomplete","error"]}
+tb131	verdict	v: below(duration("P1M"))	v: duration("P146097D")	{"verdict":["invalid","incomplete","error"]}
+tb132	verdict	v: below(duration("P1M"))	v: duration("P400Y1M")	{"verdict":["invalid","incomplete","error"]}
+tb133	verdict	v: below(duration("P1M"))	v: duration("P146125D")	{"verdict":["invalid","incomplete","error"]}
+tb134	verdict	v: below(duration("P1M"))	v: duration("P146126D")	{"verdict":["invalid","incomplete","error"]}
+tb135	verdict	v: below(duration("P1M"))	v: duration("P146127D")	{"verdict":["invalid","incomplete","error"]}
+tb136	verdict	v: below(duration("P1M"))	v: duration("P146128D")	{"verdict":["invalid","incomplete","error"]}
+tb137	verdict	v: below(duration("P1M"))	v: "P1M"	{"verdict":["invalid","incomplete","error"]}
+tb138	verdict	v: min(duration("P1Y"))	v: duration("P27D")	{"verdict":["invalid","incomplete","error"]}
+tb139	verdict	v: min(duration("P1Y"))	v: duration("P28D")	{"verdict":["invalid","incomplete","error"]}
+tb140	verdict	v: min(duration("P1Y"))	v: duration("P29D")	{"verdict":["invalid","incomplete","error"]}
+tb141	verdict	v: min(duration("P1Y"))	v: duration("P30D")	{"verdict":["invalid","incomplete","error"]}
+tb142	verdict	v: min(duration("P1Y"))	v: duration("P31D")	{"verdict":["invalid","incomplete","error"]}
+tb143	verdict	v: min(duration("P1Y"))	v: duration("P32D")	{"verdict":["invalid","incomplete","error"]}
+tb144	verdict	v: min(duration("P1Y"))	v: duration("P1M")	{"verdict":["invalid","incomplete","error"]}
+tb145	verdict	v: min(duration("P1Y"))	v: duration("P1M1D")	{"verdict":["invalid","incomplete","error"]}
+tb146	verdict	v: min(duration("P1Y"))	v: duration("P30DT10H29M6S")	{"verdict":["invalid","incomplete","error"]}
+tb147	verdict	v: min(duration("P1Y"))	v: duration("P364D")	{"verdict":["invalid","incomplete","error"]}
+tb148	verdict	v: min(duration("P1Y"))	v: duration("P365D")	{"verdict":["invalid","incomplete","error"]}
+tb149	verdict	v: min(duration("P1Y"))	v: duration("P366D")	{"verdict":"valid"}
+tb150	verdict	v: min(duration("P1Y"))	v: duration("P367D")	{"verdict":"valid"}
+tb151	verdict	v: min(duration("P1Y"))	v: duration("P365DT12H")	{"verdict":["invalid","incomplete","error"]}
+tb152	verdict	v: min(duration("P1Y"))	v: duration("P1Y")	{"verdict":"valid"}
+tb153	verdict	v: min(duration("P1Y"))	v: duration("P400Y")	{"verdict":"valid"}
+tb154	verdict	v: min(duration("P1Y"))	v: duration("P146097D")	{"verdict":"valid"}
+tb155	verdict	v: min(duration("P1Y"))	v: duration("P400Y1M")	{"verdict":"valid"}
+tb156	verdict	v: min(duration("P1Y"))	v: duration("P146125D")	{"verdict":"valid"}
+tb157	verdict	v: min(duration("P1Y"))	v: duration("P146126D")	{"verdict":"valid"}
+tb158	verdict	v: min(duration("P1Y"))	v: duration("P146127D")	{"verdict":"valid"}
+tb159	verdict	v: min(duration("P1Y"))	v: duration("P146128D")	{"verdict":"valid"}
+tb160	verdict	v: min(duration("P1Y"))	v: "P1M"	{"verdict":["invalid","incomplete","error"]}
+tb161	verdict	v: max(duration("P1Y"))	v: duration("P27D")	{"verdict":"valid"}
+tb162	verdict	v: max(duration("P1Y"))	v: duration("P28D")	{"verdict":"valid"}
+tb163	verdict	v: max(duration("P1Y"))	v: duration("P29D")	{"verdict":"valid"}
+tb164	verdict	v: max(duration("P1Y"))	v: duration("P30D")	{"verdict":"valid"}
+tb165	verdict	v: max(duration("P1Y"))	v: duration("P31D")	{"verdict":"valid"}
+tb166	verdict	v: max(duration("P1Y"))	v: duration("P32D")	{"verdict":"valid"}
+tb167	verdict	v: max(duration("P1Y"))	v: duration("P1M")	{"verdict":"valid"}
+tb168	verdict	v: max(duration("P1Y"))	v: duration("P1M1D")	{"verdict":"valid"}
+tb169	verdict	v: max(duration("P1Y"))	v: duration("P30DT10H29M6S")	{"verdict":"valid"}
+tb170	verdict	v: max(duration("P1Y"))	v: duration("P364D")	{"verdict":"valid"}
+tb171	verdict	v: max(duration("P1Y"))	v: duration("P365D")	{"verdict":"valid"}
+tb172	verdict	v: max(duration("P1Y"))	v: duration("P366D")	{"verdict":["invalid","incomplete","error"]}
+tb173	verdict	v: max(duration("P1Y"))	v: duration("P367D")	{"verdict":["invalid","incomplete","error"]}
+tb174	verdict	v: max(duration("P1Y"))	v: duration("P365DT12H")	{"verdict":["invalid","incomplete","error"]}
+tb175	verdict	v: max(duration("P1Y"))	v: duration("P1Y")	{"verdict":"valid"}
+tb176	verdict	v: max(duration("P1Y"))	v: duration("P400Y")	{"verdict":["invalid","incomplete","error"]}
+tb177	verdict	v: max(duration("P1Y"))	v: duration("P146097D")	{"verdict":["invalid","incomplete","error"]}
+tb178	verdict	v: max(duration("P1Y"))	v: duration("P400Y1M")	{"verdict":["invalid","incomplete","error"]}
+tb179	verdict	v: max(duration("P1Y"))	v: duration("P146125D")	{"verdict":["invalid","incomplete","error"]}
+tb180	verdict	v: max(duration("P1Y"))	v: duration("P146126D")	{"verdict":["invalid","incomplete","error"]}
+tb181	verdict	v: max(duration("P1Y"))	v: duration("P146127D")	{"verdict":["invalid","incomplete","error"]}
+tb182	verdict	v: max(duration("P1Y"))	v: duration("P146128D")	{"verdict":["invalid","incomplete","error"]}
+tb183	verdict	v: max(duration("P1Y"))	v: "P1M"	{"verdict":["invalid","incomplete","error"]}
+tb184	verdict	v: min(duration("P146097D"))	v: duration("P27D")	{"verdict":["invalid","incomplete","error"]}
+tb185	verdict	v: min(duration("P146097D"))	v: duration("P28D")	{"verdict":["invalid","incomplete","error"]}
+tb186	verdict	v: min(duration("P146097D"))	v: duration("P29D")	{"verdict":["invalid","incomplete","error"]}
+tb187	verdict	v: min(duration("P146097D"))	v: duration("P30D")	{"verdict":["invalid","incomplete","error"]}
+tb188	verdict	v: min(duration("P146097D"))	v: duration("P31D")	{"verdict":["invalid","incomplete","error"]}
+tb189	verdict	v: min(duration("P146097D"))	v: duration("P32D")	{"verdict":["invalid","incomplete","error"]}
+tb190	verdict	v: min(duration("P146097D"))	v: duration("P1M")	{"verdict":["invalid","incomplete","error"]}
+tb191	verdict	v: min(duration("P146097D"))	v: duration("P1M1D")	{"verdict":["invalid","incomplete","error"]}
+tb192	verdict	v: min(duration("P146097D"))	v: duration("P30DT10H29M6S")	{"verdict":["invalid","incomplete","error"]}
+tb193	verdict	v: min(duration("P146097D"))	v: duration("P364D")	{"verdict":["invalid","incomplete","error"]}
+tb194	verdict	v: min(duration("P146097D"))	v: duration("P365D")	{"verdict":["invalid","incomplete","error"]}
+tb195	verdict	v: min(duration("P146097D"))	v: duration("P366D")	{"verdict":["invalid","incomplete","error"]}
+tb196	verdict	v: min(duration("P146097D"))	v: duration("P367D")	{"verdict":["invalid","incomplete","error"]}
+tb197	verdict	v: min(duration("P146097D"))	v: duration("P365DT12H")	{"verdict":["invalid","incomplete","error"]}
+tb198	verdict	v: min(duration("P146097D"))	v: duration("P1Y")	{"verdict":["invalid","incomplete","error"]}
+tb199	verdict	v: min(duration("P146097D"))	v: duration("P400Y")	{"verdict":"valid"}
+tb200	verdict	v: min(duration("P146097D"))	v: duration("P146097D")	{"verdict":"valid"}
+tb201	verdict	v: min(duration("P146097D"))	v: duration("P400Y1M")	{"verdict":"valid"}
+tb202	verdict	v: min(duration("P146097D"))	v: duration("P146125D")	{"verdict":"valid"}
+tb203	verdict	v: min(duration("P146097D"))	v: duration("P146126D")	{"verdict":"valid"}
+tb204	verdict	v: min(duration("P146097D"))	v: duration("P146127D")	{"verdict":"valid"}
+tb205	verdict	v: min(duration("P146097D"))	v: duration("P146128D")	{"verdict":"valid"}
+tb206	verdict	v: min(duration("P146097D"))	v: "P1M"	{"verdict":["invalid","incomplete","error"]}
+tb207	verdict	v: above(duration("P146097D"))	v: duration("P27D")	{"verdict":["invalid","incomplete","error"]}
+tb208	verdict	v: above(duration("P146097D"))	v: duration("P28D")	{"verdict":["invalid","incomplete","error"]}
+tb209	verdict	v: above(duration("P146097D"))	v: duration("P29D")	{"verdict":["invalid","incomplete","error"]}
+tb210	verdict	v: above(duration("P146097D"))	v: duration("P30D")	{"verdict":["invalid","incomplete","error"]}
+tb211	verdict	v: above(duration("P146097D"))	v: duration("P31D")	{"verdict":["invalid","incomplete","error"]}
+tb212	verdict	v: above(duration("P146097D"))	v: duration("P32D")	{"verdict":["invalid","incomplete","error"]}
+tb213	verdict	v: above(duration("P146097D"))	v: duration("P1M")	{"verdict":["invalid","incomplete","error"]}
+tb214	verdict	v: above(duration("P146097D"))	v: duration("P1M1D")	{"verdict":["invalid","incomplete","error"]}
+tb215	verdict	v: above(duration("P146097D"))	v: duration("P30DT10H29M6S")	{"verdict":["invalid","incomplete","error"]}
+tb216	verdict	v: above(duration("P146097D"))	v: duration("P364D")	{"verdict":["invalid","incomplete","error"]}
+tb217	verdict	v: above(duration("P146097D"))	v: duration("P365D")	{"verdict":["invalid","incomplete","error"]}
+tb218	verdict	v: above(duration("P146097D"))	v: duration("P366D")	{"verdict":["invalid","incomplete","error"]}
+tb219	verdict	v: above(duration("P146097D"))	v: duration("P367D")	{"verdict":["invalid","incomplete","error"]}
+tb220	verdict	v: above(duration("P146097D"))	v: duration("P365DT12H")	{"verdict":["invalid","incomplete","error"]}
+tb221	verdict	v: above(duration("P146097D"))	v: duration("P1Y")	{"verdict":["invalid","incomplete","error"]}
+tb222	verdict	v: above(duration("P146097D"))	v: duration("P400Y")	{"verdict":["invalid","incomplete","error"]}
+tb223	verdict	v: above(duration("P146097D"))	v: duration("P146097D")	{"verdict":["invalid","incomplete","error"]}
+tb224	verdict	v: above(duration("P146097D"))	v: duration("P400Y1M")	{"verdict":"valid"}
+tb225	verdict	v: above(duration("P146097D"))	v: duration("P146125D")	{"verdict":"valid"}
+tb226	verdict	v: above(duration("P146097D"))	v: duration("P146126D")	{"verdict":"valid"}
+tb227	verdict	v: above(duration("P146097D"))	v: duration("P146127D")	{"verdict":"valid"}
+tb228	verdict	v: above(duration("P146097D"))	v: duration("P146128D")	{"verdict":"valid"}
+tb229	verdict	v: above(duration("P146097D"))	v: "P1M"	{"verdict":["invalid","incomplete","error"]}
+tb230	verdict	v: min(duration("P400Y1M"))	v: duration("P27D")	{"verdict":["invalid","incomplete","error"]}
+tb231	verdict	v: min(duration("P400Y1M"))	v: duration("P28D")	{"verdict":["invalid","incomplete","error"]}
+tb232	verdict	v: min(duration("P400Y1M"))	v: duration("P29D")	{"verdict":["invalid","incomplete","error"]}
+tb233	verdict	v: min(duration("P400Y1M"))	v: duration("P30D")	{"verdict":["invalid","incomplete","error"]}
+tb234	verdict	v: min(duration("P400Y1M"))	v: duration("P31D")	{"verdict":["invalid","incomplete","error"]}
+tb235	verdict	v: min(duration("P400Y1M"))	v: duration("P32D")	{"verdict":["invalid","incomplete","error"]}
+tb236	verdict	v: min(duration("P400Y1M"))	v: duration("P1M")	{"verdict":["invalid","incomplete","error"]}
+tb237	verdict	v: min(duration("P400Y1M"))	v: duration("P1M1D")	{"verdict":["invalid","incomplete","error"]}
+tb238	verdict	v: min(duration("P400Y1M"))	v: duration("P30DT10H29M6S")	{"verdict":["invalid","incomplete","error"]}
+tb239	verdict	v: min(duration("P400Y1M"))	v: duration("P364D")	{"verdict":["invalid","incomplete","error"]}
+tb240	verdict	v: min(duration("P400Y1M"))	v: duration("P365D")	{"verdict":["invalid","incomplete","error"]}
+tb241	verdict	v: min(duration("P400Y1M"))	v: duration("P366D")	{"verdict":["invalid","incomplete","error"]}
+tb242	verdict	v: min(duration("P400Y1M"))	v: duration("P367D")	{"verdict":["invalid","incomplete","error"]}
+tb243	verdict	v: min(duration("P400Y1M"))	v: duration("P365DT12H")	{"verdict":["invalid","incomplete","error"]}
+tb244	verdict	v: min(duration("P400Y1M"))	v: duration("P1Y")	{"verdict":["invalid","incomplete","error"]}
+tb245	verdict	v: min(duration("P400Y1M"))	v: duration("P400Y")	{"verdict":["invalid","incomplete","error"]}
+tb246	verdict	v: min(duration("P400Y1M"))	v: duration("P146097D")	{"verdict":["invalid","incomplete","error"]}
+tb247	verdict	v: min(duration("P400Y1M"))	v: duration("P400Y1M")	{"verdict":"valid"}
+tb248	verdict	v: min(duration("P400Y1M"))	v: duration("P146125D")	{"verdict":["invalid","incomplete","error"]}
+tb249	verdict	v: min(duration("P400Y1M"))	v: duration("P146126D")	{"verdict":["invalid","incomplete","error"]}
+tb250	verdict	v: min(duration("P400Y1M"))	v: duration("P146127D")	{"verdict":["invalid","incomplete","error"]}
+tb251	verdict	v: min(duration("P400Y1M"))	v: duration("P146128D")	{"verdict":"valid"}
+tb252	verdict	v: min(duration("P400Y1M"))	v: "P1M"	{"verdict":["invalid","incomplete","error"]}
+tb253	verdict	v: max(duration("P400Y1M"))	v: duration("P27D")	{"verdict":"valid"}
+tb254	verdict	v: max(duration("P400Y1M"))	v: duration("P28D")	{"verdict":"valid"}
+tb255	verdict	v: max(duration("P400Y1M"))	v: duration("P29D")	{"verdict":"valid"}
+tb256	verdict	v: max(duration("P400Y1M"))	v: duration("P30D")	{"verdict":"valid"}
+tb257	verdict	v: max(duration("P400Y1M"))	v: duration("P31D")	{"verdict":"valid"}
+tb258	verdict	v: max(duration("P400Y1M"))	v: duration("P32D")	{"verdict":"valid"}
+tb259	verdict	v: max(duration("P400Y1M"))	v: duration("P1M")	{"verdict":"valid"}
+tb260	verdict	v: max(duration("P400Y1M"))	v: duration("P1M1D")	{"verdict":"valid"}
+tb261	verdict	v: max(duration("P400Y1M"))	v: duration("P30DT10H29M6S")	{"verdict":"valid"}
+tb262	verdict	v: max(duration("P400Y1M"))	v: duration("P364D")	{"verdict":"valid"}
+tb263	verdict	v: max(duration("P400Y1M"))	v: duration("P365D")	{"verdict":"valid"}
+tb264	verdict	v: max(duration("P400Y1M"))	v: duration("P366D")	{"verdict":"valid"}
+tb265	verdict	v: max(duration("P400Y1M"))	v: duration("P367D")	{"verdict":"valid"}
+tb266	verdict	v: max(duration("P400Y1M"))	v: duration("P365DT12H")	{"verdict":"valid"}
+tb267	verdict	v: max(duration("P400Y1M"))	v: duration("P1Y")	{"verdict":"valid"}
+tb268	verdict	v: max(duration("P400Y1M"))	v: duration("P400Y")	{"verdict":"valid"}
+tb269	verdict	v: max(duration("P400Y1M"))	v: duration("P146097D")	{"verdict":"valid"}
+tb270	verdict	v: max(duration("P400Y1M"))	v: duration("P400Y1M")	{"verdict":"valid"}
+tb271	verdict	v: max(duration("P400Y1M"))	v: duration("P146125D")	{"verdict":"valid"}
+tb272	verdict	v: max(duration("P400Y1M"))	v: duration("P146126D")	{"verdict":["invalid","incomplete","error"]}
+tb273	verdict	v: max(duration("P400Y1M"))	v: duration("P146127D")	{"verdict":["invalid","incomplete","error"]}
+tb274	verdict	v: max(duration("P400Y1M"))	v: duration("P146128D")	{"verdict":["invalid","incomplete","error"]}
+tb275	verdict	v: max(duration("P400Y1M"))	v: "P1M"	{"verdict":["invalid","incomplete","error"]}
+tb276	verdict	v: neq(duration("P400Y"))	v: duration("P27D")	{"verdict":"valid"}
+tb277	verdict	v: neq(duration("P400Y"))	v: duration("P28D")	{"verdict":"valid"}
+tb278	verdict	v: neq(duration("P400Y"))	v: duration("P29D")	{"verdict":"valid"}
+tb279	verdict	v: neq(duration("P400Y"))	v: duration("P30D")	{"verdict":"valid"}
+tb280	verdict	v: neq(duration("P400Y"))	v: duration("P31D")	{"verdict":"valid"}
+tb281	verdict	v: neq(duration("P400Y"))	v: duration("P32D")	{"verdict":"valid"}
+tb282	verdict	v: neq(duration("P400Y"))	v: duration("P1M")	{"verdict":"valid"}
+tb283	verdict	v: neq(duration("P400Y"))	v: duration("P1M1D")	{"verdict":"valid"}
+tb284	verdict	v: neq(duration("P400Y"))	v: duration("P30DT10H29M6S")	{"verdict":"valid"}
+tb285	verdict	v: neq(duration("P400Y"))	v: duration("P364D")	{"verdict":"valid"}
+tb286	verdict	v: neq(duration("P400Y"))	v: duration("P365D")	{"verdict":"valid"}
+tb287	verdict	v: neq(duration("P400Y"))	v: duration("P366D")	{"verdict":"valid"}
+tb288	verdict	v: neq(duration("P400Y"))	v: duration("P367D")	{"verdict":"valid"}
+tb289	verdict	v: neq(duration("P400Y"))	v: duration("P365DT12H")	{"verdict":"valid"}
+tb290	verdict	v: neq(duration("P400Y"))	v: duration("P1Y")	{"verdict":"valid"}
+tb291	verdict	v: neq(duration("P400Y"))	v: duration("P400Y")	{"verdict":["invalid","incomplete","error"]}
+tb292	verdict	v: neq(duration("P400Y"))	v: duration("P146097D")	{"verdict":"valid"}
+tb293	verdict	v: neq(duration("P400Y"))	v: duration("P400Y1M")	{"verdict":"valid"}
+tb294	verdict	v: neq(duration("P400Y"))	v: duration("P146125D")	{"verdict":"valid"}
+tb295	verdict	v: neq(duration("P400Y"))	v: duration("P146126D")	{"verdict":"valid"}
+tb296	verdict	v: neq(duration("P400Y"))	v: duration("P146127D")	{"verdict":"valid"}
+tb297	verdict	v: neq(duration("P400Y"))	v: duration("P146128D")	{"verdict":"valid"}
+tb298	verdict	v: neq(duration("P400Y"))	v: "P1M"	{"verdict":["invalid","incomplete","error"]}
+tb299	verdict	v: (min(duration("P1M"))) & (min(duration("P30D")))	v: duration("P27D")	{"verdict":["invalid","incomplete","error"]}
+tb300	verdict	v: (min(duration("P1M"))) & (min(duration("P30D")))	v: duration("P28D")	{"verdict":["invalid","incomplete","error"]}
+tb301	verdict	v: (min(duration("P1M"))) & (min(duration("P30D")))	v: duration("P29D")	{"verdict":["invalid","incomplete","error"]}
+tb302	verdict	v: (min(duration("P1M"))) & (min(duration("P30D")))	v: duration("P30D")	{"verdict":["invalid","incomplete","error"]}
+tb303	verdict	v: (min(duration("P1M"))) & (min(duration("P30D")))	v: duration("P31D")	{"verdict":"valid"}
+tb304	verdict	v: (min(duration("P1M"))) & (min(duration("P30D")))	v: duration("P32D")	{"verdict":"valid"}
+tb305	verdict	v: (min(duration("P1M"))) & (min(duration("P30D")))	v: duration("P1M")	{"verdict":["invalid","incomplete","error"]}
+tb306	verdict	v: (min(duration("P1M"))) & (min(duration("P30D")))	v: duration("P1M1D")	{"verdict":["invalid","incomplete","error"]}
+tb307	verdict	v: (min(duration("P1M"))) & (min(duration("P30D")))	v: duration("P30DT10H29M6S")	{"verdict":["invalid","incomplete","error"]}
+tb308	verdict	v: (min(duration("P1M"))) & (min(duration("P30D")))	v: duration("P364D")	{"verdict":"valid"}
+tb309	verdict	v: (min(duration("P1M"))) & (min(duration("P30D")))	v: duration("P365D")	{"verdict":"valid"}
+tb310	verdict	v: (min(duration("P1M"))) & (min(duration("P30D")))	v: duration("P366D")	{"verdict":"valid"}
+tb311	verdict	v: (min(duration("P1M"))) & (min(duration("P30D")))	v: duration("P367D")	{"verdict":"valid"}
+tb312	verdict	v: (min(duration("P1M"))) & (min(duration("P30D")))	v: duration("P365DT12H")	{"verdict":"valid"}
+tb313	verdict	v: (min(duration("P1M"))) & (min(duration("P30D")))	v: duration("P1Y")	{"verdict":"valid"}
+tb314	verdict	v: (min(duration("P1M"))) & (min(duration("P30D")))	v: duration("P400Y")	{"verdict":"valid"}
+tb315	verdict	v: (min(duration("P1M"))) & (min(duration("P30D")))	v: duration("P146097D")	{"verdict":"valid"}
+tb316	verdict	v: (min(duration("P1M"))) & (min(duration("P30D")))	v: duration("P400Y1M")	{"verdict":"valid"}
+tb317	verdict	v: (min(duration("P1M"))) & (min(duration("P30D")))	v: duration("P146125D")	{"verdict":"valid"}
+tb318	verdict	v: (min(duration("P1M"))) & (min(duration("P30D")))	v: duration("P146126D")	{"verdict":"valid"}
+tb319	verdict	v: (min(duration("P1M"))) & (min(duration("P30D")))	v: duration("P146127D")	{"verdict":"valid"}
+tb320	verdict	v: (min(duration("P1M"))) & (min(duration("P30D")))	v: duration("P146128D")	{"verdict":"valid"}
+tb321	verdict	v: (min(duration("P1M"))) & (min(duration("P30D")))	v: "P1M"	{"verdict":["invalid","incomplete","error"]}
+tb322	verdict	v: (min(duration("P1M"))) & (max(duration("P30D")))	v: duration("P27D")	{"verdict":["invalid","incomplete","error"]}
+tb323	verdict	v: (min(duration("P1M"))) & (max(duration("P30D")))	v: duration("P28D")	{"verdict":["invalid","incomplete","error"]}
+tb324	verdict	v: (min(duration("P1M"))) & (max(duration("P30D")))	v: duration("P29D")	{"verdict":["invalid","incomplete","error"]}
+tb325	verdict	v: (min(duration("P1M"))) & (max(duration("P30D")))	v: duration("P30D")	{"verdict":["invalid","incomplete","error"]}
+tb326	verdict	v: (min(duration("P1M"))) & (max(duration("P30D")))	v: duration("P31D")	{"verdict":["invalid","incomplete","error"]}
+tb327	verdict	v: (min(duration("P1M"))) & (max(duration("P30D")))	v: duration("P32D")	{"verdict":["invalid","incomplete","error"]}
+tb328	verdict	v: (min(duration("P1M"))) & (max(duration("P30D")))	v: duration("P1M")	{"verdict":["invalid","incomplete","error"]}
+tb329	verdict	v: (min(duration("P1M"))) & (max(duration("P30D")))	v: duration("P1M1D")	{"verdict":["invalid","incomplete","error"]}
+tb330	verdict	v: (min(duration("P1M"))) & (max(duration("P30D")))	v: duration("P30DT10H29M6S")	{"verdict":["invalid","incomplete","error"]}
+tb331	verdict	v: (min(duration("P1M"))) & (max(duration("P30D")))	v: duration("P364D")	{"verdict":["invalid","incomplete","error"]}
+tb332	verdict	v: (min(duration("P1M"))) & (max(duration("P30D")))	v: duration("P365D")	{"verdict":["invalid","incomplete","error"]}
+tb333	verdict	v: (min(duration("P1M"))) & (max(duration("P30D")))	v: duration("P366D")	{"verdict":["invalid","incomplete","error"]}
+tb334	verdict	v: (min(duration("P1M"))) & (max(duration("P30D")))	v: duration("P367D")	{"verdict":["invalid","incomplete","error"]}
+tb335	verdict	v: (min(duration("P1M"))) & (max(duration("P30D")))	v: duration("P365DT12H")	{"verdict":["invalid","incomplete","error"]}
+tb336	verdict	v: (min(duration("P1M"))) & (max(duration("P30D")))	v: duration("P1Y")	{"verdict":["invalid","incomplete","error"]}
+tb337	verdict	v: (min(duration("P1M"))) & (max(duration("P30D")))	v: duration("P400Y")	{"verdict":["invalid","incomplete","error"]}
+tb338	verdict	v: (min(duration("P1M"))) & (max(duration("P30D")))	v: duration("P146097D")	{"verdict":["invalid","incomplete","error"]}
+tb339	verdict	v: (min(duration("P1M"))) & (max(duration("P30D")))	v: duration("P400Y1M")	{"verdict":["invalid","incomplete","error"]}
+tb340	verdict	v: (min(duration("P1M"))) & (max(duration("P30D")))	v: duration("P146125D")	{"verdict":["invalid","incomplete","error"]}
+tb341	verdict	v: (min(duration("P1M"))) & (max(duration("P30D")))	v: duration("P146126D")	{"verdict":["invalid","incomplete","error"]}
+tb342	verdict	v: (min(duration("P1M"))) & (max(duration("P30D")))	v: duration("P146127D")	{"verdict":["invalid","incomplete","error"]}
+tb343	verdict	v: (min(duration("P1M"))) & (max(duration("P30D")))	v: duration("P146128D")	{"verdict":["invalid","incomplete","error"]}
+tb344	verdict	v: (min(duration("P1M"))) & (max(duration("P30D")))	v: "P1M"	{"verdict":["invalid","incomplete","error"]}
+tb345	verdict	v: (above(duration("P28D"))) & (below(duration("P31D")))	v: duration("P27D")	{"verdict":["invalid","incomplete","error"]}
+tb346	verdict	v: (above(duration("P28D"))) & (below(duration("P31D")))	v: duration("P28D")	{"verdict":["invalid","incomplete","error"]}
+tb347	verdict	v: (above(duration("P28D"))) & (below(duration("P31D")))	v: duration("P29D")	{"verdict":"valid"}
+tb348	verdict	v: (above(duration("P28D"))) & (below(duration("P31D")))	v: duration("P30D")	{"verdict":"valid"}
+tb349	verdict	v: (above(duration("P28D"))) & (below(duration("P31D")))	v: duration("P31D")	{"verdict":["invalid","incomplete","error"]}
+tb350	verdict	v: (above(duration("P28D"))) & (below(duration("P31D")))	v: duration("P32D")	{"verdict":["invalid","incomplete","error"]}
+tb351	verdict	v: (above(duration("P28D"))) & (below(duration("P31D")))	v: duration("P1M")	{"verdict":"valid"}
+tb352	verdict	v: (above(duration("P28D"))) & (below(duration("P31D")))	v: duration("P1M1D")	{"verdict":["invalid","incomplete","error"]}
+tb353	verdict	v: (above(duration("P28D"))) & (below(duration("P31D")))	v: duration("P30DT10H29M6S")	{"verdict":"valid"}
+tb354	verdict	v: (above(duration("P28D"))) & (below(duration("P31D")))	v: duration("P364D")	{"verdict":["invalid","incomplete","error"]}
+tb355	verdict	v: (above(duration("P28D"))) & (below(duration("P31D")))	v: duration("P365D")	{"verdict":["invalid","incomplete","error"]}
+tb356	verdict	v: (above(duration("P28D"))) & (below(duration("P31D")))	v: duration("P366D")	{"verdict":["invalid","incomplete","error"]}
+tb357	verdict	v: (above(duration("P28D"))) & (below(duration("P31D")))	v: duration("P367D")	{"verdict":["invalid","incomplete","error"]}
+tb358	verdict	v: (above(duration("P28D"))) & (below(duration("P31D")))	v: duration("P365DT12H")	{"verdict":["invalid","incomplete","error"]}
+tb359	verdict	v: (above(duration("P28D"))) & (below(duration("P31D")))	v: duration("P1Y")	{"verdict":["invalid","incomplete","error"]}
+tb360	verdict	v: (above(duration("P28D"))) & (below(duration("P31D")))	v: duration("P400Y")	{"verdict":["invalid","incomplete","error"]}
+tb361	verdict	v: (above(duration("P28D"))) & (below(duration("P31D")))	v: duration("P146097D")	{"verdict":["invalid","incomplete","error"]}
+tb362	verdict	v: (above(duration("P28D"))) & (below(duration("P31D")))	v: duration("P400Y1M")	{"verdict":["invalid","incomplete","error"]}
+tb363	verdict	v: (above(duration("P28D"))) & (below(duration("P31D")))	v: duration("P146125D")	{"verdict":["invalid","incomplete","error"]}
+tb364	verdict	v: (above(duration("P28D"))) & (below(duration("P31D")))	v: duration("P146126D")	{"verdict":["invalid","incomplete","error"]}
+tb365	verdict	v: (above(duration("P28D"))) & (below(duration("P31D")))	v: duration("P146127D")	{"verdict":["invalid","incomplete","error"]}
+tb366	verdict	v: (above(duration("P28D"))) & (below(duration("P31D")))	v: duration("P146128D")	{"verdict":["invalid","incomplete","error"]}
+tb367	verdict	v: (above(duration("P28D"))) & (below(duration("P31D")))	v: "P1M"	{"verdict":["invalid","incomplete","error"]}
+# The orders of `date`, `time` and `datetime` follow in rows tm0 on: each
+# kind, bounds at a leap day, a leap second and a fraction, and a range whose
+# ends cross, against values about each end and a string.
+tm0	verdict	v: date	v: date("2024-02-28")	{"verdict":"valid"}
+tm1	verdict	v: date	v: date("2024-02-29")	{"verdict":"valid"}
+tm2	verdict	v: date	v: date("2024-03-01")	{"verdict":"valid"}
+tm3	verdict	v: date	v: time("23:59:59.5Z")	{"verdict":["invalid","incomplete","error"]}
+tm4	verdict	v: date	v: time("23:59:60Z")	{"verdict":["invalid","incomplete","error"]}
+tm5	verdict	v: date	v: time("12:00:00.05Z")	{"verdict":["invalid","incomplete","error"]}
+tm6	verdict	v: date	v: time("12:00:00.55Z")	{"verdict":["invalid","incomplete","error"]}
+tm7	verdict	v: date	v: datetime("2024-02-29T23:59:60Z")	{"verdict":["invalid","incomplete","error"]}
+tm8	verdict	v: date	v: datetime("2024-03-01T00:00:00Z")	{"verdict":["invalid","incomplete","error"]}
+tm9	verdict	v: date	v: "2024-02-29"	{"verdict":["invalid","incomplete","error"]}
+tm10	verdict	v: time	v: date("2024-02-28")	{"verdict":["invalid","incomplete","error"]}
+tm11	verdict	v: time	v: date("2024-02-29")	{"verdict":["invalid","incomplete","error"]}
+tm12	verdict	v: time	v: date("2024-03-01")	{"verdict":["invalid","incomplete","error"]}
+tm13	verdict	v: time	v: time("23:59:59.5Z")	{"verdict":"valid"}
+tm14	verdict	v: time	v: time("23:59:60Z")	{"verdict":"valid"}
+tm15	verdict	v: time	v: time("12:00:00.05Z")	{"verdict":"valid"}
+tm16	verdict	v: time	v: time("12:00:00.55Z")	{"verdict":"valid"}
+tm17	verdict	v: time	v: datetime("2024-02-29T23:59:60Z")	{"verdict":["invalid","incomplete","error"]}
+tm18	verdict	v: time	v: datetime("2024-03-01T00:00:00Z")	{"verdict":["invalid","incomplete","error"]}
+tm19	verdict	v: time	v: "2024-02-29"	{"verdict":["invalid","incomplete","error"]}
+tm20	verdict	v: datetime	v: date("2024-02-28")	{"verdict":["invalid","incomplete","error"]}
+tm21	verdict	v: datetime	v: date("2024-02-29")	{"verdict":["invalid","incomplete","error"]}
+tm22	verdict	v: datetime	v: date("2024-03-01")	{"verdict":["invalid","incomplete","error"]}
+tm23	verdict	v: datetime	v: time("23:59:59.5Z")	{"verdict":["invalid","incomplete","error"]}
+tm24	verdict	v: datetime	v: time("23:59:60Z")	{"verdict":["invalid","incomplete","error"]}
+tm25	verdict	v: datetime	v: time("12:00:00.05Z")	{"verdict":["invalid","incomplete","error"]}
+tm26	verdict	v: datetime	v: time("12:00:00.55Z")	{"verdict":["invalid","incomplete","error"]}
+tm27	verdict	v: datetime	v: datetime("2024-02-29T23:59:60Z")	{"verdict":"valid"}
+tm28	verdict	v: datetime	v: datetime("2024-03-01T00:00:00Z")	{"verdict":"valid"}
+tm29	verdict	v: datetime	v: "2024-02-29"	{"verdict":["invalid","incomplete","error"]}
+tm30	verdict	v: min(date("2024-02-29"))	v: date("2024-02-28")	{"verdict":["invalid","incomplete","error"]}
+tm31	verdict	v: min(date("2024-02-29"))	v: date("2024-02-29")	{"verdict":"valid"}
+tm32	verdict	v: min(date("2024-02-29"))	v: date("2024-03-01")	{"verdict":"valid"}
+tm33	verdict	v: min(date("2024-02-29"))	v: time("23:59:59.5Z")	{"verdict":["invalid","incomplete","error"]}
+tm34	verdict	v: min(date("2024-02-29"))	v: time("23:59:60Z")	{"verdict":["invalid","incomplete","error"]}
+tm35	verdict	v: min(date("2024-02-29"))	v: time("12:00:00.05Z")	{"verdict":["invalid","incomplete","error"]}
+tm36	verdict	v: min(date("2024-02-29"))	v: time("12:00:00.55Z")	{"verdict":["invalid","incomplete","error"]}
+tm37	verdict	v: min(date("2024-02-29"))	v: datetime("2024-02-29T23:59:60Z")	{"verdict":["invalid","incomplete","error"]}
+tm38	verdict	v: min(date("2024-02-29"))	v: datetime("2024-03-01T00:00:00Z")	{"verdict":["invalid","incomplete","error"]}
+tm39	verdict	v: min(date("2024-02-29"))	v: "2024-02-29"	{"verdict":["invalid","incomplete","error"]}
+tm40	verdict	v: above(time("23:59:59Z"))	v: date("2024-02-28")	{"verdict":["invalid","incomplete","error"]}
+tm41	verdict	v: above(time("23:59:59Z"))	v: date("2024-02-29")	{"verdict":["invalid","incomplete","error"]}
+tm42	verdict	v: above(time("23:59:59Z"))	v: date("2024-03-01")	{"verdict":["invalid","incomplete","error"]}
+tm43	verdict	v: above(time("23:59:59Z"))	v: time("23:59:59.5Z")	{"verdict":"valid"}
+tm44	verdict	v: above(time("23:59:59Z"))	v: time("23:59:60Z")	{"verdict":"valid"}
+tm45	verdict	v: above(time("23:59:59Z"))	v: time("12:00:00.05Z")	{"verdict":["invalid","incomplete","error"]}
+tm46	verdict	v: above(time("23:59:59Z"))	v: time("12:00:00.55Z")	{"verdict":["invalid","incomplete","error"]}
+tm47	verdict	v: above(time("23:59:59Z"))	v: datetime("2024-02-29T23:59:60Z")	{"verdict":["invalid","incomplete","error"]}
+tm48	verdict	v: above(time("23:59:59Z"))	v: datetime("2024-03-01T00:00:00Z")	{"verdict":["invalid","incomplete","error"]}
+tm49	verdict	v: above(time("23:59:59Z"))	v: "2024-02-29"	{"verdict":["invalid","incomplete","error"]}
+tm50	verdict	v: below(datetime("2024-03-01T00:00:00Z"))	v: date("2024-02-28")	{"verdict":["invalid","incomplete","error"]}
+tm51	verdict	v: below(datetime("2024-03-01T00:00:00Z"))	v: date("2024-02-29")	{"verdict":["invalid","incomplete","error"]}
+tm52	verdict	v: below(datetime("2024-03-01T00:00:00Z"))	v: date("2024-03-01")	{"verdict":["invalid","incomplete","error"]}
+tm53	verdict	v: below(datetime("2024-03-01T00:00:00Z"))	v: time("23:59:59.5Z")	{"verdict":["invalid","incomplete","error"]}
+tm54	verdict	v: below(datetime("2024-03-01T00:00:00Z"))	v: time("23:59:60Z")	{"verdict":["invalid","incomplete","error"]}
+tm55	verdict	v: below(datetime("2024-03-01T00:00:00Z"))	v: time("12:00:00.05Z")	{"verdict":["invalid","incomplete","error"]}
+tm56	verdict	v: below(datetime("2024-03-01T00:00:00Z"))	v: time("12:00:00.55Z")	{"verdict":["invalid","incomplete","error"]}
+tm57	verdict	v: below(datetime("2024-03-01T00:00:00Z"))	v: datetime("2024-02-29T23:59:60Z")	{"verdict":"valid"}
+tm58	verdict	v: below(datetime("2024-03-01T00:00:00Z"))	v: datetime("2024-03-01T00:00:00Z")	{"verdict":["invalid","incomplete","error"]}
+tm59	verdict	v: below(datetime("2024-03-01T00:00:00Z"))	v: "2024-02-29"	{"verdict":["invalid","incomplete","error"]}
+tm60	verdict	v: max(time("12:00:00.5Z"))	v: date("2024-02-28")	{"verdict":["invalid","incomplete","error"]}
+tm61	verdict	v: max(time("12:00:00.5Z"))	v: date("2024-02-29")	{"verdict":["invalid","incomplete","error"]}
+tm62	verdict	v: max(time("12:00:00.5Z"))	v: date("2024-03-01")	{"verdict":["invalid","incomplete","error"]}
+tm63	verdict	v: max(time("12:00:00.5Z"))	v: time("23:59:59.5Z")	{"verdict":["invalid","incomplete","error"]}
+tm64	verdict	v: max(time("12:00:00.5Z"))	v: time("23:59:60Z")	{"verdict":["invalid","incomplete","error"]}
+tm65	verdict	v: max(time("12:00:00.5Z"))	v: time("12:00:00.05Z")	{"verdict":"valid"}
+tm66	verdict	v: max(time("12:00:00.5Z"))	v: time("12:00:00.55Z")	{"verdict":["invalid","incomplete","error"]}
+tm67	verdict	v: max(time("12:00:00.5Z"))	v: datetime("2024-02-29T23:59:60Z")	{"verdict":["invalid","incomplete","error"]}
+tm68	verdict	v: max(time("12:00:00.5Z"))	v: datetime("2024-03-01T00:00:00Z")	{"verdict":["invalid","incomplete","error"]}
+tm69	verdict	v: max(time("12:00:00.5Z"))	v: "2024-02-29"	{"verdict":["invalid","incomplete","error"]}
+tm70	verdict	v: (min(date("2024-01-01"))) & (max(date("2023-12-31")))	v: date("2024-02-28")	{"verdict":["invalid","incomplete","error"]}
+tm71	verdict	v: (min(date("2024-01-01"))) & (max(date("2023-12-31")))	v: date("2024-02-29")	{"verdict":["invalid","incomplete","error"]}
+tm72	verdict	v: (min(date("2024-01-01"))) & (max(date("2023-12-31")))	v: date("2024-03-01")	{"verdict":["invalid","incomplete","error"]}
+tm73	verdict	v: (min(date("2024-01-01"))) & (max(date("2023-12-31")))	v: time("23:59:59.5Z")	{"verdict":["invalid","incomplete","error"]}
+tm74	verdict	v: (min(date("2024-01-01"))) & (max(date("2023-12-31")))	v: time("23:59:60Z")	{"verdict":["invalid","incomplete","error"]}
+tm75	verdict	v: (min(date("2024-01-01"))) & (max(date("2023-12-31")))	v: time("12:00:00.05Z")	{"verdict":["invalid","incomplete","error"]}
+tm76	verdict	v: (min(date("2024-01-01"))) & (max(date("2023-12-31")))	v: time("12:00:00.55Z")	{"verdict":["invalid","incomplete","error"]}
+tm77	verdict	v: (min(date("2024-01-01"))) & (max(date("2023-12-31")))	v: datetime("2024-02-29T23:59:60Z")	{"verdict":["invalid","incomplete","error"]}
+tm78	verdict	v: (min(date("2024-01-01"))) & (max(date("2023-12-31")))	v: datetime("2024-03-01T00:00:00Z")	{"verdict":["invalid","incomplete","error"]}
+tm79	verdict	v: (min(date("2024-01-01"))) & (max(date("2023-12-31")))	v: "2024-02-29"	{"verdict":["invalid","incomplete","error"]}

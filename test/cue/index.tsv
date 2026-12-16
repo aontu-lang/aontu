@@ -1,8 +1,11 @@
 # The comparison's 154 probes, as task CG1 of
-# sketch/LANG-REFINEMENT-PLAN.0.md asks: each written once in aontu,
-# <id>.aontu, and once in CUE, <id>.cue, to say the same thing. Each
-# aontu answer is what both engines give (the parity probe), and the
-# rows of test/spec/cue.tsv and test/spec/comprehension.tsv hold it.
+# sketch/LANG-REFINEMENT-PLAN.0.md asks, and t1 to t7, which hold the
+# guide's rows for dates, times and versions: each written once in
+# aontu, <id>.aontu, and once in CUE, <id>.cue, to say the same thing.
+# Each aontu answer is what both engines give (the parity probe), and
+# the rows of test/spec/cue.tsv and test/spec/comprehension.tsv hold
+# it. The CUE answers of t1 to t7 are read from the source and the
+# tests of CUE's time package at each release, not from a run of cue.
 # The CUE answers are `cue export --out json` from v0.17.1 and
 # v0.18.0-rc.4 (`cue eval` beside `aontu -c` for the canon probes);
 # "same" in the last column is the first release's answer. A selected
@@ -164,3 +167,10 @@ k35	a slice	gen	out	same	ok {"out":[2,3]}	ok {"out":[2,3]}	same
 k36	each member against the one before it	gen	out	same	ok {"out":[2,4]}	ok {"out":[2,4]}	same
 k37	a field of the member in an each template	gen	out	aontu refuses	ERR [aontu/no_path]: Cannot resolve value at path $.out.0.n	ok {"out":[{"n":"web"},{"n":"db"}]}	same
 k38	a condition that reads a value elsewhere in the document	gen	out	same	ok {"out":[{"a":3}]}	ok {"out":[{"a":3}]}	same
+t1	an instant kept as text and parsed to UTC	gen		same	ok {"a":"2026-02-28T09:30:00+01:00","b":"2026-02-28T08:30:00Z"}	ok {"a":"2026-02-28T09:30:00+01:00","b":"2026-02-28T08:30:00Z"}	same
+t2	a leap second	gen		cue refuses	ok {"a":"2016-12-31T23:59:60Z"}	ERR a: invalid value "2016-12-31T23:59:60Z" (does not satisfy time.Time): invalid time "2016-12-31T23:59:60Z": ¦ ./p.cue:2:4	same
+t3	a date with a lower bound	gen		same	ok {"a":"2026-02-28"}	ok {"a":"2026-02-28"}	same
+t4	an instant below a bound written in another offset	gen		cue refuses	ok {"a":"2025-12-31T23:30:00Z"}	ERR a: invalid value "2026-01-01T00:30:00+01:00" (out of bound <"2026-01-01T00:00:00Z"): ¦ ./p.cue:2:16	same
+t5	a duration of 36 hours	gen		differs	ok {"a":"P1DT12H"}	ok {"a":"36h"}	same
+t6	a version above another by precedence	gen		cue refuses	ok {"a":"1.10.0"}	ERR a: invalid value "1.10.0" (out of bound >="1.9.0"): ¦ ./p.cue:1:15	same
+t7	the year of an instant	gen		differs	ok {"a":"2026"}	ok {"a":2026}	same

@@ -8,6 +8,167 @@ each change affects.
 
 ## Unreleased
 
+### A name that is also a kind is written in quotes
+
+ST6 of the language refinement plan, by ruling 122, in both ports. Where
+a call takes a name, a bare word that is a kind is the kind, and where
+it spells a name the call would take, the call refuses it with the new
+code `name_kind`, class `parse`, whose hint asks for the name in quotes.
+The names are the variant of `esc` and `usc` and the `esc` of an `emit`
+template, the format of `format`, the key of `pick`, `sort` and
+`unique`, the relation `inverse` mirrors, and each key after the first
+argument of `at` (`namesKind` in `ts/src/siggate.ts` and
+`go/siggate.go`). So `esc(s, uri)` is `name_kind` and `esc(s, "uri")`
+escapes for a URI, `format(uuid)` is refused and `format("uuid")` checks
+a string, and `pick(rows, date)` is refused where `pick(rows, "date")`
+reads each row's key `date`. A kind that spells no name the call takes
+is refused as before: `esc(s, string)` is `func_arg` and
+`format(datetime)` is `invalid-arg`. A bare word that is no kind is still
+a name, so `esc(s, xml)` and `format(base64)` keep their meaning, and
+canon writes a name in quotes, as it did. Every file reads this way
+whatever version it states, with no entry in the table of translations,
+so `aontu upgrade` rewrites nothing and a file that wrote `esc(s, uri)`
+is refused until the name is quoted. Both language servers offer a quick
+fix, `Write the name "uri" in quotes`, where the requested range meets
+the call (`actionsAt` in `ts/src/cursor.ts`, `ActionsAt` in
+`go/cursor.go`). The bare names the shared rows, the documentation and
+`test/cue/k19.aontu` wrote where a kind now stands are written in
+quotes: the `uri` of `esc` and `usc` in `test/spec/str.tsv`, the key
+`email` of `at` in `test/spec/at.tsv`, and `pick` in
+`test/spec/comprehension.tsv`. Five stored rows move to `name_kind`:
+`format-bare-word-is-the-kind` of `test/spec/date.tsv`, `time.tsv` and
+`duration.tsv` and `pick-key-kind` of `test/spec/agg.tsv`, from
+`invalid-arg`, and `at-key-kind` of `test/spec/at.tsv`, from `func_arg`.
+Rows: `test/spec/name-kind.tsv`, `actions-name-*` of
+`test/spec/cursor.tsv`, `upgrade-older-keeps-a-bare-kind` of
+`test/spec/upgrade.tsv`, and the twin language server tests.
+
+### Identifiers are scalar types: `uuid`, `uri`, `ipv4`, `ipv6` and `email`
+
+ST4 of the language refinement plan, in both ports. `uuid`, `uri`,
+`ipv4`, `ipv6` and `email` join the scalar type registry
+(`ts/src/scalartype.ts`, `go/scalartype.go`), each read by the committed
+grammar of its JSON Schema format under `grammar/format/`: a UUID in its
+hyphenated form, an absolute URI by RFC 3986, an IPv4 dotted quad with no
+leading zero, an IPv6 address by RFC 4291, and a mailbox by RFC 5321.
+`uri("HTTP://A.example/")` makes a value, and canon writes the call
+back. Text the grammar refuses is `scalar_text` at the call, written or
+computed. The bare words, and the calls with no argument, are five
+kinds, in every file whatever version it states. No two of them meet,
+nor a string and one: `ipv6("::ffff:192.0.2.1") & ipv4("192.0.2.1")` is
+`scalar_kind`, and a string in data is checked by `format("uuid")`,
+`format("uri")`, `format("ipv4")`, `format("ipv6")` or `format("email")`,
+which keep JSON Schema's names. A value generates as its canonical text:
+a UUID's hex digits in lower case; a URI normalised by RFC 3986 section
+6.2.2, its scheme and host in lower case, its percent-encodings in upper
+case with the unreserved ones decoded, and the dot segments of an
+absolute path removed; an IPv6 address as RFC 5952 recommends, an
+IPv4-mapped one ending in a dotted quad; and a mailbox with its domain
+in lower case and its local part as written, a quoted local part
+written bare where it is a dot-string. An IPv4 address is its text. Two
+values are equal when their canonical texts are. A UUID orders by its
+canonical text, which is its order as a number, an address as a number,
+and a URI and a mailbox by the code points of their canonical text. The
+bounds, `neq`, `sort`, `least` and `greatest` take all five. `+` and
+`join` read a value as its text, and a call on text, such as `upper`,
+refuses one as `func_arg`. `aontu jsonschema` writes a kind as a string
+in its format and records the loss. The hint of `scalar_text` and two
+loss texts of the export now take the type's article, `an ipv4`. Hover
+names a value's kind. The published grammars, the editor grammars, the
+grammar card and both language servers' function lists name them, and
+the five calls join `test/spec/signature.tsv`. TypeScript read any scalar
+that holds text where Go reads only a string: a component node's `cmp`,
+a value of a `deprecate()` record, a `pack()` key, the name `inverse()`
+takes, and the file name `trace` reads off a node. It now reads only a
+string, so `deprecate(1, {msg: semver("1.2.3")})` drops the field and
+`pack([semver("1.2.3")], {e: _})` is `pack_key`, in both. The language
+reference's example of `join` over `pick` wrote the column name `email`
+bare, and now writes it in quotes. Found on the way: Go read `path` or
+a scalar type's keyword in grouping parentheses
+as a call, so `esc(.s, (uri))` wrote its canon as `esc(.s,uri())`, and
+it now reads the kind, as TypeScript does. Rows: `test/spec/uuid.tsv`,
+`uri.tsv`, `ipv4.tsv`, `ipv6.tsv` and `email.tsv`; `cmp-child-node-*`,
+`cmp-child-scalar-type`, `cmp-spec-uuid` and `cmp-name-ipv6` of
+`test/spec/cmp.tsv`, `dep-canon-typed-*-dropped` and
+`dep-canon-number-dropped` of `deprecate.tsv`, `pack-key-semver` and
+`pack-key-uuid` of `gen-pack.tsv`, `pack-key-scalar-type*` of
+`gen-pack-key.tsv`, `inverse-name-scalar-type`, `inverse-name-uuid` and
+`inverse-name-kind` of `relation.tsv`, and
+`trace-file-shaped-map-names-its-file` and
+`trace-file-named-by-a-scalar-type-is-not-a-file` of `trace.tsv`; and
+`func-group-type-keyword`, `func-group-kind-keyword*` and
+`func-call-on-group-*` of `test/spec/func.tsv`.
+
+### Bytes are a scalar type
+
+ST5 of the language refinement plan, in both ports. `bytes` joins the
+scalar type registry (`ts/src/scalartype.ts`, `go/scalartype.go`): a
+value is a sequence of bytes, read from text in an encoding of RFC 4648.
+`bytes("aGVsbG8=")` reads base64 with its padding, by
+`grammar/format/base64.abnf`, and a second argument names another of
+the three encodings that `encode` and `decode` take, `"base64url"` or
+`"hex"`, read by its own grammar as `decode` reads it, though the bytes
+need not be UTF-8. A name that is no encoding is `encode_name`, before
+the text is read, and text the encoding refuses is `scalar_text`. A
+value is its bytes, so `bytes("68656c6c6f", "hex")` and
+`bytes("aGVsbG8", "base64url")` are `bytes("aGVsbG8=")`: canon writes
+the call with the bytes in base64, and a value generates as that text.
+The bare word `bytes`, and `bytes()`, is the kind, in every file
+whatever version it states, and no string becomes one; a string in
+data is checked by `format("base64")`, `format("base64url")` or
+`format("hex")`. `len` counts the bytes, and is the one string
+constraint a value meets: `bytes & len(3)` is a residual, three bytes,
+and a value of another scalar type still has no length. The bounds,
+`sort`, `least` and `greatest` order byte by byte, unsigned, a prefix
+first. `encode` takes a value and writes its bytes, `decode` refuses
+one as `func_arg`, `+` and `join` read one as its text, and a value
+takes no output option but `custom`. `aontu jsonschema` writes the kind
+as a string in the content encoding `base64` and records the loss, and
+drops a `len` with a loss of its own. A text past the format reader's
+step bound, about 210,000 base64 characters or 157,000 bytes, is
+`scalar_text`. A registry entry can now name the grammars its call's
+second argument takes and the length `len` reads in a value. The
+`encode_name` hint names `bytes()`, and the `decode_malformed` hint
+sends binary data to it. Found on the way: Go's subsumption read a
+scalar type's text for `len`, so `len(5)` over `semver("1.2.3")` was
+`subsumes` in Go and `does_not_subsume` in TypeScript; both now read
+the length the entry gives. The published grammars, the editor
+grammars, the grammar card and both language servers' function lists
+name `bytes`, the call joins `test/spec/signature.tsv`, and the bounds,
+`neq`, `least`, `greatest` and `encode` take its values. Rows:
+`test/spec/bytes.tsv`, and a row each in `semver.tsv` and `date.tsv`.
+
+### The convention of a scalar type, stated once, and a how-to on dates
+
+ST7 of the language refinement plan, in the documentation. The language
+reference's section on scalar types states, before the types, the
+convention each of them follows: canon writes a value as the call around
+its canonical text; an argument that isn't text is `func_arg`, a
+constraint or a choice of different texts is `invalid-arg`, and a
+default is read as its text; the word is the kind in every file, and
+only where a value is written; `neq` and `unique` read the equality, and
+`neq` implies the type; values at one place in the order keep their
+order in `sort`, where `least` and `greatest` answer the first; a bag
+that mixes kinds is `sort_domain` or `invalid-arg`; `"" +` gives a call
+on text the value's text; the output options, a paragraph moved up from
+the part on durations; and the JSON Schema export, which writes a value
+with no loss and `neq` under `not`. The part on durations said a month
+is above `P27D`, at least `P28D` and at most `P31D`; both engines place
+it above `P28D` and below `P31D`, and it now says so. Four links from
+the functions to the types' parts closed with `]` and are mended.
+`docs/how-to/use-dates-times-and-durations.md` is the how-to, listed in
+the how-to index and `docs/index.md`: a value made from text, an offset
+read as an instant in UTC, a duration as months and seconds, a bound on
+a date and on a duration and what `above(duration("P28D"))` admits,
+sorting by instant, a value written as text, a string in JSON data
+checked with `format`, and the JSON Schema export, each transcript run
+in both engines. The guide for CUE users maps CUE's `time` package to
+the types, gives the five places the answers differ, and says CUE has
+no type for a version. Rows: `cue-t1` to `cue-t7` of
+`test/spec/cue.tsv`, the aontu half of seven new probes in `test/cue/`,
+whose CUE half is read from the source and the tests of CUE's `time`
+package, not from a run of `cue`.
+
 ### `aontu upgrade`: a file in the engine's language
 
 LV3 of the language refinement plan, by ruling 129, in both ports.

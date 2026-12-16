@@ -12,7 +12,7 @@ import {
 
 import { makeNilErr } from '../err'
 import { isEscVariant, escapeText, unescapeText } from '../escape'
-import { isEncodeName, encodeText, decodeText } from '../encode'
+import { isEncodeName, textBytes, encodeBytes, decodeBytes, decodeText } from '../encode'
 import { StringVal } from './StringVal'
 import { ListVal } from './ListVal'
 import { FuncBaseVal } from './FuncBaseVal'
@@ -212,14 +212,17 @@ class EncodeFuncVal extends FuncBaseVal {
   funcname() { return 'encode' }
 
   resolve(ctx: AontuContext, args: Val[]) {
-    const src = textOf(args?.[0])
+    const arg: any = operandOf(args?.[0])
+    const src = textOf(arg)
     const name = textOf(args?.[1])
-    if (undefined === src || undefined === name) {
+    if ((undefined === src && true !== arg?.isTyped) || undefined === name) {
       return makeNilErr(ctx, 'invalid-arg', this)
     }
     if (!isEncodeName(name)) { return makeNilErr(ctx, 'encode_name', this) }
 
-    return this.place(new StringVal({ peg: encodeText(src, name) }, ctx))
+    // The signature admits one scalar type, bytes, whose text is base64.
+    const bytes = undefined === src ? decodeBytes(arg.peg, 'base64') as number[] : textBytes(src)
+    return this.place(new StringVal({ peg: encodeBytes(bytes, name) }, ctx))
   }
 
 } /* node:coverage ignore next 2 */

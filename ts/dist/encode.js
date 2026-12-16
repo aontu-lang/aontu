@@ -3,7 +3,9 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ENCODE_NAMES = void 0;
 exports.isEncodeName = isEncodeName;
-exports.encodeText = encodeText;
+exports.textBytes = textBytes;
+exports.encodeBytes = encodeBytes;
+exports.decodeBytes = decodeBytes;
 exports.decodeText = decodeText;
 const escape_1 = require("./escape");
 const ENCODE_NAMES = ['base64', 'base64url', 'hex'];
@@ -107,8 +109,7 @@ function hexDecode(src) {
 }
 // The one entry point each way. An unknown name never reaches here: the
 // call refuses it (`encode_name`) before either is asked.
-function encodeText(src, name) {
-    const bytes = textBytes(src);
+function encodeBytes(bytes, name) {
     if ('base64' === name) {
         return b64Encode(bytes, B64_STD, true);
     }
@@ -117,10 +118,13 @@ function encodeText(src, name) {
     }
     return hexEncode(bytes);
 }
-function decodeText(src, name) {
-    const bytes = 'base64' === name ? b64Decode(src, B64_STD, true) :
+function decodeBytes(src, name) {
+    return 'base64' === name ? b64Decode(src, B64_STD, true) :
         'base64url' === name ? b64Decode(src, B64_URL, false) :
             hexDecode(src);
+}
+function decodeText(src, name) {
+    const bytes = decodeBytes(src, name);
     return undefined === bytes ? ['', false] : (0, escape_1.utf8Text)(bytes);
-} /* node:coverage ignore next 8 */
+} /* node:coverage ignore next 10 */
 //# sourceMappingURL=encode.js.map

@@ -25,7 +25,7 @@ import type { AontuContext } from './ctx'
 import { arrived, mayBag } from './val/CloseFuncVal'
 import { anchorAt } from './vet'
 import { isDefinedFormat } from './formatgrammar'
-import { scalarType as typeOfKind } from './scalartype'
+import { article, scalarType as typeOfKind } from './scalartype'
 
 
 export type SchemaLoss = {
@@ -129,6 +129,10 @@ const KIND_TYPE: Record<string, string> = {
 }
 
 
+// The grammars of RFC 4648 that JSON Schema's contentEncoding names.
+const CONTENT_ENCODINGS = new Set(['base64'])
+
+
 const COUNT_KEYS: Record<string, [string, string]> = {
   string: ['minLength', 'maxLength'],
   map: ['minProperties', 'maxProperties'],
@@ -140,21 +144,28 @@ const COUNT_KEYS: Record<string, [string, string]> = {
 // and the schema cannot say which strings are values of the kind.
 function loseTextKind(ctx: Ctx, path: string[], name: string) {
   lose(ctx, path, name,
-    'a ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
+    article(name) + ' ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
     ' type; the schema says "string" and admits any string here')
 }
 
 
-// A value of a scalar type is its text, in the format JSON Schema names
-// for the type's grammar where it names one.
+// A value of a scalar type is its text, in the format or the content
+// encoding JSON Schema names for the type's grammar where it names one.
 function typedKind(ctx: Ctx, path: string[], name: string): any {
   const format = (typeOfKind(name) as any).grammar
+  if (CONTENT_ENCODINGS.has(format)) {
+    lose(ctx, path, name,
+      article(name) + ' ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
+      ' type; the schema says "string" in the content encoding "' + format + '", which ' +
+      'JSON Schema 2020-12 annotates and never asserts, so it admits any string here')
+    return { type: 'string', contentEncoding: format }
+  }
   if (!isDefinedFormat(format)) {
     loseTextKind(ctx, path, name)
     return { type: 'string' }
   }
   lose(ctx, path, name,
-    'a ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
+    article(name) + ' ' + name + ' admits only ' + name + ' values, but JSON Schema has no ' + name +
     ' type; the schema says "string" in the format "' + format + '", which JSON Schema ' +
     '2020-12 asserts only where a validator is asked to, so it may admit any string here')
   return { type: 'string', format }
@@ -312,8 +323,9 @@ function boundOut(ctx: Ctx, path: string[], out: any, b: any, isLo: boolean) {
   const v = b.v
   if (!('number' === typeof v.peg || v.isBigInteger || v.isBigDecimal)) {
     lose(ctx, path, atom,
-      'JSON Schema has no keyword for a bound on a ' + (true === v.isTyped ? v.kind.name :
-        'string') + ' (minimum and maximum take numbers only), so this bound is DROPPED ' +
+      'JSON Schema has no keyword for a bound on ' + (true === v.isTyped ?
+        article(v.kind.name) + ' ' + v.kind.name : 'a string') +
+      ' (minimum and maximum take numbers only), so this bound is DROPPED ' +
       'and the schema admits strings outside it')
     return
   }
@@ -423,7 +435,12 @@ function fromConstraint(ctx: Ctx, path: string[], c: any, bag?: 'map' | 'list' |
     }
   }
 
-  if (null != c.count) {
+  if (null != c.count && undefined !== typeOfKind(c.domain)) {
+    lose(ctx, path, 'len',
+      'JSON Schema counts the characters of a string and not the bytes they encode, ' +
+      'so this length is DROPPED and the schema admits strings of any length')
+  }
+  else if (null != c.count) {
     const domain = 'string' === c.domain || 'string' === out.type ? 'string' : bag
     const [lokey, hikey] = COUNT_KEYS[domain ?? 'list']
     const lo = countEndpoint(c.count.lo, true)

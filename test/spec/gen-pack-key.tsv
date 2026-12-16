@@ -53,6 +53,9 @@ pack-key-kind	errc	m: {a: {n: string}}\nout: pack($.m, _, at(_, n))	pack_key
 pack-key-choice	errc	m: {a: {n: *p | q}}\nout: pack($.m, _, at(_, n))	pack_key
 pack-key-map	errc	d: pack([a], {x: 1}, {y: 2})	pack_key
 pack-key-boolean	errc	m: {a: true}\nout: pack($.m, _, _)	pack_key
+# A scalar type's value holds text and is no string, so it keys nothing.
+pack-key-scalar-type	errc	xs: [{n: uri("x:a")}]\nout: pack($.xs, _, at(_, n))	pack_key
+pack-key-scalar-type-literal	errc	m: {a: 1}\nout: pack($.m, _, email("a@example.com"))	pack_key
 pack-key-data-scalar	errc	out: pack(1, _, at(_, n))	pack_data
 #
 # A field that is not there: at refuses it as no_path, at the call.
