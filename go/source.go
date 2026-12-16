@@ -41,6 +41,7 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 			res.Found = true
 			recordDep(sink, spec.Path, "aontu")
 			recordText(sink, spec.Path, res.Src)
+			recordLoad(ctx, sink, res)
 			return res
 		}
 		recordNotFoundMsg(ctx, "source not found: "+spec.Path+
@@ -65,6 +66,7 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 				res.Src = toValidSource(src)
 				res.Found = true
 				recordDep(sink, key, "mem")
+				recordLoad(ctx, sink, res)
 				return res
 			}
 		}
@@ -117,6 +119,7 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 		res.Src = out.Src
 		res.Found = true
 		recordDep(sink, out.Full, "mod")
+		recordLoad(ctx, sink, res)
 		return res
 	}
 
@@ -165,6 +168,7 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 			res.Found = true
 			recordDep(sink, p, "file")
 			recordText(sink, p, res.Src)
+			recordLoad(ctx, sink, res)
 			return res
 		}
 	}
@@ -318,6 +322,17 @@ type trustSink struct {
 	modCode  string
 	modMsg   string
 	textExt  []string
+	// Each include as the resolver read it, in order.
+	loads []includeLoad
+}
+
+// includeLoad is an include the resolver read: the file it loaded, that
+// file's text, and the `@` that loaded it. Mirrors the load sink in
+// ts/src/lang.ts.
+type includeLoad struct {
+	url  string
+	text string
+	at   loadSite
 }
 
 func trustSinkOf(ctx *jsonic.Context) *trustSink {
@@ -372,6 +387,15 @@ func recordDep(sink *trustSink, path, capability string) {
 		return
 	}
 	*sink.deps = append(*sink.deps, IncludeDep{Path: path, Capability: capability})
+}
+
+// recordLoad notes where the include that read res was written.
+func recordLoad(ctx *jsonic.Context, sink *trustSink, res multisource.Resolution) {
+	if nil == sink {
+		return
+	}
+	sink.loads = append(sink.loads, includeLoad{url: res.Full, text: res.Src,
+		at: loadSite{sp: includeAt(ctx, res.Path), url: nestedURL(ctx)}})
 }
 
 // recordText keeps a resolved source's text by full path, so a report

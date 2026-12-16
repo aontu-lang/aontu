@@ -2,6 +2,7 @@
 
 
 import type { Val } from './type'
+import type { LoadSite } from './site'
 
 import { Aontu, VERSION } from './aontu'
 import { getHint } from './err'
@@ -12,7 +13,7 @@ import { collectDeprecations, deprecationMessage,
 import { why } from './query'
 import { format } from './format'
 import { utf8Bytes } from './escape'
-import { dirname } from 'node:path'
+import { dirname, isAbsolute, relative, sep } from 'node:path'
 import { existsSync } from 'node:fs'
 
 import { cmpCodePoint } from './keyorder'
@@ -86,14 +87,16 @@ function computeDiagnostics(
 
   let root: any
   let ac: any
+  let inc!: Includes
   try {
     ac = aontu.ctx({ collect: true })
     if (opts?.vars) {
       Object.assign(ac.vars, opts.vars)
     }
     const parsed = aontu.parse(src, { collect: true }, ac) as Val
+    inc = includesOf(ac.loads, opts?.base)
     if (0 < ac.err.length) {
-      return [refusalDiagnostic(ac.err[0])]
+      return [refusalDiagnostic(ac.err[0], inc)]
     }
     root = aontu.unify(parsed, { collect: true }, ac)
   }
@@ -117,7 +120,7 @@ function computeDiagnostics(
 
   // A conflict copied to another path is still one conflict at one site.
   const said = new Set<string>()
-  const out = nils.map((nil) => withinSource(nilToDiagnostic(nil), src)).filter((d) => {
+  const out = nils.map((nil) => withinSource(nilToDiagnostic(nil, inc), src)).filter((d) => {
     const key = JSON.stringify([d.range, d.code, d.message])
     return !said.has(key) && undefined !== said.add(key)
   })
@@ -158,10 +161,51 @@ function withinSource(d: Diagnostic, src: string): Diagnostic {
 }
 
 
+// Where this document loaded the files it includes, and the name an
+// include here would give each.
+type Includes = {
+  // The `@` of the include written here that loaded url, by way of every
+  // file between, starting from a value's own load where it has one.
+  at: (url: string, load?: LoadSite) => LoadSite | undefined
+  // A place in an included file, as a message's `file:line:column: `.
+  where: (site: { url: string, row: number, col: number }) => string
+}
+
+
+function includesOf(loads: { path: string, load: LoadSite }[], base?: string): Includes {
+  const first = new Map<string, LoadSite>()
+  for (const { path, load } of loads) {
+    if (!first.has(path)) {
+      first.set(path, load)
+    }
+  }
+  const name = (url: string): string => {
+    const rel = null != base && isAbsolute(base) && isAbsolute(url) ? relative(base, url) : ''
+    if ('' === rel || isAbsolute(rel)) {
+      return url
+    }
+    const named = rel.split(sep).join('/')
+    return named.startsWith('../') ? named : './' + named
+  }
+  return {
+    at: (url, load) => {
+      // A file's first load is written in a file read before it, so the walk ends.
+      for (let at = load ?? first.get(url); undefined !== at; at = first.get(at.url as string)) {
+        if (!at.url) {
+          return at
+        }
+      }
+      return undefined
+    },
+    where: (site) => name(site.url) + ':' + site.row + ':' + site.col + ': ',
+  }
+}
+
+
 // Convert a NilVal (1-based site row/col) to an LSP diagnostic (0-based
 // line/character).
-function nilToDiagnostic(nil: any): Diagnostic {
-  const { site, len } = placeOf(nil)
+function nilToDiagnostic(nil: any, inc: Includes): Diagnostic {
+  const { site, len, where } = placeOf(nil, inc)
   const row = site?.row ?? -1
   const col = site?.col ?? -1
 
@@ -181,25 +225,25 @@ function nilToDiagnostic(nil: any): Diagnostic {
     severity: SEVERITY_ERROR,
     code: nil.why,
     source: 'aontu',
-    message: nilMessage(nil),
+    message: where + nilMessage(nil),
   }
 }
 
 
 // An included file's row and column mean nothing here: use this file's
-// operand, or else where this file loaded the value.
-function placeOf(nil: any): { site: any, len: number } {
+// operand, or else the include here that loaded the value, naming its place.
+function placeOf(nil: any, inc: Includes): { site: any, len: number, where: string } {
   const elsewhere = (v: any): boolean => '' !== (v?.site?.url ?? '')
   const from = nil.primary ?? nil
   if (!elsewhere(from)) {
-    return { site: nil.site, len: labelLength(nil) }
+    return { site: nil.site, len: labelLength(nil), where: '' }
   }
-  if (null != nil.secondary && !elsewhere(nil.secondary)) {
-    return { site: nil.secondary.site, len: siteExtent(nil.secondary) }
+  if (null != nil.secondary && !elsewhere(nil.secondary) && 0 < (nil.secondary.site?.row ?? -1)) {
+    return { site: nil.secondary.site, len: siteExtent(nil.secondary), where: '' }
   }
-  const load = from.site.load
-  return null != load && !load.url ?
-    { site: load, len: 1 } : { site: nil.site, len: labelLength(nil) }
+  const at = inc.at(from.site.url, from.site.load)
+  return undefined === at ? { site: nil.site, len: labelLength(nil), where: '' } :
+    { site: at, len: 1, where: inc.where(from.site) }
 }
 
 
@@ -240,9 +284,14 @@ function nilMessage(nil: any): string {
 
 
 // A document refused before it evaluates: one diagnostic, at the place
-// the refusal records in this document, its text the refusal's first line.
-function refusalDiagnostic(nil: any): Diagnostic {
-  const at = null == nil.parse ? nil.site.load ?? nil.site : nil.parse.at
+// the refusal records in this document, its text the refusal's first
+// line, after its place in an included file it stands in.
+function refusalDiagnostic(nil: any, inc: Includes): Diagnostic {
+  const own = nil.parse ?? nil.site
+  const elsewhere = '' !== (own.url ?? '')
+  const at = null != nil.parse ? nil.parse.at :
+    (elsewhere ? inc.at(own.url, nil.site.load) : undefined) ?? nil.site
+  const where = elsewhere && 0 < own.row ? inc.where(own) : ''
   const row = at?.row ?? -1
   const col = at?.col ?? -1
   const start: Position = row >= 1 && col >= 1
@@ -253,7 +302,7 @@ function refusalDiagnostic(nil: any): Diagnostic {
     severity: SEVERITY_ERROR,
     code: nil.why,
     source: 'aontu',
-    message: headline(nil.msg),
+    message: where + headline(nil.msg),
   }
 }
 

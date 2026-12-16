@@ -437,17 +437,22 @@ func TestDiagnosticsRefusalIsOneAtItsSite(t *testing.T) {
 			"[aontu/multisource_not_found]: source not found: ./nope.aontu"},
 		{"a: \"é😀\", b: @\"./nope.aontu\"", nil, 0, 13, "multisource_not_found",
 			"[aontu/multisource_not_found]: source not found: ./nope.aontu"},
-		{"a: 1\nb: @\"./bad.aontu\"", nil, 1, 3, "syntax", unexpected + "*"},
-		{"a: 1\nb: @\"./mid.aontu\"", nil, 1, 3, "syntax", unexpected + "*"},
-		{"a: 1\nb: @\"./newer.aontu\"", nil, 1, 3, "version_newer", newer},
-		{"x:@\"./broken.toml\"", nil, 0, 2, "syntax", unexpected + "broken"},
-		{"a: 1\nb: @\"./bad.json\"", nil, 1, 3, "syntax", unexpected + "}"},
+		{"a: 1\nb: @\"./bad.aontu\"", nil, 1, 3, "syntax",
+			"./bad.aontu:1:5: " + unexpected + "*"},
+		{"a: 1\nb: @\"./mid.aontu\"", nil, 1, 3, "syntax",
+			"./bad.aontu:1:5: " + unexpected + "*"},
+		{"a: 1\nb: @\"./newer.aontu\"", nil, 1, 3, "version_newer",
+			"./newer.aontu:1:21: " + newer},
+		{"x:@\"./broken.toml\"", nil, 0, 2, "syntax",
+			"./broken.toml:2:1: " + unexpected + "broken"},
+		{"a: 1\nb: @\"./bad.json\"", nil, 1, 3, "syntax",
+			"./bad.json:1:7: " + unexpected + "}"},
 		{"a: 1\nx: @\"old.aon\"", nil, 0, 0, "include_extension",
 			"[aontu/include_extension]: include not readable: old.aon (extension: .aon)"},
 		{"a: 1\nb: @\"./bad.aontu\"", none, 0, 0, "include_denied",
 			"[aontu/include_denied]: include denied: ./bad.aontu (capability: none)"},
 		{"a:{b:{c:{d:{e:1}}}}", shallow, 0, 11, "max_depth", deep},
-		{"a: 1\nb: @\"./deep.aontu\"", shallow, 1, 3, "max_depth", deep},
+		{"a: 1\nb: @\"./deep.aontu\"", shallow, 1, 3, "max_depth", "./deep.aontu:1:9: " + deep},
 	} {
 		want := one(c.line, c.character, c.code, c.message)
 		if got := DiagnosticsTrust(c.src, nil, c.trust, dir); !reflect.DeepEqual(got, want) {
@@ -465,8 +470,105 @@ func TestDiagnosticsRefusalIsOneAtItsSite(t *testing.T) {
 	if err := json.Unmarshal(outs[0].Params, &pp); err != nil {
 		t.Fatal(err)
 	}
-	if want := one(1, 3, "syntax", unexpected+"*"); !reflect.DeepEqual(pp.Diagnostics, want) {
+	if want := one(1, 3, "syntax", "./bad.aontu:1:5: "+unexpected+"*"); !reflect.DeepEqual(pp.Diagnostics, want) {
 		t.Errorf("published %+v, want %+v", pp.Diagnostics, want)
+	}
+}
+
+// Twin: ts/test/lsp.test.ts refusal-in-an-include-stands-at-the-include. A
+// refusal inside a file the document loads stands at the include here that
+// loaded it, and its message names its place in that file.
+func TestDiagnosticsRefusalInAnIncludeStandsAtTheInclude(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range [][2]string{
+		{"conf.aontu", "c: 3\nq: 1 & 2\n"},
+		{"elided.aontu", "c: 3\na:\n"},
+		{"punct.aontu", "c: 3\nq: x=y\n"},
+		{"unknown.aontu", "c: 3\nq: $x\n"},
+		{"one.aontu", "c: 3\nq: 1\n"},
+		{"data.json", "{\"q\": 2}"},
+		{"two.aontu", "2\n"},
+		{"three.aontu", "3\n"},
+		{"deep.aontu", "b:{c:{d:{e:1}}}\n"},
+		{filepath.Join("sub", "b.aontu"), "k: @\"./c.aontu\"\n"},
+		{filepath.Join("sub", "c.aontu"), "c: 3\nq: 1 & 2\n"},
+	} {
+		if err := os.WriteFile(filepath.Join(dir, f[0]), []byte(f[1]), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	conflict := "Cannot unify value: 2 with value: 1"
+	shallow := &aontu.TrustOptions{Budget: aontu.TrustBudget{Depth: 3}}
+	deep := "[aontu/max_depth]: Cannot resolve value at path $"
+	at := func(src, base string, trust *aontu.TrustOptions) []any {
+		out := []any{}
+		for _, d := range DiagnosticsTrust(src, nil, trust, base) {
+			first, _, _ := strings.Cut(d.Message, "\n")
+			out = append(out, []any{d.Code, d.Range.Start.Line, d.Range.Start.Character,
+				d.Range.End.Character - d.Range.Start.Character, first})
+		}
+		return out
+	}
+	one := func(code string, line, character int, message string) []any {
+		return []any{[]any{code, line, character, 1, message}}
+	}
+	for _, c := range []struct {
+		src             string
+		line, character int
+		code, message   string
+	}{
+		{"@\"./conf.aontu\"\nb: 1", 0, 0, "scalar_value", "./conf.aontu:2:8: " + conflict},
+		{"b: 1\n@\"./conf.aontu\"", 1, 0, "scalar_value", "./conf.aontu:2:8: " + conflict},
+		{"b: 1\n@\"./elided.aontu\"", 1, 0, "elided_value",
+			"./elided.aontu:3:1: Cannot resolve value"},
+		{"b: 1\n@\"./punct.aontu\"", 1, 0, "bare_punct", "./punct.aontu:2:5: Cannot resolve value"},
+		// Two deep: the innermost file, at the include here.
+		{"v: @\"./sub/b.aontu\"", 0, 3, "scalar_value", "./sub/c.aontu:2:8: " + conflict},
+		{"b: 1\n@\"./sub/b.aontu\"", 1, 0, "scalar_value", "./sub/c.aontu:2:8: " + conflict},
+		// A file loaded twice: its first load, unless the value is the one
+		// an include loaded.
+		{"x: @\"./conf.aontu\"\ny: @\"./conf.aontu\"", 0, 3, "scalar_value",
+			"./conf.aontu:2:8: " + conflict},
+		{"x: @\"./sub/c.aontu\"\ny: @\"./sub/b.aontu\"", 0, 3, "scalar_value",
+			"./sub/c.aontu:2:8: " + conflict},
+		{"x: @\"./two.aontu\"\nv: @\"./two.aontu\"\nv: @\"./three.aontu\"", 1, 3, "scalar_value",
+			"./two.aontu:1:1: Cannot unify value: 2 with value: 3"},
+		// An operand with no place here is no place to stand.
+		{"b: 1\n@\"./unknown.aontu\"", 1, 0, "unknown_var",
+			"./unknown.aontu:2:4: Cannot unify value: $\"x\" with value: any"},
+		{"b: 1\n@\"./one.aontu\"\n@\"./data.json\"", 1, 0, "scalar_value",
+			"./one.aontu:2:4: Cannot unify value: 1 with value: 2"},
+	} {
+		if got, want := at(c.src, dir, nil), one(c.code, c.line, c.character, c.message); !reflect.DeepEqual(got, want) {
+			t.Errorf("%q:\n got %v\nwant %v", c.src, got, want)
+		}
+	}
+
+	// A max_depth refusal stays at the include that loaded its value,
+	// and stands at a merging include too.
+	if got, want := at("a: 1\nb: @\"./deep.aontu\"", dir, shallow),
+		one("max_depth", 1, 3, "./deep.aontu:1:9: "+deep); !reflect.DeepEqual(got, want) {
+		t.Errorf("value include:\n got %v\nwant %v", got, want)
+	}
+	if got, want := at("b: 1\n@\"./deep.aontu\"", dir, shallow),
+		one("max_depth", 1, 0, "./deep.aontu:1:9: "+deep); !reflect.DeepEqual(got, want) {
+		t.Errorf("merging include:\n got %v\nwant %v", got, want)
+	}
+
+	// Out of the document's folder, the file is named as an include
+	// here would write it; with no folder, by its full path.
+	if got, want := at("@\"../conf.aontu\"", filepath.Join(dir, "sub"), nil),
+		one("scalar_value", 0, 0, "../conf.aontu:2:8: "+conflict); !reflect.DeepEqual(got, want) {
+		t.Errorf("out of the folder:\n got %v\nwant %v", got, want)
+	}
+	got := at("@\""+srcPath(dir)+"/conf.aontu\"\nb: 1", "", nil)
+	named := "conf.aontu:2:8: " + conflict
+	if full, _ := got[0].([]any)[4].(string); !strings.HasSuffix(full, named) ||
+		!filepath.IsAbs(strings.TrimSuffix(full, named)) {
+		t.Errorf("no folder: %v", got)
 	}
 }
 

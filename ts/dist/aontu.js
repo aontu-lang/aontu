@@ -417,6 +417,7 @@ function runparse(src, lang, ctx) {
         fs: ctx.fs,
         path: ctx.opts.path,
         manifest: ctx.manifest,
+        loads: ctx.loads,
         exactNumbers: ctx.opts.exactNumbers,
     };
     let val;

@@ -2,6 +2,7 @@
 
 
 import type { Val, FST, AontuOptions } from './type'
+import type { LoadSite } from './site'
 
 import { DEFAULT_OPTS } from './type'
 
@@ -120,6 +121,10 @@ class AontuContext {
   // Aontu.parse() sorts and dedups it onto the result's `deps`.
   manifest: { path: string, capability: string, src?: string }[]
 
+  // Each include as the resolver read it: the file it loaded, and the
+  // `@` that loaded it.
+  loads: { path: string, load: LoadSite }[]
+
   _trialMode?: boolean
 
   _matchRead?: boolean
@@ -167,6 +172,7 @@ class AontuContext {
     this._pathidx = 0
 
     this.manifest = []
+    this.loads = []
 
     this.opts = DEFAULT_OPTS()
     this.addopts(cfg.opts)

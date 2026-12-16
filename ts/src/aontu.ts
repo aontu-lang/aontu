@@ -460,6 +460,7 @@ function runparse(src: string, lang: Lang, ctx: AontuContext): Val {
     fs: ctx.fs,
     path: ctx.opts.path,
     manifest: ctx.manifest,
+    loads: ctx.loads,
     exactNumbers: ctx.opts.exactNumbers,
   }
   let val

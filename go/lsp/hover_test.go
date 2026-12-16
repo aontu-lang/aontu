@@ -370,17 +370,13 @@ func TestKeyAndPathAcrossAnInclude(t *testing.T) {
 	}
 
 	// An error in what an include loads, with no operand here, is placed
-	// at the `@` that loaded it.
-	for file, code := range map[string]string{"ref": "no_path", "call": "unknown_function"} {
+	// at the `@` that loaded it, however deep in the file it stands.
+	for file, code := range map[string]string{"ref": "no_path", "call": "unknown_function",
+		"deep": "no_path"} {
 		at := DiagnosticsTrust(`v: @"`+srcPath(dir)+`/`+file+`.aontu"`+"\n", nil, trust, "")
 		if 1 != len(at) || code != at[0].Code || rangeOf(0, 3, 0, 4) != at[0].Range {
 			t.Errorf("%s: %+v", file, at)
 		}
-	}
-	// Deeper in the file, it keeps the file's own row and column.
-	deep := DiagnosticsTrust(`v: @"`+srcPath(dir)+`/deep.aontu"`+"\n", nil, trust, "")
-	if 1 != len(deep) || "no_path" != deep[0].Code || rangeOf(0, 5, 0, 6) != deep[0].Range {
-		t.Errorf("deep: %+v", deep)
 	}
 }
 

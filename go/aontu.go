@@ -62,6 +62,9 @@ type Aontu struct {
 
 	entry string
 
+	// The includes the last parse read, for a refusal inside a file one loaded.
+	loads []includeLoad
+
 	// HostVars binds $name where an evaluation is given no vars: --var.
 	HostVars map[string]HostVar
 }
@@ -136,6 +139,7 @@ func (a *Aontu) parseEntry(src string) (Val, error) {
 	v, err := parseWithTrust(src, a.base, a.File, format, sink, a.ExactNumbers, depth)
 	a.IncludeDeps = manifestOf(*sink.deps)
 	a.IncludeText = sink.texts
+	a.loads = sink.loads
 	return v, err
 }
 
