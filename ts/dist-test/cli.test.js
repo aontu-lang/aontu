@@ -1524,6 +1524,31 @@ const VET_SCHEMA = 'service: { name: string, port: integer }';
         Assert.doesNotMatch(declared.err, /declares no relations/);
         Fs.rmSync(dir, { recursive: true, force: true });
     });
+    // Mirrors TestVacuityOfAPosetOfSeveralDocuments in go/cmd/aontu/run_test.go.
+    (0, node_test_1.test)('vacuity-of-a-poset-of-several-documents', () => {
+        const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-poset-'));
+        const doc = (name, src) => {
+            const file = Path.join(dir, name + '.aontu');
+            Fs.writeFileSync(file, src + '\n');
+            return file;
+        };
+        const g = doc('g', 'a: number');
+        const s = doc('s', 'a: 1');
+        const e = doc('e', '{}');
+        // The first document the most general: the order is drawn, and
+        // nothing is said of it.
+        const drawn = vetCapture(() => Assert.equal((0, cli_1.runView)(['poset', g, s]), 0));
+        Assert.equal(drawn.out, '%% aontu subsumption poset  profile=defaults  documents=2  nodes=2\n' +
+            'graph BT\n  n0["g"]\n  n1["s"]\n  n1 --> n0\n');
+        Assert.equal(drawn.err, '');
+        const empty = vetCapture(() => Assert.equal((0, cli_1.runView)(['poset', e, s]), 0));
+        Assert.equal(empty.err, '');
+        // One document has no order to draw, whatever it declares.
+        const one = vetCapture(() => Assert.equal((0, cli_1.runView)(['poset', g]), 0));
+        Assert.match(one.out, /documents=1 {2}nodes=1/);
+        Assert.match(one.err, /^aontu: nothing to draw: /);
+        Fs.rmSync(dir, { recursive: true, force: true });
+    });
     // --- G11 phase 7: --depth on the stanza, --format json on the bare
     // command ---
     (0, node_test_1.test)('agentsmd-depth-projects-the-shape', () => {

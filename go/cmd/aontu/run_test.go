@@ -604,6 +604,48 @@ func TestVacuitySignals(t *testing.T) {
 	}
 }
 
+// Mirrors vacuity-of-a-poset-of-several-documents in ts/test/cli.test.ts.
+func TestVacuityOfAPosetOfSeveralDocuments(t *testing.T) {
+	dir := t.TempDir()
+	doc := func(name, src string) string {
+		file := filepath.Join(dir, name+".aontu")
+		if err := os.WriteFile(file, []byte(src+"\n"), 0o644); nil != err {
+			t.Fatal(err)
+		}
+		return file
+	}
+	g := doc("g", "a: number")
+	s := doc("s", "a: 1")
+	e := doc("e", "{}")
+	view := func(args ...string) (string, string) {
+		t.Helper()
+		var out, errw bytes.Buffer
+		if code := run(append([]string{"view", "poset"}, args...),
+			strings.NewReader(""), &out, &errw, false); 0 != code {
+			t.Fatalf("view poset %v: exit %d", args, code)
+		}
+		return out.String(), errw.String()
+	}
+
+	// The first document the most general: the order is drawn, and
+	// nothing is said of it.
+	out, errs := view(g, s)
+	if "%% aontu subsumption poset  profile=defaults  documents=2  nodes=2\n"+
+		"graph BT\n  n0[\"g\"]\n  n1[\"s\"]\n  n1 --> n0\n" != out || "" != errs {
+		t.Errorf("drawn: %q %q", out, errs)
+	}
+	if _, errs = view(e, s); "" != errs {
+		t.Errorf("empty first: %q", errs)
+	}
+
+	// One document has no order to draw, whatever it declares.
+	out, errs = view(g)
+	if !strings.Contains(out, "documents=1  nodes=1") ||
+		!strings.HasPrefix(errs, "aontu: nothing to draw: ") {
+		t.Errorf("one: %q %q", out, errs)
+	}
+}
+
 // Mirrors bare-command-exact-numbers in ts/test/cli.test.ts.
 func TestRunExactNumbers(t *testing.T) {
 	const src = "x: 12345678901234567890.5\ny: 1.0\nz: 0.1\n"

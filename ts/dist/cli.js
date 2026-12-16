@@ -3502,7 +3502,9 @@ function runView(argv) {
         docs: files.slice(1).map((path, i) => ({ src: srcs[i + 1], path })),
     };
     const report = (0, view_1.view)(srcs[0], { ...viewOpts, ...OPERAND });
-    if ('error' !== report.verdict && null != report.text) {
+    // A poset of several documents draws their order, which emptying the
+    // first of them can leave as it was.
+    if (1 === files.length && 'error' !== report.verdict && null != report.text) {
         const bare = (0, view_1.view)('{}', viewOpts);
         if ('error' !== bare.verdict && bare.text === report.text) {
             vacuous('nothing to draw', 'this figure is what the same view draws for an empty document' +

@@ -4059,7 +4059,9 @@ function runView(argv: string[]): number {
   }
   const report = view(srcs[0], { ...viewOpts, ...OPERAND })
 
-  if ('error' !== report.verdict && null != report.text) {
+  // A poset of several documents draws their order, which emptying the
+  // first of them can leave as it was.
+  if (1 === files.length && 'error' !== report.verdict && null != report.text) {
     const bare = view('{}', viewOpts)
     if ('error' !== bare.verdict && bare.text === report.text) {
       vacuous('nothing to draw',

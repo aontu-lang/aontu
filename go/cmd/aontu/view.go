@@ -298,7 +298,9 @@ func runView(argv []string, stdout, stderr io.Writer) int {
 
 	report := operand(aontuForFileTrust(files[0], trust)).View(srcs[0], &opts)
 
-	if "error" != report.Verdict && nil != report.Text {
+	// A poset of several documents draws their order, which emptying the
+	// first of them can leave as it was.
+	if 1 == len(files) && "error" != report.Verdict && nil != report.Text {
 		bare := aontuForFileTrust(files[0], trust).View("{}", &opts)
 		if "error" != bare.Verdict && nil != bare.Text &&
 			*bare.Text == *report.Text {
