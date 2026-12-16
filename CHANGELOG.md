@@ -8,6 +8,50 @@ each change affects.
 
 ## Unreleased
 
+### A refusal prints once, and its frame, message and place answer alike
+
+By ruling 147 of the language refinement plan, in both ports.
+TypeScript printed a refusal again for each pass that met it, nine times
+for `K: $ba.r` and three for `x: join([a, 1, $.nope], "-")`, and prints
+it once, as Go does, because a reference whose variable segment is
+refused now refuses rather than waits and a fold keeps the arguments it
+drove once one of them is refused. Go printed the dotted path of a list
+without brackets, as in `a.b.c d:1`, as `.a.` followed by a NUL and
+`unspellable`, and prints `.a.b.c`, as TypeScript does. A reference in
+the spread of a parenthesised list, as in `a: (1, &: $.nope)`, is
+refused at `$.a.&` and framed at 1:11 in both, where TypeScript said
+`$.a` and Go framed it at `<no-file>:-1:-1`. An included list without
+brackets keeps its file in TypeScript, as in Go, so the frame of `1, 2`
+loaded beside `b: 1` shows `1, 2` where TypeScript showed `b: 1`, and a
+value with no position is framed at `<no-file>:-1:-1` in both whatever
+file it has. Go names an included list without brackets that opens with
+an expression, such as `1 & number, 2`, before the map it meets, as
+TypeScript does and as both did for `1, 2`. Go refuses `upper` and
+`lower` over a refused argument at the call as written, so
+`K: upper($x)` is `Cannot resolve value: upper($"x")` framed at 1:4,
+where Go said `Cannot resolve value: nil` at 1:10, both servers range
+the call at 0:3-0:8, and through an include the frame names the included
+file and the server stands at the include, as in TypeScript. Go paths an
+elided value in a spread's template under the `&` it is written in, so
+`b: {&: {x:}, a: {}}` and `b: [&: {x:}, {}]` are refused at `$.b.&.x`,
+where Go said `$.b.x`, and `vet` finds it there in both. `vet` finds an
+elided value a declaration writes at that declaration, where evaluation
+refuses it, however a reference reaches it, so data
+`%u =, %t = %u, k: 1` is found at `$.%u` and `%u = {a:}, %t = %u, k: 1`
+at `$.%u.a`, where both found `$.%t` and `$.%t.a`. TypeScript's `vet`
+sites an include refused before evaluation where its frame points, as
+Go's does, a missing include at its `@` (2:1 for
+`a: integer\n@"./nope.aontu"`) and an include of no source at its operand
+(2:5 for `a: integer\nb: @3`), where it sited both at -1:-1. Both servers
+say `Cannot resolve value` for a refusal raised with no operand, such as
+the elision in `%t =, k: 1` or a spent budget, where they said
+`Cannot resolve value: nil`, and the CLI's text does not change. An
+included data file's value carries its file in TypeScript, as in Go, so
+TypeScript's server places a conflict between it and the document's own
+value at the document's operand, 1:3-1:4 for `@"./data.json"\nq: 1`,
+as `docs/lsp.md` says, where it placed it at 0:0-0:1, and TypeScript's
+CLI shows the data file's text in that value's frame, as Go's does.
+
 ### Includes of a value that is no map, and lists without brackets, answer alike
 
 By ruling 143 of the language refinement plan, in both ports. A list
