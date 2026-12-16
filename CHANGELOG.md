@@ -71,8 +71,16 @@ reads by those lists with no flag. The command's flags reach no package
 the entry imports and add to the lists only in the entry's own package,
 and the package verbs read no flag (`widening` in `ts/src/lang.ts` and
 `go/source.go`). A consumer's `--text-ext` reached into the packages it
-imported before, and no longer does. A package's archive admits files
-of exactly the listed extensions besides its usual ones (`archiveExts`
+imported before, and no longer does. Under a confinement root the walk
+for a package file looks no further than the root, so a `pkg.aontu`
+above it is as if absent, and one inside it whose real path is outside
+it is refused as `include_denied`, as an include through such a link
+is (`packageOf` and `declared`, beside `widening`). Go's `view poset`
+compared its documents without either flag, `--text-ext` included
+before this change, so a document that needed one exited 4 with no
+diagnostic; it carries both now (`compareBySubsume` in `go/view.go`).
+A package's archive admits files of exactly the listed extensions
+besides its usual ones (`archiveExts`
 and `archiveAdmits` in `ts/src/pkg.ts`, `ArchiveAdmits` in
 `go/pkg.go`); dotfiles, links and executable files stay refused. The
 manifest restates the lists, and a consumer admits what its manifest
@@ -94,10 +102,11 @@ the three pins unchanged. The language reference, the definition
 tutorial, the trust contract, the API, packages and errors references
 and the binary-data how-to say so. Rows: `load-pkg-bytes*` and
 `load-pkg-ext-both*` of `test/spec/file.tsv`, `mod-vendor-bytes*` of
-`test/spec/mod.tsv`, and `package_ext` in `test/spec/errcodes.tsv`.
-Twin tests cover the flags and their usage errors, every verb, archive
-admission, the manifest, and a published package a consumer reads with
-no flag.
+`test/spec/mod.tsv`, `poset-reads-*` of `test/spec/view.tsv`, and
+`package_ext` in `test/spec/errcodes.tsv`. Twin tests cover the flags
+and their usage errors, every verb, archive admission, the manifest, a
+published package a consumer reads with no flag, and the package files
+a root confines.
 
 ### A path into a `+` that waits is the schema's error
 
