@@ -39,7 +39,7 @@ import { ConjunctVal } from './ConjunctVal'
 import { trialUnify, WRAPPERS } from './FuncBaseVal'
 import { VarVal } from './VarVal'
 import { FeatureVal } from './FeatureVal'
-import { landing, repathInstance } from './Val'
+import { landing, pendingMarkWrapper, repathInstance } from './Val'
 import { walkVals } from '../walk'
 import { integerDigits } from './numkind'
 import { BigIntegerVal } from './BigIntegerVal'
@@ -228,26 +228,9 @@ function placed(v: any): boolean {
 }
 
 
-function pendingMarkWrapper(v: any): boolean {
-  if (true === v.isTypeFunc || true === v.isHideFunc) {
-    return !v.done
-  }
-  if (true === v.isConjunct && Array.isArray(v.peg)) {
-    for (const t of v.peg) {
-      if (pendingMarkWrapper(t)) {
-        return true
-      }
-    }
-  }
-  return false
-}
-
-
-// The child a term of the walk can supply for one path segment, or
-// undefined when it has none. A map or a list answers from its own
-// members; a PENDING type()/hide() answers from its argument's, because
-// the wrapper only marks and its argument is the structure the path
-// names (see the call sites in `find`).
+// The child a term of the walk can supply for one path segment, if any:
+// a map's or a list's own member, or a PENDING type()/hide()'s argument's,
+// as the wrapper only marks and its argument is what the path names.
 function markedChild(v: any, part: any): Val | undefined {
   v = throughWrap(v)
   if (true === v?.isMap || true === v?.isList) {
@@ -1091,6 +1074,5 @@ export {
   landsOnly,
   liftCopy,
   member,
-  pendingMarkWrapper,
   RefVal,
 }

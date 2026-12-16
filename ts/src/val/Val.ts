@@ -638,6 +638,21 @@ function spreadId(cj: any): number {
   return cj._sid ?? (cj._sid = cj.id)
 }
 
+export function pendingMarkWrapper(v: any): boolean {
+  if (true === v.isTypeFunc || true === v.isHideFunc) {
+    return !v.done
+  }
+  if (true === v.isConjunct && Array.isArray(v.peg)) {
+    for (const t of v.peg) {
+      if (pendingMarkWrapper(t)) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+
 function empty(o: any) {
   return (
     (Array.isArray(o) && 0 === o.length)

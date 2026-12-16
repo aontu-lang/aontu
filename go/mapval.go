@@ -338,8 +338,9 @@ func (m *MapVal) Gen(ctx *Ctx) (any, error) {
 		child := placeShared(m.peg[k], at)
 		// Type and hidden values are excluded from generation (a key
 		// whose source was moved away carries the hide mark set by
-		// RefVal.find's hide-found handling).
-		if (child.markedType() || child.markedHide()) && !probing(ctx) {
+		// RefVal.find's hide-found handling), and so is a type() or hide()
+		// still waiting on its argument, as its mark will leave it (ruling 149).
+		if (child.markedType() || child.markedHide() || pendingMarkWrapper(child)) && !probing(ctx) {
 			continue
 		}
 		if m.isAliasKey(k) {

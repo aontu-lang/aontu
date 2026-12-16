@@ -5166,6 +5166,65 @@ mk71	verdict	"xs": [{"n": hide(1), "v": 1}, {"n": 2, "v": 2}], "out": filter($.x
 mk72	verdict	"xs": [{"n": hide(1), "v": 1}, {"n": 2, "v": 2}], "out": filter($.xs, {"n": 1})	{"out": [{"v": 1}]}	{"verdict":"valid"}
 mk73	verdict	"xs": [{"n": hide(1), "v": 1}, {"n": 2, "v": 2}], "out": filter($.xs, {"n": 1})	{"out": [{"v": 1}]}	{"verdict":"incomplete","opts":{"noFill":true}}
 mk74	verdict	"xs": [{"n": hide(1), "v": 1}, {"n": 2, "v": 2}], "out": filter($.xs, {"n": 1})	{"out": [{"v": 1}]}	{"verdict":"valid","opts":{"partial":true}}
+# A member hide() or type() leaves out is left out while its value still
+# waits on a call (ruling 149), in rows pm0 on: a match and a sum, beneath
+# the mark, inside a map, met with a map, with data and as a list's element,
+# beside a member no mark holds, a copy of the member, a call that errs and
+# one the document settles.
+pm0	verdict	"t": hide({"k": integer, "m": match(.k, 1, 2, 3)}), "x": 1	{}	{"verdict":"valid"}
+pm1	verdict	"t": hide({"k": integer, "m": match(.k, 1, 2, 3)}), "x": 1	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+pm2	verdict	"t": hide({"k": integer, "m": match(.k, 1, 2, 3)}), "x": 1	{}	{"verdict":"valid","opts":{"partial":true}}
+pm3	verdict	"t": hide({"k": integer, "m": match(.k, 1, 2, 3)}), "x": 1	{"x": 1}	{"verdict":"valid"}
+pm4	verdict	"t": hide({"k": integer, "m": match(.k, 1, 2, 3)}), "x": 1	{"x": 1}	{"verdict":"valid","opts":{"noFill":true}}
+pm5	verdict	"t": hide({"k": integer, "m": match(.k, 1, 2, 3)}), "x": 1	{"x": 1}	{"verdict":"valid","opts":{"partial":true}}
+pm6	verdict	"t": hide({"k": integer, "m": (.k) + (1)}), "x": 1	{}	{"verdict":"valid"}
+pm7	verdict	"t": hide({"k": integer, "m": (.k) + (1)}), "x": 1	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+pm8	verdict	"t": hide({"k": integer, "m": (.k) + (1)}), "x": 1	{}	{"verdict":"valid","opts":{"partial":true}}
+pm9	verdict	"t": type({"k": integer, "m": match(.k, 1, 2, 3)}), "x": 1	{}	{"verdict":"valid"}
+pm10	verdict	"t": type({"k": integer, "m": match(.k, 1, 2, 3)}), "x": 1	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+pm11	verdict	"t": type({"k": integer, "m": match(.k, 1, 2, 3)}), "x": 1	{}	{"verdict":"valid","opts":{"partial":true}}
+pm12	verdict	"t": hide({"u": {"k": integer, "m": match(.k, 1, 2, 3)}}), "x": 1	{}	{"verdict":"valid"}
+pm13	verdict	"t": hide({"u": {"k": integer, "m": match(.k, 1, 2, 3)}}), "x": 1	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+pm14	verdict	"t": hide({"u": {"k": integer, "m": match(.k, 1, 2, 3)}}), "x": 1	{}	{"verdict":"valid","opts":{"partial":true}}
+pm15	verdict	"t": {"u": hide({"k": integer, "m": match(.k, 1, 2, 3)}), "v": 1}, "x": 1	{}	{"verdict":"valid"}
+pm16	verdict	"t": {"u": hide({"k": integer, "m": match(.k, 1, 2, 3)}), "v": 1}, "x": 1	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+pm17	verdict	"t": {"u": hide({"k": integer, "m": match(.k, 1, 2, 3)}), "v": 1}, "x": 1	{}	{"verdict":"valid","opts":{"partial":true}}
+pm18	verdict	"t": (hide({"k": integer, "m": match(.k, 1, 2, 3)})) & ({"z": 1}), "x": 1	{}	{"verdict":"valid"}
+pm19	verdict	"t": (hide({"k": integer, "m": match(.k, 1, 2, 3)})) & ({"z": 1}), "x": 1	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+pm20	verdict	"t": (hide({"k": integer, "m": match(.k, 1, 2, 3)})) & ({"z": 1}), "x": 1	{}	{"verdict":"valid","opts":{"partial":true}}
+pm21	verdict	"t": hide({"k": 1, "m": match(.k, 1, 2, 3)}), "x": $.t.m	{}	{"verdict":"valid"}
+pm22	verdict	"t": hide({"k": 1, "m": match(.k, 1, 2, 3)}), "x": $.t.m	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+pm23	verdict	"t": hide({"k": 1, "m": match(.k, 1, 2, 3)}), "x": $.t.m	{}	{"verdict":"valid","opts":{"partial":true}}
+pm24	verdict	"t": {"k": integer, "m": match(.k, 1, 2, 3)}, "x": 1	{}	{"verdict":"incomplete"}
+pm25	verdict	"t": {"k": integer, "m": match(.k, 1, 2, 3)}, "x": 1	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+pm26	verdict	"t": {"k": integer, "m": match(.k, 1, 2, 3)}, "x": 1	{}	{"verdict":"valid","opts":{"partial":true}}
+pm27	verdict	"t": hide({"k": integer, "m": match(.k, 1, 2, 3)}), "x": $.t	{}	{"verdict":"incomplete"}
+pm28	verdict	"t": hide({"k": integer, "m": match(.k, 1, 2, 3)}), "x": $.t	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+pm29	verdict	"t": hide({"k": integer, "m": match(.k, 1, 2, 3)}), "x": $.t	{}	{"verdict":"valid","opts":{"partial":true}}
+pm30	verdict	"t": hide({"k": string, "m": upper(.k)}), "x": 1	{}	{"verdict":"error"}
+pm31	verdict	"t": hide({"k": string, "m": upper(.k)}), "x": 1	{}	{"verdict":"error","opts":{"noFill":true}}
+pm32	verdict	"t": hide({"k": string, "m": upper(.k)}), "x": 1	{}	{"verdict":"error","opts":{"partial":true}}
+pm33	verdict	"a": [hide(match($.y, 1, 2, 3))], "y": hide(integer)	{}	{"verdict":"valid"}
+pm34	verdict	"a": [hide(match($.y, 1, 2, 3))], "y": hide(integer)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+pm35	verdict	"a": [hide(match($.y, 1, 2, 3))], "y": hide(integer)	{}	{"verdict":"valid","opts":{"partial":true}}
+pm36	verdict	"a": [hide({"k": integer, "m": match($.y, 1, 2, 3)})], "y": hide(integer)	{}	{"verdict":"valid"}
+pm37	verdict	"a": [hide({"k": integer, "m": match($.y, 1, 2, 3)})], "y": hide(integer)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+pm38	verdict	"a": [hide({"k": integer, "m": match($.y, 1, 2, 3)})], "y": hide(integer)	{}	{"verdict":"valid","opts":{"partial":true}}
+pm39	verdict	"a": [type(match($.y, 1, 2, 3)), 2], "y": hide(integer)	{}	{"verdict":"valid"}
+pm40	verdict	"a": [type(match($.y, 1, 2, 3)), 2], "y": hide(integer)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+pm41	verdict	"a": [type(match($.y, 1, 2, 3)), 2], "y": hide(integer)	{}	{"verdict":"valid","opts":{"partial":true}}
+pm42	verdict	"a": [hide(($.y) + (1))], "y": hide(integer)	{}	{"verdict":"valid"}
+pm43	verdict	"a": [hide(($.y) + (1))], "y": hide(integer)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+pm44	verdict	"a": [hide(($.y) + (1))], "y": hide(integer)	{}	{"verdict":"valid","opts":{"partial":true}}
+pm45	verdict	"a": [hide(match($.y, 1, 2, 3)), 5], "y": hide(integer)	{}	{"verdict":"valid"}
+pm46	verdict	"a": [hide(match($.y, 1, 2, 3)), 5], "y": hide(integer)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+pm47	verdict	"a": [hide(match($.y, 1, 2, 3)), 5], "y": hide(integer)	{}	{"verdict":"valid","opts":{"partial":true}}
+pm48	verdict	"a": [match($.y, 1, 2, 3)], "y": hide(integer)	{}	{"verdict":"incomplete"}
+pm49	verdict	"a": [match($.y, 1, 2, 3)], "y": hide(integer)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+pm50	verdict	"a": [match($.y, 1, 2, 3)], "y": hide(integer)	{}	{"verdict":"valid","opts":{"partial":true}}
+pm51	verdict	"a": [hide(match($.y, 1, 2, 3))], "y": 1	{}	{"verdict":"valid"}
+pm52	verdict	"a": [hide(match($.y, 1, 2, 3))], "y": 1	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+pm53	verdict	"a": [hide(match($.y, 1, 2, 3))], "y": 1	{}	{"verdict":"valid","opts":{"partial":true}}
 # A relative path in the template of pack(d, t, k) follows in rows kp0 on, read
 # where each child lands under the key k answered: a sibling, a climb out of a
 # nested map and to the document, beside key(), in a meet, and under a key every

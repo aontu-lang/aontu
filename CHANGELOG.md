@@ -8,6 +8,28 @@ each change affects.
 
 ## Unreleased
 
+### A marked member still waiting on a call is left out
+
+#1197, ruling 149. Both engines. A member that `hide()` or `type()`
+marks is left out of the output, but one whose value still waited on a
+call that nothing settles, a `match` or a sum on a field the data never
+gives, made the map it stands in `incomplete` (`mapval_no_gen`), and a
+list's marked element the same (`listval_no_gen`). It's now left out,
+as it would be once the call is made and as a kind under a mark always
+was. A member no mark holds still waits, and so does a copy of the
+marked one that the output holds:
+
+| Document | Both engines before | Now, as the definition |
+|---|---|---|
+| `t: hide({k: integer, m: match(.k, 1, 2, 3)})`, `x: 1` | `incomplete` | `valid`, `{"x": 1}` |
+| `t: type({k: integer, m: match(.k, 1, 2, 3)})`, `x: 1` | `incomplete` | `valid`, `{"x": 1}` |
+| `t: hide({k: integer, m: .k + 1})`, `x: 1` | `incomplete` | `valid`, `{"x": 1}` |
+| `a: [hide(match($.y, 1, 2, 3)), 5]`, `y: hide(integer)` | `incomplete` | `valid`, `{"a": [5]}` |
+| `t: {k: integer, m: match(.k, 1, 2, 3)}`, `x: 1` | `incomplete` | the same |
+| `t: hide({k: integer, m: match(.k, 1, 2, 3)})`, `x: $.t` | `incomplete` | the same |
+
+Rows: eighteen cases in `test/spec/def-path.tsv`, from `pm0` on.
+
 ### A list's template that is a path naming nothing is the schema's error
 
 **Breaking.** #1220, ruling 148, and the list clause of ruling 146

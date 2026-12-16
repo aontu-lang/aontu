@@ -16,7 +16,7 @@ import {
 import { makeNilErr } from '../err'
 import { codeClass } from '../hints'
 import { parseNilIn } from '../walk'
-import { empty, repathInstance } from './Val'
+import { empty, pendingMarkWrapper, repathInstance } from './Val'
 import { towardMember } from './admission'
 
 import { Val } from './Val'
@@ -144,7 +144,7 @@ abstract class BagVal extends FeatureVal {
         repathInstance(child, at)
       }
 
-      if ((child.mark.type || child.mark.hide) && true !== ctx?.probe) {
+      if ((child.mark.type || child.mark.hide || pendingMarkWrapper(child)) && true !== ctx?.probe) {
         continue
       }
 

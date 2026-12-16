@@ -8,7 +8,6 @@ exports.landedAt = landedAt;
 exports.landsOnly = landsOnly;
 exports.liftCopy = liftCopy;
 exports.member = member;
-exports.pendingMarkWrapper = pendingMarkWrapper;
 const utility_1 = require("../utility");
 const type_1 = require("../type");
 const aliasname_1 = require("../aliasname");
@@ -181,24 +180,9 @@ function placed(v) {
         null != peg && 'object' === typeof peg ? Object.values(peg) : [];
     return kids.some((k) => placed(k)) || placed(v.spread?.cj);
 }
-function pendingMarkWrapper(v) {
-    if (true === v.isTypeFunc || true === v.isHideFunc) {
-        return !v.done;
-    }
-    if (true === v.isConjunct && Array.isArray(v.peg)) {
-        for (const t of v.peg) {
-            if (pendingMarkWrapper(t)) {
-                return true;
-            }
-        }
-    }
-    return false;
-}
-// The child a term of the walk can supply for one path segment, or
-// undefined when it has none. A map or a list answers from its own
-// members; a PENDING type()/hide() answers from its argument's, because
-// the wrapper only marks and its argument is the structure the path
-// names (see the call sites in `find`).
+// The child a term of the walk can supply for one path segment, if any:
+// a map's or a list's own member, or a PENDING type()/hide()'s argument's,
+// as the wrapper only marks and its argument is what the path names.
 function markedChild(v, part) {
     v = (0, RecurseVal_1.throughWrap)(v);
     if (true === v?.isMap || true === v?.isList) {
@@ -557,7 +541,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                         node = member(node.peg[0], part);
                     }
                     else if (true === node.isConjunct && undefined !== this.aliasKey
-                        && Array.isArray(node.peg) && !pendingMarkWrapper(node)) {
+                        && Array.isArray(node.peg) && !(0, Val_1.pendingMarkWrapper)(node)) {
                         const decl = (0, RecurseVal_1.declaration)(node, part);
                         if (undefined === decl) {
                             break;
@@ -566,7 +550,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     }
                     else if (true === node.isConjunct
                         && Array.isArray(node.peg)
-                        && pendingMarkWrapper(node)) {
+                        && (0, Val_1.pendingMarkWrapper)(node)) {
                         const kids = [];
                         for (const term of node.peg) {
                             const kid = markedChild(term, part);
@@ -670,7 +654,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     out = (0, err_1.makeNilErr)(ctx, 'path_cycle', this);
                 }
                 else if (null != out && !snap && true === ctx.argsnap &&
-                    (!out.done || (!this.mark._hide_found && pendingMarkWrapper(out)))) {
+                    (!out.done || (!this.mark._hide_found && (0, Val_1.pendingMarkWrapper)(out)))) {
                     out = undefined;
                 }
                 else if (null != out && !snap && (0, RecurseVal_1.containsRecurseOf)(out, this.peg, 0, ctx.root, new Set(), this.template)) {
@@ -681,7 +665,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                 }
                 // A hide() or type() still to settle is waited for, unless it reached back here above.
                 else if (null != out && !snap && !this.mark._hide_found &&
-                    pendingMarkWrapper(out)) {
+                    (0, Val_1.pendingMarkWrapper)(out)) {
                     this.waits = true;
                     out = undefined;
                 }

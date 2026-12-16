@@ -55,7 +55,8 @@ func (l *ListVal) Gen(ctx *Ctx) (any, error) {
 	for i, e := range l.peg {
 		at := append(cp(l.path), itoa(i))
 		e = placeShared(e, at)
-		if (e.markedType() || e.markedHide()) && !probing(ctx) {
+		// A type() or hide() still waiting on its argument is left out, as its mark will leave it (ruling 149).
+		if (e.markedType() || e.markedHide() || pendingMarkWrapper(e)) && !probing(ctx) {
 			continue
 		}
 		if stalled {
