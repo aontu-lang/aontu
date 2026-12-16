@@ -247,7 +247,9 @@ call-unknown-in-filter-vets	verdict	old: filter($.xs, length(3))	{"xs": ["abc"]}
 # refused as the document is read, before the arguments are counted, so
 # which built-in is called does not matter: `invalid-arg` at the call,
 # wherever the call stands, an unknown name still `unknown_function`.
-# `upper(&: "a")` is a call on one map, which upper refuses for its kind.
+# `upper(&: "a")` is a call on one map, which upper refuses for its kind,
+# and so is a spread among pairs that open the arguments; after a value,
+# pairs and a spread read as a list of arguments, so the spread is one.
 call-spread-arg	errc	x: upper(a, &: string)	invalid-arg
 call-spread-arg-path	err	x: upper(a, &: string)	at path $.x\n
 call-spread-arg-frame	err	x: upper(a, &: string)	--> <no-file>:1:4
@@ -263,6 +265,8 @@ call-spread-arg-under-maybe	errc	x: maybe(upper("a", &: 1))	invalid-arg
 call-spread-arg-unused-declaration	errc	%t = upper("a", &: 1)\nk: 1	invalid-arg
 call-spread-arg-least-by-path	err	b: upper("a", &: 1)\na: nosuch(1)	Cannot resolve value at path $.a\n
 call-spread-alone-is-a-map	errc	x: upper(&: "a")	func_arg
+call-spread-among-pairs-is-a-map	err	x: upper(a: "b", &: "c")	at path $.x.a\n
+call-spread-after-a-pair	errc	x: upper("a", b: 1, &: 2)	invalid-arg
 call-spread-arg-vets	verdict	x: upper("a", &: 1)	{"x": "A"}	{"verdict":"error"}
 func-group-single-term	gen	a:(1+2)	{"a":3}
 func-group-scalar	gen	a:(1)	{"a":1}

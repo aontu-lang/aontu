@@ -99,10 +99,10 @@ spread-value-kept	gens	x:{q:1}&:{r:2}	{"x":{"q":1,"r":2}}
 spread-root-kept	gens	x:{a:{}} &:{k:1}	{"x":{"a":{},"k":1}}
 # AN ELIDED VALUE IS REFUSED WHEREVER IT IS WRITTEN, in a value nothing
 # generates as well (ruling 147): a typed or hidden value, a template no
-# member takes, a disjunction's branch not taken, a trial's schema or a
-# generator's template. It stands at its own path, a template's members
-# under `&` and a call's arguments where the call does, framed where its
-# value was due; of several, the least by path.
+# member takes, a disjunction's branch or a match's result not taken, a
+# trial's schema or a generator's template. It stands at its own path, a
+# template's members under `&` and a call's arguments where the call
+# does, framed where its value was due; of several, the least by path.
 elided-unreached-type	errc	t: type({x:})	elided_value
 elided-unreached-type-path	err	t: type({x:})	at path $.t.x\n
 elided-unreached-type-frame	err	t: type({x:})	--> <no-file>:1:12
@@ -130,5 +130,9 @@ elided-unreached-generator-path	err	a: each([], {x:})	at path $.a.x\n
 elided-unreached-filter-path	err	a: filter([], {x:})	at path $.a.x\n
 elided-unreached-trial	errc	a: 1 & nof(0, {x:})	elided_value
 elided-unreached-trial-path	err	a: 1 & nof(0, {x:})	at path $.a.x\n
+elided-unreached-when-path	err	a: 1 & when(true, {x:}, 1)	at path $.a.x\n
+elided-unreached-match	errc	a: match(1, 2, {x:}, 3)	elided_value
+elided-unreached-match-path	err	a: match(1, 2, {x:}, 3)	at path $.a.x\n
+elided-unreached-match-frame	err	a: match(1, 2, {x:}, 3)	--> <no-file>:1:19
 elided-unreached-least-path	err	b: {&: {y:}}, a: *1 | {x:}	at path $.a.x\n
 elided-unreached-generated-first	err	t: {&: {x:}}, a: {b:}	at path $.a.b\n
