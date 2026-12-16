@@ -8,6 +8,36 @@ each change affects.
 
 ## Unreleased
 
+### A spread that is a path or a name reads at one place
+
+**Breaking.** #1195, ruling 146. Both engines. A spread written as a
+path or a name, `&: $.t`, `&: .t` or `&: %T`, reads its target once,
+beside its bag's members. The definition holds such a spread to what the
+settled document holds wherever it's written, as it holds any path, in a
+`match` result not taken too, refuses a name no declaration makes
+wherever it's written, and reads a spread that reads its own bag's
+member as a cycle. Both engines now do the same:
+
+| Document | Data | Both engines before | Now, as the definition |
+|---|---|---|---|
+| `x: match(1, 2, {&: $.zz}, 3)` | none | `valid` | error |
+| `x: match(1, 2, {&: %Nope}, 3)` | none | `valid` | error |
+| `x: match(1, 2, {&: .b}, 3)` | none | `valid` | error |
+| `x: match(1, 2, [&: $.zz], 3)` | none | `valid` | error |
+| `x: {&: {v: %Nope}}` | none | `valid` | error |
+| `x: {&: .b, b: 1}` | none | `incomplete` | error, `path_cycle` |
+| `v: emit([1], {"match": any, "body": [{&: .missing}]})` | `{"v": [{}]}` | `valid` | error |
+| `x: match(1, 2, emit([1], {"match": any, "body": [{"a": .q}]}), 3)` | none | error | `valid` |
+
+A relative path an `emit`'s body writes is a field of the node, and one
+the body writes as a spread stays as written, and names no place. So
+a piece that reads one is an error, as the seventh row shows, and a
+`match` result in a body that isn't taken holds nothing of it. An
+`emit`'s table, like a generator's template, holds only its absolute
+paths to what the document holds in a result not taken, as the last row
+shows. Rows: the cases in `test/spec/def-path.tsv` from `bs0` and `bt0`
+on.
+
 ### A path into a `+` that waits is the schema's error
 
 **Breaking.** #1204, ruling 147. Both engines. A `+` over two maps makes

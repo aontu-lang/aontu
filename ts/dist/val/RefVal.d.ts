@@ -23,6 +23,7 @@ declare class RefVal extends FeatureVal {
     global: boolean;
     froot: string[] | undefined;
     fdepth: number;
+    unbound: boolean;
     constructor(spec: {
         peg: any[];
         absolute?: boolean;

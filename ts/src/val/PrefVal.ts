@@ -57,8 +57,8 @@ function strayRef(v: Val, which: (ref: any, at: any[]) => boolean, at?: any[]): 
 }
 
 
-// The paths of a term nothing evaluates that still have to name something: none at the top of maybe(), a rider's
-// value there but no default's, none in a filter's condition, and no relative one in a generator's or a link's template.
+// The paths of a term nothing evaluates that still have to name something: none at the top of maybe(), a rider's value
+// there but no default's, none in a filter's condition, and no relative one in a generator's, emit's or link's template.
 function strictRefs(v: Val, found: (ref: any, at: any[]) => void, base?: [number, any[]], top?: boolean,
   tmpl?: boolean, waits?: (match: any, tmpl?: boolean) => void): void {
   const n: any = prefInnerPeg(v)
@@ -82,13 +82,16 @@ function strictRefs(v: Val, found: (ref: any, at: any[]) => void, base?: [number
     waits(n, tmpl)
   }
   else if (true === n.isBag || true === n.isOp || true === n.isFunc) {
-    const gen = true === n.isEachFunc || true === n.isPackFunc
+    const gen = true === n.isEachFunc || true === n.isPackFunc || true === n.isEmitFunc
     // path() takes the spelling of a path handed to it, and reads nothing there.
     const read = ([, kid]: [string, any]): boolean => true !== n.isPathFunc || true !== kid.isRef
     // A declaration stands at no place, so no match in it waits there.
     Object.entries(n.peg).filter(read).forEach(([k, kid]: [string, any], i: number) =>
       strictRefs(kid, found, base, false, tmpl || (gen && 0 < i) || true === n.isRelateFunc,
         true === n.aliasKeys?.includes(k) ? undefined : waits))
+    if (true === n.spread?.cj?.isRef) {
+      strictRefs(n.spread.cj, found, base, false, tmpl, waits)
+    }
   }
   else {
     // A check's arguments stand where the check does, whatever position its list of them gave each.

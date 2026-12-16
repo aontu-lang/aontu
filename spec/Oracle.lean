@@ -65,6 +65,7 @@ import Oracle.RootAddrs
 import Oracle.RootPaths
 import Oracle.ScalarTypes
 import Oracle.PlusPaths
+import Oracle.BareSpreads
 
 /-!
 # The oracle
@@ -640,6 +641,7 @@ def main (args : List String) : IO UInt32 := do
     pathRows "pf" prefCases
     pathRows "pc" callPathCases
     plusPathRows
+    bareSpreadRows
     pathRows "dp" dataPathCases
     pathRows "mv" (moveCases ++ moveReadCases ++ moveListCases)
     pathRows "rn" roundCases

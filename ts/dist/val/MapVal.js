@@ -36,6 +36,7 @@ function snapshotRefSpread(cj, ctx) {
         // snap mode: the pending-mark-wrapper defer in find must not
         // apply here — the snapshot WANTS the pre-resolution structure.
         let tgt = cj.find(ctx, true);
+        (0, Val_1.spreadWaits)(ctx, cj, undefined === tgt);
         // A ref to a type() resolves to its inner template — snapshot that,
         // so a type-wrapped ref behaves like a plain-map ref spread.
         if (tgt && tgt.isTypeFunc)

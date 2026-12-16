@@ -669,6 +669,10 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 	schemaVal := unifyRoot(schemaParsed, schemaCtx)
 	schemaCtx.root = schemaVal
 	held := nilWithin(schemaVal)
+	// A name no declaration makes is refused wherever it's written, as generation refuses it (ruling 146).
+	if 0 == len(schemaCtx.err) && nil == held {
+		_ = aliasErrors(schemaCtx, schemaVal)
+	}
 	if 0 < len(schemaCtx.err) || schemaVal.Nil() || nil != held {
 		failure, _ := schemaVal.(*NilVal)
 		if nil != held {

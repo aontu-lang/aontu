@@ -29,6 +29,7 @@ const admit_1 = require("./admit");
 const admission_1 = require("./val/admission");
 const genwrite_1 = require("./val/genwrite");
 const relation_1 = require("./relation");
+const alias_1 = require("./alias");
 const keyorder_1 = require("./keyorder");
 const sourcemap_1 = require("./sourcemap");
 const lang_1 = require("./lang");
@@ -513,6 +514,10 @@ function vet(schemaSrc, dataSrc, opts) {
     const schemaCtx = aontu.ctx({ collect: true });
     const schemaVal = aontu.unify(schemaSrc, schemaOpts, schemaCtx);
     const held = nilWithin(schemaVal);
+    // A name no declaration makes is refused wherever it's written, as generation refuses it (ruling 146).
+    if (0 === schemaCtx.err.length && undefined === held) {
+        (0, alias_1.aliasErrors)(schemaCtx, schemaVal);
+    }
     if (0 < schemaCtx.err.length || true === schemaVal?.isNil || undefined !== held) {
         const failure = 0 < schemaCtx.err.length ? schemaCtx.err[0] :
             true === schemaVal?.isNil ? schemaVal : held;
