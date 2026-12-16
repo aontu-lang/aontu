@@ -11,6 +11,7 @@ import {
 } from '../ctx'
 
 import { canonRiders } from '../utility'
+import { riderText } from '../rider'
 import { cmpCodePoint } from '../keyorder'
 
 import { FeatureVal } from './FeatureVal'
@@ -43,11 +44,32 @@ abstract class JunctionVal extends FeatureVal {
     return out
   }
 
-  get canon() {
+  // A chain nests a junction per member: texts are made innermost first.
+  get canon(): string {
+    const text = new Map<Val, string>()
+    const stack: JunctionVal[] = [this]
+    while (0 < stack.length) {
+      const v = stack[stack.length - 1]
+      const inner = (v.peg as Val[]).filter((c) => c.isJunction && !text.has(c))
+      if (0 < inner.length) {
+        stack.push(...(inner as JunctionVal[]))
+        continue
+      }
+      stack.pop()
+      text.set(v, v.junctionText(text))
+    }
+    return text.get(this)!
+  }
+
+  junctionText(text: Map<Val, string>): string {
     // A pending link beside a template has no text of its own.
-    const parts = (this.peg as Val[]).map((v: Val): [number, string] =>
-      [v.cjo, (v as any).isJunction && Array.isArray(v.peg) && 1 < v.peg.length ?
-        '(' + canonRiders(v) + ')' : canonRiders(v)]).filter((p) => '' !== p[1])
+    const parts = (this.peg as Val[]).map((v: Val): [number, string] => {
+      if (!v.isJunction) {
+        return [v.cjo, canonRiders(v)]
+      }
+      const s = riderText(text.get(v)!, v)
+      return [v.cjo, Array.isArray(v.peg) && 1 < v.peg.length ? '(' + s + ')' : s]
+    }).filter((p) => '' !== p[1])
     // A meet is one value whatever order its terms were met in, so terms
     // of one rank are written in code-point order.
     if ('&' === this.getJunctionSymbol()) {

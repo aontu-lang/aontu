@@ -114,6 +114,14 @@ function aonFiles(dir, out = []) {
                 }],
         });
     });
+    (0, node_test_1.test)('format-keeps-a-long-flat-chain', () => {
+        for (const op of [' & ', '|']) {
+            const chain = 'a: ' + Array(1300).fill('1').join(op) + '\n';
+            const r = (0, aontu_1.format)(chain);
+            Assert.equal(r.verdict, 'formatted');
+            Assert.equal(r.text, chain);
+        }
+    });
     (0, node_test_1.test)('format-refuses-its-own-defect', () => {
         const r = (0, aontu_1.format)('a: {b: 1}\n', undefined, { same: () => false });
         Assert.equal(r.verdict, 'error');
@@ -157,6 +165,13 @@ function aonFiles(dir, out = []) {
                 '  c: {\n    ' + V + ': 1\n    d: 2\n  }\n',
                 '  c: ' + V + ': 1\n  c: d: 2\n',
             ]]);
+        // The spelling before keeps the comma an open value needs.
+        seen.length = 0;
+        const open = (0, aontu_1.format)('s: b: 2\ns: a:,\nc: 1\n', undefined, {
+            meet: (before, after) => (seen.push([before, after]), false),
+        });
+        Assert.equal(open.text, 's: b: 2\ns: a:,\n\nc: 1\n');
+        Assert.deepEqual(seen, [['s: b: 2\ns: a:,\n', 's: { b:2 a: }\n']]);
         const repro = Fs.readFileSync(Path.join(repoRoot(), 'use-cases', 'repros', 'key-func', 'spread-key-through-deep-ref.aontu'), 'utf8');
         const taken = (0, aontu_1.format)(repro);
         Assert.ok(taken.text.includes('a: b: { c:d:e:$.a.b.f f: { &: { n:key() } x: {} } }\n'), taken.text);

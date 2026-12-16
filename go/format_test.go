@@ -83,6 +83,15 @@ func TestFormatRefusesParenthesesPastTheDepthBudget(t *testing.T) {
 	}
 }
 
+func TestFormatKeepsALongFlatChain(t *testing.T) {
+	for _, op := range []string{" & ", "|"} {
+		chain := "a: " + strings.Repeat("1"+op, 1299) + "1\n"
+		if r := New().Format(chain); "formatted" != r.Verdict || chain != r.Text {
+			t.Fatalf("%q: %s", op, r.Verdict)
+		}
+	}
+}
+
 func TestFormatRefusesItsOwnDefect(t *testing.T) {
 	orig := formatSame
 	defer func() { formatSame = orig }()
@@ -171,6 +180,14 @@ func TestFormatKeepsTheSpellingTheEngineRefuses(t *testing.T) {
 	if 1 != len(seen) || "  c: {\n    "+V+": 1\n    d: 2\n  }\n" != seen[0][0] ||
 		"  c: "+V+": 1\n  c: d: 2\n" != seen[0][1] {
 		t.Fatalf("inner seen: %q", seen)
+	}
+
+	// The spelling before keeps the comma an open value needs.
+	seen = nil
+	open := New().Format("s: b: 2\ns: a:,\nc: 1\n")
+	if "s: b: 2\ns: a:,\n\nc: 1\n" != open.Text || 1 != len(seen) ||
+		"s: b: 2\ns: a:,\n" != seen[0][0] || "s: { b:2 a: }\n" != seen[0][1] {
+		t.Fatalf("open: %q %q", open.Text, seen)
 	}
 
 	// The real check: the meet, and the kinds of failure, not their

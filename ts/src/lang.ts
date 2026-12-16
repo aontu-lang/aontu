@@ -1075,18 +1075,37 @@ help isolate the syntax error.`,
     return { row, col, src, len }
   }
 
+  // The leaves of terms in order, `step` giving a term's own or undefined
+  // for a leaf: a loop, as each `&` walks the chain so far.
+  const walkTerms = (peg: any[], step: (t: any) => any[] | undefined): any[] => {
+    const out: any[] = []
+    const stack = peg.slice().reverse()
+    while (0 < stack.length) {
+      const t = stack.pop()
+      const inner = step(t)
+      if (undefined === inner) {
+        out.push(t)
+        continue
+      }
+      for (let k = inner.length - 1; 0 <= k; k--) {
+        stack.push(inner[k])
+      }
+    }
+    return out
+  }
+
   // The terms one written `&` chain holds, through its own steps and
   // no parenthesis.
-  const chainTerms = (t: any): any[] =>
-    true === t?.isConjunct && true === t.written ? t.peg.flatMap(chainTerms) : [t]
+  const chainTerms = (peg: any[]): any[] => walkTerms(peg, (t: any) =>
+    true === t?.isConjunct && true === t.written ? t.peg : undefined)
 
   // The operands one `&` chain writes, a parenthesised chain read through; an include's are its file's.
-  const operands = (ctx: JsonicContext) => (t: any): any[] =>
+  const operands = (peg: any[], ctx: JsonicContext): any[] => walkTerms(peg, (t: any) =>
     true === t?.isVal && writtenElsewhere(t, ctx) ? [] :
-      true === t?.isConjunct && true === t.infix ? t.peg.flatMap(operands(ctx)) : [t]
+      true === t?.isConjunct && true === t.infix ? t.peg : undefined)
 
   const sealClash = (peg: any[], ctx: JsonicContext): any[] | undefined => {
-    const ops = peg.flatMap(operands(ctx))
+    const ops = operands(peg, ctx)
     const lifts = ops.find((t) => true === t?.isOpenFunc && 0 === t.peg.length)
     const seals = ops.find((t) => true === t?.isCloseFunc)
     return undefined === lifts || undefined === seals ? undefined : [lifts, seals]
@@ -1114,7 +1133,7 @@ help isolate the syntax error.`,
   let opmap: any = {
     'conjunct-infix': (r: Rule, ctx: JsonicContext, _op: Op, terms: any) => {
       let peg = dropUnfilled(terms)
-      const chain = peg.flatMap(chainTerms)
+      const chain = chainTerms(peg)
       const read = foldEmpty(r, ctx, chain)
       if (read !== chain) {
         if (1 === read.length) {
