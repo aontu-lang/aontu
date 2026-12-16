@@ -72,9 +72,9 @@ file operand read by its extension is done; the pins, the output flag,
    *null* and a `path(...)` value *path*, where TypeScript said
    *scalar*. Whether those two words stay is open.
 5. **Whether to file findings 1 to 21, 33 to 36, 46 to 48 and 91
-   below**, 22 to 32, 37 to 59, 63 to 86, 89 and 90 being ruled, 61,
-   62, 87 and 88 fixed, 60 and 85 being fixed, and 92 the package
-   system's; and the questions in the last section, each settled
+   below**, 22 to 32, 37 to 59, 63 to 86, 89, 90, 94 and 95 being
+   ruled, 93 for a ruling, 61, 62, 87 and 88 fixed, 60 and 85 being
+   fixed, and 92 the package system's; and the questions in the last section, each settled
    conservatively in the building and each the maintainer's to change.
 6. **A release of 0.77.0**, so that the package system's Worker can pin
    an engine that reads a package's own extension lists.
@@ -686,16 +686,34 @@ Each was found on the way to something else, and none is in an issue.
    mint refuses such a package file. Found by the package system's
    change for ruling 145. Being fixed under ruling 147: the acquisition
    refuses it as lists that disagree.
-91. **The JSON Schema export writes `items: {}` for a list whose
-   template is a path**, so the package system's `Manifest.json`
-   carries no pattern for an extension. Found by the package system's
-   change for ruling 145. To file.
+91. **The package system's `Manifest.json` carries no pattern for an
+   extension**: its export of `length(min(1)) & [&: $.T.Extension]`
+   writes `items: {}`. Both engines here export a plain path template
+   as a `$ref`, so the case is that form under the package system's
+   pinned engine. Found by the package system's change for ruling 145.
+   To check, then file.
 92. **Three items for the package system**, recorded in its pull
    request: its step 19 reads a file admitted as bytes as text; the
    client text for acquire and sync in `aontu-lang/mod` does not name
    the lists yet; and its Worker pins an engine release that does not
    read the lists, so a file only the lists admit waits on the release
    of 0.77.0.
+93. **Module resolution under a confinement root reads above the
+   root.** The walk for a project's root climbs to the filesystem
+   root in both engines, so an alias declared only in a `pkg.aontu`
+   above the root resolves, a lockfile above it is checked, and a
+   module vendored only above it is read and then denied, where the
+   trust contract says package resolution never runs under a root.
+   Both engines agree at every step. Found fixing the review of #1252.
+   For a ruling.
+94. **`view poset` prints `aontu: nothing to draw` on stderr while it
+   draws a poset**, the same bytes in both engines. Found fixing the
+   review of #1252. Fixed under ruling 147.
+95. **The two libraries part on an entry path that does not exist**:
+   TypeScript's `generate` throws an unexpected `ENOENT` where Go's
+   reads the includes beside it. The command line never meets it; a
+   host naming an unsaved buffer would. Found fixing the review of
+   #1252. Fixed under ruling 147, as Go answers.
 
 ## The language server, for what follows
 
