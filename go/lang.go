@@ -688,7 +688,7 @@ func elemSpread(r *jsonic.Rule, ctx *jsonic.Context) {
 	}
 	list, ok := r.Node.([]any)
 	// jsonic appends a null value as an element, and an absent one not at all.
-	if ok && isElidedNode(r.Child.Node) {
+	if ok && nil != r.Child && isElidedNode(r.Child.Node) {
 		ls := &listSpread{due: &elidedDue{tkn: r.Child.O0}}
 		if jsonic.IsUndefined(r.Child.Node) {
 			r.Node = append(list, ls)
