@@ -262,10 +262,12 @@ operand, and a refusal with no place in its file, such as a denied
 include, names none. A deprecation in an included file is still
 published at its place in that file read as a place in the document,
 which `docs/lsp.md` lists among its limitations. In Go only, the same
-holds for a refused or reserved key, an unbound hole, an alias below
-the top level, an unknown variable that starts a path and an argument
-of `export`, which the Go engine reports without the file that writes
-them. The CLI's and `vet`'s frames do not change. No shared row file
+holds for an unbound hole, an alias below the top level, an unknown
+variable that starts a path and an argument of `export`, which the Go
+engine reports without the file that writes them. A refused or reserved
+key in an included file stands at the include in both servers, since Go
+now frames it in that file. The CLI's and `vet`'s frames do not change
+here. No shared row file
 holds a server's diagnostics, so the twin tests
 `refusal-in-an-include-stands-at-the-include` in `ts/test/lsp.test.ts`
 and `TestDiagnosticsRefusalInAnIncludeStandsAtTheInclude` in
