@@ -72,8 +72,8 @@ file operand read by its extension is done; the pins, the output flag,
    *null* and a `path(...)` value *path*, where TypeScript said
    *scalar*. Whether those two words stay is open.
 5. **Whether to file findings 1 to 21, 33 to 36 and 46 to 48 below**,
-   22 to 32, 37 to 59 and 63 to 86 being ruled and 60 to 62 and 87
-   to 88 fixed, and the questions in the last section, each settled
+   22 to 32, 37 to 59 and 63 to 86 being ruled, 61, 62, 87 and 88
+   fixed, and 60 and 85 being fixed, and the questions in the last section, each settled
    conservatively in the building and each the maintainer's to change.
 
 ## Found and not filed
@@ -555,8 +555,8 @@ Each was found on the way to something else, and none is in an issue.
    ruling 144.
 60. **`docs/test-coverage.md` heads its Go list "129 marked sites"**,
    where its own command counts 135, before BT3 and after it. Found
-   building BT3. Fixed in #PR22#, with the table of shared rows
-   (finding 85).
+   building BT3. To be fixed with finding 85, by generating the
+   page's counts so that they cannot go stale.
 61. **Four writers of the definition's oracle print an expected JSON
    cell without doubling a backslash**, in `spec/Oracle/Gen.lean` and
    `spec/Oracle/Custom.lean`. None of their rows holds one yet; the
@@ -655,8 +655,9 @@ Each was found on the way to something else, and none is in an issue.
    formats it and TypeScript evaluates it. Found restoring the coverage gate.
    Fixed under ruling 147.
 85. **`docs/test-coverage.md`'s table of shared rows is stale**: 121
-   files where the tree holds 170. Found restoring the coverage gate.
-   Fixed in #PR22#.
+   files where the tree holds 170, and the counts in each of its
+   tables have drifted. Found restoring the coverage gate. To be fixed
+   with finding 60.
 86. **`aontu fmt` refuses as `max_depth` a document nested in 1000
    parentheses that both engines evaluate**, since the formatter
    counts a parenthesis as a level and the parse does not. It stays,
@@ -1286,7 +1287,7 @@ engines, follow in #1242; ruling 134 in both language servers,
 findings 38 to 45 by ruling 139, BT3 with rulings 138 and 140, the
 definitions of ST4 to ST6 and the coverage gate restored, in #1252;
 and rulings 141 to 143, which fix findings 49 and 54 to 58, with
-findings 60 to 62, in #PR22#. Next: rulings 144, 145 and 147, which
+findings 61 and 62, in #PR22#. Next: rulings 144, 145 and 147, which
 fix findings 59 and 63 to 86 and give the package system's types the
 two lists. CG3 and CG5 go once the maintainer supplies
 the scope and the access; the pins, and the input and output tasks after them, once the parser is
