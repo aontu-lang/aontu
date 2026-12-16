@@ -93,9 +93,10 @@ evaluating process. `--text-ext` widens only the text set, and
 `--bytes-ext` names extensions read as bytes, which chooses no parser
 either; a package's `pkg.aontu` names the same two sets for its own
 includes, and none of them can reach `.js`. Neither a text include nor
-a bytes include is bounded in size: each reads the whole file, and a
-bytes include has no grammar, so the step bound of a `bytes()` call
-does not apply to it. The TypeScript package leg follows the same
+a bytes include is bounded in size: each reads the whole file. A
+`bytes()` call is not bounded either: it decodes its text directly, in
+time linear in the text's length, so the canonical text of a bytes
+include reads back. The TypeScript package leg follows the same
 rule: a package whose entry point is JavaScript does not resolve.
 
 `options.fs` still does not confine: it feeds source text for parsing
@@ -123,7 +124,7 @@ Every evaluation halts within deterministic budgets counted in
 | `trials`   | admission trials, once for each position, trial schema and value | 100000 (`ctx.budget.trials`, `ts/src/ctx.ts`; `trialBudget`, `go/admit.go`). A repeated trial reads its first verdict and is not counted again. Shared: both engines report `trial_budget` past it, and `test/spec/budget.tsv` pins the boundary from both sides. |
 | `range`    | members that `range()` makes, once for each place and count | 100000 (`ctx.budget.range`, `ts/src/ctx.ts`; `budgetRange`, `go/ctx.go`, defaulting to `trialBudget`, `go/admit.go`). A call read again at its place counts once. Shared: both engines report `range_budget` past it, and `test/spec/budget.tsv` pins the boundary from both sides. |
 | `alias`    | nodes a document's aliases expand to, counted before evaluation | 1000000 (`ctx.budget.alias`, `ts/src/ctx.ts`, read in `aliasBudget`, `ts/src/alias.ts`; `maxAliasNodes`, `go/alias.go`). Shared: both engines refuse a document whose aliases expand past it with `alias_budget`, before anything evaluates, and `test/spec/budget.tsv` holds a document either side of it. |
-| `format`   | steps the format reader takes over one string, for `format()` and for a scalar type's call such as `semver()`, which reads its text the same way | 1000000 (`FORMAT_STEP_MAX`, `ts/src/formatgrammar.ts`; `formatStepMax`, `go/formatgrammar.go`), which no trust option raises. Both engines refuse a string the reader hasn't read to its end within it rather than admit it: `parse_failed` from `format()` and `scalar_text` from the call. `ts/test/formatgrammar.test.ts` and `go/formatgrammar_test.go` hold the boundary. |
+| `format`   | steps the format reader takes over one string, for `format()` and for a scalar type's call such as `semver()`, which reads its text the same way | 1000000 (`FORMAT_STEP_MAX`, `ts/src/formatgrammar.ts`; `formatStepMax`, `go/formatgrammar.go`), which no trust option raises. Both engines refuse a string the reader hasn't read to its end within it rather than admit it: `parse_failed` from `format()` and `scalar_text` from the call. `ts/test/formatgrammar.test.ts` and `go/formatgrammar_test.go` hold the boundary. `bytes()` takes no steps of the reader: it decodes its text directly, so the text's own length bounds the work, and both engines read a text of any length. |
 
 (The shared 1000 sits above every real document and below both hosts'
 stack limits, so the budget, not the host, decides the verdict.)

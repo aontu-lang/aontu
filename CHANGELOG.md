@@ -8,6 +8,24 @@ each change affects.
 
 ## Unreleased
 
+### `bytes()` reads a text of any length
+
+By ruling 144 of the language refinement plan, in both ports.
+`bytes()` read base64, base64url and hex through the format reader,
+under its step bound of a million steps, so a valid text past about
+210,000 base64 characters, or 500,000 hex digits, was refused as
+`scalar_text`. So was the canonical text of a bytes include of a file
+past about 157,000 bytes, read back. The call decodes its text
+directly, with no step bound, in time linear in the text's length, and
+the canonical text of every value reads back. It admits exactly the
+texts the grammar of each encoding admits, and a refusal keeps its
+code, message and frame, but a long text is refused for what is wrong
+with it, such as `character 400001, %x21, is not admitted.`, where the
+step bound refused it first. Rows: `long-*` of `test/spec/bytes.tsv`,
+replacing `largest-value-read`, `past-the-step-bound` and
+`past-the-step-bound-message`, and `load-pkg-bytes-large-reads-back`
+of `test/spec/file.tsv`.
+
 ### Includes of a value that is no map, and lists without brackets, answer alike
 
 By ruling 143 of the language refinement plan, in both ports. A list
