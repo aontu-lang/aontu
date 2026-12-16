@@ -160,12 +160,14 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
         return ready && true === ctx.settle;
     }
     // A fold that waits keeps the arguments it was written with: a copy of
-    // it moves, and a driven bag would carry its relative reads along.
+    // it moves, and a driven bag would carry its relative reads along. A
+    // refusal they raised is kept instead, or each pass would raise it again.
     foldReady(ctx, count) {
         const written = this.peg;
+        const raised = ctx.err.length;
         this.peg = written.map((a) => a.clone(ctx, { dup: true }));
         const ready = this.stagedReady(ctx, count);
-        if (!ready) {
+        if (!ready && (raised === ctx.err.length || true === ctx._trialMode)) {
             this.peg = written;
         }
         return ready;
@@ -174,6 +176,10 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
         const out = super.clone(ctx, spec);
         if (true === spec?.dup && Array.isArray(this.peg)) {
             out.peg = this.peg.map((a) => a.clone(ctx, { dup: true }));
+        }
+        // A fold that keeps a refusal is framed as written, pass after pass.
+        if (this.folds) {
+            out.written = this.written;
         }
         return out;
     }
