@@ -345,7 +345,7 @@ went otherwise than recommended. All five are built.
 
 Building rulings 122 to 134 left thirteen questions. Each was ruled on
 2026-12-10 as recommended, and each is in the plan's §7 as rulings 139
-to 151. Ruling 150 is built; the other twelve wait.
+to 151. Rulings 150 and 151 are built; the other eleven wait.
 
 | Question | Ruled | Who moves |
 |---|---|---|
@@ -361,7 +361,7 @@ to 151. Ruling 150 is built; the other twelve wait.
 | #1220, a relative path as a list's template: `a: [&: .x]` | the schema's error, as a map's is | both engines |
 | #1197, a hidden member holding a call still to be made | valid: it's left out, as a kind is | both engines |
 | #1225, `vet --at ''` | no anchor, as Go has it | TypeScript: built, as `vet` reading an empty `at` as none, with the rows from `vet-at-empty-is-no-anchor` on of `vet.tsv` |
-| #1191, an anchor inside a disjunction, in `view` | the anchor reaches through a choice; `view doc` and `view treemap` keep a choice as one leaf | both engines |
+| #1191, an anchor inside a disjunction, in `view` | the anchor reaches through a choice; `view doc` and `view treemap` keep a choice as one leaf | both engines: built, as `viewAnchor`, with the rows from `doc-at-through-a-default` on of `view.tsv` |
 
 ## How the work is done here
 

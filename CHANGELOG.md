@@ -8,6 +8,28 @@ each change affects.
 
 ## Unreleased
 
+### `view` reaches an anchor through a choice
+
+#1191, ruling 151. Both engines. An option that names a place, `--at`
+in each kind of figure that takes one and `--steps`, walked maps and
+lists alone, so a place behind a choice, one the figure itself shows,
+named nothing. It now reaches the place as generation writes it, as a
+node's field reads since ruling 122: through a default, and where the
+choice prefers no arm, through the arms that hold the place alike.
+`--sets` already read so. Over `a: *{x: {title: "Worker", n: 3}} | 1`:
+
+| Asked | Both engines before | Now |
+|---|---|---|
+| `view doc --at '$.a.x'` | `no_path` | `x` and its two members |
+| `view treemap --at '$.a.x'` | `no_path` | the two members, weighed |
+| `view lattice --at '$.a.x.n'` | `no_path` | one value at `integer` |
+| `view doc --at '$.a'` | the one line `$.a` | the same |
+
+Where the arms hold the place apart, or none holds it, or only an arm
+the default sets aside does, it's still `no_path`. `view doc` and
+`view treemap` still draw a choice as one leaf. Rows: twelve in
+`test/spec/view.tsv`, from `doc-at-through-a-default` on.
+
 ### The repository keeps no prompt log
 
 No engine changes. `sketch/PROMPT-LOG.md` is removed with the rule that

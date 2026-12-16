@@ -5166,7 +5166,14 @@ until the phase that encodes it lands.
    `--sets` name a place through a default, and through the arms that
    hold it, as a node's field reads since ruling 122. `view doc` and
    `view treemap` keep drawing a choice as one leaf, the model's shape
-   as written. Both engines move.
+   as written. Both engines move. **Built 2026-12-11** in both
+   engines: `viewAnchor` in `ts/src/view.ts` and `go/view.go` walks a
+   place an option names as `readings` reads a field, through a default
+   and through the arms of a choice that prefers none, taking the place
+   where every arm that holds it holds it alike. `--at` and `--steps`
+   read so in every kind that takes them, as `--sets` already did. The
+   rows from `doc-at-through-a-default` on of `test/spec/view.tsv` hold
+   it.
 
 ## 8. Risks
 

@@ -783,7 +783,7 @@ function latticeSvg(counts, at, style) {
 const LATTICE_LINES = 3 * LATTICE_ROWS.length - 2;
 function drawLattice(root, o, max, loss) {
     const at = o.at ?? '$';
-    const anchor = (0, vet_1.anchorAt)(root, at);
+    const anchor = viewAnchor(root, at);
     if (null == anchor) {
         // The same code and the same sentence `get` answers with, for the
         // same question.
@@ -849,7 +849,7 @@ function docLeaf(v) {
 function drawDoc(root, o, max, loss) {
     const paint = painter(o.style);
     const base = o.at ?? '$';
-    let anchor = (0, vet_1.anchorAt)(root, base);
+    let anchor = viewAnchor(root, base);
     if (null == anchor) {
         return {
             // The same code and the same sentence `get` answers with: the
@@ -1087,6 +1087,27 @@ function readings(node, parts) {
     }
     const next = (0, vet_1.anchorParts)(node, parts.slice(0, 1));
     return undefined === next ? [undefined] : readings(next, parts.slice(1));
+}
+// A place an option names, through a default and through the arms that hold it alike (ruling 151).
+function viewAnchor(root, at) {
+    return choiceParts(root, (0, query_1.pathParts)(at));
+}
+function choiceParts(node, parts) {
+    if (0 === parts.length) {
+        return node;
+    }
+    const n = (0, vet_1.throughResidue)(node);
+    if (true === n.isPref) {
+        return choiceParts(n.peg, parts);
+    }
+    if (true === n.isDisjunct) {
+        const got = (0, graph_1.picked)(n.peg).map((arm) => choiceParts(arm, parts))
+            .filter((v) => undefined !== v);
+        return 0 < got.length && got.every((v) => v.canon === got[0].canon) ?
+            got[0] : undefined;
+    }
+    const next = (0, vet_1.anchorParts)(n, parts.slice(0, 1));
+    return undefined === next ? undefined : choiceParts(next, parts.slice(1));
 }
 // The value every reading of a path holds, and none where they differ.
 function fieldAt(root, at) {
@@ -2685,7 +2706,7 @@ function leafWeight(v) {
 // the items (the anchor's children, or the members) a part holds.
 function treemapTop(root, o, loss) {
     const at = o.at ?? '$';
-    const anchor = (0, vet_1.anchorAt)(root, at);
+    const anchor = viewAnchor(root, at);
     if (null == anchor) {
         return {
             error: finding('no_path', 'reference', at, `The path ${at} names nothing in this document.`),
@@ -2730,7 +2751,7 @@ function treemapTop(root, o, loss) {
         const lab = labelsOf(items);
         const leaves = items.map((p) => ({
             name: lab.get(p), kids: [],
-            weight: weigh(p, (0, vet_1.anchorAt)(root, p)),
+            weight: weigh(p, viewAnchor(root, p)),
             group: undefined === o.groupBy ? undefined : fieldOf(root, p, o.groupBy),
             path: p,
         }));
@@ -2925,7 +2946,7 @@ function drawDocParts(root, o, max, loss) {
     }
     const at = o.at ?? '$';
     const depth = o.depth || DEFAULT_DOC_DEPTH;
-    const top = docTree((0, vet_1.anchorAt)(root, at), at, depth);
+    const top = docTree(viewAnchor(root, at), at, depth);
     const bases = undefined === o.splitBy ? hBases(top, o.splitRoots)
         : groupedBy(top.kids.map((k) => k.name), (k) => at + '.' + k, o.splitBy, root, loss).map(([name, keys]) => ({ name, top, keys }));
     const cut = packRows(bases, o.budget ?? 0);
@@ -2954,7 +2975,7 @@ function drawTreemapParts(root, o, max, loss) {
     // A part by a field is the treemap of the items holding its value,
     // grouped and weighed afresh.
     const bases = undefined === o.splitBy ? hBases(top, o.splitRoots)
-        : groupedBy(o.members ?? docKids((0, vet_1.anchorAt)(root, at)).map((k) => at + '.' + k), (p) => p, o.splitBy, root, loss).map(([name, items]) => {
+        : groupedBy(o.members ?? docKids(viewAnchor(root, at)).map((k) => at + '.' + k), (p) => p, o.splitBy, root, loss).map(([name, items]) => {
             const mine = treemapTop(root, { ...o, only: items }, []).top;
             return { name, top: mine, keys: mine.kids.map((k) => k.name) };
         });
@@ -3228,7 +3249,7 @@ function docFailure(d, options) {
     if (undefined !== loaded.errors) {
         return loaded.errors;
     }
-    if (undefined !== options.at && null == (0, vet_1.anchorAt)(loaded.root, options.at)) {
+    if (undefined !== options.at && null == viewAnchor(loaded.root, options.at)) {
         return [finding('no_path', 'reference', options.at, `${d.label} has no value at ${options.at}.`)];
     }
     return [];
@@ -3363,7 +3384,7 @@ function drawLoaded(root, ctx, prov, kind, as, given, max, loss) {
         if ('sequence' === kind) {
             // The steps are generated alone: a model whose schema half is
             // not concrete can still list its sequences.
-            const steps = (0, vet_1.anchorAt)(root, options.steps);
+            const steps = viewAnchor(root, options.steps);
             if (null == steps) {
                 return {
                     errors: [finding('no_path', 'reference', options.steps, `The path ${options.steps} names nothing in this document.`)],
