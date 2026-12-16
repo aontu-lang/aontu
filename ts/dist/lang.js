@@ -1393,6 +1393,11 @@ help isolate the syntax error.`,
             .bc((r, ctx) => {
             const optionalKeys = r.u.aontu_optional_keys ?? [];
             let ao = r.node;
+            const sp = ao[type_1.SPREAD];
+            if (sp && sp.v.some((sv) => null == sv)) {
+                r.node = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), r, ctx), sp.due);
+                return undefined;
+            }
             for (let i = 0; i < ao.length; i++) {
                 if (null == ao[i]) {
                     // Pathed at the INDEX, for the same reason as the map case.
@@ -1628,6 +1633,9 @@ help isolate the syntax error.`,
                 rule.node[type_1.SPREAD] =
                     (rule.node[type_1.SPREAD] || { o: rule.o0.src, v: [] });
                 rule.node[type_1.SPREAD].v.push(rule.child.node);
+                if (null == rule.child.node) {
+                    rule.node[type_1.SPREAD].due ??= rule.child.o0;
+                }
             }
             restorePairSlot(rule);
             if (true === rule.u.pair) {

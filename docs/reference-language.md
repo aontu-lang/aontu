@@ -8880,12 +8880,12 @@ each, with its optional slots, is the call-surface table of the
 mistake in the source and is refused before anything is evaluated.
 
 **An elided value is refused.** A key, element or spread written with
-nothing after its colon (`a:`, `a?:`, `[,]`, `[1,,2]`, `x:$obj&:`) is a
-mistake in the source
+nothing after its colon (`a:`, `a?:`, `[,]`, `[1,,2]`, `x:$obj&:`,
+`[1, &:]`) is a mistake in the source
 rather than a null: writing it as a null made the mistake
 indistinguishable from a deliberate `a:null`. The error names the key or
 index, not the container, except for a spread, which has no key of its
-own and so refuses the map it belongs to.
+own and so refuses the map or list it belongs to.
 
 Three things that look similar are not elisions and keep working: an
 explicit `a:null`, a colon chain (`a: b:1`, whose value is the nested

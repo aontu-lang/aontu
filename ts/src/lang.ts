@@ -1746,6 +1746,12 @@ help isolate the syntax error.`,
 
         let ao = r.node
 
+        const sp: any = (ao as any)[SPREAD]
+        if (sp && sp.v.some((sv: any) => null == sv)) {
+          r.node = elidedAt(addsite(new NilVal({ why: 'elided_value' }), r, ctx), sp.due)
+          return undefined
+        }
+
         for (let i = 0; i < ao.length; i++) {
           if (null == ao[i]) {
             // Pathed at the INDEX, for the same reason as the map case.
@@ -2024,6 +2030,9 @@ help isolate the syntax error.`,
           rule.node[SPREAD] =
             (rule.node[SPREAD] || { o: rule.o0.src, v: [] })
           rule.node[SPREAD].v.push(rule.child.node)
+          if (null == rule.child.node) {
+            rule.node[SPREAD].due ??= rule.child.o0
+          }
         }
 
         restorePairSlot(rule)

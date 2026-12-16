@@ -65,6 +65,17 @@ spread-elide-frame	err	x: {&:}	--> <no-file>:1:7
 spread-elide-frame-loaded	err	@"__FIXTURES__/elided_spread.aontu"	elided_spread.aontu:5:1
 # ... save that an including map's own elided spread outranks it.
 spread-elide-frame-own-outranks-loaded	err	@"__FIXTURES__/elided_spread.aontu"\n&:	--> <no-file>:2:3
+# A list's elided spread refuses the whole LIST, for the same reason,
+# wherever it stands among the elements, and stands where its value was
+# due.
+list-spread-elide	errc	x: [&:]	elided_value
+list-spread-elide-after	errc	x: [1, &:]	elided_value
+list-spread-elide-before	errc	x: [&:, 1]	elided_value
+list-spread-elide-path	err	x: [1, &:]	at path $.x
+list-spread-elide-frame	err	x: [&:]	--> <no-file>:1:7
+list-spread-elide-frame-separator	err	x: [&:, 1]	--> <no-file>:1:7
+list-spread-elide-frame-first	err	x: [&:, 1, &:]	--> <no-file>:1:7
+list-spread-elide-frame-loaded	err	@"__FIXTURES__/elided_list_spread.aontu"	elided_list_spread.aontu:4:10
 # ... and a real spread, which must keep working in both positions.
 spread-value-kept	gens	x:{q:1}&:{r:2}	{"x":{"q":1,"r":2}}
 spread-root-kept	gens	x:{a:{}} &:{k:1}	{"x":{"a":{},"k":1}}
