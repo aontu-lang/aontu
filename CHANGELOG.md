@@ -32,12 +32,15 @@ where it names, so `../y.aontu` is found and `./y.aontu` is
 TypeScript a `base` that names a file finds nothing beside the file, as
 in Go, where it read the file's folder, and a `path` that names a folder
 reads includes beside that folder, as its module includes already did,
-where it read inside it. Neither language server met the defect, as each hands
-the engine a document's folder. Stderr and the library's entry path are
-no row mode, so tests pin both:
-`vacuity-of-a-poset-of-several-documents` in `ts/test/cli.test.ts`,
-`an-entry-not-yet-saved-reads-beside-it` in `ts/test/trust.test.ts`, and
-their Go twins.
+where it read inside it. Neither language server met the defect, as each
+hands the engine a document's folder. Where a file stands at that
+folder's path, TypeScript's server handed the engine the file, and now
+lets the working directory stand, as Go's does and `docs/lsp.md` says.
+Stderr, the library's entry path and a server's folder are no row mode,
+so tests pin all three: `vacuity-of-a-poset-of-several-documents` in
+`ts/test/cli.test.ts`, `an-entry-not-yet-saved-reads-beside-it` and
+`relative-include-reads-from-the-document` in `ts/test/trust.test.ts`,
+and their Go twins.
 
 ### Includes of a value that is no map, and lists without brackets, answer alike
 

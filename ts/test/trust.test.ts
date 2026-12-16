@@ -453,6 +453,8 @@ describe('trust-lsp', () => {
     const wide = init({})
     Assert.deepEqual(open(wide, uri, 'a: @"../secret.aontu"\n'), [])
     Assert.ok(coded(open(wide, 'file:///nowhere/doc.aontu', text), 'multisource_not_found'))
+    const under = fileURI(Path.join(w.root, 'in.aontu', 'doc.aontu'))
+    Assert.ok(coded(open(wide, under, 'a: @"../in.aontu"\n'), 'multisource_not_found'))
   })
 
   test('workspace-root-confines-hover', () => {
