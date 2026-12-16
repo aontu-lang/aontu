@@ -3096,7 +3096,9 @@ class Lang {
         manifest: (opts as any)?.manifest,
         exactNumbers: true === (opts?.exactNumbers ?? this.opts.exactNumbers),
         // Where the entry's includes resolve, and the packages, once a parse.
-        entryDir: null != path ? pathDirname(pathResolve(path)) : pathResolve(this.opts.base ?? '.'),
+        // A context passed as the options carries its key path there.
+        entryDir: 'string' === typeof path ? pathDirname(pathResolve(path)) :
+          pathResolve(this.opts.base ?? '.'),
         packageDirs: new Map(),
         packageReads: new Map(),
       },
