@@ -71,11 +71,13 @@ file operand read by its extension is done; the pins, the output flag,
 4. **The kind under a hover.** Since LS2 both servers call `null`
    *null* and a `path(...)` value *path*, where TypeScript said
    *scalar*. Whether those two words stay is open.
-5. **Whether to file findings 1 to 21, 33 to 36 and 46 to 48 below**,
-   22 to 32, 37 to 59 and 63 to 86 being ruled, 61, 62, 87 and 88
-   fixed, and 60 and 85 being fixed; and the questions in the last
-   section, each settled conservatively in the building and each the
-   maintainer's to change.
+5. **Whether to file findings 1 to 21, 33 to 36, 46 to 48 and 91
+   below**, 22 to 32, 37 to 59, 63 to 86, 89 and 90 being ruled, 61,
+   62, 87 and 88 fixed, 60 and 85 being fixed, and 92 the package
+   system's; and the questions in the last section, each settled
+   conservatively in the building and each the maintainer's to change.
+6. **A release of 0.77.0**, so that the package system's Worker can pin
+   an engine that reads a package's own extension lists.
 
 ## Found and not filed
 
@@ -671,6 +673,29 @@ Each was found on the way to something else, and none is in an issue.
 88. **Go's poset comparison dropped `--bytes-ext`**, so `view` refused
    a bytes include that TypeScript compared, with no diagnostic. Found
    in the review of #1252. Fixed in #1252.
+89. **The two engines read an extension name differently.**
+   TypeScript's trim strips a trailing U+FEFF that Go keeps, Go's strips
+   a trailing U+0085 that TypeScript keeps, and Go lowercases U+0130 to
+   `i` where TypeScript writes `i` and U+0307. Both also accept a
+   no-break space around a name and the Kelvin sign, which the package
+   system's schema refuses. Found by the package system's change for
+   ruling 145. Being fixed under ruling 147: an extension name is ASCII
+   in both engines.
+90. **The client passes an archive whose package file's lists are
+   refused** when its manifest names no lists, although the manifest
+   mint refuses such a package file. Found by the package system's
+   change for ruling 145. Being fixed under ruling 147: the acquisition
+   refuses it as lists that disagree.
+91. **The JSON Schema export writes `items: {}` for a list whose
+   template is a path**, so the package system's `Manifest.json`
+   carries no pattern for an extension. Found by the package system's
+   change for ruling 145. To file.
+92. **Three items for the package system**, recorded in its pull
+   request: its step 19 reads a file admitted as bytes as text; the
+   client text for acquire and sync in `aontu-lang/mod` does not name
+   the lists yet; and its Worker pins an engine release that does not
+   read the lists, so a file only the lists admit waits on the release
+   of 0.77.0.
 
 ## The language server, for what follows
 
