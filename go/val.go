@@ -377,6 +377,7 @@ type NilVal struct {
 	secondary Val
 	// A call the parser refused, kept as written for the hole walk.
 	refusedCall *FuncVal
+	declaredAt string
 }
 
 func newNil(why string) *NilVal {

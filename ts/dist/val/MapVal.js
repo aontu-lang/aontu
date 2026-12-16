@@ -18,6 +18,7 @@ const keyorder_1 = require("../keyorder");
 const rider_1 = require("../rider");
 const aliasname_1 = require("../aliasname");
 const provenance_1 = require("../provenance");
+const walk_1 = require("../walk");
 const PathVal_1 = require("./PathVal");
 function spreadSnapKey(cj) {
     return cj.spelling + '~' + cj.site.url + '~' + cj.site.row + ':' + cj.site.col;
@@ -178,6 +179,8 @@ class MapVal extends BagVal_1.BagVal {
                 if (this.aliasKeys.includes(key)) {
                     oval = child.done || true === ctx._tableNames?.has(key) ? child :
                         (0, unify_1.unite)(te ? keyctx.clone({ explain: (0, utility_1.ec)(te, 'KEY:' + key) }) : keyctx, child, TOP, 'map-own');
+                    // AN ELIDED VALUE IN A DECLARATION is refused there, used or not.
+                    (0, walk_1.elisionsIn)(oval, key).forEach((e) => ctx.adderr(e));
                 }
                 // No `undefined !== child` here: propagateMarks above already
                 // dereferenced it, so a missing child would have thrown there.

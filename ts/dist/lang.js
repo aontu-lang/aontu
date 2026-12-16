@@ -433,6 +433,14 @@ let AontuJsonic = function AontuLang(jsonic) {
         dueSited.add(v);
         return siteAt(v, tokenSite(due));
     };
+    const dueOf = (child) => child.u.aontu_due ?? child.o0;
+    // An elision is the declaration's that wrote it, not a copy's.
+    const declareElisions = (v, key) => (0, walk_1.walkVals)(v, (n) => {
+        if (true === n.isNil && 'elided_value' === n.why) {
+            n.declaredAt ??= key;
+        }
+        return true;
+    }, new Set());
     // A key's elision reaches a map that loads it as a value, and outranks
     // the map's own elision of that key.
     const keyElided = new WeakSet();
@@ -1093,6 +1101,16 @@ help isolate the syntax error.`,
             },
         ])
             .ac((r, ctx) => {
+            const aname = r.u.aontu_alias_val;
+            // A PREFIX WHOSE VALUE IS ELIDED leaves its place elided, declared where it was due.
+            if (null != aname && null == r.child.node) {
+                r.node = undefined;
+                r.u.aontu_due = r.child.o0;
+                const en = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), r, ctx), r.child.o0);
+                readAnnotation(r.o0, en, ctx);
+                (ctx.aontu_alias_hoist ||= []).push({ name: (0, aliasname_1.aliasScopedKey)('' + aname, srcUrl(ctx)), val: en });
+                return undefined;
+            }
             let valnode = r.node;
             let valtype = typeof valnode;
             if ('string' === valtype) {
@@ -1132,7 +1150,8 @@ help isolate the syntax error.`,
                 valnode = addsite(new NullVal_1.NullVal({ peg: r.node }), r, ctx);
             }
             const here = ctx.meta.multisource && ctx.meta.multisource.path;
-            if (null != valnode && 'object' === typeof valnode && valnode.site) {
+            // A prefix's value keeps the site its own rule gave it.
+            if (null == aname && null != valnode && 'object' === typeof valnode && valnode.site) {
                 if (!writtenElsewhere(valnode, ctx) && !dueSited.has(valnode)) {
                     siteAt(valnode, tokenSite(r.o0));
                     valnode.site.url = here;
@@ -1144,7 +1163,6 @@ help isolate the syntax error.`,
             }
             // else { ERROR? }
             r.node = valnode;
-            const aname = r.u.aontu_alias_val;
             if (null != aname && null != valnode) {
                 readAnnotation(r.o0, valnode, ctx);
                 const hoist = (ctx.aontu_alias_hoist ||= []);
@@ -1268,12 +1286,14 @@ help isolate the syntax error.`,
                     else {
                         mo[key] = v;
                         (0, Val_1.repathInstance)(v, [...(r.k?.path ?? []), key]);
+                        declareElisions(v, key);
                     }
                 }
                 for (const [name, key] of renamed) {
                     if (undefined !== aside[name]) {
                         mo[key] = aside[name];
                         (0, Val_1.repathInstance)(aside[name], [...(r.k?.path ?? []), key]);
+                        declareElisions(aside[name], key);
                     }
                 }
             }
@@ -1526,7 +1546,7 @@ help isolate the syntax error.`,
             }
             const key = '' + rule.u.key;
             if (null == rule.child.node) {
-                const en = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), rule, ctx), rule.child.o0);
+                const en = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), rule, ctx), dueOf(rule.child));
                 en.path = [...en.path, key];
                 rule.child.node = en;
             }
@@ -1583,12 +1603,12 @@ help isolate the syntax error.`,
                     (rule.node[type_1.SPREAD] || { o: rule.o0.src, v: [] });
                 rule.node[type_1.SPREAD].v.push(rule.child.node);
                 if (null == rule.child.node) {
-                    rule.node[type_1.SPREAD].due ??= rule.child.o0;
+                    rule.node[type_1.SPREAD].due ??= dueOf(rule.child);
                 }
             }
             // `{,}` reads a pair that holds neither a key nor a value.
             else if (null == rule.child.node && ctx.NOTOKEN !== rule.child.o0) {
-                (holder.u.aontu_elided_at ||= {})['' + rule.u.key] ??= rule.child.o0;
+                (holder.u.aontu_elided_at ||= {})['' + rule.u.key] ??= dueOf(rule.child);
             }
             return undefined;
         })
@@ -1669,7 +1689,7 @@ help isolate the syntax error.`,
                     (rule.node[type_1.SPREAD] || { o: rule.o0.src, v: [] });
                 rule.node[type_1.SPREAD].v.push(rule.child.node);
                 if (null == rule.child.node) {
-                    rule.node[type_1.SPREAD].due ??= rule.child.o0;
+                    rule.node[type_1.SPREAD].due ??= dueOf(rule.child);
                 }
             }
             restorePairSlot(rule);
@@ -1685,7 +1705,7 @@ help isolate the syntax error.`,
                     return undefined;
                 }
                 if (null == v) {
-                    v = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), rule, ctx), rule.child.o0);
+                    v = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), rule, ctx), dueOf(rule.child));
                     v.path = [...(rule.k?.path ?? []), '' + rule.node.length,
                         ...(null == kr && isAliasDecl(ktkn, rule.o1) ? [] : [key])];
                 }
@@ -2008,6 +2028,7 @@ function landNames(root) {
             }
             eachRef(body, [...at, k], placeRootPath);
             (0, Val_1.repathInstance)(body, [to]);
+            (0, walk_1.landElisions)(body, k, to);
             home.peg[to] = undefined === home.peg[to] ? body :
                 new ConjunctVal_1.ConjunctVal({ peg: [home.peg[to], body] });
             if (!home.aliasKeys.includes(to)) {

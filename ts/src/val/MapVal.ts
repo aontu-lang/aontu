@@ -41,6 +41,7 @@ import { cmpCodePoint } from '../keyorder'
 import { bare } from '../rider'
 import { declaredName, EXPORT_DECL_NAME } from '../aliasname'
 import { markSpread } from '../provenance'
+import { elisionsIn } from '../walk'
 import { joinRelates, relateText } from './PathVal'
 
 
@@ -246,6 +247,8 @@ class MapVal extends BagVal {
           oval = child.done || true === ctx._tableNames?.has(key) ? child :
             unite(te ? keyctx.clone({ explain: ec(te, 'KEY:' + key) }) : keyctx,
               child, TOP, 'map-own')
+          // AN ELIDED VALUE IN A DECLARATION is refused there, used or not.
+          elisionsIn(oval, key).forEach((e) => ctx.adderr(e))
         }
         // No `undefined !== child` here: propagateMarks above already
         // dereferenced it, so a missing child would have thrown there.

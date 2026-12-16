@@ -543,7 +543,7 @@ help isolate the syntax error.`,
 				return
 			}
 			if nil != r.Child && isElidedNode(r.Child.Node) {
-				r.Child.Node = elidedAt(-1, &elidedDue{tkn: r.Child.O0})
+				r.Child.Node = elidedAt(-1, &elidedDue{tkn: dueTkn(r.Child)})
 			}
 			// A key that was elided keeps its slot.
 			if m, ok := r.Node.(map[string]any); ok {
@@ -658,7 +658,7 @@ func elemSpread(r *jsonic.Rule, ctx *jsonic.Context) {
 					isAliasDecl(r.O0, r.O1, key) {
 					v := m[key]
 					if isElidedNode(v) {
-						v = elidedAt(-1, &elidedDue{tkn: r.Child.O0})
+						v = elidedAt(-1, &elidedDue{tkn: dueTkn(r.Child)})
 					}
 					readAnnotation(ctx, r.O0, v)
 					list[len(list)-1] = v
@@ -689,7 +689,7 @@ func elemSpread(r *jsonic.Rule, ctx *jsonic.Context) {
 	list, ok := r.Node.([]any)
 	// jsonic appends a null value as an element, and an absent one not at all.
 	if ok && nil != r.Child && isElidedNode(r.Child.Node) {
-		ls := &listSpread{due: &elidedDue{tkn: r.Child.O0}}
+		ls := &listSpread{due: &elidedDue{tkn: dueTkn(r.Child)}}
 		if jsonic.IsUndefined(r.Child.Node) {
 			r.Node = append(list, ls)
 			r.Parent.Node = r.Node
@@ -730,11 +730,11 @@ func scopeAliasKeys(m map[string]any) {
 	for _, d := range decls {
 		if v, set := aside[d.name]; set {
 			// A data key spelled the name: the data keeps its slot.
-			m[d.key] = v
+			m[d.key] = declareElisions(v, d.key)
 			ord = appendNew(ord, d.key)
 		} else if v, seen := m[d.name]; seen {
 			delete(m, d.name)
-			m[d.key] = v
+			m[d.key] = declareElisions(v, d.key)
 			if at, ok := m[elidedAtKey].(map[string]*elidedDue); ok && isElidedNode(v) {
 				at[d.key] = at[d.name]
 			}
@@ -752,6 +752,22 @@ func scopeAliasKeys(m map[string]any) {
 		m[aliasKeysKey] = appendNew(ak, spliced...)
 	}
 
+}
+
+// An elision is the declaration's that wrote it, not a copy's.
+func declareElisions(node any, key string) any {
+	// One still a raw elision is built where the map is read, from where it was due.
+	if !isElidedNode(node) {
+		v := asVal(node)
+		walkVals(v, func(n Val) bool {
+			if nv, ok := n.(*NilVal); ok && "elided_value" == nv.why && "" == nv.declaredAt {
+				nv.declaredAt = key
+			}
+			return true
+		}, map[Val]bool{})
+		node = v
+	}
+	return node
 }
 
 func deleteNodeKey(m map[string]any, key string) {
@@ -1579,8 +1595,15 @@ func markElided(m map[string]any, key string, r *jsonic.Rule) {
 	}
 	// A map's own elided spread outranks a loaded file's.
 	if cur, seen := at[key]; !seen || (elidedSpreadKey == key && "" != cur.url) {
-		at[key] = &elidedDue{tkn: r.Child.O0}
+		at[key] = &elidedDue{tkn: dueTkn(r.Child)}
 	}
+}
+
+func dueTkn(r *jsonic.Rule) *jsonic.Token {
+	if t, ok := r.U["aontu_due"].(*jsonic.Token); ok {
+		return t
+	}
+	return r.O0
 }
 
 func appendNew(base []string, add ...string) []string {
@@ -2975,8 +2998,15 @@ func readAnnotation(ctx *jsonic.Context, ntkn *jsonic.Token, node any) {
 
 func recordAliasHoist(r *jsonic.Rule, ctx *jsonic.Context) {
 	if name, ok := r.U["aontu_alias_val"].(string); ok {
-		readAnnotation(ctx, r.O0, r.Node)
-		addAliasHoist(ctx, aliasScopedKey(name, srcURL(ctx)), r.Node)
+		node := r.Node
+		// A PREFIX WHOSE VALUE IS ELIDED leaves its place elided, declared where it was due.
+		if isElidedNode(r.Child.Node) {
+			r.Node = r.Child.Node
+			r.U["aontu_due"] = r.Child.O0
+			node = elidedAt(-1, &elidedDue{tkn: r.Child.O0})
+		}
+		readAnnotation(ctx, r.O0, node)
+		addAliasHoist(ctx, aliasScopedKey(name, srcURL(ctx)), node)
 	}
 }
 

@@ -55,8 +55,35 @@ alias-redeclare-composes	gens	%p = integer\n%p = min(1) & max(65535)\na: %p\na: 
 # generate, and it does not appear in canon.
 alias-declaration-not-generated	gens	%foo = 1\na: %foo	{"a":1}
 alias-declaration-not-in-canon	canon	%foo = 1\na: %foo	{"a":1}
-# An elided declaration is refused where its value was due.
+# AN ELIDED VALUE IN A DECLARATION is refused there, used or not: at
+# the declaration's path, or below it where a map or list holds it,
+# framed where its value was due. A declaration nothing uses is still
+# written wrong.
+alias-declaration-elided	errc	%t =	elided_value
+alias-declaration-elided-path	err	%t =	at path $.%t\n
+alias-declaration-elided-alone-frame	err	%t =, k: 1	--> <no-file>:1:5
 alias-declaration-elided-frame	err	%t =, y: %t	--> <no-file>:1:5
+alias-declaration-elided-used-path	err	%t =, y: %t	at path $.%t\n
+alias-declaration-elided-used-before	err	y: %t, %t =	at path $.%t\n
+alias-declaration-elided-used-before-frame	err	y: %t, %t =	--> <no-file>:1:12
+alias-declaration-elided-in-map	err	%t = {a:}	at path $.%t.a\n
+alias-declaration-elided-in-map-frame	err	%t = {a:}	--> <no-file>:1:9
+alias-declaration-elided-in-map-used	err	%t = {a:}, y: %t	at path $.%t.a\n
+alias-declaration-elided-in-list	err	%t = [,]	at path $.%t.0\n
+alias-declaration-elided-in-list-frame	err	%t = [,]	--> <no-file>:1:6
+alias-declaration-elided-spread	err	%t = {&:}	at path $.%t\n
+alias-declaration-elided-spread-frame	err	%t = {&:}	--> <no-file>:1:9
+# ... where it was written: not in a declaration that names it, nor in
+# one that names a key holding it.
+alias-declaration-elided-named	err	%t = %u, %u =	at path $.%u\n
+alias-declaration-names-elided-key	err	a: {b:}, %t = $.a	at path $.a.b\n
+# ... and through a load, where the loaded file wrote it, wherever the
+# file lands.
+alias-declaration-elided-loaded	err	@"__FIXTURES__/elided_declaration.aontu"	elided_declaration.aontu:4:5
+alias-declaration-elided-loaded-path	err	@"__FIXTURES__/elided_declaration.aontu"	at path $.%t\n
+alias-declaration-elided-loaded-under-key	err	x: @"__FIXTURES__/elided_declaration.aontu"	elided_declaration.aontu:4:5
+alias-declaration-elided-loaded-template	err	x: {&: @"__FIXTURES__/elided_declaration.aontu"}, x: {m: {}}	elided_declaration.aontu:4:5
+alias-declaration-elided-imported	err	{%t} = @"__FIXTURES__/elided_declaration_export.aontu"	elided_declaration_export.aontu:4:5
 alias-constraint-not-in-canon	canon	%u8 = integer & min(0)\na: %u8\na: 5	{"a":5}
 # THE SHARPEST ROW IN THE SET. `aon1-` pins MEANING, so a document
 # written with aliases and the same document written longhand must hash
@@ -71,12 +98,14 @@ alias-hash-longhand-twin	hash	listen: integer & min(1) & max(65535)\nlisten: 808
 alias-quoted-string-is-not-a-reference	gens	a: "%foo"	{"a":"%foo"}
 alias-quoted-key-is-an-ordinary-key	gens	"%a": 1	{"%a":1}
 # ... beside a declaration of that name too, each keeping its own value.
-# An elided declaration leaves the key alone, and its use is refused
-# where the declaration's value was due; an elided key is refused as a
-# key, whatever the declaration holds.
+# An elided declaration leaves the key alone, and is refused where its
+# value was due, used or not; an elided key is refused as a key,
+# whatever the declaration holds.
 alias-quoted-key-beside-declaration	gens	"%t": 1, %t = 2, y: %t	{"%t":1,"y":2}
-alias-quoted-key-beside-elided-declaration	gens	"%t": 1, %t =	{"%t":1}
-alias-quoted-key-after-elided-declaration	gens	%t =, "%t": 1	{"%t":1}
+alias-quoted-key-beside-elided-declaration	errc	"%t": 1, %t =	elided_value
+alias-quoted-key-beside-elided-declaration-frame	err	"%t": 1, %t =	--> <no-file>:1:14
+alias-quoted-key-after-elided-declaration	errc	%t =, "%t": 1	elided_value
+alias-quoted-key-after-elided-declaration-frame	err	%t =, "%t": 1	--> <no-file>:1:5
 alias-quoted-key-beside-elided-declaration-use	err	"%t": 1, %t =, y: %t	--> <no-file>:1:14
 alias-quoted-key-elided-beside-declaration	err	"%t":, %t = 1	at path $.%t
 alias-quoted-key-elided-beside-declaration-frame	err	"%t":, %t = 1	--> <no-file>:1:6
@@ -207,6 +236,32 @@ alias-value-position-in-list-elided-frame	err	a: [%t =]	--> <no-file>:1:9
 alias-value-position-in-list-elided-after	err	a: [1, %t =]	--> <no-file>:1:12
 alias-value-position-in-list-elided-nested	err	a: [[%t =]]	at path $.a.0.0\n
 alias-value-position-in-list-elided-loaded	err	x: @"__FIXTURES__/elided_element_declaration.aontu"	elided_element_declaration.aontu:4:12
+# ... and so after a key's colon: the value keeps the key's path, so an
+# elided one is refused at the key, framed where its value was due, and
+# a refusal inside the value is framed at the value.
+alias-value-position-elided	errc	a: %t =	elided_value
+alias-value-position-elided-path	err	a: %t =	at path $.a\n
+alias-value-position-elided-frame	err	a: %t =, b: 1	--> <no-file>:1:8
+alias-value-position-elided-used	err	a: %t =, y: %t	at path $.a\n
+alias-value-position-elided-used-frame	err	a: %t =, y: %t	--> <no-file>:1:8
+alias-value-position-elided-use-first	err	b: %t =, a: %t	at path $.a\n
+alias-value-position-elided-use-first-frame	err	b: %t =, a: %t	--> <no-file>:1:8
+alias-value-position-elided-nested	err	a: %t = {b:}	at path $.a.b\n
+alias-value-position-elided-nested-frame	err	a: %t = {b:}	--> <no-file>:1:12
+alias-value-position-elided-dive	err	x: f: %v =	at path $.x.f\n
+alias-value-position-elided-optional	err	x: {a?: %v =}	at path $.x.a\n
+alias-value-position-elided-optional-frame	err	x: {a?: %v =}	--> <no-file>:1:13
+alias-value-position-elided-spread	err	x: {&: %v =}	at path $.x\n
+alias-value-position-elided-spread-frame	err	x: {&: %v =}	--> <no-file>:1:12
+alias-value-position-elided-list-spread	err	x: [&: %v =]	at path $.x\n
+alias-value-position-elided-element-pair	err	x: [b: %v =]	at path $.x.0.b\n
+alias-value-position-elided-in-declaration	err	%t = %u =	at path $.%t\n
+alias-value-position-elided-in-declaration-frame	err	%t = %u =	--> <no-file>:1:10
+alias-value-position-path-frame	err	a: %t = $.zz	--> <no-file>:1:9
+alias-value-position-relative	err	a: {b: 1, c: %t = .b}	at path $.%t\n
+alias-value-position-relative-frame	err	a: {b: 1, c: %t = .b}	--> <no-file>:1:19
+alias-value-position-elided-loaded	err	x: @"__FIXTURES__/elided_value_declaration.aontu"	elided_value_declaration.aontu:4:8
+alias-value-position-elided-loaded-path	err	x: @"__FIXTURES__/elided_value_declaration.aontu"	at path $.x.a\n
 alias-value-position-in-list-path	err	a: [%t = $.zz]	at path $.a.0\n
 alias-value-position-in-list-relative	err	a: [b: 1, %t = .b]	at path $.a.1\n
 alias-value-position-in-list-key	gens	a: [%t = key()]	{"a":["a"]}
@@ -560,6 +615,11 @@ alias-vet-name-does-not-cross	vet	listen: %q	%q = 8080\nlisten: %q	{"findings":[
 alias-vet-same-name-does-not-collide	vet	%p = 1\na: 1	%p = 2\na: 1	{"findings":[],"truncated":false,"verdict":"valid"}
 alias-vet-across-documents	vet	%p = integer & min(1) & max(65535)\nlisten: %p	%q = 8080\nlisten: %q	{"findings":[],"truncated":false,"verdict":"valid"}
 alias-vet-across-documents-refuses	vet	%p = integer & min(1) & max(65535)\nlisten: %p	%q = 70000\nlisten: %q	{"findings":[{"actual":"70000","class":"conflict","code":"constraint","expected":"integer&min(1)&max(65535)","path":"$.listen","pointer":"/listen","severity":"error","sites":[{"col":6,"file":"data","len":5,"role":"data","row":1,"src":"70000","value":"70000"},{"col":25,"file":"schema","len":3,"role":"schema","row":1,"src":"max","value":"integer&min(1)&max(65535)"}]}],"truncated":false,"verdict":"invalid"}
+# A DOCUMENT'S ELIDED VALUES are refused as evaluation refuses them: a
+# declaration's in it, a value prefix's at its key.
+alias-vet-elided-declaration	vet	%t =, k: number	k: 1	{"findings":[{"class":"parse","code":"elided_value","path":"$.%t","pointer":"/%t","severity":"error","sites":[{"col":5,"file":"schema","len":1,"role":"schema","row":1,"src":",","value":"nil"}]}],"truncated":false,"verdict":"error"}
+alias-vet-elided-value-declaration	vet	a: %t =, k: number	k: 1	{"findings":[{"class":"parse","code":"elided_value","path":"$.a","pointer":"/a","severity":"error","sites":[{"col":8,"file":"schema","len":1,"role":"schema","row":1,"src":",","value":"nil"}]}],"truncated":false,"verdict":"error"}
+alias-vet-elided-element-declaration	vet	a: [%t =], k: number	k: 1	{"findings":[{"class":"parse","code":"elided_value","path":"$.a.0","pointer":"/a/0","severity":"error","sites":[{"col":9,"file":"schema","len":1,"role":"schema","row":1,"src":"]","value":"nil"}]}],"truncated":false,"verdict":"error"}
 # THE SHORTHAND (ALIASES.0.md section 6). `{ %a %b }` in value position
 # stands for `{ a: %a, b: %b }`: key without the sigil, value with it.
 # Gated on the sigil, so `{ a, b }` stays the parse error it is and the

@@ -114,7 +114,7 @@ import { ListVal } from './val/ListVal'
 import { MapVal } from './val/MapVal'
 import { keyTable } from './val/BagVal'
 import { repathInstance } from './val/Val'
-import { walkVals } from './walk'
+import { landElisions, walkVals } from './walk'
 import { AontuContext } from './ctx'
 import { descErr } from './err'
 import { NilVal } from './val/NilVal'
@@ -621,6 +621,14 @@ let AontuJsonic: Plugin = function AontuLang(jsonic: Jsonic) {
     dueSited.add(v)
     return siteAt(v, tokenSite(due))
   }
+  const dueOf = (child: Rule): any => child.u.aontu_due ?? child.o0
+  // An elision is the declaration's that wrote it, not a copy's.
+  const declareElisions = (v: any, key: string): void => walkVals(v, (n: any) => {
+    if (true === n.isNil && 'elided_value' === n.why) {
+      n.declaredAt ??= key
+    }
+    return true
+  }, new Set())
   // A key's elision reaches a map that loads it as a value, and outranks
   // the map's own elision of that key.
   const keyElided = new WeakSet<Val>()
@@ -1413,6 +1421,17 @@ help isolate the syntax error.`,
       ])
 
       .ac((r: Rule, ctx: JsonicContext) => {
+        const aname = r.u.aontu_alias_val
+        // A PREFIX WHOSE VALUE IS ELIDED leaves its place elided, declared where it was due.
+        if (null != aname && null == r.child.node) {
+          r.node = undefined
+          r.u.aontu_due = r.child.o0
+          const en = elidedAt(addsite(new NilVal({ why: 'elided_value' }), r, ctx), r.child.o0)
+          readAnnotation(r.o0, en, ctx)
+          ; ((ctx as any).aontu_alias_hoist ||= []).push(
+            { name: aliasScopedKey('' + aname, srcUrl(ctx)), val: en })
+          return undefined
+        }
 
         let valnode: Val = r.node
         let valtype = typeof valnode
@@ -1455,7 +1474,8 @@ help isolate the syntax error.`,
         }
 
         const here = ctx.meta.multisource && ctx.meta.multisource.path
-        if (null != valnode && 'object' === typeof valnode && valnode.site) {
+        // A prefix's value keeps the site its own rule gave it.
+        if (null == aname && null != valnode && 'object' === typeof valnode && valnode.site) {
           if (!writtenElsewhere(valnode, ctx) && !dueSited.has(valnode)) {
             siteAt(valnode, tokenSite(r.o0))
             valnode.site.url = here
@@ -1469,7 +1489,6 @@ help isolate the syntax error.`,
 
         r.node = valnode
 
-        const aname = r.u.aontu_alias_val
         if (null != aname && null != valnode) {
           readAnnotation(r.o0, valnode, ctx)
           const hoist = ((ctx as any).aontu_alias_hoist ||= [])
@@ -1610,12 +1629,14 @@ help isolate the syntax error.`,
             else {
               mo[key] = v
               repathInstance(v, [...(r.k?.path ?? []), key])
+              declareElisions(v, key)
             }
           }
           for (const [name, key] of renamed) {
             if (undefined !== aside[name]) {
               mo[key] = aside[name]
               repathInstance(aside[name], [...(r.k?.path ?? []), key])
+              declareElisions(aside[name], key)
             }
           }
         }
@@ -1909,7 +1930,7 @@ help isolate the syntax error.`,
         const key = '' + rule.u.key
         if (null == rule.child.node) {
           const en: any = elidedAt(
-            addsite(new NilVal({ why: 'elided_value' }), rule, ctx), rule.child.o0)
+            addsite(new NilVal({ why: 'elided_value' }), rule, ctx), dueOf(rule.child))
           en.path = [...en.path, key]
           rule.child.node = en
         }
@@ -1973,12 +1994,12 @@ help isolate the syntax error.`,
 
           rule.node[SPREAD].v.push(rule.child.node)
           if (null == rule.child.node) {
-            rule.node[SPREAD].due ??= rule.child.o0
+            rule.node[SPREAD].due ??= dueOf(rule.child)
           }
         }
         // `{,}` reads a pair that holds neither a key nor a value.
         else if (null == rule.child.node && ctx.NOTOKEN !== rule.child.o0) {
-          (holder.u.aontu_elided_at ||= {})['' + rule.u.key] ??= rule.child.o0
+          (holder.u.aontu_elided_at ||= {})['' + rule.u.key] ??= dueOf(rule.child)
         }
 
         return undefined
@@ -2075,7 +2096,7 @@ help isolate the syntax error.`,
             (rule.node[SPREAD] || { o: rule.o0.src, v: [] })
           rule.node[SPREAD].v.push(rule.child.node)
           if (null == rule.child.node) {
-            rule.node[SPREAD].due ??= rule.child.o0
+            rule.node[SPREAD].due ??= dueOf(rule.child)
           }
         }
 
@@ -2093,7 +2114,7 @@ help isolate the syntax error.`,
             return undefined
           }
           if (null == v) {
-            v = elidedAt(addsite(new NilVal({ why: 'elided_value' }), rule, ctx), rule.child.o0)
+            v = elidedAt(addsite(new NilVal({ why: 'elided_value' }), rule, ctx), dueOf(rule.child))
             v.path = [...(rule.k?.path ?? []), '' + rule.node.length,
               ...(null == kr && isAliasDecl(ktkn, rule.o1) ? [] : [key])]
           }
@@ -2466,6 +2487,7 @@ function landNames(root: Val): void {
       }
       eachRef(body, [...at, k], placeRootPath)
       repathInstance(body, [to])
+      landElisions(body, k, to)
       home.peg[to] = undefined === home.peg[to] ? body :
         new ConjunctVal({ peg: [home.peg[to], body] })
       if (!home.aliasKeys.includes(to)) {

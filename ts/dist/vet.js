@@ -480,15 +480,18 @@ function argumentForm(cj, ctx) {
     out._sid = (0, Val_1.spreadId)(cj);
     return out;
 }
-function nilWithin(v) {
+// Under a declaration, an elision counts only where that declaration wrote it.
+function nilWithin(v, decl) {
     if (true === v?.isNil) {
-        return 'literal_nil' === v.why ? undefined : v;
+        return 'literal_nil' === v.why ||
+            ('elided_value' === v.why && undefined !== decl && decl !== v.declaredAt) ?
+            undefined : v;
     }
     const members = true === v?.isMap ?
-        Object.keys(v.peg).sort(keyorder_1.cmpCodePoint).map((k) => v.peg[k]) :
-        true === v?.isList ? v.peg : [];
-    for (const m of members) {
-        const held = nilWithin(m);
+        Object.keys(v.peg).sort(keyorder_1.cmpCodePoint).map((k) => [v.peg[k], true === v.aliasKeys?.includes(k) ? k : decl]) :
+        true === v?.isList ? v.peg.map((m) => [m, decl]) : [];
+    for (const [m, d] of members) {
+        const held = nilWithin(m, d);
         if (undefined !== held) {
             return held;
         }
