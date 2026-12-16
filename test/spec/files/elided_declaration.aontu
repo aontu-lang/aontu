@@ -1,4 +1,4 @@
 # A loaded document that declares a name with no value, for rows that
 # frame the refusal here.
 c: 3
-%t =, d: 4
+%t =

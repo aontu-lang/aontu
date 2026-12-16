@@ -79,12 +79,12 @@ alias-declaration-elided-named	err	%t = %u, %u =	at path $.%u\n
 alias-declaration-names-elided-key	err	a: {b:}, %t = $.a	at path $.a.b\n
 # ... and through a load, where the loaded file wrote it, wherever the
 # file lands.
-alias-declaration-elided-loaded	err	@"__FIXTURES__/elided_declaration.aontu"	elided_declaration.aontu:4:5
+alias-declaration-elided-loaded	err	@"__FIXTURES__/elided_declaration.aontu"	elided_declaration.aontu:5:1
 alias-declaration-elided-loaded-path	err	@"__FIXTURES__/elided_declaration.aontu"	at path $.%t\n
-alias-declaration-elided-loaded-under-key	err	x: @"__FIXTURES__/elided_declaration.aontu"	elided_declaration.aontu:4:5
-alias-declaration-elided-loaded-template	err	x: {&: @"__FIXTURES__/elided_declaration.aontu"}, x: {m: {}}	elided_declaration.aontu:4:5
-alias-declaration-elided-loaded-template-unused	err	x: {&: @"__FIXTURES__/elided_declaration.aontu"}	elided_declaration.aontu:4:5
-alias-declaration-elided-imported	err	{%t} = @"__FIXTURES__/elided_declaration_export.aontu"	elided_declaration_export.aontu:4:5
+alias-declaration-elided-loaded-under-key	err	x: @"__FIXTURES__/elided_declaration.aontu"	elided_declaration.aontu:5:1
+alias-declaration-elided-loaded-template	err	x: {&: @"__FIXTURES__/elided_declaration.aontu"}, x: {m: {}}	elided_declaration.aontu:5:1
+alias-declaration-elided-loaded-template-unused	err	x: {&: @"__FIXTURES__/elided_declaration.aontu"}	elided_declaration.aontu:5:1
+alias-declaration-elided-imported	err	{%t} = @"__FIXTURES__/elided_declaration_export.aontu"	elided_declaration_export.aontu:5:1
 alias-constraint-not-in-canon	canon	%u8 = integer & min(0)\na: %u8\na: 5	{"a":5}
 # THE SHARPEST ROW IN THE SET. `aon1-` pins MEANING, so a document
 # written with aliases and the same document written longhand must hash
@@ -261,7 +261,7 @@ alias-value-position-elided-in-declaration-frame	err	%t = %u =	--> <no-file>:1:1
 alias-value-position-path-frame	err	a: %t = $.zz	--> <no-file>:1:9
 alias-value-position-relative	err	a: {b: 1, c: %t = .b}	at path $.%t\n
 alias-value-position-relative-frame	err	a: {b: 1, c: %t = .b}	--> <no-file>:1:19
-alias-value-position-elided-loaded	err	x: @"__FIXTURES__/elided_value_declaration.aontu"	elided_value_declaration.aontu:4:8
+alias-value-position-elided-loaded	err	x: @"__FIXTURES__/elided_value_declaration.aontu"	elided_value_declaration.aontu:5:1
 alias-value-position-elided-loaded-path	err	x: @"__FIXTURES__/elided_value_declaration.aontu"	at path $.x.a\n
 alias-value-position-in-list-path	err	a: [%t = $.zz]	at path $.a.0\n
 alias-value-position-in-list-relative	err	a: [b: 1, %t = .b]	at path $.a.1\n
