@@ -1449,8 +1449,8 @@ def checkWith (u : String → Data → Bool) (k : Option String) : Val → Data 
   | .meet a b, j => checkWith u k a j && checkWith u k b j
   | .re _, _ => false
   | .format g, j => match ScalarType.ofGrammar? g, j with
-    | some t, .str s => host.scalar t s
-    | some t, .addr a => host.scalar t a.text
+    | some _, .str s => host.scalar g s
+    | some _, .addr a => host.scalar g a.text
     | _, _ => false
   | .grammar g, j => match j with
     | .str s => decide (s ≠ "") && (host.tree g s).isSome
@@ -2214,23 +2214,23 @@ theorem judge_listKind (j : Data) : Judge env root (checkWith u none .listKind j
   | list xs => exact .listKind
   | _ => exact .listKindNot fun _ h => nomatch h
 
-/-- The format a scalar type's grammar names reads that grammar
-(`Host.format_scalar`), which the checker asks. -/
+/-- A format named for a grammar a scalar type reads admits the texts
+that grammar reads (`Host.format_scalar`), which the checker asks. -/
 theorem judge_formatTyped {g : String} {t : ScalarType} (h : ScalarType.ofGrammar? g = some t) (j : Data) :
     Judge env root (checkWith u none (.format g) j) (.format g) j := by
-  have hg := ScalarType.ofGrammar?_eq h
+  have hg : (ScalarType.ofGrammar? g).isSome = true := by rw [h]; rfl
   cases j with
   | str s =>
     simp only [checkWith, h]
     refine judge_of_bool (fun e => .format ?_) (fun e => .formatNot (fun s' hs => ?_) (fun _ h => nomatch h))
-    · rw [hg]; exact (host.format_scalar t s).mpr e
-    · cases hs; rw [hg]; intro hf; rw [(host.format_scalar t s).mp hf] at e; exact nomatch e
+    · exact (host.format_scalar g s hg).mpr e
+    · cases hs; intro hf; rw [(host.format_scalar g s hg).mp hf] at e; exact nomatch e
   | addr a =>
     simp only [checkWith, h]
     refine judge_of_bool (fun e => .formatAddr ?_)
       (fun e => .formatNot (fun _ h => nomatch h) (fun a' ha => ?_))
-    · rw [hg]; exact (host.format_scalar t a.text).mpr e
-    · cases ha; rw [hg]; intro hf; rw [(host.format_scalar t a.text).mp hf] at e; exact nomatch e
+    · exact (host.format_scalar g a.text hg).mpr e
+    · cases ha; intro hf; rw [(host.format_scalar g a.text hg).mp hf] at e; exact nomatch e
   | _ => simp only [checkWith, h]; exact .formatNot (fun _ h => nomatch h) (fun _ h => nomatch h)
 
 theorem judge_grammar (g : String) (j : Data) :

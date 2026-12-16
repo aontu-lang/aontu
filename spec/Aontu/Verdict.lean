@@ -967,18 +967,30 @@ def escOf (ds : Decls) (enc : Bool) (s : Val) (v : Option Val) : Made :=
     else ((e.usc t.toList).map fun cs => .made (.lit (.str (String.mk cs)))).getD .refused
   | _, _ => .refused
 
+/-- The bytes `encode` writes of a term in normal form, read as a call
+reads its argument: a string's UTF-8 bytes, and a value of `bytes` its
+own. -/
+def Val.bytes? (v : Val) : Option (List ℕ) :=
+  match v.operand with
+  | .lit (.str s) => some (s.toList.flatMap utf8Bytes)
+  | .lit (.typed .bytes s) => some (bytesOf s)
+  | _ => none
+
 /-- What `encode` (`enc`) or `decode` makes of its text and its name, each
-a string in normal form, read as `Val.text?` reads one: the text written in
-the encoding, from its UTF-8 bytes, or read back out of it
-(`Aontu/Text.lean`); a refusal where an argument is no string, the name
-is no encoding, or `decode`'s text is none the encoding writes, or
-spells bytes that are no string. -/
+in normal form, the name a string read as `Val.text?` reads one: the
+bytes of a string or of a value of `bytes` (`Val.bytes?`) written in the
+encoding, or a string read back out of it (`Aontu/Text.lean`); a
+refusal where the name is no encoding, `encode`'s argument neither a
+string nor such a value, or `decode`'s no string, none the encoding
+writes, or one that spells bytes that are no string. -/
 def encodeOf (ds : Decls) (enc : Bool) (s n : Val) : Made :=
-  match (normaliseD ds s).text?, ((normaliseD ds n).text?).bind Encoding.ofName? with
-  | some t, some e =>
-    if enc then .made (.lit (.str (String.mk (e.encode t.toList))))
-    else ((e.decode t.toList).map fun cs => .made (.lit (.str (String.mk cs)))).getD .refused
-  | _, _ => .refused
+  match ((normaliseD ds n).text?).bind Encoding.ofName? with
+  | some e =>
+    if enc then ((normaliseD ds s).bytes?.map fun bs => .made (.lit (.str (String.mk (e.write bs))))).getD .refused
+    else match (normaliseD ds s).text? with
+      | some t => ((e.decode t.toList).map fun cs => .made (.lit (.str (String.mk cs)))).getD .refused
+      | none => .refused
+  | none => .refused
 
 /-- The fields `split` cuts a string into at a literal separator, the
 empty ones kept: at each occurrence from the left, the occurrences never
@@ -1163,7 +1175,8 @@ def Fn.takes : Fn → ℕ → Bool
   | .translate, n => 2 ≤ n && n ≤ 3
   | .at, n => 2 ≤ n
   | .rep, n => n == 3
-  | .relate, n | .path, n | .index, n | .outer, n | .typed _, n => n ≤ 1
+  | .relate, n | .path, n | .index, n | .outer, n => n ≤ 1
+  | .typed t, n => n ≤ 1 || (n == 2 && !t.encodings.isEmpty)
   | .cmp c, n => c.takes n
   | .load, n | .bnd .neq, n => 1 ≤ n
   | .bnd _, n | .inverse, n => n == 1
@@ -1311,23 +1324,38 @@ def pathOf (ds : Decls) (s : Val) : Made :=
   | .lit _ | .map _ _ _ | .list _ _ _ => .refused
   | _ => .waits
 
-/-- What a scalar type's call makes of its argument, read as a call
-reads one (`Val.operand`): of a string its grammar reads
+/-- What a scalar type's call makes of its argument by the grammar `g`,
+read as a call reads one (`Val.operand`): of a string the grammar reads
 (`Host.scalar`), the value of its canonical text (`Host.canonOf`); of a
 value of the type, the value itself; refused for a string the grammar
 refuses or the type makes no value of, a datetime whose instant in UTC
 leaves the years 0000 to 9999, for any other scalar, a path value and a
 container; and waiting for anything else, a kind or a disjunction,
 since only a string's text converts. -/
-def typedOf (ds : Decls) (t : ScalarType) (s : Val) : Made :=
+def typedRead (ds : Decls) (t : ScalarType) (g : String) (s : Val) : Made :=
   match (normaliseD ds s).operand with
   | .lit (.str x) =>
-    match host.canonOf t x with
+    match host.canonOf t g x with
     | some c => .made (.lit (.typed t c))
     | none => .refused
   | .lit (.typed u x) => if u = t then .made (.lit (.typed u x)) else .refused
   | .lit _ | .addr _ | .map _ _ _ | .list _ _ _ => .refused
   | _ => .waits
+
+/-- What a scalar type's call makes of its argument and of the name a
+second argument gives, `n`: the name first, read as a call reads its
+argument, so that a string that names one of the type's encodings
+(`ScalarType.encodings`) reads the argument by that grammar, as
+`bytes("68656c6c6f", "hex")` does, a string that names none, any other
+scalar and a container are refused, even beside a value of the type,
+and anything else waits; with no name, the argument read by the type's
+own grammar (`typedRead`). -/
+def typedOf (ds : Decls) (t : ScalarType) (s : Val) (n : Option Val) : Made :=
+  match n.map fun n => (normaliseD ds n).operand with
+  | none => typedRead ds t t.grammar s
+  | some (.lit (.str g)) => if t.encodings.contains g then typedRead ds t g s else .refused
+  | some (.lit _) | some (.addr _) | some (.map _ _ _) | some (.list _ _ _) => .refused
+  | some _ => .waits
 
 /-- A value of a scalar type, its type and text, read as a call reads its
 argument. -/
@@ -1619,9 +1647,10 @@ rides the value it meets and leaves the value as it is, and an `inverse`
 whose argument is no name (`isRelName`) `nil`; a `gen` the annotation of
 the record its argument spells out (`genOf`); a bound
 written over terms the bound `bndOf` makes of them; a scalar type's
-call with no argument its kind, and with one what `typedOf` makes of
-it; a `least` or a `greatest` over values of one scalar type what
-`typedFold?` answers; and any other call the term `restTerm` makes. -/
+call with no argument its kind, and with one or two what `typedOf`
+makes of them; a `least` or a `greatest` over values of one scalar type
+what `typedFold?` answers; and any other call the term `restTerm`
+makes. -/
 def callTerm (ds : Decls) (f : Fn) (args : List Val) : Val :=
   match f with
   | .plus =>
@@ -1732,7 +1761,8 @@ def callTerm (ds : Decls) (f : Fn) (args : List Val) : Val :=
   | .typed t =>
     match args with
     | [] => .typedKind t
-    | [s] => (typedOf ds t s).term ds f args
+    | [s] => (typedOf ds t s none).term ds f args
+    | [s, n] => (typedOf ds t s (some n)).term ds f args
     | _ => restTerm ds f args
   | .least =>
     match args with
@@ -4614,12 +4644,16 @@ theorem encodeOf_checkableA {ds : Decls} {enc : Bool} {s n v : Val}
   unfold encodeOf at h
   split at h
   · split at h
-    · obtain rfl := (Made.made.injEq _ _).mp h
-      exact .lit
     · simp only [Option.map] at h
       split at h <;> simp at h
       subst h
       exact .lit
+    · split at h
+      · simp only [Option.map] at h
+        split at h <;> simp at h
+        subst h
+        exact .lit
+      · cases h
   · cases h
 
 theorem Decls.atData_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.CheckableA) {d : Val}
@@ -5228,10 +5262,20 @@ theorem genOf_checkableA {ds : Decls} (hd : ∀ d, d ∈ ds → d.2.CheckableA) 
       exact Val.annotation_checkableA _
     · cases h
 
-theorem typedOf_checkableA {ds : Decls} {t : ScalarType} {s v : Val} (h : typedOf ds t s = .made v) :
-    v.CheckableA := by
-  unfold typedOf at h
+theorem typedRead_checkableA {ds : Decls} {t : ScalarType} {g : String} {s v : Val}
+    (h : typedRead ds t g s = .made v) : v.CheckableA := by
+  unfold typedRead at h
   split at h <;> (try split at h) <;> first | (cases h; exact .lit) | cases h
+
+theorem typedOf_checkableA {ds : Decls} {t : ScalarType} {s v : Val} {n : Option Val}
+    (h : typedOf ds t s n = .made v) : v.CheckableA := by
+  unfold typedOf at h
+  split at h
+  · exact typedRead_checkableA h
+  · split at h
+    · exact typedRead_checkableA h
+    · cases h
+  all_goals cases h
 
 theorem typedFold?_checkableA {ds : Decls} {up : Bool} {b : Val} {r : Val} :
     (typedFold? ds up b).getD r = r ∨ ∃ t x, (typedFold? ds up b).getD r = .lit (.typed t x) := by

@@ -1,4 +1,5 @@
 import Aontu.Calendar
+import Aontu.Text
 
 /-!
 # Scalar types
@@ -9,17 +10,23 @@ bare word names, `semver`, sharing no value with any other kind, and
 holding its canonical text. The grammar is the host's (`Host.scalar` in
 `spec/Aontu/Admits.lean`), so nothing proved of a type rests on what it
 reads, and so are the fields it reads in a text (`Host.reading`), from
-which the definition computes the canonical text. What the definition
-holds of each type is in `ScalarSpec`: its name, the name of the format
-that reads its grammar, the canonical text of what the grammar reads,
-which a type may refuse with a reason, and its order on texts, a total
-preorder with a placement, which holds two texts placed where the order
-compares them as their values compare: every two for a total order, and
-for `duration` the pairs one of which is no shorter than the other from
-every start. Two values are equal when their canonical texts are; the
-order may hold two texts level, as semver's holds two versions that
-differ in their build alone. The types are `semver`, `date`, `time`,
-`datetime` and `duration`.
+which the definition computes the canonical text: a canonical spelling
+and a decoding are the definition's, not the host's. What the
+definition holds of each type is in `ScalarSpec`: its name, the name of
+the format that reads its grammar and those of the encodings a second
+argument names, the canonical text of what a grammar reads, which a
+type may refuse with a reason, its order on texts, a total preorder
+with a placement, which holds two texts placed where the order compares
+them as their values compare: every two for a total order, and for
+`duration` the pairs one of which is no shorter than the other from
+every start; and the size `len` reads in a value, where it has one. Two
+values are equal when their canonical texts are; the order may hold two
+texts level, as semver's holds two versions that differ in their build
+alone. The types are `semver`, `date`, `time`, `datetime`, `duration`,
+the identifiers `uuid`, `uri`, `ipv4`, `ipv6` and `email`, and `bytes`,
+which a second argument may read from one of three encodings, each a
+grammar of its own, and whose value has a size, its bytes, which `len`
+reads.
 -/
 
 namespace Aontu
@@ -203,24 +210,32 @@ inductive Reading where
 
 /-- What the definition holds of a scalar type: its name, which is the
 bare word for its kind and the name of the call that makes a value; the
-name of the format that reads its grammar; the canonical text of a value
-made from text its grammar reads and the fields it reads there, or the
-reason it makes none; its order on texts, a total preorder; and which
-two texts the order places, where it compares them as their values
-compare. The laws of placement are theorems of `ScalarType`
-(`ScalarType.placed_trans` and its kin), not fields, so that a term
-that reads the order rests on no axiom their proofs use. -/
+name of the format that reads its grammar, which the call reads by
+default; the names of the encodings a second argument of the call may
+name in its place, each the name of a format that reads a grammar of its
+own, none for a type whose call takes one argument; the canonical text
+of a value made from text a grammar, named, reads and the fields it
+reads there, or the reason it makes none; its order on texts, a total
+preorder; which two texts the order places, where it compares them as
+their values compare; and the size `len` reads in a value's text, none
+for a type whose values have no size. The laws of placement are
+theorems of `ScalarType` (`ScalarType.placed_trans` and its kin), not
+fields, so that a term that reads the order rests on no axiom their
+proofs use. -/
 structure ScalarSpec where
   name : String
   grammar : String
-  canon : String → Reading → Except String String
+  encodings : List String
+  canon : String → String → Reading → Except String String
   order : TotalPre
   placed : String → String → Bool
+  size : String → Option Nat
 
-/-- A type whose order places every two texts. -/
-def ScalarSpec.total (name grammar : String) (canon : String → Reading → Except String String)
+/-- A type read by one grammar, whose order places every two texts and
+whose values have no size. -/
+def ScalarSpec.total (name grammar : String) (canon : String → String → Reading → Except String String)
     (order : TotalPre) : ScalarSpec :=
-  ⟨name, grammar, canon, order, fun _ _ => true⟩
+  ⟨name, grammar, [], canon, order, fun _ _ => true, fun _ => none⟩
 
 /-! ## Semver
 
@@ -271,7 +286,7 @@ def semverOrd : Strict (List (List Nat)) := Strict.nat.lex.lex
 
 /-- Semver: its text canonical as written, ordered by precedence. -/
 def semverSpec : ScalarSpec :=
-  .total "semver" "semver" (fun s _ => .ok s) (semverOrd.preorder semverKey)
+  .total "semver" "semver" (fun _ s _ => .ok s) (semverOrd.preorder semverKey)
 
 /-- The precedence ignores the build: a version and the same version
 with a build are level. -/
@@ -350,7 +365,7 @@ def padNat (w n : Nat) : String :=
   String.mk (List.replicate (w - s.length) '0') ++ s
 
 /-- A date: its text canonical as written, ordered by code point. -/
-def dateSpec : ScalarSpec := .total "date" "date" (fun s _ => .ok s) (Strict.nat.lex.preorder codes)
+def dateSpec : ScalarSpec := .total "date" "date" (fun _ s _ => .ok s) (Strict.nat.lex.preorder codes)
 
 /-- A fraction's digits without their trailing zeros. -/
 def dropTrailingZeros (ds : List Nat) : List Nat := (ds.reverse.dropWhile (· == 0)).reverse
@@ -376,7 +391,8 @@ def clockKey (w : Nat) (s : String) : List (List Nat) :=
   [(codes s).take w, ((codes s).drop (w + 1)).dropLast]
 
 /-- A time: canonical in UTC, ordered by its clock. -/
-def timeSpec : ScalarSpec := .total "time" "time" timeCanon (Strict.nat.lex.lex.preorder (clockKey 8))
+def timeSpec : ScalarSpec :=
+  .total "time" "time" (fun _ => timeCanon) (Strict.nat.lex.lex.preorder (clockKey 8))
 
 /-- The day before a date. -/
 def prevDay (y : Int) (m d : Nat) : Int × Nat × Nat :=
@@ -404,7 +420,7 @@ def datetimeCanon (_ : String) : Reading → Except String String
 
 /-- A datetime: canonical in UTC, ordered by its instant. -/
 def datetimeSpec : ScalarSpec :=
-  .total "datetime" "date-time" datetimeCanon (Strict.nat.lex.lex.preorder (clockKey 19))
+  .total "datetime" "date-time" (fun _ => datetimeCanon) (Strict.nat.lex.lex.preorder (clockKey 19))
 
 /-- A unit's months and seconds. -/
 def DurationUnit.value : DurationUnit → Nat × Nat
@@ -473,9 +489,11 @@ where one of two is no shorter than the other from every start
 def durationSpec : ScalarSpec where
   name := "duration"
   grammar := "duration"
-  canon := durationCanon
+  encodings := []
+  canon _ := durationCanon
   order := Strict.nat.preorder fun s => Calendar.meanLen (durationValue s)
   placed a b := Calendar.placedV (durationValue a) (durationValue b)
+  size _ := none
 
 /-- The canonical texts, decided on their cases: an offset moves a time
 across midnight; a datetime across the end of a month, of a year and of
@@ -530,6 +548,379 @@ example : durationSpec.order.le "P30D" "P1M" = true ∧ durationSpec.order.le "P
     durationSpec.order.le "P1M" "P30D" = false := by
   decide
 
+/-! ## Identifiers
+
+RFC 4122's UUID (section 3), RFC 2673's dotted quad for IPv4 (section
+3.2), RFC 4291's text of IPv6 (section 2.2) as RFC 3986 section 3.2.2
+writes it, RFC 3986's absolute URI (section 3) and RFC 5321's mailbox
+(section 4.1.2), read by the grammars `grammar/format/uuid.abnf`,
+`grammar/format/ipv4.abnf`, `grammar/format/ipv6.abnf`,
+`grammar/format/uri.abnf` and `grammar/format/email.abnf`. The grammar
+says which texts are read; the canonical text is computed here from the
+text it reads. A UUID is its hex digits in lower case, ordered by its
+128 bits. An IPv4 address is its four numbers by value, ordered as a
+32-bit number. An IPv6 address is its eight groups, written as RFC 5952
+writes them: in lower case with no leading zero, the longest run of two
+or more zero groups as `::`, the first of runs as long, and an
+IPv4-mapped address's last two groups as a dotted quad (section 5);
+ordered as a 128-bit number. A URI is normalised by RFC 3986 section
+6.2.2, on its syntax alone: the scheme and the host in lower case, an
+IPv6 host as `ipv6` writes it, a percent-encoded unreserved character
+decoded and every other percent-encoding's hex digits in upper case,
+and the dot segments of a path that begins with `/` removed, a path
+with no authority that would then begin `//` begun `/.//`; nothing that
+depends on the scheme. A mailbox keeps its local part as written, a
+quoted one unquoted, written bare where it is a dot-string and quoted
+with a backslash before `"` and `\` alone where it is not, and writes
+its domain in lower case and an address literal as `ipv4` and `ipv6`
+write the address, an IPv6 one tagged `IPv6`. A URI and a mailbox are
+ordered by their canonical text's code points. -/
+
+/-- A UUID's 128 bits: the number its hex digits write. -/
+def uuidValue (s : String) : Nat :=
+  (s.toList.filter (· ≠ '-')).foldl (fun n c => 16 * n + (hexValue? c).getD 0) 0
+
+/-- A UUID: its hex digits in lower case, ordered by its 128 bits. -/
+def uuidSpec : ScalarSpec :=
+  .total "uuid" "uuid" (fun _ s _ => .ok (String.mk (s.toList.map Char.toLower)))
+    (Strict.nat.preorder uuidValue)
+
+/-- A dotted quad's numbers, each by value. -/
+def ipv4Octets (cs : List Char) : List Nat := (splitOn '.' cs).map digitsValue
+
+/-- Numbers in decimal, apart by `sep`. -/
+def joinNats (sep : String) (ns : List Nat) : String := sep.intercalate (ns.map toString)
+
+/-- Whether numbers are an IPv4 address's: four, each below 256. -/
+def octetsOk (ns : List Nat) : Bool := ns.length == 4 && ns.all (· < 256)
+
+/-- An IPv4 address's canonical text: its four numbers by value. -/
+def ipv4Canon (_ s : String) (_ : Reading) : Except String String :=
+  if octetsOk (ipv4Octets s.toList) then .ok (joinNats "." (ipv4Octets s.toList))
+  else .error "it is read as no IPv4 address"
+
+/-- An IPv4 address: its numbers by value, ordered as a 32-bit number. -/
+def ipv4Spec : ScalarSpec :=
+  .total "ipv4" "ipv4" ipv4Canon (Strict.nat.lex.preorder fun s => ipv4Octets s.toList)
+
+/-- The number hex digits of either case write. -/
+def hexDigitsValue (cs : List Char) : Nat := cs.foldl (fun n c => 16 * n + (hexValue? c).getD 0) 0
+
+/-- A text cut at its first `::`, where it holds one. -/
+def cutGap : List Char → Option (List Char × List Char)
+  | ':' :: ':' :: rest => some ([], rest)
+  | c :: rest => (cutGap rest).map fun p => (c :: p.1, p.2)
+  | [] => none
+
+/-- The groups a piece of an IPv6 address writes: one of one to four
+hex digits, two of a dotted quad. -/
+def ipv6Piece? (g : List Char) : Option (List Nat) :=
+  if g.contains '.' then
+    if octetsOk (ipv4Octets g) then
+      match ipv4Octets g with
+      | [a, b, c, d] => some [a * 256 + b, c * 256 + d]
+      | _ => none
+    else none
+  else if 1 ≤ g.length && g.length ≤ 4 && g.all (fun c => (hexValue? c).isSome) then
+    some [hexDigitsValue g]
+  else none
+
+/-- The groups pieces apart by `:` write, none for no pieces. -/
+def ipv6Run? (cs : List Char) : Option (List Nat) :=
+  if cs.isEmpty then some [] else ((splitOn ':' cs).mapM ipv6Piece?).map List.flatten
+
+/-- An IPv6 address's eight groups: `::` written out as the zero groups
+it stands for, at least one, and a dotted quad as two groups. -/
+def ipv6Groups? (s : String) : Option (List Nat) :=
+  match cutGap s.toList with
+  | none => (ipv6Run? s.toList).bind fun gs => if gs.length = 8 then some gs else none
+  | some (h, t) => do
+    let hs ← ipv6Run? h
+    let ts ← ipv6Run? t
+    if hs.length + ts.length ≤ 7 then some (hs ++ List.replicate (8 - hs.length - ts.length) 0 ++ ts)
+    else none
+
+/-- A group in hex, lower case and with no leading zero. -/
+def hexText (n : Nat) : String := String.mk (Nat.toDigits 16 n)
+
+/-- The longest run of two or more zero groups, the first of runs as
+long: where it starts and how long it is. -/
+def zeroRun (gs : List Nat) : Option (Nat × Nat) :=
+  (List.range gs.length).foldl (fun best i =>
+    let n := ((gs.drop i).takeWhile (· == 0)).length
+    if 2 ≤ n && (best.map fun b => decide (b.2 < n)).getD true then some (i, n) else best) none
+
+/-- RFC 5952's text of eight groups: section 4's, and section 5's
+dotted quad for an IPv4-mapped address. -/
+def ipv6Text (gs : List Nat) : String :=
+  match gs with
+  | [0, 0, 0, 0, 0, 0xffff, a, b] => "::ffff:" ++ joinNats "." [a / 256, a % 256, b / 256, b % 256]
+  | _ =>
+    match zeroRun gs with
+    | some (i, n) =>
+      ":".intercalate ((gs.take i).map hexText) ++ "::" ++ ":".intercalate ((gs.drop (i + n)).map hexText)
+    | none => ":".intercalate (gs.map hexText)
+
+/-- An IPv6 address's canonical text: RFC 5952's text of its groups. -/
+def ipv6Canon (_ s : String) (_ : Reading) : Except String String :=
+  match ipv6Groups? s with
+  | some gs => .ok (ipv6Text gs)
+  | none => .error "it is read as no IPv6 address"
+
+/-- An IPv6 address: RFC 5952's text, ordered as a 128-bit number. -/
+def ipv6Spec : ScalarSpec :=
+  .total "ipv6" "ipv6" ipv6Canon (Strict.nat.lex.preorder fun s => (ipv6Groups? s).getD [])
+
+/-- Percent-encodings as RFC 3986 section 6.2.2.2 normalises them: an
+unreserved character's decoded, and every other one's hex digits in
+upper case. -/
+def pctNormal : List Char → List Char
+  | '%' :: h :: l :: rest =>
+    match hexValue? h, hexValue? l with
+    | some a, some b =>
+      (if uriUnreserved (Char.ofNat (16 * a + b)) then [Char.ofNat (16 * a + b)]
+        else ['%', h.toUpper, l.toUpper]) ++ pctNormal rest
+    | _, _ => '%' :: pctNormal (h :: l :: rest)
+  | c :: rest => c :: pctNormal rest
+  | [] => []
+
+/-- A host in lower case, its percent-encodings as they stand. -/
+def hostLower : List Char → List Char
+  | '%' :: a :: b :: rest => '%' :: a :: b :: hostLower rest
+  | c :: rest => c.toLower :: hostLower rest
+  | [] => []
+
+/-- Where the last `/` of a text stands, 0 where none does. -/
+def lastSlash (cs : List Char) : Nat := cs.length - 1 - (cs.reverse.takeWhile (· ≠ '/')).length
+
+/-- RFC 3986 section 5.2.4's removal of dot segments from a path that
+begins with `/`, one segment a step: `out` is what is written and
+`rest` what is left; `/..` drops the last segment written. -/
+def removeDotsF : Nat → List Char → List Char → List Char
+  | 0, out, rest => out ++ rest
+  | fuel + 1, out, rest =>
+    match rest with
+    | '/' :: tail =>
+      let seg := '/' :: tail.takeWhile (· ≠ '/')
+      let after := tail.dropWhile (· ≠ '/')
+      if seg = ['/', '.'] then removeDotsF fuel out ('/' :: after.drop 1)
+      else if seg = ['/', '.', '.'] then removeDotsF fuel (out.take (lastSlash out)) ('/' :: after.drop 1)
+      else removeDotsF fuel (out ++ seg) after
+    | _ => out ++ rest
+
+/-- A path without its dot segments. -/
+def removeDots (cs : List Char) : List Char := removeDotsF (cs.length + 1) [] cs
+
+/-- An authority's host as RFC 3986 section 6.2.2 normalises it: an
+IPv6 literal as `ipv6` writes it, and any other host in lower case. -/
+def uriHost? (host : List Char) : Option (List Char) :=
+  match host with
+  | '[' :: c :: _ =>
+    if (hexValue? c).isSome || c == ':' then
+      (ipv6Groups? (String.mk (host.drop 1).dropLast)).map fun gs => '[' :: (ipv6Text gs).toList ++ [']']
+    else some (hostLower host)
+  | _ => some (hostLower host)
+
+/-- A URI's canonical text, by RFC 3986 section 6.2.2 on its syntax
+alone: the scheme in lower case; percent-encodings normalised; then,
+after `//`, the authority's user information and port as they stand
+and its host normalised (`uriHost?`); the dot segments of a path that
+begins with `/` removed, and `/.` before a path with no authority that
+would begin `//`; and the query and the fragment as they stand. -/
+def uriCanon (_ s : String) (_ : Reading) : Except String String :=
+  let cs := s.toList
+  let scheme := cs.takeWhile (· ≠ ':')
+  if scheme.length = cs.length then .error "it holds no scheme" else
+  let rest := pctNormal (cs.drop (scheme.length + 1))
+  let hier := rest.takeWhile fun c => c ≠ '?' && c ≠ '#'
+  let tail := rest.drop hier.length
+  let head := scheme.map Char.toLower ++ [':']
+  match hier with
+  | '/' :: '/' :: more =>
+    let auth := more.takeWhile (· ≠ '/')
+    let user := if auth.contains '@' then auth.takeWhile (· ≠ '@') ++ ['@'] else []
+    let hp := auth.drop user.length
+    let host := match hp with
+      | '[' :: more' => if more'.contains ']' then '[' :: more'.takeWhile (· ≠ ']') ++ [']'] else hp.takeWhile (· ≠ ':')
+      | _ => hp.takeWhile (· ≠ ':')
+    match uriHost? host with
+    | some h =>
+      .ok (String.mk (head ++ ['/', '/'] ++ user ++ h ++ hp.drop host.length ++
+        removeDots (more.drop auth.length) ++ tail))
+    | none => .error "its IP literal is read as no IPv6 address"
+  | _ =>
+    let path := if hier.head? = some '/' then removeDots hier else hier
+    .ok (String.mk (head ++ (if path.take 2 = ['/', '/'] then ['/', '.'] else []) ++ path ++ tail))
+
+/-- A URI: normalised by RFC 3986 section 6.2.2, ordered by code point. -/
+def uriSpec : ScalarSpec := .total "uri" "uri" uriCanon (Strict.nat.lex.preorder codes)
+
+/-- Whether a character is RFC 5321's `atext`. -/
+def atext (c : Char) : Bool := c.isAlphanum || "!#$%&'*+/=?^_`{|}~-".toList.contains c
+
+/-- Whether a text is RFC 5321's `Dot-string`: atoms of `atext` apart by
+single dots. -/
+def dotString (cs : List Char) : Bool := (splitOn '.' cs).all fun a => !a.isEmpty && a.all atext
+
+/-- A quoted string's text read back: each character after a backslash
+itself. -/
+def unquotePairs : List Char → List Char
+  | '\\' :: c :: rest => c :: unquotePairs rest
+  | c :: rest => c :: unquotePairs rest
+  | [] => []
+
+/-- A text quoted, with a backslash before each `"` and `\` alone. -/
+def quoteText (cs : List Char) : List Char :=
+  '"' :: cs.flatMap (fun c => if c = '"' ∨ c = '\\' then ['\\', c] else [c]) ++ ['"']
+
+/-- A mailbox's domain as written canonically: an IPv6 address literal
+tagged `IPv6` and written as `ipv6` writes it, an IPv4 one as `ipv4`
+writes it, and a domain in lower case. -/
+def mailDomain? (dom : List Char) : Option (List Char) :=
+  match dom with
+  | '[' :: more =>
+    if more.getLast? = some ']' then
+      let inner := more.dropLast
+      if (inner.take 5).map Char.toLower = "ipv6:".toList then
+        (ipv6Groups? (String.mk (inner.drop 5))).map fun gs => ("[IPv6:" ++ ipv6Text gs ++ "]").toList
+      else if octetsOk (ipv4Octets inner) then some ("[" ++ joinNats "." (ipv4Octets inner) ++ "]").toList
+      else none
+    else some (dom.map Char.toLower)
+  | _ => some (dom.map Char.toLower)
+
+/-- A mailbox's canonical text: cut at its last `@`, a quoted local part
+unquoted and written bare where it is a dot-string, quoted again with a
+backslash before `"` and `\` alone where it is not, any other local part
+as written, and the domain as `mailDomain?` writes it. -/
+def emailCanon (_ s : String) (_ : Reading) : Except String String :=
+  let cs := s.toList
+  let dom := (cs.reverse.takeWhile (· ≠ '@')).reverse
+  if dom.length = cs.length then .error "it holds no `@`" else
+  let loc := cs.take (cs.length - dom.length - 1)
+  let loc' := match loc with
+    | '"' :: more =>
+      if dotString (unquotePairs more.dropLast) then unquotePairs more.dropLast
+      else quoteText (unquotePairs more.dropLast)
+    | _ => loc
+  match mailDomain? dom with
+  | some d => .ok (String.mk (loc' ++ '@' :: d))
+  | none => .error "its address literal is read as no address"
+
+/-- A mailbox: its domain in lower case, ordered by code point. -/
+def emailSpec : ScalarSpec := .total "email" "email" emailCanon (Strict.nat.lex.preorder codes)
+
+/-- The canonical texts, decided on their cases. -/
+example : uuidSpec.canon "uuid" "123E4567-E89B-12D3-A456-426614174000" .text =
+    .ok "123e4567-e89b-12d3-a456-426614174000" := rfl
+
+example : ipv6Canon "" "2001:0DB8:0000:0000:0000:0000:0000:0001" .text = .ok "2001:db8::1" := rfl
+
+example : ipv6Canon "" "2001:db8:0:0:1:0:0:1" .text = .ok "2001:db8::1:0:0:1" := rfl
+
+example : ipv6Canon "" "2001:db8:0:1:1:1:1:1" .text = .ok "2001:db8:0:1:1:1:1:1" := rfl
+
+example : ipv6Canon "" "::FFFF:C000:0201" .text = .ok "::ffff:192.0.2.1" := rfl
+
+set_option maxRecDepth 2048 in
+example : ipv6Canon "" "::192.0.2.1" .text = .ok "::c000:201" := rfl
+
+example : ipv6Canon "" "0:0:0:0:0:0:0:0" .text = .ok "::" := rfl
+
+example : uriCanon "" "HTTP://Ex%2fAmple.COM%41/" .text = .ok "http://ex%2Fample.coma/" := rfl
+
+example : uriCanon "" "https://example.com/a/%2E%2E/b" .text = .ok "https://example.com/b" := rfl
+
+example : uriCanon "" "http://[2001:DB8:0:0:0:0:0:1]:8080/" .text = .ok "http://[2001:db8::1]:8080/" := rfl
+
+example : uriCanon "" "x:/..//a" .text = .ok "x:/.//a" := rfl
+
+example : uriCanon "" "urn:a/../b" .text = .ok "urn:a/../b" := rfl
+
+example : emailCanon "" "\"joe.q\"@EXAMPLE.COM" .text = .ok "joe.q@example.com" := rfl
+
+example : emailCanon "" "\"j\\o\\\"e\"@example.com" .text = .ok "\"jo\\\"e\"@example.com" := rfl
+
+example : emailCanon "" "joe@[ipv6:2001:DB8:0:0:0:0:0:1]" .text = .ok "joe@[IPv6:2001:db8::1]" := rfl
+
+example : emailCanon "" "joe@[192.000.002.001]" .text = .ok "joe@[192.0.2.1]" := rfl
+
+/-- The orders, decided on their cases: a UUID by its bits, letters
+above digits; an IPv4 address by its numbers, not its text; an IPv6
+address likewise; a URI and a mailbox by code point, a capital below a
+small letter. -/
+example : uuidSpec.order.le "9fffffff-ffff-ffff-ffff-ffffffffffff" "a0000000-0000-0000-0000-000000000000" = true ∧
+    uuidSpec.order.le "a0000000-0000-0000-0000-000000000000" "9fffffff-ffff-ffff-ffff-ffffffffffff" = false := by
+  decide
+
+example : ipv4Spec.order.le "9.255.255.255" "10.0.0.1" = true ∧
+    ipv4Spec.order.le "10.0.0.1" "9.255.255.255" = false := by
+  decide
+
+example : ipv6Spec.order.le "::9" "::10" = true ∧ ipv6Spec.order.le "::ffff:255.255.255.255" "1::" = true ∧
+    ipv6Spec.order.le "1::" "::ffff:255.255.255.255" = false := by
+  decide
+
+example : emailSpec.order.le "Joe@example.com" "joe@example.com" = true ∧
+    emailSpec.order.le "joe@example.com" "Joe@example.com" = false := by
+  decide
+
+/-! ## Bytes
+
+A sequence of bytes, read from text in one of the three encodings of
+RFC 4648 that `encode` and `decode` name: base64 with its padding by
+default, by the grammar `grammar/format/base64.abnf`, and base64url
+without padding or hex in either case where a second argument names
+it, by `grammar/format/base64url.abnf` and `grammar/format/hex.abnf`.
+The grammar says which texts are read; the bytes they spell are read
+here, by `Encoding.read`, and the canonical text writes them in base64
+with its padding, however they were spelled. Two values are equal when
+their bytes are. The order is byte by byte, unsigned, a sequence below
+any longer one it begins, and a value's size is its count of bytes. -/
+
+/-- The bytes a value holds: its canonical text, base64 with its
+padding, read back. -/
+def bytesOf (s : String) : List Nat := (Encoding.base64.read s.toList).getD []
+
+/-- A value's canonical text: the bytes the text spells in the encoding
+the grammar names, written in base64 with its padding. -/
+def bytesCanon (g s : String) (_ : Reading) : Except String String :=
+  match Encoding.ofName? g with
+  | some e =>
+    match e.read s.toList with
+    | some bs => .ok (String.mk (Encoding.base64.write bs))
+    | none => .error "the encoding spells no bytes in it"
+  | none => .error "it is read by no encoding"
+
+/-- Bytes: read in one of three encodings, written in base64, ordered
+byte by byte, and as long as their count. -/
+def bytesSpec : ScalarSpec where
+  name := "bytes"
+  grammar := "base64"
+  encodings := ["base64", "base64url", "hex"]
+  canon := bytesCanon
+  order := Strict.nat.lex.preorder bytesOf
+  placed _ _ := true
+  size s := (Encoding.base64.read s.toList).map List.length
+
+/-- The canonical text, decided on its cases: hex in either case and
+base64url's alphabet written in base64, and bytes that are no UTF-8. -/
+example : bytesCanon "hex" "68656C6c6F" .text = .ok "aGVsbG8=" := rfl
+
+example : bytesCanon "base64url" "-_8" .text = .ok "+/8=" := rfl
+
+example : bytesCanon "hex" "ff" .text = .ok "/w==" := rfl
+
+example : bytesCanon "base64" "" .text = .ok "" := rfl
+
+/-- The order, decided on its cases: byte by byte, not by the text, and
+a sequence below a longer one it begins, the empty one least. -/
+example : bytesSpec.order.le "AA==" "/w==" = true ∧ bytesSpec.order.le "/w==" "AA==" = false ∧
+    bytesSpec.order.le "AA==" "AAA=" = true ∧ bytesSpec.order.le "AAA=" "AA==" = false ∧
+    bytesSpec.order.le "" "AA==" = true := by
+  decide
+
+example : bytesSpec.size "aGVsbG8=" = some 5 := rfl
+
 /-! ## The types -/
 
 /-- The scalar types, each made by a call and named by a bare word. -/
@@ -539,6 +930,12 @@ inductive ScalarType where
   | time
   | datetime
   | duration
+  | uuid
+  | uri
+  | ipv4
+  | ipv6
+  | email
+  | bytes
   deriving DecidableEq, Repr, Inhabited
 
 /-- What the definition holds of each type. -/
@@ -548,12 +945,29 @@ def ScalarType.spec : ScalarType → ScalarSpec
   | .time => timeSpec
   | .datetime => datetimeSpec
   | .duration => durationSpec
+  | .uuid => uuidSpec
+  | .uri => uriSpec
+  | .ipv4 => ipv4Spec
+  | .ipv6 => ipv6Spec
+  | .email => emailSpec
+  | .bytes => bytesSpec
 
 /-- The type's name: its kind's bare word and its call's name. -/
 def ScalarType.name (t : ScalarType) : String := t.spec.name
 
 /-- The name of the format that reads the type's grammar. -/
 def ScalarType.grammar (t : ScalarType) : String := t.spec.grammar
+
+/-- The names of the encodings a second argument names, each a grammar
+the type reads; none for a type that takes no second argument. -/
+def ScalarType.encodings (t : ScalarType) : List String := t.spec.encodings
+
+/-- Whether the type reads the grammar a format names: its own, or an
+encoding's. -/
+def ScalarType.reads (t : ScalarType) (g : String) : Bool := g == t.grammar || t.encodings.contains g
+
+/-- The size of a value of the type, where it has one: `len` reads it. -/
+def ScalarType.size? (t : ScalarType) (s : String) : Option Nat := t.spec.size s
 
 /-- The type's total preorder on texts: `t.order a b` where `a` is at or
 below `b`. -/
@@ -582,11 +996,13 @@ theorem ScalarType.order_total (t : ScalarType) (a b : String) :
   t.spec.order.total a b
 
 theorem ScalarType.placed_refl : ∀ (t : ScalarType) (a : String), t.placed a a = true
-  | .semver, _ | .date, _ | .time, _ | .datetime, _ => rfl
+  | .semver, _ | .date, _ | .time, _ | .datetime, _ | .uuid, _ | .uri, _ | .ipv4, _ | .ipv6, _
+  | .email, _ | .bytes, _ => rfl
   | .duration, _ => Calendar.placedV_refl _
 
 theorem ScalarType.placed_symm : ∀ (t : ScalarType) (a b : String), t.placed a b = t.placed b a
-  | .semver, _, _ | .date, _, _ | .time, _, _ | .datetime, _, _ => rfl
+  | .semver, _, _ | .date, _, _ | .time, _, _ | .datetime, _, _ | .uuid, _, _ | .uri, _, _
+  | .ipv4, _, _ | .ipv6, _, _ | .email, _, _ | .bytes, _, _ => rfl
   | .duration, _, _ => Calendar.placedV_symm _ _
 
 /-- Placement holds of the ends of two placed steps up the order. -/
@@ -663,7 +1079,8 @@ theorem ScalarType.lt_of_not_le (t : ScalarType) {a b : String} (hp : t.placed a
   simp only [ScalarType.lt, hp, h, Bool.not_false, Bool.and_self]
 
 /-- Every type, for what ranges over them. -/
-def ScalarType.all : List ScalarType := [.semver, .date, .time, .datetime, .duration]
+def ScalarType.all : List ScalarType :=
+  [.semver, .date, .time, .datetime, .duration, .uuid, .uri, .ipv4, .ipv6, .email, .bytes]
 
 theorem ScalarType.mem_all (t : ScalarType) : t ∈ ScalarType.all := by
   cases t <;> simp [ScalarType.all]
@@ -672,7 +1089,8 @@ theorem ScalarType.mem_all (t : ScalarType) : t ∈ ScalarType.all := by
 def ScalarType.named? (s : String) : Option ScalarType := ScalarType.all.find? (·.name == s)
 
 theorem ScalarType.named?_name : ∀ t : ScalarType, ScalarType.named? t.name = some t
-  | .semver | .date | .time | .datetime | .duration => rfl
+  | .semver | .date | .time | .datetime | .duration | .uuid | .uri | .ipv4 | .ipv6 | .email
+  | .bytes => rfl
 
 theorem ScalarType.named?_eq {s : String} {t : ScalarType} (h : ScalarType.named? s = some t) :
     s = t.name := by
@@ -680,18 +1098,30 @@ theorem ScalarType.named?_eq {s : String} {t : ScalarType} (h : ScalarType.named
   have e := List.find?_some h
   exact (beq_iff_eq.mp e).symm
 
-/-- The type whose grammar a format names, where one does: `date-time`
-names `datetime`'s. -/
-def ScalarType.ofGrammar? (s : String) : Option ScalarType := ScalarType.all.find? (·.grammar == s)
+/-- The type that reads the grammar a format names, where one does:
+`date-time` names `datetime`'s, and `hex` an encoding of `bytes`. -/
+def ScalarType.ofGrammar? (s : String) : Option ScalarType := ScalarType.all.find? (·.reads s)
 
 theorem ScalarType.ofGrammar?_grammar : ∀ t : ScalarType, ScalarType.ofGrammar? t.grammar = some t
-  | .semver | .date | .time | .datetime | .duration => rfl
+  | .semver | .date | .time | .datetime | .duration | .uuid | .uri | .ipv4 | .ipv6 | .email
+  | .bytes => rfl
 
 theorem ScalarType.ofGrammar?_eq {s : String} {t : ScalarType}
-    (h : ScalarType.ofGrammar? s = some t) : s = t.grammar := by
+    (h : ScalarType.ofGrammar? s = some t) : t.reads s = true := by
   unfold ScalarType.ofGrammar? at h
   have e := List.find?_some h
-  exact (beq_iff_eq.mp e).symm
+  exact e
+
+/-- Only a value of `bytes` has a size. -/
+theorem ScalarType.eq_bytes_of_size {t : ScalarType} {s : String} {n : Nat} (h : t.size? s = some n) :
+    t = .bytes := by
+  cases t <;> first | rfl | cases h
+
+/-- The types that read a grammar of more than their own, and those
+that have a size: `bytes` alone. -/
+example : ScalarType.all.filter (!·.encodings.isEmpty) = [.bytes] ∧
+    ScalarType.all.filter (fun t => (t.size? "").isSome) = [.bytes] := by
+  decide
 
 /-! ## The duration order
 

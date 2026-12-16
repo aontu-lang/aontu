@@ -1,4 +1,4 @@
-import Aontu.Data
+import Aontu.Notation
 
 /-!
 # Text
