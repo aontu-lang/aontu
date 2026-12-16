@@ -1,0 +1,4 @@
+# A loaded document that declares an alias below its top level, for
+# rows that frame the refusal here rather than at the include.
+c: 3
+z: { %m = 1, y: 2 }

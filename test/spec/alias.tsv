@@ -328,6 +328,11 @@ alias-nested-declaration-path	err	x: {%a = 1}	at path $.x.%a
 # different text for it and no `errc` row could see that, since a
 # code is the same code either way.
 alias-nested-declaration-hint-offers-the-value-prefix	err	x: {%a = 1}	write the declaration as a VALUE
+# In a document another loads, the refusal is framed in that document,
+# for a declaration in a map and for one in a template.
+alias-nested-declaration-frame-loaded	err	b: 1\n@"__FIXTURES__/alias_below_top.aontu"	alias_below_top.aontu:4:4
+alias-nested-declaration-frame-loaded-value	err	x: @"__FIXTURES__/alias_below_top.aontu"	alias_below_top.aontu:4:4
+alias-template-declaration-frame-loaded	err	x: @"__FIXTURES__/alias_in_template.aontu"	alias_in_template.aontu:4:9
 #
 # ALIASES ARE NOT PASSED TO CHILDREN: a spread template sees the
 # EXPANSION, so children are constrained by the value and acquire no
@@ -512,6 +517,9 @@ alias-export-rename-refused	errc	%u = 1\nexport({ %p: %u })	export_arg
 # ... and a refusal in a file loaded at the root stands in the document
 # beside a second file's refusal.
 alias-export-refused-in-two-includes	errc	@"__FIXTURES__/alias_export_refused.aontu"\n@"__FIXTURES__/alias_export_refused_b.aontu"	export_arg
+# Each is framed in the file that writes it.
+alias-export-refused-frame-loaded	err	b: 1\n@"__FIXTURES__/alias_export_refused.aontu"	alias_export_refused.aontu:5:1
+alias-export-refused-frame-loaded-value	err	x: @"__FIXTURES__/alias_export_refused.aontu"	alias_export_refused.aontu:5:1
 # An `export` publishes out of the DOCUMENT's scope, so it answers to
 # the rule a declaration does: it sits at the document root or nowhere.
 alias-export-nested-refused	errc	x: { export({ %u }) }	alias_not_toplevel

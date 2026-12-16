@@ -1,0 +1,4 @@
+# A loaded document with an unbound variable starting a path, for rows
+# that frame the refusal here rather than at the include.
+c: 3
+K: $ba.r

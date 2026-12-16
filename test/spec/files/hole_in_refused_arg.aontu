@@ -1,0 +1,5 @@
+# A loaded document with a hole nothing binds, in an argument a
+# constraint refused, for rows that frame it here rather than at the
+# include.
+c: 3
+q: contains(move(_))

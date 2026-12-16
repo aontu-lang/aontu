@@ -73,6 +73,7 @@ type exportDecl struct {
 	names []string
 	ok    bool
 	url   string
+	file  string
 	hold  string
 	sp    int
 	src   string
@@ -800,7 +801,7 @@ func recordExports(m map[string]any) {
 		if !e.ok {
 			renameNodeKey(m, e.hold, exportDeclName)
 			krs = append(krs, keyRefusal{
-				key: exportDeclName, why: "export_arg", sp: e.sp, src: e.src})
+				key: exportDeclName, why: "export_arg", sp: e.sp, src: e.src, url: e.file})
 		} else {
 			deleteNodeKey(m, e.hold)
 			for _, n := range e.names {
@@ -1528,7 +1529,7 @@ func trackOrder(r *jsonic.Rule, ctx *jsonic.Context) {
 		exs, _ := m[exportDeclsKey].([]exportDecl)
 		m[exportDeclsKey] = append(exs,
 			exportDecl{names: names, ok: nok, url: srcURL(ctx),
-				hold: r.O0.Val.(string), sp: r.O0.SI, src: r.O0.Src})
+				hold: r.O0.Val.(string), sp: r.O0.SI, src: r.O0.Src, file: nestedURL(ctx)})
 	} else if binds, ok := importBindsOf(r.O0); ok {
 		ims, _ := m[importDeclsKey].([]importDecl)
 		m[importDeclsKey] = append(ims, importDecl{
