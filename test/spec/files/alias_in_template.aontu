@@ -1,0 +1,4 @@
+# A loaded document that declares an alias in a spread's template,
+# framed here rather than at the include.
+c: 3
+z: { &: { %m = 1 } }
