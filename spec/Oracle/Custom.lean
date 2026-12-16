@@ -82,5 +82,6 @@ def customRows (tag : String) (cases : List (Decls × Val) := customCases) : IO 
       let lines ← declLines c.1
       let some ssrc := c.2.cell | throw (IO.userError "a case has no text")
       let body := match c.2 with | .map _ _ _ => (ssrc.drop 1).dropRight 1 | _ => ssrc
-      IO.println (tag ++ toString i ++ "\tgens\t" ++ "\\n".intercalate (lines ++ [body]) ++ "\t" ++ j.writtenJson)
+      IO.println (tag ++ toString i ++ "\tgens\t" ++ "\\n".intercalate (lines ++ [body]) ++ "\t" ++
+        cellText j.writtenJson)
     i := i + 1
