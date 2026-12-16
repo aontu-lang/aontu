@@ -346,7 +346,8 @@ went otherwise than recommended. All five are built.
 Building rulings 122 to 134 left thirteen questions. Each was ruled on
 2026-12-10 as recommended, and each is in the plan's §7 as rulings 139
 to 151. Rulings 147 to 151 are built, and the list clause of ruling
-146 with 148; the other eight wait.
+146 with 148; ruling 145 moves nothing, and rows hold it; the other
+seven wait.
 
 | Question | Ruled | Who moves |
 |---|---|---|
@@ -356,7 +357,7 @@ to 151. Rulings 147 to 151 are built, and the list clause of ruling
 | #1207, a path cycle that one result of a `match` the data decides closes | the schema's error, whatever the data | both engines |
 | #1232, how the cycle checks read a `match` the schema settles | by the result it takes; a `keyed` in a generator's source stays as both engines read it | both engines |
 | #1233, a generator in a named `emit` table whose source reads the node | valid, as the same table written inline is | the definition, and both engines for a path into the node |
-| #1205, a path below a spread's template at the place of a `match` the data decides | as it is: `incomplete`, and `invalid` once the data takes a result | none |
+| #1205, a path below a spread's template at the place of a `match` the data decides | as it is: `incomplete`, and `invalid` once the data takes a result | none: kept, with rows `ux129` to `ux134` of `def-path.tsv` for the two shapes no row held |
 | #1195, a spread that is a bare path or a name, in a `match` result not taken | held to ruling 107; a list's bare spread read as a map's; an undeclared name refused wherever it's written | both engines; the list's bare spread built with ruling 148 |
 | #1204, `+` over two maps: `x: {a: 1} + {d: 2}` | no sum, and a path into it is the schema's error | both engines, for the path: built, as `namesNothing` reading a step into a `+` still to be made as naming nothing, whatever its operands, as the definition's `Val.atW` does, with the rows from `ps0` and `pt0` on of `def-path.tsv`; building it found #1248, a `match` that overflows the TypeScript stack |
 | #1220, a relative path as a list's template: `a: [&: .x]` | the schema's error, as a map's is | both engines: built, as `ListVal` looking a template that is a path up where it's written, as `MapVal` does, with the rows from `sp165` on of `def-path.tsv` |

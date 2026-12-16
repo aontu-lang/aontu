@@ -745,7 +745,9 @@ one, each to a member it supplies and to no place; a result's path that
 leads back through the result; a sibling path to a settled map; results
 that conflict, a member, a whole result and a list met with a map; and
 a sibling path through a path that waits, to a member it supplies and
-to no place. -/
+to no place. Last, with no data, a template met with the `match`, to a
+member it doesn't give, and a spread in the default beside a sibling:
+each waits, the conservative reading ruling 145 keeps (#1205). -/
 def untakenAwaitSpreadCases : List (Decls × Val × Data) :=
   let sel (pat r dflt : Val) : Val := .select (p ["k"]) [(pat, r)] (some dflt)
   let kd (fs : List (String × Val)) : Val := m (("k", .integer) :: fs)
@@ -824,7 +826,8 @@ def untakenAwaitSpreadCases : List (Decls × Val × Data) :=
     ([], f03, dm [("k", j 2), ("j", j 1)]), ([], f03, dm [("k", j 2), ("j", j 2)]),
     ([], f03, dm [("k", j 1), ("j", j 1)]), ([], f04, dm []), ([], f05, dm []), ([], f10, k2),
     ([], f11, dm []), ([], f11, k2), ([], f12, k2), ([], f12, k1), ([], f13, k1),
-    ([], f15, dm [("k", j 2), ("j", j 1)]), ([], f16, dm [])]
+    ([], f15, dm [("k", j 2), ("j", j 1)]), ([], f16, dm []),
+    ([], e21, dm []), ([], e15, dm [])]
 
 /-- The same where a `match` or a call reads the path as data, which
 the data can't give either. A scrutinee into the place, to a member no
@@ -988,8 +991,9 @@ def pathRowsUntaken : IO Unit := do
   IO.println "# taken holds. A path nothing there supplies is the schema's error, whatever"
   IO.println "# the data is. Rows uv0 on hold more readers and shapes of result, rows ux0 on"
   IO.println "# a spread's template at the place, under which a member supplies the rest of"
-  IO.println "# the path whatever it is, and a path as a term there, and rows uy0 on a path"
-  IO.println "# that a `match` or a call reads as data."
+  IO.println "# the path whatever it is (ruling 145, #1205, keeps that reading), and a path"
+  IO.println "# as a term there, and rows uy0 on a path that a `match` or a call reads as"
+  IO.println "# data."
   IO.println "# Rows uz0 on hold a disjunction in a `match` result (ruling 125, #1143): its"
   IO.println "# arms read as a member's do, so an arm whose path names nothing drops out, in"
   IO.println "# the result taken and in one not taken, whose arms read the tree where the"

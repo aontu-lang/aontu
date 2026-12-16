@@ -12469,8 +12469,9 @@ tk83	verdict	"src": {"a": {"n": ("a") & (key(1))}}, "xs": each([1], {"v": $.src.
 # taken holds. A path nothing there supplies is the schema's error, whatever
 # the data is. Rows uv0 on hold more readers and shapes of result, rows ux0 on
 # a spread's template at the place, under which a member supplies the rest of
-# the path whatever it is, and a path as a term there, and rows uy0 on a path
-# that a `match` or a call reads as data.
+# the path whatever it is (ruling 145, #1205, keeps that reading), and a path
+# as a term there, and rows uy0 on a path that a `match` or a call reads as
+# data.
 # Rows uz0 on hold a disjunction in a `match` result (ruling 125, #1143): its
 # arms read as a member's do, so an arm whose path names nothing drops out, in
 # the result taken and in one not taken, whose arms read the tree where the
@@ -13892,6 +13893,12 @@ ux125	verdict	"k": integer, "j": integer, "p": match($.j, 1, {"d": 1}, {"e": 2})
 ux126	verdict	"k": integer, "j": integer, "p": match($.j, 1, {"d": 1}, {"e": 2}), "y": $.p, "x": (match($.k, 2, {"a": 1}, {"b": 1})) & ($.y), "z": $.x.zz	{}	{"verdict":"error"}
 ux127	verdict	"k": integer, "j": integer, "p": match($.j, 1, {"d": 1}, {"e": 2}), "y": $.p, "x": (match($.k, 2, {"a": 1}, {"b": 1})) & ($.y), "z": $.x.zz	{}	{"verdict":"error","opts":{"noFill":true}}
 ux128	verdict	"k": integer, "j": integer, "p": match($.j, 1, {"d": 1}, {"e": 2}), "y": $.p, "x": (match($.k, 2, {"a": 1}, {"b": 1})) & ($.y), "z": $.x.zz	{}	{"verdict":"error","opts":{"partial":true}}
+ux129	verdict	"k": integer, "x": (match($.k, 2, {"a": {}}, {"b": 1})) & ({&: {"v": 1}}), "y": $.x.a.zz	{}	{"verdict":"incomplete"}
+ux130	verdict	"k": integer, "x": (match($.k, 2, {"a": {}}, {"b": 1})) & ({&: {"v": 1}}), "y": $.x.a.zz	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ux131	verdict	"k": integer, "x": (match($.k, 2, {"a": {}}, {"b": 1})) & ({&: {"v": 1}}), "y": $.x.a.zz	{}	{"verdict":"valid","opts":{"partial":true}}
+ux132	verdict	"k": integer, "x": (match($.k, 2, {"a": {}}, {&: {"v": 1}})) & ({"c": 1}), "y": $.x.a.v	{}	{"verdict":"incomplete"}
+ux133	verdict	"k": integer, "x": (match($.k, 2, {"a": {}}, {&: {"v": 1}})) & ({"c": 1}), "y": $.x.a.v	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ux134	verdict	"k": integer, "x": (match($.k, 2, {"a": {}}, {&: {"v": 1}})) & ({"c": 1}), "y": $.x.a.v	{}	{"verdict":"valid","opts":{"partial":true}}
 uy0	verdict	"k": integer, "x": match($.k, 2, {"a": 1}, {"b": 1}), "y": match($.x.s, 1, 5, 6)	{}	{"verdict":"error"}
 uy1	verdict	"k": integer, "x": match($.k, 2, {"a": 1}, {"b": 1}), "y": match($.x.s, 1, 5, 6)	{}	{"verdict":"error","opts":{"noFill":true}}
 uy2	verdict	"k": integer, "x": match($.k, 2, {"a": 1}, {"b": 1}), "y": match($.x.s, 1, 5, 6)	{}	{"verdict":"error","opts":{"partial":true}}

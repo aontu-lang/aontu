@@ -4551,7 +4551,7 @@ until the phase that encodes it lands.
    to hold anything. A member under a spread's template supplies the
    rest of the path whatever it is (`Val.templatedU`), since the
    template reads at the member only once the selection is made, the
-   conservative reading #1205 asks about. A path nothing there
+   conservative reading ruling 145 keeps (#1205). A path nothing there
    supplies stays the schema's error. A `match` whose scrutinee or a
    pattern reads its own place is still read as `any` there
    (`Val.dropSelf`), so no path reaches it this way (#1183). Both
@@ -5102,6 +5102,10 @@ until the phase that encodes it lands.
    data, and `invalid` (`no_path`) once the data takes a result.
    **Ruled 2026-12-10 (the project's owner): as it is.** The
    conservative reading stands in all three, and nothing moves.
+   **Kept 2026-12-16**: rows `ux129` to `ux134` of
+   `test/spec/def-path.tsv` add the template met with the `match` and the
+   spread in the default beside a sibling, each with no data, so a row
+   holds each shape #1205 lists.
 
 146. **A spread that is a bare path or a name, in a `match` result not
    taken.** Raised by #1195 while building ruling 123.
