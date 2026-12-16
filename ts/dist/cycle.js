@@ -30,14 +30,22 @@ function aliasCycle(ctx, root) {
     return undefined;
 }
 // Once the tree settles, a `match` the schema leaves to the data stands for every result the data could take, so a
-// cycle one of them closes is the schema's error, whatever the data (ruling 142).
+// cycle one of them closes is the schema's error, whatever the data (ruling 142). One the schema settles, a result
+// of another's among them, stands for the result it takes.
 function resultCycle(ctx, res) {
     const opened = new Map();
+    let waits = false;
     const open = (v) => {
         if (true !== v.isMatchFunc || true === v.done) {
             return undefined;
         }
-        const out = opened.get(v) ??
+        const known = opened.get(v);
+        if (undefined !== known) {
+            return known;
+        }
+        const taken = v.settledOn(ctx);
+        waits ||= undefined === taken;
+        const out = undefined !== taken ? (taken.isNil ? [] : [taken]) :
             v.peg.filter((_, i) => 0 < i && (0 === i % 2 || (v.hasDefault() && i === v.peg.length - 1)))
                 .map((result) => (0, PrefVal_1.placed)(result, ctx, v.path));
         opened.set(v, out);
@@ -46,7 +54,7 @@ function resultCycle(ctx, res) {
     const starts = [];
     const roots = rootMaps(res);
     positions(roots, [], starts, open);
-    const found = 0 === opened.size ? undefined : cycleIn(roots, starts, open);
+    const found = waits ? cycleIn(roots, starts, open) : undefined;
     if (undefined !== found) {
         (0, err_1.makeNilErr)(ctx, 'path_cycle', found.ref).path = found.path;
     }

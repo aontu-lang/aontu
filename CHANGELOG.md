@@ -32,9 +32,11 @@ reference:
 | `k: integer`, `x: match($.k, 2, {a: $.y}, {a: 1})`, `y: {w: $.x.a}` | `{"k": 1}` | `valid` | the same |
 
 A `match` the schema settles stands for the result it takes, as the
-seventh row shows, and a key between the path and the member closes no
-cycle, as the last row shows. Rows: the cases in
-`test/spec/def-path.tsv` from `wc0` on.
+seventh row shows, and so does one that a result of a waiting `match`
+holds, so `match(1, 2, {a: $.y}, {a: 1})` there stands for `{a: 1}`
+alone. A key between the path and the member closes no cycle, as the
+last row shows. Rows: the cases in `test/spec/def-path.tsv` from `wc0`
+on.
 
 ### A spread that is a path or a name reads at one place
 

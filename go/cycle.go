@@ -62,9 +62,11 @@ func aliasCycle(ctx *Ctx, root Val) *NilVal {
 }
 
 // Once the tree settles, a `match` the schema leaves to the data stands for every result the data could take, so a
-// cycle one of them closes is the schema's error, whatever the data (ruling 142).
+// cycle one of them closes is the schema's error, whatever the data (ruling 142). One the schema settles, a result
+// of another's among them, stands for the result it takes.
 func resultCycle(ctx *Ctx, res Val) {
 	opened := map[Val][]Val{}
+	waits := false
 	open := func(v Val) []Val {
 		if !selects(v) {
 			return nil
@@ -72,11 +74,18 @@ func resultCycle(ctx *Ctx, res Val) {
 		f := v.(*FuncVal)
 		out, seen := opened[f]
 		if !seen {
-			last := len(f.peg) - 1
-			for i := 1; i <= last; i++ {
-				if 0 == i%2 || (matchHasDefault(f.peg) && i == last) {
-					out = append(out, instanceClone(f.peg[i], f.path))
+			taken, settled := matchSettledOn(ctx, f)
+			waits = waits || !settled
+			out = []Val{}
+			if !settled {
+				last := len(f.peg) - 1
+				for i := 1; i <= last; i++ {
+					if 0 == i%2 || (matchHasDefault(f.peg) && i == last) {
+						out = append(out, instanceClone(f.peg[i], f.path))
+					}
 				}
+			} else if !taken.Nil() {
+				out = append(out, taken)
 			}
 			opened[f] = out
 		}
@@ -84,7 +93,7 @@ func resultCycle(ctx *Ctx, res Val) {
 	}
 	roots := cycleRootMaps(res)
 	starts := cyclePositions(cycleRootTerms(roots), nil, nil, open)
-	if 0 < len(opened) {
+	if waits {
 		if found := cycleIn(roots, starts, open); nil != found {
 			n := makeNilErr(ctx, "path_cycle", found.ref, nil)
 			n.path = found.path

@@ -5071,7 +5071,10 @@ until the phase that encodes it lands.
    `match` that still waits standing for its results, each placed where
    the `match` stands, so a cycle any of them closes is `path_cycle`
    whatever the data. A `match` the schema settles stands for the result
-   it takes. The rows from `wc0` on of `test/spec/def-path.tsv` hold it.
+   it takes, one a result holds among them: `settledOn` drives a copy's
+   scrutinee and patterns in a trial, as evaluation does, and gives the
+   result the copy takes. The rows from `wc0` on of
+   `test/spec/def-path.tsv` hold it.
 
 143. **How the cycle checks read a `match` the schema settles.** Raised
    by #1232 while answering the review of ruling 134. Both engines check
