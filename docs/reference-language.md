@@ -2913,7 +2913,9 @@ exist. A key leaves a field behind: `%a: 1` names the value and emits
 `a` beside it. A prefix leaves the document as it was, so a shape can
 be named exactly where it is used without a key appearing to say so.
 The value stays where it was written and at its own path, so `x` above
-is still `1`, and nothing else is added. Either form binds the name for
+is still `1`, and nothing else is added. As a list element its path is
+the element's: `a: [%t =]` is refused at `$.a.0`, framed where its
+value was due. Either form binds the name for
 the file rather than for the place it sits, so either resolves from
 anywhere, and two declarations of one name unify whichever form each
 was written in and wherever each sat.

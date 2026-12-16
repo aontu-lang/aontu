@@ -656,9 +656,13 @@ func elemSpread(r *jsonic.Rule, ctx *jsonic.Context) {
 				// An element is a value position, so the prefix form applies.
 				if _, refused := keyRefusalOf(r.O0, r.O1, key); !refused &&
 					isAliasDecl(r.O0, r.O1, key) {
-					readAnnotation(ctx, r.O0, m[key])
-					list[len(list)-1] = m[key]
-					addAliasHoist(ctx, aliasScopedKey(key, srcURL(ctx)), m[key])
+					v := m[key]
+					if isElidedNode(v) {
+						v = elidedAt(-1, &elidedDue{tkn: r.Child.O0})
+					}
+					readAnnotation(ctx, r.O0, v)
+					list[len(list)-1] = v
+					addAliasHoist(ctx, aliasScopedKey(key, srcURL(ctx)), v)
 					return
 				}
 				if isAliasKey(r.O0, r.O1) && !isElidedNode(m[key]) {

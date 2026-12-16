@@ -1651,10 +1651,12 @@ help isolate the syntax error.`,
                 r.child.k.key = seg;
             }
             else if (0 < r.d && r.u.pair) {
+                const at = '' + (r.node?.length ?? 0);
                 const seg = '' + r.u.key;
-                r.child.k.path =
-                    [...r.k.path, '' + (r.node?.length ?? 0), seg];
-                r.child.k.key = seg;
+                // A declaration prefixes the element, which keeps its path.
+                const decl = isAliasDecl(true === r.u.aontu_optional_elem ? r.prev.o0 : r.o0, r.o1);
+                r.child.k.path = decl ? [...r.k.path, at] : [...r.k.path, at, seg];
+                r.child.k.key = decl ? at : seg;
             }
         })
             .bc((rule, ctx) => {
@@ -1681,8 +1683,8 @@ help isolate the syntax error.`,
                 }
                 if (null == v) {
                     v = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), rule, ctx), rule.child.o0);
-                    v.path = [...(rule.k?.path ?? []),
-                        '' + rule.node.length, key];
+                    v.path = [...(rule.k?.path ?? []), '' + rule.node.length,
+                        ...(null == kr && isAliasDecl(ktkn, rule.o1) ? [] : [key])];
                 }
                 // THE KEY IS HELD TO THE MAP'S RULES: a key the map rule would
                 // refuse (a bare-text refusal) is refused
