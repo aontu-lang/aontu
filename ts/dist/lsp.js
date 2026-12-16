@@ -228,10 +228,8 @@ function refusalDiagnostic(nil, inc) {
     const elsewhere = '' !== (own.url ?? '');
     const at = null != nil.parse ? nil.parse.at : inc.at(own.url ?? '', nil.site.load) ?? nil.site;
     const where = elsewhere && 0 < own.row ? inc.where(own) : '';
-    const row = at?.row ?? -1;
-    const col = at?.col ?? -1;
-    const start = row >= 1 && col >= 1
-        ? { line: row - 1, character: col - 1 }
+    const start = at.row >= 1 && at.col >= 1
+        ? { line: at.row - 1, character: at.col - 1 }
         : { line: 0, character: 0 };
     return {
         range: { start, end: { line: start.line, character: start.character + 1 } },
