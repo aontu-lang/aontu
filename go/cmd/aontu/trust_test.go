@@ -297,6 +297,16 @@ func TestTrustCliEveryVerbHonoursTheCapability(t *testing.T) {
 }
 
 func TestTrustCliEveryVerbHonoursTheTextExtensions(t *testing.T) {
+	trustEveryVerbReads(t, "--text-ext", "md", "text_ext", "string")
+}
+
+func TestTrustCliEveryVerbHonoursTheBytesExtensions(t *testing.T) {
+	trustEveryVerbReads(t, "--bytes-ext", "bin", "bytes_ext", "bytes")
+}
+
+// A verb reads an include by the flag; a package reads by its own
+// pkg.aontu, which no flag reaches.
+func trustEveryVerbReads(t *testing.T, flag, ext, field, kind string) {
 	dir := t.TempDir()
 	write := func(path, src string) {
 		t.Helper()
@@ -304,11 +314,11 @@ func TestTrustCliEveryVerbHonoursTheTextExtensions(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write(filepath.Join(dir, "doc.md"), "# hi\n")
+	write(filepath.Join(dir, "doc."+ext), "# hi\n")
 	entry := filepath.Join(dir, "main.aontu")
-	write(entry, "doc: @\"./doc.md\"\n")
+	write(entry, "doc: @\"./doc."+ext+"\"\n")
 	schema := filepath.Join(dir, "schema.aontu")
-	write(schema, "doc: string\n")
+	write(schema, "doc: "+kind+"\n")
 	overlay := filepath.Join(dir, "overlay.aontu")
 
 	refused := func(s string) bool {
@@ -325,10 +335,10 @@ func TestTrustCliEveryVerbHonoursTheTextExtensions(t *testing.T) {
 			t.Fatalf("read the include with no flag: %s",
 				strings.Join(args, " "))
 		}
-		wideOut, wideErr, _ := trustRun(append(args, "--text-ext", "md")...)
+		wideOut, wideErr, _ := trustRun(append(args, flag, ext)...)
 		if refused(wideOut + wideErr) {
-			t.Fatalf("dropped --text-ext: %s\n%s",
-				strings.Join(args, " "), wideOut+wideErr)
+			t.Fatalf("dropped %s: %s\n%s",
+				flag, strings.Join(args, " "), wideOut+wideErr)
 		}
 	}
 
@@ -356,10 +366,10 @@ func TestTrustCliEveryVerbHonoursTheTextExtensions(t *testing.T) {
 			t.Fatalf("read the include with no flag: %s",
 				strings.Join(args, " "))
 		}
-		wideOut, _, _ := trustRun(append(args, "--text-ext", "md")...)
+		wideOut, _, _ := trustRun(append(args, flag, ext)...)
 		if strings.Contains(wideOut, "verdict: error") {
-			t.Fatalf("dropped --text-ext: %s\n%s",
-				strings.Join(args, " "), wideOut)
+			t.Fatalf("dropped %s: %s\n%s",
+				flag, strings.Join(args, " "), wideOut)
 		}
 	}
 
@@ -367,8 +377,8 @@ func TestTrustCliEveryVerbHonoursTheTextExtensions(t *testing.T) {
 	// options: the canonical port listed the keys and then reported an
 	// empty shape, because the read it came from refused the include
 	// the read above it had honoured.
-	stanza, _, _ := trustRun("agentsmd", entry, "--text-ext", "md")
-	if !strings.Contains(stanza, "- Shape: `{\"doc\":string}`") {
+	stanza, _, _ := trustRun("agentsmd", entry, flag, ext)
+	if !strings.Contains(stanza, "- Shape: `{\"doc\":"+kind+"}`") {
 		t.Fatalf("agentsmd shape: %q", stanza)
 	}
 
@@ -380,9 +390,9 @@ func TestTrustCliEveryVerbHonoursTheTextExtensions(t *testing.T) {
 	}
 
 	gen := filepath.Join(dir, "gen.aontu")
-	write(gen, "doc: @\"./doc.md\"\nout: file({ name: \"o.txt\" }, [\"x\"])\n")
+	write(gen, "doc: @\"./doc."+ext+"\"\nout: file({ name: \"o.txt\" }, [\"x\"])\n")
 	profile := filepath.Join(dir, "prof.aontu")
-	write(profile, "doc: @\"./doc.md\"\naontu: { Lang: {} }\n")
+	write(profile, "doc: @\"./doc."+ext+"\"\naontu: { Lang: {} }\n")
 	generator := filepath.Join(dir, "gen.ts")
 	write(generator, "//- x: 1\nhello\n")
 
@@ -397,25 +407,50 @@ func TestTrustCliEveryVerbHonoursTheTextExtensions(t *testing.T) {
 	if !strings.Contains(allowBare, "verdict: error") {
 		t.Fatalf("allow read the include with no flag: %q", allowBare)
 	}
-	allowWide, _, _ := trustRun("allow", "--role", "dev", entry, "$.doc", "--text-ext", "md")
+	allowWide, _, _ := trustRun("allow", "--role", "dev", entry, "$.doc", flag, ext)
 	if !strings.Contains(allowWide, "verdict: refused") {
-		t.Fatalf("allow dropped --text-ext: %q", allowWide)
+		t.Fatalf("allow dropped %s: %q", flag, allowWide)
 	}
 
 	// The package verbs read a MODULE's document, so the extension
 	// that has to be readable is one inside the closure.
+	pkgProject := func(declares string) string {
+		at := trustPkgProject(t, "doc: @\"./doc."+ext+"\"")
+		store := filepath.Join(
+			at, "aontu_meta", "vendor", "corp.example", "schemas", "service")
+		write(filepath.Join(at, "main.aontu"),
+			"svc: @\"corp.example/schemas/service\"\n")
+		write(filepath.Join(store, "pkg.aontu"), "pkg: {path: "+
+			"\"corp.example/schemas/service\", main: \"service.aontu\""+
+			declares+"}\n")
+		write(filepath.Join(store, "doc."+ext), "# hi\n")
+		return at
+	}
+	declared := ", " + field + ": [\"" + ext + "\"]"
+
 	for _, args := range [][]string{{"sync"}, {"pkg", "tidy"}} {
 		seen[args[0]] = true
-		bareOut, _, _ := trustRun(append(append([]string{}, args...),
-			trustPkgProject(t, "doc: @\"./doc.md\""))...)
-		wideOut, _, _ := trustRun(append(append(append([]string{}, args...),
-			trustPkgProject(t, "doc: @\"./doc.md\"")), "--text-ext", "md")...)
-		if !strings.Contains(bareOut, "does not evaluate on its own") {
-			t.Fatalf("%s with no flag: %q", strings.Join(args, " "), bareOut)
+		flagOut, _, _ := trustRun(append(append(append([]string{}, args...),
+			pkgProject("")), flag, ext)...)
+		declOut, _, _ := trustRun(append(append([]string{}, args...),
+			pkgProject(declared))...)
+		if !strings.Contains(flagOut, "does not evaluate on its own") {
+			t.Fatalf("%s reached the package: %q", flag, flagOut)
 		}
-		if !strings.Contains(wideOut, "verdict: ok") {
-			t.Fatalf("%s dropped --text-ext: %q", strings.Join(args, " "), wideOut)
+		if !strings.Contains(declOut, "verdict: ok") {
+			t.Fatalf("%s ignored %s: %q", strings.Join(args, " "), field, declOut)
 		}
+	}
+
+	// An evaluation of the consumer is no different.
+	flagOut, flagErr, _ := trustRun("model", "get", "$.svc.doc",
+		filepath.Join(pkgProject(""), "main.aontu"), flag, ext)
+	if !refused(flagOut + flagErr) {
+		t.Fatalf("%s reached the package: %q", flag, flagOut+flagErr)
+	}
+	if _, declErr, code := trustRun("model", "get", "$.svc.doc",
+		filepath.Join(pkgProject(declared), "main.aontu")); 0 != code {
+		t.Fatalf("the package's %s: %d %q", field, code, declErr)
 	}
 
 	trustPartition(t, seen)

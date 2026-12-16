@@ -46,6 +46,7 @@ declare function computeDiagnostics(src: string, opts?: {
     vars?: Record<string, Val>;
     trust?: any;
     textExt?: string[];
+    bytesExt?: string[];
     base?: string;
 }): Diagnostic[];
 type MarkupContent = {

@@ -195,10 +195,10 @@ func TestTrustVerbOptionsConfineTheEngine(t *testing.T) {
 	// document, so that leg runs the resolver too. It answers "" for a
 	// document that does not stand up, which a denied include makes it.
 	policy := "aontu_policy: { compat: \"forward\" }\n" + src
-	if m := PolicyCompatTrust(policy, entry, nil, nil, nil); "forward" != m {
+	if m := PolicyCompatTrust(policy, entry, nil, nil, nil, nil); "forward" != m {
 		t.Fatalf("policy, unconfined: %q", m)
 	}
-	if m := PolicyCompatTrust(policy, entry, none, nil, nil); "" != m {
+	if m := PolicyCompatTrust(policy, entry, none, nil, nil, nil); "" != m {
 		t.Fatalf("policy ignored trust: %q", m)
 	}
 
@@ -214,15 +214,15 @@ func TestTrustVerbOptionsConfineTheEngine(t *testing.T) {
 		t.Fatalf("patch ignored Trust: %s", v)
 	}
 
-	open := aontuForPathTrust(entry, nil, nil, nil, false)
+	open := aontuForPathTrust(entry, nil, nil, nil, nil, false)
 	if got := open.Get(src, "$.a.secret", nil); !got.OK {
 		t.Fatalf("get, unconfined: %+v", got.Findings)
 	}
-	shut := aontuForPathTrust(entry, none, nil, nil, false)
+	shut := aontuForPathTrust(entry, none, nil, nil, nil, false)
 	if got := shut.Get(src, "$.a.secret", nil); got.OK {
 		t.Fatal("get ignored the capability")
 	}
-	if got := aontuForPathTrust(entry, none, nil, nil, false).Why(src, "$.a.secret"); got.OK {
+	if got := aontuForPathTrust(entry, none, nil, nil, nil, false).Why(src, "$.a.secret"); got.OK {
 		t.Fatal("why ignored the capability")
 	}
 }
@@ -524,5 +524,54 @@ func TestTextExtWideningAndItsLimits(t *testing.T) {
 	}
 	if got := tv.Canon(); `{"x":{"port":8080}}` != got {
 		t.Fatalf("toml re-read as text: %s", got)
+	}
+}
+
+func TestBytesExtWideningAndItsLimits(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return srcPath(p)
+	}
+	read := func(path string, bytesExt []string, textExt []string) (string, error) {
+		a := New()
+		a.BytesExt = bytesExt
+		a.TextExt = textExt
+		v, err := a.Parse(`x:@"` + path + `"`)
+		if nil != err {
+			return "", err
+		}
+		return v.Canon(), nil
+	}
+	md := write("doc.md", "# hi\n")
+
+	if got, err := read(md, []string{"md"}, nil); `{"x":bytes("IyBoaQo=")}` != got {
+		t.Fatalf("widened md: %s %v", got, err)
+	}
+	if got, err := read(write("empty.bin", ""), []string{"bin"}, nil); `{"x":bytes("")}` != got {
+		t.Fatalf("empty bin: %s %v", got, err)
+	}
+
+	// The withdrawn spelling and the refused one are not widened in ...
+	if _, err := read(write("old.aon", "z:1\n"), []string{"aon"}, nil); nil == err ||
+		!strings.Contains(err.Error(), "extension: .aon") {
+		t.Fatalf("aon was widened: %v", err)
+	}
+	if _, err := read(write("exec.js", "module.exports={}\n"), []string{"js"}, nil); nil == err ||
+		!strings.Contains(err.Error(), "extension: .js") {
+		t.Fatalf("js was widened: %v", err)
+	}
+
+	// ... a format the table names keeps its meaning ...
+	if got, err := read(write("conf.toml", "port = 8080\n"), []string{"toml"}, nil); `{"x":{"port":8080}}` != got {
+		t.Fatalf("toml re-read as bytes: %s %v", got, err)
+	}
+
+	// ... and an extension in both lists reads as text, a pair the CLI refuses.
+	if got, err := read(md, []string{"md"}, []string{"md"}); `{"x":"# hi\n"}` != got {
+		t.Fatalf("md in both: %s %v", got, err)
 	}
 }

@@ -1,0 +1,8 @@
+# The consuming project of a package whose own includes read bytes.
+pkg: {
+  path: "corp.example/app"
+  main: "main.aontu"
+}
+dep: {
+  "corp.example/blob": { v: "1.0.0" }
+}

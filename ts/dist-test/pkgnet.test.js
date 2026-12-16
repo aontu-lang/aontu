@@ -209,6 +209,42 @@ function lockOf(app) {
         const verify = await run(w, http, 'pkg', ['verify', app]);
         Assert.equal(verify.code, 0, verify.out);
     });
+    // A package names what its own includes read: its consumer passes no
+    // flag, and the consumer's flags reach no package.
+    (0, node_test_1.test)('a-package-reads-its-declared-extensions-for-a-consumer', async () => {
+        const w = world();
+        const http = (0, pkg_net_1.dirHttp)(w.repo);
+        const tree = publisher(w, 'service', '1.4.2', SERVICE + 'logo: @"./logo.png"\nnotes: @"./notes.md"\n', 'pkg: {text_ext: ["md"], bytes_ext: ["png"]}\n');
+        Fs.writeFileSync(Path.join(tree, 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+        Fs.writeFileSync(Path.join(tree, 'notes.md'), '# Notes\n');
+        const sent = await publish(w, tree);
+        Assert.equal(sent.code, 0, sent.out + sent.err);
+        const manifest = readJson(Path.join(at(w, 'service'), '1.4.2.manifest'));
+        Assert.deepEqual([manifest.text_ext, manifest.bytes_ext], [['md'], ['png']]);
+        const app = consumer(w, '"corp.example/service": {v: "1.4.2"}');
+        const sync = await run(w, http, 'sync', [app]);
+        Assert.equal(sync.code, 0, sync.out + sync.err);
+        Assert.equal((await run(w, http, 'pkg', ['verify', app])).code, 0);
+        const evalOf = (args) => {
+            const so = process.stdout.write;
+            const se = process.stderr.write;
+            let out = '';
+            process.stdout.write = (t) => ((out += t), true);
+            process.stderr.write = (t) => ((out += t), true);
+            try {
+                (0, cli_1.main)(['node', 'cli', ...args, Path.join(app, 'main.aontu')]);
+            }
+            finally {
+                process.stdout.write = so;
+                process.stderr.write = se;
+                process.exitCode = 0;
+            }
+            return out;
+        };
+        const read = { svc: { logo: 'iVBORw==', name: 'auth', notes: '# Notes\n', port: 8080 } };
+        Assert.deepEqual(JSON.parse(evalOf([])), read);
+        Assert.deepEqual(JSON.parse(evalOf(['--bytes-ext', 'md', '--text-ext', 'png'])), read);
+    });
     (0, node_test_1.test)('frozen-refuses-a-lock-that-would-change', async () => {
         const w = world();
         const http = (0, pkg_net_1.dirHttp)(w.repo);
@@ -474,7 +510,7 @@ function lockOf(app) {
         Assert.match(i.out, /refused: inclusion_missing: /);
         // The most specific entry wins, whatever the declaration order.
         const config = (0, pkg_net_1.repoConfig)(consumer(w, dep, 'repo: {trust: {"corp.example/service": {signer: "' + KEY_ID + '", inclusion: none}, ' +
-            '"corp.example/service/*": {signer: forge}, "corp.example/*": {signer: "' + KEY_ID + '"}}}\n'), (0, cli_1.pkgToolOptions)({ kind: 'system', textExt: [] }, w.dir));
+            '"corp.example/service/*": {signer: forge}, "corp.example/*": {signer: "' + KEY_ID + '"}}}\n'), (0, cli_1.pkgToolOptions)({ kind: 'system', textExt: [], bytesExt: [] }, w.dir));
         Assert.equal((0, pkg_net_1.trustEntryFor)(config, 'corp.example/service').signer, KEY_ID);
         Assert.equal((0, pkg_net_1.trustEntryFor)(config, 'corp.example/service').inclusion, 'none');
         Assert.equal((0, pkg_net_1.trustEntryFor)(config, 'corp.example/service/sub').signer, 'forge');
@@ -626,6 +662,14 @@ function lockOf(app) {
         Assert.match((await run(w, http, 'sync', [app])).out, /refused: module_integrity: corp.example\/service 1.4.2 means aon1-.*, and the manifest pins aon1-A+/);
         serve([good[0], { path: 'pkg.aontu', data: new Uint8Array(Buffer.from('pkg: {path: "corp.example/service", version: "1.4.1", main: "main.aontu"}\n')) }]);
         Assert.match((await run(w, http, 'sync', [app])).out, /refused: manifest_invalid: the package file inside corp.example\/service 1.4.2 disagrees with the manifest/);
+        // A file only the manifest's lists admit, which the package file
+        // inside must name too.
+        const logo = { path: 'logo.png', data: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) };
+        serve([...good, logo]);
+        Assert.match((await run(w, http, 'sync', [app])).out, /refused: archive_entry_forbidden: .* carries logo.png, which the allowlist does not admit/);
+        serve([...good, logo], (m) => { m.bytes_ext = ['png']; });
+        Assert.match((await run(w, http, 'sync', [app])).out, /refused: manifest_invalid: the package file inside corp.example\/service 1.4.2 disagrees with the manifest/);
+        serve(good, (m) => { delete m.bytes_ext; });
         serve([{ path: 'main.aontu', data: new Uint8Array(Buffer.from('a: 1\na: 2\n')) }, good[1]]);
         Assert.match((await run(w, http, 'sync', [app])).out, /refused: module_integrity: corp.example\/service 1.4.2 means nothing \(it does not evaluate\)/);
         serve(good, (m) => { m.deps = { 'alias:x': { v: '1.0.0' } }; });
@@ -687,6 +731,9 @@ function lockOf(app) {
             [(m) => { delete m.modules[0].canon; }, /modules is not the one module/],
             [(m) => { m.modules[0].main = '../main.aontu'; }, /modules names an entry the archive does not hold/],
             [(m) => { m.modules[0].main = 'other.aontu'; }, /modules names an entry the archive does not hold/],
+            [(m) => { m.text_ext = 'md'; }, /^text_ext \(not a list of extensions\)$/],
+            [(m) => { m.bytes_ext = ['a b']; }, /^bytes_ext \(not a list of extensions\)$/],
+            [(m) => { m.text_ext = ['md']; m.bytes_ext = ['.MD']; }, /^bytes_ext \(md is in text_ext too\)$/],
         ];
         for (const [edit, want] of cases) {
             const m = base();
@@ -695,6 +742,7 @@ function lockOf(app) {
         }
         Assert.equal((0, pkg_net_1.manifestError)(null), 'schema is not aontu-package/v1');
         Assert.equal((0, pkg_net_1.manifestError)({ ...base(), deps: { 'corp.example/y': { v: '1.0.0', pkg: 'corp.example/z' } } }), undefined);
+        Assert.equal((0, pkg_net_1.manifestError)({ ...base(), text_ext: ['md'], bytes_ext: ['png'] }), undefined);
         Assert.equal((0, pkg_net_1.relPathError)(''), 'an entry path is empty, absolute or a directory');
         Assert.equal((0, pkg_net_1.relPathError)('a/'), 'an entry path is empty, absolute or a directory');
         Assert.equal((0, pkg_net_1.relPathError)('a b.aontu'), 'an entry path element is outside the alphabet');
@@ -804,7 +852,7 @@ function lockOf(app) {
         Assert.equal(moved.code, 1, moved.out);
         Assert.match(moved.out, /lockfile would change: corp.example\/common: 1.0.0 -> 1.1.0/);
         // A publish whose options carry no cache, as a confined caller's do.
-        const noCache = { eval: (0, cli_1.pkgToolOptions)({ kind: 'system', textExt: [] }, w.dir).eval };
+        const noCache = { eval: (0, cli_1.pkgToolOptions)({ kind: 'system', textExt: [], bytesExt: [] }, w.dir).eval };
         const direct = await (0, pkg_net_1.pkgPublish)(publisher(w, 'direct', '1.0.0', 'x: 1\n', 'publish: public\n'), noCache, http, { yes: true, key: w.key, to: w.repo });
         Assert.equal(direct.verdict, 'sent', JSON.stringify(direct));
         // A configuration the client refuses before it asks; why with no
@@ -844,7 +892,7 @@ function lockOf(app) {
     });
     (0, node_test_1.test)('editing-the-package-file', () => {
         const w = world();
-        const options = (0, cli_1.pkgToolOptions)({ kind: 'system', textExt: [] }, w.dir);
+        const options = (0, cli_1.pkgToolOptions)({ kind: 'system', textExt: [], bytesExt: [] }, w.dir);
         const app = consumer(w, '"corp.example/service": {v: "1.4.2"}');
         Assert.match((0, pkg_net_1.editDeps)(app, { op: 'raise', key: 'corp.example/none', v: '1.0.0' }, options), /is not on one line of pkg.aontu; edit it by hand/);
         Fs.writeFileSync(Path.join(app, 'pkg.aontu'), 'dep: {\n  "corp.example/service": {\n    v: "1.4.2"\n  }\n}\n');
@@ -902,7 +950,7 @@ function lockOf(app) {
             get: async () => { throw new Error('boom'); },
             post: async () => { throw new Error('boom'); },
         };
-        const options = (0, cli_1.pkgToolOptions)({ kind: 'system', textExt: [] }, w.dir);
+        const options = (0, cli_1.pkgToolOptions)({ kind: 'system', textExt: [], bytesExt: [] }, w.dir);
         Fs.rmSync(Path.join(w.cache, 'aontu'), { recursive: true, force: true });
         await Assert.rejects((0, pkg_net_1.pkgSync)(consumer(w, '"corp.example/service": {v: "1.4.2"}'), { ...options, cache: Path.join(w.cache, 'aontu', 'pkg') }, boom, {}), /boom/);
         // A dependency key that is not a package path, and an alias that
@@ -1036,7 +1084,7 @@ function lockOf(app) {
         await new Promise((r) => sink.close(() => r()));
         const dead = await run(w, (0, pkg_net_1.defaultHttp)(), 'publish', ['--yes', '--key', w.key, '--write', 'http://127.0.0.1:1', priv]);
         Assert.match(dead.out, /refused: fetch_failed: the write path answered 0/);
-        const options = (0, cli_1.pkgToolOptions)({ kind: 'system', textExt: [] }, w.dir);
+        const options = (0, cli_1.pkgToolOptions)({ kind: 'system', textExt: [], bytesExt: [] }, w.dir);
         const boom = {
             get: async () => { throw new Error('boom'); },
             post: async () => { throw new Error('boom'); },
@@ -1226,7 +1274,7 @@ function lockOf(app) {
     });
     (0, node_test_1.test)('the-layout-writer-and-the-directory-reader', async () => {
         const w = world();
-        const options = (0, cli_1.pkgToolOptions)({ kind: 'system', textExt: [] }, w.dir);
+        const options = (0, cli_1.pkgToolOptions)({ kind: 'system', textExt: [], bytesExt: [] }, w.dir);
         const http = (0, pkg_net_1.dirHttp)(w.repo);
         Assert.equal((await http.post('http://x/y', { manifest: new Uint8Array(), proof: new Uint8Array(), archive: new Uint8Array() }, '')).status, 405);
         Assert.equal((await http.get('http://x/pkg/../etc')).status, 404);

@@ -10,6 +10,7 @@ export type ReachOptions = {
     path?: string;
     trust?: TrustOptions;
     textExt?: string[];
+    bytesExt?: string[];
     readByExtension?: boolean;
     relation?: string;
 };

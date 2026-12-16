@@ -98,9 +98,10 @@ type VetOptions struct {
 
 	Trust *TrustOptions
 
-	// TextExt is the extensions additionally read as text (the CLI's
-	// --text-ext), the other half of what an include may read.
-	TextExt []string
+	// TextExt and BytesExt are what an include additionally reads as
+	// text and as bytes: the CLI's --text-ext and --bytes-ext.
+	TextExt  []string
+	BytesExt []string
 
 	// HostVars are the bindings of the CLI's --var and --var-text.
 	HostVars map[string]HostVar
@@ -118,7 +119,7 @@ type VetOptions struct {
 	ReadByExtension bool
 }
 
-func aontuForPathTrust(path string, trust *TrustOptions, textExt []string,
+func aontuForPathTrust(path string, trust *TrustOptions, textExt, bytesExt []string,
 	hostVars map[string]HostVar, byExt bool) *Aontu {
 	a := New()
 	if "" != path {
@@ -128,6 +129,7 @@ func aontuForPathTrust(path string, trust *TrustOptions, textExt []string,
 		a.Trust = trust
 	}
 	a.TextExt = textExt
+	a.BytesExt = bytesExt
 	a.HostVars = hostVars
 	a.entry = path
 	a.ReadByExtension = byExt
@@ -396,7 +398,7 @@ func anchorParts(root Val, parts []string) Val {
 // does not carry, at the anchor's own paths.
 func filledFindings(generated any, unified Val, dataSrc string,
 	options VetOptions, prov vetProv, sources vetSources) []VetFinding {
-	ownA := aontuForPathTrust(options.DataPath, options.Trust, options.TextExt,
+	ownA := aontuForPathTrust(options.DataPath, options.Trust, options.TextExt, options.BytesExt,
 		options.HostVars, options.ReadByExtension)
 	ownA.ExactNumbers = options.ExactNumbers
 	parsed, _ := ownA.Parse(dataSrc)
@@ -646,10 +648,10 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 	}
 
 	schemaA := aontuForPathTrust(
-		options.SchemaPath, options.Trust, options.TextExt, options.HostVars,
+		options.SchemaPath, options.Trust, options.TextExt, options.BytesExt, options.HostVars,
 		options.ReadByExtension)
 	dataA := aontuForPathTrust(
-		options.DataPath, options.Trust, options.TextExt, options.HostVars,
+		options.DataPath, options.Trust, options.TextExt, options.BytesExt, options.HostVars,
 		options.ReadByExtension)
 	dataA.ExactNumbers = options.ExactNumbers
 
@@ -793,7 +795,7 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 	if options.Coverage {
 		measured := dataVal
 		coverA := aontuForPathTrust(
-			options.DataPath, options.Trust, options.TextExt, options.HostVars,
+			options.DataPath, options.Trust, options.TextExt, options.BytesExt, options.HostVars,
 			options.ReadByExtension)
 		coverA.ExactNumbers = options.ExactNumbers
 		if parsed, cerr := coverA.Parse(dataSrc); nil == cerr {

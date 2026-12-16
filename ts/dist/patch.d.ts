@@ -7,6 +7,7 @@ export type PatchOptions = {
     inPlace?: boolean;
     trust?: TrustOptions;
     textExt?: string[];
+    bytesExt?: string[];
     hostVars?: HostVars;
 };
 export type PatchReplacement = {

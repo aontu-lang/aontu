@@ -12452,9 +12452,11 @@ publish as an `error`, as they class a call the schema can't build,
 and the rows take such a name only at the top.
 
 The definition doesn't yet read an extension the calling program adds
-to those read as text, as `--text-ext` does, and no term of the
-definition spells a destructure over a term that isn't a load, which
-both engines refuse.
+to those read as text, as `--text-ext` does, or one it names to be read
+as bytes, as `--bytes-ext` does, nor the extensions a package's
+`pkg.aontu` names for its own loads, and no term of the definition
+spells a destructure over a term that isn't a load, which both engines
+refuse.
 
 ### Modules
 

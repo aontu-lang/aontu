@@ -81,7 +81,9 @@ type OutMessage = {
 
 function computeDiagnostics(
   src: string,
-  opts?: { vars?: Record<string, Val>, trust?: any, textExt?: string[], base?: string }
+  opts?: {
+    vars?: Record<string, Val>, trust?: any, textExt?: string[], bytesExt?: string[], base?: string,
+  }
 ): Diagnostic[] {
   const aontu = new Aontu(includeOpts(opts ?? {}))
 

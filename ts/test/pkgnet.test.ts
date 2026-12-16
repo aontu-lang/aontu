@@ -234,6 +234,48 @@ describe('pkg-net', () => {
   })
 
 
+  // A package names what its own includes read: its consumer passes no
+  // flag, and the consumer's flags reach no package.
+  test('a-package-reads-its-declared-extensions-for-a-consumer', async () => {
+    const w = world()
+    const http = dirHttp(w.repo)
+    const tree = publisher(w, 'service', '1.4.2',
+      SERVICE + 'logo: @"./logo.png"\nnotes: @"./notes.md"\n',
+      'pkg: {text_ext: ["md"], bytes_ext: ["png"]}\n')
+    Fs.writeFileSync(Path.join(tree, 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]))
+    Fs.writeFileSync(Path.join(tree, 'notes.md'), '# Notes\n')
+    const sent = await publish(w, tree)
+    Assert.equal(sent.code, 0, sent.out + sent.err)
+    const manifest = readJson(Path.join(at(w, 'service'), '1.4.2.manifest'))
+    Assert.deepEqual([manifest.text_ext, manifest.bytes_ext], [['md'], ['png']])
+
+    const app = consumer(w, '"corp.example/service": {v: "1.4.2"}')
+    const sync = await run(w, http, 'sync', [app])
+    Assert.equal(sync.code, 0, sync.out + sync.err)
+    Assert.equal((await run(w, http, 'pkg', ['verify', app])).code, 0)
+
+    const evalOf = (args: string[]): string => {
+      const so = process.stdout.write
+      const se = process.stderr.write
+      let out = ''
+      ;(process.stdout as any).write = (t: any) => ((out += t), true)
+      ;(process.stderr as any).write = (t: any) => ((out += t), true)
+      try {
+        cliMain(['node', 'cli', ...args, Path.join(app, 'main.aontu')])
+      }
+      finally {
+        process.stdout.write = so
+        process.stderr.write = se
+        process.exitCode = 0
+      }
+      return out
+    }
+    const read = { svc: { logo: 'iVBORw==', name: 'auth', notes: '# Notes\n', port: 8080 } }
+    Assert.deepEqual(JSON.parse(evalOf([])), read)
+    Assert.deepEqual(JSON.parse(evalOf(['--bytes-ext', 'md', '--text-ext', 'png'])), read)
+  })
+
+
   test('frozen-refuses-a-lock-that-would-change', async () => {
     const w = world()
     const http = dirHttp(w.repo)
@@ -573,7 +615,7 @@ describe('pkg-net', () => {
     const config = repoConfig(consumer(w, dep,
       'repo: {trust: {"corp.example/service": {signer: "' + KEY_ID + '", inclusion: none}, ' +
       '"corp.example/service/*": {signer: forge}, "corp.example/*": {signer: "' + KEY_ID + '"}}}\n'),
-    pkgToolOptions({ kind: 'system', textExt: [] }, w.dir))
+    pkgToolOptions({ kind: 'system', textExt: [], bytesExt: [] }, w.dir))
     Assert.equal(trustEntryFor(config, 'corp.example/service').signer, KEY_ID)
     Assert.equal(trustEntryFor(config, 'corp.example/service').inclusion, 'none')
     Assert.equal(trustEntryFor(config, 'corp.example/service/sub').signer, 'forge')
@@ -760,6 +802,16 @@ describe('pkg-net', () => {
       'pkg: {path: "corp.example/service", version: "1.4.1", main: "main.aontu"}\n')) }])
     Assert.match((await run(w, http, 'sync', [app])).out,
       /refused: manifest_invalid: the package file inside corp.example\/service 1.4.2 disagrees with the manifest/)
+    // A file only the manifest's lists admit, which the package file
+    // inside must name too.
+    const logo = { path: 'logo.png', data: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) }
+    serve([...good, logo])
+    Assert.match((await run(w, http, 'sync', [app])).out,
+      /refused: archive_entry_forbidden: .* carries logo.png, which the allowlist does not admit/)
+    serve([...good, logo], (m) => { m.bytes_ext = ['png'] })
+    Assert.match((await run(w, http, 'sync', [app])).out,
+      /refused: manifest_invalid: the package file inside corp.example\/service 1.4.2 disagrees with the manifest/)
+    serve(good, (m) => { delete m.bytes_ext })
     serve([{ path: 'main.aontu', data: new Uint8Array(Buffer.from('a: 1\na: 2\n')) }, good[1]])
     Assert.match((await run(w, http, 'sync', [app])).out,
       /refused: module_integrity: corp.example\/service 1.4.2 means nothing \(it does not evaluate\)/)
@@ -832,6 +884,9 @@ describe('pkg-net', () => {
       [(m) => { delete m.modules[0].canon }, /modules is not the one module/],
       [(m) => { m.modules[0].main = '../main.aontu' }, /modules names an entry the archive does not hold/],
       [(m) => { m.modules[0].main = 'other.aontu' }, /modules names an entry the archive does not hold/],
+      [(m) => { m.text_ext = 'md' }, /^text_ext \(not a list of extensions\)$/],
+      [(m) => { m.bytes_ext = ['a b'] }, /^bytes_ext \(not a list of extensions\)$/],
+      [(m) => { m.text_ext = ['md']; m.bytes_ext = ['.MD'] }, /^bytes_ext \(md is in text_ext too\)$/],
     ]
     for (const [edit, want] of cases) {
       const m = base()
@@ -841,6 +896,7 @@ describe('pkg-net', () => {
     Assert.equal(manifestError(null), 'schema is not aontu-package/v1')
     Assert.equal(manifestError({ ...base(), deps: { 'corp.example/y': { v: '1.0.0', pkg: 'corp.example/z' } } }),
       undefined)
+    Assert.equal(manifestError({ ...base(), text_ext: ['md'], bytes_ext: ['png'] }), undefined)
 
     Assert.equal(relPathError(''), 'an entry path is empty, absolute or a directory')
     Assert.equal(relPathError('a/'), 'an entry path is empty, absolute or a directory')
@@ -960,7 +1016,7 @@ describe('pkg-net', () => {
     Assert.match(moved.out, /lockfile would change: corp.example\/common: 1.0.0 -> 1.1.0/)
 
     // A publish whose options carry no cache, as a confined caller's do.
-    const noCache = { eval: pkgToolOptions({ kind: 'system', textExt: [] }, w.dir).eval }
+    const noCache = { eval: pkgToolOptions({ kind: 'system', textExt: [], bytesExt: [] }, w.dir).eval }
     const direct = await pkgPublish(publisher(w, 'direct', '1.0.0', 'x: 1\n', 'publish: public\n'),
       noCache, http, { yes: true, key: w.key, to: w.repo })
     Assert.equal(direct.verdict, 'sent', JSON.stringify(direct))
@@ -999,7 +1055,7 @@ describe('pkg-net', () => {
 
   test('editing-the-package-file', () => {
     const w = world()
-    const options = pkgToolOptions({ kind: 'system', textExt: [] }, w.dir)
+    const options = pkgToolOptions({ kind: 'system', textExt: [], bytesExt: [] }, w.dir)
     const app = consumer(w, '"corp.example/service": {v: "1.4.2"}')
 
     Assert.match(editDeps(app, { op: 'raise', key: 'corp.example/none', v: '1.0.0' }, options) as string,
@@ -1075,7 +1131,7 @@ describe('pkg-net', () => {
       get: async () => { throw new Error('boom') },
       post: async () => { throw new Error('boom') },
     }
-    const options = pkgToolOptions({ kind: 'system', textExt: [] }, w.dir)
+    const options = pkgToolOptions({ kind: 'system', textExt: [], bytesExt: [] }, w.dir)
     Fs.rmSync(Path.join(w.cache, 'aontu'), { recursive: true, force: true })
     await Assert.rejects(pkgSync(consumer(w, '"corp.example/service": {v: "1.4.2"}'),
       { ...options, cache: Path.join(w.cache, 'aontu', 'pkg') }, boom, {}), /boom/)
@@ -1231,7 +1287,7 @@ describe('pkg-net', () => {
     const dead = await run(w, defaultHttp(), 'publish',
       ['--yes', '--key', w.key, '--write', 'http://127.0.0.1:1', priv])
     Assert.match(dead.out, /refused: fetch_failed: the write path answered 0/)
-    const options = pkgToolOptions({ kind: 'system', textExt: [] }, w.dir)
+    const options = pkgToolOptions({ kind: 'system', textExt: [], bytesExt: [] }, w.dir)
     const boom: PkgHttp = {
       get: async () => { throw new Error('boom') },
       post: async () => { throw new Error('boom') },
@@ -1446,7 +1502,7 @@ describe('pkg-net', () => {
 
   test('the-layout-writer-and-the-directory-reader', async () => {
     const w = world()
-    const options = pkgToolOptions({ kind: 'system', textExt: [] }, w.dir)
+    const options = pkgToolOptions({ kind: 'system', textExt: [], bytesExt: [] }, w.dir)
     const http = dirHttp(w.repo)
     Assert.equal((await http.post('http://x/y', { manifest: new Uint8Array(), proof: new Uint8Array(), archive: new Uint8Array() }, '')).status, 405)
     Assert.equal((await http.get('http://x/pkg/../etc')).status, 404)

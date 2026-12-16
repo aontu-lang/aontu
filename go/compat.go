@@ -159,7 +159,7 @@ func CompatOutcome(nextSrc, priorSrc string, opts *SubsumeOptions) OutcomeReport
 		specificSrc: priorSrc,
 	}
 	load := func(src, path string) Val {
-		a := aontuForPathTrust(path, options.Trust, options.TextExt,
+		a := aontuForPathTrust(path, options.Trust, options.TextExt, options.BytesExt,
 			options.HostVars, options.ReadByExtension)
 		v, err := a.Unify(src)
 		if err != nil || nil == v || v.Nil() {

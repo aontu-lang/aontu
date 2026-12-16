@@ -8,6 +8,7 @@ import { riderText } from './rider'
 type IncludeOptions = {
   trust?: TrustOptions
   textExt?: string[]
+  bytesExt?: string[]
   hostVars?: HostVars
   readByExtension?: boolean
   base?: string
@@ -18,6 +19,8 @@ function includeOpts(options: IncludeOptions): Partial<AontuOptions> {
     ...(null == options.trust ? {} : { trust: options.trust }),
     ...(null == options.textExt || 0 === options.textExt.length
       ? {} : { textExt: options.textExt }),
+    ...(null == options.bytesExt || 0 === options.bytesExt.length
+      ? {} : { bytesExt: options.bytesExt }),
     ...(null == options.hostVars ? {} : { hostVars: options.hostVars }),
     ...(true === options.readByExtension ? { readByExtension: true } : {}),
     ...(null == options.base ? {} : { base: options.base }),

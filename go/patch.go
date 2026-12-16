@@ -13,9 +13,10 @@ type PatchOptions struct {
 	// docs/trust.md). Nil means today's default.
 	Trust *TrustOptions
 
-	// TextExt is the extensions additionally read as text (the CLI's
-	// --text-ext), the other half of what an include may read.
-	TextExt []string
+	// TextExt and BytesExt are what an include additionally reads as
+	// text and as bytes: the CLI's --text-ext and --bytes-ext.
+	TextExt  []string
+	BytesExt []string
 
 	// HostVars are the bindings of the CLI's --var and --var-text.
 	HostVars map[string]HostVar
@@ -146,6 +147,7 @@ func Patch(
 	report := Vet(entrySrc, overlay, &VetOptions{
 		Trust:      options.Trust,
 		TextExt:    options.TextExt,
+		BytesExt:   options.BytesExt,
 		HostVars:   options.HostVars,
 		DataPath:   options.OverlayPath,
 		DataURL:    options.OverlayPath,

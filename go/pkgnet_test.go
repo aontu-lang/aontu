@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -295,6 +296,49 @@ func TestPkgNetRoundTrip(t *testing.T) {
 		"{\"lock\":{\"corp.example/other\":{\"archive\":\"\",\"canon\":\"\",\"v\":\"1.0.0\"}}}\n")
 	if again := evalPkg(mustRead(t, filepath.Join(app, "main.aontu")), filepath.Join(app, "main.aontu"), w.opts); !again.ok {
 		t.Fatal("an unpinned vendored import")
+	}
+}
+
+// A package names what its own includes read: its consumer passes no
+// flag, and the consumer's flags reach no package. Twin:
+// a-package-reads-its-declared-extensions-for-a-consumer.
+func TestPkgNetAPackageReadsItsDeclaredExtensionsForAConsumer(t *testing.T) {
+	w := newNetWorld(t)
+	tree := w.publisher("service", "1.4.2",
+		netService+"logo: @\"./logo.png\"\nnotes: @\"./notes.md\"\n",
+		"pkg: {text_ext: [\"md\"], bytes_ext: [\"png\"]}\n")
+	write(t, filepath.Join(tree, "logo.png"), "\x89PNG")
+	write(t, filepath.Join(tree, "notes.md"), "# Notes\n")
+	w.mustPublish(tree)
+	m := readJSON(t, filepath.Join(w.at("service"), "1.4.2.manifest"))
+	if "[md] [png]" != fmt.Sprint(m["text_ext"], " ", m["bytes_ext"]) {
+		t.Fatalf("manifest lists %v %v", m["text_ext"], m["bytes_ext"])
+	}
+
+	app := w.consumer("\"corp.example/service\": {v: \"1.4.2\"}", "")
+	if r := w.sync(app, false); "ok" != r.Verdict {
+		t.Fatalf("sync: %s %s", r.Verdict, refusalText(r.Refusal))
+	}
+	if r := PkgVerify(app, w.opts); "ok" != r.Verdict {
+		t.Fatalf("verify: %+v", r)
+	}
+
+	read := func(textExt, bytesExt []string) string {
+		a := NewWithBase(app)
+		a.File = filepath.Join(app, "main.aontu")
+		a.TextExt, a.BytesExt = textExt, bytesExt
+		out, err := a.Generate(mustRead(t, a.File))
+		if nil != err {
+			t.Fatalf("evaluate: %v", err)
+		}
+		return fmt.Sprint(out)
+	}
+	want := "map[svc:map[logo:iVBORw== name:auth notes:# Notes\n port:8080]]"
+	if got := read(nil, nil); want != got {
+		t.Fatalf("read %q", got)
+	}
+	if got := read([]string{"png"}, []string{"md"}); want != got {
+		t.Fatalf("flags reached the package: %q", got)
 	}
 }
 
@@ -846,6 +890,14 @@ func TestPkgBytesBeforeMeaningRefusals(t *testing.T) {
 	refusedWith(t, w.sync(app, false).Refusal, "module_integrity", `means aon1-.*, and the manifest pins aon1-A+`)
 	serve([]ZipEntry{good[0], {Path: "pkg.aontu", Data: []byte("pkg: {path: \"corp.example/service\", version: \"1.4.1\", main: \"main.aontu\"}\n")}}, none)
 	refusedWith(t, w.sync(app, false).Refusal, "manifest_invalid", `package file inside corp.example/service 1.4.2 disagrees`)
+	// A file only the manifest's lists admit, which the package file
+	// inside must name too.
+	logo := ZipEntry{Path: "logo.png", Data: []byte{0x89, 0x50, 0x4e, 0x47}}
+	serve(append(append([]ZipEntry{}, good...), logo), none)
+	refusedWith(t, w.sync(app, false).Refusal, "archive_entry_forbidden", `carries logo.png, which the allowlist does not admit`)
+	serve(append(append([]ZipEntry{}, good...), logo), func(m map[string]any) { m["bytes_ext"] = []any{"png"} })
+	refusedWith(t, w.sync(app, false).Refusal, "manifest_invalid", `package file inside corp.example/service 1.4.2 disagrees`)
+	serve(good, func(m map[string]any) { delete(m, "bytes_ext") })
 	serve([]ZipEntry{{Path: "main.aontu", Data: []byte("a: 1\na: 2\n")}, good[1]}, none)
 	refusedWith(t, w.sync(app, false).Refusal, "module_integrity", `means nothing \(it does not evaluate\)`)
 	serve(good, func(m map[string]any) { m["deps"] = map[string]any{"alias:x": map[string]any{"v": "1.0.0"}} })
@@ -930,6 +982,9 @@ func TestManifestAndProofShapes(t *testing.T) {
 		{func(m map[string]any) { m["moved"] = "x" }, "moved is not a package path"},
 		{func(m map[string]any) { m["retract"] = []any{"x"} }, "retract is not a list of versions"},
 		{func(m map[string]any) { m["retract"] = "x" }, "retract is not a list of versions"},
+		{func(m map[string]any) { m["text_ext"] = "md" }, "text_ext (not a list of extensions)"},
+		{func(m map[string]any) { m["bytes_ext"] = []any{"a b"} }, "bytes_ext (not a list of extensions)"},
+		{func(m map[string]any) { m["text_ext"], m["bytes_ext"] = []any{"md"}, []any{".MD"} }, "bytes_ext (md is in text_ext too)"},
 	}
 	for _, c := range cases {
 		m := base()
@@ -953,6 +1008,7 @@ func TestManifestAndProofShapes(t *testing.T) {
 	ok["deps"] = map[string]any{"corp.example/y": map[string]any{"v": "1.0.0", "pkg": "corp.example/z"}}
 	ok["retract"] = []any{"0.9.0"}
 	ok["moved"] = "corp.example/z"
+	ok["text_ext"], ok["bytes_ext"] = []any{"md"}, []any{"png"}
 	if bad := ManifestError(ok); "" != bad {
 		t.Fatal(bad)
 	}

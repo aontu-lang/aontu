@@ -49,6 +49,7 @@ type AontuOptions = {
   trust?: TrustOptions // Trust profile (G5, docs/trust.md)
 
   textExt?: string[]
+  bytesExt?: string[]
 
   exactNumbers?: boolean
 

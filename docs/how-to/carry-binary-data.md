@@ -1,5 +1,5 @@
 ---
-description: Carry bytes through a JSON document as base64, base64url or hex text with `encode`, `decode` and the `bytes` type, and bound the numbers of a binary record with the sized names of `aontu:num`.
+description: Carry bytes through a JSON document as base64, base64url or hex text with `encode`, `decode` and the `bytes` type, include a file's bytes with `--bytes-ext`, and bound the numbers of a binary record with the sized names of `aontu:num`.
 group: schemas
 order: 65
 ---
@@ -9,9 +9,9 @@ order: 65
 JSON has no bytes, so binary data crosses as text in a named encoding.
 `encode(s, name)` writes a string's UTF-8 bytes in one, and
 `decode(t, name)` reads the string back. Bytes that are no string are
-a `bytes` value, which reads the same text. The numbers of a binary
-record are the other half, and `@"aontu:num"` has a name for each
-size.
+a `bytes` value, which reads the same text, and a file's bytes are
+one too. The numbers of a binary record are the other half, and
+`@"aontu:num"` has a name for each size.
 
 ## Encode a string's bytes
 
@@ -129,6 +129,65 @@ $ aontu data.aontu
 }
 ```
 
+## Include a file's bytes
+
+A key, an image or any other file that is no text is read whole, as
+one `bytes` value, by an include whose extension `--bytes-ext` names.
+The value is the one `bytes` makes, so `len` bounds its size. Write
+`stamp.bin`:
+
+<!-- test: file stamp.bin -->
+```
+v1
+```
+
+and load it in `stamp.aontu`:
+
+<!-- test: file stamp.aontu -->
+```aontu
+stamp: @"./stamp.bin" & len(max(4096))
+hex: encode($.stamp, "hex")
+```
+
+<!-- test: run -->
+```sh
+$ aontu --bytes-ext bin stamp.aontu
+{
+  "hex": "76310a",
+  "stamp": "djEK"
+}
+```
+
+Without the flag the include is refused, since no format is named
+`.bin`:
+
+<!-- test: run -->
+```sh
+$ aontu stamp.aontu
+[aontu/include_extension]: include not readable: ./stamp.bin (extension: .bin)
+...
+$ echo $?
+1
+```
+
+A package that carries such a file lists the extension in its
+`pkg.aontu` instead, and whoever imports it passes no flag. Write
+`pkg.aontu`:
+
+<!-- test: file pkg.aontu -->
+```aontu
+pkg: { path:"corp.example/stamp" bytes_ext: ["bin"] }
+```
+
+<!-- test: run -->
+```sh
+$ aontu stamp.aontu
+{
+  "hex": "76310a",
+  "stamp": "djEK"
+}
+```
+
 ## Bound the numbers of a binary record
 
 A header, a packet or a file record holds fixed-width numbers, and
@@ -197,5 +256,7 @@ constraint](name-a-reusable-constraint.md). Every name and bound is
 listed in [the `aontu:num` sized
 numbers](../reference-language.md#the-aontunum-sized-numbers), the
 encodings in [Encodings: `encode` and
-`decode`](../reference-language.md#encodings-encode-and-decode), and
-the type in [Bytes: `bytes`](../reference-language.md#bytes-bytes).
+`decode`](../reference-language.md#encodings-encode-and-decode), the
+type in [Bytes: `bytes`](../reference-language.md#bytes-bytes), and the
+include in [Bytes:
+`--bytes-ext`](../reference-language.md#bytes---bytes-ext).

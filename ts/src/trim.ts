@@ -24,6 +24,7 @@ export type TrimOptions = {
   trust?: TrustOptions
 
   textExt?: string[]
+  bytesExt?: string[]
   readByExtension?: boolean
   base?: string
 }

@@ -52,6 +52,7 @@ export type VetOptions = {
     exactNumbers?: boolean;
     trust?: TrustOptions;
     textExt?: string[];
+    bytesExt?: string[];
     hostVars?: HostVars;
     readByExtension?: boolean;
 };

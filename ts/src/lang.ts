@@ -5,7 +5,9 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import {
   basename as pathBasename,
   dirname as pathDirname,
+  isAbsolute as pathIsAbsolute,
   join as pathJoin,
+  relative as pathRelative,
   resolve as pathResolve,
   sep as pathSep,
 } from 'node:path'
@@ -57,8 +59,11 @@ import {
 import { AONTU_SOURCES, AONTU_SCHEME, AONTU_MODELS } from './aontumodel'
 import {
   parseModuleRef, resolveModule, modCacheDir, MODULE_REFUSAL_CODES,
-  localFileExt, refuseLocalFile,
+  localFileExt, refuseLocalFile, refusePackageExt, PKG_FILE, NO_READS,
+  packageReads,
 } from './mod'
+import type { PackageReads } from './mod'
+import { encodeBytes, textBytes } from './encode'
 
 import {
   Expr,
@@ -140,6 +145,8 @@ import { PackFuncVal } from './val/PackFuncVal'
 import { CMP_FUNCS } from './val/CmpFuncVal'
 import { TYPED_FUNCS } from './val/TypedFuncVal'
 import { SCALAR_TYPES, scalarType } from './scalartype'
+import type { ScalarType } from './scalartype'
+import { TypedVal } from './val/TypedVal'
 import { MaybeFuncVal } from './val/MaybeFuncVal'
 import { NomFuncVal } from './val/NomFuncVal'
 import { TranslateFuncVal } from './val/TranslateFuncVal'
@@ -2162,7 +2169,7 @@ const INCLUDE_KINDS: { [kind: string]: string } = {
 
 
 export function includeFormat(
-  ext: string, textExt?: string[]): string | undefined {
+  ext: string, textExt?: string[], bytesExt?: string[]): string | undefined {
   const known = INCLUDE_KINDS[ext]
   if (undefined !== known) {
     return known
@@ -2170,7 +2177,12 @@ export function includeFormat(
   if (REFUSED_EXT.has(ext) || WITHDRAWN_EXT === ext) {
     return undefined
   }
-  return textExt?.includes(ext) ? 'text' : undefined
+  return textExt?.includes(ext) ? 'text' : bytesExt?.includes(ext) ? 'bytes' : undefined
+}
+
+
+export function widens(ext: string): boolean {
+  return undefined === INCLUDE_KINDS[ext] && !REFUSED_EXT.has(ext) && WITHDRAWN_EXT !== ext
 }
 
 
@@ -2288,6 +2300,18 @@ const dataProcessor = (format: string) => (res: any) => {
 const textProcessor = (res: any) => {
   res.val = new StringVal({ peg: res.src })
 }
+
+// The resolver keeps a bytes include's own bytes, which its text lost.
+const bytesProcessor = (res: any) => {
+  res.val = new TypedVal({
+    peg: encodeBytes(res.bytes ?? textBytes(res.src), 'base64'),
+    kind: scalarType('bytes') as ScalarType,
+  })
+}
+
+// A widened extension's reading, named by the include that decided it.
+const TEXT_KIND = 'aontu-text'
+const BYTES_KIND = 'aontu-bytes'
 
 // ident() is the whole of a declaration's value, or of one declaration
 // of a name declared more than once, whose values meet.
@@ -2506,13 +2530,16 @@ function generated(v: any): Val[] {
 }
 
 
-function includeProcessors(textExt?: string[]): { [kind: string]: any } {
+function includeProcessors(textExt?: string[], bytesExt?: string[]):
+  { [kind: string]: any } {
   const map: { [kind: string]: any } = {
     // multisource's fallback for an extension no entry names, so it is
     // the one that catches whatever the resolver's gate did not.
     '': refuseProcessor,
     // ... and the one upstream default that would EXECUTE the file.
     js: refuseProcessor,
+    [TEXT_KIND]: textProcessor,
+    [BYTES_KIND]: bytesProcessor,
   }
   const parse = makeJsonicProcessor()
   // A failure inside an included file carries that file's text out, so
@@ -2541,7 +2568,7 @@ function includeProcessors(textExt?: string[]): { [kind: string]: any } {
     return out
   })
   const forKind = (kind: string) => {
-    const format = includeFormat(kind, textExt)
+    const format = includeFormat(kind)
     if ('source' === format) return source
     if ('text' === format) return textProcessor
     return reading(dataProcessor(format as string))
@@ -2549,9 +2576,10 @@ function includeProcessors(textExt?: string[]): { [kind: string]: any } {
   for (const kind of Object.keys(INCLUDE_KINDS)) {
     map[kind] = forKind(kind)
   }
-  for (const ext of textExt ?? []) {
-    if (undefined === map[ext]) {
-      map[ext] = textProcessor
+  // A host's own resolver names the extension, and the options read it.
+  for (const [exts, read] of [[textExt, textProcessor], [bytesExt, bytesProcessor]] as const) {
+    for (const ext of exts ?? []) {
+      map[ext] ??= read
     }
   }
   return map
@@ -2633,12 +2661,74 @@ function makeModelResolver(options: any) {
     throw err
   }
 
+  const flags: PackageReads = { text: options.textExt ?? [], bytes: options.bytesExt ?? [] }
+  // A Lang made without an Aontu has no evaluator to read a package file.
+  const readsPackages = !memCapability && true !== (options as any).packageFile &&
+    null != options.mod?.eval
+
+  // The innermost directory at or above dir that holds a package file.
+  const packageOf = (ctx: any, dir: string): string | undefined => {
+    const known: Map<string, string | undefined> = ctx.meta.aontu.packageDirs
+    if (!known.has(dir)) {
+      const up = pathDirname(dir)
+      known.set(dir, modFs(ctx).existsSync(pathJoin(dir, PKG_FILE)) ? dir :
+        up === dir ? undefined : packageOf(ctx, up))
+    }
+    return known.get(dir)
+  }
+
+  const declared = (ctx: any, dir: string): PackageReads => {
+    const known: Map<string, PackageReads> = ctx.meta.aontu.packageReads
+    if (!known.has(dir)) {
+      const file = pathJoin(dir, PKG_FILE)
+      known.set(dir, packageReads(options.mod.eval(
+        modFs(ctx).readFileSync(file, 'utf8'), file, true).gen?.pkg))
+    }
+    return known.get(dir) as PackageReads
+  }
+
+  // What an include written in a file of dir reads as text and as bytes
+  // (ruling 138): a package file's lists, for that package's own files,
+  // and the flags, outside any package but the entry's.
+  const widening = (ctx: any, dir: string, full: string): PackageReads => {
+    const pkg = readsPackages ? packageOf(ctx, dir) : undefined
+    if (undefined === pkg) {
+      return flags
+    }
+    const rel = pathRelative(pkg, full)
+    const own = '..' !== rel.split(pathSep)[0] && !pathIsAbsolute(rel) ?
+      declared(ctx, pkg) : NO_READS
+    if (pkg !== packageOf(ctx, ctx.meta.aontu.entryDir)) {
+      return own
+    }
+    const named = [...own.text, ...own.bytes]
+    return {
+      ...own,
+      text: [...own.text, ...flags.text.filter((e) => !named.includes(e))],
+      bytes: [...own.bytes, ...flags.bytes.filter((e) => !named.includes(e))],
+    }
+  }
+
   // The gate every leg that RESOLVES A NAME passes through. The aontu:
   // and module legs do not: both state `kind: 'aontu'` because what they
   // serve is Aontu source by construction, not by its spelling.
-  const gateExtension = (path: string, full: string): void => {
-    if (undefined === includeFormat(extKindOf(full), options.textExt)) {
-      refuseExtension(path, full)
+  const gateExtension = (ctx: any, res: any, full: string, from: string): void => {
+    const ext = extKindOf(full)
+    const exts = widening(ctx, from, full)
+    if (widens(ext) && undefined !== exts.refused) {
+      refusePackageExt(exts.refused, pathJoin(packageOf(ctx, from) as string, PKG_FILE))
+    }
+    const format = includeFormat(ext, exts.text, exts.bytes)
+    if (undefined === format) {
+      refuseExtension(res.path, full)
+    }
+    res.kind = 'text' === format ? TEXT_KIND : 'bytes' === format ? BYTES_KIND : res.kind
+  }
+
+  // A bytes include is read again, raw, through the same filesystem.
+  const keepBytes = (ctx: any, res: any): void => {
+    if (BYTES_KIND === res.kind) {
+      res.bytes = [...Buffer.from((ctx.meta.fs ?? { readFileSync }).readFileSync(res.full))]
     }
   }
 
@@ -2720,6 +2810,7 @@ function makeModelResolver(options: any) {
     const msmeta = (ctx as any)?.meta?.multisource
     const ropts = null == msmeta?.path && null != options.base ?
       { ...popts, path: options.base } : popts
+    const from = null != msmeta?.path ? dirOf(msmeta.path) : pathResolve(options.base ?? '.')
 
     if ('string' === typeof path && path.startsWith(AONTU_SCHEME)) {
       const model = AONTU_SOURCES[path]
@@ -2738,7 +2829,7 @@ function makeModelResolver(options: any) {
       // file set: its keys carry extensions, and the same rule has to
       // read them, or the mem capability becomes a way to include what
       // the filesystem would refuse.
-      gateExtension(path, res.full ?? path)
+      gateExtension(ctx, res, res.full ?? path, from)
       record(ctx, rule, res.full ?? path, 'mem', res.src)
       return res
     }
@@ -2748,15 +2839,15 @@ function makeModelResolver(options: any) {
       // A bare `config.json` routes here now the major has left the
       // name (ADR-111); the message says what was meant.
       const ext = localFileExt(modref.path)
+      const exts = widening(ctx, from, from)
       if (undefined !== ext &&
-        undefined !== includeFormat(ext, options.textExt)) {
+        undefined !== includeFormat(ext, exts.text, exts.bytes)) {
         refuseLocalFile(modref.path)
       }
       // The withdrawn `.aon` spelling is a file name, never a module.
       if (WITHDRAWN_EXT === ext) {
         refuseExtension(path, modref.path)
       }
-      const from = null != msmeta?.path ? dirOf(msmeta.path) : pathResolve(options.base ?? '.')
       const found = resolveModule(modref, from, modFs(ctx), {
         // The user cache lives outside any confinement root, so it is
         // consulted only when nothing confines this evaluation. A
@@ -2799,7 +2890,8 @@ function makeModelResolver(options: any) {
       // After the trust check, not before: a file outside the
       // confinement root is denied whatever it is called, and answering
       // "extension" there would say the file exists.
-      gateExtension(path, full)
+      gateExtension(ctx, res, full, from)
+      keepBytes(ctx, res)
       // The warning window for the staged default flip (G5 phase 6):
       // under 'system', the CLI supplies trustWarn and the entry root,
       // and every resolution escaping that root names the flag a future
@@ -2825,7 +2917,8 @@ function makeModelResolver(options: any) {
     res = pkgResolver(path, ropts, rule, ctx, jsonic)
     res.path = path
     if (res.found) {
-      gateExtension(path, res.full as string)
+      gateExtension(ctx, res, res.full as string, from)
+      keepBytes(ctx, res)
       if (null != options.trustWarn) {
         options.trustWarn('pkg', res.full as string)
       }
@@ -3029,7 +3122,7 @@ class Lang {
       .use(asPlugin(MultiSource), {
         resolver: options?.resolver || modelResolver,
         implictExt: ['aontu'],
-        processor: includeProcessors(this.opts.textExt)
+        processor: includeProcessors(this.opts.textExt, this.opts.bytesExt)
       })
       .use(AontuJsonic)
   }
@@ -3054,6 +3147,12 @@ class Lang {
         manifest: (opts as any)?.manifest,
         loads: (opts as any)?.loads,
         exactNumbers: true === (opts?.exactNumbers ?? this.opts.exactNumbers),
+        // Where the entry's includes resolve, and the packages, once a parse.
+        // A context passed as the options carries its key path there.
+        entryDir: 'string' === typeof path ? pathDirname(pathResolve(path)) :
+          pathResolve(this.opts.base ?? '.'),
+        packageDirs: new Map(),
+        packageReads: new Map(),
       },
     }
 
@@ -3087,6 +3186,7 @@ class Lang {
       const versioned = 'version_newer' === e?.code || 'version_form' === e?.code
       const refused = versioned || 'include_denied' === e?.code ||
         'include_extension' === e?.code || 'include_operand' === e?.code ||
+        'package_ext' === e?.code ||
         'multisource_not_found' === e?.code || MODULE_REFUSAL_CODES.has(e?.code)
       if (refused || e instanceof JsonicError || 'JsonicError' === e.constructor.name) {
         const why = refused ? e.code : 'syntax'
