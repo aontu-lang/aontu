@@ -4551,7 +4551,7 @@ until the phase that encodes it lands.
    to hold anything. A member under a spread's template supplies the
    rest of the path whatever it is (`Val.templatedU`), since the
    template reads at the member only once the selection is made, the
-   conservative reading #1205 asks about. A path nothing there
+   conservative reading ruling 145 keeps (#1205). A path nothing there
    supplies stays the schema's error. A `match` whose scrutinee or a
    pattern reads its own place is still read as `any` there
    (`Val.dropSelf`), so no path reaches it this way (#1183). Both
@@ -5102,6 +5102,10 @@ until the phase that encodes it lands.
    data, and `invalid` (`no_path`) once the data takes a result.
    **Ruled 2026-12-10 (the project's owner): as it is.** The
    conservative reading stands in all three, and nothing moves.
+   **Kept 2026-12-16**: rows `ux129` to `ux134` of
+   `test/spec/def-path.tsv` add the template met with the `match` and the
+   spread in the default beside a sibling, each with no data, so a row
+   holds each shape #1205 lists.
 
 146. **A spread that is a bare path or a name, in a `match` result not
    taken.** Raised by #1195 while building ruling 123.
@@ -5126,7 +5130,15 @@ until the phase that encodes it lands.
    2026-12-10 (the project's owner): no sum, and a path into it is the
    schema's error.** The `+` waits as before, and a path into it reads
    nothing, since nothing could ever supply it, as ruling 124 reads such
-   a path. Both engines move for the path.
+   a path. Both engines move for the path. **Built 2026-12-16** in both
+   engines: `namesNothing` in `ts/src/val/PrefVal.ts` and `go/pref.go`
+   reads a step into a `+` still to be made, alone, met or marked, as
+   naming nothing, whatever its operands, as `Val.atW` reads no step into
+   a call, and `heldToMatch` holds each strict path that leads there to
+   it. A `match`'s result still supplies any step until the data takes
+   it, as `Val.suppliesU` has it. A `+` the data makes is no exception,
+   since a path's steps come from the schema. The rows from `ps0` and
+   `pt0` on of `test/spec/def-path.tsv` hold it.
 
 148. **A relative path as a list's template.** Raised by #1220 while
    building ruling 129. `a: {&: .x}` is the schema's `error`
@@ -5152,7 +5164,14 @@ until the phase that encodes it lands.
    in both engines, where a kind under `hide()` holds nothing back in
    all three. **Ruled 2026-12-10 (the project's owner): valid.** A call
    under `hide()` still to be made is left out, as a kind is. Both
-   engines move.
+   engines move. **Built 2026-12-16**: `BagVal.gen` in
+   `ts/src/val/BagVal.ts`, and `MapVal.Gen` and `ListVal.Gen` in `go/`,
+   leave out a member that `pendingMarkWrapper` finds a `type()` or
+   `hide()` still waiting on its argument, as they leave out a marked
+   one, in a map and in a list alike. The rows from `pm0` on of
+   `test/spec/def-path.tsv` hold it, from `pendingMarkCases` in
+   `spec/Oracle/MarkedMembers.lean`, which carry no theorem, since the
+   checker decides no `match` on a path.
 
 150. **An empty anchor for `vet`.** Raised by #1225 while building
    ruling 130. `aontu vet --at ''` anchors at the root in TypeScript, as

@@ -65,6 +65,7 @@ import Oracle.RootAddrs
 import Oracle.RootPaths
 import Oracle.ScalarTypes
 import Oracle.Identifiers
+import Oracle.PlusPaths
 
 /-!
 # The oracle
@@ -85,6 +86,7 @@ compiled form stays shallow. -/
 def pathRowsMid : IO Unit := do
   atMaybeRows
   markedMemberRows
+  pendingMarkRows
   packKeyPathRows
   atRefusedKeyRows
   quotedSegmentRows
@@ -667,6 +669,7 @@ def main (args : List String) : IO UInt32 := do
     pathRows "ab" absentSpreadCases
     pathRows "pf" prefCases
     pathRows "pc" callPathCases
+    plusPathRows
     pathRows "dp" dataPathCases
     pathRows "mv" (moveCases ++ moveReadCases ++ moveListCases)
     pathRows "rn" roundCases

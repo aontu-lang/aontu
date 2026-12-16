@@ -3492,6 +3492,22 @@ c: ["x"] + each(["y"], _)
 A list with a scalar is not a sum: in either order it stays an
 unresolved `+` and does not generate (`mapval_no_gen` at the field).
 
+**A path into a `+` that waits names nothing.** A `+` that waits
+supplies no member and no element, whatever its operands are, so a path
+that reads a step into one is the schema's error (`no_path`), even where
+the data would make the sum, since a path's steps come from the schema.
+A path to the `+`'s own place waits with it:
+
+```
+x:{a:1}+{d:2}  y:$.x.d       → error       (no sum supplies d)
+x:{a:1}+{d:2}  y:$.x         → incomplete  (y waits with x)
+k:any  x:$.k+[1]  y:$.x.0    → error       (whatever list the data gives k)
+```
+
+Inside a `match` whose result the data decides, that result may supply
+any step until the data takes it, and once the data takes such a `+`,
+the path is the data's error.
+
 **A sum of an absence is absent.** `maybe()` travels through `+` the
 way it travels through a call, on either side and whatever the other
 operand is, so an optional tail needs no guard:
@@ -3510,7 +3526,7 @@ Unary `-` negates a numeric operand exactly. It binds tighter than
 `+`, `&` and `|` (`-1 & integer` is `(-1) & integer`) and, like `+`,
 never narrows the kind and never yields `-0`.
 
-The definition holds `+` as the call `plus`, which `callTerm` and `plusOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) make from the operands' normal forms. Each operand reads through its riders first, then by value, `Val.oneValue`: a term whose arms all hold one value is that value, whatever their ranks and whoever wrote them, and the parent type a lone preference stands for is no arm. Rulings 99 and 113 say so. A lone `*x` then reads as `x`, whatever a meet has narrowed its parent type to, and so does the one preferred arm a meet leaves of a choice: `((*1 | string) & integer) + 1` is `2`. Several defaults of one value read the same way, met or written: `(*1 & *1) + 1`, `(*1 & **1) + 1` and `(*1 | 1) + 1` are each `2`. Arms that differ are a choice still, so `(*1 | integer) + 1` waits, and so does `(**2 & *1) + 1`. A choice the meet or a dead arm settles to one arm reads as that arm, `Decls.argArm`, as it does for every call that reads a value. Two numbers add by `add`'s rules, `Number.binary` in [`spec/Aontu/Arith.lean`](../spec/Aontu/Arith.lean), and a sum no leaf holds is `nil`, an error. A string beside a scalar joins the two texts, a number written as `Number.text` writes it, and an address is the text that spells it, `Val.plusOperand`, so `path($.a) + "/n"` is `"$.a/n"`, where an address met with a string constraint is a meet, which has none, so `(path($.a) & len(3)) + "/n"` waits, as in both engines. Two lists concatenate, `plusOf_lists` and `plusOf_nil_list`, and a list beside a scalar is no sum, `plusOf_list_lit`. Any other pair of operands leaves the `+` waiting: it generates nothing and refuses nothing, so `vet` reads the document as incomplete, and a literal meets it as a pair, `Val.callAt` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean). A sum of an absence waits on `maybe`, which the definition lacks.
+The definition holds `+` as the call `plus`, which `callTerm` and `plusOf` in [`spec/Aontu/Verdict.lean`](../spec/Aontu/Verdict.lean) make from the operands' normal forms. Each operand reads through its riders first, then by value, `Val.oneValue`: a term whose arms all hold one value is that value, whatever their ranks and whoever wrote them, and the parent type a lone preference stands for is no arm. Rulings 99 and 113 say so. A lone `*x` then reads as `x`, whatever a meet has narrowed its parent type to, and so does the one preferred arm a meet leaves of a choice: `((*1 | string) & integer) + 1` is `2`. Several defaults of one value read the same way, met or written: `(*1 & *1) + 1`, `(*1 & **1) + 1` and `(*1 | 1) + 1` are each `2`. Arms that differ are a choice still, so `(*1 | integer) + 1` waits, and so does `(**2 & *1) + 1`. A choice the meet or a dead arm settles to one arm reads as that arm, `Decls.argArm`, as it does for every call that reads a value. Two numbers add by `add`'s rules, `Number.binary` in [`spec/Aontu/Arith.lean`](../spec/Aontu/Arith.lean), and a sum no leaf holds is `nil`, an error. A string beside a scalar joins the two texts, a number written as `Number.text` writes it, and an address is the text that spells it, `Val.plusOperand`, so `path($.a) + "/n"` is `"$.a/n"`, where an address met with a string constraint is a meet, which has none, so `(path($.a) & len(3)) + "/n"` waits, as in both engines. Two lists concatenate, `plusOf_lists` and `plusOf_nil_list`, and a list beside a scalar is no sum, `plusOf_list_lit`. Any other pair of operands leaves the `+` waiting: it generates nothing and refuses nothing, so `vet` reads the document as incomplete, and a literal meets it as a pair, `Val.callAt` in [`spec/Aontu/Syntax.lean`](../spec/Aontu/Syntax.lean). A path reads no step into a `+` that waits, `Val.atW` in [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean), so one that tries names nothing, but past a `match` that waits, where a call may supply any step, `Val.suppliesU`. A sum of an absence waits on `maybe`, which the definition lacks.
 
 ## Functions
 
@@ -6654,6 +6670,24 @@ a: copy($.x)
 ```json
 {"a":{"y":1}}
 ```
+
+Generation leaves out a marked member even while its value still waits
+on a call that nothing settles, such as a `match` on a field the data
+never gives, as it would once the call resolves, and it leaves out a
+list's marked element the same way:
+
+```aontu
+t: hide({ k:integer m:match(.k, 1, 2, 3) })
+x: 1
+```
+
+```json
+{"x":1}
+```
+
+A member no mark holds still waits, and so does a copy of the marked
+member that the output holds, so `x: $.t` in place of `x: 1` is
+`incomplete`.
 
 A meet carries the marks of both its sides, whichever side's value it
 answers, so a mark met with `any` marks the value it meets:

@@ -99,6 +99,56 @@ Twin tests cover the flags and their usage errors, every verb, archive
 admission, the manifest, and a published package a consumer reads with
 no flag.
 
+### A path into a `+` that waits is the schema's error
+
+**Breaking.** #1204, ruling 147. Both engines. A `+` over two maps makes
+no sum, and waits as it did. A path that reads a step into it named
+nothing in the definition, which reads no step into a `+` that waits,
+and waited in both engines, so the document was `incomplete`.
+Both engines now read such a path as the definition does, as naming
+nothing, which is the schema's error, `no_path`, whatever the operands
+are, since no sum the schema makes supplies a step:
+
+| Document | Data | Both engines before | Now, as the definition |
+|---|---|---|---|
+| `x: {a: 1} + {d: 2}`, `y: $.x.d` | none | `incomplete` | error |
+| `x: {a: 1} + 1`, `y: $.x.a` | none | `incomplete` | error |
+| `x: hide({a: 1} + {d: 2})`, `y: $.x.d` | none | `incomplete` | error |
+| `k: integer`, `x: $.k + 1`, `y: $.x.a` | `{"k": 2}` | `invalid` | error |
+| `k: any`, `x: $.k + [1]`, `y: $.x.0` | `{"k": [5]}` | `valid` | error |
+| `x: {a: 1} + {d: 2}`, `y: $.x` | none | `incomplete` | the same |
+| `k: integer`, `x: match($.k, 2, {a: 1} + {d: 2}, {b: 1})`, `y: $.x.d` | `{"k": 2}` | `incomplete` | `invalid` |
+
+A path to the `+`'s own place waits with it, as the sixth row shows. A
+path's steps come from the schema, so a sum the data makes supplies
+none, as `k: any`, `y: $.k.0` was already an error with any data. Where
+a `match` the data decides stands on the way, its result may supply any
+step until the data takes it, as before, and once the data takes a `+`
+there, the path is the data's error, as the last row shows. Rows:
+thirty-three cases in `test/spec/def-path.tsv`, from `ps0` and `pt0` on.
+
+### A marked member still waiting on a call is left out
+
+#1197, ruling 149. Both engines. A member that `hide()` or `type()`
+marks is left out of the output, but one whose value still waited on a
+call that nothing settles, a `match` or a sum on a field the data never
+gives, made the map it stands in `incomplete` (`mapval_no_gen`), and a
+list's marked element the same (`listval_no_gen`). It's now left out,
+as it would be once the call is made and as a kind under a mark always
+was. A member no mark holds still waits, and so does a copy of the
+marked one that the output holds:
+
+| Document | Both engines before | Now, as the definition |
+|---|---|---|
+| `t: hide({k: integer, m: match(.k, 1, 2, 3)})`, `x: 1` | `incomplete` | `valid`, `{"x": 1}` |
+| `t: type({k: integer, m: match(.k, 1, 2, 3)})`, `x: 1` | `incomplete` | `valid`, `{"x": 1}` |
+| `t: hide({k: integer, m: .k + 1})`, `x: 1` | `incomplete` | `valid`, `{"x": 1}` |
+| `a: [hide(match($.y, 1, 2, 3)), 5]`, `y: hide(integer)` | `incomplete` | `valid`, `{"a": [5]}` |
+| `t: {k: integer, m: match(.k, 1, 2, 3)}`, `x: 1` | `incomplete` | the same |
+| `t: hide({k: integer, m: match(.k, 1, 2, 3)})`, `x: $.t` | `incomplete` | the same |
+
+Rows: eighteen cases in `test/spec/def-path.tsv`, from `pm0` on.
+
 ### A list's template that is a path naming nothing is the schema's error
 
 **Breaking.** #1220, ruling 148, and the list clause of ruling 146

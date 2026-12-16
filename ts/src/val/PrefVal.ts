@@ -127,6 +127,11 @@ const awaits = (n: any): boolean => true === n.isMatchFunc && true !== n.done
 const awaited = (n: any): boolean => awaits(n) || (true === n.isConjunct && n.peg.some(awaited))
 
 
+// A `+` still to be made, alone, a term of a meet, or marked: what it may make is no step a path reads (ruling 147).
+const sums = (n: any): boolean => (true === n.isPlusOp && true !== n.done) || (true === n.isConjunct && n.peg.some(sums))
+  || ((true === n.isTypeFunc || true === n.isHideFunc) && true !== n.done && sums(n.peg[0]))
+
+
 // A term read where another stands, as a match reads the result it takes.
 function placed(v: Val, ctx: AontuContext, path: string[] = ctx.path): Val {
   const out = v.clone(ctx, { dup: true })
@@ -169,7 +174,7 @@ function supplies(ctx: AontuContext, root: Val, n: any, parts: any[], seen: stri
   }
   if (true === n.isRef) {
     const on = onward(n, parts, seen)
-    return undefined === n.plainRefPath() || (undefined !== on && !namesNothing(root, on[0], ctx, on[1]))
+    return undefined === n.plainRefPath() || (undefined !== on && !namesNothing(root, on[0], ctx, on[1], true))
   }
   return (true === n.isFunc || true === n.isOp) && true !== n.done
 }
@@ -199,9 +204,9 @@ function onward(node: any, rest: any[], seen: string[]): [any[], string[]] | und
 }
 
 
-// A step to a member a settled value lacks, or into a nested default; one still waiting proves nothing, but at
-// the place of a match the schema leaves to the data, which holds what its terms and its results supply.
-function namesNothing(v: Val, parts: any[], ctx?: AontuContext, seen: string[] = []): boolean {
+// A step to a member a settled value lacks, into a nested default, or into a waiting `+` no match's result leads to;
+// another still waiting proves nothing, but a match the data decides holds what its terms and results supply.
+function namesNothing(v: Val, parts: any[], ctx?: AontuContext, seen: string[] = [], result = false): boolean {
   const at = walked(v, parts)
   if (undefined === at || 0 === at[1].length) {
     return undefined === at
@@ -212,19 +217,22 @@ function namesNothing(v: Val, parts: any[], ctx?: AontuContext, seen: string[] =
   if (awaited(at[0])) {
     return !supplies(ctx, v, at[0], at[1], seen)
   }
+  if (!result && sums(at[0])) {
+    return true
+  }
   const on = onward(at[0], at[1], seen)
-  return undefined === on ? at[0].done : awaitedAt(v, on[0], on[1]) && namesNothing(v, on[0], ctx, on[1])
+  return undefined === on ? at[0].done : awaitedAt(v, on[0], on[1]) && namesNothing(v, on[0], ctx, on[1], result)
 }
 
 
-// Whether a path leads into the place of such a match, through the paths that wait on it.
+// Whether a path leads into the place of such a match, or of such a `+`, through the paths that wait on it.
 function awaitedAt(v: Val, parts: any[], seen: string[] = []): boolean {
   const at = walked(v, parts)
   if (undefined === at || 0 === at[1].length) {
     return false
   }
   const on = onward(at[0], at[1], seen)
-  return awaited(at[0]) || (undefined !== on && awaitedAt(v, on[0], on[1]))
+  return awaited(at[0]) || sums(at[0]) || (undefined !== on && awaitedAt(v, on[0], on[1]))
 }
 
 

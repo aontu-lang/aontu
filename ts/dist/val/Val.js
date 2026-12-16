@@ -2,6 +2,7 @@
 /* Copyright (c) 2022-2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.EMPTY_ERR = exports.SPREAD = exports.DONE = exports.Val = void 0;
+exports.pendingMarkWrapper = pendingMarkWrapper;
 exports.spreadId = spreadId;
 exports.empty = empty;
 exports.landing = landing;
@@ -399,6 +400,19 @@ function pretty(s) {
 }
 function spreadId(cj) {
     return cj._sid ?? (cj._sid = cj.id);
+}
+function pendingMarkWrapper(v) {
+    if (true === v.isTypeFunc || true === v.isHideFunc) {
+        return !v.done;
+    }
+    if (true === v.isConjunct && Array.isArray(v.peg)) {
+        for (const t of v.peg) {
+            if (pendingMarkWrapper(t)) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 function empty(o) {
     return ((Array.isArray(o) && 0 === o.length)

@@ -6,7 +6,7 @@ declare function strictRefs(v: Val, found: (ref: any, at: any[]) => void, base?:
 declare function strayIn(v: Val, path: any[]): any;
 declare function strictStray(v: Val, path: any[]): [any, any[]] | undefined;
 declare function placed(v: Val, ctx: AontuContext, path?: string[]): Val;
-declare function namesNothing(v: Val, parts: any[], ctx?: AontuContext, seen?: string[]): boolean;
+declare function namesNothing(v: Val, parts: any[], ctx?: AontuContext, seen?: string[], result?: boolean): boolean;
 declare function awaitedAt(v: Val, parts: any[], seen?: string[]): boolean;
 declare class PrefVal extends FeatureVal {
     isPref: boolean;
