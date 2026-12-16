@@ -932,6 +932,8 @@ function withCache(dir, fn) {
             [', bytes_ext: "png"', 'pkg.bytes_ext (not a list of extensions)'],
             [', bytes_ext: [1]', 'pkg.bytes_ext (not a list of extensions)'],
             [', text_ext: ["a b"]', 'pkg.text_ext (not a list of extensions)'],
+            [', text_ext: ["md\\uFEFF"]', 'pkg.text_ext (not a list of extensions)'],
+            [', bytes_ext: ["\\u212Apng"]', 'pkg.bytes_ext (not a list of extensions)'],
         ]) {
             const bad = manifestOf(declares(lists));
             Assert.equal(bad.code, 4);

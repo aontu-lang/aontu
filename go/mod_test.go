@@ -335,6 +335,21 @@ func TestModAliasResolvesFromTheCacheByThePackageItNames(t *testing.T) {
 	}
 }
 
+// Twin: ts/test/mod.test.ts an-extension-name-is-ascii.
+func TestExtNameIsASCII(t *testing.T) {
+	for raw, ext := range map[string]string{
+		"md": "md", ".MD": "md", "\v\f\t .Png \r\n": "png", "mp4": "mp4",
+		"": "", ".": "", "..md": "", "tar.gz": "",
+		"a b": "", "md\uFEFF": "", "md\u0085": "",
+		"b\u0130n": "", "\u00A0md\u00A0": "", "\u212Amd": "",
+		"x" + strings.Repeat(" ", 1<<20) + "x": "",
+	} {
+		if got := ExtName(raw); ext != got {
+			t.Fatalf("%q reads as %q, want %q", raw, got, ext)
+		}
+	}
+}
+
 func TestValidateModulePathEmptyElement(t *testing.T) {
 	if got := validateModulePath("corp.example//x"); "an element is empty" != got {
 		t.Fatalf("empty element: %q", got)

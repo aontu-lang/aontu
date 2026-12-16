@@ -10,7 +10,7 @@ import * as Path from 'node:path'
 import { Aontu, canonHash } from '../dist/aontu'
 import {
   modCacheDirFor, validateModulePath, parseModuleRef, moduleDir,
-  cacheStoreDir,
+  cacheStoreDir, extName,
 } from '../dist/mod'
 
 import { srcPath } from './srcpath'
@@ -61,6 +61,20 @@ describe('mod', () => {
     Assert.equal(
       validateModulePath('corp.example/nul'),
       'an element is a reserved device name')
+  })
+
+
+  // Twin: go/mod_test.go TestExtNameIsASCII.
+  test('an-extension-name-is-ascii', () => {
+    for (const [raw, ext] of [
+      ['md', 'md'], ['.MD', 'md'], ['\v\f\t .Png \r\n', 'png'], ['mp4', 'mp4'],
+      ['', undefined], ['.', undefined], ['..md', undefined], ['tar.gz', undefined],
+      ['a b', undefined], ['md\uFEFF', undefined], ['md\u0085', undefined],
+      ['b\u0130n', undefined], ['\u00A0md\u00A0', undefined], ['\u212Amd', undefined],
+      ['x' + ' '.repeat(1 << 20) + 'x', undefined],
+    ]) {
+      Assert.equal(extName(raw as string), ext, JSON.stringify(raw))
+    }
   })
 
 

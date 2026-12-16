@@ -903,6 +903,11 @@ func TestPkgBytesBeforeMeaningRefusals(t *testing.T) {
 	refusedWith(t, w.sync(app, false).Refusal, "archive_entry_forbidden", `carries logo.png, which the allowlist does not admit`)
 	serve(append(append([]ZipEntry{}, good...), logo), func(m map[string]any) { m["bytes_ext"] = []any{"png"} })
 	refusedWith(t, w.sync(app, false).Refusal, "manifest_invalid", `package file inside corp.example/service 1.4.2 disagrees`)
+	// A name that is not ASCII widens nothing, though both files name it.
+	serve([]ZipEntry{good[0], {Path: "pkg.aontu", Data: []byte("pkg: {path: \"corp.example/service\"," +
+		" version: \"1.4.2\", main: \"main.aontu\", bytes_ext: [\"PNG\\u00A0\"]}\n")}, logo},
+		func(m map[string]any) { m["bytes_ext"] = []any{"PNG\u00A0"} })
+	refusedWith(t, w.sync(app, false).Refusal, "manifest_invalid", `the manifest for corp.example/service 1.4.2: bytes_ext \(not a list of extensions\)`)
 	serve(good, func(m map[string]any) { delete(m, "bytes_ext") })
 	serve([]ZipEntry{{Path: "main.aontu", Data: []byte("a: 1\na: 2\n")}, good[1]}, none)
 	refusedWith(t, w.sync(app, false).Refusal, "module_integrity", `means nothing \(it does not evaluate\)`)
@@ -990,6 +995,8 @@ func TestManifestAndProofShapes(t *testing.T) {
 		{func(m map[string]any) { m["retract"] = "x" }, "retract is not a list of versions"},
 		{func(m map[string]any) { m["text_ext"] = "md" }, "text_ext (not a list of extensions)"},
 		{func(m map[string]any) { m["bytes_ext"] = []any{"a b"} }, "bytes_ext (not a list of extensions)"},
+		{func(m map[string]any) { m["text_ext"] = []any{"md\u0085"} }, "text_ext (not a list of extensions)"},
+		{func(m map[string]any) { m["bytes_ext"] = []any{"\u00A0png"} }, "bytes_ext (not a list of extensions)"},
 		{func(m map[string]any) { m["text_ext"], m["bytes_ext"] = []any{"md"}, []any{".MD"} }, "bytes_ext (md is in text_ext too)"},
 	}
 	for _, c := range cases {

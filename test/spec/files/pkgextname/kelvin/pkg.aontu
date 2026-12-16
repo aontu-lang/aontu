@@ -1,0 +1,7 @@
+# A package whose text_ext names U+212A, M and D.
+pkg: {
+  path: "corp.example/kelvin"
+  version: "1.0.0"
+  main: "main.aontu"
+  text_ext: ["\u212AMD"]
+}

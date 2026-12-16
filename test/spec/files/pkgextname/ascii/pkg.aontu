@@ -1,0 +1,7 @@
+# A package whose text_ext names .MD between ASCII spaces.
+pkg: {
+  path: "corp.example/ascii"
+  version: "1.0.0"
+  main: "main.aontu"
+  text_ext: ["\u000B\f\t .MD \r\n"]
+}

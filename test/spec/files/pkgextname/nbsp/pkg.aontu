@@ -1,0 +1,7 @@
+# A package whose text_ext names md between two U+00A0.
+pkg: {
+  path: "corp.example/nbsp"
+  version: "1.0.0"
+  main: "main.aontu"
+  text_ext: ["\u00A0md\u00A0"]
+}

@@ -70,6 +70,18 @@ function world(store) {
         Assert.equal((0, mod_1.validateModulePath)('corp.example/../x'), 'an element begins or ends with "."');
         Assert.equal((0, mod_1.validateModulePath)('corp.example/nul'), 'an element is a reserved device name');
     });
+    // Twin: go/mod_test.go TestExtNameIsASCII.
+    (0, node_test_1.test)('an-extension-name-is-ascii', () => {
+        for (const [raw, ext] of [
+            ['md', 'md'], ['.MD', 'md'], ['\v\f\t .Png \r\n', 'png'], ['mp4', 'mp4'],
+            ['', undefined], ['.', undefined], ['..md', undefined], ['tar.gz', undefined],
+            ['a b', undefined], ['md\uFEFF', undefined], ['md\u0085', undefined],
+            ['b\u0130n', undefined], ['\u00A0md\u00A0', undefined], ['\u212Amd', undefined],
+            ['x' + ' '.repeat(1 << 20) + 'x', undefined],
+        ]) {
+            Assert.equal((0, mod_1.extName)(raw), ext, JSON.stringify(raw));
+        }
+    });
     (0, node_test_1.test)('a-reference-self-describes', () => {
         // A package path, pinned or not; an alias; and nothing else routes.
         Assert.deepEqual((0, mod_1.parseModuleRef)('corp.example/schemas/service'), { path: 'corp.example/schemas/service' });

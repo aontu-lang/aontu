@@ -140,17 +140,18 @@ const (
 	vendorDir = "vendor"
 )
 
-// extName is an extension as a flag or a package file names it: the
-// dot is optional, and case is not kept.
-func extName(raw string) string {
-	ext := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(raw), "."))
-	if !extNameRe.MatchString(ext) {
+// ExtName is an extension as a flag or a package file names it, or ""
+// for none: the dot is optional, and case is not kept. It is ASCII
+// alone, where strings.TrimSpace and strings.ToLower read Unicode.
+func ExtName(raw string) string {
+	m := extNameRe.FindStringSubmatch(raw)
+	if nil == m {
 		return ""
 	}
-	return ext
+	return strings.ToLower(m[1])
 }
 
-var extNameRe = regexp.MustCompile(`^[a-z0-9]+$`)
+var extNameRe = regexp.MustCompile(`^[ \t\n\r\f\v]*\.?([A-Za-z0-9]+)[ \t\n\r\f\v]*$`)
 
 // PackageReads is the extensions a package file says its own includes
 // read as text and as bytes, or why they cannot be read.
@@ -174,7 +175,7 @@ func packageReads(pkg any, prefix string) PackageReads {
 			}
 			for _, e := range list {
 				s, _ := e.(string)
-				if ext := extName(s); "" != ext {
+				if ext := ExtName(s); "" != ext {
 					exts = append(exts, ext)
 					continue
 				}

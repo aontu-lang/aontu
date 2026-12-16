@@ -720,16 +720,14 @@ type trustArg struct {
 func parseExtList(arg string) ([]string, bool) {
 	out := []string{}
 	for _, raw := range strings.Split(arg, ",") {
-		ext := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(raw), "."))
-		if "" == ext || !extRe.MatchString(ext) {
+		ext := aontu.ExtName(raw)
+		if "" == ext {
 			return nil, false
 		}
 		out = append(out, ext)
 	}
 	return out, true
 }
-
-var extRe = regexp.MustCompile(`^[a-z0-9]+$`)
 
 var extExample = map[string]string{"--text-ext": "md,sql", "--bytes-ext": "png,wasm"}
 

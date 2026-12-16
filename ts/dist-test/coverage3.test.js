@@ -108,6 +108,7 @@ const numkind_1 = require("../dist/val/numkind");
 const utility_2 = require("../dist/utility");
 const A = () => new aontu_1.Aontu();
 const CTX = () => new ctx_1.AontuContext({ root: new MapVal_1.MapVal({ peg: {} }) });
+const NOT_ASCII = ['md\uFEFF', 'md\u0085', 'b\u0130n', '\u00A0md\u00A0', '\u212Amd'];
 // Capture process output around an in-process CLI run.
 function capture(fn) {
     const so = process.stdout.write;
@@ -927,8 +928,8 @@ function capture(fn) {
         // with the capability rather than beside it ...
         Assert.match(capture(() => (0, cli_1.main)(['node', 'cli', 'model', 'get', '$.doc', '--text-ext', 'md', file])).out, /# hi/);
         // ... and every way of spelling it wrong is a usage error rather
-        // than a flag that quietly does nothing.
-        for (const bad of ['', '.', 'md,', 'a b', 'md,,sql']) {
+        // than a flag that quietly does nothing, a name that is not ASCII too.
+        for (const bad of ['', '.', 'md,', 'a b', 'md,,sql', ...NOT_ASCII]) {
             Assert.match(capture(() => (0, cli_1.main)(['node', 'cli', '--text-ext', bad, file])).err, /--text-ext needs extensions/, `accepted: ${JSON.stringify(bad)}`);
             Assert.match(capture(() => (0, cli_1.main)(['node', 'cli', 'model', 'get', '$.doc', '--text-ext', bad, file])).err, /--text-ext needs extensions/, `verb accepted: ${JSON.stringify(bad)}`);
         }
@@ -981,10 +982,11 @@ function capture(fn) {
         // The widening reads the file's bytes, dotted or not, on both roads.
         Assert.match(run(['--bytes-ext', 'png', '-c', file]).out, /\{"logo":bytes\("iVBORw=="\)\}/);
         Assert.match(run(['--bytes-ext', '.PNG', '-c', file]).out, /\{"logo":bytes\("iVBORw=="\)\}/);
+        Assert.match(run(['--bytes-ext', '\v\f\t .PNG \r\n', '-c', file]).out, /\{"logo":bytes\("iVBORw=="\)\}/);
         Assert.match(run(['model', 'get', '$.logo', '--bytes-ext', 'png', file]).out, /iVBORw==/);
         // It has the limits of --text-ext ...
         for (const road of [[], ['model', 'get', '$.logo']]) {
-            for (const bad of ['', '.', 'png,', 'a b', 'png,,wasm']) {
+            for (const bad of ['', '.', 'png,', 'a b', 'png,,wasm', ...NOT_ASCII]) {
                 const r = run([...road, '--bytes-ext', bad, file]);
                 Assert.match(r.err, /--bytes-ext needs extensions, without dots \(--bytes-ext png,wasm\)/, `accepted: ${JSON.stringify(bad)}`);
                 Assert.equal(r.code, 2);

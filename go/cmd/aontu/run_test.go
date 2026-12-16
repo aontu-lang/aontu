@@ -252,6 +252,8 @@ func TestReplJSONLIsReachableOverAPipe(t *testing.T) {
 	}
 }
 
+var notASCII = []string{"md\uFEFF", "md\u0085", "b\u0130n", "\u00A0md\u00A0", "\u212Amd"}
+
 func TestRunTextExtFlag(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "doc.md"),
@@ -280,8 +282,8 @@ func TestRunTextExtFlag(t *testing.T) {
 	}
 
 	// Every way of spelling it wrong is a usage error rather than a
-	// flag that quietly does nothing.
-	for _, bad := range []string{"", ".", "md,", "a b", "md,,sql"} {
+	// flag that quietly does nothing, a name that is not ASCII too.
+	for _, bad := range append([]string{"", ".", "md,", "a b", "md,,sql"}, notASCII...) {
 		errw.Reset()
 		if code := run([]string{"--text-ext", bad, entry},
 			nil, &out, &errw, true); code != 2 ||
@@ -329,7 +331,7 @@ func TestRunTextExtOnVerbs(t *testing.T) {
 		t.Fatalf("verb repeated: %d %q", code, out.String())
 	}
 
-	for _, bad := range []string{"", ".", "md,", "a b"} {
+	for _, bad := range append([]string{"", ".", "md,", "a b"}, notASCII...) {
 		errw.Reset()
 		if code := run([]string{"model", "get", "$.doc", "--text-ext", bad, entry},
 			nil, &out, &errw, true); code != 2 ||
@@ -361,6 +363,7 @@ func TestRunBytesExtFlag(t *testing.T) {
 	for _, args := range [][]string{
 		{"--bytes-ext", "png", "-c", entry},
 		{"--bytes-ext", ".PNG", "-c", entry},
+		{"--bytes-ext", "\v\f\t .PNG \r\n", "-c", entry},
 		{"model", "get", "$.logo", "--bytes-ext", "png", entry},
 	} {
 		var out, errw bytes.Buffer
@@ -372,7 +375,7 @@ func TestRunBytesExtFlag(t *testing.T) {
 
 	// It has the limits of --text-ext ...
 	for _, road := range [][]string{{}, {"model", "get", "$.logo"}} {
-		for _, bad := range []string{"", ".", "png,", "a b", "png,,wasm"} {
+		for _, bad := range append([]string{"", ".", "png,", "a b", "png,,wasm"}, notASCII...) {
 			var out, errw bytes.Buffer
 			args := append(append([]string{}, road...), "--bytes-ext", bad, entry)
 			if code := run(args, nil, &out, &errw, true); code != 2 ||

@@ -675,6 +675,10 @@ function lockOf(app) {
         Assert.match((await run(w, http, 'sync', [app])).out, /refused: archive_entry_forbidden: .* carries logo.png, which the allowlist does not admit/);
         serve([...good, logo], (m) => { m.bytes_ext = ['png']; });
         Assert.match((await run(w, http, 'sync', [app])).out, /refused: manifest_invalid: the package file inside corp.example\/service 1.4.2 disagrees with the manifest/);
+        // A name that is not ASCII widens nothing, though both files name it.
+        serve([good[0], { path: 'pkg.aontu', data: new Uint8Array(Buffer.from('pkg: {path: "corp.example/service", version: "1.4.2", main: "main.aontu", ' +
+                    'bytes_ext: ["PNG\\u00A0"]}\n')) }, logo], (m) => { m.bytes_ext = ['PNG\u00A0']; });
+        Assert.match((await run(w, http, 'sync', [app])).out, /refused: manifest_invalid: the manifest for corp.example\/service 1.4.2: bytes_ext \(not a list of extensions\)/);
         serve(good, (m) => { delete m.bytes_ext; });
         serve([{ path: 'main.aontu', data: new Uint8Array(Buffer.from('a: 1\na: 2\n')) }, good[1]]);
         Assert.match((await run(w, http, 'sync', [app])).out, /refused: module_integrity: corp.example\/service 1.4.2 means nothing \(it does not evaluate\)/);
@@ -739,6 +743,8 @@ function lockOf(app) {
             [(m) => { m.modules[0].main = 'other.aontu'; }, /modules names an entry the archive does not hold/],
             [(m) => { m.text_ext = 'md'; }, /^text_ext \(not a list of extensions\)$/],
             [(m) => { m.bytes_ext = ['a b']; }, /^bytes_ext \(not a list of extensions\)$/],
+            [(m) => { m.text_ext = ['md\u0085']; }, /^text_ext \(not a list of extensions\)$/],
+            [(m) => { m.bytes_ext = ['\u00A0png']; }, /^bytes_ext \(not a list of extensions\)$/],
             [(m) => { m.text_ext = ['md']; m.bytes_ext = ['.MD']; }, /^bytes_ext \(md is in text_ext too\)$/],
         ];
         for (const [edit, want] of cases) {
