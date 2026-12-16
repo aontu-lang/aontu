@@ -365,6 +365,10 @@ help isolate the syntax error.`,
 					}
 					return pl
 				}
+				// The map refuses an elided key as it closes.
+				if isElidedNode(val) {
+					return prev
+				}
 				return mergeVals(asVal(prev), asVal(val))
 			},
 		},
@@ -532,6 +536,23 @@ help isolate the syntax error.`,
 			&jsonic.AltSpec{S: [][]jsonic.Tin{{cj}, {cl}}, B: 2, G: "spread"},
 		)
 		rs.AddAO(reserveKeyNamespace)
+		// A DECLARATION'S ELISION IS ITS VALUE, not an elided key of its spelling.
+		rs.PrependBC(func(r *jsonic.Rule, _ *jsonic.Context) {
+			key, _ := r.U["key"].(string)
+			if !isAliasDecl(r.O0, r.O1, key) {
+				return
+			}
+			if nil != r.Child && isElidedNode(r.Child.Node) {
+				r.Child.Node = elidedAt(-1, &elidedDue{tkn: r.Child.O0})
+			}
+			// A key that was elided keeps its slot.
+			if m, ok := r.Node.(map[string]any); ok {
+				if v, seen := m[key]; seen && isElidedNode(v) {
+					due, _ := m[elidedAtKey].(map[string]*elidedDue)
+					m[key] = elidedAt(-1, due[key])
+				}
+			}
+		})
 		rs.AddAC(trackOrder)
 	})
 
@@ -586,8 +607,11 @@ help isolate the syntax error.`,
 	return j, nil
 }
 
-// listSpread marks the &: spread value within a parsed list slice.
-type listSpread struct{ val Val }
+// listSpread marks the &: spread value within a parsed list slice, or where an elided one was due.
+type listSpread struct {
+	val Val
+	due *elidedDue
+}
 
 func elemKeyRules(m map[string]any, ktkn, sep *jsonic.Token, key string) {
 	if kr, ok := keyRefusalOf(ktkn, sep, key); ok {
@@ -632,9 +656,13 @@ func elemSpread(r *jsonic.Rule, ctx *jsonic.Context) {
 				// An element is a value position, so the prefix form applies.
 				if _, refused := keyRefusalOf(r.O0, r.O1, key); !refused &&
 					isAliasDecl(r.O0, r.O1, key) {
-					readAnnotation(ctx, r.O0, m[key])
-					list[len(list)-1] = m[key]
-					addAliasHoist(ctx, aliasScopedKey(key, srcURL(ctx)), m[key])
+					v := m[key]
+					if isElidedNode(v) {
+						v = elidedAt(-1, &elidedDue{tkn: r.Child.O0})
+					}
+					readAnnotation(ctx, r.O0, v)
+					list[len(list)-1] = v
+					addAliasHoist(ctx, aliasScopedKey(key, srcURL(ctx)), v)
 					return
 				}
 				if isAliasKey(r.O0, r.O1) && !isElidedNode(m[key]) {
@@ -659,6 +687,17 @@ func elemSpread(r *jsonic.Rule, ctx *jsonic.Context) {
 		return
 	}
 	list, ok := r.Node.([]any)
+	// jsonic appends a null value as an element, and an absent one not at all.
+	if ok && nil != r.Child && isElidedNode(r.Child.Node) {
+		ls := &listSpread{due: &elidedDue{tkn: r.Child.O0}}
+		if jsonic.IsUndefined(r.Child.Node) {
+			r.Node = append(list, ls)
+			r.Parent.Node = r.Node
+		} else {
+			list[len(list)-1] = ls
+		}
+		return
+	}
 	if !ok || len(list) == 0 {
 		return
 	}
@@ -894,6 +933,12 @@ func wrapList(r *jsonic.Rule, ctx *jsonic.Context) {
 	sp := -1
 	if 0 < r.ON {
 		sp = r.O0.SI
+	}
+	for _, e := range n {
+		if ls, ok := e.(*listSpread); ok && nil != ls.due {
+			r.Node = elidedAt(sp, ls.due)
+			return
+		}
 	}
 	lv := listOfRawAt(n, 0, sp)
 	lv.site.sp = sp
@@ -1452,7 +1497,7 @@ func trackOrder(r *jsonic.Rule, ctx *jsonic.Context) {
 
 	kr, refused := keyRefusalOf(r.O0, r.O1, key)
 	if refused {
-		kr.url = srcURL(ctx)
+		kr.url = nestedURL(ctx)
 		krs, _ := m[keyRefusalsKey].([]keyRefusal)
 		m[keyRefusalsKey] = append(krs, kr)
 	} else if isAliasKey(r.O0, r.O1) && !isElidedNode(r.Child.Node) {
@@ -1492,7 +1537,7 @@ func trackOrder(r *jsonic.Rule, ctx *jsonic.Context) {
 		}
 		// An elided optional value (`a?:`) is null, like `a:` (the nil
 		// becomes a NullVal in asVal).
-		if prev, ok := m[key]; ok && prev != nil {
+		if prev, ok := m[key]; ok && prev != nil && !isElidedNode(cn) {
 			m[key] = mergeVals(asVal(prev), asVal(cn))
 		} else {
 			m[key] = cn
@@ -1507,10 +1552,10 @@ func trackOrder(r *jsonic.Rule, ctx *jsonic.Context) {
 	m[orderKey] = appendNew(ord, key)
 }
 
-// elidedAt is the refusal of an elided value, where it was due, else at its map.
-func elidedAt(mv *MapVal, due *elidedDue) *NilVal {
+// elidedAt is the refusal of an elided value, where it was due, else at sp.
+func elidedAt(sp int, due *elidedDue) *NilVal {
 	en := newNil("elided_value")
-	en.site.sp = mv.site.sp
+	en.site.sp = sp
 	if nil != due {
 		en.site.sp, en.site.url = due.tkn.SI, due.url
 		// The end of the source has no text, so no extent either.
@@ -2714,7 +2759,7 @@ func asValDepth(node any, depth int) Val {
 		}
 		due, _ := n[elidedAtKey].(map[string]*elidedDue)
 		if n[elidedSpreadKey] == true {
-			return elidedAt(mv, due[elidedSpreadKey])
+			return elidedAt(mv.site.sp, due[elidedSpreadKey])
 		}
 		refused := map[string]keyRefusal{}
 		if krs, ok := n[keyRefusalsKey].([]keyRefusal); ok {
@@ -2732,7 +2777,7 @@ func asValDepth(node any, depth int) Val {
 				// at the key the source wrote.
 				if kr, bad := refused[k]; bad {
 					en := newNil(kr.why)
-					en.site.sp = kr.sp
+					en.site.sp, en.site.url = kr.sp, kr.url
 					en.setSrctext(kr.src)
 					mv.set(k, en)
 				}
@@ -2740,7 +2785,7 @@ func asValDepth(node any, depth int) Val {
 			}
 			if kr, bad := refused[k]; bad {
 				en := newNil(kr.why)
-				en.site.sp = kr.sp
+				en.site.sp, en.site.url = kr.sp, kr.url
 				en.setSrctext(kr.src)
 				if nil != kr.details {
 					en.details = kr.details
@@ -2748,8 +2793,9 @@ func asValDepth(node any, depth int) Val {
 				mv.set(k, en)
 				continue
 			}
-			if isElidedNode(v) {
-				mv.set(k, elidedAt(mv, due[k]))
+			// A KEY ELIDED ANYWHERE IS REFUSED, whatever value it also met.
+			if isElidedNode(v) || nil != due[k] {
+				mv.set(k, elidedAt(mv.site.sp, due[k]))
 				for i, ok := range mv.optional {
 					if ok == k {
 						mv.optional = append(mv.optional[:i], mv.optional[i+1:]...)

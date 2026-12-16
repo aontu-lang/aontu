@@ -679,13 +679,17 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 		}
 		stampURL(schemaVal, schemaURL)
 		stampURL(failure, schemaURL)
+		sources := vetSources{schemaURL: schemaSrc, dataURL: dataSrc}
+		for path, text := range schemaA.IncludeText {
+			sources[path] = text
+		}
 		return VetReport{
 			Verdict:   VetError,
 			Truncated: false,
 			// A schema that does not stand up: nothing here is data, so
 			// the data-url set is empty and every site reads `schema`.
 			Findings: []VetFinding{pointed(findingOf(failure, vetProv{},
-				vetSources{schemaURL: schemaSrc, dataURL: dataSrc}), failure.pathSegments())},
+				sources), failure.pathSegments())},
 		}
 	}
 

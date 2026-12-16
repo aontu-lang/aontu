@@ -118,10 +118,24 @@ Every evaluation halts within deterministic budgets counted in
 | `depth`    | structural recursion depth               | 1000 (`ctx.budget.depth`, `ts/src/ctx.ts`; `maxUniteDepth`, `go/unify.go`). Shared, and `test/spec/budget.tsv` pins the boundary from both sides. A parsed document, its includes loaded, that holds a value nested more than this many levels below its root is refused with `max_depth` in both engines before anything recurses into it, framed at the first such value in key order (`pastDepth`). A chain of keys nests as braces do, and a chain of one operator, such as `a & b & c`, is one level. An evaluation that recurses past the budget reports `unify_cycle`. Before parsing, an entry source whose brackets nest past twice this budget is refused with `max_depth` too (`findDeepNesting`), because the parser's path tracking grows with the square of the depth; a bracket in a string or a comment does not count, and an included source is not scanned. |
 | `trials`   | admission trials, once for each position, trial schema and value | 100000 (`ctx.budget.trials`, `ts/src/ctx.ts`; `trialBudget`, `go/admit.go`). A repeated trial reads its first verdict and is not counted again. Shared: both engines report `trial_budget` past it, and `test/spec/budget.tsv` pins the boundary from both sides. |
 | `range`    | members that `range()` makes, once for each place and count | 100000 (`ctx.budget.range`, `ts/src/ctx.ts`; `budgetRange`, `go/ctx.go`, defaulting to `trialBudget`, `go/admit.go`). A call read again at its place counts once. Shared: both engines report `range_budget` past it, and `test/spec/budget.tsv` pins the boundary from both sides. |
+| `alias`    | nodes a document's aliases expand to, counted before evaluation | 1000000 (`ctx.budget.alias`, `ts/src/ctx.ts`, read in `aliasBudget`, `ts/src/alias.ts`; `maxAliasNodes`, `go/alias.go`). Shared: both engines refuse a document whose aliases expand past it with `alias_budget`, before anything evaluates, and `test/spec/budget.tsv` holds a document either side of it. |
 | `format`   | steps the format reader takes over one string, for `format()` and for a scalar type's call such as `semver()`, which reads its text the same way | 1000000 (`FORMAT_STEP_MAX`, `ts/src/formatgrammar.ts`; `formatStepMax`, `go/formatgrammar.go`), which no trust option raises. Both engines refuse a string the reader hasn't read to its end within it rather than admit it: `parse_failed` from `format()` and `scalar_text` from the call. `ts/test/formatgrammar.test.ts` and `go/formatgrammar_test.go` hold the boundary. |
 
 (The shared 1000 sits above every real document and below both hosts'
 stack limits, so the budget, not the host, decides the verdict.)
+
+**A known limit of the `depth` budget.** Evaluation counts the depth at
+which it reaches a value, so a reference can carry a value past the
+budget that nothing in the document nests past. `y: {z: $.x}`, written
+before an `x` nested 997 levels deep, evaluates the nesting of `x` as
+it copies it under `y.z`, one level below where `x` was written, and
+both engines answer `unify_cycle` at a path down the copy,
+`$.y.z.a.b.b…`, with the message `Circular reference detected during
+unification.`: its first frame is in the file that holds the nesting
+and its second names no file, `<no-file>:-1:-1`. Written after `x`, the
+same reference copies `x` once `x` is evaluated, and the document
+generates, `y.z` holding the copy. The `budget-depth-evaluation-*` rows
+of `test/spec/budget.tsv` hold the first order in both engines.
 
 Includes have limits of their own, which the `@tabnas/multisource`
 plugin counts and no aontu option raises. The plugin refuses an include
@@ -155,6 +169,11 @@ the taxonomy rows: [test/spec/budget.tsv](../test/spec/budget.tsv)):
 | `recursion_budget` | `budget` | a recursive schema expanded past the depth budget without meeting concrete data: two definitions feeding each other, or data deeper than the budget | restructure the definitions, or raise `trust.budget.depth` for genuinely deep data |
 | `trial_budget` | `budget` | the `nof`, `when` and `contains` atoms of one evaluation asked for more admission trials than the budget allows | restructure the trial schemas, or raise `trust.budget.trials` for a large instance |
 | `range_budget` | `budget` | the `range()` calls of one evaluation asked for more members than the budget allows, and the engine refuses the list rather than cut it short | make the counts smaller, or raise `trust.budget.range` |
+| `max_depth` | `budget` | a value nested past the `depth` budget in a parsed document, or an entry source whose brackets nest past twice it; the formatter refuses a document nested past its own 1000 levels, and the JSON Schema import a schema nested past 256, with the same code | flatten the nesting, or raise `trust.budget.depth` for genuinely deep data; the formatter's and the import's bounds do not move |
+| `alias_budget` | `budget` | the document's aliases expand past the `alias` budget, 1000000 nodes unless `trust.budget.alias` sets another, counted before evaluation | raise `trust.budget.alias` where the document is meant and the machine can hold the result |
+| `module_depth` | `budget` | verifying a module nests past 16 modules, or a package's dependency closure nests past 16 levels, usually a vendor tree that leads back to itself | rebuild the vendor tree: no option raises the bound |
+| `view_rows_exceeded` | `budget` | a view's figure has more rows than its row cap, 60 unless `--max-rows` sets another, and the figure is refused rather than trimmed | narrow the view, or raise `--max-rows` |
+| `jsonschema_budget` | `budget` | a JSON Schema import declares its schemas once for each dynamic scope they are read in, and the scopes need more than 1024 further declarations | restructure the schema's dynamic scopes: no option raises the bound |
 
 A *stable* residue (a stuck `1+true`, an unresolved kind) is none of
 these: it is ordinary incompleteness, silent at unify time and a
@@ -297,8 +316,8 @@ raised, not injected as a value, so a bare-member include
 (`@"./denied.aontu"` at the top of a file) cannot vanish in the merge.
 
 Budgets are part of the same profile: `trust.budget.passes`,
-`trust.budget.depth`, `trust.budget.trials` and `trust.budget.range`
-(TypeScript) /
+`trust.budget.depth`, `trust.budget.alias`, `trust.budget.trials` and
+`trust.budget.range` (TypeScript) /
 `TrustOptions.Budget` (Go), integer counts of engine events defaulting
 to the spec constants of clause 2.
 The per-pair revisit bound is NOT profile surface: the Go dispatcher

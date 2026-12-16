@@ -2913,7 +2913,9 @@ exist. A key leaves a field behind: `%a: 1` names the value and emits
 `a` beside it. A prefix leaves the document as it was, so a shape can
 be named exactly where it is used without a key appearing to say so.
 The value stays where it was written and at its own path, so `x` above
-is still `1`, and nothing else is added. Either form binds the name for
+is still `1`, and nothing else is added. As a list element its path is
+the element's: `a: [%t =]` is refused at `$.a.0`, framed where its
+value was due. Either form binds the name for
 the file rather than for the place it sits, so either resolves from
 anywhere, and two declarations of one name unify whichever form each
 was written in and wherever each sat.
@@ -8880,12 +8882,15 @@ each, with its optional slots, is the call-surface table of the
 mistake in the source and is refused before anything is evaluated.
 
 **An elided value is refused.** A key, element or spread written with
-nothing after its colon (`a:`, `a?:`, `[,]`, `[1,,2]`, `x:$obj&:`) is a
-mistake in the source
+nothing after its colon (`a:`, `a?:`, `[,]`, `[1,,2]`, `x:$obj&:`,
+`[1, &:]`) is a mistake in the source
 rather than a null: writing it as a null made the mistake
 indistinguishable from a deliberate `a:null`. The error names the key or
 index, not the container, except for a spread, which has no key of its
-own and so refuses the map it belongs to.
+own and so refuses the map or list it belongs to. Another statement for
+the same key doesn't supply the value: `a: 1` and `a:` in one map are
+refused at `a` in either order, and so through an include, whichever
+document leaves the value out.
 
 Three things that look similar are not elisions and keep working: an
 explicit `a:null`, a colon chain (`a: b:1`, whose value is the nested
