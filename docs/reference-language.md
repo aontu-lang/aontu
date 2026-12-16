@@ -10041,7 +10041,8 @@ Each of those names is a kind as well, so it is written in quotes:
 `format(uuid)` is `name_kind`. The three encodings are the grammars
 that the [`bytes`](#bytes-bytes) call reads, so `format("hex")`
 checks a string that spells bytes, and `bytes(t, "hex")` reads the
-same text as a `bytes` value.
+same text as a `bytes` value. Both read the text directly, with no step
+bound.
 
 Any other name refuses with `format_unknown`.
 
@@ -10103,11 +10104,12 @@ b: format("v = \"0\" / %x31-39 [DIGIT [DIGIT]]") & "199"  # "199"
 
 A string the grammar refuses is `parse_failed`, naming the format, or
 the grammar's first rule, and the first character it could not read;
-so is one the recognizer has not read to its end in 1,000,000 steps.
-The empty string is admitted exactly where the grammar's first rule
-matches it. Canon sorts formats by their argument, writes each once,
-and puts them after `re`. Subsumption compares two formats as text,
-as it compares two patterns. `aontu jsonschema import --format-assert`
+so is one the recognizer has not read to its end in 1,000,000 steps,
+but for an encoding, which has no step bound. The empty string is
+admitted exactly where the grammar's first rule matches it. Canon
+sorts formats by their argument, writes each once, and puts them after
+`re`. Subsumption compares two formats as text, as it compares two
+patterns. `aontu jsonschema import --format-assert`
 writes a JSON Schema `format` as this atom, and `aontu jsonschema`
 writes it back as `format`. It writes a grammar, or an encoding, which
 JSON Schema doesn't define, as `x-aontu-format`: see

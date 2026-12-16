@@ -21,10 +21,14 @@ the canonical text of every value reads back. It admits exactly the
 texts the grammar of each encoding admits, and a refusal keeps its
 code, message and frame, but a long text is refused for what is wrong
 with it, such as `character 400001, %x21, is not admitted.`, where the
-step bound refused it first. Rows: `long-*` of `test/spec/bytes.tsv`,
-replacing `largest-value-read`, `past-the-step-bound` and
-`past-the-step-bound-message`, and `load-pkg-bytes-large-reads-back`
-of `test/spec/file.tsv`.
+step bound refused it first. `format()` of `base64`, `base64url` or
+`hex` reads its text the same way, since the definition holds it to
+the texts the call reads: a long valid text, `parse_failed` before, is
+admitted. Rows: `long-*` of `test/spec/bytes.tsv`, replacing
+`largest-value-read`, `past-the-step-bound` and
+`past-the-step-bound-message`, `load-pkg-bytes-large-reads-back` of
+`test/spec/file.tsv`, and the `*-a-long-text*` rows of
+`test/spec/format.tsv`.
 
 ### Includes of a value that is no map, and lists without brackets, answer alike
 
