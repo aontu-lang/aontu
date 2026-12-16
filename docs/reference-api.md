@@ -3353,7 +3353,7 @@ refuses at the first check that does not hold:
    rules (at most 32 elements, none a name a platform reserves such as
    `con` or `nul`), and nothing outside the allowlist and the
    extensions the manifest lists is present, and the package file
-   lists those extensions too;
+   lists those extensions too, in lists that `pkg manifest` accepts;
 5. the module, evaluated standalone with its own dependencies at the
    minima it declares, means what the manifest's canon-hash pins.
 

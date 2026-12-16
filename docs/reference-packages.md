@@ -126,9 +126,10 @@ gains no further versions.
 **What a package's includes read.** `pkg.text_ext` and `pkg.bytes_ext`
 name the extensions the package's own includes read as text and as
 bytes, as `--text-ext` and `--bytes-ext` name them for a command, and
-with their limits: a leading dot is optional, an extension the include
-table names keeps its meaning, and `.js` is never read. A package that
-carries its documentation and a logo declares both:
+with their limits: an extension is ASCII letters and digits, a leading
+dot is optional, an extension the include table names keeps its
+meaning, and `.js` is never read. A package that carries its
+documentation and a logo declares both:
 
 ```aontu
 pkg: path: "corp.example/brand"
@@ -297,8 +298,9 @@ and nothing under `aontu_meta/` is sent: a lockfile and a vendor tree
 are the consuming project's, and a package that carried them would
 ship one project's resolution to another. Anything else in the tree is
 refused with `archive_entry_forbidden`, which names the file. A
-consumer admits the extensions the manifest lists, and refuses an
-archive whose package file lists others as `manifest_invalid`.
+consumer admits the extensions the manifest lists, and refuses as
+`manifest_invalid` an archive whose package file lists others, or
+holds lists that `pkg manifest` refuses.
 
 ## Refusals
 
@@ -337,7 +339,7 @@ list, manifest, proof, archive; **publication** mints and sends.
 | `inclusion_missing` | acquisition | the trust entry requires log inclusion, which a key proof does not carry |
 | `key_invalid` | configuration | the key file is not a PEM private key, or is not Ed25519 |
 | `list_rollback` | acquisition | a version seen before is absent from the list now served |
-| `manifest_invalid` | acquisition | the manifest is malformed, names another package or version, declares a dependency without the package it names, or lists extensions the package file does not |
+| `manifest_invalid` | acquisition | the manifest is malformed, names another package or version, or declares a dependency without the package it names; or the package file inside lists other extensions, or lists that `pkg manifest` refuses |
 | `module_depth` | resolution, acquisition | dependency nesting is past the level cap |
 | `module_integrity` | resolution, acquisition | the module's meaning is not the canon-hash that was pinned |
 | `module_local` | resolution | a local file was written without a `./` prefix |
