@@ -92,8 +92,17 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 		// A bare `config.json` routes here now the major has left the
 		// name (ADR-111); the message says what was meant.
 		from := specDir(spec)
-		if ext := localFileExt(ref.Path); "" != ext && "" != includeFormat(ext, widening(sink, from, from)) {
-			out = refuseModule("module_local", localFileMsg(ref.Path))
+		if ext := localFileExt(ref.Path); "" != ext {
+			reads := widening(sink, from, from)
+			if "" != reads.denied {
+				recordDenied(ctx, reads.denied, "root:"+sink.root)
+				res.Kind = deniedKind
+				res.Found = true
+				return res
+			}
+			if "" != includeFormat(ext, reads) {
+				out = refuseModule("module_local", localFileMsg(ref.Path))
+			}
 		}
 		if withdrawnExt == localFileExt(ref.Path) {
 			recordExtension(ctx, res.Path, withdrawnExt)
@@ -160,6 +169,12 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 			}
 			ext := extOf(p)
 			reads := widening(sink, specDir(spec), p)
+			if "" != reads.denied {
+				recordDenied(ctx, reads.denied, "root:"+sink.root)
+				res.Kind = deniedKind
+				res.Found = true
+				return res
+			}
 			if widens(ext) && "" != reads.Refused {
 				recordModErr(sink, "package_ext", "package extensions: "+reads.Refused+
 					", in "+filepath.Join(sink.packageOf(specDir(spec)), pkgFile))
@@ -420,16 +435,18 @@ type includeLoad struct {
 }
 
 // packageOf is the innermost directory at or above dir that holds a
-// package file, or "".
+// package file, looking no further than a root, or "".
 func (s *trustSink) packageOf(dir string) string {
 	if pkg, ok := s.packageDirs[dir]; ok {
 		return pkg
 	}
 	pkg := ""
-	if _, err := os.Stat(filepath.Join(dir, pkgFile)); nil == err {
-		pkg = dir
-	} else if up := filepath.Dir(dir); up != dir {
-		pkg = s.packageOf(up)
+	if "" == s.root || !outsideRoot(s.root, dir) {
+		if _, err := os.Stat(filepath.Join(dir, pkgFile)); nil == err {
+			pkg = dir
+		} else if up := filepath.Dir(dir); up != dir {
+			pkg = s.packageOf(up)
+		}
 	}
 	s.packageDirs[dir] = pkg
 	return pkg
@@ -439,7 +456,11 @@ func (s *trustSink) declared(dir string) PackageReads {
 	if reads, ok := s.packageReads[dir]; ok {
 		return reads
 	}
-	reads := packageReadsOf(filepath.Join(dir, pkgFile), s)
+	file := filepath.Join(dir, pkgFile)
+	reads := PackageReads{denied: file}
+	if "" == s.root || !outsideRoot(s.root, file) {
+		reads = packageReadsOf(file, s)
+	}
 	s.packageReads[dir] = reads
 	return reads
 }
