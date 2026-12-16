@@ -2857,15 +2857,13 @@ function makeModelResolver(options: any) {
       const found = resolveModule(modref, from, modFs(ctx), {
         // The user cache lives outside any confinement root, so it is
         // consulted only when nothing confines this evaluation. A
-        // rooted profile sees the project's own `aontu_meta/vendor/` and
-        // nothing else, which is what `root` means.
-        ...(null == rootDir ? { cache: modCache(options) } : {}),
+        // rooted profile reads the projects inside the root and nothing
+        // else, which is what `root` means.
+        ...(null == rootDir ? { cache: modCache(options) } :
+          { root: { outside: (p: string) => outsideRoot(rootDir, p), deny } }),
         eval: options.mod?.eval,
         depth: options.mod?.depth,
       })
-      if (null != rootDir && outsideRoot(rootDir, found.full)) {
-        deny(path)
-      }
       record(ctx, rule, found.full, 'mod', found.src)
       return {
         found: true, path, full: found.full,

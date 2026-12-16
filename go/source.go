@@ -79,16 +79,15 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 	}
 
 	if ref, ok := parseModuleRef(spec.Path); ok {
-		cache := ""
-		depth := 0
+		scope := moduleScope{}
 		if nil != sink {
-			depth = sink.modDepth
+			scope = moduleScope{root: sink.root, depth: sink.modDepth}
 			if "" == sink.root {
-				cache = sink.modCache
+				scope.cache = sink.modCache
 			}
 		}
 
-		out := resolveModule(ref, moduleFrom(spec), cache, depth)
+		out := resolveModule(ref, moduleFrom(spec), scope)
 		// A bare `config.json` routes here now the major has left the
 		// name (ADR-111); the message says what was meant.
 		from := specDir(spec)
@@ -112,15 +111,15 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 			return res
 		}
 
-		if "" != out.Code {
-			recordModErr(sink, out.Code, out.Msg)
+		if "" != out.Denied {
+			recordDenied(ctx, out.Denied, "root:"+sink.root)
 			res.Kind = deniedKind
 			res.Found = true
 			return res
 		}
 
-		if nil != sink && "" != sink.root && outsideRoot(sink.root, out.Full) {
-			recordDenied(ctx, res.Path, "root:"+sink.root)
+		if "" != out.Code {
+			recordModErr(sink, out.Code, out.Msg)
 			res.Kind = deniedKind
 			res.Found = true
 			return res

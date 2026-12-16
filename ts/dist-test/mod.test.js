@@ -213,14 +213,16 @@ function world(store) {
         const src = Fs.readFileSync(w.main, 'utf8') + 'svc: @"./b.aontu"\n';
         Assert.deepEqual(new aontu_1.Aontu({ base: w.dir, path: '' }).generate(src), { svc: { name: 'auth', port: 8080 } });
     });
-    (0, node_test_1.test)('a-vendor-store-outside-the-root-is-denied', () => {
+    // A project above the confinement root is as if absent. Twin:
+    // TestModVendorAboveTheRootIsNotRead in go/mod_test.go.
+    (0, node_test_1.test)('a-vendor-store-above-the-root-is-not-read', () => {
         const w = world('vendor');
         const sub = Path.join(w.dir, 'sub');
         Fs.mkdirSync(sub);
         const main = Path.join(sub, 'main.aontu');
         Fs.copyFileSync(w.main, main);
         const a0 = new aontu_1.Aontu({ trust: { include: { root: sub } } });
-        Assert.throws(() => a0.generate('x: @"' + (0, srcpath_1.srcPath)(main) + '"'), (err) => String(err.message).includes('include denied:'));
+        Assert.throws(() => a0.generate('x: @"' + (0, srcpath_1.srcPath)(main) + '"'), (err) => String(err.message).includes('module not fetched:'));
     });
     (0, node_test_1.test)('verification-depth-is-bounded', () => {
         const w = world('vendor');

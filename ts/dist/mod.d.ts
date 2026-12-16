@@ -27,7 +27,7 @@ export type PackageReads = {
 };
 export declare const NO_READS: PackageReads;
 export declare function packageReads(pkg: any, prefix?: string): PackageReads;
-export declare function projectRoots(from: string, fs: ModuleFs): string[];
+export declare function projectRoots(from: string, fs: ModuleFs, outside?: (dir: string) => boolean): string[];
 export declare function lockJson(text: string): string;
 export declare function modCacheDir(): string | undefined;
 export declare function modCacheDirFor(platform: string, env: Record<string, string | undefined>): string | undefined;
@@ -38,7 +38,7 @@ export type LockPins = {
     canon?: string;
     pkg?: string;
 };
-export declare function lockEntry(root: string, key: string, fs: ModuleFs): LockPins | undefined;
+export declare function lockEntry(root: string, key: string, fs: ModuleFs, options?: ModuleOptions): LockPins | undefined;
 export type ModuleEval = (src: string, path: string, packageFile?: boolean) => {
     gen: any;
     hash: string;
@@ -48,6 +48,11 @@ export type ModuleOptions = {
     cache?: string;
     eval: ModuleEval;
     depth?: number;
+    root?: ModuleRoot;
+};
+export type ModuleRoot = {
+    outside: (path: string) => boolean;
+    deny: (path: string) => never;
 };
 export type ModuleFound = {
     full: string;

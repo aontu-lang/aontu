@@ -241,6 +241,190 @@ func TestTrustRootDeniesAPackageFileLinkedOutside(t *testing.T) {
 	}
 }
 
+func trustPut(t *testing.T, dir, rel, src string) {
+	t.Helper()
+	file := filepath.Join(dir, filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func trustAnswer(t *testing.T, root string, trust *TrustOptions, src string) string {
+	t.Helper()
+	out, err := trustEntry(root, trust, nil, src)
+	if ae, ok := err.(*AontuError); ok {
+		return strings.SplitN(ae.Msg, "\n", 2)[0]
+	} else if nil != err {
+		t.Fatal(err)
+	}
+	j, _ := json.Marshal(out)
+	return string(j)
+}
+
+func trustVendorCfg(t *testing.T, root string) {
+	trustPut(t, root, "aontu_meta/vendor/alias/cfg/pkg.aontu", "pkg: { path: \"corp.example/cfg\" }\n")
+	trustPut(t, root, "aontu_meta/vendor/alias/cfg/main.aontu", "v: 1\n")
+}
+
+const (
+	trustDeclaresCfg = "dep: { \"alias:cfg\": { pkg: \"corp.example/cfg\" } }\n"
+	trustLocksCfg    = "{\"lock\":{\"alias:cfg\":{\"canon\":\"aon1-other\",\"pkg\":\"corp.example/cfg\"}}}\n"
+	trustMovedX      = "pkg: { path: \"corp.example/x\" }\nmoved: \"corp.example/y\"\n"
+)
+
+// Mirrors root-resolves-no-module-from-above-the-root in ts/test/trust.test.ts.
+func TestTrustRootResolvesNoModuleFromAboveTheRoot(t *testing.T) {
+	dir, root := trustWorld(t)
+	trustPut(t, root, "pkg.aontu", "pkg: { path: \"corp.example/app\" }\n")
+	trustVendorCfg(t, root)
+	alias, mod := `x: @"alias:cfg"`, `x: @"corp.example/x"`
+	confined := func(src string) string {
+		return trustAnswer(t, root, &TrustOptions{IncludeRoot: root}, src)
+	}
+	open := func(src string) [2]string {
+		return [2]string{trustAnswer(t, root, &TrustOptions{IncludeRoot: dir}, src),
+			trustAnswer(t, root, nil, src)}
+	}
+
+	undeclared := confined(alias)
+	if want := "[aontu/module_missing]: alias not declared: alias:cfg " +
+		"(declare it under dep in pkg.aontu)"; want != undeclared {
+		t.Fatalf("undeclared: %s", undeclared)
+	}
+	trustPut(t, dir, "pkg.aontu", trustDeclaresCfg)
+	if got := confined(alias); undeclared != got {
+		t.Fatalf("alias above the root: %s", got)
+	}
+	if got := open(alias); [2]string{`{"x":{"v":1}}`, `{"x":{"v":1}}`} != got {
+		t.Fatalf("alias inside: %q", got)
+	}
+
+	trustPut(t, dir, "aontu_meta/pkg-lock.aontu", trustLocksCfg)
+	if got := confined(alias); undeclared != got {
+		t.Fatalf("lockfile above the root: %s", got)
+	}
+	integrity := regexp.MustCompile(`^\[aontu/module_integrity\]: module integrity: alias:cfg expected aon1-other got `)
+	for _, got := range open(alias) {
+		if !integrity.MatchString(got) {
+			t.Fatalf("lockfile inside: %s", got)
+		}
+	}
+
+	missing := confined(mod)
+	if want := "[aontu/module_missing]: module not fetched: corp.example/x (run: aontu sync)"; want != missing {
+		t.Fatalf("vendored nowhere: %s", missing)
+	}
+	trustPut(t, dir, "aontu_meta/vendor/corp.example/x/pkg.aontu", trustMovedX)
+	trustPut(t, dir, "aontu_meta/vendor/corp.example/x/main.aontu", "w: 1\n")
+	if got := confined(mod); missing != got {
+		t.Fatalf("vendored above the root: %s", got)
+	}
+	for _, got := range open(mod) {
+		if !strings.HasPrefix(got, "[aontu/module_moved]: module moved: corp.example/x ") {
+			t.Fatalf("vendored inside: %s", got)
+		}
+	}
+}
+
+// Mirrors root-resolves-a-module-from-inside-the-root in ts/test/trust.test.ts.
+func TestTrustRootResolvesAModuleFromInsideTheRoot(t *testing.T) {
+	_, root := trustWorld(t)
+	alias := `x: @"alias:cfg"`
+	both := func(src, sub string) [2]string {
+		at := filepath.Join(root, sub)
+		return [2]string{trustAnswer(t, at, &TrustOptions{IncludeRoot: root}, src),
+			trustAnswer(t, at, nil, src)}
+	}
+	trustVendorCfg(t, root)
+	trustPut(t, root, "aontu_meta/vendor/corp.example/x/pkg.aontu", "pkg: { path: \"corp.example/x\" }\n")
+	trustPut(t, root, "aontu_meta/vendor/corp.example/x/main.aontu", "w: 1\n")
+	if got := both(`x: @"corp.example/x"`, ""); [2]string{`{"x":{"w":1}}`, `{"x":{"w":1}}`} != got {
+		t.Fatalf("vendored at the root: %q", got)
+	}
+	below := both(`x: @"corp.example/x"`, "sub")
+	if !strings.Contains(below[0], "module not fetched: corp.example/x") || below[0] != below[1] {
+		t.Fatalf("no package file below the root: %q", below)
+	}
+
+	trustPut(t, root, "pkg.aontu", "pkg: { path: \"corp.example/app\" }\n"+trustDeclaresCfg)
+	if got := both(alias, ""); [2]string{`{"x":{"v":1}}`, `{"x":{"v":1}}`} != got {
+		t.Fatalf("alias at the root: %q", got)
+	}
+	trustPut(t, root, "aontu_meta/pkg-lock.aontu", trustLocksCfg)
+	got := both(alias, "")
+	if !strings.HasPrefix(got[0], "[aontu/module_integrity]: module integrity: alias:cfg expected aon1-other got ") ||
+		got[0] != got[1] {
+		t.Fatalf("lockfile at the root: %q", got)
+	}
+}
+
+// Mirrors root-denies-a-module-file-linked-outside in ts/test/trust.test.ts.
+func TestTrustRootDeniesAModuleFileLinkedOutside(t *testing.T) {
+	dir, root := trustWorld(t)
+	trustSymlink(t, root)
+	link := trustAnswer(t, root, &TrustOptions{IncludeRoot: root}, `x: @"./link.aontu"`)
+	out := filepath.Join(dir, "out")
+	for _, c := range [][3]string{
+		{"aontu_meta/pkg-lock.aontu", trustLocksCfg, `x: @"alias:cfg"`},
+		{"pkg.aontu", trustDeclaresCfg, `x: @"alias:cfg"`},
+		{"aontu_meta/vendor", "", `x: @"corp.example/x"`},
+		{"aontu_meta/vendor/corp.example/x/main.aontu", "w: 1\n", `x: @"corp.example/x"`},
+	} {
+		linked, src, imports := c[0], c[1], c[2]
+		for _, p := range []string{filepath.Join(root, "aontu_meta"), filepath.Join(root, "pkg.aontu"), out} {
+			if err := os.RemoveAll(p); err != nil {
+				t.Fatal(err)
+			}
+		}
+		trustPut(t, root, "pkg.aontu", "pkg: { path: \"corp.example/app\" }\n"+trustDeclaresCfg)
+		trustVendorCfg(t, root)
+		trustPut(t, root, "aontu_meta/vendor/corp.example/x/pkg.aontu", "pkg: { path: \"corp.example/x\" }\n")
+		trustPut(t, root, "aontu_meta/vendor/corp.example/x/main.aontu", "w: 1\n")
+		file := filepath.Join(root, filepath.FromSlash(linked))
+		target, denied := filepath.Join(out, "file"), file
+		if "" == src {
+			target, denied = out, filepath.Join(file, "corp.example", "x", "pkg.aontu")
+			if err := os.Rename(file, out); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			if err := os.RemoveAll(file); err != nil {
+				t.Fatal(err)
+			}
+			trustPut(t, out, "file", src)
+		}
+		if err := os.Symlink(target, file); err != nil {
+			t.Fatal(err)
+		}
+		want := strings.Replace(link, "./link.aontu", denied, 1)
+		if got := trustAnswer(t, root, &TrustOptions{IncludeRoot: root}, imports); want != got {
+			t.Fatalf("%s: %s", linked, got)
+		}
+	}
+}
+
+// A module's own files are read under the root too. Mirrors
+// root-reads-a-module-file-confined in ts/test/trust.test.ts.
+func TestTrustRootReadsAModuleFileConfined(t *testing.T) {
+	dir, root := trustWorld(t)
+	trustPut(t, root, "pkg.aontu", "pkg: { path: \"corp.example/app\" }\n")
+	trustPut(t, dir, "entry.txt", "alt.aontu")
+	trustPut(t, root, "aontu_meta/vendor/corp.example/x/pkg.aontu",
+		"pkg: { path: \"corp.example/x\", main: @\""+srcPath(dir)+"/entry.txt\" }\n")
+	trustPut(t, root, "aontu_meta/vendor/corp.example/x/main.aontu", "w: \"main\"\n")
+	trustPut(t, root, "aontu_meta/vendor/corp.example/x/alt.aontu", "w: \"alt\"\n")
+	mod := `x: @"corp.example/x"`
+	if got := trustAnswer(t, root, &TrustOptions{IncludeRoot: root}, mod); `{"x":{"w":"main"}}` != got {
+		t.Fatalf("confined: %s", got)
+	}
+	if got := trustAnswer(t, root, nil, mod); `{"x":{"w":"alt"}}` != got {
+		t.Fatalf("open: %s", got)
+	}
+}
+
 func TestTrustRootMissIsNotFoundNotDenied(t *testing.T) {
 	_, root := trustWorld(t)
 	a := New()

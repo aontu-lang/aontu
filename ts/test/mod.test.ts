@@ -269,7 +269,9 @@ describe('mod', () => {
   })
 
 
-  test('a-vendor-store-outside-the-root-is-denied', () => {
+  // A project above the confinement root is as if absent. Twin:
+  // TestModVendorAboveTheRootIsNotRead in go/mod_test.go.
+  test('a-vendor-store-above-the-root-is-not-read', () => {
     const w = world('vendor')
     const sub = Path.join(w.dir, 'sub')
     Fs.mkdirSync(sub)
@@ -279,7 +281,7 @@ describe('mod', () => {
     const a0 = new Aontu({ trust: { include: { root: sub } } } as any)
     Assert.throws(
       () => a0.generate('x: @"' + srcPath(main) + '"'),
-      (err: any) => String(err.message).includes('include denied:'))
+      (err: any) => String(err.message).includes('module not fetched:'))
   })
 
 

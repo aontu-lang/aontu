@@ -182,6 +182,143 @@ describe('trust-include', () => {
     Assert.equal(fail('x: @"corp.example/x"').why, 'module_missing')
   })
 
+  const put = (dir: string, rel: string, src: string): void => {
+    const file = Path.join(dir, ...rel.split('/'))
+    Fs.mkdirSync(Path.dirname(file), { recursive: true })
+    Fs.writeFileSync(file, src)
+  }
+
+  const answer = (root: string, src: string, opts: any): string => {
+    try {
+      return JSON.stringify(atRoot(root, src, opts))
+    }
+    catch (e: any) {
+      return e.errs()[0].msg.split('\n')[0]
+    }
+  }
+
+  const vendorCfg = (root: string): void => {
+    put(root, 'aontu_meta/vendor/alias/cfg/pkg.aontu', 'pkg: { path: "corp.example/cfg" }\n')
+    put(root, 'aontu_meta/vendor/alias/cfg/main.aontu', 'v: 1\n')
+  }
+
+  const DECLARES_CFG = 'dep: { "alias:cfg": { pkg: "corp.example/cfg" } }\n'
+  const LOCKS_CFG = '{"lock":{"alias:cfg":{"canon":"aon1-other","pkg":"corp.example/cfg"}}}\n'
+  const MOVED_X = 'pkg: { path: "corp.example/x" }\nmoved: "corp.example/y"\n'
+
+  // Mirrors TestTrustRootResolvesNoModuleFromAboveTheRoot in go/trust_test.go.
+  test('root-resolves-no-module-from-above-the-root', () => {
+    const w = world()
+    put(w.root, 'pkg.aontu', 'pkg: { path: "corp.example/app" }\n')
+    vendorCfg(w.root)
+    const alias = 'x: @"alias:cfg"'
+    const mod = 'x: @"corp.example/x"'
+    const confined = (src: string): string =>
+      answer(w.root, src, { trust: { include: { root: w.root } } })
+    const open = (src: string): string[] => [
+      answer(w.root, src, { trust: { include: { root: w.dir } } }),
+      answer(w.root, src, {}),
+    ]
+
+    const undeclared = confined(alias)
+    Assert.equal(undeclared, '[aontu/module_missing]: alias not declared: alias:cfg ' +
+      '(declare it under dep in pkg.aontu)')
+    put(w.dir, 'pkg.aontu', DECLARES_CFG)
+    Assert.equal(confined(alias), undeclared)
+    Assert.deepEqual(open(alias), ['{"x":{"v":1}}', '{"x":{"v":1}}'])
+
+    put(w.dir, 'aontu_meta/pkg-lock.aontu', LOCKS_CFG)
+    Assert.equal(confined(alias), undeclared)
+    for (const got of open(alias)) {
+      Assert.match(got, /^\[aontu\/module_integrity\]: module integrity: alias:cfg expected aon1-other got /)
+    }
+
+    const missing = confined(mod)
+    Assert.equal(missing, '[aontu/module_missing]: module not fetched: corp.example/x (run: aontu sync)')
+    put(w.dir, 'aontu_meta/vendor/corp.example/x/pkg.aontu', MOVED_X)
+    put(w.dir, 'aontu_meta/vendor/corp.example/x/main.aontu', 'w: 1\n')
+    Assert.equal(confined(mod), missing)
+    for (const got of open(mod)) {
+      Assert.match(got, /^\[aontu\/module_moved\]: module moved: corp.example\/x /)
+    }
+  })
+
+  // Mirrors TestTrustRootResolvesAModuleFromInsideTheRoot in go/trust_test.go.
+  test('root-resolves-a-module-from-inside-the-root', () => {
+    const w = world()
+    const alias = 'x: @"alias:cfg"'
+    const both = (src: string, sub = ''): string[] => [
+      answer(Path.join(w.root, sub), src, { trust: { include: { root: w.root } } }),
+      answer(Path.join(w.root, sub), src, {}),
+    ]
+    vendorCfg(w.root)
+    put(w.root, 'aontu_meta/vendor/corp.example/x/pkg.aontu', 'pkg: { path: "corp.example/x" }\n')
+    put(w.root, 'aontu_meta/vendor/corp.example/x/main.aontu', 'w: 1\n')
+    Assert.deepEqual(both('x: @"corp.example/x"'), ['{"x":{"w":1}}', '{"x":{"w":1}}'])
+    const below = both('x: @"corp.example/x"', 'sub')
+    Assert.match(below[0], /module not fetched: corp\.example\/x/)
+    Assert.deepEqual(below, [below[0], below[0]])
+
+    put(w.root, 'pkg.aontu', 'pkg: { path: "corp.example/app" }\n' + DECLARES_CFG)
+    Assert.deepEqual(both(alias), ['{"x":{"v":1}}', '{"x":{"v":1}}'])
+    put(w.root, 'aontu_meta/pkg-lock.aontu', LOCKS_CFG)
+    const [confined, open] = both(alias)
+    Assert.match(confined, /^\[aontu\/module_integrity\]: module integrity: alias:cfg expected aon1-other got /)
+    Assert.equal(open, confined)
+  })
+
+  // Mirrors TestTrustRootDeniesAModuleFileLinkedOutside in go/trust_test.go.
+  test('root-denies-a-module-file-linked-outside', (t) => {
+    const w = world()
+    if (!symlinkEscape(w.root)) {
+      return t.skip('symlink not available on this platform')
+    }
+    const linkMsg = answer(w.root, 'x: @"./link.aontu"', { trust: { include: { root: w.root } } })
+    const out = Path.join(w.dir, 'out')
+    const cases: Array<[string, string, string]> = [
+      ['aontu_meta/pkg-lock.aontu', LOCKS_CFG, 'x: @"alias:cfg"'],
+      ['pkg.aontu', DECLARES_CFG, 'x: @"alias:cfg"'],
+      ['aontu_meta/vendor', '', 'x: @"corp.example/x"'],
+      ['aontu_meta/vendor/corp.example/x/main.aontu', 'w: 1\n', 'x: @"corp.example/x"'],
+    ]
+    for (const [linked, src, imports] of cases) {
+      Fs.rmSync(Path.join(w.root, 'aontu_meta'), { recursive: true, force: true })
+      Fs.rmSync(Path.join(w.root, 'pkg.aontu'), { force: true })
+      Fs.rmSync(out, { recursive: true, force: true })
+      put(w.root, 'pkg.aontu', 'pkg: { path: "corp.example/app" }\n' + DECLARES_CFG)
+      vendorCfg(w.root)
+      put(w.root, 'aontu_meta/vendor/corp.example/x/pkg.aontu', 'pkg: { path: "corp.example/x" }\n')
+      put(w.root, 'aontu_meta/vendor/corp.example/x/main.aontu', 'w: 1\n')
+      const file = Path.join(w.root, ...linked.split('/'))
+      if ('' === src) {
+        Fs.renameSync(file, out)
+      }
+      else {
+        Fs.rmSync(file, { force: true })
+        put(out, 'file', src)
+      }
+      Fs.symlinkSync('' === src ? out : Path.join(out, 'file'), file)
+      const denied = '' === src ? Path.join(file, 'corp.example', 'x', 'pkg.aontu') : file
+      Assert.equal(answer(w.root, imports, { trust: { include: { root: w.root } } }),
+        linkMsg.replace('./link.aontu', denied), linked)
+    }
+  })
+
+  // A module's own files are read under the root too. Mirrors
+  // TestTrustRootReadsAModuleFileConfined in go/trust_test.go.
+  test('root-reads-a-module-file-confined', () => {
+    const w = world()
+    put(w.root, 'pkg.aontu', 'pkg: { path: "corp.example/app" }\n')
+    put(w.dir, 'entry.txt', 'alt.aontu')
+    put(w.root, 'aontu_meta/vendor/corp.example/x/pkg.aontu',
+      `pkg: { path: "corp.example/x", main: @"${srcPath(w.dir)}/entry.txt" }\n`)
+    put(w.root, 'aontu_meta/vendor/corp.example/x/main.aontu', 'w: "main"\n')
+    put(w.root, 'aontu_meta/vendor/corp.example/x/alt.aontu', 'w: "alt"\n')
+    const mod = 'x: @"corp.example/x"'
+    Assert.equal(answer(w.root, mod, { trust: { include: { root: w.root } } }), '{"x":{"w":"main"}}')
+    Assert.equal(answer(w.root, mod, {}), '{"x":{"w":"alt"}}')
+  })
+
   test('root-miss-is-not-found-not-denied', () => {
     const w = world()
     Assert.throws(
