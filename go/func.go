@@ -747,9 +747,9 @@ func stripMarks(v Val) Val {
 func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 	switch f.name {
 	case "upper":
-		return upperLower(ctx, args, true)
+		return upperLower(ctx, f, args, true)
 	case "lower":
-		return upperLower(ctx, args, false)
+		return upperLower(ctx, f, args, false)
 	case "copy":
 		if len(args) == 0 {
 			return makeNilErr(ctx, "invalid-arg", f, nil)
@@ -1284,22 +1284,23 @@ func rangeArg(args []Val, i int) (n int, present bool, ok bool) {
 	return 0, true, false
 }
 
-func upperLower(ctx *Ctx, args []Val, up bool) Val {
+// An argument that is no text or number refuses the call, as written.
+func upperLower(ctx *Ctx, f *FuncVal, args []Val, up bool) Val {
 	if len(args) == 0 {
 		return makeNilErr(ctx, "arg", nil, nil)
 	}
 	sv, ok := unpref(args[0]).(*ScalarVal)
-	if !ok {
-		return makeNilErr(ctx, "invalid-arg", args[0], nil)
-	}
 	// THE RANGE (caseSpan/caseRange above). Refused on a NUMBER, where a
 	// run of characters means nothing -- the numeric arm below is a
 	// ceiling or a floor, not a case mapping.
 	start, hasStart, startOK := rangeArg(args, 1)
 	length, hasLen, lenOK := rangeArg(args, 2)
 	ranged := hasStart || hasLen
-	if ranged && (!startOK || !lenOK || sv.kind != KindString) {
+	if ranged && (!startOK || !lenOK || !ok || sv.kind != KindString) {
 		return makeNilErr(ctx, "invalid-arg", args[0], nil)
+	}
+	if !ok {
+		return makeNilErr(ctx, "invalid-arg", f, nil)
 	}
 	if !hasLen {
 		length = -1
@@ -1335,7 +1336,7 @@ func upperLower(ctx *Ctx, args []Val, up bool) Val {
 		// (R5), so upper(0d1.1) is `0d2.0` and not `0d2`.
 		return newBigDecimal(sv.peg.(*Decimal).ceilFloor(up))
 	}
-	return makeNilErr(ctx, "invalid-arg", args[0], nil)
+	return makeNilErr(ctx, "invalid-arg", f, nil)
 }
 
 func setClosed(ctx *Ctx, f *FuncVal, args []Val, closed bool) Val {

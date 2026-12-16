@@ -336,6 +336,12 @@ case-pref-not-text	errc	a:upper(*true)	invalid-arg
 # to check, and a biginteger past int64 is not a position in any string.
 case-range-choice-index	errc	a:upper("foo",*1|integer)	invalid-arg
 case-range-pref-bad-index	errc	a:upper("foo",*"x")	invalid-arg
+# An argument refused before the call reads it refuses the call, as
+# written, where it is written and in the file that writes it.
+case-refused-arg-names-the-call	err	K: upper($x)	Cannot resolve value: upper($"x")
+case-refused-arg-frame	err	K: upper($x)	--> <no-file>:1:4
+case-refused-arg-lower	err	K: lower($x)	Cannot resolve value: lower($"x")
+case-refused-arg-frame-loaded	err	b: 1\n@"__FIXTURES__/upper_refused_arg.aontu"	upper_refused_arg.aontu:2:4
 # THE KIND DECIDES, NOT THE DIGITS. A default float is refused as the
 # float is, through a path too, where a biginteger default that fits is
 # an index. A path is its own kind, and no text to case.

@@ -609,6 +609,40 @@ func TestDiagnosticsRefusalInAnIncludeStandsAtTheInclude(t *testing.T) {
 	}
 }
 
+// Twin: ts/test/lsp.test.ts refused-argument-refuses-the-call.
+// A call over a refused argument is refused as written, where it is
+// written, and in the file that writes it.
+func TestDiagnosticsRefusedArgumentRefusesTheCall(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "up.aontu"), []byte("c: 3\nK: upper($x)\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	at := func(src string) []any {
+		out := []any{}
+		for _, d := range DiagnosticsTrust(src, nil, nil, dir) {
+			first, _, _ := strings.Cut(d.Message, "\n")
+			out = append(out, []any{d.Code, d.Range.Start.Line, d.Range.Start.Character,
+				d.Range.End.Character - d.Range.Start.Character, first})
+		}
+		return out
+	}
+	for _, c := range []struct {
+		src  string
+		want []any
+	}{
+		{"K: upper($x)", []any{
+			[]any{"invalid-arg", 0, 3, 5, "Cannot resolve value: upper($\"x\")"},
+			[]any{"unknown_var", 0, 9, 1, "Cannot unify value: $\"x\" with value: any"}}},
+		{"b: 1\n@\"./up.aontu\"", []any{
+			[]any{"invalid-arg", 1, 0, 1, "./up.aontu:2:4: Cannot resolve value: upper($\"x\")"},
+			[]any{"unknown_var", 1, 0, 1, "./up.aontu:2:10: Cannot unify value: $\"x\" with value: any"}}},
+	} {
+		if got := at(c.src); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%q:\n got %v\nwant %v", c.src, got, c.want)
+		}
+	}
+}
+
 // Twin: ts/test/lsp.test.ts refused-literal-names-no-value.
 func TestDiagnosticsRefusedLiteralNamesNoValue(t *testing.T) {
 	for _, c := range []struct {

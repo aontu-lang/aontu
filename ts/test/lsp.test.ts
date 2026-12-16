@@ -356,6 +356,31 @@ describe('lsp-diagnostics', () => {
     }
   })
 
+  // Twin: go/lsp/lsp_test.go TestDiagnosticsRefusedArgumentRefusesTheCall.
+  // A call over a refused argument is refused as written, where it is
+  // written, and in the file that writes it.
+  test('refused-argument-refuses-the-call', () => {
+    const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-refused-arg-'))
+    try {
+      Fs.writeFileSync(Path.join(dir, 'up.aontu'), 'c: 3\nK: upper($x)\n')
+      const at = (src: string) =>
+        computeDiagnostics(src, { base: dir }).map((d) =>
+          [d.code, d.range.start.line, d.range.start.character,
+            d.range.end.character - d.range.start.character, d.message.split('\n')[0]])
+      Assert.deepEqual(at('K: upper($x)'), [
+        ['invalid-arg', 0, 3, 5, 'Cannot resolve value: upper($"x")'],
+        ['unknown_var', 0, 9, 1, 'Cannot unify value: $"x" with value: any'],
+      ])
+      Assert.deepEqual(at('b: 1\n@"./up.aontu"'), [
+        ['invalid-arg', 1, 0, 1, './up.aontu:2:4: Cannot resolve value: upper($"x")'],
+        ['unknown_var', 1, 0, 1, './up.aontu:2:10: Cannot unify value: $"x" with value: any'],
+      ])
+    }
+    finally {
+      Fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   // Twin: go/lsp/lsp_test.go TestDiagnosticsRefusedLiteralNamesNoValue.
   test('refused-literal-names-no-value', () => {
     for (const [src, line, character, code] of [

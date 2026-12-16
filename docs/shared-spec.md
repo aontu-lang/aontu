@@ -246,8 +246,9 @@ column but the name and the mode. `__LANG__` is the engine's language
 version, the major and minor of its release (`0.77` for `0.77.0`), and
 `__LANG_NEXT__` is the minor after it (`0.78`). A row about the version
 a file states holds at every release with them, as
-[`test/spec/version.tsv`](../test/spec/version.tsv) does. `src` also
-writes `__FIXTURES__` for the absolute path of `test/spec/files`.
+[`test/spec/version.tsv`](../test/spec/version.tsv) does. `src`, and
+the `data` of a five-column row, also write `__FIXTURES__` for the
+absolute path of `test/spec/files`.
 
 ## Choosing a mode
 
