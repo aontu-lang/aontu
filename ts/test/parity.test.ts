@@ -54,6 +54,18 @@ const SHAPES: Shape[] = [
     tsOnly: { row: WHY_POSITION, col: WHY_POSITION },
     goOnly: { sp: WHY_POSITION },
   },
+  {
+    what: 'an include the resolver read, and the `@` that loaded it',
+    ts: { file: 'ts/src/site.ts', open: /^type IncludeLoad = \{$/ },
+    go: { file: 'go/source.go', open: /^type includeLoad struct \{$/ },
+    both: ['path', 'load'],
+    tsOnly: {},
+    goOnly: {
+      text: 'Go turns a byte offset in the file into the row and column a ' +
+        'message names, which a TypeScript site already holds (DIVERGENCE.md, ' +
+        '"A value\'s source position")',
+    },
+  },
 ]
 
 // Declared members only: a TypeScript class stops at its constructor,

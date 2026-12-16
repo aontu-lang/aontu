@@ -2,7 +2,7 @@
 
 
 import type { Val, FST, AontuOptions } from './type'
-import type { LoadSite } from './site'
+import type { IncludeLoad } from './site'
 
 import { DEFAULT_OPTS } from './type'
 
@@ -121,9 +121,7 @@ class AontuContext {
   // Aontu.parse() sorts and dedups it onto the result's `deps`.
   manifest: { path: string, capability: string, src?: string }[]
 
-  // Each include as the resolver read it: the file it loaded, and the
-  // `@` that loaded it.
-  loads: { path: string, load: LoadSite }[]
+  loads: IncludeLoad[]
 
   _trialMode?: boolean
 

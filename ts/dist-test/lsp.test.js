@@ -248,8 +248,11 @@ const lsp_server_1 = require("../dist/lsp-server");
                 ['two.aontu', '2\n'],
                 ['three.aontu', '3\n'],
                 ['deep.aontu', 'b:{c:{d:{e:1}}}\n'],
+                ['wide.aontu', 'x: 1\nq: ["é😀", 1 & 2]\n'],
+                ['widesyn.aontu', 'x: 1\nq: "é😀" ]\n'],
                 [Path.join('sub', 'b.aontu'), 'k: @"./c.aontu"\n'],
                 [Path.join('sub', 'c.aontu'), 'c: 3\nq: 1 & 2\n'],
+                [Path.join('sub', 'den.aontu'), 'c: 3\nq: @"../conf.aontu"\n'],
             ]) {
                 Fs.writeFileSync(Path.join(dir, name), text);
             }
@@ -280,6 +283,10 @@ const lsp_server_1 = require("../dist/lsp-server");
                     './unknown.aontu:2:4: Cannot unify value: $"x" with value: any'],
                 ['b: 1\n@"./one.aontu"\n@"./data.json"', 1, 0, 'scalar_value',
                     './one.aontu:2:4: Cannot unify value: 1 with value: 2'],
+                // The column counts a wide character as LSP does.
+                ['b: 1\n@"./wide.aontu"', 1, 0, 'scalar_value', './wide.aontu:2:16: ' + conflict],
+                ['b: 1\n@"./widesyn.aontu"', 1, 0, 'syntax',
+                    './widesyn.aontu:2:10: [aontu/unexpected]: unexpected character(s): ]'],
             ]) {
                 Assert.deepEqual(at(src, dir), [[code, line, character, 1, message]], src);
             }
@@ -287,6 +294,9 @@ const lsp_server_1 = require("../dist/lsp-server");
             // and stands at a merging include too.
             Assert.deepEqual(at('a: 1\nb: @"./deep.aontu"', dir, shallow), [['max_depth', 1, 3, 1, './deep.aontu:1:9: ' + deep]]);
             Assert.deepEqual(at('b: 1\n@"./deep.aontu"', dir, shallow), [['max_depth', 1, 0, 1, './deep.aontu:1:9: ' + deep]]);
+            // A denied include has no place in its file to name.
+            const denied = at('b: 1\n@"./sub/den.aontu"', dir, { include: { root: Path.join(dir, 'sub') } });
+            Assert.deepEqual(denied.map((d) => [...d.slice(0, 4), d[4].split(' (capability:')[0]]), [['include_denied', 1, 0, 1, '[aontu/include_denied]: include denied: ../conf.aontu']]);
             // Out of the document's folder, the file is named as an include
             // here would write it; with no folder, by its full path.
             Assert.deepEqual(at('@"../conf.aontu"', Path.join(dir, 'sub')), [['scalar_value', 0, 0, 1, '../conf.aontu:2:8: ' + conflict]]);

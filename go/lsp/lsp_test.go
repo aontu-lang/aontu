@@ -493,8 +493,11 @@ func TestDiagnosticsRefusalInAnIncludeStandsAtTheInclude(t *testing.T) {
 		{"two.aontu", "2\n"},
 		{"three.aontu", "3\n"},
 		{"deep.aontu", "b:{c:{d:{e:1}}}\n"},
+		{"wide.aontu", "x: 1\nq: [\"é😀\", 1 & 2]\n"},
+		{"widesyn.aontu", "x: 1\nq: \"é😀\" ]\n"},
 		{filepath.Join("sub", "b.aontu"), "k: @\"./c.aontu\"\n"},
 		{filepath.Join("sub", "c.aontu"), "c: 3\nq: 1 & 2\n"},
+		{filepath.Join("sub", "den.aontu"), "c: 3\nq: @\"../conf.aontu\"\n"},
 	} {
 		if err := os.WriteFile(filepath.Join(dir, f[0]), []byte(f[1]), 0o644); err != nil {
 			t.Fatal(err)
@@ -541,6 +544,10 @@ func TestDiagnosticsRefusalInAnIncludeStandsAtTheInclude(t *testing.T) {
 			"./unknown.aontu:2:4: Cannot unify value: $\"x\" with value: any"},
 		{"b: 1\n@\"./one.aontu\"\n@\"./data.json\"", 1, 0, "scalar_value",
 			"./one.aontu:2:4: Cannot unify value: 1 with value: 2"},
+		// The column counts a wide character as LSP does.
+		{"b: 1\n@\"./wide.aontu\"", 1, 0, "scalar_value", "./wide.aontu:2:16: " + conflict},
+		{"b: 1\n@\"./widesyn.aontu\"", 1, 0, "syntax",
+			"./widesyn.aontu:2:10: [aontu/unexpected]: unexpected character(s): ]"},
 	} {
 		if got, want := at(c.src, dir, nil), one(c.code, c.line, c.character, c.message); !reflect.DeepEqual(got, want) {
 			t.Errorf("%q:\n got %v\nwant %v", c.src, got, want)
@@ -556,6 +563,16 @@ func TestDiagnosticsRefusalInAnIncludeStandsAtTheInclude(t *testing.T) {
 	if got, want := at("b: 1\n@\"./deep.aontu\"", dir, shallow),
 		one("max_depth", 1, 0, "./deep.aontu:1:9: "+deep); !reflect.DeepEqual(got, want) {
 		t.Errorf("merging include:\n got %v\nwant %v", got, want)
+	}
+
+	// A denied include has no place in its file to name.
+	denied := at("b: 1\n@\"./sub/den.aontu\"", dir, &aontu.TrustOptions{IncludeRoot: filepath.Join(dir, "sub")})
+	for _, d := range denied {
+		d := d.([]any)
+		d[4], _, _ = strings.Cut(d[4].(string), " (capability:")
+	}
+	if want := one("include_denied", 1, 0, "[aontu/include_denied]: include denied: ../conf.aontu"); !reflect.DeepEqual(denied, want) {
+		t.Errorf("denied:\n got %v\nwant %v", denied, want)
 	}
 
 	// Out of the document's folder, the file is named as an include

@@ -327,12 +327,12 @@ type trustSink struct {
 }
 
 // includeLoad is an include the resolver read: the file it loaded, that
-// file's text, and the `@` that loaded it. Mirrors the load sink in
-// ts/src/lang.ts.
+// file's text, and the `@` that loaded it. Mirrors IncludeLoad in
+// ts/src/site.ts.
 type includeLoad struct {
-	url  string
+	path string
 	text string
-	at   loadSite
+	load loadSite
 }
 
 func trustSinkOf(ctx *jsonic.Context) *trustSink {
@@ -394,8 +394,8 @@ func recordLoad(ctx *jsonic.Context, sink *trustSink, res multisource.Resolution
 	if nil == sink {
 		return
 	}
-	sink.loads = append(sink.loads, includeLoad{url: res.Full, text: res.Src,
-		at: loadSite{sp: includeAt(ctx, res.Path), url: nestedURL(ctx)}})
+	sink.loads = append(sink.loads, includeLoad{path: res.Full, text: res.Src,
+		load: loadSite{sp: includeAt(ctx, res.Path), url: nestedURL(ctx)}})
 }
 
 // recordText keeps a resolved source's text by full path, so a report

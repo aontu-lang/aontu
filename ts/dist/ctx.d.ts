@@ -1,5 +1,5 @@
 import type { Val, FST, AontuOptions } from './type';
-import type { LoadSite } from './site';
+import type { IncludeLoad } from './site';
 import { NilVal } from './val/NilVal';
 type AontuContextConfig = {
     cc?: number;
@@ -83,10 +83,7 @@ declare class AontuContext {
         capability: string;
         src?: string;
     }[];
-    loads: {
-        path: string;
-        load: LoadSite;
-    }[];
+    loads: IncludeLoad[];
     _trialMode?: boolean;
     _matchRead?: boolean;
     _toward?: {

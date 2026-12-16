@@ -174,15 +174,16 @@ function nilToDiagnostic(nil, inc) {
 function placeOf(nil, inc) {
     const elsewhere = (v) => '' !== (v?.site?.url ?? '');
     const from = nil.primary ?? nil;
-    if (!elsewhere(from)) {
-        return { site: nil.site, len: labelLength(nil), where: '' };
+    if (elsewhere(from)) {
+        if (null != nil.secondary && !elsewhere(nil.secondary) && 0 < (nil.secondary.site?.row ?? -1)) {
+            return { site: nil.secondary.site, len: siteExtent(nil.secondary), where: '' };
+        }
+        const at = inc.at(from.site.url, from.site.load);
+        if (undefined !== at) {
+            return { site: at, len: 1, where: inc.where(from.site) };
+        }
     }
-    if (null != nil.secondary && !elsewhere(nil.secondary) && 0 < (nil.secondary.site?.row ?? -1)) {
-        return { site: nil.secondary.site, len: siteExtent(nil.secondary), where: '' };
-    }
-    const at = inc.at(from.site.url, from.site.load);
-    return undefined === at ? { site: nil.site, len: labelLength(nil), where: '' } :
-        { site: at, len: 1, where: inc.where(from.site) };
+    return { site: nil.site, len: labelLength(nil), where: '' };
 }
 function labelLength(nil) {
     return null == nil.primary ? 1 : siteExtent(nil.primary);
@@ -225,8 +226,7 @@ function nilMessage(nil) {
 function refusalDiagnostic(nil, inc) {
     const own = nil.parse ?? nil.site;
     const elsewhere = '' !== (own.url ?? '');
-    const at = null != nil.parse ? nil.parse.at :
-        (elsewhere ? inc.at(own.url, nil.site.load) : undefined) ?? nil.site;
+    const at = null != nil.parse ? nil.parse.at : inc.at(own.url ?? '', nil.site.load) ?? nil.site;
     const where = elsewhere && 0 < own.row ? inc.where(own) : '';
     const row = at?.row ?? -1;
     const col = at?.col ?? -1;

@@ -39,9 +39,7 @@ func (e *AontuError) place(src string, in includes) int {
 	return offsetAt(src, e.Row, e.Col)
 }
 
-// includes is where a document loaded the files it includes, and the
-// name an include there would give each. Mirrors includesOf in
-// ts/src/lsp.ts.
+// includes mirrors includesOf in ts/src/lsp.ts.
 type includes struct {
 	first map[string]*loadSite
 	texts map[string]string
@@ -51,17 +49,16 @@ type includes struct {
 func includesOf(loads []includeLoad, base string) includes {
 	in := includes{first: map[string]*loadSite{}, texts: map[string]string{}, base: base}
 	for _, l := range loads {
-		if _, seen := in.first[l.url]; !seen {
-			at := l.at
-			in.first[l.url], in.texts[l.url] = &at, l.text
+		if _, seen := in.first[l.path]; !seen {
+			at := l.load
+			in.first[l.path], in.texts[l.path] = &at, l.text
 		}
 	}
 	return in
 }
 
-// at is the offset of the `@` of the include written in the document
-// that loaded url, by way of every file between, starting from a value's
-// own load where it has one.
+// at is the offset of the document's `@` that loaded url, through every
+// file between, from a value's own load where it has one.
 func (in includes) at(url string, own *loadSite) (int, bool) {
 	at := own
 	if nil == at {
@@ -76,7 +73,6 @@ func (in includes) at(url string, own *loadSite) (int, bool) {
 	return -1, false
 }
 
-// where is a place in an included file, as a message's `file:line:column: `.
 func (in includes) where(url string, row, col int) string {
 	return in.name(url) + ":" + strconv.Itoa(row) + ":" + strconv.Itoa(col) + ": "
 }
@@ -94,7 +90,6 @@ func (in includes) name(url string) string {
 	return url
 }
 
-// ownLoad is where an include loaded v, when v is the value it loaded.
 func ownLoad(v Val) *loadSite {
 	if sp, url, ok := v.load(); ok {
 		return &loadSite{sp: sp, url: url}
@@ -151,24 +146,17 @@ func (a *Aontu) CheckVars(src string, vars map[string]Val) []Problem {
 			p.Len = srcSpanLen(n.primary)
 		}
 		// An included file's offset means nothing here: use this file's
-		// operand, or else the include here that loaded the value, naming
-		// its place.
+		// operand, or else the include here that loaded the value.
 		from := Val(n)
 		if nil != n.primary {
 			from = n.primary
 		}
-		if url := from.srcurl(); "" != url && 0 > from.pos() {
-			// A data file's value carries its file but no place in it (in
-			// ts/src/lsp.ts, neither), so it stays where it stood.
-			if nil != n.secondary && "" == n.secondary.srcurl() {
-				p.Pos, p.Len = n.secondary.pos(), srcSpanLen(n.secondary)
-			} else if sp, lurl, ok := from.load(); ok && "" == lurl {
-				p.Pos, p.Len = sp, 1
-			}
-		} else if "" != url {
+		// A data file's value carries its file but no place in it (in
+		// ts/src/lsp.ts, neither), so only this file's operand moves it.
+		if url := from.srcurl(); "" != url {
 			if nil != n.secondary && "" == n.secondary.srcurl() && 0 <= n.secondary.pos() {
 				p.Pos, p.Len = n.secondary.pos(), srcSpanLen(n.secondary)
-			} else if at, ok := in.at(url, ownLoad(from)); ok {
+			} else if at, ok := in.at(url, ownLoad(from)); ok && 0 <= from.pos() {
 				row, col := rowCol(in.texts[url], from.pos())
 				p.Pos, p.Len, p.Message = at, 1, in.where(url, row, col)+p.Message
 			}

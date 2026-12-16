@@ -120,7 +120,11 @@ the build rather than passing unremarked.
   offset (of the 92 places that set one, 19 hold a token), and Go's LSP
   wants the offset besides: `Problem.Pos` is one and `lineIndex`
   converts it. Grouping is done — both ports reach a position through
-  one member, `site` — so what is left is the spelling.
+  one member, `site` — so what is left is the spelling. For the same
+  reason Go's record of an include, `includeLoad` (`go/source.go`),
+  keeps the loaded file's text, from which the language server derives
+  the row and column a message names; TypeScript's `IncludeLoad`
+  (`ts/src/site.ts`) needs none.
 
 - **Where a prefix operator's result is sited.** Both ports site the
   result of `-x`, `+x`, `*x`, `.a` and `$.a` at the operator
