@@ -67,6 +67,13 @@ vet-data-unparseable	vet	a:integer	a: ]	{"findings":[{"class":"parse","code":"sy
 vet-data-merge-conflict	vet	a:integer	a:1\n<<<<<<< HEAD\nb:2	{"findings":[{"class":"parse","code":"merge_conflict","path":"$","pointer":"","severity":"error","sites":[{"col":1,"file":"data","len":-1,"role":"data","row":2,"src":"","value":"nil"}]}],"truncated":false,"verdict":"invalid"}
 vet-schema-unparseable	vet	a: ]	a:1	{"findings":[{"class":"parse","code":"syntax","path":"$","pointer":"","severity":"error","sites":[{"col":4,"file":"schema","len":-1,"role":"schema","row":1,"src":"","value":"nil"}]}],"truncated":false,"verdict":"error"}
 vet-schema-merge-conflict	vet	a:1\n<<<<<<< HEAD\nb:2	a:1	{"findings":[{"class":"parse","code":"merge_conflict","path":"$","pointer":"","severity":"error","sites":[{"col":1,"file":"schema","len":-1,"role":"schema","row":2,"src":"","value":"nil"}]}],"truncated":false,"verdict":"error"}
+# An include refused before anything evaluates is found where its frame
+# points: at the `@` of a source that is not there, and at the operand
+# of one that names no source.
+vet-schema-include-not-found	vet	a: integer\n@"__FIXTURES__/nope.aontu"	a: 1	{"findings":[{"class":"reference","code":"multisource_not_found","path":"$","pointer":"","severity":"error","sites":[{"col":1,"file":"schema","len":-1,"role":"schema","row":2,"src":"","value":"nil"}]}],"truncated":false,"verdict":"error"}
+vet-data-include-not-found	vet	a: integer	a: 1\n@"__FIXTURES__/nope.aontu"	{"findings":[{"class":"reference","code":"multisource_not_found","path":"$","pointer":"","severity":"error","sites":[{"col":1,"file":"data","len":-1,"role":"data","row":2,"src":"","value":"nil"}]}],"truncated":false,"verdict":"invalid"}
+vet-schema-include-operand	vet	a: integer\nb: @3	a: 1	{"findings":[{"class":"parse","code":"include_operand","path":"$","pointer":"","severity":"error","sites":[{"col":5,"file":"schema","len":-1,"role":"schema","row":2,"src":"","value":"nil"}]}],"truncated":false,"verdict":"error"}
+vet-data-include-operand	vet	a: integer	a: 1\nb: @3	{"findings":[{"class":"parse","code":"include_operand","path":"$","pointer":"","severity":"error","sites":[{"col":5,"file":"data","len":-1,"role":"data","row":2,"src":"","value":"nil"}]}],"truncated":false,"verdict":"invalid"}
 # A schema that falls over in a document it loads is framed in THAT
 # document, at the row and column the loaded text has, whether the
 # failure is a key the parser refused or a conflict between two loads.

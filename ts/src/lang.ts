@@ -3271,10 +3271,8 @@ class Lang {
         const refusal: any = new NilVal({ why, err: e })
         refusal.parse = parseRefusal(e, src, path,
           refused || undefined !== format ? '' : opCharHint(src))
-        if (!refused || versioned) {
-          refusal.site.row = e.lineNumber
-          refusal.site.col = e.columnNumber
-        }
+        refusal.site.row = refusal.parse.row
+        refusal.site.col = refusal.parse.col
         descErr(refusal, { fs: opts?.fs } as any)
         val = new NilVal({ why: 'parse', err: refusal })
       }
