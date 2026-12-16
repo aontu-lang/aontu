@@ -135,7 +135,7 @@ def Val.doms : Val → List Dom
   | .min b | .max b | .above b | .beneath b => b.doms
   | .neq (v :: _) => [v.dom]
   | .mulof _ => [.num]
-  | .len _ => [.str, .list, .map, .addr]
+  | .len _ => [.str, .list, .map, .addr, .typed .bytes]
   | .unique _ | .contains _ _ => [.list, .map]
   | .re _ | .format _ => [.str, .addr]
   | .grammar _ => [.str]
@@ -161,6 +161,14 @@ def Data.dom : Data → Dom
 /-- Whether two terms share a domain. -/
 def domsMeet (a b : Val) : Bool := a.doms.any fun d => b.doms.contains d
 
+/-- What has a size is a string, a list, a map, an address or a value of
+`bytes`. -/
+theorem Data.dom_of_size {j : Data} {n : ℕ} (h : j.size = some n) :
+    j.dom ∈ [Dom.str, .list, .map, .addr, .typed .bytes] := by
+  cases j with
+  | typed t s => cases ScalarType.eq_bytes_of_size h; simp [Data.dom]
+  | _ => simp_all [Data.size, Data.dom]
+
 theorem dom_mem_doms {v : Val} {j : Data} (h : Admits env root v j) : j.dom ∈ v.doms := by
   cases h
   case neq vs x hv =>
@@ -181,7 +189,7 @@ theorem dom_mem_doms {v : Val} {j : Data} (h : Admits env root v j) : j.dom ∈ 
     | cons b vs =>
       obtain ⟨c, rfl, -⟩ := hv b (List.mem_cons_self)
       simp [Val.doms, Bound.dom, Data.dom]
-  case len => cases j <;> simp_all [Data.size, Val.doms, Data.dom]
+  case len => simp only [Val.doms]; exact Data.dom_of_size (by assumption)
   case unique => cases j <;> simp_all [Data.members, Val.doms, Data.dom]
   case contains => cases j <;> simp_all [Data.members, Val.doms, Data.dom]
   all_goals ((try cases j) <;> simp [Val.doms, Data.dom, Bound.doms, ScalarType.mem_all])

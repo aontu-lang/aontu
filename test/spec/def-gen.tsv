@@ -566,3 +566,56 @@ tg9	gens	v: (below(datetime("2024-03-01T00:00:00Z"))) & (datetime("2024-02-29T23
 tg10	gens	v: *(duration("PT1H")) | (duration)	{"v":"PT1H"}
 tg11	gens	v: {"a": date("2024-01-01"), "b": datetime("2024-01-01T00:00:00Z")}	{"v":{"a":"2024-01-01","b":"2024-01-01T00:00:00Z"}}
 tg12	gens	v: [duration("P1M"), duration("P30D")]	{"v":["P1M","P30D"]}
+# A value of `uuid`, `uri`, `ipv4`, `ipv6`, `email` or `bytes` generates its
+# canonical text as a JSON string (decisions 154 and 155), alone, met with its
+# kind, a bound or `len`, as a default and in a map and a list, in rows ig0 on,
+# then each canonical text the calls of `def-call.tsv` make, alone.
+ig0	gens	v: uuid("123e4567-e89b-12d3-a456-426614174000")	{"v":"123e4567-e89b-12d3-a456-426614174000"}
+ig1	gens	v: ipv6("::ffff:192.0.2.1")	{"v":"::ffff:192.0.2.1"}
+ig2	gens	v: uri("http://[2001:db8::1]:8080/")	{"v":"http://[2001:db8::1]:8080/"}
+ig3	gens	v: email("\\"joe q\\"@example.com")	{"v":"\\"joe q\\"@example.com"}
+ig4	gens	v: bytes("aGk=")	{"v":"aGk="}
+ig5	gens	v: bytes("")	{"v":""}
+ig6	gens	v: (ipv4("10.0.0.2")) & (ipv4)	{"v":"10.0.0.2"}
+ig7	gens	v: (min(ipv4("10.0.0.1"))) & (ipv4("10.0.0.10"))	{"v":"10.0.0.10"}
+ig9	gens	v: (bytes("aGVsbG8=")) & (len(5))	{"v":"aGVsbG8="}
+ig10	gens	v: *(email("joe@example.com")) | (email)	{"v":"joe@example.com"}
+ig11	gens	v: {"a": uri("urn:a/../b"), "b": bytes("/w==")}	{"v":{"a":"urn:a/../b","b":"/w=="}}
+ig12	gens	v: [bytes("AA=="), bytes("AAA=")]	{"v":["AA==","AAA="]}
+ig13	gens	v: uuid("ffffffff-ffff-ffff-ffff-ffffffffffff")	{"v":"ffffffff-ffff-ffff-ffff-ffffffffffff"}
+ig14	gens	v: ipv4("192.0.2.1")	{"v":"192.0.2.1"}
+ig15	gens	v: ipv4("0.0.0.0")	{"v":"0.0.0.0"}
+ig16	gens	v: ipv4("255.255.255.255")	{"v":"255.255.255.255"}
+ig17	gens	v: ipv6("2001:db8::1")	{"v":"2001:db8::1"}
+ig18	gens	v: ipv6("2001:db8::1:0:0:1")	{"v":"2001:db8::1:0:0:1"}
+ig19	gens	v: ipv6("1:0:0:2::3")	{"v":"1:0:0:2::3"}
+ig20	gens	v: ipv6("2001:db8:0:1:1:1:1:1")	{"v":"2001:db8:0:1:1:1:1:1"}
+ig21	gens	v: ipv6("1:2:3:4:5:6:7:0")	{"v":"1:2:3:4:5:6:7:0"}
+ig22	gens	v: ipv6("::c000:201")	{"v":"::c000:201"}
+ig23	gens	v: ipv6("::")	{"v":"::"}
+ig24	gens	v: ipv6("::1")	{"v":"::1"}
+ig25	gens	v: uri("http://ex%2Fample.coma/")	{"v":"http://ex%2Fample.coma/"}
+ig26	gens	v: uri("http://example.com/~user")	{"v":"http://example.com/~user"}
+ig27	gens	v: uri("https://example.com/a/c")	{"v":"https://example.com/a/c"}
+ig28	gens	v: uri("https://example.com/b")	{"v":"https://example.com/b"}
+ig29	gens	v: uri("http://User:Pass@example.com:80/")	{"v":"http://User:Pass@example.com:80/"}
+ig30	gens	v: uri("https://example.com")	{"v":"https://example.com"}
+ig31	gens	v: uri("https://example.com:/")	{"v":"https://example.com:/"}
+ig32	gens	v: uri("x:/.//a")	{"v":"x:/.//a"}
+ig33	gens	v: uri("urn:a/../b")	{"v":"urn:a/../b"}
+ig34	gens	v: uri("mailto:Joe@Example.COM")	{"v":"mailto:Joe@Example.COM"}
+ig35	gens	v: uri("http://example.com/?Q=~#F~")	{"v":"http://example.com/?Q=~#F~"}
+ig36	gens	v: uri("http://[v1.fe]/")	{"v":"http://[v1.fe]/"}
+ig37	gens	v: uri("http://x/")	{"v":"http://x/"}
+ig38	gens	v: email("Joe@example.com")	{"v":"Joe@example.com"}
+ig39	gens	v: email("joe.q@example.com")	{"v":"joe.q@example.com"}
+ig40	gens	v: email("\\"jo\\\\\\"e\\"@example.com")	{"v":"\\"jo\\\\\\"e\\"@example.com"}
+ig41	gens	v: email("\\"\\"@example.com")	{"v":"\\"\\"@example.com"}
+ig42	gens	v: email("joe@[IPv6:2001:db8::1]")	{"v":"joe@[IPv6:2001:db8::1]"}
+ig43	gens	v: email("joe@[IPv6:1:2:3:4:5:6:102:304]")	{"v":"joe@[IPv6:1:2:3:4:5:6:102:304]"}
+ig44	gens	v: email("joe@[192.0.2.1]")	{"v":"joe@[192.0.2.1]"}
+ig45	gens	v: bytes("aGVsbG8=")	{"v":"aGVsbG8="}
+ig46	gens	v: bytes("+/8=")	{"v":"+/8="}
+ig47	gens	v: bytes("/w==")	{"v":"/w=="}
+ig48	gens	v: bytes("AAA=")	{"v":"AAA="}
+ig49	gens	v: bytes("aA==")	{"v":"aA=="}

@@ -1423,10 +1423,11 @@ $ echo $?
 
 <!-- test: quote spec/Aontu/Admits.lean -->
 ```lean
-  /-- `len(c)` judges a string, a list, or a map as `c` judges its size,
-  an integer; `len(0)` admits `""`, and a scalar has no size, so `len`
-  refuses it, as it refuses a size no integer leaf holds. A `c` outside
-  `len`'s domain, `any` or a trial (`Val.unsized`), admits no size. -/
+  /-- `len(c)` judges a string, a list, a map, or a value of `bytes` as
+  `c` judges its size, an integer; `len(0)` admits `""`, and any other
+  scalar has no size, so `len` refuses it, as it refuses a size no
+  integer leaf holds. A `c` outside `len`'s domain, `any` or a trial
+  (`Val.unsized`), admits no size. -/
   | len {b : Bool} {c : Val} {j : Data} {n : ℕ} (h : IntegerLeaf n) :
       c.unsized = false → j.size = some n → Judge env root b c (.num (.integer ⟨n, h⟩)) →
         Judge env root b (.len c) j
@@ -1441,18 +1442,22 @@ The size is the value's own:
 <!-- test: quote spec/Aontu/Data.lean -->
 ```lean
 /-- The size `len` counts: a string's characters, a list's elements,
-a map's members, an address's characters as it's spelled. Any other
-scalar has no size. -/
+a map's members, an address's characters as it's spelled, and a value
+of a scalar type that has a size that size, a value of `bytes` its
+bytes. Any other scalar has no size. -/
 def Data.size : Data → Option ℕ
   | .str s => some s.length
   | .list xs => some xs.length
   | .map fs => some fs.length
   | .addr a => some a.text.length
+  | .typed t s => t.size? s
   | _ => none
 ```
 
 A string's size is its characters, not its bytes, so `len(1)` admits
-`"𝄞"`, one character in four bytes. The rule hands the size to `c` as
+`"𝄞"`, one character in four bytes. A value of `bytes` counts the other
+way: its size is its bytes, not the characters of its text, so `len(5)`
+admits `bytes("aGVsbG8=")`. The rule hands the size to `c` as
 an integer, so `c` is any term over the integers: a literal, a bound,
 or a kind such as `number`. `any` and a trial admit numbers but name no
 count, so both engines refuse `len(any)` and `len(must(integer, "m"))`
@@ -1697,8 +1702,9 @@ what makes them one value.
 the strings the format `g` reads. Which strings those are, the
 definition leaves to the engines: each is a predicate it names and
 never defines. One law ties two of them: `format_scalar` makes the
-format that names a scalar type's grammar read the texts that type's
-grammar reads, `format("date-time")` those `datetime` reads.
+format named for a grammar a scalar type reads admit the texts that
+grammar reads, `format("date-time")` those `datetime` reads and
+`format("hex")` those `bytes(s, "hex")` reads.
 
 <!-- test: quote spec/Aontu/Admits.lean -->
 ```lean
@@ -1713,15 +1719,17 @@ match at or after a code point of a text falls; how a string
 changes case, Unicode's default case conversion at the version of each
 engine's tables; and which grammars an RFC 5234 compiler compiles, as
 `abnf` asks, and the tree its parser builds of a string a grammar reads
-whole, as `parse` asks, none where it doesn't; and which texts each
-scalar type's grammar reads, the grammar a format of its grammar's name
-reads too, so that `format("semver")` holds of a string exactly where
-`semver(s)` makes a value of it and `format("date-time")` exactly where
-`datetime(s)` reads it, and the fields the grammar reads in such a text,
-from which the definition computes its canonical text. Nothing here says
-what any of them holds of, so a theorem about `re`, `format`, `rep`,
-`split`, `upper`, `lower`, `abnf`, `parse` or a scalar type's call holds
-whatever they are. -/
+whole, as `parse` asks, none where it doesn't; and, of each grammar a
+scalar type reads, its own or an encoding a second argument names, the
+texts it reads, which the format of the same name reads too, so that
+`format("semver")` holds of a string exactly where `semver(s)` makes a
+value of it, `format("date-time")` exactly where `datetime(s)` reads it
+and `format("hex")` exactly where `bytes(s, "hex")` reads it, and the
+fields the grammar reads in such a text, from which the definition
+computes its canonical text. Nothing here says what any of
+them holds of, so a theorem about `re`, `format`, `rep`, `split`,
+`upper`, `lower`, `abnf`, `parse` or a scalar type's call holds whatever
+they are. -/
 structure Host where
   pattern : String → String → Prop
   format : String → String → Prop
@@ -1732,14 +1740,14 @@ structure Host where
   lower : String → String
   compiles : String → Bool
   tree : String → String → Option Data
-  scalar : ScalarType → String → Bool
-  reading : ScalarType → String → Reading
-  format_scalar : ∀ t s, format t.grammar s ↔ scalar t s = true
+  scalar : String → String → Bool
+  reading : String → String → Reading
+  format_scalar : ∀ g s, (ScalarType.ofGrammar? g).isSome = true → (format g s ↔ scalar g s = true)
 
 instance : Inhabited Host :=
   ⟨⟨fun _ _ => True, fun _ _ => True, fun _ => false, fun _ => 0, fun _ _ _ => none, id, id,
     fun _ => false, fun _ _ => none, fun _ _ => true, fun _ _ => .text,
-    fun _ _ => ⟨fun _ => rfl, fun _ => trivial⟩⟩⟩
+    fun _ _ _ => ⟨fun _ => rfl, fun _ => trivial⟩⟩⟩
 ```
 
 The oracle computes with a host of its own. It converts the case of the
@@ -1747,20 +1755,20 @@ letters `a` to `z` and `A` to `Z` alone, and it reads fixed patterns
 alone: text, with groups that capture runs of it, which every engine
 reads and counts as the oracle does. Its grammars are each one rule of
 one literal, which step 32 reads. It reads a version by the grammar of
-`grammar/format/semver.abnf`, and a value of each other type by the
+`grammar/format/semver.abnf`, a value of each other type by the
 grammar beside it that the type names, with the fields it reads there,
-as every engine does.
+and bytes by the encoding a second argument names, as every engine
+does.
 
 <!-- test: quote spec/Aontu/Admits.lean -->
 ```lean
 def oracleHost : Host :=
-  ⟨fun _ _ => True, fun g s => ∀ t, ScalarType.ofGrammar? g = some t → oracleScalar t s = true,
+  ⟨fun _ _ => True, fun g s => (ScalarType.ofGrammar? g).isSome = true → oracleScalar g s = true,
     fun p => (fixedPieces p).isSome,
     fun p => ((fixedPieces p).map fun ps => (ps.filter (·.1)).length).getD 0, fixedFind,
     String.map Char.toUpper, String.map Char.toLower,
     fun g => (oneLiteral g).isSome, oneLiteralTree, oracleScalar, oracleReading,
-    fun t _ => ⟨fun h => h t (ScalarType.ofGrammar?_grammar t),
-      fun h t' ht' => by rw [ScalarType.ofGrammar?_grammar] at ht'; cases ht'; exact h⟩⟩
+    fun _ _ h => ⟨fun f => f h, fun e _ => e⟩⟩
 
 /-- The predicates behind `re` and `format`, the subset, the groups and
 the matches behind `rep` and `split` at a pattern, the case conversion
