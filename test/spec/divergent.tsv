@@ -507,33 +507,6 @@
 #
 # ---------------------------------------------------------------------
 #
-# OPEN -- the SITE an alias refusal points at, for a value the parse
-#   HOISTED or a map an include placed: TypeScript names the position
-#   the name was written at, Go the position the value was written at.
-#   issue: #331; found 2026-09-19 while auditing alias parity,
-#   by running every alias.tsv row through both CLIs and diffing the
-#   whole message rather than the substring the row asserts.
-#
-#   Divergent input:  `%m = 1\nz: %m = 2\ny: %m`
-#   TypeScript: --> :2:4   the `%m` prefix that declares
-#   Go:         --> :2:9   the `2` the prefix stands in front of
-#
-#   Divergent input:  `a: @"<a file that declares an alias>"`
-#   TypeScript: --> :1:4   the `@` that includes
-#   Go:         --> :1:1   the `a` the include lands under
-#
-#   Both refuse, with the same code (`scalar_value`, `alias_not_toplevel`)
-#   and the same path, so alias.tsv's rows pass either way. Not simply
-#   fixed: neither position comes from the alias code. The hoisted entry
-#   takes the site the port's own parser stamped on the value node, and
-#   the placed map takes the site of the loaded root -- the same
-#   row-and-column-versus-offset split DIVERGENCE.md records under "A
-#   value's source position". Deciding it means deciding which token a
-#   hoisted copy and a placed root belong to, for every value, not for
-#   aliases.
-#
-# ---------------------------------------------------------------------
-#
 # OPEN -- the PATH an alias reference inside an UNINSTANTIATED NESTED
 #   template is refused at: TypeScript names both spread levels, Go one.
 #   issue: #332; found 2026-09-19 in the same audit.
