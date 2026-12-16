@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -96,7 +97,8 @@ func TestFormatStepBound(t *testing.T) {
 	}
 }
 
-// A scalar type's call reads its text the same way, under the same bound.
+// A scalar type's call reads its text the same way, under the same
+// bound, but for an encoding, which its decoder reads.
 func TestFormatStepBoundRefuses(t *testing.T) {
 	long := strings.Repeat("a", formatStepMax)
 	for _, c := range [][3]string{
@@ -107,6 +109,49 @@ func TestFormatStepBoundRefuses(t *testing.T) {
 		ae, ok := err.(*AontuError)
 		if !ok || c[1] != ae.Code || !strings.Contains(ae.Msg, c[2]) {
 			t.Fatalf("%s: got %v", c[1], err)
+		}
+	}
+}
+
+func TestEncodingReadsAsItsGrammar(t *testing.T) {
+	differ := []string{}
+	for _, c := range []struct {
+		name  string
+		chars []string
+	}{
+		{"base64", []string{"A", "E", "B", "/", "=", "-", "!", "\U0001F600"}},
+		{"base64url", []string{"A", "E", "B", "_", "=", "+", " ", "\xff"}},
+		{"hex", []string{"0", "f", "F", "g", "=", " ", "é", "\U0001F600"}},
+	} {
+		_, gs, _, _ := formatOf(c.name)
+		var each func(text string, left int)
+		each = func(text string, left int) {
+			if encodedWhy(text, c.name) != grammarWhy(gs, text) {
+				differ = append(differ, c.name+" "+strconv.Quote(text))
+			}
+			for i := 0; i < len(c.chars) && 0 < left; i++ {
+				each(text+c.chars[i], left-1)
+			}
+		}
+		each("", 6)
+	}
+	if 0 < len(differ) {
+		t.Fatal(differ)
+	}
+}
+
+func TestEncodingReadsPastTheStepBound(t *testing.T) {
+	long := strings.Repeat("QUJD", 100000)
+	_, gs, _, _ := formatOf("base64")
+	for _, c := range [][2]string{
+		{grammarWhy(gs, long), "the step bound of 1000000 is reached"},
+		{encodedWhy(long, "base64"), ""},
+		{encodedWhy(long+"!", "base64"), "character 400001, %x21, is not admitted"},
+		{encodedWhy(long+"Q", "base64url"), "the text ends too soon"},
+		{encodedWhy(strings.Repeat("4142", 150000), "hex"), ""},
+	} {
+		if c[0] != c[1] {
+			t.Fatalf("got %q, want %q", c[0], c[1])
 		}
 	}
 }

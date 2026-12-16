@@ -6,7 +6,7 @@
 
 import type { Grammar } from './formatgrammar'
 import { formatOf, grammarWhy } from './formatgrammar'
-import { ENCODE_NAMES, decodeBytes, encodeBytes } from './encode'
+import { ENCODE_NAMES, decodeBytes, encodeBytes, encodedWhy, isEncodeName } from './encode'
 import { cmpDigits } from './val/numcmp'
 
 
@@ -539,14 +539,20 @@ function scalarType(marker: any): ScalarType | undefined {
 }
 
 
-// The canonical text of the value, or why there is none.
-function readScalar(t: ScalarType, text: string, grammar: string = t.grammar): Reading {
+function grammarsOf(grammar: string): Grammar[] {
   let gs = grammars.get(grammar)
   if (undefined === gs) {
     gs = formatOf(grammar)[0]?.gs as Grammar[]
     grammars.set(grammar, gs)
   }
-  const why = grammarWhy(gs, text)
+  return gs
+}
+
+
+// The canonical text of the value, or why there is none.
+function readScalar(t: ScalarType, text: string, grammar: string = t.grammar): Reading {
+  const why = isEncodeName(grammar) ? encodedWhy(text, grammar) :
+    grammarWhy(grammarsOf(grammar), text)
   return undefined === why ? t.canon(text, grammar) : [undefined, why]
 } /* node:coverage ignore next 10 */
 
