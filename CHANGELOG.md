@@ -8,6 +8,48 @@ each change affects.
 
 ## Unreleased
 
+### Elided keys, element declarations and error frames answer alike
+
+By ruling 139, in both ports. A key elided in one place is refused
+whatever another place gives it: `a: 1` then `a:` generated `{"a":1}`
+in TypeScript and was `parse_unknown`, with no site, in Go, and `a:`
+then `a: 1` generated `{"a":1}` in both, as did a key elided beside a
+document that loads a value for it. Both engines now refuse the key
+with `elided_value`, framed where its value was due, in either order,
+optional or not, and through a load whichever document leaves the value
+out. A quoted key that spells a declared name keeps its value beside an
+elided declaration of that name: `"%t": 1, %t =` generates `{"%t":1}`
+in both, where TypeScript crashed, and a use of the declaration is
+refused where its value was due; an elided `"%t":` beside `%t = 1` is
+refused as a key, where both generated `{}`. A list's elided spread
+refuses the list as a map's refuses the map: `x: [&:]` generated
+`{"x":[]}` in both, and Go read `[1, &:]` without its `1`. An alias
+declaration written as a list element keeps the element's path:
+`a: [%t =]` is refused at `$.a.0`, framed at the `]`, where TypeScript
+reported `$.a.0.%t` and Go framed the element's start, a relative path
+in such a value reads from the element, and `key()` there answers the
+list's key in both, where TypeScript answered the index. Go frames a
+refused key in a loaded document in that document, as TypeScript does,
+in the CLI and in `vet`, whose report on a failing schema now reads the
+schema's loaded documents too, where Go sited any failure in one at
+-1:-1. Go windows a long line in an error's excerpt as TypeScript does,
+333 UTF-16 units either side of the caret, and draws a parse error at a
+newline as TypeScript does. `docs/trust.md` names every code a budget
+raises, `max_depth`, `alias_budget`, `module_depth`,
+`view_rows_exceeded` and `jsonschema_budget` among them, lists the
+alias budget beside the others, and records as a known limit that the
+depth budget's trip depends on the order of evaluation. Rows:
+`value-elide-repeated-*` and `list-spread-elide-*` of
+`test/spec/elision.tsv`, `alias-quoted-key-*declaration*` and
+`alias-value-position-in-list-*` of `test/spec/alias.tsv`,
+`bad-key-frame-loaded`, `bad-key-frame-loaded-value` and
+`bad-key-in-list-frame-loaded` of `test/spec/op-chars.tsv`,
+`edge-reserved-key-frame-loaded` of `test/spec/edge.tsv`,
+`vet-schema-refused-key-in-a-loaded-document` and
+`vet-schema-conflict-in-loaded-documents` of `test/spec/vet.tsv`, and
+twin tests of the long line in `go/hints_test.go` and
+`ts/test/error.test.ts`. No stored row moves.
+
 ### A name that is also a kind is written in quotes
 
 ST6 of the language refinement plan, by ruling 122, in both ports. Where
