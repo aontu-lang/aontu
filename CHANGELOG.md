@@ -35,8 +35,9 @@ value inside 1000 parentheses evaluates and is refused by `aontu fmt`
 as `max_depth`. Rows: `fmt-root-list-*`, `fmt-root-map*`,
 `fmt-parens-spread*`, `fmt-elided-*`, `fmt-*-elided-*`,
 `fmt-parens-operand-takes-the-comma`, `fmt-declaration-*`,
-`fmt-element-before-*` and `fmt-repeat-not-*` of `test/spec/fmt.tsv`,
-with twin tests for the chain. The stored row
+`fmt-element-before-*`, `fmt-repeat-not-*` and
+`fmt-repeat-trails-join` of `test/spec/fmt.tsv`, with twin tests for
+the chain. The stored row
 `fmt-refuse-multi-document` moves from `error:format_check` to the
 formatted text, as `fmt-root-maps-keep-braces`.
 
