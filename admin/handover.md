@@ -439,47 +439,47 @@ Each was found on the way to something else, and none is in an issue.
    loaded it, in both servers, which `placeOf` in `ts/src/lsp.ts` and
    `Check` in `go/check.go` already intend for a loaded root value,
    would end it. Ruled to be fixed so, in both servers: ruling 134.
-   Found building ruling 127. Fixed in #1245.
+   Found building ruling 127. Fixed in #1252.
 38. **A data key spelling a declared alias's name crashes TypeScript.**
    `"%t": 1, %t =` is "Cannot read properties of null" in TypeScript
    and `{"%t":1}` in Go; with `, y: %t` added, TypeScript still crashes
    and Go frames `$.y` at 1:1. No shared row can hold it while
    TypeScript crashes. Found building ruling 127. Ruled to be fixed,
-   in both engines: ruling 139. Fixed in #1245: the quoted key is a key
+   in both engines: ruling 139. Fixed in #1252: the quoted key is a key
    beside the declaration, `{"%t":1}` in both.
 39. **An alias declaration as a list element has two paths.**
    `a: [%t =]` is framed at `$.a.0.%t`, 1:9, in TypeScript and at
    `$.a.0`, 1:4, in Go. Found building ruling 127. Ruled to be fixed,
-   in both engines: ruling 139. Fixed in #1245: `$.a.0` in both.
+   in both engines: ruling 139. Fixed in #1252: `$.a.0` in both.
 40. **Go frames a refused key inside a loaded document in the document
    that loads it.** A loaded file holding `x=y: 1` is `bare_punct` at
    `inc2.aontu:2:2` in TypeScript and at `p.aontu:1:7` in Go, whose
    `keyRefusal` records the file but never reads it. Found building
    ruling 127, which gave elided values their file the same way.
    Ruled to be fixed, in the CLI and `vet`: ruling 139. Fixed in
-   #1245.
+   #1252.
 41. **A repeated key whose later value is elided answers two ways.**
    `a: 1` then `a:` is `{"a":1}` in TypeScript and `parse_unknown`,
    with no site, in Go; through a load the two engines differ the same
    way. `elided_value` in both would end it. Found building ruling 127.
-   Ruled to be fixed so: ruling 139. Fixed in #1245.
+   Ruled to be fixed so: ruling 139. Fixed in #1252.
 42. **An elided key pattern in a list is no error.** `x: [&:]` answers
    without one in both engines, where `x: {&:}` is `elided_value`.
    Found building ruling 127. Ruled to be `elided_value` too: ruling
-   139. Fixed in #1245.
+   139. Fixed in #1252.
 43. **The depth budget's trip depends on the order of evaluation.**
    `y: {z: $.x}` written before an `x` nested 997 deep is
    `unify_cycle` in both engines, where the value itself is within the
    budget; the rows of ruling 127 hold that order. Found building
    ruling 127. Ruled to be recorded in `docs/trust.md` as a known
-   limit, the budget unchanged: ruling 139. Recorded in #1245.
+   limit, the budget unchanged: ruling 139. Recorded in #1252.
 44. **TypeScript windows a long line in an error's excerpt**, where Go
    prints it whole. Found building ruling 127. Ruled: Go windows it as
-   TypeScript does, ruling 139. Fixed in #1245.
+   TypeScript does, ruling 139. Fixed in #1252.
 45. **`docs/trust.md`'s list of the codes a budget raises names no
    `max_depth`**, nor `alias_budget`, `module_depth`,
    `view_rows_exceeded` or `jsonschema_budget`. Found building ruling
-   127. Ruled to be named: ruling 139. Named in #1245.
+   127. Ruled to be named: ruling 139. Named in #1252.
 46. **The `scalar_text` hint shows `semver`'s examples whatever the
    type.** `v: date("2026-02-30")` prints `Examples: v: semver("1.2.3")
    -> ...` under "This text is not a date", in both CLIs alike, and so
@@ -708,7 +708,7 @@ say, learned on this work:
 | #1235 | LV3 to LV5; findings 25 to 29 by ruling 126; ruling 128; ST2 in both engines |
 | #1236 | findings 30 to 32 by ruling 127: nine differences between the engines given one answer, the depth budget held before evaluation, an elided value framed where its value was due |
 | #1242 | ST2's definition (decisions 152 and 153), and ST4 to ST7 in both engines: the five identifiers, `bytes`, a name in quotes refused bare as `name_kind`, and the pages on the scalar types |
-| #1245 | ruling 134 in both language servers; findings 38 to 45 by ruling 139; BT3 with rulings 138 and 140; and the definition of ST4 to ST6 (decisions 154 to 156) |
+| #1252 | ruling 134 in both language servers; findings 38 to 45 by ruling 139; BT3 with rulings 138 and 140; and the definition of ST4 to ST6 (decisions 154 to 156) |
 
 Outside this repository, tabnas/expr#121 is the parser fix that IS3
 waits to release.
@@ -1156,7 +1156,7 @@ in both engines (#1235). By ruling 127, findings 30 to 32 are fixed
 in both engines (#1236). ST2's definition, and ST4 to ST7 in both
 engines, follow in #1242; ruling 134 in both language servers,
 findings 38 to 45 by ruling 139, BT3 with rulings 138 and 140, and the
-definitions of ST4 to ST6, in #1245. Next: rulings 141 to 143, which fix
+definitions of ST4 to ST6, in #1252. Next: rulings 141 to 143, which fix
 findings 49 and 54 to 58. CG3 and CG5 go once the maintainer supplies
 the scope and the access; the pins, and the input and output tasks after them, once the parser is
 released. The 129 open issues each have their place in
