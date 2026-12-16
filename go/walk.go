@@ -74,14 +74,42 @@ func walkVals(v Val, visit func(Val) bool, seen map[Val]bool) {
 
 func stampURL(v Val, url string) map[string]bool {
 	urls := map[string]bool{url: true}
-	walkVals(v, func(n Val) bool {
+	seen := map[Val]bool{}
+	var stamp func(Val) bool
+	stamp = func(n Val) bool {
 		if "" == n.srcurl() {
 			n.setSrcurl(url)
 		}
 		urls[n.srcurl()] = true
+		for _, w := range unwalked(n) {
+			walkVals(w, stamp, seen)
+		}
 		return true
-	}, map[Val]bool{})
+	}
+	walkVals(v, stamp, seen)
 	return urls
+}
+
+// unwalked is what a value holds as written that walkVals passes by:
+// a variable in a path, and a call's arguments before a refusal.
+func unwalked(v Val) []Val {
+	switch n := v.(type) {
+	case *RefVal:
+		var vars []Val
+		for _, p := range n.peg {
+			if vv, ok := p.(*VarVal); ok {
+				vars = append(vars, vv)
+			}
+		}
+		return vars
+	case *ConstraintVal:
+		return n.asWritten
+	case *NilVal:
+		if nil != n.refusedCall {
+			return []Val{n.refusedCall}
+		}
+	}
+	return nil
 }
 
 func trialSchemas(c *ConstraintVal) []Val {
