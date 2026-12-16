@@ -35,6 +35,11 @@ upgrade-older-escaped	upgrade	%aontu = { version: "0\\u002e76" }\na: 1\n	%aontu 
 upgrade-older-later-line	upgrade	a: 1\n\n%aontu = { version: "0.76" }\n	a: 1\n\n%aontu = { version: "__LANG__" }\n
 upgrade-older-astral	upgrade	x: "😀" %aontu = { version: "0.76" }\n	x: "😀" %aontu = { version: "__LANG__" }\n
 
+# A BARE WORD THAT IS A KIND NOW IS LEFT AS IT IS: the table of
+# translations is empty, so a file written when `uri` and `date` were
+# names keeps its words, and reads them as the kinds (name-kind.tsv).
+upgrade-older-keeps-a-bare-kind	upgrade	%aontu = { version: "0.76" }\nx: esc("a b", uri)\nr: pick([{date: 1}], date)\n	%aontu = { version: "__LANG__" }\nx: esc("a b", uri)\nr: pick([{date: 1}], date)\n
+
 # EVERY DECLARATION LV1 READS IS RESTATED: the key form, which also
 # writes a field, the value prefix in a pair or an element, a nested
 # key, and each of two declarations. Nothing is evaluated, so a

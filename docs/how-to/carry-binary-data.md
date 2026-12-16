@@ -1,16 +1,17 @@
 ---
-description: Carry bytes through a JSON document as base64, base64url or hex text with `encode` and `decode`, and bound the numbers of a binary record with the sized names of `aontu:num`.
+description: Carry bytes through a JSON document as base64, base64url or hex text with `encode`, `decode` and the `bytes` type, and bound the numbers of a binary record with the sized names of `aontu:num`.
 group: schemas
 order: 65
 ---
 
 # Carry binary data
 
-JSON has no bytes, and neither does aontu: binary data crosses as text
-in a named encoding. `encode(s, name)` writes a string's UTF-8 bytes
-in one, and `decode(t, name)` reads the string back. The numbers of a
-binary record are the other half, and `@"aontu:num"` has a name for
-each size.
+JSON has no bytes, so binary data crosses as text in a named encoding.
+`encode(s, name)` writes a string's UTF-8 bytes in one, and
+`decode(t, name)` reads the string back. Bytes that are no string are
+a `bytes` value, which reads the same text. The numbers of a binary
+record are the other half, and `@"aontu:num"` has a name for each
+size.
 
 ## Encode a string's bytes
 
@@ -83,29 +84,50 @@ $ echo $?
 1
 ```
 
-## Keep raw bytes encoded
+## Read raw bytes as a value
 
 A string holds characters, so `decode` refuses bytes that are not
-UTF-8: a key, an image or a hash has no string to decode to. Carry it
-in its encoded form from the source to the output, and check the text
-you can check, its alphabet. Write this as `key.aontu`:
+UTF-8: a key, an image or a hash has no string to decode to.
+`decode("/wA=", base64)` is refused, since its two bytes, `ff` and
+`00`, are not UTF-8. Read such text with `bytes` instead, which takes
+the same encodings and makes a value of the bytes. Write this as
+`key.aontu`:
 
 <!-- test: file key.aontu -->
 ```aontu
-key: string & re("^[A-Za-z0-9+/]*={0,2}$")
-key: "/wA="
+key: bytes("ff00", "hex") & len(2)
+key: bytes("/wA=")
+hex: encode($.key, "hex")
 ```
 
 <!-- test: run -->
 ```sh
 $ aontu key.aontu
 {
+  "hex": "ff00",
   "key": "/wA="
 }
 ```
 
-`decode("/wA=", base64)` would be refused here: its two bytes, `ff`
-and `00`, are not UTF-8.
+The two spellings are one value, and `len` counts its two bytes. A
+value generates as base64, whatever encoding it was read in.
+
+A string in your data never becomes a `bytes` value. Check its text
+in its encoding with `format` instead. Write this as `data.aontu`:
+
+<!-- test: file data.aontu -->
+```aontu
+key: string & format("base64")
+key: "/wA="
+```
+
+<!-- test: run -->
+```sh
+$ aontu data.aontu
+{
+  "key": "/wA="
+}
+```
 
 ## Bound the numbers of a binary record
 
@@ -173,6 +195,7 @@ To build names of your own on the bundled ones, such as a port that
 is a `Uint16` above zero, see [name a reusable
 constraint](name-a-reusable-constraint.md). Every name and bound is
 listed in [the `aontu:num` sized
-numbers](../reference-language.md#the-aontunum-sized-numbers), and the
+numbers](../reference-language.md#the-aontunum-sized-numbers), the
 encodings in [Encodings: `encode` and
-`decode`](../reference-language.md#encodings-encode-and-decode).
+`decode`](../reference-language.md#encodings-encode-and-decode), and
+the type in [Bytes: `bytes`](../reference-language.md#bytes-bytes).

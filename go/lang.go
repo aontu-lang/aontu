@@ -2343,10 +2343,12 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 		if len(terms) > 0 {
 			// `path` and each scalar type are both the type keyword and
 			// a function name, and the keyword has already been lexed as
-			// a value by the time the paren arrives.
-			if k, ok := terms[0].(*ScalarKindVal); ok && KindPath == k.kind {
+			// a value by the time the paren arrives. A grouping paren
+			// keeps the kind.
+			call := true == r.U["paren_preval"]
+			if k, ok := terms[0].(*ScalarKindVal); ok && call && KindPath == k.kind {
 				terms[0] = "path"
-			} else if ok && nil != typeOfKind(k.kind) {
+			} else if ok && call && nil != typeOfKind(k.kind) {
 				terms[0] = typeOfKind(k.kind).name
 			}
 			if name, ok := terms[0].(string); ok {
@@ -2366,9 +2368,8 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 				return n
 			}
 			// A value before the paren that is not a function name
-			// (`map()`, `string()`) is not a call; `r.ON` tells it from a
-			// grouping paren.
-			if r.ON > 1 {
+			// (`map()`, `string()`) is not a call.
+			if call {
 				n := newNil("unknown_function")
 				n.site.sp = r.O0.SI
 				stampSrc(n, r)

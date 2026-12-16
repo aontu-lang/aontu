@@ -161,13 +161,18 @@ func uscFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
 func encodeFunc(ctx *Ctx, f *FuncVal, args []Val) Val {
 	src, okS := callText(argAt(args, 0))
 	name, okN := callText(argAt(args, 1))
+	bytes := []byte(src)
+	// The signature admits one scalar type, bytes, whose text is base64.
+	if sv, ok := unpref(argAt(args, 0)).(*ScalarVal); ok && nil != typeOfKind(sv.kind) {
+		bytes, okS = canonBytes(sv.peg.(string)), true
+	}
 	if !okS || !okN {
 		return makeNilErr(ctx, "invalid-arg", f, nil)
 	}
 	if !isEncodeName(name) {
 		return makeNilErr(ctx, "encode_name", f, nil)
 	}
-	return newString(encodeText(src, name))
+	return newString(encodeBytes(bytes, name))
 }
 
 func decodeFunc(ctx *Ctx, f *FuncVal, args []Val) Val {

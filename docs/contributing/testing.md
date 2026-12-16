@@ -203,8 +203,9 @@ commands; the alternative costs a wrong contract that looks green.
 
 ## The CUE corpus
 
-`test/cue/` holds the 154 probes of the comparison with CUE, each written
-once as `<id>.aontu` and once as `<id>.cue` to say the same thing.
+`test/cue/` holds the 154 probes of the comparison with CUE, and seven
+more, t1 to t7, for dates, times and versions, each written once as
+`<id>.aontu` and once as `<id>.cue` to say the same thing.
 `test/cue/index.tsv` records what each answers in aontu and in two CUE
 releases, and how the two answers relate. The aontu half runs as shared
 rows, k1 to k38 in `test/spec/comprehension.tsv` and the rest in

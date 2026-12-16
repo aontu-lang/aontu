@@ -1030,6 +1030,9 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 			var ok bool
 			invname, ok = predicateName(unpref(args[0]))
 			if !ok {
+				if namesKind("inverse", 0, unpref(args[0])) {
+					return makeNilErr(ctx, "name_kind", f, unpref(args[0]))
+				}
 				return makeNilErrFull(ctx, "inverse_name", f, nil, "inverse", nil)
 			}
 		}

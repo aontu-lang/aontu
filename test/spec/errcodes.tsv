@@ -573,3 +573,9 @@ scalar_text	errcode	parse	0.77.0
 # `%aontu` without a change to what it holds. Class `parse`, as
 # `version_form`: the refusal is of the source's shape.
 version_place	errcode	parse	0.77.0
+# A KIND WHERE A CALL TAKES A NAME (ST6): `esc(s, uri)`,
+# `pick(rows, date)`, `format(email)`. A bare word that is a kind is the
+# kind wherever it is written, so a name that is also a kind is written
+# in quotes. Class `parse`, as `esc_variant`: the call as the author
+# wrote it is wrong.
+name_kind	errcode	parse	0.77.0

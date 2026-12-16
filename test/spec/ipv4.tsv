@@ -1,0 +1,183 @@
+# The scalar type `ipv4`: an IPv4 address in RFC 2673's dotted quad
+# (section 3.2), each octet a decimal from 0 to 255 with no leading
+# zero, read by grammar/format/ipv4.abnf. The call is the literal:
+# `ipv4(...)` makes a value of the kind `ipv4`, which canon writes back
+# as the call, and text the grammar refuses is `scalar_text` at the
+# call. The bare word `ipv4`, and `ipv4()`, is the kind, in every file
+# whatever version it states; no string becomes one by a meet, and a
+# string in data is checked with `format("ipv4")`, which reads the same
+# grammar. A format, a pattern, a length and a call on text refuse a
+# value, which is no text, though `+` and `join` write it as its text.
+#
+# An address is its four octets, and the grammar admits one spelling of
+# each, so the canonical text is the text as read. Two are equal when
+# they are one address, and the bounds, `sort`, `least` and `greatest`
+# order them as 32-bit numbers, so `10.0.0.1` is above `9.255.255.255`.
+# The kind meets no other scalar type's kind, nor `string`: an IPv4
+# address and the IPv6 address that maps it are values of two kinds. A
+# value generates as its canonical text, and takes no output option but
+# `custom` (ruling 128).
+#
+# Every expectation is the answer both engines gave, and agreed on, over
+# these rows (AGENTS.md).
+#
+# Columns: name<TAB>mode<TAB>src<TAB>expect, and for vet, describe,
+# query and subsume: name<TAB>mode<TAB>src<TAB>second<TAB>expect
+
+# --- The call ----------------------------------------------------------
+call	gens	v: ipv4("192.0.2.1")	{"v":"192.0.2.1"}
+call-canon	canon	v: ipv4("192.0.2.1")	{"v":ipv4("192.0.2.1")}
+call-zero	canon	v: ipv4("0.0.0.0")	{"v":ipv4("0.0.0.0")}
+call-broadcast	canon	v: ipv4("255.255.255.255")	{"v":ipv4("255.255.255.255")}
+call-zero-octets	canon	v: ipv4("10.0.0.0")	{"v":ipv4("10.0.0.0")}
+call-computed	gens	t: "192.0.", v: ipv4($.t + "2.1")	{"t":"192.0.","v":"192.0.2.1"}
+call-of-a-ipv4	canon	v: ipv4(ipv4("192.0.2.1"))	{"v":ipv4("192.0.2.1")}
+call-copied	gens	t: "192.0.2.1", x: {v: ipv4($.t)}, y: $.x	{"t":"192.0.2.1","x":{"v":"192.0.2.1"},"y":{"v":"192.0.2.1"}}
+call-waits-for-its-argument	gens	v: ipv4($.t), t: $.a + "2.1", a: "192.0."	{"a":"192.0.","t":"192.0.2.1","v":"192.0.2.1"}
+call-reads-a-default	gens	v: ipv4(*"192.0.2.1")	{"v":"192.0.2.1"}
+
+# --- Refused text ------------------------------------------------------
+refuse-leading-zero	errc	v: ipv4("010.0.0.1")	scalar_text
+refuse-leading-zero-message	err	v: ipv4("010.0.0.1")	character 2, %x31, is not admitted.
+refuse-octet-256	errc	v: ipv4("256.0.0.1")	scalar_text
+refuse-octet-256-message	err	v: ipv4("256.0.0.1")	character 3, %x36, is not admitted.
+refuse-three-octets	errc	v: ipv4("192.0.2")	scalar_text
+refuse-three-octets-message	err	v: ipv4("192.0.2")	the text ends too soon.
+refuse-five-octets	errc	v: ipv4("192.0.2.1.5")	scalar_text
+refuse-five-octets-message	err	v: ipv4("192.0.2.1.5")	character 10, %x2E, is not admitted.
+refuse-empty-octet	errc	v: ipv4("192..2.1")	scalar_text
+refuse-hex	errc	v: ipv4("0xC0.0.2.1")	scalar_text
+refuse-prefix-length	errc	v: ipv4("192.0.2.0/24")	scalar_text
+refuse-empty	errc	v: ipv4("")	scalar_text
+refuse-empty-message	err	v: ipv4("")	the text ends too soon.
+refuse-space	errc	v: ipv4(" 192.0.2.1")	scalar_text
+refuse-computed	errc	t: "192.0.", v: ipv4($.t)	scalar_text
+refuse-number	errc	v: ipv4(1)	func_arg
+refuse-boolean	errc	v: ipv4(true)	func_arg
+refuse-another-type	errc	v: ipv4(ipv6("2001:db8::1"))	func_arg
+refuse-constraint-argument	errc	v: ipv4(min(1))	invalid-arg
+refuse-disjunct-argument	errc	v: ipv4("192.0.2.1" | "192.0.2.10")	invalid-arg
+refuse-conflicted-argument	errc	v: ipv4("192.0.2.1" & "192.0.2.10")	scalar_value
+refuse-two	errc	v: ipv4("192.0.2.1", "192.0.2.10")	func_arity
+refuse-message-hint	err	v: ipv4("010.0.0.1")	This text is not an ipv4, so the call cannot make one:
+
+# --- The kind ----------------------------------------------------------
+kind-bare	canon	v: ipv4	{"v":ipv4}
+kind-call-empty	canon	v: ipv4()	{"v":ipv4}
+kind-incomplete	errc	v: ipv4	mapval_no_gen
+kind-meets-value	gens	v: ipv4 & ipv4("192.0.2.1")	{"v":"192.0.2.1"}
+kind-meets-value-canon	canon	v: ipv4 & ipv4("192.0.2.1")	{"v":ipv4("192.0.2.1")}
+kind-call-empty-meets-value	gens	v: ipv4() & ipv4("192.0.2.1")	{"v":"192.0.2.1"}
+kind-meets-kind	canon	v: ipv4 & ipv4()	{"v":ipv4}
+kind-in-an-older-file	gens	%aontu = { version: "0.1" }\nv: ipv4 & ipv4("192.0.2.1")	{"v":"192.0.2.1"}
+key-named-ipv4	gens	ipv4: 1, v: $.ipv4	{"ipv4":1,"v":1}
+string-named-ipv4	gens	v: "ipv4"	{"v":"ipv4"}
+kind-not-string	errc	v: ipv4 & string	scalar-type
+kind-not-path	errc	v: ipv4 & path	scalar-type
+kind-not-number	errc	v: ipv4 & 1	no_scalar_unify
+kind-not-semver	errc	v: ipv4 & semver	scalar-type
+kind-not-date	errc	v: ipv4 & date	scalar-type
+kind-not-time	errc	v: ipv4 & time	scalar-type
+kind-not-datetime	errc	v: ipv4 & datetime	scalar-type
+kind-not-duration	errc	v: ipv4 & duration	scalar-type
+kind-not-uuid	errc	v: ipv4 & uuid	scalar-type
+kind-not-uri	errc	v: ipv4 & uri	scalar-type
+kind-not-ipv6	errc	v: ipv4 & ipv6	scalar-type
+kind-not-email	errc	v: ipv4 & email	scalar-type
+value-not-ipv6	errc	v: ipv4("192.0.2.1") & ipv6("2001:db8::1")	scalar_kind
+value-not-the-mapped-ipv6	errc	v: ipv4("192.0.2.1") & ipv6("::ffff:192.0.2.1")	scalar_kind
+kind-default	gens	v: *ipv4("192.0.2.1") | ipv4	{"v":"192.0.2.1"}
+kind-disjunct	gens	v: (ipv4 | number) & ipv4("192.0.2.1")	{"v":"192.0.2.1"}
+kind-and-a-check-canon	canon	v: ipv4 & must(min(ipv4("192.0.2.1")), "m")	{"v":ipv4&must(min(ipv4("192.0.2.1")),"m")}
+kind-has-no-members	errc	v: ipv4 & unique()	constraint
+kind-has-no-length	errc	v: ipv4 & len(3)	constraint
+bound-has-no-members	errc	v: min(ipv4("192.0.2.1")) & unique()	constraint
+bound-has-no-length	errc	v: min(ipv4("192.0.2.1")) & len(2)	constraint
+
+# --- No string becomes one ---------------------------------------------
+string-meets-kind	errc	v: ipv4 & "192.0.2.1"	no_scalar_unify
+string-meets-kind-reversed	errc	v: "192.0.2.1" & ipv4	no_scalar_unify
+string-meets-value	errc	v: ipv4("192.0.2.1") & "192.0.2.1"	scalar_kind
+string-kind-meets-value	errc	v: string & ipv4("192.0.2.1")	no_scalar_unify
+format-checks-a-string	gens	v: "203.0.113.255" & format("ipv4")	{"v":"203.0.113.255"}
+format-refuses-a-string	errc	v: "010.0.0.1" & format("ipv4")	parse_failed
+format-bare-word-is-the-kind	errc	v: "192.0.2.1" & format(ipv4)	name_kind
+format-refuses-a-value	errc	v: ipv4("192.0.2.1") & format("ipv4")	constraint
+text-pattern-refuses-a-value	errc	v: ipv4("192.0.2.1") & re("^")	constraint
+text-length-refuses-a-value	errc	v: ipv4("192.0.2.1") & len(9)	constraint
+text-call-refuses-a-value	errc	v: upper(ipv4("192.0.2.1"))	func_arg
+text-separator-refuses-a-value	errc	v: join(["a", "b"], ipv4("192.0.2.1"))	func_arg
+
+# --- Equality and order ------------------------------------------------
+equal-meets	gens	v: ipv4("192.0.2.1") & ipv4("192.0.2.1")	{"v":"192.0.2.1"}
+unequal	errc	v: ipv4("192.0.2.1") & ipv4("192.0.2.10")	scalar_value
+bound-numeric-not-textual	gens	v: ipv4("10.0.0.1") & above(ipv4("9.255.255.255"))	{"v":"10.0.0.1"}
+bound-numeric-not-textual-refused	errc	v: ipv4("9.255.255.255") & min(ipv4("10.0.0.1"))	constraint
+bound-octet-by-value	gens	v: ipv4("192.0.2.10") & above(ipv4("192.0.2.9"))	{"v":"192.0.2.10"}
+bound-range	gens	v: ipv4("192.0.2.10") & min(ipv4("192.0.2.1")) & below(ipv4("198.51.100.1"))	{"v":"192.0.2.10"}
+bound-range-refused	errc	v: ipv4("198.51.100.1") & min(ipv4("192.0.2.1")) & below(ipv4("198.51.100.1"))	constraint
+bound-range-canon	canon	v: ipv4 & below(ipv4("198.51.100.1")) & min(ipv4("192.0.2.1"))	{"v":min(ipv4("192.0.2.1"))&below(ipv4("198.51.100.1"))}
+bound-tighter-kept	canon	v: min(ipv4("192.0.2.1")) & min(ipv4("192.0.2.10"))	{"v":min(ipv4("192.0.2.10"))}
+bound-max-tighter-kept	canon	v: max(ipv4("192.0.2.10")) & max(ipv4("192.0.2.1"))	{"v":max(ipv4("192.0.2.1"))}
+bound-empty-range	errc	v: ipv4 & min(ipv4("192.0.2.10")) & max(ipv4("192.0.2.1"))	constraint
+bound-string-refuses-ipv4	errc	v: ipv4("192.0.2.10") & min("192.0.2.1")	constraint
+bound-ipv4-refuses-string	errc	v: "192.0.2.10" & min(ipv4("192.0.2.1"))	constraint
+bound-ipv4-refuses-number	errc	v: 2 & min(ipv4("192.0.2.1"))	constraint
+bound-number-refuses-ipv4	errc	v: ipv4("192.0.2.1") & min(1)	constraint
+bound-ipv4-refuses-ipv6	errc	v: ipv6("2001:db8::1") & min(ipv4("192.0.2.1"))	constraint
+bound-mixed-refused	errc	v: min(ipv4("192.0.2.1")) & max(2)	constraint
+neq-excludes	errc	v: ipv4("192.0.2.1") & neq(ipv4("192.0.2.1"))	constraint
+neq-admits	gens	v: ipv4("192.0.2.10") & neq(ipv4("192.0.2.1"))	{"v":"192.0.2.10"}
+sort	gens	v: sort([ipv4("192.0.2.10"), ipv4("10.0.0.1"), ipv4("9.255.255.255"), ipv4("192.0.2.9"), ipv4("0.0.0.0")])	{"v":["0.0.0.0","9.255.255.255","10.0.0.1","192.0.2.9","192.0.2.10"]}
+sort-desc	gens	v: sort([ipv4("192.0.2.1"), ipv4("192.0.2.10")], "", desc)	{"v":["192.0.2.10","192.0.2.1"]}
+sort-mixed-refused	errc	v: sort([ipv4("192.0.2.1"), "192.0.2.1"])	sort_domain
+sort-another-type-refused	errc	v: sort([ipv4("192.0.2.1"), ipv6("2001:db8::1")])	sort_domain
+least-greatest	gens	low: least([ipv4("192.0.2.10"), ipv4("192.0.2.1")]), top: greatest([ipv4("192.0.2.1"), ipv4("192.0.2.10")])	{"low":"192.0.2.1","top":"192.0.2.10"}
+greatest-mixed-refused	errc	top: greatest([ipv4("192.0.2.1"), 2])	invalid-arg
+greatest-map-refused	errc	top: greatest([ipv4("192.0.2.1"), {a: 1}])	invalid-arg
+
+# --- Generation --------------------------------------------------------
+gen-json	gens	v: [ipv4("192.0.2.1"), ipv4("192.0.2.10")]	{"v":["192.0.2.1","192.0.2.10"]}
+gen-join	gens	v: join([ipv4("192.0.2.1"), ipv4("192.0.2.10")], ",")	{"v":"192.0.2.1,192.0.2.10"}
+gen-plus	gens	v: "at " + ipv4("192.0.2.1")	{"v":"at 192.0.2.1"}
+gen-yaml-body	gens	o: emit([{v: ipv4("192.0.2.1")}], {match: {v: ipv4}, replace: {V: .v}, body: ["ipv4: V"]})	{"o":["ipv4: 192.0.2.1"]}
+gen-toml-body	gens	o: emit([{v: ipv4("192.0.2.1")}], {match: {v: ipv4}, replace: {V: .v}, body: ["ipv4 = 'V'"]})	{"o":["ipv4 = '192.0.2.1'"]}
+# A scalar type takes no output option but `custom` (ruling 128), so a
+# value writes its canonical text.
+gen-case	errc	v: ipv4("192.0.2.1") & gen({case: "upper"})	gen_option
+gen-custom	gens	v: ipv4("192.0.2.1") & gen({custom: upper(_)})	{"v":"192.0.2.1"}
+gen-option-of-a-path	errc	v: ipv4("192.0.2.1") & gen({form: "key"})	gen_option
+gen-kind-case	errc	v: ipv4 & gen({case: "upper"})	gen_option
+gen-kind-custom	gens	v: ipv4 & gen({custom: upper(_)}), v: ipv4("192.0.2.1")	{"v":"192.0.2.1"}
+gen-kind-option-of-a-path	errc	v: ipv4 & gen({form: "key"})	gen_option
+gen-bound-case	errc	v: min(ipv4("192.0.2.1")) & gen({case: "upper"}), v: ipv4("192.0.2.10")	gen_option
+gen-bound-custom	gens	v: min(ipv4("192.0.2.1")) & gen({custom: upper(_)}), v: ipv4("192.0.2.10")	{"v":"192.0.2.10"}
+gen-bound-option-of-a-number	errc	v: min(ipv4("192.0.2.1")) & gen({significant: 2}), v: ipv4("192.0.2.10")	gen_option
+
+# --- Canon, format, vet, export ----------------------------------------
+fmt-call	fmt	v:ipv4("192.0.2.1")	v: ipv4("192.0.2.1")\n
+fmt-kind	fmt	v:ipv4&min(ipv4("192.0.2.1"))	v: ipv4 & min(ipv4("192.0.2.1"))\n
+vet-string-refused	vet	v: ipv4	{"v": "192.0.2.1"}	{"findings":[{"class":"conflict","code":"no_scalar_unify","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":7,"file":"data","len":11,"role":"data","row":1,"src":"\\"192.0.2.1\\"","value":"\\"192.0.2.1\\""},{"col":4,"file":"schema","len":4,"role":"schema","row":1,"src":"ipv4","value":"ipv4"}]}],"truncated":false,"verdict":"invalid"}
+vet-format	vet	v: format("ipv4")	{"v": "203.0.113.255"}	{"findings":[],"truncated":false,"verdict":"valid"}
+vet-format-refused	vet	v: format("ipv4")	{"v": "010.0.0.1"}	{"findings":[{"class":"conflict","code":"parse_failed","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":7,"file":"data","len":11,"role":"data","row":1,"src":"\\"010.0.0.1\\"","value":"\\"010.0.0.1\\""},{"col":4,"file":"schema","len":6,"role":"schema","row":1,"src":"format","value":"format(\\"ipv4\\")"}]}],"truncated":false,"verdict":"invalid"}
+vet-value	vet	v: ipv4("192.0.2.1")	{}	{"findings":[],"truncated":false,"verdict":"valid"}
+jsonschema-kind	jsonschema	v: ipv4	{"lossy":[{"construct":"ipv4","path":"$.v","reason":"an ipv4 admits only ipv4 values, but JSON Schema has no ipv4 type; the schema says \\"string\\" in the format \\"ipv4\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"ipv4","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-value	jsonschema	v: ipv4("192.0.2.1")	{"lossy":[],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"const":"192.0.2.1","type":"string"}},"required":["v"],"type":"object"},"verdict":"ok"}
+jsonschema-bound	jsonschema	v: ipv4 & min(ipv4("192.0.2.1"))	{"lossy":[{"construct":"ipv4","path":"$.v","reason":"an ipv4 admits only ipv4 values, but JSON Schema has no ipv4 type; the schema says \\"string\\" in the format \\"ipv4\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"},{"construct":"min","path":"$.v","reason":"JSON Schema has no keyword for a bound on an ipv4 (minimum and maximum take numbers only), so this bound is DROPPED and the schema admits strings outside it"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"ipv4","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-range	jsonschema	v: ipv4 & min(ipv4("192.0.2.1")) & below(ipv4("198.51.100.1"))	{"lossy":[{"construct":"ipv4","path":"$.v","reason":"an ipv4 admits only ipv4 values, but JSON Schema has no ipv4 type; the schema says \\"string\\" in the format \\"ipv4\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"},{"construct":"min","path":"$.v","reason":"JSON Schema has no keyword for a bound on an ipv4 (minimum and maximum take numbers only), so this bound is DROPPED and the schema admits strings outside it"},{"construct":"below","path":"$.v","reason":"JSON Schema has no keyword for a bound on an ipv4 (minimum and maximum take numbers only), so this bound is DROPPED and the schema admits strings outside it"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"ipv4","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-default	jsonschema	v: *ipv4("192.0.2.1") | ipv4	{"lossy":[{"construct":"ipv4","path":"$.v","reason":"an ipv4 admits only ipv4 values, but JSON Schema has no ipv4 type; the schema says \\"string\\" in the format \\"ipv4\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"anyOf":[{"const":"192.0.2.1","type":"string"},{"format":"ipv4","type":"string"}],"default":"192.0.2.1"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-lone-default	jsonschema	v: *ipv4("192.0.2.1")	{"lossy":[{"construct":"ipv4","path":"$.v","reason":"an ipv4 admits only ipv4 values, but JSON Schema has no ipv4 type; the schema says \\"string\\" in the format \\"ipv4\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"default":"192.0.2.1","format":"ipv4","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-format	jsonschema	v: string & format("ipv4")	{"lossy":[{"construct":"format","path":"$.v","reason":"the format \\"ipv4\\" asserts here, and JSON Schema 2020-12 asserts a format only where a validator is asked to, so the schema may admit a string it refuses"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"ipv4","minLength":1,"type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+describe-value	describe	v: ipv4("192.0.2.1")	0:0	{"canon":"ipv4(\\"192.0.2.1\\")","descriptions":[],"kind":"ipv4","path":["v"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
+describe-kind	describe	v: ipv4	0:0	{"canon":"ipv4","descriptions":[],"kind":"type","path":["v"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
+query-canon	query	v: ipv4("192.0.2.1")	$.v	{"opts":{"view":"canon"},"out":"ipv4(\\"192.0.2.1\\")"}
+query-json	query	v: ipv4("192.0.2.1")	$.v	{"opts":{},"out":"\\"192.0.2.1\\""}
+subsume-kind-value	subsume	v: ipv4	v: ipv4("192.0.2.1")	{"findings":[],"verdict":"subsumes"}
+subsume-kind-bound	subsume	v: ipv4	v: ipv4 & min(ipv4("192.0.2.1"))	{"findings":[],"verdict":"subsumes"}
+subsume-kind-lone-bound	subsume	v: ipv4	v: min(ipv4("192.0.2.1"))	{"findings":[],"verdict":"subsumes"}
+subsume-value-kind	subsume	v: ipv4("192.0.2.1")	v: ipv4	{"findings":[{"actual":"ipv4","class":"compat","code":"compat_narrowed","expected":"ipv4(\\"192.0.2.1\\")","message":"a concrete value subsumes only itself","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":4,"role":"general","row":1,"src":"ipv4","value":"ipv4(\\"192.0.2.1\\")"},{"col":4,"file":"specific","len":4,"role":"specific","row":1,"src":"ipv4","value":"ipv4"}]}],"verdict":"does_not_subsume"}
+subsume-bound-value	subsume	v: min(ipv4("192.0.2.1"))	v: ipv4("192.0.2.10")	{"findings":[],"verdict":"subsumes"}
+subsume-bounds	subsume	v: min(ipv4("192.0.2.1"))	v: min(ipv4("192.0.2.10"))	{"findings":[],"verdict":"subsumes"}
+subsume-bounds-narrowed	subsume	v: min(ipv4("192.0.2.10"))	v: min(ipv4("192.0.2.1"))	{"findings":[{"actual":"min(ipv4(\\"192.0.2.1\\"))","class":"compat","code":"compat_narrowed","expected":"min(ipv4(\\"192.0.2.10\\"))","message":"the general residual does not contain the specific residual","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":-1,"role":"general","row":1,"src":"","value":"min(ipv4(\\"192.0.2.10\\"))"},{"col":4,"file":"specific","len":-1,"role":"specific","row":1,"src":"","value":"min(ipv4(\\"192.0.2.1\\"))"}]}],"verdict":"does_not_subsume"}
+subsume-string-not-ipv4	subsume	v: string	v: ipv4	{"findings":[{"actual":"ipv4","class":"compat","code":"compat_narrowed","expected":"string","message":"the general kind does not admit the specific kind","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":6,"role":"general","row":1,"src":"string","value":"string"},{"col":4,"file":"specific","len":4,"role":"specific","row":1,"src":"ipv4","value":"ipv4"}]}],"verdict":"does_not_subsume"}
+subsume-ipv4-not-ipv6	subsume	v: ipv4	v: ipv6	{"findings":[{"actual":"ipv6","class":"compat","code":"compat_narrowed","expected":"ipv4","message":"the general kind does not admit the specific kind","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":4,"role":"general","row":1,"src":"ipv4","value":"ipv4"},{"col":4,"file":"specific","len":4,"role":"specific","row":1,"src":"ipv6","value":"ipv6"}]}],"verdict":"does_not_subsume"}

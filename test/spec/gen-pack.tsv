@@ -46,6 +46,8 @@ pack-data-kind	errc	d:pack(string,{x:1})\n	pack_data
 pack-key-integer	errc	d:pack([1],{x:1})\n	pack_key
 pack-key-mixed	errc	d:pack([a,1],{x:1})\n	pack_key
 pack-key-map	errc	d:pack([a,{b:1}],{x:1})\n	pack_key
+pack-key-semver	errc	d:pack([semver("1.2.3")],{x:1})\n	pack_key
+pack-key-uuid	errc	d:pack([uuid("123e4567-e89b-12d3-a456-426614174000")],{x:1})\n	pack_key
 pack-arity-one	errc	d:pack($.n)\n	func_arity
 pack-arity-none	errc	d:pack()\n	func_arity
 pack-arity-four	errc	d: pack([a], {x: 1}, "k", "j")	func_arity

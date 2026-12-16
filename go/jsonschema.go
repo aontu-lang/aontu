@@ -223,20 +223,32 @@ func schemaDedupeJSON(vals []any) []any {
 // values of the kind.
 func schemaLoseTextKind(sc *schemaCtx, path []string, name string) {
 	sc.lose(path, name,
-		"a "+name+" admits only "+name+" values, but JSON Schema has no "+name+
+		article(name)+" "+name+" admits only "+name+" values, but JSON Schema has no "+name+
 			" type; the schema says \"string\" and admits any string here")
 }
 
-// schemaTypedKind: a value of a scalar type is its text, in the format
-// JSON Schema names for the type's grammar where it names one.
+// schemaContentEncodings are the grammars of RFC 4648 that JSON Schema's
+// contentEncoding names.
+var schemaContentEncodings = map[string]bool{"base64": true}
+
+// schemaTypedKind: a value of a scalar type is its text, in the format or
+// the content encoding JSON Schema names for the type's grammar where it
+// names one.
 func schemaTypedKind(sc *schemaCtx, path []string, name string) map[string]any {
 	format := scalarTypeNamed(name).grammar
+	if schemaContentEncodings[format] {
+		sc.lose(path, name,
+			article(name)+" "+name+" admits only "+name+" values, but JSON Schema has no "+name+
+				" type; the schema says \"string\" in the content encoding \""+format+"\", which "+
+				"JSON Schema 2020-12 annotates and never asserts, so it admits any string here")
+		return map[string]any{"type": "string", "contentEncoding": format}
+	}
 	if !IsDefinedFormat(format) {
 		schemaLoseTextKind(sc, path, name)
 		return map[string]any{"type": "string"}
 	}
 	sc.lose(path, name,
-		"a "+name+" admits only "+name+" values, but JSON Schema has no "+name+
+		article(name)+" "+name+" admits only "+name+" values, but JSON Schema has no "+name+
 			" type; the schema says \"string\" in the format \""+format+"\", which JSON Schema "+
 			"2020-12 asserts only where a validator is asked to, so it may admit any string here")
 	return map[string]any{"type": "string", "format": format}
@@ -318,12 +330,12 @@ func schemaBoundOut(sc *schemaCtx, path []string, out map[string]any,
 	switch b.v.kind {
 	case KindInteger, KindFloat, KindBigInteger, KindBigDecimal:
 	default:
-		on := "string"
+		on := "a string"
 		if t := typeOfKind(b.v.kind); nil != t {
-			on = t.name
+			on = article(t.name) + " " + t.name
 		}
 		sc.lose(path, atom,
-			"JSON Schema has no keyword for a bound on a "+on+" (minimum and "+
+			"JSON Schema has no keyword for a bound on "+on+" (minimum and "+
 				"maximum take numbers only), so this bound is DROPPED and the "+
 				"schema admits strings outside it")
 		return
@@ -499,7 +511,11 @@ func schemaFromConstraint(sc *schemaCtx, path []string,
 		}
 	}
 
-	if nil != c.count {
+	if nil != c.count && typedDomain(c.domain) {
+		sc.lose(path, "len",
+			"JSON Schema counts the characters of a string and not the bytes they encode, "+
+				"so this length is DROPPED and the schema admits strings of any length")
+	} else if nil != c.count {
 		domain := bag
 		if "string" == c.domain || "string" == out["type"] {
 			domain = "string"

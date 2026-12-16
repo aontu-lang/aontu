@@ -27,6 +27,7 @@ const unify_1 = require("../unify");
 const IntegerVal_1 = require("./IntegerVal");
 const StringVal_1 = require("./StringVal");
 const err_1 = require("../err");
+const siggate_1 = require("../siggate");
 const formatgrammar_1 = require("../formatgrammar");
 const scalartype_1 = require("../scalartype");
 const regex_1 = require("../regex");
@@ -325,6 +326,11 @@ function stringLeaf(v) {
 function stringishLeaf(v) {
     return stringLeaf(v) || (true === v?.isScalar && true === v.isPath);
 }
+// The length `len` reads: a spelling's code points, or a scalar type's own.
+function sizeOf(v) {
+    return stringishLeaf(v) ? [...v.peg].length :
+        true === v?.isTyped ? v.kind.size?.(v.peg) : undefined;
+}
 function leafDomain(v) {
     return numericLeaf(v) ? 'number' : stringishLeaf(v) ? 'string' :
         true === v?.isTyped ? v.kind.name : undefined;
@@ -482,7 +488,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
                 return;
             }
             if (1 !== args.length || !stringLeaf(args[0])) {
-                return bad('invalid-arg');
+                return bad((0, siggate_1.namesKind)('unique', 0, args[0]) ? 'name_kind' : 'invalid-arg');
             }
             this.uniqBy = [args[0].peg];
             return;
@@ -591,7 +597,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         // A committed name or a grammar, read and checked once (ADR-105).
         if ('format' === atom) {
             if (!stringLeaf(a)) {
-                return bad('invalid-arg');
+                return bad((0, siggate_1.namesKind)('format', 0, a) ? 'name_kind' : 'invalid-arg');
             }
             const src = a.peg;
             const [f, code, why] = (0, formatgrammar_1.formatOf)(src);
@@ -778,10 +784,11 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             peer = peer.withEmpty(ctx);
         }
         if (null != this.count) {
-            if (!stringishLeaf(peer)) {
+            const n = sizeOf(peer);
+            if (undefined === n) {
                 return this.fail(ctx, peer);
             }
-            const short = stateRefuser(this.count, countVal([...peer.peg].length));
+            const short = stateRefuser(this.count, countVal(n));
             if (undefined !== short) {
                 return this.fail(ctx, peer, short);
             }
@@ -1105,14 +1112,15 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         if (String === marker && true === this.pathKind) {
             return this.fail(ctx, peer);
         }
-        // A scalar type has no length, members or text for other atoms to read.
+        // A scalar type has no members or text for other atoms to read, and a
+        // length only where its entry gives one.
         const typed = (0, scalartype_1.scalarType)(marker);
         if (undefined !== typed) {
             if (typed.name === this.domain) {
                 return this;
             }
-            if (null != this.domain || null != this.count || this.uniq ||
-                0 < this.uniqBy.length + this.contains.length) {
+            if (null != this.domain || (null != this.count && undefined === typed.size) ||
+                this.uniq || 0 < this.uniqBy.length + this.contains.length) {
                 return this.fail(ctx, peer);
             }
             merged.domain = typed.name;
@@ -1731,8 +1739,8 @@ function constraintAdmitsScalar(g, scalar) {
         return false;
     }
     const count = g.count;
-    if (null != count && (!stringishLeaf(scalar) ||
-        !stateAdmits(count, countVal([...scalar.peg].length)))) {
+    const n = sizeOf(scalar);
+    if (null != count && (undefined === n || !stateAdmits(count, countVal(n)))) {
         return false;
     }
     const ga = g;
@@ -1854,7 +1862,8 @@ function stateEmpty(s) {
     if ('string' === d && (s.uniq || 0 < s.uniqBy.length)) {
         return true;
     }
-    if (typedDomain(d) && (null != s.count || s.uniq || 0 < s.uniqBy.length)) {
+    if (typedDomain(d) && (s.uniq || 0 < s.uniqBy.length ||
+        (null != s.count && undefined === (0, scalartype_1.scalarType)(d).size))) {
         return true;
     }
     // An empty count residual makes the whole thing empty: no container

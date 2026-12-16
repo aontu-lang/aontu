@@ -62,7 +62,7 @@ class DeprecateFuncVal extends FuncBaseVal {
     if (true === m?.isMap && null != m.peg) {
       for (const key of DEPRECATION_KEYS) {
         const v = m.peg[key]
-        if (true === v?.isScalar && 'string' === typeof v.peg) {
+        if (true === v?.isString) {
           record[key] = [v.peg]
         }
       }

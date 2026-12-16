@@ -551,3 +551,18 @@ sg4	gens	v: (semver("1.0.0+b")) & (max(semver("1.0.0")))	{"v":"1.0.0+b"}
 sg5	gens	v: *(semver("1.0.0")) | (semver)	{"v":"1.0.0"}
 sg6	gens	v: {"a": semver("1.0.0"), "b": semver("2.0.0")}	{"v":{"a":"1.0.0","b":"2.0.0"}}
 sg7	gens	v: [semver("1.0.0"), semver("18446744073709551616.0.0")]	{"v":["1.0.0","18446744073709551616.0.0"]}
+# A value of `date`, `time`, `datetime` or `duration` generates its
+# canonical text as a JSON string (decision 152), alone, met with its kind
+# or a bound, as a default and in a map and a list, in rows tg0 on.
+tg0	gens	v: date("2024-02-29")	{"v":"2024-02-29"}
+tg1	gens	v: time("23:30:00Z")	{"v":"23:30:00Z"}
+tg2	gens	v: datetime("2024-02-29T23:30:00Z")	{"v":"2024-02-29T23:30:00Z"}
+tg3	gens	v: duration("P1Y2M3DT4H5M6S")	{"v":"P1Y2M3DT4H5M6S"}
+tg4	gens	v: duration("PT0S")	{"v":"PT0S"}
+tg5	gens	v: (time("23:59:60Z")) & (time)	{"v":"23:59:60Z"}
+tg6	gens	v: (min(duration("P1M"))) & (duration("P1M1D"))	{"v":"P1M1D"}
+tg8	gens	v: (above(time("23:59:59.9Z"))) & (time("23:59:60Z"))	{"v":"23:59:60Z"}
+tg9	gens	v: (below(datetime("2024-03-01T00:00:00Z"))) & (datetime("2024-02-29T23:59:60Z"))	{"v":"2024-02-29T23:59:60Z"}
+tg10	gens	v: *(duration("PT1H")) | (duration)	{"v":"PT1H"}
+tg11	gens	v: {"a": date("2024-01-01"), "b": datetime("2024-01-01T00:00:00Z")}	{"v":{"a":"2024-01-01","b":"2024-01-01T00:00:00Z"}}
+tg12	gens	v: [duration("P1M"), duration("P30D")]	{"v":["P1M","P30D"]}

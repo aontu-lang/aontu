@@ -1,0 +1,194 @@
+# The scalar type `email`: a mailbox, RFC 5321's `Mailbox` (section
+# 4.1.2), in ASCII: a local part, `@`, and a domain or an address
+# literal, IPv4 or tagged `IPv6` (section 4.1.3). It is read by
+# grammar/format/email.abnf; `format("idn-email")` reads the
+# internationalised form. The call is the literal: `email(...)` makes a
+# value of the kind `email`, which canon writes back as the call, and
+# text the grammar refuses is `scalar_text` at the call. The bare word
+# `email`, and `email()`, is the kind, in every file whatever version it
+# states; no string becomes one by a meet, and a string in data is
+# checked with `format("email")`, which reads the same grammar. A
+# format, a pattern, a length and a call on text refuse a value, which
+# is no text, though `+` and `join` write it as its text.
+#
+# A mailbox is written with its domain in lower case and its local part
+# as written, since only the host the domain names may read that part: a
+# quoted local part is the text it quotes, written bare where that is a
+# dot-string and quoted with a backslash only before `"` and `\` where
+# it is not, and an address literal is the address as the `ipv4` or
+# `ipv6` type writes it, an IPv6 one tagged `IPv6`. Two are equal when
+# their canonical text is, and the bounds, `sort`, `least` and
+# `greatest` order them by its code points. The kind meets no other
+# scalar type's kind, nor `string`. A value generates as its canonical
+# text, and takes no output option but `custom` (ruling 128).
+#
+# Every expectation is the answer both engines gave, and agreed on, over
+# these rows (AGENTS.md).
+#
+# Columns: name<TAB>mode<TAB>src<TAB>expect, and for vet, describe,
+# query and subsume: name<TAB>mode<TAB>src<TAB>second<TAB>expect
+
+# --- The call ----------------------------------------------------------
+call	gens	v: email("joe@example.com")	{"v":"joe@example.com"}
+call-canon	canon	v: email("joe@example.com")	{"v":email("joe@example.com")}
+call-domain-lower-case	canon	v: email("Joe@EXAMPLE.COM")	{"v":email("Joe@example.com")}
+call-quoted-dot-string-unquoted	canon	v: email("\\"joe.q\\"@example.com")	{"v":email("joe.q@example.com")}
+call-quoted-kept	canon	v: email("\\"joe smith\\"@example.com")	{"v":email("\\"joe smith\\"@example.com")}
+call-quoted-pairs-minimal	canon	v: email("\\"j\\\\o\\\\\\"e\\"@example.com")	{"v":email("\\"jo\\\\\\"e\\"@example.com")}
+call-ipv4-literal	canon	v: email("joe@[192.000.002.001]")	{"v":email("joe@[192.0.2.1]")}
+call-ipv6-literal	canon	v: email("joe@[ipv6:2001:DB8:0:0:0:0:0:1]")	{"v":email("joe@[IPv6:2001:db8::1]")}
+call-single-label-domain	canon	v: email("joe@localhost")	{"v":email("joe@localhost")}
+call-computed	gens	t: "joe", v: email($.t + "@example.com")	{"t":"joe","v":"joe@example.com"}
+call-of-a-email	canon	v: email(email("joe@example.com"))	{"v":email("joe@example.com")}
+call-copied	gens	t: "joe@example.com", x: {v: email($.t)}, y: $.x	{"t":"joe@example.com","x":{"v":"joe@example.com"},"y":{"v":"joe@example.com"}}
+call-waits-for-its-argument	gens	v: email($.t), t: $.a + "@example.com", a: "joe"	{"a":"joe","t":"joe@example.com","v":"joe@example.com"}
+call-reads-a-default	gens	v: email(*"joe@example.com")	{"v":"joe@example.com"}
+
+# --- Refused text ------------------------------------------------------
+refuse-no-at	errc	v: email("joe")	scalar_text
+refuse-no-at-message	err	v: email("joe")	the text ends too soon.
+refuse-two-ats	errc	v: email("joe@kim@example.com")	scalar_text
+refuse-two-ats-message	err	v: email("joe@kim@example.com")	character 8, %x40, is not admitted.
+refuse-leading-dot	errc	v: email(".joe@example.com")	scalar_text
+refuse-two-dots	errc	v: email("joe..q@example.com")	scalar_text
+refuse-hyphen-first	errc	v: email("joe@-example.com")	scalar_text
+refuse-hyphen-first-message	err	v: email("joe@-example.com")	character 5, %x2D, is not admitted.
+refuse-non-ascii	errc	v: email("jöe@example.com")	scalar_text
+refuse-octet-256-literal	errc	v: email("joe@[256.0.0.1]")	scalar_text
+refuse-general-literal	errc	v: email("joe@[tag:x]")	scalar_text
+refuse-trailing-dot	errc	v: email("joe@example.com.")	scalar_text
+refuse-empty	errc	v: email("")	scalar_text
+refuse-empty-message	err	v: email("")	the text ends too soon.
+refuse-space	errc	v: email(" joe@example.com")	scalar_text
+refuse-computed	errc	t: "joe", v: email($.t)	scalar_text
+refuse-number	errc	v: email(1)	func_arg
+refuse-boolean	errc	v: email(true)	func_arg
+refuse-another-type	errc	v: email(uri("https://example.com/"))	func_arg
+refuse-constraint-argument	errc	v: email(min(1))	invalid-arg
+refuse-disjunct-argument	errc	v: email("joe@example.com" | "kim@example.com")	invalid-arg
+refuse-conflicted-argument	errc	v: email("joe@example.com" & "kim@example.com")	scalar_value
+refuse-two	errc	v: email("joe@example.com", "kim@example.com")	func_arity
+refuse-message-hint	err	v: email("joe")	This text is not an email, so the call cannot make one:
+
+# --- The kind ----------------------------------------------------------
+kind-bare	canon	v: email	{"v":email}
+kind-call-empty	canon	v: email()	{"v":email}
+kind-incomplete	errc	v: email	mapval_no_gen
+kind-meets-value	gens	v: email & email("joe@example.com")	{"v":"joe@example.com"}
+kind-meets-value-canon	canon	v: email & email("joe@example.com")	{"v":email("joe@example.com")}
+kind-call-empty-meets-value	gens	v: email() & email("joe@example.com")	{"v":"joe@example.com"}
+kind-meets-kind	canon	v: email & email()	{"v":email}
+kind-in-an-older-file	gens	%aontu = { version: "0.1" }\nv: email & email("joe@example.com")	{"v":"joe@example.com"}
+key-named-email	gens	email: 1, v: $.email	{"email":1,"v":1}
+string-named-email	gens	v: "email"	{"v":"email"}
+kind-not-string	errc	v: email & string	scalar-type
+kind-not-path	errc	v: email & path	scalar-type
+kind-not-number	errc	v: email & 1	no_scalar_unify
+kind-not-semver	errc	v: email & semver	scalar-type
+kind-not-date	errc	v: email & date	scalar-type
+kind-not-time	errc	v: email & time	scalar-type
+kind-not-datetime	errc	v: email & datetime	scalar-type
+kind-not-duration	errc	v: email & duration	scalar-type
+kind-not-uuid	errc	v: email & uuid	scalar-type
+kind-not-uri	errc	v: email & uri	scalar-type
+kind-not-ipv4	errc	v: email & ipv4	scalar-type
+kind-not-ipv6	errc	v: email & ipv6	scalar-type
+value-not-uri	errc	v: email("joe@example.com") & uri("https://example.com/")	scalar_kind
+kind-default	gens	v: *email("joe@example.com") | email	{"v":"joe@example.com"}
+kind-disjunct	gens	v: (email | number) & email("joe@example.com")	{"v":"joe@example.com"}
+kind-and-a-check-canon	canon	v: email & must(min(email("joe@example.com")), "m")	{"v":email&must(min(email("joe@example.com")),"m")}
+kind-has-no-members	errc	v: email & unique()	constraint
+kind-has-no-length	errc	v: email & len(3)	constraint
+bound-has-no-members	errc	v: min(email("joe@example.com")) & unique()	constraint
+bound-has-no-length	errc	v: min(email("joe@example.com")) & len(2)	constraint
+
+# --- No string becomes one ---------------------------------------------
+string-meets-kind	errc	v: email & "joe@example.com"	no_scalar_unify
+string-meets-kind-reversed	errc	v: "joe@example.com" & email	no_scalar_unify
+string-meets-value	errc	v: email("joe@example.com") & "joe@example.com"	scalar_kind
+string-kind-meets-value	errc	v: string & email("joe@example.com")	no_scalar_unify
+format-checks-a-string	gens	v: "\\"joe smith\\"@example.com" & format("email")	{"v":"\\"joe smith\\"@example.com"}
+format-refuses-a-string	errc	v: "joe" & format("email")	parse_failed
+format-bare-word-is-the-kind	errc	v: "joe@example.com" & format(email)	name_kind
+format-refuses-a-value	errc	v: email("joe@example.com") & format("email")	constraint
+text-pattern-refuses-a-value	errc	v: email("joe@example.com") & re("^")	constraint
+text-length-refuses-a-value	errc	v: email("joe@example.com") & len(15)	constraint
+text-call-refuses-a-value	errc	v: upper(email("joe@example.com"))	func_arg
+text-separator-refuses-a-value	errc	v: join(["a", "b"], email("joe@example.com"))	func_arg
+
+# --- Equality and order ------------------------------------------------
+equal-meets	gens	v: email("joe@example.com") & email("joe@example.com")	{"v":"joe@example.com"}
+equal-by-canonical-text	gens	v: email("joe@EXAMPLE.com") & email("joe@example.com")	{"v":"joe@example.com"}
+equal-quoted	gens	v: email("\\"joe\\"@example.com") & email("joe@example.com")	{"v":"joe@example.com"}
+unequal	errc	v: email("joe@example.com") & email("kim@example.com")	scalar_value
+unequal-local-part-case	errc	v: email("Joe@example.com") & email("joe@example.com")	scalar_value
+bound-by-canonical-text	gens	v: email("kim@EXAMPLE.com") & above(email("joe@example.com"))	{"v":"kim@example.com"}
+bound-code-point-order	gens	v: email("joe@example.com") & above(email("Joe@example.com"))	{"v":"joe@example.com"}
+bound-refused	errc	v: email("joe@example.com") & above(email("kim@example.com"))	constraint
+bound-range	gens	v: email("kim@example.com") & min(email("joe@example.com")) & below(email("zed@example.com"))	{"v":"kim@example.com"}
+bound-range-refused	errc	v: email("zed@example.com") & min(email("joe@example.com")) & below(email("zed@example.com"))	constraint
+bound-range-canon	canon	v: email & below(email("zed@example.com")) & min(email("joe@example.com"))	{"v":min(email("joe@example.com"))&below(email("zed@example.com"))}
+bound-tighter-kept	canon	v: min(email("joe@example.com")) & min(email("kim@example.com"))	{"v":min(email("kim@example.com"))}
+bound-max-tighter-kept	canon	v: max(email("kim@example.com")) & max(email("joe@example.com"))	{"v":max(email("joe@example.com"))}
+bound-empty-range	errc	v: email & min(email("kim@example.com")) & max(email("joe@example.com"))	constraint
+bound-string-refuses-email	errc	v: email("kim@example.com") & min("joe@example.com")	constraint
+bound-email-refuses-string	errc	v: "kim@example.com" & min(email("joe@example.com"))	constraint
+bound-email-refuses-number	errc	v: 2 & min(email("joe@example.com"))	constraint
+bound-number-refuses-email	errc	v: email("joe@example.com") & min(1)	constraint
+bound-email-refuses-uri	errc	v: uri("https://example.com/") & min(email("joe@example.com"))	constraint
+bound-mixed-refused	errc	v: min(email("joe@example.com")) & max(2)	constraint
+neq-excludes	errc	v: email("joe@example.com") & neq(email("joe@example.com"))	constraint
+neq-admits	gens	v: email("kim@example.com") & neq(email("joe@example.com"))	{"v":"kim@example.com"}
+sort	gens	v: sort([email("zed@example.com"), email("Joe@example.com"), email("joe@example.com"), email("kim@EXAMPLE.com"), email("\\"amy\\"@example.com")])	{"v":["Joe@example.com","amy@example.com","joe@example.com","kim@example.com","zed@example.com"]}
+sort-desc	gens	v: sort([email("joe@example.com"), email("kim@example.com")], "", desc)	{"v":["kim@example.com","joe@example.com"]}
+sort-mixed-refused	errc	v: sort([email("joe@example.com"), "joe@example.com"])	sort_domain
+sort-another-type-refused	errc	v: sort([email("joe@example.com"), uri("https://example.com/")])	sort_domain
+least-greatest	gens	low: least([email("kim@example.com"), email("joe@example.com")]), top: greatest([email("joe@example.com"), email("kim@example.com")])	{"low":"joe@example.com","top":"kim@example.com"}
+greatest-mixed-refused	errc	top: greatest([email("joe@example.com"), 2])	invalid-arg
+greatest-map-refused	errc	top: greatest([email("joe@example.com"), {a: 1}])	invalid-arg
+
+# --- Generation --------------------------------------------------------
+gen-json	gens	v: [email("joe@example.com"), email("kim@example.com")]	{"v":["joe@example.com","kim@example.com"]}
+gen-join	gens	v: join([email("joe@example.com"), email("kim@example.com")], ",")	{"v":"joe@example.com,kim@example.com"}
+gen-plus	gens	v: "at " + email("joe@example.com")	{"v":"at joe@example.com"}
+gen-yaml-body	gens	o: emit([{v: email("joe@example.com")}], {match: {v: email}, replace: {V: .v}, body: ["email: V"]})	{"o":["email: joe@example.com"]}
+gen-toml-body	gens	o: emit([{v: email("joe@example.com")}], {match: {v: email}, replace: {V: .v}, body: ["email = 'V'"]})	{"o":["email = 'joe@example.com'"]}
+# A scalar type takes no output option but `custom` (ruling 128), so a
+# value writes its canonical text.
+gen-case	errc	v: email("joe@example.com") & gen({case: "upper"})	gen_option
+gen-custom	gens	v: email("joe@example.com") & gen({custom: upper(_)})	{"v":"JOE@EXAMPLE.COM"}
+gen-option-of-a-path	errc	v: email("joe@example.com") & gen({form: "key"})	gen_option
+gen-kind-case	errc	v: email & gen({case: "upper"})	gen_option
+gen-kind-custom	gens	v: email & gen({custom: upper(_)}), v: email("joe@example.com")	{"v":"JOE@EXAMPLE.COM"}
+gen-kind-option-of-a-path	errc	v: email & gen({form: "key"})	gen_option
+gen-bound-case	errc	v: min(email("joe@example.com")) & gen({case: "upper"}), v: email("kim@example.com")	gen_option
+gen-bound-custom	gens	v: min(email("joe@example.com")) & gen({custom: upper(_)}), v: email("kim@example.com")	{"v":"KIM@EXAMPLE.COM"}
+gen-bound-option-of-a-number	errc	v: min(email("joe@example.com")) & gen({significant: 2}), v: email("kim@example.com")	gen_option
+
+# --- Canon, format, vet, export ----------------------------------------
+fmt-call	fmt	v:email("joe@example.com")	v: email("joe@example.com")\n
+fmt-kind	fmt	v:email&min(email("joe@example.com"))	v: email & min(email("joe@example.com"))\n
+vet-string-refused	vet	v: email	{"v": "joe@example.com"}	{"findings":[{"class":"conflict","code":"no_scalar_unify","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":7,"file":"data","len":17,"role":"data","row":1,"src":"\\"joe@example.com\\"","value":"\\"joe@example.com\\""},{"col":4,"file":"schema","len":5,"role":"schema","row":1,"src":"email","value":"email"}]}],"truncated":false,"verdict":"invalid"}
+vet-format	vet	v: format("email")	{"v": "\\"joe smith\\"@example.com"}	{"findings":[],"truncated":false,"verdict":"valid"}
+vet-format-refused	vet	v: format("email")	{"v": "joe"}	{"findings":[{"class":"conflict","code":"parse_failed","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":7,"file":"data","len":5,"role":"data","row":1,"src":"\\"joe\\"","value":"\\"joe\\""},{"col":4,"file":"schema","len":6,"role":"schema","row":1,"src":"format","value":"format(\\"email\\")"}]}],"truncated":false,"verdict":"invalid"}
+vet-value	vet	v: email("joe@example.com")	{}	{"findings":[],"truncated":false,"verdict":"valid"}
+jsonschema-kind	jsonschema	v: email	{"lossy":[{"construct":"email","path":"$.v","reason":"an email admits only email values, but JSON Schema has no email type; the schema says \\"string\\" in the format \\"email\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"email","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-value	jsonschema	v: email("joe@example.com")	{"lossy":[],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"const":"joe@example.com","type":"string"}},"required":["v"],"type":"object"},"verdict":"ok"}
+jsonschema-bound	jsonschema	v: email & min(email("joe@example.com"))	{"lossy":[{"construct":"email","path":"$.v","reason":"an email admits only email values, but JSON Schema has no email type; the schema says \\"string\\" in the format \\"email\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"},{"construct":"min","path":"$.v","reason":"JSON Schema has no keyword for a bound on an email (minimum and maximum take numbers only), so this bound is DROPPED and the schema admits strings outside it"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"email","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-range	jsonschema	v: email & min(email("joe@example.com")) & below(email("zed@example.com"))	{"lossy":[{"construct":"email","path":"$.v","reason":"an email admits only email values, but JSON Schema has no email type; the schema says \\"string\\" in the format \\"email\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"},{"construct":"min","path":"$.v","reason":"JSON Schema has no keyword for a bound on an email (minimum and maximum take numbers only), so this bound is DROPPED and the schema admits strings outside it"},{"construct":"below","path":"$.v","reason":"JSON Schema has no keyword for a bound on an email (minimum and maximum take numbers only), so this bound is DROPPED and the schema admits strings outside it"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"email","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-default	jsonschema	v: *email("joe@example.com") | email	{"lossy":[{"construct":"email","path":"$.v","reason":"an email admits only email values, but JSON Schema has no email type; the schema says \\"string\\" in the format \\"email\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"anyOf":[{"const":"joe@example.com","type":"string"},{"format":"email","type":"string"}],"default":"joe@example.com"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-lone-default	jsonschema	v: *email("joe@example.com")	{"lossy":[{"construct":"email","path":"$.v","reason":"an email admits only email values, but JSON Schema has no email type; the schema says \\"string\\" in the format \\"email\\", which JSON Schema 2020-12 asserts only where a validator is asked to, so it may admit any string here"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"default":"joe@example.com","format":"email","type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+jsonschema-format	jsonschema	v: string & format("email")	{"lossy":[{"construct":"format","path":"$.v","reason":"the format \\"email\\" asserts here, and JSON Schema 2020-12 asserts a format only where a validator is asked to, so the schema may admit a string it refuses"}],"schema":{"$schema":"https://json-schema.org/draft/2020-12/schema","properties":{"v":{"format":"email","minLength":1,"type":"string"}},"required":["v"],"type":"object"},"verdict":"lossy"}
+describe-value	describe	v: email("joe@example.com")	0:0	{"canon":"email(\\"joe@example.com\\")","descriptions":[],"kind":"email","path":["v"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
+describe-kind	describe	v: email	0:0	{"canon":"email","descriptions":[],"kind":"type","path":["v"],"range":{"end":{"character":1,"line":0},"start":{"character":0,"line":0}},"titles":[]}
+query-canon	query	v: email("joe@example.com")	$.v	{"opts":{"view":"canon"},"out":"email(\\"joe@example.com\\")"}
+query-json	query	v: email("joe@example.com")	$.v	{"opts":{},"out":"\\"joe@example.com\\""}
+subsume-kind-value	subsume	v: email	v: email("joe@example.com")	{"findings":[],"verdict":"subsumes"}
+subsume-kind-bound	subsume	v: email	v: email & min(email("joe@example.com"))	{"findings":[],"verdict":"subsumes"}
+subsume-kind-lone-bound	subsume	v: email	v: min(email("joe@example.com"))	{"findings":[],"verdict":"subsumes"}
+subsume-value-kind	subsume	v: email("joe@example.com")	v: email	{"findings":[{"actual":"email","class":"compat","code":"compat_narrowed","expected":"email(\\"joe@example.com\\")","message":"a concrete value subsumes only itself","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":5,"role":"general","row":1,"src":"email","value":"email(\\"joe@example.com\\")"},{"col":4,"file":"specific","len":5,"role":"specific","row":1,"src":"email","value":"email"}]}],"verdict":"does_not_subsume"}
+subsume-bound-value	subsume	v: min(email("joe@example.com"))	v: email("kim@example.com")	{"findings":[],"verdict":"subsumes"}
+subsume-bounds	subsume	v: min(email("joe@example.com"))	v: min(email("kim@example.com"))	{"findings":[],"verdict":"subsumes"}
+subsume-bounds-narrowed	subsume	v: min(email("kim@example.com"))	v: min(email("joe@example.com"))	{"findings":[{"actual":"min(email(\\"joe@example.com\\"))","class":"compat","code":"compat_narrowed","expected":"min(email(\\"kim@example.com\\"))","message":"the general residual does not contain the specific residual","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":-1,"role":"general","row":1,"src":"","value":"min(email(\\"kim@example.com\\"))"},{"col":4,"file":"specific","len":-1,"role":"specific","row":1,"src":"","value":"min(email(\\"joe@example.com\\"))"}]}],"verdict":"does_not_subsume"}
+subsume-string-not-email	subsume	v: string	v: email	{"findings":[{"actual":"email","class":"compat","code":"compat_narrowed","expected":"string","message":"the general kind does not admit the specific kind","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":6,"role":"general","row":1,"src":"string","value":"string"},{"col":4,"file":"specific","len":5,"role":"specific","row":1,"src":"email","value":"email"}]}],"verdict":"does_not_subsume"}
+subsume-email-not-uri	subsume	v: email	v: uri	{"findings":[{"actual":"uri","class":"compat","code":"compat_narrowed","expected":"email","message":"the general kind does not admit the specific kind","path":"$.v","severity":"error","sites":[{"col":4,"file":"general","len":5,"role":"general","row":1,"src":"email","value":"email"},{"col":4,"file":"specific","len":3,"role":"specific","row":1,"src":"uri","value":"uri"}]}],"verdict":"does_not_subsume"}

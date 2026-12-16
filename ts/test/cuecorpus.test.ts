@@ -53,7 +53,7 @@ describe('cuecorpus', () => {
     .filter((l) => '' !== l && !l.startsWith('#')).map((l) => l.split('\t')[0])
 
   test('every-probe-has-both-files-and-nothing-else-is-there', () => {
-    Assert.equal(ids.length, 154)
+    Assert.equal(ids.length, 161)
     const want = ['index.tsv', ...ids.flatMap((id) => [id + '.aontu', id + '.cue'])]
     Assert.deepEqual(Fs.readdirSync(CORPUS).sort(), want.sort())
   })

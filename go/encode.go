@@ -115,11 +115,10 @@ func hexDecode(src string) ([]byte, bool) {
 	return out, true
 }
 
-// encodeText is the one entry point each way. An unknown name never
+// encodeBytes is the one entry point each way. An unknown name never
 // reaches here: the call refuses it (encode_name) before either is
 // asked.
-func encodeText(src string, name string) string {
-	bytes := []byte(src)
+func encodeBytes(bytes []byte, name string) string {
 	if "base64" == name {
 		return b64Encode(bytes, b64Std, true)
 	}
@@ -129,16 +128,18 @@ func encodeText(src string, name string) string {
 	return hexEncode(bytes)
 }
 
-func decodeText(src string, name string) (string, bool) {
-	var bytes []byte
-	var ok bool
+func decodeBytes(src string, name string) ([]byte, bool) {
 	if "base64" == name {
-		bytes, ok = b64Decode(src, b64Std, true)
-	} else if "base64url" == name {
-		bytes, ok = b64Decode(src, b64Url, false)
-	} else {
-		bytes, ok = hexDecode(src)
+		return b64Decode(src, b64Std, true)
 	}
+	if "base64url" == name {
+		return b64Decode(src, b64Url, false)
+	}
+	return hexDecode(src)
+}
+
+func decodeText(src string, name string) (string, bool) {
+	bytes, ok := decodeBytes(src, name)
 	if !ok || !utf8.Valid(bytes) {
 		return "", false
 	}
