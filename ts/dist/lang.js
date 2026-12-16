@@ -1524,7 +1524,7 @@ help isolate the syntax error.`,
             const key = '' + rule.u.key;
             if (null == rule.child.node) {
                 const en = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), rule, ctx), rule.child.o0);
-                en.path = [...(rule.k?.path ?? []), key];
+                en.path = [...en.path, key];
                 rule.child.node = en;
             }
             // A key that was elided keeps its slot.
