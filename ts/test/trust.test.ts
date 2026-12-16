@@ -120,17 +120,14 @@ describe('trust-include', () => {
       'include_denied')
   })
 
-  // src evaluated as the document main.aontu at root. The Go twin is
-  // trustEntry.
+  // Mirrors trustEntry in go/trust_test.go.
   const atRoot = (root: string, src: string, opts: any): any => {
     const path = Path.join(root, 'main.aontu')
     Fs.writeFileSync(path, src)
     return new Aontu({ path, ...opts }).generate(src)
   }
 
-  // A package file above the root is as if absent, so a confined
-  // document reads by the flags whatever it lists. The Go twin is
-  // TestTrustRootReadsNoPackageFileAboveTheRoot.
+  // Mirrors TestTrustRootReadsNoPackageFileAboveTheRoot in go/trust_test.go.
   test('root-reads-no-package-file-above-the-root', () => {
     const w = world()
     Fs.writeFileSync(Path.join(w.root, 'x.bin'), 'hello')
@@ -156,9 +153,7 @@ describe('trust-include', () => {
     }
   })
 
-  // A package file whose real path is outside the root is denied as an
-  // include through such a link is. The Go twin is
-  // TestTrustRootDeniesAPackageFileLinkedOutside.
+  // Mirrors TestTrustRootDeniesAPackageFileLinkedOutside in go/trust_test.go.
   test('root-denies-a-package-file-linked-outside', (t) => {
     const w = world()
     if (!symlinkEscape(w.root)) {

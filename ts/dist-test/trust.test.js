@@ -120,16 +120,13 @@ function firstCode(fn) {
         Assert.equal(firstCode(() => new aontu_1.Aontu({ trust: { include: { root: w.root } } })
             .generate(`a:@"${(0, srcpath_1.srcPath)(w.root)}/link.aontu"`)), 'include_denied');
     });
-    // src evaluated as the document main.aontu at root. The Go twin is
-    // trustEntry.
+    // Mirrors trustEntry in go/trust_test.go.
     const atRoot = (root, src, opts) => {
         const path = Path.join(root, 'main.aontu');
         Fs.writeFileSync(path, src);
         return new aontu_1.Aontu({ path, ...opts }).generate(src);
     };
-    // A package file above the root is as if absent, so a confined
-    // document reads by the flags whatever it lists. The Go twin is
-    // TestTrustRootReadsNoPackageFileAboveTheRoot.
+    // Mirrors TestTrustRootReadsNoPackageFileAboveTheRoot in go/trust_test.go.
     (0, node_test_1.test)('root-reads-no-package-file-above-the-root', () => {
         const w = world();
         Fs.writeFileSync(Path.join(w.root, 'x.bin'), 'hello');
@@ -154,9 +151,7 @@ function firstCode(fn) {
             Assert.equal(read({}), `{"x":${open}}`, list);
         }
     });
-    // A package file whose real path is outside the root is denied as an
-    // include through such a link is. The Go twin is
-    // TestTrustRootDeniesAPackageFileLinkedOutside.
+    // Mirrors TestTrustRootDeniesAPackageFileLinkedOutside in go/trust_test.go.
     (0, node_test_1.test)('root-denies-a-package-file-linked-outside', (t) => {
         const w = world();
         if (!symlinkEscape(w.root)) {

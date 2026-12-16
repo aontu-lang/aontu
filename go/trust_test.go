@@ -151,8 +151,7 @@ func TestTrustRootDeniesASymlinkEscape(t *testing.T) {
 	}
 }
 
-// trustEntry evaluates src as the document main.aontu at root. The
-// TypeScript twin is atRoot in ts/test/trust.test.ts.
+// Mirrors atRoot in ts/test/trust.test.ts.
 func trustEntry(root string, trust *TrustOptions, bytesExt []string, src string) (any, error) {
 	a := NewWithBase(root)
 	a.File = filepath.Join(root, "main.aontu")
@@ -164,9 +163,7 @@ func trustEntry(root string, trust *TrustOptions, bytesExt []string, src string)
 	return a.Generate(src)
 }
 
-// A package file above the root is as if absent, so a confined document
-// reads by the flags whatever it lists. The TypeScript twin is
-// root-reads-no-package-file-above-the-root in ts/test/trust.test.ts.
+// Mirrors root-reads-no-package-file-above-the-root in ts/test/trust.test.ts.
 func TestTrustRootReadsNoPackageFileAboveTheRoot(t *testing.T) {
 	dir, root := trustWorld(t)
 	if err := os.WriteFile(filepath.Join(root, "x.bin"), []byte("hello"), 0o600); err != nil {
@@ -208,9 +205,7 @@ func TestTrustRootReadsNoPackageFileAboveTheRoot(t *testing.T) {
 	}
 }
 
-// A package file whose real path is outside the root is denied as an
-// include through such a link is. The TypeScript twin is
-// root-denies-a-package-file-linked-outside in ts/test/trust.test.ts.
+// Mirrors root-denies-a-package-file-linked-outside in ts/test/trust.test.ts.
 func TestTrustRootDeniesAPackageFileLinkedOutside(t *testing.T) {
 	dir, root := trustWorld(t)
 	trustSymlink(t, root)
