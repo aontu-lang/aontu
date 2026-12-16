@@ -2455,6 +2455,22 @@ built on the bundled ones. It names no `format()`, which waits on BT2.
 Every example on it runs in the documentation tests, and both engines
 print each answer it shows.
 
+Progress on 2026-12-16, BT3. An include reads a file's bytes, for the
+extensions `--bytes-ext` names, as a value of `bytes`: the file's own
+bytes, read raw with no grammar, so an empty file is `bytes("")`. An
+extension named by both `--text-ext` and `--bytes-ext` is a usage
+error. By ruling 138, a package's `pkg.aontu` lists the extensions its
+own includes read, as `pkg.text_ext` and `pkg.bytes_ext`. Its archive
+admits files of exactly those extensions beside the source and data
+ones, its manifest restates the lists, and its includes read them with
+no flag. By ruling 140, a consumer's flags stop at a package's
+boundary: a file inside another package reads by that package's
+declaration alone, and the package verbs and the verification of a
+pinned module read no flag, which ends a difference between the
+engines. A malformed list is the new code `package_ext`. Rows in
+`test/spec/file.tsv` and `test/spec/mod.tsv`. The handover lists the
+choices settled in the building.
+
 ### Questions for the ruling on part 7
 
 25. **Bytes: a kind, or text.** Ruled 2026-11-21: text in a named
@@ -3102,6 +3118,19 @@ that names all eleven. A how-to,
 `docs/how-to/use-dates-times-and-durations.md`, shows the calendar
 types at work, and the guide for CUE users maps CUE's `time` package
 to them, with rows `cue-t1` to `cue-t7` of `test/spec/cue.tsv`.
+
+Progress on 2026-12-16, the definition of ST4 to ST6. Built: decisions
+154 to 156 of the definition's design note. `spec/Aontu/ScalarTypes.lean`
+holds the five identifiers and `bytes` as instances of the one
+structure, which gains the encodings a second argument names and a
+value's size. Each canonical text is computed by the definition from a
+text the host's grammar reads, a uri by RFC 3986's normalisation on
+syntax alone, by ruling 137; the orders are by number, by bits, by code
+point and byte by byte; and `len` reads a value of `bytes` by its bytes
+and no other scalar type's value. A kind's word where a call takes a
+name needed no rule of its own, since a kind is no text. 1,299
+generated rows for the types and 108 for the names, which both engines
+answer as the definition does.
 
 ### Questions for the ruling on part 10
 
@@ -3875,6 +3904,13 @@ settled are listed in the handover.
     default port stays. The other choices kept the text as written, or
     added each scheme's own rules from a table of schemes.
 
+Progress on 2026-12-16. Ruling 134 is built in both language servers.
+A problem inside an included file stands at the `@` of the open
+document's include that loaded it, one character, however many loads
+deep it lies, and its message starts with its place in that file, such
+as `./conf.aontu:2:8: `, the file named as an include in the
+document's folder would name it.
+
 ## The rulings on BT3 and on ruling 127's findings
 
 Put to the maintainer on 2026-12-16, from BT3's question of what a
@@ -3897,6 +3933,57 @@ the same day in one question dialog.
     order of evaluation, is recorded in `docs/trust.md` as a known
     limit, and the budget is unchanged. The other choices also made
     the trip independent of that order, or left the eight as they are.
+
+Progress on 2026-12-16. Ruling 139 is built in both engines. An elided
+value is `elided_value` whatever another statement gives its key, in
+either order and through a load; a list with an elided spread is
+refused as a map with one is; and an alias declaration as a list
+element keeps the element's path. Go frames a refused key in the
+loaded document that writes it, in the CLI and `vet`, and windows a
+long line in an error's excerpt as TypeScript does. `docs/trust.md`
+names every code a budget raises, and records the depth budget's trip
+depending on the order of evaluation as a known limit. Ruling 138 is
+built with BT3.
+
+## The rulings on the package boundary and on the findings of rulings 134 and 139
+
+Put to the maintainer on 2026-12-16, from what building BT3 and
+rulings 134 and 139 found, and ruled the same day in one question
+dialog. The other choices those builds settled are listed in the
+handover.
+
+140. **A consumer's flags and a package** (BT3). Ruled: a consumer's
+    `--text-ext` and `--bytes-ext` stop at a package's boundary. A file
+    inside another package reads by that package's own declaration
+    alone, and the package verbs and the verification of a pinned
+    module read no flag, in both engines. That ends a difference
+    between them: TypeScript read the consumer's flag into the
+    verification, and Go read none. The other choice let a consumer's
+    flags widen every package, the verification reading them in both.
+141. **Two defects of an alias declaration's value** (findings 57 and
+    58 of the handover). Ruled: fix both, in both engines. An elided
+    value in a declaration nothing uses is refused at the
+    declaration's path, framed where its value was due, used or not.
+    A declaration written after a key's colon answers as one in a list
+    element does: its value at the key's path, an elided one
+    `elided_value` where it was due, and a refusal inside it framed at
+    the value. The other choices fixed the second only, or recorded
+    both.
+142. **Four problems Go reports without their file** (finding 49).
+    Ruled: Go's engine gives each its file, as finding 40's fix did for
+    a refused key: an unknown variable that starts a path, an unbound
+    hole, an alias below the top level and an argument of `export`. Go's
+    CLI then frames them as TypeScript's does, and both servers place
+    them at the include. The other choice kept them as a limitation of
+    the Go server.
+143. **A crash and two differences between the engines** (findings 54
+    to 56). Ruled: fix TypeScript's crash on a value include of a file
+    holding `foo = 1`; an include of a value that is not a map, merged
+    into a map, which Go answered with nothing; and a list written
+    without brackets, whose spread TypeScript dropped. Each answer is
+    the one both engines agree on. The four differences of placement,
+    findings 50 to 53, are recorded. The other choices fixed all seven,
+    the crash alone, or none.
 
 ## Where the plan meets the decision records
 
