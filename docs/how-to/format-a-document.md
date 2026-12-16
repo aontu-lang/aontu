@@ -7,11 +7,12 @@ order: 60
 # Format a document
 
 `aontu fmt` writes a document in one agreed form, in the tradition of
-`gofmt`: two-space indentation, no commas between entries, braces only
-where the language needs them, and a map that does not fit on one line
-written as one statement per entry with its key repeated. What comes
-back is the same document, with the same canon-hash, and formatting it
-again changes nothing. The form itself is in the language reference,
+`gofmt`: two-space indentation, a comma between entries only where the
+language needs one, braces only where it needs them, and a map that does
+not fit on one line written as one statement per entry with its key
+repeated. What comes back is the same document, with the same
+canon-hash, and formatting it again changes nothing. The form itself is
+in the language reference,
 [The formatted form](../reference-language.md#the-formatted-form).
 
 Write this as `catalog.aontu`, in whatever shape it arrived:
@@ -171,6 +172,13 @@ A document that does not parse is not formatted: the verb prints the
 syntax error as every other verb does and exits 4, and the file is left
 as it was. A document with a conflict in it is formatted, because it
 parses; the conflict is the evaluator's business.
+
+The formatter has its own
+[depth budget](../trust.md#clause-2-termination): it reads at most 1000
+levels of nesting. It refuses a deeper document as `max_depth` and
+exits 4. The formatter counts a parenthesis as a level, and the engine
+does not. A value inside 1000 parentheses therefore evaluates, but
+`aontu fmt` refuses it.
 
 The formatter never reorders a key, an element, an include or an alias
 declaration; never renames a key; never changes a number, a string's

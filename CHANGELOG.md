@@ -8,6 +8,38 @@ each change affects.
 
 ## Unreleased
 
+### `aontu fmt` writes the same document for lists, elisions, declarations and long chains
+
+By ruling 147 of the language refinement plan, in both ports. A list
+without brackets keeps its spread at the top of a document and in
+parentheses: `1, &: string` is written as `1,` above `&: string`, and
+`a: (1, 2, &: number)` as it stands, where both were refused as
+`format_check`, and a map that is an element of a list at the top keeps
+its braces, so `{a:1}` above `{b:2}` is written as `{ a:1 }` above
+`{ b:2 }` rather than refused. A value that ends wanting an operand
+keeps a comma on its line when an entry follows it, so `a:, d: 4`,
+`%t =, d: 4` and `x: [%t =, 2]`, which were refused as `format_check`,
+are written with the comma where the entry after it would otherwise
+complete the value. A map whose only entry is an alias declaration keeps
+its braces, `z: { %m = 1 }`, as a one-key map in a list does before an
+element that opens with `(` or `.`, where both were refused as
+`format_check`, and a statement too wide for its line whose map holds a
+shorthand name or an export is written as a block, where both ports
+crashed. TypeScript formats a flat chain of 1,300 members with `&` or
+`|`, where it crashed with an uncaught `RangeError`, and both ports read
+a written `&` chain without re-flattening it at every `&`, so
+formatting or evaluating such a chain takes a few seconds where it took
+up to half a minute. The how-to and the trust contract say that the
+formatter counts a parenthesis as a level of its depth budget, so a
+value inside 1000 parentheses evaluates and is refused by `aontu fmt`
+as `max_depth`. Rows: `fmt-root-list-*`, `fmt-root-map*`,
+`fmt-parens-spread*`, `fmt-elided-*`, `fmt-*-elided-*`,
+`fmt-parens-operand-takes-the-comma`, `fmt-declaration-*`,
+`fmt-element-before-*` and `fmt-repeat-not-*` of `test/spec/fmt.tsv`,
+with twin tests for the chain. The stored row
+`fmt-refuse-multi-document` moves from `error:format_check` to the
+formatted text, as `fmt-root-maps-keep-braces`.
+
 ### Includes of a value that is no map, and lists without brackets, answer alike
 
 By ruling 143 of the language refinement plan, in both ports. A list
