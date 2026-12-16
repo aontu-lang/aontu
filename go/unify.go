@@ -723,7 +723,7 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 	rankSettled(ctx, res, map[Val]bool{})
 
 	// A path in a match result not taken names something in the settled tree (ruling 107), and so does
-	// one that waits on a match the schema leaves to the data, or stands in it (ruling 124).
+	// one that waits on a match the schema leaves to the data, or stands in it (ruling 124), or on a `+` (ruling 147).
 	if nil != ctx.untaken && DONE != res.Dc() {
 		heldToMatch(ctx, res)
 	}
@@ -733,7 +733,7 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 	}
 	sort.Strings(held)
 	for _, k := range held {
-		if u := ctx.untaken[k]; nil == u.to || namesNothing(res, u.to, ctx, nil) {
+		if u := ctx.untaken[k]; nil == u.to || namesNothing(res, u.to, ctx, nil, false) {
 			makeNilErr(ctx, "no_path", u.ref, nil)
 		}
 	}
