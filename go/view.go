@@ -964,6 +964,43 @@ func viewReadings(node Val, parts []string) []Val {
 	}
 }
 
+// viewAnchor is a place an option names, through a default and through the arms that hold it alike (ruling 151).
+func viewAnchor(root Val, at string) Val {
+	got := viewHeldAt(root, queryPathParts(at))
+	if 0 == len(got) {
+		return nil
+	}
+	for _, v := range got[1:] {
+		if v.Canon() != got[0].Canon() {
+			return nil
+		}
+	}
+	return got[0]
+}
+
+// viewHeldAt counts every arm that holds the place, however deep its choice nests.
+func viewHeldAt(node Val, parts []string) []Val {
+	if 0 == len(parts) {
+		return []Val{node}
+	}
+	switch n := throughResidue(node).(type) {
+	case *PrefVal:
+		return viewHeldAt(n.peg, parts)
+	case *DisjunctVal:
+		var got []Val
+		for _, arm := range pickedArms(n.peg) {
+			got = append(got, viewHeldAt(arm, parts)...)
+		}
+		return got
+	default:
+		next := anchorParts(n, parts[:1])
+		if nil == next {
+			return nil
+		}
+		return viewHeldAt(next, parts[1:])
+	}
+}
+
 // viewFieldAt is the value every reading of a path holds, and none where they differ.
 func viewFieldAt(root Val, at string) Val {
 	var first Val
@@ -2046,7 +2083,7 @@ func (a *Aontu) viewDocFailure(d viewPosetDoc, at string) []VetFinding {
 	if nil != errs {
 		return errs
 	}
-	if "" != at && nil == anchorAt(root, at) {
+	if "" != at && nil == viewAnchor(root, at) {
 		return []VetFinding{viewFinding("no_path", "reference", at,
 			d.label+" has no value at "+at+".", "")}
 	}
@@ -2216,7 +2253,7 @@ func (a *Aontu) drawLoaded(root Val, ctx *Ctx, prov *Provenance,
 		if "sequence" == kind {
 			// The steps are generated alone: a model whose schema half is
 			// not concrete can still list its sequences.
-			steps := anchorAt(root, options.Steps)
+			steps := viewAnchor(root, options.Steps)
 			if nil == steps {
 				return "", []VetFinding{viewFinding("no_path", "reference", options.Steps,
 					"The path "+options.Steps+" names nothing in this document.", "")}

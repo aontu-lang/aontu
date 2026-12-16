@@ -413,7 +413,7 @@ func drawLattice(root Val, at, as, style string, max int,
 	if "" == at {
 		at = "$"
 	}
-	anchor := anchorAt(root, at)
+	anchor := viewAnchor(root, at)
 	if nil == anchor {
 		// The same code and the same sentence `get` answers with, for
 		// the same question.
