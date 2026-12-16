@@ -3051,6 +3051,58 @@ The definition's side follows, from the engines' account of what it
 must model. The handover lists the other choices settled in the
 building.
 
+Progress on 2026-12-16, ST2's definition. Built: decisions 152 and 153
+of the definition's design note. `spec/Aontu/Calendar.lean` holds the
+arithmetic beneath dates and durations, the proleptic Gregorian
+calendar from year 0 and its 400-year cycle, and
+`spec/Aontu/ScalarTypes.lean` holds the four types as instances of the
+one structure. The order of durations is proved as ruling 133 states
+it, from every start, with `order` a total preorder extending the
+pointwise order and a bound's admission monotone in it. The kernel
+can't evaluate the placement of two durations whose months differ, so
+the compiled oracle computes it, and decision 153 lists what is stated
+rather than proved, and why. 920 generated rows across the `def-*`
+fragments, which both engines answer as the definition does.
+
+Progress on 2026-12-16, ST4 and ST6. `uuid`, `uri`, `ipv4`, `ipv6`
+and `email` are built in both engines, entries of the registry beside
+the others. A uuid is written in lower case with its hyphens; an ipv4
+refuses a leading zero; an ipv6 is written as RFC 5952 writes it; a
+uri is RFC 3986's absolute URI, with the normalisation of ruling 137;
+an email is RFC 5321's mailbox, its domain in lower case. A uuid
+orders by its 128 bits, an address by its number, and a uri and an
+email by their text, by ruling 135. ST6 came with them, since ST4
+makes `uri` and `email` kinds: a kind written where a call takes a
+name is refused as `name_kind`, a new code, and the name is written
+in quotes, `esc(s, "uri")`. Both language servers offer the quotes as
+a quick fix, and `aontu upgrade` keeps a bare kind in a file of an
+older version. Rows in `test/spec/uuid.tsv`, `uri.tsv`, `ipv4.tsv`,
+`ipv6.tsv`, `email.tsv` and `name-kind.tsv`, 788 in all; five stored
+rows moved from `invalid-arg` or `func_arg` to `name_kind`. Building
+it found TypeScript reading a scalar value as text in five places
+where Go reads only a string, and Go reading a type keyword in
+grouping parentheses as a call; both are aligned. The definition's
+side is being built.
+
+Progress on 2026-12-16, ST5. `bytes` is built in both engines.
+`bytes(s)` reads padded base64, and `bytes(s, name)` reads base64url or
+hex, by the grammars `decode` reads; the value is the byte sequence,
+written as padded base64, so three spellings are one value. `len`
+counts its bytes, the one string constraint that reads it; the order
+is byte by byte; `encode` writes it in any of the three; and `+` and
+`join` read it as its text, by ruling 136. The JSON Schema export
+writes it as a string with its `contentEncoding`. Rows in
+`test/spec/bytes.tsv`, 222. Building it found Go's subsumption
+measuring a scalar type's text for `len`, since ST1, now fixed. The
+include of BT3 is being built, and the definition's side.
+
+Progress on 2026-12-16, ST7. The reference states once, before the
+types, the convention every scalar type follows, under one heading
+that names all eleven. A how-to,
+`docs/how-to/use-dates-times-and-durations.md`, shows the calendar
+types at work, and the guide for CUE users maps CUE's `time` package
+to them, with rows `cue-t1` to `cue-t7` of `test/spec/cue.tsv`.
+
 ### Questions for the ruling on part 10
 
 30. **Bytes.** Ruled 2026-11-21: a type, as #886 asks, which changes
@@ -3822,6 +3874,29 @@ settled are listed in the handover.
     `uri("http://example.com/~user")`. No rule of a scheme's own, so a
     default port stays. The other choices kept the text as written, or
     added each scheme's own rules from a table of schemes.
+
+## The rulings on BT3 and on ruling 127's findings
+
+Put to the maintainer on 2026-12-16, from BT3's question of what a
+package carries and from findings 38 to 45 of the handover, and ruled
+the same day in one question dialog.
+
+138. **What a package carries for an include read by an option**
+    (BT3). Ruled: a package's declaration lists the extensions its own
+    includes read as text and as bytes. Its archive admits files of
+    exactly those extensions, and its includes read them so with no
+    flag, so a consumer passes nothing. The other choices kept such
+    files out of a package, or widened the archive by an option at
+    packing that every consumer of the package repeats.
+139. **Findings 38 to 45 of the handover.** Ruled: fix 38 to 42, 44
+    and 45 in both engines, each answer the one both engines agree on.
+    A repeated key whose value is elided, and an elided key pattern in
+    a list, are `elided_value`; Go windows a long line in an error's
+    excerpt as TypeScript does; and `docs/trust.md` names every code a
+    budget raises. Finding 43, the depth budget's trip depending on the
+    order of evaluation, is recorded in `docs/trust.md` as a known
+    limit, and the budget is unchanged. The other choices also made
+    the trip independent of that order, or left the eight as they are.
 
 ## Where the plan meets the decision records
 
