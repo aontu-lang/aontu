@@ -1,0 +1,4 @@
+# A loaded document with a key the language refuses, for rows that
+# frame the refusal here rather than at the include.
+c: 3
+x=y: 1

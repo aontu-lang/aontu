@@ -67,6 +67,11 @@ vet-data-unparseable	vet	a:integer	a: ]	{"findings":[{"class":"parse","code":"sy
 vet-data-merge-conflict	vet	a:integer	a:1\n<<<<<<< HEAD\nb:2	{"findings":[{"class":"parse","code":"merge_conflict","path":"$","pointer":"","severity":"error","sites":[{"col":1,"file":"data","len":-1,"role":"data","row":2,"src":"","value":"nil"}]}],"truncated":false,"verdict":"invalid"}
 vet-schema-unparseable	vet	a: ]	a:1	{"findings":[{"class":"parse","code":"syntax","path":"$","pointer":"","severity":"error","sites":[{"col":4,"file":"schema","len":-1,"role":"schema","row":1,"src":"","value":"nil"}]}],"truncated":false,"verdict":"error"}
 vet-schema-merge-conflict	vet	a:1\n<<<<<<< HEAD\nb:2	a:1	{"findings":[{"class":"parse","code":"merge_conflict","path":"$","pointer":"","severity":"error","sites":[{"col":1,"file":"schema","len":-1,"role":"schema","row":2,"src":"","value":"nil"}]}],"truncated":false,"verdict":"error"}
+# A schema that falls over in a document it loads is framed in THAT
+# document, at the row and column the loaded text has, whether the
+# failure is a key the parser refused or a conflict between two loads.
+vet-schema-refused-key-in-a-loaded-document	vet	a: integer\n@"__FIXTURES__/bad_key.aontu"	a: 1	{"findings":[{"class":"parse","code":"bare_punct","path":"$.x=y","pointer":"/x=y","severity":"error","sites":[{"col":2,"file":"__FIXTURES__/bad_key.aontu","len":1,"role":"schema","row":4,"src":"=","value":"nil"}]}],"truncated":false,"verdict":"error"}
+vet-schema-conflict-in-loaded-documents	vet	@"__FIXTURES__/conflict_twelve.aontu"\n@"__FIXTURES__/conflict_six.aontu"	x: 6	{"findings":[{"class":"conflict","code":"scalar_value","path":"$.x","pointer":"/x","severity":"error","sites":[{"col":4,"file":"__FIXTURES__/conflict_twelve.aontu","len":2,"role":"schema","row":1,"src":"12","value":"12"},{"col":4,"file":"__FIXTURES__/conflict_six.aontu","len":1,"role":"schema","row":1,"src":"6","value":"6"}]}],"truncated":false,"verdict":"error"}
 # --- findings ---------------------------------------------------------
 # The data site is listed first: it is the thing to fix. Roles come from
 # provenance, not from NilVal's primary/secondary heuristic, which is

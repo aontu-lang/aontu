@@ -1452,7 +1452,7 @@ func trackOrder(r *jsonic.Rule, ctx *jsonic.Context) {
 
 	kr, refused := keyRefusalOf(r.O0, r.O1, key)
 	if refused {
-		kr.url = srcURL(ctx)
+		kr.url = nestedURL(ctx)
 		krs, _ := m[keyRefusalsKey].([]keyRefusal)
 		m[keyRefusalsKey] = append(krs, kr)
 	} else if isAliasKey(r.O0, r.O1) && !isElidedNode(r.Child.Node) {
@@ -2732,7 +2732,7 @@ func asValDepth(node any, depth int) Val {
 				// at the key the source wrote.
 				if kr, bad := refused[k]; bad {
 					en := newNil(kr.why)
-					en.site.sp = kr.sp
+					en.site.sp, en.site.url = kr.sp, kr.url
 					en.setSrctext(kr.src)
 					mv.set(k, en)
 				}
@@ -2740,7 +2740,7 @@ func asValDepth(node any, depth int) Val {
 			}
 			if kr, bad := refused[k]; bad {
 				en := newNil(kr.why)
-				en.site.sp = kr.sp
+				en.site.sp, en.site.url = kr.sp, kr.url
 				en.setSrctext(kr.src)
 				if nil != kr.details {
 					en.details = kr.details
