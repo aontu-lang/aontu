@@ -15,8 +15,9 @@ in each kind of figure that takes one and `--steps`, walked maps and
 lists alone, so a place behind a choice, one the figure itself shows,
 named nothing. It now reaches the place as generation writes it, as a
 node's field reads since ruling 122: through a default, and where the
-choice prefers no arm, through the arms that hold the place alike.
-`--sets` already read so. Over `a: *{x: {title: "Worker", n: 3}} | 1`:
+choice prefers no arm, through the arms that hold the place alike, the
+arms of a choice inside an arm among them. `--sets` already read so.
+Over `a: *{x: {title: "Worker", n: 3}} | 1`:
 
 | Asked | Both engines before | Now |
 |---|---|---|
@@ -27,7 +28,7 @@ choice prefers no arm, through the arms that hold the place alike.
 
 Where the arms hold the place apart, or none holds it, or only an arm
 the default sets aside does, it's still `no_path`. `view doc` and
-`view treemap` still draw a choice as one leaf. Rows: twelve in
+`view treemap` still draw a choice as one leaf. Rows: fourteen in
 `test/spec/view.tsv`, from `doc-at-through-a-default` on.
 
 ### A name that is also a kind is written in quotes

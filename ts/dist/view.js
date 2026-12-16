@@ -1090,24 +1090,24 @@ function readings(node, parts) {
 }
 // A place an option names, through a default and through the arms that hold it alike (ruling 151).
 function viewAnchor(root, at) {
-    return choiceParts(root, (0, query_1.pathParts)(at));
+    const got = heldAt(root, (0, query_1.pathParts)(at));
+    return 0 < got.length && got.every((v) => v.canon === got[0].canon) ?
+        got[0] : undefined;
 }
-function choiceParts(node, parts) {
+// Every arm that holds the place counts, however deep its choice nests.
+function heldAt(node, parts) {
     if (0 === parts.length) {
-        return node;
+        return [node];
     }
     const n = (0, vet_1.throughResidue)(node);
     if (true === n.isPref) {
-        return choiceParts(n.peg, parts);
+        return heldAt(n.peg, parts);
     }
     if (true === n.isDisjunct) {
-        const got = (0, graph_1.picked)(n.peg).map((arm) => choiceParts(arm, parts))
-            .filter((v) => undefined !== v);
-        return 0 < got.length && got.every((v) => v.canon === got[0].canon) ?
-            got[0] : undefined;
+        return (0, graph_1.picked)(n.peg).flatMap((arm) => heldAt(arm, parts));
     }
     const next = (0, vet_1.anchorParts)(n, parts.slice(0, 1));
-    return undefined === next ? undefined : choiceParts(next, parts.slice(1));
+    return undefined === next ? [] : heldAt(next, parts.slice(1));
 }
 // The value every reading of a path holds, and none where they differ.
 function fieldAt(root, at) {

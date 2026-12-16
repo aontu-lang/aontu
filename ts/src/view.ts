@@ -1602,26 +1602,26 @@ function readings(node: any, parts: string[]): any[] {
 
 // A place an option names, through a default and through the arms that hold it alike (ruling 151).
 function viewAnchor(root: any, at: string): any {
-  return choiceParts(root, pathParts(at))
+  const got = heldAt(root, pathParts(at))
+  return 0 < got.length && got.every((v: any) => v.canon === got[0].canon) ?
+    got[0] : undefined
 }
 
 
-function choiceParts(node: any, parts: string[]): any {
+// Every arm that holds the place counts, however deep its choice nests.
+function heldAt(node: any, parts: string[]): any[] {
   if (0 === parts.length) {
-    return node
+    return [node]
   }
   const n = throughResidue(node)
   if (true === n.isPref) {
-    return choiceParts(n.peg, parts)
+    return heldAt(n.peg, parts)
   }
   if (true === n.isDisjunct) {
-    const got = picked(n.peg).map((arm: any) => choiceParts(arm, parts))
-      .filter((v: any) => undefined !== v)
-    return 0 < got.length && got.every((v: any) => v.canon === got[0].canon) ?
-      got[0] : undefined
+    return picked(n.peg).flatMap((arm: any) => heldAt(arm, parts))
   }
   const next = anchorParts(n, parts.slice(0, 1))
-  return undefined === next ? undefined : choiceParts(next, parts.slice(1))
+  return undefined === next ? [] : heldAt(next, parts.slice(1))
 }
 
 

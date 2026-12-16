@@ -1606,7 +1606,8 @@ the name over it and for each message that spans it.
 - **A place behind a choice** is one an option that names a place
   (`--at`, `--steps`, `--sets`) reaches as generation writes it:
   through a default, and where the choice prefers no arm, through the
-  arms that hold the place alike. Over `a: *{x: {title: "Worker"}} | 1`,
+  arms that hold the place alike, the arms of a choice inside an arm
+  among them. Over `a: *{x: {title: "Worker"}} | 1`,
   `view doc --at '$.a.x'` draws `x`. Where the arms hold the place
   apart, or none holds it, or only an arm the default sets aside does,
   the path names nothing (`no_path`). `view doc --at` at the choice

@@ -5170,10 +5170,10 @@ until the phase that encodes it lands.
    engines: `viewAnchor` in `ts/src/view.ts` and `go/view.go` walks a
    place an option names as `readings` reads a field, through a default
    and through the arms of a choice that prefers none, taking the place
-   where every arm that holds it holds it alike. `--at` and `--steps`
-   read so in every kind that takes them, as `--sets` already did. The
-   rows from `doc-at-through-a-default` on of `test/spec/view.tsv` hold
-   it.
+   where every arm that holds it holds it alike, the arms of a choice
+   inside an arm among them. `--at` and `--steps` read so in every kind
+   that takes them, as `--sets` already did. The rows from
+   `doc-at-through-a-default` on of `test/spec/view.tsv` hold it.
 
 152. **The scalar types `date`, `time`, `datetime` and `duration`.**
    Raised by ST2 of the language refinement plan's part 10

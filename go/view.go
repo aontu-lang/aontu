@@ -966,36 +966,38 @@ func viewReadings(node Val, parts []string) []Val {
 
 // viewAnchor is a place an option names, through a default and through the arms that hold it alike (ruling 151).
 func viewAnchor(root Val, at string) Val {
-	return viewChoiceParts(root, queryPathParts(at))
+	got := viewHeldAt(root, queryPathParts(at))
+	if 0 == len(got) {
+		return nil
+	}
+	for _, v := range got[1:] {
+		if v.Canon() != got[0].Canon() {
+			return nil
+		}
+	}
+	return got[0]
 }
 
-func viewChoiceParts(node Val, parts []string) Val {
+// viewHeldAt counts every arm that holds the place, however deep its choice nests.
+func viewHeldAt(node Val, parts []string) []Val {
 	if 0 == len(parts) {
-		return node
+		return []Val{node}
 	}
 	switch n := throughResidue(node).(type) {
 	case *PrefVal:
-		return viewChoiceParts(n.peg, parts)
+		return viewHeldAt(n.peg, parts)
 	case *DisjunctVal:
-		var first Val
+		var got []Val
 		for _, arm := range pickedArms(n.peg) {
-			v := viewChoiceParts(arm, parts)
-			if nil == v {
-				continue
-			}
-			if nil == first {
-				first = v
-			} else if v.Canon() != first.Canon() {
-				return nil
-			}
+			got = append(got, viewHeldAt(arm, parts)...)
 		}
-		return first
+		return got
 	default:
 		next := anchorParts(n, parts[:1])
 		if nil == next {
 			return nil
 		}
-		return viewChoiceParts(next, parts[1:])
+		return viewHeldAt(next, parts[1:])
 	}
 }
 
