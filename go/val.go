@@ -707,7 +707,7 @@ func (n *NilVal) Message() string {
 	b.WriteString("Cannot ")
 	b.WriteString(n.attemptName())
 	b.WriteString(" value")
-	if n.primary != nil {
+	if n.primary != nil && n.primary != Val(n) {
 		b.WriteString(": ")
 		b.WriteString(n.primary.Canon())
 		if n.secondary != nil {

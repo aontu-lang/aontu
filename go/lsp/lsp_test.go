@@ -84,6 +84,19 @@ func TestDiagnosticsNameTheAttempt(t *testing.T) {
 	}
 }
 
+// Twin: ts/test/lsp.test.ts elision-names-no-value. An elision raised
+// where a declaration writes it says what one found in the tree says:
+// it has no value to name.
+func TestDiagnosticsElisionNamesNoValue(t *testing.T) {
+	for _, src := range []string{"%t =, k: 1", "x:, k: 1"} {
+		d := Diagnostics(src)
+		if 1 != len(d) || "elided_value" != d[0].Code ||
+			"Cannot resolve value" != strings.Split(d[0].Message, "\n")[0] {
+			t.Errorf("%q: want one elided_value diagnostic with no value named, got %+v", src, d)
+		}
+	}
+}
+
 // Twin: ts/test/lsp.test.ts alias-budget-is-a-diagnostic. The editor
 // checks on each keystroke, so a ladder too big to expand is turned
 // away here too; evaluating it instead takes tens of seconds.
@@ -119,7 +132,7 @@ func TestDiagnosticsApplyTheTrustBudgets(t *testing.T) {
 		want   string
 	}{
 		{"a1:$.a2 a2:$.a3 a3:$.a4 a4:1", aontu.TrustBudget{Passes: 1},
-			"[{\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":0,\"character\":1}},\"severity\":1,\"code\":\"budget_passes\",\"source\":\"aontu\",\"message\":\"Cannot resolve value: nil\\nThe evaluation budget of 1 fixpoint passes was spent before\\nthe model converged; still refining: $.a1 $.a2.\\nThis is the evaluator giving up, not a contradiction in the model:\\nraising the budget helps only a model that is still converging --\\na genuine cycle never converges at any budget.\"}]"},
+			"[{\"range\":{\"start\":{\"line\":0,\"character\":0},\"end\":{\"line\":0,\"character\":1}},\"severity\":1,\"code\":\"budget_passes\",\"source\":\"aontu\",\"message\":\"Cannot resolve value\\nThe evaluation budget of 1 fixpoint passes was spent before\\nthe model converged; still refining: $.a1 $.a2.\\nThis is the evaluator giving up, not a contradiction in the model:\\nraising the budget helps only a model that is still converging --\\na genuine cycle never converges at any budget.\"}]"},
 		{"a: nof(1, 1, 2, 3) & 2", aontu.TrustBudget{Trials: 2},
 			"[{\"range\":{\"start\":{\"line\":0,\"character\":21},\"end\":{\"line\":0,\"character\":22}},\"severity\":1,\"code\":\"trial_budget\",\"source\":\"aontu\",\"message\":\"Cannot unify value: 2 with value: nof(1,1,2,3)\\nThe admission trials of this evaluation reached their budget of\\n2. Each nof(), when() and contains() tries its trial schemas\\nagainst a settled value, once for each position, schema and value,\\nand a document that needs more trials is refused rather than\\nevaluated without bound. Restructure the trial schemas, or raise\\ntrust.budget.trials (docs/trust.md).\"}]"},
 		{"a:{b:{c:{d:{e:1}}}}", aontu.TrustBudget{Depth: 3},
