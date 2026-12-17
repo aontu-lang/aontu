@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -171,9 +172,10 @@ type pkgEval struct {
 // PkgOptions mirrors PkgToolOptions in ts/src/pkg.ts. A nil Trust is
 // the default `system` capability.
 type PkgOptions struct {
-	Cache   string
-	Trust   *TrustOptions
-	TextExt []string
+	Cache    string
+	Trust    *TrustOptions
+	TextExt  []string
+	BytesExt []string
 }
 
 func (o *PkgOptions) cache() string {
@@ -189,6 +191,7 @@ func evalPkg(src, path string, opts *PkgOptions) pkgEval {
 	if nil != opts {
 		a.Trust = opts.Trust
 		a.TextExt = opts.TextExt
+		a.BytesExt = opts.BytesExt
 		a.ModCache = opts.Cache
 	}
 	v, err := a.Unify(src)
@@ -247,7 +250,7 @@ func usableKey(key string) bool {
 		return true
 	}
 	ext := localFileExt(key)
-	return "" == validateModulePath(key) && ("" == ext || "" == includeFormat(ext, nil))
+	return "" == validateModulePath(key) && ("" == ext || "" == includeFormat(ext, PackageReads{}))
 }
 
 // pkgStoreDir is the directory a package is in, in the local stores:
@@ -372,6 +375,8 @@ type PackageSelf struct {
 	Publish string
 	Moved   string
 	Retract []string
+	// Reads is what its own includes read as text and as bytes.
+	Reads PackageReads
 }
 
 func packageSelf(dir string, opts *PkgOptions) PackageSelf {
@@ -407,6 +412,7 @@ func packageSelf(dir string, opts *PkgOptions) PackageSelf {
 			}
 		}
 	}
+	self.Reads = packageReads(gen["pkg"], "pkg.")
 	return self
 }
 
@@ -421,7 +427,19 @@ var archiveAdmittedExt = map[string]bool{
 
 var archiveNamed = map[string]bool{"LICENSE": true, "NOTICE": true}
 
-func ArchiveAdmits(rel string) bool {
+// archiveExts is the extensions a package's declaration adds to what
+// its archive admits.
+func archiveExts(reads PackageReads) []string {
+	out := []string{}
+	for _, e := range append(slices.Clone(reads.Text), reads.Bytes...) {
+		if widens(e) {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+func ArchiveAdmits(rel string, also ...string) bool {
 	elems := strings.Split(rel, "/")
 	for _, e := range elems {
 		if strings.HasPrefix(e, ".") {
@@ -436,7 +454,8 @@ func ArchiveAdmits(rel string) bool {
 	if dot < 1 {
 		return false
 	}
-	return archiveAdmittedExt[strings.ToLower(name[dot+1:])]
+	ext := strings.ToLower(name[dot+1:])
+	return archiveAdmittedExt[ext] || slices.Contains(also, ext)
 }
 
 type ArchiveFile struct {
@@ -456,7 +475,7 @@ type Archive struct {
 	Forbidden []string
 }
 
-func walkTree(dir, prefix string, out *[]ZipEntry, forbidden *[]string) {
+func walkTree(dir, prefix string, out *[]ZipEntry, forbidden *[]string, also []string) {
 	entries, err := os.ReadDir(dir)
 	if nil != err { //coverage:ignore the caller stat'd this directory
 		return
@@ -485,10 +504,10 @@ func walkTree(dir, prefix string, out *[]ZipEntry, forbidden *[]string) {
 				*forbidden = append(*forbidden, rel+"/")
 				continue
 			}
-			walkTree(full, rel, out, forbidden)
+			walkTree(full, rel, out, forbidden, also)
 			continue
 		}
-		if !st.Mode().IsRegular() || 0 != st.Mode().Perm()&0o111 || !ArchiveAdmits(rel) {
+		if !st.Mode().IsRegular() || 0 != st.Mode().Perm()&0o111 || !ArchiveAdmits(rel, also...) {
 			*forbidden = append(*forbidden, rel)
 			continue
 		}
@@ -502,10 +521,10 @@ func walkTree(dir, prefix string, out *[]ZipEntry, forbidden *[]string) {
 
 // ArchiveOf is the canonical archive of a tree, and every file's own
 // digest.
-func ArchiveOf(dir string) Archive {
+func ArchiveOf(dir string, also ...string) Archive {
 	entries := []ZipEntry{}
 	forbidden := []string{}
-	walkTree(dir, "", &entries, &forbidden)
+	walkTree(dir, "", &entries, &forbidden, also)
 	zip := ZipCanonical(entries)
 	files := make([]ArchiveFile, 0, len(entries))
 	for _, e := range entries {
@@ -541,7 +560,8 @@ func storedManifestOf(dir string) *storedManifest {
 
 // pinTree is the lock entry a store tree yields for a key.
 func pinTree(key, dir, v, pkg string, opts *PkgOptions) (entry LockEntry, unevaluable bool, forbidden []string) {
-	main := filepath.Join(dir, packageSelf(dir, opts).Main)
+	self := packageSelf(dir, opts)
+	main := filepath.Join(dir, self.Main)
 	hash := ""
 	if data, err := os.ReadFile(main); nil == err {
 		got := evalPkg(toValidSource(string(data)), main, opts)
@@ -550,7 +570,7 @@ func pinTree(key, dir, v, pkg string, opts *PkgOptions) (entry LockEntry, uneval
 		}
 		hash = got.hash
 	}
-	archive := ArchiveOf(dir)
+	archive := ArchiveOf(dir, archiveExts(self.Reads)...)
 	entry = LockEntry{Key: key, V: v, Canon: hash, Archive: archive.Digest, Pkg: pkg}
 	if m := storedManifestOf(dir); nil != m {
 		entry.Manifest = m.digest
@@ -719,7 +739,8 @@ func PkgVerify(root string, opts *PkgOptions) PkgVerifyReport {
 			missing = append(missing, key)
 			continue
 		}
-		main := filepath.Join(dir, packageSelf(dir, opts).Main)
+		self := packageSelf(dir, opts)
+		main := filepath.Join(dir, self.Main)
 		data, err := os.ReadFile(main)
 		if nil != err {
 			missing = append(missing, key)
@@ -730,7 +751,7 @@ func PkgVerify(root string, opts *PkgOptions) PkgVerifyReport {
 		// manifest's file list first, on fixed-size reads, then the one
 		// evaluation.
 		before := len(mismatched)
-		archive := ArchiveOf(dir)
+		archive := ArchiveOf(dir, archiveExts(self.Reads)...)
 		for _, f := range archive.Forbidden {
 			mismatched = append(mismatched, PkgMismatch{Key: key, Pin: "archive", Want: entry.Archive, Got: "forbidden: " + f})
 		}
@@ -1031,15 +1052,17 @@ type ManifestArchive struct {
 // specification), less what the act of publishing supplies: the time,
 // and the publisher the token names.
 type PkgManifest struct {
-	Archive ManifestArchive       `json:"archive"`
-	Deps    map[string]Dependency `json:"deps"`
-	Modules []ManifestModule      `json:"modules"`
-	Moved   string                `json:"moved,omitempty"`
-	Package string                `json:"package"`
-	Publish string                `json:"publish"`
-	Retract []string              `json:"retract,omitempty"`
-	Schema  string                `json:"schema"`
-	Version string                `json:"version"`
+	Archive  ManifestArchive       `json:"archive"`
+	BytesExt []string              `json:"bytes_ext,omitempty"`
+	Deps     map[string]Dependency `json:"deps"`
+	Modules  []ManifestModule      `json:"modules"`
+	Moved    string                `json:"moved,omitempty"`
+	Package  string                `json:"package"`
+	Publish  string                `json:"publish"`
+	Retract  []string              `json:"retract,omitempty"`
+	Schema   string                `json:"schema"`
+	TextExt  []string              `json:"text_ext,omitempty"`
+	Version  string                `json:"version"`
 }
 
 type PkgManifestReport struct {
@@ -1074,6 +1097,9 @@ func PkgManifestOf(root, against string, opts *PkgOptions) PkgManifestReport {
 	if nil != err || "" != RelPathError(self.Main) {
 		missing = append(missing, self.Main)
 	}
+	if "" != self.Reads.Refused {
+		missing = append(missing, self.Reads.Refused)
+	}
 
 	refused := func(why, forbidden []string) PkgManifestReport {
 		sort.Strings(why)
@@ -1093,7 +1119,7 @@ func PkgManifestOf(root, against string, opts *PkgOptions) PkgManifestReport {
 		return refused([]string{self.Main}, []string{})
 	}
 
-	archive := ArchiveOf(root)
+	archive := ArchiveOf(root, archiveExts(self.Reads)...)
 	if 0 < len(archive.Forbidden) {
 		return refused([]string{}, archive.Forbidden)
 	}
@@ -1111,9 +1137,11 @@ func PkgManifestOf(root, against string, opts *PkgOptions) PkgManifestReport {
 			Archive: ManifestArchive{
 				Format: "zip", Digest: archive.Digest, Size: archive.Size, Files: archive.Files,
 			},
-			Modules: []ManifestModule{{Path: self.Path, Main: self.Main, Canon: got.hash}},
-			Deps:    declaredDeps(filepath.Join(root, pkgFile), opts),
-			Moved:   self.Moved,
+			Modules:  []ManifestModule{{Path: self.Path, Main: self.Main, Canon: got.hash}},
+			Deps:     declaredDeps(filepath.Join(root, pkgFile), opts),
+			Moved:    self.Moved,
+			TextExt:  self.Reads.Text,
+			BytesExt: self.Reads.Bytes,
 		},
 		Missing:   []string{},
 		Forbidden: []string{},

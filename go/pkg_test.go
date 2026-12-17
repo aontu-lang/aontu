@@ -167,6 +167,54 @@ func TestArchiveAllowlistIsEnumerated(t *testing.T) {
 	}
 }
 
+// A package's declaration widens its own archive by exactly the
+// extensions its includes read, and the other refusals stand.
+func TestArchiveAdmitsADeclaredExtensionAndNothingElse(t *testing.T) {
+	also := archiveExts(PackageReads{Text: []string{"sql", "txt"}, Bytes: []string{"png", "js", "aon"}})
+	if "[sql png]" != fmt.Sprint(also) {
+		t.Fatalf("also %v", also)
+	}
+	for _, ok := range []string{"q.sql", "x/logo.PNG", "a.aontu", "i.txt"} {
+		if !ArchiveAdmits(ok, also...) {
+			t.Fatalf("%s refused", ok)
+		}
+	}
+	for _, bad := range []string{"e.wasm", "b.js", "old.aon", ".logo.png", "x/.q.sql", "run.sh"} {
+		if ArchiveAdmits(bad, also...) {
+			t.Fatalf("%s admitted", bad)
+		}
+	}
+
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "logo.png"), "PNG")
+	write(t, filepath.Join(dir, "q.sql"), "select 1;\n")
+	write(t, filepath.Join(dir, "e.wasm"), "wasm")
+	write(t, filepath.Join(dir, "exec.png"), "PNG")
+	if err := os.Chmod(filepath.Join(dir, "exec.png"), 0o755); nil != err {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(dir, "logo.png"), filepath.Join(dir, "link.png")); nil != err {
+		t.Fatal(err)
+	}
+	wantFiles, wantForbidden := "[logo.png q.sql]", "[e.wasm exec.png link.png]"
+	wantBare := "[e.wasm exec.png link.png logo.png q.sql]"
+	if "windows" == runtime.GOOS {
+		wantFiles, wantForbidden = "[exec.png logo.png q.sql]", "[e.wasm link.png]"
+		wantBare = "[e.wasm link.png logo.png q.sql]"
+	}
+	a := ArchiveOf(dir, also...)
+	paths := []string{}
+	for _, f := range a.Files {
+		paths = append(paths, f.Path)
+	}
+	if fmt.Sprint(paths) != wantFiles || fmt.Sprint(a.Forbidden) != wantForbidden {
+		t.Fatalf("files %v forbidden %v", paths, a.Forbidden)
+	}
+	if got := fmt.Sprint(ArchiveOf(dir).Forbidden); wantBare != got {
+		t.Fatalf("undeclared %v", got)
+	}
+}
+
 func TestArchiveOfSkipsMetaAndNamesTheForbidden(t *testing.T) {
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "pkg.aontu"), "pkg: {path: \"corp.example/x\"}\n")
@@ -624,6 +672,63 @@ func TestPkgManifestNeedsAVersionAndAnEntry(t *testing.T) {
 	bare := PkgManifestOf(t.TempDir(), "", nil)
 	if "error" != bare.Verdict || 3 != len(bare.Missing) {
 		t.Fatalf("verdict %q missing %v", bare.Verdict, bare.Missing)
+	}
+}
+
+// The lists reach the manifest, and the module's pin is the one its
+// value has with each include written out as the call.
+func TestPkgManifestCarriesTheDeclaredExtensions(t *testing.T) {
+	declares := func(lists string) string {
+		dir := pkgPublishable(t, "1.1.0", "logo: @\"./logo.png\"\nq: @\"./q.sql\"\n")
+		write(t, filepath.Join(dir, "pkg.aontu"),
+			"pkg: {path: \"corp.example/schemas/service\", version: \"1.1.0\","+
+				" main: \"service.aontu\""+lists+"}\npublish: public\n")
+		write(t, filepath.Join(dir, "logo.png"), "PNG")
+		write(t, filepath.Join(dir, "q.sql"), "select 1;\n")
+		return dir
+	}
+	r := PkgManifestOf(declares(`, text_ext: ["sql"], bytes_ext: [".PNG"]`), "", nil)
+	if "ok" != r.Verdict || nil == r.Manifest {
+		t.Fatalf("verdict %q missing %v forbidden %v", r.Verdict, r.Missing, r.Forbidden)
+	}
+	m := r.Manifest
+	if "[sql]" != fmt.Sprint(m.TextExt) || "[png]" != fmt.Sprint(m.BytesExt) {
+		t.Fatalf("lists %v %v", m.TextExt, m.BytesExt)
+	}
+	paths := []string{}
+	for _, f := range m.Archive.Files {
+		paths = append(paths, f.Path)
+	}
+	if "[logo.png pkg.aontu q.sql service.aontu]" != fmt.Sprint(paths) {
+		t.Fatalf("files %v", paths)
+	}
+	v, _ := New().Unify("logo: bytes(\"UE5H\")\nq: \"select 1;\\n\"")
+	if CanonHash(v) != m.Modules[0].Canon {
+		t.Fatalf("module pin %s", m.Modules[0].Canon)
+	}
+	text := ManifestText(m, nil, nil)
+	if !strings.Contains(text, `"bytes_ext":["png"]`) || !strings.Contains(text, `"text_ext":["sql"]`) {
+		t.Fatalf("manifest text %s", text)
+	}
+
+	// A package with no lists sends none.
+	plain := PkgManifestOf(pkgPublishable(t, "1.1.0", modSource), "", nil).Manifest
+	if 0 != len(plain.TextExt) || 0 != len(plain.BytesExt) ||
+		strings.Contains(ManifestText(plain, nil, nil), "_ext") {
+		t.Fatalf("plain lists %v %v", plain.TextExt, plain.BytesExt)
+	}
+
+	// Lists that cannot be read mint nothing.
+	for lists, why := range map[string]string{
+		`, text_ext: ["md"], bytes_ext: ["md"]`: "pkg.bytes_ext (md is in pkg.text_ext too)",
+		`, bytes_ext: "png"`:                    "pkg.bytes_ext (not a list of extensions)",
+		`, bytes_ext: [1]`:                      "pkg.bytes_ext (not a list of extensions)",
+		`, text_ext: ["a b"]`:                   "pkg.text_ext (not a list of extensions)",
+	} {
+		bad := PkgManifestOf(declares(lists), "", nil)
+		if "error" != bad.Verdict || "["+why+"]" != fmt.Sprint(bad.Missing) {
+			t.Fatalf("%s: %q %v", lists, bad.Verdict, bad.Missing)
+		}
 	}
 }
 

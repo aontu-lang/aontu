@@ -1,0 +1,9 @@
+# A package whose own includes read .bin files as bytes and .md files
+# as text, with no flag.
+pkg: {
+  path: "corp.example/bytes"
+  version: "1.0.0"
+  main: "main.aontu"
+  text_ext: ["md"]
+  bytes_ext: [".BIN"]
+}

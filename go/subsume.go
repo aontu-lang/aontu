@@ -27,9 +27,10 @@ type SubsumeOptions struct {
 	// docs/trust.md). Nil means today's default.
 	Trust *TrustOptions
 
-	// TextExt is the extensions additionally read as text (the CLI's
-	// --text-ext), the other half of what an include may read.
-	TextExt []string
+	// TextExt and BytesExt are what an include additionally reads as
+	// text and as bytes: the CLI's --text-ext and --bytes-ext.
+	TextExt  []string
+	BytesExt []string
 
 	// HostVars are the bindings of the CLI's --var and --var-text.
 	HostVars map[string]HostVar
@@ -1272,12 +1273,12 @@ func subsumeDefaultsWalk(st *subState, path []string, g0, s0 Val,
 }
 
 func PolicyCompat(src, path string) string {
-	return PolicyCompatTrust(src, path, nil, nil, nil)
+	return PolicyCompatTrust(src, path, nil, nil, nil, nil)
 }
 
-func PolicyCompatTrust(src, path string, trust *TrustOptions, textExt []string,
+func PolicyCompatTrust(src, path string, trust *TrustOptions, textExt, bytesExt []string,
 	hostVars map[string]HostVar) string {
-	a := aontuForPathTrust(path, trust, textExt, hostVars, false)
+	a := aontuForPathTrust(path, trust, textExt, bytesExt, hostVars, false)
 	v, err := a.Unify(src)
 	if err != nil || nil == v || v.Nil() {
 		return ""
@@ -1350,7 +1351,7 @@ func Subsume(generalSrc, specificSrc string, opts *SubsumeOptions) SubsumeReport
 	broken := SubsumeReport{Verdict: SubsumeError, Findings: []VetFinding{}}
 
 	load := func(src, path string) Val {
-		a := aontuForPathTrust(path, options.Trust, options.TextExt,
+		a := aontuForPathTrust(path, options.Trust, options.TextExt, options.BytesExt,
 			options.HostVars, options.ReadByExtension)
 		v, err := a.Unify(src)
 		if err != nil || nil == v || v.Nil() {

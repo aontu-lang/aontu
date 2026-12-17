@@ -345,6 +345,96 @@ func TestRunTextExtOnVerbs(t *testing.T) {
 	}
 }
 
+func TestRunBytesExtFlag(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "logo.png"),
+		[]byte{0x89, 0x50, 0x4e, 0x47}, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	entry := filepath.Join(dir, "main.aontu")
+	if err := os.WriteFile(entry,
+		[]byte("logo: @\"./logo.png\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// The widening reads the file's bytes, dotted or not, on both roads.
+	for _, args := range [][]string{
+		{"--bytes-ext", "png", "-c", entry},
+		{"--bytes-ext", ".PNG", "-c", entry},
+		{"model", "get", "$.logo", "--bytes-ext", "png", entry},
+	} {
+		var out, errw bytes.Buffer
+		if code := run(args, nil, &out, &errw, true); code != 0 ||
+			!strings.Contains(out.String(), "iVBORw==") {
+			t.Fatalf("%v: %d %q %q", args, code, out.String(), errw.String())
+		}
+	}
+
+	// It has the limits of --text-ext ...
+	for _, road := range [][]string{{}, {"model", "get", "$.logo"}} {
+		for _, bad := range []string{"", ".", "png,", "a b", "png,,wasm"} {
+			var out, errw bytes.Buffer
+			args := append(append([]string{}, road...), "--bytes-ext", bad, entry)
+			if code := run(args, nil, &out, &errw, true); code != 2 ||
+				!strings.Contains(errw.String(), "--bytes-ext needs extensions, "+
+					"without dots (--bytes-ext png,wasm)") {
+				t.Fatalf("accepted %q: %d %q", bad, code, errw.String())
+			}
+		}
+		var out, errw bytes.Buffer
+		args := append(append([]string{}, road...), entry, "--bytes-ext")
+		if code := run(args, nil, &out, &errw, true); code != 2 ||
+			!strings.Contains(errw.String(), "--bytes-ext needs extensions") {
+			t.Fatalf("trailing flag: %d %q", code, errw.String())
+		}
+
+		// ... and no extension is in both lists, however it is spelled.
+		errw.Reset()
+		args = append(append([]string{}, road...),
+			"--text-ext", "md,png", "--bytes-ext", ".PNG", entry)
+		if code := run(args, nil, &out, &errw, true); code != 2 || errw.String() !=
+			"aontu: --text-ext and --bytes-ext need different extensions (png is in both)\n" {
+			t.Fatalf("both: %d %q", code, errw.String())
+		}
+	}
+}
+
+// In the entry's own package its declaration reads first, and a flag
+// adds only an extension the declaration does not name.
+func TestRunTheEntrysPackageReadsItsListsThenTheFlags(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"pkg.aontu": "pkg: { path: \"corp.example/own\", text_ext: [\"md\"]," +
+			" bytes_ext: [\"png\"] }\n",
+		"doc.md":   "# d\n",
+		"logo.png": "\x89PNG",
+		"q.sql":    "select 1;\n",
+		"seal.bin": "hi",
+		"main.aontu": "doc: @\"./doc.md\"\nlogo: @\"./logo.png\"\n" +
+			"q: @\"./q.sql\"\nseal: @\"./seal.bin\"\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entry := filepath.Join(dir, "main.aontu")
+
+	var out, errw bytes.Buffer
+	if code := run([]string{"--text-ext", "png,sql", "--bytes-ext", "md,bin", "-c", entry},
+		nil, &out, &errw, true); 0 != code || out.String() !=
+		`{"doc":"# d\n","logo":bytes("iVBORw=="),"q":"select 1;\n","seal":bytes("aGk=")}`+"\n" {
+		t.Fatalf("flags: %d %q %q", code, out.String(), errw.String())
+	}
+
+	out.Reset()
+	errw.Reset()
+	if code := run([]string{"-c", entry}, nil, &out, &errw, true); 1 != code ||
+		!strings.Contains(out.String()+errw.String(),
+			"include not readable: ./q.sql (extension: .sql)") {
+		t.Fatalf("no flags: %d %q %q", code, out.String(), errw.String())
+	}
+}
+
 // evalReportOf drives the bare command in json mode and reads the
 // envelope back, so the assertions are about the SHAPE rather than
 // about a formatting of it.

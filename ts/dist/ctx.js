@@ -38,6 +38,7 @@ class AontuContext {
         this._depth = { n: 0 };
         this._pathidx = 0;
         this.manifest = [];
+        this.loads = [];
         this.opts = (0, type_1.DEFAULT_OPTS)();
         this.addopts(cfg.opts);
         // Budget defaults are the shared spec-visible constants

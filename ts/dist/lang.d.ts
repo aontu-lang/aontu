@@ -2,7 +2,8 @@ import { Jsonic } from '@tabnas/jsonic';
 import type { Val, AontuOptions } from './type';
 import { Site } from './site';
 import { RefVal } from './val/RefVal';
-export declare function includeFormat(ext: string, textExt?: string[]): string | undefined;
+export declare function includeFormat(ext: string, textExt?: string[], bytesExt?: string[]): string | undefined;
+export declare function widens(ext: string): boolean;
 export declare function operandFormat(path: string | undefined): string | undefined;
 declare function filedPaths(root: Val): {
     ref: RefVal;

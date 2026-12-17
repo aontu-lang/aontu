@@ -70,6 +70,16 @@ alias-hash-longhand-twin	hash	listen: integer & min(1) & max(65535)\nlisten: 808
 # token is what separates them, never the key text.
 alias-quoted-string-is-not-a-reference	gens	a: "%foo"	{"a":"%foo"}
 alias-quoted-key-is-an-ordinary-key	gens	"%a": 1	{"%a":1}
+# ... beside a declaration of that name too, each keeping its own value.
+# An elided declaration leaves the key alone, and its use is refused
+# where the declaration's value was due; an elided key is refused as a
+# key, whatever the declaration holds.
+alias-quoted-key-beside-declaration	gens	"%t": 1, %t = 2, y: %t	{"%t":1,"y":2}
+alias-quoted-key-beside-elided-declaration	gens	"%t": 1, %t =	{"%t":1}
+alias-quoted-key-after-elided-declaration	gens	%t =, "%t": 1	{"%t":1}
+alias-quoted-key-beside-elided-declaration-use	err	"%t": 1, %t =, y: %t	--> <no-file>:1:14
+alias-quoted-key-elided-beside-declaration	err	"%t":, %t = 1	at path $.%t
+alias-quoted-key-elided-beside-declaration-frame	err	"%t":, %t = 1	--> <no-file>:1:6
 #
 # A REFERENCE INSIDE A SPREAD TEMPLATE CANONS AS THE VALUE IT NAMES.
 # The template is not resolved in place -- it applies to children that
@@ -189,6 +199,17 @@ alias-value-position-dive	gens	a: %t = x: 1\nb: %t	{"a":{"x":1},"b":{"x":1}}
 alias-value-position-deep	gens	a: b: c: %m = {x:1}\nz: %m	{"a":{"b":{"c":{"x":1}}},"z":{"x":1}}
 alias-value-position-use-before-declare	gens	b: %foo\na: %foo = 1	{"a":1,"b":1}
 alias-value-position-in-list	gens	x: [%foo = 1, 2]\nb: %foo	{"b":1,"x":[1,2]}
+# ... and as a list element the value keeps the element's path, so an
+# elided one is refused at the element, framed where its value was due.
+alias-value-position-in-list-elided	errc	a: [%t =]	elided_value
+alias-value-position-in-list-elided-path	err	a: [%t =]	at path $.a.0\n
+alias-value-position-in-list-elided-frame	err	a: [%t =]	--> <no-file>:1:9
+alias-value-position-in-list-elided-after	err	a: [1, %t =]	--> <no-file>:1:12
+alias-value-position-in-list-elided-nested	err	a: [[%t =]]	at path $.a.0.0\n
+alias-value-position-in-list-elided-loaded	err	x: @"__FIXTURES__/elided_element_declaration.aontu"	elided_element_declaration.aontu:4:12
+alias-value-position-in-list-path	err	a: [%t = $.zz]	at path $.a.0\n
+alias-value-position-in-list-relative	err	a: [b: 1, %t = .b]	at path $.a.1\n
+alias-value-position-in-list-key	gens	a: [%t = key()]	{"a":["a"]}
 # Two declarations of one name unify, wherever each was written.
 alias-value-position-redeclare	gens	%m = {a:1}\nz: %m = {b:2}\ny: %m	{"y":{"a":1,"b":2},"z":{"b":2}}
 alias-value-position-redeclare-refused	errc	%m = 1\nz: %m = 2\ny: %m	scalar_value

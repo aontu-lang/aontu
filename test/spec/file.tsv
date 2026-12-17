@@ -177,6 +177,36 @@ load-ext-txt-canon	canon	x:@"__FIXTURES__/notes.txt"	{"x":"These are notes, not 
 # invariant the widening must not be able to break.
 load-ext-js	err	x:@"__FIXTURES__/exec.js"	include not readable
 load-ext-js-names-it	err	x:@"__FIXTURES__/exec.js"	extension: .js
+# BYTES ARE THE FOURTH THING an extension can mean (ruling 30): the
+# file's bytes, read raw, as a `bytes` value. A package's own file names
+# the extensions its includes read as bytes, `pkg.bytes_ext`, and as
+# text, `pkg.text_ext`, and they read so with no flag (ruling 138); a
+# package declares it, so unlike --text-ext it has rows here. raw.bin
+# holds ff 00 01, which no text could carry.
+load-pkg-bytes	gens	x:@"__FIXTURES__/pkgbytes/main.aontu"	{"x":{"empty":"","hello":"aGVsbG8=","notes":"# Notes\\n","raw":"/wAB"}}
+load-pkg-bytes-canon	canon	x:@"__FIXTURES__/pkgbytes/main.aontu"	{"x":{"empty":bytes(""),"hello":bytes("aGVsbG8="),"notes":"# Notes\\n","raw":bytes("/wAB")}}
+# The value is the one the call makes from the same bytes, and the
+# scalar type reads it: a length, a bound, an encoding, the kind.
+load-pkg-bytes-is-the-call	gens	x:@"__FIXTURES__/pkgbytes/hello.aontu" x:v:bytes("68656c6c6f", "hex")	{"x":{"v":"aGVsbG8="}}
+load-pkg-bytes-empty	gens	x:@"__FIXTURES__/pkgbytes/empty.aontu" x:v:bytes("") & len(0)	{"x":{"v":""}}
+load-pkg-bytes-empty-canon	canon	x:@"__FIXTURES__/pkgbytes/empty.aontu"	{"x":{"v":bytes("")}}
+load-pkg-bytes-len	gens	x:@"__FIXTURES__/pkgbytes/hello.aontu" x:v:len(5)	{"x":{"v":"aGVsbG8="}}
+load-pkg-bytes-len-refused	errc	x:@"__FIXTURES__/pkgbytes/hello.aontu" x:v:len(4)	constraint
+load-pkg-bytes-bound	gens	x:@"__FIXTURES__/pkgbytes/hello.aontu" x:v:max(bytes("aGVsbG9v"))	{"x":{"v":"aGVsbG8="}}
+load-pkg-bytes-bound-refused	errc	x:@"__FIXTURES__/pkgbytes/hello.aontu" x:v:min(bytes("aGVsbG9v"))	constraint
+load-pkg-bytes-hex	gens	x:@"__FIXTURES__/pkgbytes/hello.aontu" y:encode($.x.v, "hex")	{"x":{"v":"aGVsbG8="},"y":"68656c6c6f"}
+load-pkg-bytes-raw-hex	gens	x:@"__FIXTURES__/pkgbytes/raw.aontu" y:encode($.x.v, "hex")	{"x":{"v":"/wAB"},"y":"ff0001"}
+load-pkg-bytes-kind	gens	x:@"__FIXTURES__/pkgbytes/hello.aontu" x:v:bytes	{"x":{"v":"aGVsbG8="}}
+load-pkg-bytes-not-a-string	errc	x:@"__FIXTURES__/pkgbytes/hello.aontu" x:v:string	no_scalar_unify
+# Only the package's own includes of its own files: a file outside it,
+# or an include written outside it, reads by the table alone.
+load-pkg-bytes-outside	err	x:@"__FIXTURES__/pkgbytes/outside.aontu"	extension: .bin
+load-pkg-bytes-not-its-include	err	x:@"__FIXTURES__/pkgbytes/hello.bin"	extension: .bin
+# An extension in both lists refuses the include that reads it, and the
+# table still reads what it names.
+load-pkg-ext-both	errc	x:@"__FIXTURES__/pkgbothext/main.aontu"	package_ext
+load-pkg-ext-both-message	err	x:@"__FIXTURES__/pkgbothext/main.aontu"	package extensions: pkg.bytes_ext (md is in pkg.text_ext too)
+load-pkg-ext-both-table	gens	x:@"__FIXTURES__/pkgbothext/data.aontu"	{"x":{"conf":{"a":1}}}
 # A refusal must not vanish where a bare-member include merges into the
 # enclosing map and a nil contributes no keys -- the shape that made a
 # missing include produce a clean, plausible, INCOMPLETE document

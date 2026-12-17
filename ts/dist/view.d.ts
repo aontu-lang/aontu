@@ -52,6 +52,7 @@ export type ViewOptions = {
     path?: string;
     trust?: TrustOptions;
     textExt?: string[];
+    bytesExt?: string[];
     readByExtension?: boolean;
     hostVars?: HostVars;
     at?: string;

@@ -19,6 +19,7 @@ export type PatchOptions = {
   // (G5, docs/trust.md); vet's precedent.
   trust?: TrustOptions
   textExt?: string[]
+  bytesExt?: string[]
   hostVars?: HostVars
 }
 
@@ -360,6 +361,7 @@ export function patch(
   const report: VetReport = vet(entrySrc, overlay, {
     trust: options.trust,
     textExt: options.textExt,
+    bytesExt: options.bytesExt,
     hostVars: options.hostVars,
     schemaPath: options.entryPath,
     dataPath: options.overlayPath,

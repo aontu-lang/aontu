@@ -23,6 +23,10 @@ type LoadSite = {
   row: number, col: number, url?: string,
 }
 
+type IncludeLoad = {
+  path: string, load: LoadSite,
+}
+
 // row, col and len -1, url and src empty, mean UNKNOWN: a value the
 // engine minted rather than read has no site, and must not be edited
 // as though it had one.
@@ -46,7 +50,7 @@ class Site {
     this.via = (site as any)?.via
     this.load = (site as any)?.load
   }
-} /* node:coverage ignore next 11 */
+} /* node:coverage ignore next 12 */
 
 
 export {
@@ -55,6 +59,7 @@ export {
 
 
 export type {
+  IncludeLoad,
   LoadSite,
   ViaSite,
 }

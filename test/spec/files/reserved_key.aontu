@@ -1,0 +1,4 @@
+# A loaded document with a key in the engine's namespace, framed here
+# rather than at the include.
+c: 3
+"\u0000aontu_x": 1

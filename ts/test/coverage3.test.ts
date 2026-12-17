@@ -1072,6 +1072,8 @@ describe('coverage3-process', () => {
     Assert.deepEqual(
       includeOpts({ trust: { include: 'none' }, textExt: ['md'] }),
       { trust: { include: 'none' }, textExt: ['md'] })
+    Assert.deepEqual(includeOpts({ bytesExt: [] }), {})
+    Assert.deepEqual(includeOpts({ bytesExt: ['png'] }), { bytesExt: ['png'] })
   })
 
   test('cli-text-ext-flag', () => {
@@ -1119,6 +1121,121 @@ describe('coverage3-process', () => {
       capture(() => cliMain(
         ['node', 'cli', 'model', 'get', '$.doc', file, '--text-ext'])).err,
       /--text-ext needs extensions/)
+
+    Fs.rmSync(dir, { recursive: true, force: true })
+  })
+
+  test('bytes-ext-widening-and-its-limits', () => {
+    const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-cov3-bytes-'))
+    const write = (name: string, body: string): string => {
+      Fs.writeFileSync(Path.join(dir, name), body)
+      return Path.join(dir, name).split(Path.sep).join('/')
+    }
+    const read = (path: string, bytesExt: string[], textExt?: string[]): any =>
+      new Lang({ bytesExt, textExt } as any).parse('x:@"' + path + '"')
+    const md = write('doc.md', '# hi\n')
+
+    Assert.equal(read(md, ['md']).canon, '{"x":bytes("IyBoaQo=")}')
+    Assert.equal(read(write('empty.bin', ''), ['bin']).canon, '{"x":bytes("")}')
+
+    // The withdrawn spelling and the refused one are not widened in ...
+    Assert.match(read(write('old.aon', 'z:1\n'), ['aon']).err[0].msg, /extension: \.aon/)
+    Assert.match(read(write('exec.js', 'module.exports={}\n'), ['js']).err[0].msg,
+      /extension: \.js/)
+
+    // ... a format the table names keeps its meaning ...
+    Assert.equal(read(write('conf.toml', 'port = 8080\n'), ['toml']).canon,
+      '{"x":{"port":8080}}')
+
+    // ... and an extension in both lists reads as text, a pair the CLI refuses.
+    Assert.equal(read(md, ['md'], ['md']).canon, '{"x":"# hi\\n"}')
+
+    // A host's bytes are its text's, as UTF-8.
+    const host: any = new Lang({
+      bytesExt: ['png'],
+      resolver: () => ({
+        found: true, path: 'x.png', full: '/nowhere/x.png',
+        kind: 'png', src: 'a:1', search: [],
+      }),
+    } as any).parse('v:@"x.png"')
+    Assert.equal(host.canon, '{"v":bytes("YTox")}')
+
+    Fs.rmSync(dir, { recursive: true, force: true })
+  })
+
+  test('cli-bytes-ext-flag', () => {
+    const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-cov3-bin-'))
+    Fs.writeFileSync(Path.join(dir, 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]))
+    const file = Path.join(dir, 'main.aontu')
+    Fs.writeFileSync(file, 'logo: @"./logo.png"\n')
+    const run = (args: string[]) => {
+      let code: any
+      const r = capture(() => {
+        cliMain(['node', 'cli', ...args])
+        code = process.exitCode
+      })
+      return { ...r, code }
+    }
+
+    // The widening reads the file's bytes, dotted or not, on both roads.
+    Assert.match(run(['--bytes-ext', 'png', '-c', file]).out,
+      /\{"logo":bytes\("iVBORw=="\)\}/)
+    Assert.match(run(['--bytes-ext', '.PNG', '-c', file]).out,
+      /\{"logo":bytes\("iVBORw=="\)\}/)
+    Assert.match(run(['model', 'get', '$.logo', '--bytes-ext', 'png', file]).out,
+      /iVBORw==/)
+
+    // It has the limits of --text-ext ...
+    for (const road of [[], ['model', 'get', '$.logo']]) {
+      for (const bad of ['', '.', 'png,', 'a b', 'png,,wasm']) {
+        const r = run([...road, '--bytes-ext', bad, file])
+        Assert.match(r.err, /--bytes-ext needs extensions, without dots \(--bytes-ext png,wasm\)/,
+          `accepted: ${JSON.stringify(bad)}`)
+        Assert.equal(r.code, 2)
+      }
+      Assert.match(run([...road, file, '--bytes-ext']).err,
+        /--bytes-ext needs extensions/)
+
+      // ... and no extension is in both lists, however it is spelled.
+      const both = run([...road, '--text-ext', 'md,png', '--bytes-ext', '.PNG', file])
+      Assert.equal(both.err,
+        'aontu: --text-ext and --bytes-ext need different extensions (png is in both)\n')
+      Assert.equal(both.code, 2)
+    }
+
+    Fs.rmSync(dir, { recursive: true, force: true })
+  })
+
+  // In the entry's own package its declaration reads first, and a flag
+  // adds only an extension the declaration does not name.
+  test('cli-the-entrys-package-reads-its-lists-then-the-flags', () => {
+    const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-cov3-own-'))
+    Fs.writeFileSync(Path.join(dir, 'pkg.aontu'),
+      'pkg: { path: "corp.example/own", text_ext: ["md"], bytes_ext: ["png"] }\n')
+    Fs.writeFileSync(Path.join(dir, 'doc.md'), '# d\n')
+    Fs.writeFileSync(Path.join(dir, 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]))
+    Fs.writeFileSync(Path.join(dir, 'q.sql'), 'select 1;\n')
+    Fs.writeFileSync(Path.join(dir, 'seal.bin'), 'hi')
+    const file = Path.join(dir, 'main.aontu')
+    Fs.writeFileSync(file,
+      'doc: @"./doc.md"\nlogo: @"./logo.png"\nq: @"./q.sql"\nseal: @"./seal.bin"\n')
+    const run = (args: string[]) => {
+      let code: any
+      const r = capture(() => {
+        cliMain(['node', 'cli', ...args])
+        code = process.exitCode
+      })
+      return { ...r, code }
+    }
+
+    const flags = run(['--text-ext', 'png,sql', '--bytes-ext', 'md,bin', '-c', file])
+    Assert.equal(flags.out,
+      '{"doc":"# d\\n","logo":bytes("iVBORw=="),"q":"select 1;\\n","seal":bytes("aGk=")}\n')
+    Assert.equal(flags.code, 0)
+
+    const bare = run(['-c', file])
+    Assert.match(bare.out + bare.err, /include not readable: \.\/q\.sql \(extension: \.sql\)/)
+    Assert.equal(bare.code, 1)
 
     Fs.rmSync(dir, { recursive: true, force: true })
   })

@@ -10,6 +10,7 @@ export type TrimOptions = {
     path?: string;
     trust?: TrustOptions;
     textExt?: string[];
+    bytesExt?: string[];
     readByExtension?: boolean;
     base?: string;
 };

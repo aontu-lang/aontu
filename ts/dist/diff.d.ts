@@ -19,5 +19,6 @@ export type DiffOptions = {
     at?: string;
     trust?: TrustOptions;
     textExt?: string[];
+    bytesExt?: string[];
 };
 export declare function diff(leftSrc: string, rightSrc: string, opts?: DiffOptions): DiffReport;

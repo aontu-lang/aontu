@@ -1,0 +1,3 @@
+# A loaded document with a refused key in a list element, framed here
+# rather than at the include.
+c: [x=y: 1]

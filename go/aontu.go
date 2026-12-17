@@ -53,7 +53,11 @@ type Aontu struct {
 	TrustWarn     func(kind, path string)
 	TrustWarnRoot string
 
-	TextExt []string
+	TextExt  []string
+	BytesExt []string
+
+	// packageFile reads a package file for its lists, by the table alone.
+	packageFile bool
 
 	ExactNumbers bool
 
@@ -61,6 +65,9 @@ type Aontu struct {
 	ReadByExtension bool
 
 	entry string
+
+	// The includes the last parse read, for a refusal inside a file one loaded.
+	loads []includeLoad
 
 	// HostVars binds $name where an evaluation is given no vars: --var.
 	HostVars map[string]HostVar
@@ -136,6 +143,7 @@ func (a *Aontu) parseEntry(src string) (Val, error) {
 	v, err := parseWithTrust(src, a.base, a.File, format, sink, a.ExactNumbers, depth)
 	a.IncludeDeps = manifestOf(*sink.deps)
 	a.IncludeText = sink.texts
+	a.loads = sink.loads
 	return v, err
 }
 
@@ -152,7 +160,9 @@ func (a *Aontu) newTrustSink() *trustSink {
 		deps: &deps, texts: map[string]string{},
 		warn: a.TrustWarn, warnRoot: a.TrustWarnRoot,
 		modDepth: a.modDepth, modCache: a.modCacheDir(),
-		textExt: a.TextExt,
+		textExt: a.TextExt, bytesExt: a.BytesExt, packageFile: a.packageFile,
+		entryDir: a.includeDir(), packageDirs: map[string]string{},
+		packageReads: map[string]PackageReads{},
 	}
 	if nil != a.Trust {
 		sink.none = a.Trust.IncludeNone
@@ -166,6 +176,11 @@ func (a *Aontu) newTrustSink() *trustSink {
 		}
 	}
 	return sink
+}
+
+func (a *Aontu) includeDir() string {
+	dir, _ := filepath.Abs(a.base)
+	return dir
 }
 
 func manifestOf(deps []IncludeDep) []IncludeDep {
