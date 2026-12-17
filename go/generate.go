@@ -159,21 +159,21 @@ func trialWhole(ctx *Ctx, a, b Val) Val {
 }
 
 func trialWith(ctx *Ctx, a, b Val, whole bool) Val {
-	saved := ctx.err
-	savedTrial := ctx.trial
-	savedUntaken := ctx.untaken
-	ctx.err = []*NilVal{}
-	ctx.trial = true
-	ctx.untaken = nil
-	out := unite(ctx, a, b)
-	failed := (!whole && 0 < len(ctx.err)) || (nil != out && out.Nil())
-	ctx.err = saved
-	ctx.trial = savedTrial
-	ctx.untaken = savedUntaken
-	if failed {
+	var out Val
+	errs := inTrial(ctx, func() { out = unite(ctx, a, b) })
+	if (!whole && 0 < errs) || (nil != out && out.Nil()) {
 		return nil
 	}
 	return out
+}
+
+// inTrial answers how many errors a trial makes: those, and the paths it leaves untaken, are its own.
+func inTrial(ctx *Ctx, trial func()) int {
+	saved, savedTrial, savedUntaken := ctx.err, ctx.trial, ctx.untaken
+	ctx.err, ctx.trial, ctx.untaken = []*NilVal{}, true, nil
+	defer func() { ctx.err, ctx.trial, ctx.untaken = saved, savedTrial, savedUntaken }()
+	trial()
+	return len(ctx.err)
 }
 
 // Did the meet ADD a key or narrow a leaf, or only constrain? MEMBERS,
@@ -624,6 +624,20 @@ func matchDrive(ctx *Ctx, f *FuncVal, base []string, peer Val) bool {
 		ready = false
 	}
 	return ready
+}
+
+// matchSettledOn: the result as written that the schema settles a copy of a match on, a nil where it takes none, and
+// false while the data could still choose (ruling 142).
+func matchSettledOn(ctx *Ctx, f *FuncVal) (taken Val, settled bool) {
+	m := instanceClone(f, f.path).(*FuncVal)
+	slot := ctx.slot
+	inTrial(ctx, func() {
+		if settled = matchDrive(ctx, m, m.path, nil); settled {
+			taken = instanceClone(matchFunc(ctx, m, m.path, m.peg), m.path)
+		}
+	})
+	ctx.slot = slot
+	return taken, settled
 }
 
 // matchCertain: the first arm the scrutinee shares a value with is taken where its pattern subsumes the scrutinee.

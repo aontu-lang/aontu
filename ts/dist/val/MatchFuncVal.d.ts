@@ -12,6 +12,8 @@ declare class MatchFuncVal extends FuncBaseVal {
     prepare(_ctx: AontuContext, _args: Val[]): null;
     hasDefault(): boolean;
     unify(peer: Val, ctx: AontuContext): Val;
+    settledOn(ctx: AontuContext): Val | undefined;
+    private drive;
     certain(ctx: AontuContext): boolean;
     private taking;
     resolve(ctx: AontuContext, args: Val[]): import("./NilVal").NilVal | Val;

@@ -95,11 +95,21 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return 0 === this.peg.length % 2;
     }
     unify(peer, ctx) {
-        // The scrutinee and the PATTERNS are driven; the results are not
-        // (see the header), and the odd positions one at a time. A path to
-        // the match's own place reads the peer held there; a scrutinee waits,
-        // read again, until it generates a value or no data could change the
-        // arm it takes (ruling 87).
+        return this.drive(peer, ctx) && ctx.settle ? super.unify(peer, ctx) : this.residuate(peer, ctx);
+    }
+    // The result as written that the schema settles a copy on, a nil where it takes none, or none while the data
+    // could still choose (ruling 142).
+    settledOn(ctx) {
+        const at = ctx.clone({ path: this.path });
+        const copy = (0, PrefVal_1.placed)(this, at, this.path);
+        return (0, FuncBaseVal_1.inTrial)(at, () => copy.drive((0, top_1.top)(), at) ? copy.resolve(at, copy.peg) : undefined);
+    }
+    // The scrutinee and the PATTERNS are driven; the results are not
+    // (see the header), and the odd positions one at a time. A path to
+    // the match's own place reads the peer held there; a scrutinee waits,
+    // read again, until it generates a value or no data could change the
+    // arm it takes (ruling 87).
+    drive(peer, ctx) {
         const beside = ctx._besideAt?.get(this.path.join('\u0000'));
         const at = peer.isTop ? beside?.[0] : peer;
         const held = undefined === at ? ctx : ctx.holdArm(this.path, at, beside?.[1], true);
@@ -121,10 +131,7 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
             this.peg[0] = scrut ?? this.peg[0];
             ready = false;
         }
-        if (!ready || !ctx.settle) {
-            return this.residuate(peer, ctx);
-        }
-        return super.unify(peer, ctx);
+        return ready;
     }
     // The first arm the scrutinee shares a value with is taken where every value it admits satisfies the pattern.
     certain(ctx) {

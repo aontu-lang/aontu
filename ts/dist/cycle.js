@@ -2,7 +2,9 @@
 /* Copyright (c) 2026 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.aliasCycle = aliasCycle;
+exports.resultCycle = resultCycle;
 const err_1 = require("./err");
+const PrefVal_1 = require("./val/PrefVal");
 // A path steps through these as through the value they hold.
 const RIDERS = new Set(['hide', 'type', 'meta', 'deprecate', 'ident', 'close', 'open']);
 // A generator merges what it makes into its own place, so a source
@@ -16,13 +18,49 @@ const DONE = 2;
 // evaluation instead of by a budget. A name is a path from the root, so
 // one graph holds both, and a step into a member is the guard.
 function aliasCycle(ctx, root) {
-    const roots = rootMaps(root);
-    if (0 === roots.length) {
-        return undefined;
-    }
     const starts = [];
+    const roots = rootMaps(root);
     positions(roots, [], starts);
-    const g = graph(roots, starts);
+    const found = cycleIn(roots, starts);
+    if (undefined !== found) {
+        const nil = (0, err_1.makeNilErr)(ctx, 'path_cycle', found.ref);
+        nil.path = found.path;
+        return nil;
+    }
+    return undefined;
+}
+// Once the tree settles, a `match` the schema leaves to the data stands for every result the data could take, so a
+// cycle one of them closes is the schema's error, whatever the data (ruling 142). One the schema settles, a result
+// of another's among them, stands for the result it takes.
+function resultCycle(ctx, res) {
+    const opened = new Map();
+    let waits = false;
+    const open = (v) => {
+        if (true !== v.isMatchFunc || true === v.done) {
+            return undefined;
+        }
+        const known = opened.get(v);
+        if (undefined !== known) {
+            return known;
+        }
+        const taken = v.settledOn(ctx);
+        waits ||= undefined === taken;
+        const out = undefined !== taken ? (taken.isNil ? [] : [taken]) :
+            v.peg.filter((_, i) => 0 < i && (0 === i % 2 || (v.hasDefault() && i === v.peg.length - 1)))
+                .map((result) => (0, PrefVal_1.placed)(result, ctx, v.path));
+        opened.set(v, out);
+        return out;
+    };
+    const starts = [];
+    const roots = rootMaps(res);
+    positions(roots, [], starts, open);
+    const found = waits ? cycleIn(roots, starts, open) : undefined;
+    if (undefined !== found) {
+        (0, err_1.makeNilErr)(ctx, 'path_cycle', found.ref).path = found.path;
+    }
+}
+function cycleIn(roots, starts, open) {
+    const g = graph(roots, starts, open);
     const state = new Map();
     // The search keeps its own stack: a chain of names can run deeper
     // than the host's.
@@ -55,9 +93,7 @@ function aliasCycle(ctx, root) {
             }
         }
         if (undefined !== found) {
-            const nil = (0, err_1.makeNilErr)(ctx, 'path_cycle', found.ref);
-            nil.path = found.path;
-            return nil;
+            return found;
         }
     }
     return undefined;
@@ -65,8 +101,8 @@ function aliasCycle(ctx, root) {
 // Each place's reads, the places that read each place, and the places
 // read beneath each one, so that a generator's check walks back from
 // what lies beneath its place instead of on from each of its sources.
-function graph(roots, starts) {
-    const g = { roots, reads: new Map(), readers: new Map(), beneath: new Map(), led: new Map() };
+function graph(roots, starts, open) {
+    const g = { roots, reads: new Map(), readers: new Map(), beneath: new Map(), led: new Map(), open };
     for (const from of starts) {
         for (const [, to] of reads(g, from)) {
             const id = to.join('\u0000');
@@ -91,7 +127,7 @@ function add(map, id, path) {
 }
 function edges(g, path) {
     const out = [...reads(g, path)];
-    for (const term of termsAt(g.roots, path)) {
+    for (const term of termsAt(g.roots, path, g.open)) {
         for (const source of sources(term, [])) {
             for (const [ref, to] of refsOf(source, true)) {
                 if (beneathFrom(g, path, to)) {
@@ -106,7 +142,7 @@ function reads(g, path) {
     const id = path.join('\u0000');
     let out = g.reads.get(id);
     if (undefined === out) {
-        out = termsAt(g.roots, path).flatMap((v) => refsOf(v, false));
+        out = termsAt(g.roots, path, g.open).flatMap((v) => refsOf(v, false));
         g.reads.set(id, out);
     }
     return out;
@@ -169,11 +205,11 @@ function rootMaps(v) {
 function target(ref, placed) {
     return true !== ref.absolute && !placed ? undefined : ref.plainRefPath();
 }
-function termsAt(roots, path) {
+function termsAt(roots, path, open) {
     let at = roots;
     for (const step of path) {
         const next = [];
-        const terms = at.flatMap(unwrap);
+        const terms = at.flatMap((v) => unwrap(v, open));
         for (const v of terms) {
             if (true === v.isMap && Object.prototype.hasOwnProperty.call(v.peg, step)) {
                 next.push(v.peg[step]);
@@ -190,12 +226,16 @@ function termsAt(roots, path) {
     }
     return at;
 }
-function unwrap(v) {
+function unwrap(v, open) {
+    const results = open?.(v);
+    if (undefined !== results) {
+        return results.flatMap((r) => unwrap(r, open));
+    }
     if (true === v?.isConjunct && Array.isArray(v.peg)) {
-        return v.peg.flatMap(unwrap);
+        return v.peg.flatMap((t) => unwrap(t, open));
     }
     return true === v?.isFunc && RIDERS.has(v.funcname()) && null != v.peg[0] ?
-        unwrap(v.peg[0]) : [v];
+        unwrap(v.peg[0], open) : [v];
 }
 // The references a term holds with no key and no element between, each
 // with whether a relative one still stands where it is written. Only a
@@ -235,20 +275,20 @@ function trialArgs(v) {
     ];
 }
 // Every place the document writes, in the order it writes them.
-function positions(terms, path, out) {
-    for (const v of terms.flatMap(unwrap)) {
+function positions(terms, path, out, open) {
+    for (const v of terms.flatMap((t) => unwrap(t, open))) {
         if (true === v.isMap) {
             for (const k of Object.keys(v.peg)) {
                 out.push([...path, k]);
-                positions([v.peg[k]], [...path, k], out);
+                positions([v.peg[k]], [...path, k], out, open);
             }
         }
         else if (true === v.isList) {
             v.peg.forEach((e, i) => {
                 out.push([...path, '' + i]);
-                positions([e], [...path, '' + i], out);
+                positions([e], [...path, '' + i], out, open);
             });
         }
     }
-} /* node:coverage ignore next 5 */
+} /* node:coverage ignore next 6 */
 //# sourceMappingURL=cycle.js.map

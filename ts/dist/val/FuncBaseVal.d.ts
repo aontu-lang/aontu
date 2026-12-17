@@ -3,6 +3,7 @@ import { AontuContext } from '../ctx';
 import { FeatureVal } from '../val/FeatureVal';
 declare function sameMembers(a: any, b: any, ctx: AontuContext, admit?: boolean): boolean;
 declare function trialUnify(ctx: AontuContext, a: Val, b: Val, whole?: boolean): Val | undefined;
+declare function inTrial<T>(ctx: AontuContext, trial: (err: any[]) => T): T;
 declare const WRAPPERS: Set<string>;
 declare function feeding(ctx: AontuContext, path: string[]): AontuContext;
 declare class FuncBaseVal extends FeatureVal {
@@ -31,4 +32,4 @@ declare class FuncBaseVal extends FeatureVal {
     resolve(ctx: AontuContext, _args: Val[]): Val;
     deferResolve(_ctx: AontuContext, _args?: Val[]): boolean;
 }
-export { trialUnify, sameMembers, feeding, FuncBaseVal, WRAPPERS, };
+export { trialUnify, inTrial, sameMembers, feeding, FuncBaseVal, WRAPPERS, };
