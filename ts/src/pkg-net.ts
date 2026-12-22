@@ -25,7 +25,7 @@ import {
   lockJson, MODULE_MAX_DEPTH,
 } from './mod'
 import {
-  declaredDeps, versionCompare, usableKey, readLock, lockText, packageSelf,
+  declaredDeps, versionCompare, usableKey, readLock, lockChanges, packageSelf,
   archiveOf, archiveAdmits, pkgManifest, manifestText, pkgVerify, pkgResolve,
   vendorCopy, copyTree, writeLock, targetOf, relPathError, MANIFEST_SCHEMA, VERSION_RE, ARCHIVE_LIMITS,
 } from './pkg'
@@ -1127,27 +1127,17 @@ export async function pkgSync(root: string, options: PkgToolOptions, http: PkgHt
     return report
   }
 
-  const lockFile = pathJoin(root, META_DIR, LOCK_FILE)
-  const before = existsSync(lockFile) ? readFileSync(lockFile, 'utf8') : ''
-  const after = lockText(resolved.lock, options)
-  if (true === args.frozen && before.split('\n')[before.startsWith('#') ? 1 : 0] !== after) {
-    for (const e of resolved.lock) {
-      const p = previous[e.key]
-      if (null == p || p.canon !== e.canon || p.archive !== e.archive ||
-        p.v !== e.v || p.manifest !== e.manifest) {
-        report.changes.push(e.key + ': ' + (null == p ? 'unlocked' : 'repinned'))
-      }
-    }
-    for (const key of Object.keys(previous)) {
-      if (!resolved.lock.some((e) => e.key === key)) {
-        report.changes.push(key + ': dropped')
-      }
-    }
+  // Frozen compares entries, not bytes: the same pins in any layout
+  // hold, and the file is left as it stands.
+  report.changes = true === args.frozen ? lockChanges(previous, resolved.lock) : []
+  if (0 < report.changes.length) {
     report.verdict = 'frozen'
     return report
   }
   prune()
-  writeLock(root, resolved.lock, options)
+  if (true !== args.frozen) {
+    writeLock(root, resolved.lock, options)
+  }
 
   const verify = pkgVerify(root, options)
   report.mismatched = verify.mismatched

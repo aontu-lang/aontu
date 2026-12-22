@@ -1567,6 +1567,16 @@ describe('pkg-net', () => {
     Fs.writeFileSync(lockFile, lockOf(app).split('\n').filter((l) => !l.startsWith('#')).join('\n'))
     const frozen = await run(w, http, 'sync', ['--frozen', app])
     Assert.equal(frozen.code, 0, frozen.out)
+
+    // So is a lock in the earlier one-line layout, and --frozen leaves it
+    // as it is; a plain sync writes it again, a line an entry.
+    const oneLine = lockOf(app).split('\n').filter((l) => !l.startsWith('#')).join('')
+    Fs.writeFileSync(lockFile, oneLine)
+    const held = await run(w, http, 'sync', ['--frozen', app])
+    Assert.equal(held.code, 0, held.out)
+    Assert.equal(lockOf(app), oneLine)
+    Assert.equal((await run(w, http, 'sync', [app])).code, 0)
+    Assert.match(lockOf(app), /^# pkg-lock.aontu .*\n\{"lock":\{\n"corp.example\/service":\{[^\n]*\}\n\}\}\n$/)
   })
 
 

@@ -1637,6 +1637,20 @@ func TestOnlyAVerifiedVersionIsSeenAndNoTombstoneExcusesARollback(t *testing.T) 
 	if r := w.sync(app, true); "ok" != r.Verdict {
 		t.Fatalf("frozen: %+v", r)
 	}
+
+	// So is a lock in the earlier one-line layout, and frozen leaves it
+	// as it is; a plain sync writes it again, a line an entry.
+	oneLine := strings.Join(body, "")
+	write(t, lockFile, oneLine)
+	if r := w.sync(app, true); "ok" != r.Verdict || oneLine != mustRead(t, lockFile) {
+		t.Fatalf("frozen one line: %+v", r)
+	}
+	if r := w.sync(app, false); "ok" != r.Verdict {
+		t.Fatalf("rewritten: %+v", r)
+	}
+	if !regexp.MustCompile(`^# pkg-lock.aontu .*\n\{"lock":\{\n"corp.example/service":\{[^\n]*\}\n\}\}\n$`).MatchString(mustRead(t, lockFile)) {
+		t.Fatalf("layout: %q", mustRead(t, lockFile))
+	}
 }
 
 func TestAFrozenRefusalPrunesNothingAndAVendoredTreeIsThePackageAsked(t *testing.T) {

@@ -1339,34 +1339,21 @@ func PkgSync(root string, opts *PkgOptions, http PkgHTTP, args SyncArgs) PkgSync
 		return report
 	}
 
-	before := ""
-	if data, err := os.ReadFile(filepath.Join(root, metaDir, lockFile)); nil == err {
-		lines := strings.Split(string(data), "\n")
-		before = lines[0]
-		if strings.HasPrefix(before, "#") && 1 < len(lines) {
-			before = lines[1]
+	// Frozen compares entries, not bytes: the same pins in any layout
+	// hold, and the file is left as it stands.
+	if args.Frozen {
+		if report.Changes = lockChanges(previous, resolved.Lock); 0 < len(report.Changes) {
+			report.Verdict = "frozen"
+			return report
 		}
-	}
-	if args.Frozen && before != LockText(resolved.Lock, opts) {
-		for _, e := range resolved.Lock {
-			p := previous[e.Key]
-			if p.Canon != e.Canon || p.Archive != e.Archive || p.V != e.V || p.Manifest != e.Manifest {
-				report.Changes = append(report.Changes, e.Key+": repinned")
-			}
-		}
-		for _, key := range sortedKeys(previous) {
-			if !hasKey(resolved.Lock, key) {
-				report.Changes = append(report.Changes, key+": dropped")
-			}
-		}
-		report.Verdict = "frozen"
-		return report
 	}
 	prune()
-	if err := writeLock(root, resolved.Lock, opts); nil != err {
-		report.Verdict = "error"
-		report.Unevaluable = append(report.Unevaluable, lockFile+": "+err.Error())
-		return report
+	if !args.Frozen {
+		if err := writeLock(root, resolved.Lock, opts); nil != err {
+			report.Verdict = "error"
+			report.Unevaluable = append(report.Unevaluable, lockFile+": "+err.Error())
+			return report
+		}
 	}
 
 	verify := PkgVerify(root, opts)

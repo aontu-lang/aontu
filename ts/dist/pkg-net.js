@@ -928,27 +928,17 @@ async function pkgSync(root, options, http, args = {}) {
             'error' : 'missing';
         return report;
     }
-    const lockFile = (0, node_path_1.join)(root, mod_1.META_DIR, mod_1.LOCK_FILE);
-    const before = (0, node_fs_1.existsSync)(lockFile) ? (0, node_fs_1.readFileSync)(lockFile, 'utf8') : '';
-    const after = (0, pkg_1.lockText)(resolved.lock, options);
-    if (true === args.frozen && before.split('\n')[before.startsWith('#') ? 1 : 0] !== after) {
-        for (const e of resolved.lock) {
-            const p = previous[e.key];
-            if (null == p || p.canon !== e.canon || p.archive !== e.archive ||
-                p.v !== e.v || p.manifest !== e.manifest) {
-                report.changes.push(e.key + ': ' + (null == p ? 'unlocked' : 'repinned'));
-            }
-        }
-        for (const key of Object.keys(previous)) {
-            if (!resolved.lock.some((e) => e.key === key)) {
-                report.changes.push(key + ': dropped');
-            }
-        }
+    // Frozen compares entries, not bytes: the same pins in any layout
+    // hold, and the file is left as it stands.
+    report.changes = true === args.frozen ? (0, pkg_1.lockChanges)(previous, resolved.lock) : [];
+    if (0 < report.changes.length) {
         report.verdict = 'frozen';
         return report;
     }
     prune();
-    (0, pkg_1.writeLock)(root, resolved.lock, options);
+    if (true !== args.frozen) {
+        (0, pkg_1.writeLock)(root, resolved.lock, options);
+    }
     const verify = (0, pkg_1.pkgVerify)(root, options);
     report.mismatched = verify.mismatched;
     report.unlocked = verify.unlocked;
