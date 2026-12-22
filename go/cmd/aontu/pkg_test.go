@@ -29,7 +29,8 @@ func TestAnUnpinnedImportIsRefusedOutsideLocalMode(t *testing.T) {
 		!strings.Contains(out.String()+errw.String(), "module not pinned: corp.example/schemas/service (run: aontu sync)") {
 		t.Fatalf("refused = %d:\n%s%s", code, out.String(), errw.String())
 	}
-	for _, argv := range [][]string{{"--unpinned", main}, {"hash", "--unpinned", main}} {
+	for _, argv := range [][]string{{"--unpinned", main}, {"hash", "--unpinned", main},
+		{"model", "--unpinned", "get", "$.svc.port", main}} {
 		out.Reset()
 		errw.Reset()
 		if code := run(argv, strings.NewReader(""), &out, &errw, false); 0 != code {

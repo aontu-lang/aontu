@@ -457,6 +457,8 @@ func modelSubAt(argv []string) int {
 		case "--trust", "--include-root", "--text-ext", "--var", "--var-text", "--vars":
 			i++
 			continue
+		case "--unpinned":
+			continue
 		case "get", "why", "set":
 			return i
 		}

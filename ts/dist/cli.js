@@ -2678,10 +2678,14 @@ const MODEL_HELP = 'aontu model get|why|set ... (try --help)';
 // `get` is the extension list, not the subcommand.
 const MODEL_SUBS = ['get', 'why', 'set'];
 const GLOBAL_VALUED = ['--trust', '--include-root', '--text-ext', '--var', '--var-text', '--vars'];
+const GLOBAL_FLAGS = ['--unpinned'];
 function modelSubAt(argv) {
     for (let i = 0; i < argv.length; i++) {
         if (GLOBAL_VALUED.includes(argv[i])) {
             i++;
+            continue;
+        }
+        if (GLOBAL_FLAGS.includes(argv[i])) {
             continue;
         }
         return MODEL_SUBS.includes(argv[i]) ? i : -1;

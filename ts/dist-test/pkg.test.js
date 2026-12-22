@@ -407,6 +407,7 @@ function withCache(dir, fn) {
         Assert.match(unpinned.out + unpinned.err, /module not pinned: corp.example\/service \(run: aontu sync\)/);
         Assert.equal(cli(['--unpinned', Path.join(dir, 'main.aontu')]).code, 0);
         Assert.equal(cli(['hash', '--unpinned', Path.join(dir, 'main.aontu')]).code, 0, 'a verb takes it too');
+        Assert.equal(cli(['model', '--unpinned', 'get', '$.a.x', Path.join(dir, 'main.aontu')]).out, '1\n', 'so does model, before its subcommand');
         // An alias whose package is empty names nothing.
         const alias = project('"alias:old": {pkg: "", v: "1.0.0"}', (d) => {
             Fs.writeFileSync(Path.join(d, 'main.aontu'), 'a: @"alias:old"\n');
