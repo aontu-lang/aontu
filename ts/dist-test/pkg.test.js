@@ -392,7 +392,8 @@ function withCache(dir, fn) {
         Assert.match(forb.mismatched[0].want, /^sha256:/);
     });
     (0, node_test_1.test)('oddly-shaped-lock-entries-and-kept-manifests', () => {
-        // A lock entry that is not an object pins nothing.
+        // A lock entry that is not an object pins nothing, so the import is
+        // refused as unpinned, and local mode loads it.
         const dir = project('"corp.example/service": {v: "1.0.0"}', (d) => {
             vendor(d, 'corp.example/service', {
                 'pkg.aontu': 'pkg: {path: "corp.example/service", version: "1.0.0", main: "main.aontu"}\n',
@@ -401,7 +402,11 @@ function withCache(dir, fn) {
             Fs.writeFileSync(Path.join(d, 'main.aontu'), 'a: @"corp.example/service"\n');
         });
         writeLock(dir, '{"lock":{"corp.example/service":1}}\n');
-        Assert.equal(cli([Path.join(dir, 'main.aontu')]).code, 0);
+        const unpinned = cli([Path.join(dir, 'main.aontu')]);
+        Assert.notEqual(unpinned.code, 0);
+        Assert.match(unpinned.out + unpinned.err, /module not pinned: corp.example\/service \(run: aontu sync\)/);
+        Assert.equal(cli(['--unpinned', Path.join(dir, 'main.aontu')]).code, 0);
+        Assert.equal(cli(['hash', '--unpinned', Path.join(dir, 'main.aontu')]).code, 0, 'a verb takes it too');
         // An alias whose package is empty names nothing.
         const alias = project('"alias:old": {pkg: "", v: "1.0.0"}', (d) => {
             Fs.writeFileSync(Path.join(d, 'main.aontu'), 'a: @"alias:old"\n');

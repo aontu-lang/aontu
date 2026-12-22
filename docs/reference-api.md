@@ -107,6 +107,12 @@ the one it formats. `sync`, `add`, `get` and `remove` take them and
 then refuse a `root` capability, because a confined run cannot reach
 the package cache they write.
 
+`--unpinned` goes wherever `--trust` does. It's local mode: an imported
+package that neither the lockfile nor a `#hash` pins loads from the
+vendor tree unchecked, where without it the import fails as
+`module_unpinned`. The package verbs read unpinned trees with or without
+it.
+
 Three options bind a document's `$name` for the run
 ([Variables](#variables)): `--var name=value`, read as aontu source;
 `--var-text name=value`, bound as text; and `--vars <file>`, which
@@ -4099,12 +4105,13 @@ const aontu = new Aontu({
     //   'system'            — the full chain (today's default)
     include: { root: '/models' },
     budget: { passes: 9, depth: 1000 },  // integer engine-event counts
+    unpinned: true,  // local mode: an unpinned module import loads unchecked
   },
 })
 ```
 
 Go mirrors it as `Aontu.Trust` (`TrustOptions`: `IncludeNone`,
-`IncludeMem`, `IncludeRoot`, `Budget`). A denied resolution is the
+`IncludeMem`, `IncludeRoot`, `Budget`, `Unpinned`). A denied resolution is the
 parse-stage `include_denied` error, pinned by
 `test/spec/include-trust.tsv` in both runners. Confinement is
 realpath-then-prefix-check on the resolved file, so a symlink inside the

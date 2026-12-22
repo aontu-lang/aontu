@@ -12503,12 +12503,20 @@ its entry, `aontu_meta/vendor/corp.example/rates/main.aontu`:
 currency: string & re("^[A-Z]{3}$")
 ```
 
-and `main.aontu`, which imports it:
+and `main.aontu`, which imports it. Pin the module before the import
+reads it, as a project's lockfile does:
 
 <!-- test: file main.aontu -->
 ```aontu
 price: @"corp.example/rates"
 price: currency: "EUR"
+```
+
+<!-- test: run -->
+```sh
+$ aontu sync
+verdict: ok
+corp.example/rates 1.0.0 aon1-ybVHuJEH7XaZ1lAY7hV8wHmQUq9PGb_PuSy0Z8VF2AA
 ```
 
 <!-- test: run -->
@@ -12521,9 +12529,10 @@ $ aontu main.aontu
 }
 ```
 
-The tools found the module in the vendored copy, and the rest is a
-load. A module the tools can't resolve is one the program supplies no
-source for: one never fetched, one whose package moved, and one whose
+The tools found the module in the vendored copy and checked it against
+the pin `sync` wrote, and the rest is a load. A module the tools can't
+resolve is one the program supplies no source for: one never fetched,
+one no lock or `#` pin names, one whose package moved, and one whose
 pin disagrees with what its source means, as a lock can. Each leaves
 the load unmade, so the document is an `error`, and so is one whose
 module imports itself. Rows from lm0 on of `test/spec/def-path.tsv` load the

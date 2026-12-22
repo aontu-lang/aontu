@@ -8,6 +8,22 @@ each change affects.
 
 ## Unreleased
 
+### An import that nothing pins is refused, outside local mode
+
+**Breaking.** #1258. Both engines. An imported package that neither the
+lockfile nor a `#hash` pins loaded from the vendor tree with no check,
+so an edited or hand-copied tree was evaluated as the package. It's now
+refused as `module_unpinned`, a new engine code, whose message says to
+run `aontu sync`. Local mode loads such an import unchecked while a
+package is being written: the global flag `--unpinned`, or the trust
+option `unpinned` (`TrustOptions.Unpinned` in Go). The package verbs
+always read unpinned trees, since they write the pins. A lockfile that
+isn't canonical, or an entry with no `canon`, pins nothing, so its
+import is refused too. Rows: `test/spec/mod.tsv`, where `mod-unpinned`
+and its message are new and three rows move to `module_unpinned`; six
+fixtures gain the locks their rows assumed, and the definition's rows
+are unchanged.
+
 ### The package client records only what it verified, and bounds every request
 
 Both engines, #1257 and #1259 to #1264. Seven fixes to how the client

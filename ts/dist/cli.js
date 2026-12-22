@@ -185,6 +185,10 @@ Options:
                   command warns once for an include that leaves the
                   entry root
   --include-root <dir>  Shorthand for --trust root:<dir>
+  --unpinned      Local mode: an imported package that neither the
+                  lockfile nor a #hash pins loads from the vendor tree
+                  unchecked, where it is otherwise refused as
+                  module_unpinned. The verbs that take --trust take it too
   --text-ext <e>  Read these extensions as text too, comma-separated,
                   with or without dots (md,sql). .txt needs no flag; a
                   named format keeps its meaning, and .js stays
@@ -734,28 +738,37 @@ function makeTrustWarn() {
 // stdin/REPL).
 function trustOpts(trust, entryRoot) {
     const text = 0 === trust.textExt.length ? {} : { textExt: trust.textExt };
+    const local = true === trust.unpinned ? { trust: localMode(trust) } : {};
     switch (trust.kind) {
         case 'none':
-            return { ...text, ...hostOpts(trust), trust: { include: 'none' } };
+            return { ...text, ...hostOpts(trust), trust: { include: 'none', ...localMode(trust) } };
         case 'root':
             return {
-                ...text, ...hostOpts(trust), trust: { include: { root: trust.dir ?? entryRoot } },
+                ...text, ...hostOpts(trust),
+                trust: { include: { root: trust.dir ?? entryRoot }, ...localMode(trust) },
             };
         case 'system':
-            return { ...text, ...hostOpts(trust) };
+            return { ...text, ...hostOpts(trust), ...local };
         default: // system-warn: today's default plus the warning window
             return {
-                ...text, ...hostOpts(trust), trustWarn: makeTrustWarn(), trustWarnRoot: entryRoot,
+                ...text, ...hostOpts(trust), ...local,
+                trustWarn: makeTrustWarn(), trustWarnRoot: entryRoot,
             };
     }
 }
 function hostOpts(trust) {
     return undefined === trust.hostVars ? {} : { hostVars: trust.hostVars };
 }
+// Local mode, `--unpinned`, joins the trust profile: an import no lock
+// entry or hash pins loads.
+function localMode(trust) {
+    return true === trust.unpinned ? { unpinned: true } : {};
+}
 function takeTrust(argv, io = PROCESS_IO, noVars) {
     const rest = [];
     let trust = { kind: 'system-warn', textExt: [] };
     let textExt = [];
+    let unpinned = false;
     const bindings = [];
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
@@ -802,11 +815,14 @@ function takeTrust(argv, io = PROCESS_IO, noVars) {
             }
             textExt = [...textExt, ...list];
         }
+        else if ('--unpinned' === arg) {
+            unpinned = true;
+        }
         else {
             rest.push(arg);
         }
     }
-    trust = { ...trust, textExt };
+    trust = { ...trust, textExt, ...(unpinned ? { unpinned: true } : {}) };
     const hostVars = hostVarsOf(bindings, namesRead(rest, trust), io);
     return null === hostVars ? undefined :
         { argv: rest, trust: { ...trust, ...(undefined === hostVars ? {} : { hostVars }) } };
@@ -966,11 +982,11 @@ function replTrust(state, entryRoot) {
 function verbTrust(trust, entryRoot) {
     switch (trust.kind) {
         case 'none':
-            return { include: 'none' };
+            return { include: 'none', ...localMode(trust) };
         case 'root':
-            return { include: { root: trust.dir ?? entryRoot } };
+            return { include: { root: trust.dir ?? entryRoot }, ...localMode(trust) };
         default:
-            return undefined;
+            return true === trust.unpinned ? localMode(trust) : undefined;
     }
 }
 // THE INCLUDE OPTIONS A VERB RUNS UNDER, spread into its engine call:
@@ -2325,7 +2341,8 @@ const PKG_EXIT = {
 // resolver verifies with (ts/src/mod.ts), and for the same reason —
 // only the engine can say what a module MEANS.
 function pkgToolOptions(trust, entryRoot) {
-    const opts = verbOpts(trust, entryRoot);
+    // The tooling is what writes the pins, so it reads unpinned trees.
+    const opts = verbOpts({ ...trust, unpinned: true }, entryRoot);
     // The user cache lives outside any confinement root, so a confined
     // run reads the vendor tree only -- as the evaluator's own module
     // leg already does when a root is set.
@@ -5318,6 +5335,7 @@ function main(argv, servers = SERVERS) {
     const files = [];
     let trust = { kind: 'system-warn', textExt: [] };
     let textExt = [];
+    let unpinned = false;
     // The REPL's SESSION protocol (G7 phase 7): one JSON line per
     // answer, so a harness can drive the session. Named --jsonl rather
     // than the design's --json, which would read as the `:json` output
@@ -5476,6 +5494,9 @@ function main(argv, servers = SERVERS) {
             }
             textExt = [...textExt, ...list];
         }
+        else if ('--unpinned' === arg) {
+            unpinned = true;
+        }
         else if (arg.startsWith('-')) {
             process.stderr.write(`aontu: unknown option ${arg} (try --help)\n`);
             return finish(2);
@@ -5490,7 +5511,7 @@ function main(argv, servers = SERVERS) {
             ' (try --help)\n');
         return finish(2);
     }
-    trust = { ...trust, textExt };
+    trust = { ...trust, textExt, ...(unpinned ? { unpinned: true } : {}) };
     const file = files[0];
     if (null != file) {
         const hostVars = hostVarsOf(bindings, (0, node_fs_1.existsSync)(file) ? namesRead([file], trust) : undefined, PROCESS_IO);

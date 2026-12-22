@@ -22,6 +22,7 @@ type TrustArg = ({
 }) & {
     textExt: string[];
     hostVars?: HostVars;
+    unpinned?: true;
 };
 export type ReplState = {
     mode: Mode;

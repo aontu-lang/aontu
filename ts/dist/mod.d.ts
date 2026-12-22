@@ -40,6 +40,7 @@ export type ModuleOptions = {
     cache?: string;
     eval: ModuleEval;
     depth?: number;
+    unpinned?: boolean;
 };
 export type ModuleFound = {
     full: string;

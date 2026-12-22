@@ -44,12 +44,12 @@ and carries no counts.
 
 ## Classes
 
-There are seven classes, and the registry holds **216** codes across
+There are seven classes, and the registry holds **217** codes across
 them.
 
 | class | codes | what went wrong |
 |---|---|---|
-| `parse` | 67 | the text is not a document |
+| `parse` | 68 | the text is not a document |
 | `conflict` | 69 | two values cannot both hold |
 | `incomplete` | 12 | nothing contradicts, but the value is not concrete |
 | `reference` | 37 | a name or path resolves to nothing |
@@ -107,7 +107,7 @@ engine raised takes the class from the same row, never one of its own.
 pins codes and classes rather than prose, so match on `code`, not on
 `message`.
 
-**Hint text.** All 216 codes have hint text. `aontu explain --list`
+**Hint text.** All 217 codes have hint text. `aontu explain --list`
 prints them one per line, with each code's class beside it; a code
 carrying no text would be marked `(no text)`, and none is. A finding
 carries that text under `hint` when it repeats a code the engine
@@ -224,6 +224,7 @@ twenty rows have no such section and carry no link.
 | `module_missing` | 0.53.0 | A module import naming a package that is not in the project's local stores. ([Modules](reference-language.md#modules)) |
 | `module_moved` | 0.65.0 | A later version of the imported package declares a new path. ([Modules](reference-language.md#modules)) |
 | `module_path` | 0.54.0 | A domain-shaped module import whose path cannot be a directory on every platform the toolchain runs on. ([Modules](reference-language.md#modules)) |
+| `module_unpinned` | 0.77.0 | A module import that neither the lockfile nor a `#hash` pins, refused outside local mode, `--unpinned`. ([Modules](reference-language.md#modules)) |
 | `name_kind` | 0.77.0 | A keyword written where a call takes a name the keyword spells, as `esc(s, uri)`, `format(uuid)` or `pick(rows, date)`: a bare keyword is the kind, and the name is written in quotes. ([Scalar kinds (types)](reference-language.md#scalar-kinds-types)) |
 | `negative` | 0.51.0 | Unary minus applied to a non-numeric operand. ([The four numeric leaves](reference-language.md#the-four-numeric-leaves)) |
 | `not_number` | 0.51.0 | A numeric literal that reads as a non-finite value. ([The four numeric leaves](reference-language.md#the-four-numeric-leaves)) |

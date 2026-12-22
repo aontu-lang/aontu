@@ -86,6 +86,17 @@ function world(store) {
         Assert.equal((0, mod_1.moduleDir)('/s', 'alias:legacy'), Path.join('/s', 'alias', 'legacy'));
         Assert.equal((0, mod_1.cacheStoreDir)('/c', 'aon1-x', 'corp.example/w'), Path.join('/c', 'store', 'aon1-x', 'corp.example', 'w'));
     });
+    (0, node_test_1.test)('an-unpinned-import-loads-only-in-local-mode', () => {
+        const files = Path.join(__dirname, '..', '..', 'test', 'spec', 'files');
+        const unpinned = 'x: @"' + (0, srcpath_1.srcPath)(Path.join(files, 'modunpinned', 'main.aontu')) + '"';
+        Assert.throws(() => new aontu_1.Aontu().generate(unpinned), (err) => String(err.message).includes('module not pinned: corp.example/schemas/service'));
+        const local = new aontu_1.Aontu({ trust: { unpinned: true } });
+        Assert.deepEqual(local.generate(unpinned), { x: { svc: { name: 'auth', port: 8080 } } });
+        // A module that imports itself has no meaning to pin. In local mode
+        // its own import is found, and refused as its own ancestor.
+        const self = 'x: @"' + (0, srcpath_1.srcPath)(Path.join(files, 'modself', 'main.aontu')) + '"';
+        Assert.throws(() => new aontu_1.Aontu({ trust: { unpinned: true } }).generate(self), (err) => 'syntax' === err.errs()[0].why);
+    });
     (0, node_test_1.test)('cache-is-content-addressed', () => {
         const w = world('cache');
         const a0 = new aontu_1.Aontu({ mod: { cache: w.cache } });
