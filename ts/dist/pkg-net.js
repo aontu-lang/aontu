@@ -639,6 +639,17 @@ function writeTree(dir, entries) {
         (0, node_fs_1.writeFileSync)(full, e.data);
     }
 }
+// Minimum version selection over the closures: a key keeps the highest
+// version any dependency requires, with that version's pins.
+function selectPin(pins, e) {
+    const at = pins.findIndex((p) => p.key === e.key);
+    if (0 > at) {
+        pins.push(e);
+    }
+    else if (0 > (0, pkg_1.versionCompare)(pins[at].v, e.v)) {
+        pins[at] = e;
+    }
+}
 // ACQUIRE (spec ops.acquire): one package, its deps first, the pins
 // checked in order -- proof, bytes, meaning -- then recorded, cached
 // and returned for the lock.
@@ -706,14 +717,11 @@ async function acquire(ctx, pkg, asked, depth) {
                 ' declares ' + key + ' without the package it names', pkg);
         }
         const dep = await acquire(ctx, target, deps[key].v, depth + 1);
-        pins.push({
-            key, v: dep.version, canon: dep.canon, archive: dep.archive,
-            manifest: dep.manifestDigest, ...((0, mod_1.isAlias)(key) ? { pkg: target } : {}),
-        });
-        for (const e of dep.closure) {
-            if (!pins.some((p) => p.key === e.key)) {
-                pins.push(e);
-            }
+        for (const e of [{
+                key, v: dep.version, canon: dep.canon, archive: dep.archive,
+                manifest: dep.manifestDigest, ...((0, mod_1.isAlias)(key) ? { pkg: target } : {}),
+            }, ...dep.closure]) {
+            selectPin(pins, e);
         }
     }
     pins.sort((a, b) => (0, pkg_zip_1.cmpBytes)(a.key, b.key));

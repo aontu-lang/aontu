@@ -789,6 +789,19 @@ function writeTree(dir: string, entries: { path: string, data: Uint8Array }[]): 
 }
 
 
+// Minimum version selection over the closures: a key keeps the highest
+// version any dependency requires, with that version's pins.
+function selectPin(pins: LockEntry[], e: LockEntry): void {
+  const at = pins.findIndex((p) => p.key === e.key)
+  if (0 > at) {
+    pins.push(e)
+  }
+  else if (0 > versionCompare(pins[at].v, e.v)) {
+    pins[at] = e
+  }
+}
+
+
 // ACQUIRE (spec ops.acquire): one package, its deps first, the pins
 // checked in order -- proof, bytes, meaning -- then recorded, cached
 // and returned for the lock.
@@ -861,14 +874,11 @@ export async function acquire(ctx: AcquireCtx, pkg: string, asked: string | unde
         ' declares ' + key + ' without the package it names', pkg)
     }
     const dep = await acquire(ctx, target, deps[key].v, depth + 1)
-    pins.push({
+    for (const e of [{
       key, v: dep.version, canon: dep.canon, archive: dep.archive,
       manifest: dep.manifestDigest, ...(isAlias(key) ? { pkg: target } : {}),
-    })
-    for (const e of dep.closure) {
-      if (!pins.some((p) => p.key === e.key)) {
-        pins.push(e)
-      }
+    }, ...dep.closure]) {
+      selectPin(pins, e)
     }
   }
   pins.sort((a, b) => cmpBytes(a.key, b.key))

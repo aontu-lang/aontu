@@ -1777,6 +1777,29 @@ func TestAStalledRequestIsNoAnswerAndAPublishFollowsNoRedirect(t *testing.T) {
 	}
 }
 
+func TestAClosureKeepsTheHighestVersionAnyDependencyRequires(t *testing.T) {
+	w := newNetWorld(t)
+	w.mustPublish(w.publisher("base", "1.0.0", "x: 1\nlimits: close({})\n", ""))
+	w.mustPublish(w.publisher("base", "1.1.0", "x: 1\nlimits: close({y?: integer})\n", ""))
+	// a requires the lower base and sorts before it; top requires the
+	// higher itself, so a's closure reaches top's lock first.
+	w.mustPublish(w.publisherWith("a", "1.0.0", "name: string\n", "\"corp.example/base\": {v: \"1.0.0\"}", ""))
+	w.mustPublish(w.publisherWith("top", "1.0.0", "@\"corp.example/base\"\n",
+		"\"corp.example/a\": {v: \"1.0.0\"}, \"corp.example/base\": {v: \"1.1.0\"}", ""))
+	app := w.consumer("\"corp.example/top\": {v: \"1.0.0\"}", "")
+	if r := w.sync(app, false); "ok" != r.Verdict {
+		t.Fatalf("sync: %+v", r)
+	}
+	pins := readLock(app)
+	if "1.1.0" != pins["corp.example/base"].V {
+		t.Fatalf("consumer: %+v", pins)
+	}
+	kept := readLock(cacheStoreDir(w.cache, pins["corp.example/top"].Canon, "corp.example/top"))
+	if 2 != len(kept) || "1.0.0" != kept["corp.example/a"].V || "1.1.0" != kept["corp.example/base"].V {
+		t.Fatalf("store: %+v", kept)
+	}
+}
+
 func TestOutdatedWalksTheWholeClosureThatMoves(t *testing.T) {
 	w := newNetWorld(t)
 	w.mustPublish(w.publisher("base", "1.0.0", "x: 1\nlimits: close({})\n", ""))

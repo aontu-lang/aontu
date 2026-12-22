@@ -934,6 +934,20 @@ func randomHex() string {
 	return hex.EncodeToString(b)
 }
 
+// Minimum version selection over the closures: a key keeps the highest
+// version any dependency requires, with that version's pins.
+func selectPin(pins []LockEntry, e LockEntry) []LockEntry {
+	for i, p := range pins {
+		if p.Key == e.Key {
+			if 0 > VersionCompare(p.V, e.V) {
+				pins[i] = e
+			}
+			return pins
+		}
+	}
+	return append(pins, e)
+}
+
 // acquire (spec ops.acquire): one package, its deps first, the pins
 // checked in order -- proof, bytes, meaning -- then recorded, cached
 // and returned for the lock.
@@ -1013,11 +1027,8 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 		if isAlias(key) {
 			e.Pkg = target
 		}
-		pins = append(pins, e)
-		for _, c := range dep.closure {
-			if !hasKey(pins, c.Key) {
-				pins = append(pins, c)
-			}
+		for _, c := range append([]LockEntry{e}, dep.closure...) {
+			pins = selectPin(pins, c)
 		}
 	}
 	sort.Slice(pins, func(i, j int) bool { return pins[i].Key < pins[j].Key })

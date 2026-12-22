@@ -24,7 +24,7 @@ import {
 import type { PkgHttp, Served } from '../dist/pkg-net'
 import { zipCanonical, sha256Hex } from '../dist/pkg-zip'
 import { readLock, ARCHIVE_LIMITS } from '../dist/pkg'
-import { cacheSeenDir, moduleDir } from '../dist/mod'
+import { cacheSeenDir, cacheStoreDir, moduleDir } from '../dist/mod'
 
 
 const SERVICE = 'name: string\nport: *8080 | integer\n'
@@ -1704,6 +1704,31 @@ describe('pkg-net', () => {
         await new Promise<void>((r) => s.server.close(() => r()))
       }
     }
+  })
+
+
+  test('a-closure-keeps-the-highest-version-any-dependency-requires', async () => {
+    const w = world()
+    const http = dirHttp(w.repo)
+    Assert.equal((await publish(w, publisher(w, 'base', '1.0.0', 'x: 1\nlimits: close({})\n'))).code, 0)
+    Assert.equal((await publish(w, publisher(w, 'base', '1.1.0', 'x: 1\nlimits: close({y?: integer})\n'))).code, 0)
+    // a requires the lower base and sorts before it; top requires the
+    // higher itself, so a's closure reaches top's lock first.
+    const a = await publish(w, await publisherWith(w, 'a', '1.0.0', 'name: string\n',
+      '"corp.example/base": {v: "1.0.0"}'))
+    Assert.equal(a.code, 0, a.out)
+    const top = await publish(w, await publisherWith(w, 'top', '1.0.0', '@"corp.example/base"\n',
+      '"corp.example/a": {v: "1.0.0"}, "corp.example/base": {v: "1.1.0"}'))
+    Assert.equal(top.code, 0, top.out)
+    const app = consumer(w, '"corp.example/top": {v: "1.0.0"}')
+    const r = await run(w, http, 'sync', [app])
+    Assert.equal(r.code, 0, r.out)
+    const pins = readLock(app)
+    Assert.equal(pins['corp.example/base'].v, '1.1.0')
+    const kept = readLock(cacheStoreDir(Path.join(w.cache, 'aontu', 'pkg'),
+      pins['corp.example/top'].canon, 'corp.example/top'))
+    Assert.deepEqual(Object.keys(kept).sort(), ['corp.example/a', 'corp.example/base'])
+    Assert.equal(kept['corp.example/base'].v, '1.1.0')
   })
 
 
