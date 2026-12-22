@@ -1324,6 +1324,13 @@ func PkgSync(root string, opts *PkgOptions, http PkgHTTP, args SyncArgs) PkgSync
 	}
 
 	resolved := PkgResolve(root, opts)
+	// A version the lock already holds keeps its pins, so a tree that
+	// differs from them is verify's mismatch rather than a new pin.
+	for i, e := range resolved.Lock {
+		if p, held := previous[e.Key]; held && p.V == e.V && p.Pkg == e.Pkg {
+			resolved.Lock[i] = p
+		}
+	}
 	report.Lock = resolved.Lock
 	for _, m := range resolved.Missing {
 		missing[m] = true

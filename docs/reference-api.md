@@ -3372,6 +3372,11 @@ its signed manifest:
 }}
 ```
 
+A version the lockfile already pins keeps those pins. When its tree
+differs from them, `sync` reports the mismatch as `aontu pkg verify`
+does, and doesn't pin the tree again. `aontu pkg tidy` pins what the
+stores hold.
+
 **The vendor tree is the build.** `aontu_meta/vendor/<package-path>/`
 holds every package of the closure as a real copy, one directory per
 `/`-element, uppercase escaped as `!x`, with the served manifest and

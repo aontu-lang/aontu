@@ -1117,6 +1117,12 @@ export async function pkgSync(root: string, options: PkgToolOptions, http: PkgHt
   }
 
   const resolved = pkgResolve(root, options)
+  // A version the lock already holds keeps its pins, so a tree that
+  // differs from them is verify's mismatch rather than a new pin.
+  resolved.lock = resolved.lock.map((e) => {
+    const p = previous[e.key]
+    return null != p && p.v === e.v && p.pkg === e.pkg ? p : e
+  })
   report.lock = resolved.lock
   report.missing = [...new Set([...missing, ...resolved.missing])].sort(cmpBytes)
   report.unevaluable = resolved.unevaluable

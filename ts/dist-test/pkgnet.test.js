@@ -223,14 +223,24 @@ function lockOf(app) {
         Assert.match(added.out, /lockfile would change: corp.example\/common: unlocked -> 1.0.0/);
         Assert.ok(!Fs.existsSync(Path.join(w.cache, 'aontu', 'pkg', 'download', 'corp.example', 'common')), 'frozen fetched before refusing');
         Assert.equal((await run(w, http, 'sync', [app])).code, 0);
-        // A tampered vendor tree repins; a dependency dropped from the
-        // package file drops from the lock. Both are changes.
+        // A tampered vendor tree keeps its pins and is a mismatch. An alias
+        // retargeted at the same version would repin, and a dependency
+        // dropped from the package file drops from the lock: both are changes.
         const main = Path.join(app, 'aontu_meta', 'vendor', 'corp.example', 'service', 'main.aontu');
         Fs.writeFileSync(main, SERVICE.replace('8080', '9090'));
         const tampered = await run(w, http, 'sync', ['--frozen', app]);
         Assert.equal(tampered.code, 1);
-        Assert.match(tampered.out, /lockfile would change: corp.example\/service: repinned/);
+        Assert.match(tampered.out, /^verdict: mismatch\n/);
+        Assert.match(tampered.out, /corp.example\/service: pinned archive sha256:[0-9a-f]+ but the store holds sha256:/);
         Fs.writeFileSync(main, SERVICE);
+        await publish(w, publisher(w, 'other', '1.0.0', 'x: 1\n'));
+        const aliased = consumer(w, '"alias:x": {v: "1.0.0", pkg: "corp.example/common"}');
+        Assert.equal((await run(w, http, 'sync', [aliased])).code, 0);
+        Fs.writeFileSync(Path.join(aliased, 'pkg.aontu'), Fs.readFileSync(Path.join(aliased, 'pkg.aontu'), 'utf8')
+            .replace('corp.example/common', 'corp.example/other'));
+        const retargeted = await run(w, http, 'sync', ['--frozen', aliased]);
+        Assert.equal(retargeted.code, 1, retargeted.out);
+        Assert.match(retargeted.out, /lockfile would change: alias:x: repinned/);
         Fs.writeFileSync(Path.join(app, 'pkg.aontu'), Fs.readFileSync(Path.join(app, 'pkg.aontu'), 'utf8').split('\n')
             .filter((l) => !l.includes('common')).join('\n'));
         const dropped = await run(w, http, 'sync', ['--frozen', app]);
@@ -250,14 +260,28 @@ function lockOf(app) {
         Assert.equal(r.code, 0, r.out);
         Assert.match(r.out, /fetched: corp.example\/service 1.4.2/);
         Assert.match(Fs.readFileSync(Path.join(app, 'aontu_meta', 'vendor', 'corp.example', 'service', 'main.aontu'), 'utf8'), /8080/);
-        // A hand-vendored tree that names no version is taken as it is.
+        // A tree edited under a locked version, its manifest removed, keeps
+        // the pins it was locked with: a mismatch, never a new pin.
         write(Path.join(app, 'aontu_meta', 'vendor', 'corp.example', 'service'), {
             'pkg.aontu': 'pkg: {path: "corp.example/service", main: "main.aontu"}\n',
         });
         Fs.rmSync(Path.join(app, 'aontu_meta', 'vendor', 'corp.example', 'service', 'aontu_meta'), { recursive: true });
-        const kept = await run(w, http, 'sync', [app]);
-        Assert.equal(kept.code, 0, kept.out);
-        Assert.ok(!kept.out.includes('fetched'));
+        const edited = await run(w, http, 'sync', [app]);
+        Assert.equal(edited.code, 1, edited.out);
+        Assert.match(edited.out, /^verdict: mismatch\n/);
+        Assert.match(edited.out, /corp.example\/service: pinned archive sha256:[0-9a-f]+ but the store holds sha256:/);
+        Assert.ok(!edited.out.includes('fetched'));
+        // A hand-vendored tree the lock lacks, naming no version, is taken
+        // as it is and pinned from what is on disk.
+        const hand = consumer(w, '"corp.example/service": {v: "1.4.2"}');
+        write(Path.join(hand, 'aontu_meta', 'vendor', 'corp.example', 'service'), {
+            'pkg.aontu': 'pkg: {path: "corp.example/service", main: "main.aontu"}\n',
+            'main.aontu': SERVICE,
+        });
+        const taken = await run(w, http, 'sync', [hand]);
+        Assert.equal(taken.code, 0, taken.out);
+        Assert.ok(!taken.out.includes('fetched'));
+        Assert.equal((0, pkg_1.readLock)(hand)['corp.example/service'].manifest, undefined);
         // With the vendor tree gone, the cache serves without a fetch.
         Fs.rmSync(Path.join(app, 'aontu_meta', 'vendor'), { recursive: true });
         const cached = await run(w, http, 'sync', [app]);

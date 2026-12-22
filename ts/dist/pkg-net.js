@@ -919,6 +919,12 @@ async function pkgSync(root, options, http, args = {}) {
         }
     };
     const resolved = (0, pkg_1.pkgResolve)(root, options);
+    // A version the lock already holds keeps its pins, so a tree that
+    // differs from them is verify's mismatch rather than a new pin.
+    resolved.lock = resolved.lock.map((e) => {
+        const p = previous[e.key];
+        return null != p && p.v === e.v && p.pkg === e.pkg ? p : e;
+    });
     report.lock = resolved.lock;
     report.missing = [...new Set([...missing, ...resolved.missing])].sort(pkg_zip_1.cmpBytes);
     report.unevaluable = resolved.unevaluable;

@@ -321,13 +321,27 @@ func TestPkgSyncFrozenRefusesAChangingLock(t *testing.T) {
 		t.Fatalf("sync: %+v", r)
 	}
 
+	// A tampered vendor tree keeps its pins and is a mismatch. An alias
+	// retargeted at the same version would repin, and a dependency
+	// dropped from the package file drops from the lock: both are changes.
 	main := filepath.Join(app, "aontu_meta", "vendor", "corp.example", "service", "main.aontu")
 	write(t, main, strings.Replace(netService, "8080", "9090", 1))
 	tampered := w.sync(app, true)
-	if "frozen" != tampered.Verdict || !contains(tampered.Changes, "corp.example/service: repinned") {
+	if "mismatch" != tampered.Verdict || 0 == len(tampered.Mismatched) || "archive" != tampered.Mismatched[0].Pin {
 		t.Fatalf("frozen tamper: %+v", tampered)
 	}
 	write(t, main, netService)
+
+	w.mustPublish(w.publisher("other", "1.0.0", "x: 1\n", ""))
+	aliased := w.consumer("\"alias:x\": {v: \"1.0.0\", pkg: \"corp.example/common\"}", "")
+	if r := w.sync(aliased, false); "ok" != r.Verdict {
+		t.Fatalf("alias: %+v", r)
+	}
+	write(t, filepath.Join(aliased, "pkg.aontu"),
+		strings.Replace(mustRead(t, filepath.Join(aliased, "pkg.aontu")), "corp.example/common", "corp.example/other", 1))
+	if r := w.sync(aliased, true); "frozen" != r.Verdict || !contains(r.Changes, "alias:x: repinned") {
+		t.Fatalf("retargeted: %+v", r)
+	}
 
 	lines := []string{}
 	for _, l := range strings.Split(mustRead(t, pkgAon), "\n") {
@@ -355,11 +369,24 @@ func TestPkgSyncReplacesAVendorTreeAtAnotherVersion(t *testing.T) {
 		t.Fatalf("replace: %+v", r)
 	}
 
-	// A hand-vendored tree that names no version is taken as it is.
+	// A tree edited under a locked version, its manifest removed, keeps
+	// the pins it was locked with: a mismatch, never a new pin.
 	write(t, filepath.Join(vendored, "pkg.aontu"), "pkg: {path: \"corp.example/service\", main: \"main.aontu\"}\n")
 	_ = os.RemoveAll(filepath.Join(vendored, "aontu_meta"))
-	if kept := w.sync(app, false); "ok" != kept.Verdict || 0 != len(kept.Fetched) {
-		t.Fatalf("kept: %+v", kept)
+	if edited := w.sync(app, false); "mismatch" != edited.Verdict || 0 != len(edited.Fetched) ||
+		0 == len(edited.Mismatched) || "archive" != edited.Mismatched[0].Pin {
+		t.Fatalf("edited: %+v", edited)
+	}
+
+	// A hand-vendored tree the lock lacks, naming no version, is taken
+	// as it is and pinned from what is on disk.
+	hand := w.consumer("\"corp.example/service\": {v: \"1.4.2\"}", "")
+	handVendored := filepath.Join(hand, "aontu_meta", "vendor", "corp.example", "service")
+	write(t, filepath.Join(handVendored, "pkg.aontu"), "pkg: {path: \"corp.example/service\", main: \"main.aontu\"}\n")
+	write(t, filepath.Join(handVendored, "main.aontu"), netService)
+	if taken := w.sync(hand, false); "ok" != taken.Verdict || 0 != len(taken.Fetched) ||
+		"" != readLock(hand)["corp.example/service"].Manifest {
+		t.Fatalf("taken: %+v", taken)
 	}
 	// With the vendor tree gone, the cache serves without a fetch.
 	_ = os.RemoveAll(filepath.Join(app, "aontu_meta", "vendor"))
@@ -1184,8 +1211,9 @@ func TestPkgChangeTakenBack(t *testing.T) {
 		t.Fatalf("resync: %+v", r)
 	}
 	write(t, main, "name: string\n")
-	if r := w.sync(app, false); "mismatch" != r.Verdict || 1 != len(r.Mismatched) || "manifest" != r.Mismatched[0].Pin {
-		t.Fatalf("a changed tree disagrees with its kept manifest: %+v", r)
+	if r := w.sync(app, false); "mismatch" != r.Verdict || 2 != len(r.Mismatched) ||
+		"archive" != r.Mismatched[0].Pin || "manifest" != r.Mismatched[1].Pin {
+		t.Fatalf("a changed tree disagrees with its pins and its kept manifest: %+v", r)
 	}
 }
 
