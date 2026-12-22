@@ -8,6 +8,37 @@ each change affects.
 
 ## Unreleased
 
+### The package client records only what it verified, and bounds every request
+
+Both engines, #1257 and #1259 to #1264. Seven fixes to how the client
+fetches and locks a package:
+
+- A version is recorded as seen once its proof, bytes and meaning have
+  verified, under the signer its proof names. Every version a list
+  offered was recorded first, so a mirror could name versions never
+  published and each became a permanent `list_rollback`. A tombstone no
+  longer excuses a version the list lacks: nothing can check one, and a
+  withdrawal leaves its version listed.
+- A plain `aontu sync` keeps the pins of a version the lock holds. A tree
+  edited since the lock, its kept manifest removed, was re-locked without
+  a word; it is now a mismatch, and under `--frozen` a mismatch rather
+  than `repinned`.
+- The publish refuses a redirect in TypeScript, as Go and both reads
+  did. A read that sends nothing for 30 seconds is no answer, so the next
+  base is asked, and a publish has 300 seconds in all; nothing had a
+  time limit.
+- A downloaded module that spends an evaluation budget is refused as
+  `evaluation_budget`, a new refusal code, naming the budget. It was
+  `module_integrity`.
+- A closure keeps the highest version any dependency requires. It kept
+  the first, and a direct dependency reached first through another's
+  closure was pinned twice, which made the package unacquirable.
+- The lockfile has a line for each entry between the lines that open and
+  close it, where it was one line. `--frozen` compares entries, so a
+  lockfile in the one-line layout holds and is left alone; a plain sync
+  writes it again. Go named a key the lock lacked `repinned` under
+  `--frozen`, where TypeScript named it `unlocked`; both say `unlocked`.
+
 ### A spread that is a path or a name reads at one place
 
 **Breaking.** #1195, ruling 146. Both engines. A spread written as a
