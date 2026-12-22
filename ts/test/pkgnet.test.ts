@@ -19,6 +19,7 @@ import {
   publisherFromToken, parsePkgSpec, repoConfig, trustEntryFor, patternMatches,
   baseAdmitted, isLoopback, relPathError, objectPath, pkgWhy, pkgSync,
   writeLayout, PkgRefusal, timestamp, COOLDOWN_HOURS, LIMITS, servedUrl, readBounded,
+  REQUEST_LIMITS,
 } from '../dist/pkg-net'
 import type { PkgHttp, Served } from '../dist/pkg-net'
 import { zipCanonical, sha256Hex } from '../dist/pkg-zip'
@@ -1629,7 +1630,65 @@ describe('pkg-net', () => {
     const whole = await defaultHttp().get(url)
     Assert.equal(whole.body.length, 6000)
     await new Promise<void>((r) => big.close(() => r()))
-    Assert.equal((await readBounded(new Response(null), 10)).length, 0)
+    Assert.equal((await readBounded(new Response(null), 10, () => {})).length, 0)
+  })
+
+
+  test('a-stalled-request-is-no-answer-and-a-publish-follows-no-redirect', async () => {
+    const listen = async (handler: (req: any, res: any) => void) => {
+      const server = createServer(handler)
+      await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()))
+      return { server, url: 'http://127.0.0.1:' + (server.address() as any).port }
+    }
+    const saved = { ...REQUEST_LIMITS }
+    REQUEST_LIMITS.stallMs = 300
+    REQUEST_LIMITS.publishMs = 300
+    const parts = { manifest: new Uint8Array(), proof: new Uint8Array(), archive: new Uint8Array() }
+    const reached: string[] = []
+    const servers = [
+      // Silent before the headers; silent after the first bytes; slow,
+      // but never quiet for long; a redirect, and its target.
+      await listen(() => {}),
+      await listen((_req, res) => { res.writeHead(200); res.write('partial') }),
+      await listen((_req, res) => {
+        res.writeHead(200)
+        let n = 0
+        const tick = setInterval(() => {
+          res.write('x')
+          if (8 === ++n) {
+            clearInterval(tick)
+            res.end()
+          }
+        }, 50)
+      }),
+      await listen((req, res) => {
+        reached.push(req.headers.authorization ?? '')
+        res.writeHead(201)
+        res.end()
+      }),
+    ]
+    servers.push(await listen((_req, res) => {
+      res.writeHead(307, { location: servers[3].url + '/v1/publish' })
+      res.end()
+    }))
+    try {
+      const [mute, halt, slow, , moved] = servers
+      Assert.equal((await defaultHttp().get(mute.url + '/x')).status, 0)
+      Assert.equal((await defaultHttp().get(halt.url + '/x')).status, 0)
+      const got = await defaultHttp().get(slow.url + '/x')
+      Assert.equal(got.status, 200)
+      Assert.equal(Buffer.from(got.body).toString(), 'xxxxxxxx')
+      Assert.equal((await defaultHttp().post(mute.url + '/v1/publish', parts, 'tok')).status, 0)
+      Assert.equal((await defaultHttp().post(moved.url + '/v1/publish', parts, 'tok')).status, 307)
+      Assert.deepEqual(reached, [])
+    }
+    finally {
+      Object.assign(REQUEST_LIMITS, saved)
+      for (const s of servers) {
+        s.server.closeAllConnections()
+        await new Promise<void>((r) => s.server.close(() => r()))
+      }
+    }
   })
 
 

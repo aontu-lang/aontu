@@ -1702,6 +1702,63 @@ func TestTheTransportReadsToTheCap(t *testing.T) {
 	}
 }
 
+func TestAStalledRequestIsNoAnswerAndAPublishFollowsNoRedirect(t *testing.T) {
+	savedStall, savedPublish := RequestStall, PublishDeadline
+	defer func() { RequestStall, PublishDeadline = savedStall, savedPublish }()
+	RequestStall, PublishDeadline = 300*time.Millisecond, 300*time.Millisecond
+	// Silent before the headers; silent after the first bytes; slow, but
+	// never quiet for long; a redirect, and its target.
+	mute := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, req *http.Request) {
+		// The server notices the client leave only once the body is read.
+		_, _ = io.Copy(io.Discard, req.Body)
+		<-req.Context().Done()
+	}))
+	defer mute.Close()
+	halt := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+		rw.WriteHeader(200)
+		_, _ = rw.Write([]byte("partial"))
+		rw.(http.Flusher).Flush()
+		<-req.Context().Done()
+	}))
+	defer halt.Close()
+	slow := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+		rw.WriteHeader(200)
+		for range 8 {
+			time.Sleep(50 * time.Millisecond)
+			_, _ = rw.Write([]byte("x"))
+			rw.(http.Flusher).Flush()
+		}
+	}))
+	defer slow.Close()
+	var reached []string
+	target := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+		reached = append(reached, req.Header.Get("Authorization"))
+		rw.WriteHeader(201)
+	}))
+	defer target.Close()
+	moved := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+		http.Redirect(rw, req, target.URL+"/v1/publish", 307)
+	}))
+	defer moved.Close()
+
+	client := DefaultHTTP()
+	if r := client.Get(mute.URL + "/x"); 0 != r.Status {
+		t.Fatalf("mute: %d", r.Status)
+	}
+	if r := client.Get(halt.URL + "/x"); 0 != r.Status {
+		t.Fatalf("halt: %d", r.Status)
+	}
+	if r := client.Get(slow.URL + "/x"); 200 != r.Status || "xxxxxxxx" != string(r.Body) {
+		t.Fatalf("slow: %d %q", r.Status, r.Body)
+	}
+	if r := client.Post(mute.URL+"/v1/publish", PublishParts{}, "tok"); 0 != r.Status {
+		t.Fatalf("mute publish: %d", r.Status)
+	}
+	if r := client.Post(moved.URL+"/v1/publish", PublishParts{}, "tok"); 307 != r.Status || 0 != len(reached) {
+		t.Fatalf("redirect: %d %v", r.Status, reached)
+	}
+}
+
 func TestOutdatedWalksTheWholeClosureThatMoves(t *testing.T) {
 	w := newNetWorld(t)
 	w.mustPublish(w.publisher("base", "1.0.0", "x: 1\nlimits: close({})\n", ""))

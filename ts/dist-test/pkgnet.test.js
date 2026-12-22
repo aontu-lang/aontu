@@ -1381,7 +1381,63 @@ function lockOf(app) {
         const whole = await (0, pkg_net_1.defaultHttp)().get(url);
         Assert.equal(whole.body.length, 6000);
         await new Promise((r) => big.close(() => r()));
-        Assert.equal((await (0, pkg_net_1.readBounded)(new Response(null), 10)).length, 0);
+        Assert.equal((await (0, pkg_net_1.readBounded)(new Response(null), 10, () => { })).length, 0);
+    });
+    (0, node_test_1.test)('a-stalled-request-is-no-answer-and-a-publish-follows-no-redirect', async () => {
+        const listen = async (handler) => {
+            const server = (0, node_http_1.createServer)(handler);
+            await new Promise((r) => server.listen(0, '127.0.0.1', () => r()));
+            return { server, url: 'http://127.0.0.1:' + server.address().port };
+        };
+        const saved = { ...pkg_net_1.REQUEST_LIMITS };
+        pkg_net_1.REQUEST_LIMITS.stallMs = 300;
+        pkg_net_1.REQUEST_LIMITS.publishMs = 300;
+        const parts = { manifest: new Uint8Array(), proof: new Uint8Array(), archive: new Uint8Array() };
+        const reached = [];
+        const servers = [
+            // Silent before the headers; silent after the first bytes; slow,
+            // but never quiet for long; a redirect, and its target.
+            await listen(() => { }),
+            await listen((_req, res) => { res.writeHead(200); res.write('partial'); }),
+            await listen((_req, res) => {
+                res.writeHead(200);
+                let n = 0;
+                const tick = setInterval(() => {
+                    res.write('x');
+                    if (8 === ++n) {
+                        clearInterval(tick);
+                        res.end();
+                    }
+                }, 50);
+            }),
+            await listen((req, res) => {
+                reached.push(req.headers.authorization ?? '');
+                res.writeHead(201);
+                res.end();
+            }),
+        ];
+        servers.push(await listen((_req, res) => {
+            res.writeHead(307, { location: servers[3].url + '/v1/publish' });
+            res.end();
+        }));
+        try {
+            const [mute, halt, slow, , moved] = servers;
+            Assert.equal((await (0, pkg_net_1.defaultHttp)().get(mute.url + '/x')).status, 0);
+            Assert.equal((await (0, pkg_net_1.defaultHttp)().get(halt.url + '/x')).status, 0);
+            const got = await (0, pkg_net_1.defaultHttp)().get(slow.url + '/x');
+            Assert.equal(got.status, 200);
+            Assert.equal(Buffer.from(got.body).toString(), 'xxxxxxxx');
+            Assert.equal((await (0, pkg_net_1.defaultHttp)().post(mute.url + '/v1/publish', parts, 'tok')).status, 0);
+            Assert.equal((await (0, pkg_net_1.defaultHttp)().post(moved.url + '/v1/publish', parts, 'tok')).status, 307);
+            Assert.deepEqual(reached, []);
+        }
+        finally {
+            Object.assign(pkg_net_1.REQUEST_LIMITS, saved);
+            for (const s of servers) {
+                s.server.closeAllConnections();
+                await new Promise((r) => s.server.close(() => r()));
+            }
+        }
     });
     (0, node_test_1.test)('outdated-walks-the-whole-closure-that-moves', async () => {
         const w = world();

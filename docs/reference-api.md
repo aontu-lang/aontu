@@ -3392,7 +3392,9 @@ repo: trust: "corp.example/*": { signer:"ed25519:q520…" inclusion:none }
 ```
 
 `base` lists the repositories to read from, in order; `--base <url>`
-on the command line replaces the list. A base is `https`, or `http` on a
+on the command line replaces the list. A base that sends nothing for 30
+seconds counts as not answering, and the next one is asked; a redirect
+is never followed. A base is `https`, or `http` on a
 loopback host, which is how a local `aontu pkg serve` is reached. A name
 matching `private` is never sent to a public base: it is read from
 `private_base`, or refused when none is configured. `trust` maps a
@@ -3552,7 +3554,10 @@ instead of sending anything: the archive, manifest and proof under
 `pkg/<path>/@v/`, the version list and `@latest`, and the advisory
 derived from `retract` declarations. That directory is a repository,
 which `aontu pkg serve` serves and a consumer reads over a loopback
-base. `--write <url>` names another write path.
+base. `--write <url>` names another write path. The write path's
+answer is taken as it comes: a redirect is not followed, so the token
+goes nowhere else, and a publish with no answer within 300 seconds is
+refused `fetch_failed`.
 
 **Exit codes.** `0` sent or dry run; `1` refused, or breaking; `2`
 usage; `3` the gate is undecided; `4` the package cannot be minted.

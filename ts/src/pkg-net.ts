@@ -1911,7 +1911,8 @@ export function splitListen(listen: string): [string, number] {
 
 // A body read no further than the archive cap: what comes back past
 // it is over the cap by construction, and every reader refuses it.
-export async function readBounded(r: Response, max: number): Promise<Uint8Array> {
+export async function readBounded(r: Response, max: number,
+  progress: () => void): Promise<Uint8Array> {
   const chunks: Uint8Array[] = []
   let total = 0
   const reader = r.body?.getReader()
@@ -1920,6 +1921,7 @@ export async function readBounded(r: Response, max: number): Promise<Uint8Array>
     if (done) {
       break
     }
+    progress()
     chunks.push(value)
     total += value.length
   }
@@ -1929,16 +1931,30 @@ export async function readBounded(r: Response, max: number): Promise<Uint8Array>
   return new Uint8Array(Buffer.concat(chunks))
 }
 
+// A read that goes stallMs without a byte is no answer, so the next
+// base is asked; a publish is bounded whole, as its upload's progress
+// cannot be seen.
+export const REQUEST_LIMITS = { stallMs: 30000, publishMs: 300000 }
+
 // THE ADAPTER: the platform's fetch, and the multipart a publish sends.
 export function defaultHttp(): PkgHttp {
   return {
     get: async (url: string) => {
+      const quiet = new AbortController()
+      const stall = setTimeout(() => quiet.abort(), REQUEST_LIMITS.stallMs)
       try {
-        const r = await fetch(url, { redirect: 'manual' })
-        return { status: r.status, body: await readBounded(r, ARCHIVE_LIMITS.bytes) }
+        const r = await fetch(url, { redirect: 'manual', signal: quiet.signal })
+        stall.refresh()
+        return {
+          status: r.status,
+          body: await readBounded(r, ARCHIVE_LIMITS.bytes, () => stall.refresh()),
+        }
       }
       catch {
         return { status: 0, body: new Uint8Array() }
+      }
+      finally {
+        clearTimeout(stall)
       }
     },
     post: async (url: string, parts: PublishParts, token: string) => {
@@ -1948,7 +1964,8 @@ export function defaultHttp(): PkgHttp {
       form.set('archive', new Blob([Buffer.from(parts.archive)], { type: 'application/zip' }), 'archive.zip')
       try {
         const r = await fetch(url, {
-          method: 'POST', body: form,
+          method: 'POST', body: form, redirect: 'manual',
+          signal: AbortSignal.timeout(REQUEST_LIMITS.publishMs),
           headers: '' === token ? {} : { authorization: 'Bearer ' + token },
         })
         return { status: r.status, body: new Uint8Array(await r.arrayBuffer()) }

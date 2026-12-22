@@ -1,7 +1,7 @@
 "use strict";
 /* Copyright (c) 2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.relPathError = exports.PkgRefusal = exports.SIGNATURE_ENCODING = exports.ARCHIVE_MAX_FILE_BYTES = exports.ARCHIVE_MAX_FILES = exports.ARCHIVE_MAX_UNPACKED = exports.ARCHIVE_MAX_BYTES = exports.LIMITS = exports.CLOSURE_MAX = exports.COOLDOWN_HOURS = exports.PUBLISH_PATH = exports.DEFAULT_WRITE = exports.DEFAULT_BASE = void 0;
+exports.REQUEST_LIMITS = exports.relPathError = exports.PkgRefusal = exports.SIGNATURE_ENCODING = exports.ARCHIVE_MAX_FILE_BYTES = exports.ARCHIVE_MAX_FILES = exports.ARCHIVE_MAX_UNPACKED = exports.ARCHIVE_MAX_BYTES = exports.LIMITS = exports.CLOSURE_MAX = exports.COOLDOWN_HOURS = exports.PUBLISH_PATH = exports.DEFAULT_WRITE = exports.DEFAULT_BASE = void 0;
 exports.isLoopback = isLoopback;
 exports.baseAdmitted = baseAdmitted;
 exports.repoConfig = repoConfig;
@@ -1562,7 +1562,7 @@ function splitListen(listen) {
 }
 // A body read no further than the archive cap: what comes back past
 // it is over the cap by construction, and every reader refuses it.
-async function readBounded(r, max) {
+async function readBounded(r, max, progress) {
     const chunks = [];
     let total = 0;
     const reader = r.body?.getReader();
@@ -1571,6 +1571,7 @@ async function readBounded(r, max) {
         if (done) {
             break;
         }
+        progress();
         chunks.push(value);
         total += value.length;
     }
@@ -1579,16 +1580,29 @@ async function readBounded(r, max) {
     }
     return new Uint8Array(Buffer.concat(chunks));
 }
+// A read that goes stallMs without a byte is no answer, so the next
+// base is asked; a publish is bounded whole, as its upload's progress
+// cannot be seen.
+exports.REQUEST_LIMITS = { stallMs: 30000, publishMs: 300000 };
 // THE ADAPTER: the platform's fetch, and the multipart a publish sends.
 function defaultHttp() {
     return {
         get: async (url) => {
+            const quiet = new AbortController();
+            const stall = setTimeout(() => quiet.abort(), exports.REQUEST_LIMITS.stallMs);
             try {
-                const r = await fetch(url, { redirect: 'manual' });
-                return { status: r.status, body: await readBounded(r, pkg_1.ARCHIVE_LIMITS.bytes) };
+                const r = await fetch(url, { redirect: 'manual', signal: quiet.signal });
+                stall.refresh();
+                return {
+                    status: r.status,
+                    body: await readBounded(r, pkg_1.ARCHIVE_LIMITS.bytes, () => stall.refresh()),
+                };
             }
             catch {
                 return { status: 0, body: new Uint8Array() };
+            }
+            finally {
+                clearTimeout(stall);
             }
         },
         post: async (url, parts, token) => {
@@ -1598,7 +1612,8 @@ function defaultHttp() {
             form.set('archive', new Blob([Buffer.from(parts.archive)], { type: 'application/zip' }), 'archive.zip');
             try {
                 const r = await fetch(url, {
-                    method: 'POST', body: form,
+                    method: 'POST', body: form, redirect: 'manual',
+                    signal: AbortSignal.timeout(exports.REQUEST_LIMITS.publishMs),
                     headers: '' === token ? {} : { authorization: 'Bearer ' + token },
                 });
                 return { status: r.status, body: new Uint8Array(await r.arrayBuffer()) };

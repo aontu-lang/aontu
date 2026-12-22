@@ -8,6 +8,7 @@ package aontu
 
 import (
 	"bytes"
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/x509"
@@ -2238,6 +2239,13 @@ func StartServe(opts ServeOptions) (*Served, error) {
 	}, nil
 }
 
+// A read that goes RequestStall without a byte is no answer, so the
+// next base is asked; a publish is bounded whole by PublishDeadline.
+var (
+	RequestStall    = 30 * time.Second
+	PublishDeadline = 300 * time.Second
+)
+
 // THE ADAPTER: the platform's client, and the multipart a publish
 // sends.
 type defaultHTTP struct{ client *http.Client }
@@ -2248,15 +2256,38 @@ func DefaultHTTP() PkgHTTP {
 	}}
 }
 
+type progressReader struct {
+	r     io.Reader
+	stall *time.Timer
+}
+
+func (p progressReader) Read(b []byte) (int, error) {
+	n, err := p.r.Read(b)
+	p.stall.Reset(RequestStall)
+	return n, err
+}
+
 func (d defaultHTTP) Get(raw string) HTTPResponse {
-	r, err := d.client.Get(raw)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stall := time.AfterFunc(RequestStall, cancel)
+	defer stall.Stop()
+	req, err := http.NewRequestWithContext(ctx, "GET", raw, nil)
+	if nil != err {
+		return HTTPResponse{}
+	}
+	r, err := d.client.Do(req)
 	if nil != err {
 		return HTTPResponse{}
 	}
 	defer r.Body.Close()
+	stall.Reset(RequestStall)
 	// Read no further than the archive cap: what comes back past it is
 	// over the cap by construction, and every reader refuses it.
-	data, _ := io.ReadAll(io.LimitReader(r.Body, int64(ArchiveLimitBytes)+1))
+	data, err := io.ReadAll(io.LimitReader(progressReader{r.Body, stall}, int64(ArchiveLimitBytes)+1))
+	if nil != err {
+		return HTTPResponse{}
+	}
 	return HTTPResponse{Status: r.StatusCode, Body: data}
 }
 
@@ -2279,7 +2310,9 @@ func (d defaultHTTP) Post(raw string, parts PublishParts, token string) HTTPResp
 		_, _ = w.Write(part.data)
 	}
 	_ = form.Close()
-	req, err := http.NewRequest("POST", raw, &body)
+	ctx, cancel := context.WithTimeout(context.Background(), PublishDeadline)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, "POST", raw, &body)
 	if nil != err {
 		return HTTPResponse{}
 	}
@@ -2292,6 +2325,9 @@ func (d defaultHTTP) Post(raw string, parts PublishParts, token string) HTTPResp
 		return HTTPResponse{}
 	}
 	defer r.Body.Close()
-	data, _ := io.ReadAll(r.Body)
+	data, err := io.ReadAll(r.Body)
+	if nil != err {
+		return HTTPResponse{}
+	}
 	return HTTPResponse{Status: r.StatusCode, Body: data}
 }
