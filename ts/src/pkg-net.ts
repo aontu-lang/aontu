@@ -25,7 +25,7 @@ import {
   lockJson, MODULE_MAX_DEPTH,
 } from './mod'
 import {
-  declaredDeps, versionCompare, usableKey, readLock, lockText, packageSelf,
+  declaredDeps, versionCompare, usableKey, readLock, lockChanges, packageSelf,
   archiveOf, archiveAdmits, pkgManifest, manifestText, pkgVerify, pkgResolve,
   vendorCopy, copyTree, writeLock, targetOf, relPathError, MANIFEST_SCHEMA, VERSION_RE, ARCHIVE_LIMITS,
 } from './pkg'
@@ -530,14 +530,6 @@ async function fetchList(ctx: AcquireCtx, bases: string[], pkg: string):
     versions.push({ version: e.version, seen: e.seen })
   }
   versions.sort((a, b) => versionCompare(a.version, b.version))
-  // Every version the list offers is a version this client has seen:
-  // its absence later is a rollback whichever version was taken.
-  if ('' !== ctx.cache) {
-    const subject = trustEntryFor(ctx.config, pkg).signer
-    for (const e of versions) {
-      recordSeen(ctx, pkg, e.version, subject)
-    }
-  }
   return versions
 }
 
@@ -677,7 +669,8 @@ async function fetchManifest(ctx: AcquireCtx, bases: string[], pkg: string,
 
 
 async function fetchProof(ctx: AcquireCtx, bases: string[], pkg: string,
-  version: string, entry: TrustEntry, manifestDigest: string): Promise<Uint8Array> {
+  version: string, entry: TrustEntry, manifestDigest: string):
+  Promise<{ bytes: Uint8Array, signer: string }> {
   if ('forge' === entry.signer) {
     refuse('proof_signer_untrusted', 'the trust entry for ' + pkg +
       ' names the forge signer, and this build verifies key proofs only;' +
@@ -695,7 +688,8 @@ async function fetchProof(ctx: AcquireCtx, bases: string[], pkg: string,
     }
     bytes = r.body
   }
-  const bad = verifyKeyProof(parseDoc(bytes), manifestDigest, entry.signer)
+  const doc = parseDoc(bytes)
+  const bad = verifyKeyProof(doc, manifestDigest, entry.signer)
   if (undefined !== bad) {
     refuse(bad.startsWith('signed by') ? 'proof_signer_untrusted' : 'proof_invalid',
       'the proof for ' + pkg + ' ' + version + ': ' + bad, pkg)
@@ -705,7 +699,7 @@ async function fetchProof(ctx: AcquireCtx, bases: string[], pkg: string,
       ' requires log inclusion, which a key proof does not carry in this build;' +
       ' set inclusion: none for a key signer', pkg)
   }
-  return bytes
+  return { bytes, signer: doc.signer }
 }
 
 
@@ -795,6 +789,19 @@ function writeTree(dir: string, entries: { path: string, data: Uint8Array }[]): 
 }
 
 
+// Minimum version selection over the closures: a key keeps the highest
+// version any dependency requires, with that version's pins.
+function selectPin(pins: LockEntry[], e: LockEntry): void {
+  const at = pins.findIndex((p) => p.key === e.key)
+  if (0 > at) {
+    pins.push(e)
+  }
+  else if (0 > versionCompare(pins[at].v, e.v)) {
+    pins[at] = e
+  }
+}
+
+
 // ACQUIRE (spec ops.acquire): one package, its deps first, the pins
 // checked in order -- proof, bytes, meaning -- then recorded, cached
 // and returned for the lock.
@@ -810,11 +817,10 @@ export async function acquire(ctx: AcquireCtx, pkg: string, asked: string | unde
   const entry = trustEntryFor(ctx.config, pkg)
 
   const list = await fetchList(ctx, bases, pkg)
-  // A version seen before and gone from the list is a rollback, unless
-  // the repository says why: a tombstone stands where it was.
+  // A withdrawal leaves its version in the list, so no tombstone excuses
+  // a verified version the list lacks.
   for (const v of seenVersions(ctx, pkg)) {
-    if (!list.some((e) => e.version === v) &&
-      200 !== (await getObject(ctx, bases, objectPath('tombstone', pkg, v))).status) {
+    if (!list.some((e) => e.version === v)) {
       refuse('list_rollback', pkg + ' ' + v + ' was seen before and is absent from the list', pkg)
     }
   }
@@ -853,7 +859,7 @@ export async function acquire(ctx: AcquireCtx, pkg: string, asked: string | unde
       '; import that instead, nothing follows a move', pkg)
   }
   const manifestDigest = sha256Hex(manifestBytes)
-  const proofBytes = await fetchProof(ctx, bases, pkg, version, entry, manifestDigest)
+  const { bytes: proofBytes, signer } = await fetchProof(ctx, bases, pkg, version, entry, manifestDigest)
   const zip = await fetchArchive(ctx, bases, pkg, version, manifest)
   const entries = unpack(pkg, version, zip, manifest)
 
@@ -868,14 +874,11 @@ export async function acquire(ctx: AcquireCtx, pkg: string, asked: string | unde
         ' declares ' + key + ' without the package it names', pkg)
     }
     const dep = await acquire(ctx, target, deps[key].v, depth + 1)
-    pins.push({
+    for (const e of [{
       key, v: dep.version, canon: dep.canon, archive: dep.archive,
       manifest: dep.manifestDigest, ...(isAlias(key) ? { pkg: target } : {}),
-    })
-    for (const e of dep.closure) {
-      if (!pins.some((p) => p.key === e.key)) {
-        pins.push(e)
-      }
+    }, ...dep.closure]) {
+      selectPin(pins, e)
     }
   }
   pins.sort((a, b) => cmpBytes(a.key, b.key))
@@ -902,6 +905,11 @@ export async function acquire(ctx: AcquireCtx, pkg: string, asked: string | unde
   // and every listed file was unpacked.
   const main = pathJoin(tmp, mod.main)
   const got = ctx.options.eval(readFileSync(main, 'utf8'), main)
+  if ('' !== got.spent) {
+    rmSync(tmp, { recursive: true, force: true })
+    refuse('evaluation_budget', pkg + ' ' + version + ' spends the evaluation budget (' +
+      got.spent + ') before it means anything', pkg)
+  }
   if (!got.ok || got.hash !== mod.canon) {
     rmSync(tmp, { recursive: true, force: true })
     refuse('module_integrity', pkg + ' ' + version + ' means ' +
@@ -923,7 +931,7 @@ export async function acquire(ctx: AcquireCtx, pkg: string, asked: string | unde
       writeFileSync(pathJoin(down, name), data)
     }
   }
-  recordSeen(ctx, pkg, version, entry.signer)
+  recordSeen(ctx, pkg, version, signer)
 
   const out: Acquired = {
     pkg, version, canon: got.hash, archive: sha256Hex(zip), manifestDigest,
@@ -1109,6 +1117,12 @@ export async function pkgSync(root: string, options: PkgToolOptions, http: PkgHt
   }
 
   const resolved = pkgResolve(root, options)
+  // A version the lock already holds keeps its pins, so a tree that
+  // differs from them is verify's mismatch rather than a new pin.
+  resolved.lock = resolved.lock.map((e) => {
+    const p = previous[e.key]
+    return null != p && p.v === e.v && p.pkg === e.pkg ? p : e
+  })
   report.lock = resolved.lock
   report.missing = [...new Set([...missing, ...resolved.missing])].sort(cmpBytes)
   report.unevaluable = resolved.unevaluable
@@ -1119,27 +1133,17 @@ export async function pkgSync(root: string, options: PkgToolOptions, http: PkgHt
     return report
   }
 
-  const lockFile = pathJoin(root, META_DIR, LOCK_FILE)
-  const before = existsSync(lockFile) ? readFileSync(lockFile, 'utf8') : ''
-  const after = lockText(resolved.lock, options)
-  if (true === args.frozen && before.split('\n')[before.startsWith('#') ? 1 : 0] !== after) {
-    for (const e of resolved.lock) {
-      const p = previous[e.key]
-      if (null == p || p.canon !== e.canon || p.archive !== e.archive ||
-        p.v !== e.v || p.manifest !== e.manifest) {
-        report.changes.push(e.key + ': ' + (null == p ? 'unlocked' : 'repinned'))
-      }
-    }
-    for (const key of Object.keys(previous)) {
-      if (!resolved.lock.some((e) => e.key === key)) {
-        report.changes.push(key + ': dropped')
-      }
-    }
+  // Frozen compares entries, not bytes: the same pins in any layout
+  // hold, and the file is left as it stands.
+  report.changes = true === args.frozen ? lockChanges(previous, resolved.lock) : []
+  if (0 < report.changes.length) {
     report.verdict = 'frozen'
     return report
   }
   prune()
-  writeLock(root, resolved.lock, options)
+  if (true !== args.frozen) {
+    writeLock(root, resolved.lock, options)
+  }
 
   const verify = pkgVerify(root, options)
   report.mismatched = verify.mismatched
@@ -1911,7 +1915,8 @@ export function splitListen(listen: string): [string, number] {
 
 // A body read no further than the archive cap: what comes back past
 // it is over the cap by construction, and every reader refuses it.
-export async function readBounded(r: Response, max: number): Promise<Uint8Array> {
+export async function readBounded(r: Response, max: number,
+  progress: () => void): Promise<Uint8Array> {
   const chunks: Uint8Array[] = []
   let total = 0
   const reader = r.body?.getReader()
@@ -1920,6 +1925,7 @@ export async function readBounded(r: Response, max: number): Promise<Uint8Array>
     if (done) {
       break
     }
+    progress()
     chunks.push(value)
     total += value.length
   }
@@ -1929,16 +1935,30 @@ export async function readBounded(r: Response, max: number): Promise<Uint8Array>
   return new Uint8Array(Buffer.concat(chunks))
 }
 
+// A read that goes stallMs without a byte is no answer, so the next
+// base is asked; a publish is bounded whole, as its upload's progress
+// cannot be seen.
+export const REQUEST_LIMITS = { stallMs: 30000, publishMs: 300000 }
+
 // THE ADAPTER: the platform's fetch, and the multipart a publish sends.
 export function defaultHttp(): PkgHttp {
   return {
     get: async (url: string) => {
+      const quiet = new AbortController()
+      const stall = setTimeout(() => quiet.abort(), REQUEST_LIMITS.stallMs)
       try {
-        const r = await fetch(url, { redirect: 'manual' })
-        return { status: r.status, body: await readBounded(r, ARCHIVE_LIMITS.bytes) }
+        const r = await fetch(url, { redirect: 'manual', signal: quiet.signal })
+        stall.refresh()
+        return {
+          status: r.status,
+          body: await readBounded(r, ARCHIVE_LIMITS.bytes, () => stall.refresh()),
+        }
       }
       catch {
         return { status: 0, body: new Uint8Array() }
+      }
+      finally {
+        clearTimeout(stall)
       }
     },
     post: async (url: string, parts: PublishParts, token: string) => {
@@ -1948,7 +1968,8 @@ export function defaultHttp(): PkgHttp {
       form.set('archive', new Blob([Buffer.from(parts.archive)], { type: 'application/zip' }), 'archive.zip')
       try {
         const r = await fetch(url, {
-          method: 'POST', body: form,
+          method: 'POST', body: form, redirect: 'manual',
+          signal: AbortSignal.timeout(REQUEST_LIMITS.publishMs),
           headers: '' === token ? {} : { authorization: 'Bearer ' + token },
         })
         return { status: r.status, body: new Uint8Array(await r.arrayBuffer()) }

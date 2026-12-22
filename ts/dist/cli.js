@@ -2336,6 +2336,7 @@ function pkgToolOptions(trust, entryRoot) {
             const a0 = new aontu_1.Aontu(opts);
             const ctx = a0.ctx({ collect: true });
             const val = a0.unify(src, { path }, ctx);
+            const first = ctx.err[0]?.why ?? '';
             return {
                 gen: val.gen(a0.ctx({ collect: true })),
                 hash: (0, aontu_1.canonHash)(val),
@@ -2343,6 +2344,7 @@ function pkgToolOptions(trust, entryRoot) {
                 // The same question `aontu hash` asks before it will answer:
                 // did this document stand up ON ITS OWN? See PkgToolEval.
                 ok: 0 === ctx.err.length && true !== val.isNil,
+                spent: 'budget' === (0, hints_1.codeClass)(first) ? first : '',
             };
         },
     };

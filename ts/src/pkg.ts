@@ -98,6 +98,8 @@ export type PkgToolEval = (src: string, path: string) =>
   {
     gen: any, hash: string, canon: string,
     ok: boolean,
+    // The code of the budget the evaluation spent, or ''.
+    spent: string,
   }
 
 
@@ -257,15 +259,36 @@ export function readLock(root: string): Record<string, LockEntry> {
 }
 
 
+// One entry a line, each canonicalised by the engine, so a lock's diff
+// names the packages that moved.
 export function lockText(entries: LockEntry[], options: PkgToolOptions): string {
-  const parts = entries.map((e) =>
-    JSON.stringify(e.key) + ':{' +
-    '"archive":' + JSON.stringify(e.archive) + ',' +
-    '"canon":' + JSON.stringify(e.canon) + ',' +
-    (null == e.manifest ? '' : '"manifest":' + JSON.stringify(e.manifest) + ',') +
-    (null == e.pkg ? '' : '"pkg":' + JSON.stringify(e.pkg) + ',') +
-    '"v":' + JSON.stringify(e.v) + '}')
-  return options.eval('{"lock":{' + parts.join(',') + '}}', LOCK_FILE).canon
+  const lines = [...entries].sort((a, b) => cmpBytes(a.key, b.key)).map((e) =>
+    options.eval('{' + JSON.stringify(e.key) + ':{' +
+      '"archive":' + JSON.stringify(e.archive) + ',' +
+      '"canon":' + JSON.stringify(e.canon) + ',' +
+      (null == e.manifest ? '' : '"manifest":' + JSON.stringify(e.manifest) + ',') +
+      (null == e.pkg ? '' : '"pkg":' + JSON.stringify(e.pkg) + ',') +
+      '"v":' + JSON.stringify(e.v) + '}}', LOCK_FILE).canon.slice(1, -1))
+  return '{"lock":{' + lines.map((l) => '\n' + l).join(',') + (0 === lines.length ? '' : '\n') + '}}'
+}
+
+
+// What a lock would change, entry by entry, against the one on disk.
+export function lockChanges(previous: Record<string, LockEntry>, lock: LockEntry[]): string[] {
+  const changes: string[] = []
+  for (const e of lock) {
+    const p = previous[e.key]
+    if (null == p || p.canon !== e.canon || p.archive !== e.archive ||
+      p.v !== e.v || p.manifest !== e.manifest || p.pkg !== e.pkg) {
+      changes.push(e.key + ': ' + (null == p ? 'unlocked' : 'repinned'))
+    }
+  }
+  for (const key of Object.keys(previous)) {
+    if (!lock.some((e) => e.key === key)) {
+      changes.push(key + ': dropped')
+    }
+  }
+  return changes
 }
 
 

@@ -8,6 +8,7 @@ package aontu
 
 import (
 	"bytes"
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/x509"
@@ -639,14 +640,6 @@ func fetchList(ctx *acquireCtx, bases []string, pkg string) []versionEntry {
 		out = append(out, versionEntry{version: v, seen: seen})
 	}
 	sort.Slice(out, func(i, j int) bool { return 0 > VersionCompare(out[i].version, out[j].version) })
-	// Every version the list offers is a version this client has seen:
-	// its absence later is a rollback whichever version was taken.
-	if "" != ctx.cache {
-		subject := trustEntryFor(ctx.config, pkg).Signer
-		for _, e := range out {
-			recordSeen(ctx, pkg, e.version, subject)
-		}
-	}
 	return out
 }
 
@@ -820,7 +813,7 @@ func fetchManifest(ctx *acquireCtx, bases []string, pkg, version string) ([]byte
 }
 
 func fetchProof(ctx *acquireCtx, bases []string, pkg, version string, entry TrustEntry,
-	manifestDigest string) []byte {
+	manifestDigest string) (data []byte, signer string) {
 	if "forge" == entry.Signer {
 		refuse("proof_signer_untrusted", "the trust entry for "+pkg+
 			" names the forge signer, and this build verifies key proofs only;"+
@@ -847,7 +840,8 @@ func fetchProof(ctx *acquireCtx, bases []string, pkg, version string, entry Trus
 			" requires log inclusion, which a key proof does not carry in this build;"+
 			" set inclusion: none for a key signer", pkg)
 	}
-	return data
+	signer, _ = doc["signer"].(string)
+	return data, signer
 }
 
 func manifestArchive(manifest map[string]any) map[string]any {
@@ -940,6 +934,20 @@ func randomHex() string {
 	return hex.EncodeToString(b)
 }
 
+// Minimum version selection over the closures: a key keeps the highest
+// version any dependency requires, with that version's pins.
+func selectPin(pins []LockEntry, e LockEntry) []LockEntry {
+	for i, p := range pins {
+		if p.Key == e.Key {
+			if 0 > VersionCompare(p.V, e.V) {
+				pins[i] = e
+			}
+			return pins
+		}
+	}
+	return append(pins, e)
+}
+
 // acquire (spec ops.acquire): one package, its deps first, the pins
 // checked in order -- proof, bytes, meaning -- then recorded, cached
 // and returned for the lock.
@@ -958,8 +966,10 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 	entry := trustEntryFor(ctx.config, pkg)
 
 	list := fetchList(ctx, bases, pkg)
+	// A withdrawal leaves its version in the list, so no tombstone excuses
+	// a verified version the list lacks.
 	for _, v := range seenVersions(ctx, pkg) {
-		if _, tomb := tombstoneReason(ctx, bases, pkg, v); !hasVersion(list, v) && !tomb {
+		if !hasVersion(list, v) {
 			refuse("list_rollback", pkg+" "+v+" was seen before and is absent from the list", pkg)
 		}
 	}
@@ -995,7 +1005,7 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 		refuse("module_moved", pkg+" moved to "+moved+"; import that instead, nothing follows a move", pkg)
 	}
 	manifestDigest := Sha256Hex(manifestBytes)
-	proofBytes := fetchProof(ctx, bases, pkg, version, entry, manifestDigest)
+	proofBytes, signer := fetchProof(ctx, bases, pkg, version, entry, manifestDigest)
 	zip := fetchArchive(ctx, bases, pkg, version, manifest)
 	entries := unpack(pkg, version, zip, manifest)
 
@@ -1017,11 +1027,8 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 		if isAlias(key) {
 			e.Pkg = target
 		}
-		pins = append(pins, e)
-		for _, c := range dep.closure {
-			if !hasKey(pins, c.Key) {
-				pins = append(pins, c)
-			}
+		for _, c := range append([]LockEntry{e}, dep.closure...) {
+			pins = selectPin(pins, c)
 		}
 	}
 	sort.Slice(pins, func(i, j int) bool { return pins[i].Key < pins[j].Key })
@@ -1052,6 +1059,11 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 	mainFile := filepath.Join(tmp, main)
 	data, _ := os.ReadFile(mainFile)
 	got := evalPkg(toValidSource(string(data)), mainFile, ctx.opts)
+	if "" != got.spent {
+		_ = os.RemoveAll(tmp)
+		refuse("evaluation_budget", pkg+" "+version+" spends the evaluation budget ("+
+			got.spent+") before it means anything", pkg)
+	}
 	if !got.ok || got.hash != canon {
 		_ = os.RemoveAll(tmp)
 		means := got.hash
@@ -1075,7 +1087,7 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 			_ = os.WriteFile(filepath.Join(down, name), data, 0o600)
 		}
 	}
-	recordSeen(ctx, pkg, version, entry.Signer)
+	recordSeen(ctx, pkg, version, signer)
 
 	out := &acquired{
 		pkg: pkg, version: version, canon: got.hash, archive: Sha256Hex(zip),
@@ -1312,6 +1324,13 @@ func PkgSync(root string, opts *PkgOptions, http PkgHTTP, args SyncArgs) PkgSync
 	}
 
 	resolved := PkgResolve(root, opts)
+	// A version the lock already holds keeps its pins, so a tree that
+	// differs from them is verify's mismatch rather than a new pin.
+	for i, e := range resolved.Lock {
+		if p, held := previous[e.Key]; held && p.V == e.V && p.Pkg == e.Pkg {
+			resolved.Lock[i] = p
+		}
+	}
 	report.Lock = resolved.Lock
 	for _, m := range resolved.Missing {
 		missing[m] = true
@@ -1327,34 +1346,21 @@ func PkgSync(root string, opts *PkgOptions, http PkgHTTP, args SyncArgs) PkgSync
 		return report
 	}
 
-	before := ""
-	if data, err := os.ReadFile(filepath.Join(root, metaDir, lockFile)); nil == err {
-		lines := strings.Split(string(data), "\n")
-		before = lines[0]
-		if strings.HasPrefix(before, "#") && 1 < len(lines) {
-			before = lines[1]
+	// Frozen compares entries, not bytes: the same pins in any layout
+	// hold, and the file is left as it stands.
+	if args.Frozen {
+		if report.Changes = lockChanges(previous, resolved.Lock); 0 < len(report.Changes) {
+			report.Verdict = "frozen"
+			return report
 		}
-	}
-	if args.Frozen && before != LockText(resolved.Lock, opts) {
-		for _, e := range resolved.Lock {
-			p := previous[e.Key]
-			if p.Canon != e.Canon || p.Archive != e.Archive || p.V != e.V || p.Manifest != e.Manifest {
-				report.Changes = append(report.Changes, e.Key+": repinned")
-			}
-		}
-		for _, key := range sortedKeys(previous) {
-			if !hasKey(resolved.Lock, key) {
-				report.Changes = append(report.Changes, key+": dropped")
-			}
-		}
-		report.Verdict = "frozen"
-		return report
 	}
 	prune()
-	if err := writeLock(root, resolved.Lock, opts); nil != err {
-		report.Verdict = "error"
-		report.Unevaluable = append(report.Unevaluable, lockFile+": "+err.Error())
-		return report
+	if !args.Frozen {
+		if err := writeLock(root, resolved.Lock, opts); nil != err {
+			report.Verdict = "error"
+			report.Unevaluable = append(report.Unevaluable, lockFile+": "+err.Error())
+			return report
+		}
 	}
 
 	verify := PkgVerify(root, opts)
@@ -2238,6 +2244,13 @@ func StartServe(opts ServeOptions) (*Served, error) {
 	}, nil
 }
 
+// A read that goes RequestStall without a byte is no answer, so the
+// next base is asked; a publish is bounded whole by PublishDeadline.
+var (
+	RequestStall    = 30 * time.Second
+	PublishDeadline = 300 * time.Second
+)
+
 // THE ADAPTER: the platform's client, and the multipart a publish
 // sends.
 type defaultHTTP struct{ client *http.Client }
@@ -2248,15 +2261,38 @@ func DefaultHTTP() PkgHTTP {
 	}}
 }
 
+type progressReader struct {
+	r     io.Reader
+	stall *time.Timer
+}
+
+func (p progressReader) Read(b []byte) (int, error) {
+	n, err := p.r.Read(b)
+	p.stall.Reset(RequestStall)
+	return n, err
+}
+
 func (d defaultHTTP) Get(raw string) HTTPResponse {
-	r, err := d.client.Get(raw)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stall := time.AfterFunc(RequestStall, cancel)
+	defer stall.Stop()
+	req, err := http.NewRequestWithContext(ctx, "GET", raw, nil)
+	if nil != err {
+		return HTTPResponse{}
+	}
+	r, err := d.client.Do(req)
 	if nil != err {
 		return HTTPResponse{}
 	}
 	defer r.Body.Close()
+	stall.Reset(RequestStall)
 	// Read no further than the archive cap: what comes back past it is
 	// over the cap by construction, and every reader refuses it.
-	data, _ := io.ReadAll(io.LimitReader(r.Body, int64(ArchiveLimitBytes)+1))
+	data, err := io.ReadAll(io.LimitReader(progressReader{r.Body, stall}, int64(ArchiveLimitBytes)+1))
+	if nil != err {
+		return HTTPResponse{}
+	}
 	return HTTPResponse{Status: r.StatusCode, Body: data}
 }
 
@@ -2279,7 +2315,9 @@ func (d defaultHTTP) Post(raw string, parts PublishParts, token string) HTTPResp
 		_, _ = w.Write(part.data)
 	}
 	_ = form.Close()
-	req, err := http.NewRequest("POST", raw, &body)
+	ctx, cancel := context.WithTimeout(context.Background(), PublishDeadline)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, "POST", raw, &body)
 	if nil != err {
 		return HTTPResponse{}
 	}
@@ -2292,6 +2330,9 @@ func (d defaultHTTP) Post(raw string, parts PublishParts, token string) HTTPResp
 		return HTTPResponse{}
 	}
 	defer r.Body.Close()
-	data, _ := io.ReadAll(r.Body)
+	data, err := io.ReadAll(r.Body)
+	if nil != err {
+		return HTTPResponse{}
+	}
 	return HTTPResponse{Status: r.StatusCode, Body: data}
 }

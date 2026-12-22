@@ -1,7 +1,7 @@
 "use strict";
 /* Copyright (c) 2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.relPathError = exports.PkgRefusal = exports.SIGNATURE_ENCODING = exports.ARCHIVE_MAX_FILE_BYTES = exports.ARCHIVE_MAX_FILES = exports.ARCHIVE_MAX_UNPACKED = exports.ARCHIVE_MAX_BYTES = exports.LIMITS = exports.CLOSURE_MAX = exports.COOLDOWN_HOURS = exports.PUBLISH_PATH = exports.DEFAULT_WRITE = exports.DEFAULT_BASE = void 0;
+exports.REQUEST_LIMITS = exports.relPathError = exports.PkgRefusal = exports.SIGNATURE_ENCODING = exports.ARCHIVE_MAX_FILE_BYTES = exports.ARCHIVE_MAX_FILES = exports.ARCHIVE_MAX_UNPACKED = exports.ARCHIVE_MAX_BYTES = exports.LIMITS = exports.CLOSURE_MAX = exports.COOLDOWN_HOURS = exports.PUBLISH_PATH = exports.DEFAULT_WRITE = exports.DEFAULT_BASE = void 0;
 exports.isLoopback = isLoopback;
 exports.baseAdmitted = baseAdmitted;
 exports.repoConfig = repoConfig;
@@ -412,14 +412,6 @@ async function fetchList(ctx, bases, pkg) {
         versions.push({ version: e.version, seen: e.seen });
     }
     versions.sort((a, b) => (0, pkg_1.versionCompare)(a.version, b.version));
-    // Every version the list offers is a version this client has seen:
-    // its absence later is a rollback whichever version was taken.
-    if ('' !== ctx.cache) {
-        const subject = trustEntryFor(ctx.config, pkg).signer;
-        for (const e of versions) {
-            recordSeen(ctx, pkg, e.version, subject);
-        }
-    }
     return versions;
 }
 async function fetchAdvisory(ctx, bases, pkg) {
@@ -558,7 +550,8 @@ async function fetchProof(ctx, bases, pkg, version, entry, manifestDigest) {
         }
         bytes = r.body;
     }
-    const bad = verifyKeyProof(parseDoc(bytes), manifestDigest, entry.signer);
+    const doc = parseDoc(bytes);
+    const bad = verifyKeyProof(doc, manifestDigest, entry.signer);
     if (undefined !== bad) {
         refuse(bad.startsWith('signed by') ? 'proof_signer_untrusted' : 'proof_invalid', 'the proof for ' + pkg + ' ' + version + ': ' + bad, pkg);
     }
@@ -567,7 +560,7 @@ async function fetchProof(ctx, bases, pkg, version, entry, manifestDigest) {
             ' requires log inclusion, which a key proof does not carry in this build;' +
             ' set inclusion: none for a key signer', pkg);
     }
-    return bytes;
+    return { bytes, signer: doc.signer };
 }
 async function fetchArchive(ctx, bases, pkg, version, manifest) {
     const cached = (0, node_path_1.join)((0, mod_1.cacheDownloadDir)(ctx.cache, pkg), version + '.zip');
@@ -646,6 +639,17 @@ function writeTree(dir, entries) {
         (0, node_fs_1.writeFileSync)(full, e.data);
     }
 }
+// Minimum version selection over the closures: a key keeps the highest
+// version any dependency requires, with that version's pins.
+function selectPin(pins, e) {
+    const at = pins.findIndex((p) => p.key === e.key);
+    if (0 > at) {
+        pins.push(e);
+    }
+    else if (0 > (0, pkg_1.versionCompare)(pins[at].v, e.v)) {
+        pins[at] = e;
+    }
+}
 // ACQUIRE (spec ops.acquire): one package, its deps first, the pins
 // checked in order -- proof, bytes, meaning -- then recorded, cached
 // and returned for the lock.
@@ -659,11 +663,10 @@ async function acquire(ctx, pkg, asked, depth) {
     const bases = basesFor(ctx, pkg);
     const entry = trustEntryFor(ctx.config, pkg);
     const list = await fetchList(ctx, bases, pkg);
-    // A version seen before and gone from the list is a rollback, unless
-    // the repository says why: a tombstone stands where it was.
+    // A withdrawal leaves its version in the list, so no tombstone excuses
+    // a verified version the list lacks.
     for (const v of seenVersions(ctx, pkg)) {
-        if (!list.some((e) => e.version === v) &&
-            200 !== (await getObject(ctx, bases, objectPath('tombstone', pkg, v))).status) {
+        if (!list.some((e) => e.version === v)) {
             refuse('list_rollback', pkg + ' ' + v + ' was seen before and is absent from the list', pkg);
         }
     }
@@ -700,7 +703,7 @@ async function acquire(ctx, pkg, asked, depth) {
             '; import that instead, nothing follows a move', pkg);
     }
     const manifestDigest = (0, pkg_zip_1.sha256Hex)(manifestBytes);
-    const proofBytes = await fetchProof(ctx, bases, pkg, version, entry, manifestDigest);
+    const { bytes: proofBytes, signer } = await fetchProof(ctx, bases, pkg, version, entry, manifestDigest);
     const zip = await fetchArchive(ctx, bases, pkg, version, manifest);
     const entries = unpack(pkg, version, zip, manifest);
     // Deps first, at the minima the manifest declares: the module is
@@ -714,14 +717,11 @@ async function acquire(ctx, pkg, asked, depth) {
                 ' declares ' + key + ' without the package it names', pkg);
         }
         const dep = await acquire(ctx, target, deps[key].v, depth + 1);
-        pins.push({
-            key, v: dep.version, canon: dep.canon, archive: dep.archive,
-            manifest: dep.manifestDigest, ...((0, mod_1.isAlias)(key) ? { pkg: target } : {}),
-        });
-        for (const e of dep.closure) {
-            if (!pins.some((p) => p.key === e.key)) {
-                pins.push(e);
-            }
+        for (const e of [{
+                key, v: dep.version, canon: dep.canon, archive: dep.archive,
+                manifest: dep.manifestDigest, ...((0, mod_1.isAlias)(key) ? { pkg: target } : {}),
+            }, ...dep.closure]) {
+            selectPin(pins, e);
         }
     }
     pins.sort((a, b) => (0, pkg_zip_1.cmpBytes)(a.key, b.key));
@@ -747,6 +747,11 @@ async function acquire(ctx, pkg, asked, depth) {
     // and every listed file was unpacked.
     const main = (0, node_path_1.join)(tmp, mod.main);
     const got = ctx.options.eval((0, node_fs_1.readFileSync)(main, 'utf8'), main);
+    if ('' !== got.spent) {
+        (0, node_fs_1.rmSync)(tmp, { recursive: true, force: true });
+        refuse('evaluation_budget', pkg + ' ' + version + ' spends the evaluation budget (' +
+            got.spent + ') before it means anything', pkg);
+    }
     if (!got.ok || got.hash !== mod.canon) {
         (0, node_fs_1.rmSync)(tmp, { recursive: true, force: true });
         refuse('module_integrity', pkg + ' ' + version + ' means ' +
@@ -767,7 +772,7 @@ async function acquire(ctx, pkg, asked, depth) {
             (0, node_fs_1.writeFileSync)((0, node_path_1.join)(down, name), data);
         }
     }
-    recordSeen(ctx, pkg, version, entry.signer);
+    recordSeen(ctx, pkg, version, signer);
     const out = {
         pkg, version, canon: got.hash, archive: (0, pkg_zip_1.sha256Hex)(zip), manifestDigest,
         deps, dir, closure: pins,
@@ -914,6 +919,12 @@ async function pkgSync(root, options, http, args = {}) {
         }
     };
     const resolved = (0, pkg_1.pkgResolve)(root, options);
+    // A version the lock already holds keeps its pins, so a tree that
+    // differs from them is verify's mismatch rather than a new pin.
+    resolved.lock = resolved.lock.map((e) => {
+        const p = previous[e.key];
+        return null != p && p.v === e.v && p.pkg === e.pkg ? p : e;
+    });
     report.lock = resolved.lock;
     report.missing = [...new Set([...missing, ...resolved.missing])].sort(pkg_zip_1.cmpBytes);
     report.unevaluable = resolved.unevaluable;
@@ -923,27 +934,17 @@ async function pkgSync(root, options, http, args = {}) {
             'error' : 'missing';
         return report;
     }
-    const lockFile = (0, node_path_1.join)(root, mod_1.META_DIR, mod_1.LOCK_FILE);
-    const before = (0, node_fs_1.existsSync)(lockFile) ? (0, node_fs_1.readFileSync)(lockFile, 'utf8') : '';
-    const after = (0, pkg_1.lockText)(resolved.lock, options);
-    if (true === args.frozen && before.split('\n')[before.startsWith('#') ? 1 : 0] !== after) {
-        for (const e of resolved.lock) {
-            const p = previous[e.key];
-            if (null == p || p.canon !== e.canon || p.archive !== e.archive ||
-                p.v !== e.v || p.manifest !== e.manifest) {
-                report.changes.push(e.key + ': ' + (null == p ? 'unlocked' : 'repinned'));
-            }
-        }
-        for (const key of Object.keys(previous)) {
-            if (!resolved.lock.some((e) => e.key === key)) {
-                report.changes.push(key + ': dropped');
-            }
-        }
+    // Frozen compares entries, not bytes: the same pins in any layout
+    // hold, and the file is left as it stands.
+    report.changes = true === args.frozen ? (0, pkg_1.lockChanges)(previous, resolved.lock) : [];
+    if (0 < report.changes.length) {
         report.verdict = 'frozen';
         return report;
     }
     prune();
-    (0, pkg_1.writeLock)(root, resolved.lock, options);
+    if (true !== args.frozen) {
+        (0, pkg_1.writeLock)(root, resolved.lock, options);
+    }
     const verify = (0, pkg_1.pkgVerify)(root, options);
     report.mismatched = verify.mismatched;
     report.unlocked = verify.unlocked;
@@ -1562,7 +1563,7 @@ function splitListen(listen) {
 }
 // A body read no further than the archive cap: what comes back past
 // it is over the cap by construction, and every reader refuses it.
-async function readBounded(r, max) {
+async function readBounded(r, max, progress) {
     const chunks = [];
     let total = 0;
     const reader = r.body?.getReader();
@@ -1571,6 +1572,7 @@ async function readBounded(r, max) {
         if (done) {
             break;
         }
+        progress();
         chunks.push(value);
         total += value.length;
     }
@@ -1579,16 +1581,29 @@ async function readBounded(r, max) {
     }
     return new Uint8Array(Buffer.concat(chunks));
 }
+// A read that goes stallMs without a byte is no answer, so the next
+// base is asked; a publish is bounded whole, as its upload's progress
+// cannot be seen.
+exports.REQUEST_LIMITS = { stallMs: 30000, publishMs: 300000 };
 // THE ADAPTER: the platform's fetch, and the multipart a publish sends.
 function defaultHttp() {
     return {
         get: async (url) => {
+            const quiet = new AbortController();
+            const stall = setTimeout(() => quiet.abort(), exports.REQUEST_LIMITS.stallMs);
             try {
-                const r = await fetch(url, { redirect: 'manual' });
-                return { status: r.status, body: await readBounded(r, pkg_1.ARCHIVE_LIMITS.bytes) };
+                const r = await fetch(url, { redirect: 'manual', signal: quiet.signal });
+                stall.refresh();
+                return {
+                    status: r.status,
+                    body: await readBounded(r, pkg_1.ARCHIVE_LIMITS.bytes, () => stall.refresh()),
+                };
             }
             catch {
                 return { status: 0, body: new Uint8Array() };
+            }
+            finally {
+                clearTimeout(stall);
             }
         },
         post: async (url, parts, token) => {
@@ -1598,7 +1613,8 @@ function defaultHttp() {
             form.set('archive', new Blob([Buffer.from(parts.archive)], { type: 'application/zip' }), 'archive.zip');
             try {
                 const r = await fetch(url, {
-                    method: 'POST', body: form,
+                    method: 'POST', body: form, redirect: 'manual',
+                    signal: AbortSignal.timeout(exports.REQUEST_LIMITS.publishMs),
                     headers: '' === token ? {} : { authorization: 'Bearer ' + token },
                 });
                 return { status: r.status, body: new Uint8Array(await r.arrayBuffer()) };
