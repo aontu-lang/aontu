@@ -332,7 +332,7 @@ list, manifest, proof, archive; **publication** mints and sends.
 - [Modules](reference-language.md#modules) in the language reference for
   how a reference routes to a package, a file or an alias.
 - [The codes](reference-errors.md#the-codes) in the errors reference for
-  the six codes that are also engine codes, with their classes.
+  the seven codes that are also engine codes, with their classes.
 - [Vendor a dependency
   closure](how-to/vendor-a-dependency-closure.md) and [publish a
   package](how-to/publish-a-package.md) for the two jobs in recipe form.
