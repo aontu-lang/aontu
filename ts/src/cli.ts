@@ -2752,6 +2752,7 @@ function pkgToolOptions(trust: TrustArg, entryRoot: string): PkgToolOptions {
       const a0 = new Aontu(opts)
       const ctx = a0.ctx({ collect: true })
       const val: any = a0.unify(src, { path }, ctx)
+      const first: string = ctx.err[0]?.why ?? ''
       return {
         gen: val.gen(a0.ctx({ collect: true })),
         hash: canonHash(val),
@@ -2759,6 +2760,7 @@ function pkgToolOptions(trust: TrustArg, entryRoot: string): PkgToolOptions {
         // The same question `aontu hash` asks before it will answer:
         // did this document stand up ON ITS OWN? See PkgToolEval.
         ok: 0 === ctx.err.length && true !== val.isNil,
+        spent: 'budget' === codeClass(first) ? first : '',
       }
     },
   }

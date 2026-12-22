@@ -263,14 +263,14 @@ another. Anything else in the tree is refused with
 ## Refusals
 
 A package operation refuses with a **code**, a message, and the package
-it was about. There are thirty codes.
+it was about. There are thirty-one codes.
 
 Six of them are also engine codes, raised while a document is
 evaluated, and those six are in the registry with a class and a
 registered-at version: see [the
 codes](reference-errors.md#the-codes) for `module_path`,
 `module_local`, `module_missing`, `module_moved`, `module_integrity`
-and `module_depth`. The other twenty-four name a refusal by a verb.
+and `module_depth`. The other twenty-five name a refusal by a verb.
 They are not findings, carry no class, and arrive under `refusal` in a
 verb's `--format json` report.
 
@@ -291,6 +291,7 @@ list, manifest, proof, archive; **publication** mints and sends.
 | `base_not_https` | configuration | a repository base is neither `https` nor `http` on a loopback host |
 | `closure_too_large` | acquisition | the closure is over the package cap |
 | `config_invalid` | configuration | a `repo.trust` entry is not a pattern, or names no signer |
+| `evaluation_budget` | acquisition | the module spends an evaluation budget before it means anything, which the code of that budget names |
 | `fetch_failed` | acquisition | no repository answered, or answered with a status, for a list, manifest or archive |
 | `file_manifest_mismatch` | acquisition | the archive holds a file the manifest does not list, or lacks one it does |
 | `inclusion_missing` | acquisition | the trust entry requires log inclusion, which a key proof does not carry |

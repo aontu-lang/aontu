@@ -747,6 +747,11 @@ async function acquire(ctx, pkg, asked, depth) {
     // and every listed file was unpacked.
     const main = (0, node_path_1.join)(tmp, mod.main);
     const got = ctx.options.eval((0, node_fs_1.readFileSync)(main, 'utf8'), main);
+    if ('' !== got.spent) {
+        (0, node_fs_1.rmSync)(tmp, { recursive: true, force: true });
+        refuse('evaluation_budget', pkg + ' ' + version + ' spends the evaluation budget (' +
+            got.spent + ') before it means anything', pkg);
+    }
     if (!got.ok || got.hash !== mod.canon) {
         (0, node_fs_1.rmSync)(tmp, { recursive: true, force: true });
         refuse('module_integrity', pkg + ' ' + version + ' means ' +

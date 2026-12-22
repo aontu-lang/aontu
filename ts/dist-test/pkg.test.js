@@ -1049,7 +1049,7 @@ function withCache(dir, fn) {
             const options = { eval: (src, path) => {
                     const a0 = new aontu_1.Aontu();
                     const val = a0.unify(src, { path });
-                    return { gen: val.gen(), hash: (0, aontu_1.canonHash)(val), canon: val.canon, ok: true !== val.isNil };
+                    return { gen: val.gen(), hash: (0, aontu_1.canonHash)(val), canon: val.canon, ok: true !== val.isNil, spent: '' };
                 } };
             const over = (0, pkg_1.pkgManifest)(dir, options);
             Assert.equal(over.verdict, 'error');

@@ -166,6 +166,8 @@ type pkgEval struct {
 	hash  string
 	canon string
 	ok    bool
+	// spent is the code of the budget the evaluation spent, or "".
+	spent string
 }
 
 // PkgOptions mirrors PkgToolOptions in ts/src/pkg.ts. A nil Trust is
@@ -193,9 +195,13 @@ func evalPkg(src, path string, opts *PkgOptions) pkgEval {
 	}
 	v, err := a.Unify(src)
 	gen, _ := v.Gen(&Ctx{collect: true})
+	spent := ""
+	if ae, isAontu := err.(*AontuError); isAontu && "budget" == codeClass(ae.Code) {
+		spent = ae.Code
+	}
 	return pkgEval{
 		gen: gen, hash: CanonHash(v), canon: v.Canon(),
-		ok: nil == err && nil != v && !v.Nil(),
+		ok: nil == err && nil != v && !v.Nil(), spent: spent,
 	}
 }
 

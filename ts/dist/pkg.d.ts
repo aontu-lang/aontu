@@ -65,6 +65,7 @@ export type PkgToolEval = (src: string, path: string) => {
     hash: string;
     canon: string;
     ok: boolean;
+    spent: string;
 };
 export type PkgToolOptions = {
     cache?: string;

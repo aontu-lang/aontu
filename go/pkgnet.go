@@ -1059,6 +1059,11 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 	mainFile := filepath.Join(tmp, main)
 	data, _ := os.ReadFile(mainFile)
 	got := evalPkg(toValidSource(string(data)), mainFile, ctx.opts)
+	if "" != got.spent {
+		_ = os.RemoveAll(tmp)
+		refuse("evaluation_budget", pkg+" "+version+" spends the evaluation budget ("+
+			got.spent+") before it means anything", pkg)
+	}
 	if !got.ok || got.hash != canon {
 		_ = os.RemoveAll(tmp)
 		means := got.hash

@@ -98,6 +98,8 @@ export type PkgToolEval = (src: string, path: string) =>
   {
     gen: any, hash: string, canon: string,
     ok: boolean,
+    // The code of the budget the evaluation spent, or ''.
+    spent: string,
   }
 
 

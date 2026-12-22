@@ -1547,6 +1547,20 @@ function lockOf(app) {
         });
         fresh();
         Assert.match((await run(w, http, 'sync', [app])).out, /refused: module_integrity: corp.example\/service 1.4.2 means nothing \(it does not evaluate\)/);
+        // The module spends the evaluation budget before it means anything.
+        const spender = [
+            { path: 'main.aontu', data: new Uint8Array(Buffer.from('a:$.b b:$.c c:$.d d:$.e e:$.f f:$.g g:$.h h:$.i i:$.j j:$.k k:1\n')) },
+            entries[1],
+        ];
+        const spentZip = (0, pkg_zip_1.zipCanonical)(spender);
+        Fs.writeFileSync(Path.join(at(w, 'service'), '1.4.2.zip'), spentZip);
+        resign(w, 'service', '1.4.2', (m) => {
+            m.archive.digest = (0, pkg_zip_1.sha256Hex)(spentZip);
+            m.archive.size = spentZip.length;
+            m.archive.files = spender.map((e) => ({ path: e.path, digest: (0, pkg_zip_1.sha256Hex)(e.data), size: e.data.length }));
+        });
+        fresh();
+        Assert.match((await run(w, http, 'sync', [app])).out, /refused: evaluation_budget: corp.example\/service 1.4.2 spends the evaluation budget \(budget_passes\) before it means anything/);
         // Hand-vendored packages that depend on each other, and one that
         // names a package the lock lacks: why walks the cycle once and the
         // unlocked edge leads nowhere.

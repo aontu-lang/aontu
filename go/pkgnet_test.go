@@ -1878,6 +1878,29 @@ func TestTheMeaningIsCheckedAgainstThePinAndACycleInWhyEnds(t *testing.T) {
 	w.fresh()
 	refusedWith(t, w.sync(app, false).Refusal, "module_integrity", `means nothing \(it does not evaluate\)`)
 
+	// The module spends the evaluation budget before it means anything.
+	spender := []ZipEntry{
+		{Path: "main.aontu", Data: []byte("a:$.b b:$.c c:$.d d:$.e e:$.f f:$.g g:$.h h:$.i i:$.j j:$.k k:1\n")},
+		entries[1],
+	}
+	spentZip := ZipCanonical(spender)
+	if err := os.WriteFile(filepath.Join(w.at("service"), "1.4.2.zip"), spentZip, 0o600); nil != err {
+		t.Fatal(err)
+	}
+	w.resign("service", "1.4.2", func(m map[string]any) {
+		a := m["archive"].(map[string]any)
+		a["digest"] = Sha256Hex(spentZip)
+		a["size"] = float64(len(spentZip))
+		files := []any{}
+		for _, e := range spender {
+			files = append(files, map[string]any{"path": e.Path, "digest": Sha256Hex(e.Data), "size": float64(len(e.Data))})
+		}
+		a["files"] = files
+	})
+	w.fresh()
+	refusedWith(t, w.sync(app, false).Refusal, "evaluation_budget",
+		`corp.example/service 1.4.2 spends the evaluation budget \(budget_passes\) before it means anything`)
+
 	// Hand-vendored packages that depend on each other: why walks the
 	// cycle once.
 	cyc := filepath.Join(w.dir, "cyc")

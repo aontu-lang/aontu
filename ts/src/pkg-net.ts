@@ -905,6 +905,11 @@ export async function acquire(ctx: AcquireCtx, pkg: string, asked: string | unde
   // and every listed file was unpacked.
   const main = pathJoin(tmp, mod.main)
   const got = ctx.options.eval(readFileSync(main, 'utf8'), main)
+  if ('' !== got.spent) {
+    rmSync(tmp, { recursive: true, force: true })
+    refuse('evaluation_budget', pkg + ' ' + version + ' spends the evaluation budget (' +
+      got.spent + ') before it means anything', pkg)
+  }
   if (!got.ok || got.hash !== mod.canon) {
     rmSync(tmp, { recursive: true, force: true })
     refuse('module_integrity', pkg + ' ' + version + ' means ' +

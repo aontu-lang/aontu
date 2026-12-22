@@ -1275,7 +1275,7 @@ describe('pkg-tool', () => {
       const options = { eval: (src: string, path: string) => {
         const a0 = new Aontu()
         const val: any = a0.unify(src, { path })
-        return { gen: val.gen(), hash: canonHash(val), canon: val.canon, ok: true !== val.isNil }
+        return { gen: val.gen(), hash: canonHash(val), canon: val.canon, ok: true !== val.isNil, spent: '' }
       } }
       const over = pkgManifest(dir, options)
       Assert.equal(over.verdict, 'error')
