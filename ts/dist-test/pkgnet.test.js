@@ -1274,40 +1274,54 @@ function lockOf(app) {
         const sync = await (0, pkg_net_1.pkgSync)(app, options, http, { base: ['ftp://x'] });
         Assert.equal(sync.verdict, 'refused');
     });
-    (0, node_test_1.test)('every-listed-version-is-seen-and-a-tombstone-is-not-a-rollback', async () => {
+    (0, node_test_1.test)('only-a-verified-version-is-seen-and-no-tombstone-excuses-a-rollback', async () => {
         const w = world();
         const http = (0, pkg_net_1.dirHttp)(w.repo);
         await publish(w, publisher(w, 'service', '1.4.2', SERVICE));
         await publish(w, publisher(w, 'service', '1.4.3', SERVICE));
-        const app = consumer(w, '"corp.example/service": {v: "1.4.2"}');
-        Assert.equal((await run(w, http, 'sync', [app])).code, 0);
-        const seen = (0, mod_1.cacheSeenDir)(Path.join(w.cache, 'aontu', 'pkg'), 'corp.example/service');
-        Assert.deepEqual(Fs.readdirSync(seen).sort(), ['1.4.2.aontu', '1.4.3.aontu']);
-        // A version dropped from the list with nothing in its place is a
-        // rollback, though this client never took it. A held closure asks
-        // nothing, so a consumer that must fetch is the one that notices.
+        const fresh = () => {
+            for (const sub of ['download', 'store']) {
+                Fs.rmSync(Path.join(w.cache, 'aontu', 'pkg', sub), { recursive: true, force: true });
+            }
+        };
+        // The list names a version nobody published, as a hostile mirror's
+        // might. Only the version taken, once verified, is recorded, under
+        // the signer its proof names.
         const listFile = Path.join(at(w, 'service'), 'list');
         const list = readJson(listFile);
         Fs.writeFileSync(listFile, JSON.stringify({
+            ...list, versions: [{ version: '0.0.1', seen: list.versions[0].seen }, ...list.versions],
+        }) + '\n');
+        const app = consumer(w, '"corp.example/service": {v: "1.4.2"}');
+        Assert.equal((await run(w, http, 'sync', [app])).code, 0);
+        const seen = (0, mod_1.cacheSeenDir)(Path.join(w.cache, 'aontu', 'pkg'), 'corp.example/service');
+        Assert.deepEqual(Fs.readdirSync(seen), ['1.4.2.aontu']);
+        Assert.match(Fs.readFileSync(Path.join(seen, '1.4.2.aontu'), 'utf8'), new RegExp('"subject":"' + KEY_ID + '"'));
+        // So a truthful list, without it, is no rollback.
+        Fs.writeFileSync(listFile, JSON.stringify(list) + '\n');
+        fresh();
+        const truthful = await run(w, http, 'sync', [consumer(w, '"corp.example/service": {v: "1.4.2"}')]);
+        Assert.equal(truthful.code, 0, truthful.out);
+        // A version this client verified, and the list now lacks, is a
+        // rollback, with a tombstone standing in its place or not. A held
+        // closure asks nothing, so a consumer that must fetch notices.
+        Assert.equal((await run(w, http, 'sync', [consumer(w, '"corp.example/service": {v: "1.4.3"}')])).code, 0);
+        Fs.writeFileSync(listFile, JSON.stringify({
             ...list, versions: list.versions.filter((e) => '1.4.3' !== e.version),
         }) + '\n');
-        const wants = consumer(w, '"corp.example/service": {v: "1.4.3"}');
-        const rolled = await run(w, http, 'sync', [wants]);
-        Assert.match(rolled.out, /refused: list_rollback: corp.example\/service 1.4.3 was seen before and is absent from the list/);
-        // A tombstone standing where it was is the repository's word, and
-        // the version it names is refused as withdrawn, not as a rollback.
         write(Path.join(w.repo, 'tombstone', 'corp.example', 'service', '@v'), { '1.4.3.aontu': '{"reason": "malware"}\n' });
-        Assert.match((await run(w, http, 'sync', [wants])).out, /refused: tombstoned: corp.example\/service 1.4.3/);
-        for (const sub of ['download', 'store']) {
-            Fs.rmSync(Path.join(w.cache, 'aontu', 'pkg', sub), { recursive: true, force: true });
-        }
-        const stood = await run(w, http, 'sync', [consumer(w, '"corp.example/service": {v: "1.4.2"}')]);
-        Assert.equal(stood.code, 0, stood.out);
-        // A list that offers nothing records nothing, and selects nothing.
+        fresh();
+        const rolled = await run(w, http, 'sync', [consumer(w, '"corp.example/service": {v: "1.4.2"}')]);
+        Assert.match(rolled.out, /refused: list_rollback: corp.example\/service 1.4.3 was seen before and is absent from the list/);
+        // A list that offers nothing records nothing, and selects nothing;
+        // a version asked for that a tombstone names is refused as withdrawn.
         write(Path.join(w.repo, 'pkg', 'corp.example', 'empty', '@v'), { list: '{"package":"corp.example/empty","versions":[]}\n' });
         const empty = await run(w, http, 'sync', [consumer(w, '"corp.example/empty": {v: "1.0.0"}')]);
         Assert.match(empty.out, /refused: fetch_failed: corp.example\/empty 1.0.0 is not in the version list/);
         Assert.ok(!Fs.existsSync((0, mod_1.cacheSeenDir)(Path.join(w.cache, 'aontu', 'pkg'), 'corp.example/empty')));
+        write(Path.join(w.repo, 'tombstone', 'corp.example', 'empty', '@v'), { '1.0.0.aontu': '{"reason": "malware"}\n' });
+        const withdrawn = await run(w, http, 'sync', [consumer(w, '"corp.example/empty": {v: "1.0.0"}')]);
+        Assert.match(withdrawn.out, /refused: tombstoned: corp.example\/empty 1.0.0 was withdrawn by the repository \(malware\)/);
         // A lock written without its header line is read the same under --frozen.
         const lockFile = Path.join(app, 'aontu_meta', 'pkg-lock.aontu');
         Fs.writeFileSync(lockFile, lockOf(app).split('\n').filter((l) => !l.startsWith('#')).join('\n'));

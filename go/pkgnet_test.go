@@ -1558,54 +1558,72 @@ func TestWriteLayoutAndDirHTTP(t *testing.T) {
 	}()
 }
 
-func TestEveryListedVersionIsSeenAndATombstoneIsNotARollback(t *testing.T) {
+func TestOnlyAVerifiedVersionIsSeenAndNoTombstoneExcusesARollback(t *testing.T) {
 	w := newNetWorld(t)
 	w.mustPublish(w.publisher("service", "1.4.2", netService, ""))
 	w.mustPublish(w.publisher("service", "1.4.3", netService, ""))
+	fresh := func() {
+		for _, sub := range []string{"download", "store"} {
+			_ = os.RemoveAll(filepath.Join(w.cache, sub))
+		}
+	}
+
+	// The list names a version nobody published, as a hostile mirror's
+	// might. Only the version taken, once verified, is recorded, under
+	// the signer its proof names.
+	listFile := filepath.Join(w.at("service"), "list")
+	list := readJSON(t, listFile)
+	versions := list["versions"].([]any)
+	first, _ := versions[0].(map[string]any)
+	writeJSON(t, listFile, map[string]any{"package": list["package"],
+		"versions": append([]any{map[string]any{"version": "0.0.1", "seen": first["seen"]}}, versions...)})
 	app := w.consumer("\"corp.example/service\": {v: \"1.4.2\"}", "")
 	if r := w.sync(app, false); "ok" != r.Verdict {
 		t.Fatalf("sync: %+v", r)
 	}
 	seen := cacheSeenDir(w.cache, "corp.example/service")
-	for _, v := range []string{"1.4.2", "1.4.3"} {
-		if _, err := os.Stat(filepath.Join(seen, v+".aontu")); nil != err {
-			t.Fatal("unseen " + v)
-		}
+	if names, _ := os.ReadDir(seen); 1 != len(names) || "1.4.2.aontu" != names[0].Name() {
+		t.Fatalf("seen: %v", names)
+	}
+	if !strings.Contains(mustRead(t, filepath.Join(seen, "1.4.2.aontu")), `"subject":"`+w.keyID+`"`) {
+		t.Fatal("subject")
+	}
+	// So a truthful list, without it, is no rollback.
+	writeJSON(t, listFile, list)
+	fresh()
+	if r := w.sync(w.consumer("\"corp.example/service\": {v: \"1.4.2\"}", ""), false); "ok" != r.Verdict {
+		t.Fatalf("truthful: %+v", r)
 	}
 
-	// A version dropped from the list with nothing in its place is a
-	// rollback, though this client never took it. A held closure asks
-	// nothing, so a consumer that must fetch is the one that notices.
-	listFile := filepath.Join(w.at("service"), "list")
-	list := readJSON(t, listFile)
+	// A version this client verified, and the list now lacks, is a
+	// rollback, with a tombstone standing in its place or not. A held
+	// closure asks nothing, so a consumer that must fetch notices.
+	if r := w.sync(w.consumer("\"corp.example/service\": {v: \"1.4.3\"}", ""), false); "ok" != r.Verdict {
+		t.Fatalf("1.4.3: %+v", r)
+	}
 	kept := []any{}
-	for _, e := range list["versions"].([]any) {
+	for _, e := range versions {
 		if em, _ := e.(map[string]any); "1.4.3" != em["version"] {
 			kept = append(kept, e)
 		}
 	}
-	list["versions"] = kept
-	writeJSON(t, listFile, list)
-	wants := w.consumer("\"corp.example/service\": {v: \"1.4.3\"}", "")
-	refusedWith(t, w.sync(wants, false).Refusal, "list_rollback", `1.4.3 was seen before and is absent from the list`)
-	// A tombstone standing where it was is the repository's word, and
-	// the version it names is refused as withdrawn, not as a rollback.
+	writeJSON(t, listFile, map[string]any{"package": list["package"], "versions": kept})
 	write(t, filepath.Join(w.repo, "tombstone", "corp.example", "service", "@v", "1.4.3.aontu"), "{\"reason\": \"malware\"}\n")
-	refusedWith(t, w.sync(wants, false).Refusal, "tombstoned", `corp.example/service 1.4.3`)
-	for _, sub := range []string{"download", "store"} {
-		_ = os.RemoveAll(filepath.Join(w.cache, sub))
-	}
-	if r := w.sync(w.consumer("\"corp.example/service\": {v: \"1.4.2\"}", ""), false); "ok" != r.Verdict {
-		t.Fatalf("stood: %+v", r)
-	}
+	fresh()
+	refusedWith(t, w.sync(w.consumer("\"corp.example/service\": {v: \"1.4.2\"}", ""), false).Refusal,
+		"list_rollback", `1.4.3 was seen before and is absent from the list`)
 
-	// A list that offers nothing records nothing, and selects nothing.
+	// A list that offers nothing records nothing, and selects nothing;
+	// a version asked for that a tombstone names is refused as withdrawn.
 	write(t, filepath.Join(w.repo, "pkg", "corp.example", "empty", "@v", "list"), "{\"package\":\"corp.example/empty\",\"versions\":[]}\n")
 	refusedWith(t, w.sync(w.consumer("\"corp.example/empty\": {v: \"1.0.0\"}", ""), false).Refusal,
 		"fetch_failed", `corp.example/empty 1.0.0 is not in the version list`)
 	if _, err := os.Stat(cacheSeenDir(w.cache, "corp.example/empty")); nil == err {
 		t.Fatal("seen from nothing")
 	}
+	write(t, filepath.Join(w.repo, "tombstone", "corp.example", "empty", "@v", "1.0.0.aontu"), "{\"reason\": \"malware\"}\n")
+	refusedWith(t, w.sync(w.consumer("\"corp.example/empty\": {v: \"1.0.0\"}", ""), false).Refusal,
+		"tombstoned", `corp.example/empty 1.0.0 was withdrawn by the repository \(malware\)`)
 
 	// A lock written without its header line is read the same under frozen.
 	lockFile := filepath.Join(app, "aontu_meta", "pkg-lock.aontu")

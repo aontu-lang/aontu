@@ -295,7 +295,7 @@ list, manifest, proof, archive; **publication** mints and sends.
 | `file_manifest_mismatch` | acquisition | the archive holds a file the manifest does not list, or lacks one it does |
 | `inclusion_missing` | acquisition | the trust entry requires log inclusion, which a key proof does not carry |
 | `key_invalid` | configuration | the key file is not a PEM private key, or is not Ed25519 |
-| `list_rollback` | acquisition | a version seen before is absent from the list now served |
+| `list_rollback` | acquisition | a version this client verified before is absent from the list now served; a tombstone does not excuse it |
 | `manifest_invalid` | acquisition | the manifest is malformed, names another package or version, or declares a dependency without the package it names |
 | `module_depth` | resolution, acquisition | dependency nesting is past the level cap |
 | `module_integrity` | resolution, acquisition | the module's meaning is not the canon-hash that was pinned |

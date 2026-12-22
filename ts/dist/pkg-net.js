@@ -412,14 +412,6 @@ async function fetchList(ctx, bases, pkg) {
         versions.push({ version: e.version, seen: e.seen });
     }
     versions.sort((a, b) => (0, pkg_1.versionCompare)(a.version, b.version));
-    // Every version the list offers is a version this client has seen:
-    // its absence later is a rollback whichever version was taken.
-    if ('' !== ctx.cache) {
-        const subject = trustEntryFor(ctx.config, pkg).signer;
-        for (const e of versions) {
-            recordSeen(ctx, pkg, e.version, subject);
-        }
-    }
     return versions;
 }
 async function fetchAdvisory(ctx, bases, pkg) {
@@ -558,7 +550,8 @@ async function fetchProof(ctx, bases, pkg, version, entry, manifestDigest) {
         }
         bytes = r.body;
     }
-    const bad = verifyKeyProof(parseDoc(bytes), manifestDigest, entry.signer);
+    const doc = parseDoc(bytes);
+    const bad = verifyKeyProof(doc, manifestDigest, entry.signer);
     if (undefined !== bad) {
         refuse(bad.startsWith('signed by') ? 'proof_signer_untrusted' : 'proof_invalid', 'the proof for ' + pkg + ' ' + version + ': ' + bad, pkg);
     }
@@ -567,7 +560,7 @@ async function fetchProof(ctx, bases, pkg, version, entry, manifestDigest) {
             ' requires log inclusion, which a key proof does not carry in this build;' +
             ' set inclusion: none for a key signer', pkg);
     }
-    return bytes;
+    return { bytes, signer: doc.signer };
 }
 async function fetchArchive(ctx, bases, pkg, version, manifest) {
     const cached = (0, node_path_1.join)((0, mod_1.cacheDownloadDir)(ctx.cache, pkg), version + '.zip');
@@ -659,11 +652,10 @@ async function acquire(ctx, pkg, asked, depth) {
     const bases = basesFor(ctx, pkg);
     const entry = trustEntryFor(ctx.config, pkg);
     const list = await fetchList(ctx, bases, pkg);
-    // A version seen before and gone from the list is a rollback, unless
-    // the repository says why: a tombstone stands where it was.
+    // A withdrawal leaves its version in the list, so no tombstone excuses
+    // a verified version the list lacks.
     for (const v of seenVersions(ctx, pkg)) {
-        if (!list.some((e) => e.version === v) &&
-            200 !== (await getObject(ctx, bases, objectPath('tombstone', pkg, v))).status) {
+        if (!list.some((e) => e.version === v)) {
             refuse('list_rollback', pkg + ' ' + v + ' was seen before and is absent from the list', pkg);
         }
     }
@@ -700,7 +692,7 @@ async function acquire(ctx, pkg, asked, depth) {
             '; import that instead, nothing follows a move', pkg);
     }
     const manifestDigest = (0, pkg_zip_1.sha256Hex)(manifestBytes);
-    const proofBytes = await fetchProof(ctx, bases, pkg, version, entry, manifestDigest);
+    const { bytes: proofBytes, signer } = await fetchProof(ctx, bases, pkg, version, entry, manifestDigest);
     const zip = await fetchArchive(ctx, bases, pkg, version, manifest);
     const entries = unpack(pkg, version, zip, manifest);
     // Deps first, at the minima the manifest declares: the module is
@@ -767,7 +759,7 @@ async function acquire(ctx, pkg, asked, depth) {
             (0, node_fs_1.writeFileSync)((0, node_path_1.join)(down, name), data);
         }
     }
-    recordSeen(ctx, pkg, version, entry.signer);
+    recordSeen(ctx, pkg, version, signer);
     const out = {
         pkg, version, canon: got.hash, archive: (0, pkg_zip_1.sha256Hex)(zip), manifestDigest,
         deps, dir, closure: pins,

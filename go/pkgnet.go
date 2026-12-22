@@ -640,14 +640,6 @@ func fetchList(ctx *acquireCtx, bases []string, pkg string) []versionEntry {
 		out = append(out, versionEntry{version: v, seen: seen})
 	}
 	sort.Slice(out, func(i, j int) bool { return 0 > VersionCompare(out[i].version, out[j].version) })
-	// Every version the list offers is a version this client has seen:
-	// its absence later is a rollback whichever version was taken.
-	if "" != ctx.cache {
-		subject := trustEntryFor(ctx.config, pkg).Signer
-		for _, e := range out {
-			recordSeen(ctx, pkg, e.version, subject)
-		}
-	}
 	return out
 }
 
@@ -821,7 +813,7 @@ func fetchManifest(ctx *acquireCtx, bases []string, pkg, version string) ([]byte
 }
 
 func fetchProof(ctx *acquireCtx, bases []string, pkg, version string, entry TrustEntry,
-	manifestDigest string) []byte {
+	manifestDigest string) (data []byte, signer string) {
 	if "forge" == entry.Signer {
 		refuse("proof_signer_untrusted", "the trust entry for "+pkg+
 			" names the forge signer, and this build verifies key proofs only;"+
@@ -848,7 +840,8 @@ func fetchProof(ctx *acquireCtx, bases []string, pkg, version string, entry Trus
 			" requires log inclusion, which a key proof does not carry in this build;"+
 			" set inclusion: none for a key signer", pkg)
 	}
-	return data
+	signer, _ = doc["signer"].(string)
+	return data, signer
 }
 
 func manifestArchive(manifest map[string]any) map[string]any {
@@ -959,8 +952,10 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 	entry := trustEntryFor(ctx.config, pkg)
 
 	list := fetchList(ctx, bases, pkg)
+	// A withdrawal leaves its version in the list, so no tombstone excuses
+	// a verified version the list lacks.
 	for _, v := range seenVersions(ctx, pkg) {
-		if _, tomb := tombstoneReason(ctx, bases, pkg, v); !hasVersion(list, v) && !tomb {
+		if !hasVersion(list, v) {
 			refuse("list_rollback", pkg+" "+v+" was seen before and is absent from the list", pkg)
 		}
 	}
@@ -996,7 +991,7 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 		refuse("module_moved", pkg+" moved to "+moved+"; import that instead, nothing follows a move", pkg)
 	}
 	manifestDigest := Sha256Hex(manifestBytes)
-	proofBytes := fetchProof(ctx, bases, pkg, version, entry, manifestDigest)
+	proofBytes, signer := fetchProof(ctx, bases, pkg, version, entry, manifestDigest)
 	zip := fetchArchive(ctx, bases, pkg, version, manifest)
 	entries := unpack(pkg, version, zip, manifest)
 
@@ -1076,7 +1071,7 @@ func acquire(ctx *acquireCtx, pkg, asked string, depth int) *acquired {
 			_ = os.WriteFile(filepath.Join(down, name), data, 0o600)
 		}
 	}
-	recordSeen(ctx, pkg, version, entry.Signer)
+	recordSeen(ctx, pkg, version, signer)
 
 	out := &acquired{
 		pkg: pkg, version: version, canon: got.hash, archive: Sha256Hex(zip),
