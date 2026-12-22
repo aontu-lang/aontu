@@ -25,16 +25,21 @@ mod-missing-message	err	x: @"__FIXTURES__/modmiss/main.aontu"	module not fetched
 mod-inline-pin-mismatch	errc	x: @"__FIXTURES__/modpin/main.aontu"	module_integrity
 mod-inline-pin-mismatch-message	err	x: @"__FIXTURES__/modpin/main.aontu"	module integrity: corp.example/schemas/service expected aon1-wrongwrongwrongwrongwrongwrongwrongwrong got aon1-oQs6Ng6XxP2FHQGTYescREGDrDPfLLW1Liq4OS8Gs2E
 mod-lock-pin-mismatch	errc	x: @"__FIXTURES__/modbad/main.aontu"	module_integrity
+# AN IMPORT WITH NO PIN is refused: a vendored package that neither the
+# lockfile nor a `#hash` pins has nothing to check its meaning against,
+# so an edited or hand-copied tree would be evaluated as the package.
+# `aontu sync` pins it, and local mode, `--unpinned`, loads it unchecked.
+mod-unpinned	errc	x: @"__FIXTURES__/modunpinned/main.aontu"	module_unpinned
+mod-unpinned-message	err	x: @"__FIXTURES__/modunpinned/main.aontu"	module not pinned: corp.example/schemas/service (run: aontu sync)
 # A module resolves from ITS OWN project root FIRST, and then from the
 # roots that enclose it -- because a vendored module is a project
 # inside a project, and `mod vendor` only ever produces a FLAT tree, so
 # a nested import has nowhere else to find its dependency
-# (use-cases/BUGS.md §31). The vendored module here imports ITSELF: it
-# used to answer `module not fetched`, which was the upward walk
-# stopping early rather than a fact about the document, and now the
-# import is found and refused as what it is -- a source cannot be its
-# own ancestor.
-mod-nested-has-its-own-root	errc	x: @"__FIXTURES__/modself/main.aontu"	syntax
+# (use-cases/BUGS.md §31). The vendored module here imports ITSELF, so
+# it has no meaning to pin and its import is refused as unpinned; in
+# local mode the nested import is found and refused as a source that is
+# its own ancestor.
+mod-nested-has-its-own-root	errc	x: @"__FIXTURES__/modself/main.aontu"	module_unpinned
 # THE ROUTING GUARD (ADR-111). A path routes to
 # the module resolver when it is domain-shaped -- a first segment with a
 # dot, lowercase, no major -- or spells an alias; a local file says so
@@ -125,11 +130,11 @@ mod-entry-not-there	errc	x: @"__FIXTURES__/modbadmain/main.aontu"	module_missing
 mod-file-unreadable-uses-default	gens	x: @"__FIXTURES__/moduglymod/main.aontu"	{"x":{"svc":{"name":"auth","port":8080}}}
 # A LOCKFILE IS GENERATED, and only a generated one is read: canonical
 # aontu whose leaves are scalars IS JSON, so a hand-edited lockfile
-# that is no longer canonical does not parse — and an entry with no
-# `canon` pin has nothing to check. Neither is an error: what is
-# missing is the PIN, and a module with no pin is simply unpinned.
-mod-lockfile-not-canonical	gens	x: @"__FIXTURES__/modbadlock/main.aontu"	{"x":{"svc":{"name":"auth","port":8080}}}
-mod-lock-entry-without-pin	gens	x: @"__FIXTURES__/modlocknoc/main.aontu"	{"x":{"svc":{"name":"auth","port":8080}}}
+# that is not canonical does not parse — and an entry with no `canon`
+# pin has nothing to check. Either way what is missing is the PIN, and
+# an import with no pin is refused as unpinned.
+mod-lockfile-not-canonical	errc	x: @"__FIXTURES__/modbadlock/main.aontu"	module_unpinned
+mod-lock-entry-without-pin	errc	x: @"__FIXTURES__/modlocknoc/main.aontu"	module_unpinned
 # TWO MISSING MODULES, ONE REFUSAL: the FIRST is the one reported, as
 # the first denied include is. A refusal is about the document not
 # standing up, and the second miss adds nothing to that.

@@ -8297,6 +8297,16 @@ degenerate mode for single-file and agent-sandbox use. The other two
 pins belong to the tooling: `aontu sync` and `aontu pkg verify` check the
 bytes before the meaning.
 
+An import that neither the lockfile nor an inline fragment pins has
+nothing to check, so it's refused:
+
+```
+module not pinned: corp.example/schemas/service (run: aontu sync)
+```
+
+`aontu sync` pins it. Local mode, the global flag `--unpinned`, loads it
+unchecked while you develop its package.
+
 Under a **root** trust capability (`docs/trust.md`) the user cache is
 not consulted at all: a confined evaluation sees the project's own
 `aontu_meta/vendor/` and nothing else, which is what confinement means.

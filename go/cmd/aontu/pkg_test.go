@@ -22,6 +22,23 @@ func pkgRun(args ...string) (string, string, int) {
 	return out.String(), errw.String(), code
 }
 
+func TestAnUnpinnedImportIsRefusedOutsideLocalMode(t *testing.T) {
+	main, _ := filepath.Abs(filepath.Join("..", "..", "..", "test", "spec", "files", "modunpinned", "main.aontu"))
+	var out, errw bytes.Buffer
+	if code := run([]string{main}, strings.NewReader(""), &out, &errw, false); 1 != code ||
+		!strings.Contains(out.String()+errw.String(), "module not pinned: corp.example/schemas/service (run: aontu sync)") {
+		t.Fatalf("refused = %d:\n%s%s", code, out.String(), errw.String())
+	}
+	for _, argv := range [][]string{{"--unpinned", main}, {"hash", "--unpinned", main},
+		{"model", "--unpinned", "get", "$.svc.port", main}} {
+		out.Reset()
+		errw.Reset()
+		if code := run(argv, strings.NewReader(""), &out, &errw, false); 0 != code {
+			t.Fatalf("%v = %d:\n%s%s", argv, code, out.String(), errw.String())
+		}
+	}
+}
+
 // pkgProject builds a project with the given dep block.
 func pkgProject(t *testing.T, dep string) string {
 	t.Helper()

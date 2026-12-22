@@ -89,6 +89,21 @@ describe('mod', () => {
   })
 
 
+  test('an-unpinned-import-loads-only-in-local-mode', () => {
+    const files = Path.join(__dirname, '..', '..', 'test', 'spec', 'files')
+    const unpinned = 'x: @"' + srcPath(Path.join(files, 'modunpinned', 'main.aontu')) + '"'
+    Assert.throws(() => new Aontu().generate(unpinned),
+      (err: any) => String(err.message).includes('module not pinned: corp.example/schemas/service'))
+    const local = new Aontu({ trust: { unpinned: true } } as any)
+    Assert.deepEqual(local.generate(unpinned), { x: { svc: { name: 'auth', port: 8080 } } })
+    // A module that imports itself has no meaning to pin. In local mode
+    // its own import is found, and refused as its own ancestor.
+    const self = 'x: @"' + srcPath(Path.join(files, 'modself', 'main.aontu')) + '"'
+    Assert.throws(() => new Aontu({ trust: { unpinned: true } } as any).generate(self),
+      (err: any) => 'syntax' === err.errs()[0].why)
+  })
+
+
   test('cache-is-content-addressed', () => {
     const w = world('cache')
     const a0 = new Aontu({ mod: { cache: w.cache } } as any)

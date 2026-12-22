@@ -171,6 +171,13 @@ The cache directory is the first of these that applies:
 | Windows, and `LOCALAPPDATA` is set | `%LOCALAPPDATA%\aontu\pkg` |
 | none of those | there is no cache, and the vendor tree is the only store |
 
+Loading a module checks it against its pin: the lockfile's entry, or a
+`#hash` written in the import. Resolution refuses a module that neither
+pins as `module_unpinned`, and `aontu sync` pins it. Local mode, the
+global flag `--unpinned`, loads such a module unchecked while you
+develop its package. The package verbs always read unpinned trees, since
+they're what writes the pins.
+
 ## What a lock pins
 
 An entry in `aontu_meta/pkg-lock.aontu` pins one package three ways,
@@ -263,14 +270,14 @@ another. Anything else in the tree is refused with
 ## Refusals
 
 A package operation refuses with a **code**, a message, and the package
-it was about. There are thirty-one codes.
+it was about. There are thirty-two codes.
 
-Six of them are also engine codes, raised while a document is
-evaluated, and those six are in the registry with a class and a
+Seven of them are also engine codes, raised while a document is
+evaluated, and those seven are in the registry with a class and a
 registered-at version: see [the
 codes](reference-errors.md#the-codes) for `module_path`,
-`module_local`, `module_missing`, `module_moved`, `module_integrity`
-and `module_depth`. The other twenty-five name a refusal by a verb.
+`module_local`, `module_missing`, `module_moved`, `module_integrity`,
+`module_unpinned` and `module_depth`. The other twenty-five name a refusal by a verb.
 They are not findings, carry no class, and arrive under `refusal` in a
 verb's `--format json` report.
 
@@ -304,6 +311,7 @@ list, manifest, proof, archive; **publication** mints and sends.
 | `module_missing` | resolution | no store holds the module, or an alias is not declared |
 | `module_moved` | resolution, acquisition | the package declares `moved`, and nothing follows a move |
 | `module_path` | resolution | the path breaks a name rule or a length cap |
+| `module_unpinned` | resolution | neither the lockfile nor a `#hash` pins the module, and local mode, `--unpinned`, is off |
 | `not_public` | publication | the package does not declare `publish: public` |
 | `path_moved` | publication | the path is frozen by a `moved` declaration |
 | `private_name_public_path` | configuration | the name is on the private list and `repo.private_base` names no repository |
@@ -324,7 +332,7 @@ list, manifest, proof, archive; **publication** mints and sends.
 - [Modules](reference-language.md#modules) in the language reference for
   how a reference routes to a package, a file or an alias.
 - [The codes](reference-errors.md#the-codes) in the errors reference for
-  the six codes that are also engine codes, with their classes.
+  the seven codes that are also engine codes, with their classes.
 - [Vendor a dependency
   closure](how-to/vendor-a-dependency-closure.md) and [publish a
   package](how-to/publish-a-package.md) for the two jobs in recipe form.

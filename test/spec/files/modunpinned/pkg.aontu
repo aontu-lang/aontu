@@ -1,0 +1,8 @@
+# A consuming project that vendored its dependency and never locked it.
+pkg: {
+  path: "corp.example/app"
+  main: "main.aontu"
+}
+dep: {
+  "corp.example/schemas/service": { v: "1.4.2" }
+}

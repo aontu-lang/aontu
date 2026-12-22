@@ -74,6 +74,29 @@ func modGen(t *testing.T, a *Aontu, main string) (any, error) {
 	return a.Generate("x: @\"" + srcPath(main) + "\"\n")
 }
 
+func TestAnUnpinnedImportLoadsOnlyInLocalMode(t *testing.T) {
+	files, _ := filepath.Abs(filepath.Join("..", "test", "spec", "files"))
+	unpinned := filepath.Join(files, "modunpinned", "main.aontu")
+	if _, err := modGen(t, New(), unpinned); nil == err ||
+		!strings.Contains(err.Error(), "module not pinned: corp.example/schemas/service") {
+		t.Fatalf("want module not pinned, got %v", err)
+	}
+	local := New()
+	local.Trust = &TrustOptions{Unpinned: true}
+	if got, err := modGen(t, local, unpinned); nil != err ||
+		"map[x:map[svc:map[name:auth port:8080]]]" != fmt.Sprint(got) {
+		t.Fatalf("local mode: %v %v", got, err)
+	}
+	// A module that imports itself has no meaning to pin. In local mode
+	// its own import is found, and refused as its own ancestor.
+	selfLocal := New()
+	selfLocal.Trust = &TrustOptions{Unpinned: true}
+	_, err := modGen(t, selfLocal, filepath.Join(files, "modself", "main.aontu"))
+	if ae, isAontu := err.(*AontuError); !isAontu || "syntax" != ae.Code {
+		t.Fatalf("self: %v", err)
+	}
+}
+
 func TestModCacheIsContentAddressed(t *testing.T) {
 	_, main, _, cache := modWorld(t, "cache")
 	a := New()
@@ -233,18 +256,18 @@ func TestPackageSelfShapes(t *testing.T) {
 	} {
 		file := filepath.Join(dir, "pkg.aontu")
 		write(t, file, src)
-		if got := packageSelfOf(file, 0, ""); "main.aontu" != got.main || "" != got.moved {
+		if got := packageSelfOf(file, 0, "", false); "main.aontu" != got.main || "" != got.moved {
 			t.Fatalf("want the default entry for %q, got %+v", src, got)
 		}
 	}
 
 	write(t, filepath.Join(dir, "pkg.aontu"),
 		"pkg: {main: \"other.aontu\"}\nmoved: \"corp.example/new\"\n")
-	got := packageSelfOf(filepath.Join(dir, "pkg.aontu"), 0, "")
+	got := packageSelfOf(filepath.Join(dir, "pkg.aontu"), 0, "", false)
 	if "other.aontu" != got.main || "corp.example/new" != got.moved {
 		t.Fatalf("want the declared entry and destination, got %+v", got)
 	}
-	if got := packageSelfOf(filepath.Join(dir, "gone.aontu"), 0, ""); "main.aontu" != got.main {
+	if got := packageSelfOf(filepath.Join(dir, "gone.aontu"), 0, "", false); "main.aontu" != got.main {
 		t.Fatalf("missing file: %+v", got)
 	}
 }

@@ -128,6 +128,10 @@ Options:
                   command warns once for an include that leaves the
                   entry root
   --include-root <dir>  Shorthand for --trust root:<dir>
+  --unpinned      Local mode: an imported package that neither the
+                  lockfile nor a #hash pins loads from the vendor tree
+                  unchecked, where it is otherwise refused as
+                  module_unpinned. The verbs that take --trust take it too
   --text-ext <e>  Read these extensions as text too, comma-separated,
                   with or without dots (md,sql). .txt needs no flag; a
                   named format keeps its meaning, and .js stays
@@ -711,6 +715,7 @@ type trustArg struct {
 	textExt  []string
 	hostVars map[string]aontu.HostVar
 	bindings []varBinding
+	unpinned bool // local mode, --unpinned
 }
 
 func parseTextExt(arg string) ([]string, bool) {
@@ -773,17 +778,10 @@ func applyTrust(a *aontu.Aontu, trust trustArg, entryRoot string, stderr io.Writ
 	// are reachable differs.
 	a.TextExt = trust.textExt
 	a.HostVars = trust.hostVars
+	a.Trust = verbTrust(trust, entryRoot)
 	switch trust.kind {
-	case "none":
-		a.Trust = &aontu.TrustOptions{IncludeNone: true}
-	case "root":
-		dir := trust.dir
-		if "" == dir {
-			dir = entryRoot
-		}
-		a.Trust = &aontu.TrustOptions{IncludeRoot: dir}
-	case "system":
-		// explicit system: unconfined, no warnings
+	case "none", "root", "system":
+		// an explicit capability: no warnings
 	default: // system-warn: today's default plus the warning window
 		a.TrustWarn = makeTrustWarn(stderr)
 		a.TrustWarnRoot = entryRoot
@@ -794,6 +792,7 @@ func takeTrust(argv []string, stderr io.Writer, noVars ...string) ([]string, tru
 	rest := []string{}
 	trust := trustArg{kind: "system-warn"}
 	textExt := []string{}
+	unpinned := false
 	bindings := []varBinding{}
 	for i := 0; i < len(argv); i++ {
 		switch {
@@ -847,11 +846,14 @@ func takeTrust(argv []string, stderr io.Writer, noVars ...string) ([]string, tru
 				return nil, trustArg{}, false
 			}
 			textExt = append(textExt, parsed...)
+		case "--unpinned" == argv[i]:
+			unpinned = true
 		default:
 			rest = append(rest, argv[i])
 		}
 	}
 	trust.textExt = textExt
+	trust.unpinned = unpinned
 	if !bindHost(&trust, bindings, namesRead(rest, trust), stderr) {
 		return nil, trustArg{}, false
 	}
@@ -1059,13 +1061,16 @@ const noHost = "a package is published with no host to bind its names"
 func verbTrust(trust trustArg, entryRoot string) *aontu.TrustOptions {
 	switch trust.kind {
 	case "none":
-		return &aontu.TrustOptions{IncludeNone: true}
+		return &aontu.TrustOptions{IncludeNone: true, Unpinned: trust.unpinned}
 	case "root":
 		dir := trust.dir
 		if "" == dir {
 			dir = entryRoot
 		}
-		return &aontu.TrustOptions{IncludeRoot: dir}
+		return &aontu.TrustOptions{IncludeRoot: dir, Unpinned: trust.unpinned}
+	}
+	if trust.unpinned {
+		return &aontu.TrustOptions{Unpinned: true}
 	}
 	return nil
 }
@@ -1281,6 +1286,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, tty bool) int
 	var files []string
 	trust := trustArg{kind: "system-warn"}
 	textExt := []string{}
+	unpinned := false
 	bindings := []varBinding{}
 
 	for i := 0; i < len(args); i++ {
@@ -1348,6 +1354,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, tty bool) int
 				return 2
 			}
 			textExt = append(textExt, parsed...)
+		case "--unpinned":
+			unpinned = true
 		default:
 			if strings.HasPrefix(arg, "-") {
 				fmt.Fprintf(stderr, "aontu: unknown option %s (try --help)\n", arg)
@@ -1366,6 +1374,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, tty bool) int
 	}
 
 	trust.textExt = textExt
+	trust.unpinned = unpinned
 
 	file := ""
 	if 0 < len(files) {

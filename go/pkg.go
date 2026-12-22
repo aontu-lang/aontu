@@ -193,6 +193,13 @@ func evalPkg(src, path string, opts *PkgOptions) pkgEval {
 		a.TextExt = opts.TextExt
 		a.ModCache = opts.Cache
 	}
+	// The tooling is what writes the pins, so it reads unpinned trees.
+	local := TrustOptions{}
+	if nil != a.Trust {
+		local = *a.Trust
+	}
+	local.Unpinned = true
+	a.Trust = &local
 	v, err := a.Unify(src)
 	gen, _ := v.Gen(&Ctx{collect: true})
 	spent := ""
