@@ -149,7 +149,7 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **65,790 cases across 170 files**:
+The suite holds **65,803 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
@@ -174,11 +174,11 @@ The suite holds **65,790 cases across 170 files**:
 | `alias.tsv` | 377 | `arith.tsv` | 57 |
 | `edge.tsv` | 347 | `rest.tsv` | 57 |
 | `pref.tsv` | 298 | `elision.tsv` | 56 |
-| `format.tsv` | 261 | `defaults.tsv` | 55 |
+| `format.tsv` | 267 | `defaults.tsv` | 55 |
 | `constraint-product.tsv` | 256 | `keyed.tsv` | 55 |
 | `fmt.tsv` | 236 | `constraint-mulof.tsv` | 54 |
-| `subsume.tsv` | 227 | `constraint-must.tsv` | 54 |
-| `bytes.tsv` | 222 | `disjunct.tsv` | 53 |
+| `bytes.tsv` | 228 | `constraint-must.tsv` | 54 |
+| `subsume.tsv` | 227 | `disjunct.tsv` | 53 |
 | `types.tsv` | 220 | `mod.tsv` | 52 |
 | `errcodes.tsv` | 218 | `range.tsv` | 52 |
 | `constraint-re.tsv` | 203 | `gen-pack-key.tsv` | 51 |
@@ -204,8 +204,8 @@ The suite holds **65,790 cases across 170 files**:
 | `at.tsv` | 132 | `def-gaps.tsv` | 28 |
 | `cmp.tsv` | 131 | `diff.tsv` | 28 |
 | `def-subsume-rows.tsv` | 131 | `site.tsv` | 28 |
-| `meta.tsv` | 129 | `close.tsv` | 23 |
-| `file.tsv` | 128 | `engine-parity.tsv` | 23 |
+| `file.tsv` | 129 | `close.tsv` | 23 |
+| `meta.tsv` | 129 | `engine-parity.tsv` | 23 |
 | `cue.tsv` | 123 | `ident.tsv` | 23 |
 | `date.tsv` | 122 | `constraint-alias.tsv` | 21 |
 | `maybe.tsv` | 122 | `aontu-view.tsv` | 16 |

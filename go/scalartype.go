@@ -587,8 +587,14 @@ func scalarTypeNamed(name string) *scalarType {
 // readScalar is the canonical text of the value the named grammar reads,
 // or why there is none.
 func readScalar(t *scalarType, text, grammar string) (string, string) {
-	_, gs, _, _ := formatOf(grammar)
-	if why := grammarWhy(gs, text); "" != why {
+	var why string
+	if isEncodeName(grammar) {
+		why = encodedWhy(text, grammar)
+	} else {
+		_, gs, _, _ := formatOf(grammar)
+		why = grammarWhy(gs, text)
+	}
+	if "" != why {
 		return "", why
 	}
 	return t.canon(text, grammar)

@@ -276,7 +276,13 @@ func formatWhy(f constraintFormat, s string) string {
 		}
 		return ""
 	}
-	if why := grammarWhy(f.gs, s); "" != why {
+	var why string
+	if isEncodeName(f.src) {
+		why = encodedWhy(s, f.src)
+	} else {
+		why = grammarWhy(f.gs, s)
+	}
+	if "" != why {
 		return head + why
 	}
 	return ""

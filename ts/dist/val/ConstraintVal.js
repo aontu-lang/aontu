@@ -29,6 +29,7 @@ const StringVal_1 = require("./StringVal");
 const err_1 = require("../err");
 const siggate_1 = require("../siggate");
 const formatgrammar_1 = require("../formatgrammar");
+const encode_1 = require("../encode");
 const scalartype_1 = require("../scalartype");
 const regex_1 = require("../regex");
 const hints_1 = require("../hints");
@@ -179,7 +180,7 @@ function formatWhy(f, s) {
         const why = (0, regex_1.ecmaWhy)(s);
         return '' === why ? undefined : head + why;
     }
-    const why = (0, formatgrammar_1.grammarWhy)(f.gs, s);
+    const why = (0, encode_1.isEncodeName)(f.src) ? (0, encode_1.encodedWhy)(s, f.src) : (0, formatgrammar_1.grammarWhy)(f.gs, s);
     return undefined === why ? undefined : head + why;
 }
 // normaliseRe rewrites a pattern into the engine-neutral subset.

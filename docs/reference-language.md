@@ -6637,10 +6637,11 @@ text, as two strings do.
 section 4, with its padding. A second argument names the encoding of
 the text, one of the three that [`encode` and
 `decode`](#encodings-encode-and-decode) take: `"base64"`,
-`"base64url"` or `"hex"`. The call reads each as `decode` reads it, by
-the grammar of that name under `grammar/format/`, but the bytes need
-not be UTF-8. A name outside the three refuses as `encode_name`,
-before the text is read.
+`"base64url"` or `"hex"`. The call reads each as `decode` reads it,
+but the bytes need not be UTF-8. It admits exactly the texts that the
+grammar of that name under `grammar/format/` admits, and it decodes a
+text itself, with no step bound. A name outside the three refuses as
+`encode_name`, before the text is read.
 
 A `bytes` value is its bytes, whatever encoding spelled them. Its
 canonical text is base64 with its padding, so canon writes the call
@@ -6677,10 +6678,9 @@ b: sort([bytes("/w==") bytes("aGk=") bytes("")])
 `decode` refuses a value as `func_arg`, as a call on text does. `+` and
 `join` read a value as its text, so `bytes("aGk=") + bytes("aGk=")` is
 the string `"aGk=aGk="`. `bytes("")` is the empty sequence, and the
-kind admits it, where `string` admits no empty text. The grammar reads
-at most a million steps, which a text of about 210,000 base64
-characters takes, some 157,000 bytes, and a longer text refuses as
-`scalar_text`.
+kind admits it, where `string` admits no empty text. A text of any
+length reads, in time linear in its length, so the canonical text of
+every value reads back as that value.
 
 ## Marks: `type` and `hide`
 
@@ -8263,10 +8263,8 @@ $ aontu --bytes-ext bin -c main.aontu
 The value is the one `bytes("aGVsbG8K")` makes, so the type reads it
 as it reads any other ([Bytes: `bytes`](#bytes-bytes)): `len` counts
 its six bytes, the bounds order it, and an empty file is `bytes("")`.
-The step bound of the call doesn't apply, and no other bound limits
-the file, as none limits a text include. A file past the call's bound,
-about 157,000 bytes, is read all the same, and its canonical text, a
-`bytes()` call, refuses as `scalar_text` when read back.
+No bound limits the file, as none limits a text include. Its canonical
+text, a `bytes()` call, reads back whatever the file's size.
 Every verb that takes `--text-ext` takes `--bytes-ext`, with the same
 limits: the dots are optional, an extension the table names keeps its
 meaning, and `.js` stays refused. An include reads a file one way, so
@@ -10074,7 +10072,8 @@ Each of those names is a kind as well, so it is written in quotes:
 `format(uuid)` is `name_kind`. The three encodings are the grammars
 that the [`bytes`](#bytes-bytes) call reads, so `format("hex")`
 checks a string that spells bytes, and `bytes(t, "hex")` reads the
-same text as a `bytes` value.
+same text as a `bytes` value. Both read the text directly, with no step
+bound.
 
 Any other name refuses with `format_unknown`.
 
@@ -10136,11 +10135,12 @@ b: format("v = \"0\" / %x31-39 [DIGIT [DIGIT]]") & "199"  # "199"
 
 A string the grammar refuses is `parse_failed`, naming the format, or
 the grammar's first rule, and the first character it could not read;
-so is one the recognizer has not read to its end in 1,000,000 steps.
-The empty string is admitted exactly where the grammar's first rule
-matches it. Canon sorts formats by their argument, writes each once,
-and puts them after `re`. Subsumption compares two formats as text,
-as it compares two patterns. `aontu jsonschema import --format-assert`
+so is one the recognizer has not read to its end in 1,000,000 steps,
+but for an encoding, which has no step bound. The empty string is
+admitted exactly where the grammar's first rule matches it. Canon
+sorts formats by their argument, writes each once, and puts them after
+`re`. Subsumption compares two formats as text, as it compares two
+patterns. `aontu jsonschema import --format-assert`
 writes a JSON Schema `format` as this atom, and `aontu jsonschema`
 writes it back as `format`. It writes a grammar, or an encoding, which
 JSON Schema doesn't define, as `x-aontu-format`: see

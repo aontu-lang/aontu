@@ -1,9 +1,10 @@
 # The scalar type `bytes`: a sequence of bytes, read from text in one of
 # the three encodings of `encode` and `decode` (RFC 4648). The call is the
-# literal: `bytes("aGVsbG8=")` reads base64 with its padding by
-# grammar/format/base64.abnf, and a second argument names another
-# encoding, `bytes(t, "base64url")` or `bytes(t, "hex")`, read by its own
-# grammar as `decode` reads it, though the bytes need not be UTF-8. A name
+# literal: `bytes("aGVsbG8=")` reads base64 with its padding, the texts
+# grammar/format/base64.abnf admits, and a second argument names another
+# encoding, `bytes(t, "base64url")` or `bytes(t, "hex")`, each read as its
+# own grammar admits and as `decode` reads it, directly and with no step
+# bound, though the bytes need not be UTF-8. A name
 # that is no encoding is `encode_name`, and text the encoding refuses is
 # `scalar_text`. The bare word `bytes`, and `bytes()`, is the kind, in
 # every file whatever version it states; no string becomes one by a meet,
@@ -199,13 +200,21 @@ greatest-across-encodings	gens	top: greatest([bytes("ff", "hex"), bytes("_w", "b
 greatest-mixed-refused	errc	top: greatest([bytes("AA=="), 2])	invalid-arg
 greatest-map-refused	errc	top: greatest([bytes("AA=="), {a: 1}])	invalid-arg
 
-# --- The largest value -----------------------------------------------
-# The text is read by its grammar, which stops at the step bound of
-# the format reader: 200000 characters of base64 are 150000 bytes, and
-# 240000 are past the bound.
-largest-value-read	gens	a: hide("AAAA"), b: hide(rep($.a, "A", "AAAAAAAAAA")), c: hide(rep($.b, "A", "AAAAAAAAAA")), d: hide(rep($.c, "A", "AAAAAAAAAA")), e: hide(rep($.d, "A", "AAAAAAAAAA")), f: hide(rep($.e, "A", "AAAAA")), v: hide(bytes($.f) & len(150000)), n: 1	{"n":1}
-past-the-step-bound	errc	a: hide("AAAA"), b: hide(rep($.a, "A", "AAAAAAAAAA")), c: hide(rep($.b, "A", "AAAAAAAAAA")), d: hide(rep($.c, "A", "AAAAAAAAAA")), e: hide(rep($.d, "A", "AAAAAAAAAA")), f: hide(rep($.e, "A", "AAAAAA")), v: hide(bytes($.f)), n: 1	scalar_text
-past-the-step-bound-message	err	a: hide("AAAA"), b: hide(rep($.a, "A", "AAAAAAAAAA")), c: hide(rep($.b, "A", "AAAAAAAAAA")), d: hide(rep($.c, "A", "AAAAAAAAAA")), e: hide(rep($.d, "A", "AAAAAAAAAA")), f: hide(rep($.e, "A", "AAAAAA")), v: hide(bytes($.f)), n: 1	the step bound of 1000000 is reached.
+# --- A long text ------------------------------------------------------
+# The text is read directly, with no step bound, so a text of any length
+# reads, in time linear in its length, and a long text is refused for
+# what is wrong with it. A row builds its text by `rep`: 50000 copies of
+# "QUJD+/+/" are 400000 characters of base64, 300000 bytes, and 50000
+# of "414243fbffbf" are the same bytes in 600000 characters of hex.
+long-zeros	gens	a: hide("AAAA"), b: hide(rep($.a, "A", "AAAAAAAAAA")), c: hide(rep($.b, "A", "AAAAAAAAAA")), d: hide(rep($.c, "A", "AAAAAAAAAA")), e: hide(rep($.d, "A", "AAAAAAAAAA")), f: hide(rep($.e, "A", "AAAAAA")), v: hide(bytes($.f) & len(180000)), n: 1	{"n":1}
+long-base64	gens	a: hide("XXXXX"), b: hide(rep($.a, "X", "XXXXXXXXXX")), c: hide(rep($.b, "X", "XXXXXXXXXX")), d: hide(rep($.c, "X", "XXXXXXXXXX")), e: hide(rep($.d, "X", "XXXXXXXXXX")), t: hide(rep($.e, "X", "QUJD+/+/")), v: hide(bytes($.t) & len(300000)), w: hide(encode($.v, "hex") & rep($.e, "X", "414243fbffbf")), n: 1	{"n":1}
+long-base64url	gens	a: hide("XXXXX"), b: hide(rep($.a, "X", "XXXXXXXXXX")), c: hide(rep($.b, "X", "XXXXXXXXXX")), d: hide(rep($.c, "X", "XXXXXXXXXX")), e: hide(rep($.d, "X", "XXXXXXXXXX")), t: hide(rep($.e, "X", "QUJD-_-_")), v: hide(bytes($.t, "base64url") & len(300000)), w: hide(encode($.v, "hex") & rep($.e, "X", "414243fbffbf")), n: 1	{"n":1}
+long-hex	gens	a: hide("XXXXX"), b: hide(rep($.a, "X", "XXXXXXXXXX")), c: hide(rep($.b, "X", "XXXXXXXXXX")), d: hide(rep($.c, "X", "XXXXXXXXXX")), e: hide(rep($.d, "X", "XXXXXXXXXX")), t: hide(rep($.e, "X", "414243fbffbf")), v: hide(bytes($.t, "hex") & len(300000)), w: hide(encode($.v, "base64") & rep($.e, "X", "QUJD+/+/")), n: 1	{"n":1}
+long-canon-reads-back	gens	a: hide("XXXXX"), b: hide(rep($.a, "X", "XXXXXXXXXX")), c: hide(rep($.b, "X", "XXXXXXXXXX")), d: hide(rep($.c, "X", "XXXXXXXXXX")), e: hide(rep($.d, "X", "XXXXXXXXXX")), t: hide(rep($.e, "X", "414243fbffbf")), v: hide(bytes($.t, "hex")), w: hide(bytes(encode($.v, "base64")) & $.v), n: 1	{"n":1}
+long-refused-at-its-end	errc	a: hide("XXXXX"), b: hide(rep($.a, "X", "XXXXXXXXXX")), c: hide(rep($.b, "X", "XXXXXXXXXX")), d: hide(rep($.c, "X", "XXXXXXXXXX")), e: hide(rep($.d, "X", "XXXXXXXXXX")), t: hide(rep($.e, "X", "QUJD+/+/")), v: hide(bytes($.t + "!")), n: 1	scalar_text
+long-refused-at-its-end-message	err	a: hide("XXXXX"), b: hide(rep($.a, "X", "XXXXXXXXXX")), c: hide(rep($.b, "X", "XXXXXXXXXX")), d: hide(rep($.c, "X", "XXXXXXXXXX")), e: hide(rep($.d, "X", "XXXXXXXXXX")), t: hide(rep($.e, "X", "QUJD+/+/")), v: hide(bytes($.t + "!")), n: 1	character 400001, %x21, is not admitted.
+long-base64url-ends-too-soon-message	err	a: hide("XXXXX"), b: hide(rep($.a, "X", "XXXXXXXXXX")), c: hide(rep($.b, "X", "XXXXXXXXXX")), d: hide(rep($.c, "X", "XXXXXXXXXX")), e: hide(rep($.d, "X", "XXXXXXXXXX")), t: hide(rep($.e, "X", "QUJD-_-_")), v: hide(bytes($.t + "Q", "base64url")), n: 1	the text ends too soon.
+long-hex-ends-too-soon-message	err	a: hide("XXXXX"), b: hide(rep($.a, "X", "XXXXXXXXXX")), c: hide(rep($.b, "X", "XXXXXXXXXX")), d: hide(rep($.c, "X", "XXXXXXXXXX")), e: hide(rep($.d, "X", "XXXXXXXXXX")), t: hide(rep($.e, "X", "414243fbffbf")), v: hide(bytes($.t + "4", "hex")), n: 1	the text ends too soon.
 
 # --- encode and decode -------------------------------------------------
 encode-a-value	gens	v: encode(bytes("aGVsbG8="), "hex")	{"v":"68656c6c6f"}

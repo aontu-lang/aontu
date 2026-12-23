@@ -224,6 +224,10 @@ load-pkg-bytes-hex	gens	x:@"__FIXTURES__/pkgbytes/hello.aontu" y:encode($.x.v, "
 load-pkg-bytes-raw-hex	gens	x:@"__FIXTURES__/pkgbytes/raw.aontu" y:encode($.x.v, "hex")	{"x":{"v":"/wAB"},"y":"ff0001"}
 load-pkg-bytes-kind	gens	x:@"__FIXTURES__/pkgbytes/hello.aontu" x:v:bytes	{"x":{"v":"aGVsbG8="}}
 load-pkg-bytes-not-a-string	errc	x:@"__FIXTURES__/pkgbytes/hello.aontu" x:v:string	no_scalar_unify
+# The canonical text of a large file reads back, as `bytes()` reads a text
+# of any length: large.bin holds 159744 zero bytes and then each byte from
+# 00 to ff, 160000 in all.
+load-pkg-bytes-large-reads-back	gens	x: hide(@"__FIXTURES__/pkgbytes/large.aontu"), y: hide(bytes(encode($.x.v, "base64")) & $.x.v & len(160000)), n: 1	{"n":1}
 # A bytes include is no map either, so the root of a file refuses it.
 load-pkg-bytes-member	errc	x:@"__FIXTURES__/pkgbytes/member.aontu"	map
 load-pkg-bytes-member-path	err	x:@"__FIXTURES__/pkgbytes/member.aontu"	at path $.x

@@ -270,6 +270,16 @@ format-errc-hex-odd-after-pairs	errc	a: format(hex) & "6b6"	parse_failed
 format-errc-hex-not-a-digit	errc	a: format(hex) & "6g"	parse_failed
 format-errc-hex-a-prefix	errc	a: format(hex) & "0x6b"	parse_failed
 format-err-hex-names-the-format	err	a: format(hex) & "6b6"	format hex: the text ends too soon
+# Each encoding reads its text directly, as bytes() does, with no step
+# bound: a text of any length is admitted, and a long text is refused for
+# what is wrong with it. 50000 copies of "QUJD+/+/" are 400000
+# characters, and of "414243fbffbf" 600000.
+format-gens-base64-a-long-text	gens	a: hide("XXXXX"), b: hide(rep($.a, "X", "XXXXXXXXXX")), c: hide(rep($.b, "X", "XXXXXXXXXX")), d: hide(rep($.c, "X", "XXXXXXXXXX")), e: hide(rep($.d, "X", "XXXXXXXXXX")), t: hide(rep($.e, "X", "QUJD+/+/")), v: hide(format(base64) & $.t), n: 1	{"n":1}
+format-gens-base64url-a-long-text	gens	a: hide("XXXXX"), b: hide(rep($.a, "X", "XXXXXXXXXX")), c: hide(rep($.b, "X", "XXXXXXXXXX")), d: hide(rep($.c, "X", "XXXXXXXXXX")), e: hide(rep($.d, "X", "XXXXXXXXXX")), t: hide(rep($.e, "X", "QUJD-_-_")), v: hide(format(base64url) & $.t), n: 1	{"n":1}
+format-gens-hex-a-long-text	gens	a: hide("XXXXX"), b: hide(rep($.a, "X", "XXXXXXXXXX")), c: hide(rep($.b, "X", "XXXXXXXXXX")), d: hide(rep($.c, "X", "XXXXXXXXXX")), e: hide(rep($.d, "X", "XXXXXXXXXX")), t: hide(rep($.e, "X", "414243fbffbf")), v: hide(format(hex) & $.t), n: 1	{"n":1}
+format-errc-base64-a-long-text-refused	errc	a: hide("XXXXX"), b: hide(rep($.a, "X", "XXXXXXXXXX")), c: hide(rep($.b, "X", "XXXXXXXXXX")), d: hide(rep($.c, "X", "XXXXXXXXXX")), e: hide(rep($.d, "X", "XXXXXXXXXX")), t: hide(rep($.e, "X", "QUJD+/+/")), v: hide(format(base64) & ($.t + "!")), n: 1	parse_failed
+format-err-base64-a-long-text-names-the-character	err	a: hide("XXXXX"), b: hide(rep($.a, "X", "XXXXXXXXXX")), c: hide(rep($.b, "X", "XXXXXXXXXX")), d: hide(rep($.c, "X", "XXXXXXXXXX")), e: hide(rep($.d, "X", "XXXXXXXXXX")), t: hide(rep($.e, "X", "QUJD+/+/")), v: hide(format(base64) & ($.t + "!")), n: 1	format base64: character 400001, %x21, is not admitted
+format-err-hex-a-long-text-ends-too-soon	err	a: hide("XXXXX"), b: hide(rep($.a, "X", "XXXXXXXXXX")), c: hide(rep($.b, "X", "XXXXXXXXXX")), d: hide(rep($.c, "X", "XXXXXXXXXX")), e: hide(rep($.d, "X", "XXXXXXXXXX")), t: hide(rep($.e, "X", "414243fbffbf")), v: hide(format(hex) & ($.t + "4")), n: 1	format hex: the text ends too soon
 format-gens-base64-admits-what-encode-writes	gens	a: format(base64) & encode("hello", base64)\nb: format(base64) & encode("hi", base64)\nc: format(base64) & encode("é", base64)\nd: format(base64) & encode("", base64)	{"a":"aGVsbG8=","b":"aGk=","c":"w6k=","d":""}
 format-gens-base64url-admits-what-encode-writes	gens	a: format(base64url) & encode("hello", base64url)\nb: format(base64url) & encode("hi", base64url)\nc: format(base64url) & encode("é", base64url)\nd: format(base64url) & encode("", base64url)	{"a":"aGVsbG8","b":"aGk","c":"w6k","d":""}
 format-gens-hex-admits-what-encode-writes	gens	a: format(hex) & encode("k", hex)\nb: format(hex) & encode("é", hex)\nc: format(hex) & encode("", hex)	{"a":"6b","b":"c3a9","c":""}

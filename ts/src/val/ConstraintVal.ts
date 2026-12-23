@@ -43,6 +43,7 @@ import { StringVal } from './StringVal'
 import { makeNilErr } from '../err'
 import { namesKind } from '../siggate'
 import { formatOf, grammarWhy } from '../formatgrammar'
+import { encodedWhy, isEncodeName } from '../encode'
 import { scalarType } from '../scalartype'
 import type { ScalarType } from '../scalartype'
 import type { Grammar } from '../formatgrammar'
@@ -311,7 +312,7 @@ function formatWhy(f: FormatAtom, s: string): string | undefined {
     const why = ecmaWhy(s)
     return '' === why ? undefined : head + why
   }
-  const why = grammarWhy(f.gs, s)
+  const why = isEncodeName(f.src) ? encodedWhy(s, f.src) : grammarWhy(f.gs, s)
   return undefined === why ? undefined : head + why
 }
 

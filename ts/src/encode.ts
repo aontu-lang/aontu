@@ -2,6 +2,7 @@
 
 
 import { hexDigit, utf8Bytes, utf8Text } from './escape'
+import { stopWhy } from './formatgrammar'
 
 
 const ENCODE_NAMES = ['base64', 'base64url', 'hex']
@@ -81,6 +82,50 @@ function b64Decode(
 }
 
 
+// Where the reading of grammar/format/base64.abnf, or of base64url.abnf
+// unpadded, stops in src: -1 at its end, src's length where src ends too
+// soon. The second and the third character of a quantum may end the text
+// only where the bits they hold past its last byte are zero.
+function b64Stop(src: string, alphabet: string, pad: boolean): number {
+  const n = src.length
+  const at = (i: number): number => alphabet.indexOf(src[i])
+  const past = (i: number): number => i === n ? -1 : i
+  for (let q = 0; q < n; q += 4) {
+    if (0 > at(q)) { return q }
+    if (q + 1 === n) { return n }
+    if (0 > at(q + 1)) { return q + 1 }
+    const ends2 = 0 === (at(q + 1) & 0x0F)
+    if (q + 2 === n) { return ends2 && !pad ? -1 : n }
+    if (pad && ends2 && '=' === src[q + 2]) {
+      return q + 3 === n ? n : '=' !== src[q + 3] ? q + 3 : past(q + 4)
+    }
+    if (0 > at(q + 2)) { return q + 2 }
+    const ends3 = 0 === (at(q + 2) & 0x03)
+    if (q + 3 === n) { return ends3 && !pad ? -1 : n }
+    if (pad && ends3 && '=' === src[q + 3]) { return past(q + 4) }
+    if (0 > at(q + 3)) { return q + 3 }
+  }
+  return -1
+}
+
+
+function hexStop(src: string): number {
+  for (let i = 0; i < src.length; i++) {
+    if (0 > hexDigit(src[i])) { return i }
+  }
+  return 0 === src.length % 2 ? -1 : src.length
+}
+
+
+// Why the encoding refuses src, worded as the grammar of its name words it,
+// or undefined where it reads src. Read directly, with no step bound.
+function encodedWhy(src: string, name: string): string | undefined {
+  const stop = 'base64' === name ? b64Stop(src, B64_STD, true) :
+    'base64url' === name ? b64Stop(src, B64_URL, false) : hexStop(src)
+  return -1 === stop ? undefined : stopWhy(stop, src.codePointAt(stop))
+}
+
+
 function hexEncode(bytes: number[]): string {
   let out = ''
   for (const b of bytes) { out += HEX_LOWER[b >> 4] + HEX_LOWER[b & 0x0F] }
@@ -120,7 +165,7 @@ function decodeBytes(src: string, name: string): number[] | undefined {
 function decodeText(src: string, name: string): [string, boolean] {
   const bytes = decodeBytes(src, name)
   return undefined === bytes ? ['', false] : utf8Text(bytes)
-} /* node:coverage ignore next 10 */
+} /* node:coverage ignore next 11 */
 
 
 export {
@@ -130,4 +175,5 @@ export {
   encodeBytes,
   decodeBytes,
   decodeText,
+  encodedWhy,
 }
