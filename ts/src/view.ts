@@ -248,7 +248,8 @@ export type ViewOptions = {
 // Each kind's profiles, the first being its default. There is no
 // global default, because there is no sensible text form of a
 // node-link drawing and no sensible Mermaid form of a matrix.
-const PROFILES: Record<ViewKind, ViewProfile[]> = {
+const PROFILES: Record<ViewKind, ViewProfile[]> & { __proto__: null } = {
+  __proto__: null,
   doc: ['text', 'svg'],
   lattice: ['text', 'svg'],
   tree: ['text', 'svg'],

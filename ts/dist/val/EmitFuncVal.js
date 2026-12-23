@@ -8,6 +8,7 @@ const siggate_1 = require("../siggate");
 const escape_1 = require("../escape");
 const keyorder_1 = require("../keyorder");
 const top_1 = require("./top");
+const BagVal_1 = require("./BagVal");
 const ListVal_1 = require("./ListVal");
 const StringVal_1 = require("./StringVal");
 const FuncBaseVal_1 = require("./FuncBaseVal");
@@ -209,7 +210,7 @@ function bindNode(v, node, ctx, fail) {
     }
     if (null != peg && 'object' === typeof peg) {
         let changed = false;
-        const out = {};
+        const out = (0, BagVal_1.keyTable)();
         for (const k of Object.keys(peg)) {
             const c = peg[k];
             // No isVal guard, for the reason fillPlace gives: a slot holding

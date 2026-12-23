@@ -16,6 +16,7 @@ import { namesKind } from '../siggate'
 import { isEscVariant, escapeText } from '../escape'
 import { cmpCodePoint } from '../keyorder'
 import { top } from './top'
+import { keyTable } from './BagVal'
 import { ListVal } from './ListVal'
 import { StringVal } from './StringVal'
 import { FuncBaseVal, feeding, trialUnify, sameMembers } from './FuncBaseVal'
@@ -284,7 +285,7 @@ function bindNode(v: any, node: Val, ctx: AontuContext, fail: Fail): Val {
 
   if (null != peg && 'object' === typeof peg) {
     let changed = false
-    const out: Record<string, Val> = {}
+    const out: Record<string, Val> = keyTable()
     for (const k of Object.keys(peg)) {
       const c = peg[k]
       // No isVal guard, for the reason fillPlace gives: a slot holding

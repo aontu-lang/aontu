@@ -129,6 +129,7 @@ func TestViewUsageErrors(t *testing.T) {
 		{[]string{"tree"}, "view needs a kind and a file"},
 		{[]string{"tree", file, file}, "view tree takes one file"},
 		{[]string{"bogus", file}, "unknown view kind bogus"},
+		{[]string{"constructor", file}, "unknown view kind constructor"},
 		{[]string{"tree", "--bogus", file}, "unknown view option --bogus"},
 		{[]string{"tree", "--as", "png", file}, "--as needs one of text, mermaid, dot, er, svg"},
 		{[]string{"tree", "--as", "dot", file}, "view_profile_unknown"},

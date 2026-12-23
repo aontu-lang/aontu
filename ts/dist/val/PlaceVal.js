@@ -13,6 +13,7 @@ exports.unknownCall = unknownCall;
 exports.waitsOnHole = waitsOnHole;
 exports.fillPlace = fillPlace;
 const Val_1 = require("./Val");
+const BagVal_1 = require("./BagVal");
 const err_1 = require("../err");
 const sig_1 = require("../sig");
 const keyorder_1 = require("../keyorder");
@@ -383,7 +384,7 @@ function fillAt(v, fill, ctx, level) {
     }
     if (null != peg && 'object' === typeof peg) {
         let changed = false;
-        const out = {};
+        const out = (0, BagVal_1.keyTable)();
         for (const k of Object.keys(peg)) {
             const c = peg[k];
             // No isVal guard: a slot holding something that is not a Val

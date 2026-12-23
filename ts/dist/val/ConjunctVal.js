@@ -278,6 +278,7 @@ function landed(t, lift) {
             });
             call.site = t.site;
             call.path = t.path;
+            call.copyMade = t.copyMade;
             return [...inner.filter(lifts), call];
         }
     }

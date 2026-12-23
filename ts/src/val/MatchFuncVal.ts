@@ -12,6 +12,7 @@ import {
 
 import { makeNilErr } from '../err'
 import { top } from './top'
+import { keyTable } from './BagVal'
 import { prefInnerPeg, strictRefs, awaitedAt, placed } from './PrefVal'
 import { FuncBaseVal, feeding, trialUnify, sameMembers } from './FuncBaseVal'
 import { readsPlace } from './ConstraintVal'
@@ -64,7 +65,7 @@ function outputOf(v: any, own: any, ctx: AontuContext): Val {
     return v
   }
   const out: any = v.clone(ctx)
-  const peg: any = {}
+  const peg: any = keyTable()
   for (const k of Object.keys(out.peg)) {
     if (Object.prototype.hasOwnProperty.call(own, k)) {
       peg[k] = outputOf(out.peg[k], own[k], ctx)
@@ -249,7 +250,7 @@ class KeyedFuncVal extends MatchFuncVal {
   }
 
 
-  get canon() {
+  get called() {
     const [, p, t, e] = this.peg
     return 'keyed(' + p.canon + ',' + t.canon + (true === e.isTop ? '' : ',' + e.canon) + ')'
   }

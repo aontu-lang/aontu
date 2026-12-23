@@ -830,6 +830,8 @@ describe('lsp-completion', () => {
     // Not a builtin call, or no call at all: no help.
     open('x: notafunc(1)')
     Assert.equal(help(0, 13), null)
+    open('x: constructor(1)')
+    Assert.equal(help(0, 16), null)
     open('x: 1')
     Assert.equal(help(0, 4), null)
 

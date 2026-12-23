@@ -176,7 +176,7 @@ func snapshotRefSpread(cj *RefVal, ctx *Ctx) Val {
 		snap := clonePath(tgt, cp(cj.path))
 		// Clear TYPE marks on the snapshot: a type() template constrains
 		// values but must not make the destination type-invisible.
-		walkMark(snap, true, false, false, false)
+		clearMarks(snap, true, false)
 		snap = dropPendingMarkWrappers(snap)
 		ctx.snapmap[sk] = snap
 		return snap

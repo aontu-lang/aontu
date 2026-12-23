@@ -18,6 +18,6 @@ declare class MatchFuncVal extends FuncBaseVal {
 }
 declare class KeyedFuncVal extends MatchFuncVal {
     callname(): string;
-    get canon(): string;
+    get called(): string;
 }
 export { MatchFuncVal, KeyedFuncVal, heldToMatch, };

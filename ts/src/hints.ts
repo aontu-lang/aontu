@@ -2,6 +2,7 @@
 
 
 const hints: Record<string, string> = {
+  __proto__: null as any,
 
   scalar_value:
     'Literal scalar values of the same kind can only unify if they are\n' +
@@ -1048,6 +1049,7 @@ const hints: Record<string, string> = {
 
 
 const codeClasses: Record<string, string> = {
+  __proto__: null as any,
   // parse -- the source text is malformed or unusable
   parse: 'parse',
   syntax: 'parse',

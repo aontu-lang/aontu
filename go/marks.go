@@ -80,43 +80,62 @@ func unmarkedTemplate(t Val) Val {
 	return cj.unmarked
 }
 
-// walkMark sets or clears the type/hide marks on a Val and all of its
-// descendants (the walk used by type(), hide() and copy()).
-func walkMark(v Val, setType, typeVal, setHide, hideVal bool) {
-	walkMarkVals(v, func(n Val) {
-		if setType {
-			n.setMarkType(typeVal)
+// setMarks marks a Val and what it holds, but not a default's own value,
+// which an export writes as the definition gives it.
+func setMarks(v Val, typ, hide bool) {
+	walkMarked(v, false, func(n Val) {
+		if typ {
+			n.setMarkType(true)
 		}
-		if setHide {
-			n.setMarkHide(hideVal)
+		if hide {
+			n.setMarkHide(true)
+		}
+	})
+}
+
+// clearMarks lifts the marks of a Val and of all it holds, a default's
+// own value included.
+func clearMarks(v Val, typ, hide bool) {
+	walkMarkVals(v, func(n Val) {
+		if typ {
+			n.setMarkType(false)
+		}
+		if hide {
+			n.setMarkHide(false)
 		}
 	})
 }
 
 func walkMarkVals(v Val, fn func(Val)) {
+	walkMarked(v, true, fn)
+}
+
+func walkMarked(v Val, prefs bool, fn func(Val)) {
 	fn(v)
 	switch n := v.(type) {
 	case *MapVal:
 		for _, k := range n.keys {
-			walkMarkVals(n.peg[k], fn)
+			walkMarked(n.peg[k], prefs, fn)
 		}
 	case *ListVal:
 		for _, e := range n.peg {
-			walkMarkVals(e, fn)
+			walkMarked(e, prefs, fn)
 		}
 	case *ConjunctVal:
 		for _, t := range n.peg {
-			walkMarkVals(t, fn)
+			walkMarked(t, prefs, fn)
 		}
 	case *DisjunctVal:
 		for _, t := range n.peg {
-			walkMarkVals(t, fn)
+			walkMarked(t, prefs, fn)
 		}
 	case *PrefVal:
-		walkMarkVals(n.peg, fn)
+		if prefs {
+			walkMarked(n.peg, prefs, fn)
+		}
 	case *FuncVal:
 		for _, a := range n.peg {
-			walkMarkVals(a, fn)
+			walkMarked(a, prefs, fn)
 		}
 	}
 }

@@ -105,8 +105,8 @@ func TestReachesArgumentErrors(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{}, "needs two entities and one file"},
-		{[]string{"a", file}, "needs two entities and one file"},
+		{[]string{}, "needs two node paths and one file"},
+		{[]string{"a", file}, "needs two node paths and one file"},
 		{[]string{"--bogus", "a", "b", file}, "unknown reaches option"},
 		{[]string{"a", "b", "--format", "yaml", file}, "--format needs"},
 		{[]string{"a", "b", "--relation"}, "--relation needs a name"},

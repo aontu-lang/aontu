@@ -290,3 +290,6 @@ emit-map-table-unused-reads-its-own-place	errc	%T = {match: any, body: [.k]}\nx:
 # stands: the table is read against each node it is instantiated for,
 # so only an instance's place holds a path in it to what it supplies.
 emit-declared-table-match-in-a-sum	gens	r: [{c: [{n: id, t: "s"}]}]\n%f = emit(_, {match: {n: string}, body: [match(.t, "s", x, y) + ' ' + .n]})\no: emit($.r, {match: {c: list}, body: [emit(.c, %f)]})	{"o":["x id"],"r":[{"c":[{"n":"id","t":"s"}]}]}
+
+# A key any JavaScript object has is a key like another.
+emit-binds-a-proto-key	gens	s: [{k: a}]\no: emit($.s, {match: {k: a}, body: [{x: {__proto__: .k, constructor: .k}}]})	{"o":[{"x":{"__proto__":"a","constructor":"a"}}],"s":[{"k":"a"}]}

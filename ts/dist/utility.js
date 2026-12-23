@@ -10,6 +10,7 @@ exports.walkBagVals = walkBagVals;
 exports.deprecationMessage = deprecationMessage;
 exports.formatPath = formatPath;
 exports.walk = walk;
+exports.walkPrefs = walkPrefs;
 exports.explainOpen = explainOpen;
 exports.ec = ec;
 exports.explainClose = explainClose;
@@ -185,6 +186,17 @@ function formatExplain(t, d) {
     else {
         return indent + t;
     }
+}
+// The walk stops at a preference, whose value is a Val, so a pass over a
+// copy steps into it here.
+function walkPrefs(v, fn) {
+    return walk(v, (key, val) => {
+        const out = fn(key, val);
+        if (true === out?.isPref && true === out.peg?.isVal) {
+            out.peg = walkPrefs(out.peg, fn);
+        }
+        return out;
+    });
 }
 function items(o) {
     if (Array.isArray(o)) {

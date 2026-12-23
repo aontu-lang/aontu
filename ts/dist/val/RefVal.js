@@ -91,38 +91,20 @@ function dropPendingMarkWrappers(v) {
         (true === val.isTypeFunc || true === val.isHideFunc) && !val.done &&
         null != val.peg?.[0] ? val.peg[0] : val);
 }
-// The walk stops at a preference, whose value is a Val, so a pass over a
-// copy steps into it here.
-function walkPrefs(v, fn) {
-    return (0, utility_1.walk)(v, (key, val) => {
-        const out = fn(key, val);
-        if (true === out?.isPref && true === out.peg?.isVal) {
-            out.peg = walkPrefs(out.peg, fn);
-        }
-        return out;
-    });
-}
 // A list holds no position for an element its own mark leaves out, so a
 // copy drops the element where clearing the mark would show it.
 function dropMarkedElements(v) {
-    return walkPrefs(v, (_key, val) => {
+    return (0, utility_1.walkPrefs)(v, (_key, val) => {
         if (true === val.isList && Array.isArray(val.peg)) {
-            val.peg = val.peg.filter((e) => !markedElement(val, e));
+            val.peg = val.peg.filter((e) => !(0, SealVal_1.markedElement)(val, e));
         }
         return val;
     });
 }
-function markedElement(list, e) {
-    if (true === e?.isTypeFunc || true === e?.isHideFunc) {
-        return !e.done;
-    }
-    return (true === e?.mark?.hide && true !== list.mark.hide) ||
-        (true === e?.mark?.type && true !== list.mark.type);
-}
 function liftCopy(v, typed) {
     let out = dropMarkedElements(v);
     // The copy carries a held constraint without its type.
-    out = walkPrefs(out, (_key, val) => {
+    out = (0, utility_1.walkPrefs)(out, (_key, val) => {
         val.mark.type = false;
         val.mark.hide = false;
         const held = val.held;
@@ -709,7 +691,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     if (true !== ctx.argsnap && holdsReread(out)) {
                         out = rereadAt(ctx, out, ctx.path);
                     }
-                    (0, SealVal_1.fixSeals)(out);
+                    (0, SealVal_1.fixSeals)(out, undefined === this.aliasKey);
                     if (lifted) {
                         if (staged && !moved) {
                             out = ownArgs(ctx, out);
@@ -717,7 +699,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                         out = liftCopy(out, typed && !this.copyFound);
                     }
                     if (this.copyFound) {
-                        (0, SealVal_1.unsealTree)(out);
+                        out = (0, SealVal_1.plainCopy)(out, undefined === this.aliasKey);
                     }
                     // An alias's copy remembers it; copy() unseals, so may admit more.
                     else if (undefined !== this.aliasKey) {

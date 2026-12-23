@@ -3,9 +3,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.CopyFuncVal = void 0;
 const err_1 = require("../err");
-const SealVal_1 = require("./SealVal");
-const utility_1 = require("../utility");
 const FuncBaseVal_1 = require("./FuncBaseVal");
+const SealVal_1 = require("./SealVal");
 class CopyFuncVal extends FuncBaseVal_1.FuncBaseVal {
     constructor(spec, ctx) {
         super(spec, ctx);
@@ -24,32 +23,9 @@ class CopyFuncVal extends FuncBaseVal_1.FuncBaseVal {
     }
     resolve(ctx, args) {
         const val = args?.[0];
-        let out = null == val || null == ctx ?
+        return null == val || null == ctx ?
             (0, err_1.makeNilErr)(ctx, 'invalid-arg', this) :
-            val.clone(ctx);
-        if (out.isRef) {
-            ;
-            out.copyFound = true;
-        }
-        else {
-            // The argument lands as written: each hide(), type() and close()
-            // in it is its argument, and each reference in it is the copy's,
-            // so nothing it reads where it lands marks or seals it.
-            out = (0, utility_1.walk)(out, (_key, val) => {
-                while ((true === val.isHideFunc || true === val.isTypeFunc || true === val.isCloseFunc)
-                    && 1 === val.peg?.length) {
-                    val = val.peg[0];
-                }
-                val.mark.type = false;
-                val.mark.hide = false;
-                if (true === val.isRef) {
-                    val.copyFound = true;
-                }
-                return val;
-            });
-            (0, SealVal_1.unsealTree)(out);
-        }
-        return out;
+            (0, SealVal_1.plainCopy)(val.clone(ctx, { dup: true }), false);
     }
 } /* node:coverage ignore next 6 */
 exports.CopyFuncVal = CopyFuncVal;

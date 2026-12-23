@@ -67,6 +67,30 @@ func TestTrimVerb(t *testing.T) {
 	}
 }
 
+// Read from a file, a declaration keeps one name through every parse of it.
+func TestTrimLeavesAnAliasDeclarationAlone(t *testing.T) {
+	for _, c := range []struct {
+		src  string
+		want []string
+	}{
+		{"%Port = integer\nports: {web: %Port & 80}\n", []string{}},
+		{"%Port = integer\nports: {web: 80}\n", []string{}},
+		{"%Svc = {&: {proto: tcp}, web: {proto: tcp}}\nsvc: %Svc\n", []string{}},
+		{"%Port = 80\nsvc: {&: {port: %Port}, web: {port: 80}}\n", []string{"$.svc.web.port"}},
+	} {
+		out, _, code := trimRun("--check", "--format", "json", trimFile(t, c.src))
+		var report struct {
+			Redundant []string `json:"redundant"`
+		}
+		if err := json.Unmarshal([]byte(out), &report); nil != err {
+			t.Fatal(err)
+		}
+		if len(c.want) != code || strings.Join(c.want, " ") != strings.Join(report.Redundant, " ") {
+			t.Errorf("%q: exit %d, %v", c.src, code, report.Redundant)
+		}
+	}
+}
+
 func TestTrimUsageErrorsExit2(t *testing.T) {
 	file := trimFile(t, "a:1")
 	// Report-only: rewriting needs a format-preserving editor (G7), so

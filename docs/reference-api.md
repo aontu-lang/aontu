@@ -925,8 +925,11 @@ aontu trim --check [--format text|json] <file.aontu>
   up without that entry.
 - Candidates are map entries at every depth; **list elements are not
   candidates** (removing one shifts every later index: a different
-  document, not the same one minus a redundancy). A child of a
-  redundant parent is skipped: removing the parent already covers it.
+  document, not the same one minus a redundancy). Nor is an
+  [alias](reference-language.md#aliases-) declaration, or an entry inside
+  one: a definition says what every use must hold, whether or not today's
+  uses hold it anyway. A child of a redundant parent is skipped: removing
+  the parent already covers it.
 - `--check` is **required**: trim only reports, and `aontu trim f.aontu`
   doing something other than trimming silently would be worse than
   saying so. It is not blocked on the machinery

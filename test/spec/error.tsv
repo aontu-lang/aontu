@@ -150,3 +150,10 @@ errm-frame-sort-written	err	x: sort(at([1], 5))	value was: sort(at([1],5))
 errm-frame-generator-written	err	x: each(at([1], 5), _)	value was: each(at([1],5),_)
 errm-frame-pack-written	err	x: pack(at([1], 5), _)	value was: pack(at([1],5),_)
 errm-frame-at-written	err	m: {a: {b: 1}}\nx: at(at($.m, true), b)	value was: at($.m,true)
+
+# A name any JavaScript object has names no function and no variable.
+errc-func-named-constructor	errc	x: constructor(1)	unknown_function
+errc-func-named-to-string	errc	x: toString()	unknown_function
+errc-func-named-proto	errc	x: __proto__(1)	unknown_function
+errc-var-named-constructor	errc	x: $constructor	unknown_var
+errc-var-named-proto	errc	x: $__proto__	unknown_var

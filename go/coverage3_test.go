@@ -490,10 +490,10 @@ func TestDecimalBudgetAndCmp(t *testing.T) {
 	}
 }
 
-// walkMark descends disjunct members.
+// setMarks descends disjunct members.
 func TestMarksDisjunctWalk(t *testing.T) {
 	d := newDisjunct([]Val{newInteger(1), newString("s")})
-	walkMark(d, true, true, false, false)
+	setMarks(d, true, false)
 	if !d.peg[0].markedType() || !d.peg[1].markedType() {
 		t.Fatalf("disjunct members must be marked")
 	}

@@ -314,6 +314,8 @@ type FuncVal struct {
 	arrives bool
 	// captured marks a path() whose address was taken from a written reference or string: canon writes it once.
 	captured bool
+	// copyMade marks a call copy() took, so what it makes is a copy.
+	copyMade bool
 	unmarked Val
 	packed   *packRead
 	// writtenArgs keeps the arguments before a staged drive, for an error's frame.
@@ -369,7 +371,11 @@ func (f *FuncVal) Canon() string {
 	for i, a := range peg {
 		parts[i] = a.Canon()
 	}
-	return f.callName() + "(" + strings.Join(parts, ",") + ")"
+	called := f.callName() + "(" + strings.Join(parts, ",") + ")"
+	if f.copyMade {
+		return "copy(" + called + ")"
+	}
+	return called
 }
 
 func (f *FuncVal) Gen(ctx *Ctx) (any, error) {
@@ -594,6 +600,9 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		if nil == result {
 			result = placed(f, newpeg, f.resolve(ctx, base, newpeg))
 		}
+		if f.copyMade && !result.Nil() {
+			result = plainCopy(instanceClone(result, cp(base)), false)
+		}
 		_, pathWaits = result.(*RefVal)
 		if result == nil { //coverage:ignore no resolve arm returns nil
 			result = f
@@ -640,7 +649,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 				out = rereadCall(out, newpeg, peer, func() Val {
 					nf := newFunc(f.name, newpeg)
 					nf.declared, nf.keyed, nf.mtype, nf.mhide = f.declared, f.keyed, newtype, newhide
-					nf.arrives = f.arrives
+					nf.arrives, nf.copyMade = f.arrives, f.copyMade
 					nf.path, nf.site = cp(f.path), f.site
 					return nf
 				}, wrapperFuncs[f.name])
@@ -649,7 +658,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 	} else if isTop(peer) {
 		f.notdone()
 		nf := newFunc(f.name, newpeg)
-		nf.declared, nf.keyed, nf.arrives = f.declared, f.keyed, f.arrives
+		nf.declared, nf.keyed, nf.arrives, nf.copyMade = f.declared, f.keyed, f.arrives, f.copyMade
 		nf.path = cp(f.path)
 		nf.dc = f.dc
 		nf.site.sp, nf.site.spu, nf.site.url = f.site.sp, f.site.spu, f.site.url
@@ -714,47 +723,6 @@ func pathEq(a, b []string) bool {
 	return true
 }
 
-// stripMarks reads a copy's argument as written: each hide(), type()
-// and close() call in it is its argument, and each reference in it is
-// the copy's, so nothing the argument reads where it lands marks or
-// seals it.
-func stripMarks(v Val) Val {
-	for {
-		fv, ok := v.(*FuncVal)
-		if !ok || 1 != len(fv.peg) || ("hide" != fv.name && "type" != fv.name && "close" != fv.name) {
-			break
-		}
-		v = fv.peg[0]
-	}
-	switch n := v.(type) {
-	case *RefVal:
-		n.copyFound = true
-	case *MapVal:
-		for _, k := range n.keys {
-			n.peg[k] = stripMarks(n.peg[k])
-		}
-	case *ListVal:
-		for i := range n.peg {
-			n.peg[i] = stripMarks(n.peg[i])
-		}
-	case *ConjunctVal:
-		for i := range n.peg {
-			n.peg[i] = stripMarks(n.peg[i])
-		}
-	case *DisjunctVal:
-		for i := range n.peg {
-			n.peg[i] = stripMarks(n.peg[i])
-		}
-	case *PrefVal:
-		n.peg = stripMarks(n.peg)
-	case *FuncVal:
-		for i := range n.peg {
-			n.peg[i] = stripMarks(n.peg[i])
-		}
-	}
-	return v
-}
-
 // resolve dispatches to the named function's implementation. base is
 // the location the func is being driven at (see Unify) — resolution
 // clones re-path to it, mirroring the ctx-path clones in TS.
@@ -768,15 +736,7 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 		if len(args) == 0 {
 			return makeNilErr(ctx, "invalid-arg", f, nil)
 		}
-		if rv, ok := args[0].(*RefVal); ok {
-			src := clonePath(rv, cp(base)).(*RefVal)
-			src.copyFound = true
-			return src
-		}
-		out := stripMarks(clonePath(args[0], cp(base)))
-		walkMark(out, true, false, true, false) // copy clears marks
-		unsealTree(out)
-		return out
+		return plainCopy(clonePath(args[0], cp(base)), false)
 	case "key":
 		return keyFunc(ctx, f, base)
 	case "index":
@@ -888,7 +848,7 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 			return args[0]
 		}
 		out := clonePath(args[0], cp(base))
-		walkMark(out, true, true, false, false)
+		setMarks(out, true, false)
 		return out
 	case "hide":
 		if len(args) == 0 {
@@ -898,7 +858,7 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 			return args[0]
 		}
 		out := clonePath(args[0], cp(base))
-		walkMark(out, false, false, true, true)
+		setMarks(out, false, true)
 		return out
 	case "close":
 		return setClosed(ctx, f, args, true)
@@ -1083,7 +1043,7 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 		// Hide the raw argument in place (the walk(orig, mark.hide) in
 		// TS MoveFuncVal.resolve): for a literal argument the arg IS
 		// the source being moved away.
-		walkMark(args[0], false, false, true, true)
+		setMarks(args[0], false, true)
 		nf := newFunc("pref", []Val{src})
 		nf.path = cp(base)
 		nf.site.sp = f.site.sp
@@ -1113,7 +1073,7 @@ func superOf(path []string, v Val) Val {
 		out := newMap()
 		out.path = cp(path)
 		out.site.sp, out.site.spu, out.site.url = tv.site.sp, tv.site.spu, tv.site.url
-		out.closed = tv.closed
+		out.closed, out.dirSealed = tv.closed, tv.dirSealed
 		out.optional = append([]string{}, tv.optional...)
 		if tv.spread != nil {
 			out.spread = superTemplate(append(cp(path), "&"), tv.spread)
@@ -1131,7 +1091,7 @@ func superOf(path []string, v Val) Val {
 		out := newList(elems)
 		out.path = cp(path)
 		out.site.sp, out.site.spu, out.site.url = tv.site.sp, tv.site.spu, tv.site.url
-		out.closed = tv.closed
+		out.closed, out.dirSealed = tv.closed, tv.dirSealed
 		if tv.spread != nil {
 			out.spread = superTemplate(append(cp(path), "&"), tv.spread)
 		}

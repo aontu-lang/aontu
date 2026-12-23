@@ -164,6 +164,10 @@ func TestExplainTakesTheNamespacedSpelling(t *testing.T) {
 	if !strings.Contains(errw, "no such error code `nosuchcode`") {
 		t.Errorf("stderr: %q", errw)
 	}
+	_, errw, exit = explainRun("constructor")
+	if 2 != exit || !strings.Contains(errw, "no such error code `constructor`") {
+		t.Errorf("constructor: %d %q", exit, errw)
+	}
 }
 
 func TestExplainJSON(t *testing.T) {

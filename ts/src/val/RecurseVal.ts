@@ -21,7 +21,7 @@ import { FeatureVal } from './FeatureVal'
 import { undeclared } from './IdentFuncVal'
 import { ConjunctVal } from './ConjunctVal'
 import { unite } from '../unify'
-import { propagateMarks, walk } from '../utility'
+import { propagateMarks, walkPrefs } from '../utility'
 import { repathInstance } from './Val'
 
 
@@ -111,7 +111,7 @@ class RecurseVal extends FeatureVal {
         dup: true, path: [...ctx.path],
       } as any))
       repathInstance(level, level.path)
-      walk(level, (_key: string | number | undefined, v: Val) => {
+      walkPrefs(level, (_key: string | number | undefined, v: Val) => {
         v.mark.type = false
         v.mark.hide = false
         v.copied = key

@@ -64,7 +64,7 @@ func runReaches(argv []string, stdout, stderr io.Writer) int {
 
 	if 3 != len(rest) {
 		io.WriteString(stderr,
-			"aontu: reaches needs two entities and one file\n"+reachesHelp+"\n")
+			"aontu: reaches needs two node paths and one file\n"+reachesHelp+"\n")
 		return 2
 	}
 

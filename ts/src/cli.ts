@@ -3881,6 +3881,7 @@ function runView(argv: string[]): number {
 
   // A flag that takes a value, read into `opts` by name.
   const valued: Record<string, keyof ViewOptions> = {
+    __proto__: null as any,
     '--as': 'as', '--at': 'at', '--order': 'order', '--group-by': 'groupBy',
     '--label': 'label', '--sets': 'sets', '--member': 'member',
     '--universe': 'universe', '--profile': 'profile', '--views': 'views',
@@ -3889,10 +3890,12 @@ function runView(argv: string[]): number {
     '--from': 'from', '--to': 'to', '--size': 'size',
   }
   const flagged: Record<string, keyof ViewOptions> = {
+    __proto__: null as any,
     '--closure': 'closure', '--ghosts': 'ghosts', '--counts': 'counts',
     '--collapse': 'collapse', '--split-roots': 'splitRoots',
   }
   const counted: Record<string, keyof ViewOptions> = {
+    __proto__: null as any,
     '--max-rows': 'maxRows', '--max-cols': 'maxCols',
     '--min-degree': 'minDegree', '--min-size': 'minSize',
     '--depth': 'depth', '--budget': 'budget',

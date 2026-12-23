@@ -1829,9 +1829,12 @@ func schemaResidueName(v Val) string {
 }
 
 // schemaGenerated is the generated JSON of a value, or ok=false where it
-// does not generate. Used for default and for enum members: both are
-// VALUES in the schema, so a member that is itself a shape has none.
+// does not generate, as a map or list marked itself does not. A default
+// and an enum member are VALUES in the schema: a shape there has none.
 func schemaGenerated(v Val) (any, bool) {
+	if _, _, bag := compatChildren(v); bag && (v.markedType() || v.markedHide()) {
+		return nil, false
+	}
 	ctx := &Ctx{root: v, collect: true, plain: true}
 	out, err := v.Gen(ctx)
 	if nil != err || 0 < len(ctx.err) {

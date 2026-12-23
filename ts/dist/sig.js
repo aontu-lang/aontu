@@ -223,7 +223,7 @@ function renderSig(sig) {
 // the loader's to skip, one FuncSig per remaining line, name-keyed.
 // A duplicate name is an error for the same reason a bad line is.
 function parseSigText(text) {
-    const reg = {};
+    const reg = Object.create(null);
     for (const rawline of text.split('\n')) {
         const line = rawline.trim();
         if ('' === line || line.startsWith('#')) {

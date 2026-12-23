@@ -87,7 +87,7 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
                 dup: true, path: [...ctx.path],
             }));
             (0, Val_1.repathInstance)(level, level.path);
-            (0, utility_1.walk)(level, (_key, v) => {
+            (0, utility_1.walkPrefs)(level, (_key, v) => {
                 v.mark.type = false;
                 v.mark.hide = false;
                 v.copied = key;

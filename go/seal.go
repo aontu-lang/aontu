@@ -59,7 +59,7 @@ func (s *SealVal) Unify(peer Val, ctx *Ctx) Val {
 		if s.beneath {
 			return sealChild(p, true, false)
 		}
-		c := clonePath(p, cp(pathOf(p)))
+		c := instanceClone(p, cp(pathOf(p)))
 		sealBag(c, s.closed, true, false)
 		return c
 	}
@@ -86,6 +86,19 @@ func isOpened(v Val) bool {
 	return false
 }
 
+// Where a seal is lifted and none is set.
+func arms(v Val) []Val {
+	switch b := v.(type) {
+	case *ConjunctVal:
+		return b.peg
+	case *DisjunctVal:
+		return b.peg
+	case *PrefVal:
+		return []Val{b.peg}
+	}
+	return nil
+}
+
 // Closing is recursive, except into a subtree an explicit `open()`
 // holds; opening is recursive and marks each bag so a later close stops.
 // With tmpl, a template is a level it seals too, and its bag meets it
@@ -96,6 +109,11 @@ func sealTree(v Val, closed, dir, tmpl bool) bool {
 		return false
 	}
 	again := false
+	if !closed {
+		for _, arm := range arms(v) {
+			sealTree(arm, false, false, false)
+		}
+	}
 	switch b := v.(type) {
 	case *MapVal:
 		b.closed, b.opened, b.dirSealed = closed, !closed, closed && dir
@@ -181,34 +199,69 @@ func noBag(t Val) bool {
 	return !mayBag(t)
 }
 
-// A plain copy: no seal, held nowhere.
-func unsealTree(v Val) {
-	switch b := v.(type) {
-	case *MapVal:
-		b.closed, b.opened, b.dirSealed = false, false, false
-		for _, k := range b.keys {
-			unsealTree(b.peg[k])
-		}
-	case *ListVal:
-		b.closed, b.opened, b.dirSealed = false, false, false
-		for _, e := range b.peg {
-			unsealTree(e)
+// What copy() makes of a value: no mark and no seal, each reference in it the copy's, and what each call in
+// it makes a copy too. A bare close() seals its own place, which a path's copy leaves; open() holds a copy.
+func plainCopy(v Val, path bool) Val {
+	f, isFunc := v.(*FuncVal)
+	if isFunc && 1 == len(f.peg) && slices.Contains([]string{"hide", "type", "close", "copy"}, f.name) {
+		return plainCopy(f.peg[0], path)
+	}
+	if path && (closes(v) || (isFunc && "close" == f.name)) {
+		return newTop()
+	}
+	each := func(peg []Val) {
+		for i := range peg {
+			peg[i] = plainCopy(peg[i], path)
 		}
 	}
+	switch n := v.(type) {
+	case *RefVal:
+		n.copyFound = true
+	case *FuncVal:
+		// A bare directive acts where it stands, and a one-argument parse() on what it meets: neither
+		// makes a value.
+		n.copyMade = !bareDirective(n) && ("parse" != n.name || 1 < len(n.peg))
+	case *PrefVal:
+		n.peg = plainCopy(n.peg, path)
+	case *ConjunctVal:
+		each(n.peg)
+	case *DisjunctVal:
+		each(n.peg)
+	case *MapVal:
+		n.dirSealed = n.dirSealed && !path
+		n.closed = n.dirSealed
+		for _, k := range n.keys {
+			n.peg[k] = plainCopy(n.peg[k], path)
+		}
+	case *ListVal:
+		dropMarked(n)
+		n.dirSealed = n.dirSealed && !path
+		n.closed = n.dirSealed
+		each(n.peg)
+	}
+	v.setMarkType(false)
+	v.setMarkHide(false)
+	return v
 }
 
 // A copy stands at another place, so a seal its target's place made is a seal of the value there.
-func fixSeals(v Val) {
+func fixSeals(v Val, path bool) {
 	switch b := v.(type) {
 	case *MapVal:
 		b.dirSealed = false
 		for _, k := range b.keys {
-			fixSeals(b.peg[k])
+			fixSeals(b.peg[k], path)
 		}
 	case *ListVal:
 		b.dirSealed = false
 		for _, e := range b.peg {
-			fixSeals(e)
+			fixSeals(e, path)
+		}
+	default:
+		if path {
+			for _, arm := range arms(v) {
+				fixSeals(arm, path)
+			}
 		}
 	}
 }

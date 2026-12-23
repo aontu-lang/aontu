@@ -7,9 +7,12 @@ exports.sealTree = sealTree;
 exports.sealBag = sealBag;
 exports.sealChild = sealChild;
 exports.fixSeals = fixSeals;
-exports.unsealTree = unsealTree;
+exports.markedElement = markedElement;
+exports.plainCopy = plainCopy;
 const type_1 = require("../type");
+const ConjunctVal_1 = require("./ConjunctVal");
 const FeatureVal_1 = require("./FeatureVal");
+const top_1 = require("./top");
 // `close()` and `open()` with no argument. `close()` folds LAST in a
 // conjunct, so it closes the whole meet rather than the first term it
 // finds; `open()` folds first, so it lifts a seal before anything is added.
@@ -39,7 +42,7 @@ class SealVal extends FeatureVal_1.FeatureVal {
             if (this.beneath) {
                 return sealChild(ctx, p, true);
             }
-            const out = p.clone(ctx);
+            const out = p.clone(ctx, { dup: true });
             sealBag(out, this.closed, true);
             return out;
         }
@@ -56,11 +59,18 @@ exports.SealVal = SealVal;
 function sealCjo(closed) {
     return closed ? 130000 : 25000;
 }
+// Where a seal is lifted and none is set.
+function arms(v) {
+    return true === v?.isJunction ? v.peg : true === v?.isPref ? [v.peg] : [];
+}
 // Closing is recursive, except into a subtree an explicit `open()`
 // holds; opening is recursive and marks each bag so a later close stops.
 // Given a context, a template is sealed too: a new template to the members that met it open, which its
 // bag meets again. A literal is sealed as a copy (ruling 105), and `later` seals one that arrives (ruling 119).
 function sealTree(v, closed, dir = false, ctx, later) {
+    if (!closed) {
+        arms(v).forEach((arm) => sealTree(arm, false));
+    }
     if ((true !== v?.isMap && true !== v?.isList) || (closed && true === v.opened)) {
         return false;
     }
@@ -91,32 +101,65 @@ function sealTree(v, closed, dir = false, ctx, later) {
     }
     return again;
 }
-// A plain copy: no seal, held nowhere.
-function unsealTree(v) {
-    if (true === v?.isMap || true === v?.isList) {
-        v.closed = false;
-        v.opened = false;
-        v.dirSealed = false;
+function markedElement(list, e) {
+    if (true === e?.isTypeFunc || true === e?.isHideFunc) {
+        return !e.done;
+    }
+    return (true === e?.mark?.hide && true !== list.mark.hide) ||
+        (true === e?.mark?.type && true !== list.mark.type);
+}
+const LIFTED = ['hide', 'type', 'close', 'copy'];
+// What copy() makes of a value: no mark and no seal, each reference in it the copy's, and what each call in
+// it makes a copy too. A bare close() seals its own place, which a path's copy leaves; open() holds a copy.
+function plainCopy(v, path) {
+    while (1 === v.peg?.length && true === v.isFunc && LIFTED.includes(v.funcname())) {
+        v = v.peg[0];
+    }
+    if (path && (true === v.isCloseFunc || (true === v.isSeal && v.closed))) {
+        return (0, top_1.top)();
+    }
+    if (true === v.isList) {
+        v.peg = v.peg.filter((e) => !markedElement(v, e));
+    }
+    v.mark.type = false;
+    v.mark.hide = false;
+    if (true === v.isRef) {
+        v.copyFound = true;
+    }
+    else if (true === v.isFunc) {
+        // A bare directive acts where it stands, and a one-argument parse() on what it meets: neither makes a value.
+        v.copyMade = !(0, ConjunctVal_1.bareDirective)(v) && (true !== v.isParseFunc || 1 < v.peg.length);
+    }
+    else if (true === v.isPref) {
+        v.peg = plainCopy(v.peg, path);
+    }
+    else if (true === v.isJunction || true === v.isMap || true === v.isList) {
+        v.closed = !path && true === v.dirSealed;
+        v.dirSealed = v.closed;
         for (const key of Object.keys(v.peg)) {
-            unsealTree(v.peg[key]);
+            v.peg[key] = plainCopy(v.peg[key], path);
         }
     }
+    return v;
 }
 // A copy stands at another place, so a seal its target's place made is a seal of the value there.
-function fixSeals(v) {
+function fixSeals(v, path) {
     if (true === v?.isMap || true === v?.isList) {
         v.dirSealed = false;
         for (const key of Object.keys(v.peg)) {
-            fixSeals(v.peg[key]);
+            fixSeals(v.peg[key], path);
         }
+    }
+    else if (path) {
+        arms(v).forEach((arm) => fixSeals(arm, path));
     }
 }
 // An explicit seal: the bag it names obeys whatever it said before.
 function sealBag(v, closed, dir = false, ctx, later) {
     if (true === v?.isMap || true === v?.isList) {
         v.opened = false;
-        sealTree(v, closed, dir, ctx, later);
     }
+    sealTree(v, closed, dir, ctx, later);
 }
 // A child of a closed bag closes as a copy (a reference answers a shared value).
 function sealChild(ctx, child, dir = false, later) {

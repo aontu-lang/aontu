@@ -507,7 +507,7 @@ func rereadAt(v Val, path []string, made bool) Val {
 // copy is sealed, since a type is a definition its own statements extend.
 func liftCopy(out Val, typed bool) Val {
 	dropMarkedElements(out)
-	walkMark(out, true, false, true, false)
+	clearMarks(out, true, true)
 	out = unwrapConstraintKind(out)
 	out = dropPendingMarkWrappers(out)
 	if typed {
@@ -642,18 +642,20 @@ func dropPendingMarkWrappers(v Val) Val {
 // copy drops the element where clearing the mark would show it.
 func dropMarkedElements(v Val) {
 	walkMarkVals(v, func(n Val) {
-		l, ok := n.(*ListVal)
-		if !ok {
-			return
+		if l, ok := n.(*ListVal); ok {
+			dropMarked(l)
 		}
-		kept := make([]Val, 0, len(l.peg))
-		for _, e := range l.peg {
-			if !markedElement(l, e) {
-				kept = append(kept, e)
-			}
-		}
-		l.peg = kept
 	})
+}
+
+func dropMarked(l *ListVal) {
+	kept := make([]Val, 0, len(l.peg))
+	for _, e := range l.peg {
+		if !markedElement(l, e) {
+			kept = append(kept, e)
+		}
+	}
+	l.peg = kept
 }
 
 func markedElement(l *ListVal, e Val) bool {
@@ -732,8 +734,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		}
 		rec := newRecurse(target, rv.rxc)
 		rec.site.sp, rec.site.spu, rec.site.url = rv.site.sp, rv.site.spu, rv.site.url
-		// The source excerpt travels too, so reports frame the `$`
-		// exactly as TS's residual site does.
+		// The source excerpt travels too, so a report frames the `$`.
 		rec.site.src = rv.site.src
 		rec.path = cp(rv.path)
 		return rec
@@ -853,8 +854,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		if alls && reachesRecurse(node, target, 0, ctx.root, map[string]bool{}, rv.template) {
 			rec := newRecurse(target, rv.rxc)
 			rec.site.sp, rec.site.spu, rec.site.url = rv.site.sp, rv.site.spu, rv.site.url
-			// The source excerpt travels too, so reports frame the `$`
-			// exactly as TS's residual site does.
+			// The source excerpt travels too, so a report frames the `$`.
 			rec.site.src = rv.site.src
 			rec.path = cp(rv.path)
 			return rec
@@ -913,7 +913,8 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	if !ctx.argsnap && holdsReread(out) {
 		out = rereadAt(out, rv.path, false)
 	}
-	fixSeals(out)
+	_, named := rv.aliasKey()
+	fixSeals(out, !named)
 	if lifted {
 		if staged && !moved {
 			ownArgs(out)
@@ -921,7 +922,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		out = liftCopy(out, typed && !rv.copyFound)
 	}
 	if rv.copyFound {
-		unsealTree(out)
+		out = plainCopy(out, !named)
 		forceRootPath(out, cp(rv.path))
 	} else if key, ok := rv.aliasKey(); ok {
 		// An alias's copy remembers it; copy() unseals, so may admit more.

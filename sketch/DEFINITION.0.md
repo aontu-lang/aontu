@@ -1623,7 +1623,7 @@ until the phase that encodes it lands.
    reads where the copy lands, drop each `hide()`, `type()` and
    `close()` it writes, at every depth, and read each reference in it
    as the copy's, which clears the marks and the seal of what it
-   brings (`CopyFuncVal.resolve` in TypeScript, `stripMarks` in Go); `callTerm`
+   brings (`plainCopy` in both engines); `callTerm`
    in `spec/Aontu/Verdict.lean` makes a `copy` its argument's normal
    form with its marks cleared and every map and list in it unsealed
    (`Val.unseal`). Twenty-seven cases of the path fragment hold it, rows cp0

@@ -27,6 +27,7 @@ declare function explainOpen(ctx: any, t: any[] | undefined | null | false, note
 declare function ec(t: any[] | undefined | null, why: string): (string | null)[] | undefined;
 declare function explainClose(t: any[] | undefined | null, out?: Val): void;
 declare function formatExplain(t: any[], d?: number): string;
+declare function walkPrefs(v: Val, fn: (key: string | number | undefined, val: any) => Val): Val;
 declare function items(o: any): any[][];
 export type { IncludeOptions };
-export { includeOpts, items, propagateMarks, canonRiders, collectDeprecations, walkBagVals, deprecationMessage, formatPath, walk, WalkApply, explainOpen, ec, explainClose, formatExplain, };
+export { includeOpts, items, propagateMarks, canonRiders, collectDeprecations, walkBagVals, deprecationMessage, formatPath, walk, walkPrefs, WalkApply, explainOpen, ec, explainClose, formatExplain, };

@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.nearestKey = nearestKey;
 exports.pathParts = pathParts;
+exports.answeredKeys = answeredKeys;
 exports.projectFor = projectFor;
 exports.evalFailure = evalFailure;
 exports.noPathFinding = noPathFinding;
@@ -59,6 +60,10 @@ function pathText(path) {
     const parts = pathParts(path);
     return '$' + (0 < parts.length ? '.' + parts.join('.') : '');
 }
+// The keys a map answers with: an alias declaration is none of them.
+function answeredKeys(m) {
+    return Object.keys(m.peg).filter((k) => !m.aliasKeys.includes(k)).sort(keyorder_1.cmpCodePoint);
+}
 function projectFor(v, view, depth) {
     return project(v, view, depth);
 }
@@ -78,7 +83,7 @@ function bagOpen(v, view, depth, bracket, members) {
 }
 function projectNode(v, view, depth) {
     if (true === v?.isMap) {
-        const keys = Object.keys(v.peg).sort(keyorder_1.cmpCodePoint);
+        const keys = answeredKeys(v);
         return bagOpen(v, view, depth, '{', 0 < keys.length) +
             keys.map((k) => JSON.stringify(k) +
                 (v.optionalKeys.includes(k) ? '?' : '') +
@@ -110,7 +115,7 @@ function projectNode(v, view, depth) {
 // here" is a true statement about a scalar.
 function keyList(v) {
     if (true === v?.isMap) {
-        return Object.keys(v.peg).sort(keyorder_1.cmpCodePoint).join('\n');
+        return answeredKeys(v).join('\n');
     }
     if (true === v?.isList) {
         return Object.keys(v.peg).join('\n');
@@ -150,7 +155,7 @@ function noPathFinding(root, path) {
         at = next;
     }
     const have = true === at?.isMap
-        ? Object.keys(at.peg).sort(keyorder_1.cmpCodePoint)
+        ? answeredKeys(at)
         : (true === at?.isList ? Object.keys(at.peg) : []);
     const near = nearestKey(want, have);
     return finding('no_path', pathText(path), `The path ${path} names nothing in this document.`, null == near ? undefined : `did you mean ${near}?`);

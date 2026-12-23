@@ -3694,10 +3694,12 @@ Example: `content("export const N = 1\n")`
 ### `copy(v: any) : any`
 
 Deep copy of a value or referenced node. It clears the `type` and
-`hide` marks and any seal, at every depth, of any argument, a literal's
-as a reference's, so the copy is visible and open. The definition holds
-it (`callTerm` in `spec/Aontu/Verdict.lean`), rows cp0 on of
-`test/spec/def-path.tsv`.
+`hide` marks and any seal, at every depth, in a choice and a default
+too, of any argument, a literal's as a reference's, so the copy is
+visible and open. What `open()` holds stays held in the copy. A call in
+the argument reads its own arguments as it does outside a copy, and what
+it makes is copied. The definition holds it (`callTerm` in
+`spec/Aontu/Verdict.lean`), rows cp0 on of `test/spec/def-path.tsv`.
 
 Example: `copy({a:1,b:2})`→`{a:1,b:2}`; `copy($.x)`
 
@@ -4021,11 +4023,11 @@ The definition computes `nom` as `nomOf` in [`spec/Aontu/Verdict.lean`](../spec/
 
 ### `open(m?: any) : any`
 
-Reverse a `close`, at every depth beneath it, and hold the subtree
-open against a later `close` from above. With no argument, unseal
-whatever map or list it meets: with `t: close({x:1})`,
-`open() & $.t & {y:2}` admits `y`. A bare `open()` written in one meet
-with a `close` is the error `seal_clash`.
+Reverse a `close`, at every depth beneath it, in a choice and a default
+too, and hold the subtree open against a later `close` from above. With
+no argument, unseal whatever map or list it meets: with
+`t: close({x:1})`, `open() & $.t & {y:2}` admits `y`. A bare `open()`
+written in one meet with a `close` is the error `seal_clash`.
 
 Example: `open(close({x:1})) & {y:2}`→`{x:1,y:2}`
 
@@ -7895,11 +7897,10 @@ as it does for `a: close() & {m: [{x: 1}]}`. The same holds for `pack`,
 `filter`, `sort`, `pick`, `at`, `emit`, `apply`, `maybe`, `match`,
 `meta` and `copy`, and for a path, two levels beneath, at an element,
 and in a spread's template. A member held open stays open: `open(v)`
-around the call, a bare `open()` beside it, and a path to a value
-written `open(v)`. Both engines seal a `copy` of such a path, where the
-definition leaves it open, which #1128 tracks. This is ruling 128, and
-rows sk0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv)
-hold both engines and the definition to it.
+around the call, a bare `open()` beside it, a path to a value written
+`open(v)`, and a `copy` of either. This is ruling 128, and rows sk0 on of
+[`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
+and the definition to it.
 
 **A type is closed for its instances.** A copy of a `type()`-marked
 value taken by reference is an instance, and adds nothing at any depth,

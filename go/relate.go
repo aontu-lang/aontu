@@ -383,7 +383,7 @@ func linkAt(addrsrc string, at []string, flows []*linkFlow, relates []Val, root 
 		flow := t
 		if hasMark(flow) {
 			flow = clonePath(flow, cp(flow.vpath()))
-			walkMark(flow, true, false, true, false)
+			clearMarks(flow, true, true)
 		}
 		li.flows = joinFlows(li.flows, []*linkFlow{{key: key, t: flow}})
 	}

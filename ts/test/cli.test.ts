@@ -967,6 +967,22 @@ describe('cli-subsume', () => {
     Assert.equal('errors' in report, false)
   })
 
+  // Read from a file, a declaration keeps one name through every parse of it.
+  test('trim-leaves-an-alias-declaration-alone', () => {
+    const file = Path.join(Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-ta-')), 'doc.aontu')
+    for (const [src, want] of [
+      ['%Port = integer\nports: {web: %Port & 80}\n', []],
+      ['%Port = integer\nports: {web: 80}\n', []],
+      ['%Svc = {&: {proto: tcp}, web: {proto: tcp}}\nsvc: %Svc\n', []],
+      ['%Port = 80\nsvc: {&: {port: %Port}, web: {port: 80}}\n', ['$.svc.web.port']],
+    ] as [string, string[]][]) {
+      Fs.writeFileSync(file, src)
+      const r = vetCapture(() => Assert.equal(
+        runTrim(['--check', '--format', 'json', file]), want.length, src))
+      Assert.deepEqual(JSON.parse(r.out).redundant, want, src)
+    }
+  })
+
   test('trim-usage-errors-exit-2', () => {
     const f = subFiles('a:1', 'a:1')
     // Report-only: rewriting needs a format-preserving editor (G7),
@@ -1740,6 +1756,7 @@ describe('cli-subsume', () => {
       [['tree'], /view needs a kind and a file/],
       [['tree', file, file], /view tree takes one file/],
       [['bogus', file], /unknown view kind bogus/],
+      [['constructor', file], /unknown view kind constructor/],
       [['tree', '--bogus', file], /unknown view option --bogus/],
       [['tree', '--as', 'png', file], /--as needs one of text, mermaid, dot, er, svg/],
       [['tree', '--as', 'dot', file], /view_profile_unknown/],

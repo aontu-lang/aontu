@@ -713,6 +713,8 @@ const lsp_server_1 = require("../dist/lsp-server");
         // Not a builtin call, or no call at all: no help.
         open('x: notafunc(1)');
         Assert.equal(help(0, 13), null);
+        open('x: constructor(1)');
+        Assert.equal(help(0, 16), null);
         open('x: 1');
         Assert.equal(help(0, 4), null);
         // A zero-argument builtin still answers, with no active slot.

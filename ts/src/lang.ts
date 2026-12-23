@@ -906,7 +906,9 @@ help isolate the syntax error.`,
   })
 
 
+  // With no prototype, as every table a document's names are looked up in.
   const funcMap: Record<string, any> = {
+    __proto__: null,
     upper: UpperFuncVal,
     lower: LowerFuncVal,
     copy: CopyFuncVal,
@@ -2057,7 +2059,8 @@ help isolate the syntax error.`,
         }
         // `{,}` reads a pair that holds neither a key nor a value.
         else if (null == rule.child.node && ctx.NOTOKEN !== rule.child.o0) {
-          (holder.u.aontu_elided_at ||= {})['' + rule.u.key] ??= dueOf(rule.child)
+          (holder.u.aontu_elided_at ||= Object.create(null))['' + rule.u.key] ??=
+            dueOf(rule.child)
         }
 
         return undefined
@@ -2410,7 +2413,7 @@ function tomlDates(node: any): any {
     'string' === typeof mark.kind && 'string' === typeof mark.src) {
     return mark.src
   }
-  const out: Record<string, any> = {}
+  const out: Record<string, any> = keyTable()
   for (const k of keys) {
     out[k] = tomlDates(node[k])
   }
@@ -2733,7 +2736,6 @@ function makeModelResolver(options: any) {
       '' !== (capability as any).root
       ? pathResolve((capability as any).root) : undefined
 
-  // With no prototype: `constructor` names no file here.
   const memFiles: any =
     { __proto__: null, ...(memCapability ? (capability as any).mem : options.resolver?.mem) }
   let memResolver = makeMemResolver(memFiles)
@@ -3135,7 +3137,7 @@ function sigArity(sig: FuncSig): [number, number] {
   return [min, max]
 }
 
-const funcArity: Record<string, [number, number]> = {}
+const funcArity: Record<string, [number, number]> = Object.create(null)
 for (const name in funcSig) {
   funcArity[name] = sigArity(funcSig[name])
 }

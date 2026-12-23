@@ -31,6 +31,7 @@ const styleOf = (style, as) => style ?? ('svg' === as ? 'css' : 'none');
 // global default, because there is no sensible text form of a
 // node-link drawing and no sensible Mermaid form of a matrix.
 const PROFILES = {
+    __proto__: null,
     doc: ['text', 'svg'],
     lattice: ['text', 'svg'],
     tree: ['text', 'svg'],

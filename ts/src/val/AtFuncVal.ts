@@ -85,7 +85,7 @@ class AtFuncVal extends FuncBaseVal {
     }
 
     const out = node.clone(ctx, { dup: true })
-    fixSeals(out)
+    fixSeals(out, true)
     return this.place(liftCopy(out, true === node.mark.type))
   }
 } /* node:coverage ignore next 5 */

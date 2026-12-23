@@ -3338,6 +3338,7 @@ function runView(argv) {
     let figureFlag = undefined;
     // A flag that takes a value, read into `opts` by name.
     const valued = {
+        __proto__: null,
         '--as': 'as', '--at': 'at', '--order': 'order', '--group-by': 'groupBy',
         '--label': 'label', '--sets': 'sets', '--member': 'member',
         '--universe': 'universe', '--profile': 'profile', '--views': 'views',
@@ -3346,10 +3347,12 @@ function runView(argv) {
         '--from': 'from', '--to': 'to', '--size': 'size',
     };
     const flagged = {
+        __proto__: null,
         '--closure': 'closure', '--ghosts': 'ghosts', '--counts': 'counts',
         '--collapse': 'collapse', '--split-roots': 'splitRoots',
     };
     const counted = {
+        __proto__: null,
         '--max-rows': 'maxRows', '--max-cols': 'maxCols',
         '--min-degree': 'minDegree', '--min-size': 'minSize',
         '--depth': 'depth', '--budget': 'budget',

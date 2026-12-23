@@ -25,6 +25,10 @@ value-elide-frame-separator	err	{a:, b:1}	--> <no-file>:1:4
 value-elide-frame-next-line	err	a: 1\nb:	--> <no-file>:2:3
 value-elide-frame-optional	err	a?:	--> <no-file>:1:4
 pair-elem-elide-frame	err	[a:]	--> <no-file>:1:4
+# A key named as a property every JavaScript object has is no exception.
+value-elide-inherited	errc	{constructor:}	elided_value
+value-elide-inherited-path	err	x: {toString:, a: 1}	at path $.x.toString
+value-elide-inherited-unreached	errc	t: {&: {__proto__:}}	elided_value
 # A loaded document's elision is framed there, and outranks one the
 # including map writes under the same key; the first load's stands.
 value-elide-frame-loaded	err	b: 1\n@"__FIXTURES__/elided_tail.aontu"	elided_tail.aontu:5:1

@@ -8,6 +8,85 @@ each change affects.
 
 ## Unreleased
 
+### `copy()` copies what a call makes, and lifts seals and marks inside a choice
+
+In both engines, which now answer these as the definition does.
+
+- `copy()` and `open()` lift a seal inside a choice's arm and inside a
+  default, as they lift one inside a map. `open(close({b: 1}) | string) &
+  {c: 1}` was `empty`, and takes the key.
+- `x: copy($.y) & {c: 1}` takes the key wherever `y: close({b: 1})` is
+  written, and so does a copy of a name. It was `closed`, and lately only
+  where the copy was written first.
+- What a call makes in a copy is copied too: `copy({a: match(1, 1,
+  close({b: 1}), 2)}) & {a: {c: 1}}`, and a copy of a path to such a
+  value, take the key, which was `closed`. A call that still waits is
+  written `copy(match(...))` in canonical text, so the content hash of a
+  document tells it from the call alone.
+- A mark inside a default is lifted by `copy()` of a literal, by a
+  recursion's next level and by `relate()`. `copy(*type({a: 1}) | 2)` was
+  `{}` in TypeScript, and is `{"a":1}`.
+
+Four more had gone wrong on `main` alone, and answer as 0.76.3 does where
+it could read them:
+
+- A call inside what `copy()` copies reads its own arguments as it does
+  anywhere else. `copy()` took `close()`, `hide()` and `type()` off them,
+  so `copy({r: match({a: 1, b: 2}, close({a: 1}), "all", "more")})` took
+  the first arm, a `filter` by a sealed map kept what it should drop, and
+  `copy({a: sum([1, hide(2)])})` came to 3.
+- A copy of a value that `open()` holds is held open too, which is most of
+  #1128's fifth item. With `y: open({b: 1})`, both engines sealed
+  `x: close({p: copy($.y)})` at `p`.
+- An element that `hide()` or `type()` marks is left out of a literal's
+  copy, as it is left out of a path's: `copy({a: [hide(1), 2]})` is
+  `{"a":[2]}`.
+- A path, or `at()`, that reads a choice a bare `close()` sealed copies it
+  sealed. With `y: close() & (*{b: 1} | string)`, `x: $.y & {c: 1}` took
+  the key, and is `empty`. In Go alone, `move()` of a literal dropped a
+  default's own value.
+
+Rows: `open-*`, `bare-open-*`, `copy-*`, `a-path-copies-*` and
+`at-copies-*` of `test/spec/seal.tsv`, and `copy-*`, `recursion-clears-*`,
+`relate-clears-*` and `move-keeps-*` of `test/spec/marks.tsv`.
+
+### A name every JavaScript object has is a name like any other
+
+In TypeScript alone, where `constructor`, `toString`, `__proto__` and
+their kind were read off the host's own objects. Go was right.
+
+- A call of such a name is `unknown_function`, and a variable of one
+  `unknown_var`. `constructor(1)` generated `{"peg":[1]}`, `toString()`
+  stopped the engine, and `$constructor` was `invalid_var_kind`.
+- `__proto__` is a key like another in a `pack` template, in an `emit`
+  body and in what a `match` reads. The first two were `internal`, and
+  the third took an arm the value did not fit.
+- An elided value under such a key is `elided_value`, as in 0.76.3. On
+  `main` it stopped the engine.
+- `aontu explain constructor` says there is no such code, and a view of
+  `kind: constructor` is refused as an unknown kind.
+
+Rows: `errc-func-named-*` and `errc-var-named-*` of
+`test/spec/error.tsv`, `value-elide-inherited*` of
+`test/spec/elision.tsv`, `emit-binds-a-proto-key`,
+`match-scrutinee-proto-key`, `place-in-a-proto-key`,
+`load-ext-toml-inherited-names` and `views-kind-is-no-inherited-name`.
+
+### An alias declaration is no key of its document
+
+- `aontu trim --check` stopped with a `TypeError` in TypeScript on a file
+  that declares a name, and it answers as Go does.
+- `aontu model get --keys`, `--types` and `--canon` at the root, and the
+  stanza `aontu agentsmd` writes, listed the declarations among the
+  document's keys, each engine under a different name. They list the
+  document's own keys, and a misspelled path is never answered with a
+  declaration.
+- Go wrote `"default": null` in a JSON Schema for a default inside
+  `type()` or `hide()`. It writes the default, as TypeScript does.
+
+Rows: `trim-alias-beside-a-redundant-entry`, `query-alias-*`,
+`agentsmd-aliases` and `export-default-*` of `test/spec/jsonschema.tsv`.
+
 ### An anchored `vet` counts what a definition holds, and a long chain of keys is refused before the parse
 
 - `aontu vet --at` a definition inside `type()` or `hide()` counted none

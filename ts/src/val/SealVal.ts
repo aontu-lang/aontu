@@ -14,7 +14,9 @@ import {
   AontuContext,
 } from '../ctx'
 
+import { bareDirective } from './ConjunctVal'
 import { FeatureVal } from './FeatureVal'
+import { top } from './top'
 
 
 // `close()` and `open()` with no argument. `close()` folds LAST in a
@@ -51,7 +53,7 @@ class SealVal extends FeatureVal {
       if (this.beneath) {
         return sealChild(ctx, p, true)
       }
-      const out: any = p.clone(ctx)
+      const out: any = p.clone(ctx, { dup: true })
       sealBag(out, this.closed, true)
       return out
     }
@@ -78,11 +80,20 @@ function sealCjo(closed: boolean): number {
 }
 
 
+// Where a seal is lifted and none is set.
+function arms(v: any): any[] {
+  return true === v?.isJunction ? v.peg : true === v?.isPref ? [v.peg] : []
+}
+
+
 // Closing is recursive, except into a subtree an explicit `open()`
 // holds; opening is recursive and marks each bag so a later close stops.
 // Given a context, a template is sealed too: a new template to the members that met it open, which its
 // bag meets again. A literal is sealed as a copy (ruling 105), and `later` seals one that arrives (ruling 119).
 function sealTree(v: any, closed: boolean, dir: boolean = false, ctx?: AontuContext, later?: Later): boolean {
+  if (!closed) {
+    arms(v).forEach((arm) => sealTree(arm, false))
+  }
   if ((true !== v?.isMap && true !== v?.isList) || (closed && true === v.opened)) {
     return false
   }
@@ -115,26 +126,63 @@ function sealTree(v: any, closed: boolean, dir: boolean = false, ctx?: AontuCont
 }
 
 
-// A plain copy: no seal, held nowhere.
-function unsealTree(v: any): void {
-  if (true === v?.isMap || true === v?.isList) {
-    v.closed = false
-    v.opened = false
-    v.dirSealed = false
+function markedElement(list: any, e: any): boolean {
+  if (true === e?.isTypeFunc || true === e?.isHideFunc) {
+    return !e.done
+  }
+  return (true === e?.mark?.hide && true !== list.mark.hide) ||
+    (true === e?.mark?.type && true !== list.mark.type)
+}
+
+
+const LIFTED = ['hide', 'type', 'close', 'copy']
+
+
+// What copy() makes of a value: no mark and no seal, each reference in it the copy's, and what each call in
+// it makes a copy too. A bare close() seals its own place, which a path's copy leaves; open() holds a copy.
+function plainCopy(v: any, path: boolean): Val {
+  while (1 === v.peg?.length && true === v.isFunc && LIFTED.includes(v.funcname())) {
+    v = v.peg[0]
+  }
+  if (path && (true === v.isCloseFunc || (true === v.isSeal && v.closed))) {
+    return top()
+  }
+  if (true === v.isList) {
+    v.peg = v.peg.filter((e: any) => !markedElement(v, e))
+  }
+  v.mark.type = false
+  v.mark.hide = false
+  if (true === v.isRef) {
+    v.copyFound = true
+  }
+  else if (true === v.isFunc) {
+    // A bare directive acts where it stands, and a one-argument parse() on what it meets: neither makes a value.
+    v.copyMade = !bareDirective(v) && (true !== v.isParseFunc || 1 < v.peg.length)
+  }
+  else if (true === v.isPref) {
+    v.peg = plainCopy(v.peg, path)
+  }
+  else if (true === v.isJunction || true === v.isMap || true === v.isList) {
+    v.closed = !path && true === v.dirSealed
+    v.dirSealed = v.closed
     for (const key of Object.keys(v.peg)) {
-      unsealTree(v.peg[key])
+      v.peg[key] = plainCopy(v.peg[key], path)
     }
   }
+  return v
 }
 
 
 // A copy stands at another place, so a seal its target's place made is a seal of the value there.
-function fixSeals(v: any): void {
+function fixSeals(v: any, path: boolean): void {
   if (true === v?.isMap || true === v?.isList) {
     v.dirSealed = false
     for (const key of Object.keys(v.peg)) {
-      fixSeals(v.peg[key])
+      fixSeals(v.peg[key], path)
     }
+  }
+  else if (path) {
+    arms(v).forEach((arm) => fixSeals(arm, path))
   }
 }
 
@@ -143,8 +191,8 @@ function fixSeals(v: any): void {
 function sealBag(v: any, closed: boolean, dir: boolean = false, ctx?: AontuContext, later?: Later): void {
   if (true === v?.isMap || true === v?.isList) {
     v.opened = false
-    sealTree(v, closed, dir, ctx, later)
   }
+  sealTree(v, closed, dir, ctx, later)
 }
 
 
@@ -174,5 +222,6 @@ export {
   sealChild,
   takes,
   fixSeals,
-  unsealTree,
+  markedElement,
+  plainCopy,
 }

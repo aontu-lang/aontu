@@ -676,7 +676,9 @@ help isolate the syntax error.`,
             }
         }
     });
+    // With no prototype, as every table a document's names are looked up in.
     const funcMap = {
+        __proto__: null,
         upper: UpperFuncVal_1.UpperFuncVal,
         lower: LowerFuncVal_1.LowerFuncVal,
         copy: CopyFuncVal_1.CopyFuncVal,
@@ -1661,7 +1663,8 @@ help isolate the syntax error.`,
             }
             // `{,}` reads a pair that holds neither a key nor a value.
             else if (null == rule.child.node && ctx.NOTOKEN !== rule.child.o0) {
-                (holder.u.aontu_elided_at ||= {})['' + rule.u.key] ??= dueOf(rule.child);
+                (holder.u.aontu_elided_at ||= Object.create(null))['' + rule.u.key] ??=
+                    dueOf(rule.child);
             }
             return undefined;
         })
@@ -1955,7 +1958,7 @@ function tomlDates(node) {
         'string' === typeof mark.kind && 'string' === typeof mark.src) {
         return mark.src;
     }
-    const out = {};
+    const out = (0, BagVal_1.keyTable)();
     for (const k of keys) {
         out[k] = tomlDates(node[k]);
     }
@@ -2245,7 +2248,6 @@ function makeModelResolver(options) {
         'string' === typeof capability.root &&
         '' !== capability.root
         ? (0, node_path_1.resolve)(capability.root) : undefined;
-    // With no prototype: `constructor` names no file here.
     const memFiles = { __proto__: null, ...(memCapability ? capability.mem : options.resolver?.mem) };
     let memResolver = (0, mem_1.makeMemResolver)(memFiles);
     let fileResolver = (0, file_1.makeFileResolver)();
@@ -2596,7 +2598,7 @@ function sigArity(sig) {
     }
     return [min, max];
 }
-const funcArity = {};
+const funcArity = Object.create(null);
 for (const name in sig_1.funcSig) {
     funcArity[name] = sigArity(sig_1.funcSig[name]);
 }

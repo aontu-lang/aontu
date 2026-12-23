@@ -11,6 +11,7 @@ import {
 } from '../ctx'
 
 import { Val as ValBase } from './Val'
+import { keyTable } from './BagVal'
 import { makeNilErr } from '../err'
 import { funcSig, renderSig } from '../sig'
 import { cmpCodePoint } from '../keyorder'
@@ -449,7 +450,7 @@ function fillAt(v: Val, fill: Val, ctx: AontuContext, level: number): Val {
 
   if (null != peg && 'object' === typeof peg) {
     let changed = false
-    const out: Record<string, Val> = {}
+    const out: Record<string, Val> = keyTable()
     for (const k of Object.keys(peg)) {
       const c = peg[k]
       // No isVal guard: a slot holding something that is not a Val

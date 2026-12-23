@@ -498,7 +498,7 @@ func landed(t Val, lift bool) []Val {
 		arg = newConjunct(rest)
 	}
 	call := newFunc(f.name, []Val{arg})
-	call.site, call.path, call.mtype, call.mhide = f.site, f.path, f.mtype, f.mhide
+	call.site, call.path, call.mtype, call.mhide, call.copyMade = f.site, f.path, f.mtype, f.mhide, f.copyMade
 	return append(dirs, call)
 }
 

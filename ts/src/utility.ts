@@ -248,6 +248,19 @@ function formatExplain(t: any[], d?: number) {
 }
 
 
+// The walk stops at a preference, whose value is a Val, so a pass over a
+// copy steps into it here.
+function walkPrefs(v: Val, fn: (key: string | number | undefined, val: any) => Val): Val {
+  return walk(v, (key: string | number | undefined, val: any) => {
+    const out: any = fn(key, val)
+    if (true === out?.isPref && true === out.peg?.isVal) {
+      out.peg = walkPrefs(out.peg, fn)
+    }
+    return out
+  })
+}
+
+
 function items(o: any) {
   if (Array.isArray(o)) {
     return o.map((n: any, i: number) => ([i, n]))
@@ -273,6 +286,7 @@ export {
   deprecationMessage,
   formatPath,
   walk,
+  walkPrefs,
   WalkApply,
   explainOpen,
   ec,

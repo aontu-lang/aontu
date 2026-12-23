@@ -13,6 +13,7 @@ const siggate_1 = require("../siggate");
 const top_1 = require("./top");
 const ConjunctVal_1 = require("../val/ConjunctVal");
 const FeatureVal_1 = require("../val/FeatureVal");
+const SealVal_1 = require("../val/SealVal");
 const members_1 = require("./members");
 const PlaceVal_1 = require("../val/PlaceVal");
 // Did the meet ADD a key or narrow a leaf, or only constrain? MEMBERS,
@@ -128,6 +129,8 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
         this.staged = false;
         // A fold drives its own argument, and a copy still makes it again (ruling 26).
         this.folds = false;
+        // copy() took the call, so what it makes is a copy.
+        this.copyMade = false;
     }
     validateArgs(args, min) {
         if (min < args.length) {
@@ -181,6 +184,7 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
         if (this.folds) {
             out.written = this.written;
         }
+        out.copyMade = this.copyMade;
         return out;
     }
     // The shape a staged func holds while it waits: not done, so the pass
@@ -266,8 +270,10 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
                     // A call over a key that waits for its place waits with it, as any value.
                     const waits = !newpeg.some((a) => a.isNil) &&
                         newpeg.some((a) => (0, unify_1.holds)(a, unify_1.unplaced));
-                    const resolved = gone ?? (waits ? waiting(ctx) :
+                    const made = gone ?? (waits ? waiting(ctx) :
                         (0, siggate_1.sigRefuse)(ctx, this, newpeg) ?? this.resolve(ctx, newpeg));
+                    const resolved = this.copyMade && !made.isNil ?
+                        (0, SealVal_1.plainCopy)(made.clone(ctx, { dup: true }), false) : made;
                     // The TOP peer is DROPPED as the unit it is.
                     out = resolved.done && peer.isTop ? resolved :
                         (0, unify_1.unite)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'PEG') }) : ctx, resolved, peer, 'func-' + this.funcname() + '/' + this.id);
@@ -290,6 +296,7 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
                         out = (0, unify_1.rereadCall)(ctx, out, newpeg, peer, () => {
                             const again = this.make(ctx, { peg: newpeg, mark: { type: newtype, hide: newhide } });
                             again.path = this.path;
+                            again.copyMade = this.copyMade;
                             return again;
                         }, WRAPPERS.has(this.funcname()));
                     }
@@ -298,6 +305,7 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
                 else if (peer.isTop) {
                     this.notdone();
                     out = this.make(ctx, { peg: newpeg, mark: { type: newtype, hide: newhide } });
+                    out.copyMade = this.copyMade;
                     out.site.row = this.site.row;
                     out.site.col = this.site.col;
                     out.site.url = this.site.url;
@@ -330,8 +338,10 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
         return out;
     }
     get canon() {
-        return '' +
-            this.funcname() + '(' + (this.peg.map((p) => p.canon).join(',')) + ')';
+        return this.copyMade ? 'copy(' + this.called + ')' : this.called;
+    }
+    get called() {
+        return this.funcname() + '(' + (this.peg.map((p) => p.canon).join(',')) + ')';
     }
     get framed() {
         return this.funcname() + '(' + (this.written ?? this.peg).map((p) => p.canon).join(',') + ')';

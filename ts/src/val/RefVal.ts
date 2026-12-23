@@ -3,6 +3,7 @@
 
 import {
   walk,
+  walkPrefs,
   explainOpen,
   ec,
   explainClose,
@@ -23,7 +24,7 @@ import { landedName } from '../aliasname'
 
 import { makeNilErr } from '../err'
 import { RecurseVal, containsRecurseOf, declaration, throughRider, throughWrap } from './RecurseVal'
-import { fixSeals, sealTree, unsealTree } from './SealVal'
+import { fixSeals, markedElement, plainCopy, sealTree } from './SealVal'
 import { rereadTerms, unite } from '../unify'
 
 
@@ -122,19 +123,6 @@ function dropPendingMarkWrappers(v: Val): Val {
 }
 
 
-// The walk stops at a preference, whose value is a Val, so a pass over a
-// copy steps into it here.
-function walkPrefs(v: Val, fn: (key: string | number | undefined, val: any) => Val): Val {
-  return walk(v, (key: string | number | undefined, val: any) => {
-    const out: any = fn(key, val)
-    if (true === out?.isPref && true === out.peg?.isVal) {
-      out.peg = walkPrefs(out.peg, fn)
-    }
-    return out
-  })
-}
-
-
 // A list holds no position for an element its own mark leaves out, so a
 // copy drops the element where clearing the mark would show it.
 function dropMarkedElements(v: Val): Val {
@@ -144,15 +132,6 @@ function dropMarkedElements(v: Val): Val {
     }
     return val
   })
-}
-
-
-function markedElement(list: any, e: any): boolean {
-  if (true === e?.isTypeFunc || true === e?.isHideFunc) {
-    return !e.done
-  }
-  return (true === e?.mark?.hide && true !== list.mark.hide) ||
-    (true === e?.mark?.type && true !== list.mark.type)
 }
 
 
@@ -852,7 +831,7 @@ class RefVal extends FeatureVal {
           if (true !== (ctx as any).argsnap && holdsReread(out)) {
             out = rereadAt(ctx, out, ctx.path)
           }
-          fixSeals(out)
+          fixSeals(out, undefined === this.aliasKey)
 
           if (lifted) {
             if (staged && !moved) {
@@ -861,7 +840,7 @@ class RefVal extends FeatureVal {
             out = liftCopy(out, typed && !this.copyFound)
           }
           if (this.copyFound) {
-            unsealTree(out)
+            out = plainCopy(out, undefined === this.aliasKey)
           }
           // An alias's copy remembers it; copy() unseals, so may admit more.
           else if (undefined !== this.aliasKey) {

@@ -74,7 +74,7 @@ function addressPath(addr, at) {
 }
 function concreteFlow(ctx, t) {
     let marked = false;
-    (0, utility_1.walk)(t, (_key, v) => {
+    (0, utility_1.walkPrefs)(t, (_key, v) => {
         marked = marked || v.mark.type || v.mark.hide;
         return v;
     });
@@ -84,8 +84,8 @@ function concreteFlow(ctx, t) {
     if (!marked) {
         return t;
     }
-    const out = t.clone(ctx);
-    (0, utility_1.walk)(out, (_key, v) => {
+    const out = t.clone(ctx, { dup: true });
+    (0, utility_1.walkPrefs)(out, (_key, v) => {
         v.mark.type = false;
         v.mark.hide = false;
         return v;

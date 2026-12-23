@@ -30,6 +30,7 @@ import {
 
 import { ConjunctVal } from '../val/ConjunctVal'
 import { FeatureVal } from '../val/FeatureVal'
+import { plainCopy } from '../val/SealVal'
 import { bagMembers } from './members'
 import { hasPlace } from '../val/PlaceVal'
 
@@ -170,6 +171,9 @@ class FuncBaseVal extends FeatureVal {
   // A fold drives its own argument, and a copy still makes it again (ruling 26).
   folds = false
 
+  // copy() took the call, so what it makes is a copy.
+  copyMade = false
+
   // An error's frame shows the arguments as written, not as driven.
   written?: Val[]
 
@@ -246,6 +250,7 @@ class FuncBaseVal extends FeatureVal {
     if (this.folds) {
       out.written = this.written
     }
+    out.copyMade = this.copyMade
     return out
   }
 
@@ -355,8 +360,10 @@ class FuncBaseVal extends FeatureVal {
           // A call over a key that waits for its place waits with it, as any value.
           const waits = !newpeg.some((a: Val) => a.isNil) &&
             newpeg.some((a: Val) => holds(a, unplaced))
-          const resolved = gone ?? (waits ? waiting(ctx) :
+          const made = gone ?? (waits ? waiting(ctx) :
             sigRefuse(ctx, this, newpeg) ?? this.resolve(ctx, newpeg))
+          const resolved = this.copyMade && !made.isNil ?
+            plainCopy(made.clone(ctx, { dup: true }), false) : made
 
           // The TOP peer is DROPPED as the unit it is.
           out = resolved.done && peer.isTop ? resolved :
@@ -381,8 +388,9 @@ class FuncBaseVal extends FeatureVal {
 
           if (null !== pegprep || this.folds) {
             out = rereadCall(ctx, out, newpeg, peer, () => {
-              const again = this.make(ctx, { peg: newpeg, mark: { type: newtype, hide: newhide } })
+              const again: any = this.make(ctx, { peg: newpeg, mark: { type: newtype, hide: newhide } })
               again.path = this.path
+              again.copyMade = this.copyMade
               return again
             }, WRAPPERS.has(this.funcname()))
           }
@@ -393,6 +401,7 @@ class FuncBaseVal extends FeatureVal {
           this.notdone()
           out = this.make(ctx, { peg: newpeg, mark: { type: newtype, hide: newhide } })
 
+          ;(out as any).copyMade = this.copyMade
           out.site.row = this.site.row
           out.site.col = this.site.col
           out.site.url = this.site.url
@@ -432,8 +441,12 @@ class FuncBaseVal extends FeatureVal {
 
 
   get canon() {
-    return '' +
-      this.funcname() + '(' + (this.peg.map((p: any) => p.canon).join(',')) + ')'
+    return this.copyMade ? 'copy(' + this.called + ')' : this.called
+  }
+
+
+  get called(): string {
+    return this.funcname() + '(' + (this.peg.map((p: any) => p.canon).join(',')) + ')'
   }
 
 

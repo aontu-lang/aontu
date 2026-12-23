@@ -542,9 +542,9 @@ func TestResiduePathsAndErrmsg(t *testing.T) {
 	if c.errmsg() == "" {
 		t.Fatalf("errmsg must render")
 	}
-	// walkMark's list arm.
+	// setMarks's list arm.
 	lv := &ListVal{peg: []Val{newInteger(1)}}
-	walkMark(lv, false, true, false, false)
+	setMarks(lv, true, false)
 }
 
 // plusAdd's string arms and operate's default fallthrough are only

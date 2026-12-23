@@ -26,7 +26,7 @@ func atFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 	}
 
 	out := clonePath(node, cp(base))
-	fixSeals(out)
+	fixSeals(out, true)
 	return liftCopy(out, node.markedType())
 }
 

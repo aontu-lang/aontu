@@ -6,6 +6,7 @@ exports.effectiveScrutinee = effectiveScrutinee;
 exports.heldToMatch = heldToMatch;
 const err_1 = require("../err");
 const top_1 = require("./top");
+const BagVal_1 = require("./BagVal");
 const PrefVal_1 = require("./PrefVal");
 const FuncBaseVal_1 = require("./FuncBaseVal");
 const ConstraintVal_1 = require("./ConstraintVal");
@@ -48,7 +49,7 @@ function outputOf(v, own, ctx) {
         return v;
     }
     const out = v.clone(ctx);
-    const peg = {};
+    const peg = (0, BagVal_1.keyTable)();
     for (const k of Object.keys(out.peg)) {
         if (Object.prototype.hasOwnProperty.call(own, k)) {
             peg[k] = outputOf(out.peg[k], own[k], ctx);
@@ -195,7 +196,7 @@ class KeyedFuncVal extends MatchFuncVal {
     callname() {
         return 'keyed';
     }
-    get canon() {
+    get called() {
         const [, p, t, e] = this.peg;
         return 'keyed(' + p.canon + ',' + t.canon + (true === e.isTop ? '' : ',' + e.canon) + ')';
     }

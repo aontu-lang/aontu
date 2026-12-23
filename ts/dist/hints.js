@@ -4,6 +4,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.codeClasses = exports.hints = void 0;
 exports.codeClass = codeClass;
 const hints = {
+    __proto__: null,
     scalar_value: 'Literal scalar values of the same kind can only unify if they are\n' +
         'exactly equal.' +
         '\n \nExamples:\n' +
@@ -803,6 +804,7 @@ const hints = {
 };
 exports.hints = hints;
 const codeClasses = {
+    __proto__: null,
     // parse -- the source text is malformed or unusable
     parse: 'parse',
     syntax: 'parse',

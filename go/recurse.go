@@ -165,7 +165,7 @@ func (r *RecurseVal) Unify(peer Val, ctx *Ctx) Val {
 		if at := bodyv.vpath(); len(r.path) < len(at) && !slices.Contains(at, "&") {
 			setPaths(level, cp(r.path))
 		}
-		walkMark(level, true, false, true, false)
+		clearMarks(level, true, true)
 		walkMarkVals(level, func(n Val) { n.setCopiedBy(key) })
 		bumpRecurse(level, r.xc+1)
 		return unite(ctx, level, peer)

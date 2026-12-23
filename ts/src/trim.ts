@@ -35,20 +35,20 @@ function pathText(path: string[]): string {
 }
 
 
+// An alias declaration, being no entry of the result, is no candidate.
 export function candidates(v: any, path: string[], out: string[][]): void {
   if (null == v || true !== v.isVal) {
     return
   }
   if (true === v.isMap && null != v.peg) {
-    for (const k of Object.keys(v.peg)) {
+    for (const k of Object.keys(v.peg).filter((k) => !v.aliasKeys.includes(k))) {
       out.push([...path, k])
       candidates(v.peg[k], [...path, k], out)
     }
   }
   else if (true === v.isList && null != v.peg) {
-    // List ELEMENTS are not candidates: removing one shifts every
-    // later index, which is a different document, not the same one
-    // minus a redundancy. Entries of maps INSIDE lists still are.
+    // A list ELEMENT is none: removing one shifts every later index,
+    // which is a different document.
     for (const k of Object.keys(v.peg)) {
       candidates(v.peg[k], [...path, k], out)
     }

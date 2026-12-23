@@ -140,3 +140,6 @@ match-pattern-path-reads-a-relative-path-at-its-target	gens	src: {w: 1, a: {v: .
 match-pattern-and-scrutinee-of-one-path-match	gens	src: {w: 1, a: {v: ..w}}\nc: {w: 2, d: match($.src.a, $.src.a, "same", "other")}	{"c":{"d":"same","w":2},"src":{"a":{"v":1},"w":1}}
 match-pattern-path-nested-in-a-pattern	gens	src: {w: 1, a: {v: ..w}}\nc: {w: 2, d: match({m: {v: 1}}, {m: $.src.a}, "one", "other")}	{"c":{"d":"one","w":2},"src":{"a":{"v":1},"w":1}}
 match-result-path-stays-a-copy	gens	src: {w: 1, a: {v: ..w}}\nc: {w: 2, d: match(1, 1, $.src.a, "no")}	{"c":{"d":{"v":2},"w":2},"src":{"a":{"v":1},"w":1}}
+
+# A key any JavaScript object has is a key like another.
+match-scrutinee-proto-key	gens	x: {a: 1, __proto__: 2}\ny: match($.x, {a: 1}, "some", "none")\nz: match($.x, close({a: 1}), "all", "more")	{"x":{"__proto__":2,"a":1},"y":"some","z":"more"}

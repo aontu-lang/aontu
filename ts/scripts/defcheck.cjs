@@ -42,6 +42,7 @@ def wj : Data → String
   | .map fs => "{" ++ ",".intercalate (wjm fs) ++ "}"
   | .list xs => "[" ++ ",".intercalate (wjl xs) ++ "]"
   | .addr a => quote a.text
+  | .typed _ s => quote s
 def wjm : List (String × Data) → List String
   | [] => []
   | (k, x) :: fs => (quote k ++ ":" ++ wj x) :: wjm fs

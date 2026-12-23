@@ -380,6 +380,7 @@ function landed(t: any, lift: boolean): Val[] {
       })
       call.site = t.site
       call.path = t.path
+      call.copyMade = t.copyMade
       return [...inner.filter(lifts), call]
     }
   }

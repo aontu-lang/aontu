@@ -137,3 +137,11 @@ query-relation-member-canon	query	x: {}\nbare?: relate()\none: relate() & path($
 query-relation-member-types	query	x: {}\nbare?: relate()\none: relate() & path($.x)\nmany: relate() & [path($.x)]\nkeyed: relate({j:1}) & { k: path($.x) }\ng: { y: {}, to: relate() & path(.y) }	$.g	{"opts": {"view": "types"}, "out": "{\\"to\\":path,\\"y\\":{}}"}
 query-relation-json	query	x: {}\nbare?: relate()\none: relate() & path($.x)\nmany: relate() & [path($.x)]\nkeyed: relate({j:1}) & { k: path($.x) }\ng: { y: {}, to: relate() & path(.y) }	$.keyed	{"out": "{\\n  \\"k\\": \\"$.x\\"\\n}"}
 query-relation-template-canon	query	x: {}\nmany: relate() & [&: re("^[$]"), path($.x)]	$	{"opts": {"view": "canon"}, "out": "{\\"many\\":relate()&[&:re(\\"^[$]\\"),re(\\"^[$]\\")&path($.x)],\\"x\\":{}}"}
+
+# An alias declaration is no key a projection answers with, nor one a note suggests.
+query-alias-types	query	%Port = integer\nport: %Port & 80\nname: web	$	{"opts":{"view":"types"},"out":"{\\"name\\":string,\\"port\\":integer}"}
+query-alias-canon	query	%Port = integer\nport: %Port & 80\nname: web	$	{"opts":{"view":"canon"},"out":"{\\"name\\":\\"web\\",\\"port\\":80}"}
+query-alias-keys	query	%Port = integer\nport: %Port & 80\nname: web	$	{"opts":{"view":"keys"},"out":"name\\nport"}
+query-alias-only-keys	query	%Port = integer	$	{"opts":{"view":"keys"}}
+query-alias-no-path	query	%Port = integer\nname: web	$.%Port	{"class":"reference","code":"no_path"}
+query-alias-no-path-near-a-key	query	%Port = integer\nports: 80	$.port	{"class":"reference","code":"no_path","note":"did you mean ports?"}
