@@ -2674,7 +2674,11 @@ too: `x: match($.y, 2, {a: 1}, {a: 2})` beside `y: $.x.a` is a cycle,
 since each waits for the other. A `match` the schema settles stands
 for the result it takes, so where the schema writes `k: 1` the same
 members are `valid`, and a key between the path and the member,
-`y: {w: $.x.a}`, closes no cycle.
+`y: {w: $.x.a}`, closes no cycle. A spread in a result lands on its
+members only when the data takes that result, so a cycle through one,
+`{q: {}, &: {b: $.y}}` beside `y: $.x.q.b`, is `invalid` for the data
+that takes it. The rule holds for a whole document written as a list, or
+in a mark, as it does for a map.
 
 **A generator reads no source at or beneath its own place.** `pack`,
 `each`, `filter`, `apply`, and `emit` merge what they make into the

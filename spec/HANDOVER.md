@@ -44,12 +44,12 @@ ADR-105 in [`ADR.md`](../ADR.md).
 
 - `main` holds the code and the definition as #1254 left them, with
   ruling 142.
-- **Rows.** About 50,600 of the 65,900 rows in `test/spec/*.tsv`
+- **Rows.** About 50,900 of the 66,200 rows in `test/spec/*.tsv`
   (77 %) are the oracle's, in the `def-*.tsv` files, and both engines
   answer every one as the definition does.
 - **The definition.** 29 modules in `spec/Aontu/`, 42,830 lines and
   1,435 theorems, none resting on `sorry`. The oracle is `Oracle.lean`
-  and 73 modules in `spec/Oracle/`, 18,851 lines.
+  and 73 modules in `spec/Oracle/`, 18,941 lines.
 - **The thirteen rulings of 2026-12-10**, decisions 139 to 151: 142 and
   145 to 151 are built and merged, 143 is begun, and 139, 140, 141, and
   144 aren't started.
@@ -76,17 +76,22 @@ decides closes is the schema's error. Once the tree settles,
 `match` that's still waiting standing for its results and for what it
 chooses by, and with one the schema settles standing for the result it
 takes, wherever another's result holds it. The cases are in
-`spec/Oracle/ResultCycles.lean`, rows `wc0` to `wc281` of
+`spec/Oracle/ResultCycles.lean`, rows `wc0` to `wc362` of
 `test/spec/def-path.tsv`. The definition moved for one reading: a
 `match` with a pattern that is a path not read yet waits for it
 (`selectRead`).
 
 What's left, each in an issue or a ruling of its own:
 
-- Three kinds of cycle both engines refuse and the definition misses:
+- Four kinds of cycle both engines refuse and the definition misses:
   through a call over a waiting `match` (#1203), through a result
-  written as a path to a member (#1206), and through a pattern that is a
-  path where the subject is settled (#1269).
+  written as a path to a member (#1206), through a pattern that is a
+  path where the subject is settled (#1269), and through the results of
+  a `match` that reads its own place, which `Val.dropSelf` drops whole
+  (#1183).
+- A cycle both engines miss and the definition refuses: through a member
+  that a generator in a result makes, `pack({a: 1}, $.y)`, which belongs
+  to ruling 139 (#1228).
 - The definition refuses a `match` inside a result that reads beneath
   its own place, `x: match($.k, 2, {b: integer} & match($.x.b, 1, {c: 1},
   {c: 2}), {c: 3})`, which both engines answer as decision 63 rules:

@@ -33,7 +33,7 @@ type Opened = { results: any[], choice: any[], own: boolean }
 type Open = (v: any) => Opened | undefined
 
 type Graph = {
-  roots: any[]
+  root: any
   reads: Map<string, [any, string[]][]>
   readers: Map<string, string[][]>
   beneath: Map<string, string[][]>
@@ -49,9 +49,8 @@ type Graph = {
 // one graph holds both, and a step into a member is the guard.
 function aliasCycle(ctx: any, root: Val): Val | undefined {
   const starts: string[][] = []
-  const roots = rootMaps(root)
-  positions(roots, [], starts)
-  const found = cycleIn(graph(roots, starts), starts)
+  positions([root], [], starts)
+  const found = cycleIn(graph(root, starts), starts)
   if (undefined !== found) {
     const nil: any = makeNilErr(ctx, 'path_cycle', found.ref)
     nil.path = found.path
@@ -83,9 +82,8 @@ function resultCycle(ctx: any, res: Val): void {
     return out
   }
   const starts: string[][] = []
-  const roots = rootMaps(res)
-  positions(roots, [], starts, open)
-  const g = graph(roots, starts, open)
+  positions([res], [], starts, open)
+  const g = graph(res, starts, open)
   const found = waits ? cycleIn(g, starts) : undefined
   if (undefined !== found) {
     makeNilErr(ctx, 'path_cycle', found.ref).path = found.path
@@ -96,8 +94,7 @@ function resultCycle(ctx: any, res: Val): void {
 function cycleIn(g: Graph, starts: string[][]): Frame | undefined {
   const state = new Map<string, number>()
 
-  // The search keeps its own stack: a chain of names can run deeper
-  // than the host's.
+  // The search keeps its own stack: a chain of names can run deeper than the host's.
   const stack: Frame[] = []
   const enter = (path: string[]): Frame | undefined => {
     const id = path.join('\u0000')
@@ -138,8 +135,8 @@ function cycleIn(g: Graph, starts: string[][]): Frame | undefined {
 // Each place's reads, the places that read each place, and the places
 // read beneath each one, so that a generator's check walks back from
 // what lies beneath its place instead of on from each of its sources.
-function graph(roots: any[], starts: string[][], open?: Open): Graph {
-  const g: Graph = { roots, reads: new Map(), readers: new Map(), beneath: new Map(), led: new Map(), open }
+function graph(root: any, starts: string[][], open?: Open): Graph {
+  const g: Graph = { root, reads: new Map(), readers: new Map(), beneath: new Map(), led: new Map(), open }
   for (const from of starts) {
     for (const [, to] of reads(g, from)) {
       const id = to.join('\u0000')
@@ -169,7 +166,7 @@ function add(map: Map<string, string[][]>, id: string, path: string[]): void {
 // A generator a result holds is no source here: which one the data takes is still to say (ruling 139).
 function edges(g: Graph, path: string[]): [any, string[]][] {
   const out = [...reads(g, path)]
-  for (const term of termsAt(g.roots, path)) {
+  for (const term of termsAt(g.root, path)) {
     for (const source of sources(term, [])) {
       for (const [ref, to] of refsOf(source, true, g.open)) {
         if (beneathFrom(g, path, to)) {
@@ -187,7 +184,7 @@ function reads(g: Graph, path: string[]): [any, string[]][] {
   let out = g.reads.get(id)
   if (undefined === out) {
     const passed: any[] = []
-    out = termsAt(g.roots, path, g.open, passed).concat(passed).flatMap((v: any) => refsOf(v, false, g.open))
+    out = termsAt(g.root, path, g.open, passed).concat(passed).flatMap((v: any) => refsOf(v, false, g.open))
     g.reads.set(id, out)
   }
   return out
@@ -250,12 +247,6 @@ function beneathFrom(g: Graph, at: string[], from: string[]): boolean {
 }
 
 
-function rootMaps(v: any): any[] {
-  return true === v?.isMap ? [v] :
-    true === v?.isConjunct && Array.isArray(v.peg) ? v.peg.flatMap(rootMaps) : []
-}
-
-
 // The place a reference names, or none where a call or a template's place decides it.
 function target(ref: any, from: From): string[] | undefined {
   return true !== ref.absolute && null === from ? undefined : ref.plainRefPath(from)
@@ -264,16 +255,16 @@ function target(ref: any, from: From): string[] | undefined {
 
 // The terms at a place. Once the tree settles, a step reads through a path to what it names, once each, and through a
 // `match` to its results, where what the `match` chooses by goes to `passed`.
-function termsAt(roots: any[], path: string[], open?: Open, passed?: any[], seen: Set<any> = new Set()): any[] {
+function termsAt(root: any, path: string[], open?: Open, passed?: any[], seen: Set<any> = new Set()): any[] {
   const bags = (v: any): any[] => unwrap(v, open, passed).flatMap((u: any) => {
     if (undefined === open || true !== u.isRef || seen.has(u)) {
       return [u]
     }
     seen.add(u)
     const to = target(u, undefined)
-    return undefined === to ? [] : termsAt(roots, to, open, passed, seen).flatMap(bags)
+    return undefined === to ? [] : termsAt(root, to, open, passed, seen).flatMap(bags)
   })
-  let at: any[] = roots
+  let at: any[] = [root]
   for (const step of path) {
     const next: any[] = []
     const terms = at.flatMap(bags)
@@ -285,8 +276,8 @@ function termsAt(roots: any[], path: string[], open?: Open, passed?: any[], seen
         next.push(v.peg[+step])
       }
     }
-    // A spread that is a path or a name meets each member there is (ruling 146).
-    if (0 < next.length) {
+    // A spread that is a path or a name meets each member there is (ruling 146). A settled tree's members hold it.
+    if (undefined === open && 0 < next.length) {
       next.push(...terms.filter((v: any) => true === v.spread?.cj?.isRef).map((v: any) => v.spread.cj))
     }
     at = next

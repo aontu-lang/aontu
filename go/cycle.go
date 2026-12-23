@@ -45,7 +45,7 @@ type cycleOpened struct {
 type cycleOpen func(Val) *cycleOpened
 
 type cycleGraph struct {
-	roots   []*MapVal
+	root    Val
 	reads   map[string][]cycleEdge
 	readers map[string][][]string
 	beneath map[string][][]string
@@ -59,9 +59,8 @@ type cycleGraph struct {
 // evaluation instead of by a budget. A name is a path from the root, so
 // one graph holds both, and a step into a member is the guard.
 func aliasCycle(ctx *Ctx, root Val) *NilVal {
-	roots := cycleRootMaps(root)
-	starts := cyclePositions(cycleRootTerms(roots), nil, nil, nil)
-	if found := cycleIn(cycleGraphOf(roots, starts, nil), starts); nil != found {
+	starts := cyclePositions([]Val{root}, nil, nil, nil)
+	if found := cycleIn(cycleGraphOf(root, starts, nil), starts); nil != found {
 		n := makeNilErr(ctx, "path_cycle", found.ref, nil)
 		n.path = found.path
 		return n
@@ -98,23 +97,14 @@ func resultCycle(ctx *Ctx, res Val) {
 		}
 		return out
 	}
-	roots := cycleRootMaps(res)
-	starts := cyclePositions(cycleRootTerms(roots), nil, nil, open)
-	g := cycleGraphOf(roots, starts, open)
+	starts := cyclePositions([]Val{res}, nil, nil, open)
+	g := cycleGraphOf(res, starts, open)
 	if waits {
 		if found := cycleIn(g, starts); nil != found {
 			n := makeNilErr(ctx, "path_cycle", found.ref, nil)
 			n.path = found.path
 		}
 	}
-}
-
-func cycleRootTerms(roots []*MapVal) []Val {
-	terms := make([]Val, 0, len(roots))
-	for _, m := range roots {
-		terms = append(terms, m)
-	}
-	return terms
 }
 
 func cycleIn(g *cycleGraph, starts [][]string) *cycleFrame {
@@ -165,8 +155,8 @@ func cycleIn(g *cycleGraph, starts [][]string) *cycleFrame {
 // Each place's reads, the places that read each place, and the places
 // read beneath each one, so that a generator's check walks back from
 // what lies beneath its place instead of on from each of its sources.
-func cycleGraphOf(roots []*MapVal, starts [][]string, open cycleOpen) *cycleGraph {
-	g := &cycleGraph{roots, map[string][]cycleEdge{}, map[string][][]string{},
+func cycleGraphOf(root Val, starts [][]string, open cycleOpen) *cycleGraph {
+	g := &cycleGraph{root, map[string][]cycleEdge{}, map[string][][]string{},
 		map[string][][]string{}, map[string]map[string]bool{}, open}
 	for _, from := range starts {
 		for _, e := range g.read(from) {
@@ -186,7 +176,7 @@ func cycleGraphOf(roots []*MapVal, starts [][]string, open cycleOpen) *cycleGrap
 // A generator a result holds is no source here: which one the data takes is still to say (ruling 139).
 func (g *cycleGraph) edges(path []string) []cycleEdge {
 	out := append([]cycleEdge{}, g.read(path)...)
-	for _, term := range (&cycleWalk{roots: g.roots}).termsAt(path) {
+	for _, term := range (&cycleWalk{root: g.root}).termsAt(path) {
 		for _, source := range cycleSources(term, nil) {
 			for _, e := range cycleRefsOf(source, true, g.open) {
 				if g.beneathFrom(path, e.to) {
@@ -203,7 +193,7 @@ func (g *cycleGraph) read(path []string) []cycleEdge {
 	out, ok := g.reads[id]
 	if !ok {
 		out = []cycleEdge{}
-		w := &cycleWalk{roots: g.roots, open: g.open, seen: map[*RefVal]bool{}}
+		w := &cycleWalk{root: g.root, open: g.open, seen: map[*RefVal]bool{}}
 		terms := w.termsAt(path)
 		for _, term := range append(terms, w.passed...) {
 			out = append(out, cycleRefsOf(term, false, g.open)...)
@@ -270,20 +260,6 @@ func (g *cycleGraph) beneathFrom(at, from []string) bool {
 	return led[strings.Join(from, "\x00")]
 }
 
-func cycleRootMaps(v Val) []*MapVal {
-	switch n := v.(type) {
-	case *MapVal:
-		return []*MapVal{n}
-	case *ConjunctVal:
-		out := []*MapVal{}
-		for _, t := range n.peg {
-			out = append(out, cycleRootMaps(t)...)
-		}
-		return out
-	}
-	return nil
-}
-
 // The place a reference names, or none where it can't say statically:
 // a variable step, or a relative path whose place depends on where a
 // call or a template stands.
@@ -306,14 +282,14 @@ func cycleTarget(ref *RefVal, placed bool) ([]string, bool) {
 // A walk to a place. Once the tree settles, a step reads through a path to what it names, once each, and through a
 // `match` to its results, where what the `match` chooses by goes to `passed`.
 type cycleWalk struct {
-	roots  []*MapVal
+	root   Val
 	open   cycleOpen
 	seen   map[*RefVal]bool
 	passed []Val
 }
 
 func (w *cycleWalk) termsAt(path []string) []Val {
-	at := cycleRootTerms(w.roots)
+	at := []Val{w.root}
 	for _, step := range path {
 		next, spreads := []Val{}, []Val{}
 		for _, t := range at {
@@ -334,8 +310,8 @@ func (w *cycleWalk) termsAt(path []string) []Val {
 				}
 			}
 		}
-		// A spread that is a path or a name meets each member there is (ruling 146).
-		if 0 < len(next) {
+		// A spread that is a path or a name meets each member there is (ruling 146). A settled tree's members hold it.
+		if nil == w.open && 0 < len(next) {
 			next = append(next, spreads...)
 		}
 		at = next

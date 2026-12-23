@@ -5087,17 +5087,24 @@ until the phase that encodes it lands.
    result that names its own whole place is a cycle, as it is where the
    schema writes it on its own, though not yet by a relative path
    (decision 140). A path that steps through another path reads what
-   that one names. A generator's source opens a `match` the same way, but
-   a generator that a result holds isn't held to its own place until
-   ruling 139 is built (#1228). The rows from `wc0` on of
+   that one names. A template in a result meets its members once the data
+   takes the result (decision 124), so a cycle through one is the data's.
+   The walk starts at the document's root whatever it is, a list, a rider
+   or a `match` as well as a map, and so does the check before
+   evaluation. A generator's source opens a `match` the same way, but
+   a generator that a result holds isn't held to its own place, nor read
+   for the members it makes, until ruling 139 is built (#1228). The rows
+   from `wc0` on of
    `test/spec/def-path.tsv` hold it. The definition moves for one
    reading: a `match` with a pattern that is a path not read yet waits
-   for it, where it took its default (`selectRead`). Three kinds of cycle
+   for it, where it took its default (`selectRead`). Four kinds of cycle
    the engines refuse are still lost there, whose reading loses the path:
    one through a call over a `match` that waits, `{a: upper($.y)}` among
    the results (#1203); one through a result written as a path to a
-   member (#1206); and one through a pattern that is a path, where the
-   subject is settled (#1269).
+   member (#1206); one through a pattern that is a path, where the
+   subject is settled (#1269); and one through the results of a `match`
+   that reads its own place, which the definition leaves out of the
+   schema's own tree whole (#1183).
 
 143. **How the cycle checks read a `match` the schema settles.** Raised
    by #1232 while answering the review of ruling 134. Both engines check

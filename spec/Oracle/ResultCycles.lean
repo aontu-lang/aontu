@@ -34,8 +34,14 @@ a path leading elsewhere closes none, and a `match` with one waits for
 it, in a result or not. A generator whose source leads beneath its place
 through a result, or in a result of a `match` the source is, is a cycle,
 but not yet one a result holds; and a path that steps through another
-path reads what that one names. A `match` over a path is no checkable
-term, so these carry no theorem. -/
+path reads what that one names. A template in a result reads at its
+members once the data takes the result, so a cycle it closes is the
+data's, a path or a map; one the document writes, a path to a waiting
+`match` or to a member it supplies, reads there already. A document that
+is a list, a rider or a `match` holds the rule as a map does, before any
+`match` waits too: names that read each other, a member that reads
+itself, and a generator whose source leads beneath its place. A `match`
+over a path is no checkable term, so these carry no theorem. -/
 def resultCycleCases : List (Decls × Val × Data) :=
   let k2 (r d : Val) : Val := .select (p ["k"]) [(int 2, r)] (some d)
   let doc (x y : Val) : Val := m [("k", .integer), ("x", x), ("y", y)]
@@ -53,6 +59,16 @@ def resultCycleCases : List (Decls × Val × Data) :=
   let by1 (q r d : Val) : Val := .select (int 1) [(q, r)] (some d)
   let own (s : Val) : Val := .select s [(int 1, int 3)] (some (int 4))
   let c1 : Val := m [("c", int 1)]
+  let at0 (ks : List String) : Val := .path (.idx 0 :: ks.map .key)
+  let on0 (r d : Val) : Val := .select (at0 ["k"]) [(int 2, r)] (some d)
+  let l0 (x y : Val) : Val := lst [m [("k", .integer), ("x", x), ("y", y)]]
+  let y0 : Val := ma (at0 ["y"])
+  let xa0 : Val := at0 ["x", "a"]
+  let qb : Val := p ["x", "q", "b"]
+  let q (t : Val) : Val := ms [("q", m [])] t
+  let b1 : Val := m [("b", int 1)]
+  let qb1 : Val := m [("q", b1)]
+  let w : String × Val := ("w", m [("b", y)])
   [([], doc (k2 ya a1) xa, dm []),
     ([], doc (k2 ya (m [("b", int 1)])) xa, dm [("k", j 1)]),
     ([], doc (k2 ya a1) xa, dm [("k", j 1)]),
@@ -169,7 +185,41 @@ def resultCycleCases : List (Decls × Val × Data) :=
         ("q", m [("w", int 3)])], dm [("k", j 2), ("j", j 3), ("y", j 4)]),
     ([], m [("q", int 1), ("x", ma (by1 (p ["q"]) (int 4) (int 1))), ("y", xa)], dm [("y", j 4)]),
     ([], m [("q", int 1), ("x", ma (by1 (p ["q"]) (int 4) (int 1))), ("y", xa)], dm [("y", j 1)]),
-    ([], m [("q", int 1), ("x", by1 (p ["q"]) a1 (ma (int 2))), ("y", xa)], dm [("y", j 1)])]
+    ([], m [("q", int 1), ("x", by1 (p ["q"]) a1 (ma (int 2))), ("y", xa)], dm [("y", j 1)]),
+    ([], doc (k2 (q (m [("b", y)])) qb1) qb, dm [("k", j 1)]),
+    ([], doc (k2 (q (m [("b", y)])) qb1) qb, dm [("k", j 2)]),
+    ([], m [("k", .integer), w, ("x", k2 (q (p ["w"])) qb1), ("y", qb)], dm [("k", j 1)]),
+    ([], m [("k", .integer), w, ("x", k2 (.list [m []] (some (p ["w"])) false) (lst [b1])),
+        ("y", .path [.key "x", .idx 0, .key "b"])], dm [("k", j 1)]),
+    ([], m [("k", .integer), ("w", y), ("x", k2 (q (p ["w"])) (m [("q", int 1)])), ("y", p ["x", "q"])],
+      dm [("k", j 1)]),
+    ([], m [("k", .integer), ("w", k2 (m [("b", y)]) b1), ("x", q (p ["w"])), ("y", qb)], dm [("k", j 1)]),
+    ([], m [("k", .integer), ("w", k2 (m [("t", m [("b", y)])]) (m [("t", b1)])), ("x", q (p ["w", "t"])), ("y", qb)],
+      dm [("k", j 1)]),
+    ([], m [("k", .integer), ("x", q (k2 (m [("b", y)]) b1)), ("y", qb)], dm [("k", j 1)]),
+    ([], m [("k", .integer),
+        ("x", k2 (.map [("c", false, m [])] (some (m [("b", .select (p ["q", "y"]) [(int 3, int 2)] none)])) false)
+          (m [("c", m [])])), ("q", m [("y", p ["x", "c", "b"])])],
+      dm [("k", j 2), ("q", dm [("y", j 1)])]),
+    ([], l0 (on0 y0 a1) xa0, jl [dm [("k", j 1)]]),
+    ([], l0 (on0 y0 a1) xa0, jl [dm [("k", j 2)]]),
+    ([], l0 (on0 y0 a1) xa0, jl [dm []]),
+    ([], l0 (on0 a1 y0) xa0, jl [dm [("k", j 2)]]),
+    ([], lst [.select (.path [.idx 1]) [(int 2, ma (.path [.idx 2]))] (some a1), .integer, .path [.idx 0, .key "a"]],
+      jl [dm [], j 1]),
+    ([], .meet (lst [m [("k", .integer), ("y", xa0)]]) (lst [m [("x", on0 y0 a1)]]), jl [dm [("k", j 1)]]),
+    ([], lst [m [("x", on2 y0 a1), ("y", xa0)]], jl [dm []]),
+    ([], l0 (on0 (ma (m [("b", at0 ["y"])])) (ma (m [("b", int 1)]))) xa0, jl [dm [("k", j 1)]]),
+    ([], .ride .deprecate (doc (k2 ya a1) xa) [], dm [("k", j 1)]),
+    ([], hide (doc (k2 ya a1) xa), dm [("k", j 1)]),
+    ([], on1 (doc (k2 ya a1) xa) a1, dm [("k", j 1)]),
+    ([], .select .integer [(int 2, m [("a", y), ("y", p ["a"])])] (some a1), dm []),
+    ([], lst [.path [.idx 1], .path [.idx 0]], jl [j 1, j 1]),
+    ([], lst [m [("x", y0), ("y", xa0)]], jl [dm []]),
+    ([], lst [m [("a", at0 ["a"])]], jl [dm []]),
+    ([], lst [m [("a", c .pack [at0 ["a", "b"], v1])]], jl [dm []]),
+    ([], lst [c .pack [at0 ["a"], v1]], jl [dm []]),
+    ([], .ride .deprecate (m [("x", y), ("y", p ["x"])]) [], dm [])]
 
 def resultCycleRows : IO Unit := do
   IO.println "# A cycle any result of a `match` the data decides closes is the schema's"

@@ -19,9 +19,8 @@ const DONE = 2;
 // one graph holds both, and a step into a member is the guard.
 function aliasCycle(ctx, root) {
     const starts = [];
-    const roots = rootMaps(root);
-    positions(roots, [], starts);
-    const found = cycleIn(graph(roots, starts), starts);
+    positions([root], [], starts);
+    const found = cycleIn(graph(root, starts), starts);
     if (undefined !== found) {
         const nil = (0, err_1.makeNilErr)(ctx, 'path_cycle', found.ref);
         nil.path = found.path;
@@ -51,9 +50,8 @@ function resultCycle(ctx, res) {
         return out;
     };
     const starts = [];
-    const roots = rootMaps(res);
-    positions(roots, [], starts, open);
-    const g = graph(roots, starts, open);
+    positions([res], [], starts, open);
+    const g = graph(res, starts, open);
     const found = waits ? cycleIn(g, starts) : undefined;
     if (undefined !== found) {
         (0, err_1.makeNilErr)(ctx, 'path_cycle', found.ref).path = found.path;
@@ -61,8 +59,7 @@ function resultCycle(ctx, res) {
 }
 function cycleIn(g, starts) {
     const state = new Map();
-    // The search keeps its own stack: a chain of names can run deeper
-    // than the host's.
+    // The search keeps its own stack: a chain of names can run deeper than the host's.
     const stack = [];
     const enter = (path) => {
         const id = path.join('\u0000');
@@ -100,8 +97,8 @@ function cycleIn(g, starts) {
 // Each place's reads, the places that read each place, and the places
 // read beneath each one, so that a generator's check walks back from
 // what lies beneath its place instead of on from each of its sources.
-function graph(roots, starts, open) {
-    const g = { roots, reads: new Map(), readers: new Map(), beneath: new Map(), led: new Map(), open };
+function graph(root, starts, open) {
+    const g = { root, reads: new Map(), readers: new Map(), beneath: new Map(), led: new Map(), open };
     for (const from of starts) {
         for (const [, to] of reads(g, from)) {
             const id = to.join('\u0000');
@@ -127,7 +124,7 @@ function add(map, id, path) {
 // A generator a result holds is no source here: which one the data takes is still to say (ruling 139).
 function edges(g, path) {
     const out = [...reads(g, path)];
-    for (const term of termsAt(g.roots, path)) {
+    for (const term of termsAt(g.root, path)) {
         for (const source of sources(term, [])) {
             for (const [ref, to] of refsOf(source, true, g.open)) {
                 if (beneathFrom(g, path, to)) {
@@ -143,7 +140,7 @@ function reads(g, path) {
     let out = g.reads.get(id);
     if (undefined === out) {
         const passed = [];
-        out = termsAt(g.roots, path, g.open, passed).concat(passed).flatMap((v) => refsOf(v, false, g.open));
+        out = termsAt(g.root, path, g.open, passed).concat(passed).flatMap((v) => refsOf(v, false, g.open));
         g.reads.set(id, out);
     }
     return out;
@@ -198,26 +195,22 @@ function beneathFrom(g, at, from) {
     }
     return led.has(from.join('\u0000'));
 }
-function rootMaps(v) {
-    return true === v?.isMap ? [v] :
-        true === v?.isConjunct && Array.isArray(v.peg) ? v.peg.flatMap(rootMaps) : [];
-}
 // The place a reference names, or none where a call or a template's place decides it.
 function target(ref, from) {
     return true !== ref.absolute && null === from ? undefined : ref.plainRefPath(from);
 }
 // The terms at a place. Once the tree settles, a step reads through a path to what it names, once each, and through a
 // `match` to its results, where what the `match` chooses by goes to `passed`.
-function termsAt(roots, path, open, passed, seen = new Set()) {
+function termsAt(root, path, open, passed, seen = new Set()) {
     const bags = (v) => unwrap(v, open, passed).flatMap((u) => {
         if (undefined === open || true !== u.isRef || seen.has(u)) {
             return [u];
         }
         seen.add(u);
         const to = target(u, undefined);
-        return undefined === to ? [] : termsAt(roots, to, open, passed, seen).flatMap(bags);
+        return undefined === to ? [] : termsAt(root, to, open, passed, seen).flatMap(bags);
     });
-    let at = roots;
+    let at = [root];
     for (const step of path) {
         const next = [];
         const terms = at.flatMap(bags);
@@ -229,8 +222,8 @@ function termsAt(roots, path, open, passed, seen = new Set()) {
                 next.push(v.peg[+step]);
             }
         }
-        // A spread that is a path or a name meets each member there is (ruling 146).
-        if (0 < next.length) {
+        // A spread that is a path or a name meets each member there is (ruling 146). A settled tree's members hold it.
+        if (undefined === open && 0 < next.length) {
             next.push(...terms.filter((v) => true === v.spread?.cj?.isRef).map((v) => v.spread.cj));
         }
         at = next;
