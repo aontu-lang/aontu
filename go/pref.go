@@ -197,6 +197,13 @@ func strayRef(v Val, which func(*RefVal) bool) *RefVal {
 	return nil
 }
 
+// An argument that reads where its instances land, not where the call stands: a generator's template, an emit's table
+// at its node, a link's terms.
+func landsElsewhere(v Val, i int) bool {
+	f, ok := v.(*FuncVal)
+	return ok && ("relate" == f.name || (0 < i && slices.Contains([]string{"each", "pack", "emit", "filter"}, f.name)))
+}
+
 // The paths of a term nothing evaluates that still have to name something: none at the top of maybe(), a rider's
 // value there but no default's, none in a filter's condition, and no relative one in a generator's or a link's template.
 func strictRefs(v Val, found func(*RefVal), top, tmpl bool, waits func(*FuncVal, bool)) {
@@ -245,14 +252,12 @@ func strictRefs(v Val, found func(*RefVal), top, tmpl bool, waits func(*FuncVal,
 			waits(n, tmpl)
 			return
 		}
-		// An emit's table reads its node, as a generator's template reads its member.
-		gen := "each" == n.name || "pack" == n.name || "emit" == n.name
 		for i, kid := range n.peg {
 			// path() takes the spelling of a path handed to it, and reads nothing there.
 			if _, spelt := kid.(*RefVal); spelt && "path" == n.name {
 				continue
 			}
-			strictRefs(kid, found, false, tmpl || (gen && 0 < i) || "relate" == n.name, waits)
+			strictRefs(kid, found, false, tmpl || landsElsewhere(n, i), waits)
 		}
 	case *ConstraintVal:
 		if nil != n.pending {

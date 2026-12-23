@@ -2992,7 +2992,9 @@ def callPats : List (Val × Val) → Bool
 
 /-- A selection whose scrutinee outputs `x`, as it reads. One whose
 arms compute with a key no position places yet stays as written, to be
-read where it lands. One whose patterns hold a call stays as written
+read where it lands, and so does one with a pattern that is a path not
+read yet (`Val.pending`), since which arm it takes is still to say. One
+whose patterns hold a call stays as written
 where a pattern doesn't stand, an error, or where none waits, and is
 the term that waits where one does (`Val.stalls`), whichever arm the
 value would take, as both ports stage every pattern before they select
@@ -3000,7 +3002,7 @@ value would take, as both ports stage every pattern before they select
 holds read where the selection stood. -/
 def selectRead (ds : Decls) (here : Option (List Step)) (x : Data) (s : Val)
     (arms : List (Val × Val)) (d : Option Val) : Val :=
-  if here.isNone && keyPairs arms then .select s arms d
+  if here.isNone && keyPairs arms || pendingItems ds (arms.map (·.1)) then .select s arms d
   else if callPats arms then
     if illPats arms || !stallsItems (arms.map (·.1)) then .select s arms d
     else Val.waiting.rideMoves s.moves

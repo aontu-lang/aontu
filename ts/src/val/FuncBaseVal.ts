@@ -74,6 +74,15 @@ function sameMembers(a: any, b: any, ctx: AontuContext, admit: boolean = false):
 
 // `whole` takes the meet with the members that failed in it, where only the meet itself has to stand.
 function trialUnify(ctx: AontuContext, a: Val, b: Val, whole?: boolean): Val | undefined {
+  return inTrial(ctx, (err: any[]) => {
+    const out = unite(ctx, a, b, 'trial')
+    return (true !== whole && 0 < err.length) || out.isNil ? undefined : out
+  })
+}
+
+
+// The errors a trial makes, and the paths it leaves untaken, are its own.
+function inTrial<T>(ctx: AontuContext, trial: (err: any[]) => T): T {
   const savedErr = ctx.err
   const savedTrial = ctx._trialMode
   // Restored by deletion where they were inherited: contexts are cached per (parent, key), and a property
@@ -88,9 +97,8 @@ function trialUnify(ctx: AontuContext, a: Val, b: Val, whole?: boolean): Val | u
   const savedUntaken = (ctx as any).untaken
   ; (ctx as any).untaken = undefined
 
-  let out: Val
   try {
-    out = unite(ctx, a, b, 'trial')
+    return trial(trialErr)
   }
   finally {
     if (ownErr) {
@@ -112,8 +120,6 @@ function trialUnify(ctx: AontuContext, a: Val, b: Val, whole?: boolean): Val | u
       delete (ctx as any).untaken
     }
   }
-
-  return (true !== whole && 0 < trialErr.length) || out.isNil ? undefined : out
 }
 
 
@@ -483,11 +489,12 @@ class FuncBaseVal extends FeatureVal {
   }
 
 
-} /* node:coverage ignore next 9 */
+} /* node:coverage ignore next 10 */
 
 
 export {
   trialUnify,
+  inTrial,
   sameMembers,
   feeding,
   FuncBaseVal,

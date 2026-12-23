@@ -57,6 +57,13 @@ function strayRef(v: Val, which: (ref: any, at: any[]) => boolean, at?: any[]): 
 }
 
 
+// An argument that reads where its instances land, not where the call stands: a generator's template, a link's terms.
+function landsElsewhere(n: any, i: number): boolean {
+  return true === n.isRelateFunc ||
+    (0 < i && (true === n.isEachFunc || true === n.isPackFunc || true === n.isEmitFunc || true === n.isFilterFunc))
+}
+
+
 // The paths of a term nothing evaluates that still have to name something: none at the top of maybe(), a rider's value
 // there but no default's, none in a filter's condition, and no relative one in a generator's, emit's or link's template.
 function strictRefs(v: Val, found: (ref: any, at: any[]) => void, base?: [number, any[]], top?: boolean,
@@ -82,12 +89,11 @@ function strictRefs(v: Val, found: (ref: any, at: any[]) => void, base?: [number
     waits(n, tmpl)
   }
   else if (true === n.isBag || true === n.isOp || true === n.isFunc) {
-    const gen = true === n.isEachFunc || true === n.isPackFunc || true === n.isEmitFunc
     // path() takes the spelling of a path handed to it, and reads nothing there.
     const read = ([, kid]: [string, any]): boolean => true !== n.isPathFunc || true !== kid.isRef
     // A declaration stands at no place, so no match in it waits there.
     Object.entries(n.peg).filter(read).forEach(([k, kid]: [string, any], i: number) =>
-      strictRefs(kid, found, base, false, tmpl || (gen && 0 < i) || true === n.isRelateFunc,
+      strictRefs(kid, found, base, false, tmpl || landsElsewhere(n, i),
         true === n.aliasKeys?.includes(k) ? undefined : waits))
     if (true === n.spread?.cj?.isRef) {
       strictRefs(n.spread.cj, found, base, false, tmpl, waits)
@@ -144,8 +150,7 @@ function placed(v: Val, ctx: AontuContext, path: string[] = ctx.path): Val {
 
 
 function madeResults(ctx: AontuContext, n: any): Val[] {
-  return n.peg.filter((_: Val, i: number) => 0 < i && (0 === i % 2 || (n.hasDefault() && i === n.peg.length - 1)))
-    .map((result: Val) => trialUnify(ctx.clone({ path: n.path }), placed(result, ctx, n.path), top(), true))
+  return n.results(ctx).map((result: Val) => trialUnify(ctx.clone({ path: n.path }), result, top(), true))
     .filter((result: Val | undefined) => undefined !== result)
 }
 
@@ -397,8 +402,6 @@ class PrefVal extends FeatureVal {
   }
 
 
-  // PrefVal unify always returns a PrefVal
-  // PrefVals can only be removed by becoming Nil in a Disjunct
   unify(peer: Val, ctx: AontuContext): Val {
     peer = peer ?? top()
 
@@ -441,7 +444,6 @@ class PrefVal extends FeatureVal {
         why += 'same'
       }
 
-      // Avoid MAXCYCLE errors
       else if (this.peg.id === peer.peg.id) {
         out = this.overMet(peer, this, ctx)
         why += 'same-peg'
@@ -503,10 +505,7 @@ class PrefVal extends FeatureVal {
         return out
       }
 
-      // The override arm is trialled too: its failure is not the
-      // answer, it is half of the reason the answer is `empty`, and a
-      // recorded `no_scalar_unify` would be the code the reader sees
-      // however the refusal is relabelled afterwards.
+      // The override arm is trialled too, so that a failure of its own is not the code a reader sees.
       const over = trialUnify(ctx, this.parentArm(ctx), peer)
 
       out = undefined !== over ? over
@@ -514,9 +513,6 @@ class PrefVal extends FeatureVal {
         // that is its failure, not the default's.
         : peer.isNil ? peer
           : makeNilErr(ctx, 'empty', this, peer, 'unify')
-
-
-      // }
     }
     else {
       why += 'none'
@@ -592,7 +588,7 @@ function prefText(v: any, text: (peg: Val) => string, lent = false): string {
   const inner = true === peg.isPref && '' === riderText('', peg) &&
     !peg.mark.type && !peg.mark.hide ? prefText(peg, text, narrowed) : text(peg)
   return '*' + grouped(inner, narrowed ? '|+' : '&|+')
-} /* node:coverage ignore next 13 */
+} /* node:coverage ignore next 14 */
 
 
 export {
@@ -602,6 +598,7 @@ export {
   strayIn,
   strictRefs,
   strictStray,
+  landsElsewhere,
   namesNothing,
   awaitedAt,
   placed,

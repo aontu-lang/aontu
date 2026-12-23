@@ -34,6 +34,10 @@ path-segment	gen	hello:{r:1} r:2 out:$bar.r	{"hello":{"r":1},"out":1,"r":2}
 var-path-seg-exact-int	canon	a:{"1152921504606846976":7}\nb:$.a.$big	{"a":{"1152921504606846976":7},"b":7}
 var-path-seg-exact-int-not-rounded	err	a:{"1152921504606847000":7}\nb:$.a.$big	Cannot resolve value
 
+# A step that is a variable, read through while a `match` waits for data.
+var-path-seg-through-a-waiting-match	errc	k: integer\nz: match($.k, 1, {hello: {b: 1}}, {hello: {b: 2}})\nx: {a: $.z.$bar}\ny: $.x.a.b	mapval_no_gen
+var-path-seg-through-a-match-that-is-made	gen	k: 1\nz: match($.k, 1, {hello: {b: 1}}, {hello: {b: 2}})\nx: {a: $.z.$bar}\ny: $.x.a.b	{"k":1,"x":{"a":{"b":1}},"y":1,"z":{"hello":{"b":1}}}
+
 # A null binding has no text, so it names no step (Go and the definition).
 var-path-seg-null-names-no-step	errc	q: {"null": 3}\nx: $.q.$nul	no_path
 

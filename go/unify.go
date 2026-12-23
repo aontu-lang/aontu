@@ -729,6 +729,7 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 	// one that waits on a match the schema leaves to the data, or stands in it (ruling 124), or on a `+` (ruling 147).
 	if nil != ctx.untaken && DONE != res.Dc() {
 		heldToMatch(ctx, res)
+		resultCycle(ctx, res)
 	}
 	held := make([]string, 0, len(ctx.untaken))
 	for k := range ctx.untaken {

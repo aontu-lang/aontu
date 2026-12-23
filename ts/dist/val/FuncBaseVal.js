@@ -3,6 +3,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.WRAPPERS = exports.FuncBaseVal = void 0;
 exports.trialUnify = trialUnify;
+exports.inTrial = inTrial;
 exports.sameMembers = sameMembers;
 exports.feeding = feeding;
 const type_1 = require("../type");
@@ -50,6 +51,13 @@ function sameMembers(a, b, ctx, admit = false) {
 }
 // `whole` takes the meet with the members that failed in it, where only the meet itself has to stand.
 function trialUnify(ctx, a, b, whole) {
+    return inTrial(ctx, (err) => {
+        const out = (0, unify_1.unite)(ctx, a, b, 'trial');
+        return (true !== whole && 0 < err.length) || out.isNil ? undefined : out;
+    });
+}
+// The errors a trial makes, and the paths it leaves untaken, are its own.
+function inTrial(ctx, trial) {
     const savedErr = ctx.err;
     const savedTrial = ctx._trialMode;
     // Restored by deletion where they were inherited: contexts are cached per (parent, key), and a property
@@ -62,9 +70,8 @@ function trialUnify(ctx, a, b, whole) {
     const ownUntaken = Object.prototype.hasOwnProperty.call(ctx, 'untaken');
     const savedUntaken = ctx.untaken;
     ctx.untaken = undefined;
-    let out;
     try {
-        out = (0, unify_1.unite)(ctx, a, b, 'trial');
+        return trial(trialErr);
     }
     finally {
         if (ownErr) {
@@ -87,7 +94,6 @@ function trialUnify(ctx, a, b, whole) {
             delete ctx.untaken;
         }
     }
-    return (true !== whole && 0 < trialErr.length) || out.isNil ? undefined : out;
 }
 const WRAPPERS = new Set(['meta', 'deprecate', 'ident', 'type', 'hide', 'close', 'open']);
 exports.WRAPPERS = WRAPPERS;
@@ -360,6 +366,6 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
     deferResolve(_ctx, _args) {
         return false;
     }
-} /* node:coverage ignore next 9 */
+} /* node:coverage ignore next 10 */
 exports.FuncBaseVal = FuncBaseVal;
 //# sourceMappingURL=FuncBaseVal.js.map

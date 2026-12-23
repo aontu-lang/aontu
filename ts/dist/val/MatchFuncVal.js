@@ -71,9 +71,7 @@ function heldToMatch(ctx, res) {
             (0, Val_1.noteUntaken)(untaken, ref, at);
         }
     }, undefined, false, false, (match, tmpl) => {
-        const last = match.peg.length - (match.hasDefault() ? 1 : 0);
-        const own = (arg, i) => (0 === i || (1 === i % 2 && i < last)) && (0, ConstraintVal_1.readsPlace)(arg, match.path);
-        if (!match.peg.some(own)) {
+        if (!match.readsOwn()) {
             (0, PrefVal_1.strictRefs)((0, PrefVal_1.placed)(match, ctx, match.path), (ref, at) => (0, Val_1.noteUntaken)(untaken, ref, at), undefined, false, tmpl);
         }
     });
@@ -96,12 +94,37 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
     hasDefault() {
         return 0 === this.peg.length % 2;
     }
+    // What the match chooses by, its scrutinee and each pattern.
+    choice() {
+        return this.peg.filter((_, i) => 0 === i || (1 === i % 2 && !this.defaultAt(i)));
+    }
+    readsOwn() {
+        return this.choice().some((arg) => (0, ConstraintVal_1.readsPlace)(arg, this.path));
+    }
+    // The results the data could take, each read where the match stands.
+    results(ctx) {
+        return this.peg.filter((_, i) => 0 < i && (0 === i % 2 || this.defaultAt(i)))
+            .map((result) => (0, PrefVal_1.placed)(result, ctx, this.path));
+    }
+    defaultAt(i) {
+        return this.hasDefault() && i === this.peg.length - 1;
+    }
     unify(peer, ctx) {
-        // The scrutinee and the PATTERNS are driven; the results are not
-        // (see the header), and the odd positions one at a time. A path to
-        // the match's own place reads the peer held there; a scrutinee waits,
-        // read again, until it generates a value or no data could change the
-        // arm it takes (ruling 87).
+        return this.drive(peer, ctx) && ctx.settle ? super.unify(peer, ctx) : this.residuate(peer, ctx);
+    }
+    // The result as written that the schema settles a copy on, a nil where it takes none, or none while the data
+    // could still choose (ruling 142).
+    settledOn(ctx) {
+        const at = ctx.clone({ path: this.path });
+        const copy = (0, PrefVal_1.placed)(this, at, this.path);
+        return (0, FuncBaseVal_1.inTrial)(at, () => copy.drive((0, top_1.top)(), at) ? copy.resolve(at, copy.peg) : undefined);
+    }
+    // The scrutinee and the PATTERNS are driven; the results are not
+    // (see the header), and the odd positions one at a time. A path to
+    // the match's own place reads the peer held there; a scrutinee waits,
+    // read again, until it generates a value or no data could change the
+    // arm it takes (ruling 87).
+    drive(peer, ctx) {
         const beside = ctx._besideAt?.get(this.path.join('\u0000'));
         const at = peer.isTop ? beside?.[0] : peer;
         const held = undefined === at ? ctx : ctx.holdArm(this.path, at, beside?.[1], true);
@@ -123,10 +146,7 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
             this.peg[0] = scrut ?? this.peg[0];
             ready = false;
         }
-        if (!ready || !ctx.settle) {
-            return this.residuate(peer, ctx);
-        }
-        return super.unify(peer, ctx);
+        return ready;
     }
     // The first arm the scrutinee shares a value with is taken where every value it admits satisfies the pattern.
     certain(ctx) {
