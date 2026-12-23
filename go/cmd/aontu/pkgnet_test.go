@@ -200,6 +200,15 @@ func TestPackageVerbsRoundTrip(t *testing.T) {
 
 	// The frozen report; then the mismatch a kept manifest reports once
 	// the tree it describes has been edited.
+	lock := filepath.Join(app, "aontu_meta", "pkg-lock.aontu")
+	pinned := readAt(t, lock)
+	writeAt(t, lock, "lock: {}\n")
+	out, _, code = c.run("sync", "--frozen", app)
+	if 1 != code {
+		t.Fatal(out)
+	}
+	wantMatch(t, out, `^verdict: frozen\n(?:.*\n)*lockfile would change: corp.example/service: unlocked\n`)
+	writeAt(t, lock, pinned)
 	vendored := filepath.Join(app, "aontu_meta", "vendor", "corp.example", "service")
 	writeAt(t, filepath.Join(vendored, "main.aontu"), "name: string\n")
 	out, _, code = c.run("sync", "--frozen", app)

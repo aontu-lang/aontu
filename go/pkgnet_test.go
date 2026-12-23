@@ -398,6 +398,14 @@ func TestPkgSyncFrozenRefusesAChangingLock(t *testing.T) {
 	if "frozen" != dropped.Verdict || !contains(dropped.Changes, "corp.example/common: dropped") {
 		t.Fatalf("frozen drop: %+v", dropped)
 	}
+
+	// A held package that no lock names is a change too.
+	if err := os.Remove(filepath.Join(app, metaDir, lockFile)); nil != err {
+		t.Fatal(err)
+	}
+	if r := w.sync(app, true); "frozen" != r.Verdict || !contains(r.Changes, "corp.example/service: unlocked") {
+		t.Fatalf("frozen unlocked: %+v", r)
+	}
 }
 
 func TestPkgSyncReplacesAVendorTreeAtAnotherVersion(t *testing.T) {
@@ -1425,8 +1433,8 @@ func TestPkgPublishGatesAndRefusals(t *testing.T) {
 	if 0 != DefaultHTTP().Get("http://127.0.0.1:1/x").Status {
 		t.Fatal("a dead port answers")
 	}
-	if 0 != DefaultHTTP().Post(":bad url", PublishParts{}, "").Status {
-		t.Fatal("a bad url posts")
+	if 0 != DefaultHTTP().Get(":bad url").Status || 0 != DefaultHTTP().Post(":bad url", PublishParts{}, "").Status {
+		t.Fatal("a bad url answers")
 	}
 }
 
@@ -1847,6 +1855,7 @@ func TestAStalledRequestIsNoAnswerAndAPublishFollowsNoRedirect(t *testing.T) {
 	}))
 	defer mute.Close()
 	halt := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+		_, _ = io.Copy(io.Discard, req.Body)
 		rw.WriteHeader(200)
 		_, _ = rw.Write([]byte("partial"))
 		rw.(http.Flusher).Flush()
@@ -1885,6 +1894,9 @@ func TestAStalledRequestIsNoAnswerAndAPublishFollowsNoRedirect(t *testing.T) {
 	}
 	if r := client.Post(mute.URL+"/v1/publish", PublishParts{}, "tok"); 0 != r.Status {
 		t.Fatalf("mute publish: %d", r.Status)
+	}
+	if r := client.Post(halt.URL+"/v1/publish", PublishParts{}, "tok"); 0 != r.Status {
+		t.Fatalf("halt publish: %d", r.Status)
 	}
 	if r := client.Post(moved.URL+"/v1/publish", PublishParts{}, "tok"); 307 != r.Status || 0 != len(reached) {
 		t.Fatalf("redirect: %d %v", r.Status, reached)

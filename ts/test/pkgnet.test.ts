@@ -320,6 +320,12 @@ describe('pkg-net', () => {
     const dropped = await run(w, http, 'sync', ['--frozen', app])
     Assert.equal(dropped.code, 1)
     Assert.match(dropped.out, /lockfile would change: corp.example\/common: dropped/)
+
+    // A held package that no lock names is a change too.
+    Fs.unlinkSync(Path.join(app, 'aontu_meta', 'pkg-lock.aontu'))
+    const unlocked = await run(w, http, 'sync', ['--frozen', app])
+    Assert.equal(unlocked.code, 1)
+    Assert.match(unlocked.out, /lockfile would change: corp.example\/service: unlocked/)
   })
 
 
@@ -1805,6 +1811,9 @@ describe('pkg-net', () => {
       Assert.equal(got.status, 200)
       Assert.equal(Buffer.from(got.body).toString(), 'xxxxxxxx')
       Assert.equal((await defaultHttp().post(mute.url + '/v1/publish', parts, 'tok')).status, 0)
+      Assert.equal((await defaultHttp().post(halt.url + '/v1/publish', parts, 'tok')).status, 0)
+      Assert.equal((await defaultHttp().get(':bad url')).status, 0)
+      Assert.equal((await defaultHttp().post(':bad url', parts, '')).status, 0)
       Assert.equal((await defaultHttp().post(moved.url + '/v1/publish', parts, 'tok')).status, 307)
       Assert.deepEqual(reached, [])
     }

@@ -1595,20 +1595,17 @@ function defaultHttp() {
         get: async (url) => {
             const quiet = new AbortController();
             const stall = setTimeout(() => quiet.abort(), exports.REQUEST_LIMITS.stallMs);
-            try {
+            const read = async () => {
                 const r = await fetch(url, { redirect: 'manual', signal: quiet.signal });
                 stall.refresh();
                 return {
                     status: r.status,
                     body: await readBounded(r, pkg_1.ARCHIVE_LIMITS.bytes, () => stall.refresh()),
                 };
-            }
-            catch {
-                return { status: 0, body: new Uint8Array() };
-            }
-            finally {
-                clearTimeout(stall);
-            }
+            };
+            return read()
+                .catch(() => ({ status: 0, body: new Uint8Array() }))
+                .finally(() => clearTimeout(stall));
         },
         post: async (url, parts, token) => {
             const form = new FormData();
