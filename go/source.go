@@ -68,6 +68,7 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 				res.Src = toValidSource(src)
 				res.Found = true
 				recordDep(sink, key, "mem")
+				recordText(sink, key, res.Src)
 				recordLoad(ctx, sink, res)
 				return res
 			}
@@ -126,6 +127,7 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 		res.Src = out.Src
 		res.Found = true
 		recordDep(sink, out.Full, "mod")
+		recordText(sink, out.Full, out.Src)
 		recordLoad(ctx, sink, res)
 		return res
 	}

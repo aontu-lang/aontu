@@ -714,6 +714,15 @@ func TestTrustDepsNamesTheMemCapability(t *testing.T) {
 	}
 }
 
+// Twin: ts/test/trust.test.ts a-problem-in-a-mem-file-is-framed-there.
+func TestTrustAProblemInAMemFileIsFramedThere(t *testing.T) {
+	a := New()
+	a.Trust = &TrustOptions{IncludeMem: map[string]string{"/v/x.aontu": "k: 1\nm: number"}}
+	if _, err := a.Generate(`a: @"/v/x.aontu"`); nil == err || !strings.Contains(err.Error(), "/v/x.aontu:2:4\n") {
+		t.Fatalf("framed elsewhere: %v", err)
+	}
+}
+
 func TestTrustPassesBudgetExhaustsLoudly(t *testing.T) {
 	chain := "a1:$.a2 a2:$.a3 a3:$.a4 a4:1"
 	code := trustCode(t,

@@ -518,6 +518,19 @@ describe('trust-manifest', () => {
 })
 
 
+describe('trust-mem', () => {
+
+  // Twin: TestTrustAProblemInAMemFileIsFramedThere in go/trust_test.go.
+  test('a-problem-in-a-mem-file-is-framed-there', () => {
+    const a = new Aontu({
+      trust: { include: { mem: { '/v/x.aontu': 'k: 1\nm: number' } } },
+    })
+    Assert.throws(() => a.generate('a: @"/v/x.aontu"'),
+      (err: any) => err.message.includes('/v/x.aontu:2:4\n'))
+  })
+})
+
+
 describe('trust-budget', () => {
 
   test('passes-budget-exhausts-loudly', () => {

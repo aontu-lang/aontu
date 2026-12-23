@@ -453,6 +453,15 @@ function firstCode(fn) {
         Assert.deepEqual(v.deps, [{ path: '/v/x.aontu', capability: 'mem' }]);
     });
 });
+(0, node_test_1.describe)('trust-mem', () => {
+    // Twin: TestTrustAProblemInAMemFileIsFramedThere in go/trust_test.go.
+    (0, node_test_1.test)('a-problem-in-a-mem-file-is-framed-there', () => {
+        const a = new aontu_1.Aontu({
+            trust: { include: { mem: { '/v/x.aontu': 'k: 1\nm: number' } } },
+        });
+        Assert.throws(() => a.generate('a: @"/v/x.aontu"'), (err) => err.message.includes('/v/x.aontu:2:4\n'));
+    });
+});
 (0, node_test_1.describe)('trust-budget', () => {
     (0, node_test_1.test)('passes-budget-exhausts-loudly', () => {
         const chain = 'a1:$.a2 a2:$.a3 a3:$.a4 a4:1';
