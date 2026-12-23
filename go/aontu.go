@@ -25,6 +25,7 @@ type TrustOptions struct {
 	IncludeMem  map[string]string // a virtual file set only
 	IncludeRoot string            // real files, realpath-confined below this root
 	Budget      TrustBudget
+	Unpinned    bool // local mode: an import no lock entry or hash pins loads
 }
 
 type IncludeDep struct {
@@ -53,7 +54,11 @@ type Aontu struct {
 	TrustWarn     func(kind, path string)
 	TrustWarnRoot string
 
-	TextExt []string
+	TextExt  []string
+	BytesExt []string
+
+	// packageFile reads a package file for its lists, by the table alone.
+	packageFile bool
 
 	ExactNumbers bool
 
@@ -61,6 +66,9 @@ type Aontu struct {
 	ReadByExtension bool
 
 	entry string
+
+	// The includes the last parse read, for a refusal inside a file one loaded.
+	loads []includeLoad
 
 	// HostVars binds $name where an evaluation is given no vars: --var.
 	HostVars map[string]HostVar
@@ -136,6 +144,7 @@ func (a *Aontu) parseEntry(src string) (Val, error) {
 	v, err := parseWithTrust(src, a.base, a.File, format, sink, a.ExactNumbers, depth)
 	a.IncludeDeps = manifestOf(*sink.deps)
 	a.IncludeText = sink.texts
+	a.loads = sink.loads
 	return v, err
 }
 
@@ -152,9 +161,12 @@ func (a *Aontu) newTrustSink() *trustSink {
 		deps: &deps, texts: map[string]string{},
 		warn: a.TrustWarn, warnRoot: a.TrustWarnRoot,
 		modDepth: a.modDepth, modCache: a.modCacheDir(),
-		textExt: a.TextExt,
+		textExt: a.TextExt, bytesExt: a.BytesExt, packageFile: a.packageFile,
+		entryDir: a.includeDir(), packageDirs: map[string]string{},
+		packageReads: map[string]PackageReads{},
 	}
 	if nil != a.Trust {
+		sink.modUnpinned = a.Trust.Unpinned
 		sink.none = a.Trust.IncludeNone
 		sink.mem = a.Trust.IncludeMem
 		if "" != a.Trust.IncludeRoot {
@@ -166,6 +178,11 @@ func (a *Aontu) newTrustSink() *trustSink {
 		}
 	}
 	return sink
+}
+
+func (a *Aontu) includeDir() string {
+	dir, _ := filepath.Abs(a.base)
+	return dir
 }
 
 func manifestOf(deps []IncludeDep) []IncludeDep {
@@ -230,7 +247,6 @@ func (a *Aontu) Generate(src string) (any, error) {
 	return a.GenerateVars(src, nil)
 }
 
-// GenerateVars is Generate with $name variables resolved from vars.
 func (a *Aontu) GenerateVars(src string, vars map[string]Val) (any, error) {
 	v, perr := a.parseEntry(src)
 	if perr != nil {

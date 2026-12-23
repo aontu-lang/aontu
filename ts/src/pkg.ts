@@ -10,11 +10,13 @@ import { join as pathJoin, dirname as pathDirname } from 'node:path'
 import {
   parseModuleRef, validateModulePath, moduleDir, lockJson, isAlias,
   cacheStoreDir, cacheDownloadDir, localFileExt, PKG_FILE, LOCK_FILE, META_DIR, VENDOR_DIR,
+  NO_READS, packageReads,
 } from './mod'
+import type { PackageReads } from './mod'
 import { zipCanonical, sha256Hex, cmpBytes } from './pkg-zip'
 import { subsume } from './subsume'
 import { compatOutcome } from './compat'
-import { includeFormat } from './lang'
+import { includeFormat, widens } from './lang'
 import type { ZipEntry } from './pkg-zip'
 
 export const VERSION_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
@@ -98,6 +100,8 @@ export type PkgToolEval = (src: string, path: string) =>
   {
     gen: any, hash: string, canon: string,
     ok: boolean,
+    // The code of the budget the evaluation spent, or ''.
+    spent: string,
   }
 
 
@@ -257,15 +261,36 @@ export function readLock(root: string): Record<string, LockEntry> {
 }
 
 
+// One entry a line, each canonicalised by the engine, so a lock's diff
+// names the packages that moved.
 export function lockText(entries: LockEntry[], options: PkgToolOptions): string {
-  const parts = entries.map((e) =>
-    JSON.stringify(e.key) + ':{' +
-    '"archive":' + JSON.stringify(e.archive) + ',' +
-    '"canon":' + JSON.stringify(e.canon) + ',' +
-    (null == e.manifest ? '' : '"manifest":' + JSON.stringify(e.manifest) + ',') +
-    (null == e.pkg ? '' : '"pkg":' + JSON.stringify(e.pkg) + ',') +
-    '"v":' + JSON.stringify(e.v) + '}')
-  return options.eval('{"lock":{' + parts.join(',') + '}}', LOCK_FILE).canon
+  const lines = [...entries].sort((a, b) => cmpBytes(a.key, b.key)).map((e) =>
+    options.eval('{' + JSON.stringify(e.key) + ':{' +
+      '"archive":' + JSON.stringify(e.archive) + ',' +
+      '"canon":' + JSON.stringify(e.canon) + ',' +
+      (null == e.manifest ? '' : '"manifest":' + JSON.stringify(e.manifest) + ',') +
+      (null == e.pkg ? '' : '"pkg":' + JSON.stringify(e.pkg) + ',') +
+      '"v":' + JSON.stringify(e.v) + '}}', LOCK_FILE).canon.slice(1, -1))
+  return '{"lock":{' + lines.map((l) => '\n' + l).join(',') + (0 === lines.length ? '' : '\n') + '}}'
+}
+
+
+// What a lock would change, entry by entry, against the one on disk.
+export function lockChanges(previous: Record<string, LockEntry>, lock: LockEntry[]): string[] {
+  const changes: string[] = []
+  for (const e of lock) {
+    const p = previous[e.key]
+    if (null == p || p.canon !== e.canon || p.archive !== e.archive ||
+      p.v !== e.v || p.manifest !== e.manifest || p.pkg !== e.pkg) {
+      changes.push(e.key + ': ' + (null == p ? 'unlocked' : 'repinned'))
+    }
+  }
+  for (const key of Object.keys(previous)) {
+    if (!lock.some((e) => e.key === key)) {
+      changes.push(key + ': dropped')
+    }
+  }
+  return changes
 }
 
 
@@ -292,12 +317,15 @@ export type PackageSelf = {
   publish: 'public' | 'private'
   moved?: string
   retract: string[]
+  // What its own includes read as text and as bytes.
+  reads: PackageReads
 }
 
 export function packageSelf(dir: string, options: PkgToolOptions): PackageSelf {
   const file = pathJoin(dir, PKG_FILE)
   const self: PackageSelf = {
     path: '', version: '', main: 'main.aontu', publish: 'private', retract: [],
+    reads: NO_READS,
   }
   if (!existsSync(file)) {
     return self
@@ -315,6 +343,7 @@ export function packageSelf(dir: string, options: PkgToolOptions): PackageSelf {
   if (Array.isArray(gen?.retract)) {
     self.retract = gen.retract.filter((v: any) => 'string' === typeof v)
   }
+  self.reads = packageReads(pkg)
   return self
 }
 
@@ -333,7 +362,13 @@ const ADMITTED_EXT = new Set([
   ...ARCHIVE_SOURCE_EXT, ...ARCHIVE_DATA_EXT, ...ARCHIVE_TEXT_EXT])
 
 
-export function archiveAdmits(rel: string): boolean {
+// The extensions a package's declaration adds to what its archive admits.
+export function archiveExts(reads: PackageReads): string[] {
+  return [...reads.text, ...reads.bytes].filter(widens)
+}
+
+
+export function archiveAdmits(rel: string, also: string[] = []): boolean {
   const elems = rel.split('/')
   if (elems.some((e) => e.startsWith('.'))) {
     return false
@@ -343,7 +378,8 @@ export function archiveAdmits(rel: string): boolean {
     return true
   }
   const m = /^[^.].*\.([^.]+)$/.exec(name)
-  return null != m && ADMITTED_EXT.has(m[1].toLowerCase())
+  const ext = m?.[1].toLowerCase()
+  return undefined !== ext && (ADMITTED_EXT.has(ext) || also.includes(ext))
 }
 
 
@@ -361,7 +397,7 @@ export type Archive = {
 
 
 function walkTree(dir: string, prefix: string, out: ZipEntry[],
-  forbidden: string[]): void {
+  forbidden: string[], also: string[]): void {
   for (const name of readdirSync(dir).sort(cmpBytes)) {
     if ('' === prefix && META_DIR === name) {
       continue
@@ -378,10 +414,10 @@ function walkTree(dir: string, prefix: string, out: ZipEntry[],
         forbidden.push(rel + '/')
         continue
       }
-      walkTree(full, rel, out, forbidden)
+      walkTree(full, rel, out, forbidden, also)
       continue
     }
-    if (!st.isFile() || 0 !== (st.mode & 0o111) || !archiveAdmits(rel)) {
+    if (!st.isFile() || 0 !== (st.mode & 0o111) || !archiveAdmits(rel, also)) {
       forbidden.push(rel)
       continue
     }
@@ -391,10 +427,10 @@ function walkTree(dir: string, prefix: string, out: ZipEntry[],
 
 
 // The canonical archive of a tree, and every file's own digest.
-export function archiveOf(dir: string): Archive {
+export function archiveOf(dir: string, also: string[] = []): Archive {
   const entries: ZipEntry[] = []
   const forbidden: string[] = []
-  walkTree(dir, '', entries, forbidden)
+  walkTree(dir, '', entries, forbidden, also)
   const zip = zipCanonical(entries)
   return {
     zip,
@@ -429,11 +465,6 @@ export function storedManifest(dir: string):
 }
 
 
-function mainOf(dir: string, options: PkgToolOptions): string {
-  return packageSelf(dir, options).main
-}
-
-
 // The lock entry a store tree yields for a key: its version as
 // selected, its canon-hash, its archive digest, and the manifest digest
 // where a manifest is kept beside it.
@@ -441,13 +472,14 @@ function pinTree(
   key: string, dir: string, v: string, pkg: string | undefined,
   options: PkgToolOptions,
 ): { entry?: LockEntry, unevaluable?: true, forbidden: string[] } {
-  const main = pathJoin(dir, mainOf(dir, options))
+  const self = packageSelf(dir, options)
+  const main = pathJoin(dir, self.main)
   const got = existsSync(main) ?
     options.eval(readFileSync(main, 'utf8'), main) : undefined
   if (null != got && !got.ok) {
     return { unevaluable: true, forbidden: [] }
   }
-  const archive = archiveOf(dir)
+  const archive = archiveOf(dir, archiveExts(self.reads))
   const manifest = storedManifest(dir)
   return {
     entry: {
@@ -585,7 +617,8 @@ export function pkgVerify(root: string, options: PkgToolOptions):
       missing.push(key)
       continue
     }
-    const main = pathJoin(dir, mainOf(dir, options))
+    const self = packageSelf(dir, options)
+    const main = pathJoin(dir, self.main)
     if (!existsSync(main)) {
       missing.push(key)
       continue
@@ -595,7 +628,7 @@ export function pkgVerify(root: string, options: PkgToolOptions):
     // manifest's file list first, on fixed-size reads, then the one
     // evaluation.
     const before = mismatched.length
-    const archive = archiveOf(dir)
+    const archive = archiveOf(dir, archiveExts(self.reads))
     for (const f of archive.forbidden) {
       mismatched.push({ key, pin: 'archive', want: entry.archive, got: 'forbidden: ' + f })
     }
@@ -780,7 +813,7 @@ export function pkgRefreeze(root: string, options: PkgToolOptions):
     const entry = locked[key]
     const dir = usableKey(key) ?
       storeDir(root, key, entry.canon, entry.pkg ?? key, options, entry.v) : undefined
-    const main = undefined === dir ? undefined : pathJoin(dir, mainOf(dir, options))
+    const main = undefined === dir ? undefined : pathJoin(dir, packageSelf(dir, options).main)
     if (undefined === main || !existsSync(main)) {
       missing.push(key)
       lock.push(entry)
@@ -872,6 +905,8 @@ export type PkgManifest = {
   deps: Record<string, Dependency>
   retract?: string[]
   moved?: string
+  text_ext?: string[]
+  bytes_ext?: string[]
 }
 
 export type PkgManifestReport = {
@@ -912,6 +947,9 @@ export function pkgManifest(
   if (!existsSync(main) || undefined !== relPathError(self.main)) {
     missing.push(self.main)
   }
+  if (undefined !== self.reads.refused) {
+    missing.push(self.reads.refused)
+  }
 
   const refused = (why: string[], forbidden: string[] = []): PkgManifestReport => ({
     verdict: 'error', missing: why.sort(cmpBytes), forbidden, findings: [],
@@ -929,7 +967,7 @@ export function pkgManifest(
     return refused([self.main])
   }
 
-  const archive = archiveOf(root)
+  const archive = archiveOf(root, archiveExts(self.reads))
   if (0 < archive.forbidden.length) {
     return refused([], archive.forbidden)
   }
@@ -953,6 +991,8 @@ export function pkgManifest(
       deps: declaredDeps(pathJoin(root, PKG_FILE), options),
       ...(0 === self.retract.length ? {} : { retract: self.retract }),
       ...(null == self.moved ? {} : { moved: self.moved }),
+      ...(0 === self.reads.text.length ? {} : { text_ext: self.reads.text }),
+      ...(0 === self.reads.bytes.length ? {} : { bytes_ext: self.reads.bytes }),
     },
     missing: [],
     forbidden: [],

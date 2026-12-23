@@ -16,6 +16,6 @@ class Site {
         this.via = site?.via;
         this.load = site?.load;
     }
-} /* node:coverage ignore next 11 */
+} /* node:coverage ignore next 12 */
 exports.Site = Site;
 //# sourceMappingURL=site.js.map

@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -298,6 +299,49 @@ func TestPkgNetRoundTrip(t *testing.T) {
 	}
 }
 
+// A package names what its own includes read: its consumer passes no
+// flag, and the consumer's flags reach no package. Twin:
+// a-package-reads-its-declared-extensions-for-a-consumer.
+func TestPkgNetAPackageReadsItsDeclaredExtensionsForAConsumer(t *testing.T) {
+	w := newNetWorld(t)
+	tree := w.publisher("service", "1.4.2",
+		netService+"logo: @\"./logo.png\"\nnotes: @\"./notes.md\"\n",
+		"pkg: {text_ext: [\"md\"], bytes_ext: [\"png\"]}\n")
+	write(t, filepath.Join(tree, "logo.png"), "\x89PNG")
+	write(t, filepath.Join(tree, "notes.md"), "# Notes\n")
+	w.mustPublish(tree)
+	m := readJSON(t, filepath.Join(w.at("service"), "1.4.2.manifest"))
+	if "[md] [png]" != fmt.Sprint(m["text_ext"], " ", m["bytes_ext"]) {
+		t.Fatalf("manifest lists %v %v", m["text_ext"], m["bytes_ext"])
+	}
+
+	app := w.consumer("\"corp.example/service\": {v: \"1.4.2\"}", "")
+	if r := w.sync(app, false); "ok" != r.Verdict {
+		t.Fatalf("sync: %s %s", r.Verdict, refusalText(r.Refusal))
+	}
+	if r := PkgVerify(app, w.opts); "ok" != r.Verdict {
+		t.Fatalf("verify: %+v", r)
+	}
+
+	read := func(textExt, bytesExt []string) string {
+		a := NewWithBase(app)
+		a.File = filepath.Join(app, "main.aontu")
+		a.TextExt, a.BytesExt = textExt, bytesExt
+		out, err := a.Generate(mustRead(t, a.File))
+		if nil != err {
+			t.Fatalf("evaluate: %v", err)
+		}
+		return fmt.Sprint(out)
+	}
+	want := "map[svc:map[logo:iVBORw== name:auth notes:# Notes\n port:8080]]"
+	if got := read(nil, nil); want != got {
+		t.Fatalf("read %q", got)
+	}
+	if got := read([]string{"png"}, []string{"md"}); want != got {
+		t.Fatalf("flags reached the package: %q", got)
+	}
+}
+
 func TestPkgSyncFrozenRefusesAChangingLock(t *testing.T) {
 	w := newNetWorld(t)
 	w.mustPublish(w.publisher("service", "1.4.2", netService, ""))
@@ -321,13 +365,27 @@ func TestPkgSyncFrozenRefusesAChangingLock(t *testing.T) {
 		t.Fatalf("sync: %+v", r)
 	}
 
+	// A tampered vendor tree keeps its pins and is a mismatch. An alias
+	// retargeted at the same version would repin, and a dependency
+	// dropped from the package file drops from the lock: both are changes.
 	main := filepath.Join(app, "aontu_meta", "vendor", "corp.example", "service", "main.aontu")
 	write(t, main, strings.Replace(netService, "8080", "9090", 1))
 	tampered := w.sync(app, true)
-	if "frozen" != tampered.Verdict || !contains(tampered.Changes, "corp.example/service: repinned") {
+	if "mismatch" != tampered.Verdict || 0 == len(tampered.Mismatched) || "archive" != tampered.Mismatched[0].Pin {
 		t.Fatalf("frozen tamper: %+v", tampered)
 	}
 	write(t, main, netService)
+
+	w.mustPublish(w.publisher("other", "1.0.0", "x: 1\n", ""))
+	aliased := w.consumer("\"alias:x\": {v: \"1.0.0\", pkg: \"corp.example/common\"}", "")
+	if r := w.sync(aliased, false); "ok" != r.Verdict {
+		t.Fatalf("alias: %+v", r)
+	}
+	write(t, filepath.Join(aliased, "pkg.aontu"),
+		strings.Replace(mustRead(t, filepath.Join(aliased, "pkg.aontu")), "corp.example/common", "corp.example/other", 1))
+	if r := w.sync(aliased, true); "frozen" != r.Verdict || !contains(r.Changes, "alias:x: repinned") {
+		t.Fatalf("retargeted: %+v", r)
+	}
 
 	lines := []string{}
 	for _, l := range strings.Split(mustRead(t, pkgAon), "\n") {
@@ -355,11 +413,24 @@ func TestPkgSyncReplacesAVendorTreeAtAnotherVersion(t *testing.T) {
 		t.Fatalf("replace: %+v", r)
 	}
 
-	// A hand-vendored tree that names no version is taken as it is.
+	// A tree edited under a locked version, its manifest removed, keeps
+	// the pins it was locked with: a mismatch, never a new pin.
 	write(t, filepath.Join(vendored, "pkg.aontu"), "pkg: {path: \"corp.example/service\", main: \"main.aontu\"}\n")
 	_ = os.RemoveAll(filepath.Join(vendored, "aontu_meta"))
-	if kept := w.sync(app, false); "ok" != kept.Verdict || 0 != len(kept.Fetched) {
-		t.Fatalf("kept: %+v", kept)
+	if edited := w.sync(app, false); "mismatch" != edited.Verdict || 0 != len(edited.Fetched) ||
+		0 == len(edited.Mismatched) || "archive" != edited.Mismatched[0].Pin {
+		t.Fatalf("edited: %+v", edited)
+	}
+
+	// A hand-vendored tree the lock lacks, naming no version, is taken
+	// as it is and pinned from what is on disk.
+	hand := w.consumer("\"corp.example/service\": {v: \"1.4.2\"}", "")
+	handVendored := filepath.Join(hand, "aontu_meta", "vendor", "corp.example", "service")
+	write(t, filepath.Join(handVendored, "pkg.aontu"), "pkg: {path: \"corp.example/service\", main: \"main.aontu\"}\n")
+	write(t, filepath.Join(handVendored, "main.aontu"), netService)
+	if taken := w.sync(hand, false); "ok" != taken.Verdict || 0 != len(taken.Fetched) ||
+		"" != readLock(hand)["corp.example/service"].Manifest {
+		t.Fatalf("taken: %+v", taken)
 	}
 	// With the vendor tree gone, the cache serves without a fetch.
 	_ = os.RemoveAll(filepath.Join(app, "aontu_meta", "vendor"))
@@ -846,6 +917,14 @@ func TestPkgBytesBeforeMeaningRefusals(t *testing.T) {
 	refusedWith(t, w.sync(app, false).Refusal, "module_integrity", `means aon1-.*, and the manifest pins aon1-A+`)
 	serve([]ZipEntry{good[0], {Path: "pkg.aontu", Data: []byte("pkg: {path: \"corp.example/service\", version: \"1.4.1\", main: \"main.aontu\"}\n")}}, none)
 	refusedWith(t, w.sync(app, false).Refusal, "manifest_invalid", `package file inside corp.example/service 1.4.2 disagrees`)
+	// A file only the manifest's lists admit, which the package file
+	// inside must name too.
+	logo := ZipEntry{Path: "logo.png", Data: []byte{0x89, 0x50, 0x4e, 0x47}}
+	serve(append(append([]ZipEntry{}, good...), logo), none)
+	refusedWith(t, w.sync(app, false).Refusal, "archive_entry_forbidden", `carries logo.png, which the allowlist does not admit`)
+	serve(append(append([]ZipEntry{}, good...), logo), func(m map[string]any) { m["bytes_ext"] = []any{"png"} })
+	refusedWith(t, w.sync(app, false).Refusal, "manifest_invalid", `package file inside corp.example/service 1.4.2 disagrees`)
+	serve(good, func(m map[string]any) { delete(m, "bytes_ext") })
 	serve([]ZipEntry{{Path: "main.aontu", Data: []byte("a: 1\na: 2\n")}, good[1]}, none)
 	refusedWith(t, w.sync(app, false).Refusal, "module_integrity", `means nothing \(it does not evaluate\)`)
 	serve(good, func(m map[string]any) { m["deps"] = map[string]any{"alias:x": map[string]any{"v": "1.0.0"}} })
@@ -930,6 +1009,9 @@ func TestManifestAndProofShapes(t *testing.T) {
 		{func(m map[string]any) { m["moved"] = "x" }, "moved is not a package path"},
 		{func(m map[string]any) { m["retract"] = []any{"x"} }, "retract is not a list of versions"},
 		{func(m map[string]any) { m["retract"] = "x" }, "retract is not a list of versions"},
+		{func(m map[string]any) { m["text_ext"] = "md" }, "text_ext (not a list of extensions)"},
+		{func(m map[string]any) { m["bytes_ext"] = []any{"a b"} }, "bytes_ext (not a list of extensions)"},
+		{func(m map[string]any) { m["text_ext"], m["bytes_ext"] = []any{"md"}, []any{".MD"} }, "bytes_ext (md is in text_ext too)"},
 	}
 	for _, c := range cases {
 		m := base()
@@ -953,6 +1035,7 @@ func TestManifestAndProofShapes(t *testing.T) {
 	ok["deps"] = map[string]any{"corp.example/y": map[string]any{"v": "1.0.0", "pkg": "corp.example/z"}}
 	ok["retract"] = []any{"0.9.0"}
 	ok["moved"] = "corp.example/z"
+	ok["text_ext"], ok["bytes_ext"] = []any{"md"}, []any{"png"}
 	if bad := ManifestError(ok); "" != bad {
 		t.Fatal(bad)
 	}
@@ -1184,8 +1267,9 @@ func TestPkgChangeTakenBack(t *testing.T) {
 		t.Fatalf("resync: %+v", r)
 	}
 	write(t, main, "name: string\n")
-	if r := w.sync(app, false); "mismatch" != r.Verdict || 1 != len(r.Mismatched) || "manifest" != r.Mismatched[0].Pin {
-		t.Fatalf("a changed tree disagrees with its kept manifest: %+v", r)
+	if r := w.sync(app, false); "mismatch" != r.Verdict || 2 != len(r.Mismatched) ||
+		"archive" != r.Mismatched[0].Pin || "manifest" != r.Mismatched[1].Pin {
+		t.Fatalf("a changed tree disagrees with its pins and its kept manifest: %+v", r)
 	}
 }
 
@@ -1558,54 +1642,72 @@ func TestWriteLayoutAndDirHTTP(t *testing.T) {
 	}()
 }
 
-func TestEveryListedVersionIsSeenAndATombstoneIsNotARollback(t *testing.T) {
+func TestOnlyAVerifiedVersionIsSeenAndNoTombstoneExcusesARollback(t *testing.T) {
 	w := newNetWorld(t)
 	w.mustPublish(w.publisher("service", "1.4.2", netService, ""))
 	w.mustPublish(w.publisher("service", "1.4.3", netService, ""))
+	fresh := func() {
+		for _, sub := range []string{"download", "store"} {
+			_ = os.RemoveAll(filepath.Join(w.cache, sub))
+		}
+	}
+
+	// The list names a version nobody published, as a hostile mirror's
+	// might. Only the version taken, once verified, is recorded, under
+	// the signer its proof names.
+	listFile := filepath.Join(w.at("service"), "list")
+	list := readJSON(t, listFile)
+	versions := list["versions"].([]any)
+	first, _ := versions[0].(map[string]any)
+	writeJSON(t, listFile, map[string]any{"package": list["package"],
+		"versions": append([]any{map[string]any{"version": "0.0.1", "seen": first["seen"]}}, versions...)})
 	app := w.consumer("\"corp.example/service\": {v: \"1.4.2\"}", "")
 	if r := w.sync(app, false); "ok" != r.Verdict {
 		t.Fatalf("sync: %+v", r)
 	}
 	seen := cacheSeenDir(w.cache, "corp.example/service")
-	for _, v := range []string{"1.4.2", "1.4.3"} {
-		if _, err := os.Stat(filepath.Join(seen, v+".aontu")); nil != err {
-			t.Fatal("unseen " + v)
-		}
+	if names, _ := os.ReadDir(seen); 1 != len(names) || "1.4.2.aontu" != names[0].Name() {
+		t.Fatalf("seen: %v", names)
+	}
+	if !strings.Contains(mustRead(t, filepath.Join(seen, "1.4.2.aontu")), `"subject":"`+w.keyID+`"`) {
+		t.Fatal("subject")
+	}
+	// So a truthful list, without it, is no rollback.
+	writeJSON(t, listFile, list)
+	fresh()
+	if r := w.sync(w.consumer("\"corp.example/service\": {v: \"1.4.2\"}", ""), false); "ok" != r.Verdict {
+		t.Fatalf("truthful: %+v", r)
 	}
 
-	// A version dropped from the list with nothing in its place is a
-	// rollback, though this client never took it. A held closure asks
-	// nothing, so a consumer that must fetch is the one that notices.
-	listFile := filepath.Join(w.at("service"), "list")
-	list := readJSON(t, listFile)
+	// A version this client verified, and the list now lacks, is a
+	// rollback, with a tombstone standing in its place or not. A held
+	// closure asks nothing, so a consumer that must fetch notices.
+	if r := w.sync(w.consumer("\"corp.example/service\": {v: \"1.4.3\"}", ""), false); "ok" != r.Verdict {
+		t.Fatalf("1.4.3: %+v", r)
+	}
 	kept := []any{}
-	for _, e := range list["versions"].([]any) {
+	for _, e := range versions {
 		if em, _ := e.(map[string]any); "1.4.3" != em["version"] {
 			kept = append(kept, e)
 		}
 	}
-	list["versions"] = kept
-	writeJSON(t, listFile, list)
-	wants := w.consumer("\"corp.example/service\": {v: \"1.4.3\"}", "")
-	refusedWith(t, w.sync(wants, false).Refusal, "list_rollback", `1.4.3 was seen before and is absent from the list`)
-	// A tombstone standing where it was is the repository's word, and
-	// the version it names is refused as withdrawn, not as a rollback.
+	writeJSON(t, listFile, map[string]any{"package": list["package"], "versions": kept})
 	write(t, filepath.Join(w.repo, "tombstone", "corp.example", "service", "@v", "1.4.3.aontu"), "{\"reason\": \"malware\"}\n")
-	refusedWith(t, w.sync(wants, false).Refusal, "tombstoned", `corp.example/service 1.4.3`)
-	for _, sub := range []string{"download", "store"} {
-		_ = os.RemoveAll(filepath.Join(w.cache, sub))
-	}
-	if r := w.sync(w.consumer("\"corp.example/service\": {v: \"1.4.2\"}", ""), false); "ok" != r.Verdict {
-		t.Fatalf("stood: %+v", r)
-	}
+	fresh()
+	refusedWith(t, w.sync(w.consumer("\"corp.example/service\": {v: \"1.4.2\"}", ""), false).Refusal,
+		"list_rollback", `1.4.3 was seen before and is absent from the list`)
 
-	// A list that offers nothing records nothing, and selects nothing.
+	// A list that offers nothing records nothing, and selects nothing;
+	// a version asked for that a tombstone names is refused as withdrawn.
 	write(t, filepath.Join(w.repo, "pkg", "corp.example", "empty", "@v", "list"), "{\"package\":\"corp.example/empty\",\"versions\":[]}\n")
 	refusedWith(t, w.sync(w.consumer("\"corp.example/empty\": {v: \"1.0.0\"}", ""), false).Refusal,
 		"fetch_failed", `corp.example/empty 1.0.0 is not in the version list`)
 	if _, err := os.Stat(cacheSeenDir(w.cache, "corp.example/empty")); nil == err {
 		t.Fatal("seen from nothing")
 	}
+	write(t, filepath.Join(w.repo, "tombstone", "corp.example", "empty", "@v", "1.0.0.aontu"), "{\"reason\": \"malware\"}\n")
+	refusedWith(t, w.sync(w.consumer("\"corp.example/empty\": {v: \"1.0.0\"}", ""), false).Refusal,
+		"tombstoned", `corp.example/empty 1.0.0 was withdrawn by the repository \(malware\)`)
 
 	// A lock written without its header line is read the same under frozen.
 	lockFile := filepath.Join(app, "aontu_meta", "pkg-lock.aontu")
@@ -1618,6 +1720,20 @@ func TestEveryListedVersionIsSeenAndATombstoneIsNotARollback(t *testing.T) {
 	write(t, lockFile, strings.Join(body, "\n"))
 	if r := w.sync(app, true); "ok" != r.Verdict {
 		t.Fatalf("frozen: %+v", r)
+	}
+
+	// So is a lock in the earlier one-line layout, and frozen leaves it
+	// as it is; a plain sync writes it again, a line an entry.
+	oneLine := strings.Join(body, "")
+	write(t, lockFile, oneLine)
+	if r := w.sync(app, true); "ok" != r.Verdict || oneLine != mustRead(t, lockFile) {
+		t.Fatalf("frozen one line: %+v", r)
+	}
+	if r := w.sync(app, false); "ok" != r.Verdict {
+		t.Fatalf("rewritten: %+v", r)
+	}
+	if !regexp.MustCompile(`^# pkg-lock.aontu .*\n\{"lock":\{\n"corp.example/service":\{[^\n]*\}\n\}\}\n$`).MatchString(mustRead(t, lockFile)) {
+		t.Fatalf("layout: %q", mustRead(t, lockFile))
 	}
 }
 
@@ -1702,6 +1818,86 @@ func TestTheTransportReadsToTheCap(t *testing.T) {
 	}
 }
 
+func TestAStalledRequestIsNoAnswerAndAPublishFollowsNoRedirect(t *testing.T) {
+	savedStall, savedPublish := RequestStall, PublishDeadline
+	defer func() { RequestStall, PublishDeadline = savedStall, savedPublish }()
+	RequestStall, PublishDeadline = 300*time.Millisecond, 300*time.Millisecond
+	// Silent before the headers; silent after the first bytes; slow, but
+	// never quiet for long; a redirect, and its target.
+	mute := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, req *http.Request) {
+		// The server notices the client leave only once the body is read.
+		_, _ = io.Copy(io.Discard, req.Body)
+		<-req.Context().Done()
+	}))
+	defer mute.Close()
+	halt := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+		rw.WriteHeader(200)
+		_, _ = rw.Write([]byte("partial"))
+		rw.(http.Flusher).Flush()
+		<-req.Context().Done()
+	}))
+	defer halt.Close()
+	slow := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+		rw.WriteHeader(200)
+		for range 8 {
+			time.Sleep(50 * time.Millisecond)
+			_, _ = rw.Write([]byte("x"))
+			rw.(http.Flusher).Flush()
+		}
+	}))
+	defer slow.Close()
+	var reached []string
+	target := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+		reached = append(reached, req.Header.Get("Authorization"))
+		rw.WriteHeader(201)
+	}))
+	defer target.Close()
+	moved := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+		http.Redirect(rw, req, target.URL+"/v1/publish", 307)
+	}))
+	defer moved.Close()
+
+	client := DefaultHTTP()
+	if r := client.Get(mute.URL + "/x"); 0 != r.Status {
+		t.Fatalf("mute: %d", r.Status)
+	}
+	if r := client.Get(halt.URL + "/x"); 0 != r.Status {
+		t.Fatalf("halt: %d", r.Status)
+	}
+	if r := client.Get(slow.URL + "/x"); 200 != r.Status || "xxxxxxxx" != string(r.Body) {
+		t.Fatalf("slow: %d %q", r.Status, r.Body)
+	}
+	if r := client.Post(mute.URL+"/v1/publish", PublishParts{}, "tok"); 0 != r.Status {
+		t.Fatalf("mute publish: %d", r.Status)
+	}
+	if r := client.Post(moved.URL+"/v1/publish", PublishParts{}, "tok"); 307 != r.Status || 0 != len(reached) {
+		t.Fatalf("redirect: %d %v", r.Status, reached)
+	}
+}
+
+func TestAClosureKeepsTheHighestVersionAnyDependencyRequires(t *testing.T) {
+	w := newNetWorld(t)
+	w.mustPublish(w.publisher("base", "1.0.0", "x: 1\nlimits: close({})\n", ""))
+	w.mustPublish(w.publisher("base", "1.1.0", "x: 1\nlimits: close({y?: integer})\n", ""))
+	// a requires the lower base and sorts before it; top requires the
+	// higher itself, so a's closure reaches top's lock first.
+	w.mustPublish(w.publisherWith("a", "1.0.0", "name: string\n", "\"corp.example/base\": {v: \"1.0.0\"}", ""))
+	w.mustPublish(w.publisherWith("top", "1.0.0", "@\"corp.example/base\"\n",
+		"\"corp.example/a\": {v: \"1.0.0\"}, \"corp.example/base\": {v: \"1.1.0\"}", ""))
+	app := w.consumer("\"corp.example/top\": {v: \"1.0.0\"}", "")
+	if r := w.sync(app, false); "ok" != r.Verdict {
+		t.Fatalf("sync: %+v", r)
+	}
+	pins := readLock(app)
+	if "1.1.0" != pins["corp.example/base"].V {
+		t.Fatalf("consumer: %+v", pins)
+	}
+	kept := readLock(cacheStoreDir(w.cache, pins["corp.example/top"].Canon, "corp.example/top"))
+	if 2 != len(kept) || "1.0.0" != kept["corp.example/a"].V || "1.1.0" != kept["corp.example/base"].V {
+		t.Fatalf("store: %+v", kept)
+	}
+}
+
 func TestOutdatedWalksTheWholeClosureThatMoves(t *testing.T) {
 	w := newNetWorld(t)
 	w.mustPublish(w.publisher("base", "1.0.0", "x: 1\nlimits: close({})\n", ""))
@@ -1779,6 +1975,29 @@ func TestTheMeaningIsCheckedAgainstThePinAndACycleInWhyEnds(t *testing.T) {
 	})
 	w.fresh()
 	refusedWith(t, w.sync(app, false).Refusal, "module_integrity", `means nothing \(it does not evaluate\)`)
+
+	// The module spends the evaluation budget before it means anything.
+	spender := []ZipEntry{
+		{Path: "main.aontu", Data: []byte("a:$.b b:$.c c:$.d d:$.e e:$.f f:$.g g:$.h h:$.i i:$.j j:$.k k:1\n")},
+		entries[1],
+	}
+	spentZip := ZipCanonical(spender)
+	if err := os.WriteFile(filepath.Join(w.at("service"), "1.4.2.zip"), spentZip, 0o600); nil != err {
+		t.Fatal(err)
+	}
+	w.resign("service", "1.4.2", func(m map[string]any) {
+		a := m["archive"].(map[string]any)
+		a["digest"] = Sha256Hex(spentZip)
+		a["size"] = float64(len(spentZip))
+		files := []any{}
+		for _, e := range spender {
+			files = append(files, map[string]any{"path": e.Path, "digest": Sha256Hex(e.Data), "size": float64(len(e.Data))})
+		}
+		a["files"] = files
+	})
+	w.fresh()
+	refusedWith(t, w.sync(app, false).Refusal, "evaluation_budget",
+		`corp.example/service 1.4.2 spends the evaluation budget \(budget_passes\) before it means anything`)
 
 	// Hand-vendored packages that depend on each other: why walks the
 	// cycle once.

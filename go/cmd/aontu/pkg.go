@@ -224,10 +224,9 @@ func pkgToolOptions(trust trustArg, dir string) *aontu.PkgOptions {
 	if nil != err { //coverage:ignore Abs fails only on an unreadable cwd
 		abs = dir
 	}
-	opts := &aontu.PkgOptions{
-		Trust:   verbTrust(trust, abs),
-		TextExt: trust.textExt,
-	}
+	// A package reads by its own declaration, so the flags reach none of
+	// these evaluations.
+	opts := &aontu.PkgOptions{Trust: verbTrust(trust, abs)}
 	if nil == opts.Trust || "" == opts.Trust.IncludeRoot {
 		opts.Cache = aontu.ModCacheDir()
 	}
@@ -388,6 +387,12 @@ func pkgText(sub string, report any) string {
 			if "" != m.Moved {
 				lines = append(lines, "moved: "+m.Moved)
 			}
+			for _, e := range m.TextExt {
+				lines = append(lines, "text_ext: "+e)
+			}
+			for _, e := range m.BytesExt {
+				lines = append(lines, "bytes_ext: "+e)
+			}
 			for _, f := range m.Archive.Files {
 				lines = append(lines, "file: "+f.Path+" "+f.Digest+" "+itoa(f.Size))
 			}
@@ -454,8 +459,10 @@ const modelHelp = "aontu model get|why|set ... (try --help)"
 func modelSubAt(argv []string) int {
 	for i := 0; i < len(argv); i++ {
 		switch argv[i] {
-		case "--trust", "--include-root", "--text-ext", "--var", "--var-text", "--vars":
+		case "--trust", "--include-root", "--text-ext", "--bytes-ext", "--var", "--var-text", "--vars":
 			i++
+			continue
+		case "--unpinned":
 			continue
 		case "get", "why", "set":
 			return i

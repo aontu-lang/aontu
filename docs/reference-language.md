@@ -73,6 +73,7 @@ the [Explanation](explanation.md).
 - [Closed values: `close` / `open`](#closed-values-close--open)
 - [Source loading `@"…"`](#source-loading-)
   - [Text: `.txt` and `--text-ext`](#text-txt-and---text-ext)
+  - [Bytes: `--bytes-ext`](#bytes---bytes-ext)
 - [Operator precedence](#operator-precedence)
 - [Canonical form](#canonical-form)
 - [The formatted form](#the-formatted-form)
@@ -2941,7 +2942,9 @@ exist. A key leaves a field behind: `%a: 1` names the value and emits
 `a` beside it. A prefix leaves the document as it was, so a shape can
 be named exactly where it is used without a key appearing to say so.
 The value stays where it was written and at its own path, so `x` above
-is still `1`, and nothing else is added. Either form binds the name for
+is still `1`, and nothing else is added. As a list element its path is
+the element's: `a: [%t =]` is refused at `$.a.0`, framed where its
+value was due. Either form binds the name for
 the file rather than for the place it sits, so either resolves from
 anywhere, and two declarations of one name unify whichever form each
 was written in and wherever each sat.
@@ -7972,14 +7975,15 @@ $ aontu main.aontu
 Source files use the `.aontu` extension. When the path has no
 extension, that one is supplied, so `@"foo"` resolves `foo.aontu`.
 
-**The extension decides what the file is**, and it says which of three
+**The extension decides what the file is**, and it says which of four
 things:
 
 | extension | what it is |
 |---|---|
 | `.aontu` | **aontu source**: the language, with everything in it |
 | `.json`, `.jsonld`, `.jsonc`, `.json5`, `.jsonic`, `.jsc`, `.toml`, `.yaml`, `.yml`, `.ini` | **configuration data**, read by that format's own parser |
-| `.txt`, and whatever `--text-ext` names | **text**: the file's bytes, as one string |
+| `.txt`, and whatever `--text-ext` or a package's `text_ext` names | **text**: the file's bytes, as one string |
+| whatever `--bytes-ext` or a package's `bytes_ext` names | **bytes**: the file's bytes, as one `bytes` value |
 | anything else | refused, by name |
 
 The `.aon` spelling the language once accepted beside `.aontu` is
@@ -8055,7 +8059,9 @@ in `.sql`. Every verb but `help`, `explain`, `init`, `lsp` and `mcp`
 takes it, and the dots are optional
 (`--text-ext .md`). Two limits: an extension the table already names
 keeps its meaning, so `--text-ext toml` does not re-read TOML as a
-string; and `.js` stays refused however the flag is spelled.
+string; and `.js` stays refused however the flag is spelled. A package
+names the extensions its own includes read as text in its `pkg.aontu`
+instead, as [Bytes: `--bytes-ext`](#bytes---bytes-ext) shows.
 
 A config file in any of those formats reads the same way. Write
 `server.toml`:
@@ -8210,7 +8216,73 @@ nothing there is an error even when nothing uses the name
 from lf0 on of [`test/spec/def-path.tsv`](../test/spec/def-path.tsv)
 hold both engines to these, rows from lu0 and wf0 on to a load below
 the root, and rows from lm0 on to module imports. The definition doesn't
-yet read an extension `--text-ext` adds to those read as text.
+yet read an extension `--text-ext` or a package's `text_ext` adds to
+those read as text, or one `--bytes-ext` or a package's `bytes_ext`
+names to be read as bytes.
+
+### Bytes: `--bytes-ext`
+
+A file whose contents are no text, such as a key or an image, is read
+as **one `bytes` value**: `--bytes-ext png,der` reads those extensions
+so. The file's bytes are read directly, with no grammar. Write
+`seal.bin`:
+
+<!-- test: scenario include-bytes -->
+<!-- test: file seal.bin -->
+```
+hello
+```
+
+and load it in `main.aontu`:
+
+<!-- test: file main.aontu -->
+```aontu
+seal: @"./seal.bin"
+hex: encode($.seal, "hex")
+```
+
+<!-- test: run -->
+```sh
+$ aontu --bytes-ext bin -c main.aontu
+{"hex":"68656c6c6f0a","seal":bytes("aGVsbG8K")}
+```
+
+The value is the one `bytes("aGVsbG8K")` makes, so the type reads it
+as it reads any other ([Bytes: `bytes`](#bytes-bytes)): `len` counts
+its six bytes, the bounds order it, and an empty file is `bytes("")`.
+The step bound of the call doesn't apply, and no other bound limits
+the file, as none limits a text include. A file past the call's bound,
+about 157,000 bytes, is read all the same, and its canonical text, a
+`bytes()` call, refuses as `scalar_text` when read back.
+Every verb that takes `--text-ext` takes `--bytes-ext`, with the same
+limits: the dots are optional, an extension the table names keeps its
+meaning, and `.js` stays refused. An include reads a file one way, so
+an extension named by both flags is a usage error.
+
+**A package names its own.** A package lists the extensions its own
+includes read as text, `text_ext`, and as bytes, `bytes_ext`, with the
+limits of the flags, in its `pkg.aontu`:
+
+<!-- test: file pkg.aontu -->
+```aontu
+pkg: { path:"corp.example/seal" bytes_ext: ["bin"] }
+```
+
+<!-- test: run -->
+```sh
+$ aontu -c main.aontu
+{"hex":"68656c6c6f0a","seal":bytes("aGVsbG8K")}
+```
+
+An include written in one of the package's files, of a file inside the
+package, reads by those lists with no flag, and the package's archive
+admits files of those extensions. The lists reach nothing outside the
+package, and a consumer's `--text-ext` and `--bytes-ext` reach no
+package it imports, so a package reads its files the same way
+wherever it's used. A list that holds something other than an
+extension, or an extension in both lists, is `package_ext` at the
+include that needs them. [What pkg.aontu
+declares](reference-packages.md#what-pkgaontu-declares) has the fields.
 
 ### Modules
 
@@ -8278,15 +8350,18 @@ dep: "corp.example/schemas/common": v: "1.0.0"
 publish: public
 ```
 
-`aontu_meta/pkg-lock.aontu` is machine-written in **canonical form**: one
-line, sorted keys, diffable, and (its leaves being scalars) valid JSON.
+`aontu_meta/pkg-lock.aontu` is machine-written in **canonical form**: a
+line for each entry, sorted by key, so a diff names the packages that
+moved, and (its leaves being scalars) the whole is valid JSON.
 Each entry carries three pins with distinct roles: `archive` certifies
 *these are the bytes*, `manifest` certifies *this is what the publisher
 signed*, and `canon` certifies *this is the meaning that was reviewed*:
 
 <!-- fmt: keep a lock file, shown as the tool writes it -->
 ```aontu
-{"lock":{"corp.example/schemas/service":{"archive":"sha256:9127…","canon":"aon1-4vJe…","manifest":"sha256:f72c…","v":"1.4.2"}}}
+{"lock":{
+"corp.example/schemas/service":{"archive":"sha256:9127…","canon":"aon1-4vJe…","manifest":"sha256:f72c…","v":"1.4.2"}
+}}
 ```
 
 Only the canon pin can be checked by evaluation alone, and it is the
@@ -8303,6 +8378,16 @@ inline `#aon1-…` fragment is the same check without a lockfile: the
 degenerate mode for single-file and agent-sandbox use. The other two
 pins belong to the tooling: `aontu sync` and `aontu pkg verify` check the
 bytes before the meaning.
+
+An import that neither the lockfile nor an inline fragment pins has
+nothing to check, so it's refused:
+
+```
+module not pinned: corp.example/schemas/service (run: aontu sync)
+```
+
+`aontu sync` pins it. Local mode, the global flag `--unpinned`, loads it
+unchecked while you develop its package.
 
 Under a **root** trust capability (`docs/trust.md`) the user cache is
 not consulted at all: a confined evaluation sees the project's own
@@ -8942,12 +9027,15 @@ each, with its optional slots, is the call-surface table of the
 mistake in the source and is refused before anything is evaluated.
 
 **An elided value is refused.** A key, element or spread written with
-nothing after its colon (`a:`, `a?:`, `[,]`, `[1,,2]`, `x:$obj&:`) is a
-mistake in the source
+nothing after its colon (`a:`, `a?:`, `[,]`, `[1,,2]`, `x:$obj&:`,
+`[1, &:]`) is a mistake in the source
 rather than a null: writing it as a null made the mistake
 indistinguishable from a deliberate `a:null`. The error names the key or
 index, not the container, except for a spread, which has no key of its
-own and so refuses the map it belongs to.
+own and so refuses the map or list it belongs to. Another statement for
+the same key doesn't supply the value: `a: 1` and `a:` in one map are
+refused at `a` in either order, and so through an include, whichever
+document leaves the value out.
 
 Three things that look similar are not elisions and keep working: an
 explicit `a:null`, a colon chain (`a: b:1`, whose value is the nested

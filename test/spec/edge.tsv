@@ -459,6 +459,9 @@ edge-group-paren-op	gens	a:((1+2))	{"a":3}
 # like a sentinel are ordinary keys.
 edge-reserved-key-refused	errc	"\\u0000aontu_x": 1\nb: 2	reserved_key
 edge-reserved-key-on-a-mark-refused	errc	"\\u0000aontu_order": 1	reserved_key
+# A document another loads is held to it too, and framed where it wrote
+# the key.
+edge-reserved-key-frame-loaded	err	b: 1\n@"__FIXTURES__/reserved_key.aontu"	reserved_key.aontu:4:1
 edge-reserved-key-prefix-only-is-a-key	gens	"aontu_order": 1	{"aontu_order":1}
 edge-underscore-sentinel-is-a-key	gens	"___merge": 42\nb: 2	{"___merge":42,"b":2}
 # A pair in LIST position names the namespace too: its parent is not a

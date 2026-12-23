@@ -4238,3 +4238,354 @@ tm76	verdict	v: (min(date("2024-01-01"))) & (max(date("2023-12-31")))	v: time("1
 tm77	verdict	v: (min(date("2024-01-01"))) & (max(date("2023-12-31")))	v: datetime("2024-02-29T23:59:60Z")	{"verdict":["invalid","incomplete","error"]}
 tm78	verdict	v: (min(date("2024-01-01"))) & (max(date("2023-12-31")))	v: datetime("2024-03-01T00:00:00Z")	{"verdict":["invalid","incomplete","error"]}
 tm79	verdict	v: (min(date("2024-01-01"))) & (max(date("2023-12-31")))	v: "2024-02-29"	{"verdict":["invalid","incomplete","error"]}
+# The orders of `uuid`, `uri`, `ipv4`, `ipv6` and `email` follow in rows ib0
+# on (decision 154): an address by its numbers and not its text, a UUID by its
+# bits, a URI and a mailbox by code point, a range with no address inside it
+# and one whose ends cross, against values about each end, a string and a
+# number.
+ib0	verdict	v: ipv4	v: ipv4("9.255.255.255")	{"verdict":"valid"}
+ib1	verdict	v: ipv4	v: ipv4("10.0.0.1")	{"verdict":"valid"}
+ib2	verdict	v: ipv4	v: ipv4("10.0.0.2")	{"verdict":"valid"}
+ib3	verdict	v: ipv4	v: ipv4("10.0.0.10")	{"verdict":"valid"}
+ib4	verdict	v: ipv4	v: ipv6("::9")	{"verdict":["invalid","incomplete","error"]}
+ib5	verdict	v: ipv4	v: ipv6("::10")	{"verdict":["invalid","incomplete","error"]}
+ib6	verdict	v: ipv4	v: ipv6("::ffff:255.255.255.255")	{"verdict":["invalid","incomplete","error"]}
+ib7	verdict	v: ipv4	v: ipv6("1::")	{"verdict":["invalid","incomplete","error"]}
+ib8	verdict	v: ipv4	v: uuid("9fffffff-ffff-ffff-ffff-ffffffffffff")	{"verdict":["invalid","incomplete","error"]}
+ib9	verdict	v: ipv4	v: uuid("a0000000-0000-0000-0000-000000000000")	{"verdict":["invalid","incomplete","error"]}
+ib10	verdict	v: ipv4	v: uri("http://a/")	{"verdict":["invalid","incomplete","error"]}
+ib11	verdict	v: ipv4	v: uri("http://b/")	{"verdict":["invalid","incomplete","error"]}
+ib12	verdict	v: ipv4	v: uri("http://b/a")	{"verdict":["invalid","incomplete","error"]}
+ib13	verdict	v: ipv4	v: email("Joe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib14	verdict	v: ipv4	v: email("joe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib15	verdict	v: ipv4	v: email("zoe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib16	verdict	v: ipv4	v: "10.0.0.1"	{"verdict":["invalid","incomplete","error"]}
+ib17	verdict	v: ipv4	v: 1	{"verdict":["invalid","incomplete","error"]}
+ib18	verdict	v: ipv4("10.0.0.1")	v: ipv4("9.255.255.255")	{"verdict":["invalid","incomplete","error"]}
+ib19	verdict	v: ipv4("10.0.0.1")	v: ipv4("10.0.0.1")	{"verdict":"valid"}
+ib20	verdict	v: ipv4("10.0.0.1")	v: ipv4("10.0.0.2")	{"verdict":["invalid","incomplete","error"]}
+ib21	verdict	v: ipv4("10.0.0.1")	v: ipv4("10.0.0.10")	{"verdict":["invalid","incomplete","error"]}
+ib22	verdict	v: ipv4("10.0.0.1")	v: ipv6("::9")	{"verdict":["invalid","incomplete","error"]}
+ib23	verdict	v: ipv4("10.0.0.1")	v: ipv6("::10")	{"verdict":["invalid","incomplete","error"]}
+ib24	verdict	v: ipv4("10.0.0.1")	v: ipv6("::ffff:255.255.255.255")	{"verdict":["invalid","incomplete","error"]}
+ib25	verdict	v: ipv4("10.0.0.1")	v: ipv6("1::")	{"verdict":["invalid","incomplete","error"]}
+ib26	verdict	v: ipv4("10.0.0.1")	v: uuid("9fffffff-ffff-ffff-ffff-ffffffffffff")	{"verdict":["invalid","incomplete","error"]}
+ib27	verdict	v: ipv4("10.0.0.1")	v: uuid("a0000000-0000-0000-0000-000000000000")	{"verdict":["invalid","incomplete","error"]}
+ib28	verdict	v: ipv4("10.0.0.1")	v: uri("http://a/")	{"verdict":["invalid","incomplete","error"]}
+ib29	verdict	v: ipv4("10.0.0.1")	v: uri("http://b/")	{"verdict":["invalid","incomplete","error"]}
+ib30	verdict	v: ipv4("10.0.0.1")	v: uri("http://b/a")	{"verdict":["invalid","incomplete","error"]}
+ib31	verdict	v: ipv4("10.0.0.1")	v: email("Joe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib32	verdict	v: ipv4("10.0.0.1")	v: email("joe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib33	verdict	v: ipv4("10.0.0.1")	v: email("zoe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib34	verdict	v: ipv4("10.0.0.1")	v: "10.0.0.1"	{"verdict":["invalid","incomplete","error"]}
+ib35	verdict	v: ipv4("10.0.0.1")	v: 1	{"verdict":["invalid","incomplete","error"]}
+ib36	verdict	v: min(ipv4("10.0.0.1"))	v: ipv4("9.255.255.255")	{"verdict":["invalid","incomplete","error"]}
+ib37	verdict	v: min(ipv4("10.0.0.1"))	v: ipv4("10.0.0.1")	{"verdict":"valid"}
+ib38	verdict	v: min(ipv4("10.0.0.1"))	v: ipv4("10.0.0.2")	{"verdict":"valid"}
+ib39	verdict	v: min(ipv4("10.0.0.1"))	v: ipv4("10.0.0.10")	{"verdict":"valid"}
+ib40	verdict	v: min(ipv4("10.0.0.1"))	v: ipv6("::9")	{"verdict":["invalid","incomplete","error"]}
+ib41	verdict	v: min(ipv4("10.0.0.1"))	v: ipv6("::10")	{"verdict":["invalid","incomplete","error"]}
+ib42	verdict	v: min(ipv4("10.0.0.1"))	v: ipv6("::ffff:255.255.255.255")	{"verdict":["invalid","incomplete","error"]}
+ib43	verdict	v: min(ipv4("10.0.0.1"))	v: ipv6("1::")	{"verdict":["invalid","incomplete","error"]}
+ib44	verdict	v: min(ipv4("10.0.0.1"))	v: uuid("9fffffff-ffff-ffff-ffff-ffffffffffff")	{"verdict":["invalid","incomplete","error"]}
+ib45	verdict	v: min(ipv4("10.0.0.1"))	v: uuid("a0000000-0000-0000-0000-000000000000")	{"verdict":["invalid","incomplete","error"]}
+ib46	verdict	v: min(ipv4("10.0.0.1"))	v: uri("http://a/")	{"verdict":["invalid","incomplete","error"]}
+ib47	verdict	v: min(ipv4("10.0.0.1"))	v: uri("http://b/")	{"verdict":["invalid","incomplete","error"]}
+ib48	verdict	v: min(ipv4("10.0.0.1"))	v: uri("http://b/a")	{"verdict":["invalid","incomplete","error"]}
+ib49	verdict	v: min(ipv4("10.0.0.1"))	v: email("Joe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib50	verdict	v: min(ipv4("10.0.0.1"))	v: email("joe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib51	verdict	v: min(ipv4("10.0.0.1"))	v: email("zoe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib52	verdict	v: min(ipv4("10.0.0.1"))	v: "10.0.0.1"	{"verdict":["invalid","incomplete","error"]}
+ib53	verdict	v: min(ipv4("10.0.0.1"))	v: 1	{"verdict":["invalid","incomplete","error"]}
+ib54	verdict	v: above(ipv4("9.255.255.255"))	v: ipv4("9.255.255.255")	{"verdict":["invalid","incomplete","error"]}
+ib55	verdict	v: above(ipv4("9.255.255.255"))	v: ipv4("10.0.0.1")	{"verdict":"valid"}
+ib56	verdict	v: above(ipv4("9.255.255.255"))	v: ipv4("10.0.0.2")	{"verdict":"valid"}
+ib57	verdict	v: above(ipv4("9.255.255.255"))	v: ipv4("10.0.0.10")	{"verdict":"valid"}
+ib58	verdict	v: above(ipv4("9.255.255.255"))	v: ipv6("::9")	{"verdict":["invalid","incomplete","error"]}
+ib59	verdict	v: above(ipv4("9.255.255.255"))	v: ipv6("::10")	{"verdict":["invalid","incomplete","error"]}
+ib60	verdict	v: above(ipv4("9.255.255.255"))	v: ipv6("::ffff:255.255.255.255")	{"verdict":["invalid","incomplete","error"]}
+ib61	verdict	v: above(ipv4("9.255.255.255"))	v: ipv6("1::")	{"verdict":["invalid","incomplete","error"]}
+ib62	verdict	v: above(ipv4("9.255.255.255"))	v: uuid("9fffffff-ffff-ffff-ffff-ffffffffffff")	{"verdict":["invalid","incomplete","error"]}
+ib63	verdict	v: above(ipv4("9.255.255.255"))	v: uuid("a0000000-0000-0000-0000-000000000000")	{"verdict":["invalid","incomplete","error"]}
+ib64	verdict	v: above(ipv4("9.255.255.255"))	v: uri("http://a/")	{"verdict":["invalid","incomplete","error"]}
+ib65	verdict	v: above(ipv4("9.255.255.255"))	v: uri("http://b/")	{"verdict":["invalid","incomplete","error"]}
+ib66	verdict	v: above(ipv4("9.255.255.255"))	v: uri("http://b/a")	{"verdict":["invalid","incomplete","error"]}
+ib67	verdict	v: above(ipv4("9.255.255.255"))	v: email("Joe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib68	verdict	v: above(ipv4("9.255.255.255"))	v: email("joe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib69	verdict	v: above(ipv4("9.255.255.255"))	v: email("zoe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib70	verdict	v: above(ipv4("9.255.255.255"))	v: "10.0.0.1"	{"verdict":["invalid","incomplete","error"]}
+ib71	verdict	v: above(ipv4("9.255.255.255"))	v: 1	{"verdict":["invalid","incomplete","error"]}
+ib72	verdict	v: below(ipv4("10.0.0.2"))	v: ipv4("9.255.255.255")	{"verdict":"valid"}
+ib73	verdict	v: below(ipv4("10.0.0.2"))	v: ipv4("10.0.0.1")	{"verdict":"valid"}
+ib74	verdict	v: below(ipv4("10.0.0.2"))	v: ipv4("10.0.0.2")	{"verdict":["invalid","incomplete","error"]}
+ib75	verdict	v: below(ipv4("10.0.0.2"))	v: ipv4("10.0.0.10")	{"verdict":["invalid","incomplete","error"]}
+ib76	verdict	v: below(ipv4("10.0.0.2"))	v: ipv6("::9")	{"verdict":["invalid","incomplete","error"]}
+ib77	verdict	v: below(ipv4("10.0.0.2"))	v: ipv6("::10")	{"verdict":["invalid","incomplete","error"]}
+ib78	verdict	v: below(ipv4("10.0.0.2"))	v: ipv6("::ffff:255.255.255.255")	{"verdict":["invalid","incomplete","error"]}
+ib79	verdict	v: below(ipv4("10.0.0.2"))	v: ipv6("1::")	{"verdict":["invalid","incomplete","error"]}
+ib80	verdict	v: below(ipv4("10.0.0.2"))	v: uuid("9fffffff-ffff-ffff-ffff-ffffffffffff")	{"verdict":["invalid","incomplete","error"]}
+ib81	verdict	v: below(ipv4("10.0.0.2"))	v: uuid("a0000000-0000-0000-0000-000000000000")	{"verdict":["invalid","incomplete","error"]}
+ib82	verdict	v: below(ipv4("10.0.0.2"))	v: uri("http://a/")	{"verdict":["invalid","incomplete","error"]}
+ib83	verdict	v: below(ipv4("10.0.0.2"))	v: uri("http://b/")	{"verdict":["invalid","incomplete","error"]}
+ib84	verdict	v: below(ipv4("10.0.0.2"))	v: uri("http://b/a")	{"verdict":["invalid","incomplete","error"]}
+ib85	verdict	v: below(ipv4("10.0.0.2"))	v: email("Joe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib86	verdict	v: below(ipv4("10.0.0.2"))	v: email("joe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib87	verdict	v: below(ipv4("10.0.0.2"))	v: email("zoe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib88	verdict	v: below(ipv4("10.0.0.2"))	v: "10.0.0.1"	{"verdict":["invalid","incomplete","error"]}
+ib89	verdict	v: below(ipv4("10.0.0.2"))	v: 1	{"verdict":["invalid","incomplete","error"]}
+ib90	verdict	v: (above(ipv4("10.0.0.1"))) & (below(ipv4("10.0.0.2")))	v: ipv4("9.255.255.255")	{"verdict":["invalid","incomplete","error"]}
+ib91	verdict	v: (above(ipv4("10.0.0.1"))) & (below(ipv4("10.0.0.2")))	v: ipv4("10.0.0.1")	{"verdict":["invalid","incomplete","error"]}
+ib92	verdict	v: (above(ipv4("10.0.0.1"))) & (below(ipv4("10.0.0.2")))	v: ipv4("10.0.0.2")	{"verdict":["invalid","incomplete","error"]}
+ib93	verdict	v: (above(ipv4("10.0.0.1"))) & (below(ipv4("10.0.0.2")))	v: ipv4("10.0.0.10")	{"verdict":["invalid","incomplete","error"]}
+ib94	verdict	v: (above(ipv4("10.0.0.1"))) & (below(ipv4("10.0.0.2")))	v: ipv6("::9")	{"verdict":["invalid","incomplete","error"]}
+ib95	verdict	v: (above(ipv4("10.0.0.1"))) & (below(ipv4("10.0.0.2")))	v: ipv6("::10")	{"verdict":["invalid","incomplete","error"]}
+ib96	verdict	v: (above(ipv4("10.0.0.1"))) & (below(ipv4("10.0.0.2")))	v: ipv6("::ffff:255.255.255.255")	{"verdict":["invalid","incomplete","error"]}
+ib97	verdict	v: (above(ipv4("10.0.0.1"))) & (below(ipv4("10.0.0.2")))	v: ipv6("1::")	{"verdict":["invalid","incomplete","error"]}
+ib98	verdict	v: (above(ipv4("10.0.0.1"))) & (below(ipv4("10.0.0.2")))	v: uuid("9fffffff-ffff-ffff-ffff-ffffffffffff")	{"verdict":["invalid","incomplete","error"]}
+ib99	verdict	v: (above(ipv4("10.0.0.1"))) & (below(ipv4("10.0.0.2")))	v: uuid("a0000000-0000-0000-0000-000000000000")	{"verdict":["invalid","incomplete","error"]}
+ib100	verdict	v: (above(ipv4("10.0.0.1"))) & (below(ipv4("10.0.0.2")))	v: uri("http://a/")	{"verdict":["invalid","incomplete","error"]}
+ib101	verdict	v: (above(ipv4("10.0.0.1"))) & (below(ipv4("10.0.0.2")))	v: uri("http://b/")	{"verdict":["invalid","incomplete","error"]}
+ib102	verdict	v: (above(ipv4("10.0.0.1"))) & (below(ipv4("10.0.0.2")))	v: uri("http://b/a")	{"verdict":["invalid","incomplete","error"]}
+ib103	verdict	v: (above(ipv4("10.0.0.1"))) & (below(ipv4("10.0.0.2")))	v: email("Joe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib104	verdict	v: (above(ipv4("10.0.0.1"))) & (below(ipv4("10.0.0.2")))	v: email("joe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib105	verdict	v: (above(ipv4("10.0.0.1"))) & (below(ipv4("10.0.0.2")))	v: email("zoe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib106	verdict	v: (above(ipv4("10.0.0.1"))) & (below(ipv4("10.0.0.2")))	v: "10.0.0.1"	{"verdict":["invalid","incomplete","error"]}
+ib107	verdict	v: (above(ipv4("10.0.0.1"))) & (below(ipv4("10.0.0.2")))	v: 1	{"verdict":["invalid","incomplete","error"]}
+ib108	verdict	v: (min(ipv4("10.0.0.2"))) & (max(ipv4("10.0.0.1")))	v: ipv4("9.255.255.255")	{"verdict":["invalid","incomplete","error"]}
+ib109	verdict	v: (min(ipv4("10.0.0.2"))) & (max(ipv4("10.0.0.1")))	v: ipv4("10.0.0.1")	{"verdict":["invalid","incomplete","error"]}
+ib110	verdict	v: (min(ipv4("10.0.0.2"))) & (max(ipv4("10.0.0.1")))	v: ipv4("10.0.0.2")	{"verdict":["invalid","incomplete","error"]}
+ib111	verdict	v: (min(ipv4("10.0.0.2"))) & (max(ipv4("10.0.0.1")))	v: ipv4("10.0.0.10")	{"verdict":["invalid","incomplete","error"]}
+ib112	verdict	v: (min(ipv4("10.0.0.2"))) & (max(ipv4("10.0.0.1")))	v: ipv6("::9")	{"verdict":["invalid","incomplete","error"]}
+ib113	verdict	v: (min(ipv4("10.0.0.2"))) & (max(ipv4("10.0.0.1")))	v: ipv6("::10")	{"verdict":["invalid","incomplete","error"]}
+ib114	verdict	v: (min(ipv4("10.0.0.2"))) & (max(ipv4("10.0.0.1")))	v: ipv6("::ffff:255.255.255.255")	{"verdict":["invalid","incomplete","error"]}
+ib115	verdict	v: (min(ipv4("10.0.0.2"))) & (max(ipv4("10.0.0.1")))	v: ipv6("1::")	{"verdict":["invalid","incomplete","error"]}
+ib116	verdict	v: (min(ipv4("10.0.0.2"))) & (max(ipv4("10.0.0.1")))	v: uuid("9fffffff-ffff-ffff-ffff-ffffffffffff")	{"verdict":["invalid","incomplete","error"]}
+ib117	verdict	v: (min(ipv4("10.0.0.2"))) & (max(ipv4("10.0.0.1")))	v: uuid("a0000000-0000-0000-0000-000000000000")	{"verdict":["invalid","incomplete","error"]}
+ib118	verdict	v: (min(ipv4("10.0.0.2"))) & (max(ipv4("10.0.0.1")))	v: uri("http://a/")	{"verdict":["invalid","incomplete","error"]}
+ib119	verdict	v: (min(ipv4("10.0.0.2"))) & (max(ipv4("10.0.0.1")))	v: uri("http://b/")	{"verdict":["invalid","incomplete","error"]}
+ib120	verdict	v: (min(ipv4("10.0.0.2"))) & (max(ipv4("10.0.0.1")))	v: uri("http://b/a")	{"verdict":["invalid","incomplete","error"]}
+ib121	verdict	v: (min(ipv4("10.0.0.2"))) & (max(ipv4("10.0.0.1")))	v: email("Joe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib122	verdict	v: (min(ipv4("10.0.0.2"))) & (max(ipv4("10.0.0.1")))	v: email("joe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib123	verdict	v: (min(ipv4("10.0.0.2"))) & (max(ipv4("10.0.0.1")))	v: email("zoe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib124	verdict	v: (min(ipv4("10.0.0.2"))) & (max(ipv4("10.0.0.1")))	v: "10.0.0.1"	{"verdict":["invalid","incomplete","error"]}
+ib125	verdict	v: (min(ipv4("10.0.0.2"))) & (max(ipv4("10.0.0.1")))	v: 1	{"verdict":["invalid","incomplete","error"]}
+ib126	verdict	v: max(ipv6("::10"))	v: ipv4("9.255.255.255")	{"verdict":["invalid","incomplete","error"]}
+ib127	verdict	v: max(ipv6("::10"))	v: ipv4("10.0.0.1")	{"verdict":["invalid","incomplete","error"]}
+ib128	verdict	v: max(ipv6("::10"))	v: ipv4("10.0.0.2")	{"verdict":["invalid","incomplete","error"]}
+ib129	verdict	v: max(ipv6("::10"))	v: ipv4("10.0.0.10")	{"verdict":["invalid","incomplete","error"]}
+ib130	verdict	v: max(ipv6("::10"))	v: ipv6("::9")	{"verdict":"valid"}
+ib131	verdict	v: max(ipv6("::10"))	v: ipv6("::10")	{"verdict":"valid"}
+ib132	verdict	v: max(ipv6("::10"))	v: ipv6("::ffff:255.255.255.255")	{"verdict":["invalid","incomplete","error"]}
+ib133	verdict	v: max(ipv6("::10"))	v: ipv6("1::")	{"verdict":["invalid","incomplete","error"]}
+ib134	verdict	v: max(ipv6("::10"))	v: uuid("9fffffff-ffff-ffff-ffff-ffffffffffff")	{"verdict":["invalid","incomplete","error"]}
+ib135	verdict	v: max(ipv6("::10"))	v: uuid("a0000000-0000-0000-0000-000000000000")	{"verdict":["invalid","incomplete","error"]}
+ib136	verdict	v: max(ipv6("::10"))	v: uri("http://a/")	{"verdict":["invalid","incomplete","error"]}
+ib137	verdict	v: max(ipv6("::10"))	v: uri("http://b/")	{"verdict":["invalid","incomplete","error"]}
+ib138	verdict	v: max(ipv6("::10"))	v: uri("http://b/a")	{"verdict":["invalid","incomplete","error"]}
+ib139	verdict	v: max(ipv6("::10"))	v: email("Joe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib140	verdict	v: max(ipv6("::10"))	v: email("joe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib141	verdict	v: max(ipv6("::10"))	v: email("zoe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib142	verdict	v: max(ipv6("::10"))	v: "10.0.0.1"	{"verdict":["invalid","incomplete","error"]}
+ib143	verdict	v: max(ipv6("::10"))	v: 1	{"verdict":["invalid","incomplete","error"]}
+ib144	verdict	v: above(ipv6("::ffff:255.255.255.255"))	v: ipv4("9.255.255.255")	{"verdict":["invalid","incomplete","error"]}
+ib145	verdict	v: above(ipv6("::ffff:255.255.255.255"))	v: ipv4("10.0.0.1")	{"verdict":["invalid","incomplete","error"]}
+ib146	verdict	v: above(ipv6("::ffff:255.255.255.255"))	v: ipv4("10.0.0.2")	{"verdict":["invalid","incomplete","error"]}
+ib147	verdict	v: above(ipv6("::ffff:255.255.255.255"))	v: ipv4("10.0.0.10")	{"verdict":["invalid","incomplete","error"]}
+ib148	verdict	v: above(ipv6("::ffff:255.255.255.255"))	v: ipv6("::9")	{"verdict":["invalid","incomplete","error"]}
+ib149	verdict	v: above(ipv6("::ffff:255.255.255.255"))	v: ipv6("::10")	{"verdict":["invalid","incomplete","error"]}
+ib150	verdict	v: above(ipv6("::ffff:255.255.255.255"))	v: ipv6("::ffff:255.255.255.255")	{"verdict":["invalid","incomplete","error"]}
+ib151	verdict	v: above(ipv6("::ffff:255.255.255.255"))	v: ipv6("1::")	{"verdict":"valid"}
+ib152	verdict	v: above(ipv6("::ffff:255.255.255.255"))	v: uuid("9fffffff-ffff-ffff-ffff-ffffffffffff")	{"verdict":["invalid","incomplete","error"]}
+ib153	verdict	v: above(ipv6("::ffff:255.255.255.255"))	v: uuid("a0000000-0000-0000-0000-000000000000")	{"verdict":["invalid","incomplete","error"]}
+ib154	verdict	v: above(ipv6("::ffff:255.255.255.255"))	v: uri("http://a/")	{"verdict":["invalid","incomplete","error"]}
+ib155	verdict	v: above(ipv6("::ffff:255.255.255.255"))	v: uri("http://b/")	{"verdict":["invalid","incomplete","error"]}
+ib156	verdict	v: above(ipv6("::ffff:255.255.255.255"))	v: uri("http://b/a")	{"verdict":["invalid","incomplete","error"]}
+ib157	verdict	v: above(ipv6("::ffff:255.255.255.255"))	v: email("Joe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib158	verdict	v: above(ipv6("::ffff:255.255.255.255"))	v: email("joe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib159	verdict	v: above(ipv6("::ffff:255.255.255.255"))	v: email("zoe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib160	verdict	v: above(ipv6("::ffff:255.255.255.255"))	v: "10.0.0.1"	{"verdict":["invalid","incomplete","error"]}
+ib161	verdict	v: above(ipv6("::ffff:255.255.255.255"))	v: 1	{"verdict":["invalid","incomplete","error"]}
+ib162	verdict	v: min(uuid("a0000000-0000-0000-0000-000000000000"))	v: ipv4("9.255.255.255")	{"verdict":["invalid","incomplete","error"]}
+ib163	verdict	v: min(uuid("a0000000-0000-0000-0000-000000000000"))	v: ipv4("10.0.0.1")	{"verdict":["invalid","incomplete","error"]}
+ib164	verdict	v: min(uuid("a0000000-0000-0000-0000-000000000000"))	v: ipv4("10.0.0.2")	{"verdict":["invalid","incomplete","error"]}
+ib165	verdict	v: min(uuid("a0000000-0000-0000-0000-000000000000"))	v: ipv4("10.0.0.10")	{"verdict":["invalid","incomplete","error"]}
+ib166	verdict	v: min(uuid("a0000000-0000-0000-0000-000000000000"))	v: ipv6("::9")	{"verdict":["invalid","incomplete","error"]}
+ib167	verdict	v: min(uuid("a0000000-0000-0000-0000-000000000000"))	v: ipv6("::10")	{"verdict":["invalid","incomplete","error"]}
+ib168	verdict	v: min(uuid("a0000000-0000-0000-0000-000000000000"))	v: ipv6("::ffff:255.255.255.255")	{"verdict":["invalid","incomplete","error"]}
+ib169	verdict	v: min(uuid("a0000000-0000-0000-0000-000000000000"))	v: ipv6("1::")	{"verdict":["invalid","incomplete","error"]}
+ib170	verdict	v: min(uuid("a0000000-0000-0000-0000-000000000000"))	v: uuid("9fffffff-ffff-ffff-ffff-ffffffffffff")	{"verdict":["invalid","incomplete","error"]}
+ib171	verdict	v: min(uuid("a0000000-0000-0000-0000-000000000000"))	v: uuid("a0000000-0000-0000-0000-000000000000")	{"verdict":"valid"}
+ib172	verdict	v: min(uuid("a0000000-0000-0000-0000-000000000000"))	v: uri("http://a/")	{"verdict":["invalid","incomplete","error"]}
+ib173	verdict	v: min(uuid("a0000000-0000-0000-0000-000000000000"))	v: uri("http://b/")	{"verdict":["invalid","incomplete","error"]}
+ib174	verdict	v: min(uuid("a0000000-0000-0000-0000-000000000000"))	v: uri("http://b/a")	{"verdict":["invalid","incomplete","error"]}
+ib175	verdict	v: min(uuid("a0000000-0000-0000-0000-000000000000"))	v: email("Joe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib176	verdict	v: min(uuid("a0000000-0000-0000-0000-000000000000"))	v: email("joe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib177	verdict	v: min(uuid("a0000000-0000-0000-0000-000000000000"))	v: email("zoe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib178	verdict	v: min(uuid("a0000000-0000-0000-0000-000000000000"))	v: "10.0.0.1"	{"verdict":["invalid","incomplete","error"]}
+ib179	verdict	v: min(uuid("a0000000-0000-0000-0000-000000000000"))	v: 1	{"verdict":["invalid","incomplete","error"]}
+ib180	verdict	v: below(uri("http://b/"))	v: ipv4("9.255.255.255")	{"verdict":["invalid","incomplete","error"]}
+ib181	verdict	v: below(uri("http://b/"))	v: ipv4("10.0.0.1")	{"verdict":["invalid","incomplete","error"]}
+ib182	verdict	v: below(uri("http://b/"))	v: ipv4("10.0.0.2")	{"verdict":["invalid","incomplete","error"]}
+ib183	verdict	v: below(uri("http://b/"))	v: ipv4("10.0.0.10")	{"verdict":["invalid","incomplete","error"]}
+ib184	verdict	v: below(uri("http://b/"))	v: ipv6("::9")	{"verdict":["invalid","incomplete","error"]}
+ib185	verdict	v: below(uri("http://b/"))	v: ipv6("::10")	{"verdict":["invalid","incomplete","error"]}
+ib186	verdict	v: below(uri("http://b/"))	v: ipv6("::ffff:255.255.255.255")	{"verdict":["invalid","incomplete","error"]}
+ib187	verdict	v: below(uri("http://b/"))	v: ipv6("1::")	{"verdict":["invalid","incomplete","error"]}
+ib188	verdict	v: below(uri("http://b/"))	v: uuid("9fffffff-ffff-ffff-ffff-ffffffffffff")	{"verdict":["invalid","incomplete","error"]}
+ib189	verdict	v: below(uri("http://b/"))	v: uuid("a0000000-0000-0000-0000-000000000000")	{"verdict":["invalid","incomplete","error"]}
+ib190	verdict	v: below(uri("http://b/"))	v: uri("http://a/")	{"verdict":"valid"}
+ib191	verdict	v: below(uri("http://b/"))	v: uri("http://b/")	{"verdict":["invalid","incomplete","error"]}
+ib192	verdict	v: below(uri("http://b/"))	v: uri("http://b/a")	{"verdict":["invalid","incomplete","error"]}
+ib193	verdict	v: below(uri("http://b/"))	v: email("Joe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib194	verdict	v: below(uri("http://b/"))	v: email("joe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib195	verdict	v: below(uri("http://b/"))	v: email("zoe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib196	verdict	v: below(uri("http://b/"))	v: "10.0.0.1"	{"verdict":["invalid","incomplete","error"]}
+ib197	verdict	v: below(uri("http://b/"))	v: 1	{"verdict":["invalid","incomplete","error"]}
+ib198	verdict	v: max(email("joe@example.com"))	v: ipv4("9.255.255.255")	{"verdict":["invalid","incomplete","error"]}
+ib199	verdict	v: max(email("joe@example.com"))	v: ipv4("10.0.0.1")	{"verdict":["invalid","incomplete","error"]}
+ib200	verdict	v: max(email("joe@example.com"))	v: ipv4("10.0.0.2")	{"verdict":["invalid","incomplete","error"]}
+ib201	verdict	v: max(email("joe@example.com"))	v: ipv4("10.0.0.10")	{"verdict":["invalid","incomplete","error"]}
+ib202	verdict	v: max(email("joe@example.com"))	v: ipv6("::9")	{"verdict":["invalid","incomplete","error"]}
+ib203	verdict	v: max(email("joe@example.com"))	v: ipv6("::10")	{"verdict":["invalid","incomplete","error"]}
+ib204	verdict	v: max(email("joe@example.com"))	v: ipv6("::ffff:255.255.255.255")	{"verdict":["invalid","incomplete","error"]}
+ib205	verdict	v: max(email("joe@example.com"))	v: ipv6("1::")	{"verdict":["invalid","incomplete","error"]}
+ib206	verdict	v: max(email("joe@example.com"))	v: uuid("9fffffff-ffff-ffff-ffff-ffffffffffff")	{"verdict":["invalid","incomplete","error"]}
+ib207	verdict	v: max(email("joe@example.com"))	v: uuid("a0000000-0000-0000-0000-000000000000")	{"verdict":["invalid","incomplete","error"]}
+ib208	verdict	v: max(email("joe@example.com"))	v: uri("http://a/")	{"verdict":["invalid","incomplete","error"]}
+ib209	verdict	v: max(email("joe@example.com"))	v: uri("http://b/")	{"verdict":["invalid","incomplete","error"]}
+ib210	verdict	v: max(email("joe@example.com"))	v: uri("http://b/a")	{"verdict":["invalid","incomplete","error"]}
+ib211	verdict	v: max(email("joe@example.com"))	v: email("Joe@example.com")	{"verdict":"valid"}
+ib212	verdict	v: max(email("joe@example.com"))	v: email("joe@example.com")	{"verdict":"valid"}
+ib213	verdict	v: max(email("joe@example.com"))	v: email("zoe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib214	verdict	v: max(email("joe@example.com"))	v: "10.0.0.1"	{"verdict":["invalid","incomplete","error"]}
+ib215	verdict	v: max(email("joe@example.com"))	v: 1	{"verdict":["invalid","incomplete","error"]}
+ib216	verdict	v: neq(email("joe@example.com"))	v: ipv4("9.255.255.255")	{"verdict":["invalid","incomplete","error"]}
+ib217	verdict	v: neq(email("joe@example.com"))	v: ipv4("10.0.0.1")	{"verdict":["invalid","incomplete","error"]}
+ib218	verdict	v: neq(email("joe@example.com"))	v: ipv4("10.0.0.2")	{"verdict":["invalid","incomplete","error"]}
+ib219	verdict	v: neq(email("joe@example.com"))	v: ipv4("10.0.0.10")	{"verdict":["invalid","incomplete","error"]}
+ib220	verdict	v: neq(email("joe@example.com"))	v: ipv6("::9")	{"verdict":["invalid","incomplete","error"]}
+ib221	verdict	v: neq(email("joe@example.com"))	v: ipv6("::10")	{"verdict":["invalid","incomplete","error"]}
+ib222	verdict	v: neq(email("joe@example.com"))	v: ipv6("::ffff:255.255.255.255")	{"verdict":["invalid","incomplete","error"]}
+ib223	verdict	v: neq(email("joe@example.com"))	v: ipv6("1::")	{"verdict":["invalid","incomplete","error"]}
+ib224	verdict	v: neq(email("joe@example.com"))	v: uuid("9fffffff-ffff-ffff-ffff-ffffffffffff")	{"verdict":["invalid","incomplete","error"]}
+ib225	verdict	v: neq(email("joe@example.com"))	v: uuid("a0000000-0000-0000-0000-000000000000")	{"verdict":["invalid","incomplete","error"]}
+ib226	verdict	v: neq(email("joe@example.com"))	v: uri("http://a/")	{"verdict":["invalid","incomplete","error"]}
+ib227	verdict	v: neq(email("joe@example.com"))	v: uri("http://b/")	{"verdict":["invalid","incomplete","error"]}
+ib228	verdict	v: neq(email("joe@example.com"))	v: uri("http://b/a")	{"verdict":["invalid","incomplete","error"]}
+ib229	verdict	v: neq(email("joe@example.com"))	v: email("Joe@example.com")	{"verdict":"valid"}
+ib230	verdict	v: neq(email("joe@example.com"))	v: email("joe@example.com")	{"verdict":["invalid","incomplete","error"]}
+ib231	verdict	v: neq(email("joe@example.com"))	v: email("zoe@example.com")	{"verdict":"valid"}
+ib232	verdict	v: neq(email("joe@example.com"))	v: "10.0.0.1"	{"verdict":["invalid","incomplete","error"]}
+ib233	verdict	v: neq(email("joe@example.com"))	v: 1	{"verdict":["invalid","incomplete","error"]}
+# The order of `bytes` follows in rows bb0 on (decision 155): byte by byte,
+# unsigned, a sequence below a longer one it begins and the empty one least,
+# and `len`, which counts bytes, against values about each end, a string and
+# a number.
+bb0	verdict	v: bytes	v: bytes("")	{"verdict":"valid"}
+bb1	verdict	v: bytes	v: bytes("AA==")	{"verdict":"valid"}
+bb2	verdict	v: bytes	v: bytes("AAA=")	{"verdict":"valid"}
+bb3	verdict	v: bytes	v: bytes("AAAA")	{"verdict":"valid"}
+bb4	verdict	v: bytes	v: bytes("aGk=")	{"verdict":"valid"}
+bb5	verdict	v: bytes	v: bytes("/w==")	{"verdict":"valid"}
+bb6	verdict	v: bytes	v: bytes("//8=")	{"verdict":"valid"}
+bb7	verdict	v: bytes	v: "aGk="	{"verdict":["invalid","incomplete","error"]}
+bb8	verdict	v: bytes	v: 1	{"verdict":["invalid","incomplete","error"]}
+bb9	verdict	v: bytes("aGk=")	v: bytes("")	{"verdict":["invalid","incomplete","error"]}
+bb10	verdict	v: bytes("aGk=")	v: bytes("AA==")	{"verdict":["invalid","incomplete","error"]}
+bb11	verdict	v: bytes("aGk=")	v: bytes("AAA=")	{"verdict":["invalid","incomplete","error"]}
+bb12	verdict	v: bytes("aGk=")	v: bytes("AAAA")	{"verdict":["invalid","incomplete","error"]}
+bb13	verdict	v: bytes("aGk=")	v: bytes("aGk=")	{"verdict":"valid"}
+bb14	verdict	v: bytes("aGk=")	v: bytes("/w==")	{"verdict":["invalid","incomplete","error"]}
+bb15	verdict	v: bytes("aGk=")	v: bytes("//8=")	{"verdict":["invalid","incomplete","error"]}
+bb16	verdict	v: bytes("aGk=")	v: "aGk="	{"verdict":["invalid","incomplete","error"]}
+bb17	verdict	v: bytes("aGk=")	v: 1	{"verdict":["invalid","incomplete","error"]}
+bb18	verdict	v: min(bytes("AA=="))	v: bytes("")	{"verdict":["invalid","incomplete","error"]}
+bb19	verdict	v: min(bytes("AA=="))	v: bytes("AA==")	{"verdict":"valid"}
+bb20	verdict	v: min(bytes("AA=="))	v: bytes("AAA=")	{"verdict":"valid"}
+bb21	verdict	v: min(bytes("AA=="))	v: bytes("AAAA")	{"verdict":"valid"}
+bb22	verdict	v: min(bytes("AA=="))	v: bytes("aGk=")	{"verdict":"valid"}
+bb23	verdict	v: min(bytes("AA=="))	v: bytes("/w==")	{"verdict":"valid"}
+bb24	verdict	v: min(bytes("AA=="))	v: bytes("//8=")	{"verdict":"valid"}
+bb25	verdict	v: min(bytes("AA=="))	v: "aGk="	{"verdict":["invalid","incomplete","error"]}
+bb26	verdict	v: min(bytes("AA=="))	v: 1	{"verdict":["invalid","incomplete","error"]}
+bb27	verdict	v: above(bytes(""))	v: bytes("")	{"verdict":["invalid","incomplete","error"]}
+bb28	verdict	v: above(bytes(""))	v: bytes("AA==")	{"verdict":"valid"}
+bb29	verdict	v: above(bytes(""))	v: bytes("AAA=")	{"verdict":"valid"}
+bb30	verdict	v: above(bytes(""))	v: bytes("AAAA")	{"verdict":"valid"}
+bb31	verdict	v: above(bytes(""))	v: bytes("aGk=")	{"verdict":"valid"}
+bb32	verdict	v: above(bytes(""))	v: bytes("/w==")	{"verdict":"valid"}
+bb33	verdict	v: above(bytes(""))	v: bytes("//8=")	{"verdict":"valid"}
+bb34	verdict	v: above(bytes(""))	v: "aGk="	{"verdict":["invalid","incomplete","error"]}
+bb35	verdict	v: above(bytes(""))	v: 1	{"verdict":["invalid","incomplete","error"]}
+bb36	verdict	v: max(bytes("AA=="))	v: bytes("")	{"verdict":"valid"}
+bb37	verdict	v: max(bytes("AA=="))	v: bytes("AA==")	{"verdict":"valid"}
+bb38	verdict	v: max(bytes("AA=="))	v: bytes("AAA=")	{"verdict":["invalid","incomplete","error"]}
+bb39	verdict	v: max(bytes("AA=="))	v: bytes("AAAA")	{"verdict":["invalid","incomplete","error"]}
+bb40	verdict	v: max(bytes("AA=="))	v: bytes("aGk=")	{"verdict":["invalid","incomplete","error"]}
+bb41	verdict	v: max(bytes("AA=="))	v: bytes("/w==")	{"verdict":["invalid","incomplete","error"]}
+bb42	verdict	v: max(bytes("AA=="))	v: bytes("//8=")	{"verdict":["invalid","incomplete","error"]}
+bb43	verdict	v: max(bytes("AA=="))	v: "aGk="	{"verdict":["invalid","incomplete","error"]}
+bb44	verdict	v: max(bytes("AA=="))	v: 1	{"verdict":["invalid","incomplete","error"]}
+bb45	verdict	v: below(bytes("AAA="))	v: bytes("")	{"verdict":"valid"}
+bb46	verdict	v: below(bytes("AAA="))	v: bytes("AA==")	{"verdict":"valid"}
+bb47	verdict	v: below(bytes("AAA="))	v: bytes("AAA=")	{"verdict":["invalid","incomplete","error"]}
+bb48	verdict	v: below(bytes("AAA="))	v: bytes("AAAA")	{"verdict":["invalid","incomplete","error"]}
+bb49	verdict	v: below(bytes("AAA="))	v: bytes("aGk=")	{"verdict":["invalid","incomplete","error"]}
+bb50	verdict	v: below(bytes("AAA="))	v: bytes("/w==")	{"verdict":["invalid","incomplete","error"]}
+bb51	verdict	v: below(bytes("AAA="))	v: bytes("//8=")	{"verdict":["invalid","incomplete","error"]}
+bb52	verdict	v: below(bytes("AAA="))	v: "aGk="	{"verdict":["invalid","incomplete","error"]}
+bb53	verdict	v: below(bytes("AAA="))	v: 1	{"verdict":["invalid","incomplete","error"]}
+bb54	verdict	v: neq(bytes("aGk="))	v: bytes("")	{"verdict":"valid"}
+bb55	verdict	v: neq(bytes("aGk="))	v: bytes("AA==")	{"verdict":"valid"}
+bb56	verdict	v: neq(bytes("aGk="))	v: bytes("AAA=")	{"verdict":"valid"}
+bb57	verdict	v: neq(bytes("aGk="))	v: bytes("AAAA")	{"verdict":"valid"}
+bb58	verdict	v: neq(bytes("aGk="))	v: bytes("aGk=")	{"verdict":["invalid","incomplete","error"]}
+bb59	verdict	v: neq(bytes("aGk="))	v: bytes("/w==")	{"verdict":"valid"}
+bb60	verdict	v: neq(bytes("aGk="))	v: bytes("//8=")	{"verdict":"valid"}
+bb61	verdict	v: neq(bytes("aGk="))	v: "aGk="	{"verdict":["invalid","incomplete","error"]}
+bb62	verdict	v: neq(bytes("aGk="))	v: 1	{"verdict":["invalid","incomplete","error"]}
+bb63	verdict	v: above(bytes("/w=="))	v: bytes("")	{"verdict":["invalid","incomplete","error"]}
+bb64	verdict	v: above(bytes("/w=="))	v: bytes("AA==")	{"verdict":["invalid","incomplete","error"]}
+bb65	verdict	v: above(bytes("/w=="))	v: bytes("AAA=")	{"verdict":["invalid","incomplete","error"]}
+bb66	verdict	v: above(bytes("/w=="))	v: bytes("AAAA")	{"verdict":["invalid","incomplete","error"]}
+bb67	verdict	v: above(bytes("/w=="))	v: bytes("aGk=")	{"verdict":["invalid","incomplete","error"]}
+bb68	verdict	v: above(bytes("/w=="))	v: bytes("/w==")	{"verdict":["invalid","incomplete","error"]}
+bb69	verdict	v: above(bytes("/w=="))	v: bytes("//8=")	{"verdict":"valid"}
+bb70	verdict	v: above(bytes("/w=="))	v: "aGk="	{"verdict":["invalid","incomplete","error"]}
+bb71	verdict	v: above(bytes("/w=="))	v: 1	{"verdict":["invalid","incomplete","error"]}
+bb72	verdict	v: (min(bytes("AA=="))) & (max(bytes("aGk=")))	v: bytes("")	{"verdict":["invalid","incomplete","error"]}
+bb73	verdict	v: (min(bytes("AA=="))) & (max(bytes("aGk=")))	v: bytes("AA==")	{"verdict":"valid"}
+bb74	verdict	v: (min(bytes("AA=="))) & (max(bytes("aGk=")))	v: bytes("AAA=")	{"verdict":"valid"}
+bb75	verdict	v: (min(bytes("AA=="))) & (max(bytes("aGk=")))	v: bytes("AAAA")	{"verdict":"valid"}
+bb76	verdict	v: (min(bytes("AA=="))) & (max(bytes("aGk=")))	v: bytes("aGk=")	{"verdict":"valid"}
+bb77	verdict	v: (min(bytes("AA=="))) & (max(bytes("aGk=")))	v: bytes("/w==")	{"verdict":["invalid","incomplete","error"]}
+bb78	verdict	v: (min(bytes("AA=="))) & (max(bytes("aGk=")))	v: bytes("//8=")	{"verdict":["invalid","incomplete","error"]}
+bb79	verdict	v: (min(bytes("AA=="))) & (max(bytes("aGk=")))	v: "aGk="	{"verdict":["invalid","incomplete","error"]}
+bb80	verdict	v: (min(bytes("AA=="))) & (max(bytes("aGk=")))	v: 1	{"verdict":["invalid","incomplete","error"]}
+bb81	verdict	v: (min(bytes("/w=="))) & (max(bytes("AA==")))	v: bytes("")	{"verdict":["invalid","incomplete","error"]}
+bb82	verdict	v: (min(bytes("/w=="))) & (max(bytes("AA==")))	v: bytes("AA==")	{"verdict":["invalid","incomplete","error"]}
+bb83	verdict	v: (min(bytes("/w=="))) & (max(bytes("AA==")))	v: bytes("AAA=")	{"verdict":["invalid","incomplete","error"]}
+bb84	verdict	v: (min(bytes("/w=="))) & (max(bytes("AA==")))	v: bytes("AAAA")	{"verdict":["invalid","incomplete","error"]}
+bb85	verdict	v: (min(bytes("/w=="))) & (max(bytes("AA==")))	v: bytes("aGk=")	{"verdict":["invalid","incomplete","error"]}
+bb86	verdict	v: (min(bytes("/w=="))) & (max(bytes("AA==")))	v: bytes("/w==")	{"verdict":["invalid","incomplete","error"]}
+bb87	verdict	v: (min(bytes("/w=="))) & (max(bytes("AA==")))	v: bytes("//8=")	{"verdict":["invalid","incomplete","error"]}
+bb88	verdict	v: (min(bytes("/w=="))) & (max(bytes("AA==")))	v: "aGk="	{"verdict":["invalid","incomplete","error"]}
+bb89	verdict	v: (min(bytes("/w=="))) & (max(bytes("AA==")))	v: 1	{"verdict":["invalid","incomplete","error"]}
+bb90	verdict	v: len(2)	v: bytes("")	{"verdict":["invalid","incomplete","error"]}
+bb91	verdict	v: len(2)	v: bytes("AA==")	{"verdict":["invalid","incomplete","error"]}
+bb92	verdict	v: len(2)	v: bytes("AAA=")	{"verdict":"valid"}
+bb93	verdict	v: len(2)	v: bytes("AAAA")	{"verdict":["invalid","incomplete","error"]}
+bb94	verdict	v: len(2)	v: bytes("aGk=")	{"verdict":"valid"}
+bb95	verdict	v: len(2)	v: bytes("/w==")	{"verdict":["invalid","incomplete","error"]}
+bb96	verdict	v: len(2)	v: bytes("//8=")	{"verdict":"valid"}
+bb97	verdict	v: len(2)	v: "aGk="	{"verdict":["invalid","incomplete","error"]}
+bb98	verdict	v: len(2)	v: 1	{"verdict":["invalid","incomplete","error"]}
+bb99	verdict	v: (bytes) & (len(1))	v: bytes("")	{"verdict":["invalid","incomplete","error"]}
+bb100	verdict	v: (bytes) & (len(1))	v: bytes("AA==")	{"verdict":"valid"}
+bb101	verdict	v: (bytes) & (len(1))	v: bytes("AAA=")	{"verdict":["invalid","incomplete","error"]}
+bb102	verdict	v: (bytes) & (len(1))	v: bytes("AAAA")	{"verdict":["invalid","incomplete","error"]}
+bb103	verdict	v: (bytes) & (len(1))	v: bytes("aGk=")	{"verdict":["invalid","incomplete","error"]}
+bb104	verdict	v: (bytes) & (len(1))	v: bytes("/w==")	{"verdict":"valid"}
+bb105	verdict	v: (bytes) & (len(1))	v: bytes("//8=")	{"verdict":["invalid","incomplete","error"]}
+bb106	verdict	v: (bytes) & (len(1))	v: "aGk="	{"verdict":["invalid","incomplete","error"]}
+bb107	verdict	v: (bytes) & (len(1))	v: 1	{"verdict":["invalid","incomplete","error"]}

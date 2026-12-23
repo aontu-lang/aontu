@@ -940,7 +940,7 @@ func TestSpec(t *testing.T) {
 					ask, _ := golden["ask"].(map[string]any)
 					delete(golden, "ask")
 					got := specJSON(t, specStripProse(specAsMap(t,
-						New().View(src, specViewOptions(ask))),
+						specViewEngine(ask).View(src, specViewOptions(ask))),
 						"errors"))
 					want := specJSON(t, golden)
 					if got != want {
@@ -1603,6 +1603,21 @@ func jsonEqual(got any, expectJSON string) bool {
 		return false
 	}
 	return reflect.DeepEqual(ga, ea)
+}
+
+// specViewEngine is the engine a view row asks: the extensions an
+// include reads, which ts/src/view.ts's ViewOptions carries, are the
+// engine's here.
+func specViewEngine(ask map[string]any) *Aontu {
+	a := New()
+	for key, exts := range map[string]*[]string{"textExt": &a.TextExt, "bytesExt": &a.BytesExt} {
+		if xs, ok := ask[key].([]any); ok {
+			for _, x := range xs {
+				*exts = append(*exts, x.(string))
+			}
+		}
+	}
+	return a
 }
 
 // specViewOptions reads a view row's `ask` into ViewOptions: the same

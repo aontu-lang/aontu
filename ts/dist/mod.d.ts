@@ -19,6 +19,14 @@ export declare const PKG_FILE = "pkg.aontu";
 export declare const LOCK_FILE = "pkg-lock.aontu";
 export declare const META_DIR = "aontu_meta";
 export declare const VENDOR_DIR = "vendor";
+export declare function extName(raw: string): string | undefined;
+export type PackageReads = {
+    text: string[];
+    bytes: string[];
+    refused?: string;
+};
+export declare const NO_READS: PackageReads;
+export declare function packageReads(pkg: any, prefix?: string): PackageReads;
 export declare function projectRoots(from: string, fs: ModuleFs): string[];
 export declare function lockJson(text: string): string;
 export declare function modCacheDir(): string | undefined;
@@ -31,7 +39,7 @@ export type LockPins = {
     pkg?: string;
 };
 export declare function lockEntry(root: string, key: string, fs: ModuleFs): LockPins | undefined;
-export type ModuleEval = (src: string, path: string) => {
+export type ModuleEval = (src: string, path: string, packageFile?: boolean) => {
     gen: any;
     hash: string;
 };
@@ -40,6 +48,7 @@ export type ModuleOptions = {
     cache?: string;
     eval: ModuleEval;
     depth?: number;
+    unpinned?: boolean;
 };
 export type ModuleFound = {
     full: string;
@@ -47,4 +56,5 @@ export type ModuleFound = {
 };
 export declare const MODULE_REFUSAL_CODES: ReadonlySet<string>;
 export declare function refuseLocalFile(path: string): never;
+export declare function refusePackageExt(refused: string, file: string): never;
 export declare function resolveModule(ref: ModuleRef, fromDir: string, fs: ModuleFs, options: ModuleOptions): ModuleFound;

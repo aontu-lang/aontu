@@ -818,6 +818,14 @@ theorem len_le_len {c d : Val} (hc : c.unsized = false) (h : d ⊑[env] c) :
   cases hj with
   | len hil _ hsz hd => exact .len hil hc hsz (admits_of_le h .num hd)
 
+/-- A literal is below a `len` whose count admits its size, as `len(5)`
+is above `"hello"` and `bytes("aGVsbG8=")`, five bytes. -/
+theorem lit_le_len {x : Scalar} {c : Val} {n : ℕ} (hil : IntegerLeaf n) (hc : c.unsized = false)
+    (hsz : x.data.size = some n) (h : .lit (.num (.integer ⟨n, hil⟩)) ⊑[env] c) : .lit x ⊑[env] .len c := by
+  intro j ⟨hw, hj⟩
+  refine ⟨hw, ?_⟩
+  cases hj <;> exact .len hil hc hsz (admits_of_le h .num .num)
+
 /-! ## The table: a scalar type
 
 A scalar type's kind is above each of its values and each of its
@@ -1298,6 +1306,17 @@ def leDecF (env : Env) : ℕ → (a b : Val) → Option (PLift (a ⊑[env] b))
         | some ⟨h⟩ => some ⟨len_le_len hc h⟩
         | none => none
       else none
+    | .lit x, .len c =>
+      match hs : x.data.size with
+      | some k =>
+        if hil : IntegerLeaf k then
+          if hc : c.unsized = false then
+            match leDecF env n (.lit (.num (.integer ⟨k, hil⟩))) c with
+            | some ⟨h⟩ => some ⟨lit_le_len hil hc hs h⟩
+            | none => none
+          else none
+        else none
+      | none => none
     | .integer, .integer | .float, .float | .biginteger, .biginteger | .bigdecimal, .bigdecimal
     | .number, .number | .string, .string | .anyString, .anyString | .boolean, .boolean
     | .mapKind, .mapKind | .listKind, .listKind | .pathKind, .pathKind =>

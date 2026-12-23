@@ -1,0 +1,4 @@
+hello: @"./hello.bin"
+empty: @"./empty.bin"
+raw: @"./raw.bin"
+notes: @"./notes.md"

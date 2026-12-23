@@ -141,6 +141,7 @@ export type ViewOptions = {
   // (docs/trust.md).
   trust?: TrustOptions
   textExt?: string[]
+  bytesExt?: string[]
   readByExtension?: boolean
   hostVars?: HostVars
   // Restrict the figure to nodes (or paths) under this path. For the
@@ -2709,6 +2710,7 @@ function drawLadder(
   const rep = why(src, options.at,
     {
       path: options.path, trust: options.trust, textExt: options.textExt,
+      bytesExt: options.bytesExt,
       hostVars: options.hostVars, readByExtension: options.readByExtension,
     })
   if (undefined === rep.record) {
@@ -2807,8 +2809,8 @@ const compareBySubsume: ViewCompare = (general, specific, options) => {
   const r = subsume(general.src, specific.src, {
     at: options.at, profile: options.profile,
     generalPath: general.path, specificPath: specific.path,
-    trust: options.trust, textExt: options.textExt, hostVars: options.hostVars,
-    readByExtension: options.readByExtension,
+    trust: options.trust, textExt: options.textExt, bytesExt: options.bytesExt,
+    hostVars: options.hostVars, readByExtension: options.readByExtension,
   })
   return { verdict: r.verdict, code: r.findings[0]?.code ?? 'undecided' }
 }
@@ -4810,8 +4812,8 @@ export function viewSet(
     // The style is the set's, since a declaration cannot name one.
     const each: ViewOptions = {
       ...plan.opts, path: options.path, trust: options.trust,
-      textExt: options.textExt, hostVars: options.hostVars, style: options.style,
-      readByExtension: options.readByExtension,
+      textExt: options.textExt, bytesExt: options.bytesExt, hostVars: options.hostVars,
+      style: options.style, readByExtension: options.readByExtension,
     }
     // A Val tree generates once: the declarations were generated from
     // this one, so a figure that generates draws from a fresh

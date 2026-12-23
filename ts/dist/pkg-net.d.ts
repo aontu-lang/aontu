@@ -223,5 +223,9 @@ export declare function serveObject(opts: ServeOptions, p: string): Promise<{
 export declare function startServe(opts: ServeOptions): Promise<Served>;
 export declare function servedUrl(address: string, port: number): string;
 export declare function splitListen(listen: string): [string, number];
-export declare function readBounded(r: Response, max: number): Promise<Uint8Array>;
+export declare function readBounded(r: Response, max: number, progress: () => void): Promise<Uint8Array>;
+export declare const REQUEST_LIMITS: {
+    stallMs: number;
+    publishMs: number;
+};
 export declare function defaultHttp(): PkgHttp;

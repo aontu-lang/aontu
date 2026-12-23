@@ -15,14 +15,6 @@ reads in each of `vet`'s modes.
 
 namespace Aontu
 
-/-- The integers of mathematics, every whole number with no bound:
-Lean's `Int`, written `ℤ` here so that it never reads as aontu's
-`Integer`. -/
-notation "ℤ" => Int
-
-/-- The natural numbers, Lean's `Nat`. -/
-notation "ℕ" => Nat
-
 /-! ## Numbers
 
 Each of the language's four leaves has its own type, named as aontu
@@ -393,13 +385,15 @@ inductive Data.WellFormed : Data → Prop
   | typed {t : ScalarType} {s : String} : WellFormed (.typed t s)
 
 /-- The size `len` counts: a string's characters, a list's elements,
-a map's members, an address's characters as it's spelled. Any other
-scalar has no size. -/
+a map's members, an address's characters as it's spelled, and a value
+of a scalar type that has a size that size, a value of `bytes` its
+bytes. Any other scalar has no size. -/
 def Data.size : Data → Option ℕ
   | .str s => some s.length
   | .list xs => some xs.length
   | .map fs => some fs.length
   | .addr a => some a.text.length
+  | .typed t s => t.size? s
   | _ => none
 
 /-- Whether a value is an empty map or an empty list: what an optional

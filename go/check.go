@@ -4,6 +4,7 @@ package aontu
 
 import (
 	"fmt"
+	"path/filepath"
 	"strconv"
 	"strings"
 )
@@ -31,11 +32,69 @@ type Problem struct {
 
 // place is the byte offset in src where a refusal stands, or -1: for a
 // refusal inside an included file, the include that loaded it.
-func (e *AontuError) place(src string) int {
-	if nil != e.load {
-		return e.load.sp
+func (e *AontuError) place(src string, in includes) int {
+	if at, ok := in.at(e.url, e.load); ok {
+		return at
 	}
 	return offsetAt(src, e.Row, e.Col)
+}
+
+// includes mirrors includesOf in ts/src/lsp.ts.
+type includes struct {
+	first map[string]*loadSite
+	texts map[string]string
+	base  string
+}
+
+func includesOf(loads []includeLoad, base string) includes {
+	in := includes{first: map[string]*loadSite{}, texts: map[string]string{}, base: base}
+	for _, l := range loads {
+		if _, seen := in.first[l.path]; !seen {
+			at := l.load
+			in.first[l.path], in.texts[l.path] = &at, l.text
+		}
+	}
+	return in
+}
+
+// at is the offset of the document's `@` that loaded url, through every
+// file between, from a value's own load where it has one.
+func (in includes) at(url string, own *loadSite) (int, bool) {
+	at := own
+	if nil == at {
+		at = in.first[url]
+	}
+	// A file's first load is written in a file read before it, so the walk ends.
+	for ; nil != at; at = in.first[at.url] {
+		if "" == at.url {
+			return at.sp, true
+		}
+	}
+	return -1, false
+}
+
+func (in includes) where(url string, row, col int) string {
+	return in.name(url) + ":" + strconv.Itoa(row) + ":" + strconv.Itoa(col) + ": "
+}
+
+func (in includes) name(url string) string {
+	if filepath.IsAbs(in.base) && filepath.IsAbs(url) {
+		if rel, err := filepath.Rel(in.base, url); nil == err {
+			rel = filepath.ToSlash(rel)
+			if strings.HasPrefix(rel, "../") {
+				return rel
+			}
+			return "./" + rel
+		}
+	}
+	return url
+}
+
+func ownLoad(v Val) *loadSite {
+	if sp, url, ok := v.load(); ok {
+		return &loadSite{sp: sp, url: url}
+	}
+	return nil
 }
 
 func (a *Aontu) Check(src string) []Problem {
@@ -45,17 +104,21 @@ func (a *Aontu) Check(src string) []Problem {
 // CheckVars is Check with $name variables resolved from vars.
 func (a *Aontu) CheckVars(src string, vars map[string]Val) []Problem {
 	v, perr := a.parseEntry(src)
+	in := includesOf(a.loads, a.base)
 	if perr != nil {
 		// The refusal's own code (`syntax`, `include_denied`, ...), as errc
 		// rows pin it, not a generic "parse".
-		code, pos := "parse", -1
+		code, pos, where := "parse", -1, ""
 		if ae, ok := perr.(*AontuError); ok {
-			pos = ae.place(src)
+			pos = ae.place(src, in)
 			if "" != ae.Code {
 				code = ae.Code
 			}
+			if "" != ae.url && 0 < ae.Row {
+				where = in.where(ae.url, ae.Row, ae.Col)
+			}
 		}
-		return []Problem{{Pos: pos, Len: -1, Why: code, Class: codeClass(code), Message: headline(perr.Error())}}
+		return []Problem{{Pos: pos, Len: -1, Why: code, Class: codeClass(code), Message: where + headline(perr.Error())}}
 	}
 
 	ctx := (&Ctx{root: v, vars: vars, src: src}).budgeted(a.Trust)
@@ -83,16 +146,19 @@ func (a *Aontu) CheckVars(src string, vars map[string]Val) []Problem {
 			p.Len = srcSpanLen(n.primary)
 		}
 		// An included file's offset means nothing here: use this file's
-		// operand, or else where this file loaded the value.
+		// operand, or else the include here that loaded the value.
 		from := Val(n)
 		if nil != n.primary {
 			from = n.primary
 		}
-		if "" != from.srcurl() {
-			if nil != n.secondary && "" == n.secondary.srcurl() {
+		// A data file's value has its file but no place in it (in
+		// TypeScript it has neither), so only this file's operand moves it.
+		if url := from.srcurl(); "" != url {
+			if nil != n.secondary && "" == n.secondary.srcurl() && 0 <= n.secondary.pos() {
 				p.Pos, p.Len = n.secondary.pos(), srcSpanLen(n.secondary)
-			} else if sp, url, ok := from.load(); ok && "" == url {
-				p.Pos, p.Len = sp, 1
+			} else if at, ok := in.at(url, ownLoad(from)); ok && 0 <= from.pos() {
+				row, col := rowCol(in.texts[url], from.pos())
+				p.Pos, p.Len, p.Message = at, 1, in.where(url, row, col)+p.Message
 			}
 		}
 		out = append(out, p)

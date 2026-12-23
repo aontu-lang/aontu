@@ -2,6 +2,7 @@
 
 
 import type { Val, FST, AontuOptions } from './type'
+import type { IncludeLoad } from './site'
 
 import { DEFAULT_OPTS } from './type'
 
@@ -120,6 +121,8 @@ class AontuContext {
   // Aontu.parse() sorts and dedups it onto the result's `deps`.
   manifest: { path: string, capability: string, src?: string }[]
 
+  loads: IncludeLoad[]
+
   _trialMode?: boolean
 
   _matchRead?: boolean
@@ -167,6 +170,7 @@ class AontuContext {
     this._pathidx = 0
 
     this.manifest = []
+    this.loads = []
 
     this.opts = DEFAULT_OPTS()
     this.addopts(cfg.opts)

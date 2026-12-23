@@ -52,7 +52,7 @@ import type {
   PkgTidyReport, PkgVerifyReport, PkgVendorReport, PkgManifestReport,
   PkgRefreezeReport, PkgTreeReport, PkgToolOptions,
 } from './pkg'
-import { modCacheDir, PKG_FILE, LOCK_FILE, META_DIR } from './mod'
+import { modCacheDir, PKG_FILE, LOCK_FILE, META_DIR, extName } from './mod'
 import { VET_MAX_ERRORS } from './vet'
 import type {
   VetReport, VetFinding, VetVerdict, VetCoverage,
@@ -205,10 +205,17 @@ Options:
                   command warns once for an include that leaves the
                   entry root
   --include-root <dir>  Shorthand for --trust root:<dir>
+  --unpinned      Local mode: an imported package that neither the
+                  lockfile nor a #hash pins loads from the vendor tree
+                  unchecked, where it is otherwise refused as
+                  module_unpinned. The verbs that take --trust take it too
   --text-ext <e>  Read these extensions as text too, comma-separated,
                   with or without dots (md,sql). .txt needs no flag; a
                   named format keeps its meaning, and .js stays
                   refused. The verbs that take --trust take it too
+  --bytes-ext <e>  Read these extensions as bytes, with the limits of
+                  --text-ext (png,wasm). Neither flag reaches another
+                  package: its pkg.aontu names what its own files read
   --var <n>=<v>   Bind $n to v read as aontu source: n=3 is an integer,
                   env=prod a string. Repeatable, on every verb that
                   evaluates a document; fmt, upgrade, publish and the
@@ -753,7 +760,13 @@ type TrustArg = (
   | { kind: 'system' }
   | { kind: 'none' }
   | { kind: 'root', dir?: string }
-) & { textExt: string[], hostVars?: HostVars }
+) & Reads & { hostVars?: HostVars, unpinned?: true }
+
+
+// The extensions `--text-ext` and `--bytes-ext` name.
+type Reads = { textExt: string[], bytesExt: string[] }
+
+const NO_EXT: Reads = { textExt: [], bytesExt: [] }
 
 
 // The one-line warning of the staged default flip. Once per (kind,
@@ -782,19 +795,22 @@ function makeTrustWarn(): (kind: 'escape' | 'pkg', path: string) => void {
 // entryRoot (the entry file's directory, or the working directory for
 // stdin/REPL).
 function trustOpts(trust: TrustArg, entryRoot: string): any {
-  const text = 0 === trust.textExt.length ? {} : { textExt: trust.textExt }
+  const text = readOpts(trust)
+  const local = true === trust.unpinned ? { trust: localMode(trust) } : {}
   switch (trust.kind) {
     case 'none':
-      return { ...text, ...hostOpts(trust), trust: { include: 'none' } }
+      return { ...text, ...hostOpts(trust), trust: { include: 'none', ...localMode(trust) } }
     case 'root':
       return {
-        ...text, ...hostOpts(trust), trust: { include: { root: trust.dir ?? entryRoot } },
+        ...text, ...hostOpts(trust),
+        trust: { include: { root: trust.dir ?? entryRoot }, ...localMode(trust) },
       }
     case 'system':
-      return { ...text, ...hostOpts(trust) }
+      return { ...text, ...hostOpts(trust), ...local }
     default:  // system-warn: today's default plus the warning window
       return {
-        ...text, ...hostOpts(trust), trustWarn: makeTrustWarn(), trustWarnRoot: entryRoot,
+        ...text, ...hostOpts(trust), ...local,
+        trustWarn: makeTrustWarn(), trustWarnRoot: entryRoot,
       }
   }
 }
@@ -805,11 +821,57 @@ function hostOpts(trust: TrustArg): { hostVars?: HostVars } {
 }
 
 
+function readOpts(reads: Reads): { textExt?: string[], bytesExt?: string[] } {
+  return {
+    ...(0 === reads.textExt.length ? {} : { textExt: reads.textExt }),
+    ...(0 === reads.bytesExt.length ? {} : { bytesExt: reads.bytesExt }),
+  }
+}
+
+
+const EXT_EXAMPLE: { [flag: string]: string } = {
+  '--text-ext': 'md,sql',
+  '--bytes-ext': 'png,wasm',
+}
+
+
+// Add a reading flag's list to reads, or refuse it as a usage error.
+function takeExt(
+  flag: string, raw: string | undefined, reads: Reads, err: (s: string) => void): boolean {
+  const list = null == raw ? undefined : parseExtList(raw)
+  if (undefined === list) {
+    err(`aontu: ${flag} needs extensions, without dots (${flag} ${EXT_EXAMPLE[flag]})\n`)
+    return false
+  }
+  const key = '--text-ext' === flag ? 'textExt' : 'bytesExt'
+  reads[key] = [...reads[key], ...list]
+  return true
+}
+
+
+// An include reads a file one way, so no extension is in both lists.
+function extClash(reads: Reads, err: (s: string) => void): boolean {
+  const both = reads.textExt.find((e) => reads.bytesExt.includes(e))
+  if (undefined !== both) {
+    err(`aontu: --text-ext and --bytes-ext need different extensions (${both} is in both)\n`)
+  }
+  return undefined !== both
+}
+
+
+// Local mode, `--unpinned`, joins the trust profile: an import no lock
+// entry or hash pins loads.
+function localMode(trust: TrustArg): { unpinned?: true } {
+  return true === trust.unpinned ? { unpinned: true } : {}
+}
+
+
 function takeTrust(argv: string[], io: Io = PROCESS_IO, noVars?: string):
   { argv: string[], trust: TrustArg } | undefined {
   const rest: string[] = []
-  let trust: TrustArg = { kind: 'system-warn', textExt: [] }
-  let textExt: string[] = []
+  let trust: TrustArg = { kind: 'system-warn', ...NO_EXT }
+  const reads: Reads = { textExt: [], bytesExt: [] }
+  let unpinned = false
   const bindings: VarBinding[] = []
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
@@ -846,23 +908,24 @@ function takeTrust(argv: string[], io: Io = PROCESS_IO, noVars?: string):
         io.err('aontu: --include-root needs a directory\n')
         return undefined
       }
-      trust = { kind: 'root', dir, textExt }
+      trust = { kind: 'root', dir, ...NO_EXT }
     }
-    else if ('--text-ext' === arg) {
-      const list = null == argv[i + 1] ? undefined : parseTextExt(argv[++i])
-      if (null == list) {
-        io.err(
-          'aontu: --text-ext needs extensions, without dots' +
-          ' (--text-ext md,sql)\n')
+    else if ('--text-ext' === arg || '--bytes-ext' === arg) {
+      if (!takeExt(arg, argv[++i], reads, io.err)) {
         return undefined
       }
-      textExt = [...textExt, ...list]
+    }
+    else if ('--unpinned' === arg) {
+      unpinned = true
     }
     else {
       rest.push(arg)
     }
   }
-  trust = { ...trust, textExt }
+  if (extClash(reads, io.err)) {
+    return undefined
+  }
+  trust = { ...trust, ...reads, ...(unpinned ? { unpinned: true } : {}) }
   const hostVars = hostVarsOf(bindings, namesRead(rest, trust), io)
   return null === hostVars ? undefined :
     { argv: rest, trust: { ...trust, ...(undefined === hostVars ? {} : { hostVars }) } }
@@ -1019,23 +1082,16 @@ function bindingsOf(trust: TrustArg): string[] {
 // element, or anything that is not an extension, is a usage error
 // rather than a silently ignored word: a flag that quietly does
 // nothing is how a document ends up refused with no reason visible.
-function parseTextExt(arg: string): string[] | undefined {
-  const out: string[] = []
-  for (const raw of arg.split(',')) {
-    const ext = raw.trim().replace(/^\./, '').toLowerCase()
-    if ('' === ext || !/^[a-z0-9]+$/.test(ext)) {
-      return undefined
-    }
-    out.push(ext)
-  }
-  return out
+function parseExtList(arg: string): string[] | undefined {
+  const out = arg.split(',').map(extName)
+  return out.includes(undefined) ? undefined : out as string[]
 }
 
 
 // The evaluator options a REPL session's capability and reading mean.
 function replTrust(state: ReplState, entryRoot: string): any {
   return {
-    ...verbOpts(state.trust ?? { kind: 'system-warn', textExt: [] }, entryRoot),
+    ...verbOpts(state.trust ?? { kind: 'system-warn', ...NO_EXT }, entryRoot),
     ...exactOpts(state.exact),
   }
 }
@@ -1048,11 +1104,11 @@ function replTrust(state: ReplState, entryRoot: string): any {
 function verbTrust(trust: TrustArg, entryRoot: string): any {
   switch (trust.kind) {
     case 'none':
-      return { include: 'none' }
+      return { include: 'none', ...localMode(trust) }
     case 'root':
-      return { include: { root: trust.dir ?? entryRoot } }
+      return { include: { root: trust.dir ?? entryRoot }, ...localMode(trust) }
     default:
-      return undefined
+      return true === trust.unpinned ? localMode(trust) : undefined
   }
 }
 
@@ -1066,7 +1122,7 @@ function verbOpts(trust: TrustArg, entryRoot: string): any {
   const include = verbTrust(trust, entryRoot)
   return {
     ...(undefined === include ? {} : { trust: include }),
-    ...(0 === trust.textExt.length ? {} : { textExt: trust.textExt }),
+    ...readOpts(trust),
     ...hostOpts(trust),
   }
 }
@@ -2741,7 +2797,10 @@ const PKG_EXIT: Record<PkgVerdict, number> = {
 // resolver verifies with (ts/src/mod.ts), and for the same reason —
 // only the engine can say what a module MEANS.
 function pkgToolOptions(trust: TrustArg, entryRoot: string): PkgToolOptions {
-  const opts = verbOpts(trust, entryRoot)
+  // A package reads by its own declaration, so the flags reach none of
+  // these evaluations, and the tooling writes the pins, so it reads
+  // unpinned trees.
+  const opts = verbOpts({ ...trust, ...NO_EXT, unpinned: true }, entryRoot)
   // The user cache lives outside any confinement root, so a confined
   // run reads the vendor tree only -- as the evaluator's own module
   // leg already does when a root is set.
@@ -2752,6 +2811,7 @@ function pkgToolOptions(trust: TrustArg, entryRoot: string): PkgToolOptions {
       const a0 = new Aontu(opts)
       const ctx = a0.ctx({ collect: true })
       const val: any = a0.unify(src, { path }, ctx)
+      const first: string = ctx.err[0]?.why ?? ''
       return {
         gen: val.gen(a0.ctx({ collect: true })),
         hash: canonHash(val),
@@ -2759,6 +2819,7 @@ function pkgToolOptions(trust: TrustArg, entryRoot: string): PkgToolOptions {
         // The same question `aontu hash` asks before it will answer:
         // did this document stand up ON ITS OWN? See PkgToolEval.
         ok: 0 === ctx.err.length && true !== val.isNil,
+        spent: 'budget' === codeClass(first) ? first : '',
       }
     },
   }
@@ -2809,6 +2870,12 @@ function pkgText(sub: string, report: any): string {
       }
       if (null != m.moved) {
         lines.push('moved: ' + m.moved)
+      }
+      for (const e of m.text_ext ?? []) {
+        lines.push('text_ext: ' + e)
+      }
+      for (const e of m.bytes_ext ?? []) {
+        lines.push('bytes_ext: ' + e)
       }
       for (const f of m.archive.files) {
         lines.push('file: ' + f.path + ' ' + f.digest + ' ' + f.size)
@@ -3111,13 +3178,19 @@ const MODEL_HELP = 'aontu model get|why|set ... (try --help)'
 // to be found past a flag AND past its value: in `--text-ext get` the
 // `get` is the extension list, not the subcommand.
 const MODEL_SUBS = ['get', 'why', 'set']
-const GLOBAL_VALUED = ['--trust', '--include-root', '--text-ext', '--var', '--var-text', '--vars']
+const GLOBAL_VALUED = [
+  '--trust', '--include-root', '--text-ext', '--bytes-ext', '--var', '--var-text', '--vars',
+]
+const GLOBAL_FLAGS = ['--unpinned']
 
 
 function modelSubAt(argv: string[]): number {
   for (let i = 0; i < argv.length; i++) {
     if (GLOBAL_VALUED.includes(argv[i])) {
       i++
+      continue
+    }
+    if (GLOBAL_FLAGS.includes(argv[i])) {
       continue
     }
     return MODEL_SUBS.includes(argv[i]) ? i : -1
@@ -5754,16 +5827,16 @@ function finish(code: number): void {
 // spelling, so the caller owns the usage error.
 function parseTrustArg(value: string): TrustArg | undefined {
   if ('system' === value) {
-    return { kind: 'system', textExt: [] }
+    return { kind: 'system', ...NO_EXT }
   }
   if ('none' === value) {
-    return { kind: 'none', textExt: [] }
+    return { kind: 'none', ...NO_EXT }
   }
   if ('root' === value) {
-    return { kind: 'root', textExt: [] }
+    return { kind: 'root', ...NO_EXT }
   }
   if (value.startsWith('root:') && 'root:'.length < value.length) {
-    return { kind: 'root', dir: value.slice('root:'.length), textExt: [] }
+    return { kind: 'root', dir: value.slice('root:'.length), ...NO_EXT }
   }
   return undefined
 }
@@ -6138,8 +6211,9 @@ function main(argv: string[], servers: Servers = SERVERS): void {
   // gets the failure in the finding shape every other verb reports.
   let format: EvalFormat = 'text'
   const files: string[] = []
-  let trust: TrustArg = { kind: 'system-warn', textExt: [] }
-  let textExt: string[] = []
+  let trust: TrustArg = { kind: 'system-warn', ...NO_EXT }
+  const reads: Reads = { textExt: [], bytesExt: [] }
+  let unpinned = false
   // The REPL's SESSION protocol (G7 phase 7): one JSON line per
   // answer, so a harness can drive the session. Named --jsonl rather
   // than the design's --json, which would read as the `:json` output
@@ -6309,17 +6383,15 @@ function main(argv: string[], servers: Servers = SERVERS): void {
         process.stderr.write('aontu: --include-root needs a directory\n')
         return finish(2)
       }
-      trust = { kind: 'root', dir, textExt }
+      trust = { kind: 'root', dir, ...NO_EXT }
     }
-    else if ('--text-ext' === arg) {
-      const list = null == args[i + 1] ? undefined : parseTextExt(args[++i])
-      if (null == list) {
-        process.stderr.write(
-          'aontu: --text-ext needs extensions, without dots' +
-          ' (--text-ext md,sql)\n')
+    else if ('--text-ext' === arg || '--bytes-ext' === arg) {
+      if (!takeExt(arg, args[++i], reads, PROCESS_IO.err)) {
         return finish(2)
       }
-      textExt = [...textExt, ...list]
+    }
+    else if ('--unpinned' === arg) {
+      unpinned = true
     }
     else if (arg.startsWith('-')) {
       process.stderr.write(`aontu: unknown option ${arg} (try --help)\n`)
@@ -6338,7 +6410,10 @@ function main(argv: string[], servers: Servers = SERVERS): void {
     return finish(2)
   }
 
-  trust = { ...trust, textExt }
+  if (extClash(reads, PROCESS_IO.err)) {
+    return finish(2)
+  }
+  trust = { ...trust, ...reads, ...(unpinned ? { unpinned: true } : {}) }
 
   const file = files[0]
   if (null != file) {

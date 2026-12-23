@@ -61,6 +61,7 @@ export type SchemaOptions = {
   trust?: TrustOptions
 
   textExt?: string[]
+  bytesExt?: string[]
   readByExtension?: boolean
 }
 

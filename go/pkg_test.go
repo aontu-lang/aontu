@@ -48,11 +48,11 @@ func lockLine(t *testing.T, root string) string {
 	if nil != err {
 		t.Fatal(err)
 	}
-	lines := strings.Split(string(data), "\n")
-	if 2 > len(lines) {
-		t.Fatalf("no canonical line: %q", string(data))
+	_, body, found := strings.Cut(string(data), "\n")
+	if !found {
+		t.Fatalf("no lock after the header: %q", string(data))
 	}
-	return lines[1]
+	return body
 }
 
 func TestZipCanonicalIsOneDigestPerTree(t *testing.T) {
@@ -167,6 +167,54 @@ func TestArchiveAllowlistIsEnumerated(t *testing.T) {
 	}
 }
 
+// A package's declaration widens its own archive by exactly the
+// extensions its includes read, and the other refusals stand.
+func TestArchiveAdmitsADeclaredExtensionAndNothingElse(t *testing.T) {
+	also := archiveExts(PackageReads{Text: []string{"sql", "txt"}, Bytes: []string{"png", "js", "aon"}})
+	if "[sql png]" != fmt.Sprint(also) {
+		t.Fatalf("also %v", also)
+	}
+	for _, ok := range []string{"q.sql", "x/logo.PNG", "a.aontu", "i.txt"} {
+		if !ArchiveAdmits(ok, also...) {
+			t.Fatalf("%s refused", ok)
+		}
+	}
+	for _, bad := range []string{"e.wasm", "b.js", "old.aon", ".logo.png", "x/.q.sql", "run.sh"} {
+		if ArchiveAdmits(bad, also...) {
+			t.Fatalf("%s admitted", bad)
+		}
+	}
+
+	dir := t.TempDir()
+	write(t, filepath.Join(dir, "logo.png"), "PNG")
+	write(t, filepath.Join(dir, "q.sql"), "select 1;\n")
+	write(t, filepath.Join(dir, "e.wasm"), "wasm")
+	write(t, filepath.Join(dir, "exec.png"), "PNG")
+	if err := os.Chmod(filepath.Join(dir, "exec.png"), 0o755); nil != err {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(dir, "logo.png"), filepath.Join(dir, "link.png")); nil != err {
+		t.Fatal(err)
+	}
+	wantFiles, wantForbidden := "[logo.png q.sql]", "[e.wasm exec.png link.png]"
+	wantBare := "[e.wasm exec.png link.png logo.png q.sql]"
+	if "windows" == runtime.GOOS {
+		wantFiles, wantForbidden = "[exec.png logo.png q.sql]", "[e.wasm link.png]"
+		wantBare = "[e.wasm link.png logo.png q.sql]"
+	}
+	a := ArchiveOf(dir, also...)
+	paths := []string{}
+	for _, f := range a.Files {
+		paths = append(paths, f.Path)
+	}
+	if fmt.Sprint(paths) != wantFiles || fmt.Sprint(a.Forbidden) != wantForbidden {
+		t.Fatalf("files %v forbidden %v", paths, a.Forbidden)
+	}
+	if got := fmt.Sprint(ArchiveOf(dir).Forbidden); wantBare != got {
+		t.Fatalf("undeclared %v", got)
+	}
+}
+
 func TestArchiveOfSkipsMetaAndNamesTheForbidden(t *testing.T) {
 	dir := t.TempDir()
 	write(t, filepath.Join(dir, "pkg.aontu"), "pkg: {path: \"corp.example/x\"}\n")
@@ -258,14 +306,15 @@ func TestPkgTidyWritesTheLockfile(t *testing.T) {
 		t.Fatalf("verdict %q lock %v", r.Verdict, r.Lock)
 	}
 
-	// A HEADER the file's own reader skips, then ONE canonical line —
-	// sorted keys, no spaces — which is also the JSON the resolver
-	// reads a pin back from. The archive and the meaning are pinned,
-	// and no manifest, because nothing served this tree.
+	// A HEADER the file's own reader skips, then a canonical line for
+	// each entry, between the lines that open and close the lock: the
+	// whole is also the JSON the resolver reads a pin back from. The
+	// archive and the meaning are pinned, and no manifest, because
+	// nothing served this tree.
 	v, _ := New().Unify(modSource)
 	tree := filepath.Join(dir, "aontu_meta", "vendor", "corp.example", "schemas", "service")
-	want := "{\"lock\":{\"corp.example/schemas/service\":{\"archive\":\"" + ArchiveOf(tree).Digest +
-		"\",\"canon\":\"" + CanonHash(v) + "\",\"v\":\"1.4.2\"}}}"
+	want := "{\"lock\":{\n\"corp.example/schemas/service\":{\"archive\":\"" + ArchiveOf(tree).Digest +
+		"\",\"canon\":\"" + CanonHash(v) + "\",\"v\":\"1.4.2\"}\n}}\n"
 	if got := lockLine(t, dir); want != got {
 		t.Fatalf("lock line\n got %s\nwant %s", got, want)
 	}
@@ -280,7 +329,7 @@ func TestPkgTidyWithNoPackageFileLocksNothing(t *testing.T) {
 	if "ok" != r.Verdict || 0 != len(r.Lock) {
 		t.Fatalf("verdict %q lock %v", r.Verdict, r.Lock)
 	}
-	if got := lockLine(t, dir); "{\"lock\":{}}" != got {
+	if got := lockLine(t, dir); "{\"lock\":{}}\n" != got {
 		t.Fatalf("lock line %q", got)
 	}
 }
@@ -379,8 +428,10 @@ func TestPkgTidyLocksAnAliasWithThePackageItNames(t *testing.T) {
 	if "corp.example/schemas/service" != legacy.Pkg || "1.2.0" != legacy.V {
 		t.Fatalf("alias entry %+v", legacy)
 	}
-	if !strings.Contains(lockLine(t, dir), "\"pkg\":\"corp.example/schemas/service\",\"v\":\"1.2.0\"}") {
-		t.Fatalf("lock line %s", lockLine(t, dir))
+	if lines := strings.Split(lockLine(t, dir), "\n"); 5 != len(lines) ||
+		!strings.HasSuffix(lines[1], "\"pkg\":\"corp.example/schemas/service\",\"v\":\"1.2.0\"},") ||
+		!strings.HasPrefix(lines[2], "\"corp.example/schemas/service\":{") || "}}" != lines[3] {
+		t.Fatalf("lock lines %q", lines)
 	}
 	if v := PkgVerify(dir, nil); "ok" != v.Verdict {
 		t.Fatalf("verify: %+v", v)
@@ -624,6 +675,63 @@ func TestPkgManifestNeedsAVersionAndAnEntry(t *testing.T) {
 	bare := PkgManifestOf(t.TempDir(), "", nil)
 	if "error" != bare.Verdict || 3 != len(bare.Missing) {
 		t.Fatalf("verdict %q missing %v", bare.Verdict, bare.Missing)
+	}
+}
+
+// The lists reach the manifest, and the module's pin is the one its
+// value has with each include written out as the call.
+func TestPkgManifestCarriesTheDeclaredExtensions(t *testing.T) {
+	declares := func(lists string) string {
+		dir := pkgPublishable(t, "1.1.0", "logo: @\"./logo.png\"\nq: @\"./q.sql\"\n")
+		write(t, filepath.Join(dir, "pkg.aontu"),
+			"pkg: {path: \"corp.example/schemas/service\", version: \"1.1.0\","+
+				" main: \"service.aontu\""+lists+"}\npublish: public\n")
+		write(t, filepath.Join(dir, "logo.png"), "PNG")
+		write(t, filepath.Join(dir, "q.sql"), "select 1;\n")
+		return dir
+	}
+	r := PkgManifestOf(declares(`, text_ext: ["sql"], bytes_ext: [".PNG"]`), "", nil)
+	if "ok" != r.Verdict || nil == r.Manifest {
+		t.Fatalf("verdict %q missing %v forbidden %v", r.Verdict, r.Missing, r.Forbidden)
+	}
+	m := r.Manifest
+	if "[sql]" != fmt.Sprint(m.TextExt) || "[png]" != fmt.Sprint(m.BytesExt) {
+		t.Fatalf("lists %v %v", m.TextExt, m.BytesExt)
+	}
+	paths := []string{}
+	for _, f := range m.Archive.Files {
+		paths = append(paths, f.Path)
+	}
+	if "[logo.png pkg.aontu q.sql service.aontu]" != fmt.Sprint(paths) {
+		t.Fatalf("files %v", paths)
+	}
+	v, _ := New().Unify("logo: bytes(\"UE5H\")\nq: \"select 1;\\n\"")
+	if CanonHash(v) != m.Modules[0].Canon {
+		t.Fatalf("module pin %s", m.Modules[0].Canon)
+	}
+	text := ManifestText(m, nil, nil)
+	if !strings.Contains(text, `"bytes_ext":["png"]`) || !strings.Contains(text, `"text_ext":["sql"]`) {
+		t.Fatalf("manifest text %s", text)
+	}
+
+	// A package with no lists sends none.
+	plain := PkgManifestOf(pkgPublishable(t, "1.1.0", modSource), "", nil).Manifest
+	if 0 != len(plain.TextExt) || 0 != len(plain.BytesExt) ||
+		strings.Contains(ManifestText(plain, nil, nil), "_ext") {
+		t.Fatalf("plain lists %v %v", plain.TextExt, plain.BytesExt)
+	}
+
+	// Lists that cannot be read mint nothing.
+	for lists, why := range map[string]string{
+		`, text_ext: ["md"], bytes_ext: ["md"]`: "pkg.bytes_ext (md is in pkg.text_ext too)",
+		`, bytes_ext: "png"`:                    "pkg.bytes_ext (not a list of extensions)",
+		`, bytes_ext: [1]`:                      "pkg.bytes_ext (not a list of extensions)",
+		`, text_ext: ["a b"]`:                   "pkg.text_ext (not a list of extensions)",
+	} {
+		bad := PkgManifestOf(declares(lists), "", nil)
+		if "error" != bad.Verdict || "["+why+"]" != fmt.Sprint(bad.Missing) {
+			t.Fatalf("%s: %q %v", lists, bad.Verdict, bad.Missing)
+		}
 	}
 }
 
@@ -1111,9 +1219,9 @@ func TestPkgRefreezeRecomputesCanonPinsAndNothingElse(t *testing.T) {
 	}
 
 	// What it cannot re-pin it names, and writes nothing.
-	write(t, lockPath, strings.Replace(string(lock), "}}}",
-		"},\"corp.example/gone\":{\"archive\":\"\",\"canon\":\"aon1-g\",\"v\":\"1\"},"+
-			"\"not-a-module\":{\"archive\":\"\",\"canon\":\"aon1-n\",\"v\":\"1\"}}}", 1))
+	write(t, lockPath, strings.Replace(string(lock), "\n}}",
+		",\n\"corp.example/gone\":{\"archive\":\"\",\"canon\":\"aon1-g\",\"v\":\"1\"},"+
+			"\n\"not-a-module\":{\"archive\":\"\",\"canon\":\"aon1-n\",\"v\":\"1\"}\n}}", 1))
 	miss := PkgRefreeze(dir, nil)
 	if "missing" != miss.Verdict || 2 != len(miss.Missing) {
 		t.Fatalf("missing: %+v", miss)
@@ -1150,8 +1258,8 @@ func TestPkgTreeDrawsTheClosureFromTheStore(t *testing.T) {
 	}
 	lockPath := filepath.Join(dir, "aontu_meta", "pkg-lock.aontu")
 	lock, _ := os.ReadFile(lockPath)
-	write(t, lockPath, strings.Replace(string(lock), "}}}",
-		"},\"corp.example/gone\":{\"archive\":\"\",\"canon\":\"aon1-g\",\"v\":\"1\"}}}", 1))
+	write(t, lockPath, strings.Replace(string(lock), "\n}}",
+		",\n\"corp.example/gone\":{\"archive\":\"\",\"canon\":\"aon1-g\",\"v\":\"1\"}\n}}", 1))
 	write(t, filepath.Join(dir, "pkg.aontu"), "dep: {\"corp.example/s\": {v: \"1.0.0\"}}\n")
 	miss := PkgTree(dir, nil)
 	if "missing" != miss.Verdict || "." != miss.Root || 1 != len(miss.Missing) {

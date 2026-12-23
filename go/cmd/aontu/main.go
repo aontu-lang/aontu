@@ -128,10 +128,17 @@ Options:
                   command warns once for an include that leaves the
                   entry root
   --include-root <dir>  Shorthand for --trust root:<dir>
+  --unpinned      Local mode: an imported package that neither the
+                  lockfile nor a #hash pins loads from the vendor tree
+                  unchecked, where it is otherwise refused as
+                  module_unpinned. The verbs that take --trust take it too
   --text-ext <e>  Read these extensions as text too, comma-separated,
                   with or without dots (md,sql). .txt needs no flag; a
                   named format keeps its meaning, and .js stays
                   refused. The verbs that take --trust take it too
+  --bytes-ext <e>  Read these extensions as bytes, with the limits of
+                  --text-ext (png,wasm). Neither flag reaches another
+                  package: its pkg.aontu names what its own files read
   --var <n>=<v>   Bind $n to v read as aontu source: n=3 is an integer,
                   env=prod a string. Repeatable, on every verb that
                   evaluates a document; fmt, upgrade, publish and the
@@ -709,15 +716,17 @@ type trustArg struct {
 	kind     string // "system-warn", "system", "none", "root"
 	dir      string // root's directory ("" = the entry root)
 	textExt  []string
+	bytesExt []string
 	hostVars map[string]aontu.HostVar
 	bindings []varBinding
+	unpinned bool // local mode, --unpinned
 }
 
-func parseTextExt(arg string) ([]string, bool) {
+func parseExtList(arg string) ([]string, bool) {
 	out := []string{}
 	for _, raw := range strings.Split(arg, ",") {
 		ext := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(raw), "."))
-		if "" == ext || !textExtRe.MatchString(ext) {
+		if "" == ext || !extRe.MatchString(ext) {
 			return nil, false
 		}
 		out = append(out, ext)
@@ -725,7 +734,41 @@ func parseTextExt(arg string) ([]string, bool) {
 	return out, true
 }
 
-var textExtRe = regexp.MustCompile(`^[a-z0-9]+$`)
+var extRe = regexp.MustCompile(`^[a-z0-9]+$`)
+
+var extExample = map[string]string{"--text-ext": "md,sql", "--bytes-ext": "png,wasm"}
+
+// takeExt adds a reading flag's list, the head of rest, to reads, or
+// refuses it as a usage error.
+func takeExt(flag string, rest []string, reads *trustArg, stderr io.Writer) bool {
+	parsed, ok := []string(nil), false
+	if 0 < len(rest) {
+		parsed, ok = parseExtList(rest[0])
+	}
+	if !ok {
+		io.WriteString(stderr, "aontu: "+flag+" needs extensions, without dots ("+
+			flag+" "+extExample[flag]+")\n")
+		return false
+	}
+	if "--text-ext" == flag {
+		reads.textExt = append(reads.textExt, parsed...)
+	} else {
+		reads.bytesExt = append(reads.bytesExt, parsed...)
+	}
+	return true
+}
+
+// An include reads a file one way, so no extension is in both lists.
+func extClash(reads trustArg, stderr io.Writer) bool {
+	for _, e := range reads.textExt {
+		if slices.Contains(reads.bytesExt, e) {
+			io.WriteString(stderr, "aontu: --text-ext and --bytes-ext need different extensions ("+
+				e+" is in both)\n")
+			return true
+		}
+	}
+	return false
+}
 
 // parseTrustArg reads a --trust value; ok is false for an unknown
 // spelling, so the caller owns the usage error.
@@ -772,18 +815,12 @@ func applyTrust(a *aontu.Aontu, trust trustArg, entryRoot string, stderr io.Writ
 	// capability below reads text the same way, and only WHICH files
 	// are reachable differs.
 	a.TextExt = trust.textExt
+	a.BytesExt = trust.bytesExt
 	a.HostVars = trust.hostVars
+	a.Trust = verbTrust(trust, entryRoot)
 	switch trust.kind {
-	case "none":
-		a.Trust = &aontu.TrustOptions{IncludeNone: true}
-	case "root":
-		dir := trust.dir
-		if "" == dir {
-			dir = entryRoot
-		}
-		a.Trust = &aontu.TrustOptions{IncludeRoot: dir}
-	case "system":
-		// explicit system: unconfined, no warnings
+	case "none", "root", "system":
+		// an explicit capability: no warnings
 	default: // system-warn: today's default plus the warning window
 		a.TrustWarn = makeTrustWarn(stderr)
 		a.TrustWarnRoot = entryRoot
@@ -793,7 +830,8 @@ func applyTrust(a *aontu.Aontu, trust trustArg, entryRoot string, stderr io.Writ
 func takeTrust(argv []string, stderr io.Writer, noVars ...string) ([]string, trustArg, bool) {
 	rest := []string{}
 	trust := trustArg{kind: "system-warn"}
-	textExt := []string{}
+	reads := trustArg{}
+	unpinned := false
 	bindings := []varBinding{}
 	for i := 0; i < len(argv); i++ {
 		switch {
@@ -834,24 +872,22 @@ func takeTrust(argv []string, stderr io.Writer, noVars ...string) ([]string, tru
 				return nil, trustArg{}, false
 			}
 			trust = trustArg{kind: "root", dir: argv[i]}
-		case "--text-ext" == argv[i]:
+		case "--text-ext" == argv[i] || "--bytes-ext" == argv[i]:
 			i++
-			parsed, ok := []string(nil), false
-			if i < len(argv) {
-				parsed, ok = parseTextExt(argv[i])
-			}
-			if !ok {
-				io.WriteString(stderr,
-					"aontu: --text-ext needs extensions, without dots"+
-						" (--text-ext md,sql)\n")
+			if !takeExt(argv[i-1], argv[i:], &reads, stderr) {
 				return nil, trustArg{}, false
 			}
-			textExt = append(textExt, parsed...)
+		case "--unpinned" == argv[i]:
+			unpinned = true
 		default:
 			rest = append(rest, argv[i])
 		}
 	}
-	trust.textExt = textExt
+	if extClash(reads, stderr) {
+		return nil, trustArg{}, false
+	}
+	trust.textExt, trust.bytesExt = reads.textExt, reads.bytesExt
+	trust.unpinned = unpinned
 	if !bindHost(&trust, bindings, namesRead(rest, trust), stderr) {
 		return nil, trustArg{}, false
 	}
@@ -1059,13 +1095,16 @@ const noHost = "a package is published with no host to bind its names"
 func verbTrust(trust trustArg, entryRoot string) *aontu.TrustOptions {
 	switch trust.kind {
 	case "none":
-		return &aontu.TrustOptions{IncludeNone: true}
+		return &aontu.TrustOptions{IncludeNone: true, Unpinned: trust.unpinned}
 	case "root":
 		dir := trust.dir
 		if "" == dir {
 			dir = entryRoot
 		}
-		return &aontu.TrustOptions{IncludeRoot: dir}
+		return &aontu.TrustOptions{IncludeRoot: dir, Unpinned: trust.unpinned}
+	}
+	if trust.unpinned {
+		return &aontu.TrustOptions{Unpinned: true}
 	}
 	return nil
 }
@@ -1096,6 +1135,7 @@ func aontuForFileTrust(file string, trust trustArg) *aontu.Aontu {
 		abs = file
 	}
 	a.TextExt = trust.textExt
+	a.BytesExt = trust.bytesExt
 	a.HostVars = trust.hostVars
 	if capability := verbTrust(trust, filepath.Dir(abs)); nil != capability {
 		a.Trust = capability
@@ -1280,7 +1320,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, tty bool) int
 	exact := false
 	var files []string
 	trust := trustArg{kind: "system-warn"}
-	textExt := []string{}
+	reads := trustArg{}
+	unpinned := false
 	bindings := []varBinding{}
 
 	for i := 0; i < len(args); i++ {
@@ -1335,19 +1376,13 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, tty bool) int
 				return 2
 			}
 			trust = trustArg{kind: "root", dir: args[i]}
-		case "--text-ext":
+		case "--text-ext", "--bytes-ext":
 			i++
-			parsed, ok := []string(nil), false
-			if i < len(args) {
-				parsed, ok = parseTextExt(args[i])
-			}
-			if !ok {
-				fmt.Fprintln(stderr,
-					"aontu: --text-ext needs extensions, without dots"+
-						" (--text-ext md,sql)")
+			if !takeExt(arg, args[i:], &reads, stderr) {
 				return 2
 			}
-			textExt = append(textExt, parsed...)
+		case "--unpinned":
+			unpinned = true
 		default:
 			if strings.HasPrefix(arg, "-") {
 				fmt.Fprintf(stderr, "aontu: unknown option %s (try --help)\n", arg)
@@ -1365,7 +1400,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer, tty bool) int
 		return 2
 	}
 
-	trust.textExt = textExt
+	if extClash(reads, stderr) {
+		return 2
+	}
+	trust.textExt, trust.bytesExt = reads.textExt, reads.bytesExt
+	trust.unpinned = unpinned
 
 	file := ""
 	if 0 < len(files) {

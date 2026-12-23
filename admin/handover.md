@@ -1,21 +1,180 @@
 # Handover: the lang refinement plan
 
 Where the work on [the lang refinement plan](../sketch/LANG-REFINEMENT-PLAN.0.md)
-stands on 2026-12-16, after ST1 landed with its first type, rulings
-126 to 139 were made, and LV3 to LV5, ST2 with its definition, ruling
-127 and ST4 to ST7 were built, and what
-whoever takes it on needs to know. The plan is the design: its parts,
-its rulings and its order. This note is the state of the work against
-it, what waits on whom, and what was learned building it. It is a
-snapshot: the plan's progress notes, [`CHANGELOG.md`](../CHANGELOG.md)
-and the merged pull requests stay current, and this note does not.
+stands on 2026-12-17, after rulings 126 to 150 were made and most of
+them built, and what whoever takes it on needs to know. Much of the
+built work is not merged yet: read
+[the first section](#start-here-the-work-in-flight) first, for what is
+built, where it is, what each piece still needs and the order to
+finish in. The plan is the design: its parts, its rulings and its
+order. This note is the state of the work against it, what waits on
+whom, and what was learned building it. It is a snapshot: the plan's
+progress notes, [`CHANGELOG.md`](../CHANGELOG.md) and the merged pull
+requests stay current, and this note does not.
+
+## Start here: the work in flight
+
+On 2026-12-17 one pull request from this work is open, #1252, with
+every check green. The rest is built and committed on branches pushed
+to this repository, to `aontu-lang/system` and to `aontu-lang/mod`, and
+none of it is merged. Below, **PR 22** is the pull request of the
+integration branch and **PR 23** the one that gathers the wave's
+branches; neither is open yet. When each opens, write its number in
+place of the name throughout this note.
+
+### #1252, open
+
+It holds ruling 134 in both language servers, findings 38 to 45 by
+ruling 139, BT3 with rulings 138 and 140, the definitions of ST4 to
+ST6, main's nightly coverage gate restored, and the fixes of its
+review (findings 87 and 88). On its head, `e3f0c61c`, CI passed (the
+happy path, the sampled group and Go), and so did a forced build with
+no drift after `make build-ts`, the comment gate, gofmt, `go vet`,
+`make quick`, TypeScript groups 1, 2, 5 and 6, and Vale at error level
+with its counts as recorded. Both review threads are resolved, and
+`main` has not moved past #1253, which the branch has merged.
+
+What is left before it merges:
+
+- **Its description** predates the review fixes. Add the package-file
+  walk stopped at the root, Go's poset comparison reading the include
+  extensions, and the three `view.tsv` rows `poset-reads-*`.
+- **Coverage of the review fixes.** A focused run reached every
+  changed Go block but one, `go/source.go` lines 122 to 127, which deny
+  a module resolved outside the root. The test that reaches it,
+  `TestModVendorOutsideRootIsDenied` in `go/mod_test.go`, was outside
+  that run's pattern, and the `e38` branch removes those lines. The
+  run's TypeScript half measured no line of the changed range, so the
+  TypeScript side is unmeasured until the nightly coverage gate runs.
+
+Merge it with its head pinned, then restart the work branch from
+`main`.
+
+### PR 22: the integration branch
+
+`claude/happy-sagan-unfzdd-int22` holds rulings 141 to 143 in both
+engines and the definition, with findings 61 and 62, and the records:
+the plan's rulings 144 to 147 and their note, and findings 89 to 95
+here. Its base merged #1252's branch before the review fixes
+(`cecae014`), so merge `main` in once #1252 merges. Checked on its head
+on 2026-12-16: `make quick`, TypeScript groups 1 and 2 with no
+failure, and no drift after `make build-ts`. Not checked after the
+merge: the definition's path rows, `lake exe oracle paths` against
+`test/spec/def-path.tsv`. Its own copy of this note is older: in a
+conflict, take this one.
+
+### The wave's branches, for PR 23
+
+Each is a few commits on its base, and every gate its brief named
+passed on it: a forced build with no drift, the comment gate, gofmt,
+`make quick` with the whole Go suite uncached, the TypeScript groups
+holding the tests it touched, its row files in both runners, focused
+coverage of its changed lines, Vale and the counts. Each carries a
+`CHANGELOG.md` entry citing its ruling, and its rows' answers are the
+two engines agreeing. The branch names begin
+`claude/happy-sagan-unfzdd-`.
+
+| Branch | What it builds | Base | Stored rows moved |
+|---|---|---|---|
+| `e35` | findings 60 and 85: `make build-ts` writes the counts of `docs/test-coverage.md`, by `ts/scripts/coverage-counts.cjs`, and a gate-group test refuses a stale page | `2f6640ea` | none |
+| `e30` | ruling 144: `bytes()` reads base64, base64url and hex directly, with no step bound, in both engines; its last commit does the same for `format()` of the three, which the definition requires, and can be dropped | `85ad67ac` | `bytes.tsv`: `largest-value-read`, `past-the-step-bound` and its message give way to the section "A long text" |
+| `e36` | findings 89 and 90, under ruling 147: an extension name is ASCII letters and digits in both engines and Go's command line; acquisition refuses a package file whose lists the client refuses | `cecae014` | none |
+| `e37` | findings 94 and 95, under ruling 147: `view` says "nothing to draw" only of one document; TypeScript's library reads an entry path not on disk as Go's does; its last commit, TypeScript's server finding a folder as Go's does, can be dropped | `cecae014` | none |
+| `e38` | ruling 148: under a confinement root, module resolution reads nothing above the root; Go's nested evaluators now carry the trust profile, as TypeScript's did | `e3f0c61c` | none |
+| `e31` | ruling 147's four tightenings, findings 63, 64, 71 and 72; and Go refuses a `gen()` custom expression whose output fails to generate, as TypeScript does | `85ad67ac` | none |
+| `e32` | ruling 147's thirteen defects of frames, messages and places; TypeScript's data-file values now carry their file, as Go's do | `85ad67ac` | none, though the whole message of some `err` rows moved below the text they assert, now matching across the engines |
+| `e33` | ruling 147's five formatter defects, and a crash both formatters had on a wide statement holding alias shorthand names or an `export` | `85ad67ac` | `fmt.tsv`: `fmt-refuse-multi-document` gives way to `fmt-root-maps-keep-braces` |
+
+Gather them on one branch from `main` after PR 22 merges, in the
+table's order. They meet in `CHANGELOG.md` (keep every entry), the
+counts in `.vale.ini` and `STYLE-GUIDE.md` (re-measure with Vale
+3.14.0, and correct the note's sub-count of `above` hits, which is
+stale), `ts/dist` (rebuild), `docs/test-coverage.md` (run
+`make coverage-counts` on the conflicted page), `docs/trust.md` and
+`docs/reference-packages.md`, the module and include legs of
+`ts/src/lang.ts` and `go/source.go`, and the conjunct builder and
+`sealClash` in `ts/src/lang.ts` and `go/lang.go`. Gate the gathered
+tree whole, the definition's path rows included, before PR 23 opens.
+
+### The package system and the client
+
+Ruling 149's two pull requests, built on branches named
+`claude/happy-sagan-unfzdd-e39` in each repository:
+
+- **`aontu-lang/system`**, on `8609810`: step 19 (`trojan_source`)
+  skips a file whose extension the manifest's `bytes_ext` lists and the
+  allowlist does not already name; step 18 still reads it. The pin
+  moved, with its diagrams. A Worker test publishes a bytes file
+  carrying a bidirectional control and finds it refused at step 22,
+  not 19, because the Worker's engine, 0.76.0, reads no list. Root
+  `npm test`, the Worker's suite with coverage at 100 %, Vale and the
+  counts pass. It can open and merge now.
+- **`aontu-lang/mod`**, on `2ed4f2d`: a section of `PROOF-CONTRACT.md`,
+  indexed in its `AGENTS.md`, says how a client's acquire and sync
+  read a package's extension lists: the refusal of an extension in
+  both lists, the comparison of the package file's lists with the
+  manifest's, and admission by each package's own lists. `npm test`,
+  Vale and the counts pass. It describes the engine of the `e36`
+  branch, so merge it with or after the release of 0.77.0.
+
+### Rulings 148 to 150, not yet in the plan
+
+Ruled on 2026-12-16 in one question dialog, after ruling 147. Record
+them in the plan in a section of their own, as the earlier rulings
+are.
+
+148. **Module resolution under a confinement root** (finding 93).
+    Ruled: under a root, module resolution looks no further than the
+    root, as the walk for a package file does. A lockfile, an alias
+    declaration or a vendored module inside the root still resolves,
+    and the trust contract's "package resolution never runs" is made
+    exact. Built in both engines, on `e38`. The other choices refused
+    every module import under a root, or kept the behaviour and
+    rewrote the contract's sentence.
+149. **The package system's two follow-ups** (finding 92). Ruled: both
+    now, each as a pull request merged after its checks: step 19 of
+    `aontu-lang/system` checks no file read as bytes, and
+    `aontu-lang/mod` says how acquire and sync read a package's
+    extension lists. Built on the two `e39` branches. The other choices
+    did step 19 alone, or left both to the maintainer.
+150. **A release of 0.77.0.** Ruled: once #1252, PR 22 and PR 23 merge,
+    release 0.77.0 as [the release page](../docs/release-and-tag.md)
+    says, over OIDC, then pin it in the package system's Worker. The
+    other choice left the release to the maintainer.
+
+### The order to finish in
+
+1. Put [the questions not yet put](#not-yet-put) to the maintainer.
+   None blocks the next steps unless an answer reverses a choice a
+   branch built.
+2. Merge #1252, then PR 22, each after `main` is merged in and what
+   the merge touched passes again.
+3. Open and merge the `aontu-lang/system` pull request; it does not
+   wait on the engine.
+4. Gather the wave's branches as above, open PR 23, answer its review
+   in both engines, and merge it.
+5. Build what the answers rule.
+6. Release 0.77.0 by ruling 150. `main` already names 0.77.0 in
+   `ts/package.json`, so follow the release page's "When `main`
+   already names the version", and its "Releasing without `gh`" where
+   `gh` porcelain is refused: move `release`, dispatch `publish.yml`
+   over OIDC, and check the tags `v0.77.0` and `go/v0.77.0`. The
+   nightly run that a push to `release` starts checks coverage in both
+   ports.
+7. In `aontu-lang/system`, raise the Worker's `aontu` to 0.77.0 in the
+   root `package.json` and in `worker/package.json`, turn the step-22
+   refusal of the bytes test into a publish, and let step 17 read
+   `packageSelf(...).reads` in place of its own reading of the package
+   file (finding 126).
+8. Merge the `aontu-lang/mod` pull request.
 
 ## Where it stands
 
 The plan has 61 tasks. Part 5's six are deferred by ruling. Of the
-other 55, which count P0, the rulings on parts 2 to 7, 47 are done, 6
-are in progress and 2 have not started. No pull request from this
-work is open.
+other 55, which count P0, the rulings on parts 2 to 7, 51 are done, 2
+are in progress and 2 have not started. One pull request from this
+work is open, #1252; the first section lists what is built and not
+merged.
 
 | Part | Done | In progress | Not started |
 |---|---|---|---|
@@ -25,13 +184,13 @@ work is open.
 | 4, a short form for a key pattern | KP1, KP2 | | |
 | 5, OpenAPI | deferred by ruling | | |
 | 6, host values on the command line | HV1 to HV4 | | |
-| 7, binary types | BT1, BT2, BT4, BT5 | BT3 | |
+| 7, binary types | BT1 to BT5 | | |
 | 8, root path references | RP1 to RP5 | | |
 | 9, language versions | LV1 to LV5 | | |
-| 10, more scalar types | ST1 to ST3, ST7 | ST4 to ST6 | |
+| 10, more scalar types | ST1 to ST7 | | |
 | 11, the open issues | IS1, IS2 | IS3 | |
 
-The six in progress:
+The two in progress:
 
 - **C6**, the five defects on the comprehension routes. #870, #871 and
   #754 are fixed. #850, and the half of #868 still open, are the parser
@@ -41,13 +200,6 @@ The six in progress:
   `@tabnas/expr` past 0.6.4, then the pins raised in aontu with the
   shared row, close it. The same family is behind two more findings
   below.
-- **ST4 and ST6**, the five identifiers and a name written in quotes.
-  Built in both engines, with 788 shared rows; the definition's side is
-  being built from the engines' account of what it must model.
-- **ST5**, `bytes`. Built in both engines, with 222 shared rows; the
-  definition's side is being built with ST4's.
-- **BT3**, an include read as bytes, with what a package carries by
-  ruling 138.
 
 LV2 is done by ruling 129: its table stays empty until a change of
 meaning after 0.77, and its reading lands with that first entry.
@@ -59,9 +211,11 @@ file operand read by its extension is done; the pins, the output flag,
 
 ## What each remaining task waits on
 
-- **Nothing, or only work that is done:** BT3 with ruling 138, the
-  definitions of ST4 to ST6, finding 37's placement by ruling 134, and
-  findings 38 to 45 by ruling 139.
+- **Nothing, or only work that is done:** none of the plan's tasks.
+  Beside the plan, findings 59, 60, 63 to 86, 89, 90 and 93 to 95
+  below are fixed on the branches the first section lists, by rulings
+  144, 147 and 148, and finding 92 by ruling 149; ruling 145 is merged
+  in the package system's repository.
 - **Something outside the plan:** IS3, the rest of C6 and the pins on
   the `@tabnas/expr` release. CG3 on a push from an account with the
   GitHub `workflow` scope, since it changes
@@ -78,10 +232,15 @@ file operand read by its extension is done; the pins, the output flag,
 4. **The kind under a hover.** Since LS2 both servers call `null`
    *null* and a `path(...)` value *path*, where TypeScript said
    *scalar*. Whether those two words stay is open.
-5. **Whether to file findings 1 to 21, 33 to 36 and 46 to 48 below**,
-   22 to 32 and 37 to 45 being ruled,
-   and the questions in the last section, each settled conservatively
-   in the building and each the maintainer's to change.
+5. **Whether to file the findings below that no ruling covers**: 1 to
+   21, 33 to 36, 46 to 48, 91 and 96 to 129. Each of the others says
+   whether it is ruled, fixed or being fixed. And the questions in the
+   last section, each settled conservatively in the building and each
+   the maintainer's to change.
+6. **The questions not yet put**, the last section's first part: nine
+   that need a ruling, and the choices settled building rulings 144
+   and 147 to 149. The release of 0.77.0, which waited here, is ruled
+   (ruling 150) and is the work's to do.
 
 ## Found and not filed
 
@@ -442,45 +601,47 @@ Each was found on the way to something else, and none is in an issue.
    loaded it, in both servers, which `placeOf` in `ts/src/lsp.ts` and
    `Check` in `go/check.go` already intend for a loaded root value,
    would end it. Ruled to be fixed so, in both servers: ruling 134.
-   Found building ruling 127.
+   Found building ruling 127. Fixed in #1252.
 38. **A data key spelling a declared alias's name crashes TypeScript.**
    `"%t": 1, %t =` is "Cannot read properties of null" in TypeScript
    and `{"%t":1}` in Go; with `, y: %t` added, TypeScript still crashes
    and Go frames `$.y` at 1:1. No shared row can hold it while
    TypeScript crashes. Found building ruling 127. Ruled to be fixed,
-   in both engines: ruling 139.
+   in both engines: ruling 139. Fixed in #1252: the quoted key is a key
+   beside the declaration, `{"%t":1}` in both.
 39. **An alias declaration as a list element has two paths.**
    `a: [%t =]` is framed at `$.a.0.%t`, 1:9, in TypeScript and at
    `$.a.0`, 1:4, in Go. Found building ruling 127. Ruled to be fixed,
-   in both engines: ruling 139.
+   in both engines: ruling 139. Fixed in #1252: `$.a.0` in both.
 40. **Go frames a refused key inside a loaded document in the document
    that loads it.** A loaded file holding `x=y: 1` is `bare_punct` at
    `inc2.aontu:2:2` in TypeScript and at `p.aontu:1:7` in Go, whose
    `keyRefusal` records the file but never reads it. Found building
    ruling 127, which gave elided values their file the same way.
-   Ruled to be fixed, in the CLI and `vet`: ruling 139.
+   Ruled to be fixed, in the CLI and `vet`: ruling 139. Fixed in
+   #1252.
 41. **A repeated key whose later value is elided answers two ways.**
    `a: 1` then `a:` is `{"a":1}` in TypeScript and `parse_unknown`,
    with no site, in Go; through a load the two engines differ the same
    way. `elided_value` in both would end it. Found building ruling 127.
-   Ruled to be fixed so: ruling 139.
+   Ruled to be fixed so: ruling 139. Fixed in #1252.
 42. **An elided key pattern in a list is no error.** `x: [&:]` answers
    without one in both engines, where `x: {&:}` is `elided_value`.
    Found building ruling 127. Ruled to be `elided_value` too: ruling
-   139.
+   139. Fixed in #1252.
 43. **The depth budget's trip depends on the order of evaluation.**
    `y: {z: $.x}` written before an `x` nested 997 deep is
    `unify_cycle` in both engines, where the value itself is within the
    budget; the rows of ruling 127 hold that order. Found building
    ruling 127. Ruled to be recorded in `docs/trust.md` as a known
-   limit, the budget unchanged: ruling 139.
+   limit, the budget unchanged: ruling 139. Recorded in #1252.
 44. **TypeScript windows a long line in an error's excerpt**, where Go
    prints it whole. Found building ruling 127. Ruled: Go windows it as
-   TypeScript does, ruling 139.
+   TypeScript does, ruling 139. Fixed in #1252.
 45. **`docs/trust.md`'s list of the codes a budget raises names no
    `max_depth`**, nor `alias_budget`, `module_depth`,
    `view_rows_exceeded` or `jsonschema_budget`. Found building ruling
-   127. Ruled to be named: ruling 139.
+   127. Ruled to be named: ruling 139. Named in #1252.
 46. **The `scalar_text` hint shows `semver`'s examples whatever the
    type.** `v: date("2026-02-30")` prints `Examples: v: semver("1.2.3")
    -> ...` under "This text is not a date", in both CLIs alike, and so
@@ -500,6 +661,376 @@ Each was found on the way to something else, and none is in an issue.
    published page cites none. A published page carries "ruling 133"
    only because the style gate has no pattern for it. Found merging
    ST2's definition.
+49. **Go reports four problems inside an included file without the
+   file that writes them**: an unknown variable that starts a path,
+   `$ba.r`; an unbound hole; an alias below the top level; and an
+   argument of `export`. Go's CLI frames them in the including file,
+   where TypeScript's names the included file, and Go's server reads
+   their place in that file as a place in the document. Found building
+   ruling 134. Ruled to be fixed in Go's engine: ruling 142.
+50. **A cycle value has no source position in TypeScript.** Rows 106 to
+   109 of `test/spec/recursion.tsv`, included as `v: @"./inc.aontu"`:
+   one `unify_cycle`, for `relate($.t.D)`, has no position in
+   TypeScript and one in Go. Found building ruling 134. Recorded by
+   ruling 143.
+51. **The engines place an alias's value differently.** Row 194 of
+   `test/spec/alias.tsv`, `%m = 1`, `z: %m = 2`, `y: %m`: TypeScript
+   names the `%m`, Go the `2`, as the open document and through an
+   include alike. Found building ruling 134. Recorded by ruling 143.
+52. **The engines place a data file's values differently.**
+   `@"./obj.json"` then `q: 1`, with `obj.json` holding `{"q": 2}`, is
+   placed at 0:0 by TypeScript's server and 1:3 by Go's, and a meet of
+   a data file's value with another names its two values in opposite
+   orders. Found building ruling 134. Recorded by ruling 143.
+53. **A deprecation in an included file is placed at its row and column
+   in TypeScript, and at its byte offset in Go**, each read as a place
+   in the document. Found building ruling 134. Recorded by ruling 143.
+54. **TypeScript crashes on a value include of a file holding
+   `foo = 1`.** `pastDepth` in `ts/src/aontu.ts` reads `val.site.load`
+   on a value with no source position, and the CLI exits with
+   "unexpected error"; Go answers `bare_punct`. Found building ruling
+   134. Ruled to be fixed: ruling 143. Fixed in PR 22: both engines
+   answer `bare_punct` at `$.v.1`.
+55. **An include of a value that is not a map, merged into a map, is a
+   conflict in TypeScript and nothing in Go.** `b: 1` then
+   `@"./one.aontu"`, with `one.aontu` holding `1`, and a text file
+   included as a bare member, are refused by TypeScript and dropped by
+   Go. Found building ruling 134 and BT3. Ruled to be fixed: ruling
+   143. Fixed in PR 22: it meets the map that holds it, so both
+   engines refuse it as `map`, as `{b: 1} & 1` is.
+56. **A list written without brackets drops its spread in TypeScript.**
+   `1, &: string` is `[1]` in TypeScript and `no_scalar_unify` in Go,
+   which keeps the spread as both do with brackets. Found building
+   ruling 139. Ruled to be fixed: ruling 143. Fixed in PR 22, each
+   element now pathed at its own index in TypeScript too.
+57. **An elided value in a declaration nothing uses is refused by
+   neither engine**: `%t =` and `%t = {a:}` generate `{}`, where an
+   unused body that is ill-formed is refused. Found building ruling
+   139. Ruled to be refused: ruling 141. Fixed in PR 22.
+58. **A declaration after a key's colon has the defects finding 39 had
+   in a list element.** `a: %t =` is `path_cycle` in both engines, and
+   `a: %t =, y: %t` is `path_cycle` in TypeScript and `elided_value` in
+   Go. Found building ruling 139. Ruled to be fixed as for the
+   element: ruling 141. Fixed in PR 22.
+59. **The canonical text of a large bytes include does not read back.**
+   An include reads a file's bytes whole, but `bytes()` reads its text
+   under the format reader's step bound, so the canon of a file past
+   about 157,000 bytes is refused as `scalar_text` when read back, in
+   both engines. Reading `bytes()` text by a direct decoder with no
+   step bound would end it. Found building BT3. Ruled to be read so:
+   ruling 144.
+60. **`docs/test-coverage.md` heads its Go list "129 marked sites"**,
+   where its own command counts 135, before BT3 and after it. Found
+   building BT3. To be fixed with finding 85, by generating the
+   page's counts so that they cannot go stale.
+61. **Four writers of the definition's oracle print an expected JSON
+   cell without doubling a backslash**, in `spec/Oracle/Gen.lean` and
+   `spec/Oracle/Custom.lean`. None of their rows holds one yet; the
+   writer of the generated rows was fixed when row ig3 needed it.
+   Found building the definition of ST4 to ST6. Fixed in PR 22: one
+   helper writes every expected cell.
+62. **The definition holds no row for a scalar type's output option**,
+   which both engines refuse with `gen_option` by decision 138 and the
+   definition refuses through `Shape.typed`. Found building the
+   definition of ST4 to ST6. Fixed in PR 22: 198 rows of
+   `test/spec/def-path.tsv`, eleven types by six options by three
+   modes, answered alike by the definition and both engines.
+63. **An elided spread in a list without brackets in parentheses, or
+   opening with an expression, is dropped silently**, in both engines:
+   `a: (1, &:, 2)` generates `{"a":[1,2]}` and `1 & number, &:`
+   generates `[1]`, where `1, &:` is refused. Found building ruling
+   143. Ruled to be refused: ruling 147.
+64. **A spread among a call's arguments**: `x: upper(a, &: string)` is
+   `{"x":"A"}` in TypeScript and `invalid-arg` in Go, and
+   `x: len(1, &: number)` is `mapval_no_gen` in TypeScript and
+   `func_arity` in Go. Found building ruling 143. Ruled to be refused
+   in both: ruling 147.
+65. **The renderers frame a value with no position differently**: Go
+   prints `<no-file>:-1:-1`, TypeScript `file:-1:-1` once the value has
+   a file, so an included list without brackets carries no file in
+   TypeScript and the two show different excerpts. Found building
+   ruling 143. Ruled to be fixed: ruling 147.
+66. **Go frames a reference in a parenthesised list's spread at
+   -1:-1**: `a: (1, &: $.nope)`, which TypeScript frames at 1:11.
+   Found building ruling 143. Ruled to be fixed: ruling 147.
+67. **TypeScript prints one refusal three times**:
+   `x: join([a, 1, $.nope], "-")`, which Go prints once. Found building
+   ruling 143. Ruled to be fixed: ruling 147.
+68. **Go's message for `a.b.c d:1` holds a NUL** where TypeScript's
+   names `.a.b.c`. Found building ruling 143. Ruled to be fixed:
+   ruling 147.
+69. **The engines name a conflict with an included list in different
+   orders** when the list opens with an expression. Found building
+   ruling 143. Ruled to be fixed: ruling 147.
+70. **`aontu fmt` breaks a list without brackets that holds a spread**:
+   it writes `1, &: string` on two lines neither parser reads, and
+   `a: (1, 2, &: number)` as `a: (1, 2, { &: number })`, both refused
+   as `format_check`. Found building ruling 143. Ruled to be fixed:
+   ruling 147.
+71. **An unused declaration's body is refused for an elided value
+   alone**: `%t = {a: 50%}`, `%t = {%u = 1}`, `%t = {x=y: 1}` and
+   `%t = type({a:})` generate in both engines, while `vet` refuses
+   them. Found building ruling 141. Ruled to be refused: ruling 147.
+72. **Elided values inside values never generated are accepted**:
+   `t: type({x:})`, `t: hide({x:})` and `t: {&: {x:}}` with no members
+   generate in both engines. Found building ruling 141. Ruled to be
+   refused: ruling 147.
+73. **`vet`'s data role places an elision that arrives through a
+   reference at the declaration that references it**: data
+   `%u =, %t = %u, k: 1` gives `$.%t`, where evaluation refuses
+   `$.%u`. Found building ruling 141. Ruled to be fixed: ruling 147.
+74. **The servers' message names `nil` for an elision raised during
+   unification**, `Cannot resolve value: nil`, where one found in the
+   tree reads `Cannot resolve value`. Found building ruling 141. Ruled
+   to be fixed: ruling 147.
+75. **A spread template's elided value has two paths**:
+   `b: {&: {x:}, a: {}}` is refused at `$.b.&.x` in TypeScript and
+   `$.b.x` in Go. Found building ruling 141. Ruled to be fixed: ruling
+   147.
+76. **`aontu fmt` refuses a document with more after an elided value on
+   its line**, such as `a:, d: 4`, since it writes the rest on the
+   next line, where it reads as the value. Found building ruling 141.
+   Ruled to be fixed: ruling 147.
+77. **TypeScript prints an unknown variable inside a path nine times**:
+   `K: $ba.r`, which Go prints once. Found building ruling 142. Fixed
+   under ruling 147, as a defect of finding 67's kind.
+78. **Go's `invalid-arg` refusal does not carry its call**:
+   `K: upper($x)` is `Cannot resolve value: upper($"x")` at 1:4 in
+   TypeScript and `Cannot resolve value: nil` at 1:10 in Go, and
+   through an include Go frames the including document. Found building
+   ruling 142. Fixed under ruling 147, as ruling 142 did for four other
+   codes.
+79. **An include of a list with brackets into a map** was `map` in
+   TypeScript and nothing in Go. Found building ruling 142; ruling 143
+   is to settle it, checked under ruling 147.
+80. **The divergence ledger's entry for #331 is stale**: its second
+   input no longer refuses in either engine. Found building ruling
+   142. Settled under ruling 147.
+81. **The TypeScript server places a conflict between a data file and
+   the document at the include**, where `docs/lsp.md` and the Go
+   server place it at the document's operand. Found building ruling
+   142. Fixed under ruling 147.
+82. **TypeScript's `vet` sites a missing include in the schema at
+   -1:-1**, where Go's `vet` and both CLIs use the include's place.
+   Found building ruling 142. Fixed under ruling 147.
+83. **Both formatters refuse a map whose only entry is an alias
+   declaration**: `z: { %m = 1 }` would be written `z: %m = 1`, another
+   document. Found building ruling 142. Fixed under ruling 147.
+84. **TypeScript's formatter crashes on a long flat chain**:
+   `a: 1 & 1 & ... & 1` with 1300 members exhausts the stack, where Go
+   formats it and TypeScript evaluates it. Found restoring the coverage gate.
+   Fixed under ruling 147.
+85. **`docs/test-coverage.md`'s table of shared rows is stale**: 121
+   files where the tree holds 170, and the counts in each of its
+   tables have drifted. Found restoring the coverage gate. To be fixed
+   with finding 60.
+86. **`aontu fmt` refuses as `max_depth` a document nested in 1000
+   parentheses that both engines evaluate**, since the formatter
+   counts a parenthesis as a level and the parse does not. It stays,
+   and the formatter's page says so under ruling 147. Found restoring
+   the coverage gate, which it reaches.
+87. **A package file's lists were read from above the confinement
+   root**: under a root inside a package, an include read by the
+   lists of the package's `pkg.aontu` outside the root, in both
+   engines. Found in the review of #1252. Fixed in #1252.
+88. **Go's poset comparison dropped `--bytes-ext`**, so `view` refused
+   a bytes include that TypeScript compared, with no diagnostic. Found
+   in the review of #1252. Fixed in #1252.
+89. **The two engines read an extension name differently.**
+   TypeScript's trim strips a trailing U+FEFF that Go keeps, Go's strips
+   a trailing U+0085 that TypeScript keeps, and Go lowercases U+0130 to
+   `i` where TypeScript writes `i` and U+0307. Both also accept a
+   no-break space around a name and the Kelvin sign, which the package
+   system's schema refuses. Found by the package system's change for
+   ruling 145. Being fixed under ruling 147: an extension name is ASCII
+   in both engines.
+90. **The client passes an archive whose package file's lists are
+   refused** when its manifest names no lists, although the manifest
+   mint refuses such a package file. Found by the package system's
+   change for ruling 145. Being fixed under ruling 147: the acquisition
+   refuses it as lists that disagree.
+91. **The package system's `Manifest.json` carries no pattern for an
+   extension**: its export of `length(min(1)) & [&: $.T.Extension]`
+   writes `items: {}`. Both engines here export a plain path template
+   as a `$ref`, so the case is that form under the package system's
+   pinned engine. Found by the package system's change for ruling 145.
+   To check, then file.
+92. **Three items for the package system**, recorded in its pull
+   request: its step 19 reads a file admitted as bytes as text; the
+   client text for acquire and sync in `aontu-lang/mod` does not name
+   the lists yet; and its Worker pins an engine release that does not
+   read the lists, so a file only the lists admit waits on the release
+   of 0.77.0.
+93. **Module resolution under a confinement root reads above the
+   root.** The walk for a project's root climbs to the filesystem
+   root in both engines, so an alias declared only in a `pkg.aontu`
+   above the root resolves, a lockfile above it is checked, and a
+   module vendored only above it is read and then denied, where the
+   trust contract says package resolution never runs under a root.
+   Both engines agree at every step. Found fixing the review of #1252.
+   For a ruling.
+94. **`view poset` prints `aontu: nothing to draw` on stderr while it
+   draws a poset**, the same bytes in both engines. Found fixing the
+   review of #1252. Fixed under ruling 147.
+95. **The two libraries part on an entry path that does not exist**:
+   TypeScript's `generate` throws an unexpected `ENOENT` where Go's
+   reads the includes beside it. The command line never meets it; a
+   host naming an unsaved buffer would. Found fixing the review of
+   #1252. Fixed under ruling 147, as Go answers.
+
+Findings 96 to 129 were found building rulings 144 and 147 to 149, on
+the branches the first section lists. Each was run in both engines,
+on the branch's base and on the branch, and none is fixed unless it
+says so.
+
+96. **A file path's extension is lowercased by Unicode rules**, where
+    an extension name is now ASCII: `@"./conf.İNI"` is
+    `include_extension` in TypeScript and reads as INI in Go, and
+    `pkg manifest` of a package holding that file refuses in TypeScript
+    and mints in Go. A defect of ruling 147's kind; the answer that
+    matches the extension names reads a path's extension by ASCII
+    alone.
+97. **Both engines mint an archive that every consumer refuses**: a
+    package with `text_ext: ["kml"]` holding `notes.KML` written with a
+    Kelvin sign mints, and the consumer's path alphabet refuses the
+    entry as `archive_path_invalid`. Recommended: the mint applies the
+    archive's path rule.
+98. **The client accepts a manifest's list that the package system's
+    schema refuses**, `.MD`, `" md "` or an empty list, and reads it as
+    normalised. The engines agree, and only a manifest made by hand
+    shows it. Recommended: leave it.
+99. **TypeScript searches `node_modules` for a relative include.** The
+    file resolver of `@tabnas/multisource` tries
+    `<base>/node_modules/<spec>` up to seven folders up when a file is
+    not found, so `x: @"./foo.aontu"` reads `node_modules/foo.aontu`,
+    and `@"../y.aontu"` from a folder reads `./y.aontu` through
+    `node_modules/../y.aontu`; under `root` the second is
+    `include_denied`. Go answers `multisource_not_found`. Not in
+    `DIVERGENCE.md`, and no page documents it. For a ruling: question 1
+    of the last section.
+100. **TypeScript tries `<name>/index.<name>.aontu`** for an include
+    with no extension, so `@"./lib"` reads `lib/index.lib.aontu`. Go's
+    `fileResolver` tries `<name>`, `<name>.aontu` and
+    `<name>/index.aontu` only. For a ruling with finding 99.
+101. **Under `mem`, TypeScript with an entry `path` misses a key
+    written as the include writes it**: `mem` `{"./z.aontu": "z: 4"}`
+    and `x: @"./z.aontu"` read `z` with no path or with `base`, and
+    not with `path`. Go reads it each way. A defect of ruling 147's
+    kind.
+102. **Both servers resolve a document whose folder is not on disk from
+    the working directory**, by ruling 64. Since TypeScript's library
+    no longer throws on such a path, both could use the folder itself.
+    For a later ruling.
+103. **`vet --at` reports a data-side refusal at different paths**:
+    schema `a: {b: number}`, data `b: 1` and `t: {x:}`, `--at '$.a'`:
+    TypeScript `$.a.t.x`, Go `$.t.x`, the same for `t: {x: 50%}`. For a
+    ruling on which path `vet` reports under an anchor.
+104. **An elided member of a template with members is pathed apart**:
+    `t: {&: {x:}, b: {}}` is refused at `$.t.&.x` in TypeScript and
+    `$.t.x` in Go, at the same frame. The `e32` branch paths an elided
+    member of a spread under its `&` in Go; check after gathering
+    whether that closes it.
+105. **The servers flag no elision in a template no member takes**,
+    `t: {&: {x:}}`, in both ports, since they read the unified tree and
+    not what generation reaches. The other refusals of ruling 147's
+    tightenings are flagged in both, at the same offsets.
+106. **Go's formatter check cannot see a refusal generation never
+    reaches**: `formatMeetOf` decides through `genCollect`, where
+    TypeScript's `meetOf` calls `generate`. No output differs today; a
+    formatter defect that changed what generation reaches would be
+    caught in TypeScript alone.
+107. **An elided spread that opens or closes a list in parentheses is
+    `unexpected`**: `a: (1, &:)` at 1:10, `a: (1, &:,)` and
+    `a: (&:, 1)`, where `a: (1, &:, 2)` and `a: [1, &:]` are
+    `elided_value`. Both engines alike.
+108. **The formatter breaks a two-term list without brackets whose
+    second term is an elided spread**: `1, &:` is laid out as `1` above
+    `&:`, which does not parse, so `aontu fmt` refuses it as
+    `format_check`. Three terms format to a fixed point. Both alike.
+109. **An operator raises a refusal again on every pass**: `x:$foo+1`
+    prints nine identical refusals and `a:(1+$.zz)&2` eighteen, in both
+    engines. Ruling 147's first frame defect fixed the same for folds
+    and references; question 9 of the last section.
+110. **The whole messages of 42 stored `err` and `errc` rows differ
+    between the engines** below the text each row asserts, in files
+    from `abnf` to `types`; each differed on the base too.
+111. **`vet` places a nested declaration in a hoisted value where
+    evaluation does not**: `z: %T = { %m = 1 }` is found at `$.%T.%m`
+    by both `vet`s and refused at `$.z.%m` by both evaluations.
+112. **`vet` and evaluation disagree on an elision in a disjunct not
+    chosen**: with schema `k: number`, data `x: *{b: 1} | {a:}, k: 1`
+    is invalid in `vet` at `$.x.a` and generates in evaluation. Both
+    engines alike.
+113. **A key's elision reached through a reference is placed apart**:
+    `b: {y: $.a}, a:, k: 1` is found at `$.b.y` by `vet` and refused
+    at `$.a` by evaluation, in both engines.
+114. **An alias file included under a key reports its refusal twice**,
+    at `$.a.y` and `$.%m`, where at the top level it reports once:
+    `a: @"r.aontu"` with `r.aontu` holding `%m = 1`, `z: %m = 2` and
+    `y: %m`. Both alike.
+115. **`vet` sites a parse refusal in a loaded file at that file's row
+    and column in the top document**: schema `x: @"./broken.toml"`
+    gives `syntax` at the schema's 2:1, which is the TOML file's place.
+    Recommended: name the loaded file.
+116. **Both servers place a problem of data files alone at 0:0**, as
+    with two data files `@"./d1.json"` and `@"./d2.json"`, where
+    `docs/lsp.md` says it stands at the include that loaded the primary
+    value. Recommended: place it there, as the page says.
+117. **Go's `makeNilErr` does not copy the operand's file**, where
+    TypeScript's `NilVal.make` does. Read in the code; no output found
+    to differ.
+118. **A dangling operator that ends an output line is not a fixed
+    point of the formatter**: `x: { b: 1 & }` formats to `x: b: 1 &`,
+    and that to `1` above `&`. Both alike. Recommended: the writer puts
+    such an operator on its own line, as a second pass would.
+119. **TypeScript's formatter crashes on a chain its parser cannot
+    read**, about 1,950 members joined by ` & `, with a raw
+    `RangeError` stack, where evaluation of the same document reports
+    an unexpected error and Go formats it. Recommended: `fmtOne`
+    reports it as evaluation does.
+120. **Ledger #325's Go text is stale**: `a: 0|1|...|1999` answers
+    `disjunct_no_gen` at `$.a` in Go, not `max_depth`, and a `&` chain
+    of 1,998 `1`s answers `unify_cycle`, a cycle code for a depth
+    bound, now in 1.6 seconds where the base took two minutes.
+121. **The engines report a different first refusal** when a document
+    holds a missing module and a denied include: `x: @"a.example/m"`,
+    then `y: @"./link.aontu"` linked outside the root, under
+    `--trust root`, is `module_missing` in TypeScript and
+    `include_denied` in Go. Not in `DIVERGENCE.md`.
+122. **An include linked outside the root is opened before it is
+    denied**, in both engines: a link to a FIFO outside the root blocks
+    the run. The module leg now denies by the real path before any
+    open; recommended: the file leg does the same.
+123. **A package whose `main` names a folder** crashes TypeScript with
+    `EISDIR`, where Go answers `module_missing`, with or without a
+    root.
+124. **Only TypeScript warns of an escaping include in a vendored
+    package file** under the default profile; standard output is the
+    same in both.
+125. **A package file that fails to evaluate declares nothing**, in
+    both engines, so `pkg: { path: "corp.example/x", main: 1 & 2 }`
+    resolves the module from `main.aontu`; a package file whose
+    include the root denies does the same, and a test on `e38` pins
+    it. Question 8 of the last section.
+126. **The package system's Worker reads an extension with JavaScript's
+    `trim()` and `toLowerCase()`**, so a package file listing `" md "`,
+    `md` followed by U+FEFF or `Kmd` with a Kelvin sign passes its step
+    17, and every client then refuses the version at acquisition.
+    Recommended: the engine's ASCII reading, or `packageSelf(...).reads`
+    once the Worker pins 0.77.0.
+127. **The package system's specification omits two client rules**:
+    `spec/acquire.aontu` and `spec/locked.aontu` state neither the
+    comparison of a package file's lists with the manifest's nor the
+    refusal of an extension in both lists. Recommended: restate the
+    client text of `aontu-lang/mod`, or point to it.
+128. **The Worker runs steps 18 and 19 file by file together**, so a
+    bidirectional control in an earlier file is refused before a
+    credential in a later one, though the specification puts step 18
+    first.
+129. **An acquisition caches a refused package's dependencies** before
+    the comparison of the lists refuses the package itself. Each
+    dependency is verified in its own right, so it is harmless; the
+    client text's "caches nothing" is of the refused package.
 
 ## The language server, for what follows
 
@@ -569,6 +1100,14 @@ say, learned on this work:
   refuses the tree; and two definition changes meet in
   `spec/Oracle.lean`'s imports and the oracle's `main`, whose nesting
   the compiler limits, so the `paths` rows are split into two lists.
+- **One heavy job at a time.** With seven builders at once on four
+  shared processors, every heavy job (a forced build, `make quick`, a
+  whole TypeScript group, the whole Go suite, a coverage run, `lake
+  build`) ran under one machine-wide `flock`, the integration's own
+  jobs first, held only for the command. The lock, not the processors,
+  set the pace. A focused coverage run names its tests or row files
+  exactly: a `--test-name-pattern` that matches a suite's name runs the
+  whole suite.
 - **A base that moved.** `main` moved under each pull request several
   times an hour. Merge it in before the pull request merges and run
   again what the change touches; in `CHANGELOG.md` keep both entries.
@@ -643,11 +1182,126 @@ say, learned on this work:
 | #1235 | LV3 to LV5; findings 25 to 29 by ruling 126; ruling 128; ST2 in both engines |
 | #1236 | findings 30 to 32 by ruling 127: nine differences between the engines given one answer, the depth budget held before evaluation, an elided value framed where its value was due |
 | #1242 | ST2's definition (decisions 152 and 153), and ST4 to ST7 in both engines: the five identifiers, `bytes`, a name in quotes refused bare as `name_kind`, and the pages on the scalar types |
+| #1252 | ruling 134 in both language servers; findings 38 to 45 by ruling 139; BT3 with rulings 138 and 140; and the definition of ST4 to ST6 (decisions 154 to 156) |
 
 Outside this repository, tabnas/expr#121 is the parser fix that IS3
 waits to release.
 
 ## Questions for the maintainer
+
+### Not yet put
+
+Found or settled building rulings 144 and 147 to 149, and not yet put
+to the maintainer. Each carries its builder's recommendation.
+
+Nine need a ruling:
+
+1. **TypeScript's two extra include searches** (findings 99 and 100).
+   Go's answer, that an include reads only the file its path names,
+   is recommended; the other choices add the searches to Go, or record
+   both in `DIVERGENCE.md`.
+2. **Every refusal where nothing generates.** Ruling 147 refuses an
+   elided value in a value never generated; other refusals there still
+   pass in both engines: `t: {&: {a: 50%}}` gives `{"t":{}}` and
+   `a: *1 | 50%` gives `{"a":1}`. Recommended: refuse every parse
+   refusal there. The walk is in place; only the code it tests for, in
+   `elidedIn` of `ts/src/walk.ts` and `go/walk.go`, widens, keeping a
+   written `nil` out.
+3. **A trial whose argument is a refused value.** Built at parse,
+   `nof` and `when` take it as a schema that admits nothing, so
+   `a: 1 & nof(0, [1, &:])` is now `elided_value` at `$.a.1`; while
+   the trial is pending, the same argument is `invalid-arg` at `$.a`,
+   as it is for `neq` and `must`. Recommended: `invalid-arg` at the
+   trial in both cases.
+4. **A refused value inside a `gen()` custom expression** answers
+   `gen_custom` with the cause `literal_nil`, its own code and place
+   lost, since the expression is held as text; an elision under
+   `type()` there is accepted. Recommended: read the expression's
+   parsed value for refusals before it becomes text, in both ports.
+5. **Which path `vet` reports under an anchor** (finding 103).
+6. **A refused call named as written.** `m: {a: 1}` with
+   `K: upper(at($.m, b))` is `invalid-arg` in both engines; TypeScript
+   names `upper(at({"a":1},"b"))`, the argument as far as evaluation
+   drove it, and Go `upper(at($.m,"b"))`. Recommended: as written,
+   Go's answer, by keeping a waiting call's written arguments in
+   TypeScript.
+7. **One spelling for two joined trailing comments.** The formatter's
+   repeat path writes `# inner  # outer` with two spaces, and its chain
+   and merge paths with one. Recommended: one spelling, the rows moving
+   with it.
+8. **A package file that fails to evaluate** (finding 125).
+   Recommended: the import is refused, rather than resolved as if the
+   file declared nothing.
+9. **An operator's repeated refusal** (finding 109). Recommended:
+   fixed under ruling 147, as its first frame defect was.
+
+And the choices settled in the building, each recommended to keep, as
+ruling 146 kept the last batch's:
+
+- **Ruling 144** (`e30`): `format()` of the three encodings reads
+  directly too, since the definition holds it to the texts the scalar
+  call reads; and a long invalid text is refused with what is wrong
+  with it, `character 400001, %x21, is not admitted.`, where it was
+  refused with the step bound.
+- **Findings 60 and 85** (`e35`): the generator rewrites only what lies
+  between its markers, and refuses a Go marker with no reason and a
+  tree where `divergent.tsv` or `signature.tsv` holds a case. Rule 5
+  of `sketch/capability-review/progress.md`, which keeps the suite's
+  counts there "and nowhere else", is to be narrowed to counts kept by
+  hand; the comment in `build.yml` that lists what `make build-ts`
+  writes takes the page at the next workflow change; and the page's
+  table of TypeScript's guarded sites stays by hand for now.
+- **Findings 89 and 90** (`e36`): one anchored ASCII pattern reads a
+  name, since a trim by regular expression was quadratic in V8 on a
+  package file; Go's `ExtName` is exported, so that its command line
+  reads a flag the same way; a package file's refused lists reuse the
+  comparison's message, "the package file inside P V disagrees with
+  the manifest"; and the fixtures write the characters as escapes.
+- **Findings 94 and 95** (`e37`): the notice compares against the empty
+  figure only for one document; below a folder not on disk an include
+  is found where its path points and no package is looked up, as in
+  Go; and a `base` naming a file, a `path` naming a folder and
+  TypeScript's server with a file at the folder's path move to Go's
+  answers.
+- **Ruling 147's tightenings** (`e31`): a spread among a call's
+  arguments is `invalid-arg`, decided before the arguments are counted,
+  for every built-in; `%u = {a: 50%}` with `%t = %u`, neither used, is
+  refused at `$.%t.a`, `vet`'s answer; and with both kinds in a
+  document, `vet`'s `nilWithin` finding comes first, then the least
+  elided path.
+- **Ruling 147's frames and messages** (`e32`): `a: (1, &: $.nope)` is
+  refused at `$.a.&`, Go's answer and that of the same list in
+  brackets; a ranged refusal over a value that is no text still names
+  the argument; nested spreads take TypeScript's paths, `$.b.x.&.y` and
+  `$.b.&.&.y`; `vet` drops only a copy of a raised elision; every parse
+  refusal before evaluation is sited where its frame points,
+  `include_operand` with them; a refusal that is its own primary names
+  no value in the servers; and TypeScript's data-file values carry
+  their file, which moves the excerpt and `vet`'s data-file findings to
+  Go's answers.
+- **Ruling 147's formatter** (`e33`): at the top level a map that is an
+  element of a list keeps its braces; a top-level spread keeps the
+  author's comma only after the first element; a comment between an
+  open value and its comma stays, the comma alone on the next line; in
+  a call the comma hugs an open value, `(1 &, 2)`; `s: %m = 1` is no
+  longer merged with a neighbouring `s:`; the iterative canon is
+  TypeScript's alone and needs no `DIVERGENCE.md` entry; and the
+  remaining quadratic cost of a long `&` chain stays.
+- **Ruling 148** (`e38`): a document with no package file between it
+  and the root is a project of its own, as without a root; a lockfile
+  or vendor folder at the root is read; both servers already confine
+  to the workspace root and need no change; a denial names the refused
+  file; and existence is checked before the real path, so a dangling
+  link is as if absent.
+- **Ruling 149** (`e39`): step 19 skips only an extension that
+  `bytes_ext` lists and the allowlist does not already name, so `md`
+  listed as bytes is still checked as text; step 18 still reads a bytes
+  file; no vector, since a vector holds no file's content; and the
+  client text states the reading as steps with the exact whitespace
+  set, links the engine's archive allowlist, and says that
+  `@aontu/mod` itself reads no archive.
+
+### Settled in the building
 
 Each was settled conservatively in the building, is stated in the
 plan's progress note of its task, and is the maintainer's to change.
@@ -1031,6 +1685,66 @@ plan's progress note of its task, and is the maintainer's to change.
   `0000-01-01T00:30:00+01:00` by its grammar where `datetime()` refuses
   it by ruling 131's range, and all three sides agree; and `ScalarType.le_total`
   of decision 137 is `ScalarType.order_total`.
+- **Ruling 134, as built:** the range is the `@` of the open document's
+  include, one character; the message's prefix names the file as an
+  include in the document's folder would write it, with `../` outside
+  that folder and the full name where there is no path from it or no
+  folder, then its line from 1 and its column from 1 in UTF-16 units; a
+  file loaded more than once stands at the value's own load, else at
+  the first load of its file in source order; a refusal in the open
+  document stays where it is; and deprecations, hovers and the cursor
+  features are unchanged. A data file's value, which keeps no line or
+  column, and a refusal with no place in its file, such as a denied
+  include, name no place. Go keeps an included file's text to turn an
+  offset into a row and column, which `DIVERGENCE.md` records.
+- **Ruling 139, as built:** a key elided in one statement is refused
+  whatever another gives it, framed in the document that elides; a
+  quoted `"%t"` is a key beside a declaration `%t =`, both kept, and a
+  use of an elided declaration is refused where its value was due; a
+  list with several elided spreads is framed at the first; and a
+  declaration's value as a list element takes the element's path, so
+  `key()` in it answers the list's key, as `a: [key()]` does.
+- **BT3, as built:** the declaration's fields are `pkg.text_ext` and
+  `pkg.bytes_ext`, restated in the manifest when not empty. A
+  declaration governs the includes written in files under the
+  directory of the nearest `pkg.aontu`, of files under it too, so an
+  author's own `aontu main.aontu` honours it with no flag. The flags
+  widen only the entry's own package, or no package, adding what the
+  declaration does not name. A declared `js`, `aon` or table extension
+  widens nothing and is not refused. `package_ext`, class parse, is
+  raised only when an include needs the lists. A bytes include is read
+  whole, past the call's step bound, so its canon may not read back
+  (finding 59). The library takes `textExt` and `bytesExt` naming one
+  extension as text, where the CLI refuses the pair.
+- **The definition of ST4 to ST6, as built:** `format(k)` and
+  `unique(k)` keep their name inside the term, so a kind there stays
+  the engines' to refuse; an empty range of addresses stands, as both
+  engines keep it; and the oracle doubles a backslash in an expected
+  JSON cell, which row ig3 needed (finding 61).
+- **Rulings 141 and 143, as built, kept by ruling 146:** a refusal of
+  bare punctuation in a list without brackets stands at the element's
+  own index, `foo = 1` at `$.1`, Go's reading, where an earlier ruling
+  took TypeScript's `$.0`, which came from pathing each element one
+  index early; the map a keyless include merges into is framed at its
+  own site; an elided value nested in a declaration is refused at its
+  own path below it, `%t = {a:}` at `$.%t.a`; only the declaration
+  that wrote an elided value is refused for it; a used elided
+  declaration is one refusal, at the declaration; a declaration
+  prefix elsewhere, as in `x: {a?: %v =}`, is refused where an
+  ordinary elision there would be; `vet` reports it where evaluation
+  does; and a file loaded twice refuses once for each load.
+- **Ruling 142, as built:** Go stamps the file on the values its walk
+  skips, `export_arg` takes its file from the declaration, and Go's
+  alias refusal takes the map's source text as TypeScript's does, so
+  its `vet` site reads `{` of length 1, in the entry document too. The
+  fixture of a nested alias keeps a second key, since the formatter
+  refused a map whose only entry is a declaration (finding 83).
+- **The coverage gate, as built:** the formatter's depth check is
+  reached by parentheses in both engines and stays (finding 86). Go
+  code that only the tests of `go/lsp` and `go/cmd/aontu` reached is
+  covered by tests in Go's own package, since coverage counts per
+  package, and an arm of `scopeAliasKeys` that no parse reaches is
+  gone.
 
 ## Next
 
@@ -1052,9 +1766,16 @@ to 29 are fixed, a scalar type's output options are refused in both
 engines, and LV3 to LV5 are built against LV2's empty table, with ST2
 in both engines (#1235). By ruling 127, findings 30 to 32 are fixed
 in both engines (#1236). ST2's definition, and ST4 to ST7 in both
-engines, follow in #1242. Next: ruling 134 in both language servers,
-BT3 with ruling 138, findings 38 to 45 by ruling 139, and the
-definitions of ST4 to ST6. CG3 and CG5 go once the maintainer supplies
+engines, follow in #1242; ruling 134 in both language servers,
+findings 38 to 45 by ruling 139, BT3 with rulings 138 and 140, the
+definitions of ST4 to ST6 and the coverage gate restored, in #1252;
+and rulings 141 to 143, which fix findings 49 and 54 to 58, with
+findings 61 and 62, in PR 22. Ruling 145 is merged in the package
+system's repository, and rulings 144, 147 and 148, with findings 60
+and 85, are built for PR 23, and ruling 149 for the package system and
+the client. Next: the order in the first section, which ends with the
+release of 0.77.0 by ruling 150, and the questions not yet put. CG3
+and CG5 go once the maintainer supplies
 the scope and the access; the pins, and the input and output tasks after them, once the parser is
 released. The 129 open issues each have their place in
 [the issue plan](issue-plan.md).

@@ -433,6 +433,9 @@ module_depth	errcode	budget	0.53.0
 # path; resolution refuses naming the destination and never follows it.
 module_local	errcode	parse	0.65.0
 module_moved	errcode	parse	0.65.0
+# `module_unpinned`: an imported package that neither the lockfile nor
+# a `#hash` pins; local mode, `--unpinned`, loads it unchecked instead.
+module_unpinned	errcode	parse	0.77.0
 
 # THE TREE VIEW (`aontu view tree`, sketch/VIEWS.0.md). A relation
 # named to the view that has no edges in the document is refused rather
@@ -579,3 +582,8 @@ version_place	errcode	parse	0.77.0
 # in quotes. Class `parse`, as `esc_variant`: the call as the author
 # wrote it is wrong.
 name_kind	errcode	parse	0.77.0
+# A PACKAGE FILE'S EXTENSION LISTS THAT CANNOT BE READ (ruling 138):
+# `pkg.text_ext` or `pkg.bytes_ext` holds something that is no
+# extension, or both name one. Class `parse`, as `include_extension`:
+# the include that needs the lists is refused before anything evaluates.
+package_ext	errcode	parse	0.77.0

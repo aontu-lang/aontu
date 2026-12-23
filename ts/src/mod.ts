@@ -113,6 +113,36 @@ export const META_DIR = 'aontu_meta'
 export const VENDOR_DIR = 'vendor'
 
 
+export function extName(raw: string): string | undefined {
+  const ext = raw.trim().replace(/^\./, '').toLowerCase()
+  return /^[a-z0-9]+$/.test(ext) ? ext : undefined
+}
+
+
+// What a package file says its includes read as text and as bytes.
+export type PackageReads = { text: string[], bytes: string[], refused?: string }
+
+export const NO_READS: PackageReads = { text: [], bytes: [] }
+
+// A manifest restates the lists at its top level, with no prefix.
+export function packageReads(pkg: any, prefix = 'pkg.'): PackageReads {
+  const lists: string[][] = []
+  for (const field of ['text_ext', 'bytes_ext']) {
+    const list = pkg?.[field] ?? []
+    const exts = Array.isArray(list) ?
+      list.map((e: any) => 'string' === typeof e ? extName(e) : undefined) : [undefined]
+    if (exts.includes(undefined)) {
+      return { ...NO_READS, refused: prefix + field + ' (not a list of extensions)' }
+    }
+    lists.push(exts as string[])
+  }
+  const [text, bytes] = lists
+  const both = text.find((e) => bytes.includes(e))
+  return undefined === both ? { text, bytes } :
+    { ...NO_READS, refused: prefix + 'bytes_ext (' + both + ' is in ' + prefix + 'text_ext too)' }
+}
+
+
 export function projectRoots(from: string, fs: ModuleFs): string[] {
   const roots: string[] = []
   let dir = from
@@ -207,8 +237,9 @@ export function lockEntry(root: string, key: string, fs: ModuleFs):
 }
 
 
+// packageFile: the source is a package file, read by the table alone.
 export type ModuleEval =
-  (src: string, path: string) => { gen: any, hash: string }
+  (src: string, path: string, packageFile?: boolean) => { gen: any, hash: string }
 
 
 export const MODULE_MAX_DEPTH = 16
@@ -222,6 +253,8 @@ export type ModuleOptions = {
   eval: ModuleEval
   // How many module verifications deep this evaluation already is.
   depth?: number
+  // Local mode: an import neither the lock nor a hash pins loads unchecked.
+  unpinned?: boolean
 }
 
 
@@ -234,7 +267,7 @@ export type ModuleFound = {
 
 export const MODULE_REFUSAL_CODES: ReadonlySet<string> = new Set([
   'module_path', 'module_missing', 'module_integrity', 'module_depth',
-  'module_local', 'module_moved',
+  'module_local', 'module_moved', 'module_unpinned',
 ])
 
 
@@ -248,6 +281,11 @@ function refuse(code: string, message: string): never {
 export function refuseLocalFile(path: string): never {
   return refuse('module_local',
     'local files need a ./ prefix: ' + path + ' (write @"./' + path + '")')
+}
+
+
+export function refusePackageExt(refused: string, file: string): never {
+  return refuse('package_ext', 'package extensions: ' + refused + ', in ' + file)
 }
 
 
@@ -316,6 +354,10 @@ export function resolveModule(
   if (!fs.existsSync(full)) {
     refuse('module_missing',
       'module not fetched: ' + ref.path + ' (run: aontu sync)')
+  }
+  if (null == expect && true !== options.unpinned) {
+    refuse('module_unpinned',
+      'module not pinned: ' + ref.path + ' (run: aontu sync)')
   }
 
   const src = fs.readFileSync(full, 'utf8')

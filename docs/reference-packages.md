@@ -75,6 +75,8 @@ author's own is carried rather than refused.
 | `pkg.path` | this package's path | none | resolution, `publish`, `why` |
 | `pkg.version` | this package's own version | none | `publish`, `pkg manifest` |
 | `pkg.main` | the entry document, a path inside the tree | `main.aontu` | resolution, `publish` |
+| `pkg.text_ext` | extensions this package's own includes read as text, as a list of strings | empty | resolution, `publish`, `pkg manifest`, `pkg verify`, acquisition |
+| `pkg.bytes_ext` | extensions this package's own includes read as bytes, as a list of strings | empty | resolution, `publish`, `pkg manifest`, `pkg verify`, acquisition |
 | `dep."<path>".v` | the minimum version of a dependency | none | `sync`, and every verb that resolves |
 | `dep."alias:<name>".pkg` | the package an alias names | none | resolution of an `alias:` import |
 | `dep."alias:<name>".v` | the minimum version taken under that alias | none | `sync` |
@@ -120,6 +122,39 @@ moved: "corp.example/schemas/service2"
 Both fields are shown together above for the field's sake. A package
 declares `moved` when its path is finished, and a path that is finished
 gains no further versions.
+
+**What a package's includes read.** `pkg.text_ext` and `pkg.bytes_ext`
+name the extensions the package's own includes read as text and as
+bytes, as `--text-ext` and `--bytes-ext` name them for a command, and
+with their limits: a leading dot is optional, an extension the include
+table names keeps its meaning, and `.js` is never read. A package that
+carries its documentation and a logo declares both:
+
+```aontu
+pkg: path: "corp.example/brand"
+pkg: version: "1.0.0"
+pkg: main: "brand.aontu"
+pkg: text_ext: ["md"]
+pkg: bytes_ext: ["png"]
+```
+
+An include written in one of the package's files, of a file inside the
+package, reads by these lists, so a consumer passes no flag. They reach
+no file outside the package, and nothing else reaches the package's
+files: a consumer's `--text-ext` and `--bytes-ext` stop at every
+package it imports, so a package reads its files the same way in every
+project. Only in the package that holds the entry document do the
+flags add the extensions its lists don't name. An evaluation confined
+to a root ([the trust contract](trust.md)) looks for a package file no
+further than the root, so one above the root is as if absent and the
+flags apply as they do in no package. A package file inside the root
+whose real path is outside it is refused as `include_denied`, as an
+include through such a link is. A list that isn't a list of
+extensions, or an extension in both lists, refuses as
+`package_ext` at an include that needs them, and `pkg manifest` and
+`publish` report the field. The archive admits files of the listed
+extensions ([What an archive may hold](#what-an-archive-may-hold)),
+and the manifest restates both lists.
 
 ## Names and versions
 
@@ -171,6 +206,13 @@ The cache directory is the first of these that applies:
 | Windows, and `LOCALAPPDATA` is set | `%LOCALAPPDATA%\aontu\pkg` |
 | none of those | there is no cache, and the vendor tree is the only store |
 
+Loading a module checks it against its pin: the lockfile's entry, or a
+`#hash` written in the import. Resolution refuses a module that neither
+pins as `module_unpinned`, and `aontu sync` pins it. Local mode, the
+global flag `--unpinned`, loads such a module unchecked while you
+develop its package. The package verbs always read unpinned trees, since
+they're what writes the pins.
+
 ## What a lock pins
 
 An entry in `aontu_meta/pkg-lock.aontu` pins one package three ways,
@@ -187,6 +229,11 @@ misses a tampered file. Together they check a vendored or mirrored
 tree with no network. `aontu sync` and `aontu pkg verify` check all
 three, the bytes before the meaning. An import checks the canon pin
 alone, the one pin evaluation can check by itself.
+
+A lock records nothing of `pkg.text_ext` and `pkg.bytes_ext`. Both
+lists are in the package file the archive digest pins and in the
+manifest the manifest digest pins, and the canon-hash is of the meaning
+the package's includes read by them.
 
 The canonical archive is a zip with one form: entries sorted by path,
 stored uncompressed, dated to the zip epoch, with no attributes, extra
@@ -208,8 +255,9 @@ token, and the manifest carries the token's claims as `publisher`.
 On first acquiring a version, a consumer checks three things, stated
 in the package system's own terms rather than a provider's:
 
-1. A signed manifest that names the archive digest, the file list, and
-   the canon-hash of each module.
+1. A signed manifest that names the archive digest, the file list, the
+   canon-hash of each module, and the extensions the package's
+   includes read, where it lists any.
 2. A signer that the `repo.trust` entry matching the name accepts.
 3. Where that entry requires it, a proof that a transparency log in the
    `tlog-tiles` format includes the manifest.
@@ -243,9 +291,10 @@ reported as what stopped the mint rather than as a refusal code.
 
 ## What an archive may hold
 
-The archive of a package holds source and the text that travels with
-it. The list is enumerated and refused by default, so a new extension
-is admitted by a change to the engine and never by a package.
+The archive of a package holds source, the text that travels with it,
+and the files its own includes read. The list is enumerated and refused
+by default. A package admits a further extension only by naming it in
+`pkg.text_ext` or `pkg.bytes_ext`, and then in its own archive alone:
 
 | group | admitted |
 |---|---|
@@ -254,23 +303,27 @@ is admitted by a change to the engine and never by a package.
 | text | `md`, `txt` |
 | by name, with no extension | `LICENSE`, `NOTICE` |
 
-No path element may begin with `.`, and nothing under `aontu_meta/` is
-sent: a lockfile and a vendor tree are the consuming project's, and a
-package that carried them would ship one project's resolution to
-another. Anything else in the tree is refused with
-`archive_entry_forbidden`, which names the file.
+A declared extension widens no other rule. No path element may begin
+with `.`, a link or an executable file is refused whatever its name,
+and nothing under `aontu_meta/` is sent: a lockfile and a vendor tree
+are the consuming project's, and a package that carried them would
+ship one project's resolution to another. Anything else in the tree is
+refused with `archive_entry_forbidden`, which names the file. A
+consumer admits the extensions the manifest lists, and refuses an
+archive whose package file lists others as `manifest_invalid`.
 
 ## Refusals
 
 A package operation refuses with a **code**, a message, and the package
-it was about. There are thirty codes.
+it was about. There are thirty-three codes.
 
-Six of them are also engine codes, raised while a document is
-evaluated, and those six are in the registry with a class and a
+Eight of them are also engine codes, raised while a document is
+evaluated, and those eight are in the registry with a class and a
 registered-at version: see [the
 codes](reference-errors.md#the-codes) for `module_path`,
-`module_local`, `module_missing`, `module_moved`, `module_integrity`
-and `module_depth`. The other twenty-four name a refusal by a verb.
+`module_local`, `module_missing`, `module_moved`, `module_integrity`,
+`module_unpinned`, `module_depth` and `package_ext`. The other
+twenty-five name a refusal by a verb.
 They are not findings, carry no class, and arrive under `refusal` in a
 verb's `--format json` report.
 
@@ -291,19 +344,22 @@ list, manifest, proof, archive; **publication** mints and sends.
 | `base_not_https` | configuration | a repository base is neither `https` nor `http` on a loopback host |
 | `closure_too_large` | acquisition | the closure is over the package cap |
 | `config_invalid` | configuration | a `repo.trust` entry is not a pattern, or names no signer |
+| `evaluation_budget` | acquisition | the module spends an evaluation budget before it means anything, which the code of that budget names |
 | `fetch_failed` | acquisition | no repository answered, or answered with a status, for a list, manifest or archive |
 | `file_manifest_mismatch` | acquisition | the archive holds a file the manifest does not list, or lacks one it does |
 | `inclusion_missing` | acquisition | the trust entry requires log inclusion, which a key proof does not carry |
 | `key_invalid` | configuration | the key file is not a PEM private key, or is not Ed25519 |
-| `list_rollback` | acquisition | a version seen before is absent from the list now served |
-| `manifest_invalid` | acquisition | the manifest is malformed, names another package or version, or declares a dependency without the package it names |
+| `list_rollback` | acquisition | a version this client verified before is absent from the list now served, whether or not a tombstone stands in its place |
+| `manifest_invalid` | acquisition | the manifest is malformed, names another package or version, declares a dependency without the package it names, or lists extensions the package file does not |
 | `module_depth` | resolution, acquisition | dependency nesting is past the level cap |
 | `module_integrity` | resolution, acquisition | the module's meaning is not the canon-hash that was pinned |
 | `module_local` | resolution | a local file was written without a `./` prefix |
 | `module_missing` | resolution | no store holds the module, or an alias is not declared |
 | `module_moved` | resolution, acquisition | the package declares `moved`, and nothing follows a move |
 | `module_path` | resolution | the path breaks a name rule or a length cap |
+| `module_unpinned` | resolution | neither the lockfile nor a `#hash` pins the module, and local mode, `--unpinned`, is off |
 | `not_public` | publication | the package does not declare `publish: public` |
+| `package_ext` | resolution | the package file's `text_ext` or `bytes_ext` is no list of extensions, or names one extension in both |
 | `path_moved` | publication | the path is frozen by a `moved` declaration |
 | `private_name_public_path` | configuration | the name is on the private list and `repo.private_base` names no repository |
 | `proof_missing` | acquisition | no proof is served for the version |
@@ -323,7 +379,7 @@ list, manifest, proof, archive; **publication** mints and sends.
 - [Modules](reference-language.md#modules) in the language reference for
   how a reference routes to a package, a file or an alias.
 - [The codes](reference-errors.md#the-codes) in the errors reference for
-  the six codes that are also engine codes, with their classes.
+  the eight codes that are also engine codes, with their classes.
 - [Vendor a dependency
   closure](how-to/vendor-a-dependency-closure.md) and [publish a
   package](how-to/publish-a-package.md) for the two jobs in recipe form.

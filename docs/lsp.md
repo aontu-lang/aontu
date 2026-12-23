@@ -389,7 +389,8 @@ document (including a non-concrete schema) returns `[]`.
 - `opts?: { vars?: Record<string, Val>, trust?, base? }`: optional
   `$name` variable bindings, the same map accepted by the engine's
   runner context, the include capability, and the folder a relative
-  include resolves from.
+  include resolves from. A message about a problem inside an included
+  file gives the file's name relative to the same folder.
 
 `Diagnostic` is LSP-shaped:
 
@@ -637,7 +638,9 @@ import "github.com/aontu-lang/aontu/go/lsp"
 Analyse one document and return its diagnostics (empty for valid
 documents). `DiagnosticsVars(src, vars)` adds `$name` bindings, and
 `DiagnosticsTrust(src, vars, trust, base)` the include capability and
-the folder a relative include resolves from.
+the folder a relative include resolves from. A message about a problem
+inside an included file gives the file's name relative to the same
+folder.
 
 <!-- test: skip struct shapes quoted from go/lsp/lsp.go; pinned by go/lsp/lsp_test.go -->
 ```go
@@ -784,8 +787,11 @@ the first, and does not treat non-concrete values as errors); a
 document refused before it evaluates returns the refusal alone. Each
 `Problem` carries a source **byte offset** (`Pos`, or `-1`), the byte
 `Len` of the offending value's canon (`-1` for a refusal, which spans
-no value), the error code (`Why`), and the `Message`. The `lsp`
-package converts byte offsets to LSP line/UTF-16 positions.
+no value), the error code (`Why`), and the `Message`. For a problem
+inside an included file, `Pos` is the offset of the `@` of the include
+that loaded the file, and the `Message` starts with the problem's place
+in that file. The `lsp` package converts byte offsets to LSP
+line/UTF-16 positions.
 
 
 ## Protocol surface
@@ -851,10 +857,12 @@ The analysis layer turns source into diagnostics in four steps:
    the one character the refusal stands at, and its message is the
    first line of the error text the CLI prints, such as
    `[aontu/unexpected]: unexpected character(s): *`.
-   A refusal inside an included file stands at the `@` of the include
-   the document writes, since the file's own row and column mean
-   nothing in the document. One with no place in any file, such as an
-   include the trust contract denies, stands at the document's start.
+   A refusal inside an included file stands at the include that loaded
+   the file, as
+   [Problems inside an included file](#problems-inside-an-included-file)
+   describes. A refusal with no place in any file, such as an include of
+   the document's own that the trust contract denies, stands at the
+   document's start.
 2. **Unify.** Run the fixpoint unification over the whole document (in
    error-collecting mode; it never throws on conflicts).
 3. **Walk for `NilVal`s.** Traverse the unified result tree and collect
@@ -878,9 +886,10 @@ The analysis layer turns source into diagnostics in four steps:
    value was due, at the `}`, and a range runs no further than the
    document, so one due at its end is empty. A conflict between a value
    an included file wrote and one the document wrote is placed at the
-   document's operand, since the included file's row and column mean
-   nothing in the document. An error in the value an include loads,
-   with no operand in the document, is placed at the include's `@`.
+   document's operand. Any other problem inside an included file is
+   placed at the include, as
+   [Problems inside an included file](#problems-inside-an-included-file)
+   describes.
 
 Anything else that stops the analysis is one diagnostic with code
 `parse`, where the error places it if it names a line and a column,
@@ -890,6 +899,43 @@ Positions use the LSP default encoding (**UTF-16 code units** per line):
 JavaScript strings are already UTF-16, and the Go library counts UTF-16
 units explicitly, so a multi-byte character before an error does not shift
 the reported column.
+
+### Problems inside an included file
+
+**A problem inside an included file is placed at the include that
+loaded the file.** The file's own line and column mean nothing in the
+document, so the range is the one character of the include's `@`. A
+problem in a file that an included file includes stands at the
+document's own include, however many loads deep it lies. A refusal
+from the parse step follows the same rule, and a value nested past the
+depth budget is such a refusal.
+
+The message starts with the problem's place in the included file, so
+the reader can open the file there. When the document writes
+`@"./conf.aontu"` and the second line of `conf.aontu` is `q: 1 & 2`,
+the message starts `./conf.aontu:2:8: `. The place has three parts:
+
+- The file, named as an include in the document's folder would write
+  it, with `../` for a file outside that folder. A file with no path
+  from that folder keeps its full name, and so does every file when the
+  document has no folder.
+- The line, counted from 1.
+- The column, counted from 1 in UTF-16 code units, as the range is.
+
+A document can include one file in several places. A problem in the
+value an include loads, the file's whole value, stands at that
+include. A problem deeper in the file stands at the first include in
+the document that leads to the file.
+
+Three kinds of problem inside an included file have no place in the
+message:
+
+- A conflict with a value the document writes. It stands at the
+  document's operand.
+- A refusal with no place in its file, such as an include the trust
+  contract denies. It stands at the include.
+- A problem in a value read from a data file, such as JSON or YAML. The
+  engine keeps no line or column for such a value.
 
 
 ## Cross-implementation parity
@@ -955,10 +1001,16 @@ analysis layer (layer 1) and advertised in `initialize` (layer 2):
   request runs `trim --check`, which evaluates the document once for
   every entry it could remove, so a request on a large document takes
   that long.
-- **An error deep in an included file is placed in the document.** An
-  error raised deeper inside an included file than the value it loads,
-  with no operand in the document, is placed at that file's row and
-  column in the document.
+- **A deprecation in an included file is published in the document.**
+  A deprecated value that an included file writes is published at its
+  place in that file, read as a place in the document, and not at the
+  include.
+- **The Go server places a few problems from an included file in the
+  document.** The Go engine reports an unbound hole, an alias below the
+  top level, an unknown variable that starts a path, such as `$ba.r`,
+  and an argument of `export` without the file that writes it. When one
+  stands in an included file, the Go server reads its place in that
+  file as a place in the document.
 - **The alias features read the document's text**, not its tree, so
   they answer while a document is half-written and would not parse. The
   cost is that they know only what the text says: a name arriving

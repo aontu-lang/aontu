@@ -209,6 +209,42 @@ function lockOf(app) {
         const verify = await run(w, http, 'pkg', ['verify', app]);
         Assert.equal(verify.code, 0, verify.out);
     });
+    // A package names what its own includes read: its consumer passes no
+    // flag, and the consumer's flags reach no package.
+    (0, node_test_1.test)('a-package-reads-its-declared-extensions-for-a-consumer', async () => {
+        const w = world();
+        const http = (0, pkg_net_1.dirHttp)(w.repo);
+        const tree = publisher(w, 'service', '1.4.2', SERVICE + 'logo: @"./logo.png"\nnotes: @"./notes.md"\n', 'pkg: {text_ext: ["md"], bytes_ext: ["png"]}\n');
+        Fs.writeFileSync(Path.join(tree, 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+        Fs.writeFileSync(Path.join(tree, 'notes.md'), '# Notes\n');
+        const sent = await publish(w, tree);
+        Assert.equal(sent.code, 0, sent.out + sent.err);
+        const manifest = readJson(Path.join(at(w, 'service'), '1.4.2.manifest'));
+        Assert.deepEqual([manifest.text_ext, manifest.bytes_ext], [['md'], ['png']]);
+        const app = consumer(w, '"corp.example/service": {v: "1.4.2"}');
+        const sync = await run(w, http, 'sync', [app]);
+        Assert.equal(sync.code, 0, sync.out + sync.err);
+        Assert.equal((await run(w, http, 'pkg', ['verify', app])).code, 0);
+        const evalOf = (args) => {
+            const so = process.stdout.write;
+            const se = process.stderr.write;
+            let out = '';
+            process.stdout.write = (t) => ((out += t), true);
+            process.stderr.write = (t) => ((out += t), true);
+            try {
+                (0, cli_1.main)(['node', 'cli', ...args, Path.join(app, 'main.aontu')]);
+            }
+            finally {
+                process.stdout.write = so;
+                process.stderr.write = se;
+                process.exitCode = 0;
+            }
+            return out;
+        };
+        const read = { svc: { logo: 'iVBORw==', name: 'auth', notes: '# Notes\n', port: 8080 } };
+        Assert.deepEqual(JSON.parse(evalOf([])), read);
+        Assert.deepEqual(JSON.parse(evalOf(['--bytes-ext', 'md', '--text-ext', 'png'])), read);
+    });
     (0, node_test_1.test)('frozen-refuses-a-lock-that-would-change', async () => {
         const w = world();
         const http = (0, pkg_net_1.dirHttp)(w.repo);
@@ -223,14 +259,24 @@ function lockOf(app) {
         Assert.match(added.out, /lockfile would change: corp.example\/common: unlocked -> 1.0.0/);
         Assert.ok(!Fs.existsSync(Path.join(w.cache, 'aontu', 'pkg', 'download', 'corp.example', 'common')), 'frozen fetched before refusing');
         Assert.equal((await run(w, http, 'sync', [app])).code, 0);
-        // A tampered vendor tree repins; a dependency dropped from the
-        // package file drops from the lock. Both are changes.
+        // A tampered vendor tree keeps its pins and is a mismatch. An alias
+        // retargeted at the same version would repin, and a dependency
+        // dropped from the package file drops from the lock: both are changes.
         const main = Path.join(app, 'aontu_meta', 'vendor', 'corp.example', 'service', 'main.aontu');
         Fs.writeFileSync(main, SERVICE.replace('8080', '9090'));
         const tampered = await run(w, http, 'sync', ['--frozen', app]);
         Assert.equal(tampered.code, 1);
-        Assert.match(tampered.out, /lockfile would change: corp.example\/service: repinned/);
+        Assert.match(tampered.out, /^verdict: mismatch\n/);
+        Assert.match(tampered.out, /corp.example\/service: pinned archive sha256:[0-9a-f]+ but the store holds sha256:/);
         Fs.writeFileSync(main, SERVICE);
+        await publish(w, publisher(w, 'other', '1.0.0', 'x: 1\n'));
+        const aliased = consumer(w, '"alias:x": {v: "1.0.0", pkg: "corp.example/common"}');
+        Assert.equal((await run(w, http, 'sync', [aliased])).code, 0);
+        Fs.writeFileSync(Path.join(aliased, 'pkg.aontu'), Fs.readFileSync(Path.join(aliased, 'pkg.aontu'), 'utf8')
+            .replace('corp.example/common', 'corp.example/other'));
+        const retargeted = await run(w, http, 'sync', ['--frozen', aliased]);
+        Assert.equal(retargeted.code, 1, retargeted.out);
+        Assert.match(retargeted.out, /lockfile would change: alias:x: repinned/);
         Fs.writeFileSync(Path.join(app, 'pkg.aontu'), Fs.readFileSync(Path.join(app, 'pkg.aontu'), 'utf8').split('\n')
             .filter((l) => !l.includes('common')).join('\n'));
         const dropped = await run(w, http, 'sync', ['--frozen', app]);
@@ -250,14 +296,28 @@ function lockOf(app) {
         Assert.equal(r.code, 0, r.out);
         Assert.match(r.out, /fetched: corp.example\/service 1.4.2/);
         Assert.match(Fs.readFileSync(Path.join(app, 'aontu_meta', 'vendor', 'corp.example', 'service', 'main.aontu'), 'utf8'), /8080/);
-        // A hand-vendored tree that names no version is taken as it is.
+        // A tree edited under a locked version, its manifest removed, keeps
+        // the pins it was locked with: a mismatch, never a new pin.
         write(Path.join(app, 'aontu_meta', 'vendor', 'corp.example', 'service'), {
             'pkg.aontu': 'pkg: {path: "corp.example/service", main: "main.aontu"}\n',
         });
         Fs.rmSync(Path.join(app, 'aontu_meta', 'vendor', 'corp.example', 'service', 'aontu_meta'), { recursive: true });
-        const kept = await run(w, http, 'sync', [app]);
-        Assert.equal(kept.code, 0, kept.out);
-        Assert.ok(!kept.out.includes('fetched'));
+        const edited = await run(w, http, 'sync', [app]);
+        Assert.equal(edited.code, 1, edited.out);
+        Assert.match(edited.out, /^verdict: mismatch\n/);
+        Assert.match(edited.out, /corp.example\/service: pinned archive sha256:[0-9a-f]+ but the store holds sha256:/);
+        Assert.ok(!edited.out.includes('fetched'));
+        // A hand-vendored tree the lock lacks, naming no version, is taken
+        // as it is and pinned from what is on disk.
+        const hand = consumer(w, '"corp.example/service": {v: "1.4.2"}');
+        write(Path.join(hand, 'aontu_meta', 'vendor', 'corp.example', 'service'), {
+            'pkg.aontu': 'pkg: {path: "corp.example/service", main: "main.aontu"}\n',
+            'main.aontu': SERVICE,
+        });
+        const taken = await run(w, http, 'sync', [hand]);
+        Assert.equal(taken.code, 0, taken.out);
+        Assert.ok(!taken.out.includes('fetched'));
+        Assert.equal((0, pkg_1.readLock)(hand)['corp.example/service'].manifest, undefined);
         // With the vendor tree gone, the cache serves without a fetch.
         Fs.rmSync(Path.join(app, 'aontu_meta', 'vendor'), { recursive: true });
         const cached = await run(w, http, 'sync', [app]);
@@ -474,7 +534,7 @@ function lockOf(app) {
         Assert.match(i.out, /refused: inclusion_missing: /);
         // The most specific entry wins, whatever the declaration order.
         const config = (0, pkg_net_1.repoConfig)(consumer(w, dep, 'repo: {trust: {"corp.example/service": {signer: "' + KEY_ID + '", inclusion: none}, ' +
-            '"corp.example/service/*": {signer: forge}, "corp.example/*": {signer: "' + KEY_ID + '"}}}\n'), (0, cli_1.pkgToolOptions)({ kind: 'system', textExt: [] }, w.dir));
+            '"corp.example/service/*": {signer: forge}, "corp.example/*": {signer: "' + KEY_ID + '"}}}\n'), (0, cli_1.pkgToolOptions)({ kind: 'system', textExt: [], bytesExt: [] }, w.dir));
         Assert.equal((0, pkg_net_1.trustEntryFor)(config, 'corp.example/service').signer, KEY_ID);
         Assert.equal((0, pkg_net_1.trustEntryFor)(config, 'corp.example/service').inclusion, 'none');
         Assert.equal((0, pkg_net_1.trustEntryFor)(config, 'corp.example/service/sub').signer, 'forge');
@@ -626,6 +686,14 @@ function lockOf(app) {
         Assert.match((await run(w, http, 'sync', [app])).out, /refused: module_integrity: corp.example\/service 1.4.2 means aon1-.*, and the manifest pins aon1-A+/);
         serve([good[0], { path: 'pkg.aontu', data: new Uint8Array(Buffer.from('pkg: {path: "corp.example/service", version: "1.4.1", main: "main.aontu"}\n')) }]);
         Assert.match((await run(w, http, 'sync', [app])).out, /refused: manifest_invalid: the package file inside corp.example\/service 1.4.2 disagrees with the manifest/);
+        // A file only the manifest's lists admit, which the package file
+        // inside must name too.
+        const logo = { path: 'logo.png', data: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) };
+        serve([...good, logo]);
+        Assert.match((await run(w, http, 'sync', [app])).out, /refused: archive_entry_forbidden: .* carries logo.png, which the allowlist does not admit/);
+        serve([...good, logo], (m) => { m.bytes_ext = ['png']; });
+        Assert.match((await run(w, http, 'sync', [app])).out, /refused: manifest_invalid: the package file inside corp.example\/service 1.4.2 disagrees with the manifest/);
+        serve(good, (m) => { delete m.bytes_ext; });
         serve([{ path: 'main.aontu', data: new Uint8Array(Buffer.from('a: 1\na: 2\n')) }, good[1]]);
         Assert.match((await run(w, http, 'sync', [app])).out, /refused: module_integrity: corp.example\/service 1.4.2 means nothing \(it does not evaluate\)/);
         serve(good, (m) => { m.deps = { 'alias:x': { v: '1.0.0' } }; });
@@ -687,6 +755,9 @@ function lockOf(app) {
             [(m) => { delete m.modules[0].canon; }, /modules is not the one module/],
             [(m) => { m.modules[0].main = '../main.aontu'; }, /modules names an entry the archive does not hold/],
             [(m) => { m.modules[0].main = 'other.aontu'; }, /modules names an entry the archive does not hold/],
+            [(m) => { m.text_ext = 'md'; }, /^text_ext \(not a list of extensions\)$/],
+            [(m) => { m.bytes_ext = ['a b']; }, /^bytes_ext \(not a list of extensions\)$/],
+            [(m) => { m.text_ext = ['md']; m.bytes_ext = ['.MD']; }, /^bytes_ext \(md is in text_ext too\)$/],
         ];
         for (const [edit, want] of cases) {
             const m = base();
@@ -695,6 +766,7 @@ function lockOf(app) {
         }
         Assert.equal((0, pkg_net_1.manifestError)(null), 'schema is not aontu-package/v1');
         Assert.equal((0, pkg_net_1.manifestError)({ ...base(), deps: { 'corp.example/y': { v: '1.0.0', pkg: 'corp.example/z' } } }), undefined);
+        Assert.equal((0, pkg_net_1.manifestError)({ ...base(), text_ext: ['md'], bytes_ext: ['png'] }), undefined);
         Assert.equal((0, pkg_net_1.relPathError)(''), 'an entry path is empty, absolute or a directory');
         Assert.equal((0, pkg_net_1.relPathError)('a/'), 'an entry path is empty, absolute or a directory');
         Assert.equal((0, pkg_net_1.relPathError)('a b.aontu'), 'an entry path element is outside the alphabet');
@@ -804,7 +876,7 @@ function lockOf(app) {
         Assert.equal(moved.code, 1, moved.out);
         Assert.match(moved.out, /lockfile would change: corp.example\/common: 1.0.0 -> 1.1.0/);
         // A publish whose options carry no cache, as a confined caller's do.
-        const noCache = { eval: (0, cli_1.pkgToolOptions)({ kind: 'system', textExt: [] }, w.dir).eval };
+        const noCache = { eval: (0, cli_1.pkgToolOptions)({ kind: 'system', textExt: [], bytesExt: [] }, w.dir).eval };
         const direct = await (0, pkg_net_1.pkgPublish)(publisher(w, 'direct', '1.0.0', 'x: 1\n', 'publish: public\n'), noCache, http, { yes: true, key: w.key, to: w.repo });
         Assert.equal(direct.verdict, 'sent', JSON.stringify(direct));
         // A configuration the client refuses before it asks; why with no
@@ -844,7 +916,7 @@ function lockOf(app) {
     });
     (0, node_test_1.test)('editing-the-package-file', () => {
         const w = world();
-        const options = (0, cli_1.pkgToolOptions)({ kind: 'system', textExt: [] }, w.dir);
+        const options = (0, cli_1.pkgToolOptions)({ kind: 'system', textExt: [], bytesExt: [] }, w.dir);
         const app = consumer(w, '"corp.example/service": {v: "1.4.2"}');
         Assert.match((0, pkg_net_1.editDeps)(app, { op: 'raise', key: 'corp.example/none', v: '1.0.0' }, options), /is not on one line of pkg.aontu; edit it by hand/);
         Fs.writeFileSync(Path.join(app, 'pkg.aontu'), 'dep: {\n  "corp.example/service": {\n    v: "1.4.2"\n  }\n}\n');
@@ -902,7 +974,7 @@ function lockOf(app) {
             get: async () => { throw new Error('boom'); },
             post: async () => { throw new Error('boom'); },
         };
-        const options = (0, cli_1.pkgToolOptions)({ kind: 'system', textExt: [] }, w.dir);
+        const options = (0, cli_1.pkgToolOptions)({ kind: 'system', textExt: [], bytesExt: [] }, w.dir);
         Fs.rmSync(Path.join(w.cache, 'aontu'), { recursive: true, force: true });
         await Assert.rejects((0, pkg_net_1.pkgSync)(consumer(w, '"corp.example/service": {v: "1.4.2"}'), { ...options, cache: Path.join(w.cache, 'aontu', 'pkg') }, boom, {}), /boom/);
         // A dependency key that is not a package path, and an alias that
@@ -1036,7 +1108,7 @@ function lockOf(app) {
         await new Promise((r) => sink.close(() => r()));
         const dead = await run(w, (0, pkg_net_1.defaultHttp)(), 'publish', ['--yes', '--key', w.key, '--write', 'http://127.0.0.1:1', priv]);
         Assert.match(dead.out, /refused: fetch_failed: the write path answered 0/);
-        const options = (0, cli_1.pkgToolOptions)({ kind: 'system', textExt: [] }, w.dir);
+        const options = (0, cli_1.pkgToolOptions)({ kind: 'system', textExt: [], bytesExt: [] }, w.dir);
         const boom = {
             get: async () => { throw new Error('boom'); },
             post: async () => { throw new Error('boom'); },
@@ -1226,7 +1298,7 @@ function lockOf(app) {
     });
     (0, node_test_1.test)('the-layout-writer-and-the-directory-reader', async () => {
         const w = world();
-        const options = (0, cli_1.pkgToolOptions)({ kind: 'system', textExt: [] }, w.dir);
+        const options = (0, cli_1.pkgToolOptions)({ kind: 'system', textExt: [], bytesExt: [] }, w.dir);
         const http = (0, pkg_net_1.dirHttp)(w.repo);
         Assert.equal((await http.post('http://x/y', { manifest: new Uint8Array(), proof: new Uint8Array(), archive: new Uint8Array() }, '')).status, 405);
         Assert.equal((await http.get('http://x/pkg/../etc')).status, 404);
@@ -1274,45 +1346,68 @@ function lockOf(app) {
         const sync = await (0, pkg_net_1.pkgSync)(app, options, http, { base: ['ftp://x'] });
         Assert.equal(sync.verdict, 'refused');
     });
-    (0, node_test_1.test)('every-listed-version-is-seen-and-a-tombstone-is-not-a-rollback', async () => {
+    (0, node_test_1.test)('only-a-verified-version-is-seen-and-no-tombstone-excuses-a-rollback', async () => {
         const w = world();
         const http = (0, pkg_net_1.dirHttp)(w.repo);
         await publish(w, publisher(w, 'service', '1.4.2', SERVICE));
         await publish(w, publisher(w, 'service', '1.4.3', SERVICE));
-        const app = consumer(w, '"corp.example/service": {v: "1.4.2"}');
-        Assert.equal((await run(w, http, 'sync', [app])).code, 0);
-        const seen = (0, mod_1.cacheSeenDir)(Path.join(w.cache, 'aontu', 'pkg'), 'corp.example/service');
-        Assert.deepEqual(Fs.readdirSync(seen).sort(), ['1.4.2.aontu', '1.4.3.aontu']);
-        // A version dropped from the list with nothing in its place is a
-        // rollback, though this client never took it. A held closure asks
-        // nothing, so a consumer that must fetch is the one that notices.
+        const fresh = () => {
+            for (const sub of ['download', 'store']) {
+                Fs.rmSync(Path.join(w.cache, 'aontu', 'pkg', sub), { recursive: true, force: true });
+            }
+        };
+        // The list names a version nobody published, as a hostile mirror's
+        // might. Only the version taken, once verified, is recorded, under
+        // the signer its proof names.
         const listFile = Path.join(at(w, 'service'), 'list');
         const list = readJson(listFile);
         Fs.writeFileSync(listFile, JSON.stringify({
+            ...list, versions: [{ version: '0.0.1', seen: list.versions[0].seen }, ...list.versions],
+        }) + '\n');
+        const app = consumer(w, '"corp.example/service": {v: "1.4.2"}');
+        Assert.equal((await run(w, http, 'sync', [app])).code, 0);
+        const seen = (0, mod_1.cacheSeenDir)(Path.join(w.cache, 'aontu', 'pkg'), 'corp.example/service');
+        Assert.deepEqual(Fs.readdirSync(seen), ['1.4.2.aontu']);
+        Assert.match(Fs.readFileSync(Path.join(seen, '1.4.2.aontu'), 'utf8'), new RegExp('"subject":"' + KEY_ID + '"'));
+        // So a truthful list, without it, is no rollback.
+        Fs.writeFileSync(listFile, JSON.stringify(list) + '\n');
+        fresh();
+        const truthful = await run(w, http, 'sync', [consumer(w, '"corp.example/service": {v: "1.4.2"}')]);
+        Assert.equal(truthful.code, 0, truthful.out);
+        // A version this client verified, and the list now lacks, is a
+        // rollback, with a tombstone standing in its place or not. A held
+        // closure asks nothing, so a consumer that must fetch notices.
+        Assert.equal((await run(w, http, 'sync', [consumer(w, '"corp.example/service": {v: "1.4.3"}')])).code, 0);
+        Fs.writeFileSync(listFile, JSON.stringify({
             ...list, versions: list.versions.filter((e) => '1.4.3' !== e.version),
         }) + '\n');
-        const wants = consumer(w, '"corp.example/service": {v: "1.4.3"}');
-        const rolled = await run(w, http, 'sync', [wants]);
-        Assert.match(rolled.out, /refused: list_rollback: corp.example\/service 1.4.3 was seen before and is absent from the list/);
-        // A tombstone standing where it was is the repository's word, and
-        // the version it names is refused as withdrawn, not as a rollback.
         write(Path.join(w.repo, 'tombstone', 'corp.example', 'service', '@v'), { '1.4.3.aontu': '{"reason": "malware"}\n' });
-        Assert.match((await run(w, http, 'sync', [wants])).out, /refused: tombstoned: corp.example\/service 1.4.3/);
-        for (const sub of ['download', 'store']) {
-            Fs.rmSync(Path.join(w.cache, 'aontu', 'pkg', sub), { recursive: true, force: true });
-        }
-        const stood = await run(w, http, 'sync', [consumer(w, '"corp.example/service": {v: "1.4.2"}')]);
-        Assert.equal(stood.code, 0, stood.out);
-        // A list that offers nothing records nothing, and selects nothing.
+        fresh();
+        const rolled = await run(w, http, 'sync', [consumer(w, '"corp.example/service": {v: "1.4.2"}')]);
+        Assert.match(rolled.out, /refused: list_rollback: corp.example\/service 1.4.3 was seen before and is absent from the list/);
+        // A list that offers nothing records nothing, and selects nothing;
+        // a version asked for that a tombstone names is refused as withdrawn.
         write(Path.join(w.repo, 'pkg', 'corp.example', 'empty', '@v'), { list: '{"package":"corp.example/empty","versions":[]}\n' });
         const empty = await run(w, http, 'sync', [consumer(w, '"corp.example/empty": {v: "1.0.0"}')]);
         Assert.match(empty.out, /refused: fetch_failed: corp.example\/empty 1.0.0 is not in the version list/);
         Assert.ok(!Fs.existsSync((0, mod_1.cacheSeenDir)(Path.join(w.cache, 'aontu', 'pkg'), 'corp.example/empty')));
+        write(Path.join(w.repo, 'tombstone', 'corp.example', 'empty', '@v'), { '1.0.0.aontu': '{"reason": "malware"}\n' });
+        const withdrawn = await run(w, http, 'sync', [consumer(w, '"corp.example/empty": {v: "1.0.0"}')]);
+        Assert.match(withdrawn.out, /refused: tombstoned: corp.example\/empty 1.0.0 was withdrawn by the repository \(malware\)/);
         // A lock written without its header line is read the same under --frozen.
         const lockFile = Path.join(app, 'aontu_meta', 'pkg-lock.aontu');
         Fs.writeFileSync(lockFile, lockOf(app).split('\n').filter((l) => !l.startsWith('#')).join('\n'));
         const frozen = await run(w, http, 'sync', ['--frozen', app]);
         Assert.equal(frozen.code, 0, frozen.out);
+        // So is a lock in the earlier one-line layout, and --frozen leaves it
+        // as it is; a plain sync writes it again, a line an entry.
+        const oneLine = lockOf(app).split('\n').filter((l) => !l.startsWith('#')).join('');
+        Fs.writeFileSync(lockFile, oneLine);
+        const held = await run(w, http, 'sync', ['--frozen', app]);
+        Assert.equal(held.code, 0, held.out);
+        Assert.equal(lockOf(app), oneLine);
+        Assert.equal((await run(w, http, 'sync', [app])).code, 0);
+        Assert.match(lockOf(app), /^# pkg-lock.aontu .*\n\{"lock":\{\n"corp.example\/service":\{[^\n]*\}\n\}\}\n$/);
     });
     (0, node_test_1.test)('a-frozen-refusal-prunes-nothing-and-a-vendored-tree-is-the-package-asked-for', async () => {
         const w = world();
@@ -1381,7 +1476,83 @@ function lockOf(app) {
         const whole = await (0, pkg_net_1.defaultHttp)().get(url);
         Assert.equal(whole.body.length, 6000);
         await new Promise((r) => big.close(() => r()));
-        Assert.equal((await (0, pkg_net_1.readBounded)(new Response(null), 10)).length, 0);
+        Assert.equal((await (0, pkg_net_1.readBounded)(new Response(null), 10, () => { })).length, 0);
+    });
+    (0, node_test_1.test)('a-stalled-request-is-no-answer-and-a-publish-follows-no-redirect', async () => {
+        const listen = async (handler) => {
+            const server = (0, node_http_1.createServer)(handler);
+            await new Promise((r) => server.listen(0, '127.0.0.1', () => r()));
+            return { server, url: 'http://127.0.0.1:' + server.address().port };
+        };
+        const saved = { ...pkg_net_1.REQUEST_LIMITS };
+        pkg_net_1.REQUEST_LIMITS.stallMs = 300;
+        pkg_net_1.REQUEST_LIMITS.publishMs = 300;
+        const parts = { manifest: new Uint8Array(), proof: new Uint8Array(), archive: new Uint8Array() };
+        const reached = [];
+        const servers = [
+            // Silent before the headers; silent after the first bytes; slow,
+            // but never quiet for long; a redirect, and its target.
+            await listen(() => { }),
+            await listen((_req, res) => { res.writeHead(200); res.write('partial'); }),
+            await listen((_req, res) => {
+                res.writeHead(200);
+                let n = 0;
+                const tick = setInterval(() => {
+                    res.write('x');
+                    if (8 === ++n) {
+                        clearInterval(tick);
+                        res.end();
+                    }
+                }, 50);
+            }),
+            await listen((req, res) => {
+                reached.push(req.headers.authorization ?? '');
+                res.writeHead(201);
+                res.end();
+            }),
+        ];
+        servers.push(await listen((_req, res) => {
+            res.writeHead(307, { location: servers[3].url + '/v1/publish' });
+            res.end();
+        }));
+        try {
+            const [mute, halt, slow, , moved] = servers;
+            Assert.equal((await (0, pkg_net_1.defaultHttp)().get(mute.url + '/x')).status, 0);
+            Assert.equal((await (0, pkg_net_1.defaultHttp)().get(halt.url + '/x')).status, 0);
+            const got = await (0, pkg_net_1.defaultHttp)().get(slow.url + '/x');
+            Assert.equal(got.status, 200);
+            Assert.equal(Buffer.from(got.body).toString(), 'xxxxxxxx');
+            Assert.equal((await (0, pkg_net_1.defaultHttp)().post(mute.url + '/v1/publish', parts, 'tok')).status, 0);
+            Assert.equal((await (0, pkg_net_1.defaultHttp)().post(moved.url + '/v1/publish', parts, 'tok')).status, 307);
+            Assert.deepEqual(reached, []);
+        }
+        finally {
+            Object.assign(pkg_net_1.REQUEST_LIMITS, saved);
+            for (const s of servers) {
+                s.server.closeAllConnections();
+                await new Promise((r) => s.server.close(() => r()));
+            }
+        }
+    });
+    (0, node_test_1.test)('a-closure-keeps-the-highest-version-any-dependency-requires', async () => {
+        const w = world();
+        const http = (0, pkg_net_1.dirHttp)(w.repo);
+        Assert.equal((await publish(w, publisher(w, 'base', '1.0.0', 'x: 1\nlimits: close({})\n'))).code, 0);
+        Assert.equal((await publish(w, publisher(w, 'base', '1.1.0', 'x: 1\nlimits: close({y?: integer})\n'))).code, 0);
+        // a requires the lower base and sorts before it; top requires the
+        // higher itself, so a's closure reaches top's lock first.
+        const a = await publish(w, await publisherWith(w, 'a', '1.0.0', 'name: string\n', '"corp.example/base": {v: "1.0.0"}'));
+        Assert.equal(a.code, 0, a.out);
+        const top = await publish(w, await publisherWith(w, 'top', '1.0.0', '@"corp.example/base"\n', '"corp.example/a": {v: "1.0.0"}, "corp.example/base": {v: "1.1.0"}'));
+        Assert.equal(top.code, 0, top.out);
+        const app = consumer(w, '"corp.example/top": {v: "1.0.0"}');
+        const r = await run(w, http, 'sync', [app]);
+        Assert.equal(r.code, 0, r.out);
+        const pins = (0, pkg_1.readLock)(app);
+        Assert.equal(pins['corp.example/base'].v, '1.1.0');
+        const kept = (0, pkg_1.readLock)((0, mod_1.cacheStoreDir)(Path.join(w.cache, 'aontu', 'pkg'), pins['corp.example/top'].canon, 'corp.example/top'));
+        Assert.deepEqual(Object.keys(kept).sort(), ['corp.example/a', 'corp.example/base']);
+        Assert.equal(kept['corp.example/base'].v, '1.1.0');
     });
     (0, node_test_1.test)('outdated-walks-the-whole-closure-that-moves', async () => {
         const w = world();
@@ -1457,6 +1628,20 @@ function lockOf(app) {
         });
         fresh();
         Assert.match((await run(w, http, 'sync', [app])).out, /refused: module_integrity: corp.example\/service 1.4.2 means nothing \(it does not evaluate\)/);
+        // The module spends the evaluation budget before it means anything.
+        const spender = [
+            { path: 'main.aontu', data: new Uint8Array(Buffer.from('a:$.b b:$.c c:$.d d:$.e e:$.f f:$.g g:$.h h:$.i i:$.j j:$.k k:1\n')) },
+            entries[1],
+        ];
+        const spentZip = (0, pkg_zip_1.zipCanonical)(spender);
+        Fs.writeFileSync(Path.join(at(w, 'service'), '1.4.2.zip'), spentZip);
+        resign(w, 'service', '1.4.2', (m) => {
+            m.archive.digest = (0, pkg_zip_1.sha256Hex)(spentZip);
+            m.archive.size = spentZip.length;
+            m.archive.files = spender.map((e) => ({ path: e.path, digest: (0, pkg_zip_1.sha256Hex)(e.data), size: e.data.length }));
+        });
+        fresh();
+        Assert.match((await run(w, http, 'sync', [app])).out, /refused: evaluation_budget: corp.example\/service 1.4.2 spends the evaluation budget \(budget_passes\) before it means anything/);
         // Hand-vendored packages that depend on each other, and one that
         // names a package the lock lacks: why walks the cycle once and the
         // unlocked edge leads nowhere.
