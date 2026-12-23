@@ -253,11 +253,9 @@ func TestModCacheDirRule(t *testing.T) {
 	}
 }
 
-func TestModVendorOutsideRootIsDenied(t *testing.T) {
-	// Confinement is about what may be READ (docs/trust.md), and a
-	// project root found by walking UP can sit above the confinement
-	// root — so the vendor store it names is outside, and reading it
-	// would be the escape the root exists to refuse.
+// A project above the confinement root is as if absent (docs/trust.md).
+// Twin: ts/test/mod.test.ts a-vendor-store-above-the-root-is-not-read.
+func TestModVendorAboveTheRootIsNotRead(t *testing.T) {
 	dir, main, _, _ := modWorld(t, "vendor")
 	sub := filepath.Join(dir, "sub")
 	if err := os.MkdirAll(sub, 0o755); nil != err {
@@ -273,8 +271,8 @@ func TestModVendorOutsideRootIsDenied(t *testing.T) {
 	a := New()
 	a.Trust = &TrustOptions{IncludeRoot: sub}
 	if _, err := modGen(t, a, inner); nil == err ||
-		!strings.Contains(err.Error(), "include denied:") {
-		t.Fatalf("want include denied, got %v", err)
+		!strings.Contains(err.Error(), "module not fetched:") {
+		t.Fatalf("want module not fetched, got %v", err)
 	}
 }
 
@@ -301,18 +299,18 @@ func TestPackageSelfShapes(t *testing.T) {
 	} {
 		file := filepath.Join(dir, "pkg.aontu")
 		write(t, file, src)
-		if got := packageSelfOf(file, 0, "", false); "main.aontu" != got.main || "" != got.moved {
+		if got := packageSelfOf(file, moduleScope{}); "main.aontu" != got.main || "" != got.moved {
 			t.Fatalf("want the default entry for %q, got %+v", src, got)
 		}
 	}
 
 	write(t, filepath.Join(dir, "pkg.aontu"),
 		"pkg: {main: \"other.aontu\"}\nmoved: \"corp.example/new\"\n")
-	got := packageSelfOf(filepath.Join(dir, "pkg.aontu"), 0, "", false)
+	got := packageSelfOf(filepath.Join(dir, "pkg.aontu"), moduleScope{})
 	if "other.aontu" != got.main || "corp.example/new" != got.moved {
 		t.Fatalf("want the declared entry and destination, got %+v", got)
 	}
-	if got := packageSelfOf(filepath.Join(dir, "gone.aontu"), 0, "", false); "main.aontu" != got.main {
+	if got := packageSelfOf(filepath.Join(dir, "gone.aontu"), moduleScope{}); "main.aontu" != got.main {
 		t.Fatalf("missing file: %+v", got)
 	}
 }

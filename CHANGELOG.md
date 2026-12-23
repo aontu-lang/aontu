@@ -8,6 +8,50 @@ each change affects.
 
 ## Unreleased
 
+### A module resolves from inside a confinement root alone
+
+By ruling 148 of the language refinement plan, in both ports. Under a
+`root` trust capability the walk for the projects a module resolves from
+looks no further than the root, as the walk for a package file does
+(`projectRoots` in `ts/src/mod.ts` and `go/mod.go`). A lockfile, an
+alias's declaration, or a vendored package above the root decided a
+confined answer, and is now as if absent. An alias declared only above
+the root resolved, and is now `module_missing`, "alias not declared". A
+lockfile above the root that pinned another canon-hash made the import
+`module_integrity`, and the import now resolves as it does with no
+lockfile there. A module vendored only above the root was read and then
+refused as `include_denied`, and is now `module_missing`, "module not
+fetched", with nothing read. A lockfile, a package file, or a module's
+entry inside the root whose real path is outside it is refused as
+`include_denied`, naming that file, before anything reads it; a lockfile
+or a package file linked outside was read before, and decided the answer
+(`confine` in `ts/src/mod.ts`, `moduleScope` in `go/mod.go`). A document
+with no package file between it and the root is a project of its own and
+resolves from the `aontu_meta/vendor/` beside it, as it does unconfined,
+and a document outside the root is in no project. The same tree inside
+the root resolves as before. Go evaluated a vendored package's file, an
+alias's package file, and a module checked against its pin with no trust
+profile, so an include written in one read outside the root where
+TypeScript refused it; Go evaluates them under the evaluation's whole
+profile now, as TypeScript does: its root, its local mode, and its
+budgets. A budget too small for a module refused the consumer in Go, as
+`max_depth` or `budget_passes`, where TypeScript answered that the
+module does not match its pin; both answer `module_integrity`. Without a
+trust profile nothing changes, and `none` and `mem` resolve no module.
+Both language servers confine to the workspace root and answer as the
+commands do. The trust contract and the packages and language references
+say so. Rows: `mod-no-package-file-*` of `test/spec/mod.tsv`, over the
+new fixture `test/spec/files/modnopkg/`. Twin tests in
+`ts/test/trust.test.ts` and `go/trust_test.go` cover each of these
+beside the same tree with nothing above the root, the tree moved inside
+the root, a vendored package file whose include the root confines, a
+module whose own import is not pinned under a root with and without
+local mode, a budget too small for a module, and a lockfile, a package
+file, a vendor folder, and a module's entry linked outside the root. The
+twins in `ts/test/mod.test.ts` and `go/mod_test.go` that pinned a module
+vendored above the root as read and then refused pin it as not fetched.
+No stored row moves.
+
 ### A drawn poset gives no false notice, and an entry not yet saved reads its includes
 
 By ruling 147 of the language refinement plan, in both ports.

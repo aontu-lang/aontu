@@ -114,19 +114,18 @@ function packageReads(pkg, prefix = 'pkg.') {
     return undefined === both ? { text, bytes } :
         { ...exports.NO_READS, refused: prefix + 'bytes_ext (' + both + ' is in ' + prefix + 'text_ext too)' };
 }
-function projectRoots(from, fs) {
+// Under a root, a document outside it is in no project at all.
+function projectRoots(from, fs, outside = () => false) {
     const roots = [];
-    let dir = from;
-    for (;;) {
+    for (let dir = from; !outside(dir); dir = (0, node_path_1.dirname)(dir)) {
         if (fs.existsSync((0, node_path_1.join)(dir, exports.PKG_FILE))) {
             roots.push(dir);
         }
-        const up = (0, node_path_1.dirname)(dir);
-        if (up === dir) {
-            return 0 < roots.length ? roots : [from];
+        if ((0, node_path_1.dirname)(dir) === dir) {
+            break;
         }
-        dir = up;
     }
+    return 0 < roots.length || outside(from) ? roots : [from];
 }
 function lockJson(text) {
     return text
@@ -164,11 +163,12 @@ function cacheDownloadDir(cache, pkg) {
 function cacheSeenDir(cache, pkg) {
     return moduleDir((0, node_path_1.join)(cache, 'seen'), pkg);
 }
-function lockEntry(root, key, fs) {
+function lockEntry(root, key, fs, options) {
     const file = (0, node_path_1.join)(root, exports.META_DIR, exports.LOCK_FILE);
     if (!fs.existsSync(file)) {
         return undefined;
     }
+    confine(file, options);
     let lock;
     try {
         lock = JSON.parse(lockJson(fs.readFileSync(file, 'utf8')));
@@ -186,6 +186,22 @@ function lockEntry(root, key, fs) {
     };
 }
 exports.MODULE_MAX_DEPTH = 16;
+// A file inside the root whose real path leaves it is refused unread.
+function confine(file, options) {
+    if (options?.root?.outside(file)) {
+        options.root.deny(file);
+    }
+}
+// A project further out is not read once an inner one answers.
+function innermost(roots, answer) {
+    for (const root of roots) {
+        const found = answer(root);
+        if (undefined !== found) {
+            return found;
+        }
+    }
+    return undefined;
+}
 exports.MODULE_REFUSAL_CODES = new Set([
     'module_path', 'module_missing', 'module_integrity', 'module_depth',
     'module_local', 'module_moved', 'module_unpinned',
@@ -201,7 +217,6 @@ function refuseLocalFile(path) {
 function refusePackageExt(refused, file) {
     return refuse('package_ext', 'package extensions: ' + refused + ', in ' + file);
 }
-// Resolve one module import against the local stores.
 function resolveModule(ref, fromDir, fs, options) {
     const alias = isAlias(ref.path);
     const badpath = alias ? undefined : validateModulePath(ref.path);
@@ -215,15 +230,14 @@ function resolveModule(ref, fromDir, fs, options) {
     // EVERY enclosing project, innermost first (see projectRoots): a
     // vendored package is a project inside a project, and its nested
     // imports have to reach the tree the consumer vendored them into.
-    const roots = projectRoots(fromDir, fs);
-    const locked = roots.map((r) => lockEntry(r, ref.path, fs))
-        .find((e) => null != e);
+    const roots = projectRoots(fromDir, fs, options.root?.outside);
+    const locked = innermost(roots, (r) => lockEntry(r, ref.path, fs, options));
     const expect = ref.hash ?? locked?.canon;
     // The store is keyed by hash AND package path; an alias names its
     // package in the lockfile, else in the package file that declares it.
     const pkg = alias ?
-        (locked?.pkg ?? roots.map((r) => aliasTarget(r, ref.path, fs, options))
-            .find((p) => null != p)) : ref.path;
+        (locked?.pkg ?? innermost(roots, (r) => aliasTarget(r, ref.path, fs, options))) :
+        ref.path;
     if (alias && null == pkg) {
         refuse('module_missing', 'alias not declared: ' + ref.path + ' (declare it under dep in ' +
             exports.PKG_FILE + ')');
@@ -249,6 +263,7 @@ function resolveModule(ref, fromDir, fs, options) {
     if (!fs.existsSync(full)) {
         refuse('module_missing', 'module not fetched: ' + ref.path + ' (run: aontu sync)');
     }
+    confine(full, options);
     if (null == expect && true !== options.unpinned) {
         refuse('module_unpinned', 'module not pinned: ' + ref.path + ' (run: aontu sync)');
     }
@@ -266,6 +281,7 @@ function resolveModule(ref, fromDir, fs, options) {
     return { full, src };
 }
 function packageSelf(file, fs, options) {
+    confine(file, options);
     const gen = options.eval(fs.readFileSync(file, 'utf8'), file).gen;
     const main = gen?.pkg?.main;
     const moved = gen?.moved;
@@ -279,6 +295,7 @@ function aliasTarget(root, key, fs, options) {
     if (!fs.existsSync(file)) {
         return undefined;
     }
+    confine(file, options);
     const gen = options.eval(fs.readFileSync(file, 'utf8'), file).gen;
     const pkg = gen?.dep?.[key]?.pkg;
     return 'string' === typeof pkg && '' !== pkg ? pkg : undefined;

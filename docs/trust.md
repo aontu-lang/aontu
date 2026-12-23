@@ -39,11 +39,20 @@ Under `none`, `{mem}` or `{root}` the closure is explicit and
 hermeticity is TOTAL: `none` denies every `@"…"`, `{mem}` resolves
 only the declared virtual file set, and `{root}` reads real files
 realpath-confined below the root (a symlink inside the root pointing
-outside it is an escape and is denied; package resolution never runs).
+outside it is an escape and is denied). Under `{root}` the package leg
+never runs. A module resolves from inside the root alone, never from
+the user cache.
 The package file whose lists decide what an include reads is confined
 the same way: the walk for one looks no further than the root, so a
 `pkg.aontu` above the root is as if absent. A `pkg.aontu` inside the
 root whose real path is outside it is denied, as such a symlink is.
+The walk for the projects a module resolves from stops at the root
+too, so a lockfile, an alias's declaration, or a vendored package above
+the root is as if absent. A document with no package file between it
+and the root is a project of its own, and its imports resolve from the
+`aontu_meta/vendor/` beside it. A lockfile, a package file, or a
+module's entry inside the root whose real path is outside the root is
+denied before anything reads it.
 A few names are served under every capability but `none`, because they
 are BUNDLED with the engine: `@"aontu:system"` and `@"aontu:view"`, the
 [system and view vocabularies](reference-language.md#the-bundled-vocabularies),
@@ -333,6 +342,10 @@ to the spec constants of clause 2.
 The per-pair revisit bound is NOT profile surface: the Go dispatcher
 has no revisit counter to configure, and a knob one port cannot honour
 would break the parity contract by construction.
+A module's own files are read under the whole profile: the root, the
+budgets, and [local mode](reference-packages.md#where-a-module-resolves-from).
+A budget too small for a module means that its check never reaches the
+meaning its pin holds, and its import is `module_integrity`.
 
 **NOTHING IN THE ENGINE WRITES A FILE.** The trust profile governs what
 an evaluation may *read*. A generator answers a **component tree** as

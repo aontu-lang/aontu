@@ -198,6 +198,18 @@ first that holds the module:
 3. The user cache, which is keyed by canon-hash and so is consulted
    only where the expected hash is already known.
 
+A project is a directory that holds `pkg.aontu`. The walk for one
+starts at the directory of the importing document. A document that no
+project encloses is a project of its own, so its imports resolve from
+the `aontu_meta/vendor/` beside it.
+
+An evaluation confined to a root ([the trust contract](trust.md))
+walks no further than the root and reads no user cache. A lockfile, an
+alias's declaration, or a vendored package above the root is as if
+absent there. One inside the root whose real path is outside the root
+is refused as `include_denied` before anything reads it, as an include
+through such a link is.
+
 The cache directory is the first of these that applies:
 
 | condition | directory |
