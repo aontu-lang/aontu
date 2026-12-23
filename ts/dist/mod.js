@@ -186,7 +186,7 @@ function lockEntry(root, key, fs) {
 exports.MODULE_MAX_DEPTH = 16;
 exports.MODULE_REFUSAL_CODES = new Set([
     'module_path', 'module_missing', 'module_integrity', 'module_depth',
-    'module_local', 'module_moved',
+    'module_local', 'module_moved', 'module_unpinned',
 ]);
 function refuse(code, message) {
     const err = new Error(message);
@@ -246,6 +246,9 @@ function resolveModule(ref, fromDir, fs, options) {
     const full = (0, node_path_1.join)(dir, self.main);
     if (!fs.existsSync(full)) {
         refuse('module_missing', 'module not fetched: ' + ref.path + ' (run: aontu sync)');
+    }
+    if (null == expect && true !== options.unpinned) {
+        refuse('module_unpinned', 'module not pinned: ' + ref.path + ' (run: aontu sync)');
     }
     const src = fs.readFileSync(full, 'utf8');
     if (null != expect) {

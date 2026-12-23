@@ -48,11 +48,11 @@ func lockLine(t *testing.T, root string) string {
 	if nil != err {
 		t.Fatal(err)
 	}
-	lines := strings.Split(string(data), "\n")
-	if 2 > len(lines) {
-		t.Fatalf("no canonical line: %q", string(data))
+	_, body, found := strings.Cut(string(data), "\n")
+	if !found {
+		t.Fatalf("no lock after the header: %q", string(data))
 	}
-	return lines[1]
+	return body
 }
 
 func TestZipCanonicalIsOneDigestPerTree(t *testing.T) {
@@ -306,14 +306,15 @@ func TestPkgTidyWritesTheLockfile(t *testing.T) {
 		t.Fatalf("verdict %q lock %v", r.Verdict, r.Lock)
 	}
 
-	// A HEADER the file's own reader skips, then ONE canonical line —
-	// sorted keys, no spaces — which is also the JSON the resolver
-	// reads a pin back from. The archive and the meaning are pinned,
-	// and no manifest, because nothing served this tree.
+	// A HEADER the file's own reader skips, then a canonical line for
+	// each entry, between the lines that open and close the lock: the
+	// whole is also the JSON the resolver reads a pin back from. The
+	// archive and the meaning are pinned, and no manifest, because
+	// nothing served this tree.
 	v, _ := New().Unify(modSource)
 	tree := filepath.Join(dir, "aontu_meta", "vendor", "corp.example", "schemas", "service")
-	want := "{\"lock\":{\"corp.example/schemas/service\":{\"archive\":\"" + ArchiveOf(tree).Digest +
-		"\",\"canon\":\"" + CanonHash(v) + "\",\"v\":\"1.4.2\"}}}"
+	want := "{\"lock\":{\n\"corp.example/schemas/service\":{\"archive\":\"" + ArchiveOf(tree).Digest +
+		"\",\"canon\":\"" + CanonHash(v) + "\",\"v\":\"1.4.2\"}\n}}\n"
 	if got := lockLine(t, dir); want != got {
 		t.Fatalf("lock line\n got %s\nwant %s", got, want)
 	}
@@ -328,7 +329,7 @@ func TestPkgTidyWithNoPackageFileLocksNothing(t *testing.T) {
 	if "ok" != r.Verdict || 0 != len(r.Lock) {
 		t.Fatalf("verdict %q lock %v", r.Verdict, r.Lock)
 	}
-	if got := lockLine(t, dir); "{\"lock\":{}}" != got {
+	if got := lockLine(t, dir); "{\"lock\":{}}\n" != got {
 		t.Fatalf("lock line %q", got)
 	}
 }
@@ -427,8 +428,10 @@ func TestPkgTidyLocksAnAliasWithThePackageItNames(t *testing.T) {
 	if "corp.example/schemas/service" != legacy.Pkg || "1.2.0" != legacy.V {
 		t.Fatalf("alias entry %+v", legacy)
 	}
-	if !strings.Contains(lockLine(t, dir), "\"pkg\":\"corp.example/schemas/service\",\"v\":\"1.2.0\"}") {
-		t.Fatalf("lock line %s", lockLine(t, dir))
+	if lines := strings.Split(lockLine(t, dir), "\n"); 5 != len(lines) ||
+		!strings.HasSuffix(lines[1], "\"pkg\":\"corp.example/schemas/service\",\"v\":\"1.2.0\"},") ||
+		!strings.HasPrefix(lines[2], "\"corp.example/schemas/service\":{") || "}}" != lines[3] {
+		t.Fatalf("lock lines %q", lines)
 	}
 	if v := PkgVerify(dir, nil); "ok" != v.Verdict {
 		t.Fatalf("verify: %+v", v)
@@ -1216,9 +1219,9 @@ func TestPkgRefreezeRecomputesCanonPinsAndNothingElse(t *testing.T) {
 	}
 
 	// What it cannot re-pin it names, and writes nothing.
-	write(t, lockPath, strings.Replace(string(lock), "}}}",
-		"},\"corp.example/gone\":{\"archive\":\"\",\"canon\":\"aon1-g\",\"v\":\"1\"},"+
-			"\"not-a-module\":{\"archive\":\"\",\"canon\":\"aon1-n\",\"v\":\"1\"}}}", 1))
+	write(t, lockPath, strings.Replace(string(lock), "\n}}",
+		",\n\"corp.example/gone\":{\"archive\":\"\",\"canon\":\"aon1-g\",\"v\":\"1\"},"+
+			"\n\"not-a-module\":{\"archive\":\"\",\"canon\":\"aon1-n\",\"v\":\"1\"}\n}}", 1))
 	miss := PkgRefreeze(dir, nil)
 	if "missing" != miss.Verdict || 2 != len(miss.Missing) {
 		t.Fatalf("missing: %+v", miss)
@@ -1255,8 +1258,8 @@ func TestPkgTreeDrawsTheClosureFromTheStore(t *testing.T) {
 	}
 	lockPath := filepath.Join(dir, "aontu_meta", "pkg-lock.aontu")
 	lock, _ := os.ReadFile(lockPath)
-	write(t, lockPath, strings.Replace(string(lock), "}}}",
-		"},\"corp.example/gone\":{\"archive\":\"\",\"canon\":\"aon1-g\",\"v\":\"1\"}}}", 1))
+	write(t, lockPath, strings.Replace(string(lock), "\n}}",
+		",\n\"corp.example/gone\":{\"archive\":\"\",\"canon\":\"aon1-g\",\"v\":\"1\"}\n}}", 1))
 	write(t, filepath.Join(dir, "pkg.aontu"), "dep: {\"corp.example/s\": {v: \"1.0.0\"}}\n")
 	miss := PkgTree(dir, nil)
 	if "missing" != miss.Verdict || "." != miss.Root || 1 != len(miss.Missing) {

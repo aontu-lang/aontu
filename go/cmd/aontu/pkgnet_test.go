@@ -206,12 +206,13 @@ func TestPackageVerbsRoundTrip(t *testing.T) {
 	if 1 != code {
 		t.Fatal(out)
 	}
-	wantMatch(t, out, `^verdict: frozen\n.*\nlockfile would change: corp.example/service: repinned\n$`)
+	wantMatch(t, out, `^verdict: mismatch\n.*\ncorp.example/service: pinned archive sha256:[0-9a-f]+ but the store holds sha256:[0-9a-f]+\n`)
 	out, _, code = c.run("sync", app)
 	if 1 != code {
 		t.Fatal(out)
 	}
-	wantMatch(t, out, `^verdict: mismatch\n.*\ncorp.example/service: pinned manifest sha256:.* but the store holds main.aontu sha256:.*\n$`)
+	wantMatch(t, out, `^verdict: mismatch\n.*\ncorp.example/service: pinned archive sha256:[0-9a-f]+ but the store holds sha256:[0-9a-f]+\n`+
+		`corp.example/service: pinned manifest sha256:.* but the store holds main.aontu sha256:.*\n$`)
 
 	// A vendored tree that does not evaluate, and one that carries what
 	// the allowlist refuses.

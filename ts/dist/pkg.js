@@ -9,6 +9,7 @@ exports.storeDir = storeDir;
 exports.downloadedCanon = downloadedCanon;
 exports.readLock = readLock;
 exports.lockText = lockText;
+exports.lockChanges = lockChanges;
 exports.writeLock = writeLock;
 exports.packageSelf = packageSelf;
 exports.archiveExts = archiveExts;
@@ -167,14 +168,33 @@ function readLock(root) {
     }
     return out;
 }
+// One entry a line, each canonicalised by the engine, so a lock's diff
+// names the packages that moved.
 function lockText(entries, options) {
-    const parts = entries.map((e) => JSON.stringify(e.key) + ':{' +
+    const lines = [...entries].sort((a, b) => (0, pkg_zip_1.cmpBytes)(a.key, b.key)).map((e) => options.eval('{' + JSON.stringify(e.key) + ':{' +
         '"archive":' + JSON.stringify(e.archive) + ',' +
         '"canon":' + JSON.stringify(e.canon) + ',' +
         (null == e.manifest ? '' : '"manifest":' + JSON.stringify(e.manifest) + ',') +
         (null == e.pkg ? '' : '"pkg":' + JSON.stringify(e.pkg) + ',') +
-        '"v":' + JSON.stringify(e.v) + '}');
-    return options.eval('{"lock":{' + parts.join(',') + '}}', mod_1.LOCK_FILE).canon;
+        '"v":' + JSON.stringify(e.v) + '}}', mod_1.LOCK_FILE).canon.slice(1, -1));
+    return '{"lock":{' + lines.map((l) => '\n' + l).join(',') + (0 === lines.length ? '' : '\n') + '}}';
+}
+// What a lock would change, entry by entry, against the one on disk.
+function lockChanges(previous, lock) {
+    const changes = [];
+    for (const e of lock) {
+        const p = previous[e.key];
+        if (null == p || p.canon !== e.canon || p.archive !== e.archive ||
+            p.v !== e.v || p.manifest !== e.manifest || p.pkg !== e.pkg) {
+            changes.push(e.key + ': ' + (null == p ? 'unlocked' : 'repinned'));
+        }
+    }
+    for (const key of Object.keys(previous)) {
+        if (!lock.some((e) => e.key === key)) {
+            changes.push(key + ': dropped');
+        }
+    }
+    return changes;
 }
 // The generated-file header. A lockfile is machine-written, and the
 // file says so where an editor will see it.

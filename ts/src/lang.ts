@@ -2862,6 +2862,7 @@ function makeModelResolver(options: any) {
         ...(null == rootDir ? { cache: modCache(options) } : {}),
         eval: options.mod?.eval,
         depth: options.mod?.depth,
+        unpinned: true === options.trust?.unpinned,
       })
       if (null != rootDir && outsideRoot(rootDir, found.full)) {
         deny(path)

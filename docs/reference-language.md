@@ -8340,15 +8340,18 @@ dep: "corp.example/schemas/common": v: "1.0.0"
 publish: public
 ```
 
-`aontu_meta/pkg-lock.aontu` is machine-written in **canonical form**: one
-line, sorted keys, diffable, and (its leaves being scalars) valid JSON.
+`aontu_meta/pkg-lock.aontu` is machine-written in **canonical form**: a
+line for each entry, sorted by key, so a diff names the packages that
+moved, and (its leaves being scalars) the whole is valid JSON.
 Each entry carries three pins with distinct roles: `archive` certifies
 *these are the bytes*, `manifest` certifies *this is what the publisher
 signed*, and `canon` certifies *this is the meaning that was reviewed*:
 
 <!-- fmt: keep a lock file, shown as the tool writes it -->
 ```aontu
-{"lock":{"corp.example/schemas/service":{"archive":"sha256:9127…","canon":"aon1-4vJe…","manifest":"sha256:f72c…","v":"1.4.2"}}}
+{"lock":{
+"corp.example/schemas/service":{"archive":"sha256:9127…","canon":"aon1-4vJe…","manifest":"sha256:f72c…","v":"1.4.2"}
+}}
 ```
 
 Only the canon pin can be checked by evaluation alone, and it is the
@@ -8365,6 +8368,16 @@ inline `#aon1-…` fragment is the same check without a lockfile: the
 degenerate mode for single-file and agent-sandbox use. The other two
 pins belong to the tooling: `aontu sync` and `aontu pkg verify` check the
 bytes before the meaning.
+
+An import that neither the lockfile nor an inline fragment pins has
+nothing to check, so it's refused:
+
+```
+module not pinned: corp.example/schemas/service (run: aontu sync)
+```
+
+`aontu sync` pins it. Local mode, the global flag `--unpinned`, loads it
+unchecked while you develop its package.
 
 Under a **root** trust capability (`docs/trust.md`) the user cache is
 not consulted at all: a confined evaluation sees the project's own

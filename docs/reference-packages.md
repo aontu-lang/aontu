@@ -206,6 +206,13 @@ The cache directory is the first of these that applies:
 | Windows, and `LOCALAPPDATA` is set | `%LOCALAPPDATA%\aontu\pkg` |
 | none of those | there is no cache, and the vendor tree is the only store |
 
+Loading a module checks it against its pin: the lockfile's entry, or a
+`#hash` written in the import. Resolution refuses a module that neither
+pins as `module_unpinned`, and `aontu sync` pins it. Local mode, the
+global flag `--unpinned`, loads such a module unchecked while you
+develop its package. The package verbs always read unpinned trees, since
+they're what writes the pins.
+
 ## What a lock pins
 
 An entry in `aontu_meta/pkg-lock.aontu` pins one package three ways,
@@ -308,15 +315,15 @@ archive whose package file lists others as `manifest_invalid`.
 ## Refusals
 
 A package operation refuses with a **code**, a message, and the package
-it was about. There are thirty-one codes.
+it was about. There are thirty-three codes.
 
-Seven of them are also engine codes, raised while a document is
-evaluated, and those seven are in the registry with a class and a
+Eight of them are also engine codes, raised while a document is
+evaluated, and those eight are in the registry with a class and a
 registered-at version: see [the
 codes](reference-errors.md#the-codes) for `module_path`,
 `module_local`, `module_missing`, `module_moved`, `module_integrity`,
-`module_depth` and `package_ext`. The other twenty-four name a refusal
-by a verb.
+`module_unpinned`, `module_depth` and `package_ext`. The other
+twenty-five name a refusal by a verb.
 They are not findings, carry no class, and arrive under `refusal` in a
 verb's `--format json` report.
 
@@ -337,11 +344,12 @@ list, manifest, proof, archive; **publication** mints and sends.
 | `base_not_https` | configuration | a repository base is neither `https` nor `http` on a loopback host |
 | `closure_too_large` | acquisition | the closure is over the package cap |
 | `config_invalid` | configuration | a `repo.trust` entry is not a pattern, or names no signer |
+| `evaluation_budget` | acquisition | the module spends an evaluation budget before it means anything, which the code of that budget names |
 | `fetch_failed` | acquisition | no repository answered, or answered with a status, for a list, manifest or archive |
 | `file_manifest_mismatch` | acquisition | the archive holds a file the manifest does not list, or lacks one it does |
 | `inclusion_missing` | acquisition | the trust entry requires log inclusion, which a key proof does not carry |
 | `key_invalid` | configuration | the key file is not a PEM private key, or is not Ed25519 |
-| `list_rollback` | acquisition | a version seen before is absent from the list now served |
+| `list_rollback` | acquisition | a version this client verified before is absent from the list now served, whether or not a tombstone stands in its place |
 | `manifest_invalid` | acquisition | the manifest is malformed, names another package or version, declares a dependency without the package it names, or lists extensions the package file does not |
 | `module_depth` | resolution, acquisition | dependency nesting is past the level cap |
 | `module_integrity` | resolution, acquisition | the module's meaning is not the canon-hash that was pinned |
@@ -349,6 +357,7 @@ list, manifest, proof, archive; **publication** mints and sends.
 | `module_missing` | resolution | no store holds the module, or an alias is not declared |
 | `module_moved` | resolution, acquisition | the package declares `moved`, and nothing follows a move |
 | `module_path` | resolution | the path breaks a name rule or a length cap |
+| `module_unpinned` | resolution | neither the lockfile nor a `#hash` pins the module, and local mode, `--unpinned`, is off |
 | `not_public` | publication | the package does not declare `publish: public` |
 | `package_ext` | resolution | the package file's `text_ext` or `bytes_ext` is no list of extensions, or names one extension in both |
 | `path_moved` | publication | the path is frozen by a `moved` declaration |
@@ -370,7 +379,7 @@ list, manifest, proof, archive; **publication** mints and sends.
 - [Modules](reference-language.md#modules) in the language reference for
   how a reference routes to a package, a file or an alias.
 - [The codes](reference-errors.md#the-codes) in the errors reference for
-  the six codes that are also engine codes, with their classes.
+  the eight codes that are also engine codes, with their classes.
 - [Vendor a dependency
   closure](how-to/vendor-a-dependency-closure.md) and [publish a
   package](how-to/publish-a-package.md) for the two jobs in recipe form.

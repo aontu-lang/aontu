@@ -202,9 +202,7 @@ func packageReadsOf(file string, sink *trustSink) PackageReads {
 	a.File = file
 	a.ModCache = sink.modCache
 	a.packageFile = true
-	if "" != sink.root {
-		a.Trust = &TrustOptions{IncludeRoot: sink.root}
-	}
+	a.Trust = &TrustOptions{IncludeRoot: sink.root, Unpinned: sink.modUnpinned}
 	v, _ := a.Unify(toValidSource(string(data)))
 	gen, _ := v.Gen(&Ctx{collect: true})
 	m, _ := gen.(map[string]any)
@@ -300,7 +298,7 @@ func refuseModule(code, msg string) moduleResult {
 }
 
 // resolveModule resolves one module import against the local stores.
-func resolveModule(ref ModuleRef, fromDir string, cache string, depth int) moduleResult {
+func resolveModule(ref ModuleRef, fromDir string, cache string, depth int, unpinned bool) moduleResult {
 	alias := isAlias(ref.Path)
 	if !alias {
 		if bad := validateModulePath(ref.Path); "" != bad {
@@ -340,7 +338,7 @@ func resolveModule(ref ModuleRef, fromDir string, cache string, depth int) modul
 			if "" != pkg {
 				break
 			}
-			pkg = aliasTarget(filepath.Join(r, pkgFile), ref.Path, depth, cache)
+			pkg = aliasTarget(filepath.Join(r, pkgFile), ref.Path, depth, cache, unpinned)
 		}
 		if "" == pkg {
 			return refuseModule("module_missing",
@@ -368,7 +366,7 @@ func resolveModule(ref ModuleRef, fromDir string, cache string, depth int) modul
 			"module not fetched: "+ref.Path+" (run: aontu sync)")
 	}
 
-	self := packageSelfOf(filepath.Join(dir, pkgFile), depth, cache)
+	self := packageSelfOf(filepath.Join(dir, pkgFile), depth, cache, unpinned)
 	if "" != self.moved {
 		return refuseModule("module_moved",
 			"module moved: "+ref.Path+" (now "+self.moved+
@@ -381,13 +379,17 @@ func resolveModule(ref ModuleRef, fromDir string, cache string, depth int) modul
 		return refuseModule("module_missing",
 			"module not fetched: "+ref.Path+" (run: aontu sync)")
 	}
+	if "" == expect && !unpinned {
+		return refuseModule("module_unpinned",
+			"module not pinned: "+ref.Path+" (run: aontu sync)")
+	}
 	src := toValidSource(string(data))
 
 	if "" != expect {
 		// VERIFICATION IS ALWAYS LOCAL. The repository's manifest is a
 		// claim; what decides is the hash of the module as it is on
 		// this machine, recomputed now.
-		got := moduleHash(src, full, depth, cache)
+		got := moduleHash(src, full, depth, cache, unpinned)
 		if got != expect {
 			return refuseModule("module_integrity",
 				"module integrity: "+ref.Path+
@@ -405,9 +407,9 @@ type packageSelfPins struct {
 
 // packageSelfOf reads the entry and the moved declaration of a package
 // file. The file is ORDINARY AONTU, read by the language itself.
-func packageSelfOf(file string, depth int, cache string) packageSelfPins {
+func packageSelfOf(file string, depth int, cache string, unpinned bool) packageSelfPins {
 	self := packageSelfPins{main: "main.aontu"}
-	m := evalPackageFile(file, depth, cache)
+	m := evalPackageFile(file, depth, cache, unpinned)
 	if nil == m {
 		return self
 	}
@@ -420,8 +422,8 @@ func packageSelfOf(file string, depth int, cache string) packageSelfPins {
 	return self
 }
 
-func aliasTarget(file, key string, depth int, cache string) string {
-	m := evalPackageFile(file, depth, cache)
+func aliasTarget(file, key string, depth int, cache string, unpinned bool) string {
+	m := evalPackageFile(file, depth, cache, unpinned)
 	if nil == m {
 		return ""
 	}
@@ -436,7 +438,7 @@ func aliasTarget(file, key string, depth int, cache string) string {
 	return scalarString(entry.peg["pkg"])
 }
 
-func evalPackageFile(file string, depth int, cache string) *MapVal {
+func evalPackageFile(file string, depth int, cache string, unpinned bool) *MapVal {
 	data, err := os.ReadFile(file)
 	if nil != err {
 		return nil
@@ -445,6 +447,9 @@ func evalPackageFile(file string, depth int, cache string) *MapVal {
 	a.modDepth = depth + 1
 	a.File = file
 	a.ModCache = cache
+	if unpinned {
+		a.Trust = &TrustOptions{Unpinned: true}
+	}
 	v, _ := a.Unify(toValidSource(string(data)))
 	m, ok := v.(*MapVal)
 	if !ok {
@@ -462,11 +467,14 @@ func scalarString(v Val) string {
 	return s
 }
 
-func moduleHash(src string, path string, depth int, cache string) string {
+func moduleHash(src string, path string, depth int, cache string, unpinned bool) string {
 	a := NewWithBase(filepath.Dir(path))
 	a.modDepth = depth + 1
 	a.File = path
 	a.ModCache = cache
+	if unpinned {
+		a.Trust = &TrustOptions{Unpinned: true}
+	}
 	v, _ := a.Unify(src)
 	if nil == v { //coverage:ignore Unify always answers a Val
 		return ""

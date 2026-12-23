@@ -21,6 +21,7 @@ type TrustArg = ({
     dir?: string;
 }) & Reads & {
     hostVars?: HostVars;
+    unpinned?: true;
 };
 type Reads = {
     textExt: string[];

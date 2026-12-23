@@ -25,6 +25,7 @@ type TrustOptions struct {
 	IncludeMem  map[string]string // a virtual file set only
 	IncludeRoot string            // real files, realpath-confined below this root
 	Budget      TrustBudget
+	Unpinned    bool // local mode: an import no lock entry or hash pins loads
 }
 
 type IncludeDep struct {
@@ -165,6 +166,7 @@ func (a *Aontu) newTrustSink() *trustSink {
 		packageReads: map[string]PackageReads{},
 	}
 	if nil != a.Trust {
+		sink.modUnpinned = a.Trust.Unpinned
 		sink.none = a.Trust.IncludeNone
 		sink.mem = a.Trust.IncludeMem
 		if "" != a.Trust.IncludeRoot {
@@ -245,7 +247,6 @@ func (a *Aontu) Generate(src string) (any, error) {
 	return a.GenerateVars(src, nil)
 }
 
-// GenerateVars is Generate with $name variables resolved from vars.
 func (a *Aontu) GenerateVars(src string, vars map[string]Val) (any, error) {
 	v, perr := a.parseEntry(src)
 	if perr != nil {
