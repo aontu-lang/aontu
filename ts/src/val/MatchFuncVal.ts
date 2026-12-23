@@ -87,9 +87,7 @@ function heldToMatch(ctx: AontuContext, res: Val): void {
       noteUntaken(untaken, ref, at)
     }
   }, undefined, false, false, (match: any, tmpl?: boolean) => {
-    const last = match.peg.length - (match.hasDefault() ? 1 : 0)
-    const own = (arg: Val, i: number) => (0 === i || (1 === i % 2 && i < last)) && readsPlace(arg, match.path)
-    if (!match.peg.some(own)) {
+    if (!match.readsOwn()) {
       strictRefs(placed(match, ctx, match.path), (ref: any, at: any[]) => noteUntaken(untaken, ref, at), undefined,
         false, tmpl)
     }
@@ -127,6 +125,29 @@ class MatchFuncVal extends FuncBaseVal {
 
   hasDefault() {
     return 0 === this.peg.length % 2
+  }
+
+
+  // What the match chooses by, its scrutinee and each pattern.
+  choice(): Val[] {
+    return this.peg.filter((_: Val, i: number) => 0 === i || (1 === i % 2 && !this.defaultAt(i)))
+  }
+
+
+  readsOwn(): boolean {
+    return this.choice().some((arg: Val) => readsPlace(arg, this.path))
+  }
+
+
+  // The results the data could take, each read where the match stands.
+  results(ctx: AontuContext): Val[] {
+    return this.peg.filter((_: Val, i: number) => 0 < i && (0 === i % 2 || this.defaultAt(i)))
+      .map((result: Val) => placed(result, ctx, this.path))
+  }
+
+
+  private defaultAt(i: number): boolean {
+    return this.hasDefault() && i === this.peg.length - 1
   }
 
 

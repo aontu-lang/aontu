@@ -439,6 +439,28 @@ func matchResults(args []Val) []int {
 	return results
 }
 
+// What a match chooses by, its scrutinee and each pattern, and the results it could take, each in the order written.
+func matchParts(args []Val) (choice, results []Val) {
+	last := len(args)
+	if matchHasDefault(args) {
+		last--
+	}
+	for i, arg := range args {
+		if 0 < i && (0 == i%2 || i == last) {
+			results = append(results, arg)
+		} else {
+			choice = append(choice, arg)
+		}
+	}
+	return choice, results
+}
+
+// matchReadsOwn: whether the scrutinee or a pattern reads the match's own place.
+func matchReadsOwn(f *FuncVal) bool {
+	choice, _ := matchParts(f.peg)
+	return slices.ContainsFunc(choice, func(arg Val) bool { return readsPlace(arg, f.path) })
+}
+
 func untakenKey(r *RefVal, to []string) string {
 	key := "\x00"
 	if nil != to {
@@ -493,13 +515,9 @@ func heldToMatch(ctx *Ctx, res Val) {
 			noteUntaken(ctx, r)
 		}
 	}, false, false, func(match *FuncVal, tmpl bool) {
-		results := matchResults(match.peg)
-		for i, arg := range match.peg {
-			if !slices.Contains(results, i) && readsPlace(arg, match.path) {
-				return
-			}
+		if !matchReadsOwn(match) {
+			strictRefs(instanceClone(match, match.path), func(r *RefVal) { noteUntaken(ctx, r) }, false, tmpl, nil)
 		}
-		strictRefs(instanceClone(match, match.path), func(r *RefVal) { noteUntaken(ctx, r) }, false, tmpl, nil)
 	})
 }
 

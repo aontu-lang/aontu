@@ -7,6 +7,7 @@ exports.prefText = prefText;
 exports.strayIn = strayIn;
 exports.strictRefs = strictRefs;
 exports.strictStray = strictStray;
+exports.landsElsewhere = landsElsewhere;
 exports.namesNothing = namesNothing;
 exports.awaitedAt = awaitedAt;
 exports.placed = placed;
@@ -43,6 +44,11 @@ function strayRef(v, which, at) {
         kids.reduce((found, kid) => found ??
             strayRef(kid, which, undefined === args ? undefined : n.path), undefined);
 }
+// An argument that reads where its instances land, not where the call stands: a generator's template, a link's terms.
+function landsElsewhere(n, i) {
+    return true === n.isRelateFunc ||
+        (0 < i && (true === n.isEachFunc || true === n.isPackFunc || true === n.isEmitFunc || true === n.isFilterFunc));
+}
 // The paths of a term nothing evaluates that still have to name something: none at the top of maybe(), a rider's value
 // there but no default's, none in a filter's condition, and no relative one in a generator's, emit's or link's template.
 function strictRefs(v, found, base, top, tmpl, waits) {
@@ -67,11 +73,10 @@ function strictRefs(v, found, base, top, tmpl, waits) {
         waits(n, tmpl);
     }
     else if (true === n.isBag || true === n.isOp || true === n.isFunc) {
-        const gen = true === n.isEachFunc || true === n.isPackFunc || true === n.isEmitFunc;
         // path() takes the spelling of a path handed to it, and reads nothing there.
         const read = ([, kid]) => true !== n.isPathFunc || true !== kid.isRef;
         // A declaration stands at no place, so no match in it waits there.
-        Object.entries(n.peg).filter(read).forEach(([k, kid], i) => strictRefs(kid, found, base, false, tmpl || (gen && 0 < i) || true === n.isRelateFunc, true === n.aliasKeys?.includes(k) ? undefined : waits));
+        Object.entries(n.peg).filter(read).forEach(([k, kid], i) => strictRefs(kid, found, base, false, tmpl || landsElsewhere(n, i), true === n.aliasKeys?.includes(k) ? undefined : waits));
         if (true === n.spread?.cj?.isRef) {
             strictRefs(n.spread.cj, found, base, false, tmpl, waits);
         }
@@ -111,8 +116,7 @@ function placed(v, ctx, path = ctx.path) {
     return out;
 }
 function madeResults(ctx, n) {
-    return n.peg.filter((_, i) => 0 < i && (0 === i % 2 || (n.hasDefault() && i === n.peg.length - 1)))
-        .map((result) => (0, FuncBaseVal_1.trialUnify)(ctx.clone({ path: n.path }), placed(result, ctx, n.path), (0, top_1.top)(), true))
+    return n.results(ctx).map((result) => (0, FuncBaseVal_1.trialUnify)(ctx.clone({ path: n.path }), result, (0, top_1.top)(), true))
         .filter((result) => undefined !== result);
 }
 // Whether a spread's template stands at a place, which may give a member there anything once the match is made.
@@ -451,5 +455,5 @@ function prefText(v, text, lent = false) {
     const inner = true === peg.isPref && '' === (0, rider_1.riderText)('', peg) &&
         !peg.mark.type && !peg.mark.hide ? prefText(peg, text, narrowed) : text(peg);
     return '*' + (0, PlusOpVal_1.grouped)(inner, narrowed ? '|+' : '&|+');
-} /* node:coverage ignore next 13 */
+} /* node:coverage ignore next 14 */
 //# sourceMappingURL=PrefVal.js.map

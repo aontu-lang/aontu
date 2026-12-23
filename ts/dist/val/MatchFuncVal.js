@@ -69,9 +69,7 @@ function heldToMatch(ctx, res) {
             (0, Val_1.noteUntaken)(untaken, ref, at);
         }
     }, undefined, false, false, (match, tmpl) => {
-        const last = match.peg.length - (match.hasDefault() ? 1 : 0);
-        const own = (arg, i) => (0 === i || (1 === i % 2 && i < last)) && (0, ConstraintVal_1.readsPlace)(arg, match.path);
-        if (!match.peg.some(own)) {
+        if (!match.readsOwn()) {
             (0, PrefVal_1.strictRefs)((0, PrefVal_1.placed)(match, ctx, match.path), (ref, at) => (0, Val_1.noteUntaken)(untaken, ref, at), undefined, false, tmpl);
         }
     });
@@ -93,6 +91,21 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
     }
     hasDefault() {
         return 0 === this.peg.length % 2;
+    }
+    // What the match chooses by, its scrutinee and each pattern.
+    choice() {
+        return this.peg.filter((_, i) => 0 === i || (1 === i % 2 && !this.defaultAt(i)));
+    }
+    readsOwn() {
+        return this.choice().some((arg) => (0, ConstraintVal_1.readsPlace)(arg, this.path));
+    }
+    // The results the data could take, each read where the match stands.
+    results(ctx) {
+        return this.peg.filter((_, i) => 0 < i && (0 === i % 2 || this.defaultAt(i)))
+            .map((result) => (0, PrefVal_1.placed)(result, ctx, this.path));
+    }
+    defaultAt(i) {
+        return this.hasDefault() && i === this.peg.length - 1;
     }
     unify(peer, ctx) {
         return this.drive(peer, ctx) && ctx.settle ? super.unify(peer, ctx) : this.residuate(peer, ctx);

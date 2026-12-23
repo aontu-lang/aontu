@@ -2663,7 +2663,9 @@ A cycle that any of its results closes is the schema's error, whatever
 the data takes, as a cycle in an arm of a choice is. The engine refuses
 `k: integer`, `x: match($.k, 2, {a: $.y}, {a: 1})` and `y: $.x.a` as
 `path_cycle`, sited at the result's reference `$.y`, whether the data
-gives `k` as 2, as 1, or not at all. A `match` the schema settles stands
+gives `k` as 2, as 1, or not at all. What the `match` chooses by counts
+too: `x: match($.y, 2, {a: 1}, {a: 2})` beside `y: $.x.a` is a cycle,
+since each waits for the other. A `match` the schema settles stands
 for the result it takes, so where the schema writes `k: 1` the same
 members are `valid`, and a key between the path and the member,
 `y: {w: $.x.a}`, closes no cycle.

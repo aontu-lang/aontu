@@ -11,6 +11,10 @@ declare class MatchFuncVal extends FuncBaseVal {
     callname(): string;
     prepare(_ctx: AontuContext, _args: Val[]): null;
     hasDefault(): boolean;
+    choice(): Val[];
+    readsOwn(): boolean;
+    results(ctx: AontuContext): Val[];
+    private defaultAt;
     unify(peer: Val, ctx: AontuContext): Val;
     settledOn(ctx: AontuContext): Val | undefined;
     private drive;

@@ -21,8 +21,21 @@ the cycle and valid where it doesn't, and a path with a key between it
 and the member closes none. So does one a result holds, a level down, in
 the default or in another such result, or none where it takes none; one
 there that reads the data, or the waiting match's own place, stands for
-every result it could take. A `match` over a path is no checkable term,
-so these carry no theorem. -/
+every result it could take. So it does under a choice, a meet, a rider,
+a preference, a `+` or a call, and where its subject or its result is a
+relative path, as a relative path in a call or a check there reads where
+the call stands. What a waiting `match` chooses by is read wherever a
+path steps through it, so a subject or a pattern that leads back beneath
+its place is a cycle, a member another term supplies or not, unless the
+`match` reads there itself, which the data supplies. One in a result
+that names its own whole place is a cycle, as it is on its own, and one
+that reads beneath its place stands for every result. A pattern that is
+a path leading elsewhere closes none, and a `match` with one waits for
+it, in a result or not. A generator whose source leads beneath its place
+through a result, or in a result of a `match` the source is, is a cycle,
+but not yet one a result holds; and a path that steps through another
+path reads what that one names. A `match` over a path is no checkable
+term, so these carry no theorem. -/
 def resultCycleCases : List (Decls × Val × Data) :=
   let k2 (r d : Val) : Val := .select (p ["k"]) [(int 2, r)] (some d)
   let doc (x y : Val) : Val := m [("k", .integer), ("x", x), ("y", y)]
@@ -32,6 +45,14 @@ def resultCycleCases : List (Decls × Val × Data) :=
   let on2 (r d : Val) : Val := .select (int 1) [(int 2, r)] (some d)
   let on1 (r d : Val) : Val := .select (int 1) [(int 1, r)] (some d)
   let tr (t : Val) : Val := m [("t", t), ("r", .select (p ["x", "t"]) [(int 1, ya)] (some a1))]
+  let ma (v : Val) : Val := m [("a", v)]
+  let y : Val := p ["y"]
+  let v1 : Val := m [("v", int 1)]
+  let bc (s : Val) : Val := .select s [(int 1, m [("b", int 1)])] (some (m [("b", int 2)]))
+  let one (k : String) : Val := .select (p [k]) [(int 2, a1)] (some (ma (int 2)))
+  let by1 (q r d : Val) : Val := .select (int 1) [(q, r)] (some d)
+  let own (s : Val) : Val := .select s [(int 1, int 3)] (some (int 4))
+  let c1 : Val := m [("c", int 1)]
   [([], doc (k2 ya a1) xa, dm []),
     ([], doc (k2 ya (m [("b", int 1)])) xa, dm [("k", j 1)]),
     ([], doc (k2 ya a1) xa, dm [("k", j 1)]),
@@ -70,7 +91,85 @@ def resultCycleCases : List (Decls × Val × Data) :=
     ([], m [("k", .integer), ("q", int 2), ("x", k2 (.select (int 1) [(p ["q"], ya)] (some a1)) a1),
         ("y", xa)], dm [("k", j 1)]),
     ([], doc (k2 (tr (int 2)) (m [("t", int 3), ("r", a1)])) (p ["x", "r", "a"]), dm [("k", j 1)]),
-    ([], doc (k2 (tr (int 1)) (m [("t", int 3), ("r", a1)])) (p ["x", "r", "a"]), dm [("k", j 1)])]
+    ([], doc (k2 (tr (int 1)) (m [("t", int 3), ("r", a1)])) (p ["x", "r", "a"]), dm [("k", j 1)]),
+    ([], doc (k2 (ma (on2 y (int 1))) a1) xa, dm [("k", j 1)]),
+    ([], doc (k2 (ma (on2 y (int 1))) a1) xa, dm []),
+    ([], doc (k2 (ma (on1 y (int 1))) a1) xa, dm [("k", j 1)]),
+    ([], doc (k2 (ma (m [("b", on2 y (int 1))])) (ma (m [("b", int 1)]))) (p ["x", "a", "b"]), dm [("k", j 1)]),
+    ([], doc (k2 (ma (.or [(0, int 3), (0, on2 y (int 1))])) a1) xa, dm [("k", j 1)]),
+    ([], doc (k2 (ma (.or [(0, int 3), (0, on1 y (int 1))])) a1) xa, dm [("k", j 1)]),
+    ([], doc (k2 (ma (.meet (on2 y (int 1)) .integer)) a1) xa, dm [("k", j 1)]),
+    ([], doc (k2 (ma (.meet (on1 y (int 1)) .integer)) a1) xa, dm [("k", j 1)]),
+    ([], doc (k2 (ma (.ride .deprecate (on2 y (int 1)) [])) a1) xa, dm [("k", j 1)]),
+    ([], doc (k2 (ma (.ride .deprecate (on1 y (int 1)) [])) a1) xa, dm [("k", j 1)]),
+    ([], doc (k2 (ma (.or [(1, on2 y (int 1)), (0, .integer)])) a1) xa, dm [("k", j 1)]),
+    ([], doc (k2 (ma (.or [(1, on1 y (int 1)), (0, .integer)])) a1) xa, dm [("k", j 1)]),
+    ([], doc (k2 (ma (.call .plus [int 1, on2 y (int 1)])) a1) xa, dm [("k", j 1)]),
+    ([], doc (k2 (ma (.call .plus [int 1, on1 y (int 1)])) a1) xa, dm [("k", j 1)]),
+    ([], doc (k2 (ma (.call .upper [on2 y (str "a")])) (ma (str "b"))) xa, dm [("k", j 1)]),
+    ([], doc (k2 (ma (.call .add [int 1, y])) a1) xa, dm [("k", j 1)]),
+    ([], doc (k2 (ma (.select y [(int 3, int 4)] (some (int 1)))) a1) xa, dm [("k", j 1)]),
+    ([], doc (k2 (ma (.select (rel 2 ["y"]) [(int 3, int 4)] (some (int 1)))) a1) xa, dm [("k", j 1)]),
+    ([], doc (k2 (ma (on1 (rel 2 ["y"]) (int 1))) a1) xa, dm [("k", j 1)]),
+    ([], doc (k2 (ma (on2 (rel 2 ["y"]) (int 1))) a1) xa, dm [("k", j 1)]),
+    ([], m [("k", .integer), ("x", k2 (m [("a", .call .add [int 1, rel 1 ["b"]]), ("b", rel 1 ["a"])]) a1)],
+      dm [("k", j 1)]),
+    ([], m [("k", .integer), ("x", k2 (m [("a", .len (rel 1 ["b"])), ("b", rel 1 ["a"])]) a1)], dm [("k", j 1)]),
+    ([], m [("k", .integer), ("x", k2 (m [("a", .call .maybe [rel 1 ["b"]]), ("b", rel 1 ["a"])]) a1)],
+      dm [("k", j 1)]),
+    ([], m [("x", one "y"), ("y", xa)], dm []),
+    ([], m [("x", one "y"), ("y", .meet xa .integer)], dm []),
+    ([], doc (k2 (one "y") a1) xa, dm [("k", j 1)]),
+    ([], m [("k", .integer), ("x", one "w"), ("w", k2 xa (int 5))], dm [("k", j 1)]),
+    ([], m [("k", .integer), ("x", .select (p ["k"]) [(p ["q", "y"], a1)] (some (ma (int 2)))), ("q", m [("y", xa)])],
+      dm [("k", j 1)]),
+    ([], m [("x", one "y"), ("y", .integer)], dm [("y", j 2)]),
+    ([], m [("x", .meet (m [("k", .integer)]) (bc (p ["q"]))), ("q", p ["x", "k"])], dm [("x", dm [("k", j 1)])]),
+    ([], m [("x", .meet a1 (.select y [(int 2, m [("b", int 1)])] (some (m [("c", int 2)])))), ("y", xa)], dm []),
+    ([], m [("x", .meet (m [("k", .integer)]) (bc (p ["x", "k"]))), ("y", p ["x", "k"])], dm [("x", dm [("k", j 1)])]),
+    ([], doc (.meet (ma .integer) (k2 (ma y) a1)) xa, dm [("k", j 1)]),
+    ([], doc (.meet a1 (k2 (ma y) (m [("b", int 2)]))) xa, dm [("k", j 1)]),
+    ([], doc (.meet a1 (k2 (m [("b", y)]) (m [("b", int 2)]))) xa, dm [("k", j 1)]),
+    ([], m [("k", .integer), ("x", .call .pack [p ["z", "a"], v1]), ("z", k2 (ma (p ["x", "b"])) (ma (m [])))],
+      dm [("k", j 1)]),
+    ([], m [("k", .integer), ("a", .meet (m [("t", m [("k", m [])])])
+        (.call .pack [k2 (p ["a", "t"]) (m [("k", m [])]), v1]))], dm [("k", j 1)]),
+    ([], m [("k", .integer), ("x", .call .pack [k2 xa (m []), v1])], dm [("k", j 1)]),
+    ([], m [("k", .integer), ("x", ma (.call .pack [k2 (p ["x", "a", "b"]) (m []), v1]))], dm [("k", j 1)]),
+    ([], m [("k", .integer), ("x", k2 (ma (.call .pack [on2 xa (m []), v1])) (ma (m [])))], dm [("k", j 1)]),
+    ([], doc (k2 (ma (.filter y (m []))) (ma (m []))) xa, dm [("k", j 1)]),
+    ([], m [("k", .integer), ("x", k2 (ma (.call .pack [p ["x", "a", "b"], v1])) a1)], dm [("k", j 1)]),
+    ([], m [("k", .integer), ("x", k2 (ma (.call .pack [p ["x", "a", "b"], v1])) (ma (m [("b", m [])])))],
+      dm [("k", j 1)]),
+    ([], m [("k", .integer), ("x", k2 (ma y) a1), ("z", p ["x"]), ("y", p ["z", "a"])], dm [("k", j 1)]),
+    ([], doc (k2 (ma (p ["y", "b"])) (ma (m [("b", int 1)]))) xa, dm [("k", j 1)]),
+    ([], m [("k", .integer), ("x", k2 (ma (p ["w", "b"])) a1), ("w", y), ("y", m [("b", xa)])], dm [("k", j 1)]),
+    ([], m [("k", .integer), ("x", k2 (ma (p ["w", "b"])) a1), ("w", y), ("y", m [("b", int 1), ("c", xa)])],
+      dm [("k", j 1)]),
+    ([], doc (k2 (ma (own xa)) a1) xa, dm [("k", j 1)]),
+    ([], m [("k", .integer), ("x", k2 (ma (own xa)) a1)], dm [("k", j 1)]),
+    ([], m [("k", .integer), ("x", k2 a1 (ma (own xa)))], dm []),
+    ([], m [("k", .integer), ("x", k2 (m [("b", m [("c", own (p ["x", "b", "c"]))])]) (m [("b", c1)]))],
+      dm [("k", j 1)]),
+    ([], doc (k2 (.meet (m [("b", int 1)]) (.select (p ["x", "b"]) [(int 1, c1)] (some (m [("c", y)]))))
+        (m [("c", int 3)])) (p ["x", "c"]), dm [("k", j 1)]),
+    ([], doc (k2 (.meet (m [("b", int 1)]) (by1 (p ["x", "b"]) c1 (m [("c", y)]))) (m [("c", int 3)]))
+        (p ["x", "c"]), dm [("k", j 1)]),
+    ([], m [("v", by1 (p ["v", "z"]) (m [("y", p ["w"])]) (m [("y", int 1)])), ("w", p ["v", "y"])], dm []),
+    ([], m [("v", by1 (p ["v", "z"]) (m [("y", int 1)]) (m [("y", int 2)]))],
+      dm [("v", dm [("z", j 1), ("y", j 1)])]),
+    ([], m [("q", int 1), ("k", .integer), ("x", k2 (ma (by1 (p ["q"]) (int 4) (int 1))) a1), ("y", xa)],
+      dm [("k", j 2), ("y", j 4)]),
+    ([], m [("q", int 1), ("k", .integer), ("x", k2 (ma (by1 (p ["q"]) (int 4) (int 1))) a1), ("y", xa)],
+      dm [("k", j 2), ("y", j 1)]),
+    ([], m [("q", .integer), ("k", .integer), ("x", k2 (ma (by1 (p ["q"]) (int 4) (int 1))) a1), ("y", xa)],
+      dm [("k", j 2), ("q", j 3), ("y", j 4)]),
+    ([], m [("j", .integer), ("k", .integer),
+        ("x", k2 (ma (.select (p ["j"]) [(p ["q", "w"], int 4)] (some (int 1)))) a1), ("y", xa),
+        ("q", m [("w", int 3)])], dm [("k", j 2), ("j", j 3), ("y", j 4)]),
+    ([], m [("q", int 1), ("x", ma (by1 (p ["q"]) (int 4) (int 1))), ("y", xa)], dm [("y", j 4)]),
+    ([], m [("q", int 1), ("x", ma (by1 (p ["q"]) (int 4) (int 1))), ("y", xa)], dm [("y", j 1)]),
+    ([], m [("q", int 1), ("x", by1 (p ["q"]) a1 (ma (int 2))), ("y", xa)], dm [("y", j 1)])]
 
 def resultCycleRows : IO Unit := do
   IO.println "# A cycle any result of a `match` the data decides closes is the schema's"

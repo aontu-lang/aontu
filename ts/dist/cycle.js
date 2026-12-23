@@ -21,7 +21,7 @@ function aliasCycle(ctx, root) {
     const starts = [];
     const roots = rootMaps(root);
     positions(roots, [], starts);
-    const found = cycleIn(roots, starts);
+    const found = cycleIn(graph(roots, starts), starts);
     if (undefined !== found) {
         const nil = (0, err_1.makeNilErr)(ctx, 'path_cycle', found.ref);
         nil.path = found.path;
@@ -30,8 +30,8 @@ function aliasCycle(ctx, root) {
     return undefined;
 }
 // Once the tree settles, a `match` the schema leaves to the data stands for every result the data could take, so a
-// cycle one of them closes is the schema's error, whatever the data (ruling 142). One the schema settles, a result
-// of another's among them, stands for the result it takes.
+// cycle one of them closes, or what it chooses by, is the schema's error, whatever the data (ruling 142). One the
+// schema settles, wherever another's result holds it, stands for the result it takes.
 function resultCycle(ctx, res) {
     const opened = new Map();
     let waits = false;
@@ -39,28 +39,27 @@ function resultCycle(ctx, res) {
         if (true !== v.isMatchFunc || true === v.done) {
             return undefined;
         }
-        const known = opened.get(v);
-        if (undefined !== known) {
-            return known;
+        let out = opened.get(v);
+        if (undefined === out) {
+            const own = v.readsOwn();
+            const taken = own ? undefined : v.settledOn(ctx);
+            waits ||= undefined === taken;
+            out = undefined !== taken ? { results: taken.isNil ? [] : [taken], choice: [], own } :
+                { results: v.results(ctx), choice: v.choice(), own };
+            opened.set(v, out);
         }
-        const taken = v.settledOn(ctx);
-        waits ||= undefined === taken;
-        const out = undefined !== taken ? (taken.isNil ? [] : [taken]) :
-            v.peg.filter((_, i) => 0 < i && (0 === i % 2 || (v.hasDefault() && i === v.peg.length - 1)))
-                .map((result) => (0, PrefVal_1.placed)(result, ctx, v.path));
-        opened.set(v, out);
         return out;
     };
     const starts = [];
     const roots = rootMaps(res);
     positions(roots, [], starts, open);
-    const found = waits ? cycleIn(roots, starts, open) : undefined;
+    const g = graph(roots, starts, open);
+    const found = waits ? cycleIn(g, starts) : undefined;
     if (undefined !== found) {
         (0, err_1.makeNilErr)(ctx, 'path_cycle', found.ref).path = found.path;
     }
 }
-function cycleIn(roots, starts, open) {
-    const g = graph(roots, starts, open);
+function cycleIn(g, starts) {
     const state = new Map();
     // The search keeps its own stack: a chain of names can run deeper
     // than the host's.
@@ -125,11 +124,12 @@ function add(map, id, path) {
         at.push(path);
     }
 }
+// A generator a result holds is no source here: which one the data takes is still to say (ruling 139).
 function edges(g, path) {
     const out = [...reads(g, path)];
-    for (const term of termsAt(g.roots, path, g.open)) {
+    for (const term of termsAt(g.roots, path)) {
         for (const source of sources(term, [])) {
-            for (const [ref, to] of refsOf(source, true)) {
+            for (const [ref, to] of refsOf(source, true, g.open)) {
                 if (beneathFrom(g, path, to)) {
                     out.push([ref, path]);
                 }
@@ -142,15 +142,16 @@ function reads(g, path) {
     const id = path.join('\u0000');
     let out = g.reads.get(id);
     if (undefined === out) {
-        out = termsAt(g.roots, path, g.open).flatMap((v) => refsOf(v, false));
+        const passed = [];
+        out = termsAt(g.roots, path, g.open, passed).concat(passed).flatMap((v) => refsOf(v, false, g.open));
         g.reads.set(id, out);
     }
     return out;
 }
-function refsOf(v, source) {
+function refsOf(v, source, open) {
     const out = [];
-    for (const [ref, at] of unguarded(v, true, [], source)) {
-        const to = target(ref, at);
+    for (const [ref, from] of unguarded(v, undefined, [], source, open)) {
+        const to = target(ref, from);
         if (undefined !== to) {
             out.push([ref, to]);
         }
@@ -202,14 +203,24 @@ function rootMaps(v) {
         true === v?.isConjunct && Array.isArray(v.peg) ? v.peg.flatMap(rootMaps) : [];
 }
 // The place a reference names, or none where a call or a template's place decides it.
-function target(ref, placed) {
-    return true !== ref.absolute && !placed ? undefined : ref.plainRefPath();
+function target(ref, from) {
+    return true !== ref.absolute && null === from ? undefined : ref.plainRefPath(from);
 }
-function termsAt(roots, path, open) {
+// The terms at a place. Once the tree settles, a step reads through a path to what it names, once each, and through a
+// `match` to its results, where what the `match` chooses by goes to `passed`.
+function termsAt(roots, path, open, passed, seen = new Set()) {
+    const bags = (v) => unwrap(v, open, passed).flatMap((u) => {
+        if (undefined === open || true !== u.isRef || seen.has(u)) {
+            return [u];
+        }
+        seen.add(u);
+        const to = target(u, undefined);
+        return undefined === to ? [] : termsAt(roots, to, open, passed, seen).flatMap(bags);
+    });
     let at = roots;
     for (const step of path) {
         const next = [];
-        const terms = at.flatMap((v) => unwrap(v, open));
+        const terms = at.flatMap(bags);
         for (const v of terms) {
             if (true === v.isMap && Object.prototype.hasOwnProperty.call(v.peg, step)) {
                 next.push(v.peg[step]);
@@ -226,36 +237,41 @@ function termsAt(roots, path, open) {
     }
     return at;
 }
-function unwrap(v, open) {
-    const results = open?.(v);
-    if (undefined !== results) {
-        return results.flatMap((r) => unwrap(r, open));
+function unwrap(v, open, passed) {
+    const opened = open?.(v);
+    if (undefined !== opened) {
+        passed?.push(...(opened.own ? [] : opened.choice));
+        return opened.results.flatMap((r) => unwrap(r, open, passed));
     }
     if (true === v?.isConjunct && Array.isArray(v.peg)) {
-        return v.peg.flatMap((t) => unwrap(t, open));
+        return v.peg.flatMap((t) => unwrap(t, open, passed));
     }
     return true === v?.isFunc && RIDERS.has(v.funcname()) && null != v.peg[0] ?
-        unwrap(v.peg[0], open) : [v];
+        unwrap(v.peg[0], open, passed) : [v];
 }
-// The references a term holds with no key and no element between, each
-// with whether a relative one still stands where it is written. Only a
-// trial's count and branches are read, so `contains` keeps its member
-// term and `rest` all but a cover's `if`, as the definition reads them.
-function unguarded(v, placed, out, source) {
+// The references a term holds with no key and no element between, each with where a relative one reads from. Only a
+// trial's count and branches are read, so `contains` keeps its member term and `rest` all but a cover's `if`, as the
+// definition reads them.
+function unguarded(v, from, out, source, open) {
     if (true !== v?.isVal || true === v.isMap || true === v.isList) {
         return out;
     }
     if (true === v.isRef) {
-        out.push([v, placed]);
+        out.push([v, from]);
+        return out;
+    }
+    const opened = open?.(v);
+    if (undefined !== opened) {
+        opened.choice.forEach((c) => unguarded(c, opened.own ? null : from, out, source, open));
+        opened.results.forEach((r) => unguarded(r, from, out, source, open));
         return out;
     }
     const kids = true === v.isConstraint ? trialArgs(v) :
         true === v.isFunc ? callArgs(v, source) :
             Array.isArray(v.peg) ? v.peg : [v.peg];
-    const inner = placed && true !== v.isConstraint && true !== v.isFunc;
-    for (const k of kids) {
-        unguarded(k, inner, out, source);
-    }
+    const call = true === v.isConstraint || true === v.isFunc;
+    kids.forEach((k, i) => unguarded(k, !call ? from :
+        undefined === open || (0, PrefVal_1.landsElsewhere)(v, i) ? null : true === v.isConstraint ? from ?? v.path : from, out, source, open));
     return out;
 }
 // Which result a `match` in a source takes is evaluation's to say, so

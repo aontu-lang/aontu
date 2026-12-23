@@ -4,7 +4,7 @@
 import type { Val } from './type'
 
 import { makeNilErr } from './err'
-import { placed } from './val/PrefVal'
+import { landsElsewhere } from './val/PrefVal'
 
 
 // A path steps through these as through the value they hold.
@@ -26,7 +26,11 @@ type Frame = {
   ref: any
 }
 
-type Open = (v: any) => any[] | undefined
+// What a `match` still to be made stands for: the results it could take, and what it chooses by. Where that reads the
+// place it stands at (`own`), the data supplies it.
+type Opened = { results: any[], choice: any[], own: boolean }
+
+type Open = (v: any) => Opened | undefined
 
 type Graph = {
   roots: any[]
@@ -47,7 +51,7 @@ function aliasCycle(ctx: any, root: Val): Val | undefined {
   const starts: string[][] = []
   const roots = rootMaps(root)
   positions(roots, [], starts)
-  const found = cycleIn(roots, starts)
+  const found = cycleIn(graph(roots, starts), starts)
   if (undefined !== found) {
     const nil: any = makeNilErr(ctx, 'path_cycle', found.ref)
     nil.path = found.path
@@ -58,39 +62,38 @@ function aliasCycle(ctx: any, root: Val): Val | undefined {
 
 
 // Once the tree settles, a `match` the schema leaves to the data stands for every result the data could take, so a
-// cycle one of them closes is the schema's error, whatever the data (ruling 142). One the schema settles, a result
-// of another's among them, stands for the result it takes.
+// cycle one of them closes, or what it chooses by, is the schema's error, whatever the data (ruling 142). One the
+// schema settles, wherever another's result holds it, stands for the result it takes.
 function resultCycle(ctx: any, res: Val): void {
-  const opened = new Map<any, any[]>()
+  const opened = new Map<any, Opened>()
   let waits = false
   const open: Open = (v: any) => {
     if (true !== v.isMatchFunc || true === v.done) {
       return undefined
     }
-    const known = opened.get(v)
-    if (undefined !== known) {
-      return known
+    let out = opened.get(v)
+    if (undefined === out) {
+      const own = v.readsOwn()
+      const taken: any = own ? undefined : v.settledOn(ctx)
+      waits ||= undefined === taken
+      out = undefined !== taken ? { results: taken.isNil ? [] : [taken], choice: [], own } :
+        { results: v.results(ctx), choice: v.choice(), own }
+      opened.set(v, out)
     }
-    const taken: Val | undefined = v.settledOn(ctx)
-    waits ||= undefined === taken
-    const out: any[] = undefined !== taken ? (taken.isNil ? [] : [taken]) :
-      v.peg.filter((_: Val, i: number) => 0 < i && (0 === i % 2 || (v.hasDefault() && i === v.peg.length - 1)))
-        .map((result: Val) => placed(result, ctx, v.path))
-    opened.set(v, out)
     return out
   }
   const starts: string[][] = []
   const roots = rootMaps(res)
   positions(roots, [], starts, open)
-  const found = waits ? cycleIn(roots, starts, open) : undefined
+  const g = graph(roots, starts, open)
+  const found = waits ? cycleIn(g, starts) : undefined
   if (undefined !== found) {
     makeNilErr(ctx, 'path_cycle', found.ref).path = found.path
   }
 }
 
 
-function cycleIn(roots: any[], starts: string[][], open?: Open): Frame | undefined {
-  const g = graph(roots, starts, open)
+function cycleIn(g: Graph, starts: string[][]): Frame | undefined {
   const state = new Map<string, number>()
 
   // The search keeps its own stack: a chain of names can run deeper
@@ -163,11 +166,12 @@ function add(map: Map<string, string[][]>, id: string, path: string[]): void {
 }
 
 
+// A generator a result holds is no source here: which one the data takes is still to say (ruling 139).
 function edges(g: Graph, path: string[]): [any, string[]][] {
   const out = [...reads(g, path)]
-  for (const term of termsAt(g.roots, path, g.open)) {
+  for (const term of termsAt(g.roots, path)) {
     for (const source of sources(term, [])) {
-      for (const [ref, to] of refsOf(source, true)) {
+      for (const [ref, to] of refsOf(source, true, g.open)) {
         if (beneathFrom(g, path, to)) {
           out.push([ref, path])
         }
@@ -182,17 +186,18 @@ function reads(g: Graph, path: string[]): [any, string[]][] {
   const id = path.join('\u0000')
   let out = g.reads.get(id)
   if (undefined === out) {
-    out = termsAt(g.roots, path, g.open).flatMap((v: any) => refsOf(v, false))
+    const passed: any[] = []
+    out = termsAt(g.roots, path, g.open, passed).concat(passed).flatMap((v: any) => refsOf(v, false, g.open))
     g.reads.set(id, out)
   }
   return out
 }
 
 
-function refsOf(v: any, source: boolean): [any, string[]][] {
+function refsOf(v: any, source: boolean, open?: Open): [any, string[]][] {
   const out: [any, string[]][] = []
-  for (const [ref, at] of unguarded(v, true, [], source)) {
-    const to = target(ref, at)
+  for (const [ref, from] of unguarded(v, undefined, [], source, open)) {
+    const to = target(ref, from)
     if (undefined !== to) {
       out.push([ref, to])
     }
@@ -252,16 +257,26 @@ function rootMaps(v: any): any[] {
 
 
 // The place a reference names, or none where a call or a template's place decides it.
-function target(ref: any, placed: boolean): string[] | undefined {
-  return true !== ref.absolute && !placed ? undefined : ref.plainRefPath()
+function target(ref: any, from: From): string[] | undefined {
+  return true !== ref.absolute && null === from ? undefined : ref.plainRefPath(from)
 }
 
 
-function termsAt(roots: any[], path: string[], open?: Open): any[] {
+// The terms at a place. Once the tree settles, a step reads through a path to what it names, once each, and through a
+// `match` to its results, where what the `match` chooses by goes to `passed`.
+function termsAt(roots: any[], path: string[], open?: Open, passed?: any[], seen: Set<any> = new Set()): any[] {
+  const bags = (v: any): any[] => unwrap(v, open, passed).flatMap((u: any) => {
+    if (undefined === open || true !== u.isRef || seen.has(u)) {
+      return [u]
+    }
+    seen.add(u)
+    const to = target(u, undefined)
+    return undefined === to ? [] : termsAt(roots, to, open, passed, seen).flatMap(bags)
+  })
   let at: any[] = roots
   for (const step of path) {
     const next: any[] = []
-    const terms = at.flatMap((v: any) => unwrap(v, open))
+    const terms = at.flatMap(bags)
     for (const v of terms) {
       if (true === v.isMap && Object.prototype.hasOwnProperty.call(v.peg, step)) {
         next.push(v.peg[step])
@@ -280,38 +295,48 @@ function termsAt(roots: any[], path: string[], open?: Open): any[] {
 }
 
 
-function unwrap(v: any, open?: Open): any[] {
-  const results = open?.(v)
-  if (undefined !== results) {
-    return results.flatMap((r: any) => unwrap(r, open))
+function unwrap(v: any, open?: Open, passed?: any[]): any[] {
+  const opened = open?.(v)
+  if (undefined !== opened) {
+    passed?.push(...(opened.own ? [] : opened.choice))
+    return opened.results.flatMap((r: any) => unwrap(r, open, passed))
   }
   if (true === v?.isConjunct && Array.isArray(v.peg)) {
-    return v.peg.flatMap((t: any) => unwrap(t, open))
+    return v.peg.flatMap((t: any) => unwrap(t, open, passed))
   }
   return true === v?.isFunc && RIDERS.has(v.funcname()) && null != v.peg[0] ?
-    unwrap(v.peg[0], open) : [v]
+    unwrap(v.peg[0], open, passed) : [v]
 }
 
 
-// The references a term holds with no key and no element between, each
-// with whether a relative one still stands where it is written. Only a
-// trial's count and branches are read, so `contains` keeps its member
-// term and `rest` all but a cover's `if`, as the definition reads them.
-function unguarded(v: any, placed: boolean, out: [any, boolean][], source: boolean): [any, boolean][] {
+// Where a relative reference reads from: its own place, the check's whose argument it is, or nowhere the walk can say.
+type From = string[] | null | undefined
+
+
+// The references a term holds with no key and no element between, each with where a relative one reads from. Only a
+// trial's count and branches are read, so `contains` keeps its member term and `rest` all but a cover's `if`, as the
+// definition reads them.
+function unguarded(v: any, from: From, out: [any, From][], source: boolean, open?: Open): [any, From][] {
   if (true !== v?.isVal || true === v.isMap || true === v.isList) {
     return out
   }
   if (true === v.isRef) {
-    out.push([v, placed])
+    out.push([v, from])
+    return out
+  }
+  const opened = open?.(v)
+  if (undefined !== opened) {
+    opened.choice.forEach((c: any) => unguarded(c, opened.own ? null : from, out, source, open))
+    opened.results.forEach((r: any) => unguarded(r, from, out, source, open))
     return out
   }
   const kids: any[] = true === v.isConstraint ? trialArgs(v) :
     true === v.isFunc ? callArgs(v, source) :
       Array.isArray(v.peg) ? v.peg : [v.peg]
-  const inner = placed && true !== v.isConstraint && true !== v.isFunc
-  for (const k of kids) {
-    unguarded(k, inner, out, source)
-  }
+  const call = true === v.isConstraint || true === v.isFunc
+  kids.forEach((k: any, i: number) => unguarded(k, !call ? from :
+    undefined === open || landsElsewhere(v, i) ? null : true === v.isConstraint ? from ?? v.path : from,
+    out, source, open))
   return out
 }
 

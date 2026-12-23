@@ -35,7 +35,14 @@ type cycleFrame struct {
 	ref   *RefVal
 }
 
-type cycleOpen func(Val) []Val
+// What a `match` still to be made stands for: the results it could take, and what it chooses by. Where that reads the
+// place it stands at (`own`), the data supplies it.
+type cycleOpened struct {
+	results, choice []Val
+	own             bool
+}
+
+type cycleOpen func(Val) *cycleOpened
 
 type cycleGraph struct {
 	roots   []*MapVal
@@ -53,7 +60,8 @@ type cycleGraph struct {
 // one graph holds both, and a step into a member is the guard.
 func aliasCycle(ctx *Ctx, root Val) *NilVal {
 	roots := cycleRootMaps(root)
-	if found := cycleIn(roots, cyclePositions(cycleRootTerms(roots), nil, nil, nil), nil); nil != found {
+	starts := cyclePositions(cycleRootTerms(roots), nil, nil, nil)
+	if found := cycleIn(cycleGraphOf(roots, starts, nil), starts); nil != found {
 		n := makeNilErr(ctx, "path_cycle", found.ref, nil)
 		n.path = found.path
 		return n
@@ -62,30 +70,29 @@ func aliasCycle(ctx *Ctx, root Val) *NilVal {
 }
 
 // Once the tree settles, a `match` the schema leaves to the data stands for every result the data could take, so a
-// cycle one of them closes is the schema's error, whatever the data (ruling 142). One the schema settles, a result
-// of another's among them, stands for the result it takes.
+// cycle one of them closes, or what it chooses by, is the schema's error, whatever the data (ruling 142). One the
+// schema settles, wherever another's result holds it, stands for the result it takes.
 func resultCycle(ctx *Ctx, res Val) {
-	opened := map[Val][]Val{}
+	opened := map[Val]*cycleOpened{}
 	waits := false
-	open := func(v Val) []Val {
+	open := func(v Val) *cycleOpened {
 		if !selects(v) {
 			return nil
 		}
 		f := v.(*FuncVal)
 		out, seen := opened[f]
 		if !seen {
+			out = &cycleOpened{own: matchReadsOwn(f)}
 			taken, settled := matchSettledOn(ctx, f)
-			waits = waits || !settled
-			out = []Val{}
-			if !settled {
-				last := len(f.peg) - 1
-				for i := 1; i <= last; i++ {
-					if 0 == i%2 || (matchHasDefault(f.peg) && i == last) {
-						out = append(out, instanceClone(f.peg[i], f.path))
-					}
+			if out.own || !settled {
+				waits = true
+				choice, results := matchParts(f.peg)
+				for _, r := range results {
+					out.results = append(out.results, instanceClone(r, f.path))
 				}
+				out.choice = choice
 			} else if !taken.Nil() {
-				out = append(out, taken)
+				out.results = []Val{taken}
 			}
 			opened[f] = out
 		}
@@ -93,8 +100,9 @@ func resultCycle(ctx *Ctx, res Val) {
 	}
 	roots := cycleRootMaps(res)
 	starts := cyclePositions(cycleRootTerms(roots), nil, nil, open)
+	g := cycleGraphOf(roots, starts, open)
 	if waits {
-		if found := cycleIn(roots, starts, open); nil != found {
+		if found := cycleIn(g, starts); nil != found {
 			n := makeNilErr(ctx, "path_cycle", found.ref, nil)
 			n.path = found.path
 		}
@@ -109,8 +117,7 @@ func cycleRootTerms(roots []*MapVal) []Val {
 	return terms
 }
 
-func cycleIn(roots []*MapVal, starts [][]string, open cycleOpen) *cycleFrame {
-	g := cycleGraphOf(roots, starts, open)
+func cycleIn(g *cycleGraph, starts [][]string) *cycleFrame {
 	state := map[string]int{}
 
 	// The search keeps its own stack, as the TypeScript port must: a
@@ -176,11 +183,12 @@ func cycleGraphOf(roots []*MapVal, starts [][]string, open cycleOpen) *cycleGrap
 	return g
 }
 
+// A generator a result holds is no source here: which one the data takes is still to say (ruling 139).
 func (g *cycleGraph) edges(path []string) []cycleEdge {
 	out := append([]cycleEdge{}, g.read(path)...)
-	for _, term := range cycleTermsAt(g.roots, path, g.open) {
+	for _, term := range (&cycleWalk{roots: g.roots}).termsAt(path) {
 		for _, source := range cycleSources(term, nil) {
-			for _, e := range cycleRefsOf(source, true) {
+			for _, e := range cycleRefsOf(source, true, g.open) {
 				if g.beneathFrom(path, e.to) {
 					out = append(out, cycleEdge{e.ref, path})
 				}
@@ -195,17 +203,19 @@ func (g *cycleGraph) read(path []string) []cycleEdge {
 	out, ok := g.reads[id]
 	if !ok {
 		out = []cycleEdge{}
-		for _, term := range cycleTermsAt(g.roots, path, g.open) {
-			out = append(out, cycleRefsOf(term, false)...)
+		w := &cycleWalk{roots: g.roots, open: g.open, seen: map[*RefVal]bool{}}
+		terms := w.termsAt(path)
+		for _, term := range append(terms, w.passed...) {
+			out = append(out, cycleRefsOf(term, false, g.open)...)
 		}
 		g.reads[id] = out
 	}
 	return out
 }
 
-func cycleRefsOf(v Val, source bool) []cycleEdge {
+func cycleRefsOf(v Val, source bool, open cycleOpen) []cycleEdge {
 	out := []cycleEdge{}
-	for _, u := range cycleUnguarded(v, true, source, nil) {
+	for _, u := range cycleUnguarded(v, true, source, open, nil) {
 		if to, ok := cycleTarget(u.ref, u.placed); ok {
 			out = append(out, cycleEdge{u.ref, to})
 		}
@@ -293,12 +303,21 @@ func cycleTarget(ref *RefVal, placed bool) ([]string, bool) {
 	return reduceDots(append(scope, parts...), ref.floor(scope))
 }
 
-func cycleTermsAt(roots []*MapVal, path []string, open cycleOpen) []Val {
-	at := cycleRootTerms(roots)
+// A walk to a place. Once the tree settles, a step reads through a path to what it names, once each, and through a
+// `match` to its results, where what the `match` chooses by goes to `passed`.
+type cycleWalk struct {
+	roots  []*MapVal
+	open   cycleOpen
+	seen   map[*RefVal]bool
+	passed []Val
+}
+
+func (w *cycleWalk) termsAt(path []string) []Val {
+	at := cycleRootTerms(w.roots)
 	for _, step := range path {
 		next, spreads := []Val{}, []Val{}
 		for _, t := range at {
-			for _, v := range cycleUnwrap(t, open) {
+			for _, v := range w.bags(t) {
 				switch n := v.(type) {
 				case *MapVal:
 					if w, ok := n.peg[step]; ok {
@@ -331,29 +350,50 @@ func cycleSpread(spread Val, out []Val) []Val {
 	return out
 }
 
-func cycleUnwrap(v Val, open cycleOpen) []Val {
-	if nil != open {
-		if results := open(v); nil != results {
-			out := []Val{}
-			for _, r := range results {
-				out = append(out, cycleUnwrap(r, open)...)
+func (w *cycleWalk) bags(v Val) []Val {
+	out := []Val{}
+	for _, u := range w.unwrap(v) {
+		ref, isRef := u.(*RefVal)
+		if nil == w.open || !isRef || w.seen[ref] {
+			out = append(out, u)
+			continue
+		}
+		w.seen[ref] = true
+		if to, ok := cycleTarget(ref, true); ok {
+			for _, t := range w.termsAt(to) {
+				out = append(out, w.bags(t)...)
 			}
-			return out
+		}
+	}
+	return out
+}
+
+func (w *cycleWalk) unwrap(v Val) []Val {
+	kids, joins := []Val{}, false
+	if nil != w.open {
+		if opened := w.open(v); nil != opened {
+			kids, joins = opened.results, true
+			if !opened.own {
+				w.passed = append(w.passed, opened.choice...)
+			}
 		}
 	}
 	switch n := v.(type) {
 	case *ConjunctVal:
-		out := []Val{}
-		for _, t := range n.peg {
-			out = append(out, cycleUnwrap(t, open)...)
-		}
-		return out
+		kids, joins = n.peg, true
 	case *FuncVal:
 		if cycleRiders[n.name] && 0 < len(n.peg) {
-			return cycleUnwrap(n.peg[0], open)
+			kids, joins = n.peg[:1], true
 		}
 	}
-	return []Val{v}
+	if !joins {
+		return []Val{v}
+	}
+	out := []Val{}
+	for _, k := range kids {
+		out = append(out, w.unwrap(k)...)
+	}
+	return out
 }
 
 type cycleRef struct {
@@ -365,21 +405,31 @@ type cycleRef struct {
 // with whether a relative one still stands where it is written. Only a
 // trial's count and branches are read, so `contains` keeps its member
 // term and `rest` all but a cover's `if`, as the definition reads them.
-func cycleUnguarded(v Val, placed, source bool, out []cycleRef) []cycleRef {
+func cycleUnguarded(v Val, placed, source bool, open cycleOpen, out []cycleRef) []cycleRef {
 	var kids []Val
+	call := true
 	switch n := v.(type) {
 	case *RefVal:
 		return append(out, cycleRef{n, placed})
 	case *ConstraintVal:
-		kids, placed = cycleTrialArgs(n), false
+		kids = cycleTrialArgs(n)
 	case *FuncVal:
-		kids, placed = cycleCallArgs(n, source), false
+		kids = cycleCallArgs(n, source)
+		if nil != open {
+			if opened := open(n); nil != opened {
+				for _, c := range opened.choice {
+					out = cycleUnguarded(c, placed && !opened.own, source, open, out)
+				}
+				kids, call = opened.results, false
+			}
+		}
 	default:
-		kids = cycleJoined(v)
+		kids, call = cycleJoined(v), false
 	}
-	for _, k := range kids {
+	for i, k := range kids {
 		if nil != k {
-			out = cycleUnguarded(k, placed, source, out)
+			here := placed && (!call || (nil != open && !landsElsewhere(v, i)))
+			out = cycleUnguarded(k, here, source, open, out)
 		}
 	}
 	return out
@@ -442,7 +492,7 @@ func cycleTrialArgs(c *ConstraintVal) []Val {
 // Every place the document writes, in the order it writes them.
 func cyclePositions(terms []Val, path []string, out [][]string, open cycleOpen) [][]string {
 	for _, t := range terms {
-		for _, v := range cycleUnwrap(t, open) {
+		for _, v := range (&cycleWalk{open: open}).unwrap(t) {
 			switch n := v.(type) {
 			case *MapVal:
 				for _, k := range n.keys {

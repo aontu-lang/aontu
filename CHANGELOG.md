@@ -16,9 +16,9 @@ take, so a cycle that any of them closes is the schema's error, whatever
 the data takes, as a cycle in an arm of a choice is. Both engines read
 such a cycle only in the result the data took, so the verdict turned on
 the data. Both now search the settled tree for a path cycle with each
-`match` that still waits standing for its results, and refuse the
-document as the definition does, as `path_cycle` at the result's
-reference:
+`match` that still waits standing for its results and what it chooses
+by, and refuse the document as the definition does, as `path_cycle` at
+the reference that leads into the cycle:
 
 | Document | Data | Both engines before | Now, as the definition |
 |---|---|---|---|
@@ -28,15 +28,25 @@ reference:
 | `k: integer`, `x: match($.k, 2, {a: $.y}, {b: 1})`, `y: $.x.a` | `{"k": 2}` | `invalid` | error |
 | `k: integer`, `x: match($.k, 2, {a: 1}, {a: $.y})`, `y: $.x.a` | `{"k": 2}` | `valid` | error |
 | `k: integer`, `x: match($.k, 2, {a: .b, b: .a}, {})` | none | `incomplete` | error |
+| `x: match($.y, 2, {a: 1}, {a: 2})`, `y: $.x.a` | none | `incomplete` | error |
+| `k: integer`, `x: match($.k, 2, {a: match($.x.a, 1, 3, 4)}, {a: 1})` | `{"k": 1}` | `valid` | error |
+| `k: integer`, `x: match($.k, 2, {a: $.y}, {a: 1})`, `z: $.x`, `y: $.z.a` | `{"k": 1}` | `valid` | error |
+| `k: integer`, `a: {t: {k: {}}} & pack(match($.k, 2, $.a.t, {k: {}}), {x: 1})` | `{"k": 1}` | `valid` | error |
 | `k: 1`, `x: match($.k, 2, {a: $.y}, {a: 1})`, `y: $.x.a` | none | `valid` | the same |
 | `k: integer`, `x: match($.k, 2, {a: $.y}, {a: 1})`, `y: {w: $.x.a}` | `{"k": 1}` | `valid` | the same |
 
-A `match` the schema settles stands for the result it takes, as the
-seventh row shows, and so does one that a result of a waiting `match`
-holds, so `match(1, 2, {a: $.y}, {a: 1})` there stands for `{a: 1}`
-alone. A key between the path and the member closes no cycle, as the
-last row shows. Rows: the cases in `test/spec/def-path.tsv` from `wc0`
-on.
+A subject or a pattern that leads back beneath its own `match` is such a
+cycle, and so is one that runs through another path or through a `match`
+in a generator's source. A `match` the schema settles stands for the
+result it takes, as where the schema writes `k: 1`, and so does one that
+a result of a waiting `match` holds, wherever it stands there, so
+`match(1, 2, {a: $.y}, {a: 1})` stands for `{a: 1}` alone. A key between
+the path and the member closes no cycle, as the last row shows. The
+definition moves for a `match` with a pattern that is a path not read
+yet: it waits for that path, as both engines do, where it took its
+default. Beside `q: 1` and `y: $.x.a`, `x: {a: match(1, $.q, 4, 1)}`
+admits `{"y": 4}`, which the definition refused. Rows: the cases in
+`test/spec/def-path.tsv` from `wc0` on.
 
 ### Elided keys, element declarations and error frames answer alike
 
