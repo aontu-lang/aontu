@@ -1852,7 +1852,8 @@ type viewCompare func(general, specific viewPosetDoc) (string, string)
 func (a *Aontu) compareBySubsume(at, profile string) viewCompare {
 	return func(general, specific viewPosetDoc) (string, string) {
 		r := Subsume(general.src, specific.src, &SubsumeOptions{
-			Trust: a.Trust, HostVars: a.HostVars, Profile: profile, At: at,
+			Trust: a.Trust, TextExt: a.TextExt, BytesExt: a.BytesExt,
+			HostVars: a.HostVars, Profile: profile, At: at,
 			ReadByExtension: a.ReadByExtension,
 			GeneralPath:     general.path, SpecificPath: specific.path,
 		})

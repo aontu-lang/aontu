@@ -1,0 +1,2 @@
+svc: @"corp.example/schemas/service"
+svc: name: "auth"

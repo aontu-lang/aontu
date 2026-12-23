@@ -2244,13 +2244,15 @@ function makeModelResolver(options) {
     // A Lang made without an Aontu has no evaluator to read a package file.
     const readsPackages = !memCapability && true !== options.packageFile &&
         null != options.mod?.eval;
-    // The innermost directory at or above dir that holds a package file.
+    // The innermost directory at or above dir that holds a package file,
+    // looking no further than a root.
     const packageOf = (ctx, dir) => {
         const known = ctx.meta.aontu.packageDirs;
         if (!known.has(dir)) {
             const up = (0, node_path_1.dirname)(dir);
-            known.set(dir, modFs(ctx).existsSync((0, node_path_1.join)(dir, mod_1.PKG_FILE)) ? dir :
-                up === dir ? undefined : packageOf(ctx, up));
+            known.set(dir, null != rootDir && outsideRoot(rootDir, dir) ? undefined :
+                modFs(ctx).existsSync((0, node_path_1.join)(dir, mod_1.PKG_FILE)) ? dir :
+                    up === dir ? undefined : packageOf(ctx, up));
         }
         return known.get(dir);
     };
@@ -2258,6 +2260,9 @@ function makeModelResolver(options) {
         const known = ctx.meta.aontu.packageReads;
         if (!known.has(dir)) {
             const file = (0, node_path_1.join)(dir, mod_1.PKG_FILE);
+            if (null != rootDir && outsideRoot(rootDir, file)) {
+                deny(file);
+            }
             known.set(dir, (0, mod_1.packageReads)(options.mod.eval(modFs(ctx).readFileSync(file, 'utf8'), file, true).gen?.pkg));
         }
         return known.get(dir);
@@ -2394,10 +2399,11 @@ function makeModelResolver(options) {
             // A bare `config.json` routes here now the major has left the
             // name (ADR-111); the message says what was meant.
             const ext = (0, mod_1.localFileExt)(modref.path);
-            const exts = widening(ctx, from, from);
-            if (undefined !== ext &&
-                undefined !== includeFormat(ext, exts.text, exts.bytes)) {
-                (0, mod_1.refuseLocalFile)(modref.path);
+            if (undefined !== ext) {
+                const exts = widening(ctx, from, from);
+                if (undefined !== includeFormat(ext, exts.text, exts.bytes)) {
+                    (0, mod_1.refuseLocalFile)(modref.path);
+                }
             }
             // The withdrawn `.aon` spelling is a file name, never a module.
             if (WITHDRAWN_EXT === ext) {
@@ -2411,6 +2417,7 @@ function makeModelResolver(options) {
                 ...(null == rootDir ? { cache: modCache(options) } : {}),
                 eval: options.mod?.eval,
                 depth: options.mod?.depth,
+                unpinned: true === options.trust?.unpinned,
             });
             if (null != rootDir && outsideRoot(rootDir, found.full)) {
                 deny(path);

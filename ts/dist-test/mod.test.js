@@ -86,6 +86,32 @@ function world(store) {
         Assert.equal((0, mod_1.moduleDir)('/s', 'alias:legacy'), Path.join('/s', 'alias', 'legacy'));
         Assert.equal((0, mod_1.cacheStoreDir)('/c', 'aon1-x', 'corp.example/w'), Path.join('/c', 'store', 'aon1-x', 'corp.example', 'w'));
     });
+    (0, node_test_1.test)('an-unpinned-import-loads-only-in-local-mode', () => {
+        const files = Path.join(__dirname, '..', '..', 'test', 'spec', 'files');
+        const unpinned = 'x: @"' + (0, srcpath_1.srcPath)(Path.join(files, 'modunpinned', 'main.aontu')) + '"';
+        Assert.throws(() => new aontu_1.Aontu().generate(unpinned), (err) => String(err.message).includes('module not pinned: corp.example/schemas/service'));
+        const local = new aontu_1.Aontu({ trust: { unpinned: true } });
+        Assert.deepEqual(local.generate(unpinned), { x: { svc: { name: 'auth', port: 8080 } } });
+        // A module that imports itself has no meaning to pin. In local mode
+        // its own import is found, and refused as its own ancestor.
+        const self = 'x: @"' + (0, srcpath_1.srcPath)(Path.join(files, 'modself', 'main.aontu')) + '"';
+        Assert.throws(() => new aontu_1.Aontu({ trust: { unpinned: true } }).generate(self), (err) => 'syntax' === err.errs()[0].why);
+    });
+    (0, node_test_1.test)('a-package-list-from-an-unpinned-import-needs-local-mode', () => {
+        const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-mod-'));
+        const exts = Path.join(dir, 'aontu_meta', 'vendor', 'corp.example', 'exts');
+        Fs.mkdirSync(exts, { recursive: true });
+        Fs.writeFileSync(Path.join(exts, 'pkg.aontu'), 'pkg: {path: "corp.example/exts"}\n');
+        Fs.writeFileSync(Path.join(exts, 'main.aontu'), '["png"]\n');
+        Fs.writeFileSync(Path.join(dir, 'pkg.aontu'), 'pkg: {path: "corp.example/app", bytes_ext: @"corp.example/exts"}\n');
+        Fs.writeFileSync(Path.join(dir, 'logo.png'), 'x');
+        const main = Path.join(dir, 'main.aontu');
+        Fs.writeFileSync(main, 'logo: @"./logo.png"\n');
+        const src = 'x: @"' + (0, srcpath_1.srcPath)(main) + '"';
+        Assert.throws(() => new aontu_1.Aontu().generate(src), (err) => 'include_extension' === err.errs()[0].why);
+        const local = new aontu_1.Aontu({ trust: { unpinned: true } });
+        Assert.deepEqual(local.generate(src), { x: { logo: 'eA==' } });
+    });
     (0, node_test_1.test)('cache-is-content-addressed', () => {
         const w = world('cache');
         const a0 = new aontu_1.Aontu({ mod: { cache: w.cache } });

@@ -253,6 +253,8 @@ export type ModuleOptions = {
   eval: ModuleEval
   // How many module verifications deep this evaluation already is.
   depth?: number
+  // Local mode: an import neither the lock nor a hash pins loads unchecked.
+  unpinned?: boolean
 }
 
 
@@ -265,7 +267,7 @@ export type ModuleFound = {
 
 export const MODULE_REFUSAL_CODES: ReadonlySet<string> = new Set([
   'module_path', 'module_missing', 'module_integrity', 'module_depth',
-  'module_local', 'module_moved',
+  'module_local', 'module_moved', 'module_unpinned',
 ])
 
 
@@ -352,6 +354,10 @@ export function resolveModule(
   if (!fs.existsSync(full)) {
     refuse('module_missing',
       'module not fetched: ' + ref.path + ' (run: aontu sync)')
+  }
+  if (null == expect && true !== options.unpinned) {
+    refuse('module_unpinned',
+      'module not pinned: ' + ref.path + ' (run: aontu sync)')
   }
 
   const src = fs.readFileSync(full, 'utf8')
