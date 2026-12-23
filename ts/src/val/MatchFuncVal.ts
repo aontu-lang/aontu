@@ -101,6 +101,8 @@ class MatchFuncVal extends FuncBaseVal {
 
   staged = true
 
+  chooses = true
+
   constructor(
     spec: ValSpec,
     ctx?: AontuContext
@@ -129,7 +131,7 @@ class MatchFuncVal extends FuncBaseVal {
   }
 
 
-  // What the match chooses by, its scrutinee and each pattern.
+  // The scrutinee and each pattern.
   choice(): Val[] {
     return this.peg.filter((_: Val, i: number) => 0 === i || (1 === i % 2 && !this.defaultAt(i)))
   }

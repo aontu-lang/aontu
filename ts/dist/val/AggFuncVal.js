@@ -14,6 +14,7 @@ const keyorder_1 = require("../keyorder");
 const members_1 = require("./members");
 const PlusOpVal_1 = require("./PlusOpVal");
 const operand_1 = require("./operand");
+const RefVal_1 = require("./RefVal");
 function bagChildren(data, ctx) {
     return (0, members_1.memberVals)(data, ctx);
 }
@@ -153,7 +154,7 @@ exports.PickFuncVal = PickFuncVal;
 // A member a fold answers is a value read, as a reference's copy is: its
 // own relative reads stay where it was read.
 function foldMember(ctx, v) {
-    const out = v.clone(ctx);
+    const out = (0, RefVal_1.asData)(v.clone(ctx), true);
     out.reread = undefined;
     return out;
 }

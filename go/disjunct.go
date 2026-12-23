@@ -63,6 +63,12 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 	}
 
+	// What a path or a call gives meets the whole choice: arm by arm, each default would stand alone.
+	if DONE != peer.Dc() && (isRef(peer) || isVar(peer) || isFunc(peer)) {
+		ctx.slot = slot
+		return peer.Unify(d, ctx)
+	}
+
 	done := true
 	var gate []int
 
@@ -716,7 +722,25 @@ func (a rankedArm) kind() armKind {
 	return armWritten
 }
 
+// waitsDefault: a default whose value is a call still to be made.
+func waitsDefault(v Val) bool {
+	switch n := v.(type) {
+	case *PrefVal:
+		return pends(prefInnerPeg(n))
+	case *DisjunctVal:
+		return slices.ContainsFunc(n.peg, waitsDefault)
+	}
+	return false
+}
+
+// With such a default the two are held, and meet once it's made: arm by arm, each meet before that would multiply the arms.
 func meetRanked(ctx *Ctx, a, b Val) Val {
+	if !ctx.still && (waitsDefault(a) || waitsDefault(b)) {
+		cj := newConjunct([]Val{a, b})
+		rankedPlace(a, &cj.base)
+		cj.waits = true
+		return cj
+	}
 	arms := meetArms(ctx, a, b, armValue, armValue)
 	if 0 == len(arms) {
 		return makeNilErr(ctx, "empty", a, b)

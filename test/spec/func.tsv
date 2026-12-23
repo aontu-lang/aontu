@@ -396,3 +396,28 @@ move-of-a-maybe-leaves-its-source	gens	y: 1\nx: move(maybe($.y))	{"x":1,"y":1}
 move-of-a-sealed-map	gens	x: move(close({a: 1}))	{"x":{"a":1}}
 move-of-a-sealed-map-holding-a-path	gens	y: {a: 1}\nx: move(close({b: $.y}))	{"x":{"b":{"a":1}},"y":{"a":1}}
 move-of-a-sealed-choice	gens	x: move(close((*1 | 3)))	{"x":3}
+
+# `move()` reads through a hide() or a type() that waits for a call
+# within, as it reads through one that has marked its value.
+move-hidden-map-that-waits	gens	T: hide({b: sum($.d)})\nx: move($.T)\nd: [4]	{"d":[4],"x":{"b":4}}
+move-hidden-map-that-waits-written-first	gens	x: move($.T)\nT: hide({b: sum($.d)})\nd: [4]	{"d":[4],"x":{"b":4}}
+move-hidden-map-that-waits-for-a-maybe	gens	T: hide({b: maybe($.d)})\nx: move($.T)\nd: 4	{"d":4,"x":{"b":4}}
+move-hidden-map-that-waits-for-an-each	gens	T: hide({b: each($.d, _)})\nx: move($.T)\nd: [4]	{"d":[4],"x":{"b":[4]}}
+move-hidden-map-that-waits-in-a-map	gens	T: hide({b: sum($.d)})\nx: {c: move($.T)}\nd: [4]	{"d":[4],"x":{"c":{"b":4}}}
+move-hidden-map-that-waits-a-level-down	gens	T: {a: hide({b: sum($.d)})}\nx: move($.T)\nd: [4]	{"d":[4],"x":{"a":{"b":4}}}
+move-hidden-map-that-waits-met-with-a-key	gens	T: hide({b: sum($.d)})\nx: move($.T) & {c: 1}\nd: [4]	{"d":[4],"x":{"b":4,"c":1}}
+move-hidden-map-that-waits-in-two-statements	gens	T: hide({b: sum($.d)})\nT: {e: 1}\nx: move($.T)\nd: [4]	{"d":[4],"x":{"b":4,"e":1}}
+move-hidden-map-that-waits-read-again	gens	T: hide({b: sum($.d)})\nx: move($.T)\ny: $.x\nd: [4]	{"d":[4],"x":{"b":4},"y":{"b":4}}
+move-hidden-map-that-waits-hidden-again	gens	T: hide({b: sum($.d)})\nx: hide(move($.T))\ny: $.x\nd: [4]	{"d":[4],"y":{"b":4}}
+move-hidden-call	gens	T: hide(sum($.d))\nx: move($.T)\nd: [4]	{"d":[4],"x":4}
+move-hidden-call-of-a-member	gens	T: {b: hide(sum($.d))}\nx: move($.T.b)\nd: [4]	{"T":{},"d":[4],"x":4}
+move-hidden-list-that-waits	gens	T: hide([sum($.d), hide(1)])\nx: move($.T)\nd: [4]	{"d":[4],"x":[4]}
+move-hidden-call-that-is-absent	gens	T: hide(maybe($.gone))\nx: move($.T)	{}
+move-type-that-waits	gens	T: type({b: sum($.d)})\nx: move($.T)\nd: [4]	{"d":[4],"x":{"b":4}}
+move-type-that-waits-stays-closed	errc	T: type({b: sum($.d)})\nx: move($.T) & {c: 1}\nd: [4]	closed
+move-type-that-waits-hidden-stays-closed	errc	T: hide(type({b: sum($.d)}))\nx: move($.T) & {c: 1}\nd: [4]	closed
+move-type-that-waits-copied-is-open	gens	T: type({b: sum($.d)})\nx: copy(move($.T)) & {c: 1}\nd: [4]	{"d":[4],"x":{"b":4,"c":1}}
+move-type-that-waits-for-a-match	gens	T: type(match($.d, 4, string, 2))\nx: move($.T) & "a"\nd: 4	{"d":4,"x":"a"}
+move-two-marks-that-wait	gens	x: {a: hide(type({b: sum([1])}))}\ny: move($.x)	{"y":{"a":{"b":1}}}
+move-two-marks-that-wait-in-two-statements	gens	x: hide(type({b: sum([1])}))\nx: {}\ny: move($.x)	{"y":{"b":1}}
+path-two-marks-that-wait	gens	x: {a: hide(type({b: sum([1])}))}\ny: $.x & {a: {c: 1}}	{"x":{},"y":{"a":{"b":1,"c":1}}}

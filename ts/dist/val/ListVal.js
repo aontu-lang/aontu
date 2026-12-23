@@ -84,6 +84,9 @@ class ListVal extends BagVal_1.BagVal {
         if (true === peer.isConstraint) {
             return peer.unify(this, ctx);
         }
+        if (true === ctx._trialMode && (true === peer.isMap || true === peer.isScalar || true === peer.isScalarKind)) {
+            return (0, err_1.makeNilErr)(ctx, 'list', this, peer);
+        }
         if (true === ctx._trialMode && true === peer.isList
             && null == this.spread.cj && null == peer.spread.cj) {
             const mineNow = standing(this, this.peg);
@@ -250,7 +253,6 @@ class ListVal extends BagVal_1.BagVal {
                             oval._spr = (0, Val_1.spreadId)(spread_cj);
                         }
                     }
-                    (0, utility_1.propagateMarks)(this, oval);
                     done = (done && type_1.DONE === oval.dc);
                 }
             }

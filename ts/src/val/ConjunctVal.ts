@@ -327,11 +327,11 @@ function sealsMade(ctx: AontuContext, child: Val): Val {
 const sealish = (t: any): boolean =>
   true === t.isSeal || bareDirective(t) || true === t.dirSealed
 
-function holdsRef(v: any): boolean {
+function holdsRef(v: any, relative = false): boolean {
   let found = false
   const seen = new Set()
   const visit = (t: any): boolean => {
-    found = found || true === t.isRef
+    found = found || (true === t.isRef && !(relative && t.absolute))
     // A default's value is its peg, which the walk reads as a key table.
     if (!found && true === t.peg?.isVal) {
       walkVals(t.peg, visit, seen)
@@ -376,6 +376,18 @@ function placeTerms(t: any): Val[] {
 // Normalize Conjunct:
 // - flatten child conjuncts
 // - consistent sorting of terms
+function pends(v: any): boolean {
+  return true !== v.done && (true === v.isRef || true === v.isFunc || true === v.isConjunct)
+}
+
+
+// A default whose value is a call still to be made.
+function waitsDefault(v: any): boolean {
+  return true === v.isPref ? (true === v.peg.isPref ? waitsDefault(v.peg) : pends(v.peg)) :
+    true === v.isDisjunct && v.peg.some(waitsDefault)
+}
+
+
 function norm(terms: Val[], carried: Val[], lift: boolean): Val[] {
 
   let expand: Val[] = []
@@ -409,12 +421,12 @@ function norm(terms: Val[], carried: Val[], lift: boolean): Val[] {
   }
 
 
-  // A repeated waiting match adds nothing, nor a residual met again.
+  // A repeated waiting match or default adds nothing, nor a residual met again.
   const seen = new Set<string>()
   return expand.filter((t: any) => {
     const key: string | undefined = true === t.isRecurse ?
       '\u0000' + t.target.join('\u0000') :
-      true === t.isMatchFunc && true !== t.done ? t.canon : undefined
+      (true === t.isMatchFunc && true !== t.done) || (waitsDefault(t) && !rides(t)) ? t.canon : undefined
     return undefined === key || seen.size !== seen.add(key).size
   })
 }
@@ -451,11 +463,13 @@ function unmarkedTemplate(cj: Val, ctx: AontuContext): Val {
 function templateCopy(cj: Val, ctx: AontuContext): Val {
   const t = unmarkedTemplate(cj, ctx)
   return t.clone(ctx, { path: t.path })
-} /* node:coverage ignore next 12 */
+} /* node:coverage ignore next 14 */
 
 
 export {
   norm,
+  pends,
+  waitsDefault,
   bareDirective,
   sealsMade,
   holdsRef,

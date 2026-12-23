@@ -180,8 +180,12 @@ func clonePathRec(v Val, path []string, deep bool) Val {
 		out.setInnerOf(v.innerOf())
 	}
 	out.setRereads(v.rereads())
+	out.setDataReads(v.dataReads())
 	out.setUnplaced(v.isUnplaced())
 	out.setParentType(v.isParentType())
+	if out != v {
+		out.setDriven(-1, nil)
+	}
 	return out
 }
 

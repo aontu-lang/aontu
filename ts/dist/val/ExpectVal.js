@@ -36,7 +36,9 @@ class ExpectVal extends FeatureVal_1.FeatureVal {
                 out = e;
             }
         }
-        out.dc = type_1.DONE;
+        if (true === out.isExpect) {
+            out.dc = type_1.DONE;
+        }
         ctx.explain && (0, utility_1.explainClose)(te, out);
         return out;
     }

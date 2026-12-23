@@ -7,6 +7,7 @@ declare function heldToMatch(ctx: AontuContext, res: Val): void;
 declare class MatchFuncVal extends FuncBaseVal {
     isMatchFunc: boolean;
     staged: boolean;
+    chooses: boolean;
     constructor(spec: ValSpec, ctx?: AontuContext);
     funcname(): string;
     callname(): string;

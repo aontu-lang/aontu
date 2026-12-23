@@ -36,6 +36,7 @@ declare class AontuContext {
     errfs?: FST;
     seenI: number;
     seen: Record<string, number>;
+    tooDeep: Map<string, number>;
     collect: boolean;
     probe: boolean;
     genat?: string[];
@@ -60,6 +61,10 @@ declare class AontuContext {
     };
     _depth: {
         n: number;
+        spent: number;
+        cycles: number;
+        cycle?: Val;
+        of: Map<string, Val>;
     };
     _fixroot: any;
     _tableNames?: Set<string>;

@@ -170,10 +170,15 @@ func landsRead(v Val, any bool) bool {
 }
 
 func rereadsMark(v Val) bool { return nil != v.rereads() }
+func readsData(v Val) bool   { return rereadsMark(v) || nil != v.dataReads() }
 
 // A copy makes a call over what a relative path read again (ruling 26), but for a wrapper's: its value is its argument.
-func rereadCall(out Val, args []Val, peer Val, again func() Val, wraps bool) Val {
-	marked := func(a Val) bool { return rereadsMark(a) || (!wraps && holds(a, rereadsMark)) }
+// A filter's condition is still to be read, so a relative path in it counts.
+func rereadCall(out Val, args []Val, peer Val, again func() Val, name string) Val {
+	marked := func(a Val) bool {
+		return rereadsMark(a) || (!wrapperFuncs[name] && holds(a, rereadsMark)) ||
+			(generatorFuncs[name] && holdsRelative(a)) || (foldFuncs[name] && holds(a, readsData))
+	}
 	if out.Nil() || !slices.ContainsFunc(args, marked) {
 		return out
 	}
@@ -220,7 +225,21 @@ func uniteRaw(ctx *Ctx, a, b Val) Val {
 	ctx.depth++
 	defer func() { ctx.depth-- }()
 	if ctx.depth > maxDepth {
-		return makeNilErr(ctx, "unify_cycle", a, b)
+		t := ctx.trialsOf()
+		t.spent++
+		t.cycles++
+		t.cycle = makeNilErr(ctx, "unify_cycle", a, b)
+		return t.cycle
+	}
+	if t := ctx.trials; nil != t && nil != t.cycle {
+		spent := cycleLimit <= t.spent
+		if (spent || cycleFloor < ctx.depth) && slices.Contains(ctx.err, t.cycle) {
+			return t.cycle
+		}
+		if spent {
+			t.cycle = makeNilErr(ctx, "unify_cycle", a, b)
+			return t.cycle
+		}
 	}
 
 	// Scope the caller's slot hint to the single dispatched Unify call,
@@ -240,7 +259,22 @@ func uniteRaw(ctx *Ctx, a, b Val) Val {
 	if b == nil || isTop(b) {
 		// No `a.Dc() == DONE` check: the fast path at the top already
 		// returned for that case, so nothing reaching here is done.
-		return drive(a, top())
+		if 0 == len(ctx.feeds) {
+			return drive(a, top())
+		}
+		// What a waiting call drives, it drives once a pass at a place: calls nest, and each would double the work.
+		at := slot
+		if nil == at {
+			at = a.vpath()
+		}
+		if a.drivenAt(ctx.cc, at) {
+			return a
+		}
+		out := drive(a, top())
+		if DONE != out.Dc() {
+			out.setDriven(ctx.cc, at)
+		}
+		return out
 	}
 	if isTop(a) {
 		ctx.slot = slot
@@ -282,6 +316,12 @@ func drives(v Val) bool {
 }
 
 const maxUniteDepth = 1000
+
+// On the way back from a refused cycle, no other branch of it is unfolded as deep again.
+const cycleFloor = 20
+
+// A trial drops the refusal and tries its next arm as deep, so past this many all is refused.
+const cycleLimit = 100
 
 // linkSite is a link the output takes, where it stands, where its address
 // is read from, a relation's for its leaf, and how to put a value there.
@@ -651,6 +691,7 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 			ctx.root = res
 			ctx.depth = 0
 			ctx.cc = cc
+			ctx.tooDeep = map[string]int{}
 
 			ctx.settle, ctx.still = settle, still
 
@@ -804,4 +845,9 @@ func isDrivingOp(v Val) bool {
 func isScalarVal(v Val) bool {
 	_, ok := v.(*ScalarVal)
 	return ok
+}
+
+func isLeaf(v Val) bool {
+	_, kind := v.(*ScalarKindVal)
+	return kind || isScalarVal(v)
 }

@@ -161,6 +161,11 @@ class MapVal extends BagVal {
       return peer.unify(this, ctx)
     }
 
+    // A default tries its value and then its kind at every level, and each would drive the whole map.
+    if (true === ctx._trialMode && (true === peer.isList || true === peer.isScalar || true === (peer as any).isScalarKind)) {
+      return makeNilErr(ctx, 'map', this, peer)
+    }
+
     const te = ctx.explain && explainOpen(ctx, ctx.explain, 'Map', this, peer)
 
     let done: boolean = true
@@ -388,15 +393,11 @@ class MapVal extends BagVal {
             }
           }
 
-          propagateMarks(this, oval)
-
           done = (done && DONE === oval.dc)
         }
       }
       else if (true === (peer as any).isContainerKind) {
-        // The container KIND delegates to its own arm, exactly as a
-        // scalar delegates to a ScalarKindVal peer: the kind knows to
-        // admit this map, and this map knows nothing about kinds.
+        // The container KIND delegates to its own arm, as a scalar does to its kind.
         out = peer.unify(this, ctx) as any
       }
       else if (!peer.isTop) {

@@ -827,6 +827,28 @@ func TestTrustDepthBudgetTripsUnifyCycle(t *testing.T) {
 	}
 }
 
+// Mirrors a-document-that-keeps-running-past-its-depth-ends in ts/test/trust.test.ts.
+func TestTrustADocumentThatKeepsRunningPastItsDepthEnds(t *testing.T) {
+	run := func(n int) (string, error) {
+		places := []string{}
+		for i := range n {
+			places = append(places, fmt.Sprintf("x%d: {&: {c: 1}, a: *$.x%d | {d: 2}}", i, i))
+		}
+		a := New()
+		a.Trust = &TrustOptions{Budget: TrustBudget{Depth: 60}}
+		out, err := a.Generate(strings.Join(places, "\n"))
+		got, _ := json.Marshal(out)
+		return string(got), err
+	}
+	if got, err := run(1); nil != err || `{"x0":{"a":{"c":1,"d":2}}}` != got {
+		t.Fatalf("got %s, %v", got, err)
+	}
+	if _, err := run(40); nil == err || !strings.Contains(err.Error(),
+		"[aontu/unify_cycle]: Cannot unify values at path $.x25\n") {
+		t.Fatalf("got %v", err)
+	}
+}
+
 // The staged-flip warning window (G5 phase 6): the 'system' posture
 // still resolves, but an escape past TrustWarnRoot calls TrustWarn —
 // once per resolution, however many times it repeats.

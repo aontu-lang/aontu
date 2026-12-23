@@ -200,6 +200,7 @@ function trialMeet(tctx: any, trial: Val, value: Val): any {
   tctx.settle = false
   tctx.still = false
   tctx.seen = {}
+  tctx.tooDeep = new Map()
   tctx.cc = 0
   let met: any = unite(tctx, trial, value.clone(tctx), 'nof')
   let last = ''
@@ -209,6 +210,7 @@ function trialMeet(tctx: any, trial: Val, value: Val): any {
     tctx.settle = now === last
     last = now
     tctx.seen = {}
+    tctx.tooDeep = new Map()
     tctx.cc = cc
     met = unite(tctx, met, top(), 'nof')
   }

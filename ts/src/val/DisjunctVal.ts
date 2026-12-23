@@ -36,7 +36,7 @@ import { PrefVal, prefInnerPeg, strayIn } from '../val/PrefVal'
 import { trialUnify } from '../val/FuncBaseVal'
 import { armAdmits } from '../val/admission'
 import { JunctionVal } from '../val/JunctionVal'
-import { ConjunctVal } from '../val/ConjunctVal'
+import { ConjunctVal, pends, waitsDefault } from '../val/ConjunctVal'
 import { joinFlows } from '../val/PathVal'
 
 
@@ -88,6 +88,14 @@ class DisjunctVal extends JunctionVal {
       }
     }
 
+
+    // What a path or a call gives meets the whole choice: arm by arm, each default would stand alone.
+    const p: any = peer
+    if (!p.done && (true === p.isRef || true === p.isVar || true === p.isFunc)) {
+      const out = peer.unify(this, ctx)
+      explainClose(te, out)
+      return out
+    }
 
     let done = true
 
@@ -424,11 +432,6 @@ function unranked(v: Val, ctx: AontuContext): Val {
 }
 
 
-function pends(v: any): boolean {
-  return true !== v.done && (true === v.isRef || true === v.isFunc || true === v.isConjunct)
-}
-
-
 function unread(v: any, which?: (ref: any) => boolean): boolean {
   const kids = true === v.isBag || true === v.isJunction || true === v.isFunc || true === v.isOp
   return true === v.isRef ? undefined === which || which(v) :
@@ -485,7 +488,13 @@ function dedupArms(ctx: AontuContext, oval: Val[], ranked: boolean): void {
 type Arm = [number, Val, Val[], boolean?]
 
 
+// With such a default the two are held, and meet once it's made: arm by arm, each meet before that would multiply the arms.
 function meetRanked(ctx: AontuContext, a: Val, b: Val): Val {
+  if (true !== ctx.still && (waitsDefault(a) || waitsDefault(b))) {
+    const held: any = (a as any).place(new ConjunctVal({ peg: [a, b] }, ctx))
+    held.waits = true
+    return held
+  }
   const arms = meetArms(ctx, a, b)
   return 0 === arms.length ? makeNilErr(ctx, 'empty', a, b) : armsVal(ctx, a, arms)
 }

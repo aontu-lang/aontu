@@ -128,9 +128,11 @@ func (r *RecurseVal) Unify(peer Val, ctx *Ctx) Val {
 	}
 
 	concrete := false
-	switch peer.(type) {
+	switch p := peer.(type) {
 	case *MapVal, *ListVal, *ScalarVal, *ScalarKindVal, *MapKindVal, *ListKindVal:
 		concrete = true
+	case *ConstraintVal:
+		concrete = "" != p.domain && nil == p.pending
 	}
 
 	// Its own expansion's copy is not data: decision 7 of sketch/DEFINITION.0.md section 7.
@@ -139,8 +141,8 @@ func (r *RecurseVal) Unify(peer Val, ctx *Ctx) Val {
 		return r
 	}
 
-	// CONCRETE STRUCTURE, or a kind, which picks the body's branch as
-	// structure does: expand one level against it.
+	// CONCRETE STRUCTURE, or a kind or a scalar's bound, which pick the
+	// body's branch as structure does: expand one level against it.
 	if concrete {
 		maxDepth := ctx.budgetDepth
 		if 0 == maxDepth {
@@ -149,6 +151,18 @@ func (r *RecurseVal) Unify(peer Val, ctx *Ctx) Val {
 		if maxDepth <= r.xc {
 			return makeNilErrFull(ctx, "recursion_budget", r, peer, "recurse",
 				map[string]string{"target": r.targetSpelling()})
+		}
+		// A definition this evaluation has refused as a cycle is not unfolded again, nor, in one pass, one that ran
+		// past the depth budget with the same value: where a level is tried twice, each would double the work.
+		trials := ctx.trialsOf()
+		if refused := trials.cycleOf[key]; nil != refused {
+			if slices.Contains(ctx.err, refused) {
+				return refused
+			}
+			if past, seen := ctx.tooDeep[key+"\x00"+peer.Canon()]; seen && past <= r.xc {
+				trials.cycles++
+				return makeNilErr(ctx, "unify_cycle", r, peer)
+			}
 		}
 		bodyv := r.body(ctx)
 		if nil == bodyv {
@@ -168,7 +182,15 @@ func (r *RecurseVal) Unify(peer Val, ctx *Ctx) Val {
 		clearMarks(level, true, true)
 		walkMarkVals(level, func(n Val) { n.setCopiedBy(key) })
 		bumpRecurse(level, r.xc+1)
-		return unite(ctx, level, peer)
+		cycles := trials.cycles
+		out := unite(ctx, level, peer)
+		if cycles != trials.cycles {
+			trials.cycleOf[key] = trials.cycle
+			if nil != ctx.tooDeep {
+				ctx.tooDeep[key+"\x00"+peer.Canon()] = r.xc
+			}
+		}
+		return out
 	}
 
 	// Anything else waits beside the residual, and beside a settled

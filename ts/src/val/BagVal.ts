@@ -65,7 +65,7 @@ abstract class BagVal extends FeatureVal {
 
 
   handleExpectedVal(key: string, val: Val, parent: Val, ctx: AontuContext): Val {
-    if (val.isGenable || val.isOp || val.mark.type || val.mark.hide) {
+    if (val.isGenable || val.isOp || [val, this].some((v: Val) => v.mark.type || v.mark.hide)) {
       return val
     }
     const expectVal = new ExpectVal({ peg: val.isExpect ? val.peg : val }, ctx)

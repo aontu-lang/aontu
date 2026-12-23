@@ -32,9 +32,34 @@ const lang_1 = require("./lang");
 const utility_1 = require("./utility");
 const top_1 = require("./val/top");
 const genrec_1 = require("./genrec");
+// On the way back from a refused cycle, no other branch of it is unfolded as deep again.
+const CYCLE_FLOOR = 20;
+// A trial drops the refusal and tries its next arm as deep, so past this many all is refused.
+const CYCLE_LIMIT = 100;
+const refusedCycle = (ctx, a, b) => {
+    const depth = ctx._depth;
+    const deep = ctx.budget.depth <= depth.n;
+    const spent = CYCLE_LIMIT <= depth.spent;
+    if (!deep && (undefined === depth.cycle || !(spent || CYCLE_FLOOR <= depth.n))) {
+        return undefined;
+    }
+    if (!deep && ctx.err.includes(depth.cycle)) {
+        return depth.cycle;
+    }
+    if (deep) {
+        depth.spent++;
+        depth.cycles++;
+    }
+    if (deep || spent) {
+        depth.cycle = (0, err_1.makeNilErr)(ctx, 'unify_cycle', a, b);
+        return depth.cycle;
+    }
+    return undefined;
+};
 const withDepth = (ctx, a, b, run) => {
-    if (ctx.budget.depth <= ctx._depth.n) {
-        return (0, err_1.makeNilErr)(ctx, 'unify_cycle', a, b);
+    const cycle = refusedCycle(ctx, a, b);
+    if (undefined !== cycle) {
+        return cycle;
     }
     ctx._depth.n++;
     try {
@@ -153,11 +178,15 @@ function landsRead(v, any = false) {
         kids.concat(v?.spread?.cj ?? []).some((k) => landsRead(k, any));
 }
 const rereads = (v) => undefined !== v.reread;
+const readsData = (v) => rereads(v) || undefined !== v.dataRead;
 const unplaced = (v) => true === v.unplaced;
 exports.unplaced = unplaced;
 // A copy makes a call over what a relative path read again (ruling 26), but for a wrapper's: its value is its argument.
-function rereadCall(ctx, out, args, peer, again, wraps) {
-    if (true === out.isNil || !args.some((a) => true === wraps ? rereads(a) : holds(a, rereads))) {
+// A filter's condition is still to be read, so a relative path in it counts.
+function rereadCall(ctx, out, args, peer, again, kind) {
+    const marked = (a) => 'wraps' === kind ? rereads(a) :
+        holds(a, 'folds' === kind ? readsData : rereads) || ('chooses' === kind && (0, ConjunctVal_1.holdsRef)(a, true));
+    if (true === out.isNil || !args.some(marked)) {
         return out;
     }
     const kept = out.clone(ctx, { path: out.path });
@@ -243,8 +272,9 @@ const meet = (ctx, a, b, whence) => {
     // NOTE: if this error occurs "unreasonably", attemp to avoid unnecesary unification
     // See for example PrefVal peg.id equality inspection.
     const sawCount = undefined === saw ? 0 : ctx.seen[saw] ?? 0;
-    if (ctx.budget.depth <= ctx._depth.n) {
-        out = (0, err_1.makeNilErr)(ctx, 'unify_cycle', a, b);
+    const cycle = refusedCycle(ctx, a, b);
+    if (undefined !== cycle) {
+        out = cycle;
     }
     else if (ctx.budget.revisits < sawCount) {
         out = (0, err_1.makeNilErr)(ctx, 'unify_cycle', a, b);
@@ -623,6 +653,7 @@ class Unify {
                 for (this.cc = 0; this.cc < maxcc && type_1.DONE !== res.dc; this.cc++) {
                     uctx.cc = this.cc;
                     uctx.seen = {};
+                    uctx.tooDeep = new Map();
                     uctx.settle = settle;
                     uctx.still = still;
                     if (this.cc === maxcc - 1) {

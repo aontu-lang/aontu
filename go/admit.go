@@ -318,7 +318,7 @@ func trialMeet(tctx *Ctx, trial, value Val) Val {
 		maxcc = 9
 	}
 	tctx.settle, tctx.still = false, false
-	tctx.cc = 0
+	tctx.cc, tctx.tooDeep = 0, map[string]int{}
 	met := unite(tctx, trial, value)
 	last := ""
 	for cc := 1; cc < maxcc && DONE != met.Dc(); cc++ {
@@ -326,7 +326,7 @@ func trialMeet(tctx *Ctx, trial, value Val) Val {
 		tctx.still = tctx.settle && now == last
 		tctx.settle = now == last
 		last = now
-		tctx.cc = cc
+		tctx.cc, tctx.tooDeep = cc, map[string]int{}
 		met = unite(tctx, met, top())
 	}
 	return met

@@ -190,3 +190,16 @@ match-scrutinee-relative-path-hidden-member	gens	x: {a: {c: hide(2), d: 1}, b: m
 match-scrutinee-path-hidden-element	gens	y: [hide(1), 2]\nx: match($.y, [1, 2], "all", "more")	{"x":"more","y":[2]}
 match-scrutinee-call-over-a-hidden-member	gens	y: {c: hide(2), d: 1}\nx: match(filter($.y, integer), close({d: 1}), "all", "more")	{"x":"all","y":{"d":1}}
 match-scrutinee-sum-over-a-hidden-member	gens	y: {c: hide(2), d: 1}\nx: match(sum($.y), 1, "all", "more")	{"x":"all","y":{"d":1}}
+
+# No map or list meets a number's bound, or a `neq` of a scalar, so a
+# match that reads the map it stands in passes such a pattern by, as it
+# passes a scalar kind by.
+match-own-map-against-a-bound	gens	x: {c: match($.x, min(1), 3, true), a: 2}	{"x":{"a":2,"c":true}}
+match-own-map-against-neq	gens	x: {c: match($.x, neq(1), 3, true), a: 2}	{"x":{"a":2,"c":true}}
+match-own-map-against-a-text-bound	gens	x: {c: match($.x, min("b"), 3, true), a: 2}	{"x":{"a":2,"c":true}}
+match-own-map-against-a-choice-with-a-bound	gens	x: {c: match($.x, string | min(1), 3, true), a: 2}	{"x":{"a":2,"c":true}}
+match-own-map-against-a-meet-with-a-bound	gens	x: {c: match($.x, integer & min(1), 3, true), a: 2}	{"x":{"a":2,"c":true}}
+match-own-list-against-a-bound	gens	x: [match($.x, min(1), 3, true), 2]	{"x":[true,2]}
+match-own-map-against-a-bound-in-a-call	gens	x: {c: upper(match($.x, min(1), "a", "b")), a: 2}	{"x":{"a":2,"c":"B"}}
+match-own-map-against-a-bound-below	gens	x: {c: {d: match($.x, min(1), 3, true)}, a: 2}	{"x":{"a":2,"c":{"d":true}}}
+match-own-map-against-a-kind	gens	x: {c: match($.x, integer, 3, true), a: 2}	{"x":{"a":2,"c":true}}

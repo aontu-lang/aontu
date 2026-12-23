@@ -271,7 +271,7 @@ function items(o: any) {
   else {
     return []
   }
-} /* node:coverage ignore next 20 */
+} /* node:coverage ignore next 21 */
 
 
 export type { IncludeOptions }

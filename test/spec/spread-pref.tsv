@@ -3,3 +3,24 @@
 spread-pref-1	gen	a:{&:{x:*1|number},b:{x:2}}	{"a":{"b":{"x":2}}}
 spread-pref-2	gen	a:{&:{x:*1|number},b:{}}	{"a":{"b":{"x":1}}}
 spread-pref-3	gen	a:{&:{x:*true|boolean},b:{x:false}}	{"a":{"b":{"x":false}}}
+
+# A member that a path, a name or a call gives meets the template's whole
+# choice, as it does written out: met arm by arm, the default `*3` stood
+# alone, with every integer beside it.
+spread-pref-path-to-a-choice	gens	x: {&: *3 | "b", b: $.d}\nd: *2 | 3	{"d":2,"x":{"b":3}}
+spread-pref-path-to-a-choice-swapped	gens	x: {&: *3 | "b", b: $.d}\nd: 3 | *2	{"d":2,"x":{"b":3}}
+spread-pref-path-to-a-choice-written	gens	x: {b: $.d & (*3 | "b")}\nd: *2 | 3	{"d":2,"x":{"b":3}}
+spread-pref-path-to-a-wider-choice	gens	x: {&: *3 | "b", b: $.d}\nd: *"c" | "b" | 3	{"d":"c","x":{"b":3}}
+spread-pref-path-to-a-choice-beside	gens	x: {&: *3 | "b", b: $.x.c, c: *2 | 3}	{"x":{"b":3,"c":3}}
+spread-pref-path-to-a-choice-kind	gens	x: {&: *3 | string, b: $.d}\nd: *2 | 3	{"d":2,"x":{"b":3}}
+spread-pref-path-to-a-default-that-clashes	errc	x: {&: *3 | "b", b: $.d}\nd: *"b" | 3	empty
+spread-pref-path-to-a-default-that-clashes-with-a-kind	errc	x: {&: *3 | string, b: $.d}\nd: *"a" | "b" | 3	empty
+spread-pref-path-to-a-choice-in-a-list	gens	x: [&: *3 | "b", $.d]\nd: *2 | 3	{"d":2,"x":[3]}
+spread-pref-path-to-a-choice-optional	gens	x: {&: *3 | "b", b?: $.d}\nd: *2 | 3	{"d":2,"x":{"b":3}}
+spread-pref-path-to-a-choice-hidden	gens	x: {&: *3 | "b", b: hide($.d)}\nd: *2 | 3	{"d":2,"x":{}}
+spread-pref-name-for-a-choice	gens	x: {&: *3 | "b", b: %D}\n%D = *2 | 3	{"x":{"b":3}}
+spread-pref-match-gives-a-choice	gens	x: {&: *3 | "b", b: match(1, 1, *2 | 3)}	{"x":{"b":3}}
+spread-pref-open-gives-a-choice	gens	x: {&: *3 | "b", b: open($.d)}\nd: *2 | 3	{"d":2,"x":{"b":3}}
+spread-pref-copy-gives-a-choice	gens	x: {&: *3 | "b", b: copy($.d)}\nd: *2 | 3	{"d":2,"x":{"b":3}}
+spread-pref-path-to-a-map-default	gens	x: {&: *{a: 1} | "b", b: $.d}\nd: *{b: 2} | "b"	{"d":{"b":2},"x":{"b":{"a":1,"b":2}}}
+spread-pref-path-to-a-map-default-that-clashes	gens	x: {&: *{a: 1} | "b", b: $.d}\nd: *{a: 2} | "b"	{"d":{"a":2},"x":{"b":"b"}}

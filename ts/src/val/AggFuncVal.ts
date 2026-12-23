@@ -22,6 +22,7 @@ import { cmpCodePoint } from '../keyorder'
 import { memberVals } from './members'
 import { plusText } from './PlusOpVal'
 import { operandOf, textOf } from './operand'
+import { asData } from './RefVal'
 
 
 type AggOp = 'sum' | 'least' | 'greatest'
@@ -219,7 +220,7 @@ class PickFuncVal extends FuncBaseVal {
 // A member a fold answers is a value read, as a reference's copy is: its
 // own relative reads stay where it was read.
 function foldMember(ctx: AontuContext, v: Val): Val {
-  const out: any = v.clone(ctx)
+  const out: any = asData(v.clone(ctx), true)
   out.reread = undefined
   return out
 }

@@ -64,7 +64,7 @@ func schemaRoundTrip(schema, path, dialect string, formatAssertion bool, documen
 func TestJSONSchemaSuiteRoundTrip(t *testing.T) {
 	t.Parallel()
 	ledger := tsvRows(t, filepath.Join(vectorsDir, "jsonschema", "roundtrip.tsv"))
-	if 61 < len(ledger) {
+	if 59 < len(ledger) {
 		t.Fatalf("the round-trip ledger holds %d rows, past its bound", len(ledger))
 	}
 	listed := map[string]string{}

@@ -73,7 +73,9 @@ class ExpectVal extends FeatureVal {
       }
     }
 
-    out.dc = DONE
+    if (true === (out as any).isExpect) {
+      out.dc = DONE
+    }
 
     ctx.explain && explainClose(te, out)
 

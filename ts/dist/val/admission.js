@@ -174,6 +174,7 @@ function trialMeet(tctx, trial, value) {
     tctx.settle = false;
     tctx.still = false;
     tctx.seen = {};
+    tctx.tooDeep = new Map();
     tctx.cc = 0;
     let met = (0, unify_1.unite)(tctx, trial, value.clone(tctx), 'nof');
     let last = '';
@@ -183,6 +184,7 @@ function trialMeet(tctx, trial, value) {
         tctx.settle = now === last;
         last = now;
         tctx.seen = {};
+        tctx.tooDeep = new Map();
         tctx.cc = cc;
         met = (0, unify_1.unite)(tctx, met, (0, top_1.top)(), 'nof');
     }

@@ -195,3 +195,29 @@ marked-argument-of-a-waiting-hide	gens	x: hide(hide([{b: 2}]) & each([1], {a: _}
 marked-argument-of-a-waiting-type	gens	x: type(hide([1]) & each([1], _))\ny: $.x	{"y":[1]}
 marked-argument-of-a-waiting-hide-over-a-match	gens	x: hide(hide({}) & match(1, 1, {a: 1}, 2))\ny: $.x.a	{"y":1}
 marked-meet-leaves-a-path-its-target	gens	x: hide(hide({}) & $.z)\ny: $.x\nz: match(1, 1, {a: 1}, 2)	{"y":{"a":1},"z":{"a":1}}
+
+# A mark another statement puts on a map leaves the calls in it unmade,
+# since nothing of the map is printed; what copies the map, or one member
+# of it, makes them where it stands.
+marked-map-copies-a-maybe	gens	x: type({})\nx: {b: maybe($.d)}\ny: $.x.b\nd: 1	{"d":1,"y":1}
+marked-map-copies-a-match	gens	x: type({})\nx: {b: match($.d, 1, 1, 2)}\ny: $.x.b\nd: 1	{"d":1,"y":1}
+marked-map-copies-a-sum	gens	x: type({})\nx: {b: sum($.d)}\ny: $.x.b\nd: [1]	{"d":[1],"y":1}
+marked-map-copies-an-each	gens	x: type({})\nx: {b: each($.d, _)}\ny: $.x.b\nd: [1]	{"d":[1],"y":[1]}
+marked-map-copies-an-each-with-the-map	gens	x: type({})\nx: {b: each($.d, _)}\ny: $.x\nd: [1]	{"d":[1],"y":{"b":[1]}}
+marked-map-copies-a-filter	gens	x: type({})\nx: {b: filter($.d, 1)}\ny: $.x.b\nd: {a: 1}	{"d":{"a":1},"y":{"a":1}}
+marked-map-copies-a-call-in-a-call	gens	x: type({})\nx: {b: upper(match($.d, 1, "k", "j"))}\ny: $.x.b\nd: 1	{"d":1,"y":"K"}
+marked-map-copies-a-call-under-a-close	gens	x: type({})\nx: {b: close(each($.d, _))}\ny: $.x.b\nd: [1]	{"d":[1],"y":[1]}
+marked-map-copies-a-call-under-a-copy	gens	x: type({})\nx: {b: copy(maybe($.d))}\ny: $.x.b\nd: [1]	{"d":[1],"y":[1]}
+marked-map-copies-a-call-under-a-meta	gens	x: type({})\nx: {b: meta(each($.d, _), {n: 1})}\ny: $.x.b\nd: [1]	{"d":[1],"y":[1]}
+marked-map-copies-a-call-under-its-own-mark	gens	x: type({})\nx: {b: hide(each($.d, _))}\ny: $.x.b\nd: [1]	{"d":[1],"y":[1]}
+marked-map-copies-a-call-under-two-marks	gens	x: type({})\nx: {b: hide(hide(each($.d, _)))}\ny: $.x.b\nd: [1]	{"d":[1],"y":[1]}
+marked-map-copies-a-default-over-a-call	gens	x: type({})\nx: {b: *sum($.d) | 2}\ny: $.x.b\nd: [1]	{"d":[1],"y":1}
+marked-map-copies-a-call-a-level-down	gens	x: type({})\nx: {b: {c: maybe($.d)}}\ny: $.x.b.c\nd: 1	{"d":1,"y":1}
+marked-map-copies-a-call-in-a-list	gens	x: type({})\nx: {b: [sum($.d)]}\ny: $.x.b.0\nd: [1]	{"d":[1],"y":1}
+marked-map-copies-a-call-the-template-met	gens	x: type({&: {a: 1}})\nx: {b: maybe($.d)}\ny: copy($.x.b)\nd: {a: 1}	{"d":{"a":1},"y":{"a":1}}
+marked-map-copies-a-call-of-a-hidden-map	gens	x: hide({&: 1})\nx: {b: maybe($.d)}\ny: $.x.b\nd: 1	{"d":1,"y":1}
+marked-map-copies-a-call-written-first	gens	x: {b: maybe($.d)}\nx: type({&: 1})\ny: $.x.b\nd: 1	{"d":1,"y":1}
+marked-list-copies-a-call	gens	x: type([&: 1])\nx: [maybe($.d)]\ny: $.x.0\nd: 1	{"d":1,"y":1}
+marked-value-copies-a-call	gens	x: hide(any)\nx: each($.d, _)\ny: $.x\nd: [1]	{"d":[1],"y":[1]}
+marked-value-copies-a-call-in-a-call	gens	x: type(any) & upper(match($.d, 1, "k", "j"))\ny: $.x\nd: 1	{"d":1,"y":"K"}
+marked-map-copies-a-call-from-data	gens	x: type({}) & {j: upper(match($.d.a, 1, "k", "j"))}\ny: $.x.j\nd: {a: 1}	{"d":{"a":1},"y":"K"}

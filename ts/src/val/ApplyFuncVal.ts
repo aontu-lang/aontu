@@ -20,6 +20,8 @@ class ApplyFuncVal extends FuncBaseVal {
   // Staged as each is: the one instance it makes is each's for [v].
   staged = true
 
+  chooses = true
+
   constructor(
     spec: ValSpec,
     ctx?: AontuContext

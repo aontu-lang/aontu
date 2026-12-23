@@ -16,7 +16,9 @@ On 2026-12-23 #1252 and #1268 merged. The pull request that carries
 this note, **PR 23** below, holds the rest of what the rulings asked of
 the engines: rulings 144, 147 and 148 with the findings they settle,
 the coverage page's counts, and the problems found bringing the
-package system to this engine (findings 142 to 146 and 149 to 151).
+package system to this engine (findings 142 to 146 and 149 to 151),
+and a default over a waiting call (#1184) with what the definition's
+answers showed beside it (findings 152 to 165).
 What is left is the release of ruling 150, the package system's move to
 it, the client's text of ruling 149, and
 [the questions put and not answered](#put-and-not-answered).
@@ -117,12 +119,13 @@ file operand read by its extension is done; the pins, the output flag,
    *scalar*. Whether those two words stay is open.
 5. **Whether to file the findings below that no ruling covers**: 1 to
    21, 33 to 36, 46 to 48, 91, 96 to 100, 102, 103, 105 to 111, 113 to
-   125, 127 to 129, 131 to 141, 147 and 148. Each of the others says
+   125, 127 to 129, 131 to 141, 147, 148 and 166 to 187. Each of the
+   others says
    whether it is ruled or fixed. And the questions in the
    last section, each settled conservatively in the building and each
    the maintainer's to change.
 6. **The questions put on 2026-12-23**, the last section's first part:
-   eleven that need a ruling, and the choices settled building rulings
+   fourteen that need a ruling, and the choices settled building rulings
    144 and 147 to 149.
 
 ## Found and not filed
@@ -151,9 +154,9 @@ Each was found on the way to something else, and none is in an issue.
    provenance as TypeScript does, so both list it.
 5. **The TypeScript parser overflows its stack** on a call whose first
    argument is an absolute path, the second a relative one, with a
-   third after it, `pack($.xs, .q, "a")` or `match($.xs, .q, 1)`, and on
-   `at($.xs, -1, -1)`, where Go answers. The IS3 family; the release
-   should settle it.
+   third after it, `pack($.xs, .q, "a")` or `match($.xs, .q, 1)`, on
+   three paths, `match($.p, $.q, $.r, 2)`, and on `at($.xs, -1, -1)`,
+   where Go answers. The IS3 family; the release should settle it.
 6. **A bound whose argument holds `_` reads nothing in a trial.**
    `pick(filter($.xs, {a: above(at(_, b))}), a)` keeps nothing in both
    engines, and so does `above(.b)`, which is why the comprehension
@@ -996,6 +999,163 @@ is fixed unless it says so.
     path**, `{&: $.T.D}` over `{}`, with `no_path`; 0.76.0 did not.
     Fixed in PR 23.
 
+Findings 152 to 187 were found bringing #1184 and the definition's
+answers into PR 23: some 40,000 random documents went through both
+engines and 0.76.3, and the ones they part on, with every shape that
+#1184 touches, went through the definition. "The definition" below is
+the Lean one. The first fourteen are fixed in PR 23. The rest stand, and
+the two engines answer each alike unless it says otherwise. Those sets
+went through evaluation alone; recommended: the same sets through `vet`
+and `fmt` before the next change that moves a meet.
+
+152. **TypeScript read the names every JavaScript object has off the
+    host's own objects**: a call, a variable, a template's key or an
+    error code named `constructor`, `toString` or `__proto__`. Fixed in
+    PR 23.
+153. **An alias declaration was read as a key of its document** by the
+    root projections, `agentsmd` and `trim --check`, and Go wrote
+    `"default": null` for a default inside `type()` or `hide()`. Fixed
+    in PR 23.
+154. **`copy()` read the arguments of the calls it copies as its own**,
+    and lifted no seal or mark inside a choice. Fixed in PR 23.
+155. **A mark in a pattern, or on what a call reads, hid it from the
+    call**, where the definition hides nothing there, and TypeScript
+    marked the members of what a marked map met in place. Fixed in
+    PR 23, breaking.
+156. **A default over a call that waits was never read** (#1184), nor a
+    default beside a `maybe()` that is absent; and each meet of such a
+    default with a choice multiplied its arms, so three templates of one
+    read by a path never ended. Fixed in PR 23.
+157. **`move()` hid what its argument only reads**, gave nothing for
+    `move(close({a: 1}))`, and lost a marked map that still waited for a
+    call. Fixed in PR 23, breaking.
+158. **A call in a map that another statement marks was never made**
+    where a path copied it. Fixed in PR 23.
+159. **A document that reads its own place unwound through every
+    branch** of itself after the depth budget refused it, so
+    `x: {&: 3, a: $.x, c: $.x}` never ended and Go could overflow its
+    stack; and Go spent minutes on calls nested in each other's data.
+    Fixed in PR 23: past 100 refusals for depth the document is refused.
+    The two still part where only one unfolds the choice:
+    `y: {&: 2, a: *$.y | $.x.a}` with `x: {b: $.y, a: close() & 2}` is
+    `empty` in TypeScript and generates in Go.
+160. **Five answers went wrong with ruling 87's settling passes**, on
+    `main` alone: a template that holds a `maybe()` ran out of passes,
+    two defaults of one rank over a choice clashed, a `match` lost the
+    hidden members of a scrutinee read by a path, a `match` that reads
+    its own map waited for ever against a bound, and a template's choice
+    met one given by a path, a name or a call arm by arm. Fixed in PR 23.
+161. **A template that is a waiting call was not made for a member
+    written as a kind**, in 0.76.3 too: `x: {&: sum($.d)}` over
+    `x: {b: number}`. Fixed in PR 23.
+162. **A copy kept what its target had made.** At its target's own depth
+    a waiting call read at the target; a copy taken once a `match` or a
+    `filter` was made did not make it again; and, on `main` alone, a
+    copied call read the relative paths inside the data it reads at the
+    copy. Fixed in PR 23, breaking.
+163. **A type whose member needs what only a use gives it was refused at
+    every use**, as `T: type({a: .k + 1, k: integer})`, in 0.76.3 too.
+    Fixed in PR 23.
+164. **TypeScript waited for ever on a fold over a template and a
+    `maybe()`**, on `main` alone: `x: sum({&: min(0), a: maybe($.d)})`.
+    Fixed in PR 23.
+165. **The definition's checker could outlive its time limit**, since
+    `--timeout` of `ts/scripts/defcheck.cjs` left the prover running.
+    Fixed in PR 23.
+166. **A marked element is dropped before it meets the list's
+    template**: `copy([&: string, hide(3)])` and
+    `[&: join(["b", "a"], "-"), hide(3)]` are `[]`, where the definition
+    and 0.76.3 refuse the 3.
+167. **A mark inside a marked scrutinee is still read as absent**:
+    `match(hide({a: hide(1)}), {a: 1}, 2, 3)` is 2, in 0.76.3 too, and 3
+    in the definition.
+168. **A fold leaves out the hidden key it is asked for**, in 0.76.3
+    too: `pick([{k: hide(1)}, {k: 2}], k)` is `[2]`, and `[1,2]` in the
+    definition. A copy of `{a: filter({p: hide(1), q: 2}, integer)}`
+    shows the `p` that its target leaves out.
+169. **`filter` over a choice.** `filter({a: 2 | 3, b: 3}, 3)` is
+    `{"b":3}` by ruling 51 (#963). The definition refuses it, as
+    decision 51 of `sketch/DEFINITION.0.md` still says.
+170. **`close()` around a call that makes a value held open seals it**,
+    in 0.76.3 too: `close(copy(open({b: 1}))) & {c: 1}` is `closed`, and
+    generates in the definition. The converse,
+    `copy(close({b: 1}) & {c: 1})`, generates, where the definition and
+    0.76.3 refuse.
+171. **A call over a sibling's default or kind, in a type written in one
+    statement, is refused**, in 0.76.3 too: with
+    `T: type({a: sum(.l), l: *[5] | list})`, `x: $.T & {l: [1, 2]}` is
+    `aggregate_data`, and so for `each`, `pack`, `filter`, `sort`,
+    `join`, `split` and `upper`, with their own codes. Written over two
+    statements, `T: type({})` and then the map, most of them generate,
+    as they do in the definition. Marking the map at once would mend it,
+    and makes a path through a call the mark leaves unmade a miss
+    (finding 174).
+172. **A choice whose default is a call in conflict answers apart**:
+    `y: (*at({&: 1, c: true}, c) | (*1 | $.z))` with `z: true` is 1 in
+    TypeScript and `disjunct_no_gen` in Go.
+173. **A path to a member that an absent `maybe()` leaves out**:
+    `x: {&: 3, b: maybe($.gone)}`, `y: $.x` gives `y` no `b` either,
+    where the definition and 0.76.3 give it the template's 3. A call or
+    an operation over an absent `maybe()`, as such a member, is absent
+    too, and refused in both of those.
+174. **A path through a call that a mark leaves unmade is `no_path`**:
+    `x: type({})`, `x: {b: each($.d, _)}`, `y: $.x.b.0`, and the same
+    for `x: hide(any)` with `x: close(match(...))`. A path to the call
+    itself makes it.
+175. **A type written over two statements and moved while it waits is
+    not closed**: `x: type({b: sum([1])})`, `x: {}`,
+    `y: move($.x) & {c: 1}` takes the key. And a generator over a type
+    that a second mark covers runs out of passes:
+    `x: type(hide({b: match(.k, 1, 2, 3) & *2 | string, k: 1}))` with
+    `y: each([1], $.x)` is `budget_passes` (`listval_no_gen` before
+    PR 23), where one mark alone generates `[{"b":2,"k":1}]`.
+176. **Defaults that are not yet read clash**:
+    `x: *maybe($.gone) | *"b" | string` met by `x: *"a" | string` is
+    `pref_rank_clash`, and `"a"` in the definition; so is
+    `x: *maybe($.d) | integer` met by `x: *2`, with `d: 3`. Under `vet`,
+    a lone default over `maybe(.d)`, #981's sixth form, is still
+    `incomplete`.
+177. **`d: *any` leaves `d` out of the output**, as a row pins
+    (`pref-top-dropped`). The definition refuses it.
+178. **A default read by a path beside another choice**:
+    `x: (*3 | boolean) & (*$.d | "b")` with `d: *1` is `empty`, in
+    0.76.3 too, and 3 in the definition.
+179. **A path to a member of a type is a closed instance**:
+    `T: type({u: {a: integer}})`, `x: $.T.u & {a: 1, b: 2}` is `closed`,
+    where the definition and 0.76.3 generate. Question 14 of the last
+    section.
+180. **A bare `close()` in a name's body seals the name's use**:
+    `%Y = close() & {b: 1}`, `x: %Y & {c: 1}` is `closed`, and generates
+    in the definition. Question 12 of the last section.
+181. **A conflict under a mark**: `x: hide(1 & 2)`,
+    `x: {&: string, a: hide(3)}` and
+    `x: hide((*number | (*"a" | 1)))` are refused, and the definition
+    leaves the marked member out; so for an optional member in
+    conflict, `x: {b?: 2 & 1}`. The converse: `x: hide(map)` met by
+    `x: open(match(1, 1, {k: 1}, 2))` generates, and is refused in the
+    definition.
+182. **Hidden members in a trial**: on `{a: 1, z: hide(2)}`,
+    `nof(1, {a: 1, z: 2})` admits and the definition refuses. Question
+    13 of the last section.
+183. **`hash`, `trim --check` and `agentsmd` accept a document that
+    evaluation refuses at the parse**, `x: 50%` or `x: {a:}`, and `hash`
+    mints an address for it, in 0.76.3 too.
+184. **A missing file's message carries the host's wording**, `ENOENT`
+    and its kin in TypeScript, `open x: no such file or directory` in
+    Go. Not in `DIVERGENCE.md`.
+185. **Some documents print a different first code in each engine**
+    where they hold two refusals, such as `mapval_no_gen` and `no_path`,
+    or `empty` and `map`.
+186. **A copy of a list that `pick` or `sort` answers reads its members'
+    own paths again.** With `a: {w: {m: {z: ...x}}, x: 1}` and
+    `b: pick([$.a.w], m)`, `out: {v: $.b, x: 9}` has 9 for `z`, where
+    0.76.3 kept the 1 that `b` holds and the definition refuses.
+187. **The definition has answers of its own to look at**:
+    `y: {&: maybe($.z), a: maybe($.w)}` makes up `a` where `$.w` is
+    absent; `(*"b" | 2) & copy(close() & number)` is `"b"`; a `filter`
+    by `*type({a: 1}) | string` keeps a map; and it does not finish on a
+    document that reads its own place.
+
 ## The language server, for what follows
 
 Every feature of part 3 is built. Where things are:
@@ -1148,7 +1308,7 @@ say, learned on this work:
 | #1242 | ST2's definition (decisions 152 and 153), and ST4 to ST7 in both engines: the five identifiers, `bytes`, a name in quotes refused bare as `name_kind`, and the pages on the scalar types |
 | #1252 | ruling 134 in both language servers; findings 38 to 45 by ruling 139; BT3 with rulings 138 and 140; and the definition of ST4 to ST6 (decisions 154 to 156) |
 | #1268 | rulings 141 to 143 in both engines: an elided value in a declaration, four problems Go framed outside the included file, includes of a value that is no map; findings 61 and 62 in the definition; and TypeScript's paths after a package file is read (finding 130) |
-| PR 23 | rulings 144, 147 and 148 in both engines: `bytes()` with no step bound, elided values refused where they are written, one refusal printed once with one frame and message, the formatter's lists, elisions and long chains, ASCII extension names, and module resolution confined to the root; the coverage page's counts from the tree; and the problems found bringing the package system to this engine: a module verified once, the compatibility gate's profile, and the places of refusals |
+| PR 23 | rulings 144, 147 and 148 in both engines: `bytes()` with no step bound, elided values refused where they are written, one refusal printed once with one frame and message, the formatter's lists, elisions and long chains, ASCII extension names, and module resolution confined to the root; the coverage page's counts from the tree; and the problems found bringing the package system to this engine: a module verified once, the compatibility gate's profile, and the places of refusals; a default over a waiting call (#1184), and what the definition answered beside it: marks in patterns and on arguments, seals and marks in a choice, `move()`, the calls a copy makes again, and documents that read their own place |
 
 Outside this repository, tabnas/expr#121 is the parser fix that IS3
 waits to release.
@@ -1161,7 +1321,7 @@ Found or settled building rulings 144 and 147 to 149, and put to the
 maintainer on 2026-12-23. The answers become rulings 151 onward in the
 plan. Each carries a recommendation.
 
-Eleven need a ruling:
+Fourteen need a ruling, the last four found after the first ten were put:
 
 1. **TypeScript's extra include searches** (findings 99, 100 and 131).
    Go's answer, that an include reads only the file its path names,
@@ -1206,12 +1366,27 @@ Eleven need a ruling:
 10. **The choices settled in the building**, below. Recommended: keep
     them all, as ruling 146 kept the last batch's.
 11. **Which lockfile answers for a package in a closure** (finding 141).
-    Found after the other ten were put. The language reference says the
+    The language reference says the
     vendor tree is flat and holds each package once, at the highest of
     the minima asked for; the walk asks the nearest lockfile first, so a
     package in the store answers by its own. The choices: the importing
     project's lockfile answers for the whole closure, as the reference
     says, or each package keeps the versions its own lockfile pins.
+    Recommended: the importing project's.
+12. **A bare `close()` in a name's body** (finding 180). The engines
+    seal the name's own value, so `%Y = close() & {b: 1}` refuses a use
+    `%Y & {c: 1}`; the definition reads the call where the name is used,
+    beside `{c: 1}`. Recommended: the definition's reading, since a name
+    stands for what it is written as.
+13. **What a check reads of a hidden member** (finding 182). For the
+    engines `nof(1, {a: 1, z: 2})` sees the `z` that `hide(2)` marks,
+    and for the definition it does not. Recommended: the engines'
+    answer, since `match` reads hidden members too, and the definition
+    moves.
+14. **Whether a path to a member of a type is a closed instance**
+    (finding 179). Recommended: it is, the engines' answer: a type that
+    holds a library of definitions is used that way (#770), and the
+    definition moves.
 
 The choices settled in the building:
 
@@ -1249,7 +1424,7 @@ The choices settled in the building:
 - **Ruling 147's frames and messages**: `a: (1, &: $.nope)` is
   refused at `$.a.&`, Go's answer and that of the same list in
   brackets; a ranged refusal over a value that is no text still names
-  the argument;   nested spreads take TypeScript's paths, `$.b.x.&.y` and
+  the argument; nested spreads take TypeScript's paths, `$.b.x.&.y` and
   `$.b.&.&.y`, and a map or a list that a template holds, refused for
   its own elided spread, stands under the `&` too, `$.t.&.x` for
   `t: {&: {x: [&:]}, b: {}}`, where both engines said `$.t.x`; `vet` drops only a copy of a raised elision; every parse

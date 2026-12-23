@@ -5,6 +5,7 @@ package aontu
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf16"
@@ -92,7 +93,11 @@ type Val interface {
 	setUnplaced(bool)
 	isParentType() bool
 	setParentType(bool)
+	drivenAt(cc int, at []string) bool
+	setDriven(cc int, at []string)
 	setRereads(terms []Val)
+	dataReads() []Val
+	setDataReads(terms []Val)
 	deprecRec() map[string][]string
 	setDeprecRec(rec map[string][]string)
 	metaRec() map[string][]Val
@@ -181,11 +186,21 @@ type base struct {
 	copied string
 	// reread: what a relative path read here, as written with each term met, which a copy reads again (ruling 26).
 	reread []Val
+	// The same in a value a call reads as data, which a copy of the call leaves alone.
+	dataRead []Val
 	// unplaced: a key in a declaration's body, or a call over one, that waits for the use that places it.
 	unplaced bool
 	// parentType: a lone preference's parent type, where a meet leaves it beside the defaults (Val.parentOf in spec/Aontu/Syntax.lean).
 	parentType bool
+	// driven: the pass, counted from one, and the place a meet with top gave this value at.
+	driven  int
+	drivenP []string
 }
+
+func (b *base) drivenAt(cc int, at []string) bool {
+	return b.driven == cc+1 && slices.Equal(b.drivenP, at)
+}
+func (b *base) setDriven(cc int, at []string) { b.driven, b.drivenP = cc+1, at }
 
 func (b *base) setVpath(p []string) { b.path = p }
 
@@ -306,6 +321,8 @@ func (b *base) copiedBy() string        { return b.copied }
 func (b *base) setCopiedBy(t string)    { b.copied = t }
 func (b *base) rereads() []Val          { return b.reread }
 func (b *base) setRereads(terms []Val)  { b.reread = terms }
+func (b *base) dataReads() []Val        { return b.dataRead }
+func (b *base) setDataReads(t []Val)    { b.dataRead = t }
 func (b *base) isUnplaced() bool        { return b.unplaced }
 func (b *base) setUnplaced(w bool)      { b.unplaced = w }
 func (b *base) isParentType() bool      { return b.parentType }

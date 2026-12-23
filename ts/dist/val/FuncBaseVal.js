@@ -132,6 +132,8 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
         this.staged = false;
         // A fold drives its own argument, and a copy still makes it again (ruling 26).
         this.folds = false;
+        // What the call makes doesn't tell what chose it: a copy knows it by the call alone (ruling 26).
+        this.chooses = false;
         // copy() took the call, so what it makes is a copy.
         this.copyMade = false;
     }
@@ -141,8 +143,12 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
                 min + ' argument' + (1 === min ? '' : 's') + '.');
         }
     }
-    make(ctx, _spec) {
-        return (0, err_1.makeNilErr)(ctx, 'func:' + this.funcname(), this, undefined, 'make');
+    make(ctx, spec) {
+        return this.chooses ? new this.constructor(spec, ctx) :
+            (0, err_1.makeNilErr)(ctx, 'func:' + this.funcname(), this, undefined, 'make');
+    }
+    choice() {
+        return this.peg.slice(0, 1);
     }
     // Where `seen`, a path's copy shows its hidden members, as a copy anywhere else does.
     driveStagedArgs(ctx, count, seen = false) {
@@ -173,8 +179,15 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
     foldReady(ctx, count) {
         const written = this.peg;
         const raised = ctx.err.length;
+        let was = this.canon;
         this.peg = written.map((a) => a.clone(ctx, { dup: true }));
-        const ready = this.stagedReady(ctx, count);
+        let ready = this.stagedReady(ctx, count);
+        // The next pass starts over, and a template meets what a maybe() makes a turn later: so take the turns here.
+        for (let turn = 1; !ready && ctx.settle && turn < ctx.budget.passes &&
+            raised === ctx.err.length && was !== this.canon; turn++) {
+            was = this.canon;
+            ready = this.stagedReady(ctx, count);
+        }
         if (!ready && (raised === ctx.err.length || true === ctx._trialMode)) {
             this.peg = written;
         }
@@ -293,13 +306,13 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
                         out.path = true === peer.isMap && 0 < peer.aliasKeys.length ?
                             peer.path : this.path;
                     }
-                    if (null !== pegprep || this.folds) {
-                        out = (0, unify_1.rereadCall)(ctx, out, newpeg, peer, () => {
+                    if (null !== pegprep || this.folds || this.chooses) {
+                        out = (0, unify_1.rereadCall)(ctx, out, this.chooses ? this.choice() : newpeg, peer, () => {
                             const again = this.make(ctx, { peg: newpeg, mark });
                             again.path = this.path;
                             again.copyMade = this.copyMade;
                             return again;
-                        }, WRAPPERS.has(this.funcname()));
+                        }, WRAPPERS.has(this.funcname()) ? 'wraps' : this.chooses ? 'chooses' : this.folds ? 'folds' : undefined);
                     }
                     why += 'pegdone';
                 }

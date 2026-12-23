@@ -895,6 +895,11 @@ out. Defaults whose types share nothing refuse as `empty` at any rank:
 `a:**1` beside `a:*"a"`. Map and list defaults layer the same way:
 `*{a: 1} & **{a: 2}` is `{"a": 1}`.
 
+**A default over a call is what the call makes**:
+`a: *sum([1, 2]) | number` is `3`. One that is absent supplies no
+value: `*maybe($.gone) | 2` is `no_gen`, and `*maybe($.gone) | *1` is
+`1`.
+
 **A preference conjoined with a disjunction names an alternative**:
 `(A|B) & *A` is `*A|B`, the same value the direct spelling denotes, so
 the two ways of writing an enum-with-default agree.
@@ -1692,7 +1697,16 @@ by arm. So
 at an `integer` one, which only half of it satisfies, and an open map
 waits at a sealed pattern, which data with one more key would fail. The
 `match` reads its scrutinee as the output reads it, so its arms never
-see a `type()` or `hide()` member the scrutinee carries.
+see a `type()` or `hide()` member the scrutinee carries. A mark around
+the whole scrutinee hides nothing from them.
+
+**A mark in a pattern hides nothing from it**, since a pattern asks what
+the value holds. `match({a: 1}, {a: 1, b: type(integer)}, "hit",
+"miss")` is `"miss"`, and `[1, hide(2)]`, whose marked element is no
+element, takes `[1]`. The schemas of `must`, `when`, `nof`, `contains`
+and `rest` read the same way. In a `filter`, a mark around the condition
+hides nothing. A mark on one of its members is one the meet would add to
+the child, so `filter({p: {a: 1}}, {a: type(1)})` keeps nothing.
 
 **A list literal in a pattern is its own length.** A pattern names one
 shape of value, as an arm of a disjunction does, so `[]` takes the
@@ -6806,6 +6820,19 @@ to be extended by its instances says so with `open()`: `type(open({
 ... }))`, or an `open()` on the one subtree that may grow. `open($.T)`
 lifts the seal on a single instance.
 
+A member may compute from one that only an instance supplies, and each
+instance computes its own:
+
+```aontu
+T: type({ gross: .net + 2  net: integer })
+a: $.T & { net: 10 }
+b: $.T & { net: 20 }
+```
+
+```json
+{"a":{"gross":12,"net":10},"b":{"gross":22,"net":20}}
+```
+
 **A mark belongs to the field its wrapper was written at**. A reference
 to a `type()`/`hide()`-marked value copies the value with the marks
 cleared, and that holds however the wrapper resolves: a reference that
@@ -6866,7 +6893,9 @@ engines: the value a `move` makes carries the name of its path
 (`Rider.move`), and `Decls.movesMade` reads the names the normal form
 holds, carried through what a call, a selection, a `filter` or a
 generator makes of a moved value (`Val.rideMoves`), so
-`b: add(move($.a), 2)` hides `a` too. A `move` in a declaration's body
+`b: add(move($.a), 2)` hides `a` too. What a call or a container inside
+the argument reads isn't moved: `move(upper($.y))` and
+`move(close({b: $.y}))` leave `y`. A `move` in a declaration's body
 hides its source too, whether a reference reads the body or not. The definition reads a rider around the path through, and
 a variable in the path names the member its value spells. A path into
 a list's element hides a member inside the element, as both engines

@@ -64,6 +64,8 @@ class AontuContext {
 
   seenI: number
   seen: Record<string, number>
+  // The least level at which a definition met with a value ran past the depth budget in this pass.
+  tooDeep: Map<string, number>
 
   collect: boolean
 
@@ -81,7 +83,6 @@ class AontuContext {
   // run. Inherited exactly as `prov` is.
   reads?: Set<string>
 
-  // errlist: Omit<NilVal[], "push">  // Nil error log of current unify.
   err: any[]
   explain: any[] | null
 
@@ -98,7 +99,8 @@ class AontuContext {
   _keyed: Map<string, boolean>
   _pathidxNext: { n: number }
 
-  _depth: { n: number }
+  // The recursion depth, how often it was refused, the last refusal, and the one each definition ran into.
+  _depth: { n: number, spent: number, cycles: number, cycle?: Val, of: Map<string, Val> }
 
   _fixroot: any
 
@@ -161,6 +163,7 @@ class AontuContext {
     this.texts = cfg.texts
     this.seenI = cfg.seenI ?? 0
     this.seen = cfg.seen ?? {}
+    this.tooDeep = new Map()
 
     this.srcpath = cfg.srcpath ?? undefined
 
@@ -170,7 +173,7 @@ class AontuContext {
     this._pathTrie = new Map()
     this._keyed = new Map()
     this._pathidxNext = { n: 1 }  // 0 reserved for the root path
-    this._depth = { n: 0 }
+    this._depth = { n: 0, spent: 0, cycles: 0, of: new Map() }
     this._pathidx = 0
 
     this.manifest = []
@@ -307,9 +310,8 @@ class AontuContext {
       if (!this.err.includes(err)) {
         this.err.push(err)
       }
-      // NOTE: error message formatting is deferred to errmsg() / NilVal.gen.
-      // Many NilVals are transient (disjunct member trials, etc.) and never
-      // surface to the user — eager descErr was a major hot path.
+      // The message waits for errmsg() or NilVal.gen: most of these are
+      // transient, a trial's, and formatting each was a major hot path.
     }
   }
 

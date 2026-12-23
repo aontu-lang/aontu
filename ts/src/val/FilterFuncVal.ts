@@ -34,10 +34,10 @@ const MAKERS = new Set(['pack', 'each', 'apply', 'match', 'emit'])
 
 
 const making = (v: any): boolean =>
-  true === v?.isFunc && !v.done && MAKERS.has(v.funcname())
+  true === v?.isRef || (true === v?.isFunc && !v.done && MAKERS.has(v.funcname()))
 
 
-// A member a generator is still making is not yet where a path reads it; its input is.
+// A member a generator or a path is still to make is not yet where a path reads it; a generator's input is.
 function unmade(ctx: AontuContext, path: string[]): boolean {
   const feeds: string[] = (ctx as any).feeds ?? []
   for (let i = 0; i < path.length; i++) {
@@ -59,6 +59,8 @@ class FilterFuncVal extends FuncBaseVal {
   // being merged into is a subset of the wrong bag.
   staged = true
 
+  chooses = true
+
   constructor(
     spec: ValSpec,
     ctx?: AontuContext
@@ -74,6 +76,11 @@ class FilterFuncVal extends FuncBaseVal {
 
   prepare(_ctx: AontuContext, _args: Val[]) {
     return null
+  }
+
+
+  choice(): Val[] {
+    return this.peg
   }
 
 

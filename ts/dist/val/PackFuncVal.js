@@ -70,6 +70,7 @@ function readKey(ctx, k, member, key) {
     kctx.still = false;
     for (let cc = 0; type_1.DONE !== out.dc && cc < kctx.budget.passes; cc++) {
         kctx.seen = {};
+        kctx.tooDeep = new Map();
         kctx.cc = cc;
         out = (0, unify_1.unite)(kctx, out, (0, top_1.top)(), 'pack');
         const now = out.canon;
@@ -90,6 +91,7 @@ class PackFuncVal extends FuncBaseVal_1.FuncBaseVal {
         super(spec, ctx);
         this.isPackFunc = true;
         this.staged = true;
+        this.chooses = true;
         this.packed = undefined;
     }
     funcname() {
@@ -97,6 +99,10 @@ class PackFuncVal extends FuncBaseVal_1.FuncBaseVal {
     }
     prepare(_ctx, _args) {
         return null;
+    }
+    // The data and the key's expression.
+    choice() {
+        return this.peg.filter((_, i) => 1 !== i);
     }
     unify(peer, ctx) {
         // ONE argument is driven: the data. The template is not (see

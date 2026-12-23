@@ -29,6 +29,7 @@ type Fail = {
 declare class EmitFuncVal extends FuncBaseVal {
     isEmitFunc: boolean;
     staged: boolean;
+    chooses: boolean;
     constructor(spec: ValSpec, ctx?: AontuContext);
     funcname(): string;
     prepare(_ctx: AontuContext, _args: Val[]): null;

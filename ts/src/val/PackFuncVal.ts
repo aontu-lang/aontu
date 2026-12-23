@@ -92,6 +92,7 @@ function readKey(ctx: AontuContext, k: Val, member: Val, key: string): Val {
   kctx.still = false
   for (let cc = 0; DONE !== out.dc && cc < kctx.budget.passes; cc++) {
     kctx.seen = {}
+    kctx.tooDeep = new Map()
     kctx.cc = cc
     out = unite(kctx, out, top(), 'pack')
     const now = out.canon
@@ -114,6 +115,8 @@ class PackFuncVal extends FuncBaseVal {
 
   staged = true
 
+  chooses = true
+
   packed: Member[] | string | Val | undefined = undefined
 
   constructor(
@@ -131,6 +134,12 @@ class PackFuncVal extends FuncBaseVal {
 
   prepare(_ctx: AontuContext, _args: Val[]) {
     return null
+  }
+
+
+  // The data and the key's expression.
+  choice(): Val[] {
+    return this.peg.filter((_: Val, i: number) => 1 !== i)
   }
 
 

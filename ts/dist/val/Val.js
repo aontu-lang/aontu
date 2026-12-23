@@ -149,6 +149,9 @@ class Val {
         if (null != this.reread) {
             out.reread = this.reread;
         }
+        if (null != this.dataRead) {
+            out.dataRead = this.dataRead;
+        }
         if (true === this.unplaced) {
             out.unplaced = true;
         }

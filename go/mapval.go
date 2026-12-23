@@ -575,6 +575,10 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 	if pc, ok := peer.(*ConstraintVal); ok {
 		return pc.Unify(m, ctx)
 	}
+	// A default tries its value and then its kind at every level, and each would drive the whole map.
+	if _, list := peer.(*ListVal); nil != ctx && ctx.trial && (list || isLeaf(peer)) {
+		return makeNilErr(ctx, "map", m, peer)
+	}
 	// A relate() peer drives for the same reason: the relation constraint
 	// rewrites this container leaf by leaf (RELATIONS.0.md §3.2).
 	if pr, ok := peer.(*RelateVal); ok {
@@ -805,8 +809,7 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 	} else if !isTop(peer) {
 		ctx.slot = dbase
-		// The container KIND delegates to its own arm, exactly as a
-		// scalar delegates to a ScalarKindVal peer (PATHS.0.md).
+		// The container KIND delegates to its own arm, as a scalar does to its kind.
 		if ck, ok := peer.(*MapKindVal); ok {
 			return ck.Unify(m, ctx)
 		}

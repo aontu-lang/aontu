@@ -12,11 +12,13 @@ declare class FuncBaseVal extends FeatureVal {
     isGenable: boolean;
     staged: boolean;
     folds: boolean;
+    chooses: boolean;
     copyMade: boolean;
     written?: Val[];
     constructor(spec: ValSpec, ctx?: AontuContext);
     validateArgs(args: Val[], min: number): void;
-    make(ctx: AontuContext, _spec: ValSpec): Val;
+    make(ctx: AontuContext, spec: ValSpec): Val;
+    choice(): Val[];
     driveStagedArgs(ctx: AontuContext, count: number, seen?: boolean): boolean;
     stagedReady(ctx: AontuContext, count: number): boolean;
     foldReady(ctx: AontuContext, count: number): boolean;

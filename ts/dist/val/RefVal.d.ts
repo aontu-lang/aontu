@@ -1,6 +1,7 @@
 import type { Val, ValSpec } from '../type';
 import { AontuContext } from '../ctx';
 import { FeatureVal } from './FeatureVal';
+declare function asData(v: any, back?: boolean): Val;
 declare function dropPendingMarkWrappers(v: Val): Val;
 declare function liftCopy(v: Val, typed: boolean): Val;
 declare function member(v: any, part: any): any;
@@ -45,4 +46,4 @@ declare class RefVal extends FeatureVal {
     gen(ctx: AontuContext): undefined;
     inspection(): string;
 }
-export { dropPendingMarkWrappers, landPaths, landedAt, landsOnly, liftCopy, member, RefVal, };
+export { asData, dropPendingMarkWrappers, landPaths, landedAt, landsOnly, liftCopy, member, RefVal, };

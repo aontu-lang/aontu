@@ -31,13 +31,14 @@ class AontuContext {
         this.texts = cfg.texts;
         this.seenI = cfg.seenI ?? 0;
         this.seen = cfg.seen ?? {};
+        this.tooDeep = new Map();
         this.srcpath = cfg.srcpath ?? undefined;
         this.deps = cfg.deps ?? {};
         this._pathmap = new Map();
         this._pathTrie = new Map();
         this._keyed = new Map();
         this._pathidxNext = { n: 1 }; // 0 reserved for the root path
-        this._depth = { n: 0 };
+        this._depth = { n: 0, spent: 0, cycles: 0, of: new Map() };
         this._pathidx = 0;
         this.manifest = [];
         this.loads = [];
@@ -142,9 +143,8 @@ class AontuContext {
             if (!this.err.includes(err)) {
                 this.err.push(err);
             }
-            // NOTE: error message formatting is deferred to errmsg() / NilVal.gen.
-            // Many NilVals are transient (disjunct member trials, etc.) and never
-            // surface to the user — eager descErr was a major hot path.
+            // The message waits for errmsg() or NilVal.gen: most of these are
+            // transient, a trial's, and formatting each was a major hot path.
         }
     }
     errmsg() {

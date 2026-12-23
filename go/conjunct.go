@@ -463,10 +463,18 @@ func pending(t Val) bool {
 }
 
 func holdsRef(v Val) bool {
+	return holdsPath(v, func(*RefVal) bool { return true })
+}
+
+func holdsRelative(v Val) bool {
+	return holdsPath(v, func(rv *RefVal) bool { return !rv.absolute })
+}
+
+func holdsPath(v Val, is func(*RefVal) bool) bool {
 	found := false
 	walkVals(v, func(t Val) bool {
-		_, isRef := t.(*RefVal)
-		found = found || isRef
+		rv, isRef := t.(*RefVal)
+		found = found || (isRef && is(rv))
 		return !found
 	}, map[Val]bool{})
 	return found
@@ -534,7 +542,7 @@ func norm(terms []Val, carried *[]Val, lift bool) []Val {
 	sort.SliceStable(expand, func(i, j int) bool {
 		return expand[i].cjo() < expand[j].cjo()
 	})
-	// A repeated waiting match adds nothing, nor a residual met again.
+	// A repeated waiting match or default adds nothing, nor a residual met again.
 	seen := map[string]bool{}
 	out := expand[:0]
 	for _, t := range expand {
@@ -543,6 +551,8 @@ func norm(terms []Val, carried *[]Val, lift bool) []Val {
 			key = f.Canon()
 		} else if r, ok := t.(*RecurseVal); ok {
 			key = "\x00" + strings.Join(r.target, "\x00")
+		} else if waitsDefault(t) && !rides(t) {
+			key = t.Canon()
 		}
 		if "" != key {
 			if seen[key] {

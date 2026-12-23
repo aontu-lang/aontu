@@ -175,6 +175,8 @@ abstract class Val {
   copied?: string
   // What a path or a key read here, as written, for a copy to read again (ruling 26); unplaced waits for its use.
   reread?: Val[]
+  // The same in a value a call reads as data, which a copy of the call leaves alone.
+  dataRead?: Val[]
   unplaced?: boolean
 
   // A lone preference's parent type, where a meet leaves it beside the defaults (Val.parentOf in spec/Aontu/Syntax.lean).
@@ -332,6 +334,9 @@ abstract class Val {
     }
     if (null != this.reread) {
       out.reread = this.reread
+    }
+    if (null != this.dataRead) {
+      out.dataRead = this.dataRead
     }
     if (true === this.unplaced) {
       out.unplaced = true

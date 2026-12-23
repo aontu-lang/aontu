@@ -47,7 +47,7 @@ class BagVal extends FeatureVal_1.FeatureVal {
         return bag;
     }
     handleExpectedVal(key, val, parent, ctx) {
-        if (val.isGenable || val.isOp || val.mark.type || val.mark.hide) {
+        if (val.isGenable || val.isOp || [val, this].some((v) => v.mark.type || v.mark.hide)) {
             return val;
         }
         const expectVal = new ExpectVal_1.ExpectVal({ peg: val.isExpect ? val.peg : val }, ctx);

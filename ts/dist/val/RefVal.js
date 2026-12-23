@@ -2,6 +2,7 @@
 /* Copyright (c) 2021-2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.RefVal = void 0;
+exports.asData = asData;
 exports.dropPendingMarkWrappers = dropPendingMarkWrappers;
 exports.landPaths = landPaths;
 exports.landedAt = landedAt;
@@ -54,6 +55,16 @@ function holdsReread(v) {
     return undefined !== v.reread || (true === v.isPref ? holdsReread(v.peg) :
         Object.keys(kids ?? {}).some((k) => holdsReread(kids[k])));
 }
+// What a call reads by a path stays as its target reads it in every copy of the call; a member
+// the call answers is a copy itself, and takes its paths `back`.
+function asData(v, back = false) {
+    if (undefined !== (back ? v.dataRead : v.reread)) {
+        [v.reread, v.dataRead] = back ? [v.dataRead, undefined] : [undefined, v.reread];
+    }
+    const kids = true === v.isPref ? [v.peg] : Object.values(rereadKids(v) ?? {});
+    kids.forEach((k) => asData(k, back));
+    return v;
+}
 // A copy reads each relative path again where it stands (ruling 26), a call's arguments
 // only in a call made again (`made`): a staged call's copy keeps its own.
 function rereadAt(ctx, v, path, made) {
@@ -87,9 +98,13 @@ function rereadAt(ctx, v, path, made) {
     return v;
 }
 function dropPendingMarkWrappers(v) {
-    return (0, utility_1.walk)(v, (key, val, parent) => undefined !== key && !(true === parent?.isEachFunc && 1 === Number(key)) &&
-        (true === val.isTypeFunc || true === val.isHideFunc) && !val.done &&
-        null != val.peg?.[0] ? val.peg[0] : val);
+    return (0, utility_1.walk)(v, (key, val, parent) => {
+        const held = undefined === key || (true === parent?.isEachFunc && 1 === Number(key));
+        for (; !held && (true === val.isTypeFunc || true === val.isHideFunc) && !val.done && null != val.peg?.[0];) {
+            val = val.peg[0];
+        }
+        return val;
+    });
 }
 // A list holds no position for an element its own mark leaves out, so a
 // copy drops the element where clearing the mark would show it.
@@ -102,9 +117,18 @@ function dropMarkedElements(v) {
     });
 }
 function liftCopy(v, typed) {
-    let out = dropMarkedElements(v);
+    let out = v;
+    // A type() or hide() that a mark left unmade, or that a move() takes, is read through.
+    for (; true === out.isTypeFunc || true === out.isHideFunc; out = out.peg[0]) {
+        typed ||= true === out.isTypeFunc;
+    }
+    out = dropMarkedElements(out);
     // The copy carries a held constraint without its type.
     out = (0, utility_1.walkPrefs)(out, (_key, val) => {
+        // A marked call is left unmade, and stamped done; its copy has it to make.
+        if (true === val.isFunc && val.done) {
+            val.dc = 0;
+        }
         val.mark.type = false;
         val.mark.hide = false;
         const held = val.held;
@@ -117,8 +141,8 @@ function liftCopy(v, typed) {
     }
     return out;
 }
-// A staged call's copy shares its arguments with the call it copies, and
-// a preference its value, so each takes its own before the copy changes.
+// A staged call's copy shares its arguments with the call it copies, an operation its
+// operands and a preference its value, so each takes its own before the copy changes.
 function ownArgs(ctx, v) {
     return (0, utility_1.walk)(v, (_key, val) => {
         if (true === val.isPref && true === val.peg?.isVal) {
@@ -126,10 +150,11 @@ function ownArgs(ctx, v) {
             pref.peg = ownArgs(ctx, val.peg.clone(ctx, { path: [...val.peg.path] }));
             return pref;
         }
-        if (true !== val.isFunc || !Array.isArray(val.peg)) {
+        if ((true !== val.isFunc && true !== val.isOp) || !Array.isArray(val.peg)) {
             return val;
         }
         const out = val.clone(ctx, { path: [...val.path] });
+        out.path = [...val.path];
         // A fold's argument reads where the fold stands (ruling 26).
         out.peg = val.peg.map((a) => a.clone(ctx, { path: [...(true === val.folds ? val.path : a.path)] }));
         return out;
@@ -144,7 +169,7 @@ function pendingCall(v) {
         return v.peg.some((t) => pendingCall(t));
     }
     // A wrapper's value is its argument, as `copy`'s is: what a map holds there a copy reads again.
-    if (true === v.isFunc && (FuncBaseVal_1.WRAPPERS.has(v.funcname()) || true === v.isCopyFunc) && null != v.peg[0]) {
+    if (true === v.isFunc && !v.done && (FuncBaseVal_1.WRAPPERS.has(v.funcname()) || true === v.isCopyFunc) && null != v.peg[0]) {
         return true === v.peg[0].isRef || pendingCall(v.peg[0]);
     }
     return (true === v.isFunc || true === v.isOp) && !v.done && true !== v.isPrefFunc && !placed(v);
@@ -202,6 +227,23 @@ function heldMet(ctx, mine, peer, own, parts) {
     return own || true === met.isScalar || true === ctx.settle ? met : null;
 }
 const CANONICAL_LIST_INDEX = /^(0|[1-9][0-9]*)$/;
+// Whether a template may still give a member something at the rest of a path, so that the path waits
+// until the two have met.
+function gives(t, rest) {
+    const [step, ...below] = rest;
+    if (true === t.isTop || undefined === step) {
+        return true !== t.isTop;
+    }
+    if (true === t.isMap || true === t.isList) {
+        const at = member(t, step) ?? t.spread.cj;
+        return undefined !== at && gives(at, below);
+    }
+    if (true === t.isConjunct || true === t.isDisjunct) {
+        return t.peg.some((a) => gives(a, rest));
+    }
+    return true === t.isPref ? gives(t.peg, rest) :
+        true !== t.isScalar && true !== t.isScalarKind && true !== t.isContainerKind;
+}
 function member(v, part) {
     if (true === v.isList && !CANONICAL_LIST_INDEX.test(String(part))) {
         return undefined;
@@ -365,14 +407,12 @@ class RefVal extends FeatureVal_1.FeatureVal {
                 else if (peer.isNil) {
                     out = (0, err_1.makeNilErr)(ctx, 'ref[' + this.peg + ']', this, peer);
                 }
-                // same path
                 else if (this.spelling ===
                     (true === peer.isRef ? peer.spelling : peer.canon) &&
                     String(this.froot) === String(peer.froot)) {
                     out = this;
                 }
                 else {
-                    // Ensure RefVal done is incremented
                     this.dc = type_1.DONE === this.dc ? type_1.DONE : this.dc + 1;
                     out = new ConjunctVal_1.ConjunctVal({ peg: [this, peer] }, ctx);
                 }
@@ -512,17 +552,18 @@ class RefVal extends FeatureVal_1.FeatureVal {
                         peer = [arm[1], arm[2], pI];
                     }
                     node = (0, RecurseVal_1.throughWrap)(node);
-                    if (node.isMap) {
-                        node = node.peg[part];
+                    const marked = node.isHideFunc || node.isTypeFunc ? node.peg?.[0] : undefined;
+                    if (true === marked?.isMap || true === marked?.isList) {
+                        node = marked;
                     }
-                    else if (node.isList) {
-                        node = member(node, part);
-                    }
-                    else if (true === node.isFunc
-                        && (node.isHideFunc || node.isTypeFunc)
-                        && (true === node.peg?.[0]?.isMap
-                            || true === node.peg?.[0]?.isList)) {
-                        node = member(node.peg[0], part);
+                    if (node.isMap || node.isList) {
+                        const kid = member(node, part);
+                        if (null != kid && !held && !node.done && null != node.spread.cj && undefined === kid._spr &&
+                            true !== ctx.still && true !== node.aliasKeys?.includes(part) &&
+                            gives((0, ConjunctVal_1.unmarkedTemplate)(node.spread.cj, ctx), refpath.slice(pI + 1))) {
+                            break;
+                        }
+                        node = kid;
                     }
                     else if (true === node.isConjunct && undefined !== this.aliasKey
                         && Array.isArray(node.peg) && !(0, Val_1.pendingMarkWrapper)(node)) {
@@ -647,8 +688,8 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     rec.path = [...this.path];
                     out = rec;
                 }
-                // A hide() or type() still to settle is waited for, unless it reached back here above.
-                else if (null != out && !snap && !this.mark._hide_found &&
+                // A hide() or type() still to settle is waited for, unless it reached back here above, or it never will.
+                else if (null != out && !snap && !this.mark._hide_found && true !== ctx.still &&
                     (0, Val_1.pendingMarkWrapper)(out)) {
                     this.waits = true;
                     out = undefined;
@@ -672,7 +713,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     const typed = true === out.mark.type;
                     const staged = out.holdsStaged;
                     // The copy stands at the reference's own place, on arguments of its own: the walk writes into each.
-                    const moved = ctx.path.length !== out.path.length && !out.path.includes('&');
+                    const moved = (staged || ctx.path.length !== out.path.length) && !out.path.includes('&');
                     const short = memberShort(out);
                     out = out.clone(ctx, moved ? { dup: !staged, path: [...ctx.path] } : { dup: !staged });
                     if (short) {
@@ -688,8 +729,11 @@ class RefVal extends FeatureVal_1.FeatureVal {
                         out.reread = undefined;
                     }
                     // A staged call's argument is a value read, with no place of its own.
-                    if (true !== ctx.argsnap && holdsReread(out)) {
-                        out = rereadAt(ctx, out, ctx.path);
+                    if (true !== ctx.argsnap) {
+                        out = holdsReread(out) ? rereadAt(ctx, out, ctx.path) : out;
+                    }
+                    else if (undefined === this.aliasKey) {
+                        asData(out);
                     }
                     (0, SealVal_1.fixSeals)(out, undefined === this.aliasKey);
                     if (lifted) {

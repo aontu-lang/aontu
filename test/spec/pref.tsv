@@ -520,3 +520,37 @@ pref-over-a-path-to-an-each	gens	y: each([1, 2], _)\nx: *$.y	{"x":[1,2],"y":[1,2
 pref-over-a-path-into-a-match	gens	y: {a: match(1, 1, 2, 3)}\nx: {b: *$.y.a | integer}	{"x":{"b":2},"y":{"a":2}}
 pref-over-a-call-that-refuses	gens	x: (*sum(["b"]) | "a")	{"x":"a"}
 pref-over-a-call-in-a-template	gens	x: {&: {n: *sum([..a, 1]) | number}, p: {a: 1}, q: {a: 2, n: 9}}	{"x":{"p":{"a":1,"n":2},"q":{"a":2,"n":9}}}
+
+# A default over a call that waits is held beside the other choices it
+# meets, and they meet once it is made, whatever the order.
+pref-waiting-call-meets-itself	gens	x: *sum([1]) | number\nx: *sum([1]) | number	{"x":1}
+pref-waiting-call-meets-its-equal	gens	x: *sum([1]) | number\nx: *sum([1, 0]) | number	{"x":1}
+pref-waiting-call-meets-a-default	gens	x: *sum([1]) | number\nx: *1 | number	{"x":1}
+pref-waiting-call-meets-a-default-first	gens	x: *1 | number\nx: *sum([1]) | number	{"x":1}
+pref-waiting-call-meets-another-default	errc	x: *sum([1]) | number\nx: *2 | number	pref_rank_clash
+pref-waiting-call-meets-a-weaker-default	gens	x: *sum([1]) | number\nx: **2 | number	{"x":1}
+pref-waiting-call-meets-a-stronger-default	gens	x: **sum([1]) | number\nx: *2 | number	{"x":2}
+pref-waiting-call-meets-a-lone-default	gens	x: *sum([1]) | 2\nx: *1	{"x":1}
+pref-waiting-lone-call-meets-a-choice	gens	x: *sum([1])\nx: *1 | 2	{"x":1}
+pref-waiting-lone-call-meets-a-lone-call	gens	x: *sum([1])\nx: *sum([0, 1])	{"x":1}
+pref-waiting-lone-call-meets-another-default	errc	x: *sum([1])\nx: *2	mapval_no_gen
+pref-waiting-call-meets-a-choice-without-it	gens	x: *sum([1]) | "a"\nx: 1 | 2	{"x":1}
+pref-waiting-call-meets-a-choice-that-refuses-it	gens	x: *sum([1]) | "a"\nx: "a" | 2	{"x":"a"}
+pref-waiting-call-meets-three	gens	x: *sum([1]) | number\nx: *sum([1, 0]) | number\nx: *sum([0, 1]) | number\nx: number	{"x":1}
+pref-absent-call-meets-a-default	gens	x: *maybe($.gone) | string\nx: *"a" | string	{"x":"a"}
+pref-absent-call-meets-itself	errc	x: *maybe($.gone) | 1\nx: *maybe($.gone) | 1	no_gen
+pref-absent-call-meets-a-lone-default	gens	x: *maybe($.gone) | "a"\nx: *"a"	{"x":"a"}
+pref-absent-call-meets-a-default-first	gens	x: *"a" | string\nx: *maybe($.gone) | string	{"x":"a"}
+pref-absent-call-meets-a-weaker-default	gens	x: *maybe($.gone) | string\nx: **"a" | string	{"x":"a"}
+pref-absent-call-meets-a-stronger-default	gens	x: **maybe($.gone) | string\nx: *"a" | string	{"x":"a"}
+pref-absent-call-meets-a-default-and-a-value	gens	x: (*maybe($.gone) | string) & (*"a" | string) & "b"	{"x":"b"}
+pref-absent-call-meets-a-map-default	gens	x: *maybe($.gone) | {a: 1}\nx: *{b: 2} | {c: 3}	{"x":{"b":2}}
+pref-absent-call-meets-a-waiting-call	gens	x: *maybe($.gone) | string\nx: *join(["a", "b"], "") | string	{"x":"ab"}
+pref-absent-call-meets-a-templates-default	gens	x: {&: *"a" | string, b: *maybe($.gone) | string}	{"x":{"b":"a"}}
+pref-absent-call-in-a-type-meets-a-default	gens	T: type(*maybe($.gone) | string)\nx: $.T & (*"a" | string)	{"x":"a"}
+pref-waiting-call-in-two-templates-read	gens	x: {&: *sum([1]) | number, b: 1}\nx: {&: *sum([1, 0]) | number}\nx: {&: *sum([0, 1]) | number}\ny: $.x	{"x":{"b":1},"y":{"b":1}}
+pref-absent-call-in-a-template-read	gens	x: {&: string} & {&: *maybe($.gone) | string, b: "b"}\ny: $.x	{"x":{"b":"b"},"y":{"b":"b"}}
+pref-waiting-call-in-a-member-of-two-templates-read	gens	x: {&: {n: *sum([..a, 1]) | number}, p: {a: 1}}\nx: {&: {n: number}}\ny: $.x	{"x":{"p":{"a":1,"n":2}},"y":{"p":{"a":1,"n":2}}}
+pref-waiting-call-in-a-member-of-three-templates-read	gens	x: {&: {n: *sum([..a, 1]) | number}, p: {a: 1}}\nx: {&: {n: number}}\nx: {&: {n: max(9)}}\ny: $.x	{"x":{"p":{"a":1,"n":2}},"y":{"p":{"a":1,"n":2}}}
+pref-absent-call-in-a-marked-template-read	errc	x: hide({&: true}) & {&: *maybe($.gone) | true, b: *key() | 1}\ny: $.x & {b: string}	empty
+pref-waiting-match-in-a-type-used-as-a-template	errc	x: {t: hide(type({b: *match($.d, {a: {b: 2}}, number, true) | 1}))}\nx: {t: {&: sum([1, 2]) & integer, b: key()}}\ny: {&: $.x.t, p: {}}\nd: {a: {b: 2}}	scalar_kind

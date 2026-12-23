@@ -38,7 +38,6 @@ func (e *ExpectVal) Unify(peer Val, ctx *Ctx) Val {
 			}
 		}
 		if expectGenable(peeru) {
-			peeru.setDc(DONE)
 			return peeru
 		}
 		ne := &ExpectVal{peg: peeru, peer: acc, parent: e.parent, key: e.key}

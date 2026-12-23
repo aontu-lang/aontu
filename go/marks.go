@@ -97,6 +97,10 @@ func setMarks(v Val, typ, hide bool) {
 // own value included.
 func clearMarks(v Val, typ, hide bool) {
 	walkMarkVals(v, func(n Val) {
+		// A marked call is left unmade, and stamped done; its copy has it to make.
+		if fv, ok := n.(*FuncVal); ok && DONE == fv.dc {
+			fv.dc = 0
+		}
 		if typ {
 			n.setMarkType(false)
 		}
@@ -136,6 +140,12 @@ func walkMarked(v Val, prefs bool, fn func(Val)) {
 	case *FuncVal:
 		for _, a := range n.peg {
 			walkMarked(a, prefs, fn)
+		}
+	case *ConstraintVal:
+		if prefs && nil != n.pending {
+			for _, a := range n.pending.args {
+				walkMarked(a, prefs, fn)
+			}
 		}
 	}
 }

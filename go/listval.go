@@ -128,6 +128,9 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 	if pc, ok := peer.(*ConstraintVal); ok {
 		return pc.Unify(l, ctx)
 	}
+	if _, isMap := peer.(*MapVal); nil != ctx && ctx.trial && (isMap || isLeaf(peer)) {
+		return makeNilErr(ctx, "list", l, peer)
+	}
 	if pl, ok := peer.(*ListVal); ok && nil != ctx && ctx.trial &&
 		nil == l.spread && nil == pl.spread {
 		mineNow, mok := standingOf(l, l.peg)

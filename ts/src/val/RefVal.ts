@@ -36,7 +36,7 @@ import {
 import { StringVal } from './StringVal'
 import { IntegerVal } from './IntegerVal'
 import { NumberVal } from './NumberVal'
-import { ConjunctVal } from './ConjunctVal'
+import { ConjunctVal, unmarkedTemplate } from './ConjunctVal'
 import { trialUnify, WRAPPERS } from './FuncBaseVal'
 import { VarVal } from './VarVal'
 import { FeatureVal } from './FeatureVal'
@@ -81,6 +81,18 @@ function holdsReread(v: any): boolean {
 }
 
 
+// What a call reads by a path stays as its target reads it in every copy of the call; a member
+// the call answers is a copy itself, and takes its paths `back`.
+function asData(v: any, back = false): Val {
+  if (undefined !== (back ? v.dataRead : v.reread)) {
+    [v.reread, v.dataRead] = back ? [v.dataRead, undefined] : [undefined, v.reread]
+  }
+  const kids = true === v.isPref ? [v.peg] : Object.values(rereadKids(v) ?? {})
+  kids.forEach((k: any) => asData(k, back))
+  return v
+}
+
+
 // A copy reads each relative path again where it stands (ruling 26), a call's arguments
 // only in a call made again (`made`): a staged call's copy keeps its own.
 function rereadAt(ctx: AontuContext, v: any, path: string[], made?: boolean): Val {
@@ -116,10 +128,13 @@ function rereadAt(ctx: AontuContext, v: any, path: string[], made?: boolean): Va
 
 
 function dropPendingMarkWrappers(v: Val): Val {
-  return walk(v, (key: string | number | undefined, val: any, parent: any) =>
-    undefined !== key && !(true === parent?.isEachFunc && 1 === Number(key)) &&
-      (true === val.isTypeFunc || true === val.isHideFunc) && !val.done &&
-      null != val.peg?.[0] ? val.peg[0] : val)
+  return walk(v, (key: string | number | undefined, val: any, parent: any) => {
+    const held = undefined === key || (true === parent?.isEachFunc && 1 === Number(key))
+    for (; !held && (true === val.isTypeFunc || true === val.isHideFunc) && !val.done && null != val.peg?.[0];) {
+      val = val.peg[0]
+    }
+    return val
+  })
 }
 
 
@@ -136,9 +151,18 @@ function dropMarkedElements(v: Val): Val {
 
 
 function liftCopy(v: Val, typed: boolean): Val {
-  let out = dropMarkedElements(v)
+  let out: any = v
+  // A type() or hide() that a mark left unmade, or that a move() takes, is read through.
+  for (; true === out.isTypeFunc || true === out.isHideFunc; out = out.peg[0]) {
+    typed ||= true === out.isTypeFunc
+  }
+  out = dropMarkedElements(out)
   // The copy carries a held constraint without its type.
   out = walkPrefs(out, (_key: string | number | undefined, val: Val) => {
+    // A marked call is left unmade, and stamped done; its copy has it to make.
+    if (true === val.isFunc && val.done) {
+      val.dc = 0
+    }
     val.mark.type = false
     val.mark.hide = false
     const held = (val as any).held
@@ -153,8 +177,8 @@ function liftCopy(v: Val, typed: boolean): Val {
 }
 
 
-// A staged call's copy shares its arguments with the call it copies, and
-// a preference its value, so each takes its own before the copy changes.
+// A staged call's copy shares its arguments with the call it copies, an operation its
+// operands and a preference its value, so each takes its own before the copy changes.
 function ownArgs(ctx: AontuContext, v: Val): Val {
   return walk(v, (_key: string | number | undefined, val: any) => {
     if (true === val.isPref && true === val.peg?.isVal) {
@@ -162,10 +186,11 @@ function ownArgs(ctx: AontuContext, v: Val): Val {
       pref.peg = ownArgs(ctx, val.peg.clone(ctx, { path: [...val.peg.path] }))
       return pref
     }
-    if (true !== val.isFunc || !Array.isArray(val.peg)) {
+    if ((true !== val.isFunc && true !== val.isOp) || !Array.isArray(val.peg)) {
       return val
     }
     const out: any = val.clone(ctx, { path: [...val.path] })
+    out.path = [...val.path]
     // A fold's argument reads where the fold stands (ruling 26).
     out.peg = val.peg.map((a: Val) =>
       a.clone(ctx, { path: [...(true === val.folds ? val.path : a.path)] }))
@@ -185,7 +210,7 @@ function pendingCall(v: any): boolean {
     return v.peg.some((t: any) => pendingCall(t))
   }
   // A wrapper's value is its argument, as `copy`'s is: what a map holds there a copy reads again.
-  if (true === v.isFunc && (WRAPPERS.has(v.funcname()) || true === v.isCopyFunc) && null != v.peg[0]) {
+  if (true === v.isFunc && !v.done && (WRAPPERS.has(v.funcname()) || true === v.isCopyFunc) && null != v.peg[0]) {
     return true === v.peg[0].isRef || pendingCall(v.peg[0])
   }
   return (true === v.isFunc || true === v.isOp) && !v.done && true !== v.isPrefFunc && !placed(v)
@@ -257,6 +282,25 @@ function heldMet(ctx: AontuContext, mine: Val, peer: Val | undefined, own: boole
 
 
 const CANONICAL_LIST_INDEX = /^(0|[1-9][0-9]*)$/
+
+// Whether a template may still give a member something at the rest of a path, so that the path waits
+// until the two have met.
+function gives(t: any, rest: string[]): boolean {
+  const [step, ...below] = rest
+  if (true === t.isTop || undefined === step) {
+    return true !== t.isTop
+  }
+  if (true === t.isMap || true === t.isList) {
+    const at = member(t, step) ?? t.spread.cj
+    return undefined !== at && gives(at, below)
+  }
+  if (true === t.isConjunct || true === t.isDisjunct) {
+    return t.peg.some((a: any) => gives(a, rest))
+  }
+  return true === t.isPref ? gives(t.peg, rest) :
+    true !== t.isScalar && true !== t.isScalarKind && true !== t.isContainerKind
+}
+
 
 function member(v: any, part: any): any {
   if (true === v.isList && !CANONICAL_LIST_INDEX.test(String(part))) {
@@ -476,7 +520,6 @@ class RefVal extends FeatureVal {
           out = makeNilErr(ctx, 'ref[' + this.peg + ']', this, peer)
         }
 
-        // same path
         else if (this.spelling ===
           (true === (peer as any).isRef ? (peer as any).spelling : peer.canon) &&
           String(this.froot) === String((peer as any).froot)) {
@@ -484,7 +527,6 @@ class RefVal extends FeatureVal {
         }
 
         else {
-          // Ensure RefVal done is incremented
           this.dc = DONE === this.dc ? DONE : this.dc + 1
           out = new ConjunctVal({ peg: [this, peer] }, ctx)
         }
@@ -637,20 +679,20 @@ class RefVal extends FeatureVal {
             peer = [arm[1], arm[2], pI]
           }
           node = throughWrap(node)
-
-          if (node.isMap) {
-            node = node.peg[part]
-          }
-          else if (node.isList) {
-            node = member(node, part)
-          }
-          else if (true === (node as any).isFunc
-            && ((node as any).isHideFunc || (node as any).isTypeFunc)
-            && (true === (node as any).peg?.[0]?.isMap
-              || true === (node as any).peg?.[0]?.isList)) {
-            node = member((node as any).peg[0], part)
+          const marked = (node as any).isHideFunc || (node as any).isTypeFunc ? (node as any).peg?.[0] : undefined
+          if (true === marked?.isMap || true === marked?.isList) {
+            node = marked
           }
 
+          if (node.isMap || node.isList) {
+            const kid = member(node, part)
+            if (null != kid && !held && !node.done && null != node.spread.cj && undefined === kid._spr &&
+              true !== ctx.still && true !== node.aliasKeys?.includes(part) &&
+              gives(unmarkedTemplate(node.spread.cj, ctx), refpath.slice(pI + 1))) {
+              break
+            }
+            node = kid
+          }
           else if (true === (node as any).isConjunct && undefined !== this.aliasKey
             && Array.isArray((node as any).peg) && !pendingMarkWrapper(node)) {
             const decl = declaration(node, part)
@@ -780,8 +822,8 @@ class RefVal extends FeatureVal {
           rec.path = [...this.path]
           out = rec
         }
-        // A hide() or type() still to settle is waited for, unless it reached back here above.
-        else if (null != out && !snap && !this.mark._hide_found &&
+        // A hide() or type() still to settle is waited for, unless it reached back here above, or it never will.
+        else if (null != out && !snap && !this.mark._hide_found && true !== ctx.still &&
           pendingMarkWrapper(out)) {
           this.waits = true
           out = undefined
@@ -812,7 +854,7 @@ class RefVal extends FeatureVal {
 
           const staged = out.holdsStaged
           // The copy stands at the reference's own place, on arguments of its own: the walk writes into each.
-          const moved = ctx.path.length !== out.path.length && !out.path.includes('&')
+          const moved = (staged || ctx.path.length !== out.path.length) && !out.path.includes('&')
           const short = memberShort(out)
           out = out.clone(ctx, moved ? { dup: !staged, path: [...ctx.path] } : { dup: !staged })
           if (short) {
@@ -828,8 +870,11 @@ class RefVal extends FeatureVal {
             out.reread = undefined
           }
           // A staged call's argument is a value read, with no place of its own.
-          if (true !== (ctx as any).argsnap && holdsReread(out)) {
-            out = rereadAt(ctx, out, ctx.path)
+          if (true !== (ctx as any).argsnap) {
+            out = holdsReread(out) ? rereadAt(ctx, out, ctx.path) : out
+          }
+          else if (undefined === this.aliasKey) {
+            asData(out)
           }
           fixSeals(out, undefined === this.aliasKey)
 
@@ -1051,6 +1096,7 @@ class RefVal extends FeatureVal {
 
 
 export {
+  asData,
   dropPendingMarkWrappers,
   landPaths,
   landedAt,

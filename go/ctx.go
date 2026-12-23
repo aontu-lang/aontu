@@ -7,14 +7,13 @@ import (
 	"strings"
 )
 
-// Ctx carries unification state: the root Val (for path resolution,
-// once references are ported) and the collected error list.
 // A path a match result not taken holds, and the place it names (ruling 107).
 type untakenRef struct {
 	ref *RefVal
 	to  []string
 }
 
+// Ctx carries unification state: the root Val, for paths, and the collected errors.
 type Ctx struct {
 	root Val
 	src  string
@@ -23,8 +22,9 @@ type Ctx struct {
 	file      string
 	texts     map[string]string
 	err       []*NilVal
-	depth     int // unite recursion depth (cycle guard)
-	cc        int // current fixpoint pass (for late-resolving funcs)
+	depth     int            // unite recursion depth (cycle guard)
+	cc        int            // current fixpoint pass (for late-resolving funcs)
+	tooDeep   map[string]int // the least level at which a definition met with a value ran past the depth budget in this pass
 	trial     bool
 	matchRead bool
 	fixroot   Val
@@ -133,13 +133,19 @@ type trialState struct {
 	n      int
 	memo   map[string]bool
 	ranged int
+
+	// How often the depth was refused (cycles counts those it spares too), the last refusal, and each definition's.
+	spent   int
+	cycles  int
+	cycle   *NilVal
+	cycleOf map[string]*NilVal
 }
 
 // trialsOf makes the state on first use; a copy shares it only once it
 // exists, so every copy site asks for it before copying.
 func (c *Ctx) trialsOf() *trialState {
 	if nil == c.trials {
-		c.trials = &trialState{memo: map[string]bool{}}
+		c.trials = &trialState{memo: map[string]bool{}, cycleOf: map[string]*NilVal{}}
 	}
 	return c.trials
 }

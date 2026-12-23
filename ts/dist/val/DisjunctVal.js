@@ -37,7 +37,7 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
         const te = ctx.explain && (0, utility_1.explainOpen)(ctx, ctx.explain, 'Disjunct', this, peer);
         // An arm that isn't read yet is read, the peer held, before the disjunction meets the peer:
         // a default that reaches the arm stands as the arm it is whenever it settles (ruling 89).
-        if (!peer.isTop && this.peg.some(pends) && !this.readArms(peer, ctx)) {
+        if (!peer.isTop && this.peg.some(ConjunctVal_1.pends) && !this.readArms(peer, ctx)) {
             const held = this.place(new ConjunctVal_1.ConjunctVal({ peg: [this, peer] }, ctx));
             (0, utility_1.explainClose)(te, held);
             return held;
@@ -49,6 +49,13 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
             if (null != ranked && ranked.isNil) {
                 return ranked;
             }
+        }
+        // What a path or a call gives meets the whole choice: arm by arm, each default would stand alone.
+        const p = peer;
+        if (!p.done && (true === p.isRef || true === p.isVar || true === p.isFunc)) {
+            const out = peer.unify(this, ctx);
+            (0, utility_1.explainClose)(te, out);
+            return out;
         }
         let done = true;
         let oval = [];
@@ -193,7 +200,7 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
     readArms(peer, ctx) {
         const arms = [];
         for (const v of this.peg) {
-            if (!pends(v)) {
+            if (!(0, ConjunctVal_1.pends)(v)) {
                 arms.push(v);
                 continue;
             }
@@ -208,7 +215,7 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
         }
         this.peg = arms;
         this.prefsRanked = false;
-        return !arms.some(pends);
+        return !arms.some(ConjunctVal_1.pends);
     }
     rankPrefs(ctx) {
         const prefs = [];
@@ -336,9 +343,6 @@ function unranked(v, ctx) {
     return true === arm.isDisjunct ?
         arm.place(new DisjunctVal({ peg: arm.peg.map((a) => unranked(a, ctx)) }, ctx)) : arm;
 }
-function pends(v) {
-    return true !== v.done && (true === v.isRef || true === v.isFunc || true === v.isConjunct);
-}
 function unread(v, which) {
     const kids = true === v.isBag || true === v.isJunction || true === v.isFunc || true === v.isOp;
     return true === v.isRef ? undefined === which || which(v) :
@@ -382,7 +386,13 @@ function dedupArms(ctx, oval, ranked) {
         }
     }
 }
+// With such a default the two are held, and meet once it's made: arm by arm, each meet before that would multiply the arms.
 function meetRanked(ctx, a, b) {
+    if (true !== ctx.still && ((0, ConjunctVal_1.waitsDefault)(a) || (0, ConjunctVal_1.waitsDefault)(b))) {
+        const held = a.place(new ConjunctVal_1.ConjunctVal({ peg: [a, b] }, ctx));
+        held.waits = true;
+        return held;
+    }
     const arms = meetArms(ctx, a, b);
     return 0 === arms.length ? (0, err_1.makeNilErr)(ctx, 'empty', a, b) : armsVal(ctx, a, arms);
 }

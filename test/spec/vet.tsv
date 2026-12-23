@@ -1512,3 +1512,35 @@ vet-filter-condition-default-arm-unsettled	verdict	x: filter([{a: integer}], {a:
 # schema's error, as #1203 records.
 vet-a-match-in-a-template-reads-a-relative-path-at-its-instance	verdict	k: integer\nx: each(match($.k, 1, [1], []), match($.k, 1, (..k), 0))	{"k": 1}	{"verdict":"valid"}
 vet-a-match-in-a-template-waits-for-its-instances	verdict	k: integer\nx: each(match($.k, 1, [1], []), match($.k, 1, (..k), 0))	{}	{"verdict":"incomplete"}
+
+# A default written over a call that makes its value stands as what the call makes (#1184).
+vet-default-over-each-and-no-data	verdict	a: *each([1], {x: 1}) | list	{}	{"verdict":"valid"}
+vet-default-over-each-and-no-data-with-no-fill	verdict	a: *each([1], {x: 1}) | list	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-default-over-each-and-no-data-under-partial	verdict	a: *each([1], {x: 1}) | list	{}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-over-each-and-its-own-value	verdict	a: *each([1], {x: 1}) | list	{"a": [{"x": 1}]}	{"verdict":"valid"}
+vet-default-over-each-and-its-own-value-with-no-fill	verdict	a: *each([1], {x: 1}) | list	{"a": [{"x": 1}]}	{"verdict":"valid","opts":{"noFill":true}}
+vet-default-over-each-and-its-own-value-under-partial	verdict	a: *each([1], {x: 1}) | list	{"a": [{"x": 1}]}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-over-each-and-the-other-arm	verdict	a: *each([1], {x: 1}) | list	{"a": [5]}	{"verdict":"valid"}
+vet-default-over-each-and-the-other-arm-with-no-fill	verdict	a: *each([1], {x: 1}) | list	{"a": [5]}	{"verdict":"valid","opts":{"noFill":true}}
+vet-default-over-each-and-the-other-arm-under-partial	verdict	a: *each([1], {x: 1}) | list	{"a": [5]}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-over-each-and-neither-arm	verdict	a: *each([1], {x: 1}) | list	{"a": "s"}	{"verdict":"invalid"}
+vet-default-over-each-and-neither-arm-with-no-fill	verdict	a: *each([1], {x: 1}) | list	{"a": "s"}	{"verdict":"invalid","opts":{"noFill":true}}
+vet-default-over-each-and-neither-arm-under-partial	verdict	a: *each([1], {x: 1}) | list	{"a": "s"}	{"verdict":"invalid","opts":{"partial":true}}
+vet-default-over-each-alone-and-no-data	verdict	a: *each([1], {x: 1})	{}	{"verdict":"valid"}
+vet-default-over-each-alone-and-no-data-with-no-fill	verdict	a: *each([1], {x: 1})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-default-over-each-alone-and-no-data-under-partial	verdict	a: *each([1], {x: 1})	{}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-over-each-alone-and-its-own-value	verdict	a: *each([1], {x: 1})	{"a": [{"x": 1}]}	{"verdict":"valid"}
+vet-default-over-each-alone-and-its-own-value-with-no-fill	verdict	a: *each([1], {x: 1})	{"a": [{"x": 1}]}	{"verdict":"valid","opts":{"noFill":true}}
+vet-default-over-each-alone-and-its-own-value-under-partial	verdict	a: *each([1], {x: 1})	{"a": [{"x": 1}]}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-over-pack-and-its-own-value	verdict	a: *pack(["k"], {x: 1}) | map	{"a": {"k": {"x": 1}}}	{"verdict":"valid"}
+vet-default-over-pack-and-its-own-value-with-no-fill	verdict	a: *pack(["k"], {x: 1}) | map	{"a": {"k": {"x": 1}}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-default-over-pack-and-its-own-value-under-partial	verdict	a: *pack(["k"], {x: 1}) | map	{"a": {"k": {"x": 1}}}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-over-filter-and-its-own-value	verdict	t: hide([{x: 1}])\na: *filter($.t, {x: 1}) | list	{"a": [{"x": 1}]}	{"verdict":"valid"}
+vet-default-over-filter-and-its-own-value-with-no-fill	verdict	t: hide([{x: 1}])\na: *filter($.t, {x: 1}) | list	{"a": [{"x": 1}]}	{"verdict":"valid","opts":{"noFill":true}}
+vet-default-over-filter-and-its-own-value-under-partial	verdict	t: hide([{x: 1}])\na: *filter($.t, {x: 1}) | list	{"a": [{"x": 1}]}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-over-match-and-no-data	verdict	k: 1\na: *match($.k, 1, {x: 1}, {y: 2}) | map	{}	{"verdict":"valid"}
+vet-default-over-match-and-no-data-with-no-fill	verdict	k: 1\na: *match($.k, 1, {x: 1}, {y: 2}) | map	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-default-over-match-and-no-data-under-partial	verdict	k: 1\na: *match($.k, 1, {x: 1}, {y: 2}) | map	{}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-over-a-sealed-each-and-its-own-value	verdict	a: *(close() & each([1], {x: 1})) | list	{"a": [{"x": 1}]}	{"verdict":"valid"}
+vet-default-over-a-sealed-each-and-its-own-value-with-no-fill	verdict	a: *(close() & each([1], {x: 1})) | list	{"a": [{"x": 1}]}	{"verdict":"valid","opts":{"noFill":true}}
+vet-default-over-a-sealed-each-and-its-own-value-under-partial	verdict	a: *(close() & each([1], {x: 1})) | list	{"a": [{"x": 1}]}	{"verdict":"valid","opts":{"partial":true}}

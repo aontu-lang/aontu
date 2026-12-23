@@ -298,3 +298,43 @@ ref-name-copy-of-a-list-leaves-a-typed-element-out	gens	%T = [type(string), "k"]
 ref-name-copy-of-a-nested-list-leaves-a-hidden-element-out	gens	%T = {body: [hide("h"), "k"]}\nv: %T	{"v":{"body":["k"]}}
 ref-path-copy-of-a-list-leaves-a-hidden-element-out	gens	a: [hide("h"), "k"]\nv: $.a	{"a":["k"],"v":["k"]}
 ref-name-copy-of-a-map-shows-a-hidden-member	gens	%T = {a: hide("h"), b: 1}\nv: %T	{"v":{"a":"h","b":1}}
+
+# A call that is still to be made reads where its copy stands, at whatever depth the copy is.
+copy-same-depth-match	gens	T: {a: match(.k, 1, 2, 5, 6, 3), k: *5 | integer}\nx: $.T & {k: 1}	{"T":{"a":6,"k":5},"x":{"a":2,"k":1}}
+copy-same-depth-maybe	gens	T: {a: maybe(.k), k: *5 | integer}\nx: $.T & {k: 1}	{"T":{"a":5,"k":5},"x":{"a":1,"k":1}}
+copy-same-depth-each	gens	T: {a: each([..k], _), k: *5 | integer}\nx: $.T & {k: 1}	{"T":{"a":[5],"k":5},"x":{"a":[1],"k":1}}
+copy-same-depth-pack	gens	T: {a: pack({b: ..k}, _), k: *5 | integer}\nx: $.T & {k: 1}	{"T":{"a":{"b":5},"k":5},"x":{"a":{"b":1},"k":1}}
+copy-other-depth-pack	gens	T: {a: pack({b: ..k}, _), k: *5 | integer}\nx: {y: $.T & {k: 1}}	{"T":{"a":{"b":5},"k":5},"x":{"y":{"a":{"b":1},"k":1}}}
+copy-same-depth-two	gens	T: {a: match(.k, 1, "one", 2, "two", "many"), k: *5 | integer}\nx: $.T & {k: 1}\ny: $.T & {k: 2}	{"T":{"a":"many","k":5},"x":{"a":"one","k":1},"y":{"a":"two","k":2}}
+
+# A type whose member needs what only a use gives it is read once nothing else is left to do.
+type-waits-for-its-use-op	gens	T: type({a: .k + 1, k: integer})\nx: $.T & {k: 1}	{"x":{"a":2,"k":1}}
+type-waits-for-its-use-call	gens	T: type({a: lower("A" + .k), k: string})\nx: $.T & {k: "B"}	{"x":{"a":"ab","k":"B"}}
+type-waits-for-its-use-fold	gens	T: type({a: join(["b", "" + ..k], "-"), k: string})\nx: $.T & {k: "c"}	{"x":{"a":"b-c","k":"c"}}
+type-waits-for-its-use-match	gens	T: type({a: match(.k, 1, 2, 3), k: integer})\nx: $.T & {k: 1}	{"x":{"a":2,"k":1}}
+type-waits-for-its-use-twice	gens	T: type({a: .k + 1, k: integer})\nx: $.T & {k: 1}\ny: {z: $.T & {k: 4}}	{"x":{"a":2,"k":1},"y":{"z":{"a":5,"k":4}}}
+type-waits-for-its-use-closed	errc	T: type({a: .k + 1, k: integer})\nx: $.T & {k: 1, b: 2}	closed
+type-waits-for-its-use-unmet	errc	T: type({a: .k + 1, k: integer})\nx: $.T	mapval_required
+hide-waits-for-its-use	gens	T: {b: hide({a: join(["b", "" + ..k], "-"), k: *5 | integer})}\nx: $.T.b & {k: 1}\ny: $.T.b & {k: 2}	{"T":{},"x":{"a":"b-1","k":1},"y":{"a":"b-2","k":2}}
+
+# A copy taken after a match() or a generator is made makes it again where the copy stands.
+late-copy-match	gens	T: {a: match(.n, 1, "hit", "miss"), n: *5 | integer}\nx: each([1], $.T)\nx: [{n: 1}]	{"T":{"a":"miss","n":5},"x":[{"a":"hit","n":1}]}
+late-copy-match-chosen	gens	T: {a: match(.n, 1, "hit", "miss"), n: *5 | integer}\nx: match(1, 1, $.T, 2) & {n: 1}	{"T":{"a":"miss","n":5},"x":{"a":"hit","n":1}}
+late-copy-match-packed	gens	T: {a: match(.n, 1, "hit", "miss"), n: *5 | integer}\nx: pack(["p"], $.T)\nx: {p: {n: 1}}	{"T":{"a":"miss","n":5},"x":{"p":{"a":"hit","n":1}}}
+late-copy-filter	gens	T: {a: filter([1, 5, 6], ..n), n: *5 | integer}\nx: each([1], $.T)\nx: [{n: 1}]	{"T":{"a":[1,5,6],"n":5},"x":[{"a":[1],"n":1}]}
+late-copy-filter-map	gens	T: {a: filter({p: 1, q: 5}, ..n), n: *5 | integer}\nx: match(1, 1, $.T, 2) & {n: 1}	{"T":{"a":{"p":1,"q":5},"n":5},"x":{"a":{"p":1},"n":1}}
+late-copy-filter-in-each	gens	T: {a: each(filter([1, 5], ..n), _), n: *5 | integer}\nx: match(1, 1, $.T, 2) & {n: 1}	{"T":{"a":[1,5],"n":5},"x":{"a":[1],"n":1}}
+
+# What a call reads by a path is data, and stays as it is read there in every copy of the call.
+late-copy-sum-of-a-path	gens	a: {k: 1, l: [..k]}\nb: {s: sum($.a.l), k: 5}\nc: {d: match(1, 1, $.b, 2)}	{"a":{"k":1,"l":[1]},"b":{"k":5,"s":1},"c":{"d":{"k":5,"s":1}}}
+late-copy-each-of-a-path	gens	a: {k: 1, l: [..k]}\nb: {s: each($.a.l, _), k: 5}\nc: {d: match(1, 1, $.b, 2)}	{"a":{"k":1,"l":[1]},"b":{"k":5,"s":[1]},"c":{"d":{"k":5,"s":[1]}}}
+late-copy-filter-of-a-path	gens	a: {k: 1, l: [..k]}\nb: {s: filter($.a.l, 1), k: 5}\nc: {d: match(1, 1, $.b, 2)}	{"a":{"k":1,"l":[1]},"b":{"k":5,"s":[1]},"c":{"d":{"k":5,"s":[1]}}}
+late-copy-match-on-a-path	gens	a: {k: 1, l: [..k]}\nb: {s: match($.a.l, [1], "one", "other"), k: 5}\nc: {d: match(1, 1, $.b, 2)}	{"a":{"k":1,"l":[1]},"b":{"k":5,"s":"one"},"c":{"d":{"k":5,"s":"one"}}}
+late-copy-totals	gens	prices: {items: [{net: 10, gross: .net + 2}, {net: 20, gross: .net + 4}]}\ntotals: {gross: sum(pick($.prices.items, gross))}\nreport: each([1], {t: $.totals})	{"prices":{"items":[{"gross":12,"net":10},{"gross":24,"net":20}]},"report":[{"t":{"gross":36}}],"totals":{"gross":36}}
+late-copy-join-of-a-path	gens	u: {base: "h", urls: ["a" + ..base]}\nv: {j: join($.u.urls, ",")}\nw: pack(["p"], $.v)	{"u":{"base":"h","urls":["ah"]},"v":{"j":"ah"},"w":{"p":{"j":"ah"}}}
+late-copy-pick-of-a-path	gens	a: {k: 1, l: [{n: ...k}]}\nb: {s: pick($.a.l, n), k: 5}\nc: {d: match(1, 1, $.b, 2)}	{"a":{"k":1,"l":[{"n":1}]},"b":{"k":5,"s":[1]},"c":{"d":{"k":5,"s":[1]}}}
+late-copy-sort-of-a-path	gens	a: {k: 1, l: [{n: ...k}]}\nb: {s: sort($.a.l, n), k: 5}\nc: {d: match(1, 1, $.b, 2)}	{"a":{"k":1,"l":[{"n":1}]},"b":{"k":5,"s":[{"n":1}]},"c":{"d":{"k":5,"s":[{"n":1}]}}}
+late-copy-nested-folds-of-a-path	gens	a: {k: 1, l: [{n: ...k}]}\nb: {s: sum(pick($.a.l, n)), k: 5}\nc: {d: match(1, 1, $.b, 2)}	{"a":{"k":1,"l":[{"n":1}]},"b":{"k":5,"s":1},"c":{"d":{"k":5,"s":1}}}
+copy-each-of-a-path	gens	a: {w: {m: {z: ...x}}, x: 1}\nb: each([$.a.w.m], _)\nout: {v: $.b, x: 9}	{"a":{"w":{"m":{"z":1}},"x":1},"b":[{"z":1}],"out":{"v":[{"z":1}],"x":9}}
+copy-filter-of-a-path	gens	a: {w: {m: {z: ...x}}, x: 1}\nb: filter([$.a.w.m], {z: 1})\nout: {v: $.b, x: 9}	{"a":{"w":{"m":{"z":1}},"x":1},"b":[{"z":1}],"out":{"v":[{"z":1}],"x":9}}
+copy-pack-of-a-path	gens	a: {w: {m: {z: ...x}}, x: 1}\nb: pack([$.a.w.m], _, "k")\nout: {v: $.b, x: 9}	{"a":{"w":{"m":{"z":1}},"x":1},"b":{"k":{"z":1}},"out":{"v":{"k":{"z":1}},"x":9}}

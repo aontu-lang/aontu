@@ -6,7 +6,7 @@
 
 const Fs = require('node:fs')
 const Path = require('node:path')
-const { spawn } = require('node:child_process')
+const { execFileSync, spawn } = require('node:child_process')
 
 const { doc, data, jsonData, lang, Unsupported, PRELUDE } = require('./defterm.cjs')
 
@@ -118,10 +118,22 @@ function dataOf(text) {
   return null == v ? '.map []' : data(v)
 }
 
+// `lake env lean` would leave its `lean` running once the limit had ended `lake`.
+let leanEnv
+function proverEnv() {
+  if (undefined === leanEnv) {
+    leanEnv = { ...process.env, PATH: `${process.env.HOME}/lean-dl/lean-4.24.1-linux/bin:${process.env.PATH}` }
+    for (const line of execFileSync('lake', ['env'], { cwd: LEAN_DIR, env: leanEnv, encoding: 'utf8' }).trim().split('\n')) {
+      const at = line.indexOf('=')
+      leanEnv[line.slice(0, at)] = line.slice(at + 1)
+    }
+  }
+  return leanEnv
+}
+
 function runLean(file) {
   return new Promise((resolve) => {
-    const env = { ...process.env, PATH: `${process.env.HOME}/lean-dl/lean-4.24.1-linux/bin:${process.env.PATH}` }
-    const p = spawn('lake', ['env', 'lean', file], { cwd: LEAN_DIR, env })
+    const p = spawn('lean', [file], { cwd: LEAN_DIR, env: proverEnv() })
     let out = ''
     p.stdout.on('data', (b) => (out += b))
     p.stderr.on('data', (b) => (out += b))

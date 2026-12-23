@@ -3,6 +3,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ConjunctVal = exports.bareDirective = void 0;
 exports.norm = norm;
+exports.pends = pends;
+exports.waitsDefault = waitsDefault;
 exports.sealsMade = sealsMade;
 exports.holdsRef = holdsRef;
 exports.placeTerms = placeTerms;
@@ -232,11 +234,11 @@ function sealsMade(ctx, child) {
 }
 // A bare directive still to fold, or a bag one sealed.
 const sealish = (t) => true === t.isSeal || bareDirective(t) || true === t.dirSealed;
-function holdsRef(v) {
+function holdsRef(v, relative = false) {
     let found = false;
     const seen = new Set();
     const visit = (t) => {
-        found = found || true === t.isRef;
+        found = found || (true === t.isRef && !(relative && t.absolute));
         // A default's value is its peg, which the walk reads as a key table.
         if (!found && true === t.peg?.isVal) {
             (0, walk_1.walkVals)(t.peg, visit, seen);
@@ -275,6 +277,14 @@ function placeTerms(t) {
 // Normalize Conjunct:
 // - flatten child conjuncts
 // - consistent sorting of terms
+function pends(v) {
+    return true !== v.done && (true === v.isRef || true === v.isFunc || true === v.isConjunct);
+}
+// A default whose value is a call still to be made.
+function waitsDefault(v) {
+    return true === v.isPref ? (true === v.peg.isPref ? waitsDefault(v.peg) : pends(v.peg)) :
+        true === v.isDisjunct && v.peg.some(waitsDefault);
+}
 function norm(terms, carried, lift) {
     let expand = [];
     for (const t of terms) {
@@ -302,12 +312,12 @@ function norm(terms, carried, lift) {
     if (!sorted) {
         expand.sort((a, b) => a.cjo - b.cjo);
     }
-    // A repeated waiting match adds nothing, nor a residual met again.
+    // A repeated waiting match or default adds nothing, nor a residual met again.
     const seen = new Set();
     return expand.filter((t) => {
         const key = true === t.isRecurse ?
             '\u0000' + t.target.join('\u0000') :
-            true === t.isMatchFunc && true !== t.done ? t.canon : undefined;
+            (true === t.isMatchFunc && true !== t.done) || (waitsDefault(t) && !(0, rider_1.rides)(t)) ? t.canon : undefined;
         return undefined === key || seen.size !== seen.add(key).size;
     });
 }
@@ -340,5 +350,5 @@ function unmarkedTemplate(cj, ctx) {
 function templateCopy(cj, ctx) {
     const t = unmarkedTemplate(cj, ctx);
     return t.clone(ctx, { path: t.path });
-} /* node:coverage ignore next 12 */
+} /* node:coverage ignore next 14 */
 //# sourceMappingURL=ConjunctVal.js.map

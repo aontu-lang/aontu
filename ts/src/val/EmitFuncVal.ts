@@ -386,6 +386,8 @@ class EmitFuncVal extends FuncBaseVal {
   // and pieces emitted from the half-merged bag would be missing.
   staged = true
 
+  chooses = true
+
   constructor(
     spec: ValSpec,
     ctx?: AontuContext

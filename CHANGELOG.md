@@ -8,6 +8,181 @@ each change affects.
 
 ## Unreleased
 
+### A mark in a pattern, or on what a call reads, hides nothing from the call
+
+**Breaking.** In both engines, which now answer these as the definition
+does. A pattern of `match`, the condition of `filter`, and a schema of
+`must`, `when`, `nof`, `contains` or `rest` asks what a value holds, so a
+`type()` or `hide()` in one leaves nothing out, and a marked element of a
+list is no element there. `match` reads its scrutinee without a mark of
+the scrutinee's own.
+
+| Document | Before | Now |
+|---|---|---|
+| `x: match({a: 1}, {a: 1, b: type(integer)}, "all", "more")` | `"all"` | `"more"` |
+| `x: match({a: 1}, meta({a: type(1)}, {d: 1}), "all", "more")` | `"more"` | `"all"` |
+| `x: match([1], [1, hide(2)], "all", "more")` | `"more"` | `"all"` |
+| `x: match(type({a: 1}), *{a: 1}, "all", "more")` | `"more"` | `"all"` |
+| `x: match(hide([1]), *[2] \| "b", "all", "more")` | `"all"` | `"more"` |
+| `y: [hide(1), 2]`, `x: match($.y, [1, 2], "all", "more")` | `"all"` | `"more"` |
+| `x: filter({p: {a: 1}}, meta(type({a: 1}), {d: 1}))` | `{}` | `{"p":{"a":1}}` |
+| `x: filter({p: {a: 1}}, {a: type(1)})` | `{"p":{"a":1}}` | `{}` |
+| `x: {b: 1} & must({a: type(1)}, "m")` | `{"b":1}` | `must` |
+
+A mark stays where it is written, too. One on a call's argument, or on a
+value that meets the call, went to the call before the call was made, and
+a marked call is never made:
+
+| Document | Before | Now |
+|---|---|---|
+| `x: upper(hide(string) & match(1, 1, "a", "b"))`, `y: $.x` | `{"y":"A"}` | `{"x":"A","y":"A"}` |
+| `d: [1]`, `x: hide(list)`, `x: open(each($.d, _))`, `y: $.x` | `list` | `{"d":[1],"y":[1]}` |
+
+Five more had gone wrong on `main` alone, and answer as 0.76.3 does: a
+template that holds a `maybe()` ran out of passes; two defaults of one
+rank whose value is itself a choice clashed; a `match` lost the hidden
+members of a scrutinee read through a path or a name; a `match` that
+reads the map it stands in waited for ever against a bound, as in
+`x: {c: match($.x, min(1), 3, true), a: 2}`; and a choice that a path, a
+name or a call gives met a template's choice arm by arm, so
+`x: {&: *3 | "b", b: $.d}` with `d: *2 | 3` was `pref_rank_clash`.
+
+Rows: `match-pattern-*`, `match-hidden-*`, `match-typed-*` and
+`match-scrutinee-*` of `test/spec/gen-match.tsv`, `filter-condition-*`
+and `filter-member-*` of `test/spec/gen-filter.tsv`, `marked-meet-*` and
+`marked-argument-*` of `test/spec/marks.tsv`, `pref-twin-*` of
+`test/spec/pref.tsv`, `template-maybe-*` of `test/spec/maybe.tsv`,
+`match-own-*` of `test/spec/gen-match.tsv`, `spread-pref-path-*` and its
+kin of `test/spec/spread-pref.tsv`, and rows of the five checks in their
+own files.
+
+### A default over a call is what the call makes
+
+#1184, in both engines, which now answer these as the definition does. A
+default over a call that waits for the settled document, such as `each`,
+`pack`, `filter`, `match`, `join` or an aggregate, was never read, so the
+place was `incomplete` under `aontu vet` whatever the data gave, and
+evaluation failed. So did a default beside a `maybe()` that is absent.
+
+| Document | Before | Now |
+|---|---|---|
+| `x: *sum([1, 2]) \| number` | `no_gen` | `{"x":3}` |
+| `a: *each([1], {x: 1}) \| list` | `no_gen` | `{"a":[{"x":1}]}` |
+| `y: sum([1, 2])`, `x: *$.y \| "b"` | `no_gen` | `{"x":3,"y":3}` |
+| `x: {&: {n: *sum([..a, 1]) \| number}, p: {a: 1}}` | `mapval_spread_required` | `{"x":{"p":{"a":1,"n":2}}}` |
+| `c: 5`, `b: *maybe($.c) \| 2` | `no_gen` | `{"b":5,"c":5}` |
+| `b: *maybe($.gone) \| *1` | `conjunct` | `{"b":1}` |
+| `x: {&: {k: *1 \| 2}}`, `x: {a: {k: maybe($.gone)}}` | `empty` | `{"x":{"a":{"k":1}}}` |
+| `x: *sum([1]) \| number`, `x: *1 \| number` | `conjunct` | `{"x":1}` |
+| `x: *maybe($.gone) \| string`, `x: *"a" \| string` | `conjunct` | `{"x":"a"}` |
+
+Such a default meets another choice once its call is made. Until then the
+two are held, and a choice repeated is held once: each meet had
+multiplied the arms, so three templates with a default over a call, read
+through a path, never ended.
+
+A template that is itself such a call was never made for a member
+written as a kind, with or without a default:
+
+| Document | Before | Now |
+|---|---|---|
+| `d: [1]`, `x: {&: sum($.d)}`, `x: {b: number}` | `mapval_no_gen` | `{"d":[1],"x":{"b":1}}` |
+| `d: "a"`, `x: {&: maybe($.d)}`, `x: {b: string}` | `mapval_no_gen` | `{"d":"a","x":{"b":"a"}}` |
+
+Rows: `vet-default-over-*` of `test/spec/vet.tsv`, `pref-over-*`,
+`pref-waiting-*` and `pref-absent-*` of `test/spec/pref.tsv`,
+`spread-required-by-*` of `test/spec/spread-required.tsv`, and
+`maybe-absent-*`, `maybe-present-*` and `template-default-*` of
+`test/spec/maybe.tsv`.
+
+### `move()` moves what a path names, and nothing that a call reads
+
+**Breaking.** In both engines, which now answer these as the definition
+does. `move()` hid every value its argument read, so what a call or a map
+inside the argument only read was lost from the output, and so was a map
+written in place under `close()`.
+
+| Document | Before | Now |
+|---|---|---|
+| `y: "b"`, `x: move(upper($.y))` | `{"x":"B"}` | `{"x":"B","y":"b"}` |
+| `y: 1`, `x: move($.y + 1)` | `{"x":2}` | `{"x":2,"y":1}` |
+| `x: move(close({a: 1}))` | `{}` | `{"x":{"a":1}}` |
+| `y: {a: 1}`, `x: move(close({b: $.y}))` | `{}` | `{"x":{"b":{"a":1}},"y":{"a":1}}` |
+
+A path under `meta()`, `deprecate()`, `type()`, `hide()`, `close()` or
+`open()` is moved as before. Rows: `move-through-*` and `move-of-*` of
+`test/spec/func.tsv`.
+
+### A call in a marked map is made where the map is read
+
+In both engines, which now answer these as the definition does. A map
+that is hidden or a type prints nothing, so the calls in it are left
+unmade there, and what reads the map makes them. A path to such a call
+was refused where another statement had marked the map and the call stood
+inside another call or a mark of its own, and `move()` of a map that
+waits for a call lost the value and said nothing:
+
+| Document | Before | Now |
+|---|---|---|
+| `d: [1]`, `x: type({})`, `x: {b: close(each($.d, _))}`, `y: $.x.b` | `mapval_no_gen` | `{"d":[1],"y":[1]}` |
+| `d: 1`, `x: type(any)`, `x: upper(match($.d, 1, "k", "j"))`, `y: $.x` | `scalar_value` | `{"d":1,"y":"K"}` |
+| `d: [4]`, `T: hide({b: sum($.d)})`, `x: move($.T)` | `{"d":[4]}` | `{"d":[4],"x":{"b":4}}` |
+| `d: [4]`, `T: type({b: sum($.d)})`, `x: move($.T) & {c: 1}` | `{"d":[4]}` | `closed` |
+
+Rows: `marked-map-*`, `marked-list-*` and `marked-value-*` of
+`test/spec/marks.tsv`, and `move-hidden-*`, `move-type-*` and
+`move-two-marks-*` of `test/spec/func.tsv`.
+
+### A copy makes the calls it holds where it stands
+
+**Breaking.** In both engines, which now answer these as the definition
+does. A copy reads each relative path again where the copy stands, and a
+call over such a path is made again there. A copy at its target's own
+depth left a call that still waited reading at the target, a copy taken
+once `match` or `filter` was made kept what it had made there, and a type
+whose member needs what only a use gives it was refused at every use, or
+had the member made from the kind alone.
+
+| Document | Before | Now |
+|---|---|---|
+| `T: {a: maybe(.k), k: *5 \| integer}`, `x: $.T & {k: 1}` | `x.a` is 5 | `x.a` is 1 |
+| `T: {a: each([..k], _), k: *5 \| integer}`, `x: $.T & {k: 1}` | `x.a` is `[5]` | `x.a` is `[1]` |
+| `T: {a: match(.k, 1, 2, 5, 6, 3), k: *5 \| integer}`, `x: $.T & {k: 1}` | `x.a` is 6 | `x.a` is 2 |
+| `T: {a: match(.n, 1, "hit", "miss"), n: *5 \| integer}`, `x: each([1], $.T)`, `x: [{n: 1}]` | `x.0.a` is `"miss"` | `x.0.a` is `"hit"` |
+| `T: {a: filter([1, 5, 6], ..n), n: *5 \| integer}`, `x: each([1], $.T)`, `x: [{n: 1}]` | `x.0.a` is `[1,6]` | `x.0.a` is `[1]` |
+| `T: type({a: filter([1, 5, 6], ..n), n: integer})`, `x: $.T & {n: 1}` | `x.a` is `[1,5,6]` | `x.a` is `[1]` |
+| `T: type({a: match(.k, 1, 2, 3), k: integer})`, `x: $.T & {k: 1}` | `x.a` is 3 | `x.a` is 2 |
+| `T: type({a: .k + 1, k: integer})`, `x: $.T & {k: 1}` | `mapval_no_gen` | `{"x":{"a":2,"k":1}}` |
+
+Two more had gone wrong on `main` alone, and answer as 0.76.3 does. What
+a call reads by a path is data, and a copy of the call keeps it as it is
+read there: with `a: {k: 1, l: [..k]}` and `b: {s: sum($.a.l), k: 5}`, a
+copy of `$.b` that another call makes had 5 for `s`, and has 1. In
+TypeScript, a fold over a template and a `maybe()` waited for ever, as in
+`x: sum({&: min(0), a: maybe($.d)})`.
+
+Rows: `copy-same-depth-*`, `type-waits-for-its-use-*` and `late-copy-*`
+of `test/spec/ref.tsv`, `filter-condition-in-a-type*` of
+`test/spec/gen-filter.tsv`, and `*-over-a-maybe*` of `test/spec/agg.tsv`.
+
+### A document that reads its own place is refused at once
+
+In both engines. A map whose template or member reads the map holds
+itself again at every level, and the depth budget ends that. Each level
+tried more than one meet, and each of those ran to the budget, so
+`x: {&: 3, a: $.x, c: $.x}` and `y: {&: *{a: 1}, c: $.y}` never ended,
+and `x: each({c: pack({&: {c: 1}, c: $.x}, _)}, _)` ended Go's process
+with a stack overflow. A meet refused as a cycle is not tried again, and
+each of these is refused in under a second. A choice whose other arm
+stands keeps it: `x: {&: {c: 1}, a: *$.x | {d: 2}}` is
+`{"x":{"a":{"c":1,"d":2}}}`, where it was `disjunct_no_gen`.
+
+Go no longer spends minutes on calls nested in each other's data, nor on
+a check whose argument reads the place of the check. A choice drops an
+arm that runs past the budget and tries the next as deep, so a document
+is refused once 100 meets have been refused for depth. Rows:
+`budget-depth-self-read-*` and its neighbours of `test/spec/budget.tsv`.
+
 ### `copy()` copies what a call makes, and lifts seals and marks inside a choice
 
 In both engines, which now answer these as the definition does.
@@ -2330,7 +2505,7 @@ open and the maintainer has since ruled sealed (#1182); a `match`
 reading its own place inside `close(v)`, beside a validator, or
 through a path's copy, where the definition and the engines part
 (#1183); a default that is a generator call, which neither engine
-resolves (#1184); a `pack` reading its own place (#1185); and
+resolved then (#1184); a `pack` reading its own place (#1185); and
 #1128's other items, a member that arrives by a path beneath the
 sealed place, a call whose value is a choice, and `copy(open(v))`.
 

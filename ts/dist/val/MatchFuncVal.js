@@ -81,6 +81,7 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
         super(spec, ctx);
         this.isMatchFunc = true;
         this.staged = true;
+        this.chooses = true;
     }
     funcname() {
         return 'match';
@@ -94,7 +95,7 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
     hasDefault() {
         return 0 === this.peg.length % 2;
     }
-    // What the match chooses by, its scrutinee and each pattern.
+    // The scrutinee and each pattern.
     choice() {
         return this.peg.filter((_, i) => 0 === i || (1 === i % 2 && !this.defaultAt(i)));
     }

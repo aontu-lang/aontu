@@ -294,6 +294,7 @@ class EmitFuncVal extends FuncBaseVal_1.FuncBaseVal {
         // conjunct, an include or a spread can still merge nodes into it,
         // and pieces emitted from the half-merged bag would be missing.
         this.staged = true;
+        this.chooses = true;
     }
     funcname() {
         return 'emit';

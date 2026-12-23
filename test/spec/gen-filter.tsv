@@ -160,3 +160,10 @@ filter-member-holding-a-default-element	gens	x: filter([[*1 | 2], [1]], [1])	{"x
 filter-member-holding-a-default-below	gens	x: filter({p: {a: {b: *1 | 2}}, q: {a: {b: 1}}}, {a: {b: 1}})	{"x":{"q":{"a":{"b":1}}}}
 filter-member-holding-a-default-beside-the-condition	gens	x: filter({p: {a: 1, b: *2 | 3}, q: {a: 1}}, {a: 1})	{"x":{"p":{"a":1,"b":2},"q":{"a":1}}}
 filter-member-a-default-type-condition	gens	x: filter({p: {a: *1 | 2}, q: {a: 2}}, type({a: 1}))	{"x":{}}
+
+# A condition is read once the place its path names is made, a type's copy among them.
+filter-condition-in-a-type	gens	T: type({a: filter([1, 5, 6], ..n), n: *5 | integer})\nx: $.T & {n: 1}	{"x":{"a":[1],"n":1}}
+filter-condition-in-a-type-kind	gens	T: type({a: filter([1, 5, 6], ..n), n: integer})\nx: $.T & {n: 1}	{"x":{"a":[1],"n":1}}
+filter-condition-in-a-type-map	gens	T: type({a: filter({p: 1, q: 5}, ..k), k: *5 | integer})\nx: $.T & {k: 1}	{"x":{"a":{"p":1},"k":1}}
+filter-condition-in-a-type-made	gens	T: type({a: each(filter([1, 5], ..n), _), n: *5 | integer})\nx: $.T & {n: 1}	{"x":{"a":[1],"n":1}}
+filter-condition-beside-a-path	gens	x: {a: filter([1, 5, 6], ..n)} & $.y\ny: {n: 1}	{"x":{"a":[1],"n":1},"y":{"n":1}}

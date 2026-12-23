@@ -193,6 +193,26 @@ var generatorFuncs = map[string]bool{
 	"emit": true,
 }
 
+// What a generator chooses by, which the value it makes doesn't tell: a copy knows it by the call alone (ruling 26).
+func chosenBy(f *FuncVal, args []Val) []Val {
+	switch f.name {
+	case "filter":
+		return args
+	case "pack":
+		return append(args[:1:1], args[min(2, len(args)):]...)
+	case "match":
+		by := []Val{}
+		for _, i := range stagedArgIdx(f) {
+			by = append(by, args[i])
+		}
+		return by
+	}
+	if generatorFuncs[f.name] {
+		return args[:1]
+	}
+	return args
+}
+
 var funcArity = deriveArity()
 
 func deriveArity() map[string][2]int {
@@ -638,14 +658,14 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 					out.setSrctext(f.srctext())
 				}
 			}
-			if driven {
-				out = rereadCall(out, newpeg, peer, func() Val {
+			if driven || generatorFuncs[f.name] {
+				out = rereadCall(out, chosenBy(f, newpeg), peer, func() Val {
 					nf := newFunc(f.name, newpeg)
 					nf.declared, nf.keyed, nf.mtype, nf.mhide = f.declared, f.keyed, f.mtype, f.mhide
 					nf.arrives, nf.copyMade = f.arrives, f.copyMade
 					nf.path, nf.site = cp(f.path), f.site
 					return nf
-				}, wrapperFuncs[f.name])
+				}, f.name)
 			}
 		}
 	} else if isTop(peer) {

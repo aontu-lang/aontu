@@ -62,17 +62,30 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
             return peer.unify(this, ctx);
         }
         const concrete = true === p.isMap || true === p.isList || true === p.isScalar ||
-            true === p.isScalarKind || true === p.isMapKind || true === p.isListKind;
+            true === p.isScalarKind || true === p.isMapKind || true === p.isListKind ||
+            (true === p.isConstraint && null != p.domain && null == p.pending);
         // Its own expansion's copy is not data: decision 7 of sketch/DEFINITION.0.md section 7.
         const key = this.target.join('\u0000');
         if (concrete && key === p.copied) {
             return this;
         }
-        // CONCRETE STRUCTURE, or a kind, which picks the body's branch as
-        // structure does: expand one level against it.
+        // CONCRETE STRUCTURE, or a kind or a scalar's bound, which pick the
+        // body's branch as structure does: expand one level against it.
         if (concrete) {
             if (ctx.budget.depth <= this.xc) {
                 return (0, err_1.makeNilErr)(ctx, 'recursion_budget', this, peer, 'recurse', { target: this.targetSpelling });
+            }
+            // A definition this evaluation has refused as a cycle is not unfolded again, nor, in one pass, one that ran
+            // past the depth budget with the same value: where a level is tried twice, each would double the work.
+            const refused = ctx._depth.of.get(key);
+            if (undefined !== refused) {
+                if (ctx.err.includes(refused)) {
+                    return refused;
+                }
+                if ((ctx.tooDeep.get(key + '\u0000' + peer.canon) ?? Infinity) <= this.xc) {
+                    ctx._depth.cycles++;
+                    return (0, err_1.makeNilErr)(ctx, 'unify_cycle', this, peer);
+                }
             }
             const body = this.body(ctx);
             if (undefined === body) {
@@ -94,7 +107,13 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
                 return v;
             });
             bumpRecurse(level, this.xc + 1);
-            return (0, unify_1.unite)(ctx, level, peer, 'recurse-expand');
+            const cycles = ctx._depth.cycles;
+            const out = (0, unify_1.unite)(ctx, level, peer, 'recurse-expand');
+            if (cycles !== ctx._depth.cycles) {
+                ctx.tooDeep.set(key + '\u0000' + peer.canon, this.xc);
+                ctx._depth.of.set(key, ctx._depth.cycle);
+            }
+            return out;
         }
         // Anything else waits beside the residual, and beside a settled
         // peer the meet is settled until data arrives.

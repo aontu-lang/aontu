@@ -15,6 +15,7 @@ class EachFuncVal extends FuncBaseVal_1.FuncBaseVal {
         // THE STAGING RULE, for the reason given in PackFuncVal: the data
         // is not settled merely by being `done` once.
         this.staged = true;
+        this.chooses = true;
     }
     funcname() {
         return 'each';

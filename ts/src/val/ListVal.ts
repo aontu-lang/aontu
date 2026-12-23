@@ -131,6 +131,10 @@ class ListVal extends BagVal {
       return peer.unify(this, ctx)
     }
 
+    if (true === ctx._trialMode && (true === peer.isMap || true === peer.isScalar || true === (peer as any).isScalarKind)) {
+      return makeNilErr(ctx, 'list', this, peer)
+    }
+
     if (true === ctx._trialMode && true === (peer as any).isList
       && null == this.spread.cj && null == (peer as any).spread.cj) {
       const mineNow = standing(this, this.peg)
@@ -333,8 +337,6 @@ class ListVal extends BagVal {
               ; (oval as any)._spr = spreadId(spread_cj)
             }
           }
-
-          propagateMarks(this, oval)
 
           done = (done && DONE === oval.dc)
         }

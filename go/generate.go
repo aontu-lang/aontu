@@ -90,7 +90,7 @@ func readKey(ctx *Ctx, k, m Val, slot []string) Val {
 	kctx.settle, kctx.still = false, false
 	last := ""
 	for cc := 0; DONE != out.Dc() && cc < maxcc; cc++ {
-		kctx.cc = cc
+		kctx.cc, kctx.tooDeep = cc, map[string]int{}
 		kctx.slot = slot
 		out = unite(&kctx, out, top())
 		now := out.Canon()
@@ -257,11 +257,14 @@ func sameMembers(a, b Val, ctx *Ctx, admit bool) bool {
 var makers = map[string]bool{"pack": true, "each": true, "apply": true, "match": true, "emit": true}
 
 func making(v Val) bool {
+	if _, ok := v.(*RefVal); ok {
+		return true
+	}
 	f, ok := v.(*FuncVal)
 	return ok && DONE != f.dc && makers[f.name]
 }
 
-// A member a generator is still making is not yet where a path reads it; its input is.
+// A member a generator or a path is still to make is not yet where a path reads it; a generator's input is.
 func unmade(ctx *Ctx, path []string) bool {
 	for i := range path {
 		if slices.Contains(ctx.feeds, fmt.Sprintf("%q", path[:i])) {
@@ -741,6 +744,7 @@ func stagedDriveAt(ctx *Ctx, f *FuncVal, base []string, idx []int, seen bool) bo
 	for _, i := range idx {
 		if f.peg[i].Dc() != DONE {
 			ctx.slot = base
+			f.peg[i].setDriven(-1, nil)
 			driven := unite(ctx, f.peg[i], top())
 			if driven != f.peg[i] {
 				if nil == f.writtenArgs {

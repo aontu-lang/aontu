@@ -18,8 +18,8 @@ const members_1 = require("./members");
 const RecurseVal_1 = require("./RecurseVal");
 const ConjunctVal_1 = require("./ConjunctVal");
 const MAKERS = new Set(['pack', 'each', 'apply', 'match', 'emit']);
-const making = (v) => true === v?.isFunc && !v.done && MAKERS.has(v.funcname());
-// A member a generator is still making is not yet where a path reads it; its input is.
+const making = (v) => true === v?.isRef || (true === v?.isFunc && !v.done && MAKERS.has(v.funcname()));
+// A member a generator or a path is still to make is not yet where a path reads it; a generator's input is.
 function unmade(ctx, path) {
     const feeds = ctx.feeds ?? [];
     for (let i = 0; i < path.length; i++) {
@@ -39,12 +39,16 @@ class FilterFuncVal extends FuncBaseVal_1.FuncBaseVal {
         // THE STAGING RULE (G8 phase 0). A subset of a bag that is still
         // being merged into is a subset of the wrong bag.
         this.staged = true;
+        this.chooses = true;
     }
     funcname() {
         return 'filter';
     }
     prepare(_ctx, _args) {
         return null;
+    }
+    choice() {
+        return this.peg;
     }
     unify(peer, ctx) {
         if (!this.stagedReady(ctx, 1) || ((0, ConjunctVal_1.holdsRef)(this.peg[1]) && unmade(ctx, this.path))) {

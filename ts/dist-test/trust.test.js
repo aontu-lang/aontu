@@ -501,6 +501,13 @@ function firstCode(fn) {
         ctx._depth.n = 3;
         Assert.equal((0, unify_1.withDepth)(ctx, (0, top_1.top)(), (0, top_1.top)(), () => (0, top_1.top)()).why, 'unify_cycle');
     });
+    // Mirrors TestTrustADocumentThatKeepsRunningPastItsDepthEnds in go/trust_test.go.
+    (0, node_test_1.test)('a-document-that-keeps-running-past-its-depth-ends', () => {
+        const places = (n) => Array.from({ length: n }, (_, i) => `x${i}: {&: {c: 1}, a: *$.x${i} | {d: 2}}`).join('\n');
+        const a = () => new aontu_1.Aontu({ trust: { budget: { depth: 60 } } });
+        Assert.deepEqual(a().generate(places(1)), { x0: { a: { c: 1, d: 2 } } });
+        Assert.throws(() => a().generate(places(40)), /\[aontu\/unify_cycle\][^]*at path \$\.x25\n/);
+    });
     // Mirrors TestTrustTrialBudgetRefusesEveryTrialAtom in go/trust_test.go.
     (0, node_test_1.test)('trial-budget-refuses-every-trial-atom', () => {
         for (const [src, trials] of [

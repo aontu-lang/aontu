@@ -208,5 +208,5 @@ function items(o) {
     else {
         return [];
     }
-} /* node:coverage ignore next 20 */
+} /* node:coverage ignore next 21 */
 //# sourceMappingURL=utility.js.map
