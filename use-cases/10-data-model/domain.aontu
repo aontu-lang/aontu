@@ -10,57 +10,41 @@
 # field would be unsatisfiable by any strictly-JSON record (README,
 # gap 1; exact-money.aontu is the executable form of that finding).
 #
-# Vocabulary, inlined. TWO spellings were tried and both are blocked.
-#
-# The `%` ALIAS is the one that should work: `%Cents = integer & min(0)
-# & max(100000000000)` at the root, `%Cents` at each use site. An alias
-# does not generate and does not appear in canon, so the aliased file
-# and this one are the SAME DOCUMENT with the same `aon1-` hash --
-# pure readability, no semantics. It strands the per-record `must()`s
-# in seed.aontu instead, and only in TypeScript (README, gap 6 and
-# BUGS.md 72; repros/alias/spliced-alias-strands-a-must.aontu is the
-# three-line form).
-#
-# The other spelling was named types --
-#   Country:  type(string & re("^[A-Z]{2}$"))
-#   Currency: type(string & re("^[A-Z]{3}$") & neq("XXX","XTS"))
-#   Cents:    type(integer & min(0) & max(100000000000))
-#   Id64:     type(integer & min(1) | biginteger & min(1))
-# -- referenced as $.schema.Country etc. from the record types. That
-# works in a single file, but the moment this file is pulled in via
-# @"./domain.aontu", any record whose type contains such a nested alias
-# reference is SILENTLY DROPPED from generation (exit 0, customers:{}).
-# See README, gap 6, and gaps/include-alias-spread/. (A second half of
-# that gap wanted id(key(0)) in the bag spread and died with a bogus
-# [aontu/id_name]; the identity mark is gone, so that half is
-# not a spelling any more.)
-# Every vocabulary constraint is therefore inlined at each use site;
-# the duplication below is the workaround, not the design.
+# Vocabulary. Each `%` name is a constraint stated once and used at
+# every field that holds one. An alias does not generate and does not
+# appear in canon, so this file and one with the constraints written
+# out at each field are the same document, with the same `aon1-` hash.
+
+%Cents = integer & min(0) & max(100000000000)
+%Country = string & re("^[A-Z]{2}$") # ISO 3166-1 a2
+%Currency = string & re("^[A-Z]{3}$") & neq("XXX", "XTS") # ISO 4217
+
+# 64-bit upstream ledger id. NOT `integer`: an id above 2^53 must be
+# spelled 0d, which has biginteger kind, and the numeric leaves are
+# disjoint, so `integer` refuses it (README, gap 2). NOT bare `number`
+# either: that would admit floats. The honest spelling is the two-leaf
+# disjunction.
+%Id64 = integer & min(1) | biginteger & min(1)
 
 schema: {
   Customer: type(close({
     id: string & re("^cust-[0-9]{4}$")
-    # 64-bit upstream ledger id. NOT `integer`: an id above 2^53 must
-    # be spelled 0d, which has biginteger kind, and the numeric
-    # leaves are disjoint, so `integer` refuses it (README, gap 2).
-    # NOT bare `number` either: that would admit floats. The honest
-    # spelling is the two-leaf disjunction.
-    ledgerId: integer & min(1) | biginteger & min(1)
+    ledgerId: %Id64
     name: string & len(min(1) & max(120))
-    country: string & re("^[A-Z]{2}$") # ISO 3166-1 a2
-    currency: string & re("^[A-Z]{3}$") & neq("XXX", "XTS") # ISO 4217
+    country: %Country
+    currency: %Currency
     email?: string & re("^[^@ ]+@[^@ ]+[.][a-z][a-z]+$")
-    creditLimitCents?: integer & min(0) & max(100000000000)
+    creditLimitCents?: %Cents
   }))
 
   OrderLine: type(close({
     sku: string & re("^sku-[a-z][a-z0-9-]+$")
     qty: integer & min(1) & max(999)
-    unitCents: integer & min(0) & max(100000000000)
+    unitCents: %Cents
     # amountCents = qty * unitCents cannot be computed: the language
     # has no '*' operator (README, gap 3). It is self-declared here
     # and spot-checked per record in seed.aontu.
-    amountCents: integer & min(0) & max(100000000000)
+    amountCents: %Cents
   }))
 
   Order: type(close({
@@ -89,14 +73,14 @@ schema: {
     id: string & re("^inv-[0-9]{4}$")
     # The address shape, as above: relate() is applied at the bag spread.
     orderId: path & re("^\\$\\.orders\\.ord-")
-    currency: string & re("^[A-Z]{3}$") & neq("XXX", "XTS")
-    netCents: integer & min(0) & max(100000000000)
-    taxCents: integer & min(0) & max(100000000000)
+    currency: %Currency
+    netCents: %Cents
+    taxCents: %Cents
     # grossCents = netCents + taxCents is a per-record must() in
-    # seed.aontu: a relative reference inside a constraint argument
-    # does not re-anchor under this spread (README, gap 4), so the
-    # rule cannot be stated here once for every invoice.
-    grossCents: integer & min(0) & max(100000000000)
+    # seed.aontu. Stated here it holds every invoice, and leaves
+    # `aontu subsume reporting.aontu domain.aontu` undecided: a check
+    # over a sibling has no value until a record gives one.
+    grossCents: %Cents
   }))
 }
 

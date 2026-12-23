@@ -1,0 +1,11 @@
+# The template of gaps/spread-cross-field.aontu over a record whose
+# gross is not its net plus its tax: refused at that record.
+invoices: {
+  &: {
+    netCents: integer
+    taxCents: integer
+    grossCents: integer & must(.netCents + .taxCents, "gross != net + tax")
+  }
+  "inv-9001": { netCents:100 taxCents:19 grossCents:119 }
+  "inv-9002": { netCents:100 taxCents:19 grossCents:120 }
+}

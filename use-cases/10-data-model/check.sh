@@ -162,9 +162,14 @@ run gmix 1 -- "$DIR/gaps/float-mix.aontu"
 has gmix '[aontu/exact_float_mix]'
 ok "float + exact refused in either order (exact_float_mix)"
 
-run gspread 1 -- "$DIR/gaps/spread-cross-field.aontu"
-has gspread '[aontu/no_path]'
-ok "gap: cross-field must() in a spread template does not re-anchor (no_path)"
+# 2026-12-23: gap 4 fixed. A check in a template reads the fields of
+# each record it is applied to.
+run gspread 0 -- "$DIR/gaps/spread-cross-field.aontu"
+has gspread '"grossCents": 119'
+run bspread 1 -- "$DIR/bad/spread-cross-field.aontu"
+has bspread '[aontu/must]'
+has bspread '$.invoices.inv-9002.grossCents'
+ok "cross-field must() in a spread template holds each record to its own fields"
 
 run glen 1 -- "$DIR/gaps/list-length-template.aontu"
 has glen '[aontu/constraint]'

@@ -338,3 +338,68 @@ late-copy-nested-folds-of-a-path	gens	a: {k: 1, l: [{n: ...k}]}\nb: {s: sum(pick
 copy-each-of-a-path	gens	a: {w: {m: {z: ...x}}, x: 1}\nb: each([$.a.w.m], _)\nout: {v: $.b, x: 9}	{"a":{"w":{"m":{"z":1}},"x":1},"b":[{"z":1}],"out":{"v":[{"z":1}],"x":9}}
 copy-filter-of-a-path	gens	a: {w: {m: {z: ...x}}, x: 1}\nb: filter([$.a.w.m], {z: 1})\nout: {v: $.b, x: 9}	{"a":{"w":{"m":{"z":1}},"x":1},"b":[{"z":1}],"out":{"v":[{"z":1}],"x":9}}
 copy-pack-of-a-path	gens	a: {w: {m: {z: ...x}}, x: 1}\nb: pack([$.a.w.m], _, "k")\nout: {v: $.b, x: 9}	{"a":{"w":{"m":{"z":1}},"x":1},"b":{"k":{"z":1}},"out":{"v":{"k":{"z":1}},"x":9}}
+
+# A path waits at a member that has yet to meet its container's template, where the template
+# may still give something there, so the order the statements are written in changes nothing.
+path-at-a-templates-member-written-first	gens	y: $.x.p.n\nx: {&: {n: 1}, p: {}}	{"x":{"p":{"n":1}},"y":1}
+path-at-a-templates-member-written-last	gens	x: {&: {n: 1}, p: {}}\ny: $.x.p.n	{"x":{"p":{"n":1}},"y":1}
+path-to-a-member-written-first	gens	y: $.x.p\nx: {&: {n: 1}, p: {}}	{"x":{"p":{"n":1}},"y":{"n":1}}
+path-to-a-member-in-a-list	gens	y: $.x.0\nx: [&: {n: 1}, {}]	{"x":[{"n":1}],"y":{"n":1}}
+path-at-a-templates-member-in-a-list	gens	y: $.x.0.n\nx: [&: {n: 1}, {}]	{"x":[{"n":1}],"y":1}
+path-at-a-templates-member-two-deep	gens	y: $.x.p.q.r\nx: {&: {&: {r: 1}}, p: {q: {}}}	{"x":{"p":{"q":{"r":1}}},"y":1}
+path-at-a-templates-default	gens	y: $.x.p.n\nx: {&: {n: *1 | integer}, p: {n: integer}}	{"x":{"p":{"n":1}},"y":1}
+path-at-a-named-template	gens	x: {&: %T, p: {}}\ny: $.x.p.b\n%T = {a: *1 | integer, b: .a}	{"x":{"p":{"a":1,"b":1}},"y":1}
+path-at-a-template-that-is-a-path	gens	y: $.x.p.b\nx: {&: $.t, p: {}}\nt: type({a: 1, b: .a})	{"x":{"p":{"a":1,"b":1}},"y":1}
+path-at-a-template-that-is-a-choice	gens	y: $.x.p.k\nx: {&: any, p: {k: 1}}	{"x":{"p":{"k":1}},"y":1}
+path-at-a-member-a-default-template-makes	gens	y: $.x.p\nx: {&: *1 | integer, p: integer}	{"x":{"p":1},"y":1}
+path-at-a-templates-text	gens	first: $.people.ann.greeting\npeople: {&: {name: string, greeting: "hi " + .name}, ann: {name: "Ann"}}	{"first":"hi Ann","people":{"ann":{"greeting":"hi Ann","name":"Ann"}}}
+path-in-a-template-to-a-member-of-the-map	gens	services: {&: {labels: $.services.base.tags}, base: {tags: {a: 1}}, web: {}}	{"services":{"base":{"labels":{"a":1},"tags":{"a":1}},"web":{"labels":{"a":1}}}}
+path-in-a-template-that-is-a-path	gens	services: {&: $.defaults, base: {tags: {a: 1}}, web: {}}\ndefaults: {labels: $.services.base.tags}	{"defaults":{"labels":{"a":1}},"services":{"base":{"labels":{"a":1},"tags":{"a":1}},"web":{"labels":{"a":1}}}}
+path-at-a-templates-member-in-a-default	gens	y: *{n: $.x.p.k} | {}\nx: {&: {k: 2}, p: {}}	{"x":{"p":{"k":2}},"y":{"n":2}}
+path-at-a-templates-member-in-a-match	gens	y: match($.x.p, {n: 1}, "yes", "no")\nx: {&: {n: 1}, p: {}}	{"x":{"p":{"n":1}},"y":"yes"}
+path-moves-a-member-the-template-gives	gens	y: move($.x.p)\nx: {&: {k: 2}, p: {}}	{"x":{},"y":{"k":2}}
+
+# A member reads its own place, which waits for the template as well.
+member-reads-what-the-template-gives	gens	x: {&: {n: 1}, p: {m: .n}}	{"x":{"p":{"m":1,"n":1}}}
+member-reads-what-the-template-gives-by-its-address	gens	x: {&: {n: 1}, p: {m: $.x.p.n}}	{"x":{"p":{"m":1,"n":1}}}
+member-reads-what-the-template-gives-in-a-list	gens	x: [&: {n: 1}, {m: .n}]	{"x":[{"m":1,"n":1}]}
+member-reads-what-the-template-reads	gens	x: {&: {n: $.z}, p: {m: .n}}\nz: 1	{"x":{"p":{"m":1,"n":1}},"z":1}
+member-reads-what-two-templates-give	gens	x: &: {n: {c: 1}}\nx: p: {n: {d: 2}, m: .n}	{"x":{"p":{"m":{"c":1,"d":2},"n":{"c":1,"d":2}}}}
+template-reads-its-own-member	gens	x: {&: {n: *1 | integer, m: .n}, p: {n: 2}}	{"x":{"p":{"m":2,"n":2}}}
+template-reads-its-own-member-in-a-list	gens	x: [&: {n: 1, m: .n}, {}]	{"x":[{"m":1,"n":1}]}
+
+# So does what a fold or at() reads there.
+sum-of-a-templates-member	gens	m: {&: {e: [1], a: sum(.e)}, p: {k: 1}}	{"m":{"p":{"a":1,"e":[1],"k":1}}}
+join-of-a-templates-member	gens	m: {&: {e: [1], a: join(.e, "-")}, p: {k: 1}}	{"m":{"p":{"a":"1","e":[1],"k":1}}}
+at-of-a-templates-member	gens	m: {&: {e: [1], a: at(.e, 0)}, p: {k: 1}}	{"m":{"p":{"a":1,"e":[1],"k":1}}}
+sum-of-a-templates-member-at-the-member	gens	m: {&: {e: [1]}, p: {a: sum(.e)}}	{"m":{"p":{"a":1,"e":[1]}}}
+
+# A name whose body holds a match that chooses by a sibling, used at the top.
+name-with-a-match-by-a-sibling	gens	%c = {k: integer, a: match(.k, 2, 5, 1)}\nx: %c & {k: 1}\ny: %c & {k: 2}	{"x":{"a":1,"k":1},"y":{"a":5,"k":2}}
+name-with-a-match-of-a-path	gens	%c = {k: integer, l: integer, a: match(.k, 1, (.l), 7)}\nx: %c & {k: 1, l: 4}	{"x":{"a":4,"k":1,"l":4}}
+name-with-a-match-of-a-match	gens	%c = {k: integer, a: match(match(.k, 2, 5, 1), 5, 6, 7)}\nx: %c & {k: 2}	{"x":{"a":6,"k":2}}
+name-with-a-match-in-a-sum	gens	%c = {k: integer, a: 1 + match(.k, 2, 5, 1)}\nx: %c & {k: 1}	{"x":{"a":2,"k":1}}
+name-with-a-match-a-level-down	gens	%c = {k: integer, b: {a: match(..k, 2, 5, 1)}}\nx: %c & {k: 1}	{"x":{"b":{"a":1},"k":1}}
+name-of-a-name-with-a-match	gens	%c = {k: integer, a: match(.k, 2, 5, 1)}\n%d = %c\nx: %d & {k: 1}	{"x":{"a":1,"k":1}}
+
+# A copy of a sum reads its key where the copy stands, as the copy of any other call does.
+copy-of-a-sum-reads-its-key	gens	p: {a: {n: key(), g: "hi " + .n}}\nf: {w: $.p.a.g}	{"f":{"w":"hi f"},"p":{"a":{"g":"hi a","n":"a"}}}
+copy-of-a-sum-with-key-in-it	gens	p: {a: {g: "hi " + key()}}\nf: {w: $.p.a.g}	{"f":{"w":"hi f"},"p":{"a":{"g":"hi a"}}}
+copy-of-a-sum-of-a-sum	gens	p: {a: {n: key(), g: "a" + (.n + "b")}}\nf: {w: $.p.a.g}	{"f":{"w":"afb"},"p":{"a":{"g":"aab","n":"a"}}}
+copy-of-a-sum-of-a-call	gens	p: {a: {n: key(), g: "a" + upper(.n)}}\nf: {w: $.p.a.g}	{"f":{"w":"aF"},"p":{"a":{"g":"aA","n":"a"}}}
+copy-of-a-call-of-a-sum	gens	p: {a: {n: key(), g: upper("a" + .n)}}\nf: {w: $.p.a.g}	{"f":{"w":"AF"},"p":{"a":{"g":"AA","n":"a"}}}
+copy-of-a-sum-of-its-target	gens	p: {a: {n: 1, g: .n + 1}}\nf: {n: 5, w: $.p.a.g}	{"f":{"n":5,"w":2},"p":{"a":{"g":2,"n":1}}}
+copy-of-a-sum-at-the-top	gens	p: {a: {n: key(), g: "hi " + .n}}\nf: $.p.a.g	{"f":"hi ","p":{"a":{"g":"hi a","n":"a"}}}
+
+# A template's own path to a sibling the member gives, and one no member gives (#691).
+template-path-to-a-sibling-the-template-gives	gens	a: {k: {}, &: {v: .w, w: 1}}	{"a":{"k":{"v":1,"w":1}}}
+
+type-in-a-pack-reads-its-member	gens	T: type({s: string, r: match(.s, "x", 1, 2)})\nm: pack(["a", "b"], $.T) & {a: {s: "x"}, b: {s: "y"}}	{"m":{"a":{"r":1,"s":"x"},"b":{"r":2,"s":"y"}}}
+type-in-a-pack-of-a-map	gens	T: type({s: string, r: match(.s, "x", 1, 2)})\nd: {a: {s: "x"}, b: {s: "y"}}\nm: pack($.d, $.T)\nm: $.d	{"d":{"a":{"s":"x"},"b":{"s":"y"}},"m":{"a":{"r":1,"s":"x"},"b":{"r":2,"s":"y"}}}
+type-in-an-each-reads-its-member	gens	T: type({s: string, r: match(.s, "x", 1, 2)})\nm: each(["a", "b"], $.T) & [{s: "x"}, {s: "y"}]	{"m":[{"r":1,"s":"x"},{"r":2,"s":"y"}]}
+type-in-a-pack-read-by-a-path	gens	T: type({s: string, r: match(.s, "x", 1, 2)})\nm: pack(["a"], $.T)\nm: {a: {s: "x"}}\no: $.m.a.r	{"m":{"a":{"r":1,"s":"x"}},"o":1}
+type-in-a-pack-over-a-default	gens	T: type({s: string, r: *(match(.s, "x", 1, 2)) | integer})\nm: pack(["a", "b"], $.T) & {a: {s: "x"}, b: {s: "x", r: 5}}	{"m":{"a":{"r":1,"s":"x"},"b":{"r":5,"s":"x"}}}
+type-in-a-pack-unmet	errc	T: type({s: string, r: match(.s, "x", 1, 2)})\nm: pack(["a"], $.T)	mapval_required
+type-in-a-pack-met-with-a-map	gens	T: type({s: string, r: match(.s, "x", 1, 2)}) & {k: 1}\nm: pack(["a"], $.T) & {a: {s: "x"}}	{"m":{"a":{"k":1,"r":1,"s":"x"}}}
+type-in-a-pack-reads-what-it-makes	gens	T: type({s: string, r: match($.m.a.s, "x", 1, 2)})\nm: pack(["a"], $.T) & {a: {s: "x"}}	{"m":{"a":{"r":1,"s":"x"}}}
+hide-in-a-pack-reads-its-member	gens	T: hide({s: string, r: match(.s, "x", 1, 2)})\nm: pack(["a", "b"], $.T) & {a: {s: "x"}, b: {s: "y"}}	{"m":{"a":{"r":1,"s":"x"},"b":{"r":2,"s":"y"}}}

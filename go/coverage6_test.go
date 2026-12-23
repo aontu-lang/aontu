@@ -33,7 +33,7 @@ func TestSpreadListWaitsOnAnElementThatReadsUndecided(t *testing.T) {
 }
 
 func TestWrapSettledWaitsOnTheWrappersOtherArguments(t *testing.T) {
-	if wrapSettled([]Val{newMap(), newRef([]any{"r"}, true)}) {
+	if wrapSettled([]Val{newMap(), newRef([]any{"r"}, true)}, false) {
 		t.Fatalf("meta({}, $.r): settled while $.r waits")
 	}
 }

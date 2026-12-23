@@ -186,7 +186,8 @@ function ownArgs(ctx: AontuContext, v: Val): Val {
       pref.peg = ownArgs(ctx, val.peg.clone(ctx, { path: [...val.peg.path] }))
       return pref
     }
-    if ((true !== val.isFunc && true !== val.isOp) || !Array.isArray(val.peg)) {
+    const waits = null != val.pending
+    if ((true !== val.isFunc && true !== val.isOp && !waits) || !Array.isArray(val.peg)) {
       return val
     }
     const out: any = val.clone(ctx, { path: [...val.path] })
@@ -194,6 +195,9 @@ function ownArgs(ctx: AontuContext, v: Val): Val {
     // A fold's argument reads where the fold stands (ruling 26).
     out.peg = val.peg.map((a: Val) =>
       a.clone(ctx, { path: [...(true === val.folds ? val.path : a.path)] }))
+    if (waits) {
+      out.pending = { atom: val.pending.atom, args: out.peg }
+    }
     return out
   })
 }
@@ -215,6 +219,10 @@ function pendingCall(v: any): boolean {
   }
   return (true === v.isFunc || true === v.isOp) && !v.done && true !== v.isPrefFunc && !placed(v)
 }
+
+
+const stuck = (v: any): boolean => true === v.isConjunct ?
+  v.peg.every((t: any) => !pendingMarkWrapper(t) || stuck(t)) : true === v.stuck
 
 
 function callToCome(v: any): boolean {
@@ -873,7 +881,7 @@ class RefVal extends FeatureVal {
         }
         // A hide() or type() still to settle is waited for, unless it reached back here above, or it never will.
         else if (null != out && !snap && !this.mark._hide_found && true !== ctx.still &&
-          pendingMarkWrapper(out)) {
+          pendingMarkWrapper(out) && !stuck(out)) {
           this.waits = true
           out = undefined
         }
@@ -1146,7 +1154,7 @@ class RefVal extends FeatureVal {
     ].filter(p => '' != p).join(',')
   }
 
-} /* node:coverage ignore next 12 */
+} /* node:coverage ignore next 13 */
 
 
 export {

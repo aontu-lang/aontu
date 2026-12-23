@@ -406,16 +406,16 @@ function term(v, ctx = { seen: {} }) {
     }
     case 'LenConstraintVal': return `.len (${term(v.peg[0], ctx)})`
     case 'NofConstraintVal': {
-      const xs = v.peg[0].peg
+      const xs = args(v)
       return `.nof (${term(xs[0], ctx)}) ${list(xs.slice(1).map((x) => term(x, ctx)))}`
     }
     case 'MustConstraintVal': {
-      const xs = v.peg[0].peg
+      const xs = args(v)
       if ('StringVal' !== xs[1].constructor.name) unsupported('must() of no message')
       return `.must (${term(xs[0], ctx)}) ${leanStr(xs[1].peg)}`
     }
     case 'WhenConstraintVal': {
-      const xs = v.peg[0].peg
+      const xs = args(v)
       const e = xs[2] ? `(some (${term(xs[2], ctx)}))` : 'none'
       return `.when (${term(xs[0], ctx)}) (${term(xs[1], ctx)}) ${e}`
     }

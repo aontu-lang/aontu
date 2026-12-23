@@ -139,8 +139,8 @@ class OpBaseVal extends FeatureVal_1.FeatureVal {
         }
     }
     gen(ctx) {
-        // Unresolved op cannot be generated, so always an error.
-        let nil = (0, err_1.makeNilErr)(ctx, 'op', this, undefined);
+        // An operation still to be made waits for its operands, as a call does.
+        let nil = (0, err_1.makeNilErr)(ctx, 'no_gen', this, undefined);
         nil.path = this.path;
         nil.site.url = this.site.url;
         nil.site.row = this.site.row;

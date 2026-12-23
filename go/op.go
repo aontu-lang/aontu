@@ -73,7 +73,7 @@ func bindsLooser(text, looser string) bool {
 }
 
 func (o *PlusOpVal) Gen(ctx *Ctx) (any, error) {
-	return nil, residueWalkOn(ctx, o, "op")
+	return nil, residueWalkOn(ctx, o, "no_gen")
 }
 
 func (o *PlusOpVal) Unify(peer Val, ctx *Ctx) Val {

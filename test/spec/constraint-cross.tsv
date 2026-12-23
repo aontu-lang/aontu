@@ -77,3 +77,78 @@ budget-chain-exhausted-sited	err	c1:$.c2 c2:$.c3 c3:$.c4 c4:$.c5 c5:$.c6 c6:$.c7
 # a kindless count adopts the peer count's kind.
 count-meet-kind	gen	a:len(min(2))&len(integer) a:[1,2,3]	{"a":[1,2,3]}
 count-arg-kind-conjunct	gen	a:len(min(2)&integer) a:[1,2]	{"a":[1,2]}
+
+# A check over a sibling in a copied body is made again in each copy, whose sibling it reads (ruling 26).
+copied-check-must-in-a-name	gens	%T = {a: integer, b: must(.a, "m")}\nm: %T & {a: 1, b: 1}	{"m":{"a":1,"b":1}}
+copied-check-must-in-a-name-refused	errc	%T = {a: integer, b: must(.a, "m")}\nm: %T & {a: 1, b: 2}	must
+copied-check-min-in-a-name	gens	%T = {a: integer, b: min(.a)}\nm: %T & {a: 2, b: 3}	{"m":{"a":2,"b":3}}
+copied-check-min-in-a-name-refused	errc	%T = {a: integer, b: min(.a)}\nm: %T & {a: 2, b: 1}	constraint
+copied-check-max-in-a-name	gens	%T = {a: integer, b: max(.a)}\nm: %T & {a: 2, b: 1}	{"m":{"a":2,"b":1}}
+copied-check-max-in-a-name-refused	errc	%T = {a: integer, b: max(.a)}\nm: %T & {a: 2, b: 3}	constraint
+copied-check-above-in-a-name	gens	%T = {a: integer, b: above(.a)}\nm: %T & {a: 3, b: 4}	{"m":{"a":3,"b":4}}
+copied-check-below-in-a-name	gens	%T = {a: integer, b: below(.a)}\nm: %T & {a: 3, b: 2}	{"m":{"a":3,"b":2}}
+copied-check-neq-in-a-name	gens	%T = {a: integer, b: neq(.a)}\nm: %T & {a: 2, b: 3}	{"m":{"a":2,"b":3}}
+copied-check-neq-in-a-name-refused	errc	%T = {a: integer, b: neq(.a)}\nm: %T & {a: 2, b: 2}	constraint
+copied-check-nof-in-a-name	gens	%T = {a: integer, b: nof(1, .a)}\nm: %T & {a: 1, b: 1}	{"m":{"a":1,"b":1}}
+copied-check-nof-in-a-name-refused	errc	%T = {a: integer, b: nof(1, .a)}\nm: %T & {a: 1, b: 2}	nof
+copied-check-contains-in-a-name	gens	%T = {a: integer, b: contains(.a)}\nm: %T & {a: 1, b: [1]}	{"m":{"a":1,"b":[1]}}
+copied-check-contains-in-a-name-refused	errc	%T = {a: integer, b: contains(.a)}\nm: %T & {a: 1, b: [2]}	constraint
+copied-check-len-in-a-name	gens	%T = {a: integer, b: len(.a)}\nm: %T & {a: 1, b: [7]}	{"m":{"a":1,"b":[7]}}
+copied-check-len-in-a-name-refused	errc	%T = {a: integer, b: len(.a)}\nm: %T & {a: 1, b: [7, 8]}	constraint
+copied-check-mulof-in-a-name	gens	%T = {a: integer, b: mulof(.a)}\nm: %T & {a: 2, b: 4}	{"m":{"a":2,"b":4}}
+copied-check-mulof-in-a-name-refused	errc	%T = {a: integer, b: mulof(.a)}\nm: %T & {a: 2, b: 3}	constraint
+copied-check-when-in-a-name	gens	%T = {a: integer, b: when(.a, 1, 2)}\nm: %T & {a: 1, b: 2}	{"m":{"a":1,"b":2}}
+copied-check-when-in-a-name-refused	errc	%T = {a: integer, b: when(.a, 1, 2)}\nm: %T & {a: 1, b: 3}	when
+copied-check-of-a-sum-in-a-name	gens	%T = {a: integer, b: must(.a + 1, "m")}\nm: %T & {a: 1, b: 2}	{"m":{"a":1,"b":2}}
+copied-check-of-a-sum-in-a-name-refused	errc	%T = {a: integer, b: must(.a + 1, "m")}\nm: %T & {a: 1, b: 1}	must
+copied-check-min-of-a-sum-in-a-name	gens	%T = {a: integer, b: min(.a + 1)}\nm: %T & {a: 1, b: 2}	{"m":{"a":1,"b":2}}
+copied-check-beneath-a-map-in-a-name	gens	%T = {a: integer, b: {c: min(..a)}}\nm: %T & {a: 3, b: {c: 4}}	{"m":{"a":3,"b":{"c":4}}}
+copied-check-beneath-a-list-in-a-name	gens	%T = {a: integer, b: [min(..a)]}\nm: %T & {a: 3, b: [4]}	{"m":{"a":3,"b":[4]}}
+copied-check-in-a-choice-in-a-name	gens	%T = {a: integer, b: min(.a) | string}\nm: %T & {a: 3, b: 4}	{"m":{"a":3,"b":4}}
+copied-check-in-a-choice-in-a-name-other-arm	gens	%T = {a: integer, b: min(.a) | string}\nm: %T & {a: 3, b: "s"}	{"m":{"a":3,"b":"s"}}
+copied-check-in-a-default-in-a-name	gens	%T = {a: integer, b: *min(.a) | string}\nm: %T & {a: 3, b: 4}	{"m":{"a":3,"b":4}}
+copied-check-in-a-name-used-twice	gens	%T = {a: integer, b: min(.a)}\nm: %T & {a: 2, b: 3}\nn: %T & {a: 5, b: 6}	{"m":{"a":2,"b":3},"n":{"a":5,"b":6}}
+copied-check-in-a-name-used-twice-refused	errc	%T = {a: integer, b: min(.a)}\nm: %T & {a: 2, b: 3}\nn: %T & {a: 5, b: 3}	constraint
+copied-check-in-a-name-not-used	gens	%T = {a: integer, b: min(.a)}\nx: 1	{"x":1}
+
+copied-check-must-in-a-type	gens	t: type({a: integer, b: must(.a, "m")})\nm: $.t & {a: 1, b: 1}	{"m":{"a":1,"b":1}}
+copied-check-must-in-a-type-refused	errc	t: type({a: integer, b: must(.a, "m")})\nm: $.t & {a: 1, b: 2}	must
+copied-check-min-in-a-type	gens	t: type({a: integer, b: min(.a)})\nm: $.t & {a: 2, b: 3}	{"m":{"a":2,"b":3}}
+copied-check-min-in-a-type-refused	errc	t: type({a: integer, b: min(.a)})\nm: $.t & {a: 2, b: 1}	constraint
+copied-check-neq-in-a-type-refused	errc	t: type({a: integer, b: neq(.a)})\nm: $.t & {a: 2, b: 2}	constraint
+copied-check-nof-in-a-type-refused	errc	t: type({a: integer, b: nof(1, .a)})\nm: $.t & {a: 1, b: 2}	nof
+copied-check-contains-in-a-type-refused	errc	t: type({a: integer, b: contains(.a)})\nm: $.t & {a: 1, b: [2]}	constraint
+copied-check-len-in-a-type-refused	errc	t: type({a: integer, b: len(.a)})\nm: $.t & {a: 1, b: [7, 8]}	constraint
+copied-check-in-an-optional-member	gens	t: {a: *9 | integer, b?: must(.a, "m")}\nm: $.t & {a: 1, b: 1}	{"m":{"a":1,"b":1},"t":{"a":9}}
+copied-check-in-an-optional-member-refused	errc	t: {a: *9 | integer, b?: must(.a, "m")}\nm: $.t & {a: 1, b: 2}	must
+copied-check-nof-in-an-optional-member-refused	errc	t: {a: *9 | integer, b?: nof(1, .a)}\nm: $.t & {a: 1, b: 2}	nof
+copied-check-contains-in-an-optional-member-refused	errc	t: {a: *9 | integer, b?: contains(.a)}\nm: $.t & {a: 1, b: [2]}	constraint
+copied-check-in-a-type-beside-a-kind	errc	t: type({a: integer, b: integer & must(.a, "m")})\nm: $.t & {a: 1, b: 2}	must
+copied-check-in-a-type-not-used	gens	t: type({a: integer, b: min(.a)})\nx: 1	{"x":1}
+
+copied-check-in-a-named-template	gens	m: {&: %T, p: {a: 2, b: 3}}\n%T = {a: integer, b: min(.a)}	{"m":{"p":{"a":2,"b":3}}}
+copied-check-in-a-named-template-refused	errc	m: {&: %T, p: {a: 2, b: 1}}\n%T = {a: integer, b: min(.a)}	constraint
+copied-check-must-in-a-template	gens	m: {&: {a: integer, b: must(.a, "m")}, p: {a: 1, b: 1}}	{"m":{"p":{"a":1,"b":1}}}
+copied-check-must-in-a-template-refused	errc	m: {&: {a: integer, b: must(.a, "m")}, p: {a: 1, b: 1}, q: {a: 1, b: 2}}	must
+copied-check-must-in-a-list-template	gens	m: [&: {a: integer, b: must(.a, "m")}, {a: 1, b: 1}]	{"m":[{"a":1,"b":1}]}
+copied-check-must-in-a-list-template-refused	errc	m: [&: {a: integer, b: must(.a, "m")}, {a: 1, b: 1}, {a: 1, b: 2}]	must
+copied-check-of-a-sum-in-a-template	gens	inv: {&: {net: integer, vat: integer, gross: must(.net + .vat, "gross is net + vat")}, a: {net: 100, vat: 20, gross: 120}}	{"inv":{"a":{"gross":120,"net":100,"vat":20}}}
+copied-check-of-a-sum-in-a-template-refused	errc	inv: {&: {net: integer, vat: integer, gross: must(.net + .vat, "gross is net + vat")}, a: {net: 100, vat: 20, gross: 119}}	must
+
+# A waiting check in a choice is no arm once its path names nothing.
+waiting-check-in-a-choice-over-no-path	errc	b: (when($.zz, 1, 2) | string) & 2	no_scalar_unify
+waiting-check-in-a-default-over-no-path	errc	b: (*when($.zz, 1, 2) | string) & 2	no_scalar_unify
+waiting-check-in-a-choice-over-no-path-other-arm	gens	b: (when($.zz, 1, 2) | string) & "s"	{"b":"s"}
+waiting-check-nof-in-a-choice-over-no-path	errc	b: (nof(1, $.zz) | string) & 2	no_scalar_unify
+waiting-check-contains-in-a-choice-over-no-path	errc	b: (contains($.zz) | string) & [2]	not-scalar-type
+waiting-check-in-a-choice-below-a-scalar	errc	b: (when($.k.v, 1, 2) | string) & 2\nk: 1	no_scalar_unify
+waiting-checks-in-a-choice-over-no-path	errc	b: (when($.k.v, 1, 2) | when($.k.w, 1, 3)) & 2\nk: 1	empty
+waiting-check-in-a-choice-in-a-name	errc	%T = {b: when($.k.v, 1, 2) | string}\nm: %T & {b: 2}\nk: 1	no_scalar_unify
+waiting-check-in-a-choice-in-a-type	errc	t: type({b: when($.k.v, 1, 2) | string})\nm: $.t & {b: 2}\nk: 1	no_scalar_unify
+waiting-check-in-a-choice-in-a-template	errc	m: {&: {b: when($.zz, 1, 2) | string}, p: {b: 2}}	no_scalar_unify
+
+copied-check-over-a-match	gens	%F = {e: integer, b: min(match(.e, 1, 1, 2))}\nf: {&: %F, a: {e: 1, b: 1}, c: {e: 2, b: 2}}	{"f":{"a":{"b":1,"e":1},"c":{"b":2,"e":2}}}
+copied-check-over-a-match-refused	errc	%F = {e: integer, b: min(match(.e, 1, 1, 2))}\nf: {&: %F, a: {e: 1, b: 1}, c: {e: 2, b: 1}}	constraint
+copied-check-over-a-match-of-a-type	gens	F: type({e: string, b: must(match(.e, "x", 1, 2), "m")})\nf: {&: $.F, a: {e: "x", b: 1}, c: {e: "y", b: 2}}	{"f":{"a":{"b":1,"e":"x"},"c":{"b":2,"e":"y"}}}
+copied-check-over-a-match-of-a-type-refused	errc	F: type({e: string, b: must(match(.e, "x", 1, 2), "m")})\nf: {&: $.F, a: {e: "x", b: 2}}	must
+copied-check-over-a-match-in-a-map	gens	%F = {e: integer, b: must({c: match(..e, 1, 1, 2)}, "m")}\nf: {&: %F, a: {e: 1, b: {c: 1}}, c: {e: 2, b: {c: 2}}}	{"f":{"a":{"b":{"c":1},"e":1},"c":{"b":{"c":2},"e":2}}}

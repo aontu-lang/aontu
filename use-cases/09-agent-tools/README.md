@@ -27,7 +27,7 @@ The model exercises the full loop:
    (initialize, tools/list, tools/call of vet) from `check.sh`.
 5. The `aontu agentsmd` stanza and its `aontu hash` pin.
 
-`./check.sh` runs everything and asserts every outcome (19 checks).
+`./check.sh` runs everything and asserts every outcome (21 checks).
 
 ## The model tree
 
@@ -88,8 +88,8 @@ than its value.
 ## How the model is designed
 
 - **`argschemas` is the spine.** The set of tool names is the key set
-  of one closed map. `tools` (metadata) is `close(pack($.argschemas,
-  $.ToolSpec))`, so metadata for a tool with no argument schema is a
+  of one closed map. `tools` (metadata) is a `close(pack($.argschemas,
+  …))` over `ToolSpec`, so metadata for a tool with no argument schema is a
   located `[aontu/closed]` error (`bad/rogue-tool.aontu`), and an
   argument schema with no metadata leaves required `ToolSpec` fields
   unresolved and the registry refuses to generate. Both drift
@@ -115,10 +115,12 @@ than its value.
   `Role`, `SideEffect` and `ToolSpec` are separate top-level marked
   fields, each referenced by absolute path.
 - **Derived truth**: `requires_approval: match(.side_effect,
-  destructive, true, false)` per tool, and a markdown docs table
-  computed from the tool entries. The rule and the table rows are
-  written once per tool, each naming its tool by absolute path.
-  `aontu model why` traces the flag back to the `match()` rule.
+  destructive, true, false)` stands once, in the template of the `pack`
+  that makes the entries. Each entry reads its own `side_effect`, so
+  none states the flag, and one that waives it is refused
+  (`bad/waived-approval.aontu`). `aontu model why` traces the flag back
+  to the rule. A markdown docs table is computed from the tool entries,
+  one row for each, naming its tool by absolute path.
 - **`deprecate()`** sunsets `http_request.max_redirects`: still
   admitted, warned on, with the replacement path in the warning.
 - **No defaults near enforcement.** Optional arguments carry
@@ -189,7 +191,7 @@ than its value.
    $.tools.delete_records.requires_approval = true
      1. type(("readonly"|"write")|"destructive")  registry.aontu:24:13
      2. boolean  registry.aontu:30:22
-     3. match(.side_effect,"destructive",true,false)  registry.aontu:168:24
+     3. match(.side_effect,"destructive",true,false)  registry.aontu:108:22
    ```
 
 5. `data/call-search-ok.json` is `verdict: valid`, exit 0.
@@ -225,26 +227,29 @@ than its value.
     as 240 against the published 120: `[aontu/scalar_value]: Cannot
     unify values at path $.tools.search_docs.rate_limit.per_minute`,
     exit 1.
-15. `aontu agentsmd registry.aontu` emits the `<!-- aontu:begin -->`
+15. `bad/waived-approval.aontu` sets `requires_approval: false` on
+    `delete_records`: `[aontu/scalar_value]: Cannot unify values at path
+    $.tools.delete_records.requires_approval`, exit 1.
+16. `aontu agentsmd registry.aontu` emits the `<!-- aontu:begin -->`
     stanza with the top-level keys, and its pin equals the output of
     `aontu hash registry.aontu`.
-16. The MCP server: `initialize` answers with the server name
+17. The MCP server: `initialize` answers with the server name
     `aontu`, `tools/list` matches `expected/mcp-tools.json` (`vet`,
     `get`, `why`, `diff`, `canon`, `summary`, `subsume`, `breaking`,
     `set`, `relations`, `reaches`, `view`, `hash`, `trim`,
     `jsonschema`, `jsonschema_import`), and
     the `vet` tool's `inputSchema` requires `schema` and `data`.
-17. `tools/call` of `vet` admits the good call (`valid`, `isError:
+18. `tools/call` of `vet` admits the good call (`valid`, `isError:
     false`) and refuses the bad one with `invalid` and the
     `constraint` finding code.
-18. 100 `vet` calls are answered by one server process, and the
+19. 100 `vet` calls are answered by one server process, and the
     elapsed time is printed.
-19. 20 cold-start CLI vets are timed and printed: the per-call price
+20. 20 cold-start CLI vets are timed and printed: the per-call price
     of shelling out instead of holding the server open.
 
 ## Running it
 
-From this directory, `./check.sh` runs all 19 assertions and exits 0.
+From this directory, `./check.sh` runs all 21 assertions and exits 0.
 The dispatcher's two moves, by hand:
 
 ```sh

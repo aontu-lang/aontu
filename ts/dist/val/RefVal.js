@@ -151,13 +151,17 @@ function ownArgs(ctx, v) {
             pref.peg = ownArgs(ctx, val.peg.clone(ctx, { path: [...val.peg.path] }));
             return pref;
         }
-        if ((true !== val.isFunc && true !== val.isOp) || !Array.isArray(val.peg)) {
+        const waits = null != val.pending;
+        if ((true !== val.isFunc && true !== val.isOp && !waits) || !Array.isArray(val.peg)) {
             return val;
         }
         const out = val.clone(ctx, { path: [...val.path] });
         out.path = [...val.path];
         // A fold's argument reads where the fold stands (ruling 26).
         out.peg = val.peg.map((a) => a.clone(ctx, { path: [...(true === val.folds ? val.path : a.path)] }));
+        if (waits) {
+            out.pending = { atom: val.pending.atom, args: out.peg };
+        }
         return out;
     });
 }
@@ -175,6 +179,8 @@ function pendingCall(v) {
     }
     return (true === v.isFunc || true === v.isOp) && !v.done && true !== v.isPrefFunc && !placed(v);
 }
+const stuck = (v) => true === v.isConjunct ?
+    v.peg.every((t) => !(0, Val_1.pendingMarkWrapper)(t) || stuck(t)) : true === v.stuck;
 function callToCome(v) {
     return true === v?.isConjunct ? v.peg.some((t) => callToCome(t)) :
         (true === v?.isFunc || true === v?.isOp) && !v.done;
@@ -732,7 +738,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                 }
                 // A hide() or type() still to settle is waited for, unless it reached back here above, or it never will.
                 else if (null != out && !snap && !this.mark._hide_found && true !== ctx.still &&
-                    (0, Val_1.pendingMarkWrapper)(out)) {
+                    (0, Val_1.pendingMarkWrapper)(out) && !stuck(out)) {
                     this.waits = true;
                     out = undefined;
                 }
@@ -961,6 +967,6 @@ class RefVal extends FeatureVal_1.FeatureVal {
             this.prefix ? 'prefix' : '',
         ].filter(p => '' != p).join(',');
     }
-} /* node:coverage ignore next 12 */
+} /* node:coverage ignore next 13 */
 exports.RefVal = RefVal;
 //# sourceMappingURL=RefVal.js.map

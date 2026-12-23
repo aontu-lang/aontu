@@ -271,3 +271,37 @@ copy-held-open-and-its-place-sealed	errc	x: close({p: copy({q: open({b: 1})})}) 
 # copy() leaves out the seal a bare close() makes at its target's place.
 copy-of-a-path-beside-a-bare-close	gens	x: copy($.y) & {a: {c: 1, d: 1}}\ny: {a: close() & $.z}\nz: {c: 1}	{"x":{"a":{"c":1,"d":1}},"y":{"a":{"c":1}},"z":{"c":1}}
 copy-of-a-path-to-a-hidden-bare-close	gens	x: copy($.y) & {a: {c: 1}}\ny: hide({a: close()})	{"x":{"a":{"c":1}}}
+
+# A sealed schema the document can't settle alone meets the data beside it.
+sealed-schema-over-its-data	gens	m: close({s: string, r: match(.s, "x", 1, 2)}) & {s: "x"}	{"m":{"r":1,"s":"x"}}
+sealed-schema-over-its-data-in-a-later-statement	gens	m: close({s: string, r: match(.s, "x", 1, 2)})\nm: {s: "x"}	{"m":{"r":1,"s":"x"}}
+sealed-schema-over-another-key	errc	m: close({s: string, r: match(.s, "x", 1, 2)}) & {s: "x", t: 1}	closed
+sealed-schema-over-a-value-its-match-refuses	errc	m: close({s: string, r: match(.s, "x", 1, 2)}) & {s: "x", r: 2}	scalar_value
+sealed-schema-unmet	errc	S: close({s: string, r: match(.s, "x", 1, 2)})	mapval_no_gen
+sealed-schema-met-with-a-key-alone	errc	m: close({s: string, r: match(.s, "x", 1, 2)}) & {t: 1}	closed
+sealed-schema-in-a-name	gens	%S = close({s: string, r: match(.s, "x", 1, 2)})\nm: %S & {s: "x"}	{"m":{"r":1,"s":"x"}}
+sealed-name-over-its-data	gens	%S = {s: string, r: match(.s, "x", 1, 2)}\nm: close(%S) & {s: "x"}	{"m":{"r":1,"s":"x"}}
+sealed-schema-in-a-type	gens	S: type(close({s: string, r: match(.s, "x", 1, 2)}))\nm: $.S & {s: "x"}	{"m":{"r":1,"s":"x"}}
+sealed-schema-over-an-operation	gens	m: close({s: string, r: "h" + .s}) & {s: "x"}	{"m":{"r":"hx","s":"x"}}
+sealed-schema-over-a-copy-of-its-data	gens	m: close({s: string, r: match(.s, "x", 1, 2)}) & $.d\nd: {s: "x"}	{"d":{"s":"x"},"m":{"r":1,"s":"x"}}
+sealed-schema-of-a-member	gens	m: close({a: {s: string, r: match(.s, "x", 1, 2)}}) & {a: {s: "x"}}	{"m":{"a":{"r":1,"s":"x"}}}
+sealed-schema-of-a-member-over-another-key	errc	m: close({a: {s: string, r: match(.s, "x", 1, 2)}}) & {a: {s: "x", t: 1}}	closed
+sealed-schema-of-a-list	gens	m: close([{s: string, r: match(.s, "x", 1, 2)}]) & [{s: "x"}]	{"m":[{"r":1,"s":"x"}]}
+sealed-schema-of-a-list-over-another-element	errc	m: close([{s: string, r: match(.s, "x", 1, 2)}]) & [{s: "x"}, 1]	closed
+sealed-schemas-meet	gens	m: close({s: string, r: match(.s, "x", 1, 2)}) & close({s: "x", r: 1})	{"m":{"r":1,"s":"x"}}
+sealed-schemas-meet-with-other-keys	errc	m: close({s: string, r: match(.s, "x", 1, 2)}) & close({s: "x"}) & {r: 1}	closed
+opened-schema-over-its-data	gens	m: open({s: string, r: match(.s, "x", 1, 2)}) & {s: "x", t: 1}	{"m":{"r":1,"s":"x","t":1}}
+opened-seal-over-its-data	gens	m: open(close({s: string, r: match(.s, "x", 1, 2)})) & {s: "x", t: 1}	{"m":{"r":1,"s":"x","t":1}}
+noted-schema-over-its-data	gens	m: meta({s: string, r: match(.s, "x", 1, 2)}, {a: 1}) & {s: "x"}	{"m":{"r":1,"s":"x"}}
+noted-seal-over-another-key	errc	m: meta(close({s: string, r: match(.s, "x", 1, 2)}), {a: 1}) & {s: "x", t: 1}	closed
+sealed-pack-over-its-data	gens	m: close(pack(["a"], {s: string, r: match(.s, "x", 1, 2)})) & {a: {s: "x"}}	{"m":{"a":{"r":1,"s":"x"}}}
+sealed-pack-of-a-name-over-its-data	gens	%T = {s: string, r: match(.s, "x", 1, 2)}\nm: close(pack(["a", "b"], %T)) & {a: {s: "x"}, b: {s: "y"}}	{"m":{"a":{"r":1,"s":"x"},"b":{"r":2,"s":"y"}}}
+
+# The seal reaches the value of a member that data settles.
+seal-reaches-a-match-its-data-settles	errc	m: close({s: integer, r: match(.s, 1, {t: 1}, 2)}) & {s: 1, r: {u: 1}}	closed
+seal-reaches-a-match-its-data-settles-in-a-list	errc	m: close([{s: integer, r: match(.s, 1, {t: 1}, 2)}]) & [{s: 1, r: {u: 1}}]	closed
+seal-narrows-a-match-its-data-settles	gens	m: close({s: integer, r: match(.s, 1, {t: integer}, 2)}) & {s: 1, r: {t: 3}}	{"m":{"r":{"t":3},"s":1}}
+seal-reaches-below-a-match-its-data-settles	errc	m: close({s: integer, r: match(.s, 1, {t: {v: 1}}, 2)}) & {s: 1, r: {t: {u: 1}}}	closed
+seal-reaches-a-list-its-data-settles	errc	m: close({s: integer, r: match(.s, 1, [1], 2)}) & {s: 1, r: [1, 2]}	closed
+seal-stops-at-an-open-match-its-data-settles	gens	m: close({s: integer, r: open(match(.s, 1, {t: 1}, 2))}) & {s: 1, r: {u: 1}}	{"m":{"r":{"t":1,"u":1},"s":1}}
+seal-stops-at-an-open-result-its-data-settles	gens	m: close({s: integer, r: match(.s, 1, open({t: 1}), 2)}) & {s: 1, r: {u: 1}}	{"m":{"r":{"t":1,"u":1},"s":1}}

@@ -660,8 +660,9 @@ class ConstraintVal extends FeatureVal {
     }
     else if (spec.atom) {
       const args = atomArgs(spec.atom, (spec.peg as any[]) ?? [])
-      // The arguments themselves, whose paths a copy moves with it, not the list they were parsed as.
+      // The arguments, whose paths a copy moves with it, and not their list, whose spread is only checked as written.
       this.peg = args
+      ; (this as any).spread = (spec.peg as any)?.[0]?.spread
       if (TRIAL_ATOMS.includes(spec.atom) && args.some((a: any) => holdsMove(a))) {
         this.invalid = 'invalid-arg'
       }

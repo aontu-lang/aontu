@@ -739,6 +739,14 @@ func pendingMarkWrapper(v Val) bool {
 	return false
 }
 
+func stuck(v Val) bool {
+	if cj, ok := v.(*ConjunctVal); ok {
+		return !slices.ContainsFunc(cj.peg, func(t Val) bool { return pendingMarkWrapper(t) && !stuck(t) })
+	}
+	f, ok := v.(*FuncVal)
+	return ok && f.stuck
+}
+
 // A copy takes `x` from a pending NESTED `hide(x)`/`type(x)`; a root
 // wrapper is left for the caller, which defers on it. So is an `each`'s
 // template, whose mark leaves every instance out of the list it makes.
@@ -1000,7 +1008,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 			return rec
 		}
 	}
-	if pending && !ctx.still {
+	if pending && !ctx.still && !stuck(node) {
 		rv.waits = true
 		return nil
 	}

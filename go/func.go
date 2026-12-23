@@ -31,35 +31,35 @@ func answersAt(f *FuncVal, out Val) bool {
 var wrapperFuncs = map[string]bool{"meta": true, "deprecate": true, "ident": true,
 	"type": true, "hide": true, "close": true, "open": true}
 
-// A rider, a mark or a seal around a container holding a hole: no call.
-func wrapsBag(v Val) bool {
+// A rider, a mark or a seal around a container holding a hole, or, `waits`, a rider or a seal around any: no call.
+func wrapsBag(v Val, waits bool) bool {
 	f, ok := v.(*FuncVal)
-	if !ok || !wrapperFuncs[f.name] || 0 == len(f.peg) {
+	if !ok || !wrapperFuncs[f.name] || 0 == len(f.peg) || (waits && ("type" == f.name || "hide" == f.name)) {
 		return false
 	}
 	switch f.peg[0].(type) {
 	case *MapVal, *ListVal:
-		return holeIn(f.peg[0], true)
+		return waits || holeIn(f.peg[0], true)
 	}
-	return wrapsBag(f.peg[0])
+	return wrapsBag(f.peg[0], waits)
 }
 
-func wrapSettled(args []Val) bool {
+func wrapSettled(args []Val, waits bool) bool {
 	for _, a := range args[1:] {
 		if a.Dc() != DONE {
 			return false
 		}
 	}
-	return !wrapsBag(args[0]) || wrapSettled(args[0].(*FuncVal).peg)
+	return !wrapsBag(args[0], waits) || wrapSettled(args[0].(*FuncVal).peg, waits)
 }
 
 // An outer seal reaches the container once the wrappers inside resolve.
-func openWrap(ctx *Ctx, base []string, v Val) Val {
+func openWrap(ctx *Ctx, base []string, v Val, waits bool) Val {
 	f, ok := v.(*FuncVal)
-	if !ok || !wrapsBag(f) {
+	if !ok || !wrapsBag(f, waits) {
 		return v
 	}
-	return f.resolve(ctx, base, append([]Val{openWrap(ctx, base, f.peg[0])}, f.peg[1:]...))
+	return f.resolve(ctx, base, append([]Val{openWrap(ctx, base, f.peg[0], waits)}, f.peg[1:]...))
 }
 
 // placesResult names the calls whose answer TypeScript's `place` stamps
@@ -342,6 +342,9 @@ type FuncVal struct {
 	writtenArgs []Val
 	// asks is what a match chooses by before a pattern is read, which each copy keeps (decision 158).
 	asks []Val
+	// stuck marks a type() or hide() left as it was by a pass that makes what the document can: what it waits for
+	// isn't coming.
+	stuck bool
 }
 
 // A gen call's custom expression is taken where the call is built: its hole is the call's.
@@ -527,7 +530,8 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 	}
 
-	through := !isTop(peer) && !peer.Nil() && Val(f) != peer && wrapsBag(f)
+	met := !isTop(peer) && !peer.Nil() && Val(f) != peer
+	through := met && wrapsBag(f, false)
 
 	if isTop(peer) && (f.mtype || f.mhide) {
 		f.setDc(DONE)
@@ -605,9 +609,12 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		pegdone = false
 	}
 
-	if pegdone || (through && wrapSettled(newpeg)) {
+	// What the document can't settle in a sealed or ridden bag waits for what the bag meets.
+	waits := met && !pegdone && !through && ctx.settle && wrapsBag(f, true)
+	through = through || waits
+	if pegdone || (through && wrapSettled(newpeg, waits)) {
 		if through {
-			newpeg = append([]Val{openWrap(ctx, base, newpeg[0])}, newpeg[1:]...)
+			newpeg = append([]Val{openWrap(ctx, base, newpeg[0], waits)}, newpeg[1:]...)
 		}
 		result := absent
 		// A call over a key that waits for its place waits with it, as any value.
@@ -689,6 +696,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		nf.spr = f.spr
 		// A mark on an argument stays there: a call marked before it's made would be left unmade.
 		nf.mtype, nf.mhide = f.mtype, f.mhide
+		nf.stuck = ctx.settle && pendingMarkWrapper(f) && 0 < len(newpeg) && newpeg[0].Canon() == f.peg[0].Canon()
 		out = nf
 	} else if peer.Nil() {
 		f.notdone()

@@ -321,7 +321,7 @@ budget-depth-self-read-as-a-default	errc	x: {&: {c: 1}, a: *$.x | "a"}	empty
 budget-depth-self-read-as-a-default-leaves-the-other-arm	gens	x: {&: {c: 1}, a: *$.x | {d: 2}}	{"x":{"a":{"c":1,"d":2}}}
 budget-depth-self-read-and-a-maybe	errc	x: {&: {b?: 3}, a?: $.x, c: maybe($.x)}	unify_cycle
 budget-depth-self-read-and-a-call-in-the-template	errc	x: {&: {b?: open("b"), a: $.x}, b: 1, a: $.x}	scalar_kind
-budget-depth-self-read-and-calls-beside-it	errc	x: {&: {b?: open("b"), a: $.x}, c: $.x.a, b: open(type("a")), a: $.x}	unify_cycle
+budget-depth-self-read-and-calls-beside-it	errc	x: {&: {b?: open("b"), a: $.x}, c: $.x.a, b: open(type("a")), a: $.x}	scalar_kind
 budget-depth-self-read-in-an-optional-member	errc	x: {&: {c: $.y.a}, b: 3, a?: (*$.x | ("a" | 2))}\ny: {c?: each(["a"], true), b: $.y}	scalar_kind
 budget-depth-self-read-through-two-generators	errc	x: each({c: pack({&: {c: 1}, c: $.x}, _)}, _)	unify_cycle
 budget-depth-self-read-through-two-generators-twice	errc	x: each({c: pack({&: map, c: $.x, b: $.x.a}, _)}, _)	unify_cycle

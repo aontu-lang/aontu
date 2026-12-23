@@ -116,3 +116,20 @@ key-in-a-body-read-by-a-sibling	gens	%T = {a: key(0), b: .a}\nx: %T	{"x":{"a":"a
 key-in-a-body-read-by-a-sibling-fits	gens	%T = {a: key(0), b: .a & "b"}\nx: %T	{"x":{"a":"a","b":"b"}}
 key-in-a-body-read-by-a-sibling-clashes	errc	%T = {a: key(0), b: .a & "a"}\nx: %T	scalar_value
 call-over-a-key-inside-a-body-clash-at-its-use	errc	%T = {a: upper(key(0)) & 1}\nx: %T	scalar_kind
+
+# A key under a default reads the place the default stands at (#465).
+key-in-a-default-alone	gens	a: b: *key(0)	{"a":{"b":"b"}}
+key-in-a-default	gens	a: b: *key(0) | "x"	{"a":{"b":"b"}}
+key-in-a-default-above	gens	a: {b: *key() | "x"}	{"a":{"b":"a"}}
+key-in-a-default-in-a-call	gens	a: b: *upper(key(0)) | "x"	{"a":{"b":"B"}}
+key-in-a-default-in-a-sum	gens	a: b: *("p" + key(0)) | "x"	{"a":{"b":"pb"}}
+key-in-a-default-in-a-meet	gens	a: b: *(key(0) & string) | "x"	{"a":{"b":"b"}}
+key-in-a-default-met-by-the-other-arm	gens	a: b: *key(0) | "x"\na: b: "x"	{"a":{"b":"x"}}
+key-in-a-default-met-by-other-data	gens	a: {b: *key() | string}\na: b: "z"	{"a":{"b":"z"}}
+key-in-a-default-in-a-template	gens	a: {&: *key(0) | "x", b: string}	{"a":{"b":"b"}}
+key-in-a-default-in-a-template-twice	gens	a: {&: *key(0) | "x", b: string, c: string}	{"a":{"b":"b","c":"c"}}
+key-in-a-default-copied	gens	a: {b: *key() | "x"}\ny: {z: $.a.b}	{"a":{"b":"a"},"y":{"z":"y"}}
+key-in-a-default-copied-with-its-map	gens	a: {b: *key() | "x"}\ny: {w: $.a}	{"a":{"b":"a"},"y":{"w":{"b":"w"}}}
+key-in-a-default-copied-from-a-template	gens	x: {&: {name: *key() | string}, p: {}, q: {}}\ny: {r: $.x.q}	{"x":{"p":{"name":"p"},"q":{"name":"q"}},"y":{"r":{"name":"r"}}}
+key-in-a-default-in-a-name	gens	%T = {b: *key() | string}\nx: {&: %T, p: {}, q: {}}	{"x":{"p":{"b":"p"},"q":{"b":"q"}}}
+key-in-a-default-in-a-type	gens	x: {p: $.t, q: $.t}\nt: type({b: *key() | string})	{"x":{"p":{"b":"p"},"q":{"b":"q"}}}

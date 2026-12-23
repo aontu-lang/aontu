@@ -117,7 +117,11 @@ function sealTree(v: any, closed: boolean, dir: boolean = false, ctx?: AontuCont
     v.spread.cj = tmpl
   }
   for (const key of Object.keys(v.peg)) {
-    again = sealTree(v.peg[key], closed, dir, ctx, later) || again
+    const child = v.peg[key]
+    // What a member still to be made comes to is sealed once it is there.
+    const made = true === child.isMap || true === child.isList || true === child.done ? undefined : later?.(child)
+    v.peg[key] = made ?? child
+    again = undefined !== made || sealTree(child, closed, dir, ctx, later) || again
   }
   if (again) {
     v.dc = 0

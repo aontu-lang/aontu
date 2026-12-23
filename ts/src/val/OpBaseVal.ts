@@ -203,10 +203,10 @@ class OpBaseVal extends FeatureVal {
 
 
   gen(ctx?: AontuContext) {
-    // Unresolved op cannot be generated, so always an error.
+    // An operation still to be made waits for its operands, as a call does.
     let nil = makeNilErr(
       ctx,
-      'op',
+      'no_gen',
       this,
       undefined
     )

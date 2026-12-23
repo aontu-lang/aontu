@@ -90,10 +90,9 @@ than its value.
   `clock.today` is stamped by CI. The cross-field rule "expired
   flags must be disabled" is `filter($.flags, { expiry:
   below($.clock.today), enabled: true })` feeding
-  `must(close({}), ...)`: the violation set must be empty. It lives
-  in `policy.aontu` rather than in a shared `Flag` definition, because
-  a relative reference inside a referenced definition does not rebind
-  to the instance. The audit judges concrete enablement, and every
+  `must(close({}), ...)`: the violation set must be empty. It
+  stands in `policy.aontu`, once for the catalog and once for each
+  effective view. The audit judges concrete enablement, and every
   value `aontu model set` writes is a concrete literal.
 - **Bare preferences on defaulted fields, types in the schema
   document.** The catalog's defaulted fields carry bare preferences

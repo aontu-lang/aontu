@@ -554,3 +554,27 @@ pref-waiting-call-in-a-member-of-two-templates-read	gens	x: {&: {n: *sum([..a, 1
 pref-waiting-call-in-a-member-of-three-templates-read	gens	x: {&: {n: *sum([..a, 1]) | number}, p: {a: 1}}\nx: {&: {n: number}}\nx: {&: {n: max(9)}}\ny: $.x	{"x":{"p":{"a":1,"n":2}},"y":{"p":{"a":1,"n":2}}}
 pref-absent-call-in-a-marked-template-read	errc	x: hide({&: true}) & {&: *maybe($.gone) | true, b: *key() | 1}\ny: $.x & {b: string}	empty
 pref-waiting-match-in-a-type-used-as-a-template	errc	x: {t: hide(type({b: *match($.d, {a: {b: 2}}, number, true) | 1}))}\nx: {t: {&: sum([1, 2]) & integer, b: key()}}\ny: {&: $.x.t, p: {}}\nd: {a: {b: 2}}	scalar_kind
+
+# A default that reads the place it stands in reads what every term there gives, whichever is
+# written first.
+pref-reads-a-term-to-come	gens	p: (*{m: .h} | {}) & {h: [1], j: 1}	{"p":{"h":[1],"j":1,"m":[1]}}
+pref-reads-a-term-before-it	gens	p: {h: [1], j: 1} & (*{m: .h} | {})	{"p":{"h":[1],"j":1,"m":[1]}}
+pref-in-a-name-reads-a-term-to-come	gens	p: %T & {h: [1], j: 1}\n%T = *{m: .h} | {}	{"p":{"h":[1],"j":1,"m":[1]}}
+pref-at-a-path-reads-a-term-to-come	gens	p: $.t & {h: [1], j: 1}\nt: *{m: .h} | {}	{"p":{"h":[1],"j":1,"m":[1]},"t":{}}
+pref-reads-a-meet-to-come	gens	p: (*{n: .j, j: {}} | {}) & {j: {c: 1}}	{"p":{"j":{"c":1},"n":{"c":1}}}
+pref-reads-a-meet-before-it	gens	p: {j: {c: 1}} & (*{n: .j, j: {}} | {})	{"p":{"j":{"c":1},"n":{"c":1}}}
+pref-copies-a-term-to-come	gens	p: (*{n: copy(.j)} | {}) & {j: [1]}	{"p":{"j":[1],"n":[1]}}
+pref-matches-a-term-to-come	gens	p: (*{n: match(.j, [1], "y", "n")} | {}) & {j: [1]}	{"p":{"j":[1],"n":"y"}}
+pref-reads-a-term-that-is-a-path	gens	p: (*{n: .j} | {}) & {j: $.z}\nz: copy($.w)\nw: [1]	{"p":{"j":[1],"n":[1]},"w":[1],"z":[1]}
+pref-alone-reads-a-meet-to-come	gens	p: *{n: .j, j: {}} & {j: {c: 1}}	{"p":{"j":{"c":1},"n":{"c":1}}}
+pref-twins-read-a-term-to-come	gens	p: (*{n: .j} | *{n: .k}) & {j: [1], k: [1]}	{"p":{"j":[1],"k":[1],"n":[1]}}
+pref-asks-maybe-of-a-term-to-come	gens	p: (*{m: maybe(.k)} | {}) & {k: 1}	{"p":{"k":1,"m":1}}
+pref-asks-maybe-of-a-templates-member	gens	x: {&: {k: 1}, p: *{m: maybe(.k)} | {}}	{"x":{"p":{"k":1,"m":1}}}
+pref-template-reads-the-member	gens	x: {&: *{n: .k, k: integer} | {}, p: {k: 2}}	{"x":{"p":{"k":2,"n":2}}}
+pref-template-at-a-path-reads-the-member	gens	x: {&: $.t, p: {k: 2}}\nt: *{n: .k} | {}	{"t":{},"x":{"p":{"k":2,"n":2}}}
+
+# A default over an operation whose operand is still to come waits, as one over a call does.
+pref-over-a-sum-of-a-default	errc	x: {lo: *1 | integer, hi: *(.lo + 10) | integer}	no_gen
+pref-over-a-sum-of-a-default-in-a-list	errc	x: {lo: *1 | integer, hi: [*(..lo + 10) | integer]}	no_gen
+pref-over-a-sum-of-a-default-given	gens	x: {lo: *1 | integer, hi: *(.lo + 10) | integer}\nx: {lo: 5}	{"x":{"hi":15,"lo":5}}
+pref-over-a-sum-of-a-kind	errc	x: {lo: integer, hi: *("n" + .lo) | string}	no_gen

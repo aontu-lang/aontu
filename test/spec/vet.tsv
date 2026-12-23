@@ -1544,3 +1544,86 @@ vet-default-over-match-and-no-data-under-partial	verdict	k: 1\na: *match($.k, 1,
 vet-default-over-a-sealed-each-and-its-own-value	verdict	a: *(close() & each([1], {x: 1})) | list	{"a": [{"x": 1}]}	{"verdict":"valid"}
 vet-default-over-a-sealed-each-and-its-own-value-with-no-fill	verdict	a: *(close() & each([1], {x: 1})) | list	{"a": [{"x": 1}]}	{"verdict":"valid","opts":{"noFill":true}}
 vet-default-over-a-sealed-each-and-its-own-value-under-partial	verdict	a: *(close() & each([1], {x: 1})) | list	{"a": [{"x": 1}]}	{"verdict":"valid","opts":{"partial":true}}
+
+# A path that leads through a value the data has still to settle waits for it: it names nothing only once
+# that value is there without the member (#1279).
+vet-path-through-a-path-waits-for-a-match	verdict	k: {n: integer}\ny: $.q.z\nz: match($.k.n, 1, 2, 3)\nq: {z: $.z}	{}	{"verdict":"incomplete"}
+vet-path-through-a-path-waits-for-a-match-with-no-fill	verdict	k: {n: integer}\ny: $.q.z\nz: match($.k.n, 1, 2, 3)\nq: {z: $.z}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-path-through-a-path-waits-for-a-match-under-partial	verdict	k: {n: integer}\ny: $.q.z\nz: match($.k.n, 1, 2, 3)\nq: {z: $.z}	{}	{"verdict":"valid","opts":{"partial":true}}
+vet-path-through-a-path-reads-a-match	verdict	k: {n: integer}\ny: $.q.z\nz: match($.k.n, 1, 2, 3)\nq: {z: $.z}	{"k": {"n": 1}}	{"verdict":"valid"}
+vet-path-through-a-path-reads-a-match-with-no-fill	verdict	k: {n: integer}\ny: $.q.z\nz: match($.k.n, 1, 2, 3)\nq: {z: $.z}	{"k": {"n": 1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-path-through-a-path-refuses-another-value	verdict	k: {n: integer}\ny: $.q.z\nz: match($.k.n, 1, 2, 3)\nq: {z: $.z}	{"k": {"n": 1}, "y": 3}	{"verdict":"invalid"}
+vet-path-through-a-path-in-a-list-waits	verdict	k: {n: integer}\np: [$.q.z]\nz: match($.k.n, 1, 2, 3)\nq: {z: $.z}	{}	{"verdict":"incomplete"}
+vet-path-through-two-paths-waits	verdict	k: {n: integer}\ny: $.q\nq: $.r\nr: $.z\nz: match($.k.n, 1, 2, 3)	{}	{"verdict":"incomplete"}
+vet-path-through-two-paths-waits-under-partial	verdict	k: {n: integer}\ny: $.q\nq: $.r\nr: $.z\nz: match($.k.n, 1, 2, 3)	{}	{"verdict":"valid","opts":{"partial":true}}
+vet-path-through-five-paths-waits	verdict	k: {n: integer}\na: $.b\nb: $.c\nc: $.d\nd: $.e\ne: $.f\nf: $.z\nz: match($.k.n, 1, 2, 3)	{}	{"verdict":"incomplete"}
+vet-path-through-a-path-waits-for-a-sum	verdict	k: {n: integer}\ny: $.q.z\nz: $.k.n + 1\nq: {z: $.z}	{}	{"verdict":"incomplete"}
+vet-path-through-a-path-in-a-template-waits	verdict	k: {n: integer}\nx: {&: {m: $.z}, p: {}}\ny: $.x.p.m\nz: match($.k.n, 1, 2, 3)	{}	{"verdict":"incomplete"}
+vet-path-past-a-match-waits	verdict	k: {n: integer}\nb: $.z.a\nz: match($.k.n, 1, {a: 2}, {a: 3})	{}	{"verdict":"incomplete"}
+vet-path-past-a-match-waits-with-no-fill	verdict	k: {n: integer}\nb: $.z.a\nz: match($.k.n, 1, {a: 2}, {a: 3})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-path-past-a-match-waits-under-partial	verdict	k: {n: integer}\nb: $.z.a\nz: match($.k.n, 1, {a: 2}, {a: 3})	{}	{"verdict":"valid","opts":{"partial":true}}
+vet-path-past-a-match-reads-it	verdict	k: {n: integer}\nb: $.z.a\nz: match($.k.n, 1, {a: 2}, {a: 3})	{"k": {"n": 1}}	{"verdict":"valid"}
+vet-path-past-a-match-in-a-list-waits	verdict	k: {n: integer}\nb: $.z.0\nz: match($.k.n, 1, [2], [3])	{}	{"verdict":"incomplete"}
+vet-path-past-a-match-beside-a-map-waits	verdict	k: {n: integer}\nb: $.z.c\nz: match($.k.n, 1, {a: 2}, {a: 3}) & {c: 1}	{}	{"verdict":"incomplete"}
+vet-path-past-a-path-to-a-match-waits	verdict	k: {n: integer}\nb: $.q.a\nq: $.z\nz: match($.k.n, 1, {a: 2}, {a: 3})	{}	{"verdict":"incomplete"}
+vet-path-past-a-match-at-a-member-waits	verdict	k: {n: integer}\nb: $.z.a.b\nz: {a: match($.k.n, 1, {b: 2}, {b: 3})}	{}	{"verdict":"incomplete"}
+vet-path-past-a-match-in-a-template-waits	verdict	k: {n: integer}\nb: $.z.p.a\nz: {&: match($.k.n, 1, {a: 2}, {a: 3}), p: {}}	{}	{"verdict":"incomplete"}
+vet-path-past-a-hidden-match-waits	verdict	k: {n: integer}\nb: $.z.a\nz: hide(match($.k.n, 1, {a: 2}, {a: 3}))	{}	{"verdict":"incomplete"}
+vet-path-past-a-sealed-match-waits	verdict	k: {n: integer}\nb: $.z.a\nz: close(match($.k.n, 1, {a: 2}, {a: 3}))	{}	{"verdict":"incomplete"}
+vet-path-past-a-match-to-no-member	verdict	k: {n: integer}\nb: $.z.x\nz: match($.k.n, 1, {a: 2}, {a: 3})	{}	{"verdict":"error"}
+vet-default-over-a-path-that-waits	verdict	k: {n: integer}\nb: *$.z | integer\nz: match($.k.n, 1, 2, 3)	{}	{"verdict":"incomplete"}
+vet-default-over-a-path-that-waits-with-no-fill	verdict	k: {n: integer}\nb: *$.z | integer\nz: match($.k.n, 1, 2, 3)	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-default-over-a-path-that-waits-under-partial	verdict	k: {n: integer}\nb: *$.z | integer\nz: match($.k.n, 1, 2, 3)	{}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-over-a-path-that-waits-and-the-data	verdict	k: {n: integer}\nb: *$.z | integer\nz: match($.k.n, 1, 2, 3)	{"k": {"n": 1}, "b": 7}	{"verdict":"valid"}
+vet-default-over-a-path-through-a-path-waits	verdict	k: {n: integer}\nb: *$.q.z | integer\nq: {z: $.z}\nz: match($.k.n, 1, 2, 3)	{}	{"verdict":"incomplete"}
+
+# A check or a default in a copied body reads the copy's own siblings (#812, #465).
+vet-copied-check-in-a-type-equal	verdict	t: type({a: integer, b: integer & must(.a, "m")})\nm: $.t	{"m":{"a":3,"b":3}}	{"verdict":"valid"}
+vet-copied-check-in-a-type-apart	verdict	t: type({a: integer, b: integer & must(.a, "m")})\nm: $.t	{"m":{"a":3,"b":2}}	{"verdict":"invalid"}
+vet-copied-check-in-a-type-no-data	verdict	t: type({a: integer, b: integer & must(.a, "m")})\nm: $.t	{}	{"verdict":"incomplete"}
+vet-copied-check-in-a-type-no-data-under-partial	verdict	t: type({a: integer, b: integer & must(.a, "m")})\nm: $.t	{}	{"verdict":"valid","opts":{"partial":true}}
+vet-copied-check-in-a-type-half-the-data	verdict	t: type({a: integer, b: integer & must(.a, "m")})\nm: $.t	{"m":{"a":3}}	{"verdict":"incomplete"}
+vet-copied-check-in-a-type-half-the-data-under-partial	verdict	t: type({a: integer, b: integer & must(.a, "m")})\nm: $.t	{"m":{"a":3}}	{"verdict":"valid","opts":{"partial":true}}
+vet-copied-check-bound-in-a-type	verdict	t: type({a: integer, b: min(.a)})\nm: $.t	{"m":{"a":2,"b":3}}	{"verdict":"valid"}
+vet-copied-check-bound-in-a-type-below	verdict	t: type({a: integer, b: min(.a)})\nm: $.t	{"m":{"a":2,"b":1}}	{"verdict":"invalid"}
+vet-copied-check-in-a-name-equal	verdict	%T = {a: integer, b: integer & must(.a, "m")}\nm: %T	{"m":{"a":3,"b":3}}	{"verdict":"valid"}
+vet-copied-check-in-a-name-apart	verdict	%T = {a: integer, b: integer & must(.a, "m")}\nm: %T	{"m":{"a":3,"b":2}}	{"verdict":"invalid"}
+vet-copied-check-in-a-template-equal	verdict	invoices: {&: {net: integer, vat: integer, gross: integer & must(.net + .vat, "gross is net + vat")}}	{"invoices":{"a":{"net":100,"vat":19,"gross":119}}}	{"verdict":"valid"}
+vet-copied-check-in-a-template-apart	verdict	invoices: {&: {net: integer, vat: integer, gross: integer & must(.net + .vat, "gross is net + vat")}}	{"invoices":{"a":{"net":100,"vat":19,"gross":119},"b":{"net":100,"vat":19,"gross":120}}}	{"verdict":"invalid"}
+vet-copied-check-in-a-template-over-the-schemas-own	verdict	invoices: {&: {net: integer, vat: integer, gross: integer & must(.net + .vat, "gross is net + vat")}, a: {net: 100, vat: 19, gross: 119}}	{}	{"verdict":"valid"}
+vet-copied-check-in-a-template-over-the-schemas-own-with-no-fill	verdict	invoices: {&: {net: integer, vat: integer, gross: integer & must(.net + .vat, "gross is net + vat")}, a: {net: 100, vat: 19, gross: 119}}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-copied-check-in-a-template-over-the-schemas-own-under-partial	verdict	invoices: {&: {net: integer, vat: integer, gross: integer & must(.net + .vat, "gross is net + vat")}, a: {net: 100, vat: 19, gross: 119}}	{}	{"verdict":"valid","opts":{"partial":true}}
+vet-copied-check-in-a-template-over-the-schemas-own-apart	verdict	invoices: {&: {net: integer, vat: integer, gross: integer & must(.net + .vat, "gross is net + vat")}, a: {net: 100, vat: 19, gross: 120}}	{}	{"verdict":"error"}
+vet-copied-check-in-a-template-over-the-schemas-own-apart-with-no-fill	verdict	invoices: {&: {net: integer, vat: integer, gross: integer & must(.net + .vat, "gross is net + vat")}, a: {net: 100, vat: 19, gross: 120}}	{}	{"verdict":"error","opts":{"noFill":true}}
+vet-copied-check-in-a-template-over-the-schemas-own-apart-under-partial	verdict	invoices: {&: {net: integer, vat: integer, gross: integer & must(.net + .vat, "gross is net + vat")}, a: {net: 100, vat: 19, gross: 120}}	{}	{"verdict":"error","opts":{"partial":true}}
+vet-copied-check-in-a-list-template-apart	verdict	l: [&: {a: integer, b: integer & must(.a, "m")}]	{"l":[{"a":1,"b":1},{"a":1,"b":2}]}	{"verdict":"invalid"}
+vet-copied-default-over-a-sibling	verdict	x: {&: {lo: integer, hi: *(.lo + 10) | integer}}	{"x":{"p":{"lo":1},"q":{"lo":2,"hi":5}}}	{"verdict":"valid"}
+vet-copied-default-over-a-sibling-under-partial	verdict	x: {&: {lo: integer, hi: *(.lo + 10) | integer}}	{"x":{"p":{"lo":1},"q":{"lo":2,"hi":5}}}	{"verdict":"valid","opts":{"partial":true}}
+vet-copied-default-over-a-sibling-no-data	verdict	x: {&: {lo: integer, hi: *(.lo + 10) | integer}}	{"x":{"p":{}}}	{"verdict":"incomplete"}
+vet-copied-default-over-a-sibling-no-data-under-partial	verdict	x: {&: {lo: integer, hi: *(.lo + 10) | integer}}	{"x":{"p":{}}}	{"verdict":"valid","opts":{"partial":true}}
+vet-copied-default-over-a-siblings-default	verdict	x: {&: {lo: *1 | integer, hi: *(.lo + 10) | integer}}	{"x":{"p":{}}}	{"verdict":"incomplete"}
+vet-default-over-a-sum-no-operand	verdict	k: {n: integer}\nb: *($.k.n + 1) | integer	{}	{"verdict":"incomplete"}
+vet-default-over-a-sum-no-operand-with-no-fill	verdict	k: {n: integer}\nb: *($.k.n + 1) | integer	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-default-over-a-sum-no-operand-under-partial	verdict	k: {n: integer}\nb: *($.k.n + 1) | integer	{}	{"verdict":"valid","opts":{"partial":true}}
+vet-default-over-a-sum-with-its-operand	verdict	k: {n: integer}\nb: *($.k.n + 1) | integer	{"k":{"n":1}}	{"verdict":"valid"}
+vet-default-over-a-sum-of-text	verdict	k: {s: string}\nb: *("x" + $.k.s) | string	{}	{"verdict":"incomplete"}
+vet-default-over-a-sum-in-a-list	verdict	k: {n: integer}\nb: [*($.k.n + 1) | integer]	{}	{"verdict":"incomplete"}
+vet-copied-default-over-a-key	verdict	x: {&: {name: *key() | string}}	{"x":{"p":{},"q":{"name":"z"}}}	{"verdict":"valid"}
+vet-copied-default-over-a-key-with-no-fill	verdict	x: {&: {name: *key() | string}}	{"x":{"p":{},"q":{"name":"z"}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-copied-default-over-a-key-of-another-kind	verdict	x: {&: {name: *key() | string}}	{"x":{"p":{"name":1}}}	{"verdict":"invalid"}
+
+# A sealed schema that the document can't settle alone meets the data.
+vet-sealed-schema-over-its-data	verdict	m: close({s: string, r: match(.s, "x", 1, 2)})	{"m":{"s":"x"}}	{"verdict":"valid"}
+vet-sealed-schema-over-its-data-with-no-fill	verdict	m: close({s: string, r: match(.s, "x", 1, 2)})	{"m":{"s":"x"}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-sealed-schema-agreed	verdict	m: close({s: string, r: match(.s, "x", 1, 2)})	{"m":{"s":"x","r":1}}	{"verdict":"valid"}
+vet-sealed-schema-apart	verdict	m: close({s: string, r: match(.s, "x", 1, 2)})	{"m":{"s":"x","r":2}}	{"verdict":"invalid"}
+vet-sealed-schema-over-another-key	verdict	m: close({s: string, r: match(.s, "x", 1, 2)})	{"m":{"s":"x","t":1}}	{"verdict":"invalid"}
+vet-sealed-schema-no-data	verdict	m: close({s: string, r: match(.s, "x", 1, 2)})	{}	{"verdict":"incomplete"}
+vet-sealed-schema-no-data-under-partial	verdict	m: close({s: string, r: match(.s, "x", 1, 2)})	{}	{"verdict":"valid","opts":{"partial":true}}
+vet-sealed-schema-over-a-result	verdict	m: close({s: integer, r: match(.s, 1, {t: 1}, 2)})	{"m":{"s":1,"r":{"u":1}}}	{"verdict":"invalid"}
+vet-sealed-template-over-its-data	verdict	m: {&: close({s: string, r: match(.s, "x", 1, 2)})}	{"m":{"a":{"s":"x"}}}	{"verdict":"valid"}
+vet-sealed-pack-over-its-data	verdict	m: close(pack(["a"], {s: string, r: match(.s, "x", 1, 2)}))	{"m":{"a":{"s":"x"}}}	{"verdict":"valid"}
+vet-sealed-type-over-its-data	verdict	T: type(close({s: string, r: match(.s, "x", 1, 2)}))\nm: $.T	{"m":{"s":"x"}}	{"verdict":"valid"}
+vet-opened-schema-over-its-data	verdict	m: open({s: string, r: match(.s, "x", 1, 2)})	{"m":{"s":"x","t":1}}	{"verdict":"valid"}
+vet-hide-in-a-pack-over-its-data	verdict	T: hide({s: string, r: match(.s, "x", 1, 2)})\nm: pack(["a"], $.T)	{"m":{"a":{"s":"x"}}}	{"verdict":"valid"}
+vet-hide-in-a-pack-apart	verdict	T: hide({s: string, r: match(.s, "x", 1, 2)})\nm: pack(["a"], $.T)	{"m":{"a":{"s":"x","r":2}}}	{"verdict":"invalid"}

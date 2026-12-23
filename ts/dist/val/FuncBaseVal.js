@@ -102,19 +102,19 @@ function inTrial(ctx, trial) {
 }
 const WRAPPERS = new Set(['meta', 'deprecate', 'ident', 'type', 'hide', 'close', 'open']);
 exports.WRAPPERS = WRAPPERS;
-// A rider, a mark or a seal around a container holding a hole: no call.
-function wrapsBag(v) {
+// A rider, a mark or a seal around a container holding a hole, or, `waits`, a rider or a seal around any: no call.
+function wrapsBag(v, waits) {
     const inner = true === v?.isFunc && WRAPPERS.has(v.funcname()) ? v.peg[0] : undefined;
-    return null != inner &&
-        (true === inner.isMap || true === inner.isList ? (0, PlaceVal_1.hasPlace)(inner) : wrapsBag(inner));
+    return null != inner && !(waits && (true === v.isTypeFunc || true === v.isHideFunc)) &&
+        (true === inner.isMap || true === inner.isList ? true === waits || (0, PlaceVal_1.hasPlace)(inner) : wrapsBag(inner, waits));
 }
-function wrapSettled(args) {
+function wrapSettled(args, waits) {
     return args.slice(1).every((a) => a.done) &&
-        (!wrapsBag(args[0]) || wrapSettled(args[0].peg));
+        (!wrapsBag(args[0], waits) || wrapSettled(args[0].peg, waits));
 }
 // An outer seal reaches the container once the wrappers inside resolve.
-function openWrap(ctx, v) {
-    return wrapsBag(v) ? v.resolve(ctx, [openWrap(ctx, v.peg[0]), ...v.peg.slice(1)]) : v;
+function openWrap(ctx, v, waits) {
+    return wrapsBag(v, waits) ? v.resolve(ctx, [openWrap(ctx, v.peg[0], waits), ...v.peg.slice(1)]) : v;
 }
 // A member under a call whose data is being driven is its input, not its output.
 function feeding(ctx, path) {
@@ -243,7 +243,8 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
         if (this.staged && !ctx.settle) {
             return this.residuate(peer, ctx);
         }
-        const through = !peer.isTop && !peer.isNil && this.id !== peer.id && wrapsBag(this);
+        const met = !peer.isTop && !peer.isNil && this.id !== peer.id;
+        let through = met && wrapsBag(this);
         const TOP = (0, top_1.top)();
         const te = ctx.explain && (0, utility_1.explainOpen)(ctx, ctx.explain, 'Func:' + this.funcname(), this, peer);
         let why = '';
@@ -279,17 +280,20 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
                 // ABSENCE PROPAGATES, ahead of deferResolve.
                 const gone = this.forgives ? undefined :
                     newpeg.find((a) => true === a.isAbsent);
-                if ((pegdone || (through && wrapSettled(newpeg))) &&
+                // What the document can't settle in a sealed or ridden bag waits for what the bag meets.
+                const waits = met && !pegdone && !through && ctx.settle && wrapsBag(this, true);
+                through ||= waits;
+                if ((pegdone || (through && wrapSettled(newpeg, waits))) &&
                     (undefined !== gone || !this.deferResolve(ctx, newpeg))) {
                     // The signature gate (sketch/SIGNATURES.0.md): the driven arguments against the declared
                     // signature, before the builtin's own logic sees them.
                     if (through) {
-                        newpeg = [openWrap(ctx, newpeg[0]), ...newpeg.slice(1)];
+                        newpeg = [openWrap(ctx, newpeg[0], waits), ...newpeg.slice(1)];
                     }
                     // A call over a key that waits for its place waits with it, as any value.
-                    const waits = !newpeg.some((a) => a.isNil) &&
+                    const keyed = !newpeg.some((a) => a.isNil) &&
                         newpeg.some((a) => (0, unify_1.holds)(a, unify_1.unplaced));
-                    const made = gone ?? (waits ? waiting(ctx) :
+                    const made = gone ?? (keyed ? waiting(ctx) :
                         (0, siggate_1.sigRefuse)(ctx, this, newpeg) ?? this.resolve(ctx, newpeg));
                     const resolved = this.copyMade && !made.isNil ?
                         (0, SealVal_1.plainCopy)(made.clone(ctx, { dup: true }), false) : made;
@@ -325,6 +329,8 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
                     this.notdone();
                     out = this.make(ctx, { peg: newpeg, mark });
                     out.copyMade = this.copyMade;
+                    out.stuck = ctx.settle && (this.isTypeFunc || this.isHideFunc) &&
+                        newpeg[0]?.canon === this.peg[0]?.canon;
                     out.site.row = this.site.row;
                     out.site.col = this.site.col;
                     out.site.url = this.site.url;

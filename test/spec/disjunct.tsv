@@ -134,3 +134,17 @@ disjunct-arm-stray-path-in-an-optional-member	gens	x?: {a: 1, b: .d} | "z"	{"x":
 disjunct-arm-stray-paths-leave-no-arm	errc	x: {a: 1, b: .d} | {c: .q}	empty
 disjunct-arm-path-a-met-map-answers	gens	x: ({a: 1, b: .d} | "z") & {d: 5}	{"x":{"a":1,"b":5,"d":5}}
 disjunct-arm-path-a-later-statement-answers	gens	x: {a: 1, b: .d} | "z"\nx: {d: 5}	{"x":{"a":1,"b":5,"d":5}}
+
+# Each arm is tried with a copy of what it meets, so a call beside the choice reads no arm but
+# the one that stands.
+choice-tries-a-match-apart	gens	p: ({k: 2} | {l: 1}) & {k: {c: 1}, n: match(.k, {c: 1}, "y", "n")}	{"p":{"k":{"c":1},"l":1,"n":"y"}}
+choice-tries-a-match-before-it-apart	gens	p: {k: {c: 1}, n: match(.k, {c: 1}, "y", "n")} & ({l: 1} | {k: 2})	{"p":{"k":{"c":1},"l":1,"n":"y"}}
+choice-tries-a-match-of-an-arm	gens	p: ({l: 1} | {l: 2, k: 2}) & {k: {c: 1}, n: match(.l, 1, "one", "two")}	{"p":{"k":{"c":1},"l":1,"n":"one"}}
+choice-tries-a-match-of-the-later-arm	gens	p: ({l: 2, k: 2} | {l: 1}) & {k: {c: 1}, n: match(.l, 1, "one", "two")}	{"p":{"k":{"c":1},"l":1,"n":"one"}}
+choice-tries-a-match-of-a-default	gens	p: (*{l: 1} | {l: 2, k: 2}) & {k: {c: 1}, n: match(.l, 1, "one", "two")}	{"p":{"k":{"c":1},"l":1,"n":"one"}}
+choice-tries-a-match-of-a-default-overruled	gens	p: (*{l: 1} | {l: 2}) & {k: {c: 1}, n: match(.l, 1, "one", "two"), l: 2}	{"p":{"k":{"c":1},"l":2,"n":"two"}}
+choice-tries-an-each-apart	gens	p: ({l: 1} | {k: 2}) & {k: [{c: 1}], n: each(.k, {v: 1})}	{"p":{"k":[{"c":1}],"l":1,"n":[{"v":1}]}}
+choice-tries-a-filter-apart	gens	p: ({l: 1} | {k: 2}) & {k: {c: 1}, n: filter(.k, 1)}	{"p":{"k":{"c":1},"l":1,"n":{"c":1}}}
+choice-tries-a-sum-apart	gens	p: ({l: 1} | {k: "z"} | {m: 1, k: "b"}) & {k: string, n: "v" + .k} & {k: "a"}	{"p":{"k":"a","l":1,"n":"va"}}
+choice-tries-a-maybe-apart	gens	p: ({l: 1} | {l: 2, k: 2}) & {k: {c: 1}, n: maybe(.l)}	{"p":{"k":{"c":1},"l":1,"n":1}}
+choice-tries-a-default-apart	gens	p: ({l: 1} | {k: "z"}) & {k: string, n: *.k | string} & {k: "a"}	{"p":{"k":"a","l":1,"n":"a"}}

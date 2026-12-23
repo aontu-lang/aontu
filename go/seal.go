@@ -121,7 +121,11 @@ func sealTree(v Val, closed, dir, tmpl bool) bool {
 			b.spread, again = sealedTemplate(b.spread)
 		}
 		for _, k := range b.keys {
-			again = sealTree(b.peg[k], closed, dir, tmpl) || again
+			made := tmpl && toCome(b.peg[k])
+			if made {
+				b.peg[k] = laterSeal(b.peg[k])
+			}
+			again = made || sealTree(b.peg[k], closed, dir, tmpl) || again
 		}
 		if again {
 			b.dc = 0
@@ -131,14 +135,35 @@ func sealTree(v Val, closed, dir, tmpl bool) bool {
 		if tmpl {
 			b.spread, again = sealedTemplate(b.spread)
 		}
-		for _, e := range b.peg {
-			again = sealTree(e, closed, dir, tmpl) || again
+		for i, e := range b.peg {
+			made := tmpl && toCome(e)
+			if made {
+				b.peg[i] = laterSeal(e)
+			}
+			again = made || sealTree(e, closed, dir, tmpl) || again
 		}
 		if again {
 			b.dc = 0
 		}
 	}
 	return again
+}
+
+// toCome: a member still to be made, whose value a seal takes once it is there.
+func toCome(v Val) bool {
+	switch v.(type) {
+	case *MapVal, *ListVal:
+		return false
+	}
+	return DONE != v.Dc() && mayBag(v)
+}
+
+func laterSeal(t Val) Val {
+	f := newFunc("close", []Val{t})
+	f.arrives = true
+	f.path = cp(t.vpath())
+	f.site.sp, f.site.spu, f.site.url, f.site.src = t.pos(), t.posu(), t.srcurl(), t.srctext()
+	return f
 }
 
 // A sealed template, new to the members that met the open one: a literal as a sealed copy, and one that
@@ -157,11 +182,7 @@ func sealedTemplate(t Val) (Val, bool) {
 		if !mayBag(t) {
 			return t, false
 		}
-		f := newFunc("close", []Val{t})
-		f.arrives = true
-		f.path = cp(t.vpath())
-		f.site.sp, f.site.spu, f.site.url, f.site.src = t.pos(), t.posu(), t.srcurl(), t.srctext()
-		return f, true
+		return laterSeal(t), true
 	}
 	c := clonePath(t, cp(pathOf(t)))
 	c.(sprVal).setSid(nil)

@@ -151,6 +151,11 @@ has conflict err '[aontu/scalar_value]'
 has conflict err '240'
 ok "bad: contradicting a published rate limit is refused"
 
+run waived 1 -- --include-root "$DIR" "$DIR/bad/waived-approval.aontu"
+has waived err '[aontu/scalar_value]'
+has waived err '$.tools.delete_records.requires_approval'
+ok "bad: waiving the approval a destructive tool requires is refused"
+
 # ----------------------------------------------------------------
 # 4. The agent entrypoints: the AGENTS.md stanza and the canon-hash
 # pin agree with the source.
