@@ -211,18 +211,24 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 			lit = terms[i]
 		}
 	}
+	meet := func(a, b Val, last bool) Val {
+		run := func() Val {
+			ctx.slot = slot
+			return unite(ctx, a, b)
+		}
+		if last || !ctx.settle {
+			return run()
+		}
+		return ctx.holdOpen(c.path, run)
+	}
 	upeer := make([]Val, len(terms))
 	for i, t := range terms {
 		if t.Dc() == DONE && isTop(peer) {
 			upeer[i] = t
 		} else if (nil != data || nil != lit) && (ownTerms(t) || selects(t)) {
-			upeer[i] = ctx.holdBeside(c.path, data, lit, func() Val {
-				ctx.slot = slot
-				return unite(ctx, t, peer)
-			})
+			upeer[i] = ctx.holdBeside(c.path, data, lit, func() Val { return meet(t, peer, 1 == len(terms)) })
 		} else {
-			ctx.slot = slot
-			upeer[i] = unite(ctx, t, peer)
+			upeer[i] = meet(t, peer, 1 == len(terms))
 		}
 		if upeer[i].Nil() {
 			return upeer[i]
@@ -262,9 +268,8 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 			t0 = t1
 			continue
 		}
-		ctx.slot = slot
 		u0, u1 := c.unheld(t0, t1), c.unheld(t1, t0)
-		val := unite(ctx, u0, u1)
+		val := meet(u0, u1, 0 == len(outvals) && pI+2 == len(upeer))
 		_, t0dj := t0.(*DisjunctVal)
 		_, t1dj := t1.(*DisjunctVal)
 		_, _, residue := sizingResidue(val)

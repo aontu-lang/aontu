@@ -24,7 +24,7 @@ import {
 import { top } from './top'
 
 import { FeatureVal } from './FeatureVal'
-import { trialUnify } from './FuncBaseVal'
+import { ownTerm, trialUnify } from './FuncBaseVal'
 import { superOf, probeOf, unprobe } from './SuperFuncVal'
 import { meetRanked, unread } from './DisjunctVal'
 import { ConjunctVal } from './ConjunctVal'
@@ -410,7 +410,8 @@ class PrefVal extends FeatureVal {
     let why = ''
 
     if (!this.peg.done && !(true === ctx.still && 0 < this.dc)) {
-      const rctx = (te ? ctx.clone({ explain: ec(te, 'RES') }) : ctx)
+      const octx = peer.isTop ? ctx : ctx.openAt(this.path)
+      const rctx = (te ? octx.clone({ explain: ec(te, 'RES') }) : octx)
         .holdArm(this.path, prefInnerPeg(this))
       // A default its peers have met that dies once its paths read
       // leaves the parent arm, as `x | super(x)` does.
@@ -487,13 +488,13 @@ class PrefVal extends FeatureVal {
       }
 
       const met = trialUnify(ctx.holdArm(this.path, prefInnerPeg(this), peer),
-        prefInnerPeg(this).clone(ctx), peer)
+        prefInnerPeg(this).clone(ctx, { dup: true }), ownTerm(ctx, peer))
 
       if (undefined !== met) {
         // An override space the peer empties leaves the preference
         // standing with nothing left to replace it, not a conflict.
         const space = trialUnify(te ? ctx.clone({ explain: ec(te, 'GATE') }) : ctx,
-          this.superpeg.clone(ctx), peer)
+          this.superpeg.clone(ctx), ownTerm(ctx, peer))
         const gate = undefined !== space ? space : this.superpeg
 
         out = (!met.done && true === ctx.still ? this.stray(ctx, met) : undefined) ??
@@ -506,7 +507,7 @@ class PrefVal extends FeatureVal {
       }
 
       // The override arm is trialled too, so that a failure of its own is not the code a reader sees.
-      const over = trialUnify(ctx, this.parentArm(ctx), peer)
+      const over = trialUnify(ctx, this.parentArm(ctx), ownTerm(ctx, peer))
 
       out = undefined !== over ? over
         // A peer that arrived already failed keeps its own refusal:

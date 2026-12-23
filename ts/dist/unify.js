@@ -205,7 +205,9 @@ function rereadOn(ctx, out, a, b) {
     kept.reread = [...rereadTerms(a), ...rereadTerms(b)];
     return kept;
 }
-const metTopThisPass = (ctx, v) => undefined !== ctx.cc && v._tcc === ctx.cc && v._tpi === ctx.pathidx;
+// A path in it may read otherwise under another held arm, or once its place has met every term.
+const metTopThisPass = (ctx, v) => undefined !== ctx.cc && v._tcc === ctx.cc && v._tpi === ctx.pathidx &&
+    v._tca === ctx._armAt && v._tco === ctx._openAt;
 const unite = (ctx, a, b, whence) => {
     const out = meet(ctx, a, b, whence);
     return undefined === a?.reread && undefined === b?.reread ? out : rereadOn(ctx, out, a, b);
@@ -364,6 +366,8 @@ const meet = (ctx, a, b, whence) => {
                         ;
                         out._tcc = ctx.cc;
                         out._tpi = ctx.pathidx;
+                        out._tca = ctx._armAt;
+                        out._tco = ctx._openAt;
                     }
                     why += 'T';
                 }

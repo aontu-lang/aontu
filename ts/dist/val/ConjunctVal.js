@@ -64,9 +64,11 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
         }
         const data = this.peg.find((t) => true === t.isData);
         const lit = this.peg.some(selects) ? this.peg.find((t) => isBag(t) && true !== t.isData) : undefined;
-        const beside = undefined === data && undefined === lit ? ctx : ctx.holdBeside(this.path, data, lit);
+        const rest = ctx.settle ? ctx.openAt(this.path) : ctx;
+        const first = 1 < this.peg.length ? rest : ctx;
+        const beside = undefined === data && undefined === lit ? first : first.holdBeside(this.path, data, lit);
         for (let vI = 0; vI < this.peg.length; vI++) {
-            const octx = true === this.peg[vI].own || selects(this.peg[vI]) ? beside : ctx;
+            const octx = true === this.peg[vI].own || selects(this.peg[vI]) ? beside : first;
             upeer[vI] = (this.peg[vI].done && peer.isTop) ? this.peg[vI] :
                 (0, unify_1.unite)(te ? octx.clone({ explain: (0, utility_1.ec)(te, 'OWN') }) : octx, this.peg[vI], peer, 'cj-own');
             newtype = newtype || upeer[vI].mark.type;
@@ -115,7 +117,8 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
             else {
                 const u0 = this.unheld(t0, t1, ctx);
                 const u1 = this.unheld(t1, t0, ctx);
-                val = (0, unify_1.unite)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'DEF') }) : ctx, u0, u1, 'cj-peer-t0t1');
+                const mctx = 0 < outvals.length || pI + 2 < upeer.length ? rest : ctx;
+                val = (0, unify_1.unite)(te ? mctx.clone({ explain: (0, utility_1.ec)(te, 'DEF') }) : mctx, u0, u1, 'cj-peer-t0t1');
                 newtype = newtype || val.mark.type;
                 newhide = newhide || val.mark.hide;
                 // A conjunct answer is no progress, unless it is a sizing residue

@@ -73,6 +73,12 @@ function sameMembers(a: any, b: any, ctx: AontuContext, admit: boolean = false):
 
 
 // `whole` takes the meet with the members that failed in it, where only the meet itself has to stand.
+// A trial makes the calls it meets as its own arm has them, so it meets a copy.
+function ownTerm(ctx: AontuContext, v: Val): Val {
+  return v.done ? v : v.clone(ctx, { path: v.path, dup: true })
+}
+
+
 function trialUnify(ctx: AontuContext, a: Val, b: Val, whole?: boolean): Val | undefined {
   return inTrial(ctx, (err: any[]) => {
     const out = unite(ctx, a, b, 'trial')
@@ -505,11 +511,12 @@ class FuncBaseVal extends FeatureVal {
   }
 
 
-} /* node:coverage ignore next 10 */
+} /* node:coverage ignore next 11 */
 
 
 export {
   trialUnify,
+  ownTerm,
   inTrial,
   sameMembers,
   feeding,

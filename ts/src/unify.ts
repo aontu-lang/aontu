@@ -244,8 +244,10 @@ function rereadOn(ctx: AontuContext, out: any, a: any, b: any): any {
 }
 
 
+// A path in it may read otherwise under another held arm, or once its place has met every term.
 const metTopThisPass = (ctx: AontuContext, v: any): boolean =>
-  undefined !== ctx.cc && v._tcc === ctx.cc && v._tpi === ctx.pathidx
+  undefined !== ctx.cc && v._tcc === ctx.cc && v._tpi === ctx.pathidx &&
+  v._tca === ctx._armAt && v._tco === ctx._openAt
 
 
 const unite = (ctx: AontuContext, a: any, b: any, whence: string) => {
@@ -415,6 +417,8 @@ const meet = (ctx: AontuContext, a: any, b: any, whence: string) => {
           if (!out.done && undefined !== ctx.cc) {
             ; (out as any)._tcc = ctx.cc
             ; (out as any)._tpi = ctx.pathidx
+            ; (out as any)._tca = ctx._armAt
+            ; (out as any)._tco = ctx._openAt
           }
           why += 'T'
         }

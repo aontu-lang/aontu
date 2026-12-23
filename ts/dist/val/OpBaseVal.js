@@ -105,6 +105,7 @@ class OpBaseVal extends FeatureVal_1.FeatureVal {
     }
     clone(ctx, spec) {
         let out = super.clone(ctx, {
+            ...spec,
             peg: this.peg,
         });
         // THE PER-DESTINATION INSTANTIATION RULE: an operation

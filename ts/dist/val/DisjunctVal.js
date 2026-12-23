@@ -103,10 +103,10 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
                 const trialErr = [];
                 ctx.err = trialErr;
                 oval[vI] = (0, unify_1.unite)((te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'DIST:' + vI) }) : ctx)
-                    .holdArm(this.path, (0, PrefVal_1.prefInnerPeg)(v), member), v, member, 'dj-peer');
+                    .holdArm(this.path, (0, PrefVal_1.prefInnerPeg)(v), member), v, (0, FuncBaseVal_1.ownTerm)(ctx, member), 'dj-peer');
                 // An arm's path into its own place that names nothing fails the arm, once all has settled.
                 if (0 < trialErr.length || holdsUnmetNil(oval[vI]) ||
-                    (true === ctx.settle && undefined !== (0, PrefVal_1.strayIn)(oval[vI], this.path))) {
+                    (ctx.settledAt(this.path) && undefined !== (0, PrefVal_1.strayIn)(oval[vI], this.path))) {
                     oval[vI] = NilVal_1.TRIAL_NIL;
                 }
                 else if (v instanceof PrefVal_1.PrefVal && !peer.isTop) {
@@ -129,7 +129,8 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
                     // The trial is against a CLONE: the preferred value must
                     // stay pristine for the surviving preference (the
                     // MatchFuncVal.resolve precedent).
-                    const met = (0, unify_1.unite)(ctx, (0, PrefVal_1.prefInnerPeg)(this.peg[gI]).clone(ctx), peer.clone(ctx), 'dj-admit');
+                    const inner = (0, PrefVal_1.prefInnerPeg)(this.peg[gI]);
+                    const met = (0, unify_1.unite)(ctx.holdArm(this.path, inner, member), inner.clone(ctx, { dup: true }), peer.clone(ctx, { dup: true }), 'dj-admit');
                     if (0 < admitErr.length || met.isNil) {
                         oval[gI] = NilVal_1.TRIAL_NIL;
                     }

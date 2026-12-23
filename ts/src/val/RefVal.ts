@@ -37,7 +37,7 @@ import { StringVal } from './StringVal'
 import { IntegerVal } from './IntegerVal'
 import { NumberVal } from './NumberVal'
 import { ConjunctVal, unmarkedTemplate } from './ConjunctVal'
-import { trialUnify, WRAPPERS } from './FuncBaseVal'
+import { ownTerm, trialUnify, WRAPPERS } from './FuncBaseVal'
 import { VarVal } from './VarVal'
 import { FeatureVal } from './FeatureVal'
 import { landing, pendingMarkWrapper, repathInstance } from './Val'
@@ -249,6 +249,11 @@ function markedChild(v: any, part: any): Val | undefined {
 }
 
 
+function childAt(v: any, parts: string[]): any {
+  return parts.reduce((at, part) => undefined === at ? undefined : markedChild(at, part), v)
+}
+
+
 // A held arm (Decls.armChosen) and its peer answer for the arm's members.
 function heldAt(ctx: AontuContext, refpath: string[], pI: number):
   [Val, Val | undefined, boolean] | undefined {
@@ -268,36 +273,51 @@ function heldFrom(ctx: AontuContext, refpath: string[], pI: number): number {
 }
 
 
+// What the peer of the nearest held arm says of a place the tree can't answer for yet.
+function peerAt(ctx: AontuContext, refpath: string[]): Val | undefined {
+  for (let hI = refpath.length - 1; undefined !== ctx._armAt && 0 < hI; hI--) {
+    const place = refpath.slice(0, hI)
+    const theirs = childAt(ctx._armAt.get(place.join('\u0000'))?.[1], refpath.slice(hI))
+    if (undefined !== theirs) {
+      return true === theirs.isScalar || ctx.settledAt(place) ? theirs : undefined
+    }
+  }
+  return undefined
+}
+
+
 // Met with its peer's; one a later meet could still narrow waits (null).
 function heldMet(ctx: AontuContext, mine: Val, peer: Val | undefined, own: boolean,
-  parts: string[]): Val | null {
-  let theirs: any = peer
-  for (const part of parts) {
-    theirs = undefined === theirs ? undefined : markedChild(theirs, part)
-  }
+  refpath: string[], hI: number): Val | null {
+  const theirs = childAt(peer, refpath.slice(hI))
   const met = undefined === theirs || true === (mine as any).isScalar || !mine.done ? mine :
-    trialUnify(ctx, mine.clone(ctx), theirs.clone(ctx)) ?? mine
-  return own || true === (met as any).isScalar || true === ctx.settle ? met : null
+    trialUnify(ctx, mine.clone(ctx, { path: mine.path }), ownTerm(ctx, theirs)) ?? mine
+  return own || true === (met as any).isScalar || ctx.settledAt(refpath.slice(0, hI)) ? met : null
 }
 
 
 const CANONICAL_LIST_INDEX = /^(0|[1-9][0-9]*)$/
 
 // Whether a template may still give a member something at the rest of a path, so that the path waits
-// until the two have met.
-function gives(t: any, rest: string[]): boolean {
+// until the two have met. What the member holds there is read at once in the path's own place, or as a scalar.
+function gives(t: any, rest: string[], root?: any): boolean {
   const [step, ...below] = rest
   if (true === t.isTop || undefined === step) {
     return true !== t.isTop
   }
   if (true === t.isMap || true === t.isList) {
     const at = member(t, step) ?? t.spread.cj
-    return undefined !== at && gives(at, below)
+    return undefined !== at && gives(at, below, root)
   }
   if (true === t.isConjunct || true === t.isDisjunct) {
-    return t.peg.some((a: any) => gives(a, rest))
+    return t.peg.some((a: any) => gives(a, rest, root))
   }
-  return true === t.isPref ? gives(t.peg, rest) :
+  if (true === t.isPref) {
+    return gives(t.peg, rest, root)
+  }
+  const to = undefined !== root && true === t.isRef ? t.plainRefPath() : undefined
+  const at = undefined === to ? undefined : childAt(root, to)
+  return undefined !== at ? gives(at, rest) :
     true !== t.isScalar && true !== t.isScalarKind && true !== t.isContainerKind
 }
 
@@ -686,9 +706,12 @@ class RefVal extends FeatureVal {
 
           if (node.isMap || node.isList) {
             const kid = member(node, part)
+            const below = refpath.slice(pI + 1)
+            const there = childAt(kid ?? undefined, below)
             if (null != kid && !held && !node.done && null != node.spread.cj && undefined === kid._spr &&
-              true !== ctx.still && true !== node.aliasKeys?.includes(part) &&
-              gives(unmarkedTemplate(node.spread.cj, ctx), refpath.slice(pI + 1))) {
+              true !== ctx.still && true !== node.aliasKeys?.includes(part) && true !== there?.isScalar &&
+              !(null != there && refpath.join('\u0000') === this.path.join('\u0000')) &&
+              gives(unmarkedTemplate(node.spread.cj, ctx), below, ctx.root)) {
               break
             }
             node = kid
@@ -746,7 +769,12 @@ class RefVal extends FeatureVal {
 
         }
         if (held && !nopath && pI === refpath.length) {
-          node = heldMet(ctx, node, peer[0], peer[1], refpath.slice(peer[2]))
+          node = heldMet(ctx, node, peer[0], peer[1], refpath, peer[2])
+        }
+        const theirs = !nopath && (null == node || pI < refpath.length) ? peerAt(ctx, refpath) : undefined
+        if (undefined !== theirs) {
+          node = theirs
+          pI = refpath.length
         }
       }
 

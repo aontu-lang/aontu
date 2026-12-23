@@ -77,6 +77,9 @@ type Ctx struct {
 
 	// What a selection reads beside itself at its place.
 	besideAt map[string]besideTerms
+
+	// The places whose meets have terms still to come.
+	openAt map[string]bool
 }
 
 // The data a place's own terms are held apart from, and a literal among them.
@@ -99,6 +102,22 @@ func (c *Ctx) holdArm(path []string, arm, peer Val, own bool, fn func() Val) Val
 	c.armAt[strings.Join(path, "\x00")] = heldArm{arm, peer, own}
 	defer func() { c.armAt = saved }()
 	return fn()
+}
+
+func (c *Ctx) holdOpen(path []string, fn func() Val) Val {
+	saved := c.openAt
+	c.openAt = maps.Clone(saved)
+	if nil == c.openAt {
+		c.openAt = map[string]bool{}
+	}
+	c.openAt[strings.Join(path, "\x00")] = true
+	defer func() { c.openAt = saved }()
+	return fn()
+}
+
+// Whether a path into a place may read what stands there: all has settled, and its meet has every term.
+func (c *Ctx) settledAt(path []string) bool {
+	return c.settle && (c.still || !c.openAt[strings.Join(path, "\x00")])
 }
 
 func (c *Ctx) holdBeside(path []string, data, lit Val, fn func() Val) Val {

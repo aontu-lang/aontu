@@ -310,7 +310,8 @@ class PrefVal extends FeatureVal_1.FeatureVal {
         let out = this;
         let why = '';
         if (!this.peg.done && !(true === ctx.still && 0 < this.dc)) {
-            const rctx = (te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'RES') }) : ctx)
+            const octx = peer.isTop ? ctx : ctx.openAt(this.path);
+            const rctx = (te ? octx.clone({ explain: (0, utility_1.ec)(te, 'RES') }) : octx)
                 .holdArm(this.path, prefInnerPeg(this));
             // A default its peers have met that dies once its paths read
             // leaves the parent arm, as `x | super(x)` does.
@@ -375,11 +376,11 @@ class PrefVal extends FeatureVal_1.FeatureVal {
                 (0, utility_1.explainClose)(te, held);
                 return held;
             }
-            const met = (0, FuncBaseVal_1.trialUnify)(ctx.holdArm(this.path, prefInnerPeg(this), peer), prefInnerPeg(this).clone(ctx), peer);
+            const met = (0, FuncBaseVal_1.trialUnify)(ctx.holdArm(this.path, prefInnerPeg(this), peer), prefInnerPeg(this).clone(ctx, { dup: true }), (0, FuncBaseVal_1.ownTerm)(ctx, peer));
             if (undefined !== met) {
                 // An override space the peer empties leaves the preference
                 // standing with nothing left to replace it, not a conflict.
-                const space = (0, FuncBaseVal_1.trialUnify)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'GATE') }) : ctx, this.superpeg.clone(ctx), peer);
+                const space = (0, FuncBaseVal_1.trialUnify)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'GATE') }) : ctx, this.superpeg.clone(ctx), (0, FuncBaseVal_1.ownTerm)(ctx, peer));
                 const gate = undefined !== space ? space : this.superpeg;
                 out = (!met.done && true === ctx.still ? this.stray(ctx, met) : undefined) ??
                     this.stand(met, gate, ctx);
@@ -389,7 +390,7 @@ class PrefVal extends FeatureVal_1.FeatureVal {
                 return out;
             }
             // The override arm is trialled too, so that a failure of its own is not the code a reader sees.
-            const over = (0, FuncBaseVal_1.trialUnify)(ctx, this.parentArm(ctx), peer);
+            const over = (0, FuncBaseVal_1.trialUnify)(ctx, this.parentArm(ctx), (0, FuncBaseVal_1.ownTerm)(ctx, peer));
             out = undefined !== over ? over
                 // A peer that arrived already failed keeps its own refusal:
                 // that is its failure, not the default's.

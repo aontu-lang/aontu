@@ -114,6 +114,15 @@ func declaration(cj *ConjunctVal, key string) Val {
 	return nil
 }
 
+func childAt(v Val, parts []string) Val {
+	for _, part := range parts {
+		if nil != v {
+			v = markedChild(v, part)
+		}
+	}
+	return v
+}
+
 // A held arm (Decls.armChosen) and its peer answer for the arm's members.
 func armHeldAt(armAt map[string]heldArm, refpath []string, pI int) (heldArm, bool) {
 	held, ok := armAt[strings.Join(refpath[:pI], "\x00")]
@@ -130,21 +139,29 @@ func heldFrom(armAt map[string]heldArm, refpath []string) int {
 	return 0
 }
 
-// Met with its peer's; one a later meet could still narrow waits (nil).
-func heldMet(ctx *Ctx, mine Val, held heldArm, parts []string) Val {
-	theirs := held.peer
-	for _, part := range parts {
-		if nil != theirs {
-			theirs = markedChild(theirs, part)
+// What the peer of the nearest held arm says of a place the tree can't answer for yet.
+func peerAt(ctx *Ctx, refpath []string) Val {
+	for hI := len(refpath) - 1; 0 < hI && 0 < len(ctx.armAt); hI-- {
+		theirs := childAt(ctx.armAt[strings.Join(refpath[:hI], "\x00")].peer, refpath[hI:])
+		if _, scalar := theirs.(*ScalarVal); scalar || (nil != theirs && ctx.settledAt(refpath[:hI])) {
+			return theirs
+		} else if nil != theirs {
+			return nil
 		}
 	}
+	return nil
+}
+
+// Met with its peer's; one a later meet could still narrow waits (nil).
+func heldMet(ctx *Ctx, mine Val, held heldArm, refpath []string, hI int) Val {
+	theirs := childAt(held.peer, refpath[hI:])
 	met := mine
 	if _, scalar := mine.(*ScalarVal); nil != theirs && !scalar && DONE == mine.Dc() {
-		if m := trialUnify(ctx, clonePath(mine, nil), clonePath(theirs, nil)); nil != m {
+		if m := trialUnify(ctx, clonePath(mine, mine.vpath()), ownTerm(theirs)); nil != m {
 			met = m
 		}
 	}
-	if _, scalar := met.(*ScalarVal); scalar || ctx.settle || held.own {
+	if _, scalar := met.(*ScalarVal); scalar || ctx.settledAt(refpath[:hI]) || held.own {
 		return met
 	}
 	return nil
@@ -152,17 +169,17 @@ func heldMet(ctx *Ctx, mine Val, held heldArm, parts []string) Val {
 
 // Whether a template may still give a member something at the rest of a path, so that the path waits
 // until the two have met.
-func gives(t Val, rest []string) bool {
+func gives(t Val, rest []string, root Val) bool {
 	if isTop(t) || 0 == len(rest) {
 		return !isTop(t)
 	}
-	some := func(a Val) bool { return gives(a, rest) }
+	some := func(a Val) bool { return gives(a, rest, root) }
 	member := func(spread Val) bool {
 		at := markedChild(t, rest[0])
 		if nil == at {
 			at = spread
 		}
-		return nil != at && gives(at, rest[1:])
+		return nil != at && gives(at, rest[1:], root)
 	}
 	switch n := t.(type) {
 	case *MapVal:
@@ -174,16 +191,26 @@ func gives(t Val, rest []string) bool {
 	case *DisjunctVal:
 		return slices.ContainsFunc(n.peg, some)
 	case *PrefVal:
-		return gives(n.peg, rest)
+		return gives(n.peg, rest, root)
+	case *RefVal:
+		if to := n.plainRefPath(); nil != to {
+			if at := childAt(root, to); nil != at {
+				return gives(at, rest, nil)
+			}
+		}
 	case *ScalarVal, *ScalarKindVal, *MapKindVal, *ListKindVal:
 		return false
 	}
 	return true
 }
 
-func unmet(ctx *Ctx, bag, template, kid Val, rest []string) bool {
-	return nil != kid && nil != template && DONE != bag.Dc() && nil == sprOf(kid) && !ctx.still &&
-		gives(unmarkedTemplate(template), rest)
+// What the member holds there is read at once in the path's own place, or as a scalar.
+func (rv *RefVal) unmet(ctx *Ctx, bag, template, kid Val, refpath []string, pI int) bool {
+	rest := refpath[pI+1:]
+	there := childAt(kid, rest)
+	_, scalar := there.(*ScalarVal)
+	return nil != kid && nil != template && DONE != bag.Dc() && nil == sprOf(kid) && !ctx.still && !scalar &&
+		(nil == there || !slices.Equal(refpath, rv.path)) && gives(unmarkedTemplate(template), rest, ctx.root)
 }
 
 func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, armAt map[string]heldArm) (Val, walkOutcome) {
@@ -258,7 +285,7 @@ func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, armAt map[strin
 		switch n := node.(type) {
 		case *MapVal:
 			node = n.peg[part]
-			if !inArm && !n.isAliasKey(part) && unmet(ctx, n, n.spread, node, refpath[pI+1:]) {
+			if !inArm && !n.isAliasKey(part) && rv.unmet(ctx, n, n.spread, node, refpath, pI) {
 				return nil, walkDefer
 			}
 		case *ListVal:
@@ -268,7 +295,7 @@ func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, armAt map[strin
 			} else {
 				node = n.peg[idx]
 			}
-			if !inArm && unmet(ctx, n, n.spread, node, refpath[pI+1:]) {
+			if !inArm && rv.unmet(ctx, n, n.spread, node, refpath, pI) {
 				return nil, walkDefer
 			}
 		default:
@@ -285,7 +312,7 @@ func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, armAt map[strin
 		}
 	}
 	if inArm {
-		if node = heldMet(ctx, node, peer, refpath[peerAt:]); nil == node {
+		if node = heldMet(ctx, node, peer, refpath, peerAt); nil == node {
 			return nil, walkDefer
 		}
 	}
@@ -876,6 +903,11 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	}
 
 	node, outcome := rv.walkFrom(ctx, ctx.root, refpath, ctx.armAt)
+	if walkDefer == outcome {
+		if theirs := peerAt(ctx, refpath); nil != theirs {
+			node, outcome = theirs, walkFound
+		}
+	}
 
 	if walkFound != outcome && rv.absolute && nil != ctx.fixroot &&
 		ctx.fixroot != ctx.root {

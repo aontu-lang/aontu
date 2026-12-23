@@ -115,10 +115,10 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		ctx.trial = true
 		ctx.untaken = nil
 		ctx.slot = slot
-		r := ctx.holdArm(d.path, prefInnerPeg(m), member, false, func() Val { return unite(ctx, m, member) })
+		r := ctx.holdArm(d.path, prefInnerPeg(m), member, false, func() Val { return unite(ctx, m, ownTerm(member)) })
 		// An arm's path into its own place that names nothing fails the arm, once all has settled.
 		failed := len(ctx.err) > 0 || r.Nil() || holdsUnmetNil(r) ||
-			(ctx.settle && nil != strayIn(r, d.path))
+			(ctx.settledAt(d.path) && nil != strayIn(r, d.path))
 		ctx.err = saved
 		ctx.trial = savedTrial
 		ctx.untaken = savedUntaken
@@ -148,7 +148,9 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		// in generate.go).
 		inner := prefInnerPeg(d.peg[gI].(*PrefVal))
 		ctx.slot = slot
-		met := trialUnify(ctx, clonePath(inner, cp(d.path)), clonePath(peer, cp(d.path)))
+		met := ctx.holdArm(d.path, inner, member, false, func() Val {
+			return trialUnify(ctx, instanceClone(inner, cp(d.path)), instanceClone(peer, cp(d.path)))
+		})
 		if nil == met {
 			oval[gI] = nil
 		} else if unread(met) {

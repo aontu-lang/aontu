@@ -114,6 +114,9 @@ class AontuContext {
 
   _besideAt?: Map<string, [Val | undefined, Val | undefined]>
 
+  // The places whose meets have terms still to come.
+  _openAt?: Set<string>
+
   budget: {
     passes: number, revisits: number, depth: number, alias: number,
     trials: number, range: number
@@ -237,6 +240,17 @@ class AontuContext {
     const was = this._besideAt?.get(key)
     ctx._besideAt = new Map(this._besideAt).set(key, [data ?? was?.[0], lit])
     return ctx
+  }
+
+  openAt(path: string[]): AontuContext {
+    const ctx = Object.create(this)
+    ctx._openAt = new Set(this._openAt).add(path.join('\u0000'))
+    return ctx
+  }
+
+  // Whether a path into a place may read what stands there: all has settled, and its meet has every term.
+  settledAt(path: string[]): boolean {
+    return this.settle && (true === this.still || true !== this._openAt?.has(path.join('\u0000')))
   }
 
   holds(keyed: boolean): void {

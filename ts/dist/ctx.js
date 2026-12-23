@@ -86,6 +86,15 @@ class AontuContext {
         ctx._besideAt = new Map(this._besideAt).set(key, [data ?? was?.[0], lit]);
         return ctx;
     }
+    openAt(path) {
+        const ctx = Object.create(this);
+        ctx._openAt = new Set(this._openAt).add(path.join('\u0000'));
+        return ctx;
+    }
+    // Whether a path into a place may read what stands there: all has settled, and its meet has every term.
+    settledAt(path) {
+        return this.settle && (true === this.still || true !== this._openAt?.has(path.join('\u0000')));
+    }
     holds(keyed) {
         this._keyed.set(this.pathstr, keyed);
     }

@@ -558,13 +558,21 @@ func (p *PrefVal) Unify(peer Val, ctx *Ctx) Val {
 		// A default its peers have met that dies once its paths read
 		// leaves the parent arm, as `x | super(x)` does.
 		dead := false
-		read := ctx.holdArm(p.path, prefInnerPeg(p), nil, false, func() Val {
-			if nil != p.narrowed && nil == trialUnify(ctx, clonePath(p.peg, cp(p.path)), top()) {
-				dead = true
-				return p.peg
-			}
-			return unite(ctx, p.peg, top())
-		})
+		alone := func() Val {
+			return ctx.holdArm(p.path, prefInnerPeg(p), nil, false, func() Val {
+				if nil != p.narrowed && nil == trialUnify(ctx, clonePath(p.peg, cp(p.path)), top()) {
+					dead = true
+					return p.peg
+				}
+				return unite(ctx, p.peg, top())
+			})
+		}
+		var read Val
+		if nil == peer || isTop(peer) {
+			read = alone()
+		} else {
+			read = ctx.holdOpen(p.path, alone)
+		}
 		if dead {
 			return unite(ctx, p.parentArm(ctx), top())
 		}
@@ -634,18 +642,18 @@ func (p *PrefVal) Unify(peer Val, ctx *Ctx) Val {
 				return cj
 			}
 			met := ctx.holdArm(p.path, inner, peer, false, func() Val {
-				return trialUnify(ctx, clonePath(inner, cp(p.path)), peer)
+				return trialUnify(ctx, instanceClone(inner, cp(p.path)), ownTerm(peer))
 			})
 			if nil != met {
 				waits = met.Dc() != DONE
 				// A peer that empties the override space leaves the preference standing.
-				gate := trialUnify(ctx, clonePath(p.superpeg, cp(p.path)), peer)
+				gate := trialUnify(ctx, clonePath(p.superpeg, cp(p.path)), ownTerm(peer))
 				if nil == gate { //coverage:ignore a parent type admits what its own value admits, but for no parent at all
 					gate = p.superpeg
 				}
 
 				out = p.stand(met, gate)
-			} else if over := trialUnify(ctx, p.parentArm(ctx), peer); nil != over {
+			} else if over := trialUnify(ctx, p.parentArm(ctx), ownTerm(peer)); nil != over {
 				out = over
 			} else if peer.Nil() {
 				// A peer that arrived already failed keeps its own
