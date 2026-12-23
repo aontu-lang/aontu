@@ -4030,6 +4030,31 @@ lists admit waits on a release of 0.77.0 before that repository's
 Worker publishes it. Building it found two more defects of ruling
 147's kinds, findings 89 and 90, fixed under the same ruling.
 
+## The rulings on a confinement root, the package system's follow-ups and the release
+
+Put to the maintainer on 2026-12-16, after ruling 147, from what
+building ruling 145 and the review of #1252 found, and ruled the same
+day in one question dialog.
+
+148. **Module resolution under a confinement root** (finding 93).
+    Ruled: under a root, module resolution looks no further than the
+    root, as the walk for a package file does. A lockfile, an alias
+    declaration or a vendored module inside the root still resolves,
+    and the trust contract's "package resolution never runs" is made
+    exact. The other choices refused every module import under a root,
+    or kept the behaviour and rewrote the contract's sentence.
+149. **The package system's two follow-ups** (finding 92). Ruled: both
+    now, each as a pull request merged after its checks. Step 19 of
+    `aontu-lang/system` checks no file read as bytes, and
+    `aontu-lang/mod` says how acquire and sync read a package's
+    extension lists. The other choices did step 19 alone, or left both
+    to the maintainer.
+150. **A release of 0.77.0.** Ruled: once the pull requests of rulings
+    134 to 148 are merged, 0.77.0 is released as
+    [the release page](../docs/release-and-tag.md) says, over OIDC,
+    then pinned in the package system's Worker. The other choice left
+    the release to the maintainer.
+
 ## Where the plan meets the decision records
 
 On 2026-11-24 the owner asked that every decision record be confirmed

@@ -1,11 +1,10 @@
 # Handover: the lang refinement plan
 
 Where the work on [the lang refinement plan](../sketch/LANG-REFINEMENT-PLAN.0.md)
-stands on 2026-12-17, after rulings 126 to 150 were made and most of
-them built, and what whoever takes it on needs to know. Much of the
-built work is not merged yet: read
+stands on 2026-12-23, after rulings 126 to 150 were made and most of
+them built, and what whoever takes it on needs to know. Read
 [the first section](#start-here-the-work-in-flight) first, for what is
-built, where it is, what each piece still needs and the order to
+built and not merged, what each piece still needs and the order to
 finish in. The plan is the design: its parts, its rulings and its
 order. This note is the state of the work against it, what waits on
 whom, and what was learned building it. It is a snapshot: the plan's
@@ -14,54 +13,14 @@ requests stay current, and this note does not.
 
 ## Start here: the work in flight
 
-On 2026-12-17 one pull request from this work is open, #1252, with
-every check green. The rest is built and committed on branches pushed
-to this repository, to `aontu-lang/system` and to `aontu-lang/mod`, and
-none of it is merged. Below, **PR 22** is the pull request of the
-integration branch and **PR 23** the one that gathers the wave's
-branches; neither is open yet. When each opens, write its number in
-place of the name throughout this note.
-
-### #1252, open
-
-It holds ruling 134 in both language servers, findings 38 to 45 by
-ruling 139, BT3 with rulings 138 and 140, the definitions of ST4 to
-ST6, main's nightly coverage gate restored, and the fixes of its
-review (findings 87 and 88). On its head, `e3f0c61c`, CI passed (the
-happy path, the sampled group and Go), and so did a forced build with
-no drift after `make build-ts`, the comment gate, gofmt, `go vet`,
-`make quick`, TypeScript groups 1, 2, 5 and 6, and Vale at error level
-with its counts as recorded. Both review threads are resolved, and
-`main` has not moved past #1253, which the branch has merged.
-
-What is left before it merges:
-
-- **Its description** predates the review fixes. Add the package-file
-  walk stopped at the root, Go's poset comparison reading the include
-  extensions, and the three `view.tsv` rows `poset-reads-*`.
-- **Coverage of the review fixes.** A focused run reached every
-  changed Go block but one, `go/source.go` lines 122 to 127, which deny
-  a module resolved outside the root. The test that reaches it,
-  `TestModVendorOutsideRootIsDenied` in `go/mod_test.go`, was outside
-  that run's pattern, and the `e38` branch removes those lines. The
-  run's TypeScript half measured no line of the changed range, so the
-  TypeScript side is unmeasured until the nightly coverage gate runs.
-
-Merge it with its head pinned, then restart the work branch from
-`main`.
-
-### PR 22: the integration branch
-
-`claude/happy-sagan-unfzdd-int22` holds rulings 141 to 143 in both
-engines and the definition, with findings 61 and 62, and the records:
-the plan's rulings 144 to 147 and their note, and findings 89 to 95
-here. Its base merged #1252's branch before the review fixes
-(`cecae014`), so merge `main` in once #1252 merges. Checked on its head
-on 2026-12-16: `make quick`, TypeScript groups 1 and 2 with no
-failure, and no drift after `make build-ts`. Not checked after the
-merge: the definition's path rows, `lake exe oracle paths` against
-`test/spec/def-path.tsv`. Its own copy of this note is older: in a
-conflict, take this one.
+On 2026-12-23 #1252 merged: ruling 134, findings 38 to 45, BT3 with
+rulings 138 and 140, the definitions of ST4 to ST6 and the coverage
+gate. The pull request that carries this note, **PR 22** below, holds
+rulings 141 to 143 with findings 61 and 62. Step 19 of the package
+system, the first half of ruling 149, merged as aontu-lang/system#42.
+What is left is the wave of rulings 144, 147 and 148, the client's text
+of ruling 149 and the release of ruling 150. **PR 23** below is the
+pull request that gathers the wave's branches.
 
 ### The wave's branches, for PR 23
 
@@ -85,7 +44,7 @@ two engines agreeing. The branch names begin
 | `e32` | ruling 147's thirteen defects of frames, messages and places; TypeScript's data-file values now carry their file, as Go's do | `85ad67ac` | none, though the whole message of some `err` rows moved below the text they assert, now matching across the engines |
 | `e33` | ruling 147's five formatter defects, and a crash both formatters had on a wide statement holding alias shorthand names or an `export` | `85ad67ac` | `fmt.tsv`: `fmt-refuse-multi-document` gives way to `fmt-root-maps-keep-braces` |
 
-Gather them on one branch from `main` after PR 22 merges, in the
+Gather them on one branch from `main`, in the
 table's order. They meet in `CHANGELOG.md` (keep every entry), the
 counts in `.vale.ini` and `STYLE-GUIDE.md` (re-measure with Vale
 3.14.0, and correct the note's sub-count of `above` hits, which is
@@ -98,83 +57,49 @@ tree whole, the definition's path rows included, before PR 23 opens.
 
 ### The package system and the client
 
-Ruling 149's two pull requests, built on branches named
-`claude/happy-sagan-unfzdd-e39` in each repository:
+Ruling 149's first half is merged, as aontu-lang/system#42: step 19
+(`trojan_source`) skips a file whose extension the manifest's
+`bytes_ext` lists and the allowlist does not already name, and step 18
+still reads it. The Worker's engine, 0.76.0, reads no list, so step 22
+still refuses such a package until the Worker pins 0.77.0.
 
-- **`aontu-lang/system`**, on `8609810`: step 19 (`trojan_source`)
-  skips a file whose extension the manifest's `bytes_ext` lists and the
-  allowlist does not already name; step 18 still reads it. The pin
-  moved, with its diagrams. A Worker test publishes a bytes file
-  carrying a bidirectional control and finds it refused at step 22,
-  not 19, because the Worker's engine, 0.76.0, reads no list. Root
-  `npm test`, the Worker's suite with coverage at 100 %, Vale and the
-  counts pass. It can open and merge now.
-- **`aontu-lang/mod`**, on `2ed4f2d`: a section of `PROOF-CONTRACT.md`,
-  indexed in its `AGENTS.md`, says how a client's acquire and sync
-  read a package's extension lists: the refusal of an extension in
-  both lists, the comparison of the package file's lists with the
-  manifest's, and admission by each package's own lists. `npm test`,
-  Vale and the counts pass. It describes the engine of the `e36`
-  branch, so merge it with or after the release of 0.77.0.
-
-### Rulings 148 to 150, not yet in the plan
-
-Ruled on 2026-12-16 in one question dialog, after ruling 147. Record
-them in the plan in a section of their own, as the earlier rulings
-are.
-
-148. **Module resolution under a confinement root** (finding 93).
-    Ruled: under a root, module resolution looks no further than the
-    root, as the walk for a package file does. A lockfile, an alias
-    declaration or a vendored module inside the root still resolves,
-    and the trust contract's "package resolution never runs" is made
-    exact. Built in both engines, on `e38`. The other choices refused
-    every module import under a root, or kept the behaviour and
-    rewrote the contract's sentence.
-149. **The package system's two follow-ups** (finding 92). Ruled: both
-    now, each as a pull request merged after its checks: step 19 of
-    `aontu-lang/system` checks no file read as bytes, and
-    `aontu-lang/mod` says how acquire and sync read a package's
-    extension lists. Built on the two `e39` branches. The other choices
-    did step 19 alone, or left both to the maintainer.
-150. **A release of 0.77.0.** Ruled: once #1252, PR 22 and PR 23 merge,
-    release 0.77.0 as [the release page](../docs/release-and-tag.md)
-    says, over OIDC, then pin it in the package system's Worker. The
-    other choice left the release to the maintainer.
+The second half is built on `claude/happy-sagan-unfzdd-e39` of
+`aontu-lang/mod`, on `2ed4f2d`: a section of `PROOF-CONTRACT.md`,
+indexed in its `AGENTS.md`, says how a client's acquire and sync read a
+package's extension lists: the refusal of an extension in both lists,
+the comparison of the package file's lists with the manifest's, and
+admission by each package's own lists. `npm test`, Vale and the counts
+pass. It describes the engine of the `e36` branch, so merge it with or
+after the release of 0.77.0.
 
 ### The order to finish in
 
 1. Put [the questions not yet put](#not-yet-put) to the maintainer.
    None blocks the next steps unless an answer reverses a choice a
    branch built.
-2. Merge #1252, then PR 22, each after `main` is merged in and what
-   the merge touched passes again.
-3. Open and merge the `aontu-lang/system` pull request; it does not
-   wait on the engine.
-4. Gather the wave's branches as above, open PR 23, answer its review
+2. Gather the wave's branches as above, open PR 23, answer its review
    in both engines, and merge it.
-5. Build what the answers rule.
-6. Release 0.77.0 by ruling 150. `main` already names 0.77.0 in
+3. Build what the answers rule.
+4. Release 0.77.0 by ruling 150. `main` already names 0.77.0 in
    `ts/package.json`, so follow the release page's "When `main`
    already names the version", and its "Releasing without `gh`" where
    `gh` porcelain is refused: move `release`, dispatch `publish.yml`
    over OIDC, and check the tags `v0.77.0` and `go/v0.77.0`. The
    nightly run that a push to `release` starts checks coverage in both
    ports.
-7. In `aontu-lang/system`, raise the Worker's `aontu` to 0.77.0 in the
+5. In `aontu-lang/system`, raise the Worker's `aontu` to 0.77.0 in the
    root `package.json` and in `worker/package.json`, turn the step-22
    refusal of the bytes test into a publish, and let step 17 read
    `packageSelf(...).reads` in place of its own reading of the package
    file (finding 126).
-8. Merge the `aontu-lang/mod` pull request.
+6. Merge the `aontu-lang/mod` pull request.
 
 ## Where it stands
 
 The plan has 61 tasks. Part 5's six are deferred by ruling. Of the
 other 55, which count P0, the rulings on parts 2 to 7, 51 are done, 2
-are in progress and 2 have not started. One pull request from this
-work is open, #1252; the first section lists what is built and not
-merged.
+are in progress and 2 have not started. The first section lists what is
+built and not merged.
 
 | Part | Done | In progress | Not started |
 |---|---|---|---|
@@ -1031,6 +956,17 @@ says so.
     the comparison of the lists refuses the package itself. Each
     dependency is verified in its own right, so it is harmless; the
     client text's "caches nothing" is of the refused package.
+130. **Reading a package file broke TypeScript's paths.** An import, and
+    any include written inside a package, evaluates a package file
+    during the parse, and `@tabnas/path` keeps one set of path arrays
+    for every parse, so a reference beside the import, or inside a file
+    included below the top level, was refused as `no_path`. 0.76.3 has
+    it for an import. Found gathering PR 23. Fixed in PR 22.
+131. **Only TypeScript looks for a bare include in `node_modules`.**
+    With `node_modules/dep/d.aontu` beside the document,
+    `@"dep/d.aontu"` loads there and is `multisource_not_found` in Go.
+    The reference describes TypeScript's search, and `DIVERGENCE.md`
+    has no entry. It belongs with question 1 below.
 
 ## The language server, for what follows
 
@@ -1183,6 +1119,7 @@ say, learned on this work:
 | #1236 | findings 30 to 32 by ruling 127: nine differences between the engines given one answer, the depth budget held before evaluation, an elided value framed where its value was due |
 | #1242 | ST2's definition (decisions 152 and 153), and ST4 to ST7 in both engines: the five identifiers, `bytes`, a name in quotes refused bare as `name_kind`, and the pages on the scalar types |
 | #1252 | ruling 134 in both language servers; findings 38 to 45 by ruling 139; BT3 with rulings 138 and 140; and the definition of ST4 to ST6 (decisions 154 to 156) |
+| PR 22 | rulings 141 to 143 in both engines: an elided value in a declaration, four problems Go framed outside the included file, includes of a value that is no map; findings 61 and 62 in the definition; and TypeScript's paths after a package file is read (finding 130) |
 
 Outside this repository, tabnas/expr#121 is the parser fix that IS3
 waits to release.

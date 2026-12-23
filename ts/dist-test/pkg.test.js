@@ -229,8 +229,7 @@ function withCache(dir, fn) {
         const a = (0, pkg_1.archiveOf)(dir, also);
         Assert.deepEqual(a.files.map((f) => f.path), windows ? ['exec.png', 'logo.png', 'q.sql'] : ['logo.png', 'q.sql']);
         Assert.deepEqual(a.forbidden, windows ? ['e.wasm', 'link.png'] : ['e.wasm', 'exec.png', 'link.png']);
-        Assert.deepEqual((0, pkg_1.archiveOf)(dir).forbidden, windows ? ['e.wasm', 'link.png', 'logo.png', 'q.sql'] :
-            ['e.wasm', 'exec.png', 'link.png', 'logo.png', 'q.sql']);
+        Assert.deepEqual((0, pkg_1.archiveOf)(dir).forbidden, ['e.wasm', 'exec.png', 'link.png', 'logo.png', 'q.sql']);
     });
     (0, node_test_1.test)('archive-of-a-tree-skips-aontu-meta-and-names-the-forbidden', () => {
         const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-arch-'));

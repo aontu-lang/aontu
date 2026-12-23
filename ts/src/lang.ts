@@ -1409,6 +1409,9 @@ help isolate the syntax error.`,
   jsonic.rule('val', (rs: RuleSpec) => {
 
     rs
+      // @tabnas/path keeps one set of path arrays, and a nested parse writes over it.
+      .bo((r: Rule) => { r.k.path = [...r.k.path] })
+
       // Before the core implicit-map alts: a value prefix, not a key.
       .open([
         {
@@ -2776,10 +2779,8 @@ function makeModelResolver(options: any) {
     throw err
   }
 
-  // A LANGUAGE-SUPPLIED MODEL THAT DOES NOT EXIST THROWS, as a denial
-  // does and for the same bare-member reason, with the not-found code
-  // the include machinery already uses and a message that names the
-  // set: a typo in an `aontu:` name must not go looking on disk.
+  // A language-supplied model that does not exist throws, as a denial
+  // does: a typo in an `aontu:` name must not go looking on disk.
   const modelNotFound = (path: string): never => {
     const err: any = new Error(
       'source not found: ' + path +

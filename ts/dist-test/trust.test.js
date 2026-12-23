@@ -967,7 +967,7 @@ function firstCode(fn) {
         }
         // An evaluation of the consumer is no different.
         const svc = (declares, flags) => cli(['model', 'get',
-            '$.svc.doc', Path.join(pkgProject(declares), 'main.aontu'), ...flags]);
+            '$.svc.doc', Path.join(pkgProject(declares), 'main.aontu'), '--unpinned', ...flags]);
         const flagged = svc('', [flag, ext]);
         Assert.match(flagged.out + flagged.err, REFUSED);
         Assert.equal(svc(declared, []).code, 0);

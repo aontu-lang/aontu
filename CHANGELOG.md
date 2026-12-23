@@ -335,6 +335,17 @@ character of the entry. Rows: `load-root-scalar*`,
 `load-ext-txt-member` and `load-pkg-bytes-member*` of
 `test/spec/file.tsv`, and `list-bare-*` of `test/spec/list.tsv`.
 
+### Reading a package file leaves the paths of the document that includes
+
+TypeScript only. An import, and any include written inside a package,
+evaluates a package file while the document that holds it is still being
+read, and that evaluation wrote over the paths of the document.
+`p: {r: @"corp.example/lib", s: .t, t: 2}` was refused as `no_path` at
+`$.port.s`, or at whatever path the package file ended on, as was a
+reference inside a file included below the top level. Each value now
+keeps its own path, so both answer as Go did. Rows: `mod-paths-after`,
+`load-pkg-paths`.
+
 ### An elided value in a declaration is refused, and a prefix keeps its key
 
 By ruling 141 of the language refinement plan, in both ports. An elided
