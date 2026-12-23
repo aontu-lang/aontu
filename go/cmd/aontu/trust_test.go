@@ -444,12 +444,12 @@ func trustEveryVerbReads(t *testing.T, flag, ext, field, kind string) {
 
 	// An evaluation of the consumer is no different.
 	flagOut, flagErr, _ := trustRun("model", "get", "$.svc.doc",
-		filepath.Join(pkgProject(""), "main.aontu"), flag, ext)
+		filepath.Join(pkgProject(""), "main.aontu"), "--unpinned", flag, ext)
 	if !refused(flagOut + flagErr) {
 		t.Fatalf("%s reached the package: %q", flag, flagOut+flagErr)
 	}
 	if _, declErr, code := trustRun("model", "get", "$.svc.doc",
-		filepath.Join(pkgProject(declared), "main.aontu")); 0 != code {
+		filepath.Join(pkgProject(declared), "main.aontu"), "--unpinned"); 0 != code {
 		t.Fatalf("the package's %s: %d %q", field, code, declErr)
 	}
 
