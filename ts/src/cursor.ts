@@ -952,8 +952,8 @@ function openOther(open: Record<string, string>, file: string, text?: string): s
 
 
 // The text of each file as the parse read it, the document's under ''.
-// A bundled model and an include from memory are left out, as Go keeps
-// no text for them.
+// No edit reaches a bundled model or an include from memory, so both are
+// left out.
 function parsedTexts(src: string, manifest: any[]): Map<string, string> {
   const texts = new Map<string, string>([['', src]])
   for (const m of manifest) {

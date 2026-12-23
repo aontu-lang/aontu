@@ -1307,7 +1307,14 @@ func (a *Aontu) RenameAt(src string, pos CursorPosition, name string, opts Renam
 	if nil == at || "value" == at.On {
 		return nil
 	}
-	t := &renameTexts{src: src, inc: a.IncludeText, lines: map[string]srcLines{}}
+	// No edit reaches an include from memory, so its text is left out.
+	inc := maps.Clone(a.IncludeText)
+	for _, d := range a.IncludeDeps {
+		if "mem" == d.Capability {
+			delete(inc, d.Path)
+		}
+	}
+	t := &renameTexts{src: src, inc: inc, lines: map[string]srcLines{}}
 
 	entries := renameEntries(root)
 	keys := []keyAt{}
