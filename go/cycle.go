@@ -286,6 +286,10 @@ func cycleTeller() cycleBy {
 					case *PlaceVal:
 						own = true
 					case *FuncVal:
+						if "path" == n.name {
+							// An address is the text its path spells.
+							n.capture(nil)
+						}
 						own = own || "key" == n.name || "index" == n.name || isOuterCall(n)
 					case *RefVal:
 						_, named := n.aliasKey()

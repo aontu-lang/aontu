@@ -401,6 +401,38 @@ func captureSpelling(rv *RefVal) (string, bool) {
 	return strings.Repeat(".", up+1) + strings.Join(segs, "."), true
 }
 
+// capture takes the address a path() call spells, once.
+func (f *FuncVal) capture(ctx *Ctx) {
+	if f.prepared {
+		return
+	}
+	f.prepared = true
+	unshared := slices.Clone(f.peg)
+	for i, arg := range f.peg {
+		spelling := ""
+		ok := false
+		if rv, isRef := arg.(*RefVal); isRef {
+			spelling, ok = captureSpelling(rv)
+		} else if sv, isScalar := arg.(*ScalarVal); isScalar &&
+			KindString == sv.kind {
+			spelling, ok = sv.peg.(string)
+			spelling = textAddress(spelling)
+		} else {
+			continue
+		}
+		if _, aok := parseAddress(spelling); !ok || !aok {
+			unshared[i] = makeNilErr(ctx, "path_address", f, arg)
+			continue
+		}
+		pv := newPath(spelling)
+		pv.site.sp, pv.site.spu, pv.site.url = f.site.sp, f.site.spu, f.site.url
+		pv.site.src = f.site.src
+		unshared[i] = pv
+		f.captured = true
+	}
+	f.peg = unshared
+}
+
 // cjo places a bare `close()` last in a conjunct and a bare `open()`
 // first (SealVal), and `gen()` after every other term, the late atoms
 // included: canon writes it last, as it writes one that rides a value.
@@ -462,32 +494,8 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		return f
 	}
 
-	if f.name == "path" && !f.prepared {
-		f.prepared = true
-		unshared := slices.Clone(f.peg)
-		for i, arg := range f.peg {
-			spelling := ""
-			ok := false
-			if rv, isRef := arg.(*RefVal); isRef {
-				spelling, ok = captureSpelling(rv)
-			} else if sv, isScalar := arg.(*ScalarVal); isScalar &&
-				KindString == sv.kind {
-				spelling, ok = sv.peg.(string)
-				spelling = textAddress(spelling)
-			} else {
-				continue
-			}
-			if _, aok := parseAddress(spelling); !ok || !aok {
-				unshared[i] = makeNilErr(ctx, "path_address", f, arg)
-				continue
-			}
-			pv := newPath(spelling)
-			pv.site.sp, pv.site.spu, pv.site.url = f.site.sp, f.site.spu, f.site.url
-			pv.site.src = f.site.src
-			unshared[i] = pv
-			f.captured = true
-		}
-		f.peg = unshared
+	if f.name == "path" {
+		f.capture(ctx)
 	}
 
 	if f.name != "move" && f.name != "copy" {

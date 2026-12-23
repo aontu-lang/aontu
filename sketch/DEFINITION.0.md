@@ -5571,7 +5571,8 @@ until the phase that encodes it lands.
    the root, take the same result whatever the data, so they count as
    one. Where one of those reads otherwise from place to place (a name, a
    `key()`, a hole, an `outer()`), the `match`'s own place is part of the
-   choice. The definition labels each selection by its choice
+   choice. An address, `path(.a)`, counts as its text, the same wherever
+   it stands and another than `path($.q.a)`. The definition labels each selection by its choice
    (`Decls.labelled`) and, where names reach each other with no key
    between through one, declares each again for each result, as it reads
    where the choice takes that result (`Decls.apart`), so what is left

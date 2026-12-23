@@ -2786,6 +2786,21 @@ ra134	verdict	%c = match($.k, 2, %d, %d)\n%d = match($.k, 2, 1, %c)\n"k": intege
 ra135	verdict	"k": {"n": integer}, "q": {"a": match(1, $.k.n, $.q.b, 1), "b": match(1, $.k.n, 1, $.q.a)}	{"k": {"n": 2}}	{"verdict":"valid"}
 ra136	verdict	"k": {"n": integer}, "q": {"a": match(1, $.k.n, $.q.b, 1), "b": match(1, $.k.n, 1, $.q.a)}	{"k": {"n": 2}}	{"verdict":"incomplete","opts":{"noFill":true}}
 ra137	verdict	"k": {"n": integer}, "q": {"a": match(1, $.k.n, $.q.b, 1), "b": match(1, $.k.n, 1, $.q.a)}	{"k": {"n": 2}}	{"verdict":"valid","opts":{"partial":true}}
+ra138	verdict	"k": path, "q": {"a": match($.k, path(.foo), $.q.b, 1), "b": match($.k, path($.q.foo), 1, $.q.a)}	{}	{"verdict":"error"}
+ra139	verdict	"k": path, "q": {"a": match($.k, path(.foo), $.q.b, 1), "b": match($.k, path($.q.foo), 1, $.q.a)}	{}	{"verdict":"error","opts":{"noFill":true}}
+ra140	verdict	"k": path, "q": {"a": match($.k, path(.foo), $.q.b, 1), "b": match($.k, path($.q.foo), 1, $.q.a)}	{}	{"verdict":"error","opts":{"partial":true}}
+ra141	verdict	"k": path($.q.foo), "q": {"a": match($.k, path(.foo), $.q.b, 1), "b": match($.k, path($.q.foo), 1, $.q.a)}	{}	{"verdict":"error"}
+ra142	verdict	"k": path($.q.foo), "q": {"a": match($.k, path(.foo), $.q.b, 1), "b": match($.k, path($.q.foo), 1, $.q.a)}	{}	{"verdict":"error","opts":{"noFill":true}}
+ra143	verdict	"k": path($.q.foo), "q": {"a": match($.k, path(.foo), $.q.b, 1), "b": match($.k, path($.q.foo), 1, $.q.a)}	{}	{"verdict":"error","opts":{"partial":true}}
+ra144	verdict	"k": path, "q": {"a": match($.k, path($.q.foo), $.q.b, 1), "b": match($.k, path($.q.foo), 1, $.q.a)}	{}	{"verdict":"incomplete"}
+ra145	verdict	"k": path, "q": {"a": match($.k, path($.q.foo), $.q.b, 1), "b": match($.k, path($.q.foo), 1, $.q.a)}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra146	verdict	"k": path, "q": {"a": match($.k, path($.q.foo), $.q.b, 1), "b": match($.k, path($.q.foo), 1, $.q.a)}	{}	{"verdict":"valid","opts":{"partial":true}}
+ra147	verdict	"k": path, "q": {"a": match($.k, path(.foo), $.q.b, 1), "b": match($.k, path(.foo), 1, $.q.a)}	{}	{"verdict":"incomplete"}
+ra148	verdict	"k": path, "q": {"a": match($.k, path(.foo), $.q.b, 1), "b": match($.k, path(.foo), 1, $.q.a)}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra149	verdict	"k": path, "q": {"a": match($.k, path(.foo), $.q.b, 1), "b": match($.k, path(.foo), 1, $.q.a)}	{}	{"verdict":"valid","opts":{"partial":true}}
+ra150	verdict	"k": path(.foo), "q": {"a": match($.k, path(.foo), $.q.b, 1), "b": match($.k, path(.foo), 1, $.q.a)}	{}	{"verdict":"valid"}
+ra151	verdict	"k": path(.foo), "q": {"a": match($.k, path(.foo), $.q.b, 1), "b": match($.k, path(.foo), 1, $.q.a)}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra152	verdict	"k": path(.foo), "q": {"a": match($.k, path(.foo), $.q.b, 1), "b": match($.k, path(.foo), 1, $.q.a)}	{}	{"verdict":"valid","opts":{"partial":true}}
 dp0	verdict	"v": sum($.x), "x": [_, 1]	{"v": 3, "x": [2, 1]}	{"verdict":"error"}
 dp1	verdict	"v": sum($.x), "x": [_, 1]	{"v": 3, "x": [2, 1]}	{"verdict":"error","opts":{"noFill":true}}
 dp2	verdict	"v": sum($.x), "x": [_, 1]	{"v": 3, "x": [2, 1]}	{"verdict":"error","opts":{"partial":true}}

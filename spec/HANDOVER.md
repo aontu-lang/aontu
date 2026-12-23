@@ -99,7 +99,7 @@ Ruling 158 (#1256): a path cycle has to close within one result of a
 waiting `match`, since no data takes two. Decision 158 in §7 of the
 design note says what counts as one `match`, and how each reads its
 results apart. The cases are in `spec/Oracle/ResultsApart.lean`, rows
-`ra0` to `ra137` of `test/spec/def-path.tsv`, and the engines' own, on
+`ra0` to `ra152` of `test/spec/def-path.tsv`, and the engines' own, on
 generators and on the limit both stop at, are in `test/spec/budget.tsv`.
 
 What's left, each in an issue of its own:

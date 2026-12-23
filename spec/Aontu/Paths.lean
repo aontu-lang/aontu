@@ -1878,15 +1878,15 @@ def Val.overKids (f : List Seg → Val → Val) (pos : List Seg) : Val → Val
   | v => v
 
 /-- Whether a term reads the same wherever it stands: it holds no name,
-no term a place settles (`Val.isUnbound`), no address that climbs, and
-no path that starts from where it stands, as one that starts from a
-body's own place (`Seg.own`) doesn't. -/
+no term a place settles (`Val.isUnbound`), no address of a source still
+to land (`Val.isRootAddr`), where any other is text, and no path that
+starts from where it stands, as one that starts from a body's own place
+(`Seg.own`) doesn't. -/
 def Val.placeless (v : Val) : Bool :=
   !v.holds fun
     | .alias _ => true
     | .path p => p.any fun | .up _ | .node | .lands _ => true | _ => false
-    | .addr a => a.up != 0
-    | w => w.isUnbound
+    | w => w.isUnbound || w.isRootAddr
 
 /-- The label of the choice a selection at `pos` makes: its scrutinee
 and its patterns as written, held as data (`Val.quote`), beside `pos`

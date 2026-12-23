@@ -147,6 +147,10 @@ function teller(ctx) {
             const spelt = match.asked().map((arg) => {
                 const copy = (0, PrefVal_1.placed)(arg, ctx, match.path);
                 (0, walk_1.walkVals)(copy, (v) => {
+                    // An address is the text its path spells.
+                    if (true === v.isPathFunc) {
+                        v.peg = v.prepare(undefined, v.peg);
+                    }
                     const to = true === v.isRef && undefined === v.aliasKey ? v.plainRefPath() : undefined;
                     own ||= true === v.isKeyFunc || true === v.isPlace || true === v.isOuterFunc ||
                         (true === v.isRef && undefined === to && (true !== v.absolute || undefined !== v.aliasKey));

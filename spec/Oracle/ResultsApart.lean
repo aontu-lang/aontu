@@ -23,8 +23,10 @@ are not, nor are two that read alike but choose by what stands at their
 own places, a key or a relative path. A name's body and a name that
 stands for the subject are read the same way, and so are names that read
 each other. The subject may be a literal, where a pattern waits for the
-data. A `match` over a path is no checkable term, so these carry no
-theorem. -/
+data. An address a pattern captures is its text, so `path(.foo)` and
+`path($.q.foo)` are two patterns, though one place holds what each leads
+to, and `path(.foo)` is one pattern wherever it stands. A `match` over a
+path is no checkable term, so these carry no theorem. -/
 def resultsApartCases : List (Decls × Val × Data) :=
   let k : String × Val := ("k", .integer)
   let by1 (s : Val) (q r d : Val) : Val := .select s [(q, r)] (some d)
@@ -46,6 +48,9 @@ def resultsApartCases : List (Decls × Val × Data) :=
   let d0 : Data := dm []
   let d (n : ℤ) (h : IntegerLeaf n := by decide) : Data := dm [("k", j n h)]
   let cn : Val := .alias "c"
+  let near : Val := .addr ⟨1, ["foo"]⟩
+  let far : Val := .addr ⟨0, ["q", "foo"]⟩
+  let over (l q r : Val) : Val := m [("k", l), ("q", ab (by1 (p ["k"]) q qb i1) (by1 (p ["k"]) r i1 qa))]
   [([], doc pair, d0),
     ([], doc pair, d 1),
     ([], doc pair, d 2),
@@ -98,7 +103,12 @@ def resultsApartCases : List (Decls × Val × Data) :=
     ([("c", k2 (.alias "d") i1), ("d", k2 i1 cn)], doc cn, d 1),
     ([("c", k2 (.alias "d") (.alias "d")), ("d", k2 i1 cn)], doc cn, d 1),
     ([], m [("k", m [("n", .integer)]), ("q", ab (by1 i1 (p ["k", "n"]) qb i1) (by1 i1 (p ["k", "n"]) i1 qa))],
-      dm [("k", dm [("n", j 2)])])]
+      dm [("k", dm [("n", j 2)])]),
+    ([], over .pathKind near far, d0),
+    ([], over far near far, d0),
+    ([], over .pathKind far far, d0),
+    ([], over .pathKind near near, d0),
+    ([], over near near near, d0)]
 
 def resultsApartRows : IO Unit := do
   IO.println "# No data takes two results of a `match`, so a cycle has to close within one"

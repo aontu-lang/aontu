@@ -31,12 +31,13 @@ ruling 142:
 `match`es that choose by the same subject and the same patterns, each
 path spelled from the root, take the same result, so they count as one
 choice, as the third row shows. Those that choose by different members,
-the last row, don't. A name, a `key()` or a hole in what a `match`
-chooses by can read otherwise from place to place, so such a `match` is a
-choice of its own. Released versions answered `valid` for the first
-document, and for the third `valid` or `invalid` by the result the data
-takes. The definition reads no call over a `match` that waits yet
-(#1203), so the row of the `pack` is the engines' alone.
+the last row, don't. An address counts as its text, so `path(.a)` and
+`path($.q.a)` are two patterns. A name, a `key()` or a hole in what a
+`match` chooses by can read otherwise from place to place, so such a
+`match` is a choice of its own. Released versions answered `valid` for
+the first document, and for the third `valid` or `invalid` by the result
+the data takes. The definition reads no call over a `match` that waits
+yet (#1203), so the row of the `pack` is the engines' alone.
 
 Both engines tell results apart up to a limit, 1000 paths on the way to
 one place and 1000 searches of the places that lead to each other, and
