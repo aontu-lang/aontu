@@ -80,6 +80,11 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
         this.isMatchFunc = true;
         this.staged = true;
     }
+    clone(ctx, spec) {
+        const out = super.clone(ctx, spec);
+        out.asks = this.asks;
+        return out;
+    }
     funcname() {
         return 'match';
     }
@@ -95,6 +100,10 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
     // What the match chooses by, its scrutinee and each pattern.
     choice() {
         return this.peg.filter((_, i) => 0 === i || (1 === i % 2 && !this.defaultAt(i)));
+    }
+    // The same, as written.
+    asked() {
+        return this.asks ?? this.choice();
     }
     readsOwn() {
         return this.choice().some((arg) => (0, ConstraintVal_1.readsPlace)(arg, this.path));
@@ -126,6 +135,7 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
         const beside = ctx._besideAt?.get(this.path.join('\u0000'));
         const at = peer.isTop ? beside?.[0] : peer;
         const held = undefined === at ? ctx : ctx.holdArm(this.path, at, beside?.[1], true);
+        this.asks ??= this.choice().map((arg) => arg.done ? arg : arg.clone(ctx, { dup: true }));
         const scrut = this.peg[0].done ? undefined : this.peg[0].clone(ctx, { dup: true });
         let ready = this.driveStagedArgs(held, 1);
         const open = ready && (!generates(this.peg[0]) || (!ctx.settle && defaulted(this.peg[0])));

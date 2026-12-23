@@ -304,6 +304,8 @@ type FuncVal struct {
 	packed   *packRead
 	// writtenArgs keeps the arguments before a staged drive, for an error's frame.
 	writtenArgs []Val
+	// asks is what a match chooses by before a pattern is read, which each copy keeps (decision 158).
+	asks []Val
 }
 
 // A gen call's custom expression is taken where the call is built: its hole is the call's.

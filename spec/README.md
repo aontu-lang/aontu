@@ -128,8 +128,8 @@ not yet built, or, where neither owns it, on the issue that tracks it:
   where both ports wait for it (#1204);
 - a path cycle through a place that holds a `match` the data decides,
   whose reading here doesn't finish, where both ports report the cycle
-  (#1206), and one that only a single result closes, the schema's
-  `error` here, where both ports wait for the data (#1207);
+  (#1206), and one through a `match`'s pattern where its subject is
+  settled, which both ports refuse and the definition misses (#1269);
 - a `filter` inside a lone default, whose condition both ports report
   where the definition lets it be (#1143);
 - a preference that reads what a `match` places, in the result taken

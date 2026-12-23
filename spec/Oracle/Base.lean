@@ -811,20 +811,6 @@ def rows (tag : String) (vals : List Val) (blocks : List (List Data)) : IO Unit 
           ++ "\t" ++ head ++ want ++ "}")
         i := i + 1
 
-/-- The terms directly inside a term. -/
-def Aontu.Val.kids : Val → List Val
-  | .len c | .must c _ | .pref _ c | .ride _ c _ => [c]
-  | .map fs sp _ => fs.map (fun f => f.2.2) ++ sp.toList
-  | .list items sp _ => items ++ sp.toList
-  | .or arms => arms.map (fun a => a.2)
-  | .meet a b | .contains a b | .filter a b => [a, b]
-  | .nof n cs => n :: cs
-  | .when c t e => c :: t :: e.toList
-  | .rest t cs => t :: cs.flatMap fun c => c.1.toList ++ c.2.1.toList ++ c.2.2.toList
-  | .select s arms d => s :: (arms.flatMap fun a => [a.1, a.2]) ++ d.toList
-  | .call _ args => args
-  | _ => []
-
 /-- A vet document whose one field is a call that reads to a term the
 checker can read reads to one itself. -/
 theorem readR_call_checkableA {t : Val}

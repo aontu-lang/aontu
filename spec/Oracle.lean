@@ -68,6 +68,7 @@ import Oracle.Identifiers
 import Oracle.PlusPaths
 import Oracle.BareSpreads
 import Oracle.ResultCycles
+import Oracle.ResultsApart
 
 /-!
 # The oracle
@@ -674,6 +675,7 @@ def main (args : List String) : IO UInt32 := do
     plusPathRows
     bareSpreadRows
     resultCycleRows
+    resultsApartRows
     pathRows "dp" dataPathCases
     pathRows "mv" (moveCases ++ moveReadCases ++ moveListCases)
     pathRows "rn" roundCases
