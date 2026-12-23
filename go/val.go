@@ -7,6 +7,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"unicode/utf16"
 )
 
 var colorOverride *bool
@@ -319,8 +320,6 @@ func (b *base) notdone() {
 	}
 }
 
-// --- type predicate helpers (mirror the TS isX flags) ---
-
 func isTop(v Val) bool         { _, ok := v.(*TopVal); return ok }
 func isConjunct(v Val) bool    { _, ok := v.(*ConjunctVal); return ok }
 func isDisjunct(v Val) bool    { _, ok := v.(*DisjunctVal); return ok }
@@ -415,8 +414,6 @@ func (n *NilVal) Gen(ctx *Ctx) (any, error) {
 		Details: n.details}
 }
 
-// attempt names the operation in messages, defaulting from the operand
-// count the way TS descErr does.
 func (n *NilVal) attemptName() string {
 	if n.attempt != "" {
 		return n.attempt
@@ -532,38 +529,12 @@ func (n *NilVal) viaFrame(src, file string, sp int, url, name string,
 	var b strings.Builder
 	fmt.Fprintf(&b, " Value arrived through %s\n", name)
 	row, col := rowCol(src, sp)
-	lines := strings.Split(src, "\n")
-	line := func(r int) string {
-		if 1 <= r && r <= len(lines) {
-			return lines[r-1]
-		}
-		return ""
-	}
 	arrowRow, arrowCol, arrowFile := row, col, file
 	if sp < 0 { //coverage:ignore a stamped use always carries its offset
 		arrowRow, arrowCol, arrowFile = -1, -1, "<no-file>"
 	}
 	fmt.Fprintf(&b, "  %s--> %s:%d:%d\n", ansi("\x1b[34m"), arrowFile, arrowRow, arrowCol)
-	gutter := len(strconv.Itoa(row + 2))
-	excerpt := func(r int) {
-		fmt.Fprintf(&b, "%s  %*d | %s%s\n",
-			ansi("\x1b[34m"), gutter, r, ansi("\x1b[0m"), line(r))
-	}
-	for r := row - 2; r < row; r++ {
-		if 1 <= r {
-			excerpt(r)
-		}
-	}
-	excerpt(row)
-	caretCol := col
-	if caretCol < 1 { //coverage:ignore rowCol never returns a column below 1
-		caretCol = 1
-	}
-	b.WriteString(strings.Repeat(" ", 2+gutter+3+caretCol-1))
-	b.WriteString(ansi("\x1b[34m") + "^ used " + name + " here")
-	b.WriteString(ansi("\x1b[0m") + "\n")
-	excerpt(row + 1)
-	excerpt(row + 2)
+	writeExcerpt(&b, src, row, col, "used "+name+" here")
 	return b.String()
 }
 
@@ -589,14 +560,6 @@ func (n *NilVal) frame(src, file, attempt string, v, other Val,
 	b.WriteString("\n")
 
 	row, col := rowCol(src, v.pos())
-	lines := strings.Split(src, "\n")
-	line := func(r int) string {
-		if 1 <= r && r <= len(lines) {
-			return lines[r-1]
-		}
-		return ""
-	}
-
 	arrowRow, arrowCol := row, col
 	arrowFile := file
 	if v.pos() < 0 {
@@ -604,36 +567,12 @@ func (n *NilVal) frame(src, file, attempt string, v, other Val,
 		arrowFile = "<no-file>"
 	}
 	fmt.Fprintf(&b, "  %s--> %s:%d:%d\n", ansi("\x1b[34m"), arrowFile, arrowRow, arrowCol)
-	gutter := len(strconv.Itoa(row + 2))
-	excerpt := func(r int) {
-		fmt.Fprintf(&b, "%s  %*d | %s%s\n",
-			ansi("\x1b[34m"), gutter, r, ansi("\x1b[0m"), line(r))
-	}
-
-	for r := row - 2; r < row; r++ {
-		if 1 <= r {
-			excerpt(r)
-		}
-	}
-	excerpt(row)
 
 	keyPrefix := ""
 	if k := n.details["key"]; k != "" {
 		keyPrefix = "key " + k + " "
 	}
-	caretCol := col
-	if caretCol < 1 { //coverage:ignore rowCol never returns a column below 1
-		caretCol = 1
-	}
-	b.WriteString(strings.Repeat(" ", 2+gutter+3+caretCol-1))
-	b.WriteString(ansi("\x1b[34m") + "^ ")
-	b.WriteString(keyPrefix)
-	b.WriteString("value was: ")
-	b.WriteString(framed(v))
-	b.WriteString(ansi("\x1b[0m") + "\n")
-
-	excerpt(row + 1)
-	excerpt(row + 2)
+	writeExcerpt(&b, src, row, col, keyPrefix+"value was: "+framed(v))
 	return b.String()
 }
 
@@ -663,35 +602,62 @@ func parseFrame(msg string, row, col int, file, src string) string {
 	}
 	var b strings.Builder
 	b.WriteString(" " + msg + "\n")
-	lines := strings.Split(src, "\n")
-	line := func(r int) string {
-		if 1 <= r && r <= len(lines) {
-			return lines[r-1]
-		}
-		return ""
-	}
 	fmt.Fprintf(&b, "  %s--> %s:%d:%d\n", ansi("\x1b[34m"), file, row, col)
-	gutter := len(strconv.Itoa(row + 2))
-	excerpt := func(r int) {
-		fmt.Fprintf(&b, "%s  %*d | %s%s\n",
-			ansi("\x1b[34m"), gutter, r, ansi("\x1b[0m"), line(r))
-	}
-	// A column past the line's end is its newline, which the canonical
-	// renderer draws below the NEXT line.
-	caret := row
-	if col > len(line(row)) && row < len(lines) {
-		caret = row + 1
-	}
-	for r := row - 2; r <= caret; r++ {
-		if 1 <= r {
-			excerpt(r)
+	writeExcerpt(&b, src, row, col, msg)
+	return b.String()
+}
+
+// How far either side of the caret the canonical renderer reads, in code units.
+const excerptReach = 333
+
+// writeExcerpt numbers the lines as the canonical renderer does, by the caret's row whatever the reach cut.
+func writeExcerpt(b *strings.Builder, src string, row, col int, msg string) {
+	row, col = max(row, 1), max(col, 1)
+	text := utf16.Encode([]rune(src))
+	pos := 0
+	for i, line := range splitUnits(text) {
+		if i < row-1 {
+			pos += len(line) + 1
+		} else if i == row-1 {
+			pos += col
 		}
 	}
-	b.WriteString(strings.Repeat(" ", 2+gutter+3+col-1))
+	at := func(i int) int { return min(max(i, 0), len(text)) }
+	behind := splitUnits(text[at(pos-excerptReach):at(pos)])
+	ahead := splitUnits(text[at(pos):at(pos+excerptReach)])
+	pad := 2 + len(strconv.Itoa(row+2))
+	num := max(row-2, 1)
+	excerpt := func(units []uint16) {
+		fmt.Fprintf(b, "%s%*d | %s%s\n",
+			ansi("\x1b[34m"), pad, num, ansi("\x1b[0m"), string(utf16.Decode(units)))
+		num++
+	}
+	last := len(behind) - 1
+	for i := max(last-2, 0); i < last; i++ {
+		excerpt(behind[i])
+	}
+	excerpt(append(behind[last], ahead[0]...))
+	b.WriteString(strings.Repeat(" ", pad+3+col-1))
 	b.WriteString(ansi("\x1b[34m") + "^ " + msg + ansi("\x1b[0m") + "\n")
-	excerpt(caret + 1)
-	excerpt(caret + 2)
-	return b.String()
+	for i := 1; i <= 2; i++ {
+		if i < len(ahead) {
+			excerpt(ahead[i])
+		} else {
+			excerpt(nil)
+		}
+	}
+}
+
+func splitUnits(text []uint16) [][]uint16 {
+	out := [][]uint16{}
+	start := 0
+	for i, u := range text {
+		if '\n' == u {
+			out = append(out, text[start:i:i])
+			start = i + 1
+		}
+	}
+	return append(out, text[start:len(text):len(text)])
 }
 
 // rowCol maps a byte offset into src to 1-based row and column, the
@@ -840,6 +806,7 @@ type AontuError struct {
 	Col int
 
 	load *loadSite
+	url  string
 }
 
 func (e *AontuError) Error() string { return e.Msg }

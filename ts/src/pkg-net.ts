@@ -22,11 +22,11 @@ import { join as pathJoin, dirname as pathDirname } from 'node:path'
 import {
   isAlias, moduleDir, escapeElem, cacheStoreDir,
   cacheDownloadDir, cacheSeenDir, PKG_FILE, LOCK_FILE, META_DIR, VENDOR_DIR,
-  lockJson, MODULE_MAX_DEPTH,
+  lockJson, MODULE_MAX_DEPTH, packageReads,
 } from './mod'
 import {
   declaredDeps, versionCompare, usableKey, readLock, lockChanges, packageSelf,
-  archiveOf, archiveAdmits, pkgManifest, manifestText, pkgVerify, pkgResolve,
+  archiveOf, archiveAdmits, archiveExts, pkgManifest, manifestText, pkgVerify, pkgResolve,
   vendorCopy, copyTree, writeLock, targetOf, relPathError, MANIFEST_SCHEMA, VERSION_RE, ARCHIVE_LIMITS,
 } from './pkg'
 import type {
@@ -446,7 +446,7 @@ export function manifestError(m: any): string | undefined {
     m.retract.some((v: any) => 'string' !== typeof v || !VERSION_RE.test(v)))) {
     return 'retract is not a list of versions'
   }
-  return undefined
+  return packageReads(m, '').refused
 }
 
 
@@ -750,13 +750,14 @@ function unpack(pkg: string, version: string, zip: Uint8Array, manifest: any):
   let total = 0
   const listed = new Map<string, ArchiveFile>(
     manifest.archive.files.map((f: ArchiveFile) => [f.path, f]))
+  const also = archiveExts(packageReads(manifest))
   for (const e of entries) {
     const bad = relPathError(e.path)
     if (undefined !== bad) {
       refuse('archive_path_invalid', 'the archive for ' + pkg + ' ' + version + ': ' +
         bad + ' (' + e.path + ')', pkg)
     }
-    if (!archiveAdmits(e.path)) {
+    if (!archiveAdmits(e.path, also)) {
       refuse('archive_entry_forbidden', 'the archive for ' + pkg + ' ' + version +
         ' carries ' + e.path + ', which the allowlist does not admit', pkg)
     }
@@ -890,7 +891,9 @@ export async function acquire(ctx: AcquireCtx, pkg: string, asked: string | unde
   writeFileSync(pathJoin(tmp, META_DIR, 'proof.aontu'), proofBytes)
   const self = packageSelf(tmp, ctx.options)
   const mod = manifest.modules[0]
-  if (self.path !== pkg || self.version !== version || self.main !== mod.main) {
+  const reads = packageReads(manifest)
+  if (self.path !== pkg || self.version !== version || self.main !== mod.main ||
+    reads.text.join() !== self.reads.text.join() || reads.bytes.join() !== self.reads.bytes.join()) {
     rmSync(tmp, { recursive: true, force: true })
     refuse('manifest_invalid', 'the package file inside ' + pkg + ' ' + version +
       ' disagrees with the manifest', pkg)
@@ -1648,7 +1651,7 @@ export async function pkgPublish(root: string, options: PkgToolOptions, http: Pk
 
   const proof = signDigest(readFileSync(args.key as string, 'utf8'), report.digest)
   const proofBytes = canonLine(proof, options, 'proof.aontu')
-  const archive = archiveOf(root)
+  const archive = archiveOf(root, archiveExts(packageReads(m)))
   try {
     if (null != args.to) {
       writeLayout(args.to, { manifest: full, manifestBytes, proofBytes, archive: archive.zip },

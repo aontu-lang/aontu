@@ -44,12 +44,12 @@ and carries no counts.
 
 ## Classes
 
-There are seven classes, and the registry holds **217** codes across
+There are seven classes, and the registry holds **218** codes across
 them.
 
 | class | codes | what went wrong |
 |---|---|---|
-| `parse` | 68 | the text is not a document |
+| `parse` | 69 | the text is not a document |
 | `conflict` | 69 | two values cannot both hold |
 | `incomplete` | 12 | nothing contradicts, but the value is not concrete |
 | `reference` | 37 | a name or path resolves to nothing |
@@ -107,7 +107,7 @@ engine raised takes the class from the same row, never one of its own.
 pins codes and classes rather than prose, so match on `code`, not on
 `message`.
 
-**Hint text.** All 217 codes have hint text. `aontu explain --list`
+**Hint text.** All 218 codes have hint text. `aontu explain --list`
 prints them one per line, with each code's class beside it; a code
 carrying no text would be marked `(no text)`, and none is. A finding
 carries that text under `hint` when it repeats a code the engine
@@ -213,7 +213,7 @@ twenty rows have no such section and carry no link.
 | `hole_unbound` | 0.77.0 | A hole `_` that nothing binds: outside the template of a generator, an `apply` or a filter's condition, in a spread's template, or in a name used anywhere but as the table of an `emit`; or an `outer(n)` written inside fewer than n + 1 of them. ([The placeholder `_`](reference-language.md#the-placeholder-_)) |
 | `ident_place` | 0.77.0 | `ident()` was written anywhere but as an alias declaration's value. ([Identity: `ident`](reference-language.md#identity-ident)) |
 | `include_denied` | 0.53.0 | An `@"..."` include refused by the active trust profile. ([Clause 1: hermeticity](trust.md#clause-1-hermeticity)) |
-| `include_extension` | 0.54.0 | An `@"..."` include naming a file whose extension the include table does not know. ([Source loading `@"…"`](reference-language.md#source-loading-)) |
+| `include_extension` | 0.54.0 | An `@"..."` include naming a file whose extension the include table does not know and no `--text-ext`, `--bytes-ext` or package list names. ([Source loading `@"…"`](reference-language.md#source-loading-)) |
 | `include_operand` | 0.77.0 | An `@` followed by anything but a string, the one thing it takes: a parenthesis, a number, a map or nothing. ([Source loading `@"…"`](reference-language.md#source-loading-)) |
 | `incomplete_expression` | 0.51.0 | An expression missing a term, grouping parentheses with nothing inside included. ([The `+` operator and grouping](reference-language.md#the--operator-and-grouping)) |
 | `inverse_name` | 0.53.0 | The argument to `inverse()` is not a relation name. ([Declared relations](reference-language.md#declared-relations)) |
@@ -231,6 +231,7 @@ twenty rows have no such section and carry no link.
 | `operand_data` | 0.77.0 | A data operand, a file the bare command reads as data by its extension, given to `fmt` or to `--canon`, which write aontu source. ([`aontu fmt`](reference-api.md#aontu-fmt)) |
 | `pack_data` | 0.53.0 | The first argument to `pack()` is not a bag. ([Generating children: `pack` and `each`](reference-language.md#generating-children-pack-and-each)) |
 | `pack_key` | 0.53.0 | A list packed by `pack()` holds an element that is not a string, or its third argument answers a key that is not one. ([Generating children: `pack` and `each`](reference-language.md#generating-children-pack-and-each)) |
+| `package_ext` | 0.77.0 | A package's `pkg.aontu` whose `text_ext` or `bytes_ext` is no list of extensions, or names an extension in both, met by an include that needs them. ([What pkg.aontu declares](reference-packages.md#what-pkgaontu-declares)) |
 | `parse` | 0.51.0 | The outer wrapper for a source that could not be turned into a document; the inner error carries the code that explains it. |
 | `parse_arg` | 0.63.0 | `parse()` was given something other than a grammar string and a text string. ([Grammars: `abnf()` and `parse()`](reference-language.md#grammars-abnf-and-parse)) |
 | `parse_bad_src` | 0.51.0 | The source handed in for parsing is not a non-empty string. |

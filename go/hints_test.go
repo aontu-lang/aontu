@@ -78,6 +78,53 @@ func TestLongRefCycleIsProven(t *testing.T) {
 	}
 }
 
+// Mirrors full-message-long-line-twin in ts/test/error.test.ts.
+func TestFullMessageLongLineTwin(t *testing.T) {
+	x := strings.Repeat("x", 400)
+	y := strings.Repeat("y", 400)
+	head := "[aontu/no_path]: Cannot resolve value at path $.a\n\nThe path reference could not be found.\n \nExamples:\n  a:1 b:$.a  -> a:1,b:1  # $.a is a valid path reference as a is a key of root ($).\n  a:$.b      -> nil      # $.b is not a valid path reference as there is no key b in root ($).\n\n Cannot resolve value: $.nope\n"
+	caret := func(col int) string {
+		return strings.Repeat(" ", 5+col) + "\x1b[34m^ value was: $.nope\x1b[0m\n"
+	}
+	line := func(n int, text string) string {
+		return "\x1b[34m  " + fmt.Sprint(n) + " | \x1b[0m" + text + "\n"
+	}
+	for _, c := range [][2]string{
+		{"w: 0\na: $.nope, b: \"" + x + y + "\"\nz: 0\n",
+			head + "  \x1b[34m--> <no-file>:2:4\n" + line(1, "w: 0") +
+				line(2, "a: $.nope, b: \""+strings.Repeat("x", 322)) + caret(4) +
+				line(3, "") + line(4, "")},
+		{"w: 0\nb: \"" + x + "\", a: $.nope, c: \"" + y + "\"\nz: 0\n",
+			head + "  \x1b[34m--> <no-file>:2:411\n" +
+				line(1, strings.Repeat("x", 326)+"\", a: $.nope, c: \""+strings.Repeat("y", 322)) +
+				caret(411) + line(2, "") + line(3, "")},
+		{"w: 0\nb: \"" + x + y + "\", a: $.nope\nz: 0\n",
+			head + "  \x1b[34m--> <no-file>:2:811\n" +
+				line(1, strings.Repeat("y", 326)+"\", a: $.nope") + caret(811) +
+				line(2, "z: 0") + line(3, "")},
+	} {
+		_, err := New().Generate(c[0])
+		if err == nil {
+			t.Fatalf("expected error")
+		}
+		if got := err.Error(); got != c[1] {
+			t.Fatalf("full message mismatch\n want: %q\n got:  %q", c[1], got)
+		}
+	}
+}
+
+// Mirrors full-message-parse-newline-twin in ts/test/error.test.ts.
+func TestFullMessageParseNewlineTwin(t *testing.T) {
+	_, err := New().Generate("x: 0\ny: 0\na: \"abc\nb: 1\nc: 2\nd: 3\n")
+	if err == nil {
+		t.Fatalf("expected error")
+	}
+	want := "[aontu/unprintable]: unprintable character: \n\nThe text is not valid Aontu syntax. The frame points at the\ncharacter the parser stopped on; the fault is usually just before\nit, and commenting out the suspect lines with # isolates which.\n\n unprintable character: \n  \x1b[34m--> <no-file>:3:8\n\x1b[34m  1 | \x1b[0my: 0\n\x1b[34m  2 | \x1b[0ma: \"abc\n\x1b[34m  3 | \x1b[0mb: 1\n             \x1b[34m^ unprintable character: \x1b[0m\n\x1b[34m  4 | \x1b[0mc: 2\n\x1b[34m  5 | \x1b[0md: 3\n"
+	if got := err.Error(); got != want {
+		t.Fatalf("full message mismatch\n want: %q\n got:  %q", want, got)
+	}
+}
+
 // Mirrors full-message-twin-made-default in ts/test/error.test.ts.
 func TestFullMessageTwinMadeDefault(t *testing.T) {
 	_, err := New().Generate("b: pref(1 | 2)\n")

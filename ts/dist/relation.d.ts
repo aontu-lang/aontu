@@ -18,6 +18,7 @@ export type RelationOptions = {
     path?: string;
     trust?: TrustOptions;
     textExt?: string[];
+    bytesExt?: string[];
     readByExtension?: boolean;
     count?: boolean;
 };

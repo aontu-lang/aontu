@@ -32,6 +32,7 @@ export type QueryOptions = {
   // Rides beside `trust` because it is the other half of what an
   // include may read.
   textExt?: string[]
+  bytesExt?: string[]
   readByExtension?: boolean
 
   hostVars?: HostVars

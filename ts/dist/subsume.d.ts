@@ -12,6 +12,7 @@ export type SubsumeOptions = {
     specificPath?: string;
     trust?: TrustOptions;
     textExt?: string[];
+    bytesExt?: string[];
     readByExtension?: boolean;
     hostVars?: HostVars;
 };

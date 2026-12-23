@@ -97,6 +97,37 @@ func TestAnUnpinnedImportLoadsOnlyInLocalMode(t *testing.T) {
 	}
 }
 
+func TestAPackageListFromAnUnpinnedImportNeedsLocalMode(t *testing.T) {
+	dir := t.TempDir()
+	exts := filepath.Join(dir, "aontu_meta", "vendor", "corp.example", "exts")
+	if err := os.MkdirAll(exts, 0o755); nil != err {
+		t.Fatal(err)
+	}
+	main := filepath.Join(dir, "main.aontu")
+	for file, text := range map[string]string{
+		filepath.Join(exts, "pkg.aontu"):  "pkg: {path: \"corp.example/exts\"}\n",
+		filepath.Join(exts, "main.aontu"): "[\"png\"]\n",
+		filepath.Join(dir, "pkg.aontu"): "pkg: {path: \"corp.example/app\"," +
+			" bytes_ext: @\"corp.example/exts\"}\n",
+		filepath.Join(dir, "logo.png"): "x",
+		main:                           "logo: @\"./logo.png\"\n",
+	} {
+		if err := os.WriteFile(file, []byte(text), 0o644); nil != err {
+			t.Fatal(err)
+		}
+	}
+	_, err := modGen(t, New(), main)
+	if ae, isAontu := err.(*AontuError); !isAontu || "include_extension" != ae.Code {
+		t.Fatalf("want include_extension, got %v", err)
+	}
+	local := New()
+	local.Trust = &TrustOptions{Unpinned: true}
+	if got, err := modGen(t, local, main); nil != err ||
+		"map[x:map[logo:eA==]]" != fmt.Sprint(got) {
+		t.Fatalf("local mode: %v %v", got, err)
+	}
+}
+
 func TestModCacheIsContentAddressed(t *testing.T) {
 	_, main, _, cache := modWorld(t, "cache")
 	a := New()

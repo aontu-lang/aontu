@@ -1,0 +1,4 @@
+# A loaded document that leaves a list element's declaration without a
+# value, for a row that frames the elision here.
+c: 3
+a: [1, %t =]

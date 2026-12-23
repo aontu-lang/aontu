@@ -1,3 +1,4 @@
+import type { PackageReads } from './mod';
 export declare const VERSION_RE: RegExp;
 export declare const ARCHIVE_LIMITS: {
     bytes: number;
@@ -92,13 +93,15 @@ export type PackageSelf = {
     publish: 'public' | 'private';
     moved?: string;
     retract: string[];
+    reads: PackageReads;
 };
 export declare function packageSelf(dir: string, options: PkgToolOptions): PackageSelf;
 export declare const ARCHIVE_SOURCE_EXT: string[];
 export declare const ARCHIVE_DATA_EXT: string[];
 export declare const ARCHIVE_TEXT_EXT: string[];
 export declare const ARCHIVE_NAMED: string[];
-export declare function archiveAdmits(rel: string): boolean;
+export declare function archiveExts(reads: PackageReads): string[];
+export declare function archiveAdmits(rel: string, also?: string[]): boolean;
 export type ArchiveFile = {
     path: string;
     digest: string;
@@ -111,7 +114,7 @@ export type Archive = {
     files: ArchiveFile[];
     forbidden: string[];
 };
-export declare function archiveOf(dir: string): Archive;
+export declare function archiveOf(dir: string, also?: string[]): Archive;
 export declare function storedManifest(dir: string): {
     digest: string;
     files: ArchiveFile[];
@@ -149,6 +152,8 @@ export type PkgManifest = {
     deps: Record<string, Dependency>;
     retract?: string[];
     moved?: string;
+    text_ext?: string[];
+    bytes_ext?: string[];
 };
 export type PkgManifestReport = {
     verdict: 'ok' | 'breaking' | 'undecided' | 'error';

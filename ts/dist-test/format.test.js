@@ -95,6 +95,25 @@ function aonFiles(dir, out = []) {
         Assert.equal(deep.errors[0].code, 'max_depth');
         Assert.equal(deep.errors[0].class, 'budget');
     });
+    // The parse counts no level for a parenthesis, so the reader refuses
+    // what the parse accepts.
+    (0, node_test_1.test)('format-refuses-parentheses-past-the-depth-budget', () => {
+        const nest = (n) => 'a: ' + '('.repeat(n) + '1' + ')'.repeat(n) + '\n';
+        const ok = (0, aontu_1.format)(nest(999));
+        Assert.equal(ok.verdict, 'formatted');
+        Assert.equal(ok.text, nest(999));
+        Assert.deepStrictEqual((0, aontu_1.format)(nest(1000)), {
+            verdict: 'error',
+            errors: [{
+                    code: 'max_depth',
+                    class: 'budget',
+                    severity: 'error',
+                    path: '$',
+                    message: 'The document nests more than 1000 levels deep, past what the formatter reads.',
+                    sites: [],
+                }],
+        });
+    });
     (0, node_test_1.test)('format-refuses-its-own-defect', () => {
         const r = (0, aontu_1.format)('a: {b: 1}\n', undefined, { same: () => false });
         Assert.equal(r.verdict, 'error');

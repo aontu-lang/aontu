@@ -66,10 +66,13 @@ class Aontu {
 
     ;(this.opts as any).mod = {
       ...((this.opts as any).mod ?? {}),
-      eval: (this.opts as any).mod?.eval ?? ((src: string, path: string) => {
+      eval: (this.opts as any).mod?.eval ?? ((src: string, path: string, packageFile?: boolean) => {
         const inner = new Aontu({
           ...this.opts,
           exactNumbers: undefined,
+          textExt: undefined,
+          bytesExt: undefined,
+          packageFile,
           mod: {
             // Never absent: the assignment this closure is part of has
             // already run by the time it is called.
@@ -460,6 +463,7 @@ function runparse(src: string, lang: Lang, ctx: AontuContext): Val {
     fs: ctx.fs,
     path: ctx.opts.path,
     manifest: ctx.manifest,
+    loads: ctx.loads,
     exactNumbers: ctx.opts.exactNumbers,
   }
   let val

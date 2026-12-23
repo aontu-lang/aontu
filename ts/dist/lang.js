@@ -3,6 +3,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Site = exports.Lang = void 0;
 exports.includeFormat = includeFormat;
+exports.widens = widens;
 exports.operandFormat = operandFormat;
 exports.filedPaths = filedPaths;
 const node_fs_1 = require("node:fs");
@@ -23,6 +24,7 @@ const mem_1 = require("@tabnas/multisource/resolver/mem");
 const jsonic_2 = require("@tabnas/multisource/processor/jsonic");
 const aontumodel_1 = require("./aontumodel");
 const mod_1 = require("./mod");
+const encode_1 = require("./encode");
 const expr_1 = require("@tabnas/expr");
 const path_1 = require("@tabnas/path");
 const type_1 = require("./type");
@@ -71,6 +73,7 @@ const PackFuncVal_1 = require("./val/PackFuncVal");
 const CmpFuncVal_1 = require("./val/CmpFuncVal");
 const TypedFuncVal_1 = require("./val/TypedFuncVal");
 const scalartype_1 = require("./scalartype");
+const TypedVal_1 = require("./val/TypedVal");
 const MaybeFuncVal_1 = require("./val/MaybeFuncVal");
 const NomFuncVal_1 = require("./val/NomFuncVal");
 const TranslateFuncVal_1 = require("./val/TranslateFuncVal");
@@ -430,6 +433,12 @@ let AontuJsonic = function AontuLang(jsonic) {
         dueSited.add(v);
         return siteAt(v, tokenSite(due));
     };
+    // A key's elision reaches a map that loads it as a value, and outranks
+    // the map's own elision of that key.
+    const keyElided = new WeakSet();
+    const elisionOf = (v) => keyElided.has(v) ? v :
+        true === v?.isConjunct ?
+            v.peg.map(elisionOf).find((e) => null != e) : undefined;
     // `export` publishes a name; it renames none, and `{%}` is theirs.
     const publishedNames = (items) => undefined === items || 0 === items.length ? undefined :
         items.every((i) => i.local === i.remote) ?
@@ -598,6 +607,10 @@ help isolate the syntax error.`,
                 }
                 let pval = prev;
                 let cval = curr;
+                // The map refuses an elided key as it closes.
+                if (pval?.isVal && null == cval) {
+                    return prev;
+                }
                 if (pval?.isVal && cval?.isVal) {
                     if (pval.isConjunct && cval.isConjunct) {
                         pval.append(cval);
@@ -1186,14 +1199,18 @@ help isolate the syntax error.`,
                 }
             }
             for (const k in mo) {
-                if (null == mo[k] && MERGE_KEY !== k && REQUIRED_MARK_KEY !== k &&
+                // A KEY ELIDED ANYWHERE IS REFUSED, whatever value it also met.
+                const loaded = elisionOf(mo[k]);
+                if ((null == mo[k] || null != loaded || null != r.u.aontu_elided_at?.[k]) &&
+                    MERGE_KEY !== k && REQUIRED_MARK_KEY !== k &&
                     OPTIONAL_MARK_KEY !== k && ALIAS_MARK_KEY !== k) {
                     // Pathed at the KEY, not at the enclosing map. addsite takes
                     // the rule's path, which here is the map's, so the error
                     // would otherwise name the container and leave the reader to
                     // work out which key was elided.
-                    const en = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), r, ctx), r.u.aontu_elided_at[k]);
+                    const en = loaded ?? elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), r, ctx), r.u.aontu_elided_at[k]);
                     en.path = [...(r.k?.path ?? []), k];
+                    keyElided.add(en);
                     mo[k] = en;
                     const oi = optionalKeys.indexOf(k);
                     if (-1 !== oi) {
@@ -1393,6 +1410,11 @@ help isolate the syntax error.`,
             .bc((r, ctx) => {
             const optionalKeys = r.u.aontu_optional_keys ?? [];
             let ao = r.node;
+            const sp = ao[type_1.SPREAD];
+            if (sp && sp.v.some((sv) => null == sv)) {
+                r.node = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), r, ctx), sp.due);
+                return undefined;
+            }
             for (let i = 0; i < ao.length; i++) {
                 if (null == ao[i]) {
                     // Pathed at the INDEX, for the same reason as the map case.
@@ -1495,6 +1517,22 @@ help isolate the syntax error.`,
             if (0 < r.d && r.u.spread) {
                 r.child.k.path = [...r.k.path, '&'];
                 r.child.k.key = '&';
+            }
+        })
+            // A DECLARATION'S ELISION IS ITS VALUE, not an elided key of its spelling.
+            .bc(false, (rule, ctx) => {
+            if (!isAliasDecl(rule.o0, rule.o1)) {
+                return;
+            }
+            const key = '' + rule.u.key;
+            if (null == rule.child.node) {
+                const en = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), rule, ctx), rule.child.o0);
+                en.path = [...en.path, key];
+                rule.child.node = en;
+            }
+            // A key that was elided keeps its slot.
+            if (key in rule.node && null == rule.node[key]) {
+                rule.node[key] = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), rule, ctx), rule.parent.u.aontu_elided_at[key]);
             }
         })
             .bc((rule, ctx) => {
@@ -1616,10 +1654,12 @@ help isolate the syntax error.`,
                 r.child.k.key = seg;
             }
             else if (0 < r.d && r.u.pair) {
+                const at = '' + (r.node?.length ?? 0);
                 const seg = '' + r.u.key;
-                r.child.k.path =
-                    [...r.k.path, '' + (r.node?.length ?? 0), seg];
-                r.child.k.key = seg;
+                // A declaration prefixes the element, which keeps its path.
+                const decl = isAliasDecl(true === r.u.aontu_optional_elem ? r.prev.o0 : r.o0, r.o1);
+                r.child.k.path = decl ? [...r.k.path, at] : [...r.k.path, at, seg];
+                r.child.k.key = decl ? at : seg;
             }
         })
             .bc((rule, ctx) => {
@@ -1628,6 +1668,9 @@ help isolate the syntax error.`,
                 rule.node[type_1.SPREAD] =
                     (rule.node[type_1.SPREAD] || { o: rule.o0.src, v: [] });
                 rule.node[type_1.SPREAD].v.push(rule.child.node);
+                if (null == rule.child.node) {
+                    rule.node[type_1.SPREAD].due ??= rule.child.o0;
+                }
             }
             restorePairSlot(rule);
             if (true === rule.u.pair) {
@@ -1643,8 +1686,8 @@ help isolate the syntax error.`,
                 }
                 if (null == v) {
                     v = elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), rule, ctx), rule.child.o0);
-                    v.path = [...(rule.k?.path ?? []),
-                        '' + rule.node.length, key];
+                    v.path = [...(rule.k?.path ?? []), '' + rule.node.length,
+                        ...(null == kr && isAliasDecl(ktkn, rule.o1) ? [] : [key])];
                 }
                 // THE KEY IS HELD TO THE MAP'S RULES: a key the map rule would
                 // refuse (a bare-text refusal) is refused
@@ -1704,7 +1747,7 @@ const INCLUDE_KINDS = {
     ini: 'ini',
     txt: 'text',
 };
-function includeFormat(ext, textExt) {
+function includeFormat(ext, textExt, bytesExt) {
     const known = INCLUDE_KINDS[ext];
     if (undefined !== known) {
         return known;
@@ -1712,7 +1755,10 @@ function includeFormat(ext, textExt) {
     if (REFUSED_EXT.has(ext) || WITHDRAWN_EXT === ext) {
         return undefined;
     }
-    return textExt?.includes(ext) ? 'text' : undefined;
+    return textExt?.includes(ext) ? 'text' : bytesExt?.includes(ext) ? 'bytes' : undefined;
+}
+function widens(ext) {
+    return undefined === INCLUDE_KINDS[ext] && !REFUSED_EXT.has(ext) && WITHDRAWN_EXT !== ext;
 }
 // The data format an entry document is read in, where its extension
 // names one. JSON stays aontu source, whose reading of a number is exact.
@@ -1813,6 +1859,16 @@ const dataProcessor = (format) => (res) => {
 const textProcessor = (res) => {
     res.val = new StringVal_1.StringVal({ peg: res.src });
 };
+// The resolver keeps a bytes include's own bytes, which its text lost.
+const bytesProcessor = (res) => {
+    res.val = new TypedVal_1.TypedVal({
+        peg: (0, encode_1.encodeBytes)(res.bytes ?? (0, encode_1.textBytes)(res.src), 'base64'),
+        kind: (0, scalartype_1.scalarType)('bytes'),
+    });
+};
+// A widened extension's reading, named by the include that decided it.
+const TEXT_KIND = 'aontu-text';
+const BYTES_KIND = 'aontu-bytes';
 // ident() is the whole of a declaration's value, or of one declaration
 // of a name declared more than once, whose values meet.
 function declareIdent(v) {
@@ -2009,13 +2065,15 @@ function generated(v) {
     const maps = true === table.isList ? table.peg : [table];
     return maps.flatMap((m) => true === m.isMap && true === m.peg.body?.isList ? m.peg.body.peg : []);
 }
-function includeProcessors(textExt) {
+function includeProcessors(textExt, bytesExt) {
     const map = {
         // multisource's fallback for an extension no entry names, so it is
         // the one that catches whatever the resolver's gate did not.
         '': refuseProcessor,
         // ... and the one upstream default that would EXECUTE the file.
         js: refuseProcessor,
+        [TEXT_KIND]: textProcessor,
+        [BYTES_KIND]: bytesProcessor,
     };
     const parse = (0, jsonic_2.makeJsonicProcessor)();
     // A failure inside an included file carries that file's text out, so
@@ -2043,7 +2101,7 @@ function includeProcessors(textExt) {
         return out;
     });
     const forKind = (kind) => {
-        const format = includeFormat(kind, textExt);
+        const format = includeFormat(kind);
         if ('source' === format)
             return source;
         if ('text' === format)
@@ -2053,9 +2111,10 @@ function includeProcessors(textExt) {
     for (const kind of Object.keys(INCLUDE_KINDS)) {
         map[kind] = forKind(kind);
     }
-    for (const ext of textExt ?? []) {
-        if (undefined === map[ext]) {
-            map[ext] = textProcessor;
+    // A host's own resolver names the extension, and the options read it.
+    for (const [exts, read] of [[textExt, textProcessor], [bytesExt, bytesProcessor]]) {
+        for (const ext of exts ?? []) {
+            map[ext] ??= read;
         }
     }
     return map;
@@ -2120,12 +2179,73 @@ function makeModelResolver(options) {
         err.code = 'multisource_not_found';
         throw err;
     };
+    const flags = { text: options.textExt ?? [], bytes: options.bytesExt ?? [] };
+    // A Lang made without an Aontu has no evaluator to read a package file.
+    const readsPackages = !memCapability && true !== options.packageFile &&
+        null != options.mod?.eval;
+    // The innermost directory at or above dir that holds a package file,
+    // looking no further than a root.
+    const packageOf = (ctx, dir) => {
+        const known = ctx.meta.aontu.packageDirs;
+        if (!known.has(dir)) {
+            const up = (0, node_path_1.dirname)(dir);
+            known.set(dir, null != rootDir && outsideRoot(rootDir, dir) ? undefined :
+                modFs(ctx).existsSync((0, node_path_1.join)(dir, mod_1.PKG_FILE)) ? dir :
+                    up === dir ? undefined : packageOf(ctx, up));
+        }
+        return known.get(dir);
+    };
+    const declared = (ctx, dir) => {
+        const known = ctx.meta.aontu.packageReads;
+        if (!known.has(dir)) {
+            const file = (0, node_path_1.join)(dir, mod_1.PKG_FILE);
+            if (null != rootDir && outsideRoot(rootDir, file)) {
+                deny(file);
+            }
+            known.set(dir, (0, mod_1.packageReads)(options.mod.eval(modFs(ctx).readFileSync(file, 'utf8'), file, true).gen?.pkg));
+        }
+        return known.get(dir);
+    };
+    // What an include written in a file of dir reads as text and as bytes
+    // (ruling 138): a package file's lists, for that package's own files,
+    // and the flags, outside any package but the entry's.
+    const widening = (ctx, dir, full) => {
+        const pkg = readsPackages ? packageOf(ctx, dir) : undefined;
+        if (undefined === pkg) {
+            return flags;
+        }
+        const rel = (0, node_path_1.relative)(pkg, full);
+        const own = '..' !== rel.split(node_path_1.sep)[0] && !(0, node_path_1.isAbsolute)(rel) ?
+            declared(ctx, pkg) : mod_1.NO_READS;
+        if (pkg !== packageOf(ctx, ctx.meta.aontu.entryDir)) {
+            return own;
+        }
+        const named = [...own.text, ...own.bytes];
+        return {
+            ...own,
+            text: [...own.text, ...flags.text.filter((e) => !named.includes(e))],
+            bytes: [...own.bytes, ...flags.bytes.filter((e) => !named.includes(e))],
+        };
+    };
     // The gate every leg that RESOLVES A NAME passes through. The aontu:
     // and module legs do not: both state `kind: 'aontu'` because what they
     // serve is Aontu source by construction, not by its spelling.
-    const gateExtension = (path, full) => {
-        if (undefined === includeFormat(extKindOf(full), options.textExt)) {
-            refuseExtension(path, full);
+    const gateExtension = (ctx, res, full, from) => {
+        const ext = extKindOf(full);
+        const exts = widening(ctx, from, full);
+        if (widens(ext) && undefined !== exts.refused) {
+            (0, mod_1.refusePackageExt)(exts.refused, (0, node_path_1.join)(packageOf(ctx, from), mod_1.PKG_FILE));
+        }
+        const format = includeFormat(ext, exts.text, exts.bytes);
+        if (undefined === format) {
+            refuseExtension(res.path, full);
+        }
+        res.kind = 'text' === format ? TEXT_KIND : 'bytes' === format ? BYTES_KIND : res.kind;
+    };
+    // A bytes include is read again, raw, through the same filesystem.
+    const keepBytes = (ctx, res) => {
+        if (BYTES_KIND === res.kind) {
+            res.bytes = [...Buffer.from((ctx.meta.fs ?? { readFileSync: node_fs_1.readFileSync }).readFileSync(res.full))];
         }
     };
     // The user cache: whatever the host named, else the platform rule
@@ -2156,13 +2276,18 @@ function makeModelResolver(options) {
             readFileSync: (p, enc) => hostfs.readFileSync(p, enc),
         };
     };
-    // The manifest sink rides the parse meta (Lang.parse seeds it, the
-    // multisource plugin's child-meta spread carries it to every nested
-    // include), so the recorded closure covers the whole include tree.
-    const record = (ctx, path, cap, src) => {
+    // The manifest and load sinks ride the parse meta (Lang.parse seeds
+    // them, the multisource plugin's child-meta spread carries them to every
+    // nested include), so the recorded closure covers the whole include tree.
+    const record = (ctx, rule, path, cap, src) => {
         const manifest = ctx?.meta?.aontu?.manifest;
         if (Array.isArray(manifest)) {
             manifest.push({ path, capability: cap, src });
+        }
+        const loads = ctx?.meta?.aontu?.loads;
+        if (Array.isArray(loads)) {
+            const at = rule.parent.o0;
+            loads.push({ path, load: { row: at.rI, col: at.cI, url: ctx.meta.multisource?.path } });
         }
     };
     return function ModelResolver(spec, popts, rule, ctx, jsonic) {
@@ -2187,12 +2312,13 @@ function makeModelResolver(options) {
         const msmeta = ctx?.meta?.multisource;
         const ropts = null == msmeta?.path && null != options.base ?
             { ...popts, path: options.base } : popts;
+        const from = null != msmeta?.path ? dirOf(msmeta.path) : (0, node_path_1.resolve)(options.base ?? '.');
         if ('string' === typeof path && path.startsWith(aontumodel_1.AONTU_SCHEME)) {
             const model = aontumodel_1.AONTU_SOURCES[path];
             if (null == model) {
                 modelNotFound(path);
             }
-            record(ctx, path, 'aontu', model);
+            record(ctx, rule, path, 'aontu', model);
             return { found: true, path, full: path, kind: 'aontu', src: model, search: [] };
         }
         let search = [];
@@ -2203,8 +2329,8 @@ function makeModelResolver(options) {
             // file set: its keys carry extensions, and the same rule has to
             // read them, or the mem capability becomes a way to include what
             // the filesystem would refuse.
-            gateExtension(path, res.full ?? path);
-            record(ctx, res.full ?? path, 'mem', res.src);
+            gateExtension(ctx, res, res.full ?? path, from);
+            record(ctx, rule, res.full ?? path, 'mem', res.src);
             return res;
         }
         const modref = memCapability ? undefined : (0, mod_1.parseModuleRef)(path);
@@ -2212,15 +2338,16 @@ function makeModelResolver(options) {
             // A bare `config.json` routes here now the major has left the
             // name (ADR-111); the message says what was meant.
             const ext = (0, mod_1.localFileExt)(modref.path);
-            if (undefined !== ext &&
-                undefined !== includeFormat(ext, options.textExt)) {
-                (0, mod_1.refuseLocalFile)(modref.path);
+            if (undefined !== ext) {
+                const exts = widening(ctx, from, from);
+                if (undefined !== includeFormat(ext, exts.text, exts.bytes)) {
+                    (0, mod_1.refuseLocalFile)(modref.path);
+                }
             }
             // The withdrawn `.aon` spelling is a file name, never a module.
             if (WITHDRAWN_EXT === ext) {
                 refuseExtension(path, modref.path);
             }
-            const from = null != msmeta?.path ? dirOf(msmeta.path) : (0, node_path_1.resolve)(options.base ?? '.');
             const found = (0, mod_1.resolveModule)(modref, from, modFs(ctx), {
                 // The user cache lives outside any confinement root, so it is
                 // consulted only when nothing confines this evaluation. A
@@ -2234,7 +2361,7 @@ function makeModelResolver(options) {
             if (null != rootDir && outsideRoot(rootDir, found.full)) {
                 deny(path);
             }
-            record(ctx, found.full, 'mod', found.src);
+            record(ctx, rule, found.full, 'mod', found.src);
             return {
                 found: true, path, full: found.full,
                 kind: 'aontu', src: found.src, search: [],
@@ -2261,7 +2388,8 @@ function makeModelResolver(options) {
             // After the trust check, not before: a file outside the
             // confinement root is denied whatever it is called, and answering
             // "extension" there would say the file exists.
-            gateExtension(path, full);
+            gateExtension(ctx, res, full, from);
+            keepBytes(ctx, res);
             // The warning window for the staged default flip (G5 phase 6):
             // under 'system', the CLI supplies trustWarn and the entry root,
             // and every resolution escaping that root names the flag a future
@@ -2271,7 +2399,7 @@ function makeModelResolver(options) {
                 outsideRoot(options.trustWarnRoot, full)) {
                 options.trustWarn('escape', full);
             }
-            record(ctx, full, 'file', res.src);
+            record(ctx, rule, full, 'file', res.src);
             return res;
         }
         search = search.concat(res.search);
@@ -2284,11 +2412,12 @@ function makeModelResolver(options) {
         res = pkgResolver(path, ropts, rule, ctx, jsonic);
         res.path = path;
         if (res.found) {
-            gateExtension(path, res.full);
+            gateExtension(ctx, res, res.full, from);
+            keepBytes(ctx, res);
             if (null != options.trustWarn) {
                 options.trustWarn('pkg', res.full);
             }
-            record(ctx, res.full, 'pkg', res.src);
+            record(ctx, rule, res.full, 'pkg', res.src);
             return res;
         }
         res.search = search.concat(res.search);
@@ -2452,7 +2581,7 @@ class Lang {
             .use(asPlugin(multisource_1.MultiSource), {
             resolver: options?.resolver || modelResolver,
             implictExt: ['aontu'],
-            processor: includeProcessors(this.opts.textExt)
+            processor: includeProcessors(this.opts.textExt, this.opts.bytesExt)
         })
             .use(AontuJsonic);
     }
@@ -2472,7 +2601,14 @@ class Lang {
             // child-meta spread carries the same array to nested includes.
             aontu: {
                 manifest: opts?.manifest,
+                loads: opts?.loads,
                 exactNumbers: true === (opts?.exactNumbers ?? this.opts.exactNumbers),
+                // Where the entry's includes resolve, and the packages, once a parse.
+                // A context passed as the options carries its key path there.
+                entryDir: 'string' === typeof path ? (0, node_path_1.dirname)((0, node_path_1.resolve)(path)) :
+                    (0, node_path_1.resolve)(this.opts.base ?? '.'),
+                packageDirs: new Map(),
+                packageReads: new Map(),
             },
         };
         if (null != opts?.idcount) {
@@ -2500,6 +2636,7 @@ class Lang {
             const versioned = 'version_newer' === e?.code || 'version_form' === e?.code;
             const refused = versioned || 'include_denied' === e?.code ||
                 'include_extension' === e?.code || 'include_operand' === e?.code ||
+                'package_ext' === e?.code ||
                 'multisource_not_found' === e?.code || mod_1.MODULE_REFUSAL_CODES.has(e?.code);
             if (refused || e instanceof jsonic_1.JsonicError || 'JsonicError' === e.constructor.name) {
                 const why = refused ? e.code : 'syntax';

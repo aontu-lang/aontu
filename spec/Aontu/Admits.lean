@@ -42,15 +42,17 @@ match at or after a code point of a text falls; how a string
 changes case, Unicode's default case conversion at the version of each
 engine's tables; and which grammars an RFC 5234 compiler compiles, as
 `abnf` asks, and the tree its parser builds of a string a grammar reads
-whole, as `parse` asks, none where it doesn't; and which texts each
-scalar type's grammar reads, the grammar a format of its grammar's name
-reads too, so that `format("semver")` holds of a string exactly where
-`semver(s)` makes a value of it and `format("date-time")` exactly where
-`datetime(s)` reads it, and the fields the grammar reads in such a text,
-from which the definition computes its canonical text. Nothing here says
-what any of them holds of, so a theorem about `re`, `format`, `rep`,
-`split`, `upper`, `lower`, `abnf`, `parse` or a scalar type's call holds
-whatever they are. -/
+whole, as `parse` asks, none where it doesn't; and, of each grammar a
+scalar type reads, its own or an encoding a second argument names, the
+texts it reads, which the format of the same name reads too, so that
+`format("semver")` holds of a string exactly where `semver(s)` makes a
+value of it, `format("date-time")` exactly where `datetime(s)` reads it
+and `format("hex")` exactly where `bytes(s, "hex")` reads it, and the
+fields the grammar reads in such a text, from which the definition
+computes its canonical text. Nothing here says what any of
+them holds of, so a theorem about `re`, `format`, `rep`, `split`,
+`upper`, `lower`, `abnf`, `parse` or a scalar type's call holds whatever
+they are. -/
 structure Host where
   pattern : String → String → Prop
   format : String → String → Prop
@@ -61,20 +63,20 @@ structure Host where
   lower : String → String
   compiles : String → Bool
   tree : String → String → Option Data
-  scalar : ScalarType → String → Bool
-  reading : ScalarType → String → Reading
-  format_scalar : ∀ t s, format t.grammar s ↔ scalar t s = true
+  scalar : String → String → Bool
+  reading : String → String → Reading
+  format_scalar : ∀ g s, (ScalarType.ofGrammar? g).isSome = true → (format g s ↔ scalar g s = true)
 
 instance : Inhabited Host :=
   ⟨⟨fun _ _ => True, fun _ _ => True, fun _ => false, fun _ => 0, fun _ _ _ => none, id, id,
     fun _ => false, fun _ _ => none, fun _ _ => true, fun _ _ => .text,
-    fun _ _ => ⟨fun _ => rfl, fun _ => trivial⟩⟩⟩
+    fun _ _ _ => ⟨fun _ => rfl, fun _ => trivial⟩⟩⟩
 
-/-- The canonical text a type's call makes of a text: where the grammar
-reads it, the canonical text of what it reads, unless the type refuses
-it; none where the grammar refuses it. -/
-def Host.canonOf (h : Host) (t : ScalarType) (x : String) : Option String :=
-  if h.scalar t x then (t.spec.canon x (h.reading t x)).toOption else none
+/-- The canonical text a type's call makes of a text by a grammar the
+type reads: where the grammar reads it, the canonical text of what it
+reads, unless the type refuses it; none where the grammar refuses it. -/
+def Host.canonOf (h : Host) (t : ScalarType) (g x : String) : Option String :=
+  if t.reads g && h.scalar g x then (t.spec.canon g x (h.reading g x)).toOption else none
 
 /-- Whether a pattern reads a character as itself alone. -/
 def plainChar (c : Char) : Bool := !"\\^$.|?*+()[]{}".contains c
@@ -299,22 +301,180 @@ def readDuration (s : String) : Option (List (Nat × DurationUnit)) :=
     else none
   | [] => none
 
-/-- The texts the oracle's host reads as a value of each type. -/
-def oracleScalar : ScalarType → String → Bool
-  | .semver, s => semverReads s
-  | .date, s => match readDate s.toList with
+/-- Whether a text is a UUID by the grammar `grammar/format/uuid.abnf`:
+hex digits of either case in groups of 8, 4, 4, 4 and 12 apart by `-`. -/
+def uuidReads (s : String) : Bool :=
+  let gs := splitOn '-' s.toList
+  gs.map List.length == [8, 4, 4, 4, 12] && gs.all (·.all fun c => (hexValue? c).isSome)
+
+/-- RFC 3986's `dec-octet`: a number to 255 with no leading zero. -/
+def decOctet (cs : List Char) : Bool :=
+  1 ≤ cs.length && cs.length ≤ 3 && cs.all Char.isDigit && (cs.length == 1 || cs.head? != some '0') &&
+    digitsValue cs ≤ 255
+
+/-- RFC 5321's `Snum`: one to three digits, a number to 255. -/
+def snum (cs : List Char) : Bool :=
+  1 ≤ cs.length && cs.length ≤ 3 && cs.all Char.isDigit && digitsValue cs ≤ 255
+
+/-- A dotted quad whose four numbers `n` reads. -/
+def quadReads (n : List Char → Bool) (cs : List Char) : Bool :=
+  let ps := splitOn '.' cs
+  ps.length == 4 && ps.all n
+
+/-- Whether a text is an IPv4 address by the grammar
+`grammar/format/ipv4.abnf`: four `dec-octet`s apart by dots. -/
+def ipv4Reads (s : String) : Bool := quadReads decOctet s.toList
+
+/-- One to four hex digits. -/
+def h16 (cs : List Char) : Bool := 1 ≤ cs.length && cs.length ≤ 4 && cs.all fun c => (hexValue? c).isSome
+
+/-- The groups pieces of an IPv6 address apart by `:` write, each one to
+four hex digits or, last where `tail`, a dotted quad `v4` reads, two
+groups; none for any other piece. -/
+def v6Count (v4 : List Char → Bool) (tail : Bool) : List (List Char) → Option ℕ
+  | [] => some 0
+  | [p] => if h16 p then some 1 else if tail && v4 p then some 2 else none
+  | p :: ps => if h16 p then (v6Count v4 tail ps).map (· + 1) else none
+
+/-- Whether a text is an IPv6 address whose dotted quad `v4` reads: with
+no `::`, `full` groups, and with one, at most `most` beside it, the
+dotted quad last. -/
+def ipv6With (v4 : List Char → Bool) (full most : ℕ) (cs : List Char) : Bool :=
+  match cutGap cs with
+  | none => v6Count v4 true (splitOn ':' cs) == some full
+  | some (h, t) =>
+    match (if h.isEmpty then some 0 else v6Count v4 false (splitOn ':' h)),
+        (if t.isEmpty then some 0 else v6Count v4 true (splitOn ':' t)) with
+    | some a, some b => a + b ≤ most
+    | _, _ => false
+
+/-- Whether a text is an IPv6 address by the grammar
+`grammar/format/ipv6.abnf`, RFC 3986's `IPv6address`: eight groups, or
+at most seven beside `::`, a dotted quad of `dec-octet`s last. -/
+def ipv6Reads (s : String) : Bool := ipv6With (quadReads decOctet) 8 7 s.toList
+
+/-- Characters each `ok` reads, or a `%` and two hex digits. -/
+def pctAll (ok : Char → Bool) : List Char → Bool
+  | '%' :: a :: b :: rest => (hexValue? a).isSome && (hexValue? b).isSome && pctAll ok rest
+  | '%' :: _ => false
+  | c :: rest => ok c && pctAll ok rest
+  | [] => true
+
+/-- RFC 3986's `sub-delims`. -/
+def subDelim (c : Char) : Bool := "!$&'()*+,;=".toList.contains c
+
+/-- RFC 3986's `pchar`, but a percent-encoding. -/
+def pchar (c : Char) : Bool := uriUnreserved c || subDelim c || c == ':' || c == '@'
+
+/-- RFC 3986's `IPvFuture`: `v`, hex digits, a dot and one or more
+characters. -/
+def ipvFuture (cs : List Char) : Bool :=
+  match cs with
+  | v :: rest =>
+    let hs := rest.takeWhile fun c => (hexValue? c).isSome
+    let more := rest.drop (hs.length + 1)
+    v.toLower == 'v' && !hs.isEmpty && (rest.drop hs.length).head? == some '.' && !more.isEmpty &&
+      more.all fun c => uriUnreserved c || subDelim c || c == ':'
+  | [] => false
+
+/-- RFC 3986's `authority`: user information through an `@`, a host, an
+IP literal in brackets or a name, and a port of digits after a `:`. -/
+def authorityReads (cs : List Char) : Bool :=
+  let user := cs.takeWhile (· ≠ '@')
+  let hp := if user.length = cs.length then cs else cs.drop (user.length + 1)
+  (user.length = cs.length || pctAll (fun c => uriUnreserved c || subDelim c || c == ':') user) &&
+  match hp with
+  | '[' :: more =>
+    let lit := more.takeWhile (· ≠ ']')
+    let after := more.drop (lit.length + 1)
+    lit.length < more.length && (ipv6Reads (String.mk lit) || ipvFuture lit) &&
+      (after.isEmpty || (after.head? == some ':' && (after.drop 1).all Char.isDigit))
+  | _ =>
+    let host := hp.takeWhile (· ≠ ':')
+    pctAll (fun c => uriUnreserved c || subDelim c) host && (hp.drop (host.length + 1)).all Char.isDigit
+
+/-- Whether a text is a URI by the grammar `grammar/format/uri.abnf`,
+RFC 3986's `URI`: a scheme, `:`, an authority after `//` and a path
+after it, or a path, then a query after `?` and a fragment after `#`. -/
+def uriReads (s : String) : Bool :=
+  let cs := s.toList
+  let scheme := cs.takeWhile (· ≠ ':')
+  let rest := cs.drop (scheme.length + 1)
+  let hq := rest.takeWhile (· ≠ '#')
+  let hier := hq.takeWhile (· ≠ '?')
+  scheme.length < cs.length &&
+  (match scheme with
+    | a :: more => a.isAlpha && more.all fun c => c.isAlphanum || c == '+' || c == '-' || c == '.'
+    | [] => false) &&
+  pctAll (fun c => pchar c || c == '/' || c == '?') (hq.drop (hier.length + 1)) &&
+  pctAll (fun c => pchar c || c == '/' || c == '?') (rest.drop (hq.length + 1)) &&
+  match hier with
+  | '/' :: '/' :: more =>
+    let auth := more.takeWhile (· ≠ '/')
+    authorityReads auth && pctAll (fun c => pchar c || c == '/') (more.drop auth.length)
+  | _ => pctAll (fun c => pchar c || c == '/') hier
+
+/-- RFC 5321's `Quoted-string` after its opening quote: characters but
+`"` and `\` from space to `~`, and pairs of a `\` and one, to the closing
+quote, which ends the text. -/
+def mailQuoted : List Char → Bool
+  | ['"'] => true
+  | '\\' :: c :: rest => 32 ≤ c.toNat && c.toNat ≤ 126 && mailQuoted rest
+  | c :: rest => c ≠ '"' && c ≠ '\\' && 32 ≤ c.toNat && c.toNat ≤ 126 && mailQuoted rest
+  | [] => false
+
+/-- RFC 5321's `sub-domain`: letters, digits and `-`, a letter or digit
+first and last. -/
+def subDomain (cs : List Char) : Bool :=
+  !cs.isEmpty && cs.all (fun c => c.isAlphanum || c == '-') && cs.head? != some '-' &&
+    cs.getLast? != some '-'
+
+/-- Whether a text is a mailbox by the grammar `grammar/format/email.abnf`,
+RFC 5321's `Mailbox`: a dot-string or a quoted string, `@`, and a domain
+or an address literal, an IPv4 one of `Snum`s or an IPv6 one tagged
+`IPv6` in either case, of eight groups, or at most six beside `::`, a
+dotted quad of `Snum`s last. -/
+def emailReads (s : String) : Bool :=
+  let cs := s.toList
+  let dom := (cs.reverse.takeWhile (· ≠ '@')).reverse
+  let loc := cs.take (cs.length - dom.length - 1)
+  dom.length < cs.length &&
+  (match loc with
+    | '"' :: more => mailQuoted more
+    | _ => dotString loc) &&
+  match dom with
+  | '[' :: more =>
+    more.getLast? == some ']' &&
+      (let inner := more.dropLast
+       if (inner.take 5).map Char.toLower = "ipv6:".toList then ipv6With (quadReads snum) 8 6 (inner.drop 5)
+       else quadReads snum inner)
+  | _ => (splitOn '.' dom).all subDomain
+
+/-- The texts the oracle's host reads by each grammar a scalar type
+reads. -/
+def oracleScalar (g s : String) : Bool :=
+  match g with
+  | "semver" => semverReads s
+  | "date" => match readDate s.toList with
     | some (_, []) => true
     | _ => false
-  | .time, s => (readClock s.toList).isSome
-  | .datetime, s => (readDateTime s.toList).isSome
-  | .duration, s => (readDuration s).isSome
+  | "time" => (readClock s.toList).isSome
+  | "date-time" => (readDateTime s.toList).isSome
+  | "duration" => (readDuration s).isSome
+  | "uuid" => uuidReads s
+  | "uri" => uriReads s
+  | "ipv4" => ipv4Reads s
+  | "ipv6" => ipv6Reads s
+  | "email" => emailReads s
+  | _ => ((Encoding.ofName? g).bind fun e => e.read s.toList).isSome
 
-/-- The fields the oracle's host reads in a text of each type. -/
-def oracleReading : ScalarType → String → Reading
-  | .semver, _ | .date, _ => .text
-  | .time, s => ((readClock s.toList).map Reading.clock).getD .text
-  | .datetime, s => ((readDateTime s.toList).map fun (ymd, c) => .instant ymd.1 ymd.2.1 ymd.2.2 c).getD .text
-  | .duration, s => ((readDuration s).map Reading.duration).getD .text
+/-- The fields the oracle's host reads in a text by each grammar. -/
+def oracleReading (g s : String) : Reading :=
+  match g with
+  | "time" => ((readClock s.toList).map Reading.clock).getD .text
+  | "date-time" => ((readDateTime s.toList).map fun (ymd, c) => .instant ymd.1 ymd.2.1 ymd.2.2 c).getD .text
+  | "duration" => ((readDuration s).map Reading.duration).getD .text
+  | _ => .text
 
 /-- The host the oracle computes with, whose case conversion changes the
 ASCII letters only, as every engine's does on a string of them, whose
@@ -324,13 +484,12 @@ read their grammars as every engine does: a row reads no other letter,
 no other pattern but one outside the subset, no other grammar but one
 that compiles in no engine, and no format but a scalar type's. -/
 def oracleHost : Host :=
-  ⟨fun _ _ => True, fun g s => ∀ t, ScalarType.ofGrammar? g = some t → oracleScalar t s = true,
+  ⟨fun _ _ => True, fun g s => (ScalarType.ofGrammar? g).isSome = true → oracleScalar g s = true,
     fun p => (fixedPieces p).isSome,
     fun p => ((fixedPieces p).map fun ps => (ps.filter (·.1)).length).getD 0, fixedFind,
     String.map Char.toUpper, String.map Char.toLower,
     fun g => (oneLiteral g).isSome, oneLiteralTree, oracleScalar, oracleReading,
-    fun t _ => ⟨fun h => h t (ScalarType.ofGrammar?_grammar t),
-      fun h t' ht' => by rw [ScalarType.ofGrammar?_grammar] at ht'; cases ht'; exact h⟩⟩
+    fun _ _ h => ⟨fun f => f h, fun e _ => e⟩⟩
 
 /-- The predicates behind `re` and `format`, the subset, the groups and
 the matches behind `rep` and `split` at a pattern, the case conversion
@@ -530,10 +689,11 @@ inductive Judge (env : Env) (root : Data) : Bool → Val → Data → Prop
       d.Positive → x.multipleOf d → Judge env root true (.mulof d) (.num x)
   | mulofNot {d : Number} {j : Data} :
       (∀ x, j = .num x → d.Positive → ¬ x.multipleOf d) → Judge env root false (.mulof d) j
-  /-- `len(c)` judges a string, a list, or a map as `c` judges its size,
-  an integer; `len(0)` admits `""`, and a scalar has no size, so `len`
-  refuses it, as it refuses a size no integer leaf holds. A `c` outside
-  `len`'s domain, `any` or a trial (`Val.unsized`), admits no size. -/
+  /-- `len(c)` judges a string, a list, a map, or a value of `bytes` as
+  `c` judges its size, an integer; `len(0)` admits `""`, and any other
+  scalar has no size, so `len` refuses it, as it refuses a size no
+  integer leaf holds. A `c` outside `len`'s domain, `any` or a trial
+  (`Val.unsized`), admits no size. -/
   | len {b : Bool} {c : Val} {j : Data} {n : ℕ} (h : IntegerLeaf n) :
       c.unsized = false → j.size = some n → Judge env root b c (.num (.integer ⟨n, h⟩)) →
         Judge env root b (.len c) j

@@ -20,6 +20,8 @@ function includeOpts(options) {
         ...(null == options.trust ? {} : { trust: options.trust }),
         ...(null == options.textExt || 0 === options.textExt.length
             ? {} : { textExt: options.textExt }),
+        ...(null == options.bytesExt || 0 === options.bytesExt.length
+            ? {} : { bytesExt: options.bytesExt }),
         ...(null == options.hostVars ? {} : { hostVars: options.hostVars }),
         ...(true === options.readByExtension ? { readByExtension: true } : {}),
         ...(null == options.base ? {} : { base: options.base }),

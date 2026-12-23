@@ -301,7 +301,8 @@ func TestPkgManifestCommand(t *testing.T) {
 
 	out, _, code := pkgRun("manifest", pub("1.1.0", pkgToolSource,
 		"dep: {\"alias:old\": {pkg: \"corp.example/core\", v: \"1.0.0\"}}\n"+
-			"retract: [\"1.0.9\"]\nmoved: \"corp.example/schemas/svc\"\n"))
+			"retract: [\"1.0.9\"]\nmoved: \"corp.example/schemas/svc\"\n"+
+			"pkg: text_ext: [\"sql\"]\npkg: bytes_ext: [\"png\"]\n"))
 	if 0 != code {
 		t.Fatalf("manifest = %d:\n%s", code, out)
 	}
@@ -312,7 +313,7 @@ func TestPkgManifestCommand(t *testing.T) {
 		"module: corp.example/schemas/service service.aontu aon1-",
 		"dep: alias:old 1.0.0 (corp.example/core)",
 		"retract: 1.0.9",
-		"moved: corp.example/schemas/svc",
+		"moved: corp.example/schemas/svc\ntext_ext: sql\nbytes_ext: png\n",
 		"file: service.aontu sha256:",
 	} {
 		if !strings.Contains(out, want) {

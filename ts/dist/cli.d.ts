@@ -19,10 +19,13 @@ type TrustArg = ({
 } | {
     kind: 'root';
     dir?: string;
-}) & {
-    textExt: string[];
+}) & Reads & {
     hostVars?: HostVars;
     unpinned?: true;
+};
+type Reads = {
+    textExt: string[];
+    bytesExt: string[];
 };
 export type ReplState = {
     mode: Mode;

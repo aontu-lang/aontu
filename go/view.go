@@ -1852,7 +1852,8 @@ type viewCompare func(general, specific viewPosetDoc) (string, string)
 func (a *Aontu) compareBySubsume(at, profile string) viewCompare {
 	return func(general, specific viewPosetDoc) (string, string) {
 		r := Subsume(general.src, specific.src, &SubsumeOptions{
-			Trust: a.Trust, HostVars: a.HostVars, Profile: profile, At: at,
+			Trust: a.Trust, TextExt: a.TextExt, BytesExt: a.BytesExt,
+			HostVars: a.HostVars, Profile: profile, At: at,
 			ReadByExtension: a.ReadByExtension,
 			GeneralPath:     general.path, SpecificPath: specific.path,
 		})
@@ -2077,7 +2078,7 @@ func (a *Aontu) drawPoset(docs []viewPosetDoc, at, profile, as, style string, ma
 // viewDocFailure is why a poset could not be drawn: the documents that
 // do not stand up on their own, or the anchor a document lacks.
 func (a *Aontu) viewDocFailure(d viewPosetDoc, at string) []VetFinding {
-	b := aontuForPathTrust(d.path, a.Trust, a.TextExt, a.HostVars, a.ReadByExtension)
+	b := aontuForPathTrust(d.path, a.Trust, a.TextExt, a.BytesExt, a.HostVars, a.ReadByExtension)
 	b.File = d.path
 	root, _, errs := b.viewLoad(d.src, nil)
 	if nil != errs {

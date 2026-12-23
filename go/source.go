@@ -41,6 +41,7 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 			res.Found = true
 			recordDep(sink, spec.Path, "aontu")
 			recordText(sink, spec.Path, res.Src)
+			recordLoad(ctx, sink, res)
 			return res
 		}
 		recordNotFoundMsg(ctx, "source not found: "+spec.Path+
@@ -53,7 +54,9 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 	if nil != sink && nil != sink.mem {
 		for _, key := range []string{spec.Full, spec.Path} {
 			if src, ok := sink.mem[key]; ok {
-				if ext := extOf(key); "" == includeFormat(ext, sink) {
+				ext := extOf(key)
+				format := includeFormat(ext, widening(sink, specDir(spec), key))
+				if "" == format {
 					recordExtension(ctx, res.Path, ext)
 					res.Full = key
 					res.Kind = extensionKind
@@ -61,10 +64,11 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 					return res
 				}
 				res.Full = key
-				res.Kind = extOf(key)
+				res.Kind = formatKind(format, ext)
 				res.Src = toValidSource(src)
 				res.Found = true
 				recordDep(sink, key, "mem")
+				recordLoad(ctx, sink, res)
 				return res
 			}
 		}
@@ -89,8 +93,18 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 		out := resolveModule(ref, moduleFrom(spec), cache, depth, unpinned)
 		// A bare `config.json` routes here now the major has left the
 		// name (ADR-111); the message says what was meant.
-		if ext := localFileExt(ref.Path); "" != ext && "" != includeFormat(ext, sink) {
-			out = refuseModule("module_local", localFileMsg(ref.Path))
+		from := specDir(spec)
+		if ext := localFileExt(ref.Path); "" != ext {
+			reads := widening(sink, from, from)
+			if "" != reads.denied {
+				recordDenied(ctx, reads.denied, "root:"+sink.root)
+				res.Kind = deniedKind
+				res.Found = true
+				return res
+			}
+			if "" != includeFormat(ext, reads) {
+				out = refuseModule("module_local", localFileMsg(ref.Path))
+			}
 		}
 		if withdrawnExt == localFileExt(ref.Path) {
 			recordExtension(ctx, res.Path, withdrawnExt)
@@ -119,6 +133,7 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 		res.Src = out.Src
 		res.Found = true
 		recordDep(sink, out.Full, "mod")
+		recordLoad(ctx, sink, res)
 		return res
 	}
 
@@ -154,7 +169,23 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 				"" != sink.warnRoot && outsideRoot(sink.warnRoot, p) {
 				sink.warn("escape", p)
 			}
-			if ext := extOf(p); "" == includeFormat(ext, sink) {
+			ext := extOf(p)
+			reads := widening(sink, specDir(spec), p)
+			if "" != reads.denied {
+				recordDenied(ctx, reads.denied, "root:"+sink.root)
+				res.Kind = deniedKind
+				res.Found = true
+				return res
+			}
+			if widens(ext) && "" != reads.Refused {
+				recordModErr(sink, "package_ext", "package extensions: "+reads.Refused+
+					", in "+filepath.Join(sink.packageOf(specDir(spec)), pkgFile))
+				res.Kind = deniedKind
+				res.Found = true
+				return res
+			}
+			format := includeFormat(ext, reads)
+			if "" == format {
 				recordExtension(ctx, res.Path, ext)
 				res.Full = p
 				res.Kind = extensionKind
@@ -162,11 +193,15 @@ func fileResolver(spec multisource.PathSpec, opts *multisource.MultiSourceOption
 				return res
 			}
 			res.Full = p
-			res.Kind = extOf(p)
+			res.Kind = formatKind(format, ext)
 			res.Src = toValidSource(string(data))
+			if bytesKind == res.Kind {
+				res.Src = string(data)
+			}
 			res.Found = true
 			recordDep(sink, p, "file")
-			recordText(sink, p, res.Src)
+			recordText(sink, p, toValidSource(string(data)))
+			recordLoad(ctx, sink, res)
 			return res
 		}
 	}
@@ -210,28 +245,89 @@ var includeKinds = map[string]string{
 	"txt": "text",
 }
 
-func includeFormat(ext string, sink *trustSink) string {
+func includeFormat(ext string, reads PackageReads) string {
 	if known := includeKinds[ext]; "" != known {
 		return known
 	}
-	if "js" == ext || "" == ext || withdrawnExt == ext {
+	if !widens(ext) {
 		return ""
 	}
-	if nil != sink {
-		for _, allowed := range sink.textExt {
-			if allowed == ext {
-				return "text"
-			}
-		}
+	if slices.Contains(reads.Text, ext) {
+		return "text"
+	}
+	if slices.Contains(reads.Bytes, ext) {
+		return "bytes"
 	}
 	return ""
+}
+
+// widens says whether a package file's list may widen the table by ext.
+func widens(ext string) bool {
+	return "" == includeKinds[ext] && "js" != ext && "" != ext && withdrawnExt != ext
+}
+
+// textKind and bytesKind name a widened extension's reading, so the
+// reading follows the include that decided it rather than the extension.
+const (
+	textKind  = "aontu-text"
+	bytesKind = "aontu-bytes"
+)
+
+func formatKind(format, ext string) string {
+	switch format {
+	case "text":
+		return textKind
+	case "bytes":
+		return bytesKind
+	}
+	return ext
+}
+
+// specDir is the directory an include is written in.
+func specDir(spec multisource.PathSpec) string {
+	dir, _ := filepath.Abs(spec.Base)
+	return dir
+}
+
+// widening is what an include written in a file of dir reads as text
+// and as bytes (ruling 138): a package file's lists, for that package's
+// own files, and the flags, outside any package but the entry's.
+func widening(sink *trustSink, dir, full string) PackageReads {
+	flags := PackageReads{Text: sink.textExt, Bytes: sink.bytesExt}
+	pkg := ""
+	if nil == sink.mem && !sink.packageFile {
+		pkg = sink.packageOf(dir)
+	}
+	if "" == pkg {
+		return flags
+	}
+	own := PackageReads{}
+	if rel, err := filepath.Rel(pkg, full); nil == err && ".." != rel &&
+		!strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		own = sink.declared(pkg)
+	}
+	if pkg != sink.packageOf(sink.entryDir) {
+		return own
+	}
+	named := append(slices.Clone(own.Text), own.Bytes...)
+	for _, e := range flags.Text {
+		if !slices.Contains(named, e) {
+			own.Text = append(slices.Clone(own.Text), e)
+		}
+	}
+	for _, e := range flags.Bytes {
+		if !slices.Contains(named, e) {
+			own.Bytes = append(slices.Clone(own.Bytes), e)
+		}
+	}
+	return own
 }
 
 // OperandFormat is the data format an entry document is read in, where
 // its extension names one. JSON stays aontu source, whose reading of a
 // number is exact.
 func OperandFormat(path string) string {
-	switch format := includeFormat(extOf(path), nil); format {
+	switch format := includeFormat(extOf(path), PackageReads{}); format {
 	case "source", "text", "json":
 		return ""
 	default:
@@ -322,6 +418,55 @@ type trustSink struct {
 	modCode     string
 	modMsg      string
 	textExt     []string
+	bytesExt    []string
+	// packageFile marks the evaluation of a package file for its own
+	// lists, whose includes read by the include table alone.
+	packageFile  bool
+	entryDir     string
+	packageDirs  map[string]string
+	packageReads map[string]PackageReads
+	// Each include as the resolver read it, in order.
+	loads []includeLoad
+}
+
+// includeLoad is an include the resolver read: the file it loaded, that
+// file's text, and the `@` that loaded it. Mirrors IncludeLoad in
+// ts/src/site.ts.
+type includeLoad struct {
+	path string
+	text string
+	load loadSite
+}
+
+// packageOf is the innermost directory at or above dir that holds a
+// package file, looking no further than a root, or "".
+func (s *trustSink) packageOf(dir string) string {
+	if pkg, ok := s.packageDirs[dir]; ok {
+		return pkg
+	}
+	pkg := ""
+	if "" == s.root || !outsideRoot(s.root, dir) {
+		if _, err := os.Stat(filepath.Join(dir, pkgFile)); nil == err {
+			pkg = dir
+		} else if up := filepath.Dir(dir); up != dir {
+			pkg = s.packageOf(up)
+		}
+	}
+	s.packageDirs[dir] = pkg
+	return pkg
+}
+
+func (s *trustSink) declared(dir string) PackageReads {
+	if reads, ok := s.packageReads[dir]; ok {
+		return reads
+	}
+	file := filepath.Join(dir, pkgFile)
+	reads := PackageReads{denied: file}
+	if "" == s.root || !outsideRoot(s.root, file) {
+		reads = packageReadsOf(file, s)
+	}
+	s.packageReads[dir] = reads
+	return reads
 }
 
 func trustSinkOf(ctx *jsonic.Context) *trustSink {
@@ -378,6 +523,15 @@ func recordDep(sink *trustSink, path, capability string) {
 	*sink.deps = append(*sink.deps, IncludeDep{Path: path, Capability: capability})
 }
 
+// recordLoad notes where the include that read res was written.
+func recordLoad(ctx *jsonic.Context, sink *trustSink, res multisource.Resolution) {
+	if nil == sink {
+		return
+	}
+	sink.loads = append(sink.loads, includeLoad{path: res.Full, text: res.Src,
+		load: loadSite{sp: includeAt(ctx, res.Path), url: nestedURL(ctx)}})
+}
+
 // recordText keeps a resolved source's text by full path, so a report
 // can turn a value's byte offset into a row and column in the file the
 // value actually came from (see trustSink.texts).
@@ -400,11 +554,7 @@ func deniedProcessor(res *multisource.Resolution, _ *multisource.MultiSourceOpti
 // extensionProcessor injects the include_extension nil (the twin of
 // deniedProcessor): the failure is DETECTED in the resolver, this gives
 // the tree an error value where the include was a value position.
-func extensionProcessor(res *multisource.Resolution, _ *multisource.MultiSourceOptions, ctx *jsonic.Context, _ *jsonic.Jsonic) {
-	if "text" == includeFormat(extOf(res.Full), trustSinkOf(ctx)) {
-		textProcessor(res, nil, ctx, nil)
-		return
-	}
+func extensionProcessor(res *multisource.Resolution, _ *multisource.MultiSourceOptions, _ *jsonic.Context, _ *jsonic.Jsonic) {
 	n := newNil("include_extension")
 	n.msg = extensionMsg(res.Path, extOf(res.Full))
 	res.Val = n
@@ -416,6 +566,11 @@ func extensionProcessor(res *multisource.Resolution, _ *multisource.MultiSourceO
 // textProcessor in ts/src/lang.ts.
 func textProcessor(res *multisource.Resolution, _ *multisource.MultiSourceOptions, _ *jsonic.Context, _ *jsonic.Jsonic) {
 	res.Val = newString(res.Src)
+}
+
+// The resolver keeps a bytes include's own bytes as its source.
+func bytesProcessor(res *multisource.Resolution, _ *multisource.MultiSourceOptions, _ *jsonic.Context, _ *jsonic.Jsonic) {
+	res.Val = newScalar(scalarTypeNamed("bytes").kind, encodeBytes([]byte(res.Src), "base64"))
 }
 
 const withdrawnExt = "aon"
@@ -973,6 +1128,8 @@ func includeProcessors() map[string]multisource.Processor {
 		extensionKind: extensionProcessor,
 		notFoundKind:  notFoundProcessor,
 		deniedKind:    deniedProcessor,
+		textKind:      textProcessor,
+		bytesKind:     bytesProcessor,
 	}
 	for kind, format := range includeKinds {
 		switch format {

@@ -8,6 +8,106 @@ each change affects.
 
 ## Unreleased
 
+### Elided keys, element declarations and error frames answer alike
+
+By ruling 139 of the language refinement plan, in both ports. A key
+elided in one place is refused whatever another place gives it: `a: 1`
+then `a:` generated `{"a":1}` in TypeScript and was `parse_unknown`,
+with no site, in Go, and `a:` then `a: 1` generated `{"a":1}` in both,
+as did a key elided beside a document that loads a value for it. Both
+engines now refuse the key with `elided_value`, framed where its value
+was due, in either order, optional or not, and through a load whichever
+document leaves the value out. A quoted key that spells a declared name
+keeps its value beside an elided declaration of that name:
+`"%t": 1, %t =` generates `{"%t":1}` in both, where TypeScript crashed,
+and a use of the declaration is refused where its value was due; an
+elided `"%t":` beside `%t = 1` is refused as a key, where both generated
+`{}`. A list's elided spread refuses the list as a map's refuses the
+map: `x: [&:]` generated `{"x":[]}` in both, and Go read `[1, &:]`
+without its `1`. An alias declaration written as a list element keeps
+the element's path: `a: [%t =]` is refused at `$.a.0`, framed at the
+`]`, where TypeScript reported `$.a.0.%t` and Go framed the element's
+start, a relative path in such a value reads from the element, and
+`key()` there answers the list's key in both, where TypeScript answered
+the index. Go frames a refused key in a loaded document in that
+document, as TypeScript does, in the CLI and in `vet`, whose report on a
+failing schema now reads the schema's loaded documents too, where Go
+sited any failure in one at -1:-1. Go windows a long line in an error's
+excerpt as TypeScript does, 333 UTF-16 units either side of the caret,
+and draws a parse error at a newline as TypeScript does. `docs/trust.md`
+names every code a budget raises, `max_depth`, `alias_budget`,
+`module_depth`, `view_rows_exceeded` and `jsonschema_budget` among them,
+lists the alias budget beside the others, and records as a known limit
+that the depth budget's trip depends on the order of evaluation. Rows:
+`value-elide-repeated-*` and `list-spread-elide-*` of
+`test/spec/elision.tsv`, `alias-quoted-key-*declaration*` and
+`alias-value-position-in-list-*` of `test/spec/alias.tsv`,
+`bad-key-frame-loaded`, `bad-key-frame-loaded-value` and
+`bad-key-in-list-frame-loaded` of `test/spec/op-chars.tsv`,
+`edge-reserved-key-frame-loaded` of `test/spec/edge.tsv`,
+`vet-schema-refused-key-in-a-loaded-document` and
+`vet-schema-conflict-in-loaded-documents` of `test/spec/vet.tsv`, and
+twin tests of the long line in `go/hints_test.go` and
+`ts/test/error.test.ts`. No stored row moves.
+
+### An include reads a file's bytes, and a package names its own extensions
+
+BT3 of the language refinement plan, by rulings 30, 138 and 140, in both
+ports. `--bytes-ext <ext>[,<ext>]` names extensions an include reads as
+bytes, as `--text-ext` names text. The include is one `bytes` value,
+the one `bytes(t)` makes for `t` the file's padded base64, read
+directly with no grammar, so the call's step bound does not apply, and
+an empty file is `bytes("")`. The library option is `bytesExt` in
+TypeScript and `Aontu.BytesExt` in Go, carried wherever `textExt` and
+`TextExt` are, and every verb that takes `--text-ext` takes it with the
+same limits: the dots are optional, an extension the include table
+names keeps its meaning, and `.js` stays refused. An extension named by
+both flags is a usage error, exit 2 (`extClash` in `ts/src/cli.ts` and
+`go/cmd/aontu/main.go`). A package's `pkg.aontu` lists the extensions
+its own includes read as text and as bytes, `pkg.text_ext` and
+`pkg.bytes_ext` (`packageReads` in `ts/src/mod.ts` and `go/mod.go`). An
+include written in a package's file, of a file inside that package,
+reads by those lists with no flag. The command's flags reach no package
+the entry imports and add to the lists only in the entry's own package,
+and the package verbs read no flag (`widening` in `ts/src/lang.ts` and
+`go/source.go`). A consumer's `--text-ext` reached into the packages it
+imported before, and no longer does. Under a confinement root the walk
+for a package file looks no further than the root, so a `pkg.aontu`
+above it is as if absent, and one inside it whose real path is outside
+it is refused as `include_denied`, as an include through such a link
+is (`packageOf` and `declared`, beside `widening`). Go's `view poset`
+compared its documents without either flag, `--text-ext` included
+before this change, so a document that needed one exited 4 with no
+diagnostic; it carries both now (`compareBySubsume` in `go/view.go`).
+A package's archive admits files of exactly the listed extensions
+besides its usual ones (`archiveExts`
+and `archiveAdmits` in `ts/src/pkg.ts`, `ArchiveAdmits` in
+`go/pkg.go`); dotfiles, links and executable files stay refused. The
+manifest restates the lists, and a consumer admits what its manifest
+lists and refuses an archive whose package file lists otherwise as
+`manifest_invalid`. A list that is no list of extensions, or an
+extension in both lists, is the new code `package_ext`, class `parse`,
+at an include that needs the lists, and `pkg manifest` and `publish`
+report the field. The lock gains nothing: the lists ride in the package
+file the archive digest pins and in the manifest the manifest digest
+pins, and the canon-hash is of the meaning read by them. The hint of
+`include_extension` names `.txt`, the flags and the package lists. This
+changes two retired records:
+[ADR-012](https://github.com/aontu-lang/aontu/blob/ae76d1f5/ADR.md#adr-012--an-includes-extension-decides-what-the-file-is-aontu-source-config-data-or-refused),
+whose table now reads bytes beside text and whose extensions a package
+widens for its own files, and
+[ADR-039](https://github.com/aontu-lang/aontu/blob/ae76d1f5/ADR.md#adr-039--the-package-system-has-one-vocabulary-one-set-of-files-and-three-pins),
+whose archive allowlist a package widens by its own declaration, with
+the three pins unchanged. The language reference, the definition
+tutorial, the trust contract, the API, packages and errors references
+and the binary-data how-to say so. Rows: `load-pkg-bytes*` and
+`load-pkg-ext-both*` of `test/spec/file.tsv`, `mod-vendor-bytes*` of
+`test/spec/mod.tsv`, `poset-reads-*` of `test/spec/view.tsv`, and
+`package_ext` in `test/spec/errcodes.tsv`. Twin tests cover the flags
+and their usage errors, every verb, archive admission, the manifest, a
+published package a consumer reads with no flag, and the package files
+a root confines.
+
 ### An import that nothing pins is refused, outside local mode
 
 **Breaking.** #1258. Both engines. An imported package that neither the
@@ -372,6 +472,41 @@ the schema declares there. `vet` of `t: {x: number}`, `a: $.t` against
 
 The library reads `at: ''` the same way, in `vet(schema, data, {at})`.
 Rows: three in `test/spec/vet.tsv`, from `vet-at-empty-is-no-anchor` on.
+
+### A problem inside an included file stands at the include that loaded it
+
+Finding 37, ruling 134 of the language refinement plan, in both ports.
+Both language servers place a problem inside an included file at the
+`@` of the open document's include that loaded the file, one character,
+however many loads deep the problem lies. Its message starts with the
+problem's place in that file, such as `./conf.aontu:2:8: `: the file as
+an include in the document's folder would name it, then its line and
+column, both counted from 1, the column in UTF-16 units. A problem in
+the value an include loads stands at that include, and any other at the
+first include that leads to its file. Before, each server read the
+file's place as a place in the open document, and the two read it
+differently: with `conf.aontu` holding `c: 3` and `q: 1 & 2`,
+`@"./conf.aontu"` then `b: 1` gave `scalar_value` at 1:4 in
+TypeScript and 0:12 in Go, zero-based as LSP counts, and an elided
+value in an included file stood at 1:4 and 0:8. A value nested past the
+depth budget in a file merged at the top level stood at 0:8 in both,
+and now stands at the include, 0:0. A refusal of the parse inside an
+included file keeps its place at the include and gains the prefix. A
+conflict with a value the document writes stays at the document's
+operand, and a refusal with no place in its file, such as a denied
+include, names none. A deprecation in an included file is still
+published at its place in that file read as a place in the document,
+which `docs/lsp.md` lists among its limitations. In Go only, the same
+holds for an unbound hole, an alias below the top level, an unknown
+variable that starts a path and an argument of `export`, which the Go
+engine reports without the file that writes them. A refused or reserved
+key in an included file stands at the include in both servers, since Go
+now frames it in that file. The CLI's and `vet`'s frames do not change
+here. No shared row file
+holds a server's diagnostics, so the twin tests
+`refusal-in-an-include-stands-at-the-include` in `ts/test/lsp.test.ts`
+and `TestDiagnosticsRefusalInAnIncludeStandsAtTheInclude` in
+`go/lsp/lsp_test.go` hold the rule.
 
 ### `aontu upgrade`: a file in the engine's language
 

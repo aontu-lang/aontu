@@ -18,6 +18,10 @@ type LoadSite = {
     col: number;
     url?: string;
 };
+type IncludeLoad = {
+    path: string;
+    load: LoadSite;
+};
 declare class Site {
     row: number;
     col: number;
@@ -29,4 +33,4 @@ declare class Site {
     constructor(val?: Val | SiteSpec);
 }
 export { Site, };
-export type { LoadSite, ViaSite, };
+export type { IncludeLoad, LoadSite, ViaSite, };

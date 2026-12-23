@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	multisource "github.com/tabnas/multisource/go"
 )
 
 func srcPath(p string) string {
@@ -149,6 +151,96 @@ func TestTrustRootDeniesASymlinkEscape(t *testing.T) {
 	}
 }
 
+// Mirrors atRoot in ts/test/trust.test.ts.
+func trustEntry(root string, trust *TrustOptions, bytesExt []string, src string) (any, error) {
+	a := NewWithBase(root)
+	a.File = filepath.Join(root, "main.aontu")
+	if err := os.WriteFile(a.File, []byte(src), 0o600); err != nil {
+		return nil, err
+	}
+	a.Trust = trust
+	a.BytesExt = bytesExt
+	return a.Generate(src)
+}
+
+// Mirrors root-reads-no-package-file-above-the-root in ts/test/trust.test.ts.
+func TestTrustRootReadsNoPackageFileAboveTheRoot(t *testing.T) {
+	dir, root := trustWorld(t)
+	if err := os.WriteFile(filepath.Join(root, "x.bin"), []byte("hello"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	read := func(trust *TrustOptions, bytesExt []string) string {
+		out, err := trustEntry(root, trust, bytesExt, `x: @"./x.bin"`)
+		if ae, ok := err.(*AontuError); ok {
+			return ae.Code
+		} else if nil != err {
+			t.Fatal(err)
+		}
+		j, _ := json.Marshal(out)
+		return string(j)
+	}
+	confined := func(at string) [2]string {
+		trust := &TrustOptions{IncludeRoot: at}
+		return [2]string{read(trust, nil), read(trust, []string{"bin"})}
+	}
+	unpackaged := confined(root)
+	if want := [2]string{"include_extension", `{"x":"aGVsbG8="}`}; want != unpackaged {
+		t.Fatalf("no package: %q", unpackaged)
+	}
+	for _, c := range [][2]string{{"text_ext", `"hello"`}, {"bytes_ext", `"aGVsbG8="`}} {
+		list, want := c[0], `{"x":`+c[1]+`}`
+		if err := os.WriteFile(filepath.Join(dir, "pkg.aontu"),
+			[]byte("pkg: "+list+": [\"bin\"]\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := confined(root); unpackaged != got {
+			t.Fatalf("%s above the root: %q", list, got)
+		}
+		if got := confined(dir)[0]; want != got {
+			t.Fatalf("%s at the root: %s", list, got)
+		}
+		if got := read(nil, nil); want != got {
+			t.Fatalf("%s with no root: %s", list, got)
+		}
+	}
+}
+
+// Mirrors root-denies-a-package-file-linked-outside in ts/test/trust.test.ts.
+func TestTrustRootDeniesAPackageFileLinkedOutside(t *testing.T) {
+	dir, root := trustWorld(t)
+	trustSymlink(t, root)
+	outside := filepath.Join(dir, "outside.aontu")
+	if err := os.WriteFile(outside, []byte("pkg: bytes_ext: [\"bin\"]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pkg := filepath.Join(root, "pkg.aontu")
+	if err := os.Symlink(outside, pkg); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "x.bin"), []byte("hello"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fail := func(src string) *AontuError {
+		_, err := trustEntry(root, &TrustOptions{IncludeRoot: root}, nil, src)
+		ae, _ := err.(*AontuError)
+		if nil == ae {
+			t.Fatalf("%s: %v", src, err)
+		}
+		return ae
+	}
+	link := fail(`x: @"./link.aontu"`)
+	for _, src := range []string{`x: @"./x.bin"`, `x: @"x.bin"`, `x: @"./in.aontu"`} {
+		got := fail(src)
+		if link.Code != got.Code || strings.Replace(link.Msg, "./link.aontu", pkg, 1) != got.Msg ||
+			link.Row != got.Row || link.Col != got.Col {
+			t.Fatalf("%s: %+v", src, got)
+		}
+	}
+	if got := fail(`x: @"corp.example/x"`); "module_missing" != got.Code {
+		t.Fatalf("a module import read the package file: %+v", got)
+	}
+}
+
 func TestTrustRootMissIsNotFoundNotDenied(t *testing.T) {
 	_, root := trustWorld(t)
 	a := New()
@@ -193,10 +285,10 @@ func TestTrustVerbOptionsConfineTheEngine(t *testing.T) {
 	// document, so that leg runs the resolver too. It answers "" for a
 	// document that does not stand up, which a denied include makes it.
 	policy := "aontu_policy: { compat: \"forward\" }\n" + src
-	if m := PolicyCompatTrust(policy, entry, nil, nil, nil); "forward" != m {
+	if m := PolicyCompatTrust(policy, entry, nil, nil, nil, nil); "forward" != m {
 		t.Fatalf("policy, unconfined: %q", m)
 	}
-	if m := PolicyCompatTrust(policy, entry, none, nil, nil); "" != m {
+	if m := PolicyCompatTrust(policy, entry, none, nil, nil, nil); "" != m {
 		t.Fatalf("policy ignored trust: %q", m)
 	}
 
@@ -212,15 +304,15 @@ func TestTrustVerbOptionsConfineTheEngine(t *testing.T) {
 		t.Fatalf("patch ignored Trust: %s", v)
 	}
 
-	open := aontuForPathTrust(entry, nil, nil, nil, false)
+	open := aontuForPathTrust(entry, nil, nil, nil, nil, false)
 	if got := open.Get(src, "$.a.secret", nil); !got.OK {
 		t.Fatalf("get, unconfined: %+v", got.Findings)
 	}
-	shut := aontuForPathTrust(entry, none, nil, nil, false)
+	shut := aontuForPathTrust(entry, none, nil, nil, nil, false)
 	if got := shut.Get(src, "$.a.secret", nil); got.OK {
 		t.Fatal("get ignored the capability")
 	}
-	if got := aontuForPathTrust(entry, none, nil, nil, false).Why(src, "$.a.secret"); got.OK {
+	if got := aontuForPathTrust(entry, none, nil, nil, nil, false).Why(src, "$.a.secret"); got.OK {
 		t.Fatal("why ignored the capability")
 	}
 }
@@ -453,6 +545,7 @@ func TestTrustSinkNilGuards(t *testing.T) {
 	recordDenied(nil, "p", "none")
 	recordDep(nil, "p", "file")
 	recordDep(&trustSink{}, "p", "file") // nil deps slice: must not panic
+	recordLoad(nil, nil, multisource.Resolution{})
 
 	// recordText is the same contract: a sink with no text map, and a
 	// resolution with no path to file its text under, are both no-ops
@@ -521,5 +614,78 @@ func TestTextExtWideningAndItsLimits(t *testing.T) {
 	}
 	if got := tv.Canon(); `{"x":{"port":8080}}` != got {
 		t.Fatalf("toml re-read as text: %s", got)
+	}
+}
+
+func TestBytesExtWideningAndItsLimits(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return srcPath(p)
+	}
+	read := func(path string, bytesExt []string, textExt []string) (string, error) {
+		a := New()
+		a.BytesExt = bytesExt
+		a.TextExt = textExt
+		v, err := a.Parse(`x:@"` + path + `"`)
+		if nil != err {
+			return "", err
+		}
+		return v.Canon(), nil
+	}
+	md := write("doc.md", "# hi\n")
+
+	if got, err := read(md, []string{"md"}, nil); `{"x":bytes("IyBoaQo=")}` != got {
+		t.Fatalf("widened md: %s %v", got, err)
+	}
+	if got, err := read(write("empty.bin", ""), []string{"bin"}, nil); `{"x":bytes("")}` != got {
+		t.Fatalf("empty bin: %s %v", got, err)
+	}
+
+	// The withdrawn spelling and the refused one are not widened in ...
+	if _, err := read(write("old.aon", "z:1\n"), []string{"aon"}, nil); nil == err ||
+		!strings.Contains(err.Error(), "extension: .aon") {
+		t.Fatalf("aon was widened: %v", err)
+	}
+	if _, err := read(write("exec.js", "module.exports={}\n"), []string{"js"}, nil); nil == err ||
+		!strings.Contains(err.Error(), "extension: .js") {
+		t.Fatalf("js was widened: %v", err)
+	}
+
+	// ... a format the table names keeps its meaning ...
+	if got, err := read(write("conf.toml", "port = 8080\n"), []string{"toml"}, nil); `{"x":{"port":8080}}` != got {
+		t.Fatalf("toml re-read as bytes: %s %v", got, err)
+	}
+
+	// ... and an extension in both lists reads as text, a pair the CLI refuses.
+	if got, err := read(md, []string{"md"}, []string{"md"}); `{"x":"# hi\n"}` != got {
+		t.Fatalf("md in both: %s %v", got, err)
+	}
+}
+
+// In the entry's own package its declaration reads first, and a flag
+// adds only an extension the declaration does not name. The command's
+// twin is TestRunTheEntrysPackageReadsItsListsThenTheFlags in
+// go/cmd/aontu/run_test.go.
+func TestTheEntrysPackageReadsItsListsThenTheFlags(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{
+		"pkg.aontu": "pkg: { path: \"corp.example/own\", text_ext: [\"md\"], bytes_ext: [\"png\"] }\n",
+		"doc.md":    "# d\n", "logo.png": "\x89PNG", "q.sql": "select 1;\n", "seal.bin": "hi",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a := NewWithBase(dir)
+	a.TextExt = []string{"png", "sql"}
+	a.BytesExt = []string{"md", "bin"}
+	v, err := a.Parse("doc: @\"./doc.md\"\nlogo: @\"./logo.png\"\nq: @\"./q.sql\"\nseal: @\"./seal.bin\"\n")
+	if nil != err ||
+		`{"doc":"# d\n","logo":bytes("iVBORw=="),"q":"select 1;\n","seal":bytes("aGk=")}` != v.Canon() {
+		t.Fatalf("lists then flags: %v %v", v, err)
 	}
 }

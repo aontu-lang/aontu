@@ -117,15 +117,16 @@ theorem list_gen_output_exact : ∀ v ∈ listGenVals, ∀ (env : Env) (root j :
   fun v hv _ _ j => output_iff (listGenVals_checkable v hv) j
 
 /-- The `gens` rows: each value under the key `v` that generates, with
-the JSON the engines must write for it. A value that generates nothing
-has no row, since the definition gives no code for it until P5. -/
+the JSON the engines must write for it, a cell as `Val.cell` writes one.
+A value that generates nothing has no row, since the definition gives
+no code for it until P5. -/
 def genRows (tag : String) (vals : List Val) : IO Unit := do
   let mut i := 0
   for v in vals do
     let some src := v.cell | throw (IO.userError "a value of the fragment has no text")
     if let some j := output v then
       let some json := j.json | throw (IO.userError "an output has no JSON")
-      IO.println (tag ++ toString i ++ "\tgens\tv: " ++ src ++ "\t{\"v\":" ++ json ++ "}")
+      IO.println (tag ++ toString i ++ "\tgens\tv: " ++ src ++ "\t{\"v\":" ++ json.replace "\\" "\\\\" ++ "}")
     i := i + 1
 
 /-- The `gens` rows of values read as a document reads them, so that a
@@ -136,7 +137,7 @@ def readGenRows (tag : String) (vals : List Val) : IO Unit := do
     let some src := v.cell | throw (IO.userError "a value of the fragment has no text")
     if let some j := output (Decls.readR [] v) then
       let some json := j.json | throw (IO.userError "an output has no JSON")
-      IO.println (tag ++ toString i ++ "\tgens\tv: " ++ src ++ "\t{\"v\":" ++ json ++ "}")
+      IO.println (tag ++ toString i ++ "\tgens\tv: " ++ src ++ "\t{\"v\":" ++ json.replace "\\" "\\\\" ++ "}")
     i := i + 1
 
 /-- The numbers `Number.significant` is run on, each with a count of

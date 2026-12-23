@@ -582,3 +582,8 @@ version_place	errcode	parse	0.77.0
 # in quotes. Class `parse`, as `esc_variant`: the call as the author
 # wrote it is wrong.
 name_kind	errcode	parse	0.77.0
+# A PACKAGE FILE'S EXTENSION LISTS THAT CANNOT BE READ (ruling 138):
+# `pkg.text_ext` or `pkg.bytes_ext` holds something that is no
+# extension, or both name one. Class `parse`, as `include_extension`:
+# the include that needs the lists is refused before anything evaluates.
+package_ext	errcode	parse	0.77.0

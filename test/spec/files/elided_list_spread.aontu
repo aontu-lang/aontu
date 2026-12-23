@@ -1,0 +1,4 @@
+# A loaded document whose list spread has no value, refused here rather
+# than at the include.
+c: 3
+y: [1, &:]

@@ -152,6 +152,7 @@ func runSubsume(argv []string, stdout, stderr io.Writer) int {
 		&aontu.SubsumeOptions{
 			Trust:           verbTrust(trust, entryRootOfFile(args.general)),
 			TextExt:         trust.textExt,
+			BytesExt:        trust.bytesExt,
 			HostVars:        trust.hostVars,
 			ReadByExtension: true,
 			Profile:         args.profile,
@@ -443,7 +444,7 @@ func runBreaking(argv []string, stdout, stderr io.Writer) int {
 	mode := args.mode
 	if "" == mode {
 		mode = aontu.PolicyCompatTrust(newSrc, args.file, capability,
-			trust.textExt, trust.hostVars)
+			trust.textExt, trust.bytesExt, trust.hostVars)
 	}
 	if "" == mode {
 		mode = "backward"
@@ -505,6 +506,7 @@ func runBreaking(argv []string, stdout, stderr io.Writer) int {
 				&aontu.SubsumeOptions{
 					Trust:        capability,
 					TextExt:      trust.textExt,
+					BytesExt:     trust.bytesExt,
 					HostVars:     trust.hostVars,
 					At:           args.at,
 					GeneralURL:   check.generalURL,

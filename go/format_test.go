@@ -59,6 +59,30 @@ func TestFormatRefusesPastTheDepthBudget(t *testing.T) {
 	}
 }
 
+// The parse counts no level for a parenthesis, so the reader refuses
+// what the parse accepts.
+func TestFormatRefusesParenthesesPastTheDepthBudget(t *testing.T) {
+	nest := func(n int) string {
+		return "a: " + strings.Repeat("(", n) + "1" + strings.Repeat(")", n) + "\n"
+	}
+	ok := New().Format(nest(999))
+	if "formatted" != ok.Verdict || nest(999) != ok.Text {
+		t.Fatalf("999 levels: %+v", ok)
+	}
+	deep := New().Format(nest(1000))
+	want := FormatReport{Verdict: "error", Errors: []VetFinding{{
+		Class:    "budget",
+		Code:     "max_depth",
+		Message:  "The document nests more than 1000 levels deep, past what the formatter reads.",
+		Path:     "$",
+		Severity: "error",
+		Sites:    []VetSite{},
+	}}}
+	if !reflect.DeepEqual(want, deep) {
+		t.Fatalf("1000 levels: %+v", deep)
+	}
+}
+
 func TestFormatRefusesItsOwnDefect(t *testing.T) {
 	orig := formatSame
 	defer func() { formatSame = orig }()

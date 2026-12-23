@@ -371,7 +371,7 @@ function manifestError(m) {
         m.retract.some((v) => 'string' !== typeof v || !pkg_1.VERSION_RE.test(v)))) {
         return 'retract is not a list of versions';
     }
-    return undefined;
+    return (0, mod_1.packageReads)(m, '').refused;
 }
 async function getObject(ctx, bases, path) {
     let last = { status: 0, body: new Uint8Array(), base: '' };
@@ -604,13 +604,14 @@ function unpack(pkg, version, zip, manifest) {
     }
     let total = 0;
     const listed = new Map(manifest.archive.files.map((f) => [f.path, f]));
+    const also = (0, pkg_1.archiveExts)((0, mod_1.packageReads)(manifest));
     for (const e of entries) {
         const bad = (0, pkg_1.relPathError)(e.path);
         if (undefined !== bad) {
             refuse('archive_path_invalid', 'the archive for ' + pkg + ' ' + version + ': ' +
                 bad + ' (' + e.path + ')', pkg);
         }
-        if (!(0, pkg_1.archiveAdmits)(e.path)) {
+        if (!(0, pkg_1.archiveAdmits)(e.path, also)) {
             refuse('archive_entry_forbidden', 'the archive for ' + pkg + ' ' + version +
                 ' carries ' + e.path + ', which the allowlist does not admit', pkg);
         }
@@ -732,7 +733,9 @@ async function acquire(ctx, pkg, asked, depth) {
     (0, node_fs_1.writeFileSync)((0, node_path_1.join)(tmp, mod_1.META_DIR, 'proof.aontu'), proofBytes);
     const self = (0, pkg_1.packageSelf)(tmp, ctx.options);
     const mod = manifest.modules[0];
-    if (self.path !== pkg || self.version !== version || self.main !== mod.main) {
+    const reads = (0, mod_1.packageReads)(manifest);
+    if (self.path !== pkg || self.version !== version || self.main !== mod.main ||
+        reads.text.join() !== self.reads.text.join() || reads.bytes.join() !== self.reads.bytes.join()) {
         (0, node_fs_1.rmSync)(tmp, { recursive: true, force: true });
         refuse('manifest_invalid', 'the package file inside ' + pkg + ' ' + version +
             ' disagrees with the manifest', pkg);
@@ -1345,7 +1348,7 @@ async function pkgPublish(root, options, http, args) {
     }
     const proof = signDigest((0, node_fs_1.readFileSync)(args.key, 'utf8'), report.digest);
     const proofBytes = canonLine(proof, options, 'proof.aontu');
-    const archive = (0, pkg_1.archiveOf)(root);
+    const archive = (0, pkg_1.archiveOf)(root, (0, pkg_1.archiveExts)((0, mod_1.packageReads)(m)));
     try {
         if (null != args.to) {
             writeLayout(args.to, { manifest: full, manifestBytes, proofBytes, archive: archive.zip }, options, now());

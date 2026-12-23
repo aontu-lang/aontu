@@ -4289,3 +4289,189 @@ ts96	subsumption	v: min(duration("P400Y"))	v: duration("P1M")	{"verdict":["does_
 ts97	subsumption	v: min(duration("P400Y"))	v: duration("P31D")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
 ts98	subsumption	v: min(duration("P400Y"))	v: min(duration("P146097D"))	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
 ts99	subsumption	v: min(duration("P400Y"))	v: min(duration("P400Y"))	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+# The order between the terms of `ipv4` and `bytes` follows in rows is0 on
+# (decisions 154 and 155): the kind above each value and bound, and `len`
+# above a value of `bytes` whose bytes it counts, and not above a value of a
+# type that has no size.
+is0	subsumption	v: ipv4	v: ipv4	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is1	subsumption	v: ipv4	v: ipv4("10.0.0.1")	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is2	subsumption	v: ipv4	v: min(ipv4("10.0.0.1"))	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is3	subsumption	v: ipv4	v: min(ipv4("9.0.0.1"))	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is4	subsumption	v: ipv4	v: bytes	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is5	subsumption	v: ipv4	v: bytes("aGVsbG8=")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is6	subsumption	v: ipv4	v: len(5)	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is7	subsumption	v: ipv4	v: (bytes) & (len(2))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is8	subsumption	v: ipv4	v: min(bytes("AA=="))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is9	subsumption	v: ipv4	v: semver("1.2.3")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is10	subsumption	v: ipv4	v: date("2024-01-01")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is11	subsumption	v: ipv4	v: string	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is12	subsumption	v: ipv4	v: any	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is13	subsumption	v: ipv4("10.0.0.1")	v: ipv4	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is14	subsumption	v: ipv4("10.0.0.1")	v: ipv4("10.0.0.1")	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is15	subsumption	v: ipv4("10.0.0.1")	v: min(ipv4("10.0.0.1"))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is16	subsumption	v: ipv4("10.0.0.1")	v: min(ipv4("9.0.0.1"))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is17	subsumption	v: ipv4("10.0.0.1")	v: bytes	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is18	subsumption	v: ipv4("10.0.0.1")	v: bytes("aGVsbG8=")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is19	subsumption	v: ipv4("10.0.0.1")	v: len(5)	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is20	subsumption	v: ipv4("10.0.0.1")	v: (bytes) & (len(2))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is21	subsumption	v: ipv4("10.0.0.1")	v: min(bytes("AA=="))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is22	subsumption	v: ipv4("10.0.0.1")	v: semver("1.2.3")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is23	subsumption	v: ipv4("10.0.0.1")	v: date("2024-01-01")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is24	subsumption	v: ipv4("10.0.0.1")	v: string	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is25	subsumption	v: ipv4("10.0.0.1")	v: any	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is26	subsumption	v: min(ipv4("10.0.0.1"))	v: ipv4	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is27	subsumption	v: min(ipv4("10.0.0.1"))	v: ipv4("10.0.0.1")	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is28	subsumption	v: min(ipv4("10.0.0.1"))	v: min(ipv4("10.0.0.1"))	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is29	subsumption	v: min(ipv4("10.0.0.1"))	v: min(ipv4("9.0.0.1"))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is30	subsumption	v: min(ipv4("10.0.0.1"))	v: bytes	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is31	subsumption	v: min(ipv4("10.0.0.1"))	v: bytes("aGVsbG8=")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is32	subsumption	v: min(ipv4("10.0.0.1"))	v: len(5)	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is33	subsumption	v: min(ipv4("10.0.0.1"))	v: (bytes) & (len(2))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is34	subsumption	v: min(ipv4("10.0.0.1"))	v: min(bytes("AA=="))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is35	subsumption	v: min(ipv4("10.0.0.1"))	v: semver("1.2.3")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is36	subsumption	v: min(ipv4("10.0.0.1"))	v: date("2024-01-01")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is37	subsumption	v: min(ipv4("10.0.0.1"))	v: string	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is38	subsumption	v: min(ipv4("10.0.0.1"))	v: any	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is39	subsumption	v: min(ipv4("9.0.0.1"))	v: ipv4("10.0.0.1")	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is40	subsumption	v: min(ipv4("9.0.0.1"))	v: min(ipv4("10.0.0.1"))	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is41	subsumption	v: min(ipv4("9.0.0.1"))	v: min(ipv4("9.0.0.1"))	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is42	subsumption	v: min(ipv4("9.0.0.1"))	v: bytes	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is43	subsumption	v: min(ipv4("9.0.0.1"))	v: bytes("aGVsbG8=")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is44	subsumption	v: min(ipv4("9.0.0.1"))	v: len(5)	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is45	subsumption	v: min(ipv4("9.0.0.1"))	v: (bytes) & (len(2))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is46	subsumption	v: min(ipv4("9.0.0.1"))	v: min(bytes("AA=="))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is47	subsumption	v: min(ipv4("9.0.0.1"))	v: semver("1.2.3")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is48	subsumption	v: min(ipv4("9.0.0.1"))	v: date("2024-01-01")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is49	subsumption	v: min(ipv4("9.0.0.1"))	v: string	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is50	subsumption	v: min(ipv4("9.0.0.1"))	v: any	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is51	subsumption	v: bytes	v: ipv4	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is52	subsumption	v: bytes	v: ipv4("10.0.0.1")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is53	subsumption	v: bytes	v: min(ipv4("10.0.0.1"))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is54	subsumption	v: bytes	v: min(ipv4("9.0.0.1"))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is55	subsumption	v: bytes	v: bytes	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is56	subsumption	v: bytes	v: bytes("aGVsbG8=")	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is57	subsumption	v: bytes	v: len(5)	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is58	subsumption	v: bytes	v: (bytes) & (len(2))	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is59	subsumption	v: bytes	v: min(bytes("AA=="))	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is60	subsumption	v: bytes	v: semver("1.2.3")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is61	subsumption	v: bytes	v: date("2024-01-01")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is62	subsumption	v: bytes	v: string	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is63	subsumption	v: bytes	v: any	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is64	subsumption	v: bytes("aGVsbG8=")	v: ipv4	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is65	subsumption	v: bytes("aGVsbG8=")	v: ipv4("10.0.0.1")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is66	subsumption	v: bytes("aGVsbG8=")	v: min(ipv4("10.0.0.1"))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is67	subsumption	v: bytes("aGVsbG8=")	v: min(ipv4("9.0.0.1"))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is68	subsumption	v: bytes("aGVsbG8=")	v: bytes	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is69	subsumption	v: bytes("aGVsbG8=")	v: bytes("aGVsbG8=")	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is70	subsumption	v: bytes("aGVsbG8=")	v: len(5)	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is71	subsumption	v: bytes("aGVsbG8=")	v: (bytes) & (len(2))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is72	subsumption	v: bytes("aGVsbG8=")	v: min(bytes("AA=="))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is73	subsumption	v: bytes("aGVsbG8=")	v: semver("1.2.3")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is74	subsumption	v: bytes("aGVsbG8=")	v: date("2024-01-01")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is75	subsumption	v: bytes("aGVsbG8=")	v: string	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is76	subsumption	v: bytes("aGVsbG8=")	v: any	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is77	subsumption	v: len(5)	v: ipv4	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is78	subsumption	v: len(5)	v: ipv4("10.0.0.1")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is79	subsumption	v: len(5)	v: min(ipv4("10.0.0.1"))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is80	subsumption	v: len(5)	v: min(ipv4("9.0.0.1"))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is81	subsumption	v: len(5)	v: bytes	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is82	subsumption	v: len(5)	v: bytes("aGVsbG8=")	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is83	subsumption	v: len(5)	v: len(5)	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is84	subsumption	v: len(5)	v: (bytes) & (len(2))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is85	subsumption	v: len(5)	v: min(bytes("AA=="))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is86	subsumption	v: len(5)	v: semver("1.2.3")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is87	subsumption	v: len(5)	v: date("2024-01-01")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is88	subsumption	v: len(5)	v: string	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is89	subsumption	v: len(5)	v: any	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is90	subsumption	v: len(8)	v: ipv4	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is91	subsumption	v: len(8)	v: ipv4("10.0.0.1")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is92	subsumption	v: len(8)	v: min(ipv4("10.0.0.1"))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is93	subsumption	v: len(8)	v: min(ipv4("9.0.0.1"))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is94	subsumption	v: len(8)	v: bytes	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is95	subsumption	v: len(8)	v: bytes("aGVsbG8=")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is96	subsumption	v: len(8)	v: len(5)	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is97	subsumption	v: len(8)	v: len(8)	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is98	subsumption	v: len(8)	v: (bytes) & (len(2))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is99	subsumption	v: len(8)	v: min(bytes("AA=="))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is100	subsumption	v: len(8)	v: semver("1.2.3")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is101	subsumption	v: len(8)	v: date("2024-01-01")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is102	subsumption	v: len(8)	v: string	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is103	subsumption	v: len(8)	v: any	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is104	subsumption	v: (bytes) & (len(2))	v: ipv4	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is105	subsumption	v: (bytes) & (len(2))	v: ipv4("10.0.0.1")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is106	subsumption	v: (bytes) & (len(2))	v: min(ipv4("10.0.0.1"))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is107	subsumption	v: (bytes) & (len(2))	v: min(ipv4("9.0.0.1"))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is108	subsumption	v: (bytes) & (len(2))	v: bytes	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is109	subsumption	v: (bytes) & (len(2))	v: bytes("aGVsbG8=")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is110	subsumption	v: (bytes) & (len(2))	v: len(5)	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is111	subsumption	v: (bytes) & (len(2))	v: (bytes) & (len(2))	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is112	subsumption	v: (bytes) & (len(2))	v: min(bytes("AA=="))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is113	subsumption	v: (bytes) & (len(2))	v: semver("1.2.3")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is114	subsumption	v: (bytes) & (len(2))	v: date("2024-01-01")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is115	subsumption	v: (bytes) & (len(2))	v: string	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is116	subsumption	v: (bytes) & (len(2))	v: any	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is117	subsumption	v: min(bytes("AA=="))	v: ipv4	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is118	subsumption	v: min(bytes("AA=="))	v: ipv4("10.0.0.1")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is119	subsumption	v: min(bytes("AA=="))	v: min(ipv4("10.0.0.1"))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is120	subsumption	v: min(bytes("AA=="))	v: min(ipv4("9.0.0.1"))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is121	subsumption	v: min(bytes("AA=="))	v: bytes	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is122	subsumption	v: min(bytes("AA=="))	v: bytes("aGVsbG8=")	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is123	subsumption	v: min(bytes("AA=="))	v: len(5)	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is124	subsumption	v: min(bytes("AA=="))	v: min(bytes("AA=="))	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is125	subsumption	v: min(bytes("AA=="))	v: semver("1.2.3")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is126	subsumption	v: min(bytes("AA=="))	v: date("2024-01-01")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is127	subsumption	v: min(bytes("AA=="))	v: string	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is128	subsumption	v: min(bytes("AA=="))	v: any	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is129	subsumption	v: semver("1.2.3")	v: ipv4	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is130	subsumption	v: semver("1.2.3")	v: ipv4("10.0.0.1")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is131	subsumption	v: semver("1.2.3")	v: min(ipv4("10.0.0.1"))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is132	subsumption	v: semver("1.2.3")	v: min(ipv4("9.0.0.1"))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is133	subsumption	v: semver("1.2.3")	v: bytes	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is134	subsumption	v: semver("1.2.3")	v: bytes("aGVsbG8=")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is135	subsumption	v: semver("1.2.3")	v: len(5)	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is136	subsumption	v: semver("1.2.3")	v: (bytes) & (len(2))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is137	subsumption	v: semver("1.2.3")	v: min(bytes("AA=="))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is138	subsumption	v: semver("1.2.3")	v: semver("1.2.3")	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is139	subsumption	v: semver("1.2.3")	v: date("2024-01-01")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is140	subsumption	v: semver("1.2.3")	v: string	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is141	subsumption	v: semver("1.2.3")	v: any	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is142	subsumption	v: date("2024-01-01")	v: ipv4	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is143	subsumption	v: date("2024-01-01")	v: ipv4("10.0.0.1")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is144	subsumption	v: date("2024-01-01")	v: min(ipv4("10.0.0.1"))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is145	subsumption	v: date("2024-01-01")	v: min(ipv4("9.0.0.1"))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is146	subsumption	v: date("2024-01-01")	v: bytes	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is147	subsumption	v: date("2024-01-01")	v: bytes("aGVsbG8=")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is148	subsumption	v: date("2024-01-01")	v: len(5)	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is149	subsumption	v: date("2024-01-01")	v: (bytes) & (len(2))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is150	subsumption	v: date("2024-01-01")	v: min(bytes("AA=="))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is151	subsumption	v: date("2024-01-01")	v: semver("1.2.3")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is152	subsumption	v: date("2024-01-01")	v: date("2024-01-01")	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is153	subsumption	v: date("2024-01-01")	v: string	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is154	subsumption	v: date("2024-01-01")	v: any	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is155	subsumption	v: string	v: ipv4	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is156	subsumption	v: string	v: ipv4("10.0.0.1")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is157	subsumption	v: string	v: min(ipv4("10.0.0.1"))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is158	subsumption	v: string	v: min(ipv4("9.0.0.1"))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is159	subsumption	v: string	v: bytes	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is160	subsumption	v: string	v: bytes("aGVsbG8=")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is161	subsumption	v: string	v: len(5)	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is162	subsumption	v: string	v: (bytes) & (len(2))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is163	subsumption	v: string	v: min(bytes("AA=="))	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is164	subsumption	v: string	v: semver("1.2.3")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is165	subsumption	v: string	v: date("2024-01-01")	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is166	subsumption	v: string	v: string	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is167	subsumption	v: string	v: any	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"values"}}
+is168	subsumption	v: any	v: ipv4	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is169	subsumption	v: any	v: ipv4("10.0.0.1")	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is170	subsumption	v: any	v: min(ipv4("10.0.0.1"))	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is171	subsumption	v: any	v: min(ipv4("9.0.0.1"))	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is172	subsumption	v: any	v: bytes	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is173	subsumption	v: any	v: bytes("aGVsbG8=")	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is174	subsumption	v: any	v: len(5)	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is175	subsumption	v: any	v: len(8)	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is176	subsumption	v: any	v: (bytes) & (len(2))	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is177	subsumption	v: any	v: min(bytes("AA=="))	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is178	subsumption	v: any	v: semver("1.2.3")	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is179	subsumption	v: any	v: date("2024-01-01")	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is180	subsumption	v: any	v: string	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}
+is181	subsumption	v: any	v: any	{"verdict":["subsumes","undecided"],"opts":{"profile":"values"}}

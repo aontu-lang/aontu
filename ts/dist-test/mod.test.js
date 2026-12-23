@@ -97,6 +97,21 @@ function world(store) {
         const self = 'x: @"' + (0, srcpath_1.srcPath)(Path.join(files, 'modself', 'main.aontu')) + '"';
         Assert.throws(() => new aontu_1.Aontu({ trust: { unpinned: true } }).generate(self), (err) => 'syntax' === err.errs()[0].why);
     });
+    (0, node_test_1.test)('a-package-list-from-an-unpinned-import-needs-local-mode', () => {
+        const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-mod-'));
+        const exts = Path.join(dir, 'aontu_meta', 'vendor', 'corp.example', 'exts');
+        Fs.mkdirSync(exts, { recursive: true });
+        Fs.writeFileSync(Path.join(exts, 'pkg.aontu'), 'pkg: {path: "corp.example/exts"}\n');
+        Fs.writeFileSync(Path.join(exts, 'main.aontu'), '["png"]\n');
+        Fs.writeFileSync(Path.join(dir, 'pkg.aontu'), 'pkg: {path: "corp.example/app", bytes_ext: @"corp.example/exts"}\n');
+        Fs.writeFileSync(Path.join(dir, 'logo.png'), 'x');
+        const main = Path.join(dir, 'main.aontu');
+        Fs.writeFileSync(main, 'logo: @"./logo.png"\n');
+        const src = 'x: @"' + (0, srcpath_1.srcPath)(main) + '"';
+        Assert.throws(() => new aontu_1.Aontu().generate(src), (err) => 'include_extension' === err.errs()[0].why);
+        const local = new aontu_1.Aontu({ trust: { unpinned: true } });
+        Assert.deepEqual(local.generate(src), { x: { logo: 'eA==' } });
+    });
     (0, node_test_1.test)('cache-is-content-addressed', () => {
         const w = world('cache');
         const a0 = new aontu_1.Aontu({ mod: { cache: w.cache } });
