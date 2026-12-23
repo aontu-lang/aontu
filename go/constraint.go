@@ -2745,8 +2745,10 @@ func emittedMembers(bag Val, optional []string, ctx *Ctx) []Val {
 }
 
 // emittedEntries is the members generation emits, each with its key, a
-// list's as its index.
+// list's as its index. A bag marked itself, as a definition read at its
+// own path is, counts all.
 func emittedEntries(bag Val, optional []string, ctx *Ctx) ([]string, []Val) {
+	lifted := bag.markedType() || bag.markedHide()
 	children := bagChildren(bag)
 	keys := bagKeys(bag)
 	out := []Val{}
@@ -2754,7 +2756,7 @@ func emittedEntries(bag Val, optional []string, ctx *Ctx) ([]string, []Val) {
 
 	m, _ := bag.(*MapVal)
 	for i, child := range children {
-		if child.markedType() || child.markedHide() || (nil != m && m.isAliasKey(keys[i])) {
+		if (!lifted && (child.markedType() || child.markedHide())) || (nil != m && m.isAliasKey(keys[i])) {
 			continue
 		}
 

@@ -2910,30 +2910,58 @@ func declareIdent(v Val) {
 	}
 }
 
-// findDeepNesting is the offset of the first opener nesting past bound,
-// or -1; strings and comments do not count. Mirrors ts/src/aontu.ts.
-func findDeepNesting(src string, bound int) int {
-	depth := 0
+const endsToken = " \t\r\n?#\"'`[]{}(),:"
+
+// findDeepNesting is the offset of the first opener, or chained key,
+// nesting past bound, or -1; strings and comments hold no structure. A
+// key is chained where one token parts its colon from the last:
+// `a: b: 1`, and not `a: 1 b: 1`. Mirrors ts/src/aontu.ts.
+func findDeepNesting(src string, bound int, chains bool) int {
+	held := []int{}
+	depth, chain, tokens, at := 0, 0, 1, 0
 	for i := 0; i < len(src); i++ {
 		switch c := src[i]; c {
+		case ' ', '\t', '\r', '\n', '?':
 		case '#':
 			for i < len(src) && '\n' != src[i] {
 				i++
 			}
 		case '"', '\'', '`':
+			tokens, at = tokens+1, i
 			for i++; i < len(src) && c != src[i] && ('`' == c || '\n' != src[i]); i++ {
 				if '\\' == src[i] {
 					i++
 				}
 			}
 		case '[', '{', '(':
-			depth++
-			if bound < depth {
+			held = append(held, chain)
+			if depth++; bound < depth {
 				return i
 			}
+			chain, tokens = 0, 1
 		case ']', '}', ')':
-			if 0 < depth {
-				depth--
+			if n := len(held) - 1; 0 <= n {
+				depth -= chain + 1
+				chain, held = held[n], held[:n]
+			}
+			tokens = 1
+		case ',':
+			depth -= chain
+			chain, tokens = 0, 1
+		case ':':
+			if 1 != tokens || !chains {
+				depth -= chain
+				chain, tokens = 0, 0
+				continue
+			}
+			chain, tokens = chain+1, 0
+			if depth++; bound < depth {
+				return at
+			}
+		default:
+			tokens, at = tokens+1, i
+			for i+1 < len(src) && 0 > strings.IndexByte(endsToken, src[i+1]) {
+				i++
 			}
 		}
 	}
@@ -3074,7 +3102,7 @@ func parseWithTrust(src, base, file, format string, trust *trustSink, exact bool
 	if off := findConflictMarker(src); off >= 0 {
 		return newMap(), conflictError(src, file, off)
 	}
-	if off := findDeepNesting(src, 2*depth); off >= 0 {
+	if off := findDeepNesting(src, 2*depth, "" == format); off >= 0 {
 		return newMap(), refusalAt("max_depth", src, file, off)
 	}
 

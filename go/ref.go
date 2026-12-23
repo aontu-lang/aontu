@@ -793,7 +793,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 
 	node, outcome := rv.walkFrom(ctx, ctx.root, refpath, ctx.armAt)
 
-	if walkMissed == outcome && rv.absolute && nil != ctx.fixroot &&
+	if walkFound != outcome && rv.absolute && nil != ctx.fixroot &&
 		ctx.fixroot != ctx.root {
 		if fnode, fout := rv.walkFrom(ctx, ctx.fixroot, refpath, nil); walkFound == fout {
 			node, outcome = fnode, fout

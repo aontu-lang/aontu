@@ -95,7 +95,7 @@ func formatParse(src, file string, sink *[]fmtTok, notes *[]annotationNote) (Val
 	if off := findConflictMarker(src); off >= 0 {
 		return nil, conflictError(src, file, off)
 	}
-	if off := findDeepNesting(src, 2*maxUniteDepth); off >= 0 {
+	if off := findDeepNesting(src, 2*maxUniteDepth, true); off >= 0 {
 		return nil, refusalAt("max_depth", src, file, off)
 	}
 	found := &notFoundSink{}

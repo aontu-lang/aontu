@@ -781,8 +781,8 @@ function openOther(open, file, text) {
     return Object.keys(open).sort(keyorder_1.cmpCodePoint).find((name) => '' === (0, node_path_1.relative)((0, node_path_1.resolve)(name), (0, node_path_1.resolve)(file)) && open[name] !== text);
 }
 // The text of each file as the parse read it, the document's under ''.
-// A bundled model and an include from memory are left out, as Go keeps
-// no text for them.
+// No edit reaches a bundled model or an include from memory, so both are
+// left out.
 function parsedTexts(src, manifest) {
     const texts = new Map([['', src]]);
     for (const m of manifest) {

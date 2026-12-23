@@ -501,6 +501,9 @@ describe('lang', function() {
     const ctx = deep.ctx({ collect: true })
     deep.unify('a:\n b:\n  c:\n   d:\n    e:\n     f:\n      g:\n       h: 1\n', undefined, ctx)
     expect(ctx.err.map((e: any) => e.why)).equal(['max_depth'])
+    // Keys with no value stand side by side in a data file.
+    expect(deep.unify('a:\nb:\nc:\nd:\ne:\nf:\ng: 1\n').canon)
+      .equal('{"a":null,"b":null,"c":null,"d":null,"e":null,"f":null,"g":1}')
   })
 
 })

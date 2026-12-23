@@ -2429,8 +2429,10 @@ function emittedMembers(bag: any, ctx: AontuContext): any[] | undefined {
 
 
 // The members generation emits, each with its key, a list's as its index.
+// A bag marked itself, as a definition read at its own path is, counts all.
 function emittedEntries(bag: any, ctx: AontuContext): [string, any][] | undefined {
   const out: [string, any][] = []
+  const lifted = bag.mark.type || bag.mark.hide
 
   let entries = items(bag.peg)
   if (bag.isMap) {
@@ -2443,7 +2445,7 @@ function emittedEntries(bag: any, ctx: AontuContext): [string, any][] | undefine
     const key = item[0]
     const child: any = item[1]
 
-    if (child.mark.type || child.mark.hide || bag.aliasKeys?.includes('' + key)) {
+    if ((!lifted && (child.mark.type || child.mark.hide)) || bag.aliasKeys?.includes('' + key)) {
       continue
     }
 

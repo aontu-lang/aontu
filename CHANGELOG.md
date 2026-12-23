@@ -8,6 +8,25 @@ each change affects.
 
 ## Unreleased
 
+### An anchored `vet` counts what a definition holds, and a long chain of keys is refused before the parse
+
+- `aontu vet --at` a definition inside `type()` or `hide()` counted none
+  of the members of a list or a map, in both engines: `len(min(1))`
+  refused every document, `unique()` admitted a repeat, and `contains()`
+  found nothing. It counts them now, as evaluating the definition does.
+- A chain of keys, `a: b: c: ...`, past twice the depth budget is
+  refused with `max_depth` before the parse, as nested brackets are. A
+  document of 20,000 keys, 40 kB, ran TypeScript out of memory and took
+  Go four seconds. The place is the key that passes the bound, where a
+  shorter chain is still placed at the first value past the budget.
+- TypeScript reads a file of a `{mem}` include profile by the name the
+  include writes, as Go does. With an entry path set, it found a file
+  only under its whole path.
+
+Rows: `vet-at-marked-bag-*`, `vet-at-hidden-map-over-its-bound` and
+`vet-at-path-template-*` of `test/spec/vet.tsv`, and
+`budget-parse-chain-*` of `test/spec/budget.tsv`.
+
 ### A module is verified once in an evaluation, and its problems stand in its file
 
 Found bringing the package system to this engine, and in both engines
@@ -34,8 +53,8 @@ unless one is named.
 - TypeScript stops at a container that fails the size check it waits for,
   as in `[] & len(min(1))`, and reports it, as Go does. It went on, and
   reported only a later refusal when there was one.
-- The TypeScript type `TrustOptions` names `unpinned`, an option the
-  engine already read.
+- The TypeScript type `TrustOptions` names `unpinned` and
+  `budget.alias`, two options the engine already read.
 
 Rows: `errc-container-check-raises*` of `test/spec/error.tsv` and
 `mod-frame-*` of `test/spec/mod.tsv`, with twin tests for the rest.
