@@ -2722,11 +2722,11 @@ aontu fmt < in.aontu > out.aontu
 | `--profile <f>` | a profile file, whose `template.ext` names the extensions it marks and `template.marker` the marker |
 
 - **The form.** Two-space indentation. `key: value`, the colon tight
-  to the key. No commas between entries (a call's argument list keeps
-  them), but for two: the comma after a value that ends wanting an
-  operand, `a:,`, which the entry on the next line would otherwise
-  complete, and the one before a list's spread at the root, `1,` above
-  `&: string`. Braces only where the language needs them: a one-pair
+  to the key. No commas between entries (a call's argument list and a
+  parenthesis keep theirs), but for two: the comma after a value that
+  ends wanting an operand, `a:,`, which the entry on the next line
+  would otherwise complete, and the one between the first element of a
+  root list and its spread, `1,` above `&: string`. Braces only where the language needs them: a one-pair
   map is a chain, `a: b: c: 1`, and a one-key map in a list is a pair
   element, `[a:1 b:2]`. A container on one line when it fits 80 columns, padded
   inside braces and with the colons tight, `{ a:1 b:2 }`, and as a
