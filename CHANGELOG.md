@@ -8,6 +8,21 @@ each change affects.
 
 ## Unreleased
 
+### The coverage page counts its rows and markers from the tree
+
+No engine changes. `docs/test-coverage.md` kept its counts by hand, and
+they had drifted: it gave the shared rows as 6329 cases across 121
+files, where the tree holds 65,628 across 170, and counted 129 marked
+Go sites, where the sources hold 132. `ts/scripts/coverage-counts.cjs`
+now writes, between the page's markers, the cases of each
+`test/spec/*.tsv` file with their total, and each Go `//coverage:ignore`
+marker with its reason, read as `covmerge` reads one. `make build-ts`
+runs it, so the happy path refuses a page the tree has moved past, and
+`ts/test/docs.test.ts` fails on one. A marker that gives no reason
+stops the build. The page's counts of per-port tests, which only a run
+of the suite could keep, are gone, and `docs/contributing/testing.md`
+describes the generator beside the other generated copies.
+
 ### Includes of a value that is no map, and lists without brackets, answer alike
 
 By ruling 143 of the language refinement plan, in both ports. A list

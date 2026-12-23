@@ -1167,6 +1167,11 @@ styleDescribe('docs-style', () => {
             Assert.strictEqual(lf(Fs.readFileSync(file, 'utf8')), lf(draw(name)), `docs/figures/${name} is stale: run \`make build-ts\``);
         }
     });
+    (0, node_test_1.test)('the-coverage-page-states-the-trees-counts', () => {
+        const { PAGE, rewrite } = require('../scripts/coverage-counts.cjs');
+        const page = lf(Fs.readFileSync(PAGE, 'utf8'));
+        Assert.strictEqual(page, rewrite(page), 'docs/test-coverage.md is stale: run `make build-ts`');
+    });
     // Every figure the published pages show must be one of those, and
     // carry alt text: a reader who cannot see it still has to be told
     // what it says.

@@ -69,6 +69,16 @@ exactly the models the table lists, so a model added and not
 regenerated fails too. Each one has to stay `aontu fmt`-clean and
 lint-clean, which the format suites check in both ports.
 
+**The same arrangement, for the counts of the coverage page.**
+[`docs/test-coverage.md`](../test-coverage.md) states how many cases
+each file here holds, and quotes every Go coverage marker with its
+reason. `make coverage-counts` writes both from the tree, between the
+page's `coverage-counts` markers, with `ts/scripts/coverage-counts.cjs`.
+`make build-ts` runs it for you. Edit the prose around the markers,
+never what lies between them: `ts/test/docs.test.ts` fails on a page
+the generator would change, so a row or a marker added without a
+rebuild fails rather than ships.
+
 Tab-separated columns: `name <TAB> mode <TAB> src <TAB> expect`
 
 | mode    | assertion                                              |

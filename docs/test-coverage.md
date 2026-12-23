@@ -50,19 +50,16 @@ cd go && go tool cover -html=coverage.out   # annotated source
 | TypeScript: `ts/src` | lines (Node `--experimental-test-coverage`) | **100.00 %** |
 | TypeScript: `ts/src` | branches | **100.00 %** |
 | TypeScript: `ts/src` | functions | **100.00 %** |
-| Go: all four packages | statements (`go test -cover` + `GOCOVERDIR`) | **100.0 %** |
+| Go: every package but `scripts/` | statements (`go test -cover` + `GOCOVERDIR`) | **100.0 %** |
 
-Both suites pass in full via `make test`: the TypeScript suite and four
-green Go packages, including the shared spec that both engines execute.
+Both suites pass in full via `make test`: the TypeScript suite and
+every Go package, including the shared spec that both engines execute.
 
 Only the ratios are quoted. The absolute counts behind them move with
 every change, so they are reproduced rather than remembered: rerun
 `make cov`, which prints them, rather than trusting this page.
-The suite's SIZE is deliberately not quoted here: every count of it
-lives in the
-[capability-review progress register](../sketch/capability-review/progress.md#the-update-protocol),
-rule 5, with its reproduction commands, because a figure kept in two
-places goes wrong in one of them.
+The suite's size is stated only where `make build-ts` counts it from
+the tree, so that no figure below can fall behind the files it counts.
 
 ### What the measurement includes
 
@@ -142,80 +139,106 @@ disagree, and read a TypeScript line count as evidence that the
 
 ### Shared, cross-language spec
 
-`test/spec/*.tsv` (**6329 cases across 121 files**) is run by *both*
-implementations and is the contract that defines shared behaviour
-([ADR-102](../ADR.md#adr-102--two-implementations-held-at-parity-by-shared-rows)):
+`test/spec/*.tsv` is run by *both* implementations and is the contract
+that defines shared behaviour
+([ADR-102](../ADR.md#adr-102--two-implementations-held-at-parity-by-shared-rows)).
+A case is a line that holds a tab and does not open with `#`.
+`make build-ts` counts the cases of each file into the table below,
+with `ts/scripts/coverage-counts.cjs`. The happy path refuses a page
+that a fresh count would change.
+
+<!-- coverage-counts:begin shared -->
+
+The suite holds **65,790 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
-| `number-tower.tsv`          | 395 | `rel.tsv` | 42 |
-| `jsonschema-import.tsv`     | 364 | `patch.tsv` | 41 |
-| `edge.tsv`                  | 344 | `place.tsv` | 41 |
-| `jsonschema.tsv`            | 260 | `budget.tsv` | 40 |
-| `constraint-product.tsv`    | 256 | `scalar.tsv` | 40 |
-| `fmt.tsv`                   | 233 | `sort.tsv` | 39 |
-| `alias.tsv`                 | 198 | `containerkind.tsv` | 38 |
-| `errcodes.tsv`              | 186 | `aontu-system.tsv` | 37 |
-| `view.tsv`                  | 175 | `views.tsv` | 37 |
-| `types.tsv`                 | 171 | `graph.tsv` | 36 |
-| `func.tsv`                  | 148 | `defaults.tsv` | 35 |
-| `vet.tsv`                   | 145 | `map.tsv` | 35 |
-| `subsume.tsv`               | 123 | `gen-pack.tsv` | 34 |
-| `number-model.tsv`          | 120 | `seal.tsv` | 34 |
-| `constraint-re.tsv`         | 118 | `template.tsv` | 34 |
-| `meta.tsv`                  | 104 | `constraint-cross.tsv` | 33 |
-| `constraint-length.tsv`     | 102 | `deprecate.tsv` | 33 |
-| `str.tsv`                   |  99 | `gen-match.tsv` | 30 |
-| `query.tsv`                 |  98 | `recursion.tsv` | 30 |
-| `cmp.tsv`                   |  93 | `super.tsv` | 29 |
-| `refer.tsv`                 |  87 | `diff.tsv` | 28 |
-| `gen-emit.tsv`              |  86 | `gen-filter.tsv` | 25 |
-| `maybe.tsv`                 |  78 | `close.tsv` | 23 |
-| `constraint-nof.tsv`        |  76 | `engine-parity.tsv` | 23 |
-| `ref.tsv`                   |  76 | `var.tsv` | 23 |
-| `pref.tsv`                  |  75 | `constraint-alias.tsv` | 21 |
-| `constraint-bound.tsv`      |  74 | `elision.tsv` | 21 |
-| `constraint-when.tsv`       |  71 | `reach.tsv` | 19 |
-| `file.tsv`                  |  71 | `ident.tsv` | 18 |
-| `path.tsv`                  |  66 | `list.tsv` | 18 |
-| `hcanon.tsv`                |  64 | `aontu-view.tsv` | 16 |
-| `marks.tsv`                 |  64 | `plus.tsv` | 16 |
-| `constraint-contains.tsv`   |  62 | `aontu-profile.tsv` | 14 |
-| `number-cross-product.tsv`  |  59 | `gen-key.tsv` | 14 |
-| `optional.tsv`              |  59 | `conjunct.tsv` | 13 |
-| `gen-join.tsv`              |  58 | `merge-conflict.tsv` | 13 |
-| `arith.tsv`                 |  57 | `gen-close.tsv` | 11 |
-| `relation.tsv`              |  56 | `trim.tsv` | 11 |
-| `rest.tsv`                  |  56 | `gen-spread.tsv` |  9 |
-| `gen-each.tsv`              |  55 | `incomplete.tsv` |  9 |
-| `constraint-mulof.tsv`   |  54 | `trace.tsv` |  9 |
-| `why.tsv`                   |  53 | `agentsmd.tsv` |  7 |
-| `abnf.tsv`                  |  52 | `container-path.tsv` |  7 |
-| `agg.tsv`                   |  50 | `comment.tsv` |  6 |
-| `mod.tsv`                   |  46 | `aontu-scheme.tsv` |  4 |
-| `op-chars.tsv`              |  46 | `include-trust.tsv` |  4 |
-| `constraint-must.tsv`       |  45 | `divergent.tsv` |  0 |
-| `error.tsv`                 |  45 | `signature.tsv` |  0 |
-| `disjunct.tsv`              |  42 | | |
+| `def-fragment.tsv` | 15,216 | `constraint-bound.tsv` | 76 |
+| `def-path.tsv` | 14,181 | `num.tsv` | 76 |
+| `def-call.tsv` | 5,964 | `jsonschema-upgrade.tsv` | 75 |
+| `def-bounds.tsv` | 4,563 | `optional.tsv` | 73 |
+| `def-subsume.tsv` | 4,440 | `constraint-when.tsv` | 71 |
+| `def-trial.tsv` | 1,302 | `comprehension.tsv` | 67 |
+| `def-verdict.tsv` | 1,194 | `gen-key.tsv` | 64 |
+| `def-choice.tsv` | 1,144 | `marks.tsv` | 64 |
+| `def-alias.tsv` | 1,089 | `constraint-contains.tsv` | 63 |
+| `vet.tsv` | 978 | `plus.tsv` | 63 |
+| `def-subsume-docs.tsv` | 656 | `why.tsv` | 63 |
+| `annotation-gen.tsv` | 602 | `sort.tsv` | 62 |
+| `def-gen.tsv` | 575 | `index.tsv` | 61 |
+| `jsonschema-import.tsv` | 555 | `gen-each.tsv` | 59 |
+| `cursor.tsv` | 519 | `number-cross-product.tsv` | 59 |
+| `jsonschema.tsv` | 440 | `error.tsv` | 58 |
+| `view.tsv` | 437 | `graph.tsv` | 58 |
+| `number-tower.tsv` | 395 | `upgrade.tsv` | 58 |
+| `alias.tsv` | 377 | `arith.tsv` | 57 |
+| `edge.tsv` | 347 | `rest.tsv` | 57 |
+| `pref.tsv` | 298 | `elision.tsv` | 56 |
+| `format.tsv` | 261 | `defaults.tsv` | 55 |
+| `constraint-product.tsv` | 256 | `keyed.tsv` | 55 |
+| `fmt.tsv` | 236 | `constraint-mulof.tsv` | 54 |
+| `subsume.tsv` | 227 | `constraint-must.tsv` | 54 |
+| `bytes.tsv` | 222 | `disjunct.tsv` | 53 |
+| `types.tsv` | 220 | `mod.tsv` | 52 |
+| `errcodes.tsv` | 218 | `range.tsv` | 52 |
+| `constraint-re.tsv` | 203 | `gen-pack-key.tsv` | 51 |
+| `func.tsv` | 202 | `name-kind.tsv` | 50 |
+| `path.tsv` | 199 | `views.tsv` | 50 |
+| `relation.tsv` | 192 | `op-chars.tsv` | 49 |
+| `recursion.tsv` | 190 | `outer.tsv` | 49 |
+| `duration.tsv` | 178 | `list.tsv` | 43 |
+| `place.tsv` | 172 | `gen-pack.tsv` | 42 |
+| `root-paths.tsv` | 169 | `patch.tsv` | 41 |
+| `seal.tsv` | 164 | `deprecate.tsv` | 40 |
+| `str.tsv` | 161 | `scalar.tsv` | 40 |
+| `ref.tsv` | 156 | `containerkind.tsv` | 38 |
+| `uri.tsv` | 155 | `def-custom.tsv` | 38 |
+| `ipv6.tsv` | 150 | `aontu-system.tsv` | 37 |
+| `email.tsv` | 149 | `map.tsv` | 35 |
+| `gen-emit.tsv` | 145 | `super.tsv` | 35 |
+| `ipv4.tsv` | 142 | `template.tsv` | 34 |
+| `uuid.tsv` | 142 | `constraint-cross.tsv` | 33 |
+| `datetime.tsv` | 138 | `reach.tsv` | 31 |
+| `semver.tsv` | 138 | `root-addresses.tsv` | 31 |
+| `time.tsv` | 135 | `var.tsv` | 31 |
+| `at.tsv` | 132 | `def-gaps.tsv` | 28 |
+| `cmp.tsv` | 131 | `diff.tsv` | 28 |
+| `def-subsume-rows.tsv` | 131 | `site.tsv` | 28 |
+| `meta.tsv` | 129 | `close.tsv` | 23 |
+| `file.tsv` | 128 | `engine-parity.tsv` | 23 |
+| `cue.tsv` | 123 | `ident.tsv` | 23 |
+| `date.tsv` | 122 | `constraint-alias.tsv` | 21 |
+| `maybe.tsv` | 122 | `aontu-view.tsv` | 16 |
+| `refer.tsv` | 122 | `aontu-profile.tsv` | 14 |
+| `number-model.tsv` | 120 | `conjunct.tsv` | 13 |
+| `version.tsv` | 113 | `merge-conflict.tsv` | 13 |
+| `constraint-length.tsv` | 108 | `trace.tsv` | 12 |
+| `hcanon.tsv` | 108 | `gen-close.tsv` | 11 |
+| `encode.tsv` | 105 | `incomplete.tsv` | 11 |
+| `query.tsv` | 104 | `tlog.tsv` | 11 |
+| `defaults-order.tsv` | 100 | `trim.tsv` | 11 |
+| `budget.tsv` | 99 | `gen-spread.tsv` | 9 |
+| `rel.tsv` | 92 | `agentsmd.tsv` | 7 |
+| `abnf.tsv` | 90 | `container-path.tsv` | 7 |
+| `gen-match.tsv` | 86 | `comment.tsv` | 6 |
+| `agg.tsv` | 82 | `aontu-scheme.tsv` | 4 |
+| `constraint-nof.tsv` | 81 | `include-trust.tsv` | 4 |
+| `gen-join.tsv` | 80 | `divergent.tsv` | 0 |
+| `gen-filter.tsv` | 79 | `signature.tsv` | 0 |
 
-plus the `spread*.tsv` family: **26 files, 167 cases**, one spread
-topic per file. `divergent.tsv` is the parity ledger: commentary only,
-no data rows (see [the shared spec](shared-spec.md#the-divergence-ledger)),
-and `signature.tsv` is the built-in signature declaration the `sig`
-generator reads, not a row file, so both count zero.
+plus the `spread*.tsv` family: **26 files, 175 cases**, one spread topic per file.
 
-Regenerate the whole table rather than patching cells: it has drifted
-before, and an omitted file reads as "this behaviour is not pinned":
+<!-- coverage-counts:end shared -->
 
-```
-for f in test/spec/*.tsv; do
-  printf '%s %s\n' "$(grep -P '\t' "$f" | grep -vc '^#')" "$(basename "$f")"
-done | sort -rn
-```
+`divergent.tsv` is the parity ledger: commentary only, no data rows
+(see [the shared spec](shared-spec.md#the-divergence-ledger)), and
+`signature.tsv` is the built-in signature declaration the `sig`
+generator reads, not a row file, so both count zero. The `def-*.tsv`
+files hold the rows `make spec` writes from the definition in `spec/`.
 
 `edge.tsv` is the coverage drive's own file: parity edges found by
 reading uncovered engine code and probing candidate sources through both
-engines byte-for-byte before pinning. Its ten batches cover constraint
+engines byte-for-byte before pinning. Its batches cover constraint
 ties and the residual algebra (leaf narrowing, bound tightening in both
 orders, exclusion dedup and tie-breaks), junction folding,
 reference/variable path parts of every scalar kind, canon escapes,
@@ -231,8 +254,8 @@ error code (`errc`), an error-code registry entry (`errcode`), the hash
 form (`hcanon`) or the canon-hash itself (`hash`), a redundancy report
 (`trim`), the derived entity index and edge set (`graph`), a
 relation-property report (`relation`), a reachability verdict
-(`reaches`), or (in the nine five-column modes) a whole report
-about a second input: a validation (`vet`), a compatibility verdict
+(`reaches`), or (in a five-column mode) a whole report about a
+second input, such as a validation (`vet`), a compatibility verdict
 (`subsume`), a path's value (`query`) or the contributions that made it
 (`why`), an overlay (`patch`), a comparison (`diff`), the generated
 AGENTS.md stanza (`agentsmd`), or a generator's desugaring under a
@@ -244,25 +267,25 @@ marker (`fmt-template`, `fmt-template-lint`). The full encoding of each is in
 Only what a shared row cannot express gets a per-port test: ADR-102
 prefers a row precisely because one row lifts both engines:
 
-**TypeScript** (`ts/test/*.test.ts`, 2688 tests, 2257 of them shared
-rows): every built-in function in depth, the exact leaves, the public
-API, LSP diagnostics/hover/completion/framing, the CLI, error rendering,
-the validation verb (`vet.test.ts`, and the verb's cases in
-`cli.test.ts`), references, parsing, the fixpoint, worked examples: plus three
-coverage-driven files (`coverage.test.ts`, `coverage2.test.ts`,
-`coverage3.test.ts`) that reach what no source can: the explain-trace
-formatters, raw (non-Val) variable bindings, `OpBaseVal` machinery,
-`Val`'s inspect rendering, `unite`'s internal-exception catch and cycle
-counter, spread-clone arms, constraint internals, the whole CLI driven
-in-process on a swapped stdin (readline REPL included), and the LSP
-server's frame codec and stream defaults.
+**TypeScript** (`ts/test/*.test.ts`, which also runs each shared row as
+a test of its own): every built-in function in depth, the exact leaves,
+the public API, LSP diagnostics/hover/completion/framing, the CLI, error
+rendering, the validation verb (`vet.test.ts`, and the verb's cases in
+`cli.test.ts`), references, parsing, the fixpoint, worked examples: plus
+the coverage-driven files (`coverage*.test.ts`) that reach what no
+source can: the explain-trace formatters, raw (non-Val) variable
+bindings, `OpBaseVal` machinery, `Val`'s inspect rendering, `unite`'s
+internal-exception catch and cycle counter, spread-clone arms,
+constraint internals, the whole CLI driven in-process on a swapped stdin
+(readline REPL included), and the LSP server's frame codec and stream
+defaults.
 
 **Go** (`go/*_test.go`, plus `lsp` and both commands): the
 representation-level invariants, `Generate`'s native exact types, the
 kind lattice, file loading, constructors, concurrency, `formatNumber`
 parity, the validation verb (`vet_test.go` and `cmd/aontu/vet_test.go`,
-the twins of the TypeScript files above): plus four coverage-driven files (`coverage_test.go` through
-`coverage4_test.go`) covering scaled-comparison infinities, the
+the twins of the TypeScript files above): plus the coverage-driven
+files (`coverage*_test.go`) covering scaled-comparison infinities, the
 `Check`/`Spans` walkers on constructed trees, `RefVal`/`VarVal`
 internals, defer and ratchet arms across the Val types, grammar actions
 driven with hand-built `jsonic.Rule` values, the custom lex matchers on
@@ -271,12 +294,10 @@ engine never builds.
 
 ## The exclusions, in full
 
-100 % is only meaningful if what was excluded is visible. One hundred and twenty-nine
-Go sites carry a `//coverage:ignore` marker (five of them
-`ignore-block` markers over a block) and TypeScript carries none at all
-beyond the export blocks (see below). TypeScript's markers drop LINES
-and not branch arms, so a defensive `if` cannot be excused there at
-all: the arm is either reachable and tested, or it is deleted. Several
+100 % is only meaningful if what was excluded is visible, so every
+exclusion in both ports is accounted for below. TypeScript's markers
+drop LINES and not branch arms, so a defensive `if` cannot be excused
+there at all: the arm is either reachable and tested, or it is deleted. Several
 were, when the JSON Schema export landed. Every marker states, in the
 source, what state would be required and why nothing can produce it: a
 marker without that justification is a defect
@@ -285,7 +306,10 @@ rule 3).
 
 `make cov-go` prints what it actually dropped (`covmerge: dropped N
 marked block(s), M statement(s)`) and that line, not this page, is the
-figure of record. The site list below is regenerated, never patched.
+figure of record. It counts blocks rather than markers, so the two
+figures differ: one marker can reach several blocks, and a marked block
+that a test runs is kept. The site list below counts the markers, and
+`make build-ts` writes it from the Go sources.
 
 **A line marker reaches its statement's BODY, brace to brace**, and the
 precision has been wrong in both directions.
@@ -312,16 +336,20 @@ the original incident announced itself only as forty-two unrelated
 coverage failures, when what had actually happened was that every
 marker stopped working.
 
-### Go: 129 marked sites
+### Go: marked sites
+
+<!-- coverage-counts:begin go -->
+
+In the Go sources `make cov-go` measures, 132 sites carry a `//coverage:ignore` marker, three of them `ignore-block` markers over a block:
 
 | Site | Why it cannot be reached, as the marker says |
 |------|--------------------------|
 | `allow.go` × 1 | `the shape has met the anchor as a map` |
 | `aontu.go` × 1 | `Abs fails only on an unreadable cwd` |
-| `cmd/aontu-lsp/main.go` × 1 | `run under GOCOVERDIR by make cov-go` |
+| `cmd/aontu-lsp/main.go` × 1 | `` run under GOCOVERDIR by `make cov-go` `` |
 | `cmd/aontu/help.go` × 3 | `the file is embedded; absence fails the build`; `the generator writes four columns`; `every indexed file is embedded beside the index` |
 | `cmd/aontu/init.go` × 4 | `the file is embedded; absence fails the build`; `the generator writes three columns`; `the generator writes an octal mode`; `every indexed file is embedded beside the index` |
-| `cmd/aontu/main.go` × 8 | `no generated value is unencodable`; `Unify and Generate return an *AontuError on every failure path`; `Go has no package leg to warn about`; `Abs fails only on an unreadable cwd` (× 2); `run under GOCOVERDIR by make cov-go`; `Abs fails only on a deleted cwd`; `Getwd fails only on a deleted cwd` |
+| `cmd/aontu/main.go` × 8 | `no generated value is unencodable`; `Unify and Generate return an *AontuError on every failure path`; `Go has no package leg to warn about`; `Abs fails only on an unreadable cwd` (× 2); `` run under GOCOVERDIR by `make cov-go` ``; `Abs fails only on a deleted cwd`; `Getwd fails only on a deleted cwd` |
 | `cmd/aontu/pkg.go` × 3 | `Abs fails only on an unreadable cwd`; `the reports are plain structs`; `see above` |
 | `cmd/aontu/pkgnet.go` × 1 | `see above` |
 | `cmd/aontu/render.go` × 3 | `the whole tree passed CmpTree already, and one File's name is not what it reads`; `the renamed tree claims the same paths bar one, so a check that succeeded once succeeds here`; `excludedPaths refuses only what the first check already took` |
@@ -331,47 +359,51 @@ marker stopped working.
 | `cmp.go` × 1 | `each component declares its arity; a bad count is refused at parse` |
 | `conjunct.go` × 1 | `a fold over >=1 term always appends` |
 | `constraint.go` × 2 | `parse-time arity guarantees two; see above`; `no Val kind reaches this arm; see above` |
-| `disjunct.go` × 3 | `no caller: the preference gate asks superOf`; `unite drives a rider call before a disjunction meets it, where TypeScript's pass shortcut can leave it undriven`; `the meet returns the preference itself; see above` |
+| `disjunct.go` × 2 | `no caller: the preference gate asks superOf`; `unite drives a rider call before a disjunction meets it, where TypeScript's pass shortcut can leave it undriven` |
 | `format.go` × 1 | `a spelling the formatter wrote that does not parse is its defect, and the syntactic check catches those first` |
 | `formatgrammar.go` × 1 | `only a refusal is raised above; anything else is a fault` |
-| `func.go` × 10 | `no resolve arm returns nil`; `resolve never returns the func itself`; `arity {2,2} is refused at parse` (× 2); `arity {1,1} is refused at parse` (× 2); `arity {1,3} is refused at parse`; `arity is refused at parse`; `the 1-arg form returns from Unify`; `arity {1,2} is refused at parse` |
+| `func.go` × 11 | `no resolve arm returns nil`; `resolve never returns the func itself`; `arity {2,2} is refused at parse` (× 2); `arity {1,1} is refused at parse`; `arity {2,2} is refused at parse`; `arity {1,1} is refused at parse`; `arity {1,3} is refused at parse`; `arity is refused at parse`; `the 1-arg form returns from Unify`; `arity {1,2} is refused at parse` |
 | `generate.go` × 1 | `hasNodeRef true implies a case above` |
 | `graphatom.go` × 1 | `a string-kind scalar always holds a string` |
 | `jsonschema.go` × 2 | `a bag never holds a nil child`; `every scalar kind has a JSON type` |
-| `lang.go` × 10 | `makeLang cannot fail: see mustMakeLang`; `plugin registration cannot fail` (× 4); `allDigits above already vetted the run`; `the literal regex already vetted the digits`; `both callers pass a signed digit run`; `both callers pass unsigned digit runs`; `langForBase cannot fail: see makeLang` |
-| `listval.go` × 1 | `no caller: superOf lifts a bag child by child` |
+| `lang.go` × 10 | `makeLang cannot fail — see mustMakeLang`; `plugin registration cannot fail` (× 4); `allDigits above already vetted the run`; `the literal regex already vetted the digits`; `both callers pass a signed digit run`; `both callers pass unsigned digit runs`; `langForBase cannot fail — see makeLang` |
+| `listval.go` × 2 | `no caller: superOf lifts a bag child by child`; `the pairing above waits until each element has decided` |
 | `mapval.go` × 1 | `no caller: superOf lifts a bag child by child` |
 | `maybe.go` × 1 | `the interface requires it; nothing asks an absence for a supertype` |
+| `members.go` × 1 | `an unmarked list drops a marked element as it unifies (ruling 18), before any call reads it` |
 | `mod.go` × 1 | `Unify always answers a Val` |
 | `nom.go` × 2 | `arity {1,3} is refused at parse`; `a name with words styles in every style` |
 | `op.go` × 1 | `peg is always string, bool or float64` |
-| `patch.go` × 1 | `a parsed v: X document is always a map; the guard is type safety on an interface value, not a reachable state` |
-| `pkg.go` × 13 | `the caller stat'd this directory` (× 2); `ReadDir listed it a moment ago` (× 2); `a regular, listed file reads`; `a readable store copies` (× 2); `a writable project makes dirs`; `see above` (× 4); `the directory the lock was just read from` |
-| `pkgnet.go` × 6 | `the platform's random source answers`; `see above` (× 4); `every URL the client builds parses` |
-| `place.go` × 1 | `hasPlace true implies a case above` |
+| `patch.go` × 1 | ``a parsed `v: X` document is always a map; the guard is type safety on an interface value, not a reachable state`` |
+| `pkg.go` × 13 | `the caller stat'd this directory`; `ReadDir listed it a moment ago`; `a regular, listed file reads`; `a readable store copies` (× 2); `a writable project makes dirs`; `the caller stat'd this directory`; `see above` (× 2); `ReadDir listed it a moment ago`; `see above` (× 2); `the directory the lock was just read from` |
+| `pkgnet.go` × 6 | `the platform's random source answers`; `see above` (× 2); `every URL the client builds parses`; `see above` (× 2) |
+| `place.go` × 1 | `fillsAt true implies a case above` |
+| `pref.go` × 1 | `a parent type admits what its own value admits, but for no parent at all` |
 | `profile.go` × 1 | `vet passed, so the meet generates` |
-| `query.go` × 3 | `a generated value is always encodable` (× 2); `the arm for a root that is nil-the-INTERFACE rather than nil-the-value, which unifyRoot cannot return: every caller's guard is nil != uerr \|\| nil == root \|\| root.Nil(), and Nil() is true of *NilVal alone, so a root reaching here carries no code and the caller's generic one stands (the same last resort failureFinding keeps in go/vet.go)` |
-| `refer.go` × 1 | `pegs are pre-validated by the capture` |
+| `query.go` × 3 | `a generated value is always encodable` (× 2); ``the arm for a root that is nil-the-INTERFACE rather than nil-the-value, which unifyRoot cannot return: every caller's guard is `nil != uerr \|\| nil == root \|\| root.Nil()`, and Nil() is true of *NilVal alone, so a root reaching here carries no code and the caller's generic one stands (the same last resort failureFinding keeps in go/vet.go)`` |
+| `ref.go` × 3 | `the alias-cycle rule refuses a cycle of paths before evaluation` (× 3) |
 | `regex.go` × 2 | `only a refusal is raised above; anything else is a fault` (× 2) |
+| `relate.go` × 1 | `pegs are pre-validated by the capture` |
 | `scalar.go` × 1 | `no caller: superOf answers for a kind peg` |
 | `sig.go` × 2 | `the grammar is static; registration failure is a build defect`; `the embedded text is suite-gated; a parse failure is a build defect` |
-| `source.go` × 8 | `a plugin that cannot install is a broken dependency, not an input`; `Abs fails only on an unreadable cwd`; `an include's string always follows its @`; `parseBase always seats the sink`; `a resolution always carries its full path`; `jsonic hands back a Val or a map, never a raw`; `the readers cannot nest deeper than their own parser allows`; `a JSON-shaped value has no other kind` |
+| `source.go` × 6 | `a plugin that cannot install is a broken dependency, not an input`; `Abs fails only on an unreadable cwd`; `parseBase always seats the sink`; `a resolution always carries its full path`; `the readers cannot nest deeper than their own parser allows`; `a JSON-shaped value has no other kind` |
+| `subsume.go` × 1 | `the alias-cycle rule refuses a recursion that meets itself with no bag between` |
 | `trace.go` × 1 | `a resolved tree holds no nil, and keys may outlive peg` |
 | `translate.go` × 1 | `arity {2,3} is refused at parse` |
 | `trim.go` × 2 | `parseEntry answers a value or an error, never neither`; `the baseline above already parsed this source` |
-| `unify.go` × 1 | `a recorded path always resolves; see above` |
-| `val.go` × 4 | `Getwd fails only if the cwd is gone`; `a stamped use always carries its offset`; `rowCol never returns a column below 1` (× 2) |
-| `vet.go` × 5 | `Abs fails only on an unreadable cwd`; `needs two drives, so no test can reach it`; `the last resort for a root that is nil-the-INTERFACE rather than nil-the-value: every caller's condition is nil == root \|\| root.Nil() \|\| 0 < len(ctx.err), and the first arm has never been observed to fire, but a typed-nil assertion that failed would otherwise dereference nil here: the panic this whole function was fixed to stop (use-cases/BUGS.md §43)`; `every parse failure path returns an *AontuError (lang.go)`; `parseBase names a code on every failure path` |
+| `unify.go` × 1 | `a template is made before the link that carries it` |
+| `val.go` × 2 | `Getwd fails only if the cwd is gone`; `a stamped use always carries its offset` |
+| `vet.go` × 5 | `Abs fails only on an unreadable cwd`; `needs two drives, so no test can reach it`; ``the last resort for a root that is nil-the-INTERFACE rather than nil-the-value: every caller's condition is `nil == root \|\| root.Nil() \|\| 0 < len(ctx.err)`, and the first arm has never been observed to fire, but a typed-nil assertion that failed would otherwise dereference nil here — the panic this whole function was fixed to stop (use-cases/BUGS.md §43)``; `every parse failure path returns an *AontuError (lang.go)`; `parseBase names a code on every failure path` |
 | `view.go` × 2 | `Abs fails only on an unreadable cwd`; `Rel fails only across volumes` |
 
-Regenerate the site list rather than patching rows: each row is a
-file, its marker count, and the markers' own justifications in source
-order (`see above` refers to the marker before it in the same file),
-and the count above is whatever `covmerge` reports on the run:
+<!-- coverage-counts:end go -->
 
-```
-cd go && grep -rn 'coverage:ignore' *.go cmd/*/*.go lsp/*.go | grep -v _test.go
-```
+Each row is a file, its marker count, and the markers' own
+justifications in source order, where `(× 2)` after a justification
+means that two markers in a row give it. A `see above` refers to the
+marker before it in the same file. A marker is a `//` comment that opens
+with `coverage:ignore`, as `covmerge` reads one. `make build-ts` stops
+at a marker that gives no reason.
 
 The markers are implemented by `go/scripts/covmerge`, which parses the
 marked sources and drops those blocks from the merged profile. Two
