@@ -8,6 +8,38 @@ each change affects.
 
 ## Unreleased
 
+### A module is verified once in an evaluation, and its problems stand in its file
+
+Found bringing the package system to this engine, and in both engines
+unless one is named.
+
+- A pinned module is checked by evaluating it, and each level of a
+  closure was evaluated twice for every level above it, so a chain of
+  eight packages took 20 seconds in TypeScript and one of sixteen 90 in
+  Go. A module's hash is now remembered for one evaluation, and a level
+  costs one step. No answer changes, the depth limit's included.
+- `aontu pkg manifest --against` and `aontu publish` compared a package's
+  two versions under no trust profile. An import that no lockfile pins,
+  which the package verbs read everywhere else, had them answer
+  `verdict: error`, so a second version of such a package could not be
+  published, and a confined run read files outside its root. Both
+  versions are now read as the verb reads the rest, under its own
+  profile. A TypeScript host passes that profile as
+  `PkgToolOptions.trust`.
+- Go framed a problem inside an imported module, or inside a file held in
+  memory, at the importing document's line. It names the module's file
+  and line now, as TypeScript did. In `jsonschema`, `trim`, `relations`,
+  `reaches`, `view` and `trace`, Go placed a refusal inside an included
+  file at `-1:-1`, and places it where it is written.
+- TypeScript stops at a container that fails the size check it waits for,
+  as in `[] & len(min(1))`, and reports it, as Go does. It went on, and
+  reported only a later refusal when there was one.
+- The TypeScript type `TrustOptions` names `unpinned`, an option the
+  engine already read.
+
+Rows: `errc-container-check-raises*` of `test/spec/error.tsv` and
+`mod-frame-*` of `test/spec/mod.tsv`, with twin tests for the rest.
+
 ### `aontu fmt` writes the same document for lists, elisions, declarations and long chains
 
 By ruling 147 of the language refinement plan, in both ports. A list
@@ -290,8 +322,8 @@ admitted. Rows: `long-*` of `test/spec/bytes.tsv`, replacing
 
 No engine changes. `docs/test-coverage.md` kept its counts by hand, and
 they had drifted: it gave the shared rows as 6329 cases across 121
-files, where the tree holds 65,628 across 170, and counted 129 marked
-Go sites, where the sources hold 132. `ts/scripts/coverage-counts.cjs`
+files, a tenth of the cases the tree holds in 170, and miscounted the
+marked Go sites. `ts/scripts/coverage-counts.cjs`
 now writes, between the page's markers, the cases of each
 `test/spec/*.tsv` file with their total, and each Go `//coverage:ignore`
 marker with its reason, read as `covmerge` reads one. `make build-ts`

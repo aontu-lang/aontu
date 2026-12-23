@@ -92,7 +92,8 @@ the divergence ledger, `Accepted`/`Superseded` in the ADR register).
    register, phase status has no history worth preserving — the git log
    holds it. What is preserved is the *departure* note, because that is
    design information.
-5. **Counts of the shared suite live here and nowhere else.** All eight
+5. **Counts of the shared suite kept by hand live here and nowhere
+   else**; `docs/test-coverage.md` writes its own from the tree. All eight
    gap documents had frozen a row count into a "nothing may regress"
    clause, and all eight had gone wrong by a thousand rows or more.
    **Applied:** all twelve gap documents now link this line or name no

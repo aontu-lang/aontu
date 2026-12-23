@@ -714,6 +714,28 @@ func TestTrustDepsNamesTheMemCapability(t *testing.T) {
 	}
 }
 
+// Twin: ts/test/trust.test.ts a-mem-key-is-read-as-the-include-writes-it.
+func TestTrustAMemKeyIsReadAsTheIncludeWritesIt(t *testing.T) {
+	mem := map[string]string{
+		"a.aontu": `q: @"lib/b.aontu"`, "./z.aontu": "q: 4", "a.foo": "q: 1",
+		"lib/b.aontu": `@"c.aontu"`, "lib/c.aontu": "c: 3", "/on/disk/f.aontu": "q: 5",
+	}
+	for _, file := range []string{"", "/on/disk/entry.aontu"} {
+		for spec, want := range map[string]string{
+			"a.aontu": "map[x:map[q:map[c:3]]]", "./z.aontu": "map[x:map[q:4]]",
+			"/on/disk/f.aontu": "map[x:map[q:5]]", "a.foo": "extension: .foo", "f.foo": "source not found: f.foo",
+		} {
+			a := New()
+			a.File = file
+			a.Trust = &TrustOptions{IncludeMem: mem}
+			got, err := a.Generate(`x: @"` + spec + `"`)
+			if text := fmt.Sprint(got, err); !strings.Contains(text, want) {
+				t.Fatalf("%q from %q: %s", spec, file, text)
+			}
+		}
+	}
+}
+
 // Twin: ts/test/trust.test.ts a-problem-in-a-mem-file-is-framed-there.
 func TestTrustAProblemInAMemFileIsFramedThere(t *testing.T) {
 	a := New()

@@ -11,6 +11,7 @@ type TrustInclude = 'none' | 'system' | {
 type TrustBudget = {
     passes?: number;
     depth?: number;
+    alias?: number;
     trials?: number;
     range?: number;
 };
