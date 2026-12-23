@@ -8,6 +8,54 @@ each change affects.
 
 ## Unreleased
 
+### A cycle a result of a waiting `match` closes is the schema's error
+
+**Breaking.** #1207, ruling 142. Both engines. A `match` the data
+decides stands, in the definition, for every result the data could
+take, so a cycle that any of them closes is the schema's error, whatever
+the data takes, as a cycle in an arm of a choice is. Both engines read
+such a cycle only in the result the data took, so the verdict turned on
+the data. Both now search the settled tree for a path cycle with each
+`match` that still waits standing for its results and what it chooses
+by, and refuse the document as the definition does, as `path_cycle` at
+the reference that leads into the cycle:
+
+| Document | Data | Both engines before | Now, as the definition |
+|---|---|---|---|
+| `k: integer`, `x: match($.k, 2, {a: $.y}, {a: 1})`, `y: $.x.a` | none | `incomplete` | error |
+| `k: integer`, `x: match($.k, 2, {a: $.y}, {a: 1})`, `y: $.x.a` | `{"k": 1}` | `valid` | error |
+| `k: integer`, `x: match($.k, 2, {a: $.y}, {b: 1})`, `y: $.x.a` | `{"k": 1}` | `invalid` | error |
+| `k: integer`, `x: match($.k, 2, {a: $.y}, {b: 1})`, `y: $.x.a` | `{"k": 2}` | `invalid` | error |
+| `k: integer`, `x: match($.k, 2, {a: 1}, {a: $.y})`, `y: $.x.a` | `{"k": 2}` | `valid` | error |
+| `k: integer`, `x: match($.k, 2, {a: .b, b: .a}, {})` | none | `incomplete` | error |
+| `x: match($.y, 2, {a: 1}, {a: 2})`, `y: $.x.a` | none | `incomplete` | error |
+| `k: integer`, `x: match($.k, 2, {a: match($.x.a, 1, 3, 4)}, {a: 1})` | `{"k": 1}` | `valid` | error |
+| `k: integer`, `x: match($.k, 2, {a: $.y}, {a: 1})`, `z: $.x`, `y: $.z.a` | `{"k": 1}` | `valid` | error |
+| `k: integer`, `a: {t: {k: {}}} & pack(match($.k, 2, $.a.t, {k: {}}), {x: 1})` | `{"k": 1}` | `valid` | error |
+| `[{k: integer, x: match($.0.k, 2, {a: $.0.y}, {a: 1}), y: $.0.x.a}]` | `[{"k": 1}]` | `valid` | error |
+| `[{a: pack($.0.a.b, {v: 1})}]` | none | `incomplete` | error |
+| `k: 1`, `x: match($.k, 2, {a: $.y}, {a: 1})`, `y: $.x.a` | none | `valid` | the same |
+| `k: integer`, `x: match($.k, 2, {a: $.y}, {a: 1})`, `y: {w: $.x.a}` | `{"k": 1}` | `valid` | the same |
+
+A subject or a pattern that leads back beneath its own `match` is such a
+cycle, and so is one that runs through another path or through a `match`
+in a generator's source. A `match` the schema settles stands for the
+result it takes, as where the schema writes `k: 1`, and so does one that
+a result of a waiting `match` holds, wherever it stands there, so
+`match(1, 2, {a: $.y}, {a: 1})` stands for `{a: 1}` alone. A key between
+the path and the member closes no cycle, as the last row shows. A spread
+in a result lands on its members once the data takes the result, so a
+cycle through one is `invalid`, for that data alone. The check before
+evaluation, which read a document's members only where the document is a
+map, now reads a list's and those in a mark too, as the row of the
+`pack` shows. Go answered `incomplete` for `[{a: $.0.a}]`, which
+TypeScript refused as `path_cycle`, and now refuses it too. The
+definition moves for a `match` with a pattern that is a path not read
+yet: it waits for that path, as both engines do, where it took its
+default. Beside `q: 1` and `y: $.x.a`, `x: {a: match(1, $.q, 4, 1)}`
+admits `{"y": 4}`, which the definition refused. Rows: the cases in
+`test/spec/def-path.tsv` from `wc0` on.
+
 ### Includes of a value that is no map, and lists without brackets, answer alike
 
 By ruling 143 of the language refinement plan, in both ports. A list

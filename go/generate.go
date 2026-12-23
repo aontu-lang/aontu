@@ -159,21 +159,21 @@ func trialWhole(ctx *Ctx, a, b Val) Val {
 }
 
 func trialWith(ctx *Ctx, a, b Val, whole bool) Val {
-	saved := ctx.err
-	savedTrial := ctx.trial
-	savedUntaken := ctx.untaken
-	ctx.err = []*NilVal{}
-	ctx.trial = true
-	ctx.untaken = nil
-	out := unite(ctx, a, b)
-	failed := (!whole && 0 < len(ctx.err)) || (nil != out && out.Nil())
-	ctx.err = saved
-	ctx.trial = savedTrial
-	ctx.untaken = savedUntaken
-	if failed {
+	var out Val
+	errs := inTrial(ctx, func() { out = unite(ctx, a, b) })
+	if (!whole && 0 < errs) || (nil != out && out.Nil()) {
 		return nil
 	}
 	return out
+}
+
+// inTrial answers how many errors a trial makes: those, and the paths it leaves untaken, are its own.
+func inTrial(ctx *Ctx, trial func()) int {
+	saved, savedTrial, savedUntaken := ctx.err, ctx.trial, ctx.untaken
+	ctx.err, ctx.trial, ctx.untaken = []*NilVal{}, true, nil
+	defer func() { ctx.err, ctx.trial, ctx.untaken = saved, savedTrial, savedUntaken }()
+	trial()
+	return len(ctx.err)
 }
 
 // Did the meet ADD a key or narrow a leaf, or only constrain? MEMBERS,
@@ -439,6 +439,28 @@ func matchResults(args []Val) []int {
 	return results
 }
 
+// What a match chooses by, its scrutinee and each pattern, and the results it could take, each in the order written.
+func matchParts(args []Val) (choice, results []Val) {
+	last := len(args)
+	if matchHasDefault(args) {
+		last--
+	}
+	for i, arg := range args {
+		if 0 < i && (0 == i%2 || i == last) {
+			results = append(results, arg)
+		} else {
+			choice = append(choice, arg)
+		}
+	}
+	return choice, results
+}
+
+// matchReadsOwn: whether the scrutinee or a pattern reads the match's own place.
+func matchReadsOwn(f *FuncVal) bool {
+	choice, _ := matchParts(f.peg)
+	return slices.ContainsFunc(choice, func(arg Val) bool { return readsPlace(arg, f.path) })
+}
+
 func untakenKey(r *RefVal, to []string) string {
 	key := "\x00"
 	if nil != to {
@@ -493,13 +515,9 @@ func heldToMatch(ctx *Ctx, res Val) {
 			noteUntaken(ctx, r)
 		}
 	}, false, false, func(match *FuncVal, tmpl bool) {
-		results := matchResults(match.peg)
-		for i, arg := range match.peg {
-			if !slices.Contains(results, i) && readsPlace(arg, match.path) {
-				return
-			}
+		if !matchReadsOwn(match) {
+			strictRefs(instanceClone(match, match.path), func(r *RefVal) { noteUntaken(ctx, r) }, false, tmpl, nil)
 		}
-		strictRefs(instanceClone(match, match.path), func(r *RefVal) { noteUntaken(ctx, r) }, false, tmpl, nil)
 	})
 }
 
@@ -624,6 +642,20 @@ func matchDrive(ctx *Ctx, f *FuncVal, base []string, peer Val) bool {
 		ready = false
 	}
 	return ready
+}
+
+// matchSettledOn: the result as written that the schema settles a copy of a match on, a nil where it takes none, and
+// false while the data could still choose (ruling 142).
+func matchSettledOn(ctx *Ctx, f *FuncVal) (taken Val, settled bool) {
+	m := instanceClone(f, f.path).(*FuncVal)
+	slot := ctx.slot
+	inTrial(ctx, func() {
+		if settled = matchDrive(ctx, m, m.path, nil); settled {
+			taken = instanceClone(matchFunc(ctx, m, m.path, m.peg), m.path)
+		}
+	})
+	ctx.slot = slot
+	return taken, settled
 }
 
 // matchCertain: the first arm the scrutinee shares a value with is taken where its pattern subsumes the scrutinee.

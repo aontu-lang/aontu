@@ -345,15 +345,16 @@ went otherwise than recommended. All five are built.
 
 Building rulings 122 to 134 left thirteen questions. Each was ruled on
 2026-12-10 as recommended, and each is in the plan's §7 as rulings 139
-to 151. Rulings 146 to 151 are built, ruling 146's list clause with
-148; ruling 145 moves nothing, and rows hold it; the other six wait.
+to 151. Rulings 142 and 146 to 151 are built, ruling 146's list clause
+with 148; ruling 145 moves nothing, and rows hold it; the other five
+wait.
 
 | Question | Ruled | Who moves |
 |---|---|---|
 | #1228, a generator beneath its own place in one arm of a choice: `a: {t: {k: {}}} & (pack($.a.t, {x: 1}) \| {z: 1})` | the document is refused, as a cycle in any arm is | the definition |
 | #1229, a `match` or an `apply` over its own whole place: `a: {t: 1} & match($.a, {t: 1}, {y: 2})` | a cycle, as `pack` over its whole place is | the definition |
 | #1230, a generator's source that holds a member reading beneath its place: `a: {t: {y: 1}} & pack({k: $.a.t}, {x: 1})` | a cycle, as ruling 134 has a source beneath the place | the definition and both engines |
-| #1207, a path cycle that one result of a `match` the data decides closes | the schema's error, whatever the data | both engines |
+| #1207, a path cycle that one result of a `match` the data decides closes | the schema's error, whatever the data | both engines: built, as `resultCycle`, which searches the settled tree for a path cycle as the static check does, with each `match` that still waits standing for its results, placed where it stands, with the rows from `wc0` on of `def-path.tsv` |
 | #1232, how the cycle checks read a `match` the schema settles | by the result it takes; a `keyed` in a generator's source stays as both engines read it | both engines |
 | #1233, a generator in a named `emit` table whose source reads the node | valid, as the same table written inline is | the definition, and both engines for a path into the node |
 | #1205, a path below a spread's template at the place of a `match` the data decides | as it is: `incomplete`, and `invalid` once the data takes a result | none: kept, with rows `ux129` to `ux134` of `def-path.tsv` for the two shapes no row held |

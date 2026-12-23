@@ -8968,7 +8968,7 @@ member yet. A `match` whose scrutinee has a value reads the same way:
 ```lean
 def selectRead (ds : Decls) (here : Option (List Step)) (x : Data) (s : Val)
     (arms : List (Val × Val)) (d : Option Val) : Val :=
-  if here.isNone && keyPairs arms then .select s arms d
+  if here.isNone && keyPairs arms || pendingItems ds (arms.map (·.1)) then .select s arms d
   else if callPats arms then
     if illPats arms || !stallsItems (arms.map (·.1)) then .select s arms d
     else Val.waiting.rideMoves s.moves
@@ -9009,7 +9009,9 @@ The first arm alone would answer `"yes"`. The second pattern still
 waits, so neither engine selects. A pattern that holds a call the
 reading couldn't make keeps the `match` as written, so
 `match(1, add(integer, 1), "yes", "no")` is an error, as both engines
-answer. Rows `wt0` on of
+answer. A path in a pattern keeps it as written too, until a later round
+has read that path (`pendingItems`), so beside `q: 1`,
+`match(1, $.q, 4, 1)` takes 4 and not its default. Rows `wt0` on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
 to these readings, and the two rows that held the old one have left the
 ledger. `contains`, `rest` and `len` over such a call wait the same

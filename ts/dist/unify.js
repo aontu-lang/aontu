@@ -16,6 +16,7 @@ const err_1 = require("./err");
 const RelateFuncVal_1 = require("./val/RelateFuncVal");
 const PrefVal_1 = require("./val/PrefVal");
 const MatchFuncVal_1 = require("./val/MatchFuncVal");
+const cycle_1 = require("./cycle");
 const keyorder_1 = require("./keyorder");
 const PathVal_1 = require("./val/PathVal");
 const ConjunctVal_1 = require("./val/ConjunctVal");
@@ -672,6 +673,7 @@ class Unify {
             const untaken = uctx.untaken;
             if (type_1.DONE !== res.dc) {
                 (0, MatchFuncVal_1.heldToMatch)(uctx, res);
+                (0, cycle_1.resultCycle)(uctx, res);
             }
             for (const k of [...untaken.keys()].sort(keyorder_1.cmpCodePoint)) {
                 const u = untaken.get(k);

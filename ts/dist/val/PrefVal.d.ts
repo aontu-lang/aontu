@@ -2,6 +2,7 @@ import type { Val, ValSpec } from '../type';
 import { AontuContext } from '../ctx';
 import { FeatureVal } from './FeatureVal';
 declare function prefInnerPeg(v: Val): Val;
+declare function landsElsewhere(n: any, i: number): boolean;
 declare function strictRefs(v: Val, found: (ref: any, at: any[]) => void, base?: [number, any[]], top?: boolean, tmpl?: boolean, waits?: (match: any, tmpl?: boolean) => void): void;
 declare function strayIn(v: Val, path: any[]): any;
 declare function strictStray(v: Val, path: any[]): [any, any[]] | undefined;
@@ -34,4 +35,4 @@ declare class PrefVal extends FeatureVal {
     gen(ctx?: AontuContext): any;
 }
 declare function prefText(v: any, text: (peg: Val) => string, lent?: boolean): string;
-export { PrefVal, prefInnerPeg, prefText, strayIn, strictRefs, strictStray, namesNothing, awaitedAt, placed, };
+export { PrefVal, prefInnerPeg, prefText, strayIn, strictRefs, strictStray, landsElsewhere, namesNothing, awaitedAt, placed, };
