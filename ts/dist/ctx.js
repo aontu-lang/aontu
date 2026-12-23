@@ -10,6 +10,8 @@ class AontuContext {
     constructor(cfg) {
         this.cc = -1;
         this.settle = false;
+        // A settling pass changed nothing: what still waits, waits for nothing.
+        this.still = false;
         this.vars = {};
         this.probe = false;
         this.root = cfg.root;

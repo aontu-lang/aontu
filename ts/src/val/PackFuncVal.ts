@@ -89,14 +89,16 @@ function readKey(ctx: AontuContext, k: Val, member: Val, key: string): Val {
   let out: any = fillPlace(inst, member, kctx)
   let last = ''
   kctx.settle = false
+  kctx.still = false
   for (let cc = 0; DONE !== out.dc && cc < kctx.budget.passes; cc++) {
     kctx.seen = {}
     kctx.cc = cc
     out = unite(kctx, out, top(), 'pack')
     const now = out.canon
-    if (kctx.settle && now === last) {
+    if (kctx.still && now === last) {
       break
     }
+    kctx.still = kctx.settle && now === last
     kctx.settle = now === last
     last = now
   }

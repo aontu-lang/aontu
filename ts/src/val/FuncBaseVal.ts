@@ -76,11 +76,8 @@ function sameMembers(a: any, b: any, ctx: AontuContext, admit: boolean = false):
 function trialUnify(ctx: AontuContext, a: Val, b: Val, whole?: boolean): Val | undefined {
   const savedErr = ctx.err
   const savedTrial = ctx._trialMode
-  // Restored by DELETION where they were inherited, for the reason
-  // DisjunctVal.unify's own sandbox gives at length: contexts are
-  // Object.create(parent) and cached per (parent, key), so writing
-  // these back leaves own properties that shadow the ancestor and make
-  // a later trial invisible to the value running inside it.
+  // Restored by deletion where they were inherited: contexts are cached per (parent, key), and a property
+  // written back would shadow the ancestor's, a later trial's among them.
   const ownErr = Object.prototype.hasOwnProperty.call(ctx, 'err')
   const ownTrial = Object.prototype.hasOwnProperty.call(ctx, '_trialMode')
   const trialErr: any[] = []
@@ -198,12 +195,14 @@ class FuncBaseVal extends FeatureVal {
   }
 
 
-  driveStagedArgs(ctx: AontuContext, count: number): boolean {
+  // Where `seen`, a path's copy shows its hidden members, as a copy anywhere else does.
+  driveStagedArgs(ctx: AontuContext, count: number, seen = false): boolean {
     const TOP = top()
     let alldone = true
 
     const actx: AontuContext = feeding(ctx, this.path)
     ; (actx as any).argsnap = true
+    ; (actx as any).argseen = seen
     this.written ??= [...this.peg]
 
     for (let i = 0; i < count && i < this.peg.length; i++) {
@@ -316,8 +315,8 @@ class FuncBaseVal extends FeatureVal {
       else {
 
         let newpeg: Val[] = []
-        let newtype = this.mark.type
-        let newhide = this.mark.hide
+        // A mark on an argument stays there: a call marked before it's made would be left unmade.
+        const mark = { type: this.mark.type, hide: this.mark.hide }
 
         let pegprep = this.prepare(ctx, this.peg)
 
@@ -336,8 +335,6 @@ class FuncBaseVal extends FeatureVal {
               newarg = withDepth(ctx, arg, TOP, () => arg.unify(TOP, argctx))
               // The argument's riders ride its value, as a meet's do.
               newarg = newarg.isNil ? newarg : rideOn(argctx, newarg, arg, undefined)
-              newtype = newtype || newarg.mark.type
-              newhide = newhide || newarg.mark.hide
             }
             pegdone &&= this.argReady(newarg)
             newpeg.push(newarg)
@@ -350,10 +347,8 @@ class FuncBaseVal extends FeatureVal {
 
         if ((pegdone || (through && wrapSettled(newpeg))) &&
           (undefined !== gone || !this.deferResolve(ctx, newpeg))) {
-          // THE SIGNATURE GATE (sketch/SIGNATURES.0.md): the
-          // driven arguments against the declared signature, before
-          // the builtin's own logic sees them. See siggate.ts for
-          // what the gate owns and what stays with the builtins.
+          // The signature gate (sketch/SIGNATURES.0.md): the driven arguments against the declared
+          // signature, before the builtin's own logic sees them.
           if (through) {
             newpeg = [openWrap(ctx, newpeg[0]), ...newpeg.slice(1)]
           }
@@ -388,7 +383,7 @@ class FuncBaseVal extends FeatureVal {
 
           if (null !== pegprep || this.folds) {
             out = rereadCall(ctx, out, newpeg, peer, () => {
-              const again: any = this.make(ctx, { peg: newpeg, mark: { type: newtype, hide: newhide } })
+              const again: any = this.make(ctx, { peg: newpeg, mark })
               again.path = this.path
               again.copyMade = this.copyMade
               return again
@@ -399,7 +394,7 @@ class FuncBaseVal extends FeatureVal {
         }
         else if (peer.isTop) {
           this.notdone()
-          out = this.make(ctx, { peg: newpeg, mark: { type: newtype, hide: newhide } })
+          out = this.make(ctx, { peg: newpeg, mark })
 
           ;(out as any).copyMade = this.copyMade
           out.site.row = this.site.row
@@ -418,9 +413,7 @@ class FuncBaseVal extends FeatureVal {
         }
         else {
           this.notdone()
-          out = new ConjunctVal({
-            peg: [this, peer], mark: { type: newtype, hide: newhide }
-          }, ctx)
+          out = new ConjunctVal({ peg: [this, peer], mark }, ctx)
 
           out.site.row = this.site.row
           out.site.col = this.site.col

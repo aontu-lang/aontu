@@ -649,13 +649,18 @@ func dropMarkedElements(v Val) {
 }
 
 func dropMarked(l *ListVal) {
+	l.peg = standing(l)
+}
+
+// standing is the elements of a list that no mark hides.
+func standing(l *ListVal) []Val {
 	kept := make([]Val, 0, len(l.peg))
 	for _, e := range l.peg {
 		if !markedElement(l, e) {
 			kept = append(kept, e)
 		}
 	}
-	l.peg = kept
+	return kept
 }
 
 func markedElement(l *ListVal, e Val) bool {
@@ -883,7 +888,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	if rv.hideFound {
 		node.setMarkHide(true)
 	}
-	lifted := !ctx.argsnap || node.markedType() || node.markedHide()
+	lifted := !ctx.argsnap || ctx.argseen || node.markedType() || node.markedHide()
 	typed := node.markedType()
 	var out Val
 	staged := holdsStaged(node)

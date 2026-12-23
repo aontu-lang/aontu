@@ -10,11 +10,14 @@ exports.towardMember = towardMember;
 exports.armAdmits = armAdmits;
 exports.sealedMiss = sealedMiss;
 exports.ownJson = ownJson;
+exports.unmarkedTrial = unmarkedTrial;
 exports.admitsSettled = admitsSettled;
 const type_1 = require("../type");
 const unify_1 = require("../unify");
+const utility_1 = require("../utility");
 const BagVal_1 = require("./BagVal");
 const genwrite_1 = require("./genwrite");
+const SealVal_1 = require("./SealVal");
 const top_1 = require("./top");
 function isObject(v) {
     return null != v && 'object' === typeof v && !Array.isArray(v);
@@ -117,8 +120,9 @@ function armAdmits(arm, ctx, own) {
 // A list literal in a pattern is sealed to its own length.
 function sealedMiss(pattern, own) {
     if (true === pattern?.isList && null == pattern.spread?.cj && Array.isArray(own)) {
-        return own.length !== pattern.peg.length ||
-            pattern.peg.some((p, i) => sealedMiss(p, own[i]));
+        const elements = pattern.peg.filter((p) => !(0, SealVal_1.markedElement)(pattern, p));
+        return own.length !== elements.length ||
+            elements.some((p, i) => sealedMiss(p, own[i]));
     }
     if (true === pattern?.isMap && isObject(own)) {
         return Object.keys(pattern.peg).some((k) => hasOwn(own, k) && sealedMiss(pattern.peg[k], own[k]));
@@ -130,16 +134,52 @@ function ownJson(value, ctx) {
     const own = (0, genwrite_1.genPlain)(value.clone(gctx), gctx);
     return 0 < gctx.err.length ? undefined : own;
 }
+const WRAPS = ['meta', 'deprecate', 'ident', 'close', 'open'];
+// A schema tried against a value is asked for whole, so a mark on it hides none of it: a `filter`'s condition
+// loses its own marks, and any other trial (`all`) those of its members too, a marked element being none.
+function unmarkedTrial(v, ctx, all) {
+    while (1 === v.peg?.length && (true === v.isTypeFunc || true === v.isHideFunc)) {
+        v = v.peg[0];
+    }
+    const { type, hide } = v.mark;
+    if (true === type || true === hide) {
+        (0, utility_1.walkPrefs)(v, (_k, held) => {
+            held.mark.type = held.mark.type && !type;
+            held.mark.hide = held.mark.hide && !hide;
+            return held;
+        });
+    }
+    if (all && true === v.isList) {
+        v.peg = v.peg.filter((e) => !(0, SealVal_1.markedElement)(v, e));
+    }
+    if (all && true === v.isPref) {
+        v.peg = unmarkedTrial(v.peg, ctx, all);
+    }
+    else if (true === v.isConjunct || (all && (true === v.isDisjunct || true === v.isMap || true === v.isList))) {
+        for (const key of Object.keys(v.peg)) {
+            v.peg[key] = unmarkedTrial(v.peg[key], ctx, all);
+        }
+    }
+    else if (true === v.isFunc && 0 < v.peg.length && WRAPS.includes(v.funcname())) {
+        v.peg[0] = unmarkedTrial(v.peg[0], ctx, all);
+    }
+    if (all && null != v.spread?.cj) {
+        v.spread.cj = unmarkedTrial(v.spread.cj.clone(ctx, { dup: true }), ctx, all);
+    }
+    return v;
+}
 // The meet run to a fixpoint as the document is, the calls that wait for
 // a settled tree, `match` among them, resolving once a pass changes nothing.
 function trialMeet(tctx, trial, value) {
     tctx.settle = false;
+    tctx.still = false;
     tctx.seen = {};
     tctx.cc = 0;
-    let met = (0, unify_1.unite)(tctx, trial.clone(tctx), value.clone(tctx), 'nof');
+    let met = (0, unify_1.unite)(tctx, trial, value.clone(tctx), 'nof');
     let last = '';
     for (let cc = 1; cc < tctx.budget.passes && type_1.DONE !== met.dc; cc++) {
         const now = met.canon;
+        tctx.still = tctx.settle && now === last;
         tctx.settle = now === last;
         last = now;
         tctx.seen = {};
@@ -150,13 +190,14 @@ function trialMeet(tctx, trial, value) {
 }
 // The trial inside the engine: `trial` admits the settled `value`, whose
 // JSON is `own`, at `path`. One verdict per position, trial and value in
-// an evaluation, and undefined once the trial budget is spent.
-function admitsSettled(ctx, trial, value, own, path) {
+// an evaluation, and undefined once the trial budget is spent. A trial
+// that is `marked` keeps the marks it has.
+function admitsSettled(ctx, trial, value, own, path, marked = false) {
     if (true === trial.isNil) {
         return false;
     }
     const trials = ctx._trials;
-    const key = JSON.stringify([path, trial.canon, value.canon]);
+    const key = JSON.stringify([path, trial.canon, value.canon, marked]);
     const known = trials.memo.get(key);
     if (undefined !== known) {
         return known;
@@ -165,14 +206,15 @@ function admitsSettled(ctx, trial, value, own, path) {
         return undefined;
     }
     trials.n++;
-    const verdict = trialVerdict(ctx, trial, value, own);
+    const verdict = trialVerdict(ctx, trial, value, own, marked);
     trials.memo.set(key, verdict);
     return verdict;
 }
-function trialVerdict(ctx, trial, value, own) {
+function trialVerdict(ctx, trial, value, own, marked) {
     const tctx = ctx.clone({ err: [], collect: true });
     tctx.untaken = undefined;
-    const met = trialMeet(tctx, trial, value);
+    const met = trialMeet(tctx, marked ? trial.clone(tctx) :
+        unmarkedTrial(trial.clone(tctx, { dup: true }), tctx, true), value);
     if (true === met.isNil || 0 < tctx.err.length) {
         return false;
     }

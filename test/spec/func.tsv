@@ -379,3 +379,20 @@ case-range-pref-path-text	errc	a:lower(*path("a.b"),0,1)	invalid-arg
 case-range-huge-index	errc	a:upper("foo",0d99999999999999999999,1)	invalid-arg
 case-range-bigint-index-past-the-largest	errc	a:upper("foo",0d9223372036854775808)	invalid-arg
 case-range-bigint-index-below-the-smallest	errc	a:upper("foo",-0d9223372036854775809)	invalid-arg
+
+# move() moves away what a path names, a rider, a mark or a seal around
+# the path read through, and nothing a call or a container in it reads.
+move-through-a-close	gens	y: {a: 1}\nx: move(close($.y))	{"x":{"a":1}}
+move-through-an-open	gens	y: 1\nx: move(open($.y))	{"x":1}
+move-through-a-hide	gens	y: 1\nx: move(hide($.y))	{"x":1}
+move-through-a-record	gens	y: 1\nx: move(meta($.y, {a: 1}))	{"x":1}
+move-through-a-close-to-a-member	gens	y: {a: 1}\nx: move(close($.y.a))	{"x":1,"y":{}}
+move-of-a-copy-leaves-its-source	gens	y: 1\nx: move(copy($.y))	{"x":1,"y":1}
+move-of-a-call-leaves-what-it-reads	gens	y: "b"\nx: move(upper($.y))	{"x":"B","y":"b"}
+move-of-a-sum-leaves-what-it-reads	gens	y: [1]\nx: move(sum($.y))	{"x":1,"y":[1]}
+move-of-an-each-leaves-what-it-reads	gens	y: 1\nx: move(each([$.y], _))	{"x":[1],"y":1}
+move-of-an-operator-leaves-what-it-reads	gens	y: 1\nx: move($.y + 1)	{"x":2,"y":1}
+move-of-a-maybe-leaves-its-source	gens	y: 1\nx: move(maybe($.y))	{"x":1,"y":1}
+move-of-a-sealed-map	gens	x: move(close({a: 1}))	{"x":{"a":1}}
+move-of-a-sealed-map-holding-a-path	gens	y: {a: 1}\nx: move(close({b: $.y}))	{"x":{"b":{"a":1}},"y":{"a":1}}
+move-of-a-sealed-choice	gens	x: move(close((*1 | 3)))	{"x":3}

@@ -7,6 +7,7 @@ const MapVal_1 = require("./MapVal");
 const BagVal_1 = require("./BagVal");
 const ListVal_1 = require("./ListVal");
 const FuncBaseVal_1 = require("./FuncBaseVal");
+const MatchFuncVal_1 = require("./MatchFuncVal");
 const admission_1 = require("./admission");
 const subsume_1 = require("../subsume");
 const PrefVal_1 = require("./PrefVal");
@@ -55,17 +56,18 @@ class FilterFuncVal extends FuncBaseVal_1.FuncBaseVal {
         const data = args[0];
         const cond = args[1];
         const keeps = (child, kctx) => {
-            const inst = cond.clone(kctx, { dup: true });
+            const inst = (0, admission_1.unmarkedTrial)(cond.clone(kctx, { dup: true }), kctx, false);
             (0, Val_1.repathInstance)(inst, inst.path);
             const test = (0, PlaceVal_1.fillPlace)(inst, child, kctx);
-            // Each value the child admits must be admitted: a disjunction is read arm by arm (ruling 51).
+            // Each value the child admits must be admitted: a disjunction is read arm by arm (ruling 51), and one a
+            // member holds by the meet, which has to leave it as it is.
             const arms = (true === child.isDisjunct ? child.peg : [child]).map(PrefVal_1.prefInnerPeg);
             const owns = arms.map((arm) => (0, admission_1.ownJson)(arm, kctx));
             const declares = 0 < (test.aliasKeys ?? []).length;
-            if (!declares && owns.every((own) => undefined !== own)) {
+            if (!declares && !arms.some(MatchFuncVal_1.defaulted) && owns.every((own) => undefined !== own)) {
                 // A list is its own length however it reaches the condition (ruling 114).
                 const read = (0, FuncBaseVal_1.trialUnify)(kctx, test.clone(kctx), (0, top_1.top)()) ?? test;
-                const verdicts = arms.map((arm, i) => !(0, admission_1.sealedMiss)(read, owns[i]) && (0, admission_1.admitsSettled)(kctx, test, arm, owns[i], kctx.path));
+                const verdicts = arms.map((arm, i) => !(0, admission_1.sealedMiss)(read, owns[i]) && (0, admission_1.admitsSettled)(kctx, test, arm, owns[i], kctx.path, true));
                 // A default alone also stands for its parent type, which the condition must admit whole.
                 const parent = true === child.isPref && verdicts.every((v) => true === v) ?
                     (0, subsume_1.subsumeNode)({ profile: 'values', findings: [], generalUrl: '', specificUrl: '', pairs: (0, subsume_1.newPairs)() }, [], test, child.superpeg) : 'yes';

@@ -806,7 +806,7 @@ class RefVal extends FeatureVal {
           }
 
 
-          const lifted = true !== (ctx as any).argsnap
+          const lifted = true !== (ctx as any).argsnap || true === (ctx as any).argseen
             || true === out.mark.type || true === out.mark.hide
           const typed = true === out.mark.type
 

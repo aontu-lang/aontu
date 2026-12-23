@@ -529,8 +529,6 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 	var out Val = f
 	pegdone := true
 	newpeg := make([]Val, 0, len(f.peg))
-	newtype := f.mtype
-	newhide := f.mhide
 	driven := !(f.name == "move" || f.name == "copy" || f.name == "maybe" || generatorFuncs[f.name])
 	pathWaits := false
 	if !driven {
@@ -541,18 +539,13 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 			if arg.Dc() != DONE {
 				ctx.slot = base
 				if 0 == i && foldFuncs[f.name] {
-					saved := ctx.argsnap
-					ctx.argsnap = true
+					saved, seen := ctx.argsnap, ctx.argseen
+					ctx.argsnap, ctx.argseen = true, false
 					na = unite(ctx, arg, top())
-					ctx.argsnap = saved
+					ctx.argsnap, ctx.argseen = saved, seen
 				} else {
 					na = unite(ctx, arg, top())
 				}
-				// Marks surfacing on resolved args infect the rebuilt
-				// pending func (the newtype/newhide accumulation in TS
-				// FuncBaseVal.unify).
-				newtype = newtype || na.markedType()
-				newhide = newhide || na.markedHide()
 			}
 			if na.Dc() != DONE && !("relate" == f.name && landsOnly(na)) {
 				pegdone = false
@@ -648,7 +641,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 			if driven {
 				out = rereadCall(out, newpeg, peer, func() Val {
 					nf := newFunc(f.name, newpeg)
-					nf.declared, nf.keyed, nf.mtype, nf.mhide = f.declared, f.keyed, newtype, newhide
+					nf.declared, nf.keyed, nf.mtype, nf.mhide = f.declared, f.keyed, f.mtype, f.mhide
 					nf.arrives, nf.copyMade = f.arrives, f.copyMade
 					nf.path, nf.site = cp(f.path), f.site
 					return nf
@@ -664,8 +657,8 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		nf.site.sp, nf.site.spu, nf.site.url = f.site.sp, f.site.spu, f.site.url
 		nf.site.src = f.site.src
 		nf.spr = f.spr
-		nf.mtype = newtype
-		nf.mhide = newhide
+		// A mark on an argument stays there: a call marked before it's made would be left unmade.
+		nf.mtype, nf.mhide = f.mtype, f.mhide
 		out = nf
 	} else if peer.Nil() {
 		f.notdone()
@@ -1036,14 +1029,19 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 		if len(args) == 0 {
 			return makeNilErr(ctx, "arg", f, nil)
 		}
-		src := clonePath(args[0], cp(base))
-		if rv, ok := src.(*RefVal); ok {
+		// What is moved away is the value a path names, a rider, a mark or a seal around the path read through.
+		src := instanceClone(args[0], cp(base))
+		named := src
+		for {
+			w, ok := named.(*FuncVal)
+			if !ok || !wrapperFuncs[w.name] || 0 == len(w.peg) {
+				break
+			}
+			named = w.peg[0]
+		}
+		if rv, ok := named.(*RefVal); ok {
 			rv.hideFound = true
 		}
-		// Hide the raw argument in place (the walk(orig, mark.hide) in
-		// TS MoveFuncVal.resolve): for a literal argument the arg IS
-		// the source being moved away.
-		setMarks(args[0], false, true)
 		nf := newFunc("pref", []Val{src})
 		nf.path = cp(base)
 		nf.site.sp = f.site.sp

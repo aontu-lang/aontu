@@ -449,6 +449,18 @@ describe('mod', () => {
     Assert.deepEqual(
       a0.generate('x: @"' + srcPath(w.main) + '"'),
       { x: { svc: { name: 'auth', port: 8080 } } })
+
+    // A lock entry that is no object pins nothing, and a declaration that is hollow or in no file declares nothing.
+    const refused = (why: RegExp) =>
+      Assert.throws(() => a0.generate('x: @"' + srcPath(w.main) + '"'), why)
+    Fs.writeFileSync(Path.join(w.dir, 'aontu_meta', 'pkg-lock.aontu'), '{"lock":{"alias:legacy":1}}\n')
+    refused(/module not fetched/)
+    Fs.writeFileSync(Path.join(w.dir, 'pkg.aontu'), 'dep: {"alias:legacy": 1}\n')
+    refused(/alias not declared: alias:legacy/)
+    Fs.writeFileSync(Path.join(w.dir, 'pkg.aontu'), 'dep: 1\n')
+    refused(/alias not declared: alias:legacy/)
+    Fs.rmSync(Path.join(w.dir, 'pkg.aontu'))
+    refused(/alias not declared: alias:legacy/)
   })
 
 })

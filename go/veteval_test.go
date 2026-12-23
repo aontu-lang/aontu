@@ -223,3 +223,34 @@ func TestVetEqualsEval(t *testing.T) {
 			skipped, len(rows))
 	}
 }
+
+// Twin: ts/test/veteval.test.ts a-mark-hides-nothing-from-an-admission.
+func TestAMarkHidesNothingFromAnAdmission(t *testing.T) {
+	for _, c := range []struct {
+		trial, value string
+		admitted     bool
+	}{
+		{"type({a: integer})", "{a: 1}", true},
+		{"type({a: integer})", "{a: \"s\"}", false},
+		{"hide(integer)", "1", true},
+		{"{a: type(1)}", "{a: 1}", true},
+		{"{a: hide(2)}", "{a: 1}", false},
+		{"{a: 1, b: type(integer)}", "{a: 1}", false},
+		{"{&: type(integer)}", "{a: \"s\"}", false},
+		{"*type({a: 1}) | string", "{a: 1}", true},
+		{"close(type({a: 1}) & {})", "{a: 1}", true},
+		{"[1, hide(2)]", "[1]", true},
+		{"type([&: integer])", "[1, 2]", true},
+		{"{a: integer}", "hide({a: 1})", true},
+		{"{a: 1, b: *2}", "hide({a: 1})", false},
+	} {
+		trial, terr := New().Parse(c.trial)
+		value, verr := New().Parse(c.value)
+		if nil != terr || nil != verr {
+			t.Fatalf("%s over %s: %v %v", c.trial, c.value, terr, verr)
+		}
+		if got := Admits(trial, value); c.admitted != got {
+			t.Errorf("%s over %s: %t, want %t", c.trial, c.value, got, c.admitted)
+		}
+	}
+}

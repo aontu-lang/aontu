@@ -698,6 +698,14 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 			for _, e := range elisionsIn(cv, k) {
 				ctx.adderr(e)
 			}
+		} else if !isTop(spreadCj) && sprOf(child) == spreadCj {
+			if child.Dc() == DONE {
+				cv = child
+			} else {
+				ctx.slot = kslot
+				cv = unite(ctx, child, top())
+			}
+			setSprOn(cv, spreadCj)
 		} else if !isTop(spreadCj) && (isAbsent(child) || undecided(child)) {
 			cv = child
 			if !isAbsent(child) {
@@ -708,14 +716,6 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 					done = false
 				}
 			}
-		} else if !isTop(spreadCj) && sprOf(child) == spreadCj {
-			if child.Dc() == DONE {
-				cv = child
-			} else {
-				ctx.slot = kslot
-				cv = unite(ctx, child, top())
-			}
-			setSprOn(cv, spreadCj)
 		} else {
 			sc := spreadCloneFor(spreadCj, kslot, ctx)
 			ctx.slot = kslot

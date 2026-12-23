@@ -30,15 +30,17 @@ type Ctx struct {
 	fixroot   Val
 	ownroot   Val
 	settle    bool
-	vars      map[string]Val // user-provided variables, resolved by $name
-	collect   bool
-	dropped   bool
-	probe     bool
-	snapmap   map[string]Val
-	untaken   map[string]untakenRef
-	trialRun  bool
-	checkArg  bool
-	slot      []string
+	// still: a settling pass changed nothing, so what still waits, waits for nothing.
+	still    bool
+	vars     map[string]Val // user-provided variables, resolved by $name
+	collect  bool
+	dropped  bool
+	probe    bool
+	snapmap  map[string]Val
+	untaken  map[string]untakenRef
+	trialRun bool
+	checkArg bool
+	slot     []string
 
 	toward *towardData
 
@@ -51,6 +53,7 @@ type Ctx struct {
 	wroteNull bool
 
 	argsnap bool
+	argseen bool
 	feeds   []string
 
 	budgetPasses int

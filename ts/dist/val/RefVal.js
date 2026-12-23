@@ -667,7 +667,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     if (this.mark._hide_found) {
                         out.mark.hide = true;
                     }
-                    const lifted = true !== ctx.argsnap
+                    const lifted = true !== ctx.argsnap || true === ctx.argseen
                         || true === out.mark.type || true === out.mark.hide;
                     const typed = true === out.mark.type;
                     const staged = out.holdsStaged;

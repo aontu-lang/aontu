@@ -52,6 +52,8 @@ class AontuContext {
   cc: number = -1
 
   settle: boolean = false
+  // A settling pass changed nothing: what still waits, waits for nothing.
+  still: boolean = false
   vars: Record<string, Val> = {}
   // The source of a value with no file, by its site's url: a binding's.
   texts?: Record<string, string>

@@ -252,4 +252,28 @@ describe('vet-equals-eval', () => {
       skipped + ' of ' + rows.length)
   })
 
+  // Twin: go/veteval_test.go TestAMarkHidesNothingFromAnAdmission.
+  test('a-mark-hides-nothing-from-an-admission', () => {
+    const cases: [string, string, boolean][] = [
+      ['type({a: integer})', '{a: 1}', true],
+      ['type({a: integer})', '{a: "s"}', false],
+      ['hide(integer)', '1', true],
+      ['{a: type(1)}', '{a: 1}', true],
+      ['{a: hide(2)}', '{a: 1}', false],
+      ['{a: 1, b: type(integer)}', '{a: 1}', false],
+      ['{&: type(integer)}', '{a: "s"}', false],
+      ['*type({a: 1}) | string', '{a: 1}', true],
+      ['close(type({a: 1}) & {})', '{a: 1}', true],
+      ['[1, hide(2)]', '[1]', true],
+      ['type([&: integer])', '[1, 2]', true],
+      ['{a: integer}', 'hide({a: 1})', true],
+      ['{a: 1, b: *2}', 'hide({a: 1})', false],
+    ]
+    for (const [trial, value, admitted] of cases) {
+      const aontu = new Aontu()
+      const read = (src: string): any => aontu.parse(src, {}, aontu.ctx({ collect: true }))
+      Assert.equal(admits(aontu, read(trial), read(value)), admitted, trial + ' over ' + value)
+    }
+  })
+
 })

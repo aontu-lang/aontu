@@ -618,17 +618,21 @@ class Unify {
                 let prevCanon = undefined;
                 let lastCanon = undefined;
                 let settle = false;
+                let still = false;
                 for (this.cc = 0; this.cc < maxcc && type_1.DONE !== res.dc; this.cc++) {
                     uctx.cc = this.cc;
                     uctx.seen = {};
                     uctx.settle = settle;
+                    uctx.still = still;
                     if (this.cc === maxcc - 1) {
                         prevCanon = lastCanon ?? res.canon;
                     }
                     res = unite(te ? uctx.clone({ explain: (0, utility_1.ec)(te, 'run') }) : uctx, res, (0, top_1.top)(), 'unify');
                     if (type_1.DONE !== res.dc) {
                         const nowCanon = res.canon;
-                        settle = undefined !== lastCanon && lastCanon === nowCanon;
+                        const same = undefined !== lastCanon && lastCanon === nowCanon;
+                        still = settle && same;
+                        settle = same;
                         lastCanon = nowCanon;
                     }
                     uctx = uctx.clone({ root: res });

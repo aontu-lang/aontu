@@ -307,7 +307,7 @@ class PrefVal extends FeatureVal_1.FeatureVal {
         const te = ctx.explain && (0, utility_1.explainOpen)(ctx, ctx.explain, 'Pref', this, peer);
         let out = this;
         let why = '';
-        if (!this.peg.done && !(true === ctx.settle && 0 < this.dc)) {
+        if (!this.peg.done && !(true === ctx.still && 0 < this.dc)) {
             const rctx = (te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'RES') }) : ctx)
                 .holdArm(this.path, prefInnerPeg(this));
             // A default its peers have met that dies once its paths read
@@ -317,9 +317,13 @@ class PrefVal extends FeatureVal_1.FeatureVal {
                 (0, utility_1.explainClose)(te, out);
                 return out;
             }
-            this.peg = (0, unify_1.unite)(rctx, this.peg, (0, top_1.top)(), 'pref/resolve');
-            this.rank = this.peg instanceof PrefVal ? 1 + this.peg.rank : 0;
-            this.resuper(ctx);
+            const read = (0, unify_1.unite)(rctx, this.peg, (0, top_1.top)(), 'pref/resolve');
+            // A default that reads as absent stays as written, since no value stands for it.
+            if (true !== read.isAbsent) {
+                this.peg = read;
+                this.rank = read instanceof PrefVal ? 1 + read.rank : 0;
+                this.resuper(ctx);
+            }
         }
         // `*nil` is `nil | super(nil)`: no arm holds a value, as in `nil | nil`.
         const inner = prefInnerPeg(this);
@@ -376,11 +380,11 @@ class PrefVal extends FeatureVal_1.FeatureVal {
                 // standing with nothing left to replace it, not a conflict.
                 const space = (0, FuncBaseVal_1.trialUnify)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'GATE') }) : ctx, this.superpeg.clone(ctx), peer);
                 const gate = undefined !== space ? space : this.superpeg;
-                out = (!met.done && true === ctx.settle ? this.stray(ctx, met) : undefined) ??
+                out = (!met.done && true === ctx.still ? this.stray(ctx, met) : undefined) ??
                     this.stand(met, gate, ctx);
                 why += 'stands';
                 (0, utility_1.explainClose)(te, out);
-                out.dc = met.done || true === ctx.settle ? type_1.DONE : this.dc + 1;
+                out.dc = met.done || true === ctx.still ? type_1.DONE : this.dc + 1;
                 return out;
             }
             // The override arm is trialled too: its failure is not the
@@ -402,10 +406,10 @@ class PrefVal extends FeatureVal_1.FeatureVal {
         // value still waits, as a reference may: until the settling pass.
         const waits = peer.isTop ? !this.peg.done :
             true === out.isPref && !prefInnerPeg(out).done;
-        if (waits && true === ctx.settle) {
+        if (waits && true === ctx.still) {
             out = this.stray(ctx, prefInnerPeg(peer.isTop ? this : out)) ?? out;
         }
-        out.dc = waits && true !== ctx.settle ? this.dc + 1 : type_1.DONE;
+        out.dc = waits && true !== ctx.still ? this.dc + 1 : type_1.DONE;
         ctx.explain && (0, utility_1.explainClose)(te, out);
         return out;
     }

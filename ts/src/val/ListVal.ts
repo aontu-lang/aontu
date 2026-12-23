@@ -202,19 +202,19 @@ class ListVal extends BagVal {
         propagateMarks(this, child)
 
         let oval: Val
-        if (!spread_cj.isTop && (child.isAbsent || undecided(child))) {
-          oval = child.isAbsent ? child :
-            unite(te ? keyctx.clone({ explain: ec(te, 'PEG:' + key) }) : keyctx,
-              child, TOP, 'list-own')
-          // Decided to be there: the template applies next pass.
-          done = done && oval.isAbsent
-        }
-        else if (!spread_cj.isTop
+        if (!spread_cj.isTop
           && (child as any)._spr === spreadId(spread_cj)) {
           oval = child.done ? child :
             unite(te ? keyctx.clone({ explain: ec(te, 'PEG:' + key) }) : keyctx,
               child, TOP, 'list-own')
           ; (oval as any)._spr = spreadId(spread_cj)
+        }
+        else if (!spread_cj.isTop && (child.isAbsent || undecided(child))) {
+          oval = child.isAbsent ? child :
+            unite(te ? keyctx.clone({ explain: ec(te, 'PEG:' + key) }) : keyctx,
+              child, TOP, 'list-own')
+          // Decided to be there: the template applies next pass.
+          done = done && oval.isAbsent
         }
         else if (!spread_cj.isTop && peer instanceof ListVal
           && (peer.peg[key] as any)?._spr === spreadId(spread_cj)) {

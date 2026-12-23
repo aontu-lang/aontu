@@ -178,3 +178,20 @@ copy-of-a-join-over-a-hidden-element	gens	x: copy({a: join([hide("a"), "b"], "-"
 copy-of-an-each-that-hides-what-it-makes	gens	x: copy({a: each([1, 2], hide(_))})	{"x":{"a":[]}}
 copy-of-a-match-that-makes-a-hidden-value	gens	x: copy({a: match(1, 1, hide(2), 3)})	{"x":{"a":2}}
 copy-of-a-literal-with-a-hidden-element	gens	x: copy({a: [hide(1), 2]})	{"x":{"a":[2]}}
+
+# A call keeps the mark its meet has, and is made all the same: the
+# answer carries the mark.
+marked-meet-with-a-filter	gens	d: {a: 1, b: "s"}\nx: hide({})\nx: open(filter($.d, integer))\ny: $.x	{"d":{"a":1,"b":"s"},"y":{"a":1}}
+marked-meet-with-an-each	gens	d: {a: 1, b: "s"}\nx: hide(list)\nx: open(each($.d, _))\ny: $.x	{"d":{"a":1,"b":"s"},"y":[1,"s"]}
+marked-meet-with-a-call-over-a-match	gens	d: {a: 1}\nx: hide(string) & upper(match($.d.a, 1, "k", "j"))\ny: $.x	{"d":{"a":1},"y":"K"}
+marked-meet-with-a-type-and-a-call	gens	q: {a: 1}\nx: type({b: 2})\nx: $.q\ny: $.x	{"q":{"a":1},"y":{"a":1,"b":2}}
+
+# A call that waits takes no mark from its arguments, nor from what it
+# meets.
+marked-argument-of-a-waiting-call	gens	x: open(hide([1]) & each([1], _))\ny: $.x	{"y":[1]}
+marked-argument-of-a-waiting-call-sealed	gens	x: close(hide([1]) & each([1], _))\ny: $.x	{"y":[1]}
+marked-argument-of-a-waiting-scalar-call	gens	x: upper(hide(string) & match(1, 1, "a", "b"))\ny: $.x	{"x":"A","y":"A"}
+marked-argument-of-a-waiting-hide	gens	x: hide(hide([{b: 2}]) & each([1], {a: _}))\ny: $.x	{"y":[{"a":1,"b":2}]}
+marked-argument-of-a-waiting-type	gens	x: type(hide([1]) & each([1], _))\ny: $.x	{"y":[1]}
+marked-argument-of-a-waiting-hide-over-a-match	gens	x: hide(hide({}) & match(1, 1, {a: 1}, 2))\ny: $.x.a	{"y":1}
+marked-meet-leaves-a-path-its-target	gens	x: hide(hide({}) & $.z)\ny: $.x\nz: match(1, 1, {a: 1}, 2)	{"y":{"a":1},"z":{"a":1}}

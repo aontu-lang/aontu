@@ -310,12 +310,6 @@ class DisjunctVal extends JunctionVal {
     // Only the defaults the rank rule picks fold: foldArms in spec/Aontu/Meet.lean.
     const lead = Math.min(...prefs.map((vI) => this.peg[vI].rank))
     const written = this.peg.slice()
-    const plain = (v: any) => {
-      while (true === v.isPref) {
-        v = v.peg
-      }
-      return v
-    }
     let first: number | undefined = undefined
     let at: number | undefined = undefined
     for (const vI of prefs) {
@@ -332,13 +326,13 @@ class DisjunctVal extends JunctionVal {
         }
         this.peg[at as number] = folded
         // The arms the fold stands for stay at rank 0, so the disjunction admits no wider.
-        this.peg[vI] = plain(written[vI])
+        this.peg[vI] = unranked(written[vI], ctx)
         first = at
       }
     }
 
     if (undefined !== first) {
-      this.peg.splice(first + 1, 0, plain(written[first]))
+      this.peg.splice(first + 1, 0, unranked(written[first], ctx))
     }
     this.peg = this.peg.filter((p: any) => null != p)
     this.prefsRanked = true
@@ -422,6 +416,14 @@ function flatArms(v: any): Val[] {
 }
 
 
+// The arm preferring nothing, however deep its disjunctions go: `Val.unranked` in spec/Aontu/Meet.lean.
+function unranked(v: Val, ctx: AontuContext): Val {
+  const arm: any = prefInnerPeg(v)
+  return true === arm.isDisjunct ?
+    arm.place(new DisjunctVal({ peg: arm.peg.map((a: Val) => unranked(a, ctx)) }, ctx)) : arm
+}
+
+
 function pends(v: any): boolean {
   return true !== v.done && (true === v.isRef || true === v.isFunc || true === v.isConjunct)
 }
@@ -444,7 +446,7 @@ function dedupArms(ctx: AontuContext, oval: Val[], ranked: boolean): void {
       const b: any = oval[kI]
       // Twin defaults leave the value at rank 0 beside the default, as the fold does.
       const plain = !ranked && true === a.isPref && true === b.isPref && a.rank === b.rank ?
-        prefInnerPeg(a) : TRIAL_NIL
+        unranked(a, ctx) : TRIAL_NIL
       if (b.same(a) && sameRec(b, a)) {
         oval[vI] = keepRiders(ctx, a, b)
         oval[kI] = plain

@@ -406,7 +406,7 @@ class PrefVal extends FeatureVal {
     let out: Val = this
     let why = ''
 
-    if (!this.peg.done && !(true === ctx.settle && 0 < this.dc)) {
+    if (!this.peg.done && !(true === ctx.still && 0 < this.dc)) {
       const rctx = (te ? ctx.clone({ explain: ec(te, 'RES') }) : ctx)
         .holdArm(this.path, prefInnerPeg(this))
       // A default its peers have met that dies once its paths read
@@ -416,9 +416,13 @@ class PrefVal extends FeatureVal {
         explainClose(te, out)
         return out
       }
-      this.peg = unite(rctx, this.peg, top(), 'pref/resolve')
-      this.rank = this.peg instanceof PrefVal ? 1 + this.peg.rank : 0
-      this.resuper(ctx)
+      const read: any = unite(rctx, this.peg, top(), 'pref/resolve')
+      // A default that reads as absent stays as written, since no value stands for it.
+      if (true !== read.isAbsent) {
+        this.peg = read
+        this.rank = read instanceof PrefVal ? 1 + read.rank : 0
+        this.resuper(ctx)
+      }
     }
 
     // `*nil` is `nil | super(nil)`: no arm holds a value, as in `nil | nil`.
@@ -490,12 +494,12 @@ class PrefVal extends FeatureVal {
           this.superpeg.clone(ctx), peer)
         const gate = undefined !== space ? space : this.superpeg
 
-        out = (!met.done && true === ctx.settle ? this.stray(ctx, met) : undefined) ??
+        out = (!met.done && true === ctx.still ? this.stray(ctx, met) : undefined) ??
           this.stand(met, gate, ctx)
 
         why += 'stands'
         explainClose(te, out)
-        out.dc = met.done || true === ctx.settle ? DONE : this.dc + 1
+        out.dc = met.done || true === ctx.still ? DONE : this.dc + 1
         return out
       }
 
@@ -522,10 +526,10 @@ class PrefVal extends FeatureVal {
     // value still waits, as a reference may: until the settling pass.
     const waits = peer.isTop ? !this.peg.done :
       true === (out as any).isPref && !prefInnerPeg(out).done
-    if (waits && true === ctx.settle) {
+    if (waits && true === ctx.still) {
       out = this.stray(ctx, prefInnerPeg(peer.isTop ? this : out)) ?? out
     }
-    out.dc = waits && true !== ctx.settle ? this.dc + 1 : DONE
+    out.dc = waits && true !== ctx.still ? this.dc + 1 : DONE
 
 
     ctx.explain && explainClose(te, out)

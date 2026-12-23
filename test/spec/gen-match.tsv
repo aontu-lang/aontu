@@ -143,3 +143,50 @@ match-result-path-stays-a-copy	gens	src: {w: 1, a: {v: ..w}}\nc: {w: 2, d: match
 
 # A key any JavaScript object has is a key like another.
 match-scrutinee-proto-key	gens	x: {a: 1, __proto__: 2}\ny: match($.x, {a: 1}, "some", "none")\nz: match($.x, close({a: 1}), "all", "more")	{"x":{"__proto__":2,"a":1},"y":"some","z":"more"}
+
+# A pattern asks for the scrutinee whole, so a type() or hide() mark on it
+# or on a member of it hides none of it; a marked list element is none.
+match-pattern-type	gens	x: match({a: 1, b: 2}, type({a: 1}), "all", "more")	{"x":"all"}
+match-pattern-hidden-kind	gens	x: match(1, hide(integer), "all", "more")	{"x":"all"}
+match-pattern-type-refuses	gens	x: match({a: 2}, type({a: 1}), "all", "more")	{"x":"more"}
+match-pattern-typed-member	gens	x: match({a: 1}, {a: type(1)}, "all", "more")	{"x":"all"}
+match-pattern-hidden-member-parts	gens	x: match({a: 1}, {a: hide(2)}, "all", "more")	{"x":"more"}
+match-pattern-typed-member-lacked	gens	x: match({a: 1}, {a: 1, b: type(integer)}, "all", "more")	{"x":"more"}
+match-pattern-typed-optional-member-parts	gens	x: match({a: 1, b: "s"}, {a: 1, b?: type(integer)}, "all", "more")	{"x":"more"}
+match-pattern-path-to-a-type	gens	x: match({a: 1}, $.T, "all", "more"), T: type({a: integer})	{"x":"all"}
+match-pattern-name-of-a-type	gens	x: match({a: 1, b: 2}, %T, "all", "more"), %T = type({a: integer})	{"x":"more"}
+match-pattern-type-in-a-choice	gens	x: match({a: 1}, type({a: 1}) | string, "all", "more")	{"x":"all"}
+match-pattern-default-of-a-type	gens	x: match({a: 1}, *type({a: 1}) | string, "all", "more")	{"x":"all"}
+match-pattern-type-in-a-template	gens	x: match({a: {b: 1}}, {&: type({b: integer})}, "all", "more")	{"x":"all"}
+match-pattern-typed-member-sealed	gens	x: match({a: 1, b: 2}, close({a: type(1)}), "all", "more")	{"x":"more"}
+match-pattern-type-in-a-meet	gens	x: match({a: 1}, close(type({a: 1}) & {}), "all", "more")	{"x":"all"}
+match-pattern-typed-member-under-a-record	gens	x: match({a: 1}, meta({a: type(1)}, {d: 1}), "all", "more")	{"x":"all"}
+match-pattern-marked-twice	gens	x: match({a: 1}, hide(type({a: hide(1)})), "all", "more")	{"x":"all"}
+match-pattern-marked-element	gens	x: match([1], [1, hide(2)], "all", "more")	{"x":"all"}
+match-pattern-marked-element-first	gens	x: match([1, 2], [hide(2), 1, 2], "all", "more")	{"x":"all"}
+match-pattern-marked-element-in-a-type	gens	x: match([1], type([1, hide(2)]), "all", "more")	{"x":"all"}
+match-pattern-marked-element-through-a-path	gens	x: match([1], $.T, "all", "more"), T: [1, hide(2)]	{"T":[1],"x":"all"}
+match-pattern-typed-waiting-member	gens	x: match({a: 1}, {a: match(1, 1, hide(1), 2)}, "all", "more")	{"x":"all"}
+
+# Nor does a mark on the scrutinee itself hide any of it.
+match-hidden-scrutinee-lacks-a-member	gens	x: match(hide({a: 1}), {a: integer, b: 2}, "all", "more")	{"x":"more"}
+match-hidden-scrutinee-has-the-members	gens	x: match(hide({a: 1, b: 2}), {a: integer, b: 2}, "all", "more")	{"x":"all"}
+match-hidden-list-scrutinee-is-longer	gens	x: match(hide([1]), [], "all", "more")	{"x":"more"}
+match-hidden-empty-scrutinee	gens	x: match(hide({}), {a: 1}, "all", "more")	{"x":"more"}
+match-hidden-scrutinee-pattern-adds-a-default	gens	x: match(hide({a: 1}), {a: 1, b: *2}, "all", "more")	{"x":"more"}
+match-typed-scrutinee-default-pattern	gens	x: match(type({a: 1}), *{a: 1}, "all", "more")	{"x":"all"}
+match-hidden-scrutinee-default-arm	gens	x: match(hide([1]), (*[1] | "b"), "all", "more")	{"x":"all"}
+match-hidden-scrutinee-default-arm-parts	gens	x: match(hide([1]), (*[2] | "b"), "all", "more")	{"x":"more"}
+match-hidden-scrutinee-through-a-path	gens	y: hide({a: 1})\nx: match($.y, {a: integer, b: 2}, "all", {a: 1}, "own", "more")	{"x":"own"}
+
+# A path or a name reads its target's hidden members, so a pattern asks
+# for those too; a scrutinee written where it stands has none.
+match-scrutinee-path-hidden-member	gens	y: {kind: hide("db"), port: 1}\nx: match($.y, {kind: "svc"}, "service", {kind: "db"}, "database", "other")	{"x":"database","y":{"port":1}}
+match-scrutinee-path-hidden-member-sealed-pattern	gens	y: {c: hide("b"), d: 1}\nx: match($.y, close({d: 1}), "all", "more")	{"x":"more","y":{"d":1}}
+match-scrutinee-written-hidden-member-sealed-pattern	gens	x: match({c: hide("b"), d: 1}, close({d: 1}), "all", "more")	{"x":"all"}
+match-scrutinee-name-hidden-member	gens	%Y = {c: hide("b"), d: 1}\nx: match(%Y, {c: "b", d: 1}, "all", "more")	{"x":"all"}
+match-scrutinee-path-hidden-member-below	gens	y: {c: {e: hide("b")}, d: 1}\nx: match($.y, {c: {e: "b"}, d: 1}, "all", "more")	{"x":"all","y":{"c":{},"d":1}}
+match-scrutinee-relative-path-hidden-member	gens	x: {a: {c: hide(2), d: 1}, b: match(.a, {c: 2}, "all", "more")}	{"x":{"a":{"d":1},"b":"all"}}
+match-scrutinee-path-hidden-element	gens	y: [hide(1), 2]\nx: match($.y, [1, 2], "all", "more")	{"x":"more","y":[2]}
+match-scrutinee-call-over-a-hidden-member	gens	y: {c: hide(2), d: 1}\nx: match(filter($.y, integer), close({d: 1}), "all", "more")	{"x":"all","y":{"d":1}}
+match-scrutinee-sum-over-a-hidden-member	gens	y: {c: hide(2), d: 1}\nx: match(sum($.y), 1, "all", "more")	{"x":"all","y":{"d":1}}

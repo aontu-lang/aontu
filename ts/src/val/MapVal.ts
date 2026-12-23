@@ -253,19 +253,19 @@ class MapVal extends BagVal {
         }
         // No `undefined !== child` here: propagateMarks above already
         // dereferenced it, so a missing child would have thrown there.
-        else if (!spread_cj.isTop && (child.isAbsent || undecided(child))) {
-          oval = child.isAbsent ? child :
-            unite(te ? keyctx.clone({ explain: ec(te, 'KEY:' + key) }) : keyctx,
-              child, TOP, 'map-own')
-          // Decided to be there: the template applies next pass.
-          done = done && oval.isAbsent
-        }
         else if (!spread_cj.isTop
           && (child as any)._spr === spreadId(spread_cj)) {
           oval = child.done ? child :
             unite(te ? keyctx.clone({ explain: ec(te, 'KEY:' + key) }) : keyctx,
               child, TOP, 'map-own')
           ; (oval as any)._spr = spreadId(spread_cj)
+        }
+        else if (!spread_cj.isTop && (child.isAbsent || undecided(child))) {
+          oval = child.isAbsent ? child :
+            unite(te ? keyctx.clone({ explain: ec(te, 'KEY:' + key) }) : keyctx,
+              child, TOP, 'map-own')
+          // Decided to be there: the template applies next pass.
+          done = done && oval.isAbsent
         }
         else {
           // No spread: the shared top, which nothing writes on.

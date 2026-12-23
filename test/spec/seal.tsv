@@ -267,3 +267,7 @@ copy-of-a-path-held-open	gens	y: open({b: 1})\nx: close({p: copy($.y)}) & {p: {c
 copy-of-a-path-held-open-before-its-source	gens	x: close({p: copy($.y)}) & {p: {c: 1}}\ny: open({b: 1})	{"x":{"p":{"b":1,"c":1}},"y":{"b":1}}
 copy-held-open-under-a-bare-close	gens	x: close() & {p: copy(open({b: 1}))} & {p: {c: 1}}	{"x":{"p":{"b":1,"c":1}}}
 copy-held-open-and-its-place-sealed	errc	x: close({p: copy({q: open({b: 1})})}) & {p: {r: 1}}	closed
+
+# copy() leaves out the seal a bare close() makes at its target's place.
+copy-of-a-path-beside-a-bare-close	gens	x: copy($.y) & {a: {c: 1, d: 1}}\ny: {a: close() & $.z}\nz: {c: 1}	{"x":{"a":{"c":1,"d":1}},"y":{"a":{"c":1}},"z":{"c":1}}
+copy-of-a-path-to-a-hidden-bare-close	gens	x: copy($.y) & {a: {c: 1}}\ny: hide({a: close()})	{"x":{"a":{"c":1}}}

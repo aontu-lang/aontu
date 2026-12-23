@@ -3,6 +3,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.KeyedFuncVal = exports.MatchFuncVal = void 0;
 exports.effectiveScrutinee = effectiveScrutinee;
+exports.defaulted = defaulted;
 exports.heldToMatch = heldToMatch;
 const err_1 = require("../err");
 const top_1 = require("./top");
@@ -105,7 +106,7 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
         const at = peer.isTop ? beside?.[0] : peer;
         const held = undefined === at ? ctx : ctx.holdArm(this.path, at, beside?.[1], true);
         const scrut = this.peg[0].done ? undefined : this.peg[0].clone(ctx, { dup: true });
-        let ready = this.driveStagedArgs(held, 1);
+        let ready = this.driveStagedArgs(held, 1, true);
         const open = ready && (!generates(this.peg[0]) || (!ctx.settle && defaulted(this.peg[0])));
         const last = this.peg.length - (this.hasDefault() ? 1 : 0);
         for (let i = 1; i < last; i += 2) {
@@ -154,7 +155,10 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return (0, PrefVal_1.placed)(args[taken], ctx);
     }
     resolve(ctx, args) {
-        const scrutinee = effectiveScrutinee(args[0]);
+        const read = effectiveScrutinee(args[0]);
+        // A pattern asks for the scrutinee whole, so a mark on it hides none of it.
+        const scrutinee = read.mark.type || read.mark.hide ?
+            (0, admission_1.unmarkedTrial)(read.clone(ctx, { dup: true }), ctx, false) : read;
         const dflt = this.hasDefault() ?
             args[args.length - 1] : undefined;
         const last = args.length - (undefined === dflt ? 0 : 1);
@@ -200,6 +204,6 @@ class KeyedFuncVal extends MatchFuncVal {
         const [, p, t, e] = this.peg;
         return 'keyed(' + p.canon + ',' + t.canon + (true === e.isTop ? '' : ',' + e.canon) + ')';
     }
-} /* node:coverage ignore next 8 */
+} /* node:coverage ignore next 9 */
 exports.KeyedFuncVal = KeyedFuncVal;
 //# sourceMappingURL=MatchFuncVal.js.map

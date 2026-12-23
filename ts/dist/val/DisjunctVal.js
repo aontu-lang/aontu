@@ -245,12 +245,6 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
         // Only the defaults the rank rule picks fold: foldArms in spec/Aontu/Meet.lean.
         const lead = Math.min(...prefs.map((vI) => this.peg[vI].rank));
         const written = this.peg.slice();
-        const plain = (v) => {
-            while (true === v.isPref) {
-                v = v.peg;
-            }
-            return v;
-        };
         let first = undefined;
         let at = undefined;
         for (const vI of prefs) {
@@ -267,12 +261,12 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
                 }
                 this.peg[at] = folded;
                 // The arms the fold stands for stay at rank 0, so the disjunction admits no wider.
-                this.peg[vI] = plain(written[vI]);
+                this.peg[vI] = unranked(written[vI], ctx);
                 first = at;
             }
         }
         if (undefined !== first) {
-            this.peg.splice(first + 1, 0, plain(written[first]));
+            this.peg.splice(first + 1, 0, unranked(written[first], ctx));
         }
         this.peg = this.peg.filter((p) => null != p);
         this.prefsRanked = true;
@@ -336,6 +330,12 @@ exports.DisjunctVal = DisjunctVal;
 function flatArms(v) {
     return true === v.isDisjunct ? v.peg.filter((m) => true !== m.parentType) : [v];
 }
+// The arm preferring nothing, however deep its disjunctions go: `Val.unranked` in spec/Aontu/Meet.lean.
+function unranked(v, ctx) {
+    const arm = (0, PrefVal_1.prefInnerPeg)(v);
+    return true === arm.isDisjunct ?
+        arm.place(new DisjunctVal({ peg: arm.peg.map((a) => unranked(a, ctx)) }, ctx)) : arm;
+}
 function pends(v) {
     return true !== v.done && (true === v.isRef || true === v.isFunc || true === v.isConjunct);
 }
@@ -354,7 +354,7 @@ function dedupArms(ctx, oval, ranked) {
             const b = oval[kI];
             // Twin defaults leave the value at rank 0 beside the default, as the fold does.
             const plain = !ranked && true === a.isPref && true === b.isPref && a.rank === b.rank ?
-                (0, PrefVal_1.prefInnerPeg)(a) : NilVal_1.TRIAL_NIL;
+                unranked(a, ctx) : NilVal_1.TRIAL_NIL;
             if (b.same(a) && (0, rider_1.sameRec)(b, a)) {
                 oval[vI] = keepRiders(ctx, a, b);
                 oval[kI] = plain;

@@ -11,7 +11,6 @@ declare class ConjunctVal extends JunctionVal {
     clash?: Val[];
     own: boolean;
     constructor(spec: ValSpec, ctx?: AontuContext);
-    append(peer: Val): ConjunctVal;
     unify(peer: Val, ctx: AontuContext): Val;
     private unheld;
     apart(peer: Val, ctx: AontuContext): Val | undefined;

@@ -17,7 +17,7 @@ import { prefInnerPeg, strictRefs, awaitedAt, placed } from './PrefVal'
 import { FuncBaseVal, feeding, trialUnify, sameMembers } from './FuncBaseVal'
 import { readsPlace } from './ConstraintVal'
 import { subsumeNode, newPairs } from '../subsume'
-import { admitsSettled, ownJson, sealedMiss } from './admission'
+import { admitsSettled, ownJson, sealedMiss, unmarkedTrial } from './admission'
 import { noteUntaken } from './Val'
 
 
@@ -141,7 +141,7 @@ class MatchFuncVal extends FuncBaseVal {
     const at = peer.isTop ? beside?.[0] : peer
     const held = undefined === at ? ctx : ctx.holdArm(this.path, at, beside?.[1], true)
     const scrut = this.peg[0].done ? undefined : this.peg[0].clone(ctx, { dup: true })
-    let ready = this.driveStagedArgs(held, 1)
+    let ready = this.driveStagedArgs(held, 1, true)
     const open = ready && (!generates(this.peg[0]) || (!ctx.settle && defaulted(this.peg[0])))
     const last = this.peg.length - (this.hasDefault() ? 1 : 0)
     for (let i = 1; i < last; i += 2) {
@@ -198,7 +198,10 @@ class MatchFuncVal extends FuncBaseVal {
 
 
   resolve(ctx: AontuContext, args: Val[]) {
-    const scrutinee: Val = effectiveScrutinee(args[0])
+    const read: Val = effectiveScrutinee(args[0])
+    // A pattern asks for the scrutinee whole, so a mark on it hides none of it.
+    const scrutinee: Val = read.mark.type || read.mark.hide ?
+      unmarkedTrial(read.clone(ctx, { dup: true }), ctx, false) : read
     const dflt: Val | undefined = this.hasDefault() ?
       args[args.length - 1] : undefined
     const last = args.length - (undefined === dflt ? 0 : 1)
@@ -254,12 +257,13 @@ class KeyedFuncVal extends MatchFuncVal {
     const [, p, t, e] = this.peg
     return 'keyed(' + p.canon + ',' + t.canon + (true === e.isTop ? '' : ',' + e.canon) + ')'
   }
-} /* node:coverage ignore next 8 */
+} /* node:coverage ignore next 9 */
 
 
 
 export {
   MatchFuncVal,
   KeyedFuncVal,
+  defaulted,
   heldToMatch,
 }

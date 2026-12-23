@@ -87,16 +87,17 @@ func readKey(ctx *Ctx, k, m Val, slot []string) Val {
 	if 0 == maxcc {
 		maxcc = 9
 	}
-	kctx.settle = false
+	kctx.settle, kctx.still = false, false
 	last := ""
 	for cc := 0; DONE != out.Dc() && cc < maxcc; cc++ {
 		kctx.cc = cc
 		kctx.slot = slot
 		out = unite(&kctx, out, top())
 		now := out.Canon()
-		if kctx.settle && now == last {
+		if kctx.still && now == last {
 			break
 		}
+		kctx.still = kctx.settle && now == last
 		kctx.settle = now == last
 		last = now
 	}
@@ -286,10 +287,11 @@ func filterFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 
 	keeps := func(child Val, slot []string) bool {
 		ctx.slot = slot
-		inst := instanceClone(cond, slot)
+		inst := unmarkedTrial(instanceClone(cond, slot), false)
 		setPaths(inst, slot)
 		test := fillPlace(inst, child)
-		// Each value the child admits must be admitted: a disjunction is read arm by arm (ruling 51).
+		// Each value the child admits must be admitted: a disjunction is read arm by arm (ruling 51), and one a
+		// member holds by the meet, which has to leave it as it is.
 		arms := []Val{child}
 		if d, ok := child.(*DisjunctVal); ok {
 			arms = d.peg
@@ -310,11 +312,11 @@ func filterFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 		for _, arm := range arms {
 			arm = prefInnerPeg(arm)
 			own, gens := ownJSON(arm, ctx, slot)
-			if !gens {
+			if !gens || defaulted(arm) {
 				decided = false
 				break
 			}
-			admits, ok := admitsSettled(ctx, test, arm, own, slot)
+			admits, ok := admitsAs(ctx, test, arm, own, slot, true)
 			if !ok {
 				decided = false
 				break
@@ -505,6 +507,10 @@ func heldToMatch(ctx *Ctx, res Val) {
 
 func matchFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 	scrutinee := effectiveScrutinee(args[0])
+	// A pattern asks for the scrutinee whole, so a mark on it hides none of it.
+	if scrutinee.markedType() || scrutinee.markedHide() {
+		scrutinee = unmarkedTrial(instanceClone(scrutinee, base), false)
+	}
 	last := len(args)
 	if matchHasDefault(args) {
 		last--
@@ -587,7 +593,7 @@ func stagedArgIdx(f *FuncVal) []int {
 }
 
 func stagedDrive(ctx *Ctx, f *FuncVal, base []string) bool {
-	return stagedDriveAt(ctx, f, base, stagedArgIdx(f))
+	return stagedDriveAt(ctx, f, base, stagedArgIdx(f), false)
 }
 
 // matchDrive: a path to the match's own place reads the peer held there, as
@@ -601,9 +607,9 @@ func matchDrive(ctx *Ctx, f *FuncVal, base []string, peer Val) bool {
 	}
 	drive := func(at []int, own bool) (ok bool) {
 		if !own || nil == peer || isTop(peer) {
-			return stagedDriveAt(ctx, f, base, at)
+			return stagedDriveAt(ctx, f, base, at, 0 == at[0])
 		}
-		ctx.holdArm(f.path, peer, beside.lit, true, func() Val { ok = stagedDriveAt(ctx, f, base, at); return nil })
+		ctx.holdArm(f.path, peer, beside.lit, true, func() Val { ok = stagedDriveAt(ctx, f, base, at, 0 == at[0]); return nil })
 		return ok
 	}
 	var scrut Val
@@ -691,12 +697,13 @@ func defaulted(v Val) bool {
 	return false
 }
 
-func stagedDriveAt(ctx *Ctx, f *FuncVal, base []string, idx []int) bool {
+// Where `seen`, a path's copy shows its hidden members, as a copy anywhere else does.
+func stagedDriveAt(ctx *Ctx, f *FuncVal, base []string, idx []int, seen bool) bool {
 	ready := true
-	saved, fed := ctx.argsnap, ctx.feeds
-	ctx.argsnap = true
+	saved, was, fed := ctx.argsnap, ctx.argseen, ctx.feeds
+	ctx.argsnap, ctx.argseen = true, seen
 	ctx.feeds = append(cp(fed), fmt.Sprintf("%q", base))
-	defer func() { ctx.argsnap, ctx.feeds = saved, fed }()
+	defer func() { ctx.argsnap, ctx.argseen, ctx.feeds = saved, was, fed }()
 	// Every index stagedArgIdx answers is derived from len(f.peg), and
 	// arity is checked at parse, so there is no bound to test here.
 	for _, i := range idx {

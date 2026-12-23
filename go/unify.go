@@ -646,13 +646,13 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 		sawPrev := false
 		lastCanon := ""
 		sawLast := false
-		settle := false
+		settle, still := false, false
 		for cc := 0; cc < maxcc && res.Dc() != DONE; cc++ {
 			ctx.root = res
 			ctx.depth = 0
 			ctx.cc = cc
 
-			ctx.settle = settle
+			ctx.settle, ctx.still = settle, still
 
 			if cc == maxcc-1 {
 				if sawLast {
@@ -667,7 +667,9 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 
 			if res.Dc() != DONE {
 				nowCanon := res.Canon()
-				settle = sawLast && lastCanon == nowCanon
+				same := sawLast && lastCanon == nowCanon
+				still = settle && same
+				settle = same
 				lastCanon = nowCanon
 				sawLast = true
 			}

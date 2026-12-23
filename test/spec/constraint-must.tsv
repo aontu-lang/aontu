@@ -116,3 +116,12 @@ must-message-default-refuses	errc	p: *"too small"\nx: 0 & must(min(1), $.p)	must
 must-message-default-is-the-message	err	p: *"too small"\nx: 0 & must(min(1), $.p)	too small
 must-message-choice	errc	p: *"m" | string\nx: 3 & must(min(1), $.p)	invalid-arg
 must-condition-default	gen	x: 3 & must(*min(1) | integer, "m")	{"x":3}
+
+# A type() or hide() mark on what a check tries hides none of it.
+must-condition-type	gens	x: {a: 1} & must(type({a: 1}), "m")	{"x":{"a":1}}
+must-condition-type-refuses	errc	x: {a: 1} & must(type({a: 2}), "m")	must
+must-condition-typed-member	gens	x: {a: 1} & must({a: type(1)}, "m")	{"x":{"a":1}}
+must-condition-typed-member-below	gens	x: {a: {b: 1, z: hide(2)}} & must({a: type({b: 1})}, "m")	{"x":{"a":{"b":1}}}
+must-condition-type-holding-a-path	gens	k: 1\nx: {a: 1} & must(type({a: $.k}), "m")	{"k":1,"x":{"a":1}}
+must-condition-marked-element	gens	x: [1] & must([1, hide(2)], "m")	{"x":[1]}
+must-condition-hidden-value	gens	x: hide({a: 1}) & must({a: 1, b: *2}, "m")	{}

@@ -410,12 +410,12 @@ func (d *DisjunctVal) rankPrefs(ctx *Ctx) Val {
 		}
 		d.peg[at] = folded
 		// The arms the fold stands for stay at rank 0, so the disjunction admits no wider.
-		d.peg[vI] = prefInnerPeg(written[vI])
+		d.peg[vI] = unranked(written[vI])
 		folds = true
 	}
 
 	if folds {
-		d.peg = append(d.peg[:at+1], append([]Val{prefInnerPeg(written[at])}, d.peg[at+1:]...)...)
+		d.peg = append(d.peg[:at+1], append([]Val{unranked(written[at])}, d.peg[at+1:]...)...)
 	}
 	kept := d.peg[:0]
 	for _, p := range d.peg {
@@ -432,6 +432,21 @@ func (d *DisjunctVal) rankPrefs(ctx *Ctx) Val {
 		}
 	}
 	return nil
+}
+
+// unranked is the arm preferring nothing, however deep its disjunctions go: `Val.unranked` in spec/Aontu/Meet.lean.
+func unranked(v Val) Val {
+	arm := prefInnerPeg(v)
+	d, ok := arm.(*DisjunctVal)
+	if !ok {
+		return arm
+	}
+	out := newDisjunct(make([]Val, len(d.peg)))
+	out.site = d.site
+	for i, a := range d.peg {
+		out.peg[i] = unranked(a)
+	}
+	return out
 }
 
 // genAlike reads the members plain first: values that differ stay apart,
@@ -483,7 +498,7 @@ func dedup(vals []Val, ranked bool) []Val {
 			vp, vok := v.(*PrefVal)
 			// Twin defaults leave the value at rank 0 beside the default, as the fold does.
 			if !ranked && eok && vok && ep.rank == vp.rank && valSame(prefInnerPeg(ep), prefInnerPeg(vp)) && sameRec(e, v) {
-				vals = append(vals[:vI+1], append([]Val{prefInnerPeg(ep)}, vals[vI+1:]...)...)
+				vals = append(vals[:vI+1], append([]Val{unranked(ep)}, vals[vI+1:]...)...)
 			}
 			if valSame(e, v) && sameRec(e, v) {
 				dup = true

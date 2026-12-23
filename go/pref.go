@@ -548,12 +548,12 @@ func (p *PrefVal) Unify(peer Val, ctx *Ctx) Val {
 	// the same undescended ctx).
 	slot := ctx.slot
 	// Resolve the preferred value (e.g. a function) before comparing.
-	if p.peg.Dc() != DONE && !(ctx.settle && 0 < p.Dc()) {
+	if p.peg.Dc() != DONE && !(ctx.still && 0 < p.Dc()) {
 		ctx.slot = slot
 		// A default its peers have met that dies once its paths read
 		// leaves the parent arm, as `x | super(x)` does.
 		dead := false
-		p.peg = ctx.holdArm(p.path, prefInnerPeg(p), nil, false, func() Val {
+		read := ctx.holdArm(p.path, prefInnerPeg(p), nil, false, func() Val {
 			if nil != p.narrowed && nil == trialUnify(ctx, clonePath(p.peg, cp(p.path)), top()) {
 				dead = true
 				return p.peg
@@ -563,11 +563,15 @@ func (p *PrefVal) Unify(peer Val, ctx *Ctx) Val {
 		if dead {
 			return unite(ctx, p.parentArm(ctx), top())
 		}
-		p.rank = 0
-		if inner, ok := p.peg.(*PrefVal); ok {
-			p.rank = 1 + inner.rank
+		// A default that reads as absent stays as written, since no value stands for it.
+		if !isAbsent(read) {
+			p.peg = read
+			p.rank = 0
+			if inner, ok := p.peg.(*PrefVal); ok {
+				p.rank = 1 + inner.rank
+			}
+			p.regate(ctx)
 		}
-		p.regate(ctx)
 	}
 
 	// `*nil` is `nil | super(nil)`: no arm holds a value, as in `nil | nil`.
@@ -652,7 +656,7 @@ func (p *PrefVal) Unify(peer Val, ctx *Ctx) Val {
 	// key()&string DONE, never re-driven) — but one whose own value still
 	// waits, as a reference does before its target stands: a later pass
 	// reads it, until the settling pass freezes it. Mirror that exactly.
-	if waits && !ctx.settle {
+	if waits && !ctx.still {
 		out.setDc(p.Dc() + 1)
 	} else {
 		if op, ok := out.(*PrefVal); ok && waits {

@@ -494,3 +494,29 @@ pref-query-canon-meet-outside	query	x: (*string) & len(3)	$.x	{"opts": {"view": 
 pref-canon-default-of-an-annotated-default	canon	x: *(*1.255 & gen({significant: 2}))	{"x":*(*1.255&gen({"significant":2}))}
 pref-hcanon-default-of-a-typed-default	hcanon	x: *type(*1)	{"x":*type(*1)}
 pref-hcanon-default-of-a-hidden-default	hcanon	x: *hide(*1)	{"x":*hide(*1)}
+
+# Two defaults of one rank whose arms are choices agree where the choices
+# settle on one value, and part where they don't.
+pref-twin-of-a-choice	gens	x: *(*1 | 2) | *(*1 | 2)	{"x":1}
+pref-twin-of-a-choice-met	gens	x: (*(*1 | 2) | *(*1 | 2)) & 2	{"x":2}
+pref-twin-of-a-choice-over-a-kind	gens	x: (*(*1 | integer) | *(*1 | integer)) & 5	{"x":5}
+pref-twin-of-a-choice-beside-a-scalar	gens	x: *1 | *(*true | 1)	{"x":1}
+pref-twin-of-a-choice-beside-a-scalar-first	gens	x: *(*true | 1) | *1	{"x":1}
+pref-twin-of-a-choice-met-at-another-arm	gens	x: (*(*1 | 2) | *2 | 3) & 3	{"x":3}
+pref-twin-of-a-plain-choice	gens	x: *(1 | 2) | *2	{"x":2}
+pref-twin-of-a-map-choice-met	gens	x: (*{a: 1} | *(*{a: 1} | {a: 2})) & {a: 2}	{"x":{"a":2}}
+
+# A default over a call that waits for the settled tree is what the call
+# makes, whether the call stands in it or behind a path.
+pref-over-a-sum	gens	x: *sum([1, 2]) | number	{"x":3}
+pref-over-an-each	gens	x: *each([1], _)	{"x":[1]}
+pref-over-a-pack	gens	x: *pack({a: 1}, _)	{"x":{"a":1}}
+pref-over-a-filter	gens	x: *filter([1, "a"], integer)	{"x":[1]}
+pref-over-a-match	gens	x: *match(1, 1, 2, 3) | integer	{"x":2}
+pref-over-a-join	gens	x: *join(["a", "b"], "")	{"x":"ab"}
+pref-over-a-path-to-a-sum	gens	y: sum([1, 2])\nx: *$.y | "b"	{"x":3,"y":3}
+pref-over-a-path-to-a-hidden-sum	gens	y: hide(sum([1, 2]))\nx: *$.y	{"x":3}
+pref-over-a-path-to-an-each	gens	y: each([1, 2], _)\nx: *$.y	{"x":[1,2],"y":[1,2]}
+pref-over-a-path-into-a-match	gens	y: {a: match(1, 1, 2, 3)}\nx: {b: *$.y.a | integer}	{"x":{"b":2},"y":{"a":2}}
+pref-over-a-call-that-refuses	gens	x: (*sum(["b"]) | "a")	{"x":"a"}
+pref-over-a-call-in-a-template	gens	x: {&: {n: *sum([..a, 1]) | number}, p: {a: 1}, q: {a: 2, n: 9}}	{"x":{"p":{"a":1,"n":2},"q":{"a":2,"n":9}}}

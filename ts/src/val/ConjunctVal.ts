@@ -31,7 +31,6 @@ import {
   explainOpen,
   ec,
   explainClose,
-  propagateMarks,
 } from '../utility'
 
 
@@ -61,20 +60,7 @@ class ConjunctVal extends JunctionVal {
     this.mark.hide = !!spec.mark?.hide
     this.peg = (Array.isArray(this.peg) ? this.peg : [])
       .filter((p: Val) => null != p && p.isVal)
-    this.peg?.map((v: Val) => {
-      propagateMarks(this, v)
-      return v
-    })
-    // console.log('CONJUNCT-ctor', this.peg.map((v: Val) => v.canon))
   }
-
-  // NOTE: mutation!
-  append(peer: Val): ConjunctVal {
-    super.append(peer)
-    propagateMarks(this, peer)
-    return this
-  }
-
 
   unify(peer: Val, ctx: AontuContext): Val {
     peer = peer ?? top()
@@ -114,16 +100,12 @@ class ConjunctVal extends JunctionVal {
     const beside = undefined === data && undefined === lit ? ctx : ctx.holdBeside(this.path, data, lit)
 
     for (let vI = 0; vI < this.peg.length; vI++) {
-      this.peg[vI].mark.type = newtype
-      this.peg[vI].mark.hide = newhide
-
       const octx = true === (this.peg[vI] as any).own || selects(this.peg[vI]) ? beside : ctx
       upeer[vI] = (this.peg[vI].done && peer.isTop) ? this.peg[vI] :
         unite(te ? octx.clone({ explain: ec(te, 'OWN') }) : octx, this.peg[vI], peer, 'cj-own')
 
-      upeer[vI].mark.type = newtype = newtype || upeer[vI].mark.type
-      upeer[vI].mark.hide = newhide = newhide || upeer[vI].mark.hide
-
+      newtype = newtype || upeer[vI].mark.type
+      newhide = newhide || upeer[vI].mark.hide
 
       if (upeer[vI].isNil) {
         return upeer[vI]
@@ -131,7 +113,6 @@ class ConjunctVal extends JunctionVal {
     }
 
     upeer = norm(upeer, carried, false)
-    // console.log('CONJUNCT-UPEER', this.id, upeer.map((v: Val) => v.canon))
 
     // Unify terms against each other
 
@@ -149,8 +130,6 @@ class ConjunctVal extends JunctionVal {
 
       if (null == t1) {
         outvals.push(t0)
-        newtype = this.mark.type || t0.mark.type
-        newhide = this.mark.hide || t0.mark.hide
       }
 
       // Can't unite with a RefVal, unless also a RefVal with same path.
@@ -187,8 +166,8 @@ class ConjunctVal extends JunctionVal {
         const u0 = this.unheld(t0, t1, ctx)
         const u1 = this.unheld(t1, t0, ctx)
         val = unite(te ? ctx.clone({ explain: ec(te, 'DEF') }) : ctx, u0, u1, 'cj-peer-t0t1')
-        newtype = this.mark.type || val.mark.type
-        newhide = this.mark.hide || val.mark.hide
+        newtype = newtype || val.mark.type
+        newhide = newhide || val.mark.hide
 
         // A conjunct answer is no progress, unless it is a sizing residue
         // of other terms: a decided disjunction or one level of an
@@ -429,7 +408,6 @@ function norm(terms: Val[], carried: Val[], lift: boolean): Val[] {
     expand.sort((a: Val, b: Val) => a.cjo - b.cjo)
   }
 
-  // console.log('NORM', expand.map(t => t.canon).join(', '))
 
   // A repeated waiting match adds nothing, nor a residual met again.
   const seen = new Set<string>()

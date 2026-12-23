@@ -28,6 +28,7 @@ declare class AontuContext {
     vc: number;
     cc: number;
     settle: boolean;
+    still: boolean;
     vars: Record<string, Val>;
     texts?: Record<string, string>;
     src?: string;

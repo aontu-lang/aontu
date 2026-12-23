@@ -460,6 +460,13 @@ func TestModAliasResolvesFromTheCacheByThePackageItNames(t *testing.T) {
 		!strings.Contains(err.Error(), "alias not declared") {
 		t.Fatalf("no dep block: %v", err)
 	}
+	if err := os.Remove(filepath.Join(dir, "pkg.aontu")); nil != err {
+		t.Fatal(err)
+	}
+	if _, err := modGen(t, a, main); nil == err ||
+		!strings.Contains(err.Error(), "alias not declared: alias:legacy") {
+		t.Fatalf("no package file: %v", err)
+	}
 }
 
 // Twin: ts/test/mod.test.ts an-extension-name-is-ascii.

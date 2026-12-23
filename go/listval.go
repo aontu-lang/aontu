@@ -212,7 +212,15 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 		islot := append(cp(dbase), itoa(i))
 		var ev Val
-		if !isTop(spreadCj) && (isAbsent(e) || undecided(e)) {
+		if !isTop(spreadCj) && sprOf(e) == spreadCj {
+			if e.Dc() == DONE {
+				ev = e
+			} else {
+				ctx.slot = islot
+				ev = unite(ctx, e, top())
+			}
+			setSprOn(ev, spreadCj)
+		} else if !isTop(spreadCj) && (isAbsent(e) || undecided(e)) {
 			ev = e
 			if !isAbsent(e) {
 				ctx.slot = islot
@@ -222,14 +230,6 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 					done = false
 				}
 			}
-		} else if !isTop(spreadCj) && sprOf(e) == spreadCj {
-			if e.Dc() == DONE {
-				ev = e
-			} else {
-				ctx.slot = islot
-				ev = unite(ctx, e, top())
-			}
-			setSprOn(ev, spreadCj)
 		} else if pl, ok := peer.(*ListVal); ok && !isTop(spreadCj) && i < len(pl.peg) &&
 			sprOf(pl.peg[i]) == spreadCj {
 			ev = e
