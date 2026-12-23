@@ -977,15 +977,15 @@ class RefVal extends FeatureVal {
         return false
       }
 
-      // Terminates: each level adds a path to `ancestors` and refuses a
-      // repeat, and the tree holds finitely many distinct paths.
+      // Terminates: each level adds a path to `ancestors` and refuses a repeat, and the tree's paths are finite.
       ancestors.add(key)
       let found = false
       if (node.isRef) {
         found = chase(node, ancestors)
       }
       else if (node.isFunc && Array.isArray(node.peg)) {
-        for (const arg of node.peg) {
+        // Nothing reads a match's result before it's taken.
+        for (const arg of node.isMatchFunc ? node.choice() : node.peg) {
           if (null != arg && arg.isRef && chase(arg, ancestors)) {
             found = true
             break

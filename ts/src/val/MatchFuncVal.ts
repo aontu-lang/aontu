@@ -103,11 +103,21 @@ class MatchFuncVal extends FuncBaseVal {
 
   chooses = true
 
+  // What the match chooses by before a pattern is read, which each copy keeps (decision 158).
+  private asks?: Val[]
+
   constructor(
     spec: ValSpec,
     ctx?: AontuContext
   ) {
     super(spec, ctx)
+  }
+
+
+  clone(ctx: AontuContext, spec?: ValSpec): Val {
+    const out = super.clone(ctx, spec) as MatchFuncVal
+    out.asks = this.asks
+    return out
   }
 
 
@@ -134,6 +144,12 @@ class MatchFuncVal extends FuncBaseVal {
   // The scrutinee and each pattern.
   choice(): Val[] {
     return this.peg.filter((_: Val, i: number) => 0 === i || (1 === i % 2 && !this.defaultAt(i)))
+  }
+
+
+  // The same, as written.
+  asked(): Val[] {
+    return this.asks ?? this.choice()
   }
 
 
@@ -177,6 +193,7 @@ class MatchFuncVal extends FuncBaseVal {
     const beside = ctx._besideAt?.get(this.path.join('\u0000'))
     const at = peer.isTop ? beside?.[0] : peer
     const held = undefined === at ? ctx : ctx.holdArm(this.path, at, beside?.[1], true)
+    this.asks ??= this.choice().map((arg: Val) => arg.done ? arg : arg.clone(ctx, { dup: true }))
     const scrut = this.peg[0].done ? undefined : this.peg[0].clone(ctx, { dup: true })
     let ready = this.driveStagedArgs(held, 1, true)
     const open = ready && (!generates(this.peg[0]) || (!ctx.settle && defaulted(this.peg[0])))

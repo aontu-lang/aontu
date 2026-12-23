@@ -468,6 +468,15 @@ func matchParts(args []Val) (choice, results []Val) {
 	return choice, results
 }
 
+// matchAsked: what a match chooses by, as written.
+func matchAsked(f *FuncVal) []Val {
+	if nil != f.asks {
+		return f.asks
+	}
+	choice, _ := matchParts(f.peg)
+	return choice
+}
+
 // matchReadsOwn: whether the scrutinee or a pattern reads the match's own place.
 func matchReadsOwn(f *FuncVal) bool {
 	choice, _ := matchParts(f.peg)
@@ -640,6 +649,11 @@ func matchDrive(ctx *Ctx, f *FuncVal, base []string, peer Val) bool {
 		}
 		ctx.holdArm(f.path, peer, beside.lit, true, func() Val { ok = stagedDriveAt(ctx, f, base, at, 0 == at[0]); return nil })
 		return ok
+	}
+	if nil == f.asks {
+		for _, arg := range matchAsked(f) {
+			f.asks = append(f.asks, cloneAt(arg, arg.vpath(), true))
+		}
 	}
 	var scrut Val
 	if f.peg[0].Dc() != DONE {

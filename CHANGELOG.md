@@ -608,6 +608,45 @@ stops the build. The page's counts of per-port tests, which only a run
 of the suite could keep, are gone, and `docs/contributing/testing.md`
 describes the generator beside the other generated copies.
 
+### A cycle that needs two results of one `match` is no cycle
+
+#1256, decision 158. Both engines, and the definition. A `match` the
+data decides stands for every result the data could take (ruling 142,
+below), and all three read those results together, so a member that
+reads another in one result and is read by it in the next closed a cycle
+no data can. They now read each result apart, as they do a choice's
+arms, so a cycle has to close within one. "Before" is `main`, with
+ruling 142:
+
+| Document | Data | Before | Now |
+|---|---|---|---|
+| `k: integer`, `x: match($.k, 2, {a: $.x.b, b: 1}, {a: 1, b: $.x.a})` | `{"k": 1}` | error | `valid` |
+| the same | none | error | `incomplete` |
+| `k: integer`, `q: {a: match($.k, 2, $.q.b, 1), b: match($.k, 2, 1, $.q.a)}` | `{"k": 2}` | error | `valid` |
+| `k: 2` beside the same `q` | none | error in both engines | `valid` |
+| `k: integer`, `m: pack($.z.s, {v: 1})`, `z: match($.k, 2, {s: {q: {}}, t: $.m.q}, {s: $.z.t, t: {q: {}}})` | `{"k": 1}` | error | `valid` |
+| `k: integer`, `x: match($.k, 2, {a: $.x.b, b: 1}, {a: $.x.b, b: $.x.a})` | `{"k": 2}` | error | the same |
+| `k: integer`, `l: integer`, `q: {a: match($.k, 2, $.q.b, 1), b: match($.l, 2, 1, $.q.a)}` | `{"k": 1, "l": 1}` | error | the same |
+
+`match`es that choose by the same subject and the same patterns, each
+path spelled from the root, take the same result, so they count as one
+choice, as the third row shows. Those that choose by different members,
+the last row, don't. An address counts as its text, so `path(.a)` and
+`path($.q.a)` are two patterns. A name, a `key()`, a hole or a relative
+path in a generator's template, which starts from where each instance
+lands, can read otherwise from place to place, so a `match` that chooses
+by one is a choice of its own. Released versions answered `valid` for
+the first document, and for the third `valid` or `invalid` by the result
+the data takes. The definition reads no call over a `match` that waits
+yet (#1203), so the row of the `pack` is the engines' alone.
+
+Both engines tell results apart up to a limit, 1000 paths on the way to
+one place and 1000 searches of the places that lead to each other, and
+past it they refuse the cycle as before. A cycle beside such a pair is
+now reported at the result that closes it. Rows: the cases from `ra0` on
+in `test/spec/def-path.tsv`, and the `path-recursion-` and `path-cycle-`
+rows of decision 158 in `test/spec/budget.tsv`.
+
 ### A cycle a result of a waiting `match` closes is the schema's error
 
 **Breaking.** #1207, ruling 142. Both engines. A `match` the data

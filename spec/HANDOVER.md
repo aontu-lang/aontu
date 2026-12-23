@@ -42,31 +42,23 @@ ADR-105 in [`ADR.md`](../ADR.md).
 
 ## Where it stands
 
-- `main` holds the code and the definition as #1254 left them, with
-  ruling 142.
-- **Rows.** About 50,900 of the 66,200 rows in `test/spec/*.tsv`
+- `main` holds the code and the definition with rulings 142 and 158.
+- **Rows.** About 51,000 of the 66,400 rows in `test/spec/*.tsv`
   (77 %) are the oracle's, in the `def-*.tsv` files, and both engines
   answer every one as the definition does.
-- **The definition.** 29 modules in `spec/Aontu/`, 42,830 lines and
-  1,435 theorems, none resting on `sorry`. The oracle is `Oracle.lean`
-  and 73 modules in `spec/Oracle/`, 18,941 lines.
+- **The definition.** 29 modules in `spec/Aontu/`, 43,178 lines and
+  1,442 theorems, none resting on `sorry`. The oracle is `Oracle.lean`
+  and 74 modules in `spec/Oracle/`, 19,061 lines.
 - **The thirteen rulings of 2026-12-10**, decisions 139 to 151: 142 and
   145 to 151 are built and merged, 143 is begun, and 139, 140, 141, and
   144 aren't started.
-- **Two rulings of 2026-12-17**, decisions 157 and 158, neither
-  started.
-  - **#1246, yes.** A relative path inside a list element that a mark
-    leaves out, `a: [hide({k: 1, m: .k})]`, reads the element it's
-    written in, as a map's marked member does. The definition moves: it
-    places the element's paths where the element stands, not at an
-    index the list doesn't hold. Both engines stand.
-  - **#1256, yes.** A cycle closes within one result of a waiting
-    `match`: the definition reads the results apart, as it reads a
-    choice's arms, and both engines move. This one comes next. A cycle
-    search that passes through one result of a `match` leaves its other
-    results out, so `k: integer` with
-    `x: match($.k, 2, {a: $.x.b, b: 1}, {a: 1, b: $.x.a})` is `valid`,
-    `incomplete`, `valid` with `{"k": 1}` again.
+- **Two rulings of 2026-12-17**, decisions 157 and 158: 158 is built,
+  and 157, which isn't started, comes next. #1246, yes: a relative path
+  inside a list element that a mark leaves out,
+  `a: [hide({k: 1, m: .k})]`, reads the element it's written in, as a
+  map's marked member does. The definition moves: it places the
+  element's paths where the element stands, not at an index the list
+  doesn't hold. Both engines stand.
 
 ## Ruling 142: built, in #1254
 
@@ -101,6 +93,32 @@ What's left, each in an issue or a ruling of its own:
   makes it one, so its pull request makes `Val.dropSelf` drop only a
   reading beneath the place, and look inside results.
 
+## Ruling 158: built
+
+Ruling 158 (#1256): a path cycle has to close within one result of a
+waiting `match`, since no data takes two. Decision 158 in §7 of the
+design note says what counts as one `match`, and how each reads its
+results apart. The cases are in `spec/Oracle/ResultsApart.lean`, rows
+`ra0` to `ra167` of `test/spec/def-path.tsv`, and the engines' own, on
+generators and on the limit both stop at, are in `test/spec/budget.tsv`.
+
+What's left, each in an issue of its own:
+
+- A generator over a waiting `match` is a cycle in the definition
+  whichever result closes it, since no call over one reads yet (#1203).
+- A cycle through a `filter` whose condition names a path is `valid` in
+  the definition, which reads the condition before the path (#1282). The
+  engines' row for one is in `test/spec/budget.tsv`.
+- A `match` in a result that reads its own place still stands there for
+  every result in both engines, where the definition takes the result
+  its own `b: 1` picks in `{b: 1} & match(1, $.x.b, {c: 1}, {c: $.y})`
+  (#1183).
+- `ra` has no case of a name whose body chooses by its own member,
+  `%c = {k: integer, a: match(.k, 2, .b, 1), b: match(.k, 2, 1, .a)}`.
+  The definition reads one as TypeScript does, but takes about a minute
+  over it in Lean's interpreter, before this ruling too, and Go leaves
+  it waiting (#1278). Add one with #1278's fix.
+
 ## Ruling 143: begun, not pushed
 
 Ruling 143 (#1232): the cycle checks read a `match` the schema settles
@@ -110,10 +128,10 @@ schema's error once evaluation takes its result. A `keyed` in a
 generator's source stays as both engines read it.
 
 The work began on #1254's first commit, `e1880fdf`, and wasn't pushed.
-Its diff is the appendix. #1254 has since rewritten the walk it
-touches, so apply it by hand. The checks before evaluation read a `match`
-by its subject alone, and the result-cycle pass reads where each
-`match` lands:
+Its diff is the appendix. Rulings 142 and 158 have since rewritten the
+walk it touches, so apply it by hand. The checks before evaluation read
+a `match` by its subject alone, and the result-cycle pass reads where
+each `match` lands:
 
 - `ts/src/cycle.ts` and `go/cycle.go`: `callArgs` gives a `match`'s
   subject alone everywhere, not only in a generator's source, so
@@ -146,6 +164,11 @@ engines' `error`, and the seventh is #1248. The last two read a path in
 a pattern, which the definition answers and both engines, with the
 diff, wait on. That's an engine defect to file, outside ruling 143.
 
+The diff settles one more. In `x: $.y` beside `y: {b: $.x.b}` the member
+reads itself through `x`. The definition refuses it, and both engines on
+`main` answer `incomplete` with `recursion_unexpanded`. With the diff
+they answer `path_cycle`, since the search runs on every tree.
+
 ## The other rulings to build
 
 | Ruling | Issue | What moves |
@@ -155,7 +178,6 @@ diff, wait on. That's an engine defect to file, outside ruling 143.
 | 141 | #1230 | the definition and both engines: a generator's source that reads beneath the generator's place anywhere, its members included, is a cycle |
 | 144 | #1233 | the definition: a named `emit` table is `valid` as the inline one is; both engines read a path into the node, in a named table, from the node |
 | 157 | #1246 | the definition, as above |
-| 158 | #1256 | the definition and both engines, as above |
 
 ## Defects filed and open
 
@@ -172,6 +194,23 @@ diff, wait on. That's an engine defect to file, outside ruling 143.
   definition refuses the schema, and both engines miss the cycle.
 - **#1269:** the definition misses a path cycle through a `match`'s
   pattern where the subject is settled, which both engines refuse.
+- **#1271, #1272:** both engines leave a `match` waiting inside
+  `deprecate(…)`, `close(…)`, `open(…)` or a mark where the data has
+  settled it, and miss some path cycles there.
+- **#1273, #1274:** the definition misses a cycle through a spread that
+  is a path at a member a `match` supplies, and is `incomplete` on
+  `hide(…)` or `type(…)` around a whole document.
+- **#1275 needs a ruling:** a cycle a spread closes in one result of a
+  waiting `match` is the data's error in all three, where the same
+  member written out is the schema's.
+- **#1277:** a `match` whose pattern waits for the data takes its
+  default in the definition, where both engines wait.
+- **#1278, on `main` alone:** Go never settles a `match` in a named body
+  that chooses by a sibling. A copy shares the call's arguments with the
+  body, so the subject reads there. Copying a `match`'s arguments with it
+  in `clonePathKind` settled every case tried.
+- **#1279, on `main` alone:** both engines report a path that leads,
+  through another path, to a value still to settle as `ref`.
 - **To file:** the last two rows of ruling 143's table.
 
 ## How the work goes
@@ -198,7 +237,7 @@ covers, so raise `N` when that list grows. Rebuild `ts/dist` and
 **The prose gate**, for a page it covers:
 `vale --minAlertLevel=error $(node ts/scripts/gated-docs.cjs)` reports
 no error, and `node ts/scripts/vale-counts.cjs` reports the counts as
-recorded in `STYLE-GUIDE.md`, 6,083 alerts across 99 files on
+recorded in `STYLE-GUIDE.md`, 6,095 alerts across 99 files on
 2026-12-23. It takes five to nine minutes. A new checkout needs `vale sync` first, since
 `.vale/styles/Google/` isn't committed. This page, `CHANGELOG.md`, and
 `sketch/` aren't gated.

@@ -20,28 +20,31 @@ settles stands for the result it takes, an error where that result closes
 the cycle and valid where it doesn't, and a path with a key between it
 and the member closes none. So does one a result holds, a level down, in
 the default or in another such result, or none where it takes none; one
-there that reads the data, or the waiting match's own place, stands for
-every result it could take. So it does under a choice, a meet, a rider,
-a preference, a `+` or a call, and where its subject or its result is a
-relative path, as a relative path in a call or a check there reads where
-the call stands. What a waiting `match` chooses by is read wherever a
-path steps through it, so a subject or a pattern that leads back beneath
-its place is a cycle, a member another term supplies or not, unless the
-`match` reads there itself, which the data supplies. One in a result
-that names its own whole place is a cycle, as it is on its own, and one
-that reads beneath its place stands for every result. A pattern that is
-a path leading elsewhere closes none, and a `match` with one waits for
-it, in a result or not. A generator whose source leads beneath its place
-through a result, or in a result of a `match` the source is, is a cycle,
-but not yet one a result holds; and a path that steps through another
-path reads what that one names. A template in a result reads at its
-members once the data takes the result, so a cycle it closes is the
-data's, a path or a map; one the document writes, a path to a waiting
-`match` or to a member it supplies, reads there already. A document that
-is a list, a rider or a `match` holds the rule as a map does, before any
-`match` waits too: names that read each other, a member that reads
-itself, and a generator whose source leads beneath its place. A `match`
-over a path is no checkable term, so these carry no theorem. -/
+there that reads the data, or whose subject reads the waiting match's
+own place, stands for every result it could take, and one whose
+pattern reads there closes the cycle its default does. So it does
+under a choice, a meet, a rider, a preference, a `+` or a call, and
+where its subject or its result is a relative path, as a relative path
+in a call or a check there reads where the call stands. What a waiting
+`match` chooses by is read wherever a path steps through it, so a
+subject or a pattern that leads back beneath its place is a cycle, a
+member another term supplies or not, unless the `match` reads there
+itself, which the data supplies. One in a result that names its own
+whole place is a cycle, as it is on its own, and one that reads
+beneath its place stands for every result. A pattern that is a path
+leading elsewhere closes none, and a `match` with one waits for it, in
+a result or not. A generator whose source leads beneath its place
+through a result, or in a result of a `match` the source is, is a
+cycle, but not yet one a result holds; and a path that steps through
+another path reads what that one names. A template in a result reads
+at its members once the data takes the result, so a cycle it closes is
+the data's, a path or a map; one the document writes, a path to a
+waiting `match` or to a member it supplies, reads there already. A
+document that is a list, a rider or a `match` holds the rule as a map
+does, before any `match` waits too: names that read each other, a
+member that reads itself, and a generator whose source leads beneath
+its place. A `match` over a path is no checkable term, so these carry
+no theorem. -/
 def resultCycleCases : List (Decls × Val × Data) :=
   let k2 (r d : Val) : Val := .select (p ["k"]) [(int 2, r)] (some d)
   let doc (x y : Val) : Val := m [("k", .integer), ("x", x), ("y", y)]
@@ -169,7 +172,7 @@ def resultCycleCases : List (Decls × Val × Data) :=
       dm [("k", j 1)]),
     ([], doc (k2 (.meet (m [("b", int 1)]) (.select (p ["x", "b"]) [(int 1, c1)] (some (m [("c", y)]))))
         (m [("c", int 3)])) (p ["x", "c"]), dm [("k", j 1)]),
-    ([], doc (k2 (.meet (m [("b", int 1)]) (by1 (p ["x", "b"]) c1 (m [("c", y)]))) (m [("c", int 3)]))
+    ([], doc (k2 (.meet (m [("b", int 2)]) (by1 (p ["x", "b"]) c1 (m [("c", y)]))) (m [("c", int 3)]))
         (p ["x", "c"]), dm [("k", j 1)]),
     ([], m [("v", by1 (p ["v", "z"]) (m [("y", p ["w"])]) (m [("y", int 1)])), ("w", p ["v", "y"])], dm []),
     ([], m [("v", by1 (p ["v", "z"]) (m [("y", int 1)]) (m [("y", int 2)]))],

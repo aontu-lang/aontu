@@ -1,4 +1,4 @@
-import Aontu.Verdict
+import Aontu.Quote
 
 /-!
 # Paths
@@ -1829,12 +1829,177 @@ def Decls.strictPaths (ds : Decls) (S : Val) : List (List Seg) :=
   (((ds.read S).forgive.paths ++ ds.foldl (fun acc (d : String × Val) => acc ++ d.2.forgive.paths) []).filter
     fun p => placePath p && !kept.contains p).eraseDups
 
+/-! ## The results of a selection read apart
+
+A selection the data decides takes one of its results, so no document
+goes round a cycle that passes through two of them (decision 158). Each
+selection carries a label for the choice it makes (`Val.labelF`), and
+where a name refers to itself with no key between, the results of each
+choice are read apart: a name a result writes is read, from there on,
+where the choice takes that result (`Decls.apartAt`). What is left is a
+cycle one result closes. -/
+
+/-- The terms a term holds directly, in the order written. -/
+def Val.kids : Val → List Val
+  | .len c | .pref _ c | .must c _ | .ride _ c _ => [c]
+  | .map fs spread _ => fs.map (·.2.2) ++ spread.toList
+  | .list items spread _ => items ++ spread.toList
+  | .or arms => arms.map (·.2)
+  | .meet a b | .contains a b | .filter a b | .link a b => [a, b]
+  | .nof n cs => n :: cs
+  | .when c t e => c :: t :: e.toList
+  | .rest t cs => t :: cs.flatMap fun c => c.1.toList ++ c.2.1.toList ++ c.2.2.toList
+  | .select s arms d => s :: arms.flatMap (fun a => [a.1, a.2]) ++ d.toList
+  | .call _ args => args
+  | _ => []
+
+/-- The term with each term it holds directly read by `f`, which takes
+the place it stands at too: a member's and an element's a step beneath
+`pos`, the term's own, and a spread's beneath `Seg.node`. -/
+def Val.overKids (f : List Seg → Val → Val) (pos : List Seg) : Val → Val
+  | .len c => .len (f pos c)
+  | .map fs spread closed =>
+    .map (fs.map fun m => (m.1, m.2.1, f (pos ++ [.key m.1]) m.2.2)) (spread.map (f (pos ++ [.node]))) closed
+  | .list items spread closed =>
+    .list (items.zipIdx.map fun e => f (pos ++ [.idx e.2]) e.1) (spread.map (f (pos ++ [.node]))) closed
+  | .or arms => .or (arms.map fun a => (a.1, f pos a.2))
+  | .pref r x => .pref r (f pos x)
+  | .meet a b => .meet (f pos a) (f pos b)
+  | .nof n cs => .nof (f pos n) (cs.map (f pos))
+  | .must c m => .must (f pos c) m
+  | .when c t e => .when (f pos c) (f pos t) (e.map (f pos))
+  | .contains c n => .contains (f pos c) (f pos n)
+  | .rest t cs => .rest (f pos t) (cs.map fun c => (c.1.map (f pos), c.2.1.map (f pos), c.2.2.map (f pos)))
+  | .select s arms d => .select (f pos s) (arms.map fun a => (f pos a.1, f pos a.2)) (d.map (f pos))
+  | .filter s c => .filter (f pos s) (f pos c)
+  | .call g args => .call g (args.map (f pos))
+  | .ride k v r => .ride k (f pos v) r
+  | .link v t => .link (f pos v) (f pos t)
+  | v => v
+
+/-- Whether a term reads the same wherever it stands: it holds no name,
+no term a place settles (`Val.isUnbound`), no address of a source still
+to land (`Val.isRootAddr`), where any other is text, and no path that
+starts from where it stands, as one that starts from a body's own place
+(`Seg.own`) doesn't. -/
+def Val.placeless (v : Val) : Bool :=
+  !v.holds fun
+    | .alias _ => true
+    | .path p => p.any fun | .up _ | .node | .lands _ => true | _ => false
+    | w => w.isUnbound || w.isRootAddr
+
+/-- The label of the choice a selection at `pos` makes: its scrutinee
+and its patterns as written, held as data (`Val.quote`), beside `pos`
+where one of them reads otherwise elsewhere (`Val.placeless`). Selections
+one label names take the same result, whatever the data. -/
+def choiceLabel (pos : List Seg) (s : Val) (arms : List (Val × Val)) : Data :=
+  let c : Val := .list (s :: arms.map (·.1)) none false
+  .list (c.quote :: if c.placeless then [] else pos.map Seg.quote)
+
+/-- The key a label is held under in the record of a pattern's rider,
+under the prefix both ports refuse in a document's key. -/
+def choiceKey : String := "\u0000aontu_choice"
+
+/-- Whether a term is a key or a literal, which no data decides. -/
+def Val.isFixed : Val → Bool
+  | .key | .lit _ => true
+  | _ => false
+
+/-- A selection carrying the label `l` as metadata of its first pattern,
+which no reading of a pattern sees. -/
+def Val.withLabel (l : Data) : Val → Val
+  | .select s ((p, r) :: arms) d => .select s ((.ride .metadata p [(choiceKey, l)], r) :: arms) d
+  | v => v
+
+/-- The term with each selection it holds, `n` deep, carrying its label
+(`choiceLabel`), `pos` the term's place. One that chooses by keys and
+literals alone (`Val.isFixed`) carries none. -/
+def Val.labelF : ℕ → List Seg → Val → Val
+  | 0, _, v => v
+  | n + 1, pos, v =>
+    match v with
+    | .select s arms _ =>
+      if s.isFixed && arms.all (·.1.isFixed) then v.overKids (Val.labelF n) pos
+      else (v.overKids (Val.labelF n) pos).withLabel (choiceLabel pos s arms)
+    | _ => v.overKids (Val.labelF n) pos
+
+/-- The label the arms of a selection carry, if any (`Val.labelF`). -/
+def choiceOf : List (Val × Val) → Option Data
+  | (.ride .metadata _ [(k, l)], _) :: _ => if k = choiceKey then some l else none
+  | _ => none
+
+/-- The choices the selections of a term make, `n` deep: each label they
+carry, with the number of results it has, the default's among them. -/
+def Val.choicesF : ℕ → Val → List (Data × ℕ)
+  | 0, _ => []
+  | n + 1, v =>
+    (match v with
+      | .select _ arms _ => ((choiceOf arms).map (·, arms.length + 1)).toList
+      | _ => []) ++ v.kids.flatMap (Val.choicesF n)
+
+/-- The term as it reads, `n` deep, where the choice labelled `l` takes
+its result `o`, or outside its results, `o` none: a selection of that
+choice is the result it takes, `nil` where it has no default to take, and
+outside them each of its results reads as it does where it's taken. A
+name reads as the name `nm` gives it for the result. -/
+def Val.apartF (l : Data) (nm : ℕ → String → String) : ℕ → Option ℕ → Val → Val
+  | 0, _, v => v
+  | n + 1, o, v =>
+    match v, o with
+    | .alias a, some i => .alias (nm i a)
+    | .select s arms d, _ =>
+      if choiceOf arms = some l then
+        match o with
+        | some i => Val.apartF l nm n o ((((arms.map (·.2))[i]?).or d).getD .nil)
+        | none =>
+          .select s (arms.zipIdx.map fun a => (Val.apartF l nm n none a.1.1, Val.apartF l nm n (some a.2) a.1.2))
+            (d.map (Val.apartF l nm n (some arms.length)))
+      else v.overKids (fun _ => Val.apartF l nm n o) []
+    | _, _ => v.overKids (fun _ => Val.apartF l nm n o) []
+
+/-- The names that refer to each other with no key between, one of them
+through a selection its body makes the choice labelled `l` by: those a
+cycle through the choice's results can pass. -/
+def Decls.apartNames (ds : Decls) (l : Data) : List String :=
+  let made := (ds.filter fun b => (b.2.choicesF b.2.size).any (·.1 == l)).map (·.1)
+  ds.names.eraseDups.filter fun n =>
+    let from_n := ds.reach ds.succUnguarded n
+    made.any fun m => from_n.contains m && (ds.reach ds.succUnguarded m).contains n
+
+/-- A document with the results of one choice read apart, `c` its label
+and the number of its results, `k` telling it from the choices read so
+before it: beside each name on a cycle the choice could be on
+(`Decls.apartNames`), one name for each result, its bodies the name's as
+they read where the choice takes that result, which the names written in
+that result become (`Val.apartF`). -/
+def Decls.apartAt (d : Decls × Val) (k : ℕ) (c : Data × ℕ) : Decls × Val :=
+  let on := d.1.apartNames c.1
+  let nm (i : ℕ) (n : String) : String := if on.contains n then s!"{n}\u0000{k}:{i}" else n
+  let rd (o : Option ℕ) (v : Val) : Val := v.apartF c.1 nm v.size o
+  (d.1.map (fun b => (b.1, rd none b.2)) ++ (List.range c.2).flatMap fun i =>
+    (d.1.filter (on.contains ·.1)).map fun b => (nm i b.1, rd (some i) b.2), rd none d.2)
+
+/-- The choices the selections of a document make (`Val.choicesF`). -/
+def Decls.choices (ds : Decls) (S : Val) : List (Data × ℕ) :=
+  (S.choicesF S.size ++ ds.flatMap fun b => b.2.choicesF b.2.size).eraseDups
+
+/-- A document with the results of each choice of `cs` read apart
+(`Decls.apartAt`), one choice after another, until no name refers to
+itself with no key between, or one does through bodies that hold no
+selection, a cycle whatever is taken. -/
+def Decls.apart : List (Data × ℕ) → Decls × Val → Decls × Val
+  | [], d => d
+  | c :: cs, d =>
+    if d.1.guardedB || !Decls.guardedB (d.1.filter fun b => (b.2.choicesF b.2.size).isEmpty) then d
+    else Decls.apart cs (Decls.apartAt d cs.length c)
+
 /-- The document with its paths read as names from roots: each path is
 declared as the term at it in the first root it names something in, or
 of the places `bs` for a path a body writes, and the bodies and the
-schema refer to the names. -/
+schema refer to the names, the results of each choice the document makes
+read apart (`Decls.apart`). -/
 def Decls.withPathsFrom (ds : Decls) (S : Val) (roots : List Val) (bs : List Val := []) : Decls × Val :=
-  (ds.map (fun d => (d.1, d.2.named)) ++ ds.ofPaths roots (ds.docPaths S) bs [S], S.named)
+  Decls.apart (ds.choices S) (ds.map (fun d => (d.1, d.2.named)) ++ ds.ofPaths roots (ds.docPaths S) bs [S], S.named)
 
 /-! ## What a link names and sends -/
 
@@ -4169,12 +4334,20 @@ def Decls.prepared (ds : Decls) (S : Val) (rl r : Decls → Val → List Val) (o
   | none => ds.preparedFrom r (ds.spreadRoot S rl r oj) none L
   | some W => ds.preparedFrom r (ds.spreadRoot S rl r oj) (some W) (L.1.readTaken L.2 W)
 
+/-- A document prepared, `d`, with each selection carrying its label, in
+the schema and in each name's body at the name's own place, where the
+document as written, `ds` and `S`, holds one (`Decls.selects`). -/
+def Decls.labelled (ds : Decls) (S : Val) (d : Decls × Val) : Decls × Val :=
+  if ds.selects S then (d.1.map fun b => (b.1, b.2.labelF b.2.size [.own b.1]), d.2.labelF d.2.size [])
+  else d
+
 /-- A document as the definition reads it before any data: its links and
 its spreads read in the schema's own tree (`Decls.rootsS`), and each
 selection and `must` that reads its own place read as `any`
-(`Val.dropSelf`), since only the data supplies what such a path reads. -/
+(`Val.dropSelf`), since only the data supplies what such a path reads,
+and each other selection labelled by its choice (`Decls.labelled`). -/
 def Decls.preparedS (ds : Decls) (S : Val) : Decls × Val :=
-  ((ds.prepared S Decls.rootsS Decls.rootsS).1, (ds.prepared S Decls.rootsS Decls.rootsS).2.dropSelf [])
+  ds.labelled S ((ds.prepared S Decls.rootsS Decls.rootsS).1, (ds.prepared S Decls.rootsS Decls.rootsS).2.dropSelf [])
 
 /-- The roots a document's links are read in beside data: the tree the
 data reads in (`Decls.rootsD`), so that an address the data supplies is
@@ -4189,9 +4362,10 @@ def Decls.linkReader (ds : Decls) (S : Val) (j : Data) : Decls → Val → List 
 in the roots `Decls.linkReader` picks, its spreads at the members of the
 tree the data reads in (`Decls.rootsD`), and what the data writes at a
 place met into each copy of the place, the copies its declarations hold
-among them. -/
+among them, and each selection labelled by its choice
+(`Decls.labelled`). -/
 def Decls.preparedD (ds : Decls) (S : Val) (j : Data) : Decls × Val :=
-  ds.prepared S (ds.linkReader S j) (fun d T => d.rootsD T j) (some j)
+  ds.labelled S (ds.prepared S (ds.linkReader S j) (fun d T => d.rootsD T j) (some j))
 
 theorem hideAt_checkableA : ∀ p, (hideAt p).CheckableA
   | [] => .ride .any
@@ -7340,12 +7514,183 @@ theorem Decls.ofPaths_checkableA {ds : Decls} {roots bs us : List Val} (hb : ∀
         exact named_checkableA (Decls.dataBody_checkableA (Decls.pathIn_checkableA hb hr hbs hw))
     · exact absurd hp (by simp)
 
-theorem Decls.withPathsFrom_bodies_checkableA {ds : Decls} {S : Val} {roots bs : List Val}
-    (hb : ∀ d, d ∈ ds → d.2.CheckableA) (hr : ∀ root, root ∈ roots → root.CheckableA)
-    (hbs : ∀ root, root ∈ bs → root.CheckableA) :
-    ∀ d, d ∈ (ds.withPathsFrom S roots bs).1 → d.2.CheckableA := by
-  intro d hd
-  simp only [Decls.withPathsFrom, List.mem_append, List.mem_map] at hd
+/-! ## Reading results apart keeps a term checkable -/
+
+/-- A term whose parts `f` keeps checkable stays checkable read by `f`,
+where `f` leaves a key and a literal, a checkable selection's only
+scrutinees, as they stand. -/
+theorem overKids_checkableA {f : List Seg → Val → Val}
+    (hf : ∀ (pos : List Seg) {v : Val}, v.CheckableA → (f pos v).CheckableA)
+    (hk : ∀ pos, f pos .key = .key) (hl : ∀ pos s, f pos (.lit s) = .lit s)
+    (pos : List Seg) {v : Val} (h : v.CheckableA) : (v.overKids f pos).CheckableA := by
+  have opt : ∀ {pos : List Seg} {o : Option Val} {w : Val}, (∀ s, o = some s → s.CheckableA) →
+      o.map (f pos) = some w → w.CheckableA := by
+    intro pos o w ho hw
+    obtain ⟨s, hs, rfl⟩ := Option.map_eq_some_iff.mp hw
+    exact hf _ (ho s hs)
+  have items : ∀ {pos : List Seg} {vs : List Val}, (∀ v, v ∈ vs → v.CheckableA) →
+      ∀ w, w ∈ vs.map (f pos) → w.CheckableA := by
+    intro pos vs hvs w hw
+    obtain ⟨v, hv, rfl⟩ := List.mem_map.mp hw
+    exact hf _ (hvs v hv)
+  have pats : ∀ {pos : List Seg} {ps : List (Val × Val)}, (∀ p r, (p, r) ∈ ps → p.CheckableA) →
+      (∀ p r, (p, r) ∈ ps → r.CheckableA) →
+      ∀ p r, (p, r) ∈ ps.map (fun a => (f pos a.1, f pos a.2)) → p.CheckableA ∧ r.CheckableA := by
+    intro pos ps hp hr p r hm
+    obtain ⟨⟨p₀, r₀⟩, hm₀, he⟩ := List.mem_map.mp hm
+    cases he
+    exact ⟨hf _ (hp p₀ r₀ hm₀), hf _ (hr p₀ r₀ hm₀)⟩
+  cases h with
+  | len h => exact .len (hf _ h)
+  | map hfs hs =>
+    refine .map (fun k o w hm => ?_) fun t ht => opt hs ht
+    obtain ⟨⟨k₀, o₀, w₀⟩, hm₀, he⟩ := List.mem_map.mp hm
+    cases he
+    exact hf _ (hfs k₀ o₀ w₀ hm₀)
+  | list hi hs =>
+    refine .list (fun w hw => ?_) fun t ht => opt hs ht
+    obtain ⟨e, he, rfl⟩ := List.mem_map.mp hw
+    exact hf _ (hi _ (List.fst_mem_of_mem_zipIdx he))
+  | or ha =>
+    refine .or fun r a hm => ?_
+    obtain ⟨⟨r₀, a₀⟩, hm₀, he⟩ := List.mem_map.mp hm
+    cases he
+    exact hf _ (ha r₀ a₀ hm₀)
+  | pref h => exact .pref (hf _ h)
+  | meet ha hb => exact .meet (hf _ ha) (hf _ hb)
+  | nof hn hcs => exact .nof (hf _ hn) (items hcs)
+  | call ha => exact .call (items ha)
+  | must h => exact .must (hf _ h)
+  | when hc ht he => exact .when (hf _ hc) (hf _ ht) fun e' h => opt he h
+  | contains hc hn => exact .contains (hf _ hc) (hf _ hn)
+  | rest ht h1 h2 h3 =>
+    refine .rest (hf _ ht) ?_ ?_ ?_ <;>
+      (intro c hc v hv
+       obtain ⟨c₀, hc₀, rfl⟩ := List.mem_map.mp hc)
+    · exact opt (h1 c₀ hc₀) hv
+    · exact opt (h2 c₀ hc₀) hv
+    · exact opt (h3 c₀ hc₀) hv
+  | ride h => exact .ride (hf _ h)
+  | link hv ht => exact .link (hf _ hv) (hf _ ht)
+  | selectKey hp hr hd =>
+    simp only [Val.overKids, hk]
+    exact .selectKey (fun p r hm => (pats hp hr p r hm).1) (fun p r hm => (pats hp hr p r hm).2)
+      fun e he => opt hd he
+  | selectLit hp hr hd =>
+    simp only [Val.overKids, hl]
+    exact .selectLit (fun p r hm => (pats hp hr p r hm).1) (fun p r hm => (pats hp hr p r hm).2)
+      fun e he => opt hd he
+  | _ => simp only [Val.overKids]; (constructor <;> assumption)
+
+theorem withLabel_checkableA {l : Data} {v : Val} (h : v.CheckableA) : (v.withLabel l).CheckableA := by
+  unfold Val.withLabel
+  split
+  · have arm : ∀ {p r : Val} {arms : List (Val × Val)} {m : Record},
+        (∀ q w, (q, w) ∈ (p, r) :: arms → q.CheckableA) → (∀ q w, (q, w) ∈ (p, r) :: arms → w.CheckableA) →
+        ∀ q w, (q, w) ∈ (Val.ride .metadata p m, r) :: arms → q.CheckableA ∧ w.CheckableA := by
+      intro p r arms m hp hr q w hm
+      rcases List.mem_cons.mp hm with he | hm
+      · cases he; exact ⟨.ride (hp p r List.mem_cons_self), hr p r List.mem_cons_self⟩
+      · exact ⟨hp q w (List.mem_cons_of_mem _ hm), hr q w (List.mem_cons_of_mem _ hm)⟩
+    cases h with
+    | selectKey hp hr hd =>
+      exact .selectKey (fun q w hm => (arm hp hr q w hm).1) (fun q w hm => (arm hp hr q w hm).2) hd
+    | selectLit hp hr hd =>
+      exact .selectLit (fun q w hm => (arm hp hr q w hm).1) (fun q w hm => (arm hp hr q w hm).2) hd
+  · exact h
+
+theorem labelF_checkableA : ∀ (n : ℕ) (pos : List Seg) {v : Val}, v.CheckableA → (v.labelF n pos).CheckableA
+  | 0, _, _, h => h
+  | n + 1, pos, v, h => by
+    have hv := overKids_checkableA (f := Val.labelF n) (fun pos {_} h => labelF_checkableA n pos h)
+      (fun pos => by cases n <;> rfl) (fun pos s => by cases n <;> rfl) pos h
+    unfold Val.labelF
+    split
+    · split
+      · exact hv
+      · exact withLabel_checkableA hv
+    · exact hv
+
+theorem apartF_checkableA (l : Data) (nm : ℕ → String → String) :
+    ∀ (n : ℕ) (o : Option ℕ) {v : Val}, v.CheckableA → (v.apartF l nm n o).CheckableA
+  | 0, _, _, h => h
+  | n + 1, o, v, h => by
+    have ih := fun (o : Option ℕ) {v : Val} (h : v.CheckableA) => apartF_checkableA l nm n o h
+    have hv := overKids_checkableA (f := fun _ => Val.apartF l nm n o) (fun _ {_} h => ih o h)
+      (fun _ => by cases n <;> cases o <;> rfl) (fun _ s => by cases n <;> cases o <;> rfl) [] h
+    unfold Val.apartF
+    split
+    · exact .alias
+    · rename_i s arms d
+      split
+      · have hs : (∀ p r, (p, r) ∈ arms → p.CheckableA) ∧ (∀ p r, (p, r) ∈ arms → r.CheckableA) ∧
+            ∀ e, d = some e → e.CheckableA := by
+          cases h with
+          | selectKey hp hr hd => exact ⟨hp, hr, hd⟩
+          | selectLit hp hr hd => exact ⟨hp, hr, hd⟩
+        split
+        · rename_i i
+          refine ih _ ?_
+          cases ha : (arms.map (·.2))[i]? with
+          | some r =>
+            obtain ⟨a, ha', rfl⟩ := List.mem_map.mp (List.mem_of_getElem? ha)
+            exact hs.2.1 a.1 a.2 ha'
+          | none =>
+            cases d with
+            | some e => exact hs.2.2 e rfl
+            | none => exact .nil
+        · have hp : ∀ p r, (p, r) ∈ arms.zipIdx.map (fun a =>
+              (Val.apartF l nm n none a.1.1, Val.apartF l nm n (some a.2) a.1.2)) →
+              p.CheckableA ∧ r.CheckableA := by
+            intro p r hm
+            obtain ⟨a, ha, he⟩ := List.mem_map.mp hm
+            cases he
+            have hm' := List.fst_mem_of_mem_zipIdx ha
+            exact ⟨ih _ (hs.1 _ _ hm'), ih _ (hs.2.1 _ _ hm')⟩
+          have hd : ∀ e, d.map (Val.apartF l nm n (some arms.length)) = some e → e.CheckableA := by
+            intro e he
+            obtain ⟨e₀, he₀, rfl⟩ := Option.map_eq_some_iff.mp he
+            exact ih _ (hs.2.2 e₀ he₀)
+          cases h with
+          | selectKey => exact .selectKey (fun p r hm => (hp p r hm).1) (fun p r hm => (hp p r hm).2) hd
+          | selectLit => exact .selectLit (fun p r hm => (hp p r hm).1) (fun p r hm => (hp p r hm).2) hd
+      · exact hv
+    · exact hv
+
+/-- A document whose every body and whose schema the checker can read. -/
+abbrev Decls.ReadableDoc (d : Decls × Val) : Prop := (∀ b, b ∈ d.1 → b.2.CheckableA) ∧ d.2.CheckableA
+
+theorem Decls.labelled_checkableA {ds : Decls} {S : Val} {d : Decls × Val} (h : Decls.ReadableDoc d) :
+    Decls.ReadableDoc (ds.labelled S d) := by
+  unfold Decls.labelled
+  split
+  · refine ⟨fun b hb => ?_, labelF_checkableA _ _ h.2⟩
+    obtain ⟨b₀, hb₀, rfl⟩ := List.mem_map.mp hb
+    exact labelF_checkableA _ _ (h.1 b₀ hb₀)
+  · exact h
+
+theorem Decls.apartAt_checkableA {d : Decls × Val} (k : ℕ) (c : Data × ℕ) (h : Decls.ReadableDoc d) :
+    Decls.ReadableDoc (Decls.apartAt d k c) := by
+  refine ⟨fun b hb => ?_, apartF_checkableA _ _ _ _ h.2⟩
+  simp only [Decls.apartAt, List.mem_append, List.mem_map, List.mem_flatMap, List.mem_filter] at hb
+  rcases hb with ⟨b₀, hb₀, rfl⟩ | ⟨i, -, b₀, ⟨hb₀, -⟩, rfl⟩
+  · exact apartF_checkableA _ _ _ _ (h.1 b₀ hb₀)
+  · exact apartF_checkableA _ _ _ _ (h.1 b₀ hb₀)
+
+theorem Decls.apart_checkableA : ∀ (cs : List (Data × ℕ)) {d : Decls × Val}, Decls.ReadableDoc d →
+    Decls.ReadableDoc (Decls.apart cs d)
+  | [], _, h => h
+  | c :: cs, d, h => by
+    unfold Decls.apart
+    split
+    · exact h
+    · exact Decls.apart_checkableA cs (Decls.apartAt_checkableA _ _ h)
+
+theorem Decls.withPathsFrom_checkableA {ds : Decls} {S : Val} {roots bs : List Val}
+    (hb : ∀ d, d ∈ ds → d.2.CheckableA) (hS : S.CheckableA) (hr : ∀ root, root ∈ roots → root.CheckableA)
+    (hbs : ∀ root, root ∈ bs → root.CheckableA) : Decls.ReadableDoc (ds.withPathsFrom S roots bs) := by
+  refine Decls.apart_checkableA _ ⟨fun d hd => ?_, named_checkableA hS⟩
+  simp only [List.mem_append, List.mem_map] at hd
   rcases hd with ⟨d', hd', rfl⟩ | hd
   · exact named_checkableA (hb d' hd')
   · exact Decls.ofPaths_checkableA hb hr hbs _ d hd
@@ -7735,18 +8080,18 @@ theorem Decls.rounds_checkableA {r : Decls → Val → Val}
     Decls.bodyRoots_checkableA hb _⟩
   | n + 1 =>
     have ih := Decls.rounds_checkableA hr hb hS n
-    have hd := Decls.withPathsFrom_bodies_checkableA (S := S) hb ih.1 ih.2
+    have hd := Decls.withPathsFrom_checkableA hb hS ih.1 ih.2
     ⟨fun root h => by
       simp only [Decls.rounds, List.mem_append, List.mem_singleton] at h
       rcases h with h | h
       · exact ih.1 root h
       · rw [h]
-        exact hr hd (named_checkableA hS),
+        exact hr hd.1 hd.2,
     fun root h => by
       simp only [Decls.rounds, List.mem_append] at h
       rcases h with h | h
       · exact ih.2 root h
-      · exact Decls.bodyRoots_checkableA hd _ root h⟩
+      · exact Decls.bodyRoots_checkableA hd.1 _ root h⟩
 
 theorem Decls.roundsS_checkableA {ds : Decls} {S : Val} (hb : ∀ d, d ∈ ds → d.2.CheckableA)
     (hS : S.CheckableA) : (∀ root, root ∈ (ds.roundsS S).1 → root.CheckableA) ∧
@@ -7817,7 +8162,7 @@ theorem referPass_checkableA {ds : Decls} {r : Decls → Val → List Val} {S L 
     (hr : RootsReadable r) (hb : ∀ d, d ∈ ds → d.2.CheckableA) (hS : S.CheckableA) (hL : L.CheckableA)
     (hm : miss.CheckableA) : (ds.referPass r S L miss).CheckableA := by
   have hro := hr hb hL
-  have hdp := Decls.withPathsFrom_bodies_checkableA (S := L) (bs := []) hb hro (fun _ h => nomatch h)
+  have hdp := (Decls.withPathsFrom_checkableA (bs := []) hb hL hro (fun _ h => nomatch h)).1
   exact foldl_bodyLinks_checkableA hb hdp hm ds
     (foldl_referStep_checkableA hm _ hS (Decls.nfLinks_checkableA hb (getLastD_any_checkableA hro) _)) hb
 
@@ -8789,9 +9134,10 @@ computes on any document (`vet_error_iff`). -/
 theorem vetA_iff {m : Mode} {ds ds' : Decls} {S S' : Val} {j : Data}
     (hb' : ∀ d, d ∈ ds' → d.2.CheckableA) (hS' : S'.CheckableA) (v : Verdict) :
     vetA m ds S ds' S' j = v ↔ VetA m ds S ds' S' j v :=
-  have hbP := Decls.callsMade_checkableA (Decls.withPathsFrom_bodies_checkableA (S := S') hb'
-    (Decls.roundsD_checkableA (j := j) hb' hS').1 (Decls.roundsD_checkableA (j := j) hb' hS').2)
-  vetA_iff_data hbP (readR_checkableA hbP (named_checkableA hS')) v
+  have hP := Decls.withPathsFrom_checkableA hb' hS'
+    (Decls.roundsD_checkableA (j := j) hb' hS').1 (Decls.roundsD_checkableA (j := j) hb' hS').2
+  have hbP := Decls.callsMade_checkableA hP.1
+  vetA_iff_data hbP (readR_checkableA hbP hP.2) v
 
 /-- Whether the checker can read the document `vetA` hands `vet` with
 the data's paths read as names, with its bodies, computed. -/
@@ -8807,10 +9153,11 @@ theorem vetA_iff_readsD {m : Mode} {ds ds' : Decls} {S S' : Val} {j : Data} (h :
 read no pattern and no format. -/
 theorem vetL_iff {m : Mode} {ds : Decls} {S : Val} {j : Data} (hb : ∀ d, d ∈ ds → d.2.CheckableA)
     (hS : S.CheckableA) (v : Verdict) : vetL m ds S j = v ↔ VetL m ds S j v :=
+  have h : Decls.ReadableDoc (ds.preparedD S j) := Decls.labelled_checkableA
+    ⟨Decls.prepared_bodies_checkableA Decls.linkReader_readable (rootsD_readable j) hb hS,
+      Decls.prepared_checkableA Decls.linkReader_readable (rootsD_readable j) hb hS⟩
   vetA_iff (ds := (ds.preparedS S).1) (S := (ds.preparedS S).2) (ds' := (ds.preparedD S j).1)
-    (S' := (ds.preparedD S j).2)
-    (Decls.prepared_bodies_checkableA Decls.linkReader_readable (rootsD_readable j) hb hS)
-    (Decls.prepared_checkableA Decls.linkReader_readable (rootsD_readable j) hb hS) v
+    (S' := (ds.preparedD S j).2) h.1 h.2 v
 
 /-- `vetP` computes `VetP` on every document whose bodies, sources and
 schema read no pattern and no format. -/

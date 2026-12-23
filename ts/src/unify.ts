@@ -47,12 +47,12 @@ import { genOn } from './genrec'
 // On the way back from a refused cycle, no other branch of it is unfolded as deep again.
 const CYCLE_FLOOR = 20
 // A trial drops the refusal and tries its next arm as deep, so past this many all is refused.
-const CYCLE_LIMIT = 100
+const REFUSAL_LIMIT = 100
 
 const refusedCycle = (ctx: AontuContext, a: any, b: any): Val | undefined => {
   const depth = ctx._depth
   const deep = ctx.budget.depth <= depth.n
-  const spent = CYCLE_LIMIT <= depth.spent
+  const spent = REFUSAL_LIMIT <= depth.spent
   if (!deep && (undefined === depth.cycle || !(spent || CYCLE_FLOOR <= depth.n))) {
     return undefined
   }

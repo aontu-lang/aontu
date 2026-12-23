@@ -1117,8 +1117,7 @@ func (rv *RefVal) chaseRefCycle(ctx *Ctx, ancestors map[string]bool) bool {
 		}
 	}
 
-	// Terminates: each level adds a path to ancestors and refuses a
-	// repeat, and the tree holds finitely many distinct paths.
+	// Terminates: each level adds a path to ancestors and refuses a repeat, and the tree's paths are finite.
 	ancestors[key] = true
 	defer delete(ancestors, key)
 
@@ -1126,7 +1125,12 @@ func (rv *RefVal) chaseRefCycle(ctx *Ctx, ancestors map[string]bool) bool {
 	case *RefVal:
 		return n.chaseRefCycle(ctx, ancestors)
 	case *FuncVal:
-		for _, arg := range n.peg {
+		// Nothing reads a match's result before it's taken.
+		args := n.peg
+		if "match" == n.name {
+			args, _ = matchParts(args)
+		}
+		for _, arg := range args {
 			if aref, ok := arg.(*RefVal); ok && aref.chaseRefCycle(ctx, ancestors) { //coverage:ignore the alias-cycle rule refuses a cycle of paths before evaluation
 				return true
 			}

@@ -2534,9 +2534,9 @@ wc248	verdict	"k": integer, "x": match($.k, 2, {"b": {"c": match($.x.b.c, 1, 3, 
 wc249	verdict	"k": integer, "x": match($.k, 2, ({"b": 1}) & (match($.x.b, 1, {"c": 1}, {"c": $.y})), {"c": 3}), "y": $.x.c	{"k": 1}	{"verdict":"error"}
 wc250	verdict	"k": integer, "x": match($.k, 2, ({"b": 1}) & (match($.x.b, 1, {"c": 1}, {"c": $.y})), {"c": 3}), "y": $.x.c	{"k": 1}	{"verdict":"error","opts":{"noFill":true}}
 wc251	verdict	"k": integer, "x": match($.k, 2, ({"b": 1}) & (match($.x.b, 1, {"c": 1}, {"c": $.y})), {"c": 3}), "y": $.x.c	{"k": 1}	{"verdict":"error","opts":{"partial":true}}
-wc252	verdict	"k": integer, "x": match($.k, 2, ({"b": 1}) & (match(1, $.x.b, {"c": 1}, {"c": $.y})), {"c": 3}), "y": $.x.c	{"k": 1}	{"verdict":"error"}
-wc253	verdict	"k": integer, "x": match($.k, 2, ({"b": 1}) & (match(1, $.x.b, {"c": 1}, {"c": $.y})), {"c": 3}), "y": $.x.c	{"k": 1}	{"verdict":"error","opts":{"noFill":true}}
-wc254	verdict	"k": integer, "x": match($.k, 2, ({"b": 1}) & (match(1, $.x.b, {"c": 1}, {"c": $.y})), {"c": 3}), "y": $.x.c	{"k": 1}	{"verdict":"error","opts":{"partial":true}}
+wc252	verdict	"k": integer, "x": match($.k, 2, ({"b": 2}) & (match(1, $.x.b, {"c": 1}, {"c": $.y})), {"c": 3}), "y": $.x.c	{"k": 1}	{"verdict":"error"}
+wc253	verdict	"k": integer, "x": match($.k, 2, ({"b": 2}) & (match(1, $.x.b, {"c": 1}, {"c": $.y})), {"c": 3}), "y": $.x.c	{"k": 1}	{"verdict":"error","opts":{"noFill":true}}
+wc254	verdict	"k": integer, "x": match($.k, 2, ({"b": 2}) & (match(1, $.x.b, {"c": 1}, {"c": $.y})), {"c": 3}), "y": $.x.c	{"k": 1}	{"verdict":"error","opts":{"partial":true}}
 wc255	verdict	"v": match(1, $.v.z, {"y": $.w}, {"y": 1}), "w": $.v.y	{}	{"verdict":"error"}
 wc256	verdict	"v": match(1, $.v.z, {"y": $.w}, {"y": 1}), "w": $.v.y	{}	{"verdict":"error","opts":{"noFill":true}}
 wc257	verdict	"v": match(1, $.v.z, {"y": $.w}, {"y": 1}), "w": $.v.y	{}	{"verdict":"error","opts":{"partial":true}}
@@ -2645,6 +2645,177 @@ wc359	verdict	[pack($.0.a, {"v": 1})]	[{}]	{"verdict":"error","opts":{"partial":
 wc360	verdict	deprecate({"x": $.y, "y": $.x}, {})	{}	{"verdict":"error"}
 wc361	verdict	deprecate({"x": $.y, "y": $.x}, {})	{}	{"verdict":"error","opts":{"noFill":true}}
 wc362	verdict	deprecate({"x": $.y, "y": $.x}, {})	{}	{"verdict":"error","opts":{"partial":true}}
+# No data takes two results of a `match`, so a cycle has to close within one
+# (decision 158), in rows ra0 on; `match`es that choose by the same subject
+# and patterns take the same result, so they are read as one.
+ra0	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a})	{}	{"verdict":"incomplete"}
+ra1	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra2	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a})	{}	{"verdict":"valid","opts":{"partial":true}}
+ra3	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a})	{"k": 1}	{"verdict":"valid"}
+ra4	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a})	{"k": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra5	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a})	{"k": 1}	{"verdict":"valid","opts":{"partial":true}}
+ra6	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a})	{"k": 2}	{"verdict":"valid"}
+ra7	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a})	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra8	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a})	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ra9	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, 3, {"a": 1, "b": $.x.a}, {"a": 1, "b": 1})	{}	{"verdict":"incomplete"}
+ra10	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, 3, {"a": 1, "b": $.x.a}, {"a": 1, "b": 1})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra11	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, 3, {"a": 1, "b": $.x.a}, {"a": 1, "b": 1})	{}	{"verdict":"valid","opts":{"partial":true}}
+ra12	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, 3, {"a": 1, "b": $.x.a}, {"a": 1, "b": 1})	{"k": 3}	{"verdict":"valid"}
+ra13	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, 3, {"a": 1, "b": $.x.a}, {"a": 1, "b": 1})	{"k": 3}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra14	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, 3, {"a": 1, "b": $.x.a}, {"a": 1, "b": 1})	{"k": 3}	{"verdict":"valid","opts":{"partial":true}}
+ra15	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, 3, {"a": 1, "b": $.x.a})	{"k": 2}	{"verdict":"valid"}
+ra16	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, 3, {"a": 1, "b": $.x.a})	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra17	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, 3, {"a": 1, "b": $.x.a})	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ra18	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, 3, {"a": $.x.b, "b": $.x.a}, {"a": 1, "b": $.x.a})	{"k": 1}	{"verdict":"error"}
+ra19	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, 3, {"a": $.x.b, "b": $.x.a}, {"a": 1, "b": $.x.a})	{"k": 1}	{"verdict":"error","opts":{"noFill":true}}
+ra20	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, 3, {"a": $.x.b, "b": $.x.a}, {"a": 1, "b": $.x.a})	{"k": 1}	{"verdict":"error","opts":{"partial":true}}
+ra21	verdict	"k": integer, "x": match($.k, "s", {"a": $.x.b, "b": $.x.a}, {"a": 1, "b": $.x.a})	{"k": 1}	{"verdict":"valid"}
+ra22	verdict	"k": integer, "x": match($.k, "s", {"a": $.x.b, "b": $.x.a}, {"a": 1, "b": $.x.a})	{"k": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra23	verdict	"k": integer, "x": match($.k, "s", {"a": $.x.b, "b": $.x.a}, {"a": 1, "b": $.x.a})	{"k": 1}	{"verdict":"valid","opts":{"partial":true}}
+ra24	verdict	"k": integer, "x": match($.k, 2, {"a": $.y, "b": $.x.a, "c": 1}, {"a": 1, "b": $.y, "c": $.y}), "y": $.x.b	{}	{"verdict":"error"}
+ra25	verdict	"k": integer, "x": match($.k, 2, {"a": $.y, "b": $.x.a, "c": 1}, {"a": 1, "b": $.y, "c": $.y}), "y": $.x.b	{}	{"verdict":"error","opts":{"noFill":true}}
+ra26	verdict	"k": integer, "x": match($.k, 2, {"a": $.y, "b": $.x.a, "c": 1}, {"a": 1, "b": $.y, "c": $.y}), "y": $.x.b	{}	{"verdict":"error","opts":{"partial":true}}
+ra27	verdict	"k": integer, "x": match($.k, 2, {"a": $.y, "b": 1}, {"a": 1, "b": $.z}), "y": $.x.b, "z": $.x.a	{}	{"verdict":"incomplete"}
+ra28	verdict	"k": integer, "x": match($.k, 2, {"a": $.y, "b": 1}, {"a": 1, "b": $.z}), "y": $.x.b, "z": $.x.a	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra29	verdict	"k": integer, "x": match($.k, 2, {"a": $.y, "b": 1}, {"a": 1, "b": $.z}), "y": $.x.b, "z": $.x.a	{}	{"verdict":"valid","opts":{"partial":true}}
+ra30	verdict	"k": integer, "x": match($.k, 2, {"a": {"c": $.x.b}, "b": 1}, {"a": {"c": 1}, "b": $.x.a.c})	{"k": 1}	{"verdict":"valid"}
+ra31	verdict	"k": integer, "x": match($.k, 2, {"a": {"c": $.x.b}, "b": 1}, {"a": {"c": 1}, "b": $.x.a.c})	{"k": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra32	verdict	"k": integer, "x": match($.k, 2, {"a": {"c": $.x.b}, "b": 1}, {"a": {"c": 1}, "b": $.x.a.c})	{"k": 1}	{"verdict":"valid","opts":{"partial":true}}
+ra33	verdict	"k": integer, "x": match($.k, 2, [$.x."1", 1], [1, $.x."0"])	{"k": 2}	{"verdict":"valid"}
+ra34	verdict	"k": integer, "x": match($.k, 2, [$.x."1", 1], [1, $.x."0"])	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra35	verdict	"k": integer, "x": match($.k, 2, [$.x."1", 1], [1, $.x."0"])	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ra36	verdict	"k": integer, "x": ({"a": integer, "b": integer}) & (match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a}))	{"k": 2, "x": {"a": 1}}	{"verdict":"valid"}
+ra37	verdict	"k": integer, "x": ({"a": integer, "b": integer}) & (match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a}))	{"k": 2, "x": {"a": 1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra38	verdict	"k": integer, "x": ({"a": integer, "b": integer}) & (match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a}))	{"k": 2, "x": {"a": 1}}	{"verdict":"valid","opts":{"partial":true}}
+ra39	verdict	"k": integer, "x": ({"a": integer, "b": integer}) & (match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a}))	{"k": 2, "x": {"a": 2}}	{"verdict":"invalid"}
+ra40	verdict	"k": integer, "x": ({"a": integer, "b": integer}) & (match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a}))	{"k": 2, "x": {"a": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+ra41	verdict	"k": integer, "x": ({"a": integer, "b": integer}) & (match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a}))	{"k": 2, "x": {"a": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+ra42	verdict	"k": integer, "x": (match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a})) | ("s")	{"k": 1}	{"verdict":"incomplete"}
+ra43	verdict	"k": integer, "x": (match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a})) | ("s")	{"k": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra44	verdict	"k": integer, "x": (match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a})) | ("s")	{"k": 1}	{"verdict":"valid","opts":{"partial":true}}
+ra45	verdict	"k": integer, "x": deprecate(match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a}), {})	{}	{"verdict":"incomplete"}
+ra46	verdict	"k": integer, "x": deprecate(match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a}), {})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra47	verdict	"k": integer, "x": deprecate(match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a}), {})	{}	{"verdict":"valid","opts":{"partial":true}}
+ra48	verdict	"k": integer, "p": {"t": {"a": $.x.b, "b": 1}}, "x": match($.k, 2, $.p.t, {"a": 1, "b": $.x.a})	{"k": 2}	{"verdict":"valid"}
+ra49	verdict	"k": integer, "p": {"t": {"a": $.x.b, "b": 1}}, "x": match($.k, 2, $.p.t, {"a": 1, "b": $.x.a})	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra50	verdict	"k": integer, "p": {"t": {"a": $.x.b, "b": 1}}, "x": match($.k, 2, $.p.t, {"a": 1, "b": $.x.a})	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ra51	verdict	"k": integer, "x": match($.k, 2, {"a": add(1, $.x.b), "b": 1}, {"a": 1, "b": add(1, $.x.a)})	{"k": 1}	{"verdict":"valid"}
+ra52	verdict	"k": integer, "x": match($.k, 2, {"a": add(1, $.x.b), "b": 1}, {"a": 1, "b": add(1, $.x.a)})	{"k": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra53	verdict	"k": integer, "x": match($.k, 2, {"a": add(1, $.x.b), "b": 1}, {"a": 1, "b": add(1, $.x.a)})	{"k": 1}	{"verdict":"valid","opts":{"partial":true}}
+ra54	verdict	"k": integer, "x": match($.k, 2, {"a": match($.x.b, 1, 5, 6), "b": 1}, {"a": 1, "b": match($.x.a, 1, 5, 6)})	{"k": 1}	{"verdict":"valid"}
+ra55	verdict	"k": integer, "x": match($.k, 2, {"a": match($.x.b, 1, 5, 6), "b": 1}, {"a": 1, "b": match($.x.a, 1, 5, 6)})	{"k": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra56	verdict	"k": integer, "x": match($.k, 2, {"a": match($.x.b, 1, 5, 6), "b": 1}, {"a": 1, "b": match($.x.a, 1, 5, 6)})	{"k": 1}	{"verdict":"valid","opts":{"partial":true}}
+ra57	verdict	"k": integer, "x": match($.k, 2, {"a": .b, "b": 1}, {"a": 1, "b": .a})	{"k": 2}	{"verdict":"valid"}
+ra58	verdict	"k": integer, "x": match($.k, 2, {"a": .b, "b": 1}, {"a": 1, "b": .a})	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra59	verdict	"k": integer, "x": match($.k, 2, {"a": .b, "b": 1}, {"a": 1, "b": .a})	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ra60	verdict	"x": ({"m": {}, "n": {}}) & ({&: {"k": integer, "a": match(.k, 2, 1, .b), "b": match(.k, 2, (.a) & (integer), 1)}})	{"x": {"m": {"k": 1}, "n": {"k": 2}}}	{"verdict":"valid"}
+ra61	verdict	"x": ({"m": {}, "n": {}}) & ({&: {"k": integer, "a": match(.k, 2, 1, .b), "b": match(.k, 2, (.a) & (integer), 1)}})	{"x": {"m": {"k": 1}, "n": {"k": 2}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra62	verdict	"x": ({"m": {}, "n": {}}) & ({&: {"k": integer, "a": match(.k, 2, 1, .b), "b": match(.k, 2, (.a) & (integer), 1)}})	{"x": {"m": {"k": 1}, "n": {"k": 2}}}	{"verdict":"valid","opts":{"partial":true}}
+ra63	verdict	"k": integer, "x": match($.k, 2, {"a": $.y.b, "b": 1}, {"a": 1, "b": $.x.a}), "y": $.x	{}	{"verdict":"incomplete"}
+ra64	verdict	"k": integer, "x": match($.k, 2, {"a": $.y.b, "b": 1}, {"a": 1, "b": $.x.a}), "y": $.x	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra65	verdict	"k": integer, "x": match($.k, 2, {"a": $.y.b, "b": 1}, {"a": 1, "b": $.x.a}), "y": $.x	{}	{"verdict":"valid","opts":{"partial":true}}
+ra66	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a}), "y": $.x, "z": $.y.a	{"k": 1}	{"verdict":"valid"}
+ra67	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a}), "y": $.x, "z": $.y.a	{"k": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra68	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a}), "y": $.x, "z": $.y.a	{"k": 1}	{"verdict":"valid","opts":{"partial":true}}
+ra69	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a}), "w": $.x.a, "z": $.x.b	{"k": 2}	{"verdict":"valid"}
+ra70	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a}), "w": $.x.a, "z": $.x.b	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra71	verdict	"k": integer, "x": match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a}), "w": $.x.a, "z": $.x.b	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ra72	verdict	"k": integer, "x": {"b": match($.k, 2, $.z.b, {"c": 1})}, "z": {"b": match($.k, 2, 3, $.x.b)}	{}	{"verdict":"incomplete"}
+ra73	verdict	"k": integer, "x": {"b": match($.k, 2, $.z.b, {"c": 1})}, "z": {"b": match($.k, 2, 3, $.x.b)}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra74	verdict	"k": integer, "x": {"b": match($.k, 2, $.z.b, {"c": 1})}, "z": {"b": match($.k, 2, 3, $.x.b)}	{}	{"verdict":"valid","opts":{"partial":true}}
+ra75	verdict	"k": integer, "l": integer, "q": {"a": match($.k, 2, $.q.b, 1), "b": match($.k, 2, 1, $.q.a)}	{}	{"verdict":"incomplete"}
+ra76	verdict	"k": integer, "l": integer, "q": {"a": match($.k, 2, $.q.b, 1), "b": match($.k, 2, 1, $.q.a)}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra77	verdict	"k": integer, "l": integer, "q": {"a": match($.k, 2, $.q.b, 1), "b": match($.k, 2, 1, $.q.a)}	{}	{"verdict":"valid","opts":{"partial":true}}
+ra78	verdict	"k": integer, "l": integer, "q": {"a": match($.k, 2, $.q.b, 1), "b": match($.k, 2, 1, $.q.a)}	{"k": 2}	{"verdict":"incomplete"}
+ra79	verdict	"k": integer, "l": integer, "q": {"a": match($.k, 2, $.q.b, 1), "b": match($.k, 2, 1, $.q.a)}	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra80	verdict	"k": integer, "l": integer, "q": {"a": match($.k, 2, $.q.b, 1), "b": match($.k, 2, 1, $.q.a)}	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ra81	verdict	"k": integer, "l": integer, "q": {"a": match($.k, 2, $.q.b, 1), "b": match($.k, 2, $.q.a, 1)}	{"k": 1}	{"verdict":"error"}
+ra82	verdict	"k": integer, "l": integer, "q": {"a": match($.k, 2, $.q.b, 1), "b": match($.k, 2, $.q.a, 1)}	{"k": 1}	{"verdict":"error","opts":{"noFill":true}}
+ra83	verdict	"k": integer, "l": integer, "q": {"a": match($.k, 2, $.q.b, 1), "b": match($.k, 2, $.q.a, 1)}	{"k": 1}	{"verdict":"error","opts":{"partial":true}}
+ra84	verdict	"k": integer, "l": integer, "q": {"a": match($.k, 2, $.q.b, 1), "b": match($.l, 2, 1, $.q.a)}	{"k": 1, "l": 1}	{"verdict":"error"}
+ra85	verdict	"k": integer, "l": integer, "q": {"a": match($.k, 2, $.q.b, 1), "b": match($.l, 2, 1, $.q.a)}	{"k": 1, "l": 1}	{"verdict":"error","opts":{"noFill":true}}
+ra86	verdict	"k": integer, "l": integer, "q": {"a": match($.k, 2, $.q.b, 1), "b": match($.l, 2, 1, $.q.a)}	{"k": 1, "l": 1}	{"verdict":"error","opts":{"partial":true}}
+ra87	verdict	"k": integer, "l": integer, "q": {"a": match($.k, 2, $.q.b, 1), "b": match($.k, 3, $.q.a, 1)}	{"k": 1}	{"verdict":"error"}
+ra88	verdict	"k": integer, "l": integer, "q": {"a": match($.k, 2, $.q.b, 1), "b": match($.k, 3, $.q.a, 1)}	{"k": 1}	{"verdict":"error","opts":{"noFill":true}}
+ra89	verdict	"k": integer, "l": integer, "q": {"a": match($.k, 2, $.q.b, 1), "b": match($.k, 3, $.q.a, 1)}	{"k": 1}	{"verdict":"error","opts":{"partial":true}}
+ra90	verdict	"q": {"k": integer, "a": match(.k, 2, $.q.b, 1), "b": match($.q.k, 2, 1, .a)}	{"q": {"k": 1}}	{"verdict":"valid"}
+ra91	verdict	"q": {"k": integer, "a": match(.k, 2, $.q.b, 1), "b": match($.q.k, 2, 1, .a)}	{"q": {"k": 1}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra92	verdict	"q": {"k": integer, "a": match(.k, 2, $.q.b, 1), "b": match($.q.k, 2, 1, .a)}	{"q": {"k": 1}}	{"verdict":"valid","opts":{"partial":true}}
+ra93	verdict	"a": {"x": {"p": match(key(1), "x", $.a.y.p, 1)}, "y": {"p": match(key(1), "x", 1, $.a.x.p)}}	{}	{"verdict":"error"}
+ra94	verdict	"a": {"x": {"p": match(key(1), "x", $.a.y.p, 1)}, "y": {"p": match(key(1), "x", 1, $.a.x.p)}}	{}	{"verdict":"error","opts":{"noFill":true}}
+ra95	verdict	"a": {"x": {"p": match(key(1), "x", $.a.y.p, 1)}, "y": {"p": match(key(1), "x", 1, $.a.x.p)}}	{}	{"verdict":"error","opts":{"partial":true}}
+ra96	verdict	"x": {"k": integer, "a": match(.k, 2, $.y.a, 1)}, "y": {"k": integer, "a": match(.k, 2, 1, $.x.a)}	{"x": {"k": 1}, "y": {"k": 1}}	{"verdict":"error"}
+ra97	verdict	"x": {"k": integer, "a": match(.k, 2, $.y.a, 1)}, "y": {"k": integer, "a": match(.k, 2, 1, $.x.a)}	{"x": {"k": 1}, "y": {"k": 1}}	{"verdict":"error","opts":{"noFill":true}}
+ra98	verdict	"x": {"k": integer, "a": match(.k, 2, $.y.a, 1)}, "y": {"k": integer, "a": match(.k, 2, 1, $.x.a)}	{"x": {"k": 1}, "y": {"k": 1}}	{"verdict":"error","opts":{"partial":true}}
+ra99	verdict	"k": integer, "l": integer, "x": match($.k, 2, match($.l, 3, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a}), {"a": 1, "b": 1})	{"k": 2, "l": 1}	{"verdict":"valid"}
+ra100	verdict	"k": integer, "l": integer, "x": match($.k, 2, match($.l, 3, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a}), {"a": 1, "b": 1})	{"k": 2, "l": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra101	verdict	"k": integer, "l": integer, "x": match($.k, 2, match($.l, 3, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a}), {"a": 1, "b": 1})	{"k": 2, "l": 1}	{"verdict":"valid","opts":{"partial":true}}
+ra102	verdict	"k": integer, "l": integer, "x": match($.k, 2, match($.l, 3, {"a": $.x.b, "b": $.x.a}, {"a": 1, "b": $.x.a}), {"a": 1, "b": 1})	{"k": 2, "l": 1}	{"verdict":"error"}
+ra103	verdict	"k": integer, "l": integer, "x": match($.k, 2, match($.l, 3, {"a": $.x.b, "b": $.x.a}, {"a": 1, "b": $.x.a}), {"a": 1, "b": 1})	{"k": 2, "l": 1}	{"verdict":"error","opts":{"noFill":true}}
+ra104	verdict	"k": integer, "l": integer, "x": match($.k, 2, match($.l, 3, {"a": $.x.b, "b": $.x.a}, {"a": 1, "b": $.x.a}), {"a": 1, "b": 1})	{"k": 2, "l": 1}	{"verdict":"error","opts":{"partial":true}}
+ra105	verdict	"k": integer, "x": match($.k, 2, match($.k, 2, {"a": $.x.b, "b": 1}, {"a": $.x.b, "b": $.x.a}), {"a": 1, "b": $.x.a})	{"k": 2}	{"verdict":"valid"}
+ra106	verdict	"k": integer, "x": match($.k, 2, match($.k, 2, {"a": $.x.b, "b": 1}, {"a": $.x.b, "b": $.x.a}), {"a": 1, "b": $.x.a})	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra107	verdict	"k": integer, "x": match($.k, 2, match($.k, 2, {"a": $.x.b, "b": 1}, {"a": $.x.b, "b": $.x.a}), {"a": 1, "b": $.x.a})	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ra108	verdict	"k": integer, "x": match($.k, 2, match($.k, 2, {"a": $.x.b, "b": $.x.a}, {"a": $.x.b, "b": 1}), {"a": 1, "b": $.x.a})	{"k": 1}	{"verdict":"error"}
+ra109	verdict	"k": integer, "x": match($.k, 2, match($.k, 2, {"a": $.x.b, "b": $.x.a}, {"a": $.x.b, "b": 1}), {"a": 1, "b": $.x.a})	{"k": 1}	{"verdict":"error","opts":{"noFill":true}}
+ra110	verdict	"k": integer, "x": match($.k, 2, match($.k, 2, {"a": $.x.b, "b": $.x.a}, {"a": $.x.b, "b": 1}), {"a": 1, "b": $.x.a})	{"k": 1}	{"verdict":"error","opts":{"partial":true}}
+ra111	verdict	"k": 2, "q": {"a": match($.k, 2, $.q.b, 1), "b": match($.k, 2, 1, $.q.a)}	{}	{"verdict":"valid"}
+ra112	verdict	"k": 2, "q": {"a": match($.k, 2, $.q.b, 1), "b": match($.k, 2, 1, $.q.a)}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra113	verdict	"k": 2, "q": {"a": match($.k, 2, $.q.b, 1), "b": match($.k, 2, 1, $.q.a)}	{}	{"verdict":"valid","opts":{"partial":true}}
+ra114	verdict	"k": 2, "q": {"a": match($.k, 2, $.q.b, 1), "b": match($.k, 2, $.q.a, 1)}	{}	{"verdict":"error"}
+ra115	verdict	"k": 2, "q": {"a": match($.k, 2, $.q.b, 1), "b": match($.k, 2, $.q.a, 1)}	{}	{"verdict":"error","opts":{"noFill":true}}
+ra116	verdict	"k": 2, "q": {"a": match($.k, 2, $.q.b, 1), "b": match($.k, 2, $.q.a, 1)}	{}	{"verdict":"error","opts":{"partial":true}}
+ra117	verdict	%c = match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a})\n"k": integer, "x": %c	{}	{"verdict":"incomplete"}
+ra118	verdict	%c = match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a})\n"k": integer, "x": %c	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra119	verdict	%c = match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a})\n"k": integer, "x": %c	{}	{"verdict":"valid","opts":{"partial":true}}
+ra120	verdict	%c = match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a})\n"k": integer, "x": %c	{"k": 2}	{"verdict":"valid"}
+ra121	verdict	%c = match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a})\n"k": integer, "x": %c	{"k": 2}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra122	verdict	%c = match($.k, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a})\n"k": integer, "x": %c	{"k": 2}	{"verdict":"valid","opts":{"partial":true}}
+ra123	verdict	%c = $.k\n"k": integer, "x": match(%c, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a})	{"k": 1}	{"verdict":"valid"}
+ra124	verdict	%c = $.k\n"k": integer, "x": match(%c, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a})	{"k": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra125	verdict	%c = $.k\n"k": integer, "x": match(%c, 2, {"a": $.x.b, "b": 1}, {"a": 1, "b": $.x.a})	{"k": 1}	{"verdict":"valid","opts":{"partial":true}}
+ra126	verdict	%c = $.k\n"k": integer, "l": integer, "q": {"a": match(%c, 2, $.q.b, 1), "b": match(%c, 2, 1, $.q.a)}	{"k": 1}	{"verdict":"error"}
+ra127	verdict	%c = $.k\n"k": integer, "l": integer, "q": {"a": match(%c, 2, $.q.b, 1), "b": match(%c, 2, 1, $.q.a)}	{"k": 1}	{"verdict":"error","opts":{"noFill":true}}
+ra128	verdict	%c = $.k\n"k": integer, "l": integer, "q": {"a": match(%c, 2, $.q.b, 1), "b": match(%c, 2, 1, $.q.a)}	{"k": 1}	{"verdict":"error","opts":{"partial":true}}
+ra129	verdict	%c = match($.k, 2, %d, 1)\n%d = match($.k, 2, 1, %c)\n"k": integer, "x": %c	{"k": 1}	{"verdict":"valid"}
+ra130	verdict	%c = match($.k, 2, %d, 1)\n%d = match($.k, 2, 1, %c)\n"k": integer, "x": %c	{"k": 1}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra131	verdict	%c = match($.k, 2, %d, 1)\n%d = match($.k, 2, 1, %c)\n"k": integer, "x": %c	{"k": 1}	{"verdict":"valid","opts":{"partial":true}}
+ra132	verdict	%c = match($.k, 2, %d, %d)\n%d = match($.k, 2, 1, %c)\n"k": integer, "x": %c	{"k": 1}	{"verdict":"error"}
+ra133	verdict	%c = match($.k, 2, %d, %d)\n%d = match($.k, 2, 1, %c)\n"k": integer, "x": %c	{"k": 1}	{"verdict":"error","opts":{"noFill":true}}
+ra134	verdict	%c = match($.k, 2, %d, %d)\n%d = match($.k, 2, 1, %c)\n"k": integer, "x": %c	{"k": 1}	{"verdict":"error","opts":{"partial":true}}
+ra135	verdict	"k": {"n": integer}, "q": {"a": match(1, $.k.n, $.q.b, 1), "b": match(1, $.k.n, 1, $.q.a)}	{"k": {"n": 2}}	{"verdict":"valid"}
+ra136	verdict	"k": {"n": integer}, "q": {"a": match(1, $.k.n, $.q.b, 1), "b": match(1, $.k.n, 1, $.q.a)}	{"k": {"n": 2}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra137	verdict	"k": {"n": integer}, "q": {"a": match(1, $.k.n, $.q.b, 1), "b": match(1, $.k.n, 1, $.q.a)}	{"k": {"n": 2}}	{"verdict":"valid","opts":{"partial":true}}
+ra138	verdict	"k": path, "q": {"a": match($.k, path(.foo), $.q.b, 1), "b": match($.k, path($.q.foo), 1, $.q.a)}	{}	{"verdict":"error"}
+ra139	verdict	"k": path, "q": {"a": match($.k, path(.foo), $.q.b, 1), "b": match($.k, path($.q.foo), 1, $.q.a)}	{}	{"verdict":"error","opts":{"noFill":true}}
+ra140	verdict	"k": path, "q": {"a": match($.k, path(.foo), $.q.b, 1), "b": match($.k, path($.q.foo), 1, $.q.a)}	{}	{"verdict":"error","opts":{"partial":true}}
+ra141	verdict	"k": path($.q.foo), "q": {"a": match($.k, path(.foo), $.q.b, 1), "b": match($.k, path($.q.foo), 1, $.q.a)}	{}	{"verdict":"error"}
+ra142	verdict	"k": path($.q.foo), "q": {"a": match($.k, path(.foo), $.q.b, 1), "b": match($.k, path($.q.foo), 1, $.q.a)}	{}	{"verdict":"error","opts":{"noFill":true}}
+ra143	verdict	"k": path($.q.foo), "q": {"a": match($.k, path(.foo), $.q.b, 1), "b": match($.k, path($.q.foo), 1, $.q.a)}	{}	{"verdict":"error","opts":{"partial":true}}
+ra144	verdict	"k": path, "q": {"a": match($.k, path($.q.foo), $.q.b, 1), "b": match($.k, path($.q.foo), 1, $.q.a)}	{}	{"verdict":"incomplete"}
+ra145	verdict	"k": path, "q": {"a": match($.k, path($.q.foo), $.q.b, 1), "b": match($.k, path($.q.foo), 1, $.q.a)}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra146	verdict	"k": path, "q": {"a": match($.k, path($.q.foo), $.q.b, 1), "b": match($.k, path($.q.foo), 1, $.q.a)}	{}	{"verdict":"valid","opts":{"partial":true}}
+ra147	verdict	"k": path, "q": {"a": match($.k, path(.foo), $.q.b, 1), "b": match($.k, path(.foo), 1, $.q.a)}	{}	{"verdict":"incomplete"}
+ra148	verdict	"k": path, "q": {"a": match($.k, path(.foo), $.q.b, 1), "b": match($.k, path(.foo), 1, $.q.a)}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra149	verdict	"k": path, "q": {"a": match($.k, path(.foo), $.q.b, 1), "b": match($.k, path(.foo), 1, $.q.a)}	{}	{"verdict":"valid","opts":{"partial":true}}
+ra150	verdict	"k": path(.foo), "q": {"a": match($.k, path(.foo), $.q.b, 1), "b": match($.k, path(.foo), 1, $.q.a)}	{}	{"verdict":"valid"}
+ra151	verdict	"k": path(.foo), "q": {"a": match($.k, path(.foo), $.q.b, 1), "b": match($.k, path(.foo), 1, $.q.a)}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra152	verdict	"k": path(.foo), "q": {"a": match($.k, path(.foo), $.q.b, 1), "b": match($.k, path(.foo), 1, $.q.a)}	{}	{"verdict":"valid","opts":{"partial":true}}
+ra153	verdict	"v": integer, "q": {"v": integer, "a": match(each([1], ..v), close([2]), $.q.b, 1), "b": match(each([1], $.v), close([2]), 1, $.q.a)}	{}	{"verdict":"error"}
+ra154	verdict	"v": integer, "q": {"v": integer, "a": match(each([1], ..v), close([2]), $.q.b, 1), "b": match(each([1], $.v), close([2]), 1, $.q.a)}	{}	{"verdict":"error","opts":{"noFill":true}}
+ra155	verdict	"v": integer, "q": {"v": integer, "a": match(each([1], ..v), close([2]), $.q.b, 1), "b": match(each([1], $.v), close([2]), 1, $.q.a)}	{}	{"verdict":"error","opts":{"partial":true}}
+ra156	verdict	"v": integer, "q": {"v": integer, "a": match(each([1], ..v), close([2]), $.q.b, 1), "b": match(each([1], $.v), close([2]), 1, $.q.a)}	{"v": 1, "q": {"v": 2}}	{"verdict":"error"}
+ra157	verdict	"v": integer, "q": {"v": integer, "a": match(each([1], ..v), close([2]), $.q.b, 1), "b": match(each([1], $.v), close([2]), 1, $.q.a)}	{"v": 1, "q": {"v": 2}}	{"verdict":"error","opts":{"noFill":true}}
+ra158	verdict	"v": integer, "q": {"v": integer, "a": match(each([1], ..v), close([2]), $.q.b, 1), "b": match(each([1], $.v), close([2]), 1, $.q.a)}	{"v": 1, "q": {"v": 2}}	{"verdict":"error","opts":{"partial":true}}
+ra159	verdict	"v": integer, "q": {"v": integer, "a": match(each([1], $.v), close([2]), $.q.b, 1), "b": match(each([1], $.v), close([2]), 1, $.q.a)}	{"v": 1, "q": {"v": 2}}	{"verdict":"valid"}
+ra160	verdict	"v": integer, "q": {"v": integer, "a": match(each([1], $.v), close([2]), $.q.b, 1), "b": match(each([1], $.v), close([2]), 1, $.q.a)}	{"v": 1, "q": {"v": 2}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra161	verdict	"v": integer, "q": {"v": integer, "a": match(each([1], $.v), close([2]), $.q.b, 1), "b": match(each([1], $.v), close([2]), 1, $.q.a)}	{"v": 1, "q": {"v": 2}}	{"verdict":"valid","opts":{"partial":true}}
+ra162	verdict	"v": integer, "q": {"v": integer, "a": match(pack({"m": 1}, ..v), {"m": 2}, $.q.b, 1), "b": match(pack({"m": 1}, $.v), {"m": 2}, 1, $.q.a)}	{}	{"verdict":"error"}
+ra163	verdict	"v": integer, "q": {"v": integer, "a": match(pack({"m": 1}, ..v), {"m": 2}, $.q.b, 1), "b": match(pack({"m": 1}, $.v), {"m": 2}, 1, $.q.a)}	{}	{"verdict":"error","opts":{"noFill":true}}
+ra164	verdict	"v": integer, "q": {"v": integer, "a": match(pack({"m": 1}, ..v), {"m": 2}, $.q.b, 1), "b": match(pack({"m": 1}, $.v), {"m": 2}, 1, $.q.a)}	{}	{"verdict":"error","opts":{"partial":true}}
+ra165	verdict	"v": integer, "q": {"v": integer, "a": match(apply(1, .v), 2, $.q.b, 1), "b": match(apply(1, $.q.v), 2, 1, $.q.a)}	{"v": 1, "q": {"v": 2}}	{"verdict":"valid"}
+ra166	verdict	"v": integer, "q": {"v": integer, "a": match(apply(1, .v), 2, $.q.b, 1), "b": match(apply(1, $.q.v), 2, 1, $.q.a)}	{"v": 1, "q": {"v": 2}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ra167	verdict	"v": integer, "q": {"v": integer, "a": match(apply(1, .v), 2, $.q.b, 1), "b": match(apply(1, $.q.v), 2, 1, $.q.a)}	{"v": 1, "q": {"v": 2}}	{"verdict":"valid","opts":{"partial":true}}
 dp0	verdict	"v": sum($.x), "x": [_, 1]	{"v": 3, "x": [2, 1]}	{"verdict":"error"}
 dp1	verdict	"v": sum($.x), "x": [_, 1]	{"v": 3, "x": [2, 1]}	{"verdict":"error","opts":{"noFill":true}}
 dp2	verdict	"v": sum($.x), "x": [_, 1]	{"v": 3, "x": [2, 1]}	{"verdict":"error","opts":{"partial":true}}

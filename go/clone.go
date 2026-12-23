@@ -399,7 +399,7 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		copyMarks(out, n)
 		return out
 	case *FuncVal:
-		out := &FuncVal{name: n.name, prepared: n.prepared, declared: n.declared, keyed: n.keyed, arrives: n.arrives, captured: n.captured, copyMade: n.copyMade}
+		out := &FuncVal{name: n.name, prepared: n.prepared, declared: n.declared, keyed: n.keyed, arrives: n.arrives, captured: n.captured, copyMade: n.copyMade, asks: n.asks}
 		out.dc = n.dc
 		out.site.sp = n.site.sp
 		out.path = overlayPath(path, n.path)

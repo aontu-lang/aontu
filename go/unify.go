@@ -232,7 +232,7 @@ func uniteRaw(ctx *Ctx, a, b Val) Val {
 		return t.cycle
 	}
 	if t := ctx.trials; nil != t && nil != t.cycle {
-		spent := cycleLimit <= t.spent
+		spent := refusalLimit <= t.spent
 		if (spent || cycleFloor < ctx.depth) && slices.Contains(ctx.err, t.cycle) {
 			return t.cycle
 		}
@@ -321,7 +321,7 @@ const maxUniteDepth = 1000
 const cycleFloor = 20
 
 // A trial drops the refusal and tries its next arm as deep, so past this many all is refused.
-const cycleLimit = 100
+const refusalLimit = 100
 
 // linkSite is a link the output takes, where it stands, where its address
 // is read from, a relation's for its leaf, and how to put a value there.
