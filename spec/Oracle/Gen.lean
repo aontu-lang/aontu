@@ -117,7 +117,7 @@ theorem list_gen_output_exact : ∀ v ∈ listGenVals, ∀ (env : Env) (root j :
   fun v hv _ _ j => output_iff (listGenVals_checkable v hv) j
 
 /-- The `gens` rows: each value under the key `v` that generates, with
-the JSON the engines must write for it, a cell as `Val.cell` writes one.
+the JSON the engines must write for it, a cell as `cellText` writes one.
 A value that generates nothing has no row, since the definition gives
 no code for it until P5. -/
 def genRows (tag : String) (vals : List Val) : IO Unit := do
@@ -126,7 +126,7 @@ def genRows (tag : String) (vals : List Val) : IO Unit := do
     let some src := v.cell | throw (IO.userError "a value of the fragment has no text")
     if let some j := output v then
       let some json := j.json | throw (IO.userError "an output has no JSON")
-      IO.println (tag ++ toString i ++ "\tgens\tv: " ++ src ++ "\t{\"v\":" ++ json.replace "\\" "\\\\" ++ "}")
+      IO.println (tag ++ toString i ++ "\tgens\tv: " ++ src ++ "\t" ++ cellText ("{\"v\":" ++ json ++ "}"))
     i := i + 1
 
 /-- The `gens` rows of values read as a document reads them, so that a
@@ -137,7 +137,7 @@ def readGenRows (tag : String) (vals : List Val) : IO Unit := do
     let some src := v.cell | throw (IO.userError "a value of the fragment has no text")
     if let some j := output (Decls.readR [] v) then
       let some json := j.json | throw (IO.userError "an output has no JSON")
-      IO.println (tag ++ toString i ++ "\tgens\tv: " ++ src ++ "\t{\"v\":" ++ json.replace "\\" "\\\\" ++ "}")
+      IO.println (tag ++ toString i ++ "\tgens\tv: " ++ src ++ "\t" ++ cellText ("{\"v\":" ++ json ++ "}"))
     i := i + 1
 
 /-- The numbers `Number.significant` is run on, each with a count of
@@ -177,7 +177,7 @@ def significantRows (tag : String) (cases : List (Number × ℕ)) : IO Unit := d
     let some src := x.src | throw (IO.userError "a number has no text")
     if let some y := x.significant n then
       IO.println (tag ++ toString i ++ "\tgens\tv: " ++ src ++ " & gen({\"significant\": " ++
-        toString n ++ "})\t{\"v\":" ++ y.text ++ "}")
+        toString n ++ "})\t" ++ cellText ("{\"v\":" ++ y.text ++ "}"))
     i := i + 1
 
 /-- The numbers `Number.rounded` and `Number.written` are run on, each
@@ -239,7 +239,7 @@ def writtenRows (tag : String) (cases : List (Number × Option ℕ × Option ℕ
       else (x.rounded n p).map Number.text
     if let some j := json then
       IO.println (tag ++ toString i ++ "\tgens\tv: " ++ src ++ " & gen({" ++
-        ", ".intercalate opts ++ "})\t{\"v\":" ++ j ++ "}")
+        ", ".intercalate opts ++ "})\t" ++ cellText ("{\"v\":" ++ j ++ "}"))
     i := i + 1
 
 /-! ## What generation writes -/
@@ -466,7 +466,8 @@ def writeRows (tag : String) (cases : List (Decls × Val)) : IO Unit := do
       let lines ← declLines c.1
       let some ssrc := c.2.cell | throw (IO.userError "a schema of the fragment has no text")
       let body := match c.2 with | .map _ _ _ => (ssrc.drop 1).dropRight 1 | _ => ssrc
-      IO.println (tag ++ toString i ++ "\tgens\t" ++ "\\n".intercalate (lines ++ [body]) ++ "\t" ++ j.writtenJson)
+      IO.println (tag ++ toString i ++ "\tgens\t" ++ "\\n".intercalate (lines ++ [body]) ++ "\t" ++
+        cellText j.writtenJson)
     i := i + 1
 
 /-! ## Variables
@@ -564,7 +565,7 @@ def varRows (tag : String) : IO Unit := do
     match out with
     | some (.map [("v", x)]) =>
       let some json := x.json | throw (IO.userError "an output has no JSON")
-      IO.println (tag ++ toString i ++ "\tgens\tv: " ++ src ++ "\t{\"v\":" ++ json ++ "}")
+      IO.println (tag ++ toString i ++ "\tgens\tv: " ++ src ++ "\t" ++ cellText ("{\"v\":" ++ json ++ "}"))
     | _ => throw (IO.userError s!"a variable case generates nothing: {src}")
     i := i + 1
 

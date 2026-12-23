@@ -1,0 +1,4 @@
+# A loaded document that publishes a name it declares with no value.
+export({ %t })
+c: 3
+%t =

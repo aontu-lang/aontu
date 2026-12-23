@@ -20,6 +20,9 @@ mod-vendor-canon	canon	x: @"__FIXTURES__/modproj/main.aontu"	{"x":{"svc":{"name"
 mod-lock-pin	gens	x: @"__FIXTURES__/modlock/main.aontu"	{"x":{"svc":{"name":"auth","port":8080}}}
 mod-inline-pin	gens	x: @"__FIXTURES__/modfree/main.aontu"	{"x":{"svc":{"name":"auth","port":8080}}}
 mod-file-is-a-document	gens	x: @"__FIXTURES__/modproj/pkg.aontu"	{"x":{"dep":{"corp.example/schemas/service":{"v":"1.4.2"}},"pkg":{"main":"main.aontu","path":"corp.example/app"}}}
+# An import leaves the paths of the document that holds it, so a
+# reference after it reads from its own place.
+mod-paths-after	gens	p: { r: @"__FIXTURES__/modproj/main.aontu", s: .t, t: 2 }	{"p":{"r":{"svc":{"name":"auth","port":8080}},"s":2,"t":2}}
 # A PACKAGE READS ITS OWN FILES BY ITS OWN DECLARATION (ruling 138):
 # corp.example/blob names `png` in `pkg.bytes_ext` and `md` in
 # `pkg.text_ext`, and its consumer passes nothing. Its pin is the hash

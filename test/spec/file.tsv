@@ -117,6 +117,31 @@ load-root-json-list	errc	@"__FIXTURES__/list.json"\nx:1	map
 # ... and the MESSAGE is the same conflict in both ports, not just the
 # same code: the refusal carries the map and the list it met.
 load-root-json-list-msg	err	@"__FIXTURES__/list.json"\nx:1	Cannot unify value: {"x":1} with value: ["a",1,true]
+# ... and so is every root include whose value is not a map, whatever
+# reads its file: the value meets the map that holds the directive, as
+# a value written there would, and a scalar or a list cannot.
+load-root-scalar	errc	b: 1\n@"__FIXTURES__/scalar.aontu"	map
+load-root-scalar-msg	err	b: 1\n@"__FIXTURES__/scalar.aontu"	Cannot unify value: {"b":1} with value: 1
+load-root-scalar-first	errc	@"__FIXTURES__/scalar.aontu"\nb: 1	map
+load-root-scalar-alone	errc	@"__FIXTURES__/scalar.aontu"	map
+load-root-scalar-in-a-map	err	b: {c: 1, @"__FIXTURES__/scalar.aontu"}	at path $.b
+load-root-aontu-list	errc	b: 1\n@"__FIXTURES__/bare_list.aontu"	map
+load-root-aontu-list-expr	errc	b: 1\n@"__FIXTURES__/bare_list_expr.aontu"	map
+# A list without brackets has no position, whatever its first element.
+load-root-aontu-list-expr-frame	err	b: 1\n@"__FIXTURES__/bare_list_expr.aontu"	--> <no-file>:-1:-1
+load-root-json-scalar	errc	b: 1\n@"__FIXTURES__/scalar.json"	map
+load-root-text-in-a-file	err	x: @"__FIXTURES__/text_member.aontu"	at path $.x
+# A value that does meet a map as one is folded into it.
+load-root-conjunct	gen	b: 1\n@"__FIXTURES__/conjunct_maps.aontu"	{"a":1,"b":1,"c":2}
+# An aontu file may hold a list without brackets, whatever its first
+# element, and loads as that list: its spread, and each element's
+# refusal, stand under the key that loads it.
+load-aontu-bare-list	gen	x:@"__FIXTURES__/bare_list.aontu"	{"x":[1,2]}
+load-aontu-bare-list-expr	gen	x:@"__FIXTURES__/bare_list_expr.aontu"	{"x":[1,2]}
+load-aontu-bare-list-spread	errc	x:@"__FIXTURES__/bare_list_spread.aontu"	no_scalar_unify
+load-aontu-bare-list-spread-path	err	x:@"__FIXTURES__/bare_list_spread.aontu"	at path $.x.0
+load-aontu-bare-punct	errc	x:@"__FIXTURES__/bare_punct_list.aontu"	bare_punct
+load-aontu-bare-punct-path	err	x:@"__FIXTURES__/bare_punct_list.aontu"	at path $.x.1
 # THE CONFIG FORMATS, over one payload so the table reads as one thing.
 # ONTOLOGY.0.md P1 needs the two JSON rows above; the rest are here
 # because a model is usually asked to meet configuration somebody else
@@ -168,6 +193,7 @@ load-ext-txt-upper	gen	x:upper(@"__FIXTURES__/notes.txt")	{"x":"THESE ARE NOTES,
 # A text include is not a map, so it cannot be spliced as a bare
 # member: the refusal is the ordinary one for a scalar in map position,
 # not an include rule of its own.
+load-ext-txt-member	errc	a: 1\n@"__FIXTURES__/notes.txt"	map
 load-ext-txt-canon	canon	x:@"__FIXTURES__/notes.txt"	{"x":"These are notes, not a document.\\n"}
 # The widening (--text-ext) is a CLI surface and has no spec mode, so
 # the two ports are diffed on it directly rather than pinned here --
@@ -198,6 +224,9 @@ load-pkg-bytes-hex	gens	x:@"__FIXTURES__/pkgbytes/hello.aontu" y:encode($.x.v, "
 load-pkg-bytes-raw-hex	gens	x:@"__FIXTURES__/pkgbytes/raw.aontu" y:encode($.x.v, "hex")	{"x":{"v":"/wAB"},"y":"ff0001"}
 load-pkg-bytes-kind	gens	x:@"__FIXTURES__/pkgbytes/hello.aontu" x:v:bytes	{"x":{"v":"aGVsbG8="}}
 load-pkg-bytes-not-a-string	errc	x:@"__FIXTURES__/pkgbytes/hello.aontu" x:v:string	no_scalar_unify
+# A bytes include is no map either, so the root of a file refuses it.
+load-pkg-bytes-member	errc	x:@"__FIXTURES__/pkgbytes/member.aontu"	map
+load-pkg-bytes-member-path	err	x:@"__FIXTURES__/pkgbytes/member.aontu"	at path $.x
 # Only the package's own includes of its own files: a file outside it,
 # or an include written outside it, reads by the table alone.
 load-pkg-bytes-outside	err	x:@"__FIXTURES__/pkgbytes/outside.aontu"	extension: .bin
@@ -207,6 +236,9 @@ load-pkg-bytes-not-its-include	err	x:@"__FIXTURES__/pkgbytes/hello.bin"	extensio
 load-pkg-ext-both	errc	x:@"__FIXTURES__/pkgbothext/main.aontu"	package_ext
 load-pkg-ext-both-message	err	x:@"__FIXTURES__/pkgbothext/main.aontu"	package extensions: pkg.bytes_ext (md is in pkg.text_ext too)
 load-pkg-ext-both-table	gens	x:@"__FIXTURES__/pkgbothext/data.aontu"	{"x":{"conf":{"a":1}}}
+# Reading the package's own file leaves the paths of the document that
+# includes: a reference, in the file and after it, reads from its place.
+load-pkg-paths	gens	x:@"__FIXTURES__/pkgpaths/main.aontu"	{"x":{"p":{"q":{"a":1,"b":1},"s":2,"t":2}}}
 # A refusal must not vanish where a bare-member include merges into the
 # enclosing map and a nil contributes no keys -- the shape that made a
 # missing include produce a clean, plausible, INCOMPLETE document

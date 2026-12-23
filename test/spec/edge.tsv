@@ -147,6 +147,10 @@ edge-parent-name-resolves	gens	q:{c:5} a:{b:$.$PARENT.c}	{"a":{"b":5},"q":{"c":5
 # A reserved name mid-path was a `ref` refusal for being in the wrong
 # POSITION; an unbound variable is refused wherever it stands.
 edge-key-name-mid-path	errc	a:$KEY.x	unknown_var
+# An unbound variable in a document another loads is framed in that
+# document.
+edge-var-starts-path-frame-loaded	err	b: 1\n@"__FIXTURES__/var_in_path.aontu"	var_in_path.aontu:4:4
+edge-var-starts-path-frame-loaded-value	err	x: @"__FIXTURES__/var_in_path.aontu"	var_in_path.aontu:4:4
 edge-var-map-part	errc	x:$.q.$obj q:{}	no_path
 edge-var-bool-part	gens	q:{"true":3} x:$.q.$flag	{"q":{"true":3},"x":3}
 edge-var-int-part	gens	q:{"11":3} x:$.q.$foo	{"q":{"11":3},"x":3}

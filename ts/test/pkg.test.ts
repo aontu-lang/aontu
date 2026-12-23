@@ -237,8 +237,7 @@ describe('pkg-archive', () => {
     Assert.deepEqual(a.forbidden,
       windows ? ['e.wasm', 'link.png'] : ['e.wasm', 'exec.png', 'link.png'])
     Assert.deepEqual(archiveOf(dir).forbidden,
-      windows ? ['e.wasm', 'link.png', 'logo.png', 'q.sql'] :
-        ['e.wasm', 'exec.png', 'link.png', 'logo.png', 'q.sql'])
+      ['e.wasm', 'exec.png', 'link.png', 'logo.png', 'q.sql'])
   })
 
 

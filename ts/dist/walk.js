@@ -5,6 +5,8 @@ exports.walkVals = walkVals;
 exports.settledTrials = settledTrials;
 exports.collectNils = collectNils;
 exports.parseNilIn = parseNilIn;
+exports.elisionsIn = elisionsIn;
+exports.landElisions = landElisions;
 exports.eachPart = eachPart;
 exports.holdsReference = holdsReference;
 const keyorder_1 = require("./keyorder");
@@ -118,6 +120,26 @@ function parseNilIn(v) {
         }
     }
     return first;
+}
+// The elided values a declaration wrote, read as vet reads a schema:
+// through its maps and lists, in key order.
+function elisionsIn(v, key) {
+    if (true === v?.isNil) {
+        return 'elided_value' === v.why && key === v.declaredAt ? [v] : [];
+    }
+    const members = true === v?.isMap ?
+        Object.keys(v.peg).sort(keyorder_1.cmpCodePoint).map((k) => v.peg[k]) :
+        true === v?.isList ? v.peg : [];
+    return members.flatMap((m) => elisionsIn(m, key));
+}
+// A declaration that lands under a key takes its elisions with it.
+function landElisions(v, from, to) {
+    walkVals(v, (n) => {
+        if (true === n.isNil && from === n.declaredAt) {
+            n.declaredAt = to;
+        }
+        return true;
+    }, new Set());
 }
 function eachPart(root, visit) {
     const seen = new Set();

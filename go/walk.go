@@ -2,7 +2,10 @@
 
 package aontu
 
-import "strings"
+import (
+	"sort"
+	"strings"
+)
 
 func walkVals(v Val, visit func(Val) bool, seen map[Val]bool) {
 	if v == nil || seen[v] {
@@ -74,14 +77,42 @@ func walkVals(v Val, visit func(Val) bool, seen map[Val]bool) {
 
 func stampURL(v Val, url string) map[string]bool {
 	urls := map[string]bool{url: true}
-	walkVals(v, func(n Val) bool {
+	seen := map[Val]bool{}
+	var stamp func(Val) bool
+	stamp = func(n Val) bool {
 		if "" == n.srcurl() {
 			n.setSrcurl(url)
 		}
 		urls[n.srcurl()] = true
+		for _, w := range unwalked(n) {
+			walkVals(w, stamp, seen)
+		}
 		return true
-	}, map[Val]bool{})
+	}
+	walkVals(v, stamp, seen)
 	return urls
+}
+
+// unwalked is what a value holds as written that walkVals passes by:
+// a variable in a path, and a call's arguments before a refusal.
+func unwalked(v Val) []Val {
+	switch n := v.(type) {
+	case *RefVal:
+		var vars []Val
+		for _, p := range n.peg {
+			if vv, ok := p.(*VarVal); ok {
+				vars = append(vars, vv)
+			}
+		}
+		return vars
+	case *ConstraintVal:
+		return n.asWritten
+	case *NilVal:
+		if nil != n.refusedCall {
+			return []Val{n.refusedCall}
+		}
+	}
+	return nil
 }
 
 func trialSchemas(c *ConstraintVal) []Val {
@@ -95,6 +126,42 @@ func trialSchemas(c *ConstraintVal) []Val {
 		return c.pending.args[:1]
 	}
 	return c.settledTrials()
+}
+
+// The elided values a declaration wrote, read as vet reads a schema:
+// through its maps and lists, in key order.
+func elisionsIn(v Val, key string) []*NilVal {
+	var members []Val
+	switch n := v.(type) {
+	case *NilVal:
+		if "elided_value" == n.why && key == n.declaredAt {
+			return []*NilVal{n}
+		}
+		return nil
+	case *MapVal:
+		keys := append([]string(nil), n.keys...)
+		sort.Strings(keys)
+		for _, k := range keys {
+			members = append(members, n.peg[k])
+		}
+	case *ListVal:
+		members = n.peg
+	}
+	var out []*NilVal
+	for _, m := range members {
+		out = append(out, elisionsIn(m, key)...)
+	}
+	return out
+}
+
+// A declaration that lands under a key takes its elisions with it.
+func landElisions(v Val, from, to string) {
+	walkVals(v, func(n Val) bool {
+		if nv, ok := n.(*NilVal); ok && from == nv.declaredAt {
+			nv.declaredAt = to
+		}
+		return true
+	}, map[Val]bool{})
 }
 
 func collectNils(v Val, out *[]*NilVal, seen map[Val]bool) {

@@ -937,6 +937,8 @@ message:
 - A problem in a value read from a data file, such as JSON or YAML. The
   engine keeps no line or column for such a value.
 
+The Go server has no exception of its own to these rules.
+
 
 ## Cross-implementation parity
 
@@ -1005,12 +1007,6 @@ analysis layer (layer 1) and advertised in `initialize` (layer 2):
   A deprecated value that an included file writes is published at its
   place in that file, read as a place in the document, and not at the
   include.
-- **The Go server places a few problems from an included file in the
-  document.** The Go engine reports an unbound hole, an alias below the
-  top level, an unknown variable that starts a path, such as `$ba.r`,
-  and an argument of `export` without the file that writes it. When one
-  stands in an included file, the Go server reads its place in that
-  file as a place in the document.
 - **The alias features read the document's text**, not its tree, so
   they answer while a document is half-written and would not parse. The
   cost is that they know only what the text says: a name arriving

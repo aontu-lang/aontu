@@ -684,15 +684,19 @@ function argumentForm(cj: any, ctx: any): any {
 }
 
 
-function nilWithin(v: any): any {
+// Under a declaration, an elision counts only where that declaration wrote it.
+function nilWithin(v: any, decl?: string): any {
   if (true === v?.isNil) {
-    return 'literal_nil' === v.why ? undefined : v
+    return 'literal_nil' === v.why ||
+      ('elided_value' === v.why && undefined !== decl && decl !== v.declaredAt) ?
+      undefined : v
   }
-  const members: any[] = true === v?.isMap ?
-    Object.keys(v.peg).sort(cmpCodePoint).map((k) => v.peg[k]) :
-    true === v?.isList ? v.peg : []
-  for (const m of members) {
-    const held = nilWithin(m)
+  const members: [any, string | undefined][] = true === v?.isMap ?
+    Object.keys(v.peg).sort(cmpCodePoint).map((k) =>
+      [v.peg[k], true === v.aliasKeys?.includes(k) ? k : decl]) :
+    true === v?.isList ? v.peg.map((m: any) => [m, decl]) : []
+  for (const [m, d] of members) {
+    const held = nilWithin(m, d)
     if (undefined !== held) {
       return held
     }

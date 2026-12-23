@@ -29,3 +29,33 @@ list-pair-err-path	err	x:[7, a:$.nope]	at path $.x.1.a
 list-pair-elided	errc	x:[9, a:]	elided_value
 list-pair-elided-path	err	x:[9, a:]	at path $.x.1.a
 list-pair-key-func	gens	x:[a:key()]	{"x":[{"a":"0"}]}
+#
+# A LIST WITHOUT BRACKETS, at the top of a document or in parentheses,
+# whatever its first element, is the list its brackets would make: its
+# spread holds every element, an elided element is refused, and each
+# element is pathed at its own index, so a sibling reads its own map.
+list-bare-spread	errc	1, &: string	no_scalar_unify
+list-bare-spread-path	err	1, &: string	at path $.0
+list-bare-spread-holds	gens	1, 2, &: number	[1,2]
+list-bare-spread-canon	canon	1, 2, &: number	[&:number,1,2]
+list-bare-spread-elided	errc	1, &:	elided_value
+list-bare-paren-spread	errc	a: (1, &: string)	no_scalar_unify
+list-bare-paren-spread-path	err	a: (1, &: string)	at path $.a.0
+list-bare-paren-spread-canon	canon	a: (1, 2, &: number)	{"a":[&:number,1,2]}
+list-bare-expr-spread	errc	1 & number, &: string	no_scalar_unify
+list-bare-expr-spread-canon	canon	1 & number, 2, &: number	[&:number,1,2]
+list-bare-expr-paren-spread	errc	a: (1 & number, &: string)	no_scalar_unify
+list-bare-expr-paren-spread-canon	canon	a: (1 & number, 2, &: number)	{"a":[&:number,1,2]}
+list-bare-expr-elided	errc	1 & number,,2	elided_value
+list-bare-expr-elided-path	err	1 & number,,2	at path $.1
+list-bare-expr-paren-elided-path	err	a: (1 & number,,2)	at path $.a.1
+list-bare-ref-path	err	1, $.x	at path $.1
+list-bare-paren-ref-path	err	a: (1, $.x)	at path $.a.1
+list-bare-sibling	gens	1, {a: 1, b: .a}	[1,{"a":1,"b":1}]
+list-bare-expr-sibling	gens	1 & number, {a: 1, b: .a}	[1,{"a":1,"b":1}]
+list-bare-paren-sibling	gens	x: (1, {a: 1, b: .a})	{"x":[1,{"a":1,"b":1}]}
+list-bare-no-sibling	errc	{a: 1}, {b: .a}	no_path
+list-bare-no-sibling-path	err	{a: 1}, {b: .a}	at path $.1.b
+list-bare-punct-path	err	foo = 1	at path $.1
+list-bare-punct-quoted-path	err	"%a" = 1	at path $.1
+list-bare-punct-tilde-path	err	foo ~ 1	at path $.1

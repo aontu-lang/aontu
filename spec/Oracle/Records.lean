@@ -129,5 +129,5 @@ def recordRows (tag : String) (cases : List Val) : IO Unit := do
   for c in cases do
     let some src := c.cell | throw (IO.userError "a document of the records has no text")
     let some canon := recordDocCanon c | throw (IO.userError "a document of the records has no canon")
-    IO.println (tag ++ toString i ++ "\tcanon\t" ++ (src.drop 1).dropRight 1 ++ "\t" ++ canon.replace "\\" "\\\\")
+    IO.println (tag ++ toString i ++ "\tcanon\t" ++ (src.drop 1).dropRight 1 ++ "\t" ++ cellText canon)
     i := i + 1

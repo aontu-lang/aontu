@@ -73,6 +73,7 @@ type exportDecl struct {
 	names []string
 	ok    bool
 	url   string
+	file  string
 	hold  string
 	sp    int
 	src   string
@@ -543,7 +544,7 @@ help isolate the syntax error.`,
 				return
 			}
 			if nil != r.Child && isElidedNode(r.Child.Node) {
-				r.Child.Node = elidedAt(-1, &elidedDue{tkn: r.Child.O0})
+				r.Child.Node = elidedAt(-1, &elidedDue{tkn: dueTkn(r.Child)})
 			}
 			// A key that was elided keeps its slot.
 			if m, ok := r.Node.(map[string]any); ok {
@@ -658,7 +659,7 @@ func elemSpread(r *jsonic.Rule, ctx *jsonic.Context) {
 					isAliasDecl(r.O0, r.O1, key) {
 					v := m[key]
 					if isElidedNode(v) {
-						v = elidedAt(-1, &elidedDue{tkn: r.Child.O0})
+						v = elidedAt(-1, &elidedDue{tkn: dueTkn(r.Child)})
 					}
 					readAnnotation(ctx, r.O0, v)
 					list[len(list)-1] = v
@@ -689,7 +690,7 @@ func elemSpread(r *jsonic.Rule, ctx *jsonic.Context) {
 	list, ok := r.Node.([]any)
 	// jsonic appends a null value as an element, and an absent one not at all.
 	if ok && nil != r.Child && isElidedNode(r.Child.Node) {
-		ls := &listSpread{due: &elidedDue{tkn: r.Child.O0}}
+		ls := &listSpread{due: &elidedDue{tkn: dueTkn(r.Child)}}
 		if jsonic.IsUndefined(r.Child.Node) {
 			r.Node = append(list, ls)
 			r.Parent.Node = r.Node
@@ -730,11 +731,11 @@ func scopeAliasKeys(m map[string]any) {
 	for _, d := range decls {
 		if v, set := aside[d.name]; set {
 			// A data key spelled the name: the data keeps its slot.
-			m[d.key] = v
+			m[d.key] = declareElisions(v, d.key)
 			ord = appendNew(ord, d.key)
 		} else if v, seen := m[d.name]; seen {
 			delete(m, d.name)
-			m[d.key] = v
+			m[d.key] = declareElisions(v, d.key)
 			for i, k := range ord {
 				if k == d.name {
 					ord[i] = d.key
@@ -749,6 +750,22 @@ func scopeAliasKeys(m map[string]any) {
 		m[aliasKeysKey] = appendNew(ak, spliced...)
 	}
 
+}
+
+// An elision is the declaration's that wrote it, not a copy's.
+func declareElisions(node any, key string) any {
+	// One still a raw elision is built where the map is read, from where it was due.
+	if !isElidedNode(node) {
+		v := asVal(node)
+		walkVals(v, func(n Val) bool {
+			if nv, ok := n.(*NilVal); ok && "elided_value" == nv.why && "" == nv.declaredAt {
+				nv.declaredAt = key
+			}
+			return true
+		}, map[Val]bool{})
+		node = v
+	}
+	return node
 }
 
 func deleteNodeKey(m map[string]any, key string) {
@@ -781,7 +798,7 @@ func recordExports(m map[string]any) {
 		if !e.ok {
 			renameNodeKey(m, e.hold, exportDeclName)
 			krs = append(krs, keyRefusal{
-				key: exportDeclName, why: "export_arg", sp: e.sp, src: e.src})
+				key: exportDeclName, why: "export_arg", sp: e.sp, src: e.src, url: e.file})
 		} else {
 			deleteNodeKey(m, e.hold)
 			for _, n := range e.names {
@@ -1509,7 +1526,7 @@ func trackOrder(r *jsonic.Rule, ctx *jsonic.Context) {
 		exs, _ := m[exportDeclsKey].([]exportDecl)
 		m[exportDeclsKey] = append(exs,
 			exportDecl{names: names, ok: nok, url: srcURL(ctx),
-				hold: r.O0.Val.(string), sp: r.O0.SI, src: r.O0.Src})
+				hold: r.O0.Val.(string), sp: r.O0.SI, src: r.O0.Src, file: nestedURL(ctx)})
 	} else if binds, ok := importBindsOf(r.O0); ok {
 		ims, _ := m[importDeclsKey].([]importDecl)
 		m[importDeclsKey] = append(ims, importDecl{
@@ -1576,8 +1593,15 @@ func markElided(m map[string]any, key string, r *jsonic.Rule) {
 	}
 	// A map's own elided spread outranks a loaded file's.
 	if cur, seen := at[key]; !seen || (elidedSpreadKey == key && "" != cur.url) {
-		at[key] = &elidedDue{tkn: r.Child.O0}
+		at[key] = &elidedDue{tkn: dueTkn(r.Child)}
 	}
+}
+
+func dueTkn(r *jsonic.Rule) *jsonic.Token {
+	if t, ok := r.U["aontu_due"].(*jsonic.Token); ok {
+		return t
+	}
+	return r.O0
 }
 
 func appendNew(base []string, add ...string) []string {
@@ -2673,7 +2697,11 @@ func isElidedNode(v any) bool {
 	return false
 }
 
-func listOfRaw(n []any, depth int) *ListVal { return listOfRawAt(n, depth, -1) }
+func listOfRaw(n []any, depth int) *ListVal {
+	lv := listOfRawAt(n, depth, -1)
+	lv.site.sp = -1
+	return lv
+}
 
 func listOfRawAt(n []any, depth int, sp int) *ListVal {
 	lv := &ListVal{}
@@ -2716,11 +2744,8 @@ func asValDepth(node any, depth int) Val {
 		// back-edges first (see the expr rule action in makeLang).
 		return asValDepth(expr.Evaluation(nil, nil, snipExprCycles(n), evaluate), depth+1)
 	case map[string]any:
-		dv, carried := n[dataValKey].(Val)
-		if carried {
-			if _, parsed := n[orderKey]; !parsed {
-				return dv
-			}
+		if dv, carried := n[dataValKey].(Val); carried {
+			return dv
 		}
 		mv := newMap()
 		if sp, ok := n[spreadKey]; ok {
@@ -2805,11 +2830,6 @@ func asValDepth(node any, depth int) Val {
 		}
 		for _, k := range mv.aliasKeys {
 			declareIdent(mv.peg[k])
-		}
-		if carried {
-			// A ROOT include whose value is not a map, merged into the
-			// map that holds the directive: the two cannot meet.
-			return makeNilErr(nil, "map", mv, dv)
 		}
 		// What a destructure head stood in front of, placed as an
 		// include places it.
@@ -2972,8 +2992,15 @@ func readAnnotation(ctx *jsonic.Context, ntkn *jsonic.Token, node any) {
 
 func recordAliasHoist(r *jsonic.Rule, ctx *jsonic.Context) {
 	if name, ok := r.U["aontu_alias_val"].(string); ok {
-		readAnnotation(ctx, r.O0, r.Node)
-		addAliasHoist(ctx, aliasScopedKey(name, srcURL(ctx)), r.Node)
+		node := r.Node
+		// A PREFIX WHOSE VALUE IS ELIDED leaves its place elided, declared where it was due.
+		if isElidedNode(r.Child.Node) {
+			r.Node = r.Child.Node
+			r.U["aontu_due"] = r.Child.O0
+			node = elidedAt(-1, &elidedDue{tkn: r.Child.O0})
+		}
+		readAnnotation(ctx, r.O0, node)
+		addAliasHoist(ctx, aliasScopedKey(name, srcURL(ctx)), node)
 	}
 }
 

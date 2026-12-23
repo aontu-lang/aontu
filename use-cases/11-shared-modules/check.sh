@@ -160,14 +160,15 @@ has verify-tamper "$PKG: pinned archive $ARCHIVE but the store holds sha256:" \
   || die "pkg verify must not rewrite the lockfile"
 ok "pkg verify: tampered store reported on the archive pin, exit 1, lockfile untouched"
 
-# sync --frozen is the same gate with the fetch step: it says what
-# would change and writes nothing.
+# sync --frozen is the same gate with the fetch step: a version the
+# lockfile holds keeps its pins, so a changed tree is the same mismatch.
 run frozen-tamper 1 sync --frozen "$APP"
-has frozen-tamper 'verdict: frozen' "frozen refuses the tampered store"
-has frozen-tamper "lockfile would change: $PKG: repinned" "frozen names the pin"
+has frozen-tamper 'verdict: mismatch' "frozen refuses the tampered store"
+has frozen-tamper "$PKG: pinned archive $ARCHIVE but the store holds sha256:" \
+  "frozen names pinned vs held bytes"
 [ "$LOCK_BEFORE" = "$(cat "$APP/aontu_meta/pkg-lock.aontu")" ] \
   || die "sync --frozen must not rewrite the lockfile"
-ok "sync --frozen: a pin that would move is refused, lockfile untouched"
+ok "sync --frozen: a tree that differs from its pins is refused, lockfile untouched"
 
 # tidy, by contrast, is the verb whose job IS to write the lockfile, so
 # it recomputes the pins as documented -- which is why verify exists.
@@ -177,12 +178,12 @@ PIN2="$(grep -o 'aon1-[A-Za-z0-9_-]*' "$APP/aontu_meta/pkg-lock.aontu")"
 ok "gotcha reproduced: tidy silently re-pins tampered content (verdict ok)"
 
 # Refactor: replace the vendored copy with the two-file reordered,
-# recommented refactor.  Meaning identical, so after re-sync the canon
-# pin must be back to the ORIGINAL hash and evaluation must pass; the
-# archive pin moves, because the bytes did.
+# recommented refactor.  Meaning identical, so once tidy pins what the
+# store holds the canon pin must be back to the ORIGINAL hash and
+# evaluation must pass; the archive pin moves, because the bytes did.
 rm "$APP/$VENDORED/service.aontu"
 cp "$DIR/probes/refactor/service.aontu" "$DIR/probes/refactor/schema.aontu" "$APP/$VENDORED/"
-run sync-refactor 0 sync "$APP"
+run tidy-refactor 0 pkg tidy "$APP"
 PIN3="$(grep -o 'aon1-[A-Za-z0-9_-]*' "$APP/aontu_meta/pkg-lock.aontu")"
 [ "$PIN3" = "$PIN" ] || die "refactor moved the canon pin: $PIN3 != $PIN"
 ARCHIVE3="$(grep -o 'sha256:[0-9a-f]*' "$APP/aontu_meta/pkg-lock.aontu")"
@@ -498,16 +499,20 @@ has tidy-unevaluable 'corp.example/schemas/service: does not evaluate on its own
 [ ! -e "$BAPP/aontu_meta/pkg-lock.aontu" ] || die "tidy must not write a lockfile it cannot fill"
 ok "tidy refuses to pin a module it cannot evaluate (no canonHash(nil) pin)"
 
-# Internal root refs: fine standalone, and at a nested key.
+# Internal root refs: fine standalone, and at a nested key. Nothing pins
+# this hand-copied module, so local mode loads it.
 RAPP="$TMP/rapp"
 mkdir -p "$RAPP/aontu_meta/vendor/corp.example/schemas/service"
 cp "$DIR/platform/service/pkg.aontu" "$RAPP/aontu_meta/vendor/corp.example/schemas/service/"
 cp "$DIR/probes/nested-ref/service.aontu" "$RAPP/aontu_meta/vendor/corp.example/schemas/service/"
 cp "$DIR/probes/transitive/app/main.aontu" "$RAPP/"
 run hash-ref 0 hash "$RAPP/aontu_meta/vendor/corp.example/schemas/service/service.aontu"
-run eval-ref 0 "$RAPP/main.aontu"
+run eval-ref-unpinned 1 "$RAPP/main.aontu"
+has eval-ref-unpinned 'module not pinned: corp.example/schemas/service (run: aontu sync)' \
+  "an import nothing pins is refused"
+run eval-ref 0 --unpinned "$RAPP/main.aontu"
 has eval-ref '"port": 8080' "internal ref reads the module's own root under nested import"
-ok "module-internal \$.ref evaluates standalone and when nested"
+ok "module-internal \$.ref evaluates standalone and when nested; unpinned, only in local mode"
 
 # ------------------------- J. version bookkeeping is not cross-checked
 APP7="$TMP/app7"

@@ -670,7 +670,7 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 	filed := filedPaths(schemaParsed)
 	schemaVal := unifyRoot(schemaParsed, schemaCtx)
 	schemaCtx.root = schemaVal
-	held := nilWithin(schemaVal)
+	held := nilWithin(schemaVal, "")
 	// A name no declaration makes is refused wherever it's written, as generation refuses it (ruling 146).
 	if 0 == len(schemaCtx.err) && nil == held {
 		_ = aliasErrors(schemaCtx, schemaVal)
@@ -1016,11 +1016,14 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 
 // The first failure a schema holds by key and index, but a written `nil`:
 // one built as the schema is read stands in its tree, not among its errors.
-func nilWithin(v Val) *NilVal {
+// Under a declaration, an elision counts only where that declaration wrote it.
+func nilWithin(v Val, decl string) *NilVal {
 	var members []Val
+	var decls []string
 	switch n := v.(type) {
 	case *NilVal:
-		if "literal_nil" == n.why {
+		if "literal_nil" == n.why ||
+			("elided_value" == n.why && "" != decl && decl != n.declaredAt) {
 			return nil
 		}
 		return n
@@ -1029,12 +1032,20 @@ func nilWithin(v Val) *NilVal {
 		sort.Strings(keys)
 		for _, k := range keys {
 			members = append(members, n.peg[k])
+			if n.isAliasKey(k) {
+				decls = append(decls, k)
+			} else {
+				decls = append(decls, decl)
+			}
 		}
 	case *ListVal:
 		members = n.peg
+		for range n.peg {
+			decls = append(decls, decl)
+		}
 	}
-	for _, m := range members {
-		if held := nilWithin(m); nil != held {
+	for i, m := range members {
+		if held := nilWithin(m, decls[i]); nil != held {
 			return held
 		}
 	}

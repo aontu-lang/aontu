@@ -1,0 +1,4 @@
+# A loaded document with a hole nothing binds, in a call to no
+# function, framed here rather than at the include.
+c: 3
+q: foo(_)
