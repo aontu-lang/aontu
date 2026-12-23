@@ -56,6 +56,7 @@ func unmarkedTemplate(t Val) Val {
 			return fv
 		}
 		nf := *fv
+		nf.sid = spreadID(fv)
 		nf.peg = append([]Val{inner}, fv.peg[1:]...)
 		fv.unmarked = &nf
 		return fv.unmarked
@@ -76,8 +77,10 @@ func unmarkedTemplate(t Val) Val {
 	if !changed {
 		return cj
 	}
-	cj.unmarked = newConjunct(terms)
-	return cj.unmarked
+	unmarked := newConjunct(terms)
+	unmarked.sid = spreadID(cj)
+	cj.unmarked = unmarked
+	return unmarked
 }
 
 // setMarks marks a Val and what it holds, but not a default's own value,

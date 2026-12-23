@@ -217,6 +217,12 @@ function pendingCall(v: any): boolean {
 }
 
 
+function callToCome(v: any): boolean {
+  return true === v?.isConjunct ? v.peg.some((t: any) => callToCome(t)) :
+    (true === v?.isFunc || true === v?.isOp) && !v.done
+}
+
+
 function placed(v: any): boolean {
   if (true !== v?.isVal || true === v.isRef) {
     return false
@@ -405,6 +411,7 @@ class RefVal extends FeatureVal {
   // A relative path in a link's template, which reads where the template lands (ruling 50).
   lands: boolean = false
   waits: boolean = false
+  leads: RefVal | undefined = undefined
   template: boolean = false
   prefix: boolean = false
   copyFound: boolean = false
@@ -579,9 +586,23 @@ class RefVal extends FeatureVal {
   }
 
 
+  // A path waits for a call with the paths it leads through.
+  stalled(): boolean {
+    const seen = new Set<RefVal>()
+    for (let at: RefVal | undefined = this; undefined !== at && !seen.has(at); at = at.leads) {
+      if (at.waits) {
+        return true
+      }
+      seen.add(at)
+    }
+    return false
+  }
+
+
   find(ctx: AontuContext, snap?: boolean) {
     let out: Val | undefined = undefined
     this.waits = false
+    this.leads = undefined
     if (memberShort(this)) {
       return undefined
     }
@@ -863,7 +884,7 @@ class RefVal extends FeatureVal {
         }
         // Types and hidden values are cloned and made concrete
         else if (null != out) { //  && (out.mark.type || out.mark.hide)) {
-
+          this.leads = out instanceof RefVal ? out : undefined
 
           if (this.mark.type || this.mark.hide) {
             out.mark.type = this.mark.type
@@ -925,6 +946,11 @@ class RefVal extends FeatureVal {
           }
 
         }
+      }
+      // It stops on its way at a call still to be made, or at another path, and waits with it.
+      else {
+        this.waits = callToCome(node)
+        this.leads = node instanceof RefVal ? node : undefined
       }
     }
 
@@ -1096,10 +1122,10 @@ class RefVal extends FeatureVal {
 
 
   gen(ctx: AontuContext) {
-    // Unresolved ref cannot be generated, so always an error.
+    // Unresolved ref cannot be generated, so always an error: the call's, where it waits for one.
     let nil = makeNilErr(
       ctx,
-      'ref',
+      this.stalled() ? 'no_gen' : 'ref',
       this, // (formatPath(this.peg, this.absolute) as any),
       undefined,
     )

@@ -490,7 +490,7 @@ func heldRefuses(v Val, ctx *Ctx) bool {
 func genable(v Val) bool {
 	switch n := v.(type) {
 	case *RefVal:
-		return !n.waits
+		return !n.stalled()
 	case *ScalarVal, *MapVal, *ListVal, *PrefVal,
 		*DisjunctVal, *NilVal, *AbsentVal, *GraphAtomVal:
 		return true
@@ -679,6 +679,7 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 	}
 
+	sid := spreadID(spreadCj)
 	for _, k := range m.keys {
 		child := m.peg[k]
 		// Map marks ratchet onto children each pass (the
@@ -702,14 +703,14 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 			for _, e := range elisionsIn(cv, k) {
 				ctx.adderr(e)
 			}
-		} else if !isTop(spreadCj) && sprOf(child) == spreadCj {
+		} else if !isTop(spreadCj) && sprOf(child) == sid {
 			if child.Dc() == DONE {
 				cv = child
 			} else {
 				ctx.slot = kslot
 				cv = unite(ctx, child, top())
 			}
-			setSprOn(cv, spreadCj)
+			setSprOn(cv, sid)
 		} else if !isTop(spreadCj) && (isAbsent(child) || undecided(child)) {
 			cv = child
 			if !isAbsent(child) {
@@ -725,7 +726,7 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 			ctx.slot = kslot
 			cv = unite(ctx, child, sc)
 			if !isTop(spreadCj) && !cv.Nil() {
-				setSprOn(cv, spreadCj)
+				setSprOn(cv, sid)
 			}
 		}
 		out.set(k, cv)
@@ -774,8 +775,8 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 					uv = unite(ctx, ex, pc)
 				}
 				// A member the spread has met keeps its mark, as a list's element does.
-				if !isTop(spreadCj) && !uv.Nil() && (sprOf(ex) == spreadCj || sprOf(pc) == spreadCj) {
-					setSprOn(uv, spreadCj)
+				if !isTop(spreadCj) && !uv.Nil() && (sprOf(ex) == sid || sprOf(pc) == sid) {
+					setSprOn(uv, sid)
 				}
 			} else if !expectGenable(pc) && !pcIsOp && !pc.markedType() && !pc.markedHide() &&
 				!m.markedType() && !m.markedHide() && !pm.isAliasKey(pk) {
@@ -793,13 +794,13 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 			// loop (the peer-loop `_spr` stamp in TS MapVal.unify).
 			if m.spread != nil && undecided(uv) {
 				done = false
-			} else if m.spread != nil && !isAbsent(uv) && sprOf(uv) != spreadCj &&
+			} else if m.spread != nil && !isAbsent(uv) && (isTop(spreadCj) || sprOf(uv) != sid) &&
 				!out.isAliasKey(pk) {
 				sc := spreadCloneFor(spreadCj, pkslot, ctx)
 				ctx.slot = pkslot
 				uv = unite(ctx, uv, sc)
 				if !isTop(spreadCj) && !uv.Nil() {
-					setSprOn(uv, spreadCj)
+					setSprOn(uv, sid)
 				}
 			}
 			out.set(pk, uv)

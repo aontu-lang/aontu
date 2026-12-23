@@ -17,6 +17,7 @@ declare class RefVal extends FeatureVal {
     rxc: number;
     lands: boolean;
     waits: boolean;
+    leads: RefVal | undefined;
     template: boolean;
     prefix: boolean;
     copyFound: boolean;
@@ -32,6 +33,7 @@ declare class RefVal extends FeatureVal {
     }, ctx?: AontuContext);
     append(part: any): void;
     unify(peer: Val, ctx: AontuContext): Val;
+    stalled(): boolean;
     find(ctx: AontuContext, snap?: boolean): import("./NilVal").NilVal | Val | undefined;
     detectRefCycle(ctx: AontuContext): boolean;
     plainRefPath(at?: string[]): string[] | undefined;

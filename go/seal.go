@@ -164,6 +164,7 @@ func sealedTemplate(t Val) (Val, bool) {
 		return f, true
 	}
 	c := clonePath(t, cp(pathOf(t)))
+	c.(sprVal).setSid(nil)
 	sealTree(c, true, false, true)
 	return c, true
 }

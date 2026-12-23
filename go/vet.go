@@ -485,15 +485,11 @@ func directedTemplates(v Val) []Val {
 // `close({x: 1})`, and a member the schema declares, which met the template, keeps its mark.
 func landTemplate(bag Val) {
 	var spread *Val
-	var members []Val
 	switch n := bag.(type) {
 	case *MapVal:
 		spread = &n.spread
-		for _, k := range n.keys {
-			members = append(members, n.peg[k])
-		}
 	case *ListVal:
-		spread, members = &n.spread, n.peg
+		spread = &n.spread
 	}
 	tmpl := *spread
 	var terms []Val
@@ -532,12 +528,7 @@ func landTemplate(bag Val) {
 	case *ConjunctVal:
 		o.site, o.path = place.site, place.path
 	}
-	old := unmarkedTemplate(tmpl)
-	for _, m := range members {
-		if sprOf(m) == old {
-			setSprOn(m, out)
-		}
-	}
+	out.(sprVal).setSid(spreadID(unmarkedTemplate(tmpl)))
 	*spread = out
 }
 

@@ -6824,9 +6824,9 @@ A member may compute from one that only an instance supplies, and each
 instance computes its own:
 
 ```aontu
-T: type({ gross: .net + 2  net: integer })
-a: $.T & { net: 10 }
-b: $.T & { net: 20 }
+T: type({ gross:.net + 2 net:integer })
+a: $.T & { net:10 }
+b: $.T & { net:20 }
 ```
 
 ```json

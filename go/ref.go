@@ -41,6 +41,7 @@ type RefVal struct {
 	fileDepth int
 	// waits: a path that waits for a call still to be made at its target's top, which a bag reports as it reports the call.
 	waits bool
+	leads *RefVal
 	// unbound: a relative path an emit's body writes as a spread, which the binding leaves to the node (ruling 146).
 	unbound bool
 }
@@ -239,7 +240,7 @@ func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, armAt map[strin
 		if cj, ok := node.(*ConjunctVal); ok && isAlias && !pendingMarkWrapper(cj) {
 			decl := declaration(cj, part)
 			if nil == decl {
-				return nil, walkDefer
+				return node, walkDefer
 			}
 			node = decl
 			continue
@@ -255,7 +256,7 @@ func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, armAt map[strin
 			// No term has it YET. Not a miss: the conjunct is still
 			// folding, and the member may arrive with the fold.
 			if 0 == len(kids) {
-				return nil, walkDefer
+				return node, walkDefer
 			}
 			if 1 == len(kids) {
 				node = kids[0]
@@ -273,7 +274,7 @@ func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, armAt map[strin
 				}
 			}
 			if 0 == len(kids) || slices.ContainsFunc(cj.peg, func(t Val) bool { return !readsAsBag(t) }) {
-				return nil, walkDefer
+				return node, walkDefer
 			}
 			if 1 == len(kids) {
 				node = kids[0]
@@ -305,7 +306,7 @@ func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, armAt map[strin
 			if node.Dc() == DONE && !(inArm && (dj || pf)) {
 				return nil, walkMissed
 			}
-			return nil, walkDefer
+			return node, walkDefer
 		}
 		if node == nil {
 			return nil, walkMissed
@@ -483,6 +484,18 @@ func (rv *RefVal) Unify(peer Val, ctx *Ctx) Val {
 		out.setDc(rv.dc + 1)
 	}
 	return out
+}
+
+// A path waits for a call with the paths it leads through.
+func (rv *RefVal) stalled() bool {
+	seen := map[*RefVal]bool{}
+	for at := rv; nil != at && !seen[at]; at = at.leads {
+		if at.waits {
+			return true
+		}
+		seen[at] = true
+	}
+	return false
 }
 
 func holdsReread(v Val) bool {
@@ -685,6 +698,16 @@ func pendingCall(v Val) bool {
 	return false
 }
 
+func callToCome(v Val) bool {
+	switch n := v.(type) {
+	case *ConjunctVal:
+		return slices.ContainsFunc(n.peg, callToCome)
+	case *FuncVal, *PlusOpVal:
+		return DONE != v.Dc()
+	}
+	return false
+}
+
 // placedCall: whether a value holds, at any depth, a call that reads where it
 // stands; a path aside, which a copy reads again by its own rule.
 func placedCall(v Val) bool {
@@ -824,6 +847,7 @@ func memberShort(v Val) bool {
 }
 
 func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
+	rv.waits, rv.leads = false, nil
 	if memberShort(rv) {
 		return nil
 	}
@@ -920,6 +944,9 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	case walkMissed:
 		return makeNilErr(ctx, "no_path", rv, nil)
 	case walkDefer:
+		// It stops on its way at a call still to be made, or at another path, and waits with it.
+		rv.waits = callToCome(node)
+		rv.leads, _ = node.(*RefVal)
 		return nil
 	}
 
@@ -948,7 +975,6 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		}
 	}
 
-	rv.waits = false
 	// A hide() or type() still to settle is waited for, unless it reaches back here, or the document stands still.
 	pending := !snap && !rv.hideFound && pendingMarkWrapper(node)
 	if !snap && ctx.argsnap && (pending || node.Dc() != DONE) {
@@ -984,6 +1010,8 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		rv.waits = true
 		return nil
 	}
+
+	rv.leads, _ = node.(*RefVal)
 
 	// A ref carrying marks transfers them onto the found node in place,
 	// as TS RefVal.find assigns them to `out` before the clone.
@@ -1395,7 +1423,10 @@ func (rv *RefVal) spelt(printed bool) string {
 }
 
 func (rv *RefVal) Gen(ctx *Ctx) (any, error) {
-	// Code mirrors TS RefVal.gen ('ref').
+	// The call's own error, where it waits for one.
+	if rv.stalled() {
+		return nil, residueWalkOn(ctx, rv, "no_gen")
+	}
 	return nil, residueWalkOn(ctx, rv, "ref")
 }
 

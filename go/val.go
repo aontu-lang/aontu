@@ -181,7 +181,9 @@ type base struct {
 	link    string
 	lk      linkInfo
 	spr     Val
-	pdep    int8
+	// sid: the template this is a copy of, by which its members know they have met it.
+	sid  Val
+	pdep int8
 	// copied: the target whose expansion (RecurseVal) copied this, until something else meets it.
 	copied string
 	// reread: what a relative path read here, as written with each term met, which a copy reads again (ruling 26).
@@ -206,6 +208,8 @@ func (b *base) setVpath(p []string) { b.path = p }
 
 func (b *base) getSpr() Val  { return b.spr }
 func (b *base) setSpr(s Val) { b.spr = s }
+func (b *base) getSid() Val  { return b.sid }
+func (b *base) setSid(s Val) { b.sid = s }
 
 func (b *base) getPdep() int8  { return b.pdep }
 func (b *base) setPdep(p int8) { b.pdep = p }
@@ -220,6 +224,8 @@ type pdepVal interface {
 type sprVal interface {
 	getSpr() Val
 	setSpr(Val)
+	getSid() Val
+	setSid(Val)
 }
 
 func sprOf(v Val) Val {
@@ -236,6 +242,18 @@ func forceRootPath(v Val, p []string) {
 	if b, ok := v.(interface{ setVpath([]string) }); ok {
 		b.setVpath(p)
 	}
+}
+
+// spreadID is spreadId of ts/src/val/Val.ts, nil for no template.
+func spreadID(cj Val) Val {
+	if isTop(cj) {
+		return nil
+	}
+	b := cj.(sprVal)
+	if nil == b.getSid() {
+		b.setSid(cj)
+	}
+	return b.getSid()
 }
 
 func setSprOn(v Val, s Val) {

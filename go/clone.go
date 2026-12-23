@@ -185,6 +185,8 @@ func clonePathRec(v Val, path []string, deep bool) Val {
 	out.setParentType(v.isParentType())
 	if out != v {
 		out.setDriven(-1, nil)
+		setSprOn(out, sprOf(v))
+		out.(sprVal).setSid(v.(sprVal).getSid())
 	}
 	return out
 }
@@ -264,6 +266,9 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 				args[i] = clonePath(a, a.vpath())
 			}
 			c.pending = &constraintPending{atom: n.pending.atom, args: args}
+		} else {
+			// The container the source waits for is not the copy's.
+			c.dc = DONE
 		}
 		return &c
 	case *ExpectVal:
@@ -398,7 +403,6 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		out.dc = n.dc
 		out.site.sp = n.site.sp
 		out.path = overlayPath(path, n.path)
-		out.spr = n.spr
 		copyMarks(out, n)
 		if deep {
 			args := make([]Val, 0, len(n.peg))

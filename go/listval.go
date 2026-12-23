@@ -204,6 +204,7 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 	}
 
 	inplace := out == l
+	sid := spreadID(spreadCj)
 	for i, e := range l.peg {
 		// List marks ratchet onto elements each pass (the
 		// propagateMarks(this, child) in TS ListVal.unify).
@@ -215,14 +216,14 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 		islot := append(cp(dbase), itoa(i))
 		var ev Val
-		if !isTop(spreadCj) && sprOf(e) == spreadCj {
+		if !isTop(spreadCj) && sprOf(e) == sid {
 			if e.Dc() == DONE {
 				ev = e
 			} else {
 				ctx.slot = islot
 				ev = unite(ctx, e, top())
 			}
-			setSprOn(ev, spreadCj)
+			setSprOn(ev, sid)
 		} else if !isTop(spreadCj) && (isAbsent(e) || undecided(e)) {
 			ev = e
 			if !isAbsent(e) {
@@ -234,14 +235,14 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 				}
 			}
 		} else if pl, ok := peer.(*ListVal); ok && !isTop(spreadCj) && i < len(pl.peg) &&
-			sprOf(pl.peg[i]) == spreadCj {
+			sprOf(pl.peg[i]) == sid {
 			ev = e
 		} else {
 			sc := spreadCloneFor(spreadCj, islot, ctx)
 			ctx.slot = islot
 			ev = unite(ctx, e, sc)
 			if !isTop(spreadCj) && !ev.Nil() {
-				setSprOn(ev, spreadCj)
+				setSprOn(ev, sid)
 			}
 		}
 		if inplace {
@@ -302,8 +303,8 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 				uv = unite(ctx, out.peg[i], pe)
 				// The spread meets an element once, and meeting a marked one
 				// keeps the mark: met again, a recursive spread re-expanded.
-				if !isTop(spreadCj) && !uv.Nil() && (sprOf(out.peg[i]) == spreadCj || sprOf(pe) == spreadCj) {
-					setSprOn(uv, spreadCj)
+				if !isTop(spreadCj) && !uv.Nil() && (sprOf(out.peg[i]) == sid || sprOf(pe) == sid) {
+					setSprOn(uv, sid)
 				}
 				out.peg[i] = uv
 			} else {
@@ -316,7 +317,7 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 					ctx.slot = islot
 					uv = unite(ctx, uv, sc)
 					if !isTop(spreadCj) && !uv.Nil() {
-						setSprOn(uv, spreadCj)
+						setSprOn(uv, sid)
 					}
 				}
 				out.peg = append(out.peg, uv)
