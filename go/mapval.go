@@ -285,10 +285,7 @@ func pathFuncBy(v Val, rec func(Val) bool, ref func(*RefVal) bool) bool {
 			}
 		}
 	case *PrefVal:
-		if inner, ok := n.peg.(*PrefVal); ok {
-			return rec(inner.peg)
-		}
-		return false
+		return rec(n.peg)
 	}
 	return false
 }

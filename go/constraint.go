@@ -1006,11 +1006,16 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 		// does another atom's whose arguments hold only written nils, which
 		// refuses what it meets as one written there does.
 		bound := boundAtom(c.pending.atom)
-		if (nil == peer || isTop(peer)) &&
-			((bound && !holdsChoice(byValue(c.pending.atom, atomArgs(c.pending.atom, args)))) || (!bound && writtenNilsOnly(args))) {
-			return built
+		var out Val = built
+		if !((nil == peer || isTop(peer)) &&
+			((bound && !holdsChoice(byValue(c.pending.atom, atomArgs(c.pending.atom, args)))) || (!bound && writtenNilsOnly(args)))) {
+			out = built.Unify(peer, ctx)
 		}
-		return built.Unify(peer, ctx)
+		return rereadCall(out, args, peer, func() Val {
+			again := *c
+			again.pending = &constraintPending{atom: c.pending.atom, args: args}
+			return &again
+		}, c.pending.atom)
 	}
 
 	// Settled, a path that leads below the check's own place is the schema's error: no argument supplies a member.

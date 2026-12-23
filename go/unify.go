@@ -177,7 +177,8 @@ func readsData(v Val) bool   { return rereadsMark(v) || nil != v.dataReads() }
 func rereadCall(out Val, args []Val, peer Val, again func() Val, name string) Val {
 	marked := func(a Val) bool {
 		return rereadsMark(a) || (!wrapperFuncs[name] && holds(a, rereadsMark)) ||
-			(generatorFuncs[name] && holdsRelative(a)) || (foldFuncs[name] && holds(a, readsData))
+			(generatorFuncs[name] && holdsRelative(a)) || (foldFuncs[name] && holds(a, readsData)) ||
+			(constraintAtoms[name] && holdsReread(a))
 	}
 	if out.Nil() || !slices.ContainsFunc(args, marked) {
 		return out

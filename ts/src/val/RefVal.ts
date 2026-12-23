@@ -67,8 +67,8 @@ function printedSegment(seg: string): string {
 // wrapper is left for the caller, which defers on it. So is an `each`'s
 // template, whose mark leaves every instance out of the list it makes.
 function rereadKids(v: any, made?: boolean): any {
-  const args = (true === made || true === v.folds) && (true === v.isFunc || true === v.isOp) &&
-    Array.isArray(v.peg)
+  const args = (true === made || true === v.folds) && Array.isArray(v.peg) &&
+    (true === v.isFunc || true === v.isOp || null != v.pending)
   return true === v.isMap || true === v.isList || args || true === v.isConjunct ||
     true === v.isDisjunct ? v.peg : true === v.isPref ? v : undefined
 }
@@ -1152,6 +1152,7 @@ class RefVal extends FeatureVal {
 export {
   asData,
   dropPendingMarkWrappers,
+  holdsReread,
   landPaths,
   landedAt,
   landsOnly,

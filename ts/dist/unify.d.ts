@@ -8,7 +8,7 @@ declare function drives(v: any): boolean;
 declare const rereadTerms: (t: any) => Val[];
 declare function holds(v: any, mark: (v: any) => boolean): boolean;
 declare const unplaced: (v: any) => boolean;
-declare function rereadCall(ctx: AontuContext, out: any, args: any[], peer: any, again: () => Val, kind?: 'wraps' | 'chooses' | 'folds'): Val;
+declare function rereadCall(ctx: AontuContext, out: any, args: any[], peer: any, again: () => Val, kind?: 'wraps' | 'chooses' | 'folds' | 'checks'): Val;
 declare const unite: (ctx: AontuContext, a: any, b: any, whence: string) => any;
 type LinkSite = {
     link: any;

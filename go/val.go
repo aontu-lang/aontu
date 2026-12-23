@@ -235,9 +235,8 @@ func sprOf(v Val) Val {
 	return nil
 }
 
-// forceRootPath replaces a Val's own path (root only — children keep
-// their clone-time paths). Used by the copy() resolution, whose root
-// path is fully truncated to the destination in TS.
+// forceRootPath replaces a Val's own path, its children's kept: copy()'s root
+// is truncated to the destination in TypeScript.
 func forceRootPath(v Val, p []string) {
 	if b, ok := v.(interface{ setVpath([]string) }); ok {
 		b.setVpath(p)

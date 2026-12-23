@@ -184,7 +184,7 @@ exports.unplaced = unplaced;
 // A copy makes a call over what a relative path read again (ruling 26), but for a wrapper's: its value is its argument.
 // A filter's condition is still to be read, so a relative path in it counts.
 function rereadCall(ctx, out, args, peer, again, kind) {
-    const marked = (a) => 'wraps' === kind ? rereads(a) :
+    const marked = (a) => 'wraps' === kind ? rereads(a) : 'checks' === kind ? (0, RefVal_1.holdsReread)(a) :
         holds(a, 'folds' === kind ? readsData : rereads) || ('chooses' === kind && (0, ConjunctVal_1.holdsRef)(a, true));
     if (true === out.isNil || !args.some(marked)) {
         return out;

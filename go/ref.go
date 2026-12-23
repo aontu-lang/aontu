@@ -609,6 +609,10 @@ func rereadAt(v Val, path []string, made bool) Val {
 		if made {
 			each(n.peg)
 		}
+	case *ConstraintVal:
+		if made && nil != n.pending {
+			each(n.pending.args)
+		}
 	}
 	if stale {
 		v.setDc(0)
@@ -711,13 +715,8 @@ func callToCome(v Val) bool {
 // placedCall: whether a value holds, at any depth, a call that reads where it
 // stands; a path aside, which a copy reads again by its own rule.
 func placedCall(v Val) bool {
-	switch n := v.(type) {
-	case *FuncVal:
-		if "relate" == n.name {
-			return true
-		}
-	case *PrefVal:
-		return placedCall(n.peg)
+	if n, ok := v.(*FuncVal); ok && "relate" == n.name {
+		return true
 	}
 	return pathFuncBy(v, placedCall, func(*RefVal) bool { return false })
 }

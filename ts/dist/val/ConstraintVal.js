@@ -452,6 +452,8 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         }
         else if (spec.atom) {
             const args = atomArgs(spec.atom, spec.peg ?? []);
+            // The arguments themselves, whose paths a copy moves with it, not the list they were parsed as.
+            this.peg = args;
             if (TRIAL_ATOMS.includes(spec.atom) && args.some((a) => holdsMove(a))) {
                 this.invalid = 'invalid-arg';
             }
@@ -721,11 +723,14 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             (0, utility_1.propagateMarks)(this, built);
             const choice = byValue(pend.atom, atomArgs(pend.atom, args))
                 .some((a) => true === a?.isDisjunct || true === a?.isPref);
-            if ((null == peer || peer.isTop) &&
-                (BOUND_ATOMS.includes(pend.atom) ? !choice : writtenNilsOnly(args))) {
-                return built;
-            }
-            return built.unify(peer, ctx);
+            const stands = (null == peer || peer.isTop) &&
+                (BOUND_ATOMS.includes(pend.atom) ? !choice : writtenNilsOnly(args));
+            return (0, unify_1.rereadCall)(ctx, stands ? built : built.unify(peer, ctx), args, peer, () => {
+                const again = this.clone(ctx, { path: this.path });
+                again.peg = args;
+                again.pending = { atom: pend.atom, args };
+                return again;
+            }, 'checks');
         }
         // Settled, a path that leads below the check's own place is the schema's error: no argument supplies a member.
         if (true === ctx.settle && ('when' === pend.atom || 'nof' === pend.atom) && (null == peer || peer.isTop)) {
@@ -1330,7 +1335,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             // instance's `.lim` must not move the one its siblings read.
             if (true === spec?.dup) {
                 out.peg = this.peg.map((a) => a.clone(ctx, { dup: true }));
-                out.pending = { atom: this.pending.atom, args: atomArgs(this.pending.atom, out.peg) };
+                out.pending = { atom: this.pending.atom, args: out.peg };
             }
         }
         out.cjo = this.cjo;
@@ -1492,10 +1497,10 @@ function trialArg(ctx, arg, path) {
     const at = arg.clone(ctx);
     (0, Val_1.repathInstance)(at, path);
     const tctx = ctx.clone({ err: [], collect: true });
+    tctx._trialMode = false;
     tctx.checkArg = true;
     const next = (0, unify_1.withDepth)(tctx, at, (0, top_1.top)(), () => at.unify((0, top_1.top)(), tctx));
-    const conflict = (e) => '|:trial-nil' === e.why || 'conflict' === (0, hints_1.codeClass)(e.why);
-    if (0 === tctx.err.length || !tctx.err.every(conflict)) {
+    if (0 === tctx.err.length || !tctx.err.every((e) => 'conflict' === (0, hints_1.codeClass)(e.why))) {
         for (const e of tctx.err) {
             ctx.adderr(e);
         }

@@ -21,7 +21,7 @@ import { ConjunctVal, holdsRef } from './val/ConjunctVal'
 import { ListVal } from './val/ListVal'
 import { MapVal } from './val/MapVal'
 import { keyTable } from './val/BagVal'
-import { landedAt } from './val/RefVal'
+import { holdsReread, landedAt } from './val/RefVal'
 import { trialUnify } from './val/FuncBaseVal'
 import { waitsOnHole } from './val/PlaceVal'
 import { expandAliases } from './alias'
@@ -218,8 +218,8 @@ const unplaced = (v: any): boolean => true === v.unplaced
 // A copy makes a call over what a relative path read again (ruling 26), but for a wrapper's: its value is its argument.
 // A filter's condition is still to be read, so a relative path in it counts.
 function rereadCall(ctx: AontuContext, out: any, args: any[], peer: any, again: () => Val,
-  kind?: 'wraps' | 'chooses' | 'folds'): Val {
-  const marked = (a: any): boolean => 'wraps' === kind ? rereads(a) :
+  kind?: 'wraps' | 'chooses' | 'folds' | 'checks'): Val {
+  const marked = (a: any): boolean => 'wraps' === kind ? rereads(a) : 'checks' === kind ? holdsReread(a) :
     holds(a, 'folds' === kind ? readsData : rereads) || ('chooses' === kind && holdsRef(a, true))
   if (true === out.isNil || !args.some(marked)) {
     return out

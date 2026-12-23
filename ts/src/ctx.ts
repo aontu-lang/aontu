@@ -74,9 +74,7 @@ class AontuContext {
   genat?: string[]
   plain?: boolean
 
-  // The provenance recorder (G7 phase 3), or undefined for an
-  // uninstrumented run. Inherited by every descended and cloned
-  // context through the prototype chain, so one run has one record.
+  // The provenance recorder: every descended and cloned context inherits it, so one run has one record.
   prov?: any
 
   // The read set (RENDER.0.md P7), or undefined for an uninstrumented

@@ -263,7 +263,11 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		if nil != n.pending {
 			args := make([]Val, len(n.pending.args))
 			for i, a := range n.pending.args {
-				args[i] = clonePath(a, a.vpath())
+				at := a.vpath()
+				if deep {
+					at = path
+				}
+				args[i] = cloneAt(a, at, deep)
 			}
 			c.pending = &constraintPending{atom: n.pending.atom, args: args}
 		} else {

@@ -35,7 +35,7 @@ import { admitsSettled, ownJson } from './admission'
 import { top } from './top'
 import { operandOf } from './operand'
 
-import { rideOn, unite, withDepth } from '../unify'
+import { rereadCall, rideOn, unite, withDepth } from '../unify'
 
 import { IntegerVal } from './IntegerVal'
 import { StringVal } from './StringVal'
@@ -660,6 +660,8 @@ class ConstraintVal extends FeatureVal {
     }
     else if (spec.atom) {
       const args = atomArgs(spec.atom, (spec.peg as any[]) ?? [])
+      // The arguments themselves, whose paths a copy moves with it, not the list they were parsed as.
+      this.peg = args
       if (TRIAL_ATOMS.includes(spec.atom) && args.some((a: any) => holdsMove(a))) {
         this.invalid = 'invalid-arg'
       }
@@ -959,11 +961,14 @@ class ConstraintVal extends FeatureVal {
       propagateMarks(this, built)
       const choice = byValue(pend.atom, atomArgs(pend.atom, args))
         .some((a: any) => true === a?.isDisjunct || true === a?.isPref)
-      if ((null == peer || (peer as any).isTop) &&
-        (BOUND_ATOMS.includes(pend.atom) ? !choice : writtenNilsOnly(args))) {
-        return built
-      }
-      return built.unify(peer, ctx)
+      const stands = (null == peer || (peer as any).isTop) &&
+        (BOUND_ATOMS.includes(pend.atom) ? !choice : writtenNilsOnly(args))
+      return rereadCall(ctx, stands ? built : built.unify(peer, ctx), args, peer, () => {
+        const again: any = this.clone(ctx, { path: this.path })
+        again.peg = args
+        again.pending = { atom: pend.atom, args }
+        return again
+      }, 'checks')
     }
 
     // Settled, a path that leads below the check's own place is the schema's error: no argument supplies a member.
@@ -1642,7 +1647,7 @@ class ConstraintVal extends FeatureVal {
       // instance's `.lim` must not move the one its siblings read.
       if (true === spec?.dup) {
         out.peg = this.peg.map((a: any) => a.clone(ctx, { dup: true }))
-        out.pending = { atom: this.pending.atom, args: atomArgs(this.pending.atom, out.peg) }
+        out.pending = { atom: this.pending.atom, args: out.peg }
       }
     }
     out.cjo = this.cjo
@@ -1849,11 +1854,10 @@ function trialArg(ctx: AontuContext, arg: any, path: string[]): any {
   const at = arg.clone(ctx)
   repathInstance(at, path)
   const tctx = ctx.clone({ err: [], collect: true })
+  tctx._trialMode = false
   ;(tctx as any).checkArg = true
   const next = withDepth(tctx, at, top(), () => at.unify(top(), tctx))
-  const conflict = (e: any) =>
-    '|:trial-nil' === e.why || 'conflict' === codeClass(e.why)
-  if (0 === tctx.err.length || !tctx.err.every(conflict)) {
+  if (0 === tctx.err.length || !tctx.err.every((e: any) => 'conflict' === codeClass(e.why))) {
     for (const e of tctx.err) {
       ctx.adderr(e)
     }

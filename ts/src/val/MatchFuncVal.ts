@@ -273,9 +273,7 @@ class MatchFuncVal extends FuncBaseVal {
         continue
       }
 
-      // The trial is against CLONES: `unite` refines a bag in place
-      // against a TOP peer, and a pattern that failed must be
-      // untouched for the next document that reads its canon.
+      // Against clones: `unite` refines a bag in place, and a pattern that failed must stay as written.
       const met = trialUnify(ctx, scrutinee.clone(ctx), pattern.clone(ctx))
       if (undefined !== met && (sameMembers(scrutinee, met, ctx, true) || (open && below(args[0], pattern)))) {
         return this.taking(ctx, args, i + 1)
