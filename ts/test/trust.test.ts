@@ -536,6 +536,7 @@ describe('trust-mem', () => {
       Assert.equal(read('/on/disk/f.aontu'), 5)
       Assert.throws(() => read('a.foo'), /extension: \.foo/)
       Assert.throws(() => read('f.foo'), /source not found: f\.foo/)
+      Assert.throws(() => read('constructor'), /source not found: constructor/)
     }
   })
 

@@ -724,6 +724,7 @@ func TestTrustAMemKeyIsReadAsTheIncludeWritesIt(t *testing.T) {
 		for spec, want := range map[string]string{
 			"a.aontu": "map[x:map[q:map[c:3]]]", "./z.aontu": "map[x:map[q:4]]",
 			"/on/disk/f.aontu": "map[x:map[q:5]]", "a.foo": "extension: .foo", "f.foo": "source not found: f.foo",
+			"constructor": "source not found: constructor",
 		} {
 			a := New()
 			a.File = file

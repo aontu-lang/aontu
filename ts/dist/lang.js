@@ -2245,7 +2245,8 @@ function makeModelResolver(options) {
         'string' === typeof capability.root &&
         '' !== capability.root
         ? (0, node_path_1.resolve)(capability.root) : undefined;
-    const memFiles = { ...(memCapability ? capability.mem : options.resolver?.mem) };
+    // With no prototype: `constructor` names no file here.
+    const memFiles = { __proto__: null, ...(memCapability ? capability.mem : options.resolver?.mem) };
     let memResolver = (0, mem_1.makeMemResolver)(memFiles);
     let fileResolver = (0, file_1.makeFileResolver)();
     let pkgResolver = (0, pkg_1.makePkgResolver)({

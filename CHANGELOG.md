@@ -21,7 +21,9 @@ each change affects.
   shorter chain is still placed at the first value past the budget.
 - TypeScript reads a file of a `{mem}` include profile by the name the
   include writes, as Go does. With an entry path set, it found a file
-  only under its whole path.
+  only under its whole path. An include named as a property every
+  JavaScript object has, `@"constructor"`, is `multisource_not_found`
+  there, where it was `include_extension`.
 
 Rows: `vet-at-marked-bag-*`, `vet-at-hidden-map-over-its-bound` and
 `vet-at-path-template-*` of `test/spec/vet.tsv`, and

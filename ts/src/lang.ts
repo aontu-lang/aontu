@@ -2733,7 +2733,9 @@ function makeModelResolver(options: any) {
       '' !== (capability as any).root
       ? pathResolve((capability as any).root) : undefined
 
-  const memFiles: any = { ...(memCapability ? (capability as any).mem : options.resolver?.mem) }
+  // With no prototype: `constructor` names no file here.
+  const memFiles: any =
+    { __proto__: null, ...(memCapability ? (capability as any).mem : options.resolver?.mem) }
   let memResolver = makeMemResolver(memFiles)
 
   let fileResolver = makeFileResolver()
