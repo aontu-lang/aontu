@@ -1247,6 +1247,10 @@ help isolate the syntax error.`,
                         optionalKeys.splice(oi, 1);
                     }
                 }
+                // So is a map or list refused for its elided spread.
+                else if (dueSited.has(mo[k])) {
+                    mo[k].path = [...(r.k?.path ?? []), k];
+                }
             }
             for (const k of optionalKeys) {
                 if (!(k in mo)) {
@@ -1469,6 +1473,9 @@ help isolate the syntax error.`,
                     en.path = [...(r.k?.path ?? []), '' + i];
                     ao[i] = en;
                 }
+                else if (dueSited.has(ao[i])) {
+                    ao[i].path = [...(r.k?.path ?? []), '' + i];
+                }
             }
             // No merge-key arm here: the deferred map.merge that writes it
             // only ever fires for a `pair` rule, whose parent is always a
@@ -1485,7 +1492,6 @@ help isolate the syntax error.`,
         return rs;
     });
     const pairkey = (r) => {
-        // Get key string value from first matching token of `Open` state.
         const key_token = r.o0;
         const key = ST === key_token.tin || TX === key_token.tin
             ? key_token.val
@@ -1853,23 +1859,27 @@ const SPREAD_MARK = {};
 function isSpreadMark(e) {
     return Array.isArray(e) && SPREAD_MARK === e[0];
 }
+function markedSpreads(els) {
+    return els.filter(isSpreadMark).flatMap((m) => m.slice(1));
+}
 // A spread written with no value refuses the list that holds it.
 function elidedSpread(els) {
-    return els.filter(isSpreadMark).flatMap((m) => m.slice(1))
-        .find((v) => true === v?.isNil && 'elided_value' === v.why);
+    return markedSpreads(els).find((v) => true === v.isNil && 'elided_value' === v.why);
 }
-// A list without brackets has no position, and keeps none where it loads.
+// A list without brackets has no position, and keeps none where it
+// loads: it keeps the file it was written in.
 const UNPLACED = new WeakSet();
 // The parser pathed each element of a list without brackets one place
-// early, and left an elided one empty.
+// early, its spread too, and left an elided element empty.
 function bareList(els, path) {
     const refused = elidedSpread(els);
     if (undefined !== refused) {
         refused.path = [...path];
         return refused;
     }
-    const list = rawToVal(els.map((el) => null == el ? new NilVal_1.NilVal({ why: 'elided_value' }) : el));
     const seen = new Set();
+    markedSpreads(els).forEach((v) => rebasePaths(v, v.path?.length, [...path, '&'], seen));
+    const list = rawToVal(els.map((el) => null == el ? new NilVal_1.NilVal({ why: 'elided_value' }) : el));
     list.peg.forEach((el, i) => rebasePaths(el, el.path.length, [...path, i], seen));
     return list;
 }
@@ -1932,7 +1942,7 @@ function tomlDates(node) {
     return out;
 }
 const dataProcessor = (format) => (res) => {
-    res.val = rawToVal(DATA_READERS[format](res.src, res.path));
+    res.val = sitedAt(rawToVal(DATA_READERS[format](res.src, res.path)), res.full);
 };
 const textProcessor = (res) => {
     res.val = new StringVal_1.StringVal({ peg: res.src });
@@ -2174,6 +2184,7 @@ function includeProcessors(textExt, bytesExt) {
         const out = parse(res, ...rest);
         if (Array.isArray(res.val)) {
             res.val = bareList(res.val, rest[1].k.path);
+            res.val.site.url = res.full;
             UNPLACED.add(res.val);
         }
         fileDepths(res.val);
@@ -2642,9 +2653,8 @@ function rawToVal(n) {
         return n;
     }
     if (Array.isArray(n)) {
-        const marks = n.filter(isSpreadMark);
         const peg = n.filter((e) => !isSpreadMark(e)).map(rawToVal);
-        const spread = marks.flatMap((m) => m.slice(1));
+        const spread = markedSpreads(n);
         if (0 < spread.length) {
             peg[type_1.SPREAD] = { o: '&', v: spread.map(rawToVal) };
         }
@@ -2749,10 +2759,8 @@ class Lang {
                 const why = refused ? e.code : 'syntax';
                 const refusal = new NilVal_1.NilVal({ why, err: e });
                 refusal.parse = parseRefusal(e, src, path, refused || undefined !== format ? '' : opCharHint(src));
-                if (!refused || versioned) {
-                    refusal.site.row = e.lineNumber;
-                    refusal.site.col = e.columnNumber;
-                }
+                refusal.site.row = refusal.parse.row;
+                refusal.site.col = refusal.parse.col;
                 (0, err_1.descErr)(refusal, { fs: opts?.fs });
                 val = new NilVal_1.NilVal({ why: 'parse', err: refusal });
             }

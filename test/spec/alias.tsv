@@ -290,6 +290,8 @@ alias-value-position-in-list-key	gens	a: [%t = key()]	{"a":["a"]}
 # Two declarations of one name unify, wherever each was written.
 alias-value-position-redeclare	gens	%m = {a:1}\nz: %m = {b:2}\ny: %m	{"y":{"a":1,"b":2},"z":{"b":2}}
 alias-value-position-redeclare-refused	errc	%m = 1\nz: %m = 2\ny: %m	scalar_value
+# A refusal of a value the parse hoisted is framed at the value.
+alias-value-position-redeclare-refused-frame	err	%m = 1\nz: %m = 2\ny: %m	--> <no-file>:2:9
 # The quoted key is unaffected: `"%a": 1` is a key, and stays one.
 #
 # CYCLES. Three shapes, and the third is the one the sigil creates: it
@@ -344,6 +346,9 @@ alias-undeclared-in-uninstantiated-template	errc	x: { &: [ &: %nosuch ] }	no_pat
 # nowhere. Pathed at the declaration, not at the enclosing map.
 alias-nested-declaration-refused	errc	x: {%a = 1}	alias_not_toplevel
 alias-nested-declaration-path	err	x: {%a = 1}	at path $.x.%a
+# Framed at the map that holds it, in a value the parse hoisted too.
+alias-nested-declaration-frame	err	x: {%a = 1}	--> <no-file>:1:4
+alias-nested-declaration-hoisted-frame	err	z: %T = { %m = 1 }	--> <no-file>:1:9
 # And the hint names the VALUE PREFIX, which is the form that does
 # work where the reader was trying to write one. The two ports held
 # different text for it and no `errc` row could see that, since a

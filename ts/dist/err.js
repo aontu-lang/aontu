@@ -83,7 +83,7 @@ function descErr(err, errctx) {
                     },
                     smsg: (null == details?.key ? '' : 'key ' + details?.key + ' ') +
                         'value was: ' + framed(v1),
-                    file: resolveFile(v1.site.url),
+                    file: frameFile(v1.site),
                     src: v1src,
                     row: v1.site.row,
                     col: v1.site.col,
@@ -97,7 +97,7 @@ function descErr(err, errctx) {
                     },
                     smsg: (null == details?.key ? '' : 'key ' + details?.key + ' ') +
                         'value was: ' + framed(v2),
-                    file: resolveFile(v2.site.url),
+                    file: frameFile(v2.site),
                     src: v2src,
                     row: v2.site.row,
                     col: v2.site.col,
@@ -111,7 +111,7 @@ function descErr(err, errctx) {
                         site: ''
                     },
                     smsg: 'used ' + v.site.via.name + ' here',
-                    file: resolveFile(v.site.via.url),
+                    file: frameFile(v.site.via),
                     src: resolveSrc({ site: v.site.via }, errctx),
                     row: v.site.via.row,
                     col: v.site.via.col,
@@ -150,6 +150,10 @@ function parseMessage(err, errctx) {
         .filter((n) => false !== n)
         .join('\n')
         .replace(/\n\n/g, '\n') + p.tail;
+}
+// A value with no position is in no file a reader could go to.
+function frameFile(site) {
+    return site.row < 0 ? '<no-file>' : resolveFile(site.url);
 }
 function resolveFile(url) {
     const cwd = process.cwd();

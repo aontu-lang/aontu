@@ -242,7 +242,7 @@ function placeOf(nil: any, inc: Includes): { site: any, len: number, where: stri
       return { site: nil.secondary.site, len: siteExtent(nil.secondary), where: '' }
     }
     const at = inc.at(from.site.url, from.site.load)
-    if (undefined !== at) {
+    if (undefined !== at && 0 < from.site.row) {
       return { site: at, len: 1, where: inc.where(from.site) }
     }
   }
@@ -272,7 +272,8 @@ function siteExtent(v: any): number {
 function nilMessage(nil: any): string {
   const attempt = nil.attempt ?? (null == nil.secondary ? 'resolve' : 'unify')
   let msg = 'Cannot ' + attempt + ' value'
-  if (null != nil.primary) {
+  // A refusal raised with no operand stands as its own, and names no value.
+  if (null != nil.primary && nil !== nil.primary) {
     msg += ': ' + nil.primary.canon
     if (null != nil.secondary) {
       msg += ' with value: ' + nil.secondary.canon

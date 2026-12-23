@@ -1586,6 +1586,10 @@ help isolate the syntax error.`,
               optionalKeys.splice(oi, 1)
             }
           }
+          // So is a map or list refused for its elided spread.
+          else if (dueSited.has(mo[k])) {
+            mo[k].path = [...(r.k?.path ?? []), k]
+          }
         }
 
         for (const k of optionalKeys) {
@@ -1832,6 +1836,9 @@ help isolate the syntax error.`,
             en.path = [...(r.k?.path ?? []), '' + i]
             ao[i] = en
           }
+          else if (dueSited.has(ao[i])) {
+            ao[i].path = [...(r.k?.path ?? []), '' + i]
+          }
         }
 
         // No merge-key arm here: the deferred map.merge that writes it
@@ -1854,7 +1861,6 @@ help isolate the syntax error.`,
 
 
   const pairkey = (r: Rule) => {
-    // Get key string value from first matching token of `Open` state.
     const key_token = r.o0
     const key =
       ST === key_token.tin || TX === key_token.tin
@@ -2293,26 +2299,32 @@ function isSpreadMark(e: any): boolean {
   return Array.isArray(e) && SPREAD_MARK === e[0]
 }
 
-// A spread written with no value refuses the list that holds it.
-function elidedSpread(els: any[]): any {
+function markedSpreads(els: any[]): any[] {
   return els.filter(isSpreadMark).flatMap((m: any[]) => m.slice(1))
-    .find((v: any) => true === v?.isNil && 'elided_value' === v.why)
 }
 
-// A list without brackets has no position, and keeps none where it loads.
+// A spread written with no value refuses the list that holds it.
+function elidedSpread(els: any[]): any {
+  return markedSpreads(els).find((v: any) => true === v.isNil && 'elided_value' === v.why)
+}
+
+// A list without brackets has no position, and keeps none where it
+// loads: it keeps the file it was written in.
 const UNPLACED = new WeakSet<object>()
 
 // The parser pathed each element of a list without brackets one place
-// early, and left an elided one empty.
+// early, its spread too, and left an elided element empty.
 function bareList(els: any[], path: any[]): Val {
   const refused = elidedSpread(els)
   if (undefined !== refused) {
     refused.path = [...path]
     return refused
   }
+  const seen = new Set<any>()
+  markedSpreads(els).forEach((v: any) =>
+    rebasePaths(v, v.path?.length, [...path, '&'], seen))
   const list: any = rawToVal(els.map((el: any) =>
     null == el ? new NilVal({ why: 'elided_value' }) : el))
-  const seen = new Set<any>()
   list.peg.forEach((el: any, i: number) =>
     rebasePaths(el, el.path.length, [...path, i], seen))
   return list
@@ -2384,7 +2396,7 @@ function tomlDates(node: any): any {
 }
 
 const dataProcessor = (format: string) => (res: any) => {
-  res.val = rawToVal(DATA_READERS[format](res.src, res.path))
+  res.val = sitedAt(rawToVal(DATA_READERS[format](res.src, res.path)), res.full)
 }
 
 const textProcessor = (res: any) => {
@@ -2653,6 +2665,7 @@ function includeProcessors(textExt?: string[], bytesExt?: string[]):
     const out = (parse as any)(res, ...rest)
     if (Array.isArray(res.val)) {
       res.val = bareList(res.val, rest[1].k.path)
+      res.val.site.url = res.full
       UNPLACED.add(res.val)
     }
     fileDepths(res.val)
@@ -3190,9 +3203,8 @@ function rawToVal(n: any): Val {
     return n
   }
   if (Array.isArray(n)) {
-    const marks = n.filter(isSpreadMark)
     const peg: any = n.filter((e: any) => !isSpreadMark(e)).map(rawToVal)
-    const spread = marks.flatMap((m: any[]) => m.slice(1))
+    const spread = markedSpreads(n)
     if (0 < spread.length) {
       peg[SPREAD] = { o: '&', v: spread.map(rawToVal) }
     }
@@ -3322,10 +3334,8 @@ class Lang {
         const refusal: any = new NilVal({ why, err: e })
         refusal.parse = parseRefusal(e, src, path,
           refused || undefined !== format ? '' : opCharHint(src))
-        if (!refused || versioned) {
-          refusal.site.row = e.lineNumber
-          refusal.site.col = e.columnNumber
-        }
+        refusal.site.row = refusal.parse.row
+        refusal.site.col = refusal.parse.col
         descErr(refusal, { fs: opts?.fs } as any)
         val = new NilVal({ why: 'parse', err: refusal })
       }

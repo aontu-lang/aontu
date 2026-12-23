@@ -697,6 +697,11 @@ func aonProcessor(
 	if "" == res.Full { //coverage:ignore a resolution always carries its full path
 		return
 	}
+	// A list without brackets is still unread when an element is an
+	// expression: read here, it carries this file as any other list does.
+	if raw, ok := res.Val.([]any); ok {
+		res.Val = asVal(raw)
+	}
 	stampResolved(res.Val, res.Full)
 	eachRawVal(res.Val, func(v Val) {
 		walkVals(v, func(c Val) bool {
@@ -1054,16 +1059,6 @@ func stampResolved(node any, full string) {
 				d.url = full
 			}
 		}
-	case []any:
-		for _, child := range n {
-			stampResolved(child, full)
-		}
-	case *listSpread:
-		if nil == n.due {
-			stampURL(n.val, full)
-		} else if "" == n.due.url {
-			n.due.url = full
-		}
 	}
 }
 
@@ -1154,8 +1149,6 @@ func meetsHolder(read multisource.Processor) multisource.Processor {
 		switch n := res.Val.(type) {
 		case Val:
 			v = n
-		case []any:
-			v = asVal(n)
 		case map[string]any:
 			v, _ = n[dataValKey].(Val)
 		}

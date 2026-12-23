@@ -16,37 +16,48 @@ func itoa(i int) string { return strconv.Itoa(i) }
 // parse). References use these paths for relative resolution and cycle
 // detection.
 func setPaths(v Val, path []string) {
+	setPathsAt(v, path, path, path)
+}
+
+// A spread's members are pathed as its holder's are, but an elided member
+// stands where it is written: under the spread's `&`.
+func setPathsAt(v Val, own, path, written []string) {
 	if rv, ok := v.(*RefVal); ok {
 		rv.froot = landing(rv, path)
 	}
-	v.setvpath(path)
+	v.setvpath(own)
+	member := func(m Val, seg string) {
+		at := append(cp(path), seg)
+		if nv, ok := m.(*NilVal); ok && "elided_value" == nv.why {
+			at = append(cp(written), seg)
+		}
+		setPathsAt(m, at, append(cp(path), seg), append(cp(path), seg))
+	}
 	switch n := v.(type) {
 	case *MapVal:
 		if n.spread != nil {
-			setPaths(n.spread, path)
-			n.spread.setvpath(append(cp(path), "&"))
+			setPathsAt(n.spread, append(cp(path), "&"), path, append(cp(written), "&"))
 		}
 		for _, k := range n.keys {
-			setPaths(n.peg[k], append(cp(path), k))
+			member(n.peg[k], k)
 		}
 	case *ListVal:
 		if n.spread != nil {
-			setPaths(n.spread, path)
-			n.spread.setvpath(append(cp(path), "&"))
+			setPathsAt(n.spread, append(cp(path), "&"), path, append(cp(written), "&"))
 		}
 		for i, e := range n.peg {
-			setPaths(e, append(cp(path), itoa(i)))
+			member(e, itoa(i))
 		}
 	case *ConjunctVal:
 		for _, t := range n.peg {
-			setPaths(t, path)
+			setPathsAt(t, path, path, written)
 		}
 	case *DisjunctVal:
 		for _, t := range n.peg {
-			setPaths(t, path)
+			setPathsAt(t, path, path, written)
 		}
 	case *PrefVal:
-		setPaths(n.peg, path)
+		setPathsAt(n.peg, path, path, written)
 	case *PlusOpVal:
 		for _, t := range n.peg {
 			setPaths(t, path)

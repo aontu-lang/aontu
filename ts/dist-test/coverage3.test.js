@@ -329,14 +329,15 @@ function capture(fn) {
     (0, node_test_1.test)('conjunct-empty-spec-and-ref-fold', () => {
         const ctx = CTX();
         Assert.deepEqual(new ConjunctVal_1.ConjunctVal({}, ctx).peg, []);
-        // A pref followed by an unresolvable ref keeps both terms in canon.
+        // A pref followed by a ref that waits, with no root to read, keeps both terms in canon.
+        const waits = new ctx_1.AontuContext({ vars: { zz: new StringVal_1.StringVal({ peg: 'zz' }) } });
         const cj = new ConjunctVal_1.ConjunctVal({
             peg: [
-                new PrefVal_1.PrefVal({ peg: new IntegerVal_1.IntegerVal({ peg: 1 }) }, ctx),
-                new RefVal_1.RefVal({ peg: [new VarVal_1.VarVal({ peg: 'zz' }), 'q'], absolute: true }, ctx),
+                new PrefVal_1.PrefVal({ peg: new IntegerVal_1.IntegerVal({ peg: 1 }) }, waits),
+                new RefVal_1.RefVal({ peg: [new VarVal_1.VarVal({ peg: 'zz' }), 'q'], absolute: true }, waits),
             ],
-        }, ctx);
-        Assert.equal(cj.unify((0, top_1.top)(), ctx).canon, '*1&$.$zz.q');
+        }, waits);
+        Assert.equal(cj.unify((0, top_1.top)(), waits).canon, '*1&$.$zz.q');
     });
     (0, node_test_1.test)('expect-explain-and-inspection', () => {
         const explain = [];

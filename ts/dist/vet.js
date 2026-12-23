@@ -265,7 +265,6 @@ function throughResidue(v) {
     return (0, BagVal_1.sizingResidue)(v)?.bag ?? v;
 }
 const COVER_TEMPLATE = '&';
-// Is this value a bag with children to walk?
 function coverKids(v) {
     const out = [];
     if (true === v.isMap && null != v.peg) {
@@ -645,7 +644,12 @@ function vet(schemaSrc, dataSrc, opts) {
     const pair = new ConjunctVal_1.ConjunctVal({ peg: [meetAnchor, dataVal] }, ctx);
     const unified = aontu.unify(pair, undefined, ctx);
     const seen = new Set();
-    const nils = (0, walk_1.collectNils)(unified, seen);
+    // A copy a reference took of an elision evaluation raised is that refusal again.
+    const elisionAt = (n) => n.declaredAt + '\u0000' + n.site.row + '\u0000' + n.site.col;
+    const raisedAt = new Set(ctx.err.map(elisionAt));
+    const again = (n) => 'elided_value' === n.why && undefined !== n.declaredAt &&
+        !ctx.err.includes(n) && raisedAt.has(elisionAt(n));
+    const nils = (0, walk_1.collectNils)(unified, seen).filter((n) => !again(n));
     for (const err of ctx.err) {
         if (true === err?.isNil && '|:trial-nil' !== err.why && !seen.has(err)) {
             seen.add(err);
@@ -660,7 +664,7 @@ function vet(schemaSrc, dataSrc, opts) {
     genCtx.root = unified;
     genCtx.probe = null != at;
     const generated = (0, genwrite_1.genPlain)(unified, genCtx);
-    for (const err of genCtx.err) {
+    for (const err of genCtx.err.filter((e) => !again(e))) {
         materialise(err, genCtx);
         findings.push(pointed(findingOf(err, prov), err.path));
     }

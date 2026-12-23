@@ -168,7 +168,8 @@ function loadRows(): Row[] {
         // __FIXTURES__ -> absolute test/spec/files dir, so file-loading
         // (@"file") rows resolve to the shared fixtures from any cwd.
         src: langVersions(unescape(parts[2]).replaceAll('__FIXTURES__', FIXTURES_DIR)),
-        data: vetRow ? langVersions(unescape(parts[3])) : undefined,
+        data: vetRow ?
+          langVersions(unescape(parts[3]).replaceAll('__FIXTURES__', FIXTURES_DIR)) : undefined,
         expect: langVersions(unescape(parts[vetRow ? 4 : 3])),
         ledgered: file.startsWith('def-') && ledger.has(parts[0]),
       })

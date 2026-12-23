@@ -883,6 +883,18 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 	var nils []*NilVal
 	seen := map[Val]bool{}
 	collectNils(unified, &nils, seen)
+	// A copy a reference took of an elision evaluation raised is that
+	// refusal again.
+	elisionAt := func(n *NilVal) string { return n.declaredAt + "\x00" + strconv.Itoa(n.site.sp) }
+	raisedAt := map[string]bool{}
+	for _, e := range ctx.err {
+		raisedAt[elisionAt(e)] = true
+	}
+	again := func(n *NilVal) bool {
+		return "elided_value" == n.why && "" != n.declaredAt &&
+			!slices.Contains(ctx.err, n) && raisedAt[elisionAt(n)]
+	}
+	nils = slices.DeleteFunc(nils, again)
 	for _, e := range ctx.err {
 		if !seen[Val(e)] {
 			seen[Val(e)] = true
@@ -898,7 +910,7 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 	genCtx := &Ctx{root: unified, src: dataSrc, collect: true,
 		probe: "" != options.At, plain: true}
 	generated, _ := unified.Gen(genCtx)
-	for _, e := range genCtx.err {
+	for _, e := range slices.DeleteFunc(genCtx.err, again) {
 		findings = append(findings, pointed(findingOf(e, prov, sources), e.pathSegments()))
 	}
 	if options.NoFill && nil != generated {

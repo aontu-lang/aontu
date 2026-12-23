@@ -482,7 +482,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     {
                         part = part.unify((0, top_1.top)(), ctx);
                         if (part.isNil) {
-                            return;
+                            return part;
                         }
                         else if (true !== part.isScalar || true === part.isNull) {
                             return (0, err_1.makeNilErr)(ctx, 'no_path', this);

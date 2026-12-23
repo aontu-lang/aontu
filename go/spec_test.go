@@ -95,7 +95,7 @@ func TestSpec(t *testing.T) {
 			data := ""
 			expect := langVersions(unescapeSpec(parts[3]))
 			if vetRow {
-				data = langVersions(unescapeSpec(parts[3]))
+				data = langVersions(strings.ReplaceAll(unescapeSpec(parts[3]), "__FIXTURES__", fixturesDir))
 				expect = langVersions(unescapeSpec(parts[4]))
 			}
 			total++

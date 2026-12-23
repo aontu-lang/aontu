@@ -368,14 +368,15 @@ describe('coverage3-bags', () => {
     const ctx = CTX()
     Assert.deepEqual(new ConjunctVal({} as any, ctx).peg, [])
 
-    // A pref followed by an unresolvable ref keeps both terms in canon.
+    // A pref followed by a ref that waits, with no root to read, keeps both terms in canon.
+    const waits = new AontuContext({ vars: { zz: new StringVal({ peg: 'zz' }) } })
     const cj = new ConjunctVal({
       peg: [
-        new PrefVal({ peg: new IntegerVal({ peg: 1 }) }, ctx),
-        new RefVal({ peg: [new VarVal({ peg: 'zz' }), 'q'], absolute: true }, ctx),
+        new PrefVal({ peg: new IntegerVal({ peg: 1 }) }, waits),
+        new RefVal({ peg: [new VarVal({ peg: 'zz' }), 'q'], absolute: true }, waits),
       ],
-    }, ctx)
-    Assert.equal(cj.unify(top(), ctx).canon, '*1&$.$zz.q')
+    }, waits)
+    Assert.equal(cj.unify(top(), waits).canon, '*1&$.$zz.q')
   })
 
   test('expect-explain-and-inspection', () => {

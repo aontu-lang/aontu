@@ -702,12 +702,21 @@ func elemSpread(r *jsonic.Rule, ctx *jsonic.Context) {
 	if !ok || len(list) == 0 {
 		return
 	}
-	sv := asVal(r.Child.Node)
+	sv := asVal(reducedAt(r.Child, ctx))
 	if ls, ok := list[len(list)-1].(*listSpread); ok {
 		ls.val = mergeVals(ls.val, sv)
 		return
 	}
 	list[len(list)-1] = &listSpread{val: sv}
+}
+
+// An expression in parentheses is still unreduced when its spread closes: reduced
+// here, with the parse's context, its operators keep the sites they were written at.
+func reducedAt(r *jsonic.Rule, ctx *jsonic.Context) any {
+	if lr, ok := r.Node.(*jsonic.ListRef); ok && 0 < len(lr.Val) {
+		return expr.Evaluation(r, ctx, snipExprCycles(lr), evaluate)
+	}
+	return r.Node
 }
 
 // A destructure head as a list element stands below the root, refused there under the first name it
@@ -2853,8 +2862,8 @@ func asValDepth(node any, depth int) Val {
 		return out
 	case []any:
 		if 0 < len(n) {
-			if op, ok := n[0].(*expr.Op); ok {
-				return asValDepth(evaluate(nil, nil, op, n[1:]), depth+1)
+			if _, ok := n[0].(*expr.Op); ok {
+				return asValDepth(expr.Evaluation(nil, nil, n, evaluate), depth+1)
 			}
 		}
 		// Reached only by lists that skipped the list rule (implicit

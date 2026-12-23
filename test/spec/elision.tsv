@@ -94,6 +94,19 @@ list-spread-elide-frame-loaded	err	@"__FIXTURES__/elided_list_spread.aontu"	elid
 # file that wrote it, whatever file includes that one.
 list-spread-elide-frame-loaded-bare	err	x:@"__FIXTURES__/bare_list_expr_spread_elided.aontu"	bare_list_expr_spread_elided.aontu:2:1
 list-spread-elide-frame-loaded-bare-nested	err	x:@"__FIXTURES__/bare_list_expr_spread_elided_in.aontu"	bare_list_expr_spread_elided.aontu:2:1
+# An elided member of a spread stands where it is written, under the
+# spread's `&`, as a spread's members are pathed as its holder's are.
+spread-member-elide-path	err	b: {&: {x:}, a: {}}	at path $.b.&.x
+list-spread-member-elide-path	err	b: [&: {x:}, {}]	at path $.b.&.x
+spread-member-elide-nested-path	err	b: {&: {x: {&: {y:}}}, a: {x: {c: {}}}}	at path $.b.x.&.y
+spread-spread-member-elide-path	err	b: {&: [&: {y:}, {}], a: [{}]}	at path $.b.&.&.y
+spread-member-elide-path-beside-a-member	err	t: {&: {x:}, b: {}}	at path $.t.&.x
+# ... and so does a map or list it holds, refused for its own elided
+# spread, whether or not a member takes the template.
+spread-member-list-spread-elide-path	err	b: {&: {x: [&:]}, a: {}}	at path $.b.&.x
+spread-member-list-spread-elide-unused-path	err	b: {&: {x: [&:]}}	at path $.b.&.x
+spread-member-map-spread-elide-path	err	b: {&: {x: {&:}}, a: {}}	at path $.b.&.x
+spread-element-list-spread-elide-path	err	b: {&: [[&:]], a: [[]]}	at path $.b.&.0
 # ... and a real spread, which must keep working in both positions.
 spread-value-kept	gens	x:{q:1}&:{r:2}	{"x":{"q":1,"r":2}}
 spread-root-kept	gens	x:{a:{}} &:{k:1}	{"x":{"a":{},"k":1}}
