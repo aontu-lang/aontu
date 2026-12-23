@@ -2376,6 +2376,7 @@ function pkgToolOptions(trust, entryRoot) {
     const rooted = null != opts.trust?.include?.root;
     return {
         ...(rooted ? {} : { cache: (0, mod_1.modCacheDir)() }),
+        trust: opts.trust,
         eval: (src, path) => {
             const a0 = new aontu_1.Aontu(opts);
             const ctx = a0.ctx({ collect: true });

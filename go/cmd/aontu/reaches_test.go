@@ -125,6 +125,29 @@ func TestReachesArgumentErrors(t *testing.T) {
 	}
 }
 
+// Twin: ts/test/cli.test.ts a-refusal-in-an-included-file-keeps-its-place.
+func TestARefusalInAnIncludedFileKeepsItsPlace(t *testing.T) {
+	file := reachesFile(t, "k: 1\n@\"./part.aontu\"\n")
+	part := filepath.Join(filepath.Dir(file), "part.aontu")
+	if err := os.WriteFile(part, []byte("T: { a: length(1) }\n"), 0o600); nil != err {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"relations", file},
+		{"reaches", "a", "b", file},
+		{"jsonschema", file},
+		{"trim", "--check", file},
+		{"trace", file},
+		{"view", "tree", file},
+	} {
+		var out, errw bytes.Buffer
+		run(args, strings.NewReader(""), &out, &errw, false)
+		if !strings.Contains(out.String()+errw.String(), "part.aontu:1:9") {
+			t.Fatalf("%v lost the place: %s%s", args, out.String(), errw.String())
+		}
+	}
+}
+
 func TestANilRootWithNoCollectedErrorIsReportedNotPanicked(t *testing.T) {
 	file := reachesFile(t, "&:\n")
 	for _, args := range [][]string{

@@ -1,4 +1,5 @@
 import type { PackageReads } from './mod';
+import type { TrustOptions } from './type';
 export declare const VERSION_RE: RegExp;
 export declare const ARCHIVE_LIMITS: {
     bytes: number;
@@ -71,6 +72,7 @@ export type PkgToolEval = (src: string, path: string) => {
 export type PkgToolOptions = {
     cache?: string;
     eval: PkgToolEval;
+    trust?: TrustOptions;
 };
 export type Dependency = {
     v: string;

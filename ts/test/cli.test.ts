@@ -1032,6 +1032,19 @@ describe('cli-subsume', () => {
     Assert.equal('errors' in report, false)
   })
 
+  // Twin: TestARefusalInAnIncludedFileKeepsItsPlace in go/cmd/aontu/reaches_test.go.
+  test('a-refusal-in-an-included-file-keeps-its-place', () => {
+    const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-place-'))
+    const file = Path.join(dir, 'doc.aontu')
+    Fs.writeFileSync(file, 'k: 1\n@"./part.aontu"\n')
+    Fs.writeFileSync(Path.join(dir, 'part.aontu'), 'T: { a: length(1) }\n')
+    for (const args of [['relations'], ['reaches', 'a', 'b'], ['jsonschema'],
+      ['trim', '--check'], ['trace'], ['view', 'tree']]) {
+      const r = vetCapture(() => cliMainVet(['node', 'aontu', ...args, file]))
+      Assert.match(r.out + r.err, /part\.aontu:1:9/, args[0])
+    }
+  })
+
   test('jsonschema-exports-the-model-and-names-what-it-cannot-carry', () => {
     const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-js-'))
     const file = Path.join(dir, 'doc.aontu')

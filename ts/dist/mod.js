@@ -272,11 +272,16 @@ function resolveModule(ref, fromDir, fs, options) {
         // VERIFICATION IS ALWAYS LOCAL. The repository's manifest is a
         // claim; what decides is the hash of the module as it is on this
         // machine, recomputed now.
-        const got = options.eval(src, full).hash;
-        if (got !== expect) {
-            refuse('module_integrity', 'module integrity: ' + ref.path +
-                ' expected ' + expect + ' got ' + got);
+        const depth = options.depth ?? 0;
+        let got = options.verified?.get(full);
+        if (null == got || got.depth < depth) {
+            got = { hash: options.eval(src, full, undefined, options.verified).hash, depth };
         }
+        if (got.hash !== expect) {
+            refuse('module_integrity', 'module integrity: ' + ref.path +
+                ' expected ' + expect + ' got ' + got.hash);
+        }
+        options.verified?.set(full, got);
     }
     return { full, src };
 }

@@ -780,6 +780,18 @@ const VET_SCHEMA = 'service: { name: string, port: integer }';
         // findings, and nothing stopped the graph being looked at.
         Assert.equal('errors' in report, false);
     });
+    // Twin: TestARefusalInAnIncludedFileKeepsItsPlace in go/cmd/aontu/reaches_test.go.
+    (0, node_test_1.test)('a-refusal-in-an-included-file-keeps-its-place', () => {
+        const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-place-'));
+        const file = Path.join(dir, 'doc.aontu');
+        Fs.writeFileSync(file, 'k: 1\n@"./part.aontu"\n');
+        Fs.writeFileSync(Path.join(dir, 'part.aontu'), 'T: { a: length(1) }\n');
+        for (const args of [['relations'], ['reaches', 'a', 'b'], ['jsonschema'],
+            ['trim', '--check'], ['trace'], ['view', 'tree']]) {
+            const r = vetCapture(() => (0, cli_1.main)(['node', 'aontu', ...args, file]));
+            Assert.match(r.out + r.err, /part\.aontu:1:9/, args[0]);
+        }
+    });
     (0, node_test_1.test)('jsonschema-exports-the-model-and-names-what-it-cannot-carry', () => {
         const dir = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'aontu-js-'));
         const file = Path.join(dir, 'doc.aontu');

@@ -2117,7 +2117,7 @@ func (a *Aontu) viewLoad(src string, prov *Provenance) (Val, *Ctx, []VetFinding)
 		prov.src = src
 		prov.writtenFrom(parsed)
 		ctx = &Ctx{root: parsed, vars: hostVals(a.HostVars), src: src, file: a.File,
-			prov: prov}
+			texts: prov.texts, prov: prov}
 		if nil != a.Trust {
 			ctx.budgetPasses = a.Trust.Budget.Passes
 			ctx.budgetDepth = a.Trust.Budget.Depth

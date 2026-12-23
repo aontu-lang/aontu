@@ -294,9 +294,16 @@ type moduleResult struct {
 // moduleScope is what an evaluation's modules are read under: its trust
 // profile whole, that profile's root made absolute, and the user cache.
 type moduleScope struct {
-	trust *TrustOptions
-	root  string
-	cache string
+	trust    *TrustOptions
+	root     string
+	cache    string
+	depth    int
+	verified map[string]verifiedModule
+}
+
+// A file verified in an evaluation: its hash, and how deep, as the limit is on depth.
+type verifiedModule struct {
+	hash  string
 	depth int
 }
 
@@ -321,6 +328,7 @@ func (s moduleScope) evaluator(file string) *Aontu {
 	a.File = file
 	a.ModCache = s.cache
 	a.Trust = s.trust
+	a.verified = s.verified
 	return a
 }
 
@@ -434,11 +442,17 @@ func resolveModule(ref ModuleRef, fromDir string, scope moduleScope) moduleResul
 		// VERIFICATION IS ALWAYS LOCAL. The repository's manifest is a
 		// claim; what decides is the hash of the module as it is on
 		// this machine, recomputed now.
-		got := moduleHash(src, full, scope)
-		if got != expect {
+		got, seen := scope.verified[full]
+		if !seen || got.depth < scope.depth {
+			got = verifiedModule{moduleHash(src, full, scope), scope.depth}
+		}
+		if got.hash != expect {
 			return refuseModule("module_integrity",
 				"module integrity: "+ref.Path+
-					" expected "+expect+" got "+got)
+					" expected "+expect+" got "+got.hash)
+		}
+		if nil != scope.verified {
+			scope.verified[full] = got
 		}
 	}
 

@@ -187,22 +187,26 @@ func (o *PkgOptions) cache() string {
 	return o.Cache
 }
 
+// trust is the profile given, with one change: the tooling is what
+// writes the pins, so it reads unpinned trees.
+func (o *PkgOptions) trust() *TrustOptions {
+	local := TrustOptions{}
+	if nil != o && nil != o.Trust {
+		local = *o.Trust
+	}
+	local.Unpinned = true
+	return &local
+}
+
 func evalPkg(src, path string, opts *PkgOptions) pkgEval {
 	a := NewWithBase(filepath.Dir(path))
 	a.File = path
+	a.Trust = opts.trust()
 	if nil != opts {
-		a.Trust = opts.Trust
 		a.TextExt = opts.TextExt
 		a.BytesExt = opts.BytesExt
 		a.ModCache = opts.Cache
 	}
-	// The tooling is what writes the pins, so it reads unpinned trees.
-	local := TrustOptions{}
-	if nil != a.Trust {
-		local = *a.Trust
-	}
-	local.Unpinned = true
-	a.Trust = &local
 	v, err := a.Unify(src)
 	gen, _ := v.Gen(&Ctx{collect: true})
 	spent := ""
@@ -1219,6 +1223,7 @@ func PkgManifestOf(root, against string, opts *PkgOptions) PkgManifestReport {
 		SpecificURL:  priorMain,
 		GeneralPath:  main,
 		SpecificPath: priorMain,
+		Trust:        opts.trust(),
 	}
 	gate := Subsume(newSrc, priorSrc, urls)
 

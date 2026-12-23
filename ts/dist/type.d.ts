@@ -17,6 +17,7 @@ type TrustBudget = {
 type TrustOptions = {
     include?: TrustInclude;
     budget?: TrustBudget;
+    unpinned?: boolean;
 };
 type AontuOptions = {
     src?: string;

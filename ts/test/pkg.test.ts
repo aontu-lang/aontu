@@ -1251,6 +1251,30 @@ describe('pkg-tool', () => {
   })
 
 
+  // The package verbs read unpinned trees, and nothing outside the root they
+  // are given. Twin: TestPkgManifestGateReadsAsTheVerbDoes in go/pkg_test.go.
+  test('the-gate-reads-as-the-verb-does', () => {
+    const dep = (dir: string) => {
+      const common = Path.join(dir, 'aontu_meta', 'vendor', 'corp.example', 'common')
+      Fs.mkdirSync(common, { recursive: true })
+      Fs.writeFileSync(Path.join(common, 'pkg.aontu'), 'pkg: {path: "corp.example/common"}\n')
+      Fs.writeFileSync(Path.join(common, 'main.aontu'), 'close({name: string})\n')
+      Fs.appendFileSync(Path.join(dir, 'pkg.aontu'), 'dep: {"corp.example/common": {v: "1.0.0"}}\n')
+    }
+    const src = 'c: @"corp.example/common"\n'
+    const next = publishable('1.1.0', src, dep)
+    const { code, report } = manifestOf(next, publishable('1.0.0', src, dep))
+    Assert.equal(report.verdict, 'ok')
+    Assert.equal(code, 0)
+
+    const part = publishable('1.0.0', 'c: @"./part.aontu"\n',
+      (dir) => Fs.writeFileSync(Path.join(dir, 'part.aontu'), 'a: 1\n'))
+    const confined = cli(['pkg', 'manifest', '--trust', 'root:' + next, '--against', part, next])
+    Assert.equal(confined.code, 4)
+    Assert.match(confined.err + confined.out, /verdict: error/)
+  })
+
+
   test('the-gate-can-be-undecided', () => {
     const { code, report } = manifestOf(
       publishable('1.1.0', 'a: must(min(1), "m")\n'),

@@ -39,15 +39,20 @@ export type LockPins = {
     pkg?: string;
 };
 export declare function lockEntry(root: string, key: string, fs: ModuleFs, options?: ModuleOptions): LockPins | undefined;
-export type ModuleEval = (src: string, path: string, packageFile?: boolean) => {
+export type ModuleEval = (src: string, path: string, packageFile?: boolean, verified?: Verified) => {
     gen: any;
     hash: string;
 };
+export type Verified = Map<string, {
+    hash: string;
+    depth: number;
+}>;
 export declare const MODULE_MAX_DEPTH = 16;
 export type ModuleOptions = {
     cache?: string;
     eval: ModuleEval;
     depth?: number;
+    verified?: Verified;
     unpinned?: boolean;
     root?: ModuleRoot;
 };
