@@ -8571,6 +8571,15 @@ A map that is an operand or an argument keeps its braces too,
 `a: { b:1 } & T`, `s: close({ a:1 })`: those are expressions, and
 inside them the rules apply again to each entry.
 
+A map whose only entry is an alias declaration keeps its braces,
+`z: { %m = 1 }`. Without them the document changes: `z: %m = 1` makes
+`z` the number `1` and declares `%m` for the whole document. A one-key
+map in a list keeps its braces when the next element opens with `(` or
+`.`. The parser reads `[{ a: f } (2)]` as a call of the map, and only
+the braces keep that reading. At the root, a map is an element of the
+list that the root is, so it keeps its braces: `{ a:1 }` above
+`{ b:2 }`. As pairs, the two would make the root one map.
+
 **Repeat the prefix.** A pair in statement position whose value is a
 plain map is laid out in this order: on one line, `key: { a:v b:v }`,
 when that fits the budget and the map holds no comment and no value
@@ -8639,8 +8648,10 @@ document: `s: close({a: 1})` / `s: close({b: 2})` does not evaluate
 where `s: close({a: 1, b: 2})` does. The same holds for an operand of
 `&` or `|`, a list element, a map with a comment on its opening line or
 as its last entry, and a map holding two spreads, which the engine
-keeps as a conjunction. Every repeat and every merge is checked with
-the engine before it is written, the two spellings evaluated in
+keeps as a conjunction. Nor does the formatter repeat a map holding an
+alias declaration, a shorthand name or an export, because each of those
+means what it does only inside its braces. Every repeat and every merge
+is checked with the engine before it is written, the two spellings evaluated in
 isolation and compared, and a rewrite the engine evaluates differently
 is not made: the statement keeps its braces.
 
@@ -8672,7 +8683,20 @@ or a space separates, and commas on input are dropped, trailing ones
 included. Inside a call's argument list the author's separators are
 kept, a comma or a space, with one space after a comma, because the
 parser reads a run of arguments such as `must((v) => 0 <= v, "…")`
-exactly as it reads `match(.t, "string", "x")`.
+exactly as it reads `match(.t, "string", "x")`. A parenthesis keeps
+its separators the same way. Inside one, `&:` after an element is the
+spread of the list the parenthesis makes, as in `(1, 2, &: number)`.
+
+One comma on input survives elsewhere. A value that ends wanting an
+operand keeps a comma on its line when an entry follows it. Such values
+are of two kinds: an elided value, `a:` or `%t =`, and a value that ends
+in an operator or a prefix, `1 &` or `*`. Without the comma, the parser
+reads the next entry as the missing operand. So `a:,` above `d: 4` is
+two entries, while `a:` above `d: 4` is the chain `a: d: 4`. A comment
+between the value and its comma keeps its place, and the comma then
+stands alone on the next line. At the root, a spread after the first
+element of a list keeps the comma before it: `1,` above `&: string`.
+Without that comma the text does not parse.
 
 **Comments.** Every `#` comment is kept, its text untouched. A comment
 on its own line attaches to the statement that follows it and is

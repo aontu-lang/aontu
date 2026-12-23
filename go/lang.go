@@ -2472,21 +2472,39 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 	return newNil("unknown_op")
 }
 
-// operands lists the operands one `&` chain writes, a parenthesised chain read through; an
-// include's are its file's.
-func operands(vals []Val) []Val {
+// walkTerms lists the leaves of terms in order, step giving a term's
+// own or false for a leaf: a loop, as each `&` walks the chain so far.
+func walkTerms(vals []Val, step func(Val) ([]Val, bool)) []Val {
 	out := make([]Val, 0, len(vals))
-	for _, v := range vals {
-		if _, _, loaded := v.load(); loaded {
+	stack := slices.Clone(vals)
+	slices.Reverse(stack)
+	for 0 < len(stack) {
+		v := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		inner, ok := step(v)
+		if !ok {
+			out = append(out, v)
 			continue
 		}
-		if c, ok := v.(*ConjunctVal); ok && c.infix {
-			out = append(out, operands(c.peg)...)
-		} else {
-			out = append(out, v)
+		for k := len(inner) - 1; 0 <= k; k-- {
+			stack = append(stack, inner[k])
 		}
 	}
 	return out
+}
+
+// operands lists the operands one `&` chain writes, a parenthesised chain read through; an
+// include's are its file's.
+func operands(vals []Val) []Val {
+	return walkTerms(vals, func(v Val) ([]Val, bool) {
+		if _, _, loaded := v.load(); loaded {
+			return nil, true
+		}
+		if c, ok := v.(*ConjunctVal); ok && c.infix {
+			return c.peg, true
+		}
+		return nil, false
+	})
 }
 
 // sealClash is the bare open() and the close() one chain writes, where one lifts the seal the
@@ -2510,15 +2528,12 @@ func sealClash(vals []Val) []Val {
 // chainTerms lists the terms one written `&` chain holds, through its
 // own steps and no parenthesis.
 func chainTerms(vals []Val) []Val {
-	out := make([]Val, 0, len(vals))
-	for _, v := range vals {
+	return walkTerms(vals, func(v Val) ([]Val, bool) {
 		if c, ok := v.(*ConjunctVal); ok && c.chained {
-			out = append(out, chainTerms(c.peg)...)
-		} else {
-			out = append(out, v)
+			return c.peg, true
 		}
-	}
-	return out
+		return nil, false
+	})
 }
 
 // stringWord tells a plain `string` kind and a kind this chain folded.

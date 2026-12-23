@@ -7,6 +7,7 @@ declare abstract class JunctionVal extends FeatureVal {
     append(peer: Val): JunctionVal;
     clone(ctx: AontuContext, spec?: ValSpec): Val;
     get canon(): string;
+    junctionText(text: Map<Val, string>): string;
     abstract getJunctionSymbol(): string;
 }
 export { JunctionVal, };

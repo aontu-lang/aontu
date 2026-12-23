@@ -94,6 +94,15 @@ describe('format', () => {
     })
   })
 
+  test('format-keeps-a-long-flat-chain', () => {
+    for (const op of [' & ', '|']) {
+      const chain = 'a: ' + Array(1300).fill('1').join(op) + '\n'
+      const r: any = format(chain)
+      Assert.equal(r.verdict, 'formatted')
+      Assert.equal(r.text, chain)
+    }
+  })
+
   test('format-refuses-its-own-defect', () => {
     const r: any = format('a: {b: 1}\n', undefined, { same: () => false })
     Assert.equal(r.verdict, 'error')
@@ -143,6 +152,14 @@ describe('format', () => {
       '  c: {\n    ' + V + ': 1\n    d: 2\n  }\n',
       '  c: ' + V + ': 1\n  c: d: 2\n',
     ]])
+
+    // The spelling before keeps the comma an open value needs.
+    seen.length = 0
+    const open: any = format('s: b: 2\ns: a:,\nc: 1\n', undefined, {
+      meet: (before, after) => (seen.push([before, after]), false),
+    })
+    Assert.equal(open.text, 's: b: 2\ns: a:,\n\nc: 1\n')
+    Assert.deepEqual(seen, [['s: b: 2\ns: a:,\n', 's: { b:2 a: }\n']])
 
     const repro = Fs.readFileSync(Path.join(repoRoot(),
       'use-cases', 'repros', 'key-func', 'spread-key-through-deep-ref.aontu'), 'utf8')

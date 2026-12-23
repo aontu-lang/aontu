@@ -2723,9 +2723,12 @@ aontu fmt < in.aontu > out.aontu
 
 - **The form.** Two-space indentation. `key: value`, the colon tight
   to the key. No commas between entries (a call's argument list keeps
-  them). Braces only where the language needs them: a one-pair map is a
-  chain, `a: b: c: 1`, and a one-key map in a list is a pair element,
-  `[a:1 b:2]`. A container on one line when it fits 80 columns, padded
+  them), but for two: the comma after a value that ends wanting an
+  operand, `a:,`, which the entry on the next line would otherwise
+  complete, and the one before a list's spread at the root, `1,` above
+  `&: string`. Braces only where the language needs them: a one-pair
+  map is a chain, `a: b: c: 1`, and a one-key map in a list is a pair
+  element, `[a:1 b:2]`. A container on one line when it fits 80 columns, padded
   inside braces and with the colons tight, `{ a:1 b:2 }`, and as a
   block when it does not. Keys bare where they can be; a single-quoted
   string double-quoted unless it holds a double quote; numbers as
