@@ -1974,8 +1974,10 @@ function emittedMembers(bag, ctx) {
     return emittedEntries(bag, ctx)?.map((e) => e[1]);
 }
 // The members generation emits, each with its key, a list's as its index.
+// A bag marked itself, as a definition read at its own path is, counts all.
 function emittedEntries(bag, ctx) {
     const out = [];
+    const lifted = bag.mark.type || bag.mark.hide;
     let entries = (0, utility_1.items)(bag.peg);
     if (bag.isMap) {
         entries = entries
@@ -1985,7 +1987,7 @@ function emittedEntries(bag, ctx) {
     for (const item of entries) {
         const key = item[0];
         const child = item[1];
-        if (child.mark.type || child.mark.hide || bag.aliasKeys?.includes('' + key)) {
+        if ((!lifted && (child.mark.type || child.mark.hide)) || bag.aliasKeys?.includes('' + key)) {
             continue;
         }
         const optional = bag.optionalKeys.includes('' + key);
