@@ -643,7 +643,11 @@ A list is an ordered sequence.
 - **Without brackets:** at the top of a document, inside parentheses,
   and in a file that an include reads, `1, 2, &: number` is the list
   `[1, 2, &: number]`. Its spread holds every element, and an elided
-  element is refused, as in the written list. Each element stands at
+  element is refused, as in the written list. A spread written with no
+  value refuses the list too, whatever its first element:
+  `a: (1, &:, 2)` and `1 & number, &:` answer as `[1, &:]` does, with
+  `elided_value` at the list's path, framed where the spread's value was
+  due. Each element stands at
   its own index, so the relative path in `1, {a: 1, b: .a}` reads the
   element's own `a`.
 
@@ -1126,6 +1130,12 @@ in a list as in a map, and a `match` result not taken holds it too (see
 is an error wherever it's written, in a template no member takes too,
 as in `x: {&: {v: %Nope}}`. A template that reads a member of its own
 bag is a cycle, `path_cycle`: `x: {&: .b, b: 1}`.
+
+**A spread stands in a map or a list, and never among a call's
+arguments.** The engine refuses a call such as `upper(a, &: string)`
+with `invalid-arg` at the call. It refuses before it counts the
+arguments, so every built-in answers the same, wherever the call
+stands. `upper(&: "a")` is a call on one argument, the map `{&: "a"}`.
 
 **Several templates apply independently, per child.** When one bag
 accumulates more than one `&:` template (consecutive spreads, spreads
@@ -2754,7 +2764,13 @@ map or list holds the elided value: `%t =` is refused at `$.%t`, and
 `%t = {a:}` at `$.%t.a`. Each refusal is framed where the value was
 due, in the loaded file for a declaration a loaded file writes. A
 declaration that names another one is not refused for the other one's
-elided value.
+elided value. Every other refusal that the parse makes in a
+declaration nothing uses stands too. Evaluation reports each as
+[`aontu vet`](reference-api.md#aontu-vet) does, with the same code at
+the same path, framed where the refusal stands. `%t = {a: 50%}` answers
+`bare_punct` at `$.%t.a`, and `%t = {%u = 1}` answers
+`alias_not_toplevel` at `$.%t.%u`. A declaration that something uses
+fails where that use generates it, as any other value does.
 
 **An alias key declares a value and creates a field.** `%name: value` is
 shorthand for `name: %name = value`. The field keeps the value at its
@@ -9052,6 +9068,19 @@ refused at `a` in either order, and so through an include, whichever
 document leaves the value out. An elided value in an alias
 declaration is refused too, even where nothing uses the name, as
 [Aliases](#aliases-) describes.
+
+The engine refuses an elided value wherever the document writes it,
+even in a value nothing generates. That includes a value `type()` or
+`hide()` marks, a template no member takes, a branch a disjunction
+does not take, a result a `match` does not take, the schema of a trial,
+and the template of a generator. Generation refuses an elided value it
+reaches. The engine refuses one it does not reach once the rest of the
+document generates, at the elided value's own path, framed where its
+value was due. A template's members stand under `&` in that path, and
+a call's arguments stand where the call does. Of several, the engine
+reports the least by path. So `t: {&: {x:}}` fails at `$.t.&.x`, and
+`a: *1 | {x:}` at `$.a.x`. `aontu vet` refuses them the same way in the
+schema and in the data.
 
 Three things that look similar are not elisions and keep working: an
 explicit `a:null`, a colon chain (`a: b:1`, whose value is the nested

@@ -90,6 +90,49 @@ list-spread-elide-frame	err	x: [&:]	--> <no-file>:1:7
 list-spread-elide-frame-separator	err	x: [&:, 1]	--> <no-file>:1:7
 list-spread-elide-frame-first	err	x: [&:, 1, &:]	--> <no-file>:1:7
 list-spread-elide-frame-loaded	err	@"__FIXTURES__/elided_list_spread.aontu"	elided_list_spread.aontu:4:10
+# ... in a list without brackets that an expression opens, framed in the
+# file that wrote it, whatever file includes that one.
+list-spread-elide-frame-loaded-bare	err	x:@"__FIXTURES__/bare_list_expr_spread_elided.aontu"	bare_list_expr_spread_elided.aontu:2:1
+list-spread-elide-frame-loaded-bare-nested	err	x:@"__FIXTURES__/bare_list_expr_spread_elided_in.aontu"	bare_list_expr_spread_elided.aontu:2:1
 # ... and a real spread, which must keep working in both positions.
 spread-value-kept	gens	x:{q:1}&:{r:2}	{"x":{"q":1,"r":2}}
 spread-root-kept	gens	x:{a:{}} &:{k:1}	{"x":{"a":{},"k":1}}
+# AN ELIDED VALUE IS REFUSED WHEREVER IT IS WRITTEN, in a value nothing
+# generates as well (ruling 147): a typed or hidden value, a template no
+# member takes, a disjunction's branch or a match's result not taken, a
+# trial's schema or a generator's template. It stands at its own path, a
+# template's members under `&` and a call's arguments where the call
+# does, framed where its value was due; of several, the least by path.
+elided-unreached-type	errc	t: type({x:})	elided_value
+elided-unreached-type-path	err	t: type({x:})	at path $.t.x\n
+elided-unreached-type-frame	err	t: type({x:})	--> <no-file>:1:12
+elided-unreached-type-nested-path	err	t: type({x: {y:}})	at path $.t.x.y\n
+elided-unreached-type-list-path	err	t: type([1, {x:}])	at path $.t.1.x\n
+elided-unreached-hide	errc	t: hide({x:})	elided_value
+elided-unreached-hide-path	err	t: hide({x:})	at path $.t.x\n
+elided-unreached-template	errc	t: {&: {x:}}	elided_value
+elided-unreached-template-path	err	t: {&: {x:}}	at path $.t.&.x\n
+elided-unreached-template-frame	err	t: {&: {x:}}	--> <no-file>:1:11
+elided-unreached-template-list-path	err	t: [&: {x:}]	at path $.t.&.x\n
+elided-unreached-template-closed-path	err	t: close({&: {x:}})	at path $.t.&.x\n
+elided-unreached-template-typed-path	err	t: type({&: {x:}})	at path $.t.&.x\n
+elided-unreached-template-maybe-path	err	a: {&: maybe({x:})}	at path $.a.&.x\n
+elided-unreached-template-loaded	err	x: {&: @"__FIXTURES__/elided_tail.aontu"}	elided_tail.aontu:5:1
+elided-unreached-template-loaded-path	err	x: {&: @"__FIXTURES__/elided_tail.aontu"}	at path $.x.&.a\n
+elided-unreached-branch	errc	a: *1 | {x:}	elided_value
+elided-unreached-branch-path	err	a: *1 | {x:}	at path $.a.x\n
+elided-unreached-branch-frame	err	a: *1 | {x:}	--> <no-file>:1:12
+elided-unreached-branch-list-path	err	a: [1, &:] | [1]	at path $.a\n
+elided-unreached-branch-list-frame	err	a: [1, &:] | [1]	--> <no-file>:1:10
+elided-unreached-branch-top-frame	err	[1, &:] | [1]	--> <no-file>:1:7
+elided-unreached-generator	errc	a: each([], {x:})	elided_value
+elided-unreached-generator-path	err	a: each([], {x:})	at path $.a.x\n
+elided-unreached-filter-path	err	a: filter([], {x:})	at path $.a.x\n
+elided-unreached-trial	errc	a: 1 & nof(0, {x:})	elided_value
+elided-unreached-trial-path	err	a: 1 & nof(0, {x:})	at path $.a.x\n
+elided-unreached-when-path	err	a: 1 & when(true, {x:}, 1)	at path $.a.x\n
+elided-unreached-match	errc	a: match(1, 2, {x:}, 3)	elided_value
+elided-unreached-match-path	err	a: match(1, 2, {x:}, 3)	at path $.a.x\n
+elided-unreached-match-frame	err	a: match(1, 2, {x:}, 3)	--> <no-file>:1:19
+elided-unreached-least-path	err	b: {&: {y:}}, a: *1 | {x:}	at path $.a.x\n
+elided-unreached-generated-first	err	t: {&: {x:}}, a: {b:}	at path $.a.b\n

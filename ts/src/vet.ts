@@ -16,7 +16,7 @@ import { ConjunctVal, bareDirective, holdsRef, placeTerms, unmarkedTemplate } fr
 import { CloseFuncVal } from './val/CloseFuncVal'
 import { OpenFuncVal } from './val/OpenFuncVal'
 import { spreadId } from './val/Val'
-import { walkVals, collectNils } from './walk'
+import { walkVals, collectNils, nilWithin, unreached } from './walk'
 import { sizingResidue } from './val/BagVal'
 import { collectDeprecations, walkBagVals, deprecationMessage,
   includeOpts,
@@ -648,8 +648,6 @@ export function vetCoverage(
 }
 
 
-// The first failure a schema holds by key and index, but a written `nil`:
-// one built as the schema is read stands in its tree, not among its errors.
 // The maps and lists whose template holds a bare directive at its own level, beside a term.
 function directedTemplates(v: any): any[] {
   const found: any[] = []
@@ -684,27 +682,6 @@ function argumentForm(cj: any, ctx: any): any {
 }
 
 
-// Under a declaration, an elision counts only where that declaration wrote it.
-function nilWithin(v: any, decl?: string): any {
-  if (true === v?.isNil) {
-    return 'literal_nil' === v.why ||
-      ('elided_value' === v.why && undefined !== decl && decl !== v.declaredAt) ?
-      undefined : v
-  }
-  const members: [any, string | undefined][] = true === v?.isMap ?
-    Object.keys(v.peg).sort(cmpCodePoint).map((k) =>
-      [v.peg[k], true === v.aliasKeys?.includes(k) ? k : decl]) :
-    true === v?.isList ? v.peg.map((m: any) => [m, decl]) : []
-  for (const [m, d] of members) {
-    const held = nilWithin(m, d)
-    if (undefined !== held) {
-      return held
-    }
-  }
-  return undefined
-}
-
-
 export function vet(
   schemaSrc: string, dataSrc: string, opts?: VetOptions): VetReport {
   const options = opts ?? {}
@@ -725,10 +702,12 @@ export function vet(
   //    is never blamed for it.
   const schemaCtx = aontu.ctx({ collect: true })
   const schemaVal: any = aontu.unify(schemaSrc, schemaOpts, schemaCtx)
-  const held = nilWithin(schemaVal)
-  // A name no declaration makes is refused wherever it's written, as generation refuses it (ruling 146).
+  let held = nilWithin(schemaVal)
+  // As generation does (ruling 146), a name no declaration makes is refused
+  // wherever it's written, and before an elided value nothing reaches.
   if (0 === schemaCtx.err.length && undefined === held) {
     aliasErrors(schemaCtx, schemaVal)
+    held = 0 < schemaCtx.err.length ? undefined : unreached(schemaVal, schemaCtx._elided)
   }
   if (0 < schemaCtx.err.length || true === schemaVal?.isNil || undefined !== held) {
     const failure: any =
@@ -968,6 +947,15 @@ export function vet(
       materialise(err, relCtx)
       findings.push(pointed(findingOf(err, prov), err.path))
     }
+  }
+
+  // An elided value the data writes where nothing generated reaches it.
+  const elided = ctx._elided
+  if (undefined !== elided && !findings.some((f) => 'error' === f.severity)) {
+    const nil: any = elided[0]
+    nil.path = [...ctx.path, ...elided[1]]
+    materialise(nil, ctx)
+    findings.push(pointed(findingOf(nil, prov), nil.path))
   }
 
   const keyed = findings.map((f, i) => ({ key: orderKey(f, i), finding: f }))

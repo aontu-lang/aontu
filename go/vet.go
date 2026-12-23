@@ -671,9 +671,10 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 	schemaVal := unifyRoot(schemaParsed, schemaCtx)
 	schemaCtx.root = schemaVal
 	held := nilWithin(schemaVal, "")
-	// A name no declaration makes is refused wherever it's written, as generation refuses it (ruling 146).
-	if 0 == len(schemaCtx.err) && nil == held {
-		_ = aliasErrors(schemaCtx, schemaVal)
+	// As generation does (ruling 146), a name no declaration makes is refused
+	// wherever it's written, and before an elided value nothing reaches.
+	if 0 == len(schemaCtx.err) && nil == held && nil == aliasErrors(schemaCtx, schemaVal) {
+		held = unreached(schemaVal, schemaCtx.elided)
 	}
 	if 0 < len(schemaCtx.err) || schemaVal.Nil() || nil != held {
 		failure, _ := schemaVal.(*NilVal)
@@ -940,6 +941,15 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 		for _, e := range relCtx.err {
 			findings = append(findings, pointed(findingOf(e, prov, sources), e.pathSegments()))
 		}
+	}
+
+	// An elided value the data writes where nothing generated reaches it.
+	if nil != ctx.elided && !slices.ContainsFunc(findings, func(f VetFinding) bool {
+		return "error" == f.Severity
+	}) {
+		n := ctx.elided.nil
+		n.path = append(anchorSegs(options.At), ctx.elided.path...)
+		findings = append(findings, pointed(findingOf(n, prov, sources), n.pathSegments()))
 	}
 
 	keys := make([]string, len(findings))

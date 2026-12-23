@@ -636,6 +636,15 @@ gen-custom-gives-no-value	errc	x: "a" & gen({custom: string})	gen_custom
 # the expression declares acyclic() that loops gives no output.
 gen-custom-relation-checked	errc	v: 1 & gen({custom: {a: {dep: relate() & acyclic() & path(..b)}, b: {dep: relate() & path(..a)}}})	gen_custom
 gen-custom-relation-passes	gens	v: 1 & gen({custom: {a: {dep: relate() & acyclic() & path(..b)}, b: {}}})	{"v":{"a":{"dep":"..b"},"b":{}}}
+# So is a value the parse refuses in it, as an elided value or a spread
+# among a call's arguments, in both ports (ruling 147); Go dropped the
+# member that held it.
+gen-custom-spread-among-arguments	errc	x: "a" & gen({custom: upper(_, &: 1)})	gen_custom
+gen-custom-elided-member	errc	v: 1 & gen({custom: {a: _, t: {x:}}})	gen_custom
+gen-custom-elided-element	errc	v: 1 & gen({custom: [_, ,]})	gen_custom
+gen-custom-elided	errc	v: 1 & gen({custom: })	gen_custom
+gen-custom-unknown-function	errc	v: "a" & gen({custom: nosuch(_)})	gen_custom
+gen-custom-bare-punct	errc	v: "a" & gen({custom: {b: 50%}})	gen_custom
 gen-custom-refusal-names-the-place	err	m: {&: string & gen({custom: upper(_) + $.x})}, m: k: "a"	at path $.m.k
 gen-custom-key-is-not-the-members	gens	m: {k: "ada" & gen({custom: key()})}	{"m":{"k":""}}
 gen-custom-hole-outside-the-call	errc	s: hide({custom: upper(_)}), x: "a" & gen($.s)	hole_unbound

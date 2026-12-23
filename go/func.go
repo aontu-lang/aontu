@@ -239,9 +239,23 @@ func writtenArgVals(terms []any) []Val {
 	args := writtenArgs(terms)
 	out := make([]Val, len(args))
 	for i, a := range args {
-		out[i] = asVal(a)
+		// A spread's value stands among the arguments that refuse it.
+		ls, spread := a.(*listSpread)
+		switch {
+		case !spread:
+			out[i] = asVal(a)
+		case nil != ls.due:
+			out[i] = elidedAt(-1, ls.due)
+		default:
+			out[i] = ls.val
+		}
 	}
 	return out
+}
+
+func isListSpread(a any) bool {
+	_, ok := a.(*listSpread)
+	return ok
 }
 
 var countWords = []string{"no", "one", "two", "three"}

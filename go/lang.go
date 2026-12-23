@@ -948,11 +948,9 @@ func wrapList(r *jsonic.Rule, ctx *jsonic.Context) {
 	if 0 < r.ON {
 		sp = r.O0.SI
 	}
-	for _, e := range n {
-		if ls, ok := e.(*listSpread); ok && nil != ls.due {
-			r.Node = elidedAt(sp, ls.due)
-			return
-		}
+	if ls := elidedSpread(n); nil != ls {
+		r.Node = elidedAt(sp, ls.due)
+		return
 	}
 	lv := listOfRawAt(n, 0, sp)
 	lv.site.sp = sp
@@ -2442,6 +2440,10 @@ func evaluate(r *jsonic.Rule, ctx *jsonic.Context, op *expr.Op, terms []interfac
 				return n
 			}
 			gv := asVal(terms[0])
+			// An elided spread is refused where its value was due.
+			if n, ok := gv.(*NilVal); ok && "elided_value" == n.why {
+				return gv
+			}
 			// A parenthesis ends the chain a `string & empty()` is read in.
 			switch g := gv.(type) {
 			case *ConjunctVal:
@@ -2697,6 +2699,16 @@ func isElidedNode(v any) bool {
 	return false
 }
 
+// A spread written with no value refuses the list that holds it.
+func elidedSpread(n []any) *listSpread {
+	for _, e := range n {
+		if ls, ok := e.(*listSpread); ok && nil != ls.due {
+			return ls
+		}
+	}
+	return nil
+}
+
 func listOfRaw(n []any, depth int) *ListVal {
 	lv := listOfRawAt(n, depth, -1)
 	lv.site.sp = -1
@@ -2848,6 +2860,9 @@ func asValDepth(node any, depth int) Val {
 		// Reached only by lists that skipped the list rule (implicit
 		// top-level lists, evaluated expr slices); braced lists are
 		// already ListVals via wrapList. No position, as in TS rawToVal.
+		if ls := elidedSpread(n); nil != ls {
+			return elidedAt(-1, ls.due)
+		}
 		return listOfRaw(n, depth)
 	case float64:
 		return numberVal(n, "", -1)
@@ -3219,6 +3234,17 @@ func opCharHint(src string) string {
 func buildCall(r *jsonic.Rule, name string, argterms []any) Val {
 	if !funcSet[name] {
 		n := newNil("unknown_function")
+		n.refusedCall = newFunc(name, writtenArgVals(argterms))
+		if r.ON > 0 {
+			n.site.sp = r.O0.SI
+		}
+		stampSrc(n, r)
+		return n
+	}
+
+	// A SPREAD IS NO ARGUMENT, and is refused before the arguments are counted.
+	if slices.ContainsFunc(writtenArgs(argterms), isListSpread) {
+		n := newNil("invalid-arg")
 		n.refusedCall = newFunc(name, writtenArgVals(argterms))
 		if r.ON > 0 {
 			n.site.sp = r.O0.SI

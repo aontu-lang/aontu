@@ -764,6 +764,16 @@ help isolate the syntax error.`,
     const buildCall = (r, ctx, fname, argterms) => {
         const funcval = funcMap[fname];
         const arity = funcArity[fname];
+        // A SPREAD IS NO ARGUMENT, and is refused before the arguments are counted.
+        const written = writtenArgs(argterms);
+        if (written.some(isSpreadMark)) {
+            const nil = new NilVal_1.NilVal({ why: null == arity ? 'unknown_function' : 'invalid-arg' });
+            nil.refusedCall = {
+                name: fname,
+                args: written.flatMap((a) => isSpreadMark(a) ? a.slice(1) : [a]).map(rawToVal),
+            };
+            return addsite(nil, r, ctx);
+        }
         if (null != arity) {
             const got = writtenArgCount(argterms);
             if (got < arity[0] || (-1 !== arity[1] && got > arity[1])) {
@@ -940,7 +950,7 @@ help isolate the syntax error.`,
             const fname = true === terms[0]?.isPathKind ? 'path' :
                 true === terms[0]?.isScalarKind ? (0, scalartype_1.scalarType)(terms[0].peg)?.name ?? terms[0] : terms[0];
             if ('' !== fname) {
-                val = buildCall(r, ctx, fname, terms.slice(1).map(unmarked));
+                val = buildCall(r, ctx, fname, terms.slice(1));
             }
             // `a:()` — grouping parens with nothing inside.
             if (null == val)
@@ -957,7 +967,8 @@ help isolate the syntax error.`,
             // on to write a site onto it, throwing a TypeError that escaped the
             // unifier entirely ("Cannot set properties of undefined").
             const grouped = Array.isArray(val) ? bareList(val, r.k.path) : rawToVal(val);
-            const out = writtenElsewhere(grouped, ctx) ? grouped : addsite(grouped, r, ctx);
+            const out = writtenElsewhere(grouped, ctx) || dueSited.has(grouped) ?
+                grouped : addsite(grouped, r, ctx);
             // A later argument was pathed as an element of the argument list,
             // so a reference in it read from the wrong place. One that is
             // no map or list reads from the call's place, as the first did; a
@@ -1440,6 +1451,9 @@ help isolate the syntax error.`,
                 if (bare && 0 === r.d) {
                     r.prev.node = r.node;
                 }
+                else if (bare) {
+                    ao.push([SPREAD_MARK, r.node]);
+                }
                 return undefined;
             }
             if (bare) {
@@ -1699,7 +1713,8 @@ help isolate the syntax error.`,
             // TRAVERSE PARENTS TO GET PATH
             // A list without brackets that an expression opens skips the list rule.
             if (rule.u.spread && !rule.u.pair && 'list' !== rule.parent.name) {
-                rule.node.push([SPREAD_MARK, rule.child.node]);
+                rule.node.push([SPREAD_MARK, rule.child.node ??
+                        elidedAt(addsite(new NilVal_1.NilVal({ why: 'elided_value' }), rule, ctx), dueOf(rule.child))]);
             }
             else if (rule.u.spread && !rule.u.pair) {
                 rule.node[type_1.SPREAD] =
@@ -1838,14 +1853,21 @@ const SPREAD_MARK = {};
 function isSpreadMark(e) {
     return Array.isArray(e) && SPREAD_MARK === e[0];
 }
-function unmarked(t) {
-    return Array.isArray(t) ? t.filter((e) => !isSpreadMark(e)) : t;
+// A spread written with no value refuses the list that holds it.
+function elidedSpread(els) {
+    return els.filter(isSpreadMark).flatMap((m) => m.slice(1))
+        .find((v) => true === v?.isNil && 'elided_value' === v.why);
 }
 // A list without brackets has no position, and keeps none where it loads.
 const UNPLACED = new WeakSet();
 // The parser pathed each element of a list without brackets one place
 // early, and left an elided one empty.
 function bareList(els, path) {
+    const refused = elidedSpread(els);
+    if (undefined !== refused) {
+        refused.path = [...path];
+        return refused;
+    }
     const list = rawToVal(els.map((el) => null == el ? new NilVal_1.NilVal({ why: 'elided_value' }) : el));
     const seen = new Set();
     list.peg.forEach((el, i) => rebasePaths(el, el.path.length, [...path, i], seen));
@@ -2622,7 +2644,7 @@ function rawToVal(n) {
     if (Array.isArray(n)) {
         const marks = n.filter(isSpreadMark);
         const peg = n.filter((e) => !isSpreadMark(e)).map(rawToVal);
-        const spread = marks.flatMap((m) => m.slice(1)).filter((v) => null != v);
+        const spread = marks.flatMap((m) => m.slice(1));
         if (0 < spread.length) {
             peg[type_1.SPREAD] = { o: '&', v: spread.map(rawToVal) };
         }

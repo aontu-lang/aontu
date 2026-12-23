@@ -6,10 +6,14 @@ exports.settledTrials = settledTrials;
 exports.collectNils = collectNils;
 exports.parseNilIn = parseNilIn;
 exports.elisionsIn = elisionsIn;
+exports.nilWithin = nilWithin;
+exports.elidedIn = elidedIn;
+exports.unreached = unreached;
 exports.landElisions = landElisions;
 exports.eachPart = eachPart;
 exports.holdsReference = holdsReference;
 const keyorder_1 = require("./keyorder");
+const aliasname_1 = require("./aliasname");
 function walkVals(v, visit, seen) {
     if (null == v || 'object' !== typeof v || true !== v.isVal) {
         return;
@@ -131,6 +135,69 @@ function elisionsIn(v, key) {
         Object.keys(v.peg).sort(keyorder_1.cmpCodePoint).map((k) => v.peg[k]) :
         true === v?.isList ? v.peg : [];
     return members.flatMap((m) => elisionsIn(m, key));
+}
+// Under a declaration, an elision counts only where that declaration wrote it.
+function nilWithin(v, decl) {
+    if (true === v?.isNil) {
+        return 'literal_nil' === v.why ||
+            ('elided_value' === v.why && undefined !== decl && decl !== v.declaredAt) ?
+            undefined : v;
+    }
+    const members = true === v?.isMap ?
+        Object.keys(v.peg).sort(keyorder_1.cmpCodePoint).map((k) => [v.peg[k], true === v.aliasKeys?.includes(k) ? k : decl]) :
+        true === v?.isList ? v.peg.map((m) => [m, decl]) : [];
+    for (const [m, d] of members) {
+        const held = nilWithin(m, d);
+        if (undefined !== held) {
+            return held;
+        }
+    }
+    return undefined;
+}
+// Every value written elided, at the path it is written at, and of several
+// the least: a template's members stand under `&`, a call's arguments where
+// the call does. The walk keeps its own stack, as a document may nest deeper
+// than the host's.
+function elidedIn(root) {
+    let least = undefined;
+    const seen = new Set();
+    const stack = [[root, []]];
+    while (0 < stack.length) {
+        const [v, path] = stack.pop();
+        if (true !== v?.isVal || seen.has(v)) {
+            continue;
+        }
+        seen.add(v);
+        const peg = v.peg;
+        if (true === v.isNil) {
+            if ('elided_value' === v.why && (undefined === least ||
+                (0, keyorder_1.cmpCodePoint)(path.join('\x00'), least[1].join('\x00')) < 0)) {
+                least = [v, path];
+            }
+        }
+        else if (true === v.isMap) {
+            Object.keys(peg).forEach((k) => stack.push([peg[k], [...path, (0, aliasname_1.aliasPathSegment)(k)]]));
+        }
+        else if (true === v.isList) {
+            peg.forEach((e, i) => stack.push([e, [...path, '' + i]]));
+        }
+        else {
+            // A trial's schemas wait as written until it is built.
+            [v.pending?.args ?? peg].flat().forEach((c) => stack.push([c, path]));
+        }
+        stack.push([v.spread?.cj, [...path, '&']]);
+    }
+    return least;
+}
+// What generation never reaches is refused all the same: first what vet
+// refuses a schema for, then any value written elided.
+function unreached(v, elided) {
+    const held = nilWithin(v);
+    if (undefined === held && undefined !== elided) {
+        elided[0].path = elided[1];
+        return elided[0];
+    }
+    return held;
 }
 // A declaration that lands under a key takes its elisions with it.
 function landElisions(v, from, to) {
