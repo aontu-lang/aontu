@@ -16,9 +16,9 @@ On 2026-12-23 #1252 and #1268 merged. The pull request that carries
 this note, **PR 23** below, holds the rest of what the rulings asked of
 the engines: rulings 144, 147 and 148 with the findings they settle,
 the coverage page's counts, and the problems found bringing the
-package system to this engine (findings 142 to 146). What is left is
-the release of ruling 150, the package system's move to it, the
-client's text of ruling 149, and
+package system to this engine (findings 142 to 146 and 149 to 151).
+What is left is the release of ruling 150, the package system's move to
+it, the client's text of ruling 149, and
 [the questions put and not answered](#put-and-not-answered).
 
 ### The package system and the client
@@ -972,19 +972,29 @@ is fixed unless it says so.
 146. **TypeScript's option types did not name `trust.unpinned` and
     `trust.budget.alias`**, which the engine reads and the trust
     contract documents. Fixed in PR 23.
-147. **A long flat chain spends the host before a budget does.** `1 + 1
-    + ... + 1` of 3,000 terms, 12 kB, is `max_depth` in Go and an
-    uncaught stack overflow in TypeScript, as finding 119 is for the
-    formatter; one of `&` overflows from about 2,000 terms, and Go
-    takes over 30 seconds for it; and a chain of 20,000 keys, 40 kB,
-    aborts TypeScript out of memory where Go answers `max_depth` in 4
-    seconds. A document can be untrusted text, as the package system's
-    manifests are. Recommended: count an operator chain and a key chain
-    against the entry's nesting bound, which counts brackets alone.
+147. **A long chain of one operator spends the host before a budget
+    does.** `1 + 1 + ... + 1` of 3,000 terms, 12 kB, is `max_depth` in
+    Go and an uncaught stack overflow in TypeScript, as finding 119 is
+    for the formatter; one of `&` overflows from about 2,000 terms, and
+    Go takes over 30 seconds for it; and 4,000 prefix signs take 26
+    seconds or more in both. A document can be untrusted text, as the
+    package system's manifests are. Recommended: the expression parser
+    evaluates a chain without recursing, and a chain's length has a
+    budget.
 148. **Under `mem`, neither engine reads a `./` include from a file whose
     key is relative**: `lib/b.aontu` holding `@"./c.aontu"` misses
     `lib/c.aontu`, which `@"c.aontu"` reads. Recommended: the joined key
     is normalised.
+149. **A chain of 20,000 keys, 40 kB, ran TypeScript out of memory**,
+    where Go took 4 seconds to answer `max_depth`. Fixed in PR 23: the
+    scan before the parse counts chained keys with the brackets.
+150. **`vet --at` a definition inside `type()` or `hide()` counted none
+    of a list's or a map's members**, so `len(min(1))` refused every
+    document and `unique()` admitted a repeat, in both engines. Fixed in
+    PR 23.
+151. **`vet --at` in Go refused an empty map or list whose template is a
+    path**, `{&: $.T.D}` over `{}`, with `no_path`; 0.76.0 did not.
+    Fixed in PR 23.
 
 ## The language server, for what follows
 

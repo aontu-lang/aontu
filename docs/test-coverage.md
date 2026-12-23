@@ -149,7 +149,7 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **65,994 cases across 170 files**:
+The suite holds **66,009 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
@@ -162,7 +162,7 @@ The suite holds **65,994 cases across 170 files**:
 | `def-verdict.tsv` | 1,194 | `comprehension.tsv` | 67 |
 | `def-choice.tsv` | 1,144 | `gen-key.tsv` | 64 |
 | `def-alias.tsv` | 1,089 | `marks.tsv` | 64 |
-| `vet.tsv` | 994 | `constraint-contains.tsv` | 63 |
+| `vet.tsv` | 1,004 | `constraint-contains.tsv` | 63 |
 | `def-subsume-docs.tsv` | 656 | `plus.tsv` | 63 |
 | `annotation-gen.tsv` | 608 | `why.tsv` | 63 |
 | `def-gen.tsv` | 575 | `sort.tsv` | 62 |
@@ -215,10 +215,10 @@ The suite holds **65,994 cases across 170 files**:
 | `constraint-length.tsv` | 108 | `trace.tsv` | 12 |
 | `hcanon.tsv` | 108 | `gen-close.tsv` | 11 |
 | `encode.tsv` | 105 | `incomplete.tsv` | 11 |
-| `query.tsv` | 104 | `tlog.tsv` | 11 |
-| `defaults-order.tsv` | 100 | `trim.tsv` | 11 |
-| `elision.tsv` | 100 | `gen-spread.tsv` | 9 |
-| `budget.tsv` | 99 | `agentsmd.tsv` | 7 |
+| `budget.tsv` | 104 | `tlog.tsv` | 11 |
+| `query.tsv` | 104 | `trim.tsv` | 11 |
+| `defaults-order.tsv` | 100 | `gen-spread.tsv` | 9 |
+| `elision.tsv` | 100 | `agentsmd.tsv` | 7 |
 | `rel.tsv` | 92 | `container-path.tsv` | 7 |
 | `abnf.tsv` | 90 | `comment.tsv` | 6 |
 | `gen-match.tsv` | 86 | `aontu-scheme.tsv` | 4 |
