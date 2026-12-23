@@ -5104,7 +5104,8 @@ until the phase that encodes it lands.
    member (#1206); one through a pattern that is a path, where the
    subject is settled (#1269); and one through the results of a `match`
    that reads its own place, which the definition leaves out of the
-   schema's own tree whole (#1183).
+   schema's own tree whole (#1183). A cycle has to close within one of
+   the results since decision 158.
 
 143. **How the cycle checks read a `match` the schema settles.** Raised
    by #1232 while answering the review of ruling 134. Both engines check
@@ -5564,7 +5565,36 @@ until the phase that encodes it lands.
    that passes through one result of a `match` leaves its others out. An
    arm whose pattern no value of the subject can meet still counts, as a
    failing arm of a choice does (decision 139). The definition and both
-   engines move.
+   engines move. **Built 2026-12-23** in all three. What counts as one
+   `match` was left to the build, which reads it by the choice made:
+   `match`es with the same subject and patterns, each path spelled from
+   the root, take the same result whatever the data, so they count as
+   one. Where one of those reads otherwise from place to place (a name, a
+   `key()`, a hole, an `outer()`, a relative path in a generator's
+   template), the `match`'s own place is part of the choice. An address,
+   `path(.a)`, counts as its text, the same wherever it stands and
+   another than `path($.q.a)`. The definition labels each selection by
+   its choice (`Decls.labelled`) and, where names reach each other with no key
+   between through one, declares each again for each result, as it reads
+   where the choice takes that result (`Decls.apart`), so what is left
+   for the alias-cycle rule is a cycle one result closes. The engines
+   search as before, and only where that finds a cycle do they search
+   again with each result told apart (`closed` in `ts/src/cycle.ts`,
+   `cycleClosed` in `go/cycle.go`): a cycle that takes a choice two ways
+   is searched for again under each of its results alone. Both stop at
+   1000 paths followed on the way to one place, and at 1000 searches of
+   one knot of places, and past either the first cycle found stands. What
+   a generator makes is read as a place of its own there, so that a
+   source that reads it in one result and is read in the other is no
+   cycle; the definition can't say so until a call over a waiting `match`
+   reads (#1203). The rows from `ra0` on of `test/spec/def-path.tsv` hold
+   all three, and those of decision 158 in `test/spec/budget.tsv` the
+   engines. One case of ruling 142's moved: in
+   `match($.k, 2, {b: 1} & match(1, $.x.b, {c: 1}, {c: $.y}), {c: 3})` at
+   `x`, beside `y: $.x.c`, the pattern reads the `b: 1` of its own result,
+   so the definition finds no cycle, where both engines still let a
+   `match` that reads its own place there stand for every result (#1183).
+   The case is now the one with `{b: 2}`, whose default closes the cycle.
 
 ## 8. Risks
 

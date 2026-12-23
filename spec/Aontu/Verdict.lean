@@ -350,18 +350,25 @@ def selectArm (ds : Decls) (x : Data) : List (Val × Val) → Option Val → Val
   | [], d => d.getD .nil
   | (p, r) :: arms, d => if checkR ds (ds.ownLengths p) x then r else selectArm ds x arms d
 
+/-- A term without the riders around it. -/
+def Val.unride : Val → Val
+  | .ride _ v _ => v.unride
+  | .link v _ => v.unride
+  | v => v
+
 /-- The arm no data could change, for a scrutinee `s` that generates no
 value (ruling 87). The arms are read in order: one that shares nothing
 with the scrutinee, their meet dead, is passed over; one whose pattern
 every value of the scrutinee satisfies, the scrutinee below the pattern
-in the order as `leDecF` decides it, is taken; and any other leaves the
-selection to the data, `none`. Past the last arm the default stands, or
-`nil`. -/
+in the order as `leDecF` decides it, the riders around either read
+through, since the order reads none (`ride_le_iff`), is taken; and any
+other leaves the selection to the data, `none`. Past the last arm the
+default stands, or `nil`. -/
 def certainArm (ds : Decls) (s : Val) : List (Val × Val) → Option Val → Option Val
   | [], d => some (d.getD .nil)
   | (p, r) :: arms, d =>
     if (normaliseD ds (.meet s (ds.ownLengths p))).dead then certainArm ds s arms d
-    else if (leDecF .empty 64 (normaliseD ds s) (normaliseD ds (ds.ownLengths p))).isSome then some r
+    else if (leDecF .empty 64 (normaliseD ds s).unride (normaliseD ds (ds.ownLengths p)).unride).isSome then some r
     else none
 
 /-- A term with its riders and a lone `*` read through. -/
@@ -525,12 +532,6 @@ theorem plusOf_nil_list {ys : List Val} {s s' : Option Val} {c c' : Bool} :
 theorem plusOf_list_lit {xs : List Val} {s : Option Val} {c : Bool} {x : Scalar} :
     plusOf (.list xs s c) (.lit x) = .waits ∧ plusOf (.lit x) (.list xs s c) = .waits := by
   cases x <;> exact ⟨rfl, rfl⟩
-
-/-- A term without the riders around it. -/
-def Val.unride : Val → Val
-  | .ride _ v _ => v.unride
-  | .link v _ => v.unride
-  | v => v
 
 /-- Whether two arms are written alike: the same literal, the same
 numeric kind or the same bound, which both ports read as one arm, so

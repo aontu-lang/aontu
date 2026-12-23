@@ -3346,10 +3346,54 @@ def Decls.ofPaths (ds : Decls) (roots : List Val) (ps : List (List Seg)) (bs : L
 /-- The document with its paths read as names from roots: each path is
 declared as the term at it in the first root it names something in, or
 of the places `bs` for a path a body writes, and the bodies and the
-schema refer to the names. -/
+schema refer to the names, the results of each choice the document makes
+read apart (`Decls.apart`). -/
 def Decls.withPathsFrom (ds : Decls) (S : Val) (roots : List Val) (bs : List Val := []) : Decls × Val :=
-  (ds.map (fun d => (d.1, d.2.named)) ++ ds.ofPaths roots (ds.docPaths S) bs [S], S.named)
+  Decls.apart (ds.choices S) (ds.map (fun d => (d.1, d.2.named)) ++ ds.ofPaths roots (ds.docPaths S) bs [S], S.named)
 ```
+
+The last step reads the results of a selection apart. No data takes two
+of them, so a cycle that needs two is no cycle: in
+`x: match($.k, 2, {a: $.x.b, b: 1}, {a: 1, b: $.x.a})` beside
+`k: integer`, `a` reads `b` only where the data takes the first result,
+and `b` reads `a` only where it doesn't. Each selection carries a label
+for the choice it makes, what it chooses by, so that two selections with
+one label take the same result:
+
+<!-- test: quote spec/Aontu/Paths.lean -->
+```lean
+/-- The label of the choice a selection at `pos` makes: its scrutinee
+and its patterns as written, held as data (`Val.quote`), beside `pos`
+where one of them reads otherwise elsewhere (`Val.placeless`). Selections
+one label names take the same result, whatever the data. -/
+def choiceLabel (pos : List Seg) (s : Val) (arms : List (Val × Val)) : Data :=
+  let c : Val := .list (s :: arms.map (·.1)) none false
+  .list (c.quote :: if c.placeless then [] else pos.map Seg.quote)
+```
+
+Where names reach each other through a choice with no key between, the
+definition declares each once more for each result, as it reads where
+the choice takes that result:
+
+<!-- test: quote spec/Aontu/Paths.lean -->
+```lean
+/-- A document with the results of one choice read apart, `c` its label
+and the number of its results, `k` telling it from the choices read so
+before it: beside each name on a cycle the choice could be on
+(`Decls.apartNames`), one name for each result, its bodies the name's as
+they read where the choice takes that result, which the names written in
+that result become (`Val.apartF`). -/
+def Decls.apartAt (d : Decls × Val) (k : ℕ) (c : Data × ℕ) : Decls × Val :=
+  let on := d.1.apartNames c.1
+  let nm (i : ℕ) (n : String) : String := if on.contains n then s!"{n}\u0000{k}:{i}" else n
+  let rd (o : Option ℕ) (v : Val) : Val := v.apartF c.1 nm v.size o
+  (d.1.map (fun b => (b.1, rd none b.2)) ++ (List.range c.2).flatMap fun i =>
+    (d.1.filter (on.contains ·.1)).map fun b => (nm i b.1, rd (some i) b.2), rd none d.2)
+```
+
+A cycle the alias-cycle rule still finds is then one that a single
+result closes. Rows `ra0` on of `test/spec/def-path.tsv` hold the
+definition and both engines to it.
 
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
@@ -3879,10 +3923,11 @@ def VetL (m : Mode) (ds : Decls) (S : Val) (j : Data) (v : Verdict) : Prop :=
 read no pattern and no format. -/
 theorem vetL_iff {m : Mode} {ds : Decls} {S : Val} {j : Data} (hb : ∀ d, d ∈ ds → d.2.CheckableA)
     (hS : S.CheckableA) (v : Verdict) : vetL m ds S j = v ↔ VetL m ds S j v :=
+  have h : Decls.ReadableDoc (ds.preparedD S j) := Decls.labelled_checkableA
+    ⟨Decls.prepared_bodies_checkableA Decls.linkReader_readable (rootsD_readable j) hb hS,
+      Decls.prepared_checkableA Decls.linkReader_readable (rootsD_readable j) hb hS⟩
   vetA_iff (ds := (ds.preparedS S).1) (S := (ds.preparedS S).2) (ds' := (ds.preparedD S j).1)
-    (S' := (ds.preparedD S j).2)
-    (Decls.prepared_bodies_checkableA Decls.linkReader_readable (rootsD_readable j) hb hS)
-    (Decls.prepared_checkableA Decls.linkReader_readable (rootsD_readable j) hb hS) v
+    (S' := (ds.preparedD S j).2) h.1 h.2 v
 ```
 
 Ruling 49 has a selection whose scrutinee the schema leaves open wait
@@ -7270,14 +7315,15 @@ comes with the proof that it holds, `leDecF_sound`:
 value (ruling 87). The arms are read in order: one that shares nothing
 with the scrutinee, their meet dead, is passed over; one whose pattern
 every value of the scrutinee satisfies, the scrutinee below the pattern
-in the order as `leDecF` decides it, is taken; and any other leaves the
-selection to the data, `none`. Past the last arm the default stands, or
-`nil`. -/
+in the order as `leDecF` decides it, the riders around either read
+through, since the order reads none (`ride_le_iff`), is taken; and any
+other leaves the selection to the data, `none`. Past the last arm the
+default stands, or `nil`. -/
 def certainArm (ds : Decls) (s : Val) : List (Val × Val) → Option Val → Option Val
   | [], d => some (d.getD .nil)
   | (p, r) :: arms, d =>
     if (normaliseD ds (.meet s (ds.ownLengths p))).dead then certainArm ds s arms d
-    else if (leDecF .empty 64 (normaliseD ds s) (normaliseD ds (ds.ownLengths p))).isSome then some r
+    else if (leDecF .empty 64 (normaliseD ds s).unride (normaliseD ds (ds.ownLengths p)).unride).isSome then some r
     else none
 ```
 
@@ -12077,12 +12123,12 @@ rows from sa0 on the arms.
 <!-- test: quote spec/Aontu/Paths.lean -->
 ```lean
 def Decls.preparedD (ds : Decls) (S : Val) (j : Data) : Decls × Val :=
-  ds.prepared S (ds.linkReader S j) (fun d T => d.rootsD T j) (some j)
+  ds.labelled S (ds.prepared S (ds.linkReader S j) (fun d T => d.rootsD T j) (some j))
 ```
 
 Beside data, the definition reads the links in the tree the data reads
 in as well, so an address the data supplies counts, as in both
-engines. With `b: relate({r: 3})` and `a: {}`, the data `b: path($.a)`
+engines, and it labels each selection last, by the choice it makes. With `b: relate({r: 3})` and `a: {}`, the data `b: path($.a)`
 sends `{r: 3}` into `a`, and data `a: {p: 1, r: 4}` is `invalid`. Data that
 picks an arm without a link drops that arm's link: with
 `b: (relate({r: 3}) & path($.a)) | 2`, the data `b: 2` sends nothing. A

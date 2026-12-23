@@ -6,12 +6,15 @@ declare function heldToMatch(ctx: AontuContext, res: Val): void;
 declare class MatchFuncVal extends FuncBaseVal {
     isMatchFunc: boolean;
     staged: boolean;
+    private asks?;
     constructor(spec: ValSpec, ctx?: AontuContext);
+    clone(ctx: AontuContext, spec?: ValSpec): Val;
     funcname(): string;
     callname(): string;
     prepare(_ctx: AontuContext, _args: Val[]): null;
     hasDefault(): boolean;
     choice(): Val[];
+    asked(): Val[];
     readsOwn(): boolean;
     results(ctx: AontuContext): Val[];
     private defaultAt;

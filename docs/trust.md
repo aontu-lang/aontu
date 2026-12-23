@@ -208,7 +208,7 @@ a `rep()` or `split()` pattern with a large but polynomial backtracking
 cost is still admitted in the TypeScript port, and pattern matching
 remains outside the event-counted budgets above.
 
-Three notes on how the budgets behave, and one caveat:
+Four notes on how the budgets behave, and one caveat:
 
 - A chain of plain references resolves one link per pass from the tail
   in **both** engines, so the pass budget is part of the shared
@@ -227,6 +227,12 @@ Three notes on how the budgets behave, and one caveat:
   `path-cycle-func-routed`, `-msg` and `path-cycle-func-chain`
   rows: together with `path-cycle-func-no-cycle`, which pins that an
   ordinary function chain is still not a cycle.
+- A cycle that needs two results of one `match` is no cycle, and telling
+  the results apart has a bound of its own, the same in both ports: 1000
+  paths followed on the way to one place, and 1000 searches of the places
+  that lead to each other. Past either, the engine answers `path_cycle`
+  for the first cycle it found, as if one result closed it, and no option
+  raises the bound. The shared `path-cycle-past-*` rows pin it.
 - `unify_cycle` remains *suspicion*, not proof, which is why it is class
   `budget` and not `reference`: the revisit bound cannot distinguish a
   genuine cycle from a model too large to settle within it. A legal

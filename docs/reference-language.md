@@ -2680,6 +2680,23 @@ members only when the data takes that result, so a cycle through one,
 that takes it. The rule holds for a whole document written as a list, or
 in a mark, as it does for a map.
 
+**Such a cycle has to close within one result**, since no data takes
+two. With `k: integer`, the schema
+`x: match($.k, 2, {a: $.x.b, b: 1}, {a: 1, b: $.x.a})` is `valid`
+whatever integer the data gives `k`: `a` reads `b` in one result, `b`
+reads `a` in the other, and both settle on 1. Two `match`es with the
+same subject and patterns take the same result, however each spells its
+paths, so `q: {a: match($.k, 2, $.q.b, 1), b: match($.k, 2, 1, $.q.a)}`
+closes no cycle either. Where the second one chooses by another member
+or by other patterns, the data can take both results at once, so the
+engine refuses the pair. `path(.a)` and `path($.q.a)` are two patterns,
+since `path()` holds its path as written. A name, a `key()`, or a
+relative path in a generator's template, such as `each($.list, ..v)`,
+can read otherwise from place to place, so a `match` that chooses by one
+counts as a choice of its own. The engine reads the results apart
+[up to a limit](trust.md#clause-2-termination) and refuses the cycle
+past it.
+
 **A generator reads no source at or beneath its own place.** `pack`,
 `each`, `filter`, `apply`, and `emit` merge what they make into the
 place where they stand, so a source at or beneath that place would read
