@@ -48,7 +48,7 @@ ADR-105 in [`ADR.md`](../ADR.md).
   answer every one as the definition does.
 - **The definition.** 29 modules in `spec/Aontu/`, 43,178 lines and
   1,442 theorems, none resting on `sorry`. The oracle is `Oracle.lean`
-  and 74 modules in `spec/Oracle/`, 19,037 lines.
+  and 74 modules in `spec/Oracle/`, 19,061 lines.
 - **The thirteen rulings of 2026-12-10**, decisions 139 to 151: 142 and
   145 to 151 are built and merged, 143 is begun, and 139, 140, 141, and
   144 aren't started.
@@ -99,13 +99,16 @@ Ruling 158 (#1256): a path cycle has to close within one result of a
 waiting `match`, since no data takes two. Decision 158 in §7 of the
 design note says what counts as one `match`, and how each reads its
 results apart. The cases are in `spec/Oracle/ResultsApart.lean`, rows
-`ra0` to `ra152` of `test/spec/def-path.tsv`, and the engines' own, on
+`ra0` to `ra167` of `test/spec/def-path.tsv`, and the engines' own, on
 generators and on the limit both stop at, are in `test/spec/budget.tsv`.
 
 What's left, each in an issue of its own:
 
 - A generator over a waiting `match` is a cycle in the definition
   whichever result closes it, since no call over one reads yet (#1203).
+- A cycle through a `filter` whose condition names a path is `valid` in
+  the definition, which reads the condition before the path (#1282). The
+  engines' row for one is in `test/spec/budget.tsv`.
 - A `match` in a result that reads its own place still stands there for
   every result in both engines, where the definition takes the result
   its own `b: 1` picks in `{b: 1} & match(1, $.x.b, {c: 1}, {c: $.y})`

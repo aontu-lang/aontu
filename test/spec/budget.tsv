@@ -99,7 +99,9 @@ path-recursion-two-references-in-one-source	gens	s: {k: {}}\nu: {j: {}}\na: pack
 # is what the other reads, closes no cycle, and by one alone it does. Nor
 # do templates that choose by one member, where those that choose by the
 # hole each choose by their own. An address is one text, whether a path or
-# a string spells it. A cycle is reported at the result that closes it.
+# a string spells it. A `filter`'s condition reads a relative path from
+# where each child lands, as a template does. A cycle is reported at the
+# result that closes it.
 path-recursion-a-source-reading-its-output-across-results	verdict	k: integer\nm: pack($.z.s, {v: 1})\nz: match($.k, 2, {s: {q: {}}, t: $.m.q}, {s: $.z.t, t: {q: {}}})	{"k": 1}	{"verdict":"valid"}
 path-recursion-a-source-reading-its-output-across-results-by-the-other	verdict	k: integer\nm: pack($.z.s, {v: 1})\nz: match($.k, 2, {s: {q: {}}, t: $.m.q}, {s: $.z.t, t: {q: {}}})	{"k": 2}	{"verdict":"valid"}
 path-cycle-a-source-reading-its-output-in-one-result	verdict	k: integer\nm: pack($.z.s, {v: 1})\nz: match($.k, 2, {s: {q: {}}, t: $.m.q}, {s: $.z.t, t: $.m.q})	{"k": 2}	{"verdict":"error"}
@@ -108,6 +110,7 @@ path-cycle-a-match-in-a-source-reading-its-output-in-one-result	verdict	k: integ
 path-recursion-templates-that-choose-by-one-member	verdict	k: {n: integer}\nl: match($.k.n, 2, [1], [2])\nq: {a: each($.l, match($.k.n, 2, $.q.b, 1)), b: each($.l, match($.k.n, 2, 1, $.q.a))}	{"k": {"n": 2}}	{"verdict":"valid"}
 path-cycle-templates-that-choose-by-their-own-members	verdict	k: {n: integer}\nl: match($.k.n, 2, [1], [2])\no: match($.k.n, 2, [2], [1])\nq: {a: each($.l, match(_, 2, $.q.b, 1)), b: each($.o, match(_, 2, 1, $.q.a))}	{"k": {"n": 2}}	{"verdict":"error"}
 path-recursion-an-address-a-string-or-a-path-spells	verdict	k: path()\nq: {a: match($.k, path("$.q.c"), $.q.b, 1), b: match($.k, path($.q.c), 1, $.q.a)}	{}	{"verdict":"incomplete"}
+path-cycle-filters-that-choose-by-their-own-members	verdict	v: integer\nq: {v: integer, a: match(filter([1, 2], ..v), close([2]), $.q.b, 1), b: match(filter([1, 2], $.v), close([2]), 1, $.q.a)}	{"v": 1, "q": {"v": 2}}	{"verdict":"error"}
 path-cycle-in-one-result-sited-there	err	k: integer\nx: match($.k, 2, {a: $.x.b, b: 1}, 3, {a: $.x.b, b: $.x.a}, {a: 1, b: $.x.a})	<no-file>:2:43
 # The search tells results apart up to a limit, the same in both ports:
 # a walk to one place follows 1000 paths, and a knot of places that lead

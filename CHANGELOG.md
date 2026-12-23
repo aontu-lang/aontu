@@ -32,9 +32,10 @@ ruling 142:
 path spelled from the root, take the same result, so they count as one
 choice, as the third row shows. Those that choose by different members,
 the last row, don't. An address counts as its text, so `path(.a)` and
-`path($.q.a)` are two patterns. A name, a `key()` or a hole in what a
-`match` chooses by can read otherwise from place to place, so such a
-`match` is a choice of its own. Released versions answered `valid` for
+`path($.q.a)` are two patterns. A name, a `key()`, a hole or a relative
+path in a generator's template, which starts from where each instance
+lands, can read otherwise from place to place, so a `match` that chooses
+by one is a choice of its own. Released versions answered `valid` for
 the first document, and for the third `valid` or `invalid` by the result
 the data takes. The definition reads no call over a `match` that waits
 yet (#1203), so the row of the `pack` is the engines' alone.

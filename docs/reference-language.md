@@ -2690,9 +2690,10 @@ paths, so `q: {a: match($.k, 2, $.q.b, 1), b: match($.k, 2, 1, $.q.a)}`
 closes no cycle either. Where the second one chooses by another member
 or by other patterns, the data can take both results at once, so the
 engine refuses the pair. `path(.a)` and `path($.q.a)` are two patterns,
-since `path()` holds its path as written. A name or a `key()` can read
-otherwise from place to place, so a `match` that chooses by one counts
-as a choice of its own. The engine reads the results apart
+since `path()` holds its path as written. A name, a `key()`, or a
+relative path in a generator's template, such as `each($.list, ..v)`,
+can read otherwise from place to place, so a `match` that chooses by one
+counts as a choice of its own. The engine reads the results apart
 [up to a limit](trust.md#clause-2-termination) and refuses the cycle
 past it.
 

@@ -197,7 +197,7 @@ function clash(took: Took[]): number | undefined {
 
 
 // Numbers the choice a `match` makes: what it chooses by as written, each path spelled from the root, so that those
-// spelled alike take the same result. What reads otherwise elsewhere ties a choice to its own place.
+// spelled alike take the same result. What reads otherwise elsewhere, a template's path too, ties it to its own place.
 function teller(ctx: any): By {
   const known = new Map<any, number>()
   const keys = new Map<string, number>()
@@ -207,12 +207,17 @@ function teller(ctx: any): By {
       let own = false
       const spelt = match.asked().map((arg: any) => {
         const copy = placed(arg, ctx, match.path)
+        const lands = new Set<any>()
         walkVals(copy, (v: any) => {
           // An address is the text its path spells.
           if (true === v.isPathFunc) {
             v.peg = v.prepare(undefined, v.peg)
           }
-          const to = true === v.isRef && undefined === v.aliasKey ? v.plainRefPath() : undefined
+          if (true === v.isFunc) {
+            v.peg.forEach((t: any, i: number) => landsElsewhere(v, i) && walkVals(t, () => true, lands))
+          }
+          const to = true === v.isRef && undefined === v.aliasKey && (true === v.absolute || !lands.has(v)) ?
+            v.plainRefPath() : undefined
           own ||= true === v.isKeyFunc || true === v.isPlace || true === v.isOuterFunc ||
             (true === v.isRef && undefined === to && (true !== v.absolute || undefined !== v.aliasKey))
           if (undefined !== to) {

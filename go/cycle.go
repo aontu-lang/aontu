@@ -272,7 +272,7 @@ func cycleClash(took []cycleTook) (int, bool) {
 }
 
 // Numbers the choice a `match` makes: what it chooses by as written, each path spelled from the root, so that those
-// spelled alike take the same result. What reads otherwise elsewhere ties a choice to its own place.
+// spelled alike take the same result. What reads otherwise elsewhere, a template's path too, ties it to its own place.
 func cycleTeller() cycleBy {
 	known, keys := map[*FuncVal]int{}, map[string]int{}
 	return func(f *FuncVal) int {
@@ -281,6 +281,7 @@ func cycleTeller() cycleBy {
 			own, spelt := false, []string{}
 			for _, arg := range matchAsked(f) {
 				arg = instanceClone(arg, f.path)
+				lands := map[Val]bool{}
 				walkVals(arg, func(v Val) bool {
 					switch n := v.(type) {
 					case *PlaceVal:
@@ -290,10 +291,15 @@ func cycleTeller() cycleBy {
 							// An address is the text its path spells.
 							n.capture(nil)
 						}
+						for i, t := range n.peg {
+							if landsElsewhere(n, i) {
+								walkVals(t, func(Val) bool { return true }, lands)
+							}
+						}
 						own = own || "key" == n.name || "index" == n.name || isOuterCall(n)
 					case *RefVal:
 						_, named := n.aliasKey()
-						if to := n.plainRefPath(); !named && nil != to {
+						if to := n.plainRefPath(); !named && nil != to && (n.absolute || !lands[n]) {
 							n.peg, n.absolute, n.filed, n.global = cycleSteps(to), true, false, false
 						} else {
 							own = own || named || !n.absolute
