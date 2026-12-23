@@ -87,7 +87,7 @@ class Aontu {
         this.opts = popts ?? {};
         this.opts.mod = {
             ...(this.opts.mod ?? {}),
-            eval: this.opts.mod?.eval ?? ((src, path, packageFile) => {
+            eval: this.opts.mod?.eval ?? ((src, path, packageFile, verified) => {
                 const inner = new Aontu({
                     ...this.opts,
                     exactNumbers: undefined,
@@ -99,6 +99,7 @@ class Aontu {
                         // already run by the time it is called.
                         ...this.opts.mod,
                         eval: undefined,
+                        verified,
                         depth: (this.opts.mod?.depth ?? 0) + 1,
                     },
                     hostVars: undefined,

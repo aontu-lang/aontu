@@ -354,6 +354,77 @@ describe('mod', () => {
   })
 
 
+  // A closure of pinned packages costs a step for each level, not twice the
+  // cost of the level below. Twin: TestAModuleIsVerifiedOnceInAnEvaluation
+  // in go/mod_test.go.
+  test('a-module-is-verified-once-in-an-evaluation', () => {
+    const w = world('vendor')
+    const levels = 5
+    let hash = w.hash
+    let pkg = 'corp.example/schemas/service'
+    for (let i = 1; i <= levels; i++) {
+      const dir = Path.join(w.dir, 'aontu_meta', 'vendor', 'corp.example', 'm' + i)
+      Fs.mkdirSync(dir, { recursive: true })
+      const main = Path.join(dir, 'main.aontu')
+      Fs.writeFileSync(Path.join(dir, 'pkg.aontu'), 'pkg: {path: "corp.example/m' + i + '"}\n')
+      Fs.writeFileSync(main, 'n: @"' + pkg + '#' + hash + '"\n')
+      const a0 = new Aontu()
+      hash = canonHash(a0.unify(Fs.readFileSync(main, 'utf8'), { path: main }, a0.ctx({ collect: true })))
+      pkg = 'corp.example/m' + i
+    }
+
+    let reads = 0
+    const fs = {
+      ...Fs, readFileSync: (p: any, enc: any) => {
+        reads += String(p).endsWith('service.aontu') ? 1 : 0
+        return Fs.readFileSync(p, enc)
+      },
+    }
+    const src = 'svc: @"' + pkg + '#' + hash + '"\nsvc: ' + 'n: '.repeat(levels) + 'name: "auth"\n'
+    let got: any = new Aontu({ fs } as any).generate(src, { path: w.main }).svc
+    for (let i = 0; i < levels; i++) {
+      got = got.n
+    }
+    Assert.equal(got.port, 8080)
+    Assert.ok(reads <= 2 * levels, 'reads ' + reads)
+
+    // The memory is of one evaluation: a file that changed is read again.
+    const a1 = new Aontu()
+    a1.generate(src, { path: w.main })
+    Fs.writeFileSync(Path.join(w.dir, 'aontu_meta', 'vendor',
+      'corp.example', 'schemas', 'service', 'service.aontu'), 'name: string\nport: 1\n')
+    Assert.throws(() => a1.generate(src, { path: w.main }),
+      (err: any) => String(err.message).includes('module integrity:'))
+  })
+
+
+  // Twin: TestTheDepthLimitDoesNotDependOnTheOrder in go/mod_test.go.
+  test('the-depth-limit-does-not-depend-on-the-order', () => {
+    const w = world('vendor')
+    let pin = 'corp.example/schemas/service#' + w.hash
+    const imports = ['m1', 'm2'].map((name) => {
+      const main = Path.join(w.dir, 'aontu_meta', 'vendor', 'corp.example', name, 'main.aontu')
+      Fs.mkdirSync(Path.dirname(main), { recursive: true })
+      Fs.writeFileSync(Path.join(Path.dirname(main), 'pkg.aontu'), 'pkg: {path: "corp.example/' + name + '"}\n')
+      const src = 'n: @"' + pin + '"\n'
+      Fs.writeFileSync(main, src)
+      const a0 = new Aontu()
+      pin = 'corp.example/' + name + '#' + canonHash(a0.unify(src, { path: main }, a0.ctx({ collect: true })))
+      return name + ': @"' + pin + '"\n'
+    })
+    const stands = (src: string, depth: number) => {
+      const a0 = new Aontu({ mod: { depth } } as any)
+      const ctx = a0.ctx({ collect: true })
+      a0.unify(src, { path: w.main }, ctx)
+      return 0 === ctx.err.length
+    }
+    Assert.equal(stands(imports[0] + imports[1], 13), true)
+    Assert.equal(stands(imports[0], 14), true)
+    Assert.equal(stands(imports[0] + imports[1], 14), false)
+    Assert.equal(stands(imports[1] + imports[0], 14), false)
+  })
+
+
   test('an-alias-resolves-from-the-cache-by-the-package-it-names', () => {
     // The lock entry carries the alias's package, so the store lookup
     // has both halves of its key; without the lock, the package file's

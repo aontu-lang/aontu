@@ -13,6 +13,7 @@ import {
   NO_READS, packageReads,
 } from './mod'
 import type { PackageReads } from './mod'
+import type { TrustOptions } from './type'
 import { zipCanonical, sha256Hex, cmpBytes } from './pkg-zip'
 import { subsume } from './subsume'
 import { compatOutcome } from './compat'
@@ -110,6 +111,8 @@ export type PkgToolOptions = {
   // consulted, which is a store that misses rather than an error.
   cache?: string
   eval: PkgToolEval
+  // What `eval` runs under, for the compatibility gate, which evaluates both versions itself.
+  trust?: TrustOptions
 }
 
 
@@ -1020,6 +1023,7 @@ export function pkgManifest(
     specificUrl: priorMain,
     generalPath: main,
     specificPath: priorMain,
+    trust: { ...options.trust, unpinned: true },
   }
   const gate = subsume(newSrc, priorSrc, urls)
 

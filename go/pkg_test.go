@@ -865,6 +865,28 @@ func TestPkgManifestHasNoMajorToBumpPastTheGate(t *testing.T) {
 	}
 }
 
+// Twin: ts/test/pkg.test.ts the-gate-reads-as-the-verb-does.
+func TestPkgManifestGateReadsAsTheVerbDoes(t *testing.T) {
+	src := "c: @\"corp.example/common\"\n"
+	version := func(v, src string) string {
+		dir := pkgPublishable(t, v, src)
+		common := filepath.Join(dir, "aontu_meta", "vendor", "corp.example", "common")
+		write(t, filepath.Join(common, "pkg.aontu"), "pkg: {path: \"corp.example/common\"}\n")
+		write(t, filepath.Join(common, "main.aontu"), "close({name: string})\n")
+		return dir
+	}
+	next := version("1.1.0", src)
+	if r := PkgManifestOf(next, version("1.0.0", src), nil); "ok" != r.Verdict {
+		t.Fatalf("verdict %q findings %+v", r.Verdict, r.Findings)
+	}
+
+	part := pkgPublishable(t, "1.0.0", "c: @\"./part.aontu\"\n")
+	write(t, filepath.Join(part, "part.aontu"), "a: 1\n")
+	if r := PkgManifestOf(next, part, &PkgOptions{Trust: &TrustOptions{IncludeRoot: next}}); "error" != r.Verdict {
+		t.Fatalf("verdict %q findings %+v", r.Verdict, r.Findings)
+	}
+}
+
 func TestPkgManifestPriorWithNoEntryCannotBeGatedAgainst(t *testing.T) {
 	r := PkgManifestOf(pkgPublishable(t, "1.1.0", modSource),
 		pkgPublishable(t, "1.0.0", ""), nil)

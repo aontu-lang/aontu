@@ -3016,6 +3016,7 @@ function makeModelResolver(options: any) {
           { root: { outside: (p: string) => outsideRoot(rootDir, p), deny } }),
         eval: options.mod?.eval,
         depth: options.mod?.depth,
+        verified: ctx.meta.aontu.verified,
         unpinned: true === options.trust?.unpinned,
       })
       record(ctx, rule, found.full, 'mod', found.src)
@@ -3317,6 +3318,7 @@ class Lang {
           pathResolve(this.opts.base ?? '.'),
         packageDirs: new Map(),
         packageReads: new Map(),
+        verified: (this.opts as any).mod?.verified ?? new Map(),
       },
     }
 

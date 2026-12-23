@@ -3,6 +3,7 @@
 package aontu
 
 import (
+	"maps"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -346,7 +347,9 @@ func failureFinding(ctx *Ctx, url, src string, failed ...Val) VetFinding {
 		n.primary = n
 	}
 
-	urls := map[string]bool{url: true}
+	urls, sources := map[string]bool{url: true}, vetSources{}
+	maps.Copy(sources, ctx.texts)
+	sources[url] = src
 	for _, v := range []Val{n, n.primary, n.secondary} {
 		if nil == v {
 			continue
@@ -357,7 +360,7 @@ func failureFinding(ctx *Ctx, url, src string, failed ...Val) VetFinding {
 		urls[v.srcurl()] = true
 	}
 
-	return findingOf(n, vetProv{data: urls}, vetSources{url: src})
+	return findingOf(n, vetProv{data: urls}, sources)
 }
 
 // anchorAt walks the evaluated schema to the anchor path. `$` and

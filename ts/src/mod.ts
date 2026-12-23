@@ -244,7 +244,10 @@ export function lockEntry(root: string, key: string, fs: ModuleFs,
 
 // packageFile: the source is a package file, read by the table alone.
 export type ModuleEval =
-  (src: string, path: string, packageFile?: boolean) => { gen: any, hash: string }
+  (src: string, path: string, packageFile?: boolean, verified?: Verified) => { gen: any, hash: string }
+
+// Each file verified in an evaluation: its hash, and how deep, as the limit is on depth.
+export type Verified = Map<string, { hash: string, depth: number }>
 
 
 export const MODULE_MAX_DEPTH = 16
@@ -258,6 +261,7 @@ export type ModuleOptions = {
   eval: ModuleEval
   // How many module verifications deep this evaluation already is.
   depth?: number
+  verified?: Verified
   // Local mode: an import neither the lock nor a hash pins loads unchecked.
   unpinned?: boolean
   root?: ModuleRoot
@@ -398,12 +402,17 @@ export function resolveModule(
     // VERIFICATION IS ALWAYS LOCAL. The repository's manifest is a
     // claim; what decides is the hash of the module as it is on this
     // machine, recomputed now.
-    const got = options.eval(src, full).hash
-    if (got !== expect) {
+    const depth = options.depth ?? 0
+    let got = options.verified?.get(full)
+    if (null == got || got.depth < depth) {
+      got = { hash: options.eval(src, full, undefined, options.verified).hash, depth }
+    }
+    if (got.hash !== expect) {
       refuse('module_integrity',
         'module integrity: ' + ref.path +
-        ' expected ' + expect + ' got ' + got)
+        ' expected ' + expect + ' got ' + got.hash)
     }
+    options.verified?.set(full, got)
   }
 
   return { full, src }

@@ -2492,6 +2492,7 @@ function makeModelResolver(options) {
                     { root: { outside: (p) => outsideRoot(rootDir, p), deny } }),
                 eval: options.mod?.eval,
                 depth: options.mod?.depth,
+                verified: ctx.meta.aontu.verified,
                 unpinned: true === options.trust?.unpinned,
             });
             record(ctx, rule, found.full, 'mod', found.src);
@@ -2748,6 +2749,7 @@ class Lang {
                     (0, node_path_1.resolve)(this.opts.base ?? '.'),
                 packageDirs: new Map(),
                 packageReads: new Map(),
+                verified: this.opts.mod?.verified ?? new Map(),
             },
         };
         if (null != opts?.idcount) {

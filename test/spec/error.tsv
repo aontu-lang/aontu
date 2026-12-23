@@ -27,6 +27,10 @@ errc-conflict-list-scalar	errc	x:[1]&1	list
 errc-conflict-closed	errc	a:close({b:1}) a:{c:2}	closed
 errc-incomplete-kind	errc	a:number	mapval_no_gen
 errc-incomplete-required	errc	a:close({b:number})	mapval_required
+# A check on a whole container is decided at generation, and raises there
+# as any refusal does: nothing after it, or incomplete before it, stands first.
+errc-container-check-raises	errc	a: [] & len(min(1)), b: 1|2	constraint
+errc-container-check-raises-past-an-incomplete-sibling	errc	a: {x: integer}, b: {} & len(min(1))	constraint
 errc-no-gen-root	errc	number	no_gen
 errc-reference-no-path	errc	a:$.b	no_path
 #

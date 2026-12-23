@@ -2807,6 +2807,7 @@ function pkgToolOptions(trust: TrustArg, entryRoot: string): PkgToolOptions {
   const rooted = null != (opts.trust as any)?.include?.root
   return {
     ...(rooted ? {} : { cache: modCacheDir() }),
+    trust: opts.trust,
     eval: (src: string, path: string) => {
       const a0 = new Aontu(opts)
       const ctx = a0.ctx({ collect: true })

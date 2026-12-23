@@ -106,8 +106,7 @@ func (a *Aontu) trimEvalCanon(
 	if nil != delPath && !trimDeleteAt(v, delPath) {
 		return "", false, nil
 	}
-	ctx := &Ctx{root: v, vars: hostVals(a.HostVars), src: src}
-	res := unifyRoot(v, ctx)
+	res, ctx, _ := a.unifyCtx(v, nil, src)
 	if nil == res || res.Nil() || 0 < len(ctx.err) {
 		f := failureFinding(ctx, a.File, src, res)
 		return "", false, &f

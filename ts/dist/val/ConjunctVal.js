@@ -206,8 +206,7 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
     gen(ctx) {
         const residue = (0, BagVal_1.sizingResidue)(this);
         if (undefined !== residue && null == residue.con.pending) {
-            const settled = residue.con.settleContainer(residue.bag, ctx);
-            return true === settled?.isNil ? undefined : settled.gen(ctx);
+            return residue.con.settleContainer(residue.bag, ctx).gen(ctx);
         }
         // Unresolved conjunct cannot be generated, so always an error.
         let nil = (0, err_1.makeNilErr)(ctx, 'conjunct', this, // (formatPath(this.peg, this.absolute) as any),

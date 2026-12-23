@@ -286,6 +286,67 @@ func TestModDepthIsBounded(t *testing.T) {
 	}
 }
 
+// Twin: ts/test/mod.test.ts a-module-is-verified-once-in-an-evaluation.
+func TestAModuleIsVerifiedOnceInAnEvaluation(t *testing.T) {
+	dir, main, hash, _ := modWorld(t, "vendor")
+	service := filepath.Join(dir, "aontu_meta", "vendor", "corp.example", "schemas", "service", "service.aontu")
+	src := "svc: @\"corp.example/schemas/service#" + hash + "\"\n"
+
+	// An evaluation inside another one shares its record.
+	scope := moduleScope{verified: map[string]verifiedModule{}}
+	moduleHash(src, main, scope)
+	if hash != scope.verified[service].hash {
+		t.Fatalf("verified %v", scope.verified)
+	}
+	// A file on record answers for itself, and isn't evaluated again.
+	scope.verified[service] = verifiedModule{hash: "aon1-on-record"}
+	if out := resolveModule(ModuleRef{Path: "corp.example/schemas/service", Hash: hash}, dir, scope); "module_integrity" != out.Code ||
+		!strings.Contains(out.Msg, "got aon1-on-record") {
+		t.Fatalf("resolved %+v", out)
+	}
+
+	// The record is of one evaluation: a file that changed is read again.
+	a := NewWithBase(dir)
+	if _, err := a.Generate(src + "svc: name: \"auth\"\n"); nil != err {
+		t.Fatal(err)
+	}
+	write(t, service, "name: string\nport: 1\n")
+	if _, err := a.Generate(src); nil == err || !strings.Contains(err.Error(), "module integrity:") {
+		t.Fatalf("want module integrity, got %v", err)
+	}
+}
+
+// Twin: ts/test/mod.test.ts the-depth-limit-does-not-depend-on-the-order.
+func TestTheDepthLimitDoesNotDependOnTheOrder(t *testing.T) {
+	dir, _, hash, _ := modWorld(t, "vendor")
+	pin := "corp.example/schemas/service#" + hash
+	var imports []string
+	for _, name := range []string{"m1", "m2"} {
+		main := filepath.Join(dir, "aontu_meta", "vendor", "corp.example", name, "main.aontu")
+		write(t, filepath.Join(filepath.Dir(main), "pkg.aontu"), "pkg: {path: \"corp.example/"+name+"\"}\n")
+		src := "n: @\"" + pin + "\"\n"
+		write(t, main, src)
+		pin = "corp.example/" + name + "#" + moduleHash(src, main, moduleScope{})
+		imports = append(imports, name+": @\""+pin+"\"\n")
+	}
+	for _, c := range []struct {
+		src   string
+		depth int
+		ok    bool
+	}{
+		{imports[0] + imports[1], moduleMaxDepth - 3, true},
+		{imports[0], moduleMaxDepth - 2, true},
+		{imports[0] + imports[1], moduleMaxDepth - 2, false},
+		{imports[1] + imports[0], moduleMaxDepth - 2, false},
+	} {
+		a := NewWithBase(dir)
+		a.modDepth = c.depth
+		if _, err := a.Unify(c.src); c.ok != (nil == err) {
+			t.Fatalf("depth %d: %s%v", c.depth, c.src, err)
+		}
+	}
+}
+
 func TestPackageSelfShapes(t *testing.T) {
 	dir := t.TempDir()
 	for _, src := range []string{
