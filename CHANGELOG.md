@@ -8,6 +8,33 @@ each change affects.
 
 ## Unreleased
 
+### An extension name is ASCII, and a consumer refuses a package file's lists that cannot be read
+
+By ruling 147 of the language refinement plan, in both ports. An
+extension that `--text-ext` or `--bytes-ext` names, or a package file's
+`pkg.text_ext` or `pkg.bytes_ext`, or a manifest's `text_ext` or
+`bytes_ext`, is ASCII letters and digits: ASCII whitespace around it is
+trimmed, one leading dot is dropped and its letters are lowercased, and
+anything else is no extension. TypeScript trimmed and lowercased by
+JavaScript's Unicode rules and Go by its own, so `md` followed by
+U+FEFF read as `md` in TypeScript and was refused in Go, while `md`
+followed by U+0085, and B, U+0130 and N, read as `md` and `bin` in Go
+and were refused in TypeScript; both read U+00A0 around a name, and the
+Kelvin sign U+212A as `k`. Each is now refused in both, where a name
+that is no extension was refused before: a usage error, exit 2, for a
+flag; `package_ext` at an include that needs a package file's lists,
+which `pkg manifest` and `publish` report as missing; and
+`manifest_invalid` for a manifest's lists, before the archive admits
+anything by them. A consumer also refuses as `manifest_invalid` an
+archive whose package file holds lists that `pkg manifest` refuses,
+such as `bytes_ext: ["tar.gz"]` or one extension in both lists, which
+both engines accepted beside a manifest that lists none. Rows:
+`load-pkg-ext-feff*`, `load-pkg-ext-nel*`, `load-pkg-ext-idot*`,
+`load-pkg-ext-nbsp*`, `load-pkg-ext-kelvin*` and
+`load-pkg-ext-ascii-space` of `test/spec/file.tsv`. Twin tests hold a
+vendored package to the rule in local mode, since nothing can pin a
+package whose own include is refused.
+
 ### `bytes()` reads a text of any length
 
 By ruling 144 of the language refinement plan, in both ports.

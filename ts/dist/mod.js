@@ -90,9 +90,11 @@ exports.PKG_FILE = 'pkg.aontu';
 exports.LOCK_FILE = 'pkg-lock.aontu';
 exports.META_DIR = 'aontu_meta';
 exports.VENDOR_DIR = 'vendor';
+// ASCII alone, where trim() and toLowerCase() read Unicode.
+const EXT_AS_WRITTEN = /^[ \t\n\r\f\v]*\.?([A-Za-z0-9]+)[ \t\n\r\f\v]*$/;
 function extName(raw) {
-    const ext = raw.trim().replace(/^\./, '').toLowerCase();
-    return /^[a-z0-9]+$/.test(ext) ? ext : undefined;
+    const m = EXT_AS_WRITTEN.exec(raw);
+    return null == m ? undefined : m[1].toLowerCase();
 }
 exports.NO_READS = { text: [], bytes: [] };
 // A manifest restates the lists at its top level, with no prefix.

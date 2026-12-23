@@ -96,12 +96,13 @@ else is refused by name, so no include is ever executed in the
 evaluating process. `--text-ext` widens only the text set, and
 `--bytes-ext` names extensions read as bytes, which chooses no parser
 either; a package's `pkg.aontu` names the same two sets for its own
-includes, and none of them can reach `.js`. Neither a text include nor
-a bytes include is bounded in size: each reads the whole file. A
-`bytes()` call is not bounded either: it decodes its text directly, in
-time linear in the text's length, so the canonical text of a bytes
-include reads back. The TypeScript package leg follows the same
-rule: a package whose entry point is JavaScript does not resolve.
+includes. Every extension they name is ASCII letters and digits, and
+none of them can reach `.js`. Neither a text include nor a bytes
+include is bounded in size: each reads the whole file. A `bytes()` call
+is not bounded either: it decodes its text directly, in time linear in
+the text's length, so the canonical text of a bytes include reads back.
+The TypeScript package leg follows the same rule: a package whose entry
+point is JavaScript does not resolve.
 
 `options.fs` still does not confine: it feeds source text for parsing
 and error context, while the file and package legs read through their

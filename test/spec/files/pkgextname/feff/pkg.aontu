@@ -1,0 +1,7 @@
+# A package whose text_ext names md followed by U+FEFF.
+pkg: {
+  path: "corp.example/feff"
+  version: "1.0.0"
+  main: "main.aontu"
+  text_ext: ["md\uFEFF"]
+}

@@ -1,0 +1,7 @@
+# A package whose bytes_ext names B, U+0130 and N.
+pkg: {
+  path: "corp.example/idot"
+  version: "1.0.0"
+  main: "main.aontu"
+  bytes_ext: ["B\u0130N"]
+}

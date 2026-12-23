@@ -1,0 +1,7 @@
+# A package whose text_ext names md followed by U+0085.
+pkg: {
+  path: "corp.example/nel"
+  version: "1.0.0"
+  main: "main.aontu"
+  text_ext: ["md\u0085"]
+}

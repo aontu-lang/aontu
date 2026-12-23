@@ -149,7 +149,7 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **65,803 cases across 170 files**:
+The suite holds **65,814 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
@@ -198,13 +198,13 @@ The suite holds **65,803 cases across 170 files**:
 | `gen-emit.tsv` | 145 | `super.tsv` | 35 |
 | `ipv4.tsv` | 142 | `template.tsv` | 34 |
 | `uuid.tsv` | 142 | `constraint-cross.tsv` | 33 |
-| `datetime.tsv` | 138 | `reach.tsv` | 31 |
-| `semver.tsv` | 138 | `root-addresses.tsv` | 31 |
-| `time.tsv` | 135 | `var.tsv` | 31 |
-| `at.tsv` | 132 | `def-gaps.tsv` | 28 |
-| `cmp.tsv` | 131 | `diff.tsv` | 28 |
-| `def-subsume-rows.tsv` | 131 | `site.tsv` | 28 |
-| `file.tsv` | 129 | `close.tsv` | 23 |
+| `file.tsv` | 140 | `reach.tsv` | 31 |
+| `datetime.tsv` | 138 | `root-addresses.tsv` | 31 |
+| `semver.tsv` | 138 | `var.tsv` | 31 |
+| `time.tsv` | 135 | `def-gaps.tsv` | 28 |
+| `at.tsv` | 132 | `diff.tsv` | 28 |
+| `cmp.tsv` | 131 | `site.tsv` | 28 |
+| `def-subsume-rows.tsv` | 131 | `close.tsv` | 23 |
 | `meta.tsv` | 129 | `engine-parity.tsv` | 23 |
 | `cue.tsv` | 123 | `ident.tsv` | 23 |
 | `date.tsv` | 122 | `constraint-alias.tsv` | 21 |

@@ -10,7 +10,7 @@ import * as Path from 'node:path'
 import { Aontu, canonHash } from '../dist/aontu'
 import {
   modCacheDirFor, validateModulePath, parseModuleRef, moduleDir,
-  cacheStoreDir,
+  cacheStoreDir, extName,
 } from '../dist/mod'
 
 import { srcPath } from './srcpath'
@@ -61,6 +61,20 @@ describe('mod', () => {
     Assert.equal(
       validateModulePath('corp.example/nul'),
       'an element is a reserved device name')
+  })
+
+
+  // Twin: go/mod_test.go TestExtNameIsASCII.
+  test('an-extension-name-is-ascii', () => {
+    for (const [raw, ext] of [
+      ['md', 'md'], ['.MD', 'md'], ['\v\f\t .Png \r\n', 'png'], ['mp4', 'mp4'],
+      ['', undefined], ['.', undefined], ['..md', undefined], ['tar.gz', undefined],
+      ['a b', undefined], ['md\uFEFF', undefined], ['md\u0085', undefined],
+      ['b\u0130n', undefined], ['\u00A0md\u00A0', undefined], ['\u212Amd', undefined],
+      ['x' + ' '.repeat(1 << 20) + 'x', undefined],
+    ]) {
+      Assert.equal(extName(raw as string), ext, JSON.stringify(raw))
+    }
   })
 
 
@@ -120,6 +134,18 @@ describe('mod', () => {
       (err: any) => 'include_extension' === err.errs()[0].why)
     const local = new Aontu({ trust: { unpinned: true } } as any)
     Assert.deepEqual(local.generate(src), { x: { logo: 'eA==' } })
+  })
+
+
+  // Twin: go/mod_test.go TestAVendoredPackagesExtensionsAreASCII.
+  // corp.example/kelvin names U+212A, M and D, so its own include of
+  // notes.kmd is refused, and nothing can pin it: local mode reads it.
+  test('a-vendored-packages-extensions-are-ascii', () => {
+    const main = Path.join(__dirname, '..', '..', 'test', 'spec', 'files', 'modextname', 'main.aontu')
+    const local = new Aontu({ trust: { unpinned: true } } as any)
+    Assert.throws(() => local.generate('x: @"' + srcPath(main) + '"'),
+      (err: any) => 'package_ext' === err.errs()[0].why &&
+        err.message.includes('package extensions: pkg.text_ext (not a list of extensions)'))
   })
 
 

@@ -113,9 +113,12 @@ export const META_DIR = 'aontu_meta'
 export const VENDOR_DIR = 'vendor'
 
 
+// ASCII alone, where trim() and toLowerCase() read Unicode.
+const EXT_AS_WRITTEN = /^[ \t\n\r\f\v]*\.?([A-Za-z0-9]+)[ \t\n\r\f\v]*$/
+
 export function extName(raw: string): string | undefined {
-  const ext = raw.trim().replace(/^\./, '').toLowerCase()
-  return /^[a-z0-9]+$/.test(ext) ? ext : undefined
+  const m = EXT_AS_WRITTEN.exec(raw)
+  return null == m ? undefined : m[1].toLowerCase()
 }
 
 

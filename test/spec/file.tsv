@@ -240,6 +240,24 @@ load-pkg-bytes-not-its-include	err	x:@"__FIXTURES__/pkgbytes/hello.bin"	extensio
 load-pkg-ext-both	errc	x:@"__FIXTURES__/pkgbothext/main.aontu"	package_ext
 load-pkg-ext-both-message	err	x:@"__FIXTURES__/pkgbothext/main.aontu"	package extensions: pkg.bytes_ext (md is in pkg.text_ext too)
 load-pkg-ext-both-table	gens	x:@"__FIXTURES__/pkgbothext/data.aontu"	{"x":{"conf":{"a":1}}}
+# AN EXTENSION NAME IS ASCII (ruling 147): ASCII whitespace around it is
+# trimmed, one leading dot dropped and ASCII letters lowercased, and
+# anything else refuses the list. Each package names md, bin or kmd
+# with a character a Unicode trim or lowercase would read away: U+FEFF
+# or U+0085 after it, U+0130 in it, U+00A0 around it, U+212A for its k.
+load-pkg-ext-feff	errc	x:@"__FIXTURES__/pkgextname/feff/main.aontu"	package_ext
+load-pkg-ext-feff-message	err	x:@"__FIXTURES__/pkgextname/feff/main.aontu"	package extensions: pkg.text_ext (not a list of extensions)
+load-pkg-ext-nel	errc	x:@"__FIXTURES__/pkgextname/nel/main.aontu"	package_ext
+load-pkg-ext-nel-message	err	x:@"__FIXTURES__/pkgextname/nel/main.aontu"	package extensions: pkg.text_ext (not a list of extensions)
+load-pkg-ext-idot	errc	x:@"__FIXTURES__/pkgextname/idot/main.aontu"	package_ext
+load-pkg-ext-idot-message	err	x:@"__FIXTURES__/pkgextname/idot/main.aontu"	package extensions: pkg.bytes_ext (not a list of extensions)
+load-pkg-ext-nbsp	errc	x:@"__FIXTURES__/pkgextname/nbsp/main.aontu"	package_ext
+load-pkg-ext-nbsp-message	err	x:@"__FIXTURES__/pkgextname/nbsp/main.aontu"	package extensions: pkg.text_ext (not a list of extensions)
+load-pkg-ext-kelvin	errc	x:@"__FIXTURES__/pkgextname/kelvin/main.aontu"	package_ext
+load-pkg-ext-kelvin-message	err	x:@"__FIXTURES__/pkgextname/kelvin/main.aontu"	package extensions: pkg.text_ext (not a list of extensions)
+# Vertical tab, form feed, tab, space, carriage return and newline are
+# trimmed around ".MD", and it reads as md.
+load-pkg-ext-ascii-space	gens	x:@"__FIXTURES__/pkgextname/ascii/main.aontu"	{"x":{"notes":"# Notes\\n"}}
 # A refusal must not vanish where a bare-member include merges into the
 # enclosing map and a nil contributes no keys -- the shape that made a
 # missing include produce a clean, plausible, INCOMPLETE document

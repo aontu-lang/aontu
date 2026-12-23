@@ -8064,12 +8064,13 @@ holds, and `upper(@"./notes.txt")` uppercases the file.
 **Other extensions need an allowance.** `--text-ext md,sql` reads those
 as text too, for a project that keeps its prose in `.md` or its queries
 in `.sql`. Every verb but `help`, `explain`, `init`, `lsp` and `mcp`
-takes it, and the dots are optional
-(`--text-ext .md`). Two limits: an extension the table already names
-keeps its meaning, so `--text-ext toml` does not re-read TOML as a
-string; and `.js` stays refused however the flag is spelled. A package
-names the extensions its own includes read as text in its `pkg.aontu`
-instead, as [Bytes: `--bytes-ext`](#bytes---bytes-ext) shows.
+takes it. An extension is ASCII letters and digits, and its dot is
+optional (`--text-ext .md`). Two limits: an extension the table
+already names keeps its meaning, so `--text-ext toml` does not re-read
+TOML as a string; and `.js` stays refused however the flag is spelled.
+A package names the extensions its own includes read as text in its
+`pkg.aontu` instead, as [Bytes: `--bytes-ext`](#bytes---bytes-ext)
+shows.
 
 A config file in any of those formats reads the same way. Write
 `server.toml`:
@@ -8266,9 +8267,10 @@ its six bytes, the bounds order it, and an empty file is `bytes("")`.
 No bound limits the file, as none limits a text include. Its canonical
 text, a `bytes()` call, reads back whatever the file's size.
 Every verb that takes `--text-ext` takes `--bytes-ext`, with the same
-limits: the dots are optional, an extension the table names keeps its
-meaning, and `.js` stays refused. An include reads a file one way, so
-an extension named by both flags is a usage error.
+limits: an extension is ASCII letters and digits, its dot is optional,
+an extension the table names keeps its meaning, and `.js` stays
+refused. An include reads a file one way, so an extension named by
+both flags is a usage error.
 
 **A package names its own.** A package lists the extensions its own
 includes read as text, `text_ext`, and as bytes, `bytes_ext`, with the

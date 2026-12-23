@@ -893,6 +893,7 @@ export async function acquire(ctx: AcquireCtx, pkg: string, asked: string | unde
   const mod = manifest.modules[0]
   const reads = packageReads(manifest)
   if (self.path !== pkg || self.version !== version || self.main !== mod.main ||
+    undefined !== self.reads.refused ||
     reads.text.join() !== self.reads.text.join() || reads.bytes.join() !== self.reads.bytes.join()) {
     rmSync(tmp, { recursive: true, force: true })
     refuse('manifest_invalid', 'the package file inside ' + pkg + ' ' + version +

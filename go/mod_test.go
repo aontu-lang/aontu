@@ -128,6 +128,20 @@ func TestAPackageListFromAnUnpinnedImportNeedsLocalMode(t *testing.T) {
 	}
 }
 
+// Twin: ts/test/mod.test.ts a-vendored-packages-extensions-are-ascii.
+// corp.example/kelvin names U+212A, M and D, so its own include of
+// notes.kmd is refused, and nothing can pin it: local mode reads it.
+func TestAVendoredPackagesExtensionsAreASCII(t *testing.T) {
+	main, _ := filepath.Abs(filepath.Join("..", "test", "spec", "files", "modextname", "main.aontu"))
+	local := New()
+	local.Trust = &TrustOptions{Unpinned: true}
+	_, err := modGen(t, local, main)
+	if ae, isAontu := err.(*AontuError); !isAontu || "package_ext" != ae.Code ||
+		!strings.Contains(ae.Msg, "package extensions: pkg.text_ext (not a list of extensions)") {
+		t.Fatalf("want package_ext, got %v", err)
+	}
+}
+
 func TestModCacheIsContentAddressed(t *testing.T) {
 	_, main, _, cache := modWorld(t, "cache")
 	a := New()
@@ -386,6 +400,21 @@ func TestModAliasResolvesFromTheCacheByThePackageItNames(t *testing.T) {
 	if _, err := modGen(t, a, main); nil == err ||
 		!strings.Contains(err.Error(), "alias not declared") {
 		t.Fatalf("no dep block: %v", err)
+	}
+}
+
+// Twin: ts/test/mod.test.ts an-extension-name-is-ascii.
+func TestExtNameIsASCII(t *testing.T) {
+	for raw, ext := range map[string]string{
+		"md": "md", ".MD": "md", "\v\f\t .Png \r\n": "png", "mp4": "mp4",
+		"": "", ".": "", "..md": "", "tar.gz": "",
+		"a b": "", "md\uFEFF": "", "md\u0085": "",
+		"b\u0130n": "", "\u00A0md\u00A0": "", "\u212Amd": "",
+		"x" + strings.Repeat(" ", 1<<20) + "x": "",
+	} {
+		if got := ExtName(raw); ext != got {
+			t.Fatalf("%q reads as %q, want %q", raw, got, ext)
+		}
 	}
 }
 

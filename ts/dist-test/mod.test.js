@@ -70,6 +70,18 @@ function world(store) {
         Assert.equal((0, mod_1.validateModulePath)('corp.example/../x'), 'an element begins or ends with "."');
         Assert.equal((0, mod_1.validateModulePath)('corp.example/nul'), 'an element is a reserved device name');
     });
+    // Twin: go/mod_test.go TestExtNameIsASCII.
+    (0, node_test_1.test)('an-extension-name-is-ascii', () => {
+        for (const [raw, ext] of [
+            ['md', 'md'], ['.MD', 'md'], ['\v\f\t .Png \r\n', 'png'], ['mp4', 'mp4'],
+            ['', undefined], ['.', undefined], ['..md', undefined], ['tar.gz', undefined],
+            ['a b', undefined], ['md\uFEFF', undefined], ['md\u0085', undefined],
+            ['b\u0130n', undefined], ['\u00A0md\u00A0', undefined], ['\u212Amd', undefined],
+            ['x' + ' '.repeat(1 << 20) + 'x', undefined],
+        ]) {
+            Assert.equal((0, mod_1.extName)(raw), ext, JSON.stringify(raw));
+        }
+    });
     (0, node_test_1.test)('a-reference-self-describes', () => {
         // A package path, pinned or not; an alias; and nothing else routes.
         Assert.deepEqual((0, mod_1.parseModuleRef)('corp.example/schemas/service'), { path: 'corp.example/schemas/service' });
@@ -111,6 +123,15 @@ function world(store) {
         Assert.throws(() => new aontu_1.Aontu().generate(src), (err) => 'include_extension' === err.errs()[0].why);
         const local = new aontu_1.Aontu({ trust: { unpinned: true } });
         Assert.deepEqual(local.generate(src), { x: { logo: 'eA==' } });
+    });
+    // Twin: go/mod_test.go TestAVendoredPackagesExtensionsAreASCII.
+    // corp.example/kelvin names U+212A, M and D, so its own include of
+    // notes.kmd is refused, and nothing can pin it: local mode reads it.
+    (0, node_test_1.test)('a-vendored-packages-extensions-are-ascii', () => {
+        const main = Path.join(__dirname, '..', '..', 'test', 'spec', 'files', 'modextname', 'main.aontu');
+        const local = new aontu_1.Aontu({ trust: { unpinned: true } });
+        Assert.throws(() => local.generate('x: @"' + (0, srcpath_1.srcPath)(main) + '"'), (err) => 'package_ext' === err.errs()[0].why &&
+            err.message.includes('package extensions: pkg.text_ext (not a list of extensions)'));
     });
     (0, node_test_1.test)('cache-is-content-addressed', () => {
         const w = world('cache');

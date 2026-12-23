@@ -735,6 +735,7 @@ async function acquire(ctx, pkg, asked, depth) {
     const mod = manifest.modules[0];
     const reads = (0, mod_1.packageReads)(manifest);
     if (self.path !== pkg || self.version !== version || self.main !== mod.main ||
+        undefined !== self.reads.refused ||
         reads.text.join() !== self.reads.text.join() || reads.bytes.join() !== self.reads.bytes.join()) {
         (0, node_fs_1.rmSync)(tmp, { recursive: true, force: true });
         refuse('manifest_invalid', 'the package file inside ' + pkg + ' ' + version +
