@@ -956,6 +956,17 @@ says so.
     the comparison of the lists refuses the package itself. Each
     dependency is verified in its own right, so it is harmless; the
     client text's "caches nothing" is of the refused package.
+130. **Reading a package file broke TypeScript's paths.** An import, and
+    any include written inside a package, evaluates a package file
+    during the parse, and `@tabnas/path` keeps one set of path arrays
+    for every parse, so a reference beside the import, or inside a file
+    included below the top level, was refused as `no_path`. 0.76.3 has
+    it for an import. Found gathering PR 23. Fixed in PR 22.
+131. **Only TypeScript looks for a bare include in `node_modules`.**
+    With `node_modules/dep/d.aontu` beside the document,
+    `@"dep/d.aontu"` loads there and is `multisource_not_found` in Go.
+    The reference describes TypeScript's search, and `DIVERGENCE.md`
+    has no entry. It belongs with question 1 below.
 
 ## The language server, for what follows
 
@@ -1108,7 +1119,7 @@ say, learned on this work:
 | #1236 | findings 30 to 32 by ruling 127: nine differences between the engines given one answer, the depth budget held before evaluation, an elided value framed where its value was due |
 | #1242 | ST2's definition (decisions 152 and 153), and ST4 to ST7 in both engines: the five identifiers, `bytes`, a name in quotes refused bare as `name_kind`, and the pages on the scalar types |
 | #1252 | ruling 134 in both language servers; findings 38 to 45 by ruling 139; BT3 with rulings 138 and 140; and the definition of ST4 to ST6 (decisions 154 to 156) |
-| PR 22 | rulings 141 to 143 in both engines: an elided value in a declaration, four problems Go framed outside the included file, includes of a value that is no map; and findings 61 and 62 in the definition |
+| PR 22 | rulings 141 to 143 in both engines: an elided value in a declaration, four problems Go framed outside the included file, includes of a value that is no map; findings 61 and 62 in the definition; and TypeScript's paths after a package file is read (finding 130) |
 
 Outside this repository, tabnas/expr#121 is the parser fix that IS3
 waits to release.

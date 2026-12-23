@@ -197,10 +197,8 @@ func TestArchiveAdmitsADeclaredExtensionAndNothingElse(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantFiles, wantForbidden := "[logo.png q.sql]", "[e.wasm exec.png link.png]"
-	wantBare := "[e.wasm exec.png link.png logo.png q.sql]"
 	if "windows" == runtime.GOOS {
 		wantFiles, wantForbidden = "[exec.png logo.png q.sql]", "[e.wasm link.png]"
-		wantBare = "[e.wasm link.png logo.png q.sql]"
 	}
 	a := ArchiveOf(dir, also...)
 	paths := []string{}
@@ -210,7 +208,7 @@ func TestArchiveAdmitsADeclaredExtensionAndNothingElse(t *testing.T) {
 	if fmt.Sprint(paths) != wantFiles || fmt.Sprint(a.Forbidden) != wantForbidden {
 		t.Fatalf("files %v forbidden %v", paths, a.Forbidden)
 	}
-	if got := fmt.Sprint(ArchiveOf(dir).Forbidden); wantBare != got {
+	if got := fmt.Sprint(ArchiveOf(dir).Forbidden); "[e.wasm exec.png link.png logo.png q.sql]" != got {
 		t.Fatalf("undeclared %v", got)
 	}
 }

@@ -236,6 +236,9 @@ load-pkg-bytes-not-its-include	err	x:@"__FIXTURES__/pkgbytes/hello.bin"	extensio
 load-pkg-ext-both	errc	x:@"__FIXTURES__/pkgbothext/main.aontu"	package_ext
 load-pkg-ext-both-message	err	x:@"__FIXTURES__/pkgbothext/main.aontu"	package extensions: pkg.bytes_ext (md is in pkg.text_ext too)
 load-pkg-ext-both-table	gens	x:@"__FIXTURES__/pkgbothext/data.aontu"	{"x":{"conf":{"a":1}}}
+# Reading the package's own file leaves the paths of the document that
+# includes: a reference, in the file and after it, reads from its place.
+load-pkg-paths	gens	x:@"__FIXTURES__/pkgpaths/main.aontu"	{"x":{"p":{"q":{"a":1,"b":1},"s":2,"t":2}}}
 # A refusal must not vanish where a bare-member include merges into the
 # enclosing map and a nil contributes no keys -- the shape that made a
 # missing include produce a clean, plausible, INCOMPLETE document
