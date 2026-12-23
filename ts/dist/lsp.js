@@ -751,7 +751,8 @@ function percentDecode(text) {
 function baseOf(uri, trust) {
     const path = uriToPath(uri);
     const dir = undefined === path || null != trust?.include?.mem ? undefined : (0, node_path_1.dirname)(path);
-    return undefined !== dir && (0, node_fs_1.existsSync)(dir) ? dir : undefined;
+    return undefined !== dir &&
+        true === (0, node_fs_1.statSync)(dir, { throwIfNoEntry: false })?.isDirectory() ? dir : undefined;
 }
 // The inverse of uriToPath, as pathToURI is in go/lsp/handler.go.
 function pathToUri(path) {

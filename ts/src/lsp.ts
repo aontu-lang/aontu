@@ -14,7 +14,7 @@ import { why } from './query'
 import { format } from './format'
 import { utf8Bytes } from './escape'
 import { dirname, isAbsolute, relative, sep } from 'node:path'
-import { existsSync } from 'node:fs'
+import { statSync } from 'node:fs'
 
 import { cmpCodePoint } from './keyorder'
 import {
@@ -922,7 +922,8 @@ function percentDecode(text: string): string {
 function baseOf(uri: unknown, trust?: any): string | undefined {
   const path = uriToPath(uri)
   const dir = undefined === path || null != trust?.include?.mem ? undefined : dirname(path)
-  return undefined !== dir && existsSync(dir) ? dir : undefined
+  return undefined !== dir &&
+    true === statSync(dir, { throwIfNoEntry: false })?.isDirectory() ? dir : undefined
 }
 
 

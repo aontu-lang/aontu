@@ -1,7 +1,7 @@
 /* Copyright (c) 2021-2025 Richard Rodger, MIT License */
 
 
-import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import {
   basename as pathBasename,
   dirname as pathDirname,
@@ -2840,6 +2840,34 @@ function makeModelResolver(options: any) {
     }
   }
 
+  const isFolder = (ctx: any, p: string): boolean => {
+    try {
+      return (ctx.meta.fs ?? { statSync }).statSync(p).isDirectory()
+    }
+    catch {
+      return false
+    }
+  }
+
+  // multisource stats what it is handed, and an entry not yet saved is not
+  // there, so the legs get its folder; beneath a folder that is not there,
+  // the file leg seeks the include where it names and no package is sought.
+  const legsOf = (ctx: any, popts: any, path: string, from: string):
+    { file: any, pkg: any, popts: any, ctx: any } => {
+    const msmeta = ctx.meta.multisource
+    const folder = null != msmeta.path ? pathDirname(msmeta.path) : options.base
+    if (null == folder) {
+      return { file: path, pkg: path, popts, ctx }
+    }
+    const legCtx = { ...ctx, meta: { ...ctx.meta, multisource: { ...msmeta, path: undefined } } }
+    return isFolder(ctx, folder)
+      ? { file: path, pkg: path, popts: { ...popts, path: folder }, ctx: legCtx }
+      : {
+        file: pathResolve(from, path), pkg: undefined,
+        popts: { ...popts, path: undefined }, ctx: legCtx,
+      }
+  }
+
   // The manifest and load sinks ride the parse meta (Lang.parse seeds
   // them, the multisource plugin's child-meta spread carries them to every
   // nested include), so the recorded closure covers the whole include tree.
@@ -2885,8 +2913,6 @@ function makeModelResolver(options: any) {
 
     // The entry, which has no path of its own, resolves from the base.
     const msmeta = (ctx as any)?.meta?.multisource
-    const ropts = null == msmeta?.path && null != options.base ?
-      { ...popts, path: options.base } : popts
     const from = null != msmeta?.path ? dirOf(msmeta.path) : pathResolve(options.base ?? '.')
 
     if ('string' === typeof path && path.startsWith(AONTU_SCHEME)) {
@@ -2956,7 +2982,8 @@ function makeModelResolver(options: any) {
 
     search = search.concat(res.search)
 
-    res = fileResolver(path, ropts, rule, ctx, jsonic)
+    const leg = legsOf(ctx, popts, path, from)
+    res = fileResolver(leg.file, leg.popts, rule, leg.ctx, jsonic)
     res.path = path
     if (res.found) {
       // `res.full` asserted non-null: a FOUND file resolution always
@@ -2986,14 +3013,14 @@ function makeModelResolver(options: any) {
 
     search = search.concat(res.search)
 
-    if (null != rootDir) {
+    if (null != rootDir || undefined === leg.pkg) {
       // Package resolution is not part of the root capability; the
       // miss stands as not-found with the searched paths listed.
       res.search = search
       return res
     }
 
-    res = pkgResolver(path, ropts, rule, ctx, jsonic)
+    res = pkgResolver(leg.pkg, leg.popts, rule, leg.ctx, jsonic)
     res.path = path
     if (res.found) {
       gateExtension(ctx, res, res.full as string, from)

@@ -933,6 +933,10 @@ func TestTrustLspRelativeIncludeReadsFromTheDocument(t *testing.T) {
 	if !hasCode(open(wide, "file:///nowhere/doc.aontu", text), "multisource_not_found") {
 		t.Fatal("a document with no folder read an include")
 	}
+	under := fileURI(filepath.Join(root, "in.aontu", "doc.aontu"))
+	if !hasCode(open(wide, under, "a: @\"../in.aontu\"\n"), "multisource_not_found") {
+		t.Fatal("a document beneath a file read an include")
+	}
 }
 
 func trustHovers(t *testing.T, h *Handler, text string) string {
