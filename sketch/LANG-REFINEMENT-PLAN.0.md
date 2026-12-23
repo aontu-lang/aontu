@@ -4055,6 +4055,13 @@ day in one question dialog.
     then pinned in the package system's Worker. The other choice left
     the release to the maintainer.
 
+Rulings 144, 147 and 148 are built in both engines, in one pull request
+with the coverage page's counts (findings 60 and 85) and the problems
+found bringing the package system to 0.77.0 (findings 142 to 146). The
+first half of ruling 149 is merged in the package system's repository,
+as aontu-lang/system#42; the second half, the client's text, describes
+0.77.0 and waits for the release of ruling 150.
+
 ## Where the plan meets the decision records
 
 On 2026-11-24 the owner asked that every decision record be confirmed

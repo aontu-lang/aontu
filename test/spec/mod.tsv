@@ -23,6 +23,9 @@ mod-file-is-a-document	gens	x: @"__FIXTURES__/modproj/pkg.aontu"	{"x":{"dep":{"c
 # An import leaves the paths of the document that holds it, so a
 # reference after it reads from its own place.
 mod-paths-after	gens	p: { r: @"__FIXTURES__/modproj/main.aontu", s: .t, t: 2 }	{"p":{"r":{"svc":{"name":"auth","port":8080}},"s":2,"t":2}}
+# A problem in a module's own text is framed in the module's file.
+mod-frame-of-an-open-member	err	x: @"__FIXTURES__/modproj/open.aontu"	service.aontu:1:7
+mod-frame-of-a-conflict	err	x: @"__FIXTURES__/modproj/open.aontu"\nx: svc: { name: a, port: b }	service.aontu:2:7
 # A PACKAGE READS ITS OWN FILES BY ITS OWN DECLARATION (ruling 138):
 # corp.example/blob names `png` in `pkg.bytes_ext` and `md` in
 # `pkg.text_ext`, and its consumer passes nothing. Its pin is the hash

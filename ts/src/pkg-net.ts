@@ -1950,7 +1950,7 @@ export function defaultHttp(): PkgHttp {
     get: async (url: string) => {
       const quiet = new AbortController()
       const stall = setTimeout(() => quiet.abort(), REQUEST_LIMITS.stallMs)
-      try {
+      const read = async () => {
         const r = await fetch(url, { redirect: 'manual', signal: quiet.signal })
         stall.refresh()
         return {
@@ -1958,12 +1958,9 @@ export function defaultHttp(): PkgHttp {
           body: await readBounded(r, ARCHIVE_LIMITS.bytes, () => stall.refresh()),
         }
       }
-      catch {
-        return { status: 0, body: new Uint8Array() }
-      }
-      finally {
-        clearTimeout(stall)
-      }
+      return read()
+        .catch(() => ({ status: 0, body: new Uint8Array() }))
+        .finally(() => clearTimeout(stall))
     },
     post: async (url: string, parts: PublishParts, token: string) => {
       const form = new FormData()

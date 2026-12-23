@@ -453,6 +453,33 @@ function firstCode(fn) {
         Assert.deepEqual(v.deps, [{ path: '/v/x.aontu', capability: 'mem' }]);
     });
 });
+(0, node_test_1.describe)('trust-mem', () => {
+    // Twin: TestTrustAMemKeyIsReadAsTheIncludeWritesIt in go/trust_test.go.
+    (0, node_test_1.test)('a-mem-key-is-read-as-the-include-writes-it', () => {
+        const mem = {
+            'a.aontu': 'q: @"lib/b.aontu"', './z.aontu': 'q: 4', 'a.foo': 'q: 1',
+            'lib/b.aontu': '@"c.aontu"', 'lib/c.aontu': 'c: 3', '/on/disk/f.aontu': 'q: 5',
+        };
+        for (const path of [undefined, '/on/disk/entry.aontu']) {
+            const read = (spec) => {
+                const a = new aontu_1.Aontu({ ...(path ? { path } : {}), trust: { include: { mem } } });
+                return a.generate('x: @"' + spec + '"').x.q;
+            };
+            Assert.deepEqual(read('a.aontu'), { c: 3 });
+            Assert.equal(read('./z.aontu'), 4);
+            Assert.equal(read('/on/disk/f.aontu'), 5);
+            Assert.throws(() => read('a.foo'), /extension: \.foo/);
+            Assert.throws(() => read('f.foo'), /source not found: f\.foo/);
+        }
+    });
+    // Twin: TestTrustAProblemInAMemFileIsFramedThere in go/trust_test.go.
+    (0, node_test_1.test)('a-problem-in-a-mem-file-is-framed-there', () => {
+        const a = new aontu_1.Aontu({
+            trust: { include: { mem: { '/v/x.aontu': 'k: 1\nm: number' } } },
+        });
+        Assert.throws(() => a.generate('a: @"/v/x.aontu"'), (err) => err.message.includes('/v/x.aontu:2:4\n'));
+    });
+});
 (0, node_test_1.describe)('trust-budget', () => {
     (0, node_test_1.test)('passes-budget-exhausts-loudly', () => {
         const chain = 'a1:$.a2 a2:$.a3 a3:$.a4 a4:1';

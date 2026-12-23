@@ -282,6 +282,11 @@ function lockOf(app) {
         const dropped = await run(w, http, 'sync', ['--frozen', app]);
         Assert.equal(dropped.code, 1);
         Assert.match(dropped.out, /lockfile would change: corp.example\/common: dropped/);
+        // A held package that no lock names is a change too.
+        Fs.unlinkSync(Path.join(app, 'aontu_meta', 'pkg-lock.aontu'));
+        const unlocked = await run(w, http, 'sync', ['--frozen', app]);
+        Assert.equal(unlocked.code, 1);
+        Assert.match(unlocked.out, /lockfile would change: corp.example\/service: unlocked/);
     });
     (0, node_test_1.test)('sync-replaces-a-vendor-tree-at-another-version', async () => {
         const w = world();
@@ -1536,6 +1541,9 @@ function lockOf(app) {
             Assert.equal(got.status, 200);
             Assert.equal(Buffer.from(got.body).toString(), 'xxxxxxxx');
             Assert.equal((await (0, pkg_net_1.defaultHttp)().post(mute.url + '/v1/publish', parts, 'tok')).status, 0);
+            Assert.equal((await (0, pkg_net_1.defaultHttp)().post(halt.url + '/v1/publish', parts, 'tok')).status, 0);
+            Assert.equal((await (0, pkg_net_1.defaultHttp)().get(':bad url')).status, 0);
+            Assert.equal((await (0, pkg_net_1.defaultHttp)().post(':bad url', parts, '')).status, 0);
             Assert.equal((await (0, pkg_net_1.defaultHttp)().post(moved.url + '/v1/publish', parts, 'tok')).status, 307);
             Assert.deepEqual(reached, []);
         }

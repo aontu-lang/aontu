@@ -518,6 +518,38 @@ describe('trust-manifest', () => {
 })
 
 
+describe('trust-mem', () => {
+
+  // Twin: TestTrustAMemKeyIsReadAsTheIncludeWritesIt in go/trust_test.go.
+  test('a-mem-key-is-read-as-the-include-writes-it', () => {
+    const mem = {
+      'a.aontu': 'q: @"lib/b.aontu"', './z.aontu': 'q: 4', 'a.foo': 'q: 1',
+      'lib/b.aontu': '@"c.aontu"', 'lib/c.aontu': 'c: 3', '/on/disk/f.aontu': 'q: 5',
+    }
+    for (const path of [undefined, '/on/disk/entry.aontu']) {
+      const read = (spec: string) => {
+        const a = new Aontu({ ...(path ? { path } : {}), trust: { include: { mem } } })
+        return (a.generate('x: @"' + spec + '"') as any).x.q
+      }
+      Assert.deepEqual(read('a.aontu'), { c: 3 })
+      Assert.equal(read('./z.aontu'), 4)
+      Assert.equal(read('/on/disk/f.aontu'), 5)
+      Assert.throws(() => read('a.foo'), /extension: \.foo/)
+      Assert.throws(() => read('f.foo'), /source not found: f\.foo/)
+    }
+  })
+
+  // Twin: TestTrustAProblemInAMemFileIsFramedThere in go/trust_test.go.
+  test('a-problem-in-a-mem-file-is-framed-there', () => {
+    const a = new Aontu({
+      trust: { include: { mem: { '/v/x.aontu': 'k: 1\nm: number' } } },
+    })
+    Assert.throws(() => a.generate('a: @"/v/x.aontu"'),
+      (err: any) => err.message.includes('/v/x.aontu:2:4\n'))
+  })
+})
+
+
 describe('trust-budget', () => {
 
   test('passes-budget-exhausts-loudly', () => {

@@ -2245,9 +2245,8 @@ function makeModelResolver(options) {
         'string' === typeof capability.root &&
         '' !== capability.root
         ? (0, node_path_1.resolve)(capability.root) : undefined;
-    let memResolver = (0, mem_1.makeMemResolver)(memCapability
-        ? { ...capability.mem }
-        : { ...(options.resolver?.mem || {}) });
+    const memFiles = { ...(memCapability ? capability.mem : options.resolver?.mem) };
+    let memResolver = (0, mem_1.makeMemResolver)(memFiles);
     let fileResolver = (0, file_1.makeFileResolver)();
     let pkgResolver = (0, pkg_1.makePkgResolver)({
         require: useRequire,
@@ -2459,6 +2458,10 @@ function makeModelResolver(options) {
         let search = [];
         let res = memResolver(path, popts, rule, ctx, jsonic);
         res.path = path;
+        // The entry's folder is no part of a key written as the include writes it.
+        if (!res.found && memCapability && null != memFiles[path]) {
+            res = { ...res, found: true, full: path, src: memFiles[path] };
+        }
         if (res.found) {
             // THE EXTENSION DECIDES HERE TOO. A virtual file set is still a
             // file set: its keys carry extensions, and the same rule has to

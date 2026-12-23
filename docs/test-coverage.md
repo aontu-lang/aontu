@@ -149,7 +149,7 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **65,988 cases across 170 files**:
+The suite holds **65,994 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
@@ -167,17 +167,17 @@ The suite holds **65,988 cases across 170 files**:
 | `annotation-gen.tsv` | 608 | `why.tsv` | 63 |
 | `def-gen.tsv` | 575 | `sort.tsv` | 62 |
 | `jsonschema-import.tsv` | 555 | `index.tsv` | 61 |
-| `cursor.tsv` | 519 | `list.tsv` | 60 |
-| `jsonschema.tsv` | 440 | `gen-each.tsv` | 59 |
-| `view.tsv` | 437 | `number-cross-product.tsv` | 59 |
-| `alias.tsv` | 397 | `error.tsv` | 58 |
+| `cursor.tsv` | 519 | `error.tsv` | 60 |
+| `jsonschema.tsv` | 440 | `list.tsv` | 60 |
+| `view.tsv` | 437 | `gen-each.tsv` | 59 |
+| `alias.tsv` | 397 | `number-cross-product.tsv` | 59 |
 | `number-tower.tsv` | 395 | `graph.tsv` | 58 |
-| `edge.tsv` | 347 | `upgrade.tsv` | 58 |
-| `pref.tsv` | 298 | `arith.tsv` | 57 |
-| `fmt.tsv` | 273 | `rest.tsv` | 57 |
-| `format.tsv` | 267 | `defaults.tsv` | 55 |
-| `constraint-product.tsv` | 256 | `keyed.tsv` | 55 |
-| `bytes.tsv` | 228 | `mod.tsv` | 55 |
+| `edge.tsv` | 347 | `mod.tsv` | 58 |
+| `pref.tsv` | 298 | `upgrade.tsv` | 58 |
+| `fmt.tsv` | 273 | `arith.tsv` | 57 |
+| `format.tsv` | 267 | `rest.tsv` | 57 |
+| `constraint-product.tsv` | 256 | `defaults.tsv` | 55 |
+| `bytes.tsv` | 228 | `keyed.tsv` | 55 |
 | `subsume.tsv` | 227 | `constraint-mulof.tsv` | 54 |
 | `func.tsv` | 224 | `constraint-must.tsv` | 54 |
 | `types.tsv` | 220 | `disjunct.tsv` | 53 |
@@ -193,9 +193,9 @@ The suite holds **65,988 cases across 170 files**:
 | `str.tsv` | 161 | `scalar.tsv` | 40 |
 | `ref.tsv` | 156 | `containerkind.tsv` | 38 |
 | `uri.tsv` | 155 | `def-custom.tsv` | 38 |
-| `ipv6.tsv` | 150 | `aontu-system.tsv` | 37 |
-| `email.tsv` | 149 | `map.tsv` | 35 |
-| `file.tsv` | 149 | `super.tsv` | 35 |
+| `file.tsv` | 150 | `aontu-system.tsv` | 37 |
+| `ipv6.tsv` | 150 | `map.tsv` | 35 |
+| `email.tsv` | 149 | `super.tsv` | 35 |
 | `gen-emit.tsv` | 145 | `template.tsv` | 34 |
 | `ipv4.tsv` | 142 | `constraint-cross.tsv` | 33 |
 | `uuid.tsv` | 142 | `reach.tsv` | 31 |
