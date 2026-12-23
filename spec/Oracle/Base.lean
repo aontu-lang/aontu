@@ -243,12 +243,16 @@ end Case
 
 open Case
 
-/-- A term's text as a cell of a row, each backslash doubled, since the
-runners expand `\n`, `\t` and `\\` in a cell before they read it. -/
-def Aontu.Val.cell (v : Val) : Option String := v.src.map fun s => s.replace "\\" "\\\\"
+/-- Text as a cell of a row, each backslash doubled, since the runners
+expand `\n`, `\t` and `\\` in a cell before they read it: a source and
+an expected value alike. -/
+def cellText (s : String) : String := s.replace "\\" "\\\\"
+
+/-- A term's text as a cell of a row (`cellText`). -/
+def Aontu.Val.cell (v : Val) : Option String := v.src.map cellText
 
 /-- Data's text as a cell of a row, as `Val.cell` writes a term's. -/
-def Aontu.Data.cell (d : Data) : Option String := d.src.map fun s => s.replace "\\" "\\\\"
+def Aontu.Data.cell (d : Data) : Option String := d.src.map cellText
 
 /-! ## The verdicts -/
 

@@ -887,6 +887,7 @@ func landNames(root Val) {
 			}
 			eachRef(body, append(cp(l.at), k), placeRootPath)
 			setPaths(body, []string{to})
+			landElisions(body, k, to)
 			if prev, seen := home.peg[to]; seen {
 				home.set(to, mergeVals(prev, body))
 			} else {
@@ -1063,7 +1064,6 @@ func stampResolved(node any, full string) {
 				d.url = full
 			}
 		}
-	//coverage:ignore-block jsonic hands back a Val or a map, never a raw
 	case []any:
 		for _, child := range n {
 			stampResolved(child, full)
@@ -1128,20 +1128,45 @@ func includeProcessors() map[string]multisource.Processor {
 		extensionKind: extensionProcessor,
 		notFoundKind:  notFoundProcessor,
 		deniedKind:    deniedProcessor,
-		textKind:      textProcessor,
-		bytesKind:     bytesProcessor,
+		textKind:      meetsHolder(textProcessor),
+		bytesKind:     meetsHolder(bytesProcessor),
 	}
 	for kind, format := range includeKinds {
 		switch format {
 		case "source":
-			procs[kind] = loading(aonProcessor)
+			procs[kind] = meetsHolder(loading(aonProcessor))
 		case "text":
-			procs[kind] = textProcessor
+			procs[kind] = meetsHolder(textProcessor)
 		default:
-			procs[kind] = loading(dataProcessor(format))
+			procs[kind] = meetsHolder(loading(dataProcessor(format)))
 		}
 	}
 	return procs
+}
+
+// A BARE INCLUDE MEETS THE MAP THAT HOLDS IT. The plugin folds only a
+// map into that map, so a value that is not one is handed over as a
+// term to meet it, as the merge in ts/src/lang.ts hands it.
+func meetsHolder(read multisource.Processor) multisource.Processor {
+	return func(res *multisource.Resolution, opts *multisource.MultiSourceOptions,
+		ctx *jsonic.Context, j *jsonic.Jsonic) {
+		read(res, opts, ctx, j)
+		if nil != res.Err || "pair" != ctx.Rule.Parent.Name {
+			return
+		}
+		var v Val
+		switch n := res.Val.(type) {
+		case Val:
+			v = n
+		case []any:
+			v = asVal(n)
+		case map[string]any:
+			v, _ = n[dataValKey].(Val)
+		}
+		if nil != v {
+			res.Val = map[string]any{importMergeKey: []Val{v}}
+		}
+	}
 }
 
 func msOptions(base string, resolver multisource.Resolver) map[string]any {

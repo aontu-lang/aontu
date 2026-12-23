@@ -48,6 +48,126 @@ default. Beside `q: 1` and `y: $.x.a`, `x: {a: match(1, $.q, 4, 1)}`
 admits `{"y": 4}`, which the definition refused. Rows: the cases in
 `test/spec/def-path.tsv` from `wc0` on.
 
+### Includes of a value that is no map, and lists without brackets, answer alike
+
+By ruling 143 of the language refinement plan, in both ports. A list
+without brackets in an included file, such as `foo = 1` loaded by
+`v: @"./f.aontu"`, crashed TypeScript with
+`Cannot read properties of undefined`, and loads as the list under its
+key in both: `foo = 1` there is refused as `bare_punct` at `$.v.1`, as
+Go refused it. An include without a key meets the map that holds it, so
+one whose value is no map is refused as `map` in both: a file holding a
+scalar or a list, a text include and a bytes include. Go dropped such a
+value and generated the map without it, as TypeScript dropped a list
+written without brackets, and Go refused a data file holding a scalar
+but printed `nil` for it under `-c`, with exit 0. Go also dropped a
+conjunct of maps loaded that way, which both now fold in. A list without
+brackets keeps its spread in TypeScript, as in Go, at the top of a
+document or in parentheses, whatever its first element: `1, &: string`
+generated `[1]` and is refused as `no_scalar_unify` at `$.0`, `1, &:`
+generated `[1]` and is refused as `elided_value`, and `1, 2, &: number`
+canonicalises to `[&:number,1,2]`, where TypeScript wrote `[1,2]`.
+TypeScript paths each element of such a list at its own index, as Go
+does: `foo = 1` is refused at `$.1`, where TypeScript said `$.0`,
+`1, {a: 1, b: .a}` generates `[1,{"a":1,"b":1}]`, where TypeScript
+refused it as `no_path`, and `{a: 1}, {b: .a}` is refused as `no_path`
+at `$.1.b`, where TypeScript read `.a` from the element before. An
+elided element after an expression, as in `1 & number,,2`, is refused as
+`elided_value`, where TypeScript generated `null`. Go gives a list
+without brackets that opens with an expression no position, as it gives
+one that opens with a value, where it framed the list at the first
+character of the entry. Rows: `load-root-scalar*`,
+`load-root-aontu-list*`, `load-root-json-scalar`,
+`load-root-text-in-a-file`, `load-root-conjunct`, `load-aontu-bare-*`,
+`load-ext-txt-member` and `load-pkg-bytes-member*` of
+`test/spec/file.tsv`, and `list-bare-*` of `test/spec/list.tsv`.
+
+### Reading a package file leaves the paths of the document that includes
+
+TypeScript only. An import, and any include written inside a package,
+evaluates a package file while the document that holds it is still being
+read, and that evaluation wrote over the paths of the document.
+`p: {r: @"corp.example/lib", s: .t, t: 2}` was refused as `no_path` at
+`$.port.s`, or at whatever path the package file ended on, as was a
+reference inside a file included below the top level. Each value now
+keeps its own path, so both answer as Go did. Rows: `mod-paths-after`,
+`load-pkg-paths`.
+
+### An elided value in a declaration is refused, and a prefix keeps its key
+
+By ruling 141 of the language refinement plan, in both ports. An elided
+value written in an alias declaration is refused there, whether or not
+anything uses the name: `%t =`, `%t = {a:}`, `%t = [,]` and `%t = {&:}`
+generated `{}` in both. Each is now `elided_value` at the declaration's
+path, or below it where a map or list holds the elided value, so
+`%t = {a:}` is refused at `$.%t.a`, framed where the value was due, and
+in the file that wrote it when a loaded file declares the name, whether
+the file loads at the root, under a key, in a template or through a
+destructuring import. A used one is refused at the declaration, where
+`%t =, y: %t` was refused at `$.y`, and a declaration is not refused for
+an elided value written in another: `%t = %u, %u =` is refused at `$.%u`
+alone. So `"%t": 1, %t =` and `%t =, "%t": 1`, which the entry below
+keeps at `{"%t":1}`, are refused. A declaration after a key's colon is
+read as one in a list element is, and its value keeps the key's path.
+`a: %t =` was `path_cycle` at `$.%t`, framed at the name, in both; it is
+`elided_value` at `$.a`, framed where its value was due, used or not,
+where a use made Go refuse it at `$.a` framed at the name and left
+TypeScript at `path_cycle`. A refusal inside such a value is framed at
+the value: `a: %t = $.zz` frames its `no_path` at the `$.zz`, where
+TypeScript framed the name. `vet` reports a schema's elided values as
+evaluation refuses them: `a: %t =` at `$.a`, where TypeScript reported
+`path_cycle` and Go `parse_unknown`, both at `$.%t`, and `a: [%t =]` at
+`$.a.0`, where both reported `$.%t`. Rows: `alias-declaration-elided*`,
+`alias-declaration-names-elided-key`, `alias-value-position-elided*`,
+`alias-value-position-path-frame`, `alias-value-position-relative*`,
+`alias-vet-elided-*` and `alias-quoted-key-*-elided-declaration-frame`
+of `test/spec/alias.tsv`, with three loaded documents in
+`test/spec/files`. Two stored rows move from `{"%t":1}` to
+`elided_value`: `alias-quoted-key-beside-elided-declaration` and
+`alias-quoted-key-after-elided-declaration`.
+
+### Go frames four more problems in an included file in that file
+
+By ruling 142 of the language refinement plan, in Go. Go's engine
+reported an unknown variable that starts a path, such as `$ba.r`, an
+unbound hole, an alias declared below the top level and an argument of
+`export` without the file that writes them, so Go's CLI framed each in
+the including document at its offset in the included file, `vet` sited
+it in the schema at that offset, and the Go language server read that
+place as a place in the document. Each now carries its file, as in
+TypeScript: the stamp a loaded file's values take reaches a variable in
+a path, a constraint's arguments as written and a refused call's
+arguments (`stampURL` and `unwalked` in `go/walk.go`), an alias refusal
+takes the map's url and source text with its offset
+(`aliasDeclarationsAreRooted` and `templateDeclares` in `go/mapval.go`),
+and an `export` declaration records its file for the refusal it may
+become (`exportDecl` in `go/lang.go`). Both CLIs and `vet` frame the
+four in the included file, and both servers place them at the include,
+the place in the file first in the message, so `docs/lsp.md` no longer
+lists a limit of the Go server's own. Go's `vet` site for an alias
+declared below the top level reads the map's `{`, as TypeScript's does,
+where it read no text, in the entry document too. Rows:
+`edge-var-starts-path-frame-loaded` and
+`edge-var-starts-path-frame-loaded-value` of `test/spec/edge.tsv`,
+`place-contains-move-hole-frame-loaded`,
+`place-contains-move-hole-frame-loaded-value` and
+`place-refused-name-hole-frame-loaded` of `test/spec/place.tsv`,
+`alias-nested-declaration-frame-loaded`,
+`alias-nested-declaration-frame-loaded-value`,
+`alias-template-declaration-frame-loaded`,
+`alias-export-refused-frame-loaded` and
+`alias-export-refused-frame-loaded-value` of `test/spec/alias.tsv`, and
+`vet-schema-unknown-var-in-a-loaded-document`,
+`vet-schema-unbound-hole-in-a-loaded-document`,
+`vet-schema-nested-alias-in-a-loaded-document`,
+`vet-schema-template-alias-in-a-loaded-document` and
+`vet-schema-export-arg-in-a-loaded-document` of `test/spec/vet.tsv`. The
+twin tests `refusal-in-an-include-stands-at-the-include` in
+`ts/test/lsp.test.ts` and
+`TestDiagnosticsRefusalInAnIncludeStandsAtTheInclude` in
+`go/lsp/lsp_test.go` hold the four at the include in both servers. No
+stored row moves.
+
 ### Elided keys, element declarations and error frames answer alike
 
 By ruling 139 of the language refinement plan, in both ports. A key

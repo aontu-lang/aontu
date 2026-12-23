@@ -36,6 +36,7 @@ class NilVal extends Val_1.Val {
         // The hint reads the details, so a clone that dropped them left
         // `{name}` in the message. A struct copy carries them in Go.
         out.details = this.details;
+        out.declaredAt = this.declaredAt;
         return out;
     }
     get canon() {

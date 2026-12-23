@@ -262,6 +262,35 @@ def customVetCases : List (Decls × Val × Data) :=
     ([], v (.meet (.meet (str "a") (cu (m [("id", .hole)]))) (cu (m [("kind", str "ref")]))), dm []),
     ([], v (.meet (str "a") (c .gen [m [("case", str "upper"), ("custom", m [("id", .hole)])]])), dv (js "a"))]
 
+/-- A value of each scalar type, its text the canonical one. -/
+def typedOptionVals : List (ScalarType × String) :=
+  [(.semver, "1.0.0-rc.1"), (.date, "2024-02-29"), (.time, "23:30:00Z"), (.datetime, "2024-02-29T23:30:00Z"),
+    (.duration, "P1Y2M3DT4H5M6S"), (.uuid, "123e4567-e89b-12d3-a456-426614174000"),
+    (.uri, "https://example.com/a/c"), (.ipv4, "192.0.2.1"), (.ipv6, "2001:db8::1"),
+    (.email, "joe.q@example.com"), (.bytes, "aGVsbG8=")]
+
+example : typedOptionVals.map (·.1) = ScalarType.all := rfl
+
+/-- A scalar type's value takes no option of a string's (decision 138
+of the design note's §7): each value of `typedOptionVals` met with
+`case` and `empty` at each value the bundled model `aontu:gen` lists
+for a string, and with `custom`, which every type takes, each against
+the value itself. -/
+def typedOptionCases : List (Decls × Val × Data) :=
+  let opts : List (String × String) :=
+    [("case", "verbatim"), ("case", "upper"), ("case", "lower"), ("empty", "keep"), ("empty", "omit"),
+      ("custom", "none")]
+  typedOptionVals.flatMap fun (t, s) => opts.map fun (k, o) =>
+    ([], m [("v", .meet (.lit (.typed t s)) (c .gen [m [(k, str o)]]))], dm [("v", .typed t s)])
+
+set_option maxRecDepth 16384 in
+theorem typedOptionCases_checkable : ∀ c ∈ typedOptionCases,
+    (∀ d, d ∈ c.1 → d.2.CheckableA) ∧ c.2.1.CheckableA := by decide
+
+theorem typed_option_verdict_exact : ∀ c ∈ typedOptionCases, ∀ (m : Mode) (v : Verdict),
+    vetG m c.1 c.2.1 c.2.2 = v ↔ VetG m c.1 c.2.1 c.2.2 v :=
+  fun c hc _ v => vetG_iff (typedOptionCases_checkable c hc).1 (typedOptionCases_checkable c hc).2 v
+
 /-- The output annotation's rows, a function of their own so that the
 late rows' block stays within what the C compiler nests. -/
 def pathRowsAnnotation : IO Unit := do
@@ -283,3 +312,8 @@ def pathRowsAnnotation : IO Unit := do
   IO.println "# (spec/Aontu/Quote.lean): `vet` reads no expression, and two records meet only"
   IO.println "# where their expressions are one."
   pathRows "anc" customVetCases (verdict := fun m ds S j => vetG m ds S.readCustom j)
+  IO.println "# A scalar type's value takes no option of a string's (decision 138), in rows"
+  IO.println "# ant0 on: a value of each type met with `case` and `empty` at each value a"
+  IO.println "# string takes is the schema's error, and met with `custom`, which every type"
+  IO.println "# takes, admits the value."
+  pathRows "ant" typedOptionCases (verdict := vetG)

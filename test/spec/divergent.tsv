@@ -551,24 +551,6 @@
 #
 # ---------------------------------------------------------------------
 #
-# OPEN -- the PATH a bare-punctuation refusal names in a top-level list:
-#   TypeScript the first element, Go the punctuation itself.
-#   issue: #333; found 2026-09-19 in the same audit. NOT an
-#   alias divergence -- it is recorded here because alias.tsv is where
-#   it was found, `=` being the alias declaration operator.
-#
-#   Divergent input:  `foo = 1`, and `"%a" = 1`
-#   TypeScript: bare_punct at $.0
-#   Go:         bare_punct at $.1
-#
-#   `foo ~ 1` diverges identically, which is what says it is the
-#   refusal's path and not the operator. Not simply fixed: which
-#   element of a top-level list a parse refusal belongs to is a
-#   question about every bare_punct row, and op-chars.tsv asserts the
-#   code rather than the path throughout.
-#
-# ---------------------------------------------------------------------
-#
 # OPEN -- the SITE of a refused operand that the 2020-12 meta-schema's
 #   vocabularies met to make: each port names the ident() call of a
 #   different contributing vocabulary.
