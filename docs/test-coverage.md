@@ -149,58 +149,58 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **68,191 cases across 170 files**:
+The suite holds **69,670 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
+| `def-path.tsv` | 16,020 | `agg.tsv` | 96 |
 | `def-fragment.tsv` | 15,216 | `rel.tsv` | 92 |
-| `def-path.tsv` | 14,862 | `abnf.tsv` | 90 |
-| `def-call.tsv` | 5,964 | `constraint-nof.tsv` | 86 |
-| `def-bounds.tsv` | 4,563 | `gen-join.tsv` | 80 |
-| `def-subsume.tsv` | 4,440 | `constraint-bound.tsv` | 76 |
-| `def-trial.tsv` | 1,302 | `disjunct.tsv` | 76 |
-| `def-verdict.tsv` | 1,194 | `num.tsv` | 76 |
-| `vet.tsv` | 1,164 | `constraint-when.tsv` | 75 |
-| `def-choice.tsv` | 1,144 | `jsonschema-upgrade.tsv` | 75 |
-| `def-alias.tsv` | 1,089 | `why.tsv` | 75 |
+| `def-call.tsv` | 5,964 | `abnf.tsv` | 90 |
+| `def-bounds.tsv` | 4,563 | `constraint-nof.tsv` | 86 |
+| `def-subsume.tsv` | 4,440 | `list.tsv` | 85 |
+| `def-trial.tsv` | 1,302 | `gen-join.tsv` | 80 |
+| `def-verdict.tsv` | 1,194 | `why.tsv` | 80 |
+| `vet.tsv` | 1,173 | `constraint-bound.tsv` | 76 |
+| `def-choice.tsv` | 1,144 | `num.tsv` | 76 |
+| `def-alias.tsv` | 1,089 | `constraint-when.tsv` | 75 |
+| `def-gen.tsv` | 682 | `jsonschema-upgrade.tsv` | 75 |
 | `def-subsume-docs.tsv` | 656 | `optional.tsv` | 73 |
-| `annotation-gen.tsv` | 608 | `comprehension.tsv` | 67 |
-| `def-gen.tsv` | 596 | `constraint-contains.tsv` | 66 |
-| `jsonschema-import.tsv` | 555 | `error.tsv` | 65 |
-| `cursor.tsv` | 519 | `index.tsv` | 64 |
-| `jsonschema.tsv` | 451 | `plus.tsv` | 63 |
+| `annotation-gen.tsv` | 612 | `constraint-contains.tsv` | 72 |
+| `jsonschema-import.tsv` | 555 | `comprehension.tsv` | 67 |
+| `cursor.tsv` | 519 | `error.tsv` | 65 |
+| `jsonschema.tsv` | 451 | `index.tsv` | 65 |
+| `pref.tsv` | 437 | `plus.tsv` | 63 |
 | `view.tsv` | 437 | `sort.tsv` | 62 |
-| `pref.tsv` | 423 | `constraint-must.tsv` | 61 |
-| `ref.tsv` | 406 | `list.tsv` | 60 |
-| `alias.tsv` | 397 | `rest.tsv` | 60 |
+| `ref.tsv` | 406 | `constraint-must.tsv` | 61 |
+| `alias.tsv` | 398 | `rest.tsv` | 60 |
 | `number-tower.tsv` | 395 | `gen-each.tsv` | 59 |
 | `edge.tsv` | 347 | `number-cross-product.tsv` | 59 |
-| `recursion.tsv` | 290 | `graph.tsv` | 58 |
+| `recursion.tsv` | 345 | `graph.tsv` | 58 |
 | `fmt.tsv` | 274 | `mod.tsv` | 58 |
 | `format.tsv` | 267 | `upgrade.tsv` | 58 |
 | `func.tsv` | 260 | `arith.tsv` | 57 |
 | `constraint-product.tsv` | 256 | `defaults.tsv` | 55 |
 | `seal.tsv` | 247 | `keyed.tsv` | 55 |
 | `bytes.tsv` | 228 | `constraint-mulof.tsv` | 54 |
-| `subsume.tsv` | 227 | `range.tsv` | 52 |
+| `subsume.tsv` | 228 | `range.tsv` | 52 |
 | `types.tsv` | 220 | `gen-pack-key.tsv` | 51 |
 | `errcodes.tsv` | 218 | `views.tsv` | 51 |
 | `constraint-re.tsv` | 203 | `name-kind.tsv` | 50 |
 | `path.tsv` | 199 | `op-chars.tsv` | 49 |
 | `constraint-cross.tsv` | 198 | `outer.tsv` | 49 |
 | `maybe.tsv` | 198 | `gen-pack.tsv` | 42 |
-| `relation.tsv` | 192 | `patch.tsv` | 41 |
-| `root-paths.tsv` | 181 | `deprecate.tsv` | 40 |
+| `relation.tsv` | 192 | `map.tsv` | 41 |
+| `gen-emit.tsv` | 189 | `patch.tsv` | 41 |
+| `root-paths.tsv` | 188 | `deprecate.tsv` | 40 |
 | `duration.tsv` | 178 | `scalar.tsv` | 40 |
-| `place.tsv` | 173 | `containerkind.tsv` | 38 |
-| `gen-match.tsv` | 172 | `def-custom.tsv` | 38 |
+| `gen-match.tsv` | 178 | `containerkind.tsv` | 38 |
+| `place.tsv` | 173 | `def-custom.tsv` | 38 |
 | `budget.tsv` | 163 | `aontu-system.tsv` | 37 |
-| `str.tsv` | 161 | `map.tsv` | 35 |
-| `uri.tsv` | 155 | `super.tsv` | 35 |
+| `str.tsv` | 161 | `super.tsv` | 35 |
+| `uri.tsv` | 155 | `var.tsv` | 35 |
 | `file.tsv` | 151 | `template.tsv` | 34 |
-| `ipv6.tsv` | 150 | `var.tsv` | 33 |
-| `email.tsv` | 149 | `reach.tsv` | 31 |
-| `gen-emit.tsv` | 146 | `root-addresses.tsv` | 31 |
+| `ipv6.tsv` | 150 | `reach.tsv` | 31 |
+| `email.tsv` | 149 | `root-addresses.tsv` | 31 |
 | `ipv4.tsv` | 142 | `def-gaps.tsv` | 28 |
 | `uuid.tsv` | 142 | `diff.tsv` | 28 |
 | `datetime.tsv` | 138 | `site.tsv` | 28 |
@@ -208,23 +208,23 @@ The suite holds **68,191 cases across 170 files**:
 | `hcanon.tsv` | 137 | `engine-parity.tsv` | 23 |
 | `time.tsv` | 135 | `ident.tsv` | 23 |
 | `at.tsv` | 132 | `constraint-alias.tsv` | 21 |
-| `cmp.tsv` | 131 | `aontu-view.tsv` | 16 |
-| `def-subsume-rows.tsv` | 131 | `aontu-profile.tsv` | 14 |
+| `def-subsume-rows.tsv` | 132 | `aontu-view.tsv` | 16 |
+| `cmp.tsv` | 131 | `aontu-profile.tsv` | 14 |
 | `meta.tsv` | 129 | `conjunct.tsv` | 13 |
 | `cue.tsv` | 123 | `merge-conflict.tsv` | 13 |
 | `date.tsv` | 122 | `trace.tsv` | 12 |
 | `refer.tsv` | 122 | `trim.tsv` | 12 |
 | `number-model.tsv` | 120 | `gen-close.tsv` | 11 |
-| `version.tsv` | 113 | `incomplete.tsv` | 11 |
-| `marks.tsv` | 111 | `tlog.tsv` | 11 |
-| `query.tsv` | 110 | `gen-spread.tsv` | 9 |
-| `gen-filter.tsv` | 109 | `agentsmd.tsv` | 8 |
+| `gen-filter.tsv` | 119 | `incomplete.tsv` | 11 |
+| `marks.tsv` | 115 | `tlog.tsv` | 11 |
+| `version.tsv` | 113 | `gen-spread.tsv` | 9 |
+| `query.tsv` | 110 | `agentsmd.tsv` | 8 |
 | `constraint-length.tsv` | 108 | `container-path.tsv` | 7 |
 | `encode.tsv` | 105 | `comment.tsv` | 6 |
-| `elision.tsv` | 103 | `aontu-scheme.tsv` | 4 |
-| `defaults-order.tsv` | 100 | `include-trust.tsv` | 4 |
-| `agg.tsv` | 96 | `divergent.tsv` | 0 |
-| `gen-key.tsv` | 92 | `signature.tsv` | 0 |
+| `disjunct.tsv` | 103 | `aontu-scheme.tsv` | 4 |
+| `elision.tsv` | 103 | `include-trust.tsv` | 4 |
+| `defaults-order.tsv` | 100 | `divergent.tsv` | 0 |
+| `gen-key.tsv` | 100 | `signature.tsv` | 0 |
 
 plus the `spread*.tsv` family: **26 files, 261 cases**, one spread topic per file.
 
@@ -340,7 +340,7 @@ marker stopped working.
 
 <!-- coverage-counts:begin go -->
 
-In the Go sources `make cov-go` measures, 132 sites carry a `//coverage:ignore` marker, three of them `ignore-block` markers over a block:
+In the Go sources `make cov-go` measures, 130 sites carry a `//coverage:ignore` marker, two of them `ignore-block` markers over a block:
 
 | Site | Why it cannot be reached, as the marker says |
 |------|--------------------------|
@@ -362,7 +362,7 @@ In the Go sources `make cov-go` measures, 132 sites carry a `//coverage:ignore` 
 | `disjunct.go` × 2 | `no caller: the preference gate asks superOf`; `unite drives a rider call before a disjunction meets it, where TypeScript's pass shortcut can leave it undriven` |
 | `format.go` × 1 | `a spelling the formatter wrote that does not parse is its defect, and the syntactic check catches those first` |
 | `formatgrammar.go` × 1 | `only a refusal is raised above; anything else is a fault` |
-| `func.go` × 11 | `no resolve arm returns nil`; `resolve never returns the func itself`; `arity {2,2} is refused at parse` (× 2); `arity {1,1} is refused at parse`; `arity {2,2} is refused at parse`; `arity {1,1} is refused at parse`; `arity {1,3} is refused at parse`; `arity is refused at parse`; `the 1-arg form returns from Unify`; `arity {1,2} is refused at parse` |
+| `func.go` × 9 | `arity {2,2} is refused at parse` (× 2); `arity {1,1} is refused at parse`; `arity {2,2} is refused at parse`; `arity {1,1} is refused at parse`; `arity {1,3} is refused at parse`; `arity is refused at parse`; `the 1-arg form returns from Unify`; `arity {1,2} is refused at parse` |
 | `generate.go` × 1 | `hasNodeRef true implies a case above` |
 | `graphatom.go` × 1 | `a string-kind scalar always holds a string` |
 | `jsonschema.go` × 2 | `a bag never holds a nil child`; `every scalar kind has a JSON type` |

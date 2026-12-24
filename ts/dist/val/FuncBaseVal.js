@@ -435,6 +435,6 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
     deferResolve(_ctx, _args) {
         return false;
     }
-} /* node:coverage ignore next 10 */
+} /* node:coverage ignore next 11 */
 exports.FuncBaseVal = FuncBaseVal;
 //# sourceMappingURL=FuncBaseVal.js.map

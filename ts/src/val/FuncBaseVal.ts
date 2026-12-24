@@ -571,7 +571,7 @@ class FuncBaseVal extends FeatureVal {
   }
 
 
-} /* node:coverage ignore next 10 */
+} /* node:coverage ignore next 11 */
 
 
 export {
