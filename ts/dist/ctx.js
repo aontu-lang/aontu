@@ -77,8 +77,15 @@ class AontuContext {
     }
     holdArm(path, arm, peer, own) {
         const ctx = Object.create(this);
-        ctx._armAt = new Map(this._armAt);
-        ctx._armAt.set(path.join('\u0000'), [arm, true === peer?.isTop ? undefined : peer, true === own]);
+        if (undefined === this._callAt) {
+            ctx._armAt = new Map(this._armAt)
+                .set(path.join('\u0000'), [arm, true === peer?.isTop ? undefined : peer, true === own]);
+        }
+        return ctx;
+    }
+    holdCall(path, arm, peer) {
+        const ctx = this.holdArm(path, arm, peer, true);
+        ctx._callAt = this._callAt ?? path.join('\u0000');
         return ctx;
     }
     holdRest(path, rest) {

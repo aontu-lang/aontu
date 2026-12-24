@@ -630,7 +630,7 @@ func matchDrive(ctx *Ctx, f *FuncVal, base []string, peer Val) bool {
 		if !own || nil == peer || isTop(peer) {
 			return stagedDriveAt(ctx, f, base, at)
 		}
-		ctx.holdArm(f.path, peer, beside.lit, true, func() Val { ok = stagedDriveAt(ctx, f, base, at); return nil })
+		ctx.holdCall(f.path, peer, beside.lit, func() Val { ok = stagedDriveAt(ctx, f, base, at); return nil })
 		return ok
 	}
 	if nil == f.asks {

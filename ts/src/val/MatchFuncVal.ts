@@ -189,7 +189,7 @@ class MatchFuncVal extends FuncBaseVal {
   private drive(peer: Val, ctx: AontuContext): boolean {
     const beside = ctx._besideAt?.get(this.path.join('\u0000'))
     const at = peer.isTop ? beside?.[0] : peer
-    const held = undefined === at ? ctx : ctx.holdArm(this.path, at, beside?.[1], true)
+    const held = undefined === at ? ctx : ctx.holdCall(this.path, at, beside?.[1])
     this.asks ??= this.choice().map((arg: Val) => arg.done ? arg : arg.clone(ctx, { dup: true }))
     const scrut = this.peg[0].done ? undefined : this.peg[0].clone(ctx, { dup: true })
     let ready = this.driveStagedArgs(held, 1)
