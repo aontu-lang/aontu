@@ -951,7 +951,7 @@ class ConstraintVal extends FeatureVal {
         const own = 'must' === pend.atom && 0 === i && readsPlace(arg, this.path)
         const held = own && null != peer && !peer.isTop
         const a = held ? arg.clone(ctx, { dup: true }) : arg
-        next = own && !held ? arg : driveArg(held ? ctx.holdArm(this.path, peer, undefined, true) : ctx, a)
+        next = own && !held ? arg : driveArg(held ? ctx.holdCall(this.path, peer) : ctx, a)
       }
       settled = settled && true === next?.done && !starWaits(next) && !awaitsCall(ctx, next, this.path)
       moved = moved || next?.canon !== arg?.canon

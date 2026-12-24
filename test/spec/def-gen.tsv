@@ -601,6 +601,14 @@ ba77	gens	"v": ((*(1)) & (gen({"as": "string"}))) & (2)	{"v":"2"}
 ba78	gens	"x": (({"t": "p", "h": (integer) & (gen({"as": "string"}))}) | ({"t": "q", "h": integer})) & ({"t": "q", "h": 1})	{"x":{"h":1,"t":"q"}}
 ba79	gens	"x": match(1, 1, ((({"b": .k, "k": integer}) | ("s")) & (({"c": 1}) | ("t"))) & (({"k": 1}) | ({"k": "a"})))	{"x":{"b":1,"c":1,"k":1}}
 ba80	gens	"z": *(1) | (integer), "q.b": match($.z, 1, {"a": 1}, {"a": 2}), "q": {"b": match($.z, 1, {"c": 3}, {"c": 4})}, "x": ($."q.b") & ($.q.b)	{"q":{"b":{"c":3}},"q.b":{"a":1},"x":{"a":1,"c":3},"z":1}
+# What maps that read each other write in an arm and in a default, in rows rb0 on,
+# and what a check and a `match` at the document's root write, in rows rb4 on.
+rb0	gens	"x": (({"a": {"b"?: $.x.c, "e"?: $.x.c}, "c": {"d"?: $.x.a, "f"?: $.x.a}}) | (1)) & ({"a": {"b": {}}})	{"x":{"a":{"b":{}},"c":{}}}
+rb1	gens	"x": (*{"a": {"b"?: $.x.c, "e"?: $.x.c}, "c": {"d"?: $.x.a, "f"?: $.x.a}}) & ({"a": {"b": {}}})	{"x":{"a":{"b":{}},"c":{}}}
+rb2	gens	"x": (*{"a": {"b"?: $.x.c}, "c": {"d"?: $.x.a}} | (1)) & ({"a": {"b": {}}})	{"x":{"a":{"b":{}},"c":{}}}
+rb3	gens	"x": (*{"a": {"b"?: $.x.c}, "c": {"d"?: $.x.a}}) & ({})	{"x":{"a":{},"c":{}}}
+rb4	gens	(must({"x": $.x}, "m")) & ({"x": 1})	{"x":1}
+rb5	gens	(match({"x": $.x}, {"x": 1}, {"y": 1}, {})) & ({"x": 2})	{"x":2}
 # A filter keeps a child each of whose values its condition admits, whatever
 # ranks the meet stacks on a preferred arm (ruling 51, #963), in rows fr0 on.
 fr0	gens	"x": filter({"a": *(1) | (2), "b": (2) | *(1), "c": 1}, *(1) | (2))	{"x":{"a":1,"b":1,"c":1}}

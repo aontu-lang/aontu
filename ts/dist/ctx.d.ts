@@ -78,6 +78,8 @@ declare class AontuContext {
     _elided?: [Val, string[]];
     _ownroot: any;
     _armAt?: Map<string, [Val, Val | undefined, boolean]>;
+    _meetsHeld?: boolean;
+    _callAt?: string;
     _besideAt?: Map<string, [Val | undefined, Val | undefined]>;
     _starred?: boolean;
     _restAt?: Map<string, Val[]>;
@@ -115,6 +117,7 @@ declare class AontuContext {
         explain?: any[] | boolean | null;
     }): AontuContext;
     holdArm(path: string[], arm: Val, peer?: Val, own?: boolean): AontuContext;
+    holdCall(path: string[], arm: Val, peer?: Val): AontuContext;
     holdRest(path: string[], terms: Val[]): AontuContext;
     holdBeside(path: string[], data?: Val, lit?: Val): AontuContext;
     setAside(tmpl?: boolean): AontuContext;

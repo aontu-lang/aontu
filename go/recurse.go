@@ -522,7 +522,9 @@ func waysBack(v Val, target []string, root Val, links bool) *ways {
 				return false
 			}
 			seen[key] = way
-			return follow(walkPlace(root, at), way, false, false)
+			to := walkPlace(root, at)
+			out.called = out.called || nil == to
+			return follow(to, way, false, false)
 		}
 		found := func(at string) bool {
 			if was, any := out.held[at]; inside && (!any || way < was) {

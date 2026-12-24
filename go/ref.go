@@ -154,13 +154,16 @@ func heldFrom(ctx *Ctx, refpath []string) int {
 	return 0
 }
 
-// Met with what they have; one a later meet could still narrow waits (nil).
+// Met with what they have; one a later meet could still narrow waits (nil). A path read while they meet
+// takes only what is done there, as it can lead back here.
 func heldMet(ctx *Ctx, mine Val, held heldArm, refpath []string, at int) Val {
-	met, waits := mine, !ctx.settle
+	met, waits, within := mine, !ctx.settle, ctx.meetsHeld
+	ctx.meetsHeld = true
+	defer func() { ctx.meetsHeld = within }()
 	for _, r := range besideArm(ctx, held, refpath, at) {
 		theirs := r.below()
 		waits = waits || nil == theirs && r.lends() || nil != theirs && DONE != theirs.Dc()
-		if _, scalar := met.(*ScalarVal); nil != theirs && !scalar && DONE == met.Dc() {
+		if _, scalar := met.(*ScalarVal); nil != theirs && !scalar && DONE == met.Dc() && (DONE == theirs.Dc() || !within) {
 			if m := trialUnify(ctx, clonePath(met, met.vpath()), freshPeer(theirs)); nil != m {
 				met = m
 			}
@@ -494,7 +497,10 @@ func (rv *RefVal) Unify(peer Val, ctx *Ctx) Val {
 		if rec, ok := found.(*RecurseVal); ok && nil != rec.reask && isTop(peer) {
 			out = rec
 		} else {
+			call := ctx.callAt
+			ctx.callAt = nil
 			out = unite(ctx, found, peer)
+			ctx.callAt = call
 		}
 		if !rv.absolute && !out.Nil() {
 			if !isTop(peer) && !isConjunct(out) {
@@ -977,15 +983,23 @@ func dropMarkWrapper(v Val) Val {
 	return dropPendingMarkWrappers(v)
 }
 
-// A path a held value answers reads that value, not the place around it.
-func (rv *RefVal) heldSelf(ctx *Ctx, pegged []any) bool {
+// A path written in a call's argument reads what the call holds, not the place around it.
+func (rv *RefVal) callHolds(ctx *Ctx, pegged []any) bool {
+	if !rv.absolute || nil == ctx.callAt {
+		return false
+	}
 	parts := make([]string, 0, len(pegged))
 	for _, p := range pegged {
 		if s, ok := p.(string); ok {
 			parts = append(parts, s)
 		}
 	}
-	return rv.absolute && len(parts) == len(pegged) && 0 < heldFrom(ctx, parts)
+	at := heldFrom(ctx, parts)
+	if len(parts) != len(pegged) || at == len(parts) || !slices.Equal(ctx.callAt, parts[:at]) {
+		return false
+	}
+	_, held := armHeldAt(ctx, parts, at)
+	return held
 }
 
 // counts is how its segments count a list's elements, the first `own` being its own place's.
@@ -1032,7 +1046,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	pegged := rv.pegged()
 	stood := rv.standingPeg(ctx, pegged)
 	rooted := rv.absolute || rv.filed || 0 == len(rv.path)
-	if rooted && isPrefixPath(stood, rv.path) && !rv.heldSelf(ctx, stood) {
+	if rooted && isPrefixPath(stood, rv.path) && !rv.callHolds(ctx, stood) {
 		degenerate := 0 == len(rv.path)
 		target := make([]string, 0, len(pegged))
 		for _, p := range pegged {

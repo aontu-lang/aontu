@@ -211,7 +211,7 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 	if i := slices.IndexFunc(terms, dataBag); 0 <= i {
 		data = terms[i]
 	}
-	if slices.ContainsFunc(terms, selects) {
+	if slices.ContainsFunc(terms, chooses) {
 		if i := slices.IndexFunc(terms, func(t Val) bool { return isBag(t) && !dataBag(t) }); 0 <= i {
 			lit = terms[i]
 		}
@@ -231,7 +231,7 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 	for i, t := range terms {
 		if t.Dc() == DONE && isTop(peer) {
 			upeer[i] = t
-		} else if (nil != data || nil != lit) && (ownTerms(t) || selects(t)) {
+		} else if (nil != data || nil != lit) && (ownTerms(t) || chooses(t)) {
 			upeer[i] = ctx.holdBeside(c.path, data, lit, func() Val { return apart(terms[:i], terms[i+1:], t, peer) })
 		} else {
 			upeer[i] = apart(terms[:i], terms[i+1:], t, peer)
@@ -424,6 +424,19 @@ func ownTerms(t Val) bool {
 func selects(t Val) bool {
 	f, isFunc := t.(*FuncVal)
 	return isFunc && "match" == f.name && DONE != f.Dc()
+}
+
+// chooses: a selection, or a choice with one in an arm: each reads what stands beside it.
+func chooses(t Val) bool {
+	switch n := t.(type) {
+	case *DisjunctVal:
+		return slices.ContainsFunc(n.peg, chooses)
+	case *ConjunctVal:
+		return slices.ContainsFunc(n.peg, chooses)
+	case *PrefVal:
+		return chooses(n.peg)
+	}
+	return selects(t)
 }
 
 func closes(t Val) bool {

@@ -404,7 +404,9 @@ function waysBack(v, target, root, links = false) {
                 return false;
             }
             seen.set(key, way);
-            return follow(walkTarget(root, at), way, false, false);
+            const to = walkTarget(root, at);
+            called ||= undefined === to;
+            return follow(to, way, false, false);
         }
         const [given, from] = answers(v);
         const how = each ? Math.max(from, HELD) : from;

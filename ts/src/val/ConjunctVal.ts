@@ -103,13 +103,13 @@ class ConjunctVal extends JunctionVal {
     }
 
     const data = this.peg.find((t: any) => true === t.isData)
-    const lit = this.peg.some(selects) ? this.peg.find((t: any) => isBag(t) && true !== t.isData) : undefined
+    const lit = this.peg.some(chooses) ? this.peg.find((t: any) => isBag(t) && true !== t.isData) : undefined
     const beside = undefined === data && undefined === lit ? ctx : ctx.holdBeside(this.path, data, lit)
     // A default that settles does so with what the rest of the meet may supply in view.
     const apart = (at: AontuContext, rest: () => Val[]) => at.settle ? at.holdRest(this.path, rest()) : at
 
     for (let vI = 0; vI < this.peg.length; vI++) {
-      const octx = apart(true === (this.peg[vI] as any).own || selects(this.peg[vI]) ? beside : ctx,
+      const octx = apart(true === (this.peg[vI] as any).own || chooses(this.peg[vI]) ? beside : ctx,
         () => this.peg.filter((_: Val, i: number) => i !== vI))
       upeer[vI] = (this.peg[vI].done && peer.isTop) ? this.peg[vI] :
         unite(te ? octx.clone({ explain: ec(te, 'OWN') }) : octx, this.peg[vI], peer, 'cj-own')
@@ -315,7 +315,9 @@ const isBag = (t: any): boolean => true === t.isMap || true === t.isList
 
 const closes = (t: any): boolean => true === t.isSeal && t.closed
 
-const selects = (t: any): boolean => true === t.isMatchFunc && true !== t.done
+// A selection, or a choice with one in an arm: each reads what stands beside it.
+const chooses = (t: any): boolean => (true === t.isMatchFunc && true !== t.done) ||
+  ((true === t.isDisjunct || true === t.isConjunct) && t.peg.some(chooses)) || (true === t.isPref && chooses(t.peg))
 
 const bagOrDrives = (t: any): boolean => isBag(t) || true === t.isSeal || true === t.isTop || drives(t)
 

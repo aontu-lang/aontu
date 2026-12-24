@@ -353,15 +353,26 @@ function heldFrom(ctx: AontuContext, refpath: string[], pI: number): number {
 }
 
 
-// Met with what they have; one a later meet could still narrow waits (null).
+// A path written in a call's argument reads what the call holds, not the place around it.
+function callHolds(ctx: AontuContext, refpath: string[]): boolean {
+  const at = heldFrom(ctx, refpath, 0)
+  return ctx._callAt === refpath.slice(0, at).join('\u0000') && undefined !== heldAt(ctx, refpath, at)
+}
+
+
+// Met with what they have; one a later meet could still narrow waits (null). A path read while they meet
+// takes only what is done there, as it can lead back here.
 function heldMet(ctx: AontuContext, mine: Val, held: HeldArm, refpath: string[], at: number): Val | null {
   let met = mine
   let waits = true !== ctx.settle
+  const mctx = Object.create(ctx)
+  mctx._meetsHeld = true
   for (const beside of besideArm(ctx, held, refpath, at)) {
     const theirs = below(beside)
     waits ||= undefined === theirs ? lends(...beside) : !theirs.done
-    if (undefined !== theirs && true !== (met as any).isScalar && met.done) {
-      met = trialUnify(ctx, met.clone(ctx, { path: met.path }), freshPeer(ctx, theirs)) ?? met
+    if (undefined !== theirs && true !== (met as any).isScalar && met.done &&
+      (theirs.done || true !== ctx._meetsHeld)) {
+      met = trialUnify(mctx, met.clone(ctx, { path: met.path }), freshPeer(ctx, theirs)) ?? met
     }
   }
   return held[2] || true === (met as any).isScalar || !waits ? met : null
@@ -634,8 +645,9 @@ class RefVal extends FeatureVal {
           }
         }
         // One to be asked again is asked once a pass.
+        const rctx = undefined === ctx._callAt ? ctx : Object.assign(Object.create(ctx), { _callAt: undefined })
         out = peer.isTop && undefined !== (resolved as any).reask ? resolved :
-          unite(te ? ctx.clone({ explain: ec(te, 'RES') }) : ctx, resolved, peer, 'ref')
+          unite(te ? rctx.clone({ explain: ec(te, 'RES') }) : rctx, resolved, peer, 'ref')
         if (!this.absolute && !out.isNil) {
           const kept: any = peer.isTop || true === out.isConjunct ? out :
             out.clone(ctx, { path: out.path })
@@ -676,11 +688,10 @@ class RefVal extends FeatureVal {
 
     // Check if self.path starts with the peg of a path from a root (cycle detection).
     // Element-by-element comparison avoids string join+startsWith allocations.
-    // A path a held value answers reads that value, not the place around it.
     const spelled: any[] = undefined === this.froot ? this.peg : [...this.scope(), ...this.peg]
     const pegged: any[] = standsNow(ctx.root, spelled, this.counts(0))
     let isprefixpath = (this.absolute || undefined !== this.froot) && pegged.length <= this.path.length &&
-      !(this.absolute && 0 < heldFrom(ctx, pegged, 0))
+      !(this.absolute && undefined !== ctx._callAt && callHolds(ctx, pegged))
     if (isprefixpath) {
       for (let i = 0; i < pegged.length; i++) {
         if (pegged[i] !== this.path[i] && String(pegged[i]) !== String(this.path[i])) {
