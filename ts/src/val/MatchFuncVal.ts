@@ -188,7 +188,7 @@ class MatchFuncVal extends FuncBaseVal {
   // arm it takes (ruling 87).
   private drive(peer: Val, ctx: AontuContext): boolean {
     const beside = ctx._besideAt?.get(this.path.join('\u0000'))
-    const at = peer.isTop ? beside?.[0] : peer
+    const at = peer.isTop ? beside?.[0] ?? beside?.[1] : peer
     const held = undefined === at ? ctx : ctx.holdCall(this.path, at, beside?.[1])
     this.asks ??= this.choice().map((arg: Val) => arg.done ? arg : arg.clone(ctx, { dup: true }))
     const scrut = this.peg[0].done ? undefined : this.peg[0].clone(ctx, { dup: true })
@@ -197,9 +197,10 @@ class MatchFuncVal extends FuncBaseVal {
     const last = this.peg.length - (this.hasDefault() ? 1 : 0)
     for (let i = 1; i < last; i += 2) {
       const arg: Val = this.peg[i]
-      if (!arg.done) {
-        // A pattern that is a path reads its target where the target stands, as the scrutinee does.
-        const pctx: any = feeding(readsPlace(arg, this.path) ? held : ctx, this.path)
+      const own = readsPlace(arg, this.path)
+      // A pattern reads as the scrutinee does, and one that reads the match's own place once that has settled.
+      if (!arg.done && (!own || ctx.settle || ctx.freeze)) {
+        const pctx: any = feeding(own ? held : ctx, this.path)
         pctx.argsnap = true
         this.peg[i] = arg.unify(top(), pctx)
       }

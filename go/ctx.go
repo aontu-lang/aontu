@@ -144,6 +144,9 @@ func (c *Ctx) holdBeside(path []string, data, lit Val, fn func() Val) Val {
 	if nil == data {
 		data = saved[key].data
 	}
+	if nil == data {
+		data = saved[key].lit
+	}
 	c.besideAt = maps.Clone(saved)
 	if nil == c.besideAt {
 		c.besideAt = map[string]besideTerms{}

@@ -242,6 +242,7 @@ class AontuContext {
   holdCall(path: string[], arm: Val, peer?: Val): AontuContext {
     const ctx = this.holdArm(path, arm, peer, true)
     ctx._callAt = this._callAt ?? path.join('\u0000')
+    ; (ctx as any).cc = undefined
     return ctx
   }
 
@@ -252,12 +253,12 @@ class AontuContext {
     return ctx
   }
 
-  // What a selection reads beside itself at its place: the data its terms are held apart from, and a literal among them.
+  // What a selection reads beside itself at its place: the data or the map its meet stands beside, and a literal in it.
   holdBeside(path: string[], data?: Val, lit?: Val): AontuContext {
     const ctx = Object.create(this)
     const key = path.join('\u0000')
     const was = this._besideAt?.get(key)
-    ctx._besideAt = new Map(this._besideAt).set(key, [data ?? was?.[0], lit])
+    ctx._besideAt = new Map(this._besideAt).set(key, [data ?? was?.[0] ?? was?.[1], lit])
     return ctx
   }
 

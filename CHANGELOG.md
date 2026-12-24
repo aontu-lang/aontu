@@ -41,6 +41,17 @@ was an `error` whatever the data, as each arm read itself. It takes data
 whose `y` or `z` repeats `x` now, and refuses the rest, which 0.76.3
 takes.
 
+A `match` whose pattern reads the `match`'s own place waits for the data
+there. On `main` the pattern took what the schema has, every integer. So
+does a `match` in an arm of a disjunction, which now reads what stands
+beside the disjunction too. 0.76.3 answers all three `incomplete`:
+
+| Schema | Data | Before | Now |
+|---|---|---|---|
+| `v: {x: integer} & match(1, $.v.x, {r: 1}, {r: 2})` | `{"v": {"x": 2, "r": 2}}` | `invalid` | `valid` |
+| the same | `{"v": {"x": 2, "r": 1}}` | `valid` | `invalid` |
+| `v: {x: integer} & (match($.v.x, 1, {r: 1}, {r: 2}) \| {z: 1})` | the same | `incomplete` | `valid` |
+
 The definition doesn't change. Rows: `rb0` on in
 `test/spec/def-path.tsv` and in `test/spec/def-gen.tsv`.
 

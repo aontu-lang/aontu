@@ -138,6 +138,32 @@ def readsBackInArgumentsCases : List (Decls × Val × Data) :=
     ([], pattern, v (dm [("x", j 1)])), ([], pattern, v (dm [("x", j 2)])),
     ([], pattern, v (dm [("x", j 1), ("r", j 1)])), ([], pattern, v (dm [("x", j 1), ("r", j 2)]))]
 
+/-- A pattern that reads its `match`'s own place, and a `match` in an arm of a
+choice, wait for the data that stand there: over `{x: integer}` the pattern
+`$.v.x` is the number the data give, not every integer. -/
+def readsBackInPatternsCases : List (Decls × Val × Data) :=
+  let v (x r : Data) : Data := dm [("v", dm [("x", x), ("r", r)])]
+  let vx : Val := p ["v", "x"]
+  let r (n : Val) : Val := m [("r", n)]
+  let z : Val := m [("z", int 1)]
+  let kx : Val := m [("x", .integer)]
+  let doc (t : Val) : Val := m [("v", t)]
+  let sel (s pat : Val) : Val := .select s [(pat, r (int 1))] (some (r (int 2)))
+  let one (pat : Val) : Val := doc (.meet kx (sel (int 1) pat))
+  let on (x : Val) : Val := doc (.meet x (sel (int 1) vx))
+  let arm (s pat : Val) : Val := doc (.or [(0, .meet kx (sel s pat)), (0, z)])
+  let bare (s pat : Val) : Val := doc (.meet kx (.or [(0, sel s pat), (0, z)]))
+  let lone (s pat : Val) : Val := doc (.pref 1 (.meet kx (sel s pat)))
+  let met (s pat : Val) : Val := doc (.meet (.or [(0, .meet kx (sel s pat)), (0, z)]) (m []))
+  let either : Val := .or [(0, vx), (0, int 9)]
+  let two (d : Val) : List (Decls × Val × Data) := [([], d, v (j 2) (j 2)), ([], d, v (j 2) (j 1))]
+  two (one vx) ++ two (one either) ++ two (one (c .plus [vx, int 0])) ++ [([], one (c .copy [vx]), v (j 2) (j 2)),
+    ([], doc (.meet kx (sel (m [("p", int 1)]) (m [("p", vx)]))), v (j 2) (j 2)),
+    ([], on (.map [("x", true, .integer)] none false), v (j 2) (j 2)), ([], on (m [("x", .any)]), v (j 2) (j 2)),
+    ([], on (m [("x", .or [(0, int 1), (0, int 2)])]), v (j 2) (j 2))] ++
+    two (arm (int 1) vx) ++ two (arm (int 1) either) ++ two (arm vx (int 1)) ++ two (bare (int 1) vx) ++
+    two (bare vx (int 1)) ++ two (lone (int 1) vx) ++ two (met (int 1) either) ++ two (met vx (int 1))
+
 /-- What such maps, checks and selections write. -/
 def readsBackGenCases : List (Decls × Val) :=
   let x (v w : Val) : Decls × Val := ([], m [("x", .meet v w)])
@@ -158,8 +184,9 @@ def readsBackRows : IO Unit := do
   IO.println "# the call's place, in rows rb105 on, at the document's root too, in rows rb132 on."
   IO.println "# An operand and a generator's template read back as a member does, in rows rb171 on,"
   IO.println "# and an arm, a check or a `match` in a call's argument as that argument does, in rows rb195 on."
+  IO.println "# A pattern that reads its `match`'s own place waits for the data there, in an arm too, in rows rb249 on."
   pathRows "rb" (readsBackInArmsCases ++ readsBackBesideCases ++ readsBackInCallsCases ++ readsBackAtRootCases ++
-    readsBackInOperandsCases ++ readsBackInArgumentsCases)
+    readsBackInOperandsCases ++ readsBackInArgumentsCases ++ readsBackInPatternsCases)
 
 def readsBackGenRows : IO Unit := do
   IO.println "# What maps that read each other write in an arm and in a default, in rows rb0 on,"

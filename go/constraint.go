@@ -2249,6 +2249,8 @@ func readsPlace(v Val, place []string) bool {
 		kids = t.peg
 	case *FuncVal:
 		kids = t.peg
+	case *PlusOpVal:
+		kids = t.peg
 	case *ConstraintVal:
 		if nil != t.pending {
 			kids = t.pending.args

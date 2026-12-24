@@ -624,7 +624,9 @@ func matchDrive(ctx *Ctx, f *FuncVal, base []string, peer Val) bool {
 	idx := stagedArgIdx(f)
 	beside := ctx.besideAt[strings.Join(f.path, "\x00")]
 	if nil == peer || isTop(peer) {
-		peer = beside.data
+		if peer = beside.data; nil == peer {
+			peer = beside.lit
+		}
 	}
 	drive := func(at []int, own bool) (ok bool) {
 		if !own || nil == peer || isTop(peer) {
@@ -645,7 +647,9 @@ func matchDrive(ctx *Ctx, f *FuncVal, base []string, peer Val) bool {
 	ready := drive(idx[:1], true)
 	open := ready && (!generates(f.peg[0]) || (!ctx.settle && defaulted(f.peg[0])))
 	for _, i := range idx[1:] {
-		ready = drive([]int{i}, readsPlace(f.peg[i], f.path)) && ready
+		// A pattern reads as the scrutinee does, and one that reads the match's own place once that has settled.
+		own := readsPlace(f.peg[i], f.path)
+		ready = (!own || ctx.settle || ctx.freeze) && drive([]int{i}, own) && ready
 	}
 	if open && !(ready && matchCertain(ctx, f, base)) {
 		if nil != scrut {
