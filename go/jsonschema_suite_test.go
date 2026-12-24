@@ -251,6 +251,7 @@ func runCorpus(t *testing.T, name string, bound int, groups []suiteGroup,
 
 // Each ledger may not grow past its bound; the register tightens them.
 func TestJSONSchemaSuite(t *testing.T) {
+	t.Parallel()
 	runCorpus(t, "jsonschema/skips.tsv", 13,
 		suiteGroups(t, filepath.Join(vectorsDir, "jsonschema", "tests", "draft2020-12"), ""),
 		suiteRemotes(t))
@@ -260,6 +261,7 @@ func TestJSONSchemaSuite(t *testing.T) {
 // directories, each the default dialect of its own run and each with its
 // own ledger.
 func TestJSONSchemaSuiteEarlierDialects(t *testing.T) {
+	t.Parallel()
 	for _, d := range []struct {
 		dir, dialect string
 		bound        int
