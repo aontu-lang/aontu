@@ -590,3 +590,60 @@ pref-over-a-pick-of-a-conflict	gens	y: *pick([{&: 1, c: true}], c) | (*1 | $.z)\
 pref-over-a-sort-of-a-conflict	gens	y: *sort([1 & 2, 3]) | (*1 | true)	{"y":1}
 pref-over-an-each-of-a-conflict	gens	y: *each([1 & 2], _) | (*1 | true)	{"y":1}
 arm-over-a-sum-of-a-conflict	gens	y: sum([1 & 2]) | 1	{"y":1}
+
+# A default that is a map, a list or a call reads the copy's data, however deep its paths stand.
+name-default-map-reads-the-copy	gens	%T = {c: string, s: *{u: upper(..c)} | any}\nx: %T & {c: "a"}	{"x":{"c":"a","s":{"u":"A"}}}
+template-default-map-reads-its-member	gens	x: {&: {c: string, s: *{u: upper(..c)} | any}, m: {c: "a"}}	{"x":{"m":{"c":"a","s":{"u":"A"}}}}
+type-default-list-reads-the-copy	gens	t: type({c: string, s: *[upper(..c)] | any})\nx: $.t & {c: "a"}	{"x":{"c":"a","s":["A"]}}
+
+# A choice in hide(), type() or open() keeps the arm a check over a kind stands in.
+type-hide-over-a-choice-with-a-check	gens	t: type({lo: integer, hi: hide(*9 | integer & min(.lo))})\nx: $.t & {lo: 3, hi: 4}	{"x":{"hi":4,"lo":3}}
+type-open-over-a-choice-with-a-check	gens	t: type({lo: integer, hi: open(*9 | integer & min(.lo))})\nx: $.t & {lo: 3, hi: 4}	{"x":{"hi":4,"lo":3}}
+
+# In a type, a default beside checks that read siblings waits for the copy, which meets them all.
+type-default-beside-two-checks	gens	T: type({lo: integer, hi: integer, p: (*5 | integer) & min(.lo) & max(.hi)})\nx: $.T & {lo: 1, hi: 9}	{"x":{"hi":9,"lo":1,"p":5}}
+type-default-beside-two-checks-below	errc	T: type({lo: integer, hi: integer, p: (*5 | integer) & min(.lo) & max(.hi)})\nx: $.T & {lo: 6, hi: 9}	mapval_required
+type-default-beside-two-checks-overridden	gens	T: type({lo: integer, hi: integer, p: (*5 | integer) & min(.lo) & max(.hi)})\nx: $.T & {lo: 6, hi: 9, p: 7}	{"x":{"hi":9,"lo":6,"p":7}}
+type-default-beside-two-checks-override-refused	errc	T: type({lo: integer, hi: integer, p: (*5 | integer) & min(.lo) & max(.hi)})\nx: $.T & {lo: 1, hi: 9, p: 10}	empty
+type-default-after-two-checks	gens	T: type({lo: integer, hi: integer, p: min(.lo) & max(.hi) & (*5 | integer)})\nx: $.T & {lo: 1, hi: 9}	{"x":{"hi":9,"lo":1,"p":5}}
+type-default-beside-three-checks	gens	T: type({lo: integer, hi: integer, p: (*5 | integer) & min(.lo) & max(.hi) & neq(.k), k: integer})\nx: $.T & {lo: 1, hi: 9, k: 2}	{"x":{"hi":9,"k":2,"lo":1,"p":5}}
+type-default-beside-a-pattern-and-a-length	gens	T: type({s: string, n: integer, p: (*"ab" | string) & re(.s) & len(.n)})\nx: $.T & {s: "a", n: 2}	{"x":{"n":2,"p":"ab","s":"a"}}
+type-default-by-a-path-beside-a-check	gens	T: type({lo: integer, hi: integer, n: *5 | integer, p: .n & integer & min(.lo)})\nx: $.T & {lo: 1, hi: 9}	{"x":{"hi":9,"lo":1,"n":5,"p":5}}
+type-choice-beside-two-checks	gens	T: type({lo: integer, hi: integer, p: (1 | 5 | 10) & min(.lo) & max(.hi)})\nx: $.T & {lo: 2, hi: 9}	{"x":{"hi":9,"lo":2,"p":5}}
+type-ranked-defaults-beside-two-checks	gens	T: type({lo: integer, hi: integer, p: (**5 | *6 | integer) & min(.lo) & max(.hi)})\nx: $.T & {lo: 1, hi: 9}	{"x":{"hi":9,"lo":1,"p":6}}
+name-default-beside-two-checks	gens	%T = {lo: integer, hi: integer, p: (*5 | integer) & min(.lo) & max(.hi)}\nx: %T & {lo: 1, hi: 9}	{"x":{"hi":9,"lo":1,"p":5}}
+template-default-beside-two-checks	gens	x: {&: {lo: integer, hi: integer, p: (*5 | integer) & min(.lo) & max(.hi)}} & {k: {lo: 1, hi: 9}}	{"x":{"k":{"hi":9,"lo":1,"p":5}}}
+map-default-beside-two-checks	gens	x: {lo: integer, hi: integer, p: (*5 | integer) & min(.lo) & max(.hi)} & {lo: 1, hi: 9}	{"x":{"hi":9,"lo":1,"p":5}}
+
+# A default with no kind beside it waits likewise, and what the data gives in its stead meets the check too.
+type-lone-default-beside-a-check	gens	T: type({lo: integer, p: *5 & min(.lo)})\nx: $.T & {lo: 1}	{"x":{"lo":1,"p":5}}
+type-lone-default-beside-a-check-below	errc	T: type({lo: integer, p: *5 & min(.lo)})\nx: $.T & {lo: 6}	mapval_required
+type-lone-default-beside-a-check-overridden	gens	T: type({lo: integer, p: *5 & min(.lo)})\nx: $.T & {lo: 6, p: 7}	{"x":{"lo":6,"p":7}}
+type-lone-default-beside-a-check-override-refused	errc	T: type({lo: integer, p: *5 & min(.lo)})\nx: $.T & {lo: 1, p: 0}	constraint
+map-lone-default-beside-a-check-overridden	gens	x: {lo: 1, p: *5 & min(.lo)} & {p: 7}	{"x":{"lo":1,"p":7}}
+name-lone-default-beside-a-check-overridden	gens	%T = {lo: integer, p: *5 & min(.lo)}\nx: %T & {lo: 1, p: 7}	{"x":{"lo":1,"p":7}}
+type-lone-default-beside-a-path	gens	T: type({lo: integer, p: *5 & .lo})\nx: $.T & {lo: 1}	{"x":{"lo":1,"p":1}}
+type-default-beside-a-path	gens	T: type({lo: integer, p: (*5 | integer) & .lo})\nx: $.T & {lo: 1}	{"x":{"lo":1,"p":1}}
+type-lone-default-beside-a-choice-of-a-path	gens	T: type({lo: integer, p: *5 & (.lo | integer)})\nx: $.T & {lo: 1}	{"x":{"lo":1,"p":5}}
+type-lone-default-beside-two-values	errc	T: type({lo: integer, p: *5 & (.lo | 7)})\nx: $.T & {lo: 1}	disjunct_no_gen
+type-lone-default-beside-a-sum	gens	T: type({s: number, p: *5 & (.s + 1)})\nx: $.T & {s: 5}\ny: $.T & {s: 4}	{"x":{"p":6,"s":5},"y":{"p":5,"s":4}}
+type-lone-default-beside-a-sum-and-data	errc	T: type({s: number, p: *5 & (.s + 1)})\nx: $.T & {s: 5, p: 7}	scalar_value
+type-lone-default-beside-a-call	gens	T: type({s: integer, p: *5 & upper(.s)})\nx: $.T & {s: 7}	{"x":{"p":7,"s":7}}
+template-lone-default-beside-a-sum	gens	x: {&: {s: number, p: *5 & (.s + 1)}} & {a: {s: 5}, b: {s: 4}}	{"x":{"a":{"p":6,"s":5},"b":{"p":5,"s":4}}}
+type-default-map-beside-a-sum	gens	T: type({s: number, p: *{v: 5} & {v: ..s + 1}})\nx: $.T & {s: 4}\ny: $.T & {s: 6}	{"x":{"p":{"v":5},"s":4},"y":{"p":{"v":7},"s":6}}
+type-default-map-beside-a-path	gens	T: type({s: {v: number}, p: *{v: 5} & .s})\nx: $.T & {s: {v: 6}}	{"x":{"p":{"v":6},"s":{"v":6}}}
+type-default-list-beside-a-sum	gens	T: type({s: number, p: *[5] & [..s + 1]})\nx: $.T & {s: 4}\ny: $.T & {s: 6}	{"x":{"p":[5],"s":4},"y":{"p":[7],"s":6}}
+
+# A path to a default reads the default's own paths where the path stands, and a check the choice met at its place.
+path-to-a-default-over-a-path	gens	x: {lo: 1, hi: *.lo | integer, c: {d: ..hi, lo: 5}}	{"x":{"c":{"d":5,"lo":5},"hi":1,"lo":1}}
+path-to-a-lone-default-over-a-path	gens	x: {lo: 1, hi: *.lo, c: {d: ..hi, lo: 5}}	{"x":{"c":{"d":5,"lo":5},"hi":1,"lo":1}}
+path-to-a-path-to-a-default-over-a-path	gens	x: {lo: 1, p: *.lo | integer, hi: .p, c: {d: ..hi, lo: 5}}	{"x":{"c":{"d":5,"lo":5},"hi":1,"lo":1,"p":1}}
+path-to-a-default-beside-a-check	gens	x: {lo: 1, hi: (*3 | integer) & min(.lo), c: {d: ..hi & 2, lo: 5}}	{"x":{"c":{"d":2,"lo":5},"hi":3,"lo":1}}
+path-to-a-default-with-a-check-in-its-arm	errc	x: {lo: 1, hi: *3 | (integer & min(.lo)), c: {d: ..hi & 2, lo: 5}}	empty
+path-to-a-default-with-a-check-in-its-arm-met	gens	x: {lo: 1, hi: *3 | (integer & min(.lo)), c: {d: ..hi & 2, lo: 2}}	{"x":{"c":{"d":2,"lo":2},"hi":3,"lo":1}}
+path-to-a-default-beside-two-checks	gens	x: {lo: 1, hi: (*3 | integer) & min(.lo) & max(.top), top: 9, c: {d: ..hi & 7}}	{"x":{"c":{"d":7},"hi":3,"lo":1,"top":9}}
+path-to-a-default-beside-two-checks-refused	errc	x: {lo: 1, hi: (*3 | integer) & min(.lo) & max(.top), top: 9, c: {d: ..hi & 11}}	empty
+
+# A default over a path to an optional member nothing supplies has no value.
+default-over-an-absent-optional	errc	x: {b: *.a | integer} & {a?: integer}	no_gen
+default-over-an-optional-supplied	gens	x: {} & {b: *.a | integer} & {a?: integer} & {a: 3}	{"x":{"a":3,"b":3}}

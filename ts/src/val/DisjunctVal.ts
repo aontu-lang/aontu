@@ -12,9 +12,9 @@ import {
 
 import { AontuContext } from '../ctx'
 
-import { AontuError, descErr, makeNilErr, overKind } from '../err'
+import { AontuError, descErr, lostToKind, makeNilErr, overKind } from '../err'
 import { exactJSON } from '../exactjson'
-import { ride, unite } from '../unify'
+import { rereadTerms, ride, unite } from '../unify'
 import { sameRec } from '../rider'
 
 import {
@@ -31,18 +31,14 @@ import {
   top
 } from './top'
 
-import { TRIAL_NIL, TRIAL_OVER_KIND } from '../val/NilVal'
+import { TRIAL_NIL } from '../val/NilVal'
 import { PrefVal, prefInnerPeg, strayIn } from '../val/PrefVal'
 import { ownTerm, trialUnify } from '../val/FuncBaseVal'
-import { holdsReread } from '../val/RefVal'
+import { holdsReread, reads } from '../val/RefVal'
 import { armAdmits } from '../val/admission'
 import { JunctionVal } from '../val/JunctionVal'
-import { ConjunctVal, holdsRef, pends, waitsDefault } from '../val/ConjunctVal'
+import { ConjunctVal, pends, waitsDefault } from '../val/ConjunctVal'
 import { joinFlows } from '../val/PathVal'
-
-
-// An arm that reads its place by a path, which another place may answer otherwise.
-const reads = (v: any): boolean => holdsReread(v) || (!v.done && holdsRef(v, true))
 
 
 class DisjunctVal extends JunctionVal {
@@ -81,7 +77,7 @@ class DisjunctVal extends JunctionVal {
 
     // Reading an arm can change it in place.
     const written = undefined === this.reread && this.peg.some(reads) ?
-      this.clone(ctx, { path: this.path }) as DisjunctVal : undefined
+      this.clone(ctx, { path: this.path, dup: true }) as DisjunctVal : undefined
 
     // An arm that isn't read yet is read, the peer held, before the disjunction meets the peer:
     // a default that reaches the arm stands as the arm it is whenever it settles (ruling 89).
@@ -112,14 +108,6 @@ class DisjunctVal extends JunctionVal {
     let done = true
 
     let oval: Val[] = []
-
-    // A rider still a call resolves first: met member by member it would
-    // write its record on each. Only TypeScript gets here, through the
-    // `_tcc` shortcut in unite, which leaves a peer met with top this pass
-    // undriven.
-    if (true === (peer as any).isFunc && !peer.done && (peer as any).rides()) {
-      peer = peer.unify(top(), ctx)
-    }
 
     // The peer's annotations ride the result once, not each member, so a
     // disjunction met with itself is itself.
@@ -161,6 +149,7 @@ class DisjunctVal extends JunctionVal {
         const v = this.peg[vI]
         const trialErr: any[] = []
         ctx.err = trialErr
+        const placed = true === v.fromPlace || (!peer.isTop && !reads(v))
 
         oval[vI] = unite((te ? ctx.clone({ explain: ec(te, 'DIST:' + vI) }) : ctx)
           .holdArm(this.path, prefInnerPeg(v), member), v, ownTerm(ctx, member), 'dj-peer')
@@ -178,6 +167,9 @@ class DisjunctVal extends JunctionVal {
         }
         else if (true === v.parentType) {
           oval[vI] = parentMarked(ctx, oval[vI], true)
+        }
+        if (!oval[vI].isNil) {
+          oval[vI].fromPlace = placed
         }
 
         done = done && DONE === oval[vI].dc
@@ -275,7 +267,7 @@ class DisjunctVal extends JunctionVal {
 
   // A copy makes again, where it lands, an arm lost to the kind a path read here (ruling 26).
   private lose(written: DisjunctVal | undefined, errs: any[]): boolean {
-    const over = errs.some((e) => TRIAL_OVER_KIND === e || true === e.overKind)
+    const over = lostToKind(errs)
     if (over && undefined !== written) {
       written.lostArm = true
       this.reread = [written]
@@ -298,6 +290,7 @@ class DisjunctVal extends JunctionVal {
       rctx.untaken = undefined
       const read = unite(rctx, v, top(), 'dj-read')
       if (0 === rctx.err.length && !read.isNil) {
+        read.fromPlace = v.fromPlace
         arms.push(...flatArms(read))
       }
       else {
@@ -409,17 +402,15 @@ class DisjunctVal extends JunctionVal {
         return toward.v
       }
 
-      const prefs = this.peg.filter((v: Val) => v instanceof PrefVal)
+      const best: Val = this.arm()
 
-      if (0 === prefs.length && 1 < this.peg.length) {
+      if (!(best instanceof PrefVal) && 1 < this.peg.length) {
         const read = armsAlike(this.peg, ctx, true)
         const alike = undefined === read || true === ctx.plain ? read : armsAlike(this.peg, ctx, false)
         if (undefined !== alike) {
           return alike.out
         }
-      }
 
-      if (0 === prefs.length && 1 < this.peg.length) {
         const nerr = makeNilErr(ctx, 'disjunct_no_gen', this)
         descErr(nerr, ctx)
         ctx?.adderr(nerr)
@@ -431,26 +422,26 @@ class DisjunctVal extends JunctionVal {
         return undefined
       }
 
-      let best: any = this.peg[0]
-      if (0 < prefs.length) {
-        best = prefs[0]
-        for (const p of prefs) {
-          if ((p as PrefVal).rank < best.rank) {
-            best = p
-          }
-        }
-      }
       return best.gen(ctx)
     }
 
     return super.gen(ctx)
+  }
+
+
+  // What the choice comes to: its best default, or any of its arms where they are alike.
+  arm(): Val {
+    const prefs = this.peg.filter((v: Val) => v instanceof PrefVal) as PrefVal[]
+    return 0 === prefs.length ? this.peg[0] : prefs.reduce((best, p) => p.rank < best.rank ? p : best)
   }
 }
 
 
 // A default's parent type is no arm of the disjunction the default reaches (ruling 89).
 function flatArms(v: any): Val[] {
-  return true === v.isDisjunct ? v.peg.filter((m: Val) => true !== m.parentType) : [v]
+  const arms: Val[] = true === v.isDisjunct ? v.peg.filter((m: Val) => true !== m.parentType) : [v]
+  arms.forEach((m: Val) => m.fromPlace = v.fromPlace)
+  return arms
 }
 
 
@@ -480,7 +471,7 @@ function dedupArms(ctx: AontuContext, oval: Val[], ranked: boolean): void {
       const plain = !ranked && true === a.isPref && true === b.isPref && a.rank === b.rank ?
         unranked(a, ctx) : TRIAL_NIL
       if (b.same(a) && sameRec(b, a)) {
-        oval[vI] = keepRiders(ctx, a, b)
+        oval[vI] = eitherRead(ctx, keepRiders(ctx, a, b), a, b)
         oval[kI] = plain
         continue
       }
@@ -488,11 +479,11 @@ function dedupArms(ctx: AontuContext, oval: Val[], ranked: boolean): void {
       if (true === a.isPref && true === b.isPref
         && prefInnerPeg(a).same(prefInnerPeg(b)) && sameRec(a, b)) {
         if ((a as PrefVal).rank <= (b as PrefVal).rank) {
-          oval[vI] = keepRiders(ctx, a, b)
+          oval[vI] = eitherRead(ctx, keepRiders(ctx, a, b), a, b)
           oval[kI] = plain
         }
         else {
-          oval[kI] = keepRiders(ctx, b, a)
+          oval[kI] = eitherRead(ctx, keepRiders(ctx, b, a), a, b)
           oval[vI] = plain
           break
         }
@@ -501,11 +492,27 @@ function dedupArms(ctx: AontuContext, oval: Val[], ranked: boolean): void {
       // same value adds nothing to it.
       else if (ranked && (true === a.isPref) !== (true === b.isPref)
         && prefInnerPeg(a).same(prefInnerPeg(b)) && sameRec(a, b)) {
-        oval[vI] = true === a.isPref ? keepRiders(ctx, a, b) : keepRiders(ctx, b, a)
+        oval[vI] = eitherRead(ctx, true === a.isPref ? keepRiders(ctx, a, b) : keepRiders(ctx, b, a), a, b)
         oval[kI] = TRIAL_NIL
       }
     }
   }
+}
+
+
+// Arms alike where the choice stands may read apart in a copy, so the one kept stands for each there.
+function eitherRead(ctx: AontuContext, kept: Val, a: Val, b: Val): Val {
+  if (!holdsReread(a) && !holdsReread(b)) {
+    return kept
+  }
+  const written = [a, b].map((v) => {
+    const terms = rereadTerms(v)
+    return 0 === terms.length ? v : 1 === terms.length ? terms[0] : v.place(new ConjunctVal({ peg: terms }, ctx))
+  })
+  const out: any = kept.clone(ctx, { path: kept.path })
+  out.reread = [a.place(new DisjunctVal({ peg: written }, ctx))]
+  out.fromPlace = a.fromPlace && b.fromPlace
+  return out
 }
 
 
@@ -709,6 +716,9 @@ function armsAlike(arms: any[], ctx: AontuContext, plain: boolean): { out: any }
 
 
 function genShape(v: any, out: any): string {
+  if (true === v?.isPref || true === v?.isDisjunct) {
+    return genShape(v.isPref ? v.peg : v.arm(), out)
+  }
   if ('number' === typeof out && true === v?.isScalar) {
     return (true === v.isInteger ? 'i' : true === v.isNumber ? 'f' : 'n') + exactJSON(out)
   }

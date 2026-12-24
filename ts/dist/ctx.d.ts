@@ -30,6 +30,7 @@ declare class AontuContext {
     settle: boolean;
     still: boolean;
     aside: boolean;
+    tmpl: boolean;
     judged: boolean;
     vars: Record<string, Val>;
     texts?: Record<string, string>;
@@ -39,6 +40,8 @@ declare class AontuContext {
     seenI: number;
     seen: Record<string, number>;
     tooDeep: Map<string, number>;
+    ways: Map<Val, Map<string, boolean>>;
+    bodies: Map<string, Val>;
     collect: boolean;
     probe: boolean;
     genat?: string[];
@@ -58,6 +61,8 @@ declare class AontuContext {
         path: string[];
     }>>;
     _keyed: Map<string, boolean>;
+    _undecided: Map<string, number>;
+    _asking: Map<string, boolean>;
     _pathidxNext: {
         n: number;
     };
@@ -75,6 +80,7 @@ declare class AontuContext {
     _armAt?: Map<string, [Val, Val | undefined, boolean]>;
     _besideAt?: Map<string, [Val | undefined, Val | undefined]>;
     _openAt?: Set<string>;
+    _starred?: boolean;
     budget: {
         passes: number;
         revisits: number;
@@ -110,11 +116,13 @@ declare class AontuContext {
     }): AontuContext;
     holdArm(path: string[], arm: Val, peer?: Val, own?: boolean): AontuContext;
     holdBeside(path: string[], data?: Val, lit?: Val): AontuContext;
-    setAside(): AontuContext;
+    setAside(tmpl?: boolean): AontuContext;
     openAt(path: string[]): AontuContext;
+    starred(): AontuContext;
     settledAt(path: string[]): boolean;
     holds(keyed: boolean): void;
     keyedAt(path: string[]): boolean | undefined;
+    movesAt(path: string[], at: number): boolean;
     descend(key: string): AontuContext;
     addopts(opts?: AontuOptions): void;
     adderr(err: NilVal): void;

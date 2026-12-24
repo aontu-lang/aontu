@@ -3,6 +3,7 @@
 package aontu
 
 import (
+	"fmt"
 	"maps"
 	"math/big"
 	"regexp"
@@ -39,9 +40,10 @@ type RefVal struct {
 	filed     bool
 	froot     []string
 	fileDepth int
-	// waits: a path that waits for a call still to be made at its target's top, which a bag reports as it reports the call.
-	waits bool
-	leads *RefVal
+	// waits: the place of the call a path waits for, which a bag reports as it reports the call; reached: how far it got.
+	waits   string
+	reached []string
+	leads   *RefVal
 	// unbound: a relative path an emit's body writes as a spread, which the binding leaves to the node (ruling 146).
 	unbound bool
 }
@@ -222,6 +224,7 @@ func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, armAt map[strin
 	_, isAlias := rv.aliasKey()
 	for pI := heldFrom(armAt, refpath); pI < len(refpath); pI++ {
 		part := refpath[pI]
+		rv.reached = refpath[:pI]
 		// A held arm answers only for the members it holds.
 		if held, ok := armHeldAt(armAt, refpath, pI); ok {
 			node, inArm, peer, peerAt = held.arm, true, held, pI
@@ -471,7 +474,12 @@ func (rv *RefVal) Unify(peer Val, ctx *Ctx) Val {
 		if name, ok := rv.aliasName(); ok {
 			found.setVia(rv.site.sp, rv.site.url, name)
 		}
-		out = unite(ctx, found, peer)
+		// One to be asked again is asked once a pass.
+		if rec, ok := found.(*RecurseVal); ok && nil != rec.reask && isTop(peer) {
+			out = rec
+		} else {
+			out = unite(ctx, found, peer)
+		}
 		if !rv.absolute && !out.Nil() {
 			if !isTop(peer) && !isConjunct(out) {
 				out = clonePath(out, cp(out.vpath()))
@@ -486,12 +494,28 @@ func (rv *RefVal) Unify(peer Val, ctx *Ctx) Val {
 	return out
 }
 
-// A path waits for a call with the paths it leads through.
-func (rv *RefVal) stalled() bool {
+// residual is the recursion this path is, written where the path is.
+func (rv *RefVal) residual(target []string, unsure bool) *RecurseVal {
+	rec := newRecurse(target, rv.rxc)
+	rec.counts = rv.counts(0)
+	rec.site.sp, rec.site.spu, rec.site.url = rv.site.sp, rv.site.spu, rv.site.url
+	// The source excerpt travels too, so a report frames the `$`.
+	rec.site.src = rv.site.src
+	rec.path = cp(rv.path)
+	if unsure {
+		rec.reask = clonePath(rv, cp(rv.path)).(*RefVal)
+		rec.reask.site, rec.reask.template = rv.site, rv.template
+		rec.dc = 0
+	}
+	return rec
+}
+
+// A path waits for a call, but one of those being made, with the paths it leads through.
+func (rv *RefVal) stalled(made ...string) bool {
 	seen := map[*RefVal]bool{}
 	for at := rv; nil != at && !seen[at]; at = at.leads {
-		if at.waits {
-			return true
+		if "" != at.waits {
+			return !slices.Contains(made, at.waits)
 		}
 		seen[at] = true
 	}
@@ -565,6 +589,29 @@ func holder(v Val) bool {
 	return ok && (wrapperFuncs[f.name] || "copy" == f.name)
 }
 
+// asRead: a path's copy keeps what its target read, but `key()` and its kind, and what a choice's own arm reads.
+func asRead(v Val, arm bool) {
+	if !slices.ContainsFunc(v.rereads(), placedCall) {
+		v.setRereads(nil)
+	}
+	switch n := v.(type) {
+	case *ConjunctVal:
+		for _, t := range n.peg {
+			asRead(t, arm)
+		}
+	case *DisjunctVal:
+		for _, t := range n.peg {
+			if t.isFromPlace() {
+				asRead(t, true)
+			}
+		}
+	case *PrefVal:
+		if arm || n.fromPlace {
+			asRead(n.peg, true)
+		}
+	}
+}
+
 // What a call reads by a path stays as its target reads it in every copy of the call; a member
 // the call answers is a copy itself, and takes its paths `back`.
 func asData(v Val, back bool) Val {
@@ -616,6 +663,7 @@ func rereadAt(v Val, path []string, mode rereadMode) Val {
 			out = cj
 		}
 		out.setDc(0)
+		out.setFromPlace(v.isFromPlace())
 		return out
 	}
 	stale := false
@@ -711,18 +759,26 @@ func markedChild(v Val, part string) Val {
 	return nil
 }
 
-// pendingCall: a call or an operation still to be made, alone or as a term
-// of a meet, which a place computes its own value by. A default is copied
+// pendingCall: a call, an operation or a check still to be made, or a path
+// a meet holds, which a place computes its own value by. A default is copied
 // as it is written, and `key()` and its kind read where they stand, so a
 // copy makes those again. Mirrors pendingCall in ts/src/val/RefVal.ts.
 func pendingCall(v Val) bool {
 	switch n := v.(type) {
 	case *ConjunctVal:
 		for _, t := range n.peg {
-			if pendingCall(t) {
+			if path, ok := t.(*RefVal); ok {
+				if _, named := path.aliasKey(); !named {
+					return true
+				}
+			} else if pendingCall(t) {
 				return true
 			}
 		}
+	case *DisjunctVal:
+		return slices.ContainsFunc(n.peg, func(t Val) bool { return t.isFromPlace() && pendingCall(prefInnerPeg(t)) })
+	case *ConstraintVal:
+		return nil != n.pending || n.overKind
 	case *FuncVal:
 		if DONE != n.dc && holder(n) && 0 < len(n.peg) {
 			return isRef(n.peg[0]) || pendingCall(n.peg[0])
@@ -751,6 +807,17 @@ func placedCall(v Val) bool {
 		return true
 	}
 	return pathFuncBy(v, placedCall, func(*RefVal) bool { return false })
+}
+
+// byPlace: the same, or a bare `close()` or `open()`, or a type, which seals its copies.
+func byPlace(v Val) bool {
+	found := placedCall(v)
+	walkVals(v, func(t Val) bool {
+		f, ok := t.(*FuncVal)
+		found = found || (ok && "type" == f.name) || bareDirective(t)
+		return !found
+	}, map[Val]bool{})
+	return found
 }
 
 // pendingMarkWrapper: is this value an unresolved type()/hide() call —
@@ -794,6 +861,11 @@ func dropPendingMarkWrappers(v Val) Val {
 		dropEach(n.peg)
 	case *DisjunctVal:
 		dropEach(n.peg)
+	case *PrefVal:
+		if peg := dropMarkWrapper(n.peg); peg != n.peg {
+			n.peg = peg
+			n.resuper()
+		}
 	case *FuncVal:
 		if "each" == n.name && 2 == len(n.peg) {
 			n.peg[0] = dropMarkWrapper(n.peg[0])
@@ -869,14 +941,44 @@ func dropMarkWrapper(v Val) Val {
 }
 
 // A path a held value answers reads that value, not the place around it.
-func (rv *RefVal) heldSelf(ctx *Ctx) bool {
-	parts := make([]string, 0, len(rv.peg))
-	for _, p := range rv.peg {
+func (rv *RefVal) heldSelf(ctx *Ctx, pegged []any) bool {
+	parts := make([]string, 0, len(pegged))
+	for _, p := range pegged {
 		if s, ok := p.(string); ok {
 			parts = append(parts, s)
 		}
 	}
-	return rv.absolute && len(parts) == len(rv.peg) && 0 < heldFrom(ctx.armAt, parts)
+	return rv.absolute && len(parts) == len(pegged) && 0 < heldFrom(ctx.armAt, parts)
+}
+
+// counts is how its segments count a list's elements, the first `own` being its own place's.
+func (rv *RefVal) counts(own int) counts {
+	filed, froot := rv.filed, rv.froot
+	return func(at int) int {
+		switch {
+		case filed && at < len(froot) && "&" != froot[at]:
+			return countPlaced
+		case filed && at < len(froot) || !filed && at < own:
+			return countStands
+		}
+		return countWritten
+	}
+}
+
+// standingPeg is the segments as they are spelled, with each position as where its element stands.
+func (rv *RefVal) standingPeg(ctx *Ctx, pegged []any) []any {
+	path := make([]string, len(pegged))
+	for i, p := range pegged {
+		path[i], _ = p.(string)
+	}
+	to, _ := standingPath(ctx.root, path, rv.counts(0), false)
+	out := slices.Clone(pegged)
+	for i, seg := range to {
+		if seg != path[i] {
+			out[i] = seg
+		}
+	}
+	return out
 }
 
 // A path of a template's file read at no member: it reads where a name's use stands.
@@ -886,13 +988,14 @@ func memberShort(v Val) bool {
 }
 
 func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
-	rv.waits, rv.leads = false, nil
-	if memberShort(rv) {
+	rv.waits, rv.leads = "", nil
+	if memberShort(rv) || (ctx.tmpl && !rv.absolute) {
 		return nil
 	}
 	pegged := rv.pegged()
+	stood := rv.standingPeg(ctx, pegged)
 	rooted := rv.absolute || rv.filed || 0 == len(rv.path)
-	if rooted && isPrefixPath(pegged, rv.path) && !rv.heldSelf(ctx) {
+	if rooted && isPrefixPath(stood, rv.path) && !rv.heldSelf(ctx, stood) {
 		degenerate := 0 == len(rv.path)
 		target := make([]string, 0, len(pegged))
 		for _, p := range pegged {
@@ -906,12 +1009,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		if degenerate {
 			return makeNilErr(ctx, "path_cycle", rv, nil)
 		}
-		rec := newRecurse(target, rv.rxc)
-		rec.site.sp, rec.site.spu, rec.site.url = rv.site.sp, rv.site.spu, rv.site.url
-		// The source excerpt travels too, so a report frames the `$`.
-		rec.site.src = rv.site.src
-		rec.path = cp(rv.path)
-		return rec
+		return rv.residual(target, false)
 	}
 
 	parts := make([]string, 0, len(rv.peg))
@@ -961,9 +1059,14 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	}
 
 	scope := rv.scope(rv.path)
-	refpath, ontree := reduceDots(append(scope, parts...), rv.floor(scope))
+	written, ontree := reduceDots(append(scope, parts...), rv.floor(scope))
 	if !ontree {
 		return makeNilErr(ctx, "no_path", rv, nil)
+	}
+	own := keptOf(len(scope), parts)
+	refpath, stands := standingPath(ctx.root, written, rv.counts(own), false)
+	if !stands {
+		return absentAt(rv, rv.path)
 	}
 
 	node, outcome := rv.walkFrom(ctx, ctx.root, refpath, ctx.armAt)
@@ -975,6 +1078,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 
 	if walkFound != outcome && rv.absolute && nil != ctx.fixroot &&
 		ctx.fixroot != ctx.root {
+		refpath, _ = standingPath(ctx.fixroot, written, rv.counts(own), false)
 		if fnode, fout := rv.walkFrom(ctx, ctx.fixroot, refpath, nil); walkFound == fout {
 			node, outcome = fnode, fout
 		}
@@ -984,8 +1088,13 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	case walkMissed:
 		return makeNilErr(ctx, "no_path", rv, nil)
 	case walkDefer:
+		if asksOnly(ctx, node, rv) {
+			return makeNilErr(ctx, "no_path", rv, nil)
+		}
 		// It stops on its way at a call still to be made, or at another path, and waits with it.
-		rv.waits = callToCome(node)
+		if callToCome(node) {
+			rv.waits = fmt.Sprintf("%q", rv.reached)
+		}
 		rv.leads, _ = node.(*RefVal)
 		return nil
 	}
@@ -1022,9 +1131,9 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	}
 
 	if !snap {
-		target := make([]string, 0, len(rv.peg))
+		target := make([]string, 0, len(pegged))
 		alls := true
-		for _, p := range rv.peg {
+		for _, p := range pegged {
 			seg, ok := p.(string)
 			if !ok {
 				alls = false
@@ -1032,22 +1141,20 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 			}
 			target = append(target, seg)
 		}
-		if alls && reachesRecurse(node, target, 0, ctx.root, map[string]bool{}, rv.template) {
-			rec := newRecurse(target, rv.rxc)
-			rec.site.sp, rec.site.spu, rec.site.url = rv.site.sp, rv.site.spu, rv.site.url
-			// The source excerpt travels too, so a report frames the `$`.
-			rec.site.src = rv.site.src
-			rec.path = cp(rv.path)
-			return rec
+		if alls {
+			back, unsure := leadsBack(ctx, rv, node, target)
+			if _, named := rv.aliasKey(); back || (unsure && (named || !pendingCall(node))) {
+				return rv.residual(target, unsure)
+			}
 		}
 	}
 	if pending && !ctx.still && !stuck(node) {
-		rv.waits = true
+		rv.waits = fmt.Sprintf("%q", refpath)
 		return nil
 	}
 	// A path reads the value a place computes where the place stands (ruling 104), so it waits for it.
 	if _, named := rv.aliasKey(); !snap && !named && pendingCall(node) {
-		rv.waits = true
+		rv.waits = fmt.Sprintf("%q", refpath)
 		return nil
 	}
 
@@ -1089,8 +1196,8 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	}
 	out = undeclared(out)
 	// A path reads through a place that is a relative path; a name's use, and a place that holds `key()` or its kind, read it again (ruling 106).
-	if _, named := rv.aliasKey(); !named && !slices.ContainsFunc(out.rereads(), placedCall) {
-		out.setRereads(nil)
+	if _, named := rv.aliasKey(); !named {
+		asRead(out, false)
 	}
 	_, named := rv.aliasKey()
 	// A staged call's argument is a value read, with no place of its own.
@@ -1122,6 +1229,10 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	if _, named := rv.aliasKey(); !named {
 		out.setThroughRec(unionVia(out.throughRec(), []string{strings.Join(refpath, "\x00")}))
 	}
+	// What a recursion's level reads is its definition's, not data.
+	if "" != rv.copied {
+		markCopied(out, rv.copied)
+	}
 	return out
 }
 
@@ -1134,7 +1245,7 @@ func (rv *RefVal) chaseRefCycle(ctx *Ctx, ancestors map[string]bool) bool {
 	if rp == nil {
 		return false
 	}
-	key := strings.Join(rp, " ")
+	key := strings.Join(rp, "\x00")
 	if ancestors[key] { //coverage:ignore the alias-cycle rule refuses a cycle of paths before evaluation
 		return true
 	}
@@ -1379,6 +1490,20 @@ func reduceDots(path []string, floor int) ([]string, bool) {
 		}
 	}
 	return out, true
+}
+
+// keptOf is how many segments of a path's own place its parent steps leave.
+func keptOf(scope int, parts []string) int {
+	depth := scope
+	for _, p := range parts {
+		if "." == p {
+			depth--
+			scope = min(scope, depth)
+		} else {
+			depth++
+		}
+	}
+	return scope
 }
 
 func (rv *RefVal) sameAs(peer Val) bool {

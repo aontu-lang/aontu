@@ -133,3 +133,28 @@ key-in-a-default-copied-with-its-map	gens	a: {b: *key() | "x"}\ny: {w: $.a}	{"a"
 key-in-a-default-copied-from-a-template	gens	x: {&: {name: *key() | string}, p: {}, q: {}}\ny: {r: $.x.q}	{"x":{"p":{"name":"p"},"q":{"name":"q"}},"y":{"r":{"name":"r"}}}
 key-in-a-default-in-a-name	gens	%T = {b: *key() | string}\nx: {&: %T, p: {}, q: {}}	{"x":{"p":{"b":"p"},"q":{"b":"q"}}}
 key-in-a-default-in-a-type	gens	x: {p: $.t, q: $.t}\nt: type({b: *key() | string})	{"x":{"p":{"b":"p"},"q":{"b":"q"}}}
+
+# A list's position is read once no element before it could be absent, and counts the elements that stand.
+key-behind-an-absent-element	gens	x: [maybe($.z), {i: key()}]	{"x":[{"i":"0"}]}
+key-behind-an-absent-element-in-a-template	gens	x: [&: {i: key()}, maybe($.z), {}]	{"x":[{"i":"0"}]}
+key-in-a-template-over-an-element-that-may-stand	gens	x: [&: {i: key()}, maybe($.z), maybe($.d)]\nd: {}	{"d":{},"x":[{"i":"0"}]}
+key-of-level-zero-behind-an-absent-element	gens	x: [maybe($.z), key(0)]	{"x":["0"]}
+key-on-either-side-of-an-absent-element	gens	x: [{i: key()}, maybe($.z), {i: key()}]	{"x":[{"i":"0"},{"i":"1"}]}
+key-behind-an-absent-element-and-before-another	gens	x: [&: {i: key()}, maybe($.z), {a: 1}, maybe($.d)]\nd: {}	{"d":{},"x":[{"a":1,"i":"0"},{"i":"1"}]}
+key-in-a-call-behind-an-absent-element	gens	x: [maybe($.z), {i: upper(key())}]	{"x":[{"i":"0"}]}
+key-a-match-chooses-by-behind-an-absent-element	gens	x: [maybe($.z), {i: match(key(), "0", "first", "later")}]	{"x":[{"i":"first"}]}
+key-behind-an-element-that-stands	gens	x: [maybe($.d), {i: key()}]\nd: 4	{"d":4,"x":[4,{"i":"1"}]}
+key-behind-an-element-decided-late	gens	x: [maybe($.a.0), {i: key()}]\na: each([1], {j: 1})	{"a":[{"j":1}],"x":[{"j":1},{"i":"1"}]}
+key-behind-a-hidden-element	gens	x: [hide(1), {i: key()}]	{"x":[{"i":"0"}]}
+key-in-a-list-in-a-list-behind-absent-elements	gens	x: [maybe($.z), [maybe($.z), {i: key(), j: key(2)}]]	{"x":[[{"i":"0","j":"0"}]]}
+key-of-a-bad-level-behind-an-absent-element	errc	x: [maybe($.z), {i: key("a")}]	key_level
+
+# An element whose mark is made with the list, or by what a call chooses, holds no position either.
+key-behind-an-element-hidden-in-an-each	gens	x: each([1], [hide("h"), key(0)])	{"x":[["0"]]}
+key-of-a-member-behind-one-hidden-in-an-each	gens	x: each([1], [hide("h"), {k: key()}])	{"x":[[{"k":"0"}]]}
+key-behind-a-typed-element-in-a-pack	gens	x: pack(["a"], [type("h"), key(0)])	{"x":{"a":["0"]}}
+key-behind-an-element-hidden-in-a-map-in-an-each	gens	x: each([1], {l: [hide("h"), key(0)]})	{"x":[{"l":["0"]}]}
+key-behind-an-element-a-match-hides	gens	x: each([1], [match($.n, 1, hide(5), 6), key(0)])\nn: 1	{"n":1,"x":[["0"]]}
+key-behind-an-element-a-match-shows	gens	x: each([1], [match($.n, 1, hide(5), 6), key(0)])\nn: 2	{"n":2,"x":[[6,"1"]]}
+key-behind-a-hidden-element-with-metadata	gens	x: each([1], [meta(hide("h"), {a: 1}), key(0)])	{"x":[["0"]]}
+key-behind-a-hidden-element-sealed	gens	x: [close(hide({})), key(0)]	{"x":["0"]}

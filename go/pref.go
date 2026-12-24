@@ -588,9 +588,9 @@ func (p *PrefVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 		var read Val
 		if nil == peer || isTop(peer) {
-			read = alone()
+			read = ctx.holdStar(alone)
 		} else {
-			read = ctx.holdOpen(p.path, alone)
+			read = ctx.holdOpen(p.path, func() Val { return ctx.holdStar(alone) })
 		}
 		if dead {
 			return unite(ctx, p.parentArm(ctx), top())
@@ -628,8 +628,9 @@ func (p *PrefVal) Unify(peer Val, ctx *Ctx) Val {
 		case ps && qs:
 			out = p.meetPref(pp, ctx)
 		default:
-			peg := trialUnify(ctx, clonePath(prefInnerPeg(p), cp(p.path)),
-				prefInnerPeg(pp))
+			peg := ctx.holdStar(func() Val {
+				return trialUnify(ctx, clonePath(prefInnerPeg(p), cp(p.path)), prefInnerPeg(pp))
+			})
 			if nil == peg {
 				out = makeNilErr(ctx, "pref_rank_clash", p, peer)
 			} else {
@@ -672,15 +673,25 @@ func (p *PrefVal) Unify(peer Val, ctx *Ctx) Val {
 					gate = p.superpeg
 				}
 
+				placed := p.fromPlace || !readsPlaceBy(p)
 				out = p.stand(met, gate)
-			} else if over := trialUnify(ctx, p.parentArm(ctx), ownTerm(peer)); nil != over {
-				out = over
-			} else if peer.Nil() {
-				// A peer that arrived already failed keeps its own
-				// refusal: that is its failure, not the default's.
-				out = peer
+				out.setFromPlace(placed)
 			} else {
-				out = makeNilErr(ctx, "empty", p, peer)
+				var over Val
+				errs := inTrial(ctx, func() { over = unite(ctx, p.parentArm(ctx), ownTerm(peer)) })
+				switch {
+				case 0 == len(errs) && !over.Nil():
+					out = over
+					waits = DONE != over.Dc()
+				case peer.Nil():
+					// A peer that arrived already failed keeps its own
+					// refusal: that is its failure, not the default's.
+					out = peer
+				default:
+					refused := makeNilErr(ctx, "empty", p, peer)
+					refused.overKind = lostToKind(errs)
+					out = refused
+				}
 			}
 		}
 	}

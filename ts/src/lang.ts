@@ -1279,14 +1279,10 @@ help isolate the syntax error.`,
       const out = writtenElsewhere(grouped, ctx) || dueSited.has(grouped) ?
         grouped : addsite(grouped, r, ctx)
       // A later argument was pathed as an element of the argument list,
-      // so a reference in it read from the wrong place. One that is
-      // no map or list reads from the call's place, as the first did; a
-      // map or list argument keeps its path, which a template's key()
-      // reads.
-      if ('' !== fname && true === out.isFunc) {
+      // and reads from the call's place, as the first does.
+      if ('' !== fname && (true === out.isFunc || true === (out as any).isConstraint)) {
         for (const arg of out.peg) {
-          if (true === arg?.isVal && true !== arg.isBag &&
-            out.path.length < arg.path.length) {
+          if (true === arg?.isVal && out.path.length < arg.path.length) {
             rebasePaths(arg, arg.path.length, out.path, new Set())
           }
         }

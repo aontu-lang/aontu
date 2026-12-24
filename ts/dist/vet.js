@@ -113,6 +113,12 @@ function sitesOf(nil, prov) {
     if (null != secondary) {
         sites.push(secondary);
     }
+    // What a sum makes has no place, so beside no value of the data's the finding names the sum the data wrote.
+    const sum = siteOf(prov.sums?.get(nil.path.join('\u0000')), prov);
+    const minted = sites.findIndex((s) => s.row < 0);
+    if (undefined !== sum && 0 <= minted && !sites.some((s) => 'data' === s.role)) {
+        sites[minted] = { ...sum, len: -1, src: '' };
+    }
     return [
         ...sites.filter((s) => 'data' === s.role),
         ...sites.filter((s) => 'schema' === s.role),
@@ -558,7 +564,14 @@ function vet(schemaSrc, dataSrc, opts) {
         data: dataUrls,
         schemaUrl, schemaPath: options.schemaPath,
         dataUrl, dataPath: options.dataPath,
+        sums: new Map(),
     };
+    const anchored = null == at ? [] : atPath(at);
+    (0, utility_1.walkBagVals)(dataVal, (v, path) => {
+        if (true === v.isOp) {
+            prov.sums.set([...anchored, ...path].join('\u0000'), v);
+        }
+    });
     const rootLint = filedFindings([aontu.parse(schemaSrc, schemaOpts, aontu.ctx({ collect: true })), dataVal], prov);
     let coverage;
     if (true === options.coverage) {

@@ -425,23 +425,19 @@ func TestRecurseResidualShape(t *testing.T) {
 		t.Fatal("the seed only ever grows")
 	}
 
-	// containsRecurseOf: the depth guard, and a target of a different
-	// length is not the fixpoint.
-	if containsRecurseOf(mk("n"), []string{"n"}, 9) {
-		t.Fatal("depth guard must refuse")
-	}
-	if !containsRecurseOf(mk("n"), []string{"n"}, 0) {
+	// waysBack: a target of a different length is not the fixpoint.
+	if !waysBack(mk("n"), []string{"n"}, nil, false).open {
 		t.Fatal("the residual is its own fixpoint")
 	}
-	if containsRecurseOf(mk("n", "m"), []string{"n"}, 0) {
+	if waysBack(mk("n", "m"), []string{"n"}, nil, false).open {
 		t.Fatal("length mismatch is not the fixpoint")
 	}
 
 	// ... and it looks through LIST elements and conjunct members.
-	if !containsRecurseOf(newList([]Val{mk("n")}), []string{"n"}, 0) {
+	if !waysBack(newList([]Val{mk("n")}), []string{"n"}, nil, false).open {
 		t.Fatal("a list element residual is the fixpoint")
 	}
-	if !containsRecurseOf(newConjunct([]Val{mk("n")}), []string{"n"}, 0) {
+	if !waysBack(newConjunct([]Val{mk("n")}), []string{"n"}, nil, false).open {
 		t.Fatal("a conjunct member residual is the fixpoint")
 	}
 

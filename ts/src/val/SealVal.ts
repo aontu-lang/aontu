@@ -14,14 +14,14 @@ import {
   AontuContext,
 } from '../ctx'
 
+import { walk, walkPrefs } from '../utility'
 import { bareDirective } from './ConjunctVal'
 import { FeatureVal } from './FeatureVal'
 import { top } from './top'
 
 
-// `close()` and `open()` with no argument. `close()` folds LAST in a
-// conjunct, so it closes the whole meet rather than the first term it
-// finds; `open()` folds first, so it lifts a seal before anything is added.
+// `close()` and `open()` with no argument. `close()` folds LAST in a conjunct, so it closes the whole meet rather than
+// the first term it finds; `open()` folds first, so it lifts a seal before anything is added.
 class SealVal extends FeatureVal {
   isSeal = true
   closed: boolean
@@ -47,8 +47,7 @@ class SealVal extends FeatureVal {
     if (true === p.isSeal) {
       return this.closed || !p.closed ? this : p
     }
-    // A copy, not the peer: a disjunction trials every alternative
-    // against one peer, and a seal set in place would leak across them.
+    // A copy, not the peer: a disjunction trials every alternative against one, and a seal set in place would leak.
     if (true === p.isMap || true === p.isList) {
       if (this.beneath) {
         return sealChild(ctx, p, true)
@@ -177,6 +176,67 @@ function plainCopy(v: any, path: boolean): Val {
 }
 
 
+// A copy takes `x` from a pending NESTED `hide(x)`/`type(x)`; a root
+// wrapper is left for the caller, which defers on it. So is an `each`'s
+// template, whose mark leaves every instance out of the list it makes.
+function dropPendingMarkWrappers(v: Val): Val {
+  return walk(v, (key: string | number | undefined, val: any, parent: any) => {
+    const held = undefined === key || (true === parent?.isEachFunc && 1 === Number(key))
+    const out = held ? val : withinMarks(val)
+    if (true === out.isPref && out.peg !== withinMarks(out.peg)) {
+      out.peg = dropPendingMarkWrappers(withinMarks(out.peg))
+      out.resuper()
+    }
+    return out
+  })
+}
+
+
+function withinMarks(v: any): any {
+  return (true === v?.isTypeFunc || true === v?.isHideFunc) && !v.done && null != v.peg?.[0] ?
+    withinMarks(v.peg[0]) : v
+}
+
+
+// A list holds no position for an element its own mark leaves out, so a
+// copy drops the element where clearing the mark would show it.
+function dropMarkedElements(v: Val): Val {
+  return walkPrefs(v, (_key: string | number | undefined, val: any) => {
+    if (true === val.isList && Array.isArray(val.peg)) {
+      val.peg = val.peg.filter((e: any) => !markedElement(val, e))
+    }
+    return val
+  })
+}
+
+
+function liftCopy(v: Val, typed: boolean): Val {
+  let out: any = v
+  // A type() or hide() that a mark left unmade, or that a move() takes, is read through.
+  for (; true === out.isTypeFunc || true === out.isHideFunc; out = out.peg[0]) {
+    typed ||= true === out.isTypeFunc
+  }
+  out = dropMarkedElements(out)
+  // The copy carries a held constraint without its type.
+  out = walkPrefs(out, (_key: string | number | undefined, val: Val) => {
+    // A marked call is left unmade, and stamped done; its copy has it to make.
+    if (true === val.isFunc && val.done) {
+      val.dc = 0
+    }
+    val.mark.type = false
+    val.mark.hide = false
+    const held = (val as any).held
+    return true === (val as any).isConstraintKind && null != held ?
+      held : val
+  })
+  out = dropPendingMarkWrappers(out)
+  if (typed) {
+    sealTree(out, true)
+  }
+  return out
+}
+
+
 // A copy stands at another place, so a seal its target's place made is a seal of the value there.
 function fixSeals(v: any, path: boolean): void {
   if (true === v?.isMap || true === v?.isList) {
@@ -215,7 +275,7 @@ function sealChild(ctx: AontuContext, child: any, dir: boolean = false, later?: 
 
 
 // A directive's seal takes the keys of the other terms at its place, and refuses the data's.
-const takes = (bag: any, peer: any): boolean => true === bag.dirSealed && true !== peer?.isData /* node:coverage ignore next 13 */
+const takes = (bag: any, peer: any): boolean => true === bag.dirSealed && true !== peer?.isData /* node:coverage ignore next 15 */
 
 
 export {
@@ -228,4 +288,6 @@ export {
   fixSeals,
   markedElement,
   plainCopy,
+  liftCopy,
+  dropPendingMarkWrappers,
 }

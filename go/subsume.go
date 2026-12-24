@@ -896,7 +896,7 @@ func subNamed(st *subState, root, v Val) Val {
 		}
 		r := inner.(*RefVal)
 		k, _ := r.aliasKey()
-		if reachesRecurse(def, []string{k}, 0, root, map[string]bool{}, r.template) {
+		if waysBack(def, []string{k}, root, r.template).open {
 			return def
 		}
 		if _, ok := st.sealed[def]; !ok {

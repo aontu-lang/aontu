@@ -20,6 +20,7 @@ import {
   propagateMarks,
   items,
   canonRiders,
+  under,
 } from '../utility'
 
 import { empty, repathInstance } from './Val'
@@ -51,6 +52,7 @@ import type { Inst } from '../regex'
 import { codeClass } from '../hints'
 
 import { FeatureVal } from './FeatureVal'
+import { awaitsCall } from './FuncBaseVal'
 import { genPlain } from './genwrite'
 import { Site } from '../site'
 
@@ -951,9 +953,16 @@ class ConstraintVal extends FeatureVal {
         const a = held ? arg.clone(ctx, { dup: true }) : arg
         next = own && !held ? arg : driveArg(held ? ctx.holdArm(this.path, peer, undefined, true) : ctx, a)
       }
-      settled = settled && true === next?.done && !starWaits(next)
+      settled = settled && true === next?.done && !starWaits(next) && !awaitsCall(ctx, next, this.path)
       moved = moved || next?.canon !== arg?.canon
       args.push(next)
+    }
+
+    const waiting = (): any => {
+      const again: any = this.clone(ctx, { path: this.path })
+      again.peg = args
+      again.pending = { atom: pend.atom, args }
+      return again
     }
 
     if (settled) {
@@ -975,12 +984,7 @@ class ConstraintVal extends FeatureVal {
         .some((a: any) => true === a?.isDisjunct || true === a?.isPref)
       const stands = (null == peer || (peer as any).isTop) &&
         (BOUND_ATOMS.includes(pend.atom) ? !choice : writtenNilsOnly(args))
-      return rereadCall(ctx, stands ? built : built.unify(peer, ctx), args, peer, () => {
-        const again: any = this.clone(ctx, { path: this.path })
-        again.peg = args
-        again.pending = { atom: pend.atom, args }
-        return again
-      }, 'checks')
+      return rereadCall(ctx, stands ? built : built.unify(peer, ctx), args, peer, waiting, 'checks')
     }
 
     // Settled, a path that leads below the check's own place is the schema's error: no argument supplies a member.
@@ -1001,7 +1005,8 @@ class ConstraintVal extends FeatureVal {
     // the next pass starts from the progress this one made rather than
     // re-resolving from source. Where nothing moved it is this atom, so
     // a meet beside another waiting atom sees no progress, not a new term.
-    const again = moved ? new ConstraintVal({ peg: args, atom: pend.atom }, ctx) : this
+    const built = moved ? new ConstraintVal({ peg: args, atom: pend.atom }, ctx) : this
+    const again = null == built.pending ? waiting() : built
     again.path = this.path
     again.site.row = this.site.row
     again.site.col = this.site.col
@@ -1868,6 +1873,7 @@ function trialArg(ctx: AontuContext, arg: any, path: string[]): any {
   repathInstance(at, path)
   const tctx = ctx.clone({ err: [], collect: true })
   tctx._trialMode = false
+  tctx.aside = ctx.aside
   ;(tctx as any).checkArg = true
   const next = driveArg(tctx, at)
   if (0 === tctx.err.length || !tctx.err.every((e: any) => 'conflict' === codeClass(e.why))) {
@@ -1913,7 +1919,7 @@ function holdsNil(v: any, only?: (n: any) => boolean): boolean {
 function readsPlace(v: any, place: string[]): boolean {
   if (true === v?.isRef) {
     const at = true === v.absolute ? v.peg : v.plainRefPath()
-    return null != at && place.every((s: string, i: number) => at[i] === s)
+    return null != at && under(place, at)
   }
   return heldVals(v).some((c: any) => true === c?.isVal && readsPlace(c, place))
 }

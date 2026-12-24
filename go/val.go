@@ -93,8 +93,10 @@ type Val interface {
 	setUnplaced(bool)
 	isParentType() bool
 	setParentType(bool)
-	drivenAt(cc int, at []string) bool
-	setDriven(cc int, at []string)
+	isFromPlace() bool
+	setFromPlace(bool)
+	drivenAt(ctx *Ctx, at []string) bool
+	setDriven(ctx *Ctx, at []string)
 	setRereads(terms []Val)
 	dataReads() []Val
 	setDataReads(terms []Val)
@@ -194,15 +196,24 @@ type base struct {
 	unplaced bool
 	// parentType: a lone preference's parent type, where a meet leaves it beside the defaults (Val.parentOf in spec/Aontu/Syntax.lean).
 	parentType bool
+	// fromPlace: what this arm reads again came from its place's other terms, and nothing from its choice.
+	fromPlace bool
 	// driven: the pass, counted from one, and the place a meet with top gave this value at.
 	driven  int
 	drivenP []string
+	drivenH *int
 }
 
-func (b *base) drivenAt(cc int, at []string) bool {
-	return b.driven == cc+1 && slices.Equal(b.drivenP, at)
+func (b *base) drivenAt(ctx *Ctx, at []string) bool {
+	return b.driven == ctx.cc+1 && b.drivenH == ctx.heldNow && slices.Equal(b.drivenP, at)
 }
-func (b *base) setDriven(cc int, at []string) { b.driven, b.drivenP = cc+1, at }
+
+func (b *base) setDriven(ctx *Ctx, at []string) {
+	b.driven, b.drivenP, b.drivenH = 0, at, nil
+	if nil != ctx {
+		b.driven, b.drivenH = ctx.cc+1, ctx.heldNow
+	}
+}
 
 func (b *base) setVpath(p []string) { b.path = p }
 
@@ -344,6 +355,8 @@ func (b *base) isUnplaced() bool        { return b.unplaced }
 func (b *base) setUnplaced(w bool)      { b.unplaced = w }
 func (b *base) isParentType() bool      { return b.parentType }
 func (b *base) setParentType(w bool)    { b.parentType = w }
+func (b *base) isFromPlace() bool       { return b.fromPlace }
+func (b *base) setFromPlace(w bool)     { b.fromPlace = w }
 func (b *base) setMarkType(v bool)      { b.mtype = v }
 func (b *base) setMarkHide(v bool)      { b.mhide = v }
 

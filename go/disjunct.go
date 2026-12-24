@@ -51,7 +51,7 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 	// Reading an arm can change it in place.
 	var written *DisjunctVal
 	if nil == d.rereads() && slices.ContainsFunc(d.peg, readsPlaceBy) {
-		written = clonePath(d, cp(d.path)).(*DisjunctVal)
+		written = cloneAt(d, cp(d.path), true).(*DisjunctVal)
 	}
 
 	// An arm that isn't read yet is read, the peer held, before the disjunction meets the peer:
@@ -124,6 +124,7 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		ctx.trial = true
 		ctx.untaken = nil
 		ctx.slot = slot
+		placed := m.isFromPlace() || (!isTop(peer) && !readsPlaceBy(m))
 		r := ctx.holdArm(d.path, prefInnerPeg(m), member, false, func() Val { return unite(ctx, m, ownTerm(member)) })
 		// An arm's path into its own place that names nothing fails the arm, once all has settled.
 		errs := ctx.err
@@ -139,6 +140,7 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 			if m.isParentType() {
 				r = parentMarked(r, true)
 			}
+			r.setFromPlace(placed)
 			oval[i] = r
 			if r.Dc() != DONE {
 				done = false
@@ -267,12 +269,16 @@ func readsPlaceBy(v Val) bool {
 
 // lose: a copy makes again, where it lands, an arm lost to the kind a path read here (ruling 26).
 func (d *DisjunctVal) lose(written *DisjunctVal, errs []*NilVal) bool {
-	over := slices.ContainsFunc(errs, func(e *NilVal) bool { return e.overKind })
+	over := lostToKind(errs)
 	if over && nil != written {
 		written.lostArm = true
 		d.setRereads([]Val{written})
 	}
 	return over
+}
+
+func lostToKind(errs []*NilVal) bool {
+	return slices.ContainsFunc(errs, func(e *NilVal) bool { return e.overKind })
 }
 
 // readArms reads each arm that isn't read yet; false where one still waits.
@@ -296,6 +302,7 @@ func (d *DisjunctVal) readArms(peer Val, ctx *Ctx, written *DisjunctVal) bool {
 			d.lostArm = d.lose(written, errs) || d.lostArm
 			continue
 		}
+		r.setFromPlace(m.isFromPlace())
 		arms = append(arms, flatArms(r)...)
 	}
 	ctx.slot = slot
@@ -306,10 +313,15 @@ func (d *DisjunctVal) readArms(peer Val, ctx *Ctx, written *DisjunctVal) bool {
 
 // A default's parent type is no arm of the disjunction the default reaches (ruling 89).
 func flatArms(v Val) []Val {
-	if dj, ok := v.(*DisjunctVal); ok {
-		return slices.DeleteFunc(slices.Clone(dj.peg), Val.isParentType)
+	dj, ok := v.(*DisjunctVal)
+	if !ok {
+		return []Val{v}
 	}
-	return []Val{v}
+	arms := slices.DeleteFunc(slices.Clone(dj.peg), Val.isParentType)
+	for _, m := range arms {
+		m.setFromPlace(v.isFromPlace())
+	}
+	return arms
 }
 
 func pends(v Val) bool {
@@ -542,15 +554,15 @@ func dedup(vals []Val, ranked bool) []Val {
 			}
 			if valSame(e, v) && sameRec(e, v) {
 				dup = true
-				out[eI] = keepRiders(e, v, true)
+				out[eI] = eitherRead(keepRiders(e, v, true), e, v)
 				break
 			}
 			if eok && vok && valSame(prefInnerPeg(ep), prefInnerPeg(vp)) && sameRec(e, v) {
 				dup = true
 				if vp.rank < ep.rank {
-					out[eI] = keepRiders(v, e, true)
+					out[eI] = eitherRead(keepRiders(v, e, true), e, v)
 				} else {
-					out[eI] = keepRiders(e, v, true)
+					out[eI] = eitherRead(keepRiders(e, v, true), e, v)
 				}
 				break
 			}
@@ -559,9 +571,9 @@ func dedup(vals []Val, ranked bool) []Val {
 			if ranked && eok != vok && valSame(prefInnerPeg(e), prefInnerPeg(v)) && sameRec(e, v) {
 				dup = true
 				if vok {
-					out[eI] = keepRiders(v, e, true)
+					out[eI] = eitherRead(keepRiders(v, e, true), e, v)
 				} else {
-					out[eI] = keepRiders(e, v, true)
+					out[eI] = eitherRead(keepRiders(e, v, true), e, v)
 				}
 				break
 			}
@@ -570,6 +582,32 @@ func dedup(vals []Val, ranked bool) []Val {
 			out = append(out, v)
 		}
 	}
+	return out
+}
+
+// eitherRead: arms alike where the choice stands may read apart in a copy, so the one kept stands for each there.
+func eitherRead(kept, a, b Val) Val {
+	if !holdsReread(a, rereadWaits) && !holdsReread(b, rereadWaits) {
+		return kept
+	}
+	written := make([]Val, 2)
+	for i, v := range []Val{a, b} {
+		switch terms := rereadTerms(v); len(terms) {
+		case 0:
+			written[i] = v
+		case 1:
+			written[i] = terms[0]
+		default:
+			cj := newConjunct(terms)
+			rankedPlace(v, &cj.base)
+			written[i] = cj
+		}
+	}
+	either := newDisjunct(written)
+	rankedPlace(a, &either.base)
+	out := clonePath(kept, cp(kept.vpath()))
+	out.setRereads([]Val{either})
+	out.setFromPlace(a.isFromPlace() && b.isFromPlace())
 	return out
 }
 
@@ -669,6 +707,23 @@ func valSame(a, b Val) bool {
 			return ak.kind == bk.kind
 		}
 		return false
+	}
+	switch ak := a.(type) {
+	case *MapKindVal:
+		_, ok := b.(*MapKindVal)
+		return ok
+	case *ListKindVal:
+		_, ok := b.(*ListKindVal)
+		return ok
+	case *EmptyVal:
+		_, ok := b.(*EmptyVal)
+		return ok
+	case *SealVal:
+		bk, ok := b.(*SealVal)
+		return ok && ak.closed == bk.closed
+	case *ConstraintKindVal:
+		bk, ok := b.(*ConstraintKindVal)
+		return ok && (nil == ak.held) == (nil == bk.held) && (nil == ak.held || valSame(ak.held, bk.held))
 	}
 	if ap, ok := a.(*PrefVal); ok {
 		if bp, ok := b.(*PrefVal); ok {

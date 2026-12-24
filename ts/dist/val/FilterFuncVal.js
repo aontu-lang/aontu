@@ -51,7 +51,8 @@ class FilterFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return this.peg;
     }
     unify(peer, ctx) {
-        if (!this.stagedReady(ctx, 1) || ((0, ConjunctVal_1.holdsRef)(this.peg[1]) && unmade(ctx, this.path))) {
+        if (!this.stagedReady(ctx, 1) || ((0, ConjunctVal_1.holdsRef)(this.peg[1]) && unmade(ctx, this.path)) ||
+            (0, FuncBaseVal_1.awaitsCall)(ctx, this.peg[1], this.path, [...this.path, '0'])) {
             return this.residuate(peer, ctx);
         }
         return super.unify(peer, ctx);

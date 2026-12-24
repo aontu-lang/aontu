@@ -14,6 +14,8 @@ type ConjunctVal struct {
 	peg []Val
 	// waits: a residual's meet before its definition has assembled.
 	waits bool
+	// left: what a kind refused, left as written for the copies: no progress.
+	left bool
 	// unmarked: this spread template without its marks (unmarkedTemplate).
 	unmarked Val
 	// chained: one step of an `&` chain as the parser read it, no parenthesis around it yet.
@@ -175,6 +177,9 @@ func (c *ConjunctVal) Gen(ctx *Ctx) (any, error) {
 		}
 		return settled.Gen(ctx)
 	}
+	if rec := unexpanded(c); nil != rec {
+		return rec.Gen(ctx)
+	}
 
 	// An unresolved conjunct is not a concrete value. Code mirrors TS
 	// ConjunctVal.gen ('conjunct').
@@ -275,7 +280,7 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		_, _, residue := sizingResidue(val)
 		cj, ok := val.(*ConjunctVal)
 		moved := residue && !sameTerms(cj, u0, u1)
-		if ok && !moved && (!t0dj && !t1dj || sameTerms(cj, u0, u1)) {
+		if ok && !moved && (cj.left || !t0dj && !t1dj || sameTerms(cj, u0, u1)) {
 			// A conjunct answer is no progress, unless it is a sizing
 			// residue of other terms: a decided disjunction or one level
 			// of an expanded recursion is the meet so far.

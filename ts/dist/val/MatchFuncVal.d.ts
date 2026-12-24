@@ -22,6 +22,7 @@ declare class MatchFuncVal extends FuncBaseVal {
     results(ctx: AontuContext): Val[];
     private defaultAt;
     unify(peer: Val, ctx: AontuContext): Val;
+    due(ctx: AontuContext): boolean;
     settledOn(ctx: AontuContext): Val | undefined;
     private drive;
     certain(ctx: AontuContext): boolean;

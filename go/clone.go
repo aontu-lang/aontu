@@ -58,13 +58,19 @@ func setPathsAt(v Val, own, path, written []string) {
 		}
 	case *PrefVal:
 		setPathsAt(n.peg, path, path, written)
+	case *ExpectVal:
+		setPathsAt(n.peg, path, path, written)
 	case *PlusOpVal:
 		for _, t := range n.peg {
 			setPaths(t, path)
 		}
 	case *FuncVal:
 		for _, a := range n.peg {
-			setPaths(a, path)
+			if n.name == "hide" || n.name == "type" {
+				setPathsAt(a, own, path, written)
+			} else {
+				setPaths(a, path)
+			}
 		}
 	case *ConstraintVal:
 		// A pending atom's arguments (G1 phase 4) carry refs that
@@ -173,8 +179,12 @@ func clonePathRec(v Val, path []string, deep bool) Val {
 	out.setSrctext(v.srctext())
 	out.setPos(v.pos())
 	out.setPosu(v.posu())
+	out.setCopiedBy(v.copiedBy())
 	if v.written() {
 		out.setWritten()
+	}
+	if v.fromSpread() {
+		out.setFromSpread()
 	}
 	if nil != v.innerOf() {
 		out.setInnerOf(v.innerOf())
@@ -183,8 +193,9 @@ func clonePathRec(v Val, path []string, deep bool) Val {
 	out.setDataReads(v.dataReads())
 	out.setUnplaced(v.isUnplaced())
 	out.setParentType(v.isParentType())
+	out.setFromPlace(v.isFromPlace())
 	if out != v {
-		out.setDriven(-1, nil)
+		out.setDriven(nil, nil)
 		setSprOn(out, sprOf(v))
 		out.(sprVal).setSid(v.(sprVal).getSid())
 	}
@@ -204,6 +215,11 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		c := *n
 		c.path = cp(path)
 		return &c
+	case *AbsentVal:
+		out := newAbsent()
+		out.site.sp = n.site.sp
+		out.path = overlayPath(path, n.path)
+		return out
 	case *ScalarVal:
 		c := *n
 		c.path = cp(path)
@@ -253,6 +269,10 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		// DEFINITION's path into every error it raised there.
 		c := *n
 		c.path = cp(path)
+		if nil != n.reask {
+			c.reask = cloneAt(n.reask, path, deep).(*RefVal)
+			c.reask.template = n.reask.template
+		}
 		return &c
 	case *ConstraintVal:
 		// Residuals are immutable after construction (constraint.go), so
@@ -276,7 +296,7 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		}
 		return &c
 	case *ExpectVal:
-		out := &ExpectVal{peg: n.peg}
+		out := &ExpectVal{peg: cloneAt(n.peg, path, deep)}
 		out.dc = n.dc
 		out.site.sp = n.site.sp
 		out.path = overlayPath(path, n.path)
@@ -285,7 +305,6 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 	case *MapVal:
 		out := newMap()
 		out.dc = n.dc
-		out.copied = n.copied
 		out.path = overlayPath(path, n.path)
 		// The source site travels with the clone (TS Val.clone copies
 		// site.row/col), so a ref-carried bag still frames at its brace.
@@ -296,7 +315,7 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		out.optional = append([]string{}, n.optional...)
 		out.aliasKeys = append([]string{}, n.aliasKeys...)
 		if n.spread != nil {
-			out.spread = cloneAt(n.spread, path, deep)
+			out.spread = cloneAt(n.spread, append(cp(out.path), "&"), deep)
 		}
 		copyMarks(out, n)
 		for _, k := range n.keys {
@@ -306,14 +325,13 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 	case *ListVal:
 		out := &ListVal{}
 		out.dc = n.dc
-		out.copied = n.copied
 		out.path = overlayPath(path, n.path)
 		out.site.sp = n.site.sp
 		out.closed = n.closed
 		out.opened = n.opened
-		out.dirSealed, out.isData = n.dirSealed, n.isData
+		out.dirSealed, out.isData, out.was, out.told = n.dirSealed, n.isData, n.was, n.told
 		if n.spread != nil {
-			out.spread = cloneAt(n.spread, path, deep)
+			out.spread = cloneAt(n.spread, append(cp(out.path), "&"), deep)
 		}
 		copyMarks(out, n)
 		for i, e := range n.peg {

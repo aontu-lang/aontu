@@ -3,6 +3,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.walkVals = walkVals;
 exports.settledTrials = settledTrials;
+exports.trialSchemas = trialSchemas;
+exports.holdsRecurse = holdsRecurse;
 exports.collectNils = collectNils;
 exports.parseNilIn = parseNilIn;
 exports.elisionsIn = elisionsIn;
@@ -67,6 +69,12 @@ function trialSchemas(v) {
         'when' === atom || 'rest' === atom ? v.pending.args :
             'contains' === atom ? v.pending.args.slice(0, 1) : settledTrials(v);
 }
+// A template's path is read at its members, so what it holds may still be a recursion.
+function holdsRecurse(v) {
+    let found = false;
+    walkVals(v, (e) => !(found ||= true === e.isRecurse || holdsReference(e.spread?.cj)), new Set());
+    return found;
+}
 function collectNils(root, seen) {
     const out = [];
     const walked = new Set();
@@ -100,8 +108,7 @@ function collectNils(root, seen) {
         if (true === v.isMatchFunc) {
             v.peg.slice(1).forEach((arm) => walked.add(arm));
         }
-        // A written `nil` under an optional key nobody supplied is no
-        // finding.
+        // A written `nil` under an optional key nobody supplied is no finding.
         if (true === v.isMap) {
             for (const k of v.optionalKeys) {
                 if (true === v.peg[k]?.isNil && 'literal_nil' === v.peg[k].why) {

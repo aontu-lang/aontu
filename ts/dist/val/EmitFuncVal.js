@@ -276,6 +276,11 @@ function settleSpliced(ctx, v, at) {
     }
     return !v.done && true !== v.isMap ? (0, unify_1.unite)((0, FuncBaseVal_1.feeding)(ctx, at), v, (0, top_1.top)(), 'emit') : v;
 }
+// A piece that waits for a call it reads may still be a list, which splices.
+function unsplit(ctx, v) {
+    return true === v.isList ? v.peg.some((el) => unsplit(ctx, el)) :
+        !v.done && true !== v.isMap && (0, FuncBaseVal_1.awaitsCall)(ctx, v, v.path);
+}
 function splice(v, out) {
     if (true === v?.isList) {
         for (const el of v.peg) {
@@ -312,7 +317,23 @@ class EmitFuncVal extends FuncBaseVal_1.FuncBaseVal {
         if (!this.stagedReady(ctx, 1)) {
             return this.residuate(peer, ctx);
         }
+        const table = this.table(ctx);
+        const templates = tableTemplates(table);
+        // A table that a path or a name reads may be one still to be made.
+        if (isRefusal(templates) ? true === this.peg[1]?.isRef && !table.done && true !== ctx.still :
+            templates.some((t) => (0, FuncBaseVal_1.awaitsCall)(ctx, t.match, this.path))) {
+            return this.residuate(peer, ctx);
+        }
         return super.unify(peer, ctx);
+    }
+    table(ctx) {
+        // A name's table is read as written, as one written in place is.
+        let table = this.peg[1];
+        if (true === table?.isRef) {
+            table = table.find(ctx) ?? table;
+        }
+        // One that a rule of its own names is read again for the rule's node.
+        return (true === table?.isRecurse ? table.level(ctx) : undefined) ?? table;
     }
     resolve(ctx, args) {
         const nodes = (0, members_1.bagMembers)(args?.[0], ctx);
@@ -320,11 +341,7 @@ class EmitFuncVal extends FuncBaseVal_1.FuncBaseVal {
             return (0, err_1.makeNilErr)(ctx, 'emit_data', this);
         }
         ctx.holds(false);
-        // A name's table is read as written, as one written in place is.
-        let table = args?.[1];
-        if (true === table?.isRef) {
-            table = table.find(ctx) ?? table;
-        }
+        const table = this.table(ctx);
         const templates = tableTemplates(table);
         if (isRefusal(templates)) {
             return this.refuse(ctx, templates);
@@ -358,6 +375,9 @@ class EmitFuncVal extends FuncBaseVal_1.FuncBaseVal {
                     ref: fail.ref,
                     value: node.canon,
                 });
+            }
+            if (true === fail.waits) {
+                return this;
             }
             if (undefined !== fail.code) {
                 return this.refuse(ctx, { code: fail.code, details: fail.details });
@@ -414,6 +434,7 @@ class EmitFuncVal extends FuncBaseVal_1.FuncBaseVal {
             const v = unpref(inst.peg[key]);
             const text = (0, PlusOpVal_1.plusText)(v);
             if (undefined === text) {
+                fail.waits = (0, FuncBaseVal_1.awaitsCall)(ctx, v, this.path);
                 fail.code = 'replace_value';
                 fail.details = { key: quoted(key), value: String(v?.canon) };
                 return undefined;
@@ -445,6 +466,10 @@ class EmitFuncVal extends FuncBaseVal_1.FuncBaseVal {
             piece = settleSpliced(elctx, piece, this.path);
             if (!piece.done) {
                 piece = (0, unify_1.unite)(elctx, piece, (0, top_1.top)(), 'emit');
+            }
+            if (unsplit((0, FuncBaseVal_1.feeding)(elctx, this.path), piece)) {
+                fail.waits = true;
+                return;
             }
             const at = out.length;
             splice(piece, out);

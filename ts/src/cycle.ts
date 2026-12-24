@@ -5,6 +5,7 @@ import type { Val } from './type'
 
 import { RESERVED_KEY_PREFIX } from './aliasname'
 import { makeNilErr } from './err'
+import { under } from './utility'
 import { landsElsewhere, placed } from './val/PrefVal'
 import { walkVals } from './walk'
 
@@ -377,7 +378,7 @@ function sources(v: any, out: any[]): any[] {
 // Whether a place, or one its names lead to, lies beneath `at`: the
 // places that lead beneath `at` are found once for each `at`.
 function beneathFrom(g: Graph, at: string[], from: string[]): boolean {
-  if (at.length < from.length && at.every((step, i) => step === from[i])) {
+  if (at.length < from.length && under(at, from)) {
     return true
   }
   const id = at.join('\u0000')
@@ -509,7 +510,7 @@ function unguarded(g: Graph, term: Term, from: From, source: boolean, out: Read[
   const asked: any[] = undefined !== g.by && true === v.isMatchFunc ? v.choice() : kids
   kids.forEach((k: any, i: number) => {
     const at = !call ? from :
-      undefined === g.open || landsElsewhere(v, i) ? null : true === v.isConstraint ? from ?? v.path : from
+      undefined === g.open || landsElsewhere(v, i) ? null : true === v.isConstraint && undefined === from ? v.path : from
     const terms = asked.includes(k) ? [{ v: k, took }] : take(took, (g.by as By)(v), i, k)
     terms.forEach((t) => unguarded(g, t, at, source, out))
   })

@@ -305,3 +305,8 @@ seal-reaches-below-a-match-its-data-settles	errc	m: close({s: integer, r: match(
 seal-reaches-a-list-its-data-settles	errc	m: close({s: integer, r: match(.s, 1, [1], 2)}) & {s: 1, r: [1, 2]}	closed
 seal-stops-at-an-open-match-its-data-settles	gens	m: close({s: integer, r: open(match(.s, 1, {t: 1}, 2))}) & {s: 1, r: {u: 1}}	{"m":{"r":{"t":1,"u":1},"s":1}}
 seal-stops-at-an-open-result-its-data-settles	gens	m: close({s: integer, r: match(.s, 1, open({t: 1}), 2)}) & {s: 1, r: {u: 1}}	{"m":{"r":{"t":1,"u":1},"s":1}}
+
+# A close() with nothing in it seals where the copy of its call stands, which copy() then opens.
+copy-of-a-match-result-with-a-bare-close	gens	y: {a: match(1, 1, close() & {b: 1}, 2)}\nx: copy($.y) & {a: {b: 1, c: 2}}	{"x":{"a":{"b":1,"c":2}},"y":{"a":{"b":1}}}
+copy-of-a-bare-close	gens	y: {a: close() & {b: 1}}\nx: copy($.y) & {a: {b: 1, c: 2}}	{"x":{"a":{"b":1,"c":2}},"y":{"a":{"b":1}}}
+copy-of-a-closed-match-result	gens	y: {a: match(1, 1, close({b: 1}), 2)}\nx: copy($.y) & {a: {b: 1, c: 2}}	{"x":{"a":{"b":1,"c":2}},"y":{"a":{"b":1}}}

@@ -3,6 +3,8 @@
 package aontu
 
 import (
+	"maps"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -40,6 +42,8 @@ type WhyRecord struct {
 type whyContribution struct {
 	WhyConjunct
 	val Val
+	// The lists it was read in, by the depth of each: it moves with their elements.
+	lists map[int]*ListVal
 }
 
 type whyPathRecord struct {
@@ -50,10 +54,22 @@ type whyPathRecord struct {
 	seen map[Val]bool
 }
 
+// A template is one value at every member, so what leaves a place is
+// seen there again.
+func (rec *whyPathRecord) tells(told []whyContribution) {
+	rec.conjuncts, rec.seen = told, map[Val]bool{}
+	for _, c := range told {
+		rec.seen[c.val] = true
+	}
+}
+
 // Provenance is the recorder itself. Mirrors the class in
 // ts/src/provenance.ts.
 type Provenance struct {
 	paths map[string]*whyPathRecord
+	lists map[int]*ListVal
+	// Where the meet under way stands.
+	place []string
 	// The entry source, for turning a byte offset into row and column.
 	src   string
 	texts map[string]string
@@ -64,6 +80,66 @@ func newProvenance(src string, texts map[string]string) *Provenance {
 		paths: map[string]*whyPathRecord{},
 		src:   src,
 		texts: texts,
+	}
+}
+
+func (p *Provenance) within(list *ListVal, unify func() Val) Val {
+	outer, depth := p.lists, len(p.place)
+	defer func() { p.lists = outer }()
+	p.lists = map[int]*ListVal{depth: list}
+	for at, l := range outer {
+		if at < depth {
+			p.lists[at] = l
+		}
+	}
+	return unify()
+}
+
+// moved: a list that leaves elements out moves the others up, each at its place in kept, with what it recorded of them.
+func (p *Provenance) moved(list *ListVal, kept []int) {
+	head := ""
+	for _, step := range p.place {
+		head += step + "."
+	}
+	told := map[string][]whyContribution{}
+	for key, rec := range p.paths {
+		if !strings.HasPrefix(key, head) {
+			continue
+		}
+		left := []whyContribution{}
+		for _, c := range rec.conjuncts {
+			if list == c.lists[len(p.place)] {
+				told[key[len(head):]] = append(told[key[len(head):]], c)
+			} else {
+				left = append(left, c)
+			}
+		}
+		rec.tells(left)
+	}
+	for below, own := range told {
+		at, steps, deeper := strings.Cut(below, ".")
+		to := slices.IndexFunc(kept, func(i int) bool { return itoa(i) == at })
+		if 0 <= to {
+			key := head + itoa(to)
+			if deeper {
+				key += "." + steps
+			}
+			rec := p.recordAt(key)
+			rec.tells(append(rec.conjuncts, own...))
+		}
+	}
+}
+
+// joined: lists that meet stand as one, so what either recorded moves with it.
+func (p *Provenance) joined(list, into *ListVal) {
+	for _, rec := range p.paths {
+		for i, c := range rec.conjuncts {
+			if list == c.lists[len(p.place)] {
+				lists := maps.Clone(c.lists)
+				lists[len(p.place)] = into
+				rec.conjuncts[i].lists = lists
+			}
+		}
 	}
 }
 
@@ -168,7 +244,17 @@ func (p *Provenance) whyRole(v Val) string {
 // result is remembered so a later meet does not mistake it for a
 // source.
 func (p *Provenance) record(path []string, a, b, out Val) {
-	key := strings.Join(path, ".")
+	rec := p.recordAt(strings.Join(path, "."))
+
+	p.contribute(rec, a)
+	p.contribute(rec, b)
+
+	if nil != out && out != a && out != b {
+		rec.made[out] = true
+	}
+}
+
+func (p *Provenance) recordAt(key string) *whyPathRecord {
 	rec, ok := p.paths[key]
 	if !ok {
 		rec = &whyPathRecord{
@@ -177,13 +263,7 @@ func (p *Provenance) record(path []string, a, b, out Val) {
 		}
 		p.paths[key] = rec
 	}
-
-	p.contribute(rec, a)
-	p.contribute(rec, b)
-
-	if nil != out && out != a && out != b {
-		rec.made[out] = true
-	}
+	return rec
 }
 
 func (p *Provenance) contribute(rec *whyPathRecord, v Val) {
@@ -241,7 +321,8 @@ func (p *Provenance) contribute(rec *whyPathRecord, v Val) {
 			},
 			Src: v.srctext(),
 		},
-		val: v,
+		val:   v,
+		lists: p.lists,
 	}
 	if pv, isp := v.(*PrefVal); isp {
 		rank := pv.rank

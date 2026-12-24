@@ -582,10 +582,12 @@ until the phase that encodes it lands.
    the definition expands it, until 2026-11-20 (#357): the data at the
    target is part of what the path names, so every expansion copied it
    a level down, and the residual expanded against the copy without
-   end. Both ports now mark what an expansion copies with its target
-   (`copied` on a value), and a residual drops a copy of its own
-   target's and stays unexpanded, so it unfolds only where the data
-   reaches, as the definition's checker does.
+   end. Both ports now mark what an expansion copies, and what its
+   paths read, with its target (`copied` on a value), and a residual
+   waits beside a copy unexpanded, so it unfolds only where the data
+   reaches, as the definition's checker does. Until 2026-12-24 it
+   dropped the copy, and `%x = {l?: {side: "l"} & %x}` took any `side`
+   below the first level.
 8. **Refusal at generation.** Raised 2026-10-19 by the trial rows of
    P4 and ruled the same day. Both ports try a container once its
    members have all arrived and answer `invalid` where the trial refuses

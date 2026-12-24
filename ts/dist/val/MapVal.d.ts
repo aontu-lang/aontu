@@ -7,7 +7,6 @@ declare class MapVal extends BagVal {
     constructor(spec: ValSpec, ctx?: AontuContext);
     aliasDeclarationsAreRooted(ctx: AontuContext): Val | undefined;
     unify(peer: Val, ctx: AontuContext): Val;
-    spreadClone(ctx: AontuContext): Val;
     clone(ctx: AontuContext, spec?: ValSpec): Val;
     get canon(): string;
     inspection(d?: number): string;

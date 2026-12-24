@@ -65,8 +65,9 @@ const driveArg = (ctx, arg) => {
     }
     ctx._depth.n++;
     try {
-        const out = arg.unify((0, top_1.top)(), ctx);
-        return true === out.isNil ? leftToCopies(ctx, out, arg, (0, top_1.top)(), errs) : out;
+        const met = arg.unify((0, top_1.top)(), ctx);
+        const out = true === met.isNil ? leftToCopies(ctx, met, arg, (0, top_1.top)(), errs) : met;
+        return undefined === arg.reread ? out : rereadOn(ctx, out, arg, (0, top_1.top)());
     }
     finally {
         ctx._depth.n--;
@@ -219,7 +220,7 @@ const writtenArgs = (t) => true === t.staged ? t.written : undefined;
 // In what only a copy reads, what a kind refused waits as written, and each copy reads its own.
 function leftToCopies(ctx, out, a, b, errs) {
     const aside = (v) => true === v?.mark?.type || true === v?.mark?.hide;
-    const reads = (v) => (0, RefVal_1.holdsReread)(v, true) || (!v.done && (writtenArgs(v) ?? [v]).some((w) => (0, ConjunctVal_1.holdsRef)(w)));
+    const reads = (v) => (0, RefVal_1.holdsReread)(v, true) || (!v.done && (0, ConjunctVal_1.holdsRef)(v, false, true));
     const terms = [...rereadTerms(a), ...rereadTerms(b)];
     const lost = terms.some((t) => true === t.lostArm);
     if (true === ctx._trialMode || ctx.judged || !(ctx.aside || aside(a) || aside(b)) ||
@@ -237,6 +238,7 @@ function leftToCopies(ctx, out, a, b, errs) {
     const held = 1 === written.length ? written[0] : new ConjunctVal_1.ConjunctVal({ peg: written }, ctx);
     held.path = path;
     held.site = a.site;
+    held.left = true;
     return held;
 }
 const unite = (ctx, a, b, whence) => {
@@ -376,7 +378,7 @@ const meet = (ctx, a, b, whence) => {
                 out = update(a, b);
                 why = 'up';
             }
-            else if (true === a.isScalar && true === b.isOp && !b.done) {
+            else if (true === b.isOp && !b.done && true !== a.isOp && !drives(a)) {
                 out = b.unify(a, te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'BO') }) : ctx);
                 unified = true;
                 why = 'bo';

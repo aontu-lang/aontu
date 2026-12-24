@@ -736,7 +736,7 @@ function named(side: Side, v: any): any {
     if (def === inner) {
       return mayBag(inner) ? v : inner
     }
-    if (containsRecurseOf(def, inner.peg, 0, side.root, new Set(), inner.template)) {
+    if (containsRecurseOf(def, inner.peg, side.root, inner.template)) {
       return def
     }
     if (!side.sealed.has(def)) {

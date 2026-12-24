@@ -1,5 +1,7 @@
 /* Copyright (c) 2025 Richard Rodger, MIT License */
 
+import { cmpCodePoint } from './keyorder'
+
 
 export type WhyRole = 'literal' | 'spread' | 'ref' | 'pref'
 
@@ -45,14 +47,9 @@ export function markSpread(v: any, seen?: Set<any>): void {
   }
   marked.add(v)
   v[FROM_SPREAD] = true
-  if (true === v.isMap && null != v.peg) {
-    for (const k of Object.keys(v.peg)) {
-      markSpread(v.peg[k], marked)
-    }
-  }
-  else if (true === v.isList && null != v.peg) {
-    for (const k of Object.keys(v.peg)) {
-      markSpread(v.peg[k], marked)
+  if (true === v.isMap || true === v.isList) {
+    for (const m of [...Object.values(v.peg), v.spread.cj]) {
+      markSpread(m, marked)
     }
   }
   else if (Array.isArray(v.peg)) {
@@ -82,10 +79,10 @@ function samePathKids(v: any): any[] {
 
 
 function cmpSite(a: Contribution, b: Contribution): number {
-  return a.site.file.localeCompare(b.site.file) ||
+  return cmpCodePoint(a.site.file, b.site.file) ||
     a.site.row - b.site.row ||
     a.site.col - b.site.col ||
-    a.canon.localeCompare(b.canon)
+    cmpCodePoint(a.canon, b.canon)
 }
 
 
@@ -103,8 +100,20 @@ function roleOf(v: any): WhyRole {
 }
 
 
+// A call drives its arguments in place; its author wrote them as they were.
+function statement(v: any): string {
+  const peg = v.peg
+  v.peg = true === v.isFunc && undefined !== v.written ? v.written : peg
+  const canon = v.canon
+  v.peg = peg
+  return canon
+}
+
+
 type Contribution = WhyConjunct & {
   id: number
+  // The lists it was read in, by the depth of each: it moves with their elements.
+  lists: number[]
 }
 
 type PathRecord = {
@@ -116,10 +125,62 @@ type PathRecord = {
 }
 
 
+// A template is one value at every member, so what leaves a place is seen there again.
+function tells(rec: PathRecord, told: Contribution[]): void {
+  rec.conjuncts = told
+  rec.seen = new Set(told.map((c) => c.id))
+}
+
+
 export class Provenance {
   paths: Map<string, PathRecord> = new Map()
 
   containers: Map<number, any> = new Map()
+
+  private lists: number[] = []
+
+
+  within(depth: number, list: number, unify: () => any): any {
+    const outer = this.lists
+    this.lists = outer.slice(0, depth)
+    this.lists[depth] = list
+    try {
+      return unify()
+    }
+    finally {
+      this.lists = outer
+    }
+  }
+
+
+  // A list that leaves elements out moves the others up, each at its place in `kept`, with what it recorded of them.
+  moved(path: string[], list: number, kept: number[]): void {
+    const head = path.map((p) => p + '.').join('')
+    const told: [string, Contribution[]][] = []
+    for (const [key, rec] of this.paths) {
+      const own = key.startsWith(head) ? rec.conjuncts.filter((c) => list === c.lists[path.length]) : []
+      tells(rec, rec.conjuncts.filter((c) => !own.includes(c)))
+      told.push([key.slice(head.length), own])
+    }
+    for (const [below, own] of told) {
+      const [at, ...steps] = below.split('.')
+      const to = kept.indexOf(Number(at))
+      if (0 < own.length && 0 <= to) {
+        const rec = this.recordAt(head + [to, ...steps].join('.'))
+        tells(rec, [...rec.conjuncts, ...own])
+      }
+    }
+  }
+
+
+  // Lists that meet stand as one, so what either recorded moves with it.
+  joined(path: string[], list: number, into: number): void {
+    for (const rec of this.paths.values()) {
+      for (const c of rec.conjuncts.filter((c) => list === c.lists[path.length])) {
+        c.lists = c.lists.map((l, depth) => path.length === depth ? into : l)
+      }
+    }
+  }
 
   writtenFrom(v: any): void {
     if (null == v || true !== v.isVal || true === v[WRITTEN]) {
@@ -152,14 +213,7 @@ export class Provenance {
   // One meet. Both operands are candidate contributions; the result is
   // remembered so a later meet does not mistake it for a source.
   record(path: string[], a: any, b: any, out: any): void {
-    const key = path.join('.')
-    let rec = this.paths.get(key)
-    if (null == rec) {
-      rec = {
-        conjuncts: [], made: new Set(), seen: new Set(),
-      }
-      this.paths.set(key, rec)
-    }
+    const rec = this.recordAt(path.join('.'))
 
     this.contribute(rec, a)
     this.contribute(rec, b)
@@ -167,6 +221,12 @@ export class Provenance {
     if (null != out && true === out.isVal && out !== a && out !== b) {
       rec.made.add(out.id)
     }
+  }
+
+  private recordAt(key: string): PathRecord {
+    const rec = this.paths.get(key) ?? { conjuncts: [], made: new Set(), seen: new Set() }
+    this.paths.set(key, rec)
+    return rec
   }
 
   private contribute(rec: PathRecord, v: any): void {
@@ -200,8 +260,9 @@ export class Provenance {
     }
     rec.seen.add(v.id)
     rec.conjuncts.push({
-      canon: v.canon,
+      canon: statement(v),
       id: v.id,
+      lists: this.lists,
       role: roleOf(v),
       // COALESCED, unlike vet's siteOf: a `why` run reads whatever
       // source it was handed, and an inline document (a spec row, a
@@ -249,6 +310,6 @@ export class Provenance {
         had.role = c.role
       }
     }
-    return out.map(({ id, ...rest }) => rest)
+    return out.map(({ id, lists, ...rest }) => rest)
   }
 }

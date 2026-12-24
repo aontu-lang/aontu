@@ -153,6 +153,8 @@ type Prov = {
   schemaPath?: string
   dataUrl?: string
   dataPath?: string
+  // Each sum the data writes, by its place.
+  sums?: Map<string, any>
 }
 
 
@@ -236,6 +238,13 @@ function sitesOf(nil: any, prov: Prov): VetSite[] {
   const secondary = siteOf(nil.secondary, prov)
   if (null != secondary) {
     sites.push(secondary)
+  }
+
+  // What a sum makes has no place, so beside no value of the data's the finding names the sum the data wrote.
+  const sum = siteOf(prov.sums?.get(nil.path.join('\u0000')), prov)
+  const minted = sites.findIndex((s) => s.row < 0)
+  if (undefined !== sum && 0 <= minted && !sites.some((s) => 'data' === s.role)) {
+    sites[minted] = { ...sum, len: -1, src: '' }
   }
 
   return [
@@ -767,7 +776,14 @@ export function vet(
     data: dataUrls,
     schemaUrl, schemaPath: options.schemaPath,
     dataUrl, dataPath: options.dataPath,
+    sums: new Map(),
   }
+  const anchored = null == at ? [] : atPath(at)
+  walkBagVals(dataVal, (v: any, path: string[]): void => {
+    if (true === v.isOp) {
+      prov.sums!.set([...anchored, ...path].join('\u0000'), v)
+    }
+  })
   const rootLint = filedFindings(
     [aontu.parse(schemaSrc, schemaOpts, aontu.ctx({ collect: true })), dataVal], prov)
 

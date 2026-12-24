@@ -2276,7 +2276,7 @@ func schemaSealedOut(sc *schemaCtx, path []string, r Val) any {
 		return schemaFromVal(sc, path, sealChild(bag, false, true))
 	}
 	sealed := bag
-	if !reachesRecurse(bag, def.target, 0, refs.root, map[string]bool{}, links) {
+	if !waysBack(bag, def.target, refs.root, links).open {
 		sealed = sealChild(bag, false, true)
 	}
 	if sealed == bag || refs.sealing[def] {
@@ -2666,6 +2666,11 @@ func schemaFromMap(sc *schemaCtx, path []string, v *MapVal) map[string]any {
 	}
 
 	return out
+}
+
+func markCall(v Val) bool {
+	f, ok := v.(*FuncVal)
+	return ok && ("hide" == f.name || "type" == f.name)
 }
 
 func schemaFromList(sc *schemaCtx, path []string, v *ListVal) map[string]any {

@@ -33,6 +33,7 @@ const scalartype_1 = require("../scalartype");
 const regex_1 = require("../regex");
 const hints_1 = require("../hints");
 const FeatureVal_1 = require("./FeatureVal");
+const FuncBaseVal_1 = require("./FuncBaseVal");
 const genwrite_1 = require("./genwrite");
 const site_1 = require("../site");
 const ScalarKindVal_1 = require("./ScalarKindVal");
@@ -710,10 +711,16 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
                 const a = held ? arg.clone(ctx, { dup: true }) : arg;
                 next = own && !held ? arg : (0, unify_1.driveArg)(held ? ctx.holdArm(this.path, peer, undefined, true) : ctx, a);
             }
-            settled = settled && true === next?.done && !starWaits(next);
+            settled = settled && true === next?.done && !starWaits(next) && !(0, FuncBaseVal_1.awaitsCall)(ctx, next, this.path);
             moved = moved || next?.canon !== arg?.canon;
             args.push(next);
         }
+        const waiting = () => {
+            const again = this.clone(ctx, { path: this.path });
+            again.peg = args;
+            again.pending = { atom: pend.atom, args };
+            return again;
+        };
         if (settled) {
             // The residual the atom always meant, at this atom's site: a bound's
             // stands against the top unless it reads a choice, and another atom's
@@ -733,12 +740,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
                 .some((a) => true === a?.isDisjunct || true === a?.isPref);
             const stands = (null == peer || peer.isTop) &&
                 (BOUND_ATOMS.includes(pend.atom) ? !choice : writtenNilsOnly(args));
-            return (0, unify_1.rereadCall)(ctx, stands ? built : built.unify(peer, ctx), args, peer, () => {
-                const again = this.clone(ctx, { path: this.path });
-                again.peg = args;
-                again.pending = { atom: pend.atom, args };
-                return again;
-            }, 'checks');
+            return (0, unify_1.rereadCall)(ctx, stands ? built : built.unify(peer, ctx), args, peer, waiting, 'checks');
         }
         // Settled, a path that leads below the check's own place is the schema's error: no argument supplies a member.
         if (true === ctx.settle && ('when' === pend.atom || 'nof' === pend.atom) && (null == peer || peer.isTop)) {
@@ -756,7 +758,8 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         // the next pass starts from the progress this one made rather than
         // re-resolving from source. Where nothing moved it is this atom, so
         // a meet beside another waiting atom sees no progress, not a new term.
-        const again = moved ? new ConstraintVal({ peg: args, atom: pend.atom }, ctx) : this;
+        const built = moved ? new ConstraintVal({ peg: args, atom: pend.atom }, ctx) : this;
+        const again = null == built.pending ? waiting() : built;
         again.path = this.path;
         again.site.row = this.site.row;
         again.site.col = this.site.col;
@@ -1508,6 +1511,7 @@ function trialArg(ctx, arg, path) {
     (0, Val_1.repathInstance)(at, path);
     const tctx = ctx.clone({ err: [], collect: true });
     tctx._trialMode = false;
+    tctx.aside = ctx.aside;
     tctx.checkArg = true;
     const next = (0, unify_1.driveArg)(tctx, at);
     if (0 === tctx.err.length || !tctx.err.every((e) => 'conflict' === (0, hints_1.codeClass)(e.why))) {
@@ -1545,7 +1549,7 @@ function holdsNil(v, only) {
 function readsPlace(v, place) {
     if (true === v?.isRef) {
         const at = true === v.absolute ? v.peg : v.plainRefPath();
-        return null != at && place.every((s, i) => at[i] === s);
+        return null != at && (0, utility_1.under)(place, at);
     }
     return heldVals(v).some((c) => true === c?.isVal && readsPlace(c, place));
 }

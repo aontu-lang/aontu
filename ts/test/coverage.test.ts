@@ -178,7 +178,7 @@ describe('coverage-expectval', () => {
     // A second non-top peer unites with the stored peer.
     e.unify(new IntegerVal({ peg: 1 }), ctx)
 
-    Assert.equal(e.gen(ctx), undefined)
+    Assert.equal(e.gen(ctx), 1)
     Assert.ok(e.inspection(0).includes('key='))
   })
 })

@@ -67,11 +67,7 @@ class AggFuncVal extends FuncBaseVal {
 
 
   unify(peer: Val, ctx: AontuContext): Val {
-    if (!this.foldReady(ctx, 1)) {
-      return this.residuate(peer, ctx)
-    }
-
-    return super.unify(peer, ctx)
+    return this.folded(ctx, 1, () => super.unify(peer, ctx)) ?? this.residuate(peer, ctx)
   }
 
 
@@ -172,11 +168,7 @@ class PickFuncVal extends FuncBaseVal {
 
 
   unify(peer: Val, ctx: AontuContext): Val {
-    if (!this.foldReady(ctx, 2)) {
-      return this.residuate(peer, ctx)
-    }
-
-    return super.unify(peer, ctx)
+    return this.folded(ctx, 2, () => super.unify(peer, ctx)) ?? this.residuate(peer, ctx)
   }
 
 
@@ -320,11 +312,7 @@ class SortFuncVal extends FuncBaseVal {
 
 
   unify(peer: Val, ctx: AontuContext): Val {
-    if (!this.foldReady(ctx, 3)) {
-      return this.residuate(peer, ctx)
-    }
-
-    return super.unify(peer, ctx)
+    return this.folded(ctx, 3, () => super.unify(peer, ctx)) ?? this.residuate(peer, ctx)
   }
 
 
@@ -462,11 +450,7 @@ class JoinFuncVal extends FuncBaseVal {
 
 
   unify(peer: Val, ctx: AontuContext): Val {
-    if (!this.foldReady(ctx, 2)) {
-      return this.residuate(peer, ctx)
-    }
-
-    return super.unify(peer, ctx)
+    return this.folded(ctx, 2, () => super.unify(peer, ctx)) ?? this.residuate(peer, ctx)
   }
 
 

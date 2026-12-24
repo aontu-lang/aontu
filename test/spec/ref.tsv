@@ -531,3 +531,68 @@ name-fold-over-a-default	gens	%T = {y: sum($.z)}\nz: *1 | list	{"z":1}
 hide-at-over-a-default	gens	y: hide(at($.z, c))\nz: *2 | "a"	{"z":2}
 hide-fold-over-a-default-read-by-a-path	gens	z: *1 | list\nx: hide(sum($.z))\ny: $.x\nz: [1, 2]	{"y":3,"z":[1,2]}
 hide-fold-over-a-value-refused	errc	y: hide(sum($.z))\nz: 1	aggregate_data
+
+# A template that is a path stands one step below its holder, so what it copies reads from the member it meets.
+copied-path-template-reads-its-target	gens	t: {c: {v: 1}, s: {&: ..c, z: {}}}\nx: $.t	{"t":{"c":{"v":1},"s":{"z":{"v":1}}},"x":{"c":{"v":1},"s":{"z":{"v":1}}}}
+copied-path-template-reads-its-target-below	gens	t: {c: {v: 1}, s: {&: ..c, z: {}}}\nx: {p: $.t}	{"t":{"c":{"v":1},"s":{"z":{"v":1}}},"x":{"p":{"c":{"v":1},"s":{"z":{"v":1}}}}}
+copied-path-template-reads-its-target-in-a-list	gens	t: {c: {v: 1}, s: [&: ..c, {}]}\nx: {p: $.t}	{"t":{"c":{"v":1},"s":[{"v":1}]},"x":{"p":{"c":{"v":1},"s":[{"v":1}]}}}
+
+# A path waits for what its target still computes, a check, a call or a template with it, whatever stands first.
+path-waits-for-a-check-beside-its-value	gens	x: {c: {d: ..hi}, lo: 1, hi: (integer & min(.lo)) & 3}	{"x":{"c":{"d":3},"hi":3,"lo":1}}
+path-waits-for-a-check-the-data-meets	gens	x: {c: {d: ..hi}, hi: integer & min(.lo)}\nx: {lo: 1, hi: 3}	{"x":{"c":{"d":3},"hi":3,"lo":1}}
+path-waits-for-a-path-beside-a-kind	gens	x: {c: {d: ..hi}, lo: 1, hi: .lo & integer}	{"x":{"c":{"d":1},"hi":1,"lo":1}}
+path-waits-for-a-path-beside-a-map	gens	x: {c: {d: ..a}, a: .b & {k: 1, l: .k}, b: {j: 2, i: .j}}	{"x":{"a":{"i":2,"j":2,"k":1,"l":1},"b":{"i":2,"j":2},"c":{"d":{"i":2,"j":2,"k":1,"l":1}}}}
+path-waits-for-a-path-beside-a-list	gens	x: {c: {d: ..a}, a: .b & [&: integer], b: [1, 2]}	{"x":{"a":[1,2],"b":[1,2],"c":{"d":[1,2]}}}
+path-waits-for-two-checks	gens	x: {c: {d: ..hi}, lo: 1, top: 9, hi: (integer & min(.lo) & max(.top)) & 3}	{"x":{"c":{"d":3},"hi":3,"lo":1,"top":9}}
+path-waits-in-a-sum	gens	y: $.x.hi + 0\nx: {lo: 1, hi: (integer & min(.lo)) & 3}	{"x":{"hi":3,"lo":1},"y":3}
+path-waits-in-a-template	gens	y: {k: {}, &: {v: $.x.a, z: 8}}\nx: {a: .z & min(1), z: 5}	{"x":{"a":5,"z":5},"y":{"k":{"v":5,"z":8}}}
+type-path-waits-for-a-check	gens	T: type({c: {d: ..hi}, lo: integer, hi: integer & min(.lo)})\nx: $.T & {lo: 1, hi: 3}	{"x":{"c":{"d":3},"hi":3,"lo":1}}
+type-path-waits-for-a-check-refused	errc	T: type({c: {d: ..hi}, lo: integer, hi: integer & min(.lo)})\nx: $.T & {lo: 1, hi: 0}	constraint
+type-path-waits-for-a-path-beside-a-kind	gens	T: type({c: {d: ..a}, lo: integer, a: .lo & integer})\nx: $.T & {lo: 1}	{"x":{"a":1,"c":{"d":1},"lo":1}}
+name-path-waits-for-a-check	gens	%T = {c: {d: ..hi}, lo: integer, hi: integer & min(.lo)}\nx: %T & {lo: 1, hi: 3}	{"x":{"c":{"d":3},"hi":3,"lo":1}}
+path-reads-the-check-of-its-own-place	gens	x: {c: {d: ..a, lo: 5}, lo: 1, a: min(.lo) & 3}	{"x":{"a":3,"c":{"d":3,"lo":5},"lo":1}}
+path-reads-the-path-of-its-own-place	gens	x: {lo: 1, a: .lo & integer, c: {d: ..a, lo: 5}}	{"x":{"a":1,"c":{"d":1,"lo":5},"lo":1}}
+path-waits-in-a-circle	errc	x: {a: .c.d & integer, c: {d: ..a}}	path_cycle
+path-waits-in-a-circle-the-data-fills	errc	x: {a: .c.d & integer, c: {d: ..a}} & {a: 1}	path_cycle
+
+# A key that holds a space is not two keys.
+path-of-a-key-with-a-space-is-no-circle	gens	g: $."f n"\n"f n": $.f.n\nf: {n: "A"}	{"f":{"n":"A"},"f n":"A","g":"A"}
+
+# A path into a list names its element by position, wherever the path is read.
+list-path-in-a-match-of-a-type	gens	T: type([{a: match(.a.k, 1, {v: 1}, {v: 2})}])\nx: $.T & [{a: {k: 1}}]	{"x":[{"a":{"k":1,"v":1}}]}
+list-path-in-a-match-of-a-type-other-arm	gens	T: type([{a: match(.a.k, 1, {v: 1}, {v: 2})}])\nx: $.T & [{a: {k: 2}}]	{"x":[{"a":{"k":2,"v":2}}]}
+list-path-in-a-check	gens	x: {l: [{lo: 1, p: min(.lo)}]} & {l: [{p: 5}]}	{"x":{"l":[{"lo":1,"p":5}]}}
+list-path-in-a-check-of-its-own-place	errc	x: [{k: min($.x.0.k)}] & [{k: 5}]	path_cycle
+list-path-in-a-default	gens	x: [*{a: 1, b: .a} | map]	{"x":[{"a":1,"b":1}]}
+list-path-in-a-default-of-a-list	gens	x: [{a: *[1, $.x.0.a.0] | list}]	{"x":[{"a":[1,1]}]}
+list-path-in-a-default-the-data-meets	gens	x: [{p: *{a: 1, b: .a} | map}] & [{p: {b: 1}}]	{"x":[{"p":{"a":1,"b":1}}]}
+list-path-to-its-own-element	errc	x: [[..0], 1]	recursion_unexpanded
+
+# A path by position reads the element written there. One that is absent keeps its position; one its own mark leaves out has none.
+position-past-an-absent-element	gens	x: [maybe($.z), 5, 7]\ny: $.x.1	{"x":[5,7],"y":5}
+position-past-an-absent-element-read-first	gens	y: $.x.1\nx: [maybe($.z), 5, 7]	{"x":[5,7],"y":5}
+position-of-an-absent-element	gens	x: [maybe($.z), 5, 7]\ny: maybe($.x.0)	{"x":[5,7]}
+position-of-an-absent-element-beside-a-value	gens	x: [maybe($.z), 5, 7]\ny: {a: $.x.0, b: 1}	{"x":[5,7],"y":{"b":1}}
+position-past-a-hidden-element	gens	x: [hide(7), 1, 2]\ny: $.x.0	{"x":[1,2],"y":1}
+position-past-a-hidden-element-read-first	gens	y: $.x.0\nx: [hide(7), 1, 2]	{"x":[1,2],"y":1}
+position-past-a-type	gens	x: [type(7), 1, 2]\ny: $.x.0	{"x":[1,2],"y":1}
+position-past-a-mark-in-a-rider	gens	y: $.x.1\nx: [meta(hide(5), {a: 1}), 1, 2]	{"x":[1,2],"y":2}
+position-past-a-mark-in-a-seal	gens	y: $.x.1\nx: [close(hide({})), 1, 2]	{"x":[1,2],"y":2}
+position-past-a-mark-in-a-maybe	gens	y: $.x.1\nx: [maybe(hide(5)), 1, 2]	{"x":[1,2],"y":2}
+position-past-a-mark-in-a-match	gens	y: $.x.1\nx: [match(1, 1, hide(5), 6), 1, 2]	{"x":[1,2],"y":2}
+position-past-a-mark-in-a-meet	gens	y: $.x.1\nx: [hide({}) & {a: 1}, {b: 1}, 2]	{"x":[{"b":1},2],"y":2}
+position-past-a-mark-second-in-a-meet	gens	y: $.x.1\nx: [5 & hide(5), 1, 2]	{"x":[1,2],"y":2}
+position-past-a-hidden-value-read-by-a-path	gens	h: hide(5)\nx: [$.h, 1, 2]\ny: $.x.1	{"x":[5,1,2],"y":1}
+position-in-a-hidden-list-past-a-hidden-element	gens	y: $.x.0\nx: hide([hide(5), 1, 2])	{"y":1}
+position-in-a-hidden-map-past-a-type	gens	y: $.x.l.0\nx: hide({l: type([hide(5), 1, 2])})	{"y":1}
+position-in-two-lists-met-past-a-hidden-element	gens	y: $.x.1\nx: [1, 2] & [hide(5), integer, integer]	{"x":[1,2],"y":2}
+position-in-a-list-written-twice	gens	y: $.x.1\nx: [hide(5), 1, 2]\nx: [hide(5), 1, 2]	{"x":[1,2],"y":2}
+
+# A path that leads through an absent element is read in the list as it stands, each of its positions.
+position-through-an-absent-element	gens	x: [maybe($.z), {a: 1}, {a: 2}]\ny: $.x.0.a	{"x":[{"a":1},{"a":2}],"y":1}
+position-through-an-absent-element-in-a-maybe	gens	x: [maybe($.z), {a: 1}, {a: 2}]\ny: maybe($.x.0.a)	{"x":[{"a":1},{"a":2}],"y":1}
+position-through-an-absent-element-to-a-list	gens	x: [maybe($.z), [maybe($.z), {a: 4}], [{a: 5}]]\ny: $.x.0.0.a	{"x":[[{"a":4}],[{"a":5}]],"y":4}
+position-through-an-absent-element-below-another	gens	x: [maybe($.z), [maybe($.z), {a: 4}], [{a: 5}]]\ny: $.x.1.0.a	{"x":[[{"a":4}],[{"a":5}]],"y":5}
+position-through-an-absent-element-to-nothing	errc	x: [maybe($.z), [maybe($.z), {a: 4}], [{a: 5}]]\ny: $.x.0.1.a	no_path
+position-through-an-element-decided-late	gens	x: [maybe($.z), maybe($.a.k), {a: 1}, {a: 2}]\na: each([1], {j: 1})\ny: $.x.0.a	{"a":[{"j":1}],"x":[{"a":1},{"a":2}],"y":1}
+position-through-an-element-decided-late-below	gens	x: [maybe($.a.k), [maybe($.z), {a: 4}], [{a: 5}]]\na: each([1], {j: 1})\ny: $.x.1.0.a	{"a":[{"j":1}],"x":[[{"a":4}],[{"a":5}]],"y":5}

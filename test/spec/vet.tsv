@@ -431,15 +431,10 @@ vet-at-alias-chain-inner-kind	vet	%F = close({ n: string })\n%U = close({ p: str
 vet-at-alias-chain-inner-closed	vet	%F = close({ n: string })\n%U = close({ p: string, fs: [&: %F] })\n%C = close({ units: [&: %U] })\ncode: type(%C)\n	units: [ { p: "a", fs: [ {n:"x", extra:1} ] } ]\n	{"findings":[{"class":"conflict","code":"closed","path":"$.units.0.fs.0.extra","pointer":"/units/0/fs/0/extra","severity":"error","sites":[{"col":40,"file":"data","len":1,"role":"data","row":1,"src":"1","value":"1"}]}],"opts":{"at":"$.code"},"truncated":false,"verdict":"invalid"}
 
 # A RESIDUAL OPERATOR BELONGS TO THE DOCUMENT IT WAS WRITTEN IN.
-# The fixpoint rebuilds an operator whose operands are not all done
-# yet, and the Go rebuild kept the position while dropping the url --
-# so the value came out belonging to no file, and this report, which
-# asks WHICH document a site is in, called a data value part of the
-# schema and gave it -1:-1 for want of a text to resolve the offset
-# against. The span is deliberately absent in both ports: the operands
-# have been driven, so the value no longer occupies the text that was
-# written.
-vet-residual-op-keeps-its-document	vet	x: min(3)	x: $.z+1\nz: 1\n	{"findings":[{"actual":"$.z+1","class":"conflict","code":"constraint","expected":"min(3)","path":"$.x","pointer":"/x","severity":"error","sites":[{"col":4,"file":"data","len":-1,"role":"data","row":1,"src":"","value":"$.z+1"},{"col":4,"file":"schema","len":3,"role":"schema","row":1,"src":"min","value":"min(3)"}]}],"truncated":false,"verdict":"invalid"}
+# The check refuses the value the sum makes, which belongs to no file,
+# so the finding's `actual` is that value and its site the sum the data
+# wrote. The span is absent in both ports: the site is the first token's.
+vet-residual-op-keeps-its-document	vet	x: min(3)	x: $.z+1\nz: 1\n	{"findings":[{"actual":"2","class":"conflict","code":"constraint","expected":"min(3)","path":"$.x","pointer":"/x","severity":"error","sites":[{"col":4,"file":"data","len":-1,"role":"data","row":1,"src":"","value":"$.z+1"},{"col":4,"file":"schema","len":3,"role":"schema","row":1,"src":"min","value":"min(3)"}]}],"truncated":false,"verdict":"invalid"}
 #
 # A HOLE IS A POSITION IN THE DESTINATION, not a copy of the source.
 # `pack(src, {k:_})` fills `_` with the source child, and the filled
@@ -1673,3 +1668,18 @@ vet-name-join-over-any-refused	verdict	%T = {a: any, b: .a & 5}\nx: %T	{"x":{"a"
 vet-hide-check-over-a-value-refused	verdict	a: 1\ncheck: hide($.a & min(3))	{"a":1}	{"verdict":"error"}
 vet-hide-check-over-a-value	verdict	a: integer\ncheck: hide($.a & min(3))	{"a":5}	{"verdict":"valid"}
 vet-hide-check-over-the-data-refused	verdict	a: integer\ncheck: hide($.a & min(3))	{"a":1}	{"verdict":"invalid"}
+
+# What a sum makes has no place, so where no value is the data's the finding names the sum the data wrote.
+vet-sum-waits-for-its-path-beside-a-check	vet	x: min(3)	x: $.z+1\nz: 5\n	{"findings":[],"truncated":false,"verdict":"valid"}
+vet-sum-waits-for-its-path-beside-a-kind	vet	x: integer	x: $.z+1\nz: 5\n	{"findings":[],"truncated":false,"verdict":"valid"}
+vet-sum-waits-for-its-path-beside-a-list	vet	l: [1, 2]	l: $.k + [2]\nk: [1]\n	{"findings":[],"truncated":false,"verdict":"valid"}
+vet-sum-a-kind-refuses-names-the-sum	vet	x: string	x: $.z+1\nz: 1\n	{"findings":[{"class":"conflict","code":"no_scalar_unify","path":"$.x","pointer":"/x","severity":"error","sites":[{"col":4,"file":"data","len":-1,"role":"data","row":1,"src":"","value":"$.z+1"},{"col":4,"file":"schema","len":6,"role":"schema","row":1,"src":"string","value":"string"}]}],"truncated":false,"verdict":"invalid"}
+vet-sum-a-scalar-refuses-names-the-sum	vet	x: 5	x: $.z+1\nz: 1\n	{"findings":[{"class":"conflict","code":"scalar_value","path":"$.x","pointer":"/x","severity":"error","sites":[{"col":4,"file":"data","len":-1,"role":"data","row":1,"src":"","value":"$.z+1"},{"col":4,"file":"schema","len":1,"role":"schema","row":1,"src":"5","value":"5"}]}],"truncated":false,"verdict":"invalid"}
+vet-sum-of-literals-names-the-sum	vet	x: 3	x: 1 + 1\n	{"findings":[{"class":"conflict","code":"scalar_value","path":"$.x","pointer":"/x","severity":"error","sites":[{"col":4,"file":"data","len":-1,"role":"data","row":1,"src":"","value":"1+1"},{"col":4,"file":"schema","len":1,"role":"schema","row":1,"src":"3","value":"3"}]}],"truncated":false,"verdict":"invalid"}
+vet-sum-a-map-refuses-names-the-sum	vet	x: {a: 1}	x: $.z+1\nz: 1\n	{"findings":[{"class":"conflict","code":"scalar_kind","path":"$.x","pointer":"/x","severity":"error","sites":[{"col":4,"file":"data","len":-1,"role":"data","row":1,"src":"","value":"$.z+1"},{"col":4,"file":"schema","len":1,"role":"schema","row":1,"src":"{","value":"{\\"a\\":1}"}]}],"truncated":false,"verdict":"invalid"}
+vet-sum-a-choice-refuses-names-the-sum	vet	x: *4 | 5	x: $.z+1\nz: 1\n	{"findings":[{"class":"conflict","code":"empty","path":"$.x","pointer":"/x","severity":"error","sites":[{"col":4,"file":"data","len":-1,"role":"data","row":1,"src":"","value":"$.z+1"},{"col":4,"file":"schema","len":1,"role":"schema","row":1,"src":"*","value":"*4|5"}]},{"class":"compat","code":"pref_not_instance","path":"$.x","pointer":"/x","severity":"warning","sites":[{"col":5,"file":"schema","len":1,"role":"schema","row":1,"src":"4","value":"4"}]}],"truncated":false,"verdict":"invalid"}
+vet-sum-a-template-refuses-names-the-sum	vet	l: [&: min(3)]	l: [5, $.z+1]\nz: 1\n	{"findings":[{"actual":"2","class":"conflict","code":"constraint","expected":"min(3)","path":"$.l.1","pointer":"/l/1","severity":"error","sites":[{"col":8,"file":"data","len":-1,"role":"data","row":1,"src":"","value":"$.z+1"},{"col":8,"file":"schema","len":3,"role":"schema","row":1,"src":"min","value":"min(3)"}]}],"truncated":false,"verdict":"invalid"}
+vet-sum-in-a-map-names-the-sum	vet	x: {y: min(3)}	x: {y: $.z+1}\nz: 1\n	{"findings":[{"actual":"2","class":"conflict","code":"constraint","expected":"min(3)","path":"$.x.y","pointer":"/x/y","severity":"error","sites":[{"col":8,"file":"data","len":-1,"role":"data","row":1,"src":"","value":"$.z+1"},{"col":8,"file":"schema","len":3,"role":"schema","row":1,"src":"min","value":"min(3)"}]}],"truncated":false,"verdict":"invalid"}
+vet-sum-of-the-schema-has-no-place	vet	x: $.z+1\nz: 1	x: 5\n	{"findings":[{"class":"conflict","code":"scalar_value","path":"$.x","pointer":"/x","severity":"error","sites":[{"col":4,"file":"data","len":1,"role":"data","row":1,"src":"5","value":"5"},{"col":-1,"file":"","len":-1,"role":"schema","row":-1,"src":"","value":"2"}]}],"truncated":false,"verdict":"invalid"}
+vet-sum-beside-the-datas-value-has-no-place	vet	x: min(3)	x: $.z+1\nx: 7\nz: 1\n	{"findings":[{"class":"conflict","code":"scalar_value","path":"$.x","pointer":"/x","severity":"error","sites":[{"col":4,"file":"data","len":1,"role":"data","row":2,"src":"7","value":"7"},{"col":-1,"file":"","len":-1,"role":"schema","row":-1,"src":"","value":"2"}]}],"truncated":false,"verdict":"invalid"}
+vet-sum-under-at-names-the-sum	vet	p: {x: min(3)}	x: 1 + 1\n	{"findings":[{"actual":"2","class":"conflict","code":"constraint","expected":"min(3)","path":"$.p.x","pointer":"/p/x","severity":"error","sites":[{"col":4,"file":"data","len":-1,"role":"data","row":1,"src":"","value":"1+1"},{"col":8,"file":"schema","len":3,"role":"schema","row":1,"src":"min","value":"min(3)"}]}],"opts":{"at":"$.p"},"truncated":false,"verdict":"invalid"}

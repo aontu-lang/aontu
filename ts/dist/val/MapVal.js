@@ -57,7 +57,7 @@ function snapshotRefSpread(cj, ctx) {
                 v.mark.type = false;
                 return v;
             });
-            snap = (0, RefVal_1.dropPendingMarkWrappers)(snap);
+            snap = (0, SealVal_1.dropPendingMarkWrappers)(snap);
             snapmap.set(sk, snap);
         }
     }
@@ -124,9 +124,11 @@ class MapVal extends BagVal_1.BagVal {
         const te = ctx.explain && (0, utility_1.explainOpen)(ctx, ctx.explain, 'Map', this, peer);
         let done = true;
         let exit = false;
+        // A map met with its kind is the map met with nothing.
+        const alone = peer.isTop || true === peer.isMapKind;
         // NOTE: not a clone! needs to be constructed.
-        let out = (peer.isTop ? this : new MapVal({ peg: (0, BagVal_1.keyTable)() }, ctx));
-        out.copied = peer.isTop || this.copied === peer.copied ? this.copied : undefined;
+        let out = (alone ? this : new MapVal({ peg: (0, BagVal_1.keyTable)() }, ctx));
+        out.copied = alone || this.copied === peer.copied ? this.copied : undefined;
         out.closed = this.closed;
         out.dirSealed = this.dirSealed && (true !== peer.closed || true === peer.dirSealed);
         // A member any term holds open stays open, whichever side holds it.
@@ -161,7 +163,7 @@ class MapVal extends BagVal_1.BagVal {
                 out.relroot = out.relroot || peer.relroot;
                 out.spread.cj = null == out.spread.cj ? peer.spread.cj : (null == peer.spread.cj ? out.spread.cj :
                     (0, BagVal_1.templateKey)(out.spread.cj) === (0, BagVal_1.templateKey)(peer.spread.cj) ? out.spread.cj :
-                        (0, unify_1.unite)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'SPR') }) : ctx, (0, ConjunctVal_1.templateCopy)(out.spread.cj, ctx), (0, ConjunctVal_1.templateCopy)(peer.spread.cj, ctx), 'map-self'));
+                        (0, RefVal_1.meetTemplates)(out.spread.cj, peer.spread.cj, te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'SPR') }) : ctx, 'map-self'));
             }
         }
         else {
@@ -180,6 +182,9 @@ class MapVal extends BagVal_1.BagVal {
                 const declared = this.aliasKeys.includes(key);
                 const keyctx = declared ? ctx.descend(key).setAside() : ctx.descend(key);
                 (0, utility_1.propagateMarks)(this, child);
+                const met = declared || spread_cj.isTop || child._spr === (0, Val_1.spreadId)(spread_cj);
+                // The template meets a member once it has decided.
+                const member = met || !(0, BagVal_1.undecided)(child) ? child : (0, unify_1.unite)(keyctx, child, TOP, 'map-own');
                 let oval;
                 // A DECLARATION IS NOT A CHILD: no template reaches it.
                 if (declared) {
@@ -190,17 +195,13 @@ class MapVal extends BagVal_1.BagVal {
                 }
                 // No `undefined !== child` here: propagateMarks above already
                 // dereferenced it, so a missing child would have thrown there.
-                else if (!spread_cj.isTop
-                    && child._spr === (0, Val_1.spreadId)(spread_cj)) {
+                else if (!spread_cj.isTop && met) {
                     oval = child.done ? child :
                         (0, unify_1.unite)(te ? keyctx.clone({ explain: (0, utility_1.ec)(te, 'KEY:' + key) }) : keyctx, child, TOP, 'map-own');
                     oval._spr = (0, Val_1.spreadId)(spread_cj);
                 }
-                else if (!spread_cj.isTop && (child.isAbsent || (0, BagVal_1.undecided)(child))) {
-                    oval = child.isAbsent ? child :
-                        (0, unify_1.unite)(te ? keyctx.clone({ explain: (0, utility_1.ec)(te, 'KEY:' + key) }) : keyctx, child, TOP, 'map-own');
-                    // Decided to be there: the template applies next pass.
-                    done = done && oval.isAbsent;
+                else if (!met && (member.isAbsent || (0, BagVal_1.undecided)(member))) {
+                    oval = member;
                 }
                 else {
                     // No spread: the shared top, which nothing writes on.
@@ -214,12 +215,12 @@ class MapVal extends BagVal_1.BagVal {
                     }
                     // child is non-nullish: propagateMarks above dereferences it.
                     oval =
-                        child.isNil ? child :
+                        member.isNil ? member :
                             key_spread_cj.isNil ? key_spread_cj :
-                                (0, rider_1.bare)(key_spread_cj) && child.done
-                                    && undefined === keyctx.prov ? child :
-                                    (0, rider_1.bare)(child) && key_spread_cj.done ? key_spread_cj :
-                                        (0, unify_1.unite)(te ? keyctx.clone({ explain: (0, utility_1.ec)(te, 'KEY:' + key) }) : keyctx, child, key_spread_cj, 'map-own');
+                                (0, rider_1.bare)(key_spread_cj) && member.done
+                                    && undefined === keyctx.prov ? member :
+                                    (0, rider_1.bare)(member) && key_spread_cj.done ? key_spread_cj :
+                                        (0, unify_1.unite)(te ? keyctx.clone({ explain: (0, utility_1.ec)(te, 'KEY:' + key) }) : keyctx, member, key_spread_cj, 'map-own');
                     if (!spread_cj.isTop && !oval.isNil) {
                         ;
                         oval._spr = (0, Val_1.spreadId)(spread_cj);
@@ -344,40 +345,6 @@ class MapVal extends BagVal_1.BagVal {
         ctx.explain && (0, utility_1.explainClose)(te, out);
         return out;
     }
-    spreadClone(ctx) {
-        if (!this.isPathDependent)
-            return this;
-        let allScalarKind = true;
-        for (let key in this.peg) {
-            if (!this.peg[key]?.isScalarKind) {
-                allScalarKind = false;
-                break;
-            }
-        }
-        if (!allScalarKind) {
-            // A full instance (`dup`), paths normalised to the
-            // destination: see Val.spreadClone and repathInstance.
-            const out = this.clone(ctx, { dup: true });
-            (0, Val_1.repathInstance)(out, out.path);
-            return out;
-        }
-        let out = super.clone(ctx);
-        out.peg = (0, BagVal_1.keyTable)();
-        for (let entry of Object.entries(this.peg)) {
-            out.peg[entry[0]] = entry[1];
-        }
-        // Must create a new spread object to avoid mutating the original.
-        out.spread = {
-            cj: this.spread.cj ? this.spread.cj.spreadClone(ctx) : undefined,
-        };
-        out.closed = this.closed;
-        out.opened = this.opened;
-        out.dirSealed = this.dirSealed;
-        out.isData = this.isData;
-        out.optionalKeys = [...this.optionalKeys];
-        out.aliasKeys = [...this.aliasKeys];
-        return out;
-    }
     clone(ctx, spec) {
         let out = super.clone(ctx, spec);
         out.peg = (0, BagVal_1.keyTable)();
@@ -394,8 +361,11 @@ class MapVal extends BagVal_1.BagVal {
                     entry[1];
         }
         if (this.spread.cj) {
-            out.spread.cj = this.spread.cj.clone(ctx, spec?.mark || spec?.dup ?
-                { mark: spec?.mark, dup: spec?.dup } : {});
+            out.spread.cj = this.spread.cj.clone(ctx, {
+                mark: spec?.mark ?? {},
+                path: [...out.path, '&'],
+                dup: spec?.dup,
+            });
         }
         out.closed = this.closed;
         out.opened = this.opened;

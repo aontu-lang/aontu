@@ -93,6 +93,22 @@ two are held, and a choice repeated is held once: each meet had
 multiplied the arms, so three templates with a default over a call, read
 through a path, never ended.
 
+A default beside checks over its siblings waits in a type, a name or a
+template for the use, which meets them all, and so does a default with no
+kind beside it. What the data gives in its stead meets the checks too. A
+path to a default reads the default's own paths where the path stands:
+
+| Document | Before | Now |
+|---|---|---|
+| `T: type({lo: integer, hi: integer, p: (*5 \| integer) & min(.lo) & max(.hi)})`, `x: $.T & {lo: 1, hi: 9}` | `invalid-arg` | `x.p` is 5 |
+| the same `T`, `x: $.T & {lo: 6, hi: 9, p: 7}` | `invalid-arg` | `x.p` is 7 |
+| `x: {lo: 1, p: *5 & min(.lo)} & {p: 7}` | `mapval_no_gen` | `x.p` is 7 |
+| `T: type({lo: integer, p: *5 & .lo})`, `x: $.T & {lo: 1}` | `x.p` is 5 | `x.p` is 1 |
+| `T: type({lo: integer, p: *5 \| *.lo})`, `x: $.T & {lo: 6}` | `x.p` is 5 | `disjunct_no_gen` |
+| `%T = {c: string, s: *{u: upper(..c)} \| any}`, `x: %T & {c: "a"}` | `x.s` is `"any"` | `x.s` is `{"u":"A"}` |
+| `x: {lo: 1, hi: *.lo \| integer, c: {d: ..hi, lo: 5}}` | `x.c.d` is 1 | `x.c.d` is 5 |
+| `x: {b: *.a \| integer} & {a?: integer}` | `ref` | `no_gen` |
+
 `vet` answers alike: a default over a call was `incomplete` or `invalid`
 for data the default allows. `vet` in TypeScript also answered `internal`
 on `main` for a document that is one default still waiting for a path,
@@ -118,8 +134,10 @@ Rows: `dr0` on in `test/spec/def-path.tsv` and in
 `test/spec/def-gen.tsv`, the `template-pref-` rows of
 `test/spec/maybe.tsv` and `test/spec/spread.tsv`, `maybe-absent-*`,
 `maybe-present-*` and `template-default-*` of `test/spec/maybe.tsv`,
-`pref-over-*`, `arm-over-*`, `pref-waiting-*` and `pref-absent-*` of
-`test/spec/pref.tsv`, `key-in-a-default*` of `test/spec/gen-key.tsv`,
+`pref-over-*`, `arm-over-*`, `pref-waiting-*`, `pref-absent-*`,
+`*-default-beside-*`, `*-default-map-*`, `path-to-a-*default-*` and
+`default-over-an-*` of `test/spec/pref.tsv`, `type-choice-of-*` of
+`test/spec/disjunct.tsv`, `key-in-a-default*` of `test/spec/gen-key.tsv`,
 `spread-pref-a-*`, `spread-pref-an-*` and `spread-pref-reads-*` of
 `test/spec/spread-pref.tsv`, `fold-conflict-*` of `test/spec/agg.tsv`,
 and `vet-default-over-*` and `vet-copied-default-*` of
@@ -136,6 +154,24 @@ was never made, with or without a default:
 | `d: "a"`, `x: {&: maybe($.d)}`, `x: {b: string}` | `mapval_no_gen` | `{"d": "a", "x": {"b": "a"}}` |
 
 Rows: `spread-required-by-*` of `test/spec/spread-required.tsv`.
+
+### A template's calls are made at the members, however late another template meets it
+
+In both engines, which now answer these as the definition does. Where the
+other template came from a call, such as a `match()` or a `maybe()`, the
+calls of both were made where the templates stand, so a `key()` read the
+key of the map that holds the members, and a call that no member reads
+could refuse the document:
+
+| Document | Before | Now |
+|---|---|---|
+| `x: {&: {i: key()}} & match({a: 1}, {a: 1}, {&: {}})`, `x: {p: {}}` | `{"x":{"p":{"i":"x"}}}` | `{"x":{"p":{"i":"p"}}}` |
+| `x: {&: {i: match(key(), "p", 1, 2)}} & match({a: 1}, {a: 1}, {&: {}})`, `x: {p: {}}` | `{"x":{"p":{"i":2}}}` | `{"x":{"p":{"i":1}}}` |
+| `x: [&: key(0)] & match({a: 1}, {a: 1}, [&: string])`, `x: ["0", "1"]` | `scalar_value` | `{"x":["0","1"]}` |
+| `x: {&: {i: sum([1, 2])}} & match({a: 1}, {a: 1}, {&: {i: 4}})` | `scalar_value` | `{"x":{}}` |
+
+Rows: `template-*-late*` of `test/spec/list.tsv` and `map-template-*-late`
+of `test/spec/map.tsv`.
 
 ### `move()` moves what a path names, and nothing that a call reads
 
@@ -198,14 +234,19 @@ had the member made from the kind alone.
 | `T: type({k: string, a: match(.k, "x", 1, 2)})`, `m: pack(["p", "q"], $.T) & {p: {k: "x"}, q: {k: "y"}}` | both `a` are 2 | `m.p.a` is 1, `m.q.a` is 2 |
 | `T: type({s: string, n: key(), r: .s + "-" + .n})`, `m: {a: $.T & {s: "x"}}` | `mapval_no_gen` | `m.a` is `{"n":"a","r":"x-a","s":"x"}` |
 | `people: {ann: {name: key(), greeting: "hi " + .name}}`, `first: $.people.ann.greeting` | `first` is `"hi ann"` | `first` is `"hi "` |
+| `t: type({n: any, x: maybe(.n.a)})`, `y: $.t & {n: {a: 1}}` | `scalar_kind` | `y.x` is 1 |
+| `t: {m: {k: maybe(..q)}}`, `y: {z: $.t.m, q: 2}` | `y.z` is `{}` | `y.z` is `{"k":2}` |
+| `t: {q: 1, m: {k: maybe(..q)}}`, `y: {z: match(.r, 2, $.t.m), r: 2}` | `y.z` is `{"k":1}` | `y.z` is `{}` |
 
 So a member that a type, a hidden map or a name computes from another is
 computed for each use, and for each member that `pack()`, `each()` or a
 map's template makes from it. 0.76.3 computed it once, with no data, so
 such a member was wrong and nothing said so.
 
-In the last row `first` stands at the top of the document, whose key is
-the empty text, and `first: $.people.ann.name` reads that key too. Give
+The last three rows are `maybe()`, which is read again too: one that finds
+nothing where it is written may find a value in the copy, and the reverse.
+In the row above them `first` stands at the top of the document, whose key
+is the empty text, and `first: $.people.ann.name` reads that key too. Give
 `name` as text, or write the `greeting` where the person stands, to read
 the person's own.
 
@@ -220,7 +261,9 @@ Rows: `copy-same-depth-*`, `type-waits-for-its-use-*`, `late-copy-*`,
 `type-in-a-pack-*`, `type-in-an-each-*`, `hide-in-a-pack-*`,
 `type-key-*`, `hide-key-*`, `type-outer-path-*` and `copy-of-a-*` of
 `test/spec/ref.tsv`, `filter-condition-in-a-type*` of
-`test/spec/gen-filter.tsv`, and `*-over-a-maybe*` of `test/spec/agg.tsv`.
+`test/spec/gen-filter.tsv`, `*-over-a-maybe*` of `test/spec/agg.tsv`, and
+`type-maybe-*`, `hide-maybe-*`, `maybe-in-a-late-copy*` and `maybe-over-*`
+of `test/spec/maybe.tsv`.
 
 ### A sealed schema computes its members from the data beside it
 
@@ -259,12 +302,29 @@ gave:
 | `y: close({a: integer, b: integer, u: .a + 1 + .b})`, `y: {a: 1, b: 2}` | `mapval_no_gen` | `y.u` is 4 |
 | `%T = {a: any, b: any, u: .a + "-" + .b}`, `x: %T & {a: "p", b: "q"}` | `scalar_value` | `x.u` is `"p-q"` |
 
+An operation that waits beside a kind, a check, a map or a list is made
+first and then meets it. It was refused as written there, in a template,
+in a meet, and in the data that `vet` reads:
+
+| Document | Before | Now |
+|---|---|---|
+| `x: {b: .a + 1} & {b: (.a + 1) & integer} & {a: 1}` | `not-scalar-type` | `x.b` is 2 |
+| `x: {k: {a: 1}} & {&: {b: .a + 1}} & {&: {b: integer}}` | `not-scalar-type` | `x.k.b` is 2 |
+| the schema `x: min(3)` with the data `x: $.z + 1`, `z: 5` | invalid | valid |
+| the schema `l: [1, 2]` with the data `l: $.k + [2]`, `k: [1]` | invalid | valid |
+
+Where the schema refuses what such a sum makes, the finding's `actual` is
+the value made, `2` where it was `$.z+1`, and it still points at the sum
+in the data. A sum of two literals has a place there too, where the
+finding had named the schema for both sides.
+
 An operation that waits prints its paths as they are written,
 `.host+":"+.port` where it was `.host+":"+integer`, so the `hash` of a
 document that holds one changes. Rows: `name-joins-*`, `type-joins-*`,
 `hide-joins-*`, `sealed-*joins-*`, `template-name-joins-*`,
 `name-adds-three` and `name-checks-*` of `test/spec/ref.tsv`, and
-`vet-*-joins-*` of `test/spec/vet.tsv`.
+`vet-*-joins-*`, `vet-sum-*` and `vet-residual-op-keeps-its-document` of
+`test/spec/vet.tsv`.
 
 ### A type or a name states a check or a call over its own fields
 
@@ -281,6 +341,14 @@ declared name it now waits, and each use makes it over its own fields:
 | `t: type({c: string, u: upper(.c)})`, `x: $.t & {c: "a"}` | `func_arg` | `{"x":{"c":"a","u":"A"}}` |
 | `t: type({n: list, p: pack(.n, {v: 1})})`, `x: $.t & {n: ["a"]}` | `pack_data` | `x.p` is `{"a":{"v":1}}` |
 | `%T = {l: list, v: each(.l, {v: _})}`, `x: %T & {l: [1]}` | `scalar_kind` | `x.v` is `[{"v":1}]` |
+| `T: type({s: string, z: string, m: match(.z, upper(.s), 1, 2)})`, `x: $.T & {s: "a", z: "A"}` | `mapval_no_gen` | `x.m` is 1 |
+| `T: type({s: string, r: match(.s, "a", "b", "c") + "A"})`, `x: $.T & {s: "a"}` | `x.r` is `"cA"` | `x.r` is `"bA"` |
+| `%T = {c: string, v: match("A", (upper(.c) \| "z"), 1, 2)}`, `x: %T & {c: "a"}` | `x.v` is 2 | `x.v` is 1 |
+
+A map or a list in a pattern of `match`, or in the arguments of a check,
+reads its paths from the place of the call, whichever argument it is.
+`x: {b: 5} & match({k: 1}, {k: ..b}, {v: 2}, {v: 3})` with `b: 1` was
+`mapval_no_gen`, and `x` is `{"b":5,"v":2}`.
 
 What stands as output is refused as before, and so is a conflict between
 two values or two kinds, wherever it stands: with `a: 1`,
@@ -306,10 +374,13 @@ defaults that bound each other, `lo` with `max(.hi)` and `hi` with
 `min(.lo)`, are `empty` once the data gives both, except in a template,
 which checks each member.
 
-Rows: `*-check-over-*`, `*-hash-form*`, `copy-arm-*`, `ring-of-*` and
-`waiting-check-canon-*` of `test/spec/constraint-cross.tsv`,
-`*-call-over-*`, `*-each-over-*`, `*-fold-over-*` and `*-join-over-*` of
-`test/spec/ref.tsv`, and `vet-*-check-*` of `test/spec/vet.tsv`.
+Rows: `*-check-over-*`, `*-hash-form*`, `copy-arm-*`, `ring-of-*`,
+`waiting-check-canon-*`, `*-over-a-call*`, `type-contains-a-call*`,
+`check-map-argument-*` and `type-each-with-a-check-*` of
+`test/spec/constraint-cross.tsv`, `*-call-over-*`, `*-each-over-*`,
+`*-fold-over-*` and `*-join-over-*` of `test/spec/ref.tsv`,
+`*match-pattern-*` and `type-match-*` of `test/spec/gen-match.tsv`,
+`type-fold-in-a-*` and `type-match-in-a-sum` of `test/spec/agg.tsv`, and `vet-*-check-*` of `test/spec/vet.tsv`.
 
 ### A path waits for what a template gives the member it names
 
@@ -340,20 +411,72 @@ before the data had met it:
 | `p: (*{m: .h} \| {}) & {h: [1]}` | `ref` | `{"p":{"h":[1],"m":[1]}}` |
 | `p: (*{l: 1} \| {l: 2, k: 2}) & {k: {c: 1}, n: match(.l, 1, "one", "two")}` | `mapval_no_gen` | `p.n` is `"one"` |
 
-Three more had gone wrong on `main` alone. In Go, a `match` that chooses
+It waits for what the member still computes, too: a path, a call or a
+check that stands beside a kind or a map there. And where a map has more
+than one template, each member reads the paths that lead out of them:
+
+| Document | Before | Now |
+|---|---|---|
+| `x: {c: {d: ..a}, a: .b & {k: 1, l: .k}, b: {j: 2, i: .j}}` | `no_path` | `x.c.d` is `{"i":2,"j":2,"k":1,"l":1}` |
+| `x: {&: {&: {b: .a + 1}} & {&: {c: integer}}, m: {k: {a: 1, c: 1}}}` | `no_path` | `x.m.k` is `{"a":1,"b":2,"c":1}` |
+
+Four more had gone wrong on `main` alone. In Go, a `match` that chooses
 by a sibling, in a name's body, never settled where the name is used at
 the top of a document (#1278). A path that leads through another path to
 a value the data has still to settle was reported as naming nothing, so
 `aontu vet` called the schema `invalid` where it is `incomplete` (#1279).
 In TypeScript, `at()` over a member that a template supplies was
-`no_path`, as `sum()` and `join()` were in 0.76.3 (#1281).
+`no_path`, as `sum()` and `join()` were in 0.76.3 (#1281). And a value
+tried against a schema was tried before the call the schema reads was
+made, where the trial is written first: `x: filter([1, 2, 3], min($.q))`
+with `q: sum([1, 1])` dropped every member. `filter()`, `match()`,
+`emit()` and `contains()` wait for what their conditions, patterns and
+schemas read.
 
 Rows: `path-at-a-*`, `path-to-a-*`, `path-in-a-template-*`,
+`*path-waits-*`, `copied-path-template-*`, `list-path-*`,
 `member-reads-*`, `template-reads-*`, `*-of-a-templates-member*`,
 `name-with-a-match-*` and `template-path-*` of `test/spec/ref.tsv`, with
 their kin in `test/spec/pref.tsv`, `test/spec/disjunct.tsv` and
-`test/spec/spread-pref.tsv`, and `vet-path-through-*`,
-`vet-path-past-*` and `vet-default-over-a-path-*` of `test/spec/vet.tsv`.
+`test/spec/spread-pref.tsv`, `templates-meet-*` of
+`test/spec/spread.tsv`, `vet-path-through-*`, `vet-path-past-*` and
+`vet-default-over-a-path-*` of `test/spec/vet.tsv`, and
+`filter-condition-*`, `match-pattern-*-reads-a-sum*`,
+`emit-pattern-*-reads-a-sum*` and `contains-*-reads-*` of the
+`gen-filter`, `gen-match`, `gen-emit` and `constraint-contains` files.
+
+### An `emit()` waits for what its table, pieces and replacements read
+
+**Breaking.** In both engines, which now answer these as the definition
+does. A template's piece that reads what a call makes, and is written
+before that call, was placed before the call was made. A piece that
+comes to be a list splices into the output, and one placed too early
+nested instead. A `replace` value read that early was refused.
+
+| Document | Before | Now |
+|---|---|---|
+| `x: emit([0], {match: number, body: [filter($.l, above(1)), 9]})`, `l: each([1, 2, 3], _)` | `x` is `[[2,3],9]` | `x` is `[2,3,9]` |
+| `x: emit([0], {match: number, body: [match($.m, 1, [4, 5], 6), 9]})`, `m: sum([0, 1])` | `x` is `[[4,5],9]` | `x` is `[4,5,9]` |
+| `x: emit([0], {match: number, body: [maybe($.l.0), 9]})`, `l: each([[1], 2], _)` | `x` is `[[1],9]` | `x` is `[1,9]` |
+| `x: emit([0], {match: number, body: ["aXb"], replace: {X: $.q.0}})`, `q: each([1, 2], _)` | `replace_value` | `x` is `["a1b"]` |
+
+With the call written first, each was already as it is now. Three
+plainer shapes had gone wrong on `main` alone: a piece that is the path
+itself, `body: [$.l, 9]`, a replacement that is, `replace: {X: $.q}`, and
+a table a call makes, `emit([1], $.q)` with
+`q: each([1], {match: 1, body: ["x"]})`, which was `emit_table`.
+
+A check in a template's body reads the node, as every other value there
+does. The first two were `no_path` in 0.76.3, and in Go on `main`:
+
+| Document | Now |
+|---|---|
+| `x: emit([{a: 1}], {match: {a: number}, body: [{b: 5 & min(.a)}]})` | `{"x":[{"b":5}]}` |
+| `x: emit([{a: 1}], {match: {a: number}, body: [{b: must(.a, "m") & 1}]})` | `{"x":[{"b":1}]}` |
+| `x: emit([{a: 7}], {match: {a: number}, body: [{b: 5 & min(.a)}]})` | `constraint` |
+
+Rows: `emit-piece-*`, `emit-replacement-*`, `emit-table-*` and
+`emit-body-*` of `test/spec/gen-emit.tsv`.
 
 ### A check in a copied body reads the copy's own siblings
 
@@ -371,6 +494,10 @@ where they name nothing.
 | `t: type({a: integer, b: min(.a)})`, `m: $.t & {a: 2, b: 3}` | `invalid-arg` | `{"m":{"a":2,"b":3}}` |
 | `%T = {a: integer, b: must(.a, "m")}`, `m: %T & {a: 1, b: 2}` | `mapval_no_gen` | `must` |
 | `m: {&: {a: integer, b: must(.a, "m")}, p: {a: 1, b: 1}}` | `no_path` in TypeScript | `{"m":{"p":{"a":1,"b":1}}}` |
+| `m: {&: {a: integer, b: min(.a)}, p: {a: $.s, b: 3}, q: {a: 1, b: 3}}`, `s: $.t`, `t: 5` | `m.p` is `{"a":5,"b":3}` | `constraint` |
+
+In the last row each member's check was asked with the last member's
+value.
 
 A rule over a record's own fields can now be stated once, in a type, a
 name or a template, and holds for every record. A document that such a
@@ -381,8 +508,163 @@ path to nothing admitted what no arm holds, so
 in 0.76.3.
 
 Rows: `copied-check-*` and `waiting-check*` of
-`test/spec/constraint-cross.tsv`, and `vet-copied-check-*` of
-`test/spec/vet.tsv`.
+`test/spec/constraint-cross.tsv`, `template-*-of-a-sibling-by-a-path` of
+`test/spec/spread.tsv`, and `vet-copied-check-*` of `test/spec/vet.tsv`.
+
+### A value that holds a written `nil` matches nothing
+
+**Breaking.** In both engines. A written `nil` takes no value, so a map
+or a list that holds one at a member it must have is no value, and
+matches no pattern of `match` and no condition of `filter`. `match` took
+such a value where the rest of it matched, and `filter` was refused or
+kept nothing:
+
+| Document | Before | Now |
+|---|---|---|
+| `x: match({a: 1, k: nil}, {a: 1}, 5, 6)` | 5 | 6 |
+| `x: match({k: nil}, {k: 2}, 5, 6)` | 5 | 6 |
+| `x: filter([{k: nil}, {k: 2}], {k: 2})` | `literal_nil` | `[{"k":2}]` |
+| `x: filter({a: {k: nil}, b: {k: 2}}, map)` | `{}` | `{"b":{"k":2}}` |
+| `x: filter([nil, 2], any)` | `[]` | `[2]` |
+
+Rows: `match-a-*-with-a*nil*` and `match-by-a-map-with-a-nil` of
+`test/spec/gen-match.tsv`, and `filter-a-*nil*` of
+`test/spec/gen-filter.tsv`.
+
+### A long chain written last to first has one limit, whatever its links
+
+**Breaking.** In both engines. Where each field reads the next one written
+below it, a pass of the evaluation resolves one link, and there are nine
+passes, so a chain of ten plain paths is `budget_passes`, as before. A
+link that is a call, an operation or a check, or a path beside a kind,
+read the field below it before that had its value. It waits for it now,
+and has the same limit:
+
+| Longest chain written last to first | Before | Now |
+|---|---|---|
+| plain paths, `$.next` | 9 | 9 |
+| `upper($.next)`, `$.next + 1`, `copy($.next)` | no limit | 9 |
+| `$.next & integer`, `min($.next) & 1`, `maybe($.next)` | no limit | 9 |
+| `match($.next, 1, 1, 2)` | 3 | 9 |
+
+Written first to last, a chain of any length resolves, in 0.76.3 and now.
+Write a longer chain in that order, or raise `trust.budget.passes`. Rows:
+`budget-chain-*` of `test/spec/budget.tsv`.
+
+### A definition that refers to itself behind a call works at any depth, in any order
+
+**Breaking.** In both engines. A definition may lead back to itself from
+inside a call, a check or a default, as in `maybe($.T)`,
+`match(.op, "neg", %E, integer)`, `copy($.T)`, `filter(.items, %T)`,
+`nof(1, $.T, string)` or `when({v: integer}, %T)`. Whether one did was
+read from the document as it stood at that moment, so the answer turned
+on the order of the statements, on a `type()` around the definition, and
+on how many levels the data has:
+
+| Document | Before | Now |
+|---|---|---|
+| `t: $.T & {n: {n: {v: 1}}}`, `T: {v?: integer, n?: match($.k, 1, $.T)}`, `k: 1` | `unify_cycle` | `t` is `{"n":{"n":{"v":1}}}` |
+| `A: {v?: integer, b?: maybe($.B)}`, `B: {w?: integer, a?: maybe($.A)}`, `t: $.A & {b: {a: {v: 1}}}` | `unify_cycle` | `t` is `{"b":{"a":{"v":1}}}` |
+| `T: type({v?: integer, n?: maybe($.W)})`, `W: type($.T)`, `t: $.T & {n: {v: 1}}` | `mapval_no_gen` | `t` is `{"n":{"v":1}}` |
+| `T: {v?: integer, n?: map & maybe($.T)}`, `t: $.T & {n: {v: 1}}` | `scalar_kind` | `t` is `{"n":{"v":1}}` |
+| `t: %T & {v: 1}`, `%T = {v?: integer, l?: filter([{v: 1}, {v: x}], %T)}` | did not end | `t` is `{"l":[{"v":1}],"v":1}` |
+| `%E = {op: string, arg?: match(.op, neg, %E, integer)}`, `e: %E & {op: neg, arg: {op: lit, arg: 5}}` | `not-scalar-type` | `e` is `{"arg":{"arg":5,"op":"lit"},"op":"neg"}` |
+
+So a schema for an expression tree checks each level by its own operator,
+however deep the tree. In TypeScript, write such a definition as a name:
+the parser still runs out of stack on `match(.op, neg, $.E, integer)`,
+where a path is the first argument and a later one too.
+
+A definition that extends itself gives its own fields to every level, and
+a value that breaks them is refused at any level:
+
+| Document | Before | Now |
+|---|---|---|
+| `%x = {side?: string, l?: {side: "l"} & %x}`, `y: %x & {l: {l: {}}}` | `unify_cycle` | `y.l.l.side` is `"l"` |
+| the same `%x`, `y: %x & {l: {l: {side: "r"}}}` | `unify_cycle` | `scalar_value` |
+
+And a definition is a recursion however far down the path back to it
+stands. One nine levels down or more was taken for a plain map, so a copy
+of it that meets nothing was `{}`. It is refused as
+`recursion_unexpanded`, as one of two levels is. Write `$.T & {}` for the
+empty one.
+
+A file that uses such a definition itself, `r: {a: 1, n?: $.r}` beside
+`d: $.r & {n: {}}`, may be included anywhere, where it was `no_path` below
+the top of the document that includes it.
+
+Rows: `recursion-behind-*`, `mutual-recursion-behind-*`,
+`expression-tree-*`, `extended-recursion-*`, `recursion-beside-a-kind*`,
+`recursion-ten-levels-*`, `recursion-through-a-*`,
+`recursion-in-a-*template*`, `copied-*-is-shown` and
+`canon-of-a-recursion-*` of `test/spec/recursion.tsv`, and
+`rp-recursion-*` of `test/spec/root-paths.tsv`.
+
+### `key()`, and a path by position, read where a list's element stands
+
+**Breaking.** #539, in both engines. A list holds no position for an
+element that is absent, or that its own `hide()` or `type()` leaves out,
+which is the entry "A list holds no position for a marked element or one
+that is absence" below. `key()` and `index()` behind an absent element
+still read the position the document writes, and read the one the element
+has in the list now.
+
+A path reads the element written at its position. That counts an element
+found absent, which a path to it reads as absent, and none that its own
+mark leaves out. A path that leads on through an absent element reads the
+list as it stands in the end:
+
+| Document | Before | Now |
+|---|---|---|
+| `x: [maybe($.z), {i: key()}]` | `{"x":[{"i":"1"}]}` | `{"x":[{"i":"0"}]}` |
+| `x: each([1], [hide("h"), key(0)])` | `{"x":[["1"]]}` | `{"x":[["0"]]}` |
+| `t: {n: [hide($.q), 2]} & {n: [2]}`, `q: sum([0, 1])` | `scalar_value` | `t` is `{"n":[2]}` |
+| `x: [maybe($.z), 5, 7]`, `y: $.x.1` | `y` is 5 | the same |
+| `x: [hide(7), 1, 2]`, `y: $.x.0` | `y` is 7 | `y` is 1 |
+| `x: [hide(7), 1, 2]`, `y: $.x.1` | `y` is 1 | `y` is 2 |
+| `x: [maybe($.z), {a: 5}]`, `y: $.x.0.a` | `no_path` | `y` is 5 |
+| `x: [maybe($.z), {a: 5}]`, `y: maybe($.x.0.a)` | no `y` | `y` is 5 |
+
+A `maybe()` that asks only for something below its own place finds
+nothing, and is absent: `x: [1, maybe($.x.1.k), 2]` was `ref`, and is
+`{"x":[1,2]}`.
+
+The mark counts wherever it is made: with the list, as in the `each()`
+above, by what a `match()` chooses, or over a path to what a call makes.
+Two lists that meet pair their elements once each knows which of its own
+stand.
+
+Rows: `key-*-an-absent-element*`, `key-behind-*` and their kin of
+`test/spec/gen-key.tsv`, `index-*-absent-element*` and
+`index-behind-*` of `test/spec/index.tsv`, `list-pairs-once-*` of
+`test/spec/list.tsv`, `position-*` of `test/spec/ref.tsv`,
+`maybe-of-a-member-of-its-own*` of `test/spec/maybe.tsv`, `rp-list-*` of
+`test/spec/root-paths.tsv`, and `why-*` of `test/spec/why.tsv`, where
+`aontu model why` names the sources of the element a position holds.
+
+### `model why` lists a call that waits as its author wrote it
+
+In TypeScript, which now answers as Go does. With `k: integer` and
+`x: match($.k, 2, {a: 5}, {a: 1})`, `aontu model why '$.x'` listed the
+call with what it had read of `$.k`, `match(integer,2,{"a":5},{"a":1})`.
+A template written inside another template has the role `spread`, as the
+outer one has.
+
+Rows: `why-of-a-*` of `test/spec/why.tsv`.
+
+### The hash form keeps what a `maybe()` waits for, and equal kinds fold in Go
+
+In both engines, the canonical text and the hash form of a `maybe()` over
+a call that still waits hold the call. They were `maybe()`, so
+`t: type({n: list, s: maybe(at(.n, 5))})` had the content hash of the
+type that asks for `at(.n, 6)`.
+
+In Go, a choice of two equal kinds, or of two equal maps that hold one,
+folds to a single arm. It was `map|map` where TypeScript wrote `map`, and
+the engines gave one document two content hashes.
+
+Rows: `waiting-*`, `equal-*`, `kinds-with-two-titles*` and
+`a-deprecated-kind-beside-a-plain-one*` of `test/spec/hcanon.tsv`.
 
 ### A document that reads its own place is refused at once
 
@@ -419,7 +701,9 @@ In both engines, which now answer these as the definition does.
   document tells it from the call alone.
 - A mark inside a default is lifted by `copy()` of a literal, by a
   recursion's next level and by `relate()`. `copy(*type({a: 1}) | 2)` was
-  `{}` in TypeScript, and is `{"a":1}`.
+  `{}` in TypeScript, and is `{"a":1}`. A path or a name lifts it too,
+  whether the mark is made yet or not: `t: $.u` with
+  `u: *type({x: 1})` was `{}`, and is `{"t":{"x":1}}`.
 
 Four more had gone wrong on `main` alone, and answer as 0.76.3 does where
 it could read them:
@@ -442,7 +726,8 @@ it could read them:
 
 Rows: `open-*`, `bare-open-*`, `copy-*`, `a-path-copies-*` and
 `at-copies-*` of `test/spec/seal.tsv`, and `copy-*`, `recursion-clears-*`,
-`relate-clears-*` and `move-keeps-*` of `test/spec/marks.tsv`.
+`relate-clears-*`, `path-lifts-*` and `move-keeps-*` of
+`test/spec/marks.tsv`.
 
 ### A name every JavaScript object has is a name like any other
 

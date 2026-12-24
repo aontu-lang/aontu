@@ -143,6 +143,7 @@ func trialCtx(ctx *Ctx) *Ctx {
 		t.err = nil
 		t.untaken = nil
 		t.aside = false
+		t.dropped = false
 		trial = &t
 	}
 	trial.collect = true
@@ -253,7 +254,7 @@ func sealedMiss(pattern Val, own any) bool {
 func ownJSON(v Val, ctx *Ctx, path []string) (any, bool) {
 	gctx := trialCtx(ctx)
 	out, err := clonePath(v, path).Gen(gctx)
-	return out, nil == err && 0 == len(gctx.err)
+	return out, nil == err && 0 == len(gctx.err) && !gctx.dropped
 }
 
 var wraps = map[string]bool{"meta": true, "deprecate": true, "ident": true, "close": true, "open": true}

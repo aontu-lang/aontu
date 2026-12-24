@@ -692,6 +692,16 @@ describe('coverage3-explain', () => {
     Assert.ok(0 < (ctx.explain as any[]).length)
   })
 
+  test('templates-that-meet-explain', () => {
+    const src = 'x:{k:{a:1,b:2}}&{&:{a:1}}&{&:{b:2}} y:[{a:1,b:2}]&[&:{a:1}]&[&:{b:2}]'
+    const plain = A().unify(src)
+    const a0 = A()
+    const ctx = a0.ctx()
+    ctx.explain = []
+    Assert.equal(a0.unify(src, undefined, ctx).canon, plain.canon)
+    Assert.ok(0 < (ctx.explain as any[]).length)
+  })
+
   test('debug-mode-cycle-key', () => {
     // debug builds the human-readable seen key instead of the path index.
     const v = A().unify('a:1 b:$.a c:{d:*2|3}', { debug: true } as any)
@@ -1769,11 +1779,10 @@ describe('coverage3-residual-shapes', () => {
     bumpRecurse(ref, 3)
     Assert.strictEqual(ref.rxc, 7)
 
-    // containsRecurseOf: the depth guard, and a raw reference of a
-    // DIFFERENT length is not the target.
-    Assert.strictEqual(containsRecurseOf(mk(['n']), ['n'], 9), false)
-    Assert.strictEqual(containsRecurseOf(mk(['n']), ['n'], 0), true)
-    Assert.strictEqual(containsRecurseOf(mk(['n', 'm']), ['n'], 0), false)
+    // containsRecurseOf: a raw reference of a DIFFERENT length is not
+    // the target.
+    Assert.strictEqual(containsRecurseOf(mk(['n']), ['n']), true)
+    Assert.strictEqual(containsRecurseOf(mk(['n', 'm']), ['n']), false)
   })
 
 })

@@ -206,3 +206,57 @@ match-own-map-against-a-kind	gens	x: {c: match($.x, integer, 3, true), a: 2}	{"x
 
 # A scrutinee read from a hidden map holds the check beside its kind.
 match-scrutinee-with-a-check-in-a-hidden-map	gens	y: hide({c: boolean & must(true, "m")})\nx: match($.y, {c: 1}, 1, 2)	{"x":2}
+
+# A pattern with a path or a call in it reads as the scrutinee does.
+match-pattern-choice-of-a-call	gens	x: {c: "a", v: match("A", (upper(.c) | "z"), 1, 2)}	{"x":{"c":"a","v":1}}
+name-match-pattern-choice-of-a-call	gens	%T = {c: string, v: match("A", (upper(.c) | "z"), 1, 2)}\nx: %T & {c: "a"}	{"x":{"c":"a","v":1}}
+type-match-pattern-call	gens	T: type({s: string, z: string, m: match(.z, upper(.s), 1, 2)})\nx: $.T & {s: "a", z: "A"}	{"x":{"m":1,"s":"a","z":"A"}}
+type-match-pattern-call-other-arm	gens	T: type({s: string, z: string, m: match(.z, upper(.s), 1, 2)})\nx: $.T & {s: "a", z: "B"}	{"x":{"m":2,"s":"a","z":"B"}}
+match-pattern-map-at-the-place-of-the-call	gens	x: {b: 1} & match({k: 1}, {k: ..b}, {v: 2}, {v: 3})\nb: 5	{"b":5,"x":{"b":1,"v":3}}
+match-pattern-map-at-the-place-of-the-call-taken	gens	x: {b: 5} & match({k: 1}, {k: ..b}, {v: 2}, {v: 3})\nb: 1	{"b":1,"x":{"b":5,"v":2}}
+match-pattern-map-reads-two-steps-up	gens	x: {b: 1, y: match({k: 1}, {k: ...b}, {v: 2}, {v: 3})}\nb: 5	{"b":5,"x":{"b":1,"y":{"v":3}}}
+match-pattern-list-at-the-place-of-the-call	gens	x: {b: 5} & match([1], [..b], {v: 2}, {v: 3})\nb: 1	{"b":1,"x":{"b":5,"v":2}}
+match-pattern-nested-map-at-the-place-of-the-call	gens	x: match({k: {j: 1}}, {k: {j: ...b}}, 2, 3)\nb: 1	{"b":1,"x":2}
+match-pattern-of-a-scalar-path	gens	x: {b: 1, m: match(1, .b, 2, 3)}	{"x":{"b":1,"m":2}}
+match-pattern-map-with-a-check	gens	x: {b: 5} & match({k: 1}, {k: min(..b)}, {v: 2}, {v: 3})\nb: 1	{"b":1,"x":{"b":5,"v":2}}
+
+# Two matches of a type that read one another settle in the copy, whichever is written first.
+type-match-over-a-match	gens	T: type({u: match(.t, true, 1, 2), t: match(.e, "p", true, false), e: "p" | "d"})\nx: $.T & {e: "p"}	{"x":{"e":"p","t":true,"u":1}}
+type-match-over-a-match-written-last	gens	T: type({t: match(.e, "p", true, false), u: match(.t, true, 1, 2), e: "p" | "d"})\nx: $.T & {e: "p"}	{"x":{"e":"p","t":true,"u":1}}
+type-match-in-a-result	gens	T: type({x: match(.z, 1, [match($.y, {a: 1}, 2, 3)], 4), z: integer})\ny: {a: 1}\nw: $.T & {z: 1}	{"w":{"x":[2],"z":1},"y":{"a":1}}
+type-match-over-an-absent-member	gens	T: type({z: maybe(.k), b: match(.z, 1, 1, 2)})\nx: $.T	{"x":{}}
+
+# A member that is a written nil takes no value, so what holds one matches no pattern.
+match-a-map-with-a-nil	gens	x: match({k: nil}, {k: 2}, 5, 6)	{"x":6}
+match-a-map-with-a-nil-by-a-nil	gens	x: match({k: nil}, {k: nil}, 5, 6)	{"x":6}
+match-a-map-with-a-nil-below	gens	x: match({a: {k: nil}}, {a: {k: 2}}, 5, 6)	{"x":6}
+match-a-map-with-a-nil-by-a-kind	gens	x: match({k: nil}, map, 5, 6)	{"x":6}
+match-a-map-with-a-nil-beside	gens	x: match({a: 1, k: nil}, {a: 1}, 5, 6)	{"x":6}
+match-a-list-with-a-nil	gens	x: match([1, nil], [1, 2], 5, 6)	{"x":6}
+match-a-list-with-a-nil-by-a-kind	gens	x: match([nil], list, 5, 6)	{"x":6}
+match-by-a-map-with-a-nil	gens	x: match({k: 2}, {k: nil}, 5, 6)	{"x":6}
+match-a-map-with-an-optional-nil	gens	x: match({k: 2, j?: nil}, {k: 2}, 5, 6)	{"x":5}
+
+# A name whose body is a match isn't closed where the match gives a type, whatever it chooses by.
+name-match-gives-a-type-left-open	gens	%T = match(1, 1, type({x: integer}))\nv: %T & {x: 1, y: 2}	{"v":{"x":1,"y":2}}
+name-match-by-a-path-gives-a-type-left-open	gens	%T = match($.k, 1, type({x: integer}))\nk: 1\nv: %T & {x: 1, y: 2}	{"k":1,"v":{"x":1,"y":2}}
+name-match-in-a-match-gives-a-type-left-open	gens	%T = match(1, 1, match(1, 1, type({x: integer})))\nv: %T & {x: 1, y: 2}	{"v":{"x":1,"y":2}}
+name-match-gives-a-type-as-a-template	gens	%T = match(1, 1, type({x: integer}))\nv: {&: %T, a: {x: 1, y: 2}}	{"v":{"a":{"x":1,"y":2}}}
+path-to-a-match-that-gives-a-type-closed	errc	t: match(1, 1, type({x: integer}))\nv: $.t & {x: 1, y: 2}	closed
+
+# A default's match waits for the document, since a value still to come overrules the default whatever the match gives.
+match-as-a-default-overruled	gens	x: {b: *match($.d, 1, true, true) | *2 | number}\nx: {b: 3}\nd: "a"	{"d":"a","x":{"b":3}}
+match-as-a-default-overruled-in-a-type	gens	x: type({b: *match($.d, 1, true, true) | *2 | number})\ny: $.x & {b: 3}\nd: "a"	{"d":"a","y":{"b":3}}
+match-in-a-default-overruled	gens	x: {b: *{a: match($.d, 1, 5, 6)} | *{a: 2} | map}\nx: {b: {a: 3}}\nd: 1	{"d":1,"x":{"b":{"a":3}}}
+match-in-a-call-in-a-default-overruled	gens	x: {b: *upper(match($.d, 1, "a", 6)) | *2 | number}\nx: {b: 3}\nd: 1	{"d":1,"x":{"b":3}}
+match-as-a-default-beside-another	errc	x: {b: *match($.d, 1, true, true) | *2 | number}\nd: "a"	disjunct_no_gen
+match-as-a-default-beside-another-unread	gens	x: hide(*match($.y, boolean, "b", 1) | *2 | "a")\ny: "a"	{"y":"a"}
+match-as-a-default-over-a-chain	gens	x: *match($.a, 1, 1, 2) | 3\na: match($.b, 1, 1, 2)\nb: match($.c, 1, 1, 2)\nc: 1	{"a":1,"b":1,"c":1,"x":1}
+
+# A pattern that reads what a call makes waits for it, whichever is written first.
+match-pattern-in-a-template-reads-a-sum	gens	x: match({v: 1}, {&: $.q}, "y", "n")\nq: sum([0, 1])	{"q":1,"x":"y"}
+match-pattern-in-a-template-reads-a-sum-written-first	gens	q: sum([0, 1])\nx: match({v: 1}, {&: $.q}, "y", "n")	{"q":1,"x":"y"}
+match-pattern-in-a-list-template-reads-a-sum	gens	x: match([1], [&: $.q], "y", "n")\nq: sum([0, 1])	{"q":1,"x":"y"}
+match-pattern-in-a-list-template-reads-a-sum-written-first	gens	q: sum([0, 1])\nx: match([1], [&: $.q], "y", "n")	{"q":1,"x":"y"}
+match-pattern-by-a-path-reads-a-sum	gens	x: match({v: 1}, $.p, "y", "n")\np: {&: $.q}\nq: sum([0, 1])	{"p":{},"q":1,"x":"y"}
+match-pattern-by-a-path-reads-a-sum-written-first	gens	q: sum([0, 1])\nx: match({v: 1}, $.p, "y", "n")\np: {&: $.q}	{"p":{},"q":1,"x":"y"}

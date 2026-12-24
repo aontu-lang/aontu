@@ -248,8 +248,7 @@ function formatExplain(t: any[], d?: number) {
 }
 
 
-// The walk stops at a preference, whose value is a Val, so a pass over a
-// copy steps into it here.
+// The walk stops at a preference, whose value is a Val, so a pass over a copy steps into it here.
 function walkPrefs(v: Val, fn: (key: string | number | undefined, val: any) => Val): Val {
   return walk(v, (key: string | number | undefined, val: any) => {
     const out: any = fn(key, val)
@@ -259,6 +258,10 @@ function walkPrefs(v: Val, fn: (key: string | number | undefined, val: any) => V
     return out
   })
 }
+
+
+// A list position is a number in one path and its digits in another.
+const under = (path: any[], to: any[]): boolean => path.every((p, i) => String(p) === String(to[i]))
 
 
 function items(o: any) {
@@ -271,7 +274,7 @@ function items(o: any) {
   else {
     return []
   }
-} /* node:coverage ignore next 21 */
+} /* node:coverage ignore next 22 */
 
 
 export type { IncludeOptions }
@@ -292,5 +295,6 @@ export {
   ec,
   explainClose,
   formatExplain,
+  under,
 }
 

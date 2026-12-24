@@ -80,3 +80,37 @@ template-op-ref-list	gen	a:[&:{k:1+$.b},{},{}]\nb:2	{"a":[{"k":3},{"k":3}],"b":2
 # gen-pack.tsv's pack-rel-ref-in-expr. Fixed by the same instance path
 # normalisation. Parity-probed in both engines.
 spread-expr-sibling-ref	gens	rows:{&:{md:"|"+.side_effect} a:{side_effect:readonly}}	{"rows":{"a":{"md":"|readonly","side_effect":"readonly"}}}
+
+# Two templates meet as they stand when neither has a path that leads out, and each at its member otherwise.
+templates-meet-with-an-inner-path	gens	x: {k: {a: 1}} & {&: {c: {d: ..a}}} & {&: {a: .z, z: 1}}	{"x":{"k":{"a":1,"c":{"d":1},"z":1}}}
+templates-meet-with-a-check-of-a-sibling	gens	x: {k: {a: 1, b: 2}, m: {a: 5, b: 6}} & {&: {a: integer}} & {&: {b: min(.a)}}	{"x":{"k":{"a":1,"b":2},"m":{"a":5,"b":6}}}
+templates-meet-with-a-check-of-a-sibling-refused	errc	x: {k: {a: 1, b: 2}, m: {a: 5, b: 3}} & {&: {a: integer}} & {&: {b: min(.a)}}	constraint
+templates-meet-in-a-template	gens	x: {&: {&: {b: .a + 1}} & {&: {c: integer}}, m: {k: {a: 1, c: 1}}}	{"x":{"m":{"k":{"a":1,"b":2,"c":1}}}}
+templates-meet-with-a-sum-and-its-kind	gens	x: {k: {a: 1}} & {&: {b: .a + 1}} & {&: {b: integer}}	{"x":{"k":{"a":1,"b":2}}}
+templates-meet-by-a-path	gens	s: {&: min(..n)}\nx: $.s & {k: 2, &: integer}\nn: 1	{"n":1,"s":{},"x":{"k":2}}
+templates-meet-with-a-path-out	gens	x: {k: 2} & {&: integer} & {&: min(..n)}\nn: 1	{"n":1,"x":{"k":2}}
+templates-meet-with-a-path-out-refused	errc	x: {k: 0} & {&: integer} & {&: min(..n)}\nn: 1	constraint
+
+# A template's check over a sibling is asked of each member, whose siblings may differ.
+template-check-of-a-sibling-by-a-path	errc	x: {&: {a: integer, b: min(.a)}, k: {a: $.z1, b: 3}, m: {a: $.z2, b: 3}}\nz1: $.y1\nz2: $.y2\ny1: 5\ny2: 1	constraint
+template-default-of-a-sibling-by-a-path	gens	x: {&: {a: integer, b: *.a | integer}, k: {a: $.z1}, m: {a: $.z2}}\nz1: $.y1\nz2: $.y2\ny1: 1\ny2: 2	{"x":{"k":{"a":1,"b":1},"m":{"a":2,"b":2}},"y1":1,"y2":2,"z1":1,"z2":2}
+template-optional-check-of-a-sibling-by-a-path	errc	x: {k: {a: $.z1, b: 3}} & {&: {a: integer}} & {&: {b?: min(.a)}}\nz1: $.y1\ny1: 5	constraint
+
+# Where a path leads out, each template stands, one written again once.
+templates-meet-with-two-paths-out	gens	x: {k: 2} & {&: integer} & {&: min(..n)} & {&: max(..m)}\nn: 1\nm: 3	{"m":3,"n":1,"x":{"k":2}}
+templates-meet-with-two-paths-out-refused	errc	x: {k: 4} & {&: integer} & {&: min(..n)} & {&: max(..m)}\nn: 1\nm: 3	constraint
+templates-meet-with-a-path-out-again	gens	x: {k: 2} & {&: integer} & {&: min(..n)} & {&: min(..n)}\nn: 1	{"n":1,"x":{"k":2}}
+templates-meet-with-a-path-off-the-top	errc	x: {k: 2} & {&: integer} & {&: $.a...b}\na: 1	no_path
+templates-meet-in-a-list-with-two-paths-out	gens	x: [2] & [&: integer] & [&: min(..n)] & [&: max(..m)]\nn: 1\nm: 3	{"m":3,"n":1,"x":[2]}
+
+# A member decided in the pass of a meet meets its template there.
+spread-over-a-member-decided-in-a-meet	errc	x: {}\nx: {&: min(5), b: maybe($.d)}\nd: 1	constraint
+spread-over-a-member-decided-in-a-meet-with-a-hidden-map	errc	x: hide({})\nx: {&: integer, b: maybe($.d)}\nd: [1]\ny: $.x	list
+spread-over-a-member-decided-in-a-meet-with-any	errc	x: {b: any}\nx: {&: {k: 1}, b: maybe($.d)}\nd: 1	scalar_kind
+spread-over-a-member-decided-in-a-meet-that-passes	gens	x: {}\nx: {&: min(5), b: maybe($.d)}\nd: 6	{"d":6,"x":{"b":6}}
+spread-over-an-element-decided-in-a-meet	errc	x: []\nx: [&: min(5), maybe($.d)]\nd: 1	constraint
+spread-over-an-element-decided-in-a-meet-with-any	errc	x: [any]\nx: [&: {k: 1}, maybe($.d)]\nd: 1	scalar_kind
+spread-of-a-call-over-a-path-in-a-meet	errc	x: {}\nx: {&: at([5], 0), b: $.d}\nd: [1]	list
+spread-of-a-call-over-a-path-in-a-list-in-a-meet	errc	x: []\nx: [&: at([5], 0), $.d]\nd: [1]	list
+spread-in-a-type-over-a-maybe	gens	q: type({&: {k: 1}, b: maybe($.d)})\nx: $.q\nd: {}	{"d":{},"x":{"b":{"k":1}}}
+spread-in-a-type-over-a-maybe-in-a-list	gens	q: type([&: {k: 1}, maybe($.d)])\nx: $.q\nd: {}	{"d":{},"x":[{"k":1}]}

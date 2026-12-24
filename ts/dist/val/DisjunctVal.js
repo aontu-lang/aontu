@@ -19,8 +19,6 @@ const admission_1 = require("../val/admission");
 const JunctionVal_1 = require("../val/JunctionVal");
 const ConjunctVal_1 = require("../val/ConjunctVal");
 const PathVal_1 = require("../val/PathVal");
-// An arm that reads its place by a path, which another place may answer otherwise.
-const reads = (v) => (0, RefVal_1.holdsReread)(v) || (!v.done && (0, ConjunctVal_1.holdsRef)(v, true));
 class DisjunctVal extends JunctionVal_1.JunctionVal {
     constructor(spec, ctx, _sites) {
         super(spec, ctx);
@@ -41,8 +39,8 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
         peer = peer ?? (0, top_1.top)();
         const te = ctx.explain && (0, utility_1.explainOpen)(ctx, ctx.explain, 'Disjunct', this, peer);
         // Reading an arm can change it in place.
-        const written = undefined === this.reread && this.peg.some(reads) ?
-            this.clone(ctx, { path: this.path }) : undefined;
+        const written = undefined === this.reread && this.peg.some(RefVal_1.reads) ?
+            this.clone(ctx, { path: this.path, dup: true }) : undefined;
         // An arm that isn't read yet is read, the peer held, before the disjunction meets the peer:
         // a default that reaches the arm stands as the arm it is whenever it settles (ruling 89).
         if (!peer.isTop && this.peg.some(ConjunctVal_1.pends) && !this.readArms(peer, ctx, written)) {
@@ -67,13 +65,6 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
         }
         let done = true;
         let oval = [];
-        // A rider still a call resolves first: met member by member it would
-        // write its record on each. Only TypeScript gets here, through the
-        // `_tcc` shortcut in unite, which leaves a peer met with top this pass
-        // undriven.
-        if (true === peer.isFunc && !peer.done && peer.rides()) {
-            peer = peer.unify((0, top_1.top)(), ctx);
-        }
         // The peer's annotations ride the result once, not each member, so a
         // disjunction met with itself is itself.
         const annotated = null != peer.meta || null != peer.deprecation ||
@@ -111,6 +102,7 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
                 const v = this.peg[vI];
                 const trialErr = [];
                 ctx.err = trialErr;
+                const placed = true === v.fromPlace || (!peer.isTop && !(0, RefVal_1.reads)(v));
                 oval[vI] = (0, unify_1.unite)((te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'DIST:' + vI) }) : ctx)
                     .holdArm(this.path, (0, PrefVal_1.prefInnerPeg)(v), member), v, (0, FuncBaseVal_1.ownTerm)(ctx, member), 'dj-peer');
                 // An arm's path into its own place that names nothing fails the arm, once all has settled.
@@ -127,6 +119,9 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
                 }
                 else if (true === v.parentType) {
                     oval[vI] = parentMarked(ctx, oval[vI], true);
+                }
+                if (!oval[vI].isNil) {
+                    oval[vI].fromPlace = placed;
                 }
                 done = done && type_1.DONE === oval[vI].dc;
             }
@@ -211,7 +206,7 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
     }
     // A copy makes again, where it lands, an arm lost to the kind a path read here (ruling 26).
     lose(written, errs) {
-        const over = errs.some((e) => NilVal_1.TRIAL_OVER_KIND === e || true === e.overKind);
+        const over = (0, err_1.lostToKind)(errs);
         if (over && undefined !== written) {
             written.lostArm = true;
             this.reread = [written];
@@ -232,6 +227,7 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
             rctx.untaken = undefined;
             const read = (0, unify_1.unite)(rctx, v, (0, top_1.top)(), 'dj-read');
             if (0 === rctx.err.length && !read.isNil) {
+                read.fromPlace = v.fromPlace;
                 arms.push(...flatArms(read));
             }
             else {
@@ -326,15 +322,13 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
             if (undefined !== toward && 1 < this.peg.length && this.peg.some((arm) => (0, admission_1.armAdmits)(true === arm.isPref ? arm.peg : arm, ctx, toward.v))) {
                 return toward.v;
             }
-            const prefs = this.peg.filter((v) => v instanceof PrefVal_1.PrefVal);
-            if (0 === prefs.length && 1 < this.peg.length) {
+            const best = this.arm();
+            if (!(best instanceof PrefVal_1.PrefVal) && 1 < this.peg.length) {
                 const read = armsAlike(this.peg, ctx, true);
                 const alike = undefined === read || true === ctx.plain ? read : armsAlike(this.peg, ctx, false);
                 if (undefined !== alike) {
                     return alike.out;
                 }
-            }
-            if (0 === prefs.length && 1 < this.peg.length) {
                 const nerr = (0, err_1.makeNilErr)(ctx, 'disjunct_no_gen', this);
                 (0, err_1.descErr)(nerr, ctx);
                 ctx?.adderr(nerr);
@@ -343,24 +337,22 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
                 }
                 return undefined;
             }
-            let best = this.peg[0];
-            if (0 < prefs.length) {
-                best = prefs[0];
-                for (const p of prefs) {
-                    if (p.rank < best.rank) {
-                        best = p;
-                    }
-                }
-            }
             return best.gen(ctx);
         }
         return super.gen(ctx);
+    }
+    // What the choice comes to: its best default, or any of its arms where they are alike.
+    arm() {
+        const prefs = this.peg.filter((v) => v instanceof PrefVal_1.PrefVal);
+        return 0 === prefs.length ? this.peg[0] : prefs.reduce((best, p) => p.rank < best.rank ? p : best);
     }
 }
 exports.DisjunctVal = DisjunctVal;
 // A default's parent type is no arm of the disjunction the default reaches (ruling 89).
 function flatArms(v) {
-    return true === v.isDisjunct ? v.peg.filter((m) => true !== m.parentType) : [v];
+    const arms = true === v.isDisjunct ? v.peg.filter((m) => true !== m.parentType) : [v];
+    arms.forEach((m) => m.fromPlace = v.fromPlace);
+    return arms;
 }
 // The arm preferring nothing, however deep its disjunctions go: `Val.unranked` in spec/Aontu/Meet.lean.
 function unranked(v, ctx) {
@@ -384,18 +376,18 @@ function dedupArms(ctx, oval, ranked) {
             const plain = !ranked && true === a.isPref && true === b.isPref && a.rank === b.rank ?
                 unranked(a, ctx) : NilVal_1.TRIAL_NIL;
             if (b.same(a) && (0, rider_1.sameRec)(b, a)) {
-                oval[vI] = keepRiders(ctx, a, b);
+                oval[vI] = eitherRead(ctx, keepRiders(ctx, a, b), a, b);
                 oval[kI] = plain;
                 continue;
             }
             if (true === a.isPref && true === b.isPref
                 && (0, PrefVal_1.prefInnerPeg)(a).same((0, PrefVal_1.prefInnerPeg)(b)) && (0, rider_1.sameRec)(a, b)) {
                 if (a.rank <= b.rank) {
-                    oval[vI] = keepRiders(ctx, a, b);
+                    oval[vI] = eitherRead(ctx, keepRiders(ctx, a, b), a, b);
                     oval[kI] = plain;
                 }
                 else {
-                    oval[kI] = keepRiders(ctx, b, a);
+                    oval[kI] = eitherRead(ctx, keepRiders(ctx, b, a), a, b);
                     oval[vI] = plain;
                     break;
                 }
@@ -404,11 +396,25 @@ function dedupArms(ctx, oval, ranked) {
             // same value adds nothing to it.
             else if (ranked && (true === a.isPref) !== (true === b.isPref)
                 && (0, PrefVal_1.prefInnerPeg)(a).same((0, PrefVal_1.prefInnerPeg)(b)) && (0, rider_1.sameRec)(a, b)) {
-                oval[vI] = true === a.isPref ? keepRiders(ctx, a, b) : keepRiders(ctx, b, a);
+                oval[vI] = eitherRead(ctx, true === a.isPref ? keepRiders(ctx, a, b) : keepRiders(ctx, b, a), a, b);
                 oval[kI] = NilVal_1.TRIAL_NIL;
             }
         }
     }
+}
+// Arms alike where the choice stands may read apart in a copy, so the one kept stands for each there.
+function eitherRead(ctx, kept, a, b) {
+    if (!(0, RefVal_1.holdsReread)(a) && !(0, RefVal_1.holdsReread)(b)) {
+        return kept;
+    }
+    const written = [a, b].map((v) => {
+        const terms = (0, unify_1.rereadTerms)(v);
+        return 0 === terms.length ? v : 1 === terms.length ? terms[0] : v.place(new ConjunctVal_1.ConjunctVal({ peg: terms }, ctx));
+    });
+    const out = kept.clone(ctx, { path: kept.path });
+    out.reread = [a.place(new DisjunctVal({ peg: written }, ctx))];
+    out.fromPlace = a.fromPlace && b.fromPlace;
+    return out;
 }
 // With such a default the two are held, and meet once it's made: arm by arm, each meet before that would multiply the arms.
 function meetRanked(ctx, a, b) {
@@ -566,6 +572,9 @@ function armsAlike(arms, ctx, plain) {
     return { out: first };
 }
 function genShape(v, out) {
+    if (true === v?.isPref || true === v?.isDisjunct) {
+        return genShape(v.isPref ? v.peg : v.arm(), out);
+    }
     if ('number' === typeof out && true === v?.isScalar) {
         return (true === v.isInteger ? 'i' : true === v.isNumber ? 'f' : 'n') + (0, exactjson_1.exactJSON)(out);
     }

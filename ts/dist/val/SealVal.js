@@ -9,13 +9,15 @@ exports.sealChild = sealChild;
 exports.fixSeals = fixSeals;
 exports.markedElement = markedElement;
 exports.plainCopy = plainCopy;
+exports.liftCopy = liftCopy;
+exports.dropPendingMarkWrappers = dropPendingMarkWrappers;
 const type_1 = require("../type");
+const utility_1 = require("../utility");
 const ConjunctVal_1 = require("./ConjunctVal");
 const FeatureVal_1 = require("./FeatureVal");
 const top_1 = require("./top");
-// `close()` and `open()` with no argument. `close()` folds LAST in a
-// conjunct, so it closes the whole meet rather than the first term it
-// finds; `open()` folds first, so it lifts a seal before anything is added.
+// `close()` and `open()` with no argument. `close()` folds LAST in a conjunct, so it closes the whole meet rather than
+// the first term it finds; `open()` folds first, so it lifts a seal before anything is added.
 class SealVal extends FeatureVal_1.FeatureVal {
     constructor(spec, ctx) {
         super({ ...spec, peg: [] }, ctx);
@@ -36,8 +38,7 @@ class SealVal extends FeatureVal_1.FeatureVal {
         if (true === p.isSeal) {
             return this.closed || !p.closed ? this : p;
         }
-        // A copy, not the peer: a disjunction trials every alternative
-        // against one peer, and a seal set in place would leak across them.
+        // A copy, not the peer: a disjunction trials every alternative against one, and a seal set in place would leak.
         if (true === p.isMap || true === p.isList) {
             if (this.beneath) {
                 return sealChild(ctx, p, true);
@@ -146,6 +147,59 @@ function plainCopy(v, path) {
     }
     return v;
 }
+// A copy takes `x` from a pending NESTED `hide(x)`/`type(x)`; a root
+// wrapper is left for the caller, which defers on it. So is an `each`'s
+// template, whose mark leaves every instance out of the list it makes.
+function dropPendingMarkWrappers(v) {
+    return (0, utility_1.walk)(v, (key, val, parent) => {
+        const held = undefined === key || (true === parent?.isEachFunc && 1 === Number(key));
+        const out = held ? val : withinMarks(val);
+        if (true === out.isPref && out.peg !== withinMarks(out.peg)) {
+            out.peg = dropPendingMarkWrappers(withinMarks(out.peg));
+            out.resuper();
+        }
+        return out;
+    });
+}
+function withinMarks(v) {
+    return (true === v?.isTypeFunc || true === v?.isHideFunc) && !v.done && null != v.peg?.[0] ?
+        withinMarks(v.peg[0]) : v;
+}
+// A list holds no position for an element its own mark leaves out, so a
+// copy drops the element where clearing the mark would show it.
+function dropMarkedElements(v) {
+    return (0, utility_1.walkPrefs)(v, (_key, val) => {
+        if (true === val.isList && Array.isArray(val.peg)) {
+            val.peg = val.peg.filter((e) => !markedElement(val, e));
+        }
+        return val;
+    });
+}
+function liftCopy(v, typed) {
+    let out = v;
+    // A type() or hide() that a mark left unmade, or that a move() takes, is read through.
+    for (; true === out.isTypeFunc || true === out.isHideFunc; out = out.peg[0]) {
+        typed ||= true === out.isTypeFunc;
+    }
+    out = dropMarkedElements(out);
+    // The copy carries a held constraint without its type.
+    out = (0, utility_1.walkPrefs)(out, (_key, val) => {
+        // A marked call is left unmade, and stamped done; its copy has it to make.
+        if (true === val.isFunc && val.done) {
+            val.dc = 0;
+        }
+        val.mark.type = false;
+        val.mark.hide = false;
+        const held = val.held;
+        return true === val.isConstraintKind && null != held ?
+            held : val;
+    });
+    out = dropPendingMarkWrappers(out);
+    if (typed) {
+        sealTree(out, true);
+    }
+    return out;
+}
 // A copy stands at another place, so a seal its target's place made is a seal of the value there.
 function fixSeals(v, path) {
     if (true === v?.isMap || true === v?.isList) {
@@ -178,6 +232,6 @@ function sealChild(ctx, child, dir = false, later) {
     return out;
 }
 // A directive's seal takes the keys of the other terms at its place, and refuses the data's.
-const takes = (bag, peer) => true === bag.dirSealed && true !== peer?.isData; /* node:coverage ignore next 13 */
+const takes = (bag, peer) => true === bag.dirSealed && true !== peer?.isData; /* node:coverage ignore next 15 */
 exports.takes = takes;
 //# sourceMappingURL=SealVal.js.map

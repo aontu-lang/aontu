@@ -547,7 +547,7 @@ function named(side, v) {
         if (def === inner) {
             return (0, CloseFuncVal_1.mayBag)(inner) ? v : inner;
         }
-        if ((0, RecurseVal_1.containsRecurseOf)(def, inner.peg, 0, side.root, new Set(), inner.template)) {
+        if ((0, RecurseVal_1.containsRecurseOf)(def, inner.peg, side.root, inner.template)) {
             return def;
         }
         if (!side.sealed.has(def)) {

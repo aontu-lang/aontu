@@ -598,6 +598,15 @@ function capture(fn) {
         Assert.equal(v.canon, '{"a":1.5,"b":0d1230,"c":0d1.5}');
         Assert.ok(0 < ctx.explain.length);
     });
+    (0, node_test_1.test)('templates-that-meet-explain', () => {
+        const src = 'x:{k:{a:1,b:2}}&{&:{a:1}}&{&:{b:2}} y:[{a:1,b:2}]&[&:{a:1}]&[&:{b:2}]';
+        const plain = A().unify(src);
+        const a0 = A();
+        const ctx = a0.ctx();
+        ctx.explain = [];
+        Assert.equal(a0.unify(src, undefined, ctx).canon, plain.canon);
+        Assert.ok(0 < ctx.explain.length);
+    });
     (0, node_test_1.test)('debug-mode-cycle-key', () => {
         // debug builds the human-readable seen key instead of the path index.
         const v = A().unify('a:1 b:$.a c:{d:*2|3}', { debug: true });
@@ -1442,11 +1451,10 @@ function capture(fn) {
         // Monotone, like the residual arm beside it.
         (0, RecurseVal_1.bumpRecurse)(ref, 3);
         Assert.strictEqual(ref.rxc, 7);
-        // containsRecurseOf: the depth guard, and a raw reference of a
-        // DIFFERENT length is not the target.
-        Assert.strictEqual((0, RecurseVal_1.containsRecurseOf)(mk(['n']), ['n'], 9), false);
-        Assert.strictEqual((0, RecurseVal_1.containsRecurseOf)(mk(['n']), ['n'], 0), true);
-        Assert.strictEqual((0, RecurseVal_1.containsRecurseOf)(mk(['n', 'm']), ['n'], 0), false);
+        // containsRecurseOf: a raw reference of a DIFFERENT length is not
+        // the target.
+        Assert.strictEqual((0, RecurseVal_1.containsRecurseOf)(mk(['n']), ['n']), true);
+        Assert.strictEqual((0, RecurseVal_1.containsRecurseOf)(mk(['n', 'm']), ['n']), false);
     });
 });
 (0, node_test_1.describe)('coverage3-link', () => {

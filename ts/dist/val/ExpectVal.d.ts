@@ -10,7 +10,8 @@ declare class ExpectVal extends FeatureVal {
     get canon(): string;
     constructor(spec: ValSpec, ctx?: AontuContext);
     unify(peer: Val, ctx: AontuContext): Val;
-    gen(ctx: AontuContext): undefined;
+    clone(ctx: AontuContext, spec?: ValSpec): Val;
+    gen(ctx: AontuContext): any;
     inspection(d?: number): string;
 }
 export { ExpectVal, };

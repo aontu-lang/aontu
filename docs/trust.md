@@ -225,7 +225,11 @@ Four notes on how the budgets behave, and one caveat:
   in **both** engines, so the pass budget is part of the shared
   language surface: nine links fit, ten exhaust it as `budget_passes`,
   pinned by the shared `budget-chain-*` rows in
-  [test/spec/budget.tsv](../test/spec/budget.tsv).
+  [test/spec/budget.tsv](../test/spec/budget.tsv). A link through a call,
+  an operation or a check, or one that stands beside a kind, takes a pass
+  as a plain one does. One that waits for the document to settle, as
+  `sum`, `at` and `each` do, takes two. The limit counts links written
+  before the value they read: written after it, one pass reads them all.
 - The engines evaluate a document with links again, in rounds, until
   no link's template is new, and the rounds have the pass budget as
   well. A link a template carries sends its own template the round

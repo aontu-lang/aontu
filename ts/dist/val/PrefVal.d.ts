@@ -14,12 +14,14 @@ declare class PrefVal extends FeatureVal {
     isPref: boolean;
     isGenable: boolean;
     cjo: number;
-    superpeg: Val;
+    private gate?;
     rank: number;
     narrowed?: Val;
     alone?: Val;
     constructor(spec: ValSpec, ctx?: AontuContext);
-    private resuper;
+    get superpeg(): Val;
+    set superpeg(gate: Val);
+    resuper(ctx?: AontuContext): void;
     private restand;
     private overMet;
     private readAlone;

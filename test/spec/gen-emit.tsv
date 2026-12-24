@@ -293,3 +293,51 @@ emit-declared-table-match-in-a-sum	gens	r: [{c: [{n: id, t: "s"}]}]\n%f = emit(_
 
 # A key any JavaScript object has is a key like another.
 emit-binds-a-proto-key	gens	s: [{k: a}]\no: emit($.s, {match: {k: a}, body: [{x: {__proto__: .k, constructor: .k}}]})	{"o":[{"x":{"__proto__":"a","constructor":"a"}}],"s":[{"k":"a"}]}
+
+# A pattern that reads what a call makes waits for it, whichever is written first.
+emit-pattern-in-a-template-reads-a-sum	gens	x: emit([{v: 1}, "k"], [{match: {&: $.q}, body: ["b"]}, {match: any, body: ["c"]}])\nq: sum([0, 1])	{"q":1,"x":["b","c"]}
+emit-pattern-in-a-template-reads-a-sum-written-first	gens	q: sum([0, 1])\nx: emit([{v: 1}, "k"], [{match: {&: $.q}, body: ["b"]}, {match: any, body: ["c"]}])	{"q":1,"x":["b","c"]}
+
+# WHAT AN EMIT READS MAY BE A CALL MADE LATER: a piece that comes to be a list splices, a replacement is its text, and a table is what the call makes.
+emit-piece-of-what-a-call-makes-splices	gens	x: emit([0], {match: number, body: [$.l, 9]})\nl: each([1, 2, 3], _)	{"l":[1,2,3],"x":[1,2,3,9]}
+emit-piece-of-what-a-call-makes-splices-made-first	gens	l: each([1, 2, 3], _)\nx: emit([0], {match: number, body: [$.l, 9]})	{"l":[1,2,3],"x":[1,2,3,9]}
+emit-piece-of-what-a-call-makes-through-a-path-splices	gens	x: emit([0], {match: number, body: [$.l, 9]})\nl: $.m\nm: each([1, 2], _)	{"l":[1,2],"m":[1,2],"x":[1,2,9]}
+emit-piece-of-what-a-call-makes-through-a-path-splices-made-first	gens	m: each([1, 2], _)\nl: $.m\nx: emit([0], {match: number, body: [$.l, 9]})	{"l":[1,2],"m":[1,2],"x":[1,2,9]}
+emit-piece-filters-what-a-call-makes	gens	x: emit([0], {match: number, body: [filter($.l, above(1)), 9]})\nl: each([1, 2, 3], _)	{"l":[1,2,3],"x":[2,3,9]}
+emit-piece-filters-what-a-call-makes-made-first	gens	l: each([1, 2, 3], _)\nx: emit([0], {match: number, body: [filter($.l, above(1)), 9]})	{"l":[1,2,3],"x":[2,3,9]}
+emit-piece-filters-by-what-a-call-makes	gens	x: emit([0], {match: number, body: [filter([1, 2, 3], above($.m)), 9]})\nm: sum([0, 1])	{"m":1,"x":[2,3,9]}
+emit-piece-filters-by-what-a-call-makes-made-first	gens	m: sum([0, 1])\nx: emit([0], {match: number, body: [filter([1, 2, 3], above($.m)), 9]})	{"m":1,"x":[2,3,9]}
+emit-piece-matches-what-a-call-makes	gens	x: emit([0], {match: number, body: [match($.m, 1, [4, 5], 6), 9]})\nm: sum([0, 1])	{"m":1,"x":[4,5,9]}
+emit-piece-matches-what-a-call-makes-made-first	gens	m: sum([0, 1])\nx: emit([0], {match: number, body: [match($.m, 1, [4, 5], 6), 9]})	{"m":1,"x":[4,5,9]}
+emit-piece-of-an-element-a-call-makes	gens	x: emit([0], {match: number, body: [maybe($.l.0), 9]})\nl: each([[1], 2], _)	{"l":[[1],2],"x":[1,9]}
+emit-piece-of-an-element-a-call-makes-made-first	gens	l: each([[1], 2], _)\nx: emit([0], {match: number, body: [maybe($.l.0), 9]})	{"l":[[1],2],"x":[1,9]}
+emit-piece-emits-what-a-call-makes	gens	x: emit([0], {match: number, body: [emit($.l, {match: number, body: [_]}), 9]})\nl: each([1, 2], _)	{"l":[1,2],"x":[1,2,9]}
+emit-piece-emits-what-a-call-makes-made-first	gens	l: each([1, 2], _)\nx: emit([0], {match: number, body: [emit($.l, {match: number, body: [_]}), 9]})	{"l":[1,2],"x":[1,2,9]}
+emit-piece-in-a-list-of-what-a-call-makes	gens	x: emit([0], {match: number, body: [[$.l], 9]})\nl: each([1, 2], _)	{"l":[1,2],"x":[1,2,9]}
+emit-piece-in-a-list-of-what-a-call-makes-made-first	gens	l: each([1, 2], _)\nx: emit([0], {match: number, body: [[$.l], 9]})	{"l":[1,2],"x":[1,2,9]}
+emit-piece-map-holds-what-a-call-makes	gens	x: emit([0], {match: number, body: [{l: $.l}, 9]})\nl: each([1, 2], _)	{"l":[1,2],"x":[{"l":[1,2]},9]}
+emit-piece-map-holds-what-a-call-makes-made-first	gens	l: each([1, 2], _)\nx: emit([0], {match: number, body: [{l: $.l}, 9]})	{"l":[1,2],"x":[{"l":[1,2]},9]}
+emit-replacement-is-what-a-call-makes	gens	x: emit([0], {match: number, body: ["aXb"], replace: {X: $.q}})\nq: join(["1", "2"], "-")	{"q":"1-2","x":["a1-2b"]}
+emit-replacement-is-what-a-call-makes-made-first	gens	q: join(["1", "2"], "-")\nx: emit([0], {match: number, body: ["aXb"], replace: {X: $.q}})	{"q":"1-2","x":["a1-2b"]}
+emit-replacement-is-a-member-a-call-makes	gens	x: emit([0], {match: number, body: ["aXb"], replace: {X: $.q.0}})\nq: each([1, 2], _)	{"q":[1,2],"x":["a1b"]}
+emit-replacement-is-a-member-a-call-makes-made-first	gens	q: each([1, 2], _)\nx: emit([0], {match: number, body: ["aXb"], replace: {X: $.q.0}})	{"q":[1,2],"x":["a1b"]}
+emit-replacement-adds-what-a-call-makes	gens	x: emit([0], {match: number, body: ["aXb"], replace: {X: "n" + $.q}})\nq: sum([1, 2])	{"q":3,"x":["an3b"]}
+emit-replacement-adds-what-a-call-makes-made-first	gens	q: sum([1, 2])\nx: emit([0], {match: number, body: ["aXb"], replace: {X: "n" + $.q}})	{"q":3,"x":["an3b"]}
+emit-table-is-what-a-call-makes	gens	x: emit([1], $.q)\nq: each([1], {match: 1, body: ["x"]})	{"q":[{"body":["x"],"match":1}],"x":["x"]}
+emit-table-is-what-a-call-makes-made-first	gens	q: each([1], {match: 1, body: ["x"]})\nx: emit([1], $.q)	{"q":[{"body":["x"],"match":1}],"x":["x"]}
+emit-table-is-what-a-meet-with-a-call-makes	gens	x: emit([1], $.q)\nq: pack(["match"], 1) & {body: ["x"]}	{"q":{"body":["x"],"match":1},"x":["x"]}
+emit-table-is-what-a-meet-with-a-call-makes-made-first	gens	q: pack(["match"], 1) & {body: ["x"]}\nx: emit([1], $.q)	{"q":{"body":["x"],"match":1},"x":["x"]}
+emit-table-is-what-a-call-makes-through-a-path	gens	x: emit([1], $.q)\nq: $.r\nr: each([1], {match: 1, body: ["x"]})	{"q":[{"body":["x"],"match":1}],"r":[{"body":["x"],"match":1}],"x":["x"]}
+emit-table-is-what-a-call-makes-through-a-path-made-first	gens	r: each([1], {match: 1, body: ["x"]})\nq: $.r\nx: emit([1], $.q)	{"q":[{"body":["x"],"match":1}],"r":[{"body":["x"],"match":1}],"x":["x"]}
+emit-table-is-a-name-for-a-call	gens	x: emit([1], %q)\n%q = at([{match: number, body: ["x"]}], 0)	{"x":["x"]}
+emit-table-is-a-name-for-a-call-made-first	gens	%q = at([{match: number, body: ["x"]}], 0)\nx: emit([1], %q)	{"x":["x"]}
+emit-table-is-no-table	errc	x: emit([1], $.q)\nq: 5	emit_table
+emit-table-made-by-a-call-is-no-table	errc	x: emit([1], $.q)\nq: sum([1, 2])	emit_table
+# A check in a body reads the node, as every other value in it does.
+emit-body-bound-reads-the-node	gens	x: emit([{a: 1}], {match: {a: number}, body: [{b: 5 & min(.a)}]})	{"x":[{"b":5}]}
+emit-body-bound-reads-the-node-refuses	errc	x: emit([{a: 7}], {match: {a: number}, body: [{b: 5 & min(.a)}]})	constraint
+emit-body-bound-meets-its-peer	gens	x: emit([{a: 1}], {match: {a: number}, body: [{b: min(.a)}]}) & [{b: 5}]	{"x":[{"b":5}]}
+emit-body-must-reads-the-node	gens	x: emit([{a: 1}], {match: {a: number}, body: [{b: must(.a, "m") & 1}]})	{"x":[{"b":1}]}
+emit-body-count-reads-the-node	gens	x: emit([{a: 1}], {match: {a: number}, body: [{b: nof(1, .a, 2) & 1}]})	{"x":[{"b":1}]}
+emit-body-contains-reads-the-node	gens	x: emit([{a: 1}], {match: {a: number}, body: [{b: [1, 2] & contains(.a)}]})	{"x":[{"b":[1,2]}]}
+emit-body-bound-names-no-field	errc	x: emit([{a: 1}], {match: {a: number}, body: [5 & min(.n)]})	emit_ref

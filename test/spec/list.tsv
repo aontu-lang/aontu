@@ -79,3 +79,35 @@ list-bare-no-sibling-path	err	{a: 1}, {b: .a}	at path $.1.b
 list-bare-punct-path	err	foo = 1	at path $.1
 list-bare-punct-quoted-path	err	"%a" = 1	at path $.1
 list-bare-punct-tilde-path	err	foo ~ 1	at path $.1
+
+# Two lists pair by position once each knows which of its elements stand.
+list-pairs-once-a-hidden-element-is-made	gens	t: {n?: each([1], hide($.q.r))} & {n: [{v: 1}]}\nq: {r: at([{v?: integer}], 0)}	{"q":{"r":{}},"t":{"n":[{"v":1}]}}
+list-pairs-once-a-hidden-element-is-made-made-first	gens	q: {r: at([{v?: integer}], 0)}\nt: {n?: each([1], hide($.q.r))} & {n: [{v: 1}]}	{"q":{"r":{}},"t":{"n":[{"v":1}]}}
+list-pairs-once-a-typed-element-is-made	gens	t: {n?: each([1], type($.q.r))} & {n: [{v: 1}]}\nq: {r: at([{v?: integer}], 0)}	{"q":{"r":{}},"t":{"n":[{"v":1}]}}
+list-pairs-once-a-typed-element-is-made-made-first	gens	q: {r: at([{v?: integer}], 0)}\nt: {n?: each([1], type($.q.r))} & {n: [{v: 1}]}	{"q":{"r":{}},"t":{"n":[{"v":1}]}}
+
+# The template covers an element that its own mark leaves out, as it does the others, and may refuse it.
+list-template-refuses-a-hidden-element	errc	v: [hide("a"), 1, &: integer]	no_scalar_unify
+list-template-refuses-a-typed-element	errc	v: [type("a"), 1, &: integer]	no_scalar_unify
+list-template-refuses-a-hidden-element-under-maybe	errc	v: [maybe(hide("a")), 1, &: integer]	no_scalar_unify
+list-template-refuses-a-hidden-element-beside-data	errc	v: [hide("a"), 1, &: integer] & [1, 2]	no_scalar_unify
+list-template-refuses-an-element-a-path-hides	errc	v: [hide($.q), 1, &: integer] & [1, 2]\nq: "a"	no_scalar_unify
+list-template-refuses-a-hidden-elements-member	errc	v: [hide({a: "x"}), {a: 2}, &: {a: integer}] & [{a: 2}, {a: 3}]	no_scalar_unify
+list-template-takes-a-hidden-element	gens	v: [hide(1), 1, &: integer] & [1, 2]	{"v":[1,2]}
+list-template-takes-a-hidden-elements-member	gens	v: [hide({a: 1}), {a: 2}, &: {a: integer}] & [{a: 2}, {a: 3}]	{"v":[{"a":2},{"a":3}]}
+list-template-that-arrives-meets-no-hidden-element	gens	v: [hide("a"), 1] & [&: integer]	{"v":[1]}
+
+# A template's own calls are each member's, however late another template meets it.
+template-key-with-a-template-that-arrives-late	gens	x: [&: {i: key()}] & match({a: 1}, {a: 1}, [&: {}])\nx: [{}, {}]	{"x":[{"i":"0"},{"i":"1"}]}
+template-index-with-a-template-that-arrives-late	gens	x: [&: {i: index()}] & match({a: 1}, {a: 1}, [&: {}])\nx: [{}, {}]	{"x":[{"i":0},{"i":1}]}
+template-key-as-the-element-with-one-that-arrives-late	gens	x: [&: key(0)] & match({a: 1}, {a: 1}, [&: string])\nx: ["0", "1"]	{"x":["0","1"]}
+template-match-on-key-with-one-that-arrives-late-refused	errc	x: [&: match(key(0), "0", string, any)] & match({a: 1}, {a: 1}, [&: any])\nx: [42, 24]	no_scalar_unify
+template-match-on-key-with-one-that-arrives-late-holds	gens	x: [&: match(key(0), "0", string, any)] & match({a: 1}, {a: 1}, [&: any])\nx: ["a", 24]	{"x":["a",24]}
+template-match-on-key-with-a-maybe-refused	errc	x: [&: match(key(0), "0", string, any)] & maybe($.y)\ny: [&: any]\nx: [42, 24]	no_scalar_unify
+template-match-on-key-in-a-choice-refused	errc	x: (null | [&: match(key(0), "0", string, any)]) & (null | [&: any] & rest(any, {if: [&: match(key(0), "0", number, any)], keys: "0"}))\nx: [42, 24]	empty
+template-match-on-key-in-a-choice-holds	gens	x: (null | [&: match(key(0), "0", string, any)]) & (null | [&: any] & rest(any, {if: [&: match(key(0), "0", number, any)], keys: "0"}))\nx: ["a", 24]	{"x":["a",24]}
+# A position counts what stands before it, and one that may still leave holds back only the paths past it.
+path-to-an-element-before-one-that-may-leave	gens	x: [1, match($.k, 1, hide(2), 2, 3), 3]\nk: sum([1])\ny: $.x.0	{"k":1,"x":[1,3],"y":1}
+path-to-an-absent-element-beside-a-marked-one	gens	x: [maybe($.z), hide(1), 5, $.x.0]	{"x":[5]}
+key-from-above-the-root-beside-an-absent-element	gens	x: [maybe($.z), key(9)]	{"x":[""]}
+mark-that-rests-on-the-place-it-moves-refused	errc	x: [match($.x.1.i, 1, hide(5)), {i: index()}]	listval_no_gen

@@ -75,6 +75,9 @@ function overKind(ctx: AontuContext, nil: any): Val {
 }
 
 
+const lostToKind = (errs: any[]): boolean => errs.some((e) => TRIAL_OVER_KIND === e || true === e.overKind)
+
+
 const framed = (v: any): string => v.framed ?? v.canon
 
 
@@ -291,11 +294,12 @@ class AontuError extends Error {
   }
 
   errs: () => NilVal[]
-} /* node:coverage ignore next 12 */
+} /* node:coverage ignore next 13 */
 
 
 export {
   getHint,
+  lostToKind,
   makeNilErr,
   overKind,
   descErr,

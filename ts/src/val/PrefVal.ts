@@ -11,25 +11,26 @@ import {
 
 import { AontuContext } from '../ctx'
 import { unite } from '../unify'
-import { AontuError, makeNilErr } from '../err'
+import { AontuError, lostToKind, makeNilErr, overKind } from '../err'
 
 import {
   explainOpen,
   ec,
   explainClose,
   canonRiders,
+  under,
 } from '../utility'
 
 
 import { top } from './top'
 
 import { FeatureVal } from './FeatureVal'
-import { ownTerm, trialUnify } from './FuncBaseVal'
+import { inTrial, ownTerm, trialUnify } from './FuncBaseVal'
 import { superOf, probeOf, unprobe } from './SuperFuncVal'
 import { meetRanked, unread } from './DisjunctVal'
 import { ConjunctVal } from './ConjunctVal'
 import { genHeld } from '../genrec'
-import { member } from './RefVal'
+import { member, reads } from './RefVal'
 import { WRAPPERS } from './FuncBaseVal'
 import { repathInstance } from './Val'
 import { grouped } from './PlusOpVal'
@@ -105,10 +106,6 @@ function strictRefs(v: Val, found: (ref: any, at: any[]) => void, base?: [number
       strictRefs(kid, found, [kid.path.length, at()], false, tmpl, waits))
   }
 }
-
-
-// A list position is a number in one path and its digits in another.
-const under = (path: any[], to: any[]): boolean => path.every((p, i) => String(p) === String(to[i]))
 
 
 function strayIn(v: Val, path: any[]): any {
@@ -259,7 +256,8 @@ class PrefVal extends FeatureVal {
   isGenable = true
   cjo = 30000
 
-  superpeg!: Val
+  // Made when first read, as most copies are never asked for it, and of the value held when it was due.
+  private gate?: Val | (() => Val)
 
 
   rank: number = 0
@@ -283,18 +281,25 @@ class PrefVal extends FeatureVal {
   }
 
 
-  private resuper(ctx?: AontuContext) {
-    let peg: any = this.peg
-    while (true === peg?.isPref) {
-      peg = peg.peg
-    }
+  get superpeg(): Val {
+    return this.gate = 'function' === typeof this.gate ? this.gate() : this.gate as Val
+  }
 
-    const base = superOf(ctx as AontuContext, peg)
+
+  set superpeg(gate: Val) {
+    this.gate = gate
+  }
+
+
+  resuper(ctx?: AontuContext) {
+    const peg = prefInnerPeg(this)
+    this.gate = () => superOf(ctx as AontuContext, peg)
 
     // A gate that a meet has already narrowed stays narrowed: the override space only ever shrinks.
-    this.superpeg = null == this.narrowed ? base
-      : unite(ctx as AontuContext, base, this.narrowed,
+    if (null != this.narrowed) {
+      this.superpeg = unite(ctx as AontuContext, this.superpeg, this.narrowed,
         'pref-narrow/' + this.id)
+    }
   }
 
 
@@ -335,8 +340,8 @@ class PrefVal extends FeatureVal {
     const probe = undefined === own ? undefined : probeOf(ctx, own)
     const met = undefined === probe ? undefined : trialUnify(ctx, (own as Val).clone(ctx), probe)
     const read = (undefined === met ? undefined : this.readAlone(ctx, met)) ?? own
-    return undefined === read ? this.superpeg.clone(ctx) :
-      unite(ctx, unprobe(superOf(ctx, read)), this.superpeg.clone(ctx), 'pref/lift')
+    const space = placed(this.superpeg, ctx, this.path)
+    return undefined === read ? space : unite(ctx, unprobe(superOf(ctx, read)), space, 'pref/lift')
   }
 
 
@@ -424,7 +429,7 @@ class PrefVal extends FeatureVal {
     if (!this.peg.done && !(still && 0 < this.dc && undefined !== strayIn(prefInnerPeg(this), this.path))) {
       const octx = peer.isTop ? ctx : ctx.openAt(this.path)
       const rctx = (te ? octx.clone({ explain: ec(te, 'RES') }) : octx)
-        .holdArm(this.path, prefInnerPeg(this))
+        .holdArm(this.path, prefInnerPeg(this)).starred()
       // A default its peers have met that dies once its paths read
       // leaves the parent arm, as `x | super(x)` does.
       if (null != this.narrowed && undefined === trialUnify(rctx, this.peg.clone(ctx), top())) {
@@ -477,7 +482,7 @@ class PrefVal extends FeatureVal {
       }
 
       else {
-        const peg = trialUnify(ctx, prefInnerPeg(this).clone(ctx),
+        const peg = trialUnify(ctx.starred(), prefInnerPeg(this).clone(ctx),
           prefInnerPeg(peer))
 
         out = undefined === peg
@@ -511,8 +516,10 @@ class PrefVal extends FeatureVal {
           this.superpeg.clone(ctx), ownTerm(ctx, peer))
         const gate = undefined !== space ? space : this.superpeg
 
+        const placed = true === this.fromPlace || !reads(this)
         out = (!met.done && still ? this.stray(ctx, met) : undefined) ??
           this.stand(met, gate, ctx)
+        out.fromPlace = placed
 
         why += 'stands'
         explainClose(te, out)
@@ -521,21 +528,26 @@ class PrefVal extends FeatureVal {
       }
 
       // The override arm is trialled too, so that a failure of its own is not the code a reader sees.
-      const over = trialUnify(ctx, this.parentArm(ctx), ownTerm(ctx, peer))
+      let lost = false
+      const over = inTrial(ctx, (errs: any[]) => {
+        const met = unite(ctx, this.parentArm(ctx), ownTerm(ctx, peer), 'pref/override')
+        lost = lostToKind(errs)
+        return 0 < errs.length || met.isNil ? undefined : met
+      })
 
       out = undefined !== over ? over
         // A peer that arrived already failed keeps its own refusal:
         // that is its failure, not the default's.
         : peer.isNil ? peer
           : makeNilErr(ctx, 'empty', this, peer, 'unify')
+      out = lost ? overKind(ctx, out) : out
     }
     else {
       why += 'none'
     }
 
     // DONE, but where its own value still waits, as a reference may: until a settling pass changes nothing.
-    const waits = peer.isTop ? !this.peg.done :
-      true === (out as any).isPref && !prefInnerPeg(out).done
+    const waits = peer.isTop ? !this.peg.done : !prefInnerPeg(out).done
     if (waits && still) {
       out = this.stray(ctx, prefInnerPeg(peer.isTop ? this : out)) ?? out
     }

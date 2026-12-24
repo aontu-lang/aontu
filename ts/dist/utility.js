@@ -1,6 +1,7 @@
 "use strict";
 /* Copyright (c) 2023-2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.under = void 0;
 exports.includeOpts = includeOpts;
 exports.items = items;
 exports.propagateMarks = propagateMarks;
@@ -187,8 +188,7 @@ function formatExplain(t, d) {
         return indent + t;
     }
 }
-// The walk stops at a preference, whose value is a Val, so a pass over a
-// copy steps into it here.
+// The walk stops at a preference, whose value is a Val, so a pass over a copy steps into it here.
 function walkPrefs(v, fn) {
     return walk(v, (key, val) => {
         const out = fn(key, val);
@@ -198,6 +198,9 @@ function walkPrefs(v, fn) {
         return out;
     });
 }
+// A list position is a number in one path and its digits in another.
+const under = (path, to) => path.every((p, i) => String(p) === String(to[i]));
+exports.under = under;
 function items(o) {
     if (Array.isArray(o)) {
         return o.map((n, i) => ([i, n]));
@@ -208,5 +211,5 @@ function items(o) {
     else {
         return [];
     }
-} /* node:coverage ignore next 21 */
+} /* node:coverage ignore next 22 */
 //# sourceMappingURL=utility.js.map

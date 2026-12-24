@@ -6,11 +6,14 @@ exports.effectiveScrutinee = effectiveScrutinee;
 exports.defaulted = defaulted;
 exports.heldToMatch = heldToMatch;
 const err_1 = require("../err");
+const unify_1 = require("../unify");
+const walk_1 = require("../walk");
 const top_1 = require("./top");
 const BagVal_1 = require("./BagVal");
 const PrefVal_1 = require("./PrefVal");
 const FuncBaseVal_1 = require("./FuncBaseVal");
 const ConstraintVal_1 = require("./ConstraintVal");
+const RefVal_1 = require("./RefVal");
 const subsume_1 = require("../subsume");
 const admission_1 = require("./admission");
 const Val_1 = require("./Val");
@@ -123,7 +126,13 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return this.hasDefault() && i === this.peg.length - 1;
     }
     unify(peer, ctx) {
-        return this.drive(peer, ctx) && ctx.settle ? super.unify(peer, ctx) : this.residuate(peer, ctx);
+        const out = this.drive(peer, ctx) && this.due(ctx) ? super.unify(peer, ctx) : undefined;
+        // What holds a recursion is taken once the document settles, as maybe() takes it.
+        return undefined === out || (!ctx.settle && (0, walk_1.holdsRecurse)(out)) ? this.residuate(peer, ctx) : out;
+    }
+    // Nothing changes a scalar, so a match that chooses by one waits only in a default or read by place.
+    due(ctx) {
+        return ctx.settle || (true === this.peg[0].isScalar && !ctx._starred && !(0, RefVal_1.byPlace)(this));
     }
     // The result as written that the schema settles a copy on, a nil where it takes none, or none while the data
     // could still choose (ruling 142).
@@ -132,11 +141,9 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
         const copy = (0, PrefVal_1.placed)(this, at, this.path);
         return (0, FuncBaseVal_1.inTrial)(at, () => copy.drive((0, top_1.top)(), at) ? copy.resolve(at, copy.peg) : undefined);
     }
-    // The scrutinee and the PATTERNS are driven; the results are not
-    // (see the header), and the odd positions one at a time. A path to
-    // the match's own place reads the peer held there; a scrutinee waits,
-    // read again, until it generates a value or no data could change the
-    // arm it takes (ruling 87).
+    // The scrutinee and the PATTERNS are driven; the results are not (see the header), and the odd positions one at a
+    // time. A path to the match's own place reads the peer held there; a scrutinee waits, read again, until it generates
+    // a value or no data could change the arm it takes (ruling 87).
     drive(peer, ctx) {
         const beside = ctx._besideAt?.get(this.path.join('\u0000'));
         const at = peer.isTop ? beside?.[0] : peer;
@@ -152,9 +159,9 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
                 // A pattern that is a path reads its target where the target stands, as the scrutinee does.
                 const pctx = (0, FuncBaseVal_1.feeding)((0, ConstraintVal_1.readsPlace)(arg, this.path) ? held : ctx, this.path);
                 pctx.argsnap = true;
-                this.peg[i] = arg.unify((0, top_1.top)(), pctx);
+                this.peg[i] = (0, unify_1.driveArg)(pctx, arg);
             }
-            ready = ready && true === this.peg[i].done;
+            ready = ready && true === this.peg[i].done && !(0, FuncBaseVal_1.awaitsCall)(ctx, this.peg[i], this.path);
         }
         if (open && !(ready && this.certain(ctx))) {
             this.peg[0] = scrut ?? this.peg[0];

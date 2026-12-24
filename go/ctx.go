@@ -21,9 +21,11 @@ type Ctx struct {
 	file      string
 	texts     map[string]string
 	err       []*NilVal
-	depth     int            // unite recursion depth (cycle guard)
-	cc        int            // current fixpoint pass (for late-resolving funcs)
-	tooDeep   map[string]int // the least level at which a definition met with a value ran past the depth budget in this pass
+	depth     int             // unite recursion depth (cycle guard)
+	cc        int             // current fixpoint pass (for late-resolving funcs)
+	tooDeep   map[string]int  // the least level at which a definition met with a value ran past the depth budget in this pass
+	ways      map[wayKey]bool // whether a value read in this pass leads back to the target it was read by
+	bodies    map[string]Val  // each definition unfolded in this pass, as it stood when it first was
 	trial     bool
 	matchRead bool
 	fixroot   Val
@@ -33,6 +35,8 @@ type Ctx struct {
 	still bool
 	// aside: only a copy reads what stands here, a declaration's body or one a type() or a hide() marks.
 	aside bool
+	// tmpl: templates meet, so what a path within them names stands at a member, not here.
+	tmpl bool
 	// judged: a verdict is on the schema as written, so what only a copy reads counts in it too.
 	judged   bool
 	vars     map[string]Val // user-provided variables, resolved by $name
@@ -74,8 +78,13 @@ type Ctx struct {
 	// Whether the container at a place is a map, as it unifies or a generator makes it.
 	keyed map[string]bool
 
-	// The arm a disjunction holds at a path, with the peer it meets
-	// (Decls.armChosen in spec/Aontu/Paths.lean).
+	// The first element of each list that could still be absent, by the list's place.
+	undecided map[string]int
+
+	// Each maybe() being read, and whether the read came back to it.
+	asking map[string]bool
+
+	// The arm a disjunction holds at a path, with the peer it meets.
 	armAt map[string]heldArm
 
 	// What a selection reads beside itself at its place.
@@ -83,6 +92,12 @@ type Ctx struct {
 
 	// The places whose meets have terms still to come.
 	openAt map[string]bool
+
+	// Set while a default's value is read, which one still to come could overrule.
+	starred bool
+
+	// Which of these is held now, for the memo of a pass.
+	heldNow *int
 }
 
 // The data a place's own terms are held apart from, and a literal among them.
@@ -94,7 +109,8 @@ type heldArm struct {
 }
 
 func (c *Ctx) holdArm(path []string, arm, peer Val, own bool, fn func() Val) Val {
-	saved := c.armAt
+	saved, was := c.armAt, c.heldNow
+	c.heldNow = new(int)
 	c.armAt = make(map[string]heldArm, len(saved)+1)
 	for k, v := range saved {
 		c.armAt[k] = v
@@ -103,7 +119,7 @@ func (c *Ctx) holdArm(path []string, arm, peer Val, own bool, fn func() Val) Val
 		peer = nil
 	}
 	c.armAt[strings.Join(path, "\x00")] = heldArm{arm, peer, own}
-	defer func() { c.armAt = saved }()
+	defer func() { c.armAt, c.heldNow = saved, was }()
 	return fn()
 }
 
@@ -114,14 +130,29 @@ func (c *Ctx) setAside(fn func() Val) Val {
 	return fn()
 }
 
+func (c *Ctx) setTmpl(fn func() Val) Val {
+	saved, settle, still := c.tmpl, c.settle, c.still
+	c.tmpl, c.settle, c.still = true, false, false
+	defer func() { c.tmpl, c.settle, c.still = saved, settle, still }()
+	return c.setAside(fn)
+}
+
 func (c *Ctx) holdOpen(path []string, fn func() Val) Val {
-	saved := c.openAt
+	saved, was := c.openAt, c.heldNow
+	c.heldNow = new(int)
 	c.openAt = maps.Clone(saved)
 	if nil == c.openAt {
 		c.openAt = map[string]bool{}
 	}
 	c.openAt[strings.Join(path, "\x00")] = true
-	defer func() { c.openAt = saved }()
+	defer func() { c.openAt, c.heldNow = saved, was }()
+	return fn()
+}
+
+func (c *Ctx) holdStar(fn func() Val) Val {
+	saved, was := c.starred, c.heldNow
+	c.starred, c.heldNow = true, new(int)
+	defer func() { c.starred, c.heldNow = saved, was }()
 	return fn()
 }
 
@@ -145,7 +176,6 @@ func (c *Ctx) holdBeside(path []string, data, lit Val, fn func() Val) Val {
 	return fn()
 }
 
-// budgeted takes a trust profile's budgets; nil keeps the defaults.
 func (c *Ctx) budgeted(t *TrustOptions) *Ctx {
 	if nil != t {
 		c.budgetPasses = t.Budget.Passes
@@ -170,8 +200,7 @@ type trialState struct {
 	cycleOf map[string]*NilVal
 }
 
-// trialsOf makes the state on first use; a copy shares it only once it
-// exists, so every copy site asks for it before copying.
+// trialsOf makes the state on first use. A copy shares what is there, so each site asks for it before it copies.
 func (c *Ctx) trialsOf() *trialState {
 	if nil == c.trials {
 		c.trials = &trialState{memo: map[string]bool{}, cycleOf: map[string]*NilVal{}}
@@ -242,4 +271,30 @@ func (c *Ctx) holds(at []string, keyed bool) {
 		c.keyed = map[string]bool{}
 	}
 	c.keyed[strings.Join(at, "\x00")] = keyed
+}
+
+func (c *Ctx) isAsking(at string) bool {
+	_, asking := c.asking[at]
+	return asking
+}
+
+func (c *Ctx) undecidedFrom(place []string, at int) {
+	if key := strings.Join(place, "\x00"); 0 <= at {
+		if nil == c.undecided {
+			c.undecided = map[string]int{}
+		}
+		c.undecided[key] = at
+	} else {
+		delete(c.undecided, key)
+	}
+}
+
+// movesAt is whether a list's element there may still move: one before it could be absent.
+func (c *Ctx) movesAt(path []string, at int) bool {
+	if c.still || 0 == len(c.undecided) || at < 0 || len(path) <= at {
+		return false
+	}
+	from, open := c.undecided[strings.Join(path[:at], "\x00")]
+	pos, ok := listIndex(path[at])
+	return open && ok && from < pos
 }

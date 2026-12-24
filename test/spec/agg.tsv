@@ -209,3 +209,11 @@ sum-template-over-a-maybe-refuses	errc	x: sum({&: min(5), a: maybe($.d)})\nd: 1	
 # A conflict in a fold's data is named before what else fails for it.
 fold-conflict-in-its-data	errc	z: [3, join([&: "b", "a"], "-")]\nx: $.z.a | sort($.z.a)	scalar_value
 fold-conflict-in-its-data-beside-another	errc	x: at($.z, a)\nz: {a: sum([1 & 2]), b: sum("a")}	scalar_value
+
+# A sum's operand in a type is read with the copy's data.
+type-fold-in-a-sum	gens	t: {n: [1, 2], s: sum(.n) + 1}\nx: {p: $.t}	{"t":{"n":[1,2],"s":4},"x":{"p":{"n":[1,2],"s":4}}}
+type-match-in-a-sum	gens	T: type({s: string, r: match(.s, "a", "b", "c") + "A"})\nx: $.T & {s: "a"}	{"x":{"r":"bA","s":"a"}}
+type-fold-in-a-default	gens	t: type({n: list, s: *sum(sort(.n)) | integer})\nx: $.t & {n: [1, 2]}	{"x":{"n":[1,2],"s":3}}
+# A bag in a call has a place, so its template meets its members there.
+sum-over-a-map-with-a-template	gens	x: sum({&: ..b, k: 1})\nb: 1	{"b":1,"x":1}
+sum-over-a-map-with-a-template-refused	errc	x: sum({&: ..b, k: 2})\nb: 1	scalar_value

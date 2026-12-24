@@ -80,8 +80,9 @@ const driveArg = (ctx: AontuContext, arg: any): any => {
   }
   ctx._depth.n++
   try {
-    const out = arg.unify(top(), ctx)
-    return true === out.isNil ? leftToCopies(ctx, out, arg, top(), errs) : out
+    const met = arg.unify(top(), ctx)
+    const out = true === met.isNil ? leftToCopies(ctx, met, arg, top(), errs) : met
+    return undefined === arg.reread ? out : rereadOn(ctx, out, arg, top())
   }
   finally {
     ctx._depth.n--
@@ -262,8 +263,7 @@ const writtenArgs = (t: any): Val[] | undefined => true === t.staged ? t.written
 // In what only a copy reads, what a kind refused waits as written, and each copy reads its own.
 function leftToCopies(ctx: AontuContext, out: any, a: any, b: any, errs: number): any {
   const aside = (v: any): boolean => true === v?.mark?.type || true === v?.mark?.hide
-  const reads = (v: any): boolean =>
-    holdsReread(v, true) || (!v.done && (writtenArgs(v) ?? [v]).some((w: any) => holdsRef(w)))
+  const reads = (v: any): boolean => holdsReread(v, true) || (!v.done && holdsRef(v, false, true))
   const terms: any[] = [...rereadTerms(a), ...rereadTerms(b)]
   const lost = terms.some((t) => true === t.lostArm)
   if (true === ctx._trialMode || ctx.judged || !(ctx.aside || aside(a) || aside(b)) ||
@@ -281,6 +281,7 @@ function leftToCopies(ctx: AontuContext, out: any, a: any, b: any, errs: number)
   const held: any = 1 === written.length ? written[0] : new ConjunctVal({ peg: written }, ctx)
   held.path = path
   held.site = a.site
+  held.left = true
   return held
 }
 
@@ -430,7 +431,7 @@ const meet = (ctx: AontuContext, a: any, b: any, whence: string) => {
         out = update(a, b)
         why = 'up'
       }
-      else if (true === a.isScalar && true === b.isOp && !b.done) {
+      else if (true === b.isOp && !b.done && true !== a.isOp && !drives(a)) {
         out = b.unify(a, te ? ctx.clone({ explain: ec(te, 'BO') }) : ctx)
         unified = true
         why = 'bo'

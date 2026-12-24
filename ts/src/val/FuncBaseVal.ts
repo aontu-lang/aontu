@@ -32,12 +32,17 @@ import { ConjunctVal } from '../val/ConjunctVal'
 import { FeatureVal } from '../val/FeatureVal'
 import { plainCopy } from '../val/SealVal'
 import { bagMembers } from './members'
+import { repathInstance } from './Val'
+import { walkVals } from '../walk'
 import { hasPlace } from '../val/PlaceVal'
 
 
 // Did the meet ADD a key or narrow a leaf, or only constrain? MEMBERS,
 // not raw keys, so an unfilled optional is not something to add.
 function sameKids(a: any, b: any, ctx: AontuContext, admit: boolean): boolean {
+  if (admit && true === b?.isNil) {
+    return false
+  }
   if (admit && true === b?.isDisjunct && true !== a?.isDisjunct && Array.isArray(b.peg)) {
     return b.peg.some((arm: any) => sameKids(a, true === arm?.isPref ? arm.peg : arm, ctx, admit))
   }
@@ -84,6 +89,36 @@ function trialUnify(ctx: AontuContext, a: Val, b: Val, whole?: boolean): Val | u
     const out = unite(ctx, a, b, 'trial')
     return (true !== whole && 0 < err.length) || out.isNil ? undefined : out
   })
+}
+
+
+// Whether `v`, or a path it reads where `at` is, waits for a call still to be made, but the one at `own` that asks or
+// one it feeds, so that a trial of `v` can't tell yet.
+function awaitsCall(ctx: AontuContext, v: Val, own: string[], at: string[] = own): boolean {
+  if (true === ctx.still || true === v.isScalar) {
+    return false
+  }
+  const made = [JSON.stringify(own), ...((ctx as any).feeds ?? [])]
+  const actx = ctx.clone({ path: at })
+  const inst = v.clone(actx, { dup: true })
+  repathInstance(inst, at)
+  let found = false
+  const asked = new Set<string>()
+  const seen = new Set()
+  const visit = (t: any): boolean => {
+    found ||= true === t.staged && !t.done && true !== ctx.settle
+    // Each place is asked once, or a definition that names itself would be read level after level.
+    const target = true === t.isRef ? (t.plainRefPath() ?? [t.canon]).join('\u0000') : undefined
+    if (undefined !== target && !asked.has(target)) {
+      asked.add(target)
+      const read = t.find(actx.clone({ path: t.path }))
+      found ||= t.stalled(made)
+      walkVals(read, visit, seen)
+    }
+    return !found
+  }
+  inTrial(actx, () => walkVals(inst, visit, seen))
+  return found
 }
 
 
@@ -189,6 +224,9 @@ class FuncBaseVal extends FeatureVal {
   // An error's frame shows the arguments as written, not as driven.
   written?: Val[]
 
+  // What a fold gave its data this pass, driven where a map or a list stands.
+  given?: Val[]
+
   constructor(
     spec: ValSpec,
     ctx?: AontuContext
@@ -239,20 +277,26 @@ class FuncBaseVal extends FeatureVal {
   }
 
 
+  due(ctx: AontuContext): boolean {
+    return ctx.settle
+  }
+
+
   stagedReady(ctx: AontuContext, count: number): boolean {
     const ready = this.driveStagedArgs(ctx, count)
     return ready && true === ctx.settle
   }
 
 
-  // A fold that waits keeps the arguments it was written with: a copy of
-  // it moves, and a driven bag would carry its relative reads along. A
-  // refusal they raised is kept instead, or each pass would raise it again.
-  foldReady(ctx: AontuContext, count: number): boolean {
+  // What a fold makes once its data is ready, if it is. It keeps the arguments it was written with: a copy
+  // of it moves, and a driven bag would carry its relative reads along. A refusal they raised while it waits
+  // is kept instead, or each pass would raise it again.
+  folded(ctx: AontuContext, count: number, make: () => Val): Val | undefined {
     const written = this.peg
     const raised = ctx.err.length
     let was = this.canon
     this.peg = written.map((a: Val) => a.clone(ctx, { dup: true }))
+    this.given = [...this.peg]
     let ready = this.stagedReady(ctx, count)
     // The next pass starts over, and a template meets what a maybe() makes a turn later: so take the turns here.
     for (let turn = 1; !ready && ctx.settle && turn < ctx.budget.passes &&
@@ -260,17 +304,18 @@ class FuncBaseVal extends FeatureVal {
       was = this.canon
       ready = this.stagedReady(ctx, count)
     }
-    if (!ready && (raised === ctx.err.length || true === ctx._trialMode)) {
+    const out = ready ? make() : undefined
+    if (ready || raised === ctx.err.length || true === ctx._trialMode) {
       this.peg = written
     }
-    return ready
+    return out
   }
 
 
   clone(ctx: AontuContext, spec?: ValSpec): Val {
     const out = super.clone(ctx, spec) as FuncBaseVal
     if (true === spec?.dup && Array.isArray(this.peg)) {
-      out.peg = this.peg.map((a: Val) => a.clone(ctx, { dup: true }))
+      out.peg = this.peg.map((a: Val) => a.clone(ctx, { dup: true, path: out.path }))
     }
     // A fold that keeps a refusal is framed as written, pass after pass.
     if (this.folds) {
@@ -317,7 +362,7 @@ class FuncBaseVal extends FeatureVal {
 
 
   unify(peer: Val, ctx: AontuContext): Val {
-    if (this.staged && !ctx.settle) {
+    if (this.staged && !this.due(ctx)) {
       return this.residuate(peer, ctx)
     }
 
@@ -389,6 +434,11 @@ class FuncBaseVal extends FeatureVal {
             newpeg.some((a: Val) => holds(a, unplaced))
           let made = gone ?? (keyed ? waiting(ctx) :
             sigRefuse(ctx, this, newpeg) ?? this.resolve(ctx, newpeg))
+          // A call that finds as it's made that it still has to wait answers itself.
+          if (made === this) {
+            explainClose(te, this)
+            return this.residuate(peer, ctx)
+          }
           if (made.isNil && readsKind(this.chooses ? newpeg.slice(0, 1) : newpeg)) {
             made = overKind(ctx, made)
           }
@@ -525,6 +575,7 @@ class FuncBaseVal extends FeatureVal {
 
 
 export {
+  awaitsCall,
   trialUnify,
   ownTerm,
   inTrial,

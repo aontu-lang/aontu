@@ -252,3 +252,19 @@ ring-of-two-defaults	gens	x: {lo: *1 | integer & max(.hi), hi: *9 | integer & mi
 ring-of-three-defaults	gens	x: {a: *1 | integer & max(.b), b: *5 | integer & max(.c), c: *9 | integer & min(.a)}	{"x":{"a":1,"b":5,"c":9}}
 ring-of-defaults-over-a-sum	gens	x: {a: *1 | integer & max(.b), b: *5 | integer & min(.a + 1)}	{"x":{"a":1,"b":5}}
 ring-of-a-default-path	gens	x: {lo: *.hi | integer, hi: *9 | integer & min(.lo)}	{"x":{"hi":9,"lo":9}}
+
+# What nof(), contains(), when() and rest() try is read with the copy's data.
+type-nof-over-a-call	errc	t: type({c: string, m: nof(0, upper(.c))})\nx: $.t & {c: "a", m: "A"}	nof
+type-nof-over-a-call-met	gens	t: type({c: string, m: nof(0, upper(.c))})\nx: $.t & {c: "a", m: "B"}	{"x":{"c":"a","m":"B"}}
+type-contains-a-call	gens	t: type({c: string, m: contains(upper(.c))})\nx: $.t & {c: "a", m: ["A"]}	{"x":{"c":"a","m":["A"]}}
+type-contains-a-call-refused	errc	t: type({c: string, m: contains(upper(.c))})\nx: $.t & {c: "a", m: ["B"]}	constraint
+type-when-a-call	gens	t: type({c: string, m: when(upper(.c), "A")})\nx: $.t & {c: "a", m: "A"}	{"x":{"c":"a","m":"A"}}
+type-rest-over-a-call	gens	t: type({c: string, m: rest(upper(.c))})\nx: $.t & {c: "a", m: ["A"]}	{"x":{"c":"a","m":["A"]}}
+
+# A check's map or list argument reads its paths from the check's place, whichever argument it is.
+check-map-argument-at-the-place-of-the-check	errc	b: 1\nx: {b: 5, y: nof(0, {k: 9}, {k: ..b})} & {y: {k: 5}}	nof
+check-map-argument-at-the-place-of-the-check-met	gens	b: 1\nx: {b: 5, y: nof(0, {k: 9}, {k: ..b})} & {y: {k: 1}}	{"b":1,"x":{"b":5,"y":{"k":1}}}
+
+# A check in a generator's template of a type is asked where the template lands, which may be nowhere.
+type-each-with-a-check-in-its-template	gens	T: type({k: list, x: each(.k, min(.q)), q: .x})	{}
+type-each-with-a-check-in-its-template-beside-a-match	gens	T: type({k: list, m: match(.z, 1, 2, 3), z: integer, x: each(.k, min(.q)), q: .x})	{}

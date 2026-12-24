@@ -1013,7 +1013,7 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 				next = driveArg(ctx, arg)
 			}
 		}
-		settled = settled && DONE == next.Dc() && !starWaits(next)
+		settled = settled && DONE == next.Dc() && !starWaits(next) && !awaitsCall(ctx, next, c.path, c.path)
 		moved = moved || next.Canon() != arg.Canon()
 		args = append(args, next)
 	}
@@ -1024,6 +1024,12 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	built.site.url = c.site.url
 	built.mtype = c.mtype
 	built.mhide = c.mhide
+
+	waiting := func() *ConstraintVal {
+		again := *c
+		again.pending = &constraintPending{atom: c.pending.atom, args: args}
+		return &again
+	}
 
 	if settled {
 		at, some := valueArgs[c.pending.atom]
@@ -1043,11 +1049,7 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 			((bound && !holdsChoice(byValue(c.pending.atom, atomArgs(c.pending.atom, args)))) || (!bound && writtenNilsOnly(args)))) {
 			out = built.Unify(peer, ctx)
 		}
-		return rereadCall(out, args, peer, func() Val {
-			again := *c
-			again.pending = &constraintPending{atom: c.pending.atom, args: args}
-			return &again
-		}, c.pending.atom)
+		return rereadCall(out, args, peer, func() Val { return waiting() }, c.pending.atom)
 	}
 
 	// Settled, a path that leads below the check's own place is the schema's error: no argument supplies a member.
@@ -1065,6 +1067,8 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	// another waiting atom sees no progress, not a new term.
 	if !moved {
 		built = c
+	} else if nil == built.pending {
+		built = waiting()
 	}
 	if nil == peer || isTop(peer) {
 		return built
@@ -2243,7 +2247,7 @@ func trialArg(ctx *Ctx, arg Val) Val {
 		return arg
 	}
 	tctx := trialCtx(ctx)
-	tctx.untaken, tctx.checkArg = ctx.untaken, true
+	tctx.untaken, tctx.checkArg, tctx.aside = ctx.untaken, true, ctx.aside
 	next := driveArg(tctx, arg)
 	conflicts := 0 < len(tctx.err)
 	for _, e := range tctx.err {

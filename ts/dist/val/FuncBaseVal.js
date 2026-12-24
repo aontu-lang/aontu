@@ -2,6 +2,7 @@
 /* Copyright (c) 2021-2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.WRAPPERS = exports.FuncBaseVal = void 0;
+exports.awaitsCall = awaitsCall;
 exports.trialUnify = trialUnify;
 exports.ownTerm = ownTerm;
 exports.inTrial = inTrial;
@@ -17,10 +18,15 @@ const ConjunctVal_1 = require("../val/ConjunctVal");
 const FeatureVal_1 = require("../val/FeatureVal");
 const SealVal_1 = require("../val/SealVal");
 const members_1 = require("./members");
+const Val_1 = require("./Val");
+const walk_1 = require("../walk");
 const PlaceVal_1 = require("../val/PlaceVal");
 // Did the meet ADD a key or narrow a leaf, or only constrain? MEMBERS,
 // not raw keys, so an unfilled optional is not something to add.
 function sameKids(a, b, ctx, admit) {
+    if (admit && true === b?.isNil) {
+        return false;
+    }
     if (admit && true === b?.isDisjunct && true !== a?.isDisjunct && Array.isArray(b.peg)) {
         return b.peg.some((arm) => sameKids(a, true === arm?.isPref ? arm.peg : arm, ctx, admit));
     }
@@ -60,6 +66,34 @@ function trialUnify(ctx, a, b, whole) {
         const out = (0, unify_1.unite)(ctx, a, b, 'trial');
         return (true !== whole && 0 < err.length) || out.isNil ? undefined : out;
     });
+}
+// Whether `v`, or a path it reads where `at` is, waits for a call still to be made, but the one at `own` that asks or
+// one it feeds, so that a trial of `v` can't tell yet.
+function awaitsCall(ctx, v, own, at = own) {
+    if (true === ctx.still || true === v.isScalar) {
+        return false;
+    }
+    const made = [JSON.stringify(own), ...(ctx.feeds ?? [])];
+    const actx = ctx.clone({ path: at });
+    const inst = v.clone(actx, { dup: true });
+    (0, Val_1.repathInstance)(inst, at);
+    let found = false;
+    const asked = new Set();
+    const seen = new Set();
+    const visit = (t) => {
+        found ||= true === t.staged && !t.done && true !== ctx.settle;
+        // Each place is asked once, or a definition that names itself would be read level after level.
+        const target = true === t.isRef ? (t.plainRefPath() ?? [t.canon]).join('\u0000') : undefined;
+        if (undefined !== target && !asked.has(target)) {
+            asked.add(target);
+            const read = t.find(actx.clone({ path: t.path }));
+            found ||= t.stalled(made);
+            (0, walk_1.walkVals)(read, visit, seen);
+        }
+        return !found;
+    };
+    inTrial(actx, () => (0, walk_1.walkVals)(inst, visit, seen));
+    return found;
 }
 // The errors a trial makes, and the paths it leaves untaken, are its own.
 function inTrial(ctx, trial) {
@@ -173,18 +207,22 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
         }
         return alldone;
     }
+    due(ctx) {
+        return ctx.settle;
+    }
     stagedReady(ctx, count) {
         const ready = this.driveStagedArgs(ctx, count);
         return ready && true === ctx.settle;
     }
-    // A fold that waits keeps the arguments it was written with: a copy of
-    // it moves, and a driven bag would carry its relative reads along. A
-    // refusal they raised is kept instead, or each pass would raise it again.
-    foldReady(ctx, count) {
+    // What a fold makes once its data is ready, if it is. It keeps the arguments it was written with: a copy
+    // of it moves, and a driven bag would carry its relative reads along. A refusal they raised while it waits
+    // is kept instead, or each pass would raise it again.
+    folded(ctx, count, make) {
         const written = this.peg;
         const raised = ctx.err.length;
         let was = this.canon;
         this.peg = written.map((a) => a.clone(ctx, { dup: true }));
+        this.given = [...this.peg];
         let ready = this.stagedReady(ctx, count);
         // The next pass starts over, and a template meets what a maybe() makes a turn later: so take the turns here.
         for (let turn = 1; !ready && ctx.settle && turn < ctx.budget.passes &&
@@ -192,15 +230,16 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
             was = this.canon;
             ready = this.stagedReady(ctx, count);
         }
-        if (!ready && (raised === ctx.err.length || true === ctx._trialMode)) {
+        const out = ready ? make() : undefined;
+        if (ready || raised === ctx.err.length || true === ctx._trialMode) {
             this.peg = written;
         }
-        return ready;
+        return out;
     }
     clone(ctx, spec) {
         const out = super.clone(ctx, spec);
         if (true === spec?.dup && Array.isArray(this.peg)) {
-            out.peg = this.peg.map((a) => a.clone(ctx, { dup: true }));
+            out.peg = this.peg.map((a) => a.clone(ctx, { dup: true, path: out.path }));
         }
         // A fold that keeps a refusal is framed as written, pass after pass.
         if (this.folds) {
@@ -239,7 +278,7 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
         return out;
     }
     unify(peer, ctx) {
-        if (this.staged && !ctx.settle) {
+        if (this.staged && !this.due(ctx)) {
             return this.residuate(peer, ctx);
         }
         const met = !peer.isTop && !peer.isNil && this.id !== peer.id;
@@ -294,6 +333,11 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
                         newpeg.some((a) => (0, unify_1.holds)(a, unify_1.unplaced));
                     let made = gone ?? (keyed ? waiting(ctx) :
                         (0, siggate_1.sigRefuse)(ctx, this, newpeg) ?? this.resolve(ctx, newpeg));
+                    // A call that finds as it's made that it still has to wait answers itself.
+                    if (made === this) {
+                        (0, utility_1.explainClose)(te, this);
+                        return this.residuate(peer, ctx);
+                    }
                     if (made.isNil && (0, unify_1.readsKind)(this.chooses ? newpeg.slice(0, 1) : newpeg)) {
                         made = (0, err_1.overKind)(ctx, made);
                     }

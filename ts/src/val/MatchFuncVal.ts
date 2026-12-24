@@ -11,11 +11,14 @@ import {
 } from '../ctx'
 
 import { makeNilErr } from '../err'
+import { driveArg } from '../unify'
+import { holdsRecurse } from '../walk'
 import { top } from './top'
 import { keyTable } from './BagVal'
 import { prefInnerPeg, strictRefs, awaitedAt, placed } from './PrefVal'
-import { FuncBaseVal, feeding, inTrial, trialUnify, sameMembers } from './FuncBaseVal'
+import { FuncBaseVal, awaitsCall, feeding, inTrial, trialUnify, sameMembers } from './FuncBaseVal'
 import { readsPlace } from './ConstraintVal'
+import { byPlace } from './RefVal'
 import { subsumeNode, newPairs } from '../subsume'
 import { admitsSettled, ownJson, sealedMiss, unmarkedTrial } from './admission'
 import { noteUntaken } from './Val'
@@ -175,7 +178,15 @@ class MatchFuncVal extends FuncBaseVal {
 
 
   unify(peer: Val, ctx: AontuContext): Val {
-    return this.drive(peer, ctx) && ctx.settle ? super.unify(peer, ctx) : this.residuate(peer, ctx)
+    const out = this.drive(peer, ctx) && this.due(ctx) ? super.unify(peer, ctx) : undefined
+    // What holds a recursion is taken once the document settles, as maybe() takes it.
+    return undefined === out || (!ctx.settle && holdsRecurse(out)) ? this.residuate(peer, ctx) : out
+  }
+
+
+  // Nothing changes a scalar, so a match that chooses by one waits only in a default or read by place.
+  due(ctx: AontuContext): boolean {
+    return ctx.settle || (true === (this.peg[0] as any).isScalar && !ctx._starred && !byPlace(this))
   }
 
 
@@ -188,11 +199,9 @@ class MatchFuncVal extends FuncBaseVal {
   }
 
 
-  // The scrutinee and the PATTERNS are driven; the results are not
-  // (see the header), and the odd positions one at a time. A path to
-  // the match's own place reads the peer held there; a scrutinee waits,
-  // read again, until it generates a value or no data could change the
-  // arm it takes (ruling 87).
+  // The scrutinee and the PATTERNS are driven; the results are not (see the header), and the odd positions one at a
+  // time. A path to the match's own place reads the peer held there; a scrutinee waits, read again, until it generates
+  // a value or no data could change the arm it takes (ruling 87).
   private drive(peer: Val, ctx: AontuContext): boolean {
     const beside = ctx._besideAt?.get(this.path.join('\u0000'))
     const at = peer.isTop ? beside?.[0] : peer
@@ -208,9 +217,9 @@ class MatchFuncVal extends FuncBaseVal {
         // A pattern that is a path reads its target where the target stands, as the scrutinee does.
         const pctx: any = feeding(readsPlace(arg, this.path) ? held : ctx, this.path)
         pctx.argsnap = true
-        this.peg[i] = arg.unify(top(), pctx)
+        this.peg[i] = driveArg(pctx, arg)
       }
-      ready = ready && true === this.peg[i].done
+      ready = ready && true === this.peg[i].done && !awaitsCall(ctx, this.peg[i], this.path)
     }
     if (open && !(ready && this.certain(ctx))) {
       this.peg[0] = scrut ?? this.peg[0]

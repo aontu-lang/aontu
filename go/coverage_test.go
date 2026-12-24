@@ -55,9 +55,9 @@ func TestTowerRankDirect(t *testing.T) {
 
 func TestExpectValContracts(t *testing.T) {
 	e := &ExpectVal{peg: newScalarKind(KindString)}
-	v, err := e.Gen(nil)
-	if v != nil || err != nil {
-		t.Fatalf("ExpectVal.Gen must be silent, got %v %v", v, err)
+	v, err := e.Gen(&Ctx{})
+	if ae, ok := err.(*AontuError); nil != v || !ok || "no_gen" != ae.Code {
+		t.Fatalf("ExpectVal.Gen must fail as what it expects, got %v %v", v, err)
 	}
 	if _, ok := e.superior().(*TopVal); !ok {
 		t.Fatalf("ExpectVal.superior must be top")

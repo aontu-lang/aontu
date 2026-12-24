@@ -221,3 +221,9 @@ marked-list-copies-a-call	gens	x: type([&: 1])\nx: [maybe($.d)]\ny: $.x.0\nd: 1	
 marked-value-copies-a-call	gens	x: hide(any)\nx: each($.d, _)\ny: $.x\nd: [1]	{"d":[1],"y":[1]}
 marked-value-copies-a-call-in-a-call	gens	x: type(any) & upper(match($.d, 1, "k", "j"))\ny: $.x\nd: 1	{"d":1,"y":"K"}
 marked-map-copies-a-call-from-data	gens	x: type({}) & {j: upper(match($.d.a, 1, "k", "j"))}\ny: $.x.j\nd: {a: 1}	{"d":{"a":1},"y":"K"}
+
+# A copy lifts a mark still to be made under a default as it lifts one that is made.
+copy-lifts-a-mark-under-a-default	gens	%T = {v?: integer, n?: *type(%U)}\n%U = {v?: integer}\nt: %T & {n: {v: 1}}	{"t":{"n":{"v":1}}}
+copy-lifts-a-mark-under-a-default-read-first	gens	t: %T & {n: {v: 1}}\n%T = {v?: integer, n?: *type(%U)}\n%U = {v?: integer}	{"t":{"n":{"v":1}}}
+path-lifts-a-mark-under-a-default	gens	u: type({n: *type({x: 1})})\nt: $.u.n	{"t":{"x":1}}
+path-lifts-a-mark-under-a-default-read-first	gens	t: $.u.n\nu: type({n: *type({x: 1})})	{"t":{"x":1}}

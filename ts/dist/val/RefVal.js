@@ -1,19 +1,20 @@
 "use strict";
 /* Copyright (c) 2021-2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.RefVal = void 0;
+exports.RefVal = exports.reads = void 0;
 exports.asData = asData;
-exports.dropPendingMarkWrappers = dropPendingMarkWrappers;
+exports.byPlace = byPlace;
 exports.holdsReread = holdsReread;
 exports.landPaths = landPaths;
 exports.landedAt = landedAt;
 exports.landsOnly = landsOnly;
-exports.liftCopy = liftCopy;
 exports.member = member;
+exports.meetTemplates = meetTemplates;
 const utility_1 = require("../utility");
 const type_1 = require("../type");
 const aliasname_1 = require("../aliasname");
 const err_1 = require("../err");
+const site_1 = require("../site");
 const RecurseVal_1 = require("./RecurseVal");
 const SealVal_1 = require("./SealVal");
 const unify_1 = require("../unify");
@@ -23,7 +24,10 @@ const IntegerVal_1 = require("./IntegerVal");
 const NumberVal_1 = require("./NumberVal");
 const ConjunctVal_1 = require("./ConjunctVal");
 const FuncBaseVal_1 = require("./FuncBaseVal");
+const BagVal_1 = require("./BagVal");
 const VarVal_1 = require("./VarVal");
+const AbsentVal_1 = require("./AbsentVal");
+const PrefVal_1 = require("./PrefVal");
 const FeatureVal_1 = require("./FeatureVal");
 const Val_1 = require("./Val");
 const walk_1 = require("../walk");
@@ -59,6 +63,24 @@ function holdsReread(v, made) {
     return undefined !== v.reread || (true === v.isPref ? holdsReread(v.peg) :
         Object.keys(kids ?? {}).some((k) => holdsReread(kids[k], beneath(v, made))));
 }
+// A path's copy keeps what its target read, but `key()` and its kind, and what a choice's own arm reads.
+function asRead(v, arm = false) {
+    if (!(v.reread ?? []).some((t) => placed(t))) {
+        v.reread = undefined;
+    }
+    if (true === v.isConjunct) {
+        v.peg.forEach((t) => asRead(t, arm));
+    }
+    else if (true === v.isDisjunct) {
+        v.peg.forEach((t) => true === t.fromPlace && asRead(t, true));
+    }
+    else if (true === v.isPref && (arm || true === v.fromPlace)) {
+        asRead(v.peg, true);
+    }
+}
+// A value that reads its place by a path, which another place may answer otherwise.
+const reads = (v) => holdsReread(v) || (!v.done && (0, ConjunctVal_1.holdsRef)(v, true));
+exports.reads = reads;
 // What a call reads by a path stays as its target reads it in every copy of the call; a member
 // the call answers is a copy itself, and takes its paths `back`.
 function asData(v, back = false) {
@@ -83,6 +105,7 @@ function rereadAt(ctx, v, path, made) {
         const out = 1 === again.length ? again[0] :
             new ConjunctVal_1.ConjunctVal({ peg: again, path }, ctx);
         out.dc = 0;
+        out.fromPlace = v.fromPlace;
         return out;
     }
     const kids = rereadKids(v, made);
@@ -99,53 +122,6 @@ function rereadAt(ctx, v, path, made) {
         }
     }
     return v;
-}
-// A copy takes `x` from a pending NESTED `hide(x)`/`type(x)`; a root
-// wrapper is left for the caller, which defers on it. So is an `each`'s
-// template, whose mark leaves every instance out of the list it makes.
-function dropPendingMarkWrappers(v) {
-    return (0, utility_1.walk)(v, (key, val, parent) => {
-        const held = undefined === key || (true === parent?.isEachFunc && 1 === Number(key));
-        for (; !held && (true === val.isTypeFunc || true === val.isHideFunc) && !val.done && null != val.peg?.[0];) {
-            val = val.peg[0];
-        }
-        return val;
-    });
-}
-// A list holds no position for an element its own mark leaves out, so a
-// copy drops the element where clearing the mark would show it.
-function dropMarkedElements(v) {
-    return (0, utility_1.walkPrefs)(v, (_key, val) => {
-        if (true === val.isList && Array.isArray(val.peg)) {
-            val.peg = val.peg.filter((e) => !(0, SealVal_1.markedElement)(val, e));
-        }
-        return val;
-    });
-}
-function liftCopy(v, typed) {
-    let out = v;
-    // A type() or hide() that a mark left unmade, or that a move() takes, is read through.
-    for (; true === out.isTypeFunc || true === out.isHideFunc; out = out.peg[0]) {
-        typed ||= true === out.isTypeFunc;
-    }
-    out = dropMarkedElements(out);
-    // The copy carries a held constraint without its type.
-    out = (0, utility_1.walkPrefs)(out, (_key, val) => {
-        // A marked call is left unmade, and stamped done; its copy has it to make.
-        if (true === val.isFunc && val.done) {
-            val.dc = 0;
-        }
-        val.mark.type = false;
-        val.mark.hide = false;
-        const held = val.held;
-        return true === val.isConstraintKind && null != held ?
-            held : val;
-    });
-    out = dropPendingMarkWrappers(out);
-    if (typed) {
-        (0, SealVal_1.sealTree)(out, true);
-    }
-    return out;
 }
 // A staged call's copy shares its arguments with the call it copies, an operation its
 // operands and a preference its value, so each takes its own before the copy changes.
@@ -172,11 +148,17 @@ function ownArgs(ctx, v) {
 }
 const waitingWrap = (t) => t !== (0, RecurseVal_1.throughWrap)(t);
 const readsAsBag = (t) => true === (0, RecurseVal_1.throughWrap)(t)?.isMap || true === (0, RecurseVal_1.throughWrap)(t)?.isList;
-// A call or an operation still to be made, alone or as a term of a meet: what a place computes its value by.
+// A call, an operation or a check still to be made, or a path a meet holds: what a place computes its value by.
 // A copy makes a default again, and a call that reads where it stands, `key()` and its kind, at any depth.
 function pendingCall(v) {
     if (true === v.isConjunct && Array.isArray(v.peg)) {
-        return v.peg.some((t) => pendingCall(t));
+        return v.peg.some((t) => (true === t.isRef && undefined === t.aliasKey) || pendingCall(t));
+    }
+    if (true === v.isDisjunct) {
+        return v.peg.some((t) => true === t.fromPlace && pendingCall((0, PrefVal_1.prefInnerPeg)(t)));
+    }
+    if (true === v.isConstraint) {
+        return null != v.pending || true === v.overKind;
     }
     if (!v.done && holder(v) && null != v.peg[0]) {
         return true === v.peg[0].isRef || pendingCall(v.peg[0]);
@@ -202,6 +184,12 @@ function placed(v) {
         null != peg && 'object' === typeof peg ? Object.values(peg) : [];
     return kids.some((k) => placed(k)) || placed(v.spread?.cj);
 }
+// The same, or a bare `close()` or `open()`, or a type, which seals its copies.
+function byPlace(v) {
+    let found = placed(v);
+    (0, walk_1.walkVals)(v, (t) => !(found = found || true === t.isTypeFunc || (0, ConjunctVal_1.bareDirective)(t)), new Set());
+    return found;
+}
 // The child a term of the walk can supply for one path segment, if any:
 // a map's or a list's own member, or a PENDING type()/hide()'s argument's,
 // as the wrapper only marks and its argument is what the path names.
@@ -219,6 +207,50 @@ function markedChild(v, part) {
 }
 function childAt(v, parts) {
     return parts.reduce((at, part) => undefined === at ? undefined : markedChild(at, part), v);
+}
+// Every member a template reaches shares it, so it meets another as a copy.
+function templateCopy(cj, ctx) {
+    const t = (0, ConjunctVal_1.unmarkedTemplate)(cj, ctx);
+    return t.clone(ctx, { path: t.path });
+}
+// Whether a path leads out of a template, its own or one in what it names, and so is read from each member's place.
+function leadsOut(tmpl, root, named, depth = 0) {
+    let out = false;
+    (0, walk_1.walkVals)(tmpl, (t) => {
+        if (out) {
+            return false;
+        }
+        if (true === t.isRef && t.absolute) {
+            const to = t.plainRefPath();
+            const at = undefined === to ? undefined : childAt(root, to);
+            out = undefined === at || (!named.has(at) && leadsOut(at, root, named.add(at)));
+        }
+        else if (true === t.isRef) {
+            let level = depth - 1;
+            out = 0 > level || t.peg.some((step) => 0 > (level += '.' === step ? -1 : 1));
+        }
+        else if (true === t.isBag) {
+            out = leadsOut(t.spread.cj, root, named) ||
+                Object.values(t.peg).some((kid) => leadsOut(kid, root, named, depth + 1));
+            return false;
+        }
+        return !out;
+    }, new Set());
+    return out;
+}
+// Templates meet as one, but where a path leads out of either: there both stand, and each member reads them.
+function meetTemplates(a, b, ctx, why) {
+    const [own, met] = [templateCopy(a, ctx), templateCopy(b, ctx)];
+    if (![own, met].some((t) => leadsOut(t, ctx.root, new Set()))) {
+        // However late they meet, each member makes a template's calls.
+        const tctx = ctx.setAside(true);
+        tctx.settle = tctx.still = false;
+        return (0, unify_1.unite)(tctx, own, met, why);
+    }
+    const terms = (t) => true === t.isConjunct ? t.peg : [t];
+    const known = new Set(terms(own).map(BagVal_1.templateKey));
+    const more = terms(met).filter((t) => !known.has((0, BagVal_1.templateKey)(t)));
+    return 0 === more.length ? a : a.place(new ConjunctVal_1.ConjunctVal({ peg: [...terms(own), ...more], path: a.path }, ctx));
 }
 // A held arm (Decls.armChosen) and its peer answer for the arm's members.
 function heldAt(ctx, refpath, pI) {
@@ -343,7 +375,8 @@ class RefVal extends FeatureVal_1.FeatureVal {
         this.rxc = 0;
         // A relative path in a link's template, which reads where the template lands (ruling 50).
         this.lands = false;
-        this.waits = false;
+        // The place of the call a path waits for.
+        this.waits = undefined;
         this.leads = undefined;
         this.template = false;
         this.prefix = false;
@@ -459,7 +492,9 @@ class RefVal extends FeatureVal_1.FeatureVal {
                         url: this.site.url, src: this.site.src, name: aname,
                     };
                 }
-                out = (0, unify_1.unite)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'RES') }) : ctx, resolved, peer, 'ref');
+                // One to be asked again is asked once a pass.
+                out = peer.isTop && undefined !== resolved.reask ? resolved :
+                    (0, unify_1.unite)(te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'RES') }) : ctx, resolved, peer, 'ref');
                 if (!this.absolute && !out.isNil) {
                     const kept = peer.isTop || true === out.isConjunct ? out :
                         out.clone(ctx, { path: out.path });
@@ -472,12 +507,12 @@ class RefVal extends FeatureVal_1.FeatureVal {
         (0, utility_1.explainClose)(te, out);
         return out;
     }
-    // A path waits for a call with the paths it leads through.
-    stalled() {
+    // A path waits for a call, but one of those being `made`, with the paths it leads through.
+    stalled(made = []) {
         const seen = new Set();
         for (let at = this; undefined !== at && !seen.has(at); at = at.leads) {
-            if (at.waits) {
-                return true;
+            if (undefined !== at.waits) {
+                return !made.includes(at.waits);
             }
             seen.add(at);
         }
@@ -485,20 +520,21 @@ class RefVal extends FeatureVal_1.FeatureVal {
     }
     find(ctx, snap) {
         let out = undefined;
-        this.waits = false;
+        this.waits = undefined;
         this.leads = undefined;
-        if (memberShort(this)) {
+        if (memberShort(this) || (ctx.tmpl && !this.absolute)) {
             return undefined;
         }
         // Check if self.path starts with the peg of a path from a root (cycle detection).
         // Element-by-element comparison avoids string join+startsWith allocations.
         // A path a held value answers reads that value, not the place around it.
-        const pegged = undefined === this.froot ? this.peg : [...this.scope(), ...this.peg];
+        const spelled = undefined === this.froot ? this.peg : [...this.scope(), ...this.peg];
+        const pegged = (0, RecurseVal_1.standsNow)(ctx.root, spelled, this.counts(0));
         let isprefixpath = (this.absolute || undefined !== this.froot) && pegged.length <= this.path.length &&
-            !(this.absolute && 0 < heldFrom(ctx, this.peg, 0));
+            !(this.absolute && 0 < heldFrom(ctx, pegged, 0));
         if (isprefixpath) {
             for (let i = 0; i < pegged.length; i++) {
-                if (pegged[i] !== this.path[i]) {
+                if (pegged[i] !== this.path[i] && String(pegged[i]) !== String(this.path[i])) {
                     isprefixpath = false;
                     break;
                 }
@@ -520,21 +556,18 @@ class RefVal extends FeatureVal_1.FeatureVal {
         if (isprefixpath) {
             let degenerate = 0 === this.path.length;
             let target = [];
-            for (let i = 0; i < pegged.length && !degenerate; i++) {
-                if ('string' !== typeof pegged[i] || '' === pegged[i]) {
+            for (let i = 0; i < spelled.length && !degenerate; i++) {
+                if ('string' !== typeof spelled[i] || '' === spelled[i]) {
                     degenerate = true;
                     break;
                 }
-                target.push(pegged[i]);
+                target.push(spelled[i]);
             }
             if (degenerate) {
                 out = (0, err_1.makeNilErr)(ctx, 'path_cycle', this);
             }
             else {
-                const rec = new RecurseVal_1.RecurseVal({ target, xc: this.rxc }, ctx);
-                rec.site = this.site;
-                rec.path = [...this.path];
-                out = rec;
+                out = this.residual(target, ctx);
             }
         }
         else {
@@ -568,6 +601,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
             // A PARENT STEP OFF THE TOP names nothing, and underflows; so does one out of a file's root.
             const floor = undefined === this.froot ? 0 : scope.length;
             let offtop = false;
+            let own = scope.length;
             const reduced = [];
             for (const part of refpath) {
                 if ('.' === part) {
@@ -576,14 +610,23 @@ class RefVal extends FeatureVal_1.FeatureVal {
                         break;
                     }
                     reduced.length = reduced.length - 1;
+                    own = Math.min(own, reduced.length);
                     continue;
                 }
                 reduced.push(part);
             }
-            refpath = reduced;
+            const there = offtop ? reduced : (0, RecurseVal_1.standingPath)(ctx.root, reduced, this.counts(own));
+            if (undefined === there) {
+                const absent = new AbsentVal_1.AbsentVal({}, ctx);
+                absent.site = new site_1.Site(this.site);
+                absent.path = [...this.path];
+                return absent;
+            }
+            refpath = there;
             let node = ctx.root;
             let nopath = offtop;
             let held = false;
+            let back;
             let peer = [undefined, false, 0];
             if (!offtop && null != node) {
                 pI = heldFrom(ctx, refpath, pI);
@@ -676,6 +719,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                 && (nopath || pI !== refpath.length)) {
                 nopath = false;
                 pI = 0;
+                refpath = (0, RecurseVal_1.standsNow)(fixroot, reduced, this.counts(own));
                 let fnode = fixroot;
                 for (; pI < refpath.length; pI++) {
                     const part = refpath[pI];
@@ -700,7 +744,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     nopath = true;
                 }
             }
-            if (nopath) {
+            if (nopath || (pI !== refpath.length && true === node?.asksOnly?.(ctx, this))) {
                 out = (0, err_1.makeNilErr)(ctx, 'no_path', this);
             }
             else if (pI === refpath.length) {
@@ -734,21 +778,19 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     (!out.done || (!this.mark._hide_found && (0, Val_1.pendingMarkWrapper)(out)))) {
                     out = undefined;
                 }
-                else if (null != out && !snap && (0, RecurseVal_1.containsRecurseOf)(out, this.peg, 0, ctx.root, new Set(), this.template)) {
-                    const rec = new RecurseVal_1.RecurseVal({ target: [...this.peg], xc: this.rxc }, ctx);
-                    rec.site = this.site;
-                    rec.path = [...this.path];
-                    out = rec;
+                else if (null != out && !snap && (true === (back = (0, RecurseVal_1.leadsBack)(ctx, this, out, spelled)) ||
+                    (undefined === back && (undefined !== this.aliasKey || !pendingCall(out))))) {
+                    out = this.residual([...spelled], ctx, undefined === back);
                 }
                 // A hide() or type() still to settle is waited for, unless it reached back here above, or it never will.
                 else if (null != out && !snap && !this.mark._hide_found && true !== ctx.still &&
                     (0, Val_1.pendingMarkWrapper)(out) && !stuck(out)) {
-                    this.waits = true;
+                    this.waits = JSON.stringify(refpath);
                     out = undefined;
                 }
                 // A path reads the value a place computes where the place stands (ruling 104), so it waits for it.
                 else if (null != out && !snap && undefined === this.aliasKey && pendingCall(out)) {
-                    this.waits = true;
+                    this.waits = JSON.stringify(refpath);
                     out = undefined;
                 }
                 // Types and hidden values are cloned and made concrete
@@ -780,8 +822,8 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     }
                     out = (0, IdentFuncVal_1.undeclared)(out);
                     // A path reads through a place that is a relative path; a name's use, and a place that holds `key()` or its kind, read it again (ruling 106).
-                    if (undefined === this.aliasKey && !(out.reread ?? []).some((t) => placed(t))) {
-                        out.reread = undefined;
+                    if (undefined === this.aliasKey) {
+                        asRead(out);
                     }
                     // A staged call's argument is a value read, with no place of its own.
                     if (true !== ctx.argsnap) {
@@ -793,7 +835,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     }
                     (0, SealVal_1.fixSeals)(out, undefined === this.aliasKey);
                     if (lifted) {
-                        out = liftCopy(out, typed && !this.copyFound);
+                        out = (0, SealVal_1.liftCopy)(out, typed && !this.copyFound);
                     }
                     if (this.copyFound) {
                         out = (0, SealVal_1.plainCopy)(out, undefined === this.aliasKey);
@@ -806,15 +848,30 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     if (undefined === this.aliasKey) {
                         out.through = (0, rider_1.unionVia)(out.through, [refpath.join('\u0000')]);
                     }
+                    // What a recursion's level reads is its definition's, not data.
+                    if (undefined !== this.copied) {
+                        (0, RecurseVal_1.markCopied)(out, this.copied);
+                    }
                 }
             }
             // It stops on its way at a call still to be made, or at another path, and waits with it.
             else {
-                this.waits = callToCome(node);
+                this.waits = callToCome(node) ? JSON.stringify(refpath.slice(0, pI)) : undefined;
                 this.leads = node instanceof RefVal ? node : undefined;
             }
         }
         return out;
+    }
+    // The recursion this path is, written where the path is.
+    residual(target, ctx, unsure) {
+        const reask = unsure ? this.clone(ctx, { path: this.path }) : undefined;
+        if (undefined !== reask) {
+            reask.template = this.template;
+        }
+        const rec = new RecurseVal_1.RecurseVal({ target, xc: this.rxc, counts: this.counts(0), reask }, ctx);
+        rec.site = new site_1.Site(this.site);
+        rec.path = [...this.path];
+        return rec;
     }
     detectRefCycle(ctx) {
         const chase = (ref, ancestors) => {
@@ -882,6 +939,12 @@ class RefVal extends FeatureVal_1.FeatureVal {
             }
         }
         return reduced;
+    }
+    // How its segments count a list's elements, the first `own` being its own place's.
+    counts(own) {
+        const froot = this.froot;
+        return (at) => undefined === froot ? (at < own ? undefined : 0) :
+            '&' === froot[at] ? undefined : at < froot.length ? 1 : 0;
     }
     // Where the written segments start: the root, the sibling scope, or the root of the file the path is written in.
     scope(at) {
@@ -971,6 +1034,6 @@ class RefVal extends FeatureVal_1.FeatureVal {
             this.prefix ? 'prefix' : '',
         ].filter(p => '' != p).join(',');
     }
-} /* node:coverage ignore next 13 */
+} /* node:coverage ignore next 14 */
 exports.RefVal = RefVal;
 //# sourceMappingURL=RefVal.js.map

@@ -165,3 +165,36 @@ hash-a-meet-of-an-open-template-and-the-sealed-one	hash	%T = {x: integer}\nv: [&
 hash-a-meet-of-a-sealed-template-and-the-open-one	hash	%T = {x: integer}\nv: open(close([&: %T])) & [&: %T]	aon1-BCSzOHgr0DRrmDDK1-h-KcFRpKOVdtn5xz9vdvNAkVs
 hash-a-sealed-template-under-a-list-held-open	hash	v: open(close([&: {x: integer}]))	aon1-BCSzOHgr0DRrmDDK1-h-KcFRpKOVdtn5xz9vdvNAkVs
 hcanon-a-meet-of-an-open-map-template-and-the-sealed-one	hcanon	%T = {x: integer}\nv: {&: %T} & open(close({&: %T}))	{"v":{&:close({"x":integer})}}
+
+# WHAT WAITS IS WRITTEN AS IT STANDS, a call with its arguments and a default with its star.
+waiting-maybe-of-a-pick	canon	t: type({n: list, s: maybe(at(.n, 5))})	{"t":type({"n":list,"s":maybe(at(.n,5))})}
+waiting-maybe-of-a-pick-hashed	hcanon	t: type({n: list, s: maybe(at(.n, 5))})	{"t":type({"n":list,"s":maybe(at(.n,5))})}
+waiting-maybe-of-a-fold	canon	t: type({n: list, s: maybe(sum(.n))})	{"t":type({"n":list,"s":maybe(sum(.n))})}
+waiting-maybe-of-a-fold-hashed	hcanon	t: type({n: list, s: maybe(sum(.n))})	{"t":type({"n":list,"s":maybe(sum(.n))})}
+waiting-fold-beside-a-scalar	canon	t: type({n: list, s: sum(.n) & 7})	{"t":type({"n":list,"s":7&sum(.n)})}
+waiting-fold-beside-a-scalar-hashed	hcanon	t: type({n: list, s: sum(.n) & 7})	{"t":type({"n":list,"s":7&sum(.n)})}
+waiting-maybe-or-a-scalar	canon	t: type({n: list, s: maybe(at(.n, 5)) | 7})	{"t":{"n":list,"s":maybe()|7}}
+waiting-default-of-maybe-or-a-scalar	canon	t: type({n: list, s: *maybe(at(.n, 5)) | 7})	{"t":{"n":list,"s":*maybe(at(.n,5))|7}}
+waiting-default-of-maybe-or-a-scalar-hashed	hcanon	t: type({n: list, s: *maybe(at(.n, 5)) | 7})	{"t":type({"n":list,"s":*maybe(at(.n,5))|7})}
+waiting-default-of-maybe-in-a-hide	canon	t: hide({n: list, s: *maybe(at(.n, 5)) | 7})	{"t":{"n":list,"s":*maybe(at(.n,5))|7}}
+waiting-default-of-maybe-in-a-hide-hashed	hcanon	t: hide({n: list, s: *maybe(at(.n, 5)) | 7})	{"t":hide({"n":list,"s":*maybe(at(.n,5))|7})}
+waiting-path-or-a-kind	canon	%d = {n: list, s: map, k: .s | map}\nt: type(%d)	{"t":{"k":map,"n":list,"s":map}}
+waiting-path-or-a-kind-hashed	hcanon	%d = {n: list, s: map, k: .s | map}\nt: type(%d)	{"t":type({"k":map,"n":list,"s":map})}
+
+# EQUAL ARMS FOLD, and so do kinds and checks; what rides on either stays.
+equal-map-kinds	canon	t: map | map	{"t":map}
+equal-map-kinds-hashed	hcanon	t: map | map	{"t":map}
+equal-list-kinds-around-a-map	canon	t: list | map | list	{"t":list|map}
+equal-list-kinds-around-a-map-hashed	hcanon	t: list | map | list	{"t":list|map}
+equal-checks	canon	t: min(3) | min(3)	{"t":min(3)}
+equal-checks-hashed	hcanon	t: min(3) | min(3)	{"t":min(3)}
+equal-empties	canon	t: empty() | empty()	{"t":empty()}
+equal-empties-hashed	hcanon	t: empty() | empty()	{"t":empty()}
+equal-maps-of-a-kind	canon	t: {a: map} | {a: map}	{"t":{"a":map}}
+equal-maps-of-a-kind-hashed	hcanon	t: {a: map} | {a: map}	{"t":{"a":map}}
+equal-default-kinds	canon	t: *map | *map | string	{"t":*map|map|string}
+equal-default-kinds-hashed	hcanon	t: *map | *map | string	{"t":*map|map|string}
+kinds-with-two-titles	canon	t: meta(map, {title: a}) | meta(map, {title: b})	{"t":meta(map,{"title":"a"},{"title":"b"})}
+kinds-with-two-titles-hashed	hcanon	t: meta(map, {title: a}) | meta(map, {title: b})	{"t":meta(map,{"title":"a"},{"title":"b"})}
+a-deprecated-kind-beside-a-plain-one	canon	t: deprecate(map, {msg: a}) | map	{"t":deprecate(map,{"msg":"a"})}
+a-deprecated-kind-beside-a-plain-one-hashed	hcanon	t: deprecate(map, {msg: a}) | map	{"t":deprecate(map,{"msg":"a"})}

@@ -8,7 +8,6 @@ exports.waitsDefault = waitsDefault;
 exports.sealsMade = sealsMade;
 exports.holdsRef = holdsRef;
 exports.placeTerms = placeTerms;
-exports.templateCopy = templateCopy;
 exports.unmarkedTemplate = unmarkedTemplate;
 const type_1 = require("../type");
 const err_1 = require("../err");
@@ -29,6 +28,8 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
         this.isGenable = true;
         this.cjo = 40000;
         this.waits = false;
+        // What a kind refused, left as written for the copies: no progress.
+        this.left = false;
         // Made by `&`: `written` while no parenthesis is around it yet, `infix` whatever is.
         this.written = false;
         this.infix = false;
@@ -126,7 +127,7 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
                 // expanded recursion is the meet so far.
                 const moved = undefined !== (0, BagVal_1.sizingResidue)(val) && !sameTerms(val, u0, u1);
                 if (val.isConjunct && !moved &&
-                    (!(t0.isDisjunct || t1.isDisjunct) || sameTerms(val, u0, u1))) {
+                    (true === val.left || !(t0.isDisjunct || t1.isDisjunct) || sameTerms(val, u0, u1))) {
                     open = open || true === val.waits;
                     outvals.push(t0);
                     t0 = t1;
@@ -197,6 +198,10 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
         if (undefined !== residue && null == residue.con.pending) {
             return residue.con.settleContainer(residue.bag, ctx).gen(ctx);
         }
+        const recursion = (0, BagVal_1.unexpanded)(this);
+        if (undefined !== recursion) {
+            return recursion.gen(ctx);
+        }
         // Unresolved conjunct cannot be generated, so always an error.
         let nil = (0, err_1.makeNilErr)(ctx, 'conjunct', this, // (formatPath(this.peg, this.absolute) as any),
         undefined);
@@ -237,16 +242,15 @@ function sealsMade(ctx, child) {
 }
 // A bare directive still to fold, or a bag one sealed.
 const sealish = (t) => true === t.isSeal || bareDirective(t) || true === t.dirSealed;
-function holdsRef(v, relative = false) {
+// Where `driven`, a staged call is read as it came to stand: a fold that waits shows its arguments as written.
+function holdsRef(v, relative = false, driven = false) {
     let found = false;
     const seen = new Set();
     const visit = (t) => {
         found = found || (true === t.isRef && !(relative && t.absolute));
-        // A default's value is its peg, which the walk reads as a key table.
-        if (!found && true === t.peg?.isVal) {
-            (0, walk_1.walkVals)(t.peg, visit, seen);
-        }
-        return !found;
+        const args = driven && true === t.staged ? t.given ?? t.written : undefined;
+        args?.forEach((a) => (0, walk_1.walkVals)(a, visit, seen));
+        return !found && undefined === args;
     };
     (0, walk_1.walkVals)(v, visit, seen);
     return found;
@@ -348,10 +352,5 @@ function unmarkedTemplate(cj, ctx) {
         }
     }
     return t._unmarked;
-}
-// Every member a template reaches shares it, so it meets another as a copy.
-function templateCopy(cj, ctx) {
-    const t = unmarkedTemplate(cj, ctx);
-    return t.clone(ctx, { path: t.path });
 } /* node:coverage ignore next 14 */
 //# sourceMappingURL=ConjunctVal.js.map

@@ -332,3 +332,185 @@ recursion-level-each-reads-its-own-level-partial	verdict	%T = {xs: [&: number], 
 recursion-level-each-refuses-by-its-own-level	verdict	%T = {xs: [&: number], n: each(.xs, {d: _}), o?: %T}\nx: %T	{"x": {"xs": [1], "o": {"xs": [2], "n": [{"d": 1}]}}}	{"verdict":"invalid"}
 recursion-level-each-refuses-by-its-own-level-no-fill	verdict	%T = {xs: [&: number], n: each(.xs, {d: _}), o?: %T}\nx: %T	{"x": {"xs": [1], "o": {"xs": [2], "n": [{"d": 1}]}}}	{"verdict":"invalid","opts":{"noFill":true}}
 recursion-level-each-refuses-by-its-own-level-partial	verdict	%T = {xs: [&: number], n: each(.xs, {d: _}), o?: %T}\nx: %T	{"x": {"xs": [1], "o": {"xs": [2], "n": [{"d": 1}]}}}	{"verdict":"invalid","opts":{"partial":true}}
+
+# A DEFINITION THAT REFERS TO ITSELF BEHIND A CALL, A CHECK OR A DEFAULT
+# unfolds one level for each level of the data, wherever it is written.
+recursion-behind-maybe	gens	T: {v?: integer, n?: maybe($.T)}\nt: $.T & {v: 1, n: {v: 2, n: {v: 3}}}	{"T":{},"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-maybe-use-first	gens	t: $.T & {v: 1, n: {v: 2, n: {v: 3}}}\nT: {v?: integer, n?: maybe($.T)}	{"T":{},"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-maybe-refuses	errc	T: {v?: integer, n?: maybe($.T)}\nt: $.T & {v: 1, n: {v: 2, n: {v: x}}}	no_scalar_unify
+recursion-behind-maybe-refuses-use-first	errc	t: $.T & {v: 1, n: {v: 2, n: {v: x}}}\nT: {v?: integer, n?: maybe($.T)}	no_scalar_unify
+recursion-behind-a-match	gens	%T = {v?: integer, n?: match(.v, 9, 0, integer, %T)}\nt: %T & {v: 1, n: {v: 2, n: {v: 3}}}	{"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-a-match-use-first	gens	t: %T & {v: 1, n: {v: 2, n: {v: 3}}}\n%T = {v?: integer, n?: match(.v, 9, 0, integer, %T)}	{"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-a-match-refuses	errc	%T = {v?: integer, n?: match(.v, 9, 0, integer, %T)}\nt: %T & {v: 1, n: {v: 2, n: {v: x}}}	no_scalar_unify
+recursion-behind-a-match-refuses-use-first	errc	t: %T & {v: 1, n: {v: 2, n: {v: x}}}\n%T = {v?: integer, n?: match(.v, 9, 0, integer, %T)}	no_scalar_unify
+recursion-behind-when	gens	%T = {v?: integer, n?: when({v: number}, %T)}\nt: %T & {v: 1, n: {v: 2, n: {v: 3}}}	{"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-when-use-first	gens	t: %T & {v: 1, n: {v: 2, n: {v: 3}}}\n%T = {v?: integer, n?: when({v: number}, %T)}	{"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-when-refuses	errc	%T = {v?: integer, n?: when({v: number}, %T)}\nt: %T & {v: 1, n: {v: 2, n: {v: 1.5}}}	when
+recursion-behind-when-refuses-use-first	errc	t: %T & {v: 1, n: {v: 2, n: {v: 1.5}}}\n%T = {v?: integer, n?: when({v: number}, %T)}	when
+recursion-behind-copy	gens	T: type({v?: integer, n?: copy($.T)})\nt: $.T & {v: 1, n: {v: 2, n: {v: 3}}}	{"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-copy-use-first	gens	t: $.T & {v: 1, n: {v: 2, n: {v: 3}}}\nT: type({v?: integer, n?: copy($.T)})	{"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-copy-refuses	errc	T: type({v?: integer, n?: copy($.T)})\nt: $.T & {v: 1, n: {v: 2, n: {v: x}}}	no_scalar_unify
+recursion-behind-copy-refuses-use-first	errc	t: $.T & {v: 1, n: {v: 2, n: {v: x}}}\nT: type({v?: integer, n?: copy($.T)})	no_scalar_unify
+recursion-behind-a-default	gens	%T = {v?: integer, n: *null | maybe(%T)}\nt: %T & {v: 1, n: {v: 2, n: {v: 3}}}	{"t":{"n":{"n":{"n":null,"v":3},"v":2},"v":1}}
+recursion-behind-a-default-use-first	gens	t: %T & {v: 1, n: {v: 2, n: {v: 3}}}\n%T = {v?: integer, n: *null | maybe(%T)}	{"t":{"n":{"n":{"n":null,"v":3},"v":2},"v":1}}
+recursion-behind-a-default-refuses	errc	%T = {v?: integer, n: *null | maybe(%T)}\nt: %T & {v: 1, n: {v: 2, n: {v: x}}}	empty
+recursion-behind-a-default-refuses-use-first	errc	t: %T & {v: 1, n: {v: 2, n: {v: x}}}\n%T = {v?: integer, n: *null | maybe(%T)}	empty
+recursion-behind-nof	gens	T: {v?: integer, n?: nof(1, $.T, string)}\nt: $.T & {v: 1, n: {v: 2, n: {v: 3}}}	{"T":{},"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-nof-use-first	gens	t: $.T & {v: 1, n: {v: 2, n: {v: 3}}}\nT: {v?: integer, n?: nof(1, $.T, string)}	{"T":{},"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-nof-refuses	errc	T: {v?: integer, n?: nof(1, $.T, string)}\nt: $.T & {v: 1, n: {v: 2, n: {v: x}}}	nof
+recursion-behind-nof-refuses-use-first	errc	t: $.T & {v: 1, n: {v: 2, n: {v: x}}}\nT: {v?: integer, n?: nof(1, $.T, string)}	nof
+recursion-behind-contains	gens	%T = {v?: integer, l?: contains(%T)}\nt: %T & {v: 1, l: [{v: 2, l: [{v: 3}]}]}	{"t":{"l":[{"l":[{"v":3}],"v":2}],"v":1}}
+recursion-behind-contains-use-first	gens	t: %T & {v: 1, l: [{v: 2, l: [{v: 3}]}]}\n%T = {v?: integer, l?: contains(%T)}	{"t":{"l":[{"l":[{"v":3}],"v":2}],"v":1}}
+recursion-behind-contains-refuses	errc	%T = {v?: integer, l?: contains(%T)}\nt: %T & {v: 1, l: [{v: 2, l: [{v: x}]}]}	constraint
+recursion-behind-contains-refuses-use-first	errc	t: %T & {v: 1, l: [{v: 2, l: [{v: x}]}]}\n%T = {v?: integer, l?: contains(%T)}	constraint
+recursion-behind-each	gens	%T = {v?: integer, l?: each([1], %T)}\nt: %T & {v: 1, l: [{v: 2, l: [{v: 3}]}]}	{"t":{"l":[{"l":[{"v":3}],"v":2}],"v":1}}
+recursion-behind-each-use-first	gens	t: %T & {v: 1, l: [{v: 2, l: [{v: 3}]}]}\n%T = {v?: integer, l?: each([1], %T)}	{"t":{"l":[{"l":[{"v":3}],"v":2}],"v":1}}
+recursion-behind-each-refuses	errc	%T = {v?: integer, l?: each([1], %T)}\nt: %T & {v: 1, l: [{v: 2, l: [{v: x}]}]}	no_scalar_unify
+recursion-behind-each-refuses-use-first	errc	t: %T & {v: 1, l: [{v: 2, l: [{v: x}]}]}\n%T = {v?: integer, l?: each([1], %T)}	no_scalar_unify
+
+# Two that refer to each other behind calls, in each order.
+mutual-recursion-behind-calls	gens	A: type({v?: integer, b?: maybe($.B)})\nB: type({w?: integer, a?: match($.k, 1, $.A)})\nk: 1\nt: $.A & {v: 1, b: {w: 2, a: {v: 3, b: {w: 4}}}}	{"k":1,"t":{"b":{"a":{"b":{"w":4},"v":3},"w":2},"v":1}}
+mutual-recursion-behind-calls-second-first	gens	B: type({w?: integer, a?: match($.k, 1, $.A)})\nA: type({v?: integer, b?: maybe($.B)})\nk: 1\nt: $.A & {v: 1, b: {w: 2, a: {v: 3, b: {w: 4}}}}	{"k":1,"t":{"b":{"a":{"b":{"w":4},"v":3},"w":2},"v":1}}
+mutual-recursion-behind-calls-use-first	gens	t: $.A & {v: 1, b: {w: 2, a: {v: 3, b: {w: 4}}}}\nk: 1\nA: type({v?: integer, b?: maybe($.B)})\nB: type({w?: integer, a?: match($.k, 1, $.A)})	{"k":1,"t":{"b":{"a":{"b":{"w":4},"v":3},"w":2},"v":1}}
+mutual-recursion-behind-calls-refuses	errc	A: type({v?: integer, b?: maybe($.B)})\nB: type({w?: integer, a?: match($.k, 1, $.A)})\nk: 1\nt: $.A & {v: 1, b: {w: 2, a: {v: 3, b: {w: x}}}}	no_scalar_unify
+mutual-recursion-behind-calls-refuses-second-first	errc	B: type({w?: integer, a?: match($.k, 1, $.A)})\nA: type({v?: integer, b?: maybe($.B)})\nk: 1\nt: $.A & {v: 1, b: {w: 2, a: {v: 3, b: {w: x}}}}	no_scalar_unify
+mutual-recursion-behind-calls-refuses-use-first	errc	t: $.A & {v: 1, b: {w: 2, a: {v: 3, b: {w: x}}}}\nk: 1\nA: type({v?: integer, b?: maybe($.B)})\nB: type({w?: integer, a?: match($.k, 1, $.A)})	no_scalar_unify
+
+# An expression tree: each level is chosen by its own operator.
+expression-tree-four-deep	gens	%E = {op: string, arg?: match(.op, neg, %E, integer)}\ne: %E & {op: neg, arg: {op: neg, arg: {op: neg, arg: {op: neg, arg: {op: lit, arg: 5}}}}}	{"e":{"arg":{"arg":{"arg":{"arg":{"arg":5,"op":"lit"},"op":"neg"},"op":"neg"},"op":"neg"},"op":"neg"}}
+expression-tree-four-deep-use-first	gens	e: %E & {op: neg, arg: {op: neg, arg: {op: neg, arg: {op: neg, arg: {op: lit, arg: 5}}}}}\n%E = {op: string, arg?: match(.op, neg, %E, integer)}	{"e":{"arg":{"arg":{"arg":{"arg":{"arg":5,"op":"lit"},"op":"neg"},"op":"neg"},"op":"neg"},"op":"neg"}}
+expression-tree-four-deep-refuses	errc	%E = {op: string, arg?: match(.op, neg, %E, integer)}\ne: %E & {op: neg, arg: {op: neg, arg: {op: neg, arg: {op: neg, arg: {op: lit, arg: x}}}}}	no_scalar_unify
+expression-tree-four-deep-refuses-use-first	errc	e: %E & {op: neg, arg: {op: neg, arg: {op: neg, arg: {op: neg, arg: {op: lit, arg: x}}}}}\n%E = {op: string, arg?: match(.op, neg, %E, integer)}	no_scalar_unify
+expression-tree-of-two-arms	gens	%E = {op: string, l?: match(.op, add, %E, integer), r?: match(.op, add, %E, null)}\ne: %E & {op: add, l: {op: add, l: {op: lit, l: 1}, r: {op: lit, l: 2}}, r: {op: lit, l: 3}}	{"e":{"l":{"l":{"l":1,"op":"lit","r":null},"op":"add","r":{"l":2,"op":"lit","r":null}},"op":"add","r":{"l":3,"op":"lit","r":null}}}
+
+# A DEFINITION THAT EXTENDS ITSELF gives its own fields to every level, and
+# refuses what breaks them at any.
+extended-recursion-gives-each-level-its-fields	gens	%x = {l?: {side: "l"} & %x, r?: {side: "r"} & %x}\ny: %x & {l: {r: {}}, r: {l: {}}}	{"y":{"l":{"r":{"side":"r"},"side":"l"},"r":{"l":{"side":"l"},"side":"r"}}}
+extended-recursion-by-path	gens	x: {n?: {k: 1} & $.x}\ny: $.x & {n: {n: {}}}	{"x":{"n":{"k":1}},"y":{"n":{"k":1,"n":{"k":1}}}}
+extended-recursion-behind-maybe	gens	x: {n?: {k: 1} & maybe($.x)}\ny: $.x & {n: {n: {}}}	{"x":{"n":{"k":1}},"y":{"n":{"k":1,"n":{"k":1}}}}
+extended-recursion-refuses-the-first-level	errc	%x = {side?: string, l?: {side: "l"} & %x}\ny: %x & {l: {side: "r"}}	scalar_value
+extended-recursion-refuses-the-second-level	errc	%x = {side?: string, l?: {side: "l"} & %x}\ny: %x & {l: {l: {side: "r"}}}	scalar_value
+extended-recursion-refuses-the-third-level	errc	%x = {side?: string, l?: {side: "l"} & %x}\ny: %x & {l: {l: {l: {side: "r"}}}}	scalar_value
+extended-recursion-field-required-at-each-level	errc	%x = {v?: integer, l?: {v: integer} & %x}\ny: %x & {l: {l: {}, v: 2}}	mapval_no_gen
+extended-recursion-field-given-at-each-level	gens	%x = {v?: integer, l?: {v: integer} & %x}\ny: %x & {l: {l: {v: 1}, v: 2}}	{"y":{"l":{"l":{"v":1},"v":2}}}
+extended-recursion-in-a-list-template	gens	%x = {kids?: [&: {k: 1} & %x]}\ny: %x & {kids: [{kids: [{}]}]}	{"y":{"kids":[{"k":1,"kids":[{"k":1}]}]}}
+extended-recursion-in-a-list-template-refuses	errc	%x = {c?: [&: {k: 1} & %x]}\ny: %x & {c: [{c: [{k: 2}]}]}	scalar_value
+extended-recursion-in-a-type	gens	T: type({v?: integer, n?: {v: integer} & $.T})\ny: $.T & {n: {v: 1, n: {v: 2}}}	{"y":{"n":{"n":{"v":2},"v":1}}}
+extended-recursion-in-a-type-refuses	errc	T: type({v?: integer, n?: {v: integer} & $.T})\ny: $.T & {n: {v: 1, n: {}}}	mapval_no_gen
+extended-recursion-by-a-bound	gens	x: {v?: integer, n?: {v: above(3)} & $.x}\ny: $.x & {v: 1, n: {v: 4, n: {v: 5}}}	{"x":{},"y":{"n":{"n":{"v":5},"v":4},"v":1}}
+extended-recursion-by-a-bound-refuses	errc	x: {v?: integer, n?: {v: above(3)} & $.x}\ny: $.x & {v: 1, n: {v: 4, n: {v: 2}}}	constraint
+extended-recursion-by-two-definitions-refuses	errc	%x = {n?: {k: 1} & %z}\n%z = {m?: {j: 1} & %x}\ny: %x & {n: {m: {n: {k: 2}}}}	scalar_value
+extended-recursion-unmet-refuses	errc	x: {n: {k: 1} & $.x}	recursion_unexpanded
+
+# A recursion beside a kind, which is not data.
+recursion-beside-a-kind	gens	%T = {v?: integer, n?: map & maybe(%T)}\nt: %T & {n: {n: {v: 1}}}	{"t":{"n":{"n":{"v":1}}}}
+recursion-beside-a-kind-refuses	errc	%T = {v?: integer, n?: map & maybe(%T)}\nt: %T & {n: {n: {v: x}}}	no_scalar_unify
+recursion-beside-a-kind-unmet	errc	T: type({v?: integer, n?: map & match($.k, 1, $.T)})\nk: 1\nt: $.T	recursion_unexpanded
+recursion-beside-a-kind-by-a-second-definition	gens	t: %T & {d: {n: {v: 1}}}\n%T = {v?: integer, d?: {n?: map & match($.k, 1, %U)}}\n%U = {v?: integer, b?: %T}\nk: 1	{"k":1,"t":{"d":{"n":{"v":1}}}}
+recursion-beside-a-kind-by-a-second-definition-refuses	errc	t: %T & {d: {n: {b: {v: x}}}}\n%T = {v?: integer, d?: {n?: map & match($.k, 1, %U)}}\n%U = {v?: integer, b?: %T}\nk: 1	no_scalar_unify
+
+# A definition of ten levels that refers to itself is a recursion as one of two is.
+recursion-ten-levels-deep-unmet	errc	T: {a?: {b?: {c?: {d?: {e?: {f?: {g?: {h?: {i?: {j?: $.T}}}}}}}}}}\nt: $.T	recursion_unexpanded
+recursion-ten-levels-deep	gens	T: {a?: {b?: {c?: {d?: {e?: {f?: {g?: {h?: {i?: {j?: $.T}}}}}}}}}}\nt: $.T & {a: {b: {c: {d: {e: {f: {g: {h: {i: {j: {a: {b: {c: {}}}}}}}}}}}}}}	{"T":{},"t":{"a":{"b":{"c":{"d":{"e":{"f":{"g":{"h":{"i":{"j":{"a":{"b":{"c":{}}}}}}}}}}}}}}}
+recursion-ten-levels-deep-refuses	errc	T: {a?: {b?: {c?: {d?: {e?: {f?: {g?: {h?: {i?: {j?: $.T}}}}}}}}}}\nt: $.T & {a: {b: {c: {d: {e: {f: {g: {h: {i: {j: {a: {b: 1}}}}}}}}}}}}	map
+
+# A definition may name another that is a path to it.
+recursion-through-a-path-to-the-definition	gens	T: type({v?: integer, n?: maybe($.W)})\nW: type($.T)\nt: $.T & {n: {n: {v: 1}}}	{"t":{"n":{"n":{"v":1}}}}
+recursion-through-a-path-to-the-definition-refuses	errc	T: type({v?: integer, n?: maybe($.W)})\nW: type($.T)\nt: $.T & {n: {n: {v: x}}}	no_scalar_unify
+recursion-through-a-path-to-the-definition-use-first	gens	t: $.T & {n: {v: 1}}\nW: type($.T)\nT: type({v?: integer, n?: map & maybe($.W)})	{"t":{"n":{"v":1}}}
+recursion-through-a-name-of-the-definition	gens	%T = {v?: integer, n?: maybe(%W)}\n%W = %T\nt: %T & {n: {n: {v: 1}}}	{"t":{"n":{"n":{"v":1}}}}
+
+# What a use of a definition shows is no mark of a type() or hide() still to settle in it.
+copied-type-behind-a-kind-is-shown	gens	y: $.x & {n: {}}\nx: {n?: map & type($.z)}\nz: {}	{"x":{},"y":{"n":{}},"z":{}}
+copied-type-behind-maybe-is-shown	gens	y: $.x\nx: {n: map & type(maybe($.z))}\nz: {}	{"x":{},"y":{"n":{}},"z":{}}
+copied-hide-of-a-pick-is-shown	gens	y: $.x\nx: {n: integer & hide(at($.z, 0))}\nz: [5]	{"x":{},"y":{"n":5},"z":[5]}
+
+# What stands of a definition behind a call is written as a path to it, however many levels the data has.
+canon-of-a-recursion-beside-a-kind	canon	T: type({v?: integer, d?: {n?: map & match($.k, 1, $.U)}})\nU: type({v?: integer, b?: $.T})\nk: 1\nt: $.T & {d: {}}	{"T":{"d"?:{"n"?:{"b"?:$.T,"v"?:integer}},"v"?:integer},"U":{"b"?:$.T,"v"?:integer},"k":1,"t":{"d":{"n"?:{"b"?:$.T,"v"?:integer}},"v"?:integer}}
+canon-of-a-recursion-behind-maybe	canon	T: type({v?: integer, n?: maybe($.T)})\nt: $.T & {n: {v: 1}}	{"T":{"n"?:$.T,"v"?:integer},"t":{"n":{"n"?:$.T,"v":1},"v"?:integer}}
+canon-of-a-recursion-behind-a-default	canon	T: type({v?: integer, n: *null | maybe($.T)})\nt: $.T & {n: {v: 1}}	{"T":{"n":*null|$.T,"v"?:integer},"t":{"n":{"n":*null|$.T,"v":1},"v"?:integer}}
+canon-of-a-recursion-behind-a-default-use-first	canon	t: $.T & {n: {v: 1}}\nT: type({v?: integer, n: *null | maybe($.T)})	{"T":{"n":*null|$.T,"v"?:integer},"t":{"n":{"n":*null|$.T,"v":1},"v"?:integer}}
+
+# A call in a template is read at each member, so with none the definition it reads is no recursion there.
+recursion-in-a-template-behind-copy-unmet	gens	T: type({v?: integer, n?: {&: copy($.T)}})\nt: $.T	{"t":{}}
+recursion-in-a-template-behind-copy-unmet-use-first	gens	t: $.T\nT: type({v?: integer, n?: {&: copy($.T)}})	{"t":{}}
+recursion-in-a-template-behind-open-unmet	gens	T: type({v?: integer, n?: {&: open($.T)}})\nt: $.T	{"t":{}}
+recursion-in-a-template-behind-open-unmet-use-first	gens	t: $.T\nT: type({v?: integer, n?: {&: open($.T)}})	{"t":{}}
+recursion-in-a-template-behind-close-unmet	gens	T: type({v?: integer, n?: {&: close($.T)}})\nt: $.T	{"t":{}}
+recursion-in-a-template-behind-close-unmet-use-first	gens	t: $.T\nT: type({v?: integer, n?: {&: close($.T)}})	{"t":{}}
+recursion-in-a-template-behind-a-mark-unmet	gens	T: type({v?: integer, n?: {&: type($.T)}})\nt: $.T	{"t":{}}
+recursion-in-a-template-behind-a-mark-unmet-use-first	gens	t: $.T\nT: type({v?: integer, n?: {&: type($.T)}})	{"t":{}}
+recursion-in-a-template-behind-a-rider-unmet	gens	T: type({v?: integer, n?: {&: meta($.T, {title: a})}})\nt: $.T	{"t":{}}
+recursion-in-a-template-behind-a-rider-unmet-use-first	gens	t: $.T\nT: type({v?: integer, n?: {&: meta($.T, {title: a})}})	{"t":{}}
+recursion-in-a-template-behind-a-meet-unmet	gens	T: type({v?: integer, n?: {&: map & copy($.T)}})\nt: $.T	{"t":{}}
+recursion-in-a-template-behind-a-meet-unmet-use-first	gens	t: $.T\nT: type({v?: integer, n?: {&: map & copy($.T)}})	{"t":{}}
+recursion-in-a-template-behind-a-choice-unmet	gens	T: type({v?: integer, n?: {&: *null | copy($.T)}})\nt: $.T	{"t":{}}
+recursion-in-a-template-behind-a-choice-unmet-use-first	gens	t: $.T\nT: type({v?: integer, n?: {&: *null | copy($.T)}})	{"t":{}}
+recursion-in-a-template-behind-a-map-unmet	gens	T: type({v?: integer, n?: {&: {m?: copy($.T)}}})\nt: $.T	{"t":{}}
+recursion-in-a-template-behind-a-map-unmet-use-first	gens	t: $.T\nT: type({v?: integer, n?: {&: {m?: copy($.T)}}})	{"t":{}}
+recursion-in-a-list-template-behind-copy	gens	T: type({v?: integer, n: [&: copy($.T)]})\nt: $.T	{"t":{"n":[]}}
+recursion-in-a-list-template-behind-copy-met	gens	T: {v?: integer, n?: [&: copy($.T)]}\nt: $.T & {n: [{v: 1, n: [{v: 2}]}]}	{"T":{},"t":{"n":[{"n":[{"v":2}],"v":1}]}}
+recursion-in-a-template-of-a-second-definition	gens	T: {n?: {&: open($.U)}}\nt: $.T\nU: {b?: $.T}	{"T":{},"U":{},"t":{}}
+recursion-in-a-template-of-a-second-definition-met	gens	T: {n?: {&: open($.U)}}\nt: $.T & {n: {a: {b: {n: {c: {}}}}}}\nU: {v?: integer, b?: $.T}	{"T":{},"U":{},"t":{"n":{"a":{"b":{"n":{"c":{}}}}}}}
+recursion-in-a-template-of-a-second-definition-refuses	errc	T: {n?: {&: open($.U)}}\nt: $.T & {n: {a: {b: {n: {c: {v: x}}}}}}\nU: {v?: integer, b?: $.T}	no_scalar_unify
+recursion-that-is-the-template-unmet	errc	T: type({v?: integer, n?: [&: $.T]})\nt: $.T	recursion_unexpanded
+
+# A default of a mark, a mark of a mark, and a sealed template, each in either order.
+recursion-behind-a-default-of-a-type	gens	%T = {v?: integer, n?: *type(%T)}\nt: %T & {n: {v: 1, n: {v: 2}}}	{"t":{"n":{"n":{"v":2},"v":1}}}
+recursion-behind-a-default-of-a-type-use-first	gens	t: %T & {n: {v: 1, n: {v: 2}}}\n%T = {v?: integer, n?: *type(%T)}	{"t":{"n":{"n":{"v":2},"v":1}}}
+recursion-behind-a-default-of-a-type-refuses	errc	%T = {v?: integer, n?: *type(%T)}\nt: %T & {n: {v: 1, n: {v: x}}}	mapval_no_gen
+recursion-behind-a-default-of-a-type-refuses-use-first	errc	t: %T & {n: {v: 1, n: {v: x}}}\n%T = {v?: integer, n?: *type(%T)}	mapval_no_gen
+recursion-behind-a-type-of-a-hide	gens	%T = {v?: integer, n?: type(hide(%T))}\nt: %T & {n: {v: 1, n: {v: 2}}}	{"t":{"n":{"n":{"v":2},"v":1}}}
+recursion-behind-a-type-of-a-hide-use-first	gens	t: %T & {n: {v: 1, n: {v: 2}}}\n%T = {v?: integer, n?: type(hide(%T))}	{"t":{"n":{"n":{"v":2},"v":1}}}
+recursion-behind-a-type-of-a-hide-refuses	errc	%T = {v?: integer, n?: type(hide(%T))}\nt: %T & {n: {v: 1, n: {v: x}}}	no_scalar_unify
+recursion-behind-a-type-of-a-hide-refuses-use-first	errc	t: %T & {n: {v: 1, n: {v: x}}}\n%T = {v?: integer, n?: type(hide(%T))}	no_scalar_unify
+recursion-behind-a-hide-of-a-hide	gens	%T = {v?: integer, n?: hide(hide(%T))}\nt: %T & {n: {v: 1, n: {v: 2}}}	{"t":{"n":{"n":{"v":2},"v":1}}}
+recursion-behind-a-hide-of-a-hide-use-first	gens	t: %T & {n: {v: 1, n: {v: 2}}}\n%T = {v?: integer, n?: hide(hide(%T))}	{"t":{"n":{"n":{"v":2},"v":1}}}
+recursion-behind-a-type-of-a-hide-unmet	errc	%T = {v?: integer, n?: type(hide(%T))}\nt: %T	recursion_unexpanded
+recursion-behind-a-type-of-a-hide-unmet-use-first	errc	t: %T\n%T = {v?: integer, n?: type(hide(%T))}	recursion_unexpanded
+recursion-in-a-sealed-template-unmet	errc	%T = {v?: integer, n?: close({&: %T})}\nt: %T	recursion_unexpanded
+recursion-in-a-sealed-template-unmet-use-first	errc	t: %T\n%T = {v?: integer, n?: close({&: %T})}	recursion_unexpanded
+recursion-in-a-sealed-list-template-unmet	errc	%T = {v?: integer, n?: close([&: %T])}\nt: %T	recursion_unexpanded
+recursion-in-a-sealed-list-template-unmet-use-first	errc	t: %T\n%T = {v?: integer, n?: close([&: %T])}	recursion_unexpanded
+
+# A check, a call that keeps its argument, and a fold whose data is a definition with its kind: each answers in either order.
+recursion-behind-must	gens	%T = {v?: integer, n?: must(%T, "m")}\nt: %T & {v: 1, n: {v: 2, n: {v: 3}}}	{"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-must-use-first	gens	t: %T & {v: 1, n: {v: 2, n: {v: 3}}}\n%T = {v?: integer, n?: must(%T, "m")}	{"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-must-refuses	errc	%T = {v?: integer, n?: must(%T, "m")}\nt: %T & {v: 1, n: {v: 2, n: {v: x}}}	must
+recursion-behind-must-refuses-use-first	errc	t: %T & {v: 1, n: {v: 2, n: {v: x}}}\n%T = {v?: integer, n?: must(%T, "m")}	must
+recursion-behind-must-over-maybe	gens	%T = {v?: integer, n?: must(maybe(%T), "m")}\nt: %T & {v: 1, n: {v: 2, n: {v: 3}}}	{"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-must-over-maybe-use-first	gens	t: %T & {v: 1, n: {v: 2, n: {v: 3}}}\n%T = {v?: integer, n?: must(maybe(%T), "m")}	{"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-maybe-over-must	gens	%T = {v?: integer, n?: maybe(must(%T, "m"))}\nt: %T & {v: 1, n: {v: 2, n: {v: 3}}}	{"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-maybe-over-must-use-first	gens	t: %T & {v: 1, n: {v: 2, n: {v: 3}}}\n%T = {v?: integer, n?: maybe(must(%T, "m"))}	{"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-a-match-over-must	gens	%T = {v?: integer, n?: match(1, 1, must(%T, "m"))}\nt: %T & {v: 1, n: {v: 2, n: {v: 3}}}	{"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-a-match-over-must-use-first	gens	t: %T & {v: 1, n: {v: 2, n: {v: 3}}}\n%T = {v?: integer, n?: match(1, 1, must(%T, "m"))}	{"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-pref	gens	%T = {v?: integer, n?: pref(%T)}\nt: %T & {v: 1, n: {v: 2, n: {v: 3}}}	{"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-pref-use-first	gens	t: %T & {v: 1, n: {v: 2, n: {v: 3}}}\n%T = {v?: integer, n?: pref(%T)}	{"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-pref-refuses	errc	%T = {v?: integer, n?: pref(%T)}\nt: %T & {v: 1, n: {v: 2, n: {v: x}}}	no_scalar_unify
+recursion-behind-pref-refuses-use-first	errc	t: %T & {v: 1, n: {v: 2, n: {v: x}}}\n%T = {v?: integer, n?: pref(%T)}	no_scalar_unify
+recursion-behind-pref-unmet	errc	%T = {v?: integer, n?: pref(%T)}\nt: %T	recursion_unexpanded
+recursion-behind-pref-unmet-use-first	errc	t: %T\n%T = {v?: integer, n?: pref(%T)}	recursion_unexpanded
+recursion-behind-move	gens	%T = {v?: integer, n?: move(%T)}\nt: %T & {v: 1, n: {v: 2, n: {v: 3}}}	{"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-move-use-first	gens	t: %T & {v: 1, n: {v: 2, n: {v: 3}}}\n%T = {v?: integer, n?: move(%T)}	{"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-move-refuses	errc	%T = {v?: integer, n?: move(%T)}\nt: %T & {v: 1, n: {v: 2, n: {v: x}}}	no_scalar_unify
+recursion-behind-move-refuses-use-first	errc	t: %T & {v: 1, n: {v: 2, n: {v: x}}}\n%T = {v?: integer, n?: move(%T)}	no_scalar_unify
+recursion-behind-move-unmet	errc	%T = {v?: integer, n?: move(%T)}\nt: %T	recursion_unexpanded
+recursion-behind-move-unmet-use-first	errc	t: %T\n%T = {v?: integer, n?: move(%T)}	recursion_unexpanded
+recursion-behind-filter	gens	%T = {v?: integer, l?: filter([{v: 1}, 2], %T)}\nt: %T & {v: 1, l: [{l: [{v: 1}]}]}	{"t":{"l":[{"l":[{"v":1}],"v":1}],"v":1}}
+recursion-behind-filter-use-first	gens	t: %T & {v: 1, l: [{l: [{v: 1}]}]}\n%T = {v?: integer, l?: filter([{v: 1}, 2], %T)}	{"t":{"l":[{"l":[{"v":1}],"v":1}],"v":1}}
+recursion-behind-filter-unmet	gens	%T = {v?: integer, l?: filter([{v: 1}, 2], %T)}\nt: %T	{"t":{"l":[{"v":1}]}}
+recursion-behind-filter-unmet-use-first	gens	t: %T\n%T = {v?: integer, l?: filter([{v: 1}, 2], %T)}	{"t":{"l":[{"v":1}]}}
+recursion-behind-at-and-its-kind	gens	%T = {v?: integer, n?: at([map & %T], 0)}\nt: %T & {v: 1, n: {v: 2, n: {v: 3}}}	{"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-at-and-its-kind-use-first	gens	t: %T & {v: 1, n: {v: 2, n: {v: 3}}}\n%T = {v?: integer, n?: at([map & %T], 0)}	{"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-at-and-its-kind-refuses	errc	%T = {v?: integer, n?: at([map & %T], 0)}\nt: %T & {v: 1, n: {v: 2, n: {v: x}}}	no_scalar_unify
+recursion-behind-at-and-its-kind-refuses-use-first	errc	t: %T & {v: 1, n: {v: 2, n: {v: x}}}\n%T = {v?: integer, n?: at([map & %T], 0)}	no_scalar_unify
+recursion-behind-at-and-its-kind-unmet	gens	%T = {v?: integer, n?: at([map & %T], 0)}\nt: %T	{"t":{}}
+recursion-behind-at-and-its-kind-unmet-use-first	gens	t: %T\n%T = {v?: integer, n?: at([map & %T], 0)}	{"t":{}}
+recursion-behind-at-and-its-list-kind	gens	%T = {v?: integer, n?: at([list & [%T]], 0, 0)}\nt: %T & {v: 1, n: {v: 2, n: {v: 3}}}	{"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-at-and-its-list-kind-use-first	gens	t: %T & {v: 1, n: {v: 2, n: {v: 3}}}\n%T = {v?: integer, n?: at([list & [%T]], 0, 0)}	{"t":{"n":{"n":{"v":3},"v":2},"v":1}}
+recursion-behind-sum-under-close-unmet	errc	%T = {v?: integer, n?: close(sum([%T]))}\nt: %T	invalid-arg
+recursion-behind-sum-under-close-unmet-use-first	errc	t: %T\n%T = {v?: integer, n?: close(sum([%T]))}	invalid-arg
+
+recursion-in-a-call-met-with-itself	gens	T: {v?: integer, n?: match(1, 1, $.T & $.T)}\nt: $.T & {v: 1, n: {v: 2}}	{"T":{},"t":{"n":{"v":2},"v":1}}
+recursion-of-a-default-beside-a-choice-met-with-an-empty-map	gens	T: *{a: 1, n?: $.T} | {a: integer, m?: $.T}\nt: $.T & {n: {}}	{"T":{"a":1},"t":{"a":1,"n":{"a":1}}}
+recursion-of-a-choice-of-scalars-met-with-a-kind-refused	errc	T: 1 | 2 | {n?: $.T}\nt: $.T & {n: integer}	disjunct_no_gen

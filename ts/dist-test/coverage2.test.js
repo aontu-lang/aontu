@@ -460,40 +460,16 @@ function pendingCtx() {
         const m = new MapVal_1.MapVal({ peg: {}, mark: { type: true } });
         Assert.equal(m.gen(makeCtx()), undefined);
     });
-    (0, node_test_1.test)('spread-clone-arms', () => {
+    (0, node_test_1.test)('a-template-is-shared-unless-it-reads-its-place', () => {
         const ctx = makeCtx();
-        const a0 = new aontu_1.Aontu();
-        const skv = a0.unify('a:integer').peg.a;
-        // All-scalar-kind path-dependent list spread: shallow share.
-        const l = new ListVal_1.ListVal({ peg: [skv] });
-        l._isPathDependent = true;
-        l.spread = { cj: undefined };
-        const shared = l.spreadClone(ctx);
-        Assert.equal(shared.peg[0], skv);
-        // Mixed content falls back to the deep clone.
-        const l2 = new ListVal_1.ListVal({ peg: [new IntegerVal_1.IntegerVal({ peg: 1 })] });
-        l2._isPathDependent = true;
-        l2.spread = { cj: undefined };
-        Assert.notEqual(l2.spreadClone(ctx), l2);
-        // Spread constraint recurses through its own spreadClone.
-        const l3 = new ListVal_1.ListVal({ peg: [skv] });
-        l3._isPathDependent = true;
-        l3.spread = { cj: new ListVal_1.ListVal({ peg: [] }) };
-        const out3 = l3.spreadClone(ctx);
-        Assert.ok(null != out3.spread.cj);
-        // MapVal: all-scalar-kind share, and a non-Val peg entry surviving
-        // the deep clone verbatim.
-        const m = new MapVal_1.MapVal({ peg: { k: skv } });
-        m._isPathDependent = true;
-        m.spread = { cj: undefined };
-        const ms = m.spreadClone(ctx);
-        Assert.equal(ms.peg.k, skv);
-        const m2 = new MapVal_1.MapVal({ peg: { k: new KeyFuncVal_1.KeyFuncVal({ peg: [] }) } });
-        m2.peg.raw = 42;
-        m2._isPathDependent = true;
-        m2.spread = { cj: undefined };
-        const m2c = m2.spreadClone(ctx);
-        Assert.equal(m2c.peg.raw, 42);
+        const l = new ListVal_1.ListVal({ peg: [new IntegerVal_1.IntegerVal({ peg: 1 })] });
+        Assert.equal(l.spreadClone(ctx), l);
+        // A peg entry that is no Val survives the instance verbatim.
+        const m = new MapVal_1.MapVal({ peg: { k: new KeyFuncVal_1.KeyFuncVal({ peg: [] }) } });
+        m.peg.raw = 42;
+        const own = m.spreadClone(ctx);
+        Assert.notEqual(own.peg.k, m.peg.k);
+        Assert.equal(own.peg.raw, 42);
     });
     (0, node_test_1.test)('disjunct-append-and-gen-fallback', () => {
         const d = new DisjunctVal_1.DisjunctVal({ peg: [new IntegerVal_1.IntegerVal({ peg: 1 })] });

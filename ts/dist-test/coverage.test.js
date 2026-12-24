@@ -176,7 +176,7 @@ function makeCtx(vars) {
         Assert.equal(out1.canon, '1');
         // A second non-top peer unites with the stored peer.
         e.unify(new IntegerVal_1.IntegerVal({ peg: 1 }), ctx);
-        Assert.equal(e.gen(ctx), undefined);
+        Assert.equal(e.gen(ctx), 1);
         Assert.ok(e.inspection(0).includes('key='));
     });
 });

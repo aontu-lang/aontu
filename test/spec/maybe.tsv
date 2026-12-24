@@ -224,3 +224,65 @@ template-default-of-an-optional-where-a-place-is-absent	gens	x: {&: {k?: *1}}\nx
 # An absent child stays absent beside a template, for as many passes as its container takes.
 absent-beside-a-template-in-a-map	gens	x: {&: {k: 1}, a: maybe($.gone), b: {c: sum($.c)}}\nc: each($.d, _)\nd: each([1], _)	{"c":[1],"d":[1],"x":{"b":{"c":1,"k":1}}}
 absent-beside-a-template-in-a-list	gens	x: [&: number, maybe($.gone), maybe($.s)]\ns: sum($.c)\nc: each([1], _)	{"c":[1],"s":1,"x":[1]}
+
+# In a type, maybe() reads the copy's data: a step or a path the type itself names nothing by may name a member there.
+type-maybe-over-a-step	gens	t: type({n: list, s: maybe(at(.n, 0))})\nx: $.t & {n: [1, 2]}	{"x":{"n":[1,2],"s":1}}
+type-maybe-over-an-absent-step	gens	t: type({n: list, s: maybe(at(.n, 5))})\nx: $.t & {n: [1, 2]}	{"x":{"n":[1,2]}}
+type-maybe-over-an-absent-step-in-a-list	gens	t: type({n: list, s: [maybe(at(..n, 5))]})\nx: $.t & {n: [1, 2]}	{"x":{"n":[1,2],"s":[]}}
+hide-maybe-over-an-absent-step	gens	t: hide({n: list, s: maybe(at(.n, 5))})\nx: $.t & {n: [1, 2]}	{"x":{"n":[1,2]}}
+type-maybe-over-an-absent-step-beside-a-kind	gens	t: type({n: list, s: maybe(at(.n, 5) & integer)})\nx: $.t & {n: [1, 2]}	{"x":{"n":[1,2]}}
+type-maybe-over-a-path	gens	t: type({n: any, x: maybe(.n.a)})\ny: $.t & {n: {a: 1}}	{"y":{"n":{"a":1},"x":1}}
+type-maybe-over-an-absent-path	gens	t: type({n: any, x: maybe(.n.a)})\ny: $.t & {n: {b: 1}}	{"y":{"n":{"b":1}}}
+type-maybe-over-a-path-the-data-meets	errc	t: type({n: any, x: maybe(.n.a)})\ny: $.t & {n: {a: 1}, x: 2}	scalar_value
+type-maybe-over-an-absent-path-the-data-fills	gens	t: type({n: any, x: maybe(.n.a)})\ny: $.t & {n: {b: 1}, x: 2}	{"y":{"n":{"b":1},"x":2}}
+type-maybe-over-a-path-beside-a-kind	gens	t: type({n: any, x: maybe(.n.a) & integer})\ny: $.t & {n: {a: 1}}	{"y":{"n":{"a":1},"x":1}}
+type-maybe-over-a-path-in-a-sum	gens	t: type({n: any, x: maybe(.n.a) + 1})\ny: $.t & {n: {a: 1}}	{"y":{"n":{"a":1},"x":2}}
+type-maybe-over-a-choice-of-a-path	gens	t: type({n: any, x: maybe(*.n.a | 9)})\ny: $.t & {n: {a: 1}}	{"y":{"n":{"a":1},"x":1}}
+type-maybe-over-a-choice-of-an-absent-path	gens	t: type({n: any, x: maybe(*.n.a | 9)})\ny: $.t & {n: {b: 1}}	{"y":{"n":{"b":1},"x":9}}
+type-maybe-over-a-path-in-a-map	gens	t: type({n: any, x: {v: maybe(..n.a)}})\ny: $.t & {n: {a: 1}}	{"y":{"n":{"a":1},"x":{"v":1}}}
+type-two-maybes-the-data-parts	errc	t: type({n: any, x: maybe(.n.a) & maybe(.n.b)})\ny: $.t & {n: {a: 1, b: 2}}	scalar_value
+type-maybe-over-a-path-copied	gens	t: type({k: 1, x: maybe(.j)})\ny: copy($.t) & {j: 2}	{"y":{"j":2,"k":1,"x":2}}
+
+# A copy made late reads a maybe() again too, whether the original found a value or none.
+maybe-in-a-late-copy	gens	t: {m: {k: maybe(..q)}}\ny: {z: match(.q, 2, $.t.m), q: 2}	{"t":{"m":{}},"y":{"q":2,"z":{"k":2}}}
+maybe-in-a-late-copy-of-a-value	gens	t: {q: 1, m: {k: maybe(..q)}}\ny: {z: match(.r, 2, $.t.m), r: 2}	{"t":{"m":{"k":1},"q":1},"y":{"r":2,"z":{}}}
+maybe-in-a-late-copy-of-a-list	gens	t: {k: 1, x: [maybe(..j), 5]}\nu: {z: match(.j, 7, $.t.x), j: 7}	{"t":{"k":1,"x":[5]},"u":{"j":7,"z":[7,5]}}
+
+# A call in maybe() that waits for the document keeps it, and a miss is forgiven when it's known.
+maybe-over-a-step-of-a-late-list	gens	x: maybe(at($.n, 5))\nn: sort($.m)\nm: sort($.k)\nk: [2, 1]	{"k":[2,1],"m":[1,2],"n":[1,2]}
+maybe-over-a-step-of-a-late-list-taken	gens	x: maybe(at($.n, 1))\nn: sort($.m)\nm: sort($.k)\nk: [2, 1]	{"k":[2,1],"m":[1,2],"n":[1,2],"x":2}
+maybe-over-an-absent-step-as-a-default	errc	n: [1, 2]\ns: *maybe(at($.n, 5)) | 7	no_gen
+maybe-chain-written-last-first	gens	c9: maybe($.c8)\nc8: maybe($.c7)\nc7: maybe($.c6)\nc6: maybe($.c5)\nc5: maybe($.c4)\nc4: maybe($.c3)\nc3: maybe($.c2)\nc2: maybe($.c1)\nc1: maybe($.c0)\nc0: 1	{"c0":1,"c1":1,"c2":1,"c3":1,"c4":1,"c5":1,"c6":1,"c7":1,"c8":1,"c9":1}
+
+# Under a seal, a mark or a rider, maybe() forgives the path that stands there, and none inside a default.
+maybe-over-a-sealed-default-with-a-miss	errc	x: maybe(close(*{a: .z}))	no_path
+maybe-over-a-hidden-default-with-a-miss	errc	x: maybe(hide(*{a: .z}))	no_path
+maybe-over-a-noted-default-with-a-miss	errc	x: maybe(meta(*{a: .z}, {d: 1}))	no_path
+type-maybe-over-a-sealed-path	gens	t: type({n: any, x: maybe(close(.n.a))})\ny: $.t & {n: {a: {b: 1}}}	{"y":{"n":{"a":{"b":1}},"x":{"b":1}}}
+type-maybe-over-an-absent-sealed-path	gens	t: type({n: any, x: maybe(close(.n.a))})\ny: $.t & {n: {b: {b: 1}}}	{"y":{"n":{"b":{"b":1}}}}
+maybe-over-a-sealed-path-to-a-late-copy	gens	q: copy($.r)\nr: copy($.s)\ns: {k: 1}\nx: maybe(close(.q.j))	{"q":{"k":1},"r":{"k":1},"s":{"k":1}}
+maybe-over-a-sealed-path-to-a-late-copy-taken	gens	q: copy($.r)\nr: copy($.s)\ns: {k: 1}\nx: maybe(close(.q.k))	{"q":{"k":1},"r":{"k":1},"s":{"k":1},"x":1}
+
+# A maybe() that reads its own place, or one that reads it back, takes no value from there.
+maybe-of-its-own-place	gens	x: {n: maybe(.n) | 3}	{"x":{"n":3}}
+maybe-of-its-own-place-beside-a-kind	gens	x: {n: integer & (maybe(.n) | 3)}	{"x":{"n":3}}
+maybe-of-its-own-place-beside-its-value	gens	x: {n: 3} & {n: maybe(.n) | 3}	{"x":{"n":3}}
+maybe-of-its-own-place-in-a-type	gens	t: type({n: maybe(.n) | 3})\nx: {p: $.t & {}}	{"x":{"p":{"n":3}}}
+maybe-of-its-own-place-in-a-template	gens	x: {&: {n: maybe(.n) | 3}, p: {n: integer}}	{"x":{"p":{"n":3}}}
+maybe-of-a-maybe-that-reads-it-back	gens	x: {n: integer & (maybe(.m) | 3), m: maybe(.n)}	{"x":{"m":3,"n":3}}
+maybe-of-a-maybe-that-reads-it-back-in-a-type	gens	t: type({n: maybe(.m) | 3, m: maybe(.n)})\nx: {p: $.t & {}}	{"x":{"p":{"m":3,"n":3}}}
+maybe-of-a-maybe-that-reads-it-back-given-one	gens	x: {&: {n: maybe(.m), m: maybe(.n)}, p: {n: 1}}	{"x":{"p":{"m":1,"n":1}}}
+maybe-inside-a-maybe	gens	x: {a: 1, b: maybe(maybe(.a)), c: maybe(maybe(.z))}	{"x":{"a":1,"b":1}}
+
+# A maybe() whose question comes back to it finds nothing there.
+maybe-of-a-member-of-its-own	gens	x: {a: maybe($.x.a.k)}	{"x":{}}
+maybe-of-a-member-of-its-own-in-a-list	gens	x: [1, maybe($.x.1.k), 2]	{"x":[1,2]}
+maybe-of-a-member-of-its-own-behind-an-absent-one	gens	x: [{k: 1}, maybe($.z), maybe($.x.1.k)]	{"x":[{"k":1}]}
+maybe-of-a-member-of-its-own-in-a-type	gens	t: type({a: maybe(.a.k), b: 1})\nx: {p: $.t & {}}	{"x":{"p":{"b":1}}}
+maybe-of-a-member-of-its-own-in-another	gens	x: {a: maybe(maybe($.x.a.k))}	{"x":{}}
+maybe-of-a-member-beside-one-it-gives	gens	x: {a: maybe({b: maybe($.x.a.c), c: 1})}	{"x":{"a":{"b":1,"c":1}}}
+maybe-of-a-value-that-reads-it-back	gens	x: {a: maybe($.y)}\ny: {b: $.x.a.c, c: 1}	{"x":{"a":{"b":1,"c":1}},"y":{"b":1,"c":1}}
+maybe-of-its-own-place-as-a-default	gens	x: {n: integer & (*maybe(.n) | 3)}	{"x":{"n":3}}
+maybe-of-a-sum-over-its-own-place	errc	x: {n: maybe(.n + 1) | 3}	disjunct_no_gen
+maybe-of-a-sum-that-comes-back	errc	x: {n: maybe(.m + 1) | 3, m: .n}	disjunct_no_gen
+maybe-of-a-sum-over-its-own-place-beside-a-map	errc	x: {n: map & (maybe(.n + 1) | {a: 3})}	mapval_no_gen

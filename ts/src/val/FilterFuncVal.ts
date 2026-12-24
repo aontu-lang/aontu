@@ -14,7 +14,7 @@ import { makeNilErr } from '../err'
 import { MapVal } from './MapVal'
 import { keyTable } from './BagVal'
 import { ListVal } from './ListVal'
-import { FuncBaseVal, trialUnify, sameMembers } from './FuncBaseVal'
+import { FuncBaseVal, awaitsCall, trialUnify, sameMembers } from './FuncBaseVal'
 import { defaulted } from './MatchFuncVal'
 import { admitsSettled, ownJson, sealedMiss, unmarkedTrial } from './admission'
 import { subsumeNode, newPairs } from '../subsume'
@@ -85,7 +85,8 @@ class FilterFuncVal extends FuncBaseVal {
 
 
   unify(peer: Val, ctx: AontuContext): Val {
-    if (!this.stagedReady(ctx, 1) || (holdsRef(this.peg[1]) && unmade(ctx, this.path))) {
+    if (!this.stagedReady(ctx, 1) || (holdsRef(this.peg[1]) && unmade(ctx, this.path)) ||
+      awaitsCall(ctx, this.peg[1], this.path, [...this.path, '0'])) {
       return this.residuate(peer, ctx)
     }
 

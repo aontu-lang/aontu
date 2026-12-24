@@ -125,7 +125,7 @@ file operand read by its extension is done; the pins, the output flag,
 5. **Whether to file the findings below that no ruling covers**: 1 to
    21, 33 to 36, 46 to 48, 91, 96 to 100, 102, 103, 105 to 111, 113 to
    125, 127 to 129, 131 to 141, 147, 148, 166 to 170, 173 to 187 and
-   195 to 206. Each of the others says whether it is ruled or fixed.
+   195 to 233. Each of the others says whether it is ruled or fixed.
    And the questions in the last section, each settled conservatively in
    the building and each the maintainer's to change.
 6. **The questions put on 2026-12-23**, the last section's first part:
@@ -1256,6 +1256,159 @@ meet.
     each default and copy reads. It grows as the data does, as before,
     and Go is no slower than 0.76.3.
 
+Findings 207 to 219 were found settling what a second review of PR 23
+turned up, on the engines it leaves. The two engines answer each alike.
+
+207. **A call beside a map whose argument reads that map's members by a
+    relative path.** For the definition
+    `x: {b: 5} & match({k: .b}, {k: 5}, {v: 2}, {v: 3})` is
+    `{"x":{"b":5}}`, the call's own key lost, where the engines take the
+    arm and add `v: 2`. It answers
+    `x: {b: 5} & pack({p: .b}, {c: _})` with `p: {c: 5}`, and
+    `x: {b: 5} & filter({p: .b, q: 6}, 5)` with `p: 5`, where the engines
+    give up with `mapval_no_gen`. And it refuses
+    `x: {b: 5} & pack({p: 1}, {c: ..b})`, `p: {c: 5}` in the engines.
+208. **A `match` that chooses by a member of its own place.** For
+    `x: {a: match(.a.k, 1, {v: 1}, {v: 2})} & {a: {k: 1}}` the engines
+    give `a` both `k` and `v`; the definition leaves `v` out, and refuses
+    the same `match` in a type.
+209. **A `filter` whose condition reads what it makes**, `k: [1]`,
+    `x: filter($.k, min($.q))`, `q: $.x`, is `path_cycle`, and `x: []`
+    in the definition and in 0.76.3.
+210. **A selection over a value that holds a written `nil`.** The
+    engines find that such a value matches nothing, and the definition
+    refuses the document.
+211. **`must` over a list that holds a path beside data that breaks it**:
+    `x: {b: 5, y: must([.b], "w")} & {y: [5]}` is `conjunct`, and a value
+    in the definition and in 0.76.3.
+212. **A template that is a path to a member the copy's data changes**
+    keeps what the path read before the data:
+    `%T = {c: {v: number, u: .v}, s: {&: ..c, z: {}}}` with
+    `x: %T & {c: {v: 5}}` is `mapval_spread_required`, refused in 0.76.3
+    too, and a value in the definition.
+213. **The definition leaves out the members under `{&: hide($.c)}` and
+    `{&: type($.c)}`**, where ruling 39 gives them no mark of their
+    template's, as it has it for `{&: hide({v: 1})}`.
+214. **`2 & (*1 | integer) & (*5 | integer)`** is 2 in the definition, and
+    `pref_rank_clash` in the engines, as in 0.76.3: the two defaults
+    clash, though the data has decided.
+215. **A choice between a path to a map and another arm in a type.**
+    `T: type({s: map, p: .s | map})` with
+    `x: $.T & {s: {a: 1}, p: {b: 1}}` is refused by the definition, and
+    `p: {b: 1}` in the engines. With `p: .s | string` the definition
+    joins the two maps, and the engines refuse, since a map read from a
+    type is closed. It turns on question 14 of the last section.
+216. **What `maybe()` forgives.** The definition calls `maybe(.n.a)`
+    absent while `n` is a bare `map`, and so in every copy; the engines
+    read the copy's data. It refuses an absent path under `copy()`,
+    `move()` or the arm that a `match` takes, and in an arm of a choice,
+    which the engines forgive. In a type made with `open()`, a
+    `maybe(.j)` over a key that only the data gives is 2 for `{j: 2}` in
+    the engines, and left out in the definition.
+217. **A choice whose default named nothing where it was written isn't
+    read again in a copy**: `t: {n: {}, x: *.n.a | 9}` with
+    `y: $.t & {n: {a: 1}}` has `y.x` at 9, as in 0.76.3, and at 1 in the
+    definition. A list's element that `maybe()` left out isn't either:
+    `x: [maybe(..n.a)]` stays `[]` in the copy, and is `[1]` in the
+    definition.
+218. **A path to a `match` that chooses a `type()` by a path** is closed:
+    `t: match($.k, 1, type({x: integer}))` with `k: 1` and
+    `v: $.t & {x: 1, y: 2}` is `closed`, and open in the definition,
+    which closes it where the scrutinee is written as `1`.
+219. **A chain written last to first takes a pass a link.** Of links that
+    are calls, operations or checks, nine fit where 0.76.3 took any
+    number, and of `sum`, `at` or `each` four. It is what plain paths
+    always had, `docs/trust.md` states it, and
+    `trust.budget.passes` raises it.
+220. **Positions the definition counts otherwise.** A copy of a list
+    counts only what stands there, so with `x: [maybe($.z), 5, 7]` and
+    `y: $.x` the path `$.y.1` is 7 in the definition, and 5 in the
+    engines and 0.76.3. An element that a `match` hides,
+    `x: [match($.n, 1, hide(5), 6), 1, 2]` with `n: 1`, has a position
+    there and in 0.76.3, and none in the engines. A path to position 1
+    of `[maybe($.z), 5, 7] & [5, 7]`, which the two lists count apart, is
+    refused there and is the meet's own in the engines, 7.
+221. **An absent or hidden element under a template, copied.** With
+    `q: [&: {k: 1}, maybe($.z)]` the definition's `$.q` holds the element
+    that `q` leaves out, as 0.76.3's did; the engines leave it out of
+    both. A hidden element is shown in the copy the same way.
+222. **A `maybe()` that asks for its own list by position.**
+    `x: [{k: 1}, maybe($.z), maybe($.x.1.k), {k: 5}]` is
+    `[{k: 1}, 5, {k: 5}]` in the definition, and the element is absent in
+    the engines, as in 0.76.3. And one that hides what it reads of its
+    own place, `x: {n: 3 & maybe(hide(.n))}`, is `{"x":{}}` in the
+    definition, `mapval_no_gen` in the engines and `unify_cycle` in
+    0.76.3.
+223. **A choice with a path back to the definition, read elsewhere.** For
+    `x: {n?: $.x | {a: 3}}`, or `T: {next: *null | $.T}`, a copy that
+    meets nothing, `y: $.x`, is `recursion_unexpanded` in every version,
+    and a value in the definition. So is
+    `x: {n?: map & (copy($.x) | {a: 3})}`, where 0.76.3 said `empty`.
+224. **A plain path back from a template's member**,
+    `T: {n?: {&: {m?: $.T}}}`: `t: $.T` is `recursion_unexpanded` in
+    every version, and `{}` in the definition.
+225. **What the definition refuses of recursion behind a call.** A copy
+    of `T: {n?: maybe($.T), c: 1}` that meets nothing, which 0.76.3 and
+    the engines answer; an expression tree of two levels or more; and an
+    extension with a `key()` in it, `x: {n?: {k: key()} & $.x}`. It also
+    accepts a wrong leaf two levels down behind `[&: copy($.T)]`, and
+    refuses it one level down. Met with nothing, a definition that holds
+    itself inside a call, `{&: close(%T)}` (`open`, `type`, `hide`,
+    `copy`, `pref`, `super` and `deprecate` too), `must(%T, "m")`,
+    `super(%T)`, `contains([&: %T])`, `match(1, 1, [&: %T])` or
+    `maybe({&: %T})`, is `{"t":{}}` in the engines, as in 0.76.3. The
+    other way round, `pref(pick({a: %T}, "a"))` is `pick_key` in every
+    version, and `{"t":{}}` in the definition; a `super(%T)` met with
+    data is `mapval_no_gen` in the engines and unfolds there; and
+    `x: [maybe($.z), {a: 1, n?: $.x.1}]` beside `x: [{n: {n: {}}}]`
+    unfolds there, where the engines refuse it as every version refuses
+    the plain `x: [{a: 1, n?: $.x.0}]` beside it.
+226. **A definition that extends itself is endless.** `x: {n?: {k: 1} &
+    $.x}` shows a level cut in the engines, where 0.76.3 refused it and
+    the definition doesn't finish. How many levels show can depend on the
+    order of the statements when two definitions extend each other, and
+    its canon, read back, unfolds one further.
+227. **A definition given whole to a call that takes no shape.** With
+    `%T = {v?: integer, n?: min(%T)}`, `t: %T & {v: 1}` is
+    `{"t":{"v":1}}` written last, as in the definition, and
+    `unify_cycle` written first; `unique(%T)` is `unify_cycle` in both
+    orders. 0.76.3 refused each as `invalid-arg`. One extended by what a
+    call builds, `%x = {n?: pack(["a"], 1) & %x}`, is `unify_cycle` in
+    every version.
+228. **The hash form of an absent arm**, `maybe()|7`, reads back as `7`,
+    so the hash of that text differs. In every version.
+229. **What a definition that refers to itself still takes from the
+    order of the statements.** With the use first,
+    `filter([{v: 1}, 2], C)` drops the member that the definition keeps
+    where `C` is `super(%T)` or `at([%T], 0)`, as `at([F], 0)` does over
+    such a filter `F`; where `C` is `*%T` it is dropped with the use
+    last. `at([{w?: 1} & %T], 0)` and `{w?: 1} & at([%T], 0)` show a
+    level more with the use first, and `[type(%T)]` and `[hide(%T)]`
+    that meet nothing are refused there. 0.76.3 hangs on most of them
+    with the use first.
+230. **A mark under a default, in its own place**:
+    `t: {n: *type({v: 1})}` is `{"t":{}}` in every version, and
+    `{"t":{"n":{"v":1}}}` in the definition. A copy lifts the mark in
+    all of them.
+231. **What an `emit()` reads before it's made.** A piece whose data
+    names a call written later, `filter([1, %q, 3], min(2))` with
+    `%q = sum([2])`, nests in every version, and splices in the
+    definition or with the name written first. And a table written as a
+    call, `emit([1], each([1], {match: 1, body: ["x"]}))`, is
+    `emit_table` in every version, and the table in the definition.
+232. **What `model why` lists of a call that waits inside another.** Go
+    lists the inner call's argument beside the outer call, as for
+    `when(true, maybe(.zz), 2)` and
+    `filter([1], maybe(match(1, 2, $.zz, 1)))`, and TypeScript the outer
+    call alone. TypeScript prints a call in an arm of a choice with what
+    it has read, `*match("a", boolean, "b", 1)`, and Go as its author
+    wrote it, `*match($.y, boolean, "b", 1)`. The answers agree.
+233. **A template beside a check, in the definition.** It finds no place
+    beneath a container that meets a check, as no path does in the
+    engines (#748), so `x: {&: {i: key()}} & contains(any)` with
+    `x: {a: {}}` gives `{"x":{"a":{}}}` there, and
+    `{"x":{"a":{"i":"a"}}}` in both engines.
+
 ## The language server, for what follows
 
 Every feature of part 3 is built. Where things are:
@@ -1571,6 +1724,15 @@ The choices settled in the building:
 Each was settled conservatively in the building, is stated in the
 plan's progress note of its task, and is the maintainer's to change.
 
+- **Long chains:** a field that reads one written below it waits for that
+  value, through a call, an operation or a check as through a plain path,
+  so nine such links fit the budget of passes, and ten are
+  `budget_passes`. The other choice was to read the field before its
+  value was made, as 0.76.3 did, and then a copy or a default could keep
+  what was read too early.
+- **A written `nil`:** a map or a list that holds one at a member it must
+  have matches no pattern of `match` and no condition of `filter`, where
+  0.76.3 matched the rest of the value or refused the document.
 - **`at`:** `maybe(at(upper($.gone), a))` is `no_path` in both engines,
   a failing call not being missing data; `$."%a"` at the root stays
   `alias_in_path` in both, since that is how the engines spell the

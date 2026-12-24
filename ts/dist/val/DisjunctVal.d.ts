@@ -19,6 +19,7 @@ declare class DisjunctVal extends JunctionVal {
     clone(ctx: AontuContext, spec?: ValSpec): Val;
     getJunctionSymbol(): string;
     gen(ctx: AontuContext): any;
+    arm(): Val;
 }
 declare function unread(v: any, which?: (ref: any) => boolean): boolean;
 declare function meetRanked(ctx: AontuContext, a: Val, b: Val): Val;

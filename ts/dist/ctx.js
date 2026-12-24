@@ -14,6 +14,8 @@ class AontuContext {
         this.still = false;
         // Only a copy reads what stands here: a declaration's body, or one a type() or a hide() marks.
         this.aside = false;
+        // Templates meet: what a path within them names stands at a member, not here.
+        this.tmpl = false;
         // A verdict is on the schema as written, so what only a copy reads counts in it too.
         this.judged = false;
         this.vars = {};
@@ -36,11 +38,15 @@ class AontuContext {
         this.seenI = cfg.seenI ?? 0;
         this.seen = cfg.seen ?? {};
         this.tooDeep = new Map();
+        this.ways = new Map();
+        this.bodies = new Map();
         this.srcpath = cfg.srcpath ?? undefined;
         this.deps = cfg.deps ?? {};
         this._pathmap = new Map();
         this._pathTrie = new Map();
         this._keyed = new Map();
+        this._undecided = new Map();
+        this._asking = new Map();
         this._pathidxNext = { n: 1 }; // 0 reserved for the root path
         this._depth = { n: 0, spent: 0, cycles: 0, of: new Map() };
         this._pathidx = 0;
@@ -48,9 +54,7 @@ class AontuContext {
         this.loads = [];
         this.opts = (0, type_1.DEFAULT_OPTS)();
         this.addopts(cfg.opts);
-        // Budget defaults are the shared spec-visible constants
-        // (test/spec/budget.tsv pins the boundaries in both ports); the
-        // trust profile may lower or raise them, deterministically.
+        // The shared defaults, whose boundaries test/spec/budget.tsv pins; a trust profile may set its own.
         const budget = this.opts.trust?.budget ?? {};
         this.budget = {
             passes: budget.passes ?? 9,
@@ -66,6 +70,10 @@ class AontuContext {
         const ctx = Object.create(this);
         ctx.path = cfg.path ?? this.path;
         ctx.root = cfg.root ?? this.root;
+        if (undefined !== cfg.root) {
+            ctx.ways = new Map();
+            ctx.bodies = new Map();
+        }
         ctx.var = Object.create(this.vars);
         ctx.collect = null != cfg.collect ? !!cfg.collect : ctx.collect;
         ctx.err = cfg.err ?? ctx.err;
@@ -94,14 +102,20 @@ class AontuContext {
         ctx._besideAt = new Map(this._besideAt).set(key, [data ?? was?.[0], lit]);
         return ctx;
     }
-    setAside() {
+    setAside(tmpl = this.tmpl) {
         const ctx = Object.create(this);
         ctx.aside = true;
+        ctx.tmpl = tmpl;
         return ctx;
     }
     openAt(path) {
         const ctx = Object.create(this);
         ctx._openAt = new Set(this._openAt).add(path.join('\u0000'));
+        return ctx;
+    }
+    starred() {
+        const ctx = Object.create(this);
+        ctx._starred = true;
         return ctx;
     }
     // Whether a path into a place may read what stands there: all has settled, and its meet has every term.
@@ -112,7 +126,12 @@ class AontuContext {
         this._keyed.set(this.pathstr, keyed);
     }
     keyedAt(path) {
-        return this._keyed.get(path.map(p => p.replaceAll('.', '\\.')).join('.'));
+        return this._keyed.get(path.map(p => String(p).replaceAll('.', '\\.')).join('.'));
+    }
+    // Whether a list's element there may still move: one before it could be absent.
+    movesAt(path, at) {
+        return true !== this.still && 0 < this._undecided.size &&
+            (this._undecided.get(path.slice(0, at).join('\u0000')) ?? Infinity) < Number(path[at]);
     }
     descend(key) {
         let childCache;
@@ -211,7 +230,7 @@ class AontuContext {
     }
     get pathstr() {
         return this._pathstr ??
-            (this._pathstr = this.path.map(p => p.replaceAll('.', '\\.')).join('.'));
+            (this._pathstr = this.path.map(p => String(p).replaceAll('.', '\\.')).join('.'));
     }
 } /* node:coverage ignore next 8 */
 exports.AontuContext = AontuContext;

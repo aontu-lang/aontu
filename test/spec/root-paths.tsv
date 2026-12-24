@@ -260,3 +260,28 @@ ff-splice-line	err	s: {@"__FIXTURES__/fileframes/clash.aontu"}\ns: x: 2	x: 1\n
 ff-declaration	err	a: @"__FIXTURES__/fileframes/decl.aontu"	Cannot unify values at path $.a.v.x\n
 ff-declaration-frame	err	a: @"__FIXTURES__/fileframes/decl.aontu"	decl.aontu:3:7
 ff-declaration-line	err	a: @"__FIXTURES__/fileframes/decl.aontu"	%D = {x: 1}\n
+
+# A file in a list, behind an element that is absent or that its own mark leaves out.
+rp-list-behind-an-absent-element	gen	w: [maybe($.z), @"__FIXTURES__/root_part.aontu", {a: 9}]	{"w":[{"a":1,"b":1,"c":1},{"a":9}]}
+rp-list-behind-a-hidden-element	gen	w: [hide(1), @"__FIXTURES__/root_part.aontu", {a: 9}]	{"w":[{"a":1,"b":1,"c":1},{"a":9}]}
+rp-list-behind-an-absent-and-a-hidden-element	gen	w: [maybe($.z), hide({}), @"__FIXTURES__/root_part.aontu", {a: 9}]\ny: $.w.1.b	{"w":[{"a":1,"b":1,"c":1},{"a":9}],"y":1}
+rp-list-hidden-itself	gen	w: [hide(@"__FIXTURES__/root_part.aontu"), {a: 9}]	{"w":[{"a":9}]}
+rp-list-in-a-type-behind-a-hidden-element	gen	w: type([hide(1), @"__FIXTURES__/root_part.aontu", {a: 9}])\ny: $.w	{"y":[{"a":1,"b":1,"c":1},{"a":9}]}
+rp-list-in-a-hidden-list-behind-a-type	gen	w: hide([type(1), @"__FIXTURES__/root_part.aontu", {a: 9}])\ny: $.w	{"y":[{"a":1,"b":1,"c":1},{"a":9}]}
+rp-list-template-behind-an-absent-element	gen	w: [&: @"__FIXTURES__/root_member.aontu", maybe($.z), hide({k: 0}), {k: 1}, {k: 2}]\ny: $.w.1.x.a	{"w":[{"b":1,"k":1,"x":{"a":1}},{"b":2,"k":2,"x":{"a":2}}],"y":1}
+
+# A definition that refers to itself, met in the file it is written in.
+rp-recursion-met	gen	@"__FIXTURES__/root_rec_met.aontu"	{"d":{"a":1,"n":{"a":1,"n":{"a":1}}},"r":{"a":1}}
+rp-recursion-met-below-the-top	gen	x: @"__FIXTURES__/root_rec_met.aontu"	{"x":{"d":{"a":1,"n":{"a":1,"n":{"a":1}}},"r":{"a":1}}}
+rp-recursion-met-from-outside	gen	x: @"__FIXTURES__/root_rec.aontu"\nd: $.x.node & {next: {next: {}}}	{"d":{"next":{"next":{"v":0},"v":0},"v":0},"x":{"node":{"v":0}}}
+rp-recursion-met-in-a-list	gen	x: [maybe($.z), hide(1), @"__FIXTURES__/root_rec_met.aontu", {r: 9}]\ny: $.x.1.d	{"x":[{"d":{"a":1,"n":{"a":1,"n":{"a":1}}},"r":{"a":1}},{"r":9}],"y":{"a":1,"n":{"a":1,"n":{"a":1}}}}
+rp-recursion-met-in-a-template	gen	x: {&: @"__FIXTURES__/root_rec_met.aontu", p: {}}\ny: $.x.p.d	{"x":{"p":{"d":{"a":1,"n":{"a":1,"n":{"a":1}}},"r":{"a":1}}},"y":{"a":1,"n":{"a":1,"n":{"a":1}}}}
+
+# A list's template that is a file names each element, too.
+rp-list-template	gen	a: 0\ns: [&: @"__FIXTURES__/root_tpl.aontu"]\ns: [{a: 2}, {a: 3}]	{"a":0,"s":[{"a":2,"b":2,"c":2},{"a":3,"b":3,"c":3}]}
+rp-list-template-landings	gen	s: [&: @"__FIXTURES__/root_member.aontu"]\ns: [{k: 1}, {k: 2}]	{"s":[{"b":1,"k":1,"x":{"a":1}},{"b":2,"k":2,"x":{"a":2}}]}
+rp-list-template-after-an-absent-element	gen	s: [&: @"__FIXTURES__/root_member.aontu"]\ns: [maybe($.z), {k: 1}, {k: 2}]	{"s":[{"b":1,"k":1,"x":{"a":1}},{"b":2,"k":2,"x":{"a":2}}]}
+rp-list-template-after-a-marked-element	gen	s: [&: @"__FIXTURES__/root_member.aontu"]\ns: [hide({k: 1}), {k: 2}]	{"s":[{"b":2,"k":2,"x":{"a":2}}]}
+rp-list-template-copy	gen	s: [&: @"__FIXTURES__/root_member.aontu"]\ns: [{k: 1}, {k: 2}]\nw: $.s.1	{"s":[{"b":1,"k":1,"x":{"a":1}},{"b":2,"k":2,"x":{"a":2}}],"w":{"b":2,"k":2,"x":{"a":2}}}
+rp-list-element-after-a-marked-one	gen	s: [hide(1), @"__FIXTURES__/root_member.aontu" & {k: 2}]	{"s":[{"b":2,"k":2,"x":{"a":2}}]}
+rp-list-element-copy-after-a-marked-one	gen	s: [hide(1), @"__FIXTURES__/root_member.aontu" & {k: 2}]\nw: $.s.0.x	{"s":[{"b":2,"k":2,"x":{"a":2}}],"w":{"a":2}}

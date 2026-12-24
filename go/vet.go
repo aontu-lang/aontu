@@ -147,6 +147,8 @@ type vetProv struct {
 	schemaPath string
 	dataURL    string
 	dataPath   string
+	// Each sum the data writes, by its place.
+	sums map[string]Val
 }
 
 func (p vetProv) name(url, role string) string {
@@ -259,6 +261,14 @@ func sitesOf(n *NilVal, prov vetProv, sources vetSources) []VetSite {
 	}
 	if s := siteOf(n.secondary, prov, sources); s != nil {
 		sites = append(sites, *s)
+	}
+
+	// What a sum makes has no place, so beside no value of the data's the finding names the sum the data wrote.
+	minted := slices.IndexFunc(sites, func(s VetSite) bool { return s.Row < 0 })
+	if sum := prov.sums[strings.Join(n.pathSegments(), "\x00")]; nil != sum && 0 <= minted &&
+		!slices.ContainsFunc(sites, func(s VetSite) bool { return VetRoleData == s.Role }) {
+		sites[minted] = *siteOf(sum, prov, sources)
+		sites[minted].Len, sites[minted].Src = -1, ""
 	}
 
 	out := make([]VetSite, 0, len(sites))
@@ -788,7 +798,13 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 		schemaPath: options.SchemaPath,
 		dataURL:    dataURL,
 		dataPath:   options.DataPath,
+		sums:       map[string]Val{},
 	}
+	walkBagVals(dataVal, func(v Val, path []string) {
+		if _, sum := v.(*PlusOpVal); sum {
+			prov.sums[strings.Join(append(anchorSegs(options.At), path...), "\x00")] = v
+		}
+	})
 
 	var coverage *VetCoverage
 	if options.Coverage {

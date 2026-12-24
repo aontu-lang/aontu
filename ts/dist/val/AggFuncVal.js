@@ -36,10 +36,7 @@ class AggFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return null;
     }
     unify(peer, ctx) {
-        if (!this.foldReady(ctx, 1)) {
-            return this.residuate(peer, ctx);
-        }
-        return super.unify(peer, ctx);
+        return this.folded(ctx, 1, () => super.unify(peer, ctx)) ?? this.residuate(peer, ctx);
     }
     resolve(ctx, args) {
         const children = bagChildren(args?.[0], ctx);
@@ -116,10 +113,7 @@ class PickFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return null;
     }
     unify(peer, ctx) {
-        if (!this.foldReady(ctx, 2)) {
-            return this.residuate(peer, ctx);
-        }
-        return super.unify(peer, ctx);
+        return this.folded(ctx, 2, () => super.unify(peer, ctx)) ?? this.residuate(peer, ctx);
     }
     resolve(ctx, args) {
         const children = bagChildren(args?.[0], ctx);
@@ -226,10 +220,7 @@ class SortFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return null;
     }
     unify(peer, ctx) {
-        if (!this.foldReady(ctx, 3)) {
-            return this.residuate(peer, ctx);
-        }
-        return super.unify(peer, ctx);
+        return this.folded(ctx, 3, () => super.unify(peer, ctx)) ?? this.residuate(peer, ctx);
     }
     resolve(ctx, args) {
         const children = bagChildren(args?.[0], ctx);
@@ -324,10 +315,7 @@ class JoinFuncVal extends FuncBaseVal_1.FuncBaseVal {
         return null;
     }
     unify(peer, ctx) {
-        if (!this.foldReady(ctx, 2)) {
-            return this.residuate(peer, ctx);
-        }
-        return super.unify(peer, ctx);
+        return this.folded(ctx, 2, () => super.unify(peer, ctx)) ?? this.residuate(peer, ctx);
     }
     deferResolve(ctx, args) {
         const children = bagChildren(args?.[0], ctx);

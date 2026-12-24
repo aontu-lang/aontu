@@ -66,11 +66,19 @@ export function settledTrials(v: any): any[] {
 }
 
 
-function trialSchemas(v: any): any[] {
+export function trialSchemas(v: any): any[] {
   const atom = v.pending?.atom
   return 'nof' === atom ? v.pending.args.slice(1) :
     'when' === atom || 'rest' === atom ? v.pending.args :
       'contains' === atom ? v.pending.args.slice(0, 1) : settledTrials(v)
+}
+
+
+// A template's path is read at its members, so what it holds may still be a recursion.
+export function holdsRecurse(v: any): boolean {
+  let found = false
+  walkVals(v, (e: any) => !(found ||= true === e.isRecurse || holdsReference(e.spread?.cj)), new Set())
+  return found
 }
 
 
@@ -107,8 +115,7 @@ export function collectNils(root: any, seen: Set<any>): any[] {
     if (true === v.isMatchFunc) {
       v.peg.slice(1).forEach((arm: any) => walked.add(arm))
     }
-    // A written `nil` under an optional key nobody supplied is no
-    // finding.
+    // A written `nil` under an optional key nobody supplied is no finding.
     if (true === v.isMap) {
       for (const k of v.optionalKeys) {
         if (true === v.peg[k]?.isNil && 'literal_nil' === v.peg[k].why) {

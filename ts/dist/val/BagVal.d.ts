@@ -17,6 +17,7 @@ declare abstract class BagVal extends FeatureVal {
     };
     constructor(spec: ValSpec, ctx?: AontuContext);
     clone(ctx: AontuContext, spec?: ValSpec): Val;
+    spreadClone(ctx: AontuContext): Val;
     handleExpectedVal(key: string, val: Val, parent: Val, ctx: AontuContext): Val;
     same(peer: any): boolean;
     gen(ctx: AontuContext): any;
@@ -31,4 +32,5 @@ export declare function sizingResidue(v: any): {
     bag: any;
 } | undefined;
 export declare function bagGenable(child: any): boolean;
-export declare function undecided(child: any): boolean;
+export declare function unexpanded(v: any): any;
+export declare function undecided(child: any, marks?: boolean): boolean;

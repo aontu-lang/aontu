@@ -83,3 +83,11 @@ js-contains-an-excluded-count-is-a-loss	jsonschema	a: [&: any] & contains(number
 contains-type	gens	x: [{a: 1}] & contains(type({a: 1}))	{"x":[{"a":1}]}
 contains-type-refuses	errc	x: [{a: 2}] & contains(type({a: 1}))	constraint
 contains-type-counted	gens	x: [{a: 1}, {a: 2}] & contains(type({a: 1}), 1)	{"x":[{"a":1},{"a":2}]}
+
+# A schema that reads what a call makes waits for it, whichever is written first.
+contains-in-a-template-reads-a-sum	gens	x: [{v: 1}, 2] & contains({&: $.q})\nq: sum([0, 1])	{"q":1,"x":[{"v":1},2]}
+contains-in-a-template-reads-a-sum-written-first	gens	q: sum([0, 1])\nx: [{v: 1}, 2] & contains({&: $.q})	{"q":1,"x":[{"v":1},2]}
+contains-by-a-path-reads-a-sum	gens	x: [{v: 1}, 2] & contains($.p)\np: {&: $.q}\nq: sum([0, 1])	{"p":{},"q":1,"x":[{"v":1},2]}
+contains-by-a-path-reads-a-sum-written-first	gens	q: sum([0, 1])\nx: [{v: 1}, 2] & contains($.p)\np: {&: $.q}	{"p":{},"q":1,"x":[{"v":1},2]}
+contains-in-a-template-reads-a-named-call	gens	x: [{v: 1}, 2] & contains({&: maybe($.q)})\nq: %R\n%R = at([1], 0)	{"q":1,"x":[{"v":1},2]}
+contains-in-a-template-reads-a-named-call-written-first	gens	q: %R\n%R = at([1], 0)\nx: [{v: 1}, 2] & contains({&: maybe($.q)})	{"q":1,"x":[{"v":1},2]}

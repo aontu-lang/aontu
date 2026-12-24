@@ -10,11 +10,13 @@ import (
 )
 
 func unite(ctx *Ctx, a, b Val) Val {
-	var provPath []string
 	if nil != ctx.prov {
-		provPath = ctx.slot
-		if nil == provPath && nil != a {
-			provPath = a.vpath()
+		outer := ctx.prov.place
+		defer func() { ctx.prov.place = outer }()
+		if nil != ctx.slot {
+			ctx.prov.place = ctx.slot
+		} else if nil == outer && nil != a {
+			ctx.prov.place = a.vpath()
 		}
 	}
 
@@ -25,7 +27,7 @@ func unite(ctx *Ctx, a, b Val) Val {
 	}
 
 	if nil != ctx.prov {
-		ctx.prov.record(provPath, a, b, out)
+		ctx.prov.record(ctx.prov.place, a, b, out)
 	}
 	if nil != out && !out.Nil() {
 		out = rideOn(ctx, markOn(out, a, b), a, b)
@@ -70,6 +72,7 @@ func leftToCopies(ctx *Ctx, out, a, b Val, errs int) Val {
 		return terms[0]
 	}
 	held := newConjunct(terms)
+	held.left = true
 	held.path = cp(a.vpath())
 	held.site.sp, held.site.spu, held.site.url = a.pos(), a.posu(), a.srcurl()
 	return held
@@ -219,7 +222,7 @@ func readsData(v Val) bool   { return rereadsMark(v) || nil != v.dataReads() }
 func rereadCall(out Val, args []Val, peer Val, again func() Val, name string) Val {
 	marked := func(a Val) bool {
 		return rereadsMark(a) || (!wrapperFuncs[name] && holds(a, rereadsMark)) ||
-			(generatorFuncs[name] && holdsRelative(a)) || (foldFuncs[name] && holds(a, readsData)) ||
+			((generatorFuncs[name] || "maybe" == name) && holdsRelative(a)) || (foldFuncs[name] && holds(a, readsData)) ||
 			(constraintAtoms[name] && holdsReread(a, rereadWaits))
 	}
 	if out.Nil() || !slices.ContainsFunc(args, marked) {
@@ -325,20 +328,17 @@ func uniteRaw(ctx *Ctx, a, b Val) Val {
 	if b == nil || isTop(b) {
 		// No `a.Dc() == DONE` check: the fast path at the top already
 		// returned for that case, so nothing reaching here is done.
-		if 0 == len(ctx.feeds) {
-			return drive(a, top())
-		}
-		// What a waiting call drives, it drives once a pass at a place: calls nest, and each would double the work.
+		// Driven once a pass at a place: calls nest, and each would double the work.
 		at := slot
 		if nil == at {
 			at = a.vpath()
 		}
-		if a.drivenAt(ctx.cc, at) {
+		if a.drivenAt(ctx, at) {
 			return a
 		}
 		out := drive(a, top())
 		if DONE != out.Dc() {
-			out.setDriven(ctx.cc, at)
+			out.setDriven(ctx, at)
 		}
 		return out
 	}
@@ -370,7 +370,8 @@ func uniteRaw(ctx *Ctx, a, b Val) Val {
 			return drive(b, a)
 		}
 	}
-	if _, op := b.(*PlusOpVal); op && DONE != b.Dc() && isScalarVal(a) {
+	_, opA := a.(*PlusOpVal)
+	if _, opB := b.(*PlusOpVal); opB && DONE != b.Dc() && !opA && !drives(a) {
 		return drive(b, a)
 	}
 	return drive(a, b)
@@ -758,6 +759,7 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 			ctx.depth = 0
 			ctx.cc = cc
 			ctx.tooDeep = map[string]int{}
+			ctx.ways, ctx.bodies = map[wayKey]bool{}, map[string]Val{}
 
 			ctx.settle, ctx.still = settle, still
 

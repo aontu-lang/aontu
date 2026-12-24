@@ -148,3 +148,30 @@ choice-tries-a-filter-apart	gens	p: ({l: 1} | {k: 2}) & {k: {c: 1}, n: filter(.k
 choice-tries-a-sum-apart	gens	p: ({l: 1} | {k: "z"} | {m: 1, k: "b"}) & {k: string, n: "v" + .k} & {k: "a"}	{"p":{"k":"a","l":1,"n":"va"}}
 choice-tries-a-maybe-apart	gens	p: ({l: 1} | {l: 2, k: 2}) & {k: {c: 1}, n: maybe(.l)}	{"p":{"k":{"c":1},"l":1,"n":1}}
 choice-tries-a-default-apart	gens	p: ({l: 1} | {k: "z"}) & {k: string, n: *.k | string} & {k: "a"}	{"p":{"k":"a","l":1,"n":"a"}}
+
+# Alternatives a type's kinds make alike are one in the type and each their own in a copy.
+type-choice-of-a-path-or-its-kind	gens	T: type({lo: integer, p: .lo | integer})\nx: $.T & {lo: 5, p: 6}	{"x":{"lo":5,"p":6}}
+type-choice-of-a-kind-or-a-path-of-it	gens	T: type({lo: integer, p: integer | .lo})\nx: $.T & {lo: 5, p: 6}	{"x":{"lo":5,"p":6}}
+type-choice-of-two-paths	gens	T: type({lo: integer, hi: integer, p: .lo | .hi})\nx: $.T & {lo: 6, hi: 7, p: 7}	{"x":{"hi":7,"lo":6,"p":7}}
+type-choice-of-two-paths-refused	errc	T: type({lo: integer, hi: integer, p: .lo | .hi})\nx: $.T & {lo: 6, hi: 7, p: 8}	empty
+type-choice-of-a-default-path-or-its-kind	gens	T: type({lo: integer, p: *.lo | integer})\nx: $.T & {lo: 6}	{"x":{"lo":6,"p":6}}
+type-choice-of-a-default-path-or-another	gens	T: type({lo: integer, hi: integer, p: *.lo | .hi})\nx: $.T & {lo: 6, hi: 7}	{"x":{"hi":7,"lo":6,"p":6}}
+type-choice-of-two-defaults	errc	T: type({lo: integer, p: *5 | *.lo})\nx: $.T & {lo: 6}	disjunct_no_gen
+type-choice-of-two-checks	gens	T: type({lo: integer, hi: integer, p: min(.lo) | min(.hi)})\nx: $.T & {lo: 6, hi: 9, p: 7}	{"x":{"hi":9,"lo":6,"p":7}}
+type-choice-of-two-checks-refused	errc	T: type({lo: integer, hi: integer, p: min(.lo) | min(.hi)})\nx: $.T & {lo: 6, hi: 9, p: 5}	empty
+type-choice-of-a-default-map-path-or-its-shape	gens	T: type({s: {v: integer}, p: *.s | {v: integer}})\nx: $.T & {s: {v: 1}}	{"x":{"p":{"v":1},"s":{"v":1}}}
+type-choice-of-a-list-path-or-its-kind	gens	T: type({s: list, p: .s | list})\nx: $.T & {s: [1], p: [2]}	{"x":{"p":[2],"s":[1]}}
+type-choice-of-a-path-or-any	gens	T: type({s: any, p: .s | any})\nx: $.T & {s: "a", p: "b"}	{"x":{"p":"b","s":"a"}}
+
+# Arms that come to one value are one, a default or a choice within them read as what it comes to.
+arms-alike-a-default-beside-its-value	gens	x: {a: *1 | integer} | {a: 1, m?: integer}	{"x":{"a":1}}
+arms-alike-the-default-second	gens	x: {a: 1, m?: integer} | {a: *1 | integer}	{"x":{"a":1}}
+arms-alike-a-default-of-a-default	gens	x: {a: *(*1 | 2) | 3} | {a: 1, m?: integer}	{"x":{"a":1}}
+arms-alike-a-default-map	gens	x: {a: *{b: 1} | {b: 2}} | {a: {b: 1}, m?: integer}	{"x":{"a":{"b":1}}}
+arms-alike-a-choice-of-alike-maps	gens	x: {a: {b: 1, n?: string} | {b: 1, m?: string}} | {a: {b: 1}, m?: integer}	{"x":{"a":{"b":1}}}
+arms-alike-a-default-each	gens	x: {a: *1 | 2, b: 1} | {a: 1, b: *1 | 2}	{"x":{"a":1,"b":1}}
+arms-alike-a-default-behind-a-path	gens	x: {a: $.k} | {a: 1, m?: integer}\nk: *1 | integer	{"k":1,"x":{"a":1}}
+arms-alike-a-default-element	gens	x: [*1 | integer] | [1, maybe($.z)]	{"x":[1]}
+arms-apart-an-integer-default-beside-a-float	errc	x: {a: *1 | number} | {a: 1.0, m?: integer}	disjunct_no_gen
+arms-apart-a-default-map-with-an-integer-beside-a-float	errc	x: {a: *{b: 1} | {b: 2}} | {a: {b: 1.0}, m?: integer}	disjunct_no_gen
+arms-alike-that-refer-to-the-choice	gens	T: {a: 1, n?: $.T} | {a: 1, m?: $.T}\nt: $.T & {a: 1, n: {a: 1}}	{"T":{"a":1},"t":{"a":1,"n":{"a":1}}}

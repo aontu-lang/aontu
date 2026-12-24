@@ -6,6 +6,7 @@ declare class ConjunctVal extends JunctionVal {
     isGenable: boolean;
     cjo: number;
     waits: boolean;
+    left: boolean;
     written: boolean;
     infix: boolean;
     clash?: Val[];
@@ -20,11 +21,10 @@ declare class ConjunctVal extends JunctionVal {
 }
 declare const bareDirective: (t: any) => boolean;
 declare function sealsMade(ctx: AontuContext, child: Val): Val;
-declare function holdsRef(v: any, relative?: boolean): boolean;
+declare function holdsRef(v: any, relative?: boolean, driven?: boolean): boolean;
 declare function placeTerms(t: any): Val[];
 declare function pends(v: any): boolean;
 declare function waitsDefault(v: any): boolean;
 declare function norm(terms: Val[], carried: Val[], lift: boolean): Val[];
 declare function unmarkedTemplate(cj: Val, ctx: AontuContext): Val;
-declare function templateCopy(cj: Val, ctx: AontuContext): Val;
-export { norm, pends, waitsDefault, bareDirective, sealsMade, holdsRef, placeTerms, ConjunctVal, templateCopy, unmarkedTemplate, };
+export { norm, pends, waitsDefault, bareDirective, sealsMade, holdsRef, placeTerms, ConjunctVal, unmarkedTemplate, };

@@ -2,6 +2,8 @@
 
 package aontu
 
+import "slices"
+
 // propagateMarks copies type/hide marks from one Val to another (mirrors
 // propagateMarks in ts/src/utility.ts).
 func propagateMarks(from, to Val) {
@@ -37,6 +39,87 @@ func markOn(out, a, b Val) Val {
 func templateCopy(t Val) Val {
 	u := unmarkedTemplate(t)
 	return clonePath(u, u.vpath())
+}
+
+// leadsOut: whether a path leads out of a template, its own or one in what it names, and so is read from each
+// member's place.
+func leadsOut(root, tmpl Val, named map[Val]bool, depth int) bool {
+	out := false
+	walkVals(tmpl, func(t Val) bool {
+		if out {
+			return false
+		}
+		kids := []Val{}
+		switch n := t.(type) {
+		case *RefVal:
+			if n.absolute {
+				var at Val
+				if to := n.plainRefPath(); nil != to {
+					at = childAt(root, to)
+				}
+				out = nil == at
+				if !out && !named[at] {
+					named[at] = true
+					out = leadsOut(root, at, named, 0)
+				}
+				return !out
+			}
+			level := depth - 1
+			out = 0 > level || slices.ContainsFunc(n.peg, func(step any) bool {
+				if "." == step {
+					level--
+				} else {
+					level++
+				}
+				return 0 > level
+			})
+			return !out
+		case *MapVal:
+			out = leadsOut(root, n.spread, named, 0)
+			for _, k := range n.keys {
+				kids = append(kids, n.peg[k])
+			}
+		case *ListVal:
+			out = leadsOut(root, n.spread, named, 0)
+			kids = n.peg
+		default:
+			return true
+		}
+		out = out || slices.ContainsFunc(kids, func(kid Val) bool { return leadsOut(root, kid, named, depth+1) })
+		return false
+	}, map[Val]bool{})
+	return out
+}
+
+// meetTemplates is one template of two, but where a path leads out of either: there both stand, and each member
+// reads them. However late they meet, each member makes a template's calls.
+func meetTemplates(ctx *Ctx, a, b Val) Val {
+	own, met := templateCopy(a), templateCopy(b)
+	if !leadsOut(ctx.root, own, map[Val]bool{}, 0) && !leadsOut(ctx.root, met, map[Val]bool{}, 0) {
+		return ctx.setTmpl(func() Val { return unite(ctx, own, met) })
+	}
+	terms := func(t Val) []Val {
+		if c, ok := t.(*ConjunctVal); ok {
+			return c.peg
+		}
+		return []Val{t}
+	}
+	all, known := terms(own), map[string]bool{}
+	for _, t := range all {
+		known[templateKey(t)] = true
+	}
+	had := len(all)
+	for _, t := range terms(met) {
+		if !known[templateKey(t)] {
+			all = append(all, t)
+		}
+	}
+	if had == len(all) {
+		return a
+	}
+	out := newConjunct(all)
+	out.path = cp(a.vpath())
+	return out
 }
 
 // unmarkedTemplate strips the marks around a spread's template (ruling
@@ -141,6 +224,10 @@ func walkMarked(v Val, prefs bool, fn func(Val)) {
 			walkMarked(n.peg, prefs, fn)
 		}
 	case *FuncVal:
+		for _, a := range n.peg {
+			walkMarked(a, prefs, fn)
+		}
+	case *PlusOpVal:
 		for _, a := range n.peg {
 			walkMarked(a, prefs, fn)
 		}

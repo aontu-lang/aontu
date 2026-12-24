@@ -1,7 +1,7 @@
 "use strict";
 /* Copyright (c) 2021-2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.AontuError = void 0;
+exports.AontuError = exports.lostToKind = void 0;
 exports.getHint = getHint;
 exports.makeNilErr = makeNilErr;
 exports.overKind = overKind;
@@ -53,6 +53,8 @@ function overKind(ctx, nil) {
     }
     return nil;
 }
+const lostToKind = (errs) => errs.some((e) => NilVal_1.TRIAL_OVER_KIND === e || true === e.overKind);
+exports.lostToKind = lostToKind;
 const framed = (v) => v.framed ?? v.canon;
 function descErr(err, errctx) {
     if (err?.isNil) {
@@ -234,6 +236,6 @@ class AontuError extends Error {
             .filter(line => !line.match(/aontu\/(src|dist)\//))
             .join('\n');
     }
-} /* node:coverage ignore next 12 */
+} /* node:coverage ignore next 13 */
 exports.AontuError = AontuError;
 //# sourceMappingURL=err.js.map

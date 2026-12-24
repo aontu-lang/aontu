@@ -18,7 +18,17 @@ type ListVal struct {
 	dirSealed bool
 	isData    bool
 	spread    Val // &: spread applied to every element
+	// Where its elements stand, once some have moved.
+	was stands
+	// The place each of a path's positions names, once no element could still be left out.
+	counted []int
+	// The list written, which a provenance record names (provenance.go).
+	told *ListVal
 }
+
+// Where each element stands, by its position as a path counts them and as a file's root was placed among them: a path
+// counts one found absent, at -1, and none that its own mark leaves out.
+type stands [2][]int
 
 func newList(elems []Val) *ListVal {
 	l := &ListVal{peg: elems}
@@ -117,7 +127,21 @@ func (l *ListVal) Gen(ctx *Ctx) (any, error) {
 	return out, nil
 }
 
+func (l *ListVal) teller() *ListVal {
+	if nil == l.told {
+		return l
+	}
+	return l.told
+}
+
 func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
+	if nil == ctx || nil == ctx.prov {
+		return l.met(peer, ctx)
+	}
+	return ctx.prov.within(l.teller(), func() Val { return l.met(peer, ctx) })
+}
+
+func (l *ListVal) met(peer Val, ctx *Ctx) Val {
 	if peer == nil {
 		peer = top()
 	}
@@ -147,11 +171,11 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 	if pl, ok := peer.(*ListVal); ok && !l.closed && pl.closed {
 		return pl.Unify(l, ctx)
 	}
-	// A TOP peer refines the list IN PLACE (mirrors `out = peer.isTop ?
-	// this : new ListVal(...)` in TS ListVal.unify) — see the matching
-	// comment in MapVal.Unify.
+	// A TOP peer refines the list IN PLACE, and a list met with its kind is the list met with nothing.
+	_, kind := peer.(*ListKindVal)
+	alone := kind || isTop(peer)
 	var out *ListVal
-	if isTop(peer) {
+	if alone {
 		out = l
 	} else {
 		out = &ListVal{}
@@ -171,6 +195,7 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 		out.spread = l.spread
 		out.lk.relates, out.lk.root = l.lk.relates, l.lk.root
 	}
+	out.told = l.teller()
 	done := true
 
 	// A side sealed with no spread fixes the length, and the meet then keeps no spread.
@@ -182,7 +207,7 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 		if out.spread == nil {
 			out.spread = pl.spread
 		} else if pl.spread != nil && templateKey(out.spread) != templateKey(pl.spread) {
-			out.spread = unite(ctx, templateCopy(out.spread), templateCopy(pl.spread))
+			out.spread = meetTemplates(ctx, out.spread, pl.spread)
 		}
 	}
 	var spreadCj Val = top()
@@ -205,7 +230,16 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 
 	inplace := out == l
 	sid := spreadID(spreadCj)
-	for i, e := range l.peg {
+	own, asked, was := askedFirst(ctx, l, dbase, spreadCj)
+	if len(own) != len(l.peg) {
+		out.counted = nil
+	}
+	out.was = was
+	if inplace {
+		out.peg = own
+	}
+	ctx.undecidedFrom(dbase, slices.IndexFunc(own, mayLeave))
+	for i, e := range own {
 		// List marks ratchet onto elements each pass (the
 		// propagateMarks(this, child) in TS ListVal.unify).
 		if l.mtype && !e.markedType() {
@@ -217,23 +251,15 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 		islot := append(cp(dbase), itoa(i))
 		var ev Val
 		if !isTop(spreadCj) && sprOf(e) == sid {
-			if e.Dc() == DONE {
+			if e.Dc() == DONE || asked[i] {
 				ev = e
 			} else {
 				ctx.slot = islot
 				ev = unite(ctx, e, top())
 			}
 			setSprOn(ev, sid)
-		} else if !isTop(spreadCj) && (isAbsent(e) || undecided(e)) {
+		} else if isAbsent(e) || undecided(e) || (isTop(spreadCj) && asked[i]) {
 			ev = e
-			if !isAbsent(e) {
-				ctx.slot = islot
-				ev = unite(ctx, e, top())
-				// Decided to be there: the template applies next pass.
-				if !isAbsent(ev) {
-					done = false
-				}
-			}
 		} else if pl, ok := peer.(*ListVal); ok && !isTop(spreadCj) && i < len(pl.peg) &&
 			sprOf(pl.peg[i]) == sid {
 			ev = e
@@ -257,7 +283,8 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 
 	mine, mok := standingOf(l, out.peg)
 	if mok && len(mine) != len(out.peg) {
-		out.peg = placedAt(out, mine)
+		out.was, out.counted = numbered(l, out.peg, was), nil
+		out.peg = placedAt(ctx, out, out.peg, mine)
 	}
 
 	var bad Val
@@ -271,20 +298,28 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 				pl = upl
 			}
 		}
-		// Pairing by position waits until each list knows which of its
-		// elements stand, which a maybe knows only once the tree settles.
+		// Pairing by position waits until each list knows which of its elements stand: a maybe() knows once the tree
+		// settles, a hide() or type() once what it marks is made.
 		theirs, tok := standingOf(pl, pl.peg)
-		if (!mok || !tok) && !ctx.settle {
+		marks := !ctx.still && !ctx.trial && slices.ContainsFunc(slices.Concat(out.peg, pl.peg), func(e Val) bool {
+			return mayLeave(e) && !undecided(e)
+		})
+		if (!mok || !tok) && (!ctx.settle || marks) {
 			out.setDc(l.dc + 1)
 			held := newConjunct([]Val{out, pl})
+			held.waits = true
 			held.path = cp(l.path)
 			held.site.sp, held.site.spu, held.site.url = l.site.sp, l.site.spu, l.site.url
 			return held
 		}
-		peerPeg := pl.peg
+		peerPeg, peerWas := pl.peg, pl.was
 		if tok && len(theirs) != len(pl.peg) {
-			peerPeg = placedAt(pl, theirs)
+			peerPeg, peerWas = placedAt(ctx, pl, pl.peg, theirs), numbered(pl, pl.peg, pl.was)
 		}
+		if nil != ctx.prov {
+			ctx.prov.joined(pl.teller(), l.teller())
+		}
+		out.was = numberedMeet(out.was, len(out.peg), peerWas, len(peerPeg))
 		if pl.closed && pl.spread == nil && !(pl.dirSealed && !l.isData) && len(peerPeg) < len(out.peg) {
 			bad = makeNilErr(ctx, "closed", out.peg[len(peerPeg)], nil)
 		}
@@ -308,8 +343,7 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 				}
 				out.peg[i] = uv
 			} else {
-				ctx.slot = islot
-				uv = unite(ctx, pe, top())
+				uv = drivenMember(ctx, pe, islot)
 				if l.spread != nil && undecided(uv) { //coverage:ignore the pairing above waits until each element has decided
 					done = false
 				} else if l.spread != nil && !isAbsent(uv) {
@@ -326,14 +360,11 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 				done = false
 			}
 		}
-	} else if !isTop(peer) {
+	} else if !alone {
 		ctx.slot = dbase
 		// The container KIND delegates to its own arm, exactly as a
 		// scalar delegates to a ScalarKindVal peer (PATHS.0.md).
 		if ck, ok := peer.(*MapKindVal); ok {
-			return ck.Unify(l, ctx)
-		}
-		if ck, ok := peer.(*ListKindVal); ok {
 			return ck.Unify(l, ctx)
 		}
 		return makeNilErr(ctx, "list", l, peer)
@@ -361,6 +392,50 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 	return out
 }
 
+// drivenMember: a member driven alone keeps its template's mark.
+func drivenMember(ctx *Ctx, v Val, at []string) Val {
+	ctx.slot = at
+	out := unite(ctx, v, top())
+	if sid := sprOf(v); nil != sid && !out.Nil() {
+		setSprOn(out, sid)
+	}
+	return out
+}
+
+// A list's elements where it keeps them: each that could be absent answers first, and moves those after it.
+func askedFirst(ctx *Ctx, l *ListVal, base []string, spreadCj Val) ([]Val, []bool, stands) {
+	asked := make([]bool, len(l.peg))
+	if !slices.ContainsFunc(l.peg, mayLeave) {
+		return l.peg, asked, l.was
+	}
+	own := slices.Clone(l.peg)
+	answers := map[Val]bool{}
+	for i, e := range l.peg {
+		if asked[i] = mayLeave(e); !asked[i] {
+			continue
+		}
+		propagateMarks(l, e)
+		islot := append(cp(base), itoa(i))
+		own[i] = drivenMember(ctx, e, islot)
+		// The template may still refuse what its own mark leaves out.
+		if !isTop(spreadCj) && spreadID(spreadCj) != sprOf(own[i]) && leftOut(l, own[i]) {
+			tmpl := spreadCloneFor(spreadCj, islot, ctx)
+			ctx.slot = islot
+			own[i] = unite(ctx, own[i], tmpl)
+		}
+		answers[own[i]] = true
+	}
+	kept, ok := standingOf(l, own)
+	if !ok || len(kept) == len(own) {
+		return own, asked, l.was
+	}
+	asked = asked[:len(kept)]
+	for i, e := range kept {
+		asked[i] = answers[e]
+	}
+	return placedAt(ctx, l, own, kept), asked, numbered(l, own, l.was)
+}
+
 // standingOf is the elements a list holds a position for: none for
 // absence, nor for one its own mark leaves out, a mark the list doesn't
 // carry. It is false while an element is undecided, since its answer
@@ -368,22 +443,93 @@ func (l *ListVal) Unify(peer Val, ctx *Ctx) Val {
 func standingOf(marks *ListVal, peg []Val) ([]Val, bool) {
 	out := make([]Val, 0, len(peg))
 	for _, e := range peg {
-		if undecided(e) || markCall(e) {
+		if mayLeave(e) {
 			return nil, false
 		}
-		if !isAbsent(e) && !(e.markedHide() && !marks.mhide) && !(e.markedType() && !marks.mtype) {
+		if !isAbsent(e) && !leftOut(marks, e) {
 			out = append(out, e)
 		}
 	}
 	return out, true
 }
 
-func markCall(v Val) bool {
-	f, ok := v.(*FuncVal)
-	return ok && ("hide" == f.name || "type" == f.name)
+func leftOut(marks *ListVal, e Val) bool {
+	return (e.markedHide() && !marks.mhide) || (e.markedType() && !marks.mtype)
 }
 
-func placedAt(l *ListVal, kept []Val) []Val {
+func numbered(marks *ListVal, peg []Val, was stands) stands {
+	to, at := make([]int, len(peg)), 0
+	for i, e := range peg {
+		switch {
+		case leftOut(marks, e):
+			to[i] = -2
+		case isAbsent(e):
+			to[i] = -1
+		default:
+			to[i] = at
+			at++
+		}
+	}
+	out := stands{make([]int, 0, len(peg)), make([]int, 0, len(peg))}
+	for how := range out {
+		for _, i := range orInOrder(was[how], len(peg)) {
+			if 0 <= i {
+				i = to[i]
+			}
+			if -2 != i {
+				out[how] = append(out[how], i)
+			} else if 1 == how {
+				out[how] = append(out[how], -1)
+			}
+		}
+	}
+	return out
+}
+
+// numberedMeet is a meet's: a position the lists met count apart is the meet's own.
+func numberedMeet(mine stands, size int, theirs stands, psize int) stands {
+	if nil == mine[0] && nil == theirs[0] {
+		return stands{}
+	}
+	out := stands{}
+	for how := range out {
+		left, right := orInOrder(mine[how], size), orInOrder(theirs[how], psize)
+		out[how] = orInOrder(nil, max(len(left), len(right)))
+		for at := range out[how] {
+			a, b := -1, -1
+			if at < len(left) {
+				a = left[at]
+			}
+			if at < len(right) {
+				b = right[at]
+			}
+			if 0 > a || 0 > b || a == b {
+				out[how][at] = max(a, b)
+			}
+		}
+	}
+	return out
+}
+
+func orInOrder(was []int, size int) []int {
+	if nil != was {
+		return was
+	}
+	out := make([]int, size)
+	for i := range out {
+		out[i] = i
+	}
+	return out
+}
+
+func placedAt(ctx *Ctx, l *ListVal, from, kept []Val) []Val {
+	if nil != ctx.prov {
+		at := make([]int, len(kept))
+		for i, e := range kept {
+			at[i] = slices.Index(from, e)
+		}
+		ctx.prov.moved(l.teller(), at)
+	}
 	out := make([]Val, len(kept))
 	for i, e := range kept {
 		at := append(cp(l.path), itoa(i))
@@ -391,6 +537,8 @@ func placedAt(l *ListVal, kept []Val) []Val {
 			out[i] = e
 		} else {
 			out[i] = clonePath(e, at)
+			ownArgs(out[i])
+			setPaths(out[i], at)
 		}
 	}
 	return out
@@ -398,14 +546,19 @@ func placedAt(l *ListVal, kept []Val) []Val {
 
 // A container template waits for a member that has not decided: a
 // maybe still to answer, or a call or a meet over one.
-func undecided(v Val) bool {
+func undecided(v Val) bool { return yetToCome(v, "maybe") }
+
+// mayLeave is whether an element could be absent, or be left out by a mark still to be made.
+func mayLeave(v Val) bool { return yetToCome(v, "maybe", "hide", "type") }
+
+func yetToCome(v Val, calls ...string) bool {
 	if DONE == v.Dc() {
 		return false
 	}
 	var peg []Val
 	switch n := v.(type) {
 	case *FuncVal:
-		if "maybe" == n.name {
+		if slices.Contains(calls, n.name) {
 			return true
 		}
 		peg = n.peg
@@ -414,5 +567,5 @@ func undecided(v Val) bool {
 	case *ConjunctVal:
 		peg = n.peg
 	}
-	return slices.ContainsFunc(peg, undecided)
+	return slices.ContainsFunc(peg, func(e Val) bool { return yetToCome(e, calls...) })
 }

@@ -342,6 +342,8 @@ type FuncVal struct {
 	writtenArgs []Val
 	// asks is what a match chooses by before a pattern is read, which each copy keeps (decision 158).
 	asks []Val
+	// waits marks a maybe() whose argument waits, or read its own place.
+	waits bool
 	// stuck marks a type() or hide() left as it was by a pass that makes what the document can: what it waits for
 	// isn't coming.
 	stuck bool
@@ -508,7 +510,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 	}
 
 	// Not resolved YET is not resolved to nothing.
-	if "maybe" == f.name && !ctx.settle {
+	if "maybe" == f.name && !ctx.settle && !hits(ctx, f, base) {
 		return residuate(f, base, peer)
 	}
 
@@ -519,7 +521,23 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		} else {
 			driven = stagedDrive(ctx, f, base)
 		}
-		ready := driven && ctx.settle && ("filter" != f.name || !holdsRef(f.peg[1]) || !unmade(ctx, base))
+		// Nothing changes a scalar, so a match that chooses by one waits only in a default or read by place.
+		due := (ctx.settle && !levelMoves(ctx, f, base)) ||
+			("match" == f.name && isScalarVal(f.peg[0]) && !ctx.starred && !byPlace(f))
+		ready := driven && due && ("filter" != f.name ||
+			!(holdsRef(f.peg[1]) && unmade(ctx, base)) && !awaitsCall(ctx, f.peg[1], base, append(cp(base), "0")))
+		if ready && "emit" == f.name {
+			table := emitTable(ctx, f.peg, base)
+			templates, refused := emitTemplates(table)
+			if nil != refused {
+				// A table that a path or a name reads may be one still to be made.
+				ready = 2 > len(f.peg) || !isRef(f.peg[1]) || DONE == table.Dc() || ctx.still
+			} else {
+				ready = !slices.ContainsFunc(templates, func(t emitTemplate) bool {
+					return awaitsCall(ctx, t.match, base, base)
+				})
+			}
+		}
 		if ready && "pack" == f.name {
 			f.packed = packMembers(ctx, f.peg, base)
 			ready = nil != f.packed
@@ -567,7 +585,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 	pegdone := true
 	newpeg := make([]Val, 0, len(f.peg))
 	driven := !(f.name == "move" || f.name == "copy" || f.name == "maybe" || generatorFuncs[f.name])
-	pathWaits := false
+	callWaits := false
 	if !driven {
 		newpeg = f.peg
 	} else {
@@ -621,6 +639,11 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		if through {
 			newpeg = append([]Val{openWrap(ctx, base, newpeg[0], waits)}, newpeg[1:]...)
 		}
+		written := newpeg
+		if "maybe" == f.name && holdsRelative(f.peg[0]) {
+			// Taken first, as a choice decides its arms in place.
+			written = []Val{instanceClone(f.peg[0], f.peg[0].vpath())}
+		}
 		result := absent
 		// A call over a key that waits for its place waits with it, as any value.
 		if nil == result && !slices.ContainsFunc(newpeg, Val.Nil) &&
@@ -635,6 +658,10 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		if nil == result {
 			result = placed(f, newpeg, f.resolve(ctx, base, newpeg))
 		}
+		// A call that finds as it's made that it still has to wait answers itself.
+		if Val(f) == result {
+			return residuate(f, base, peer)
+		}
 		read := newpeg
 		if generatorFuncs[f.name] {
 			read = newpeg[:1]
@@ -645,23 +672,8 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		if f.copyMade && !result.Nil() {
 			result = plainCopy(instanceClone(result, cp(base)), false)
 		}
-		_, pathWaits = result.(*RefVal)
-		if result == nil { //coverage:ignore no resolve arm returns nil
-			result = f
-		}
-		//coverage:ignore-block resolve never returns the func itself
-		if result == Val(f) {
-			switch {
-			case isTop(peer):
-				out = f
-			case peer.Nil():
-				out = makeNilErr(ctx, "func", f, peer)
-			case f.Canon() == peer.Canon():
-				out = f
-			default:
-				out = newConjunct([]Val{f, peer})
-			}
-		} else if result.Dc() == DONE && isTop(peer) {
+		callWaits = "maybe" == f.name && f.waits
+		if isTop(peer) && (callWaits || DONE == result.Dc()) {
 			// The TOP peer is DROPPED as the unit it is. Mirrors the
 			// same guard in ts/src/val/FuncBaseVal.ts.
 			out = result
@@ -669,33 +681,31 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 			ctx.slot = base
 			out = unite(ctx, result, peer)
 		}
-		if out != Val(f) {
-			propagateMarks(f, out)
-			// A conflict with a template that arrives keeps its own place (ruling 119).
-			if !(f.arrives && out.Nil()) {
-				// A meet with the root's declaring map lands at the root.
-				home := f.path
-				if pm, ok := peer.(*MapVal); ok && 0 < len(pm.aliasKeys) {
-					home = pm.path
-				}
-				out.setvpath(cp(home))
-				// A rider's value is its argument, and a link's its address, written where it is.
-				if !(ridesCall(f.name) || answersAt(f, out)) || out.pos() < 0 {
-					out.setPos(f.site.sp)
-					out.setPosu(f.site.spu)
-					out.setSrcurl(f.site.url)
-					out.setSrctext(f.srctext())
-				}
+		propagateMarks(f, out)
+		// A conflict with a template that arrives keeps its own place (ruling 119).
+		if !(f.arrives && out.Nil()) {
+			// A meet with the root's declaring map lands at the root.
+			home := f.path
+			if pm, ok := peer.(*MapVal); ok && 0 < len(pm.aliasKeys) {
+				home = pm.path
 			}
-			if driven || generatorFuncs[f.name] {
-				out = rereadCall(out, chosenBy(f, newpeg), peer, func() Val {
-					nf := newFunc(f.name, newpeg)
-					nf.declared, nf.keyed, nf.mtype, nf.mhide = f.declared, f.keyed, f.mtype, f.mhide
-					nf.arrives, nf.copyMade = f.arrives, f.copyMade
-					nf.path, nf.site = cp(f.path), f.site
-					return nf
-				}, f.name)
+			out.setvpath(cp(home))
+			// A rider's value is its argument, and a link's its address, written where it is.
+			if !(ridesCall(f.name) || answersAt(f, out)) || out.pos() < 0 {
+				out.setPos(f.site.sp)
+				out.setPosu(f.site.spu)
+				out.setSrcurl(f.site.url)
+				out.setSrctext(f.srctext())
 			}
+		}
+		if driven || generatorFuncs[f.name] || ("maybe" == f.name && !(callWaits && DONE != out.Dc())) {
+			out = rereadCall(out, chosenBy(f, written), peer, func() Val {
+				nf := newFunc(f.name, written)
+				nf.declared, nf.keyed, nf.mtype, nf.mhide = f.declared, f.keyed, f.mtype, f.mhide
+				nf.arrives, nf.copyMade = f.arrives, f.copyMade
+				nf.path, nf.site = cp(f.path), f.site
+				return nf
+			}, f.name)
 		}
 	} else if isTop(peer) {
 		f.notdone()
@@ -721,9 +731,14 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		out = cj
 	}
 
-	// A path that still waits keeps its maybe(), which forgives it once it's read, and so does whatever
-	// still waits in a check's argument, which the check reads.
-	if "maybe" == f.name && (ctx.checkArg || pathWaits) && DONE != out.Dc() && !out.Nil() {
+	// What holds a recursion is taken once the document settles, as maybe() takes it.
+	if "match" == f.name && !ctx.settle && holdsRecurse(out) {
+		return residuate(f, base, peer)
+	}
+
+	// A path or a call that still waits keeps its maybe(), which forgives it once it's read, and so does
+	// whatever still waits in a check's argument, which the check reads.
+	if (callWaits || ("maybe" == f.name && (ctx.checkArg || unsure(out)))) && DONE != out.Dc() && !out.Nil() {
 		return residuate(f, base, peer)
 	}
 
@@ -1348,9 +1363,8 @@ func upperLower(ctx *Ctx, f *FuncVal, args []Val, up bool) Val {
 		}
 		return newFloat(res)
 	case KindBigInteger:
-		// An exact integer is its own ceiling and floor. The value is
-		// rebuilt rather than shared so the result is a fresh Val with
-		// its own peg, matching every other branch here.
+		// An exact integer is its own ceiling and floor, rebuilt so that
+		// the result has its own peg, as every other branch's does.
 		return newBigInteger(new(big.Int).Set(sv.peg.(*big.Int)))
 	case KindBigDecimal:
 		// Exact ceiling/floor by coefficient arithmetic (D6) — no
@@ -1376,22 +1390,29 @@ func setClosed(ctx *Ctx, f *FuncVal, args []Val, closed bool) Val {
 	return args[0]
 }
 
-// keyLevel is the path a level is read in and its place there, or the refusal of a bad level.
-func keyLevel(ctx *Ctx, f *FuncVal, base []string) ([]string, int, bool, Val) {
+// levelMoves is whether the position key() or index() reads may still move.
+func levelMoves(ctx *Ctx, f *FuncVal, base []string) bool {
+	if 0 == len(ctx.undecided) || ("key" != f.name && "index" != f.name) {
+		return false
+	}
+	here, idx, ok := levelRead(f, base)
+	return ok && ctx.movesAt(here, idx)
+}
+
+// levelRead is the path a level is read in and its place there: a bad level has none.
+func levelRead(f *FuncVal, base []string) ([]string, int, bool) {
 	move := 1
 	if len(f.peg) > 0 {
 		sv, ok := f.peg[0].(*ScalarVal)
 		if !ok {
-			return nil, 0, false, makeNilErr(ctx, "key_level", f, nil)
+			return nil, 0, false
 		}
 		switch sv.kind {
 		case KindInteger:
 			move = int(sv.peg.(int64))
 		case KindBigInteger:
-			// A level far outside the path simply misses, exactly as an
-			// out-of-range plain integer already does, so a big.Int that
-			// does not fit an int needs no bound of its own -- it is
-			// clamped to something equally out of range.
+			// A level far outside the path simply misses, whatever its kind, so one
+			// that does not fit an int is clamped to something as far out.
 			b := sv.peg.(*big.Int)
 			if b.IsInt64() {
 				move = int(b.Int64())
@@ -1399,17 +1420,25 @@ func keyLevel(ctx *Ctx, f *FuncVal, base []string) ([]string, int, bool, Val) {
 				move = -1
 			}
 		default:
-			return nil, 0, false, makeNilErr(ctx, "key_level", f, nil)
+			return nil, 0, false
 		}
 	}
 	here := f.path
 	if len(base) > len(here) {
 		here = base
 	}
-	idx := len(here) - (1 + move)
+	return here, len(here) - (1 + move), true
+}
+
+// keyLevel is that place, and whether it waits, or the refusal of a bad level.
+func keyLevel(ctx *Ctx, f *FuncVal, base []string) ([]string, int, bool, Val) {
+	here, idx, ok := levelRead(f, base)
+	if !ok {
+		return nil, 0, false, makeNilErr(ctx, "key_level", f, nil)
+	}
 	// A key that climbs out of a declaration's body waits for the use that places it.
-	root, ok := ctx.root.(*MapVal)
-	waits := ok && idx <= 0 && 0 < len(here) && root.isAliasKey(here[0])
+	root, isMap := ctx.root.(*MapVal)
+	waits := isMap && idx <= 0 && 0 < len(here) && root.isAliasKey(here[0])
 	return here, idx, waits, nil
 }
 

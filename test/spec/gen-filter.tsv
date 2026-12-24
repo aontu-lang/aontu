@@ -171,3 +171,21 @@ filter-condition-beside-a-path	gens	x: {a: filter([1, 5, 6], ..n)} & $.y\ny: {n:
 # A template that is a path to a type or a hidden value still waiting waits with it.
 filter-over-a-template-that-is-a-type	errc	x: filter({&: $.y, c: open(integer), b?: {c: 3, b: true, a: 3}, a: {b: 3, a: true}}, 3)\ny: type((1 | "b"))	empty
 filter-over-a-template-that-is-hidden	errc	x: filter({&: $.z, c: $.y}, (copy(1) & hide("b")))\ny: boolean\nz: hide((*"a" | "a"))	empty
+
+# A member that holds a written nil is not kept, as it takes no value.
+filter-a-map-with-a-nil	gens	x: filter([{k: nil}, {k: 2}], {k: 2})	{"x":[{"k":2}]}
+filter-a-map-with-a-nil-by-a-kind	gens	x: filter({a: {k: nil}, b: {k: 2}}, map)	{"x":{"b":{"k":2}}}
+filter-a-list-with-a-nil	gens	x: filter([[nil], [2]], [2])	{"x":[[2]]}
+filter-a-nil	gens	x: filter([nil, 2], any)	{"x":[2]}
+
+# A condition that reads what a call makes waits for it, whichever is written first.
+filter-condition-reads-a-sum	gens	x: filter({a: {n: 1}, b: {n: 2}}, {n: $.q})\nq: sum([1, 1])	{"q":2,"x":{"b":{"n":2}}}
+filter-condition-reads-a-sum-written-first	gens	q: sum([1, 1])\nx: filter({a: {n: 1}, b: {n: 2}}, {n: $.q})	{"q":2,"x":{"b":{"n":2}}}
+filter-condition-is-what-a-filter-makes	gens	x: filter([{v: 1}, "k"], $.q)\nq: filter({v: 1, w: 2}, 1)	{"q":{"v":1},"x":[{"v":1}]}
+filter-condition-is-what-a-filter-makes-written-first	gens	q: filter({v: 1, w: 2}, 1)\nx: filter([{v: 1}, "k"], $.q)	{"q":{"v":1},"x":[{"v":1}]}
+filter-condition-in-a-template-reads-a-sum	gens	x: filter([{v: 1}, {v: 2}], {&: $.q})\nq: sum([1, 1])	{"q":2,"x":[{"v":2}]}
+filter-condition-in-a-template-reads-a-sum-written-first	gens	q: sum([1, 1])\nx: filter([{v: 1}, {v: 2}], {&: $.q})	{"q":2,"x":[{"v":2}]}
+filter-condition-in-a-bound-reads-a-sum	gens	x: filter([1, 2, 3], min($.q))\nq: sum([1, 1])	{"q":2,"x":[2,3]}
+filter-condition-in-a-bound-reads-a-sum-written-first	gens	q: sum([1, 1])\nx: filter([1, 2, 3], min($.q))	{"q":2,"x":[2,3]}
+filter-condition-by-a-path-reads-a-sum	gens	x: filter([{v: 1}, 2], $.p)\np: {&: $.q}\nq: sum([0, 1])	{"p":{},"q":1,"x":[{"v":1}]}
+filter-condition-by-a-path-reads-a-sum-written-first	gens	q: sum([0, 1])\nx: filter([{v: 1}, 2], $.p)\np: {&: $.q}	{"p":{},"q":1,"x":[{"v":1}]}
