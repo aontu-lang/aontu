@@ -21,6 +21,7 @@ import {
 } from '../err'
 
 
+import { WRAPPERS } from './FuncBaseVal'
 import { JunctionVal } from './JunctionVal'
 import { SealVal } from './SealVal'
 import { sizingResidue, unexpanded } from './BagVal'
@@ -315,9 +316,10 @@ const isBag = (t: any): boolean => true === t.isMap || true === t.isList
 
 const closes = (t: any): boolean => true === t.isSeal && t.closed
 
-// A selection, or a choice with one in an arm: each reads what stands beside it.
-const chooses = (t: any): boolean => (true === t.isMatchFunc && true !== t.done) ||
-  ((true === t.isDisjunct || true === t.isConjunct) && t.peg.some(chooses)) || (true === t.isPref && chooses(t.peg))
+// A selection or a must that waits, or a choice or a wrapper with one in it: each reads what stands beside it.
+const chooses = (t: any): boolean => (true === t.isMatchFunc && true !== t.done) || 'must' === t.pending?.atom ||
+  ((true === t.isDisjunct || true === t.isConjunct) && t.peg.some(chooses)) || (true === t.isPref && chooses(t.peg)) ||
+  (true === t.isFunc && WRAPPERS.has(t.funcname()) && t.peg.slice(0, 1).some(chooses))
 
 const bagOrDrives = (t: any): boolean => isBag(t) || true === t.isSeal || true === t.isTop || drives(t)
 

@@ -308,7 +308,8 @@ class DisjunctVal extends JunctionVal {
     }
     this.peg = arms
     this.prefsRanked = false
-    return !arms.some(pends)
+    // An arm that waits for a check alone meets the peer as it is, once all has settled.
+    return !arms.some((v: any) => pends(v) && !(true === ctx.settle && true === v.isConjunct && !v.peg.some(pends)))
   }
 
 

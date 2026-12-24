@@ -321,7 +321,11 @@ func (d *DisjunctVal) readArms(peer Val, ctx *Ctx, written *DisjunctVal) bool {
 	ctx.slot = slot
 	d.peg = arms
 	d.prefsRanked = false
-	return !slices.ContainsFunc(arms, pends)
+	// An arm that waits for a check alone meets the peer as it is, once all has settled.
+	return !slices.ContainsFunc(arms, func(v Val) bool {
+		cj, meets := v.(*ConjunctVal)
+		return pends(v) && !(ctx.settle && meets && !slices.ContainsFunc(cj.peg, pends))
+	})
 }
 
 // A default's parent type is no arm of the disjunction the default reaches (ruling 89).

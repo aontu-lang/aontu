@@ -513,6 +513,9 @@ type ConstraintVal struct {
 	// twin carries the same string.
 	invalidWhy string
 	overKind   bool
+	// kept: why a must's condition stays as written, for a copy of its place to read again: it reads the "place", or a
+	// kind the "data" replaces.
+	kept string
 	// asked: the call as written, where a kind refused it.
 	asked string
 	// sites is the call each part of a residual met from several was
@@ -991,6 +994,95 @@ func (c *ConstraintVal) refuse(ctx *Ctx) Val {
 	return out
 }
 
+// condition: a must's condition, as written while a bound in it reads a kind. One that reads the must's own place waits
+// for what the place holds, and a bound in it takes a default there.
+func (c *ConstraintVal) condition(ctx *Ctx, arg, peer Val) Val {
+	c.kept = ""
+	if !readsPlace(arg, c.path) {
+		if next := driveArg(ctx, cloneAt(arg, arg.vpath(), true)); !overOpen(next, false) {
+			return next
+		}
+		if ctx.settle {
+			c.kept = "data"
+		}
+		return arg
+	}
+	c.kept = "place"
+	if !ctx.settle {
+		return arg
+	}
+	at := c.placed(ctx, peer)
+	if nil == at {
+		return arg
+	}
+	drive := func(at Val) Val {
+		a := cloneAt(arg, arg.vpath(), true)
+		return ctx.holdCall(c.path, at, nil, func() Val { return driveArg(ctx, a) })
+	}
+	saved, trial, judged := ctx.err, ctx.trial, ctx.judged
+	ctx.err, ctx.trial, ctx.judged = []*NilVal{}, false, true
+	tried := drive(at)
+	ctx.err, ctx.trial, ctx.judged = saved, trial, judged
+	over := overOpen(tried, true)
+	if over && !generates(at) {
+		c.kept = "data"
+		return arg
+	}
+	// What it reads is refused where it stands, and once is enough.
+	if !over && holdsNil(at, conflictNil) && (DONE != tried.Dc() || holdsNil(tried, nil)) {
+		c.kept = ""
+		return top()
+	}
+	if !over && DONE != tried.Dc() && (nil == peer || isTop(peer)) {
+		return arg
+	}
+	c.kept = ""
+	if over {
+		at = taken(at)
+	}
+	return drive(at)
+}
+
+// placed: the map, list or scalar a must stands beside, which is the one it meets or what its meet holds, with what
+// stands beside that.
+func (c *ConstraintVal) placed(ctx *Ctx, peer Val) Val {
+	beside := ctx.besideAt[strings.Join(c.path, "\x00")]
+	at := peer
+	if nil == at || isTop(at) {
+		if at = beside.lit; nil == at {
+			at = beside.data
+		}
+	}
+	if _, scalar := at.(*ScalarVal); nil == at || !isBag(at) && !scalar {
+		return nil
+	}
+	if nil == beside.data || beside.data == at {
+		return at
+	}
+	if met := trialUnify(ctx, clonePath(at, at.vpath()), clonePath(beside.data, beside.data.vpath())); nil != met {
+		return met
+	}
+	return at
+}
+
+// taken: a place as generation writes it, each default in it taken.
+func taken(v Val) Val {
+	value := effectiveScrutinee(v)
+	switch t := clonePath(value, value.vpath()).(type) {
+	case *MapVal:
+		for _, k := range t.keys {
+			t.peg[k] = taken(t.peg[k])
+		}
+		return t
+	case *ListVal:
+		for i, m := range t.peg {
+			t.peg[i] = taken(m)
+		}
+		return t
+	}
+	return value
+}
+
 func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	settled, moved := true, false
 	args := make([]Val, 0, len(c.pending.args))
@@ -1002,14 +1094,9 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 			("contains" == c.pending.atom && 0 == i) {
 			next = trialArg(ctx, arg)
 		} else if DONE != arg.Dc() {
-			// A condition reading the must's own place waits for the peer, then reads it fresh.
-			own := "must" == c.pending.atom && 0 == i && readsPlace(arg, c.path)
-			switch {
-			case own && (nil == peer || isTop(peer)):
-			case own:
-				a := cloneAt(arg, arg.vpath(), true)
-				next = ctx.holdCall(c.path, peer, nil, func() Val { return driveArg(ctx, a) })
-			default:
+			if "must" == c.pending.atom && 0 == i {
+				next = c.condition(ctx, arg, peer)
+			} else {
 				next = driveArg(ctx, arg)
 			}
 		}

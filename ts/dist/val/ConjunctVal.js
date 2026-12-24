@@ -14,6 +14,7 @@ const err_1 = require("../err");
 const unify_1 = require("../unify");
 const rider_1 = require("../rider");
 const err_2 = require("../err");
+const FuncBaseVal_1 = require("./FuncBaseVal");
 const JunctionVal_1 = require("./JunctionVal");
 const SealVal_1 = require("./SealVal");
 const BagVal_1 = require("./BagVal");
@@ -226,9 +227,10 @@ const bareDirective = (t) => (true === t.isCloseFunc || true === t.isOpenFunc) &
 exports.bareDirective = bareDirective;
 const isBag = (t) => true === t.isMap || true === t.isList;
 const closes = (t) => true === t.isSeal && t.closed;
-// A selection, or a choice with one in an arm: each reads what stands beside it.
-const chooses = (t) => (true === t.isMatchFunc && true !== t.done) ||
-    ((true === t.isDisjunct || true === t.isConjunct) && t.peg.some(chooses)) || (true === t.isPref && chooses(t.peg));
+// A selection or a must that waits, or a choice or a wrapper with one in it: each reads what stands beside it.
+const chooses = (t) => (true === t.isMatchFunc && true !== t.done) || 'must' === t.pending?.atom ||
+    ((true === t.isDisjunct || true === t.isConjunct) && t.peg.some(chooses)) || (true === t.isPref && chooses(t.peg)) ||
+    (true === t.isFunc && FuncBaseVal_1.WRAPPERS.has(t.funcname()) && t.peg.slice(0, 1).some(chooses));
 const bagOrDrives = (t) => isBag(t) || true === t.isSeal || true === t.isTop || (0, unify_1.drives)(t);
 // A path or a call whose value is still to come, which a seal at its place waits for (ruling 121).
 const pending = (t) => true === t.isRef || (true === t.isFunc && !bareDirective(t) && type_1.DONE !== t.dc);

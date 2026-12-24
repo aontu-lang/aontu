@@ -1,7 +1,7 @@
 "use strict";
 /* Copyright (c) 2021-2023 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.driveArg = exports.unite = exports.unplaced = exports.readsKind = exports.rereadTerms = exports.Unify = void 0;
+exports.driveArg = exports.unite = exports.unplaced = exports.overOpen = exports.readsKind = exports.rereadTerms = exports.Unify = void 0;
 exports.rereadCall = rereadCall;
 exports.holds = holds;
 exports.drives = drives;
@@ -154,6 +154,9 @@ function holds(v, mark) {
     const kids = true === v.isMap || true === v.isList || true === v.isConjunct ? v.peg : {};
     return mark(v) || Object.keys(kids).some((k) => holds(kids[k], mark));
 }
+// Whether a bound in it is over a value still a kind, or, with `nils`, over a default too.
+const overOpen = (v, nils) => holds(v, (n) => true === n.overKind && (true === nils || true !== n.isNil));
+exports.overOpen = overOpen;
 // A disjunction a meet or a call leaves ranks its defaults as a written one does (foldArms in
 // spec/Aontu/Meet.lean), in a spread's template too (ruling 90). A copy is ranked.
 function rankSettled(ctx, v, seen) {
@@ -772,6 +775,6 @@ class Unify {
         }
         this.res = res;
     }
-} /* node:coverage ignore next 18 */
+} /* node:coverage ignore next 19 */
 exports.Unify = Unify;
 //# sourceMappingURL=unify.js.map

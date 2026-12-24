@@ -121,6 +121,19 @@ func holds(v Val, mark func(Val) bool) bool {
 	return slices.ContainsFunc(kids, func(k Val) bool { return holds(k, mark) })
 }
 
+// overOpen: whether a bound in it is over a value still a kind, or, with `nils`, over a default too.
+func overOpen(v Val, nils bool) bool {
+	return holds(v, func(n Val) bool {
+		switch t := n.(type) {
+		case *ConstraintVal:
+			return t.overKind
+		case *NilVal:
+			return nils && t.overKind
+		}
+		return false
+	})
+}
+
 // A disjunction a meet or a call leaves ranks its defaults as a written one does, so its clash is
 // the same error (foldArms in spec/Aontu/Meet.lean), in a spread's template too, read with its
 // calls made (ruling 90). A copy is ranked: generation folds the tree's own.

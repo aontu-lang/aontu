@@ -35,7 +35,8 @@ import { admitsSettled, ownJson } from './admission'
 
 import { operandOf } from './operand'
 
-import { driveArg, readsKind, rereadCall, rideOn, unite } from '../unify'
+import { driveArg, overOpen, readsKind, rereadCall, rideOn, unite } from '../unify'
+import { top } from './top'
 
 import { IntegerVal } from './IntegerVal'
 import { StringVal } from './StringVal'
@@ -52,7 +53,8 @@ import type { Inst } from '../regex'
 import { codeClass } from '../hints'
 
 import { FeatureVal } from './FeatureVal'
-import { awaitsCall } from './FuncBaseVal'
+import { awaitsCall, trialUnify } from './FuncBaseVal'
+import { effectiveScrutinee, generates } from './MatchFuncVal'
 import { genPlain } from './genwrite'
 import { Site } from '../site'
 
@@ -621,6 +623,9 @@ class ConstraintVal extends FeatureVal {
   invalid?: string
   invalidWhy?: string
   overKind?: boolean
+
+  // Why a must's condition stays as written, for a copy of its place to read again: it reads the place, or a kind.
+  kept?: 'place' | 'data'
   // The call as written, where a kind refused it.
   asked?: string
   nonEmpty?: boolean
@@ -931,6 +936,52 @@ class ConstraintVal extends FeatureVal {
   }
 
 
+  // A must's condition, as written while a bound in it reads a kind. One that reads the must's own place waits for
+  // what the place holds, and a bound in it takes a default there.
+  private condition(ctx: AontuContext, arg: any, peer: any): any {
+    const drive = (at: AontuContext) => driveArg(at, arg.clone(ctx, { dup: true }))
+    this.kept = undefined
+    if (!readsPlace(arg, this.path)) {
+      const next = drive(ctx)
+      this.kept = true === ctx.settle && overOpen(next) ? 'data' : undefined
+      return overOpen(next) ? arg : next
+    }
+    this.kept = 'place'
+    const at = true === ctx.settle ? this.placed(ctx, peer) : undefined
+    if (undefined === at) {
+      return arg
+    }
+    const tctx = ctx.clone({ err: [], collect: true })
+    tctx._trialMode = false
+    tctx.judged = true
+    const tried = drive(tctx.holdCall(this.path, at))
+    const over = overOpen(tried, true)
+    if (over && !generates(at)) {
+      this.kept = 'data'
+      return arg
+    }
+    // What it reads is refused where it stands, and once is enough.
+    if (!over && holdsNil(at, conflictNil) && (!tried.done || holdsNil(tried))) {
+      this.kept = undefined
+      return top()
+    }
+    if (!over && !tried.done && (null == peer || peer.isTop)) {
+      return arg
+    }
+    this.kept = undefined
+    return drive(ctx.holdCall(this.path, over ? taken(ctx, at) : at))
+  }
+
+
+  // The map, list or scalar a must stands beside: the one it meets, or what its meet holds, with what stands beside that.
+  private placed(ctx: AontuContext, peer: any): Val | undefined {
+    const [data, lit] = ctx._besideAt?.get(this.path.join('\u0000')) ?? []
+    const at = null == peer || peer.isTop ? lit ?? data : peer
+    return true !== at?.isMap && true !== at?.isList && true !== at?.isScalar ? undefined :
+      undefined === data || data === at ? at : trialUnify(ctx, at.clone(ctx), data.clone(ctx)) ?? at
+  }
+
+
   private settle(peer: Val, ctx: AontuContext): Val {
     const pend = this.pending as { atom: string, args: any[] }
 
@@ -947,11 +998,7 @@ class ConstraintVal extends FeatureVal {
         next = trialArg(ctx, arg, this.path)
       }
       else if (true !== arg?.done) {
-        // A condition reading the must's own place waits for the peer, then reads it fresh.
-        const own = 'must' === pend.atom && 0 === i && readsPlace(arg, this.path)
-        const held = own && null != peer && !peer.isTop
-        const a = held ? arg.clone(ctx, { dup: true }) : arg
-        next = own && !held ? arg : driveArg(held ? ctx.holdCall(this.path, peer) : ctx, a)
+        next = 'must' === pend.atom && 0 === i ? this.condition(ctx, arg, peer) : driveArg(ctx, arg)
       }
       settled = settled && true === next?.done && !starWaits(next) && !awaitsCall(ctx, next, this.path)
       moved = moved || next?.canon !== arg?.canon
@@ -1933,6 +1980,18 @@ function conflictNil(n: any): boolean {
 function writtenNilsOnly(args: any[]): boolean {
   return args.some((a: any) => holdsNil(a)) &&
     !args.some((a: any) => holdsNil(a, conflictNil))
+}
+
+
+// A place as generation writes it, each default in it taken.
+function taken(ctx: AontuContext, v: Val): Val {
+  const value: any = effectiveScrutinee(v)
+  if (true !== value.isMap && true !== value.isList) {
+    return value
+  }
+  const out: any = value.clone(ctx, { path: value.path })
+  Object.keys(out.peg).forEach((k: string) => out.peg[k] = taken(ctx, out.peg[k]))
+  return out
 }
 
 

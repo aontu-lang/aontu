@@ -192,6 +192,7 @@ function ownArgs(ctx: AontuContext, v: Val): Val {
 
 
 const waitingWrap = (t: any): boolean => t !== throughWrap(t)
+const keptCheck = (t: any): boolean => undefined !== t.kept
 const readsAsBag = (t: any): boolean => true === throughWrap(t)?.isMap || true === throughWrap(t)?.isList
 
 
@@ -205,17 +206,23 @@ function pendingCall(v: any): boolean {
     return v.peg.some((t: any) => true === t.fromPlace && pendingCall(prefInnerPeg(t)))
   }
   if (true === v.isConstraint) {
-    return null != v.pending || true === v.overKind
+    return null != v.pending ? 'data' !== v.kept : true === v.overKind
   }
   if (!v.done && holder(v) && null != v.peg[0]) {
-    return true === v.peg[0].isRef || pendingCall(v.peg[0])
+    return true === v.peg[0].isRef || (!keepsChecks(v) && pendingCall(v.peg[0]))
   }
   return (true === v.isFunc || true === v.isOp) && !v.done && true !== v.isPrefFunc && !placed(v)
 }
 
 
+// A type() that waits only for checks kept as written, which each copy reads again.
+const keepsChecks = (v: any): boolean => true === v.isTypeFunc && settledButChecks(v.peg[0])
+const settledButChecks = (v: any): boolean => true === v.done || keptCheck(v) ||
+  ((true === v.isMap || true === v.isList || true === v.isConjunct) && Object.values(v.peg).every(settledButChecks))
+
+
 const stuck = (v: any): boolean => true === v.isConjunct ?
-  v.peg.every((t: any) => !pendingMarkWrapper(t) || stuck(t)) : true === v.stuck
+  v.peg.every((t: any) => !pendingMarkWrapper(t) || stuck(t)) : true === v.stuck || keepsChecks(v)
 
 
 function callToCome(v: any): boolean {
@@ -847,12 +854,12 @@ class RefVal extends FeatureVal {
             node = 1 === kids.length ?
               kids[0] : new ConjunctVal({ peg: kids }, ctx)
           }
-          // A meet can't fold while its rider or seal waits on this very member: each term answers.
+          // A meet can't fold while its rider, its seal or a check of its own waits on this very member: each term answers.
           else if (true === (node as any).isConjunct && Array.isArray((node as any).peg) &&
-            (node as any).peg.some(waitingWrap)) {
+            (node as any).peg.some((t: Val) => waitingWrap(t) || keptCheck(t))) {
             const kids: Val[] = (node as any).peg.map((t: Val) => markedChild(t, part))
               .filter((k: Val | undefined) => null != k)
-            if (0 === kids.length || !(node as any).peg.every(readsAsBag)) {
+            if (0 === kids.length || !(node as any).peg.every((t: Val) => readsAsBag(t) || keptCheck(t))) {
               break
             }
             node = 1 === kids.length ? kids[0] : new ConjunctVal({ peg: kids }, ctx)
@@ -946,8 +953,10 @@ class RefVal extends FeatureVal {
           (!out.done || (!this.mark._hide_found && pendingMarkWrapper(out)))) {
           out = undefined
         }
-        else if (null != out && !snap && (true === (back = leadsBack(ctx, this, out, spelled)) ||
-          (undefined === back && (undefined !== this.aliasKey || !pendingCall(out))))) {
+        // A check's own member that names the one it is met with copies it, and a path back in the copy is the recursion.
+        else if (null != out && !snap && refpath.join('\u0000') !== this.path.join('\u0000') &&
+          (true === (back = leadsBack(ctx, this, out, spelled)) ||
+            (undefined === back && (undefined !== this.aliasKey || !pendingCall(out))))) {
           out = this.residual([...spelled], ctx, undefined === back)
         }
         // A hide() or type() still to settle is waited for, unless it reached back here above, or it never will.

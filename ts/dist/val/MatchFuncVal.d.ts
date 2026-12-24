@@ -2,6 +2,7 @@ import type { Val, ValSpec } from '../type';
 import { AontuContext } from '../ctx';
 import { FuncBaseVal } from './FuncBaseVal';
 export declare function effectiveScrutinee(v: Val): Val;
+declare function generates(v: Val): boolean;
 declare function defaulted(v: Val): boolean;
 declare const given: (v: Val) => boolean;
 declare function heldToMatch(ctx: AontuContext, res: Val): void;
@@ -33,4 +34,4 @@ declare class KeyedFuncVal extends MatchFuncVal {
     callname(): string;
     get called(): string;
 }
-export { MatchFuncVal, KeyedFuncVal, defaulted, given, heldToMatch, };
+export { MatchFuncVal, KeyedFuncVal, defaulted, generates, given, heldToMatch, };

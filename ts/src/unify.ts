@@ -182,6 +182,11 @@ function holds(v: any, mark: (v: any) => boolean): boolean {
   return mark(v) || Object.keys(kids).some((k: string) => holds(kids[k], mark))
 }
 
+// Whether a bound in it is over a value still a kind, or, with `nils`, over a default too.
+const overOpen = (v: any, nils?: boolean): boolean =>
+  holds(v, (n: any) => true === n.overKind && (true === nils || true !== n.isNil))
+
+
 // A disjunction a meet or a call leaves ranks its defaults as a written one does (foldArms in
 // spec/Aontu/Meet.lean), in a spread's template too (ruling 90). A copy is ranked.
 function rankSettled(ctx: AontuContext, v: any, seen: Set<any>): void {
@@ -896,7 +901,7 @@ class Unify {
 
     this.res = res
   }
-} /* node:coverage ignore next 18 */
+} /* node:coverage ignore next 19 */
 
 
 export {
@@ -905,6 +910,7 @@ export {
   rereadTerms,
   readsKind,
   holds,
+  overOpen,
   drives,
   unplaced,
   holdsLink,

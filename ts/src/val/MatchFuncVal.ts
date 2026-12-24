@@ -11,7 +11,7 @@ import {
 } from '../ctx'
 
 import { makeNilErr } from '../err'
-import { driveArg } from '../unify'
+import { driveArg, overOpen } from '../unify'
 import { holdsRecurse } from '../walk'
 import { top } from './top'
 import { keyTable } from './BagVal'
@@ -218,7 +218,8 @@ class MatchFuncVal extends FuncBaseVal {
       if (!arg.done && (!own || ctx.settle)) {
         const pctx: any = feeding(own ? held : ctx, this.path)
         pctx.argsnap = true
-        this.peg[i] = driveArg(pctx, arg)
+        const next = driveArg(pctx, arg.clone(ctx, { dup: true }))
+        this.peg[i] = overOpen(next) ? arg : next
       }
       ready = ready && true === this.peg[i].done && !awaitsCall(ctx, this.peg[i], this.path)
     }
@@ -318,7 +319,7 @@ class KeyedFuncVal extends MatchFuncVal {
     const [, p, t, e] = this.peg
     return 'keyed(' + p.canon + ',' + t.canon + (true === e.isTop ? '' : ',' + e.canon) + ')'
   }
-} /* node:coverage ignore next 10 */
+} /* node:coverage ignore next 11 */
 
 
 
@@ -326,6 +327,7 @@ export {
   MatchFuncVal,
   KeyedFuncVal,
   defaulted,
+  generates,
   given,
   heldToMatch,
 }

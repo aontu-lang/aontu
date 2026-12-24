@@ -196,6 +196,10 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 	// The conjunct's members are driven at the conjunct's own location
 	// (TS folds with the same undescended ctx).
 	slot := ctx.slot
+	at := c.path
+	if 0 == len(at) {
+		at = slot
+	}
 
 	var carried []Val
 	c.peg = norm(c.peg, &carried, isTop(peer))
@@ -225,14 +229,14 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		if !ctx.settle {
 			return meet()
 		}
-		return ctx.holdRest(c.path, slices.Concat(before, after), meet)
+		return ctx.holdRest(at, slices.Concat(before, after), meet)
 	}
 	upeer := make([]Val, len(terms))
 	for i, t := range terms {
 		if t.Dc() == DONE && isTop(peer) {
 			upeer[i] = t
 		} else if (nil != data || nil != lit) && (ownTerms(t) || chooses(t)) {
-			upeer[i] = ctx.holdBeside(c.path, data, lit, func() Val { return apart(terms[:i], terms[i+1:], t, peer) })
+			upeer[i] = ctx.holdBeside(at, data, lit, func() Val { return apart(terms[:i], terms[i+1:], t, peer) })
 		} else {
 			upeer[i] = apart(terms[:i], terms[i+1:], t, peer)
 		}
@@ -426,7 +430,7 @@ func selects(t Val) bool {
 	return isFunc && "match" == f.name && DONE != f.Dc()
 }
 
-// chooses: a selection, or a choice with one in an arm: each reads what stands beside it.
+// chooses: a selection or a must that waits, or a choice or a wrapper with one in it: each reads what stands beside it.
 func chooses(t Val) bool {
 	switch n := t.(type) {
 	case *DisjunctVal:
@@ -435,8 +439,12 @@ func chooses(t Val) bool {
 		return slices.ContainsFunc(n.peg, chooses)
 	case *PrefVal:
 		return chooses(n.peg)
+	case *ConstraintVal:
+		return nil != n.pending && "must" == n.pending.atom
+	case *FuncVal:
+		return selects(t) || (wrapperFuncs[n.name] && 0 < len(n.peg) && chooses(n.peg[0]))
 	}
-	return selects(t)
+	return false
 }
 
 func closes(t Val) bool {

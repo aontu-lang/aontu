@@ -152,6 +152,7 @@ function ownArgs(ctx, v) {
     });
 }
 const waitingWrap = (t) => t !== (0, RecurseVal_1.throughWrap)(t);
+const keptCheck = (t) => undefined !== t.kept;
 const readsAsBag = (t) => true === (0, RecurseVal_1.throughWrap)(t)?.isMap || true === (0, RecurseVal_1.throughWrap)(t)?.isList;
 // A call, an operation or a check still to be made, or a path a meet holds: what a place computes its value by.
 // A copy makes a default again, and a call that reads where it stands, `key()` and its kind, at any depth.
@@ -163,15 +164,19 @@ function pendingCall(v) {
         return v.peg.some((t) => true === t.fromPlace && pendingCall((0, PrefVal_2.prefInnerPeg)(t)));
     }
     if (true === v.isConstraint) {
-        return null != v.pending || true === v.overKind;
+        return null != v.pending ? 'data' !== v.kept : true === v.overKind;
     }
     if (!v.done && holder(v) && null != v.peg[0]) {
-        return true === v.peg[0].isRef || pendingCall(v.peg[0]);
+        return true === v.peg[0].isRef || (!keepsChecks(v) && pendingCall(v.peg[0]));
     }
     return (true === v.isFunc || true === v.isOp) && !v.done && true !== v.isPrefFunc && !placed(v);
 }
+// A type() that waits only for checks kept as written, which each copy reads again.
+const keepsChecks = (v) => true === v.isTypeFunc && settledButChecks(v.peg[0]);
+const settledButChecks = (v) => true === v.done || keptCheck(v) ||
+    ((true === v.isMap || true === v.isList || true === v.isConjunct) && Object.values(v.peg).every(settledButChecks));
 const stuck = (v) => true === v.isConjunct ?
-    v.peg.every((t) => !(0, Val_1.pendingMarkWrapper)(t) || stuck(t)) : true === v.stuck;
+    v.peg.every((t) => !(0, Val_1.pendingMarkWrapper)(t) || stuck(t)) : true === v.stuck || keepsChecks(v);
 function callToCome(v) {
     return true === v?.isConjunct ? v.peg.some((t) => callToCome(t)) :
         (true === v?.isFunc || true === v?.isOp) && !v.done;
@@ -696,12 +701,12 @@ class RefVal extends FeatureVal_1.FeatureVal {
                         node = 1 === kids.length ?
                             kids[0] : new ConjunctVal_1.ConjunctVal({ peg: kids }, ctx);
                     }
-                    // A meet can't fold while its rider or seal waits on this very member: each term answers.
+                    // A meet can't fold while its rider, its seal or a check of its own waits on this very member: each term answers.
                     else if (true === node.isConjunct && Array.isArray(node.peg) &&
-                        node.peg.some(waitingWrap)) {
+                        node.peg.some((t) => waitingWrap(t) || keptCheck(t))) {
                         const kids = node.peg.map((t) => markedChild(t, part))
                             .filter((k) => null != k);
-                        if (0 === kids.length || !node.peg.every(readsAsBag)) {
+                        if (0 === kids.length || !node.peg.every((t) => readsAsBag(t) || keptCheck(t))) {
                             break;
                         }
                         node = 1 === kids.length ? kids[0] : new ConjunctVal_1.ConjunctVal({ peg: kids }, ctx);
@@ -790,8 +795,10 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     (!out.done || (!this.mark._hide_found && (0, Val_1.pendingMarkWrapper)(out)))) {
                     out = undefined;
                 }
-                else if (null != out && !snap && (true === (back = (0, RecurseVal_1.leadsBack)(ctx, this, out, spelled)) ||
-                    (undefined === back && (undefined !== this.aliasKey || !pendingCall(out))))) {
+                // A check's own member that names the one it is met with copies it, and a path back in the copy is the recursion.
+                else if (null != out && !snap && refpath.join('\u0000') !== this.path.join('\u0000') &&
+                    (true === (back = (0, RecurseVal_1.leadsBack)(ctx, this, out, spelled)) ||
+                        (undefined === back && (undefined !== this.aliasKey || !pendingCall(out))))) {
                     out = this.residual([...spelled], ctx, undefined === back);
                 }
                 // A hide() or type() still to settle is waited for, unless it reached back here above, or it never will.

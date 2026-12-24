@@ -696,9 +696,16 @@ func matchDrive(ctx *Ctx, f *FuncVal, base []string, peer Val) bool {
 	open := ready && (!generates(f.peg[0]) || (!ctx.settle && defaulted(f.peg[0])))
 	for _, i := range idx[1:] {
 		// A pattern reads as the scrutinee does, and one that reads the match's own place once that has settled.
-		own := readsPlace(f.peg[i], f.path)
+		own, asked := readsPlace(f.peg[i], f.path), f.peg[i]
+		if DONE != asked.Dc() {
+			asked = cloneAt(asked, asked.vpath(), true)
+		}
 		ready = (!own || ctx.settle) && drive([]int{i}, own) && ready &&
 			!awaitsCall(ctx, f.peg[i], f.path, f.path)
+		if DONE != asked.Dc() && overOpen(f.peg[i], false) {
+			f.peg, ready = slices.Clone(f.peg), false
+			f.peg[i] = asked
+		}
 	}
 	if open && !(ready && matchCertain(ctx, f, base)) {
 		if nil != scrut {

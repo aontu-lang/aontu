@@ -88,6 +88,11 @@ func throughWrap(v Val) Val {
 
 func waitingWrap(t Val) bool { return t != throughWrap(t) }
 
+func keptCheck(t Val) bool {
+	c, ok := t.(*ConstraintVal)
+	return ok && "" != c.kept
+}
+
 func readsAsBag(t Val) bool {
 	switch throughWrap(t).(type) {
 	case *MapVal, *ListVal:
@@ -276,15 +281,15 @@ func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, arms bool) (Val
 			}
 			continue
 		}
-		// A meet can't fold while its rider or seal waits on this very member: each term answers.
-		if cj, ok := node.(*ConjunctVal); ok && slices.ContainsFunc(cj.peg, waitingWrap) {
+		// A meet can't fold while its rider, its seal or a check of its own waits on this very member: each term answers.
+		if cj, ok := node.(*ConjunctVal); ok && slices.ContainsFunc(cj.peg, func(t Val) bool { return waitingWrap(t) || keptCheck(t) }) {
 			kids := []Val{}
 			for _, t := range cj.peg {
 				if kid := markedChild(t, part); nil != kid {
 					kids = append(kids, kid)
 				}
 			}
-			if 0 == len(kids) || slices.ContainsFunc(cj.peg, func(t Val) bool { return !readsAsBag(t) }) {
+			if 0 == len(kids) || slices.ContainsFunc(cj.peg, func(t Val) bool { return !readsAsBag(t) && !keptCheck(t) }) {
 				return node, walkDefer
 			}
 			if 1 == len(kids) {
@@ -800,10 +805,10 @@ func pendingCall(v Val) bool {
 	case *DisjunctVal:
 		return slices.ContainsFunc(n.peg, func(t Val) bool { return t.isFromPlace() && pendingCall(prefInnerPeg(t)) })
 	case *ConstraintVal:
-		return nil != n.pending || n.overKind
+		return n.overKind || (nil != n.pending && "data" != n.kept)
 	case *FuncVal:
 		if DONE != n.dc && holder(n) && 0 < len(n.peg) {
-			return isRef(n.peg[0]) || pendingCall(n.peg[0])
+			return isRef(n.peg[0]) || (!keepsChecks(n) && pendingCall(n.peg[0]))
 		}
 		return DONE != n.dc && "pref" != n.name && !placedCall(n)
 	case *PlusOpVal:
@@ -886,7 +891,25 @@ func stuck(v Val) bool {
 		return !slices.ContainsFunc(cj.peg, func(t Val) bool { return pendingMarkWrapper(t) && !stuck(t) })
 	}
 	f, ok := v.(*FuncVal)
-	return ok && f.stuck
+	return ok && (f.stuck || keepsChecks(f))
+}
+
+// keepsChecks: a type() that waits only for checks kept as written, which each copy reads again.
+func keepsChecks(f *FuncVal) bool { return "type" == f.name && settledButChecks(f.peg[0]) }
+
+func settledButChecks(v Val) bool {
+	waits := func(k Val) bool { return !settledButChecks(k) }
+	switch n := v.(type) {
+	case *ConstraintVal:
+		return DONE == n.Dc() || keptCheck(n)
+	case *MapVal:
+		return !slices.ContainsFunc(n.keys, func(k string) bool { return waits(n.peg[k]) })
+	case *ListVal:
+		return !slices.ContainsFunc(n.peg, waits)
+	case *ConjunctVal:
+		return !slices.ContainsFunc(n.peg, waits)
+	}
+	return DONE == v.Dc()
 }
 
 // A copy takes `x` from a pending NESTED `hide(x)`/`type(x)`; a root
@@ -1187,7 +1210,8 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 			}
 			target = append(target, seg)
 		}
-		if alls {
+		// A check's own member that names the one it is met with copies it, and a path back in the copy is the recursion.
+		if alls && !slices.Equal(refpath, rv.path) {
 			back, unsure := leadsBack(ctx, rv, node, target)
 			if _, named := rv.aliasKey(); back || (unsure && (named || !pendingCall(node))) {
 				return rv.residual(target, unsure)

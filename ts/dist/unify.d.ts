@@ -7,6 +7,7 @@ declare function rideOn(ctx: AontuContext, out: any, a: any, b: any): any;
 declare function drives(v: any): boolean;
 declare const rereadTerms: (t: any) => Val[];
 declare function holds(v: any, mark: (v: any) => boolean): boolean;
+declare const overOpen: (v: any, nils?: boolean) => boolean;
 declare const unplaced: (v: any) => boolean;
 declare function rereadCall(ctx: AontuContext, out: any, args: any[], peer: any, again: () => Val, kind?: 'wraps' | 'chooses' | 'folds' | 'checks'): Val;
 declare const readsKind: (read: Val[]) => boolean;
@@ -29,4 +30,4 @@ declare class Unify {
     lang: Lang;
     constructor(root: Val | string, lang?: Lang, ctx?: AontuContext | any, src?: any);
 }
-export { Unify, rereadCall, rereadTerms, readsKind, holds, drives, unplaced, holdsLink, linksOf, rootLinks, unite, driveArg, ride, rideOn, };
+export { Unify, rereadCall, rereadTerms, readsKind, holds, overOpen, drives, unplaced, holdsLink, linksOf, rootLinks, unite, driveArg, ride, rideOn, };

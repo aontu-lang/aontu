@@ -4,6 +4,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.given = exports.KeyedFuncVal = exports.MatchFuncVal = void 0;
 exports.effectiveScrutinee = effectiveScrutinee;
 exports.defaulted = defaulted;
+exports.generates = generates;
 exports.heldToMatch = heldToMatch;
 const err_1 = require("../err");
 const unify_1 = require("../unify");
@@ -160,7 +161,8 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
             if (!arg.done && (!own || ctx.settle)) {
                 const pctx = (0, FuncBaseVal_1.feeding)(own ? held : ctx, this.path);
                 pctx.argsnap = true;
-                this.peg[i] = (0, unify_1.driveArg)(pctx, arg);
+                const next = (0, unify_1.driveArg)(pctx, arg.clone(ctx, { dup: true }));
+                this.peg[i] = (0, unify_1.overOpen)(next) ? arg : next;
             }
             ready = ready && true === this.peg[i].done && !(0, FuncBaseVal_1.awaitsCall)(ctx, this.peg[i], this.path);
         }
@@ -244,6 +246,6 @@ class KeyedFuncVal extends MatchFuncVal {
         const [, p, t, e] = this.peg;
         return 'keyed(' + p.canon + ',' + t.canon + (true === e.isTop ? '' : ',' + e.canon) + ')';
     }
-} /* node:coverage ignore next 10 */
+} /* node:coverage ignore next 11 */
 exports.KeyedFuncVal = KeyedFuncVal;
 //# sourceMappingURL=MatchFuncVal.js.map

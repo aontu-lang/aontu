@@ -243,7 +243,8 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
         }
         this.peg = arms;
         this.prefsRanked = false;
-        return !arms.some(ConjunctVal_1.pends);
+        // An arm that waits for a check alone meets the peer as it is, once all has settled.
+        return !arms.some((v) => (0, ConjunctVal_1.pends)(v) && !(true === ctx.settle && true === v.isConjunct && !v.peg.some(ConjunctVal_1.pends)));
     }
     rankPrefs(ctx) {
         const prefs = [];
