@@ -374,6 +374,35 @@ def suppliedBesideCases : List (Decls × Val × Data) :=
     doc perhaps (dm []), doc perhaps (x [("b", j 2)]),
     doc either (dm []), doc either (x [("b", j 1)])]
 
+/-- Two paths that print alike but for their quotes, each to a `match` that
+waits for `z`: `$."q.b"` takes one step and `$.q.b` two. -/
+def alikeSteps (a b v w x : Val) : Decls × Val :=
+  let made (r o : Val) : Val := .select (p ["z"]) [(int 1, r)] (some o)
+  ([], m [("z", .or [(1, int 1), (0, .integer)]), ("q.b", made a b), ("q", m [("b", made v w)]), ("x", x)])
+
+/-- A meet of the two holds both values. -/
+def alikeStepsMet : Decls × Val :=
+  let a (n : Val) : Val := m [("a", n)]
+  let b (n : Val) : Val := m [("c", n)]
+  alikeSteps (a (int 1)) (a (int 2)) (b (int 3)) (b (int 4)) (.meet (p ["q.b"]) (p ["q", "b"]))
+
+/-- A choice of the two is two arms. -/
+def alikeStepsCases : List (Decls × Val × Data) :=
+  let one : Val := p ["q.b"]
+  let two : Val := p ["q", "b"]
+  let nums (x : Val) (d : List (String × Data)) : Decls × Val × Data :=
+    let doc := alikeSteps (int 1) (int 2) (int 3) (int 4) x
+    (doc.1, doc.2, dm d)
+  let either (f : Val → Val) : Val := .or [(0, f one), (0, f two)]
+  let inc (v : Val) : Val := c .plus [v, int 1]
+  let bag (v : Val) : Val := m [("v", v)]
+  let met (d : List (String × Data)) : Decls × Val × Data :=
+    (alikeStepsMet.1, alikeStepsMet.2, dm [("x", dm d)])
+  [nums (either inc) [], nums (either inc) [("x", j 4)], nums (either inc) [("z", j 2), ("x", j 5)],
+    nums (either bag) [], nums (either bag) [("x", dm [("v", j 3)])],
+    nums (.or [(0, one), (0, one)]) [("x", j 3)], nums (.meet one two) [],
+    met [("c", j 3)], met [("a", j 2)]]
+
 /-- What such a member writes. -/
 def armsBesideGenCases : List (Decls × Val) :=
   let k1 : Val := m [("k", int 1)]
@@ -502,10 +531,11 @@ def armsBesideRows : IO Unit := do
   IO.println "# reads before any data, in rows ba594 on. Arms that differ in a mark are two, and an"
   IO.println "# arm's marks stand on no other arm's value, in rows ba720 on. A path waits for a"
   IO.println "# choice that may supply it, and names nothing where only a check stands beside it,"
-  IO.println "# in rows ba774 on."
+  IO.println "# in rows ba774 on. Two paths that print alike but for their quotes are two, in"
+  IO.println "# rows ba801 on."
   pathRows "ba" (armsBesideCases ++ checksBesideCases ++ equalArmsCases ++ armsWithPeerCases ++
     armsThatWaitCases ++ armsWithRestCases ++ armsLeftCases ++ operationsBesideCases ++ armsLostCases ++
-    liftedAloneCases ++ markedArmsCases ++ suppliedBesideCases)
+    liftedAloneCases ++ markedArmsCases ++ suppliedBesideCases ++ alikeStepsCases)
 
 def armsBesideGenRows : IO Unit := do
   IO.println "# What a member beside a choice or a lone default writes, in rows ba0 on, and an"
@@ -513,6 +543,7 @@ def armsBesideGenRows : IO Unit := do
   IO.println "# left of a default, an operation beside a kind, and an arm whose path is lost"
   IO.println "# write theirs in rows ba38 on, and the arm that is left, where another marks a"
   IO.println "# member the document holds, in rows ba59 on. Row ba79 is a path that waits for"
-  IO.println "# the last of three choices."
+  IO.println "# the last of three choices, and row ba80 a meet of two paths that print alike but"
+  IO.println "# for their quotes."
   writeRows "ba" (armsBesideGenCases ++ armsWithPeerGenCases ++ armsLeftGenCases ++ markedArmsGenCases ++
-    [([], m [("x", threeChoices)])])
+    [([], m [("x", threeChoices)]), alikeStepsMet])

@@ -1217,18 +1217,17 @@ func reduceDots(path []string, floor int) ([]string, bool) {
 	return out, true
 }
 
+// Not by spelling: a key can hold a dot, and each file can declare its own `%c`.
 func (rv *RefVal) sameAs(peer Val) bool {
 	pr, ok := peer.(*RefVal)
-	return rv.spelling() == refSpelling(peer) && (!ok || pr.filed == rv.filed && slices.Equal(pr.froot, rv.froot))
+	return ok && rv.absolute == pr.absolute && rv.global == pr.global && rv.filed == pr.filed &&
+		slices.Equal(rv.froot, pr.froot) && slices.EqualFunc(rv.peg, pr.peg, sameStep)
 }
 
-// refSpelling is the same-path identity of a peer: a reference's own
-// spelling, any other value's canon (which no spelling can equal).
-func refSpelling(v Val) string {
-	if pr, ok := v.(*RefVal); ok {
-		return pr.spelling()
-	}
-	return v.Canon()
+func sameStep(a, b any) bool {
+	av, aok := a.(*VarVal)
+	bv, bok := b.(*VarVal)
+	return a == b || aok && bok && av.Canon() == bv.Canon()
 }
 
 // THE KEY THIS REFERENCE RESOLVES AGAINST: one segment that is a name,

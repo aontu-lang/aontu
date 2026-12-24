@@ -35,6 +35,7 @@ declare class RefVal extends FeatureVal {
     detectRefCycle(ctx: AontuContext): boolean;
     plainRefPath(at?: string[]): string[] | undefined;
     scope(at?: string[]): string[];
+    samePath(peer: any): boolean;
     same(peer: any): boolean;
     clone(ctx: AontuContext, spec?: ValSpec): Val;
     get aliasKey(): string | undefined;

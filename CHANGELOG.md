@@ -88,6 +88,14 @@ now, refuses the third with `ref`, and refuses the others as `main` did:
 | `x: {c: min(1)} & {c: .k + 1, k: 2}` | `constraint` | `{c: 3, k: 2}` |
 | `c: (integer \| string) & ($.w.y + 1)`, `w: {y: match($.z, 1, 2, 3)}`, `z: 1` | `empty` | `c: 3` |
 
+Two paths are one path when they take the same steps from the same root.
+Both engines compared their text, in which `$."q.b"` reads as `$.q.b`
+does, and the name `%c` of one file as the `%c` of another. A meet of two
+such paths that wait kept one and lost the other. `x: $."q.b" & $.q.b`,
+beside `"q.b": match($.z, 1, {a: 1}, {a: 2})`,
+`q: {b: match($.z, 1, {c: 3}, {c: 4})}` and `z: *1 | integer`, wrote
+`x: {c: 3}`, and writes `x: {a: 1, c: 3}`, as 0.76.3 did.
+
 `vet` answers alike, and so does `subsume`:
 
 - `x: *{b: .k} | {c: 1}` over `{"x": {"b": 2, "k": 2}}` was `incomplete`
@@ -149,8 +157,11 @@ now, refuses the third with `ref`, and refuses the others as `main` did:
 The definition doesn't change. Rows: `ba0` on in
 `test/spec/def-path.tsv` and in `test/spec/def-gen.tsv`,
 `default-held-by-a-check-agrees` in `test/spec/subsume.tsv`, those from
-`equal-arms` on in `test/spec/disjunct.tsv` and `test/spec/vet.tsv`, and
-those of a boolean in `test/spec/annotation-gen.tsv`.
+`equal-arms` on in `test/spec/disjunct.tsv` and `test/spec/vet.tsv`,
+those of a boolean in `test/spec/annotation-gen.tsv`,
+`alias-same-name-in-two-files-while-both-wait` in `test/spec/alias.tsv`,
+and `var-path-seg-written-twice-is-one-arm` and
+`var-path-seg-is-not-the-key-it-spells` in `test/spec/var.tsv`.
 
 ### A default reads its value where it stands
 

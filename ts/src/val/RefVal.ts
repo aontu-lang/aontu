@@ -56,6 +56,11 @@ const UNSPELLABLE_SEGMENT = '\u0000unspellable'
 const BARE_SEGMENT_RE = /^(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]{1,15})$/
 const LITERAL_WORDS = ['_', 'true', 'false', 'null', 'nil']
 
+function sameSteps(a: any[] = [], b: any[] = []): boolean {
+  return a.length === b.length &&
+    a.every((s: any, i: number) => s === b[i] || (true === s.isVal && s.canon === b[i].canon))
+}
+
 function printedSegment(seg: string): string {
   return UNSPELLABLE_SEGMENT === seg ||
     (BARE_SEGMENT_RE.test(seg) && !LITERAL_WORDS.includes(seg)) ?
@@ -515,10 +520,7 @@ class RefVal extends FeatureVal {
           out = makeNilErr(ctx, 'ref[' + this.peg + ']', this, peer)
         }
 
-        // same path
-        else if (this.spelling ===
-          (true === (peer as any).isRef ? (peer as any).spelling : peer.canon) &&
-          String(this.froot) === String((peer as any).froot)) {
+        else if (this.samePath(peer)) {
           out = this
         }
 
@@ -983,9 +985,15 @@ class RefVal extends FeatureVal {
   }
 
 
+  // Not by spelling: a key can hold a dot, and each file can declare its own `%c`.
+  samePath(peer: any): boolean {
+    return true === peer?.isRef && this.absolute === peer.absolute && this.global === peer.global &&
+      sameSteps(this.froot, peer.froot) && sameSteps(this.peg, peer.peg)
+  }
+
+
   same(peer: any): boolean {
-    return true === peer?.isRef && this.spelling === peer.spelling &&
-      String(this.froot) === String(peer.froot) && this.waits === peer.waits
+    return this.samePath(peer) && this.waits === peer.waits
   }
 
 
@@ -1031,10 +1039,9 @@ class RefVal extends FeatureVal {
   }
 
 
-  // THE REFERENCE'S OWN SPELLING: the alias name, or the path. This is
-  // the reference's identity (the snapshot key of a ref spread, the
-  // same-path test in unify), which `canon` below is not once an
-  // expansion is attached.
+  // THE REFERENCE'S OWN SPELLING: the alias name, or the path. With its
+  // site it keys the snapshot of a ref spread, which `canon` below
+  // can't once an expansion is attached.
   get spelling(): string {
     return this.spelt(false)
   }

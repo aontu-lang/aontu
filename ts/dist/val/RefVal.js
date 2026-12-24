@@ -36,6 +36,10 @@ const UNSPELLABLE_SEGMENT = '\u0000unspellable';
 // A longer numeral lexes as a number that does not read back as its key.
 const BARE_SEGMENT_RE = /^(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]{1,15})$/;
 const LITERAL_WORDS = ['_', 'true', 'false', 'null', 'nil'];
+function sameSteps(a = [], b = []) {
+    return a.length === b.length &&
+        a.every((s, i) => s === b[i] || (true === s.isVal && s.canon === b[i].canon));
+}
 function printedSegment(seg) {
     return UNSPELLABLE_SEGMENT === seg ||
         (BARE_SEGMENT_RE.test(seg) && !LITERAL_WORDS.includes(seg)) ?
@@ -397,10 +401,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                 else if (peer.isNil) {
                     out = (0, err_1.makeNilErr)(ctx, 'ref[' + this.peg + ']', this, peer);
                 }
-                // same path
-                else if (this.spelling ===
-                    (true === peer.isRef ? peer.spelling : peer.canon) &&
-                    String(this.froot) === String(peer.froot)) {
+                else if (this.samePath(peer)) {
                     out = this;
                 }
                 else {
@@ -821,9 +822,13 @@ class RefVal extends FeatureVal_1.FeatureVal {
             this.froot.map((seg, i) => '&' === seg && i < place.length && member ? String(place[i]) : seg) :
             this.absolute ? [] : place.slice(0, Math.max(0, place.length - 1));
     }
+    // Not by spelling: a key can hold a dot, and each file can declare its own `%c`.
+    samePath(peer) {
+        return true === peer?.isRef && this.absolute === peer.absolute && this.global === peer.global &&
+            sameSteps(this.froot, peer.froot) && sameSteps(this.peg, peer.peg);
+    }
     same(peer) {
-        return true === peer?.isRef && this.spelling === peer.spelling &&
-            String(this.froot) === String(peer.froot) && this.waits === peer.waits;
+        return this.samePath(peer) && this.waits === peer.waits;
     }
     clone(ctx, spec) {
         let out = super.clone(ctx, {
@@ -861,10 +866,9 @@ class RefVal extends FeatureVal_1.FeatureVal {
         const key = this.aliasKey;
         return undefined === key ? undefined : (0, aliasname_2.aliasBareName)(key);
     }
-    // THE REFERENCE'S OWN SPELLING: the alias name, or the path. This is
-    // the reference's identity (the snapshot key of a ref spread, the
-    // same-path test in unify), which `canon` below is not once an
-    // expansion is attached.
+    // THE REFERENCE'S OWN SPELLING: the alias name, or the path. With its
+    // site it keys the snapshot of a ref spread, which `canon` below
+    // can't once an expansion is attached.
     get spelling() {
         return this.spelt(false);
     }

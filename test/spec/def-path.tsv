@@ -2991,7 +2991,8 @@ dr89	verdict	"a": *(maybe($.gone)) | (3)	{"a": 3}	{"verdict":"valid","opts":{"pa
 # reads before any data, in rows ba594 on. Arms that differ in a mark are two, and an
 # arm's marks stand on no other arm's value, in rows ba720 on. A path waits for a
 # choice that may supply it, and names nothing where only a check stands beside it,
-# in rows ba774 on.
+# in rows ba774 on. Two paths that print alike but for their quotes are two, in
+# rows ba801 on.
 ba0	verdict	"x": ((({"k": 1}) | ({"k": 2})) & ({"a": .k})) & ({"k": 2})	{}	{"verdict":"valid"}
 ba1	verdict	"x": ((({"k": 1}) | ({"k": 2})) & ({"a": .k})) & ({"k": 2})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
 ba2	verdict	"x": ((({"k": 1}) | ({"k": 2})) & ({"a": .k})) & ({"k": 2})	{}	{"verdict":"valid","opts":{"partial":true}}
@@ -3793,6 +3794,33 @@ ba797	verdict	"x": (({"b": .k}) & (must(map, "m"))) | ({"c": 1})	{}	{"verdict":"
 ba798	verdict	"x": (({"b": .k}) & (must(map, "m"))) | ({"c": 1})	{"x": {"b": 1}}	{"verdict":"valid"}
 ba799	verdict	"x": (({"b": .k}) & (must(map, "m"))) | ({"c": 1})	{"x": {"b": 1}}	{"verdict":"incomplete","opts":{"noFill":true}}
 ba800	verdict	"x": (({"b": .k}) & (must(map, "m"))) | ({"c": 1})	{"x": {"b": 1}}	{"verdict":"valid","opts":{"partial":true}}
+ba801	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, 1, 2), "q": {"b": match($.z, 1, 3, 4)}, "x": (($."q.b") + (1)) | (($.q.b) + (1))	{}	{"verdict":"incomplete"}
+ba802	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, 1, 2), "q": {"b": match($.z, 1, 3, 4)}, "x": (($."q.b") + (1)) | (($.q.b) + (1))	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba803	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, 1, 2), "q": {"b": match($.z, 1, 3, 4)}, "x": (($."q.b") + (1)) | (($.q.b) + (1))	{}	{"verdict":"valid","opts":{"partial":true}}
+ba804	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, 1, 2), "q": {"b": match($.z, 1, 3, 4)}, "x": (($."q.b") + (1)) | (($.q.b) + (1))	{"x": 4}	{"verdict":"valid"}
+ba805	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, 1, 2), "q": {"b": match($.z, 1, 3, 4)}, "x": (($."q.b") + (1)) | (($.q.b) + (1))	{"x": 4}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba806	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, 1, 2), "q": {"b": match($.z, 1, 3, 4)}, "x": (($."q.b") + (1)) | (($.q.b) + (1))	{"x": 4}	{"verdict":"valid","opts":{"partial":true}}
+ba807	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, 1, 2), "q": {"b": match($.z, 1, 3, 4)}, "x": (($."q.b") + (1)) | (($.q.b) + (1))	{"z": 2, "x": 5}	{"verdict":"valid"}
+ba808	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, 1, 2), "q": {"b": match($.z, 1, 3, 4)}, "x": (($."q.b") + (1)) | (($.q.b) + (1))	{"z": 2, "x": 5}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba809	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, 1, 2), "q": {"b": match($.z, 1, 3, 4)}, "x": (($."q.b") + (1)) | (($.q.b) + (1))	{"z": 2, "x": 5}	{"verdict":"valid","opts":{"partial":true}}
+ba810	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, 1, 2), "q": {"b": match($.z, 1, 3, 4)}, "x": ({"v": $."q.b"}) | ({"v": $.q.b})	{}	{"verdict":"incomplete"}
+ba811	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, 1, 2), "q": {"b": match($.z, 1, 3, 4)}, "x": ({"v": $."q.b"}) | ({"v": $.q.b})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba812	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, 1, 2), "q": {"b": match($.z, 1, 3, 4)}, "x": ({"v": $."q.b"}) | ({"v": $.q.b})	{}	{"verdict":"valid","opts":{"partial":true}}
+ba813	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, 1, 2), "q": {"b": match($.z, 1, 3, 4)}, "x": ({"v": $."q.b"}) | ({"v": $.q.b})	{"x": {"v": 3}}	{"verdict":"valid"}
+ba814	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, 1, 2), "q": {"b": match($.z, 1, 3, 4)}, "x": ({"v": $."q.b"}) | ({"v": $.q.b})	{"x": {"v": 3}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba815	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, 1, 2), "q": {"b": match($.z, 1, 3, 4)}, "x": ({"v": $."q.b"}) | ({"v": $.q.b})	{"x": {"v": 3}}	{"verdict":"valid","opts":{"partial":true}}
+ba816	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, 1, 2), "q": {"b": match($.z, 1, 3, 4)}, "x": ($."q.b") | ($."q.b")	{"x": 3}	{"verdict":"invalid"}
+ba817	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, 1, 2), "q": {"b": match($.z, 1, 3, 4)}, "x": ($."q.b") | ($."q.b")	{"x": 3}	{"verdict":"invalid","opts":{"noFill":true}}
+ba818	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, 1, 2), "q": {"b": match($.z, 1, 3, 4)}, "x": ($."q.b") | ($."q.b")	{"x": 3}	{"verdict":"invalid","opts":{"partial":true}}
+ba819	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, 1, 2), "q": {"b": match($.z, 1, 3, 4)}, "x": ($."q.b") & ($.q.b)	{}	{"verdict":"error"}
+ba820	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, 1, 2), "q": {"b": match($.z, 1, 3, 4)}, "x": ($."q.b") & ($.q.b)	{}	{"verdict":"error","opts":{"noFill":true}}
+ba821	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, 1, 2), "q": {"b": match($.z, 1, 3, 4)}, "x": ($."q.b") & ($.q.b)	{}	{"verdict":"error","opts":{"partial":true}}
+ba822	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, {"a": 1}, {"a": 2}), "q": {"b": match($.z, 1, {"c": 3}, {"c": 4})}, "x": ($."q.b") & ($.q.b)	{"x": {"c": 3}}	{"verdict":"valid"}
+ba823	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, {"a": 1}, {"a": 2}), "q": {"b": match($.z, 1, {"c": 3}, {"c": 4})}, "x": ($."q.b") & ($.q.b)	{"x": {"c": 3}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ba824	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, {"a": 1}, {"a": 2}), "q": {"b": match($.z, 1, {"c": 3}, {"c": 4})}, "x": ($."q.b") & ($.q.b)	{"x": {"c": 3}}	{"verdict":"valid","opts":{"partial":true}}
+ba825	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, {"a": 1}, {"a": 2}), "q": {"b": match($.z, 1, {"c": 3}, {"c": 4})}, "x": ($."q.b") & ($.q.b)	{"x": {"a": 2}}	{"verdict":"invalid"}
+ba826	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, {"a": 1}, {"a": 2}), "q": {"b": match($.z, 1, {"c": 3}, {"c": 4})}, "x": ($."q.b") & ($.q.b)	{"x": {"a": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+ba827	verdict	"z": *(1) | (integer), "q.b": match($.z, 1, {"a": 1}, {"a": 2}), "q": {"b": match($.z, 1, {"c": 3}, {"c": 4})}, "x": ($."q.b") & ($.q.b)	{"x": {"a": 2}}	{"verdict":"invalid","opts":{"partial":true}}
 dp0	verdict	"v": sum($.x), "x": [_, 1]	{"v": 3, "x": [2, 1]}	{"verdict":"error"}
 dp1	verdict	"v": sum($.x), "x": [_, 1]	{"v": 3, "x": [2, 1]}	{"verdict":"error","opts":{"noFill":true}}
 dp2	verdict	"v": sum($.x), "x": [_, 1]	{"v": 3, "x": [2, 1]}	{"verdict":"error","opts":{"partial":true}}

@@ -1,0 +1,5 @@
+# A name whose path waits, for a document that declares `%c` too.
+%c = $.q.b
+x: %c
+q: b: match($.z, 1, {b: 1}, {b: 2})
+z: *1 | integer
