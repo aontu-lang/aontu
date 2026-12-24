@@ -211,18 +211,25 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 			lit = terms[i]
 		}
 	}
+	// A default that settles or freezes does so with what the rest of the meet may supply in view.
+	apart := func(before, after []Val, a, b Val) Val {
+		meet := func() Val {
+			ctx.slot = slot
+			return unite(ctx, a, b)
+		}
+		if !ctx.settle && !ctx.freeze {
+			return meet()
+		}
+		return ctx.holdRest(c.path, slices.Concat(before, after), meet)
+	}
 	upeer := make([]Val, len(terms))
 	for i, t := range terms {
 		if t.Dc() == DONE && isTop(peer) {
 			upeer[i] = t
 		} else if (nil != data || nil != lit) && (ownTerms(t) || selects(t)) {
-			upeer[i] = ctx.holdBeside(c.path, data, lit, func() Val {
-				ctx.slot = slot
-				return unite(ctx, t, peer)
-			})
+			upeer[i] = ctx.holdBeside(c.path, data, lit, func() Val { return apart(terms[:i], terms[i+1:], t, peer) })
 		} else {
-			ctx.slot = slot
-			upeer[i] = unite(ctx, t, peer)
+			upeer[i] = apart(terms[:i], terms[i+1:], t, peer)
 		}
 		if upeer[i].Nil() {
 			return upeer[i]
@@ -246,6 +253,12 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 			outvals = append(outvals, t0)
 			continue
 		}
+		// A path that waits stays apart from the term beside it.
+		if isRef(t0) != isRef(t1) {
+			outvals = append(outvals, t0)
+			t0 = t1
+			continue
+		}
 		// A close() a term that is no bag would drop seals the bag met before it, or waits for one to come.
 		if closes(t1) && !bagOrDrives(t0) {
 			if bagI := lastBag(outvals); 0 <= bagI {
@@ -262,9 +275,8 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 			t0 = t1
 			continue
 		}
-		ctx.slot = slot
 		u0, u1 := c.unheld(t0, t1), c.unheld(t1, t0)
-		val := unite(ctx, u0, u1)
+		val := apart(outvals, upeer[pI+2:], u0, u1)
 		_, t0dj := t0.(*DisjunctVal)
 		_, t1dj := t1.(*DisjunctVal)
 		_, _, residue := sizingResidue(val)

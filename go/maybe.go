@@ -57,7 +57,7 @@ func forgive(ctx *Ctx, f *FuncVal, base []string, arg Val) Val {
 	n, failed := out.(*NilVal)
 	r, waits := out.(*RefVal)
 	if failed && "reference" == codeClass(n.why) && !inside(n.pathSegments()) ||
-		waits && ctx.freeze && strayHeld(ctx, r) {
+		waits && ctx.freeze && strayHeld(ctx, r.plainRefPath()) {
 		a := newAbsent()
 		a.path = cp(base)
 		a.site.sp, a.site.spu, a.site.url = f.site.sp, f.site.spu, f.site.url

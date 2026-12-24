@@ -44,7 +44,7 @@ class MaybeFuncVal extends FuncBaseVal_1.FuncBaseVal {
         actx._trialMode = false;
         const out = (0, unify_1.unite)(actx, args[0], (0, top_1.top)(), 'maybe');
         this.pathWaits = true === out.isRef && !out.done;
-        if (this.pathWaits && ctx.freeze && (0, PrefVal_1.strayHeld)(ctx, out)) {
+        if (this.pathWaits && ctx.freeze && (0, PrefVal_1.strayHeld)(ctx, [].concat(out.plainRefPath()))) {
             return this.place(new AbsentVal_1.AbsentVal({}, ctx));
         }
         // ONLY a missing referent: a conflict inside the argument, or a deeper path that names nothing, stays an error.

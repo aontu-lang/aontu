@@ -13,6 +13,14 @@ class FeatureVal extends Val_1.Val {
     superior() {
         return (0, top_1.top)();
     }
+    // Parts that differ in a mark differ, though no canon prints it.
+    samePart(mine, theirs) {
+        return mine.mark.type === theirs.mark.type && mine.mark.hide === theirs.mark.hide && mine.same(theirs);
+    }
+    sameParts(peer) {
+        return this.peg.length === peer.peg.length &&
+            this.peg.every((part, i) => this.samePart(part, peer.peg[i]));
+    }
     gen(ctx) {
         // Unresolved nil cannot be generated, so always an error.
         let nerr = (0, err_1.makeNilErr)(ctx, 'no_gen', this);

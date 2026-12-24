@@ -32,6 +32,10 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
         this.prefsRanked = false;
         return this;
     }
+    same(peer) {
+        return true === peer?.isDisjunct && this.sameParts(peer) &&
+            this.peg.every((arm, i) => arm.rank === peer.peg[i].rank);
+    }
     unify(peer, ctx) {
         peer = peer ?? (0, top_1.top)();
         const te = ctx.explain && (0, utility_1.explainOpen)(ctx, ctx.explain, 'Disjunct', this, peer);
@@ -89,17 +93,20 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
         const savedUntaken = ctx.untaken;
         ctx.untaken = undefined;
         let gate = undefined;
-        let waits = false;
+        let waits = undefined;
         try {
             for (let vI = 0; vI < this.peg.length; vI++) {
                 const v = this.peg[vI];
                 const trialErr = [];
                 ctx.err = trialErr;
-                oval[vI] = (0, unify_1.unite)((te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'DIST:' + vI) }) : ctx)
-                    .holdArm(this.path, (0, PrefVal_1.prefInnerPeg)(v), member), v, member, 'dj-peer');
+                // Beside a peer the arm is driven again, though the pass has met it with top.
+                const actx = (te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'DIST:' + vI) }) : ctx)
+                    .holdArm(this.path, (0, PrefVal_1.prefInnerPeg)(v), member);
+                actx.cc = peer.isTop ? actx.cc : undefined;
+                oval[vI] = (0, unify_1.unite)(actx, v, (0, PrefVal_1.freshPeer)(ctx, member), 'dj-peer');
                 // An arm's path into its own place that names nothing fails the arm, once all has settled.
                 if (0 < trialErr.length || holdsUnmetNil(oval[vI]) ||
-                    (ctx.freeze && undefined !== (0, PrefVal_1.strayIn)(oval[vI], this.path))) {
+                    (ctx.freeze && undefined !== (0, PrefVal_1.strayIn)(ctx, oval[vI], this.path))) {
                     oval[vI] = NilVal_1.TRIAL_NIL;
                 }
                 else if (v instanceof PrefVal_1.PrefVal && !peer.isTop) {
@@ -122,12 +129,16 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
                     // The trial is against a CLONE: the preferred value must
                     // stay pristine for the surviving preference (the
                     // MatchFuncVal.resolve precedent).
-                    const met = (0, unify_1.unite)(ctx, (0, PrefVal_1.prefInnerPeg)(this.peg[gI]).clone(ctx), peer.clone(ctx), 'dj-admit');
+                    const inner = (0, PrefVal_1.prefInnerPeg)(this.peg[gI]);
+                    const met = (0, unify_1.unite)(ctx.holdArm(this.path, inner, peer), inner.clone(ctx, { dup: true }), peer.clone(ctx, { dup: true }), 'dj-admit');
                     if (0 < admitErr.length || met.isNil) {
                         oval[gI] = NilVal_1.TRIAL_NIL;
                     }
                     else if (unread(met)) {
-                        waits = true;
+                        // Its gate can't answer yet, so the arm stands with no parent type to fall back on, where paths can read it.
+                        const stands = true === peer.isBag && oval[gI] instanceof PrefVal_1.PrefVal;
+                        waits = !stands || true === waits;
+                        oval[gI] = stands ? oval[gI].armAlone(ctx) : oval[gI];
                     }
                 }
             }
@@ -153,12 +164,6 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
                 delete ctx.err;
             }
         }
-        // A default arm whose own value a path hasn't read can't answer its gate, so the meet is tried again.
-        if (waits) {
-            const held = this.place(new ConjunctVal_1.ConjunctVal({ peg: [this, peer] }, ctx));
-            (0, utility_1.explainClose)(te, held);
-            return held;
-        }
         // Remove duplicates, and normalize
         if (1 < oval.length) {
             for (let vI = 0; vI < oval.length; vI++) {
@@ -171,6 +176,12 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
         // admission gate must reach the `empty` refusal below, not
         // return the trial sentinel as if it were the answer.
         oval = oval.filter(v => !v.isNil);
+        // The last arm left is no choice, so while its gate can't answer the meet is tried again.
+        if (!ctx.freeze && undefined !== waits && (waits || 1 === oval.length)) {
+            const held = this.place(new ConjunctVal_1.ConjunctVal({ peg: [this, peer] }, ctx));
+            (0, utility_1.explainClose)(te, held);
+            return held;
+        }
         let out;
         if (1 == oval.length) {
             out = oval[0] instanceof PrefVal_1.PrefVal ? oval[0].armAlone(ctx) : parentMarked(ctx, oval[0], false);
@@ -197,7 +208,7 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
                 arms.push(v);
                 continue;
             }
-            const rctx = ctx.holdArm(this.path, (0, PrefVal_1.prefInnerPeg)(v), peer);
+            const rctx = ctx.holdArm(this.path, (0, PrefVal_1.prefInnerPeg)(v), peer).holdRest(this.path, [peer]);
             rctx.err = [];
             rctx._trialMode = true;
             rctx.untaken = undefined;
@@ -339,10 +350,13 @@ function flatArms(v) {
 function pends(v) {
     return true !== v.done && (true === v.isRef || true === v.isFunc || true === v.isConjunct);
 }
+function inParts(v, which) {
+    const parts = true === v.isBag || true === v.isJunction || true === v.isFunc || true === v.isOp;
+    return parts && Object.values(v.peg).some(which);
+}
 function unread(v, which) {
-    const kids = true === v.isBag || true === v.isJunction || true === v.isFunc || true === v.isOp;
-    return true === v.isRef ? undefined === which || which(v) :
-        kids && Object.values(v.peg).some((k) => unread(k, which));
+    const n = (0, PrefVal_1.prefInnerPeg)(v);
+    return true === n.isRef ? undefined === which || which(n) : inParts(n, (k) => unread(k, which));
 }
 function dedupArms(ctx, oval, ranked) {
     // Dedup: duplicate Vals in the disjunct are replaced with the
@@ -412,7 +426,7 @@ function leadRank(v) {
 // A parent type keeps its mark where it narrows, and gives way to an arm a document wrote (rideLeft in spec/Aontu/Meet.lean).
 function meetArms(ctx, a, b, ka, kb) {
     if (!nodeOf(a) && !nodeOf(b)) {
-        const met = (0, FuncBaseVal_1.trialUnify)(ctx, a, b);
+        const met = (0, FuncBaseVal_1.trialUnify)(ctx, (0, PrefVal_1.freshPeer)(ctx, a), (0, PrefVal_1.freshPeer)(ctx, b));
         return undefined === met ? [] :
             armsOf(met, ('par' === ka || 'par' === kb) && 'writ' !== ka && 'writ' !== kb);
     }
@@ -486,7 +500,7 @@ function keepRiders(ctx, keep, drop, sends = true) {
     if (!ridden(drop)) {
         return keep;
     }
-    const out = keep.clone(ctx);
+    const out = keep.clone(ctx, { dup: true });
     (0, unify_1.ride)(out, keep, drop);
     // The twins' links are both sent only where neither outranks the other.
     sends = sends && !(true === keep.isPref && true === drop.isPref && keep.rank !== drop.rank);
@@ -497,20 +511,19 @@ function keepRiders(ctx, keep, drop, sends = true) {
         // A twin of a higher rank holds one more preference layer.
         return keepRiders(ctx, out, drop.peg, sends);
     }
-    if (true === out.isBag) {
-        for (const k of Object.keys(out.peg)) {
-            out.peg[k] = keepRiders(ctx, out.peg[k], drop.peg[k], sends);
-        }
-    }
-    else if (true === out.isPref) {
+    if (true === out.isPref) {
         out.peg = keepRiders(ctx, out.peg, drop.peg, sends);
+        return out;
+    }
+    for (const k of inParts(out, () => true) ? Object.keys(out.peg) : []) {
+        const twins = true === out.isConjunct ? drop.peg.filter((t) => t.same(out.peg[k])) : [drop.peg[k]];
+        out.peg[k] = twins.reduce((kept, t) => keepRiders(ctx, kept, t, sends), out.peg[k]);
     }
     return out;
 }
 function ridden(v) {
     return null != v.deprecation || null != v.meta || null != v.flows || null != v.reldecl ||
-        (true === v.isBag && Object.values(v.peg).some(ridden)) ||
-        (true === v.isPref && ridden(v.peg));
+        inParts(v, ridden) || (true === v.isPref && ridden(v.peg));
 }
 // Read plain first: values that differ stay apart though an option writes them alike.
 function armsAlike(arms, ctx, plain) {

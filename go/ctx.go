@@ -4,6 +4,7 @@ package aontu
 
 import (
 	"maps"
+	"slices"
 	"strings"
 )
 
@@ -74,6 +75,9 @@ type Ctx struct {
 
 	// What a selection reads beside itself at its place.
 	besideAt map[string]besideTerms
+
+	// The other terms of a meet at a path, one of which is read apart from them.
+	restAt map[string][]Val
 }
 
 // The data a place's own terms are held apart from, and a literal among them.
@@ -101,6 +105,18 @@ func (c *Ctx) holdArm(path []string, arm, peer Val, own bool, fn func() Val) Val
 	}
 	c.armAt[strings.Join(path, "\x00")] = heldArm{arm, peer, own}
 	defer func() { c.armAt = saved }()
+	return fn()
+}
+
+func (c *Ctx) holdRest(path []string, rest []Val, fn func() Val) Val {
+	saved := c.restAt
+	c.restAt = maps.Clone(saved)
+	if nil == c.restAt {
+		c.restAt = map[string][]Val{}
+	}
+	key := strings.Join(path, "\x00")
+	c.restAt[key] = slices.Concat(c.restAt[key], rest)
+	defer func() { c.restAt = saved }()
 	return fn()
 }
 

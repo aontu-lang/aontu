@@ -76,7 +76,7 @@ class MaybeFuncVal extends FuncBaseVal {
     ;(actx as any)._trialMode = false
     const out = unite(actx, args[0], top(), 'maybe')
     this.pathWaits = true === out.isRef && !out.done
-    if (this.pathWaits && ctx.freeze && strayHeld(ctx, out as any)) {
+    if (this.pathWaits && ctx.freeze && strayHeld(ctx, [].concat((out as any).plainRefPath()))) {
       return this.place(new AbsentVal({}, ctx))
     }
 

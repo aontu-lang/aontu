@@ -76,6 +76,12 @@ class ConjunctVal extends JunctionVal {
   }
 
 
+  same(peer: any): boolean {
+    const within = (a: Val[], b: Val[]) => a.every((t) => b.some((u) => this.samePart(t, u)))
+    return true === peer?.isConjunct && within(this.peg, peer.peg) && within(peer.peg, this.peg)
+  }
+
+
   unify(peer: Val, ctx: AontuContext): Val {
     peer = peer ?? top()
 
@@ -112,12 +118,16 @@ class ConjunctVal extends JunctionVal {
     const data = this.peg.find((t: any) => true === t.isData)
     const lit = this.peg.some(selects) ? this.peg.find((t: any) => isBag(t) && true !== t.isData) : undefined
     const beside = undefined === data && undefined === lit ? ctx : ctx.holdBeside(this.path, data, lit)
+    // A default that settles or freezes does so with what the rest of the meet may supply in view.
+    const apart = (at: AontuContext, rest: () => Val[]) =>
+      at.settle || at.freeze ? at.holdRest(this.path, rest()) : at
 
     for (let vI = 0; vI < this.peg.length; vI++) {
       this.peg[vI].mark.type = newtype
       this.peg[vI].mark.hide = newhide
 
-      const octx = true === (this.peg[vI] as any).own || selects(this.peg[vI]) ? beside : ctx
+      const octx = apart(true === (this.peg[vI] as any).own || selects(this.peg[vI]) ? beside : ctx,
+        () => this.peg.filter((_: Val, i: number) => i !== vI))
       upeer[vI] = (this.peg[vI].done && peer.isTop) ? this.peg[vI] :
         unite(te ? octx.clone({ explain: ec(te, 'OWN') }) : octx, this.peg[vI], peer, 'cj-own')
 
@@ -186,7 +196,8 @@ class ConjunctVal extends JunctionVal {
       else {
         const u0 = this.unheld(t0, t1, ctx)
         const u1 = this.unheld(t1, t0, ctx)
-        val = unite(te ? ctx.clone({ explain: ec(te, 'DEF') }) : ctx, u0, u1, 'cj-peer-t0t1')
+        val = unite(apart(te ? ctx.clone({ explain: ec(te, 'DEF') }) : ctx,
+          () => [...outvals, ...upeer.slice(pI + 2)]), u0, u1, 'cj-peer-t0t1')
         newtype = this.mark.type || val.mark.type
         newhide = this.mark.hide || val.mark.hide
 

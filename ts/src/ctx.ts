@@ -109,6 +109,9 @@ class AontuContext {
 
   _besideAt?: Map<string, [Val | undefined, Val | undefined]>
 
+  // The other terms of a meet at a path, one of which is read apart from them.
+  _restAt?: Map<string, Val[]>
+
   budget: {
     passes: number, revisits: number, depth: number, alias: number,
     trials: number, range: number
@@ -227,6 +230,13 @@ class AontuContext {
     ctx._armAt = new Map(this._armAt)
     ctx._armAt.set(path.join('\u0000'),
       [arm, true === peer?.isTop ? undefined : peer, true === own])
+    return ctx
+  }
+
+  holdRest(path: string[], rest: Val[]): AontuContext {
+    const ctx = Object.create(this)
+    const key = path.join('\u0000')
+    ctx._restAt = new Map(this._restAt).set(key, [...this._restAt?.get(key) ?? [], ...rest])
     return ctx
   }
 

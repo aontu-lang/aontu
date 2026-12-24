@@ -351,13 +351,18 @@ gen-meet-records-join-options	canon	v: 1.5 & gen({places: 2}) & gen({as: "string
 gen-meet-conflict-as	errc	v: 1.5 & gen({as: "string"}) & gen({as: "number"})	gen_conflict
 # 
 # A boolean is written as itself, as 1 or 0, or as the string of its name.
+# The options of an arm that is not left are not the value's.
 gen-boolean-as-number-true	gens	v: true & gen({as: "number"})	{"v":1}
 gen-boolean-as-number-false	gens	v: false & gen({as: "number"})	{"v":0}
 gen-boolean-as-string-true	gens	v: true & gen({as: "string"})	{"v":"true"}
 gen-boolean-as-string-false	gens	v: false & gen({as: "string"})	{"v":"false"}
 gen-boolean-kind-first	gens	v: boolean & gen({as: "number"}), v: true	{"v":1}
 gen-boolean-default	gens	v: *false & gen({as: "string"}) | boolean	{"v":"false"}
-gen-boolean-default-overridden	gens	v: *false & gen({as: "string"}) | boolean, v: true	{"v":"true"}
+gen-boolean-default-overridden	gens	v: *false & gen({as: "string"}) | boolean, v: true	{"v":true}
+gen-boolean-default-overridden-no-arm-left	errc	v: (*false & gen({as: "string"})) | integer, v: true	empty
+gen-boolean-arm-overridden	gens	v: false & gen({as: "string"}) | boolean, v: true	{"v":true}
+gen-boolean-member-of-an-arm-not-taken	gens	x: {t: "p", h: boolean & gen({as: "string"})} | {t: "q", h: boolean}, x: {t: "q", h: true}	{"x":{"h":true,"t":"q"}}
+gen-boolean-member-of-the-arm-taken	gens	x: {t: "p", h: boolean & gen({as: "string"})} | {t: "q", h: boolean}, x: {t: "p", h: true}	{"x":{"h":"true","t":"p"}}
 gen-boolean-reads-the-value	gens	v: true & gen({as: "number"}), w: match($.v, true, "yes", "no")	{"v":1,"w":"yes"}
 gen-boolean-as-unknown	errc	v: true & gen({as: "bit"})	gen_option
 gen-boolean-takes-no-places	errc	v: true & gen({places: 2})	gen_option

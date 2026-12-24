@@ -4,10 +4,13 @@ import { FeatureVal } from './FeatureVal';
 declare function prefInnerPeg(v: Val): Val;
 declare function landsElsewhere(n: any, i: number): boolean;
 declare function strictRefs(v: Val, found: (ref: any, at: any[]) => void, base?: [number, any[]], top?: boolean, tmpl?: boolean, waits?: (match: any, tmpl?: boolean) => void): void;
-declare function strayIn(v: Val, path: any[]): any;
-declare function strayHeld(ctx: AontuContext, ref: any): boolean;
+declare function restTerms(ctx: AontuContext, to: any[]): [any, any[]][];
+declare const lends: (term: any, parts: any[]) => boolean;
+declare function strayIn(ctx: AontuContext, v: Val, path: any[]): any;
+declare function strayHeld(ctx: AontuContext, to: any[]): boolean;
 declare function strictStray(v: Val, path: any[]): [any, any[]] | undefined;
 declare function placed(v: Val, ctx: AontuContext, path?: string[]): Val;
+declare function freshPeer(ctx: AontuContext, peer: Val): Val;
 declare function namesNothing(v: Val, parts: any[], ctx?: AontuContext, seen?: string[], result?: boolean): boolean;
 declare function awaitedAt(v: Val, parts: any[], seen?: string[]): boolean;
 declare class PrefVal extends FeatureVal {
@@ -23,12 +26,14 @@ declare class PrefVal extends FeatureVal {
     private restand;
     private overMet;
     private readAlone;
+    private readOn;
     private parentArm;
     private waitsForPath;
     private stray;
     armAlone(ctx: AontuContext): Val;
     private stand;
     private meetPref;
+    meetArm(ctx: AontuContext, arm: Val, peer: Val): Val | undefined;
     unify(peer: Val, ctx: AontuContext): Val;
     same(peer: Val): boolean;
     clone(ctx: AontuContext, spec?: ValSpec): Val;
@@ -36,4 +41,4 @@ declare class PrefVal extends FeatureVal {
     gen(ctx?: AontuContext): any;
 }
 declare function prefText(v: any, text: (peg: Val) => string, lent?: boolean): string;
-export { PrefVal, prefInnerPeg, prefText, strayIn, strayHeld, strictRefs, strictStray, landsElsewhere, namesNothing, awaitedAt, placed, };
+export { PrefVal, prefInnerPeg, prefText, strayIn, strayHeld, restTerms, lends, freshPeer, strictRefs, strictStray, landsElsewhere, namesNothing, awaitedAt, placed, };

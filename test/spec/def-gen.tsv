@@ -514,6 +514,91 @@ dr10	gens	"x": *{"a": 1, "b": maybe(.d)}	{"x":{"a":1}}
 dr11	gens	"x": *{"a": 1, "b": maybe(.a)}	{"x":{"a":1,"b":1}}
 dr12	gens	"x": *{"a": 1, "b": maybe(.d), "d": maybe(.e)}	{"x":{"a":1}}
 dr13	gens	*{"a": 1, "b": maybe(.d)}	{"a":1}
+# What a member beside a choice or a lone default writes, in rows ba0 on, and an
+# arm that reads its own paths in what it is met with, in rows ba12 on. What is
+# left of a default, an operation beside a kind, and an arm whose path is lost
+# write theirs in rows ba38 on, and the arm that is left, where another marks a
+# member the document holds, in rows ba59 on. Row ba79 is a path that waits for
+# the last of three choices.
+ba0	gens	"x": ((({"k": 1}) | ({"k": 2})) & ({"a": .k})) & ({"k": 2})	{"x":{"a":2,"k":2}}
+ba1	gens	"x": ((({"k": 1}) | ({"k": 2})) & ({"a": $.x.k})) & ({"k": 2})	{"x":{"a":2,"k":2}}
+ba2	gens	"x": ((({"k": 1}) | ({"k": 2})) & ({"a": {"b": ..k}})) & ({"k": 2})	{"x":{"a":{"b":2},"k":2}}
+ba3	gens	"x": ((({"k": 1}) | ({"k": 2})) & ({"a": (.k) + (1)})) & ({"k": 2})	{"x":{"a":3,"k":2}}
+ba4	gens	"x": ((({"k": 1}) | ({"k": 2})) & (*{"a": {"b": ..k}})) & ({"k": 2})	{"x":{"a":{"b":2},"k":2}}
+ba5	gens	"x": ((({"k": 1}) | ({"k": 2})) & (({"a": .k}) | (string))) & ({"k": 2})	{"x":{"a":2,"k":2}}
+ba6	gens	%c = ({"k": 1}) | ({"k": 2})\n"x": ((%c) & ({"a": .k})) & ({"k": 2})	{"x":{"a":2,"k":2}}
+ba7	gens	"x": ((*{"k": 1}) & ({"a": .k})) & ({"k": 2})	{"x":{"a":2,"k":2}}
+ba8	gens	"x": ((*{"k": 1}) & ({"a": {"b": ..k}})) & ({"k": 2})	{"x":{"a":{"b":2},"k":2}}
+ba9	gens	"x": {"p": (({"k": 1}) | ({"k": 2})) & ({"k": 2}), &: {"a": .k}}	{"x":{"p":{"a":2,"k":2}}}
+ba10	gens	"x": {"p": (*{"k": 1}) & ({"k": 2}), &: {"a": .k}}	{"x":{"p":{"a":2,"k":2}}}
+ba11	gens	"x": [(({"k": 1}) | ({"k": 2})) & ({"k": 2}), (({"k": 1}) | ({"k": 2})) & ({"k": 1}), &: {"a": .k}]	{"x":[{"a":2,"k":2},{"a":1,"k":1}]}
+ba12	gens	"x": (*{"b": .k} | ({"c": 1})) & ({"k": 2})	{"x":{"b":2,"k":2}}
+ba13	gens	"x": ({"k": 2}) & (*{"b": .k} | ({"c": 1}))	{"x":{"b":2,"k":2}}
+ba14	gens	"x": (*{"b": $.x.k} | ({"c": 1})) & ({"k": 2})	{"x":{"b":2,"k":2}}
+ba15	gens	"x": (*{"b": [..k]} | ({"c": 1})) & ({"k": 2})	{"x":{"b":[2],"k":2}}
+ba16	gens	"x": (*{"b": (.k) + (1)} | ({"c": 1})) & ({"k": 2})	{"x":{"b":3,"k":2}}
+ba17	gens	"x": (*{"b": close([..k])} | ({"c": 1})) & ({"k": 2})	{"x":{"b":[2],"k":2}}
+ba18	gens	"x": ((*{"b": .k} | ({"c": 1})) & ({"k": integer})) & ({"k": 2})	{"x":{"b":2,"k":2}}
+ba19	gens	"x": (*{"b": .k} | ({"c": 1})) & ({"k": *(3) | (integer)})	{"x":{"b":3,"k":3}}
+ba20	gens	"x": (*{"b": .k} | (map)) & ({"k": 2})	{"x":{"b":2,"k":2}}
+ba21	gens	"x": (*{"b": .k}) & ({"k": 2})	{"x":{"b":2,"k":2}}
+ba22	gens	"x": (*{"b": .k.w, "k": {}} | ({"c": 1})) & ({"k": {"w": 2}})	{"x":{"b":2,"k":{"w":2}}}
+ba23	gens	"x": (*{"b": .k.w, "k": {}}) & ({"k": {"w": 2}})	{"x":{"b":2,"k":{"w":2}}}
+ba24	gens	"x": (*{"b": .k.w, "k": {"w": integer}} | ({"c": 1})) & ({"k": {"w": 2}})	{"x":{"b":2,"k":{"w":2}}}
+ba25	gens	"x": (*{"b": .k} | ({"c": 1})) & ($.w.y), "w": {"y": match(($.z) + (1), 4, {"k": 2}, {})}, "z": 3	{"w":{"y":{"k":2}},"x":{"b":2,"k":2},"z":3}
+ba26	gens	"x": (*{"b": .gone}) & ($.w.y), "w": {"y": match(($.z) + (1), 4, {"gone": 1}, {})}, "z": 3	{"w":{"y":{"gone":1}},"x":{"b":1,"gone":1},"z":3}
+ba27	gens	"x": (((*{"b": .gone} | ({"c": 1})) & ({"c": 4})) | ("s")) & ({"gone": 1})	{"x":{"b":1,"c":4,"gone":1}}
+ba28	gens	"x": [(*{"b": .k} | ({"c": 1})) & ({"k": 2})]	{"x":[{"b":2,"k":2}]}
+ba29	gens	"x": {"p": {"k": 2}, &: *{"b": .k} | ({"c": 1})}	{"x":{"p":{"b":2,"k":2}}}
+ba30	gens	"x": ((*{"b": close([..k])} | ({"c": 1})) & (*{"k": 1} | ({"k": integer}))) & ({"k": 2})	{"x":{"b":[2],"k":2}}
+ba31	gens	"x": ((*{"b": .k} | ({"c": 1})) & (*{"k": 1} | ({"k": integer}))) & ({"k": 2})	{"x":{"b":2,"k":2}}
+ba32	gens	"x": *{"b": .k, "k": ($.z) + (1)}, "z": 3	{"x":{"b":4,"k":4},"z":3}
+ba33	gens	%c = *{"b": .k} | ({"c": 1})\n"x": (%c) & ({"k": 2})	{"x":{"b":2,"k":2}}
+ba34	gens	"x": (((*{"b": .k} | ({"c": 1})) & ({"k": integer})) | ("s")) & ({"k": 1})	{"x":{"b":1,"k":1}}
+ba35	gens	"x": ({"k": *(3) | (integer)}) & (*{"b": .k, "k": integer} | ({"c": 1}))	{"x":{"b":3,"k":3}}
+ba36	gens	"x": (({"k": *(3) | (integer)}) & (*{"b": .k, "k": integer} | ({"c": 1}))) & ({"k": 2})	{"x":{"b":2,"k":2}}
+ba37	gens	"x": ((*{"b": (.k) + (1)} | ({"c": 1})) & (*{"k": 2} | ({"k": integer}))) & ({"g": 1})	{"x":{"b":3,"g":1,"k":2}}
+ba38	gens	"x": ((*{"k": 1}) & ({"b": match($.x.k, 1, 3, 4)})) & ({"k": 2})	{"x":{"b":4,"k":2}}
+ba39	gens	"x": ((*{"k": 1}) & ({"b": match($.x.k, 1, 3, 4), "c": (.k) + (1)})) & ({"k": 2})	{"x":{"b":4,"c":3,"k":2}}
+ba40	gens	"x": ((*{"k": 1}) & ({"b": .k, "c": (.k) + (1)})) & ({"k": 2})	{"x":{"b":2,"c":3,"k":2}}
+ba41	gens	"x": ((*{"k": 1}) & ({"b": copy(.k)})) & ({"k": 2})	{"x":{"b":2,"k":2}}
+ba42	gens	"x": ((*{"k": 1}) & ({"b": each([1], {"v": $.x.k})})) & ({"k": 2})	{"x":{"b":[{"v":2}],"k":2}}
+ba43	gens	"x": ((*{"k": 1}) & ({"b": pack({"p": 1}, $.x.k)})) & ({"k": 2})	{"x":{"b":{"p":2},"k":2}}
+ba44	gens	"x": ((*{"k": 1}) & ({"b": {"n": (..k) + (1)}})) & ({"k": 2})	{"x":{"b":{"n":3},"k":2}}
+ba45	gens	"x": ((*{"k": 1}) & ({"b": *(match($.x.k, 1, 3, 4)) | (integer)})) & ({"k": 2})	{"x":{"b":4,"k":2}}
+ba46	gens	"x": (({"c": integer}) & ({"c": (.k) + (1), "k": integer})) & ({"k": 2})	{"x":{"c":3,"k":2}}
+ba47	gens	"x": (({"c": (integer) | (string)}) & ({"c": (.k) + (1), "k": integer})) & ({"k": 2})	{"x":{"c":3,"k":2}}
+ba48	gens	"x": (({"c": (integer) | ("n")}) & ({"c": (.k) + (1), "k": integer})) & ({"k": 2})	{"x":{"c":3,"k":2}}
+ba49	gens	"x": (({"c": min(1)}) & ({"c": (.k) + (1), "k": integer})) & ({"k": 2})	{"x":{"c":3,"k":2}}
+ba50	gens	"x": *{"k": 2, "a": *(.l.m) | (5)}	{"x":{"a":5,"k":2}}
+ba51	gens	"x": (*{"k": 2, "a": *(.l.m) | (5)}) & ({"a": 5})	{"x":{"a":5,"k":2}}
+ba52	gens	"x": (*{"k": 2, "a": *(.l.m) | (5)} | ({"c": 1})) & ({"a": 3})	{"x":{"a":3,"c":1}}
+ba53	gens	"x": (*{"k": 2, "a": *(.l.m) | (5)} | ({"c": 1})) & ({"a": 5})	{"x":{"a":5,"k":2}}
+ba54	gens	"x": (*{"k": 2} | ({"c": 1})) & ({"a": *(.l.m) | (5)})	{"x":{"a":5,"k":2}}
+ba55	gens	"x": (*{"k": 2} | ({"l": {"m": 7}})) & ({"a": *(.l.m) | (5)})	{"x":{"a":5,"k":2}}
+ba56	gens	"x": *(close({"k": 2, "a": *(.l.m) | (5)}))	{"x":{"a":5,"k":2}}
+ba57	gens	"x": *(open({"k": 2, "a": *(.l.m) | (5)}))	{"x":{"a":5,"k":2}}
+ba58	gens	"x": *(close({"k": 2, "a": *(.l.m) | (5)})) | ({"c": 1})	{"x":{"a":5,"k":2}}
+ba59	gens	"x": (({"t": "p", "h": hide(integer)}) | ({"t": "q", "h": integer})) & ({"t": "q", "h": 1})	{"x":{"h":1,"t":"q"}}
+ba60	gens	"x": ({"t": "q", "h": 1}) & (({"t": "p", "h": hide(integer)}) | ({"t": "q", "h": integer}))	{"x":{"h":1,"t":"q"}}
+ba61	gens	"x": (({"t": "p", "h": hide(integer)}) | ({"t": "q", "h": integer})) & ({"t": "p", "h": 1})	{"x":{"t":"p"}}
+ba62	gens	"x": (({"t": "q", "h": integer}) | ({"t": "p", "h": hide(integer)})) & ({"t": "q", "h": 1})	{"x":{"h":1,"t":"q"}}
+ba63	gens	"x": (({"t": "p", "h": type(integer)}) | ({"t": "q", "h": integer})) & ({"t": "q", "h": 1})	{"x":{"h":1,"t":"q"}}
+ba64	gens	"x": (({"t": "p", "h": hide(any)}) | ({"t": "q", "h": any})) & ({"t": "q", "h": 1})	{"x":{"h":1,"t":"q"}}
+ba65	gens	"x": (({"t": "p", "h": hide(min(0))}) | ({"t": "q", "h": min(0)})) & ({"t": "q", "h": 1})	{"x":{"h":1,"t":"q"}}
+ba66	gens	"x": (({"t": "p", "h": hide({"a": integer})}) | ({"t": "q", "h": {"a": integer}})) & ({"t": "q", "h": {"a": 1}})	{"x":{"h":{"a":1},"t":"q"}}
+ba67	gens	"x": (({"t": "p", "h": hide(close([integer]))}) | ({"t": "q", "h": close([integer])})) & ({"t": "q", "h": [1]})	{"x":{"h":[1],"t":"q"}}
+ba68	gens	"x": (({"t": "p", "h": {"a": hide(integer)}}) | ({"t": "q", "h": {"a": integer}})) & ({"t": "q", "h": {"a": 1}})	{"x":{"h":{"a":1},"t":"q"}}
+ba69	gens	"x": (({"t": "p", "h": hide(integer)}) | ({"t": "q", "h": integer})) & ($.d), "d": {"t": "q", "h": 1}	{"d":{"h":1,"t":"q"},"x":{"h":1,"t":"q"}}
+ba70	gens	%c = ({"t": "p", "h": hide(integer)}) | ({"t": "q", "h": integer})\n"x": (%c) & ({"t": "q", "h": 1})	{"x":{"h":1,"t":"q"}}
+ba71	gens	"x": {"k": {"t": "q", "h": 1}, &: ({"t": "p", "h": hide(integer)}) | ({"t": "q", "h": integer})}	{"x":{"k":{"h":1,"t":"q"}}}
+ba72	gens	"x": (({"t": "p", "h": hide(integer)}) | ({"t": "q", "h": integer})) & (*{"t": "q", "h": 1} | ({"t": "p", "h": 2}))	{"x":{"h":1,"t":"q"}}
+ba73	gens	"x": (**{"h": hide(1), "k": 1}) & (*{"h": 1, "k": 2})	{"x":{"h":1,"k":2}}
+ba74	gens	"v": (*((false) & (gen({"as": "string"}))) | (boolean)) & (true)	{"v":true}
+ba76	gens	"v": (((false) & (gen({"as": "string"}))) | (boolean)) & (true)	{"v":true}
+ba77	gens	"v": ((*(1)) & (gen({"as": "string"}))) & (2)	{"v":"2"}
+ba78	gens	"x": (({"t": "p", "h": (integer) & (gen({"as": "string"}))}) | ({"t": "q", "h": integer})) & ({"t": "q", "h": 1})	{"x":{"h":1,"t":"q"}}
+ba79	gens	"x": match(1, 1, ((({"b": .k, "k": integer}) | ("s")) & (({"c": 1}) | ("t"))) & (({"k": 1}) | ({"k": "a"})))	{"x":{"b":1,"c":1,"k":1}}
 # A filter keeps a child each of whose values its condition admits, whatever
 # ranks the meet stacks on a preferred arm (ruling 51, #963), in rows fr0 on.
 fr0	gens	"x": filter({"a": *(1) | (2), "b": (2) | *(1), "c": 1}, *(1) | (2))	{"x":{"a":1,"b":1,"c":1}}

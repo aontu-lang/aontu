@@ -293,8 +293,8 @@ The maintainer can overturn any of them:
 One call went the other way. #1075's `gen-boolean-default-overridden`
 row looked like a gap in the definition, but it is a leak in both
 engines. They write the annotation of a preferred arm the data overrides
-onto the arm that survives, so the definition stays and the row's
-expected value changes with the fix: #1097.
+onto the arm that survives, so the definition stays, and the row's
+expected value changed with the fix, #1097.
 
 ## What the maintainer ruled on 2026-12-01
 

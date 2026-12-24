@@ -33,6 +33,18 @@ abstract class FeatureVal extends Val {
   }
 
 
+  // Parts that differ in a mark differ, though no canon prints it.
+  protected samePart(mine: Val, theirs: Val): boolean {
+    return mine.mark.type === theirs.mark.type && mine.mark.hide === theirs.mark.hide && mine.same(theirs)
+  }
+
+
+  protected sameParts(peer: Val): boolean {
+    return this.peg.length === peer.peg.length &&
+      this.peg.every((part: Val, i: number) => this.samePart(part, peer.peg[i]))
+  }
+
+
   gen(ctx: AontuContext) {
     // Unresolved nil cannot be generated, so always an error.
 
