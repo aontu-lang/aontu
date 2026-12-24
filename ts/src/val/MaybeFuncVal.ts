@@ -80,10 +80,8 @@ class MaybeFuncVal extends FuncBaseVal {
       return this.place(new AbsentVal({}, ctx))
     }
 
-    // ONLY a missing referent: a conflict inside the argument, or a deeper path that names nothing, stays an error.
-    const at = args[0].path
-    const inside = at.length < out.path.length && at.every((p, i) => p === out.path[i])
-    if (out.isNil && 'reference' === (out as any).class && !inside) {
+    // ONLY a missing referent: a conflict inside the argument stays an error.
+    if (out.isNil && 'reference' === (out as any).class) {
       return this.place(new AbsentVal({}, ctx))
     }
 

@@ -2,8 +2,6 @@
 
 package aontu
 
-import "slices"
-
 // Twin of ts/src/val/MaybeFuncVal.ts and AbsentVal.ts.
 
 // Top with one difference: absence is GENERABLE, and generates
@@ -51,12 +49,9 @@ func forgive(ctx *Ctx, f *FuncVal, base []string, arg Val) Val {
 	sink := ctx.err
 	ctx.err = saved
 
-	inside := func(at []string) bool {
-		return len(base) < len(at) && slices.Equal(base, at[:len(base)])
-	}
 	n, failed := out.(*NilVal)
 	r, waits := out.(*RefVal)
-	if failed && "reference" == codeClass(n.why) && !inside(n.pathSegments()) ||
+	if failed && "reference" == codeClass(n.why) ||
 		waits && ctx.freeze && strayHeld(ctx, r.plainRefPath()) {
 		a := newAbsent()
 		a.path = cp(base)
