@@ -8,6 +8,31 @@ each change affects.
 
 ## Unreleased
 
+### A relative path whose steps spell its own place reads the key beside it
+
+#1283. Both engines. A relative path starts from the map around it, so
+the `.port` of `port: {port: 80, admin: .port + 1}` reads the `port`
+beside `admin`. Both engines compared the path's written steps with the
+place it's written at, counted from the root, and took a path that
+spelled the start of it for a schema that refers to itself. "Before" is
+`main` and 0.76.3 alike, but for the last row, which 0.76.3 read as it's
+read now:
+
+| Document | Before | Now |
+|---|---|---|
+| `port: {port: 80, admin: .port + 1}` | `mapval_no_gen` | `{"port": {"port": 80, "admin": 81}}` |
+| `d: {b: .d, d: 3}` | `recursion_unexpanded` | `{"d": {"b": 3, "d": 3}}` |
+| `l: [{a: .l, l: 3}]` | `recursion_unexpanded` | `{"l": [{"a": 3, "l": 3}]}` |
+| `d: {b: maybe(.d)}` | `recursion_unexpanded` | `{"d": {}}` |
+| `d: {b: .d}` | `recursion_unexpanded` | `no_path`, as under any other key |
+| `%c = {b: .d, d: 3}`, `d: %c` | `recursion_unexpanded` | `{"d": {"b": 3, "d": 3}}` |
+
+An imported file could fail this way under one key and not another. Only
+a path that climbs to a map around it, `d: {b: ..d}`, or a rooted one
+that names it, `d: {b: $.d}`, is a recursion, as before. The definition
+already read all of these so. Rows: `ns0` on in
+`test/spec/def-path.tsv` and in `test/spec/def-gen.tsv`.
+
 ### A cycle that needs two results of one `match` is no cycle
 
 #1256, decision 158. Both engines, and the definition. A `match` the

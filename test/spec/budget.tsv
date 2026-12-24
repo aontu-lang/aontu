@@ -28,6 +28,8 @@ path-cycle-self-sited-at-the-reference	err	a:$.a	<no-file>:1:3
 # each other through trials (#329).
 path-cycle-self-met-with-a-literal	errc	s: {x: 1 & .x}	path_cycle
 path-cycle-self-from-the-root	errc	s: {x: $.s.x}	path_cycle
+path-cycle-an-empty-step-at-the-top	errc	.""	path_cycle
+path-cycle-an-empty-step-from-the-top	errc	$.""	path_cycle
 path-cycle-mutual-through-trials	errc	a: nof(1, $.b)\nb: nof(1, $.a)	path_cycle
 # The rule reads a term as the definition does: a trial's count, a
 # cover's `if` and a seal hold the value where it stands, so a cycle
