@@ -220,3 +220,7 @@ maybe-absent-in-a-computed-map-as-a-default	gens	b: *maybe($.c.d) | 1\nc: match(
 template-default-where-a-place-is-absent	gens	x: {&: {k: *1 | 2}}\nx: {a: {k: maybe($.gone)}}	{"x":{"a":{"k":1}}}
 template-default-alone-where-a-place-is-absent	gens	x: {&: {k: *{n: 1}}}\nx: {a: {k: maybe($.gone)}}	{"x":{"a":{"k":{"n":1}}}}
 template-default-of-an-optional-where-a-place-is-absent	gens	x: {&: {k?: *1}}\nx: {a: {k: maybe($.gone)}}	{"x":{"a":{"k":1}}}
+
+# An absent child stays absent beside a template, for as many passes as its container takes.
+absent-beside-a-template-in-a-map	gens	x: {&: {k: 1}, a: maybe($.gone), b: {c: sum($.c)}}\nc: each($.d, _)\nd: each([1], _)	{"c":[1],"d":[1],"x":{"b":{"c":1,"k":1}}}
+absent-beside-a-template-in-a-list	gens	x: [&: number, maybe($.gone), maybe($.s)]\ns: sum($.c)\nc: each([1], _)	{"c":[1],"s":1,"x":[1]}

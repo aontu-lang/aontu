@@ -757,15 +757,19 @@ func defaulted(v Val) bool {
 	return false
 }
 
-// foldTried: a fold that waits drives a copy of its data, for what that refuses alone.
+// foldTried: a conflict in a fold's data is refused now, not once the call is due. The fold waits as it
+// was written, or keeps what was refused, or each pass would raise it again.
 func foldTried(ctx *Ctx, f *FuncVal, base []string) {
-	tried := *f
+	tried, raised := *f, len(ctx.err)
 	idx := make([]int, len(f.peg))
 	tried.peg = make([]Val, len(f.peg))
 	for i, a := range f.peg {
 		idx[i], tried.peg[i] = i, cloneAt(a, a.vpath(), true)
 	}
 	stagedDriveAt(ctx, &tried, base, idx, false)
+	if !ctx.trial && raised < len(ctx.err) {
+		f.peg, f.writtenArgs = tried.peg, tried.writtenArgs
+	}
 }
 
 // Where `seen`, a path's copy shows its hidden members, as a copy anywhere else does.

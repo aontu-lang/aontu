@@ -214,10 +214,12 @@ const metTopThisPass = (ctx, v) => undefined !== ctx.cc && v._tcc === ctx.cc && 
 // A call or a check refused over a kind, or over a default the data may replace, may stand where a copy reads.
 const readsKind = (read) => !read.some((a) => a.isNil) && !read.every(MatchFuncVal_1.given);
 exports.readsKind = readsKind;
+// A staged call drives its arguments in place.
+const writtenArgs = (t) => true === t.staged ? t.written : undefined;
 // In what only a copy reads, what a kind refused waits as written, and each copy reads its own.
 function leftToCopies(ctx, out, a, b, errs) {
     const aside = (v) => true === v?.mark?.type || true === v?.mark?.hide;
-    const reads = (v) => (0, RefVal_1.holdsReread)(v, true) || (!v.done && (0, ConjunctVal_1.holdsRef)(v));
+    const reads = (v) => (0, RefVal_1.holdsReread)(v, true) || (!v.done && (writtenArgs(v) ?? [v]).some((w) => (0, ConjunctVal_1.holdsRef)(w)));
     const terms = [...rereadTerms(a), ...rereadTerms(b)];
     const lost = terms.some((t) => true === t.lostArm);
     if (true === ctx._trialMode || ctx.judged || !(ctx.aside || aside(a) || aside(b)) ||
@@ -229,10 +231,7 @@ function leftToCopies(ctx, out, a, b, errs) {
     const path = a.path;
     const written = terms.map((t) => {
         const c = t.clone(ctx, { path, dup: true });
-        // A staged call drives its arguments in place.
-        if (true === t.staged && undefined !== t.written) {
-            c.peg = t.written.map((w) => w.clone(ctx, { dup: true }));
-        }
+        c.peg = writtenArgs(t)?.map((w) => w.clone(ctx, { dup: true })) ?? c.peg;
         return c;
     });
     const held = 1 === written.length ? written[0] : new ConjunctVal_1.ConjunctVal({ peg: written }, ctx);

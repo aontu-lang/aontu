@@ -371,6 +371,22 @@ describe('coverage-ctx-explain', () => {
     Assert.ok(0 < formatExplain(ctx.explain).length)
   })
 
+  test('a-trace-changes-no-answer', () => {
+    const { Aontu } = require('../dist/aontu')
+    for (const src of [
+      'x: {&: {k: 1}, a: maybe($.gone), b: {c: sum($.c)}}\nc: each([1], _)',
+      'x: [&: number, maybe($.gone), maybe($.s)]\ns: sum([1])',
+      'a: upper($.b)\nb: "q"',
+      'p: *$.q | integer\nq: 1',
+    ]) {
+      const a0 = new Aontu()
+      const ctx = a0.ctx()
+      ctx.explain = []
+      Assert.equal(a0.unify(src, undefined, ctx).canon, new Aontu().unify(src).canon)
+      Assert.ok(0 < ctx.explain.length)
+    }
+  })
+
   test('ctx-find-and-path-caches', () => {
     const root = new MapVal({
       peg: { a: new ListVal({ peg: [new IntegerVal({ peg: 1 })] }) },

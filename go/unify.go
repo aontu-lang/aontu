@@ -53,7 +53,7 @@ func unite(ctx *Ctx, a, b Val) Val {
 // leftToCopies: in what only a copy reads, what a kind refused waits as written, and each copy reads its own.
 func leftToCopies(ctx *Ctx, out, a, b Val, errs int) Val {
 	aside := func(v Val) bool { return nil != v && (v.markedType() || v.markedHide()) }
-	reads := func(v Val) bool { return holdsReread(v, rereadMade) || (DONE != v.Dc() && holdsRef(v)) }
+	reads := func(v Val) bool { return holdsReread(v, rereadMade) || (DONE != v.Dc() && holdsRef(undriven(v))) }
 	terms := append(append([]Val{}, rereadTerms(a)...), rereadTerms(b)...)
 	lost := slices.ContainsFunc(terms, func(t Val) bool { d, isChoice := t.(*DisjunctVal); return isChoice && d.lostArm })
 	stands := func(e *NilVal) bool { return !lost && !e.overKind }
@@ -64,14 +64,7 @@ func leftToCopies(ctx *Ctx, out, a, b Val, errs int) Val {
 	}
 	ctx.err = ctx.err[:errs]
 	for i, t := range terms {
-		f, isCall := t.(*FuncVal)
-		// A staged call drives its arguments in place.
-		if isCall && nil != f.writtenArgs {
-			w := *f
-			w.peg, w.writtenArgs = f.writtenArgs, nil
-			t = &w
-		}
-		terms[i] = cloneAt(t, a.vpath(), true)
+		terms[i] = cloneAt(undriven(t), a.vpath(), true)
 	}
 	if 1 == len(terms) {
 		return terms[0]
@@ -80,6 +73,17 @@ func leftToCopies(ctx *Ctx, out, a, b Val, errs int) Val {
 	held.path = cp(a.vpath())
 	held.site.sp, held.site.spu, held.site.url = a.pos(), a.posu(), a.srcurl()
 	return held
+}
+
+// A staged call drives its arguments in place.
+func undriven(v Val) Val {
+	f, isCall := v.(*FuncVal)
+	if !isCall || nil == f.writtenArgs {
+		return v
+	}
+	w := *f
+	w.peg, w.writtenArgs = f.writtenArgs, nil
+	return &w
 }
 
 func isPlain(t Val) bool { return nil == t || (isTop(t) && nil == t.rereads()) }

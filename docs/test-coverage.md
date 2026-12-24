@@ -149,11 +149,11 @@ that a fresh count would change.
 
 <!-- coverage-counts:begin shared -->
 
-The suite holds **67,724 cases across 170 files**:
+The suite holds **67,743 cases across 170 files**:
 
 | File | Cases | File | Cases |
 |------|------:|------|------:|
-| `def-fragment.tsv` | 15,216 | `agg.tsv` | 89 |
+| `def-fragment.tsv` | 15,216 | `abnf.tsv` | 90 |
 | `def-path.tsv` | 14,862 | `constraint-nof.tsv` | 86 |
 | `def-call.tsv` | 5,964 | `gen-join.tsv` | 80 |
 | `def-bounds.tsv` | 4,563 | `gen-key.tsv` | 79 |
@@ -173,8 +173,8 @@ The suite holds **67,724 cases across 170 files**:
 | `alias.tsv` | 397 | `index.tsv` | 61 |
 | `number-tower.tsv` | 395 | `list.tsv` | 60 |
 | `pref.tsv` | 378 | `rest.tsv` | 60 |
-| `edge.tsv` | 347 | `gen-each.tsv` | 59 |
-| `ref.tsv` | 341 | `number-cross-product.tsv` | 59 |
+| `ref.tsv` | 353 | `gen-each.tsv` | 59 |
+| `edge.tsv` | 347 | `number-cross-product.tsv` | 59 |
 | `fmt.tsv` | 274 | `graph.tsv` | 58 |
 | `format.tsv` | 267 | `mod.tsv` | 58 |
 | `func.tsv` | 260 | `upgrade.tsv` | 58 |
@@ -197,14 +197,14 @@ The suite holds **67,724 cases across 170 files**:
 | `file.tsv` | 151 | `aontu-system.tsv` | 37 |
 | `ipv6.tsv` | 150 | `map.tsv` | 35 |
 | `email.tsv` | 149 | `super.tsv` | 35 |
-| `gen-emit.tsv` | 146 | `template.tsv` | 34 |
-| `maybe.tsv` | 146 | `var.tsv` | 33 |
+| `maybe.tsv` | 148 | `template.tsv` | 34 |
+| `gen-emit.tsv` | 146 | `var.tsv` | 33 |
 | `ipv4.tsv` | 142 | `reach.tsv` | 31 |
 | `uuid.tsv` | 142 | `root-addresses.tsv` | 31 |
 | `budget.tsv` | 141 | `def-gaps.tsv` | 28 |
 | `datetime.tsv` | 138 | `diff.tsv` | 28 |
 | `semver.tsv` | 138 | `site.tsv` | 28 |
-| `gen-match.tsv` | 135 | `close.tsv` | 23 |
+| `gen-match.tsv` | 136 | `close.tsv` | 23 |
 | `time.tsv` | 135 | `engine-parity.tsv` | 23 |
 | `at.tsv` | 132 | `ident.tsv` | 23 |
 | `cmp.tsv` | 131 | `constraint-alias.tsv` | 21 |
@@ -220,11 +220,11 @@ The suite holds **67,724 cases across 170 files**:
 | `constraint-length.tsv` | 108 | `gen-spread.tsv` | 9 |
 | `hcanon.tsv` | 108 | `agentsmd.tsv` | 8 |
 | `encode.tsv` | 105 | `container-path.tsv` | 7 |
-| `elision.tsv` | 103 | `comment.tsv` | 6 |
-| `gen-filter.tsv` | 103 | `aontu-scheme.tsv` | 4 |
+| `gen-filter.tsv` | 105 | `comment.tsv` | 6 |
+| `elision.tsv` | 103 | `aontu-scheme.tsv` | 4 |
 | `defaults-order.tsv` | 100 | `include-trust.tsv` | 4 |
 | `rel.tsv` | 92 | `divergent.tsv` | 0 |
-| `abnf.tsv` | 90 | `signature.tsv` | 0 |
+| `agg.tsv` | 91 | `signature.tsv` | 0 |
 
 plus the `spread*.tsv` family: **26 files, 235 cases**, one spread topic per file.
 

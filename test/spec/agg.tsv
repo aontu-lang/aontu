@@ -205,3 +205,7 @@ join-template-over-a-maybe	gens	x: join([&: string, maybe($.d), "b"], "-")\nd: "
 greatest-template-over-a-maybe	gens	x: greatest({&: integer, a: maybe($.d), b: maybe($.e)})\nd: 1\ne: 2	{"d":1,"e":2,"x":2}
 at-template-over-a-maybe	gens	x: at({&: number, a: maybe($.d)}, a)\nd: 1	{"d":1,"x":1}
 sum-template-over-a-maybe-refuses	errc	x: sum({&: min(5), a: maybe($.d)})\nd: 1	constraint
+
+# A conflict in a fold's data is named before what else fails for it.
+fold-conflict-in-its-data	errc	z: [3, join([&: "b", "a"], "-")]\nx: $.z.a | sort($.z.a)	scalar_value
+fold-conflict-in-its-data-beside-another	errc	x: at($.z, a)\nz: {a: sum([1 & 2]), b: sum("a")}	scalar_value

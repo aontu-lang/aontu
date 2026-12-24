@@ -255,10 +255,15 @@ const metTopThisPass = (ctx: AontuContext, v: any): boolean =>
 const readsKind = (read: Val[]): boolean => !read.some((a: any) => a.isNil) && !read.every(given)
 
 
+// A staged call drives its arguments in place.
+const writtenArgs = (t: any): Val[] | undefined => true === t.staged ? t.written : undefined
+
+
 // In what only a copy reads, what a kind refused waits as written, and each copy reads its own.
 function leftToCopies(ctx: AontuContext, out: any, a: any, b: any, errs: number): any {
   const aside = (v: any): boolean => true === v?.mark?.type || true === v?.mark?.hide
-  const reads = (v: any): boolean => holdsReread(v, true) || (!v.done && holdsRef(v))
+  const reads = (v: any): boolean =>
+    holdsReread(v, true) || (!v.done && (writtenArgs(v) ?? [v]).some((w: any) => holdsRef(w)))
   const terms: any[] = [...rereadTerms(a), ...rereadTerms(b)]
   const lost = terms.some((t) => true === t.lostArm)
   if (true === ctx._trialMode || ctx.judged || !(ctx.aside || aside(a) || aside(b)) ||
@@ -270,10 +275,7 @@ function leftToCopies(ctx: AontuContext, out: any, a: any, b: any, errs: number)
   const path = a.path
   const written = terms.map((t: any) => {
     const c: any = t.clone(ctx, { path, dup: true })
-    // A staged call drives its arguments in place.
-    if (true === t.staged && undefined !== t.written) {
-      c.peg = t.written.map((w: Val) => w.clone(ctx, { dup: true }))
-    }
+    c.peg = writtenArgs(t)?.map((w: Val) => w.clone(ctx, { dup: true })) ?? c.peg
     return c
   })
   const held: any = 1 === written.length ? written[0] : new ConjunctVal({ peg: written }, ctx)

@@ -120,7 +120,7 @@ file operand read by its extension is done; the pins, the output flag,
 5. **Whether to file the findings below that no ruling covers**: 1 to
    21, 33 to 36, 46 to 48, 91, 96 to 100, 102, 103, 105 to 111, 113 to
    125, 127 to 129, 131 to 141, 147, 148, 166 to 170, 173 to 187 and
-   195 to 204. Each of the others says whether it is ruled or fixed.
+   195 to 205. Each of the others says whether it is ruled or fixed.
    And the questions in the last section, each settled conservatively in
    the building and each the maintainer's to change.
 6. **The questions put on 2026-12-23**, the last section's first part:
@@ -998,7 +998,7 @@ is fixed unless it says so.
     path**, `{&: $.T.D}` over `{}`, with `no_path`; 0.76.0 did not.
     Fixed in PR 23.
 
-Findings 152 to 204 were found bringing #1184 and the definition's
+Findings 152 to 205 were found bringing #1184 and the definition's
 answers into PR 23: some 40,000 random documents went through both
 engines and 0.76.3, and the ones they part on, with every shape that
 #1184 touches, went through the definition. "The definition" below is
@@ -1239,6 +1239,11 @@ meet.
     waiting `type()` or `close()` as one leaf, and `aontu jsonschema`
     writes `{}` with a `lossy` note for a whole `close({...})` that
     waits, in 0.76.3 too.
+205. **A generator in a body that only a copy reads, over a path from the
+    root to a default the data may replace**: `y: hide(each($.z, _))`
+    with `z: *1 | list` is `each_data`, as in 0.76.3, and so for `pack`
+    and `filter`. The definition leaves it out, as both engines do for
+    every other call there, and for `each(.z, _)` beside `z`.
 
 ## The language server, for what follows
 

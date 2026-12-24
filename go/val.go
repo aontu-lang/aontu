@@ -848,11 +848,4 @@ type AontuError struct {
 func (e *AontuError) Error() string { return e.Msg }
 
 // An error's frame shows a call's arguments as written, not as driven.
-func framed(v Val) string {
-	if f, ok := v.(*FuncVal); ok && nil != f.writtenArgs {
-		c := *f
-		c.peg = f.writtenArgs
-		return c.Canon()
-	}
-	return v.Canon()
-}
+func framed(v Val) string { return undriven(v).Canon() }

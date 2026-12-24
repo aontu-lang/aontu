@@ -167,3 +167,7 @@ filter-condition-in-a-type-kind	gens	T: type({a: filter([1, 5, 6], ..n), n: inte
 filter-condition-in-a-type-map	gens	T: type({a: filter({p: 1, q: 5}, ..k), k: *5 | integer})\nx: $.T & {k: 1}	{"x":{"a":{"p":1},"k":1}}
 filter-condition-in-a-type-made	gens	T: type({a: each(filter([1, 5], ..n), _), n: *5 | integer})\nx: $.T & {n: 1}	{"x":{"a":[1],"n":1}}
 filter-condition-beside-a-path	gens	x: {a: filter([1, 5, 6], ..n)} & $.y\ny: {n: 1}	{"x":{"a":[1],"n":1},"y":{"n":1}}
+
+# A template that is a path to a type or a hidden value still waiting waits with it.
+filter-over-a-template-that-is-a-type	errc	x: filter({&: $.y, c: open(integer), b?: {c: 3, b: true, a: 3}, a: {b: 3, a: true}}, 3)\ny: type((1 | "b"))	empty
+filter-over-a-template-that-is-hidden	errc	x: filter({&: $.z, c: $.y}, (copy(1) & hide("b")))\ny: boolean\nz: hide((*"a" | "a"))	empty

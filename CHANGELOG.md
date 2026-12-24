@@ -103,10 +103,11 @@ default over an operation whose operand the data has still to give was
 `no_gen`, as a default over a call that waits is, and the verdict is
 `incomplete`.
 
-In Go, on `main` alone, a default over a call whose data holds a conflict
-stood until the call was due, so `y: *sum([1 & 2]) | (*1 | true)` was
-`disjunct_no_gen`. It goes at once, as in TypeScript and 0.76.3, and `y`
-is 1.
+On `main`, Go read the data of `sum()` and its kin only once the call was
+due. A default over a conflict stood until then, so
+`y: *sum([1 & 2]) | (*1 | true)` was `disjunct_no_gen`, and of two errors
+in a document the engines could name a different one first. Go now reads
+the data at once, as TypeScript does, and `y` is 1.
 
 **The canon and the hash of a document whose template holds such a
 default change.** The template prints its default as written,
@@ -120,8 +121,9 @@ Rows: `dr0` on in `test/spec/def-path.tsv` and in
 `pref-over-*`, `arm-over-*`, `pref-waiting-*` and `pref-absent-*` of
 `test/spec/pref.tsv`, `key-in-a-default*` of `test/spec/gen-key.tsv`,
 `spread-pref-a-*`, `spread-pref-an-*` and `spread-pref-reads-*` of
-`test/spec/spread-pref.tsv`, and `vet-default-over-*` and
-`vet-copied-default-*` of `test/spec/vet.tsv`.
+`test/spec/spread-pref.tsv`, `fold-conflict-*` of `test/spec/agg.tsv`,
+and `vet-default-over-*` and `vet-copied-default-*` of
+`test/spec/vet.tsv`.
 
 ### A template that is a call is made for a member written as a kind
 
@@ -306,7 +308,7 @@ which checks each member.
 
 Rows: `*-check-over-*`, `*-hash-form*`, `copy-arm-*`, `ring-of-*` and
 `waiting-check-canon-*` of `test/spec/constraint-cross.tsv`,
-`*-call-over-*`, `*-each-over-*` and `*-join-over-*` of
+`*-call-over-*`, `*-each-over-*`, `*-fold-over-*` and `*-join-over-*` of
 `test/spec/ref.tsv`, and `vet-*-check-*` of `test/spec/vet.tsv`.
 
 ### A path waits for what a template gives the member it names

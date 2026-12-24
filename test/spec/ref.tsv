@@ -515,3 +515,19 @@ name-join-over-any-of-a-choice	errc	%T = {a: any, b: 5 & (.a | 7)}\nx: %T & {a: 
 type-join-over-any	gens	t: type({a: any, b: string & .a})\nx: $.t & {a: "q"}	{"x":{"a":"q","b":"q"}}
 type-join-over-any-refused	errc	t: type({a: any, b: .a & 5})\nx: $.t & {a: 6}	scalar_value
 template-join-over-any	gens	x: {&: {a: any, b: string & .a}, p: {a: "q"}}	{"x":{"p":{"a":"q","b":"q"}}}
+
+# What a template may give is looked for in a list's template, in both terms of a meet, and past no kind that holds nothing.
+path-at-an-element-of-a-templates-list	gens	y: $.x.p.0\nx: {&: [&: {n: 1}], p: [{}]}	{"x":{"p":[{"n":1}]},"y":{"n":1}}
+path-past-an-element-of-a-templates-list	gens	y: $.x.p.0.n\nx: {&: [&: {n: 1}], p: [{}]}	{"x":{"p":[{"n":1}]},"y":1}
+path-at-a-template-of-two-terms	gens	y: $.x.p.n\nx: {&: {n: 1} & {m: 2}, p: {}}	{"x":{"p":{"m":2,"n":1}},"y":1}
+path-to-a-member-of-a-template-of-two-terms	gens	y: $.x.p\nx: {&: {n: 1} & {m: 2}, p: {}}	{"x":{"p":{"m":2,"n":1}},"y":{"m":2,"n":1}}
+path-past-a-templates-kind	errc	y: $.x.p.a.b\nx: {&: {a: string}, p: {}}	no_path
+
+# A fold over a path from the root waits in what only a copy reads, as a call over a sibling does.
+hide-fold-over-a-default	gens	y: hide(sum($.z))\nz: [*1 | integer]	{"z":[1]}
+hide-fold-over-a-default-of-another-kind	gens	y: hide(sort($.z))\nz: *1 | list	{"z":1}
+type-fold-over-a-default	gens	y: type(join($.z, "-"))\nz: *1 | list	{"z":1}
+name-fold-over-a-default	gens	%T = {y: sum($.z)}\nz: *1 | list	{"z":1}
+hide-at-over-a-default	gens	y: hide(at($.z, c))\nz: *2 | "a"	{"z":2}
+hide-fold-over-a-default-read-by-a-path	gens	z: *1 | list\nx: hide(sum($.z))\ny: $.x\nz: [1, 2]	{"y":3,"z":[1,2]}
+hide-fold-over-a-value-refused	errc	y: hide(sum($.z))\nz: 1	aggregate_data
