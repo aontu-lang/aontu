@@ -2816,6 +2816,71 @@ ra164	verdict	"v": integer, "q": {"v": integer, "a": match(pack({"m": 1}, ..v), 
 ra165	verdict	"v": integer, "q": {"v": integer, "a": match(apply(1, .v), 2, $.q.b, 1), "b": match(apply(1, $.q.v), 2, 1, $.q.a)}	{"v": 1, "q": {"v": 2}}	{"verdict":"valid"}
 ra166	verdict	"v": integer, "q": {"v": integer, "a": match(apply(1, .v), 2, $.q.b, 1), "b": match(apply(1, $.q.v), 2, 1, $.q.a)}	{"v": 1, "q": {"v": 2}}	{"verdict":"incomplete","opts":{"noFill":true}}
 ra167	verdict	"v": integer, "q": {"v": integer, "a": match(apply(1, .v), 2, $.q.b, 1), "b": match(apply(1, $.q.v), 2, 1, $.q.a)}	{"v": 1, "q": {"v": 2}}	{"verdict":"valid","opts":{"partial":true}}
+# A relative path whose steps spell the start of its own place reads the key
+# beside it all the same, in rows ns0 on: under a key its first step repeats,
+# further down, in a list, in what a call or a spread makes, under a call, a
+# check or a sum, and in a copy. A path that climbs to the map it's in, and a
+# rooted one that names it, still read themselves.
+ns0	verdict	"d": {"b": .d, "d": 3}	{}	{"verdict":"valid"}
+ns1	verdict	"d": {"b": .d, "d": 3}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ns2	verdict	"d": {"b": .d, "d": 3}	{}	{"verdict":"valid","opts":{"partial":true}}
+ns3	verdict	"d": {"b": .d}	{}	{"verdict":"error"}
+ns4	verdict	"d": {"b": .d}	{}	{"verdict":"error","opts":{"noFill":true}}
+ns5	verdict	"d": {"b": .d}	{}	{"verdict":"error","opts":{"partial":true}}
+ns6	verdict	"d": {"b": .d}	{"d": {"d": 4}}	{"verdict":"error"}
+ns7	verdict	"d": {"b": .d}	{"d": {"d": 4}}	{"verdict":"error","opts":{"noFill":true}}
+ns8	verdict	"d": {"b": .d}	{"d": {"d": 4}}	{"verdict":"error","opts":{"partial":true}}
+ns9	verdict	"d": {"b": .d, "d": integer}	{"d": {"d": 4}}	{"verdict":"valid"}
+ns10	verdict	"d": {"b": .d, "d": integer}	{"d": {"d": 4}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ns11	verdict	"d": {"b": .d, "d": integer}	{"d": {"d": 4}}	{"verdict":"valid","opts":{"partial":true}}
+ns12	verdict	"d": {"b": .d, "d": integer}	{}	{"verdict":"incomplete"}
+ns13	verdict	"d": {"b": .d, "d": integer}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ns14	verdict	"d": {"b": .d, "d": integer}	{}	{"verdict":"valid","opts":{"partial":true}}
+ns15	verdict	"port": {"port": integer, "admin": (.port) + (1)}	{"port": {"port": 80}}	{"verdict":"valid"}
+ns16	verdict	"port": {"port": integer, "admin": (.port) + (1)}	{"port": {"port": 80}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ns17	verdict	"port": {"port": integer, "admin": (.port) + (1)}	{"port": {"port": 80}}	{"verdict":"valid","opts":{"partial":true}}
+ns18	verdict	"port": {"port": integer, "admin": (.port) + (1)}	{"port": {"port": 80, "admin": 80}}	{"verdict":"invalid"}
+ns19	verdict	"port": {"port": integer, "admin": (.port) + (1)}	{"port": {"port": 80, "admin": 80}}	{"verdict":"invalid","opts":{"noFill":true}}
+ns20	verdict	"port": {"port": integer, "admin": (.port) + (1)}	{"port": {"port": 80, "admin": 80}}	{"verdict":"invalid","opts":{"partial":true}}
+ns21	verdict	"x": {"y": {"a": .x.y, "x": {"y": 3}}}	{}	{"verdict":"valid"}
+ns22	verdict	"x": {"y": {"a": .x.y, "x": {"y": 3}}}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ns23	verdict	"x": {"y": {"a": .x.y, "x": {"y": 3}}}	{}	{"verdict":"valid","opts":{"partial":true}}
+ns24	verdict	"l": [{"a": .l, "l": 3}]	{}	{"verdict":"valid"}
+ns25	verdict	"l": [{"a": .l, "l": 3}]	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ns26	verdict	"l": [{"a": .l, "l": 3}]	{}	{"verdict":"valid","opts":{"partial":true}}
+ns27	verdict	"d": each([1], {"b": .d, "d": 3})	{}	{"verdict":"valid"}
+ns28	verdict	"d": each([1], {"b": .d, "d": 3})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ns29	verdict	"d": each([1], {"b": .d, "d": 3})	{}	{"verdict":"valid","opts":{"partial":true}}
+ns30	verdict	"d": pack(["p"], {"b": .d, "d": 3})	{}	{"verdict":"valid"}
+ns31	verdict	"d": pack(["p"], {"b": .d, "d": 3})	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ns32	verdict	"d": pack(["p"], {"b": .d, "d": 3})	{}	{"verdict":"valid","opts":{"partial":true}}
+ns33	verdict	"d": {"x": {"d": 3}, &: {"b": .d}}	{}	{"verdict":"valid"}
+ns34	verdict	"d": {"x": {"d": 3}, &: {"b": .d}}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ns35	verdict	"d": {"x": {"d": 3}, &: {"b": .d}}	{}	{"verdict":"valid","opts":{"partial":true}}
+ns36	verdict	"d": {"b": maybe(.d)}	{}	{"verdict":"valid"}
+ns37	verdict	"d": {"b": maybe(.d)}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ns38	verdict	"d": {"b": maybe(.d)}	{}	{"verdict":"valid","opts":{"partial":true}}
+ns39	verdict	"d": {"b": min(.d), "d": 3}	{"d": {"b": 4}}	{"verdict":"valid"}
+ns40	verdict	"d": {"b": min(.d), "d": 3}	{"d": {"b": 4}}	{"verdict":"incomplete","opts":{"noFill":true}}
+ns41	verdict	"d": {"b": min(.d), "d": 3}	{"d": {"b": 4}}	{"verdict":"valid","opts":{"partial":true}}
+ns42	verdict	"d": {"b": min(.d), "d": 3}	{"d": {"b": 2}}	{"verdict":"invalid"}
+ns43	verdict	"d": {"b": min(.d), "d": 3}	{"d": {"b": 2}}	{"verdict":"invalid","opts":{"noFill":true}}
+ns44	verdict	"d": {"b": min(.d), "d": 3}	{"d": {"b": 2}}	{"verdict":"invalid","opts":{"partial":true}}
+ns45	verdict	%c = {"b": .d, "d": 3}\n"d": %c	{}	{"verdict":"valid"}
+ns46	verdict	%c = {"b": .d, "d": 3}\n"d": %c	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ns47	verdict	%c = {"b": .d, "d": 3}\n"d": %c	{}	{"verdict":"valid","opts":{"partial":true}}
+ns48	verdict	"t": {"b": .d, "d": 3}, "d": $.t	{}	{"verdict":"valid"}
+ns49	verdict	"t": {"b": .d, "d": 3}, "d": $.t	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ns50	verdict	"t": {"b": .d, "d": 3}, "d": $.t	{}	{"verdict":"valid","opts":{"partial":true}}
+ns51	verdict	"d": {"d": .d}	{}	{"verdict":"error"}
+ns52	verdict	"d": {"d": .d}	{}	{"verdict":"error","opts":{"noFill":true}}
+ns53	verdict	"d": {"d": .d}	{}	{"verdict":"error","opts":{"partial":true}}
+ns54	verdict	"d": {"b": ..d}	{}	{"verdict":"incomplete"}
+ns55	verdict	"d": {"b": ..d}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ns56	verdict	"d": {"b": ..d}	{}	{"verdict":"valid","opts":{"partial":true}}
+ns57	verdict	"d": {"b": $.d}	{}	{"verdict":"incomplete"}
+ns58	verdict	"d": {"b": $.d}	{}	{"verdict":"incomplete","opts":{"noFill":true}}
+ns59	verdict	"d": {"b": $.d}	{}	{"verdict":"valid","opts":{"partial":true}}
 dp0	verdict	"v": sum($.x), "x": [_, 1]	{"v": 3, "x": [2, 1]}	{"verdict":"error"}
 dp1	verdict	"v": sum($.x), "x": [_, 1]	{"v": 3, "x": [2, 1]}	{"verdict":"error","opts":{"noFill":true}}
 dp2	verdict	"v": sum($.x), "x": [_, 1]	{"v": 3, "x": [2, 1]}	{"verdict":"error","opts":{"partial":true}}
