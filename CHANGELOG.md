@@ -56,44 +56,84 @@ and `filter-member-*` of `test/spec/gen-filter.tsv`, `marked-meet-*` and
 kin of `test/spec/spread-pref.tsv`, and rows of the five checks in their
 own files.
 
-### A default over a call is what the call makes
+### A default reads its value where it stands
 
-#1184, in both engines, which now answer these as the definition does. A
-default over a call that waits for the settled document, such as `each`,
-`pack`, `filter`, `match`, `join` or an aggregate, was never read, so the
-place was `incomplete` under `aontu vet` whatever the data gave, and
-evaluation failed. So did a default beside a `maybe()` that is absent.
+#1184, #1138, #981 and #465. Both engines. `*v` is a default of what `v`
+gives, so a default over a call is one of what the call makes, one over
+a path is one of the value there, and one in a spread's template reads
+the instance it lands in. Both engines froze a default in the pass that
+makes the calls, before those calls had given anything, and read a
+template's default once, in the template. A default now freezes only
+when nothing is left to make. "Before" is `main` and 0.76.3 alike:
 
 | Document | Before | Now |
 |---|---|---|
-| `x: *sum([1, 2]) \| number` | `no_gen` | `{"x":3}` |
-| `a: *each([1], {x: 1}) \| list` | `no_gen` | `{"a":[{"x":1}]}` |
-| `y: sum([1, 2])`, `x: *$.y \| "b"` | `no_gen` | `{"x":3,"y":3}` |
-| `x: {&: {n: *sum([..a, 1]) \| number}, p: {a: 1}}` | `mapval_spread_required` | `{"x":{"p":{"a":1,"n":2}}}` |
-| `c: 5`, `b: *maybe($.c) \| 2` | `no_gen` | `{"b":5,"c":5}` |
-| `b: *maybe($.gone) \| *1` | `conjunct` | `{"b":1}` |
-| `x: {&: {k: *1 \| 2}}`, `x: {a: {k: maybe($.gone)}}` | `empty` | `{"x":{"a":{"k":1}}}` |
-| `x: *sum([1]) \| number`, `x: *1 \| number` | `conjunct` | `{"x":1}` |
-| `x: *maybe($.gone) \| string`, `x: *"a" \| string` | `conjunct` | `{"x":"a"}` |
+| `a: *each([1], {x: 1}) \| list` | `no_gen` | `{"a": [{"x": 1}]}` |
+| `a: *$.m.0 \| integer`, `m: each([1], _)` | `ref` | `{"a": 1, "m": [1]}` |
+| `d: each([1], {w: 5, x: *.w})` | `ref` | `{"d": [{"w": 5, "x": 5}]}` |
+| `m: {&: {k: integer, q: *.k \| 1}, p: {k: 2}}` | `q: 1` | `q: 2` |
+| `m: {&: {k: integer, q: *.k}, p: {k: 2}}` | `no_path` | `q: 2` |
+| `m: {&: {k: integer, q: *.k \| integer}, p: {k: 2}}` | `mapval_spread_required` | `q: 2` |
+| `x: *{a: 1, b: maybe(.d)}` | `mapval_no_gen` | `{"x": {"a": 1}}` |
+| `x: *sum([1, 2]) \| number` | `no_gen` | `{"x": 3}` |
+| `b: *maybe($.gone) \| *1` | `conjunct` | `{"b": 1}` |
+| `x: {&: {k: *1 \| 2}}`, `x: {a: {k: maybe($.gone)}}` | `empty` | `{"x": {"a": {"k": 1}}}` |
+| `a: b: *key(0) \| "x"` | `{"a": {}}` | `{"a": {"b": "b"}}` |
+| `m: {&: {a: integer, b: *copy(.a) \| integer}, p: {a: 1}, q: {a: 2}}` | `m.q.b` is 1 | `m.q.b` is 2 |
+| `m: {&: {a: integer, b: *min(.a) \| string}, p: {a: 1, b: 2}}` | `no_scalar_unify` | `{"m": {"p": {"a": 1, "b": 2}}}` |
+
+The fourth row is a **breaking** change: a template's default that names
+a key of its instance wrote the arm beside it, with no error. The same
+default in a name's body already read the instance on `main`. `key()`
+under a default was never resolved: Go refused it, and TypeScript left
+the field out of the output with no error.
 
 Such a default meets another choice once its call is made. Until then the
 two are held, and a choice repeated is held once: each meet had
 multiplied the arms, so three templates with a default over a call, read
 through a path, never ended.
 
-A template that is itself such a call was never made for a member
-written as a kind, with or without a default:
+`vet` answers alike: a default over a call was `incomplete` or `invalid`
+for data the default allows. `vet` in TypeScript also answered `internal`
+on `main` for a document that is one default still waiting for a path,
+such as `*$.x`, and now answers `incomplete` as Go and 0.76.3 do. A
+default over an operation whose operand the data has still to give was
+`op`, a conflict, so a schema such as `k: {n: integer}`,
+`b: *($.k.n + 1) | integer` was `invalid` before any data. It is
+`no_gen`, as a default over a call that waits is, and the verdict is
+`incomplete`.
+
+In Go, on `main` alone, a default over a call whose data holds a conflict
+stood until the call was due, so `y: *sum([1 & 2]) | (*1 | true)` was
+`disjunct_no_gen`. It goes at once, as in TypeScript and 0.76.3, and `y`
+is 1.
+
+**The canon and the hash of a document whose template holds such a
+default change.** The template prints its default as written,
+`&: {q: *$.z}` where it printed `&: {q: *3}`. `aontu pkg refreeze`
+recomputes the canon pin a lock holds for such a package.
+
+Rows: `dr0` on in `test/spec/def-path.tsv` and in
+`test/spec/def-gen.tsv`, the `template-pref-` rows of
+`test/spec/maybe.tsv` and `test/spec/spread.tsv`, `maybe-absent-*`,
+`maybe-present-*` and `template-default-*` of `test/spec/maybe.tsv`,
+`pref-over-*`, `arm-over-*`, `pref-waiting-*` and `pref-absent-*` of
+`test/spec/pref.tsv`, `key-in-a-default*` of `test/spec/gen-key.tsv`,
+`spread-pref-a-*`, `spread-pref-an-*` and `spread-pref-reads-*` of
+`test/spec/spread-pref.tsv`, and `vet-default-over-*` and
+`vet-copied-default-*` of `test/spec/vet.tsv`.
+
+### A template that is a call is made for a member written as a kind
+
+In both engines, which now answer these as the definition does. The call
+was never made, with or without a default:
 
 | Document | Before | Now |
 |---|---|---|
-| `d: [1]`, `x: {&: sum($.d)}`, `x: {b: number}` | `mapval_no_gen` | `{"d":[1],"x":{"b":1}}` |
-| `d: "a"`, `x: {&: maybe($.d)}`, `x: {b: string}` | `mapval_no_gen` | `{"d":"a","x":{"b":"a"}}` |
+| `d: [1]`, `x: {&: sum($.d)}`, `x: {b: number}` | `mapval_no_gen` | `{"d": [1], "x": {"b": 1}}` |
+| `d: "a"`, `x: {&: maybe($.d)}`, `x: {b: string}` | `mapval_no_gen` | `{"d": "a", "x": {"b": "a"}}` |
 
-Rows: `vet-default-over-*` of `test/spec/vet.tsv`, `pref-over-*`,
-`pref-waiting-*` and `pref-absent-*` of `test/spec/pref.tsv`,
-`spread-required-by-*` of `test/spec/spread-required.tsv`, and
-`maybe-absent-*`, `maybe-present-*` and `template-default-*` of
-`test/spec/maybe.tsv`.
+Rows: `spread-required-by-*` of `test/spec/spread-required.tsv`.
 
 ### `move()` moves what a path names, and nothing that a call reads
 
@@ -215,6 +255,7 @@ gave:
 |---|---|---|
 | `%T = {host: string, port: integer, url: .host + ":" + .port}`, `y: %T & {host: "h", port: 80}` | `mapval_no_gen` | `y.url` is `"h:80"` |
 | `y: close({a: integer, b: integer, u: .a + 1 + .b})`, `y: {a: 1, b: 2}` | `mapval_no_gen` | `y.u` is 4 |
+| `%T = {a: any, b: any, u: .a + "-" + .b}`, `x: %T & {a: "p", b: "q"}` | `scalar_value` | `x.u` is `"p-q"` |
 
 An operation that waits prints its paths as they are written,
 `.host+":"+.port` where it was `.host+":"+integer`, so the `hash` of a
@@ -222,6 +263,51 @@ document that holds one changes. Rows: `name-joins-*`, `type-joins-*`,
 `hide-joins-*`, `sealed-*joins-*`, `template-name-joins-*`,
 `name-adds-three` and `name-checks-*` of `test/spec/ref.tsv`, and
 `vet-*-joins-*` of `test/spec/vet.tsv`.
+
+### A type or a name states a check or a call over its own fields
+
+In both engines, which now answer these as the definition does. A check
+beside a kind, `hi: integer & min(.lo)`, was refused where it's written
+if `lo` is still a kind there, and so was a call that takes a value.
+Only a template could hold either. In a `type()`, a `hide()` or a
+declared name it now waits, and each use makes it over its own fields:
+
+| Document | Before | Now |
+|---|---|---|
+| `%R = {lo: integer, hi: integer & min(.lo)}`, `r: %R & {lo: 3, hi: 4}` | `invalid-arg` | `{"r":{"hi":4,"lo":3}}` |
+| the same `%R`, `r: %R & {lo: 3, hi: 2}` | `invalid-arg` | `constraint` |
+| `t: type({c: string, u: upper(.c)})`, `x: $.t & {c: "a"}` | `func_arg` | `{"x":{"c":"a","u":"A"}}` |
+| `t: type({n: list, p: pack(.n, {v: 1})})`, `x: $.t & {n: ["a"]}` | `pack_data` | `x.p` is `{"a":{"v":1}}` |
+| `%T = {l: list, v: each(.l, {v: _})}`, `x: %T & {l: [1]}` | `scalar_kind` | `x.v` is `[{"v":1}]` |
+
+What stands as output is refused as before, and so is a conflict between
+two values or two kinds, wherever it stands: with `a: 1`,
+`check: hide($.a & min(3))` is still an error. `aontu vet` judges the
+schema as written, so there a check beside a kind in a type or a name is
+still an `error`. Written alone, `hi: min(.lo)`, or in a template, it is
+judged with the data.
+
+Two answers had changed on `main` alone. A choice that loses an arm to a
+kind, or to a default the data may replace, makes that arm again in each
+copy: `t: type({lo: integer, hi: *9 | integer & min(.lo)})` with
+`x: $.t & {lo: 3, hi: 4}` was `empty`, and `hi` is 4 as in 0.76.3. A check
+that waits prints as written, `min(.lo)`, where it printed as
+`constraint()`, which nothing reads back.
+
+**Breaking**, on `main` already: a check in an arm of a choice is made,
+and one over a choice still to make is refused there as it is elsewhere.
+0.76.3 dropped the check with its arm, so
+`x: {lo: *1 | integer, hi: *9 | integer & min(.lo)}` took
+`{lo: 7, hi: 5}`, which is now `empty`. So is `{hi: 5}`, where `lo` is
+still the choice `*1 | integer`, until the data gives `lo` too. Two
+defaults that bound each other, `lo` with `max(.hi)` and `hi` with
+`min(.lo)`, are `empty` once the data gives both, except in a template,
+which checks each member.
+
+Rows: `*-check-over-*`, `*-hash-form*`, `copy-arm-*`, `ring-of-*` and
+`waiting-check-canon-*` of `test/spec/constraint-cross.tsv`,
+`*-call-over-*`, `*-each-over-*` and `*-join-over-*` of
+`test/spec/ref.tsv`, and `vet-*-check-*` of `test/spec/vet.tsv`.
 
 ### A path waits for what a template gives the member it names
 
@@ -284,9 +370,9 @@ where they name nothing.
 | `%T = {a: integer, b: must(.a, "m")}`, `m: %T & {a: 1, b: 2}` | `mapval_no_gen` | `must` |
 | `m: {&: {a: integer, b: must(.a, "m")}, p: {a: 1, b: 1}}` | `no_path` in TypeScript | `{"m":{"p":{"a":1,"b":1}}}` |
 
-A rule over a record's own fields can now be stated once, in a type or in
-a template, and holds for every record. A document that such a rule
-refuses, and that 0.76.3 accepted, is refused here. One more had gone
+A rule over a record's own fields can now be stated once, in a type, a
+name or a template, and holds for every record. A document that such a
+rule refuses, and that 0.76.3 accepted, is refused here. One more had gone
 wrong on `main` alone, in TypeScript: a choice that holds a check over a
 path to nothing admitted what no arm holds, so
 `b: (when($.gone, 1, 2) | string) & 2` was `{"b":2}`, and is refused as
@@ -295,42 +381,6 @@ in 0.76.3.
 Rows: `copied-check-*` and `waiting-check*` of
 `test/spec/constraint-cross.tsv`, and `vet-copied-check-*` of
 `test/spec/vet.tsv`.
-
-### A default reads the key and the siblings of the place it stands at
-
-**Breaking.** #465, in both engines, which now answer these as the
-definition does. `key()` under a default was never resolved: Go refused
-it, and TypeScript left the field out of the output with no error. A
-template's default that reads its place was read once, where the template
-is written, so a path to a sibling was refused, and `copy()` of one gave
-every member what the first member holds.
-
-| Document | Before | Now |
-|---|---|---|
-| `a: b: *key(0) \| "x"` | `{"a":{}}` | `{"a":{"b":"b"}}` |
-| `x: {&: {name: *key() \| string}, p: {}, q: {name: "z"}}` | `conjunct` | `{"x":{"p":{"name":"p"},"q":{"name":"z"}}}` |
-| `x: {&: {lo: integer, hi: *(.lo + 10) \| integer}, p: {lo: 1}, q: {lo: 2, hi: 5}}` | `mapval_spread_required` | `{"x":{"p":{"hi":11,"lo":1},"q":{"hi":5,"lo":2}}}` |
-| `m: {&: {a: integer, b: *copy(.a) \| integer}, p: {a: 1}, q: {a: 2}}` | `m.q.b` is 1 | `m.q.b` is 2 |
-| `m: {&: {a: integer, b: *min(.a) \| string}, p: {a: 1, b: 2}}` | `no_scalar_unify` | `{"m":{"p":{"a":1,"b":2}}}` |
-
-A default over an operation whose operand the data has still to give was
-`op`, a conflict, so `aontu vet` called a schema such as
-`k: {n: integer}`, `b: *($.k.n + 1) | integer` `invalid` before any data.
-It is `no_gen`, as a default over a call that waits is, and the verdict is
-`incomplete`.
-
-**The canon and the hash of a document whose template holds such a
-default change.** The template is written as it stands,
-`&:{"q":*$.z|integer}` and not `&:{"q":*3|integer}`, as it always was
-without the default. `aontu pkg refreeze` recomputes the canon pin a lock
-holds for such a package.
-
-Rows: `key-in-a-default*` of `test/spec/gen-key.tsv`,
-`spread-pref-a-*`, `spread-pref-an-*` and `spread-pref-reads-*` of
-`test/spec/spread-pref.tsv`, `pref-over-a-sum-*` of `test/spec/pref.tsv`,
-`template-pref-*-canon` of `test/spec/spread.tsv`, and
-`vet-copied-default-*` and `vet-default-over-a-sum-*` of
-`test/spec/vet.tsv`. `template-pref-copy-canon` moves with the canon.
 
 ### A document that reads its own place is refused at once
 
@@ -774,6 +824,31 @@ runs it, so the happy path refuses a page the tree has moved past, and
 stops the build. The page's counts of per-port tests, which only a run
 of the suite could keep, are gone, and `docs/contributing/testing.md`
 describes the generator beside the other generated copies.
+
+### A relative path whose steps spell its own place reads the key beside it
+
+#1283. Both engines. A relative path starts from the map around it, so
+the `.port` of `port: {port: 80, admin: .port + 1}` reads the `port`
+beside `admin`. Both engines compared the path's written steps with the
+place it's written at, counted from the root, and took a path that
+spelled the start of it for a schema that refers to itself. "Before" is
+`main` and 0.76.3 alike, but for the last row, which 0.76.3 read as it's
+read now:
+
+| Document | Before | Now |
+|---|---|---|
+| `port: {port: 80, admin: .port + 1}` | `mapval_no_gen` | `{"port": {"port": 80, "admin": 81}}` |
+| `d: {b: .d, d: 3}` | `recursion_unexpanded` | `{"d": {"b": 3, "d": 3}}` |
+| `l: [{a: .l, l: 3}]` | `recursion_unexpanded` | `{"l": [{"a": 3, "l": 3}]}` |
+| `d: {b: maybe(.d)}` | `recursion_unexpanded` | `{"d": {}}` |
+| `d: {b: .d}` | `recursion_unexpanded` | `no_path`, as under any other key |
+| `%c = {b: .d, d: 3}`, `d: %c` | `recursion_unexpanded` | `{"d": {"b": 3, "d": 3}}` |
+
+An imported file could fail this way under one key and not another. Only
+a path that climbs to a map around it, `d: {b: ..d}`, or a rooted one
+that names it, `d: {b: $.d}`, is a recursion, as before. The definition
+already read all of these so. Rows: `ns0` on in
+`test/spec/def-path.tsv` and in `test/spec/def-gen.tsv`.
 
 ### A cycle that needs two results of one `match` is no cycle
 

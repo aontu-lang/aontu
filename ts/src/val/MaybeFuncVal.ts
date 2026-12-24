@@ -12,6 +12,7 @@ import {
 
 import { unite } from '../unify'
 import { AbsentVal } from './AbsentVal'
+import { strayHeld } from './PrefVal'
 import { FuncBaseVal } from './FuncBaseVal'
 
 
@@ -70,6 +71,9 @@ class MaybeFuncVal extends FuncBaseVal {
     ;(actx as any)._trialMode = false
     const out = unite(actx, args[0], top(), 'maybe')
     this.pathWaits = true === out.isRef && !out.done
+    if (this.pathWaits && ctx.still && strayHeld(ctx, out as any)) {
+      return this.place(new AbsentVal({}, ctx))
+    }
 
     // ONLY a missing referent: a conflict inside the argument, or a deeper path that names nothing, stays an error.
     const at = args[0].path

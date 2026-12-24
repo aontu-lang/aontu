@@ -490,6 +490,30 @@ wa158	gens	"v": ({"aB": 1, "c": {}}) & (gen({"keys": "verbatim", "empty": "keep"
 wa159	gens	"v": ([]) & (gen({"empty": "keep"}))	{"v":[]}
 wa160	gens	"v": ((1.5) | ("a")) & (gen({"significant": 1}))	{"v":2}
 wa161	gens	"v": ((path(.b)) & (gen("key"))) & (gen({"form": "key"}))	{"v":"b"}
+# A relative path whose steps spell the start of its own place, in rows ns0 on,
+# each written as it would be under any other key.
+ns0	gens	"d": {"b": .d, "d": 3}	{"d":{"b":3,"d":3}}
+ns1	gens	"port": {"port": 80, "admin": (.port) + (1)}	{"port":{"admin":81,"port":80}}
+ns2	gens	"x": {"y": {"a": .x.y, "x": {"y": 3}}}	{"x":{"y":{"a":3,"x":{"y":3}}}}
+ns3	gens	"l": [{"a": .l, "l": 3}]	{"l":[{"a":3,"l":3}]}
+ns4	gens	"d": pack(["p"], {"b": .d, "d": 3})	{"d":{"p":{"b":3,"d":3}}}
+ns5	gens	"d": {"b": maybe(.d)}	{"d":{}}
+ns6	gens	%c = {"b": .d, "d": 3}\n"d": %c	{"d":{"b":3,"d":3}}
+# What a default writes that reads its value where it stands, in rows dr0 on.
+dr0	gens	"a": *(each([1], {"x": 1})) | ([&: any])	{"a":[{"x":1}]}
+dr1	gens	"a": *($.m.0) | (integer), "m": each([1], _)	{"a":1,"m":[1]}
+dr2	gens	"a": *($.m.x) | (integer), "m": match(1, 1, {"x": 5})	{"a":5,"m":{"x":5}}
+dr3	gens	"d": each([1], {"w": 5, "x": *{"v": ..w} | (string)})	{"d":[{"w":5,"x":{"v":5}}]}
+dr4	gens	"d": pack(["p"], {"w": 5, "x": *((.w) + (1))})	{"d":{"p":{"w":5,"x":6}}}
+dr5	gens	"m": {"p": {"k": 2}, &: {"k": integer, "q": *(.k)}}	{"m":{"p":{"k":2,"q":2}}}
+dr6	gens	"m": {"p": {"k": 2}, &: {"k": integer, "q": *(.k) | (1)}}	{"m":{"p":{"k":2,"q":2}}}
+dr7	gens	"m": {"p": {"k": 2}, &: {"k": integer, "q": {"r": *(..k) | (1)}}}	{"m":{"p":{"k":2,"q":{"r":2}}}}
+dr8	gens	"m": ([&: {"k": integer, "q": *(.k) | (1)}]) & ([{"k": 2}])	{"m":[{"k":2,"q":2}]}
+dr9	gens	%c = {"k": integer, "q": *(.k) | (integer)}\n"m": {"p": {"k": 2}, &: %c}	{"m":{"p":{"k":2,"q":2}}}
+dr10	gens	"x": *{"a": 1, "b": maybe(.d)}	{"x":{"a":1}}
+dr11	gens	"x": *{"a": 1, "b": maybe(.a)}	{"x":{"a":1,"b":1}}
+dr12	gens	"x": *{"a": 1, "b": maybe(.d), "d": maybe(.e)}	{"x":{"a":1}}
+dr13	gens	*{"a": 1, "b": maybe(.d)}	{"a":1}
 # A filter keeps a child each of whose values its condition admits, whatever
 # ranks the meet stacks on a preferred arm (ruling 51, #963), in rows fr0 on.
 fr0	gens	"x": filter({"a": *(1) | (2), "b": (2) | *(1), "c": 1}, *(1) | (2))	{"x":{"a":1,"b":1,"c":1}}

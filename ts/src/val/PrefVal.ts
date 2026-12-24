@@ -119,6 +119,16 @@ function strayIn(v: Val, path: any[]): any {
 }
 
 
+// Whether a path names nothing in a default that holds it, nor in what meets that.
+function strayHeld(ctx: AontuContext, ref: any): boolean {
+  const to = ([] as any[]).concat(ref.plainRefPath())
+  return to.some((_, n) => {
+    const held = ctx._armAt?.get(to.slice(0, n).join('\u0000'))
+    return undefined !== held && [held[0], held[1]].every((v) => undefined === v || namesNothing(v, to.slice(n)))
+  })
+}
+
+
 // The first such path that leads below the place `path`, where a check's argument supplies nothing, with where it stands.
 function strictStray(v: Val, path: any[]): [any, any[]] | undefined {
   let stray: [any, any[]] | undefined = undefined
@@ -313,7 +323,7 @@ class PrefVal extends FeatureVal {
 
 
   // The default read on its own, before any data: in the schema's own tree under vet (ruling 40).
-  private own(ctx: AontuContext, alone: Val = this.alone ?? prefInnerPeg(this)): Val | undefined {
+  private readAlone(ctx: AontuContext, alone: Val = this.alone ?? prefInnerPeg(this)): Val | undefined {
     const octx = null == (ctx as any)._ownroot ? ctx : ctx.clone({ root: (ctx as any)._ownroot })
     return trialUnify(octx.holdArm(this.path, alone, undefined, true), alone.clone(ctx), top())
   }
@@ -321,10 +331,10 @@ class PrefVal extends FeatureVal {
 
   // Ruling 40: the parent arm lifts the default as read on its own, each template read at a member it meets first.
   private parentArm(ctx: AontuContext): Val {
-    const own = this.own(ctx)
+    const own = this.readAlone(ctx)
     const probe = undefined === own ? undefined : probeOf(ctx, own)
     const met = undefined === probe ? undefined : trialUnify(ctx, (own as Val).clone(ctx), probe)
-    const read = (undefined === met ? undefined : this.own(ctx, met)) ?? own
+    const read = (undefined === met ? undefined : this.readAlone(ctx, met)) ?? own
     return undefined === read ? this.superpeg.clone(ctx) :
       unite(ctx, unprobe(superOf(ctx, read)), this.superpeg.clone(ctx), 'pref/lift')
   }
@@ -332,7 +342,7 @@ class PrefVal extends FeatureVal {
 
   // Only a path to a place outside the default: one into it, a peer alone can answer.
   private waitsForPath(ctx: AontuContext): boolean {
-    const own = this.own(ctx)
+    const own = this.readAlone(ctx)
     return undefined !== own && unread(own, (ref: any) =>
       !under(this.path, ([] as any[]).concat(ref.plainRefPath())))
   }
@@ -409,7 +419,9 @@ class PrefVal extends FeatureVal {
     let out: Val = this
     let why = ''
 
-    if (!this.peg.done && !(true === ctx.still && 0 < this.dc)) {
+    // Once nothing moves, a default with a path to nothing in it is read no further: that path is its error.
+    let still = true === ctx.still
+    if (!this.peg.done && !(still && 0 < this.dc && undefined !== strayIn(prefInnerPeg(this), this.path))) {
       const octx = peer.isTop ? ctx : ctx.openAt(this.path)
       const rctx = (te ? octx.clone({ explain: ec(te, 'RES') }) : octx)
         .holdArm(this.path, prefInnerPeg(this))
@@ -420,9 +432,11 @@ class PrefVal extends FeatureVal {
         explainClose(te, out)
         return out
       }
+      const was = still ? this.peg.canon : undefined
       const read: any = unite(rctx, this.peg, top(), 'pref/resolve')
       // A default that reads as absent stays as written, since no value stands for it.
       if (true !== read.isAbsent) {
+        still &&= was === read.canon
         this.peg = read
         this.rank = read instanceof PrefVal ? 1 + read.rank : 0
         this.resuper(ctx)
@@ -497,12 +511,12 @@ class PrefVal extends FeatureVal {
           this.superpeg.clone(ctx), ownTerm(ctx, peer))
         const gate = undefined !== space ? space : this.superpeg
 
-        out = (!met.done && true === ctx.still ? this.stray(ctx, met) : undefined) ??
+        out = (!met.done && still ? this.stray(ctx, met) : undefined) ??
           this.stand(met, gate, ctx)
 
         why += 'stands'
         explainClose(te, out)
-        out.dc = met.done || true === ctx.still ? DONE : this.dc + 1
+        out.dc = met.done || still ? DONE : this.dc + 1
         return out
       }
 
@@ -519,14 +533,13 @@ class PrefVal extends FeatureVal {
       why += 'none'
     }
 
-    // Every pref result is DONE (as in go/pref.go), but one whose own
-    // value still waits, as a reference may: until the settling pass.
+    // DONE, but where its own value still waits, as a reference may: until a settling pass changes nothing.
     const waits = peer.isTop ? !this.peg.done :
       true === (out as any).isPref && !prefInnerPeg(out).done
-    if (waits && true === ctx.still) {
+    if (waits && still) {
       out = this.stray(ctx, prefInnerPeg(peer.isTop ? this : out)) ?? out
     }
-    out.dc = waits && true !== ctx.still ? this.dc + 1 : DONE
+    out.dc = waits && !still ? this.dc + 1 : DONE
 
 
     ctx.explain && explainClose(te, out)
@@ -589,7 +602,7 @@ function prefText(v: any, text: (peg: Val) => string, lent = false): string {
   const inner = true === peg.isPref && '' === riderText('', peg) &&
     !peg.mark.type && !peg.mark.hide ? prefText(peg, text, narrowed) : text(peg)
   return '*' + grouped(inner, narrowed ? '|+' : '&|+')
-} /* node:coverage ignore next 14 */
+} /* node:coverage ignore next 15 */
 
 
 export {
@@ -597,6 +610,7 @@ export {
   prefInnerPeg,
   prefText,
   strayIn,
+  strayHeld,
   strictRefs,
   strictStray,
   landsElsewhere,

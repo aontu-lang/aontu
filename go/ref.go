@@ -891,7 +891,8 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		return nil
 	}
 	pegged := rv.pegged()
-	if isPrefixPath(pegged, rv.path) && !rv.heldSelf(ctx) {
+	rooted := rv.absolute || rv.filed || 0 == len(rv.path)
+	if rooted && isPrefixPath(pegged, rv.path) && !rv.heldSelf(ctx) {
 		degenerate := 0 == len(rv.path)
 		target := make([]string, 0, len(pegged))
 		for _, p := range pegged {
@@ -1227,7 +1228,7 @@ func (rv *RefVal) pegged() []any {
 	return append(out, rv.peg...)
 }
 
-// isPrefixPath reports whether the reference path is a prefix of this
+// isPrefixPath reports whether a rooted reference path is a prefix of this
 // node's own path (a self/ancestor cycle).
 func isPrefixPath(peg []any, path []string) bool {
 	if len(peg) > 0 && 0 == len(path) {

@@ -526,6 +526,10 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 
 		if !ready {
+			// An arm whose data holds a conflict goes now, not once the call is due.
+			if ctx.trial && foldFuncs[f.name] {
+				foldTried(ctx, f, base)
+			}
 			return residuate(f, base, peer)
 		}
 	}

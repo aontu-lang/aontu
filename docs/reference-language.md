@@ -2402,7 +2402,11 @@ again there: with `a: {x: "p", b: {v: upper(..x)}}` and
 name computes from another is computed for each use, and for each member
 a generator makes from it. A check reads its argument again there too:
 with `t: type({lo: integer, hi: min(.lo)})`, `$.t & {lo: 3, hi: 2}` is
-refused, since the copy's own `lo` is 3. A path reads through a place
+refused, since the copy's own `lo` is 3. Where the field is still a kind
+in the body, a check beside a kind, a call or a generator over it waits
+there, and [each use makes it](#cross-field-bounds-and-residuation).
+
+A path reads through a place
 that's itself a relative path, so with `a: {c: 1, d: .c}`, `e: $.a.d`
 is 1. It reads a place that computes its value the same way: a path
 reads a call or an operation over a relative path, at the top of the
@@ -6799,6 +6803,10 @@ A member no mark holds still waits, and so does a copy of the marked
 member that the output holds, so `x: $.t` in place of `x: 1` is
 `incomplete`.
 
+A check or a call [over a field that's still a
+kind](#cross-field-bounds-and-residuation) waits in a marked member too:
+`t: type({ lo:integer hi:integer & min(.lo) })` generates `{}`.
+
 A meet carries the marks of both its sides, whichever side's value it
 answers, so a mark met with `any` marks the value it meets:
 
@@ -10139,6 +10147,33 @@ A residual that survives to generation is an error, exactly like an
 unresolved kind today; exhaustion of the pass budget while residuals
 are still refining is `budget_passes` ([the trust
 contract](trust.md), clause 2).
+
+A field that's still a kind is no argument. In the output, where
+nothing can fill it any more, a check beside a kind is refused:
+`a: integer` with `b: integer & min(.a)` is `invalid-arg`. In the body of
+a `type()`, a `hide()` or a declared name, in a template and in an arm of
+a choice, the check waits, and each use makes it over its own field:
+
+```aontu
+%Range = { lo:integer hi:integer & min(.lo) }
+night: %Range & { lo:22 hi:30 }
+```
+
+```json
+{"night":{"hi":30,"lo":22}}
+```
+
+With `hi: 20` there, `night` is refused, as `constraint`. A call and a
+generator over such a field wait the same way, such as `upper(.c)` where
+`c` is `string`, and `each(.l, _)` where `l` is `list`.
+
+What two values or two kinds refuse doesn't wait. A document that holds
+`%T = {a: 1, b: .a & 2}` is an error, whether or not anything uses `%T`.
+
+`aontu vet` judges the body of a type, a hidden map or a name as it's
+written, so there the `hi` of `%Range` is an `error` whatever the data
+gives. A bound that stands alone, `hi: min(.lo)`, and one in a template
+or an arm are judged with the data.
 
 The definition reads a bound over a term as the bound itself once each
 argument reads as a number or a string, by `bndOf` in

@@ -4,6 +4,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.MaybeFuncVal = void 0;
 const unify_1 = require("../unify");
 const AbsentVal_1 = require("./AbsentVal");
+const PrefVal_1 = require("./PrefVal");
 const FuncBaseVal_1 = require("./FuncBaseVal");
 const top_1 = require("./top");
 class MaybeFuncVal extends FuncBaseVal_1.FuncBaseVal {
@@ -40,6 +41,9 @@ class MaybeFuncVal extends FuncBaseVal_1.FuncBaseVal {
         actx._trialMode = false;
         const out = (0, unify_1.unite)(actx, args[0], (0, top_1.top)(), 'maybe');
         this.pathWaits = true === out.isRef && !out.done;
+        if (this.pathWaits && ctx.still && (0, PrefVal_1.strayHeld)(ctx, out)) {
+            return this.place(new AbsentVal_1.AbsentVal({}, ctx));
+        }
         // ONLY a missing referent: a conflict inside the argument, or a deeper path that names nothing, stays an error.
         const at = args[0].path;
         const inside = at.length < out.path.length && at.every((p, i) => p === out.path[i]);

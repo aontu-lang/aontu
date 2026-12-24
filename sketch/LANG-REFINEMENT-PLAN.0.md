@@ -4059,10 +4059,10 @@ Rulings 144, 147 and 148 are built in both engines, in one pull request
 with the coverage page's counts (findings 60 and 85), the problems
 found bringing the package system to 0.77.0 (findings 142 to 146 and
 149 to 151), and a default over a waiting call (#1184) with what the
-definition's answers showed beside it (findings 152 to 165). The first
-half of ruling 149 is merged in the package system's repository, as
-aontu-lang/system#42; the second half, the client's text, describes
-0.77.0 and waits for the release of ruling 150.
+definition's answers showed beside it (findings 152 to 165, 171, 172
+and 188 to 194). The first half of ruling 149 is merged in the package
+system's repository, as aontu-lang/system#42; the second half, the
+client's text, describes 0.77.0 and waits for the release of ruling 150.
 
 ## Where the plan meets the decision records
 

@@ -757,6 +757,17 @@ func defaulted(v Val) bool {
 	return false
 }
 
+// foldTried: a fold that waits drives a copy of its data, for what that refuses alone.
+func foldTried(ctx *Ctx, f *FuncVal, base []string) {
+	tried := *f
+	idx := make([]int, len(f.peg))
+	tried.peg = make([]Val, len(f.peg))
+	for i, a := range f.peg {
+		idx[i], tried.peg[i] = i, cloneAt(a, a.vpath(), true)
+	}
+	stagedDriveAt(ctx, &tried, base, idx, false)
+}
+
 // Where `seen`, a path's copy shows its hidden members, as a copy anywhere else does.
 func stagedDriveAt(ctx *Ctx, f *FuncVal, base []string, idx []int, seen bool) bool {
 	ready := true

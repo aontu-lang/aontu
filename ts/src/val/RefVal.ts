@@ -624,11 +624,11 @@ class RefVal extends FeatureVal {
       return undefined
     }
 
-    // Check if self.path starts with peg (cycle detection).
+    // Check if self.path starts with the peg of a path from a root (cycle detection).
     // Element-by-element comparison avoids string join+startsWith allocations.
     // A path a held value answers reads that value, not the place around it.
     const pegged: any[] = undefined === this.froot ? this.peg : [...this.scope(), ...this.peg]
-    let isprefixpath = pegged.length <= this.path.length &&
+    let isprefixpath = (this.absolute || undefined !== this.froot) && pegged.length <= this.path.length &&
       !(this.absolute && 0 < heldFrom(ctx, this.peg as string[], 0))
     if (isprefixpath) {
       for (let i = 0; i < pegged.length; i++) {

@@ -578,3 +578,15 @@ pref-over-a-sum-of-a-default	errc	x: {lo: *1 | integer, hi: *(.lo + 10) | intege
 pref-over-a-sum-of-a-default-in-a-list	errc	x: {lo: *1 | integer, hi: [*(..lo + 10) | integer]}	no_gen
 pref-over-a-sum-of-a-default-given	gens	x: {lo: *1 | integer, hi: *(.lo + 10) | integer}\nx: {lo: 5}	{"x":{"hi":15,"lo":5}}
 pref-over-a-sum-of-a-kind	errc	x: {lo: integer, hi: *("n" + .lo) | string}	no_gen
+
+# A default over a call whose data holds a conflict goes with it, whatever reads the data, and leaves the choice beside it.
+pref-over-a-sum-of-a-conflict	gens	y: *sum([1 & 2]) | (*1 | true)	{"y":1}
+pref-over-a-sum-of-a-conflict-in-a-map	gens	y: *sum({a: 1 & 2}) | (*1 | true)	{"y":1}
+pref-over-a-sum-of-a-conflict-with-a-template	gens	y: *sum({&: 1, c: true}) | (*1 | $.z)\nz: true	{"y":1,"z":true}
+pref-over-a-sum-of-a-conflict-last	gens	y: (*1 | $.z) | *sum([1 & 2])\nz: true	{"y":1,"z":true}
+pref-over-an-at-of-a-conflict	gens	y: *at({&: 1, c: true}, c) | (*1 | $.z)\nz: true	{"y":1,"z":true}
+pref-over-a-join-of-a-conflict	gens	y: *join([1 & 2], "-") | (*1 | true)	{"y":1}
+pref-over-a-pick-of-a-conflict	gens	y: *pick([{&: 1, c: true}], c) | (*1 | $.z)\nz: true	{"y":1,"z":true}
+pref-over-a-sort-of-a-conflict	gens	y: *sort([1 & 2, 3]) | (*1 | true)	{"y":1}
+pref-over-an-each-of-a-conflict	gens	y: *each([1 & 2], _) | (*1 | true)	{"y":1}
+arm-over-a-sum-of-a-conflict	gens	y: sum([1 & 2]) | 1	{"y":1}

@@ -1,7 +1,7 @@
 # Handover: the lang refinement plan
 
 Where the work on [the lang refinement plan](../sketch/LANG-REFINEMENT-PLAN.0.md)
-stands on 2026-12-23, after rulings 126 to 150 were made and all of
+stands on 2026-12-24, after rulings 126 to 150 were made and all of
 them built but the release, and what whoever takes it on needs to know.
 Read [the first section](#start-here-the-work-in-flight) first, for
 what is left and the order to finish in. The plan is the design: its
@@ -12,13 +12,13 @@ and the merged pull requests stay current, and this note does not.
 
 ## Start here: the work in flight
 
-On 2026-12-23 #1252 and #1268 merged. The pull request that carries
-this note, **PR 23** below, holds the rest of what the rulings asked of
+#1252 and #1268 have merged. The pull request that carries this note,
+**PR 23** below, holds the rest of what the rulings asked of
 the engines: rulings 144, 147 and 148 with the findings they settle,
 the coverage page's counts, and the problems found bringing the
 package system to this engine (findings 142 to 146 and 149 to 151),
 and a default over a waiting call (#1184) with what the definition's
-answers showed beside it (findings 152 to 165).
+answers showed beside it (findings 152 to 165, 171, 172 and 188 to 194).
 What is left is the release of ruling 150, the package system's move to
 it, the client's text of ruling 149, and
 [the questions put and not answered](#put-and-not-answered).
@@ -119,13 +119,12 @@ file operand read by its extension is done; the pins, the output flag,
    *scalar*. Whether those two words stay is open.
 5. **Whether to file the findings below that no ruling covers**: 1 to
    21, 33 to 36, 46 to 48, 91, 96 to 100, 102, 103, 105 to 111, 113 to
-   125, 127 to 129, 131 to 141, 147, 148 and 166 to 187. Each of the
-   others says
-   whether it is ruled or fixed. And the questions in the
-   last section, each settled conservatively in the building and each
-   the maintainer's to change.
+   125, 127 to 129, 131 to 141, 147, 148, 166 to 170, 173 to 187 and
+   195 to 204. Each of the others says whether it is ruled or fixed.
+   And the questions in the last section, each settled conservatively in
+   the building and each the maintainer's to change.
 6. **The questions put on 2026-12-23**, the last section's first part:
-   fourteen that need a ruling, and the choices settled building rulings
+   sixteen that need a ruling, and the choices settled building rulings
    144 and 147 to 149.
 
 ## Found and not filed
@@ -999,14 +998,16 @@ is fixed unless it says so.
     path**, `{&: $.T.D}` over `{}`, with `no_path`; 0.76.0 did not.
     Fixed in PR 23.
 
-Findings 152 to 187 were found bringing #1184 and the definition's
+Findings 152 to 204 were found bringing #1184 and the definition's
 answers into PR 23: some 40,000 random documents went through both
 engines and 0.76.3, and the ones they part on, with every shape that
 #1184 touches, went through the definition. "The definition" below is
-the Lean one. The first fourteen are fixed in PR 23. The rest stand, and
+the Lean one. Those marked so are fixed in PR 23. The rest stand, and
 the two engines answer each alike unless it says otherwise. Those sets
-went through evaluation alone; recommended: the same sets through `vet`
-and `fmt` before the next change that moves a meet.
+went through evaluation, and the ones with checks and calls in a type or
+a name through `vet`, `get`, `why`, `hash` and `view` too; recommended:
+all of them through `vet` and `fmt` before the next change that moves a
+meet.
 
 152. **TypeScript read the names every JavaScript object has off the
     host's own objects**: a call, a variable, a template's key or an
@@ -1036,9 +1037,6 @@ and `fmt` before the next change that moves a meet.
     `x: {&: 3, a: $.x, c: $.x}` never ended and Go could overflow its
     stack; and Go spent minutes on calls nested in each other's data.
     Fixed in PR 23: past 100 refusals for depth the document is refused.
-    The two still part where only one unfolds the choice:
-    `y: {&: 2, a: *$.y | $.x.a}` with `x: {b: $.y, a: close() & 2}` is
-    `empty` in TypeScript and generates in Go.
 160. **Five answers went wrong with ruling 87's settling passes**, on
     `main` alone: a template that holds a `maybe()` ran out of passes,
     two defaults of one rank over a choice clashed, a `match` lost the
@@ -1082,17 +1080,15 @@ and `fmt` before the next change that moves a meet.
     `copy(close({b: 1}) & {c: 1})`, generates, where the definition and
     0.76.3 refuse.
 171. **A call over a sibling's default or kind, in a type written in one
-    statement, is refused**, in 0.76.3 too: with
-    `T: type({a: sum(.l), l: *[5] | list})`, `x: $.T & {l: [1, 2]}` is
+    statement, was refused**, in 0.76.3 too: with
+    `T: type({a: sum(.l), l: *[5] | list})`, `x: $.T & {l: [1, 2]}` was
     `aggregate_data`, and so for `each`, `pack`, `filter`, `sort`,
-    `join`, `split` and `upper`, with their own codes. Written over two
-    statements, `T: type({})` and then the map, most of them generate,
-    as they do in the definition. Marking the map at once would mend it,
-    and makes a path through a call the mark leaves unmade a miss
-    (finding 174).
-172. **A choice whose default is a call in conflict answers apart**:
-    `y: (*at({&: 1, c: true}, c) | (*1 | $.z))` with `z: true` is 1 in
-    TypeScript and `disjunct_no_gen` in Go.
+    `join`, `split` and `upper`, with their own codes. Fixed in PR 23.
+172. **A choice whose default is a call over a conflict answered apart**:
+    `y: *at({&: 1, c: true}, c) | (*1 | $.z)` with `z: true` was 1 in
+    TypeScript and `disjunct_no_gen` in Go, since the settling passes of
+    ruling 87, and so for `sum`, `join` and `pick`. Fixed in PR 23: 1 in
+    both, as in 0.76.3.
 173. **A path to a member that an absent `maybe()` leaves out**:
     `x: {&: 3, b: maybe($.gone)}`, `y: $.x` gives `y` no `b` either,
     where the definition and 0.76.3 give it the template's 3. A call or
@@ -1104,17 +1100,11 @@ and `fmt` before the next change that moves a meet.
     itself makes it.
 175. **A type written over two statements and moved while it waits is
     not closed**: `x: type({b: sum([1])})`, `x: {}`,
-    `y: move($.x) & {c: 1}` takes the key. And a generator over a type
-    that a second mark covers runs out of passes:
-    `x: type(hide({b: match(.k, 1, 2, 3) & *2 | string, k: 1}))` with
-    `y: each([1], $.x)` is `budget_passes` (`listval_no_gen` before
-    PR 23), where one mark alone generates `[{"b":2,"k":1}]`.
+    `y: move($.x) & {c: 1}` takes the key.
 176. **Defaults that are not yet read clash**:
     `x: *maybe($.gone) | *"b" | string` met by `x: *"a" | string` is
     `pref_rank_clash`, and `"a"` in the definition; so is
-    `x: *maybe($.d) | integer` met by `x: *2`, with `d: 3`. Under `vet`,
-    a lone default over `maybe(.d)`, #981's sixth form, is still
-    `incomplete`.
+    `x: *maybe($.d) | integer` met by `x: *2`, with `d: 3`.
 177. **`d: *any` leaves `d` out of the output**, as a row pins
     (`pref-top-dropped`). The definition refuses it.
 178. **A default read by a path beside another choice**:
@@ -1150,11 +1140,105 @@ and `fmt` before the next change that moves a meet.
     own paths again.** With `a: {w: {m: {z: ...x}}, x: 1}` and
     `b: pick([$.a.w], m)`, `out: {v: $.b, x: 9}` has 9 for `z`, where
     0.76.3 kept the 1 that `b` holds and the definition refuses.
-187. **The definition has answers of its own to look at**:
-    `y: {&: maybe($.z), a: maybe($.w)}` makes up `a` where `$.w` is
-    absent; `(*"b" | 2) & copy(close() & number)` is `"b"`; a `filter`
-    by `*type({a: 1}) | string` keeps a map; and it does not finish on a
-    document that reads its own place.
+187. **The definition has answers of its own to look at.** Where a
+    hand-written row holds one of these, it holds the engines' answer.
+    - `y: {&: maybe($.z), a: maybe($.w)}` makes up `a` where `$.w` is
+      absent; `(*"b" | 2) & copy(close() & number)` is `"b"`; a `filter`
+      by `*type({a: 1}) | string` keeps a map; and it does not finish on
+      a document that reads its own place.
+    - A template that is a path to a `type()` whose body computes or
+      checks from a sibling is an error, or takes the type's own answer:
+      `t: type({a: *1 | integer, b: .a})` with
+      `x: {&: $.t, p: {a: 2}}` gives 1 for `b`. A template whose name or
+      type holds `*key() | string` is an error.
+    - A type made from a type by a path is an error:
+      `b: type({lo: integer, hi: *9 | integer & min(.lo)})`,
+      `d: type($.b & {hi: 4})`, `x: $.d & {lo: 3}`.
+    - `+`, `sum` or `sort` over a sibling of kind `list` is an error,
+      as `x: {l: list, u: .l + [3]} & {l: [1]}`.
+    - A `sum` or a `join` over a conflict keeps its arm, so
+      `y: *sum([1 & 2]) | (*1 | true)` is an error, where `pick`, `sort`
+      and `each` leave 1.
+    - `close()` over a generator's call admits other keys; as a `pack`
+      template, `close(open({...}))` around an `open(match(...))` and
+      `close(meta({...}, ...))` around a path to a sibling are errors;
+      and `neq([.a, &: integer])` is refused.
+    - `move()` of a member that the container's template also states, a
+      template that names its own key, `{&: {m: .m}}`, and
+      `p: (*{l: 1} | {l: 2}) & {k: {c: 1}, n: match(.l, 1, "one", "two")}`
+      answer apart from both engines.
+188. **A path read a member before its container's template had met it**
+    (#691), so the answer turned on the order of the statements:
+    `y: $.x.p.n` above `x: {&: {n: 1}, p: {}}` was `no_path`. Fixed in
+    PR 23, breaking.
+189. **Three more had gone wrong on `main` alone.** In Go, a `match`
+    that chooses by a sibling, in the body of a name used at the top of a
+    document, never settled (#1278). A path through a path to a value
+    that waits was reported as naming nothing (#1279). In TypeScript,
+    `at()` over a member that a template supplies was `no_path` (#1281).
+    Fixed in PR 23.
+190. **A check in a copied body, and a default in a template, read the
+    place they are written at** (#812, #465), so a rule over a record's
+    own fields was dropped, or refused. Fixed in PR 23, breaking.
+191. **A sealed schema did not meet the data beside it until its calls
+    were made**: `close({s: string, r: match(.s, "x", 1, 2)})` met by
+    `{s: "x"}` never settled. Fixed in PR 23.
+192. **A type, a hidden map or a name that `each`, `pack` or a template
+    uses computed its members with no data**, and said nothing, in 0.76.3
+    too. Fixed in PR 23, breaking.
+193. **A type or a name could not join two of its fields, nor state a
+    check, a call or a generator over a field that is still a kind.**
+    Fixed in PR 23.
+194. **A choice that lost an arm to a kind lost it for its copies**, and
+    a check that waits printed as `constraint()`, on `main` alone. Fixed
+    in PR 23.
+195. **The engines' depth budgets counted an argument differently**, so
+    43 of 432 generated rings of defaults answered apart. Nine still do
+    after PR 23, in the code alone: `unify_cycle` in Go and `empty` in
+    TypeScript.
+196. **Defaults that bound each other refuse the data that gives both**:
+    `x: {lo: *1 | integer & max(.hi), hi: *9 | integer & min(.lo)}` met
+    by `{lo: 3, hi: 5}` is `empty`, as in the definition. 0.76.3 dropped
+    the checks, and took `{lo: 7, hi: 5}` too. Met by `{lo: 3}` it
+    generates, where the definition refuses it; in a template, both
+    generate and check. For three or more such defaults the answer can
+    turn on the order of the statements. A type with
+    `lo: *.hi | integer` and `hi: integer & min(.lo)` is `unify_cycle`
+    at a use, and a value in the definition.
+197. **A nullable record in a `type()` that a path copies** loses its
+    arm: `t: type({a: integer, c: integer & min(.a)} | null)` with
+    `x: $.t & {a: 1, c: 3}` is `scalar_kind`, and a value in the
+    definition. In a declared name or as a template it generates.
+198. **A path to a scalar that a member holds is read before a template
+    that is a choice meets the member**, in 0.76.3 too, so the answer
+    turns on the order: `b: *$.z.p.k | 7` beside
+    `z: {&: *{n: 1} | map, p: {k: 2}}` is 2 written first and 7 written
+    last. It is 7 in the definition.
+199. **A path to a member that a waiting `match` gives in one arm of a
+    choice**: `b: $.z.a` with `z: {a: 1} | {a: match($.k.n, 1, 2, 3)}`
+    and `k: {n: integer}` is `invalid` under `vet`, where it is
+    `incomplete`.
+200. **A `match` that chooses by the member it stands at**:
+    `x: {s: 1 & match(.s, 1, integer, 2)}` and
+    `x: {s: integer | match(.s, 1, {t: 1}, 2)} & {s: 1}` are
+    `mapval_no_gen`, and values in the definition. Written with `$.x.s`
+    the second is `path_cycle`, and generated in 0.76.3.
+201. **A field and a choice that read each other**:
+    `x: {lo: .hi, hi: 4 & (*9 | min(.lo))}` gave 4 for both in 0.76.3,
+    and is `empty` since an earlier change on `main`. The definition does
+    not answer it.
+202. **A conflict between two values or two kinds in a body that nothing
+    reads**, `%T = {x: 1, y: .x & 2}` or `check: hide($.a & min(3))` with
+    `a: 1`, or in one that a use would read elsewhere, is refused, as in
+    0.76.3. It is no error of the definition's generation. Question 16 of
+    the last section.
+203. **A check on its own place in an arm of a choice**,
+    `a: 9 | integer & min($.a)`, is `path_cycle`, and 9 in the definition
+    and in 0.76.3.
+204. **What the exports make of a value that waits**: `view doc` draws a
+    waiting `type()` or `close()` as one leaf, and `aontu jsonschema`
+    writes `{}` with a `lossy` note for a whole `close({...})` that
+    waits, in 0.76.3 too.
 
 ## The language server, for what follows
 
@@ -1308,7 +1392,7 @@ say, learned on this work:
 | #1242 | ST2's definition (decisions 152 and 153), and ST4 to ST7 in both engines: the five identifiers, `bytes`, a name in quotes refused bare as `name_kind`, and the pages on the scalar types |
 | #1252 | ruling 134 in both language servers; findings 38 to 45 by ruling 139; BT3 with rulings 138 and 140; and the definition of ST4 to ST6 (decisions 154 to 156) |
 | #1268 | rulings 141 to 143 in both engines: an elided value in a declaration, four problems Go framed outside the included file, includes of a value that is no map; findings 61 and 62 in the definition; and TypeScript's paths after a package file is read (finding 130) |
-| PR 23 | rulings 144, 147 and 148 in both engines: `bytes()` with no step bound, elided values refused where they are written, one refusal printed once with one frame and message, the formatter's lists, elisions and long chains, ASCII extension names, and module resolution confined to the root; the coverage page's counts from the tree; and the problems found bringing the package system to this engine: a module verified once, the compatibility gate's profile, and the places of refusals; a default over a waiting call (#1184), and what the definition answered beside it: marks in patterns and on arguments, seals and marks in a choice, `move()`, the calls a copy makes again, and documents that read their own place |
+| PR 23 | rulings 144, 147 and 148 in both engines: `bytes()` with no step bound, elided values refused where they are written, one refusal printed once with one frame and message, the formatter's lists, elisions and long chains, ASCII extension names, and module resolution confined to the root; the coverage page's counts from the tree; and the problems found bringing the package system to this engine: a module verified once, the compatibility gate's profile, and the places of refusals; a default over a waiting call (#1184), and what the definition answered beside it: marks in patterns and on arguments, seals and marks in a choice, `move()`, the calls a copy makes again, documents that read their own place, a path that waits for a member's template (#691), a check and a default that read the copy they stand in (#812, #465), a sealed schema that meets its data, and a type or a name that joins or checks its own fields |
 
 Outside this repository, tabnas/expr#121 is the parser fix that IS3
 waits to release.
@@ -1321,7 +1405,7 @@ Found or settled building rulings 144 and 147 to 149, and put to the
 maintainer on 2026-12-23. The answers become rulings 151 onward in the
 plan. Each carries a recommendation.
 
-Fourteen need a ruling, the last four found after the first ten were put:
+Sixteen need a ruling, the last six found after the first ten were put:
 
 1. **TypeScript's extra include searches** (findings 99, 100 and 131).
    Go's answer, that an include reads only the file its path names,
@@ -1386,6 +1470,17 @@ Fourteen need a ruling, the last four found after the first ten were put:
 14. **Whether a path to a member of a type is a closed instance**
     (finding 179). Recommended: it is, the engines' answer: a type that
     holds a library of definitions is used that way (#770), and the
+    definition moves.
+15. **Whether `vet` lets a check wait for the data.** As a schema,
+    `r: {lo: integer, hi: integer & min(.lo)}` is an `error` whatever
+    the data gives, in the definition and both engines, and so in a
+    type's or a name's body, while `hi: min(.lo)` alone is judged with
+    the data. Evaluation lets it wait in such a body since PR 23.
+    Recommended: `vet` lets it wait too, in all three, after 0.77.0.
+16. **A conflict in a body that nothing reads** (finding 202): refused,
+    as the engines and 0.76.3 have it, or left out, as in the
+    definition's generation. Recommended: refused, since a hidden check
+    that fails and says nothing is worse than an error, and the
     definition moves.
 
 The choices settled in the building:
