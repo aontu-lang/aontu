@@ -54,7 +54,10 @@ func forgive(ctx *Ctx, f *FuncVal, base []string, arg Val) Val {
 	inside := func(at []string) bool {
 		return len(base) < len(at) && slices.Equal(base, at[:len(base)])
 	}
-	if n, ok := out.(*NilVal); ok && "reference" == codeClass(n.why) && !inside(n.pathSegments()) {
+	n, failed := out.(*NilVal)
+	r, waits := out.(*RefVal)
+	if failed && "reference" == codeClass(n.why) && !inside(n.pathSegments()) ||
+		waits && ctx.freeze && strayHeld(ctx, r) {
 		a := newAbsent()
 		a.path = cp(base)
 		a.site.sp, a.site.spu, a.site.url = f.site.sp, f.site.spu, f.site.url

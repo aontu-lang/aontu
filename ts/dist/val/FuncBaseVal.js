@@ -144,6 +144,10 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
     make(ctx, _spec) {
         return (0, err_1.makeNilErr)(ctx, 'func:' + this.funcname(), this, undefined, 'make');
     }
+    // Whether this pass is one that makes a staged call.
+    due(ctx) {
+        return ctx.settle;
+    }
     driveStagedArgs(ctx, count) {
         const TOP = (0, top_1.top)();
         let alldone = true;
@@ -213,7 +217,7 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
         return out;
     }
     unify(peer, ctx) {
-        if (this.staged && !ctx.settle) {
+        if (this.staged && !this.due(ctx)) {
             return this.residuate(peer, ctx);
         }
         const through = !peer.isTop && !peer.isNil && this.id !== peer.id && wrapsBag(this);

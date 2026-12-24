@@ -379,7 +379,10 @@ abstract class Val {
       this.isMoveFunc || this.isSuperFunc
     if (!dep) {
       const peg = this.peg
-      if (Array.isArray(peg)) {
+      if (true === (peg as any)?.isVal) {
+        dep = (peg as Val).isPathDependent
+      }
+      else if (Array.isArray(peg)) {
         for (let i = 0; i < peg.length; i++) {
           const c = peg[i]
           if (c && c.isVal && c.isPathDependent) { dep = true; break }

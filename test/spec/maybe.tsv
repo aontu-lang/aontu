@@ -163,17 +163,28 @@ template-key-absent-list-kind-path	err	x: [&: {k: list}]\nx: [{k: maybe($.gone)}
 # AN UNRESOLVED CONJUNCTION UNDER A TEMPLATE'S PREFERRED MEMBER IS REPORTED
 # AT EVERY ELEMENT: the residue is recorded and the container walks on to
 # its later members, so the second element's finding is in the message.
-template-pref-member-unresolved-first	errc	x: [&: {k: *{n: string}}]\nx: [{k: maybe($.gone)}, {k: maybe($.gone)}]	conjunct
-template-pref-member-unresolved-each-element	err	x: [&: {k: *{n: string}}]\nx: [{k: maybe($.gone)}, {k: maybe($.gone)}]	Cannot resolve value at path $.x.1.k
-template-pref-member-unresolved-each-key	err	x: {&: {k: *{n: string}}}\nx: {a: {k: maybe($.gone)}, b: {k: maybe($.gone)}}	Cannot resolve value at path $.x.b.k
-template-pref-scalar-unresolved-each-element	err	x: [&: {k: *string}]\nx: [{k: maybe($.gone)}, {k: maybe($.gone)}]	Cannot resolve value at path $.x.1.k
-template-pref-member-unresolved-later-element-stands	err	x: [&: {k: *{n: string}}]\nx: [{k: maybe($.gone)}, {k: {n: "a"}}, {k: maybe($.gone)}]	Cannot resolve value at path $.x.2.k
-# THE FINDING NAMES THE maybe() THAT COULD NOT RESOLVE: the conjunction
+# The conjunction here is the default met with a match the data decides.
+template-pref-member-unresolved-first	errc	x: [&: {k: *{n: string}}]\nx: [{k: match($.z.n, 1, {n: 1}, {n: 2})}, {k: match($.z.n, 1, {n: 1}, {n: 2})}]\nz: {n: integer}	conjunct
+template-pref-member-unresolved-each-element	err	x: [&: {k: *{n: string}}]\nx: [{k: match($.z.n, 1, {n: 1}, {n: 2})}, {k: match($.z.n, 1, {n: 1}, {n: 2})}]\nz: {n: integer}	Cannot resolve value at path $.x.1.k
+template-pref-member-unresolved-each-key	err	x: {&: {k: *{n: string}}}\nx: {a: {k: match($.z.n, 1, {n: 1}, {n: 2})}, b: {k: match($.z.n, 1, {n: 1}, {n: 2})}}\nz: {n: integer}	Cannot resolve value at path $.x.b.k
+template-pref-scalar-unresolved-each-element	err	x: [&: {k: *string}]\nx: [{k: match($.z.n, 1, 1, 2)}, {k: match($.z.n, 1, 1, 2)}]\nz: {n: integer}	Cannot resolve value at path $.x.1.k
+template-pref-member-unresolved-later-element-stands	err	x: [&: {k: *{n: string}}]\nx: [{k: match($.z.n, 1, {n: 1}, {n: 2})}, {k: {n: "a"}}, {k: match($.z.n, 1, {n: 1}, {n: 2})}]\nz: {n: integer}	Cannot resolve value at path $.x.2.k
+# THE FINDING NAMES THE CALL THAT COULD NOT RESOLVE: the conjunction
 # the meet mints carries that term's site through every re-wrap, under a
 # list template and a map template alike, and per element.
-template-pref-member-unresolved-site-list	err	x: [&: {k: *{n: string}}]\nx: [{k: maybe($.gone)}]	<no-file>:2:9
-template-pref-member-unresolved-site-map	err	x: {&: {k: *{n: string}}}\nx: {a: {k: maybe($.gone)}}	<no-file>:2:12
-template-pref-member-unresolved-site-second	err	x: [&: {k: *{n: string}}]\nx: [{k: maybe($.gone)}, {k: maybe($.gone)}]	<no-file>:2:29
+template-pref-member-unresolved-site-list	err	x: [&: {k: *{n: string}}]\nx: [{k: match($.z.n, 1, {n: 1}, {n: 2})}]\nz: {n: integer}	<no-file>:2:9
+template-pref-member-unresolved-site-map	err	x: {&: {k: *{n: string}}}\nx: {a: {k: match($.z.n, 1, {n: 1}, {n: 2})}}\nz: {n: integer}	<no-file>:2:12
+template-pref-member-unresolved-site-second	err	x: [&: {k: *{n: string}}]\nx: [{k: match($.z.n, 1, {n: 1}, {n: 2})}, {k: match($.z.n, 1, {n: 1}, {n: 2})}]\nz: {n: integer}	<no-file>:2:47
+# AN ABSENCE UNDER A TEMPLATE'S PREFERRED MEMBER LEAVES THE DEFAULT, whose own
+# member is then the finding, at every element, as where the two are written
+# out as one meet.
+template-pref-member-absent-first	errc	x: [&: {k: *{n: string}}]\nx: [{k: maybe($.gone)}, {k: maybe($.gone)}]	mapval_no_gen
+template-pref-member-absent-each-element	err	x: [&: {k: *{n: string}}]\nx: [{k: maybe($.gone)}, {k: maybe($.gone)}]	Cannot resolve value at path $.x.1.k.n
+template-pref-member-absent-each-key	err	x: {&: {k: *{n: string}}}\nx: {a: {k: maybe($.gone)}, b: {k: maybe($.gone)}}	Cannot resolve value at path $.x.b.k.n
+template-pref-member-absent-written-out	err	x: [{k: maybe($.gone) & *{n: string}}, {k: maybe($.gone) & *{n: string}}]	Cannot resolve value at path $.x.1.k.n
+template-pref-member-absent-site	err	x: [&: {k: *{n: string}}]\nx: [{k: maybe($.gone)}]	<no-file>:1:17
+template-pref-scalar-absent	errc	x: [&: {k: *string}]\nx: [{k: maybe($.gone)}]	no_gen
+template-pref-member-absent-default-stands	gens	x: [&: {k: *{n: "d"}}]\nx: [{k: maybe($.gone)}, {k: {n: "a"}}]	{"x":[{"k":{"n":"d"}},{"k":{"n":"a"}}]}
 # A relative reference under maybe, or under a bound, as a later
 # argument of a call: TypeScript pathed every argument after the first as
 # an element of the argument list, so the reference read from the wrong

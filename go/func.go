@@ -465,7 +465,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 	}
 
 	// Not resolved YET is not resolved to nothing.
-	if "maybe" == f.name && !ctx.settle {
+	if "maybe" == f.name && !ctx.settle && !ctx.freeze {
 		return residuate(f, base, peer)
 	}
 

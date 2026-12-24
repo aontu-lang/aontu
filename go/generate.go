@@ -87,17 +87,17 @@ func readKey(ctx *Ctx, k, m Val, slot []string) Val {
 	if 0 == maxcc {
 		maxcc = 9
 	}
-	kctx.settle = false
+	kctx.settle, kctx.freeze = false, false
 	last := ""
 	for cc := 0; DONE != out.Dc() && cc < maxcc; cc++ {
 		kctx.cc = cc
 		kctx.slot = slot
 		out = unite(&kctx, out, top())
 		now := out.Canon()
-		if kctx.settle && now == last {
+		if kctx.freeze && now == last {
 			break
 		}
-		kctx.settle = now == last
+		kctx.turn(now == last)
 		last = now
 	}
 	if out.Nil() {

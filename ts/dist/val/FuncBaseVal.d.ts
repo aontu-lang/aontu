@@ -16,6 +16,7 @@ declare class FuncBaseVal extends FeatureVal {
     constructor(spec: ValSpec, ctx?: AontuContext);
     validateArgs(args: Val[], min: number): void;
     make(ctx: AontuContext, _spec: ValSpec): Val;
+    due(ctx: AontuContext): boolean;
     driveStagedArgs(ctx: AontuContext, count: number): boolean;
     stagedReady(ctx: AontuContext, count: number): boolean;
     foldReady(ctx: AontuContext, count: number): boolean;

@@ -88,16 +88,16 @@ function readKey(ctx: AontuContext, k: Val, member: Val, key: string): Val {
   repathInstance(inst, inst.path)
   let out: any = fillPlace(inst, member, kctx)
   let last = ''
-  kctx.settle = false
+  kctx.settle = kctx.freeze = false
   for (let cc = 0; DONE !== out.dc && cc < kctx.budget.passes; cc++) {
     kctx.seen = {}
     kctx.cc = cc
     out = unite(kctx, out, top(), 'pack')
     const now = out.canon
-    if (kctx.settle && now === last) {
+    if (kctx.freeze && now === last) {
       break
     }
-    kctx.settle = now === last
+    kctx.turn(now === last)
     last = now
   }
   if (true === out.isNil) {

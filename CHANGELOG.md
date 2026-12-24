@@ -8,6 +8,42 @@ each change affects.
 
 ## Unreleased
 
+### A default reads its value where it stands
+
+#1184, #1138 and #981. Both engines. `*v` is a default of what `v`
+gives, so a default over a call is one of what the call makes, one over
+a path is one of the value there, and one in a spread's template reads
+the instance it lands in. Both engines froze a default in the pass that
+makes the calls, before those calls had given anything, and read a
+template's default once, in the template. A default now freezes only
+when nothing is left to make. "Before" is `main` and 0.76.3 alike:
+
+| Document | Before | Now |
+|---|---|---|
+| `a: *each([1], {x: 1}) \| list` | `no_gen` | `{"a": [{"x": 1}]}` |
+| `a: *$.m.0 \| integer`, `m: each([1], _)` | `ref` | `{"a": 1, "m": [1]}` |
+| `d: each([1], {w: 5, x: *.w})` | `ref` | `{"d": [{"w": 5, "x": 5}]}` |
+| `m: {&: {k: integer, q: *.k \| 1}, p: {k: 2}}` | `q: 1` | `q: 2` |
+| `m: {&: {k: integer, q: *.k}, p: {k: 2}}` | `no_path` | `q: 2` |
+| `m: {&: {k: integer, q: *.k \| integer}, p: {k: 2}}` | `mapval_spread_required` | `q: 2` |
+| `x: *{a: 1, b: maybe(.d)}` | `mapval_no_gen` | `{"x": {"a": 1}}` |
+
+The fourth row is a **breaking** change: a template's default that names
+a key of its instance wrote the arm beside it, with no error. The same
+default in a name's body already read the instance on `main`.
+
+`vet` answers alike: a default over a call was `incomplete` or `invalid`
+for data the default allows. `vet` in TypeScript also answered `internal`
+on `main` for a document that is one default still waiting for a path,
+such as `*$.x`, and now answers `incomplete` as Go and 0.76.3 do.
+
+A template prints its default as written, `&: {q: *$.z}` where it
+printed `&: {q: *3}`, so the canon and the hash of such a document
+change. Rows: `dr0` on in `test/spec/def-path.tsv` and in
+`test/spec/def-gen.tsv`, the `template-pref-` rows of
+`test/spec/maybe.tsv`, and `template-pref-copy-canon` in
+`test/spec/spread.tsv`.
+
 ### A relative path whose steps spell its own place reads the key beside it
 
 #1283. Both engines. A relative path starts from the map around it, so

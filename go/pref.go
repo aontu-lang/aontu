@@ -144,6 +144,19 @@ func (p *PrefVal) waitsForPath(ctx *Ctx) bool {
 	})
 }
 
+// Whether a path names nothing in a default that holds it, nor in what meets that.
+func strayHeld(ctx *Ctx, r *RefVal) bool {
+	to := r.plainRefPath()
+	for n := range to {
+		held, ok := ctx.armAt[strings.Join(to[:n], "\x00")]
+		if ok && namesNothing(held.arm, to[n:], nil, nil, false) &&
+			(nil == held.peer || namesNothing(held.peer, to[n:], nil, nil, false)) {
+			return true
+		}
+	}
+	return false
+}
+
 // Ruling 53: a path into the default's own place that names no member there, once all has settled.
 func (p *PrefVal) stray(ctx *Ctx, v Val) Val {
 	stray := strayIn(v, p.path)
@@ -553,7 +566,9 @@ func (p *PrefVal) Unify(peer Val, ctx *Ctx) Val {
 	// the same undescended ctx).
 	slot := ctx.slot
 	// Resolve the preferred value (e.g. a function) before comparing.
-	if p.peg.Dc() != DONE && !(ctx.settle && 0 < p.Dc()) {
+	// A default that freezes with a path to nothing in it is read no further: that path is its error.
+	freeze := ctx.freeze
+	if p.peg.Dc() != DONE && !(freeze && nil != strayIn(prefInnerPeg(p), p.path)) {
 		ctx.slot = slot
 		// A default its peers have met that dies once its paths read
 		// leaves the parent arm, as `x | super(x)` does.
@@ -563,7 +578,17 @@ func (p *PrefVal) Unify(peer Val, ctx *Ctx) Val {
 				dead = true
 				return p.peg
 			}
-			return unite(ctx, p.peg, top())
+			was := ""
+			if freeze {
+				was = p.peg.Canon()
+			}
+			read := unite(ctx, p.peg, top())
+			// An absence is no default, so what reads as one stays as written.
+			if _, absent := read.(*AbsentVal); absent {
+				return p.peg
+			}
+			freeze = freeze && was == read.Canon()
+			return read
 		})
 		if dead {
 			return unite(ctx, p.parentArm(ctx), top())
@@ -656,8 +681,8 @@ func (p *PrefVal) Unify(peer Val, ctx *Ctx) Val {
 	// conjunct from the superior-unify (`&:*hello, b:key()` leaves b as
 	// key()&string DONE, never re-driven) — but one whose own value still
 	// waits, as a reference does before its target stands: a later pass
-	// reads it, until the settling pass freezes it. Mirror that exactly.
-	if waits && !ctx.settle {
+	// reads it, until the freezing pass. Mirror that exactly.
+	if waits && !freeze {
 		out.setDc(p.Dc() + 1)
 	} else {
 		if op, ok := out.(*PrefVal); ok && waits {

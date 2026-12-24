@@ -10,6 +10,7 @@ class AontuContext {
     constructor(cfg) {
         this.cc = -1;
         this.settle = false;
+        this.freeze = false;
         this.vars = {};
         this.probe = false;
         this.root = cfg.root;
@@ -68,6 +69,11 @@ class AontuContext {
             ctx._pathidx = undefined;
         }
         return ctx;
+    }
+    // After a pass that changes nothing, one that makes the staged calls, then one that freezes the waiting defaults.
+    turn(same) {
+        this.freeze = same && this.settle;
+        this.settle = same && !this.freeze;
     }
     holdArm(path, arm, peer, own) {
         const ctx = Object.create(this);

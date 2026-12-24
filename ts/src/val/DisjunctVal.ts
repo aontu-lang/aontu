@@ -146,7 +146,7 @@ class DisjunctVal extends JunctionVal {
 
         // An arm's path into its own place that names nothing fails the arm, once all has settled.
         if (0 < trialErr.length || holdsUnmetNil(oval[vI]) ||
-          (true === ctx.settle && undefined !== strayIn(oval[vI], this.path))) {
+          (ctx.freeze && undefined !== strayIn(oval[vI], this.path))) {
           oval[vI] = TRIAL_NIL
         }
         else if (v instanceof PrefVal && !peer.isTop) {

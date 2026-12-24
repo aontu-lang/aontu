@@ -262,13 +262,13 @@ func trialMeet(tctx *Ctx, trial, value Val) Val {
 	if 0 == maxcc {
 		maxcc = 9
 	}
-	tctx.settle = false
+	tctx.settle, tctx.freeze = false, false
 	tctx.cc = 0
 	met := unite(tctx, trial, value)
 	last := ""
 	for cc := 1; cc < maxcc && DONE != met.Dc(); cc++ {
 		now := met.Canon()
-		tctx.settle = now == last
+		tctx.turn(now == last)
 		last = now
 		tctx.cc = cc
 		met = unite(tctx, met, top())

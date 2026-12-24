@@ -30,6 +30,7 @@ type Ctx struct {
 	fixroot   Val
 	ownroot   Val
 	settle    bool
+	freeze    bool
 	vars      map[string]Val // user-provided variables, resolved by $name
 	collect   bool
 	dropped   bool
@@ -81,6 +82,12 @@ type besideTerms struct{ data, lit Val }
 type heldArm struct {
 	arm, peer Val
 	own       bool
+}
+
+// After a pass that changes nothing, one that makes the staged calls, then one that freezes the waiting defaults.
+func (c *Ctx) turn(same bool) {
+	c.freeze = same && c.settle
+	c.settle = same && !c.freeze
 }
 
 func (c *Ctx) holdArm(path []string, arm, peer Val, own bool, fn func() Val) Val {
