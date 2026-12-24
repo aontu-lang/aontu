@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -567,10 +568,7 @@ func TestTlogParseTree(t *testing.T) {
 	}
 
 	// A body longer than the bound is refused rather than parsed.
-	huge := ok.Text
-	for len(huge) <= 1e6 {
-		huge += "padding\n"
-	}
+	huge := ok.Text + strings.Repeat("padding\n", 125000)
 	if _, _, err := TlogParseTree(huge, ok.Origin); nil == err {
 		t.Fatal("parseTree accepted an oversized checkpoint")
 	}

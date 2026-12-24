@@ -180,6 +180,10 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
         }
         return ready;
     }
+    same(peer) {
+        return super.same(peer) || true === peer?.isFunc && this.funcname() === peer.funcname() &&
+            this.arrives === peer.arrives && this.sameParts(peer);
+    }
     clone(ctx, spec) {
         const out = super.clone(ctx, spec);
         if (true === spec?.dup && Array.isArray(this.peg)) {

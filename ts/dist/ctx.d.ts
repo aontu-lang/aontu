@@ -66,6 +66,7 @@ declare class AontuContext {
     _ownroot: any;
     _armAt?: Map<string, [Val, Val | undefined, boolean]>;
     _besideAt?: Map<string, [Val | undefined, Val | undefined]>;
+    _restAt?: Map<string, Val[]>;
     budget: {
         passes: number;
         revisits: number;
@@ -101,6 +102,7 @@ declare class AontuContext {
     }): AontuContext;
     turn(same: boolean): void;
     holdArm(path: string[], arm: Val, peer?: Val, own?: boolean): AontuContext;
+    holdRest(path: string[], rest: Val[]): AontuContext;
     holdBeside(path: string[], data?: Val, lit?: Val): AontuContext;
     holds(keyed: boolean): void;
     keyedAt(path: string[]): boolean | undefined;

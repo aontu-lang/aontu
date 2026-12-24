@@ -37,6 +37,7 @@ import { IntegerVal } from './IntegerVal'
 import { NumberVal } from './NumberVal'
 import { ConjunctVal } from './ConjunctVal'
 import { trialUnify, WRAPPERS } from './FuncBaseVal'
+import { lends, restTerms } from './PrefVal'
 import { VarVal } from './VarVal'
 import { FeatureVal } from './FeatureVal'
 import { landing, pendingMarkWrapper, repathInstance } from './Val'
@@ -54,6 +55,11 @@ const UNSPELLABLE_SEGMENT = '\u0000unspellable'
 // A longer numeral lexes as a number that does not read back as its key.
 const BARE_SEGMENT_RE = /^(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]{1,15})$/
 const LITERAL_WORDS = ['_', 'true', 'false', 'null', 'nil']
+
+function sameSteps(a: any[] = [], b: any[] = []): boolean {
+  return a.length === b.length &&
+    a.every((s: any, i: number) => s === b[i] || (true === s.isVal && s.canon === b[i].canon))
+}
 
 function printedSegment(seg: string): string {
   return UNSPELLABLE_SEGMENT === seg ||
@@ -245,11 +251,26 @@ function markedChild(v: any, part: any): Val | undefined {
 }
 
 
-// A held arm (Decls.armChosen) and its peer answer for the arm's members.
-function heldAt(ctx: AontuContext, refpath: string[], pI: number):
-  [Val, Val | undefined, boolean] | undefined {
+// A declaration is no member, so no other term answers for a name.
+function below([term, parts]: [Val, string[]]): Val | undefined {
+  return parts.reduce((v: any, part) => undefined === v || true === v.aliasKeys?.includes(part) ? undefined :
+    markedChild(v, part), term)
+}
+
+
+type HeldArm = [Val, Val | undefined, boolean]
+
+// What answers for the members a held arm (Decls.armChosen) lacks: its peer and the other terms of the meets around it.
+function besideArm(ctx: AontuContext, [, peer, own]: HeldArm, refpath: string[], at: number): [Val, string[]][] {
+  const beside: [Val, string[]][] = undefined === peer ? [] : [[peer, refpath.slice(at)]]
+  return own ? beside : beside.concat(restTerms(ctx, refpath))
+}
+
+
+function heldAt(ctx: AontuContext, refpath: string[], pI: number): HeldArm | undefined {
   const held = ctx._armAt?.get(refpath.slice(0, pI).join('\u0000'))
-  return undefined === held || undefined === markedChild(held[0], refpath[pI]) ? undefined : held
+  return undefined === held || undefined === markedChild(held[0], refpath[pI]) &&
+    !besideArm(ctx, held, refpath.slice(0, pI + 1), pI).some((r) => undefined !== below(r)) ? undefined : held
 }
 
 
@@ -264,16 +285,18 @@ function heldFrom(ctx: AontuContext, refpath: string[], pI: number): number {
 }
 
 
-// Met with its peer's; one a later meet could still narrow waits (null).
-function heldMet(ctx: AontuContext, mine: Val, peer: Val | undefined, own: boolean,
-  parts: string[]): Val | null {
-  let theirs: any = peer
-  for (const part of parts) {
-    theirs = undefined === theirs ? undefined : markedChild(theirs, part)
+// Met with what they have; one a later meet could still narrow waits (null).
+function heldMet(ctx: AontuContext, mine: Val, held: HeldArm, refpath: string[], at: number): Val | null {
+  let met = mine
+  let waits = true !== ctx.settle
+  for (const beside of besideArm(ctx, held, refpath, at)) {
+    const theirs = below(beside)
+    waits ||= undefined === theirs ? lends(...beside) : !theirs.done
+    if (undefined !== theirs && true !== (met as any).isScalar && met.done) {
+      met = trialUnify(ctx, met.clone(ctx), theirs.clone(ctx)) ?? met
+    }
   }
-  const met = undefined === theirs || true === (mine as any).isScalar || !mine.done ? mine :
-    trialUnify(ctx, mine.clone(ctx), theirs.clone(ctx)) ?? mine
-  return own || true === (met as any).isScalar || true === ctx.settle ? met : null
+  return held[2] || true === (met as any).isScalar || !waits ? met : null
 }
 
 
@@ -497,10 +520,7 @@ class RefVal extends FeatureVal {
           out = makeNilErr(ctx, 'ref[' + this.peg + ']', this, peer)
         }
 
-        // same path
-        else if (this.spelling ===
-          (true === (peer as any).isRef ? (peer as any).spelling : peer.canon) &&
-          String(this.froot) === String((peer as any).froot)) {
+        else if (this.samePath(peer)) {
           out = this
         }
 
@@ -540,7 +560,6 @@ class RefVal extends FeatureVal {
 
   find(ctx: AontuContext, snap?: boolean) {
     let out: Val | undefined = undefined
-    this.waits = false
     if (memberShort(this)) {
       return undefined
     }
@@ -643,8 +662,7 @@ class RefVal extends FeatureVal {
       let node: any = ctx.root
 
       let nopath = offtop
-      let held = false
-      let peer: [Val | undefined, boolean, number] = [undefined, false, 0]
+      let held: [HeldArm, number] | undefined
 
       if (!offtop && null != node) {
         pI = heldFrom(ctx, refpath, pI)
@@ -654,8 +672,7 @@ class RefVal extends FeatureVal {
           const arm = heldAt(ctx, refpath, pI)
           if (undefined !== arm) {
             node = arm[0]
-            held = true
-            peer = [arm[1], arm[2], pI]
+            held = [arm, pI]
           }
           node = throughWrap(node)
 
@@ -709,23 +726,25 @@ class RefVal extends FeatureVal {
             node = 1 === kids.length ? kids[0] : new ConjunctVal({ peg: kids }, ctx)
           }
           // A choice inside a held arm is read before the arm: wait for it.
-          else if (node.done && !(held && (true === (node as any).isDisjunct ||
+          else if (node.done && !(undefined !== held && (true === (node as any).isDisjunct ||
             true === (node as any).isPref))) {
-            nopath = true
-            break;
+            node = undefined
           }
           else {
             break;
           }
 
+          if (null == node && undefined !== held) {
+            node = besideArm(ctx, held[0], refpath.slice(0, pI + 1), held[1]).map(below).find((kid) => undefined !== kid)
+          }
           if (null == node) {
-            nopath = true
+            nopath = undefined === held || held[0][2]
             break
           }
 
         }
-        if (held && !nopath && pI === refpath.length) {
-          node = heldMet(ctx, node, peer[0], peer[1], refpath.slice(peer[2]))
+        if (undefined !== held && !nopath && pI === refpath.length) {
+          node = heldMet(ctx, node, held[0], refpath, held[1])
         }
       }
 
@@ -764,6 +783,7 @@ class RefVal extends FeatureVal {
       }
       else if (pI === refpath.length) {
         out = node
+        this.waits = this.waits && null == node
 
         if (undefined !== ctx.reads && null != node) {
           // The root's own address is `$`, as the coverage walk spells
@@ -965,8 +985,15 @@ class RefVal extends FeatureVal {
   }
 
 
-  same(peer: Val): boolean {
-    return null == peer ? false : this.peg === peer.peg
+  // Not by spelling: a key can hold a dot, and each file can declare its own `%c`.
+  samePath(peer: any): boolean {
+    return true === peer?.isRef && this.absolute === peer.absolute && this.global === peer.global &&
+      sameSteps(this.froot, peer.froot) && sameSteps(this.peg, peer.peg)
+  }
+
+
+  same(peer: any): boolean {
+    return this.samePath(peer) && this.waits === peer.waits
   }
 
 
@@ -1012,10 +1039,9 @@ class RefVal extends FeatureVal {
   }
 
 
-  // THE REFERENCE'S OWN SPELLING: the alias name, or the path. This is
-  // the reference's identity (the snapshot key of a ref spread, the
-  // same-path test in unify), which `canon` below is not once an
-  // expansion is attached.
+  // THE REFERENCE'S OWN SPELLING: the alias name, or the path. With its
+  // site it keys the snapshot of a ref spread, which `canon` below
+  // can't once an expansion is attached.
   get spelling(): string {
     return this.spelt(false)
   }

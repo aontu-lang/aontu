@@ -22,6 +22,7 @@ import (
 var semverRe = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
 
 func TestSpec(t *testing.T) {
+	t.Parallel()
 	specDir := filepath.Join("..", "test", "spec")
 	entries, err := os.ReadDir(specDir)
 	if err != nil {

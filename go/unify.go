@@ -270,7 +270,8 @@ func uniteRaw(ctx *Ctx, a, b Val) Val {
 			return drive(b, a)
 		}
 	}
-	if _, op := b.(*PlusOpVal); op && DONE != b.Dc() && isScalarVal(a) {
+	_, opA := a.(*PlusOpVal)
+	if _, opB := b.(*PlusOpVal); opB && DONE != b.Dc() && !opA && (isDisjunct(a) || !drives(a)) {
 		return drive(b, a)
 	}
 	return drive(a, b)
@@ -796,9 +797,4 @@ func residuePaths(v Val, max int) []string {
 func isDrivingOp(v Val) bool {
 	_, ok := v.(*PlusOpVal)
 	return ok && (waitsOnHole(v) || holdsStaged(v))
-}
-
-func isScalarVal(v Val) bool {
-	_, ok := v.(*ScalarVal)
-	return ok
 }

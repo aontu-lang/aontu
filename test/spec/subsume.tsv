@@ -115,6 +115,7 @@ default-clash-the-parse-hides-is-an-error	subsume	a:any	a:*1|string|*x	{"finding
 # ungated rank-2 pref presenting as any. Parity-probed.
 default-rank-min	subsume	a:(*2|number)|string	a:*2|string|**x	{"findings":[],"verdict":"subsumes"}
 default-agree	subsume	a:(*1|number)|string	a:(*1|number)|(*1|string)	{"findings":[],"verdict":"subsumes"}
+default-held-by-a-check-agrees	subsume	x:*({a:1}&must(map,"m"))|map	x:*({a:1}&must(map,"m"))|map	{"findings":[],"verdict":"subsumes"}
 # REFLEXIVITY IS A LAW (2026-08-27). Every value admits itself,
 # residue included: the set admitted by `integer & min(0)` is exactly
 # the set admitted by `integer & min(0)`. Without it, a constraint

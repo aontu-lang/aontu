@@ -76,14 +76,12 @@ class MaybeFuncVal extends FuncBaseVal {
     ;(actx as any)._trialMode = false
     const out = unite(actx, args[0], top(), 'maybe')
     this.pathWaits = true === out.isRef && !out.done
-    if (this.pathWaits && ctx.freeze && strayHeld(ctx, out as any)) {
+    if (this.pathWaits && ctx.freeze && strayHeld(ctx, [].concat((out as any).plainRefPath()))) {
       return this.place(new AbsentVal({}, ctx))
     }
 
-    // ONLY a missing referent: a conflict inside the argument, or a deeper path that names nothing, stays an error.
-    const at = args[0].path
-    const inside = at.length < out.path.length && at.every((p, i) => p === out.path[i])
-    if (out.isNil && 'reference' === (out as any).class && !inside) {
+    // ONLY a missing referent: a conflict inside the argument stays an error.
+    if (out.isNil && 'reference' === (out as any).class) {
       return this.place(new AbsentVal({}, ctx))
     }
 

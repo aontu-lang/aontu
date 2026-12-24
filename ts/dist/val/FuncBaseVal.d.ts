@@ -20,6 +20,7 @@ declare class FuncBaseVal extends FeatureVal {
     driveStagedArgs(ctx: AontuContext, count: number): boolean;
     stagedReady(ctx: AontuContext, count: number): boolean;
     foldReady(ctx: AontuContext, count: number): boolean;
+    same(peer: any): boolean;
     clone(ctx: AontuContext, spec?: ValSpec): Val;
     residuate(peer: Val, ctx: AontuContext): Val;
     unify(peer: Val, ctx: AontuContext): Val;

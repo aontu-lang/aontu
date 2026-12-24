@@ -247,6 +247,12 @@ class FuncBaseVal extends FeatureVal {
   }
 
 
+  same(peer: any): boolean {
+    return super.same(peer) || true === peer?.isFunc && this.funcname() === peer.funcname() &&
+      (this as any).arrives === peer.arrives && this.sameParts(peer)
+  }
+
+
   clone(ctx: AontuContext, spec?: ValSpec): Val {
     const out = super.clone(ctx, spec) as FuncBaseVal
     if (true === spec?.dup && Array.isArray(this.peg)) {

@@ -291,6 +291,7 @@ func TestUnifiedDiff(t *testing.T) {
 // refused for its syntax, its depth or the language it states, and
 // nothing else.
 func TestEveryCorpusDocumentFormatsToAFixedPoint(t *testing.T) {
+	t.Parallel()
 	var files []string
 	for _, dir := range []string{filepath.Join("..", "use-cases"), filepath.Join("..", "test", "spec", "files")} {
 		err := filepath.Walk(dir, func(path string, info os.FileInfo, err error) error {

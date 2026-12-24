@@ -395,7 +395,10 @@ vet-at-alias-chain-inner-closed	vet	%F = close({ n: string })\n%U = close({ p: s
 # against. The span is deliberately absent in both ports: the operands
 # have been driven, so the value no longer occupies the text that was
 # written.
-vet-residual-op-keeps-its-document	vet	x: min(3)	x: $.z+1\nz: 1\n	{"findings":[{"actual":"$.z+1","class":"conflict","code":"constraint","expected":"min(3)","path":"$.x","pointer":"/x","severity":"error","sites":[{"col":4,"file":"data","len":-1,"role":"data","row":1,"src":"","value":"$.z+1"},{"col":4,"file":"schema","len":3,"role":"schema","row":1,"src":"min","value":"min(3)"}]}],"truncated":false,"verdict":"invalid"}
+# What it makes once they are done stands in its place, as a call's
+# result does.
+vet-residual-op-keeps-its-document	vet	x: min(3)	x: $.z+1\nz: 1\n	{"findings":[{"actual":"2","class":"conflict","code":"constraint","expected":"min(3)","path":"$.x","pointer":"/x","severity":"error","sites":[{"col":4,"file":"data","len":-1,"role":"data","row":1,"src":"","value":"2"},{"col":4,"file":"schema","len":3,"role":"schema","row":1,"src":"min","value":"min(3)"}]}],"truncated":false,"verdict":"invalid"}
+vet-op-beside-a-choice-keeps-its-document	vet	x: integer | "s"	x: "a"+$.z\nz: "b"\n	{"findings":[{"class":"conflict","code":"empty","path":"$.x","pointer":"/x","severity":"error","sites":[{"col":4,"file":"data","len":-1,"role":"data","row":1,"src":"","value":"\\"ab\\""},{"col":4,"file":"schema","len":7,"role":"schema","row":1,"src":"integer","value":"integer|\\"s\\""}]}],"truncated":false,"verdict":"invalid"}
 #
 # A HOLE IS A POSITION IN THE DESTINATION, not a copy of the source.
 # `pack(src, {k:_})` fills `_` with the source child, and the filled
@@ -1468,3 +1471,19 @@ vet-filter-condition-default-arm-unsettled	verdict	x: filter([{a: integer}], {a:
 # schema's error, as #1203 records.
 vet-a-match-in-a-template-reads-a-relative-path-at-its-instance	verdict	k: integer\nx: each(match($.k, 1, [1], []), match($.k, 1, (..k), 0))	{"k": 1}	{"verdict":"valid"}
 vet-a-match-in-a-template-waits-for-its-instances	verdict	k: integer\nx: each(match($.k, 1, [1], []), match($.k, 1, (..k), 0))	{}	{"verdict":"incomplete"}
+
+# Two arms that say the same are one, so a wrong member in them is
+# reported where it stands, not as `empty` at the disjunction. The arm
+# that is dropped leaves its deprecation, at any depth.
+vet-equal-arms-wrong-member	vet	b: integer\nx: {a: $.b + 1} | {a: $.b + 1}	{"b": 1, "x": {"a": 3}}	{"findings":[{"class":"conflict","code":"scalar_value","path":"$.x.a","pointer":"/x/a","severity":"error","sites":[{"col":21,"file":"data","len":1,"role":"data","row":1,"src":"3","value":"3"},{"col":8,"file":"schema","len":-1,"role":"schema","row":2,"src":"","value":"2"}]}],"truncated":false,"verdict":"invalid"}
+vet-equal-arms-wrong-member-choice	vet	x: {a: 1 | 2} | {a: 1 | 2}	{"x": {"a": 3}}	{"findings":[{"class":"conflict","code":"empty","path":"$.x.a","pointer":"/x/a","severity":"error","sites":[{"col":13,"file":"data","len":1,"role":"data","row":1,"src":"3","value":"3"},{"col":8,"file":"schema","len":1,"role":"schema","row":1,"src":"1","value":"1|2"}]}],"truncated":false,"verdict":"invalid"}
+vet-equal-arms-deprecated-within	vet	x: {a: 1 | 2} | {a: 1 | deprecate(2, "old")}	{"x": {"a": 2}}	{"findings":[{"class":"compat","code":"deprecated","path":"$.x.a","pointer":"/x/a","severity":"warning","sites":[{"col":12,"file":"schema","len":1,"role":"schema","row":1,"src":"2","value":"2"}]}],"truncated":false,"verdict":"valid"}
+vet-equal-arms-deprecated-meet	vet	z: integer\nw: match($.z, 1, {b: 1}, {b: 2})\nx: ({a: 1} & $.w) | ({a: deprecate(1, "old")} & $.w)	{"z": 1}	{"findings":[{"class":"compat","code":"deprecated","path":"$.x.a","pointer":"/x/a","severity":"warning","sites":[{"col":9,"file":"schema","len":1,"role":"schema","row":3,"src":"1","value":"1"}]}],"truncated":false,"verdict":"valid"}
+
+# An arm the data do not take leaves no deprecation on them.
+vet-arm-not-taken-leaves-no-deprecation	vet	x: {t: "p", h: deprecate(integer, "old")} | {t: "q", h: integer}	{"x": {"t": "q", "h": 1}}	{"findings":[],"truncated":false,"verdict":"valid"}
+vet-arm-taken-leaves-its-deprecation	vet	x: {t: "p", h: deprecate(integer, "old")} | {t: "q", h: integer}	{"x": {"t": "p", "h": 1}}	{"findings":[{"class":"compat","code":"deprecated","path":"$.x.h","pointer":"/x/h","severity":"warning","sites":[{"col":23,"file":"data","len":1,"role":"data","row":1,"src":"1","value":"1"}]}],"truncated":false,"verdict":"valid"}
+vet-arm-taken-leaves-its-deprecation-first	vet	x: {t: "q", h: integer} | {t: "p", h: deprecate(integer, "old")}	{"x": {"t": "p", "h": 1}}	{"findings":[{"class":"compat","code":"deprecated","path":"$.x.h","pointer":"/x/h","severity":"warning","sites":[{"col":23,"file":"data","len":1,"role":"data","row":1,"src":"1","value":"1"}]}],"truncated":false,"verdict":"valid"}
+
+# An arm reads its own path in the call beside it before it is judged.
+vet-arm-read-in-a-call-beside-a-peer	vet	x: {b: close([..k])} & ({k: 1} | {k: integer})	{"x": {"k": 2, "b": [1]}}	{"findings":[{"class":"conflict","code":"empty","path":"$.x","pointer":"/x","severity":"error","sites":[{"col":7,"file":"data","len":1,"role":"data","row":1,"src":"{","value":"{\\"b\\":[1],\\"k\\":2}"},{"col":24,"file":"schema","len":1,"role":"schema","row":1,"src":"(","value":"{\\"b\\":[1],\\"k\\":1}|{\\"b\\":close([2]),\\"k\\":integer}"}]}],"truncated":false,"verdict":"invalid"}

@@ -134,3 +134,29 @@ disjunct-arm-stray-path-in-an-optional-member	gens	x?: {a: 1, b: .d} | "z"	{"x":
 disjunct-arm-stray-paths-leave-no-arm	errc	x: {a: 1, b: .d} | {c: .q}	empty
 disjunct-arm-path-a-met-map-answers	gens	x: ({a: 1, b: .d} | "z") & {d: 5}	{"x":{"a":1,"b":5,"d":5}}
 disjunct-arm-path-a-later-statement-answers	gens	x: {a: 1, b: .d} | "z"\nx: {d: 5}	{"x":{"a":1,"b":5,"d":5}}
+
+# Arms that say the same are one arm: kinds, and what holds a path, a
+# disjunction, a meet, an operation or a call. Order, and the rank of a
+# default, tell two arms apart.
+equal-arms-canon-kinds	canon	a: map | map\nb: list | map | list\nc: constraint | constraint\nd: empty() | empty()\ne: close() | close()	{"a":map,"b":list|map,"c":constraint,"d":empty(),"e":close()}
+equal-arms-canon-operation	canon	k: integer\nx: ($.k + 1) | ($.k + 1)	{"k":integer,"x":$.k+1}
+equal-arms-canon-operands-turned	canon	k: integer\nx: ($.k + 1) | (1 + $.k)	{"k":integer,"x":$.k+1|1+$.k}
+equal-arms-canon-call	canon	k: integer\nx: match($.k, 1, 2, 3) | match($.k, 1, 2, 3)	{"k":integer,"x":match($.k,1,2,3)}
+equal-arms-canon-choice	canon	x: {a: 1 | 2} | {a: 1 | 2}	{"x":{"a":1|2}}
+equal-arms-canon-choice-turned	canon	x: {a: 1 | 2} | {a: 2 | 1}	{"x":{"a":1|2}|{"a":2|1}}
+equal-arms-canon-default	canon	x: {a: *1 | 2} | {a: *1 | 2}	{"x":{"a":*1|2}}
+equal-arms-canon-default-rank	canon	x: {a: *1 | 2} | {a: **1 | 2}	{"x":{"a":*1|2}|{"a":**1|2}}
+equal-arms-canon-meet	canon	x: ({c: 1} & must({b: any}, "m")) | ({c: 1} & must({b: any}, "m"))	{"x":{"c":1}&must({"b":any},"m")}
+# A mark tells arms apart at any depth, though no canon prints it.
+equal-arms-canon-mark	canon	x: {h: hide(1)} | {h: 1}	{"x":{"h":1}|{"h":1}}
+equal-arms-canon-mark-within	canon	x: {k: {h: type(1)}} | {k: {h: 1}}	{"x":{"k":{"h":1}}|{"k":{"h":1}}}
+equal-arms-canon-marks-alike	canon	x: {h: hide(1)} | {h: hide(1)}	{"x":{"h":1}}
+
+# What an arm that is not left gives the value it met, a record as well as
+# a mark, stands on no other arm's.
+disjunct-arm-left-takes-no-rider	canon	x: {t: "p", h: meta(integer, {a: 1})} | {t: "q", h: integer}\nx: {t: "q", h: 1}	{"x":{"h":1,"t":"q"}}
+
+# A path that waits for its target stays apart from the disjunction beside it.
+disjunct-beside-a-path-that-waits	canon	x: (1 | 2) & $.w.y\nw: {y: match($.z, 4, 1, 2)}\nz: integer	{"w":{"y":match($.z,4,1,2)},"x":$.w.y&(1|2),"z":integer}
+disjunct-default-beside-a-path-that-waits	canon	x: (*{b: 1} | {c: 1}) & $.w.y\nw: {y: match($.z, 4, {g: 1}, {})}\nz: integer	{"w":{"y":match($.z,4,{"g":1},{})},"x":$.w.y&(*{"b":1}|{"c":1}),"z":integer}
+disjunct-beside-paths-that-wait	canon	x: ({a: 1} | {b: 1}) & $.w.y & {b: 2} & $.w.v\nw: {y: match($.z, 4, {g: 1}, {}), v: $.w.y}\nz: integer	{"w":{"v":$.w.y,"y":match($.z,4,{"g":1},{})},"x":$.w.v&$.w.y&{"a":1,"b":2},"z":integer}
