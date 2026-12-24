@@ -178,3 +178,20 @@ typed-rule-in-a-hidden-member-refused	errc	v: $.T & {p: {s: 2, t: 1}}\nT: hide({
 hidden-rule-beside-another-term-refused	errc	T: type({q: 1} & {p: hide({s: integer, t: integer} & must({s: .t}, "m"))})\nv: $.T & {p: {s: 2, t: 1}}	must
 rule-over-two-fields-one-a-default	gens	v: {s: *1 | integer, t: *1 | integer} & must({s: .t}, "m")\nv: {s: 2}	{"v":{"s":2,"t":1}}
 rule-over-two-fields-one-a-default-bounded	errc	v: {s: *1 | integer, t: *1 | integer} & must({s: min(.t)}, "m")\nv: {s: 0}	must
+
+# A rider or a seal around a type whose rule waits meets what stands beside it, a new key and another rule with it.
+opened-rule-with-a-new-key	gens	T: type({s: integer, e: integer} & must({e: min(.s)}, "m"))\nv: open($.T) & {n: string} & {n: "a", s: 1, e: 2}	{"v":{"e":2,"n":"a","s":1}}
+opened-rule-with-a-new-key-refused	errc	T: type({s: integer, e: integer} & must({e: min(.s)}, "m"))\nv: open($.T) & {n: string} & {n: "a", s: 3, e: 2}	must
+opened-rule-in-a-type-with-a-new-key	gens	T: type({s: integer, e: integer} & must({e: min(.s)}, "m"))\nU: type(open($.T) & {n: string})\nv: $.U & {n: "a", s: 1, e: 2}	{"v":{"e":2,"n":"a","s":1}}
+opened-rule-in-a-type-with-another-rule	gens	T: type({s: integer, e: integer} & must({e: min(.s)}, "m"))\nU: type(open($.T) & must({s: min(1)}, "x"))\nv: $.U & {s: 1, e: 2}	{"v":{"e":2,"s":1}}
+opened-rule-in-a-type-the-other-rule-refuses	errc	T: type({s: integer, e: integer} & must({e: min(.s)}, "m"))\nU: type(open($.T) & must({s: min(1)}, "x"))\nv: $.U & {s: 0, e: 2}	must
+opened-rule-in-a-type-the-first-rule-refuses	errc	T: type({s: integer, e: integer} & must({e: min(.s)}, "m"))\nU: type(open($.T) & must({s: min(1)}, "x"))\nv: $.U & {s: 3, e: 2}	must
+sealed-rule-in-a-type-with-another-rule	gens	T: type({s: integer, e: integer} & must({e: min(.s)}, "m"))\nU: type(close($.T) & must({s: min(1)}, "x"))\nv: $.U & {s: 1, e: 2}	{"v":{"e":2,"s":1}}
+sealed-rule-with-a-new-key	errc	T: type({s: integer, e: integer} & must({e: min(.s)}, "m"))\nv: close($.T) & {n: "a", s: 1, e: 2}	closed
+documented-rule-with-a-new-key	errc	T: type({s: integer, e: integer} & must({e: min(.s)}, "m"))\nv: meta($.T, {d: 1}) & {n: "a", s: 1, e: 2}	closed
+documented-name-with-a-new-key	gens	%T = {s: integer, e: integer} & must({e: min(.s)}, "m")\nv: meta(%T, {d: 1}) & {n: "a", s: 1, e: 2}	{"v":{"e":2,"n":"a","s":1}}
+# A type() or a hide() written beside what it meets judges it, though its place is left out.
+typed-rule-beside-a-wrong-kind	errc	T: type({s: integer, e: integer} & must({e: min(.s)}, "m"))\nv: type($.T) & {s: "a"}	no_scalar_unify
+hidden-rule-beside-data-it-refuses	errc	T: type({s: integer, e: integer} & must({e: min(.s)}, "m"))\nv: hide(open($.T)) & {n: string} & {s: 3, e: 2, n: "a"}	must
+hidden-rule-beside-data-it-takes	gens	T: type({s: integer, e: integer} & must({e: min(.s)}, "m"))\nv: hide(open($.T)) & {n: string} & {s: 1, e: 2, n: "a"}	{}
+opened-type-with-a-new-key	gens	T: type({s: integer, e: integer} & must({e: min(.s)}, "m"))\nv: open(type($.T)) & {n: string} & {s: 1, e: 2, n: "a"}	{}

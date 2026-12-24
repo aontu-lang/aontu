@@ -30,7 +30,7 @@ import {
 
 import { ConjunctVal } from '../val/ConjunctVal'
 import { FeatureVal } from '../val/FeatureVal'
-import { plainCopy } from '../val/SealVal'
+import { bagOf, plainCopy } from '../val/SealVal'
 import { bagMembers } from './members'
 import { repathInstance } from './Val'
 import { walkVals } from '../walk'
@@ -162,11 +162,28 @@ function inTrial<T>(ctx: AontuContext, trial: (err: any[]) => T): T {
 const WRAPPERS = new Set(['meta', 'deprecate', 'ident', 'type', 'hide', 'close', 'open'])
 
 
-// A rider, a mark or a seal around a container holding a hole, or, `waits`, a rider or a seal around any: no call.
+// What a map, a list, a meet, a rider, a mark or a seal holds.
+const termsOf = (v: any): any[] | undefined =>
+  true === v.isMap || true === v.isList || true === v.isConjunct ? Object.values(v.peg) :
+    true === v.isFunc && WRAPPERS.has(v.funcname()) ? v.peg : undefined
+const keptCheck = (v: any): boolean => undefined !== v.kept
+const holdsKept = (v: any): boolean => keptCheck(v) || true === termsOf(v)?.some(holdsKept)
+const settledButChecks = (v: any): boolean =>
+  true === v.done || keptCheck(v) || true === termsOf(v)?.every(settledButChecks)
+
+
+// A type() or hide() that waits only for checks kept as written, which each copy reads again.
+const keepsChecks = (v: any): boolean =>
+  (true === v.isTypeFunc || true === v.isHideFunc) && holdsKept(v) && settledButChecks(v)
+
+
+// A rider, a mark or a seal around a container holding a hole, or, `waits`, around any: no call.
+// A mark over a call still to be made would leave it unmade.
 function wrapsBag(v: any, waits?: boolean): boolean {
   const inner = true === v?.isFunc && WRAPPERS.has(v.funcname()) ? v.peg[0] : undefined
-  return null != inner && !(waits && (true === v.isTypeFunc || true === v.isHideFunc)) &&
-    (true === inner.isMap || true === inner.isList ? true === waits || hasPlace(inner) : wrapsBag(inner, waits))
+  const bag = bagOf(inner)
+  return null != inner && !(waits && (true === v.isTypeFunc || true === v.isHideFunc) && !keepsChecks(v)) &&
+    (true === bag.isMap || true === bag.isList ? true === waits || hasPlace(bag) : wrapsBag(inner, waits))
 }
 
 
@@ -572,7 +589,7 @@ class FuncBaseVal extends FeatureVal {
   }
 
 
-} /* node:coverage ignore next 11 */
+} /* node:coverage ignore next 13 */
 
 
 export {
@@ -583,4 +600,6 @@ export {
   feeding,
   FuncBaseVal,
   WRAPPERS,
+  keptCheck,
+  keepsChecks,
 }

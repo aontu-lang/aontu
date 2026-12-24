@@ -239,7 +239,7 @@ func siteOf(v Val, prov vetProv, sources vetSources) *VetSite {
 	}
 	return &VetSite{
 		Col: col, File: prov.name(file, role), Len: v.srclen(), Role: role,
-		Row: row, Src: v.srctext(), Value: v.Canon(),
+		Row: row, Src: v.srctext(), Value: framed(v),
 	}
 }
 

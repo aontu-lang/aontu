@@ -104,10 +104,7 @@ func holdParse(f *FuncVal, base []string, peer Val) Val {
 			pathEq(pf.path, f.path) && pf.Canon() == f.Canon() {
 			return f
 		}
-		cj := newConjunct([]Val{f, peer})
-		cj.path = cp(f.path)
-		cj.site.sp, cj.site.spu, cj.site.url = f.site.sp, f.site.spu, f.site.url
-		return cj
+		return waitingMeet(f, peer, f.path)
 	}
 }
 

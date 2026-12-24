@@ -1,7 +1,7 @@
 "use strict";
 /* Copyright (c) 2021-2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.AontuError = exports.lostToKind = void 0;
+exports.AontuError = exports.framed = exports.lostToKind = void 0;
 exports.getHint = getHint;
 exports.makeNilErr = makeNilErr;
 exports.overKind = overKind;
@@ -56,6 +56,7 @@ function overKind(ctx, nil) {
 const lostToKind = (errs) => errs.some((e) => NilVal_1.TRIAL_OVER_KIND === e || true === e.overKind);
 exports.lostToKind = lostToKind;
 const framed = (v) => v.framed ?? v.canon;
+exports.framed = framed;
 function descErr(err, errctx) {
     if (err?.isNil) {
         if ((null == err.msg || '' === err.msg) && null != err.parse) {

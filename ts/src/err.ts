@@ -303,6 +303,7 @@ export {
   makeNilErr,
   overKind,
   descErr,
+  framed,
   AontuError,
   setColor,
   colorActive,

@@ -27,6 +27,14 @@ type ConjunctVal struct {
 	own   bool
 }
 
+// waitingMeet is the meet of a value that waits with its peer, standing where the value is written.
+func waitingMeet(v, peer Val, path []string) *ConjunctVal {
+	held := newConjunct([]Val{v, peer})
+	held.path = cp(path)
+	held.site.sp, held.site.spu, held.site.url, held.site.src = v.pos(), v.posu(), v.srcurl(), v.srctext()
+	return held
+}
+
 func newConjunct(terms []Val) *ConjunctVal {
 	c := &ConjunctVal{peg: terms}
 	c.site.sp = -1
@@ -367,9 +375,7 @@ func (c *ConjunctVal) unheld(t, other Val) Val {
 func (c *ConjunctVal) apart(terms []Val, peer Val, ctx *Ctx) Val {
 	if slices.ContainsFunc(terms, pending) {
 		c.own = true
-		out := newConjunct([]Val{c, peer})
-		out.path = cp(c.path)
-		out.site.sp, out.site.spu, out.site.url, out.site.src = c.site.sp, c.site.spu, c.site.url, c.site.src
+		out := waitingMeet(c, peer, c.path)
 		out.setDc(c.dc + 1)
 		return out
 	}

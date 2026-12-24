@@ -103,7 +103,7 @@ function siteOf(v, prov) {
         len: v.site.len,
         role,
         src: v.site.src,
-        value: v.canon,
+        value: (0, err_1.framed)(v),
     };
 }
 // The data site first — it is the thing to fix — then the schema site.
@@ -537,8 +537,7 @@ function vet(schemaSrc, dataSrc, opts) {
             };
         }
     }
-    // 3. Both documents get their provenance stamped BEFORE they meet, so
-    //    every site in the result knows which document it came from.
+    // 3. Both documents are stamped BEFORE they meet, so every site knows its own.
     const dataCtx = aontu.ctx({ collect: true });
     const dataVal = aontu.parse(dataSrc, dataOpts, dataCtx);
     if (0 < dataCtx.err.length || null == dataVal) {

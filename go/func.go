@@ -31,15 +31,17 @@ func answersAt(f *FuncVal, out Val) bool {
 var wrapperFuncs = map[string]bool{"meta": true, "deprecate": true, "ident": true,
 	"type": true, "hide": true, "close": true, "open": true}
 
-// A rider, a mark or a seal around a container holding a hole, or, `waits`, a rider or a seal around any: no call.
+// A rider, a mark or a seal around a container holding a hole, or, `waits`, around any: no call.
+// A mark over a call still to be made would leave it unmade.
 func wrapsBag(v Val, waits bool) bool {
 	f, ok := v.(*FuncVal)
-	if !ok || !wrapperFuncs[f.name] || 0 == len(f.peg) || (waits && ("type" == f.name || "hide" == f.name)) {
+	if !ok || !wrapperFuncs[f.name] || 0 == len(f.peg) ||
+		(waits && ("type" == f.name || "hide" == f.name) && !keepsChecks(f)) {
 		return false
 	}
-	switch f.peg[0].(type) {
+	switch bag := bagOf(f.peg[0]).(type) {
 	case *MapVal, *ListVal:
-		return waits || holeIn(f.peg[0], true)
+		return waits || holeIn(bag, true)
 	}
 	return wrapsBag(f.peg[0], waits)
 }
@@ -725,10 +727,7 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		out = peer
 	} else {
 		f.notdone()
-		cj := newConjunct([]Val{f, peer})
-		cj.path = cp(f.path) // TS defer branch: out.path = this.path
-		cj.site.sp, cj.site.spu, cj.site.url = f.site.sp, f.site.spu, f.site.url
-		out = cj
+		out = waitingMeet(f, peer, f.path)
 	}
 
 	// What holds a recursion is taken once the document settles, as maybe() takes it.
@@ -762,10 +761,7 @@ func residuate(f *FuncVal, base []string, peer Val) Val {
 			pathEq(pf.path, f.path) && pf.Canon() == f.Canon() {
 			return f
 		}
-		cj := newConjunct([]Val{f, peer})
-		cj.path = cp(f.path)
-		cj.site.sp, cj.site.spu, cj.site.url = f.site.sp, f.site.spu, f.site.url
-		return cj
+		return waitingMeet(f, peer, f.path)
 	}
 }
 
@@ -1073,7 +1069,7 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 			d.inverses = []string{invname}
 		}
 		out := newGraphAtom(d)
-		out.site.sp, out.site.spu, out.site.url = f.site.sp, f.site.spu, f.site.url
+		out.site.sp, out.site.spu, out.site.url, out.site.src = f.site.sp, f.site.spu, f.site.url, f.site.src
 		out.path = cp(base)
 		return out
 	case "relate":
@@ -1085,7 +1081,7 @@ func (f *FuncVal) resolve(ctx *Ctx, base []string, args []Val) Val {
 			rt = args[0]
 		}
 		out := newRelate(rt)
-		out.site.sp, out.site.spu, out.site.url = f.site.sp, f.site.spu, f.site.url
+		out.site.sp, out.site.spu, out.site.url, out.site.src = f.site.sp, f.site.spu, f.site.url, f.site.src
 		out.path = cp(base)
 		return out
 	case "super":
@@ -1129,13 +1125,13 @@ func superOf(path []string, v Val) Val {
 	case *RecurseVal:
 		nf := newFunc("super", []Val{clonePath(tv, cp(path))})
 		nf.path = cp(path)
-		nf.site.sp, nf.site.spu, nf.site.url = tv.site.sp, tv.site.spu, tv.site.url
+		nf.site.sp, nf.site.spu, nf.site.url, nf.site.src = tv.site.sp, tv.site.spu, tv.site.url, tv.site.src
 		return nf
 
 	case *MapVal:
 		out := newMap()
 		out.path = cp(path)
-		out.site.sp, out.site.spu, out.site.url = tv.site.sp, tv.site.spu, tv.site.url
+		out.site.sp, out.site.spu, out.site.url, out.site.src = tv.site.sp, tv.site.spu, tv.site.url, tv.site.src
 		out.closed, out.dirSealed = tv.closed, tv.dirSealed
 		out.optional = append([]string{}, tv.optional...)
 		if tv.spread != nil {
@@ -1153,7 +1149,7 @@ func superOf(path []string, v Val) Val {
 		}
 		out := newList(elems)
 		out.path = cp(path)
-		out.site.sp, out.site.spu, out.site.url = tv.site.sp, tv.site.spu, tv.site.url
+		out.site.sp, out.site.spu, out.site.url, out.site.src = tv.site.sp, tv.site.spu, tv.site.url, tv.site.src
 		out.closed, out.dirSealed = tv.closed, tv.dirSealed
 		if tv.spread != nil {
 			out.spread = superTemplate(append(cp(path), "&"), tv.spread)
@@ -1182,7 +1178,7 @@ func superOf(path []string, v Val) Val {
 		}
 		out := newDisjunct(arms)
 		out.path = cp(path)
-		out.site.sp, out.site.spu, out.site.url = tv.site.sp, tv.site.spu, tv.site.url
+		out.site.sp, out.site.spu, out.site.url, out.site.src = tv.site.sp, tv.site.spu, tv.site.url, tv.site.src
 		return out
 
 	case *ConstraintVal:

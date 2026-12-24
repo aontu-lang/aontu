@@ -371,6 +371,7 @@ func (m *MapVal) Gen(ctx *Ctx) (any, error) {
 					nb.site.sp = ev.parent.pos()
 					nb.site.spu = ev.parent.posu()
 					nb.site.url = ev.parent.srcurl()
+					nb.site.src = ev.parent.srctext()
 					vb = nb
 				}
 				va = ev.peg

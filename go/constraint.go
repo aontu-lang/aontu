@@ -997,6 +997,7 @@ func (c *ConstraintVal) refuse(ctx *Ctx) Val {
 // condition: a must's condition, as written while a bound in it reads a kind. One that reads the must's own place waits
 // for what the place holds, and a bound in it takes a default there.
 func (c *ConstraintVal) condition(ctx *Ctx, arg, peer Val) Val {
+	was := c.kept
 	c.kept = ""
 	if !readsPlace(arg, c.path) {
 		if next := driveArg(ctx, cloneAt(arg, arg.vpath(), true)); !overOpen(next, false) {
@@ -1008,6 +1009,10 @@ func (c *ConstraintVal) condition(ctx *Ctx, arg, peer Val) Val {
 		return arg
 	}
 	c.kept = "place"
+	// Another check says nothing of the place.
+	if _, check := peer.(*ConstraintVal); check && "" != was {
+		c.kept = was
+	}
 	if !ctx.settle {
 		return arg
 	}

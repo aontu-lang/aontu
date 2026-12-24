@@ -90,9 +90,9 @@ hash-refer-keeps-its-conjunct	hash	a: [&: relate() & path]  a: [&: relate() & pa
 # The same, through a spread template applied behind another atom:
 # the instantiated element type must equal the declared one, and a
 # residual must not hold an unresolved call (a doubled relate()).
-hcanon-refer-conjunct-behind-a-spread	hcanon	T: type({S: close({n: integer  r?: unique() & [&: relate() & path]})  O: close({s: unique(n) & [&: $.T.S]})})  e: {c:1}  o: $.T.O & {s: [{n:1  r: [path($.e.c)]}]}	{"T":type({"O":close({"s":[&:$.T.S]&unique("n")}),"S":close({"n":integer,"r"?:[&:path&relate()]&unique()})}),"e":{"c":1},"o":close({"s":[&:$.T.S,close({"n":1,"r":[&:path&relate(),relate()&path($.e.c)]&unique()})]&unique("n")})}
+hcanon-refer-conjunct-behind-a-spread	hcanon	T: type({S: close({n: integer  r?: unique() & [&: relate() & path]})  O: close({s: unique(n) & [&: $.T.S]})})  e: {c:1}  o: $.T.O & {s: [{n:1  r: [path($.e.c)]}]}	{"T":type({"O":close({"s":close([&:close($.T.S)])&unique("n")}),"S":close({"n":integer,"r"?:close([&:path&relate()])&unique()})}),"e":{"c":1},"o":close({"s":close([&:close($.T.S),close({"n":1,"r":close([&:path&relate(),relate()&path($.e.c)])&unique()})])&unique("n")})}
 canon-refer-conjunct-behind-a-spread	canon	T: type({S: close({n: integer  r?: unique() & [&: relate() & path]})  O: close({s: unique(n) & [&: $.T.S]})})  e: {c:1}  o: $.T.O & {s: [{n:1  r: [path($.e.c)]}]}	{"T":{"O":{"s":[&:$.T.S]&unique("n")},"S":{"n":integer,"r"?:[&:path&relate()]&unique()}},"e":{"c":1},"o":{"s":[&:$.T.S,{"n":1,"r":[&:path&relate(),relate()&path($.e.c)]&unique()}]&unique("n")}}
-hash-refer-conjunct-behind-a-spread	hash	T: type({S: close({n: integer  r?: unique() & [&: relate() & path]})  O: close({s: unique(n) & [&: $.T.S]})})  e: {c:1}  o: $.T.O & {s: [{n:1  r: [path($.e.c)]}]}	aon1-KmW8_DBlgVUkMSUzEpe1LHPEWNtJaRnFqhNefib9O2w
+hash-refer-conjunct-behind-a-spread	hash	T: type({S: close({n: integer  r?: unique() & [&: relate() & path]})  O: close({s: unique(n) & [&: $.T.S]})})  e: {c:1}  o: $.T.O & {s: [{n:1  r: [path($.e.c)]}]}	aon1-BnpqBKocJGkYPa_m25xPx26KSxL2AFvUMkG3vhMPGoM
 #
 # A link is written as the call the document wrote, at the field that
 # wrote it. So the hash tells a link from a path value that is

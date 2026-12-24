@@ -37,7 +37,7 @@ import { StringVal } from './StringVal'
 import { IntegerVal } from './IntegerVal'
 import { NumberVal } from './NumberVal'
 import { bareDirective, ConjunctVal, holdsRef, unmarkedTemplate } from './ConjunctVal'
-import { trialUnify, WRAPPERS } from './FuncBaseVal'
+import { keepsChecks, keptCheck, trialUnify, WRAPPERS } from './FuncBaseVal'
 import { templateKey } from './BagVal'
 import { freshPeer, lends, readsOwnArm, restTerms } from './PrefVal'
 import { VarVal } from './VarVal'
@@ -192,7 +192,6 @@ function ownArgs(ctx: AontuContext, v: Val): Val {
 
 
 const waitingWrap = (t: any): boolean => t !== throughWrap(t)
-const keptCheck = (t: any): boolean => undefined !== t.kept
 const readsAsBag = (t: any): boolean => true === throughWrap(t)?.isMap || true === throughWrap(t)?.isList
 
 
@@ -213,16 +212,6 @@ function pendingCall(v: any): boolean {
   }
   return (true === v.isFunc || true === v.isOp) && !v.done && true !== v.isPrefFunc && !placed(v)
 }
-
-
-// A type() or hide() that waits only for checks kept as written, which each copy reads again.
-const keepsChecks = (v: any): boolean =>
-  (true === v.isTypeFunc || true === v.isHideFunc) && holdsKept(v.peg[0]) && settledButChecks(v.peg[0])
-const kidsOf = (v: any): any[] | undefined =>
-  true === v.isMap || true === v.isList || true === v.isConjunct ? Object.values(v.peg) : undefined
-const holdsKept = (v: any): boolean => keptCheck(v) || keepsChecks(v) || true === kidsOf(v)?.some(holdsKept)
-const settledButChecks = (v: any): boolean => true === v.done || keptCheck(v) || keepsChecks(v) ||
-  true === kidsOf(v)?.every(settledButChecks)
 
 
 const stuck = (v: any): boolean => true === v.isConjunct ?

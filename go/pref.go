@@ -48,7 +48,7 @@ func (p *PrefVal) restand(met Val) Val {
 	out := met
 	for rI := 0; rI <= p.rank; rI++ {
 		np := newPref(out)
-		np.site.sp, np.site.spu, np.site.url = p.site.sp, p.site.spu, p.site.url
+		np.site.sp, np.site.spu, np.site.url, np.site.src = p.site.sp, p.site.spu, p.site.url, p.site.src
 		np.path = cp(p.path)
 		out = np
 	}
@@ -622,13 +622,13 @@ func (p *PrefVal) stand(met, gate Val) Val {
 
 // Scalar defaults of one rank meet as the disjunctions they stand
 // for: each stands only where the other's override space admits it.
-func (p *PrefVal) meetPref(pp *PrefVal, ctx *Ctx) Val {
+func (p *PrefVal) meetPref(pp *PrefVal, ctx *Ctx, refuse func(string) *NilVal) Val {
 	path := cp(p.path)
 
 	gate := trialUnify(ctx, clonePath(p.superpeg, path),
 		clonePath(pp.superpeg, path))
 	if nil == gate {
-		return makeNilErr(ctx, "empty", p, pp)
+		return refuse("empty")
 	}
 
 	strongMet := trialUnify(ctx, clonePath(prefInnerPeg(p), path),
@@ -639,7 +639,7 @@ func (p *PrefVal) meetPref(pp *PrefVal, ctx *Ctx) Val {
 	if nil != strongMet && nil != weakMet {
 		peg := trialUnify(ctx, clonePath(prefInnerPeg(p), path), prefInnerPeg(pp))
 		if nil == peg {
-			return makeNilErr(ctx, "pref_rank_clash", p, pp)
+			return refuse("pref_rank_clash")
 		}
 		return p.stand(peg, gate)
 	}
@@ -740,9 +740,13 @@ func (p *PrefVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 	}
 
+	refuse := func(code string) *NilVal {
+		ctx.slot = slot
+		return makeNilErr(ctx, code, p, peer)
+	}
 	// `*nil` is `nil | super(nil)`: no arm holds a value, as in `nil | nil`.
 	if n, ok := prefInnerPeg(p).(*NilVal); ok && "literal_nil" == n.why {
-		return makeNilErr(ctx, "empty", p, peer)
+		return refuse("empty")
 	}
 
 	var out Val
@@ -756,13 +760,13 @@ func (p *PrefVal) Unify(peer Val, ctx *Ctx) Val {
 		_, qs := prefInnerPeg(pp).(*ScalarVal)
 		switch {
 		case ps && qs:
-			out = p.meetPref(pp, ctx)
+			out = p.meetPref(pp, ctx, refuse)
 		default:
 			peg := ctx.holdStar(func() Val {
 				return trialUnify(ctx, instanceClone(prefInnerPeg(p), cp(p.path)), prefInnerPeg(pp))
 			})
 			if nil == peg {
-				out = makeNilErr(ctx, "pref_rank_clash", p, peer)
+				out = refuse("pref_rank_clash")
 			} else {
 				// Ruling 53: defaults of one rank read as one value.
 				st := p.restand(peg)
@@ -787,10 +791,7 @@ func (p *PrefVal) Unify(peer Val, ctx *Ctx) Val {
 			inner := prefInnerPeg(p)
 			// A path the value can't read on its own yet is read before a peer meets the preference.
 			if unread(inner) && p.waitsForPath(ctx) {
-				cj := newConjunct([]Val{p, peer})
-				cj.path = cp(p.path)
-				cj.site.sp, cj.site.spu, cj.site.url = p.site.sp, p.site.spu, p.site.url
-				return cj
+				return waitingMeet(p, peer, p.path)
 			}
 			lost := false
 			try := func(arm Val) (out Val) {
@@ -823,7 +824,7 @@ func (p *PrefVal) Unify(peer Val, ctx *Ctx) Val {
 				// refusal: that is its failure, not the default's.
 				out = peer
 			} else {
-				refused := makeNilErr(ctx, "empty", p, peer)
+				refused := refuse("empty")
 				refused.overKind = lost
 				out = refused
 			}

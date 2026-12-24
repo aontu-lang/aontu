@@ -57,10 +57,7 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 	// An arm that isn't read yet is read, the peer held, before the disjunction meets the peer:
 	// a default that reaches the arm stands as the arm it is whenever it settles (ruling 89).
 	if !isTop(peer) && slices.ContainsFunc(d.peg, pends) && !d.readArms(peer, ctx, written) {
-		cj := newConjunct([]Val{d, peer})
-		cj.path = cp(d.path)
-		cj.site.sp, cj.site.spu, cj.site.url = d.site.sp, d.site.spu, d.site.url
-		return cj
+		return waitingMeet(d, peer, d.path)
 	}
 
 	if !d.prefsRanked {
@@ -193,10 +190,7 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 
 	// The last arm left is no choice, so while its gate can't answer the meet is tried again.
 	if wait && (waits || 1 == len(res)) {
-		cj := newConjunct([]Val{d, peer})
-		cj.path = cp(d.path)
-		cj.site.sp, cj.site.spu, cj.site.url = d.site.sp, d.site.spu, d.site.url
-		return cj
+		return waitingMeet(d, peer, d.path)
 	}
 
 	switch len(res) {
@@ -461,6 +455,7 @@ func (d *DisjunctVal) rankPrefs(ctx *Ctx) Val {
 	}
 
 	// Only the defaults the rank rule picks fold: foldArms in spec/Aontu/Meet.lean.
+	slot := ctx.slot
 	at := -1
 	written := append([]Val{}, d.peg...)
 	folds := false
@@ -476,6 +471,7 @@ func (d *DisjunctVal) rankPrefs(ctx *Ctx) Val {
 
 		// Twins that differ in their output records do not fold into one.
 		var folded Val
+		ctx.slot = slot
 		if sameRec(pref, d.peg[at]) {
 			folded = pref.Unify(d.peg[at], ctx)
 		} else {

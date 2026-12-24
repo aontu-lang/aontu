@@ -74,7 +74,7 @@ func leftToCopies(ctx *Ctx, out, a, b Val, errs int) Val {
 	held := newConjunct(terms)
 	held.left = true
 	held.path = cp(a.vpath())
-	held.site.sp, held.site.spu, held.site.url = a.pos(), a.posu(), a.srcurl()
+	held.site.sp, held.site.spu, held.site.url, held.site.src = a.pos(), a.posu(), a.srcurl(), a.srctext()
 	return held
 }
 
@@ -137,18 +137,24 @@ func overOpen(v Val, nils bool) bool {
 // A disjunction a meet or a call leaves ranks its defaults as a written one does, so its clash is
 // the same error (foldArms in spec/Aontu/Meet.lean), in a spread's template too, read with its
 // calls made (ruling 90). A copy is ranked: generation folds the tree's own.
-func rankSettled(ctx *Ctx, v Val, seen map[Val]bool) {
+func rankSettled(ctx *Ctx, v Val, at []string, seen map[Val]bool) {
 	if seen[v] {
 		return
 	}
 	seen[v] = true
+	under := func(k Val, seg string) { rankSettled(ctx, k, append(append([]string{}, at...), seg), seen) }
+	template := func(tmpl Val) {
+		if nil != tmpl {
+			under(madeTemplate(ctx, tmpl, append(append([]string{}, at...), "&")), "&")
+		}
+	}
 	var kids []Val
 	switch n := v.(type) {
 	case *DisjunctVal:
 		if !n.prefsRanked && !landsRead(n, false) {
 			slot := ctx.slot
-			ctx.slot = n.vpath()
-			clonePath(n, n.vpath()).(*DisjunctVal).rankPrefs(ctx)
+			ctx.slot = at
+			clonePath(n, at).(*DisjunctVal).rankPrefs(ctx)
 			ctx.slot = slot
 		}
 		kids = n.peg
@@ -156,11 +162,14 @@ func rankSettled(ctx *Ctx, v Val, seen map[Val]bool) {
 		kids = []Val{n.peg}
 	case *MapVal:
 		for _, k := range n.keys {
-			kids = append(kids, n.peg[k])
+			under(n.peg[k], k)
 		}
-		kids = append(kids, madeTemplate(ctx, n, n.spread)...)
+		template(n.spread)
 	case *ListVal:
-		kids = append(append([]Val{}, n.peg...), madeTemplate(ctx, n, n.spread)...)
+		for i, el := range n.peg {
+			under(el, strconv.Itoa(i))
+		}
+		template(n.spread)
 	case *ConjunctVal:
 		kids = n.peg
 	case *FuncVal:
@@ -169,28 +178,24 @@ func rankSettled(ctx *Ctx, v Val, seen map[Val]bool) {
 		}
 	}
 	for _, k := range kids {
-		rankSettled(ctx, k, seen)
+		rankSettled(ctx, k, at, seen)
 	}
 }
 
-// madeTemplate is a bag's spread template with its calls made, or as written where it can't be
+// madeTemplate is a spread's template with its calls made, or as written where it can't be
 // or where it reads the member it lands on.
-func madeTemplate(ctx *Ctx, bag Val, tmpl Val) []Val {
-	if nil == tmpl {
-		return nil
-	}
+func madeTemplate(ctx *Ctx, tmpl Val, at []string) Val {
 	if landsRead(tmpl, true) {
-		return []Val{tmpl}
+		return tmpl
 	}
 	slot := ctx.slot
-	at := append(append([]string{}, bag.vpath()...), "&")
 	ctx.slot = at
 	made := trialUnify(ctx, clonePath(tmpl, at), top())
 	ctx.slot = slot
 	if nil == made {
-		return []Val{tmpl}
+		return tmpl
 	}
-	return []Val{made}
+	return made
 }
 
 // landsRead: whether a template reads the member it lands on, a key, a hole or a relative path,
@@ -845,7 +850,7 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 		res = newConjunct([]Val{instanceClone(pristine, pristine.vpath()), flowDoc(res, flows, 0)})
 	}
 
-	rankSettled(ctx, res, map[Val]bool{})
+	rankSettled(ctx, res, []string{}, map[Val]bool{})
 
 	// A path in a match result not taken names something in the settled tree (ruling 107), and so does
 	// one that waits on a match the schema leaves to the data, or stands in it (ruling 124), or on a `+` (ruling 147).

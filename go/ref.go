@@ -928,23 +928,21 @@ func stuck(v Val) bool {
 
 // keepsChecks: a type() or hide() that waits only for checks kept as written, which each copy reads again.
 func keepsChecks(f *FuncVal) bool {
-	return ("type" == f.name || "hide" == f.name) && holdsKept(f.peg[0]) && settledButChecks(f.peg[0])
+	return ("type" == f.name || "hide" == f.name) && holdsKept(f) && settledButChecks(f)
 }
 
 func holdsKept(v Val) bool {
-	f, ok := v.(*FuncVal)
-	return keptCheck(v) || (ok && keepsChecks(f)) || slices.ContainsFunc(kidsOf(v), holdsKept)
+	return keptCheck(v) || slices.ContainsFunc(termsOf(v), holdsKept)
 }
 
 func settledButChecks(v Val) bool {
-	f, ok := v.(*FuncVal)
-	kids := kidsOf(v)
-	return DONE == v.Dc() || keptCheck(v) || (ok && keepsChecks(f)) ||
-		(nil != kids && !slices.ContainsFunc(kids, func(k Val) bool { return !settledButChecks(k) }))
+	terms := termsOf(v)
+	return DONE == v.Dc() || keptCheck(v) ||
+		(nil != terms && !slices.ContainsFunc(terms, func(t Val) bool { return !settledButChecks(t) }))
 }
 
-// kidsOf is what a map, a list or a meet holds, nil for any other value.
-func kidsOf(v Val) []Val {
+// termsOf is what a map, a list, a meet, a rider, a mark or a seal holds, nil for any other value.
+func termsOf(v Val) []Val {
 	switch n := v.(type) {
 	case *MapVal:
 		out := make([]Val, 0, len(n.keys))
@@ -956,6 +954,10 @@ func kidsOf(v Val) []Val {
 		return append([]Val{}, n.peg...)
 	case *ConjunctVal:
 		return n.peg
+	case *FuncVal:
+		if wrapperFuncs[n.name] {
+			return n.peg
+		}
 	}
 	return nil
 }

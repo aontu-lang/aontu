@@ -696,13 +696,15 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
     // what the place holds, and a bound in it takes a default there.
     condition(ctx, arg, peer) {
         const drive = (at) => (0, unify_1.driveArg)(at, arg.clone(ctx, { dup: true }));
+        const was = this.kept;
         this.kept = undefined;
         if (!readsPlace(arg, this.path)) {
             const next = drive(ctx);
             this.kept = true === ctx.settle && (0, unify_1.overOpen)(next) ? 'data' : undefined;
             return (0, unify_1.overOpen)(next) ? arg : next;
         }
-        this.kept = 'place';
+        // Another check says nothing of the place.
+        this.kept = true === peer?.isConstraint ? was ?? 'place' : 'place';
         const at = true === ctx.settle ? this.placed(ctx, peer) : undefined;
         if (undefined === at) {
             return arg;

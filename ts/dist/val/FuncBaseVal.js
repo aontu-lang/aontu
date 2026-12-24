@@ -1,7 +1,7 @@
 "use strict";
 /* Copyright (c) 2021-2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.WRAPPERS = exports.FuncBaseVal = void 0;
+exports.keepsChecks = exports.keptCheck = exports.WRAPPERS = exports.FuncBaseVal = void 0;
 exports.awaitsCall = awaitsCall;
 exports.trialUnify = trialUnify;
 exports.inTrial = inTrial;
@@ -131,11 +131,23 @@ function inTrial(ctx, trial) {
 }
 const WRAPPERS = new Set(['meta', 'deprecate', 'ident', 'type', 'hide', 'close', 'open']);
 exports.WRAPPERS = WRAPPERS;
-// A rider, a mark or a seal around a container holding a hole, or, `waits`, a rider or a seal around any: no call.
+// What a map, a list, a meet, a rider, a mark or a seal holds.
+const termsOf = (v) => true === v.isMap || true === v.isList || true === v.isConjunct ? Object.values(v.peg) :
+    true === v.isFunc && WRAPPERS.has(v.funcname()) ? v.peg : undefined;
+const keptCheck = (v) => undefined !== v.kept;
+exports.keptCheck = keptCheck;
+const holdsKept = (v) => keptCheck(v) || true === termsOf(v)?.some(holdsKept);
+const settledButChecks = (v) => true === v.done || keptCheck(v) || true === termsOf(v)?.every(settledButChecks);
+// A type() or hide() that waits only for checks kept as written, which each copy reads again.
+const keepsChecks = (v) => (true === v.isTypeFunc || true === v.isHideFunc) && holdsKept(v) && settledButChecks(v);
+exports.keepsChecks = keepsChecks;
+// A rider, a mark or a seal around a container holding a hole, or, `waits`, around any: no call.
+// A mark over a call still to be made would leave it unmade.
 function wrapsBag(v, waits) {
     const inner = true === v?.isFunc && WRAPPERS.has(v.funcname()) ? v.peg[0] : undefined;
-    return null != inner && !(waits && (true === v.isTypeFunc || true === v.isHideFunc)) &&
-        (true === inner.isMap || true === inner.isList ? true === waits || (0, PlaceVal_1.hasPlace)(inner) : wrapsBag(inner, waits));
+    const bag = (0, SealVal_1.bagOf)(inner);
+    return null != inner && !(waits && (true === v.isTypeFunc || true === v.isHideFunc) && !keepsChecks(v)) &&
+        (true === bag.isMap || true === bag.isList ? true === waits || (0, PlaceVal_1.hasPlace)(bag) : wrapsBag(inner, waits));
 }
 function wrapSettled(args, waits) {
     return args.slice(1).every((a) => a.done) &&
@@ -436,6 +448,6 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
     deferResolve(_ctx, _args) {
         return false;
     }
-} /* node:coverage ignore next 11 */
+} /* node:coverage ignore next 13 */
 exports.FuncBaseVal = FuncBaseVal;
 //# sourceMappingURL=FuncBaseVal.js.map

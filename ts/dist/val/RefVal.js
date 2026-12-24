@@ -152,7 +152,6 @@ function ownArgs(ctx, v) {
     });
 }
 const waitingWrap = (t) => t !== (0, RecurseVal_1.throughWrap)(t);
-const keptCheck = (t) => undefined !== t.kept;
 const readsAsBag = (t) => true === (0, RecurseVal_1.throughWrap)(t)?.isMap || true === (0, RecurseVal_1.throughWrap)(t)?.isList;
 // A call, an operation or a check still to be made, or a path a meet holds: what a place computes its value by.
 // A copy makes a default again, and a call that reads where it stands, `key()` and its kind, at any depth.
@@ -167,18 +166,12 @@ function pendingCall(v) {
         return null != v.pending ? 'data' !== v.kept : true === v.overKind;
     }
     if (!v.done && holder(v) && null != v.peg[0]) {
-        return true === v.peg[0].isRef || (!keepsChecks(v) && pendingCall(v.peg[0]));
+        return true === v.peg[0].isRef || (!(0, FuncBaseVal_1.keepsChecks)(v) && pendingCall(v.peg[0]));
     }
     return (true === v.isFunc || true === v.isOp) && !v.done && true !== v.isPrefFunc && !placed(v);
 }
-// A type() or hide() that waits only for checks kept as written, which each copy reads again.
-const keepsChecks = (v) => (true === v.isTypeFunc || true === v.isHideFunc) && holdsKept(v.peg[0]) && settledButChecks(v.peg[0]);
-const kidsOf = (v) => true === v.isMap || true === v.isList || true === v.isConjunct ? Object.values(v.peg) : undefined;
-const holdsKept = (v) => keptCheck(v) || keepsChecks(v) || true === kidsOf(v)?.some(holdsKept);
-const settledButChecks = (v) => true === v.done || keptCheck(v) || keepsChecks(v) ||
-    true === kidsOf(v)?.every(settledButChecks);
 const stuck = (v) => true === v.isConjunct ?
-    v.peg.every((t) => !(0, Val_1.pendingMarkWrapper)(t) || stuck(t)) : true === v.stuck || keepsChecks(v);
+    v.peg.every((t) => !(0, Val_1.pendingMarkWrapper)(t) || stuck(t)) : true === v.stuck || (0, FuncBaseVal_1.keepsChecks)(v);
 function callToCome(v) {
     return true === v?.isConjunct ? v.peg.some((t) => callToCome(t)) :
         (true === v?.isFunc || true === v?.isOp) && !v.done;
@@ -220,7 +213,7 @@ function termsHold(ctx, terms, kids, part) {
     if (1 === kids.length) {
         return kids[0];
     }
-    const known = (t) => keptCheck(t) || (undefined !== bagIn(t) &&
+    const known = (t) => (0, FuncBaseVal_1.keptCheck)(t) || (undefined !== bagIn(t) &&
         (null == bagIn(t).spread.cj || undefined !== markedChild(t, part)?._spr));
     let met = terms.every(known) && kids.every((k) => k.done) ? kids[0] : undefined;
     for (const kid of kids.slice(1)) {
@@ -715,10 +708,10 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     }
                     // A meet can't fold while its rider, its seal or a check of its own waits on this very member: each term answers.
                     else if (true === node.isConjunct && Array.isArray(node.peg) &&
-                        node.peg.some((t) => waitingWrap(t) || keptCheck(t))) {
+                        node.peg.some((t) => waitingWrap(t) || (0, FuncBaseVal_1.keptCheck)(t))) {
                         const kids = node.peg.map((t) => markedChild(t, part))
                             .filter((k) => null != k);
-                        if (0 === kids.length || !node.peg.every((t) => readsAsBag(t) || keptCheck(t))) {
+                        if (0 === kids.length || !node.peg.every((t) => readsAsBag(t) || (0, FuncBaseVal_1.keptCheck)(t))) {
                             break;
                         }
                         node = termsHold(ctx, node.peg, kids, part);

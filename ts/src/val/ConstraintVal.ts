@@ -940,13 +940,15 @@ class ConstraintVal extends FeatureVal {
   // what the place holds, and a bound in it takes a default there.
   private condition(ctx: AontuContext, arg: any, peer: any): any {
     const drive = (at: AontuContext) => driveArg(at, arg.clone(ctx, { dup: true }))
+    const was = this.kept
     this.kept = undefined
     if (!readsPlace(arg, this.path)) {
       const next = drive(ctx)
       this.kept = true === ctx.settle && overOpen(next) ? 'data' : undefined
       return overOpen(next) ? arg : next
     }
-    this.kept = 'place'
+    // Another check says nothing of the place.
+    this.kept = true === peer?.isConstraint ? was ?? 'place' : 'place'
     const at = true === ctx.settle ? this.placed(ctx, peer) : undefined
     if (undefined === at) {
       return arg

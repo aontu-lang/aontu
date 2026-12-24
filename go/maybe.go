@@ -24,7 +24,7 @@ func isAbsent(v Val) bool { _, ok := v.(*AbsentVal); return ok }
 func absentAt(v Val, place []string) *AbsentVal {
 	a := newAbsent()
 	a.path = cp(place)
-	a.site.sp, a.site.spu, a.site.url = v.pos(), v.posu(), v.srcurl()
+	a.site.sp, a.site.spu, a.site.url, a.site.src = v.pos(), v.posu(), v.srcurl(), v.srctext()
 	return a
 }
 

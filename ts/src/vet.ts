@@ -9,7 +9,7 @@ import {
   resolve as pathResolve,
 } from 'node:path'
 
-import { descErr, getHint } from './err'
+import { descErr, framed, getHint } from './err'
 import { codeClass } from './hints'
 import { aliasPathSegment } from './aliasname'
 import { ConjunctVal, bareDirective, holdsRef, placeTerms, unmarkedTemplate } from './val/ConjunctVal'
@@ -226,7 +226,7 @@ function siteOf(v: any, prov: Prov): VetSite | undefined {
     len: v.site.len,
     role,
     src: v.site.src,
-    value: v.canon,
+    value: framed(v),
   }
 }
 
@@ -749,8 +749,7 @@ export function vet(
     }
   }
 
-  // 3. Both documents get their provenance stamped BEFORE they meet, so
-  //    every site in the result knows which document it came from.
+  // 3. Both documents are stamped BEFORE they meet, so every site knows its own.
   const dataCtx = aontu.ctx({ collect: true })
   const dataVal: any = aontu.parse(dataSrc, dataOpts, dataCtx)
   if (0 < dataCtx.err.length || null == dataVal) {
