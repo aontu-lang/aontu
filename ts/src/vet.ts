@@ -18,6 +18,7 @@ import { OpenFuncVal } from './val/OpenFuncVal'
 import { spreadId } from './val/Val'
 import { walkVals, collectNils, nilWithin, unreached } from './walk'
 import { sizingResidue } from './val/BagVal'
+import { MapVal } from './val/MapVal'
 import { collectDeprecations, walkBagVals, deprecationMessage,
   includeOpts,
 } from './utility'
@@ -862,7 +863,6 @@ export function vet(
   }
   else {
     ; (ctx as any)._fixroot = schemaVal
-    ; (ctx as any).path = atPath(at)
   }
   const directed = directedTemplates(meetAnchor)
   if (0 < directed.length && !holdsRef(meetAnchor)) {
@@ -871,8 +871,10 @@ export function vet(
     }
   }
   ; (ctx as any)._ownroot = schemaVal
-  const pair = new ConjunctVal({ peg: [meetAnchor, dataVal] }, ctx)
-  const unified: any = aontu.unify(pair, undefined, ctx)
+  // The meet stands at its own address, so a path that leads into it finds it.
+  const pair: Val = anchored.reduceRight((v: Val, key: string) => new MapVal({ peg: { [key]: v } }, ctx),
+    new ConjunctVal({ peg: [meetAnchor, dataVal] }, ctx))
+  const unified: any = valAt(aontu.unify(pair, undefined, ctx), anchored)
 
   const seen = new Set<any>()
   // A copy a reference took of an elision evaluation raised is that refusal again.
@@ -916,7 +918,6 @@ export function vet(
     }
     const ownGen = 0 === ownCtx.err.length ? genPlain(own, genOwn) : undefined
     // Under --at the paths are the anchor's, as every other finding's are.
-    const anchorPath: string[] = (ctx as any).path ?? []
     const towardCtx = genCtx.clone({ err: [], collect: true })
     const toward = undefined === ownGen ? undefined : genToward(unified, towardCtx, ownGen)
     // Data the schema must complete at its root is filled there.
@@ -928,10 +929,10 @@ export function vet(
         code: 'vet_filled',
         class: codeClass('vet_filled'),
         severity: 'error',
-        path: pathText([...anchorPath, ...path]),
+        path: pathText([...anchored, ...path]),
         message: 'The schema supplies this member, and the data does not carry it.',
         sites: [siteOf(valAt(unified, path), prov) as VetSite],
-      }, { why: 'vet_filled' }), [...anchorPath, ...path]))
+      }, { why: 'vet_filled' }), [...anchored, ...path]))
     }
   }
 
@@ -974,7 +975,7 @@ export function vet(
   const elided = ctx._elided
   if (undefined !== elided && !findings.some((f) => 'error' === f.severity)) {
     const nil: any = elided[0]
-    nil.path = [...ctx.path, ...elided[1]]
+    nil.path = elided[1]
     materialise(nil, ctx)
     findings.push(pointed(findingOf(nil, prov), nil.path))
   }

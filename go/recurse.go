@@ -51,10 +51,10 @@ func (r *RecurseVal) body(ctx *Ctx) Val {
 			place = strings.Join(there, "\x00")
 			return walkPlace(root, there)
 		}
-		if node := at(ctx.root); nil != node {
+		if node := at(ctx.fixroot); nil != node {
 			return node
 		}
-		return at(ctx.fixroot)
+		return at(ctx.root)
 	}
 	// A hide() or type() still to settle marks the definition, not what a use of it unfolds, and one that is a path
 	// unfolds as what it names.

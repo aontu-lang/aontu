@@ -458,7 +458,17 @@ func filledFindings(generated any, unified Val, dataSrc string,
 	return out
 }
 
-// valAt is the value a filled member is blamed on, at a generated path.
+// addressed is a document that holds v at path, and nothing else.
+func addressed(v Val, path []string) Val {
+	for i := len(path) - 1; 0 <= i; i-- {
+		m := newMap()
+		m.set(path[i], v)
+		v = m
+	}
+	return v
+}
+
+// valAt is the value at a path, or the last on the way to it.
 func valAt(root Val, path []string) Val {
 	v := root
 	for _, seg := range path {
@@ -868,16 +878,20 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 		}
 	}
 
+	// The meet stands at its own address, so a path that leads into it finds it.
+	anchored := anchorSegs(options.At)
 	pair := newConjunct([]Val{meetAnchor, dataVal})
-	pair.path = anchorSegs(options.At)
-	ctx := (&Ctx{root: pair, vars: hostVals(options.HostVars), src: dataSrc,
+	pair.path = anchored
+	root := addressed(pair, anchored)
+	ctx := (&Ctx{root: root, vars: hostVals(options.HostVars), src: dataSrc,
 		collect: true}).budgeted(options.Trust)
 	if "" != options.At {
 		ctx.fixroot = schemaVal
 	}
 	ctx.ownroot = schemaVal
-	unified := unifyRoot(pair, ctx)
-	ctx.root = unified
+	settled := unifyRoot(root, ctx)
+	ctx.root = settled
+	unified := valAt(settled, anchored)
 
 	sources := vetSources{schemaURL: schemaSrc, dataURL: dataSrc}
 	for _, a := range []*Aontu{schemaA, dataA} {
@@ -970,7 +984,7 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 		return "error" == f.Severity
 	}) {
 		n := ctx.elided.nil
-		n.path = append(anchorSegs(options.At), ctx.elided.path...)
+		n.path = ctx.elided.path
 		findings = append(findings, pointed(findingOf(n, prov, sources), n.pathSegments()))
 	}
 

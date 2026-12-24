@@ -104,7 +104,7 @@ class RecurseVal extends FeatureVal {
         place = there.join('\u0000')
         return walkTarget(root, there)
       }
-      return at(ctx.root) ?? at((ctx as any)._fixroot)
+      return at((ctx as any)._fixroot) ?? at(ctx.root)
     }
     // A hide() or type() still to settle marks the definition, not what a use of it unfolds, and one that is a path
     // unfolds as what it names.

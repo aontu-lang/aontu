@@ -22,6 +22,7 @@ const OpenFuncVal_1 = require("./val/OpenFuncVal");
 const Val_1 = require("./val/Val");
 const walk_1 = require("./walk");
 const BagVal_1 = require("./val/BagVal");
+const MapVal_1 = require("./val/MapVal");
 const utility_1 = require("./utility");
 const subsume_1 = require("./subsume");
 const query_1 = require("./query");
@@ -645,7 +646,6 @@ function vet(schemaSrc, dataSrc, opts) {
     else {
         ;
         ctx._fixroot = schemaVal;
-        ctx.path = atPath(at);
     }
     const directed = directedTemplates(meetAnchor);
     if (0 < directed.length && !(0, ConjunctVal_1.holdsRef)(meetAnchor)) {
@@ -655,8 +655,9 @@ function vet(schemaSrc, dataSrc, opts) {
     }
     ;
     ctx._ownroot = schemaVal;
-    const pair = new ConjunctVal_1.ConjunctVal({ peg: [meetAnchor, dataVal] }, ctx);
-    const unified = aontu.unify(pair, undefined, ctx);
+    // The meet stands at its own address, so a path that leads into it finds it.
+    const pair = anchored.reduceRight((v, key) => new MapVal_1.MapVal({ peg: { [key]: v } }, ctx), new ConjunctVal_1.ConjunctVal({ peg: [meetAnchor, dataVal] }, ctx));
+    const unified = valAt(aontu.unify(pair, undefined, ctx), anchored);
     const seen = new Set();
     // A copy a reference took of an elision evaluation raised is that refusal again.
     const elisionAt = (n) => n.declaredAt + '\u0000' + n.site.row + '\u0000' + n.site.col;
@@ -696,7 +697,6 @@ function vet(schemaSrc, dataSrc, opts) {
         }
         const ownGen = 0 === ownCtx.err.length ? (0, genwrite_1.genPlain)(own, genOwn) : undefined;
         // Under --at the paths are the anchor's, as every other finding's are.
-        const anchorPath = ctx.path ?? [];
         const towardCtx = genCtx.clone({ err: [], collect: true });
         const toward = undefined === ownGen ? undefined : (0, admission_1.genToward)(unified, towardCtx, ownGen);
         // Data the schema must complete at its root is filled there.
@@ -707,10 +707,10 @@ function vet(schemaSrc, dataSrc, opts) {
                 code: 'vet_filled',
                 class: (0, hints_1.codeClass)('vet_filled'),
                 severity: 'error',
-                path: pathText([...anchorPath, ...path]),
+                path: pathText([...anchored, ...path]),
                 message: 'The schema supplies this member, and the data does not carry it.',
                 sites: [siteOf(valAt(unified, path), prov)],
-            }, { why: 'vet_filled' }), [...anchorPath, ...path]));
+            }, { why: 'vet_filled' }), [...anchored, ...path]));
         }
     }
     findings.push(...lintFindings, ...rootLint);
@@ -750,7 +750,7 @@ function vet(schemaSrc, dataSrc, opts) {
     const elided = ctx._elided;
     if (undefined !== elided && !findings.some((f) => 'error' === f.severity)) {
         const nil = elided[0];
-        nil.path = [...ctx.path, ...elided[1]];
+        nil.path = elided[1];
         materialise(nil, ctx);
         findings.push(pointed(findingOf(nil, prov), nil.path));
     }

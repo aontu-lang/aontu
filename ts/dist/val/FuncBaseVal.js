@@ -364,6 +364,7 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
                         out = (0, unify_1.rereadCall)(ctx, out, this.chooses ? this.choice() : newpeg, peer, () => {
                             const again = this.make(ctx, { peg: newpeg, mark });
                             again.path = this.path;
+                            again.site = this.site;
                             again.copyMade = this.copyMade;
                             return again;
                         }, WRAPPERS.has(this.funcname()) ? 'wraps' : this.chooses ? 'chooses' : this.folds ? 'folds' : undefined);

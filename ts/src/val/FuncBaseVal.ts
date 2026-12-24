@@ -470,6 +470,7 @@ class FuncBaseVal extends FeatureVal {
             out = rereadCall(ctx, out, this.chooses ? this.choice() : newpeg, peer, () => {
               const again: any = this.make(ctx, { peg: newpeg, mark })
               again.path = this.path
+              again.site = this.site
               again.copyMade = this.copyMade
               return again
             }, WRAPPERS.has(this.funcname()) ? 'wraps' : this.chooses ? 'chooses' : this.folds ? 'folds' : undefined)

@@ -203,17 +203,27 @@ function byPlace(v) {
 // The child a term of the walk can supply for one path segment, if any:
 // a map's or a list's own member, or a PENDING type()/hide()'s argument's,
 // as the wrapper only marks and its argument is what the path names.
+// The map or list a term holds, under a rider, a seal, a hide() or a type().
+function bagIn(t) {
+    const v = (0, RecurseVal_1.throughWrap)(t);
+    const held = true === v?.isHideFunc || true === v?.isTypeFunc ? v.peg?.[0] : v;
+    return true === held?.isMap || true === held?.isList ? held : undefined;
+}
 function markedChild(v, part) {
-    v = (0, RecurseVal_1.throughWrap)(v);
-    if (true === v?.isMap || true === v?.isList) {
-        return member(v, part);
+    const bag = bagIn(v);
+    return undefined === bag ? undefined : member(bag, part);
+}
+// What a meet's terms hold of a member, met as the place will meet it where each is known and settled.
+function termsHold(ctx, terms, kids) {
+    if (1 === kids.length) {
+        return kids[0];
     }
-    if (true === v?.isFunc
-        && (true === v.isHideFunc || true === v.isTypeFunc)
-        && (true === v.peg?.[0]?.isMap || true === v.peg?.[0]?.isList)) {
-        return member(v.peg[0], part);
+    const known = (t) => keptCheck(t) || (undefined !== bagIn(t) && null == bagIn(t).spread.cj);
+    let met = terms.every(known) && kids.every((k) => k.done) ? kids[0] : undefined;
+    for (const kid of kids.slice(1)) {
+        met = undefined === met ? met : (0, FuncBaseVal_1.trialUnify)(ctx, met.clone(ctx), kid.clone(ctx));
     }
-    return undefined;
+    return met ?? new ConjunctVal_1.ConjunctVal({ peg: kids }, ctx);
 }
 function childAt(v, parts) {
     return parts.reduce((at, part) => undefined === at ? undefined : markedChild(at, part), v);
@@ -698,8 +708,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                         if (0 === kids.length) {
                             break;
                         }
-                        node = 1 === kids.length ?
-                            kids[0] : new ConjunctVal_1.ConjunctVal({ peg: kids }, ctx);
+                        node = termsHold(ctx, node.peg, kids);
                     }
                     // A meet can't fold while its rider, its seal or a check of its own waits on this very member: each term answers.
                     else if (true === node.isConjunct && Array.isArray(node.peg) &&
@@ -709,7 +718,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                         if (0 === kids.length || !node.peg.every((t) => readsAsBag(t) || keptCheck(t))) {
                             break;
                         }
-                        node = 1 === kids.length ? kids[0] : new ConjunctVal_1.ConjunctVal({ peg: kids }, ctx);
+                        node = termsHold(ctx, node.peg, kids);
                     }
                     // A choice inside a held arm is read before the arm: wait for it.
                     else if (node.done && !(undefined !== held && (true === node.isDisjunct ||

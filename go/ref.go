@@ -274,11 +274,7 @@ func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, arms bool) (Val
 			if 0 == len(kids) {
 				return node, walkDefer
 			}
-			if 1 == len(kids) {
-				node = kids[0]
-			} else {
-				node = newConjunct(kids)
-			}
+			node = termsHold(ctx, cj.peg, kids)
 			continue
 		}
 		// A meet can't fold while its rider, its seal or a check of its own waits on this very member: each term answers.
@@ -292,11 +288,7 @@ func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, arms bool) (Val
 			if 0 == len(kids) || slices.ContainsFunc(cj.peg, func(t Val) bool { return !readsAsBag(t) && !keptCheck(t) }) {
 				return node, walkDefer
 			}
-			if 1 == len(kids) {
-				node = kids[0]
-			} else {
-				node = newConjunct(kids)
-			}
+			node = termsHold(ctx, cj.peg, kids)
 			continue
 		}
 		switch n := node.(type) {
@@ -767,23 +759,59 @@ func listIndex(part string) (int, bool) {
 	return idx, true
 }
 
-func markedChild(v Val, part string) Val {
-	v = throughWrap(v)
+// bagIn is the map or list a term holds, under a rider, a seal, a hide() or a type().
+func bagIn(t Val) Val {
+	v := throughWrap(t)
 	if fv, ok := v.(*FuncVal); ok && DONE != fv.dc &&
 		("hide" == fv.name || "type" == fv.name) && 0 < len(fv.peg) {
 		v = fv.peg[0]
 	}
-	switch n := v.(type) {
+	switch v.(type) {
+	case *MapVal, *ListVal:
+		return v
+	}
+	return nil
+}
+
+func markedChild(v Val, part string) Val {
+	switch n := bagIn(v).(type) {
 	case *MapVal:
 		return n.peg[part]
 	case *ListVal:
-		idx, ok := listIndex(part)
-		if !ok || idx >= len(n.peg) {
-			return nil
+		if idx, ok := listIndex(part); ok && idx < len(n.peg) {
+			return n.peg[idx]
 		}
-		return n.peg[idx]
 	}
 	return nil
+}
+
+// termsHold is what a meet's terms hold of a member, met as the place will meet it where each is known and settled.
+func termsHold(ctx *Ctx, terms, kids []Val) Val {
+	if 1 == len(kids) {
+		return kids[0]
+	}
+	known := func(t Val) bool {
+		switch n := bagIn(t).(type) {
+		case *MapVal:
+			return nil == n.spread
+		case *ListVal:
+			return nil == n.spread
+		}
+		return keptCheck(t)
+	}
+	met := kids[0]
+	for i, t := range terms {
+		if !known(t) || (i < len(kids) && DONE != kids[i].Dc()) {
+			met = nil
+		}
+	}
+	for i := 1; i < len(kids) && nil != met; i++ {
+		met = trialUnify(ctx, clonePath(met, met.vpath()), clonePath(kids[i], kids[i].vpath()))
+	}
+	if nil != met {
+		return met
+	}
+	return newConjunct(kids)
 }
 
 // pendingCall: a call, an operation or a check still to be made, or a path
