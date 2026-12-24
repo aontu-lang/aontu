@@ -33,9 +33,6 @@ import { repathInstance } from './Val'
 // undefined as they stand.
 type Counts = (at: number) => number | undefined
 
-const WRITTEN: Counts = () => 0
-
-
 class RecurseVal extends FeatureVal {
   isRecurse = true
   isGenable = true
@@ -53,7 +50,7 @@ class RecurseVal extends FeatureVal {
   constructor(spec: ValSpec, ctx?: AontuContext) {
     super(spec, ctx)
     this.target = (spec as any).target ?? []
-    this.counts = (spec as any).counts ?? WRITTEN
+    this.counts = (spec as any).counts
     this.xc = (spec as any).xc ?? 0
     this.reask = (spec as any).reask
     // A settled residual: a type() body carrying one must settle, and it's its own value until data arrives.

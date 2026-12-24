@@ -1764,7 +1764,7 @@ help isolate the syntax error.`,
         if (1 === r.d) {
           for (const { name, val } of ((ctx as any).aontu_alias_hoist ?? [])) {
             const acx = new AontuContext({ path: [name] })
-            const copy: any = (val as any).clone(acx, { path: [name] })
+            const copy: any = (val as any).clone(acx, { dup: true, path: [name] })
             repathInstance(copy, [name])
             mo[name] = null == mo[name] ? copy :
               addsite(new ConjunctVal({ peg: [mo[name], copy] }), r, ctx)

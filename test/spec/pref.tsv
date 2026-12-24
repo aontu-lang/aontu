@@ -664,3 +664,26 @@ copy-of-a-choice-with-two-left-refused	errc	y: $.x.p & {k: 2}\nx: {p: {g: $.x.p.
 # The copy takes the arm its place took.
 copy-takes-the-arm-its-place-took	gens	p: (*{l: 1} | {l: 2}) & {n: .l}\nq: $.p	{"p":{"l":1,"n":1},"q":{"l":1,"n":1}}
 copy-takes-the-arm-a-match-reads	gens	p: (*{l: 1} | {l: 2}) & {n: match(.l, 1, "one", "two")}\nq: $.p	{"p":{"l":1,"n":"one"},"q":{"l":1,"n":"one"}}
+
+# A path that leads into its own place, or a maybe() of one, names nothing in an arm, so the choice takes another.
+own-place-arm	gens	x: {n: .n.a | 3}	{"x":{"n":3}}
+own-place-arm-from-the-root	gens	n: $.n.a | {a: 1}	{"n":{"a":1}}
+own-place-arm-beside-a-default	gens	x: {n: (*3 | integer) & (.n.a | 3)}	{"x":{"n":3}}
+own-place-arm-beside-a-kind	gens	x: {n: integer & (.n.a | 3)}	{"x":{"n":3}}
+own-place-arm-beside-a-lone-default	gens	x: {n: *3 & (.n.a | 3)}	{"x":{"n":3}}
+own-place-arm-from-the-root-beside-a-default	gens	n: (*3 | integer) & ($.n.a | 3)	{"n":3}
+own-place-arm-maybe	gens	x: {n: (*1 | integer) & (maybe(.n.a) | 3)}	{"x":{"n":1}}
+own-place-arm-maybe-taking-the-default	gens	x: {n: (*3 | integer) & (maybe(.n.a) | 3)}	{"x":{"n":3}}
+own-place-arm-default	gens	n: *$.n.a | 3	{"n":3}
+own-place-arm-default-in-a-choice	gens	n: (*3 | integer) & (*$.n.a | 3)	{"n":3}
+own-place-arm-met-with-a-value	gens	n: $.n.a & 3 | 4	{"n":4}
+own-place-arm-in-a-list	gens	n: [$.n.0.a | 3]	{"n":[3]}
+own-place-arm-in-a-copy	gens	t: {n: .n.a | 3}\ny: $.t & {n: 3}	{"t":{"n":3},"y":{"n":3}}
+own-place-arm-in-a-template	gens	p: {&: {n: .n.a | 3}}\np: {q: {}}	{"p":{"q":{"n":3}}}
+own-place-alone	errc	n: $.n.a	ref
+
+# A published name is a member too, and each keeps its body's paths to its own place.
+published-name-with-a-default-that-reads-its-place	gens	%T: *{n: .k} | {}\nx: {&: %T, p: {k: 2}}	{"T":{},"x":{"p":{"k":2,"n":2}}}
+published-name-with-a-default-that-reads-the-data	gens	%T: *{m: .h} | {}\np: %T & {h: [1], j: 1}	{"T":{},"p":{"h":[1],"j":1,"m":[1]}}
+published-name-with-a-default-that-reads-the-data-use-first	gens	p: %T & {h: [1], j: 1}\n%T: *{m: .h} | {}	{"T":{},"p":{"h":[1],"j":1,"m":[1]}}
+published-name-with-a-default-in-a-list	gens	%T: *{m: .j, n: .j} | {}\nx: [&: %T, {j: [1]}]	{"T":{},"x":[{"j":[1],"m":[1],"n":[1]}]}

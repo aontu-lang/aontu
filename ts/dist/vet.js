@@ -20,6 +20,7 @@ const ConjunctVal_1 = require("./val/ConjunctVal");
 const CloseFuncVal_1 = require("./val/CloseFuncVal");
 const OpenFuncVal_1 = require("./val/OpenFuncVal");
 const Val_1 = require("./val/Val");
+const SealVal_1 = require("./val/SealVal");
 const walk_1 = require("./walk");
 const BagVal_1 = require("./val/BagVal");
 const MapVal_1 = require("./val/MapVal");
@@ -620,9 +621,13 @@ function vet(schemaSrc, dataSrc, opts) {
             }
         }
     });
-    if (true === options.closed && (true === anchor.isMap || true === anchor.isList)) {
-        anchor.closed = true;
-    }
+    const shut = (v) => {
+        const bag = (0, SealVal_1.bagOf)(v);
+        if (true === options.closed && (true === bag.isMap || true === bag.isList)) {
+            bag.closed = true;
+        }
+    };
+    shut(anchor);
     const ctx = aontu.ctx({ collect: true });
     let meetAnchor = anchor;
     if (null == at) {
@@ -630,10 +635,7 @@ function vet(schemaSrc, dataSrc, opts) {
         const freshSchema = aontu.parse(schemaSrc, schemaOpts, meetCtx);
         if (0 === meetCtx.err.length && null != freshSchema) {
             meetAnchor = freshSchema;
-            if (true === options.closed &&
-                (true === meetAnchor.isMap || true === meetAnchor.isList)) {
-                meetAnchor.closed = true;
-            }
+            shut(meetAnchor);
             stampUrl(meetAnchor, schemaUrl);
             // A root meet or a template holding a bare directive settles before the data meets it, as a
             // key's does; beside a reference, which reads the data, the root's terms meet first as it's read.

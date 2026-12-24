@@ -274,7 +274,7 @@ func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, arms bool) (Val
 			if 0 == len(kids) {
 				return node, walkDefer
 			}
-			node = termsHold(ctx, cj.peg, kids)
+			node = termsHold(ctx, cj.peg, kids, part)
 			continue
 		}
 		// A meet can't fold while its rider, its seal or a check of its own waits on this very member: each term answers.
@@ -288,7 +288,7 @@ func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, arms bool) (Val
 			if 0 == len(kids) || slices.ContainsFunc(cj.peg, func(t Val) bool { return !readsAsBag(t) && !keptCheck(t) }) {
 				return node, walkDefer
 			}
-			node = termsHold(ctx, cj.peg, kids)
+			node = termsHold(ctx, cj.peg, kids, part)
 			continue
 		}
 		switch n := node.(type) {
@@ -786,18 +786,22 @@ func markedChild(v Val, part string) Val {
 }
 
 // termsHold is what a meet's terms hold of a member, met as the place will meet it where each is known and settled.
-func termsHold(ctx *Ctx, terms, kids []Val) Val {
+func termsHold(ctx *Ctx, terms, kids []Val, part string) Val {
 	if 1 == len(kids) {
 		return kids[0]
 	}
 	known := func(t Val) bool {
+		var template Val
 		switch n := bagIn(t).(type) {
+		case nil:
+			return keptCheck(t)
 		case *MapVal:
-			return nil == n.spread
+			template = n.spread
 		case *ListVal:
-			return nil == n.spread
+			template = n.spread
 		}
-		return keptCheck(t)
+		kid := markedChild(t, part)
+		return nil == template || (nil != kid && nil != sprOf(kid))
 	}
 	met := kids[0]
 	for i, t := range terms {
@@ -922,22 +926,38 @@ func stuck(v Val) bool {
 	return ok && (f.stuck || keepsChecks(f))
 }
 
-// keepsChecks: a type() that waits only for checks kept as written, which each copy reads again.
-func keepsChecks(f *FuncVal) bool { return "type" == f.name && settledButChecks(f.peg[0]) }
+// keepsChecks: a type() or hide() that waits only for checks kept as written, which each copy reads again.
+func keepsChecks(f *FuncVal) bool {
+	return ("type" == f.name || "hide" == f.name) && holdsKept(f.peg[0]) && settledButChecks(f.peg[0])
+}
+
+func holdsKept(v Val) bool {
+	f, ok := v.(*FuncVal)
+	return keptCheck(v) || (ok && keepsChecks(f)) || slices.ContainsFunc(kidsOf(v), holdsKept)
+}
 
 func settledButChecks(v Val) bool {
-	waits := func(k Val) bool { return !settledButChecks(k) }
+	f, ok := v.(*FuncVal)
+	kids := kidsOf(v)
+	return DONE == v.Dc() || keptCheck(v) || (ok && keepsChecks(f)) ||
+		(nil != kids && !slices.ContainsFunc(kids, func(k Val) bool { return !settledButChecks(k) }))
+}
+
+// kidsOf is what a map, a list or a meet holds, nil for any other value.
+func kidsOf(v Val) []Val {
 	switch n := v.(type) {
-	case *ConstraintVal:
-		return DONE == n.Dc() || keptCheck(n)
 	case *MapVal:
-		return !slices.ContainsFunc(n.keys, func(k string) bool { return waits(n.peg[k]) })
+		out := make([]Val, 0, len(n.keys))
+		for _, k := range n.keys {
+			out = append(out, n.peg[k])
+		}
+		return out
 	case *ListVal:
-		return !slices.ContainsFunc(n.peg, waits)
+		return append([]Val{}, n.peg...)
 	case *ConjunctVal:
-		return !slices.ContainsFunc(n.peg, waits)
+		return n.peg
 	}
-	return DONE == v.Dc()
+	return nil
 }
 
 // A copy takes `x` from a pending NESTED `hide(x)`/`type(x)`; a root

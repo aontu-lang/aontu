@@ -310,3 +310,41 @@ seal-stops-at-an-open-result-its-data-settles	gens	m: close({s: integer, r: matc
 copy-of-a-match-result-with-a-bare-close	gens	y: {a: match(1, 1, close() & {b: 1}, 2)}\nx: copy($.y) & {a: {b: 1, c: 2}}	{"x":{"a":{"b":1,"c":2}},"y":{"a":{"b":1}}}
 copy-of-a-bare-close	gens	y: {a: close() & {b: 1}}\nx: copy($.y) & {a: {b: 1, c: 2}}	{"x":{"a":{"b":1,"c":2}},"y":{"a":{"b":1}}}
 copy-of-a-closed-match-result	gens	y: {a: match(1, 1, close({b: 1}), 2)}\nx: copy($.y) & {a: {b: 1, c: 2}}	{"x":{"a":{"b":1,"c":2}},"y":{"a":{"b":1}}}
+
+# A seal acts on the map or the list a check stands beside as on one with no check.
+seal-over-a-check	errc	v: close({s: integer} & must({s: min(0)}, "m")) & {s: 1, z: 3}	closed
+seal-over-a-check-met	gens	v: close({s: integer} & must({s: min(0)}, "m")) & {s: 1}	{"v":{"s":1}}
+seal-over-a-check-written-first	errc	v: close(must({s: min(0)}, "m") & {s: integer}) & {s: 1, z: 3}	closed
+seal-over-a-when	errc	v: close({s: integer} & when({s: 5}, {z: 1})) & {s: 1, z: 3}	closed
+seal-over-a-rest	errc	v: close({s: integer} & rest(integer)) & {s: 1, z: 3}	closed
+seal-over-a-contains	errc	v: close([integer] & contains(1)) & [1, 2]	closed
+seal-over-a-check-in-a-member	errc	v: close({p: {s: integer} & must({s: min(0)}, "m")}) & {p: {s: 1, z: 3}}	closed
+seal-over-a-check-in-an-element	errc	v: close([{s: integer} & must({s: min(0)}, "m")]) & [{s: 1, z: 3}]	closed
+seal-over-a-check-beside-a-template	errc	v: close({&: {s: integer} & must({s: min(0)}, "m"), p: {}}) & {p: {s: 1, z: 3}}	closed
+seal-over-a-template-and-a-check	errc	v: close([&: {s: integer}] & must([{s: min(0)}], "m")) & [{s: 1, z: 3}]	closed
+seal-over-a-template-and-a-check-met	gens	v: close([&: {s: integer}] & must([{s: min(0)}], "m")) & [{s: 1}]	{"v":[{"s":1}]}
+seal-over-a-check-two-deep	errc	v: close({p: {q: {s: integer} & must({s: min(0)}, "m")} & must({q: map}, "n")}) & {p: {q: {s: 1}, z: 1}}	closed
+seal-over-a-check-two-deep-met	gens	v: close({p: {q: {s: integer} & must({s: min(0)}, "m")} & must({q: map}, "n")}) & {p: {q: {s: 1}}}	{"v":{"p":{"q":{"s":1}}}}
+seal-over-a-check-that-waits	errc	v: close({s: integer, k: integer} & must({s: min(.k)}, "m")) & {s: 1, k: 0, z: 3}	closed
+seal-over-a-check-that-waits-met	gens	v: close({s: integer, k: integer} & must({s: min(.k)}, "m")) & {s: 1, k: 0}	{"v":{"k":0,"s":1}}
+open-over-a-check-under-a-seal	gens	v: close({p: open({s: integer} & must({s: min(0)}, "m")), q: 1}) & {p: {s: 1, z: 3}}	{"v":{"p":{"s":1,"z":3},"q":1}}
+open-beside-a-check-under-a-seal	gens	v: close({p: open({s: integer}) & must({s: min(0)}, "m")}) & {p: {s: 1, z: 3}}	{"v":{"p":{"s":1,"z":3}}}
+open-of-a-seal-over-a-check	gens	v: open(close({s: integer} & must({s: min(0)}, "m"))) & {s: 1, z: 3}	{"v":{"s":1,"z":3}}
+seal-over-an-open-beside-a-check	errc	v: close(open({s: integer} & must({s: min(0)}, "m"))) & {s: 1, z: 3}	closed
+copy-of-a-seal-over-a-check	gens	v: copy(close({s: integer} & must({s: min(0)}, "m"))) & {s: 1, z: 3}	{"v":{"s":1,"z":3}}
+path-to-a-seal-over-a-check	errc	T: close({s: integer} & must({s: min(0)}, "m")) & {s: 1}\nv: $.T & {z: 3}	closed
+path-to-a-type-over-a-check	errc	T: type({s: integer, e: integer} & must({e: min(0)}, "m"))\nv: $.T & {s: 1, e: 2, z: 3}	closed
+path-to-a-type-over-a-check-met	gens	T: type({s: integer, e: integer} & must({e: min(0)}, "m"))\nv: $.T & {s: 1, e: 2}	{"v":{"e":2,"s":1}}
+path-to-a-type-over-a-check-in-a-member	errc	T: type({p: {s: integer} & must({s: min(0)}, "m")})\nv: $.T & {p: {s: 1, z: 3}}	closed
+path-to-a-type-over-a-check-that-waits	errc	T: type({s: integer, e: integer} & must({e: min(.s)}, "m"))\nv: $.T & {s: 1, e: 2, z: 3}	closed
+path-to-a-type-in-a-map-over-a-check	gens	T: {p: type({s: integer} & must({s: min(0)}, "m"))}\nv: $.T & {p: {s: 1, z: 3}}	{"T":{},"v":{"p":{"s":1,"z":3}}}
+name-of-a-type-over-a-check	errc	%T: type({s: integer, e: integer} & must({e: min(0)}, "m"))\nv: %T & {s: 1, e: 2, z: 3}	closed
+match-on-a-seal-over-a-check	gens	v: match({s: 1, z: 1}, close({s: integer} & must({s: min(0)}, "m")), "in", "out")	{"v":"out"}
+match-on-a-seal-over-a-check-met	gens	v: match({s: 1}, close({s: integer} & must({s: min(0)}, "m")), "in", "out")	{"v":"in"}
+default-sealed-over-a-check	errc	v: *close({s: 1} & must({s: min(0)}, "m")) | string\nv: {z: 3}	empty
+arm-sealed-over-a-check	gens	v: close({s: 1} & must({s: min(0)}, "m")) | {s: 1, z: integer}\nv: {z: 3}	{"v":{"s":1,"z":3}}
+# A type with no check in it is copied once it has met its own template and its other terms.
+path-to-a-type-that-meets-its-template	gens	x: $.q\nq: type({&: {k: 1}, a: {}})	{"x":{"a":{"k":1}}}
+path-to-a-type-that-meets-its-template-in-a-list	gens	x: $.q\nq: type([&: {k: 1}, {}])	{"x":[{"k":1}]}
+path-to-a-type-that-leaves-an-element-out	gens	y: $.x.0\nx: type([type(5), 1, 2])	{"y":1}
+path-to-a-type-beside-an-empty-map	errc	y: $.x & {b: "a"}\nx: type({})\nx: {}	closed

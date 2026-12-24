@@ -125,3 +125,56 @@ must-condition-typed-member-below	gens	x: {a: {b: 1, z: hide(2)}} & must({a: typ
 must-condition-type-holding-a-path	gens	k: 1\nx: {a: 1} & must(type({a: $.k}), "m")	{"k":1,"x":{"a":1}}
 must-condition-marked-element	gens	x: [1] & must([1, hide(2)], "m")	{"x":[1]}
 must-condition-hidden-value	gens	x: hide({a: 1}) & must({a: 1, b: *2}, "m")	{}
+
+# A condition that reads its own place is tried on what stands there once that has settled,
+# and a path reads a member beside such a check (#1312).
+must-own-place-bound	gens	a: {x: 1, y: 2} & must({y: min(.x)}, "m")	{"a":{"x":1,"y":2}}
+must-own-place-bound-refused	errc	a: {x: 3, y: 2} & must({y: min(.x)}, "m")	must
+must-own-place-bound-from-the-root	gens	a: {x: 1, y: 2} & must({y: min($.a.x)}, "m")	{"a":{"x":1,"y":2}}
+must-own-place-equal	gens	a: {x: 2, y: 2} & must({y: .x}, "m")	{"a":{"x":2,"y":2}}
+must-own-place-equal-refused	errc	a: {x: 1, y: 2} & must({y: .x}, "m")	must
+must-own-place-over-a-default	gens	a: {x: *1 | integer, y: 2} & must({y: min(.x)}, "m")	{"a":{"x":1,"y":2}}
+must-own-place-computed-member	gens	a: {x: 1, y: .x + 1} & must({y: min(.x)}, "m")	{"a":{"x":1,"y":2}}
+must-own-place-computed-beside	gens	a: {x: 1, y: 2, z: .x + 1} & must({y: min(.x)}, "m")	{"a":{"x":1,"y":2,"z":2}}
+must-own-place-list	gens	a: [1, 2] & must([1, min(.0)], "m")	{"a":[1,2]}
+must-own-place-in-a-type	gens	T: type({x: integer, y: integer} & must({y: min(.x)}, "m"))\na: $.T & {x: 1, y: 2}	{"a":{"x":1,"y":2}}
+must-own-place-in-a-type-refused	errc	T: type({x: integer, y: integer} & must({y: min(.x)}, "m"))\na: $.T & {x: 3, y: 2}	must
+must-own-place-in-a-template	gens	p: {&: {x: integer, y: integer} & must({y: min(.x)}, "m")}\np: {q: {x: 1, y: 2}}	{"p":{"q":{"x":1,"y":2}}}
+must-own-place-in-a-template-refused	errc	p: {&: {x: integer, y: integer} & must({y: min(.x)}, "m")}\np: {q: {x: 3, y: 2}}	must
+must-own-place-in-an-arm	gens	a: ({x: integer, y: integer} & must({y: min(.x)}, "m") | string) & {x: 1, y: 2}	{"a":{"x":1,"y":2}}
+must-own-place-in-an-arm-refused	errc	a: ({x: integer, y: integer} & must({y: min(.x)}, "m") | string) & {x: 3, y: 2}	empty
+must-own-place-member-read	gens	a: {x: 1, y: 2} & must({y: min(.x)}, "m")\nb: $.a.y	{"a":{"x":1,"y":2},"b":2}
+must-own-place-member-read-below	gens	a: {x: 1, y: 2} & must({y: min(.x)}, "m")\nb: {x: $.a.y}	{"a":{"x":1,"y":2},"b":{"x":2}}
+must-own-place-member-from-a-path	gens	a: {x: 1, y: $.c} & must({y: min(.x)}, "m")\nb: {x: $.a.y, z: $.a.x}\nc: 2	{"a":{"x":1,"y":2},"b":{"x":2,"z":1},"c":2}
+must-own-place-read-both-ways	gens	v: {x: 1, y: $.w.z} & must({y: min(.x)}, "m")\nw: {z: $.v.x}	{"v":{"x":1,"y":1},"w":{"z":1}}
+must-own-place-chain	gens	a: {x: 1, y: 2} & must({y: min(.x)}, "m")\nb: {x: $.a.y, y: $.a.y + 1} & must({y: min(.x)}, "m")\nc: {x: $.b.y, y: $.b.y + 1} & must({y: min(.x)}, "m")	{"a":{"x":1,"y":2},"b":{"x":2,"y":3},"c":{"x":3,"y":4}}
+must-own-place-beside-a-recursion	gens	v: must({a: $.v.a}, "m") & {a: {b?: $.v.c}, c: {d?: $.v.a}}	{"v":{"a":{},"c":{}}}
+must-own-place-beside-a-recursion-met	gens	v: must({a: $.v.a}, "m") & {a: {b?: $.v.c}, c: {d: 1}}	{"v":{"a":{"b":{"d":1}},"c":{"d":1}}}
+must-own-place-recursive-member	gens	v: must({a: $.v.a}, "m") & {a: {b?: $.v.a}}	{"v":{"a":{}}}
+must-own-place-conflict-below	errc	a: {x: 1 & 2, y: 2} & must({y: min(.x)}, "m")	scalar_value
+
+# A name's body, and a type() or a hide(), state a rule over their own fields for each use, which reads its own (#1312).
+named-rule-over-two-fields	gens	%T = {s: integer, t: integer} & must({s: .t}, "m")\nv: %T & {s: 1, t: 1}	{"v":{"s":1,"t":1}}
+named-rule-over-two-fields-refused	errc	%T = {s: integer, t: integer} & must({s: .t}, "m")\nv: %T & {s: 2, t: 1}	must
+named-rule-over-two-fields-use-first	gens	v: %T & {s: 2, t: 1}\n%T = {s: integer, t: integer} & must({s: min(.t)}, "m")	{"v":{"s":2,"t":1}}
+named-rule-over-two-fields-use-first-refused	errc	v: %T & {s: 1, t: 2}\n%T = {s: integer, t: integer} & must({s: min(.t)}, "m")	must
+published-rule-over-two-fields	gens	%T: {s: 1, t: 1} & must({s: .t}, "m")\nv: %T	{"T":{"s":1,"t":1},"v":{"s":1,"t":1}}
+published-rule-over-two-fields-refused	errc	%T: {s: *1 | integer, t: *1 | integer} & must({s: .t}, "m")\nv: %T & {t: 2}	must
+published-rule-over-two-fields-in-a-type	gens	%T: type({s: integer, t: integer} & must({s: .t}, "m"))\nv: %T & {s: 1, t: 1}	{"v":{"s":1,"t":1}}
+published-rule-over-two-fields-in-a-type-refused	errc	%T: type({s: integer, t: integer} & must({s: .t}, "m"))\nv: %T & {s: 2, t: 1}	must
+hidden-rule-over-two-fields	gens	T: hide({s: integer, t: integer} & must({s: .t}, "m"))\nv: $.T & {s: 1, t: 1}	{"v":{"s":1,"t":1}}
+hidden-rule-over-two-fields-refused	errc	T: hide({s: integer, t: integer} & must({s: .t}, "m"))\nv: $.T & {s: 2, t: 1}	must
+hidden-rule-over-two-fields-use-first-refused	errc	v: $.T & {s: 1, t: 2}\nT: hide({s: integer, t: integer} & must({s: min(.t)}, "m"))	must
+hidden-rule-over-two-fields-its-own-refused	errc	T: hide({s: 2, t: 1} & must({s: .t}, "m"))	must
+hidden-rule-in-a-member-refused	errc	T: hide({p: {s: integer, t: integer} & must({s: .t}, "m")})\nv: $.T & {p: {s: 2, t: 1}}	must
+hidden-rule-in-a-name-refused	errc	%T = hide({s: integer, t: integer} & must({s: .t}, "m"))\nv: %T & {s: 2, t: 1}	must
+hidden-rule-in-a-published-name-refused	errc	%T: hide({s: integer, t: integer} & must({s: .t}, "m"))\nv: %T & {s: 2, t: 1}	must
+typed-and-hidden-rule-refused	errc	T: type(hide({s: integer, t: integer} & must({s: .t}, "m")))\nv: $.T & {s: 2, t: 1}	must
+typed-and-hidden-rule	gens	T: type(hide({s: integer, t: integer} & must({s: .t}, "m")))\nv: $.T & {s: 1, t: 1}	{"v":{"s":1,"t":1}}
+hidden-and-typed-rule-refused	errc	T: hide(type({s: integer, t: integer} & must({s: .t}, "m")))\nv: $.T & {s: 2, t: 1}	must
+hidden-rule-in-a-types-member	gens	T: type({p: hide({s: integer, t: integer} & must({s: .t}, "m"))})\nv: $.T & {p: {s: 1, t: 1}}	{"v":{"p":{"s":1,"t":1}}}
+hidden-rule-in-a-types-member-refused	errc	T: type({p: hide({s: integer, t: integer} & must({s: .t}, "m"))})\nv: $.T & {p: {s: 2, t: 1}}	must
+typed-rule-in-a-hidden-member-refused	errc	v: $.T & {p: {s: 2, t: 1}}\nT: hide({p: type({s: integer, t: integer} & must({s: .t}, "m"))})	must
+hidden-rule-beside-another-term-refused	errc	T: type({q: 1} & {p: hide({s: integer, t: integer} & must({s: .t}, "m"))})\nv: $.T & {p: {s: 2, t: 1}}	must
+rule-over-two-fields-one-a-default	gens	v: {s: *1 | integer, t: *1 | integer} & must({s: .t}, "m")\nv: {s: 2}	{"v":{"s":2,"t":1}}
+rule-over-two-fields-one-a-default-bounded	errc	v: {s: *1 | integer, t: *1 | integer} & must({s: min(.t)}, "m")\nv: {s: 0}	must

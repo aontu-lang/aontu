@@ -318,7 +318,7 @@ func (c *ConjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		// still-refining node by this path, so a pathless wrapper
 		// reported `$` where TypeScript reports the node's location.
 		nc.path = cp(c.path)
-		nc.site.sp, nc.site.spu, nc.site.url = c.site.sp, c.site.spu, c.site.url
+		nc.site.sp, nc.site.spu, nc.site.url, nc.site.src = c.site.sp, c.site.spu, c.site.url, c.site.src
 		nc.own = c.own
 		out = nc
 	}
@@ -369,7 +369,7 @@ func (c *ConjunctVal) apart(terms []Val, peer Val, ctx *Ctx) Val {
 		c.own = true
 		out := newConjunct([]Val{c, peer})
 		out.path = cp(c.path)
-		out.site.sp, out.site.spu, out.site.url = c.site.sp, c.site.spu, c.site.url
+		out.site.sp, out.site.spu, out.site.url, out.site.src = c.site.sp, c.site.spu, c.site.url, c.site.src
 		out.setDc(c.dc + 1)
 		return out
 	}

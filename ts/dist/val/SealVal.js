@@ -6,6 +6,7 @@ exports.sealCjo = sealCjo;
 exports.sealTree = sealTree;
 exports.sealBag = sealBag;
 exports.sealChild = sealChild;
+exports.bagOf = bagOf;
 exports.fixSeals = fixSeals;
 exports.markedElement = markedElement;
 exports.plainCopy = plainCopy;
@@ -64,11 +65,22 @@ function sealCjo(closed) {
 function arms(v) {
     return true === v?.isJunction ? v.peg : true === v?.isPref ? [v.peg] : [];
 }
+// The one map or list a meet holds beside its checks, whose keys are the meet's; any other value itself.
+function bagOf(v) {
+    const held = true === v?.isConjunct ? v.peg.filter((t) => true !== t.isConstraint) : [];
+    return 1 === held.length ? held[0] : v;
+}
 // Closing is recursive, except into a subtree an explicit `open()`
 // holds; opening is recursive and marks each bag so a later close stops.
 // Given a context, a template is sealed too: a new template to the members that met it open, which its
 // bag meets again. A literal is sealed as a copy (ruling 105), and `later` seals one that arrives (ruling 119).
 function sealTree(v, closed, dir = false, ctx, later) {
+    const bag = bagOf(v);
+    if (bag !== v) {
+        const again = sealTree(bag, closed, dir, ctx, later);
+        v.dc = again ? 0 : v.dc;
+        return again;
+    }
     if (!closed) {
         arms(v).forEach((arm) => sealTree(arm, false));
     }
@@ -214,17 +226,16 @@ function fixSeals(v, path) {
 }
 // An explicit seal: the bag it names obeys whatever it said before.
 function sealBag(v, closed, dir = false, ctx, later) {
-    if (true === v?.isMap || true === v?.isList) {
-        v.opened = false;
+    const bag = bagOf(v);
+    if (true === bag?.isMap || true === bag?.isList) {
+        bag.opened = false;
     }
     sealTree(v, closed, dir, ctx, later);
 }
 // A child of a closed bag closes as a copy (a reference answers a shared value).
 function sealChild(ctx, child, dir = false, later) {
-    if (true !== child?.isMap && true !== child?.isList) {
-        return child;
-    }
-    if (true === child.closed || true === child.opened) {
+    const bag = bagOf(child);
+    if ((true !== bag?.isMap && true !== bag?.isList) || true === bag.closed || true === bag.opened) {
         return child;
     }
     const out = child.clone(ctx);
@@ -232,6 +243,6 @@ function sealChild(ctx, child, dir = false, later) {
     return out;
 }
 // A directive's seal takes the keys of the other terms at its place, and refuses the data's.
-const takes = (bag, peer) => true === bag.dirSealed && true !== peer?.isData; /* node:coverage ignore next 15 */
+const takes = (bag, peer) => true === bag.dirSealed && true !== peer?.isData; /* node:coverage ignore next 16 */
 exports.takes = takes;
 //# sourceMappingURL=SealVal.js.map

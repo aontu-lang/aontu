@@ -285,3 +285,9 @@ rp-list-template-after-a-marked-element	gen	s: [&: @"__FIXTURES__/root_member.ao
 rp-list-template-copy	gen	s: [&: @"__FIXTURES__/root_member.aontu"]\ns: [{k: 1}, {k: 2}]\nw: $.s.1	{"s":[{"b":1,"k":1,"x":{"a":1}},{"b":2,"k":2,"x":{"a":2}}],"w":{"b":2,"k":2,"x":{"a":2}}}
 rp-list-element-after-a-marked-one	gen	s: [hide(1), @"__FIXTURES__/root_member.aontu" & {k: 2}]	{"s":[{"b":2,"k":2,"x":{"a":2}}]}
 rp-list-element-copy-after-a-marked-one	gen	s: [hide(1), @"__FIXTURES__/root_member.aontu" & {k: 2}]\nw: $.s.0.x	{"s":[{"b":2,"k":2,"x":{"a":2}}],"w":{"a":2}}
+
+# A path in an included file that names a position counts the elements of the file's own list, wherever the file is taken.
+rp-list-position	gen	x: @"__FIXTURES__/root_position.aontu"	{"x":{"l":[5,6],"m":5}}
+rp-list-position-in-elements	gen	x: [@"__FIXTURES__/root_position.aontu", @"__FIXTURES__/root_position.aontu"]	{"x":[{"l":[5,6],"m":5},{"l":[5,6],"m":5}]}
+rp-list-position-in-a-template	gen	s: [&: @"__FIXTURES__/root_position.aontu"]\ns: [maybe($.zz), {k: 1}, {k: 2}]	{"s":[{"k":1,"l":[5,6],"m":5},{"k":2,"l":[5,6],"m":5}]}
+rp-list-position-copied	gen	x: @"__FIXTURES__/root_position.aontu"\ny: $.x.m	{"x":{"l":[5,6],"m":5},"y":5}

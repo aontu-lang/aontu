@@ -26,7 +26,6 @@ const utility_1 = require("../utility");
 const walk_1 = require("../walk");
 const SealVal_1 = require("./SealVal");
 const Val_1 = require("./Val");
-const WRITTEN = () => 0;
 class RecurseVal extends FeatureVal_1.FeatureVal {
     constructor(spec, ctx) {
         super(spec, ctx);
@@ -35,7 +34,7 @@ class RecurseVal extends FeatureVal_1.FeatureVal {
         // LAST in a conjunct fold, after even the graph atoms: it expands against the assembled structure.
         this.cjo = 47000;
         this.target = spec.target ?? [];
-        this.counts = spec.counts ?? WRITTEN;
+        this.counts = spec.counts;
         this.xc = spec.xc ?? 0;
         this.reask = spec.reask;
         // A settled residual: a type() body carrying one must settle, and it's its own value until data arrives.

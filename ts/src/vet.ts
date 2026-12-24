@@ -16,6 +16,7 @@ import { ConjunctVal, bareDirective, holdsRef, placeTerms, unmarkedTemplate } fr
 import { CloseFuncVal } from './val/CloseFuncVal'
 import { OpenFuncVal } from './val/OpenFuncVal'
 import { spreadId } from './val/Val'
+import { bagOf } from './val/SealVal'
 import { walkVals, collectNils, nilWithin, unreached } from './walk'
 import { sizingResidue } from './val/BagVal'
 import { MapVal } from './val/MapVal'
@@ -837,9 +838,13 @@ export function vet(
     }
   })
 
-  if (true === options.closed && (true === anchor.isMap || true === anchor.isList)) {
-    anchor.closed = true
+  const shut = (v: Val): void => {
+    const bag = bagOf(v)
+    if (true === options.closed && (true === bag.isMap || true === bag.isList)) {
+      bag.closed = true
+    }
   }
+  shut(anchor)
 
   const ctx = aontu.ctx({ collect: true })
   let meetAnchor: any = anchor
@@ -848,10 +853,7 @@ export function vet(
     const freshSchema: any = aontu.parse(schemaSrc, schemaOpts, meetCtx)
     if (0 === meetCtx.err.length && null != freshSchema) {
       meetAnchor = freshSchema
-      if (true === options.closed &&
-        (true === meetAnchor.isMap || true === meetAnchor.isList)) {
-        meetAnchor.closed = true
-      }
+      shut(meetAnchor)
       stampUrl(meetAnchor, schemaUrl)
       // A root meet or a template holding a bare directive settles before the data meets it, as a
       // key's does; beside a reference, which reads the data, the root's terms meet first as it's read.

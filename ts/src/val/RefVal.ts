@@ -215,10 +215,14 @@ function pendingCall(v: any): boolean {
 }
 
 
-// A type() that waits only for checks kept as written, which each copy reads again.
-const keepsChecks = (v: any): boolean => true === v.isTypeFunc && settledButChecks(v.peg[0])
-const settledButChecks = (v: any): boolean => true === v.done || keptCheck(v) ||
-  ((true === v.isMap || true === v.isList || true === v.isConjunct) && Object.values(v.peg).every(settledButChecks))
+// A type() or hide() that waits only for checks kept as written, which each copy reads again.
+const keepsChecks = (v: any): boolean =>
+  (true === v.isTypeFunc || true === v.isHideFunc) && holdsKept(v.peg[0]) && settledButChecks(v.peg[0])
+const kidsOf = (v: any): any[] | undefined =>
+  true === v.isMap || true === v.isList || true === v.isConjunct ? Object.values(v.peg) : undefined
+const holdsKept = (v: any): boolean => keptCheck(v) || keepsChecks(v) || true === kidsOf(v)?.some(holdsKept)
+const settledButChecks = (v: any): boolean => true === v.done || keptCheck(v) || keepsChecks(v) ||
+  true === kidsOf(v)?.every(settledButChecks)
 
 
 const stuck = (v: any): boolean => true === v.isConjunct ?
@@ -254,9 +258,6 @@ function byPlace(v: Val): boolean {
 }
 
 
-// The child a term of the walk can supply for one path segment, if any:
-// a map's or a list's own member, or a PENDING type()/hide()'s argument's,
-// as the wrapper only marks and its argument is what the path names.
 // The map or list a term holds, under a rider, a seal, a hide() or a type().
 function bagIn(t: any): any {
   const v: any = throughWrap(t)
@@ -265,6 +266,9 @@ function bagIn(t: any): any {
 }
 
 
+// The child a term of the walk can supply for one path segment, if any:
+// a map's or a list's own member, or a PENDING type()/hide()'s argument's,
+// as the wrapper only marks and its argument is what the path names.
 function markedChild(v: any, part: any): Val | undefined {
   const bag = bagIn(v)
   return undefined === bag ? undefined : member(bag, part)
@@ -272,11 +276,12 @@ function markedChild(v: any, part: any): Val | undefined {
 
 
 // What a meet's terms hold of a member, met as the place will meet it where each is known and settled.
-function termsHold(ctx: AontuContext, terms: Val[], kids: Val[]): Val {
+function termsHold(ctx: AontuContext, terms: Val[], kids: Val[], part: any): Val {
   if (1 === kids.length) {
     return kids[0]
   }
-  const known = (t: Val): boolean => keptCheck(t) || (undefined !== bagIn(t) && null == bagIn(t).spread.cj)
+  const known = (t: Val): boolean => keptCheck(t) || (undefined !== bagIn(t) &&
+    (null == bagIn(t).spread.cj || undefined !== (markedChild(t, part) as any)?._spr))
   let met: Val | undefined = terms.every(known) && kids.every((k: any) => k.done) ? kids[0] : undefined
   for (const kid of kids.slice(1)) {
     met = undefined === met ? met : trialUnify(ctx, met.clone(ctx), kid.clone(ctx))
@@ -865,7 +870,7 @@ class RefVal extends FeatureVal {
             if (0 === kids.length) {
               break
             }
-            node = termsHold(ctx, (node as any).peg, kids)
+            node = termsHold(ctx, (node as any).peg, kids, part)
           }
           // A meet can't fold while its rider, its seal or a check of its own waits on this very member: each term answers.
           else if (true === (node as any).isConjunct && Array.isArray((node as any).peg) &&
@@ -875,7 +880,7 @@ class RefVal extends FeatureVal {
             if (0 === kids.length || !(node as any).peg.every((t: Val) => readsAsBag(t) || keptCheck(t))) {
               break
             }
-            node = termsHold(ctx, (node as any).peg, kids)
+            node = termsHold(ctx, (node as any).peg, kids, part)
           }
           // A choice inside a held arm is read before the arm: wait for it.
           else if (node.done && !(undefined !== held && (true === (node as any).isDisjunct ||

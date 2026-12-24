@@ -839,27 +839,21 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 		coverage = &got
 	}
 
-	if options.Closed {
-		switch n := anchor.(type) {
+	shut := func(v Val) {
+		switch n := bagOf(v).(type) {
 		case *MapVal:
-			n.closed = true
+			n.closed = n.closed || options.Closed
 		case *ListVal:
-			n.closed = true
+			n.closed = n.closed || options.Closed
 		}
 	}
+	shut(anchor)
 
 	meetAnchor := anchor
 	if "" == options.At {
 		if freshSchema, ferr := schemaA.Parse(schemaSrc); nil == ferr {
 			meetAnchor = freshSchema
-			if options.Closed {
-				switch n := meetAnchor.(type) {
-				case *MapVal:
-					n.closed = true
-				case *ListVal:
-					n.closed = true
-				}
-			}
+			shut(meetAnchor)
 			stampURL(meetAnchor, schemaURL)
 			// A root meet or a template holding a bare directive settles before the data meets it, as a
 			// key's does; beside a reference, which reads the data, the root's terms meet first as it's read.

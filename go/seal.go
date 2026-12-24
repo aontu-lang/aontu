@@ -99,12 +99,37 @@ func arms(v Val) []Val {
 	return nil
 }
 
+// bagOf is the one map or list a meet holds beside its checks, whose keys are the meet's; any other value itself.
+func bagOf(v Val) Val {
+	c, ok := v.(*ConjunctVal)
+	if !ok {
+		return v
+	}
+	var held []Val
+	for _, t := range c.peg {
+		if _, check := t.(*ConstraintVal); !check {
+			held = append(held, t)
+		}
+	}
+	if 1 == len(held) {
+		return held[0]
+	}
+	return v
+}
+
 // Closing is recursive, except into a subtree an explicit `open()`
 // holds; opening is recursive and marks each bag so a later close stops.
 // With tmpl, a template is a level it seals too, and its bag meets it
 // again, with the members it holds: a literal as a copy (ruling 105), and
 // one that arrives where it is read (ruling 119).
 func sealTree(v Val, closed, dir, tmpl bool) bool {
+	if bag := bagOf(v); bag != v {
+		again := sealTree(bag, closed, dir, tmpl)
+		if again {
+			v.setDc(0)
+		}
+		return again
+	}
 	if closed && isOpened(v) {
 		return false
 	}
@@ -290,7 +315,7 @@ func fixSeals(v Val, path bool) {
 
 // An explicit seal: the bag it names obeys whatever it said before.
 func sealBag(v Val, closed, dir, tmpl bool) {
-	switch b := v.(type) {
+	switch b := bagOf(v).(type) {
 	case *MapVal:
 		b.opened = false
 	case *ListVal:
@@ -301,21 +326,19 @@ func sealBag(v Val, closed, dir, tmpl bool) {
 
 // A child of a closed bag closes as a copy (a reference answers a shared value).
 func sealChild(child Val, dir, tmpl bool) Val {
-	switch b := child.(type) {
+	switch b := bagOf(child).(type) {
 	case *MapVal:
 		if b.closed || b.opened {
 			return child
 		}
-		out := clonePath(b, cp(b.path))
-		sealTree(out, true, dir, tmpl)
-		return out
 	case *ListVal:
 		if b.closed || b.opened {
 			return child
 		}
-		out := clonePath(b, cp(b.path))
-		sealTree(out, true, dir, tmpl)
-		return out
+	default:
+		return child
 	}
-	return child
+	out := clonePath(child, cp(child.vpath()))
+	sealTree(out, true, dir, tmpl)
+	return out
 }
