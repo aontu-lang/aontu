@@ -1,7 +1,7 @@
 import type { Val, ValSpec } from '../type';
 import { AontuContext } from '../ctx';
 import { FeatureVal } from './FeatureVal';
-declare function holdsReread(v: any): boolean;
+declare function holdsReread(v: any, made?: boolean): boolean;
 declare function asData(v: any, back?: boolean): Val;
 declare function dropPendingMarkWrappers(v: Val): Val;
 declare function liftCopy(v: Val, typed: boolean): Val;

@@ -154,11 +154,18 @@ had the member made from the kind alone.
 | `T: type({a: match(.k, 1, 2, 3), k: integer})`, `x: $.T & {k: 1}` | `x.a` is 3 | `x.a` is 2 |
 | `T: type({a: .k + 1, k: integer})`, `x: $.T & {k: 1}` | `mapval_no_gen` | `{"x":{"a":2,"k":1}}` |
 | `T: type({k: string, a: match(.k, "x", 1, 2)})`, `m: pack(["p", "q"], $.T) & {p: {k: "x"}, q: {k: "y"}}` | both `a` are 2 | `m.p.a` is 1, `m.q.a` is 2 |
+| `T: type({s: string, n: key(), r: .s + "-" + .n})`, `m: {a: $.T & {s: "x"}}` | `mapval_no_gen` | `m.a` is `{"n":"a","r":"x-a","s":"x"}` |
+| `people: {ann: {name: key(), greeting: "hi " + .name}}`, `first: $.people.ann.greeting` | `first` is `"hi ann"` | `first` is `"hi "` |
 
 So a member that a type, a hidden map or a name computes from another is
 computed for each use, and for each member that `pack()`, `each()` or a
 map's template makes from it. 0.76.3 computed it once, with no data, so
 such a member was wrong and nothing said so.
+
+In the last row `first` stands at the top of the document, whose key is
+the empty text, and `first: $.people.ann.name` reads that key too. Give
+`name` as text, or write the `greeting` where the person stands, to read
+the person's own.
 
 Two more had gone wrong on `main` alone, and answer as 0.76.3 does. What
 a call reads by a path is data, and a copy of the call keeps it as it is
@@ -168,7 +175,8 @@ TypeScript, a fold over a template and a `maybe()` waited for ever, as in
 `x: sum({&: min(0), a: maybe($.d)})`.
 
 Rows: `copy-same-depth-*`, `type-waits-for-its-use-*`, `late-copy-*`,
-`type-in-a-pack-*`, `type-in-an-each-*` and `hide-in-a-pack-*` of
+`type-in-a-pack-*`, `type-in-an-each-*`, `hide-in-a-pack-*`,
+`type-key-*`, `hide-key-*`, `type-outer-path-*` and `copy-of-a-*` of
 `test/spec/ref.tsv`, `filter-condition-in-a-type*` of
 `test/spec/gen-filter.tsv`, and `*-over-a-maybe*` of `test/spec/agg.tsv`.
 
@@ -187,9 +195,33 @@ could hold no computed member:
 | `m: close({s: integer, r: match(.s, 1, {t: 1}, 2)}) & {s: 1, r: {u: 1}}` | `mapval_no_gen` | `closed` |
 
 The seal reaches what such a call makes, as it reaches the rest of the
-schema, and stops at an `open()` there. Rows: `sealed-schema-*`,
-`sealed-schemas-*`, `sealed-pack-*`, `sealed-name-*`, `opened-*`,
-`noted-*` and `seal-*-its-data-settles*` of `test/spec/seal.tsv`.
+schema, and stops at an `open()` there. The JSON Schema of a sealed list
+closes a name its template holds for a member, as evaluation does. Rows:
+`sealed-schema-*`, `sealed-schemas-*`, `sealed-pack-*`, `sealed-name-*`,
+`opened-*`, `noted-*` and `seal-*-its-data-settles*` of
+`test/spec/seal.tsv`, `vet-sealed-*` and `vet-opened-*` of
+`test/spec/vet.tsv`, and `js-closed-list-spread-holding-*` of
+`test/spec/jsonschema.tsv`.
+
+### A type or a name joins two of its fields
+
+In both engines, which now answer these as the definition does. An
+operation that waited for one operand kept the kind it had read in the
+other, `integer` for a `port` still to come. So a member that joins two
+fields was refused in a type, a name or a sealed map, whatever the data
+gave:
+
+| Document | Before | Now |
+|---|---|---|
+| `%T = {host: string, port: integer, url: .host + ":" + .port}`, `y: %T & {host: "h", port: 80}` | `mapval_no_gen` | `y.url` is `"h:80"` |
+| `y: close({a: integer, b: integer, u: .a + 1 + .b})`, `y: {a: 1, b: 2}` | `mapval_no_gen` | `y.u` is 4 |
+
+An operation that waits prints its paths as they are written,
+`.host+":"+.port` where it was `.host+":"+integer`, so the `hash` of a
+document that holds one changes. Rows: `name-joins-*`, `type-joins-*`,
+`hide-joins-*`, `sealed-*joins-*`, `template-name-joins-*`,
+`name-adds-three` and `name-checks-*` of `test/spec/ref.tsv`, and
+`vet-*-joins-*` of `test/spec/vet.tsv`.
 
 ### A path waits for what a template gives the member it names
 
@@ -211,9 +243,9 @@ not read one the template gives it.
 | `m: {&: {e: [1], a: sum(.e)}, p: {k: 1}}` | `no_path` in TypeScript | `{"m":{"p":{"a":1,"e":[1],"k":1}}}` |
 
 So `first: $.people.ann.greeting` can stand above the map whose template
-builds each `greeting` from the member's name. A path beside a choice
-waits the same way for the choice's peers, where it read an arm before
-the data had met it:
+builds each `greeting` from the `name` the data gives. A path beside a
+choice waits the same way for the choice's peers, where it read an arm
+before the data had met it:
 
 | Document | Before | Now |
 |---|---|---|

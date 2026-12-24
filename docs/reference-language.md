@@ -2398,7 +2398,11 @@ engines read a copy's relative paths where the copy stands, in
 whichever order the document writes the two, under `aontu` and
 `aontu vet` alike. A copy makes a call or an operation over such a path
 again there: with `a: {x: "p", b: {v: upper(..x)}}` and
-`c: {x: "q", d: $.a.b}`, `c.d.v` is `"Q"`. A path reads through a place
+`c: {x: "q", d: $.a.b}`, `c.d.v` is `"Q"`. So a member that a type or a
+name computes from another is computed for each use, and for each member
+a generator makes from it. A check reads its argument again there too:
+with `t: type({lo: integer, hi: min(.lo)})`, `$.t & {lo: 3, hi: 2}` is
+refused, since the copy's own `lo` is 3. A path reads through a place
 that's itself a relative path, so with `a: {c: 1, d: .c}`, `e: $.a.d`
 is 1. It reads a place that computes its value the same way: a path
 reads a call or an operation over a relative path, at the top of the
@@ -2449,125 +2453,130 @@ the definition, which
 path a body writes reads that place, so the schema's `$."%T".x` names
 nothing, beside a body's own `.x` or not, as in both engines.
 
-A spread's template reads its paths at each member the spread holds,
-the member's own place: in `hosts: {&: {url: .name}}`, each member's `url`
-is that member's `name`. Both engines try a template only on the
-members there are, so a path in a template that names nothing is no
-error until a member reads it: an `error` where the schema writes the
-member, even where the data supplies what the path names, and
-`invalid` where only the data supplies the member. A spread that's
-itself a relative path, `&: ..x`, reads at each member too, so a path
-reference's copy reads it from where the copy stands, and it reads
-where it's written as well, so one that names nothing there is an
-`error` with no member at all, a list's as a map's. The definition reads a spread so by
-`Decls.membersRead` in [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean),
-at each member wherever the spread lands, at each place a path
-reference copies it to, at each use of a name whose body holds it and
-at the body's own place, and at each member a link's template makes
-among them. A generator's template reads its relative paths at each member of
-the generator's output in the same way: in `each($.names, {name: _,
-url: "https://" + .name})` each instance's `url` reads that instance's
-own `name`. An instance of a template is where its paths stand, so a
-path in a template to a place that reads its own place makes a copy at
-each instance, and so does a use of a name whose body reads its own
-place. With `src: {w: 1, a: {v: ..w}}`,
+A spread's template reads its paths at each member the spread holds, the
+member's own place: in `hosts: {&: {url: .name}}`, each member's `url`
+is that member's `name`. A default in a template reads its member too,
+so `{&: {lo: integer, hi: *(.lo + 10) | integer}}` gives each member a
+`hi` of its own. A path to a member reads what the member holds once its
+map's templates have met it: beside `x: {&: {n: 1}, p: {}}`, the value
+of `$.x.p` is `{n: 1}`, in whichever order the document writes the two.
+Both engines try a template only on the members there are, so a path in
+a template that names nothing is no error until a member reads it: an
+`error` where the schema writes the member, even where the data supplies
+what the path names, and `invalid` where only the data supplies the
+member. A spread that's itself a relative path, `&: ..x`, reads at each
+member too, so a path reference's copy reads it from where the copy
+stands, and it reads where it's written as well, so one that names
+nothing there is an `error` with no member at all, a list's as a map's.
+The definition reads a spread so by `Decls.membersRead` in
+[`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean), at each member
+wherever the spread lands, at each place a path reference copies it to,
+at each use of a name whose body holds it and at the body's own place,
+and at each member a link's template makes among them. A generator's
+template reads its relative paths at each member of the generator's
+output in the same way: in
+`each($.names, {name: _, url: "https://" + .name})` each instance's
+`url` reads that instance's own `name`. An instance of a template is
+where its paths stand, so a path in a template to a place that reads its
+own place makes a copy at each instance, and so does a use of a name
+whose body reads its own place. With `src: {w: 1, a: {v: ..w}}`,
 `d: each([1], {w: 5, x: $.src.a})` gives `[{w: 5, x: {v: 5}}]`, each
-instance reading its own `w`, and a template that holds no `w` makes
-the document an error, as the plain copy `d: {x: $.src.a}` does where
+instance reading its own `w`, and a template that holds no `w` makes the
+document an error, as the plain copy `d: {x: $.src.a}` does where
 nothing beside it holds one. The template of a `pack` and of a spread
 reads the same way, and a path in a template to a `key()` reads the
-instance's key: over `src: {a: {n: key()}}`,
-`each([1], {v: $.src.a.n})` gives `[{v: "0"}]`. The definition writes
-out in each template what such a use copies, by `Val.inlined` and
-`Decls.tmplCopy` in [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean),
-so each instance reads it where it stands, and rows ti0 and tk0 on of
+instance's key: over `src: {a: {n: key()}}`, `each([1], {v: $.src.a.n})`
+gives `[{v: "0"}]`. The definition writes out in each template what such
+a use copies, by `Val.inlined` and `Decls.tmplCopy` in
+[`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean), so each instance
+reads it where it stands, and rows ti0 and tk0 on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) hold both engines
-to it. A `filter`'s condition stands where the member it tries
-lands, a step no written path names, so a relative path that climbs out
-of the member names the same place for every member: in `a: {lim: 2,
-l: [1, 2, 3], f: filter(.l, ..lim)}` the condition reads `a`'s `lim`,
-and `f` is `[2]`. A path that stays inside the member names nothing.
-A condition that copies a place reads as the place's terms written
-there, so a relative path in the copy reads the same two ways.
-Both engines try the condition on each member, so a condition that
-names nothing, a path, an alias or a variable, refuses each member
-rather than making the document an error. The definition places a
-condition so in `Val.placed`, and `Val.forgive` exempts it from the
-references that must name something. A template in a selection's result
-reads its member's place where the selection stands, since the result
-the selection takes stands there: in `hosts: match($.kind, "web", {&:
-{url: .name}}, "db", null)` each host's `url` reads its own `name` when
-`kind` is `"web"`. So does a template in the body of a name a result
-uses, and in a name whose body is a selection, where the document uses the name.
-The definition reads a result so by `Decls.armsRead`. A path written in
-a disjunction's arm, a template's among them, reads in the document
-where the disjunction holds that arm: in `hosts: {a: {name: "x", url:
-.name}} | null`, `url` reads the arm's own `name`. A path in the body of a name an arm
-uses reads the same, and so does one in a name whose body is the
-disjunction, where the document uses the name and at its own place. An arm whose path names
+to it. A `filter`'s condition stands where the member it tries lands, a
+step no written path names, so a relative path that climbs out of the
+member names the same place for every member: in
+`a: {lim: 2, l: [1, 2, 3], f: filter(.l, ..lim)}` the condition reads
+`a`'s `lim`, and `f` is `[2]`. A path that stays inside the member names
+nothing. A condition that copies a place reads as the place's terms
+written there, so a relative path in the copy reads the same two ways.
+Both engines try the condition on each member, so a condition that names
+nothing, a path, an alias or a variable, refuses each member rather than
+making the document an error. The definition places a condition so in
+`Val.placed`, and `Val.forgive` exempts it from the references that must
+name something. A template in a selection's result reads its member's
+place where the selection stands, since the result the selection takes
+stands there: in
+`hosts: match($.kind, "web", {&: {url: .name}}, "db", null)` each host's
+`url` reads its own `name` when `kind` is `"web"`. So does a template in
+the body of a name a result uses, and in a name whose body is a
+selection, where the document uses the name. The definition reads a
+result so by `Decls.armsRead`. A path written in a disjunction's arm, a
+template's among them, reads in the document where the disjunction holds
+that arm: in `hosts: {a: {name: "x", url: .name}} | null`, `url` reads
+the arm's own `name`. A path in the body of a name an arm uses reads the
+same, and so does one in a name whose body is the disjunction, where the
+document uses the name and at its own place. An arm whose path names
 nothing there drops out, as a dead arm does, and so does one whose path
-names a member the data kills, so that over `name: "y"` an arm `{a:
-{name: string, url: string}}` beside that one takes the data. A path from outside into
-an arm names nothing, unless the meet leaves the disjunction one arm:
-in `x: (%T | null) & %T` with `%T = {a: 1, b: .a}`, the copy beside the
-disjunction reads `b` as the one arm's `a`, since `null` meets a map in
-nothing. Both engines read a path in an arm where the disjunction holds
-it, so over `hosts: {a: {name: "x", url: "y"}}` the first arm refuses
-the data through `url` and the second takes it. A path that names a
-member the arm doesn't write waits for the terms the arm meets, and
-fails the arm once the schema has settled with no term supplying it, so
-`x: {a: 1, b: .d} | "z"` is `"z"`. A path into a disjunction or a lone
-preference the arm holds waits for that choice. A path reads its member as the terms the arm meets narrow
-it, so `x: ({a: integer, b: .a} | null) & {a: 1}` is `{"x": {"a": 1,
-"b": 1}}`, and over `{a: 1, b: 2}` the arm refuses the data. The
-definition reads each arm so by
-`Decls.armChosen`. A path inside a lone preference `*x` reads the
-same, where the preference holds its value, and the parent arm, which
-takes what overrides the default, is the parent type of what the value
-reads as on its own: in `x: *{a: 1, b: .a}` the default is `{a: 1, b:
-1}` and the parent arm is `{a: integer, b: integer}`, so `{a: 2, b: 3}`
-passes and `{a: 2, b: "s"}` doesn't. Both engines read a lone
-preference so, and a template inside it the same: in `x: *{&: {name:
-"a", url: .name}}` the parent arm holds each member's `url` to
-`string`, the parent type of the `name` it reads. A preference waits for a
-path to a place outside its value before a peer meets it, so `y: 1`
-beside `x: *{a: 1, b: $.y}` refuses `{a: 2, b: "s"}` under `vet` as it
-does when evaluated. A path into its own place that only a term beside
-it answers reads there, so `x: (*{a: 1, b: .c}) & {c: 2}` is
+names a member the data kills, so that over `name: "y"` an arm
+`{a: {name: string, url: string}}` beside that one takes the data. A
+path from outside into an arm names nothing, unless the meet leaves the
+disjunction one arm: in `x: (%T | null) & %T` with `%T = {a: 1, b: .a}`,
+the copy beside the disjunction reads `b` as the one arm's `a`, since
+`null` meets a map in nothing. Both engines read a path in an arm where
+the disjunction holds it, so over `hosts: {a: {name: "x", url: "y"}}`
+the first arm refuses the data through `url` and the second takes it. A
+path that names a member the arm doesn't write waits for the terms the
+arm meets, and fails the arm once the schema has settled with no term
+supplying it, so `x: {a: 1, b: .d} | "z"` is `"z"`. A path into a
+disjunction or a lone preference the arm holds waits for that choice. A
+path reads its member as the terms the arm meets narrow it, so
+`x: ({a: integer, b: .a} | null) & {a: 1}` is `{"x": {"a": 1, "b": 1}}`,
+and over `{a: 1, b: 2}` the arm refuses the data. The definition reads
+each arm so by `Decls.armChosen`. A path inside a lone preference `*x`
+reads the same, where the preference holds its value, and the parent
+arm, which takes what overrides the default, is the parent type of what
+the value reads as on its own: in `x: *{a: 1, b: .a}` the default is
+`{a: 1, b: 1}` and the parent arm is `{a: integer, b: integer}`, so
+`{a: 2, b: 3}` passes and `{a: 2, b: "s"}` doesn't. Both engines read a
+lone preference so, and a template inside it the same: in
+`x: *{&: {name: "a", url: .name}}` the parent arm holds each member's
+`url` to `string`, the parent type of the `name` it reads. A preference
+waits for a path to a place outside its value before a peer meets it, so
+`y: 1` beside `x: *{a: 1, b: $.y}` refuses `{a: 2, b: "s"}` under `vet`
+as it does when evaluated. A path into its own place that only a term
+beside it answers reads there, so `x: (*{a: 1, b: .c}) & {c: 2}` is
 `{a: 1, b: 2, c: 2}`. The definition reads a lone preference so by
 `Decls.nodeChosen`. A disjunction met with another at one place reads as
 one disjunction of the meets of their arms, as the meet makes them: in
 `x: ({b: .a} | null) & ({a: 1} | {a: 2})`, `b` reads `1` in one arm and
-`2` in another, so `{a: 2, b: 2}` passes and `{a: 2, b: 1}` doesn't.
-The definition reads a disjunction or
-a lone preference inside an arm first, and the arm that holds it
-holds what it reads as: in `x: {a: 1, b: {c: 1, d: .c} | null} | null`,
-`b`'s first arm reads `d` as its own `c`, so over `x: {a: 1, b: null}`
-the outer arm takes the data, and a path in the outer arm reads into
-the inner disjunction as a path from outside reads any disjunction. The parent arm of a
-lone preference lifts its value as read before any data, a disjunction
-inside it read so too: in `x: *({a: 1, b: .a} | null)`, the parent arm
-is `{a: integer, b: integer} | null`. Lone preferences met at one place
+`2` in another, so `{a: 2, b: 2}` passes and `{a: 2, b: 1}` doesn't. The
+definition reads a disjunction or a lone preference inside an arm first,
+and the arm that holds it holds what it reads as: in
+`x: {a: 1, b: {c: 1, d: .c} | null} | null`, `b`'s first arm reads `d`
+as its own `c`, so over `x: {a: 1, b: null}` the outer arm takes the
+data, and a path in the outer arm reads into the inner disjunction as a
+path from outside reads any disjunction. The parent arm of a lone
+preference lifts its value as read before any data, a disjunction inside
+it read so too: in `x: *({a: 1, b: .a} | null)`, the parent arm is
+`{a: integer, b: integer} | null`. Lone preferences met at one place
 read as one disjunction as well, each as its value or its parent arm, so
 a path in one's value reads what another prefers, or its parent type
 where the other's parent arm holds: in `x: *{a: 1, b: .c} & *{c: 2}`,
-`{a: 1, b: 2, c: 2}` and `{a: 5, b: 7, c: 7}` pass and `{a: 5, b: "s",
-c: 7}` doesn't. Both engines read such a meet so. A path in a lone
-preference's value that names nothing there is the schema's error
-whatever the data, as outside a preference: `x: *{a: 1, b: .d}`
-is `no_path`, and so is `x: *{a: 1, b: .d} & *{c: 2}`, where no value
-at `x` holds a `d`. A step into a nested preference names nothing too,
+`{a: 1, b: 2, c: 2}` and `{a: 5, b: 7, c: 7}` pass and
+`{a: 5, b: "s", c: 7}` doesn't. Both engines read such a meet so. A path
+in a lone preference's value that names nothing there is the schema's
+error whatever the data, as outside a preference: `x: *{a: 1, b: .d}` is
+`no_path`, and so is `x: *{a: 1, b: .d} & *{c: 2}`, where no value at
+`x` holds a `d`. A step into a nested preference names nothing too,
 `x: *{a: *{c: 1}, b: .a.c}`, since no path reads a member of a lone
-preference. A term met beside the preference can still supply
-the member, so `x: *{a: 1, b: .d} & {d: 5}` reads `b` as `5`, and as an
-arm the preference fails alone: `x: *{a: 1, b: .d} | "z"` is `"z"`.
-Both engines read the path once the schema has settled, when nothing
-more can supply the member, and read a path a check holds the same
-way: `x: *{a: 1, b: when(.d, 1, 2)}` is `no_path`. Inside a lone
-preference they still leave such a path waiting under `maybe`, where
-the definition reads absence, which #981 tracks, and in an arm the
-preference holds, which #982 tracks. The definition reads the meet so
-by `Val.meetOrs`.
+preference. A term met beside the preference can still supply the
+member, so `x: *{a: 1, b: .d} & {d: 5}` reads `b` as `5`, and as an arm
+the preference fails alone: `x: *{a: 1, b: .d} | "z"` is `"z"`. Both
+engines read the path once the schema has settled, when nothing more can
+supply the member, and read a path a check holds the same way:
+`x: *{a: 1, b: when(.d, 1, 2)}` is `no_path`. Inside a lone preference
+they still leave such a path waiting under `maybe`, where the definition
+reads absence, which #981 tracks, and in an arm the preference holds,
+which #982 tracks. The definition reads the meet so by `Val.meetOrs`.
 
 ### Recursive references (fixpoints)
 
@@ -7754,13 +7763,26 @@ a: price: number
 {"a":{"price":5,"total":5}}
 ```
 
+A member computed from one that only the data supplies waits for it: the
+closed map meets the data first, and the seal reaches what the member
+comes to.
+
+```aontu
+b: close({ size:string cost:match(.size, small, 5, 9) })
+b: size: small
+```
+
+```json
+{"b":{"cost":5,"size":"small"}}
+```
+
 The same holds inside `open()` and inside a rider, `meta()` or
 `deprecate()`, and for `aontu vet`, where the data that settles the
 sibling settles the member that reads it. The definition reads a path
 through a seal and a rider as if neither were there (`Val.at` in
 [`spec/Aontu/Paths.lean`](../spec/Aontu/Paths.lean)), and rows q0 on of
 [`test/spec/def-path.tsv`](../test/spec/def-path.tsv) and
-`seal-member-reads-a-sibling` on of
+`seal-member-reads-a-sibling` and `sealed-schema-over-its-data` on of
 [`test/spec/seal.tsv`](../test/spec/seal.tsv) hold both engines to it.
 
 An **optional** key the closed map does not declare is dropped rather

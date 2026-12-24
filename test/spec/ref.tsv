@@ -403,3 +403,53 @@ type-in-a-pack-unmet	errc	T: type({s: string, r: match(.s, "x", 1, 2)})\nm: pack
 type-in-a-pack-met-with-a-map	gens	T: type({s: string, r: match(.s, "x", 1, 2)}) & {k: 1}\nm: pack(["a"], $.T) & {a: {s: "x"}}	{"m":{"a":{"k":1,"r":1,"s":"x"}}}
 type-in-a-pack-reads-what-it-makes	gens	T: type({s: string, r: match($.m.a.s, "x", 1, 2)})\nm: pack(["a"], $.T) & {a: {s: "x"}}	{"m":{"a":{"r":1,"s":"x"}}}
 hide-in-a-pack-reads-its-member	gens	T: hide({s: string, r: match(.s, "x", 1, 2)})\nm: pack(["a", "b"], $.T) & {a: {s: "x"}, b: {s: "y"}}	{"m":{"a":{"r":1,"s":"x"},"b":{"r":2,"s":"y"}}}
+
+# What waits in a type or a name reads again where its copy stands.
+type-key-beside-a-waiting-member	gens	T: type({s: integer, n: key(), r: .s + 1})\nm: {a: $.T & {s: 1}}	{"m":{"a":{"n":"a","r":2,"s":1}}}
+hide-key-beside-a-waiting-member	gens	T: hide({s: integer, n: key(), r: .s + 1})\nm: {a: $.T & {s: 1}}	{"m":{"a":{"n":"a","r":2,"s":1}}}
+type-key-beside-a-waiting-match	gens	T: type({s: integer, n: key(), r: match(.s, 1, 2, 3)})\nm: {a: $.T & {s: 1}}	{"m":{"a":{"n":"a","r":2,"s":1}}}
+type-key-below-a-waiting-member	gens	T: type({s: integer, u: {n: key(2)}, r: .s + 1})\nm: {a: $.T & {s: 1}}	{"m":{"a":{"r":2,"s":1,"u":{"n":"a"}}}}
+type-key-of-an-outer-map	gens	T: type({s: integer, n: key(2), r: .s + 1})\nm: {a: $.T & {s: 1}}	{"m":{"a":{"n":"m","r":2,"s":1}}}
+type-outer-path-beside-a-waiting-member	gens	T: type({s: integer, n: ..q, r: .s + 1})\nq: 1\nm: {q: 2, a: $.T & {s: 1}}	{"m":{"a":{"n":2,"r":2,"s":1},"q":2},"q":1}
+type-key-in-a-waiting-operation	gens	T: type({s: string, n: key(), r: .s + "-" + .n})\nm: {a: $.T & {s: "x"}}	{"m":{"a":{"n":"a","r":"x-a","s":"x"}}}
+type-key-before-what-waits	gens	T: type({s: string, n: key(), r: .n + "-" + .s})\nm: {a: $.T & {s: "x"}}	{"m":{"a":{"n":"a","r":"a-x","s":"x"}}}
+type-key-in-a-waiting-call	gens	T: type({s: string, n: key(), r: upper(.n + .s)})\nm: {a: $.T & {s: "x"}}	{"m":{"a":{"n":"a","r":"AX","s":"x"}}}
+type-key-in-a-waiting-fold	gens	T: type({s: string, n: key(), r: join([..n, ..s], "-")})\nm: {a: $.T & {s: "x"}}	{"m":{"a":{"n":"a","r":"a-x","s":"x"}}}
+type-key-in-a-waiting-check	gens	T: type({s: integer, n: ..q, r: integer & min(.n + .s)})\nq: 1\nm: {q: 5, a: $.T & {s: 5, r: 10}}	{"m":{"a":{"n":5,"r":10,"s":5},"q":5},"q":1}
+type-key-in-a-waiting-check-refused	errc	T: type({s: integer, n: ..q, r: integer & min(.n + .s)})\nq: 1\nm: {q: 5, a: $.T & {s: 5, r: 9}}	constraint
+type-key-in-a-default-beside-what-waits	gens	T: type({s: integer, n: ..q, r: *(.n + 1) | integer, t: .s + 1})\nq: 1\nm: {q: 5, a: $.T & {s: 5}}	{"m":{"a":{"n":5,"r":6,"s":5,"t":6},"q":5},"q":1}
+type-key-under-a-waiting-seal	gens	T: type(close({s: integer, n: key(), r: .s + 1}))\nm: {a: $.T & {s: 1}}	{"m":{"a":{"n":"a","r":2,"s":1}}}
+type-key-under-a-waiting-open	gens	T: type(open({s: integer, n: key(), r: .s + 1}))\nm: {a: $.T & {s: 1, t: 1}}	{"m":{"a":{"n":"a","r":2,"s":1,"t":1}}}
+type-key-under-a-waiting-rider	gens	T: type(meta({s: integer, n: key(), r: .s + 1}, {doc: "d"}))\nm: {a: $.T & {s: 1}}	{"m":{"a":{"n":"a","r":2,"s":1}}}
+type-key-under-a-hidden-member	gens	T: type({s: integer, u: hide({n: key(2)}), t: .s + 1})\nm: {a: $.T & {s: 5}}	{"m":{"a":{"s":5,"t":6,"u":{"n":"a"}}}}
+type-key-under-a-sealed-member	gens	T: type({s: integer, u: close({n: key(2), v: ..s + 1})})\nm: {a: $.T & {s: 5}}	{"m":{"a":{"s":5,"u":{"n":"a","v":6}}}}
+type-key-in-a-list-beside-what-waits	gens	T: type({s: integer, n: [key(2), {k: key(3)}], t: .s + 1})\nm: {a: $.T & {s: 5}}	{"m":{"a":{"n":["a",{"k":"a"}],"s":5,"t":6}}}
+type-key-in-a-pack	gens	T: type({s: integer, n: key(), r: .s + 1})\nm: pack(["a", "b"], $.T & {s: 1})	{"m":{"a":{"n":"a","r":2,"s":1},"b":{"n":"b","r":2,"s":1}}}
+type-key-met-beside-a-map	gens	T: type({s: integer, n: key(), r: .s + 1}) & {k: 1}\nm: {a: $.T & {s: 1}}	{"m":{"a":{"k":1,"n":"a","r":2,"s":1}}}
+name-of-a-type-beside-a-waiting-member	gens	%T = type({s: integer, n: key(), r: .s + 1})\ny: %T & {s: 1}	{"y":{"n":"y","r":2,"s":1}}
+
+name-joins-two-fields	gens	%T = {host: string, port: integer, url: .host + ":" + .port}\ny: %T & {host: "h", port: 80}	{"y":{"host":"h","port":80,"url":"h:80"}}
+name-joins-two-fields-unmet	errc	%T = {host: string, port: integer, url: .host + ":" + .port}\ny: %T & {host: "h"}	mapval_no_gen
+type-joins-two-fields	gens	T: type({host: string, port: integer, url: .host + ":" + .port})\ny: $.T & {host: "h", port: 80}	{"y":{"host":"h","port":80,"url":"h:80"}}
+type-joins-two-fields-over-another-value	errc	T: type({host: string, port: integer, url: .host + ":" + .port})\ny: $.T & {host: "h", port: 80, url: "h"}	scalar_value
+hide-joins-two-fields	gens	T: hide({host: string, port: integer, url: .host + ":" + .port})\ny: $.T & {host: "h", port: 80}	{"y":{"host":"h","port":80,"url":"h:80"}}
+template-name-joins-two-fields	gens	%T = {host: string, port: integer, url: .host + ":" + .port}\ny: {&: %T, a: {host: "h", port: 80}, b: {host: "i", port: 81}}	{"y":{"a":{"host":"h","port":80,"url":"h:80"},"b":{"host":"i","port":81,"url":"i:81"}}}
+sealed-joins-two-fields	gens	y: close({host: string, port: integer, url: .host + ":" + .port})\ny: {host: "h", port: 80}	{"y":{"host":"h","port":80,"url":"h:80"}}
+sealed-name-joins-two-fields	gens	%T = close({host: string, port: integer, url: .host + ":" + .port})\ny: %T & {host: "h", port: 80}	{"y":{"host":"h","port":80,"url":"h:80"}}
+name-joins-over-a-default	gens	%T = {a: *"z" | string, b: string, u: .a + "-" + .b}\ny: %T & {a: "h", b: "i"}	{"y":{"a":"h","b":"i","u":"h-i"}}
+name-joins-before-a-default	gens	%T = {a: string, b: *"z" | string, u: .a + "-" + .b}\ny: %T & {a: "h", b: "i"}	{"y":{"a":"h","b":"i","u":"h-i"}}
+name-joins-one-field-twice	gens	%T = {a: string, u: "x" + .a + "-" + .a}\ny: %T & {a: "h"}	{"y":{"a":"h","u":"xh-h"}}
+name-joins-its-key-and-a-field	gens	%T = {s: string, n: key(), r: .n + "-" + .s}\ny: %T & {s: "1"}	{"y":{"n":"y","r":"y-1","s":"1"}}
+name-joins-a-call-and-a-field	gens	%T = {a: string, b: string, u: upper(.a + "-") + .b}\ny: %T & {a: "h", b: "i"}	{"y":{"a":"h","b":"i","u":"H-i"}}
+name-adds-three	gens	%T = {a: integer, b: integer, u: 1 + .a + .b}\ny: %T & {a: 1, b: 2}	{"y":{"a":1,"b":2,"u":4}}
+name-joins-lists	gens	%T = {l: [integer], k: [string], u: .l + [3] + .k}\ny: %T & {l: [1], k: ["a"]}	{"y":{"k":["a"],"l":[1],"u":[1,3,"a"]}}
+name-checks-a-sum-of-two-fields	gens	%T = {a: integer, b: integer, c: integer & min(.a + 1 + .b)}\ny: %T & {a: 1, b: 2, c: 4}	{"y":{"a":1,"b":2,"c":4}}
+name-checks-a-sum-of-two-fields-refused	errc	%T = {a: integer, b: integer, c: integer & min(.a + 1 + .b)}\ny: %T & {a: 1, b: 2, c: 3}	constraint
+
+# A copy of what holds a sum reads its key there too, and a list or a default in the copy reads it from where it stands.
+copy-of-a-sum-written-first-reads-its-key	gens	f: {w: $.p.a.g}\np: {a: {n: key(), g: "hi " + .n}}	{"f":{"w":"hi f"},"p":{"a":{"g":"hi a","n":"a"}}}
+copy-of-a-templates-sum-reads-its-key	gens	f: {w: $.p.a.g}\np: {&: {n: key(), g: "hi " + .n}, a: {}}	{"f":{"w":"hi f"},"p":{"a":{"g":"hi a","n":"a"}}}
+copy-of-a-map-of-a-sum	gens	p: {a: {n: key(), g: "hi " + .n}}\nf: {w: $.p.a}	{"f":{"w":{"g":"hi w","n":"w"}},"p":{"a":{"g":"hi a","n":"a"}}}
+copy-of-a-list-of-a-sum	errc	p: {a: {n: key(), g: ["a" + ..n]}}\nf: {w: $.p.a.g}	no_path
+copy-of-a-list-of-a-sum-beside-its-own-key	gens	p: {a: {n: key(), g: ["a" + ..n]}}\nf: {n: "z", w: $.p.a.g}	{"f":{"n":"z","w":["az"]},"p":{"a":{"g":["ag"],"n":"a"}}}
+copy-of-a-default-sum	errc	p: {a: {n: key(), g: *("a" + .n) | string}}\nf: {w: $.p.a.g}	mapval_no_gen

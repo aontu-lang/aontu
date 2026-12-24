@@ -79,7 +79,10 @@ class OpBaseVal extends FeatureVal_1.FeatureVal {
         }
         else if (peer.isTop) {
             this.notdone();
-            out = this.make(ctx, { peg: newpeg });
+            // The data may still narrow a kind, so a path that reads one is read again.
+            out = this.make(ctx, {
+                peg: newpeg.map((v, i) => true === this.peg[i].isRef && v.done && true !== v.isScalar ? this.peg[i] : v)
+            });
             out.site.row = this.site.row;
             out.site.col = this.site.col;
             out.site.url = this.site.url;

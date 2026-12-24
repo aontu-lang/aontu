@@ -1627,3 +1627,23 @@ vet-sealed-type-over-its-data	verdict	T: type(close({s: string, r: match(.s, "x"
 vet-opened-schema-over-its-data	verdict	m: open({s: string, r: match(.s, "x", 1, 2)})	{"m":{"s":"x","t":1}}	{"verdict":"valid"}
 vet-hide-in-a-pack-over-its-data	verdict	T: hide({s: string, r: match(.s, "x", 1, 2)})\nm: pack(["a"], $.T)	{"m":{"a":{"s":"x"}}}	{"verdict":"valid"}
 vet-hide-in-a-pack-apart	verdict	T: hide({s: string, r: match(.s, "x", 1, 2)})\nm: pack(["a"], $.T)	{"m":{"a":{"s":"x","r":2}}}	{"verdict":"invalid"}
+
+# A type or a name that joins two of its fields, or reads its key, checks the data at each use.
+vet-name-joins-two-fields	verdict	%T = {host: string, port: integer, url: .host + ":" + .port}\ny: %T	{"y":{"host":"h","port":80}}	{"verdict":"valid"}
+vet-name-joins-two-fields-with-no-fill	verdict	%T = {host: string, port: integer, url: .host + ":" + .port}\ny: %T	{"y":{"host":"h","port":80}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-name-joins-two-fields-under-partial	verdict	%T = {host: string, port: integer, url: .host + ":" + .port}\ny: %T	{"y":{"host":"h","port":80}}	{"verdict":"valid","opts":{"partial":true}}
+vet-name-joins-two-fields-agreed	verdict	%T = {host: string, port: integer, url: .host + ":" + .port}\ny: %T	{"y":{"host":"h","port":80,"url":"h:80"}}	{"verdict":"valid"}
+vet-name-joins-two-fields-agreed-with-no-fill	verdict	%T = {host: string, port: integer, url: .host + ":" + .port}\ny: %T	{"y":{"host":"h","port":80,"url":"h:80"}}	{"verdict":"valid","opts":{"noFill":true}}
+vet-name-joins-two-fields-apart	verdict	%T = {host: string, port: integer, url: .host + ":" + .port}\ny: %T	{"y":{"host":"h","port":80,"url":"h"}}	{"verdict":"invalid"}
+vet-name-joins-two-fields-apart-under-partial	verdict	%T = {host: string, port: integer, url: .host + ":" + .port}\ny: %T	{"y":{"host":"h","port":80,"url":"h"}}	{"verdict":"invalid","opts":{"partial":true}}
+vet-name-joins-two-fields-unmet	verdict	%T = {host: string, port: integer, url: .host + ":" + .port}\ny: %T	{"y":{"host":"h"}}	{"verdict":"incomplete"}
+vet-name-joins-two-fields-unmet-under-partial	verdict	%T = {host: string, port: integer, url: .host + ":" + .port}\ny: %T	{"y":{"host":"h"}}	{"verdict":"valid","opts":{"partial":true}}
+vet-type-joins-two-fields	verdict	T: type({host: string, port: integer, url: .host + ":" + .port})\ny: $.T	{"y":{"host":"h","port":80}}	{"verdict":"valid"}
+vet-type-joins-two-fields-apart	verdict	T: type({host: string, port: integer, url: .host + ":" + .port})\ny: $.T	{"y":{"host":"h","port":80,"url":"h"}}	{"verdict":"invalid"}
+vet-sealed-joins-two-fields	verdict	y: close({host: string, port: integer, url: .host + ":" + .port})	{"y":{"host":"h","port":80}}	{"verdict":"valid"}
+vet-sealed-joins-two-fields-apart	verdict	y: close({host: string, port: integer, url: .host + ":" + .port})	{"y":{"host":"h","port":80,"url":"h"}}	{"verdict":"invalid"}
+vet-template-name-joins-two-fields	verdict	%T = {host: string, port: integer, url: .host + ":" + .port}\ny: {&: %T}	{"y":{"a":{"host":"h","port":80},"b":{"host":"i","port":81,"url":"i:81"}}}	{"verdict":"valid"}
+vet-template-name-joins-two-fields-apart	verdict	%T = {host: string, port: integer, url: .host + ":" + .port}\ny: {&: %T}	{"y":{"a":{"host":"h","port":80},"b":{"host":"i","port":81,"url":"h:80"}}}	{"verdict":"invalid"}
+vet-type-key-beside-a-waiting-member	verdict	T: type({s: integer, n: key(), r: .s + 1})\nm: {a: $.T}	{"m":{"a":{"s":1,"n":"a"}}}	{"verdict":"valid"}
+vet-type-key-beside-a-waiting-member-with-no-fill	verdict	T: type({s: integer, n: key(), r: .s + 1})\nm: {a: $.T}	{"m":{"a":{"s":1,"n":"a"}}}	{"verdict":"incomplete","opts":{"noFill":true}}
+vet-type-key-beside-a-waiting-member-apart	verdict	T: type({s: integer, n: key(), r: .s + 1})\nm: {a: $.T}	{"m":{"a":{"s":1,"n":"T"}}}	{"verdict":"invalid"}

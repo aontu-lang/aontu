@@ -778,6 +778,9 @@ function fromVal(ctx: Ctx, path: string[], v: any): any {
 
 
 function fromValRef(ctx: Ctx, path: string[], v: any): any {
+  if (true === v.arrives) {
+    return sealedOut(ctx, path, v.peg[0])
+  }
   if (null != v.through) {
     loseRead(ctx, path, v.through)
   }

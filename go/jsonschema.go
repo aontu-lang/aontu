@@ -967,6 +967,9 @@ func schemaFromVal(sc *schemaCtx, path []string, v Val) any {
 }
 
 func schemaFromValRef(sc *schemaCtx, path []string, v Val) any {
+	if f, ok := v.(*FuncVal); ok && f.arrives {
+		return schemaSealedOut(sc, path, f.peg[0])
+	}
 	if nil != v && nil != v.throughRec() {
 		sc.loseRead(path, v.throughRec())
 	}

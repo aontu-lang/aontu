@@ -498,27 +498,71 @@ func (rv *RefVal) stalled() bool {
 	return false
 }
 
-func holdsReread(v Val) bool {
+// Which arguments a copy reads again: those of what waits in it, but at the top of a path's copy, where a call
+// is the place's own and reads there; and every one of a call made again.
+type rereadMode int
+
+const (
+	rereadWaits rereadMode = iota
+	rereadTop
+	rereadMade
+)
+
+func (m rereadMode) beneath() rereadMode {
+	if rereadTop == m {
+		return rereadWaits
+	}
+	return m
+}
+
+func holdsReread(v Val, mode rereadMode) bool {
 	if nil != v.rereads() {
 		return true
 	}
+	held := func(m rereadMode) func(Val) bool { return func(k Val) bool { return holdsReread(k, m) } }
 	switch n := v.(type) {
 	case *MapVal:
 		for _, k := range n.keys {
-			if holdsReread(n.peg[k]) {
+			if holdsReread(n.peg[k], mode.beneath()) {
 				return true
 			}
 		}
 	case *ListVal:
-		return slices.ContainsFunc(n.peg, holdsReread)
+		return slices.ContainsFunc(n.peg, held(mode.beneath()))
 	case *ConjunctVal:
-		return slices.ContainsFunc(n.peg, holdsReread)
+		return slices.ContainsFunc(n.peg, held(mode))
 	case *DisjunctVal:
-		return slices.ContainsFunc(n.peg, holdsReread)
+		return slices.ContainsFunc(n.peg, held(mode))
 	case *PrefVal:
-		return holdsReread(n.peg)
+		return holdsReread(n.peg, mode.beneath())
 	}
-	return false
+	return slices.ContainsFunc(rereadArgs(v, mode), held(mode))
+}
+
+func rereadArgs(v Val, mode rereadMode) []Val {
+	made := rereadMade == mode
+	waits := DONE != v.Dc() && (rereadTop != mode || holder(v))
+	switch n := v.(type) {
+	case *FuncVal:
+		if made || foldFuncs[n.name] || (waits && !stagedFuncs[n.name]) {
+			return n.peg
+		}
+	case *PlusOpVal:
+		if made || waits {
+			return n.peg
+		}
+	case *ConstraintVal:
+		if nil != n.pending && (made || waits) {
+			return n.pending.args
+		}
+	}
+	return nil
+}
+
+// holder: a wrapper's value is its argument, as `copy`'s is.
+func holder(v Val) bool {
+	f, ok := v.(*FuncVal)
+	return ok && (wrapperFuncs[f.name] || "copy" == f.name)
 }
 
 // What a call reads by a path stays as its target reads it in every copy of the call; a member
@@ -553,8 +597,7 @@ func asData(v Val, back bool) Val {
 }
 
 // A copy reads each relative path again where it stands (ruling 26); what holds one isn't settled.
-// Only a call made again (`made`) has its arguments read; a staged call's copy keeps its own.
-func rereadAt(v Val, path []string, made bool) Val {
+func rereadAt(v Val, path []string, mode rereadMode) Val {
 	if terms := v.rereads(); nil != terms {
 		again := make([]Val, len(terms))
 		for i, t := range terms {
@@ -564,7 +607,7 @@ func rereadAt(v Val, path []string, made bool) Val {
 			if r, ok := c.(*RefVal); ok {
 				r.again = true
 			}
-			again[i] = rereadAt(c, path, true)
+			again[i] = rereadAt(c, path, rereadMade)
 		}
 		out := again[0]
 		if 1 < len(again) {
@@ -576,43 +619,33 @@ func rereadAt(v Val, path []string, made bool) Val {
 		return out
 	}
 	stale := false
-	kid := func(k Val, at []string) Val {
-		n := rereadAt(k, at, made)
+	kid := func(k Val, at []string, mode rereadMode) Val {
+		n := rereadAt(k, at, mode)
 		stale = stale || n != k || (DONE != n.Dc() && DONE == v.Dc())
 		return n
 	}
 	each := func(peg []Val) {
 		for i := range peg {
-			peg[i] = kid(peg[i], path)
+			peg[i] = kid(peg[i], path, mode)
 		}
 	}
 	switch n := v.(type) {
 	case *MapVal:
 		for _, k := range n.keys {
-			n.peg[k] = kid(n.peg[k], append(cp(path), k))
+			n.peg[k] = kid(n.peg[k], append(cp(path), k), mode.beneath())
 		}
 	case *ListVal:
 		for i := range n.peg {
-			n.peg[i] = kid(n.peg[i], append(cp(path), itoa(i)))
+			n.peg[i] = kid(n.peg[i], append(cp(path), itoa(i)), mode.beneath())
 		}
 	case *ConjunctVal:
 		each(n.peg)
 	case *DisjunctVal:
 		each(n.peg)
 	case *PrefVal:
-		n.peg = kid(n.peg, path)
-	case *FuncVal:
-		if made {
-			each(n.peg)
-		}
-	case *PlusOpVal:
-		if made {
-			each(n.peg)
-		}
-	case *ConstraintVal:
-		if made && nil != n.pending {
-			each(n.pending.args)
-		}
+		n.peg = kid(n.peg, path, mode.beneath())
+	default:
+		each(rereadArgs(v, mode))
 	}
 	if stale {
 		v.setDc(0)
@@ -691,8 +724,7 @@ func pendingCall(v Val) bool {
 			}
 		}
 	case *FuncVal:
-		// A wrapper's value is its argument, as `copy`'s is: what a map holds there a copy reads again.
-		if DONE != n.dc && (wrapperFuncs[n.name] || "copy" == n.name) && 0 < len(n.peg) {
+		if DONE != n.dc && holder(n) && 0 < len(n.peg) {
 			return isRef(n.peg[0]) || pendingCall(n.peg[0])
 		}
 		return DONE != n.dc && "pref" != n.name && !placedCall(n)
@@ -1048,7 +1080,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	if r, ok := out.(*RefVal); ok && memberShort(node) {
 		r.again = true
 	}
-	if staged && moved {
+	if staged {
 		ownArgs(out)
 	}
 	if moved && (staged || len(rv.path) < len(node.vpath())) {
@@ -1062,17 +1094,18 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 	_, named := rv.aliasKey()
 	// A staged call's argument is a value read, with no place of its own.
 	if !ctx.argsnap {
-		if holdsReread(out) {
-			out = rereadAt(out, rv.path, false)
+		mode := rereadWaits
+		if !named {
+			mode = rereadTop
+		}
+		if holdsReread(out, mode) {
+			out = rereadAt(out, rv.path, mode)
 		}
 	} else if !named {
 		asData(out, false)
 	}
 	fixSeals(out, !named)
 	if lifted {
-		if staged && !moved {
-			ownArgs(out)
-		}
 		out = liftCopy(out, typed && !rv.copyFound)
 	}
 	if rv.copyFound {

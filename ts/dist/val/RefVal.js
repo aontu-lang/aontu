@@ -42,19 +42,22 @@ function printedSegment(seg) {
         (BARE_SEGMENT_RE.test(seg) && !LITERAL_WORDS.includes(seg)) ?
         seg : JSON.stringify(seg);
 }
-// A copy takes `x` from a pending NESTED `hide(x)`/`type(x)`; a root
-// wrapper is left for the caller, which defers on it. So is an `each`'s
-// template, whose mark leaves every instance out of the list it makes.
+// A wrapper's value is its argument, as `copy`'s is.
+const holder = (v) => true === v.isFunc && (FuncBaseVal_1.WRAPPERS.has(v.funcname()) || true === v.isCopyFunc);
+// A copy reads again the arguments of a call it makes again (`made`), and of what waits in it but for a staged call.
+// At the top of a path's copy (`false`) a call is the place's own, and reads there.
 function rereadKids(v, made) {
-    const args = (true === made || true === v.folds) && Array.isArray(v.peg) &&
+    const waits = !v.done && true !== v.staged && (false !== made || holder(v));
+    const args = (true === made || true === v.folds || waits) && Array.isArray(v.peg) &&
         (true === v.isFunc || true === v.isOp || null != v.pending);
     return true === v.isMap || true === v.isList || args || true === v.isConjunct ||
         true === v.isDisjunct ? v.peg : true === v.isPref ? v : undefined;
 }
-function holdsReread(v) {
-    const kids = rereadKids(v);
+const beneath = (v, made) => false === made && (true === v.isMap || true === v.isList || true === v.isPref) ? undefined : made;
+function holdsReread(v, made) {
+    const kids = rereadKids(v, made);
     return undefined !== v.reread || (true === v.isPref ? holdsReread(v.peg) :
-        Object.keys(kids ?? {}).some((k) => holdsReread(kids[k])));
+        Object.keys(kids ?? {}).some((k) => holdsReread(kids[k], beneath(v, made))));
 }
 // What a call reads by a path stays as its target reads it in every copy of the call; a member
 // the call answers is a copy itself, and takes its paths `back`.
@@ -66,8 +69,7 @@ function asData(v, back = false) {
     kids.forEach((k) => asData(k, back));
     return v;
 }
-// A copy reads each relative path again where it stands (ruling 26), a call's arguments
-// only in a call made again (`made`): a staged call's copy keeps its own.
+// A copy reads each relative path again where it stands (ruling 26), and a call made again (`made`) its arguments.
 function rereadAt(ctx, v, path, made) {
     const terms = v.reread;
     if (undefined !== terms) {
@@ -87,7 +89,7 @@ function rereadAt(ctx, v, path, made) {
     for (const k of true === v.isPref ? ['peg'] : Object.keys(kids ?? {})) {
         // A list's position is a number in a path, as the parser records it.
         const at = true === v.isMap ? [...path, k] : true === v.isList ? [...path, +k] : path;
-        const kid = rereadAt(ctx, kids[k], at, made);
+        const kid = rereadAt(ctx, kids[k], at, beneath(v, made));
         if (kid !== kids[k]) {
             kids[k] = kid;
             v.dc = 0;
@@ -98,6 +100,9 @@ function rereadAt(ctx, v, path, made) {
     }
     return v;
 }
+// A copy takes `x` from a pending NESTED `hide(x)`/`type(x)`; a root
+// wrapper is left for the caller, which defers on it. So is an `each`'s
+// template, whose mark leaves every instance out of the list it makes.
 function dropPendingMarkWrappers(v) {
     return (0, utility_1.walk)(v, (key, val, parent) => {
         const held = undefined === key || (true === parent?.isEachFunc && 1 === Number(key));
@@ -173,8 +178,7 @@ function pendingCall(v) {
     if (true === v.isConjunct && Array.isArray(v.peg)) {
         return v.peg.some((t) => pendingCall(t));
     }
-    // A wrapper's value is its argument, as `copy`'s is: what a map holds there a copy reads again.
-    if (true === v.isFunc && !v.done && (FuncBaseVal_1.WRAPPERS.has(v.funcname()) || true === v.isCopyFunc) && null != v.peg[0]) {
+    if (!v.done && holder(v) && null != v.peg[0]) {
         return true === v.peg[0].isRef || pendingCall(v.peg[0]);
     }
     return (true === v.isFunc || true === v.isOp) && !v.done && true !== v.isPrefFunc && !placed(v);
@@ -768,8 +772,10 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     if (short) {
                         out.again = true;
                     }
+                    if (staged) {
+                        out = ownArgs(ctx, out);
+                    }
                     if (moved) {
-                        out = staged ? ownArgs(ctx, out) : out;
                         (0, Val_1.repathInstance)(out, out.path);
                     }
                     out = (0, IdentFuncVal_1.undeclared)(out);
@@ -779,16 +785,14 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     }
                     // A staged call's argument is a value read, with no place of its own.
                     if (true !== ctx.argsnap) {
-                        out = holdsReread(out) ? rereadAt(ctx, out, ctx.path) : out;
+                        const made = undefined === this.aliasKey ? false : undefined;
+                        out = holdsReread(out, made) ? rereadAt(ctx, out, ctx.path, made) : out;
                     }
                     else if (undefined === this.aliasKey) {
                         asData(out);
                     }
                     (0, SealVal_1.fixSeals)(out, undefined === this.aliasKey);
                     if (lifted) {
-                        if (staged && !moved) {
-                            out = ownArgs(ctx, out);
-                        }
                         out = liftCopy(out, typed && !this.copyFound);
                     }
                     if (this.copyFound) {

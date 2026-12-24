@@ -602,6 +602,9 @@ function fromVal(ctx, path, v) {
     return out;
 }
 function fromValRef(ctx, path, v) {
+    if (true === v.arrives) {
+        return sealedOut(ctx, path, v.peg[0]);
+    }
     if (null != v.through) {
         loseRead(ctx, path, v.through);
     }

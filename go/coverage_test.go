@@ -324,7 +324,7 @@ func TestPlusOpGen(t *testing.T) {
 	o := newPlusOp(numberVal(1, "1", -1), numberVal(2, "2", -1))
 	_, err := o.Gen(nil)
 	ae, ok := err.(*AontuError)
-	if !ok || ae.Code != "op" {
+	if !ok || ae.Code != "no_gen" {
 		t.Fatalf("PlusOp.Gen: %v", err)
 	}
 	// primStr/primFloat defaults.

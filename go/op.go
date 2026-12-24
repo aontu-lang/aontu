@@ -123,6 +123,12 @@ func (o *PlusOpVal) Unify(peer Val, ctx *Ctx) Val {
 			}, "")
 		}
 	} else if isTop(peer) {
+		// The data may still narrow a kind, so a path that reads one is read again.
+		for i, arg := range o.peg {
+			if isRef(arg) && DONE == newpeg[i].Dc() && !isScalarVal(newpeg[i]) {
+				newpeg[i] = arg
+			}
+		}
 		np := newPlusOp(newpeg[0], newpeg[1])
 		np.path = cp(o.path)
 		np.site.sp, np.site.spu, np.site.url = o.site.sp, o.site.spu, o.site.url
