@@ -792,7 +792,8 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     out = undefined;
                 }
                 // A path reads the value a place computes where the place stands (ruling 104), so it waits for it.
-                else if (null != out && !snap && undefined === this.aliasKey && pendingCall(out)) {
+                else if (null != out && !snap && undefined === this.aliasKey &&
+                    (pendingCall(out) || true !== ctx.still && (0, PrefVal_1.readsOwnArm)(out))) {
                     this.waits = JSON.stringify(refpath);
                     out = undefined;
                 }

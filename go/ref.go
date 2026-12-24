@@ -806,6 +806,27 @@ func pendingCall(v Val) bool {
 	return false
 }
 
+// readsOwnArm: whether a choice in what stands at a place, or a template there gives, holds a path into its own place,
+// which its arm answers there alone.
+func readsOwnArm(v Val, at []string) bool {
+	kid := func(k Val) bool { return readsOwnArm(k, k.vpath()) }
+	switch n := v.(type) {
+	case *DisjunctVal, *PrefVal:
+		return unreadWhich(v, func(r *RefVal) bool {
+			to := r.plainRefPath()
+			return (r.absolute || nil != r.froot) && len(at) < len(to) && hasPrefix(to, at)
+		})
+	case *ConjunctVal:
+		return DONE != n.dc && slices.ContainsFunc(n.peg, func(t Val) bool { return readsOwnArm(t, at) })
+	case *MapVal:
+		return DONE != n.dc && (nil != n.spread && readsOwnArm(n.spread, at) ||
+			slices.ContainsFunc(n.keys, func(k string) bool { return kid(n.peg[k]) }))
+	case *ListVal:
+		return DONE != n.dc && (nil != n.spread && readsOwnArm(n.spread, at) || slices.ContainsFunc(n.peg, kid))
+	}
+	return false
+}
+
 func callToCome(v Val) bool {
 	switch n := v.(type) {
 	case *ConjunctVal:
@@ -1164,7 +1185,7 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		return nil
 	}
 	// A path reads the value a place computes where the place stands (ruling 104), so it waits for it.
-	if _, named := rv.aliasKey(); !snap && !named && pendingCall(node) {
+	if _, named := rv.aliasKey(); !snap && !named && (pendingCall(node) || !ctx.still && readsOwnArm(node, node.vpath())) {
 		rv.waits = fmt.Sprintf("%q", refpath)
 		return nil
 	}

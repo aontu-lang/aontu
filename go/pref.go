@@ -15,6 +15,9 @@ type PrefVal struct {
 
 	narrowed Val
 	alone    Val
+
+	// An arm with no parent type: its own value is all a peer may leave of it.
+	sole bool
 }
 
 func newPref(v Val) *PrefVal {
@@ -31,9 +34,13 @@ func (p *PrefVal) resuper() {
 }
 
 func (p *PrefVal) regate(ctx *Ctx) {
+	if p.sole {
+		p.superpeg = clonePath(prefInnerPeg(p), cp(p.path))
+		return
+	}
 	p.resuper()
 	if nil != p.narrowed {
-		p.superpeg = unite(ctx, clonePath(p.superpeg, cp(p.path)), p.narrowed)
+		p.superpeg = unite(ctx, clonePath(p.superpeg, cp(p.path)), instanceClone(p.narrowed, cp(p.path)))
 	}
 }
 
@@ -572,6 +579,7 @@ func (p *PrefVal) overMet(ctx *Ctx, pp *PrefVal, met Val) Val {
 	}
 	mp.narrowed = gate
 	mp.superpeg = gate
+	mp.sole = false
 	return mp
 }
 
@@ -584,6 +592,7 @@ func (p *PrefVal) armAlone() Val {
 	out := clonePath(p, cp(p.path)).(*PrefVal)
 	out.narrowed = clonePath(own, cp(p.path))
 	out.superpeg = out.narrowed
+	out.sole = true
 	return out
 }
 
@@ -597,6 +606,7 @@ func (p *PrefVal) stand(met, gate Val) Val {
 	if sp, ok := stood.(*PrefVal); ok {
 		sp.narrowed = gate
 		sp.superpeg = gate
+		sp.sole = p.sole
 	}
 	return stood
 }

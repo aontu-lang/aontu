@@ -180,6 +180,17 @@ function placed(v: Val, ctx: AontuContext, path: string[] = ctx.path): Val {
 }
 
 
+// Whether a choice in what stands at a place, or a template there gives, holds a path into its own place, which its arm
+// answers there alone.
+function readsOwnArm(v: any, at: any[] = v.path): boolean {
+  return true === v.isDisjunct || true === v.isPref ? unread(v, (ref: any) => {
+    const to = true === ref.absolute || undefined !== ref.froot ? ref.plainRefPath() : undefined
+    return undefined !== to && at.length < to.length && under(at, to)
+  }) : !v.done && (true === v.isConjunct ? v.peg.some((t: any) => readsOwnArm(t, at)) : true === v.isBag &&
+    (undefined !== v.spread.cj && readsOwnArm(v.spread.cj, at) || Object.values(v.peg).some((k: any) => readsOwnArm(k))))
+}
+
+
 // A trial leaves on its peer what a path there reads and the marks the arm carries, so each meets a copy.
 function freshPeer(ctx: AontuContext, peer: Val): Val {
   return peer.isTop ? peer : peer.clone(ctx, { dup: true, path: peer.path })
@@ -310,6 +321,9 @@ class PrefVal extends FeatureVal {
 
   alone?: Val
 
+  // An arm with no parent type: its own value is all a peer may leave of it.
+  sole?: boolean
+
   constructor(
     spec: ValSpec,
     ctx?: AontuContext
@@ -336,12 +350,19 @@ class PrefVal extends FeatureVal {
 
 
   resuper(ctx?: AontuContext) {
-    const peg = this.alone ?? prefInnerPeg(this)
-    this.gate = () => superOf(ctx as AontuContext, peg)
+    const own = prefInnerPeg(this)
+    if (this.sole) {
+      this.gate = () => own.clone(ctx as AontuContext)
+      return
+    }
+    const peg = this.alone ?? own
+    // A copy shares both with the default it is of, whose paths read where that stands.
+    const here = (v: Val) => undefined !== ctx && unread(v) ? placed(v, ctx, this.path) : v
+    this.gate = () => superOf(ctx as AontuContext, here(peg))
 
     // A gate that a meet has already narrowed stays narrowed: the override space only ever shrinks.
     if (null != this.narrowed) {
-      this.superpeg = unite(ctx as AontuContext, this.superpeg, this.narrowed,
+      this.superpeg = unite(ctx as AontuContext, this.superpeg, here(this.narrowed),
         'pref-narrow/' + this.id)
     }
   }
@@ -377,7 +398,7 @@ class PrefVal extends FeatureVal {
     const root = (ctx as any)._ownroot
     const octx = null == root ? ctx : ctx.clone({ root })
     const read = (beside?: Val) =>
-      trialUnify(octx.holdArm(this.path, alone, beside, true), alone.clone(ctx, { dup: true }), top())
+      trialUnify(octx.holdArm(this.path, alone, beside, true), placed(alone, ctx, this.path), top())
     const at = null == root ? undefined : standing(root, this.path)
     const own = read()
     return (undefined !== own && !unread(own)) || undefined === at ? own : read(prefInnerPeg(at)) ?? own
@@ -390,8 +411,8 @@ class PrefVal extends FeatureVal {
     if (unread(was, (ref: any) => undefined !== this.alone || readsRest(rctx, ref))) {
       const apart = ctx.holdArm(this.path, was)
       apart._restAt = undefined
-      const own = trialUnify(apart, was.clone(ctx, { dup: true }), top())
-      this.alone = own ?? was.clone(ctx, { dup: true })
+      const here = placed(was, ctx, this.path)
+      this.alone = trialUnify(apart, here.clone(ctx, { dup: true }), top()) ?? here
     }
   }
 
@@ -433,6 +454,7 @@ class PrefVal extends FeatureVal {
     const out = this.clone(ctx) as PrefVal
     out.narrowed = own.clone(ctx)
     out.superpeg = out.narrowed
+    out.sole = true
     return out
   }
 
@@ -447,6 +469,7 @@ class PrefVal extends FeatureVal {
     const stood = this.restand(met, ctx) as PrefVal
     stood.narrowed = gate
     stood.superpeg = gate
+    stood.sole = this.sole
     return stood
   }
 
@@ -651,6 +674,7 @@ class PrefVal extends FeatureVal {
       out.superpeg = this.superpeg
     }
     out.alone = this.alone
+    out.sole = this.sole
     if (true === spec?.dup && true === (this.peg as any)?.isVal) {
       out.peg = this.peg.clone(ctx, { dup: true })
     }
@@ -685,7 +709,7 @@ function prefText(v: any, text: (peg: Val) => string, lent = false): string {
   const inner = true === peg.isPref && '' === riderText('', peg) &&
     !peg.mark.type && !peg.mark.hide ? prefText(peg, text, narrowed) : text(peg)
   return '*' + grouped(inner, narrowed ? '|+' : '&|+')
-} /* node:coverage ignore next 18 */
+} /* node:coverage ignore next 19 */
 
 
 export {
@@ -697,6 +721,7 @@ export {
   restTerms,
   lends,
   freshPeer,
+  readsOwnArm,
   strictRefs,
   strictStray,
   landsElsewhere,

@@ -367,7 +367,7 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		// so far have left, and resuper() reapplies it whenever the gate
 		// is recomputed. Dropping it widened a pinned default back out.
 		out := &PrefVal{peg: peg, superpeg: n.superpeg,
-			narrowed: n.narrowed, alone: n.alone, rank: n.rank}
+			narrowed: n.narrowed, alone: n.alone, sole: n.sole, rank: n.rank}
 		out.dc = n.dc
 		out.site.sp = n.site.sp
 		out.path = overlayPath(path, n.path)

@@ -297,6 +297,23 @@ Rows: `dr0` on in `test/spec/def-path.tsv` and in
 and `vet-default-over-*` and `vet-copied-default-*` of
 `test/spec/vet.tsv`.
 
+### A copy of a choice keeps what its own place read
+
+Both engines. A path that copies a choice or a default now waits until
+the paths that lead from the choice into its own place are read. A copy
+taken before that dropped the arm that held such a path, or took another
+arm, with no error, and which it did followed the order of the lines.
+"Before" is `main`; 0.76.3 answers the first as `main` does and refuses
+the others:
+
+| Document | Before | Now |
+|---|---|---|
+| `y: $.x.p`, `x: {&: *{g: $.x.p.k} \| {}, p: {k: 1}}` | `y` is `{k: 1}` | `y` is `{g: 1, k: 1}` |
+| `y: $.p`, `p: (*{g: $.p.k} \| {}) & {k: 1}` | `y` is `{k: 1}` | `y` is `{g: 1, k: 1}` |
+| `p: (*{l: 1} \| {l: 2}) & {n: .l}`, `q: $.p` | `q` is `{l: 2, n: 2}` | `q` is `{l: 1, n: 1}` |
+
+Rows: `copy-*` of `test/spec/pref.tsv`.
+
 ### A template that is a call is made for a member written as a kind
 
 In both engines, which now answer these as the definition does. The call

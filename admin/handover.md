@@ -125,7 +125,7 @@ file operand read by its extension is done; the pins, the output flag,
 5. **Whether to file the findings below that no ruling covers**: 1 to
    21, 33 to 36, 46 to 48, 91, 96 to 100, 102, 103, 105 to 111, 113 to
    125, 127 to 129, 131 to 141, 147, 148, 166 to 170, 173 to 187 and
-   195 to 233. Each of the others says whether it is ruled or fixed.
+   195 to 234. Each of the others says whether it is ruled or fixed.
    And the questions in the last section, each settled conservatively in
    the building and each the maintainer's to change.
 6. **The questions put on 2026-12-23**, the last section's first part:
@@ -1408,6 +1408,13 @@ turned up, on the engines it leaves. The two engines answer each alike.
     engines (#748), so `x: {&: {i: key()}} & contains(any)` with
     `x: {a: {}}` gives `{"x":{"a":{}}}` there, and
     `{"x":{"a":{"i":"a"}}}` in both engines.
+234. **A copied choice that reads its own place both ways, in the
+    definition.** `x: {p: (*{m: $.x.p.k, n: .k} | {}) & {k: 1}}` with
+    `y: $.x.p` gives `y: {"k":1}` there, as a copy reads the whole
+    choice again once an arm holds a relative path, and `$.x.p.k` finds
+    nothing from `y`. With no arm beside the default the document is
+    refused. Either path alone copies as it reads. Both engines read
+    only the relative path again, and give `{"k":1,"m":1,"n":1}`.
 
 ## The language server, for what follows
 

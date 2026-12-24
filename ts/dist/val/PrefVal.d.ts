@@ -10,6 +10,7 @@ declare function strayIn(ctx: AontuContext, v: Val, path: any[]): any;
 declare function strayHeld(ctx: AontuContext, to: any[]): boolean;
 declare function strictStray(v: Val, path: any[]): [any, any[]] | undefined;
 declare function placed(v: Val, ctx: AontuContext, path?: string[]): Val;
+declare function readsOwnArm(v: any, at?: any[]): boolean;
 declare function freshPeer(ctx: AontuContext, peer: Val): Val;
 declare function namesNothing(v: Val, parts: any[], ctx?: AontuContext, seen?: string[], result?: boolean): boolean;
 declare function awaitedAt(v: Val, parts: any[], seen?: string[]): boolean;
@@ -21,6 +22,7 @@ declare class PrefVal extends FeatureVal {
     rank: number;
     narrowed?: Val;
     alone?: Val;
+    sole?: boolean;
     constructor(spec: ValSpec, ctx?: AontuContext);
     get superpeg(): Val;
     set superpeg(gate: Val);
@@ -43,4 +45,4 @@ declare class PrefVal extends FeatureVal {
     gen(ctx?: AontuContext): any;
 }
 declare function prefText(v: any, text: (peg: Val) => string, lent?: boolean): string;
-export { PrefVal, prefInnerPeg, prefText, strayIn, strayHeld, restTerms, lends, freshPeer, strictRefs, strictStray, landsElsewhere, namesNothing, awaitedAt, placed, };
+export { PrefVal, prefInnerPeg, prefText, strayIn, strayHeld, restTerms, lends, freshPeer, readsOwnArm, strictRefs, strictStray, landsElsewhere, namesNothing, awaitedAt, placed, };

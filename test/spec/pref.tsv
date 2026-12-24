@@ -647,3 +647,20 @@ path-to-a-default-beside-two-checks-refused	errc	x: {lo: 1, hi: (*3 | integer) &
 # A default over a path to an optional member nothing supplies has no value.
 default-over-an-absent-optional	errc	x: {b: *.a | integer} & {a?: integer}	no_gen
 default-over-an-optional-supplied	gens	x: {} & {b: *.a | integer} & {a?: integer} & {a: 3}	{"x":{"a":3,"b":3}}
+
+# A path that copies a choice waits until the choice's paths into its own place are read, wherever the two stand.
+copy-waits-for-a-choices-own-paths	gens	y: $.p\np: (*{g: $.p.k} | {}) & {k: 1}	{"p":{"g":1,"k":1},"y":{"g":1,"k":1}}
+copy-waits-for-a-members-own-paths	gens	y: $.x.p\nx: {p: (*{g: $.x.p.k} | {}) & {k: 3}}	{"x":{"p":{"g":3,"k":3}},"y":{"g":3,"k":3}}
+copy-waits-for-a-templates-own-paths	gens	y: $.x.p\nx: {&: *{g: $.x.p.k} | {}, p: {k: 1}}	{"x":{"p":{"g":1,"k":1}},"y":{"g":1,"k":1}}
+copy-waits-for-a-map-a-template-gives	gens	y: $.x\nx: {&: *{g: $.x.p.k} | {}, p: {k: *1 | integer}}	{"x":{"p":{"g":1,"k":1}},"y":{"p":{"g":1,"k":1}}}
+copy-waits-for-a-path-in-a-list	gens	y: $.x.p\nx: {&: *{g: [$.x.p.h]} | {}, p: {j: {c: 1}, h: {c: 1}}}	{"x":{"p":{"g":[{"c":1}],"h":{"c":1},"j":{"c":1}}},"y":{"g":[{"c":1}],"h":{"c":1},"j":{"c":1}}}
+copy-in-a-list-waits	gens	y: [$.x.p]\nx: {p: (*{g: $.x.p.k} | {}) & {k: 3}}	{"x":{"p":{"g":3,"k":3}},"y":[{"g":3,"k":3}]}
+copy-waits-for-a-maybe	gens	y: $.x.p\nx: {p: (*{g: maybe($.x.p.k)} | {}) & {k: 3}}	{"x":{"p":{"g":3,"k":3}},"y":{"g":3,"k":3}}
+copy-waits-for-a-match	gens	y: $.x\nx: {&: *{m: match($.x.p.k, 1, "y", "n")} | {}, p: {k: *1 | integer}}	{"x":{"p":{"k":1,"m":"y"}},"y":{"p":{"k":1,"m":"y"}}}
+copy-waits-and-reads-its-own-key	gens	y: $.x.p\nx: {&: *{m: $.x.p.k, n: key()} | {}, p: {k: *1 | integer}}	{"x":{"p":{"k":1,"m":1,"n":"p"}},"y":{"k":1,"m":1,"n":"y"}}
+copy-after-reads-its-own-key	gens	x: {&: *{m: $.x.p.k, n: key()} | {}, p: {k: *1 | integer}}\ny: $.x.p	{"x":{"p":{"k":1,"m":1,"n":"p"}},"y":{"k":1,"m":1,"n":"y"}}
+copy-waits-for-the-arm-the-data-takes	gens	y: $.x.p\nx: {p: ({g: $.x.p.k, k: 1} | {g: $.x.p.k, k: 2}) & {k: 2}}	{"x":{"p":{"g":2,"k":2}},"y":{"g":2,"k":2}}
+copy-of-a-choice-with-two-left-refused	errc	y: $.x.p & {k: 2}\nx: {p: {g: $.x.p.k, k: 1} | {g: $.x.p.k, k: 2}}	disjunct_no_gen
+# The copy takes the arm its place took.
+copy-takes-the-arm-its-place-took	gens	p: (*{l: 1} | {l: 2}) & {n: .l}\nq: $.p	{"p":{"l":1,"n":1},"q":{"l":1,"n":1}}
+copy-takes-the-arm-a-match-reads	gens	p: (*{l: 1} | {l: 2}) & {n: match(.l, 1, "one", "two")}\nq: $.p	{"p":{"l":1,"n":"one"},"q":{"l":1,"n":"one"}}

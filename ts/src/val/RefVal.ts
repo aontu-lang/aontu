@@ -39,7 +39,7 @@ import { NumberVal } from './NumberVal'
 import { bareDirective, ConjunctVal, holdsRef, unmarkedTemplate } from './ConjunctVal'
 import { trialUnify, WRAPPERS } from './FuncBaseVal'
 import { templateKey } from './BagVal'
-import { freshPeer, lends, restTerms } from './PrefVal'
+import { freshPeer, lends, readsOwnArm, restTerms } from './PrefVal'
 import { VarVal } from './VarVal'
 import { AbsentVal } from './AbsentVal'
 import { prefInnerPeg } from './PrefVal'
@@ -946,7 +946,8 @@ class RefVal extends FeatureVal {
           out = undefined
         }
         // A path reads the value a place computes where the place stands (ruling 104), so it waits for it.
-        else if (null != out && !snap && undefined === this.aliasKey && pendingCall(out)) {
+        else if (null != out && !snap && undefined === this.aliasKey &&
+          (pendingCall(out) || true !== ctx.still && readsOwnArm(out))) {
           this.waits = JSON.stringify(refpath)
           out = undefined
         }
