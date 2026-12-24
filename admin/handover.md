@@ -111,8 +111,13 @@ file operand read by its extension is done; the pins, the output flag,
    output tasks after them. By ruling, raising the pins is a change of
    its own.
 2. **A push from an account with the `workflow` scope**, for CG3, and
-   for the time limit of the Windows Go jobs in `daily.yml`: they take
-   five to six minutes of the six allowed, and one was cancelled by it.
+   for two time limits. The Windows Go jobs in `daily.yml` take four to
+   six minutes of the six allowed, and two were cancelled by it. The
+   publish job in `publish.yml` has 20 minutes for both whole suites:
+   TypeScript's took 12 to 16 on GitHub's Linux runners, and Go's three
+   to five. The row harness built an engine for each row, and no longer
+   does, which takes some 40 % off the rows. A cancelled run publishes
+   nothing, so it can be dispatched again.
 3. **Access to `aontu-lang/web`**, for CG5.
 4. **The kind under a hover.** Since LS2 both servers call `null`
    *null* and a `path(...)` value *path*, where TypeScript said
@@ -120,7 +125,7 @@ file operand read by its extension is done; the pins, the output flag,
 5. **Whether to file the findings below that no ruling covers**: 1 to
    21, 33 to 36, 46 to 48, 91, 96 to 100, 102, 103, 105 to 111, 113 to
    125, 127 to 129, 131 to 141, 147, 148, 166 to 170, 173 to 187 and
-   195 to 205. Each of the others says whether it is ruled or fixed.
+   195 to 206. Each of the others says whether it is ruled or fixed.
    And the questions in the last section, each settled conservatively in
    the building and each the maintainer's to change.
 6. **The questions put on 2026-12-23**, the last section's first part:
@@ -998,7 +1003,7 @@ is fixed unless it says so.
     path**, `{&: $.T.D}` over `{}`, with `no_path`; 0.76.0 did not.
     Fixed in PR 23.
 
-Findings 152 to 205 were found bringing #1184 and the definition's
+Findings 152 to 206 were found bringing #1184 and the definition's
 answers into PR 23: some 40,000 random documents went through both
 engines and 0.76.3, and the ones they part on, with every shape that
 #1184 touches, went through the definition. "The definition" below is
@@ -1244,6 +1249,12 @@ meet.
     with `z: *1 | list` is `each_data`, as in 0.76.3, and so for `pack`
     and `filter`. The definition leaves it out, as both engines do for
     every other call there, and for `each(.z, _)` beside `z`.
+206. **TypeScript takes about twice 0.76.3's time over large data**: a
+    map of 2,000 members under a small schema is 1.4 s of processor time
+    where it was 0.6. `main` had it before PR 23, which adds 5 %. No one
+    place holds it: the newer parser, the search for cycles, and what
+    each default and copy reads. It grows as the data does, as before,
+    and Go is no slower than 0.76.3.
 
 ## The language server, for what follows
 
