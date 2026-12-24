@@ -156,14 +156,14 @@ export function ownJson(value: Val, ctx: AontuContext): any {
 // The meet run to a fixpoint as the document is, the calls that wait for
 // a settled tree, `match` among them, resolving once a pass changes nothing.
 function trialMeet(tctx: any, trial: Val, value: Val): any {
-  tctx.settle = false
+  tctx.settle = tctx.freeze = false
   tctx.seen = {}
   tctx.cc = 0
   let met: any = unite(tctx, trial.clone(tctx), value.clone(tctx), 'nof')
   let last = ''
   for (let cc = 1; cc < tctx.budget.passes && DONE !== met.dc; cc++) {
     const now = met.canon
-    tctx.settle = now === last
+    tctx.turn(now === last)
     last = now
     tctx.seen = {}
     tctx.cc = cc

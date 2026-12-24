@@ -200,6 +200,12 @@ class FuncBaseVal extends FeatureVal {
   }
 
 
+  // Whether this pass is one that makes a staged call.
+  due(ctx: AontuContext): boolean {
+    return ctx.settle
+  }
+
+
   driveStagedArgs(ctx: AontuContext, count: number): boolean {
     const TOP = top()
     let alldone = true
@@ -286,7 +292,7 @@ class FuncBaseVal extends FeatureVal {
 
 
   unify(peer: Val, ctx: AontuContext): Val {
-    if (this.staged && !ctx.settle) {
+    if (this.staged && !this.due(ctx)) {
       return this.residuate(peer, ctx)
     }
 

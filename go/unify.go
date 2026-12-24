@@ -645,13 +645,11 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 		sawPrev := false
 		lastCanon := ""
 		sawLast := false
-		settle := false
+		ctx.settle, ctx.freeze = false, false
 		for cc := 0; cc < maxcc && res.Dc() != DONE; cc++ {
 			ctx.root = res
 			ctx.depth = 0
 			ctx.cc = cc
-
-			ctx.settle = settle
 
 			if cc == maxcc-1 {
 				if sawLast {
@@ -666,11 +664,13 @@ func unifyRoot(root Val, ctx *Ctx) Val {
 
 			if res.Dc() != DONE {
 				nowCanon := res.Canon()
-				settle = sawLast && lastCanon == nowCanon
+				ctx.turn(sawLast && lastCanon == nowCanon)
 				lastCanon = nowCanon
 				sawLast = true
 			}
 		}
+		// What is asked of the tree from here on is asked as in a settling pass.
+		ctx.settle, ctx.freeze = ctx.settle || ctx.freeze, false
 		if res.Dc() != DONE && len(ctx.err) == 0 && sawPrev && prevCanon != res.Canon() {
 			// The hint names the budget and the still-refining paths
 			// ({limit}/{paths}), as the TS residuePaths details do.

@@ -721,12 +721,10 @@ class Unify {
         const maxcc = uctx.budget.passes
         let prevCanon: string | undefined = undefined
         let lastCanon: string | undefined = undefined
-        let settle = false
+        uctx.settle = uctx.freeze = false
         for (this.cc = 0; this.cc < maxcc && DONE !== res.dc; this.cc++) {
           uctx.cc = this.cc
           uctx.seen = {}
-
-          uctx.settle = settle
 
           if (this.cc === maxcc - 1) {
             prevCanon = lastCanon ?? res.canon
@@ -736,12 +734,15 @@ class Unify {
 
           if (DONE !== res.dc) {
             const nowCanon = res.canon
-            settle = undefined !== lastCanon && lastCanon === nowCanon
+            uctx.turn(undefined !== lastCanon && lastCanon === nowCanon)
             lastCanon = nowCanon
           }
 
           uctx = uctx.clone({ root: res })
         }
+        // What is asked of the tree from here on is asked as in a settling pass.
+        uctx.settle ||= uctx.freeze
+        uctx.freeze = false
 
         if (maxcc <= this.cc && DONE !== res.dc && 0 === uctx.err.length
           && undefined !== prevCanon && prevCanon !== res.canon) {

@@ -8,6 +8,7 @@ declare class MaybeFuncVal extends FuncBaseVal {
     pathWaits: boolean;
     constructor(spec: ValSpec, ctx?: AontuContext);
     funcname(): string;
+    due(ctx: AontuContext): boolean;
     prepare(_ctx: AontuContext, _args: Val[]): null;
     unify(peer: Val, ctx: AontuContext): Val;
     resolve(ctx: AontuContext, args: Val[]): any;

@@ -133,14 +133,14 @@ function ownJson(value, ctx) {
 // The meet run to a fixpoint as the document is, the calls that wait for
 // a settled tree, `match` among them, resolving once a pass changes nothing.
 function trialMeet(tctx, trial, value) {
-    tctx.settle = false;
+    tctx.settle = tctx.freeze = false;
     tctx.seen = {};
     tctx.cc = 0;
     let met = (0, unify_1.unite)(tctx, trial.clone(tctx), value.clone(tctx), 'nof');
     let last = '';
     for (let cc = 1; cc < tctx.budget.passes && type_1.DONE !== met.dc; cc++) {
         const now = met.canon;
-        tctx.settle = now === last;
+        tctx.turn(now === last);
         last = now;
         tctx.seen = {};
         tctx.cc = cc;

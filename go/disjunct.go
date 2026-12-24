@@ -112,7 +112,7 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		r := ctx.holdArm(d.path, prefInnerPeg(m), member, false, func() Val { return unite(ctx, m, member) })
 		// An arm's path into its own place that names nothing fails the arm, once all has settled.
 		failed := len(ctx.err) > 0 || r.Nil() || holdsUnmetNil(r) ||
-			(ctx.settle && nil != strayIn(r, d.path))
+			(ctx.freeze && nil != strayIn(r, d.path))
 		ctx.err = saved
 		ctx.trial = savedTrial
 		ctx.untaken = savedUntaken

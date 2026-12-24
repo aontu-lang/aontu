@@ -12,6 +12,7 @@ import {
 
 import { unite } from '../unify'
 import { AbsentVal } from './AbsentVal'
+import { strayHeld } from './PrefVal'
 import { FuncBaseVal } from './FuncBaseVal'
 
 
@@ -43,6 +44,11 @@ class MaybeFuncVal extends FuncBaseVal {
   }
 
 
+  due(ctx: AontuContext): boolean {
+    return ctx.settle || ctx.freeze
+  }
+
+
   // Null so the base drives nothing: on the CALLER's context NilVal.make records the miss before resolve runs.
   prepare(_ctx: AontuContext, _args: Val[]) {
     return null
@@ -50,7 +56,7 @@ class MaybeFuncVal extends FuncBaseVal {
 
 
   unify(peer: Val, ctx: AontuContext): Val {
-    if (!ctx.settle) {
+    if (!this.due(ctx)) {
       return this.residuate(peer, ctx)
     }
 
@@ -70,6 +76,9 @@ class MaybeFuncVal extends FuncBaseVal {
     ;(actx as any)._trialMode = false
     const out = unite(actx, args[0], top(), 'maybe')
     this.pathWaits = true === out.isRef && !out.done
+    if (this.pathWaits && ctx.freeze && strayHeld(ctx, out as any)) {
+      return this.place(new AbsentVal({}, ctx))
+    }
 
     // ONLY a missing referent: a conflict inside the argument, or a deeper path that names nothing, stays an error.
     const at = args[0].path

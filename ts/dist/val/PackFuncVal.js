@@ -66,16 +66,16 @@ function readKey(ctx, k, member, key) {
     (0, Val_1.repathInstance)(inst, inst.path);
     let out = (0, PlaceVal_1.fillPlace)(inst, member, kctx);
     let last = '';
-    kctx.settle = false;
+    kctx.settle = kctx.freeze = false;
     for (let cc = 0; type_1.DONE !== out.dc && cc < kctx.budget.passes; cc++) {
         kctx.seen = {};
         kctx.cc = cc;
         out = (0, unify_1.unite)(kctx, out, (0, top_1.top)(), 'pack');
         const now = out.canon;
-        if (kctx.settle && now === last) {
+        if (kctx.freeze && now === last) {
             break;
         }
-        kctx.settle = now === last;
+        kctx.turn(now === last);
         last = now;
     }
     if (true === out.isNil) {

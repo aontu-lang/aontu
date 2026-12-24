@@ -52,6 +52,7 @@ class AontuContext {
   cc: number = -1
 
   settle: boolean = false
+  freeze: boolean = false
   vars: Record<string, Val> = {}
   // The source of a value with no file, by its site's url: a binding's.
   texts?: Record<string, string>
@@ -213,6 +214,12 @@ class AontuContext {
     }
 
     return ctx
+  }
+
+  // After a pass that changes nothing, one that makes the staged calls, then one that freezes the waiting defaults.
+  turn(same: boolean): void {
+    this.freeze = same && this.settle
+    this.settle = same && !this.freeze
   }
 
   holdArm(path: string[], arm: Val, peer?: Val, own?: boolean): AontuContext {
