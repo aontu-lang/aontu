@@ -71,7 +71,11 @@ type Ctx struct {
 
 	// The arm a disjunction holds at a path, with the peer it meets
 	// (Decls.armChosen in spec/Aontu/Paths.lean).
-	armAt map[string]heldArm
+	armAt     map[string]heldArm
+	meetsHeld bool
+
+	// The place of the call whose argument is read: an arm written there stands at no place of the document.
+	callAt []string
 
 	// What a selection reads beside itself at its place.
 	besideAt map[string]besideTerms
@@ -95,6 +99,9 @@ func (c *Ctx) turn(same bool) {
 }
 
 func (c *Ctx) holdArm(path []string, arm, peer Val, own bool, fn func() Val) Val {
+	if nil != c.callAt {
+		return fn()
+	}
 	saved := c.armAt
 	c.armAt = make(map[string]heldArm, len(saved)+1)
 	for k, v := range saved {
@@ -106,6 +113,17 @@ func (c *Ctx) holdArm(path []string, arm, peer Val, own bool, fn func() Val) Val
 	c.armAt[strings.Join(path, "\x00")] = heldArm{arm, peer, own}
 	defer func() { c.armAt = saved }()
 	return fn()
+}
+
+func (c *Ctx) holdCall(path []string, arm, peer Val, fn func() Val) Val {
+	if nil != c.callAt {
+		return fn()
+	}
+	defer func() { c.callAt = nil }()
+	return c.holdArm(path, arm, peer, true, func() Val {
+		c.callAt = cp(path)
+		return fn()
+	})
 }
 
 func (c *Ctx) holdRest(path []string, rest []Val, fn func() Val) Val {
@@ -125,6 +143,9 @@ func (c *Ctx) holdBeside(path []string, data, lit Val, fn func() Val) Val {
 	key := strings.Join(path, "\x00")
 	if nil == data {
 		data = saved[key].data
+	}
+	if nil == data {
+		data = saved[key].lit
 	}
 	c.besideAt = maps.Clone(saved)
 	if nil == c.besideAt {

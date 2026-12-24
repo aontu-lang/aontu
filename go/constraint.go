@@ -977,7 +977,7 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 			case own && (nil == peer || isTop(peer)):
 			case own:
 				a := cloneAt(arg, arg.vpath(), true)
-				next = ctx.holdArm(c.path, peer, nil, true, func() Val { return a.Unify(top(), ctx) })
+				next = ctx.holdCall(c.path, peer, nil, func() Val { return a.Unify(top(), ctx) })
 			default:
 				next = arg.Unify(top(), ctx)
 			}
@@ -2248,6 +2248,8 @@ func readsPlace(v Val, place []string) bool {
 	case *ConjunctVal:
 		kids = t.peg
 	case *FuncVal:
+		kids = t.peg
+	case *PlusOpVal:
 		kids = t.peg
 	case *ConstraintVal:
 		if nil != t.pending {

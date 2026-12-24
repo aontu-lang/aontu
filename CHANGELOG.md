@@ -8,6 +8,53 @@ each change affects.
 
 ## Unreleased
 
+### A path in an arm that names a place its own stands in is a recursion
+
+Both engines. Two maps that read each other are a recursion, and each
+level of it is a copy the data can stop at. On `main` a path in a
+disjunction's arm or in a default read the arm it stands in instead, and
+the two maps had no reading there. They're a recursion in an arm and in
+a default too now, as they are anywhere else, and so is an operand that
+names the map that holds it:
+
+| Schema | Data | Before | Now |
+|---|---|---|---|
+| `x: *{a: {b?: $.x.c}, c: {d?: $.x.a}}` | `{}` | `error` (`unify_cycle`) | `valid` |
+| the same | `{"x": {"a": {"b": 1}}}` | `error` (`unify_cycle`) | `invalid` |
+| `x: {a: {b?: $.x.c}, c: {d?: $.x.a}} \| 1` | `{}` | `valid` | `incomplete` |
+| `x: *{a: {b: $.x.a + 1}}` | `{}` | `error` (`unify_cycle`) | `incomplete` |
+| `x: {a: {b: $.x.a + 1}} \| {}` | `{}` | `valid` | `incomplete` |
+
+0.76.3 answers them as they're answered now, but for the second, whose
+data it takes. In the third and the last both arms stand, where `main`
+had lost the first.
+
+A check or a `match` at the root of a document reads the document's
+members, as one at a member reads that member's. `must({x: $.x}, "m")`
+over `{"x": 1}` was `invalid`, and is `valid`, as in 0.76.3.
+`{x: any} & match({x: $.x}, {x: 1}, {y: 1}, {})` over the same data was
+`incomplete`, and is `valid`.
+
+An arm, a check, or a `match` written in such an argument reads the same
+place. `{x: 1, y: integer, z: integer} & must({y: .x} | {z: .x}, "m")`
+was an `error` whatever the data, as each arm read itself. It takes data
+whose `y` or `z` repeats `x` now, and refuses the rest, which 0.76.3
+takes.
+
+A `match` whose pattern reads the `match`'s own place waits for the data
+there. On `main` the pattern took what the schema has, every integer. So
+does a `match` in an arm of a disjunction, which now reads what stands
+beside the disjunction too. 0.76.3 answers all three `incomplete`:
+
+| Schema | Data | Before | Now |
+|---|---|---|---|
+| `v: {x: integer} & match(1, $.v.x, {r: 1}, {r: 2})` | `{"v": {"x": 2, "r": 2}}` | `invalid` | `valid` |
+| the same | `{"v": {"x": 2, "r": 1}}` | `valid` | `invalid` |
+| `v: {x: integer} & (match($.v.x, 1, {r: 1}, {r: 2}) \| {z: 1})` | the same | `incomplete` | `valid` |
+
+The definition doesn't change. Rows: `rb0` on in
+`test/spec/def-path.tsv` and in `test/spec/def-gen.tsv`.
+
 ### A path beside a choice or a default reads the arm the data takes
 
 #1288, #982, and #1097. Both engines. A member met with a disjunction or

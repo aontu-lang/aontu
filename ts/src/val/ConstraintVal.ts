@@ -939,7 +939,7 @@ class ConstraintVal extends FeatureVal {
         const held = own && null != peer && !peer.isTop
         const a = held ? arg.clone(ctx, { dup: true }) : arg
         next = own && !held ? arg : withDepth(ctx, a, TOP, () =>
-          a.unify(TOP, held ? ctx.holdArm(this.path, peer, undefined, true) : ctx))
+          a.unify(TOP, held ? ctx.holdCall(this.path, peer) : ctx))
       }
       settled = settled && true === next?.done && !starWaits(next)
       moved = moved || next?.canon !== arg?.canon

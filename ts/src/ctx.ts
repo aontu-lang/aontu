@@ -107,6 +107,11 @@ class AontuContext {
 
   _armAt?: Map<string, [Val, Val | undefined, boolean]>
 
+  _meetsHeld?: boolean
+
+  // The place of the call whose argument is read: an arm written there stands at no place of the document.
+  _callAt?: string
+
   _besideAt?: Map<string, [Val | undefined, Val | undefined]>
 
   // The other terms of a meet at a path, one of which is read apart from them.
@@ -227,9 +232,17 @@ class AontuContext {
 
   holdArm(path: string[], arm: Val, peer?: Val, own?: boolean): AontuContext {
     const ctx = Object.create(this)
-    ctx._armAt = new Map(this._armAt)
-    ctx._armAt.set(path.join('\u0000'),
-      [arm, true === peer?.isTop ? undefined : peer, true === own])
+    if (undefined === this._callAt) {
+      ctx._armAt = new Map(this._armAt)
+        .set(path.join('\u0000'), [arm, true === peer?.isTop ? undefined : peer, true === own])
+    }
+    return ctx
+  }
+
+  holdCall(path: string[], arm: Val, peer?: Val): AontuContext {
+    const ctx = this.holdArm(path, arm, peer, true)
+    ctx._callAt = this._callAt ?? path.join('\u0000')
+    ; (ctx as any).cc = undefined
     return ctx
   }
 
@@ -240,12 +253,12 @@ class AontuContext {
     return ctx
   }
 
-  // What a selection reads beside itself at its place: the data its terms are held apart from, and a literal among them.
+  // What a selection reads beside itself at its place: the data or the map its meet stands beside, and a literal in it.
   holdBeside(path: string[], data?: Val, lit?: Val): AontuContext {
     const ctx = Object.create(this)
     const key = path.join('\u0000')
     const was = this._besideAt?.get(key)
-    ctx._besideAt = new Map(this._besideAt).set(key, [data ?? was?.[0], lit])
+    ctx._besideAt = new Map(this._besideAt).set(key, [data ?? was?.[0] ?? was?.[1], lit])
     return ctx
   }
 

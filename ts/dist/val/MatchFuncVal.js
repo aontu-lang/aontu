@@ -133,8 +133,8 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
     // arm it takes (ruling 87).
     drive(peer, ctx) {
         const beside = ctx._besideAt?.get(this.path.join('\u0000'));
-        const at = peer.isTop ? beside?.[0] : peer;
-        const held = undefined === at ? ctx : ctx.holdArm(this.path, at, beside?.[1], true);
+        const at = peer.isTop ? beside?.[0] ?? beside?.[1] : peer;
+        const held = undefined === at ? ctx : ctx.holdCall(this.path, at, beside?.[1]);
         this.asks ??= this.choice().map((arg) => arg.done ? arg : arg.clone(ctx, { dup: true }));
         const scrut = this.peg[0].done ? undefined : this.peg[0].clone(ctx, { dup: true });
         let ready = this.driveStagedArgs(held, 1);
@@ -142,9 +142,10 @@ class MatchFuncVal extends FuncBaseVal_1.FuncBaseVal {
         const last = this.peg.length - (this.hasDefault() ? 1 : 0);
         for (let i = 1; i < last; i += 2) {
             const arg = this.peg[i];
-            if (!arg.done) {
-                // A pattern that is a path reads its target where the target stands, as the scrutinee does.
-                const pctx = (0, FuncBaseVal_1.feeding)((0, ConstraintVal_1.readsPlace)(arg, this.path) ? held : ctx, this.path);
+            const own = (0, ConstraintVal_1.readsPlace)(arg, this.path);
+            // A pattern reads as the scrutinee does, and one that reads the match's own place once that has settled.
+            if (!arg.done && (!own || ctx.settle || ctx.freeze)) {
+                const pctx = (0, FuncBaseVal_1.feeding)(own ? held : ctx, this.path);
                 pctx.argsnap = true;
                 this.peg[i] = arg.unify((0, top_1.top)(), pctx);
             }

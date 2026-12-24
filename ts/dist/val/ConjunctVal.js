@@ -39,7 +39,6 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
             (0, utility_1.propagateMarks)(this, v);
             return v;
         });
-        // console.log('CONJUNCT-ctor', this.peg.map((v: Val) => v.canon))
     }
     // NOTE: mutation!
     append(peer) {
@@ -76,14 +75,14 @@ class ConjunctVal extends JunctionVal_1.JunctionVal {
             newhide = this.peg[vI].mark.hide || newhide;
         }
         const data = this.peg.find((t) => true === t.isData);
-        const lit = this.peg.some(selects) ? this.peg.find((t) => isBag(t) && true !== t.isData) : undefined;
+        const lit = this.peg.some(chooses) ? this.peg.find((t) => isBag(t) && true !== t.isData) : undefined;
         const beside = undefined === data && undefined === lit ? ctx : ctx.holdBeside(this.path, data, lit);
         // A default that settles or freezes does so with what the rest of the meet may supply in view.
         const apart = (at, rest) => at.settle || at.freeze ? at.holdRest(this.path, rest()) : at;
         for (let vI = 0; vI < this.peg.length; vI++) {
             this.peg[vI].mark.type = newtype;
             this.peg[vI].mark.hide = newhide;
-            const octx = apart(true === this.peg[vI].own || selects(this.peg[vI]) ? beside : ctx, () => this.peg.filter((_, i) => i !== vI));
+            const octx = apart(true === this.peg[vI].own || chooses(this.peg[vI]) ? beside : ctx, () => this.peg.filter((_, i) => i !== vI));
             upeer[vI] = (this.peg[vI].done && peer.isTop) ? this.peg[vI] :
                 (0, unify_1.unite)(te ? octx.clone({ explain: (0, utility_1.ec)(te, 'OWN') }) : octx, this.peg[vI], peer, 'cj-own');
             upeer[vI].mark.type = newtype = newtype || upeer[vI].mark.type;
@@ -236,7 +235,9 @@ const bareDirective = (t) => (true === t.isCloseFunc || true === t.isOpenFunc) &
 exports.bareDirective = bareDirective;
 const isBag = (t) => true === t.isMap || true === t.isList;
 const closes = (t) => true === t.isSeal && t.closed;
-const selects = (t) => true === t.isMatchFunc && true !== t.done;
+// A selection, or a choice with one in an arm: each reads what stands beside it.
+const chooses = (t) => (true === t.isMatchFunc && true !== t.done) ||
+    ((true === t.isDisjunct || true === t.isConjunct) && t.peg.some(chooses)) || (true === t.isPref && chooses(t.peg));
 const bagOrDrives = (t) => isBag(t) || true === t.isSeal || true === t.isTop || (0, unify_1.drives)(t);
 // A path or a call whose value is still to come, which a seal at its place waits for (ruling 121).
 const pending = (t) => true === t.isRef || (true === t.isFunc && !bareDirective(t) && type_1.DONE !== t.dc);
