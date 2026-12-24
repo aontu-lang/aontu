@@ -409,7 +409,7 @@ vet-unique-sees-the-data	vet	labels: [&: string] & unique()	{"labels": ["a", "a"
 # A written nil under a size in the argument of unique(): the argument
 # holds written nils alone, so the atom stands and refuses what it
 # meets, as unique(nil & 1) does, in both engines (#798).
-vet-unique-over-written-nil-size	vet	v: unique(len(nil & 1))	v: [1]	{"findings":[{"class":"conflict","code":"invalid-arg","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":4,"file":"schema","len":-1,"role":"schema","row":1,"src":"","value":"constraint()"}]}],"truncated":false,"verdict":"invalid"}
+vet-unique-over-written-nil-size	vet	v: unique(len(nil & 1))	v: [1]	{"findings":[{"class":"conflict","code":"invalid-arg","path":"$.v","pointer":"/v","severity":"error","sites":[{"col":4,"file":"schema","len":-1,"role":"schema","row":1,"src":"","value":"unique(len(1&nil))"}]}],"truncated":false,"verdict":"invalid"}
 vet-must-over-a-container-sees-the-data	vet	s: {t: integer} & must({t: max(60)}, "session too long")	{"s": {"t": 120}}	{"findings":[{"actual":"{\\"t\\":120}","class":"conflict","code":"must","expected":"{\\"t\\":max(60)}","note":"session too long","path":"$.s","pointer":"/s","severity":"error","sites":[{"col":7,"file":"data","len":1,"role":"data","row":1,"src":"{","value":"{\\"t\\":120}"},{"col":19,"file":"schema","len":-1,"role":"schema","row":1,"src":"","value":"must({\\"t\\":max(60)},\\"session too long\\")"}]}],"truncated":false,"verdict":"invalid"}
 vet-must-over-a-container-admits-the-data	vet	s: {t: integer} & must({t: max(60)}, "session too long")	{"s": {"t": 30}}	{"findings":[],"truncated":false,"verdict":"valid"}
 # AN ANCHOR IS A LIFTED SUBTREE, AND AN ALIAS LIVES AT THE ROOT. A
@@ -1647,3 +1647,29 @@ vet-template-name-joins-two-fields-apart	verdict	%T = {host: string, port: integ
 vet-type-key-beside-a-waiting-member	verdict	T: type({s: integer, n: key(), r: .s + 1})\nm: {a: $.T}	{"m":{"a":{"s":1,"n":"a"}}}	{"verdict":"valid"}
 vet-type-key-beside-a-waiting-member-with-no-fill	verdict	T: type({s: integer, n: key(), r: .s + 1})\nm: {a: $.T}	{"m":{"a":{"s":1,"n":"a"}}}	{"verdict":"incomplete","opts":{"noFill":true}}
 vet-type-key-beside-a-waiting-member-apart	verdict	T: type({s: integer, n: key(), r: .s + 1})\nm: {a: $.T}	{"m":{"a":{"s":1,"n":"T"}}}	{"verdict":"invalid"}
+
+# A check or a call over a field that is still a kind is an error where a schema states it, in a type, a name or a hidden map
+# too, used or not; an arm of a choice and a template read it with the data.
+vet-check-over-a-kind	verdict	range: {lo: integer, hi: min(.lo)}	{"range":{"lo":3,"hi":4}}	{"verdict":"valid"}
+vet-check-over-a-kind-refused	verdict	range: {lo: integer, hi: min(.lo)}	{"range":{"lo":3,"hi":2}}	{"verdict":"invalid"}
+vet-check-over-a-kind-beside-a-kind	verdict	range: {lo: integer, hi: integer & min(.lo)}	{"range":{"lo":3,"hi":4}}	{"verdict":"error"}
+vet-type-check-over-a-kind	verdict	t: type({lo: integer, hi: integer & min(.lo)})\nrange: $.t	{"range":{"lo":3,"hi":4}}	{"verdict":"error"}
+vet-type-check-over-a-kind-with-no-fill	verdict	t: type({lo: integer, hi: integer & min(.lo)})\nrange: $.t	{"range":{"lo":3,"hi":4}}	{"verdict":"error","opts":{"noFill":true}}
+vet-type-check-over-a-kind-unused	verdict	t: type({lo: integer, hi: integer & min(.lo)})\nz: integer	{"z":1}	{"verdict":"error"}
+vet-name-check-over-a-kind	verdict	%t = {lo: integer, hi: integer & min(.lo)}\nrange: %t	{"range":{"lo":3,"hi":4}}	{"verdict":"error"}
+vet-name-check-over-a-kind-unused	verdict	%t = {lo: integer, hi: integer & min(.lo)}\nz: integer	{"z":1}	{"verdict":"error"}
+vet-hide-check-over-a-kind	verdict	t: hide({lo: integer, hi: integer & min(.lo)})\nrange: $.t	{"range":{"lo":3,"hi":4}}	{"verdict":"error"}
+vet-default-check-over-a-kind	verdict	range: {lo: integer, hi: *9 | integer & min(.lo)}	{"range":{"lo":3,"hi":4}}	{"verdict":"valid"}
+vet-default-check-over-a-kind-refused	verdict	range: {lo: integer, hi: *9 | integer & min(.lo)}	{"range":{"lo":3,"hi":2}}	{"verdict":"invalid"}
+vet-template-check-over-a-kind	verdict	range: {&: {lo: integer, hi: integer & min(.lo)}}	{"range":{"a":{"lo":3,"hi":4}}}	{"verdict":"valid"}
+vet-template-check-over-a-kind-under-partial	verdict	range: {&: {lo: integer, hi: integer & min(.lo)}}	{"range":{"a":{"lo":3,"hi":4}}}	{"verdict":"valid","opts":{"partial":true}}
+vet-template-check-over-a-kind-refused	verdict	range: {&: {lo: integer, hi: integer & min(.lo)}}	{"range":{"a":{"lo":3,"hi":2}}}	{"verdict":"invalid"}
+vet-name-check-over-a-kind-beside-null	verdict	%T = {a: integer, c: integer & min(.a)} | null\nx: {&: %T}	{"x":{"p":{"a":1,"c":3},"q":null}}	{"verdict":"valid"}
+vet-name-check-over-a-kind-beside-null-refused	verdict	%T = {a: integer, c: integer & min(.a)} | null\nx: {&: %T}	{"x":{"p":{"a":1,"c":0}}}	{"verdict":"invalid"}
+vet-name-call-over-a-kind	verdict	%T = {c: string, b: upper(.c)}\nx: %T	{"x":{"c":"a","b":"A"}}	{"verdict":"error"}
+vet-name-each-over-a-kind	verdict	%T = {l: list, s: each(.l, {v: _})}\nx: %T	{"x":{"l":["a"]}}	{"verdict":"error"}
+vet-name-join-over-any	verdict	%T = {a: any, b: .a & 5}\nx: %T	{"x":{"a":5}}	{"verdict":"valid"}
+vet-name-join-over-any-refused	verdict	%T = {a: any, b: .a & 5}\nx: %T	{"x":{"a":6}}	{"verdict":"invalid"}
+vet-hide-check-over-a-value-refused	verdict	a: 1\ncheck: hide($.a & min(3))	{"a":1}	{"verdict":"error"}
+vet-hide-check-over-a-value	verdict	a: integer\ncheck: hide($.a & min(3))	{"a":5}	{"verdict":"valid"}
+vet-hide-check-over-the-data-refused	verdict	a: integer\ncheck: hide($.a & min(3))	{"a":1}	{"verdict":"invalid"}

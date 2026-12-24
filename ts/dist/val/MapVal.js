@@ -177,11 +177,12 @@ class MapVal extends BagVal_1.BagVal {
             // Always unify own children first
             for (let key in this.peg) {
                 const child = this.peg[key];
-                const keyctx = ctx.descend(key);
+                const declared = this.aliasKeys.includes(key);
+                const keyctx = declared ? ctx.descend(key).setAside() : ctx.descend(key);
                 (0, utility_1.propagateMarks)(this, child);
                 let oval;
                 // A DECLARATION IS NOT A CHILD: no template reaches it.
-                if (this.aliasKeys.includes(key)) {
+                if (declared) {
                     oval = child.done || true === ctx._tableNames?.has(key) ? child :
                         (0, unify_1.unite)(te ? keyctx.clone({ explain: (0, utility_1.ec)(te, 'KEY:' + key) }) : keyctx, child, TOP, 'map-own');
                     // AN ELIDED VALUE IN A DECLARATION is refused there, used or not.

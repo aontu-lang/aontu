@@ -243,13 +243,14 @@ class MapVal extends BagVal {
       // Always unify own children first
       for (let key in this.peg) {
         const child = this.peg[key]
-        const keyctx = ctx.descend(key)
+        const declared = this.aliasKeys.includes(key)
+        const keyctx = declared ? ctx.descend(key).setAside() : ctx.descend(key)
 
         propagateMarks(this, child)
 
         let oval: Val
         // A DECLARATION IS NOT A CHILD: no template reaches it.
-        if (this.aliasKeys.includes(key)) {
+        if (declared) {
           oval = child.done || true === ctx._tableNames?.has(key) ? child :
             unite(te ? keyctx.clone({ explain: ec(te, 'KEY:' + key) }) : keyctx,
               child, TOP, 'map-own')

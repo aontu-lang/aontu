@@ -29,6 +29,8 @@ declare class AontuContext {
     cc: number;
     settle: boolean;
     still: boolean;
+    aside: boolean;
+    judged: boolean;
     vars: Record<string, Val>;
     texts?: Record<string, string>;
     src?: string;
@@ -108,6 +110,7 @@ declare class AontuContext {
     }): AontuContext;
     holdArm(path: string[], arm: Val, peer?: Val, own?: boolean): AontuContext;
     holdBeside(path: string[], data?: Val, lit?: Val): AontuContext;
+    setAside(): AontuContext;
     openAt(path: string[]): AontuContext;
     settledAt(path: string[]): boolean;
     holds(keyed: boolean): void;

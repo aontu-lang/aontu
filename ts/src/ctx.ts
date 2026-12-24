@@ -22,9 +22,7 @@ type AontuContextConfig = {
   err?: any[] // Omit<NilVal[], "push">
   explain?: any[] | boolean | null
 
-  // The provenance recorder (G7 phase 3), or absent for an
-  // uninstrumented run. Shared by reference down every descend, as the
-  // error list is, so one run has one record.
+  // The provenance recorder (G7 phase 3), or absent for an uninstrumented run.
   prov?: any
 
   reads?: Set<string>
@@ -54,6 +52,10 @@ class AontuContext {
   settle: boolean = false
   // A settling pass changed nothing: what still waits, waits for nothing.
   still: boolean = false
+  // Only a copy reads what stands here: a declaration's body, or one a type() or a hide() marks.
+  aside: boolean = false
+  // A verdict is on the schema as written, so what only a copy reads counts in it too.
+  judged: boolean = false
   vars: Record<string, Val> = {}
   // The source of a value with no file, by its site's url: a binding's.
   texts?: Record<string, string>
@@ -213,6 +215,10 @@ class AontuContext {
 
     ctx.collect = null != cfg.collect ? !!cfg.collect : ctx.collect
     ctx.err = cfg.err ?? ctx.err
+    // A trial's errors are read where it's made.
+    if (undefined !== cfg.err) {
+      ctx.aside = false
+    }
     ctx.explain = Array.isArray(cfg.explain) ? cfg.explain : ctx.explain
 
     ctx._pathstr = undefined
@@ -237,6 +243,12 @@ class AontuContext {
     const key = path.join('\u0000')
     const was = this._besideAt?.get(key)
     ctx._besideAt = new Map(this._besideAt).set(key, [data ?? was?.[0], lit])
+    return ctx
+  }
+
+  setAside(): AontuContext {
+    const ctx = Object.create(this)
+    ctx.aside = true
     return ctx
   }
 

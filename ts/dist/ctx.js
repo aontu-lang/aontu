@@ -12,6 +12,10 @@ class AontuContext {
         this.settle = false;
         // A settling pass changed nothing: what still waits, waits for nothing.
         this.still = false;
+        // Only a copy reads what stands here: a declaration's body, or one a type() or a hide() marks.
+        this.aside = false;
+        // A verdict is on the schema as written, so what only a copy reads counts in it too.
+        this.judged = false;
         this.vars = {};
         this.probe = false;
         this.root = cfg.root;
@@ -65,6 +69,10 @@ class AontuContext {
         ctx.var = Object.create(this.vars);
         ctx.collect = null != cfg.collect ? !!cfg.collect : ctx.collect;
         ctx.err = cfg.err ?? ctx.err;
+        // A trial's errors are read where it's made.
+        if (undefined !== cfg.err) {
+            ctx.aside = false;
+        }
         ctx.explain = Array.isArray(cfg.explain) ? cfg.explain : ctx.explain;
         ctx._pathstr = undefined;
         if (cfg.path !== undefined) {
@@ -84,6 +92,11 @@ class AontuContext {
         const key = path.join('\u0000');
         const was = this._besideAt?.get(key);
         ctx._besideAt = new Map(this._besideAt).set(key, [data ?? was?.[0], lit]);
+        return ctx;
+    }
+    setAside() {
+        const ctx = Object.create(this);
+        ctx.aside = true;
         return ctx;
     }
     openAt(path) {

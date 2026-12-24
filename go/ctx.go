@@ -17,8 +17,7 @@ type untakenRef struct {
 type Ctx struct {
 	root Val
 	src  string
-	// file is the display name of the entry source for error frames
-	// (Aontu.File); empty renders <no-file>.
+	// The entry source's display name in an error's frame; empty renders <no-file>.
 	file      string
 	texts     map[string]string
 	err       []*NilVal
@@ -31,7 +30,11 @@ type Ctx struct {
 	ownroot   Val
 	settle    bool
 	// still: a settling pass changed nothing, so what still waits, waits for nothing.
-	still    bool
+	still bool
+	// aside: only a copy reads what stands here, a declaration's body or one a type() or a hide() marks.
+	aside bool
+	// judged: a verdict is on the schema as written, so what only a copy reads counts in it too.
+	judged   bool
 	vars     map[string]Val // user-provided variables, resolved by $name
 	collect  bool
 	dropped  bool
@@ -101,6 +104,13 @@ func (c *Ctx) holdArm(path []string, arm, peer Val, own bool, fn func() Val) Val
 	}
 	c.armAt[strings.Join(path, "\x00")] = heldArm{arm, peer, own}
 	defer func() { c.armAt = saved }()
+	return fn()
+}
+
+func (c *Ctx) setAside(fn func() Val) Val {
+	saved := c.aside
+	c.aside = true
+	defer func() { c.aside = saved }()
 	return fn()
 }
 

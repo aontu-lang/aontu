@@ -17,17 +17,13 @@ import {
 } from '../err'
 
 import { AontuContext } from '../ctx'
-import { rereadCall, unite, withDepth } from '../unify'
+import { driveArg, rereadCall, unite } from '../unify'
 
 import {
   explainOpen,
   ec,
   explainClose,
 } from '../utility'
-
-import {
-  top
-} from './top'
 
 import { ConjunctVal } from './ConjunctVal'
 import { FeatureVal } from './FeatureVal'
@@ -81,8 +77,7 @@ class OpBaseVal extends FeatureVal {
 
     for (let arg of this.peg) {
       if (!arg.done) {
-        const a = arg
-        arg = withDepth(ctx, a, top(), () => a.unify(top(), ctx, ec(te, 'ARG')))
+        arg = driveArg(ctx, arg)
       }
       pegdone &&= arg.done
       newpeg.push(arg)

@@ -4,6 +4,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.AontuError = void 0;
 exports.getHint = getHint;
 exports.makeNilErr = makeNilErr;
+exports.overKind = overKind;
 exports.descErr = descErr;
 exports.setColor = setColor;
 exports.colorActive = colorActive;
@@ -41,6 +42,16 @@ function makeNilErr(ctx, why, av, bv, attempt, details) {
     }
     const nilval = NilVal_1.NilVal.make(ctx, why, av, bv, attempt, details);
     return nilval;
+}
+// A call or a check refused over what is still a kind, which a copy may read as a value.
+function overKind(ctx, nil) {
+    if (true === ctx._trialMode) {
+        ctx.err.push(NilVal_1.TRIAL_OVER_KIND);
+    }
+    else {
+        nil.overKind = true;
+    }
+    return nil;
 }
 const framed = (v) => v.framed ?? v.canon;
 function descErr(err, errctx) {
@@ -223,6 +234,6 @@ class AontuError extends Error {
             .filter(line => !line.match(/aontu\/(src|dist)\//))
             .join('\n');
     }
-} /* node:coverage ignore next 11 */
+} /* node:coverage ignore next 12 */
 exports.AontuError = AontuError;
 //# sourceMappingURL=err.js.map

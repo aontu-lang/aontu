@@ -499,7 +499,7 @@ function firstCode(fn) {
         // past it is refused before evaluation.
         const ctx = new aontu_1.Aontu({ trust: { budget: { depth: 3 } } }).ctx();
         ctx._depth.n = 3;
-        Assert.equal((0, unify_1.withDepth)(ctx, (0, top_1.top)(), (0, top_1.top)(), () => (0, top_1.top)()).why, 'unify_cycle');
+        Assert.equal((0, unify_1.driveArg)(ctx, (0, top_1.top)()).why, 'unify_cycle');
     });
     // Mirrors TestTrustADocumentThatKeepsRunningPastItsDepthEnds in go/trust_test.go.
     (0, node_test_1.test)('a-document-that-keeps-running-past-its-depth-ends', () => {

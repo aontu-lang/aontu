@@ -577,6 +577,8 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 					ctx.argsnap, ctx.argseen = true, false
 					na = unite(ctx, arg, top())
 					ctx.argsnap, ctx.argseen = saved, seen
+				} else if "type" == f.name || "hide" == f.name {
+					na = ctx.setAside(func() Val { return unite(ctx, arg, top()) })
 				} else {
 					na = unite(ctx, arg, top())
 				}
@@ -629,6 +631,13 @@ func (f *FuncVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 		if nil == result {
 			result = placed(f, newpeg, f.resolve(ctx, base, newpeg))
+		}
+		read := newpeg
+		if generatorFuncs[f.name] {
+			read = newpeg[:1]
+		}
+		if n, refused := result.(*NilVal); refused && !slices.ContainsFunc(read, Val.Nil) {
+			n.overKind = n.overKind || slices.ContainsFunc(read, func(a Val) bool { return !given(a) })
 		}
 		if f.copyMade && !result.Nil() {
 			result = plainCopy(instanceClone(result, cp(base)), false)

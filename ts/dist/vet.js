@@ -494,6 +494,7 @@ function vet(schemaSrc, dataSrc, opts) {
     // 1. The schema alone. If it does not stand up on its own, the data
     //    is never blamed for it.
     const schemaCtx = aontu.ctx({ collect: true });
+    schemaCtx.judged = true;
     const schemaVal = aontu.unify(schemaSrc, schemaOpts, schemaCtx);
     let held = (0, walk_1.nilWithin)(schemaVal);
     // As generation does (ruling 146), a name no declaration makes is refused

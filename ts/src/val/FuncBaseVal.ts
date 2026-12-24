@@ -11,7 +11,7 @@ import {
 } from '../type'
 
 import { AontuContext } from '../ctx'
-import { holds, rereadCall, rideOn, unite, unplaced, withDepth } from '../unify'
+import { driveArg, holds, readsKind, rereadCall, rideOn, unite, unplaced } from '../unify'
 
 
 import {
@@ -21,7 +21,7 @@ import {
   explainOpen,
 } from '../utility'
 
-import { makeNilErr, AontuError } from '../err'
+import { makeNilErr, overKind, AontuError } from '../err'
 import { sigRefuse } from '../siggate'
 
 import {
@@ -218,7 +218,6 @@ class FuncBaseVal extends FeatureVal {
 
   // Where `seen`, a path's copy shows its hidden members, as a copy anywhere else does.
   driveStagedArgs(ctx: AontuContext, count: number, seen = false): boolean {
-    const TOP = top()
     let alldone = true
 
     const actx: AontuContext = feeding(ctx, this.path)
@@ -231,7 +230,7 @@ class FuncBaseVal extends FeatureVal {
       if (!arg.done) {
         // Charged to the depth budget, as FuncBaseVal's own arg loop is:
         // this recurses without going through `unite`.
-        this.peg[i] = withDepth(ctx, arg, TOP, () => arg.unify(TOP, actx))
+        this.peg[i] = driveArg(actx, arg)
       }
       alldone = alldone && true === this.peg[i].done
     }
@@ -325,7 +324,6 @@ class FuncBaseVal extends FeatureVal {
     const met = !peer.isTop && !peer.isNil && this.id !== peer.id
     let through = met && wrapsBag(this)
 
-    const TOP = top()
     const te = ctx.explain && explainOpen(ctx, ctx.explain, 'Func:' + this.funcname(), this, peer)
 
 
@@ -360,8 +358,9 @@ class FuncBaseVal extends FeatureVal {
 
             let newarg = arg
             if (!arg.done) {
-              const argctx = te ? ctx.clone({ explain: ec(te, 'ARG') }) : ctx
-              newarg = withDepth(ctx, arg, TOP, () => arg.unify(TOP, argctx))
+              const inctx = this.isTypeFunc || this.isHideFunc ? ctx.setAside() : ctx
+              const argctx = te ? inctx.clone({ explain: ec(te, 'ARG') }) : inctx
+              newarg = driveArg(argctx, arg)
               // The argument's riders ride its value, as a meet's do.
               newarg = newarg.isNil ? newarg : rideOn(argctx, newarg, arg, undefined)
             }
@@ -388,8 +387,11 @@ class FuncBaseVal extends FeatureVal {
           // A call over a key that waits for its place waits with it, as any value.
           const keyed = !newpeg.some((a: Val) => a.isNil) &&
             newpeg.some((a: Val) => holds(a, unplaced))
-          const made = gone ?? (keyed ? waiting(ctx) :
+          let made = gone ?? (keyed ? waiting(ctx) :
             sigRefuse(ctx, this, newpeg) ?? this.resolve(ctx, newpeg))
+          if (made.isNil && readsKind(this.chooses ? newpeg.slice(0, 1) : newpeg)) {
+            made = overKind(ctx, made)
+          }
           const resolved = this.copyMade && !made.isNil ?
             plainCopy(made.clone(ctx, { dup: true }), false) : made
 

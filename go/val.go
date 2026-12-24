@@ -400,8 +400,7 @@ type NilVal struct {
 	why     string
 	msg     string
 	fullmsg string
-	// attempt names the operation in messages ("unify", "resolve",
-	// "add", ...), mirroring the attempt argument of TS makeNilErr;
+	// attempt names the operation in messages ("unify", "resolve", "add", ...);
 	// empty means derive from the operand count as TS descErr does.
 	attempt string
 	// details parameterises hint text ({src}, {left}, {sum}, ...) and
@@ -412,6 +411,8 @@ type NilVal struct {
 	// A call the parser refused, kept as written for the hole walk.
 	refusedCall *FuncVal
 	declaredAt  string
+	// overKind: refused over what is still a kind.
+	overKind bool
 }
 
 func newNil(why string) *NilVal {

@@ -34,6 +34,8 @@ class NilVal extends Val {
   details?: Record<string, any>
   // The declaration that wrote this elision, by its scoped key.
   declaredAt?: string
+  // Refused over what is still a kind.
+  overKind?: boolean
 
 
   // A Nil is an error - should not happen - unify failed
@@ -181,10 +183,12 @@ class NilVal extends Val {
 }
 
 
-const TRIAL_NIL = new NilVal({ why: '|:trial-nil' }) /* node:coverage ignore next 7 */
+const TRIAL_NIL = new NilVal({ why: '|:trial-nil' })
+const TRIAL_OVER_KIND = new NilVal({ why: '|:trial-over-kind' }) /* node:coverage ignore next 8 */
 
 
 export {
   NilVal,
   TRIAL_NIL,
+  TRIAL_OVER_KIND,
 }

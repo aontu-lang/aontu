@@ -6,7 +6,6 @@ const type_1 = require("../type");
 const err_1 = require("../err");
 const unify_1 = require("../unify");
 const utility_1 = require("../utility");
-const top_1 = require("./top");
 const ConjunctVal_1 = require("./ConjunctVal");
 const FeatureVal_1 = require("./FeatureVal");
 class OpBaseVal extends FeatureVal_1.FeatureVal {
@@ -40,8 +39,7 @@ class OpBaseVal extends FeatureVal_1.FeatureVal {
         let newpeg = [];
         for (let arg of this.peg) {
             if (!arg.done) {
-                const a = arg;
-                arg = (0, unify_1.withDepth)(ctx, a, (0, top_1.top)(), () => a.unify((0, top_1.top)(), ctx, (0, utility_1.ec)(te, 'ARG')));
+                arg = (0, unify_1.driveArg)(ctx, arg);
             }
             pegdone &&= arg.done;
             newpeg.push(arg);

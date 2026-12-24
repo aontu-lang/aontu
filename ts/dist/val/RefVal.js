@@ -47,7 +47,7 @@ const holder = (v) => true === v.isFunc && (FuncBaseVal_1.WRAPPERS.has(v.funcnam
 // A copy reads again the arguments of a call it makes again (`made`), and of what waits in it but for a staged call.
 // At the top of a path's copy (`false`) a call is the place's own, and reads there.
 function rereadKids(v, made) {
-    const waits = !v.done && true !== v.staged && (false !== made || holder(v));
+    const waits = !v.done && (false !== made || holder(v));
     const args = (true === made || true === v.folds || waits) && Array.isArray(v.peg) &&
         (true === v.isFunc || true === v.isOp || null != v.pending);
     return true === v.isMap || true === v.isList || args || true === v.isConjunct ||

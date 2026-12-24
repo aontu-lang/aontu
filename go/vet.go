@@ -659,7 +659,7 @@ func Vet(schemaSrc, dataSrc string, opts *VetOptions) VetReport {
 			Findings:  []VetFinding{pointed(parseFinding(schemaURL, VetRoleSchema, perr), nil)},
 		}
 	}
-	schemaCtx := (&Ctx{root: schemaParsed, vars: hostVals(options.HostVars),
+	schemaCtx := (&Ctx{root: schemaParsed, judged: true, vars: hostVals(options.HostVars),
 		src: schemaSrc, collect: true}).budgeted(options.Trust)
 	filed := filedPaths(schemaParsed)
 	schemaVal := unifyRoot(schemaParsed, schemaCtx)

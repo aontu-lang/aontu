@@ -1,7 +1,7 @@
 "use strict";
 /* Copyright (c) 2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.KeyedFuncVal = exports.MatchFuncVal = void 0;
+exports.given = exports.KeyedFuncVal = exports.MatchFuncVal = void 0;
 exports.effectiveScrutinee = effectiveScrutinee;
 exports.defaulted = defaulted;
 exports.heldToMatch = heldToMatch;
@@ -40,6 +40,9 @@ function defaulted(v) {
     const s = effectiveScrutinee(v);
     return s !== v || ((true === s?.isMap || true === s?.isList) && Object.values(s.peg).some(defaulted));
 }
+// What the document gives, rather than a kind or a default the data may replace.
+const given = (v) => generates(v) && !defaulted(v);
+exports.given = given;
 function below(scrutinee, pattern) {
     const state = { profile: 'values', findings: [], generalUrl: '', specificUrl: '', pairs: (0, subsume_1.newPairs)() };
     return 'yes' === (0, subsume_1.subsumeNode)(state, [], pattern, scrutinee);
@@ -233,6 +236,6 @@ class KeyedFuncVal extends MatchFuncVal {
         const [, p, t, e] = this.peg;
         return 'keyed(' + p.canon + ',' + t.canon + (true === e.isTop ? '' : ',' + e.canon) + ')';
     }
-} /* node:coverage ignore next 9 */
+} /* node:coverage ignore next 10 */
 exports.KeyedFuncVal = KeyedFuncVal;
 //# sourceMappingURL=MatchFuncVal.js.map

@@ -157,7 +157,6 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
     }
     // Where `seen`, a path's copy shows its hidden members, as a copy anywhere else does.
     driveStagedArgs(ctx, count, seen = false) {
-        const TOP = (0, top_1.top)();
         let alldone = true;
         const actx = feeding(ctx, this.path);
         actx.argsnap = true;
@@ -168,7 +167,7 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
             if (!arg.done) {
                 // Charged to the depth budget, as FuncBaseVal's own arg loop is:
                 // this recurses without going through `unite`.
-                this.peg[i] = (0, unify_1.withDepth)(ctx, arg, TOP, () => arg.unify(TOP, actx));
+                this.peg[i] = (0, unify_1.driveArg)(actx, arg);
             }
             alldone = alldone && true === this.peg[i].done;
         }
@@ -245,7 +244,6 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
         }
         const met = !peer.isTop && !peer.isNil && this.id !== peer.id;
         let through = met && wrapsBag(this);
-        const TOP = (0, top_1.top)();
         const te = ctx.explain && (0, utility_1.explainOpen)(ctx, ctx.explain, 'Func:' + this.funcname(), this, peer);
         let why = '';
         let out = this;
@@ -268,8 +266,9 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
                     for (let arg of this.peg) {
                         let newarg = arg;
                         if (!arg.done) {
-                            const argctx = te ? ctx.clone({ explain: (0, utility_1.ec)(te, 'ARG') }) : ctx;
-                            newarg = (0, unify_1.withDepth)(ctx, arg, TOP, () => arg.unify(TOP, argctx));
+                            const inctx = this.isTypeFunc || this.isHideFunc ? ctx.setAside() : ctx;
+                            const argctx = te ? inctx.clone({ explain: (0, utility_1.ec)(te, 'ARG') }) : inctx;
+                            newarg = (0, unify_1.driveArg)(argctx, arg);
                             // The argument's riders ride its value, as a meet's do.
                             newarg = newarg.isNil ? newarg : (0, unify_1.rideOn)(argctx, newarg, arg, undefined);
                         }
@@ -293,8 +292,11 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
                     // A call over a key that waits for its place waits with it, as any value.
                     const keyed = !newpeg.some((a) => a.isNil) &&
                         newpeg.some((a) => (0, unify_1.holds)(a, unify_1.unplaced));
-                    const made = gone ?? (keyed ? waiting(ctx) :
+                    let made = gone ?? (keyed ? waiting(ctx) :
                         (0, siggate_1.sigRefuse)(ctx, this, newpeg) ?? this.resolve(ctx, newpeg));
+                    if (made.isNil && (0, unify_1.readsKind)(this.chooses ? newpeg.slice(0, 1) : newpeg)) {
+                        made = (0, err_1.overKind)(ctx, made);
+                    }
                     const resolved = this.copyMade && !made.isNil ?
                         (0, SealVal_1.plainCopy)(made.clone(ctx, { dup: true }), false) : made;
                     // The TOP peer is DROPPED as the unit it is.

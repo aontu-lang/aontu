@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process'
 import { Aontu } from '../dist/aontu'
 import { canonHash } from '../dist/hcanon'
 import { computeDiagnostics, LspHandler } from '../dist/lsp'
-import { withDepth } from '../dist/unify'
+import { driveArg } from '../dist/unify'
 import { top } from '../dist/val/top'
 import {
   main as cliMain, replCommand,
@@ -575,7 +575,7 @@ describe('trust-budget', () => {
     // past it is refused before evaluation.
     const ctx: any = new Aontu({ trust: { budget: { depth: 3 } } }).ctx()
     ctx._depth.n = 3
-    Assert.equal(withDepth(ctx, top(), top(), () => top()).why, 'unify_cycle')
+    Assert.equal(driveArg(ctx, top()).why, 'unify_cycle')
   })
 
   // Mirrors TestTrustADocumentThatKeepsRunningPastItsDepthEnds in go/trust_test.go.

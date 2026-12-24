@@ -10,7 +10,7 @@ import { DONE } from './type'
 import { makeNilErr } from './err'
 import { findAt } from './val/RelateFuncVal'
 import { namesNothing } from './val/PrefVal'
-import { heldToMatch } from './val/MatchFuncVal'
+import { given, heldToMatch } from './val/MatchFuncVal'
 import { resultCycle } from './cycle'
 import { cmpCodePoint } from './keyorder'
 import { addressPath, linkAt, parseAddress } from './val/PathVal'
@@ -71,16 +71,17 @@ const refusedCycle = (ctx: AontuContext, a: any, b: any): Val | undefined => {
 }
 
 
-const withDepth = (
-  ctx: AontuContext, a: any, b: any, run: () => any
-): any => {
-  const cycle = refusedCycle(ctx, a, b)
+// An argument is driven alone, in its caller's stead.
+const driveArg = (ctx: AontuContext, arg: any): any => {
+  const errs = ctx.err.length
+  const cycle = refusedCycle(ctx, arg, top())
   if (undefined !== cycle) {
     return cycle
   }
   ctx._depth.n++
   try {
-    return run()
+    const out = arg.unify(top(), ctx)
+    return true === out.isNil ? leftToCopies(ctx, out, arg, top(), errs) : out
   }
   finally {
     ctx._depth.n--
@@ -168,7 +169,7 @@ function drives(v: any): boolean {
 }
 
 
-const plain = (t: any): boolean => null == t || true === t.isTop
+const plain = (t: any): boolean => null == t || (true === t.isTop && undefined === t.reread)
 
 // What a value stands for as written: what a relative path read there, or the value itself.
 const rereadTerms = (t: any): Val[] => plain(t) ? [] : (t.reread ?? [t])
@@ -250,8 +251,42 @@ const metTopThisPass = (ctx: AontuContext, v: any): boolean =>
   v._tca === ctx._armAt && v._tco === ctx._openAt
 
 
+// A call or a check refused over a kind, or over a default the data may replace, may stand where a copy reads.
+const readsKind = (read: Val[]): boolean => !read.some((a: any) => a.isNil) && !read.every(given)
+
+
+// In what only a copy reads, what a kind refused waits as written, and each copy reads its own.
+function leftToCopies(ctx: AontuContext, out: any, a: any, b: any, errs: number): any {
+  const aside = (v: any): boolean => true === v?.mark?.type || true === v?.mark?.hide
+  const reads = (v: any): boolean => holdsReread(v, true) || (!v.done && holdsRef(v))
+  const terms: any[] = [...rereadTerms(a), ...rereadTerms(b)]
+  const lost = terms.some((t) => true === t.lostArm)
+  if (true === ctx._trialMode || ctx.judged || !(ctx.aside || aside(a) || aside(b)) ||
+    true === a?.isNil || true === b?.isNil || !terms.some(reads) ||
+    ![out, ...ctx.err.slice(errs)].every((e: any) => lost || true === e.overKind)) {
+    return out
+  }
+  ctx.err.length = errs
+  const path = a.path
+  const written = terms.map((t: any) => {
+    const c: any = t.clone(ctx, { path, dup: true })
+    // A staged call drives its arguments in place.
+    if (true === t.staged && undefined !== t.written) {
+      c.peg = t.written.map((w: Val) => w.clone(ctx, { dup: true }))
+    }
+    return c
+  })
+  const held: any = 1 === written.length ? written[0] : new ConjunctVal({ peg: written }, ctx)
+  held.path = path
+  held.site = a.site
+  return held
+}
+
+
 const unite = (ctx: AontuContext, a: any, b: any, whence: string) => {
-  const out = meet(ctx, a, b, whence)
+  const errs = ctx.err.length
+  const met = meet(ctx, a, b, whence)
+  const out = true === met?.isNil ? leftToCopies(ctx, met, a, b, errs) : met
   return undefined === a?.reread && undefined === b?.reread ? out : rereadOn(ctx, out, a, b)
 }
 
@@ -322,7 +357,8 @@ const meet = (ctx: AontuContext, a: any, b: any, whence: string) => {
   // NOTE: if this error occurs "unreasonably", attemp to avoid unnecesary unification
   // See for example PrefVal peg.id equality inspection.
   const sawCount = undefined === saw ? 0 : ctx.seen[saw] ?? 0
-  const cycle = refusedCycle(ctx, a, b)
+  // Met with nothing, a done value goes no deeper.
+  const cycle = true === a?.done && (null == b || b.isTop) ? undefined : refusedCycle(ctx, a, b)
   if (undefined !== cycle) {
     out = cycle
   }
@@ -749,8 +785,7 @@ class Unify {
       let applied = ''
       let links: LinkSite[] = []
       for (let round = 0; ; round++) {
-        // Ref-spread snapshot store (see snapshotRefSpread in MapVal):
-        // keyed by ref canon + source site, shared across a round's passes.
+        // Ref-spread snapshot store (snapshotRefSpread in MapVal), shared across a round's passes.
         ; (uctx as any).snapmap = new Map()
         ; (uctx as any).untaken = new Map()
 
@@ -858,13 +893,14 @@ class Unify {
 
     this.res = res
   }
-} /* node:coverage ignore next 17 */
+} /* node:coverage ignore next 18 */
 
 
 export {
   Unify,
   rereadCall,
   rereadTerms,
+  readsKind,
   holds,
   drives,
   unplaced,
@@ -872,7 +908,7 @@ export {
   linksOf,
   rootLinks,
   unite,
-  withDepth,
+  driveArg,
   ride,
   rideOn,
 }

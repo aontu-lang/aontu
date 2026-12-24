@@ -32,15 +32,14 @@ import { sizingResidue } from './BagVal'
 import { NilVal } from './NilVal'
 import { admitsSettled, ownJson } from './admission'
 
-import { top } from './top'
 import { operandOf } from './operand'
 
-import { rereadCall, rideOn, unite, withDepth } from '../unify'
+import { driveArg, readsKind, rereadCall, rideOn, unite } from '../unify'
 
 import { IntegerVal } from './IntegerVal'
 import { StringVal } from './StringVal'
 
-import { makeNilErr } from '../err'
+import { makeNilErr, overKind } from '../err'
 import { namesKind } from '../siggate'
 import { formatOf, grammarWhy } from '../formatgrammar'
 import { encodedWhy, isEncodeName } from '../encode'
@@ -619,6 +618,9 @@ class ConstraintVal extends FeatureVal {
   clash?: boolean
   invalid?: string
   invalidWhy?: string
+  overKind?: boolean
+  // The call as written, where a kind refused it.
+  asked?: string
   nonEmpty?: boolean
   emptyOk?: boolean
   pathKind?: boolean
@@ -884,8 +886,7 @@ class ConstraintVal extends FeatureVal {
       out = this.settle(peer, ctx)
     }
     else if (null != this.invalid) {
-      out = makeNilErr(ctx, this.invalid, this, undefined, 'constrain',
-        null == this.invalidWhy ? undefined : { reason: this.invalidWhy })
+      out = this.refuse(ctx)
     }
     else if (null == peer || (peer as any).isTop) {
       out = this
@@ -921,8 +922,14 @@ class ConstraintVal extends FeatureVal {
   }
 
 
+  private refuse(ctx: AontuContext): Val {
+    const nil = makeNilErr(ctx, this.invalid, this, undefined, 'constrain',
+      null == this.invalidWhy ? undefined : { reason: this.invalidWhy })
+    return this.overKind ? overKind(ctx, nil) : nil
+  }
+
+
   private settle(peer: Val, ctx: AontuContext): Val {
-    const TOP = top()
     const pend = this.pending as { atom: string, args: any[] }
 
     let settled = true
@@ -942,8 +949,7 @@ class ConstraintVal extends FeatureVal {
         const own = 'must' === pend.atom && 0 === i && readsPlace(arg, this.path)
         const held = own && null != peer && !peer.isTop
         const a = held ? arg.clone(ctx, { dup: true }) : arg
-        next = own && !held ? arg : withDepth(ctx, a, TOP, () =>
-          a.unify(TOP, held ? ctx.holdArm(this.path, peer, undefined, true) : ctx))
+        next = own && !held ? arg : driveArg(held ? ctx.holdArm(this.path, peer, undefined, true) : ctx, a)
       }
       settled = settled && true === next?.done && !starWaits(next)
       moved = moved || next?.canon !== arg?.canon
@@ -960,6 +966,11 @@ class ConstraintVal extends FeatureVal {
       built.site.col = this.site.col
       built.site.url = this.site.url
       propagateMarks(this, built)
+      const at = VALUE_ARGS[pend.atom]
+      if (null != built.invalid && readsKind(args.filter((_a, i) => undefined === at || at.includes(i)))) {
+        built.overKind = true
+        built.asked = pend.atom + '(' + pend.args.map(asWritten).join(',') + ')'
+      }
       const choice = byValue(pend.atom, atomArgs(pend.atom, args))
         .some((a: any) => true === a?.isDisjunct || true === a?.isPref)
       const stands = (null == peer || (peer as any).isTop) &&
@@ -1464,8 +1475,7 @@ class ConstraintVal extends FeatureVal {
   // union, kind union — then the eager emptiness rules.
   private meetConstraint(peer: ConstraintVal, ctx: AontuContext): Val {
     if (null != peer.invalid) {
-      return makeNilErr(ctx, peer.invalid, peer, undefined, 'constrain',
-        null == peer.invalidWhy ? undefined : { reason: peer.invalidWhy })
+      return peer.refuse(ctx)
     }
     if (null != this.domain && null != peer.domain && this.domain !== peer.domain) {
       return this.fail(ctx, peer)
@@ -1654,6 +1664,8 @@ class ConstraintVal extends FeatureVal {
     out.cjo = this.cjo
     out.invalid = this.invalid
     out.invalidWhy = this.invalidWhy
+    out.overKind = this.overKind
+    out.asked = this.asked
     out.nonEmpty = this.nonEmpty
     out.emptyOk = this.emptyOk
     out.pathKind = this.pathKind
@@ -1672,7 +1684,7 @@ class ConstraintVal extends FeatureVal {
       return this.pending.atom + '(' + ('nof' === this.pending.atom ?
         [...args.slice(0, 1), ...args.slice(1).sort(cmpCodePoint)] : args).join(',') + ')'
     }
-    return canonState(this)
+    return this.asked ?? canonState(this)
   }
 
 
@@ -1857,7 +1869,7 @@ function trialArg(ctx: AontuContext, arg: any, path: string[]): any {
   const tctx = ctx.clone({ err: [], collect: true })
   tctx._trialMode = false
   ;(tctx as any).checkArg = true
-  const next = withDepth(tctx, at, top(), () => at.unify(top(), tctx))
+  const next = driveArg(tctx, at)
   if (0 === tctx.err.length || !tctx.err.every((e: any) => 'conflict' === codeClass(e.why))) {
     for (const e of tctx.err) {
       ctx.adderr(e)
@@ -1926,6 +1938,10 @@ function starWaits(v: any): boolean {
   }
   return inner !== v && true !== inner?.done
 }
+
+
+const asWritten = (arg: any): string =>
+  (arg.reread ?? [arg]).map((t: any) => canonRiders(t)).join('&')
 
 
 function holdsMove(v: any): boolean {

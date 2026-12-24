@@ -15,6 +15,8 @@ type DisjunctVal struct {
 	base
 	peg         []Val
 	prefsRanked bool
+	// lostArm: an arm was lost to a kind, so a copy may have it.
+	lostArm bool
 }
 
 func newDisjunct(members []Val) *DisjunctVal {
@@ -46,9 +48,15 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 	// per unite).
 	slot := ctx.slot
 
+	// Reading an arm can change it in place.
+	var written *DisjunctVal
+	if nil == d.rereads() && slices.ContainsFunc(d.peg, readsPlaceBy) {
+		written = clonePath(d, cp(d.path)).(*DisjunctVal)
+	}
+
 	// An arm that isn't read yet is read, the peer held, before the disjunction meets the peer:
 	// a default that reaches the arm stands as the arm it is whenever it settles (ruling 89).
-	if !isTop(peer) && slices.ContainsFunc(d.peg, pends) && !d.readArms(peer, ctx) {
+	if !isTop(peer) && slices.ContainsFunc(d.peg, pends) && !d.readArms(peer, ctx, written) {
 		cj := newConjunct([]Val{d, peer})
 		cj.path = cp(d.path)
 		cj.site.sp, cj.site.spu, cj.site.url = d.site.sp, d.site.spu, d.site.url
@@ -102,6 +110,7 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 		return out
 	}
+	lost := d.lostArm
 	oval := make([]Val, len(d.peg))
 	for i, m := range d.peg {
 		// Try the member against peer in isolation: a failed trial
@@ -117,13 +126,15 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		ctx.slot = slot
 		r := ctx.holdArm(d.path, prefInnerPeg(m), member, false, func() Val { return unite(ctx, m, ownTerm(member)) })
 		// An arm's path into its own place that names nothing fails the arm, once all has settled.
-		failed := len(ctx.err) > 0 || r.Nil() || holdsUnmetNil(r) ||
-			(ctx.settledAt(d.path) && nil != strayIn(r, d.path))
+		errs := ctx.err
+		failed := len(errs) > 0 || r.Nil() || holdsUnmetNil(r) ||
+			(ctx.settledAt(d.path) && !ctx.aside && nil != strayIn(r, d.path))
 		ctx.err = saved
 		ctx.trial = savedTrial
 		ctx.untaken = savedUntaken
 		if failed {
 			oval[i] = nil
+			lost = d.lose(written, errs) || lost
 		} else {
 			if m.isParentType() {
 				r = parentMarked(r, true)
@@ -148,11 +159,14 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		// in generate.go).
 		inner := prefInnerPeg(d.peg[gI].(*PrefVal))
 		ctx.slot = slot
-		met := ctx.holdArm(d.path, inner, member, false, func() Val {
-			return trialUnify(ctx, instanceClone(inner, cp(d.path)), instanceClone(peer, cp(d.path)))
+		var errs []*NilVal
+		met := ctx.holdArm(d.path, inner, member, false, func() (out Val) {
+			errs = inTrial(ctx, func() { out = unite(ctx, instanceClone(inner, cp(d.path)), instanceClone(peer, cp(d.path))) })
+			return out
 		})
-		if nil == met {
+		if 0 < len(errs) || met.Nil() {
 			oval[gI] = nil
+			lost = d.lose(written, errs) || lost
 		} else if unread(met) {
 			// The arm's own value isn't read yet, so its gate can't answer and the meet is tried again.
 			cj := newConjunct([]Val{d, peer})
@@ -184,7 +198,9 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		return res[0]
 	case 0:
 		ctx.slot = slot
-		return makeNilErr(ctx, "empty", d, peer)
+		out := makeNilErr(ctx, "empty", d, peer)
+		out.overKind = lost
+		return out
 	}
 	out := newDisjunct(res)
 	if annotated {
@@ -244,8 +260,23 @@ func (d *DisjunctVal) admitsToward(ctx *Ctx) bool {
 	return false
 }
 
+// An arm that reads its place by a path, which another place may answer otherwise.
+func readsPlaceBy(v Val) bool {
+	return holdsReread(v, rereadWaits) || (DONE != v.Dc() && holdsRelative(v))
+}
+
+// lose: a copy makes again, where it lands, an arm lost to the kind a path read here (ruling 26).
+func (d *DisjunctVal) lose(written *DisjunctVal, errs []*NilVal) bool {
+	over := slices.ContainsFunc(errs, func(e *NilVal) bool { return e.overKind })
+	if over && nil != written {
+		written.lostArm = true
+		d.setRereads([]Val{written})
+	}
+	return over
+}
+
 // readArms reads each arm that isn't read yet; false where one still waits.
-func (d *DisjunctVal) readArms(peer Val, ctx *Ctx) bool {
+func (d *DisjunctVal) readArms(peer Val, ctx *Ctx, written *DisjunctVal) bool {
 	slot := ctx.slot
 	arms := make([]Val, 0, len(d.peg))
 	for _, m := range d.peg {
@@ -259,9 +290,10 @@ func (d *DisjunctVal) readArms(peer Val, ctx *Ctx) bool {
 		ctx.untaken = nil
 		ctx.slot = slot
 		r := ctx.holdArm(d.path, prefInnerPeg(m), peer, false, func() Val { return unite(ctx, m, top()) })
-		failed := len(ctx.err) > 0 || r.Nil()
+		errs := ctx.err
 		ctx.err, ctx.trial, ctx.untaken = saved, savedTrial, savedUntaken
-		if failed {
+		if 0 < len(errs) || r.Nil() {
+			d.lostArm = d.lose(written, errs) || d.lostArm
 			continue
 		}
 		arms = append(arms, flatArms(r)...)

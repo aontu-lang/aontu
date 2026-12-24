@@ -512,6 +512,9 @@ type ConstraintVal struct {
 	// the pattern is refused. Injected into the hint as {reason}; the TS
 	// twin carries the same string.
 	invalidWhy string
+	overKind   bool
+	// asked: the call as written, where a kind refused it.
+	asked string
 	// sites is the call each part of a residual met from several was
 	// written as, so a refusal is sited at the atom that
 	// refused: bounds, excluded values and divisors by pointer, every
@@ -900,7 +903,7 @@ func (c *ConstraintVal) Unify(peer Val, ctx *Ctx) Val {
 		return c.settle(peer, ctx)
 	}
 	if "" != c.invalid {
-		return makeNilErrFull(ctx, c.invalid, c, nil, "constrain", c.reasonDetails())
+		return c.refuse(ctx)
 	}
 	if nil == peer || isTop(peer) {
 		return c
@@ -966,6 +969,28 @@ func holdsChoice(args []Val) bool {
 	return false
 }
 
+func askedText(args []Val) string {
+	out := make([]string, len(args))
+	for i, a := range args {
+		terms := a.rereads()
+		if nil == terms {
+			terms = []Val{a}
+		}
+		texts := make([]string, len(terms))
+		for j, t := range terms {
+			texts[j] = CanonRiders(t)
+		}
+		out[i] = strings.Join(texts, "&")
+	}
+	return strings.Join(out, ",")
+}
+
+func (c *ConstraintVal) refuse(ctx *Ctx) Val {
+	out := makeNilErrFull(ctx, c.invalid, c, nil, "constrain", c.reasonDetails())
+	out.overKind = c.overKind
+	return out
+}
+
 func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	settled, moved := true, false
 	args := make([]Val, 0, len(c.pending.args))
@@ -983,9 +1008,9 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 			case own && (nil == peer || isTop(peer)):
 			case own:
 				a := cloneAt(arg, arg.vpath(), true)
-				next = ctx.holdArm(c.path, peer, nil, true, func() Val { return a.Unify(top(), ctx) })
+				next = ctx.holdArm(c.path, peer, nil, true, func() Val { return driveArg(ctx, a) })
 			default:
-				next = arg.Unify(top(), ctx)
+				next = driveArg(ctx, arg)
 			}
 		}
 		settled = settled && DONE == next.Dc() && !starWaits(next)
@@ -1001,6 +1026,13 @@ func (c *ConstraintVal) settle(peer Val, ctx *Ctx) Val {
 	built.mhide = c.mhide
 
 	if settled {
+		at, some := valueArgs[c.pending.atom]
+		for i, a := range args {
+			built.overKind = built.overKind || ("" != built.invalid && (!some || slices.Contains(at, i)) && !given(a))
+		}
+		if built.overKind {
+			built.asked = c.pending.atom + "(" + askedText(c.pending.args) + ")"
+		}
 		// A bound's residual stands against the top, but a choice in the
 		// arguments it reads is no argument; any other peer meets it. So
 		// does another atom's whose arguments hold only written nils, which
@@ -1055,6 +1087,7 @@ func (c *ConstraintVal) checkMustsFinal(peer Val, ctx *Ctx, final bool) Val {
 			ctx.trialsOf()
 			t := *ctx
 			t.err = nil
+			t.aside = false
 			trial = &t
 		}
 		trial.collect = true
@@ -1188,6 +1221,7 @@ func (c *ConstraintVal) refusalOf(peer *ScalarVal, ctx *Ctx) *NilVal {
 		ctx.trialsOf()
 		t := *ctx
 		t.err = nil
+		t.aside = false
 		cctx = &t
 	}
 	cctx.collect = true
@@ -1548,7 +1582,7 @@ func (c *ConstraintVal) meetKind(peer *ScalarKindVal, ctx *Ctx) Val {
 // then the eager emptiness rules.
 func (c *ConstraintVal) meetConstraint(peer *ConstraintVal, ctx *Ctx) Val {
 	if "" != peer.invalid {
-		return makeNilErrFull(ctx, peer.invalid, peer, nil, "constrain", peer.reasonDetails())
+		return peer.refuse(ctx)
 	}
 	if "" != c.domain && "" != peer.domain && c.domain != peer.domain {
 		return c.fail(ctx, peer)
@@ -1778,7 +1812,7 @@ func (c *ConstraintVal) cloneState() *ConstraintVal {
 		clash:   c.clash,
 		invalid: c.invalid,
 	}
-	out.invalidWhy = c.invalidWhy
+	out.invalidWhy, out.overKind, out.asked = c.invalidWhy, c.overKind, c.asked
 	out.contains = append([]constraintContains{}, c.contains...)
 	out.rests = append([]constraintRest{}, c.rests...)
 	out.nonEmpty = c.nonEmpty
@@ -1840,6 +1874,9 @@ func (c *ConstraintVal) Canon() string {
 			sort.Strings(as[1:])
 		}
 		return c.pending.atom + "(" + strings.Join(as, ",") + ")"
+	}
+	if "" != c.asked {
+		return c.asked
 	}
 	parts := []string{}
 	if KindTop != c.kind {
@@ -2207,7 +2244,7 @@ func trialArg(ctx *Ctx, arg Val) Val {
 	}
 	tctx := trialCtx(ctx)
 	tctx.untaken, tctx.checkArg = ctx.untaken, true
-	next := arg.Unify(top(), tctx)
+	next := driveArg(tctx, arg)
 	conflicts := 0 < len(tctx.err)
 	for _, e := range tctx.err {
 		conflicts = conflicts && "conflict" == codeClass(e.why)

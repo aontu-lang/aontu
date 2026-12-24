@@ -544,7 +544,7 @@ func rereadArgs(v Val, mode rereadMode) []Val {
 	waits := DONE != v.Dc() && (rereadTop != mode || holder(v))
 	switch n := v.(type) {
 	case *FuncVal:
-		if made || foldFuncs[n.name] || (waits && !stagedFuncs[n.name]) {
+		if made || foldFuncs[n.name] || waits {
 			return n.peg
 		}
 	case *PlusOpVal:

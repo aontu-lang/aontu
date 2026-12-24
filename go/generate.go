@@ -170,19 +170,19 @@ func trialWhole(ctx *Ctx, a, b Val) Val {
 func trialWith(ctx *Ctx, a, b Val, whole bool) Val {
 	var out Val
 	errs := inTrial(ctx, func() { out = unite(ctx, a, b) })
-	if (!whole && 0 < errs) || (nil != out && out.Nil()) {
+	if (!whole && 0 < len(errs)) || (nil != out && out.Nil()) {
 		return nil
 	}
 	return out
 }
 
-// inTrial answers how many errors a trial makes: those, and the paths it leaves untaken, are its own.
-func inTrial(ctx *Ctx, trial func()) int {
+// inTrial answers the errors a trial makes: those, and the paths it leaves untaken, are its own.
+func inTrial(ctx *Ctx, trial func()) []*NilVal {
 	saved, savedTrial, savedUntaken := ctx.err, ctx.trial, ctx.untaken
 	ctx.err, ctx.trial, ctx.untaken = []*NilVal{}, true, nil
 	defer func() { ctx.err, ctx.trial, ctx.untaken = saved, savedTrial, savedUntaken }()
 	trial()
-	return len(ctx.err)
+	return ctx.err
 }
 
 // Did the meet ADD a key or narrow a leaf, or only constrain? MEMBERS,
@@ -734,6 +734,9 @@ func generates(v Val) bool {
 	}
 	return v.Nil() || isAbsent(v)
 }
+
+// given: what the document gives, rather than a kind or a default the data may replace.
+func given(v Val) bool { return generates(v) && !defaulted(v) }
 
 // defaulted: a default the data could still replace, so the scrutinee is read again until the document settles.
 func defaulted(v Val) bool {

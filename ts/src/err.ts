@@ -10,7 +10,7 @@ import { Val, ErrContext } from './type'
 
 import { AontuContext } from './ctx'
 
-import { NilVal, TRIAL_NIL } from './val/NilVal'
+import { NilVal, TRIAL_NIL, TRIAL_OVER_KIND } from './val/NilVal'
 
 import { hints } from './hints'
 import { AONTU_SOURCES } from './aontumodel'
@@ -60,6 +60,18 @@ function makeNilErr(
   }
   const nilval = NilVal.make(ctx, why, av, bv, attempt, details)
   return nilval
+}
+
+
+// A call or a check refused over what is still a kind, which a copy may read as a value.
+function overKind(ctx: AontuContext, nil: any): Val {
+  if (true === ctx._trialMode) {
+    ctx.err.push(TRIAL_OVER_KIND)
+  }
+  else {
+    nil.overKind = true
+  }
+  return nil
 }
 
 
@@ -279,12 +291,13 @@ class AontuError extends Error {
   }
 
   errs: () => NilVal[]
-} /* node:coverage ignore next 11 */
+} /* node:coverage ignore next 12 */
 
 
 export {
   getHint,
   makeNilErr,
+  overKind,
   descErr,
   AontuError,
   setColor,

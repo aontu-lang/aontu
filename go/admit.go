@@ -142,6 +142,7 @@ func trialCtx(ctx *Ctx) *Ctx {
 		t := *ctx
 		t.err = nil
 		t.untaken = nil
+		t.aside = false
 		trial = &t
 	}
 	trial.collect = true

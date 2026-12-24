@@ -694,7 +694,7 @@ func (m *MapVal) Unify(peer Val, ctx *Ctx) Val {
 			cv = child
 			if DONE != child.Dc() && !ctx.tableNames[k] {
 				ctx.slot = kslot
-				cv = unite(ctx, child, top())
+				cv = ctx.setAside(func() Val { return unite(ctx, child, top()) })
 			}
 			// AN ELIDED VALUE IN A DECLARATION is refused there, used or not.
 			for _, e := range elisionsIn(cv, k) {

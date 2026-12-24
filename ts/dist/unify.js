@@ -1,7 +1,7 @@
 "use strict";
 /* Copyright (c) 2021-2023 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.withDepth = exports.unite = exports.unplaced = exports.rereadTerms = exports.Unify = void 0;
+exports.driveArg = exports.unite = exports.unplaced = exports.readsKind = exports.rereadTerms = exports.Unify = void 0;
 exports.rereadCall = rereadCall;
 exports.holds = holds;
 exports.drives = drives;
@@ -56,20 +56,23 @@ const refusedCycle = (ctx, a, b) => {
     }
     return undefined;
 };
-const withDepth = (ctx, a, b, run) => {
-    const cycle = refusedCycle(ctx, a, b);
+// An argument is driven alone, in its caller's stead.
+const driveArg = (ctx, arg) => {
+    const errs = ctx.err.length;
+    const cycle = refusedCycle(ctx, arg, (0, top_1.top)());
     if (undefined !== cycle) {
         return cycle;
     }
     ctx._depth.n++;
     try {
-        return run();
+        const out = arg.unify((0, top_1.top)(), ctx);
+        return true === out.isNil ? leftToCopies(ctx, out, arg, (0, top_1.top)(), errs) : out;
     }
     finally {
         ctx._depth.n--;
     }
 };
-exports.withDepth = withDepth;
+exports.driveArg = driveArg;
 // Vals should only have to unify downwards (in .unify) over Vals they understand.
 // and for complex Vals, TOP, which means self unify if not yet done
 // The meet's riders are the union of its operands'.
@@ -141,7 +144,7 @@ function drives(v) {
         // concrete structure it expands against.
         || v.isRecurse;
 }
-const plain = (t) => null == t || true === t.isTop;
+const plain = (t) => null == t || (true === t.isTop && undefined === t.reread);
 // What a value stands for as written: what a relative path read there, or the value itself.
 const rereadTerms = (t) => plain(t) ? [] : (t.reread ?? [t]);
 exports.rereadTerms = rereadTerms;
@@ -208,8 +211,39 @@ function rereadOn(ctx, out, a, b) {
 // A path in it may read otherwise under another held arm, or once its place has met every term.
 const metTopThisPass = (ctx, v) => undefined !== ctx.cc && v._tcc === ctx.cc && v._tpi === ctx.pathidx &&
     v._tca === ctx._armAt && v._tco === ctx._openAt;
+// A call or a check refused over a kind, or over a default the data may replace, may stand where a copy reads.
+const readsKind = (read) => !read.some((a) => a.isNil) && !read.every(MatchFuncVal_1.given);
+exports.readsKind = readsKind;
+// In what only a copy reads, what a kind refused waits as written, and each copy reads its own.
+function leftToCopies(ctx, out, a, b, errs) {
+    const aside = (v) => true === v?.mark?.type || true === v?.mark?.hide;
+    const reads = (v) => (0, RefVal_1.holdsReread)(v, true) || (!v.done && (0, ConjunctVal_1.holdsRef)(v));
+    const terms = [...rereadTerms(a), ...rereadTerms(b)];
+    const lost = terms.some((t) => true === t.lostArm);
+    if (true === ctx._trialMode || ctx.judged || !(ctx.aside || aside(a) || aside(b)) ||
+        true === a?.isNil || true === b?.isNil || !terms.some(reads) ||
+        ![out, ...ctx.err.slice(errs)].every((e) => lost || true === e.overKind)) {
+        return out;
+    }
+    ctx.err.length = errs;
+    const path = a.path;
+    const written = terms.map((t) => {
+        const c = t.clone(ctx, { path, dup: true });
+        // A staged call drives its arguments in place.
+        if (true === t.staged && undefined !== t.written) {
+            c.peg = t.written.map((w) => w.clone(ctx, { dup: true }));
+        }
+        return c;
+    });
+    const held = 1 === written.length ? written[0] : new ConjunctVal_1.ConjunctVal({ peg: written }, ctx);
+    held.path = path;
+    held.site = a.site;
+    return held;
+}
 const unite = (ctx, a, b, whence) => {
-    const out = meet(ctx, a, b, whence);
+    const errs = ctx.err.length;
+    const met = meet(ctx, a, b, whence);
+    const out = true === met?.isNil ? leftToCopies(ctx, met, a, b, errs) : met;
     return undefined === a?.reread && undefined === b?.reread ? out : rereadOn(ctx, out, a, b);
 };
 exports.unite = unite;
@@ -274,7 +308,8 @@ const meet = (ctx, a, b, whence) => {
     // NOTE: if this error occurs "unreasonably", attemp to avoid unnecesary unification
     // See for example PrefVal peg.id equality inspection.
     const sawCount = undefined === saw ? 0 : ctx.seen[saw] ?? 0;
-    const cycle = refusedCycle(ctx, a, b);
+    // Met with nothing, a done value goes no deeper.
+    const cycle = true === a?.done && (null == b || b.isTop) ? undefined : refusedCycle(ctx, a, b);
     if (undefined !== cycle) {
         out = cycle;
     }
@@ -643,8 +678,7 @@ class Unify {
             let applied = '';
             let links = [];
             for (let round = 0;; round++) {
-                // Ref-spread snapshot store (see snapshotRefSpread in MapVal):
-                // keyed by ref canon + source site, shared across a round's passes.
+                // Ref-spread snapshot store (snapshotRefSpread in MapVal), shared across a round's passes.
                 ;
                 uctx.snapmap = new Map();
                 uctx.untaken = new Map();
@@ -737,6 +771,6 @@ class Unify {
         }
         this.res = res;
     }
-} /* node:coverage ignore next 17 */
+} /* node:coverage ignore next 18 */
 exports.Unify = Unify;
 //# sourceMappingURL=unify.js.map

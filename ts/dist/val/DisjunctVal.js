@@ -14,10 +14,13 @@ const top_1 = require("./top");
 const NilVal_1 = require("../val/NilVal");
 const PrefVal_1 = require("../val/PrefVal");
 const FuncBaseVal_1 = require("../val/FuncBaseVal");
+const RefVal_1 = require("../val/RefVal");
 const admission_1 = require("../val/admission");
 const JunctionVal_1 = require("../val/JunctionVal");
 const ConjunctVal_1 = require("../val/ConjunctVal");
 const PathVal_1 = require("../val/PathVal");
+// An arm that reads its place by a path, which another place may answer otherwise.
+const reads = (v) => (0, RefVal_1.holdsReread)(v) || (!v.done && (0, ConjunctVal_1.holdsRef)(v, true));
 class DisjunctVal extends JunctionVal_1.JunctionVal {
     constructor(spec, ctx, _sites) {
         super(spec, ctx);
@@ -25,6 +28,8 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
         this.isGenable = true;
         this.cjo = 35000;
         this.prefsRanked = false;
+        // An arm was lost to a kind, so a copy may have it.
+        this.lostArm = false;
     }
     // NOTE: mutation!
     append(peer) {
@@ -35,9 +40,12 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
     unify(peer, ctx) {
         peer = peer ?? (0, top_1.top)();
         const te = ctx.explain && (0, utility_1.explainOpen)(ctx, ctx.explain, 'Disjunct', this, peer);
+        // Reading an arm can change it in place.
+        const written = undefined === this.reread && this.peg.some(reads) ?
+            this.clone(ctx, { path: this.path }) : undefined;
         // An arm that isn't read yet is read, the peer held, before the disjunction meets the peer:
         // a default that reaches the arm stands as the arm it is whenever it settles (ruling 89).
-        if (!peer.isTop && this.peg.some(ConjunctVal_1.pends) && !this.readArms(peer, ctx)) {
+        if (!peer.isTop && this.peg.some(ConjunctVal_1.pends) && !this.readArms(peer, ctx, written)) {
             const held = this.place(new ConjunctVal_1.ConjunctVal({ peg: [this, peer] }, ctx));
             (0, utility_1.explainClose)(te, held);
             return held;
@@ -97,6 +105,7 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
         ctx.untaken = undefined;
         let gate = undefined;
         let waits = false;
+        let lost = this.lostArm;
         try {
             for (let vI = 0; vI < this.peg.length; vI++) {
                 const v = this.peg[vI];
@@ -106,8 +115,9 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
                     .holdArm(this.path, (0, PrefVal_1.prefInnerPeg)(v), member), v, (0, FuncBaseVal_1.ownTerm)(ctx, member), 'dj-peer');
                 // An arm's path into its own place that names nothing fails the arm, once all has settled.
                 if (0 < trialErr.length || holdsUnmetNil(oval[vI]) ||
-                    (ctx.settledAt(this.path) && undefined !== (0, PrefVal_1.strayIn)(oval[vI], this.path))) {
+                    (ctx.settledAt(this.path) && !ctx.aside && undefined !== (0, PrefVal_1.strayIn)(oval[vI], this.path))) {
                     oval[vI] = NilVal_1.TRIAL_NIL;
+                    lost = this.lose(written, trialErr) || lost;
                 }
                 else if (v instanceof PrefVal_1.PrefVal && !peer.isTop) {
                     // A candidate for the admission gate below: a non-pref,
@@ -133,6 +143,7 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
                     const met = (0, unify_1.unite)(ctx.holdArm(this.path, inner, member), inner.clone(ctx, { dup: true }), peer.clone(ctx, { dup: true }), 'dj-admit');
                     if (0 < admitErr.length || met.isNil) {
                         oval[gI] = NilVal_1.TRIAL_NIL;
+                        lost = this.lose(written, admitErr) || lost;
                     }
                     else if (unread(met)) {
                         waits = true;
@@ -184,7 +195,8 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
             out = oval[0] instanceof PrefVal_1.PrefVal ? oval[0].armAlone(ctx) : parentMarked(ctx, oval[0], false);
         }
         else if (0 == oval.length) {
-            return (0, err_1.makeNilErr)(ctx, 'empty', this, peer);
+            const nil = (0, err_1.makeNilErr)(ctx, 'empty', this, peer);
+            return lost ? (0, err_1.overKind)(ctx, nil) : nil;
         }
         else {
             out = new DisjunctVal({ peg: oval }, ctx);
@@ -197,8 +209,17 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
         (0, utility_1.explainClose)(te, out);
         return out;
     }
+    // A copy makes again, where it lands, an arm lost to the kind a path read here (ruling 26).
+    lose(written, errs) {
+        const over = errs.some((e) => NilVal_1.TRIAL_OVER_KIND === e || true === e.overKind);
+        if (over && undefined !== written) {
+            written.lostArm = true;
+            this.reread = [written];
+        }
+        return over;
+    }
     // Reads each arm that isn't read yet; false where one still waits.
-    readArms(peer, ctx) {
+    readArms(peer, ctx, written) {
         const arms = [];
         for (const v of this.peg) {
             if (!(0, ConjunctVal_1.pends)(v)) {
@@ -212,6 +233,9 @@ class DisjunctVal extends JunctionVal_1.JunctionVal {
             const read = (0, unify_1.unite)(rctx, v, (0, top_1.top)(), 'dj-read');
             if (0 === rctx.err.length && !read.isNil) {
                 arms.push(...flatArms(read));
+            }
+            else {
+                this.lostArm = this.lose(written, rctx.err) || this.lostArm;
             }
         }
         this.peg = arms;
@@ -352,7 +376,6 @@ function unread(v, which) {
 function dedupArms(ctx, oval, ranked) {
     // Dedup: duplicate Vals in the disjunct are replaced with the
     // trial sentinel, which is filtered out a few lines below.
-    // (No need for a fresh NilVal — any isNil value gets filtered.)
     for (let vI = 0; vI < oval.length; vI++) {
         for (let kI = vI + 1; kI < oval.length; kI++) {
             const a = oval[vI];

@@ -18,7 +18,11 @@ func unite(ctx *Ctx, a, b Val) Val {
 		}
 	}
 
+	errs := len(ctx.err)
 	out := uniteRaw(ctx, a, b)
+	if nil != out && out.Nil() {
+		out = leftToCopies(ctx, out, a, b, errs)
+	}
 
 	if nil != ctx.prov {
 		ctx.prov.record(provPath, a, b, out)
@@ -46,9 +50,43 @@ func unite(ctx *Ctx, a, b Val) Val {
 	return out
 }
 
+// leftToCopies: in what only a copy reads, what a kind refused waits as written, and each copy reads its own.
+func leftToCopies(ctx *Ctx, out, a, b Val, errs int) Val {
+	aside := func(v Val) bool { return nil != v && (v.markedType() || v.markedHide()) }
+	reads := func(v Val) bool { return holdsReread(v, rereadMade) || (DONE != v.Dc() && holdsRef(v)) }
+	terms := append(append([]Val{}, rereadTerms(a)...), rereadTerms(b)...)
+	lost := slices.ContainsFunc(terms, func(t Val) bool { d, isChoice := t.(*DisjunctVal); return isChoice && d.lostArm })
+	stands := func(e *NilVal) bool { return !lost && !e.overKind }
+	if ctx.trial || ctx.judged || !(ctx.aside || aside(a) || aside(b)) || nil == a || a.Nil() || (nil != b && b.Nil()) ||
+		!slices.ContainsFunc(terms, reads) ||
+		slices.ContainsFunc(append([]*NilVal{out.(*NilVal)}, ctx.err[errs:]...), stands) {
+		return out
+	}
+	ctx.err = ctx.err[:errs]
+	for i, t := range terms {
+		f, isCall := t.(*FuncVal)
+		// A staged call drives its arguments in place.
+		if isCall && nil != f.writtenArgs {
+			w := *f
+			w.peg, w.writtenArgs = f.writtenArgs, nil
+			t = &w
+		}
+		terms[i] = cloneAt(t, a.vpath(), true)
+	}
+	if 1 == len(terms) {
+		return terms[0]
+	}
+	held := newConjunct(terms)
+	held.path = cp(a.vpath())
+	held.site.sp, held.site.spu, held.site.url = a.pos(), a.posu(), a.srcurl()
+	return held
+}
+
+func isPlain(t Val) bool { return nil == t || (isTop(t) && nil == t.rereads()) }
+
 // What a value stands for as written: what a relative path read there, or the value itself.
 func rereadTerms(t Val) []Val {
-	if nil == t || isTop(t) {
+	if isPlain(t) {
 		return nil
 	}
 	if terms := t.rereads(); nil != terms {
@@ -192,7 +230,7 @@ func rereadCall(out Val, args []Val, peer Val, again func() Val, name string) Va
 // The mark goes on a value of this place's own, a meet's residue or a copy, and on none that holds a conflict.
 func rereadOn(out, a, b Val) Val {
 	terms := append(append([]Val{}, rereadTerms(a)...), rereadTerms(b)...)
-	alone := nil == a || isTop(a) || nil == b || isTop(b)
+	alone := isPlain(a) || isPlain(b)
 	if nil == out || (alone && (out == a || out == b || nil != out.rereads())) || holds(out, Val.Nil) {
 		return out
 	}
@@ -200,6 +238,47 @@ func rereadOn(out, a, b Val) Val {
 		out = clonePath(out, cp(out.vpath()))
 	}
 	out.setRereads(terms)
+	return out
+}
+
+// refusedCycle: the refusal of a level past the depth budget.
+func refusedCycle(ctx *Ctx, a, b Val) Val {
+	maxDepth := ctx.budgetDepth
+	if 0 == maxDepth {
+		maxDepth = maxUniteDepth
+	}
+	if ctx.depth > maxDepth {
+		t := ctx.trialsOf()
+		t.spent++
+		t.cycles++
+		t.cycle = makeNilErr(ctx, "unify_cycle", a, b)
+		return t.cycle
+	}
+	if t := ctx.trials; nil != t && nil != t.cycle {
+		spent := refusalLimit <= t.spent
+		if (spent || cycleFloor < ctx.depth) && slices.Contains(ctx.err, t.cycle) {
+			return t.cycle
+		}
+		if spent {
+			t.cycle = makeNilErr(ctx, "unify_cycle", a, b)
+			return t.cycle
+		}
+	}
+	return nil
+}
+
+// driveArg: an argument alone, in its caller's stead.
+func driveArg(ctx *Ctx, a Val) Val {
+	errs := len(ctx.err)
+	ctx.depth++
+	defer func() { ctx.depth-- }()
+	if cycle := refusedCycle(ctx, a, top()); nil != cycle {
+		return cycle
+	}
+	out := a.Unify(top(), ctx)
+	if out.Nil() {
+		return leftToCopies(ctx, out, a, top(), errs)
+	}
 	return out
 }
 
@@ -219,28 +298,10 @@ func uniteRaw(ctx *Ctx, a, b Val) Val {
 		return a
 	}
 
-	maxDepth := ctx.budgetDepth
-	if 0 == maxDepth {
-		maxDepth = maxUniteDepth
-	}
 	ctx.depth++
 	defer func() { ctx.depth-- }()
-	if ctx.depth > maxDepth {
-		t := ctx.trialsOf()
-		t.spent++
-		t.cycles++
-		t.cycle = makeNilErr(ctx, "unify_cycle", a, b)
-		return t.cycle
-	}
-	if t := ctx.trials; nil != t && nil != t.cycle {
-		spent := refusalLimit <= t.spent
-		if (spent || cycleFloor < ctx.depth) && slices.Contains(ctx.err, t.cycle) {
-			return t.cycle
-		}
-		if spent {
-			t.cycle = makeNilErr(ctx, "unify_cycle", a, b)
-			return t.cycle
-		}
+	if cycle := refusedCycle(ctx, a, b); nil != cycle {
+		return cycle
 	}
 
 	// Scope the caller's slot hint to the single dispatched Unify call,

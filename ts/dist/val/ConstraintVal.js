@@ -21,7 +21,6 @@ const PrefVal_1 = require("./PrefVal");
 const BagVal_1 = require("./BagVal");
 const NilVal_1 = require("./NilVal");
 const admission_1 = require("./admission");
-const top_1 = require("./top");
 const operand_1 = require("./operand");
 const unify_1 = require("../unify");
 const IntegerVal_1 = require("./IntegerVal");
@@ -654,7 +653,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             out = this.settle(peer, ctx);
         }
         else if (null != this.invalid) {
-            out = (0, err_1.makeNilErr)(ctx, this.invalid, this, undefined, 'constrain', null == this.invalidWhy ? undefined : { reason: this.invalidWhy });
+            out = this.refuse(ctx);
         }
         else if (null == peer || peer.isTop) {
             out = this;
@@ -686,8 +685,11 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         ctx.explain && (0, utility_1.explainClose)(te, out);
         return out;
     }
+    refuse(ctx) {
+        const nil = (0, err_1.makeNilErr)(ctx, this.invalid, this, undefined, 'constrain', null == this.invalidWhy ? undefined : { reason: this.invalidWhy });
+        return this.overKind ? (0, err_1.overKind)(ctx, nil) : nil;
+    }
     settle(peer, ctx) {
-        const TOP = (0, top_1.top)();
         const pend = this.pending;
         let settled = true;
         let moved = false;
@@ -706,7 +708,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
                 const own = 'must' === pend.atom && 0 === i && readsPlace(arg, this.path);
                 const held = own && null != peer && !peer.isTop;
                 const a = held ? arg.clone(ctx, { dup: true }) : arg;
-                next = own && !held ? arg : (0, unify_1.withDepth)(ctx, a, TOP, () => a.unify(TOP, held ? ctx.holdArm(this.path, peer, undefined, true) : ctx));
+                next = own && !held ? arg : (0, unify_1.driveArg)(held ? ctx.holdArm(this.path, peer, undefined, true) : ctx, a);
             }
             settled = settled && true === next?.done && !starWaits(next);
             moved = moved || next?.canon !== arg?.canon;
@@ -722,6 +724,11 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             built.site.col = this.site.col;
             built.site.url = this.site.url;
             (0, utility_1.propagateMarks)(this, built);
+            const at = VALUE_ARGS[pend.atom];
+            if (null != built.invalid && (0, unify_1.readsKind)(args.filter((_a, i) => undefined === at || at.includes(i)))) {
+                built.overKind = true;
+                built.asked = pend.atom + '(' + pend.args.map(asWritten).join(',') + ')';
+            }
             const choice = byValue(pend.atom, atomArgs(pend.atom, args))
                 .some((a) => true === a?.isDisjunct || true === a?.isPref);
             const stands = (null == peer || peer.isTop) &&
@@ -1172,7 +1179,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
     // union, kind union — then the eager emptiness rules.
     meetConstraint(peer, ctx) {
         if (null != peer.invalid) {
-            return (0, err_1.makeNilErr)(ctx, peer.invalid, peer, undefined, 'constrain', null == peer.invalidWhy ? undefined : { reason: peer.invalidWhy });
+            return peer.refuse(ctx);
         }
         if (null != this.domain && null != peer.domain && this.domain !== peer.domain) {
             return this.fail(ctx, peer);
@@ -1342,6 +1349,8 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
         out.cjo = this.cjo;
         out.invalid = this.invalid;
         out.invalidWhy = this.invalidWhy;
+        out.overKind = this.overKind;
+        out.asked = this.asked;
         out.nonEmpty = this.nonEmpty;
         out.emptyOk = this.emptyOk;
         out.pathKind = this.pathKind;
@@ -1358,7 +1367,7 @@ class ConstraintVal extends FeatureVal_1.FeatureVal {
             return this.pending.atom + '(' + ('nof' === this.pending.atom ?
                 [...args.slice(0, 1), ...args.slice(1).sort(keyorder_1.cmpCodePoint)] : args).join(',') + ')';
         }
-        return canonState(this);
+        return this.asked ?? canonState(this);
     }
     same(peer) {
         return true === peer?.isConstraint && this.canon === peer.canon;
@@ -1500,7 +1509,7 @@ function trialArg(ctx, arg, path) {
     const tctx = ctx.clone({ err: [], collect: true });
     tctx._trialMode = false;
     tctx.checkArg = true;
-    const next = (0, unify_1.withDepth)(tctx, at, (0, top_1.top)(), () => at.unify((0, top_1.top)(), tctx));
+    const next = (0, unify_1.driveArg)(tctx, at);
     if (0 === tctx.err.length || !tctx.err.every((e) => 'conflict' === (0, hints_1.codeClass)(e.why))) {
         for (const e of tctx.err) {
             ctx.adderr(e);
@@ -1555,6 +1564,7 @@ function starWaits(v) {
     }
     return inner !== v && true !== inner?.done;
 }
+const asWritten = (arg) => (arg.reread ?? [arg]).map((t) => (0, utility_1.canonRiders)(t)).join('&');
 function holdsMove(v) {
     return (true === v.isFunc && 'move' === v.funcname?.()) ||
         heldVals(v).some((c) => holdsMove(c));

@@ -453,3 +453,65 @@ copy-of-a-map-of-a-sum	gens	p: {a: {n: key(), g: "hi " + .n}}\nf: {w: $.p.a}	{"f
 copy-of-a-list-of-a-sum	errc	p: {a: {n: key(), g: ["a" + ..n]}}\nf: {w: $.p.a.g}	no_path
 copy-of-a-list-of-a-sum-beside-its-own-key	gens	p: {a: {n: key(), g: ["a" + ..n]}}\nf: {n: "z", w: $.p.a.g}	{"f":{"n":"z","w":["az"]},"p":{"a":{"g":["ag"],"n":"a"}}}
 copy-of-a-default-sum	errc	p: {a: {n: key(), g: *("a" + .n) | string}}\nf: {w: $.p.a.g}	mapval_no_gen
+
+# A call that takes a value refuses a kind. In a type, a name or a hidden map only its copies are read, so it waits and
+# each use makes it over its own field.
+type-call-over-a-kind	gens	t: type({c: string, b: upper(.c)})\nx: $.t & {c: "a"}	{"x":{"b":"A","c":"a"}}
+type-call-over-a-kind-unused	gens	t: type({c: string, b: upper(.c)})\nz: 1	{"z":1}
+type-call-over-a-kind-unmet	errc	t: type({c: string, b: upper(.c)})\nx: $.t	func_arg
+name-call-over-a-kind	gens	%T = {c: string, b: upper(.c)}\nx: %T & {c: "a"}	{"x":{"b":"A","c":"a"}}
+name-call-over-a-kind-unused	gens	%T = {c: string, b: upper(.c)}\nz: 1	{"z":1}
+hide-call-over-a-kind	gens	t: hide({c: string, b: upper(.c)})\nx: $.t & {c: "a"}	{"x":{"b":"A","c":"a"}}
+name-call-over-a-kind-at-two-uses	gens	%T = {c: string, b: upper(.c)}\nx: %T & {c: "a"}\ny: %T & {c: "b"}	{"x":{"b":"A","c":"a"},"y":{"b":"B","c":"b"}}
+name-call-over-a-kind-in-a-name	gens	%T = {c: string, b: upper(.c)}\n%U = %T & {d: 1}\nx: %U & {c: "a"}	{"x":{"b":"A","c":"a","d":1}}
+name-call-over-a-kind-in-a-template	gens	%T = {c: string, b: upper(.c)}\nx: {&: %T, p: {c: "a"}}	{"x":{"p":{"b":"A","c":"a"}}}
+name-call-over-a-kind-met	gens	%T = {c: string, b: string & upper(.c)}\nx: %T & {c: "a", b: "A"}	{"x":{"b":"A","c":"a"}}
+name-call-over-a-kind-met-refused	errc	%T = {c: string, b: string & upper(.c)}\nx: %T & {c: "a", b: "B"}	scalar_value
+name-call-over-a-kind-below	gens	%T = {c: string, d: {b: upper(..c)}}\nx: %T & {c: "a"}	{"x":{"c":"a","d":{"b":"A"}}}
+name-call-over-a-kind-in-an-operation	gens	%T = {c: string, b: "x" + upper(.c)}\nx: %T & {c: "a"}	{"x":{"b":"xA","c":"a"}}
+name-call-over-a-kind-in-a-call	gens	%T = {c: string, b: lower(upper(.c))}\nx: %T & {c: "A"}	{"x":{"b":"a","c":"A"}}
+name-call-over-a-kind-in-a-check	gens	%T = {c: string, b: must(upper(.c), "m")}\nx: %T & {c: "a", b: "A"}	{"x":{"b":"A","c":"a"}}
+name-sum-over-a-kind	gens	%T = {l: list, s: sum(.l)}\nx: %T & {l: [1, 2]}	{"x":{"l":[1,2],"s":3}}
+name-sort-over-a-kind	gens	%T = {l: list, s: sort(.l)}\nx: %T & {l: [2, 1]}	{"x":{"l":[2,1],"s":[1,2]}}
+name-join-over-a-kind	gens	%T = {l: list, s: join(.l, "-")}\nx: %T & {l: ["a", "b"]}	{"x":{"l":["a","b"],"s":"a-b"}}
+name-split-over-a-kind	gens	%T = {c: string, b: split(.c, ",")}\nx: %T & {c: "a,b"}	{"x":{"b":["a","b"],"c":"a,b"}}
+name-each-over-a-kind	gens	%T = {l: list, s: each(.l, {v: _})}\nx: %T & {l: ["a", "b"]}	{"x":{"l":["a","b"],"s":[{"v":"a"},{"v":"b"}]}}
+name-each-over-a-call-over-a-kind	gens	%T = {c: string, s: each(split(.c, ","), {v: _})}\nx: %T & {c: "a,b"}	{"x":{"c":"a,b","s":[{"v":"a"},{"v":"b"}]}}
+name-pack-over-a-kind	gens	%T = {l: list, s: pack(.l, {n: key()})}\nx: %T & {l: ["a", "b"]}	{"x":{"l":["a","b"],"s":{"a":{"n":"a"},"b":{"n":"b"}}}}
+name-filter-over-a-kind	gens	%T = {m: map, s: filter(.m, integer)}\nx: %T & {m: {a: 1, b: "x"}}	{"x":{"m":{"a":1,"b":"x"},"s":{"a":1}}}
+name-each-over-a-kind-unused	gens	%T = {l: list, s: each(.l, {v: _})}\nz: 1	{"z":1}
+name-each-over-a-kind-in-a-name	gens	%T = {l: list, s: each(.l, {v: _})}\n%U = %T & {d: 1}\nx: %U & {l: ["a"]}	{"x":{"d":1,"l":["a"],"s":[{"v":"a"}]}}
+name-each-over-a-kind-in-a-template	gens	%T = {l: list, s: each(.l, {v: _})}\nx: {&: %T, p: {l: ["a", "b"]}}	{"x":{"p":{"l":["a","b"],"s":[{"v":"a"},{"v":"b"}]}}}
+name-each-over-a-kind-below	gens	%T = {l: list, s: {q: each(..l, {v: _})}}\nx: %T & {l: ["a"]}	{"x":{"l":["a"],"s":{"q":[{"v":"a"}]}}}
+name-each-over-a-kind-in-a-call	gens	%T = {l: list, s: at(each(.l, {v: _}), 0)}\nx: %T & {l: ["a"]}	{"x":{"l":["a"],"s":{"v":"a"}}}
+name-each-over-a-kind-in-an-arm	gens	%T = {l: list, s: *[] | each(.l, {v: _})}\nx: %T & {l: ["a"], s: [{v: "a"}]}	{"x":{"l":["a"],"s":[{"v":"a"}]}}
+name-each-over-a-kind-met	gens	%T = {l: list, s: [&: {v: string}] & each(.l, {v: _})}\nx: %T & {l: ["a", "b"]}	{"x":{"l":["a","b"],"s":[{"v":"a"},{"v":"b"}]}}
+name-each-over-a-value-refused	errc	%T = {n: 5, s: each(.n, {v: _})}\nz: 1	each_data
+type-each-over-a-kind	gens	t: type({l: list, s: each(.l, {v: _})})\nx: $.t & {l: ["a", "b"]}	{"x":{"l":["a","b"],"s":[{"v":"a"},{"v":"b"}]}}
+hide-each-over-a-kind	gens	t: hide({l: list, s: each(.l, {v: _})})\nx: $.t & {l: ["a", "b"]}	{"x":{"l":["a","b"],"s":[{"v":"a"},{"v":"b"}]}}
+name-range-over-a-kind	gens	%T = {n: integer, s: range(.n)}\nx: %T & {n: 2}	{"x":{"n":2,"s":[0,1]}}
+name-match-over-a-kind	gens	%T = {k: string, v: match(.k, "a", 1, "b", 2)}\nx: %T & {k: "a"}	{"x":{"k":"a","v":1}}
+name-at-over-a-kind	gens	%T = {l: list, s: at(.l, 0)}\nx: %T & {l: ["a"]}	{"x":{"l":["a"],"s":"a"}}
+name-at-over-a-kind-past-the-end	errc	%T = {l: list, s: at(.l, 1)}\nx: %T & {l: ["a"]}	no_path
+name-at-over-a-kind-unused	gens	%T = {l: list, s: at(.l, 0)}\nz: 1	{"z":1}
+name-at-by-a-kind	gens	%T = {m: map, k: string, s: at(.m, .k)}\nx: %T & {m: {a: 1}, k: "a"}	{"x":{"k":"a","m":{"a":1},"s":1}}
+name-call-of-what-nothing-names	errc	%T = {b: upper(.nope)}\nz: 1	no_path
+type-call-of-what-nothing-names	errc	t: type({b: upper(.nope)})\nz: 1	no_path
+name-call-over-no-path	gens	%T = {b: upper(5)}\nz: 1	{"z":1}
+type-call-over-another-place	errc	k: string\nt: type({b: upper($.k)})\nx: $.t	func_arg
+plain-call-over-a-kind	errc	t: {c: string, b: upper(.c)}\nx: $.t & {c: "a"}	func_arg
+
+# A path that reads `any` in a type or a name is read again in each copy, beside what it met there.
+name-join-over-any	gens	%T = {a: any, b: string & .a}\nx: %T & {a: "q"}	{"x":{"a":"q","b":"q"}}
+name-join-over-any-last	gens	%T = {a: any, b: .a & string}\nx: %T & {a: "q"}	{"x":{"a":"q","b":"q"}}
+name-join-over-any-refused	errc	%T = {a: any, b: .a & 5}\nx: %T & {a: 6}	scalar_value
+name-join-over-any-the-same	gens	%T = {a: any, b: .a & 5}\nx: %T & {a: 5}	{"x":{"a":5,"b":5}}
+name-join-of-two-any	errc	%T = {a: any, c: any, b: .a & .c}\nx: %T & {a: "q", c: string}	mapval_no_gen
+name-join-of-two-any-refused	errc	%T = {a: any, c: any, b: .a & .c}\nx: %T & {a: "q", c: "r"}	scalar_value
+name-join-over-any-below	errc	%T = {a: any, b: {c: 5 & ..a}}\nx: %T & {a: 6}	scalar_value
+name-join-over-any-in-a-list	errc	%T = {a: any, b: [5 & ..a]}\nx: %T & {a: 6}	scalar_value
+name-join-over-any-of-a-check	gens	%T = {a: any, b: min(3) & .a}\nx: %T & {a: 6}	{"x":{"a":6,"b":6}}
+name-join-over-any-of-a-choice	errc	%T = {a: any, b: 5 & (.a | 7)}\nx: %T & {a: 6}	scalar_value
+type-join-over-any	gens	t: type({a: any, b: string & .a})\nx: $.t & {a: "q"}	{"x":{"a":"q","b":"q"}}
+type-join-over-any-refused	errc	t: type({a: any, b: .a & 5})\nx: $.t & {a: 6}	scalar_value
+template-join-over-any	gens	x: {&: {a: any, b: string & .a}, p: {a: "q"}}	{"x":{"p":{"a":"q","b":"q"}}}

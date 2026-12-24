@@ -1,7 +1,7 @@
 "use strict";
 /* Copyright (c) 2021-2025 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.TRIAL_NIL = exports.NilVal = void 0;
+exports.TRIAL_OVER_KIND = exports.TRIAL_NIL = exports.NilVal = void 0;
 const type_1 = require("../type");
 const Val_1 = require("./Val");
 const err_1 = require("../err");
@@ -105,6 +105,8 @@ NilVal.make = (ctx, why, av, bv, attempt, details) => {
     }
     return nil;
 };
-const TRIAL_NIL = new NilVal({ why: '|:trial-nil' }); /* node:coverage ignore next 7 */
+const TRIAL_NIL = new NilVal({ why: '|:trial-nil' });
 exports.TRIAL_NIL = TRIAL_NIL;
+const TRIAL_OVER_KIND = new NilVal({ why: '|:trial-over-kind' }); /* node:coverage ignore next 8 */
+exports.TRIAL_OVER_KIND = TRIAL_OVER_KIND;
 //# sourceMappingURL=NilVal.js.map

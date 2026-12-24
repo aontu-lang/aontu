@@ -53,6 +53,10 @@ function defaulted(v: Val): boolean {
 }
 
 
+// What the document gives, rather than a kind or a default the data may replace.
+const given = (v: Val): boolean => generates(v) && !defaulted(v)
+
+
 function below(scrutinee: Val, pattern: Val): boolean {
   const state: any = { profile: 'values', findings: [], generalUrl: '', specificUrl: '', pairs: newPairs() }
   return 'yes' === subsumeNode(state, [], pattern, scrutinee)
@@ -304,7 +308,7 @@ class KeyedFuncVal extends MatchFuncVal {
     const [, p, t, e] = this.peg
     return 'keyed(' + p.canon + ',' + t.canon + (true === e.isTop ? '' : ',' + e.canon) + ')'
   }
-} /* node:coverage ignore next 9 */
+} /* node:coverage ignore next 10 */
 
 
 
@@ -312,5 +316,6 @@ export {
   MatchFuncVal,
   KeyedFuncVal,
   defaulted,
+  given,
   heldToMatch,
 }
