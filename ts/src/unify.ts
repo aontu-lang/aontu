@@ -249,7 +249,7 @@ function rereadOn(ctx: AontuContext, out: any, a: any, b: any): any {
 // A path in it may read otherwise under another held arm, or once its place has met every term.
 const metTopThisPass = (ctx: AontuContext, v: any): boolean =>
   undefined !== ctx.cc && v._tcc === ctx.cc && v._tpi === ctx.pathidx &&
-  v._tca === ctx._armAt && v._tco === ctx._openAt
+  v._tca === ctx._armAt && v._tcr === ctx._restAt
 
 
 // A call or a check refused over a kind, or over a default the data may replace, may stand where a copy reads.
@@ -431,7 +431,7 @@ const meet = (ctx: AontuContext, a: any, b: any, whence: string) => {
         out = update(a, b)
         why = 'up'
       }
-      else if (true === b.isOp && !b.done && true !== a.isOp && !drives(a)) {
+      else if (true === b.isOp && !b.done && true !== a.isOp && (true === a.isDisjunct || !drives(a))) {
         out = b.unify(a, te ? ctx.clone({ explain: ec(te, 'BO') }) : ctx)
         unified = true
         why = 'bo'
@@ -457,7 +457,7 @@ const meet = (ctx: AontuContext, a: any, b: any, whence: string) => {
             ; (out as any)._tcc = ctx.cc
             ; (out as any)._tpi = ctx.pathidx
             ; (out as any)._tca = ctx._armAt
-            ; (out as any)._tco = ctx._openAt
+            ; (out as any)._tcr = ctx._restAt
           }
           why += 'T'
         }

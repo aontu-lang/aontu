@@ -126,45 +126,47 @@ func childAt(v Val, parts []string) Val {
 	return v
 }
 
-// A held arm (Decls.armChosen) and its peer answer for the arm's members.
-func armHeldAt(armAt map[string]heldArm, refpath []string, pI int) (heldArm, bool) {
-	held, ok := armAt[strings.Join(refpath[:pI], "\x00")]
-	return held, ok && nil != markedChild(held.arm, refpath[pI])
+// What answers for the members a held arm (Decls.armChosen) lacks: its peer and the other terms of the meets around it.
+func besideArm(ctx *Ctx, held heldArm, refpath []string, at int) []restTerm {
+	var out []restTerm
+	if nil != held.peer {
+		out = append(out, restTerm{held.peer, refpath[at:]})
+	}
+	if !held.own {
+		out = append(out, restTerms(ctx, refpath)...)
+	}
+	return out
+}
+
+func armHeldAt(ctx *Ctx, refpath []string, pI int) (heldArm, bool) {
+	held, ok := ctx.armAt[strings.Join(refpath[:pI], "\x00")]
+	return held, ok && (nil != markedChild(held.arm, refpath[pI]) ||
+		slices.ContainsFunc(besideArm(ctx, held, refpath[:pI+1], pI), func(r restTerm) bool { return nil != r.below() }))
 }
 
 // A held arm answers from its own level, however the levels above it stand.
-func heldFrom(armAt map[string]heldArm, refpath []string) int {
-	for hI := len(refpath) - 1; 0 < hI && 0 < len(armAt); hI-- {
-		if _, ok := armHeldAt(armAt, refpath, hI); ok {
+func heldFrom(ctx *Ctx, refpath []string) int {
+	for hI := len(refpath) - 1; 0 < hI && 0 < len(ctx.armAt); hI-- {
+		if _, ok := armHeldAt(ctx, refpath, hI); ok {
 			return hI
 		}
 	}
 	return 0
 }
 
-// What the peer of the nearest held arm says of a place the tree can't answer for yet.
-func peerAt(ctx *Ctx, refpath []string) Val {
-	for hI := len(refpath) - 1; 0 < hI && 0 < len(ctx.armAt); hI-- {
-		theirs := childAt(ctx.armAt[strings.Join(refpath[:hI], "\x00")].peer, refpath[hI:])
-		if _, scalar := theirs.(*ScalarVal); scalar || (nil != theirs && ctx.settledAt(refpath[:hI])) {
-			return theirs
-		} else if nil != theirs {
-			return nil
+// Met with what they have; one a later meet could still narrow waits (nil).
+func heldMet(ctx *Ctx, mine Val, held heldArm, refpath []string, at int) Val {
+	met, waits := mine, !ctx.settle
+	for _, r := range besideArm(ctx, held, refpath, at) {
+		theirs := r.below()
+		waits = waits || nil == theirs && r.lends() || nil != theirs && DONE != theirs.Dc()
+		if _, scalar := met.(*ScalarVal); nil != theirs && !scalar && DONE == met.Dc() {
+			if m := trialUnify(ctx, clonePath(met, met.vpath()), freshPeer(theirs)); nil != m {
+				met = m
+			}
 		}
 	}
-	return nil
-}
-
-// Met with its peer's; one a later meet could still narrow waits (nil).
-func heldMet(ctx *Ctx, mine Val, held heldArm, refpath []string, hI int) Val {
-	theirs := childAt(held.peer, refpath[hI:])
-	met := mine
-	if _, scalar := mine.(*ScalarVal); nil != theirs && !scalar && DONE == mine.Dc() {
-		if m := trialUnify(ctx, clonePath(mine, mine.vpath()), ownTerm(theirs)); nil != m {
-			met = m
-		}
-	}
-	if _, scalar := met.(*ScalarVal); scalar || ctx.settledAt(refpath[:hI]) || held.own {
+	if _, scalar := met.(*ScalarVal); scalar || held.own || !waits {
 		return met
 	}
 	return nil
@@ -216,18 +218,21 @@ func (rv *RefVal) unmet(ctx *Ctx, bag, template, kid Val, refpath []string, pI i
 		(nil == there || !slices.Equal(refpath, rv.path)) && gives(unmarkedTemplate(template), rest, ctx.root)
 }
 
-func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, armAt map[string]heldArm) (Val, walkOutcome) {
+func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, arms bool) (Val, walkOutcome) {
 	node := root
 	inArm := false
-	var peer heldArm
-	peerAt := 0
+	var held heldArm
+	heldAt := 0
 	_, isAlias := rv.aliasKey()
-	for pI := heldFrom(armAt, refpath); pI < len(refpath); pI++ {
+	pI := 0
+	if arms {
+		pI = heldFrom(ctx, refpath)
+	}
+	for ; pI < len(refpath); pI++ {
 		part := refpath[pI]
 		rv.reached = refpath[:pI]
-		// A held arm answers only for the members it holds.
-		if held, ok := armHeldAt(armAt, refpath, pI); ok {
-			node, inArm, peer, peerAt = held.arm, true, held, pI
+		if arm, ok := armHeldAt(ctx, refpath, pI); arms && ok {
+			node, inArm, held, heldAt = arm.arm, true, arm, pI
 		}
 		node = throughWrap(node)
 		if fv, ok := node.(*FuncVal); ok && DONE != fv.dc &&
@@ -306,17 +311,28 @@ func (rv *RefVal) walkFrom(ctx *Ctx, root Val, refpath []string, armAt map[strin
 			// A choice inside a held arm is read before the arm: wait for it.
 			_, dj := node.(*DisjunctVal)
 			_, pf := node.(*PrefVal)
-			if node.Dc() == DONE && !(inArm && (dj || pf)) {
-				return nil, walkMissed
+			if node.Dc() != DONE || inArm && (dj || pf) {
+				return node, walkDefer
 			}
-			return node, walkDefer
+			node = nil
 		}
-		if node == nil {
+		// What a held arm lacks its peer may have, and one it's yet to meet may supply.
+		if nil == node && inArm {
+			for _, r := range besideArm(ctx, held, refpath[:pI+1], heldAt) {
+				if nil == node {
+					node = r.below()
+				}
+			}
+		}
+		if nil == node {
+			if inArm && !held.own {
+				return nil, walkDefer
+			}
 			return nil, walkMissed
 		}
 	}
 	if inArm {
-		if node = heldMet(ctx, node, peer, refpath, peerAt); nil == node {
+		if node = heldMet(ctx, node, held, refpath, heldAt); nil == node {
 			return nil, walkDefer
 		}
 	}
@@ -888,11 +904,11 @@ func dropMarkedElements(v Val) {
 }
 
 func dropMarked(l *ListVal) {
-	l.peg = standing(l)
+	l.peg = unhidden(l)
 }
 
-// standing is the elements of a list that no mark hides.
-func standing(l *ListVal) []Val {
+// unhidden is the elements of a list that no mark hides.
+func unhidden(l *ListVal) []Val {
 	kept := make([]Val, 0, len(l.peg))
 	for _, e := range l.peg {
 		if !markedElement(l, e) {
@@ -948,7 +964,7 @@ func (rv *RefVal) heldSelf(ctx *Ctx, pegged []any) bool {
 			parts = append(parts, s)
 		}
 	}
-	return rv.absolute && len(parts) == len(pegged) && 0 < heldFrom(ctx.armAt, parts)
+	return rv.absolute && len(parts) == len(pegged) && 0 < heldFrom(ctx, parts)
 }
 
 // counts is how its segments count a list's elements, the first `own` being its own place's.
@@ -1069,17 +1085,12 @@ func (rv *RefVal) find(ctx *Ctx, snap bool) Val {
 		return absentAt(rv, rv.path)
 	}
 
-	node, outcome := rv.walkFrom(ctx, ctx.root, refpath, ctx.armAt)
-	if walkDefer == outcome {
-		if theirs := peerAt(ctx, refpath); nil != theirs {
-			node, outcome = theirs, walkFound
-		}
-	}
+	node, outcome := rv.walkFrom(ctx, ctx.root, refpath, true)
 
 	if walkFound != outcome && rv.absolute && nil != ctx.fixroot &&
 		ctx.fixroot != ctx.root {
 		refpath, _ = standingPath(ctx.fixroot, written, rv.counts(own), false)
-		if fnode, fout := rv.walkFrom(ctx, ctx.fixroot, refpath, nil); walkFound == fout {
+		if fnode, fout := rv.walkFrom(ctx, ctx.fixroot, refpath, false); walkFound == fout {
 			node, outcome = fnode, fout
 		}
 	}
@@ -1506,18 +1517,17 @@ func keptOf(scope int, parts []string) int {
 	return scope
 }
 
+// Not by spelling: a key can hold a dot, and each file can declare its own `%c`.
 func (rv *RefVal) sameAs(peer Val) bool {
 	pr, ok := peer.(*RefVal)
-	return rv.spelling() == refSpelling(peer) && (!ok || pr.filed == rv.filed && slices.Equal(pr.froot, rv.froot))
+	return ok && rv.absolute == pr.absolute && rv.global == pr.global && rv.filed == pr.filed &&
+		slices.Equal(rv.froot, pr.froot) && slices.EqualFunc(rv.peg, pr.peg, sameStep)
 }
 
-// refSpelling is the same-path identity of a peer: a reference's own
-// spelling, any other value's canon (which no spelling can equal).
-func refSpelling(v Val) string {
-	if pr, ok := v.(*RefVal); ok {
-		return pr.spelling()
-	}
-	return v.Canon()
+func sameStep(a, b any) bool {
+	av, aok := a.(*VarVal)
+	bv, bok := b.(*VarVal)
+	return a == b || aok && bok && av.Canon() == bv.Canon()
 }
 
 // THE KEY THIS REFERENCE RESOLVES AGAINST: one segment that is a name,

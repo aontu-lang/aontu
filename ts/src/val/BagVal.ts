@@ -113,7 +113,7 @@ abstract class BagVal extends FeatureVal {
     for (const k of keys) {
       const mine: any = (this.peg as any)[k]
       const theirs: any = (peer.peg as any)[k]
-      if (null == mine || null == theirs || !mine.same(theirs)) {
+      if (null == mine || null == theirs || !this.samePart(mine, theirs)) {
         return false
       }
     }

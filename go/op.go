@@ -116,6 +116,10 @@ func (o *PlusOpVal) Unify(peer Val, ctx *Ctx) Val {
 				out = newConjunct([]Val{o, peer})
 			}
 		} else {
+			// One driven before has no span, and keeps its document: what it makes stands in its place.
+			if "" == o.site.src && unsited == result.pos() && !result.Nil() {
+				o.sited(result)
+			}
 			out = rereadCall(unite(ctx, result, peer), newpeg, peer, func() Val {
 				np := newPlusOp(newpeg[0], newpeg[1])
 				np.path, np.site = cp(o.path), o.site
@@ -131,7 +135,7 @@ func (o *PlusOpVal) Unify(peer Val, ctx *Ctx) Val {
 		}
 		np := newPlusOp(newpeg[0], newpeg[1])
 		np.path = cp(o.path)
-		np.site.sp, np.site.spu, np.site.url = o.site.sp, o.site.spu, o.site.url
+		o.sited(np)
 		out = np
 	} else if peer.Nil() {
 		out = peer
@@ -143,6 +147,12 @@ func (o *PlusOpVal) Unify(peer Val, ctx *Ctx) Val {
 		out.setDc(o.dc + 1)
 	}
 	return out
+}
+
+func (o *PlusOpVal) sited(v Val) {
+	v.setPos(o.site.sp)
+	v.setPosu(o.site.spu)
+	v.setSrcurl(o.site.url)
 }
 
 func (o *PlusOpVal) operate(ctx *Ctx, args []Val) Val {

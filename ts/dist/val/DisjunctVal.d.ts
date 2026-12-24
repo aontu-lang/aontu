@@ -12,6 +12,7 @@ declare class DisjunctVal extends JunctionVal {
         peg: Val[];
     }, ctx?: AontuContext, _sites?: Site[]);
     append(peer: Val): DisjunctVal;
+    same(peer: any): boolean;
     unify(peer: Val, ctx: AontuContext): Val;
     private lose;
     readArms(peer: Val, ctx: AontuContext, written?: DisjunctVal): boolean;

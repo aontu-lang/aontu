@@ -4,6 +4,7 @@ package aontu
 
 import (
 	"maps"
+	"slices"
 	"strings"
 )
 
@@ -90,11 +91,11 @@ type Ctx struct {
 	// What a selection reads beside itself at its place.
 	besideAt map[string]besideTerms
 
-	// The places whose meets have terms still to come.
-	openAt map[string]bool
-
 	// Set while a default's value is read, which one still to come could overrule.
 	starred bool
+
+	// The other terms of a meet at a path, one of which is read apart from them.
+	restAt map[string][]Val
 
 	// Which of these is held now, for the memo of a pass.
 	heldNow *int
@@ -137,18 +138,6 @@ func (c *Ctx) setTmpl(fn func() Val) Val {
 	return c.setAside(fn)
 }
 
-func (c *Ctx) holdOpen(path []string, fn func() Val) Val {
-	saved, was := c.openAt, c.heldNow
-	c.heldNow = new(int)
-	c.openAt = maps.Clone(saved)
-	if nil == c.openAt {
-		c.openAt = map[string]bool{}
-	}
-	c.openAt[strings.Join(path, "\x00")] = true
-	defer func() { c.openAt, c.heldNow = saved, was }()
-	return fn()
-}
-
 func (c *Ctx) holdStar(fn func() Val) Val {
 	saved, was := c.starred, c.heldNow
 	c.starred, c.heldNow = true, new(int)
@@ -156,9 +145,21 @@ func (c *Ctx) holdStar(fn func() Val) Val {
 	return fn()
 }
 
-// Whether a path into a place may read what stands there: all has settled, and its meet has every term.
-func (c *Ctx) settledAt(path []string) bool {
-	return c.settle && (c.still || !c.openAt[strings.Join(path, "\x00")])
+func (c *Ctx) holdRest(path []string, terms []Val, fn func() Val) Val {
+	rest := slices.DeleteFunc(slices.Clone(terms), isTop)
+	if 0 == len(rest) {
+		return fn()
+	}
+	saved, was := c.restAt, c.heldNow
+	c.heldNow = new(int)
+	c.restAt = maps.Clone(saved)
+	if nil == c.restAt {
+		c.restAt = map[string][]Val{}
+	}
+	key := strings.Join(path, "\x00")
+	c.restAt[key] = slices.Concat(c.restAt[key], rest)
+	defer func() { c.restAt, c.heldNow = saved, was }()
+	return fn()
 }
 
 func (c *Ctx) holdBeside(path []string, data, lit Val, fn func() Val) Val {

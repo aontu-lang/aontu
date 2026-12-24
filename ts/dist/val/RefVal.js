@@ -25,9 +25,10 @@ const NumberVal_1 = require("./NumberVal");
 const ConjunctVal_1 = require("./ConjunctVal");
 const FuncBaseVal_1 = require("./FuncBaseVal");
 const BagVal_1 = require("./BagVal");
+const PrefVal_1 = require("./PrefVal");
 const VarVal_1 = require("./VarVal");
 const AbsentVal_1 = require("./AbsentVal");
-const PrefVal_1 = require("./PrefVal");
+const PrefVal_2 = require("./PrefVal");
 const FeatureVal_1 = require("./FeatureVal");
 const Val_1 = require("./Val");
 const walk_1 = require("../walk");
@@ -41,6 +42,10 @@ const UNSPELLABLE_SEGMENT = '\u0000unspellable';
 // A longer numeral lexes as a number that does not read back as its key.
 const BARE_SEGMENT_RE = /^(?:[A-Za-z_][A-Za-z0-9_]*|[0-9]{1,15})$/;
 const LITERAL_WORDS = ['_', 'true', 'false', 'null', 'nil'];
+function sameSteps(a = [], b = []) {
+    return a.length === b.length &&
+        a.every((s, i) => s === b[i] || (true === s.isVal && s.canon === b[i].canon));
+}
 function printedSegment(seg) {
     return UNSPELLABLE_SEGMENT === seg ||
         (BARE_SEGMENT_RE.test(seg) && !LITERAL_WORDS.includes(seg)) ?
@@ -155,7 +160,7 @@ function pendingCall(v) {
         return v.peg.some((t) => (true === t.isRef && undefined === t.aliasKey) || pendingCall(t));
     }
     if (true === v.isDisjunct) {
-        return v.peg.some((t) => true === t.fromPlace && pendingCall((0, PrefVal_1.prefInnerPeg)(t)));
+        return v.peg.some((t) => true === t.fromPlace && pendingCall((0, PrefVal_2.prefInnerPeg)(t)));
     }
     if (true === v.isConstraint) {
         return null != v.pending || true === v.overKind;
@@ -252,10 +257,20 @@ function meetTemplates(a, b, ctx, why) {
     const more = terms(met).filter((t) => !known.has((0, BagVal_1.templateKey)(t)));
     return 0 === more.length ? a : a.place(new ConjunctVal_1.ConjunctVal({ peg: [...terms(own), ...more], path: a.path }, ctx));
 }
-// A held arm (Decls.armChosen) and its peer answer for the arm's members.
+// A declaration is no member, so no other term answers for a name.
+function below([term, parts]) {
+    return parts.reduce((v, part) => undefined === v || true === v.aliasKeys?.includes(part) ? undefined :
+        markedChild(v, part), term);
+}
+// What answers for the members a held arm (Decls.armChosen) lacks: its peer and the other terms of the meets around it.
+function besideArm(ctx, [, peer, own], refpath, at) {
+    const beside = undefined === peer ? [] : [[peer, refpath.slice(at)]];
+    return own ? beside : beside.concat((0, PrefVal_1.restTerms)(ctx, refpath));
+}
 function heldAt(ctx, refpath, pI) {
     const held = ctx._armAt?.get(refpath.slice(0, pI).join('\u0000'));
-    return undefined === held || undefined === markedChild(held[0], refpath[pI]) ? undefined : held;
+    return undefined === held || undefined === markedChild(held[0], refpath[pI]) &&
+        !besideArm(ctx, held, refpath.slice(0, pI + 1), pI).some((r) => undefined !== below(r)) ? undefined : held;
 }
 // A held arm answers from its own level, however the levels above it stand.
 function heldFrom(ctx, refpath, pI) {
@@ -266,23 +281,18 @@ function heldFrom(ctx, refpath, pI) {
     }
     return pI;
 }
-// What the peer of the nearest held arm says of a place the tree can't answer for yet.
-function peerAt(ctx, refpath) {
-    for (let hI = refpath.length - 1; undefined !== ctx._armAt && 0 < hI; hI--) {
-        const place = refpath.slice(0, hI);
-        const theirs = childAt(ctx._armAt.get(place.join('\u0000'))?.[1], refpath.slice(hI));
-        if (undefined !== theirs) {
-            return true === theirs.isScalar || ctx.settledAt(place) ? theirs : undefined;
+// Met with what they have; one a later meet could still narrow waits (null).
+function heldMet(ctx, mine, held, refpath, at) {
+    let met = mine;
+    let waits = true !== ctx.settle;
+    for (const beside of besideArm(ctx, held, refpath, at)) {
+        const theirs = below(beside);
+        waits ||= undefined === theirs ? (0, PrefVal_1.lends)(...beside) : !theirs.done;
+        if (undefined !== theirs && true !== met.isScalar && met.done) {
+            met = (0, FuncBaseVal_1.trialUnify)(ctx, met.clone(ctx, { path: met.path }), (0, PrefVal_1.freshPeer)(ctx, theirs)) ?? met;
         }
     }
-    return undefined;
-}
-// Met with its peer's; one a later meet could still narrow waits (null).
-function heldMet(ctx, mine, peer, own, refpath, hI) {
-    const theirs = childAt(peer, refpath.slice(hI));
-    const met = undefined === theirs || true === mine.isScalar || !mine.done ? mine :
-        (0, FuncBaseVal_1.trialUnify)(ctx, mine.clone(ctx, { path: mine.path }), (0, FuncBaseVal_1.ownTerm)(ctx, theirs)) ?? mine;
-    return own || true === met.isScalar || ctx.settledAt(refpath.slice(0, hI)) ? met : null;
+    return held[2] || true === met.isScalar || !waits ? met : null;
 }
 const CANONICAL_LIST_INDEX = /^(0|[1-9][0-9]*)$/;
 // Whether a template may still give a member something at the rest of a path, so that the path waits
@@ -472,9 +482,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                 else if (peer.isNil) {
                     out = (0, err_1.makeNilErr)(ctx, 'ref[' + this.peg + ']', this, peer);
                 }
-                else if (this.spelling ===
-                    (true === peer.isRef ? peer.spelling : peer.canon) &&
-                    String(this.froot) === String(peer.froot)) {
+                else if (this.samePath(peer)) {
                     out = this;
                 }
                 else {
@@ -625,9 +633,8 @@ class RefVal extends FeatureVal_1.FeatureVal {
             refpath = there;
             let node = ctx.root;
             let nopath = offtop;
-            let held = false;
+            let held;
             let back;
-            let peer = [undefined, false, 0];
             if (!offtop && null != node) {
                 pI = heldFrom(ctx, refpath, pI);
                 for (; pI < refpath.length; pI++) {
@@ -635,8 +642,7 @@ class RefVal extends FeatureVal_1.FeatureVal {
                     const arm = heldAt(ctx, refpath, pI);
                     if (undefined !== arm) {
                         node = arm[0];
-                        held = true;
-                        peer = [arm[1], arm[2], pI];
+                        held = [arm, pI];
                     }
                     node = (0, RecurseVal_1.throughWrap)(node);
                     const marked = node.isHideFunc || node.isTypeFunc ? node.peg?.[0] : undefined;
@@ -692,26 +698,23 @@ class RefVal extends FeatureVal_1.FeatureVal {
                         node = 1 === kids.length ? kids[0] : new ConjunctVal_1.ConjunctVal({ peg: kids }, ctx);
                     }
                     // A choice inside a held arm is read before the arm: wait for it.
-                    else if (node.done && !(held && (true === node.isDisjunct ||
+                    else if (node.done && !(undefined !== held && (true === node.isDisjunct ||
                         true === node.isPref))) {
-                        nopath = true;
-                        break;
+                        node = undefined;
                     }
                     else {
                         break;
                     }
+                    if (null == node && undefined !== held) {
+                        node = besideArm(ctx, held[0], refpath.slice(0, pI + 1), held[1]).map(below).find((kid) => undefined !== kid);
+                    }
                     if (null == node) {
-                        nopath = true;
+                        nopath = undefined === held || held[0][2];
                         break;
                     }
                 }
-                if (held && !nopath && pI === refpath.length) {
-                    node = heldMet(ctx, node, peer[0], peer[1], refpath, peer[2]);
-                }
-                const theirs = !nopath && (null == node || pI < refpath.length) ? peerAt(ctx, refpath) : undefined;
-                if (undefined !== theirs) {
-                    node = theirs;
-                    pI = refpath.length;
+                if (undefined !== held && !nopath && pI === refpath.length) {
+                    node = heldMet(ctx, node, held[0], refpath, held[1]);
                 }
             }
             const fixroot = ctx._fixroot;
@@ -954,8 +957,13 @@ class RefVal extends FeatureVal_1.FeatureVal {
             this.froot.map((seg, i) => '&' === seg && i < place.length && member ? String(place[i]) : seg) :
             this.absolute ? [] : place.slice(0, Math.max(0, place.length - 1));
     }
+    // Not by spelling: a key can hold a dot, and each file can declare its own `%c`.
+    samePath(peer) {
+        return true === peer?.isRef && this.absolute === peer.absolute && this.global === peer.global &&
+            sameSteps(this.froot, peer.froot) && sameSteps(this.peg, peer.peg);
+    }
     same(peer) {
-        return null == peer ? false : this.peg === peer.peg;
+        return this.samePath(peer) && this.waits === peer.waits;
     }
     clone(ctx, spec) {
         let out = super.clone(ctx, {
@@ -993,10 +1001,9 @@ class RefVal extends FeatureVal_1.FeatureVal {
         const key = this.aliasKey;
         return undefined === key ? undefined : (0, aliasname_2.aliasBareName)(key);
     }
-    // THE REFERENCE'S OWN SPELLING: the alias name, or the path. This is
-    // the reference's identity (the snapshot key of a ref spread, the
-    // same-path test in unify), which `canon` below is not once an
-    // expansion is attached.
+    // THE REFERENCE'S OWN SPELLING: the alias name, or the path. With its
+    // site it keys the snapshot of a ref spread, which `canon` below
+    // can't once an expansion is attached.
     get spelling() {
         return this.spelt(false);
     }

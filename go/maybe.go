@@ -141,7 +141,8 @@ func forgive(ctx *Ctx, f *FuncVal, base []string, arg Val) Val {
 
 	n, failed := out.(*NilVal)
 	r, waits := out.(*RefVal)
-	if failed && "reference" == codeClass(n.why) || waits && ctx.still && strayHeld(ctx, r) {
+	if failed && "reference" == codeClass(n.why) ||
+		waits && ctx.still && strayHeld(ctx, r.plainRefPath()) {
 		return absentAt(f, base)
 	}
 

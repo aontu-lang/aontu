@@ -64,6 +64,11 @@ class ConjunctVal extends JunctionVal {
       .filter((p: Val) => null != p && p.isVal)
   }
 
+  same(peer: any): boolean {
+    const within = (a: Val[], b: Val[]) => a.every((t) => b.some((u) => this.samePart(t, u)))
+    return true === peer?.isConjunct && within(this.peg, peer.peg) && within(peer.peg, this.peg)
+  }
+
   unify(peer: Val, ctx: AontuContext): Val {
     peer = peer ?? top()
 
@@ -99,12 +104,13 @@ class ConjunctVal extends JunctionVal {
 
     const data = this.peg.find((t: any) => true === t.isData)
     const lit = this.peg.some(selects) ? this.peg.find((t: any) => isBag(t) && true !== t.isData) : undefined
-    const rest = ctx.settle ? ctx.openAt(this.path) : ctx
-    const first = 1 < this.peg.length ? rest : ctx
-    const beside = undefined === data && undefined === lit ? first : first.holdBeside(this.path, data, lit)
+    const beside = undefined === data && undefined === lit ? ctx : ctx.holdBeside(this.path, data, lit)
+    // A default that settles does so with what the rest of the meet may supply in view.
+    const apart = (at: AontuContext, rest: () => Val[]) => at.settle ? at.holdRest(this.path, rest()) : at
 
     for (let vI = 0; vI < this.peg.length; vI++) {
-      const octx = true === (this.peg[vI] as any).own || selects(this.peg[vI]) ? beside : first
+      const octx = apart(true === (this.peg[vI] as any).own || selects(this.peg[vI]) ? beside : ctx,
+        () => this.peg.filter((_: Val, i: number) => i !== vI))
       upeer[vI] = (this.peg[vI].done && peer.isTop) ? this.peg[vI] :
         unite(te ? octx.clone({ explain: ec(te, 'OWN') }) : octx, this.peg[vI], peer, 'cj-own')
 
@@ -169,8 +175,8 @@ class ConjunctVal extends JunctionVal {
       else {
         const u0 = this.unheld(t0, t1, ctx)
         const u1 = this.unheld(t1, t0, ctx)
-        const mctx = 0 < outvals.length || pI + 2 < upeer.length ? rest : ctx
-        val = unite(te ? mctx.clone({ explain: ec(te, 'DEF') }) : mctx, u0, u1, 'cj-peer-t0t1')
+        val = unite(apart(te ? ctx.clone({ explain: ec(te, 'DEF') }) : ctx,
+          () => [...outvals, ...upeer.slice(pI + 2)]), u0, u1, 'cj-peer-t0t1')
         newtype = newtype || val.mark.type
         newhide = newhide || val.mark.hide
 

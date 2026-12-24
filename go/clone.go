@@ -278,6 +278,7 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 		// Residuals are immutable after construction (constraint.go), so
 		// bounds and exclusions are shared, like a ScalarKindVal's marker.
 		// A waiting atom's arguments are not: a trial settles them in place.
+		// One that a bag still settling has opened again is settled in a copy.
 		c := *n
 		c.path = cp(path)
 		if nil != n.pending {
@@ -291,7 +292,6 @@ func clonePathKind(v Val, path []string, deep bool) Val {
 			}
 			c.pending = &constraintPending{atom: n.pending.atom, args: args}
 		} else {
-			// The container the source waits for is not the copy's.
 			c.dc = DONE
 		}
 		return &c

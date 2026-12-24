@@ -150,14 +150,6 @@ func packFunc(ctx *Ctx, f *FuncVal, base []string, args []Val) Val {
 // Failure is an ANSWER rather than an error, so the error list is
 // swapped for a throwaway one exactly as DisjunctVal's member trials do
 // (disjunct.go). Mirrors trialUnify in ts/src/val/FuncBaseVal.ts.
-// ownTerm: a trial makes the calls it meets as its own arm has them, so it meets a copy.
-func ownTerm(v Val) Val {
-	if DONE == v.Dc() {
-		return v
-	}
-	return instanceClone(v, v.vpath())
-}
-
 func trialUnify(ctx *Ctx, a, b Val) Val {
 	return trialWith(ctx, a, b, false)
 }

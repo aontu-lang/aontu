@@ -125,11 +125,11 @@ class AontuContext {
 
   _besideAt?: Map<string, [Val | undefined, Val | undefined]>
 
-  // The places whose meets have terms still to come.
-  _openAt?: Set<string>
-
   // Set while a default's value is read, which one still to come could overrule.
   _starred?: boolean
+
+  // The other terms of a meet at a path, one of which is read apart from them.
+  _restAt?: Map<string, Val[]>
 
   budget: {
     passes: number, revisits: number, depth: number, alias: number,
@@ -255,6 +255,17 @@ class AontuContext {
     return ctx
   }
 
+  holdRest(path: string[], terms: Val[]): AontuContext {
+    const rest = terms.filter((t) => !t.isTop)
+    if (0 === rest.length) {
+      return this
+    }
+    const ctx = Object.create(this)
+    const key = path.join('\u0000')
+    ctx._restAt = new Map(this._restAt).set(key, [...this._restAt?.get(key) ?? [], ...rest])
+    return ctx
+  }
+
   // What a selection reads beside itself at its place: the data its terms are held apart from, and a literal among them.
   holdBeside(path: string[], data?: Val, lit?: Val): AontuContext {
     const ctx = Object.create(this)
@@ -271,21 +282,10 @@ class AontuContext {
     return ctx
   }
 
-  openAt(path: string[]): AontuContext {
-    const ctx = Object.create(this)
-    ctx._openAt = new Set(this._openAt).add(path.join('\u0000'))
-    return ctx
-  }
-
   starred(): AontuContext {
     const ctx = Object.create(this)
     ctx._starred = true
     return ctx
-  }
-
-  // Whether a path into a place may read what stands there: all has settled, and its meet has every term.
-  settledAt(path: string[]): boolean {
-    return this.settle && (true === this.still || true !== this._openAt?.has(path.join('\u0000')))
   }
 
   holds(keyed: boolean): void {

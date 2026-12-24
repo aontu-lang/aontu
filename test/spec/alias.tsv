@@ -511,6 +511,9 @@ alias-include-still-carries-values	gens	@"__FIXTURES__/alias_declares_u.aontu"	{
 # is constrained by a declaration it never saw: `a` here would acquire
 # `extra` from a file it does not name.
 alias-same-name-in-two-files-stays-separate	gens	@"__FIXTURES__/alias_row_a.aontu"\n@"__FIXTURES__/alias_row_b.aontu"	{"a":{"kind":"x"},"b":{"extra":9,"kind":"y"}}
+# ... and where each file's `%c` is a path that waits, a place both use
+# holds both values.
+alias-same-name-in-two-files-while-both-wait	gens	%c = $.q.a\nx: %c\nq: a: match($.z, 1, {a: 1}, {a: 2})\n@"__FIXTURES__/alias_waits.aontu"	{"q":{"a":{"a":1},"b":{"b":1}},"x":{"a":1,"b":1},"z":1}
 # THE INCLUDER'S DECLARATION STAYS ITS OWN when the file it loads at
 # the root declares one too: whichever name each declares, on either
 # side of the load. It is no field of the output, and the includer's

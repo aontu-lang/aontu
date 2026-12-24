@@ -2792,7 +2792,9 @@ until the phase that encodes it lands.
    fails where nothing supplied the member, two such arms leave the
    schema none, and rows sa0 to sa32 and sc0 to sc41 hold both ports
    to the arms and the checks. An arm inside a lone preference still
-   waits.
+   waited. Both read there now as they do outside one: `maybe` answers
+   absence, rows dr0 on, and the arm fails, rows ba507 on, of
+   `def-path.tsv`.
 54. **A written `nil`.** Raised 2026-11-16 with the completion plan's
    third milestone: both ports read `x?: nil` as a key that must be
    absent and a required `x: nil` as `invalid`, but refuse a written

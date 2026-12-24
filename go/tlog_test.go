@@ -568,7 +568,7 @@ func TestTlogParseTree(t *testing.T) {
 	}
 
 	// A body longer than the bound is refused rather than parsed.
-	huge := ok.Text + strings.Repeat("padding\n", 1e6/8+1)
+	huge := ok.Text + strings.Repeat("padding\n", 125000)
 	if _, _, err := TlogParseTree(huge, ok.Origin); nil == err {
 		t.Fatal("parseTree accepted an oversized checkpoint")
 	}

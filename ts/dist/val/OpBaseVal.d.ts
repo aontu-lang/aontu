@@ -9,6 +9,7 @@ declare class OpBaseVal extends FeatureVal {
     make(ctx: AontuContext, _spec: ValSpec): Val;
     opname(): string;
     unify(peer: Val, ctx: AontuContext): Val;
+    private sited;
     same(peer: Val): boolean;
     clone(ctx: AontuContext, spec?: ValSpec): Val;
     operate(ctx: AontuContext, _args: Val[]): Val | undefined;

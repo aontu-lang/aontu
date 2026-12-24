@@ -371,7 +371,7 @@ func uniteRaw(ctx *Ctx, a, b Val) Val {
 		}
 	}
 	_, opA := a.(*PlusOpVal)
-	if _, opB := b.(*PlusOpVal); opB && DONE != b.Dc() && !opA && !drives(a) {
+	if _, opB := b.(*PlusOpVal); opB && DONE != b.Dc() && !opA && (isDisjunct(a) || !drives(a)) {
 		return drive(b, a)
 	}
 	return drive(a, b)

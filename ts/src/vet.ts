@@ -240,7 +240,7 @@ function sitesOf(nil: any, prov: Prov): VetSite[] {
     sites.push(secondary)
   }
 
-  // What a sum makes has no place, so beside no value of the data's the finding names the sum the data wrote.
+  // A sum of literals is made as it is read, at no place: beside no value of the data's the finding names it as written.
   const sum = siteOf(prov.sums?.get(nil.path.join('\u0000')), prov)
   const minted = sites.findIndex((s) => s.row < 0)
   if (undefined !== sum && 0 <= minted && !sites.some((s) => 'data' === s.role)) {

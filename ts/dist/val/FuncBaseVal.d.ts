@@ -2,7 +2,6 @@ import type { Val, ValSpec } from '../type';
 import { AontuContext } from '../ctx';
 import { FeatureVal } from '../val/FeatureVal';
 declare function sameMembers(a: any, b: any, ctx: AontuContext, admit?: boolean): boolean;
-declare function ownTerm(ctx: AontuContext, v: Val): Val;
 declare function trialUnify(ctx: AontuContext, a: Val, b: Val, whole?: boolean): Val | undefined;
 declare function awaitsCall(ctx: AontuContext, v: Val, own: string[], at?: string[]): boolean;
 declare function inTrial<T>(ctx: AontuContext, trial: (err: any[]) => T): T;
@@ -26,6 +25,7 @@ declare class FuncBaseVal extends FeatureVal {
     due(ctx: AontuContext): boolean;
     stagedReady(ctx: AontuContext, count: number): boolean;
     folded(ctx: AontuContext, count: number, make: () => Val): Val | undefined;
+    same(peer: any): boolean;
     clone(ctx: AontuContext, spec?: ValSpec): Val;
     residuate(peer: Val, ctx: AontuContext): Val;
     unify(peer: Val, ctx: AontuContext): Val;
@@ -40,4 +40,4 @@ declare class FuncBaseVal extends FeatureVal {
     resolve(ctx: AontuContext, _args: Val[]): Val;
     deferResolve(_ctx: AontuContext, _args?: Val[]): boolean;
 }
-export { awaitsCall, trialUnify, ownTerm, inTrial, sameMembers, feeding, FuncBaseVal, WRAPPERS, };
+export { awaitsCall, trialUnify, inTrial, sameMembers, feeding, FuncBaseVal, WRAPPERS, };

@@ -4,7 +4,6 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.WRAPPERS = exports.FuncBaseVal = void 0;
 exports.awaitsCall = awaitsCall;
 exports.trialUnify = trialUnify;
-exports.ownTerm = ownTerm;
 exports.inTrial = inTrial;
 exports.sameMembers = sameMembers;
 exports.feeding = feeding;
@@ -57,10 +56,6 @@ function sameMembers(a, b, ctx, admit = false) {
     return sameKids(a, b, ctx, admit);
 }
 // `whole` takes the meet with the members that failed in it, where only the meet itself has to stand.
-// A trial makes the calls it meets as its own arm has them, so it meets a copy.
-function ownTerm(ctx, v) {
-    return v.done ? v : v.clone(ctx, { path: v.path, dup: true });
-}
 function trialUnify(ctx, a, b, whole) {
     return inTrial(ctx, (err) => {
         const out = (0, unify_1.unite)(ctx, a, b, 'trial');
@@ -235,6 +230,10 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
             this.peg = written;
         }
         return out;
+    }
+    same(peer) {
+        return super.same(peer) || true === peer?.isFunc && this.funcname() === peer.funcname() &&
+            this.arrives === peer.arrives && this.sameParts(peer);
     }
     clone(ctx, spec) {
         const out = super.clone(ctx, spec);
@@ -436,6 +435,6 @@ class FuncBaseVal extends FeatureVal_1.FeatureVal {
     deferResolve(_ctx, _args) {
         return false;
     }
-} /* node:coverage ignore next 11 */
+} /* node:coverage ignore next 10 */
 exports.FuncBaseVal = FuncBaseVal;
 //# sourceMappingURL=FuncBaseVal.js.map

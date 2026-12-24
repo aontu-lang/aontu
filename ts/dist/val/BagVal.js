@@ -90,7 +90,7 @@ class BagVal extends FeatureVal_1.FeatureVal {
         for (const k of keys) {
             const mine = this.peg[k];
             const theirs = peer.peg[k];
-            if (null == mine || null == theirs || !mine.same(theirs)) {
+            if (null == mine || null == theirs || !this.samePart(mine, theirs)) {
                 return false;
             }
         }

@@ -79,8 +79,8 @@ declare class AontuContext {
     _ownroot: any;
     _armAt?: Map<string, [Val, Val | undefined, boolean]>;
     _besideAt?: Map<string, [Val | undefined, Val | undefined]>;
-    _openAt?: Set<string>;
     _starred?: boolean;
+    _restAt?: Map<string, Val[]>;
     budget: {
         passes: number;
         revisits: number;
@@ -115,11 +115,10 @@ declare class AontuContext {
         explain?: any[] | boolean | null;
     }): AontuContext;
     holdArm(path: string[], arm: Val, peer?: Val, own?: boolean): AontuContext;
+    holdRest(path: string[], terms: Val[]): AontuContext;
     holdBeside(path: string[], data?: Val, lit?: Val): AontuContext;
     setAside(tmpl?: boolean): AontuContext;
-    openAt(path: string[]): AontuContext;
     starred(): AontuContext;
-    settledAt(path: string[]): boolean;
     holds(keyed: boolean): void;
     keyedAt(path: string[]): boolean | undefined;
     movesAt(path: string[], at: number): boolean;

@@ -108,6 +108,10 @@ class OpBaseVal extends FeatureVal {
         }
       }
       else {
+        // One driven before has no span, and keeps its document: what it makes stands in its place.
+        if (0 > this.site.len && 0 > result.site.row && !result.isNil) {
+          this.sited(result)
+        }
         out = result.done && peer.isTop ? result :
           unite(te ? ctx.clone({ explain: ec(te, 'RES') }) : ctx, result, peer, 'op')
         out = rereadCall(ctx, out, newpeg, peer, () => {
@@ -122,14 +126,10 @@ class OpBaseVal extends FeatureVal {
     else if (peer.isTop) {
       this.notdone()
       // The data may still narrow a kind, so a path that reads one is read again.
-      out = this.make(ctx, {
+      out = this.sited(this.make(ctx, {
         peg: newpeg.map((v: Val, i: number) =>
           true === this.peg[i].isRef && v.done && true !== v.isScalar ? this.peg[i] : v)
-      })
-
-      out.site.row = this.site.row
-      out.site.col = this.site.col
-      out.site.url = this.site.url
+      }))
       out.path = this.path
 
     }
@@ -139,11 +139,7 @@ class OpBaseVal extends FeatureVal {
     }
     else {
       this.notdone()
-      out = new ConjunctVal({ peg: [this, peer] }, ctx)
-
-      out.site.row = this.site.row
-      out.site.col = this.site.col
-      out.site.url = this.site.url
+      out = this.sited(new ConjunctVal({ peg: [this, peer] }, ctx))
       out.path = this.path
     }
 
@@ -153,8 +149,16 @@ class OpBaseVal extends FeatureVal {
   }
 
 
+  private sited(v: Val): Val {
+    v.site.row = this.site.row
+    v.site.col = this.site.col
+    v.site.url = this.site.url
+    return v
+  }
+
+
   same(peer: Val): boolean {
-    return null == peer ? false : this.peg === peer.peg
+    return this.constructor === peer?.constructor && this.sameParts(peer)
   }
 
 

@@ -231,7 +231,7 @@ func sealedMiss(pattern Val, own any) bool {
 		if !ok || nil != p.spread {
 			return false
 		}
-		elements := standing(p)
+		elements := unhidden(p)
 		if len(j) != len(elements) {
 			return true
 		}
@@ -303,7 +303,7 @@ func unmarkedTrial(v Val, all bool) Val {
 		}
 	case *ListVal:
 		if all {
-			n.peg = standing(n)
+			n.peg = unhidden(n)
 			each(n.peg)
 			n.spread = template(n.spread)
 		}

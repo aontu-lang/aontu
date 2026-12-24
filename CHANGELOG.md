@@ -55,6 +55,160 @@ and `filter-member-*` of `test/spec/gen-filter.tsv`, `marked-meet-*` and
 `match-own-*` of `test/spec/gen-match.tsv`, `spread-pref-path-*` and its
 kin of `test/spec/spread-pref.tsv`, and rows of the five checks in their
 own files.
+### A path beside a choice or a default reads the arm the data takes
+
+#1288, #982, and #1097. Both engines. A member met with a disjunction or
+a lone default is tried against each arm, and a path in it reads the arm
+it's tried against. On `main` both engines could read that path once, in
+the first arm, and keep its value where the data took another. The
+document then held a value its own data contradicts, with no error, and
+`vet` passed the wrong data and refused the right data. Each arm now
+meets a copy of the member. "Before" is `main`; 0.76.3 reads these as
+they're read now:
+
+| Document | Before | Now |
+|---|---|---|
+| `x: ({k: 1} \| {k: 2}) & {a: .k}`, `x: {k: 2}` | `a: 1` in Go | `a: 2` |
+| `x: ({t: "p"} \| {t: "q"}) & {a: "is-" + .t}`, `x: {t: "q"}` | `a: "is-p"` in Go | `a: "is-q"` |
+| `x: {p: {k: 1} \| {k: 2}, &: {a: .k}}`, `x: {p: {k: 2}}` | `a: 1` in both | `a: 2` |
+| `x: *{k: 1} & {a: .k}`, `x: {k: 2}` | `a: 1` in Go, `ref` in TypeScript | `a: 2` |
+
+An arm reads its own paths in what it's met with too: its peer, and the
+other terms of the meet. On `main` both engines dropped a default whose
+path names a member only the other side holds, and wrote the next arm,
+again with no error. 0.76.3 refused the first six of these documents,
+and answered the last two as now:
+
+| Document | Before | Now |
+|---|---|---|
+| `x: (*{b: .k} \| {c: 1}) & {k: 2}` | `{c: 1, k: 2}` | `{b: 2, k: 2}` |
+| `x: (*{b: .k.w, k: {}} \| {c: 1}) & {k: {w: 2}}` | `{c: 1, k: {w: 2}}` | `{b: 2, k: {w: 2}}` |
+| `x: *{b: .k.w, k: {}} & {k: {w: 2}}` | `no_path` | `{b: 2, k: {w: 2}}` |
+| `x: (*{b: close([..k])} \| {c: 1}) & (*{k: 1} \| {k: integer}) & {k: 2}` | `{b: [1], k: 2}` | `{b: [2], k: 2}` |
+| `x: {k: *3 \| integer} & (*{b: .k, k: integer} \| {c: 1})` | `mapval_no_gen` | `{b: 3, k: 3}` |
+| `x: (*{b: .k + 1} \| {c: 1}) & (*{k: 2} \| {k: integer}) & {g: 1}` | `conjunct` | `{b: 3, g: 1, k: 2}` |
+| `x: (*{b: .k + 1} \| {c: 1}) & {k: *3 \| integer}` | `{c: 1, k: 3}` | `mapval_no_gen` |
+| `x: ({b: .k.w, k: {}} \| {c: 1}) & {k: {w: 2}}` | `{c: 1, k: {w: 2}}` | `disjunct_no_gen` |
+
+The last two wrote the second arm while the first still stood.
+
+An arm also left its marks and annotations on the value it was tried
+against. Data that match another arm then lost the members that arm
+keeps, or were written with options that aren't its own (#1097), again
+with no error. Each arm now meets a copy here too. And two arms that
+differ only in the mark of a member read as one arm, where a mark now
+tells them apart. 0.76.3 writes the first of these documents as it's
+written now, writes the second so in Go, reads the third as `main` did,
+and has no `gen`:
+
+| Document | Before | Now |
+|---|---|---|
+| `x: {t: "p", h: hide(integer)} \| {t: "q", h: integer}`, `x: {t: "q", h: 1}` | `{t: "q"}` | `{h: 1, t: "q"}` |
+| `x: {t: "p", h: hide({a: integer})} \| {t: "q", h: {a: integer}}`, `x: {t: "q", h: {a: 1}}` | `{h: {}, t: "q"}` | `{h: {a: 1}, t: "q"}` |
+| `x: {h: hide(1)} \| {h: 1}` | `{}` | `disjunct_no_gen` |
+| `v: *false & gen({as: "string"}) \| boolean`, `v: true` | `"true"` | `true` |
+
+`vet` also reported a deprecation that only an arm the data don't take
+carries, in 0.76.3 too, and no longer does.
+
+Three more readings change in both engines:
+
+- What stands beside a default is read again in what the document leaves
+  of it, whatever call or operation it is.
+- An arm inside a default fails where its path names nothing, as an arm
+  outside one does (#982), inside `close` and `open` too.
+- An operation that waits for its operands waits beside a kind, a
+  disjunction of kinds, a check or a map. Where the kind came first, or
+  was one of several, both engines took the operation for its result and
+  refused it.
+
+0.76.3 reads the first and the last of these documents as they're read
+now, refuses the third with `ref`, and refuses the others as `main` did:
+
+| Document | Before | Now |
+|---|---|---|
+| `x: *{k: 1} & {b: match($.x.k, 1, 3, 4)}`, `x: {k: 2}` | `mapval_no_gen` | `{b: 4, k: 2}` |
+| `x: *{k: 2, a: *.l.m \| 5}` | `ref` | `{a: 5, k: 2}` |
+| `x: ({l: {m: 1}, k: 2} \| *{k: 2}) & {a: *.l.m \| 5}` | `{a: 1, k: 2}` | `{a: 5, k: 2}` |
+| `x: {c: integer} & {c: .k + 1, k: 2}` | `not-scalar-type` | `{c: 3, k: 2}` |
+| `x: {c: integer \| string} & {c: .k + 1, k: 2}` | `empty` | `{c: 3, k: 2}` |
+| `x: {c: min(1)} & {c: .k + 1, k: 2}` | `constraint` | `{c: 3, k: 2}` |
+| `c: (integer \| string) & ($.w.y + 1)`, `w: {y: match($.z, 1, 2, 3)}`, `z: 1` | `empty` | `c: 3` |
+
+Two paths are one path when they take the same steps from the same root.
+Both engines compared their text, in which `$."q.b"` reads as `$.q.b`
+does, and the name `%c` of one file as the `%c` of another. A meet of two
+such paths that wait kept one and lost the other. `x: $."q.b" & $.q.b`,
+beside `"q.b": match($.z, 1, {a: 1}, {a: 2})`,
+`q: {b: match($.z, 1, {c: 3}, {c: 4})}` and `z: *1 | integer`, wrote
+`x: {c: 3}`, and writes `x: {a: 1, c: 3}`, as 0.76.3 did.
+
+`vet` answers alike, and so does `subsume`:
+
+- `x: *{b: .k} | {c: 1}` over `{"x": {"b": 2, "k": 2}}` was `incomplete`
+  under `--no-fill`, as the engines read the arm with `c`. It's `valid`.
+- `x: (*{b: .k} | {c: 1}) & (*{k: 1} | {k: integer})` over
+  `{"x": {"k": 2}}` was `incomplete`, and is `valid`.
+- A default beside a term that waits for the data waits with it.
+  `x: *{b: .gone} & $.w.y`, beside `z: *3 | integer` and
+  `w: {y: match($.z + 1, 4, {gone: 1}, {})}`, was an `error` (`no_path`)
+  whatever the data. It's `incomplete`, and `valid` for `{"z": 3}`.
+- `x: *{c: 5} & {c: $.w.y + 1}`, beside `w: {y: match($.q.z, 1, 2, 3)}`
+  and `q: {z: integer}`, was `valid` over
+  `{"q": {"z": 1}, "x": {"c": 4}}`, though `c` is 3 there. It's
+  `invalid`.
+- `x: *{a: *.l.m | 5, k: 2} | {c: 1}` over `{"x": {"a": 3}}` was
+  `incomplete`, and is `valid`.
+- `x: {c: integer} & {c: .k + 1, k: integer}` was an `error` whatever the
+  data, and is `valid` over `{"x": {"k": 2}}`.
+- `x: *{b: close([..k])} & {k: integer}` over `{"x": {"k": 1}}` was
+  `invalid` (`no_path`) in Go, and is `valid` there as in TypeScript.
+- `x: *{b: .k, k: $.z + 1}` beside `z: *3 | integer` was `invalid` (`ref`)
+  over `{}` in TypeScript, and is `incomplete` there as in Go.
+- A check beside a choice waits in each arm apart. In Go
+  `x: *({a: $.q.b} | list) & nof(1, {a: any})`, beside `q: {b: $.w.c}`
+  and `w: {c: 1}`, was `incomplete` over `{"x": {"a": 1}}`, and is
+  `valid` there as in TypeScript.
+- Two arms that say the same are one arm where they hold a path, a
+  disjunction, a meet, an operation or a call too.
+  `x: ({c: 1} & must({b: any}, "m")) | ({c: 1} & must({b: any}, "m"))`
+  over `{}` was `incomplete`, and is `invalid`. A document whose default
+  holds a check now subsumes itself, where `subsume` answered
+  `compat_default_changed`. A wrong member in such arms is reported where
+  it stands: `x: {a: $.b + 1} | {a: $.b + 1}`, beside `b: integer`, over
+  `{"b": 1, "x": {"a": 3}}` was `empty` at `$.x`, and is `scalar_value`
+  at `$.x.a`.
+- Go also reads `map | map` as `map`, and `list`, `constraint`, `empty()`
+  and `close()` alike, as TypeScript did.
+- A default whose path reads a member it lacks takes the parent type of
+  what the rest of the schema has there. `x: *{b: .a} & {a: 5}` over
+  `{"x": {"b": 2.5}}` was `valid` in TypeScript, and is `invalid` there
+  as in Go. `x: *{b: .a} & $.q.c`, beside `q: {c: {a: 5}}`, was `valid`
+  in both, and is `invalid`. Both engines evaluated
+  `x: *{b: .a} & {a: 5, b: 2.5}`, which is now `empty`.
+- A name whose body holds a default and a term beside it reads as that
+  body written in place. `x: %c` with `%c = *{a: number, b: .a} & {a: 5}`
+  was `invalid` over `{"x": {"b": 2.5}}`, and is `valid`. The definition
+  refuses both forms, and #1291 asks which reading is meant.
+- An operation that still waits leaves the disjunction beside it whole.
+  `x: (1 | 2) & ($.z + 1)`, beside `z: integer`, prints as
+  `(1|2)&$.z+1` where it printed `($.z+1&1)|($.z+1&2)`, and reports
+  `mapval_no_gen` where it reported `disjunct_no_gen` too. A path that
+  waits does the same, which it already did in TypeScript: `x: (1 | 2) &
+  $.w.y`, beside `w: {y: match($.z, 4, 1, 2)}` and `z: integer`, printed
+  as `($.w.y&1)|($.w.y&2)` in Go, and prints as `$.w.y&(1|2)`.
+- What an operation makes is reported where the operation is written: a
+  document `x: $.z+1`, `z: 1` against `x: min(3)` names `2`, where it
+  named `$.z+1`.
+
+The definition doesn't change. Rows: `ba0` on in
+`test/spec/def-path.tsv` and in `test/spec/def-gen.tsv`,
+`default-held-by-a-check-agrees` in `test/spec/subsume.tsv`, those from
+`equal-arms` on in `test/spec/disjunct.tsv` and `test/spec/vet.tsv`,
+those of a boolean in `test/spec/annotation-gen.tsv`,
+`alias-same-name-in-two-files-while-both-wait` in `test/spec/alias.tsv`,
+and `var-path-seg-written-twice-is-one-arm` and
+`var-path-seg-is-not-the-key-it-spells` in `test/spec/var.tsv`.
 
 ### A default reads its value where it stands
 

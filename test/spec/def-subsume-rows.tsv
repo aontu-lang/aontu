@@ -59,6 +59,7 @@ def-default-nested-changed	subsumption	{"a": {"p": *(1) | (number)}}	{"a": {"p":
 def-default-indeterminate	subsumption	{"a": any}	{"a": *{"x": 1} | (string) | *{"y": 2}}	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"defaults"}}
 def-default-rank-min	subsumption	{"a": *(2) | (number) | (string)}	{"a": *(2) | (string) | **("x")}	{"verdict":["subsumes","undecided"],"opts":{"profile":"defaults"}}
 def-default-agree	subsumption	{"a": *(1) | (number) | (string)}	{"a": *(1) | (number) | *(1) | (string)}	{"verdict":["subsumes","undecided"],"opts":{"profile":"defaults"}}
+def-default-held-by-a-check-agrees	subsumption	{"x": *(({"a": 1}) & (must(map, "m"))) | (map)}	{"x": *(({"a": 1}) & (must(map, "m"))) | (map)}	{"verdict":["subsumes","undecided"],"opts":{"profile":"defaults"}}
 def-self-spread-residue	subsumption	{"svc": {&: {"port": (integer) & (min(0))}}}	{"svc": {&: {"port": (integer) & (min(0))}}}	{"verdict":["subsumes","undecided"],"opts":{"profile":"defaults"}}
 def-self-spread-residue-closed	subsumption	{"svc": close({&: close({"port": (integer) & (min(0))})})}	{"svc": close({&: close({"port": (integer) & (min(0))})})}	{"verdict":["subsumes","undecided"],"opts":{"profile":"defaults"}}
 def-hide-added-still-refused	subsumption	{"a": {"c": *("backward") | ("forward")}}	{"a": hide({"c": *("backward") | ("forward")})}	{"verdict":["does_not_subsume","undecided"],"opts":{"profile":"gen"}}

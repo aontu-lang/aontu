@@ -94,6 +94,16 @@ class AontuContext {
         ctx._armAt.set(path.join('\u0000'), [arm, true === peer?.isTop ? undefined : peer, true === own]);
         return ctx;
     }
+    holdRest(path, terms) {
+        const rest = terms.filter((t) => !t.isTop);
+        if (0 === rest.length) {
+            return this;
+        }
+        const ctx = Object.create(this);
+        const key = path.join('\u0000');
+        ctx._restAt = new Map(this._restAt).set(key, [...this._restAt?.get(key) ?? [], ...rest]);
+        return ctx;
+    }
     // What a selection reads beside itself at its place: the data its terms are held apart from, and a literal among them.
     holdBeside(path, data, lit) {
         const ctx = Object.create(this);
@@ -108,19 +118,10 @@ class AontuContext {
         ctx.tmpl = tmpl;
         return ctx;
     }
-    openAt(path) {
-        const ctx = Object.create(this);
-        ctx._openAt = new Set(this._openAt).add(path.join('\u0000'));
-        return ctx;
-    }
     starred() {
         const ctx = Object.create(this);
         ctx._starred = true;
         return ctx;
-    }
-    // Whether a path into a place may read what stands there: all has settled, and its meet has every term.
-    settledAt(path) {
-        return this.settle && (true === this.still || true !== this._openAt?.has(path.join('\u0000')));
     }
     holds(keyed) {
         this._keyed.set(this.pathstr, keyed);

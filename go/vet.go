@@ -263,7 +263,7 @@ func sitesOf(n *NilVal, prov vetProv, sources vetSources) []VetSite {
 		sites = append(sites, *s)
 	}
 
-	// What a sum makes has no place, so beside no value of the data's the finding names the sum the data wrote.
+	// A sum of literals is made as it is read, at no place: beside no value of the data's the finding names it as written.
 	minted := slices.IndexFunc(sites, func(s VetSite) bool { return s.Row < 0 })
 	if sum := prov.sums[strings.Join(n.pathSegments(), "\x00")]; nil != sum && 0 <= minted &&
 		!slices.ContainsFunc(sites, func(s VetSite) bool { return VetRoleData == s.Role }) {

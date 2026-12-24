@@ -142,6 +142,7 @@ func formsCorpora(t *testing.T) []formsCorpus {
 }
 
 func TestEveryFormTheImporterWritesIsAFormOfTheDefinition(t *testing.T) {
+	t.Parallel()
 	forms := map[string]bool{}
 	for _, cols := range tsvRows(t, filepath.Join(formsSpecDir, "forms.tsv")) {
 		if 3 <= len(cols) && ("call" == cols[1] || "word" == cols[1]) {

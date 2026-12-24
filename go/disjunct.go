@@ -125,11 +125,11 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		ctx.untaken = nil
 		ctx.slot = slot
 		placed := m.isFromPlace() || (!isTop(peer) && !readsPlaceBy(m))
-		r := ctx.holdArm(d.path, prefInnerPeg(m), member, false, func() Val { return unite(ctx, m, ownTerm(member)) })
+		r := ctx.holdArm(d.path, prefInnerPeg(m), member, false, func() Val { return unite(ctx, m, freshPeer(member)) })
 		// An arm's path into its own place that names nothing fails the arm, once all has settled.
 		errs := ctx.err
 		failed := len(errs) > 0 || r.Nil() || holdsUnmetNil(r) ||
-			(ctx.settledAt(d.path) && !ctx.aside && nil != strayIn(r, d.path))
+			(ctx.settle && !ctx.aside && nil != strayIn(ctx, r, d.path))
 		ctx.err = saved
 		ctx.trial = savedTrial
 		ctx.untaken = savedUntaken
@@ -155,6 +155,7 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 
 	// An arm `*x` is the arm `x` of rank one, with no parent type: a peer
 	// its own value refuses kills it.
+	wait, waits := false, false
 	for _, gI := range gate {
 		// The trial is against a CLONE: the preferred value must stay
 		// pristine for the surviving preference (the matchFunc precedent
@@ -170,11 +171,13 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 			oval[gI] = nil
 			lost = d.lose(written, errs) || lost
 		} else if unread(met) {
-			// The arm's own value isn't read yet, so its gate can't answer and the meet is tried again.
-			cj := newConjunct([]Val{d, peer})
-			cj.path = cp(d.path)
-			cj.site.sp, cj.site.spu, cj.site.url = d.site.sp, d.site.spu, d.site.url
-			return cj
+			// Its gate can't answer yet, so the arm stands with no parent type to fall back on, where paths can read it.
+			wait = !ctx.still
+			if p, ok := oval[gI].(*PrefVal); ok && isBag(peer) {
+				oval[gI] = p.armAlone()
+			} else {
+				waits = true
+			}
 		}
 	}
 
@@ -187,6 +190,14 @@ func (d *DisjunctVal) Unify(peer Val, ctx *Ctx) Val {
 		res = append(res, flatArms(v)...)
 	}
 	res = dedup(res, false)
+
+	// The last arm left is no choice, so while its gate can't answer the meet is tried again.
+	if wait && (waits || 1 == len(res)) {
+		cj := newConjunct([]Val{d, peer})
+		cj.path = cp(d.path)
+		cj.site.sp, cj.site.spu, cj.site.url = d.site.sp, d.site.spu, d.site.url
+		return cj
+	}
 
 	switch len(res) {
 	case 1:
@@ -295,7 +306,9 @@ func (d *DisjunctVal) readArms(peer Val, ctx *Ctx, written *DisjunctVal) bool {
 		ctx.trial = true
 		ctx.untaken = nil
 		ctx.slot = slot
-		r := ctx.holdArm(d.path, prefInnerPeg(m), peer, false, func() Val { return unite(ctx, m, top()) })
+		r := ctx.holdRest(d.path, []Val{peer}, func() Val {
+			return ctx.holdArm(d.path, prefInnerPeg(m), peer, false, func() Val { return unite(ctx, m, top()) })
+		})
 		errs := ctx.err
 		ctx.err, ctx.trial, ctx.untaken = saved, savedTrial, savedUntaken
 		if 0 < len(errs) || r.Nil() {
@@ -345,6 +358,8 @@ func unreadWhich(v Val, which func(*RefVal) bool) bool {
 	switch n := v.(type) {
 	case *RefVal:
 		return which(n)
+	case *PrefVal:
+		return in(n.peg)
 	case *MapVal:
 		for _, k := range n.keys {
 			if in(n.peg[k]) {
@@ -618,7 +633,7 @@ func keepRiders(keep, drop Val, sends bool) Val {
 	if !ridden(drop) {
 		return keep
 	}
-	out := clonePath(keep, keep.vpath())
+	out := instanceClone(keep, keep.vpath())
 	ride(out, keep, drop)
 	if kp, ok := keep.(*PrefVal); ok {
 		if dp, ok := drop.(*PrefVal); ok && kp.rank != dp.rank {
@@ -636,42 +651,33 @@ func keepRiders(keep, drop Val, sends bool) Val {
 			return keepRiders(out, dp.peg, sends)
 		}
 	}
+	var mine []Val
+	meet := isConjunct(out)
 	switch o := out.(type) {
 	case *MapVal:
 		for _, k := range o.keys {
 			o.peg[k] = keepRiders(o.peg[k], drop.(*MapVal).peg[k], sends)
 		}
-	case *ListVal:
-		for i := range o.peg {
-			o.peg[i] = keepRiders(o.peg[i], drop.(*ListVal).peg[i], sends)
-		}
 	case *PrefVal:
 		o.peg = keepRiders(o.peg, drop.(*PrefVal).peg, sends)
+	case *ListVal:
+		mine = o.peg
+	case *ConjunctVal, *DisjunctVal, *PlusOpVal, *FuncVal:
+		mine = partsOf(out)
+	}
+	for i := range mine {
+		for j, u := range partsOf(drop) {
+			if !meet && i == j || meet && valSame(mine[i], u) {
+				mine[i] = keepRiders(mine[i], u, sends)
+			}
+		}
 	}
 	return out
 }
 
 func ridden(v Val) bool {
-	if nil != v.deprecRec() || nil != v.metaRec() || 0 < len(v.linkInfo().flows) || nil != v.declRec() {
-		return true
-	}
-	switch n := v.(type) {
-	case *MapVal:
-		for _, k := range n.keys {
-			if ridden(n.peg[k]) {
-				return true
-			}
-		}
-	case *ListVal:
-		for _, e := range n.peg {
-			if ridden(e) {
-				return true
-			}
-		}
-	case *PrefVal:
-		return ridden(n.peg)
-	}
-	return false
+	return nil != v && (nil != v.deprecRec() || nil != v.metaRec() || 0 < len(v.linkInfo().flows) ||
+		nil != v.declRec() || slices.ContainsFunc(partsOf(v), ridden))
 }
 
 func spreadSame(a, b Val) bool {
@@ -755,7 +761,7 @@ func valSame(a, b Val) bool {
 		}
 		for k, av := range am.peg {
 			bv, has := bm.peg[k]
-			if !has || !valSame(av, bv) {
+			if !has || !samePart(av, bv) {
 				return false
 			}
 		}
@@ -770,13 +776,47 @@ func valSame(a, b Val) bool {
 			return false
 		}
 		for i, av := range al.peg {
-			if !valSame(av, bl.peg[i]) {
+			if !samePart(av, bl.peg[i]) {
 				return false
 			}
 		}
 		return true
 	}
+	switch n := a.(type) {
+	case *ConjunctVal:
+		p, ok := b.(*ConjunctVal)
+		return ok && termsWithin(n.peg, p.peg) && termsWithin(p.peg, n.peg)
+	case *DisjunctVal:
+		p, ok := b.(*DisjunctVal)
+		return ok && slices.EqualFunc(n.peg, p.peg, func(s, t Val) bool {
+			sp, sok := s.(*PrefVal)
+			tp, tok := t.(*PrefVal)
+			return sok == tok && (!sok || sp.rank == tp.rank) && samePart(s, t)
+		})
+	case *RefVal:
+		p, ok := b.(*RefVal)
+		return ok && n.sameAs(p) && n.waits == p.waits
+	case *PlusOpVal:
+		p, ok := b.(*PlusOpVal)
+		return ok && slices.EqualFunc(n.peg, p.peg, samePart)
+	case *FuncVal:
+		p, ok := b.(*FuncVal)
+		return ok && n.name == p.name && n.arrives == p.arrives && slices.EqualFunc(n.peg, p.peg, samePart)
+	case *MapKindVal, *ListKindVal, *ConstraintKindVal, *EmptyVal, *SealVal:
+		return a.Canon() == b.Canon()
+	}
 	return false
+}
+
+// samePart holds parts that differ in a mark apart, though no canon prints it.
+func samePart(a, b Val) bool {
+	return a.markedType() == b.markedType() && a.markedHide() == b.markedHide() && valSame(a, b)
+}
+
+func termsWithin(as, bs []Val) bool {
+	return !slices.ContainsFunc(as, func(a Val) bool {
+		return !slices.ContainsFunc(bs, func(b Val) bool { return samePart(a, b) })
+	})
 }
 
 // THE RANKED MEET (meetNodes in spec/Aontu/Meet.lean): where a default
@@ -889,7 +929,7 @@ func leadRank(v Val) int {
 // A parent type keeps its mark where it narrows, and gives way to an arm a document wrote (rideLeft in spec/Aontu/Meet.lean).
 func meetArms(ctx *Ctx, a, b Val, ka, kb armKind) []rankedArm {
 	if !nodeOf(a) && !nodeOf(b) {
-		met := trialUnify(ctx, a, b)
+		met := trialUnify(ctx, freshPeer(a), freshPeer(b))
 		if nil == met {
 			return nil
 		}

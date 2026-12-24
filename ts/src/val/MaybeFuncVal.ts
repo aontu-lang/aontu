@@ -139,7 +139,8 @@ class MaybeFuncVal extends FuncBaseVal {
     const sink: Val[] = []
     const { out, back } = this.read(ctx, args[0], sink)
     this.waits = back || yetToRead(out)
-    if (true === out.isRef && !out.done && ctx.still && strayHeld(ctx, out as any)) {
+    if (true === out.isRef && !out.done && ctx.still &&
+      strayHeld(ctx, ([] as any[]).concat((out as any).plainRefPath()))) {
       return this.place(new AbsentVal({}, ctx))
     }
 

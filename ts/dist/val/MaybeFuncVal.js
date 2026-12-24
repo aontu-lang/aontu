@@ -96,7 +96,8 @@ class MaybeFuncVal extends FuncBaseVal_1.FuncBaseVal {
         const sink = [];
         const { out, back } = this.read(ctx, args[0], sink);
         this.waits = back || yetToRead(out);
-        if (true === out.isRef && !out.done && ctx.still && (0, PrefVal_1.strayHeld)(ctx, out)) {
+        if (true === out.isRef && !out.done && ctx.still &&
+            (0, PrefVal_1.strayHeld)(ctx, [].concat(out.plainRefPath()))) {
             return this.place(new AbsentVal_1.AbsentVal({}, ctx));
         }
         // ONLY a missing referent: a conflict inside the argument stays an error.
