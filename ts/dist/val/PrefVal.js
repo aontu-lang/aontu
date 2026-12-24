@@ -218,6 +218,9 @@ function onward(node, rest, seen) {
     const key = (to ?? []).join('\u0000');
     return undefined === to || seen.includes(key) ? undefined : [to.concat(rest), seen.concat(key)];
 }
+// A path that leads into its own place, or a maybe() of one, has nothing of its own there.
+const asksBelow = (v) => true === v.isMaybeFunc ? asksBelow(v.peg[0]) :
+    true === v.isRef && (0, utility_1.under)(v.path, [].concat(v.plainRefPath()));
 // A step to a member a settled value lacks, into a nested default, or into a waiting `+` no match's result leads to;
 // another still waiting proves nothing, but a match the data decides holds what its terms and results supply.
 function namesNothing(v, parts, ctx, seen = [], result = false) {
@@ -226,7 +229,7 @@ function namesNothing(v, parts, ctx, seen = [], result = false) {
         return undefined === at;
     }
     if (undefined === ctx) {
-        return true === at[0].isConstraint || (true === at[0].isConjunct ?
+        return true === at[0].isConstraint || asksBelow(at[0]) || (true === at[0].isConjunct ?
             at[0].peg.every((term) => namesNothing(term, at[1])) : at[0].done);
     }
     if (awaited(at[0])) {

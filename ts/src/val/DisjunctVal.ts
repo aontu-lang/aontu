@@ -298,7 +298,8 @@ class DisjunctVal extends JunctionVal {
       rctx._trialMode = true
       rctx.untaken = undefined
       const read = unite(rctx, v, top(), 'dj-read')
-      if (0 === rctx.err.length && !read.isNil) {
+      if (0 === rctx.err.length && !read.isNil &&
+        !(ctx.settle && !ctx.aside && undefined !== strayIn(rctx, read, this.path))) {
         read.fromPlace = v.fromPlace
         arms.push(...flatArms(read))
       }

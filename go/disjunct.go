@@ -306,12 +306,17 @@ func (d *DisjunctVal) readArms(peer Val, ctx *Ctx, written *DisjunctVal) bool {
 		ctx.trial = true
 		ctx.untaken = nil
 		ctx.slot = slot
+		stray := false
 		r := ctx.holdRest(d.path, []Val{peer}, func() Val {
-			return ctx.holdArm(d.path, prefInnerPeg(m), peer, false, func() Val { return unite(ctx, m, top()) })
+			return ctx.holdArm(d.path, prefInnerPeg(m), peer, false, func() Val {
+				read := unite(ctx, m, top())
+				stray = ctx.settle && !ctx.aside && nil != strayIn(ctx, read, d.path)
+				return read
+			})
 		})
 		errs := ctx.err
 		ctx.err, ctx.trial, ctx.untaken = saved, savedTrial, savedUntaken
-		if 0 < len(errs) || r.Nil() {
+		if 0 < len(errs) || r.Nil() || stray {
 			d.lostArm = d.lose(written, errs) || d.lostArm
 			continue
 		}
@@ -806,8 +811,6 @@ func valSame(a, b Val) bool {
 	case *FuncVal:
 		p, ok := b.(*FuncVal)
 		return ok && n.name == p.name && n.arrives == p.arrives && slices.EqualFunc(n.peg, p.peg, samePart)
-	case *MapKindVal, *ListKindVal, *ConstraintKindVal, *EmptyVal, *SealVal:
-		return a.Canon() == b.Canon()
 	}
 	return false
 }

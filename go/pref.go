@@ -527,6 +527,15 @@ func onward(node Val, rest, seen []string) ([]string, []string) {
 	return append(to, rest...), append(seen[:len(seen):len(seen)], key)
 }
 
+// A path that leads into its own place, or a maybe() of one, has nothing of its own there.
+func asksBelow(v Val) bool {
+	if f, ok := v.(*FuncVal); ok && "maybe" == f.name && 0 < len(f.peg) {
+		return asksBelow(f.peg[0])
+	}
+	r, ok := v.(*RefVal)
+	return ok && hasPrefix(r.plainRefPath(), r.path)
+}
+
 // A step to a member a settled value lacks, into a nested default, or into a waiting `+` no match's result leads to;
 // another still waiting proves nothing, but a match the data decides holds what its terms and results supply.
 func namesNothing(v Val, parts []string, ctx *Ctx, seen []string, result bool) bool {
@@ -541,7 +550,7 @@ func namesNothing(v Val, parts []string, ctx *Ctx, seen []string, result bool) b
 		case *ConjunctVal:
 			return !slices.ContainsFunc(n.peg, func(term Val) bool { return !namesNothing(term, rest, nil, nil, false) })
 		}
-		return DONE == node.Dc()
+		return DONE == node.Dc() || asksBelow(node)
 	}
 	if awaited(node) {
 		return !supplies(ctx, v, node, rest, seen)
